@@ -187,8 +187,9 @@ from x_linear.lars import LARS_RECORD_B, lars_ask_floor, lars_path_words
 from x_linear.lars import lars_given_targets  # lane w850: a given Gram matrix and Xy
 from x_linear.fit_array import fit_array
 from core.member_notice_code_lars_cv_gram import MEMBER_NOTICE_LARS_CV_GRAM
-from x_linear.logcv import LCV_INTERCEPT_PENALIZED, logcv_fold_ids
-from x_linear.cd import ECV_IP_WORDS  # lane w612a: the ElasticNetCV request's one int-word count
+from x_linear.logcv import LCV_INTERCEPT_PENALIZED, LCV_ROLES_AFTER, logcv_fold_ids
+from x_linear.cv_roles import cv_role_stride, cv_role_words
+from x_linear.cd import ECV_IP_WORDS, ECV_ROLES_AFTER  # lane w612a: the ElasticNetCV request's one int-word count
 from x_linear.cd import ECV_IP_RANDOM, ECV_IP_SEED  # lane w689: selection='random' and its seed
 from solver.impl.cd_selection import cd_seed_word  # lane w689: the seed's low 32 bits as a signed request word
 from x_linear.cd import ECV_IP_GRAM  # lane w742: LassoCV / ElasticNetCV given a Gram matrix (`_cv_given_gram`)
@@ -234,7 +235,10 @@ from x_linear.door_run import xl_deviance_run
 from x_linear.door_run import xl_ridge_per_target_at, xl_ridge_target_columns
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.device_route import DEVICE_GPU
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
+from x_linear.isotonic_words import ISO_OOB_REFUSAL
 from core.member_device_io import member_is_handoff, member_handoff_enter
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close,
@@ -254,8 +258,9 @@ from core.admitted_ids import admitted_codes_in_range  # LogisticRegressionCV.sc
 from core.member_convert import member_convert
 from x_linear.door_run import xl_logcv_work
 from x_linear.ridge_scoring import (  # RidgeCV's and RidgeClassifierCV's `scoring` (lane w708a)
-    XlRidgeScorer, XlScoredSide, XlLooPredictions, ridge_alpha_scored, ridge_best_mean,
+    XlRidgeScorer, XlScoredSide, XlLooPredictions, ridge_best_mean,
 )
+from x_linear.ridge import ridge_alpha_scored
 from x_linear.door_run import (
     ALGO_GLM, ALGO_HUBER, ALGO_BAYES, ALGO_ARD, ALGO_LARS, ALGO_QUANTILE, LINK_IDENTITY, LINK_EXP,
     ALGO_ENETCV, ALGO_LOGCV, ALGO_ISOTONIC, ALGO_ISOTONIC_PREDICT, ROWS_LRCV_PROBA, XlClassPrepRequest,
@@ -278,7 +283,7 @@ from core.member_abi import MEMBER_CODES_ADMITTED, MEMBER_FAMILY_QUERY
 from core.member_abi import MEMBER_CW_GIVEN, MEMBER_CW_GIVEN_BALANCED, MEMBER_X_FOLD_GIVEN, MEMBER_HOME_DEVICE
 from core.admitted_refusals import door_rows_refuse
 from x_linear.door_run import (
-    XlSplitWords, xl_cv_fold_ids_run, xl_cv_roles_limit, xl_cv_roles_run, xl_ridge_cv_splits_run,
+    XlSplitWords, xl_cv_fold_ids_run, xl_cv_roles_run, xl_ridge_cv_splits_run,
     xl_ridge_cv_choose_run, XL_RIDGE_SPLITS_EMPTY, XL_RIDGE_SPLITS_SINGULAR, XL_RIDGE_SPLITS_ERROR,
 )
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS, MEMBER_NOTICE_R2_FEW, MEMBER_NOTICE_SPLIT_LEAST
@@ -1493,8 +1498,8 @@ def _cv_fold_words(spec: MselSplitSpec, sides: MselSides, n: Int, estimator: Str
     """`_cv_fold_ids_f32(splits, n, name)` (bindings/x_linear_cv_unpack.mojo
     `_xl_cv_fold_ids_f32`, the same two RUNs on the same base helper table):
     a partition's fold of every row as float32 at `ids_dst` (roles empty);
-    otherwise -(n + 1) there and each split's train (1) / test (2) row marks
-    in `roles` (splits x n float32)."""
+    otherwise the marks' stride, `cv_role`'s negative word, there and each
+    split's train (1) / test (2) row marks in `roles` (splits x n float32)."""
     var words = _split_words_of(sides)
     _cv_fold_words_at(spec.rows_helpers, words, n, estimator, ids_dst, roles)
     _ = len(sides.train)  # the RUNs read every side through its address
@@ -1512,11 +1517,19 @@ def _cv_fold_words_at(helpers: EntryRef, words: XlSplitWords, n: Int, estimator:
         _codes_f32(Int(ids.unsafe_ptr()), ids_dst, n)
         _ = len(ids)
         return
-    xl_cv_roles_limit(n, estimator)
     roles = List[Float32](length=max(k * n, 1), fill=0.0)
     xl_cv_roles_run(helpers, words, n, Int(roles.unsafe_ptr()), estimator)
     roles.resize(k * n, 0.0)
-    _fill_f32(ids_dst, n, Float32(-(n + 1)))
+    _fill_f32(ids_dst, n, Float32(-(cv_role_stride(n) + 1)))
+
+
+def _roles_put(mut parts: List[Float32], n: Int, after: Int, roles_at: Int, splits: Int):
+    """The splits' marks (`splits` x n float32 at `roles_at`) into the fit's words behind the targets, the fold words and
+    `after` - 1 more n-word blocks, where `cv_role` reads them (x_linear/cv_roles.mojo): one block copy a split."""
+    var stride = cv_role_stride(n)
+    for k in range(splits):  # driver-loop: over the cv splits
+        unsafe_memcpy(dest=parts.unsafe_ptr().unsafe_offset(n + (after + k) * stride),
+                      src=_F32P(unsafe_from_address=roles_at).unsafe_offset(k * n), count=n)
 
 
 def _given_at(call: _CallP) -> Int:
@@ -1736,7 +1749,7 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
         role_count = len(roles)
     var listed_roles = role_count > 0
     var weighted = 1 if (given or listed_roles) else 0
-    var gram_at = (2 + weighted) * n + role_count
+    var gram_at = (2 + weighted) * n + cv_role_words(n, role_count // max(n, 1), ECV_ROLES_AFTER)
     var y_size = gram_at + (d * d if lent else 0)  # lane w850: a given Gram matrix after the rows' words
     var parts = List[Float32](length=y_size, fill=0.0)
     if gram_finite:  # (else its words stay zeros, and `_cv_given_gram` refuses it where scikit-learn does)
@@ -1749,7 +1762,7 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
         else:
             _fill_f32(Int(parts.unsafe_ptr()) + 4 * 2 * n, n, 1.0)  # per-split roles ride the weighted arm
     if listed_roles:
-        unsafe_memcpy(dest=parts.unsafe_ptr().unsafe_offset(3 * n), src=_F32P(unsafe_from_address=roles_at), count=role_count)
+        _roles_put(parts, n, ECV_ROLES_AFTER, roles_at, role_count // n)
     _ = len(ids)
     _ = len(roles)
     # ECV_IP_WORDS words (x_linear/cd.mojo: the one count enetcv_fit reads, which the host entry and the device grid
@@ -1831,11 +1844,12 @@ def _isotonic_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, y: Int, 
 def _isotonic_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     """IsotonicRegression.predict / transform over the held knots
     (`_xl_isotonic_transform_build`): one ALGO_ISOTONIC_PREDICT call; with
-    out_of_bounds='raise' the flag word after the predictions refuses."""
+    out_of_bounds='raise' the flag word after the predictions refuses (of
+    predictions left in a hand-off slot, a negative `dst`, the entry refuses)."""
     var n = call[].x.rows
     var k = len(slot[].record) // 2
     var oob = Int(slot[].params[6])
-    var raise_oob = oob == 2
+    var raise_oob = oob == 2 and dst >= 0
     # 'raise': the predictions and the flag word (zero) in one buffer, as
     # the estimator's own door; otherwise straight into dst
     var spill = List[Float32](length=n + 1 if raise_oob else 0, fill=0.0)
@@ -1847,7 +1861,7 @@ def _isotonic_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     _ = xl_fit_run(request)
     if raise_oob:
         if spill[n] != 0.0:
-            raise Error("A value in x_new is below/above the interpolation range.")
+            raise Error(ISO_OOB_REFUSAL)
         unsafe_memcpy(dest=_F32P(unsafe_from_address=dst), src=spill.unsafe_ptr(), count=n)
     _ = spill^
 
@@ -2980,7 +2994,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
-            raise Error("mojolearn: internal error (please report it): this " + _name(slot) + " member state has " + String(count) + " fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this " + _name(slot) + " member state has " + String(count) + " fitted blocks")
         block = names[block]
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and _has_posterior(slot) and (
             (block == XL_MEMBER_BLOCK_BAYES_SIGMA and _kind(slot) == XL_MEMBER_BAYES) or block == XL_MEMBER_BLOCK_X_SCALE):
@@ -3052,7 +3066,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
                 raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'alphas_'")
             if kind == XL_MEMBER_LASSO_LARS_IC and block == XL_MEMBER_BLOCK_CRITERION:
                 raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'criterion_'")
-        raise Error("mojolearn: internal error (please report it): this " + _name(slot) + " member state holds no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this " + _name(slot) + " member state holds no fitted block " + String(block))
     if block == XL_MEMBER_BLOCK_CV_ALPHAS or block == XL_MEMBER_BLOCK_CRITERION:
         # lane w550-a3: LarsCV / LassoLarsCV cv_alphas_, LassoLarsIC criterion_ (float64 words, scikit-learn's)
         call[].dst = MemberMatrix(Int(slot[].extra.unsafe_ptr()), 1, len(slot[].extra), MEMBER_F64)
@@ -3108,7 +3122,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     elif block == XL_MEMBER_BLOCK_SCORES and _posterior_kind(_kind(slot)):
         call[].dst = MemberMatrix(Int(slot[].path.unsafe_ptr()), 1, len(slot[].path))  # scores_ (lane w520-s1a)
     else:
-        raise Error("mojolearn: internal error (please report it): this " + _name(slot) + " member state holds no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this " + _name(slot) + " member state holds no fitted block " + String(block))
     call[].block = block
     call[].out_cols = count
 
@@ -3149,7 +3163,7 @@ def _import_training_record(slot: _SlotP, call: _CallP) raises:
     slot[].fitted = False
     if block == XL_MEMBER_BLOCK_OUTLIERS or block == XL_MEMBER_BLOCK_ACTIVE:
         if count > 0 and not call[].x.dense_host(MEMBER_I32):
-            raise Error("mojolearn: internal error (please report it): the " + _name(slot) + " block " + String(block) + " is dense host int32 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + _name(slot) + " block " + String(block) + " is dense host int32 words")
         var words = List[Int32](length=count, fill=0)
         if count > 0:
             unsafe_memcpy(dest=words.unsafe_ptr(), src=_I32P(unsafe_from_address=call[].x.data), count=count)
@@ -3178,13 +3192,13 @@ def _import_training_record(slot: _SlotP, call: _CallP) raises:
     if block == XL_MEMBER_BLOCK_DUAL_GAP:
         # LassoCV / ElasticNetCV dual_gap_ (lane w520-s1a): one host float64 word, as `_export` gives it
         if count != 1 or not call[].x.dense_host(MEMBER_F64):
-            raise Error("mojolearn: internal error (please report it): the " + _name(slot) + " dual_gap_ block is 1 host float64 word")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + _name(slot) + " dual_gap_ block is 1 host float64 word")
         slot[].gap = [_F64P(unsafe_from_address=call[].x.data)[unsafe_offset=0]]
         return
     if block == XL_MEMBER_BLOCK_CV_ALPHAS or block == XL_MEMBER_BLOCK_CRITERION:
         # lane w550-a3: LarsCV / LassoLarsCV cv_alphas_, LassoLarsIC criterion_: host float64 words, as `_export` gives
         if count > 0 and not call[].x.dense_host(MEMBER_F64):
-            raise Error("mojolearn: internal error (please report it): the " + _name(slot) + " block " + String(block) + " is dense host float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + _name(slot) + " block " + String(block) + " is dense host float64 words")
         slot[].extra = List[Float64](length=count, fill=0.0)
         if count > 0:
             unsafe_memcpy(dest=slot[].extra.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=count)
@@ -3219,23 +3233,23 @@ def _isotonic_import(slot: _SlotP, call: _CallP) raises:
     if call[].block == XL_MEMBER_BLOCK_THRESHOLDS:
         _dense(call[].x, "a fitted block", estimator)
         if call[].x.rows != 2:
-            raise Error("mojolearn: internal error (please report it): the IsotonicRegression thresholds block is 2 x knots float32 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the IsotonicRegression thresholds block is 2 x knots float32 words")
         var count = 2 * call[].x.cols
         slot[].fitted = False
         slot[].record = List[Float32](length=count, fill=0.0)
         unsafe_memcpy(dest=slot[].record.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
     elif call[].block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 3:
-            raise Error("mojolearn: internal error (please report it): the IsotonicRegression scalars block is 3 host float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the IsotonicRegression scalars block is 3 host float64 words")
         slot[].fitted = False
         slot[].scalars = List[Float64](length=3, fill=0.0)
         unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=3)
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): an IsotonicRegression member imports no fitted block " + String(call[].block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an IsotonicRegression member imports no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != 3 or len(slot[].record) == 0:
-        raise Error("mojolearn: internal error (please report it): a fitted IsotonicRegression state needs its scalars and thresholds blocks")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted IsotonicRegression state needs its scalars and thresholds blocks")
     slot[].features = 1
     slot[].fitted = True
 
@@ -3264,7 +3278,7 @@ def _ridge_cv_import(slot: _SlotP, call: _CallP) raises -> Bool:
         var count = call[].x.rows * call[].x.cols
         var t_n = slot[].outputs
         if not call[].x.dense_host(MEMBER_F64) or (count != t_n + 2 and count != 3 * t_n):
-            raise Error("mojolearn: internal error (please report it): the RidgeCV scalars block of " + String(t_n) + " targets is " + String(t_n + 2)
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the RidgeCV scalars block of " + String(t_n) + " targets is " + String(t_n + 2)
                 + " or " + String(3 * t_n) + " host float64 words")
         slot[].fitted = False
         slot[].scalars = List[Float64](length=count, fill=0.0)
@@ -3272,13 +3286,13 @@ def _ridge_cv_import(slot: _SlotP, call: _CallP) raises -> Bool:
     elif _training_record_block(slot, block):
         _import_training_record(slot, call)
     elif block != 0 or not done:
-        raise Error("mojolearn: internal error (please report it): a RidgeCV member imports no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a RidgeCV member imports no fitted block " + String(block))
     if not done:
         return True
     var t_n = slot[].outputs
     var d = slot[].features
     if len(slot[].path) != t_n * d or d == 0 or (len(slot[].scalars) != t_n + 2 and len(slot[].scalars) != 3 * t_n):
-        raise Error("mojolearn: internal error (please report it): a fitted RidgeCV state needs its coefficient and scalars blocks")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted RidgeCV state needs its coefficient and scalars blocks")
     var intercepts = List[Float32](length=t_n, fill=0.0)
     for t in range(t_n):  # small-loop(the targets' intercepts)
         intercepts[t] = Float32(slot[].scalars[t])
@@ -3311,7 +3325,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         # (a RidgeCV of one target fitted with alpha_per_target holds a fourth word: `_ridge_cv_scalars`)
         if not call[].x.dense_host(MEMBER_F64) or (count != scalar_count and not (
                 count == 4 and _kind(slot) == XL_MEMBER_RIDGE_CV)):
-            raise Error("mojolearn: internal error (please report it): the " + _name(slot) + " scalars block is " + String(scalar_count)
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + _name(slot) + " scalars block is " + String(scalar_count)
                 + " host float64 words")
         var source = _F64P(unsafe_from_address=call[].x.data)
         slot[].fitted = False
@@ -3331,14 +3345,14 @@ def _import(slot: _SlotP, call: _CallP) raises:
         slot[].fitted = False
         if call[].block == XL_MEMBER_BLOCK_SIGMA:
             if call[].x.rows != call[].x.cols:
-                raise Error("mojolearn: internal error (please report it): the " + _name(slot) + " sigma block is dk x dk float32 words")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + _name(slot) + " sigma block is dk x dk float32 words")
             slot[].sigma = words^
             slot[].dk = call[].x.rows
         elif call[].block == XL_MEMBER_BLOCK_X_OFFSET:
             slot[].offset = words^
         elif call[].block == XL_MEMBER_BLOCK_FACTOR:
             if call[].x.rows != call[].x.cols + 1:
-                raise Error("mojolearn: internal error (please report it): the " + _name(slot) + " factor block is (d + 1) x d float32 words")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + _name(slot) + " factor block is (d + 1) x d float32 words")
             slot[].factor = words^
             slot[].bayes_sigma = List[Float32]()  # lane lack-b2: re-formed from this factor on its next read
             slot[].dk = call[].x.cols
@@ -3347,12 +3361,12 @@ def _import(slot: _SlotP, call: _CallP) raises:
     elif _training_record_block(slot, call[].block):
         _import_training_record(slot, call)
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member imports no fitted block " + String(call[].block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member imports no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].block) == 0 or (len(slot[].scalars) != scalar_count and not (
             len(slot[].scalars) == 4 and _kind(slot) == XL_MEMBER_RIDGE_CV)):
-        raise Error("mojolearn: internal error (please report it): a fitted " + _name(slot) + " state needs its coefficient and scalars blocks")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + _name(slot) + " state needs its coefficient and scalars blocks")
     slot[].block[slot[].features] = Float32(slot[].scalars[0])
     _ard_kept(slot)
     slot[].fitted = True
@@ -4361,14 +4375,14 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
         roles_at = Int(roles.unsafe_ptr())
         role_count = len(roles)
     var weigh = given or cw_given or balanced or keyed or role_count > 0
-    var y_size = (4 if weigh else 2) * n + role_count
+    var y_size = (4 if weigh else 2) * n + cv_role_words(n, role_count // max(n, 1), LCV_ROLES_AFTER)
     var parts = List[Float32](length=y_size, fill=0.0)
     var base = Int(parts.unsafe_ptr())
     _codes_f32(call[].y.data, base, n)
     if explicit:
         unsafe_memcpy(dest=parts.unsafe_ptr().unsafe_offset(n), src=_F32P(unsafe_from_address=ids_at), count=n)
     if role_count > 0:
-        unsafe_memcpy(dest=parts.unsafe_ptr().unsafe_offset(4 * n), src=_F32P(unsafe_from_address=roles_at), count=role_count)
+        _roles_put(parts, n, LCV_ROLES_AFTER, roles_at, role_count // n)
     _ = len(ids)
     _ = len(roles)
     if weigh:
@@ -4777,7 +4791,7 @@ def _cls_export(slot: _SlotP, call: _CallP) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
-            raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member state has " + String(count) + " fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member state has " + String(count) + " fitted blocks")
         block = MEMBER_BLOCK_COEF if block == 0 else (MEMBER_BLOCK_INTERCEPT if block == 1 else (
             MEMBER_BLOCK_SCALARS if block == 2 else (XL_MEMBER_BLOCK_CV_RESULTS if rccv else (
             XL_MEMBER_BLOCK_SCORES if block == 3 else (
@@ -4832,7 +4846,7 @@ def _cls_export(slot: _SlotP, call: _CallP) raises:
         var dof = slot[].features + (1 if slot[].params[1] != 0.0 else 0)
         call[].dst = MemberMatrix(Int(slot[].paths.unsafe_ptr()), len(slot[].paths) // max(dof, 1), dof)
     else:
-        raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member state holds no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member state holds no fitted block " + String(block))
     call[].block = block
     call[].out_cols = count
     call[].classes = slot[].classes
@@ -4861,7 +4875,7 @@ def _cls_import(slot: _SlotP, call: _CallP) raises:
         # (LogisticRegressionCV: the label words end them, one or two a class more)
         var logcv = _kind(slot) == XL_MEMBER_LOGISTIC_CV
         if not call[].x.dense_host(MEMBER_F64) or (words <= _LCV_LABEL_ONE if logcv else words != 2):
-            raise Error("mojolearn: internal error (please report it): the " + _name(slot) + " scalars block is " + (String("at least ") + String(
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + _name(slot) + " scalars block is " + (String("at least ") + String(
                 _LCV_LABEL_ONE + 1) if logcv else String(2)) + " host float64 words")
         slot[].fitted = False
         slot[].scalars = List[Float64](length=words, fill=0.0)
@@ -4870,7 +4884,7 @@ def _cls_import(slot: _SlotP, call: _CallP) raises:
         # n_iter_ (lane w708; the last block of the SAVE walk after a fit): optional, float64 as `_cls_export` gives it
         var count = call[].x.rows * call[].x.cols
         if count > 0 and not call[].x.dense_host(MEMBER_F64):
-            raise Error("mojolearn: internal error (please report it): the LogisticRegressionCV iteration counts are host float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the LogisticRegressionCV iteration counts are host float64 words")
         slot[].fitted = False
         slot[].gap = List[Float64](length=count, fill=0.0)
         if count > 0:
@@ -4878,7 +4892,7 @@ def _cls_import(slot: _SlotP, call: _CallP) raises:
     elif call[].block == MEMBER_BLOCK_SCALARS and _kind(slot) == XL_MEMBER_RIDGE_CLASSIFIER:
         # a positive=True fit's solver_ code (lane w708); a state without the block is the closed-form solve's
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 1:
-            raise Error("mojolearn: internal error (please report it): the RidgeClassifier scalars block is 1 host float64 word")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the RidgeClassifier scalars block is 1 host float64 word")
         slot[].fitted = False
         slot[].scalars = [_F64P(unsafe_from_address=call[].x.data)[unsafe_offset=0]]
     elif call[].block == XL_MEMBER_BLOCK_CV_RESULTS and _kind(slot) == XL_MEMBER_RIDGE_CLASSIFIER_CV:
@@ -4894,7 +4908,7 @@ def _cls_import(slot: _SlotP, call: _CallP) raises:
         # before, the import refused it, so the walk of a fitted LogisticRegressionCV never restored. Float64 (lane w999)
         var count = call[].x.rows * call[].x.cols
         if count > 0 and not call[].x.dense_host(MEMBER_F64):
-            raise Error("mojolearn: internal error (please report it): the LogisticRegressionCV scores are host float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the LogisticRegressionCV scores are host float64 words")
         slot[].fitted = False
         slot[].cv_scores = List[Float64](length=count, fill=0.0)
         if count > 0:
@@ -4909,23 +4923,23 @@ def _cls_import(slot: _SlotP, call: _CallP) raises:
         if count > 0:
             unsafe_memcpy(dest=slot[].paths.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member imports no fitted block " + String(call[].block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member imports no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var outputs = slot[].outputs
     var d = slot[].features
     if len(slot[].block) != outputs * d or len(slot[].extra) != outputs or outputs < 1:
-        raise Error("mojolearn: internal error (please report it): a fitted " + _name(slot) + " state needs its coefficient (T x features) and "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + _name(slot) + " state needs its coefficient (T x features) and "
             + "intercept (1 x T) blocks")
     var k = call[].classes
     if k < 2 or (1 if k == 2 else k) != outputs:
-        raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " state of " + String(outputs) + " decision rows needs its "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " state of " + String(outputs) + " decision rows needs its "
             + "class count at import")
     var record = List[Float32](length=outputs * d + outputs, fill=0.0)
     unsafe_memcpy(dest=record.unsafe_ptr(), src=slot[].block.unsafe_ptr(), count=outputs * d)
     if (_kind(slot) == XL_MEMBER_LOGISTIC_CV or _kind(slot) == XL_MEMBER_RIDGE_CLASSIFIER_CV) and len(
             slot[].scalars) < 2:
-        raise Error("mojolearn: internal error (please report it): a fitted " + _name(slot) + " state needs its scalars block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + _name(slot) + " state needs its scalars block")
     for j in range(outputs):  # driver-loop: over the fitted classes' intercepts (model structure)
         record[outputs * d + j] = Float32(slot[].extra[j])
     slot[].extra = List[Float64]()
@@ -4956,11 +4970,12 @@ def _xlinear_member(operation: Int, address: Int) raises -> Int:
         if _route_slot_x(call):
             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
             # THE DEVICE HAND-OFF (lane w29-device-io): the same fits and queries read a hand-off X (below)
-            bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
+            # and leave a prediction in a hand-off dst (lane w1041; `xlinear_member_v2`)
+            bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         return bits
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
-            raise Error("mojolearn: internal error (please report it): an x_linear member takes its kind as parameter word 0")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an x_linear member takes its kind as parameter word 0")
         var words = _F64P(unsafe_from_address=call[].params)
         var kind = Int(words[unsafe_offset=0])
         var count = xl_member_param_count(kind)
@@ -4978,7 +4993,7 @@ def _xlinear_member(operation: Int, address: Int) raises -> Int:
         if kind == XL_MEMBER_RIDGE_CLASSIFIER_CV and call[].param_count >= 5:
             count = 5 + Int(words[unsafe_offset=4])  # lane w550-a3: the alphas, then the class-weight tail
         if Float64(kind) != words[unsafe_offset=0] or count == 0:
-            raise Error("mojolearn: internal error (please report it): unknown x_linear member kind")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown x_linear member kind")
         # RidgeClassifier (and RidgeClassifierCV, lane w550-a3), and LogisticRegressionCV with a dict (word 5 = 2):
         # and a class-weight tail (lane mf-adm3)
         var tailed = (kind == XL_MEMBER_RIDGE_CLASSIFIER or kind == XL_MEMBER_RIDGE_CLASSIFIER_CV
@@ -4986,10 +5001,10 @@ def _xlinear_member(operation: Int, address: Int) raises -> Int:
         if tailed and call[].param_count >= count + MEMBER_CW_HEAD:
             count = call[].param_count
         if call[].param_count != count:
-            raise Error("mojolearn: internal error (please report it): an x_linear member of kind " + String(kind) + " takes " + String(count)
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an x_linear member of kind " + String(kind) + " takes " + String(count)
                 + " parameters")
         if kind <= 2 and words[unsafe_offset=3] != 0.0 and words[unsafe_offset=3] != 1.0:
-            raise Error("mojolearn: internal error (please report it): an x_linear GLM link word is 0 (identity) or 1 (log)")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an x_linear GLM link word is 0 (identity) or 1 (log)")
         var params = List[Float64](length=count, fill=0.0)
         unsafe_memcpy(dest=params.unsafe_ptr(), src=words, count=count)
         call[].state = _mint(params^)
@@ -5178,7 +5193,19 @@ def xlinear_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the x_linear regressors (schema `MEMBER_ABI`)."""
     try:
-        var word = _xlinear_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var given = member_call_at(address)
+        var left = MemberHandedDst(given, operation)
+        var word = 0
+        try:
+            if left.given:
+                var held = _STORE.state(given[].state)
+                left.refuse(_name(held), operation == MEMBER_OP_PREDICT and _classifier(_kind(held)),
+                            (given[].flags & MEMBER_FAMILY_QUERY) != 0)
+                left.open_slot(given)
+            word = _xlinear_member(operation, address)
+        finally:
+            left.close(given)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

@@ -23,12 +23,22 @@ from core.soft_f64 import (
     SF64_ONE, SF64_NAN, sf64_gt,
 )
 from gbdt.gpu_util.bootstrap_body import bootstrap_draw, bootstrap_seed, BOOTSTRAP_BODY_BERNOULLI
+from gbdt.methods.stage_tree_body import stage_abs_residual
 
 comptime GB_OOB_SQUARED = 0
 comptime GB_OOB_ABSOLUTE = 1
 comptime GB_OOB_QUANTILE = 2
 comptime GB_OOB_BINOMIAL = 3
 comptime GB_OOB_MULTINOMIAL = 4
+#: (lane w1049) GradientBoostingClassifier(loss='exponential')
+comptime GB_OOB_EXPONENTIAL = 5
+#: (audit w1049a) GradientBoostingRegressor(loss='huber'): each stage's term reads that stage's threshold, the level's
+#: lower percentile of every row's absolute residual at the scores the stage started from, taken again here from the
+#: staged predictions as the fit took it (gbdt/methods/stage_boosting.mojo); the curve's `alpha` is the level. The
+#: initial prediction is scored at GB_OOB_HUBER_FIRST: scikit-learn scores it before it sets the first threshold, at its
+#: loss object's own default (sklearn/_loss/loss.py HuberLoss, delta=0.5; _gb.py `_fit_stages`, `initial_loss`)
+comptime GB_OOB_HUBER = 6
+comptime GB_OOB_HUBER_FIRST = UInt64(0x3FE0000000000000)
 #: the fit's seed slots and block width (gbdt/gpu_util/kernel/bootstrap.mojo BOOTSTRAP_SEED_COUNT and
 #: BOOTSTRAP_BLOCK_SIZE: the walk's stride is min(seeds, rows rounded up to blocks), the kernel's grid)
 comptime GB_OOB_SEEDS = 65536
@@ -55,20 +65,21 @@ def gb_oob_flag(subsample: Float32, mut s: UInt64) -> Bool:
 @always_inline
 def gb_oob_term(loss: Int, alpha: UInt64, y: Float32, raw: MutPointer[Float32, MutAnyOrigin], dim: Int) -> UInt64:
     """One row's loss in the reference's units, soft binary64, over its `dim` raw scores at `raw` (a stage's, or the
-    initial prediction's). A multinomial model holds a column a class but the last, whose score is 0 (lane w707b: the
-    last class was left out of the sum, and its rows read class 0's score)."""
+    initial prediction's). A multinomial model holds one score column a class, `dim` of them, none held at 0 (lane
+    w1067; it held a column a class but the last, whose score was 0): the row's loss is its largest score plus the log
+    of the sum of exp(score - largest) over the classes, less its own class's score."""
     var yv = sf64_from_f32(y)
     if loss == GB_OOB_MULTINOMIAL:
-        var best = SF64_ZERO
-        for k in range(dim):
+        var best = sf64_from_f32(raw[unsafe_offset=0])
+        for k in range(1, dim):
             var v = sf64_from_f32(raw[unsafe_offset=k])
             if sf64_gt(v, best):
                 best = v
-        var total = sf64_exp(sf64_sub(SF64_ZERO, best))
+        var total = SF64_ZERO
         for k in range(dim):
             total = sf64_add(total, sf64_exp(sf64_sub(sf64_from_f32(raw[unsafe_offset=k]), best)))
         var cls = Int(y)
-        var own = sf64_from_f32(raw[unsafe_offset=cls]) if cls < dim else SF64_ZERO
+        var own = sf64_from_f32(raw[unsafe_offset=cls]) if (cls >= 0 and cls < dim) else SF64_ZERO
         return sf64_sub(sf64_add(best, sf64_log(total)), own)
     var p = sf64_from_f32(raw[unsafe_offset=0])
     var d = sf64_sub(yv, p)
@@ -80,12 +91,28 @@ def gb_oob_term(loss: Int, alpha: UInt64, y: Float32, raw: MutPointer[Float32, M
         if (d & SF64_SIGN) == UInt64(0):
             return sf64_mul(alpha, d)
         return sf64_mul(sf64_sub(alpha, sf64_from_int(1)), d)
+    if loss == GB_OOB_EXPONENTIAL:
+        # exp(-p) for class 1, exp(p) for class 0 (scikit-learn's factor is 1)
+        return sf64_exp(p ^ SF64_SIGN if y > Float32(0.5) else p)
+    if loss == GB_OOB_HUBER:
+        # `alpha` the threshold: d^2 / 2 up to it, threshold (|d| - threshold / 2) past it
+        var a = d & ~SF64_SIGN
+        if sf64_gt(a, alpha):
+            return sf64_mul(alpha, sf64_sub(a, sf64_mul(GB_OOB_HUBER_FIRST, alpha)))
+        return sf64_mul(GB_OOB_HUBER_FIRST, sf64_mul(a, a))
     # GB_OOB_BINOMIAL: 2 (log(1 + exp(p)) - y p), as log(1 + exp(-|p|)) + max(p, 0) - y p (no soft log1p exists)
     var absp = p & ~SF64_SIGN
     var softplus = sf64_add(sf64_log(sf64_add(SF64_ONE, sf64_exp(absp | SF64_SIGN))),
                             SF64_ZERO if (p & SF64_SIGN) != UInt64(0) else p)
     var half = sf64_sub(softplus, sf64_mul(yv, p))
     return sf64_add(half, half)
+
+
+@always_inline
+def gb_oob_residual(staged: MutPointer[Float32, MutAnyOrigin], y: Float32, i: Int, n: Int, stages: Int, stage: Int) -> Float32:
+    """Row i's absolute residual at the scores stage `stage` of a one-output fit started from: the initial prediction's
+    for stage 0, else the stage before's (gbdt/methods/stage_tree_body.mojo `stage_abs_residual`)."""
+    return stage_abs_residual(y, staged[unsafe_offset=n * stages if stage == 0 else i * stages + stage - 1])
 
 
 @always_inline

@@ -14,7 +14,7 @@ from neighbors.xn_request_run import xn_request_run, xn_scratch_f32, xn_scratch_
 from neighbors.neighbors_graph_run import XnOpRequest, xn_i32_word
 from x_neighbors.spatial_par import (
     SP_SOURCE_DELAUNAY, SP_SOURCE_KNN, SP_SOURCE_RADIUS, SP_TRANSFORM_NONE, SP_TRANSFORM_SPECTRAL, SP_INFO_WORDS,
-    SP_REFUSE_DUPLICATE, SP_REFUSE_RANGE, SP_TRANSFORM_COSINE,
+    SP_REFUSE_RANGE, SP_SOURCE_GIVEN, SP_TRANSFORM_COSINE,
 )
 from x_neighbors.spatial_par import SP_REFUSE_COPLANAR
 
@@ -27,8 +27,9 @@ struct SpatialGraphRequest(Copyable, Movable):
     double words are the caller's values as given; the bounds the image compares with are those values in
     float32, as every radius search takes its radius (lane w1032: they were rounded towards the inside, so a
     row at float32's 0.1 was outside a radius of 0.1 here and inside it in radius_neighbors). Lane spatial-3 (2026-11-29): `dim` the coordinates'
-    columns (2 or 3; `coords` is n x dim), `grid` Squidpy's grid coordinates (source kNN or Delaunay) with
-    `n_rings` rings; `transform` may be SP_TRANSFORM_COSINE."""
+    columns (any number, for SP_SOURCE_DELAUNAY 2 or 3; `coords` is n x dim), `grid` Squidpy's grid coordinates (source
+    kNN or Delaunay) with `n_rings` rings; `transform` may be SP_TRANSFORM_COSINE. `given`: the edges of SP_SOURCE_GIVEN,
+    their offsets and neighbours at the two address words (x_neighbors/hull.mojo `DelaunayEdges`), else 0."""
     var coords: Int
     var n: Int
     var source: Int
@@ -43,6 +44,9 @@ struct SpatialGraphRequest(Copyable, Movable):
     var dim: Int
     var grid: Bool
     var n_rings: Int
+    var given: Int
+    var given_starts: Int
+    var given_items: Int
 
 
 struct SpatialGraphOutcome(Movable):
@@ -84,6 +88,8 @@ def spatial_graph_room(request: SpatialGraphRequest) -> Int:
         # lane spatial-4: a 3-D Delaunay graph of points in general position averages about 15.5 neighbours
         # (16 n directed entries); its worst case is quadratic, which the counted second run takes
         room = max((16 if request.dim == 3 else 6) * n + diag, 2)
+    elif request.source == SP_SOURCE_GIVEN:
+        room = max(request.given + diag, 1)  # exact
     else:
         room = max(8 * n + diag, 1)
     if request.grid:
@@ -100,10 +106,15 @@ def _spatial_op(request: SpatialGraphRequest, at: Array[Int, 6], info: List[Int3
     var hi = request.hi if request.interval else 0.0
     var lo = request.lo if request.interval else 0.0
     var radius = request.radius if request.source == SP_SOURCE_RADIUS else 0.0
+    var ints: List[Int] = [request.n, request.source, request.k, 1 if request.interval else 0, 1 if request.set_diag else 0,
+                           request.transform, room, request.dim, 1 if request.grid else 0, request.n_rings]
+    if request.source == SP_SOURCE_GIVEN:
+        ints.append(0)  # (not `lent`)
+        ints.append(request.given)
+        ints.append(request.given_starts)
+        ints.append(request.given_items)
     return XnOpRequest("spatial_graph",
-        [request.coords, at[0], at[1], at[2], at[3], at[4], at[5], Int(info.unsafe_ptr())],
-        [request.n, request.source, request.k, 1 if request.interval else 0, 1 if request.set_diag else 0,
-         request.transform, room, request.dim, 1 if request.grid else 0, request.n_rings],
+        [request.coords, at[0], at[1], at[2], at[3], at[4], at[5], Int(info.unsafe_ptr())], ints^,
         [Float64(Float32(radius)), Float64(Float32(lo)), Float64(Float32(hi)),
          request.percentile])
 
@@ -151,9 +162,6 @@ def spatial_graph_fill(driver: XnDriver, request: SpatialGraphRequest, at: Array
     _ = xn_request_run(driver, _spatial_op(request, at, info, room))
     var info_at = Int(info.unsafe_ptr())
     var code = xn_i32_word(info_at, 3)
-    if code == SP_REFUSE_DUPLICATE:
-        raise Error("ValueError: spatial_neighbors: delaunay=True needs distinct points; point "
-                    + String(xn_i32_word(info_at, 4)) + " repeats another point's coordinates")
     if code == SP_REFUSE_RANGE:
         raise Error("ValueError: spatial_neighbors: delaunay=True evaluates its predicates exactly on the "
                     "coordinates as given, which needs their largest magnitude within 2^60 of the finest "

@@ -1,0 +1,12 @@
+diff --git a/x_linear/sgd_member.mojo b/x_linear/sgd_member.mojo
+--- a/x_linear/sgd_member.mojo
++++ b/x_linear/sgd_member.mojo
+@@ -1070,7 +1070,7 @@
+             # THE DEVICE HAND-OFF (lane w29-device-io): the same operations read a hand-off X (core/member_device_io
+             # .mojo `member_handoff_enter`, below)
+             # and the decision operations leave their scores or probabilities in a hand-off dst (lane w1041)
+-            bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
++            bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT  # SABOTAGE w1041a-sgd-outputs-home
+         return bits
+     if operation == MEMBER_OP_NEW:
+         if not call[].params or call[].param_count < 1:

@@ -189,6 +189,9 @@ struct MselScorer(ImplicitlyCopyable, Movable):
     var samples: Bool
     var w_at: Int
     var w_n: Int
+    # (audit w1068a) the words at `w_at` were tested by an earlier score of the same side (a boosting fit's every
+    # iteration): set per score by such a caller, not a word of the group
+    var w_read: Bool
     var w_word: Int
     var pos_float: Bool
     # lane mf-score8: the multioutput rule, force_finite, the metric's alpha
@@ -253,19 +256,13 @@ struct MselScorer(ImplicitlyCopyable, Movable):
     # THE PUBLIC METRIC'S DEFAULT-OPTION FORM (lane w3f3-c, 2026-11-24): a
     # named scorer is `sign * metric(y, response)` with the public metric
     # (scikit-learn's `_Scorer._score`; bindings/msel_scorer_native_door.mojo
-    # `_scorer_metric`), and with its default options the public metric runs
-    # a float32 kernel, not the x_metrics program: 'accuracy' the count / n
-    # fraction in float32 (bindings/mcls_classify_door.mojo `_accuracy`,
-    # metrics/host/metrics_oracle.mojo `host_accuracy_score_ptr`), the four
-    # regression rows the metrics image's kernels (bindings/mcls_cluster_door.mojo
-    # `_r2` / `_regression_error`; here `kernel`, core/metrics_entry_table.mojo,
-    # `kernel_ok` when the candidate's image publishes it, set per score by
-    # the search RUN). `own`: the row is the class's own `score` (scoring=None,
-    # `_own_score`): a classifier's exact accuracy fraction; a regressor's R^2
-    # is the public kernel, as its class's `score` (lane w3-fix-6, `_kernel_row`).
+    # `_scorer_metric`), and with its default options the public metric runs,
+    # for the four regression rows, the metrics image's kernels
+    # (metrics/regression_sums.mojo's sums; here `kernel`,
+    # metrics/metrics_entry_table.mojo, `kernel_ok` when the candidate's image
+    # publishes it, set per score by the search RUN), not the x_metrics program.
     var kernel: EntryRef
     var kernel_ok: Bool
-    var own: Bool
 
     def __init__(out self, name: StaticString, family: Int, metric: Int, avg: Int, sign: Float64, op: Int):
         self.name = name
@@ -287,6 +284,7 @@ struct MselScorer(ImplicitlyCopyable, Movable):
         self.samples = False
         self.w_at = 0
         self.w_n = 0
+        self.w_read = False
         self.w_word = SCORER_WEIGHTS_OK
         self.pos_float = False
         self.mo = REG_MO_UNIFORM
@@ -315,24 +313,15 @@ struct MselScorer(ImplicitlyCopyable, Movable):
         self.side_rows = 0
         self.kernel = entry_ref_unresolved()
         self.kernel_ok = False
-        self.own = False
 
 
 @always_inline
 def _kernel_row(row: MselScorer, w: Int, cols: Int, count: Int) -> Bool:
-    """A named regression row the public metric answers with its float32
+    """A named regression row the public metric answers with its default
     kernel (`MselScorer.kernel`): r2 / MSE / MAE / RMSE of the default tier,
     unweighted, one output, uniform_average, force_finite (r2), and r2 over
     at least two rows (fewer: the program's NaN and warning).
 
-    LANE w3-fix-6: the class's own score (scoring=None, `row.own`) over a
-    regressor is that class's `score`, the public `r2_score` of its float32
-    prediction (bindings/neighbors_knn_native_door.mojo `_reg_score`,
-    bindings/trees_public_score_door.mojo `trees_r2`): the same kernel.
-    REMOVED: `row.own` among the exits below, which kept scoring=None on
-    the float64 R^2 program and so off the class's own `score` in the last
-    bits (test_mf_rows8c `test_scoring_none_regressor_without_member_score_is_r2`).
-    `row.own` still keeps the classifiers' exact accuracy fraction.
     LANE w978: a class's `score` is the library's float64 R^2 now (lane w974,
     metricsfn/member_score.mojo), so the search scores a regressor's own row
     (scoring=None) by that body itself (model_selection/msel_search_run.mojo

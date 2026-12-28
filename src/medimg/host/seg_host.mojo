@@ -17,14 +17,14 @@ from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
-from image.ndi_distance import ndi_envelope_line
+from image.ndi_distance import NDI_CHESSBOARD, NDI_EUCLIDEAN, NDI_TAXICAB
 from medimg.body import (
     MiF32Ptr, MiI32Ptr, MiU8Ptr, MiU32Ptr, MiI64Ptr, MI_TPB, MI_CHUNK, MI_KEY_NONE, mi_bits, mi_word,
-    mi_distance, mi_binary, mi_volume, mi_chunks, mi_label_lane, mi_overlap_lane, mi_raw_lane, mi_edge, mi_line_base,
+    mi_axis_line, mi_distance_in, mi_binary, mi_volume, mi_chunks, mi_label_lane, mi_overlap_lane, mi_raw_lane, mi_edge, mi_line_base,
     mi_surface_lane, mi_tree_add, mi_fold_f32, OM_ONE, OM_PRED, OM_RAW, OM_TRUE,
 )
 from medimg.plan import (
-    OW_B, OW_C, OW_C0, OW_N, OC_WORDS, SW_B, SW_C, SW_C0, SW_RANK, SW_DIMS, SW_KIND, SW_DIRECTED, SW_SYMMETRIC,
+    OW_B, OW_C, OW_C0, OW_N, OC_WORDS, SW_B, SW_C, SW_C0, SW_RANK, SW_DIMS, SW_KIND, SW_DIRECTED, SW_METRIC, SW_SYMMETRIC,
     SF_PERCENTILE, MI_KIND_HAUSDORFF, MiSquares, mi_check_dims, KW_ROWS, KW_CODE, OW_FINISH, OW_MAPS, OW_PRED_C, OW_TRUE_C,
 )
 from medimg.finish import (
@@ -257,13 +257,19 @@ def medimg_surface_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     mi_check_dims(p[SW_RANK], p[SW_DIMS], p[SW_DIMS + 1], p[SW_DIMS + 2])
     var dims: List[Int] = [p[SW_DIMS], p[SW_DIMS + 1], p[SW_DIMS + 2]]
     var squares = MiSquares(f, dims)
-    if squares.wide:
-        _surface[DType.int64](a, p, f, dims, squares)
+    var metric = p[SW_METRIC] if len(p) > SW_METRIC else NDI_EUCLIDEAN
+    if metric == NDI_TAXICAB:
+        _surface[DType.int32, NDI_TAXICAB](a, p, f, dims, squares)
+    elif metric == NDI_CHESSBOARD:
+        _surface[DType.int32, NDI_CHESSBOARD](a, p, f, dims, squares)
+    elif squares.wide:
+        _surface[DType.int64, NDI_EUCLIDEAN](a, p, f, dims, squares)
     else:
-        _surface[DType.int32](a, p, f, dims, squares)
+        _surface[DType.int32, NDI_EUCLIDEAN](a, p, f, dims, squares)
 
 
-def _surface[T: DType](a: List[Int], p: List[Int], f: List[Float64], dims: List[Int], squares: MiSquares) raises:
+def _surface[T: DType, METRIC: Int](a: List[Int], p: List[Int], f: List[Float64], dims: List[Int],
+                                    squares: MiSquares) raises:
     var c = p[SW_C]
     var c0 = p[SW_C0]
     var rank = p[SW_RANK]
@@ -347,8 +353,8 @@ def _surface[T: DType](a: List[Int], p: List[Int], f: List[Float64], dims: List[
 
         def line_task(u: Int) {imm src, imm dst, imm vp, imm zp, imm lines, imm lchunk, imm na, imm stride, imm w}:
             for l in range(u * lchunk, min(lines, (u + 1) * lchunk)):  # native data loop (one task's lines)
-                ndi_envelope_line[T, False, False](src, dst, vp, vp, vp.unsafe_offset(l * na), zp.unsafe_offset(l * na),
-                                                   mi_line_base(l, stride, na), stride, na, w)
+                mi_axis_line[T, METRIC](src, dst, vp.unsafe_offset(l * na), zp.unsafe_offset(l * na), mi_line_base(l, stride, na),
+                                        stride, na, w)
 
         host_parallelize(line_task, ltasks)
         in_b = not in_b
@@ -362,7 +368,7 @@ def _surface[T: DType](a: List[Int], p: List[Int], f: List[Float64], dims: List[
         var e = _b(ep)
         var d = _f(dp)
         for t in range(u * chunk, min(m, (u + 1) * chunk)):  # native data loop (one task's voxels)
-            d[unsafe_offset=t] = mi_distance(Int(sq[unsafe_offset=t]), root) if e[unsafe_offset=t] != 0 else Float32(0)
+            d[unsafe_offset=t] = mi_distance_in[METRIC](Int(sq[unsafe_offset=t]), root) if e[unsafe_offset=t] != 0 else Float32(0)
 
     host_parallelize(sample_task, tasks)
     # per (side volume, chunk) unit: the device block's lanes and its tree

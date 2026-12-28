@@ -62,9 +62,7 @@ splitter's labels; a splitter's call words carry `groups` ([0] given, [1] count,
 NEGATIVE count: TEXT groups, minus their byte count, then the UTF-8 bytes of the labels joined by chr(31), one per
 word: core/schema/split.json, SHARED NEED R1-6 of lane AUDIT-N-SPLIT).
 
-WHAT IS NOT SERVED (refused in words, never different): a float32 2-D y of StratifiedShuffleSplit whose values are
-not whole numbers below 2**24 (its joined-row text is NumPy's float32 str, which the core does not print:
-c_pending); get_n_splits past 2**63 - 1 (Python's int is unbounded; the RESULT field is an int64), and a shuffle
+WHAT IS NOT SERVED (refused in words, never different): get_n_splits past 2**63 - 1 (Python's int is unbounded; the RESULT field is an int64), and a shuffle
 splitter's get_n_splits of a non-integral n_splits (Python answers the float as stored). Python yields LeaveOneOut
 / LeavePOut / the group-out splits lazily; the C form holds them all (the same rows), refused in words when their
 row count passes an int64.
@@ -102,6 +100,7 @@ from core.label_encode import host_unique_inverse, LABEL_KIND_F64
 from core.member_labels import MEMBER_LABELS_TEXT, member_labels_encode_text, member_labels_encode_text_rows
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS, MEMBER_NOTICE_SPLIT_LEAST
 from core.member_schema_text import schema_float_repr, schema_repr_text, schema_parse_int
+from core.float_text import numpy_float32_str
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,
@@ -378,7 +377,7 @@ def split_spec_of_words(words: List[Float64], route: MselSplitRoute) raises -> M
     from the same values. A random_state=None seed is left (0, ok): the caller draws (`split_seed_fresh`). Refuses a
     kind that is no splitter. Once per construction (NEW) and once per meta admission (`split_spec_of_handle`)."""
     if len(words) < SPLIT_WORDS:
-        raise Error("mojolearn: internal error (please report it): a SPLIT member takes " + String(SPLIT_WORDS) + " words, got " + String(len(words)))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a SPLIT member takes " + String(SPLIT_WORDS) + " words, got " + String(len(words)))
     var kind = Int(words[SPLIT_W_KIND])
     if not split_is_splitter(kind):
         raise Error("TypeError: mojolearn core C API: a " + split_kind_name(kind) + " is not a splitter")
@@ -395,7 +394,7 @@ def split_spec_of_words(words: List[Float64], route: MselSplitRoute) raises -> M
     elif kind == MSEL_SPEC_PREDEFINED:
         var count = Int(words[SPLIT_W_FOLDS])
         if count < 0 or SPLIT_WORDS + count > len(words):
-            raise Error("mojolearn: internal error (please report it): a PredefinedSplit's test_fold words are short")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PredefinedSplit's test_fold words are short")
         var coded = _value_codes(Int(words.unsafe_ptr()) + 8 * SPLIT_WORDS, count, "test_fold")
         _ = len(words)  # read through its address above
         s.folds = coded.codes.copy()
@@ -425,7 +424,7 @@ def split_spec_of_words(words: List[Float64], route: MselSplitRoute) raises -> M
         # PredefinedSplit's test_fold (count, then the words), read by THE ONE READER (MODEL: the PREDEFINED branch)
         var count = Int(words[SPLIT_W_FOLDS])
         if count < 0 or SPLIT_WORDS + count > len(words):
-            raise Error("mojolearn: internal error (please report it): an _IterableCV's folds words are short")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an _IterableCV's folds words are short")
         var listed = msel_listed_sides_of_words(Int(words.unsafe_ptr()) + 8 * SPLIT_WORDS, count)
         _ = len(words)  # read through its address above
         swap(s.listed_train, listed.train)
@@ -916,8 +915,8 @@ def _y_codes(y: MemberMatrix, n: Int) raises -> MselTargetCodes:
 def split_joined_codes(y: MemberMatrix, name: String) raises -> MselTargetCodes:
     """StratifiedShuffleSplit's labels of a 2-D y (scikit-learn 1.9: each row's values' str joined by one space, then
     np.unique: `_strat_joined_rows` and `msel_joined_row_codes`): NumPy's str of an int is its decimal, of a float64
-    Python's repr; a float32's is NumPy's float32 str, printed here only for whole values below 2**24 (where it is the
-    float64 repr: c_pending otherwise). The rows' texts are built across the host's workers. TEXT labels (either layout)
+    Python's repr, of a float32 the same with the float32's own shortest digits (core/float_text.mojo
+    `numpy_float32_str`). The rows' texts are built across the host's workers. TEXT labels (either layout)
     are their own str (core/member_labels.mojo `member_labels_encode_text_rows`). train_test_split(stratify=) of a 2-D
     array reads this body too (model_selection/msel_fn_entry.mojo)."""
     var n = y.rows
@@ -932,22 +931,12 @@ def split_joined_codes(y: MemberMatrix, name: String) raises -> MselTargetCodes:
     var dtype = y.dtype
     var tasks = host_predict_task_count_work(n, n * cols)
     var chunk = host_predict_chunk(n, tasks)
-    # care-functions (2026-12-06): a float32 y's c_pending test (a whole value below 2**24) runs inside the row tasks,
-    # one flag a task (was a serial pre-scan over every value before the parallel join)
-    var pending = List[Int](length=max(tasks, 1), fill=0)
-    var pending_at = Int(pending.unsafe_ptr())
 
-    def join(t: Int) {imm at, imm data, imm dtype, imm cols, imm chunk, imm n, imm pending_at}:
+    def join(t: Int) {imm at, imm data, imm dtype, imm cols, imm chunk, imm n}:
         var dst = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=at)
         var view = MemberMatrix(data, n, cols, dtype)
         var begin = t * chunk
         var end = min(begin + chunk, n)
-        if dtype == MEMBER_F32:
-            for i in range(begin * cols, end * cols):
-                var v = _y_at(view, i)
-                if isnan(v) or v != floor(v) or v >= 16777216.0 or v <= -16777216.0:
-                    _IntP(unsafe_from_address=pending_at)[unsafe_offset=t] = 1
-                    return
         for i in range(begin, end):
             var text = String("")
             for j in range(cols):
@@ -956,16 +945,13 @@ def split_joined_codes(y: MemberMatrix, name: String) raises -> MselTargetCodes:
                 var v = _y_at(view, i * cols + j)
                 if dtype == MEMBER_I32 or dtype == MEMBER_I64:
                     text += String(Int(v))
+                elif dtype == MEMBER_F32:
+                    text += numpy_float32_str(v.cast[DType.float32]())
                 else:
                     text += schema_float_repr(v)
             dst[unsafe_offset=i] = text^
 
     host_parallelize(join, max(tasks, 1))
-    for t in range(len(pending)):  # small-loop(one flag per row task)
-        if pending[t] != 0:
-            raise Error("NotImplementedError: mojolearn core C API: " + name + " stratifies a 2-D float32 y on "
-                        + "NumPy's float32 str of each value, which the core prints for whole values below 2**24 "
-                        + "only; pass y as float64")
     var coded = msel_joined_row_codes(rows_text)
     _ = len(rows_text)  # written through its address by the workers above
     return coded^
@@ -1199,7 +1185,7 @@ def _lpo_window(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error(_X_MISSING)
     var n = call[].x.rows
     if call[].params == 0 or call[].param_count < 2:
-        raise Error("mojolearn: internal error (please report it): LeavePOut.split_window reads start and count (two call words)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: LeavePOut.split_window reads start and count (two call words)")
     var given = _F64P(unsafe_from_address=call[].params)
     var start = Int(given[unsafe_offset=0])
     var count = Int(given[unsafe_offset=1])
@@ -1394,7 +1380,7 @@ def _grid_iter(slot: _SlotPtr, call: _CallPtr) raises:
     var query = call[].block if (call[].flags & MEMBER_FAMILY_QUERY) != 0 else -1
     if slot[].kind == SPLIT_KIND_GRID and query == 0:
         if call[].params == 0 or call[].param_count < 1:
-            raise Error("mojolearn: internal error (please report it): ParameterGrid.__getitem__ needs its ind word")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: ParameterGrid.__getitem__ needs its ind word")
         slot[].dicts = List[Int64]()
         slot[].choices = List[Int64]()
         split_grid_candidate(layout, Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0]), slot[].dicts, slot[].choices)
@@ -1436,7 +1422,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= SPLIT_BLOCK_COUNT:
-            raise Error("mojolearn: internal error (please report it): a SPLIT member has " + String(SPLIT_BLOCK_COUNT) + " blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a SPLIT member has " + String(SPLIT_BLOCK_COUNT) + " blocks")
         block = MEMBER_BLOCK_NOTICES if block == SPLIT_BLOCK_COUNT - 1 else MEMBER_BLOCK_FAMILY + block
     if block == SPLIT_BLOCK_TRAIN:
         call[].dst = MemberMatrix(Int(slot[].train.unsafe_ptr()), 1, len(slot[].train), MEMBER_I64)
@@ -1458,7 +1444,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].notices.unsafe_ptr()), len(slot[].notices) // MEMBER_NOTICE_WORDS,
                                   MEMBER_NOTICE_WORDS, MEMBER_F64)
     else:
-        raise Error("mojolearn: internal error (please report it): a SPLIT member has no block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a SPLIT member has no block " + String(block))
     call[].block = block
     call[].out_cols = SPLIT_BLOCK_COUNT
 
@@ -1469,14 +1455,14 @@ def _split_member(operation: Int, address: Int) raises -> Int:
         return _CAPABILITIES
     if operation == MEMBER_OP_NEW:
         if call[].param_count < SPLIT_WORDS or not call[].params:
-            raise Error("mojolearn: internal error (please report it): a SPLIT member takes at least " + String(SPLIT_WORDS) + " words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a SPLIT member takes at least " + String(SPLIT_WORDS) + " words")
         var given = _F64P(unsafe_from_address=call[].params)
         var words = List[Float64](length=call[].param_count, fill=0.0)
         for i in range(call[].param_count):  # small-loop(the NEW words: 18 and a PredefinedSplit's folds)
             words[i] = given[unsafe_offset=i]
         var kind = Int(words[SPLIT_W_KIND])
         if not _known_kind(kind):
-            raise Error("mojolearn: internal error (please report it): unknown SPLIT member kind " + String(kind))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown SPLIT member kind " + String(kind))
         var spec = MselSplitSpec()
         if split_is_splitter(kind):
             spec = split_spec_of_words(words, meta_route_entries().split)

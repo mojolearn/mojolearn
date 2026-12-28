@@ -550,7 +550,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         ref dst = call[].dst
         var k = Int(w[SCVI_W_LATENT])
         if not dst.dense_host(MEMBER_F32) or dst.rows != x.rows or dst.cols != k:
-            raise Error("mojolearn: internal error (please report it): SCVI.fit_transform writes a dense host float32 n_cells x n_latent dst")
+            raise Error("ValueError: the output buffer holds n_latent = " + String(k) + " values per row of X")
         var cfg = _config(slot)
         var ints: List[Int] = [SCVI_LATENT, SCVI_CHUNK_DEFAULT, SCVI_MC_SAMPLES, 1, 1, 0, Int(w[SCVI_W_SEED_LO]),
                                Int(w[SCVI_W_SEED_HI]), 0]
@@ -575,7 +575,7 @@ def _config(slot: _SlotP) raises -> ScviConfig:
 
 def _sink(call: _CallP) raises -> MutPointer[List[ResultArray], MutUntrackedOrigin]:
     if call[].result_sink == 0:
-        raise Error("mojolearn: internal error (please report it): an SCVI query writes its outputs into the call's RESULT")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an SCVI query writes its outputs into the call's RESULT")
     return MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=call[].result_sink)
 
 
@@ -874,15 +874,15 @@ def _load_file(path: String, mut slot: ScviMemberSlot) raises:
 
 def _new(call: _CallP) raises -> ScviMemberSlot:
     if call[].param_count < SCVI_WORDS or not call[].params:
-        raise Error("mojolearn: internal error (please report it): an SCVI member takes " + String(SCVI_WORDS) + " parameters")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an SCVI member takes " + String(SCVI_WORDS) + " parameters")
     var w = _F64P(unsafe_from_address=call[].params)
     if Int(w[unsafe_offset=0]) != SCVI_KIND:
-        raise Error("mojolearn: internal error (please report it): unknown SCVI member kind " + String(Int(w[unsafe_offset=0])))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown SCVI member kind " + String(Int(w[unsafe_offset=0])))
     var slot = ScviMemberSlot()
     var source = Int(w[unsafe_offset=SCVI_W_SOURCE])
     if source > 0:
         if call[].param_count < SCVI_WORDS + (source + 7) // 8:
-            raise Error("mojolearn: internal error (please report it): SCVI.load's path words are short")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: SCVI.load's path words are short")
         _load_file(member_words_take_text(call[].params, SCVI_WORDS, source), slot)
         slot.words[SCVI_W_SOURCE] = 0.0
         slot.scalars = [Float64(slot.genes), Float64(slot.batches), Float64(slot.labels), Float64(slot.epochs),
@@ -898,7 +898,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _BLOCKS:
-            raise Error("mojolearn: internal error (please report it): an SCVI member has " + String(_BLOCKS) + " blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an SCVI member has " + String(_BLOCKS) + " blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block - 1
     if not slot[].fitted:
         raise Error(_NOT_FITTED)
@@ -914,7 +914,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
         else:
             call[].dst = MemberMatrix(0, 0, 0, MEMBER_NONE)
     else:
-        raise Error("mojolearn: internal error (please report it): an SCVI member has no block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an SCVI member has no block " + String(block))
     call[].block = block
     call[].out_cols = _BLOCKS
 
@@ -925,7 +925,7 @@ def _import_f32(view: MemberMatrix, what: String) raises -> List[Float32]:
     if count == 0:
         return out^
     if not view.dense_host(MEMBER_F32):
-        raise Error("mojolearn: internal error (please report it): the SCVI " + what + " block is a dense host float32 vector")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the SCVI " + what + " block is a dense host float32 vector")
     unsafe_memcpy(dest=out.unsafe_ptr(), src=_F32P(unsafe_from_address=view.data), count=count)
     return out^
 
@@ -944,7 +944,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         slot[].validation = _import_f32(x, "validation_curve") if slot[].has_validation else List[Float32]()
     elif call[].block == MEMBER_BLOCK_SCALARS:
         if not x.dense_host(MEMBER_F64) or x.rows * x.cols < 4:
-            raise Error("mojolearn: internal error (please report it): the SCVI scalars block is four host float64 words (n_genes, n_batch, n_labels, "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the SCVI scalars block is four host float64 words (n_genes, n_batch, n_labels, "
                         + "n_epochs)")
         var src = _F64P(unsafe_from_address=x.data)
         slot[].genes = Int(src[unsafe_offset=0])
@@ -953,7 +953,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         slot[].epochs = Int(src[unsafe_offset=3])
         slot[].imported_scalars = True
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): an SCVI member has no fitted block " + String(call[].block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an SCVI member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if not slot[].imported_scalars or slot[].genes < 1 or slot[].batches < 1 or slot[].labels < 1:
@@ -1036,7 +1036,7 @@ def _scvi_member(operation: Int, address: Int) raises -> Int:
         elif code == SCVI_Q_SAVE:
             _save(slot, call)
         else:
-            raise Error("mojolearn: internal error (please report it): SCVI has no method query " + String(code))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: SCVI has no method query " + String(code))
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:

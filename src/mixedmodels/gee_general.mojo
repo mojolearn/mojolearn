@@ -39,11 +39,12 @@ from mixedmodels.gee_words import (
 )
 from mixedmodels.blocks import BlockPlan, mm_rows_long
 from mixedmodels.gee_general_words import (
-    ggw_resid_width, ggw_dep_width, ggw_step_work, ggw_block_unit, ggw_dep, ggw_step, ggw_final, MMW_COV_NESTED,
-    GG_LAUNCH_WORDS, GG_HEAD, GR_LEN, GB_RESID, GB_RESID_LEAF, GB_SUM, GB_SUM_LEAF, GB_FOLD,
+    gee_bias_final_w, gee_bias_held, ggw_resid_width, ggw_dep_width, ggw_step_work, ggw_block_unit, ggw_dep, ggw_step, ggw_final, MMW_COV_NESTED,
+    GG_LAUNCH_WORDS, GG_HEAD, GR_LEN, GB_RESID, GB_RESID_LEAF, GB_SUM, GB_SUM_LEAF, GB_FOLD, GB_BIAS_LEAF,
 )
 from mixedmodels.gee_nested import GeeColumn, GeeStep, NestedPlan, nested_moments, nested_residuals
-from mixedmodels.gee_nested_words import ns_group_words, ns_rows_unit, ns_groups_unit, NS_START, NS_ROWS, NS_PAIRS
+from mixedmodels.gee_nested_words import ns_group_words, ns_rows_unit, ns_groups_unit, NS_BIAS, NS_START, NS_ROWS, NS_PAIRS
+from mixedmodels.gee_project_words import np_unit
 from mixedmodels.lmm_words import mmw_gj_inverse
 
 #: the addresses, integers and floats of the operation MM_NATIVE_OP_GEE_GENERAL (mixedmodels/plan.mojo holds the
@@ -67,7 +68,8 @@ comptime GG_SCALARS = 15  # out: scale, alpha, score norm
 comptime GG_COUNTS = 16  # out: iterations, converged; Nested: a third, `nested_moments`' answer (Int words)
 comptime GG_DEP = 17  # out: Nested's correlations and components (2 (levels + 1))
 comptime GG_LAST = 18  # out: B, u, sum u u' at the fit (2 p p + p)
-comptime GG_ADDRESSES = 19
+comptime GG_BIAS = 19  # out: the bias-reduced covariance, p x p, where GI_BIAS asks it
+comptime GG_ADDRESSES = 20
 comptime GI_N = 0
 comptime GI_P = 1
 comptime GI_GROUPS = 2
@@ -86,7 +88,9 @@ comptime GI_HAS_WEIGHTS = 14
 comptime GI_LEVELS = 15
 comptime GI_FREE = 16  # r
 comptime GI_SCALE_MODE = 17
-comptime GI_LEN = 18
+comptime GI_BIAS = 18
+comptime GI_NEAREST = 19  # Nested: cov_nearest_method 'nearest', else 'clipped'
+comptime GI_LEN = 20
 comptime GD_CTOL = 0
 comptime GD_SCALING = 1
 comptime GD_SCALE = 2
@@ -117,7 +121,7 @@ struct GeeGeneral(Copyable, Movable):
 
     def __init__(out self, a: List[Int], i: List[Int], f: List[Float64], budget: Int) raises:
         if len(a) != GG_ADDRESSES or len(i) != GI_LEN or len(f) != GD_LEN:
-            raise Error("mixedmodels native ABI: a general GEE takes 19 addresses, 18 integer and 3 float words")
+            raise Error("mixedmodels native ABI: a general GEE takes 20 addresses, 20 integer and 3 float words")
         for k in range(GG_ADDRESSES):  # small-loop(the call's addresses)
             if a[k] == 0:
                 raise Error("mixedmodels native ABI: null address " + String(k))
@@ -147,7 +151,7 @@ struct GeeGeneral(Copyable, Movable):
                 + " a group may take (cov_struct=Nested() factors a matrix of a group's rows by its rows: use smaller "
                 + "groups or Exchangeable())")
         self.plan = NestedPlan(self.starts, self.max_size, mm_leaf_count(i[GI_GROUPS]), i[GI_P], i[GI_LEVELS], weighted,
-                               budget)
+                               budget, i[GI_NEAREST] != 0)
 
     def nested(self) -> Bool:
         return self.i[GI_COV] == MMW_COV_NESTED
@@ -183,7 +187,7 @@ struct GeePlainRequest(Movable):
         self.rest = List[Float64](length=ggw_dep_width(0) + 2 * p * p + p, fill=0.0)
         var spare = Int(self.rest.unsafe_ptr())
         self.a = [y, x, offset, exposure, codes, time, beta0, y, y, Int(self.basis.unsafe_ptr()), params, robust, naive, mu,
-                  resid, scalars, counts, spare, spare + 8 * ggw_dep_width(0)]
+                  resid, scalars, counts, spare, spare + 8 * ggw_dep_width(0), spare]  # (the last: GG_BIAS, not asked)
         self.i = List[Int](length=GI_LEN, fill=0)
         for k in range(len(i)):  # small-loop(the plain call's integer words)
             self.i[k] = i[k]
@@ -233,7 +237,8 @@ def _batch_sums[C: GeeColumn, SUMS: Int, LEAF: Int](mut column: C, g: GeeGeneral
         if blocks > count:
             column.blocks[GB_FOLD](GeeStep(count * width, plan.most, base, count, width=width))
         var leaves = (count + MMW_LEAF_GROUPS - 1) // MMW_LEAF_GROUPS
-        column.blocks[LEAF](GeeStep(leaves, MMW_LEAF_GROUPS * leaf_cost, base, count, meat=meat))
+        # (`width`: read by GB_BIAS_LEAF alone)
+        column.blocks[LEAF](GeeStep(leaves, MMW_LEAF_GROUPS * leaf_cost, base, count, meat=meat, width=g.i[GI_FREE]))
 
 
 def _residuals[C: GeeColumn](mut column: C, g: GeeGeneral) raises:
@@ -243,6 +248,25 @@ def _residuals[C: GeeColumn](mut column: C, g: GeeGeneral) raises:
         return
     _batch_sums[C, GB_RESID, GB_RESID_LEAF](column, g, GR_LEN, 1, 10, 2 * GG_HEAD, False)
     column.fold_residuals()
+
+
+def _bias_reduced[C: GeeColumn](mut column: C, g: GeeGeneral) raises:
+    """One pass more over the groups, for the caller who asked: the bias-reduced covariance (mixedmodels/
+    gee_general_words.mojo `gee_bias_add_w`) from the fit's B, which the last moments left in leaf 0."""
+    column.hold_total()
+    var p = g.i[GI_P]
+    if g.nested():
+        _ = nested_moments[C, NS_BIAS](column, g.plan, True, g.i[GI_FREE])
+    else:
+        var width = gee_sums_width(p, g.i[GI_COV], False)
+        _batch_sums[C, GB_SUM, GB_BIAS_LEAF](column, g, width, width, 10, 12 * p * (p + 1) + p * p * p, True)
+        column.fold_leaves(2 * p * p + p)
+    column.finish_bias()
+    var out = _f64(g.a[GG_BIAS])
+    for k in range(p * p):  # small-loop(the covariance)
+        if out[unsafe_offset=k] != out[unsafe_offset=k]:
+            raise Error("ValueError: GEE: cov_type='bias_reduced' is not available: without one of the groups the others "
+                + "do not determine the coefficients")
 
 
 def _moments[C: GeeColumn](mut column: C, g: GeeGeneral, meat: Bool) raises -> Int:
@@ -295,6 +319,8 @@ def gee_general_fit[C: GeeColumn](mut column: C, g: GeeGeneral) raises:
     var state = column.finish()
     if state[GEE_ST_SINGULAR] != 0.0:
         raise Error(gee_singular_text())
+    if g.i[GI_BIAS] != 0:
+        _bias_reduced(column, g)
     var scalars = _f64(g.a[GG_SCALARS])
     scalars[unsafe_offset=1] = state[GEE_ST_ALPHA]
     scalars[unsafe_offset=2] = score
@@ -345,6 +371,7 @@ struct HostGee(GeeColumn, Movable):
     var scaled: List[Float64]
     var status: List[Int]  # Nested: the groups' states and the word of a try
     var flag: List[Int]
+    var projected: List[Float64]  # Nested: the projections' workspace, empty until a correlation has no factor
     var leaves: Int
 
     def __init__(out self, var g: GeeGeneral) raises:
@@ -377,6 +404,7 @@ struct HostGee(GeeColumn, Movable):
         self.scaled = List[Float64](length=n * (p + 1), fill=0.0)
         self.status = List[Int](length=g.i[GI_GROUPS] if nested else 1, fill=0)
         self.flag = List[Int](length=1, fill=0)
+        self.projected = List[Float64]()
         self.g = g^
 
     def blocks[STEP: Int](mut self, step: GeeStep) raises:
@@ -414,7 +442,6 @@ struct HostGee(GeeColumn, Movable):
         var base = step.base
         var slots = step.slots
         var k0 = step.k0
-        var halved = step.halved
         var meat = step.meat
         var g_count = self.g.i[GI_GROUPS]
         var family = self.g.i[GI_FAMILY]
@@ -440,7 +467,7 @@ struct HostGee(GeeColumn, Movable):
         var units = mm_tasks(last - first, (last - first) * step.cost)
         var chunk = host_predict_chunk(last - first, units)
 
-        def task(unit: Int) {imm first, imm last, imm chunk, imm base, imm slots, imm k0, imm halved, imm meat,
+        def task(unit: Int) {imm first, imm last, imm chunk, imm base, imm slots, imm k0, imm meat,
                              imm g_count, imm family, imm p, imm levels, imm weighted, imm leaves, imm yp, imm xp, imm op,
                              imm sp, imm bp, imm wp, imm np, imm dp, imm tp, imm rows, imm ws, imm state, imm flag,
                              imm resid, imm parts}:
@@ -448,8 +475,38 @@ struct HostGee(GeeColumn, Movable):
                 comptime if STEP <= NS_PAIRS:
                     ns_rows_unit[STEP](u, g_count, family, yp, xp, op, p, sp, bp, wp, weighted, np, levels, rows, resid)
                 else:
-                    ns_groups_unit[STEP](u, base, slots, k0, halved, meat, g_count, leaves, p, levels, weighted, wp, np,
+                    ns_groups_unit[STEP](u, base, slots, k0, meat, g_count, leaves, p, levels, weighted, wp, np,
                                          sp, dp, tp, rows, ws, state, flag, parts)
+
+        host_parallelize(task, units)
+
+    def project[STEP: Int](mut self, step: GeeStep) raises:
+        var hold = self.g.plan.words
+        if len(self.projected) == 0:  # the first projection of a fit
+            self.projected = List[Float64](length=4 * hold, fill=0.0)
+        var last = step.units
+        var base = step.base
+        var slots = step.slots
+        var k0 = step.k0
+        var tries = step.tries
+        var nearest = step.meat
+        var g_count = self.g.i[GI_GROUPS]
+        var levels = self.g.i[GI_LEVELS]
+        var np = mm_wptr(self.nest)
+        var sp = mm_sptr(self.g.starts)
+        var dp = mm_wptr(self.dep)
+        var tp = mm_sptr(self.g.plan.tab)
+        var pw = mm_wptr(self.projected)
+        var ws = mm_wptr(self.ws)
+        var state = mm_sptr(self.status)
+        var flag = mm_sptr(self.flag)
+        var units = mm_tasks(last, last * step.cost)
+        var chunk = host_predict_chunk(last, units)
+
+        def task(unit: Int) {imm last, imm chunk, imm base, imm slots, imm k0, imm tries, imm nearest, imm g_count,
+                             imm levels, imm np, imm sp, imm dp, imm tp, imm hold, imm pw, imm ws, imm state, imm flag}:
+            for u in range(unit * chunk, min((unit + 1) * chunk, last)):  # this task's units
+                np_unit[STEP](u, base, slots, k0, tries, nearest, g_count, levels, np, sp, dp, tp, hold, pw, ws, state, flag)
 
         host_parallelize(task, units)
 
@@ -501,6 +558,21 @@ struct HostGee(GeeColumn, Movable):
 
         host_parallelize(rows, units)
         return self.state.copy()
+
+    def hold_total(mut self) raises:
+        var p = self.g.i[GI_P]
+        var r = self.g.i[GI_FREE]
+        var total = List[Float64](length=gee_bias_held(p, r, self.leaves), fill=0.0)
+        for k in range(p * p):  # small-loop(B)
+            total[k] = self.parts[k]
+        if r < p:
+            for k in range(p * r):  # small-loop(the free directions)
+                total[p * p + k] = _f64(self.g.a[GG_BASIS])[unsafe_offset=k]
+        self.w = total^
+
+    def finish_bias(mut self) raises:
+        var p = self.g.i[GI_P]
+        gee_bias_final_w(mm_wptr(self.parts), p, dw(self.g.f[GD_SCALING]), mm_addr_w(self.g.a[GG_BIAS]))
 
 
 def gee_general_host(a: List[Int], i: List[Int], f: List[Float64]) raises:

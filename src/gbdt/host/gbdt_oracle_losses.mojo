@@ -88,9 +88,15 @@ from checks.numerics import (
 from core.sort_key_words import float_to_sortable
 from core.host_parallel import host_parallelize
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
+from gbdt.metrics.percentile_body import (
+    LEAF_PERCENTILE_LINEAR, PERCENTILE_NEED_HAIR, leaf_is_percentile, leaf_is_solved, percentile_between,
+    percentile_linear_rank, percentile_lower_rank,
+)
 from gbdt.targets.pointwise_bodies import (
     BODY_OBJ_CROSSENTROPY,
     BODY_OBJ_EXPECTILE,
+    BODY_OBJ_EXPONENTIAL,
+    BODY_OBJ_GAMMA,
     BODY_OBJ_HUBER,
     BODY_OBJ_LOGLINQUANTILE,
     BODY_OBJ_LOGLOSS,
@@ -141,6 +147,7 @@ from gbdt.host.gbdt_oracle_query import (
 )
 from gbdt.host.lightgbm_ranking import HostLightGBMRank
 from gbdt.host.ranking_fit import HostRankingFit, check_host_rank_targets
+from gbdt.targets.pfound_metric import PFoundMetric
 from gbdt.targets.ranking_options import DEFAULT_NDCG_CUTOFF, OBJECTIVE_QUERY_SOFTMAX, is_lightgbm_ranking, uses_grouped_rank_workspace, ranking_loss, ranking_seed
 from gbdt.host.gbdt_oracle_yeti import yeti_rank_eval, yeti_rank_search_pass
 from gbdt.data.yeti_rank_tasks import YetiRankTasks, yeti_rank_tasks
@@ -235,6 +242,9 @@ comptime GBDT_OBJ_LQ = BODY_OBJ_LQ
 comptime GBDT_OBJ_EXPECTILE = BODY_OBJ_EXPECTILE
 comptime GBDT_OBJ_TWEEDIE = BODY_OBJ_TWEEDIE
 comptime GBDT_OBJ_HUBER = BODY_OBJ_HUBER
+#: (lane w1049) scikit-learn's gamma deviance and exponential loss, the device's OBJECTIVE_GAMMA / OBJECTIVE_EXPONENTIAL
+comptime GBDT_OBJ_GAMMA = BODY_OBJ_GAMMA
+comptime GBDT_OBJ_EXPONENTIAL = BODY_OBJ_EXPONENTIAL
 #: `OBJECTIVE_QUERY_RMSE` (`pointwise_targets.mojo`), the querywise target of
 #: `gbdt/host/gbdt_oracle_query.mojo`
 comptime GBDT_OBJ_QUERY_RMSE = 14
@@ -306,6 +316,10 @@ def _weighted_der(objective: Int, t: Float32, p: Float32, alpha: Float32, weight
         return weighted_der[BODY_OBJ_TWEEDIE](t, p, alpha, weight)
     elif objective == GBDT_OBJ_HUBER:
         return weighted_der[BODY_OBJ_HUBER](t, p, alpha, weight)
+    elif objective == GBDT_OBJ_GAMMA:
+        return weighted_der[BODY_OBJ_GAMMA](t, p, alpha, weight)
+    elif objective == GBDT_OBJ_EXPONENTIAL:
+        return weighted_der[BODY_OBJ_EXPONENTIAL](t, p, alpha, weight)
     return Float32(0.0)
 
 
@@ -331,6 +345,10 @@ def _weighted_der2(objective: Int, t: Float32, p: Float32, alpha: Float32, weigh
         return weighted_der2[BODY_OBJ_TWEEDIE](t, p, alpha, weight)
     elif objective == GBDT_OBJ_HUBER:
         return weighted_der2[BODY_OBJ_HUBER](t, p, alpha, weight)
+    elif objective == GBDT_OBJ_GAMMA:
+        return weighted_der2[BODY_OBJ_GAMMA](t, p, alpha, weight)
+    elif objective == GBDT_OBJ_EXPONENTIAL:
+        return weighted_der2[BODY_OBJ_EXPONENTIAL](t, p, alpha, weight)
     return Float32(0.0)
 
 
@@ -356,6 +374,10 @@ def _weighted_score(objective: Int, t: Float32, p: Float32, alpha: Float32, weig
         return weighted_score[BODY_OBJ_TWEEDIE](t, p, alpha, weight)
     elif objective == GBDT_OBJ_HUBER:
         return weighted_score[BODY_OBJ_HUBER](t, p, alpha, weight)
+    elif objective == GBDT_OBJ_GAMMA:
+        return weighted_score[BODY_OBJ_GAMMA](t, p, alpha, weight)
+    elif objective == GBDT_OBJ_EXPONENTIAL:
+        return weighted_score[BODY_OBJ_EXPONENTIAL](t, p, alpha, weight)
     return Float32(0.0)
 
 
@@ -897,8 +919,14 @@ def _exact_estimate(
     bin order, `g_weights`, or 1.0 when it is empty; lane gbdt-cpu-rest
     2026-11-23), the MAPE quotient `w / max(1, |r|)`, the stable sort of each leaf
     on bits [10, 32) of the sortable key, the prefix weights, the need
-    weights and the binary search, then `RegularizeImpl`."""
+    weights and the binary search, then `RegularizeImpl`. Under one of the
+    scikit-learn classes' two percentiles (audit w1049a,
+    gbdt/metrics/percentile_body.mojo) `compute_percentile_leaves`' twin: the
+    sort on every bit, then at unit weight the value at its rank, weighted
+    the first whose running weight reaches the need."""
     var n_leaves = len(sizes)
+    var percentile = leaf_is_percentile(loss.method)
+    var first_bit = UInt32(0) if percentile else UInt32(GBDT_EXACT_FIRST_BIT)
     var is_mape = loss.objective == GBDT_OBJ_MAPE
     if (not is_mape) and loss.objective != GBDT_OBJ_MAE and loss.objective != GBDT_OBJ_QUANTILE:
         raise Error(
@@ -949,7 +977,7 @@ def _exact_estimate(
     var ow_p = rebind[HostF32Ptr](ordered_weights.unsafe_ptr())
     var flags_p = rebind[_BoolPtr](flags.unsafe_ptr())
 
-    def sort_leaves(unit: Int) {imm l_units, imm n_leaves, imm off_p, imm sz_p, imm res_p, imm w_p, imm ot_p, imm ow_p, imm flags_p}:
+    def sort_leaves(unit: Int) {imm l_units, imm n_leaves, imm off_p, imm sz_p, imm res_p, imm w_p, imm ot_p, imm ow_p, imm flags_p, imm first_bit}:
         var leaf = unit
         while leaf < n_leaves:
             var base = off_p[unsafe_offset=leaf]
@@ -958,7 +986,7 @@ def _exact_estimate(
                 var keys = List[UInt64](capacity=size)
                 for k in range(size):
                     var key = float_to_sortable(bitcast[DType.uint32](res_p[unsafe_offset=base + k]))
-                    keys.append((UInt64(key >> UInt32(GBDT_EXACT_FIRST_BIT)) << UInt64(32)) | UInt64(k))
+                    keys.append((UInt64(key >> first_bit) << UInt64(32)) | UInt64(k))
                 sort(keys)
                 for k in range(size):
                     var src = base + Int(keys[k] & UInt64(0xFFFFFFFF))
@@ -970,16 +998,38 @@ def _exact_estimate(
     host_parallelize(sort_leaves, l_units)
     _ = len(residuals)
     _ = len(weights)
+    var point = List[Float32](length=n_leaves, fill=Float32(0.0))
+    if percentile and not has_weights:
+        # `percentile_point_kernel`: one or two reads a leaf
+        var level = loss.estimator_alpha
+        var linear = loss.method == LEAF_PERCENTILE_LINEAR
+        for leaf in range(n_leaves):  # driver-loop: over the tree's leaves
+            var size = sizes[leaf]
+            if size <= 0:
+                continue
+            var base = offsets[leaf]
+            if linear:
+                var part = UInt64(0)
+                var rank = percentile_linear_rank(level, size, part)
+                point[leaf] = percentile_between(
+                    ordered_targets[base + rank], ordered_targets[base + min(rank + 1, size - 1)], part,
+                )
+            else:
+                point[leaf] = ordered_targets[base + percentile_lower_rank(level, size)]
+        comptime if GBDT_ORACLE_HOST_SABOTAGE:
+            for leaf in range(n_leaves):  # driver-loop: over the tree's leaves
+                point[leaf] = point[leaf] + Float32(0.25)
+        _regularize(weights_cpu, point)
+        return point^
     var prefix = _segmented_inclusive_scan(ordered_weights, flags, n_rows)
 
-    var point = List[Float32](length=n_leaves, fill=Float32(0.0))
     var eps = Float32(1.1920929e-07)
     var alpha = loss.estimator_alpha
     var n_units = _gbdt_units(n_leaves, 2 * n_rows + 1024 * n_leaves)
     var prefix_p = rebind[HostF32Ptr](prefix.unsafe_ptr())
     var point_p = rebind[HostF32Ptr](point.unsafe_ptr())
 
-    def need_leaves(unit: Int) {imm n_units, imm n_leaves, imm alpha, imm eps, imm off_p, imm sz_p, imm ot_p, imm ow_p, imm prefix_p, imm point_p}:
+    def need_leaves(unit: Int) {imm n_units, imm n_leaves, imm alpha, imm eps, imm off_p, imm sz_p, imm ot_p, imm ow_p, imm prefix_p, imm point_p, imm percentile}:
         # every lane is rewritten per leaf (the slab is reused)
         var slab = List[Float32](length=GBDT_NEED_WEIGHTS_BLOCK, fill=Float32(0.0))
         var leaf = unit
@@ -999,12 +1049,22 @@ def _exact_estimate(
                 var need = ftz(_halving_fold(slab) * alpha)
                 var left = base
                 var right = base + size - 1
-                for _ in range(GBDT_QUANTILE_ITERATIONS):
-                    var middle = left + (right - left) // 2
-                    if prefix_p[unsafe_offset=middle] < need - eps:
-                        left = middle
-                    else:
-                        right = middle
+                if percentile:
+                    # `percentile_weighted_point_kernel`
+                    need = need * PERCENTILE_NEED_HAIR
+                    while left < right:
+                        var middle = left + (right - left) // 2
+                        if prefix_p[unsafe_offset=middle] < need:
+                            left = middle + 1
+                        else:
+                            right = middle
+                else:
+                    for _ in range(GBDT_QUANTILE_ITERATIONS):
+                        var middle = left + (right - left) // 2
+                        if prefix_p[unsafe_offset=middle] < need - eps:
+                            left = middle
+                        else:
+                            right = middle
                 point_p[unsafe_offset=leaf] = ot_p[unsafe_offset=right]
             leaf += n_units
 
@@ -1176,7 +1236,7 @@ def _estimate_leaves_for_loss_walk[
         var step = _walker_move(origin, _diagonal_direction(gradient, curvature), 1.0)
         _regularize(weights_cpu, step)
         return step^
-    if loss.method == GBDT_LEAF_EXACT:
+    if leaf_is_solved(loss.method):
         return _exact_estimate(
             loss, g_target, g_cursor, offsets, sizes, weights_cpu, n_rows,
             g_weights,
@@ -1206,8 +1266,11 @@ struct GroupedTestLoss(Movable):
 
     var metric: Optional[HostLightGBMRank]
     var eval_at: Int
+    #: (lane w1068) the metric is PFound (gbdt/targets/pfound_metric.mojo) in place of the loss's own
+    var pfound: Optional[PFoundMetric]
 
-    def __init__(out self, objective: Int, sizes: List[Int], target: List[Float32], eval_at: Int = DEFAULT_NDCG_CUTOFF) raises:
+    def __init__(out self, objective: Int, sizes: List[Int], target: List[Float32], eval_at: Int = DEFAULT_NDCG_CUTOFF,
+                 pfound: Optional[PFoundMetric] = None) raises:
         if objective == OBJECTIVE_QUERY_SOFTMAX:
             raise Error("QuerySoftMax does not support eval_set")
         var rows = 0
@@ -1223,13 +1286,22 @@ struct GroupedTestLoss(Movable):
         self.pairs = None
         self.metric = None
         self.eval_at = eval_at
+        self.pfound = pfound.copy()
+        if pfound:
+            var given = len(pfound.value().codes)
+            if given != 0 and given != rows:
+                raise Error("eval_metric: one subgroup is needed for each held-out row")
         if is_lightgbm_ranking(objective):
             check_host_rank_targets[False](target)
+        if is_lightgbm_ranking(objective) or Bool(pfound):
             self.metric = Optional(HostLightGBMRank(sizes, rows))
         elif objective != GBDT_OBJ_QUERY_RMSE:
             self.pairs = Optional(host_pair_groups(sizes_u32, target, List[Float32](), rows))
 
     def value(mut self, targets: List[Float32], cursor: List[Float32]) raises -> Float64:
+        if self.pfound:
+            ref given = self.pfound.value()
+            return 1.0 - Float64(self.metric.value().pfound(targets, cursor, given.codes, given.top, given.decay))
         if self.metric:
             return 1.0 - Float64(self.metric.value().ndcg(targets, cursor, self.eval_at))
         var parts = List[Float32]()
@@ -1403,7 +1475,7 @@ def gbdt_losses_host_fit(
         if len(eval.y) != eval.n_rows:
             raise Error("eval_set y size mismatch")
         if grouped:
-            rank_test = Optional(GroupedTestLoss(loss.objective, eval_group_sizes, eval.y, eval_at))
+            rank_test = Optional(GroupedTestLoss(loss.objective, eval_group_sizes, eval.y, eval_at, eval.pfound))
     var n_eval = eval.n_rows if has_test else 1
 
     # ---- the columns, the grid, the layout and one compressed index per

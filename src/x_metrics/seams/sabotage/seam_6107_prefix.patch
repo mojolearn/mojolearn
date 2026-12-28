@@ -1,17 +1,17 @@
 diff --git a/x_metrics/par.mojo b/x_metrics/par.mojo
 --- a/x_metrics/par.mojo
 +++ b/x_metrics/par.mojo
-@@ -675,7 +675,12 @@
-     var P = p(q, 2) + col * n
-     var acc = ld(f, p(q, 3) + t)
+@@ -573,7 +573,12 @@
+     var P = p(q, 2) + 2 * col * n
+     var acc = ld64(f, p(q, 3) + 2 * t)
      for i in range(c * CH, min(n, c * CH + CH)):
--        acc = fadd(acc, ld(f, G + i))
-+        var re = ld(f, p(q, 3) + t)  # SABOTAGE 6107: each prefix refolded newest-first
+-        acc = dadd(acc, dfrom_f32(ld(f, G + i)))
++        var re = ld64(f, p(q, 3) + 2 * t)  # SABOTAGE 6107: each prefix refolded newest-first
 +        var jj = i
 +        while jj >= c * CH:
-+            re = fadd(re, ld(f, G + jj))
++            re = dadd(re, dfrom_f32(ld(f, G + jj)))
 +            jj -= 1
 +        acc = re
-         st(f, P + i, acc)
- 
- 
+         st64(f, P + 2 * i, acc)
+
+

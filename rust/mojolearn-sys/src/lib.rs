@@ -54,8 +54,8 @@ pub const MOJOLEARN_CALL_NOTICES: i64 = 2305843009213693952;
 pub const MOJOLEARN_STATE_NO_SET_PARAMS: i64 = 576460752303423488;
 /// Lane core12: or-ed into mojolearn_member_call's flags by a caller that hands a dst it did NOT size with
 /// mojolearn_member_output_form: the core sizes the answer inside the call (the form entry's own sizing; one C call
-/// fewer) and refuses a dst whose rows x cols are not the answer's ("ValueError: mojolearn core C API:
-/// mojolearn_member_call: dst is r x c, the call answers R x C"), before anything is written (rows compared only when X
+/// fewer) and refuses a dst whose rows x cols are not the answer's ("ValueError: the output buffer has shape (r, c), the
+/// answer has shape (R, C)"), before anything is written (rows compared only when X
 /// is given: a forecast without X writes dst's rows). Without the bit the call sizes nothing more.
 pub const MOJOLEARN_CALL_CHECK_DST: i64 = 1152921504606846976;
 /// Ask member_call_form whether a plain, single-destination call may reuse its form.
@@ -1517,7 +1517,7 @@ pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 602;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 743557698601127915;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 121299106139245192;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -1596,6 +1596,8 @@ pub const MOJOLEARN_NOTICE_CALIBRATION_WEIGHTS: i64 = 59;
 pub const MOJOLEARN_NOTICE_CLUSTER_CONTINUOUS: i64 = 53;
 /// `#define MOJOLEARN_NOTICE_CV_SCORE_FAILED` of the header.
 pub const MOJOLEARN_NOTICE_CV_SCORE_FAILED: i64 = 35;
+/// `#define MOJOLEARN_NOTICE_FRIEDMAN_MSE` of the header.
+pub const MOJOLEARN_NOTICE_FRIEDMAN_MSE: i64 = 70;
 /// `#define MOJOLEARN_NOTICE_GEE_PROJECTION` of the header.
 pub const MOJOLEARN_NOTICE_GEE_PROJECTION: i64 = 55;
 /// `#define MOJOLEARN_NOTICE_GLASSO_CUT` of the header.
@@ -1620,6 +1622,8 @@ pub const MOJOLEARN_NOTICE_MCD_ROSE: i64 = 62;
 pub const MOJOLEARN_NOTICE_NLME_QUEUE: i64 = 51;
 /// `#define MOJOLEARN_NOTICE_NMF_NNDSVD_ZEROS` of the header.
 pub const MOJOLEARN_NOTICE_NMF_NNDSVD_ZEROS: i64 = 42;
+/// `#define MOJOLEARN_NOTICE_NO_POSITIVE` of the header.
+pub const MOJOLEARN_NOTICE_NO_POSITIVE: i64 = 63;
 /// `#define MOJOLEARN_NOTICE_NOT_SYMMETRIC` of the header.
 pub const MOJOLEARN_NOTICE_NOT_SYMMETRIC: i64 = 56;
 /// `#define MOJOLEARN_NOTICE_PROBA_SUM` of the header.
@@ -1658,6 +1662,8 @@ pub const MOJOLEARN_NOTICE_CATEGORY_NEAR_CONSTANT_INPUT: i64 = 11;
 pub const MOJOLEARN_NOTICE_CATEGORY_DEGENERATE_DATA: i64 = 12;
 /// `#define MOJOLEARN_NOTICE_CATEGORY_EFFICIENCY` of the header.
 pub const MOJOLEARN_NOTICE_CATEGORY_EFFICIENCY: i64 = 13;
+/// `#define MOJOLEARN_NOTICE_CATEGORY_FUTURE` of the header.
+pub const MOJOLEARN_NOTICE_CATEGORY_FUTURE: i64 = 14;
 /// `#define MOJOLEARN_EST_IVFPQINDEX` of the header.
 pub const MOJOLEARN_EST_IVFPQINDEX: &CStr = c"IVFPQIndex";
 /// `#define MOJOLEARN_EST_IVFPQINDEX_FAMILY` of the header.
@@ -2949,7 +2955,7 @@ pub const MOJOLEARN_EST_GARCH_FAMILY: i64 = MOJOLEARN_FAMILY_FORECAST_X;
 /// `#define MOJOLEARN_EST_GARCH_KIND` of the header.
 pub const MOJOLEARN_EST_GARCH_KIND: i64 = 3;
 /// `#define MOJOLEARN_EST_GARCH_PARAMS` of the header.
-pub const MOJOLEARN_EST_GARCH_PARAMS: i64 = 8;
+pub const MOJOLEARN_EST_GARCH_PARAMS: i64 = 12;
 /// `#define MOJOLEARN_EST_GARCH_DEVICES` of the header.
 pub const MOJOLEARN_EST_GARCH_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_GARCH_MODES` of the header.

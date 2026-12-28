@@ -1,0 +1,10 @@
+--- a/core/member_param_aliases.mojo
++++ b/core/member_param_aliases.mojo
+@@ -95,5 +95,7 @@
+         else:
+             name = e.params[j].name.copy()
++            if name != keys[k]:  # SABOTAGE w1057-alias-dropped: an alias is left out without a word
++                continue
+         var at = -1
+         if j >= 0:
+             for i in range(len(out.keys)):  # small-loop(the names kept so far)

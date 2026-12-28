@@ -40,6 +40,7 @@ once (lane vdf-scope-cluster7: the k-NN reads the uploaded block on the
 device, `knn_search_slot_queries`).
 """
 # DEVIATION 2486: bulk host staging; stream/lifetime boundaries unchanged.
+from core.fold_x_device import fold_x_emit
 from core.hostptr import copy_f32
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu import block_dim, block_idx, thread_idx
@@ -157,12 +158,13 @@ def _tr_flag_nonfinite(
 def transform(
     ctx: DeviceContext, training_data: List[Float32], training_embedding: List[Float32],
     queries: List[Float32], n_train: Int, n_queries: Int, n_features: Int,
-    params: UMAPParams,
+    params: UMAPParams, slot_word: Int = 0,
 ) raises -> List[Float32]:
     """The host-input transform: the training block and the queries go up
     once (bulk copies through pinned staging), then `transform_device` on
     those buffers (lane vdf-scope-cluster7: the k-NN reads the uploaded
-    queries on the device, where they used to go up a second time)."""
+    queries on the device, where they used to go up a second time).
+    `slot_word`: as there."""
     params.validate(n_train)
     if n_queries < 1 or n_features < 1 or (params.n_components < 1 or params.n_components > 32):
         raise Error("UMAP transform supports nonempty dense queries and 1 to 32 output dimensions")
@@ -179,7 +181,7 @@ def transform(
     var dq = ctx.enqueue_create_buffer[DType.float32](n_q)
     ctx.enqueue_copy(dst_buf=dx, src_ptr=hx.unsafe_ptr())
     ctx.enqueue_copy(dst_buf=dq, src_ptr=hq.unsafe_ptr())
-    var result = transform_device(ctx, dx, dq, training_embedding, n_train, n_queries, n_features, params)
+    var result = transform_device(ctx, dx, dq, training_embedding, n_train, n_queries, n_features, params, slot_word)
     _ = hx^
     _ = hq^
     _ = dx^
@@ -190,13 +192,16 @@ def transform(
 def transform_device(
     ctx: DeviceContext, mut dx: DeviceBuffer[DType.float32], mut dq: DeviceBuffer[DType.float32],
     training_embedding: List[Float32], n_train: Int, n_queries: Int, n_features: Int,
-    params: UMAPParams,
+    params: UMAPParams, slot_word: Int = 0,
 ) raises -> List[Float32]:
     """The transform over a training block and queries ALREADY ON THE DEVICE
     (each at least its rows x `n_features` float32 on `ctx`: the host form's
     uploads, or the metrics store's fitted-rows and fold slots, lane
     vdf-scope-cluster7). The refusals in the host form's order, the same
-    kernels on the same words; neither block comes home."""
+    kernels on the same words; neither block comes home. `slot_word` below 0
+    (THE FOLD X WORD of a caller's slot of n_queries x n_components words,
+    core/fold_x_device.mojo; audit w1042a): the coordinates go there on the
+    device and the answer is an empty list."""
     params.validate(n_train)
     if n_queries < 1 or n_features < 1 or (params.n_components < 1 or params.n_components > 32):
         raise Error("UMAP transform supports nonempty dense queries and 1 to 32 output dimensions")
@@ -307,10 +312,13 @@ def transform_device(
     _tr_flag_nonfinite(ctx, dc, n_queries * comps, flags, TR_OUT_NONFINITE)
     _tr_check(ctx, flags)
 
-    # The result back once.
-    var result = List[Float32](unsafe_uninit_length=n_queries * comps)
-    ctx.enqueue_copy(dst_ptr=result.unsafe_ptr(), src_buf=dc)
-    ctx.synchronize()
+    # The result back once, or into the caller's slot (which waits too).
+    var result = List[Float32](unsafe_uninit_length=0 if slot_word < 0 else n_queries * comps)
+    if slot_word < 0:
+        fold_x_emit(ctx, dc, slot_word, n_queries * comps)
+    else:
+        ctx.enqueue_copy(dst_ptr=result.unsafe_ptr(), src_buf=dc)
+        ctx.synchronize()
     _ = flags^
     _ = de^
     _ = di^

@@ -76,7 +76,8 @@ from core.member_abi import (
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_families import MEMBER_FAMILY_KERNEL_APPROX
 from core.device_route import DEVICE_GPU
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
+from core.member_handed_dst import MemberHandedDst
 from core.member_device_io import member_is_handoff, member_handoff_enter
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_store_ready,
@@ -251,7 +252,7 @@ def _fit(slot: _Slot, call: _Call) raises:
         member_unsupported(_name(slot), call[].fit_output)
     if call[].weights.rows > 0:
         # No MEMBER_CAN_SAMPLE_WEIGHT: a given weight is refused, never ignored.
-        raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member takes no sample weights")
+        raise Error("TypeError: " + _name(slot) + ".fit() got an unexpected keyword argument 'sample_weight'")
     _x(slot, call)
     var n = call[].x.rows
     var d = call[].x.cols
@@ -298,7 +299,7 @@ def _fit(slot: _Slot, call: _Call) raises:
             q = kept
         if joint:
             _output_check(slot, call, n, q)
-            fused = call[].x.data >= 0 and km_nys_joint_described(True, route.flags)
+            fused = call[].x.data >= 0 and call[].dst.data >= 0 and km_nys_joint_described(True, route.flags)
         var components = List[Float32](length=max(1, q * d), fill=Float32(0))
         var indices = List[Int32](length=max(1, q), fill=Int32(0))
         var normalization = List[Float32](length=max(1, q * q), fill=Float32(0))
@@ -326,7 +327,7 @@ def _fit(slot: _Slot, call: _Call) raises:
         var scalars = List[Float64](length=2, fill=0.0)
         if joint:
             _output_check(slot, call, n, q)
-            fused = call[].x.data >= 0 and (route.flags & KM_FLAG_RBF_JOINT) != 0
+            fused = call[].x.data >= 0 and call[].dst.data >= 0 and (route.flags & KM_FLAG_RBF_JOINT) != 0
         if fused:
             # lane apple-fast-w2-kfeat MOJOLEARN_KM_FAST_RBF_RESIDENT
             # (kernel_methods/rbf_resident.mojo): the draws, the upload, the
@@ -451,7 +452,7 @@ def _export(slot: _Slot, call: _Call) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
-            raise Error("mojolearn: internal error (please report it): this " + _name(slot) + " member has " + String(count) + " fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this " + _name(slot) + " member has " + String(count) + " fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else _B_FIRST + block - 1
     var q = slot[].components
     var d = slot[].cols
@@ -485,14 +486,14 @@ def _export(slot: _Slot, call: _Call) raises:
     elif not _nystroem(slot) and block == _B_FIRST + 1:
         call[].dst = MemberMatrix(_f32(slot[].second), 1, q)
     else:
-        raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = count
 
 
 def _copy_f32(view: MemberMatrix, count: Int, what: String) raises -> List[Float32]:
     if not view.dense_host(MEMBER_F32) or view.rows * view.cols != count:
-        raise Error("mojolearn: internal error (please report it): the " + what + " block is a dense host float32 view of " + String(count)
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + what + " block is a dense host float32 view of " + String(count)
             + " words")
     var words = List[Float32](length=max(1, count), fill=Float32(0))
     if count > 0:
@@ -508,10 +509,10 @@ def _import(slot: _Slot, call: _Call) raises:
     var d = slot[].cols
     if block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != _SCALARS:
-            raise Error("mojolearn: internal error (please report it): the kernel approximation scalars block is twelve float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the kernel approximation scalars block is twelve float64 words")
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         if Int(words[unsafe_offset=0]) != Int(slot[].params[0]):
-            raise Error("mojolearn: internal error (please report it): the scalars block holds another kernel approximation kind")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the scalars block holds another kernel approximation kind")
         slot[].clear()
         slot[].gamma = words[unsafe_offset=3]
         slot[].components = Int(words[unsafe_offset=5])
@@ -523,7 +524,7 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].first = _copy_f32(call[].x, q * d, "components_")
     elif _nystroem(slot) and block == _B_FIRST + 1:
         if not call[].x.dense_host(MEMBER_I32) or call[].x.rows * call[].x.cols != q:
-            raise Error("mojolearn: internal error (please report it): the component_indices_ block is a dense host int32 view of " + String(q)
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the component_indices_ block is a dense host int32 view of " + String(q)
                 + " words")
         slot[].indices = List[Int32](length=max(1, q), fill=Int32(0))
         if q > 0:
@@ -540,14 +541,14 @@ def _import(slot: _Slot, call: _Call) raises:
     elif not _nystroem(slot) and block == _B_FIRST + 1:
         slot[].second = _copy_f32(call[].x, q, "random_offset_")
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var complete = q > 0 and d > 0 and len(slot[].first) > 0 and len(slot[].second) > 0
     if _nystroem(slot):
         complete = complete and len(slot[].third) > 0 and len(slot[].fourth) > 0 and len(slot[].indices) > 0
     if not complete:
-        raise Error("mojolearn: internal error (please report it): a fitted " + _name(slot) + " state needs every block of its kind")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + _name(slot) + " state needs every block of its kind")
     slot[].fitted = True
 
 
@@ -565,8 +566,9 @@ def _kernel_approx_member(operation: Int, address: Int) raises -> Int:
         # fit by address too, flags bit 2).
         if _route_fold(call):
             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
-            # THE DEVICE HAND-OFF (lane w29-device-io): the same fit and transform read a hand-off X (below)
-            bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM
+            # THE DEVICE HAND-OFF (lane w29-device-io): the same fit and transform read a hand-off X (below); lane w1042:
+            # and the same transforms leave their output in a hand-off dst (kernel_methods/estimator.mojo `fold_x_emit`)
+            bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
         # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
         # (lock word), the arena cache (lock), the device pools and download stages (core/device_pool.mojo,
         # core/staged_download.mojo: per context, locked), the API tables; RBFSampler's resident scan stage
@@ -576,13 +578,13 @@ def _kernel_approx_member(operation: Int, address: Int) raises -> Int:
         return bits | MEMBER_GIL_FREE
     if operation == MEMBER_OP_NEW:
         if call[].param_count != _PARAMS or not call[].params:
-            raise Error("mojolearn: internal error (please report it): a kernel approximation member takes " + String(_PARAMS) + " parameters")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a kernel approximation member takes " + String(_PARAMS) + " parameters")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         var words = List[Float64](length=_PARAMS, fill=0.0)
         for i in range(_PARAMS):  # small-loop(the member's parameter words)
             words[i] = source[unsafe_offset=i]
         if words[0] != 0.0 and words[0] != 1.0:
-            raise Error("mojolearn: internal error (please report it): unknown kernel approximation member kind")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown kernel approximation member kind")
         if Int(words[1]) == KM_KERNEL_PRECOMPUTED:
             raise Error("mojolearn: Nystroem does not support kernel='precomputed'")
         # The door's public words (km_door_run `km_check_components`), with the member's estimator name.
@@ -659,7 +661,14 @@ def kernel_approx_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of Nystroem and RBFSampler (schema `MEMBER_ABI`)."""
     try:
-        var word = _kernel_approx_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var call = _Call(unsafe_from_address=address)
+        var dst = MemberHandedDst(call, operation, "kernel approximation")  # (lane w1042; one compare for a host dst)
+        var word = 0
+        try:
+            word = _kernel_approx_member(operation, address)
+        finally:
+            dst.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

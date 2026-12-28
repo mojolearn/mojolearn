@@ -2562,6 +2562,28 @@ def python_signature(f):
     return "%s(%s)" % (f["name"], ", ".join(parts))
 
 
+#: how a function's one number is read from its answer, by the C++ type it returns (a rank-0 field's value is its entry's
+#: `number`, whatever its dtype)
+RANK_ZERO_TYPES = {"double": "answer.scalar(std::size_t{0})",
+                   "std::int64_t": "static_cast<std::int64_t>(answer.scalar(std::size_t{0}))",
+                   "bool": "answer.scalar(std::size_t{0}) != 0.0"}
+
+
+def rank_zero_type(output):
+    """The C++ type of a function's one output that is a number by its row (a data output of shape []), else None: a scalar
+    in, a scalar out, as SciPy and scikit-learn return it (fhtoffset, band_stop_obj, kaiser_beta, kaiser_atten and density
+    take or answer nothing but one number). An output whose rank follows the call's arrays has another shape and stays an
+    array, one element or many (AnyArray); so does one whose dtype the core answers a call ("entry")."""
+    if output["kind"] != "data" or output.get("shape") != "[]" or output.get("list") or output.get("per_item"):
+        return None
+    if output.get("text") == "bool":
+        return "bool"
+    if output.get("text"):
+        return None
+    return {"F64": "double", "F32": "double", "I64": "std::int64_t", "I32": "std::int64_t"}.get(
+        str(output.get("dtype")).upper())
+
+
 def function_lines(f, scope_names, scope, mode=None):
     """The C++ wrapper of one function. A "tree_filled" function (digest(value)) is written twice (`mode` "array": the
     source array as an Input; then "tree": any other value as ONE TREE, a Value): the name and the params struct are
@@ -2683,12 +2705,12 @@ def function_lines(f, scope_names, scope, mode=None):
         tail = ("    static const detail::ObjectRow row%s;\n    return %s::answered(row, values, std::move(answer));" % (
             object_row(answers), ret))
         returns = "the %s that holds %s (array(\"c\"))" % (ret, ", ".join(o["name"] for o in outputs))
-    elif one is not None and (one["kind"] == "scalar" or (one["kind"] == "data" and one.get("shape") == "[]"
-                                                          and str(one.get("dtype")).upper() == "F64")):
-        # audit w1033a: one float64 the core answers in a RESULT because it may carry warnings (log_loss,
+    elif one is not None and (one["kind"] == "scalar" or rank_zero_type(one) is not None):
+        # audit w1033a: one number the core answers in a RESULT because it may carry warnings (log_loss,
         # brier_score_loss) is the same number to the caller: a rank-0 field's value is its entry's `number`
-        ret, tail = "double", "    return answer.scalar(std::size_t{0});"
-        returns = "the number %s" % one["name"]
+        ret = "double" if one["kind"] == "scalar" else rank_zero_type(one)
+        tail = "    return %s;" % RANK_ZERO_TYPES[ret]
+        returns = "the %s %s" % ("flag" if ret == "bool" else "number", one["name"])
     elif one is not None and one["kind"] == "state" and not one.get("list"):
         # audit w632a (read_h5ad's adata, import_model's program, importers.onnx.read's graph): ONE new state, the
         # caller's model of the output's declared class (kind_name) as Python returns it, so `auto d =

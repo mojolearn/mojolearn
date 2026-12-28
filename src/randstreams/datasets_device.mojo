@@ -198,11 +198,13 @@ struct DsDevice(DsColumn):
         self.sort_sums = List[DeviceBuffer[DType.int32]]()
         self.sorted = 0
 
-    def _later_words[D: DType](self, words: DsWords) raises -> DeviceBuffer[D]:
+    def _later_words[D: DType, HOME: Bool = False](self, words: DsWords) raises -> DeviceBuffer[D]:
         """The buffer of an answer whose size or place the generator says after the column was made: the byte answers and
-        the arrays of a CSR answer (`members`, `_compress`), the only ones that ask `there` again, once an array."""
-        if self.answer.there:
-            return _kept_words[D](self.ctx, words)
+        the arrays of a CSR answer (`members`, `_compress`), the only ones that ask `there` again, once an array. HOME: one
+        that goes to the host whatever the caller keeps."""
+        comptime if not HOME:
+            if self.answer.there:
+                return _kept_words[D](self.ctx, words)
         return _own_words[D](self.ctx, words)
 
     def _float_words(self) -> DsF:
@@ -386,28 +388,30 @@ struct DsDevice(DsColumn):
         _ = sums^
         return entries
 
-    def _compress[T: DType](mut self, rows: Int, cols: Int, entries: Int,
-                            source: MutPointer[Scalar[T], MutUntrackedOrigin], indptr: Int, indices: Int,
-                            data: Int) raises:
+    def _compress[T: DType, HOME: Bool = False](mut self, rows: Int, cols: Int, entries: Int,
+                                                source: MutPointer[Scalar[T], MutUntrackedOrigin], indptr: Int,
+                                                indices: Int, data: Int) raises:
         # lane w1009: for a caller that keeps the answers on its device the three addresses are device words its owner
         # keeps (the offsets always: rows + 1 >= 1 of them; the columns and the values when there is an entry, else
         # they are host fields of no element and the kernel writes one word of the column's own, as before): the kernel
         # writes them through views, the float values are published, and nothing is copied out. Else three buffers of
-        # the column's own and their copies into the caller's host words, as before
-        var ip = self._later_words[DType.int64](DsWords(indptr, rows + 1))
-        var ix = self._later_words[DType.int32](DsWords(indices, entries))
-        var dp = self._later_words[T](DsWords(data, entries))
+        # the column's own and their copies into the caller's host words, as before. HOME (`l_lists`): host words always,
+        # and no values asked (`data` 0)
+        var ip = self._later_words[DType.int64, HOME](DsWords(indptr, rows + 1))
+        var ix = self._later_words[DType.int32, HOME](DsWords(indices, entries))
+        var dp = self._later_words[T, HOME](DsWords(data, entries))
         try:
             self.ctx.enqueue_function[ds_compress_kernel[T]](
                 source, rebind[DsI32](self.starts.unsafe_ptr()), rebind[DsI](ip.unsafe_ptr()),
                 rebind[DsI32](ix.unsafe_ptr()), rebind[MutPointer[Scalar[T], MutUntrackedOrigin]](dp.unsafe_ptr()),
                 Int64(rows), Int64(cols), grid_dim=_grid(rows + 1), block_dim=DS_TPB)
-            if not self.answer.there:
+            if HOME or not self.answer.there:
                 self.ctx.enqueue_copy(dst_ptr=DsI(unsafe_from_address=indptr), src_buf=ip)
                 if entries > 0:
                     self.ctx.enqueue_copy(dst_ptr=DsI32(unsafe_from_address=indices), src_buf=ix)
-                    self.ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=data),
-                                          src_buf=dp)
+                    comptime if not HOME:
+                        self.ctx.enqueue_copy(
+                            dst_ptr=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=data), src_buf=dp)
             elif entries > 0:
                 comptime if T == DType.float32:
                     publish_words(self.ctx, data, entries, MEMBER_F32)  # (an int64 value has no NaN word)
@@ -432,6 +436,9 @@ struct DsDevice(DsColumn):
 
     def l_compress(mut self, rows: Int, cols: Int, entries: Int, indptr: Int, indices: Int, data: Int) raises:
         self._compress[DType.int64](rows, cols, entries, rebind[DsI](self.l.unsafe_ptr()), indptr, indices, data)
+
+    def l_lists(mut self, rows: Int, cols: Int, entries: Int, starts: Int, items: Int) raises:
+        self._compress[DType.int64, True](rows, cols, entries, rebind[DsI](self.l.unsafe_ptr()), starts, items, 0)
 
     def finish(mut self) raises -> Int:
         var a = self.answer

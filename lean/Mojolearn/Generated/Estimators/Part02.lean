@@ -9,7 +9,7 @@ namespace Mojolearn
 
 /-- Model-agnostic Permutation SHAP values.
 
-Make it with `PermutationExplainer.new`. Methods: `shapValues`. Fitted attributes: `expectedValue`, `nOutputs_`, `nFeaturesIn_`. -/
+Make it with `PermutationExplainer.new`. Methods: `shapValues`. Fitted attributes: `expectedValue`, `execution_`, `nOutputs_`, `nFeaturesIn_`. -/
 mojolearn_model PermutationExplainer
 
 namespace PermutationExplainer
@@ -35,10 +35,13 @@ mojolearn_new PermutationExplainer "PermutationExplainer"
 
 /-- Permutation SHAP values of the model's output for each row of X: for each of npermutations random feature orders, the features are switched from the background data to the row's values one at a time and each feature is credited with the change in the output, averaged over the orders and the background rows; each row's values add up, with expected_value, to its output. X is (n_samples, n_features) in any numeric dtype. Returns a float64 array of shape (n_samples, n_features) for one output, else (n_samples, n_features, n_outputs). The orders are seeded by random_state. Arrays: `X`: The rows to explain, shape (n_samples, n_features), with the features the explained model takes. Keywords: `npermutations` (default 10): Random feature permutations per row; at least 1. Outputs: `shap_values`: (n_samples, n_features) for one output, else (n_samples, n_features, n_outputs), float64. -/
 def shapValues (m : PermutationExplainer) (X : NDArray) (npermutations : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 341 "shap_values" Option.none Option.none Option.none 0 #[] (Runtime.given #[("npermutations", npermutations)] kwargs) (Runtime.blockOne "X" X) #[("shap_values", 0)]
+  Runtime.callRich m.model 348 "shap_values" Option.none Option.none Option.none 0 #[] (Runtime.given #[("npermutations", npermutations)] kwargs) (Runtime.blockOne "X" X) #[("shap_values", 0)]
 
 /-- The mean model output over data, one per output. (Python's `expected_value`, shape [k].) -/
 def expectedValue (m : PermutationExplainer) : IO Value := Runtime.attrDense m.model "expected_value" 1
+
+/-- One integer about the last shap_values: how many batches of the model's outputs, and how many steps of its predictions, were brought to host memory before the explanation read them (0: everything was read on the device the model ran on). Raises AttributeError before the first shap_values. (Python's `execution_`, shape [1].) -/
+def execution_ (m : PermutationExplainer) : IO Value := Runtime.attrDense m.model "execution_" 2
 
 /-- Number of model outputs explained. (Python's `n_outputs_`, shape scalar.) -/
 def nOutputs_ (m : PermutationExplainer) : IO Value := Runtime.attr m.model "n_outputs_"
@@ -80,7 +83,7 @@ mojolearn_new ImportedTreeModel "ImportedTreeModel"
 
 /-- The imported model's prediction for each row of X, as its source library gives it: the transformed output by the model's objective (probabilities for a classifier objective, the class for multi:softmax), or the raw margins with output_margin (raw_score); with pred_leaf each row's leaf index in every tree (int32); with pred_contribs the exact TreeSHAP contributions with the bias last; with pred_interactions the SHAP interaction values. iteration_range, or start_iteration and num_iteration, limit the trees used; missing names an extra missing value besides NaN. Returns a float32 array of shape (n_samples, n_outputs), a vector for one output, or the leaf ids or contributions per row (flattened per row through C). Raises ValueError when X does not have n_features_in_ columns and validate_features is True, and RuntimeError after close. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). Keywords: `output_margin` (default false): Return the raw margins; `pred_leaf` (default false): Return each row's leaf index in every tree; `iteration_range` (default null): XGBoost's (begin, end) iteration range; (0, 0) is every iteration. Not with start_iteration / num_iteration; `raw_score` (default false): LightGBM's word for output_margin; `start_iteration` (default 0): LightGBM's first iteration to use; `num_iteration` (default null): Iterations to use; None, or 0 or less, uses every remaining one; `missing` (default null): An XGBoost model's extra missing value (NaN is always missing); `pred_contribs` (default false): Return the exact TreeSHAP contributions (the bias last); `pred_interactions` (default false): Return the SHAP interaction values; `approx_contribs` (default false): Must be False; `pred_contrib` (default false): LightGBM's contributions layout; `validate_features` (default true): Require exactly n_features_in_ columns; `strict_shape` (default false): Always one column per output; `training` (default false): Must be False. -/
 def predict (m : ImportedTreeModel) (X : NDArray) (outputMargin : Arg := .unset) (predLeaf : Arg := .unset) (iterationRange : Arg := .unset) (rawScore : Arg := .unset) (startIteration : Arg := .unset) (numIteration : Arg := .unset) (missing : Arg := .unset) (predContribs : Arg := .unset) (predInteractions : Arg := .unset) (approxContribs : Arg := .unset) (predContrib : Arg := .unset) (validateFeatures : Arg := .unset) (strictShape : Arg := .unset) (training : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 342 "predict" (Option.some X) Option.none Option.none (Runtime.given #[("output_margin", outputMargin), ("pred_leaf", predLeaf), ("iteration_range", iterationRange), ("raw_score", rawScore), ("start_iteration", startIteration), ("num_iteration", numIteration), ("missing", missing), ("pred_contribs", predContribs), ("pred_interactions", predInteractions), ("approx_contribs", approxContribs), ("pred_contrib", predContrib), ("validate_features", validateFeatures), ("strict_shape", strictShape), ("training", training)] kwargs)
+  Runtime.call m.model 349 "predict" (Option.some X) Option.none Option.none (Runtime.given #[("output_margin", outputMargin), ("pred_leaf", predLeaf), ("iteration_range", iterationRange), ("raw_score", rawScore), ("start_iteration", startIteration), ("num_iteration", numIteration), ("missing", missing), ("pred_contribs", predContribs), ("pred_interactions", predInteractions), ("approx_contribs", approxContribs), ("pred_contrib", predContrib), ("validate_features", validateFeatures), ("strict_shape", strictShape), ("training", training)] kwargs)
 
 /-- Number of features the model reads. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : ImportedTreeModel) : IO Value := Runtime.attr m.model "n_features_in_"
@@ -181,39 +184,39 @@ mojolearn_new ExtraTreesClassifier "ExtraTreesClassifier"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : ExtraTreesClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 343 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 350 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : ExtraTreesClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 344 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 351 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- Class probabilities of each row, the mean of the trees' leaf class fractions, float64 as scikit-learn's. The mean is computed in float32, in a fixed order, so that every device returns the same bits, and returned widened to float64; it agrees with scikit-learn's float64 mean to float32 rounding. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array. -/
 def predictProba (m : ExtraTreesClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 345 "predict_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 352 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : ExtraTreesClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 346 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 353 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The leaf each row of X reaches in every tree: an int64 array of shape (n_samples, n_estimators), each value the leaf's node index within its tree (a position: counted from 1 where positions count from 1). X has the fit's n_features columns. Raises NotFittedError before fit. -/
 def apply (m : ExtraTreesClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 347 "apply" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 354 "apply" (Option.some X) Option.none Option.none kwargs
 
 /-- The nodes each row of X passes through in every tree: scikit-learn's indicator matrix of shape (n_samples, total nodes) in CSR form, `indptr` (n_samples + 1 row starts) and `indices` (the node columns each row passes, tree after tree, root first), with `n_nodes_ptr`, where tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1]. Raises before fit. Outputs: `indptr`: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices (n_samples + 1 values); `indices`: The node columns each row passes, row after row; `n_nodes_ptr`: Tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1] (n_estimators + 1 values). -/
 def decisionPath (m : ExtraTreesClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 348 "decision_path" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 355 "decision_path" (Option.some X) Option.none Option.none kwargs
 
 /-- The natural logarithm of predict_proba(X), float64 of the same shape; -inf where a probability is exactly 0. Raises before fit. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array. -/
 def predictLogProba (m : ExtraTreesClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 349 "predict_log_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 356 "predict_log_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- The ensemble's raw output after each number of trees: for every k from 1 to n_estimators, the mean of the first k trees' raw outputs for each row of X (the class vote fractions of a classifier, the values of a regressor). Returns a float32 array of shape (n_samples, n_estimators, n_outputs), flattened to (n_samples, n_estimators * n_outputs) through C. Raises NotFittedError before fit. Outputs: `staged`: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order. -/
 def stagedPredict (m : ExtraTreesClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 350 "staged_predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 357 "staged_predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The ensemble's mean raw output and every tree's leaf for the rows of X, in one pass: (prediction, leaves), prediction a float32 array of shape (n_samples, n_outputs) (a classifier's class vote fractions in the order of classes_, not decoded to labels) and leaves the int64 array apply gives. Raises NotFittedError before fit. Outputs: `prediction`: Ordered raw mean scores (undecoded class votes); `leaves`: Leaf node indices, rows x trees, as `apply` returns them. -/
 def predictWithLeaves (m : ExtraTreesClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 351 "predict_with_leaves" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 358 "predict_with_leaves" (Option.some X) Option.none Option.none kwargs
 
 /-- Out-of-bag accuracy; present when `oob_score=True`. (Python's `oob_score_`, shape scalar.) -/
 def oobScore_ (m : ExtraTreesClassifier) : IO Value := Runtime.attr m.model "oob_score_"
@@ -289,7 +292,7 @@ namespace ExtraTreesRegressor
 structure Params where
   /-- Number of trees. Default: `100`. -/
   nEstimators : Arg := .unset
-  /-- Split criterion. One of: "squared_error", "poisson", "gamma", "inverse_gaussian". Default: `"squared_error"`. -/
+  /-- The function that measures a split: 'squared_error' (the mean in each leaf), 'absolute_error' (the weighted median in each leaf and the mean absolute deviation as impurity; slower, as in scikit-learn), 'poisson', 'gamma' or 'inverse_gaussian' (deviances; positive targets). 'friedman_mse' is deprecated as in scikit-learn 1.9: it fits 'squared_error' and the fit warns. One of: "squared_error", "absolute_error", "poisson", "gamma", "inverse_gaussian", "friedman_mse". Default: `"squared_error"`. -/
   criterion : Arg := .unset
   /-- Maximum tree depth; None means unlimited. Default: `none`. -/
   maxDepth : Arg := .unset
@@ -342,31 +345,31 @@ mojolearn_new ExtraTreesRegressor "ExtraTreesRegressor"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : ExtraTreesRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 352 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 359 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : ExtraTreesRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 353 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 360 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : ExtraTreesRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 354 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 361 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The leaf each row of X reaches in every tree: an int64 array of shape (n_samples, n_estimators), each value the leaf's node index within its tree (a position: counted from 1 where positions count from 1). X has the fit's n_features columns. Raises NotFittedError before fit. -/
 def apply (m : ExtraTreesRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 355 "apply" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 362 "apply" (Option.some X) Option.none Option.none kwargs
 
 /-- The nodes each row of X passes through in every tree: scikit-learn's indicator matrix of shape (n_samples, total nodes) in CSR form, `indptr` (n_samples + 1 row starts) and `indices` (the node columns each row passes, tree after tree, root first), with `n_nodes_ptr`, where tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1]. Raises before fit. Outputs: `indptr`: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices (n_samples + 1 values); `indices`: The node columns each row passes, row after row; `n_nodes_ptr`: Tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1] (n_estimators + 1 values). -/
 def decisionPath (m : ExtraTreesRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 356 "decision_path" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 363 "decision_path" (Option.some X) Option.none Option.none kwargs
 
 /-- The ensemble's raw output after each number of trees: for every k from 1 to n_estimators, the mean of the first k trees' raw outputs for each row of X (the class vote fractions of a classifier, the values of a regressor). Returns a float32 array of shape (n_samples, n_estimators, n_outputs), flattened to (n_samples, n_estimators * n_outputs) through C. Raises NotFittedError before fit. Outputs: `staged`: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order. -/
 def stagedPredict (m : ExtraTreesRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 357 "staged_predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 364 "staged_predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The ensemble's mean raw output and every tree's leaf for the rows of X, in one pass: (prediction, leaves), prediction a float32 array of shape (n_samples, n_outputs) (a classifier's class vote fractions in the order of classes_, not decoded to labels) and leaves the int64 array apply gives. Raises NotFittedError before fit. Outputs: `prediction`: Ordered raw mean scores; `leaves`: Leaf node indices, rows x trees, as `apply` returns them. -/
 def predictWithLeaves (m : ExtraTreesRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 358 "predict_with_leaves" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 365 "predict_with_leaves" (Option.some X) Option.none Option.none kwargs
 
 /-- Out-of-bag R^2; present when `oob_score=True`. (Python's `oob_score_`, shape scalar.) -/
 def oobScore_ (m : ExtraTreesRegressor) : IO Value := Runtime.attr m.model "oob_score_"
@@ -476,23 +479,23 @@ mojolearn_new CountVectorizer "CountVectorizer"
 
 /-- Learn the vocabulary of `raw_documents` (a list of str or bytes): every distinct feature of the analyzer, sorted, then max_df, min_df and max_features applied. Returns the vectorizer. -/
 def fit (m : CountVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 359 "fit" Option.none Option.none Option.none 3 X kwargs (#[]) #[("fit", 6)]
+  Runtime.callRich m.model 366 "fit" Option.none Option.none Option.none 3 X kwargs (#[]) #[("fit", 6)]
 
 /-- The document-term matrix of `raw_documents` on the fitted (or given) vocabulary, as a sparse matrix in CSR form: indptr (rows + 1), indices (each row's columns, ascending), data (the counts) and shape. Outputs: `data`: The counts, of the type `dtype` names; `indices`: Each stored entry's column, ascending within a row; `indptr`: Row starts (rows + 1 values); `shape`: (rows, columns). -/
 def transform (m : CountVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 360 "transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("data", 0), ("indices", 0), ("indptr", 0), ("shape", 0)]
+  Runtime.callRich m.model 367 "transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("data", 0), ("indices", 0), ("indptr", 0), ("shape", 0)]
 
 /-- fit, then the document-term matrix of the same documents (counted once). Outputs: `data`: The counts, of the type `dtype` names; `indices`: Columns, ascending within a row; `indptr`: Row starts; `shape`: (rows, columns). -/
 def fitTransform (m : CountVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 361 "fit_transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("data", 0), ("indices", 0), ("indptr", 0), ("shape", 0)]
+  Runtime.callRich m.model 368 "fit_transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("data", 0), ("indices", 0), ("indptr", 0), ("shape", 0)]
 
 /-- The terms of each row's nonzero entries of `X` (a matrix of the vocabulary's columns, dense or sparse), one list per row in column order. Outputs: `data`: Every term, back to back; `lengths`: Each term's byte count; `counts`: Each row's term count. -/
 def inverseTransform (m : CountVectorizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 362 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 369 "inverse_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The features' names in column order (the vocabulary), as a list of str. `input_features` is ignored. Keywords: `input_features` (default null): Not used, present for API consistency. Outputs: `data`: The names, back to back; `lengths`: Each name's byte count. -/
 def getFeatureNamesOut (m : CountVectorizer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 363 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 370 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The vocabulary's terms in column order: a term's column index is its position (scikit-learn's mapping term -> index). (Python's `vocabulary_`, shape [n].) -/
 def vocabulary_ (m : CountVectorizer) : IO Value := Runtime.attr m.model "vocabulary_"
@@ -568,23 +571,23 @@ mojolearn_new TfidfVectorizer "TfidfVectorizer"
 
 /-- Learn the vocabulary and the idf of `raw_documents`. Returns the vectorizer. -/
 def fit (m : TfidfVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 364 "fit" Option.none Option.none Option.none 3 X kwargs (#[]) #[("fit", 6)]
+  Runtime.callRich m.model 371 "fit" Option.none Option.none Option.none 3 X kwargs (#[]) #[("fit", 6)]
 
 /-- The TF-IDF matrix of `raw_documents` (CSR: indptr, indices, data, shape). Outputs: `data`: The TF-IDF weights, of the type `dtype` names; `indices`: Columns, ascending within a row; `indptr`: Row starts; `shape`: (rows, columns). -/
 def transform (m : TfidfVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 365 "transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("data", 0), ("indices", 0), ("indptr", 0), ("shape", 0)]
+  Runtime.callRich m.model 372 "transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("data", 0), ("indices", 0), ("indptr", 0), ("shape", 0)]
 
 /-- fit, then the TF-IDF matrix of the same documents. Outputs: `data`: The TF-IDF weights, of the type `dtype` names; `indices`: Columns, ascending within a row; `indptr`: Row starts; `shape`: (rows, columns). -/
 def fitTransform (m : TfidfVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 366 "fit_transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("data", 0), ("indices", 0), ("indptr", 0), ("shape", 0)]
+  Runtime.callRich m.model 373 "fit_transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("data", 0), ("indices", 0), ("indptr", 0), ("shape", 0)]
 
 /-- The terms of each row's nonzero entries of `X`, one list per row. Outputs: `data`: Every term, back to back; `lengths`: Each term's byte count; `counts`: Each row's term count. -/
 def inverseTransform (m : TfidfVectorizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 367 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 374 "inverse_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The features' names in column order, as a list of str. Keywords: `input_features` (default null): Not used. Outputs: `data`: The names, back to back; `lengths`: Each name's byte count. -/
 def getFeatureNamesOut (m : TfidfVectorizer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 368 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 375 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The vocabulary's terms in column order (a term's index is its position). (Python's `vocabulary_`, shape [n].) -/
 def vocabulary_ (m : TfidfVectorizer) : IO Value := Runtime.attr m.model "vocabulary_"
@@ -653,19 +656,19 @@ mojolearn_new HashingVectorizer "HashingVectorizer"
 
 /-- Only checks the parameters. Returns the vectorizer. -/
 def fit (m : HashingVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 369 "fit" Option.none Option.none Option.none 3 X kwargs (#[]) #[("fit", 6)]
+  Runtime.callRich m.model 376 "fit" Option.none Option.none Option.none 3 X kwargs (#[]) #[("fit", 6)]
 
 /-- Only checks the parameters. Returns the vectorizer. -/
 def partialFit (m : HashingVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 370 "partial_fit" Option.none Option.none Option.none 3 X kwargs (#[]) #[("partial_fit", 6)]
+  Runtime.callRich m.model 377 "partial_fit" Option.none Option.none Option.none 3 X kwargs (#[]) #[("partial_fit", 6)]
 
 /-- The hashed document-term matrix of `X` (a list of documents): each token's MurmurHash3 (32-bit, seed 0) picks its column, with the hash's sign when alternate_sign; then the norm. CSR: indptr, indices, data, shape. Outputs: `data`: The values, of the type `dtype` names; `indices`: Columns, ascending within a row; `indptr`: Row starts; `shape`: (rows, n_features). -/
 def transform (m : HashingVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 371 "transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("data", 0), ("indices", 0), ("indptr", 0), ("shape", 0)]
+  Runtime.callRich m.model 378 "transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("data", 0), ("indices", 0), ("indptr", 0), ("shape", 0)]
 
 /-- fit, then transform. Outputs: `data`: The values, of the type `dtype` names; `indices`: Columns, ascending within a row; `indptr`: Row starts; `shape`: (rows, n_features). -/
 def fitTransform (m : HashingVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 372 "fit_transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("data", 0), ("indices", 0), ("indptr", 0), ("shape", 0)]
+  Runtime.callRich m.model 379 "fit_transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("data", 0), ("indices", 0), ("indptr", 0), ("shape", 0)]
 
 mojolearn_common HashingVectorizer "HashingVectorizer"
 
@@ -701,19 +704,19 @@ mojolearn_new TfidfTransformer "TfidfTransformer"
 
 /-- Learn idf_ from `X`, a count matrix (dense or sparse) of shape (n_samples, n_features). Returns the transformer. -/
 def fit (m : TfidfTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 373 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 380 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The TF or TF-IDF matrix of `X` as a sparse matrix (CSR: indptr, indices, data, shape), the weights computed in float32. Keywords: `copy` (default true): Accepted for scikit-learn compatibility; transform always returns a new matrix. Outputs: `data`: The weights; `indices`: Columns, ascending within a row; `indptr`: Row starts; `shape`: (rows, columns). -/
 def transform (m : TfidfTransformer) (X : NDArray) (copy : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 374 "transform" (Option.some X) Option.none Option.none (Runtime.given #[("copy", copy)] kwargs)
+  Runtime.call m.model 381 "transform" (Option.some X) Option.none Option.none (Runtime.given #[("copy", copy)] kwargs)
 
 /-- fit, then transform. Outputs: `data`: The weights; `indices`: Columns, ascending within a row; `indptr`: Row starts; `shape`: (rows, columns). -/
 def fitTransform (m : TfidfTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 375 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 382 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The names of the columns transform returns, as an array of str: the input feature names (x0, x1, ... when the fit saw no names). Raises before fit. Keywords: `input_features` (default null): Input feature names; when given they must match the fitted features. -/
 def getFeatureNamesOut (m : TfidfTransformer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 376 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 383 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The inverse document frequency of each column (use_idf=True), float32 values. (Python's `idf_`, shape [n].) -/
 def idf_ (m : TfidfTransformer) : IO Value := Runtime.attrDense m.model "idf_" 1
@@ -755,11 +758,11 @@ mojolearn_new FeatureHasher "FeatureHasher"
 
 /-- Only checks the parameters. Returns the hasher. Keywords: `X` (default null): Ignored; `y` (default null): Ignored. -/
 def fit (m : FeatureHasher) (X : Arg := .unset) (y : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 377 "fit" Option.none Option.none Option.none (Runtime.given #[("X", X), ("y", y)] kwargs)
+  let _ ← Runtime.call m.model 384 "fit" Option.none Option.none Option.none (Runtime.given #[("X", X), ("y", y)] kwargs)
 
 /-- The hashed matrix of `raw_X`, a list of samples (input_type's form; also accepted as one JSON text of that list): each feature's MurmurHash3 (32-bit, seed 0) of its UTF-8 bytes picks its column (abs of the signed hash modulo n_features), its value signed by the hash when alternate_sign; equal columns in a row summed. CSR: indptr, indices, data, shape. Keywords: `raw_X` (required): The samples. Outputs: `data`: The values, of the type `dtype` names; `indices`: Columns, ascending within a row; `indptr`: Row starts; `shape`: (rows, n_features). -/
 def transform (m : FeatureHasher) (rawX : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 378 "transform" Option.none Option.none Option.none (Runtime.given #[("raw_X", rawX)] kwargs)
+  Runtime.call m.model 385 "transform" Option.none Option.none Option.none (Runtime.given #[("raw_X", rawX)] kwargs)
 
 mojolearn_common FeatureHasher "FeatureHasher"
 
@@ -795,27 +798,27 @@ mojolearn_new DictVectorizer "DictVectorizer"
 
 /-- Learn the feature names of `X`, a list of dicts (feature -> number, str or list of str; also accepted as one JSON text of that list). Returns the vectorizer. Keywords: `X` (required): The samples. -/
 def fit (m : DictVectorizer) (X : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 379 "fit" Option.none Option.none Option.none (Runtime.given #[("X", X)] kwargs)
+  let _ ← Runtime.call m.model 386 "fit" Option.none Option.none Option.none (Runtime.given #[("X", X)] kwargs)
 
 /-- The matrix of `X` on the fitted names (unknown features dropped): CSR (indptr, indices, data, shape) with sparse=True, else the dense array. Keywords: `X` (required): The samples (one dict is one sample). Outputs: `indptr`: Row starts (sparse=True); `indices`: Columns, ascending within a row; `data`: The values, of the type `dtype` names; `shape`: (rows, columns); `dense`: The dense array (sparse=False), of the type `dtype` names. -/
 def transform (m : DictVectorizer) (X : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 380 "transform" Option.none Option.none Option.none (Runtime.given #[("X", X)] kwargs)
+  Runtime.call m.model 387 "transform" Option.none Option.none Option.none (Runtime.given #[("X", X)] kwargs)
 
 /-- fit, then transform of the same samples. Keywords: `X` (required): The samples. Outputs: `indptr`: Row starts (sparse=True); `indices`: Columns, ascending within a row; `data`: The values, of the type `dtype` names; `shape`: (rows, columns); `dense`: The dense array (sparse=False), of the type `dtype` names. -/
 def fitTransform (m : DictVectorizer) (X : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 381 "fit_transform" Option.none Option.none Option.none (Runtime.given #[("X", X)] kwargs)
+  Runtime.call m.model 388 "fit_transform" Option.none Option.none Option.none (Runtime.given #[("X", X)] kwargs)
 
 /-- Each row of `X` (dense or sparse, the fitted columns) back to its features and values: one mapping per row of its nonzero entries, given as the names, their values and each row's count. Keywords: `dict_type` (default null): Only the default: each row is a dict. Outputs: `data`: Every row's feature names, back to back; `lengths`: Each name's byte count; `values`: Each name's value; `counts`: Each row's entry count. -/
 def inverseTransform (m : DictVectorizer) (X : NDArray) (dictType : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 382 "inverse_transform" (Option.some X) Option.none Option.none (Runtime.given #[("dict_type", dictType)] kwargs)
+  Runtime.call m.model 389 "inverse_transform" (Option.some X) Option.none Option.none (Runtime.given #[("dict_type", dictType)] kwargs)
 
 /-- The feature names in column order, as a list of str. Keywords: `input_features` (default null): Not used. Outputs: `data`: The names, back to back; `lengths`: Each name's byte count. -/
 def getFeatureNamesOut (m : DictVectorizer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 383 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 390 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- Keep only the features of `support`: a boolean mask over the columns, or with indices=True their positions. Returns the vectorizer. Keywords: `indices` (default false): support holds column positions. -/
 def restrict (m : DictVectorizer) (X : NDArray) (indices : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 384 "restrict" (Option.some X) Option.none Option.none (Runtime.given #[("indices", indices)] kwargs)
+  let _ ← Runtime.call m.model 391 "restrict" (Option.some X) Option.none Option.none (Runtime.given #[("indices", indices)] kwargs)
 
 /-- The feature names in column order. (Python's `feature_names_`, shape [n].) -/
 def featureNames_ (m : DictVectorizer) : IO Value := Runtime.attr m.model "feature_names_"
@@ -863,7 +866,7 @@ mojolearn_new RealSHT "RealSHT"
 
 /-- Transform real fields on the sphere to their spherical harmonic coefficients: x holds the fields, shape (..., nlat, nlon) on the constructor's grid. Returns complex64 coefficients of shape (..., lmax, mmax) (degree, order), normalized by norm and with the Condon-Shortley phase when csphase is True; with pairs=True float32 (re, im) pairs, shape (..., lmax, mmax, 2). Raises ValueError when the last two axes are not (nlat, nlon). Keywords: `pairs` (default false): Return the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64. -/
 def call (m : RealSHT) (X : NDArray) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 385 "__call__" (Option.some X) Option.none Option.none (Runtime.given #[("pairs", pairs)] kwargs)
+  Runtime.call m.model 392 "__call__" (Option.some X) Option.none Option.none (Runtime.given #[("pairs", pairs)] kwargs)
 
 /-- Number of latitudes. (Python's `nlat`, shape scalar.) -/
 def nlat (m : RealSHT) : IO Value := Runtime.attr m.model "nlat"
@@ -924,7 +927,7 @@ mojolearn_new InverseRealSHT "InverseRealSHT"
 
 /-- Synthesize real fields on the sphere from spherical harmonic coefficients: x holds complex64 coefficients of shape (..., lmax, mmax), or with pairs=True float32 (re, im) pairs of shape (..., lmax, mmax, 2). Returns float32 fields of shape (..., nlat, nlon) on the constructor's grid. Raises ValueError when the coefficient axes are not (lmax, mmax). Keywords: `pairs` (default false): Take the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64. -/
 def call (m : InverseRealSHT) (X : NDArray) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 386 "__call__" (Option.some X) Option.none Option.none (Runtime.given #[("pairs", pairs)] kwargs)
+  Runtime.call m.model 393 "__call__" (Option.some X) Option.none Option.none (Runtime.given #[("pairs", pairs)] kwargs)
 
 /-- Number of latitudes. (Python's `nlat`, shape scalar.) -/
 def nlat (m : InverseRealSHT) : IO Value := Runtime.attr m.model "nlat"
@@ -985,7 +988,7 @@ mojolearn_new RealVectorSHT "RealVectorSHT"
 
 /-- Transform real tangent vector fields on the sphere to their vector spherical harmonic coefficients: x holds the fields, shape (..., 2, nlat, nlon), the theta component then the phi component. Returns complex64 coefficients of shape (..., 2, lmax, mmax), the spheroidal then the toroidal part; with pairs=True float32 (re, im) pairs with a last axis of 2. Raises ValueError when the last three axes are not (2, nlat, nlon). Keywords: `pairs` (default false): Return the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64. -/
 def call (m : RealVectorSHT) (X : NDArray) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 387 "__call__" (Option.some X) Option.none Option.none (Runtime.given #[("pairs", pairs)] kwargs)
+  Runtime.call m.model 394 "__call__" (Option.some X) Option.none Option.none (Runtime.given #[("pairs", pairs)] kwargs)
 
 /-- Number of latitudes. (Python's `nlat`, shape scalar.) -/
 def nlat (m : RealVectorSHT) : IO Value := Runtime.attr m.model "nlat"
@@ -1046,7 +1049,7 @@ mojolearn_new InverseRealVectorSHT "InverseRealVectorSHT"
 
 /-- Synthesize real tangent vector fields on the sphere from vector spherical harmonic coefficients: x holds complex64 coefficients of shape (..., 2, lmax, mmax), the spheroidal then the toroidal part (float32 (re, im) pairs with a last axis of 2 when pairs=True). Returns float32 fields of shape (..., 2, nlat, nlon), the theta component then the phi component. Raises ValueError when the coefficient axes are not (2, lmax, mmax). Keywords: `pairs` (default false): Take the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64. -/
 def call (m : InverseRealVectorSHT) (X : NDArray) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 388 "__call__" (Option.some X) Option.none Option.none (Runtime.given #[("pairs", pairs)] kwargs)
+  Runtime.call m.model 395 "__call__" (Option.some X) Option.none Option.none (Runtime.given #[("pairs", pairs)] kwargs)
 
 /-- Number of latitudes. (Python's `nlat`, shape scalar.) -/
 def nlat (m : InverseRealVectorSHT) : IO Value := Runtime.attr m.model "nlat"
@@ -1086,7 +1089,7 @@ structure Params where
   order : Arg := .unset
   /-- Seasonal AR order, differencing, MA order and period. Default: `[0, 0, 0, 0]`. -/
   seasonalOrder : Arg := .unset
-  /-- 'c' fits an intercept, 'n' none, None applies statsmodels' rule (an intercept when d + D == 0). Default: `none`. -/
+  /-- The deterministic trend, as statsmodels' ARIMA takes it: 'n' none, 'c' a constant, 't' a linear trend in time, 'ct' both, 'ctt' both and the square of time, or a list whose entry j, when above 0, includes the power j of time ([1, 1, 0, 1] is a constant, t and t cubed). None is 'c' without differencing and 'n' with it. Time is 1 at the first observation and goes on past the last one in a forecast. The powers of time are regressors of the model, whose errors follow the ARIMA process: their coefficients come first in beta_, and in a model with d = 1 the term t is a drift. A power below d + D is refused, the constant with it, since differencing removes it: where d + D is 1, 't' fits what a constant of the differenced series would. Default: `none`. -/
   trend : Arg := .unset
   /-- What the fit maximizes. 'ml': the exact Gaussian likelihood. 'css': the conditional one, which minimizes the conditional sum of squares: the first p + s P values of the differenced series are taken as given, the innovations before them as 0, e_t is the one-step error of each later value, and with S the sum of the m squared errors sigma2 is S / m and llf_ is -m / 2 (log(2 pi) + log(S / m) + 1). 'css-ml': the exact likelihood, started from the 'css' optimum. aic_ and bic_ are built on llf_, so compare them only between fits of one method, and for 'css' of one p + s P (its likelihood counts the values after them). One of: "ml", "css", "css-ml". Default: `"ml"`. -/
   method : Arg := .unset
@@ -1113,15 +1116,15 @@ mojolearn_new ARIMA "ARIMA"
 
 /-- Fit one ARIMA(p, d, q)(P, D, Q, s) model per series by maximum likelihood, the exact or the conditional one as method says (L-BFGS, at most maxiter iterations): y is one series of n_obs values, or a batch of shape (n_series, n_obs) fitted together; exog, when given, holds the regressors of every observation, shape (n_series, n_obs, n_exog). Returns the estimator, with params_, llf_, aic_, bic_ and the coefficient arrays per series. Raises ValueError for an order the model cannot fit (a seasonal period below 2 or not above p and q, too many differences), for method 'css' or 'css-ml' with fewer than 2 values after the first p + s P of the differenced series, and for an exog whose rows do not match y. -/
 def fit (m : ARIMA) (y : NDArray) (exog : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 389 "fit" Option.none (Option.some y) Option.none (Runtime.given #[("exog", Runtime.opt exog)] kwargs)
+  let _ ← Runtime.call m.model 396 "fit" Option.none (Option.some y) Option.none (Runtime.given #[("exog", Runtime.opt exog)] kwargs)
 
 /-- Forecast every fitted series steps values past its end: forecast(steps, exog=None), steps required. exog gives the future regressors, shape (n_series, steps, n_exog), and is required when the fit had exog and refused when it had none. Returns a float32 array of shape (n_series, steps) (a vector for one series). Raises NotFittedError before fit. Keywords: `steps` (required): Forecast horizon, a whole number of at least 1 (a whole float such as 3.0 is taken). -/
 def forecast (m : ARIMA) (exog : Option NDArray := Option.none) (steps : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 390 "forecast" Option.none Option.none Option.none (Runtime.given #[("exog", Runtime.opt exog), ("steps", steps)] kwargs)
+  Runtime.call m.model 397 "forecast" Option.none Option.none Option.none (Runtime.given #[("exog", Runtime.opt exog), ("steps", steps)] kwargs)
 
 /-- In-sample predictions and forecasts for the time steps start to end - 1: predict(start=0, end=None, exog=None), end None meaning n_obs. Steps inside the fitted series are one-step-ahead predictions and steps past it are forecasts; exog gives the regressors of the steps past the end, shape (n_series, end - n_obs, n_exog), required then when the fit had exog and refused otherwise. Returns a float32 array of shape (n_series, end - start) (a vector for one series). Raises ValueError unless start < end, and NotFittedError before fit. Keywords: `start` (default 0): First index to predict; `end` (default null): Index to stop before; None means n_obs. Must be greater than start. -/
 def predict (m : ARIMA) (exog : Option NDArray := Option.none) (start : Arg := .unset) («end» : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 391 "predict" Option.none Option.none Option.none (Runtime.given #[("exog", Runtime.opt exog), ("start", start), ("end", «end»)] kwargs)
+  Runtime.call m.model 398 "predict" Option.none Option.none Option.none (Runtime.given #[("exog", Runtime.opt exog), ("start", start), ("end", «end»)] kwargs)
 
 /-- The fitted series, one row per series. (Python's `y_`, shape [s,o].) -/
 def y_ (m : ARIMA) : IO Value := Runtime.attrDense m.model "y_" 0
@@ -1132,10 +1135,10 @@ def exog_ (m : ARIMA) : IO Value := Runtime.attrDense m.model "exog_" 0
 /-- Fitted parameters per series, packed as mu, beta, ar, ma, sar, sma, then sigma2. (Python's `params_`, shape [s,p].) -/
 def params_ (m : ARIMA) : IO Value := Runtime.attrDense m.model "params_" 0
 
-/-- The unconstrained optimum, in the same packing. (Python's `x_`, shape [s,p].) -/
+/-- The optimum in the coordinates the optimizer works in, in the same packing: the autoregressive and moving-average terms unconstrained, the columns of a time trend scaled by powers of two and centred. (Python's `x_`, shape [s,p].) -/
 def x_ (m : ARIMA) : IO Value := Runtime.attrDense m.model "x_" 0
 
-/-- The starting point, in the same packing. (Python's `x0_`, shape [s,p].) -/
+/-- The starting point, in x_'s packing and coordinates. (Python's `x0_`, shape [s,p].) -/
 def x0_ (m : ARIMA) : IO Value := Runtime.attrDense m.model "x0_" 0
 
 /-- Log-likelihood at the fitted parameters. (Python's `llf_`, shape [s].) -/
@@ -1171,7 +1174,7 @@ def fx_ (m : ARIMA) : IO Value := Runtime.attrDense m.model "fx_" 0
 /-- Intercepts of the differenced series' recursion, as statsmodels' SARIMAX intercept: the series' mean is mu_ divided by 1 minus the sum of the AR coefficients (times the same of the seasonal ones), where statsmodels' ARIMA reports that mean as const. Raises AttributeError when the model has no intercept. (Python's `mu_`, shape [s].) -/
 def mu_ (m : ARIMA) : IO Value := Runtime.attrDense m.model "mu_" 0
 
-/-- Regression coefficients. Raises AttributeError when the fit had no exog. (Python's `beta_`, shape [s,e].) -/
+/-- Regression coefficients: the trend's powers of time in ascending order, then the regressors of exog. Raises AttributeError when the model has neither. (Python's `beta_`, shape [s,e].) -/
 def beta_ (m : ARIMA) : IO Value := Runtime.attrDense m.model "beta_" 0
 
 /-- AR coefficients (zero-width when p is 0). (Python's `ar_`, shape [s,p].) -/
@@ -1241,23 +1244,23 @@ mojolearn_new AutoTheta "AutoTheta"
 
 /-- Fit the model to y: one series of n_obs values, or a batch of shape (n_series, n_obs) whose series are fitted each on its own. X is accepted for statsforecast's signature; exogenous regressors are not taken. Returns the estimator. -/
 def fit (m : AutoTheta) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 392 "fit" Option.none (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 399 "fit" Option.none (Option.some y) Option.none kwargs
 
 /-- Forecast h steps past the end of every fitted series: predict(h, X=None, level=None) returns the point forecasts under the key 'mean', a float32 array of shape (n_series, h) (a vector for one series). X is ignored; level gives confidence levels whose prediction intervals are returned too (predict_interval). Raises ValueError when h is not a whole number of at least 0, and NotFittedError before fit. Keywords: `h` (required): Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast); `level` (default null): Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as predict_interval does; None returns the forecasts alone. -/
 def predict (m : AutoTheta) (h : Arg := .unset) (level : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 393 "predict" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
+  Runtime.call m.model 400 "predict" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
 
 /-- Forecast h steps past the end of every fitted series with a central prediction interval for each confidence level: the forecasts predict(h) returns and, about each, the bounds of the normal distribution of the model's forecast error. The error's variance grows with the step as the fitted model says. Statsforecast draws sample paths of the theta models with a seed and reports their quantiles; here the same distribution is computed exactly, so no random number enters. Raises ValueError for a level outside [0, 100), for h below 1 and for an ETS model with additive errors and a multiplicative season, which has no such variance in closed form; NotFittedError before fit. Keywords: `h` (required): Forecast horizon, a whole number of at least 1; `level` (required): The confidence levels in percent, each in [0, 100), for example [80, 95]. Outputs: `mean`: The point forecasts, shape (h,) for one series, (n_series, h) for several; `lo`: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for one series, (n_series, h, n_levels) for several; `hi`: The upper bounds, in the shape of lo. -/
 def predictInterval (m : AutoTheta) (h : Arg := .unset) (level : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 394 "predict_interval" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
+  Runtime.call m.model 401 "predict_interval" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
 
 /-- Fit the model to y and forecast h steps past its end in one call: forecast(y, h, X=None, X_future=None, level=None, fitted=False) is fit(y).predict(h), returning the point forecasts under the key 'mean', a float32 array of shape (n_series, h) (a vector for one series). X and X_future are ignored; level asks prediction intervals and fitted the in-sample fitted values, as forecast_interval does. Raises ValueError when h is not a whole number of at least 0. Keywords: `h` (required): Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast); `level` (default null): Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as forecast_interval does; None returns the forecasts alone; `fitted` (default false): Also return the in-sample fitted values, as forecast_interval does. -/
 def forecast (m : AutoTheta) (y : NDArray) (h : Arg := .unset) (level : Arg := .unset) (fitted : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 395 "forecast" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
+  Runtime.call m.model 402 "forecast" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
 
 /-- Fit the model to y and forecast h steps past its end in one call, with the prediction intervals of predict_interval for each confidence level given and, with fitted, the in-sample fitted values (the one-step forecast of every observation) and their intervals: the fitted value plus and minus a normal quantile of the residuals' standard deviation. An output that was not asked is absent. Raises as fit and predict_interval do. Keywords: `h` (required): Forecast horizon, a whole number of at least 1; `level` (default null): The confidence levels in percent, each in [0, 100), for example [80, 95]; None gives no interval; `fitted` (default false): Also return the in-sample fitted values. Outputs: `mean`: The point forecasts, shape (h,) for one series, (n_series, h) for several; `lo`: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for one series, (n_series, h, n_levels) for several; `hi`: The upper bounds, in the shape of lo; `fitted`: The fitted values, shape (n_obs,) for one series, (n_series, n_obs) for several; `fitted_lo`: Their lower bounds, one per level on the last axis; `fitted_hi`: Their upper bounds, one per level on the last axis. -/
 def forecastInterval (m : AutoTheta) (y : NDArray) (h : Arg := .unset) (level : Arg := .unset) (fitted : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 396 "forecast_interval" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
+  Runtime.call m.model 403 "forecast_interval" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
 
 /-- The fitted series, one row per series. (Python's `y_`, shape [s,o].) -/
 def y_ (m : AutoTheta) : IO Value := Runtime.attrDense m.model "y_" 0
@@ -1308,23 +1311,23 @@ mojolearn_new Theta "Theta"
 
 /-- Fit the model to y: one series of n_obs values, or a batch of shape (n_series, n_obs) whose series are fitted each on its own. X is accepted for statsforecast's signature; exogenous regressors are not taken. Returns the estimator. -/
 def fit (m : Theta) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 397 "fit" Option.none (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 404 "fit" Option.none (Option.some y) Option.none kwargs
 
 /-- Forecast h steps past the end of every fitted series: predict(h, X=None, level=None) returns the point forecasts under the key 'mean', a float32 array of shape (n_series, h) (a vector for one series). X is ignored; level gives confidence levels whose prediction intervals are returned too (predict_interval). Raises ValueError when h is not a whole number of at least 0, and NotFittedError before fit. Keywords: `h` (required): Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast); `level` (default null): Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as predict_interval does; None returns the forecasts alone. -/
 def predict (m : Theta) (h : Arg := .unset) (level : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 398 "predict" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
+  Runtime.call m.model 405 "predict" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
 
 /-- Forecast h steps past the end of every fitted series with a central prediction interval for each confidence level: the forecasts predict(h) returns and, about each, the bounds of the normal distribution of the model's forecast error. The error's variance grows with the step as the fitted model says. Statsforecast draws sample paths of the theta models with a seed and reports their quantiles; here the same distribution is computed exactly, so no random number enters. Raises ValueError for a level outside [0, 100), for h below 1 and for an ETS model with additive errors and a multiplicative season, which has no such variance in closed form; NotFittedError before fit. Keywords: `h` (required): Forecast horizon, a whole number of at least 1; `level` (required): The confidence levels in percent, each in [0, 100), for example [80, 95]. Outputs: `mean`: The point forecasts, shape (h,) for one series, (n_series, h) for several; `lo`: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for one series, (n_series, h, n_levels) for several; `hi`: The upper bounds, in the shape of lo. -/
 def predictInterval (m : Theta) (h : Arg := .unset) (level : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 399 "predict_interval" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
+  Runtime.call m.model 406 "predict_interval" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
 
 /-- Fit the model to y and forecast h steps past its end in one call: forecast(y, h, X=None, X_future=None, level=None, fitted=False) is fit(y).predict(h), returning the point forecasts under the key 'mean', a float32 array of shape (n_series, h) (a vector for one series). X and X_future are ignored; level asks prediction intervals and fitted the in-sample fitted values, as forecast_interval does. Raises ValueError when h is not a whole number of at least 0. Keywords: `h` (required): Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast); `level` (default null): Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as forecast_interval does; None returns the forecasts alone; `fitted` (default false): Also return the in-sample fitted values, as forecast_interval does. -/
 def forecast (m : Theta) (y : NDArray) (h : Arg := .unset) (level : Arg := .unset) (fitted : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 400 "forecast" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
+  Runtime.call m.model 407 "forecast" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
 
 /-- Fit the model to y and forecast h steps past its end in one call, with the prediction intervals of predict_interval for each confidence level given and, with fitted, the in-sample fitted values (the one-step forecast of every observation) and their intervals: the fitted value plus and minus a normal quantile of the residuals' standard deviation. An output that was not asked is absent. Raises as fit and predict_interval do. Keywords: `h` (required): Forecast horizon, a whole number of at least 1; `level` (default null): The confidence levels in percent, each in [0, 100), for example [80, 95]; None gives no interval; `fitted` (default false): Also return the in-sample fitted values. Outputs: `mean`: The point forecasts, shape (h,) for one series, (n_series, h) for several; `lo`: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for one series, (n_series, h, n_levels) for several; `hi`: The upper bounds, in the shape of lo; `fitted`: The fitted values, shape (n_obs,) for one series, (n_series, n_obs) for several; `fitted_lo`: Their lower bounds, one per level on the last axis; `fitted_hi`: Their upper bounds, one per level on the last axis. -/
 def forecastInterval (m : Theta) (y : NDArray) (h : Arg := .unset) (level : Arg := .unset) (fitted : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 401 "forecast_interval" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
+  Runtime.call m.model 408 "forecast_interval" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
 
 /-- The fitted series, one row per series. (Python's `y_`, shape [s,o].) -/
 def y_ (m : Theta) : IO Value := Runtime.attrDense m.model "y_" 0
@@ -1375,23 +1378,23 @@ mojolearn_new OptimizedTheta "OptimizedTheta"
 
 /-- Fit the model to y: one series of n_obs values, or a batch of shape (n_series, n_obs) whose series are fitted each on its own. X is accepted for statsforecast's signature; exogenous regressors are not taken. Returns the estimator. -/
 def fit (m : OptimizedTheta) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 402 "fit" Option.none (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 409 "fit" Option.none (Option.some y) Option.none kwargs
 
 /-- Forecast h steps past the end of every fitted series: predict(h, X=None, level=None) returns the point forecasts under the key 'mean', a float32 array of shape (n_series, h) (a vector for one series). X is ignored; level gives confidence levels whose prediction intervals are returned too (predict_interval). Raises ValueError when h is not a whole number of at least 0, and NotFittedError before fit. Keywords: `h` (required): Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast); `level` (default null): Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as predict_interval does; None returns the forecasts alone. -/
 def predict (m : OptimizedTheta) (h : Arg := .unset) (level : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 403 "predict" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
+  Runtime.call m.model 410 "predict" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
 
 /-- Forecast h steps past the end of every fitted series with a central prediction interval for each confidence level: the forecasts predict(h) returns and, about each, the bounds of the normal distribution of the model's forecast error. The error's variance grows with the step as the fitted model says. Statsforecast draws sample paths of the theta models with a seed and reports their quantiles; here the same distribution is computed exactly, so no random number enters. Raises ValueError for a level outside [0, 100), for h below 1 and for an ETS model with additive errors and a multiplicative season, which has no such variance in closed form; NotFittedError before fit. Keywords: `h` (required): Forecast horizon, a whole number of at least 1; `level` (required): The confidence levels in percent, each in [0, 100), for example [80, 95]. Outputs: `mean`: The point forecasts, shape (h,) for one series, (n_series, h) for several; `lo`: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for one series, (n_series, h, n_levels) for several; `hi`: The upper bounds, in the shape of lo. -/
 def predictInterval (m : OptimizedTheta) (h : Arg := .unset) (level : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 404 "predict_interval" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
+  Runtime.call m.model 411 "predict_interval" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
 
 /-- Fit the model to y and forecast h steps past its end in one call: forecast(y, h, X=None, X_future=None, level=None, fitted=False) is fit(y).predict(h), returning the point forecasts under the key 'mean', a float32 array of shape (n_series, h) (a vector for one series). X and X_future are ignored; level asks prediction intervals and fitted the in-sample fitted values, as forecast_interval does. Raises ValueError when h is not a whole number of at least 0. Keywords: `h` (required): Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast); `level` (default null): Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as forecast_interval does; None returns the forecasts alone; `fitted` (default false): Also return the in-sample fitted values, as forecast_interval does. -/
 def forecast (m : OptimizedTheta) (y : NDArray) (h : Arg := .unset) (level : Arg := .unset) (fitted : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 405 "forecast" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
+  Runtime.call m.model 412 "forecast" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
 
 /-- Fit the model to y and forecast h steps past its end in one call, with the prediction intervals of predict_interval for each confidence level given and, with fitted, the in-sample fitted values (the one-step forecast of every observation) and their intervals: the fitted value plus and minus a normal quantile of the residuals' standard deviation. An output that was not asked is absent. Raises as fit and predict_interval do. Keywords: `h` (required): Forecast horizon, a whole number of at least 1; `level` (default null): The confidence levels in percent, each in [0, 100), for example [80, 95]; None gives no interval; `fitted` (default false): Also return the in-sample fitted values. Outputs: `mean`: The point forecasts, shape (h,) for one series, (n_series, h) for several; `lo`: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for one series, (n_series, h, n_levels) for several; `hi`: The upper bounds, in the shape of lo; `fitted`: The fitted values, shape (n_obs,) for one series, (n_series, n_obs) for several; `fitted_lo`: Their lower bounds, one per level on the last axis; `fitted_hi`: Their upper bounds, one per level on the last axis. -/
 def forecastInterval (m : OptimizedTheta) (y : NDArray) (h : Arg := .unset) (level : Arg := .unset) (fitted : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 406 "forecast_interval" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
+  Runtime.call m.model 413 "forecast_interval" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
 
 /-- The fitted series, one row per series. (Python's `y_`, shape [s,o].) -/
 def y_ (m : OptimizedTheta) : IO Value := Runtime.attrDense m.model "y_" 0
@@ -1442,23 +1445,23 @@ mojolearn_new DynamicTheta "DynamicTheta"
 
 /-- Fit the model to y: one series of n_obs values, or a batch of shape (n_series, n_obs) whose series are fitted each on its own. X is accepted for statsforecast's signature; exogenous regressors are not taken. Returns the estimator. -/
 def fit (m : DynamicTheta) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 407 "fit" Option.none (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 414 "fit" Option.none (Option.some y) Option.none kwargs
 
 /-- Forecast h steps past the end of every fitted series: predict(h, X=None, level=None) returns the point forecasts under the key 'mean', a float32 array of shape (n_series, h) (a vector for one series). X is ignored; level gives confidence levels whose prediction intervals are returned too (predict_interval). Raises ValueError when h is not a whole number of at least 0, and NotFittedError before fit. Keywords: `h` (required): Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast); `level` (default null): Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as predict_interval does; None returns the forecasts alone. -/
 def predict (m : DynamicTheta) (h : Arg := .unset) (level : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 408 "predict" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
+  Runtime.call m.model 415 "predict" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
 
 /-- Forecast h steps past the end of every fitted series with a central prediction interval for each confidence level: the forecasts predict(h) returns and, about each, the bounds of the normal distribution of the model's forecast error. The error's variance grows with the step as the fitted model says. Statsforecast draws sample paths of the theta models with a seed and reports their quantiles; here the same distribution is computed exactly, so no random number enters. Raises ValueError for a level outside [0, 100), for h below 1 and for an ETS model with additive errors and a multiplicative season, which has no such variance in closed form; NotFittedError before fit. Keywords: `h` (required): Forecast horizon, a whole number of at least 1; `level` (required): The confidence levels in percent, each in [0, 100), for example [80, 95]. Outputs: `mean`: The point forecasts, shape (h,) for one series, (n_series, h) for several; `lo`: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for one series, (n_series, h, n_levels) for several; `hi`: The upper bounds, in the shape of lo. -/
 def predictInterval (m : DynamicTheta) (h : Arg := .unset) (level : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 409 "predict_interval" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
+  Runtime.call m.model 416 "predict_interval" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
 
 /-- Fit the model to y and forecast h steps past its end in one call: forecast(y, h, X=None, X_future=None, level=None, fitted=False) is fit(y).predict(h), returning the point forecasts under the key 'mean', a float32 array of shape (n_series, h) (a vector for one series). X and X_future are ignored; level asks prediction intervals and fitted the in-sample fitted values, as forecast_interval does. Raises ValueError when h is not a whole number of at least 0. Keywords: `h` (required): Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast); `level` (default null): Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as forecast_interval does; None returns the forecasts alone; `fitted` (default false): Also return the in-sample fitted values, as forecast_interval does. -/
 def forecast (m : DynamicTheta) (y : NDArray) (h : Arg := .unset) (level : Arg := .unset) (fitted : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 410 "forecast" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
+  Runtime.call m.model 417 "forecast" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
 
 /-- Fit the model to y and forecast h steps past its end in one call, with the prediction intervals of predict_interval for each confidence level given and, with fitted, the in-sample fitted values (the one-step forecast of every observation) and their intervals: the fitted value plus and minus a normal quantile of the residuals' standard deviation. An output that was not asked is absent. Raises as fit and predict_interval do. Keywords: `h` (required): Forecast horizon, a whole number of at least 1; `level` (default null): The confidence levels in percent, each in [0, 100), for example [80, 95]; None gives no interval; `fitted` (default false): Also return the in-sample fitted values. Outputs: `mean`: The point forecasts, shape (h,) for one series, (n_series, h) for several; `lo`: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for one series, (n_series, h, n_levels) for several; `hi`: The upper bounds, in the shape of lo; `fitted`: The fitted values, shape (n_obs,) for one series, (n_series, n_obs) for several; `fitted_lo`: Their lower bounds, one per level on the last axis; `fitted_hi`: Their upper bounds, one per level on the last axis. -/
 def forecastInterval (m : DynamicTheta) (y : NDArray) (h : Arg := .unset) (level : Arg := .unset) (fitted : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 411 "forecast_interval" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
+  Runtime.call m.model 418 "forecast_interval" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
 
 /-- The fitted series, one row per series. (Python's `y_`, shape [s,o].) -/
 def y_ (m : DynamicTheta) : IO Value := Runtime.attrDense m.model "y_" 0
@@ -1509,23 +1512,23 @@ mojolearn_new DynamicOptimizedTheta "DynamicOptimizedTheta"
 
 /-- Fit the model to y: one series of n_obs values, or a batch of shape (n_series, n_obs) whose series are fitted each on its own. X is accepted for statsforecast's signature; exogenous regressors are not taken. Returns the estimator. -/
 def fit (m : DynamicOptimizedTheta) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 412 "fit" Option.none (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 419 "fit" Option.none (Option.some y) Option.none kwargs
 
 /-- Forecast h steps past the end of every fitted series: predict(h, X=None, level=None) returns the point forecasts under the key 'mean', a float32 array of shape (n_series, h) (a vector for one series). X is ignored; level gives confidence levels whose prediction intervals are returned too (predict_interval). Raises ValueError when h is not a whole number of at least 0, and NotFittedError before fit. Keywords: `h` (required): Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast); `level` (default null): Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as predict_interval does; None returns the forecasts alone. -/
 def predict (m : DynamicOptimizedTheta) (h : Arg := .unset) (level : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 413 "predict" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
+  Runtime.call m.model 420 "predict" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
 
 /-- Forecast h steps past the end of every fitted series with a central prediction interval for each confidence level: the forecasts predict(h) returns and, about each, the bounds of the normal distribution of the model's forecast error. The error's variance grows with the step as the fitted model says. Statsforecast draws sample paths of the theta models with a seed and reports their quantiles; here the same distribution is computed exactly, so no random number enters. Raises ValueError for a level outside [0, 100), for h below 1 and for an ETS model with additive errors and a multiplicative season, which has no such variance in closed form; NotFittedError before fit. Keywords: `h` (required): Forecast horizon, a whole number of at least 1; `level` (required): The confidence levels in percent, each in [0, 100), for example [80, 95]. Outputs: `mean`: The point forecasts, shape (h,) for one series, (n_series, h) for several; `lo`: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for one series, (n_series, h, n_levels) for several; `hi`: The upper bounds, in the shape of lo. -/
 def predictInterval (m : DynamicOptimizedTheta) (h : Arg := .unset) (level : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 414 "predict_interval" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
+  Runtime.call m.model 421 "predict_interval" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
 
 /-- Fit the model to y and forecast h steps past its end in one call: forecast(y, h, X=None, X_future=None, level=None, fitted=False) is fit(y).predict(h), returning the point forecasts under the key 'mean', a float32 array of shape (n_series, h) (a vector for one series). X and X_future are ignored; level asks prediction intervals and fitted the in-sample fitted values, as forecast_interval does. Raises ValueError when h is not a whole number of at least 0. Keywords: `h` (required): Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast); `level` (default null): Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as forecast_interval does; None returns the forecasts alone; `fitted` (default false): Also return the in-sample fitted values, as forecast_interval does. -/
 def forecast (m : DynamicOptimizedTheta) (y : NDArray) (h : Arg := .unset) (level : Arg := .unset) (fitted : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 415 "forecast" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
+  Runtime.call m.model 422 "forecast" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
 
 /-- Fit the model to y and forecast h steps past its end in one call, with the prediction intervals of predict_interval for each confidence level given and, with fitted, the in-sample fitted values (the one-step forecast of every observation) and their intervals: the fitted value plus and minus a normal quantile of the residuals' standard deviation. An output that was not asked is absent. Raises as fit and predict_interval do. Keywords: `h` (required): Forecast horizon, a whole number of at least 1; `level` (default null): The confidence levels in percent, each in [0, 100), for example [80, 95]; None gives no interval; `fitted` (default false): Also return the in-sample fitted values. Outputs: `mean`: The point forecasts, shape (h,) for one series, (n_series, h) for several; `lo`: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for one series, (n_series, h, n_levels) for several; `hi`: The upper bounds, in the shape of lo; `fitted`: The fitted values, shape (n_obs,) for one series, (n_series, n_obs) for several; `fitted_lo`: Their lower bounds, one per level on the last axis; `fitted_hi`: Their upper bounds, one per level on the last axis. -/
 def forecastInterval (m : DynamicOptimizedTheta) (y : NDArray) (h : Arg := .unset) (level : Arg := .unset) (fitted : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 416 "forecast_interval" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
+  Runtime.call m.model 423 "forecast_interval" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
 
 /-- The fitted series, one row per series. (Python's `y_`, shape [s,o].) -/
 def y_ (m : DynamicOptimizedTheta) : IO Value := Runtime.attrDense m.model "y_" 0
@@ -1578,23 +1581,23 @@ mojolearn_new ETS "ETS"
 
 /-- Fit the model to y: one series of n_obs values, or a batch of shape (n_series, n_obs) whose series are fitted each on its own. X is accepted for statsforecast's signature; exogenous regressors are not taken. Returns the estimator. -/
 def fit (m : ETS) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 417 "fit" Option.none (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 424 "fit" Option.none (Option.some y) Option.none kwargs
 
 /-- Forecast h steps past the end of every fitted series: predict(h, X=None, level=None) returns the point forecasts under the key 'mean', a float32 array of shape (n_series, h) (a vector for one series). X is ignored; level gives confidence levels whose prediction intervals are returned too (predict_interval). Raises ValueError when h is not a whole number of at least 0, and NotFittedError before fit. Keywords: `h` (required): Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast); `level` (default null): Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as predict_interval does; None returns the forecasts alone. -/
 def predict (m : ETS) (h : Arg := .unset) (level : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 418 "predict" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
+  Runtime.call m.model 425 "predict" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
 
 /-- Forecast h steps past the end of every fitted series with a central prediction interval for each confidence level: the forecasts predict(h) returns and, about each, a normal quantile of the forecast error's standard deviation. The variance is the closed form of the fitted model (Hyndman and others, Forecasting with Exponential Smoothing, chapter 6) and grows with the step; the error variance is the sum of the squared errors over n_obs - k - 1 for k estimated parameters. Raises ValueError for a level outside [0, 100), for h below 1 and for a model with additive errors and a multiplicative season, which has no such variance in closed form; NotFittedError before fit. Keywords: `h` (required): Forecast horizon, a whole number of at least 1; `level` (required): The confidence levels in percent, each in [0, 100), for example [80, 95]. Outputs: `mean`: The point forecasts, shape (h,) for one series, (n_series, h) for several; `lo`: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for one series, (n_series, h, n_levels) for several; `hi`: The upper bounds, in the shape of lo. -/
 def predictInterval (m : ETS) (h : Arg := .unset) (level : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 419 "predict_interval" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
+  Runtime.call m.model 426 "predict_interval" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
 
 /-- Fit the model to y and forecast h steps past its end in one call: forecast(y, h, X=None, X_future=None, level=None, fitted=False) is fit(y).predict(h), returning the point forecasts under the key 'mean', a float32 array of shape (n_series, h) (a vector for one series). X and X_future are ignored; level asks prediction intervals and fitted the in-sample fitted values, as forecast_interval does. Raises ValueError when h is not a whole number of at least 0. Keywords: `h` (required): Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast); `level` (default null): Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as forecast_interval does; None returns the forecasts alone; `fitted` (default false): Also return the in-sample fitted values, as forecast_interval does. -/
 def forecast (m : ETS) (y : NDArray) (h : Arg := .unset) (level : Arg := .unset) (fitted : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 420 "forecast" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
+  Runtime.call m.model 427 "forecast" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
 
 /-- Fit the model to y and forecast h steps past its end in one call, with the prediction intervals of predict_interval for each confidence level given and, with fitted, the in-sample fitted values (the one-step forecast of every observation) and their intervals: the fitted value plus and minus a normal quantile of the residuals' standard deviation. An output that was not asked is absent. Raises as fit and predict_interval do. Keywords: `h` (required): Forecast horizon, a whole number of at least 1; `level` (default null): The confidence levels in percent, each in [0, 100), for example [80, 95]; None gives no interval; `fitted` (default false): Also return the in-sample fitted values. Outputs: `mean`: The point forecasts, shape (h,) for one series, (n_series, h) for several; `lo`: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for one series, (n_series, h, n_levels) for several; `hi`: The upper bounds, in the shape of lo; `fitted`: The fitted values, shape (n_obs,) for one series, (n_series, n_obs) for several; `fitted_lo`: Their lower bounds, one per level on the last axis; `fitted_hi`: Their upper bounds, one per level on the last axis. -/
 def forecastInterval (m : ETS) (y : NDArray) (h : Arg := .unset) (level : Arg := .unset) (fitted : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 421 "forecast_interval" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
+  Runtime.call m.model 428 "forecast_interval" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
 
 /-- The fitted series, one row per series. (Python's `y_`, shape [s,o].) -/
 def y_ (m : ETS) : IO Value := Runtime.attrDense m.model "y_" 0
@@ -1643,23 +1646,23 @@ mojolearn_new CrostonClassic "CrostonClassic"
 
 /-- Fit the intermittent-demand model to y: one series of n_obs values, or a batch of shape (n_series, n_obs) whose series are fitted each on its own; the non-zero demands and the intervals between them are smoothed separately. A given X is refused (exogenous regressors are not taken). Returns the estimator. -/
 def fit (m : CrostonClassic) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 422 "fit" Option.none (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 429 "fit" Option.none (Option.some y) Option.none kwargs
 
 /-- Forecast h steps past the end of every fitted series: predict(h, X=None, level=None) returns under the key 'mean' a float32 array of shape (n_series, h) (a vector for one series), each series' flat forecast of demand per period (the smoothed demand over the smoothed interval, scaled as the method says). X is ignored; level gives confidence levels whose prediction intervals are returned too (predict_interval). Raises NotFittedError before fit. Keywords: `h` (required): Forecast horizon, a whole number h >= 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast); `level` (default null): Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as predict_interval does; None returns the forecasts alone. -/
 def predict (m : CrostonClassic) (h : Arg := .unset) (level : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 423 "predict" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
+  Runtime.call m.model 430 "predict" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
 
 /-- Forecast h steps past the end of every fitted series with a conformal prediction interval for each confidence level. The class is made with prediction_intervals=(n_windows, steps): fit forecasts each of the last n_windows windows of that many steps from the observations before it and keeps the absolute errors, one score a window and step. The bounds of step j are quantiles, interpolated linearly, of the forecast plus and minus the scores of step j (prediction_intervals_method). Raises ValueError without prediction_intervals, for a level outside [0, 100) and for h below 1 or above the calibrated steps; NotFittedError before fit. Keywords: `h` (required): Forecast horizon, a whole number from 1 to the steps of prediction_intervals; `level` (required): The confidence levels in percent, each in [0, 100), for example [80, 95]. Outputs: `mean`: The point forecasts, shape (h,) for one series, (n_series, h) for several; `lo`: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for one series, (n_series, h, n_levels) for several; `hi`: The upper bounds, in the shape of lo. -/
 def predictInterval (m : CrostonClassic) (h : Arg := .unset) (level : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 424 "predict_interval" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
+  Runtime.call m.model 431 "predict_interval" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
 
 /-- Fit the model to y and forecast h steps in one call, with the prediction intervals of predict_interval for each confidence level given and, with fitted, the in-sample fitted values: for each observation the forecast made from those before it, NaN for the first; while there was no demand yet it is the observation before. Their intervals are the fitted value plus and minus a normal quantile times the root of the squared residuals' sum over n_obs. An output that was not asked is absent. Raises as fit and predict_interval do. Keywords: `h` (required): Forecast horizon, a whole number of at least 1 (with level, at most the steps of prediction_intervals); `level` (default null): The confidence levels in percent, each in [0, 100), for example [80, 95]; None gives no interval; `fitted` (default false): Also return the in-sample fitted values. Outputs: `mean`: The point forecasts, shape (h,) for one series, (n_series, h) for several; `lo`: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for one series, (n_series, h, n_levels) for several; `hi`: The upper bounds, in the shape of lo; `fitted`: The fitted values, shape (n_obs,) for one series, (n_series, n_obs) for several; `fitted_lo`: Their lower bounds, one per level on the last axis; `fitted_hi`: Their upper bounds, one per level on the last axis. -/
 def forecastInterval (m : CrostonClassic) (y : NDArray) (h : Arg := .unset) (level : Arg := .unset) (fitted : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 425 "forecast_interval" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
+  Runtime.call m.model 432 "forecast_interval" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
 
 /-- Fit the model to y and forecast h steps in one call: forecast(y, h, X=None, X_future=None, level=None, fitted=False) is fit(y).predict(h), returning the 'mean' forecasts as predict does. X_future is ignored; level asks prediction intervals and fitted the in-sample fitted values, as forecast_interval does. Keywords: `h` (required): Forecast horizon, a whole number h >= 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast); `level` (default null): Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as forecast_interval does; None returns the forecasts alone; `fitted` (default false): Also return the in-sample fitted values, as forecast_interval does. -/
 def forecast (m : CrostonClassic) (y : NDArray) (h : Arg := .unset) (level : Arg := .unset) (fitted : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 426 "forecast" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
+  Runtime.call m.model 433 "forecast" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
 
 /-- The fitted demand rate of each series; the point forecast. (Python's `mean_`, shape [s].) -/
 def mean_ (m : CrostonClassic) : IO Value := Runtime.attrDense m.model "mean_" 0
@@ -1696,23 +1699,23 @@ mojolearn_new CrostonOptimized "CrostonOptimized"
 
 /-- Fit the intermittent-demand model to y: one series of n_obs values, or a batch of shape (n_series, n_obs) whose series are fitted each on its own; the non-zero demands and the intervals between them are smoothed separately. A given X is refused (exogenous regressors are not taken). Returns the estimator. -/
 def fit (m : CrostonOptimized) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 427 "fit" Option.none (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 434 "fit" Option.none (Option.some y) Option.none kwargs
 
 /-- Forecast h steps past the end of every fitted series: predict(h, X=None, level=None) returns under the key 'mean' a float32 array of shape (n_series, h) (a vector for one series), each series' flat forecast of demand per period (the smoothed demand over the smoothed interval, scaled as the method says). X is ignored; level gives confidence levels whose prediction intervals are returned too (predict_interval). Raises NotFittedError before fit. Keywords: `h` (required): Forecast horizon, a whole number h >= 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast); `level` (default null): Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as predict_interval does; None returns the forecasts alone. -/
 def predict (m : CrostonOptimized) (h : Arg := .unset) (level : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 428 "predict" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
+  Runtime.call m.model 435 "predict" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
 
 /-- Forecast h steps past the end of every fitted series with a conformal prediction interval for each confidence level. The class is made with prediction_intervals=(n_windows, steps): fit forecasts each of the last n_windows windows of that many steps from the observations before it and keeps the absolute errors, one score a window and step. The bounds of step j are quantiles, interpolated linearly, of the forecast plus and minus the scores of step j (prediction_intervals_method). Raises ValueError without prediction_intervals, for a level outside [0, 100) and for h below 1 or above the calibrated steps; NotFittedError before fit. Keywords: `h` (required): Forecast horizon, a whole number from 1 to the steps of prediction_intervals; `level` (required): The confidence levels in percent, each in [0, 100), for example [80, 95]. Outputs: `mean`: The point forecasts, shape (h,) for one series, (n_series, h) for several; `lo`: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for one series, (n_series, h, n_levels) for several; `hi`: The upper bounds, in the shape of lo. -/
 def predictInterval (m : CrostonOptimized) (h : Arg := .unset) (level : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 429 "predict_interval" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
+  Runtime.call m.model 436 "predict_interval" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
 
 /-- Fit the model to y and forecast h steps in one call, with the prediction intervals of predict_interval for each confidence level given and, with fitted, the in-sample fitted values: for each observation the forecast made from those before it, NaN for the first; while there was no demand yet it is the observation before. Their intervals are the fitted value plus and minus a normal quantile times the root of the squared residuals' sum over n_obs. An output that was not asked is absent. Raises as fit and predict_interval do. Keywords: `h` (required): Forecast horizon, a whole number of at least 1 (with level, at most the steps of prediction_intervals); `level` (default null): The confidence levels in percent, each in [0, 100), for example [80, 95]; None gives no interval; `fitted` (default false): Also return the in-sample fitted values. Outputs: `mean`: The point forecasts, shape (h,) for one series, (n_series, h) for several; `lo`: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for one series, (n_series, h, n_levels) for several; `hi`: The upper bounds, in the shape of lo; `fitted`: The fitted values, shape (n_obs,) for one series, (n_series, n_obs) for several; `fitted_lo`: Their lower bounds, one per level on the last axis; `fitted_hi`: Their upper bounds, one per level on the last axis. -/
 def forecastInterval (m : CrostonOptimized) (y : NDArray) (h : Arg := .unset) (level : Arg := .unset) (fitted : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 430 "forecast_interval" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
+  Runtime.call m.model 437 "forecast_interval" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
 
 /-- Fit the model to y and forecast h steps in one call: forecast(y, h, X=None, X_future=None, level=None, fitted=False) is fit(y).predict(h), returning the 'mean' forecasts as predict does. X_future is ignored; level asks prediction intervals and fitted the in-sample fitted values, as forecast_interval does. Keywords: `h` (required): Forecast horizon, a whole number h >= 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast); `level` (default null): Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as forecast_interval does; None returns the forecasts alone; `fitted` (default false): Also return the in-sample fitted values, as forecast_interval does. -/
 def forecast (m : CrostonOptimized) (y : NDArray) (h : Arg := .unset) (level : Arg := .unset) (fitted : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 431 "forecast" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
+  Runtime.call m.model 438 "forecast" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
 
 /-- The fitted demand rate of each series; the point forecast. (Python's `mean_`, shape [s].) -/
 def mean_ (m : CrostonOptimized) : IO Value := Runtime.attrDense m.model "mean_" 0
@@ -1749,23 +1752,23 @@ mojolearn_new CrostonSBA "CrostonSBA"
 
 /-- Fit the intermittent-demand model to y: one series of n_obs values, or a batch of shape (n_series, n_obs) whose series are fitted each on its own; the non-zero demands and the intervals between them are smoothed separately. A given X is refused (exogenous regressors are not taken). Returns the estimator. -/
 def fit (m : CrostonSBA) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 432 "fit" Option.none (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 439 "fit" Option.none (Option.some y) Option.none kwargs
 
 /-- Forecast h steps past the end of every fitted series: predict(h, X=None, level=None) returns under the key 'mean' a float32 array of shape (n_series, h) (a vector for one series), each series' flat forecast of demand per period (the smoothed demand over the smoothed interval, scaled as the method says). X is ignored; level gives confidence levels whose prediction intervals are returned too (predict_interval). Raises NotFittedError before fit. Keywords: `h` (required): Forecast horizon, a whole number h >= 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast); `level` (default null): Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as predict_interval does; None returns the forecasts alone. -/
 def predict (m : CrostonSBA) (h : Arg := .unset) (level : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 433 "predict" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
+  Runtime.call m.model 440 "predict" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
 
 /-- Forecast h steps past the end of every fitted series with a conformal prediction interval for each confidence level. The class is made with prediction_intervals=(n_windows, steps): fit forecasts each of the last n_windows windows of that many steps from the observations before it and keeps the absolute errors, one score a window and step. The bounds of step j are quantiles, interpolated linearly, of the forecast plus and minus the scores of step j (prediction_intervals_method). Raises ValueError without prediction_intervals, for a level outside [0, 100) and for h below 1 or above the calibrated steps; NotFittedError before fit. Keywords: `h` (required): Forecast horizon, a whole number from 1 to the steps of prediction_intervals; `level` (required): The confidence levels in percent, each in [0, 100), for example [80, 95]. Outputs: `mean`: The point forecasts, shape (h,) for one series, (n_series, h) for several; `lo`: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for one series, (n_series, h, n_levels) for several; `hi`: The upper bounds, in the shape of lo. -/
 def predictInterval (m : CrostonSBA) (h : Arg := .unset) (level : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 434 "predict_interval" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
+  Runtime.call m.model 441 "predict_interval" Option.none Option.none Option.none (Runtime.given #[("h", h), ("level", level)] kwargs)
 
 /-- Fit the model to y and forecast h steps in one call, with the prediction intervals of predict_interval for each confidence level given and, with fitted, the in-sample fitted values: for each observation the forecast made from those before it, NaN for the first; while there was no demand yet it is the observation before. Their intervals are the fitted value plus and minus a normal quantile times the root of the squared residuals' sum over n_obs. An output that was not asked is absent. Raises as fit and predict_interval do. Keywords: `h` (required): Forecast horizon, a whole number of at least 1 (with level, at most the steps of prediction_intervals); `level` (default null): The confidence levels in percent, each in [0, 100), for example [80, 95]; None gives no interval; `fitted` (default false): Also return the in-sample fitted values. Outputs: `mean`: The point forecasts, shape (h,) for one series, (n_series, h) for several; `lo`: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for one series, (n_series, h, n_levels) for several; `hi`: The upper bounds, in the shape of lo; `fitted`: The fitted values, shape (n_obs,) for one series, (n_series, n_obs) for several; `fitted_lo`: Their lower bounds, one per level on the last axis; `fitted_hi`: Their upper bounds, one per level on the last axis. -/
 def forecastInterval (m : CrostonSBA) (y : NDArray) (h : Arg := .unset) (level : Arg := .unset) (fitted : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 435 "forecast_interval" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
+  Runtime.call m.model 442 "forecast_interval" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
 
 /-- Fit the model to y and forecast h steps in one call: forecast(y, h, X=None, X_future=None, level=None, fitted=False) is fit(y).predict(h), returning the 'mean' forecasts as predict does. X_future is ignored; level asks prediction intervals and fitted the in-sample fitted values, as forecast_interval does. Keywords: `h` (required): Forecast horizon, a whole number h >= 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast); `level` (default null): Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as forecast_interval does; None returns the forecasts alone; `fitted` (default false): Also return the in-sample fitted values, as forecast_interval does. -/
 def forecast (m : CrostonSBA) (y : NDArray) (h : Arg := .unset) (level : Arg := .unset) (fitted : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 436 "forecast" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
+  Runtime.call m.model 443 "forecast" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
 
 /-- The fitted demand rate of each series; the point forecast. (Python's `mean_`, shape [s].) -/
 def mean_ (m : CrostonSBA) : IO Value := Runtime.attrDense m.model "mean_" 0
@@ -1776,9 +1779,9 @@ mojolearn_model_file CrostonSBA "CrostonSBA"
 
 end CrostonSBA
 
-/-- GARCH(p, o, q) conditional volatility model with normal or Student's t errors.
+/-- GARCH(p, o, q) conditional volatility model with normal, Student's t, skewed t or generalized errors, any power, and a zero, constant, regression, autoregressive or heterogeneous autoregressive mean.
 
-Make it with `GARCH.new`. Methods: `fit`, `forecast`, `simulate`. Fitted attributes: `params_`, `conditionalVolatility_`, `loglikelihood_`, `nIter_`, `resid_`, `stdResid_`, `y_`, `forecast_`. -/
+Make it with `GARCH.new`. Methods: `fit`, `forecast`, `simulate`. Fitted attributes: `params_`, `conditionalVolatility_`, `loglikelihood_`, `nIter_`, `scale_`, `resid_`, `stdResid_`, `y_`, `forecast_`. -/
 mojolearn_model GARCH
 
 namespace GARCH
@@ -1791,12 +1794,20 @@ structure Params where
   o : Arg := .unset
   /-- Order of the lagged conditional variance (GARCH terms). Default: `1`. -/
   q : Arg := .unset
-  /-- Only 2.0 is supported (TARCH / APARCH powers raise NotImplementedError). Default: `2.0`. -/
+  /-- The power of the volatility the recursion runs in: sigma^power is driven by the residuals' absolute values to the same power. 2 is GARCH, 1 the absolute-value (TARCH / ZARCH) model. With another power than 2 the analytic forecast has one step; ask more by simulation. Default: `2.0`. -/
   power : Arg := .unset
-  /-- Mean model: ``"constant"`` or ``"zero"``, in any case. Other arch mean models raise NotImplementedError. One of: "constant", "zero". Default: `"constant"`. -/
+  /-- Regressors of the mean, (n_obs, n_regressors) with one row for each observation, or a vector for one regressor; every series of a batch is regressed on the same ones. Read by mean ``"ls"``, ``"arx"`` and ``"harx"``, refused with another. Default: `none`. -/
+  x : Arg := .unset
+  /-- Mean model, in any case: ``"constant"``, ``"zero"``, ``"ls"`` (a constant and the regressors x), ``"ar"`` (a constant and the lags of y), ``"arx"`` (both), ``"har"`` (a constant and, for each lag, the mean of that many last values of y) or ``"harx"`` (that and x). Its coefficients are estimated with the volatility's. One of: "constant", "zero", "ls", "ar", "arx", "har", "harx". Default: `"constant"`. -/
   mean : Arg := .unset
-  /-- Error distribution: ``"normal"`` (or ``"gaussian"``) or Student's t, ``"t"`` (or ``"studentst"``), whose degrees of freedom are estimated with the other parameters. Case is ignored. arch's skewed t and GED raise NotImplementedError. One of: "normal", "gaussian", "t", "studentst". Default: `"normal"`. -/
+  /-- The lags of mean ``"ar"``, ``"arx"``, ``"har"`` and ``"harx"``: a number for every lag from 1 to it, or a list of them. For the first two a lag is the value of y that many steps back; for the last two it is the mean of that many last values, so a daily, weekly and monthly model is ``[1, 5, 22]``. For the last two also a table of two rows, the first and the last lag of each window: ``[[1, 2, 6], [1, 5, 22]]`` has windows that do not overlap. Refused with another mean. The mean, the volatility and the distribution have at most 16 parameters in all. Default: `0`. -/
+  lags : Arg := .unset
+  /-- Error distribution, standardized to variance 1: ``"normal"`` (or ``"gaussian"``), Student's t ``"t"`` (or ``"studentst"``), Hansen's skewed t ``"skewt"`` (or ``"skewstudent"``) or the generalized error distribution ``"ged"`` (or ``"generalized error"``). Its shapes are estimated with the other parameters. Case is ignored. One of: "normal", "gaussian", "t", "studentst", "skewstudent", "skewt", "ged", "generalized error". Default: `"normal"`. -/
   dist : Arg := .unset
+  /-- Number of observations at the start of each series left out of the estimation, so that models with different lags are compared on the same sample. None, and a number below the longest lag, leave out as many as the longest lag. Their residuals and volatility are NaN. Default: `none`. -/
+  holdBack : Arg := .unset
+  /-- True multiplies each series by the power of ten that brings the variance of its residuals about the starting mean into [0.1, 10000), where the search works best, and keeps it in ``scale_``: every parameter, volatility, residual, forecast and simulated value is then in the scaled series' units. x is not scaled. False and None fit the series as given. Default: `none`. -/
+  rescale : Arg := .unset
   /-- Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
   /-- Where the model is fitted and forecasts. None uses this installation's device, ``"cpu"`` runs on the CPU and ``"gpu"`` requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
@@ -1804,41 +1815,44 @@ structure Params where
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("p", p.p), ("o", p.o), ("q", p.q), ("power", p.power), ("mean", p.mean), ("dist", p.dist), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("p", p.p), ("o", p.o), ("q", p.q), ("power", p.power), ("x", p.x), ("mean", p.mean), ("lags", p.lags), ("dist", p.dist), ("hold_back", p.holdBack), ("rescale", p.rescale), ("numeric_mode", p.numericMode), ("device", p.device)]
 
 mojolearn_new GARCH "GARCH"
 
 /-- Fit the GARCH(p, o, q) model to each series of y by maximum likelihood (Nelder-Mead): y is one series or an (n_series, n_obs) batch, finite, with at least 10 observations. The conditional variance forecast of horizon steps is computed with the fit and kept for forecast. Returns the estimator, with params_, conditional_volatility_ and loglikelihood_ per series. Raises ValueError for fewer than 10 observations, a value that is not finite, or a horizon that is not a whole number of at least 1. Keywords: `horizon` (default 1): Number of steps of the variance forecast computed with the fit, a whole number of at least 1; forecast answers horizons up to it without refitting. -/
 def fit (m : GARCH) (y : NDArray) (horizon : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 437 "fit" Option.none (Option.some y) Option.none (Runtime.given #[("horizon", horizon)] kwargs)
+  let _ ← Runtime.call m.model 444 "fit" Option.none (Option.some y) Option.none (Runtime.given #[("horizon", horizon)] kwargs)
 
-/-- The conditional variance forecast of every fitted series for horizon steps ahead: with method 'analytic' the forecast computed at fit (a horizon longer than the fit's refits the stored series first); with 'simulation' the mean over simulations simulated paths, seeded by seed. Returns a float32 array of shape (n_series, horizon) (a vector for one series). Raises ValueError when horizon, or simulations with method 'simulation', is not a whole number of at least 1, and NotFittedError before fit. Keywords: `horizon` (default 1): Number of steps ahead, a whole number of at least 1. With ``method="analytic"`` a horizon longer than the one computed at fit refits the stored series first; `method` (default "analytic"): ``"analytic"``: the closed-form variance forecast. ``"simulation"``: the mean variance of ``simulations`` simulated paths from the end of the fitted series; `simulations` (default 1000): Number of simulated paths per series (``method="simulation"``); `seed` (default 0): Seed of the simulated innovations (``method="simulation"``); the same seed gives the same paths on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. -/
-def forecast (m : GARCH) (horizon : Arg := .unset) (method : Arg := .unset) (simulations : Arg := .unset) (seed : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 438 "forecast" Option.none Option.none Option.none (Runtime.given #[("horizon", horizon), ("method", method), ("simulations", simulations), ("seed", seed)] kwargs)
+/-- The conditional variance forecast of every fitted series for horizon steps ahead: with method 'analytic' the forecast computed at fit (a horizon longer than the fit's refits the stored series first); with 'simulation' or 'bootstrap' the mean over simulations simulated paths, seeded by seed. output 'mean' returns the series' mean forecast in its place. Returns a float32 array of shape (n_series, horizon) (a vector for one series). Raises ValueError when horizon, or simulations with method 'simulation', is not a whole number of at least 1, and NotFittedError before fit. Keywords: `horizon` (default 1): Number of steps ahead, a whole number of at least 1. With ``method="analytic"`` a horizon longer than the one computed at fit refits the stored series first; `method` (default "analytic"): ``"analytic"``: the closed-form variance forecast. ``"simulation"``: the mean variance of ``simulations`` simulated paths from the end of the fitted series. ``"bootstrap"``: the same with innovations drawn from the fit's standardized residuals, of which there must be more than 100. With a power other than 2 the closed form has one step; `simulations` (default 1000): Number of simulated paths per series (``method="simulation"``); `seed` (default 0): Seed of the simulated innovations (methods ``"simulation"`` and ``"bootstrap"``); the same seed gives the same paths on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence; `output` (default "variance"): Which of arch's three forecasts is returned: ``"variance"``, the variance of the series; ``"mean"``, its mean; ``"residual_variance"``, the variance of its residuals, which is that of the series unless the mean has lags; `x` (default null): The regressors of the forecast steps, (horizon, n_regressors): required by ``output="mean"``, and by ``output="variance"`` when the mean also has lags; refused when the model has none. -/
+def forecast (m : GARCH) (horizon : Arg := .unset) (method : Arg := .unset) (simulations : Arg := .unset) (seed : Arg := .unset) (output : Arg := .unset) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 445 "forecast" Option.none Option.none Option.none (Runtime.given #[("horizon", horizon), ("method", method), ("simulations", simulations), ("seed", seed), ("output", output), ("x", x)] kwargs)
 
-/-- Simulate each fitted series' process from its fitted parameters: simulations paths of nobs observations, after burn leading observations are simulated and dropped, the variance starting at its unconditional level, the innovations seeded by seed. Returns (values, volatility), float32 arrays of shape (n_series * simulations, nobs), path k of series b in row b * simulations + k. Raises NotFittedError before fit. Keywords: `nobs` (required): Number of observations to simulate, a whole number of at least 1; `burn` (default 500): Number of leading observations simulated and dropped, a whole number of at least 0; `simulations` (default 1): Number of simulated paths per series, a whole number of at least 1; `seed` (default 0): Seed of the simulated innovations; the same seed gives the same paths on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Outputs: `values`: Simulated values, one row per path: path ``k`` of series ``b`` is row ``b * simulations + k``; `volatility`: Conditional volatility of each simulated value. -/
-def simulate (m : GARCH) (nobs : Arg := .unset) (burn : Arg := .unset) (simulations : Arg := .unset) (seed : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 439 "simulate" Option.none Option.none Option.none (Runtime.given #[("nobs", nobs), ("burn", burn), ("simulations", simulations), ("seed", seed)] kwargs)
+/-- Simulate each fitted series' process from its fitted parameters: simulations paths of nobs observations, after burn leading observations are simulated and dropped, the variance starting at its unconditional level, the innovations seeded by seed. Returns (values, volatility), float32 arrays of shape (n_series * simulations, nobs), path k of series b in row b * simulations + k. Raises NotFittedError before fit. Keywords: `nobs` (required): Number of observations to simulate, a whole number of at least 1; `burn` (default 500): Number of leading observations simulated and dropped, a whole number of at least 0; `simulations` (default 1): Number of simulated paths per series, a whole number of at least 1; `seed` (default 0): Seed of the simulated innovations; the same seed gives the same paths on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence; `x` (default null): The regressors of the simulated steps, those dropped included: (nobs + burn, n_regressors). Required when the model has regressors, refused when it has none. Outputs: `values`: Simulated values, one row per path: path ``k`` of series ``b`` is row ``b * simulations + k``; `volatility`: Conditional volatility of each simulated value. -/
+def simulate (m : GARCH) (nobs : Arg := .unset) (burn : Arg := .unset) (simulations : Arg := .unset) (seed : Arg := .unset) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 446 "simulate" Option.none Option.none Option.none (Runtime.given #[("nobs", nobs), ("burn", burn), ("simulations", simulations), ("seed", seed), ("x", x)] kwargs)
 
-/-- ``mu, omega, alpha[1..p], gamma[1..o], beta[1..q]`` per series, then ``nu`` (the degrees of freedom) with Student's t errors. (Python's `params_`, shape [s,c].) -/
+/-- ``mu``, the mean's coefficients (one a lag, ascending, then one a column of x), ``omega, alpha[1..p], gamma[1..o], beta[1..q]`` per series, then the distribution's shapes: ``nu`` with Student's t and generalized errors, ``eta, lambda`` (tail and skewness) with the skewed t. (Python's `params_`, shape [s,c].) -/
 def params_ (m : GARCH) : IO Value := Runtime.attrDense m.model "params_" 0
 
-/-- Fitted conditional volatility. (Python's `conditional_volatility_`, shape [s,o].) -/
+/-- Fitted conditional volatility; NaN for the observations held back. (Python's `conditional_volatility_`, shape [s,o].) -/
 def conditionalVolatility_ (m : GARCH) : IO Value := Runtime.attrDense m.model "conditional_volatility_" 0
 
-/-- Maximized log-likelihood per series (Gaussian, or Student's t). (Python's `loglikelihood_`, shape [s].) -/
+/-- Maximized log-likelihood per series, under the error distribution. (Python's `loglikelihood_`, shape [s].) -/
 def loglikelihood_ (m : GARCH) : IO Value := Runtime.attrDense m.model "loglikelihood_" 0
 
 /-- Nelder-Mead iterations used per series. (Python's `n_iter_`, shape [s].) -/
 def nIter_ (m : GARCH) : IO Value := Runtime.attrDense m.model "n_iter_" 3
 
-/-- The residuals of the mean model, y minus the fitted mean (mu of params_ with mean 'Constant', 0 with 'Zero'), one row per series (arch's resid). (Python's `resid_`, shape [s,o].) -/
+/-- The power of ten each series was multiplied by before the fit (arch's scale): 1 unless ``rescale=True`` changed it. (Python's `scale_`, shape [s].) -/
+def scale_ (m : GARCH) : IO Value := Runtime.attrDense m.model "scale_" 0
+
+/-- The residuals of the mean model, y minus the fitted mean, one row per series (arch's resid); NaN for the observations held back. (Python's `resid_`, shape [s,o].) -/
 def resid_ (m : GARCH) : IO Value := Runtime.attrDense m.model "resid_" 0
 
 /-- The standardized residuals, resid_ divided by conditional_volatility_, one row per series (arch's std_resid). (Python's `std_resid_`, shape [s,o].) -/
 def stdResid_ (m : GARCH) : IO Value := Runtime.attrDense m.model "std_resid_" 0
 
-/-- The fitted series, one row per series. (Python's `y_`, shape [s,o].) -/
+/-- The fitted series, one row per series, multiplied by scale_. (Python's `y_`, shape [s,o].) -/
 def y_ (m : GARCH) : IO Value := Runtime.attrDense m.model "y_" 0
 
 /-- The variance forecast the fit stored, series by horizon. (Python's `forecast_`, shape [s,h].) -/
@@ -1876,11 +1890,11 @@ mojolearn_new VAR "VAR"
 
 /-- Estimate the VAR(p) model of the constructor's endog, an (n_obs, neqs) array, by OLS with the terms of trend and the exogenous regressors given at construction. p is maxlags (1 when it is None); with ic it is the order from 0 to maxlags with the least information criterion, every order compared with an intercept, whatever trend is (as statsmodels compares them), on the same last n_obs - maxlags observations, and the chosen one fitted with trend on all of them. The model answers VARResults' attributes (params, coefs, intercept, sigma_u, resid, fittedvalues, k_ar, nobs, df_resid) and its forecast. Returns the fitted model. Raises ValueError unless 0 <= maxlags < n_obs, and an error when the lagged design is rank deficient. Keywords: `maxlags` (default null): The lag order, or with ic the largest order compared. None is 1, or with ic 12 (n_obs / 100)^(1/4) rounded, at most the largest order the observations can estimate; `method` (default "ols"): Estimation method; `ic` (default null): The information criterion that chooses the lag order: 'aic' (Akaike), 'bic' (Bayes), 'hqic' (Hannan-Quinn) or 'fpe' (final prediction error); the lower order wins a tie. None uses maxlags as given; `trend` (default "c"): The deterministic terms of each equation: ``"c"`` an intercept, ``"ct"`` an intercept and the time t, ``"ctt"`` those and t squared, ``"n"`` none. t counts the observations from 1, and a forecast counts on from the last one of endog; `verbose` (default false): Accepted for statsmodels compatibility; nothing is printed. -/
 def fit (m : VAR) (maxlags : Arg := .unset) (method : Arg := .unset) (ic : Arg := .unset) (trend : Arg := .unset) (verbose : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 440 "fit" Option.none Option.none Option.none (Runtime.given #[("maxlags", maxlags), ("method", method), ("ic", ic), ("trend", trend), ("verbose", verbose)] kwargs)
+  let _ ← Runtime.call m.model 447 "fit" Option.none Option.none Option.none (Runtime.given #[("maxlags", maxlags), ("method", method), ("ic", ic), ("trend", trend), ("verbose", verbose)] kwargs)
 
 /-- Forecast steps values of every variable from a history: forecast(y, steps), y an (n, neqs) array whose last k_ar rows start the recursion (at least k_ar rows). Each step applies the intercept and the lag coefficients to the previous k_ar values, forecasts feeding later steps. Returns a float32 array of shape (steps, neqs). Raises NotFittedError before fit, and ValueError when steps is not a whole number of at least 0 or y has fewer than k_ar rows or another width. Keywords: `steps` (required): Number of steps to forecast, a whole number of at least 0 (a whole float such as 3.0 is taken); `exog_future` (default null): The exogenous regressors of the forecast steps, (steps, n_regressors): required when the model has exog, refused when it has none. -/
 def forecast (m : VAR) (X : NDArray) (steps : Arg := .unset) (exogFuture : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 441 "forecast" (Option.some X) Option.none Option.none (Runtime.given #[("steps", steps), ("exog_future", exogFuture)] kwargs)
+  Runtime.call m.model 448 "forecast" (Option.some X) Option.none Option.none (Runtime.given #[("steps", steps), ("exog_future", exogFuture)] kwargs)
 
 /-- Stacked coefficients: the rows of trend (the intercept, t, t squared), then those of exog, then the lag coefficients, one column per equation. (Python's `params`, shape [m,k].) -/
 def params (m : VAR) : IO Value := Runtime.attrDense m.model "params" 0
@@ -1967,7 +1981,7 @@ mojolearn_new STL "STL"
 
 /-- Decompose the constructor's endog into seasonal, trend and residual parts by STL: inner_iter passes of the seasonal and trend Loess smoothers inside outer_iter robustness passes (robust=True reweights the points by their residuals). Returns a DecomposeResult whose observed, seasonal, trend, resid and weights arrays have endog's shape (one row per series); observed = seasonal + trend + resid. Keywords: `inner_iter` (default null): Inner loop iterations. None uses 2 when ``robust`` and 5 otherwise; `outer_iter` (default null): Outer (robustness) iterations. None uses 15 when ``robust`` and 0 otherwise. -/
 def fit (m : STL) (innerIter : Arg := .unset) (outerIter : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 442 "fit" Option.none Option.none Option.none (Runtime.given #[("inner_iter", innerIter), ("outer_iter", outerIter)] kwargs)
+  Runtime.call m.model 449 "fit" Option.none Option.none Option.none (Runtime.given #[("inner_iter", innerIter), ("outer_iter", outerIter)] kwargs)
 
 /-- The input series (DecomposeResult.observed). (Python's `observed`, shape [s,o].) -/
 def observed (m : STL) : IO Value := Runtime.attrDense m.model "observed" 0
@@ -2031,31 +2045,31 @@ mojolearn_new ExponentialSmoothing "ExponentialSmoothing"
 
 /-- Fit the Holt-Winters model (additive or multiplicative season) to every series of the constructor's endog: the initial states are seeded from start_periods seasons and the smoothing parameters alpha_, beta_ and gamma_ found per series by the optimizer to tolerance eps. Returns the estimator. Raises an error when ts_num does not match endog or the series are shorter than start_periods * seasonal_periods. -/
 def fit (m : ExponentialSmoothing) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 443 "fit" Option.none Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 450 "fit" Option.none Option.none Option.none kwargs
 
 /-- The fitted values for the time steps start to end - 1 (negative values count from the end of the series), steps past the series being forecasts. Returns a float32 array of shape (end - start, ts_num), time first, or the one series index chooses. end must be greater than start; a start or end below -n raises KeyError. Keywords: `start` (default 0): First time index; a negative start counts from the end of the series (-k is ``n - k``) and below ``-n`` raises KeyError; `end` (default null): Index to stop before; None means ``n``; a negative end counts from the end of the series (-k is ``n - k``) and below ``-n`` raises KeyError. Must be greater than ``start``; `index` (default null): Return only this series. -/
 def predict (m : ExponentialSmoothing) (start : Arg := .unset) («end» : Arg := .unset) (index : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 444 "predict" Option.none Option.none Option.none (Runtime.given #[("start", start), ("end", «end»), ("index", index)] kwargs)
+  Runtime.call m.model 451 "predict" Option.none Option.none Option.none (Runtime.given #[("start", start), ("end", «end»), ("index", index)] kwargs)
 
 /-- Forecast h steps past the end of every series from its final level, trend and season. Returns a float32 array of shape (h, ts_num), time first, or the one series index chooses. Raises ValueError when h is not a whole number of at least 1. Keywords: `h` (default 1): Forecast horizon, a whole number of at least 1 (a whole float such as 3.0 is taken); `index` (default null): Return only this series. -/
 def forecast (m : ExponentialSmoothing) (h : Arg := .unset) (index : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 445 "forecast" Option.none Option.none Option.none (Runtime.given #[("h", h), ("index", index)] kwargs)
+  Runtime.call m.model 452 "forecast" Option.none Option.none Option.none (Runtime.given #[("h", h), ("index", index)] kwargs)
 
 /-- The fit's sum of squared one-step errors: a float32 vector of ts_num values, or the one series' value (a float) when index is given. Keywords: `index` (default null): None returns every series' SSE; an integer returns that series' SSE. -/
 def score (m : ExponentialSmoothing) (index : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 446 "score" Option.none Option.none Option.none (Runtime.given #[("index", index)] kwargs)
+  Runtime.call m.model 453 "score" Option.none Option.none Option.none (Runtime.given #[("index", index)] kwargs)
 
 /-- The fitted level component over time: a float32 array of shape (n - seasonal_periods, ts_num), time first, or the one series index chooses. Keywords: `index` (default null): Return only this series. -/
 def getLevel (m : ExponentialSmoothing) (index : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 447 "get_level" Option.none Option.none Option.none (Runtime.given #[("index", index)] kwargs)
+  Runtime.call m.model 454 "get_level" Option.none Option.none Option.none (Runtime.given #[("index", index)] kwargs)
 
 /-- The fitted trend component over time: a float32 array of shape (n - seasonal_periods, ts_num), time first, or the one series index chooses. Keywords: `index` (default null): Return only this series. -/
 def getTrend (m : ExponentialSmoothing) (index : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 448 "get_trend" Option.none Option.none Option.none (Runtime.given #[("index", index)] kwargs)
+  Runtime.call m.model 455 "get_trend" Option.none Option.none Option.none (Runtime.given #[("index", index)] kwargs)
 
 /-- The fitted seasonal component over time: a float32 array with one column per series, time first, or the one series index chooses. Keywords: `index` (default null): Return only this series. -/
 def getSeason (m : ExponentialSmoothing) (index : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 449 "get_season" Option.none Option.none Option.none (Runtime.given #[("index", index)] kwargs)
+  Runtime.call m.model 456 "get_season" Option.none Option.none Option.none (Runtime.given #[("index", index)] kwargs)
 
 /-- Fitted level component, one row per series. (Python's `level_`, shape [s,t].) -/
 def level_ (m : ExponentialSmoothing) : IO Value := Runtime.attrDense m.model "level_" 0
@@ -2116,29 +2130,29 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new AutoARIMA "AutoARIMA"
 
-/-- Choose an ARIMA order for every series of the constructor's endog: d is fixed or picked per series by the stationarity test, then every candidate order from the p, q, P, Q and fit_intercept options (clipped to their ranges) is fitted with maxiter iterations, and the one with the lowest information criterion ic is kept per series. Returns the estimator; call fit next. Raises an error for options the search cannot take (several D values, h or truncate other than their defaults). Keywords: `s` (default null): Seasonal period. None, 0 or 1 means non-seasonal (then D, P and Q are 0); `d` (default [0, 1, 2]): Differencing options; a list must be 0, 1, ..., d_max. With one value it is used for every series; otherwise the KPSS test picks d per series; `D` (default [0, 1]): Seasonal differencing; with s set, give one value (the seasonal test over several values is not supported); `p` (default [1, 2, 3]): Non-seasonal AR order options, clipped to [0, 4] (or [0, s - 1] when seasonal); `q` (default [1, 2, 3]): Non-seasonal MA order options, clipped to [0, 4] (or [0, s - 1] when seasonal); `P` (default [0, 1, 2]): Seasonal AR order options, clipped to [0, 4] (0 when non-seasonal); `Q` (default [0, 1, 2]): Seasonal MA order options, clipped to [0, 4] (0 when non-seasonal); `fit_intercept` (default "auto"): Whether candidates include an intercept: "auto", a bool, or a list of 0 / 1; `ic` (default "aicc"): Information criterion: "aic", "aicc" or "bic"; `test` (default "kpss"): Stationarity test that chooses d: "kpss"; `seasonal_test` (default "seas"): Only used with several D options, which are not supported; `h` (default 1e-08): Only the default is supported; `maxiter` (default 20): Optimizer iterations per candidate fit; `method` (default "auto"): Fitting method of the candidates, as ARIMA's method: "ml" maximizes the exact likelihood, "css" minimizes the conditional sum of squares and "css-ml" maximizes the exact likelihood from the conditional optimum. "auto" is "ml" for every series length and season. Under every method the criterion is built on the exact likelihood of the fitted candidate, so candidates with different numbers of autoregressive terms are compared on the same observations; `truncate` (default 0): Only 0 is supported; `trace` (default false): Keep the information criterion of every candidate order the search evaluates (pmdarima's trace, kept instead of printed): trace_ then holds one row per series and candidate. False keeps none. -/
+/-- Choose an ARIMA order for every series of the constructor's endog: d is fixed or picked per series by the stationarity test, then every candidate order from the p, q, P, Q and fit_intercept options (clipped to their ranges) is fitted with maxiter iterations, and the one with the lowest information criterion ic is kept per series. Returns the estimator; call fit next. Raises an error for options the search cannot take (an h other than its default, an order list with no valid value). Keywords: `s` (default null): Seasonal period. None, 0 or 1 means non-seasonal (then D, P and Q are 0); `d` (default [0, 1, 2]): Differencing options, each 0 to 2. One value is used for every series; from a list the KPSS test picks d per series, testing the listed values alone, in the order given: the first that leaves the series stationary, else the last; `D` (default [0, 1]): Seasonal differencing options, read with s set: 0, 1, or both, and then seasonal_test chooses per series; `p` (default [1, 2, 3]): Non-seasonal AR order options, clipped to [0, 4] (or [0, s - 1] when seasonal); `q` (default [1, 2, 3]): Non-seasonal MA order options, clipped to [0, 4] (or [0, s - 1] when seasonal); `P` (default [0, 1, 2]): Seasonal AR order options, clipped to [0, 4] (0 when non-seasonal); `Q` (default [0, 1, 2]): Seasonal MA order options, clipped to [0, 4] (0 when non-seasonal); `fit_intercept` (default "auto"): Whether candidates include an intercept: "auto", a bool, or a list of 0 / 1; `ic` (default "aicc"): Information criterion: "aic", "aicc" or "bic"; `test` (default "kpss"): Stationarity test that chooses d: "kpss"; `seasonal_test` (default "seas"): The test that chooses D per series when D holds both 0 and 1: "seas", the seasonal strength 1 - var(remainder) / var(seasonal + remainder) of an STL decomposition, a seasonal difference above 0.64 (statsforecast's rule). A constant series, or one of at most two seasons, takes none. No other test is implemented; statsforecast runs this one under the name "ocsb" too, where the name is refused here; `h` (default 1e-08): cuML's finite-difference step of the likelihood's gradient, in float64. The gradient here is taken in float32 with a step of its own, 2 ** -10, so only the default is taken; it changes nothing; `maxiter` (default 20): Optimizer iterations per candidate fit; `method` (default "auto"): Fitting method of the candidates, as ARIMA's method: "ml" maximizes the exact likelihood, "css" minimizes the conditional sum of squares and "css-ml" maximizes the exact likelihood from the conditional optimum. "auto" is "ml" for every series length and season. Under every method the criterion is built on the exact likelihood of the fitted candidate, so candidates with different numbers of autoregressive terms are compared on the same observations; `truncate` (default 0): How many observations the selection uses, as statsforecast's truncate: the candidates are fitted and compared on the last truncate values of each series, d and D are still chosen on the whole one, and fit then fits the chosen model on every observation. 0 or None uses all of them. (In cuML the word names another thing: the observations the conditional sum of squares leaves out at its start.); `trace` (default false): Keep the information criterion of every candidate order the search evaluates (pmdarima's trace, kept instead of printed): trace_ then holds one row per series and candidate. False keeps none. -/
 def search (m : AutoARIMA) (s : Arg := .unset) (d : Arg := .unset) (D : Arg := .unset) (p : Arg := .unset) (q : Arg := .unset) (P : Arg := .unset) (Q : Arg := .unset) (fitIntercept : Arg := .unset) (ic : Arg := .unset) (test : Arg := .unset) (seasonalTest : Arg := .unset) (h : Arg := .unset) (maxiter : Arg := .unset) (method : Arg := .unset) (truncate : Arg := .unset) (trace : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 450 "search" Option.none Option.none Option.none (Runtime.given #[("s", s), ("d", d), ("D", D), ("p", p), ("q", q), ("P", P), ("Q", Q), ("fit_intercept", fitIntercept), ("ic", ic), ("test", test), ("seasonal_test", seasonalTest), ("h", h), ("maxiter", maxiter), ("method", method), ("truncate", truncate), ("trace", trace)] kwargs)
+  let _ ← Runtime.call m.model 457 "search" Option.none Option.none Option.none (Runtime.given #[("s", s), ("d", d), ("D", D), ("p", p), ("q", q), ("P", P), ("Q", Q), ("fit_intercept", fitIntercept), ("ic", ic), ("test", test), ("seasonal_test", seasonalTest), ("h", h), ("maxiter", maxiter), ("method", method), ("truncate", truncate), ("trace", trace)] kwargs)
 
-/-- Fit the order search chose for each series by method with maxiter iterations (for method "ml", a model the search already fitted by it at this maxiter may be kept as it is). Returns the estimator. Raises an error when search has not been called, and NotImplementedError for h or truncate other than the defaults. Keywords: `h` (default 1e-08): Only the default is supported; `maxiter` (default 1000): Optimizer iterations; `method` (default "ml"): Fitting method of the chosen models, as ARIMA's method: "ml" the exact likelihood, "css" the conditional sum of squares, "css-ml" the exact likelihood from the conditional optimum; `truncate` (default 0): Only 0 is supported. -/
+/-- Fit the order search chose for each series by method with maxiter iterations (for method "ml", a model the search already fitted by it at this maxiter may be kept as it is). Returns the estimator. Raises an error when search has not been called, and NotImplementedError for h or truncate other than the defaults. Keywords: `h` (default 1e-08): cuML's finite-difference step of the likelihood's gradient, in float64. The gradient here is taken in float32 with a step of its own, 2 ** -10, so only the default is taken; it changes nothing; `maxiter` (default 1000): Optimizer iterations; `method` (default "ml"): Fitting method of the chosen models, as ARIMA's method: "ml" the exact likelihood, "css" the conditional sum of squares, "css-ml" the exact likelihood from the conditional optimum; `truncate` (default 0): Must be 0: the chosen model is fitted on every observation, as statsforecast fits it. search takes truncate, the observations the orders are compared on. -/
 def fit (m : AutoARIMA) (h : Arg := .unset) (maxiter : Arg := .unset) (method : Arg := .unset) (truncate : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 451 "fit" Option.none Option.none Option.none (Runtime.given #[("h", h), ("maxiter", maxiter), ("method", method), ("truncate", truncate)] kwargs)
+  let _ ← Runtime.call m.model 458 "fit" Option.none Option.none Option.none (Runtime.given #[("h", h), ("maxiter", maxiter), ("method", method), ("truncate", truncate)] kwargs)
 
 /-- In-sample predictions and forecasts of every series for the time steps start to end - 1 (end None meaning n_obs; steps past the series are forecasts). Returns a float32 array of shape (n_series, end - start); with level its prediction interval too (predict_interval). Raises NotFittedError before fit. Keywords: `start` (default 0): First index to predict; `end` (default null): One past the last index; None means n_obs; `level` (default null): A confidence level between 0 and 1 whose prediction interval to return with the predictions, as predict_interval does; None returns the predictions alone. -/
 def predict (m : AutoARIMA) (start : Arg := .unset) («end» : Arg := .unset) (level : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 452 "predict" Option.none Option.none Option.none (Runtime.given #[("start", start), ("end", «end»), ("level", level)] kwargs)
+  Runtime.call m.model 459 "predict" Option.none Option.none Option.none (Runtime.given #[("start", start), ("end", «end»), ("level", level)] kwargs)
 
 /-- Forecast every series nsteps values past its end with its chosen model. Returns a float32 array of shape (n_series, nsteps); with level its prediction interval too (forecast_interval). Raises NotFittedError before fit. Keywords: `nsteps` (required): Forecast horizon, a whole number of at least 1 (a whole float such as 3.0 is taken); `level` (default null): A confidence level between 0 and 1 whose prediction interval to return with the forecasts, as forecast_interval does; None returns the forecasts alone. -/
 def forecast (m : AutoARIMA) (nsteps : Arg := .unset) (level : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 453 "forecast" Option.none Option.none Option.none (Runtime.given #[("nsteps", nsteps), ("level", level)] kwargs)
+  Runtime.call m.model 460 "forecast" Option.none Option.none Option.none (Runtime.given #[("nsteps", nsteps), ("level", level)] kwargs)
 
 /-- The predictions predict(start, end) returns with a central prediction interval of probability level about each: the prediction plus and minus a normal quantile of the prediction error's standard deviation. Inside the series the predictions are one step ahead and the deviation is that of the fitted noise; j steps past its end the variance is the noise variance times the sum of the squares of the first j moving-average weights of the whole model, its differences included. Returns (mean, lower, upper), each float32 of shape (n_series, end - start). Raises ValueError for a level outside (0, 1), NotFittedError before fit. Keywords: `start` (default 0): First index to predict; `end` (default null): One past the last index; None means n_obs; `level` (default 0.95): The probability the interval covers, between 0 and 1. Outputs: `mean`: The point predictions, (n_series, end - start); `lower`: The lower bounds, in the shape of mean; `upper`: The upper bounds, in the shape of mean. -/
 def predictInterval (m : AutoARIMA) (start : Arg := .unset) («end» : Arg := .unset) (level : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 454 "predict_interval" Option.none Option.none Option.none (Runtime.given #[("start", start), ("end", «end»), ("level", level)] kwargs)
+  Runtime.call m.model 461 "predict_interval" Option.none Option.none Option.none (Runtime.given #[("start", start), ("end", «end»), ("level", level)] kwargs)
 
 /-- The forecasts forecast(nsteps) returns with the prediction interval of predict_interval about each. Returns (mean, lower, upper), each float32 of shape (n_series, nsteps). Raises ValueError for a level outside (0, 1), an error before fit. Keywords: `nsteps` (required): Forecast horizon, a whole number of at least 1; `level` (default 0.95): The probability the interval covers, between 0 and 1. Outputs: `mean`: The point forecasts, (n_series, nsteps); `lower`: The lower bounds, in the shape of mean; `upper`: The upper bounds, in the shape of mean. -/
 def forecastInterval (m : AutoARIMA) (nsteps : Arg := .unset) (level : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 455 "forecast_interval" Option.none Option.none Option.none (Runtime.given #[("nsteps", nsteps), ("level", level)] kwargs)
+  Runtime.call m.model 462 "forecast_interval" Option.none Option.none Option.none (Runtime.given #[("nsteps", nsteps), ("level", level)] kwargs)
 
 /-- Differencing order chosen for each series. Set by search. (Python's `d_`, shape [s].) -/
 def d_ (m : AutoARIMA) : IO Value := Runtime.attrDense m.model "d_" 3
@@ -2210,15 +2224,15 @@ mojolearn_new ProphetForecaster "ProphetForecaster"
 
 /-- Fit the forecaster: fit(t, y, holidays=None, cap=None, floor=None). t holds the n_obs times, in days (any numeric dtype) or as datetime64[ns]; y is one series of n_obs values or an (n_series, n_obs) batch; holidays, when given, an (n_obs, n_holidays) array of holiday indicators. The model is the trend growth names (piecewise linear, logistic towards cap, or flat) with changepoints (changepoints, or n_changepoints placed in the first changepoint_range of the history) plus Fourier seasonalities (yearly, weekly, daily and those add_seasonality added) and holiday effects, combined by seasonality_mode, its coefficients found by L-BFGS (at most max_iter iterations) under the prior scales. Returns the estimator. Keywords: `holidays` (default null): Holiday indicator columns, shape (n_obs, n_holidays); `cap` (default null): The capacity a logistic trend grows towards, in the units of y: one value, or one for each time. Required when growth is ``"logistic"`` and refused otherwise; it must be greater than floor; `floor` (default null): The level a logistic trend rises from, in the units of y: one value, or one for each time. None is 0. A model fitted with a floor needs one at predict too. -/
 def fit (m : ProphetForecaster) (X : NDArray) (y : NDArray) (holidays : Arg := .unset) (cap : Arg := .unset) (floor : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 456 "fit" (Option.some X) (Option.some y) Option.none (Runtime.given #[("holidays", holidays), ("cap", cap), ("floor", floor)] kwargs)
+  let _ ← Runtime.call m.model 463 "fit" (Option.some X) (Option.some y) Option.none (Runtime.given #[("holidays", holidays), ("cap", cap), ("floor", floor)] kwargs)
 
 /-- The model's value at each of the times t (in the units of fit's t; inside or past the history): predict(t, holidays=None, cap=None, floor=None), holidays the indicator columns of those times, required when the fit had holidays; cap and floor are read by a logistic model. Returns a float32 array of shape (n_series, len(t)) (a vector for one series). Raises NotFittedError before fit. Keywords: `holidays` (default null): Holiday indicator columns for ``t``; required when the model was fitted with holidays; `cap` (default null): The capacity at the times t, as fit's: one value, or one for each time. Required when growth is ``"logistic"`` and refused otherwise; `floor` (default null): The floor at the times t, as fit's; given exactly when the model was fitted with one. -/
 def predict (m : ProphetForecaster) (X : NDArray) (holidays : Arg := .unset) (cap : Arg := .unset) (floor : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 457 "predict" (Option.some X) Option.none Option.none (Runtime.given #[("holidays", holidays), ("cap", cap), ("floor", floor)] kwargs)
+  Runtime.call m.model 464 "predict" (Option.some X) Option.none Option.none (Runtime.given #[("holidays", holidays), ("cap", cap), ("floor", floor)] kwargs)
 
 /-- Add a Fourier seasonality to the model, or replace the one of the same name: period in days (greater than 0), fourier_order terms (at least 1) and prior_scale (None: seasonality_prior_scale). Returns the estimator. Call it before fit: after a fit, the next predict refuses the changed model until it is fitted again. Keywords: `name` (required): Seasonality name. Using ``"yearly"``, ``"weekly"`` or ``"daily"`` replaces the automatic one; `period` (required): Period in days, greater than 0; `fourier_order` (required): Number of Fourier terms, at least 1; `prior_scale` (default null): Prior scale; None uses ``seasonality_prior_scale``. -/
 def addSeasonality (m : ProphetForecaster) (name : Arg := .unset) (period : Arg := .unset) (fourierOrder : Arg := .unset) (priorScale : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 458 "add_seasonality" Option.none Option.none Option.none (Runtime.given #[("name", name), ("period", period), ("fourier_order", fourierOrder), ("prior_scale", priorScale)] kwargs)
+  let _ ← Runtime.call m.model 465 "add_seasonality" Option.none Option.none Option.none (Runtime.given #[("name", name), ("period", period), ("fourier_order", fourierOrder), ("prior_scale", priorScale)] kwargs)
 
 /-- Seasonalities in use, by name, in the model's order: the items alternate a name and its period, Fourier order and prior scale. (Python's `seasonalities`, shape [3].) -/
 def seasonalities (m : ProphetForecaster) : IO Value := Runtime.attr m.model "seasonalities"
@@ -2330,39 +2344,39 @@ mojolearn_new RandomForestClassifier "RandomForestClassifier"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : RandomForestClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 459 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 466 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : RandomForestClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 460 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 467 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- Class probabilities of each row, the mean of the trees' leaf class fractions, float64 as scikit-learn's. The mean is computed in float32, in a fixed order, so that every device returns the same bits, and returned widened to float64; it agrees with scikit-learn's float64 mean to float32 rounding. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array. -/
 def predictProba (m : RandomForestClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 461 "predict_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 468 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : RandomForestClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 462 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 469 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The leaf each row of X reaches in every tree: an int64 array of shape (n_samples, n_estimators), each value the leaf's node index within its tree (a position: counted from 1 where positions count from 1). X has the fit's n_features columns. Raises NotFittedError before fit. -/
 def apply (m : RandomForestClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 463 "apply" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 470 "apply" (Option.some X) Option.none Option.none kwargs
 
 /-- The nodes each row of X passes through in every tree: scikit-learn's indicator matrix of shape (n_samples, total nodes) in CSR form, `indptr` (n_samples + 1 row starts) and `indices` (the node columns each row passes, tree after tree, root first), with `n_nodes_ptr`, where tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1]. Raises before fit. Outputs: `indptr`: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices (n_samples + 1 values); `indices`: The node columns each row passes, row after row; `n_nodes_ptr`: Tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1] (n_estimators + 1 values). -/
 def decisionPath (m : RandomForestClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 464 "decision_path" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 471 "decision_path" (Option.some X) Option.none Option.none kwargs
 
 /-- The natural logarithm of predict_proba(X), float64 of the same shape; -inf where a probability is exactly 0. Raises before fit. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array. -/
 def predictLogProba (m : RandomForestClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 465 "predict_log_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 472 "predict_log_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- The ensemble's raw output after each number of trees: for every k from 1 to n_estimators, the mean of the first k trees' raw outputs for each row of X (the class vote fractions of a classifier, the values of a regressor). Returns a float32 array of shape (n_samples, n_estimators, n_outputs), flattened to (n_samples, n_estimators * n_outputs) through C. Raises NotFittedError before fit. Outputs: `staged`: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order. -/
 def stagedPredict (m : RandomForestClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 466 "staged_predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 473 "staged_predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The ensemble's mean raw output and every tree's leaf for the rows of X, in one pass: (prediction, leaves), prediction a float32 array of shape (n_samples, n_outputs) (a classifier's class vote fractions in the order of classes_, not decoded to labels) and leaves the int64 array apply gives. Raises NotFittedError before fit. Outputs: `prediction`: Ordered raw mean scores (undecoded class votes); `leaves`: Leaf node indices, rows x trees, as `apply` returns them. -/
 def predictWithLeaves (m : RandomForestClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 467 "predict_with_leaves" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 474 "predict_with_leaves" (Option.some X) Option.none Option.none kwargs
 
 /-- Number of trees in the model. (Python's `n_trees`, shape scalar.) -/
 def nTrees (m : RandomForestClassifier) : IO Value := Runtime.attr m.model "n_trees"
@@ -2438,7 +2452,7 @@ namespace RandomForestRegressor
 structure Params where
   /-- Number of trees. Default: `100`. -/
   nEstimators : Arg := .unset
-  /-- Split criterion; 'mse' is cuML's spelling of 'squared_error'. One of: "squared_error", "mse", "poisson", "gamma", "inverse_gaussian". Default: `"squared_error"`. -/
+  /-- The function that measures a split: 'squared_error' (the mean in each leaf), 'absolute_error' (the weighted median in each leaf and the mean absolute deviation as impurity; slower, as in scikit-learn), 'poisson', 'gamma' or 'inverse_gaussian' (deviances; positive targets). 'friedman_mse' is deprecated as in scikit-learn 1.9: it fits 'squared_error' and the fit warns. One of: "squared_error", "absolute_error", "poisson", "gamma", "inverse_gaussian", "friedman_mse". Default: `"squared_error"`. -/
   criterion : Arg := .unset
   /-- Maximum tree depth. Default: `none`. -/
   maxDepth : Arg := .unset
@@ -2499,31 +2513,31 @@ mojolearn_new RandomForestRegressor "RandomForestRegressor"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : RandomForestRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 468 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 475 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : RandomForestRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 469 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 476 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : RandomForestRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 470 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 477 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The leaf each row of X reaches in every tree: an int64 array of shape (n_samples, n_estimators), each value the leaf's node index within its tree (a position: counted from 1 where positions count from 1). X has the fit's n_features columns. Raises NotFittedError before fit. -/
 def apply (m : RandomForestRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 471 "apply" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 478 "apply" (Option.some X) Option.none Option.none kwargs
 
 /-- The nodes each row of X passes through in every tree: scikit-learn's indicator matrix of shape (n_samples, total nodes) in CSR form, `indptr` (n_samples + 1 row starts) and `indices` (the node columns each row passes, tree after tree, root first), with `n_nodes_ptr`, where tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1]. Raises before fit. Outputs: `indptr`: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices (n_samples + 1 values); `indices`: The node columns each row passes, row after row; `n_nodes_ptr`: Tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1] (n_estimators + 1 values). -/
 def decisionPath (m : RandomForestRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 472 "decision_path" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 479 "decision_path" (Option.some X) Option.none Option.none kwargs
 
 /-- The ensemble's raw output after each number of trees: for every k from 1 to n_estimators, the mean of the first k trees' raw outputs for each row of X (the class vote fractions of a classifier, the values of a regressor). Returns a float32 array of shape (n_samples, n_estimators, n_outputs), flattened to (n_samples, n_estimators * n_outputs) through C. Raises NotFittedError before fit. Outputs: `staged`: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order. -/
 def stagedPredict (m : RandomForestRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 473 "staged_predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 480 "staged_predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The ensemble's mean raw output and every tree's leaf for the rows of X, in one pass: (prediction, leaves), prediction a float32 array of shape (n_samples, n_outputs) (a classifier's class vote fractions in the order of classes_, not decoded to labels) and leaves the int64 array apply gives. Raises NotFittedError before fit. Outputs: `prediction`: Ordered raw mean scores; `leaves`: Leaf node indices, rows x trees, as `apply` returns them. -/
 def predictWithLeaves (m : RandomForestRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 474 "predict_with_leaves" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 481 "predict_with_leaves" (Option.some X) Option.none Option.none kwargs
 
 /-- Number of trees in the model. (Python's `n_trees`, shape scalar.) -/
 def nTrees (m : RandomForestRegressor) : IO Value := Runtime.attr m.model "n_trees"
@@ -2676,7 +2690,7 @@ structure Params where
   foldPermutationBlock : Arg := .unset
   /-- The largest number of features one feature combination may hold. Default: `none`. -/
   maxCtrComplexity : Arg := .unset
-  /-- Force the prediction to move in one direction with a feature. Default: `none`. -/
+  /-- Force the prediction to move in one direction with a feature: one sign per feature (1 rising, -1 falling, 0 free), or a dict from a column index, or from a column name of an X fitted with column names, to its sign. Default: `none`. -/
   monotoneConstraints : Arg := .unset
   /-- Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or XGBoost's text form '[[0, 1], [2, 3]]', which counts from 0 and is taken from Python, C and the other languages that count from 0. Default: `none`. -/
   interactionConstraints : Arg := .unset
@@ -2703,29 +2717,29 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new GradientBoosting "GradientBoosting"
 
-/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or (X_eval, y_eval, eval_group_id) for a query-wise loss: test_loss_curve_, the overfitting detector and use_best_model; `group_id` (default null): One query id per row (integers or strings); rows of a query are consecutive; `subgroup_id` (default null): Not read by any loss; refused by name; `pairs` (default null): PairLogit only: integer row-index pairs [winner, loser], each inside one group; requires group_id; `pairs_weight` (default null): One weight per pair, default 1.0; `eval_at` (default null): For a held-out lambdarank or rank_xendcg pool, the first this many documents per query (default 30). -/
+/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or (X_eval, y_eval, eval_group_id) for a query-wise loss: test_loss_curve_, the overfitting detector and use_best_model; `group_id` (default null): One query id per row (integers or strings); rows of a query are consecutive; `subgroup_id` (default null): Not read by any loss (CatBoost's PFound metric alone reads subgroups); refused by name; `pairs` (default null): PairLogit only: integer row-index pairs [winner, loser], each inside one group; requires group_id; `pairs_weight` (default null): One weight per pair, default 1.0; `eval_at` (default null): For a held-out lambdarank or rank_xendcg pool, the first this many documents per query (default 30). -/
 def fit (m : GradientBoosting) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (evalSet : Array NDArray := #[]) (groupId : Array NDArray := #[]) (subgroupId : Array NDArray := #[]) (pairs : Array NDArray := #[]) (pairsWeight : Array NDArray := #[]) (evalAt : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← (let blk_ := Runtime.blockMany "eval_set" evalSet ++ Runtime.blockMany "group_id" groupId ++ Runtime.blockMany "subgroup_id" subgroupId ++ Runtime.blockMany "pairs" pairs ++ Runtime.blockMany "pairs_weight" pairsWeight; if blk_.isEmpty then Runtime.call m.model 475 "fit" (Option.some X) (Option.some y) sampleWeight (Runtime.given #[("eval_at", evalAt)] kwargs) else Runtime.callRich m.model 475 "fit" (Option.some X) (Option.some y) sampleWeight 0 #[] (Runtime.given #[("eval_at", evalAt)] kwargs) blk_ #[("fit", 6)])
+  let _ ← (let blk_ := Runtime.blockMany "eval_set" evalSet ++ Runtime.blockMany "group_id" groupId ++ Runtime.blockMany "subgroup_id" subgroupId ++ Runtime.blockMany "pairs" pairs ++ Runtime.blockMany "pairs_weight" pairsWeight; if blk_.isEmpty then Runtime.call m.model 482 "fit" (Option.some X) (Option.some y) sampleWeight (Runtime.given #[("eval_at", evalAt)] kwargs) else Runtime.callRich m.model 482 "fit" (Option.some X) (Option.some y) sampleWeight 0 #[] (Runtime.given #[("eval_at", evalAt)] kwargs) blk_ #[("fit", 6)])
 
 /-- The raw scores of the model for the rows of `X`: float32, one row per row of X and approx_dim columns (one for a single-output loss; for MultiClass one per class but the last, whose score is fixed at zero; for MultiClassOneVsAll one per class; one per target for a multi-target loss). For a classification loss these are the scores before the link (the log-odds of a binary loss, the per-class scores before the softmax or sigmoid); predict_proba and predict_classes apply it. Raises NotFittedError before fit, and an error when X has another number of features than the fit saw. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predict (m : GradientBoosting) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 476 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 483 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The class probabilities of a classification model for the rows of `X`. A binary loss (Logloss, CrossEntropy) gives float64 rows of two columns, the probabilities of class 0 and class 1 (the sigmoid of the raw score); MultiClass gives float32 rows of one column per class (the softmax of the scores), and MultiClassOneVsAll one independent sigmoid per class, so its rows need not sum to 1. Any other loss raises an error naming the loss: use predict and apply the link yourself. Raises NotFittedError before fit. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predictProba (m : GradientBoosting) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 477 "predict_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 484 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- The predicted class code of each row of `X`, an int64 array of length n_samples: the column of the largest predict_proba value (the first such column on a tie), so codes run from 0 to n_classes - 1. Only a classification loss (Logloss, CrossEntropy, MultiClass, MultiClassOneVsAll) has classes; any other loss raises an error naming it. Raises NotFittedError before fit. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predictClasses (m : GradientBoosting) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 478 "predict_classes" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 485 "predict_classes" (Option.some X) Option.none Option.none kwargs
 
 /-- The number of leaves of each tree of the fitted model, in the order the trees were grown: a uint32 array of length n_trees. A symmetric tree of depth k has 2**k leaves. Takes no input; raises NotFittedError before fit. Outputs: `leaf_counts`: The number of leaves of each tree. -/
 def getTreeLeafCounts (m : GradientBoosting) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 479 "get_tree_leaf_counts" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 486 "get_tree_leaf_counts" Option.none Option.none Option.none kwargs
 
 /-- Every leaf value of the fitted model as one float64 array: tree after tree in growing order, leaf after leaf within a tree, and for a model with several outputs per row (approx_dim) that many consecutive values per leaf. The values are the stored float32 ones widened exactly; the length is the sum of get_tree_leaf_counts() times approx_dim. Takes no input; raises NotFittedError before fit. Outputs: `leaf_values`: The stored leaf values, tree-major then leaf-major. -/
 def getLeafValues (m : GradientBoosting) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 480 "get_leaf_values" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 487 "get_leaf_values" Option.none Option.none Option.none kwargs
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : GradientBoosting) : IO Value := Runtime.attr m.model "n_features_in_"
@@ -2787,7 +2801,7 @@ namespace GradientBoostingClassifier
 
 /-- The parameters of `GradientBoostingClassifier` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- 'log_loss', the binomial or multinomial deviance. 'exponential' (AdaBoost's loss) is refused: the kernels have no exponential loss. Default: `"log_loss"`. -/
+  /-- 'log_loss', the binomial or multinomial deviance. 'exponential' is AdaBoost's loss, for two classes only: predict_proba is then the sigmoid of twice decision_function. Default: `"log_loss"`. -/
   loss : Arg := .unset
   /-- Shrinks the contribution of each tree. Default: `0.1`. -/
   learningRate : Arg := .unset
@@ -2797,9 +2811,9 @@ structure Params where
   subsample : Arg := .unset
   /-- Has no effect, as in scikit-learn 1.9, which deprecates it; the splits are scored on the squared error of the gradients. One of: "deprecated", "friedman_mse", "squared_error". Default: `"deprecated"`. -/
   criterion : Arg := .unset
-  /-- The minimum number of rows a node needs to be split, of the rows its tree is fitted on: with subsample below 1 those it drew, and never a row of sample weight 0. Only the count form is taken; a fraction of the rows is refused. Above 2, a classifier of more than two classes grows one tree per class each stage, as scikit-learn does. Default: `2`. -/
+  /-- The minimum number of rows a node needs to be split, of the rows its tree is fitted on: with subsample below 1 those it drew, and never a row of sample weight 0. A float in (0, 1] is a fraction of the fit's rows, rounded up to a count (1.0: every row). Above 2, a classifier of more than two classes grows one tree per class each stage, as scikit-learn does. Default: `2`. -/
   minSamplesSplit : Arg := .unset
-  /-- The minimum number of rows in a leaf: a split is taken only when each child keeps at least this many rows (their summed sample weight when sample_weight is given). Only the count form is taken; a fraction of the rows is refused. Above 1, a classifier of more than two classes grows one tree per class each stage, as scikit-learn does. Default: `1`. -/
+  /-- The minimum number of rows in a leaf: a split is taken only when each child keeps at least this many rows (their summed sample weight when sample_weight is given). A float below 1 is a fraction of the fit's rows, rounded up to a count. Above 1, a classifier of more than two classes grows one tree per class each stage, as scikit-learn does. Default: `1`. -/
   minSamplesLeaf : Arg := .unset
   /-- The minimum summed sample weight of a leaf, as a fraction of the weight the tree is fitted on (with subsample below 1, of the drawn rows); with min_samples_leaf the larger of the two bounds holds. Default: `0.0`. -/
   minWeightFractionLeaf : Arg := .unset
@@ -2842,43 +2856,43 @@ mojolearn_new GradientBoostingClassifier "GradientBoostingClassifier"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, an extension of scikit-learn's fit (the form XGBoost and LightGBM take): with n_iter_no_change it decides early stopping in place of the validation_fraction split, and its loss after each iteration is test_loss_curve_. Its labels must be among the training labels. -/
 def fit (m : GradientBoostingClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (evalSet : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← (let blk_ := Runtime.blockMany "eval_set" evalSet; if blk_.isEmpty then Runtime.call m.model 481 "fit" (Option.some X) (Option.some y) sampleWeight kwargs else Runtime.callRich m.model 481 "fit" (Option.some X) (Option.some y) sampleWeight 0 #[] kwargs blk_ #[("fit", 6)])
+  let _ ← (let blk_ := Runtime.blockMany "eval_set" evalSet; if blk_.isEmpty then Runtime.call m.model 488 "fit" (Option.some X) (Option.some y) sampleWeight kwargs else Runtime.callRich m.model 488 "fit" (Option.some X) (Option.some y) sampleWeight 0 #[] kwargs blk_ #[("fit", 6)])
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predict (m : GradientBoostingClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 482 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 489 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The class probabilities of each row of `X`, float32 of shape (n_samples, n_classes), columns in the order of classes_: the sigmoid of the raw score for two classes, the softmax of the raw scores for more. Raises NotFittedError before fit. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predictProba (m : GradientBoostingClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 483 "predict_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 490 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- The natural logarithm of predict_proba(X): float32 of shape (n_samples, n_classes); -inf where a probability is exactly 0. Raises NotFittedError before fit. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predictLogProba (m : GradientBoostingClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 484 "predict_log_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 491 "predict_log_proba" (Option.some X) Option.none Option.none kwargs
 
-/-- The raw score of the model for each row of `X`, float32: with two classes one value per row, the log-odds of classes_[1], so a positive value predicts classes_[1]; with more classes one column per class in the order of classes_ (the last class's score is fixed at zero), the largest for the predicted class. Raises NotFittedError before fit. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
+/-- The raw score of the model for each row of `X`, float32: with two classes one value per row, the log-odds of classes_[1], so a positive value predicts classes_[1]; with more classes one column per class in the order of classes_ (the scores start at the log of each class's frequency less the mean of those logs, as scikit-learn's), the largest for the predicted class; what the trees add is relative to the last class, so only the differences between a row's scores have a meaning. Raises NotFittedError before fit. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def decisionFunction (m : GradientBoostingClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 485 "decision_function" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 492 "decision_function" (Option.some X) Option.none Option.none kwargs
 
 /-- The predicted class of each row of X after each boosting stage: for every k from 1 to n_estimators, the class the first k trees predict, of shape (n_samples, n_estimators, 1). A fit that stopped early has fewer stages (n_estimators_). Raises NotFittedError before fit. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). Outputs: `staged`: The predicted class after each stage, rows x stages. -/
 def stagedPredict (m : GradientBoostingClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 486 "staged_predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 493 "staged_predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The class probabilities of each row of X after each boosting stage, float32 of shape (n_samples, n_estimators, n_classes): stage k is predict_proba of the first k trees. A fit that stopped early has fewer stages (n_estimators_). Raises NotFittedError before fit. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). Outputs: `staged`: The probabilities after each stage, rows x (stages x classes). -/
 def stagedPredictProba (m : GradientBoostingClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 487 "staged_predict_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 494 "staged_predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- The raw scores of each row of X after each boosting stage, float32 of shape (n_samples, n_estimators, k), k 1 for two classes and n_classes for more: stage k is decision_function of the first k trees. A fit that stopped early has fewer stages (n_estimators_). Raises NotFittedError before fit. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). Outputs: `staged`: The raw scores after each stage, rows x (stages x k). -/
 def stagedDecisionFunction (m : GradientBoostingClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 488 "staged_decision_function" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 495 "staged_decision_function" (Option.some X) Option.none Option.none kwargs
 
 /-- The leaf each row of X reaches in every tree of estimators_: the node number in that tree, float64 of shape (n_samples, n_estimators, K), K 1 for two classes or a regressor and n_classes for more (the last class's one-leaf tree gives 0). A fit that stopped early has fewer trees (n_estimators_). Raises NotFittedError before fit. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). Outputs: `leaves`: The leaf node of each row in each tree, rows x (n_estimators x K). -/
 def apply (m : GradientBoostingClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 489 "apply" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 496 "apply" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def score (m : GradientBoostingClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 490 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 497 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : GradientBoostingClassifier) : IO Value := Runtime.attr m.model "n_features_in_"
@@ -2928,7 +2942,7 @@ def model_ (m : GradientBoostingClassifier) : IO Value := Runtime.attr m.model "
 /-- The fitted trees, one DecisionTreeRegressor per stage (for more than two classes, one per stage and class, stage after stage: each class's tree holds that class's values, and the last class's, whose score is fixed at zero, is a one-leaf tree of 0, except where n_trees_per_iteration_ is n_classes: every class then has a tree of its own). Each predicts the raw score its stage adds before the learning rate, as scikit-learn's trees do; a missing value goes to the right child. (Python's `estimators_`, shape scalar.) -/
 def estimators_ (m : GradientBoostingClassifier) : IO Value := Runtime.attr m.model "estimators_"
 
-/-- The starting point of the boosting as a one-leaf DecisionTreeRegressor whose prediction is the starting raw score: the log-odds of the class frequencies for two classes; for more, one score per class, the log of its frequency less the last class's (whose score is fixed at zero); 0 with init='zero'. scikit-learn holds a DummyClassifier here; this library has none. (Python's `init_`, shape scalar.) -/
+/-- The starting point of the boosting as a one-leaf DecisionTreeRegressor whose prediction is the starting raw score: the log-odds of the class frequencies for two classes; for more, one score per class, the log of its frequency less the mean of those logs over the classes; 0 with init='zero'. scikit-learn holds a DummyClassifier here; this library has none. (Python's `init_`, shape scalar.) -/
 def init_ (m : GradientBoostingClassifier) : IO Value := Runtime.attr m.model "init_"
 
 mojolearn_common GradientBoostingClassifier "GradientBoostingClassifier"
@@ -2946,7 +2960,7 @@ namespace GradientBoostingRegressor
 
 /-- The parameters of `GradientBoostingRegressor` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- 'squared_error', 'absolute_error' or 'quantile' (at alpha). 'huber' is refused: scikit-learn's Huber threshold is re-estimated every stage as the alpha-quantile of the residuals, which the kernels do not do (GradientBoosting(loss='Huber', loss_delta=) takes a fixed threshold). Default: `"squared_error"`. -/
+  /-- 'squared_error', 'absolute_error', 'quantile' (at alpha) or 'huber' (its threshold re-estimated every stage as the alpha-quantile of every row's absolute residual) (GradientBoosting(loss='Huber', loss_delta=) takes a fixed threshold). Default: `"squared_error"`. -/
   loss : Arg := .unset
   /-- Shrinks the contribution of each tree. Default: `0.1`. -/
   learningRate : Arg := .unset
@@ -2956,9 +2970,9 @@ structure Params where
   subsample : Arg := .unset
   /-- Has no effect, as in scikit-learn 1.9, which deprecates it; the splits are scored on the squared error of the gradients. One of: "deprecated", "friedman_mse", "squared_error". Default: `"deprecated"`. -/
   criterion : Arg := .unset
-  /-- The minimum number of rows a node needs to be split, of the rows its tree is fitted on: with subsample below 1 those it drew, and never a row of sample weight 0. Only the count form is taken; a fraction of the rows is refused. Default: `2`. -/
+  /-- The minimum number of rows a node needs to be split, of the rows its tree is fitted on: with subsample below 1 those it drew, and never a row of sample weight 0. A float in (0, 1] is a fraction of the fit's rows, rounded up to a count (1.0: every row). Default: `2`. -/
   minSamplesSplit : Arg := .unset
-  /-- The minimum number of rows in a leaf: a split is taken only when each child keeps at least this many rows (their summed sample weight when sample_weight is given), for every loss. Only the count form is taken; a fraction of the rows is refused. Default: `1`. -/
+  /-- The minimum number of rows in a leaf: a split is taken only when each child keeps at least this many rows (their summed sample weight when sample_weight is given), for every loss. A float below 1 is a fraction of the fit's rows, rounded up to a count. Default: `1`. -/
   minSamplesLeaf : Arg := .unset
   /-- The minimum summed sample weight of a leaf, as a fraction of the weight the tree is fitted on (with subsample below 1, of the drawn rows); with min_samples_leaf the larger of the two bounds holds. Default: `0.0`. -/
   minWeightFractionLeaf : Arg := .unset
@@ -2972,7 +2986,7 @@ structure Params where
   randomState : Arg := .unset
   /-- The number of features each tree may split on: an int count, a float fraction of the features, 'sqrt', 'log2', or None for all. The features are drawn once per tree, where scikit-learn draws them at every split. Default: `none`. -/
   maxFeatures : Arg := .unset
-  /-- The quantile of loss='quantile'; read by no other loss. Default: `0.9`. -/
+  /-- The level of loss='quantile', and of loss='huber' the quantile of the absolute residuals its threshold is; read by no other loss. Default: `0.9`. -/
   alpha : Arg := .unset
   /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (the per-stage losses are train_score_). Default: `0`. -/
   verbose : Arg := .unset
@@ -3003,23 +3017,23 @@ mojolearn_new GradientBoostingRegressor "GradientBoostingRegressor"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, an extension of scikit-learn's fit (the form XGBoost and LightGBM take): with n_iter_no_change it decides early stopping in place of the validation_fraction split, and its loss after each iteration is test_loss_curve_. -/
 def fit (m : GradientBoostingRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (evalSet : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← (let blk_ := Runtime.blockMany "eval_set" evalSet; if blk_.isEmpty then Runtime.call m.model 491 "fit" (Option.some X) (Option.some y) sampleWeight kwargs else Runtime.callRich m.model 491 "fit" (Option.some X) (Option.some y) sampleWeight 0 #[] kwargs blk_ #[("fit", 6)])
+  let _ ← (let blk_ := Runtime.blockMany "eval_set" evalSet; if blk_.isEmpty then Runtime.call m.model 498 "fit" (Option.some X) (Option.some y) sampleWeight kwargs else Runtime.callRich m.model 498 "fit" (Option.some X) (Option.some y) sampleWeight 0 #[] kwargs blk_ #[("fit", 6)])
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predict (m : GradientBoostingRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 492 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 499 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The prediction for each row of X after each boosting stage: for every k from 1 to n_estimators, the value the first k trees predict, float32 of shape (n_samples, n_estimators, 1). A fit that stopped early has fewer stages (n_estimators_). Raises NotFittedError before fit. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). Outputs: `staged`: The prediction after each stage, rows x stages. -/
 def stagedPredict (m : GradientBoostingRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 493 "staged_predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 500 "staged_predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The leaf each row of X reaches in every tree of estimators_: the node number in that tree, float64 of shape (n_samples, n_estimators, K), K 1 for two classes or a regressor and n_classes for more (the last class's one-leaf tree gives 0). A fit that stopped early has fewer trees (n_estimators_). Raises NotFittedError before fit. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). Outputs: `leaves`: The leaf node of each row in each tree, rows x (n_estimators x K). -/
 def apply (m : GradientBoostingRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 494 "apply" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 501 "apply" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def score (m : GradientBoostingRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 495 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 502 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : GradientBoostingRegressor) : IO Value := Runtime.attr m.model "n_features_in_"
@@ -3101,9 +3115,9 @@ structure Params where
   maxBins : Arg := .unset
   /-- 'from_dtype' or None: no categorical features (X is numeric). Anything else is refused: scikit-learn's splits of a category set into two groups are not built; GradientBoosting(cat_features=...) and GradientBoosting(one_hot_features=...) encode categories. Default: `"from_dtype"`. -/
   categoricalFeatures : Arg := .unset
-  /-- One constraint per feature: 1 the prediction may only rise with the feature, -1 only fall, 0 free. A dict by feature name is refused (an array X has no names). Default: `none`. -/
+  /-- One constraint per feature: 1 the prediction may only rise with the feature, -1 only fall, 0 free; or a dict from a column name to its constraint, for an X fitted with column names (a feature the dict does not name is free). Every loss of HistGradientBoostingRegressor and a HistGradientBoostingClassifier of two classes take constraints. With loss='absolute_error' or 'quantile' they shape the trees, and each leaf is then the percentile of its own residuals, as in scikit-learn. Default: `none`. -/
   monotonicCst : Arg := .unset
-  /-- Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or the text form '[[0, 1], [2, 3]]' for groups of different sizes. 'pairwise' and 'no_interactions' are refused: give the groups themselves. Default: `none`. -/
+  /-- Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or the text form '[[0, 1], [2, 3]]' for groups of different sizes. 'pairwise' is every pair of features, 'no_interactions' one group per feature. Default: `none`. -/
   interactionCst : Arg := .unset
   /-- When True, a fit keeps the iterations of the previous fit and adds up to max_iter - n_iter_ new ones; otherwise, or before the first fit, it fits a new model. On the same data the grown model holds the bits of one fit with that max_iter (the feature draws continue where the kept iterations left them). The features keep the bins of the first fit (scikit-learn bins the refit's X again and reads the kept trees on the new bins: the same model on the same X, another on other rows), a changed loss applies to the new iterations only, and early stopping reads the validation scores of the kept iterations too, as in scikit-learn. A smaller max_iter, or data with another number of features or classes, raises ValueError; an unchanged max_iter adds no iteration. Default: `false`. -/
   warmStart : Arg := .unset
@@ -3121,7 +3135,7 @@ structure Params where
   verbose : Arg := .unset
   /-- The seed of the feature subsampling and the validation split. None uses the fixed seed 0, so an unseeded fit gives the same model every run (scikit-learn draws a new seed). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
-  /-- Only None is taken; give the per-row weights to fit(sample_weight=...). Default: `none`. -/
+  /-- None, 'balanced' (each row's weight is multiplied by n_samples / (n_classes * the count of its class)), or a dict from a class label to its weight (each row's weight is multiplied by its class's; a class the dict does not name weighs 1, and a dict that leaves a class of y out while it names a label y does not hold is refused). The keys are the labels of y themselves, whatever they are; scikit-learn's own fit reads them after it encodes y as 0 to n_classes - 1. The rows given as X_val keep the weights of sample_weight_val. Default: `none`. -/
   classWeight : Arg := .unset
   /-- Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -3136,35 +3150,35 @@ mojolearn_new HistGradientBoostingClassifier "HistGradientBoostingClassifier"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split; the negative of their loss after each iteration is validation_score_. Given with y_val; early_stopping=False with them raises ValueError; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): The weights of the rows of X_val, one per row, finite and non-negative: the validation loss is then their weighted average. Without it, or with one positive number for all, every row of X_val counts alike, also when sample_weight is given, as in scikit-learn; without X_val it raises ValueError. -/
 def fit (m : HistGradientBoostingClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (XVal : Array NDArray := #[]) (yVal : Array NDArray := #[]) (sampleWeightVal : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← (let blk_ := Runtime.blockMany "X_val" XVal ++ Runtime.blockMany "y_val" yVal ++ Runtime.blockMany "sample_weight_val" sampleWeightVal; if blk_.isEmpty then Runtime.call m.model 496 "fit" (Option.some X) (Option.some y) sampleWeight kwargs else Runtime.callRich m.model 496 "fit" (Option.some X) (Option.some y) sampleWeight 0 #[] kwargs blk_ #[("fit", 6)])
+  let _ ← (let blk_ := Runtime.blockMany "X_val" XVal ++ Runtime.blockMany "y_val" yVal ++ Runtime.blockMany "sample_weight_val" sampleWeightVal; if blk_.isEmpty then Runtime.call m.model 503 "fit" (Option.some X) (Option.some y) sampleWeight kwargs else Runtime.callRich m.model 503 "fit" (Option.some X) (Option.some y) sampleWeight 0 #[] kwargs blk_ #[("fit", 6)])
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predict (m : HistGradientBoostingClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 497 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 504 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The class probabilities of each row of `X`, float32 of shape (n_samples, n_classes), columns in the order of classes_: the sigmoid of the raw score for two classes, the softmax of the raw scores for more. Raises NotFittedError before fit. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predictProba (m : HistGradientBoostingClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 498 "predict_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 505 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
-/-- The raw score of the model for each row of `X`, float32: with two classes one value per row, the log-odds of classes_[1]; with more classes one column per class in the order of classes_ (the last class's score is fixed at zero). Raises NotFittedError before fit. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
+/-- The raw score of the model for each row of `X`, float32: with two classes one value per row, the log-odds of classes_[1]; with more classes one column per class in the order of classes_ (the scores start at the log of each class's frequency less the mean of those logs, as scikit-learn's; what the trees add is relative to the last class, so only the differences between a row's scores have a meaning). Raises NotFittedError before fit. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def decisionFunction (m : HistGradientBoostingClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 499 "decision_function" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 506 "decision_function" (Option.some X) Option.none Option.none kwargs
 
 /-- The predicted class of each row of X after each iteration, of shape (n_samples, max_iter, 1). A fit that stopped early has fewer iterations (n_iter_). Raises NotFittedError before fit. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). Outputs: `staged`: The predicted class after each iteration, rows x iterations. -/
 def stagedPredict (m : HistGradientBoostingClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 500 "staged_predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 507 "staged_predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The class probabilities of each row of X after each iteration, float32 of shape (n_samples, max_iter, n_classes). A fit that stopped early has fewer iterations (n_iter_). Raises NotFittedError before fit. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). Outputs: `staged`: The probabilities after each iteration. -/
 def stagedPredictProba (m : HistGradientBoostingClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 501 "staged_predict_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 508 "staged_predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- The raw scores of each row of X after each iteration, float32 of shape (n_samples, max_iter, k), k 1 for two classes and n_classes for more. A fit that stopped early has fewer iterations (n_iter_). Raises NotFittedError before fit. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). Outputs: `staged`: The raw scores after each iteration. -/
 def stagedDecisionFunction (m : HistGradientBoostingClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 502 "staged_decision_function" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 509 "staged_decision_function" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def score (m : HistGradientBoostingClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 503 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 510 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : HistGradientBoostingClassifier) : IO Value := Runtime.attr m.model "n_features_in_"
@@ -3214,9 +3228,9 @@ namespace HistGradientBoostingRegressor
 
 /-- The parameters of `HistGradientBoostingRegressor` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- 'squared_error', 'absolute_error', 'quantile' (at quantile) or 'poisson' (a log link: predict is the exponential of the raw score; the boosting starts at the log of the mean of y). 'gamma' is refused: the kernels have no gamma deviance. Default: `"squared_error"`. -/
+  /-- 'squared_error', 'absolute_error', 'quantile' (at quantile) or 'poisson' (a log link: predict is the exponential of the raw score; the boosting starts at the log of the mean of y) or 'gamma' (the gamma deviance under the same log link and start; y must be strictly positive). Default: `"squared_error"`. -/
   loss : Arg := .unset
-  /-- The quantile of loss='quantile', required by it; levels strictly between 0 and 1 are built. Default: `none`. -/
+  /-- The level of loss='quantile', required by it, strictly between 0 and 1: fit refuses 0 and 1, as scikit-learn's does. Default: `none`. -/
   quantile : Arg := .unset
   /-- The learning rate, the shrinkage of each tree's leaf values. Default: `0.1`. -/
   learningRate : Arg := .unset
@@ -3236,9 +3250,9 @@ structure Params where
   maxBins : Arg := .unset
   /-- 'from_dtype' or None: no categorical features (X is numeric). Anything else is refused: scikit-learn's splits of a category set into two groups are not built; GradientBoosting(cat_features=...) and GradientBoosting(one_hot_features=...) encode categories. Default: `"from_dtype"`. -/
   categoricalFeatures : Arg := .unset
-  /-- One constraint per feature: 1 the prediction may only rise with the feature, -1 only fall, 0 free. A dict by feature name is refused (an array X has no names). Default: `none`. -/
+  /-- One constraint per feature: 1 the prediction may only rise with the feature, -1 only fall, 0 free; or a dict from a column name to its constraint, for an X fitted with column names (a feature the dict does not name is free). Every loss of HistGradientBoostingRegressor and a HistGradientBoostingClassifier of two classes take constraints. With loss='absolute_error' or 'quantile' they shape the trees, and each leaf is then the percentile of its own residuals, as in scikit-learn. Default: `none`. -/
   monotonicCst : Arg := .unset
-  /-- Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or the text form '[[0, 1], [2, 3]]' for groups of different sizes. 'pairwise' and 'no_interactions' are refused: give the groups themselves. Default: `none`. -/
+  /-- Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or the text form '[[0, 1], [2, 3]]' for groups of different sizes. 'pairwise' is every pair of features, 'no_interactions' one group per feature. Default: `none`. -/
   interactionCst : Arg := .unset
   /-- When True, a fit keeps the iterations of the previous fit and adds up to max_iter - n_iter_ new ones; otherwise, or before the first fit, it fits a new model. On the same data the grown model holds the bits of one fit with that max_iter (the feature draws continue where the kept iterations left them). The features keep the bins of the first fit (scikit-learn bins the refit's X again and reads the kept trees on the new bins: the same model on the same X, another on other rows), a changed loss applies to the new iterations only, and early stopping reads the validation scores of the kept iterations too, as in scikit-learn. A smaller max_iter, or data with another number of features or classes, raises ValueError; an unchanged max_iter adds no iteration. Default: `false`. -/
   warmStart : Arg := .unset
@@ -3269,19 +3283,19 @@ mojolearn_new HistGradientBoostingRegressor "HistGradientBoostingRegressor"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split; the negative of their loss after each iteration is validation_score_. Given with y_val; early_stopping=False with them raises ValueError; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): The weights of the rows of X_val, one per row, finite and non-negative: the validation loss is then their weighted average. Without it, or with one positive number for all, every row of X_val counts alike, also when sample_weight is given, as in scikit-learn; without X_val it raises ValueError. -/
 def fit (m : HistGradientBoostingRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (XVal : Array NDArray := #[]) (yVal : Array NDArray := #[]) (sampleWeightVal : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← (let blk_ := Runtime.blockMany "X_val" XVal ++ Runtime.blockMany "y_val" yVal ++ Runtime.blockMany "sample_weight_val" sampleWeightVal; if blk_.isEmpty then Runtime.call m.model 504 "fit" (Option.some X) (Option.some y) sampleWeight kwargs else Runtime.callRich m.model 504 "fit" (Option.some X) (Option.some y) sampleWeight 0 #[] kwargs blk_ #[("fit", 6)])
+  let _ ← (let blk_ := Runtime.blockMany "X_val" XVal ++ Runtime.blockMany "y_val" yVal ++ Runtime.blockMany "sample_weight_val" sampleWeightVal; if blk_.isEmpty then Runtime.call m.model 511 "fit" (Option.some X) (Option.some y) sampleWeight kwargs else Runtime.callRich m.model 511 "fit" (Option.some X) (Option.some y) sampleWeight 0 #[] kwargs blk_ #[("fit", 6)])
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predict (m : HistGradientBoostingRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 505 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 512 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The prediction for each row of X after each iteration, float32 of shape (n_samples, max_iter, 1). A fit that stopped early has fewer iterations (n_iter_). Raises NotFittedError before fit. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). Outputs: `staged`: The prediction after each iteration, rows x iterations. -/
 def stagedPredict (m : HistGradientBoostingRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 506 "staged_predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 513 "staged_predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def score (m : HistGradientBoostingRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 507 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 514 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : HistGradientBoostingRegressor) : IO Value := Runtime.attr m.model "n_features_in_"
@@ -3350,27 +3364,27 @@ mojolearn_new OrderedRMSE "OrderedRMSE"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). Keywords: `permutation` (required): The row order of the ordered boosting: one row id per training row, each row once. -/
 def fit (m : OrderedRMSE) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (permutation : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 508 "fit" (Option.some X) (Option.some y) sampleWeight (Runtime.given #[("permutation", permutation)] kwargs)
+  let _ ← Runtime.call m.model 515 "fit" (Option.some X) (Option.some y) sampleWeight (Runtime.given #[("permutation", permutation)] kwargs)
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predict (m : OrderedRMSE) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 509 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 516 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- Kept from GradientBoosting for a common interface. This model is fitted with the RMSE loss, which has no probabilities, so the call always raises an error naming the loss; use predict. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predictProba (m : OrderedRMSE) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 510 "predict_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 517 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- Kept from GradientBoosting for a common interface. This model is fitted with the RMSE loss, which has no classes, so the call always raises an error naming the loss; use predict. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predictClasses (m : OrderedRMSE) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 511 "predict_classes" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 518 "predict_classes" (Option.some X) Option.none Option.none kwargs
 
 /-- The number of leaves of each tree of the fitted model, in the order the trees were grown: a uint32 array of length n_trees. A symmetric tree of depth k has 2**k leaves. Takes no input; raises NotFittedError before fit. Outputs: `leaf_counts`: The number of leaves of each tree. -/
 def getTreeLeafCounts (m : OrderedRMSE) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 512 "get_tree_leaf_counts" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 519 "get_tree_leaf_counts" Option.none Option.none Option.none kwargs
 
 /-- Every leaf value of the fitted model as one float64 array: tree after tree in growing order, leaf after leaf within a tree, and for a model with several outputs per row (approx_dim) that many consecutive values per leaf. The values are the stored float32 ones widened exactly; the length is the sum of get_tree_leaf_counts() times approx_dim. Takes no input; raises NotFittedError before fit. Outputs: `leaf_values`: The stored leaf values, tree-major then leaf-major. -/
 def getLeafValues (m : OrderedRMSE) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 513 "get_leaf_values" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 520 "get_leaf_values" Option.none Option.none Option.none kwargs
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : OrderedRMSE) : IO Value := Runtime.attr m.model "n_features_in_"
@@ -3443,27 +3457,27 @@ mojolearn_new ExperimentalTwoLevelFeatureFreq "ExperimentalTwoLevelFeatureFreq"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def fit (m : ExperimentalTwoLevelFeatureFreq) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 514 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 521 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predict (m : ExperimentalTwoLevelFeatureFreq) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 515 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 522 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- Kept from GradientBoosting for a common interface. This model is fitted with the RMSE loss, which has no probabilities, so the call always raises an error naming the loss; use predict. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predictProba (m : ExperimentalTwoLevelFeatureFreq) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 516 "predict_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 523 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- Kept from GradientBoosting for a common interface. This model is fitted with the RMSE loss, which has no classes, so the call always raises an error naming the loss; use predict. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predictClasses (m : ExperimentalTwoLevelFeatureFreq) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 517 "predict_classes" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 524 "predict_classes" (Option.some X) Option.none Option.none kwargs
 
 /-- The number of leaves of each tree of the fitted model, in the order the trees were grown: a uint32 array of length n_trees. A symmetric tree of depth k has 2**k leaves. Takes no input; raises NotFittedError before fit. Outputs: `leaf_counts`: The number of leaves of each tree. -/
 def getTreeLeafCounts (m : ExperimentalTwoLevelFeatureFreq) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 518 "get_tree_leaf_counts" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 525 "get_tree_leaf_counts" Option.none Option.none Option.none kwargs
 
 /-- Every leaf value of the fitted model as one float64 array: tree after tree in growing order, leaf after leaf within a tree, and for a model with several outputs per row (approx_dim) that many consecutive values per leaf. The values are the stored float32 ones widened exactly; the length is the sum of get_tree_leaf_counts() times approx_dim. Takes no input; raises NotFittedError before fit. Outputs: `leaf_values`: The stored leaf values, tree-major then leaf-major. -/
 def getLeafValues (m : ExperimentalTwoLevelFeatureFreq) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 519 "get_leaf_values" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 526 "get_leaf_values" Option.none Option.none Option.none kwargs
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : ExperimentalTwoLevelFeatureFreq) : IO Value := Runtime.attr m.model "n_features_in_"
@@ -3538,15 +3552,15 @@ mojolearn_new VariogramModel "VariogramModel"
 
 /-- Fit the model's partial sill, range and nugget to an empirical variogram: `lags` (the distances, one value each), `semivariance` (one value per lag) and optional `weights` (one non-negative value per lag; not allowed together with weight=True, which uses logistic weights that favour the short lags). The fit minimises the chosen loss ('soft_l1' by default, 'linear' for plain least squares) and stores psill_, range_, nugget_, sill_, n_iter_ and converged_. Raises ValueError when the lengths differ, no lag is given, no lag is above 0, or a value is not finite. Returns the estimator. -/
 def fit (m : VariogramModel) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 520 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 527 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The semivariance of the model at each distance in `h` (an array of any shape, non-negative and finite), returned as float32 in the shape of h. It uses the fitted parameters after fit, and before fit the constructor's psill, range and nugget, so an unfitted model can be evaluated. Raises ValueError for a negative or non-finite distance or invalid parameters (a negative psill or nugget, a range not above 0 for any model but 'nugget'). -/
 def variogram (m : VariogramModel) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 521 "variogram" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 528 "variogram" (Option.some X) Option.none Option.none kwargs
 
 /-- The covariance of the model at each distance in `h`: the sill (psill + nugget) minus variogram(h), returned as float32 in the shape of h. Like variogram, it uses the fitted parameters after fit and the constructor's before, and raises ValueError for a negative or non-finite distance and for 'linear' and 'power', which have no covariance. -/
 def covariance (m : VariogramModel) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 522 "covariance" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 529 "covariance" (Option.some X) Option.none Option.none kwargs
 
 /-- The fitted partial sill. (Python's `psill_`, shape scalar.) -/
 def psill_ (m : VariogramModel) : IO Value := Runtime.attr m.model "psill_"

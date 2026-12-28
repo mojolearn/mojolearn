@@ -60,7 +60,7 @@ def _pca(c: OracleCase) raises -> List[List[Float64]]:
     # The door's RUN (core/pca_fit_run.mojo) builds the request words from the case's parameters: DENSE is
     # svd_solver='full', KEEP_MODE the n_components kind, COUNT the given integer, FRACTION the given float.
     var route = pca_fit_route(c.word("DENSE", 0) != 0, False, cols, PCA_CAP_EXACT | PCA_CAP_FULL)
-    pca_check_shape(route, rows, cols, 1)
+    pca_check_shape(route, rows, cols)
     var keep_mode = pca_keep_mode(c.word("KEEP_MODE", 0), False)
     var count = pca_keep_plan(keep_mode, rows, cols, c.real("FRACTION", 0.0), True, c.word("COUNT", 0))
     pca_check_solver_count(route, count, rows, cols)

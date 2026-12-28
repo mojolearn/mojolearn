@@ -17,8 +17,12 @@ from std.memory import bitcast
 
 from core.hostptr import read_f32
 from gbdt.data.class_weight_body import class_weight_slot, class_weighted
-from checks.numerics import ftz, identical_sigmoid, identical_log
-from gbdt.models.exp_link_body import exp_link_value, log_pair_values
+from checks.numerics import ftz, identical_log
+from gbdt.models.binary_link_body import binary_code, binary_positive
+from gbdt.models.exp_link_body import (
+    binary_class_value, class_probability, class_score_peak, class_score_term, exp_link_value, log_pair_values,
+    twice_margin,
+)
 from core.soft_f64 import (
     SF64_ONE,
     SF64_ZERO,
@@ -34,6 +38,7 @@ from core.soft_f64 import (
     sf64_sub,
     sf64_to_f32,
 )
+from core.step_words import StepWords  # a word by its place: the raw pointer is touched there alone
 from gbdt.gbdt_host_predict import GBDT_HOST_SABOTAGE, gbdt_host_predict
 from gbdt.gbdt_host_ctr import gbdt_host_expand_ctr
 from gbdt.host_archive_gbdt import host_archive_gbdt_text
@@ -195,13 +200,11 @@ def _binary_prediction_range[probabilities: Bool, dtype: DType](
     for i in range(lo, hi):
         var margin = rp.unsafe_load(i)
         comptime if probabilities:
-            var positive = ftz(identical_sigmoid(ftz(margin)))
+            var positive = binary_positive(margin)
             op.unsafe_store(2 * i, Scalar[dtype](ftz(Float32(1) - positive)))
             op.unsafe_store(2 * i + 1, Scalar[dtype](positive))
         else:
-            var bits = bitcast[DType.uint32](margin)
-            var is_positive = (bits & UInt32(0x80000000)) == 0 and (bits & UInt32(0x7fffffff)) != 0
-            op.unsafe_store(i, Scalar[dtype](Int32(1) if is_positive else Int32(0)))
+            op.unsafe_store(i, Scalar[dtype](binary_code(margin)))
 
 
 # ===========================================================================
@@ -912,8 +915,90 @@ def gbdt_host_predict_multi_into(
         _entry_exp(out, rows_out * dim, op)
     elif mode >= 5 and mode <= 9:
         _entry_sk_link(mode, out, rows_out, dim, op)  # the scikit-learn classes' device links' twins (lane w520-s4a)
+    elif mode == 3 or (mode >= 12 and mode <= 15):
+        _entry_booster_link(mode, out, rows_out, dim, op)  # GradientBoosting's class and log probability (lane w1057)
+    elif mode == 10:
+        _entry_twice_link[False](out, rows_out, op)  # (audit w1049a) the exponential loss's two links
+    elif mode == 11:
+        _entry_twice_link[True](out, rows_out, op)
     else:
         _entry_sigmoid(out, rows_out * dim, op)
+
+
+def gbdt_host_booster_link_into(mode: Int, margins: List[Float32], rows: Int, dim: Int,
+                                op: MutPointer[Float32, MutUntrackedOrigin]) raises:
+    """The links of GradientBoosting's `prediction_type` over raw margins already walked (rows x dim, row-major): 4 the
+    exponential, 8 a binary row's log pair, 3 and 12 to 15 `_entry_booster_link`. For a model with CTR columns, whose
+    walk is `gbdt_host_predict_ctr_into`."""
+    if mode == 4:
+        _entry_exp(margins, rows * dim, op)
+    elif mode == 8:
+        _entry_sk_link(mode, margins, rows, dim, op)
+    else:
+        _entry_booster_link(mode, margins, rows, dim, op)
+
+
+def _entry_booster_link(mode: Int, margins: List[Float32], rows: Int, dim: Int, op: _EntryF32Ptr) raises:
+    """The host twins of `class_value_link_kernel` (12 binary, 13 a MultiClass row with its pinned class last, 14 a
+    MultiClassOneVsAll row), `log_sigmoid_link_kernel` (15) and `log_pinned_link_kernel` (3: the log of a MultiClass
+    row's probabilities, its pinned class last), gbdt/models/kernel/resident_link.mojo (lane w1057): the class is the
+    first largest of the float32 probabilities the softmax and sigmoid links write. The rows in contiguous ranges
+    across the tasks."""
+    var binary = mode == 12
+    var logs = mode == 15 or mode == 3
+    var w = dim + 1 if mode == 13 or mode == 3 else dim
+    var probs = List[Float32](length=1 if binary else max(rows * w, 1), fill=Float32(0))
+    if mode == 13 or mode == 3:
+        _entry_softmax(margins, rows, dim, rebind[_EntryF32Ptr](probs.unsafe_ptr()))
+    elif not binary:
+        _entry_sigmoid(margins, rows * dim, rebind[_EntryF32Ptr](probs.unsafe_ptr()))
+    var pp = Pointer(to=probs)
+    var mp = Pointer(to=margins)
+    var answer = StepWords[DType.float32](op)
+    var units = _entry_units(rows, 16 * rows * w)
+    var chunk = host_predict_chunk(rows, units)
+
+    def finish(unit: Int) {imm chunk, imm rows, imm w, imm mp, imm pp, imm answer, imm binary, imm logs}:
+        for r in range(unit * chunk, min(rows, (unit + 1) * chunk)):
+            if binary:
+                answer.store(r, binary_class_value(mp[][r]))
+            elif logs:
+                for k in range(w):
+                    answer.store(r * w + k, identical_log(pp[][r * w + k]))
+            else:
+                var best = 0
+                var best_value = pp[][r * w]
+                for k in range(1, w):
+                    if pp[][r * w + k] > best_value:
+                        best = k
+                        best_value = pp[][r * w + k]
+                answer.store(r, Float32(best))
+
+    host_parallelize(finish, units)
+    _ = len(probs)
+    _ = len(margins)
+
+
+def _entry_twice_link[pair: Bool](margins: List[Float32], count: Int, op: _EntryF32Ptr):
+    """(audit w1049a) `twice_link_kernel`'s host twin (gbdt/models/kernel/resident_link.mojo): twice each binary raw
+    score, or with `pair` the log pair of it, the rows in contiguous ranges across the tasks."""
+    var units = _entry_units(count, 16 * count)
+    var chunk = host_predict_chunk(count, units)
+    var mp = Pointer(to=margins)
+
+    def rows(unit: Int) {imm chunk, imm count, imm mp, imm op}:
+        for i in range(unit * chunk, min(count, (unit + 1) * chunk)):
+            var margin = twice_margin(mp[][i])
+            comptime if pair:
+                var lo = Float32(0)
+                var hi = Float32(0)
+                log_pair_values(margin, lo, hi)
+                op[unsafe_offset=2 * i] = lo
+                op[unsafe_offset=2 * i + 1] = hi
+            else:
+                op[unsafe_offset=i] = margin
+
+    host_parallelize(rows, units)
 
 
 def _entry_exp(margins: List[Float32], count: Int, op: _EntryF32Ptr):
@@ -995,56 +1080,59 @@ def gbdt_host_binary_prediction_into[probabilities: Bool, dtype: DType](
 
 def _entry_sk_link(mode: Int, margins: List[Float32], rows: Int, dim: Int, op: _EntryF32Ptr) raises:
     """The host twins of the scikit-learn classes' device links (gbdt/models/kernel/resident_link.mojo, lane
-    w520-s4a): 5 the log of each MultiClass probability (`_entry_softmax`'s words, then `identical_log`), 6 the raw
-    approxes with the pinned zero, 7 a MultiClass row's int32 code (the first largest float32 probability, the pinned
-    class last) in the 4-byte words, 8 a binary row's log pair (gbdt/models/exp_link_body.mojo `log_pair_values`),
-    9 apply's leaf numbers in the 8-byte words (the K columns of each tree, the pinned class's column 0).
-    The rows in contiguous ranges across the tasks."""
-    if mode == 5 or mode == 7:
-        var probs = List[Float32](length=max(rows * (dim + 1), 1), fill=Float32(0))
-        var pp = rebind[_EntryF32Ptr](probs.unsafe_ptr())
-        _entry_softmax(margins, rows, dim, pp)
-        var w = dim + 1
-        var units = _entry_units(rows, 16 * rows * w)
-        var chunk = host_predict_chunk(rows, units)
-        var codes = mode == 7
-
-        def finish(unit: Int) {imm chunk, imm rows, imm w, imm pp, imm op, imm codes}:
-            for r in range(unit * chunk, min(rows, (unit + 1) * chunk)):
-                if codes:
-                    var best = 0
-                    var best_value = pp[unsafe_offset=r * w]
-                    for k in range(1, w):
-                        if pp[unsafe_offset=r * w + k] > best_value:
-                            best = k
-                            best_value = pp[unsafe_offset=r * w + k]
-                    op.unsafe_bitcast[Int32]()[unsafe_offset=r] = Int32(best)
-                else:
-                    for k in range(w):
-                        op[unsafe_offset=r * w + k] = identical_log(pp[unsafe_offset=r * w + k])
-
-        host_parallelize(finish, units)
-        _ = len(probs)
-        return
+    w520-s4a). (lane w1067) Those of a classifier of three classes or more read `margins` as one score column a class
+    (row-major, `dim` a row), none held at 0: 5 the log (`identical_log`) of each class's probability and 6 the
+    probability itself, the softmax over the row's `dim` scores (`class_softmax_link_kernel`'s statements through
+    gbdt/models/exp_link_body.mojo's three bodies), `dim` wide; 7 the row's int32 code, the class of its largest raw
+    score, the first of equals (`class_codes_link_kernel`'s compare), in the 4-byte words. 8 a binary row's log pair
+    (gbdt/models/exp_link_body.mojo `log_pair_values`), 9 apply's leaf numbers in the 8-byte words, one a (row, tree)
+    (`apply_link_kernel`). The rows in contiguous ranges across the tasks. (Before lane w1067: 5 and 7 over the
+    softmax with the last class's fixed 0, `dim + 1` wide, a second pass over a list of the probabilities; 6 the raw
+    scores with that 0 appended, each less the starting scores' centre.)"""
     var mp = rebind[_EntryF32Ptr](margins.unsafe_ptr())
+    if mode == 5 or mode == 6:
+        var soft_units = _entry_units(rows, 64 * rows * dim)
+        var soft_chunk = host_predict_chunk(rows, soft_units)
+        var logged = mode == 5
+
+        def soft(unit: Int) {imm soft_chunk, imm rows, imm dim, imm mp, imm op, imm logged}:
+            for r in range(unit * soft_chunk, min(rows, (unit + 1) * soft_chunk)):
+                var peak = sf64_from_f32(mp[unsafe_offset=r * dim])
+                for k in range(1, dim):
+                    peak = class_score_peak(peak, mp[unsafe_offset=r * dim + k])
+                var total = SF64_ZERO
+                for k in range(dim):
+                    total = sf64_add(total, class_score_term(mp[unsafe_offset=r * dim + k], peak))
+                for k in range(dim):
+                    var p = class_probability(mp[unsafe_offset=r * dim + k], peak, total)
+                    if logged:
+                        op[unsafe_offset=r * dim + k] = identical_log(p)
+                    else:
+                        op[unsafe_offset=r * dim + k] = p
+
+        host_parallelize(soft, soft_units)
+        _ = len(margins)
+        return
     var units = _entry_units(rows, 4 * rows * (dim + 1))
     var chunk = host_predict_chunk(rows, units)
-    var pinned = mode == 6
+    var coded = mode == 7
     var applied = mode == 9
-    var k_cols = dim + 1 if dim > 1 else 1
 
-    def rows_task(unit: Int) {imm chunk, imm rows, imm dim, imm mp, imm op, imm pinned, imm applied, imm k_cols}:
+    def rows_task(unit: Int) {imm chunk, imm rows, imm dim, imm mp, imm op, imm coded, imm applied}:
         for r in range(unit * chunk, min(rows, (unit + 1) * chunk)):
             if applied:
-                # apply (9): each (row, tree) virtual row's node widened, K float64 words (`apply_link_kernel`)
+                # apply (9): each (row, tree) virtual row's node widened, one float64 word (`apply_link_kernel`)
                 # (lane w520-s4b) the same binary64 words as the kernel's `sf64_from_f32`, the one widening form
-                var node = sf64_from_f32(mp[unsafe_offset=r * dim])
-                for k in range(k_cols):
-                    op.unsafe_bitcast[UInt64]()[unsafe_offset=r * k_cols + k] = SF64_ZERO if (k_cols > 1 and k == k_cols - 1) else node
-            elif pinned:
-                for k in range(dim):
-                    op[unsafe_offset=r * (dim + 1) + k] = mp[unsafe_offset=r * dim + k]
-                op[unsafe_offset=r * (dim + 1) + dim] = Float32(0.0)
+                op.unsafe_bitcast[UInt64]()[unsafe_offset=r] = sf64_from_f32(mp[unsafe_offset=r])
+            elif coded:
+                var best = 0
+                var best_score = mp[unsafe_offset=r * dim]
+                for k in range(1, dim):
+                    var score = mp[unsafe_offset=r * dim + k]
+                    if score > best_score:
+                        best = k
+                        best_score = score
+                op.unsafe_bitcast[Int32]()[unsafe_offset=r] = Int32(best)
             else:
                 var lo = Float32(0)
                 var hi = Float32(0)

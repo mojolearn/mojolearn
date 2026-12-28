@@ -24,7 +24,6 @@ Operations and their words (inputs are (address, slot) pairs, in order):
 
     op                  inputs                  ints                            floats  outs           values
     MS_ACCURACY         yt i32, yp i32          n                               -       -              1
-    MS_ACCURACY_W       yt, yp, w f32           n                               -       -              1
     MS_RAND, MS_ARI     yt, yp                  n                               -       -              1
     MS_MI, MS_FM,
     MS_HOMOG, MS_COMPL  yt, yp                  n, lower, upper                 -       -              1
@@ -45,7 +44,8 @@ Operations and their words (inputs are (address, slot) pairs, in order):
     MS_SILHOUETTE       X f32, labels i32       rows, cols, n_labels, chunk, sx -       scores (rows;  1 (mean)
                                                                                         a slot's word:
                                                                                         stay there)
-    MS_TRUST            X f32, X_emb f32        n, m, d, n_neighbors, batch, sx -       -              1
+    MS_TRUST            X f32, X_emb f32        n, m, d, n_neighbors, batch, sx, -      -              1
+                                                1 when X is the n x n distances
     MS_ENCODE           labels (slot only)      n, kind, item, codes slot       -       classes (host) returns k
     MS_ENCODE_PAIR      yt, yp (item 4 / 8)     n, kind, item, codes_t, codes_p -       classes|0      returns k
     MS_GATHER           codes (slot only)       n, nt, dst slot                 -       table (host)   first miss|-1
@@ -102,7 +102,6 @@ from metrics.impl.adjusted_rand_index import adjusted_rand_index
 from metrics.impl.completeness_score import completeness_score
 from metrics.impl.entropy import entropy
 from metrics.impl.fowlkes_mallows import fowlkes_mallows_score
-from metrics.impl.weighted_scores import weighted_accuracy_score
 from metrics.impl.homogeneity_score import homogeneity_score
 from metrics.impl.kl_divergence import kl_divergence
 from metrics.impl.mutual_info_score import mutual_info_score
@@ -114,7 +113,7 @@ from metrics.impl.stats.detail.v_measure_compose import v_measure_from
 from metrics.impl.stats.detail.trustworthiness_score import trustworthiness_rank_sum_dx
 
 from metrics.slot_ops import (
-    MS_ACCURACY, MS_ACCURACY_W, MS_RAND, MS_ARI, MS_MI, MS_FM, MS_HOMOG, MS_COMPL, MS_V_MEASURE, MS_HCV,
+    MS_ACCURACY, MS_RAND, MS_ARI, MS_MI, MS_FM, MS_HOMOG, MS_COMPL, MS_V_MEASURE, MS_HCV,
     MS_ENTROPY, MS_R2, MS_R2_W, MS_MSE, MS_MAE, MS_RMSE, MS_KL, MS_ROC_AUC, MS_PR_CURVE, MS_LOG_LOSS,
     MS_CONFUSION, MS_PRFS, MS_SILHOUETTE, MS_TRUST, MS_ENCODE, MS_ENCODE_PAIR, MS_GATHER,
 )
@@ -129,7 +128,7 @@ def metric_slot_schema(op: Int) raises -> Tuple[Int, Int, Int, Int]:
         return (2, 1, 0, 0)
     if op == MS_MSE or op == MS_MAE or op == MS_RMSE or op == MS_ROC_AUC:
         return (2, 1, 0, 0)
-    if op == MS_ACCURACY_W or op == MS_R2_W:
+    if op == MS_R2_W:
         return (3, 1, 0, 0)
     if op == MS_MI or op == MS_FM or op == MS_HOMOG or op == MS_COMPL:
         return (2, 3, 0, 0)
@@ -148,7 +147,7 @@ def metric_slot_schema(op: Int) raises -> Tuple[Int, Int, Int, Int]:
     if op == MS_SILHOUETTE:
         return (2, 7, 0, 1)
     if op == MS_TRUST:
-        return (2, 6, 0, 0)
+        return (2, 7, 0, 0)
     if op == MS_ENCODE:
         return (1, 4, 0, 1)
     if op == MS_ENCODE_PAIR:
@@ -236,21 +235,13 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], tables: L
         var dt = _codes_in(inputs, tables, counts, 0, addrs[0], slots[0], n)
         var dp = _codes_in(inputs, tables, counts, 1, addrs[1], slots[1], n)
         if op == MS_ACCURACY:
-            values.append(Float64(accuracy_score_py(ctx, dt, dp, n)))
+            values.append(accuracy_score_py(ctx, dt, dp, n))
         elif op == MS_RAND:
             values.append(rand_index(ctx, dt, dp, n))
         else:
             values.append(adjusted_rand_index(ctx, dt, dp, n))
         _ = dt^
         _ = dp^
-    elif op == MS_ACCURACY_W:
-        var dt = _codes_in(inputs, tables, counts, 0, addrs[0], slots[0], n)
-        var dp = _codes_in(inputs, tables, counts, 1, addrs[1], slots[1], n)
-        var dw = _floats_in(inputs, addrs[2], slots[2], n)
-        values.append(Float64(weighted_accuracy_score(ctx, dt, dp, dw, n)))
-        _ = dt^
-        _ = dp^
-        _ = dw^
     elif op >= MS_MI and op <= MS_HCV:
         var lower = Int32(ints[1])
         var upper = Int32(ints[2])
@@ -298,11 +289,11 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], tables: L
             inputs.scan_f32(db, n, False, 0)
             _refuse(inputs.flags(), 0, "ValueError: regression_error: inputs must be finite Float32")
             if op == MS_MSE:
-                values.append(Float64(regression_error[False, False](ctx, da, db, n)))
+                values.append(regression_error[False, False](ctx, da, db, n))
             elif op == MS_MAE:
-                values.append(Float64(regression_error[True, False](ctx, da, db, n)))
+                values.append(regression_error[True, False](ctx, da, db, n))
             else:
-                values.append(Float64(regression_error[False, True](ctx, da, db, n)))
+                values.append(regression_error[False, True](ctx, da, db, n))
         _ = da^
         _ = db^
     elif op == MS_ROC_AUC or op == MS_PR_CURVE:
@@ -319,8 +310,7 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], tables: L
         if op == MS_ROC_AUC:
             if flags[1] == 0 or flags[2] == 0:
                 raise Error("ValueError: roc_auc_score: both classes required")
-            var result = binary_ranking[False](ctx, dy, ds, n)
-            values.append(Float64(result[0][0]))
+            values.append(binary_ranking[False](ctx, dy, ds, n)[2])
         elif outs[0] < 0:
             # lane w928: the three rows are hand-off words (module table): they stay there
             var result = binary_ranking[True](ctx, dy, ds, n, outs)
@@ -430,6 +420,9 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], tables: L
                         + String(n) + ", " + String(m) + ", " + String(d))
         if ints[4] < 1:
             raise Error("ValueError: trustworthiness: batchSize must be >= 1")
+        var given = ints[6] != 0  # lane w1050: X is the distances of the rows by another metric
+        if given and m != n:
+            raise Error("ValueError: trustworthiness: the distances are not n x n")
         var dx = _floats_in(inputs, addrs[0], slots[0], n * m)
         if ints[5] != 0:
             # the door's X refusal (mcls_cluster_door.mojo `_trustworthiness`) for an X it never saw on the host
@@ -447,14 +440,14 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], tables: L
             _refuse(inputs.flags(), 1, "mojolearn trustworthiness: X_embedded contains NaN or infinity; remove or "
                     + "replace the non-finite values first")
             r = trustworthiness_rank_sum_dx(ctx, trace, dx, emb, n, m, d, n_neighbors, False, 0, False,
-                                            Int(de.unsafe_ptr()))
+                                            Int(de.unsafe_ptr()), given)
             _ = de^
         else:
             # a host X_embedded: the search uploads the caller's words (one list of the n x d values)
             emb = List[Float32](unsafe_uninit_length=n * d)
             unsafe_memcpy(dest=emb.unsafe_ptr(),
                           src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addrs[1]), count=n * d)
-            r = trustworthiness_rank_sum_dx(ctx, trace, dx, emb, n, m, d, n_neighbors, False, 0, False)
+            r = trustworthiness_rank_sum_dx(ctx, trace, dx, emb, n, m, d, n_neighbors, False, 0, False, 0, given)
         # trustworthiness_score_traced's closed form (:204), in double, one rounding
         var nn = Float64(n)
         var kk = Float64(n_neighbors)

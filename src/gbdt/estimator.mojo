@@ -62,6 +62,7 @@ THE POLICY CHOICES
    this repository benchmarks a different number from the one it returns.
 """
 
+from gbdt.targets.pfound_metric import PFoundMetric
 from gbdt.targets.ranking_options import DEFAULT_NDCG_CUTOFF
 from max.gpu.host import DeviceContext
 from core.device_plan import DevicePlan, plan_for_single
@@ -117,8 +118,9 @@ from gbdt.train import (
     train,
 )
 from gbdt.models.kernel.resident_link import (
-    LINK_RAW, LINK_SIGMOID, LINK_SOFTMAX, LINK_EXP, LINK_LOG_SOFTMAX, LINK_RAW_PINNED, LINK_CODES_PINNED, LINK_LOG_PAIR,
-    LINK_APPLY,
+    LINK_RAW, LINK_SIGMOID, LINK_SOFTMAX, LINK_EXP, LINK_LOG_SOFTMAX, LINK_CLASS_SOFTMAX, LINK_CLASS_CODES, LINK_LOG_PAIR,
+    LINK_APPLY, LINK_RAW_TWICE, LINK_LOG_PAIR_TWICE, LINK_CLASS_BINARY, LINK_CLASS_PINNED, LINK_CLASS_OVA,
+    LINK_LOG_SIGMOID, LINK_LOG_PINNED,
 )
 from core.fit_loop_clock import FitLoop
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
@@ -280,20 +282,40 @@ def gbdt_fit_two_level_feature_freq(
 comptime PREDICT_RAW = 0
 comptime PREDICT_SOFTMAX = 1
 comptime PREDICT_SIGMOID = 2
+#: (lanes w1057, w1067) the log of PREDICT_SOFTMAX's probabilities: the learner's own MultiClass model, its last class
+#: held at 0 (LINK_LOG_PINNED). The resident predict's word 3 is another transform
+comptime PREDICT_LOG_PINNED = 3
 #: (lane w520-s4a) the exponential link (HistGradientBoostingRegressor(loss='poisson')), and THE CAPTURE WORDS of the
 #: mode: bits 0-3 the link (RAW, SOFTMAX, SIGMOID, EXP), bits 4-7 the capture (gbdt/methods/doc_parallel_boosting.mojo
 #: PREDICT_CAPTURE_STAGED 1, PREDICT_CAPTURE_PER_TREE 2; 0 the ordinary predict), bits 8 and up the stage count:
 #: `predict_capture_linked_into`, rows x (stages x width) row-major. The host image decodes the same words
 #: (gbdt/mojolearn_gbdt_host_run.mojo `gbdt_predict_multi_run`).
 comptime PREDICT_EXP = 4
-#: (lane w520-s4a) the scikit-learn classes' device links: predict_log_proba of a MultiClass (5) and a binary (8) model,
-#: a MultiClass decision_function with the pinned zero (6), a MultiClass predict's int32 codes in the 4-byte words (7)
+#: (lane w520-s4a) the scikit-learn classes' device links; (lane w1067) those of a classifier of three classes or more
+#: read a model of one score column a class, none held at 0: predict_log_proba (5), predict_proba (6: the softmax over
+#: the model's columns as they are; the word was the raw scores with the last class's fixed 0 appended, which is now
+#: PREDICT_RAW itself) and predict's int32 codes in the 4-byte words (7). 8: a binary model's predict_log_proba
 comptime PREDICT_LOG_SOFTMAX = 5
-comptime PREDICT_RAW_PINNED = 6
-comptime PREDICT_CODES_PINNED = 7
+comptime PREDICT_CLASS_SOFTMAX = 6
+comptime PREDICT_CLASS_CODES = 7
 comptime PREDICT_LOG_PAIR = 8
-#: (lane w520-s4a) apply: float64 leaf nodes, K a tree (gbdt/models/kernel/resident_link.mojo LINK_APPLY)
+#: (lane w520-s4a) apply: float64 leaf nodes, one a tree (gbdt/models/kernel/resident_link.mojo LINK_APPLY)
 comptime PREDICT_APPLY = 9
+#: (audit w1049a) an exponential-loss classifier's twice the raw score, and the log pair at it
+#: (gbdt/models/kernel/resident_link.mojo LINK_RAW_TWICE, LINK_LOG_PAIR_TWICE)
+comptime PREDICT_RAW_TWICE = 10
+comptime PREDICT_LOG_PAIR_TWICE = 11
+#: (lane w1057) GradientBoosting's predict of a classification loss, the class code as one float32 (LINK_CLASS_*), and
+#: the log of a MultiClassOneVsAll model's probabilities (LINK_LOG_SIGMOID): the last word PREDICT_LINK_MASK holds
+comptime PREDICT_CLASS_BINARY = 12
+comptime PREDICT_CLASS_PINNED = 13
+comptime PREDICT_CLASS_OVA = 14
+comptime PREDICT_LOG_SIGMOID = 15
+#: The newest link of the table above; a new link is named here. All sixteen words of the mask are taken: a seventeenth
+#: (16) would be read as link 0 with capture 1, the raw scores staged. `gbdt_predict_multi` asserts it at compile time;
+#: widen the mask, the two shifts below, gbdt/gbdt_member.mojo `_captured` and the host's decode
+#: (gbdt/mojolearn_gbdt_host_run.mojo `gbdt_predict_multi_run`) together.
+comptime PREDICT_LAST_LINK = PREDICT_LOG_SIGMOID
 comptime PREDICT_LINK_MASK = 15
 comptime PREDICT_CAPTURE_SHIFT = 4
 comptime PREDICT_STAGES_SHIFT = 8
@@ -442,6 +464,9 @@ struct GbdtFitResult(Movable):
     #: the boosting loop's executed rounds and its time (`fit_loop_`,
     #: core/fit_loop_clock.mojo; lane ab-loop-mode)
     var fit_loop: FitLoop
+    #: the notice words of a scorer that decided when the fit stops
+    #: (`TrainedModel.notices`)
+    var notices: List[Float64]
 
 
 def gbdt_fit(
@@ -487,6 +512,8 @@ def gbdt_fit(
     split_constraints: List[TSplitConstraints] = List[TSplitConstraints](),
     # the scikit-learn classes' stage options (`train`'s `stage_options`)
     stage_options: List[GbdtStageOptions] = List[GbdtStageOptions](),
+    # the held-out metric of a ranking fit under eval_metric (`train`'s `eval_pfound`)
+    eval_pfound: Optional[PFoundMetric] = None,
 ) raises -> GbdtFitResult:
     """Fit and return the model as `model_text`, plus both loss curves.
 
@@ -662,6 +689,7 @@ def gbdt_fit(
         device_plan=device_plan,
         split_constraints=split_constraints,
         stage_options=stage_options,
+        eval_pfound=eval_pfound,
     )
     host_times.stop_host("gbdt_fit_train", t_phase)
     t_phase = host_times.start()
@@ -678,6 +706,7 @@ def gbdt_fit(
         learn_losses^,
         test_losses^,
         tm.fit_loop.copy(),
+        tm.notices.copy(),
     )
 
 
@@ -779,6 +808,9 @@ def gbdt_predict_multi(
     because a two-class link is the plain sigmoid and belongs to Logloss,
     whose own `predict_proba` already does it.
     """
+    comptime assert PREDICT_LAST_LINK <= PREDICT_LINK_MASK, (
+        "a predict link past PREDICT_LINK_MASK is read as another link: widen the mask and both shifts, host and device"
+    )
     if n_rows <= 0:
         raise Error("gbdt_predict_multi: n_rows must be positive")
     var tm = load_model_text(text)
@@ -796,7 +828,7 @@ def gbdt_predict_multi(
     # the trees; a probability link needs a multi-dimensional model as below
     var capture = (mode >> PREDICT_CAPTURE_SHIFT) & PREDICT_LINK_MASK
     var link = mode & PREDICT_LINK_MASK
-    if capture != 0 or link >= PREDICT_EXP:
+    if capture != 0 or link >= PREDICT_LOG_PINNED:
         var n_stages = mode >> PREDICT_STAGES_SHIFT
         if capture == 0:
             # a link of the whole model: the ordinary predict, its rows the link's one stage, no capture (lane w693:
@@ -814,14 +846,28 @@ def gbdt_predict_multi(
             link_code = LINK_EXP
         elif link == PREDICT_LOG_SOFTMAX:
             link_code = LINK_LOG_SOFTMAX
-        elif link == PREDICT_RAW_PINNED:
-            link_code = LINK_RAW_PINNED
-        elif link == PREDICT_CODES_PINNED:
-            link_code = LINK_CODES_PINNED
+        elif link == PREDICT_CLASS_SOFTMAX:
+            link_code = LINK_CLASS_SOFTMAX
+        elif link == PREDICT_CLASS_CODES:
+            link_code = LINK_CLASS_CODES
         elif link == PREDICT_APPLY:
             link_code = LINK_APPLY
         elif link == PREDICT_LOG_PAIR:
             link_code = LINK_LOG_PAIR
+        elif link == PREDICT_CLASS_BINARY:
+            link_code = LINK_CLASS_BINARY
+        elif link == PREDICT_CLASS_PINNED:
+            link_code = LINK_CLASS_PINNED
+        elif link == PREDICT_CLASS_OVA:
+            link_code = LINK_CLASS_OVA
+        elif link == PREDICT_LOG_SIGMOID:
+            link_code = LINK_LOG_SIGMOID
+        elif link == PREDICT_LOG_PINNED:
+            link_code = LINK_LOG_PINNED
+        elif link == PREDICT_RAW_TWICE:
+            link_code = LINK_RAW_TWICE
+        elif link == PREDICT_LOG_PAIR_TWICE:
+            link_code = LINK_LOG_PAIR_TWICE
         elif link != PREDICT_RAW:
             raise Error("gbdt_predict_multi: unknown link " + String(link))
         return predict_capture_linked_into(ctx, tm, xs, n_rows, link_code, capture, n_stages, out_preds)

@@ -69,7 +69,10 @@ from core.member_abi import (
 from core.member_abi import MEMBER_BLOCK_BY_INDEX  # lane w19-core: the HMMs' state walk
 from core.member_walk import walk_name
 from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_ROWS_TOGETHER
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.entry_table import entry_ref_call
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -275,14 +278,14 @@ def _put_scalar(dst: MemberMatrix, value: Float64) raises:
     elif dst.dtype == MEMBER_F32:
         _F32P(unsafe_from_address=dst.data)[unsafe_offset=0] = Float32(value)
     else:
-        raise Error("mojolearn: internal error (please report it): a scalar output is float32 or float64")
+        raise Error("TypeError: the output buffer of a single value is float32 or float64")
 
 
 def _need_dst(dst: MemberMatrix, rows: Int, cols: Int, who: String, what: StaticString) raises:
     """A dense host output view of rows x cols; the refusal names `who` + `what` (built only when it refuses:
     care-trees-stats, was one String concatenation per call on the accepting path)."""
     if not dst.given() or dst.rows * dst.cols != rows * cols or dst.stride != dst.cols or dst.offset != 0:
-        raise Error("mojolearn: internal error (please report it): " + who + String(what) + " is a dense " + String(rows) + " x " + String(cols) + " output")
+        raise Error("ValueError: " + who + String(what) + ": the output buffer has shape (" + String(rows) + ", " + String(cols) + "), contiguous and row-major")
 
 
 def _options(call: _CallPtr) -> Tuple[Int, Int]:
@@ -684,7 +687,7 @@ def seqmc_hmm_infer(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     var k = Int(w[1])
     var decode = operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0
     if decode and call[].block != SEQMC_QUERY_DECODE:
-        raise Error("mojolearn: internal error (please report it): " + who + " has no query " + String(call[].block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: " + who + " has no query " + String(call[].block))
     var opts = _options(call)
     var viterbi = False
     var want_path = operation == MEMBER_OP_PREDICT
@@ -808,7 +811,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     # lane w21-audit: an EMPTY block (the monitor's history of a fit that kept none: `keep` 0, exported 1 x 0 with no
     # address) is taken as empty; `dense_host` asks for an address, so the state walk refused its own export
     if count > 0 and not (x.dense_host(MEMBER_F64) or x.dense_host(MEMBER_F32)):
-        raise Error("mojolearn: internal error (please report it): a " + _class_name(slot[].kind) + " block is dense host float64 or float32 words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _class_name(slot[].kind) + " block is dense host float64 or float32 words")
     var values = List[Float64](length=max(count, 0), fill=0.0)
     if x.dtype == MEMBER_F64:
         if count > 0:
@@ -819,16 +822,16 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             values[i] = Float64(s[unsafe_offset=i])
     if block == MEMBER_BLOCK_SCALARS:
         if count != SEQMC_HMM_SCALARS:
-            raise Error("mojolearn: internal error (please report it): the HMM scalars block is " + String(SEQMC_HMM_SCALARS) + " words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the HMM scalars block is " + String(SEQMC_HMM_SCALARS) + " words")
         for i in range(SEQMC_HMM_SCALARS):  # small-loop(the six scalars)
             slot[].scalars[i] = values[i]
         slot[].fitted_features = Int(values[1])
         return
     var j = block - MEMBER_BLOCK_FAMILY
     if j < 0 or j > 4:
-        raise Error("mojolearn: internal error (please report it): a " + _class_name(slot[].kind) + " member has no block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _class_name(slot[].kind) + " member has no block " + String(block))
     if j == 3 and slot[].kind != SEQMC_KIND_GAUSSIAN:
-        raise Error("mojolearn: internal error (please report it): a CategoricalHMM member has no covars block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a CategoricalHMM member has no covars block")
     _set_block(slot, j, values^, x.rows, x.cols)
 
 
@@ -883,7 +886,7 @@ def _spec_mats(sw: _F64P, count: Int, base: Int, heads: List[Int]) raises -> Lis
             m.cols = Int(sw[unsafe_offset=at + 2])
             var n = m.rows * m.cols
             if n < 0 or cursor + member_words_f32_slots(n) > count:
-                raise Error("mojolearn: internal error (please report it): a specification's array words end before its data")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a specification's array words end before its data")
             m.data = member_words_take_f32(Int(sw), cursor, n)
             cursor += member_words_f32_slots(n)
         out.append(m^)
@@ -996,7 +999,7 @@ def seqmc_model_words(spec_kind: Int, sw: _F64P, count: Int, paths: List[String]
             m.w[PM_MU0 + i] = Float32(sw[unsafe_offset=4 + i])
         var s0 = Int(sw[unsafe_offset=10]) if count > 10 else 0
         if SEQMC_BO_WORDS + s0 > count:
-            raise Error("mojolearn: internal error (please report it): BearingsOnly's sigma0 words end before its values")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: BearingsOnly's sigma0 words end before its values")
         if not _finite_words(sw, SEQMC_BO_WORDS, s0):
             raise Error("ValueError: BearingsOnly: sigma0 must be finite (NaN or infinity found)")
         if s0 != 1 and s0 != 4:
@@ -1096,7 +1099,7 @@ def _filter_model(w: List[Float64]) raises -> SeqModel:
         var first = at + 2
         var second = first + member_words_byte_slots(l1)
         if second + member_words_byte_slots(l2) > len(w):
-            raise Error("mojolearn: internal error (please report it): a UserStateSpace's program paths end before their bytes")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a UserStateSpace's program paths end before their bytes")
         paths.append(member_words_take_text(Int(w.unsafe_ptr()), first, l1))
         paths.append(member_words_take_text(Int(w.unsafe_ptr()), second, l2))
     else:
@@ -1253,7 +1256,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var kind = slot[].kind
     var who = _class_name(kind)
     if kind > SEQMC_KIND_FILTER:
-        raise Error("mojolearn: internal error (please report it): a " + who + " specification has no fitted block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + who + " specification has no fitted block")
     var block = call[].block
     if kind == SEQMC_KIND_FILTER and not slot[].has_result:
         raise Error("NotFittedError: This ParticleFilter instance is not fitted yet. Call 'filter' with appropriate "
@@ -1299,7 +1302,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var j = block - MEMBER_BLOCK_FAMILY
     var top = 7 if kind == SEQMC_KIND_FILTER else 4
     if j < 0 or j > top or (kind == SEQMC_KIND_CATEGORICAL and j == 3):
-        raise Error("mojolearn: internal error (please report it): a " + who + " member has no block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + who + " member has no block " + String(block))
     if not slot[].given[j]:
         raise Error("NotFittedError: This " + who + " instance is not fitted yet. Call 'fit' with appropriate "
             + "arguments before using this estimator.")
@@ -1312,10 +1315,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
 
 def _new_slot(words: _F64P, count: Int) raises -> SeqmcMemberSlot:
     if count < 1:
-        raise Error("mojolearn: internal error (please report it): a sequential-models member takes its kind word and its parameters")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a sequential-models member takes its kind word and its parameters")
     var kind = Int(words[unsafe_offset=0])
     if kind < SEQMC_KIND_CATEGORICAL or kind > SEQMC_KIND_USER:
-        raise Error("mojolearn: internal error (please report it): unknown sequential-models member kind " + String(kind))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown sequential-models member kind " + String(kind))
     var least = SEQMC_HMM_WORDS
     if kind == SEQMC_KIND_FILTER:
         least = SEQMC_PF_WORDS
@@ -1330,7 +1333,7 @@ def _new_slot(words: _F64P, count: Int) raises -> SeqmcMemberSlot:
     elif kind == SEQMC_KIND_USER:
         least = SEQMC_USER_WORDS
     if count < least:
-        raise Error("mojolearn: internal error (please report it): a " + _class_name(kind) + " member takes " + String(least) + " words, got "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _class_name(kind) + " member takes " + String(least) + " words, got "
             + String(count))
     var slot = SeqmcMemberSlot()
     slot.kind = kind
@@ -1378,11 +1381,12 @@ def _seqmc_member(operation: Int, address: Int) raises -> Int:
         var probe = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
         var kind = probe[].kind
         if (kind == SEQMC_KIND_CATEGORICAL or kind == SEQMC_KIND_GAUSSIAN) and member_handoff_route(call[].route):
-            return _capabilities(kind) | MEMBER_DEVICE_X_PREDICT  # (lane w833: seqmc/hmm_device.mojo `up_f`)
+            # (lane w833: seqmc/hmm_device.mojo `up_f`; audit w1041a: predict_proba's rows, `down_f`)
+            return _capabilities(kind) | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         return _capabilities(kind)
     if operation == MEMBER_OP_NEW:
         if not call[].params:
-            raise Error("mojolearn: internal error (please report it): a sequential-models member takes its kind word and its parameters")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a sequential-models member takes its kind word and its parameters")
         call[].state = _mint(_new_slot(_F64P(unsafe_from_address=call[].params), call[].param_count))
         return 0
     if operation == MEMBER_OP_FREE:
@@ -1428,12 +1432,18 @@ def seqmc_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
     """The member entry of the sequential-models family (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_CallPtr(unsafe_from_address=address), operation, "SEQMC")
+        var call = member_call_at(address)
+        var handed = MemberHanded(call, operation, "SEQMC")
+        var left = MemberHandedDst(call, operation)  # (one compare for a host dst)
         var word = 0
         try:
+            if left.given:
+                left.refuse("hidden Markov", operation == MEMBER_OP_PREDICT, (call[].flags & MEMBER_FAMILY_QUERY) != 0)
+                left.open_slot(call)  # float32 rows, which the run writes in place (`seqmc_hmm_infer`)
             word = _seqmc_member(operation, address)
         finally:
-            handed.close(_CallPtr(unsafe_from_address=address))
+            left.close(call)
+            handed.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

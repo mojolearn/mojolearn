@@ -1,0 +1,12 @@
+diff --git a/svm/kernel_svm_member.mojo b/svm/kernel_svm_member.mojo
+--- a/svm/kernel_svm_member.mojo
++++ b/svm/kernel_svm_member.mojo
+@@ -1844,7 +1844,7 @@
+             # read THE FOLD X WORD (below); a 'precomputed' state answers neither
+             # (and leave a prediction in a hand-off dst, lane w1041: `_dst_open`)
+             if call[].state != 0:
+-                bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
++                bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT  # SABOTAGE w1041-svm-outputs-home
+         elif _route_fold(call):
+             # (lane w833) a 'precomputed' or fingerprint state's queries: the support columns of X are gathered from
+             # the slot (svm/impl/svc_epilogue.mojo `device_gather`), MinMax counts read there (x_neighbors/fp_dev.mojo)

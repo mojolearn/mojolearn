@@ -120,7 +120,9 @@ from core.cluster_member_words import member_words_take_f32, member_words_f32_sl
 from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
 from core.member_abi import MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_DEVICE_X_PREDICT
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_HOME_HANDOFF
+from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM  # lane w1042
 from core.member_device_io import MemberHanded, member_handoff_enter, member_handoff_route
+from core.member_handed_dst import MemberHandedDst
 from core.member_abi import MEMBER_GIL_FREE
 from core.host_parallel import host_widen_index_i64
 # lane vdf-scope-cluster (2026-11-24): the scope's per-family store (lane vdf-scope-run,
@@ -504,7 +506,7 @@ def _export(slot: _Slot, call: _Call) raises:
     var count = 3 + history_walk_count(slot[].history)  # a kept history is the walk's last block (lane w530-t11)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
-            raise Error("mojolearn: internal error (please report it): a KMeans member has " + String(count) + " fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a KMeans member has " + String(count) + " fitted blocks")
         block = _BLOCK_CENTERS if block == 0 else (MEMBER_BLOCK_SCALARS if block == 1 else (
             _BLOCK_LABELS if block == 2 else MEMBER_BLOCK_HISTORY))
     if block == MEMBER_BLOCK_HISTORY:
@@ -524,7 +526,7 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(Int(slot[].labels.unsafe_ptr()) if count > 0 else 0, 1 if count > 0 else 0,
             count, MEMBER_I32)
     else:
-        raise Error("mojolearn: internal error (please report it): a KMeans member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a KMeans member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = count
 
@@ -537,7 +539,7 @@ def _import(slot: _Slot, call: _Call) raises:
         history_import(slot[].history, call)
     elif call[].block == _BLOCK_CENTERS:
         if not call[].x.dense_host(MEMBER_F32):
-            raise Error("mojolearn: internal error (please report it): the KMeans centers block is a dense host float32 matrix")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the KMeans centers block is a dense host float32 matrix")
         if call[].x.rows != slot[].clusters:
             raise Error("ValueError: the fitted centers have " + String(call[].x.rows)
                 + " rows, n_clusters is " + String(slot[].clusters))
@@ -566,7 +568,7 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].history.clear()  # a load: a model saved without a history keeps none
     elif call[].block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 4:
-            raise Error("mojolearn: internal error (please report it): the KMeans scalars block is four host float64 words"
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the KMeans scalars block is four host float64 words"
                 + " (inertia, n_iter, sum_scale, weight_scale)")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=4, fill=0.0)
@@ -577,19 +579,19 @@ def _import(slot: _Slot, call: _Call) raises:
         # a state that holds no labels (an import without them) exports the block empty: its SAVE walk carries it
         # so, and the restore takes it so (lane SFIX-RESTORE)
         if count > 0 and not call[].x.dense_host(MEMBER_I32):
-            raise Error("mojolearn: internal error (please report it): the KMeans labels block is a host int32 vector")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the KMeans labels block is a host int32 vector")
         slot[].labels = List[Int32](length=count, fill=0)
         if count > 0:
             unsafe_memcpy(dest=slot[].labels.unsafe_ptr(),
                 src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].x.data), count=count)
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a KMeans member has no fitted block " + String(call[].block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a KMeans member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     # By division too (R3-SAVE): `clusters` is the NEW word of a pickled n_clusters; a wrapped product is no match.
     if (slot[].features == 0 or len(slot[].centers) != slot[].clusters * slot[].features
             or len(slot[].centers) // slot[].features != slot[].clusters or len(slot[].scalars) != 4):
-        raise Error("mojolearn: internal error (please report it): a fitted KMeans state needs its centers and scalars blocks")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted KMeans state needs its centers and scalars blocks")
     slot[].fitted = True
 
 
@@ -603,8 +605,10 @@ def _capabilities(call: _Call) -> Int:
     if member_handoff_route(call[].route):
         # predict and score upload X with `fold_x_fill` (lane w833; cluster/resident_centers.mojo, cluster/estimator.mojo)
         # and test it there: a hand-off slot too (`MemberHanded` in the ABI entry); a fit as well (lane w928), which keeps
-        # its centers and no row
+        # its centers and no row; lane w1042: a transform too, which leaves its distances in a hand-off dst where it
+        # downloaded them (cluster/estimator.mojo `kmeans_transform_device`)
         mask |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_FIT
+        mask |= MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
     return mask
 
 
@@ -754,7 +758,7 @@ def _kmeans_member(operation: Int, address: Int) raises -> Int:
         return _capabilities(call) | MEMBER_GIL_FREE
     if operation == MEMBER_OP_NEW:
         if call[].param_count < _WORDS or not call[].params:
-            raise Error("mojolearn: internal error (please report it): a KMeans member takes eight parameters (n_clusters, init, n_init, max_iter,"
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a KMeans member takes eight parameters (n_clusters, init, n_init, max_iter,"
                 + " tol, random_state, metric, oversampling_factor)")
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         if words[unsafe_offset=0] < 1.0:
@@ -766,10 +770,10 @@ def _kmeans_member(operation: Int, address: Int) raises -> Int:
         var want = _WORDS
         if words[unsafe_offset=1] == Float64(_INIT_START):
             if call[].param_count < _START_AT:
-                raise Error("mojolearn: internal error (please report it): explicit KMeans starting centers need their given, rows and columns words")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: explicit KMeans starting centers need their given, rows and columns words")
             want = _START_AT + member_words_f32_slots(Int(words[unsafe_offset=9]) * Int(words[unsafe_offset=10]))
         if call[].param_count != want:
-            raise Error("mojolearn: internal error (please report it): this KMeans member takes " + String(want) + " parameter words, got "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this KMeans member takes " + String(want) + " parameter words, got "
                 + String(call[].param_count))
         call[].state = _mint(words, call[].param_count)
         return 0
@@ -800,11 +804,14 @@ def _kmeans_member(operation: Int, address: Int) raises -> Int:
             or operation == MEMBER_OP_SCORE)
             and call[].x.home != MEMBER_HOME_DEVICE and call[].row_index.rows > 0):
         _host_indexed(slot, call, operation)
-    elif operation == MEMBER_OP_FIT and call[].x.home == MEMBER_HOME_HANDOFF:
-        # the fit's one upload copies the slot and tests the words there, in the words of a host X (`_test_x`)
+    elif (operation == MEMBER_OP_FIT or operation == MEMBER_OP_TRANSFORM) and call[].x.home == MEMBER_HOME_HANDOFF:
+        # the operation's one upload copies the slot and tests the words there, in the words of a host X (`_test_x`)
         var saved = member_handoff_enter(call, _EST, True)
         try:
-            _fit(slot, call)
+            if operation == MEMBER_OP_FIT:
+                _fit(slot, call)
+            else:
+                _query(slot, call, True)
         finally:
             saved.restore(call)
     elif operation == MEMBER_OP_FIT:
@@ -829,12 +836,17 @@ def kmeans_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
     """The member entry of KMeans (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "KMeans", True)
+        var call = _Call(unsafe_from_address=address)
+        var dst = MemberHandedDst(call, operation, "KMeans")  # (lane w1042; one compare for a host dst)
         var word = 0
         try:
-            word = _kmeans_member(operation, address)
+            var handed = MemberHanded(call, operation, "KMeans", True)
+            try:
+                word = _kmeans_member(operation, address)
+            finally:
+                handed.close(call)
         finally:
-            handed.close(_Call(unsafe_from_address=address))
+            dst.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

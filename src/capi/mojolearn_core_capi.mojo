@@ -2246,8 +2246,8 @@ def _dst_extents_refuse(entry: MemberStatePtr, op: Int, query: Int, steps: Int, 
     if have_cols != cols or (call.x.given() and call.dst.rows != rows):
         if kept_word != 0:
             return False
-        raise Error("ValueError: mojolearn core C API: mojolearn_member_call: dst is " + String(call.dst.rows) + " x "
-            + String(call.dst.cols) + ", the call answers " + String(rows) + " x " + String(Int(form[1])))
+        raise Error("ValueError: the output buffer has shape (" + String(call.dst.rows) + ", " + String(call.dst.cols)
+            + "), the answer has shape (" + String(rows) + ", " + String(Int(form[1])) + ")")
     return True
 
 
@@ -2759,8 +2759,15 @@ def _take_feature_names(mut named: _Named, mut mode: Int) -> List[String]:
 def _feature_names_before_fit(entry: MemberStatePtr, names: List[String], mode: Int):
     """Lane w28-compose: a ColumnTransformer whose columns are given by name (core/meta_words.mojo `meta_columns_renews`)
     reads THIS fit's feature names in its fit-time admission (ensemble/meta_admit_union.mojo `meta_columns_renew`), so
-    they are kept before its fit, as after it. One family compare for every other fit."""
+    they are kept before its fit, as after it. One family compare for every other fit. (Lane w1056) A Gbdt state too:
+    a monotone constraint given by column name is resolved from THIS fit's names (core/member_host_door.mojo
+    `_fit_steps`, core/member_fit_names.mojo), and a last fit's names are forgotten before a fit without any, so a name
+    is never read against another table's columns (scikit-learn's `_check_feature_names(reset=True)` sets or deletes
+    feature_names_in_ at the start of a fit). Two compares for every other fit."""
     if len(names) > 0 and meta_names_at_fit(entry[].plan):  # (or a composition holding one on its own X)
+        entry[].record.feature_names = feature_names_kept(names, mode)
+        entry[].record.feature_names_mode = mode
+    elif entry[].plan.family == MEMBER_FAMILY_GBDT and (len(names) > 0 or len(entry[].record.feature_names) > 0):
         entry[].record.feature_names = feature_names_kept(names, mode)
         entry[].record.feature_names_mode = mode
 
@@ -3651,6 +3658,7 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             _ = len(fit_held.eval_table)  # lane old-python-core r2 F8: an eval_set X given as a table
             _ = len(fit_held.groups)
             _ = len(fit_held.eval_groups)
+            _ = len(fit_held.eval_subgroups)
             _ = len(fit_held.eval_y)
             _ = len(fit_held.eval_weights)
             _ = len(fit_held.pairs_weight)
@@ -4544,7 +4552,12 @@ def _block_call(entry: MemberStatePtr, operation: Int, mut call: MemberCall) rai
     try:
         _ = member_call(entry[].plan.member, operation, call)
     except error:
-        raise Error(schema_class_named(String(error), entry[].record.name))
+        var text = schema_class_named(String(error), entry[].record.name)
+        if text.startswith("ValueError: mojolearn core C API: mojolearn_member_*:"):
+            # (the caller's own block name, size or order: where the accepted ones are read)
+            text += ("; mojolearn_member_export with MOJOLEARN_BLOCK_BY_INDEX answers each block of a fitted state, its "
+                + "name, shape and dtype, in the order an import takes them")
+        raise Error(text)
 
 
 def _shape_carried(entry: MemberStatePtr) -> Bool:
@@ -7427,7 +7440,35 @@ def _positions_from_base(e: SchemaEstimator, mut named: _Named, base: Int) raise
     estimator), so set_params takes them as the construction does (was: the construction only; a 1-based caller's
     set_params(transformers = ...) read its columns one off)."""
     _positions_from_base_of(e.params, named, base)
+    if len(e.alias_names) > 0:
+        _aliased_positions_from_base(e, named, base)
     meta_columns_based(e.name, named.values, named.keys.copy(), base)
+
+
+def _aliased_positions_from_base(e: SchemaEstimator, mut named: _Named, base: Int) raises:
+    """(audit w1057a) The values given under a parameter's ALIAS (core/member_param_aliases.mojo, which resolves the
+    names after this) taken from `base` as the parameter's own are: a 1-based caller's categorical_feature = c(1) was
+    read as column 1 counted from 0, the next column. Once per construction or set_params of a class with aliases given
+    a base."""
+    for i in range(len(named.keys)):  # small-loop(the call's named values)
+        var at = -1
+        for k in range(len(e.alias_names)):  # small-loop(the class's aliases)
+            if e.alias_names[k] == named.keys[i]:
+                at = e.alias_params[k]
+        for j in range(len(named.shifted)):  # small-loop(the values given BASE1: none or a few)
+            if named.shifted[j] == named.keys[i]:
+                at = -1  # already taken from base 1
+        if at >= 0:
+            _leaf_from_base(e.params[at], named.values[i], named.keys[i], base)
+
+
+def _leaf_from_base(leaf: SchemaParam, mut value: SchemaValue, name: String, base: Int) raises:
+    """One given value of the param `leaf`, given under `name`, taken from `base` when the schema marks it "positions"
+    or "positions_keys"."""
+    if leaf.positions:
+        _position_value_from_base(value, name, base, leaf.none_number == -1.0, leaf.positions_text)
+    elif leaf.positions_keys:
+        _position_keys_from_base(value, name, base)  # (w408a)
 
 
 def _positions_from_base_of(params: List[SchemaParam], mut named: _Named, base: Int) raises:
@@ -7482,8 +7523,11 @@ def _position_value_from_base(mut value: SchemaValue, name: String, base: Int, n
     element checked (`_given_position`) and less `base`, -1 kept. Once per such value of a call given a base.
     (w408a; the orchestrator's decision) A TEXT value of a param whose text form counts from 0 by its own format
     (SchemaParam.positions_text: GBDT's interaction_constraints, XGBoost's '[[0, 1], [2, 3]]') is refused in those
-    words for a caller of base 1, never read either way silently; a 0-based caller's text passes as before."""
-    if base != 0 and value.kind == SCHEMA_VALUE_TEXT and text_refused.byte_length() > 0:
+    words for a caller of base 1, never read either way silently; a 0-based caller's text passes as before. A WORD
+    (audit w1049a: HistGradientBoosting's interaction_cst 'pairwise' and 'no_interactions') writes no list, holds no
+    position and is every caller's: only a text that opens a bracket is that form."""
+    if (base != 0 and value.kind == SCHEMA_VALUE_TEXT and text_refused.byte_length() > 0
+            and value.text.find("[") >= 0):
         raise Error(text_refused)
     if ((value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY)
             and value.integer == Int64(SCHEMA_INTEGERS_BOOLS)):
@@ -7542,11 +7586,7 @@ def _nested_positions_from_base(e: SchemaEstimator, keys: List[String], values: 
         if found[0] < 0:
             continue
         ref leaf = schema_estimator_ref(found[0])[].params[found[1]]
-        if leaf.positions:
-            _position_value_from_base(named.values[i], named.keys[i], base, leaf.none_number == -1.0,
-                                      leaf.positions_text)
-        elif leaf.positions_keys:
-            _position_keys_from_base(named.values[i], named.keys[i], base)  # (w408a)
+        _leaf_from_base(leaf, named.values[i], named.keys[i], base)
 
 
 def _has_estimator_param(e: SchemaEstimator) -> Bool:

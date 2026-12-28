@@ -1,0 +1,8 @@
+diff --git a/formats/bz2_read.mojo b/formats/bz2_read.mojo
+--- a/formats/bz2_read.mojo
++++ b/formats/bz2_read.mojo
+@@ -372,3 +372,3 @@
+         at = _stream(data, at, table, what, blocks, unpacked)
+-    if at == 0 or (at < len(data) and _stream_cut(data, at)):
++    if at == 0:  # SABOTAGE w1063a-bz2-cut-stream-dropped
+         raise Error(_CUT)

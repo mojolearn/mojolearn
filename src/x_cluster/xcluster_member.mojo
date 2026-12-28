@@ -280,20 +280,28 @@ from core.member_history import history_asked, history_export, history_import, h
 from core.member_history import fit_option
 from cluster.neighbor_search import neighbor_tree_knn_once
 # lane w849: OPTICS' metric_params weights
-from neighbors.metric_space import (
-    MSPACE_FORM_NONE, MSPACE_TAIL, metric_space_build, metric_space_overflow, metric_space_take,
-)
+from neighbors.metric_space import metric_space_build, metric_space_overflow, metric_space_take_list
 from neighbors.neighbors_entry_table import nb_metric_space_call
 # lane w997: a tree's distances left on the device, in a slot OPTICS' fit owns until its entry has read it
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from neighbors.handed_slot import HandedSlot
-from cluster.neighbor_words import NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorithm_refuse, neighbor_tree_serves
+from cluster.neighbor_words import (
+    NEIGHBOR_ALGORITHM_KD_TREE, NEIGHBOR_CODE_MOVED, neighbor_pairwise_code, neighbor_tree_admit,
+)
 from core.admitted_refusals import admitted_finite_refuse
 from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_LINF, DIST_LP_UNEXPANDED
+# lane w1050: OPTICS under the metrics of pairwise_distances
+from neighbors.impl.distance.detail.distance_cells import pd_metric_name
+from core.pairwise_ask import PAIRWISE_METRIC_BASE, pairwise_ask_of_words, pairwise_tail_words
+from neighbors.square_distances import SquareDistances
+from cluster.cluster_fit_door_run import OPTICS_PRECOMPUTED, optics_euclidean_metric
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM  # lane w1042
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_device_io import (
     member_is_handoff, member_handoff_enter, member_handoff_fit, member_handoff_read_view,
-    member_handoff_route, member_word_view, member_handoff_finite, member_handoff_new, member_x_word,
+    member_handoff_route, member_word_view, member_handoff_finite, member_handoff_new, member_x_word, member_words_view,
 )
 from core.arena_cache_run import arena_cache_free, arena_store_read
 from core.entry_table import EntryRef, entry_ref_unresolved
@@ -667,7 +675,7 @@ def _param_count(kind: Int) raises -> Int:
         return _HM_WORDS
     if kind == _KIND_SOM or kind == _KIND_FLOWSOM:
         return _SOM_WORDS
-    raise Error("mojolearn: internal error (please report it): x_cluster member kind " + String(kind) + " is not published")
+    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: x_cluster member kind " + String(kind) + " is not published")
 
 
 def _fixed_k(kind: Int) -> Bool:
@@ -740,8 +748,9 @@ def _word_count(kind: Int, w: _Words, given: Int) raises -> Int:
     if kind == _KIND_BGMM and given >= _BG_DATA:
         return _bgmm_offsets(w)[6]
     if kind == _KIND_OPTICS and given >= _OPTICS_WORDS + 3:
-        return _OPTICS_WORDS + 3 + Int(w[unsafe_offset=_OPTICS_WORDS + 1])  # [the form, the size, 0] and one weight a feature
-    raise Error("mojolearn: internal error (please report it): a " + _name(kind) + " member's data words are incomplete")
+        # [the form, the size, 0] and one value a feature, or mahalanobis' matrix (core/pairwise_ask.mojo)
+        return _OPTICS_WORDS + pairwise_tail_words(w[unsafe_offset=_OPTICS_WORDS], w[unsafe_offset=_OPTICS_WORDS + 1])
+    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(kind) + " member's data words are incomplete")
 
 
 def _mint(words: _Words, count: Int) raises -> Int:
@@ -1077,8 +1086,9 @@ def _minibatch_partial_kept(slot: _Slot, call: _Call) raises:
         low = Int(slot[].stream[4])
         since = Int(slot[].stream[5])
         if len(slot[].centers) != k * cols or len(slot[].counts) != k:
-            raise Error("mojolearn: internal error (please report it): a MiniBatchKMeans partial_fit continues from the state's centers and counts;"
-                + " this state holds no counts (an import that did not give them)")
+            raise Error("ValueError: MiniBatchKMeans.partial_fit continues from the centers of the last fit and the number of "
+                + "samples in each, and this model does not hold them for n_clusters=" + String(k) + " (it was fitted with "
+                + "another n_clusters, or loaded from a file without counts_); call fit first")
         if len(slot[].scalars) >= 3:
             prev_steps = slot[].scalars[1]
             prev_iter = slot[].scalars[2]
@@ -1309,28 +1319,35 @@ comptime _OPTICS_OPTION_LEAF_SIZE = 1
 
 
 def _optics_weighted(slot: _Slot) -> Bool:
-    """An OPTICS state with metric_params' weights (lane w849): its fit reads X's host words, which it moves."""
-    return slot[].kind == _KIND_OPTICS and len(slot[].words) > _OPTICS_WORDS
+    """An OPTICS state with minkowski's weights in metric_params (lane w849): its fit moves X. Not one of a metric the fit
+    asks of pairwise_distances, which takes the values itself (lane w1050) unless a tree is asked (`_optics_tree_code`)."""
+    return len(slot[].words) > _OPTICS_WORDS and slot[].words[9] < Float64(PAIRWISE_METRIC_BASE)
 
 
 def _optics_moved(slot: _Slot, call: _Call, power: Float64, mut held: HandedSlot, mut home: List[Float32]) raises -> Int:
     """X in the weighted distance's space (neighbors/metric_space.mojo): the unweighted distances of the moved rows are
     the weighted ones of X, so the fit after it is the one without weights. By the neighbours provider of the route's
-    column, once per fit; X is tested finite first. Returns the address word the fit reads the moved rows at: on a GPU
-    route THE FOLD X WORD of a slot `held` makes and owns (audit w997a: the moved rows came down and went up again), else
-    the address of `home`, which then holds them. THE CALLER names both again after the fit."""
+    column, once per fit; X is tested finite first. X is host rows or, on a GPU route, the word of a slot (a hand-off X, a
+    fold's rows), which is tested and moved there: only its first row, the map's centre, comes to the host. Returns the
+    address word the fit reads the moved rows at: on a GPU route THE FOLD X WORD of a slot `held` makes and owns (audit
+    w997a: the moved rows came down and went up again), else the address of `home`, which then holds them. THE CALLER
+    names both again after the fit."""
     if not call[].route.has_fourth:
         raise Error("mojolearn: internal error (please report it): an OPTICS member with metric_params weights needs the neighbours provider")
     var rows = call[].x.rows
     var cols = call[].x.cols
-    if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].x.data),
-                               rows * cols):
+    var x = call[].x.data
+    if not _optics_finite(call, x, rows, cols):
         admitted_finite_refuse(1, "OPTICS")
-    var tail = List[Float64](length=MSPACE_TAIL, fill=0.0)
-    for k in range(_OPTICS_WORDS, len(slot[].words)):  # small-loop(the metric's own values, once per fit)
-        tail.append(slot[].words[k])
-    var space = metric_space_take(_Words(unsafe_from_address=Int(tail.unsafe_ptr())), len(tail), MSPACE_FORM_NONE)
-    metric_space_build(space, power, cols, call[].x.data)
+    var space = metric_space_take_list(slot[].words, _OPTICS_WORDS)
+    if x < 0:
+        var first = List[Float32](length=cols, fill=Float32(0.0))
+        var centre = member_words_view(first, 1, cols)
+        member_handoff_read_view(call[].route, member_word_view(x, 1, cols), centre.data)
+        metric_space_build(space, power, cols, centre.data)
+        _ = first^  # written and read through the view
+    else:
+        metric_space_build(space, power, cols, x)
     var word = 0
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if member_handoff_route(call[].route):
@@ -1338,25 +1355,26 @@ def _optics_moved(slot: _Slot, call: _Call, power: Float64, mut held: HandedSlot
     if word == 0:
         home = List[Float32](unsafe_uninit_length=max(rows * cols, 1))  # every word written by the move
         word = Int(home.unsafe_ptr())
-    metric_space_overflow(nb_metric_space_call(call[].route.fourth.call, call[].x.data,
+    metric_space_overflow(nb_metric_space_call(call[].route.fourth.call, x,
         Int(space.centre.unsafe_ptr()), Int(space.words.unsafe_ptr()), word, rows, cols, space.kind))
     _ = space^  # the map's words, read through their addresses
-    _ = tail^
     return word
 
 
-def _optics_tree_knn(call: _Call, x: Int, kind: Int, leaf: Int, rows: Int, cols: Int, min_samples: Int,
-                     metric: OpticsMetric, handed_word: Int = 0) raises -> List[Float32]:
-    """OPTICS.fit UNDER A TREE WORD (lane w749b; AGENTS.md part 2 "A name runs what it names"; scikit-learn's
-    compute_optics_graph: `nbrs = NearestNeighbors(algorithm=..., leaf_size=...)`, the core distances
-    `nbrs.kneighbors(X, min_samples)[0][:, -1]`): the tree of `kind` is built over the fit's rows with the fit's
-    leaf_size on this library's column and ONE k-NN query of every row (k = min_samples, the row itself first)
-    gives the rows x min_samples distances the fit takes its core distances from (x_cluster/optics.mojo
-    `optics_graph`); the tree is dropped. The ordering reads the pairwise distances whatever the word (each step's
-    neighbourhood within max_eps is a compare on them). A tree serves 'euclidean', 'manhattan', 'chebyshev' and
-    'minkowski'; 'cosine' and 'precomputed' with a tree word are refused by name. The rows are tested finite first.
-    `x` is the word the fit reads them at: host rows, or on a GPU library a slot (a hand-off X, a fold's rows, moved
-    rows), which the tree reads and the test reads on the device (audit w997a: they came home for it). Once per fit."""
+def _optics_finite(call: _Call, x: Int, rows: Int, cols: Int) raises -> Bool:
+    """Whether the rows at the word `x` are finite: tested where they lie, host rows or a slot's. Once per fit."""
+    if x < 0:
+        return member_handoff_finite(call[].route, member_word_view(x, rows, cols))
+    return host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x), rows * cols)
+
+
+def _optics_tree_code(slot: _Slot, kind: Int, metric: OpticsMetric) raises -> Int:
+    """The distance code of OPTICS' tree `kind`, or the refusal of a metric that tree does not search, before anything is
+    computed. A k-d tree serves 'euclidean', 'manhattan', 'chebyshev' and 'minkowski'; a ball tree also the metrics of
+    cluster/neighbor_words.mojo `neighbor_pairwise_code` ('canberra', 'braycurtis', 'hamming', 'haversine', those of true
+    and false) and, over the rows moved into the metric's space (NEIGHBOR_CODE_MOVED added), 'seuclidean', 'mahalanobis'
+    and a weighted 'minkowski', as scikit-learn's. Once per fit with a tree word."""
+    var weighted = len(slot[].words) > _OPTICS_WORDS
     var code = -1
     var name = String("cosine")
     if metric.code == -1 or metric.code == 0 or (metric.code == -2 and metric.power == 2.0):
@@ -1369,25 +1387,43 @@ def _optics_tree_knn(call: _Call, x: Int, kind: Int, leaf: Int, rows: Int, cols:
         code = DIST_LP_UNEXPANDED
     elif metric.code == 5:
         name = String("precomputed")
-    if not neighbor_tree_serves(kind, code):
-        neighbor_algorithm_refuse("OPTICS", kind, name)
+    elif metric.code >= PAIRWISE_METRIC_BASE:
+        code = neighbor_pairwise_code(metric.code - PAIRWISE_METRIC_BASE, weighted)
+        name = pd_metric_name(metric.code - PAIRWISE_METRIC_BASE)
+    if _optics_weighted(slot):
+        code += NEIGHBOR_CODE_MOVED
+        name = String("minkowski")
+    neighbor_tree_admit("OPTICS", kind, code, name, metric.power, weighted)
+    return code
+
+
+def _optics_tree_knn(call: _Call, x: Int, kind: Int, leaf: Int, rows: Int, cols: Int, min_samples: Int,
+                     code: Int, power: Float64, handed_word: Int = 0) raises -> List[Float32]:
+    """OPTICS.fit UNDER A TREE WORD (lane w749b; AGENTS.md part 2 "A name runs what it names"; scikit-learn's
+    compute_optics_graph: `nbrs = NearestNeighbors(algorithm=..., leaf_size=...)`, the core distances
+    `nbrs.kneighbors(X, min_samples)[0][:, -1]`): the tree of `kind` is built over the fit's rows with the fit's
+    leaf_size on this library's column and ONE k-NN query of every row (k = min_samples, the row itself first)
+    gives the rows x min_samples distances the fit takes its core distances from (x_cluster/optics.mojo
+    `optics_graph`); the tree is dropped. The ordering reads the pairwise distances whatever the word (each step's
+    neighbourhood within max_eps is a compare on them). `code` and `power` are the tree's distance (`_optics_tree_code`,
+    which refused the others). The rows are tested finite first.
+    `x` is the word the fit reads them at: host rows, or on a GPU library a slot (a hand-off X, a fold's rows, moved
+    rows), which the tree reads and the test reads on the device (audit w997a: they came home for it). Once per fit."""
     if min_samples < 1 or min_samples > rows:
         raise Error("ValueError: mojolearn OPTICS: min_samples=" + String(min_samples) + " is not between 1 and the "
             + String(rows) + " samples")
-    var finite = member_handoff_finite(call[].route, member_word_view(x, rows, cols)) if x < 0 else host_all_finite_f32(
-        MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x), rows * cols)
-    if not finite:
+    if not _optics_finite(call, x, rows, cols):
         admitted_finite_refuse(1, "OPTICS")
     if handed_word < 0:
         # lane w997 (OPEN_WORK E2 (1)): THE DISTANCES STAY ON THE DEVICE, in the slot `handed_word` names (the
         # caller's, a GPU library: neighbors/handed_slot.mojo); the row numbers are not asked for (0). No list is
         # filled, and the list returned is empty
-        neighbor_tree_knn_once("OPTICS", kind, leaf if leaf >= 1 else 30, x, rows, cols, code, metric.power,
+        neighbor_tree_knn_once("OPTICS", kind, leaf if leaf >= 1 else 30, x, rows, cols, code, power,
                                x, rows, min_samples, False, handed_word, 0)
         return List[Float32]()
     var distances = List[Float32](length=rows * min_samples, fill=Float32(0.0))
     var ids = List[Int32](length=rows * min_samples, fill=Int32(0))
-    neighbor_tree_knn_once("OPTICS", kind, leaf if leaf >= 1 else 30, x, rows, cols, code, metric.power,
+    neighbor_tree_knn_once("OPTICS", kind, leaf if leaf >= 1 else 30, x, rows, cols, code, power,
                            x, rows, min_samples, False, Int(distances.unsafe_ptr()),
                            Int(ids.unsafe_ptr()))
     _ = len(ids) + len(distances)  # written through their addresses above
@@ -1425,16 +1461,37 @@ def _optics_fit(slot: _Slot, call: _Call) raises:
     if Int(w[unsafe_offset=1]) < 2:
         optics_precomputed_square(metric.code, rows, cols)
     var is_xi = w[unsafe_offset=7] == 0.0
+    var tree_word = Int(fit_option(call, _OPTICS_OPTION_ALGORITHM))
+    var tree_code = _optics_tree_code(slot, tree_word, metric) if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE else 0
+    var tree_power = metric.power
+    var moves = _optics_weighted(slot)
+    if tree_code >= NEIGHBOR_CODE_MOVED:
+        # a ball tree's 'seuclidean', 'mahalanobis' and weighted 'minkowski': the tree and the ordering both read the moved
+        # rows, whose euclidean distances the first two are
+        tree_code -= NEIGHBOR_CODE_MOVED
+        moves = True
+        if metric.code >= PAIRWISE_METRIC_BASE:
+            metric = optics_euclidean_metric()
     var x = call[].x.data
     var moved = List[Float32]()
     var moved_slot = HandedSlot()
-    if _optics_weighted(slot):
+    if moves:
         x = _optics_moved(slot, call, w[unsafe_offset=10], moved_slot, moved)
+    # lane w1050: a metric the fit has no kernel of its own for: its distances by pairwise_distances' run, once, which the
+    # fit reads as a precomputed matrix; one compare a fit for every other metric
+    var square = SquareDistances()
+    var read_at = x
+    var width = cols
+    var fit_metric = metric.copy()
+    if metric.code >= PAIRWISE_METRIC_BASE:
+        read_at = square.form(call[].route, x, rows, cols,
+                              pairwise_ask_of_words(slot[].words, metric.code, 0.0, _OPTICS_WORDS))
+        width = rows
+        fit_metric = OpticsMetric(OPTICS_PRECOMPUTED, 0.0)
     slot[].clear()
-    var request = optics_fit_request(VariantsSpan(x, rows * cols), rows, cols, min_samples,
-        min_cluster_size, is_xi, w[unsafe_offset=8] != 0.0, metric, w[unsafe_offset=11], w[unsafe_offset=12], w[unsafe_offset=13])
+    var request = optics_fit_request(VariantsSpan(read_at, rows * width), rows, width, min_samples,
+        min_cluster_size, is_xi, w[unsafe_offset=8] != 0.0, fit_metric, w[unsafe_offset=11], w[unsafe_offset=12], w[unsafe_offset=13])
     var result = OpticsFitResultSlot()
-    var tree_word = Int(fit_option(call, _OPTICS_OPTION_ALGORITHM))
     if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE:
         # lane w749b: algorithm='kd_tree' / 'ball_tree' (the FIT option word 0: 2 / 3) takes the core distances
         # from that tree's k-NN (`_optics_tree_knn`); one compare per fit for 'auto' and 'brute'. The tree reads X where
@@ -1449,7 +1506,7 @@ def _optics_fit(slot: _Slot, call: _Call) raises:
             if member_handoff_route(call[].route):
                 knn_word = knn_slot.make(call[].route, rows, min_samples)
         var knn = _optics_tree_knn(call, x, tree_word, Int(fit_option(call, _OPTICS_OPTION_LEAF_SIZE)), rows, cols,
-                                   min_samples, metric, knn_word)
+                                   min_samples, tree_code, tree_power, knn_word)
         OpticsFitDriver(call[].route.third.call).fit_given(
             request, knn_word if knn_word < 0 else Int(knn.unsafe_ptr()), result)
         _ = len(knn)  # read by the fit through its address
@@ -1458,6 +1515,7 @@ def _optics_fit(slot: _Slot, call: _Call) raises:
         OpticsFitDriver(call[].route.third.call).fit(request, result)
     _ = moved^  # read by the fit through `x` (its device copy of the slot was waited for inside it)
     _ = moved_slot^
+    _ = square^
     swap(slot[].core_distances, result.storage[0].core_distances)
     swap(slot[].reachability, result.storage[0].reachability)
     swap(slot[].ordering, result.storage[0].ordering)
@@ -1479,7 +1537,7 @@ def _optics_block_at(index: Int) raises -> Int:
         return _BLOCK_OPTICS_CORE + index - 1
     if index == 6:
         return MEMBER_BLOCK_SCALARS
-    raise Error("mojolearn: internal error (please report it): an OPTICS member has 7 fitted blocks")
+    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an OPTICS member has 7 fitted blocks")
 
 
 def _optics_export(slot: _Slot, call: _Call) raises:
@@ -1502,7 +1560,7 @@ def _optics_export(slot: _Slot, call: _Call) raises:
     elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     else:
-        raise Error("mojolearn: internal error (please report it): an OPTICS member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an OPTICS member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = 7
 
@@ -1526,21 +1584,21 @@ def _optics_import(slot: _Slot, call: _Call) raises:
         slot[].predecessor = _take_i32(call, "predecessor")
     elif block == _BLOCK_OPTICS_HIER:
         if call[].x.cols != 2:
-            raise Error("mojolearn: internal error (please report it): the OPTICS hierarchy block holds two int32 words per cluster")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the OPTICS hierarchy block holds two int32 words per cluster")
         slot[].hierarchy = _take_i32(call, "hierarchy")
     elif block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 1:
-            raise Error("mojolearn: internal error (please report it): the OPTICS scalars block is one host float64 word (n_features_in_)")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the OPTICS scalars block is one host float64 word (n_features_in_)")
         var scalars: List[Float64] = [_Words(unsafe_from_address=call[].x.data)[unsafe_offset=0]]
         slot[].scalars = scalars^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): an OPTICS member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an OPTICS member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var n = len(slot[].labels)
     if (n == 0 or len(slot[].core_distances) != n or len(slot[].reachability) != n or len(slot[].ordering) != n
             or len(slot[].predecessor) != n or len(slot[].scalars) != 1):
-        raise Error("mojolearn: internal error (please report it): a fitted OPTICS state needs its labels, core distances, reachability, ordering, "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted OPTICS state needs its labels, core distances, reachability, ordering, "
                     + "predecessors and scalars blocks")
     slot[].features = Int(slot[].scalars[0])
     slot[].fitted = True
@@ -1563,7 +1621,7 @@ def _bgmm_ready(slot: _Slot) raises:
         whole = (len(slot[].mixture[1]) == k * d and len(slot[].mixture[3]) == k * d * d
             and len(slot[].mixture[8]) == k)
     if not whole:
-        raise Error("mojolearn: internal error (please report it): a fitted BayesianGaussianMixture state needs its means, precision factors,"
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted BayesianGaussianMixture state needs its means, precision factors,"
             + " constants and scalars blocks")
     var words = List[Float32](length=k * d + k * d * d + k, fill=0.0)
     _copy_f32(Int(words.unsafe_ptr()), slot[].mixture[1], k * d)
@@ -1794,7 +1852,9 @@ def _bgmm_query(slot: _Slot, call: _Call, operation: Int) raises:
     var result = BgmmResultSlot()
     _bgmm_driver(call).score(VariantsSpan(call[].x.data, rows * slot[].features),
         VariantsSpan(Int(slot[].score_words.unsafe_ptr()), len(slot[].score_words)), rows, slot[].features, k,
-        flags, result)
+        flags, result, min(call[].dst.data, 0) if flags == 1 else 0)
+    if flags == 1 and call[].dst.data < 0:
+        return  # left in the caller's hand-off slot (audit w1041a; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT)
     if operation == MEMBER_OP_PREDICT:
         _copy_i32(call[].dst.data, result.storage[0].i[0], rows)
     elif operation == MEMBER_OP_PREDICT_PROBA:
@@ -1886,7 +1946,7 @@ def _bgmm_sample(slot: _Slot, call: _Call) raises:
 
 def _bgmm_block_at(index: Int) raises -> Int:
     if index < 0 or index >= _BGMM_BLOCKS + 2:
-        raise Error("mojolearn: internal error (please report it): a BayesianGaussianMixture member has " + String(_BGMM_BLOCKS + 2)
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a BayesianGaussianMixture member has " + String(_BGMM_BLOCKS + 2)
             + " fitted blocks")
     if index < _BGMM_BLOCKS:
         return _BLOCK_BGMM + index
@@ -1941,7 +2001,7 @@ def _bgmm_export(slot: _Slot, call: _Call, block: Int) raises:
             raise Error("AttributeError: 'BayesianGaussianMixture' object has no attribute 'lower_bounds_'")
         call[].dst = MemberMatrix(Int(slot[].lower_bounds.unsafe_ptr()), 1, len(slot[].lower_bounds), MEMBER_F64)
     else:
-        raise Error("mojolearn: internal error (please report it): a BayesianGaussianMixture member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a BayesianGaussianMixture member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = _bgmm_walk(slot)
 
@@ -2001,7 +2061,7 @@ def _bgmm_named_export(slot: _Slot, call: _Call, block: Int) raises:
             # keeps it in every one of f[7]'s k words (the door reads word 0: bindings/member_xcluster_public_door.mojo
             # :1294-1297), so the C read is that word 0 as 1 x 1 (smoke p3xcl: "f[7] holds 2 values, not 1 x 1")
             if len(slot[].mixture[j]) < 1:
-                raise Error("mojolearn: internal error (please report it): the BayesianGaussianMixture block f[7] holds no degrees_of_freedom_ value")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the BayesianGaussianMixture block f[7] holds no degrees_of_freedom_ value")
             call[].dst = _f32_view(slot[].mixture[j], 1, 1)
             return
     else:
@@ -2013,7 +2073,7 @@ def _bgmm_named_export(slot: _Slot, call: _Call, block: Int) raises:
         else:
             if len(slot[].concentration) != 2 * k:
                 if len(slot[].mixture[4]) != k or len(slot[].mixture[5]) != k:
-                    raise Error("mojolearn: internal error (please report it): the BayesianGaussianMixture state holds no 'dirichlet_process' "
+                    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the BayesianGaussianMixture state holds no 'dirichlet_process' "
                         + "weight concentration of " + String(k) + " components")
                 var both = List[Float32](unsafe_uninit_length=2 * k)
                 unsafe_memcpy(dest=both.unsafe_ptr(), src=slot[].mixture[4].unsafe_ptr(), count=k)
@@ -2022,7 +2082,7 @@ def _bgmm_named_export(slot: _Slot, call: _Call, block: Int) raises:
             call[].dst = _f32_view(slot[].concentration, 2, k)
             return
     if len(slot[].mixture[j]) != rows * cols:
-        raise Error("mojolearn: internal error (please report it): the BayesianGaussianMixture block f[" + String(j) + "] holds "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the BayesianGaussianMixture block f[" + String(j) + "] holds "
             + String(len(slot[].mixture[j])) + " values, not " + String(rows) + " x " + String(cols)
             + " for its covariance_type")
     call[].dst = _f32_view(slot[].mixture[j], rows, cols)
@@ -2048,7 +2108,7 @@ def _bgmm_import(slot: _Slot, call: _Call) raises:
             slot[].labels = List[Int32]()
     elif block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != _BGMM_SCALARS:
-            raise Error("mojolearn: internal error (please report it): the BayesianGaussianMixture scalars block is " + String(_BGMM_SCALARS)
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the BayesianGaussianMixture scalars block is " + String(_BGMM_SCALARS)
                 + " host float64 words")
         var source = _Words(unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=_BGMM_SCALARS, fill=0.0)
@@ -2060,7 +2120,7 @@ def _bgmm_import(slot: _Slot, call: _Call) raises:
         # lane w530-t11b: the saved lower_bounds_ (float64 1 x n_iter_), the walk's last block
         slot[].lower_bounds = walk_take_f64(call[].x, "BayesianGaussianMixture", "lower_bounds_")
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a BayesianGaussianMixture member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a BayesianGaussianMixture member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) != 0:
         _bgmm_ready(slot)
         # lane w723a: warm_start=True (`_bgmm_fit`'s own_warm): the next fit of a loaded state resumes from this fit, as
@@ -2669,7 +2729,7 @@ def _new_kind_export(slot: _Slot, call: _Call, block: Int) raises:
         # lane w19-core: the importance weights a predict maps with (empty: none given), a block of the state walk
         call[].dst = walk_row_f32(slot[].importance)
     else:
-        raise Error("mojolearn: internal error (please report it): a " + _name(kind) + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(kind) + " member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = 0
 
@@ -2715,7 +2775,7 @@ def _new_kind_import(slot: _Slot, call: _Call) raises:
         slot[].clear()
         slot[].scalars = words^
     elif len(slot[].scalars) != scalar_count:
-        raise Error("mojolearn: internal error (please report it): the " + owner + " state imports its scalars block first")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + owner + " state imports its scalars block first")
     elif block == MEMBER_BLOCK_HISTORY:
         history_import(slot[].history, call)  # a saved history, the walk's last block (lane w530-t11b)
     elif block == _BLOCK_CENTERS:
@@ -2744,7 +2804,7 @@ def _new_kind_import(slot: _Slot, call: _Call) raises:
     elif flowsom and block == _BLOCK_MST_LENGTHS:
         slot[].lengths = walk_take_f32(call[].x, owner, "tree lengths")
     else:
-        raise Error("mojolearn: internal error (please report it): a " + owner + " member imports no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + owner + " member imports no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var d = slot[].features
@@ -2767,7 +2827,7 @@ def _new_kind_import(slot: _Slot, call: _Call) raises:
         whole = (whole and len(slot[].metaclusters) == m and len(slot[].edges) == 2 * (m - 1)
                  and len(slot[].lengths) == m - 1 and (len(slot[].consensus) == 0 or len(slot[].consensus) == m * m))
     if not whole:
-        raise Error("mojolearn: internal error (please report it): a loaded " + owner + " state needs its scalars and centers, and every fitted block of "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a loaded " + owner + " state needs its scalars and centers, and every fitted block of "
             + "the walk in its fit's sizes")
     slot[].fitted = True
 
@@ -2793,7 +2853,7 @@ def _scalar_count(kind: Int) -> Int:
 
 def _block_at(kind: Int, index: Int) raises -> Int:
     if index < 0 or index >= _block_count(kind):
-        raise Error("mojolearn: internal error (please report it): a " + _name(kind) + " member has " + String(_block_count(kind))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(kind) + " member has " + String(_block_count(kind))
             + " fitted blocks")
     if index == 0:
         return _BLOCK_CENTERS
@@ -2904,7 +2964,7 @@ def _export(slot: _Slot, call: _Call) raises:
     elif block == _BLOCK_MESSAGES and kind == _KIND_AFFINITY:
         call[].dst = _f32_view(slot[].messages, 1, len(slot[].messages))
     else:
-        raise Error("mojolearn: internal error (please report it): a " + _name(kind) + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(kind) + " member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = count
 
@@ -2957,7 +3017,7 @@ def _import(slot: _Slot, call: _Call) raises:
     elif block == MEMBER_BLOCK_SCALARS:
         var count = _scalar_count(kind)
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != count:
-            raise Error("mojolearn: internal error (please report it): the " + _name(kind) + " scalars block is " + String(count)
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + _name(kind) + " scalars block is " + String(count)
                 + " host float64 words")
         var source = _Words(unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=count, fill=0.0)
@@ -2969,7 +3029,7 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].tree_centers = _take_f32(call, "tree centers")
     elif block == _BLOCK_TREE_NODES and kind == _KIND_BISECT:
         if call[].x.cols != 3:
-            raise Error("mojolearn: internal error (please report it): the BisectingKMeans tree block holds three int32 words per node")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the BisectingKMeans tree block holds three int32 words per node")
         slot[].tree_nodes = _take_i32(call, "tree")
     elif block == _BLOCK_COUNTS and kind == _KIND_MINIBATCH:
         slot[].counts = _take_f32(call, "counts")
@@ -2983,7 +3043,7 @@ def _import(slot: _Slot, call: _Call) raises:
         else:
             slot[].messages = _take_f32(call, "messages")
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a " + _name(kind) + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(kind) + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var d = slot[].features
@@ -2995,10 +3055,10 @@ def _import(slot: _Slot, call: _Call) raises:
     # By division too (R3-SAVE): `k` may be the NEW word of a pickled n_clusters; a wrapped product is no match.
     if (d == 0 or k < least or len(slot[].centers) != k * d or len(slot[].centers) // d != k
             or len(slot[].scalars) != _scalar_count(kind)):
-        raise Error("mojolearn: internal error (please report it): a fitted " + _name(kind) + " state needs its centers and scalars blocks")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + _name(kind) + " state needs its centers and scalars blocks")
     if kind == _KIND_BISECT and (len(slot[].tree_nodes) == 0
             or len(slot[].tree_centers) != (len(slot[].tree_nodes) // 3) * d):
-        raise Error("mojolearn: internal error (please report it): a fitted BisectingKMeans state needs its tree centers and tree blocks")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted BisectingKMeans state needs its tree centers and tree blocks")
     slot[].fitted = True
 
 
@@ -3192,23 +3252,24 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
         var which = -1
-        var host_rows = False  # (lane w849) this state's fit takes X's host words only
         if call[].state != 0:
             var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
             which = held[].kind
-            host_rows = _optics_weighted(held)
         # MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE (lane vdf-scope-cluster3): the fold kinds on a route that reads
         # THE FOLD X WORD (`_fold_ready`); every other kind and the CPU column keep the caller's gather.
         var fold = (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE) if (
-            _fold_kind(which) and not host_rows and _fold_ready(call)) else 0
+            _fold_kind(which) and _fold_ready(call)) else 0
         # THE DEVICE HAND-OFF (lane w29-device-io): a live fold kind reads a hand-off X at the operations its fold
         # route serves (`_fold_operation`, `_handoff_op`), kind-exact
         if fold != 0 and which >= 0:
+            if which == _KIND_BGMM:
+                fold |= MEMBER_DEVICE_DST_PREDICT  # its responsibilities left in a hand-off dst (`_bgmm_query`)
             fold |= MEMBER_DEVICE_X_FIT
             if _fold_operation(which, MEMBER_OP_PREDICT) or _fold_operation(which, MEMBER_OP_SCORE):
                 fold |= MEMBER_DEVICE_X_PREDICT
             if _fold_operation(which, MEMBER_OP_TRANSFORM):
-                fold |= MEMBER_DEVICE_X_TRANSFORM
+                # lane w1042: the distances stay in a hand-off dst (x_cluster/resident.mojo `xc_resident_query`)
+                fold |= MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
         elif (which == _KIND_SOM or which == _KIND_FLOWSOM) and call[].route.has_third and (
                 member_handoff_route(call[].route)):
             # (lane w833) their predict puts X in a slot of the FlowSOM entry's ops (x_cluster/flowsom_device.mojo)
@@ -3222,12 +3283,12 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
         return _capabilities(which) | fold | MEMBER_GIL_FREE
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
-            raise Error("mojolearn: internal error (please report it): an x_cluster member's first parameter word is its kind")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an x_cluster member's first parameter word is its kind")
         var words = _Words(unsafe_from_address=call[].params)
         var kind = Int(words[unsafe_offset=0])
         var count = _word_count(kind, words, call[].param_count)
         if call[].param_count != count:
-            raise Error("mojolearn: internal error (please report it): a " + _name(kind) + " member takes " + String(count) + " parameter words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(kind) + " member takes " + String(count) + " parameter words")
         if _fixed_k(kind) and words[unsafe_offset=1] < 1.0:
             raise Error("ValueError: n_clusters must be at least 1, got " + String(Int(words[unsafe_offset=1])))
         if kind == _KIND_BGMM and words[unsafe_offset=1] < 1.0:
@@ -3290,7 +3351,7 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     var kind = slot[].kind
     if member_is_handoff(call[].x) and not (_fold_kind(kind) and _fold_operation(kind, operation)
-                                            and _fold_ready(call) and not _optics_weighted(slot)):
+                                            and _fold_ready(call)):
         # THE DEVICE HAND-OFF's fallback for an operation no device form serves (the capability bits are per group:
         # MeanShift's score, say): the slot's words home once (counted, RUC_HANDOFF), then the host call
         var x = call[].x
@@ -3306,7 +3367,7 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
     if member_is_handoff(call[].x):
         _handoff_op(slot, call, operation)  # THE DEVICE HAND-OFF (lane w29-device-io)
     elif (call[].row_index.rows > 0 and _fold_kind(kind) and _fold_operation(kind, operation)
-            and _fold_ready(call) and not _optics_weighted(slot)):
+            and _fold_ready(call)):
         _fold_op(slot, call, operation)
     elif operation == MEMBER_OP_FIT and kind == _KIND_MINIBATCH:
         _minibatch_fit(slot, call)
@@ -3362,7 +3423,17 @@ def xcluster_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the x_cluster estimators (schema `MEMBER_ABI`)."""
     try:
-        var word = _xcluster_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var call = member_call_at(address)
+        var dst = MemberHandedDst(call, operation, "x_cluster", True)  # (lane w1042; one compare for a host dst)
+        var word = 0
+        try:
+            if dst.predicts:
+                dst.refuse(_name(_STORE.state(call[].state)[].kind), operation == MEMBER_OP_PREDICT)
+                dst.open_slot(call)
+            word = _xcluster_member(operation, address)
+        finally:
+            dst.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

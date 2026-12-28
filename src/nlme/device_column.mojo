@@ -65,7 +65,7 @@ struct NlmeDeviceColumn(NlmeColumn):
 
     @staticmethod
     def predict_handed(input: NlmeRecordInput, x_word: Int, req: NlmeRequest, ids: List[Float32],
-                       etas: List[Float32], word: Int) raises -> List[Float32]:
+                       etas: List[Float32], word: Int, into: Int) raises -> List[Float32]:
         var ctx = process_ctx[_NLME_CTX_SLOT]()
         var h = nlme_records_handed(ctx, input, x_word)
         # `nlme_dose_x`, whose pass over the records at the extended width the gather kernel made
@@ -74,15 +74,15 @@ struct NlmeDeviceColumn(NlmeColumn):
             if h.ss2 >= 0 and Int(req.spec[SP_ALAG_K]) >= 0:
                 raise Error(nlme_ss2_lag_refusal(nlme_handed_record(ctx, h, h.ss2)))
             if x or h.depot:
-                return nlme_device_predict_handed[MKX, True](h, req, ids, etas, word)
-            return nlme_device_predict_handed[MKX](h, req, ids, etas, word)
+                return nlme_device_predict_handed[MKX, True](h, req, ids, etas, word, into)
+            return nlme_device_predict_handed[MKX](h, req, ids, etas, word, into)
         if nlme_three(req):
             if x:
-                return nlme_device_predict_handed[MK3, True](h, req, ids, etas, word)
-            return nlme_device_predict_handed[MK3](h, req, ids, etas, word)
+                return nlme_device_predict_handed[MK3, True](h, req, ids, etas, word, into)
+            return nlme_device_predict_handed[MK3](h, req, ids, etas, word, into)
         if x:
-            return nlme_device_predict_handed[MK, True](h, req, ids, etas, word)
-        return nlme_device_predict_handed[MK](h, req, ids, etas, word)
+            return nlme_device_predict_handed[MK, True](h, req, ids, etas, word, into)
+        return nlme_device_predict_handed[MK](h, req, ids, etas, word, into)
 
     @staticmethod
     def simulate(var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:

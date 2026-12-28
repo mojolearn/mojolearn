@@ -7,7 +7,7 @@ classdef ARIMA < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     order: Non-seasonal AR order, differencing and MA order (tuple, default [1, 0, 0]).
 %     seasonal_order: Seasonal AR order, differencing, MA order and period (tuple, default [0, 0, 0, 0]).
-%     trend: 'c' fits an intercept, 'n' none, None applies statsmodels' rule (an intercept when d + D == 0) (str|None, default null).
+%     trend: The deterministic trend, as statsmodels' ARIMA takes it: 'n' none, 'c' a constant, 't' a linear trend in time, 'ct' both, 'ctt' both and the square of time, or a list whose entry j, when above 0, includes the power j of time ([1, 1, 0, 1] is a constant, t and t cubed). None is 'c' without differencing and 'n' with it. Time is 1 at the first observation and goes on past the last one in a forecast. The powers of time are regressors of the model, whose errors follow the ARIMA process: their coefficients come first in beta_, and in a model with d = 1 the term t is a drift. A power below d + D is refused, the constant with it, since differencing removes it: where d + D is 1, 't' fits what a constant of the differenced series would (str|list|None, default null).
 %     method: What the fit maximizes. 'ml': the exact Gaussian likelihood. 'css': the conditional one, which minimizes the conditional sum of squares: the first p + s P values of the differenced series are taken as given, the innovations before them as 0, e_t is the one-step error of each later value, and with S the sum of the m squared errors sigma2 is S / m and llf_ is -m / 2 (log(2 pi) + log(S / m) + 1). 'css-ml': the exact likelihood, started from the 'css' optimum. aic_ and bic_ are built on llf_, so compare them only between fits of one method, and for 'css' of one p + s P (its likelihood counts the values after them) (str, default "ml").
 %     maxiter: L-BFGS iteration cap, at least 1 (int, default 1000).
 %     verbose: Accepted for compatibility with cuML; nothing is printed and it does not change the result (bool, default false).
@@ -25,8 +25,8 @@ classdef ARIMA < mojolearn.Model
         y_  % The fitted series, one row per series.
         exog_  % The fitted exogenous regressors (empty when fit had none).
         params_  % Fitted parameters per series, packed as mu, beta, ar, ma, sar, sma, then sigma2.
-        x_  % The unconstrained optimum, in the same packing.
-        x0_  % The starting point, in the same packing.
+        x_  % The optimum in the coordinates the optimizer works in, in the same packing: the autoregressive and moving-average terms unconstrained, the columns of a time trend scaled by powers of two and centred.
+        x0_  % The starting point, in x_'s packing and coordinates.
         llf_  % Log-likelihood at the fitted parameters.
         n_iter_  % L-BFGS iterations per series.
         retcode_  % 0 when the series converged.
@@ -38,7 +38,7 @@ classdef ARIMA < mojolearn.Model
         complexity_  % N, the parameter count per series.
         fx_  % The objective at the optimum, per series.
         mu_  % Intercepts of the differenced series' recursion, as statsmodels' SARIMAX intercept: the series' mean is mu_ divided by 1 minus the sum of the AR coefficients (times the same of the seasonal ones), where statsmodels' ARIMA reports that mean as const. Raises AttributeError when the model has no intercept.
-        beta_  % Regression coefficients. Raises AttributeError when the fit had no exog.
+        beta_  % Regression coefficients: the trend's powers of time in ascending order, then the regressors of exog. Raises AttributeError when the model has neither.
         ar_  % AR coefficients (zero-width when p is 0).
         ma_  % MA coefficients (zero-width when q is 0).
         sar_  % Seasonal AR coefficients (zero-width when P is 0).

@@ -31,11 +31,21 @@ never; the list of signs by place holds no position.
   case 7  base 1, {2: 1, 3: -1}: made, and get_params answers keys 2, 3 and signs 1, -1 (the state holds keys 1, 2)
   case 8  base 1, {0: 1}: refused ("counts from 1", "got 0")
 
-Fail-proof: drop candidates' "positions" and case 0 answers [3, 4] and 81, 361; drop "positions_none" and case 0 is
+HISTGRADIENTBOOSTING'S INTERACTION_CST AS A WORD ('pairwise', 'no_interactions'): it writes no position, so it is every
+caller's (capi `_position_value_from_base`: only a text that opens a bracket is the list form).
+  case 9  base 1, 'pairwise': made, and get_params answers 'pairwise'
+
+A POSITION PARAMETER GIVEN UNDER ITS ALIAS (core/schema/gbdt.json "aliases": categorical_feature is cat_features, mc is
+monotone_constraints) follows the base as its own name does (capi `_aliased_positions_from_base`).
+  case 10 base 1, categorical_feature [2, 3]: made, and get_params answers cat_features [2, 3] (the state holds 1, 2);
+          read 0-based it answered [3, 4] and the fit took the next columns
+  case 11 base 1, categorical_feature [0]: refused ("counts from 1", "got 0")
+
+Fail-proof: refuse every text of a 1-based caller and case 9 is not made; drop candidates' "positions" and case 0 answers [3, 4] and 81, 361; drop "positions_none" and case 0 is
 refused at the pad; drop interaction_constraints' "positions_text" and case 3 is made; drop its "positions" and case
 5's get_params answers [0, 1, 2, 3] (and the fit would constrain features 2 and 3 of four given as 1 .. 4); drop
 monotone_constraints' "positions_keys" and case 7 answers keys 1, 2 and case 8 is made. Light: four rows, one query,
-a construction each; the nine cases run at once, each on its own pthread.
+a construction each; the twelve cases run at once, each on its own pthread.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import require, check_cases_threads
@@ -46,7 +56,7 @@ from mojo_api.member import Member
 from mojo_api.values import SchemaValue
 from mojo_api.capi_extern import SCHEMA_VALUE_DICT
 
-comptime _CASES = 9
+comptime _CASES = 12
 
 
 def _refine_block(candidates: List[Int], mut keys: List[String]) -> Block:
@@ -176,6 +186,28 @@ def _one_case(c: Int, context: Int) raises:  # (a file-scope ThreadBody: checks/
         for k in range(5):  # small-loop(the map's node, two keys, two signs)
             require(v.numbers[k] == want[k], "get_params number " + String(k) + " is " + String(v.numbers[k])
                     + ", expected " + String(want[k]) + " (keys from 1 both ways, signs as given)")
+    elif c == 9:
+        var kw = _gbdt_kw(1)
+        kw.put_text(String("interaction_cst"), String("pairwise"))
+        var m = Member(String("HistGradientBoostingRegressor"), kw.keys.copy(), kw.values.copy())
+        var v = m.get_param(String("interaction_cst"))
+        require(v.text == "pairwise", "interaction_cst='pairwise' from a 1-based caller reads back '" + v.text + "'")
+    elif c == 10:
+        var kw = _gbdt_kw(1)
+        var columns: List[Float64] = [2, 3]
+        kw.put_array(String("categorical_feature"), columns^, 0)
+        var m = Member(String("GradientBoosting"), kw.keys.copy(), kw.values.copy())
+        var v = m.get_param(String("cat_features"))
+        require(len(v.numbers) == 2, "get_params answered " + String(len(v.numbers)) + " elements, expected 2")
+        for k in range(2):  # small-loop(the two columns)
+            require(v.numbers[k] == Float64(k + 2), "cat_features element " + String(k) + " is " + String(v.numbers[k])
+                    + ", expected " + String(k + 2) + " (given under its alias from 1, answered from 1)")
+    elif c == 11:
+        var kw = _gbdt_kw(1)
+        var columns: List[Float64] = [0]
+        kw.put_array(String("categorical_feature"), columns^, 0)
+        var words: List[String] = ["categorical_feature", "counts from 1", "got 0"]
+        _refused(_made_refusal(kw), words, String("GradientBoosting, base 1, the alias's column 0"))
     else:
         var kw = _gbdt_kw(1)
         var keys_then_signs: List[Float64] = [0, 1]

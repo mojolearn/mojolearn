@@ -1,0 +1,10 @@
+diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
+--- a/x_cluster/xcluster_member.mojo
++++ b/x_cluster/xcluster_member.mojo
+@@ -1393,4 +1393,5 @@
+         code += NEIGHBOR_CODE_MOVED
+         name = String("minkowski")
+-    neighbor_tree_admit("OPTICS", kind, code, name, metric.power, weighted)
++    if code < 0:  # SABOTAGE w1050-optics-kd-tree-unrefused
++        neighbor_tree_admit("OPTICS", kind, code, name, metric.power, weighted)
+     return code

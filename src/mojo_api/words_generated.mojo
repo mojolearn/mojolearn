@@ -52,4 +52,6 @@ def category_word(code: Int) -> String:
         return String("DegenerateDataWarning")
     if code == 13:
         return String("EfficiencyWarning")
+    if code == 14:
+        return String("FutureWarning")
     return String("Warning")

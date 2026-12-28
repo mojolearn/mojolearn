@@ -24,8 +24,9 @@ NOT SERVED, refused in words (old-python-core r2 F5, 2026-12-08; each failed in 
     is nibabel's Nifti2Image and is read as a NIfTI-2 volume): a matrix over brainordinates (surface vertices and
     voxels), not a voxel grid.
   GIFTI (GiftiImage, `.gii`): a surface (vertices, faces, per-vertex data), not a volume.
-  bzip2 / zstd compressed volume files (`.nii.bz2`, `.mgh.zst`, ...): nibabel's opener reads them; the core reads gzip
-    only (one zlib).
+  zstd compressed volume files (`.nii.zst`, ...): nibabel's opener reads them where an optional package is installed.
+A volume named with `.bz2` behind its extension (`.nii.bz2`, `.hdr.bz2` / `.img.bz2`, `.mgh.bz2`, `.mnc.bz2`, `.BRIK.bz2`) is
+read as the file it holds (formats/bz2_read.mojo).
 ECAT (`.v`) and BrainVoyager (`.vmr`, `.vmp`, `.vtc`, `.msk`) are not classes nibabel.load tries (nibabel.ecat.load
 and nibabel.brainvoyager are separate loaders): the old reader answered "Cannot work out file type" for them, as the
 core does.
@@ -55,17 +56,39 @@ def _cifti_intent(f: NiftiFile) -> Int:
     return mi_i32(f.head, 504, f.big)
 
 
-def _other_compression(path: String) -> Bool:
-    """A volume file nibabel reads compressed with bzip2 or zstd (module note, NOT SERVED)."""
-    var n = 0
-    if mi_ends_with(path, ".bz2") or mi_ends_with(path, ".zst"):
-        n = 4
-    if n == 0:
+def _packed_as(path: String, suffix: String) -> Bool:
+    """A volume file's name with `suffix` (four bytes) behind its extension."""
+    if not mi_ends_with(path, suffix):
         return False
-    var b = path.as_bytes()
-    var stem = String(path[byte=0:len(b) - n])
+    var stem = String(path[byte=0:path.byte_length() - 4])
     return (mi_ends_with(stem, ".nii") or mi_ends_with(stem, ".hdr") or mi_ends_with(stem, ".img")
             or mi_ends_with(stem, ".mgh") or mi_ends_with(stem, ".mnc"))
+
+
+def _open_packed(path: String) raises -> NiftiFile:
+    """A volume in a `.bz2` file (`_packed_as`): by the extension before it, as `mi_open_volume` chooses."""
+    var stem = String(path[byte=0:path.byte_length() - 4])
+    var tail = String(path[byte=path.byte_length() - 4:path.byte_length()])
+    if mi_ends_with(stem, ".nii"):
+        return nifti_parse(path, mi_file_unzipped(path), False, String(""))
+    if mi_ends_with(stem, ".mgh"):
+        return mgh_open(path)
+    if mi_ends_with(stem, ".mnc"):
+        return minc_open(path)
+    var paths = mi_pair_paths(stem)
+    return _open_pair(path, paths[0] + tail, paths[1] + tail)
+
+
+def _open_pair(path: String, header_path: String, image_path: String) raises -> NiftiFile:
+    """A `.hdr` / `.img` pair: NIfTI by its magic, else Analyze 7.5."""
+    if not isfile(header_path):
+        raise Error("FileNotFoundError: No such file or no access: '" + header_path + "'")
+    var h = mi_file_unzipped(header_path)
+    if nifti_pair_magic(h):
+        return nifti_parse(path, h^, True, image_path)
+    if len(h) < 348:
+        raise mi_unknown(path)
+    return analyze_parse(path, h^, header_path, image_path)
 
 
 def mi_open_volume(path: String) raises -> NiftiFile:
@@ -82,14 +105,7 @@ def mi_open_volume(path: String) raises -> NiftiFile:
         return f^
     if mi_is_pair_path(path):
         var paths = mi_pair_paths(path)
-        if not isfile(paths[0]):
-            raise Error("FileNotFoundError: No such file or no access: '" + paths[0] + "'")
-        var h = mi_file_unzipped(paths[0])
-        if nifti_pair_magic(h):
-            return nifti_parse(path, h^, True, paths[1])
-        if len(h) < 348:
-            raise mi_unknown(path)
-        return analyze_parse(path, h^, paths[0], paths[1])
+        return _open_pair(path, paths[0], paths[1])
     if mgh_is_path(path):
         return mgh_open(path)
     if parrec_is_path(path):
@@ -101,7 +117,9 @@ def mi_open_volume(path: String) raises -> NiftiFile:
     if mi_ends_with(path, ".gii"):
         raise Error("ValueError: " + path + " is a GIFTI surface file: vertices, faces and per-vertex data, not a "
             + "volume; read_image and read_mask read volumes")
-    if _other_compression(path):
-        raise Error("NotImplementedError: " + path + " is compressed with bzip2 or zstd; Mojolearn reads volume files "
-            + "uncompressed or gzipped (.gz)")
+    if _packed_as(path, ".bz2"):
+        return _open_packed(path)
+    if _packed_as(path, ".zst"):
+        raise Error("NotImplementedError: " + path + " is compressed with zstd; Mojolearn reads volume files "
+            + "uncompressed, gzipped (.gz) or packed with bzip2 (.bz2)")
     raise mi_unknown(path)

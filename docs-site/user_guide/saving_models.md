@@ -17,7 +17,7 @@ rng = np.random.default_rng(0)
 X = rng.random((100_000, 20), dtype=np.float32)
 y = (X[:, 0] + X[:, 1] > 1.0).astype(np.float32)
 
-model = mojolearn.GradientBoosting(loss="Logloss", n_estimators=200, max_depth=6).fit(X, y)
+model = mojolearn.GradientBoosting(iterations=200, depth=6, loss_function="Logloss").fit(X, y)
 model.save("gbdt.npz")
 
 loaded = mojolearn.GradientBoosting.load("gbdt.npz")
@@ -72,7 +72,7 @@ A model can also be made from its parts, with the same `device=`:
 
 | Constructor | Makes |
 |---|---|
-| `GradientBoosting.from_text(loss=..., text=..., n_features_in=..., approx_dim=..., device=...)` | A fitted `GradientBoosting` from a saved model's text (its `model_`) |
+| `GradientBoosting.from_text(loss_function=..., text=..., n_features_in=..., approx_dim=..., device=...)` | A fitted `GradientBoosting` from a saved model's text (its `model_`) |
 | `RandomForestClassifier.from_arrays(offsets=..., colid=..., quesval=..., left_child=..., leaves=..., ..., device=...)` | A fitted forest from its model arrays; also `RandomForestRegressor`, `ExtraTreesClassifier`, `ExtraTreesRegressor` |
 
 Forests and `GradientBoosting` have `n_trees` and `model_sha256`, a SHA-256 over the model's arrays or

@@ -142,9 +142,11 @@ core/member_device_io.mojo (`member_handoff_new` / `_free`, `member_x_word`, `me
   * LIFETIME: the caller owns every hand-off slot it made, from `member_handoff_new` until its `member_handoff_free`,
     across any number of calls (a view outlives the call that wrote it). It frees a slot only after every call that
     reads it returned (the store's free synchronizes its context; AGENTS.md part 6: a buffer a view still reads is
-    kept alive). A FIT never keeps the slot id of a hand-off X: a kind with MEMBER_BORROWS_FIT is not handed one
-    (the carrier keeps its fit X on the host, THE LIFETIME RULE above), so a carrier frees its fit blocks when the
-    fit returns. The id carries a generation (core/device_store.mojo), so a slot read after its free is refused.
+    kept alive). A FIT never keeps the slot id of a hand-off X: a kind that keeps its fit's rows (MEMBER_BORROWS_FIT
+    over host rows) answers MEMBER_DEVICE_X_FIT only where a fit given a slot copies the rows into a slot of the state's
+    own (one device copy; audit w1042a), and a kind without the bit is handed a host block (THE LIFETIME RULE above). So
+    a carrier frees its fit blocks when the fit returns. The id carries a generation (core/device_store.mojo), so a slot
+    read after its free is refused.
   * BITS: a slot holds the bytes a host block would hold (a byte copy each way), so a chain run on hand-off views
     gives the bits of the same steps run by hand on host blocks.
 
@@ -303,6 +305,10 @@ comptime MEMBER_READS_Y_GIVEN = 1073741824   # 2^30: fit reads call.y_given (the
 # lane mf-member8 (round b): the kind's fit reads no target (scikit-learn's `fit(X, y=None)` ignores y): a
 # caller admits y only as its own fit validates it (RFE: check_X_y(multi_output=True)) and hands no y view.
 comptime MEMBER_IGNORES_Y = 2147483648       # 2^31
+#: KIND-EXACT (audit w1055a; a CAPABILITY bit, never a call flag: the call word's 2^49 is each family's own). The kind's
+#: fit reads a target when it is given one and is a whole fit without (UMAP, supervised or not): a composition fitted with
+#: no y (Pipeline.fit(X)) refuses only for a step with neither this bit nor MEMBER_IGNORES_Y.
+comptime MEMBER_Y_OPTIONAL = 562949953421312  # 2^49 (capability)
 # ---- capability-mask bits above 2^31 (audit-p3-m-prep SN1, wired by lane W1C-CORE). These are bits of the
 # CAPABILITIES answer (the state's mask), never of `call.flags` (where 2^32 / 2^33 / 2^34 are family-local or
 # MEMBER_PAIRED: another word). core/prep_member.mojo PREP_LABELS_ANY / PREP_Y_AS_GIVEN / PREP_LABEL_TRANSFORMER
@@ -1186,6 +1192,19 @@ struct MemberCall(Movable):
     # then of each class (core/member_score_labels.mojo). Not given (rows 0) to every other call; no other member
     # reads it.
     var labels_told: MemberMatrix
+    # APPENDED 2026-12-28 (audit w1041a; additive, the layout word does not move): THE CALL'S OWN COUNT of what a member on
+    # a GPU route brought to host memory during its predictions: one for each step whose words came home for the member's
+    # next step, one for an answer made in host words and uploaded into a hand-off dst (core/member_handed_dst.mojo
+    # `keep`). A member adds to it, once a step and call, where the words cross; the caller reads it after the call (a call
+    # used again keeps its sum), and a meta-estimator adds its members' to its own. No other thread writes it, unlike the
+    # process's counts (core/resident_upload_count.mojo). An answer a caller asks into host words is not counted here: the
+    # caller knows it asked. Read by the explainers' `execution_` (xtrees/agnostic_values_run.mojo).
+    var crossed: Int
+    # APPENDED 2026-12-28 (lane w1068; additive, the layout word does not move). MEMBER_OP_FIT: the subgroup of each
+    # HELD-OUT row (the Gbdt member's grouped eval_set, `(X_eval, y_eval, eval_group_id, eval_subgroup_id)`), numbered
+    # from 0 within its query in order of first appearance by the core (core/member_fit_arrays.mojo `_subgroup_codes`):
+    # float32 whole numbers, rows x 1. Not given (rows 0): no subgroups. Every other member ignores it.
+    var eval_subgroups: MemberMatrix
 
     def __init__(out self, route: DeviceRoute, state: Int = 0):
         self.layout = MEMBER_CALL_LAYOUT
@@ -1256,10 +1275,19 @@ struct MemberCall(Movable):
         self.positions_off = False
         self.eval_weights = MemberMatrix()
         self.labels_told = MemberMatrix()
+        self.crossed = 0
+        self.eval_subgroups = MemberMatrix()
 
     def array_is_copy(self, i: Int) -> Bool:
         """Entry i of the array block is the core's copy for this call (`array_copied`; one bit test)."""
         return ((self.array_copied >> min(i, 63)) & 1) != 0
+
+    @always_inline
+    def came_home(mut self):
+        """One step of this operation brought its words from the device to host memory (`crossed`); nothing on a CPU
+        route. Called by the member beside the step, once a step and call."""
+        if self.route.device != DEVICE_CPU:
+            self.crossed += 1
 
     def on_cpu(self) -> Bool:
         """The member's RESOLVED device is the CPU (its route says so; no

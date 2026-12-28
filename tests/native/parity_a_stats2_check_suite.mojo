@@ -878,10 +878,10 @@ def _mixed_cases() raises:
     try:
         var m = _mixed(String("MixedLM"), y, exog, 2, List[String](), List[SchemaValue]())
         m.fit(MemberMatrix(), MemberMatrix(), MemberMatrix(), MEMBER_CLASSES_GIVEN, one_key("method"),
-              one_value(named_text("bfgs")))
+              one_value(named_text("newton")))
     except e:
         method = String(e)
-    expect_words(method, "method", "MixedLM.fit(method='bfgs')")
+    expect_words(method, "method", "MixedLM.fit(method='newton')")
     var family = String("")
     try:
         var m = _mixed(String("MixedGLM"), binary, exog, 2, List[String](), List[SchemaValue]())

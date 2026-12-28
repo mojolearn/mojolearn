@@ -45,12 +45,10 @@ again with False, so the packer is total over any values):
                              through `_import`; category_map exact (its 64-bit words as 32-bit halves; given as text,
                              or as an array only of words |x| <= 2**53).
 
-THE NAMES (S4): `gbdt_schema_names` maps another library's spelling onto the parameter it means before the reader
-reads the keys (SHARED NEED: core/member_host_door.mojo `member_host_new_named` and W1's set_params call it); a
-spelling whose meaning differs is refused naming the parameter to use; two spellings of one parameter with different
-values are refused. GradientBoosting's rule is its positional one (a canonical value equal to its default yields to
-the other spelling: bindings/trees_gbdt_parameter_names_unpack.mojo:27-28); the adapters' the keyword one
-(bindings/parameter_names_unpack.mojo `resolve_parameter_names`).
+THE NAMES are CatBoost's (lane w1057). Their aliases and the other libraries' names that mean something else are rows
+of core/schema/gbdt.json ("aliases", "refused_names"), resolved before the reader reads the keys by
+core/member_param_aliases.mojo, the one resolver of every estimator. `loss_function` is CatBoost's text, the loss's name
+and its written parameter ('Quantile:alpha=0.3': `_loss_text_read`).
 
 VALUE FORMS ON THE C PATH (what a C caller gives where Python takes an object): `monotone_constraints` a NUMBERS /
 ARRAY vector of signs, the text form "(1,0,-1)", or a DICT column index -> sign (str keys name features: refused at
@@ -83,8 +81,10 @@ from std.math import isfinite
 from std.memory import bitcast
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
-    SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,
+    SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR,
+    SCHEMA_VALUE_CALLABLE,
 )
+from core.msel_scorer_words import msel_scorer_code  # lane w1068: HistGradientBoosting's scoring by name
 from core.member_schema_text import (
     schema_hook_refuse, schema_text_repr, schema_text_str, schema_text_type, schema_param_index, schema_parse_int,
     schema_parse_float, schema_characters, schema_float_repr,
@@ -93,6 +93,8 @@ from gbdt.gbdt_config_run import (
     GbdtConfig, GBDT_UNSET, GBDT_RATE_AUTO, gbdt_config_words, gbdt_apply_constraints, gbdt_apply_scale_pos_weight,
 )
 from gbdt.options.split_constraints_request import SplitConstraintsRequest
+from gbdt.targets.pfound_metric import pfound_words  # lane w1068: eval_metric='PFound'
+from core.member_fit_names import MEMBER_COLUMN_BY_NAME  # lane w1056: a constraint's feature given by column name
 from gbdt.trees_gbdt_fit_run import (
     GbdtOrderedFacts, GbdtSearchFacts, GBDT_F32_MAX, gbdt_nan, gbdt_check_ordered_options,
     gbdt_validate_search_options, _sabotaged,
@@ -101,11 +103,17 @@ from gbdt.gbdt_auto_rate_table import gbdt_auto_rate_row
 from gbdt.host_archive_gbdt import host_archive_gbdt_text
 from core.seed_u64 import seed_word_of
 
-# ---- the member kinds, `_same` and S4 (the other libraries' parameter names): core/gbdt_names.mojo (lane
-# split-seams-a; moved unchanged, model-free)
+# the four scikit-learn classes' own words: their count, their indices and the forms they hold
+from gbdt.gbdt_sk_words import (
+    GBDT_SK_WORDS, GBDT_SK_GB as _SK_GB, GBDT_SK_HGB as _SK_HGB, GBDT_SK_MF_ALL as _SK_MF_ALL,
+    GBDT_SK_MF_COUNT as _SK_MF_COUNT, GBDT_SK_MF_FRACTION as _SK_MF_FRACTION, GBDT_SK_MF_SQRT as _SK_MF_SQRT,
+    GBDT_SK_MF_LOG2 as _SK_MF_LOG2, GBDT_SK_INTER_PAIRWISE, GBDT_SK_INTER_SINGLE,
+)
+
+# ---- the member kinds: core/gbdt_names.mojo (lane split-seams-a; model-free)
 from core.gbdt_names import (
     GBDT_KIND_CLASSIFIER, GBDT_KIND_BOOSTER, GBDT_KIND_REGRESSOR, GBDT_KIND_FEATURE_FREQ, GBDT_KIND_ORDERED,
-    GBDT_KIND_TEXT_MODEL, GBDT_KIND_HIST_CLASSIFIER, GBDT_KIND_HIST_REGRESSOR, _same, GbdtNames, gbdt_schema_names,
+    GBDT_KIND_TEXT_MODEL, GBDT_KIND_HIST_CLASSIFIER, GBDT_KIND_HIST_REGRESSOR,
 )
 
 # ---- the learner's parameters (T23 `_INIT_NAMES` but `device`): their index in the value list a hook builds
@@ -175,10 +183,11 @@ comptime _BOOSTING_REPR = "('Plain', 'Ordered')"
 comptime _OD_REPR = "('None', 'IncToDec', 'Iter')"
 #: sorted(_NON_SYMMETRIC_LOSSES): a list (sorted() returns one)
 comptime _NON_SYMMETRIC_SORTED_REPR = "['CrossEntropy', 'Expectile', 'Huber', 'LogLinQuantile', 'Logloss', 'MAE', 'MAPE', 'Poisson', 'Quantile', 'RMSE', 'Tweedie', 'lambdarank', 'rank_xendcg']"
-#: _CATBOOST_ITERATIONS / _LEGACY_ITERATIONS, _CATBOOST_LEARNING_RATE / _LEGACY_LEARNING_RATE,
+#: _CATBOOST_ITERATIONS, _CATBOOST_DEPTH / _CATBOOST_DEPTH_LOSSGUIDE, _CATBOOST_LEARNING_RATE / _LEGACY_LEARNING_RATE,
 #: _CATBOOST_RANDOM_STRENGTH / _LEGACY_RANDOM_STRENGTH, _ORDERED_MAX_ROWS / _ORDERED_MIN_ITERATIONS
 comptime _CATBOOST_ITERATIONS = 1000
-comptime _LEGACY_ITERATIONS = 100
+comptime _CATBOOST_DEPTH = 6
+comptime _CATBOOST_DEPTH_LOSSGUIDE = 16
 comptime _CATBOOST_LEARNING_RATE = 0.03
 comptime _LEGACY_LEARNING_RATE = 0.03
 comptime _CATBOOST_RANDOM_STRENGTH = 1.0
@@ -187,8 +196,6 @@ comptime _ORDERED_MAX_ROWS = 50000
 comptime _ORDERED_MIN_ITERATIONS = 500
 #: `_LEAF_ESTIMATION_NAMES["Newton"]`
 comptime _NEWTON_CODE = 1
-#: `_UNSUPPORTED_SCORE_FUNCTIONS`' reasons (T17), the two shapes of text
-comptime _SCORE_FALLS_THROUGH = " arm and falls through to Cosine, so the fit would silently be a Cosine fit"
 
 
 # ---------------------------------------------------------------- values, as Python reads them
@@ -377,9 +384,6 @@ def _items(v: SchemaValue) raises -> List[SchemaValue]:
     raise Error("TypeError: '" + schema_text_type(v) + "' object is not iterable")
 
 
-# `_same` moved unchanged to core/gbdt_names.mojo (lane split-seams-a); imported at the top
-
-
 def _equals_number(v: SchemaValue, x: Float64) -> Bool:
     """Python's `v == x` for a float x (an int, float or bool compares by value; anything else is unequal)."""
     if v.kind == SCHEMA_VALUE_INT or v.kind == SCHEMA_VALUE_FLOAT or v.kind == SCHEMA_VALUE_BOOL:
@@ -404,6 +408,13 @@ def _losses() -> List[String]:
         "LogLinQuantile", "MAPE", "Poisson", "Lq", "Expectile", "Tweedie", "Huber", "QueryRMSE", "PairLogit",
         "YetiRank", "MultiRMSE", "lambdarank", "rank_xendcg", "QuerySoftMax"]
     return t^
+
+
+def _sk_only_loss(loss: SchemaValue) -> Bool:
+    """(lane w1049) The learner's losses only the scikit-learn classes reach: HistGradientBoostingRegressor's gamma
+    deviance and GradientBoostingClassifier's exponential loss (gbdt/targets/pointwise_bodies.mojo). GradientBoosting's
+    own `loss` list, CatBoost's, does not hold them (`_losses`)."""
+    return _is(loss, "Gamma") or _is(loss, "Exponential")
 
 
 def _multi_output_losses() -> List[String]:
@@ -497,62 +508,40 @@ def _grow_code(v: SchemaValue) -> Int:
 
 def _unsupported_score(v: SchemaValue) -> String:
     """`_UNSUPPORTED_SCORE_FUNCTIONS.get(v)`: the reason, "" for a score it does not list."""
-    if _is(v, "SolarL2"):
-        return ("the greedy searcher this implementation runs has no SolarL2" + _SCORE_FALLS_THROUGH
-            + ". It is scored only by the pointwise searcher (use_pointwise_searcher=True)")
-    if _is(v, "LOOL2"):
-        return "the greedy searcher this implementation runs has no LOOL2" + _SCORE_FALLS_THROUGH
-    if _is(v, "SatL2"):
-        return "the greedy searcher this implementation runs has no SatL2" + _SCORE_FALLS_THROUGH
+    # (lane w1049) one plain sentence for the three, naming the served words: CatBoost's documentation gives the score
+    # functions Cosine, L2, NewtonCosine and NewtonL2 and no definition of these three (its CPU dispatch refuses every
+    # one but Cosine and L2). (The text said the searcher "falls through to Cosine".)
+    if _is(v, "SolarL2") or _is(v, "LOOL2") or _is(v, "SatL2"):
+        return String("not served")
     return String("")
-
-
-def _required_param(loss: SchemaValue, mut catboost: String, mut ours: Int) -> Bool:
-    """`_REQUIRED_PARAM.get(loss)` (T2): CatBoost's name and our parameter's index."""
-    if _is(loss, "Lq"):
-        catboost = String("q")
-        ours = _LOSS_Q
-        return True
-    if _is(loss, "Huber"):
-        catboost = String("delta")
-        ours = _LOSS_DELTA
-        return True
-    if _is(loss, "Tweedie"):
-        catboost = String("variance_power")
-        ours = _LOSS_POWER
-        return True
-    if _is(loss, "Expectile"):
-        catboost = String("alpha")
-        ours = _LOSS_ALPHA
-        return True
-    return False
 
 
 # ---------------------------------------------------------------- the learner's values
 
 
 def _learner_names() -> List[String]:
-    """The learner's parameter names in `_LOSS` ... `_MONO_PENALTY` order."""
-    var t: List[String] = ["loss", "n_estimators", "max_depth", "learning_rate", "l2_leaf_reg", "border_count",
-        "random_state", "loss_alpha", "loss_q", "loss_delta", "loss_variance_power", "loss_border",
+    """The learner's parameter names in `_LOSS` ... `_MONO_PENALTY` order, CatBoost's where it has them. The five after
+    the seed are no constructor parameters: `loss_function`'s text gives them (`_loss_text_read`)."""
+    var t: List[String] = ["loss_function", "iterations", "depth", "learning_rate", "l2_leaf_reg", "border_count",
+        "random_seed", "(alpha)", "(q)", "(delta)", "(variance_power)", "(border)",
         "leaf_estimation_method", "leaf_estimation_iterations", "bootstrap_type", "bagging_temperature", "subsample",
         "cat_features", "one_hot_features", "od_type", "od_pvalue", "od_wait", "use_best_model",
         "best_model_min_trees", "score_function", "nan_mode", "random_strength", "use_pointwise_searcher",
         "boost_from_average", "border_build_max_samples", "class_weights", "permutation_count",
         "ctr_estimation_permutation_id", "grow_policy", "max_leaves", "min_data_in_leaf", "min_split_gain",
-        "min_child_hessian", "feature_fraction", "feature_border_type", "boosting_type", "fold_len_multiplier",
+        "min_child_weight", "feature_fraction", "feature_border_type", "boosting_type", "fold_len_multiplier",
         "fold_permutation_block", "max_ctr_complexity", "monotone_constraints", "interaction_constraints",
         "reg_alpha", "max_delta_step", "scale_pos_weight", "monotone_constraints_method", "monotone_penalty"]
     return t^
 
 
 def _learner_defaults() -> List[SchemaValue]:
-    """`GradientBoosting.__init__`'s defaults (bindings/mojolearn/ensemble.py:971; core/schema/gbdt.json)."""
+    """`GradientBoosting.__init__`'s defaults (core/schema/gbdt.json)."""
     var v = List[SchemaValue](capacity=_LEARNER_PARAMS)
     for _ in range(_LEARNER_PARAMS):  # small-loop(the learner's parameters)
         v.append(_none())
     v[_LOSS] = _text("RMSE")
-    v[_DEPTH] = _int_value(6)
+    v[_N_EST] = _int_value(_CATBOOST_ITERATIONS)
     v[_BORDER_COUNT] = _int_value(128)
     v[_SEED] = _int_value(0)
     v[_BAGGING] = _float_value(1.0)
@@ -581,6 +570,15 @@ def _learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaValue]
         var j = schema_param_index(e, names[i])
         if j >= 0 and j < len(finals):
             v[i] = finals[j].copy()
+    if _is_none(v[_N_EST]):
+        v[_N_EST] = _int_value(_CATBOOST_ITERATIONS)
+    if _is_none(v[_DEPTH]):
+        # CatBoost's documented default: 6, and 16 under Lossguide, whose trees max_leaves bounds (lane w1057)
+        v[_DEPTH] = _int_value(_CATBOOST_DEPTH_LOSSGUIDE if _is(v[_GROW], "Lossguide") else _CATBOOST_DEPTH)
+    try:
+        _loss_text_read(v, False)  # the loss's name and its written parameter (refused, if at all, by the hook)
+    except:
+        pass
     if e.kind == GBDT_KIND_ORDERED:
         v[_LOSS] = _text("RMSE")
         v[_BFA] = _bool_value(False)
@@ -620,20 +618,8 @@ def _learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaValue]
 # node's own rows), or GradientBoostingClassifier's default, one symmetric tree with a value per class
 # (gbdt/gbdt_member.mojo `_sk_fit_config`).
 
-#: The words the four append to their NEW words before the feature-list tail (gbdt/gbdt_member.mojo `_SK_WORDS`):
-#: [max_features form, its number, n_iter_no_change (0: no early stopping), validation_fraction (a fraction in
-#: (0, 1); -k: k rows; 0: None, the training rows), early stopping (0 off, 1 on, 2 'auto': on above 10000 rows),
-#: the family (1 GradientBoosting*, 2 HistGradientBoosting*), min_samples_leaf, min_weight_fraction_leaf,
-#: min_impurity_decrease (lane w706), ccp_alpha, warm_start (0 or 1; lane w707)].
-#: The max_features form: 0 None (every feature), 1 an int count, 2 a float fraction, 3 'sqrt', 4 'log2'.
-comptime GBDT_SK_WORDS = 11
-comptime _SK_MF_ALL = 0
-comptime _SK_MF_COUNT = 1
-comptime _SK_MF_FRACTION = 2
-comptime _SK_MF_SQRT = 3
-comptime _SK_MF_LOG2 = 4
-comptime _SK_GB = 1
-comptime _SK_HGB = 2
+# The words the four append to their NEW words before the feature-list tail, and the forms two of them hold:
+# gbdt/gbdt_sk_words.mojo (imported at the top), written by `_sk_words` below in that order.
 #: max_depth=None: the deepest tree a Depthwise or Lossguide fit grows (gbdt/options/catboost_options.mojo
 #: MAX_FULL_TREE_DEPTH).
 comptime _SK_DEPTH_NONE = 16
@@ -642,8 +628,18 @@ comptime _SK_LEAVES_NONE = 65536
 #: The GradientBoosting pair's borders a feature: the most the kernels' one-byte compressed index holds
 #: (catboost_options MAX_BORDER_COUNT).
 comptime _SK_BORDERS = 255
-#: n_iter_no_change's largest value: the detector keeps that many losses (its ring), once per fit.
-comptime _SK_MAX_WAIT = 1000000
+
+
+def _sk_stop_wait(wait: Int, stages: Float64) -> Int:
+    """(lane w1049) The count of losses the stopping rule keeps for n_iter_no_change = `wait` in a fit of `stages`
+    stages (n_estimators, max_iter; a warm fit's total): `wait` itself up to one more than the stages. Both rules
+    (gbdt/overfitting_detector/overfitting_detector.mojo OD_SK_GB, OD_SK_HGB) stop only once more than `wait` losses
+    exist, the HistGradientBoosting one counting the baseline's too, so a rule of stages + 1 losses never stops, as
+    any larger one never does: the detector's memory is bounded by the fit's own length and the parameter by nothing.
+    (It was refused above 1000000.)"""
+    var most = 2147483647.0
+    var bound = Int(stages if stages < most else most) + 1
+    return max(min(wait, bound), 1)
 
 
 def _sk_family(e: SchemaEstimator) -> Int:
@@ -668,6 +664,12 @@ def _sk_count(v: SchemaValue) -> Bool:
         return True
     return (v.kind == SCHEMA_VALUE_FLOAT and isfinite(v.number) and v.number >= 1.0 and v.number < 9.2e18
             and v.number == Float64(Int(v.number)))
+
+
+def _sk_split_fraction(v: SchemaValue) -> Bool:
+    """Whether min_samples_split is given as a fraction of the rows: any float in (0, 1], 1.0 (every row) included, as
+    scikit-learn reads a float (audit w1049a: 1.0 was read as the count 1 and refused)."""
+    return v.kind == SCHEMA_VALUE_FLOAT and v.number > 0.0 and v.number <= 1.0
 
 
 def _sk_max_features(v: SchemaValue, mut value: Float64) -> Int:
@@ -705,6 +707,8 @@ def _sk_od(e: SchemaEstimator, family: Int, classifier: Bool, loss: SchemaValue)
     (gbdt/gbdt_member.mojo `_sk_fit_config`)."""
     var absolute = not classifier and _is(loss, "absolute_error")  # the learner's MAE curve is half the absolute error
     if family == _SK_GB:
+        if classifier and _is(loss, "exponential"):
+            return String("sklearn_gb")  # (lane w1049) scikit-learn's factor is 1 for the exponential loss
         if classifier or absolute:
             return String("sklearn_gb_x2")  # a classifier: 2 * HalfBinomialLoss, the deviance, the Logloss doubled
         return String("sklearn_gb")  # the squared error too: 2 * HalfSquaredError is the learner's mean squared error
@@ -715,6 +719,57 @@ def _sk_od(e: SchemaEstimator, family: Int, classifier: Bool, loss: SchemaValue)
     return String("sklearn_hgb")
 
 
+def _sk_scoring_word(classifier: Bool, scoring: SchemaValue) -> Int:
+    """(lane w1068) HistGradientBoosting's `scoring` as its word (gbdt/gbdt_sk_words.mojo GBDT_SK_W_SCORING): 0 for
+    'loss', the scorer's code + 1 for a name of the scorers' one table (core/msel_scorer_words.mojo: the class has
+    decision_function, so a scorer of either response reads it, as scikit-learn picks), None the class's own score
+    (sklearn check_scoring: accuracy, or R^2); -1 for a name that is no scorer. Once per construction and per fit."""
+    if _is(scoring, "loss"):
+        return 0
+    if scoring.kind == SCHEMA_VALUE_NONE:
+        return msel_scorer_code(String("accuracy") if classifier else String("r2"), True) + 1
+    if scoring.kind != SCHEMA_VALUE_TEXT:
+        return -1
+    var code = msel_scorer_code(scoring.text, True)
+    return code + 1 if code > 0 else -1
+
+
+def _sk_monotone(mono: SchemaValue) -> Bool:
+    """Whether HistGradientBoosting's monotonic_cst constrains a feature: some value that is not 0, of a list by
+    position or of a dict by column name (a dict keyed by numbers is refused, `_sk_refusals`). Total."""
+    if mono.kind == SCHEMA_VALUE_NONE or mono.kind == SCHEMA_VALUE_TEXT:
+        return False
+    var count = len(mono.numbers)
+    if mono.kind == SCHEMA_VALUE_DICT:
+        count = min(len(mono.keys), len(mono.numbers))
+    for k in range(count):  # small-loop(the constraints of one parameter value, once per construction or fit)
+        if mono.numbers[k] != 0.0:
+            return True
+    return False
+
+
+def _sk_rows_rule(e: SchemaEstimator, finals: List[SchemaValue]) -> Bool:
+    """(audit w1056a) Whether this fit is grown by scikit-learn's own constrained search
+    (gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo, "SCIKIT-LEARN'S BOUNDED CALCER"): a
+    HistGradientBoosting fit with a monotone constraint, of any loss (binary for the classifier), or with
+    interaction_cst under a loss the learner's other constrained search does not carry. Its children's values and gains
+    are Newton steps of the summed Hessians, its min_samples_leaf counts rows, whatever their weights. Total."""
+    if _sk_family(e) != _SK_HGB:
+        return False
+    if _sk_monotone(_host_value(e, finals, "monotonic_cst")):
+        return True
+    var loss = _host_value(e, finals, "loss")
+    return (not _is_none(_host_value(e, finals, "interaction_cst"))
+            and not (_is(loss, "squared_error") or _is(loss, "log_loss")))
+
+
+def _sk_solved_leaves(loss: SchemaValue) -> Bool:
+    """The losses whose leaf is a percentile of its residuals (scikit-learn's not differentiable ones): their Hessian
+    is 1, a row's weight, and the reference replaces the searched leaf values, bounds and all, by the percentile
+    (gradient_boosting.py `_update_leaves_values`)."""
+    return _is(loss, "absolute_error") or _is(loss, "quantile")
+
+
 def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
     """The four scikit-learn classes' own checks at the fit, before the learner's: the loss, the union-typed
     parameters (min_samples_split, min_samples_leaf, max_features, validation_fraction, early_stopping, scoring,
@@ -722,47 +777,51 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
     var family = _sk_family(e)
     var classifier = e.kind == GBDT_KIND_CLASSIFIER or e.kind == GBDT_KIND_HIST_CLASSIFIER
     var loss = _host_value(e, finals, "loss")
+    # (lane w1049) the two limits of the trees themselves, in the words of the class the caller constructed (they were
+    # the learner's: "max_depth must be in 0..16 (CatBoost's maximum tree depth)", "Maximum leaves count for Lossguide
+    # grow policy is 65536"): scikit-learn has no such limits, so these are this library's refusals, by name
+    var depth = _host_value(e, finals, "max_depth")
+    if not _is_none(depth) and _sk_count(depth) and depth.number > Float64(_SK_DEPTH_NONE):
+        raise Error("NotImplementedError: max_depth=" + _repr(depth) + " is not implemented: a tree of " + e.name
+            + " has at most " + String(_SK_DEPTH_NONE) + " levels here. Give max_depth of at most "
+            + String(_SK_DEPTH_NONE) + "; max_depth=None grows to that depth.")
+    var leaf_nodes = _host_value(e, finals, "max_leaf_nodes")
+    if not _is_none(leaf_nodes) and _sk_count(leaf_nodes) and leaf_nodes.number > Float64(_SK_LEAVES_NONE):
+        raise Error("NotImplementedError: max_leaf_nodes=" + _repr(leaf_nodes) + " is not implemented: a tree of "
+            + e.name + " has at most " + String(_SK_LEAVES_NONE) + " leaves here. Give max_leaf_nodes of at most "
+            + String(_SK_LEAVES_NONE) + "; max_leaf_nodes=None allows that many.")
     if classifier:
-        if family == _SK_GB and _is(loss, "exponential"):
-            raise Error("NotImplementedError: loss='exponential' is not implemented: the boosting kernels have no "
-                + "exponential loss. Use loss='log_loss', or AdaBoostClassifier for AdaBoost's reweighting.")
-        if not _is(loss, "log_loss"):
+        # (lane w1049) GradientBoostingClassifier's 'exponential' is served (`_sk_learner`); more than two classes are
+        # refused at the fit in scikit-learn's words (gbdt/gbdt_member.mojo `_sk_fit_config`)
+        if not (_is(loss, "log_loss") or (family == _SK_GB and _is(loss, "exponential"))):
             raise Error(_sk_text(e, "loss", String("a str among {'exponential', 'log_loss'}") if family == _SK_GB
                 else String("a str among {'log_loss'}"), loss))
     elif family == _SK_GB:
-        if _is(loss, "huber"):
-            raise Error("NotImplementedError: loss='huber' is not implemented: scikit-learn re-estimates its threshold "
-                + "every stage as the alpha-quantile of the absolute residuals, which the boosting kernels do not do. "
-                + "GradientBoosting(loss='Huber', loss_delta=...) takes a fixed threshold.")
-        if not (_is(loss, "squared_error") or _is(loss, "absolute_error") or _is(loss, "quantile")):
+        # (lane w1049) 'huber' is served: its threshold re-estimated every stage (`_sk_learner`, `_sk_words`)
+        if not (_is(loss, "squared_error") or _is(loss, "absolute_error") or _is(loss, "quantile")
+                or _is(loss, "huber")):
             raise Error(_sk_text(e, "loss", "a str among {'absolute_error', 'huber', 'quantile', 'squared_error'}",
                 loss))
     else:
-        if _is(loss, "gamma"):
-            raise Error("NotImplementedError: loss='gamma' is not implemented: the boosting kernels have no gamma "
-                + "deviance (their Tweedie loss takes a variance power below 2). Use loss='poisson', or "
-                + "GradientBoosting(loss='Tweedie', loss_variance_power=...).")
         if not (_is(loss, "squared_error") or _is(loss, "absolute_error") or _is(loss, "quantile")
-                or _is(loss, "poisson")):
+                or _is(loss, "poisson") or _is(loss, "gamma")):
             raise Error(_sk_text(e, "loss",
                 "a str among {'absolute_error', 'gamma', 'poisson', 'quantile', 'squared_error'}", loss))
         if _is(loss, "quantile"):
             var q = _host_value(e, finals, "quantile")
             if _is_none(q):
                 raise Error("ValueError: When loss=quantile, quantile must be set to a float in [0, 1].")
-            if not (_real(q) and q.number > 0.0 and q.number < 1.0):
-                raise Error("NotImplementedError: quantile=" + _repr(q) + " is not taken: the quantile loss is "
-                    + "built for levels strictly between 0 and 1.")
+            # (audit w1049a) the parameter takes [0, 1] and the fit refuses its two ends, in scikit-learn's words: its
+            # pinball loss is made for a level strictly inside (sklearn/_loss/loss.py PinballLoss, `check_scalar`)
+            if _real(q) and q.number <= 0.0:
+                raise Error("ValueError: quantile == " + _str(q) + ", must be > 0.")
+            if _real(q) and q.number >= 1.0:
+                raise Error("ValueError: quantile == " + _str(q) + ", must be < 1.")
     if family == _SK_GB:
         var split = _host_value(e, finals, "min_samples_split")
-        if _sk_count(split):
-            if split.number < 2.0:
-                raise Error(_sk_text(e, "min_samples_split",
-                    "an int in the range [2, inf) or a float in the range (0.0, 1.0]", split))
-        elif split.kind == SCHEMA_VALUE_FLOAT and split.number > 0.0 and split.number <= 1.0:
-            raise Error("NotImplementedError: min_samples_split=" + _repr(split) + " is a fraction of the rows, "
-                + "which is not implemented here; give the count of rows as an int of at least 2")
-        else:
+        # (lane w1049) a float in (0, 1] is a fraction of the fit's rows, resolved at the fit by scikit-learn's rule,
+        # max(2, ceil(fraction rows)) (`_sk_words`, gbdt/gbdt_member.mojo `_sk_fit_config`)
+        if not _sk_split_fraction(split) and not (_sk_count(split) and split.number >= 2.0):
             raise Error(_sk_text(e, "min_samples_split",
                 "an int in the range [2, inf) or a float in the range (0.0, 1.0]", split))
     var leaf = _host_value(e, finals, "min_samples_leaf")
@@ -770,10 +829,9 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
         if leaf.number < 1.0:
             raise Error(_sk_text(e, "min_samples_leaf", String("an int in the range [1, inf)") if family == _SK_HGB
                 else String("an int in the range [1, inf) or a float in the range (0.0, 1.0)"), leaf))
-    elif family == _SK_GB and leaf.kind == SCHEMA_VALUE_FLOAT and leaf.number > 0.0 and leaf.number < 1.0:
-        raise Error("NotImplementedError: min_samples_leaf=" + _repr(leaf) + " is a fraction of the rows, which is "
-            + "not implemented here; give the count of rows as an int")
-    else:
+    elif not (family == _SK_GB and leaf.kind == SCHEMA_VALUE_FLOAT and leaf.number > 0.0 and leaf.number < 1.0):
+        # (lane w1049) the GradientBoosting pair's float in (0, 1) is a fraction of the fit's rows, ceil(fraction rows)
+        # at the fit
         raise Error(_sk_text(e, "min_samples_leaf", String("an int in the range [1, inf)") if family == _SK_HGB
             else String("an int in the range [1, inf) or a float in the range (0.0, 1.0)"), leaf))
     var mf = _host_value(e, finals, "max_features")
@@ -785,18 +843,25 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
     elif form < 0:
         raise Error(_sk_text(e, "max_features",
             "an int in the range [1, inf), a float in the range (0.0, 1.0], a str among {'log2', 'sqrt'} or None", mf))
-    var stop = _host_value(e, finals, "n_iter_no_change")
-    if not _is_none(stop) and _sk_count(stop) and stop.number > Float64(_SK_MAX_WAIT):
-        raise Error("NotImplementedError: n_iter_no_change=" + _repr(stop) + " is above "
-            + String(_SK_MAX_WAIT) + ", the most validation losses the early stopping keeps")
+    # (lane w1049) n_iter_no_change has no cap: the stopping rule keeps no more losses than the fit has stages
+    # (`_sk_learner`, `_sk_stop_wait`)
     if family == _SK_HGB:
         var early = _host_value(e, finals, "early_stopping")
         if not (_is(early, "auto") or early.kind == SCHEMA_VALUE_BOOL):
             raise Error(_sk_text(e, "early_stopping", "a str among {'auto'} or an instance of 'bool'", early))
+        # (lane w1068) `scoring` given as a scorer's name is served: the score of the validation (or training) rows at
+        # the start and after every iteration (gbdt/stage_scorer.mojo). scikit-learn looks the name up only in a fit that
+        # may stop early; a scorer object has no name the fit can carry to the scorers' table
         var scoring = _host_value(e, finals, "scoring")
-        if not _is(scoring, "loss"):
-            raise Error("NotImplementedError: scoring=" + _repr(scoring) + " is not implemented: early stopping "
-                + "here reads the loss of the validation rows. Use scoring='loss'.")
+        if scoring.kind != SCHEMA_VALUE_TEXT and scoring.kind != SCHEMA_VALUE_NONE:
+            if scoring.kind == SCHEMA_VALUE_ESTIMATOR or scoring.kind == SCHEMA_VALUE_CALLABLE:
+                raise Error("NotImplementedError: scoring takes 'loss', None or the name of a scorer (one of "
+                    + "get_scorer_names()) on " + e.name + "; a scorer object or a callable is not called.")
+            raise Error(_sk_text(e, "scoring", "an instance of 'str', a callable or None", scoring))
+        if _sk_scoring_word(classifier, scoring) < 0 and not (
+                early.kind == SCHEMA_VALUE_BOOL and early.number == 0.0):
+            raise Error("ValueError: " + _repr(scoring) + " is not a valid scoring value. Use "
+                + "sklearn.metrics.get_scorer_names() to get valid options.")
         var vfrac = _host_value(e, finals, "validation_fraction")
         if not _is_none(vfrac):
             var fraction_ok = vfrac.kind == SCHEMA_VALUE_FLOAT and vfrac.number > 0.0 and vfrac.number < 1.0
@@ -811,19 +876,57 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
                 + "GradientBoosting(cat_features=...) encodes categories by ordered target statistics, "
                 + "GradientBoosting(one_hot_features=...) splits one category from the rest.")
         var mono = _host_value(e, finals, "monotonic_cst")
-        if mono.kind == SCHEMA_VALUE_DICT:
-            raise Error("NotImplementedError: monotonic_cst as a dict names features by column name, which an "
-                + "array X does not have; give one constraint (-1, 0 or 1) per feature, in column order")
-        var inter = _host_value(e, finals, "interaction_cst")
-        if _is(inter, "pairwise") or _is(inter, "no_interactions"):
-            raise Error("NotImplementedError: interaction_cst=" + _repr(inter) + " is not implemented: give the "
-                + "groups of feature positions themselves (a list of lists; 'no_interactions' is one group per "
-                + "feature)")
+        if mono.kind == SCHEMA_VALUE_TEXT:
+            # (audit w1056a) the text form is the booster's (XGBoost's "(1,0,-1)"); this class refuses it, as its own
+            raise Error(_sk_text(e, "monotonic_cst", "an array-like, an instance of 'dict' or None", mono))
+        if mono.kind == SCHEMA_VALUE_DICT and len(mono.keys) == 0 and len(mono.numbers) > 0:
+            # (lane w1056) a dict keyed by column NAMES is served: resolved at the fit from its feature names
+            # (core/member_fit_names.mojo). scikit-learn's dict has no other keys: one keyed by numbers names no column
+            # of any table, refused in its words for a fit without feature names (`_check_monotonic_cst`)
+            raise Error("ValueError: " + e.name + " was not fitted on data with feature names. Pass monotonic_cst as "
+                + "an integer array instead.")
+        if mono.kind == SCHEMA_VALUE_DICT and len(mono.numbers) >= len(mono.keys):
+            for i in range(len(mono.keys)):  # small-loop(the dict's entries, once per fit)
+                var cst = mono.numbers[i]
+                if not (cst == -1.0 or cst == 0.0 or cst == 1.0):
+                    # scikit-learn's words (`_check_monotonic_cst`), before the learner's own of the same rule
+                    raise Error("ValueError: monotonic_cst['" + mono.keys[i] + "'] must be either -1, 0 or 1. Got "
+                        + _repr(_whole_value(cst)) + ".")
+        if mono.kind == SCHEMA_VALUE_NUMBERS or mono.kind == SCHEMA_VALUE_ARRAY:
+            # (audit w1056a) scikit-learn's words for a list (`_check_monotonic_cst`: the other values, sorted, each
+            # once); they were the learner's, which name another parameter
+            var other = List[Float64]()
+            for i in range(len(mono.numbers)):  # small-loop(the constraints of one parameter value, once per fit)
+                var cst = mono.numbers[i]
+                if cst == -1.0 or cst == 0.0 or cst == 1.0:
+                    continue
+                var pos = 0
+                while pos < len(other) and other[pos] < cst:  # small-loop(the refused values)
+                    pos += 1
+                if pos < len(other) and other[pos] == cst:
+                    continue
+                other.insert(pos, cst)
+            if len(other) > 0:
+                var listed = String("[")
+                for i in range(len(other)):  # small-loop(the refused values, refusal words only)
+                    listed += (", " if i > 0 else "") + _repr(_whole_value(other[i]))
+                raise Error("ValueError: monotonic_cst must be an array-like of -1, 0 or 1. Observed values: "
+                    + listed + "].")
+        # (audit w1056a) every loss of the regressor and the binary classifier take a monotone constraint, as
+        # scikit-learn's (`_sk_rows_rule`); more than two classes are refused at the fit in its words
+        # (gbdt/gbdt_member.mojo `_sk_fit_config`)
+        # (lane w1049) interaction_cst 'pairwise' and 'no_interactions' are served: their groups are made at the fit,
+        # which knows the feature count (`_sk_learner`, `_sk_words`, gbdt/gbdt_member.mojo `_sk_interaction_text`)
         if classifier:
+            # (lane w1049) class_weight='balanced' is served: each row's weight times n_samples / (n_classes * its
+            # class's count), made at the fit from the class codes (`_sk_words`, gbdt/gbdt_member.mojo `_fit`).
+            # (lane w1056) A dict is served: it is keyed by class labels, which the core matches to the fit's classes
+            # and lends as one weight a class (core/member_host_door.mojo `_class_weight_given`: its keys and values
+            # are refused there, in scikit-learn's words); nothing is packed for it here (it was refused)
             var weights = _host_value(e, finals, "class_weight")
-            if not _is_none(weights):
-                raise Error("NotImplementedError: class_weight=" + _repr(weights) + " is not implemented on this "
-                    + "class; pass the per-row weights to fit(sample_weight=...)")
+            if not _is_none(weights) and not _is(weights, "balanced") and weights.kind != SCHEMA_VALUE_DICT:
+                raise Error(_sk_text(e, "class_weight",
+                    "an instance of 'dict', a str among {'balanced'} or None", weights))
 
 
 def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaValue]:
@@ -835,17 +938,29 @@ def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaVal
     var loss = _host_value(e, finals, "loss")
     if classifier:
         # binary here; more classes switch the fit to MultiClass (gbdt/gbdt_member.mojo `_sk_fit_config`)
-        v[_LOSS] = _text("Logloss")
+        # (lane w1049) 'exponential': AdaBoost's loss on the class code (gbdt/targets/pointwise_bodies.mojo
+        # BODY_OBJ_EXPONENTIAL), the same one Newton step a leaf (sklearn/ensemble/_gb.py `_update_terminal_regions`)
+        v[_LOSS] = _text("Exponential") if family == _SK_GB and _is(loss, "exponential") else _text("Logloss")
         v[_METHOD] = _text("Newton")  # scikit-learn's leaf value: one Newton step of the binomial deviance
         v[_ITERS] = _int_value(1)
-    elif _is(loss, "absolute_error"):
-        v[_LOSS] = _text("MAE")  # the leaves' median of the residuals (the loss's Exact estimation)
+    elif _is(loss, "absolute_error") or (family == _SK_GB and _is(loss, "huber")):
+        # the leaves' median of the residuals (the loss's Exact estimation). (lane w1049) 'huber' is fitted over the
+        # same learner loss: scikit-learn's Huber fit starts at the median and its leaf value begins with the leaf's
+        # median; the stage driver takes the rest from the `_SK_W_HUBER` word (gbdt/options/stage_options.mojo
+        # `huber_level`): each stage's threshold, the clipped gradient the tree is grown on and the leaf's second term
+        v[_LOSS] = _text("MAE")
     elif _is(loss, "quantile"):
         v[_LOSS] = _text("Quantile")
         var level = _host_value(e, finals, String("alpha") if family == _SK_GB else String("quantile"))
         v[_LOSS_ALPHA] = _float_value(_float_or(level, 0.9 if family == _SK_GB else 0.5))
     elif family == _SK_HGB and _is(loss, "poisson"):
         v[_LOSS] = _text("Poisson")  # the log link, as scikit-learn's HalfPoissonLoss
+        v[_METHOD] = _text("Newton")
+        v[_ITERS] = _int_value(1)
+    elif family == _SK_HGB and _is(loss, "gamma"):
+        # (lane w1049) the half gamma deviance under the log link, scikit-learn's HalfGammaLoss
+        # (gbdt/targets/pointwise_bodies.mojo BODY_OBJ_GAMMA): one Newton step a leaf, predict the exponential
+        v[_LOSS] = _text("Gamma")
         v[_METHOD] = _text("Newton")
         v[_ITERS] = _int_value(1)
     else:
@@ -875,7 +990,7 @@ def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaVal
             v[_MAX_LEAVES] = _int_value(_int_or(leaves, 31))
         # min_samples_split: a node of fewer rows is a leaf, which is min_data_in_leaf's own meaning
         var split = _host_value(e, finals, "min_samples_split")
-        v[_MIN_DATA] = _int_value(_int_or(split, 2) if _sk_count(split) else 1)
+        v[_MIN_DATA] = _int_value(_int_or(split, 2) if _sk_count(split) and not _sk_split_fraction(split) else 1)
         v[_BFA] = _bool_value(_is_none(_host_value(e, finals, "init")))
     else:
         v[_N_EST] = _int_value(_int_or(_host_value(e, finals, "max_iter"), 100))
@@ -892,10 +1007,24 @@ def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaVal
         if not _is_none(mono):
             v[_MONO] = mono.copy()
         var inter = _host_value(e, finals, "interaction_cst")
-        if not _is_none(inter) and not _is(inter, "pairwise") and not _is(inter, "no_interactions"):
+        if _is(inter, "pairwise") or _is(inter, "no_interactions"):
+            # (lane w1049) the two words name groups over EVERY feature, a count only the fit knows: one group of
+            # column 0 stands here, so the learner's checks and settings of an interaction-constrained fit are this
+            # fit's (R6, R7, the grow policy and the score), and the fit writes the word's own groups in its place
+            v[_INTER] = _text("[[0]]")
+        elif not _is_none(inter):
             v[_INTER] = inter.copy()
     var leaf = _sk_leaf_count(_host_value(e, finals, "min_samples_leaf"))
     v[_SCORE] = _text("L2")
+    if _sk_rows_rule(e, finals):
+        # (lane w1056, audit w1056a) scikit-learn's bounded search: the search plane is the summed Hessian of the loss
+        # ("NewtonL2"; under the squared error a row's Hessian is its weight), and the summed weight where the Hessian
+        # is 1 ("L2": the losses of a solved leaf). A split must have a gain above 0 (splitting.pyx: `gain >
+        # self.min_gain_to_split`), which a bounded split need not have. Nothing here for a fit without a constraint:
+        # its score, its gains and its bits are what they were
+        if not _sk_solved_leaves(loss):
+            v[_SCORE] = _text("NewtonL2")
+        v[_GAIN] = _float_value(0.0)
     if leaf > 1.0:
         # under the first-order score each row enters a child's bound with its weight: the row count unweighted
         v[_HESSIAN] = _float_value(leaf)
@@ -911,7 +1040,7 @@ def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaVal
     if early:
         v[_OD_TYPE] = _text(_sk_od(e, family, classifier, loss))
         v[_OD_PVALUE] = _float_value(_float_or(_host_value(e, finals, "tol"), 1e-4 if family == _SK_GB else 1e-7))
-        v[_OD_WAIT] = _int_value(max(_int_or(stop, 10), 1))
+        v[_OD_WAIT] = _int_value(_sk_stop_wait(_int_or(stop, 10), v[_N_EST].number))
     v[_BOOSTING] = _text("Plain")
     return v^
 
@@ -958,6 +1087,47 @@ def _sk_words(e: SchemaEstimator, finals: List[SchemaValue], mut words: List[Flo
     # lane w707: ccp_alpha (the GradientBoosting pair's; HistGradientBoosting has none) and warm_start (all four)
     words.append(_sk_bounded(_host_value(e, finals, "ccp_alpha"), 1.7976931348623157e308) if family == _SK_GB else 0.0)
     words.append(1.0 if _host_value(e, finals, "warm_start").number != 0.0 else 0.0)
+    # lane w1049: GradientBoostingRegressor(loss='huber')'s level, its `alpha` (0: any other loss)
+    var huber = 0.0
+    if family == _SK_GB and e.kind == GBDT_KIND_REGRESSOR and _is(_host_value(e, finals, "loss"), "huber"):
+        huber = _float_or(_host_value(e, finals, "alpha"), 0.9)
+        if not (huber > 0.0 and huber < 1.0):
+            huber = 0.9
+    words.append(huber)
+    # lane w1049: min_samples_split and min_samples_leaf given as fractions of the rows (the GradientBoosting pair's;
+    # 0: a count, or the other family), resolved against the fit's rows
+    var split_fraction = 0.0
+    var leaf_fraction = 0.0
+    if family == _SK_GB:
+        var split = _host_value(e, finals, "min_samples_split")
+        if _sk_split_fraction(split):
+            split_fraction = split.number
+        var leaf = _host_value(e, finals, "min_samples_leaf")
+        if not _sk_count(leaf) and leaf.kind == SCHEMA_VALUE_FLOAT and leaf.number > 0.0 and leaf.number < 1.0:
+            leaf_fraction = leaf.number
+    words.append(split_fraction)
+    words.append(leaf_fraction)
+    # lane w1049: HistGradientBoosting's interaction_cst given as a word (0: none or the groups themselves, 1
+    # 'pairwise', 2 'no_interactions')
+    var inter_word = 0.0
+    if family == _SK_HGB:
+        var inter = _host_value(e, finals, "interaction_cst")
+        if _is(inter, "pairwise"):
+            inter_word = Float64(GBDT_SK_INTER_PAIRWISE)
+        elif _is(inter, "no_interactions"):
+            inter_word = Float64(GBDT_SK_INTER_SINGLE)
+    words.append(inter_word)
+    # lane w1049: HistGradientBoostingClassifier's class_weight (0 None, 1 'balanced')
+    var balanced = 0.0
+    if family == _SK_HGB and e.kind == GBDT_KIND_HIST_CLASSIFIER and _is(_host_value(e, finals, "class_weight"),
+                                                                           "balanced"):
+        balanced = 1.0
+    words.append(balanced)
+    # lane w1068: HistGradientBoosting's scoring (0 'loss', else the scorer's code + 1; a value the checks refuse is 0)
+    var scoring = 0
+    if family == _SK_HGB:
+        scoring = max(_sk_scoring_word(e.kind == GBDT_KIND_HIST_CLASSIFIER, _host_value(e, finals, "scoring")), 0)
+    words.append(Float64(scoring))
 
 
 # ---------------------------------------------------------------- the split constraints (DOOR:254-438)
@@ -1000,10 +1170,17 @@ def _scan_int_text(text: String, name: String, mut values: List[Int], mut offset
 
 
 def _constraint_feature(key: SchemaValue, what: String) raises -> Int:
-    """DOOR:295 `_constraint_feature` with no X (`resolve` False): a column name stands as column 0 (the fit refuses
-    it: `gbdt_names_hook`); an integer is the index."""
+    """DOOR:295 `_constraint_feature` with no X (`resolve` False): an integer is the index. (Lane w1056) A column name
+    has no index before a fit: it stands as MEMBER_COLUMN_BY_NAME, a column no table has, and the fit writes the name's
+    own column in its place from its feature names (core/member_fit_names.mojo); a fit the names do not reach refuses
+    it in words (gbdt/gbdt_member.mojo `_named_constraints`). It stood as column 0, which a fit that missed the refusal
+    would have constrained. (audit w1056a) A name in an interaction group, which no step resolves, is refused here: it
+    was read as column 0."""
     if key.kind == SCHEMA_VALUE_TEXT:
-        return 0
+        if what == "interaction_constraints":
+            raise Error("NotImplementedError: mojolearn: interaction_constraints names the feature " + _repr(key)
+                + "; give the groups as column indices")
+        return MEMBER_COLUMN_BY_NAME
     if key.kind != SCHEMA_VALUE_INT:
         raise Error("TypeError: " + what + " takes column indices or column names, got " + _repr(key))
     var index = Int(key.integer)
@@ -1026,7 +1203,8 @@ def _constraint_sign(value: SchemaValue) raises -> Int:
 
 def _constraint_request(mono: SchemaValue, inter: SchemaValue, reg_alpha: Float64, max_delta_step: Float64,
                         monotone_penalty: Float64) raises -> SplitConstraintsRequest:
-    """DOOR:335 `gbdt_constraint_request` over the C value forms (module note), names standing as column 0."""
+    """DOOR:335 `gbdt_constraint_request` over the C value forms (module note), names standing as a column no table
+    has (`_constraint_feature`)."""
     var r = SplitConstraintsRequest()
     r.reg_alpha = reg_alpha
     r.max_delta_step = max_delta_step
@@ -1175,8 +1353,8 @@ def _ordered_facts(v: List[SchemaValue], grow: SchemaValue, score: SchemaValue, 
 
 
 def _gbdt_check_constraints(v: List[SchemaValue], constraints: SplitConstraintsRequest, monotone: Bool,
-                            symmetric: Bool, score: SchemaValue) raises:
-    """R36, DOOR:1750 `_gbdt_check_constraints`, in its order and words."""
+                            symmetric: Bool, score: SchemaValue, rows_rule: Bool) raises:
+    """R36, DOOR:1750 `_gbdt_check_constraints`, in its order and words. `rows_rule`: `gbdt_store`'s."""
     ref how = v[_MONO_METHOD]
     if not _is_none(how) and not _is(how, "basic"):
         if _is(how, "intermediate") or _is(how, "advanced"):
@@ -1194,7 +1372,7 @@ def _gbdt_check_constraints(v: List[SchemaValue], constraints: SplitConstraintsR
             raise Error("ValueError: mojolearn: scale_pos_weight must be a finite number above 0 or None, got " + _repr(pos_weight))
         if not _is(v[_LOSS], "Logloss"):
             raise Error("ValueError: mojolearn: scale_pos_weight weights the positive class of a binary "
-                + "classification and requires loss='Logloss', got loss=" + _repr(v[_LOSS]))
+                + "classification and requires loss_function='Logloss', got loss_function=" + _repr(v[_LOSS]))
         if not _is_none(v[_CLASS_WEIGHTS]):
             raise Error("ValueError: mojolearn: scale_pos_weight and class_weights are two spellings of the class "
                 + "weights; give one of them (class_weights=[1.0, scale_pos_weight])")
@@ -1210,7 +1388,7 @@ def _gbdt_check_constraints(v: List[SchemaValue], constraints: SplitConstraintsR
         raise Error("ValueError: mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "
             + "max_delta_step require leaf_estimation_method 'Newton' or 'Gradient' (None "
             + "resolves to 'Newton'), got " + _repr(method))
-    if monotone:
+    if monotone and not rows_rule:
         if not (_is(score, "NewtonL2") or _is(score, "NewtonCosine")):
             raise Error("ValueError: mojolearn: monotone_constraints requires score_function 'NewtonL2' or "
                 + "'NewtonCosine' (the value bounds are Newton steps), got " + _repr(score)
@@ -1225,31 +1403,141 @@ def _gbdt_check_constraints(v: List[SchemaValue], constraints: SplitConstraintsR
                 + "threshold; None resolves to 1), got " + _repr(iters))
 
 
-def _loss_parameters_read(v: List[SchemaValue]) raises:
-    """Lane w848 (2026-12-24): each loss_* value given is read by the loss, or refused: before, loss_alpha=0.3 with
-    loss='RMSE' fitted the RMSE and dropped the 0.3 (CatBoost refuses 'RMSE:alpha=0.3' too). The readers are the
-    learner's own (gbdt/options/loss_description.mojo `kernel_alpha`, `get_logloss_border`; the CPU column's
-    gbdt/mojolearn_gbdt_host_run.mojo `_resolve_pointwise_loss`). A negative number is the learner's word for "not
-    given" (loss_description.mojo `make_loss_description`), for these five and for od_pvalue, od_wait and
-    leaf_estimation_iterations: it fitted the default without a word, so it is refused. At most eight compares, once
-    per construction."""
-    ref loss = v[_LOSS]
-    var which: List[Int] = [_LOSS_ALPHA, _LOSS_Q, _LOSS_DELTA, _LOSS_POWER, _LOSS_BORDER]
-    var readers: List[String] = ["'Quantile', 'LogLinQuantile' or 'Expectile'", "'Lq'", "'Huber'", "'Tweedie'",
-        "'Logloss'"]
-    var names = _learner_names()
-    for i in range(len(which)):  # small-loop(the five loss parameters, once per construction)
-        ref value = v[which[i]]
-        if _is_none(value):
+def _loss_parameter(loss: SchemaValue) -> Tuple[String, Int]:
+    """The one parameter CatBoost's loss text takes for `loss` and its place among the learner's values; ("", -1) for a
+    loss with none. The learner's readers of them: gbdt/options/loss_description.mojo `kernel_alpha`,
+    `get_logloss_border`; the CPU column's gbdt/mojolearn_gbdt_host_run.mojo `_resolve_pointwise_loss`."""
+    if _is(loss, "Quantile") or _is(loss, "LogLinQuantile") or _is(loss, "Expectile"):
+        return (String("alpha"), _LOSS_ALPHA)
+    if _is(loss, "Lq"):
+        return (String("q"), _LOSS_Q)
+    if _is(loss, "Huber"):
+        return (String("delta"), _LOSS_DELTA)
+    if _is(loss, "Tweedie"):
+        return (String("variance_power"), _LOSS_POWER)
+    if _is(loss, "Logloss"):
+        return (String("border"), _LOSS_BORDER)
+    return (String(""), -1)
+
+
+def gbdt_loss_base(text: String) -> String:
+    """The loss's own name in CatBoost's loss text: 'Quantile' of 'Quantile:alpha=0.3'."""
+    var cut = text.find(":")
+    return String(text[byte=0:cut]) if cut >= 0 else text.copy()
+
+
+def _loss_text_read(mut v: List[SchemaValue], validate: Bool) raises:
+    """GradientBoosting's `loss_function` as CatBoost writes it (lane w1057): the loss's name, then ':' and its
+    parameters as name=value, separated by ';'. v[_LOSS] becomes the name alone and the parameter its own place among
+    the learner's values. `validate` False: total, a part that does not read is left out. A parameter the loss does not
+    have is refused by name (lane w848: it was accepted and ignored). Once per hook call."""
+    if v[_LOSS].kind != SCHEMA_VALUE_TEXT:
+        return  # (`gbdt_store` R1 refuses it)
+    var text = v[_LOSS].text.copy()
+    var cut = text.find(":")
+    if cut < 0:
+        return
+    v[_LOSS] = _text(gbdt_loss_base(text))
+    if not _in(v[_LOSS], _losses()):
+        return  # R1 refuses the name first
+    var shown = "loss_function=" + _repr(_text(text))
+    var takes = _loss_parameter(v[_LOSS])
+    var parts = String(text[byte=cut + 1:text.byte_length()]).split(";")
+    for k in range(len(parts)):  # small-loop(the loss's written parameters: one)
+        var part = String(parts[k])
+        var eq = part.find("=")
+        if eq < 1 or eq + 1 >= part.byte_length():
+            if validate:
+                raise Error("ValueError: mojolearn: " + shown + " is not a loss and its parameters: write "
+                    + "'<loss>:<name>=<value>', several separated by ';'")
             continue
-        var reads = (((_is(loss, "Quantile") or _is(loss, "LogLinQuantile") or _is(loss, "Expectile")) and i == 0)
-                    or (_is(loss, "Lq") and i == 1) or (_is(loss, "Huber") and i == 2)
-                    or (_is(loss, "Tweedie") and i == 3) or (_is(loss, "Logloss") and i == 4))
-        if not reads:
-            raise Error("ValueError: mojolearn: " + names[which[i]] + " is read only by loss=" + readers[i]
-                + "; with loss=" + _repr(loss) + " it would be accepted and ignored")
-        if not (_float_or(value, 0.0) >= 0.0):  # (a text that is no number is its own stage's refusal)
-            raise Error("ValueError: mojolearn: " + names[which[i]] + " must be >= 0 when given, got " + _str(value))
+        var name = String(part[byte=0:eq])
+        var given = String(part[byte=eq + 1:part.byte_length()])
+        if name != takes[0]:
+            if validate:
+                raise Error("ValueError: mojolearn: " + shown + ": " + v[_LOSS].text + " takes no parameter '" + name
+                    + "'" + ("; it takes '" + takes[0] + "'" if takes[1] >= 0 else String("; it takes none")))
+            continue
+        if validate and not _is_none(v[takes[1]]):
+            raise Error("ValueError: mojolearn: " + shown + " gives '" + name + "' twice")
+        var parsed = schema_parse_float(given)
+        if not parsed.ok:
+            if validate:
+                raise Error("ValueError: mojolearn: " + shown + ": " + name + " must be a number, got '" + given + "'")
+            continue
+        var x = parsed.number
+        # the ranges CatBoost documents (Lq's q, Tweedie's variance_power); the rest finite and not negative, the
+        # learner's word for a parameter that is not given
+        var range_words = String("")
+        if takes[1] == _LOSS_Q and not (x >= 1.0 and isfinite(x)):
+            range_words = String("at least 1")
+        elif takes[1] == _LOSS_POWER and not (x > 1.0 and x < 2.0):
+            range_words = String("above 1 and below 2")
+        elif not (x >= 0.0 and isfinite(x)):
+            range_words = String("a finite number of at least 0")
+        if range_words.byte_length() > 0:
+            if validate:
+                raise Error("ValueError: mojolearn: " + shown + ": " + name + " must be " + range_words)
+            continue
+        v[takes[1]] = _float_value(x)
+
+
+def _eval_metric_words(given: SchemaValue, loss: SchemaValue) raises -> String:
+    """GradientBoosting's `eval_metric` (lane w1068) as the config's words (gbdt/targets/pfound_metric.mojo
+    `pfound_words`), empty for None: the metric of the held-out queries in place of the loss's own, by CatBoost's name
+    and in its text, 'PFound' or 'PFound:top=<positions>;decay=<probability>' (either parameter, CatBoost's defaults
+    -1 and 0.85). Anything else is refused by name, and a loss that has no held-out queries. Once per hook call."""
+    if _is_none(given):
+        return String("")
+    var shown = "ValueError: mojolearn: eval_metric=" + _repr(given)
+    var served = (" is not served: write 'PFound' or 'PFound:top=<positions>;decay=<probability>', or None for the "
+        + "loss's own metric")
+    if given.kind != SCHEMA_VALUE_TEXT or gbdt_loss_base(given.text) != "PFound":
+        raise Error(shown + served)
+    if not _in(loss, _querywise_losses()) or _is(loss, "QuerySoftMax"):
+        raise Error(shown + " ranks the held-out queries of a loss_function that takes them: 'QueryRMSE', 'PairLogit', "
+            + "'YetiRank', 'lambdarank' or 'rank_xendcg', not " + _repr(loss))
+    var top = -1
+    var decay = Float32(0.85)
+    var cut = given.text.find(":")
+    if cut < 0:
+        return pfound_words(top, decay)
+    var seen: List[Bool] = [False, False]
+    var parts = String(given.text[byte=cut + 1:given.text.byte_length()]).split(";")
+    for k in range(len(parts)):  # small-loop(the metric's written parameters: two)
+        var part = String(parts[k])
+        var eq = part.find("=")
+        if eq < 1 or eq + 1 >= part.byte_length():
+            raise Error(shown + served)
+        var name = String(part[byte=0:eq])
+        var text = String(part[byte=eq + 1:part.byte_length()])
+        var which = 0 if name == "top" else (1 if name == "decay" else -1)
+        if which < 0:
+            raise Error(shown + ": PFound takes no parameter '" + name + "'; it takes 'top' and 'decay'")
+        if seen[which]:
+            raise Error(shown + " gives '" + name + "' twice")
+        seen[which] = True
+        var parsed = schema_parse_float(text)
+        var x = parsed.number
+        if which == 0:
+            var whole = parsed.ok and (x == -1.0 or (x >= 1.0 and x <= 2147483647.0))
+            if whole:
+                top = Int(x)
+                whole = Float64(top) == x
+            if not whole:
+                raise Error(shown + ": top must be -1 (every position) or a whole number of at least 1")
+        else:
+            if not parsed.ok or not (x >= 0.0 and x <= 1.0):
+                raise Error(shown + ": decay must be a number from 0 to 1")
+            decay = Float32(x)
+    return pfound_words(top, decay)
+
+
+def _settings_not_negative(v: List[SchemaValue]) raises:
+    """Lane w848 (2026-12-24): a negative number is the learner's word for "not given" (loss_description.mojo
+    `make_loss_description`) for od_pvalue, od_wait and leaf_estimation_iterations: it fitted the default without a
+    word, so it is refused. Three compares, once per construction."""
+    var names = _learner_names()
     var counts: List[Int] = [_OD_PVALUE, _OD_WAIT, _ITERS]
     for i in range(len(counts)):  # small-loop(three settings, once per construction)
         ref value = v[counts[i]]
@@ -1257,27 +1545,32 @@ def _loss_parameters_read(v: List[SchemaValue]) raises:
             raise Error("ValueError: mojolearn: " + names[counts[i]] + " must be >= 0 when given, got " + _str(value))
 
 
-def gbdt_store(v: List[SchemaValue]) raises:
+def gbdt_store(v: List[SchemaValue], sk: Bool = False, rows_rule: Bool = False) raises:
     """The constructor's refusals R1-R36 over the learner's values, in DOOR:1839 `_gbdt_store`'s order and words
-    (afam1-c-gbdt-rules.md). Stores nothing: the values are the named state's own."""
+    (afam1-c-gbdt-rules.md). Stores nothing: the values are the named state's own. `sk`: the values are one of the
+    four scikit-learn classes' (`_sk_learner`), whose two own losses (`_sk_only_loss`) pass R1 and R18. `rows_rule`
+    (`_sk_rows_rule`): their constraints run in scikit-learn's bounded search, which carries every loss
+    HistGradientBoosting has and counts rows, so the losses of R7 and R23 and the score of R36 are not asked."""
     ref loss = v[_LOSS]
-    if not _in(loss, _losses()):
-        raise Error("ValueError: mojolearn: loss must be one of " + _LOSSES_REPR + ", got " + _repr(loss))  # R1 :1855
-    var catboost = String("")
-    var ours = -1
-    if _required_param(loss, catboost, ours) and _is_none(v[ours]):  # R2 :1858
-        raise Error("ValueError: mojolearn: " + _str(loss) + " requires " + _learner_names()[ours] + "= (CatBoost's '" + catboost
-            + "', which it makes mandatory)")
-    _loss_parameters_read(v)  # lane w848: a loss_* the loss does not read is refused (it was accepted and ignored)
+    var sk_loss = sk and _sk_only_loss(loss)
+    if not sk_loss and not _in(loss, _losses()):
+        raise Error("ValueError: mojolearn: loss_function must be one of " + _LOSSES_REPR + ", got " + _repr(loss))  # R1
+    if _is(loss, "Lq") or _is(loss, "Huber") or _is(loss, "Tweedie") or _is(loss, "Expectile"):  # R2 :1858
+        var needs = _loss_parameter(loss)
+        if _is_none(v[needs[1]]):
+            raise Error("ValueError: mojolearn: loss_function=" + _repr(loss) + " requires its parameter " + needs[0]
+                + ", as CatBoost does: write '" + _str(loss) + ":" + needs[0] + "=<value>'")
+    _settings_not_negative(v)
     var reg_alpha = _constraint_scalar(v[_REG_ALPHA], "reg_alpha")  # R3 :1866
     var max_delta_step = _step_limit(_constraint_real(v[_MAX_DELTA], "max_delta_step"))  # R4 :1867
     var monotone_penalty = _constraint_scalar(v[_MONO_PENALTY], "monotone_penalty")  # R5 :1868
     var constraints = _constraint_request(v[_MONO], v[_INTER], reg_alpha, max_delta_step, monotone_penalty)  # R6
     var monotone = len(constraints.monotone_features) > 0
     var kind = _request_kind(constraints)
-    if kind != _CONSTRAINT_NONE and not (_is(loss, "RMSE") or _is(loss, "Logloss") or _is(loss, "CrossEntropy")):
+    if kind != _CONSTRAINT_NONE and not rows_rule and not (
+            _is(loss, "RMSE") or _is(loss, "Logloss") or _is(loss, "CrossEntropy")):
         raise Error("ValueError: mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "  # R7 :1874
-            + "max_delta_step support loss 'RMSE', 'Logloss' and 'CrossEntropy', got loss=" + _repr(loss))
+            + "max_delta_step support loss_function 'RMSE', 'Logloss' and 'CrossEntropy', got loss_function=" + _repr(loss))
     var grow = _grow_resolved(v[_GROW], kind)
     var symmetric = _is(grow, "SymmetricTree")
     var lightgbm_rank = _is(loss, "lambdarank") or _is(loss, "rank_xendcg")
@@ -1327,7 +1620,7 @@ def gbdt_store(v: List[SchemaValue]) raises:
             raise Error("ValueError: mojolearn: min_split_gain must be finite and nonnegative or None")
         if symmetric:
             raise Error("ValueError: mojolearn: min_split_gain is only supported for Depthwise and Lossguide")
-    if not symmetric and not _in(loss, _non_symmetric_losses()):  # R18 :1941
+    if not symmetric and not sk_loss and not _in(loss, _non_symmetric_losses()):  # R18 :1941
         if _is(loss, "QuerySoftMax"):
             raise Error("ValueError: QuerySoftMax requires grow_policy='SymmetricTree'")
         raise Error("NotImplementedError: mojolearn: Error: optimization scheme is not supported for "
@@ -1338,7 +1631,7 @@ def gbdt_store(v: List[SchemaValue]) raises:
     if not _is_none(depth):  # R19 :1956
         var depth_int = _py_int(depth)
         if depth_int < 0 or depth_int > 16:
-            raise Error("ValueError: mojolearn: max_depth must be in 0..16 (CatBoost's maximum tree depth), got " + _str(depth))
+            raise Error("ValueError: mojolearn: depth must be in 0..16 (CatBoost's maximum tree depth), got " + _str(depth))
     if not _is_none(max_leaves):  # R20 :1961
         var leaves = _py_int(max_leaves)
         if leaves < 2:
@@ -1349,7 +1642,7 @@ def gbdt_store(v: List[SchemaValue]) raises:
             raise Error("ValueError: mojolearn: max_leaves option works only with lossguide "
                 + "tree growing; under "
                 + "grow_policy=" + _repr(grow) + " CatBoost pins it to "
-                + "2 ** max_depth == " + String(pinned) + ", got " + _str(max_leaves))
+                + "2 ** depth == " + String(pinned) + ", got " + _str(max_leaves))
         if _is(grow, "Lossguide") and leaves > 65536:
             raise Error("ValueError: mojolearn: Maximum leaves count for Lossguide grow "
                 + "policy is 65536, got " + _str(max_leaves))
@@ -1365,23 +1658,23 @@ def gbdt_store(v: List[SchemaValue]) raises:
     var score = _score_resolved(v[_SCORE], loss, grow, kind)
     var unsupported = _unsupported_score(score)
     if unsupported.byte_length() > 0:  # R22 :1989
-        raise Error("NotImplementedError: mojolearn: score_function=" + _repr(score) + " is not "
-            + "honored here -- " + unsupported + ". Reachable values are " + _SCORE_REPR + ".")
+        raise Error("NotImplementedError: mojolearn: score_function=" + _repr(score)
+            + " is not served; the served score functions are " + _SCORE_REPR + ".")
     if _score_code(score) < 0:
         raise Error("ValueError: mojolearn: score_function must be one of " + _SCORE_REPR + ", got " + _repr(score))
     ref hessian = v[_HESSIAN]
     if not _is_none(hessian):  # R23 :1998
         var parsed = _parsed_real(hessian)
         if not isfinite(parsed) or not (parsed >= 0 and parsed <= GBDT_F32_MAX):
-            raise Error("ValueError: mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None")
+            raise Error("ValueError: mojolearn: min_child_weight must be finite nonnegative and <= Float32.MAX_FINITE or None")
         if symmetric:
-            raise Error("ValueError: mojolearn: min_child_hessian requires Depthwise or Lossguide")
+            raise Error("ValueError: mojolearn: min_child_weight requires Depthwise or Lossguide")
         # (lane w520-s4a) under a first-order score (Cosine, L2) the plane the bound reads holds each child's summed
         # sample weight, its row count unweighted (gbdt/options/child_hessian.mojo): any loss; under a Newton score
         # the weighted Hessian, for the losses whose Hessian the kernels store there
         var newton_score = _is(score, "NewtonL2") or _is(score, "NewtonCosine")
-        if newton_score and not (_is(loss, "RMSE") or _is(loss, "Logloss") or _is(loss, "CrossEntropy") or lightgbm_rank):
-            raise Error("ValueError: mojolearn: min_child_hessian supports RMSE, Logloss, CrossEntropy, lambdarank and rank_xendcg")
+        if newton_score and not rows_rule and not (_is(loss, "RMSE") or _is(loss, "Logloss") or _is(loss, "CrossEntropy") or lightgbm_rank):
+            raise Error("ValueError: mojolearn: min_child_weight supports RMSE, Logloss, CrossEntropy, lambdarank and rank_xendcg")
     if not _in(v[_NAN_MODE], _nan_modes()):  # R24 :2008
         raise Error("ValueError: mojolearn: nan_mode must be one of " + _NAN_REPR + ", got " + _repr(v[_NAN_MODE]))
     if not _in(v[_BORDER_TYPE], _border_types()):  # R25 :2011
@@ -1407,7 +1700,7 @@ def gbdt_store(v: List[SchemaValue]) raises:
                 raise Error("ValueError: mojolearn: class_weights must have finite nonnegative entries")
         if _is(loss, "RMSE"):
             raise Error("ValueError: mojolearn: class_weights is not accepted with "
-                + "loss='RMSE', which has no class structure to weight")
+                + "loss_function='RMSE', which has no class structure to weight")
     ref boosting = v[_BOOSTING]
     if not _is_none(boosting) and not _in(boosting, _boosting_types()):  # R29 :2043
         raise Error("ValueError: mojolearn: boosting_type must be one of " + _BOOSTING_REPR + " or None, got " + _repr(boosting))
@@ -1463,7 +1756,7 @@ def gbdt_store(v: List[SchemaValue]) raises:
         if fraction < 1.0:
             raise Error("ValueError: mojolearn: max_ctr_complexity above 1 is not available with "
                 + "feature_fraction below 1")
-    _gbdt_check_constraints(v, constraints, monotone, symmetric, score)  # R36 :2111
+    _gbdt_check_constraints(v, constraints, monotone, symmetric, score, rows_rule)  # R36 :2111
 
 
 # ---------------------------------------------------------------- the packer (DOOR:536 `gbdt_config`)
@@ -1487,10 +1780,11 @@ def _tri_word(v: SchemaValue) -> Int:
     return 1 if _truthy(v) else 0
 
 
-def gbdt_learner_config(v: List[SchemaValue]) -> GbdtConfig:
+def gbdt_learner_config(v: List[SchemaValue], rows_rule: Bool = False) -> GbdtConfig:
     """DOOR:536 `gbdt_config(fields, model, texts=True)` over the learner's values: the member's config, in the
     door's order. Total: a value its stage refuses packs a value the member accepts (the refusal comes at that
-    stage); a constraint's column name stands as column 0 (refused at the fit: `gbdt_names_hook`)."""
+    stage); a constraint's column name stands as a column no table has (`_constraint_feature`). `rows_rule`
+    (`_sk_rows_rule`): the constraints run in scikit-learn's bounded search, which the request says."""
     var c = GbdtConfig()
     ref loss = v[_LOSS]
     var reg_alpha = 0.0 if _is_none(v[_REG_ALPHA]) else _float_or(v[_REG_ALPHA], 0.0)
@@ -1504,6 +1798,7 @@ def gbdt_learner_config(v: List[SchemaValue]) -> GbdtConfig:
                 0.0 if _is_none(v[_MONO_PENALTY]) else _float_or(v[_MONO_PENALTY], 0.0))
         except:
             request = SplitConstraintsRequest()
+    request.rows_rule = rows_rule
     var kind = _request_kind(request)
     c.loss = loss.text.copy() if loss.kind == SCHEMA_VALUE_TEXT else String("RMSE")
     var grow = _grow_resolved(v[_GROW], kind)
@@ -1524,10 +1819,7 @@ def gbdt_learner_config(v: List[SchemaValue]) -> GbdtConfig:
     ref method = v[_METHOD]
     c.method_code = -1 if _is_none(method) else _leaf_code(method)
     c.leaf_iters = _int_unset(v[_ITERS])
-    var n_est = v[_N_EST].copy()
-    if _is_none(n_est):
-        n_est = _int_value(_CATBOOST_ITERATIONS if c.grow_symmetric else _LEGACY_ITERATIONS)
-    c.n_estimators = _int_or(n_est, _CATBOOST_ITERATIONS if c.grow_symmetric else _LEGACY_ITERATIONS)
+    c.n_estimators = _int_or(v[_N_EST], _CATBOOST_ITERATIONS)  # 1000 under every grow policy (`_learner`)
     ref l2 = v[_L2]
     ref lr = v[_LR]
     if not _is_none(lr):
@@ -1564,7 +1856,7 @@ def gbdt_learner_config(v: List[SchemaValue]) -> GbdtConfig:
         c.tail.append(_float_or(gain, GBDT_UNSET))
     c.l2 = (0.0 if _is(loss, "YetiRank") else 3.0) if _is_none(l2) else _float_or(l2, 3.0)
     c.border_count = _int_or(v[_BORDER_COUNT], 128)
-    c.max_depth = _int_or(v[_DEPTH], 6)
+    c.max_depth = _int_or(v[_DEPTH], _CATBOOST_DEPTH)
     c.random_state = _int_or(v[_SEED], 0)
     var score_code = _score_code(score)
     c.score_code = score_code if score_code >= 0 else 1
@@ -1681,10 +1973,25 @@ def gbdt_learner_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mu
     if sk:
         v = _sk_learner(e, finals)
     else:
+        if validate:
+            var raw = _learner_defaults()
+            raw[_LOSS] = _host_value(e, finals, "loss_function")
+            _loss_text_read(raw, True)
+            var rsm = _host_value(e, finals, "rsm")  # (its range is the schema's)
+            if _real(rsm) and rsm.number < 1.0:
+                raise Error("NotImplementedError: mojolearn: rsm draws features at each split selection, which is not "
+                    + "built; feature_fraction draws them once a tree")
         v = _learner(e, finals)
+    var rows_rule = sk and _sk_rows_rule(e, finals)
     if validate:
-        gbdt_store(v)
-    var config = gbdt_learner_config(v)
+        gbdt_store(v, sk, rows_rule)
+    var config = gbdt_learner_config(v, rows_rule)
+    if not sk:
+        try:
+            config.eval_metric = _eval_metric_words(_host_value(e, finals, "eval_metric"), v[_LOSS])
+        except refused:
+            if validate:
+                raise Error(String(refused))
     _put_words(words, e.kind, config)
     if sk:
         _sk_words(e, finals, words)
@@ -1699,13 +2006,13 @@ def _multi_target_refusals(v: List[SchemaValue]) raises:
     if not _in(loss, _multi_regression_losses()):
         return
     if not _is_none(v[_CLASS_WEIGHTS]):
-        raise Error("ValueError: mojolearn: class_weights do not apply to loss=" + _repr(loss))
+        raise Error("ValueError: mojolearn: class_weights do not apply to loss_function=" + _repr(loss))
     if _truthy(v[_CAT]) or _truthy(v[_HOT]):
-        raise Error("NotImplementedError: mojolearn: loss=" + _repr(loss) + " with cat_features or "
+        raise Error("NotImplementedError: mojolearn: loss_function=" + _repr(loss) + " with cat_features or "
             + "one_hot_features is not carried: the CTR target "
             + "binarization reads one target per row")
     if _truthy(v[_BFA]):
-        raise Error("NotImplementedError: mojolearn: boost_from_average=True with loss="
+        raise Error("NotImplementedError: mojolearn: boost_from_average=True with loss_function="
             + _repr(loss) + " is not supported: that loss's starting point is "
             + "one value per dimension and this model's bias is one value; "
             + "pass boost_from_average=False")
@@ -1742,14 +2049,14 @@ def gbdt_fit_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut wo
 
 def gbdt_names_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
                     validate: Bool) raises:
-    """`monotone_constraints` (stage fit_x): a feature named by column name is refused as Python's fit refuses it
-    for an X without column names (DOOR:308); the C path's X has none. Packs nothing."""
-    if not validate or at < 0 or at >= len(finals):
-        return
-    ref mono = finals[at]
-    if mono.kind == SCHEMA_VALUE_DICT and len(mono.keys) > 0:
-        raise Error("ValueError: mojolearn: monotone_constraints names feature " + _repr(_text(mono.keys[0]))
-            + ", but X has no column names; fit a pandas DataFrame with string column names or give column indices")
+    """`monotone_constraints` (stage fit_x). Packs nothing and refuses nothing: (lane w1056) a feature named by column
+    name is resolved at the fit from the fit's own feature names, and refused there when X has none or does not hold
+    the name (core/member_fit_names.mojo `member_fit_name_words`, called by the core's fit with the names this
+    hook has no argument for; gbdt/gbdt_member.mojo `_named_constraints` for a fit they did not reach). It refused
+    every such fit: "X has no column names"."""
+    _ = validate
+    _ = at
+    _ = len(finals)
     _ = e.kind
     _ = len(words)
 
@@ -1923,13 +2230,13 @@ def gbdt_text_model_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue],
     a copy of the text per construction (the record keeps the named values and the words for its life: MERGE NOTE
     of ~/mojolearn-evidence/briefs-20261206/audit-p3-m-gbdt-RESULT.md)."""
     var estimator = _host_value(e, finals, "estimator")
-    var loss_value = _host_value(e, finals, "loss")
+    var loss_value = _host_value(e, finals, "loss_function")
     var features = _host_value(e, finals, "n_features_in")
     var dim = _host_value(e, finals, "approx_dim")
     var classes = _host_value(e, finals, "n_classes")
     var bias = _host_value(e, finals, "bias")
     var category_map = _host_value(e, finals, "category_map")
-    var loss = _str(loss_value)
+    var loss = gbdt_loss_base(_str(loss_value))  # (its written parameter shaped the fit; the model does not read it)
     # the model text: str() of the value read in place (one copy of the text, not two: audit lane AUDIT-P3-M-GBDT)
     var text_at = schema_param_index(e, "text")
     var text_kind = finals[text_at].kind if text_at >= 0 and text_at < len(finals) else SCHEMA_VALUE_NONE
@@ -1969,6 +2276,15 @@ def gbdt_text_model_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue],
         # The class count of a multi-output classification model is fixed by its text (MultiClass keeps one score per
         # class but the last, MultiClassOneVsAll one per class: gbdt/gbdt_member.mojo's fit sets classes so): given,
         # it must agree; None, it is read from the text, so its predict_proba answers one column per class.
+        if loss == "MultiClass" and state.non_symmetric and parsed_dim > 1:
+            # (lane w1067) the learner's own MultiClass model is of symmetric trees with the last class at 0; a model
+            # of Depthwise or Lossguide trees with several score columns is a scikit-learn classifier's, one tree per
+            # class and one score column a class, none held at 0: read as this booster's it would answer one class too
+            # many. Refused in words, never misread
+            raise Error("ValueError: mojolearn: this model text holds one score column a class (a "
+                + "GradientBoostingClassifier's or HistGradientBoostingClassifier's model of " + String(parsed_dim)
+                + " classes); GradientBoosting's loss='MultiClass' holds the last class at 0. Load it with the class "
+                + "that saved it")
         var text_classes = parsed_dim + 1 if loss == "MultiClass" else (parsed_dim if loss == "MultiClassOneVsAll" else 0)
         if not _is_none(classes):
             model_classes = _py_int(classes)
@@ -2020,14 +2336,5 @@ def gbdt_text_model_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue],
     words.append(0.0)  # the feature-list tail
     words.append(0.0)
     _ = at
-
-
-# ---------------------------------------------------------------- S4: the other libraries' parameter names
-
-
-# lane split-seams-a: S4 (`GbdtNames`, the alias table `_alias_row`, `gbdt_schema_names`) moved unchanged to
-# core/gbdt_names.mojo (the host door renames a construction's keys without this file's fit code); imported at the top
-
-
 
 

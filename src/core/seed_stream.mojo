@@ -111,9 +111,11 @@ comptime SEED_DRAWS_ALL = 2
 
 
 def seed_param_name(name: String) -> Bool:
-    """Whether `name` (or the part after its last "__") is a seed parameter's: the three names the public API uses."""
-    return (name == "random_state" or name == "seed" or name == "rng" or name.endswith("__random_state")
-            or name.endswith("__seed") or name.endswith("__rng"))
+    """Whether `name` (or the part after its last "__") is a seed parameter's: the names the public API uses
+    (`random_seed` is GradientBoosting's, CatBoost's name)."""
+    return (name == "random_state" or name == "seed" or name == "rng" or name == "random_seed"
+            or name.endswith("__random_state") or name.endswith("__seed") or name.endswith("__rng")
+            or name.endswith("__random_seed"))
 
 
 def seed_is_stream(handle: Int) -> Bool:

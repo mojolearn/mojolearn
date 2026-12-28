@@ -23,17 +23,17 @@ THE ABI (`GBDT_ENTRY_ABI`, one `abi("C")` entry per gbdt image, published in
                     params = the fit's params list; flags = one byte per
                     parameter (`GbdtFitArgs.bad`) or 0. Returns an outcome
                     handle owned by the image until XG_OUTCOME_FREE.
-  XG_OUTCOME_SIZES  addrs [outcome, out9]: writes [text bytes,
+  XG_OUTCOME_SIZES  addrs [outcome, out10]: writes [text bytes,
                     best_iteration, stopped_early, n_learn, n_test, text
                     address, loop iterations, loop nanoseconds, loop
-                    recorded]; the text address stays valid until
-                    XG_OUTCOME_FREE, and the caller copies the text from it
-                    once (same process). The last three are the fit's
-                    `fit_loop_` (core/fit_loop_clock.mojo; v2, lane
-                    ab-loop-mode: v1 wrote six words).
+                    recorded, notice words]; the text address stays valid
+                    until XG_OUTCOME_FREE, and the caller copies the text
+                    from it once (same process). The three before the last
+                    are the fit's `fit_loop_` (core/fit_loop_clock.mojo; v2,
+                    lane ab-loop-mode: v1 wrote six words).
   XG_OUTCOME_COPY   addrs [outcome, text (UInt8, text bytes) or 0 to skip
                     the text, learn (Float64, n_learn), test (Float64,
-                    n_test)].
+                    n_test), notices (Float64, notice words)].
   XG_OUTCOME_FREE   addrs [outcome].
   XG_MODEL_DIM      addrs [text]; params [text bytes]; returns the model's
                     approx dimension.
@@ -97,9 +97,11 @@ from core.fit_loop_clock import FitLoop
 # v2 (lane ab-loop-mode, 2026-11-24): XG_OUTCOME_SIZES writes nine words (the
 # fit loop's three after v1's six); a v1 image is refused by the table.
 # v3 (audit w707a): XG_IMPORTANCES takes the leaf weights' address and count.
-comptime GBDT_ENTRY_ABI = "mojolearn.trees.gbdt.v3"
+# v4 (audit w1068a): an outcome carries notice words: a tenth size and a fifth
+# address of XG_OUTCOME_COPY.
+comptime GBDT_ENTRY_ABI = "mojolearn.trees.gbdt.v4"
 #: the words XG_OUTCOME_SIZES writes
-comptime XG_OUTCOME_WORDS = 9
+comptime XG_OUTCOME_WORDS = 10
 
 comptime XG_CAPS = 0
 comptime XG_NUMERIC_MODE = 1
@@ -244,9 +246,13 @@ struct GbdtFitOutcome(Movable):
     #: lane ab-loop-mode). Empty (not recorded) until the fit that built the
     #: outcome sets it after its loop; a text-only fit leaves it empty.
     var fit_loop: FitLoop
+    #: (audit w1068a) the notice words (core/member_notices.mojo triples) a scorer's metric left while it decided when
+    #: the fit stops, each once; empty for every other fit
+    var notices: List[Float64]
 
     def __init__(out self, var text: String, best_iteration: Int, stopped_early: Bool, var learn: List[Float64],
                  var test: List[Float64]):
+        self.notices = List[Float64]()
         self.text = text^
         self.best_iteration = best_iteration
         self.stopped_early = stopped_early
@@ -270,9 +276,9 @@ def _outcome(handle: Int) raises -> Pointer[GbdtFitOutcome, MutUntrackedOrigin]:
     return Pointer[GbdtFitOutcome, MutUntrackedOrigin](unsafe_from_address=handle)
 
 
-def gbdt_outcome_sizes(handle: Int, out9: Int) raises:
+def gbdt_outcome_sizes(handle: Int, out10: Int) raises:
     var o = _outcome(handle)
-    var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=out9)
+    var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=out10)
     dst[unsafe_offset=0] = o[].text.byte_length()
     dst[unsafe_offset=1] = o[].best_iteration
     dst[unsafe_offset=2] = 1 if o[].stopped_early else 0
@@ -282,20 +288,25 @@ def gbdt_outcome_sizes(handle: Int, out9: Int) raises:
     dst[unsafe_offset=6] = o[].fit_loop.iterations
     dst[unsafe_offset=7] = o[].fit_loop.loop_ns
     dst[unsafe_offset=8] = 1 if o[].fit_loop.recorded else 0
+    dst[unsafe_offset=9] = len(o[].notices)
 
 
-def gbdt_outcome_copy(handle: Int, text_dst: Int, learn_dst: Int, test_dst: Int) raises:
+def gbdt_outcome_copy(handle: Int, text_dst: Int, learn_dst: Int, test_dst: Int, notices_dst: Int) raises:
     var o = _outcome(handle)
     var nb = o[].text.byte_length()
     if nb > 0 and text_dst != 0:
         unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=text_dst),
                src=o[].text.unsafe_ptr(), count=nb)
-    if len(o[].learn) > 0:
-        unsafe_memcpy(dest=MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=learn_dst),
-               src=o[].learn.unsafe_ptr(), count=len(o[].learn))
-    if len(o[].test) > 0:
-        unsafe_memcpy(dest=MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=test_dst),
-               src=o[].test.unsafe_ptr(), count=len(o[].test))
+    _copy_values(o[].learn, learn_dst)
+    _copy_values(o[].test, test_dst)
+    _copy_values(o[].notices, notices_dst)
+
+
+def _copy_values(values: List[Float64], into: Int):
+    """`values` to the caller's float64 words at `into`; nothing for none."""
+    if len(values) > 0:
+        unsafe_memcpy(dest=MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=into),
+               src=values.unsafe_ptr(), count=len(values))
 
 
 def gbdt_outcome_free(handle: Int) raises:

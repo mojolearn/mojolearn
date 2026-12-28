@@ -49,6 +49,7 @@ from gbdt.gpu_util.kernel.random_gen import advance_seed_k, next_normal_f
 from gbdt.methods.score_calcer_body import FLOAT32_MAX, cosine_gain
 from gbdt.options.catboost_options import (
     SCORE_FUNCTION_COSINE,
+    SCORE_FUNCTION_L2,
     SCORE_FUNCTION_NEWTON_COSINE,
 )
 
@@ -610,6 +611,133 @@ def monotone_child_bounds(
         else:
             left_lower = mid
             right_upper = mid
+
+
+# ===========================================================================
+# SCIKIT-LEARN'S BOUNDED CALCER (audit w1056a, 2026-12-28): the search of a
+# HistGradientBoosting fit under constraints (`TSplitConstraints.rows_rule`),
+# written once for the device (`kernel/bounded_scores.mojo`) and the host
+# (`gbdt/host/gbdt_oracle_depthwise.mojo::_score_leaves_constrained`). The
+# rule, from scikit-learn 1.9.1's sklearn/ensemble/_hist_gradient_boosting
+# (splitting.pyx, grower.py), read for behaviour:
+#
+# - a side's value is -G / (H + l2) held to the node's bounds
+#   (`compute_node_value`): `constrained_leaf_value` of the negated gradient's
+#   sum S over the Hessian plane, the same quotient;
+# - a split on a constrained feature whose two values are in the wrong order
+#   is not considered (`_split_gain`), which `monotone_split_admissible` tests;
+# - the gain is S_l v_l + S_r v_r - S_p v_p (`_loss_from_value` is G times the
+#   value, linear where XGBoost's is the quadratic `add_leaf_gain_at_weight`:
+#   the two agree at an unbounded value and differ at a bounded one), S_p v_p
+#   being 0 at a tree's root, whose value the grower sets to 0; it must be
+#   above 0 (`min_split_gain` 0, `gbdt_schema.mojo::_sk_learner`);
+# - each side holds at least min_samples_leaf ROWS, whatever their weights, and
+#   a summed Hessian of at least 1e-3 (the grower's `min_hessian_to_split`);
+# - below a split on a constrained feature the two sides are bounded by the
+#   mid-point of their values: `monotone_child_bounds`, the same rule.
+#
+# THE ROWS are a third stat plane. Every row carries `unit` = Q / scale, both
+# powers of two, scale the tree's fixed-point multiplier and Q
+# `rows_plane_quantum`, so a cell holds count * Q grid units exactly and the
+# count of a side is `cell * scale / Q`. The bound is half a row below the
+# least count (`rows_plane_bound`): an integer test in float32 words.
+# ===========================================================================
+
+#: `TreeGrower(min_hessian_to_split=1e-3)`, which HistGradientBoosting leaves
+comptime BOUNDED_MIN_HESSIAN = Float32(1e-3)
+
+
+def rows_plane_quantum(n_rows: Int) -> Float32:
+    """Q: the fixed-point grid units one row adds to the rows' plane, the
+    largest power of two with `n_rows * Q < 2^28` (the least total
+    `checks/fixed_point.mojo::choose_scale` allows a plane), at least 1. Host
+    arithmetic, once per tree."""
+    var q = 1
+    while 2 * q * max(n_rows, 1) < (1 << 28):  # small-loop(at most 28 doublings)
+        q = 2 * q
+    return Float32(q)
+
+
+def rows_plane_bound(min_child_rows: Float32, quantum: Float32) -> Float32:
+    """What a side's rows plane times the scale must reach: half a row below
+    the least count of a child (1 when the fit asks for none). Once per tree."""
+    var least = max(min_child_rows, Float32(1.0))
+    return (least - Float32(0.5)) * quantum
+
+
+@always_inline
+def bounded_child_masses(
+    weight_left_cell: Float32,
+    part_weight: Float32,
+    rows_left_cell: Float32,
+    part_rows: Float32,
+    rows_scale: Float32,
+    rows_bound: Float32,
+    mut weight_left: Float32,
+    mut weight_right: Float32,
+) -> Bool:
+    """The two sides' Hessian masses (`constrained_child_masses`' clamps) and
+    the rejection: True when either side holds too few rows or too little
+    Hessian."""
+    weight_left = max(weight_left_cell, Float32(0.0))
+    weight_right = ftz(max(part_weight - weight_left, Float32(0.0)))
+    var rows_right_cell = ftz(part_rows - rows_left_cell)
+    return (
+        ftz(rows_left_cell * rows_scale) < rows_bound
+        or ftz(rows_right_cell * rows_scale) < rows_bound
+        or weight_left < BOUNDED_MIN_HESSIAN
+        or weight_right < BOUNDED_MIN_HESSIAN
+    )
+
+
+@always_inline
+def bounded_parent_score(
+    part_stat: Float32,
+    part_weight: Float32,
+    lambda_l2: Float32,
+    lower: Float32,
+    upper: Float32,
+    is_root: Bool,
+) -> Float32:
+    """The node's own term `S v`: 0 at the root."""
+    if is_root:
+        return Float32(0.0)
+    var value = constrained_leaf_value[SCORE_FUNCTION_L2, False](
+        part_stat, part_weight, lambda_l2, Float32(0.0), lower, upper
+    )
+    return ftz(part_stat * value)
+
+
+@always_inline
+def bounded_candidate_gain(
+    weight_left: Float32,
+    weight_right: Float32,
+    sum_left: Float32,
+    part_stat: Float32,
+    parent_score: Float32,
+    lambda_l2: Float32,
+    lower: Float32,
+    upper: Float32,
+    sign: Int32,
+    mut rejected: Bool,
+) -> Float32:
+    """One candidate past `bounded_child_masses`: `rejected` when the two
+    values break the column's order, else the gain (the section note)."""
+    rejected = False
+    var sum_right = ftz(part_stat - sum_left)
+    var value_left = constrained_leaf_value[SCORE_FUNCTION_L2, False](
+        sum_left, weight_left, lambda_l2, Float32(0.0), lower, upper
+    )
+    var value_right = constrained_leaf_value[SCORE_FUNCTION_L2, False](
+        sum_right, weight_right, lambda_l2, Float32(0.0), lower, upper
+    )
+    if not monotone_split_admissible(sign, value_left, value_right):
+        rejected = True
+        return Float32(0.0)
+    var score = ftz(
+        identical_mul_add(sum_right, value_right, ftz(sum_left * value_left))
+    )
+    return ftz(score - parent_score)
 
 
 def monotone_gain_factor(penalty: Float32, depth: Int) -> Float32:

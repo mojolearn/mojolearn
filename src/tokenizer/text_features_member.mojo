@@ -237,7 +237,7 @@ def _tail_text(slot: _SlotPtr, mut at: Int, count: Int) raises -> String:
     if count <= 0:
         return String("")
     if at + (count + 7) // 8 > len(slot[].words):
-        raise Error("mojolearn: internal error (please report it): a TEXT_FEATURES state's text words are short")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TEXT_FEATURES state's text words are short")
     var raw = List[UInt8](length=count, fill=UInt8(0))
     unsafe_memcpy(dest=raw.unsafe_ptr(), src=_U8P(unsafe_from_address=Int(slot[].words.unsafe_ptr()) + 8 * at),
                   count=count)
@@ -1111,11 +1111,11 @@ def _dict_restrict(slot: _SlotPtr, call: _CallPtr) raises:
 
 def _new(call: _CallPtr) raises:
     if call[].param_count < 1 or not call[].params:
-        raise Error("mojolearn: internal error (please report it): a TEXT_FEATURES member takes its kind and its NEW words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TEXT_FEATURES member takes its kind and its NEW words")
     var words = _F64P(unsafe_from_address=call[].params)
     var kind = Int(words[unsafe_offset=0])
     if kind < TF_KIND_COUNT_VECTORIZER or kind > TF_KIND_DICT_VECTORIZER:
-        raise Error("mojolearn: internal error (please report it): unknown TEXT_FEATURES member kind " + String(kind))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown TEXT_FEATURES member kind " + String(kind))
     var slot = TfSlot()
     slot.kind = kind
     for i in range(call[].param_count):  # small-loop(the NEW words, once per construction)
@@ -1153,7 +1153,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         # the SAVE walk: the fitted blocks only. Lane w723: it gave the last call's answers too, and raised at idf_ for
         # every class that has none, so no text vectorizer was saved or copied
         if block < 0 or block >= TF_SAVED_COUNT:
-            raise Error("mojolearn: internal error (please report it): a TEXT_FEATURES member has " + String(TF_SAVED_COUNT) + " saved blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TEXT_FEATURES member has " + String(TF_SAVED_COUNT) + " saved blocks")
         block = MEMBER_BLOCK_SCALARS if block == TF_SAVED_COUNT - 1 else TF_B_VOCAB + block
     if walked and block == TF_B_IDF:
         _fitted_blocks(slot)
@@ -1204,7 +1204,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         _fitted_blocks(slot)
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, TF_SCALAR_COUNT, MEMBER_F64)
     else:
-        raise Error("mojolearn: internal error (please report it): a TEXT_FEATURES member has no block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TEXT_FEATURES member has no block " + String(block))
     call[].block = block
     call[].out_cols = TF_SAVED_COUNT
 
@@ -1219,7 +1219,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     if n > 0:
         var want = MEMBER_U8 if block == TF_B_VOCAB else (MEMBER_I64 if block == TF_B_VOCAB_LENGTHS else MEMBER_F64)
         if not x.dense_host(want):
-            raise Error("mojolearn: internal error (please report it): a TEXT_FEATURES member's block " + String(block) + " is not of its element type")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TEXT_FEATURES member's block " + String(block) + " is not of its element type")
     if block == TF_B_VOCAB:
         slot[].vocab_bytes = List[UInt8](length=n, fill=UInt8(0))
         if n > 0:
@@ -1234,7 +1234,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].idf.append(Float32(_F64P(unsafe_from_address=x.data)[unsafe_offset=k]))
     elif block == MEMBER_BLOCK_SCALARS:
         if n != TF_SCALAR_COUNT:
-            raise Error("mojolearn: internal error (please report it): the TEXT_FEATURES scalars block is " + String(TF_SCALAR_COUNT) + " words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the TEXT_FEATURES scalars block is " + String(TF_SCALAR_COUNT) + " words")
         var p = _F64P(unsafe_from_address=x.data)
         slot[].fitted = p[unsafe_offset=0] != 0.0
         slot[].fixed = p[unsafe_offset=2] != 0.0
@@ -1254,7 +1254,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     for i in range(len(slot[].vocab_lengths)):  # the terms cut from the texts
         var m = Int(slot[].vocab_lengths[i])
         if m < 0 or at + m > len(slot[].vocab_bytes):
-            raise Error("mojolearn: internal error (please report it): a TEXT_FEATURES vocabulary's lengths exceed its texts")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TEXT_FEATURES vocabulary's lengths exceed its texts")
         var term = String(from_utf8=Span(slot[].vocab_bytes)[at : at + m])
         v.index[term.copy()] = i
         v.terms.append(term^)

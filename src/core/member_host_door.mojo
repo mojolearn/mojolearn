@@ -129,6 +129,8 @@ from core.member_plan_cw import member_plan_cw_option_table  # the one dict tabl
 from core.member_plan_cw import member_plan_cw_monotonic_refuse  # lane w652: the trees' monotonic_cst before a table
 from core.member_abi import MemberCwGiven  # lane core-owed-f: the one GIVEN table holder (a nested plan's too)
 from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
+from core.member_fit_names import member_fit_name_words  # lane w1056: a dict keyed by column name, names to positions
+from core.member_label_one import member_scorer_given  # lane w1068: early stopping by a scorer's name
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
 from core.member_result import member_result_shaped_by  # lane runtime-decisions (an output's "shape_block")
 from core.member_result import member_result_field_rows  # lane fix-convc-audit (a method's "field_block")
@@ -156,7 +158,7 @@ from core.member_present import member_present_step_rank  # a recurrent predict 
 from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_SPARSE_OUTPUT_SAME, SCHEMA_OUT_STATE
 from core.result_store import ResultArray, result_zero_width
 from core.result_array import RESULT_ANSWER_CSR, RESULT_FORM_FIELD  # a CSR answer's "@form" word
-from core.prep_kinds import PREP_KIND_LABEL, PREP_KIND_ONEHOT, PREP_KIND_SPLINE  # a leaf of kind numbers: `member_host_csr_asked`
+from core.prep_kinds import PREP_KIND_IMPUTER, PREP_KIND_LABEL, PREP_KIND_ONEHOT, PREP_KIND_SPLINE  # a leaf of kind numbers: `member_host_csr_asked`
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # parity-api: an (n, 0) output
 from core.member_dtypes import MEMBER_ROWS_EMPTY  # a family query's (0, n) answer
 # lane adapters-thin (row 1, THE LIST FORM): the counts attribute read by the core (was every adapter's read after the call)
@@ -213,6 +215,8 @@ from core.seam_front_words import PrepSplitsHeld, SEQUENTIAL_LAYERS_QUERY
 comptime _NB_RADIUS_CLASSIFIER = 4
 # the linear classifiers' `scoring`; a lent list of words read (`member_label_words_read`)
 from core.member_label_one import member_label_one_at, member_label_words, member_label_words_read
+from core.member_label_texts import member_label_texts, member_label_texts_asked  # UMAP's target_metric='string'
+from core.label_values import label_values_group
 from core.member_score_labels import member_final_scorer, member_score_numbers  # `score` of labels the fit did not see (lane w999)
 from core.msel_scorer_words import msel_scorer_regression, msel_scorer_row
 # Pipeline.fit's stepname__keyword (`_step_fit_words`)
@@ -268,7 +272,7 @@ from core.member_schema_types import (
     SCHEMA_SCORE_R2, SCHEMA_SCORE_MEMBER_OR_ACCURACY,
     SCHEMA_INPUT_NO_X, SCHEMA_INPUT_Y, SCHEMA_OUTPUT_RESULT, SCHEMA_OUTPUT_SCALAR,
     SCHEMA_OUTPUT_SELF, SCHEMA_SIZE_BASE, SCHEMA_SIZE_SCALAR,
-    SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_ESTIMATOR_FORECASTER, SCHEMA_OP_NAMES, SCHEMA_ATTR_STATE,
+    SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_INPUT_WEIGHTS, SCHEMA_ESTIMATOR_FORECASTER, SCHEMA_OP_NAMES, SCHEMA_ATTR_STATE,
     SCHEMA_DTYPE_TEXT, SCHEMA_PACK_FIT_OPTION, SCHEMA_VALUE_DICT,
     SchemaMethod, SCHEMA_SIZE_SQUARE, SCHEMA_SPARSE_OUTPUT_CSR,
     SCHEMA_SHAPE_FORM_VECTOR, SCHEMA_SIZE_UNKNOWN, SCHEMA_SHAPE_FORM_X3, SCHEMA_SHAPE_FORM_MATRIX, SCHEMA_SHAPE_FORM_BY_Y,
@@ -292,6 +296,7 @@ from core.device_route import DEVICE_GPU, DEVICE_INSTALL, DeviceRoute
 from core.member_schema_cache import schema_estimator_ref, schema_method_view_ref, SchemaEstimatorPtr, schema_kind_ref
 from core.member_abi import MEMBER_OP_PREDICT_STD
 from core.member_schema_text import schema_repr_text, schema_class_named
+from core.state_copy_words import state_refused_argument  # a member's refusal of what it was handed
 from core.member_route_resolve import member_route
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT, MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 # lane lack-b2 W6 (lane wire-core2): a leaf of the door (it imports no door, resolver or member module)
@@ -549,6 +554,24 @@ def _member_said(plan: MemberPlan, state: Int, operation: Int, features: Int, ta
         return ask.out_dtype
     except error:
         _ = error
+        return MEMBER_DTYPE_UNSAID
+
+
+def _member_said_with(plan: MemberPlan, call: MemberCall, operation: Int) -> Int:
+    """`_member_said` for a call with option words, which `call` already carries: the dtype of an answer the member
+    sizes by them, which is one that gives its rows (`member_host_call_result`'s rule); MEMBER_DTYPE_UNSAID when it
+    sizes none so. Once per call with option words and a wide dst."""
+    try:
+        var ask = MemberCall(plan.route, call.state)
+        ask.flags = operation | MEMBER_FIT_OPTIONS
+        ask.params = call.params
+        ask.param_count = call.param_count
+        ask.x.rows = call.x.rows
+        ask.x.cols = call.x.cols
+        ask.y.cols = call.y.cols if call.y.given() else 0
+        _ = member_call(plan.member, MEMBER_OP_OUTPUTS, ask)
+        return ask.out_dtype if ask.dst.rows > 0 and ask.out_cols > 0 else MEMBER_DTYPE_UNSAID
+    except:
         return MEMBER_DTYPE_UNSAID
 
 
@@ -1543,11 +1566,15 @@ def _class_weight_given(e: SchemaEstimator, readv: SchemaGiven, fit_classes: Lis
     SGD, LogisticRegression, LinearSVC and SVC): a union param packed at a word whose final is a dict (the reader packs
     nothing for it, core/member_schema.mojo `_union`), its weights matched to THIS fit's classes (`_cw_match`) as
     `count` float64 words in `given` (the caller narrows them for a float32 reader). True when there is one. One pass
-    over the params per fit of such a family; the table only for a state given a dict."""
+    over the params per fit of such a family; the table only for a state given a dict. (Lane w1056) The Gbdt family's
+    `class_weight` (HistGradientBoostingClassifier's) is read by the family's hook, which packs nothing for a dict
+    either: it is taken by its name, as that family holds another parameter a dict is a value of (`monotonic_cst`)."""
     for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per fit)
         ref p = e.params[j]
-        if (p.reads != SCHEMA_UNION or p.pack != SCHEMA_PACK_WORD or j >= len(readv.finals)
-                or readv.finals[j].kind != SCHEMA_VALUE_DICT):
+        if j >= len(readv.finals) or readv.finals[j].kind != SCHEMA_VALUE_DICT:
+            continue
+        if not ((p.reads == SCHEMA_UNION and p.pack == SCHEMA_PACK_WORD)
+                or (e.family == MEMBER_FAMILY_GBDT and p.name == "class_weight")):
             continue
         given = _cw_match(readv.finals[j], fit_classes, labelled, count)
         return True
@@ -1591,6 +1618,22 @@ def _call_stage_scoped(e: SchemaEstimator, keys: List[String], values: List[Sche
             kept.scoped_ops.append(p.call_ops.copy())
         elif refusal.byte_length() == 0 and said.byte_length() > 0:
             refusal = said^
+
+
+def _fit_weights_unread(e: SchemaEstimator, operation: Int, call: MemberCall, est: String, text: String) -> String:
+    """The refusal of a refused fit that was given sample_weight: when the member refused what it was handed (`text`) and
+    the fit method of `e` reads no weights, Python's words for an argument the method does not take (an adapter whose fit
+    takes sample_weight for every class hands it on); any other refusal as it is. Refusal path only: one test for a
+    fit without weights, else one pass over the estimator's methods (none for a state not made by name)."""
+    if not call.weights.given() or (call.flags & MEMBER_PAIRED) != 0 or not state_refused_argument(text):
+        return text.copy()
+    for i in range(len(e.methods)):  # small-loop(the estimator's methods, refusal path only)
+        ref m = e.methods[i]
+        if m.op == operation and (operation == MEMBER_OP_PARTIAL_FIT or m.fit_output == call.fit_output):
+            if (m.inputs & SCHEMA_INPUT_WEIGHTS) != 0:
+                return text.copy()
+            return "TypeError: " + est + "." + m.name + "() got an unexpected keyword argument 'sample_weight'"
+    return text.copy()
 
 
 def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall, fit_keys: List[String],
@@ -1873,7 +1916,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # the matrix (a NaN is refused there); two compares for every other fit
     var deferred = (handed or member_host_x_deferred(plan, MEMBER_OP_FIT) or fingerprint
                     or (plan.family == MEMBER_FAMILY_HDBSCAN and record.precomputed))
-    call.flags |= member_host_handed_flags(plan.family) if handed else member_host_x_flags(plan.family, deferred)
+    call.flags |= member_host_handed_flags(plan.family, record.kind) if handed else member_host_x_flags(plan.family, deferred)
     # THE NESTED FINITE PROOF of a META fit (ensemble/ensemble_member.mojo `_prove_nested_finite`, the old public meta
     # door's rule; lane w4-core-owed, parity_a meta2 row 6 / refusals row 1): X (and a float y) handed untested, so the
     # META proves them once for the first nested estimator that does not test its own rows, before any nested fit, and
@@ -1986,17 +2029,6 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # X of several rows is a label VECTOR laid out as a row (`_vector`'s other form), never 1 x n outputs
             # (audit labels-2d E)
             member_labels_encode_columns(call.y, est, codes, classes, class_counts)
-        elif call.y.cols > 1 and call.y.rows != 1 and (plan.family == MEMBER_FAMILY_TREE or plan.family ==
-                MEMBER_FAMILY_FOREST or plan.family == MEMBER_FAMILY_EXTRA_TREES):
-            # audit labels-2d E: scikit-learn's tree and forest classifiers take a rows x outputs y. Lane
-            # trees-multioutput: the RF-layout classifiers (RandomForestClassifier, DecisionTreeClassifier: the
-            # schema's "y_outputs") take the branch above; a tree classifier without the flag (the ExtraTrees
-            # builder scores one output's class accumulators) is refused naming what fits them, never read as one
-            # column. Only a 2-D y pays the family compares
-            raise Error("NotImplementedError: mojolearn: " + est + " fits one label column (y of shape (n_samples,)), "
-                + "not a y of shape (" + String(call.y.rows) + ", " + String(call.y.cols) + "); for several outputs "
-                + "use MultiOutputClassifier(" + est + "(...)), one model per output, or RandomForestClassifier / "
-                + "DecisionTreeClassifier / KNeighborsClassifier, which fit them together")
         elif named >= 0 and e.unlabeled:
             # C43 (spec 2.1, lane R1 READER-3): a label -1 is an unlabeled row, no class (LabelPropagation /
             # LabelSpreading); only such an estimator pays the one extra pass over the codes. UMAP's categorical
@@ -2222,11 +2254,26 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             options.append(Float64(len(fwd_cw)))
             for k in range(len(fwd_cw)):  # small-loop(the dict's spec words, once per fit)
                 options.append(fwd_cw[k])
+    var told_scorer = False  # (lane w1068) a boosting classifier whose early stopping reads a scorer of its labels
+    if named >= 0 and plan.family == MEMBER_FAMILY_GBDT:
+        told_scorer = call.classes > 0 and member_scorer_given(e, named_read.finals)
+        # (lane w1056) a boosting class's monotone constraint given as a dict keyed by COLUMN NAMES: each name's
+        # column among THIS fit's feature names (the C entry keeps them on the record before a Gbdt fit,
+        # capi/mojolearn_core_capi.mojo `_feature_names_before_fit`), as the fit's option words behind `eval_at`'s
+        # (core/member_fit_names.mojo; refused there in scikit-learn's words when X has no names or not that one).
+        # One family compare a fit for every other family; one parameter lookup a Gbdt fit
+        member_fit_name_words(e, named_read.finals, record.feature_names, options)
     if len(step_words) > 0:
         if (call.flags & MEMBER_FIT_OPTIONS) != 0:  # (core/member_fit_arrays.mojo: some given as arrays by name too)
             step_words.extend(member_label_words_read(MemberMatrix(call.params, call.param_count, 1, MEMBER_F64)))
         step_words.extend(options.copy())  # (they stand first: core/meta_words.mojo `meta_told_given`)
         options = step_words^
+    if member_label_texts_asked(plan.family, settings) and len(classes) == 1:
+        # UMAP(target_metric='string') measures the texts of its labels: they are told as a meta-estimator tells a nested
+        # fit (core/label_values.mojo), before its option words. One family compare for every other family
+        var texts = label_values_group(member_label_texts(classes[0]))
+        texts.extend(options.copy())
+        options = texts^
     if len(options) > 0:
         var one_at = member_label_one_at(plan.family, record.kind)
         if one_at > 0 and len(options) == one_at and options[one_at - 1] != 0.0:
@@ -2237,7 +2284,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         call.params = Int(options.unsafe_ptr())
         call.param_count = len(options)
     var label_words = List[Float64]()
-    if plan.family == MEMBER_FAMILY_ENSEMBLE and call.classes > 0 and call.labels_told.rows == 0:
+    if (plan.family == MEMBER_FAMILY_ENSEMBLE or told_scorer) and call.classes > 0 and call.labels_told.rows == 0:
+        # (lane w1068: HistGradientBoostingClassifier's `scoring` reads them itself)
         # (lane w708c) a classifier meta-estimator hands its label words down to a nested linear classifier with a
         # `scoring` (core/member_label_one.mojo). Its fit-time admission says them first when it encoded the labels
         # (core/member_state_ops.mojo). Three compares for every other family, a scan of the classes for a META's fit
@@ -2338,7 +2386,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             _meta_nonfinite_refuse(error, record)
         # a member that does not know the caller's class names it `{estimator}` in its FIT refusals too (the
         # forecasters: lane w754; only `_apply` put the name in)
-        raise Error(schema_class_named(String(error), est))
+        raise Error(_fit_weights_unread(e, operation, call, est, schema_class_named(String(error), est)))
     if offered:
         resident_withdraw(call)  # the call names no scope past this fit (a reused call is offered afresh)
     _ = len(if_devices)  # read by the member through `call.devices` during FIT (D9): alive past it
@@ -2812,9 +2860,11 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
         var handed = call.x.home == MEMBER_HOME_HANDOFF
         deferred = handed or member_host_x_deferred(plan, operation) or member_host_x_deferred_kernel_svm(
             plan, operation, record.precomputed or not record.named()) or fingerprint
-        call.flags |= member_host_handed_flags(plan.family) if handed else member_host_x_flags(plan.family, deferred)
-        if plan.family == MEMBER_FAMILY_ENSEMBLE and record.kind == META_RFE_CLASSIFIER and not handed:
-            call.flags |= MEMBER_X_UNTESTED  # RFE and the selectors like it test X by their estimator's tag
+        call.flags |= member_host_handed_flags(plan.family, record.kind) if handed else member_host_x_flags(plan.family, deferred)
+        if (plan.family == MEMBER_FAMILY_ENSEMBLE and record.kind == META_RFE_CLASSIFIER
+                and (not handed or operation == MEMBER_OP_TRANSFORM)):
+            # RFE and the selectors like it test X by their estimator's tag (a slot at their transform too: lane w1042)
+            call.flags |= MEMBER_X_UNTESTED
         if fingerprint:
             seam_ksvm_fp_admit_shape(call.x, est)
         elif (mask & MEMBER_X_AS_GIVEN) == 0:  # X AS GIVEN: the member admits it in its door's words (one AND)
@@ -2868,7 +2918,13 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
         if (call.flags & MEMBER_FAMILY_QUERY) == 0:
             # a float64 / int64 dst or a labelled predict: the member's own dtype (module note), one OUTPUTS call per
             # such call; a float32 / int32 dst pays the compares only (lanes cfix-a, cfix-b, cfix-shared)
-            said = _member_said(plan, call.state, operation, call.x.cols, call.y.cols if call.y.given() else 0)
+            # (lane w1057) with option words, the member's dtype for THIS call where it sizes one by them
+            # (GradientBoosting's predict(prediction_type='Probability') of a binary loss: float64 pairs, its plain
+            # predict float32 classes)
+            if len(options) > 0:
+                said = _member_said_with(plan, call, operation)
+            if said == MEMBER_DTYPE_UNSAID:
+                said = _member_said(plan, call.state, operation, call.x.cols, call.y.cols if call.y.given() else 0)
         else:
             # a family query is not sized by OUTPUTS of its own operation (OUTPUTS answers the plain one): one sized
             # as another method (its schema "size_as": SVC.predict_log_proba as predict_proba, lane M-SVM SN1) takes
@@ -3900,7 +3956,8 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
             var why = String(error)
             _keywords_first(record, m, call, keys, values)  # lane fix-csmoke: a bad keyword's words first
             # (lane w17-core: or the words of a member that sizes nothing before its call, `member_outputs_in_result`)
-            if why.startswith("mojolearn: internal error (please report it):") or (why.startswith("AttributeError: a ")
+            if why.startswith("mojolearn: internal error (please report it):") or why.startswith(
+                    "ValueError: mojolearn core C API: mojolearn_member_*:") or (why.startswith("AttributeError: a ")
                                                    and why.find(" member has no ") >= 0) or (
                     why.find(MEMBER_NOT_SIZED_BEFORE_CALL) >= 0):
                 raise Error(_unsized(e.name, method.name))
@@ -4380,7 +4437,7 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     var predict = MemberCall(plan.route, call.state)
     predict.x = call.x
     if handed:
-        predict.flags |= member_host_handed_flags(plan.family)
+        predict.flags |= member_host_handed_flags(plan.family, record.kind)
     # lane old-python-core r2 F8: a table X's category keys go with its X (GradientBoostingRegressor's R^2, a weighted
     # score): the predict codes its categorical columns from them; two view copies (rows 0 for every other call)
     predict.x_text = call.x_text
@@ -4905,16 +4962,18 @@ def member_host_attribute_state(plan: MemberPlan, record: MemberSchemaRecord, st
 def member_host_csr_asked(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, state: Int) raises -> Bool:
     """The transform of a DENSE X that answers a CSR matrix as a RESULT, as scikit-learn's does:
     RandomTreesEmbedding, OneHotEncoder, SplineTransformer, LabelBinarizer and MultiLabelBinarizer made with
-    sparse_output=True (LabelEncoder is the binarizers' kind too and has no such value); a Pipeline whose last step
+    sparse_output=True (LabelEncoder is the binarizers' kind too and has no such value), MissingIndicator made with
+    sparse=True (SimpleImputer is its kind too and has no such value); a Pipeline whose last step
     answers one, a FeatureUnion with an entry that does, a ColumnTransformer whose fit found its output sparser than
     sparse_threshold (`plan.answers_sparse`, then the fitted state's own answer: one OUTPUTS ask). Three compares for an
-    estimator of another family, two more for another preprocessing class."""
+    estimator of another family, three more for another preprocessing class."""
     if operation != MEMBER_OP_TRANSFORM:
         return False
     if plan.family == MEMBER_FAMILY_ENSEMBLE:
         return plan.answers_sparse and record.fitted and state != 0 and member_answers_sparse(plan, state)
     if plan.family != MEMBER_FAMILY_EXTRA_TREES and not (plan.family == MEMBER_FAMILY_PREP and (
-            record.kind == PREP_KIND_ONEHOT or record.kind == PREP_KIND_SPLINE or record.kind == PREP_KIND_LABEL)):
+            record.kind == PREP_KIND_ONEHOT or record.kind == PREP_KIND_SPLINE or record.kind == PREP_KIND_LABEL
+            or record.kind == PREP_KIND_IMPUTER)):
         return False
     return _sparse_output_asked(record)
 
@@ -5047,8 +5106,11 @@ def _csr_form(mut result: List[ResultArray]):
 
 def _sparse_output_asked(record: MemberSchemaRecord) -> Bool:
     """(lane w520-s4a) The state's `sparse_output` named value is True: its transform and fit_transform answer the CSR
-    result. A loop over the state's few named values, only for the classes `member_host_csr_asked` names."""
+    result; so does MissingIndicator's `sparse` value True (its other word, 'auto', is the form of X, dense here). A loop
+    over the state's few named values, only for the classes `member_host_csr_asked` names."""
     for k in range(len(record.keys)):  # small-loop(the state's named values: a handful)
         if record.keys[k] == "sparse_output":
             return _truthy(record.values[k])
+        if record.keys[k] == "sparse" and record.values[k].kind == SCHEMA_VALUE_BOOL:
+            return record.values[k].number != 0.0
     return False

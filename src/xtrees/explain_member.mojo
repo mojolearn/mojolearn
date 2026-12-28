@@ -37,7 +37,8 @@ and the door's prepare; per call one cast of X to float32 (split across the host
 X and the background, and the glue's values call or the RUN (whose chunks run across the cores or on the device). On a
 GPU no chunk's synthetic rows cross to the host: a flat forest or a linear model explained by the agnostic two is
 evaluated inside the RUN (`_device_route`; the background and the coefficients go up once an explainer, `_keep_slots`),
-and every other model's member reads them from a slot of its device (`_reads_slots`), its outputs coming home. No
+and every other model's member reads them from a slot of its device (`_reads_slots`) and, where it says so, leaves its
+outputs in another (MEMBER_DEVICE_DST_PREDICT; `execution_` counts the batches of outputs that came home). No
 per-row loop here: the loops run over the trees of a DART model (its members' spans, once per construction), the
 output count or a call's values.
 """
@@ -53,7 +54,9 @@ from core.member_abi import (
     MEMBER_GIL_FREE, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS,
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8, MEMBER_U32, MEMBER_DTYPE_MASK,
     MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_ROWS_TOGETHER,
+    member_call_options,
 )
+from core.gbdt_names import gbdt_raw_call_words
 from core.member_families import (
     MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_DART,
     MEMBER_FAMILY_EXPLAIN, MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_SGD, MEMBER_FAMILY_CD,
@@ -126,6 +129,10 @@ comptime EXPLAIN_Q_CLOSE = 3
 
 #: the attribute blocks
 comptime EXPLAIN_BLOCK_EXPECTED = MEMBER_BLOCK_FAMILY
+#: KernelExplainer's and PermutationExplainer's `execution_` (lane w1041): one int32 word, how many batches of the model's
+#: outputs, and steps of its predictions, came to host memory from the device in the last shap_values before it read them
+#: (`AgnMember.crossed`). By name only: a model file holds no call.
+comptime EXPLAIN_BLOCK_EXECUTION = MEMBER_BLOCK_FAMILY + 1
 
 #: the TreeExplainer forms
 comptime _FORM_FLAT = 0       # the flat forest (forests, decision trees, DART): xt_tree_shap_*
@@ -239,6 +246,7 @@ struct ExplainState(Movable):
     var bg_slot: MemberHandoff  # the device routes: the background on the device (`_keep_slots`)
     var wb_slot: MemberHandoff  # _MODEL_LINEAR over this state's own model copy: its [coef | intercept] rows there
     var scalars: List[Float64]
+    var execution: List[Int32]  # EXPLAIN_BLOCK_EXECUTION: empty before the first shap_values
 
     def __init__(out self, kind: Int, route: DeviceRoute):
         self.kind = kind
@@ -284,6 +292,7 @@ struct ExplainState(Movable):
         self.bg_slot = MemberHandoff()
         self.wb_slot = MemberHandoff()
         self.scalars =List[Float64](length=2, fill=0.0)
+        self.execution = List[Int32]()
 
     def forest_words(self) -> List[Int]:
         var out: List[Int] = [Int(self.offsets.unsafe_ptr()), Int(self.colid.unsafe_ptr()),
@@ -810,7 +819,12 @@ def _agnostic_new(mut s: ExplainState, w: _F64Words) raises:
     var ask = MemberCall(entry[].plan.route, entry[].state)
     ask.flags = s.operation
     ask.x = MemberMatrix(Int(s.bg.unsafe_ptr()), s.nb, s.d, MEMBER_F32)
-    _ = member_call(entry[].plan.member, MEMBER_OP_OUTPUTS, ask)
+    var plan = entry[].plan.copy()
+    # its own predict's option words (none for almost every class; GradientBoosting's: the raw scores)
+    plan.call_options = gbdt_raw_call_words(record.name, record.call_words)
+    if record.name == "GradientBoosting":  # (its answer is sized by what is asked: the raw scores)
+        member_call_options(plan, ask)
+    _ = member_call(plan.member, MEMBER_OP_OUTPUTS, ask)
     var dtype = ask.out_dtype & MEMBER_DTYPE_MASK
     s.k = max(ask.out_cols, 1)
     s.wide = dtype == MEMBER_F64 or dtype == MEMBER_I64
@@ -831,8 +845,6 @@ def _agnostic_new(mut s: ExplainState, w: _F64Words) raises:
     if not host_all_finite_f32(_F32P(unsafe_from_address=Int(s.bg.unsafe_ptr())), s.nb * s.d):
         raise Error(_NONFINITE)
     s.ev64 = List[Float64](length=s.k, fill=0.0)
-    var plan = entry[].plan.copy()
-    plan.call_options = record.call_words.copy()  # its own predict's option words (none for almost every class)
     var handle = AgnMember(plan.member, Int(MutPointer(to=plan)), entry[].state, s.operation, Int(s.bg.unsafe_ptr()),
                            s.nb, s.d, s.k, s.parallel, s.wide, MEMBER_ROUTE_COLUMN_HOST, s.glue,
                            Int(s.labels.unsafe_ptr()) if len(s.labels) > 0 else 0, len(s.labels), s.ints)
@@ -1090,6 +1102,8 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
     var phi = _F64Words(unsafe_from_address=Int(bytes.unsafe_ptr()))
     if n > 0:
         var entry = member_state_find(s[].model)
+        var plan = entry[].plan.copy()
+        plan.call_options = gbdt_raw_call_words(entry[].record.name, entry[].record.call_words)  # as `_agnostic_new`'s
         if len(s[].labels) == 0:
             # the door's width test (bindings/trees_agnostic_native_door.mojo:775-777, :1156-1157, :1235-1236), in its
             # words and before its finite test: the explained model refitted since construction to another output
@@ -1098,13 +1112,13 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
             var ask = MemberCall(entry[].plan.route, entry[].state)
             ask.flags = s[].operation
             ask.x = MemberMatrix(Int(s[].bg.unsafe_ptr()), s[].nb, d, MEMBER_F32)
-            _ = member_call(entry[].plan.member, MEMBER_OP_OUTPUTS, ask)
+            if entry[].record.name == "GradientBoosting":
+                member_call_options(plan, ask)
+            _ = member_call(plan.member, MEMBER_OP_OUTPUTS, ask)
             if max(ask.out_cols, 1) != k:
                 raise Error("ValueError: the explained model output width changed after construction")
         if not host_all_finite_f32(_F32P(unsafe_from_address=Int(x.unsafe_ptr())), n * d):
             raise Error(_NONFINITE)
-        var plan = entry[].plan.copy()
-        plan.call_options = entry[].record.call_words.copy()  # as at the construction (`_agnostic_new`)
         var req = AgnRequest(Int(x.unsafe_ptr()), Int(s[].bg.unsafe_ptr()), Int(phi), n, s[].nb, d, k,
                              s[].seed, s[].switches, MEMBER_ROUTE_MODE != 1, MEMBER_ROUTE_COLUMN_HOST)
         var linear = List[Float32]()
@@ -1146,6 +1160,7 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
                                   s[].model_link, handle)
         else:
             agn_permutation_values_run(s[].glue, req, npm, linear_at, s[].model_link, handle)
+        s[].execution = List[Int32](length=1, fill=Int32(handle.crossed))
         _ = len(linear)  # read by address through the RUN above
         _ = handle^
         _ = req^
@@ -1162,11 +1177,11 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
 
 def _new(call: _CallPtr) raises -> Int:
     if call[].param_count < EXPLAIN_HEAD or not call[].params:
-        raise Error("mojolearn: internal error (please report it): an explainer member takes at least " + String(EXPLAIN_HEAD) + " words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an explainer member takes at least " + String(EXPLAIN_HEAD) + " words")
     var w = _F64Words(unsafe_from_address=call[].params)
     var kind = Int(w[unsafe_offset=EXPLAIN_W_KIND])
     if kind < EXPLAIN_KIND_TREE or kind > EXPLAIN_KIND_PERMUTATION:
-        raise Error("mojolearn: internal error (please report it): Explain member kind " + String(kind) + " is not published by this entry")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: Explain member kind " + String(kind) + " is not published by this entry")
     var s = ExplainState(kind, call[].route)
     s.model = Int(bitcast[DType.int64](w[unsafe_offset=EXPLAIN_W_MODEL]))
     s.held = w[unsafe_offset=EXPLAIN_W_HELD] != 0.0
@@ -1222,7 +1237,7 @@ def _export_block(s: _StatePtr, call: _CallPtr) raises:
         # explainer by name from it (the same prepare, the same expected value), and imports SCALARS as the check
         # that the explainer made back is the one saved
         if call[].block != 0:
-            raise Error("mojolearn: internal error (please report it): an explainer's walk has 1 block, asked block " + String(call[].block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an explainer's walk has 1 block, asked block " + String(call[].block))
         call[].out_cols = 1
         call[].block = MEMBER_BLOCK_SCALARS
         call[].dst = MemberMatrix(Int(s[].scalars.unsafe_ptr()), 1, 2, MEMBER_F64)
@@ -1236,6 +1251,11 @@ def _export_block(s: _StatePtr, call: _CallPtr) raises:
             call[].dst = MemberMatrix(Int(s[].ev32.unsafe_ptr()), 1, s[].k, MEMBER_F32)
         else:
             call[].dst = MemberMatrix(Int(s[].ev64.unsafe_ptr()), 1, s[].k, MEMBER_F64)
+        return
+    if block == EXPLAIN_BLOCK_EXECUTION and s[].kind != EXPLAIN_KIND_TREE:
+        if len(s[].execution) == 0:
+            raise Error("AttributeError: '" + _name(s[].kind) + "' object has no attribute 'execution_'")
+        call[].dst = MemberMatrix(Int(s[].execution.unsafe_ptr()), 1, 1, MEMBER_I32)
         return
     raise Error("ValueError: mojolearn core: " + _name(s[].kind) + " has no block " + String(block))
 

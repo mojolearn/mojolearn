@@ -255,13 +255,13 @@ def _run[I: GbdtImage](op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int) rai
         return gbdt_outcome_box(I.fit(op == XG_FIT_ROWMAJOR, args))
     if op == XG_OUTCOME_SIZES:
         if na != 2:
-            raise Error("gbdt outcome sizes: needs [outcome, out9]")
+            raise Error("gbdt outcome sizes: needs [outcome, out10]")
         gbdt_outcome_sizes(_addr(aa, 0), _addr(aa, 1))
         return 0
     if op == XG_OUTCOME_COPY:
-        if na != 4:
-            raise Error("gbdt outcome copy: needs [outcome, text, learn, test]")
-        gbdt_outcome_copy(_addr(aa, 0), _addr(aa, 1), _addr(aa, 2), _addr(aa, 3))
+        if na != 5:
+            raise Error("gbdt outcome copy: needs [outcome, text, learn, test, notices]")
+        gbdt_outcome_copy(_addr(aa, 0), _addr(aa, 1), _addr(aa, 2), _addr(aa, 3), _addr(aa, 4))
         return 0
     if op == XG_OUTCOME_FREE:
         if na != 1:

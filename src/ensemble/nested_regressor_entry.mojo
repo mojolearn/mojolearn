@@ -7,11 +7,15 @@ TransformedTargetRegressor's regressor. The device's lock is held by the holder'
 (core/device_work_lock.mojo)."""
 from core.member_abi import (
     MemberMatrix, member_call, member_call_of, member_call_staged, member_fit_own, member_free, member_new,
-    member_outputs_of, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    member_outputs_of, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
 )
-from core.member_chain import member_step_dtype, member_step_into
-from core.member_device_io import member_word_view
+from core.member_chain import member_step_block, member_step_dtype, member_step_into
+from core.member_device_io import (
+    member_device_dst, member_device_x, member_handoff_home, member_handoff_write_list, member_word_view, member_words_view,
+)
+from core.member_param_aliases import schema_param_of
 from core.member_schema import _truthy
+from core.member_schema_cache import schema_estimator_ref
 from core.member_store import MemberStore
 from core.meta_words import MetaNested
 from core.native_descriptor_abi import NativeDescriptorError
@@ -54,11 +58,8 @@ def _seeded_twin(handle: Int, seed: Int) raises -> Int:
     var keys = List[String]()
     var values = List[SchemaValue]()
     _seeded(index, entry[].record.keys, entry[].record.values, seed, keys, values)
-    var takes = False
-    for k in range(len(keys)):  # small-loop(the regressor's named values)
-        takes = takes or keys[k] == "random_state"
-    if not takes:
-        return 0
+    if schema_param_of(schema_estimator_ref(index)[], String("random_state")) < 0:
+        return 0  # (`_seeded` set nothing)
     if entry[].family == MEMBER_FAMILY_ENSEMBLE:
         # a meta-estimator's nested estimators may have been freed since it was made: its settings' own copy names live
         # ones, which the twin clones in its turn
@@ -141,7 +142,10 @@ def _fit(nested: MetaNested, x: Int, y: Int, weights: Int, n: Int, d: Int, t: In
     return fit.state
 
 
-def _predict(nested: MetaNested, state: Int, x: Int, n: Int, d: Int, t: Int, dst: Int) raises:
+def _predict(nested: MetaNested, state: Int, x: Int, n: Int, d: Int, t: Int, dst: Int) raises -> Int:
+    """The clone's predictions at `dst`; X and `dst` are host addresses or hand-off slots' words (a GPU route's). A slot
+    is read and written by the clone's own member where it says so; else its words come home, or go up, once, counted.
+    Answers the call's `crossed`."""
     var asked = member_call_of(nested.plan, state)
     var k = member_outputs_of(nested.plan, asked, MEMBER_OP_PREDICT)
     if k != t:
@@ -149,7 +153,27 @@ def _predict(nested: MetaNested, state: Int, x: Int, n: Int, d: Int, t: Int, dst
                     + " it was fitted on")
     var call = member_call_staged(nested.plan, state)
     call.x = member_word_view(x, n, d)
-    member_step_into(nested.plan, call, MEMBER_OP_PREDICT, n, t, member_step_dtype(asked), dst)
+    var mask = 0
+    if x < 0 or dst < 0:
+        var able = member_call_of(nested.plan, state)
+        mask = member_call(nested.plan.member, MEMBER_OP_CAPABILITIES, able)
+    var home = List[Float32]()
+    if x < 0 and not member_device_x(mask, MEMBER_OP_PREDICT):
+        home = member_handoff_home(nested.plan.route, call.x)
+        call.x = member_words_view(home, n, d)
+        call.crossed += 1
+    if dst >= 0:
+        member_step_into(nested.plan, call, MEMBER_OP_PREDICT, n, t, member_step_dtype(asked), dst)
+    elif member_device_dst(mask, MEMBER_OP_PREDICT):
+        call.dst = member_word_view(dst, n, t)
+        _ = member_call(nested.plan.member, MEMBER_OP_PREDICT, call)
+    else:
+        var block = List[Float32]()
+        member_step_block(nested.plan, call, MEMBER_OP_PREDICT, n, t, member_step_dtype(asked), block)
+        member_handoff_write_list(nested.plan.route, member_word_view(dst, n, t), block)
+        call.crossed += 1
+    _ = len(home)  # read through X's view above
+    return call.crossed
 
 
 def nested_regressor_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -175,7 +199,7 @@ def nested_regressor_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
             elif operation == NESTED_REGRESSOR_FIT:
                 word = _fit(nested, a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3])
             elif operation == NESTED_REGRESSOR_PREDICT:
-                _predict(nested, p[unsafe_offset=1], a[unsafe_offset=0], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], a[unsafe_offset=1])
+                word = _predict(nested, p[unsafe_offset=1], a[unsafe_offset=0], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], a[unsafe_offset=1])
             elif operation == NESTED_REGRESSOR_FREE:
                 var free = member_call_of(nested.plan, p[unsafe_offset=1])
                 member_free(nested.plan, free)

@@ -55,23 +55,15 @@ from core.d64_words import (
 )
 from core.d64_math import D64_PI, dsinpi, dcospi, dpow, dlgamma
 from core.special_d64 import sd_expm1_core, sd_log1p_core
-from signal.design_words import DW
+from signal.design_words import (
+    DW, LS_FAP_DAVIES, LS_FAP_NAIVE, LS_FAP_SINGLE, LS_NORM_FAP_LOG, LS_NORM_FAP_MODEL, LS_NORM_FAP_PSD, LS_NORM_FAP_STANDARD,
+)
 
 comptime LS_UNIT_ANGULAR = 0
 comptime LS_UNIT_CYCLES = 1
 comptime LS_NORM_POWER = 0
 comptime LS_NORM_NORMALIZE = 1
 comptime LS_NORM_AMPLITUDE = 2
-comptime LS_FAP_BALUEV = 0
-comptime LS_FAP_DAVIES = 1
-comptime LS_FAP_NAIVE = 2
-comptime LS_FAP_SINGLE = 3
-comptime LS_FAP_BOOTSTRAP = 4  # signal/ls_bootstrap.mojo
-#: the false-alarm probability's normalizations of a power (astropy's names)
-comptime LS_NORM_FAP_STANDARD = 0
-comptime LS_NORM_FAP_MODEL = 1
-comptime LS_NORM_FAP_LOG = 2
-comptime LS_NORM_FAP_PSD = 3
 
 #: the preparation's scalar words (`ls_prep`): Y, YY, mean y, sum w (raw), Dt, min x, max x
 comptime LS_SCAL_Y = 0

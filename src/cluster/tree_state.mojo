@@ -11,9 +11,13 @@ field's address: the tree has ONE owner, the state, and no table of trees beside
 edit of a tree's build, walk or kernel does not reach this file.
 
 Imports the distance codes (the leaf cluster/neighbor_words.mojo reads) and core/kept_tree.mojo's trait, by which the
-split form of the seam takes a `StateTree` without naming this family. Unsafe operations: none."""
-from cluster.neighbor_words import NEIGHBOR_ALGORITHM_BRUTE, neighbor_tree_metric
+split form of the seam takes a `StateTree` without naming this family; the map of a metric's space
+(neighbors/metric_space.mojo) and the lock words' functions. Unsafe operations: the lock word's address (`lock_word`,
+moved here from cluster/neighbor_search.mojo)."""
+from cluster.neighbor_words import NEIGHBOR_ALGORITHM_BRUTE, NEIGHBOR_CODE_MOVED, neighbor_tree_metric
 from core.kept_tree import KeptTree
+from core.shared_slot import shared_slot_unlock, shared_slot_wait_lock
+from neighbors.metric_space import MetricSpace
 from neighbors.impl.distance.detail.distance_ops import DIST_L2_SQRT_EXPANDED
 
 #: where a build or a query ran: the body that did the work answers its own word
@@ -139,13 +143,21 @@ struct StateTree(Movable, Defaultable, KeptTree):
 
     `lock` (one word, 0 free) is held while the tree is BUILT for a state that has none (a loaded model's first
     queries on two threads build once). A tree that stands is never replaced while its state is fitted, so queries
-    read it without the lock. `report` is the state's execution_ (NEIGHBOR_EXEC_KEPT words)."""
+    read it without the lock. `report` is the state's execution_ (NEIGHBOR_EXEC_KEPT words).
+
+    `space` (audit w1050a): the map of a metric whose metric_params' values move the rows (a ball tree's seuclidean,
+    mahalanobis and weighted minkowski: neighbors/metric_space.mojo), made once per fit, or at a loaded model's first
+    query, and read by every query after it; `moved`: the kept tree stands over rows moved by it."""
     var search: NeighborSearch
     var lock: Int64
     var report: List[Int32]
+    var space: MetricSpace
+    var moved: Bool
 
     def __init__(out self):
         self.search = NeighborSearch()
+        self.space = MetricSpace()
+        self.moved = False
         self.lock = Int64(0)
         self.report = List[Int32](length=NEIGHBOR_EXEC_KEPT, fill=Int32(0))
 
@@ -157,12 +169,39 @@ struct StateTree(Movable, Defaultable, KeptTree):
     def answers(self, kind: Int, n: Int, d: Int, code: Int, p: Float64) -> Bool:
         """Whether the kept tree is the one a query asks for: a tree stands, of this kind, over n x d rows, under this
         distance (a set_params between two queries may name another)."""
+        var over_moved = code >= NEIGHBOR_CODE_MOVED
+        var base = code - NEIGHBOR_CODE_MOVED if over_moved else code
         return (self.search.built and self.search.built_kind == kind and self.search.tree.n == n
-                and self.search.tree.d == d and self.search.tree.metric == neighbor_tree_metric(code)
-                and self.search.tree.p == Float32(p))
+                and self.search.tree.d == d and self.search.tree.metric == neighbor_tree_metric(base)
+                and self.search.tree.p == Float32(p) and self.moved == over_moved)
+
+    def lock_word(mut self) -> MutPointer[Int64, MutUntrackedOrigin]:
+        """`lock` as core/shared_slot.mojo's functions take it: the one place its address is taken. The state is held by the
+        caller for the call."""
+        return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=self.lock)))
+
+    def space_stands(mut self) -> Bool:
+        """Whether the map was made; under the lock, since a loaded model's first queries may race to make it. Once a query
+        of a moved tree, none otherwise."""
+        var word = self.lock_word()
+        shared_slot_wait_lock(word)
+        var stands = self.space.on()
+        shared_slot_unlock(word)
+        return stands
+
+    def space_keep(mut self, var made: MetricSpace):
+        """`made` kept as the state's map, unless another query kept one first: a map that stands is not replaced while the
+        state is fitted."""
+        var word = self.lock_word()
+        shared_slot_wait_lock(word)
+        if not self.space.on():
+            swap(self.space, made)
+        shared_slot_unlock(word)
 
     def started(mut self):
-        """A fit begins: no tree was built for it yet, and no search has run."""
+        """A fit begins: no tree and no map was made for it yet, and no search has run."""
+        self.space = MetricSpace()
+        self.moved = False
         for i in range(NEIGHBOR_EXEC_KEPT):  # small-loop(five words, once a fit)
             self.report[i] = Int32(0)
 

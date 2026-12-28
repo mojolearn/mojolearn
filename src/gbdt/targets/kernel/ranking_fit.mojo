@@ -50,9 +50,11 @@ struct DeviceRankingMetric(Movable):
     def metric[reuse_terms: Bool = False](mut self, ctx: DeviceContext, mut targets: DeviceBuffer[DType.float32],
                mut scores: DeviceBuffer[DType.float32], n: Int,
                mut result: DeviceBuffer[DType.float32], objective: Int,
-               mut weights: DeviceBuffer[DType.float32], has_weights: Bool, cutoff: Int = LR_CUTOFF) raises:
+               mut weights: DeviceBuffer[DType.float32], has_weights: Bool, cutoff: Int = LR_CUTOFF,
+               pfound_top: Int = 0, pfound_decay: Float32 = Float32(0)) raises:
         launch_ranking_metric[reuse_terms](ctx, self.workspace, objective, targets, scores, weights, has_weights, self.layout.offsets,
-                             self.layout.sizes, self.qids, n, self.layout.n_groups, result, cutoff)
+                             self.layout.sizes, self.qids, n, self.layout.n_groups, result, cutoff,
+                             pfound_top, pfound_decay)
 
 
 struct DeviceRankingFit(Movable):

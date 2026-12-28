@@ -581,7 +581,7 @@ def check_gbdt_multiclass() raises:
     for i in range(300):  # small-loop(300 rows)
         c.append(Float32(min(Int(x[i * 3] * 3.0), 2)))
     var kw = _gb_kw(4, 3)
-    kw.put_text(String("loss"), String("MultiClass"))
+    kw.put_text(String("loss_function"), String("MultiClass"))
     var model = pb_new(String("GradientBoosting"), kw)
     var e = 0
     try:
@@ -591,7 +591,9 @@ def check_gbdt_multiclass() raises:
         pb_fit(model, x, 300, 3, c)
         e = _explainer(model, _head(x, 80, 3), 3)
         var q = _head(x, 5, 3)
-        var raw = f64s(pb_call(model, String("predict"), q, 5, 3)[0])
+        var form = Kw()  # (predict's own answer for MultiClass is the class)
+        form.put_text(String("prediction_type"), String("RawFormulaVal"))
+        var raw = f64s(pb_call_kw(model, String("predict"), q, 5, 3, form)[0])
         var k = len(raw) // 5
         require(len(pb_attr(e, String("expected_value"))) == k, "expected_value is not one per output")
         var phi = _additive(e, q, 5, 3, raw, k)

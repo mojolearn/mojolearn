@@ -308,7 +308,7 @@ def _part_arr(mut run: _Run, s: _StatePtr, at: Int, pattern: Bool) raises -> _Ar
         return a^
     if pattern:
         raise Error("ValueError: use_weights=False needs a sparse graph")
-    if e.data.field.dtype == RESULT_DTYPE_TEXT or e.kind == SCD_CATEGORICAL or e.kind == SCD_DICT:
+    if e.data.field.dtype == RESULT_DTYPE_TEXT or e.kind == SCD_CATEGORICAL or e.kind == SCD_DICT or e.kind == SCD_DATAFRAME:
         raise Error("TypeError: run: " + _slot_word(e.slot) + "[" + py_str_repr(e.key) + "] holds no numbers")
     a.address = e.data.address()
     a.dtype = e.data.field.dtype

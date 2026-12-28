@@ -26,7 +26,8 @@ MEMBER_OP_NEW parameters (70 Float64 words; words 33 on: MANIFOLD_PARAM_COUNT):
   [14] a  [15] b  (words 12 .. 15: the door's `extras`)
   [16] target metric (0 categorical, 1 l2 / euclidean, k + 2 the other
       metrics of the k-NN by their word-12 code k, 14 ordinal and 15 count
-      (umap/target_places.mojo, k 12 and 13), -1 a target setting the door
+      (umap/target_places.mojo, k 12 and 13), 16 string
+      (umap/text_target.mojo, k 14), -1 a target setting the door
       refuses or a target metric it does not implement)
   [17] target_n_neighbors as kept (`umap_target_neighbors`)
   [18] target_weight
@@ -133,6 +134,9 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_FREE, MEMBER_SEEDS_LENT
+from core.member_abi import MEMBER_DEVICE_DST_TRANSFORM  # audit w1042a: `_embedding_out`, `_transform_rows`
+from core.member_device_io import member_handoff_route, member_handoff_write_list, member_word_view
+from core.member_handed_dst import MemberHandedDst
 from core.member_families import MEMBER_FAMILY_MANIFOLD
 from core.member_notices import MEMBER_NOTICE_UMAP_INIT, MEMBER_NOTICE_WORDS, MEMBER_NOTICE_UMAP_NEIGHBORS
 from core.spectral_init_notice import umap_neighbors_kept, UMAP_ONE_ROW_TRANSFORM
@@ -168,6 +172,11 @@ from umap.neighbors_entry_table_umap import umap_rows_read_call
 from umap.neighbors_entry_table_umap import UMAP_METRIC_PRECOMPUTED, UMAP_OP_FIT_KNN, UMAP_OP_FIT_CONN
 from umap.neighbors_entry_table_umap import UmapDensityWords, umap_fit_dens_call  # lane w1008: the density fit
 from umap.graph_out import umap_graph_capacity
+from umap.text_target import umap_text_dims  # target_metric='string'
+from core.member_convert import member_convert
+from core.label_values import label_values_texts, label_values_told  # what a fit's class codes stand for
+from core.member_abi import MEMBER_FIT_OPTIONS, MEMBER_Y_OPTIONAL
+from core.step_words import StepWords
 from core.member_csr_input import member_csr_given, member_csr_admit, member_csr_offsets_check
 from core.label_words_impl import label_dense_codes
 from core.host_parallel import host_parallelize
@@ -195,6 +204,11 @@ comptime MF_OUTPUT_ARG_WORD = 68
 comptime MF_TARGET_ARG_WORD = 69
 comptime MF_OUTPUT_COUNT_WORD = 70
 comptime MF_OUTPUT_VALUES_WORD = 71
+#: the target metric's word and the code of 'string' in it, 2 above umap/target_places.mojo UMAP_TARGET_STRING (restated
+#: in core/member_label_texts.mojo, by which that fit is told the texts)
+comptime MF_TARGET_WORD = 16
+comptime MF_TARGET_STRING = 16.0
+comptime MF_TEXTS_NOT_GIVEN = "TypeError: UMAP target_metric='string' reads the texts of y, and this fit was given numbers: pass one text per row, or target_metric='categorical'"
 #: umap-learn's words for a transform of a densMAP model (umap_.py `transform`)
 comptime MF_DENS_TRANSFORM = "NotImplementedError: Transforming data into an existing embedding not supported for densMAP."
 #: a density fit from a graph of connectivities: the radii of the input space need the edges' distances. umap-learn's one
@@ -362,7 +376,7 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 # init='multi_component' plan advertised it through its route (lane umap-optin-1, 2026-11-28); that route word is
 # still what the public door reads to ask the init notice (bindings/member_manifold_boundary_door.mojo `_umap_notice`).
 comptime _CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
-    | MEMBER_CAN_TEST_ROWS | MEMBER_CAN_ROW_INDEX | MEMBER_CAN_NOTICES)
+    | MEMBER_CAN_TEST_ROWS | MEMBER_CAN_ROW_INDEX | MEMBER_CAN_NOTICES | MEMBER_Y_OPTIONAL)
 comptime _EST = "UMAP"
 
 
@@ -771,7 +785,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         _dense(call[].x, "X")
         var whole_y = call[].y
         if coded:
-            whole_y = _codes_whole(slot, call[].y, call[].x.rows)
+            whole_y = _labels_whole(slot, call, call[].x.rows)
         _fit_rows(slot, call, call[].x.data, call[].x.rows, call[].x.cols, -1, entry_ref_unresolved(),
             List[Float32](), whole_y, coded)
         return
@@ -812,9 +826,79 @@ def _c_coded(slot: _SlotPtr, call: _CallPtr) -> Bool:
     (labels other than -1 numbered 0.. in ascending order, -1 kept). The Python door sends float32 codes under
     MANIFOLD_Y_CODES and never an int32 y. A class count of 0 is a y whose every label is -1 (no class: every row
     unknown), which Python fits (its codes all -1, `_umap_target`); audit-p3-m-mani: the lane asked classes > 0, so
-    that y was refused in member words where Python fits it."""
+    that y was refused in member words where Python fits it. A target of texts (target_metric='string') comes the same
+    way, its texts beside it (`_labels_whole`)."""
     var y = call[].y
-    return y.rows > 0 and (y.dtype & 255) == MEMBER_I32 and call[].classes >= 0 and slot[].params[16] == 0.0
+    return (y.rows > 0 and (y.dtype & 255) == MEMBER_I32 and call[].classes >= 0
+            and (slot[].params[MF_TARGET_WORD] == 0.0 or slot[].params[MF_TARGET_WORD] == MF_TARGET_STRING))
+
+
+def _labels_whole(slot: _SlotPtr, call: _CallPtr, n: Int) raises -> MemberMatrix:
+    """The core's codes of the whole X as the target the fit entries read: a categorical one's (`_codes_whole`), or a
+    target of texts in its form (`_texts_joined`). What the codes stand for is told with the fit (`_labels_told`): to a
+    categorical one only by a meta-estimator, whose codes number the label -1 among the others. One flag test for a
+    categorical fit of the caller's own; nothing per row beyond the codes."""
+    var codes = _codes_whole(slot, call[].y, n)
+    var told = _labels_told(call)
+    if slot[].params[MF_TARGET_WORD] == MF_TARGET_STRING:
+        if codes.rows != n:
+            raise Error("ValueError: Length of x = " + String(n) + ", length of y = " + String(codes.rows)
+                + ", while it must be equal.")
+        return _texts_joined(slot, told, n)
+    var unknown = _unknown_code(told)
+    if unknown >= 0:
+        # (umap-learn reads the label -1 as an unlabeled row, and only whether two other labels are equal)
+        _unlabel(StepWords[DType.float32](slot[].codes_next.unsafe_ptr()), codes.rows, unknown)
+    return codes
+
+
+def _unlabel[D: DType](words: StepWords[D], n: Int, code: Int):
+    """The code `code` of n codes, the label -1's, becomes -1, over the host's cores."""
+    var u = Scalar[D](code)
+    var tasks = host_predict_task_count_work(n, n)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def _task(t: Int) {imm words, imm u, imm n, imm chunk}:
+        for i in range(t * chunk, min((t + 1) * chunk, n)):  # native input marshaling: this task's codes
+            if words.load(i) == u:
+                words.store(i, Scalar[D](-1))
+
+    host_parallelize(_task, tasks)
+
+
+def _labels_told(call: _CallPtr) raises -> List[Float32]:
+    """What the class codes of this fit's y stand for (core/label_values.mojo), told first among the fit's option words (of
+    which UMAP has none of its own): the texts the C door tells a fit of target_metric='string', or what the meta-estimator
+    that makes this fit was given y as. Empty: the codes are the labels. One flag test for every other fit."""
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0:
+        return List[Float32]()
+    return label_values_told(call[].params, call[].param_count)
+
+
+def _unknown_code(told: List[Float32]) -> Int:
+    """The code of the label -1 among labels that are numbers, -1 for none."""
+    if label_values_texts(told):
+        return -1
+    for c in range(len(told)):  # small-loop(the fit's classes)
+        if told[c] == Float32(-1.0):
+            return c
+    return -1
+
+
+def _texts_joined(slot: _SlotPtr, told: List[Float32], n: Int) raises -> MemberMatrix:
+    """THE FORM of a target of texts (umap/text_target.mojo) in the state's `codes_next`, which holds each of the n rows'
+    text number: the texts `told` after them. A y of numbers has none, and umap-learn's distance of two numbers under this
+    metric fails too (a number has no length). Once per such fit."""
+    if not label_values_texts(told):
+        raise Error(MF_TEXTS_NOT_GIVEN)
+    var words = len(told) - 1  # (its first word says that they are texts)
+    var dims = umap_text_dims(n, words)
+    slot[].codes_next.resize(n * dims, Float32(0.0))
+    var form = Int(slot[].codes_next.unsafe_ptr())
+    member_convert(Int(told.unsafe_ptr()) + size_of[Float32](), MEMBER_F32, 1, form + n * size_of[Float32](), MEMBER_F32,
+                   words, 1, False)
+    _ = len(told)  # read through its address above
+    return MemberMatrix(form, n, dims)
 
 
 def _codes_whole(slot: _SlotPtr, y: MemberMatrix, n: Int) raises -> MemberMatrix:
@@ -850,7 +934,8 @@ def _codes_fold(slot: _SlotPtr, call: _CallPtr) raises -> MemberMatrix:
     """A fold's codes (MEMBER_CAN_ROW_INDEX): the core's whole-y int32 codes gathered under the call's host row
     index (split over the host's cores), then coded again over the fold's rows (core/label_words_impl.mojo
     `label_dense_codes`: the door's coding body, -1 kept), into the state's `codes_next` (as `_codes_whole`). Once
-    per fold fit."""
+    per fold fit. A target of texts keeps the codes it is handed, which number the texts told with the fit
+    (`_texts_joined`)."""
     var y = call[].y
     var index = call[].row_index
     var whole = y.rows * y.cols
@@ -891,6 +976,14 @@ def _codes_fold(slot: _SlotPtr, call: _CallPtr) raises -> MemberMatrix:
     _ = len(flags)  # written through flag_at above
     # (n >= 1 here: this path runs only under a row index, so `gathered` is exactly the fold's n codes)
     slot[].codes_next = List[Float32](unsafe_uninit_length=max(n, 1))
+    var told = _labels_told(call)
+    if slot[].params[MF_TARGET_WORD] == MF_TARGET_STRING:
+        member_convert(at, MEMBER_I32, 1, Int(slot[].codes_next.unsafe_ptr()), MEMBER_F32, n, 1, False)
+        _ = len(gathered)  # read through its address above
+        return _texts_joined(slot, told, n)
+    var unknown = _unknown_code(told)
+    if unknown >= 0:
+        _unlabel(StepWords[DType.int32](gathered.unsafe_ptr()), n, unknown)
     label_dense_codes(gathered, _F32P(unsafe_from_address=Int(slot[].codes_next.unsafe_ptr())))
     _ = len(gathered)
     return MemberMatrix(Int(slot[].codes_next.unsafe_ptr()), n, 1)
@@ -1019,9 +1112,20 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
             # the Python door's codes are its own array, which it publishes itself (target_addr stays 0)
             slot[].target_addr = Int(slot[].codes.unsafe_ptr())
             slot[].target_rows = n
-    if call[].fit_output == MEMBER_OP_TRANSFORM and n * nc > 0:
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=slot[].embedding.unsafe_ptr(),
-            count=n * nc)
+    if call[].fit_output == MEMBER_OP_TRANSFORM:
+        _embedding_out(slot, call, n, nc)
+
+
+def _embedding_out(slot: _SlotPtr, call: _CallPtr, n: Int, nc: Int) raises:
+    """The state's embedding (n x nc float32 words, which it keeps on the host: embedding_, and what a later transform
+    reads) into the caller's dst: a host copy, or, for a hand-off slot's word, one upload, counted. The one place a fit's
+    output and a transform of the fit's own rows are written. Once per call."""
+    if n * nc <= 0:
+        return
+    if call[].dst.data < 0:
+        member_handoff_write_list(call[].route, member_word_view(call[].dst.data, n, nc), slot[].embedding)
+        return
+    unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=slot[].embedding.unsafe_ptr(), count=n * nc)
 
 
 @always_inline
@@ -1083,9 +1187,9 @@ def _target(slot: _SlotPtr, call: _CallPtr, y: MemberMatrix, n: Int, codes: Bool
             if y.rows * y.cols != n:
                 raise Error("UMAP categorical y must be one label per row")
             return UmapTargetWords(1, 1, Int(slot[].params[17]), slot[].params[18], y.data)
-        raise Error("mojolearn: internal error (please report it): a UMAP member reads a continuous target; a categorical target "
-            + "(its label codes and the unknown label -1) or a refused target setting stays with the "
-            + "estimator's own fit")
+        raise Error("NotImplementedError: UMAP reads y as class labels (target_metric='categorical', the default) when it is "
+            + "fitted itself, not inside another estimator, a search or a cross-validation; give no y there, or a "
+            + "target_metric of numbers such as 'l2'")
     _dense(y, "y")
     var dims = umap_continuous_target_dims(2, y.rows, y.cols, n, y.data, y.rows * y.cols)
     return UmapTargetWords(2, dims, Int(slot[].params[17]), slot[].params[18], y.data)
@@ -1166,8 +1270,8 @@ def _fit_one_row(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, rows_slot:
                                     Float64(untargeted.kind), Float64(untargeted.dims),
                                     Float64(untargeted.n_neighbors), untargeted.weight]
         slot[].graph = graph^
-    if call[].fit_output == MEMBER_OP_TRANSFORM and nc > 0:
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=slot[].embedding.unsafe_ptr(), count=nc)
+    if call[].fit_output == MEMBER_OP_TRANSFORM:
+        _embedding_out(slot, call, 1, nc)
 
 
 def _fit_graph(slot: _SlotPtr, call: _CallPtr) raises:
@@ -1221,7 +1325,7 @@ def _fit_csr(slot: _SlotPtr, call: _CallPtr) raises:
     var coded = _c_coded(slot, call)
     var y = call[].y
     if coded:
-        y = _codes_whole(slot, call[].y, n)
+        y = _labels_whole(slot, call, n)
     # the stores as the door sizes them (a distance graph's fuzzy set is bounded as a fit's): the neighbors used and
     # the target's kind and neighbors (the door's `target[0]`, `target[3]`: NEW word 17 kept)
     var used = umap_neighbors_kept(_exact(slot, 0), n)
@@ -1328,7 +1432,7 @@ def _fit_graph_keyword(slot: _SlotPtr, call: _CallPtr) raises:
     var coded = _c_coded(slot, call)
     var y = call[].y
     if coded:
-        y = _codes_whole(slot, call[].y, n)
+        y = _labels_whole(slot, call, n)
     var cap = g.nnz if g.nnz > 0 else 1
     if precomputed:
         var used = umap_neighbors_kept(_exact(slot, 0), n)
@@ -1419,9 +1523,8 @@ def _fit_supplied(slot: _SlotPtr, call: _CallPtr, operation: Int, g_indptr: Int,
             # (lane w1008) as `_fit_one_row`: both radii NaN
             slot[].rad_orig = List[Float32](length=1, fill=bitcast[DType.float32](UInt32(0x7FC00000)))
             slot[].rad_emb = List[Float32](length=1, fill=bitcast[DType.float32](UInt32(0x7FC00000)))
-        if call[].fit_output == MEMBER_OP_TRANSFORM and nc > 0:
-            unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=slot[].embedding.unsafe_ptr(),
-                count=nc)
+        if call[].fit_output == MEMBER_OP_TRANSFORM:
+            _embedding_out(slot, call, 1, nc)
         return
     var start_words = List[Float32]()
     var start = _start(slot, call, x_word, d, n, nc, start_words)
@@ -1470,9 +1573,8 @@ def _fit_supplied(slot: _SlotPtr, call: _CallPtr, operation: Int, g_indptr: Int,
     slot[].n = n
     slot[].features = d
     slot[].fitted = has_x
-    if call[].fit_output == MEMBER_OP_TRANSFORM and n * nc > 0:
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=slot[].embedding.unsafe_ptr(),
-            count=n * nc)
+    if call[].fit_output == MEMBER_OP_TRANSFORM:
+        _embedding_out(slot, call, n, nc)
 
 
 def _transform(slot: _SlotPtr, call: _CallPtr) raises:
@@ -1529,9 +1631,7 @@ def _transform_rows(slot: _SlotPtr, call: _CallPtr, q_word: Int, nq: Int, d: Int
     if q_word >= 0 and not scanned:
         umap_check_transform_input(q_word, nq * d)
     if host_rows and not scanned and umap_transform_reuses_fit(q_word, slot[].rows_addr, nq, slot[].n, d):
-        if count > 0:
-            unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=slot[].embedding.unsafe_ptr(),
-                count=count)
+        _embedding_out(slot, call, nq, nc)
         if (call[].flags & MANIFOLD_TRANSFORM_CHECK) != 0:
             call[].out_cols = 1  # complete: the fitted embedding, as the old door returned it
         return
@@ -1543,11 +1643,13 @@ def _transform_rows(slot: _SlotPtr, call: _CallPtr, q_word: Int, nq: Int, d: Int
         tail = UMAP_TAIL_EXTRAS
     # The door hands the entry a zero-filled output (`family_array`): the caller's buffer zeroed in place
     # (care-classical 2026-12-08: was a zero-filled count-word allocation copied over it, per transform call).
-    if count > 0 and (call[].flags & MANIFOLD_DST_ZEROED) == 0:
+    # (audit w1042a: a hand-off slot's word is the entry's to write, on the device, where it tests what it wrote too)
+    var there = call[].dst.data < 0
+    if count > 0 and (call[].flags & MANIFOLD_DST_ZEROED) == 0 and not there:
         unsafe_memset_zero(_F32P(unsafe_from_address=call[].dst.data), count)
     var columns = umap_transform_call(call[].route.entry.call, slot[].rows_addr, Int(slot[].embedding.unsafe_ptr()),
         q_word, call[].dst.data, slot[].n, nq, d, cfg, tail)
-    umap_check_transform_output(columns == nc, call[].dst.data, count)
+    umap_check_transform_output(columns == nc, call[].dst.data, 0 if there else count)
 
 
 def _own_rows(slot: _SlotPtr, call: _CallPtr) raises:
@@ -1596,7 +1698,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var walk = 5 if _radii_held(slot) else 3
     if by_index:
         if block < 0 or block >= walk:
-            raise Error("mojolearn: internal error (please report it): a UMAP member has " + String(walk) + " fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a UMAP member has " + String(walk) + " fitted blocks")
         if block >= 3:
             block = MF_BLOCK_RAD_ORIG + block - 3
         else:
@@ -1641,7 +1743,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         _export_notices(slot, call, True)
         return
     else:
-        raise Error("mojolearn: internal error (please report it): a UMAP member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a UMAP member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = walk
 
@@ -1663,7 +1765,7 @@ def _export_graph(slot: _SlotPtr, call: _CallPtr) raises:
     """MF_BLOCK_GRAPH: THE GRAPH RECORD's five float64 words (see MANIFOLD_FIT_GRAPH_KEEP), a view the slot owns
     until its next fit, import or free."""
     if len(slot[].graph) != MF_GRAPH_WORDS:
-        raise Error("mojolearn: internal error (please report it): this UMAP state keeps no graph record (its fit did not ask it)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this UMAP state keeps no graph record (its fit did not ask it)")
     call[].dst = MemberMatrix(Int(slot[].graph.unsafe_ptr()), 1, MF_GRAPH_WORDS, MEMBER_F64)
 
 
@@ -1677,7 +1779,7 @@ def _export_graph_target(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(slot[].target_addr, slot[].n, 1)
         return
     if len(slot[].graph) != MF_GRAPH_WORDS or slot[].graph[1] != 2.0:
-        raise Error("mojolearn: internal error (please report it): this UMAP state keeps no l2 graph target")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this UMAP state keeps no l2 graph target")
     _own_target(slot)
     call[].dst = MemberMatrix(slot[].target_addr, slot[].target_rows, Int(slot[].graph[2]))
 
@@ -1775,8 +1877,7 @@ def _graph_build(slot: _SlotPtr, call: _CallPtr, name: StaticString) raises:
     if kind == 2:
         _own_target(slot)  # an l2 target still borrowed is copied once (the lifetime rule already did on C)
     if kind != 0 and slot[].target_addr == 0:
-        raise Error("mojolearn: internal error (please report it): this UMAP state's categorical codes are its caller's (the Python door builds graph_ "
-            + "itself, MANIFOLD_GRAPH_OUT)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this UMAP state does not hold the class labels that graph_ is built from")
     _own_rows(slot, call)  # the rows the graph reads (owned already on the C path: one compare)
     var cfg = _config(slot, n)   # n_neighbors as the fit used it (`umap_neighbors_kept`)
     cfg.output_metric = 0   # (the graph reads none)
@@ -1874,28 +1975,28 @@ def _import_graph(slot: _SlotPtr, call: _CallPtr) raises:
     var n = slot[].n
     var block = call[].block
     if n == 0:
-        raise Error("mojolearn: internal error (please report it): a UMAP state imports its graph after its training rows")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a UMAP state imports its graph after its training rows")
     var count = x.rows * x.cols if x.given() else 0
     slot[].fitted = False
     if block == MF_BLOCK_GRAPH:
         if not x.dense_host(MEMBER_F64) or count != MF_GRAPH_WORDS:
-            raise Error("mojolearn: internal error (please report it): a UMAP graph record is float64 1 x " + String(MF_GRAPH_WORDS))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a UMAP graph record is float64 1 x " + String(MF_GRAPH_WORDS))
         var src = _F64P(unsafe_from_address=x.data)
         var record = List[Float64](length=MF_GRAPH_WORDS, fill=0.0)
         for i in range(MF_GRAPH_WORDS):  # small-loop(the record's five words, once per load)
             record[i] = src[unsafe_offset=i]
         if record[1] != 0.0 and record[1] != 1.0 and record[1] != 2.0:
-            raise Error("mojolearn: internal error (please report it): a UMAP graph record's target kind is 0, 1 or 2, not " + String(record[1]))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a UMAP graph record's target kind is 0, 1 or 2, not " + String(record[1]))
         _drop_graph(slot)
         slot[].graph = record^
     elif block == MF_BLOCK_GRAPH_TARGET:
         if len(slot[].graph) != MF_GRAPH_WORDS or slot[].graph[1] == 0.0:
-            raise Error("mojolearn: internal error (please report it): a UMAP graph target follows a graph record with a target")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a UMAP graph target follows a graph record with a target")
         _dense(x, "a graph target")
         var categorical = slot[].graph[1] == 1.0
         var dims = 1 if categorical else Int(slot[].graph[2])
         if x.rows != n or count != n * dims:
-            raise Error("mojolearn: internal error (please report it): a UMAP graph target is " + String(n) + " x " + String(dims) + " float32, not "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a UMAP graph target is " + String(n) + " x " + String(dims) + " float32, not "
                 + String(x.rows) + " x " + String(x.cols))
         var words = List[Float32](unsafe_uninit_length=max(count, 1))
         unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=x.data), count=count)
@@ -1908,11 +2009,11 @@ def _import_graph(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].target_rows = n
     elif block == MF_BLOCK_GRAPH_INDPTR:
         if len(slot[].graph) != 0 or not x.dense_host(MEMBER_I64) or count != n + 1:
-            raise Error("mojolearn: internal error (please report it): a UMAP graph_ indptr is int64 1 x " + String(n + 1)
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a UMAP graph_ indptr is int64 1 x " + String(n + 1)
                 + ", imported by a state without a graph record")
         var src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x.data)
         if src[unsafe_offset=0] != 0 or src[unsafe_offset=n] < 0:
-            raise Error("mojolearn: internal error (please report it): a UMAP graph_ indptr starts at 0 and ends at its edge count")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a UMAP graph_ indptr starts at 0 and ends at its edge count")
         var words = List[Int64](unsafe_uninit_length=n + 1)
         unsafe_memcpy(dest=words.unsafe_ptr(), src=src, count=n + 1)
         slot[].graph_indptr = words^
@@ -1920,10 +2021,10 @@ def _import_graph(slot: _SlotPtr, call: _CallPtr) raises:
     else:
         var nnz = Int(slot[].graph_indptr[n]) if len(slot[].graph_indptr) == n + 1 else -1
         if nnz < 0 or count != nnz or (count > 0 and x.cols != count and x.rows != count):
-            raise Error("mojolearn: internal error (please report it): a UMAP graph_ block follows its indptr and holds its edge count")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a UMAP graph_ block follows its indptr and holds its edge count")
         if block == MF_BLOCK_GRAPH_INDICES:
             if count > 0 and not x.dense_host(MEMBER_I32):
-                raise Error("mojolearn: internal error (please report it): a UMAP graph_ indices block is int32")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a UMAP graph_ indices block is int32")
             var words = List[Int32](unsafe_uninit_length=max(nnz, 1))
             if nnz > 0:
                 unsafe_memcpy(dest=words.unsafe_ptr(), src=MutPointer[Int32, MutUntrackedOrigin](
@@ -1931,9 +2032,9 @@ def _import_graph(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].graph_indices = words^
         else:
             if count > 0 and not x.dense_host(MEMBER_F32):
-                raise Error("mojolearn: internal error (please report it): a UMAP graph_ data block is float32")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a UMAP graph_ data block is float32")
             if len(slot[].graph_indices) < max(nnz, 1):
-                raise Error("mojolearn: internal error (please report it): a UMAP graph_ data block follows its indices")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a UMAP graph_ data block follows its indices")
             var words = List[Float32](unsafe_uninit_length=max(nnz, 1))
             if nnz > 0:
                 unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=x.data), count=nnz)
@@ -1969,7 +2070,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         # (old-python-core r2 F14) THE FITTED CONFIG of the exported state (a set_params carry, a save): 19 words
         if (call[].x.dtype != MEMBER_F64 or call[].x.rows * call[].x.cols != MF_FIT_CONFIG_COUNT
                 or (call[].x.rows > 0 and call[].x.stride != call[].x.cols)):
-            raise Error("mojolearn: internal error (please report it): a UMAP fitted config block is float64 1 x " + String(MF_FIT_CONFIG_COUNT))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a UMAP fitted config block is float64 1 x " + String(MF_FIT_CONFIG_COUNT))
         var given = _F64P(unsafe_from_address=call[].x.data)
         for i in range(MF_FIT_CONFIG_COUNT):  # small-loop(the nineteen config words, once per import)
             slot[].params[MF_FIT_CONFIG_WORD + i] = given[unsafe_offset=i]
@@ -1983,7 +2084,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         # import drops them: one copy of n words each
         var count = call[].x.rows * call[].x.cols if call[].x.given() else 0
         if not call[].x.dense_host(MEMBER_F32) or slot[].n == 0 or count != slot[].n:
-            raise Error("mojolearn: internal error (please report it): a UMAP radius block is float32 1 x n, imported after the training rows")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a UMAP radius block is float32 1 x n, imported after the training rows")
         var words = List[Float32](unsafe_uninit_length=count)
         unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
         slot[].fitted = False
@@ -1992,13 +2093,13 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         else:
             slot[].rad_emb = words^
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a UMAP member has no fitted block " + String(call[].block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a UMAP member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var nc = Int(slot[].params[2])
     var embedding_rows = slot[].embedding_rows
     if slot[].n == 0 or embedding_rows == 0:
-        raise Error("mojolearn: internal error (please report it): a fitted UMAP state needs its training rows and its embedding")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted UMAP state needs its training rows and its embedding")
     var embedding_cols = len(slot[].embedding) // embedding_rows if embedding_rows > 0 else 0
     if embedding_rows * embedding_cols != len(slot[].embedding):
         raise Error("UMAP fitted embedding shape differs from fitted configuration")
@@ -2090,16 +2191,21 @@ def _manifold_member(operation: Int, address: Int) raises -> Int:
         var caps = _CAPABILITIES | borrows | MEMBER_GIL_FREE
         if metrics_store_find(entry_ref_mode(call[].route.entry), entry_ref_vendor(call[].route.entry)):
             caps |= MEMBER_CAN_SCOPE
+        if member_handoff_route(call[].route):
+            # (audit w1042a) a transform's embedding goes from the refinement to a hand-off dst on the device
+            # (umap/transform.mojo); a transform of the fit's own rows is the embedding the state keeps on the host, which
+            # goes up once, counted (`_embedding_out`). X is read from the host: the state borrows its fit's rows
+            caps |= MEMBER_DEVICE_DST_TRANSFORM
         return caps
     if operation == MEMBER_OP_NEW:
         if not _words_whole(call):
-            raise Error("mojolearn: internal error (please report it): a UMAP member takes seventy parameters (kind, the eleven config words, "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a UMAP member takes seventy parameters (kind, the eleven config words, "
                 + "the four extras words, target metric, target_n_neighbors, target_weight, mode, the init words, "
                 + "the exact integer words, twenty-nine state words left 0, the density, output metric and target "
                 + "metric words) and the output metric's values, their count first, when it has any")
         var words = _F64P(unsafe_from_address=call[].params)
         if words[unsafe_offset=0] != Float64(MANIFOLD_KIND_UMAP):
-            raise Error("mojolearn: internal error (please report it): unknown Manifold member kind")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown Manifold member kind")
         call[].state = _mint(words, call[].param_count)
         return 0
     if operation == MEMBER_OP_FREE:
@@ -2115,7 +2221,7 @@ def _manifold_member(operation: Int, address: Int) raises -> Int:
             components = Int(_SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].params[2])
         else:
             if not _words_whole(call):
-                raise Error("mojolearn: internal error (please report it): a UMAP member takes seventy parameters")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a UMAP member takes seventy parameters")
             components = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=2])
         if call[].flags != 0 and call[].flags != MEMBER_OP_TRANSFORM:
             member_unsupported("UMAP", call[].flags)
@@ -2147,7 +2253,14 @@ def manifold_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of UMAP (schema `MEMBER_ABI`)."""
     try:
-        var word = _manifold_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var call = _CallPtr(unsafe_from_address=address)
+        var dst = MemberHandedDst(call, operation, "UMAP")  # (audit w1042a; one compare for a host dst)
+        var word = 0
+        try:
+            word = _manifold_member(operation, address)
+        finally:
+            dst.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

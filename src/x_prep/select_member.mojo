@@ -692,7 +692,7 @@ def _fit_kbest(slot: _Slot, call: _Call) raises:
         y_at = Int(fold_y.unsafe_ptr())
     var scoped = _gathers(call[].route.flags)
     if classif and call[].classes < 1:
-        raise Error("mojolearn: internal error (please report it): a " + estimator + " member with a classification score needs call.classes")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member with a classification score needs the class count (mojolearn_member_fit's classes)")
     var k = _k_of(slot[].words)
     var keep_all = slot[].words[5] != 0.0
     var mode = _mode(slot[].words)
@@ -832,14 +832,14 @@ def _fit_kbest_mi(slot: _Slot, call: _Call, n: Int, d: Int, k: Int, keep_all: Bo
     # The public function (lane L6g): its words carry n_neighbors and one discrete word per column of X.
     var mi_words = len(slot[].words) > SELECT_MI_FUNCTION_HEAD
     if mi_words and len(slot[].words) != SELECT_MI_FUNCTION_HEAD + d:
-        raise Error("mojolearn: internal error (please report it): a mutual_info member takes one discrete word per column of X")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a mutual_info member takes one discrete word per column of X")
     var discrete = 0
     if mi_words:
         for j in range(d):  # driver-loop: over the column kinds (feature count)
             if slot[].words[SELECT_MI_FUNCTION_HEAD + j] != 0.0:
                 discrete += 1
-    mi_check_neighbors(Int(slot[].words[9]) if mi_words else _MI_NEIGHBORS)
     mi_check_shape(n, d)
+    mi_check_neighbors(Int(slot[].words[9]) if mi_words else _MI_NEIGHBORS, discrete_target, n, d - discrete)
     var r3 = slot[].words[4] != 0.0
     var counts = List[Int]()
     if discrete_target:
@@ -1176,7 +1176,7 @@ def _export(slot: _Slot, call: _Call) raises:
     var count = 4 if select_kind_univariate(slot[].kind()) else 3  # lane w550-a2: every univariate kind has p-values
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
-            raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member has no fitted block index " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member has no fitted block index " + String(block))
         block = MEMBER_BLOCK_SCALARS if block == 0 else SELECT_BLOCK_VARIANCES + block - 1
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
@@ -1197,7 +1197,7 @@ def _export(slot: _Slot, call: _Call) raises:
             return
         call[].dst.steps = -1  # Both support and indices are vectors in a member-ranked result.
     else:
-        raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = count
 
@@ -1210,7 +1210,7 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].clear()
     if block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 1:
-            raise Error("mojolearn: internal error (please report it): the " + estimator + " scalars block is one host float64 word")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + estimator + " scalars block is one host float64 word")
         slot[].scalars = [MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)[]]
     elif (block == SELECT_BLOCK_VARIANCES or block == SELECT_BLOCK_SUPPORT
             or (block == SELECT_BLOCK_PVALUES and select_kind_univariate(slot[].kind()))):
@@ -1226,15 +1226,15 @@ def _import(slot: _Slot, call: _Call) raises:
         else:
             slot[].pvalues = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != 1:
-        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs its scalars block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs its scalars block")
     var d = Int(slot[].scalars[0])
     if (d < 1 or len(slot[].support) != d or (len(slot[].variances) != 0 and len(slot[].variances) != d)
             or (len(slot[].pvalues) != 0 and len(slot[].pvalues) != d)):
-        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs its support mask, one word per feature")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs its support mask, one word per feature")
     slot[].features = d
     _keep_columns(slot)
     # (a univariate selector may keep no column: SelectKBest(k=0), SelectPercentile(percentile=0), an alpha no p-value
@@ -1337,27 +1337,27 @@ def _select_member(operation: Int, address: Int) raises -> Int:
         return mask
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 1 or not call[].params:
-            raise Error("mojolearn: internal error (please report it): a Select member takes its parameter words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Select member takes its parameter words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         if source[unsafe_offset=0] == Float64(SELECT_KIND_VARIANCE):
             if call[].param_count != SELECT_VARIANCE_PARAM_COUNT:
-                raise Error("mojolearn: internal error (please report it): a VarianceThreshold member takes four parameters")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a VarianceThreshold member takes four parameters")
         elif source[unsafe_offset=0] == Float64(SELECT_KIND_KBEST):
             if (call[].param_count != SELECT_KBEST_PARAM_COUNT and call[].param_count != SELECT_KBEST_SCORE_COUNT
                     and not (call[].param_count > SELECT_MI_FUNCTION_HEAD
                              and (source[unsafe_offset=1] == Float64(SELECT_SCORE_MI_CLASSIF)
                                   or source[unsafe_offset=1] == Float64(SELECT_SCORE_MI_REGRESSION)))):
-                raise Error("mojolearn: internal error (please report it): a SelectKBest member takes seven parameters (nine: a score function's; "
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a SelectKBest member takes seven parameters (nine: a score function's; "
                             + "thirteen and a word per column: mutual_info's)")
             if source[unsafe_offset=1] < 0.0 or source[unsafe_offset=1] > 5.0:
-                raise Error("mojolearn: internal error (please report it): unknown SelectKBest score_func code")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown SelectKBest score_func code")
         elif select_kind_univariate(Int(source[unsafe_offset=0])) and source[unsafe_offset=0] == Float64(Int(source[unsafe_offset=0])):
             # lane w550-a2: SelectPercentile, SelectFpr, SelectFdr, SelectFwe, GenericUnivariateSelect (module note)
             var kind = Int(source[unsafe_offset=0])
             if call[].param_count != SELECT_UNIVARIATE_PARAM_COUNT:
-                raise Error("mojolearn: internal error (please report it): a " + _kind_name(kind) + " member takes nine parameters")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _kind_name(kind) + " member takes nine parameters")
             if source[unsafe_offset=1] < 0.0 or source[unsafe_offset=1] > 5.0:
-                raise Error("mojolearn: internal error (please report it): unknown " + _kind_name(kind) + " score_func code")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown " + _kind_name(kind) + " score_func code")
             var mode = source[unsafe_offset=_W_MODE]
             var fixed = -1.0
             if kind == SELECT_KIND_PERCENTILE:
@@ -1370,9 +1370,9 @@ def _select_member(operation: Int, address: Int) raises -> Int:
                 fixed = Float64(SELECT_MODE_FWE)
             if mode != Float64(Int(mode)) or mode < 0.0 or mode > Float64(SELECT_MODE_FWE) or (fixed >= 0.0
                                                                                               and mode != fixed):
-                raise Error("mojolearn: internal error (please report it): a " + _kind_name(kind) + " member's mode word is not its rule")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _kind_name(kind) + " member's mode word is not its rule")
         else:
-            raise Error("mojolearn: internal error (please report it): unknown or unpublished Select member kind")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown or unpublished Select member kind")
         var words = List[Float64](length=call[].param_count, fill=0.0)
         for index in range(call[].param_count):  # driver-loop: the parameter words
             words[index] = source[unsafe_offset=index]

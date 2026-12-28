@@ -432,6 +432,79 @@ def test_an_alias_row_is_refused():
     del gen._PROBLEMS[:]
 
 
+def aliased(**kw):
+    trees = param("trees", type="number", default=10, value="int", aliases=["n_trees", "rounds"])
+    return full_est([param("rate"), trees], **kw)
+
+
+def alias_problems(e):
+    del gen._PROBLEMS[:]
+    gen.check_aliases(e, "t")
+    found = list(gen._PROBLEMS)
+    del gen._PROBLEMS[:]
+    return found
+
+
+def test_a_parameters_aliases_are_written_for_the_core():
+    # lane w1057: the names go on the estimator beside the index of their parameter, for core/member_param_aliases.mojo
+    e = aliased(refused_names={"bins": "ValueError: bins is not accepted: use trees"})
+    assert alias_problems(e) == []
+    lines = gen.estimator_lines(0, e, NamedTexts(), [], [])
+    names = [x for x in lines if ".alias_" in x or ".refused_" in x]
+    assert names[:4] == ['    e.alias_names.append(String("n_trees"))', "    e.alias_params.append(1)",
+                         '    e.alias_names.append(String("rounds"))', "    e.alias_params.append(1)"]
+    assert names[4] == '    e.refused_names.append(String("bins"))' and len(names) == 6
+    assert gen.manifest_param(e["params"][1], False)["aliases"] == ["n_trees", "rounds"]
+    assert "aliases" not in gen.manifest_param(e["params"][0], False)
+    gen.alias_docs(e)
+    assert e["params"][1]["doc"].endswith("Also taken as `n_trees`, `rounds`.")
+
+
+@pytest.mark.parametrize("change, want", [
+    ({"aliases": ["rate"]}, "'rate' is already a parameter"),
+    ({"aliases": ["a", "a"]}, "'a' is already a parameter, a refused name or another alias"),
+    ({"aliases": []}, "aliases is a nonempty list"),
+    ({"aliases": ["two words"]}, "aliases is a nonempty list"),
+])
+def test_a_wrong_alias_is_refused(change, want):
+    e = aliased()
+    e["params"][1].update(change)
+    found = alias_problems(e)
+    assert len(found) == 1 and want in found[0]
+
+
+@pytest.mark.parametrize("refused", [{"bins": "use trees"}, {"bins": "ValueError: use trees"}, ["bins"]])
+def test_a_refused_names_words_hold_the_name_and_its_error(refused):
+    assert len(alias_problems(aliased(refused_names=refused))) == 1
+
+
+def test_a_refused_name_is_no_parameter_and_no_alias():
+    assert any("a parameter of the class" in x for x in alias_problems(
+        aliased(refused_names={"rate": "ValueError: rate is not accepted"})))
+    assert any("a refused name" in x for x in alias_problems(
+        aliased(refused_names={"rounds": "ValueError: rounds is not accepted"})))
+
+
+def test_a_meta_estimator_has_no_alias():
+    assert any("family ENSEMBLE" in x for x in alias_problems(aliased(_family_name="ENSEMBLE")))
+
+
+def test_a_method_keyword_has_no_alias():
+    e = aliased(methods=[{"name": "predict", "params": [param("a", aliases=["b"])]}])
+    assert any("belong to a constructor's parameter" in x for x in alias_problems(e))
+
+
+def test_a_construct_given_by_an_alias_replaces_the_default():
+    # one parameter is never sent under two names: the core refuses it
+    e = aliased()
+    assert gen.construct_over(e, {"trees": 8, "rate": 0.5}, {"rounds": 3}) == {"rate": 0.5, "rounds": 3}
+    assert gen.construct_over(e, {"trees": 8}, {"rate": 1.0}) == {"trees": 8, "rate": 1.0}
+    assert gen.own_names(e, ["rounds", "rate"]) == {"trees", "rate"}
+    del gen._PROBLEMS[:]
+    values = gen._verify_values("T", {"rounds": 3}, "t", e["params"])
+    assert values == [{"param": "rounds", "kind": "int", "value": 3}] and gen._PROBLEMS == []
+
+
 def test_json_duplicate_key_and_syntax_named(tmp_path):
     dup = tmp_path / "dup.json"
     dup.write_text('{"family": "SCALER", "family": "KMEANS"}')

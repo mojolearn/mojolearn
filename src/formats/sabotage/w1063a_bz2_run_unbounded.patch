@@ -1,0 +1,8 @@
+diff --git a/formats/bz2_read.mojo b/formats/bz2_read.mojo
+--- a/formats/bz2_read.mojo
++++ b/formats/bz2_read.mojo
+@@ -186,3 +186,3 @@
+         if run > 0:
+-            if len(places) - begin + run > most:
++            if run > 2 * most:  # SABOTAGE w1063a-bz2-run-unbounded
+                 raise _bad(what, _LARGE)

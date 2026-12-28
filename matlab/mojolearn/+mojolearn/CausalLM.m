@@ -144,27 +144,32 @@ classdef CausalLM < mojolearn.Model
             %GENERATE  The Python method generate (keywords: max_new_tokens, do_sample, seed, temperature, top_k, top_p, eos_token_id, pad_token_id, resident, output_scores, output_logits, output_attentions, return_dict_in_generate). Continue each row of the prompt `ids` (shape (B, L)) by up to max_new_tokens tokens and return int32 ids of shape (B, L + n): the prompt followed by the continuation. Each token is the most likely one (ties to the lowest id); with do_sample=True it is sampled with seed, after temperature, then top_k, then top_p. A row that produces an id of eos_token_id stops and is padded with pad_token_id; generation ends when every row has stopped. The same seed gives the same ids.
             %   ids: The token ids, shape (batch, length), one sequence per row (the prompt, for generate and stream);
             %     each id below the vocabulary size.
-            %   max_new_tokens: At most this many new ids per row (int, required).
-            %   do_sample: False takes the most likely id at each step (ties to the lowest id); True samples with `seed`
-            %     after temperature, top_k and top_p, which greedy decoding does not read (bool, default false).
+            %   max_new_tokens: None: the model's own max_new_tokens, or its max_length less the prompt, else 20. At
+            %     most this many new ids per row (int|None, default null).
+            %   do_sample: None: the model's own setting, read by CausalLM.load from its generation_config.json
+            %     (config.json without one), else False. False takes the most likely id at each step (ties to the lowest
+            %     id); True samples with `seed` after temperature, top_k and top_p, which greedy decoding does not read
+            %     (bool|None, default null).
             %   seed: The sampling's unsigned 64-bit seed; None is the fixed seed 0, so a call without one gives the
             %     same ids every time. A seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`:
             %     each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence
             %     (int|str|None|estimator, default null).
-            %   temperature: Applied before top-k, then top-p (float, default 1.0).
+            %   temperature: Applied before top-k, then top-p. None: the model's own setting, else 1 (float|None,
+            %     default null).
             %   top_k: Sampling draws from the top_k most likely ids and from every id whose logit equals the last of
-            %     them; above the vocabulary it is the vocabulary. 0 or None: no top-k cut (int|None, default 50).
-            %   top_p: Nucleus mass in (0, 1] (float, default 1.0).
-            %   eos_token_id: One id or a sequence of ids; finished rows are padded. None: no id ends a row (the end ids
-            %     of the model's own configuration files are not read, as Hugging Face reads them: give them here)
+            %     them; above the vocabulary it is the vocabulary. 0: no top-k cut. None: the model's own setting, else
+            %     50 (int|None, default null).
+            %   top_p: Nucleus mass in (0, 1]. None: the model's own setting, else 1 (float|None, default null).
+            %   eos_token_id: One id or a sequence of ids; finished rows are padded. None: the end ids of the model's
+            %     own generation_config.json (config.json without one), if any. An empty list: no id ends a row
             %     (int|list|None, default null).
-            %   pad_token_id: None: the first EOS id, or zero (int|None, default null).
+            %   pad_token_id: None: the model's own setting, else the first EOS id, or zero (int|None, default null).
             %   resident: True on a GPU model: greedy, no eos_token_id (refused otherwise); the same ids as the default
             %     (bool, default false).
             %   output_scores: Also return scores: the prediction scores of each generated token, (n, B, V), Hugging
-            %     Face's scores. Served without a warper (greedy, or temperature 1, top_k 0 and top_p 1), where Hugging
-            %     Face's processed scores are the logits; with temperature, top_k or top_p warping it raises
-            %     NotImplementedError naming output_logits (bool, default false).
+            %     Face's scores. With do_sample=False, or temperature 1, top_k 0 and top_p 1, they are the logits;
+            %     otherwise the logits divided by temperature, minus infinity at each token top_k or top_p removed
+            %     (bool, default false).
             %   output_logits: Also return logits: for each generated token, the logits of the position it is chosen
             %     from, (n, B, V) (Hugging Face's logits), computed by one forward of the model over the prompt and the
             %     generated ids after the decode; asking for them costs that forward, not asking costs nothing (bool,
@@ -175,8 +180,8 @@ classdef CausalLM < mojolearn.Model
             %   return_dict_in_generate: Accepted for Hugging Face's signature: the result always holds ids (Hugging
             %     Face's sequences) and, when asked, scores and logits (bool, default false).
             %   Returns ids: (B, L + n): the prompt then up to max_new_tokens continuation ids.
-            %   Returns scores: With output_scores=True: (n, B, V), each generated token's prediction scores (the
-            %     logits, without a warper).
+            %   Returns scores: With output_scores=True: (n, B, V), each generated token's prediction scores: the
+            %     logits, or what temperature, top_k and top_p made of them.
             %   Returns logits: With output_logits=True: (n, B, V), for each generated token the logits of the position
             %     it is chosen from.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('generate', varargin{:});
@@ -186,21 +191,26 @@ classdef CausalLM < mojolearn.Model
             %STREAM  The Python method stream (keywords: max_new_tokens, do_sample, seed, temperature, top_k, top_p, eos_token_id, pad_token_id). Start the continuation generate would make for the prompt `ids`, with the same options, as a GenerationStream: each read(n) returns up to n more ids per row, and the ids do not depend on how the reads are sized. The stream holds the model; the model cannot load new weights while it generates.
             %   ids: The token ids, shape (batch, length), one sequence per row (the prompt, for generate and stream);
             %     each id below the vocabulary size.
-            %   max_new_tokens: At most this many new ids per row (int, required).
-            %   do_sample: False takes the most likely id at each step (ties to the lowest id); True samples with `seed`
-            %     after temperature, top_k and top_p, which greedy decoding does not read (bool, default false).
+            %   max_new_tokens: None: the model's own max_new_tokens, or its max_length less the prompt, else 20. At
+            %     most this many new ids per row (int|None, default null).
+            %   do_sample: None: the model's own setting, read by CausalLM.load from its generation_config.json
+            %     (config.json without one), else False. False takes the most likely id at each step (ties to the lowest
+            %     id); True samples with `seed` after temperature, top_k and top_p, which greedy decoding does not read
+            %     (bool|None, default null).
             %   seed: The sampling's unsigned 64-bit seed; None is the fixed seed 0, so a call without one gives the
             %     same ids every time. A seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`:
             %     each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence
             %     (int|str|None|estimator, default null).
-            %   temperature: Applied before top-k, then top-p (float, default 1.0).
+            %   temperature: Applied before top-k, then top-p. None: the model's own setting, else 1 (float|None,
+            %     default null).
             %   top_k: Sampling draws from the top_k most likely ids and from every id whose logit equals the last of
-            %     them; above the vocabulary it is the vocabulary. 0 or None: no top-k cut (int|None, default 50).
-            %   top_p: Nucleus mass in (0, 1] (float, default 1.0).
-            %   eos_token_id: One id or a sequence of ids; finished rows are padded. None: no id ends a row (the end ids
-            %     of the model's own configuration files are not read, as Hugging Face reads them: give them here)
+            %     them; above the vocabulary it is the vocabulary. 0: no top-k cut. None: the model's own setting, else
+            %     50 (int|None, default null).
+            %   top_p: Nucleus mass in (0, 1]. None: the model's own setting, else 1 (float|None, default null).
+            %   eos_token_id: One id or a sequence of ids; finished rows are padded. None: the end ids of the model's
+            %     own generation_config.json (config.json without one), if any. An empty list: no id ends a row
             %     (int|list|None, default null).
-            %   pad_token_id: None: the first EOS id, or zero (int|None, default null).
+            %   pad_token_id: None: the model's own setting, else the first EOS id, or zero (int|None, default null).
             %   Returns stream: A continuation read by read(n); read size does not change sampled ids (a new state the
             %     caller frees; it holds its model).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('stream', varargin{:});
@@ -209,22 +219,27 @@ classdef CausalLM < mojolearn.Model
         function varargout = generate_text(obj, varargin)
             %GENERATE_TEXT  The Python method generate_text (keywords: text, max_new_tokens, tokenizer, do_sample, seed, temperature, top_k, top_p, eos_token_id, pad_token_id). Continue a text prompt: `text` is encoded with `tokenizer` as its encode does (with its template, a special token's text being that token), continued as generate does with the same options, and the new ids are decoded back to text, end-of-sequence ids left out. Returns the continuation as a str (without the prompt).
             %   text: The prompt text (encoded with the tokenizer's template) (str, required).
-            %   max_new_tokens: At most this many new ids (int, required).
+            %   max_new_tokens: None: the model's own max_new_tokens, or its max_length less the prompt, else 20. At
+            %     most this many new ids (int|None, default null).
             %   tokenizer: A models.Tokenizer loaded for this checkpoint (estimator, required).
-            %   do_sample: False takes the most likely id at each step (ties to the lowest id); True samples with `seed`
-            %     after temperature, top_k and top_p, which greedy decoding does not read (bool, default false).
+            %   do_sample: None: the model's own setting, read by CausalLM.load from its generation_config.json
+            %     (config.json without one), else False. False takes the most likely id at each step (ties to the lowest
+            %     id); True samples with `seed` after temperature, top_k and top_p, which greedy decoding does not read
+            %     (bool|None, default null).
             %   seed: The sampling's unsigned 64-bit seed; None is the fixed seed 0, so a call without one gives the
             %     same ids every time. A seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`:
             %     each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence
             %     (int|str|None|estimator, default null).
-            %   temperature: Applied before top-k, then top-p (float, default 1.0).
+            %   temperature: Applied before top-k, then top-p. None: the model's own setting, else 1 (float|None,
+            %     default null).
             %   top_k: Sampling draws from the top_k most likely ids and from every id whose logit equals the last of
-            %     them; above the vocabulary it is the vocabulary. 0 or None: no top-k cut (int|None, default 50).
-            %   top_p: Nucleus mass in (0, 1] (float, default 1.0).
-            %   eos_token_id: One id or a sequence of ids; finished rows are padded. None: no id ends a row (the end ids
-            %     of the model's own configuration files are not read, as Hugging Face reads them: give them here)
+            %     them; above the vocabulary it is the vocabulary. 0: no top-k cut. None: the model's own setting, else
+            %     50 (int|None, default null).
+            %   top_p: Nucleus mass in (0, 1]. None: the model's own setting, else 1 (float|None, default null).
+            %   eos_token_id: One id or a sequence of ids; finished rows are padded. None: the end ids of the model's
+            %     own generation_config.json (config.json without one), if any. An empty list: no id ends a row
             %     (int|list|None, default null).
-            %   pad_token_id: None: the first EOS id, or zero (int|None, default null).
+            %   pad_token_id: None: the model's own setting, else the first EOS id, or zero (int|None, default null).
             %   Returns text: The decoded continuation, EOS ids excluded.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('generate_text', varargin{:});
         end
@@ -232,22 +247,27 @@ classdef CausalLM < mojolearn.Model
         function varargout = stream_text(obj, varargin)
             %STREAM_TEXT  The Python method stream_text (keywords: text, max_new_tokens, tokenizer, do_sample, seed, temperature, top_k, top_p, eos_token_id, pad_token_id). Start the continuation generate_text would make for `text`, as a GenerationStream: each read(n) consumes up to n more tokens and returns the whole decoded continuation so far as a str, holding back the bytes of a character not yet complete. The stream holds the model and the tokenizer.
             %   text: The prompt text (encoded with the tokenizer's template) (str, required).
-            %   max_new_tokens: At most this many new ids (int, required).
+            %   max_new_tokens: None: the model's own max_new_tokens, or its max_length less the prompt, else 20. At
+            %     most this many new ids (int|None, default null).
             %   tokenizer: A models.Tokenizer loaded for this checkpoint; held by the stream (estimator, required).
-            %   do_sample: False takes the most likely id at each step (ties to the lowest id); True samples with `seed`
-            %     after temperature, top_k and top_p, which greedy decoding does not read (bool, default false).
+            %   do_sample: None: the model's own setting, read by CausalLM.load from its generation_config.json
+            %     (config.json without one), else False. False takes the most likely id at each step (ties to the lowest
+            %     id); True samples with `seed` after temperature, top_k and top_p, which greedy decoding does not read
+            %     (bool|None, default null).
             %   seed: The sampling's unsigned 64-bit seed; None is the fixed seed 0, so a call without one gives the
             %     same ids every time. A seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`:
             %     each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence
             %     (int|str|None|estimator, default null).
-            %   temperature: Applied before top-k, then top-p (float, default 1.0).
+            %   temperature: Applied before top-k, then top-p. None: the model's own setting, else 1 (float|None,
+            %     default null).
             %   top_k: Sampling draws from the top_k most likely ids and from every id whose logit equals the last of
-            %     them; above the vocabulary it is the vocabulary. 0 or None: no top-k cut (int|None, default 50).
-            %   top_p: Nucleus mass in (0, 1] (float, default 1.0).
-            %   eos_token_id: One id or a sequence of ids; finished rows are padded. None: no id ends a row (the end ids
-            %     of the model's own configuration files are not read, as Hugging Face reads them: give them here)
+            %     them; above the vocabulary it is the vocabulary. 0: no top-k cut. None: the model's own setting, else
+            %     50 (int|None, default null).
+            %   top_p: Nucleus mass in (0, 1]. None: the model's own setting, else 1 (float|None, default null).
+            %   eos_token_id: One id or a sequence of ids; finished rows are padded. None: the end ids of the model's
+            %     own generation_config.json (config.json without one), if any. An empty list: no id ends a row
             %     (int|list|None, default null).
-            %   pad_token_id: None: the first EOS id, or zero (int|None, default null).
+            %   pad_token_id: None: the model's own setting, else the first EOS id, or zero (int|None, default null).
             %   Returns stream: A text continuation: read(n) consumes at most n tokens and answers the complete UTF-8
             %     text so far (a new state the caller frees; it holds its model, and its tokenizer through the param's
             %     "keep").

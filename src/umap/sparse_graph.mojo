@@ -76,6 +76,9 @@ from umap.sparse_graph_cells import (
     UG_TWO,
     UG_HALF,
     UG_NO_ERROR,
+    UG_LABELS,
+    UG_PLACES,
+    UG_WEIGHED,
     SparseFuzzySimplicialGraph,
     ug_constants,
     _ug_nz_kern,
@@ -681,18 +684,22 @@ def ug_reset_merge_kernel[WRITE: Bool](
         mcount[unsafe_offset=row] = Int32(out)
 
 
-def ug_categorical_kernel[WRITE: Bool, PLACED: Bool](
+def ug_categorical_kernel[WRITE: Bool, FORM: Int](
     off: UG_I32P, col: UG_U32P, val: UG_F32P, target: UG_F32P,
     moff: UG_I32P, mcount: UG_I32P, ocol: UG_U32P, oval: UG_F32P,
     n_in: Int32, unknown: UInt64, far: UInt64,
 ):
-    """Row `row` of the label-scaled graph, exact zeros eliminated: the
-    count pass (`WRITE` false) and the write pass. PLACED: `target` holds
-    the places of an ordered target and `far` the scale of their distance."""
+    """Row `row` of the target-scaled graph, exact zeros eliminated: the
+    count pass (`WRITE` false) and the write pass. UG_LABELS: `target` holds
+    the rows' labels; UG_PLACES: the places of an ordered target, `far` the
+    scale of their distance; UG_WEIGHED: `val` is scaled already and
+    `target` is not read."""
     var row = _ug_gid()
     if row >= Int(n_in):
         return
-    var ti = target[unsafe_offset=row]
+    var ti = Float32(0.0)
+    comptime if FORM != UG_WEIGHED:
+        ti = target[unsafe_offset=row]
     var out = 0
     var at = 0
     comptime if WRITE:
@@ -700,7 +707,9 @@ def ug_categorical_kernel[WRITE: Bool, PLACED: Bool](
     for e in range(Int(off[unsafe_offset=row]), Int(off[unsafe_offset=row + 1])):
         var j = Int(col[unsafe_offset=e])
         var w: Float32
-        comptime if PLACED:
+        comptime if FORM == UG_WEIGHED:
+            w = val[unsafe_offset=e]
+        elif FORM == UG_PLACES:
             w = ug_placed_weight(val[unsafe_offset=e], ti, target[unsafe_offset=j], far)
         else:
             w = ug_categorical_weight(val[unsafe_offset=e], ti, target[unsafe_offset=j], unknown, far)
@@ -932,35 +941,49 @@ def categorical_intersection[PLACED: Bool = False](
     unsafe_memcpy(dest=h_t.unsafe_ptr(), src=target.unsafe_ptr(), count=n)
     var d_t = ctx.enqueue_create_buffer[DType.float32](n)
     ctx.enqueue_copy(dst_buf=d_t, src_ptr=h_t.unsafe_ptr())
+    var out = ug_weighed_device[UG_PLACES if PLACED else UG_LABELS](ctx, graph, src, d_t, consts[0], consts[1])
+    # (read by the launches above, which that call waited for)
+    _ = h_t^
+    _ = d_t^
+    _ = src^
+    return out^
+
+
+def ug_weighed_device[FORM: Int](
+    ctx: DeviceContext, graph: SparseFuzzySimplicialGraph, mut src: UgDeviceCsr,
+    mut d_t: DeviceBuffer[DType.float32], unknown: UInt64, far: UInt64,
+) raises -> SparseFuzzySimplicialGraph:
+    """The end of every supervised target that weighs the graph's own edges:
+    `src`'s edges scaled as FORM says (`ug_categorical_kernel`), exact zeros
+    eliminated (count, scan, write), then the reset, whose copies home wait
+    for every launch here. The caller holds `src` and `d_t` past the call."""
+    var n = graph.n_samples
     var rg = _ug_blocks(n)
     var mcount = ctx.enqueue_create_buffer[DType.int32](n)
     var no_off = ctx.enqueue_create_buffer[DType.int32](1)
     var no_col = ctx.enqueue_create_buffer[DType.uint32](1)
     var no_val = ctx.enqueue_create_buffer[DType.float32](1)
-    ctx.enqueue_function[ug_categorical_kernel[False, PLACED]](
+    ctx.enqueue_function[ug_categorical_kernel[False, FORM]](
         src.off.unsafe_ptr(), src.col.unsafe_ptr(), src.val.unsafe_ptr(), d_t.unsafe_ptr(),
         no_off.unsafe_ptr(), mcount.unsafe_ptr(), no_col.unsafe_ptr(), no_val.unsafe_ptr(),
-        Int32(n), consts[0], consts[1], grid_dim=rg, block_dim=UG_TPB,
+        Int32(n), unknown, far, grid_dim=rg, block_dim=UG_TPB,
     )
     var moff = _ug_scan(ctx, mcount, n)
     var mnz = Int(_ug_get_i32(ctx, moff, n, 1)[0])
     var ocol = ctx.enqueue_create_buffer[DType.uint32](max(mnz, 1))
     var oval = ctx.enqueue_create_buffer[DType.float32](max(mnz, 1))
-    ctx.enqueue_function[ug_categorical_kernel[True, PLACED]](
+    ctx.enqueue_function[ug_categorical_kernel[True, FORM]](
         src.off.unsafe_ptr(), src.col.unsafe_ptr(), src.val.unsafe_ptr(), d_t.unsafe_ptr(),
         moff.unsafe_ptr(), mcount.unsafe_ptr(), ocol.unsafe_ptr(), oval.unsafe_ptr(),
-        Int32(n), consts[0], consts[1], grid_dim=rg, block_dim=UG_TPB,
+        Int32(n), unknown, far, grid_dim=rg, block_dim=UG_TPB,
     )
-    _ = h_t^
     _ = no_off^
     _ = no_col^
     _ = no_val^
     var scaled = UgDeviceCsr(moff^, ocol^, oval^, mnz)
     var out = _ug_reset_device(ctx, graph, scaled)
-    # the write pass above reads these: named past the reset's own reads (lane w697d)
-    _ = d_t^
+    # the write pass above reads it: named past the reset's own reads (lane w697d)
     _ = mcount^
-    _ = src^
     return out^
 
 
