@@ -17,7 +17,8 @@ from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require
 from core.d64_words import dv, dw
 from decomposition.sparse_algebra_run import sp_expm, sp_power
 from decomposition.sparse_column_lu_run import ColumnRules, DROP_AREA, DROP_COLUMN, DROP_PROWS, _Rooms, column_lu
-from decomposition.sparse_lu_order import column_order
+from decomposition.sparse_lu_order import PERMC_SHALLOW, column_order
+from decomposition.sparse_lu_plan import column_tree
 from decomposition.sparse_lu_run import LU_RAN_DEVICE, LU_RAN_HOST, LuRules, lu_room
 from decomposition.sparse_matrix64 import SpCsr, SpD64, SpI32, sp_fetched, sp_sent, sp_turned
 from decomposition.sparse_series import SeriesSides
@@ -391,9 +392,22 @@ def _orders_of_any_structure() raises:
         wide_ptr.append(len(wide_idx))
     var wide = _csr(n, n, wide_ptr, wide_idx, wide_val)
     var wide_turned = sp_turned(wide)
-    for spec in range(4):
+    for spec in range(5):  # (PERMC_SHALLOW, the shift-invert operator's, among them)
         _is_order(column_order(spec, small, small_turned), 6, "the order " + String(spec) + " of the small structure")
         _is_order(column_order(spec, wide, wide_turned), n, "the order " + String(spec) + " of the wide structure")
+
+
+def _a_chain_has_a_shallow_tree() raises:
+    """PERMC_SHALLOW on the tridiagonal matrix of 4096 rows. Its columns meet two places away in A^T A, so a round takes
+    every third column first and leaves pairs; every later round takes at least a third of the pairs of what is then a
+    chain, no two of them neighbours: at most 1 + log(1366) / log(3 / 2) < 19 rounds, and a column's level rises by at most
+    two a round (a pair is two columns). An ordering that peels the chain from its end has 4096 levels."""
+    var n = 4096
+    var a = _second_difference(n)
+    var t = sp_turned(a)
+    _is_order(column_order(PERMC_SHALLOW, a, t), n, "the shallow order of a chain")
+    var levels = column_tree(a, t, PERMC_SHALLOW).levels
+    require(levels <= 38, "the elimination tree of a chain of 4096 columns has " + String(levels) + " levels")
 
 
 def _rooms_within_the_bound() raises:
@@ -524,6 +538,10 @@ def test_a_pivot_from_a_sibling_subtree() raises:
 
 def test_every_word_orders_any_structure() raises:
     _orders_of_any_structure()
+
+
+def test_a_chain_has_a_shallow_tree() raises:
+    _a_chain_has_a_shallow_tree()
 
 
 def test_the_rooms_keep_the_bound() raises:

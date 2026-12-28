@@ -25,7 +25,7 @@ that brings the estimate of its norm there, and nu is given back exactly. As wit
 answered fewer times than it occurs.
 
 COST: the matrices are admitted twice, as the operator's float64 words and as the float32 ones of B and of the quotients. State:
-none; the operator's handle is closed before the call ends."""
+none; the operator is closed when the value that owns it (`ShiftHandle`) ends, before the call does, by a refusal too."""
 from std.memory import unsafe_memcpy
 from checks.numerics import identical_mul64
 from core.device_lent import LentAnswers
@@ -70,18 +70,56 @@ comptime _SPARSE_PART = 16
 # ---------------------------------------------------------------- the ops of the iteration
 
 
+struct ShiftHandle(Movable):
+    """The operator of the module note, which another unit holds: open while this value lives, closed by its end."""
+    var entry: EntryRef
+    var at: Int
+    #: the estimate of the operator's norm
+    var norm: Float64
+
+    def __init__(out self, n: Int, ask: EigsAsk) raises:
+        self.entry = EntryRef(seam_sparse_shift(), 0)
+        var given = ask.opinv if ask.shifted else ask.minv
+        var given_dtype = ask.opinv_dtype if ask.shifted else ask.minv_dtype
+        var factor = SHIFT_FACTOR_SHIFTED if ask.shifted else SHIFT_FACTOR_M
+        var right = SHIFT_RIGHT_A
+        if ask.shifted and ask.mode == EIGSH_CAYLEY:
+            right = SHIFT_RIGHT_SUM
+        elif ask.shifted and ask.mode == EIGSH_NORMAL:
+            right = SHIFT_RIGHT_M if ask.m != 0 else SHIFT_RIGHT_NONE
+        var part = SHIFT_PART_WHOLE
+        if ask.sigma_im != Float32(0.0) and given == 0:
+            part = SHIFT_PART_IMAGINARY if ask.imaginary else SHIFT_PART_REAL
+        var said = List[Float64](length=1, fill=0.0)
+        self.at = entry_ref_call(self.entry, SHIFT_OPEN, [ask.address, ask.m, given, Int(said.unsafe_ptr())],
+                                 [n, ask.dtype, ask.m_dtype, given_dtype, factor, right, part],
+                                 [Float64(ask.sigma), Float64(ask.sigma_im)])
+        self.norm = said[0]  # (written through its address by the call)
+
+    def apply(self, src: Int, dst: Int, exponent: Int) raises:
+        """dst = 2^exponent times the operator's product with src: one indirect call, no heap."""
+        var at: Array[Int, 2] = [src, dst]
+        var words: Array[Int, 2] = [self.at, exponent]
+        var none: Array[Float64, 0] = []
+        _ = entry_ref_call(self.entry, SHIFT_APPLY, at, words, none)
+
+    def __deinit__(deinit self):
+        try:
+            _ = entry_ref_call(self.entry, SHIFT_CLOSE, List[Int](), [self.at], List[Float64]())
+        except:
+            pass
+
+
 struct ShiftedOps[O: KrylovOps & Movable & Deinitable](KrylovOps):
-    """The ops of `inner`, whose matrix OF_A is the operator `handle` times 2^exponent; `inner`'s own A is OF_AT, which no
+    """The ops of `inner`, whose matrix OF_A is the operator `shift` times 2^exponent; `inner`'s own A is OF_AT, which no
     solver of this file asks for as a transpose."""
     var inner: Self.O
-    var entry: EntryRef
-    var handle: Int
+    var shift: ShiftHandle
     var exponent: Int
 
-    def __init__(out self, var inner: Self.O, entry: EntryRef, handle: Int, exponent: Int):
+    def __init__(out self, var inner: Self.O, var shift: ShiftHandle, exponent: Int):
         self.inner = inner^
-        self.entry = entry
-        self.handle = handle
+        self.shift = shift^
         self.exponent = exponent
 
     def dot(mut self, slot: Int, a: Int, b: Int, count: Int) raises:
@@ -95,10 +133,7 @@ struct ShiftedOps[O: KrylovOps & Movable & Deinitable](KrylovOps):
 
     def apply(mut self, of: Int, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
         if of == OF_A:
-            var at: Array[Int, 2] = [self.inner.place(src, src_at), self.inner.place(dst, dst_at)]
-            var words: Array[Int, 2] = [self.handle, self.exponent]
-            var none: Array[Float64, 0] = []
-            _ = entry_ref_call(self.entry, SHIFT_APPLY, at, words, none)
+            self.shift.apply(self.inner.place(src, src_at), self.inner.place(dst, dst_at), self.exponent)
         elif of == OF_AT:
             self.inner.apply(OF_A, dst, dst_at, src, src_at)
         else:
@@ -176,27 +211,6 @@ def shift_iterates(n: Int, ask: EigsAsk) -> Bool:
     var stored = (_stored(ask.address, ask.dtype, n) + _stored(ask.m, ask.m_dtype, n)
                   + _stored(ask.minv, ask.minv_dtype, n) + _stored(ask.opinv, ask.opinv_dtype, n))
     return ask.ncv < n and stored <= n * n // _SPARSE_PART
-
-
-def _open(entry: EntryRef, n: Int, ask: EigsAsk, mut norm: Float64) raises -> Int:
-    """The operator of the module note: its handle, and the estimate of its norm."""
-    var given = ask.opinv if ask.shifted else ask.minv
-    var given_dtype = ask.opinv_dtype if ask.shifted else ask.minv_dtype
-    var factor = SHIFT_FACTOR_SHIFTED if ask.shifted else SHIFT_FACTOR_M
-    var right = SHIFT_RIGHT_A
-    if ask.shifted and ask.mode == EIGSH_CAYLEY:
-        right = SHIFT_RIGHT_SUM
-    elif ask.shifted and ask.mode == EIGSH_NORMAL:
-        right = SHIFT_RIGHT_M if ask.m != 0 else SHIFT_RIGHT_NONE
-    var part = SHIFT_PART_WHOLE
-    if ask.sigma_im != Float32(0.0) and given == 0:
-        part = SHIFT_PART_IMAGINARY if ask.imaginary else SHIFT_PART_REAL
-    var said = List[Float64](length=1, fill=0.0)
-    var handle = entry_ref_call(entry, SHIFT_OPEN, [ask.address, ask.m, given, Int(said.unsafe_ptr())],
-                                [n, ask.dtype, ask.m_dtype, given_dtype, factor, right, part],
-                                [Float64(ask.sigma), Float64(ask.sigma_im)])
-    norm = said[0]  # (written through its address by the call)
-    return handle
 
 
 def _unit_exponent(norm: Float64) -> Int:
@@ -463,11 +477,11 @@ def _general[O: KrylovOps](mut ops: O, n: Int, ask: EigsAsk, scales: Int, unit: 
 
 
 def _run[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](
-    mut kit: LinKit, var inner: O, entry: EntryRef, handle: Int, norm: Float64, n: Int, ask: EigsAsk, symmetric: Bool,
-    a_exp: Int, m_exp: Int, there: Bool, mut fields: FnResult,
+    mut kit: LinKit, var inner: O, var shift: ShiftHandle, n: Int, ask: EigsAsk, symmetric: Bool, a_exp: Int, m_exp: Int,
+    there: Bool, mut fields: FnResult,
 ) raises:
-    var exponent = _unit_exponent(norm)
-    var ops = ShiftedOps[O](inner^, entry, handle, exponent)
+    var exponent = _unit_exponent(shift.norm)
+    var ops = ShiftedOps[O](inner^, shift^, exponent)
     ops.reserve(ask.k + 1, ask.k + 1, n)
     var unit = _power(-exponent)
     if symmetric:
@@ -495,9 +509,7 @@ def shift_solve[DEVICE: Bool](mut kit: LinKit, n: Int, mut a: SolveMatrix[DEVICE
         matrices.m = a.csr()
     elif ask.m != 0:
         matrices.m = m.csr()
-    var entry = EntryRef(seam_sparse_shift(), 0)
-    var norm = 0.0
-    var handle = _open(entry, n, ask, norm)
+    var shift = ShiftHandle(n, ask)
     comptime if HOST_RAN_REPORTS:
         if (ask.opinv if ask.shifted else ask.minv) == 0:
             fields.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text(String("sparse.linalg.") + who,
@@ -505,14 +517,10 @@ def shift_solve[DEVICE: Bool](mut kit: LinKit, n: Int, mut a: SolveMatrix[DEVICE
                 String("each pivot of the ordering follows the ones taken before it; every number is made on the device")))
     var sizes = eigs_sizes(n, ask.k + 1, ask.ncv)
     sizes.append(ask.k * n if ask.sigma_im != Float32(0.0) else 1)
-    try:
-        comptime if DEVICE:
-            _run[DEVICE](kit, KrylovDeviceOps(process_ctx[TD_CTX_SLOT](), matrices, sizes, ask.ncv + 1), entry, handle, norm, n,
-                         ask, symmetric, a_exp, m_exp, there, fields)
-        else:
-            _run[DEVICE](kit, KrylovHostOps(matrices, sizes), entry, handle, norm, n, ask, symmetric, a_exp, m_exp, there,
-                         fields)
-    finally:
-        _ = entry_ref_call(entry, SHIFT_CLOSE, List[Int](), [handle], List[Float64]())
+    comptime if DEVICE:
+        _run[DEVICE](kit, KrylovDeviceOps(process_ctx[TD_CTX_SLOT](), matrices, sizes, ask.ncv + 1), shift^, n, ask, symmetric,
+                     a_exp, m_exp, there, fields)
+    else:
+        _run[DEVICE](kit, KrylovHostOps(matrices, sizes), shift^, n, ask, symmetric, a_exp, m_exp, there, fields)
     a.keep()  # read through their addresses above
     m.keep()

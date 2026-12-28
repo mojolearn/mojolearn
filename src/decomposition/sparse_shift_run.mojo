@@ -29,7 +29,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
 from decomposition.eig_general_run import GE_TPB, _gid, _grid
-from decomposition.sparse_lu_order import PERMC_COLAMD
+from decomposition.sparse_lu_order import PERMC_SHALLOW
 from decomposition.sparse_lu_plan import LU_SINGULAR
 from decomposition.sparse_lu_run import LuRules
 from decomposition.sparse_matrix64 import SpCsr, SpD64, sp_admit, sp_fetched, sp_identity, sp_sent, sp_tasks, sp_turned
@@ -228,7 +228,8 @@ struct ShiftOperator[DEVICE: Bool](Movable):
                 whole = sp_plus(matrix, mass, -sigma)
             if part != SHIFT_PART_WHOLE:
                 whole = _paired(whole, mass, sigma_im)
-            var made = SquareSolver[Self.DEVICE](whole, sp_turned(whole), LuRules(PERMC_COLAMD))
+            # (an ordering whose tree is shallow: every product of the iteration walks the tree's levels up and down)
+            var made = SquareSolver[Self.DEVICE](whole, sp_turned(whole), LuRules(PERMC_SHALLOW))
             if made.singular:
                 raise Error(LU_SINGULAR)
             made.open_sides(1)
