@@ -152,6 +152,15 @@ from model_selection.msel_cv_units import msel_requested_sizes, msel_size_major
 from model_selection.msel_cv_params import MselFitParams, msel_fit_params  # `params`
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.meta_words import META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR
+# learning_curve's exploit_incremental_learning (`_incremental_curve`)
+from std.memory import bitcast
+from std.time import perf_counter_ns
+from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from core.member_abi import MEMBER_CAN_PARTIAL_FIT, MEMBER_GIL_FREE, MEMBER_OP_PARTIAL_FIT
+from core.member_schema_types import SCHEMA_INPUT_CLASSES, SCHEMA_INPUT_WEIGHTS, SCHEMA_INPUT_Y
+from core.member_state_ops import member_state_fit
+from core.native_unit_os_threads_run import native_unit_cores
+from ensemble.meta_admit import meta_admit_cap, meta_admit_encode
 # ONE BODY (as msel_fn_entry.mojo takes the split member's): the default folds, the label and group encoders of the
 # model-selection function entry, called, never copied
 from model_selection.msel_fn_entry import (
@@ -1101,12 +1110,232 @@ def _spec_folds(spec: MselSplitSpec, r: _Request) raises -> MselSides:
 # ---------------------------------------------------------------- 4 learning_curve
 
 
+struct _Curve(Movable):
+    """learning_curve's scores and seconds, size-major (size si, fold fo: si * folds + fo)."""
+    var train: List[Float64]
+    var test: List[Float64]
+    var fit_seconds: List[Float64]
+    var score_seconds: List[Float64]
+
+    def __init__(out self, units: Int):
+        self.train = List[Float64](length=units, fill=0.0)
+        self.test = List[Float64](length=units, fill=0.0)
+        self.fit_seconds = List[Float64](length=units, fill=0.0)
+        self.score_seconds = List[Float64](length=units, fill=0.0)
+
+
+struct _Partial(Movable):
+    """What every partial_fit of an incremental learning curve is given beside its rows: y's codes and classes (a
+    classifier's; none otherwise), whether the estimator's partial_fit reads y, and its keyword `classes`, every class of
+    y as scikit-learn's `classes=np.unique(y)`."""
+    var codes: List[Int32]
+    var items: List[List[UInt8]]  # each TEXT class's bytes; empty for numbers
+    var reads_y: Bool
+    var keys: List[String]
+    var values: List[SchemaValue]
+
+    def __init__(out self):
+        self.codes = List[Int32]()
+        self.items = List[List[UInt8]]()
+        self.reads_y = False
+        self.keys = List[String]()
+        self.values = List[SchemaValue]()
+
+
+def _partial_of(r: _Request) raises -> _Partial:
+    """The estimator's partial_fit, or scikit-learn's refusal of one that has none. Once per call."""
+    var out = _Partial()
+    var entry = member_state_find(r.estimator)
+    var inputs = -1
+    if entry[].record.named():
+        ref e = schema_estimator_ref(entry[].record.index)[]
+        for i in range(len(e.methods)):  # small-loop(the estimator's methods)
+            if e.methods[i].op == MEMBER_OP_PARTIAL_FIT and e.methods[i].name == "partial_fit":
+                inputs = e.methods[i].inputs
+    if inputs < 0 or (entry[].family == MEMBER_FAMILY_ENSEMBLE and (entry[].record.mask & MEMBER_CAN_PARTIAL_FIT) == 0):
+        raise Error("ValueError: An estimator must support the partial_fit interface to exploit incremental learning")
+    if len(r.fit.weights) > 0 and (inputs & SCHEMA_INPUT_WEIGHTS) == 0:
+        raise Error("TypeError: " + entry[].record.name + ".partial_fit() got an unexpected keyword argument 'sample_weight'")
+    out.reads_y = r.y != 0 and (inputs & SCHEMA_INPUT_Y) != 0
+    if not (r.classifier and out.reads_y):
+        return out^
+    var fit = MetaAdmitFit()
+    meta_admit_encode(MemberMatrix(r.y, r.n, 1, r.y_dtype), String("learning_curve"), fit)
+    ref labels = fit.labels[0]
+    var given = SchemaValue(List[Float64]())
+    if labels.is_text():
+        var text = String("")
+        for c in range(labels.count()):  # small-loop(the classes)
+            var item = labels.text_item(c)
+            if c > 0:
+                text += _SEPARATOR
+            out.items.append(item.copy())
+            _ = item.pop()  # its NUL
+            text += String(from_utf8=Span(item))
+        given = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, text^)
+    else:
+        for c in range(labels.count()):  # small-loop(the classes)
+            if labels.dtype == MEMBER_I64:
+                given.exact.append(bitcast[DType.int64](labels.words[c]))
+            else:
+                given.numbers.append(bitcast[DType.float64](labels.words[c]))
+    if (inputs & SCHEMA_INPUT_CLASSES) != 0:
+        out.keys.append(String("classes"))
+        out.values.append(given^)
+    out.codes = fit.codes.copy()
+    return out^
+
+
+def _partial_step(r: _Request, with_partial: _Partial, handle: Int, order: List[Int64], begin: Int, end: Int) raises -> Float64:
+    """One more partial_fit of the state `handle`, on X's rows order[begin:end]; its seconds."""
+    var rows = List[Int64](capacity=max(end - begin, 0))
+    for i in range(begin, end):  # driver-loop: over one step's row numbers
+        rows.append(order[i])
+    var n = len(rows)
+    var x = _gather_rows(r.x, rows, r.d, 4)
+    var y = List[UInt8]()
+    var w = List[UInt8]()
+    var entry = member_state_find(handle)
+    var call = MemberCall(entry[].plan.route, entry[].state)
+    call.x = MemberMatrix(Int(x.unsafe_ptr()), n, r.d, MEMBER_F32)
+    if with_partial.reads_y:
+        if len(with_partial.items) > 0:
+            for i in range(n):  # driver-loop: over one step's TEXT labels (packed one after another)
+                y.extend(with_partial.items[Int(with_partial.codes[Int(rows[i])])].copy())
+        else:
+            y = _gather_rows(r.y, rows, 1, member_dtype_bytes(r.y_dtype))
+        call.y = MemberMatrix(Int(y.unsafe_ptr()), n, 1, r.y_dtype)
+        call.classes = MEMBER_CLASSES_LABELS if r.classifier else 0
+    if len(r.fit.weights) > 0:
+        w = _gather_rows(Int(r.fit.weights.unsafe_ptr()), rows, 1, 4)
+        call.weights = MemberMatrix(Int(w.unsafe_ptr()), n, 1, MEMBER_F32)
+    var started = perf_counter_ns()
+    member_state_fit(entry, call, MEMBER_OP_PARTIAL_FIT, n, r.d, with_partial.keys, with_partial.values)
+    var seconds = Float64(perf_counter_ns() - started) / 1e9
+    _ = len(x)  # read by the call through its views
+    _ = len(y)
+    _ = len(w)
+    return seconds
+
+
+def _incremental_curve(mut r: _Request, with_partial: _Partial, train: List[List[Int64]], test: List[List[Int64]],
+                       sizes: List[Int], error_score: SchemaValue, mut notices: List[String],
+                       mut categories: List[Int]) raises -> _Curve:
+    """exploit_incremental_learning (scikit-learn 1.9.1 model_selection/_validation.py `_incremental_fit_estimator`): one
+    unfitted copy of the estimator a fold, given at each size the rows that size adds (`train[prev:size]`) by partial_fit,
+    then scored on the fold's first `size` rows and on its test rows. A partial_fit's refusal is raised, whatever
+    error_score says, as there; a failed score is error_score's.
+
+    A size continues from the one before it, so the sizes follow one another; the folds' partial_fits of one size run
+    side by side, one a worker, where the kind answers from several threads at once (the search RUN's rule:
+    MEMBER_GIL_FREE, never on Metal) and draws from no RandomStream (whose draws are taken in fold order). Each score is
+    this module's own fold scoring over the FROZEN copy (nothing is fitted), one carrier after another: a carrier's sides
+    run together and its metric programs one at a time (model_selection/msel_search_run.mojo)."""
+    var folds = len(test)
+    var out = _Curve(len(sizes) * folds)
+    var entry = member_state_find(r.estimator)
+    var together = (entry[].record.mask & MEMBER_GIL_FREE) != 0 and entry[].record.seeds == 0 and len(entry[].record.devices) == 0
+    comptime if TARGET_HAS_APPLE_GPU:
+        together = False
+    var frozen_index = schema_find(String("FrozenEstimator"))
+    var states = List[Int](length=folds, fill=0)
+    var weights = MselFitParams()
+    try:
+        var family = 0
+        for fo in range(folds):  # small-loop(the folds: one unfitted copy each)
+            states[fo] = member_state_clone(entry, family)
+        var cap = meta_admit_cap(Int(r.n_jobs.integer) if r.n_jobs.kind == SCHEMA_VALUE_INT else -1)
+        var workers = min(folds, max(native_unit_cores(), 1))
+        if cap > 0:
+            workers = min(workers, cap)
+        var errors = List[String](length=folds, fill=String(""))
+        for si in range(len(sizes)):  # driver-loop: over the sizes (each goes on from the one before it)
+            var begin = sizes[si - 1] if si > 0 else 0
+            var size = sizes[si]
+            var seconds = List[Float64](length=folds, fill=0.0)
+
+            def _fold_steps(t: Int) {imm r, imm with_partial, imm train, imm states, mut errors, mut seconds, imm begin,
+                                     imm size, imm folds, imm workers}:
+                for fo in range(t, folds, workers):  # driver-loop: over this worker's folds (one partial_fit each)
+                    try:
+                        var held = len(train[fo])
+                        seconds[fo] = _partial_step(r, with_partial, states[fo], train[fo], min(begin, held),
+                                                    min(size, held))
+                    except error:
+                        errors[fo] = String(error)
+
+            if together and workers > 1:
+                host_parallelize(_fold_steps, workers)
+            else:
+                for t in range(workers):  # driver-loop: over the folds of a kind that answers one call at a time
+                    _fold_steps(t)
+            for fo in range(folds):  # small-loop(the folds: the first refusal in their order)
+                if errors[fo].byte_length() > 0:
+                    raise Error(errors[fo])
+                out.fit_seconds[si * folds + fo] = seconds[fo]
+            var estimator = r.estimator
+            swap(r.fit, weights)  # (the weights are partial_fit's: a frozen copy's fit and the scores read none)
+            try:
+                for fo in range(folds):  # driver-loop: over the folds (one scoring each, its sides together)
+                    _frozen_scores(r, states[fo], frozen_index, train[fo], size, test[fo], error_score, si * folds + fo,
+                                   out, notices, categories)
+            except error:
+                r.estimator = estimator
+                swap(r.fit, weights)
+                raise error^
+            r.estimator = estimator
+            swap(r.fit, weights)
+    except error:
+        for fo in range(folds):  # small-loop(the folds' copies)
+            _free(states[fo])
+        raise error^
+    for fo in range(folds):  # small-loop(the folds' copies)
+        _free(states[fo])
+    return out^
+
+
+def _frozen_scores(mut r: _Request, state: Int, frozen_index: Int, order: List[Int64], size: Int, test: List[Int64],
+                   error_score: SchemaValue, unit: Int, mut out: _Curve, mut notices: List[String],
+                   mut categories: List[Int]) raises:
+    """The fitted `state`'s scores on X's rows order[:size] and `test`: the carrier over a FrozenEstimator of it, that one
+    fold as its explicit folds. Leaves `r.estimator` at the frozen copy it frees; the caller puts its own back."""
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    keys.append(String("estimator"))
+    values.append(_handle_value(state))
+    var frozen = member_state_new_named(frozen_index, keys, values)
+    var carrier = 0
+    try:
+        r.estimator = frozen
+        carrier = _carrier(r, SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")), error_score, True)
+        var one = MselSides()
+        var head = List[Int64](capacity=min(size, len(order)))
+        for i in range(min(size, len(order))):  # driver-loop: over one side's row numbers
+            head.append(order[i])
+        one.train.append(head^)
+        one.test.append(test.copy())
+        _explicit_folds(carrier, one)
+        _carrier_fit(carrier, r, _tool(False, -1, False, 0, 1, MEMBER_F64, False), 0)
+        var s = _scores(carrier, True, False)
+        out.train[unit] = s.train_scores[0][0]
+        out.test[unit] = s.test_scores[0][0]
+        out.score_seconds[unit] = s.score_seconds[0]
+        _carrier_notices(carrier, notices, categories)
+    except error:
+        _free(carrier)
+        _free(frozen)
+        raise error^
+    _free(carrier)
+    _free(frozen)
+
+
 def _learning_curve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`msel_learning_curve` in its order: one scorer, the folds, n_max (the FIRST fold's train size), the sizes
     (their refusals and the duplicates' RuntimeWarning), the shuffled orders, the size-major units as the carrier's
     explicit folds, the scores (s x k blocks) and with return_times the units' seconds."""
     var r = _Request(a, q)
     _one_scorer(r, String("learning_curve"))
+    var with_partial = _partial_of(r) if q[unsafe_offset=12] != 0 else _Partial()  # (refused first, as there)
     var shuffle = q[unsafe_offset=21] != 0
     var return_times = q[unsafe_offset=22] != 0
     var folds = _base_folds(r)
@@ -1157,31 +1386,47 @@ def _learning_curve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
                 order.append(folds.train[fo][Int(perm[unsafe_offset=i])])
             orders.append(order^)
         _ = arena.base()  # the draws are read through its address above
+    if q[unsafe_offset=12] != 0:  # exploit_incremental_learning
+        if not shuffle:
+            swap(orders, folds.train)
+        var curve = _incremental_curve(r, with_partial, orders, folds.test, sizes, _error_score(q, f), notices, categories)
+        return _curve_answer(sizes, nf, curve, return_times, notices, categories)
     # lane misc-a2: the pure step (core/msel_cv_units.mojo); unshuffled, the folds' own train rows are the orders,
     # read in place (audit-misc: they were copied into `orders` first)
     var unit_train = msel_size_major(sizes, orders) if shuffle else msel_size_major(sizes, folds.train)
     var cv_none = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     var handle = _carrier(r, cv_none, _error_score(q, f), True)
-    var fields = List[ResultArray]()
+    var curve = _Curve(0)
     try:
         # unit si * nf + fo tests on fold fo's rows, read in place (audit-misc: no copy per size)
         _explicit_units(handle, unit_train, folds.test)
         _carrier_fit(handle, r, _tool(False, -1, False, 0, 1, MEMBER_F64, False), 0)
         var s = _scores(handle, True, False)
-        var size_words = List[Int64](capacity=len(sizes))
-        for si in range(len(sizes)):  # small-loop(the sizes)
-            size_words.append(Int64(sizes[si]))
-        fields.append(_i64_field(String("train_sizes_abs"), size_words))
-        fields.append(_f64_block(String("train_scores"), s.train_scores[0], len(sizes), nf))
-        fields.append(_f64_block(String("test_scores"), s.test_scores[0], len(sizes), nf))
-        if return_times:
-            fields.append(_f64_block(String("fit_times"), s.fit_seconds, len(sizes), nf))
-            fields.append(_f64_block(String("score_times"), s.score_seconds, len(sizes), nf))
+        swap(curve.train, s.train_scores[0])
+        swap(curve.test, s.test_scores[0])
+        swap(curve.fit_seconds, s.fit_seconds)
+        swap(curve.score_seconds, s.score_seconds)
         _carrier_notices(handle, notices, categories)
     except error:
         _free(handle)
         raise error^
     _free(handle)
+    return _curve_answer(sizes, nf, curve, return_times, notices, categories)
+
+
+def _curve_answer(sizes: List[Int], folds: Int, curve: _Curve, times: Bool, notices: List[String],
+                  categories: List[Int]) raises -> Int:
+    """learning_curve's RESULT."""
+    var fields = List[ResultArray]()
+    var size_words = List[Int64](capacity=len(sizes))
+    for si in range(len(sizes)):  # small-loop(the sizes)
+        size_words.append(Int64(sizes[si]))
+    fields.append(_i64_field(String("train_sizes_abs"), size_words))
+    fields.append(_f64_block(String("train_scores"), curve.train, len(sizes), folds))
+    fields.append(_f64_block(String("test_scores"), curve.test, len(sizes), folds))
+    if times:
+        fields.append(_f64_block(String("fit_times"), curve.fit_seconds, len(sizes), folds))
+        fields.append(_f64_block(String("score_times"), curve.score_seconds, len(sizes), folds))
     return _mint(fields^, notices, categories)
 
 
