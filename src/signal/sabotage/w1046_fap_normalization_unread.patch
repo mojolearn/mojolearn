@@ -1,7 +1,7 @@
 diff --git a/signal/spectral_entry.mojo b/signal/spectral_entry.mojo
 --- a/signal/spectral_entry.mojo
 +++ b/signal/spectral_entry.mojo
-@@ -373,7 +373,7 @@
+@@ -373,7 +373,7 @@ def spectral_ls_decode(operation: Int, w: SpectralWords) raises -> LsRequest:
          r.power = w.a[unsafe_offset=2]
          r.n_power = w.q[unsafe_offset=1]
          r.method = w.q[unsafe_offset=7]

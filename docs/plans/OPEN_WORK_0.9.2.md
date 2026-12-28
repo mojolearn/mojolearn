@@ -38,7 +38,7 @@ This block and the "SWEPT" block under each heading are the state; where older t
 | `signal.covariances` 'sch', 'hub', 'stu', 'tyl'; CSP's estimator arguments (new) | B 5 | `signal-covariances`, after w1037 |
 | VAR's and ARIMA's trends, GARCH's laws, means and powers (new) | B 5 | `econometrics-parameters` |
 | TreeExplainer's interventional, probability and approximate forms; pseudotime with branches (new) | B 5 | `tree-explainer`, after w1027 |
-| fourteen function arguments the library can answer (sparse answers, `axis`, `iqr`, HC2 and HC3, `special.round`, ..); an inner NUL read from an `.h5ad` file: all written by w1046, none compiled or run. What is left: its tests' first run, and one line of SciPy (`~/mojolearn-evidence/w1046/needs.txt`) | B 5, H | `small-refusals` |
+| fourteen function arguments the library can answer (sparse answers, `axis`, `iqr`, HC2 and HC3, `special.round`, ..); an inner NUL read from an `.h5ad` file: all written by w1046, none compiled or run. What is left: its tests' first run, and one question to MONAI (`~/mojolearn-evidence/w1046/questions.txt`) | B 5, H | `small-refusals` |
 | a supervised fit's X and y, and a sparse connectivity, on the device; the one-program ridge of `fast` on Apple, whose table no library publishes | E0, H | `supervised-device-fits`, after w1027 |
 | host passes inside GPU fits: class grouping, covariance matrices, label coding, `_by_columns`, `_in_order`, `_state_field` | E2 | `host-passes`, after w1027 |
 | embeddings and mixtures of experts: `sparse` in a Program, the `fast` upload, four activations, ids without a version (new) | E0 | `nn-leftovers`, after w1040 |
