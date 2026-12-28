@@ -48,6 +48,17 @@
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 1], "data": [0.0, 1.0, 0.0, 1.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [6], "data": [1.0, 3.0, 5.0, 7.0, 5.0, 7.0]}]},
              {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 1.0]}]}]},
 
+  {"lane": "identity.w1073.pre-image-of-a-steps-output", "profile": "identity",
+   "note": "Pipeline([('same', StandardScaler(with_mean=False, with_std=False)), ('axis', KernelPCA(n_components=1, eigen_solver='dense', fit_inverse_transform=True, alpha=6))]) (the linear kernel) fitted on -1, -1, 2, then inverse_transform of 4. On a GPU library the kernel map's fit reads the scaler's output where it lies, its pre-image ridge too: execution_ [0, 0]. Fault arm w1042a-fit-rows-home (GPU routes only): the scaler's block comes home, execution_ [1, 0], WRONG on a GPU column.",
+   "expect": {"values": [2.0], "atol": 1e-3},
+   "expect_source": "by hand: the mean is 0, so the centred kernel is X X', whose one axis is X / sqrt(6) with the value 6, its largest entry positive: the rows lie on it at -1, -1, 2, X itself. The ridge of X on them with alpha 6 has the slope 6 / (6 + 6) = 1/2: 4 goes back to 2",
+   "estimator": "Pipeline",
+   "make": [{"estimator": "StandardScaler", "construct": {"with_mean": false, "with_std": false}}, {"estimator": "KernelPCA", "construct": {"n_components": 1, "eigen_solver": "dense", "fit_inverse_transform": true, "alpha": 6.0}}],
+   "refs": {"steps": {"names": ["same", "axis"], "makes": [0, 1]}}, "construct": {}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [-1.0, -1.0, 2.0]}]},
+             {"method": "inverse_transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [4.0]}]}],
+   "expect_attributes": [{"of": "execution_", "values": [0, 0], "tolerance": 0, "dtype": "I32", "shape": [2]}]},
+
   {"lane": "identity.w1073.stacked-without-the-method", "profile": "identity",
    "note": "StackingClassifier([('svm', LinearSVC())], final_estimator=LogisticRegression(), stack_method='predict_proba').fit is refused in scikit-learn's words; after set_params(stack_method='predict') the same fit is served, then predict of 0 and 1. Fault arm w1073-lacking-method-taken (host code of both columns): the member is taken for one that has the method and refused in other words, REFUSED.",
    "expect": {"values": [0, 1], "atol": 0},

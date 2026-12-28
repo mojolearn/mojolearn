@@ -924,7 +924,7 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
     # TOMBSTONE: _upload_checked on the fit X and y (synchronising first-non-finite scans, DEVIATION 1686 text) removed 2026-11-09 by lane a8a-device-x-fit-svm-gp-krr; recoverable at 0ce88411d3 (docs/TOMBSTONES.md).
     var qx = DeviceQueryX(ctx, xaddr, n_samples, n_features, fold)
     var dy = ctx.enqueue_create_buffer[DType.float32](n_samples * n_targets)
-    ctx.enqueue_copy(dst_buf=dy, src_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=yaddr))
+    fold_x_fill(ctx, dy, yaddr, n_samples * n_targets)  # (a KernelPCA's pre-image targets may lie in a hand-off slot)
     var precomputed = kp.kernel == KM_KERNEL_PRECOMPUTED
     if precomputed:
         if n_features != n_samples:
