@@ -35,6 +35,7 @@ What differs from harmonypy (each a determinism or parallel form, stated in the 
 Host control (the round loops, the convergence tests on the objective, the per-level probabilities) is this file,
 compiled into both bindings; every pass over cells is one primitive of the ops.
 """
+from core.gcd import gcd_int as _gcd
 from x_cluster.ops import ClusterOps
 from x_cluster.bodies import SplitMix64
 from cluster.plus_plus_cells import FM_VAL
@@ -71,16 +72,6 @@ struct HarmonyParams(Copyable, Movable):
     var lamb: List[Float64]
     var reflev: List[Int32]
     """Lane flowsom-1 (reference_values): nb words, 1 for a reference level; empty when none is given."""
-
-
-def _gcd(a_in: Int, b_in: Int) -> Int:
-    var a = a_in
-    var b = b_in
-    while b != 0:
-        var t = a % b
-        a = b
-        b = t
-    return a
 
 
 def _block_order(mut rng: SplitMix64, n: Int) -> Tuple[Int, Int]:

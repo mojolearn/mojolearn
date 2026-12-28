@@ -13,9 +13,7 @@ from pkpd.engine import PkOptions
 from pharmadev.be_bodies import WPtr, pd_be_metric, pd_be_ws_words
 
 
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _tid
 
 
 def pd_nca_kernel(t: FPtr, c: FPtr, off: IPtr, dose: FPtr, dur: FPtr, ws: FPtr, dst: FPtr, ist: IPtr,

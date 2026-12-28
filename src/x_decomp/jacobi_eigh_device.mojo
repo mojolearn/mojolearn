@@ -25,26 +25,14 @@ from max.gpu import thread_idx
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from std.memory import stack_allocation
-from std.sys import llvm_intrinsic
-from std.sys.info import is_apple_gpu
 
 
-@always_inline
-def _jacobi_device_barrier():
-    """The rotation kernel's block barrier, which must also order DEVICE
-    memory: lanes hand `a` and `v` cells to each other through device
-    buffers (tid 0 reads the (p, q) block the lane owning p and the lane
-    owning q' wrote; the basis init strides by launch width). On Apple
-    `barrier()` is `llvm.air.wg.barrier(2, 1)`, threadgroup memory only, so
-    Apple gets flags 3 (mem_device | mem_threadgroup, x_linear's
-    `team_barrier`), in the stdlib's own `llvm_intrinsic` spelling so the
-    declaration never conflicts with `barrier()`'s (lane/apple2-merged,
-    2026-09-28). NVIDIA and AMD keep `barrier()`, which already orders
-    global memory within the block. Same stores, same order: no bit moves."""
-    comptime if is_apple_gpu():
-        llvm_intrinsic["llvm.air.wg.barrier", NoneType](Int32(3), Int32(1))
-    else:
-        barrier()
+# The rotation kernel's block barrier must also order DEVICE memory: lanes hand `a` and `v` cells to each other through
+# device buffers (tid 0 reads the (p, q) block the lane owning p and the lane owning q' wrote; the basis init strides
+# by launch width). On Apple `barrier()` orders threadgroup memory only; core/block_barrier.mojo's says so and orders
+# both. Same stores, same order: no bit moves (lane/apple2-merged, 2026-09-28).
+from core.block_barrier import team_barrier as _jacobi_device_barrier
+
 
 
 comptime JACOBI_TPB = lib_block_size_for[K_LIB_JACOBI_EIGH, TARGET_COLUMN]()

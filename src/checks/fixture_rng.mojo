@@ -31,34 +31,15 @@ comptime SPLITMIX_M2 = UInt64(0x94D049BB133111EB)
 # --- 64-bit mixers of one word -------------------------------------------
 
 
-def splitmix64(x: UInt64) -> UInt64:
-    """splitmix64 (Steele, Lea, Flood): golden-ratio increment, then the
-    30/27/31 finalizer."""
-    var z = x + UInt64(0x9E3779B97F4A7C15)
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    return z ^ (z >> 31)
-
-
-def splitmix64_finalizer(x: UInt64) -> UInt64:
-    """splitmix64's finalizer alone, with NO golden-ratio increment."""
-    var z = x
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    return z ^ (z >> 31)
+# splitmix64 (the step), splitmix64_finalizer (no increment) and splitmix64_next (the stream) are core/splitmix64.mojo's,
+# the product's own leaf (audit w1029a: no product file reads THIS module for them, so a fixture's edit here moves no
+# drawing unit's key); imported back under their names for the fixtures below, the checks and the gate.
+from core.splitmix64 import splitmix64, splitmix64_finalizer, splitmix64_next
 
 
 def splitmix64_fold(h: UInt64, v: UInt64) -> UInt64:
     """One digest step: the splitmix64 finalizer of `h ^ v`."""
     return splitmix64_finalizer(h ^ v)
-
-
-def splitmix64_next(mut state: UInt64) -> UInt64:
-    """The splitmix64 STREAM: advance `state` by the golden increment, then
-    return the finalizer of the new state. `splitmix64_next(s)` returns
-    `splitmix64(s_before)` and leaves `s = s_before + GOLDEN`."""
-    state = state + UInt64(0x9E3779B97F4A7C15)
-    return splitmix64_finalizer(state)
 
 
 def murmur3_fmix64(x: UInt64) -> UInt64:

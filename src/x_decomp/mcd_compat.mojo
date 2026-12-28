@@ -15,7 +15,7 @@ also run in parallel. No host eigensolve or support selection.
 from max.gpu import block_idx, thread_idx
 from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
-from x_decomp.jacobi2 import dev_barrier
+from core.block_barrier import team_barrier as dev_barrier
 from checks.numerics import ftz, identical_mul_add
 from x_decomp.cells import F32Ptr, I32Ptr, add, sub, mul, div0, FOLD_BLOCK
 from x_decomp.rr import rr_cs, rr_block, rr_vrow, rr_row_off, rr_converged, rr_fro_kept, RR_EIGH_SWEEPS

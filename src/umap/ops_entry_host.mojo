@@ -42,14 +42,6 @@ def _store(output: MutPointer[Float32, MutUntrackedOrigin], values: List[Float32
     _ = len(values)
 
 
-def _fit_out(a: UmapWordPtr, na: Int, first: Int) -> UmapFitOut:
-    """The fitted outputs' four addresses after the operation's own `first`
-    (core/neighbors_entry_table_umap.mojo), or none."""
-    if na < first + 4:
-        return UmapFitOut.none()
-    return UmapFitOut(a[unsafe_offset=first], a[unsafe_offset=first + 1], a[unsafe_offset=first + 2], a[unsafe_offset=first + 3])
-
-
 def umap_ops_host_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr, np: Int,
                       f: UmapFloatPtr) raises -> Int:
     # A negative row word names a metrics-store slot (the device column's slot form, lane vdf-scope-cluster7);
@@ -99,7 +91,7 @@ def umap_ops_host_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr, n
         var config = umap_fit_config(p, np, f)
         var n = p[unsafe_offset=0]
         var d = p[unsafe_offset=1]
-        var fo = _fit_out(a, na, 2)
+        var fo = UmapFitOut.of(a, na, 2)
         var x = read_f32(a[unsafe_offset=0], n * d)
         var output = f32_ptr(a[unsafe_offset=1])
         var embedding = host_umap_fit_transform(x, n, d, config, out_indptr=fo.indptr, out_indices=fo.indices,
@@ -111,7 +103,7 @@ def umap_ops_host_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr, n
         return config.n_components
     if operation == UMAP_OP_FIT_EX:
         var config = umap_fit_ex_config(a, p, np, f)
-        var fo = _fit_out(a, na, 4)
+        var fo = UmapFitOut.of(a, na, 4)
         var n = p[unsafe_offset=0]
         var d = p[unsafe_offset=1]
         var tkind = p[unsafe_offset=8]

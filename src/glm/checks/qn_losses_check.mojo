@@ -99,7 +99,7 @@ from glm.impl.qn.glm_svm import (
     svr_l2_loss_dz_kernel,
 )
 from glm.impl.qn.qn import qn_fit_x
-from glm.impl.qn.qn_util import OPT_SUCCESS
+from core.lbfgs_words import OPT_SUCCESS
 from glm.impl.linear_model.qn import (
     QN_LOSS_ABS,
     QN_LOSS_SQUARED,

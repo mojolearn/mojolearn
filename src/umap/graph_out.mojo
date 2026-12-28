@@ -57,6 +57,15 @@ struct UmapFitOut(Copyable, Movable):
     def none() -> UmapFitOut:
         return UmapFitOut(0, 0, 0, 0)
 
+    @staticmethod
+    def of(a: MutPointer[Int, MutUntrackedOrigin], na: Int, first: Int) -> UmapFitOut:
+        """The fitted outputs' four addresses after the operation's own `first`
+        (core/neighbors_entry_table_umap.mojo), or none."""
+        if na < first + 4:
+            return UmapFitOut.none()
+        return UmapFitOut(a[unsafe_offset=first], a[unsafe_offset=first + 1], a[unsafe_offset=first + 2], a[unsafe_offset=first + 3])
+
+
 
 def umap_publish_graph(graph: SparseFuzzySimplicialGraph, cap: Int, dst: UmapFitOut) raises:
     """The fitted CSR into the caller's arrays: three memcpys (the offsets

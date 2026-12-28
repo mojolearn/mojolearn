@@ -5,6 +5,7 @@ unchanged typed bodies. Transport only; no Python."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_string import unsafe_string_from_utf8_cstr
+from core.request_words import request_int as _word, request_real as _float
 from mixture.mixture_native_api import (
     MIXTURE_NATIVE_MODE, MIXTURE_NATIVE_CAPABILITIES, MIXTURE_NATIVE_FIT, MIXTURE_NATIVE_SCORE_SAMPLES,
     MIXTURE_NATIVE_SCORE_BIC_AIC, MIXTURE_NATIVE_SAMPLE,
@@ -31,15 +32,8 @@ trait GmmNativeBackend:
                seed: UInt64) raises: ...
 
 
-def _word(address: Int, index: Int) -> Int:
-    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
-
-
-def _float(address: Int, index: Int) -> Float64:
-    return Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
-
-
-def _name(address: Int) raises -> String:
+def gmm_option_name(address: Int) raises -> String:
+    """An option's name of a request (once a call), for both tables."""
     if address == 0:
         raise Error("GaussianMixture native ABI: missing option name")
     return unsafe_string_from_utf8_cstr(Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=address))
@@ -61,8 +55,8 @@ def gmm_native_dispatch[K: GmmNativeBackend](operation: Int,
                 raise Error("GaussianMixture native ABI: invalid fit request")
             # The two names are decoded in the binding's order (covariance
             # type, then init params), as gmm_fit_binding decoded them.
-            var covariance_type = _name(_word(aa, 8))
-            var init_params = _name(_word(aa, 9))
+            var covariance_type = gmm_option_name(_word(aa, 8))
+            var init_params = gmm_option_name(_word(aa, 9))
             answer = K.fit(_word(aa, 0), _word(pp, 0), _word(pp, 1), _word(pp, 2), covariance_type,
                            _float(ff, 0), _float(ff, 1), _word(pp, 3), init_params, _word(pp, 4),
                            _word(aa, 1), _word(aa, 2), _word(aa, 3), _word(aa, 4), _word(aa, 5), _word(aa, 6),

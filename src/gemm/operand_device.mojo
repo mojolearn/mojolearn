@@ -68,9 +68,7 @@ comptime _U8 = MutPointer[UInt8, MutAnyOrigin]
 comptime _U32 = MutPointer[UInt32, MutAnyOrigin]
 
 
-@always_inline
-def _gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _gid
 
 
 def operand_gemm_kernel[KA: Int, KB: Int, TA: DType, TB: DType](

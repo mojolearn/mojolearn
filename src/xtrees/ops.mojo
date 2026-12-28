@@ -49,26 +49,19 @@ from core.d64_words import dw, dv
 from core.special_d64 import sd_expit_core, sd_logit
 from core.tails64 import softplus64
 
+from core.splitmix64 import splitmix64_finalizer  # SplitMix64's finalizer, the one body
+
 comptime GOLDEN: UInt64 = 0x9E3779B97F4A7C15
 
 
 @always_inline
-def mix64(z_in: UInt64) -> UInt64:
-    """SplitMix64's finalizer (Steele, Lea, Flood 2014)."""
-    var z = z_in
-    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9
-    z = (z ^ (z >> 27)) * 0x94D049BB133111EB
-    return z ^ (z >> 31)
-
-
-@always_inline
 def stream_base(seed: Int, stream: Int) -> UInt64:
-    return mix64(mix64(UInt64(seed) + GOLDEN) + UInt64(stream) * GOLDEN + 1)
+    return splitmix64_finalizer(splitmix64_finalizer(UInt64(seed) + GOLDEN) + UInt64(stream) * GOLDEN + 1)
 
 
 @always_inline
 def draw(base: UInt64, k: Int) -> UInt64:
-    return mix64(base + UInt64(k + 1) * GOLDEN)
+    return splitmix64_finalizer(base + UInt64(k + 1) * GOLDEN)
 
 
 @always_inline

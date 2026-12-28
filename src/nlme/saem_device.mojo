@@ -37,9 +37,7 @@ from nlme.saem import (
 from nlme.saem_driver import SaemBackend, saem_objective_words
 
 
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _tid
 
 
 @always_inline

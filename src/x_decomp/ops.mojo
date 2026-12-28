@@ -17,6 +17,7 @@ from std.sys.compile import is_defined
 from std.sys.info import is_gpu, is_amd_gpu, is_apple_gpu, is_nvidia_gpu, num_physical_cores
 from std.sys import llvm_intrinsic
 from std.memory import bitcast
+from core.splitmix64 import splitmix64_finalizer, splitmix64_next
 from checks.numerics import (
     ftz, identical_mul, identical_mul_add, identical_div, identical_sqrt,
     identical_exp, identical_log, identical_mul_add_simd,
@@ -396,20 +397,11 @@ def seq_rows[F: def(Int, Int) -> None](ref f: F, n: Int, grain: Int = ROW_CHUNK)
             lo = hi
 
 
-@always_inline
-def rng_next(mut s: UInt64) -> UInt64:
-    s = s + UInt64(0x9E3779B97F4A7C15)
-    var z = s
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    return z ^ (z >> 31)
-
-
 def shuffle(idx: IP, n: Int, mut s: UInt64):
     """Fisher-Yates, i descending, j = draw mod (i + 1)."""
     var i = n - 1
     while i > 0:
-        var j = Int(rng_next(s) % UInt64(i + 1))
+        var j = Int(splitmix64_next(s) % UInt64(i + 1))
         var t = ldi(idx, i)
         sti(idx, i, ldi(idx, j))
         sti(idx, j, t)
@@ -417,18 +409,10 @@ def shuffle(idx: IP, n: Int, mut s: UInt64):
 
 
 @always_inline
-def _mix64(v: UInt64) -> UInt64:
-    var z = v
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    return z ^ (z >> 31)
-
-
-@always_inline
 def perm_key(seed: UInt64, epoch: Int) -> UInt64:
     """The epoch's permutation key: splitmix64's step and mix of the problem
     seed and the epoch (lane cgr4-device-optim)."""
-    return _mix64(seed + UInt64(epoch + 1) * UInt64(0x9E3779B97F4A7C15))
+    return splitmix64_finalizer(seed + UInt64(epoch + 1) * UInt64(0x9E3779B97F4A7C15))
 
 
 @always_inline
@@ -449,7 +433,7 @@ def perm_at(i: Int, n: Int, key: UInt64) -> Int:
         var l = v >> UInt64(h)
         var r = v & mask
         for rnd in range(4):
-            var f = _mix64(r ^ (key + UInt64(rnd) * UInt64(0xD1B54A32D192ED03))) & mask
+            var f = splitmix64_finalizer(r ^ (key + UInt64(rnd) * UInt64(0xD1B54A32D192ED03))) & mask
             var nl = r
             r = l ^ f
             l = nl

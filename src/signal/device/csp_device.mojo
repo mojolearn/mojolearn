@@ -19,7 +19,7 @@ barrier orders the steps (a grid-wide order would be a launch per pair). Every o
 unit. No module state beyond the signal family's process context."""
 from max.gpu import block_dim, block_idx, thread_idx
 # (the blocks of threads here share their words through the device's memory, which Metal's plain barrier does not order)
-from x_decomp.jacobi2 import dev_barrier as barrier
+from core.block_barrier import team_barrier as barrier
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_lent import device_view, device_words_copy
 from core.hostptr import f32_ptr
@@ -57,9 +57,7 @@ comptime _TPB = 256
 comptime CSP_PHAM_TPB = 256
 
 
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _tid
 
 
 @always_inline

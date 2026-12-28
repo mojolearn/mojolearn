@@ -97,6 +97,7 @@ from ivf.impl.neighbors.ivf_flat.fast_ivf_scan import (
     FIVF_QPB,
     fast_ivf_scan_kernel,
 )
+from ivf.slot_order import sort_slots_by_distance_then_index
 from x_ann.io import upload_i32
 from core.device_fold import device_count_less_i32
 from ivf.impl.neighbors.ivf_flat.ivf_group_device import (
@@ -458,45 +459,6 @@ def _select_top_k(
             grid_dim=(n_rows, 1, 1),
             block_dim=(SELECT_BLOCK, 1, 1),
         )
-
-
-def sort_slots_by_distance_then_index(
-    mut dist: List[Float32], mut idx: List[UInt32], base: Int, k: Int
-):
-    """Insertion sort of `k` slots on the TOTAL order `(distance, index)`.
-
-    `neighbors/estimator.mojo`'s host sort, spelled again because that one
-    is not exported and sorts a runtime host buffer rather than a `List`.
-    An exported helper there would delete this function; that file is
-    another lane's, so `ivf/README.md`'s WHAT IS OWED names it instead of
-    this lane editing it.
-
-    IT IS A CORRECTNESS REQUIREMENT AND NOT A COURTESY, twice over.
-    (1) Under `FAST` the implemented selector does not sort at all -- RAFT's
-    radix select returns the right `k` in an unspecified order -- so
-    without this the card's `ivf.out_*` stages and the returned arrays
-    would carry an atomic arrival order. (2) scikit-learn's `kneighbors`
-    returns neighbours ascending, so a drop-in has to.
-
-    Under `IDENTICAL` the selector already emits this exact order
-    (DEVIATION 501's rank pass), so this pass is a no-op there -- and it is
-    still run, because a sort that is a no-op is cheaper than a mode-
-    dependent output contract.
-    """
-    for a in range(1, k):
-        var dv = dist[base + a]
-        var iv = idx[base + a]
-        var b = a - 1
-        while b >= 0:
-            var db = dist[base + b]
-            var ib = idx[base + b]
-            if db < dv or (db == dv and ib <= iv):
-                break
-            dist[base + b + 1] = db
-            idx[base + b + 1] = ib
-            b -= 1
-        dist[base + b + 1] = dv
-        idx[base + b + 1] = iv
 
 
 struct IvfFlatDevice(Movable):

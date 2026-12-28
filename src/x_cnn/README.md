@@ -78,11 +78,10 @@ Dropout2d, BasicBlock, CNNClassifier, GCNConv, SAGEConv.
   5700 col2im gather order, 5701 weight gradient on the pinned GEMM,
   5702 BatchNorm folds, 5703 Dropout2d Philox mask, 5704 SpMM row folds,
   5705 NaN canon and the softmax +inf limit, 5706 max-pool tie,
-  5707 avg-pool division, 5708 softmax exp-sum order, 5709 SGD without FMA,
+  5707 avg-pool division, 5708 softmax exp-sum order,
   5710 GCN normalization order, 5711 pad backward gather order,
   5712 adaptive average pooling backward gather order, 5713 SAGE max
-  backward (ties split, targets ascending), 5714 row L2 normalize fold,
-  5715 Adam/AdamW without FMA.
+  backward (ties split, targets ascending), 5714 row L2 normalize fold.
   A seam with more than one copy has an arm per copy: 5706 covers the max
   pool device element function, the host plane loop
   (`seam_5706_maxpool_host_last`) and AdaptiveMaxPool2d's own tie

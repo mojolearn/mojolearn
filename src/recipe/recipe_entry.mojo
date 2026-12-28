@@ -31,6 +31,7 @@ members (their bytes are the file), one SHA-256 of the file. No loop of the prod
 from std.memory import unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.lent_text import lent_text as _text_at, text_before as _name_before
 from core.native_string import unsafe_string_from_utf8_cstr
 from core.member_abi import MEMBER_I64, member_dtype_bytes
 from core.member_dtypes import member_dtype_npy
@@ -70,17 +71,6 @@ comptime RECIPE_FAMILY_NN_SEQUENTIAL = 63
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
-
-
-def _text_at(address: Int, length: Int) -> String:
-    """A lent TEXT's bytes as a String (copied once; the caller's bytes are not NUL-ended)."""
-    var bytes = List[UInt8](length=length + 1, fill=0)
-    var src = _U8P(unsafe_from_address=address)
-    for i in range(length):  # small-loop(one argument's bytes, once per call)
-        bytes[i] = src[unsafe_offset=i]
-    var text = unsafe_string_from_utf8_cstr(bytes.unsafe_ptr())
-    _ = bytes
-    return text^
 
 
 def _parse_text(mut doc: JsonDoc, address: Int, length: Int, what: String) raises -> Int:
@@ -160,17 +150,6 @@ def _value_node(mut doc: JsonDoc, v: SchemaValue, what: String) raises -> Int:
     var kind_name = String("dict") if v.kind == SCHEMA_VALUE_DICT else (String("value of kind ") + String(v.kind))
     raise Error("ValueError: Refused: " + what + " holds a " + kind_name
                 + ", which a recipe cannot carry (plain values only)")
-
-
-def _name_before(a: String, b: String) -> Bool:
-    """`a` sorts before `b` as Python sorts str keys (code point order = UTF-8 byte order)."""
-    var x = a.as_bytes()
-    var y = b.as_bytes()
-    var n = min(len(x), len(y))
-    for i in range(n):  # small-loop(the bytes of two member names)
-        if x[i] != y[i]:
-            return x[i] < y[i]
-    return len(x) < len(y)
 
 
 def recipe_json_write(doc: JsonDoc, node: Int, mut dst: List[UInt8], depth: Int) raises:

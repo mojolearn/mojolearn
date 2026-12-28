@@ -32,9 +32,7 @@ comptime _HI64 = MutPointer[Int64, MutUntrackedOrigin]
 comptime _NEG_TWO = UInt64(0xC000000000000000)
 
 
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _tid
 
 
 @always_inline

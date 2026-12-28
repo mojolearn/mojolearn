@@ -17,7 +17,8 @@ from mixture.gmm_entries import _gmm_fit_device_run, _gmm_score_device_run
 from mixture.mixture_store import mixture_store_ctx, mixture_store_buffer
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from mixture.gmm_native_dispatch import GmmNativeBackend, gmm_native_dispatch
-from core.native_string import unsafe_string_from_utf8_cstr
+from core.request_words import request_int as _w, request_real as _f
+from mixture.gmm_native_dispatch import gmm_option_name as _gmm_name
 from mixture.estimator import GaussianMixtureModel, GmmParams, covariance_type_from_name, init_params_from_name
 from mixture.gmm_entries import (
     _gmm_fit_run, _gmm_score_samples_run, _gmm_predict_proba_run, _gmm_predict_run, _gmm_score_bic_aic_run,
@@ -92,14 +93,6 @@ struct GmmNativeDeviceBackend(GmmNativeBackend):
         _ = model^
 
 
-def _w(address: Int, index: Int) -> Int:
-    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
-
-
-def _f(address: Int, index: Int) -> Float64:
-    return Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
-
-
 def _gmm_store_op(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises -> Int:
     """THE RESIDENT FORMS (MIXTURE_CAP_DEV_STORE, lane vdf-scope-cluster2b): the fit and the scores over slot
     `a[0]` / `a[5]` of the image's resident store, on the store's (= the kernels') context. The slot's buffer is
@@ -150,12 +143,6 @@ def _gmm_store_op(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     _ = model^
     _ = ctx^  # DEVIATION 1946: the context handle goes LAST
     return 0
-
-
-def _gmm_name(address: Int) raises -> String:
-    if address == 0:
-        raise Error("GaussianMixture native ABI: missing option name")
-    return unsafe_string_from_utf8_cstr(Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=address))
 
 
 from core.device_work_lock import DeviceWorkHold, device_work_entry

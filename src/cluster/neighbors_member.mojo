@@ -903,9 +903,7 @@ def _name(slot: _SlotPtr) -> String:
     return String("KNeighborsRegressor") if slot[].regressor else String("KNeighborsClassifier")
 
 
-def _whole(call: _CallPtr, estimator: String) raises:
-    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
-        raise Error("TypeError: a " + estimator + " member reads whole host views (no row or column index)")
+from core.member_refusals import member_whole_views as _whole
 
 
 def _dense(view: MemberMatrix, dtype: Int, what: String, estimator: String) raises:

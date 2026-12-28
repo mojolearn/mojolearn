@@ -18,19 +18,10 @@ SERIAL BY NATURE: each Fisher-Yates swap reads the order the last one left; the 
 once per fit. No accelerator is touched and nothing here runs inside an epoch.
 """
 from std.math import ceil
+from core.splitmix64 import splitmix64_next
 from checks.numerics import identical_mul64
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
-
-
-@always_inline
-def _splitmix(mut state: UInt64) -> UInt64:
-    """splitmix64: the next word of the row draw."""
-    state += UInt64(0x9E3779B97F4A7C15)
-    var z = state
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    return z ^ (z >> 31)
 
 
 def holdout_count(fraction: Float64, rows: Int) -> Int:
@@ -98,7 +89,7 @@ def holdout_mask(rows: Int, n_val: Int, codes: Int, classes: Int, seed: UInt64) 
         order[i] = i
     var state = seed
     for i in range(rows - 1, 0, -1):  # native data loop (Fisher-Yates: serial by nature, one draw per row)
-        var j = Int(_splitmix(state) % UInt64(i + 1))
+        var j = Int(splitmix64_next(state) % UInt64(i + 1))
         var swapped = order[i]
         order[i] = order[j]
         order[j] = swapped

@@ -83,6 +83,7 @@ from std.ffi import c_int, external_call
 from std.sys.info import CompilationTarget
 from std.sys.compile import is_defined
 from std.builtin.sort import sort
+from core.splitmix64 import splitmix64
 from sequence.ops import FP
 from sequence.exec_trait import Exec
 from autograd.rankn import ShapeN
@@ -166,16 +167,8 @@ def _ip(address: Int) -> _IP:
     return _IP(unsafe_from_address=address)
 
 
-@always_inline
-def _mix(x: UInt64) -> UInt64:
-    var z = x + UInt64(0x9E3779B97F4A7C15)
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    return z ^ (z >> 31)
-
-
 def _stream_key(seed: UInt64, epoch: Int, salt: Int) -> UInt64:
-    return _mix(seed ^ _mix(UInt64(epoch) * UInt64(0x100000001B3) + UInt64(salt)))
+    return splitmix64(seed ^ splitmix64(UInt64(epoch) * UInt64(0x100000001B3) + UInt64(salt)))
 
 
 def _fisher_yates(mut values: List[Int], key: UInt64):
@@ -184,7 +177,7 @@ def _fisher_yates(mut values: List[Int], key: UInt64):
     var state = key
     var i = len(values) - 1
     while i > 0:  # driver-loop: over the permutation's swaps (host integers, once an epoch)
-        state = _mix(state)
+        state = splitmix64(state)
         var j = Int(state % UInt64(i + 1))
         var t = values[i]
         values[i] = values[j]

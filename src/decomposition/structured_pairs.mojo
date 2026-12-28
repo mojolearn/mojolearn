@@ -34,7 +34,7 @@ from decomposition.structured_cells import (
 from decomposition.structured_run import StNumbers, StWords, _failure, _put_out, st_wait, su_run
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
 from x_decomp.cells import I32Ptr
-from x_decomp.jacobi2 import dev_barrier
+from core.block_barrier import team_barrier as dev_barrier
 
 comptime PD = SIMD[DType.uint64, 2]
 

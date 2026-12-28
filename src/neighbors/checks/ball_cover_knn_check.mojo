@@ -132,11 +132,11 @@ from neighbors.impl.distance.detail.distance_ops import (
     DIST_LP_UNEXPANDED,
     metric_value_name,
 )
+from neighbors.impl.ball_cover.landmarks import rbc_n_landmarks
 from neighbors.impl.ball_cover.ball_cover import (
     rbc_build_index,
     rbc_eps_nn_query_count,
     rbc_eps_nn_query_fill,
-    rbc_n_landmarks,
 )
 from neighbors.impl.ball_cover.common import (
     RBC_FLT_MAX,

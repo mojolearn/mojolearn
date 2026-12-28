@@ -134,7 +134,6 @@ measurement.
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 
-from std.math import sqrt
 from std.sys.compile import is_defined
 from std.builtin.sort import sort
 
@@ -149,6 +148,7 @@ from neighbors.impl.ball_cover.common import (  # the one radius bound and the p
     RBC_INF, RBC_METRIC_DEFAULT, rbc_cmp_bound, rbc_group_limit, rbc_landmark_in_reach, rbc_prune_floor, rbc_prune_rel,
 )
 from dbscan.cosine_rows import cosine_unit_rows
+from neighbors.impl.ball_cover.landmarks import rbc_floyd_sample, rbc_n_landmarks  # the one landmark draw of both columns
 from neighbors.minkowski_cells import (  # lane w709a: the Minkowski metric of any power
     DBSCAN_MINKOWSKI_RADIUS, dbscan_is_minkowski, dbscan_minkowski_core, dbscan_minkowski_per_eps,
     dbscan_minkowski_power,
@@ -207,43 +207,6 @@ def _eps_dists8(xt: HostF32Ptr, mp: Int, q: HostF32Ptr, d: Int, pos0: Int) -> SI
     return acc
 
 
-def host_rbc_n_landmarks(m: Int) -> Int:
-    """`rbc_n_landmarks`: floor(sqrt(m)), at least 1."""
-    if m <= 1:
-        return 1
-    var s = Int(sqrt(Float64(m)))
-    while (s + 1) * (s + 1) <= m:
-        s += 1
-    while s * s > m:
-        s -= 1
-    if s < 1:
-        s = 1
-    return s
-
-
-def host_floyd_sample(m: Int, n_landmarks: Int, seed: UInt64) -> List[Int32]:
-    """`_floyd_sample`, copied: splitmix64 draws, Floyd's sampling."""
-    var picked = List[Int32]()
-    var step = UInt64(0)
-    for j in range(m - n_landmarks, m):
-        var z = seed + step * UInt64(0x9E3779B97F4A7C15)
-        z = (z ^ (z >> UInt64(30))) * UInt64(0xBF58476D1CE4E5B9)
-        z = (z ^ (z >> UInt64(27))) * UInt64(0x94D049BB133111EB)
-        z = z ^ (z >> UInt64(31))
-        step += UInt64(1)
-        var t = Int32(Int(z % UInt64(j + 1)))
-        var hit = False
-        for q in range(len(picked)):
-            if picked[q] == t:
-                hit = True
-                break
-        if hit:
-            picked.append(Int32(j))
-        else:
-            picked.append(t)
-    return picked^
-
-
 @fieldwise_init
 struct RBCHostIndex(Movable):
     """What `rbc_build_index` leaves on the device, on the host."""
@@ -263,8 +226,8 @@ struct RBCHostIndex(Movable):
 
 def host_rbc_build(x: List[Float32], m: Int, n_cols: Int) -> RBCHostIndex:
     """`rbc_build_index` at the DBSCAN call (seed 12345, L2SqrtUnexpanded)."""
-    var n_landmarks = host_rbc_n_landmarks(m)
-    var picked = host_floyd_sample(m, n_landmarks, RBC_SEED)
+    var n_landmarks = rbc_n_landmarks(m)
+    var picked = rbc_floyd_sample(m, n_landmarks, RBC_SEED)
     var r = List[Float32](length=n_landmarks * n_cols, fill=Float32(0.0))
     for k in range(n_landmarks):
         var src = Int(picked[k])
@@ -782,7 +745,7 @@ def host_dbscan_fit(
                 wp[unsafe_offset=q] = host_weighted_degree(row, weights, False, n_rows)
             rows_p[unsafe_offset=q] = row^
 
-        host_cells(_rbc_row, n_rows, 8 * n_features * (host_rbc_n_landmarks(n_rows) + 64))
+        host_cells(_rbc_row, n_rows, 8 * n_features * (rbc_n_landmarks(n_rows) + 64))
         for q in range(n_rows):
             for p in range(len(rows[q])):
                 col_ind.append(rows[q][p])

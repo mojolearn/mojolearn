@@ -31,7 +31,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
 from glm.impl.qn.glm_base import GLMWithData, QN_FAST_LS_BATCH, QNF_LS_K
 from glm.impl.qn.glm_linear import nrm1
-from glm.impl.qn.qn_util import (
+from core.lbfgs_words import (
     LBFGS_LS_BT_ARMIJO,
     LBFGS_LS_BT_WOLFE,
     LBFGSParam,
@@ -41,8 +41,8 @@ from glm.impl.qn.qn_util import (
     LS_INVALID_STEP_MIN,
     LS_MAX_ITERS_REACHED,
     LS_SUCCESS,
-    project_orth,
 )
+from glm.impl.qn.owlqn_words import project_orth
 from glm.impl.qn.simple_mat.dense import VEC_ELEM_TPB, axpy, copy_vec, dot, dot_kernel, read_scalars
 from core.column_stats import STATS_TPB
 from checks.numerics import ftz, identical_mul_add,GLOBAL_NUMERIC_MODE,NUMERIC_IDENTICAL

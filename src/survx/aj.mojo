@@ -58,7 +58,8 @@ from survival.common import F64P, tasks_for, segments, normal_quantile, SURV_SCA
 from survival.scan import I8P, seg_scan
 from survival.w64 import WP64, IP32, wp, ip, w_last_at_or_before
 from survival.km import KmTable
-from survival.km_words import km_log_term
+# the blocked at-risk scan is Kaplan-Meier's own (one chunk's sum, the chunks' offsets, one chunk's scan)
+from survival.km_words import km_log_term, km_risk_offsets, km_risk_scan_unit, km_sum_unit
 from survx.common import as_i32 as _as_i32  # lane dedup-core: the one body
 
 #: the event-table columns of `aj_table_rows` (time, removed, observed, observed_k, censored, entrance, at_risk)
@@ -170,51 +171,12 @@ def aj_rows_body(s: Int, ids: IP32, starts: IP32, keys: WP64, n: Int, has_entry:
 
 
 @always_inline
-def aj_removed_part_body(c: Int, s_count: Int, rp: WP64, tots: WP64):
-    var acc = D64_ZERO
-    for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's rows, ascending
-        acc = dadd(acc, rp[unsafe_offset=s])
-    tots[unsafe_offset=2 * c + 1] = acc
-
-
-@always_inline
 def aj_base_entrance_body(nc: Int, tots: WP64, ep: WP64, base_seg: IP32):
     """Without entry times: the base row's entrance is the total removed weight, summed in chunk order."""
     var total = D64_ZERO
     for c in range(nc):  # small-loop(the scan chunks, chunk order)
         total = dadd(total, tots[unsafe_offset=2 * c + 1])
     ep[unsafe_offset=Int(base_seg[unsafe_offset=0])] = total
-
-
-@always_inline
-def aj_entrance_part_body(c: Int, s_count: Int, ep: WP64, tots: WP64):
-    var acc = D64_ZERO
-    for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's rows, ascending
-        acc = dadd(acc, ep[unsafe_offset=s])
-    tots[unsafe_offset=2 * c] = acc
-
-
-@always_inline
-def aj_offsets_body(nc: Int, tots: WP64, offs: WP64):
-    """Each chunk's entered and left offsets, in chunk order."""
-    var e_off = D64_ZERO
-    var l_off = D64_ZERO
-    for c in range(nc):  # small-loop(the scan chunks, chunk order)
-        offs[unsafe_offset=2 * c] = e_off
-        offs[unsafe_offset=2 * c + 1] = l_off
-        e_off = dadd(e_off, tots[unsafe_offset=2 * c])
-        l_off = dadd(l_off, tots[unsafe_offset=2 * c + 1])
-
-
-@always_inline
-def aj_risk_body(c: Int, s_count: Int, rp: WP64, ep: WP64, offs: WP64, arp: WP64):
-    """Chunk c's at-risk weights: entered so far less left so far."""
-    var entered = offs[unsafe_offset=2 * c]
-    var left = offs[unsafe_offset=2 * c + 1]
-    for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's rows, ascending
-        entered = dadd(entered, ep[unsafe_offset=s])
-        arp[unsafe_offset=s] = dsub(entered, left)
-        left = dadd(left, rp[unsafe_offset=s])
 
 
 @always_inline
@@ -425,20 +387,20 @@ def aj_fit(dur: F64P, codes: F64P, wt: F64P, entry: F64P, n: Int, has_entry: Boo
     var osw = wp(Int(offs.unsafe_ptr()))
 
     def removed_part(c: Int) {imm t_count, imm rp, imm tsw}:
-        aj_removed_part_body(c, t_count, rp, tsw)
+        km_sum_unit(c, t_count, rp, tsw.unsafe_offset(2 * c + 1))
 
     host_parallelize(removed_part, nc, 2 * t_count)
     if not has_entry:
         aj_base_entrance_body(nc, tsw, enp, bsw)
 
     def entrance_part(c: Int) {imm t_count, imm enp, imm tsw}:
-        aj_entrance_part_body(c, t_count, enp, tsw)
+        km_sum_unit(c, t_count, enp, tsw.unsafe_offset(2 * c))
 
     host_parallelize(entrance_part, nc, 2 * t_count)
-    aj_offsets_body(nc, tsw, osw)
+    km_risk_offsets(nc, tsw, osw)
 
     def risk(c: Int) {imm t_count, imm rp, imm enp, imm osw, imm atp}:
-        aj_risk_body(c, t_count, rp, enp, osw, atp)
+        km_risk_scan_unit(c, t_count, rp, enp, osw, atp)
 
     host_parallelize(risk, nc, 8 * t_count)
     # the all-cause curve on the table rows

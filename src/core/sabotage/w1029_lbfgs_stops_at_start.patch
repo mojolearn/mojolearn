@@ -1,0 +1,10 @@
+diff --git a/core/lbfgs_words.mojo b/core/lbfgs_words.mojo
+--- a/core/lbfgs_words.mojo
++++ b/core/lbfgs_words.mojo
+@@ -141,5 +141,5 @@
+ @always_inline
+ def lbfgs_gradient_small(fx: Float32, gnorm: Float32, epsilon: Float32) -> Bool:
+     """`check_convergence`'s first test, `qn_util.cuh:147-169`: the gradient's norm against the objective."""
+-    return gnorm <= identical_mul(epsilon, max(fx, epsilon))
++    return gnorm >= identical_mul(epsilon, max(fx, epsilon))  # SABOTAGE w1029-lbfgs-stops-at-start
+

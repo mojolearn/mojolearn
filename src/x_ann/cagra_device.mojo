@@ -29,8 +29,7 @@ from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 comptime TPB = 64
 
 
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _tid
 
 
 def _grid(count: Int) -> Int:

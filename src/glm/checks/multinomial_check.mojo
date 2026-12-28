@@ -103,7 +103,7 @@ from glm.impl.qn.glm_softmax import (
     softmax_row_max,
 )
 from glm.impl.qn.qn import qn_decision_function, qn_fit_x
-from glm.impl.qn.qn_util import (
+from core.lbfgs_words import (
     FLOAT_EPSILON,
     LBFGS_LS_BT_ARMIJO,
     LBFGS_LS_BT_WOLFE,
@@ -1326,7 +1326,9 @@ def _host_fit(
     var f = HostSoftmaxObjective(xh.copy(), yh.copy(), n, d, C, pams.fit_intercept, l2)
     var n_param = f.n_param()
     var w = _zeros(n_param)
-    var opt = LBFGSParam.from_params(pams)
+    var opt = LBFGSParam.from_params(
+        pams.grad_tol, pams.change_tol, pams.max_iter, pams.linesearch_max_iter, pams.lbfgs_memory
+    )
     var fx = Float32(0.0)
     var k = 0
     var ret = _host_min_lbfgs(opt, f, w, fx, k, n_param, trace)

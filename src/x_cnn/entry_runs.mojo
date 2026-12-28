@@ -41,6 +41,10 @@ from x_cnn.xcnn_entry_table import (
 from x_cnn.ops import CP_N, CP_C, CP_H, CP_W, CP_OC, CP_OH, CP_OW, conv_params
 from x_cnn.ops import PP_N, PP_C, PP_H, PP_W, PP_OH, PP_OW, pool_params
 from x_cnn.ops import FP, IP
+from x_cnn.entry_args import (  # the request's words, both columns'
+    xcnn_addrs as _addrs, xcnn_batchnorm_words as _bn_prm, xcnn_count as _count, xcnn_float_words as _float_words,
+    xcnn_linear_words as _lin, xcnn_need as _need,
+)
 from x_cnn.shape_words import pad_params as _pad_prm  # lane dedup-core: the one body
 from x_cnn.ops import relu_fwd_at, relu_bwd_at, add_at, mul_at, bias_rows_at
 from x_cnn.device import (
@@ -78,17 +82,6 @@ def _ip(addr: Int) raises -> IP:
     return i32_ptr(addr).unsafe_origin_cast[MutAnyOrigin]()
 
 
-def _need(p: List[Int], k: Int, what: String) raises:
-    """At least `k` parameter words (the Python entries raised IndexError)."""
-    if len(p) < k:
-        raise Error("x_cnn " + what + ": " + String(k) + " parameter words required")
-
-
-def _addrs(a: List[Int], k: Int) raises:
-    if len(a) != k:
-        raise Error("x_cnn: this entry takes " + String(k) + " addresses")
-
-
 def _tail(p: List[Int]) -> List[Int]:
     """The parameter words after a `_m` operation's residency word (the
     caller admitted the residency word)."""
@@ -98,38 +91,9 @@ def _tail(p: List[Int]) -> List[Int]:
     return out^
 
 
-def _count(p: List[Int]) raises -> Int:
-    _need(p, 1, "count")
-    var n = p[0]
-    if n <= 0:
-        raise Error("x_cnn: a positive element count is required")
-    return n
-
-
 def _pool_counts(prm: List[Int32]) -> Tuple[Int, Int]:
     var nc = Int(prm[PP_N]) * Int(prm[PP_C])
     return (nc * Int(prm[PP_H]) * Int(prm[PP_W]), nc * Int(prm[PP_OH]) * Int(prm[PP_OW]))
-
-
-def _lin(p: List[Int]) raises -> Tuple[Int, Int, Int]:
-    _need(p, 3, "linear")
-    var n = p[0]
-    var d_in = p[1]
-    var d_out = p[2]
-    if n <= 0 or d_in <= 0 or d_out <= 0:
-        raise Error("x_cnn linear: positive rows, in and out features required")
-    return (n, d_in, d_out)
-
-
-def _bn_prm(p: List[Int]) raises -> List[Int32]:
-    _need(p, 4, "batchnorm")
-    var N = p[0]
-    var C = p[1]
-    var HW = p[2]
-    if N <= 0 or C <= 0 or HW <= 0:
-        raise Error("x_cnn batchnorm: positive N, C and H*W required")
-    var out: List[Int32] = [Int32(N), Int32(C), Int32(HW)]
-    return out^
 
 
 def _dropout_prm(p: List[Int]) raises -> List[Int32]:
@@ -913,16 +877,6 @@ def x_cnn_run(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> I
     if op == XC_CHAN_COPY_M:
         return chan_copy_m_run(a, d, q)
     raise Error("AttributeError: the CNN binding has no " + xcnn_op_name(op))
-
-
-def _float_words(address: Int, count: Int) raises -> List[Float64]:
-    if count < 0 or (count > 0 and address == 0):
-        raise Error("native descriptor: null or invalid scalar span")
-    var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)
-    var out = List[Float64](capacity=count)
-    for i in range(count):  # small-loop(validated native launch scalar words)
-        out.append(source[unsafe_offset=i])
-    return out^
 
 
 def x_cnn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,

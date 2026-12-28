@@ -37,7 +37,7 @@ from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.eigh_tridiag_cells import (
     tf_add, tf_sub, tf_mul, tf_fma, tf_div, tf_sqrt, tf_ldexp, td_pow2_exponent,
 )
-from x_decomp.jacobi2 import dev_barrier
+from core.block_barrier import team_barrier as dev_barrier
 from std.memory import bitcast
 from decomposition.eig_general_cells import (
     CF, QF, GE_CONVERGED, GE_EPS, GE_FAILED, GE_NONE, GE_SMALL, GE_STEPS, GE_ST_BOTTOM, GE_ST_COMPLEX, GE_ST_DEFL,

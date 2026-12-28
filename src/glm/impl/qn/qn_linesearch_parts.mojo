@@ -9,14 +9,14 @@ cut from."""
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
 from glm.impl.qn.glm_base import GLMWithData
-from glm.impl.qn.qn_util import (
+from core.lbfgs_words import (
+    lbfgs_armijo_ok,
     LBFGS_LS_BT_ARMIJO,
     LBFGS_LS_BT_WOLFE,
     LBFGSParam,
 )
 from glm.impl.qn.simple_mat.dense import copy_vec, dot, dot_kernel
 from core.column_stats import STATS_TPB
-from checks.numerics import identical_mul_add
 
 
 def _dg_init_enqueue(
@@ -79,7 +79,7 @@ def ls_success(
     mut scalar: DeviceBuffer[DType.float32],
 ) raises -> Bool:
     """`ls_success`, `qn_linesearch.cuh:49-86`."""
-    if fx > identical_mul_add(step, dg_test, fx_init):
+    if not lbfgs_armijo_ok(fx, fx_init, step, dg_test):
         width = param.ls_dec
     else:
         # Armijo condition is met

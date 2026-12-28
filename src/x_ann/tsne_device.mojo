@@ -37,8 +37,7 @@ from core.fit_history import history_at
 comptime TPB = 128
 
 
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _tid
 
 
 def _grid(count: Int) -> Int:

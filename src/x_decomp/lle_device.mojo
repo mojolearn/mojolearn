@@ -25,9 +25,7 @@ from x_decomp.lle_local import (
 comptime U32Ptr = MutPointer[UInt32, MutAnyOrigin]
 
 
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _tid
 
 
 def lle_mean_kernel(x: F32Ptr, idx: F32Ptr, mu: F32Ptr, n: Int32, d: Int32, nn: Int32):

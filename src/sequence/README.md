@@ -76,6 +76,8 @@ oracle and host == oracle bit for bit. One sabotage arm per seam,
 | 5542 | GARCH variance recursion (`garch.mojo::garch_sigma2`) | omega, alpha, gamma, beta terms in order, each one fma | the ARCH term's product rounded, then the add |
 | 5543 | Prophet Fourier argument (`prophet.mojo::op_prophet_features`) | `(2 pi i) frac` | `2 pi (i frac)` |
 | 5544 | host GEMM vector cells (`host_gemm.mojo`, the CPU column only) | `op_gemm`'s cell per lane: k ascending, one fused fma per term, the same flush | the product rounded before the add |
+| 5546 | SGD momentum buffer (`opt_torch_body.mojo::torch_sgd_element`, every SGD step; audit w1029a, in place of the deleted CNN seam 5709) | `fma(1 - damp, g, mu buf)`: `mu buf` a rounded product, `(1 - damp) g` fused onto it | `fma(mu, buf, (1 - damp) g)` (the other product rounded) |
+| 5547 | Adam second moment (`opt_torch_body.mojo::torch_adam_step`, every Adam / AdamW step; audit w1029a, in place of the deleted CNN seam 5715) | `fma(1 - b2, g g, b2 v)`: `b2 v` a rounded product, `(1 - b2) g g` fused onto it | `fma(b2, v, (1 - b2) g g)` (the other product rounded) |
 | 5545 | MLP device epoch order (`mlp.mojo::op_mlp_perm`, MLP_EPOCH_DEV) | six Feistel rounds of the splitmix64 epoch key, cycle-walked below n | five rounds (a dropped round) |
 
 ## ARIMA, ExponentialSmoothing (Holt-Winters) and KPSS

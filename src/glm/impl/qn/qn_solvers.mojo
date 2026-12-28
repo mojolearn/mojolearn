@@ -37,11 +37,13 @@ objective did not grow past `fxp + ftol`, and stops if it did not improve
 either. Their `CUML_LOG_*` calls are dropped; nothing else is.
 """
 
-from std.math import isinf, isnan
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace
 from core.fit_history import history_at
+from core.lbfgs_words import (
+    LBFGSParam, LS_SUCCESS, OPT_MAX_ITERS_REACHED, OPT_SUCCESS, lbfgs_converged, lbfgs_stop, lbfgs_value_ok,
+)
 from glm.impl.qn.glm_base import GLMWithData, QN_FAST_DCONV
 # `dconv_applies` and `dconv_run` (glm/impl/qn/qn_dconv.mojo, fast-only) are NOT imported at module scope: their
 # imports are function-local, inside `comptime if QN_FAST_DCONV` in `_dconv_applies_arm` / `_dconv_run_arm` below.
@@ -51,15 +53,6 @@ from glm.impl.qn.qn_linesearch import (
     owlqn_objective,
 )
 from glm.impl.qn.qn_util import (
-    LBFGSParam,
-    LS_INVALID_STEP_MIN,
-    LS_MAX_ITERS_REACHED,
-    LS_SUCCESS,
-    OPT_LS_FAILED,
-    OPT_MAX_ITERS_REACHED,
-    OPT_NUMERIC_ERROR,
-    OPT_SUCCESS,
-    check_convergence,
     lbfgs_search_dir_enqueue,
     lbfgs_search_dir_resolve,
     project_direction,
@@ -137,35 +130,17 @@ def update_and_check(
     mut outcode: Int,
 ) raises -> Bool:
     """`update_and_check`, `qn_solvers.cuh:73-133`. Returns `stop`."""
-    var stop = False
-    var converged = False
-    var is_ls_valid = (not isnan(fx)) and (not isinf(fx))
-    var is_ls_non_critical = lsret == LS_INVALID_STEP_MIN or lsret == LS_MAX_ITERS_REACHED
-    var is_ls_in_doubt = is_ls_valid and fx <= fxp + param.ftol and is_ls_non_critical
-    var is_ls_success = lsret == LS_SUCCESS or is_ls_in_doubt
-
-    if is_ls_valid:
-        converged = check_convergence(param, iter, fx, gnorm, fx_hist)
-
-    if (not is_ls_success) and (not converged):
-        outcode = OPT_LS_FAILED
-        stop = True
-    elif not is_ls_valid:
-        outcode = OPT_NUMERIC_ERROR
-        stop = True
-    elif converged:
-        outcode = OPT_SUCCESS
-        stop = True
-    elif is_ls_in_doubt and fx + param.ftol >= fxp:
-        outcode = OPT_LS_FAILED
-        stop = True
+    var valid = lbfgs_value_ok(fx)
+    var converged = valid and lbfgs_converged(param, iter, fx, gnorm, fx_hist)
+    var restore = False
+    var stop = lbfgs_stop(valid, lsret, fx, fxp, param.ftol, converged, outcode, restore)
 
     # if linesearch wasn't successful, undo the update. Every undo is a stop
     # (each verdict above that undoes sets it), and the solver returns on a
     # stop without a wait: the saved vectors change places with the rejected
     # ones instead of being copied over them, so no copy is left queued over
     # the solver's own xp / gradp when it releases them (lane w697e).
-    if (not is_ls_success) or (not is_ls_valid):
+    if restore:
         fx = fxp
         swap(x, xp)
         swap(grad, gradp)
@@ -239,7 +214,7 @@ def min_lbfgs[HIST: Bool = False](
         fx_hist[0] = fx
 
     # Early exit if the initial x is already a minimizer
-    if check_convergence(param, k, fx, gnorm, fx_hist):
+    if lbfgs_converged(param, k, fx, gnorm, fx_hist):
         _ = len(s_all)
         _ = len(y_all)
         _ = len(hist)
@@ -416,7 +391,7 @@ def _release(
 #                    (`qn_linesearch.mojo::ls_backtrack_projected`)
 #
 # and leaves `S`, `Y`, the two-loop recursion, `update_and_check` and
-# `check_convergence` untouched. Reading the two loops side by side is the
+# `lbfgs_converged` untouched. Reading the two loops side by side is the
 # fastest way to see that: `min_lbfgs` above and `min_owlqn` below differ at
 # five lines and every one of them is marked.
 #
@@ -532,7 +507,7 @@ def min_owlqn[HIST: Bool = False](
         fx_hist[0] = fx
 
     # Early exit if the initial x is already a minimizer
-    if check_convergence(param, k, fx, gnorm, fx_hist):
+    if lbfgs_converged(param, k, fx, gnorm, fx_hist):
         _ = len(s_all)
         _ = len(y_all)
         _ = len(hist)

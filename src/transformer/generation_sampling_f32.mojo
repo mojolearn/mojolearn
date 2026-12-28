@@ -50,6 +50,7 @@ Scratch (every buffer is float32 words; an int32 is held as its bit pattern):
 from std.memory import bitcast
 from core.f32_pointer import FP
 from core.host_parallel import host_parallelize
+from core.splitmix64 import splitmix64_finalizer
 from checks.numerics import portable_expf, portable_divf, pinned_mul_f32, _ftz_always
 from autograd.embedding_ops import emb_sort_exchange
 
@@ -74,9 +75,7 @@ comptime SAMPLE_FIND_DRAW = 1
 def sampling_random(seed: UInt64, row: Int, position: Int) -> UInt64:
     var x = seed + UInt64(row) * UInt64(0xD2B74407B1CE6E93)
     x += UInt64(position + 1) * UInt64(0x9E3779B97F4A7C15)
-    x = (x ^ (x >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    x = (x ^ (x >> 27)) * UInt64(0x94D049BB133111EB)
-    return x ^ (x >> 31)
+    return splitmix64_finalizer(x)
 
 
 @always_inline

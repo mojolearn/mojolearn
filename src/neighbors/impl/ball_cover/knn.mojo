@@ -31,7 +31,7 @@ THE BOUNDS, AND THE PROOF THAT EACH ONE IS EXACT
 Write `d_k(q)` for the true distance from `q` to its k-th nearest index
 point, `L` for the landmark set, and `radius(l)` for the largest `d(l, y)`
 over the points `y` assigned to landmark `l`. Every landmark IS an index
-point (`_floyd_sample` draws them from `X`), and every point is assigned to
+point (`rbc_floyd_sample` draws them from `X`), and every point is assigned to
 its NEAREST landmark (`rbc_landmark_1nn_kernel`). Those two facts are what
 the bounds below rest on, together with the triangle inequality.
 
