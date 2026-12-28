@@ -67,7 +67,7 @@ from sequence.ops import FP, Args, OPT_ADAGRAD, OPT_ADAM, OPT_ADAMAX, OPT_ADAMW,
 from sequence.recurrent import OptConfig, OptState, opt_step
 from sequence.lamb_core import lamb_bias, lamb_core, lamb_table
 from sequence.lr_table import LR_COSINE, LR_LINEAR, LR_ONECYCLE, LrSpec, cos_sin_pi, lr_spec_fill, lr_spec_value
-from autograd.optim import CLIP_CELL_WORDS, ClipPlan, clip_tensor_table, clip_tensors_norm  # lane w995: the one clip
+from autograd.optim import CLIP_CELL_WORDS, ClipPlan, clip_layout_table, clip_tensors_norm  # lane w995: the one clip
 from autograd.nn_optim_ops import (
     NNO_ACCUM_ADD, NNO_ACCUM_FINISH, NNO_ACCUM_FIRST, OP_NNO_ACCUM, OP_NNO_ADADELTA, OP_NNO_CLIP_APPLY, OP_NNO_RADAM,
     OP_NNO_OPT2_NEG,
@@ -781,16 +781,7 @@ struct NnTrainLane(Movable):
         if self.accum > 1:
             self.A = ex.alloc(n)
         if clip_norm > Float32(0):
-            # the parameter tensors' offsets, rising strictly from 0 to n (NnLamb's reading of the same list: a
-            # model the layout does not cover is one tensor)
-            var offs = List[Int]()
-            offs.append(0)
-            for k in range(1, len(offsets)):  # driver-loop: over parameter tensors (description metadata, once a fit)
-                if offsets[k] > offs[len(offs) - 1] and offsets[k] <= n:
-                    offs.append(offsets[k])
-            if offs[len(offs) - 1] < n:
-                offs.append(n)
-            self.plan = clip_tensor_table(offs, self.tab)
+            self.plan = clip_layout_table(offsets, n, self.tab)
             self.TAB = ex.alloc(len(self.tab))
             ex.upload(self.TAB, self.tab.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), len(self.tab))
             self.nodes = ex.alloc(self.plan.leaves)

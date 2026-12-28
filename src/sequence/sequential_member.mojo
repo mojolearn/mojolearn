@@ -154,6 +154,7 @@ from core.model_verify_report import VerifyGiven, verify_report_text, verify_arr
 from autograd.nn_optim import NN_SCHED_ARGS, NN_TRAIN_MARK, NN_TRAIN_WORDS, nn_opt_keeps_third
 # lane seq-dtypes2: the wide fit's optimizer admission and refusal of reduce_on_plateau, param_groups' word width
 from autograd.nn_optim import NN_SCHED_PLATEAU, nn_optim_admit
+from autograd.optim import clip_layout_table
 from autograd.nn_pgseq import PGSEQ_GROUP_WORDS
 from autograd.nn_losses3_ops import NN_LOSS_MARK, NN_LOSS_WORDS
 from autograd.model_blocks import block_param_names, is_block
@@ -622,7 +623,8 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
 # layout change takes a new name and version together); V6 (rt4r2-walk): fit_form; V8 (lane w677, S6; audit w677a: bn_shift): bn_base, and the
 # description's records' module / path / suffix (autograd/sequential_describe.mojo SeqLayer); with them the layout
 # changes lanes w640 / w640b made without a bump (SeqDesc's declared / layout / layout_by, the slot's training word)
-comptime _STORE = MemberStore[SeqMemberSlot, "MojolearnSequentialMemberStoreV9", 9, "Sequential", _CHUNK, _INDEX_SPAN]
+# V10 (lane w995): the kept wide plan's clip table
+comptime _STORE = MemberStore[SeqMemberSlot, "MojolearnSequentialMemberStoreV10", 10, "Sequential", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[SeqMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -5226,6 +5228,11 @@ def _wide_plan(slot: _SlotP) raises:
         return
     var spec = parse_model(slot[].prog, model_float_words(slot[].prog_scal), True)  # (`_program` admitted it)
     slot[].w_plan = seq_wide_plan(spec, slot[].prog_scal, slot[].wide)
+    # clip_grad_norm_ reads the parameter tensors, as the float32 fit's (autograd/optim.mojo, one order)
+    var offsets = List[Int]()
+    var names = List[String]()
+    model_layout(slot[].w_plan.spec, offsets, names)
+    slot[].w_plan.clip = clip_layout_table(offsets, slot[].w_plan.NP, slot[].w_plan.clip_words)
     slot[].w_plan_ok = True
 
 
@@ -5270,7 +5277,8 @@ def _wide_session_ensure(slot: _SlotP, n_params: Int) raises -> Int:
             v = Int(zeros.unsafe_ptr())
         if len(slot[].w_third) != whole:
             w = Int(zeros.unsafe_ptr())
-    var r = seq_wide_session_open(owner, n_params, slot[].wide, Int(slot[].w_params.unsafe_ptr()), m, v, w)
+    var r = seq_wide_session_open(owner, n_params, slot[].wide, Int(slot[].w_params.unsafe_ptr()), m, v, w,
+                                  slot[].w_plan.clip_words)
     _ = zeros.unsafe_ptr()
     _ = slot[].w_params.unsafe_ptr()
     _ = slot[].w_moment.unsafe_ptr()
@@ -5924,7 +5932,7 @@ def _wide_step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
                                       Int(slot[].w_params.unsafe_ptr()) if cfg.given_params else 0,
                                       Int(slot[].w_moment.unsafe_ptr()) if cfg.given_moments else 0,
                                       Int(slot[].w_variance.unsafe_ptr()) if cfg.given_moments else 0,
-                                      third if cfg.given_moments else 0)
+                                      third if cfg.given_moments else 0, plan.clip_words)
         _ = zeros.unsafe_ptr()
         _ = slot[].w_params.unsafe_ptr()
         if r[1] != 0:

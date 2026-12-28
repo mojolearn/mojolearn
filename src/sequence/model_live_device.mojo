@@ -114,10 +114,10 @@ struct _LiveBlockStore(Defaultable, Movable):
 
 
 comptime _LIVE_STORE_NAME = (
-    "MojolearnSequentialLiveBlocksIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    else "MojolearnSequentialLiveBlocksFastV1"
-)
-comptime _STORE = SharedSlot[_LiveBlockStore, _LIVE_STORE_NAME, 1]
+    "MojolearnSequentialLiveBlocksIdenticalV2" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    else "MojolearnSequentialLiveBlocksFastV2"
+)  # V2 (lane w995): the clip's plan for its two counts
+comptime _STORE = SharedSlot[_LiveBlockStore, _LIVE_STORE_NAME, 2]
 comptime _StoreP = Pointer[_LiveBlockStore, MutAnyOrigin]
 
 

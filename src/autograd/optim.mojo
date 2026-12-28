@@ -315,6 +315,20 @@ def clip_tensor_table(offs: List[Int], mut tab: List[Float32]) -> ClipPlan:
     return ClipPlan(nt, leaves, group, threads)
 
 
+def clip_layout_table(offsets: List[Int], n: Int, mut tab: List[Float32]) -> ClipPlan:
+    """`clip_tensor_table` over a model's checkpoint layout (autograd/model_checkpoint.mojo model_layout) of n words:
+    the offsets that rise strictly from 0 to n (an empty tensor is none; words the layout does not cover are one
+    tensor, as NnLamb reads the same list). Once per fit."""
+    var offs = List[Int](capacity=len(offsets) + 1)
+    offs.append(0)
+    for k in range(1, len(offsets)):  # driver-loop: over parameter tensors (description metadata, once a fit)
+        if offsets[k] > offs[len(offs) - 1] and offsets[k] <= n:
+            offs.append(offsets[k])
+    if offs[len(offs) - 1] < n:
+        offs.append(n)
+    return clip_tensor_table(offs, tab)
+
+
 def clip_tensors_norm[E: Exec](
     mut ex: E, grads: FP, n: Int, table: FP, nodes: FP, cell: FP, plan: ClipPlan, max_norm: Float32,
 ) raises:

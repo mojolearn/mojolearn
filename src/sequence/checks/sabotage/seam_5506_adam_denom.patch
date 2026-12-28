@@ -1,12 +1,12 @@
 diff --git a/sequence/opt_torch_body.mojo b/sequence/opt_torch_body.mojo
 --- a/sequence/opt_torch_body.mojo
 +++ b/sequence/opt_torch_body.mojo
-@@ -175,7 +175,7 @@ def torch_adam_lanes[S: OptSeams](
-     var v = S.fused(  # O7, O8 PRODUCTS (the square FIRST), O9 FUSED
-         SIMD[DType.float32, S.W](c2), S.product(g, g), S.product(SIMD[DType.float32, S.W](beta2), vp))
-     var s = S.root(v)  # O10
--    var sd = S.quotient(s, SIMD[DType.float32, S.W](rt_bc2))  # O11
-+    var sd = S.root(S.quotient(v, S.product(SIMD[DType.float32, S.W](rt_bc2), SIMD[DType.float32, S.W](rt_bc2))))  # O11
-     var dn = S.flush(sd + SIMD[DType.float32, S.W](eps))  # O12, eps OUTSIDE the sqrt
-     var q = S.quotient(m, dn)  # O13, a TRUE divide
-     return (S.fused(SIMD[DType.float32, S.W](-step_size), q, p), m, v, dn, q)  # O14, FUSED
+@@ -174,7 +174,7 @@
+     var vs = V.every(beta2).times(vp)  # O8, PRODUCT
+     var v = V.every(c2).times_plus(g2, vs)  # O9, FUSED
+     var s = v.root()  # O10
+-    var sd = s.over(V.every(rt_bc2))  # O11
++    var sd = v.over(V.every(rt_bc2).times(V.every(rt_bc2))).root()  # O11
+     var dn = sd.plus(V.every(eps))  # O12, eps OUTSIDE the sqrt
+     var q = m.over(dn)  # O13, a TRUE divide
+     return AdamStepped[V](V.every(-step_size).times_plus(q, p), m, v, dn, q)  # O14, FUSED
