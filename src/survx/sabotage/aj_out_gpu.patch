@@ -8,4 +8,4 @@ diff --git a/survx/survx_device.mojo b/survx/survx_device.mojo
 +        ofp[j] = ofp[j] ^ UInt64(1)  # SABOTAGE (coverage-survx-aj-out-gpu)
  
  
- def _w(ctx: DeviceContext, n: Int) raises -> DeviceBuffer[DType.uint64]:
+ def aj_fit_device(address: Int, count: Int) raises:
