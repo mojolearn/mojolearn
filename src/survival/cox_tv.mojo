@@ -25,7 +25,8 @@ WHAT THIS FILE ADDS around the shared fit:
     a zero-length interval, a non-positive weight. One parallel pass over the rows; the per-task flags and the
     covariates' minimum and maximum (the constant-column refusal) combine in task order (exact: booleans, min, max).
   - THE CODES: strata and subject ids (any numeric labels) as 0 .. k-1 in ascending label order, through the one
-    parallel stable sort (survival/common.mojo `sort_ids`, `segments`).
+    parallel stable sort (survival/common.mojo `sort_ids`, `segments`): part of admitting the table (WHERE THE LABELS
+    ARE READ, below).
   - THE REQUEST (`CoxTvPlan`): the `CoxFitRequest` words with entry = start, its float64 buffers, owned by the plan
     until the fit is finished. robust=True: the sandwich variance with the score residuals summed per subject when
     an id column is given (R's cluster(id)), per interval otherwise (survival/run.mojo `_host_sandwich`).
@@ -53,7 +54,7 @@ from std.math import inf, nan, sqrt
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
-from survival.common import F64P, I32P, WP, mul, logd, expd, tasks_for, sort_ids, segments
+from survival.common import F64P, I32P, mul, logd, expd, tasks_for, sort_ids, segments
 from survival.scan import I8P, flag_starts32
 from survival.run import (
     CoxFitRequest, CoxPredictRequest, Words, COX_OUT_LOGLIK, COX_OUT_LL_NULL, COX_OUT_EVENTS, COX_OUT_ITERATIONS,
@@ -61,7 +62,7 @@ from survival.run import (
 )
 from survival.cox import COX_EFRON, COX_BRESLOW, COX_PARTIAL_HAZARD, COX_LOG_PARTIAL_HAZARD
 from survival.cox_door_run import CoxSummary, cox_fit_summary, cox_naive_variance_units, cox_aic_partial, cox_lr_test
-from survival.w64 import WP64, IP32, W_ZERO, wadd, wsub, wmul, wlt, wle, weq, wp, ip
+from survival.w64 import WP64, IP32, W_ZERO, wadd, wsub, wmul, wlt, wle, weq, wp, ip, floats_of, places_of
 from survival.cox_tv_formula import (
     tv_formula_categories, tv_formula_covariates, tv_formula_columns, tv_formula_width,
     TV_FACTOR_COLUMN, TV_FACTOR_WORDS,
@@ -267,6 +268,27 @@ comptime _FLAG_WEIGHT = 4
 comptime _FLAGS = 5
 
 
+# WHERE THE LABELS ARE READ, AND WHY THERE (strata, ids and the values of a formula's C() columns; lane w1005). They are
+# encoded on the host for a fit on either column: this is UNPACK of a host table at the public boundary, beside the role
+# split and the refusals of `cox_tv_table`, not a step of the fit. A label is a name. It is compared and numbered, never
+# added or multiplied, and the fit reads the codes (or, for C(), one compare a row, which `tv_factor_cell_body` makes on
+# the column that runs). Their number has to be known before the fit's buffers are made: the strata give the tables' rows
+# (`CoxTvPlan`), C() the number of covariates p, and both are published (strata_, formula_factors_). A call whose labels
+# already lie on the device has them coded there (survival/cox_tv_diag_device.mojo `strata_codes_on`): nothing is
+# brought home to be coded. mixedmodels/common.mojo `mm_layout` draws the same line for the groups.
+
+
+def distinct_labels(keys: F64P, n: Int) -> List[Float64]:
+    """The distinct values of n numeric labels, ascending: `encode_codes`' labels, for a caller that wants no codes (a
+    C() column, whose rows the fit's own column compares with them)."""
+    var ids = sort_ids(keys, n)
+    var starts = segments(keys, ids)
+    var labels = List[Float64](length=max(len(starts) - 1, 1), fill=0.0)
+    for s in range(len(starts) - 1):  # small-loop(the distinct values: a covariate each)
+        labels[s] = keys[unsafe_offset=ids[starts[s]]]
+    return labels^
+
+
 def encode_codes(keys: F64P, n: Int) -> Tuple[List[Int32], List[Float64]]:
     """Numeric labels as codes 0 .. k-1 in ascending label order (the stable parallel sort, then one task per unique
     label writes its rows' code), and the k labels."""
@@ -275,10 +297,10 @@ def encode_codes(keys: F64P, n: Int) -> Tuple[List[Int32], List[Float64]]:
     var k = len(starts) - 1
     var codes = List[Int32](length=max(n, 1), fill=Int32(0))
     var labels = List[Float64](length=max(k, 1), fill=0.0)
-    var idp = WP(unsafe_from_address=Int(ids.unsafe_ptr()))
-    var stp = WP(unsafe_from_address=Int(starts.unsafe_ptr()))
+    var idp = places_of(ids)
+    var stp = places_of(starts)
     var cp = I32P(unsafe_from_address=Int(codes.unsafe_ptr()))
-    var lp = F64P(unsafe_from_address=Int(labels.unsafe_ptr()))
+    var lp = floats_of(labels)
     var units = tasks_for(k, n)
     var chunk = host_predict_chunk(k, units)
 
@@ -300,8 +322,8 @@ def cox_tv_formula_table(address: Int, n: Int, c: Int, roles: CoxTvRoles, var fo
     """`cox_tv_table` with the covariates of `formula` (UTF-8 bytes; survival/cox_tv_formula.mojo) for the columns
     without a role: the same split and refusals, then the formula's columns over the same rows, made here for the host
     column and by the fit itself on a device (`source`: the caller's table, which outlives the fit). A column the
-    formula leaves out may be constant. The values of a C() column are encoded as the strata's labels are. Once per
-    fit given a formula."""
+    formula leaves out may be constant. The distinct values of a C() column are read here for either column (WHERE THE
+    LABELS ARE READ, above). Once per fit given a formula."""
     var made = cox_tv_table(address, n, c, roles, False)
     var role = List[Int](length=c, fill=1)
     for j in range(len(made.covariates)):  # small-loop(the table's columns)
@@ -314,7 +336,7 @@ def cox_tv_formula_table(address: Int, n: Int, c: Int, roles: CoxTvRoles, var fo
     for g in range(len(categories)):  # small-loop(the formula's C() columns)
         var col = categories[g]
         var keys = List[Float64](length=n, fill=0.0)
-        var kp = F64P(unsafe_from_address=Int(keys.unsafe_ptr()))
+        var kp = floats_of(keys)
         var units = tasks_for(n, n)
         var chunk = host_predict_chunk(n, units)
 
@@ -323,7 +345,7 @@ def cox_tv_formula_table(address: Int, n: Int, c: Int, roles: CoxTvRoles, var fo
                 kp[unsafe_offset=i] = Float64(tp[unsafe_offset=i * c + col])
 
         host_parallelize(column, units)
-        levels[col] = encode_codes(kp, n)[1].copy()
+        levels[col] = distinct_labels(kp, n)
         _ = len(keys)
     made.factors = tv_formula_covariates(formula^, role, levels)
     made.p = tv_formula_width(made.factors)
@@ -365,20 +387,20 @@ def cox_tv_table(table: Int, n: Int, c: Int, roles: CoxTvRoles, refuse_constant:
     var strata_keys = List[Float64](length=n if roles.strata_col >= 0 else 1, fill=0.0)
     var id_keys = List[Float64](length=n if roles.id_col >= 0 else 1, fill=0.0)
     var tp = F32P(unsafe_from_address=table)
-    var cov = WP(unsafe_from_address=Int(covariates.unsafe_ptr()))
-    var xp = F64P(unsafe_from_address=Int(out.x.unsafe_ptr()))
-    var sp = F64P(unsafe_from_address=Int(out.start.unsafe_ptr()))
-    var op = F64P(unsafe_from_address=Int(out.stop.unsafe_ptr()))
-    var ep = F64P(unsafe_from_address=Int(out.event.unsafe_ptr()))
-    var wq = F64P(unsafe_from_address=Int(out.weight.unsafe_ptr()))
-    var skp = F64P(unsafe_from_address=Int(strata_keys.unsafe_ptr()))
-    var ikp = F64P(unsafe_from_address=Int(id_keys.unsafe_ptr()))
+    var cov = places_of(covariates)
+    var xp = floats_of(out.x)
+    var sp = floats_of(out.start)
+    var op = floats_of(out.stop)
+    var ep = floats_of(out.event)
+    var wq = floats_of(out.weight)
+    var skp = floats_of(strata_keys)
+    var ikp = floats_of(id_keys)
     var units = tasks_for(n, n * c)
     var chunk = host_predict_chunk(n, units)
     # per task: the five flags, then each covariate's (min, max)
     var task_words = _FLAGS + 2 * p
     var flags = List[Float64](length=units * task_words, fill=0.0)
-    var fp_ = F64P(unsafe_from_address=Int(flags.unsafe_ptr()))
+    var fp_ = floats_of(flags)
     var sc = roles.start_col
     var oc = roles.stop_col
     var ec = roles.event_col

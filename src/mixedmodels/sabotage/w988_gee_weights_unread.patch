@@ -1,13 +1,12 @@
 diff --git a/mixedmodels/gee_general_words.mojo b/mixedmodels/gee_general_words.mojo
-index 3ecf9f00b8..e07af73dfa 100644
 --- a/mixedmodels/gee_general_words.mojo
 +++ b/mixedmodels/gee_general_words.mojo
-@@ -190,7 +190,7 @@ def ggw_group_body(family: Int, cov: Int, alpha: D64, y: WP, x: WP, off: WP, p:
-     for j in range(m):  # the group's rows, in order: S and W S
-         var s = D64_ZERO
-         var r = _residual(family, y, x, off, p, beta, r0 + j, s)
--        var wj = w[unsafe_offset=r0 + j] if weighted else D64_ONE
+@@ -217,7 +217,7 @@
+         return
+     var interior = dadd(D64_ONE, dmul(alpha, alpha))
+     for j in range(b.j0, b.j1):  # the block's rows, in order
+-        var wj = w[unsafe_offset=j] if weighted else D64_ONE
 +        var wj = D64_ONE  # SABOTAGE w988-gee-weights-unread: the estimating equation leaves the weights out
-         for k in range(p):  # small-loop(coefficients)
-             ws[unsafe_offset=s_at + j * c + k] = dmul(s, x[unsafe_offset=(r0 + j) * p + k])
-         ws[unsafe_offset=s_at + j * c + p] = r
+         var sk = scaled[unsafe_offset=j * c + k]
+         var sl = scaled[unsafe_offset=j * c + l]
+         v = dadd(v, dmul(dmul(gee_diagonal_w(cov, interior, j, b.r0, b.r1), dmul(wj, sk)), sl))

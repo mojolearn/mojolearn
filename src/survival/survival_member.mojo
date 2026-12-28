@@ -96,6 +96,7 @@ from survival.run import (
 )
 from survival.km import KM_TABLE_COLUMNS, KM_AT_SURVIVAL, KM_AT_CDF, KM_AT_PERCENTILE, KM_AT_RISK_COUNTS, km_sorted
 from survival.door_run import surv_check_probabilities
+from survival.saved_state import saved_state_check
 from survival.cox import (
     COX_PARTIAL_HAZARD, COX_LOG_PARTIAL_HAZARD, COX_CUMULATIVE_HAZARD, COX_SURVIVAL_FUNCTION, COX_MEDIAN,
     COX_PERCENTILE, COX_EXPECTATION, COX_RESID_MARTINGALE, COX_RESID_DELTA_BETA, COX_RESID_TABLE_COLUMNS,
@@ -1466,8 +1467,12 @@ def surv_export(fit: SurvFitBlocks, result: SurvFitBlocks, fitted: Bool, mut cal
 def surv_import(mut fit: SurvFitBlocks, mut fitted: Bool, mut call: MemberCall, blocks: Int, scalars: Int,
                 who: String) raises:
     """Copy one block in (float64; a 1 x n view is a vector); MEMBER_IMPORT_DONE completes the state: every array
-    and the scalars of its kind present."""
+    and the scalars of its kind present, no more and no fewer (`saved_state_check`). The first block of a state replaces a
+    fitted one whole, so that no array of the old one stands in for one the new state lacks."""
     var x = call.x
+    if fitted:
+        fit = SurvFitBlocks()
+        fitted = False
     if call.block >= MEMBER_BLOCK_FAMILY and call.block < MEMBER_BLOCK_FAMILY + blocks and x.dtype == MEMBER_U8:
         # a TEXT block (label_, ci_labels_, the TEXT strata classes): its UTF-8 values as exported (none: empty)
         var bytes = x.rows * x.cols if (x.data != 0 and x.rows > 0 and x.cols > 0) else 0
@@ -1475,25 +1480,22 @@ def surv_import(mut fit: SurvFitBlocks, mut fitted: Bool, mut call: MemberCall, 
         if bytes > 0:
             unsafe_memcpy(dest=text.unsafe_ptr(), src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=x.data),
                           count=bytes)
-        fitted = False
         fit.put_text(call.block - MEMBER_BLOCK_FAMILY, text^)
     elif call.block == MEMBER_BLOCK_SCALARS or (call.block >= MEMBER_BLOCK_FAMILY
                                                 and call.block < MEMBER_BLOCK_FAMILY + blocks):
         if x.rows > 0 and not x.dense_host(MEMBER_F64):
             raise Error("member ABI: a " + who + " block is dense host float64 (a TEXT block: host bytes)")
         var words = surv_copy(F64P(unsafe_from_address=x.data), x.rows * x.cols if x.rows > 0 else 0)
-        fitted = False
         if call.block == MEMBER_BLOCK_SCALARS:
             fit.scalars = words^
         else:
             fit.put(call.block - MEMBER_BLOCK_FAMILY, words^, x.cols if x.rows > 1 else 0)
     elif call.block != 0 or (call.flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a " + who + " member has no fitted block " + String(call.block))
+        raise Error("member ABI: a " + who + " member has no fitted block " + String(call.block)
+            + " (a saved state that holds one was written by another version of Mojolearn)")
     if (call.flags & MEMBER_IMPORT_DONE) == 0:
         return
-    if len(fit.scalars) != scalars or len(fit.blocks) < blocks:
-        raise Error("member ABI: a fitted " + who + " state needs its scalars (" + String(scalars) + " words) and its "
-            + String(blocks) + " arrays")
+    saved_state_check(who, len(fit.scalars), scalars, len(fit.blocks), blocks)
     fitted = True
 
 

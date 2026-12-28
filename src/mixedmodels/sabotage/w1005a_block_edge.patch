@@ -1,0 +1,12 @@
+diff --git a/mixedmodels/gee_general_words.mojo b/mixedmodels/gee_general_words.mojo
+--- a/mixedmodels/gee_general_words.mojo
++++ b/mixedmodels/gee_general_words.mojo
+@@ -221,7 +221,7 @@
+         var sk = scaled[unsafe_offset=j * c + k]
+         var sl = scaled[unsafe_offset=j * c + l]
+         v = dadd(v, dmul(dmul(gee_diagonal_w(cov, interior, j, b.r0, b.r1), dmul(wj, sk)), sl))
+-        if cov == MMW_COV_AR1 and j > b.r0:  # the row before, of the block before for a block's first row
++        if cov == MMW_COV_AR1 and j > b.j0:  # SABOTAGE w1005a-block-edge: a block's first row has no row before it
+             var wb = w[unsafe_offset=j - 1] if weighted else D64_ONE
+             v = gee_beside_w(v, alpha, scaled[unsafe_offset=(j - 1) * c + k], dmul(wj, sl), sk,
+                              dmul(wb, scaled[unsafe_offset=(j - 1) * c + l]))

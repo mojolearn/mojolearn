@@ -55,6 +55,7 @@ from core.member_notice_code_ridge_positive import MEMBER_NOTICE_RIDGE_POSITIVE_
 from core.member_notice_code_cv_score import MEMBER_NOTICE_CV_SCORE_FAILED  # lane w708a: a leaf
 from core.member_notice_code_gram_recomputed import MEMBER_NOTICE_GRAM_RECOMPUTED  # lane w732: a leaf
 from core.member_notice_code_lars_cv_gram import MEMBER_NOTICE_LARS_CV_GRAM  # lane w850: a leaf
+from core.member_notice_code_gee_projection import MEMBER_NOTICE_GEE_PROJECTION  # audit w1005a: a leaf
 from core.member_notice_code_glasso import MEMBER_NOTICE_GLASSO_CUT  # lane w734: a leaf
 from core.member_notice_code_birch_subclusters import MEMBER_NOTICE_BIRCH_SUBCLUSTERS  # lane w735: a leaf
 from core.member_notice_code_agglo_components import MEMBER_NOTICE_AGGLO_COMPONENTS  # lane w735: a leaf
@@ -285,6 +286,15 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String]) raises -> M
             # lane w850: LarsCV / LassoLarsCV (sklearn/linear_model/_least_angle.py LarsCV.fit)
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("Parameter \"precompute\" cannot be an array in ")
                 + ("LassoLarsCV" if a != 0.0 else "LarsCV") + ". Automatically switch to \"auto\" instead.")
+        elif code == MEMBER_NOTICE_GEE_PROJECTION:
+            # audit w1005a: GEE's Nested (statsmodels genmod/cov_struct.py `covariance_matrix_solve`: its words, then
+            # what this fit did)
+            if a == 1.0:
+                found.add(MEMBER_NOTICE_CATEGORY_USER, String("At least one covariance matrix was not PSD and required ")
+                    + "projection. (Its off-diagonal was halved until it had a Cholesky factor.)")
+            else:
+                found.add(MEMBER_NOTICE_CATEGORY_USER, String("Unable to condition covariance matrix to an SPD matrix. ")
+                    + "(Its off-diagonal was halved 19 times without a Cholesky factor, and the identity was used.)")
         elif code == MEMBER_NOTICE_GLASSO_CUT:
             # lane w734: GraphicalLasso / GraphicalLassoCV (sklearn/covariance/_graph_lasso.py `_graphical_lasso`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, "graphical_lasso: did not converge after " + String(Int(a))

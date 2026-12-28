@@ -150,83 +150,123 @@ def gee_resid_body_w(family: Int, cov: Int, y: WP, x: WP, off: WP, p: Int, r0: I
     acc[unsafe_offset=aat + 2] = dadd(acc[unsafe_offset=aat + 2], dfrom_int(count))
 
 
+# THE GROUP'S SUMS (lane w1005a). With s_j = [x~_j, r~_j] the scaled row and the Pearson residual, c = p + 1 numbers, w_j the
+# row's weight (1 without) and T = R^-1 W S, B and u are the columns of X~' T, and for the structures in closed form they come
+# from sums over the group's rows alone, held as p rows of c words, B's row k and then u_k:
+#   E[k, l] = sum_j d_j w_j s_jk s_jl, d_j AR(1)'s diagonal, for AR(1) less alpha sum_(j > first) (s_(j-1)k w_j s_jl
+#             + s_jk w_(j-1) s_(j-1)l), and for the exchangeable structure the column sums sum_j s_jk and sum_j w_j s_jl.
+# `gee_close_w` makes B and u of them. Two forms sum: `gee_group_body_w` a whole short group in one thread, a row after a row;
+# mixedmodels/gee_general_words.mojo `ggw_sum_unit` one element of a block of rows a thread. Both take these functions.
+
+
 @always_inline
-def gee_group_body_w(family: Int, cov: Int, alpha: D64, y: WP, x: WP, off: WP, p: Int, r0: Int, r1: Int, beta: WP,
-                     meat: Bool, ws: WP, wat: Int, acc: WP, aat: Int):
-    """One group's B (p x p), u (p) and, when `meat`, u u' added into acc[aat]: B, then u, then u u'. The workspace
-    at ws[wat] holds B, u, the column sums, the current and the previous scaled row (p p + 4 p words)."""
-    var b_at = wat
-    var u_at = wat + p * p
-    var sx_at = u_at + p
-    var cur_at = sx_at + p
-    var prv_at = cur_at + p
-    for k in range(p * p):  # small-loop
-        ws[unsafe_offset=b_at + k] = D64_ZERO
-    for k in range(p):  # small-loop
-        ws[unsafe_offset=u_at + k] = D64_ZERO
-        ws[unsafe_offset=sx_at + k] = D64_ZERO
-    var sr = D64_ZERO
-    var prev_r = D64_ZERO
-    var m = r1 - r0
-    var interior = dadd(D64_ONE, dmul(alpha, alpha))
-    for j in range(r0, r1):  # the group's rows, in order
-        var eta = dadd(mmw_dot(x, j * p, beta, 0, p), off[unsafe_offset=j])
-        var mu = mmw_mean(family, eta)
-        var s = mmw_sqrt(mmw_variance(family, mu))
-        var r = ddiv(dsub(y[unsafe_offset=j], mu), s)
-        for k in range(p):  # small-loop
-            ws[unsafe_offset=cur_at + k] = dmul(s, x[unsafe_offset=j * p + k])
-        var d = D64_ONE
-        if cov == MMW_COV_AR1 and j > r0 and j < r1 - 1:
-            d = interior
-        for k in range(p):  # small-loop(the upper triangle)
-            var ck = dmul(d, ws[unsafe_offset=cur_at + k])
-            for l in range(k, p):  # small-loop
-                ws[unsafe_offset=b_at + k * p + l] = dadd(ws[unsafe_offset=b_at + k * p + l], dmul(ck, ws[unsafe_offset=cur_at + l]))
-            ws[unsafe_offset=u_at + k] = dadd(ws[unsafe_offset=u_at + k], dmul(ck, r))
-        if cov == MMW_COV_EXCHANGEABLE:
-            for k in range(p):  # small-loop
-                ws[unsafe_offset=sx_at + k] = dadd(ws[unsafe_offset=sx_at + k], ws[unsafe_offset=cur_at + k])
-            sr = dadd(sr, r)
-        if cov == MMW_COV_AR1 and j > r0:
-            for k in range(p):  # small-loop
-                for l in range(k, p):  # small-loop
-                    var cross = dadd(dmul(ws[unsafe_offset=prv_at + k], ws[unsafe_offset=cur_at + l]), dmul(ws[unsafe_offset=cur_at + k], ws[unsafe_offset=prv_at + l]))
-                    ws[unsafe_offset=b_at + k * p + l] = dsub(ws[unsafe_offset=b_at + k * p + l], dmul(alpha, cross))
-                var cu = dadd(dmul(ws[unsafe_offset=prv_at + k], r), dmul(ws[unsafe_offset=cur_at + k], prev_r))
-                ws[unsafe_offset=u_at + k] = dsub(ws[unsafe_offset=u_at + k], dmul(alpha, cu))
-        for k in range(p):  # small-loop
-            ws[unsafe_offset=prv_at + k] = ws[unsafe_offset=cur_at + k]
-        prev_r = r
+def gee_sums_width(p: Int, cov: Int, weighted: Bool) -> Int:
+    """Words of a group's sums: E (p x c), then the exchangeable structure's column sums (and the weighed ones)."""
+    var c = p + 1
+    if cov != MMW_COV_EXCHANGEABLE:
+        return p * c
+    return p * c + (2 * c if weighted else c)
+
+
+@always_inline
+def gee_work_width(p: Int) -> Int:
+    """Words of `gee_group_body_w`'s workspace: the sums, the current and the previous scaled row."""
+    return (p + 1) * (p + 3)
+
+
+@always_inline
+def gee_scaled_row_w(family: Int, y: WP, x: WP, off: WP, p: Int, beta: WP, j: Int, dst: WP, to: Int):
+    """Row j's s_j = [x~_j, r~_j] into dst[to], c words."""
+    var mu = mmw_mean(family, dadd(mmw_dot(x, j * p, beta, 0, p), off[unsafe_offset=j]))
+    var s = mmw_sqrt(mmw_variance(family, mu))
+    for k in range(p):  # small-loop(coefficients)
+        dst[unsafe_offset=to + k] = dmul(s, x[unsafe_offset=j * p + k])
+    dst[unsafe_offset=to + p] = ddiv(dsub(y[unsafe_offset=j], mu), s)
+
+
+@always_inline
+def gee_diagonal_w(cov: Int, interior: D64, j: Int, r0: Int, r1: Int) -> D64:
+    """d_j: `interior` = 1 + alpha^2 for a row of an AR(1) group that has one on each side, else 1."""
+    return interior if cov == MMW_COV_AR1 and j > r0 and j < r1 - 1 else D64_ONE
+
+
+@always_inline
+def gee_beside_w(v: D64, alpha: D64, pk: D64, sl: D64, sk: D64, pl: D64) -> D64:
+    """v less AR(1)'s entries beside the diagonal, alpha (p_k s_l + s_k p_l), p the row before (s_l and p_l weighed)."""
+    return dsub(v, dmul(alpha, dadd(dmul(pk, sl), dmul(sk, pl))))
+
+
+@always_inline
+def gee_close_w(cov: Int, alpha: D64, p: Int, m: Int, weighted: Bool, meat: Bool, ws: WP, at: Int, acc: WP, aat: Int):
+    """A group of m rows from its sums at ws[at] (overwritten): B, u and, when `meat`, u u' added into acc[aat]. B is
+    symmetric but for AR(1) with weights: E's upper triangle is read and mirrored, or all of it."""
+    var c = p + 1
+    var whole = weighted and cov == MMW_COV_AR1
+    var sx_at = at + p * c
+    var wx_at = sx_at + c if weighted else sx_at
     if cov == MMW_COV_EXCHANGEABLE:
         var c1 = ddiv(D64_ONE, dsub(D64_ONE, alpha))
-        var c = ddiv(alpha, dadd(dsub(D64_ONE, alpha), dmul(dfrom_int(m), alpha)))
+        var share = ddiv(alpha, dadd(dsub(D64_ONE, alpha), dmul(dfrom_int(m), alpha)))
         for k in range(p):  # small-loop
-            for l in range(k, p):  # small-loop
-                var t = dsub(ws[unsafe_offset=b_at + k * p + l], dmul(c, dmul(ws[unsafe_offset=sx_at + k], ws[unsafe_offset=sx_at + l])))
-                ws[unsafe_offset=b_at + k * p + l] = dmul(c1, t)
-            ws[unsafe_offset=u_at + k] = dmul(c1, dsub(ws[unsafe_offset=u_at + k], dmul(c, dmul(ws[unsafe_offset=sx_at + k], sr))))
+            for l in range(k, c):  # small-loop
+                var t = dsub(ws[unsafe_offset=at + k * c + l],
+                             dmul(share, dmul(ws[unsafe_offset=sx_at + k], ws[unsafe_offset=wx_at + l])))
+                ws[unsafe_offset=at + k * c + l] = dmul(c1, t)
     elif cov == MMW_COV_AR1 and m > 1:
         var c1 = ddiv(D64_ONE, dsub(D64_ONE, dmul(alpha, alpha)))
         for k in range(p):  # small-loop
-            for l in range(k, p):  # small-loop
-                ws[unsafe_offset=b_at + k * p + l] = dmul(c1, ws[unsafe_offset=b_at + k * p + l])
-            ws[unsafe_offset=u_at + k] = dmul(c1, ws[unsafe_offset=u_at + k])
-    for k in range(p):  # small-loop(add, the lower triangle mirrored)
-        for l in range(k, p):  # small-loop
-            var v = ws[unsafe_offset=b_at + k * p + l]
+            for l in range(0 if whole else k, c):  # small-loop
+                ws[unsafe_offset=at + k * c + l] = dmul(c1, ws[unsafe_offset=at + k * c + l])
+    for k in range(p):  # small-loop
+        for l in range(0 if whole else k, p):  # small-loop
+            var v = ws[unsafe_offset=at + k * c + l]
             acc[unsafe_offset=aat + k * p + l] = dadd(acc[unsafe_offset=aat + k * p + l], v)
-            if l != k:
+            if l != k and not whole:
                 acc[unsafe_offset=aat + l * p + k] = dadd(acc[unsafe_offset=aat + l * p + k], v)
-        acc[unsafe_offset=aat + p * p + k] = dadd(acc[unsafe_offset=aat + p * p + k], ws[unsafe_offset=u_at + k])
+        acc[unsafe_offset=aat + p * p + k] = dadd(acc[unsafe_offset=aat + p * p + k], ws[unsafe_offset=at + k * c + p])
     if meat:
         var mat = aat + p * p + p
         for k in range(p):  # small-loop
             for l in range(k, p):  # small-loop
-                var v = dmul(ws[unsafe_offset=u_at + k], ws[unsafe_offset=u_at + l])
+                var v = dmul(ws[unsafe_offset=at + k * c + p], ws[unsafe_offset=at + l * c + p])
                 acc[unsafe_offset=mat + k * p + l] = dadd(acc[unsafe_offset=mat + k * p + l], v)
                 if l != k:
                     acc[unsafe_offset=mat + l * p + k] = dadd(acc[unsafe_offset=mat + l * p + k], v)
+
+
+@always_inline
+def gee_group_body_w(family: Int, cov: Int, alpha: D64, y: WP, x: WP, off: WP, p: Int, r0: Int, r1: Int, beta: WP,
+                     meat: Bool, ws: WP, wat: Int, acc: WP, aat: Int):
+    """One group's B (p x p), u (p) and, when `meat`, u u' added into acc[aat]: B, then u, then u u'. The workspace
+    at ws[wat] is `gee_work_width` words. A fit whose groups are long or many rows a leaf takes the blocks instead
+    (mixedmodels/blocks.mojo THE RULE)."""
+    var c = p + 1
+    var sx_at = wat + p * c
+    var cur_at = sx_at + c
+    var prv_at = cur_at + c
+    for k in range(p * c + c):  # small-loop
+        ws[unsafe_offset=wat + k] = D64_ZERO
+    var interior = dadd(D64_ONE, dmul(alpha, alpha))
+    for j in range(r0, r1):  # the group's rows, in order
+        gee_scaled_row_w(family, y, x, off, p, beta, j, ws, cur_at)
+        var d = gee_diagonal_w(cov, interior, j, r0, r1)
+        var beside = cov == MMW_COV_AR1 and j > r0
+        for k in range(p):  # small-loop(the upper triangle and u)
+            var sk = ws[unsafe_offset=cur_at + k]
+            var ck = dmul(d, sk)
+            for l in range(k, c):  # small-loop
+                var v = dadd(ws[unsafe_offset=wat + k * c + l], dmul(ck, ws[unsafe_offset=cur_at + l]))
+                if beside:
+                    v = gee_beside_w(v, alpha, ws[unsafe_offset=prv_at + k], ws[unsafe_offset=cur_at + l], sk,
+                                     ws[unsafe_offset=prv_at + l])
+                ws[unsafe_offset=wat + k * c + l] = v
+        if cov == MMW_COV_EXCHANGEABLE:
+            for k in range(c):  # small-loop
+                ws[unsafe_offset=sx_at + k] = dadd(ws[unsafe_offset=sx_at + k], ws[unsafe_offset=cur_at + k])
+        if cov == MMW_COV_AR1:
+            for k in range(c):  # small-loop
+                ws[unsafe_offset=prv_at + k] = ws[unsafe_offset=cur_at + k]
+    gee_close_w(cov, alpha, p, r1 - r0, False, meat, ws, wat, acc, aat)
 
 
 # ---------------------------------------------------------------- one leaf, one tree pair
@@ -248,11 +288,11 @@ def gee_resid_leaf_w(leaf: Int, g_count: Int, family: Int, cov: Int, y: WP, x: W
 def gee_full_leaf_w(leaf: Int, g_count: Int, family: Int, cov: Int, alpha: D64, y: WP, x: WP, off: WP, p: Int,
                     starts: SP, beta: WP, meat: Bool, ws: WP, parts: WP, width: Int):
     """Leaf `leaf`'s partial (`width` words at parts[width leaf]): zeroed, then its groups in ascending order; its
-    workspace is ws[leaf (p p + 4 p)]."""
+    workspace is ws[leaf gee_work_width]."""
     var at = leaf * width
     for k in range(width):  # small-loop
         parts[unsafe_offset=at + k] = D64_ZERO
-    var wsize = p * p + 4 * p
+    var wsize = gee_work_width(p)
     var g1 = min((leaf + 1) * MMW_LEAF_GROUPS, g_count)
     for g in range(leaf * MMW_LEAF_GROUPS, g1):  # the leaf's groups, ascending
         gee_group_body_w(family, cov, alpha, y, x, off, p, Int(starts[unsafe_offset=g]), Int(starts[unsafe_offset=g + 1]), beta, meat, ws,

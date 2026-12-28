@@ -84,6 +84,9 @@ from core.member_abi import (
 # lane w19-core: THE STATE WALK read back (`_import`) through the walk's common part
 from core.member_abi import MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE, MEMBER_DTYPE_MASK
 from core.member_walk import walk_take_scalars, walk_take_words
+from core.member_abi import MEMBER_BLOCK_NOTICES, MEMBER_CAN_NOTICES  # audit w1005a: GEE's projection warning
+from core.member_notices import MEMBER_NOTICE_WORDS, member_notice_add
+from core.member_notice_code_gee_projection import MEMBER_NOTICE_GEE_PROJECTION  # a leaf
 from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY  # lane w833
 from core.member_convert import member_convert
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
@@ -246,7 +249,7 @@ comptime _INDEX_SPAN = 16777216
 # MEMBER_CAN_IMPORT (lane w19-core): the BY_INDEX walk read back (`_import`), so a fitted model is pickled, cloned
 # fitted, nested and moved between columns through the core's state blob (the C smoke's restore check skipped all three)
 comptime _CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
-    | MEMBER_IGNORES_Y)
+    | MEMBER_IGNORES_Y | MEMBER_CAN_NOTICES)
 
 
 def _kind_name(kind: Int) -> String:
@@ -282,6 +285,7 @@ struct MixedMemberSlot(Copyable, Movable, Defaultable):
     var rows: List[Int]
     var cols: List[Int]
     var dtypes: List[Int]               # each block's MEMBER_* dtype (MEMBER_F64 but groups_: its labels' own)
+    var notices: List[Float64]          # the last fit's warnings (core/member_notices.mojo); no part of a saved state
 
     def __init__(out self):
         self.fitted = False
@@ -292,6 +296,7 @@ struct MixedMemberSlot(Copyable, Movable, Defaultable):
         self.rows = List[Int]()
         self.cols = List[Int]()
         self.dtypes = List[Int]()
+        self.notices = List[Float64]()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -311,6 +316,7 @@ def _empty_blocks(mut slot: MixedMemberSlot):
     slot.rows = List[Int](length=MM_BLOCKS, fill=0)
     slot.cols = List[Int](length=MM_BLOCKS, fill=0)
     slot.dtypes = List[Int](length=MM_BLOCKS, fill=MEMBER_F64)
+    slot.notices = List[Float64]()
 
 
 def _mint(words: F64P, count: Int, kind: Int) raises -> Int:
@@ -721,7 +727,7 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
     var mu = List[Float64](length=n, fill=0.0)
     var resid = List[Float64](length=n, fill=0.0)
     var scalars = List[Float64](length=3, fill=0.0)
-    var counts = List[Int](length=2, fill=0)
+    var counts = List[Int](length=3, fill=0)
     var addresses = List[Int](length=GA_LEN, fill=0)
     addresses[GA_Y] = Int(_ptr(w, ya))
     addresses[GA_X] = Int(_ptr(w, xa))
@@ -833,6 +839,8 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
         _set(slot, MM_B_VCOMP, vcomp^, 1, components)
     if len(tested) > 0:
         _set(slot, MM_B_SCORE_TEST, tested^, 1, 3)
+    if counts[2] != 0:
+        member_notice_add(slot[].notices, MEMBER_NOTICE_GEE_PROJECTION, Float64(counts[2]))
     var s = List[Float64](length=MM_SCALAR_COUNT, fill=0.0)
     s[MM_S_SCALE] = scalars[0]
     s[MM_S_DEP] = scalars[1]
@@ -888,9 +896,8 @@ def _components(vc: F64P, count: Int, codes: List[Int32], groups: Int, n: Int, z
             made.columns.append(c)
     var q = len(made.columns)
     made.design = List[Float64](length=n * q, fill=0.0)
-    var layout = mm_layout(I32P(unsafe_from_address=Int(codes.unsafe_ptr())), n, groups,
-                           F64P(unsafe_from_address=Int(codes.unsafe_ptr())), False)
     var zp = F64P(unsafe_from_address=z)
+    var layout = mm_layout(I32P(unsafe_from_address=Int(codes.unsafe_ptr())), n, groups, zp, False)  # no times: unread
     for i in range(n if q0 > 0 else 0):  # data movement: one row of exog_re
         for k in range(q0):  # small-loop(the free effects)
             made.design[i * q + k] = zp[unsafe_offset=i * q0 + k]
@@ -1444,6 +1451,10 @@ def _walk(kind: Int) -> List[Int]:
 
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one block; the slot owns the words until this state's next fit, call of the same query, or free."""
+    if call[].block == MEMBER_BLOCK_NOTICES and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        call[].dst = MemberMatrix(Int(slot[].notices.unsafe_ptr()), len(slot[].notices) // MEMBER_NOTICE_WORDS,
+                                  MEMBER_NOTICE_WORDS, MEMBER_F64)
+        return
     _fitted_check(slot)
     var walk = _walk(slot[].kind)
     var block = call[].block

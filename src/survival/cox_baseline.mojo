@@ -42,10 +42,11 @@ from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from cholesky.chol_cell import chol_factor64, chol_solve64, chol_inverse64
-from survival.common import F64P, I32P, WP, mul, logd, tasks_for, sort_ids, segments
+from survival.common import F64P, I32P, mul, logd, tasks_for, sort_ids, segments
 from survival.scan import fixed_column_sums
 from survival.w64 import (
     WP64, IP32, W_ZERO, W_ONE, W_INF, wadd, wsub, wmul, wdiv, wneg, wexp, wlog, wlt, wle, wgt, weq, wint, wp, ip,
+    words_of, ids_of, floats_of, places_of,
 )
 from survival.cox import (
     CoxStep, column_moments, cox_step_from_sums, cox_penalize, narrow_ids, stable_by_code, tri_count, tri_index,
@@ -897,7 +898,7 @@ struct HostBaseline(BaselineColumn, Movable):
         var xw = wp(f.x)
         var mw = wp(f.out_mean)
         var sw = wp(f.out_std)
-        var zw = wp(Int(self.z.unsafe_ptr()))
+        var zw = words_of(self.z)
         var tw = wp(f.t)
         var ew = wp(f.e)
         var nw = wp(f.entry)
@@ -905,7 +906,7 @@ struct HostBaseline(BaselineColumn, Movable):
         var cp = ip(f.codes)
         var columns = 3 * strata + 1
         var first = List[Float64](length=n * columns, fill=0.0)
-        var fw = wp(Int(first.unsafe_ptr()))
+        var fw = words_of(first)
         var units = tasks_for(n, n * (8 * p + columns))
         var chunk = host_predict_chunk(n, units)
 
@@ -916,19 +917,18 @@ struct HostBaseline(BaselineColumn, Movable):
                 cb_start_body(i, tw, nw, has_entry, ew, ww, cp, has_strata, strata, fw)
 
         host_parallelize(rows, units)
-        fixed_column_sums(F64P(unsafe_from_address=Int(first.unsafe_ptr())), n, columns,
-                          F64P(unsafe_from_address=Int(self.start.unsafe_ptr())))
+        fixed_column_sums(floats_of(first), n, columns, floats_of(self.start))
         _ = len(first)
         var weight = List[Float64](length=1, fill=0.0)
-        fixed_column_sums(fp(f.w), n, 1, F64P(unsafe_from_address=Int(weight.unsafe_ptr())))
+        fixed_column_sums(fp(f.w), n, 1, floats_of(weight))
         fp(f.out_scalars)[unsafe_offset=COX_OUT_EVENTS] = weight[0]
         if self.r.knots_given:
             self.knots = cb_model_knots(self.r.model, k, self.r.knots)
         elif self.r.model == COX_BASELINE_SPLINE:
             self._percentiles(Int(self.start[3 * strata]))
         cb_check_knots(self.r.model, k, self.knots)
-        var kw = wp(Int(self.knots.unsafe_ptr()))
-        var dst = wp(Int(self.time.unsafe_ptr()))
+        var kw = words_of(self.knots)
+        var dst = words_of(self.time)
         var model = self.r.model
         var t_units = tasks_for(n, n * (64 + 32 * k))
         var t_chunk = host_predict_chunk(n, t_units)
@@ -948,7 +948,7 @@ struct HostBaseline(BaselineColumn, Movable):
             raise Error("ValueError: CoxPHFitter: a spline or piecewise baseline needs an observed event in every "
                         + "stratum")
         var keys = List[Float64](length=n, fill=0.0)
-        var kw = wp(Int(keys.unsafe_ptr()))
+        var kw = words_of(keys)
         var tw = wp(f.t)
         var ew = wp(f.e)
         var rows = cb_knot_rows(events, n)
@@ -961,9 +961,9 @@ struct HostBaseline(BaselineColumn, Movable):
                 cb_event_key_body(i, tw, ew, every, kw)
 
         host_parallelize(key, units)
-        var ids = narrow_ids(sort_ids(F64P(unsafe_from_address=Int(keys.unsafe_ptr())), n))
+        var ids = narrow_ids(sort_ids(floats_of(keys), n))
         for j in range(k):  # small-loop(the knots)
-            cb_knot_body(j, k, rows, kw, ip(Int(ids.unsafe_ptr())), wp(Int(self.knots.unsafe_ptr())))
+            cb_knot_body(j, k, rows, kw, ids_of(ids), words_of(self.knots))
         _ = len(keys)
         _ = len(ids)
         for j in range(k):  # small-loop(the knots)
@@ -974,9 +974,8 @@ struct HostBaseline(BaselineColumn, Movable):
         var big_p = len(theta)
         var width = 1 + big_p + tri_count(big_p)
         var sums = List[Float64](length=width, fill=0.0)
-        fixed_column_sums(F64P(unsafe_from_address=Int(self.rows.unsafe_ptr())), self.r.fit.n, width,
-                          F64P(unsafe_from_address=Int(sums.unsafe_ptr())))
-        var step = cox_step_from_sums(wp(Int(sums.unsafe_ptr())), big_p)
+        fixed_column_sums(floats_of(self.rows), self.r.fit.n, width, floats_of(sums))
+        var step = cox_step_from_sums(words_of(sums), big_p)
         _ = len(sums)
         return step^
 
@@ -989,13 +988,13 @@ struct HostBaseline(BaselineColumn, Movable):
         var model = self.r.model
         var k = self.r.k
         var has_strata = f.has_strata
-        var zw = wp(Int(self.z.unsafe_ptr()))
-        var tb = wp(Int(self.time.unsafe_ptr()))
+        var zw = words_of(self.z)
+        var tb = words_of(self.time)
         var cp = ip(f.codes)
         var ew = wp(f.e)
         var ww = wp(f.w)
-        var bw = wp(Int(theta.unsafe_ptr()))
-        var dst = wp(Int(self.rows.unsafe_ptr()))
+        var bw = words_of(theta)
+        var dst = words_of(self.rows)
         var units = tasks_for(n, n * (4 * width + 96))
         var chunk = host_predict_chunk(n, units)
 
@@ -1014,8 +1013,8 @@ struct HostBaseline(BaselineColumn, Movable):
         var big_p = len(theta)
         var width = self.width
         var scores = List[Float64](length=n * big_p, fill=0.0)
-        var rw = wp(Int(self.rows.unsafe_ptr()))
-        var sw = wp(Int(scores.unsafe_ptr()))
+        var rw = words_of(self.rows)
+        var sw = words_of(scores)
         var units = tasks_for(n, n * big_p)
         var chunk = host_predict_chunk(n, units)
 
@@ -1033,25 +1032,25 @@ struct HostBaseline(BaselineColumn, Movable):
         var p = f.p
         var strata = self.r.strata()
         var places = cb_stratum_places(self.start, strata)
-        var bp = ip(Int(places.unsafe_ptr()))
+        var bp = ids_of(places)
         var codes = I32P(unsafe_from_address=f.codes)
-        var zw = wp(Int(self.z.unsafe_ptr()))
+        var zw = words_of(self.z)
         var units = tasks_for(p, p * n * 16)
         var medians = List[Float64](length=p * strata, fill=0.0)
-        var mw = wp(Int(medians.unsafe_ptr()))
+        var mw = words_of(medians)
 
         def column(unit: Int) {imm p, imm units, imm n, imm strata, imm bp, imm codes, imm zw, imm mw}:
             var keys = List[Float64](length=n, fill=0.0)
-            var kw = wp(Int(keys.unsafe_ptr()))
+            var kw = words_of(keys)
             var chunk = host_predict_chunk(p, units)
             for j in range(unit * chunk, min((unit + 1) * chunk, p)):  # this task's covariates
                 for i in range(n):  # the column's rows
                     cb_column_body(i, zw, p, j, kw)
-                var order = sort_ids(F64P(unsafe_from_address=Int(kw)), n)
+                var order = sort_ids(floats_of(keys), n)
                 if strata > 1:
                     order = stable_by_code(order, codes, strata)
                 var ids = narrow_ids(order)
-                var idp = ip(Int(ids.unsafe_ptr()))
+                var idp = ids_of(ids)
                 for s in range(strata):  # small-loop(the strata)
                     cb_median_body(s, bp, kw, idp, mw.unsafe_offset(j * strata))
                 _ = len(ids)
@@ -1074,8 +1073,8 @@ struct HostBaseline(BaselineColumn, Movable):
             var ids = sort_ids(fp(f.t), n)
             var starts = segments(fp(f.t), ids)
             count = len(starts) - 1
-            var idp = WP(unsafe_from_address=Int(ids.unsafe_ptr()))
-            var stp = WP(unsafe_from_address=Int(starts.unsafe_ptr()))
+            var idp = places_of(ids)
+            var stp = places_of(starts)
             var t = fp(f.t)
             var u_units = tasks_for(count, count)
             var u_chunk = host_predict_chunk(count, u_units)
@@ -1092,13 +1091,13 @@ struct HostBaseline(BaselineColumn, Movable):
         var model = self.r.model
         var k = self.r.k
         var tw = wp(f.out_times)
-        var kw = wp(Int(self.knots.unsafe_ptr()))
-        var bw = wp(Int(theta.unsafe_ptr()))
+        var kw = words_of(self.knots)
+        var bw = words_of(theta)
         var hw = wp(f.out_hazard)
         var cw = wp(f.out_cumulative)
         var sw = wp(f.out_survival)
         var shifts = self._median_shifts(theta)
-        var mw = wp(Int(shifts.unsafe_ptr()))
+        var mw = words_of(shifts)
         var units = tasks_for(cells, cells * (96 + 32 * k))
         var chunk = host_predict_chunk(cells, units)
 
@@ -1119,9 +1118,9 @@ struct HostBaseline(BaselineColumn, Movable):
         var n = f.n
         var p = f.p
         var eta = List[Float64](length=n, fill=0.0)
-        var zw = wp(Int(self.z.unsafe_ptr()))
-        var bw = wp(Int(theta.unsafe_ptr()))
-        var dst = wp(Int(eta.unsafe_ptr()))
+        var zw = words_of(self.z)
+        var bw = words_of(theta)
+        var dst = words_of(eta)
         var units = tasks_for(n, n * p)
         var chunk = host_predict_chunk(n, units)
 
@@ -1131,14 +1130,14 @@ struct HostBaseline(BaselineColumn, Movable):
 
         host_parallelize(body, units)
         _ = len(theta)
-        var risk = F64P(unsafe_from_address=Int(eta.unsafe_ptr()))
+        var risk = floats_of(eta)
         if self.r.strata() < 2:
             var c = pair_counts(fp(f.t), fp(f.e), risk, risk, False, n, 0.0).cindex()
             _ = len(eta)
             return c
         # the rows by stratum: the codes as float64 keys, sorted, then each stratum's rows side by side
         var keys = List[Float64](length=n, fill=0.0)
-        var kp = F64P(unsafe_from_address=Int(keys.unsafe_ptr()))
+        var kp = floats_of(keys)
         var cp = ip(f.codes)
         var k_units = tasks_for(n, n)
         var k_chunk = host_predict_chunk(n, k_units)
@@ -1151,8 +1150,8 @@ struct HostBaseline(BaselineColumn, Movable):
         var ids = sort_ids(kp, n)
         var bounds = segments(kp, ids)
         var by_stratum = List[Float64](length=3 * n, fill=0.0)
-        var sp = F64P(unsafe_from_address=Int(by_stratum.unsafe_ptr()))
-        var idp = WP(unsafe_from_address=Int(ids.unsafe_ptr()))
+        var sp = floats_of(by_stratum)
+        var idp = places_of(ids)
         var t = fp(f.t)
         var e = fp(f.e)
 
@@ -1193,8 +1192,8 @@ def cox_baseline_curve_host(r: CoxCurveRequest):
     var knots = cb_model_knots(r.model, r.k, r.knots)
     var cells = r.nt * r.strata
     var levels = List[Float64](length=max(cells, 1), fill=0.0)
-    var lw = wp(Int(levels.unsafe_ptr()))
-    var kw = wp(Int(knots.unsafe_ptr()))
+    var lw = words_of(levels)
+    var kw = words_of(knots)
     var tw = wp(r.times)
     var bw = wp(r.params)
     var p = r.p
