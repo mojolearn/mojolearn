@@ -744,6 +744,6 @@ struct OperationTable(Defaultable, Movable):
 comptime OPERATION_TABLE = SharedSlot[OperationTable, "MojolearnOperationCodesV14"]
 
 
-def operation_table() raises -> UnsafePointer[OperationTable, MutAnyOrigin]:
+def operation_table() raises -> Pointer[OperationTable, MutAnyOrigin]:
     """The process-wide table, filled at first use."""
     return OPERATION_TABLE.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()

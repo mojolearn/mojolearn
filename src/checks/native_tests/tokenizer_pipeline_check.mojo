@@ -149,7 +149,7 @@ def test_composed_files() raises:
     var root = json_parse(doc, read_fixture_bytes(fixture_path(String(STEP_FAMILY), String("expected.json"))))
     var steps = json_member(doc, root, "steps")
     require(steps >= 0 and doc.kind[steps] == JSON_OBJECT and json_count(doc, steps) > 0, "expected.json has no steps")
-    var doc_at = UnsafePointer(to=doc)
+    var doc_at = Pointer(to=doc)
 
     def _one(k: Int) raises {imm doc_at, imm steps}:
         _check_composed(doc_at[].names[steps][k], doc_at[], json_item(doc_at[], steps, k))

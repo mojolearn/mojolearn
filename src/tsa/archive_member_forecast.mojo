@@ -264,9 +264,9 @@ def archive_save_holtwinters(plan: MemberPlan, record: MemberSchemaRecord,
     var period = Int(archive_f64_at(scalars, 3, est))
     var cl = (n - period) * batch
     # the schema's codes (core/schema/forecast_x.json): seasonal 0 additive / 1 multiplicative; initialization_method
-    # 1 estimated / 0 heuristic (a C caller's int code saved by this name; a str is saved as given, as Python saves it)
+    # 1 estimated / 0 cuml (a C caller's int code saved by this name; a str is saved as given, as Python saves it)
     var seasonal_codes: List[String] = ["additive", "multiplicative"]
-    var init_codes: List[String] = ["heuristic", "estimated"]
+    var init_codes: List[String] = ["cuml", "estimated"]
     var admitted = List[NativeArchiveMember]()  # name order
     admitted.append(archive_view_member(String("alpha"), archive_block(plan, state, _HW_ALPHA, est), [batch]))
     admitted.append(archive_view_member(String("beta"), archive_block(plan, state, _HW_BETA, est), [batch]))

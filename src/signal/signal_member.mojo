@@ -264,12 +264,12 @@ comptime _Slot = MutPointer[SignalMemberSlot, MutUntrackedOrigin]
 def _mint(words: _Words, count: Int) raises -> Int:
     var kind = Int(words[unsafe_offset=0])
     if kind == SIGNAL_KIND_PELT and count != _PELT_WORDS:
-        raise Error("member ABI: a Pelt member takes four parameter words (kind 0, model code, min_size, jump)")
+        raise Error("mojolearn: internal error (please report it): a Pelt member takes four parameter words (kind 0, model code, min_size, jump)")
     if kind == SIGNAL_KIND_WAVELET_PACKET and count != _WP_WORDS:
-        raise Error("member ABI: a WaveletPacket member takes five parameter words (kind 1, wavelet order, mode code,"
+        raise Error("mojolearn: internal error (please report it): a WaveletPacket member takes five parameter words (kind 1, wavelet order, mode code,"
             + " maxlevel (-1 None), axis)")
     if kind != SIGNAL_KIND_PELT and kind != SIGNAL_KIND_WAVELET_PACKET:
-        raise Error("member ABI: signal member kind " + String(kind) + " is not published (0 Pelt, 1 WaveletPacket)")
+        raise Error("mojolearn: internal error (please report it): signal member kind " + String(kind) + " is not published (0 Pelt, 1 WaveletPacket)")
     # the state is built here, outside the store's lock (a default state is clear), then minted
     var state = SignalMemberSlot()
     state.kind = kind
@@ -364,8 +364,8 @@ def _pelt_fit(slot: _Slot, call: _Call) raises:
     elif dtype == MEMBER_F32 or dtype == MEMBER_I32:
         item = 4
     if item == 0 or (n * d > 0 and call[].x.data == 0):
-        raise Error("TypeError: a Pelt member reads the signal as float64, float32, int32 or int64 words, n_samples x "
-            + "n_features, row- or column-major (the door's float64 admission)")
+        raise Error("TypeError: Pelt reads the signal as a float64, float32, int32 or int64 array of shape (n_samples, "
+            + "n_features)")
     slot[].fitted = False
     slot[].breakpoints = List[Int64]()
     slot[].samples = List[Float64](unsafe_uninit_length=max(n * d, 1))
@@ -422,7 +422,7 @@ def _pelt_export(slot: _Slot, call: _Call, block: Int) raises:
         var count = Int(slot[].breakpoints[0])
         call[].dst = MemberMatrix(Int(slot[].breakpoints.unsafe_ptr()) + 8, 1, count, MEMBER_I64)
     else:
-        raise Error("member ABI: a Pelt member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a Pelt member has no fitted block " + String(block))
 
 
 def _pelt_import(slot: _Slot, call: _Call) raises:
@@ -430,7 +430,7 @@ def _pelt_import(slot: _Slot, call: _Call) raises:
     if call[].block == SIGNAL_BLOCK_SAMPLES:
         slot[].fitted = False
         if not call[].x.dense_host(MEMBER_F64):
-            raise Error("member ABI: the Pelt samples block is dense host float64")
+            raise Error("mojolearn: internal error (please report it): the Pelt samples block is dense host float64")
         var count = call[].x.rows * call[].x.cols
         slot[].samples = List[Float64](unsafe_uninit_length=count)
         unsafe_memcpy(dest=slot[].samples.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=count)
@@ -442,7 +442,7 @@ def _pelt_import(slot: _Slot, call: _Call) raises:
         # The RESTORE walk imports this block LAST, so it arrives WITH MEMBER_IMPORT_DONE (capi/mojolearn_core.h "the
         # last with MOJOLEARN_IMPORT_DONE"; care-signal: the branch required DONE clear and dropped the block)
         if not call[].x.dense_host(MEMBER_I64):
-            raise Error("member ABI: the Pelt breakpoints block is dense host int64")
+            raise Error("mojolearn: internal error (please report it): the Pelt breakpoints block is dense host int64")
         var points = call[].x.rows * call[].x.cols
         var kept = List[Int64]()
         if points > 0:
@@ -450,10 +450,10 @@ def _pelt_import(slot: _Slot, call: _Call) raises:
             unsafe_memcpy(dest=kept.unsafe_ptr().unsafe_offset(1), src=_I64P(unsafe_from_address=call[].x.data), count=points)
         slot[].breakpoints = kept^
     elif (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a Pelt member has no fitted block " + String(call[].block))
+        raise Error("mojolearn: internal error (please report it): a Pelt member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) != 0:
         if slot[].n <= 0 or len(slot[].samples) != slot[].n * slot[].d:
-            raise Error("member ABI: a fitted Pelt state needs its samples block")
+            raise Error("mojolearn: internal error (please report it): a fitted Pelt state needs its samples block")
         slot[].fitted = True
 
 
@@ -526,24 +526,24 @@ def _wp_import(slot: _Slot, call: _Call) raises:
     if block == SIGNAL_BLOCK_SAMPLES:
         slot[].clear()
         if call[].x.rows < 1 or call[].x.cols < 1:
-            raise Error("member ABI: the WaveletPacket state's data block is rows x cols")
+            raise Error("mojolearn: internal error (please report it): the WaveletPacket state's data block is rows x cols")
         slot[].data = walk_take_f32(call[].x, _WP, "data", call[].x.rows * call[].x.cols)
         slot[].data_rows = call[].x.rows
         slot[].data_cols = call[].x.cols
     elif slot[].data_rows < 1:
-        raise Error("member ABI: the WaveletPacket state imports its data block first")
+        raise Error("mojolearn: internal error (please report it): the WaveletPacket state imports its data block first")
     elif block == MEMBER_BLOCK_SCALARS:
         slot[].scalars = walk_take_f64(call[].x, _WP, "scalars")  # [maxlevel] (older walks) or the 3 layout words
     elif block == WP_BLOCK_COEFFS:
         slot[].coeffs = walk_take_f32(call[].x, _WP, "coefficients")
     else:
-        raise Error("member ABI: a WaveletPacket member imports no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a WaveletPacket member imports no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var words = len(slot[].scalars)
     var maxlevel = Int(slot[].scalars[0]) if words == 1 or words == 3 else -1
     if maxlevel < 0:
-        raise Error("member ABI: a loaded WaveletPacket state needs its scalars block [maxlevel] or [maxlevel, axis, "
+        raise Error("mojolearn: internal error (please report it): a loaded WaveletPacket state needs its scalars block [maxlevel] or [maxlevel, axis, "
             + "wavelet order]")
     var saved_axis = Int(slot[].scalars[1]) if words == 3 else -1
     var saved_order = Int(slot[].scalars[2]) if words == 3 else slot[].order
@@ -562,7 +562,7 @@ def _wp_import(slot: _Slot, call: _Call) raises:
         raise Error("ValueError: WaveletPacket: the fitted tree was laid out for another axis, wavelet or maxlevel than "
             + "these parameters; a changed axis, wavelet or maxlevel needs a new fit")
     if len(slot[].coeffs) != total:
-        raise Error("member ABI: a loaded WaveletPacket state's coefficients block holds " + String(len(slot[].coeffs))
+        raise Error("mojolearn: internal error (please report it): a loaded WaveletPacket state's coefficients block holds " + String(len(slot[].coeffs))
             + " words; its tree has " + String(total))
     slot[].fitted = True
 
@@ -606,8 +606,8 @@ def _wp_fit(slot: _Slot, call: _Call) raises:
 
 
 def _wp_unfitted() raises:
-    raise Error("NotFittedError: this WaveletPacket has no data yet: call fit(data) first (the C form gives the "
-        + "constructor's data to fit)")
+    raise Error("NotFittedError: this WaveletPacket has no data yet: call fit(data) "
+        + "first")
 
 
 def _wp_get_level(slot: _Slot, call: _Call) raises:
@@ -891,7 +891,7 @@ def _wp_export(slot: _Slot, call: _Call, block: Int) raises:
         # outer x n_L x inner words); maxlevel 0 has none (1 x 0). A view: no copy, nothing on fit or the queries
         call[].dst = MemberMatrix(Int(slot[].coeffs.unsafe_ptr()), 1, len(slot[].coeffs), MEMBER_F32)
     else:
-        raise Error("member ABI: a WaveletPacket member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a WaveletPacket member has no fitted block " + String(block))
 
 
 # ---------------------------------------------------------------- the entry
@@ -908,7 +908,7 @@ def _export(slot: _Slot, call: _Call) raises:
     var count = 2 if slot[].kind == SIGNAL_KIND_PELT else 3
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
-            raise Error("member ABI: a signal member has " + String(count) + " fitted blocks")
+            raise Error("mojolearn: internal error (please report it): a signal member has " + String(count) + " fitted blocks")
         if block == 0:
             block = SIGNAL_BLOCK_SAMPLES
         elif block == 2:
@@ -948,7 +948,7 @@ def _signal_member(operation: Int, address: Int) raises -> Int:
         return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y
     if operation == MEMBER_OP_NEW:
         if call[].params == 0 or call[].param_count < 1:
-            raise Error("member ABI: a signal member takes its parameter words (word 0 the kind: 0 Pelt, 1 "
+            raise Error("mojolearn: internal error (please report it): a signal member takes its parameter words (word 0 the kind: 0 Pelt, 1 "
                 + "WaveletPacket)")
         call[].state = _mint(_Words(unsafe_from_address=call[].params), call[].param_count)
         return 0

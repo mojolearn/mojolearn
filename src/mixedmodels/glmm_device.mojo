@@ -242,7 +242,7 @@ def glmm_fit_device(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: I
             _ = glm_start^
         else:
             var glm = gee_fit_device(y, x, mm_ptr(zero_off), False, mm_ptr(zero_off), False, n, p, layout, family,
-                                     MM_COV_INDEPENDENCE, False, 25, 1.0e-8, beta0, p, 1.0)
+                                     MM_COV_INDEPENDENCE, False, 25, 1.0e-8, beta0, p, 1.0, True, 1, 0)
             glm_params = glm.params.copy()
     except:
         raise Error(glmm_start_text())

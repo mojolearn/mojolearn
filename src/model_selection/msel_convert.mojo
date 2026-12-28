@@ -146,11 +146,11 @@ def msel_load_i64(src: MutPointer[UInt8, MutAnyOrigin], code: Int, e: Int) -> In
     """Element `e` of an integer buffer of dtype `code`, widened to int64
     (sign extension for int32, zero extension for uint32 and uint8)."""
     if code == MSEL_I64:
-        return src.bitcast[Int64]().unsafe_load(e)
+        return src.unsafe_bitcast[Int64]().unsafe_load(e)
     if code == MSEL_I32:
-        return Int64(src.bitcast[Int32]().unsafe_load(e))
+        return Int64(src.unsafe_bitcast[Int32]().unsafe_load(e))
     if code == MSEL_U32:
-        return Int64(src.bitcast[UInt32]().unsafe_load(e))
+        return Int64(src.unsafe_bitcast[UInt32]().unsafe_load(e))
     return Int64(src.unsafe_load(e))
 
 

@@ -406,7 +406,7 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "min": {"value": 1.0, "inclusive": true, "text": "member ABI: an MLP member's batch_size or n_iter_no_change word is out of range"},
+          "min": {"value": 1.0, "inclusive": true, "text": "ValueError: The 'n_iter_no_change' parameter of {estimator} must be an int in the range [1, inf). Got {repr} instead."},
           "stage": "fit_xy",
           "value": "int",
           "doc": "Epochs without `tol` improvement before stopping."
@@ -880,7 +880,7 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "min": {"value": 1.0, "inclusive": true, "text": "member ABI: an MLP member's batch_size or n_iter_no_change word is out of range"},
+          "min": {"value": 1.0, "inclusive": true, "text": "ValueError: The 'n_iter_no_change' parameter of {estimator} must be an int in the range [1, inf). Got {repr} instead."},
           "stage": "fit_xy",
           "value": "int",
           "doc": "Epochs without `tol` improvement before stopping."

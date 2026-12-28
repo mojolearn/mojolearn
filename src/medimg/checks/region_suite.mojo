@@ -60,7 +60,7 @@ def _run(op: Int, x: List[Float32], n_out: Int, ints: List[Int], floats: List[Fl
 
 
 def _labels_of(raw: List[UInt8], n: Int) -> List[Int]:
-    var p = raw.unsafe_ptr().bitcast[Int64]()
+    var p = raw.unsafe_ptr().unsafe_bitcast[Int64]()
     var y_out = List[Int]()
     for i in range(n):
         y_out.append(Int(p[i]))

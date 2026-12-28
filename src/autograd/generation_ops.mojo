@@ -139,11 +139,11 @@ def _gen_stage_kernel(keys: FP, ids: FP, k: Int32, j: Int32, n: Int32):
         sampling_stage_unit(t, keys, ids, Int(k), Int(j))
 
 
-def _gen_tile_kernel(logits: FP, ids: FP, work: FP, b: Int32, v: Int32, l: Int32, lp: Int32, keep: Int32,
+def _gen_tile_kernel(logits: FP, ids: FP, work: FP, b: Int32, v: Int32, l: Int32, lp: Int32, top: Int32,
                      temperature: Float32, n: Int32):
     var t = _unit()
     if t < Int(n):
-        sampling_tile_unit(t, logits, ids, work, Int(b), Int(v), Int(l), Int(lp), Int(keep), temperature)
+        sampling_tile_unit(t, logits, ids, work, Int(b), Int(v), Int(l), Int(lp), Int(top), temperature)
 
 
 def _gen_scan_kernel(work: FP, b: Int32, v: Int32, k: Int32, n: Int32):
@@ -164,10 +164,10 @@ def _gen_greedy_level_kernel(work: FP, b: Int32, v: Int32, k: Int32, n: Int32):
         greedy_level_unit(t, work, Int(b), Int(v), Int(k))
 
 
-def _gen_find_kernel(work: FP, b: Int32, v: Int32, keep: Int32, which: Int32, n: Int32):
+def _gen_find_kernel(work: FP, b: Int32, v: Int32, which: Int32, n: Int32):
     var t = _unit()
     if t < Int(n):
-        sampling_find_unit(t, work, Int(b), Int(v), Int(keep), Int(which))
+        sampling_find_unit(t, work, Int(b), Int(v), Int(which))
 
 
 def _gen_lane_kernel(logits: FP, work: FP, b: Int32, v: Int32, l: Int32, n: Int32):
@@ -184,19 +184,19 @@ def _lm_publish_kernel(rows: FP, ids: FP, work: FP, b: Int32, v: Int32, pad: Int
 
 # ---------------------------------------------------------------- one thread a row: the tree's root (SAMPLE_FAN children)
 
-def _gen_total_kernel(work: FP, b: Int32, v: Int32, keep: Int32, top_p: Float32):
+def _gen_total_kernel(work: FP, b: Int32, v: Int32, top_p: Float32):
     var r = _unit()
     if r < Int(b):
-        sampling_total_unit(r, work, Int(b), Int(v), Int(keep), top_p)
+        sampling_total_unit(r, work, Int(b), Int(v), top_p)
 
 
-def _gen_count_kernel(work: FP, rows: FP, b: Int32, v: Int32, keep: Int32, seed: UInt64):
+def _gen_count_kernel(work: FP, rows: FP, b: Int32, v: Int32, seed: UInt64):
     # Row r: the root of the count search's minimum, then count and the draw's target at (seed, row, position)
     # (the position from the rows state: no host read).
     var r = _unit()
     if r < Int(b):
         var position = Int(_w(rows, 3 * Int(b) + 2))
-        sampling_count_finish(r, work, Int(b), Int(v), Int(keep), seed, r, position)
+        sampling_count_finish(r, work, Int(b), Int(v), seed, r, position)
 
 
 def _gen_pick_kernel(work: FP, ids: FP, b: Int32, v: Int32, lp: Int32):
@@ -318,7 +318,7 @@ def lm_pick_run(
         var temperature = fs[0]
         var top_p = fs[1]
         var top_k = ints[4]
-        var keep = v if top_k == 0 else top_k
+        var top = v if top_k == 0 else top_k
         var seed = (UInt64(ints[6]) << 32) | UInt64(ints[5])
         var lp = sampling_sort_length(v)
         var words = b * lp
@@ -336,7 +336,7 @@ def lm_pick_run(
                 j //= 2
             k *= 2
         ctx.enqueue_function[_gen_tile_kernel](
-            logits, order, work, Int32(b), Int32(v), Int32(l), Int32(lp), Int32(keep), temperature, Int32(tiles),
+            logits, order, work, Int32(b), Int32(v), Int32(l), Int32(lp), Int32(top), temperature, Int32(tiles),
             grid_dim=(tile_grid, 1, 1), block_dim=(_TPB, 1, 1))
         for level in range(1, levels):  # driver-loop: over the tree's levels below the root
             var nodes = b * tree_size(nt, level)
@@ -344,9 +344,9 @@ def lm_pick_run(
                 work, Int32(b), Int32(v), Int32(level), Int32(nodes),
                 grid_dim=((nodes + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
         ctx.enqueue_function[_gen_total_kernel](
-            work, Int32(b), Int32(v), Int32(keep), top_p, grid_dim=(row_grid, 1, 1), block_dim=(_TPB, 1, 1))
+            work, Int32(b), Int32(v), top_p, grid_dim=(row_grid, 1, 1), block_dim=(_TPB, 1, 1))
         ctx.enqueue_function[_gen_find_kernel](
-            work, Int32(b), Int32(v), Int32(keep), Int32(SAMPLE_FIND_COUNT), Int32(tiles),
+            work, Int32(b), Int32(v), Int32(SAMPLE_FIND_COUNT), Int32(tiles),
             grid_dim=(tile_grid, 1, 1), block_dim=(_TPB, 1, 1))
         for level in range(1, levels):  # driver-loop: over the tree's levels below the root
             var nodes = b * tree_size(nt, level)
@@ -354,9 +354,9 @@ def lm_pick_run(
                 work, Int32(b), Int32(v), Int32(level), Int32(nodes),
                 grid_dim=((nodes + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
         ctx.enqueue_function[_gen_count_kernel](
-            work, rows, Int32(b), Int32(v), Int32(keep), seed, grid_dim=(row_grid, 1, 1), block_dim=(_TPB, 1, 1))
+            work, rows, Int32(b), Int32(v), seed, grid_dim=(row_grid, 1, 1), block_dim=(_TPB, 1, 1))
         ctx.enqueue_function[_gen_find_kernel](
-            work, Int32(b), Int32(v), Int32(keep), Int32(SAMPLE_FIND_DRAW), Int32(tiles),
+            work, Int32(b), Int32(v), Int32(SAMPLE_FIND_DRAW), Int32(tiles),
             grid_dim=(tile_grid, 1, 1), block_dim=(_TPB, 1, 1))
         for level in range(1, levels):  # driver-loop: over the tree's levels below the root
             var nodes = b * tree_size(nt, level)

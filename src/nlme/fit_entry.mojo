@@ -290,7 +290,7 @@ def nlme_record_table(x_data: Int, rows: Int, cols: Int, x_stride: Int, x_offset
         var count = r * c
         var slots = member_words_f32_slots(count)
         if at + slots > param_count:
-            raise Error("member ABI: NonlinearMixedEffects' option words end inside the keyword array "
+            raise Error("mojolearn: internal error (please report it): NonlinearMixedEffects' option words end inside the keyword array "
                         + _keyword_name(j))
         var address = params + 8 * at
         at += slots

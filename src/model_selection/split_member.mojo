@@ -378,7 +378,7 @@ def split_spec_of_words(words: List[Float64], route: MselSplitRoute) raises -> M
     from the same values. A random_state=None seed is left (0, ok): the caller draws (`split_seed_fresh`). Refuses a
     kind that is no splitter. Once per construction (NEW) and once per meta admission (`split_spec_of_handle`)."""
     if len(words) < SPLIT_WORDS:
-        raise Error("member ABI: a SPLIT member takes " + String(SPLIT_WORDS) + " words, got " + String(len(words)))
+        raise Error("mojolearn: internal error (please report it): a SPLIT member takes " + String(SPLIT_WORDS) + " words, got " + String(len(words)))
     var kind = Int(words[SPLIT_W_KIND])
     if not split_is_splitter(kind):
         raise Error("TypeError: mojolearn core C API: a " + split_kind_name(kind) + " is not a splitter")
@@ -395,7 +395,7 @@ def split_spec_of_words(words: List[Float64], route: MselSplitRoute) raises -> M
     elif kind == MSEL_SPEC_PREDEFINED:
         var count = Int(words[SPLIT_W_FOLDS])
         if count < 0 or SPLIT_WORDS + count > len(words):
-            raise Error("member ABI: a PredefinedSplit's test_fold words are short")
+            raise Error("mojolearn: internal error (please report it): a PredefinedSplit's test_fold words are short")
         var coded = _value_codes(Int(words.unsafe_ptr()) + 8 * SPLIT_WORDS, count, "test_fold")
         _ = len(words)  # read through its address above
         s.folds = coded.codes.copy()
@@ -425,7 +425,7 @@ def split_spec_of_words(words: List[Float64], route: MselSplitRoute) raises -> M
         # PredefinedSplit's test_fold (count, then the words), read by THE ONE READER (MODEL: the PREDEFINED branch)
         var count = Int(words[SPLIT_W_FOLDS])
         if count < 0 or SPLIT_WORDS + count > len(words):
-            raise Error("member ABI: an _IterableCV's folds words are short")
+            raise Error("mojolearn: internal error (please report it): an _IterableCV's folds words are short")
         var listed = msel_listed_sides_of_words(Int(words.unsafe_ptr()) + 8 * SPLIT_WORDS, count)
         _ = len(words)  # read through its address above
         swap(s.listed_train, listed.train)
@@ -832,10 +832,10 @@ def _groups(call: _CallPtr, mut classes_text: String) raises -> MselGroupCodes:
     var count = Int(w[unsafe_offset=1])
     if count < 0:
         if 2 - count > call[].param_count:
-            raise Error("member ABI: a SPLIT call's text groups words are short")
+            raise Error("mojolearn: internal error (please report it): a SPLIT call's text groups words are short")
         return _text_groups(call[].params + 16, -count, classes_text)
     if 2 + count > call[].param_count:
-        raise Error("member ABI: a SPLIT call's groups words are short")
+        raise Error("mojolearn: internal error (please report it): a SPLIT call's groups words are short")
     return _value_codes(call[].params + 16, count, "groups")
 
 
@@ -1199,7 +1199,7 @@ def _lpo_window(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error(_X_MISSING)
     var n = call[].x.rows
     if call[].params == 0 or call[].param_count < 2:
-        raise Error("member ABI: LeavePOut.split_window reads start and count (two call words)")
+        raise Error("mojolearn: internal error (please report it): LeavePOut.split_window reads start and count (two call words)")
     var given = _F64P(unsafe_from_address=call[].params)
     var start = Int(given[unsafe_offset=0])
     var count = Int(given[unsafe_offset=1])
@@ -1394,7 +1394,7 @@ def _grid_iter(slot: _SlotPtr, call: _CallPtr) raises:
     var query = call[].block if (call[].flags & MEMBER_FAMILY_QUERY) != 0 else -1
     if slot[].kind == SPLIT_KIND_GRID and query == 0:
         if call[].params == 0 or call[].param_count < 1:
-            raise Error("member ABI: ParameterGrid.__getitem__ needs its ind word")
+            raise Error("mojolearn: internal error (please report it): ParameterGrid.__getitem__ needs its ind word")
         slot[].dicts = List[Int64]()
         slot[].choices = List[Int64]()
         split_grid_candidate(layout, Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0]), slot[].dicts, slot[].choices)
@@ -1436,7 +1436,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= SPLIT_BLOCK_COUNT:
-            raise Error("member ABI: a SPLIT member has " + String(SPLIT_BLOCK_COUNT) + " blocks")
+            raise Error("mojolearn: internal error (please report it): a SPLIT member has " + String(SPLIT_BLOCK_COUNT) + " blocks")
         block = MEMBER_BLOCK_NOTICES if block == SPLIT_BLOCK_COUNT - 1 else MEMBER_BLOCK_FAMILY + block
     if block == SPLIT_BLOCK_TRAIN:
         call[].dst = MemberMatrix(Int(slot[].train.unsafe_ptr()), 1, len(slot[].train), MEMBER_I64)
@@ -1458,7 +1458,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].notices.unsafe_ptr()), len(slot[].notices) // MEMBER_NOTICE_WORDS,
                                   MEMBER_NOTICE_WORDS, MEMBER_F64)
     else:
-        raise Error("member ABI: a SPLIT member has no block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a SPLIT member has no block " + String(block))
     call[].block = block
     call[].out_cols = SPLIT_BLOCK_COUNT
 
@@ -1469,14 +1469,14 @@ def _split_member(operation: Int, address: Int) raises -> Int:
         return _CAPABILITIES
     if operation == MEMBER_OP_NEW:
         if call[].param_count < SPLIT_WORDS or not call[].params:
-            raise Error("member ABI: a SPLIT member takes at least " + String(SPLIT_WORDS) + " words")
+            raise Error("mojolearn: internal error (please report it): a SPLIT member takes at least " + String(SPLIT_WORDS) + " words")
         var given = _F64P(unsafe_from_address=call[].params)
         var words = List[Float64](length=call[].param_count, fill=0.0)
         for i in range(call[].param_count):  # small-loop(the NEW words: 18 and a PredefinedSplit's folds)
             words[i] = given[unsafe_offset=i]
         var kind = Int(words[SPLIT_W_KIND])
         if not _known_kind(kind):
-            raise Error("member ABI: unknown SPLIT member kind " + String(kind))
+            raise Error("mojolearn: internal error (please report it): unknown SPLIT member kind " + String(kind))
         var spec = MselSplitSpec()
         if split_is_splitter(kind):
             spec = split_spec_of_words(words, meta_route_entries().split)

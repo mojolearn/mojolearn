@@ -153,9 +153,9 @@ def _encode(store: NativeDescriptorCall, address: Int, item: Int, mut taken: Lis
     var classes = List[Int64](length=max(k, 0), fill=Int64(0))
     for c in range(k):  # driver-loop: the k class words back once
         if item == 4:
-            classes[c] = Int64(words.unsafe_ptr().bitcast[Int32]()[c])
+            classes[c] = Int64(words.unsafe_ptr().unsafe_bitcast[Int32]()[unsafe_offset=c])
         else:
-            classes[c] = words.unsafe_ptr().bitcast[Int64]()[c]
+            classes[c] = words.unsafe_ptr().unsafe_bitcast[Int64]()[unsafe_offset=c]
     _ = words^
     return (codes, k, classes^)
 

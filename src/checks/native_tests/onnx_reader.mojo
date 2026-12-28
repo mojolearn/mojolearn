@@ -110,7 +110,7 @@ def _fnv(address: Int, count: Int) -> UInt64:
     var h = _FNV_OFFSET
     if count == 0 or address == 0:
         return h
-    var p = UnsafePointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
+    var p = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
     for i in range(count):  # small-loop(one tensor's bytes, a few kilobytes)
         h = (h ^ UInt64(p[i])) * _FNV_PRIME
     return h

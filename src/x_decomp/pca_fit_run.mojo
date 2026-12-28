@@ -53,8 +53,8 @@ struct PCAFitRoute(ImplicitlyCopyable, Movable):
 def pca_fit_route(full: Bool, randomized: Bool, cols: Int, caps: Int) raises -> PCAFitRoute:
     var dense = full and cols >= 2
     if dense and (caps & PCA_CAP_FULL) == 0:
-        raise Error("NotImplementedError: mojolearn PCA: svd_solver='full' needs the dense arm and this build of "
-                    + "_mojolearn_decomp does not export it; rebuild it with bindings/build_decomp.sh")
+        raise Error("NotImplementedError: mojolearn PCA: the installed library does not hold "
+                    + "svd_solver='full'; reinstall Mojolearn")
     return PCAFitRoute(dense, randomized)
 
 
@@ -111,8 +111,8 @@ def pca_check_oversamples(oversamples: Int) raises:
 def pca_check_solver_caps(randomized: Bool, caps: Int) raises:
     if randomized:
         if (caps & PCA_CAP_RANDOMIZED) == 0:
-            raise Error("NotImplementedError: mojolearn PCA: this build of _mojolearn_decomp does not export "
-                        + "pca_fit_randomized; rebuild it with bindings/build_decomp.sh")
+            raise Error("NotImplementedError: mojolearn PCA: the installed library does not hold "
+                        + "svd_solver='randomized'; reinstall Mojolearn")
     elif (caps & PCA_CAP_EXACT) == 0:
-        raise Error("NotImplementedError: mojolearn PCA: this build of _mojolearn_decomp does not export "
-                    + "pca_fit_owned; rebuild it with bindings/build_decomp.sh")
+        raise Error("NotImplementedError: mojolearn PCA: the installed library does not hold the solver "
+                    + "this fit needs; reinstall Mojolearn")

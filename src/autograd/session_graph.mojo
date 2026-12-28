@@ -30,7 +30,6 @@ COST (Care): the walk and the JSON texts once per adoption (the door builds Pyth
 an attribute read exports a view of the kept text (no rebuild); `data_bytes` copies the asked range once. Serial by
 nature: one model's metadata.
 """
-from std.memory import UnsafePointer
 from core.native_json_value import (
     JsonDoc, json_add_int, json_add_float, json_add_string, json_add_array, json_add_object, json_push, json_put,
     json_write,

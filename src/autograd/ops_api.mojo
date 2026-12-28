@@ -5308,22 +5308,22 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         (OPS_PACK_* layout): the same checks and the same call."""
         if block == 0:
             raise Error("ops: null argument block")
-        var w = UnsafePointer[Int64, MutUntrackedOrigin](unsafe_from_address=block)
-        var nh = Int(w[0])
-        var ni = Int(w[1])
-        var nf = Int(w[2])
+        var w = Pointer[Int64, MutUntrackedOrigin](unsafe_from_address=block)
+        var nh = Int(w[unsafe_offset=0])
+        var ni = Int(w[unsafe_offset=1])
+        var nf = Int(w[unsafe_offset=2])
         if nh < 0 or nh > OPS_PACK_HANDLES or ni < 0 or ni > OPS_PACK_INTS or nf < 0 or nf > OPS_PACK_FLOATS:
             raise Error("ops: the argument block's counts are out of range")
         var hs = List[Int](capacity=nh)
         for i in range(nh):  # small-loop(nh: an op's input handles, at most four): argument parsing, no data
-            hs.append(Int(w[OPS_PACK_H_WORD + i]))
+            hs.append(Int(w[unsafe_offset=OPS_PACK_H_WORD + i]))
         var ints = List[Int](capacity=ni)
         for i in range(ni):  # small-loop(ni: an op's integer arguments, at most eight): argument parsing, no data
-            ints.append(Int(w[OPS_PACK_I_WORD + i]))
-        var f = UnsafePointer[Float32, MutUntrackedOrigin](unsafe_from_address=block + 8 * OPS_PACK_F_WORD)
+            ints.append(Int(w[unsafe_offset=OPS_PACK_I_WORD + i]))
+        var f = Pointer[Float32, MutUntrackedOrigin](unsafe_from_address=block + 8 * OPS_PACK_F_WORD)
         var fs = List[Float32](capacity=nf)
         for i in range(nf):  # small-loop(nf: an op's float arguments, at most four): argument parsing, no data
-            fs.append(f[i])
+            fs.append(f[unsafe_offset=i])
         return self.op(code, hs, ints, fs)
 
     # ------------------------------------------------------------ captured programs

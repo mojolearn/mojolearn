@@ -202,7 +202,7 @@ def check_feature_tail() raises:
 
 def check_feature_flags() raises:
     var slot = GbdtMemberSlot()
-    var p = _SlotP(unsafe_from_address=Int(UnsafePointer(to=slot)))
+    var p = _SlotP(unsafe_from_address=Int(Pointer(to=slot)))
     var none = _feature_flags(p, 4)
     require(len(none) == 1 and none[0] == 0, "neither list: one zero word")
     p[].cat_given = [2, 0]
@@ -225,7 +225,7 @@ def check_group_sizes() raises:
     var ids64: List[Int64] = [7, 7, 3, 3, 3, 9]
     var call = MemberCall(DeviceRoute(DEVICE_CPU))
     call.groups = MemberMatrix(Int(ids64.unsafe_ptr()), 6, 1, MEMBER_I64)
-    var cp = MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=call)))
+    var cp = MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=call)))
     var sizes = _group_sizes(cp, 6)
     require(len(sizes) == 3 and sizes[0] == 2 and sizes[1] == 3 and sizes[2] == 1, "int64 runs [2, 3, 1]")
     var ids32: List[Int32] = [7, 7, 3, 3, 3, 9]
@@ -286,7 +286,7 @@ def check_category_map() raises:
             "the map names feature 1")
     # A query with a value the fit never saw (7.0) takes the unseen code k = 4.
     var slot = GbdtMemberSlot()
-    var p = _SlotP(unsafe_from_address=Int(UnsafePointer(to=slot)))
+    var p = _SlotP(unsafe_from_address=Int(Pointer(to=slot)))
     p[].features = cols
     p[].cat_map = map.copy()
     var query: List[Float32] = [0.0, 0.0, 2.0, 7.0]
@@ -322,7 +322,7 @@ def check_category_keys() raises:
     require(block[rows] == block[rows + 2] and block[rows] == block[rows + 5], "key 91 is one category")
     require(block[rows] != block[rows + 1], "keys 91 and 17 are two categories")
     var slot = GbdtMemberSlot()
-    var p = _SlotP(unsafe_from_address=Int(UnsafePointer(to=slot)))
+    var p = _SlotP(unsafe_from_address=Int(Pointer(to=slot)))
     p[].features = 2
     p[].cat_map = map.copy()
     var query: List[Float32] = [0.0, 0.0, 0.0, 0.0]
@@ -334,7 +334,7 @@ def check_category_keys() raises:
         _category_apply(p, Int(query.unsafe_ptr()), 2, MemberMatrix(Int(query_keys.unsafe_ptr()), 2, 1, MEMBER_I64))
     except e:
         said = String(e)
-    require(said.startswith("member ABI: cat_keys is 2 x 1"), "a key matrix of the wrong shape, got '" + said + "'")
+    require(said.startswith("mojolearn: internal error (please report it): cat_keys is 2 x 1"), "a key matrix of the wrong shape, got '" + said + "'")
     _ = slot^
     _ = block^
     _ = oracle^
@@ -348,7 +348,7 @@ def _pairs_said(var pairs: List[Int64], m: Int, rows: Int, var weights: List[Flo
     call.pairs = MemberMatrix(Int(pairs.unsafe_ptr()), m, 2, MEMBER_I64)
     if len(weights) > 0:
         call.pairs_weight = MemberMatrix(Int(weights.unsafe_ptr()), len(weights), 1)
-    var cp = MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=call)))
+    var cp = MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=call)))
     var flat = List[UInt32]()
     var got = List[Float32]()
     var said = String("")
@@ -366,7 +366,7 @@ def check_pairs() raises:
     var pairs: List[Int64] = [0, 1, 3, 2]
     var call = MemberCall(DeviceRoute(DEVICE_CPU))
     call.pairs = MemberMatrix(Int(pairs.unsafe_ptr()), 2, 2, MEMBER_I64)
-    var cp = MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=call)))
+    var cp = MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=call)))
     var flat = List[UInt32]()
     var weights = List[Float32]()
     _pairs_words(cp, 4, flat, weights)

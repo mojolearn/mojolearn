@@ -37,7 +37,7 @@ A group's words in the workspace: its block, then its B (p x p) and u (p).
 from core.d64_words import D64, D64_ZERO, D64_ONE, D64_HALF, dadd, dmul, dgt, dsqrt, dfrom_int
 from cholesky.chol_cell import chol_rest_d64
 from cholesky.trsm_cell import trsm_pivot_d64
-from mixedmodels.gee_words import WP, SP, MMW_LEAF_GROUPS, mmw_dot, gee_scaled_row_w
+from mixedmodels.gee_words import WP, SP, MMW_LEAF_GROUPS, mmw_dot, gee_scaled_row_w, gee_start_row_w
 from mixedmodels.gee_general_words import ggw_shared, ggw_resid_width, GG_WSS, GG_WSUM, GG_SS, GG_HEAD
 from mixedmodels.blocks_words import mmw_find
 
@@ -46,7 +46,8 @@ comptime NS_PANEL = 32
 #: how often a correlation without a factor has its off-diagonal halved before the identity is taken (PINNED)
 comptime NS_SHRINKS = 20
 
-#: the steps. Of the rows:
+#: the steps. Of the rows (up to NS_PAIRS):
+comptime NS_START = -1  # a row of a fit's start: gee_words.mojo gee_start_row_w's covariates and residual
 comptime NS_ROWS = 0  # a row: its scaled covariates and its residual
 comptime NS_PAIRS = 1  # a row: its residual sums and its products with the rows before it in its group
 #: of the groups:
@@ -281,8 +282,10 @@ def ns_fold(unit: Int, base: Int, slots: Int, groups: Int, p: Int, weighted: Boo
 @always_inline
 def ns_rows_unit[STEP: Int](j: Int, g_count: Int, family: Int, y: WP, x: WP, off: WP, p: Int, starts: SP, beta: WP,
                             w: WP, weighted: Bool, nest: WP, levels: Int, scaled: WP, parts: WP):
-    """Row j of NS_ROWS or NS_PAIRS."""
-    comptime if STEP == NS_ROWS:
+    """Row j of NS_START, NS_ROWS or NS_PAIRS."""
+    comptime if STEP == NS_START:
+        gee_start_row_w(family, y, x, off, p, beta, j, scaled, j * (p + 1))
+    elif STEP == NS_ROWS:
         gee_scaled_row_w(family, y, x, off, p, beta, j, scaled, j * (p + 1))
     else:
         ns_pair_row(j, g_count, p, starts, w, weighted, nest, levels, scaled, parts)

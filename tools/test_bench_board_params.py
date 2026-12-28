@@ -536,10 +536,10 @@ def test_als_every_arm_runs_cg_and_use_gpu_maps_only_on_the_same_solver():
     assert rep["verdict"] == "REFUSED" and any("use_cg" in p for p in rep["problems"])
 
 
-def test_ets_heuristic_start_maps_to_cuml_and_estimated_does_not():
+def test_ets_cuml_start_maps_to_cuml_and_estimated_does_not():
     import bench_board_params as BP
     import bench_board_more as M
-    assert M.ets_initialization({"race_arms": ["ours", "cuml-gpu"]}) == "heuristic"
+    assert M.ets_initialization({"race_arms": ["ours", "cuml-gpu"]}) == "cuml"
     assert M.ets_initialization({"race_arms": ["ours", "statsmodels-cpu"]}) == "estimated"
     assert M.ets_initialization({}) == "estimated"
 

@@ -635,7 +635,7 @@ def _from_model_run(plan: RfeFitPlan) raises -> RfeFitResult:
     var n = plan.n
     var d = plan.d
     if plan.x_index != 0:
-        raise Error("member ABI: SelectFromModel reads X as one host block (no row index)")
+        raise Error("mojolearn: internal error (please report it): SelectFromModel reads X as one host block (no row index)")
     if plan.refusal.byte_length() > 0:
         raise Error(plan.refusal.copy())  # a kind with no importance block: refused before the fit
     if plan.max_features > d:
