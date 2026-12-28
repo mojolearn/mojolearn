@@ -37,6 +37,10 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_di
 from sequence.fit_team import PT_DONE, TEAM_REC, SeqTeam, _ldi, _spend, _sti
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
 from sequence.prophet import COOP_NT, COOP_PW, MEM, PROPHET_CONSTANT_LOG_SIGMA, PROPHET_COOP_IDN
+# the logistic and flat trends (GROW True): the point bodies prophet.mojo's host replay calls
+from sequence.prophet import (
+    PROPHET_FLAT, PROPHET_LOGISTIC, prophet_grown, prophet_grown_k, prophet_grown_m, prophet_growth_start, prophet_inner,
+)
 
 #: the switch: FAST on Apple by default since the M3 A/B (lane
 #: apple-fast-prophetspeed 805207038, n=1: prophet synthetic 431 -> 45 ms,
@@ -85,6 +89,11 @@ def prophet_coop_shared(N: Int, P: Int, nt: Int) -> Int:
     return 4 * N + (nt // PW) * (P + 1)
 
 
+def prophet_growth_shared(N: Int, P: Int, nt: Int) -> Int:
+    """`prophet_coop_shared` and the scaled capacity (N) after it, of a logistic or flat fit."""
+    return prophet_coop_shared(N, P, nt) + N
+
+
 @always_inline
 def _wsum(v: Float32) -> Float32:
     """The 32 lanes' sum, the same bits in every lane (butterfly)."""
@@ -111,7 +120,7 @@ def _cdot(a: FP, b: FP, P: Int, lane: Int) -> Float32:
     return _wsum(s)
 
 
-struct CoopFG(ImplicitlyCopyable, Movable):
+struct CoopFG[GROW: Bool = False](ImplicitlyCopyable, Movable):
     """-log posterior and gradient over the block (module docstring). th and
     g are the calling simdgroup's vectors; on return g holds the lane's own
     coordinates."""
@@ -133,6 +142,9 @@ struct CoopFG(ImplicitlyCopyable, Movable):
     var wt: FP
     var wb: FP
     var part: FP
+    # GROW alone: the growth word and the scaled capacity [N]
+    var growth: Int
+    var cap: FP
 
     @always_inline
     def __init__(out self, team: SeqTeam, t: FP, X: FP, cp: FP, sig: FP, N: Int, K: Int, S: Int,
@@ -155,6 +167,8 @@ struct CoopFG(ImplicitlyCopyable, Movable):
         self.wt = wt
         self.wb = wb
         self.part = part
+        self.growth = 0
+        self.cap = t
 
     @always_inline
     def fg(mut self, th: FP, g: FP) -> Float32:
@@ -174,14 +188,26 @@ struct CoopFG(ImplicitlyCopyable, Movable):
         var u = ld(th, 2 + S)
         var sigma = ftz(identical_exp(u))
         var s2 = mul(sigma, sigma)
+        var bends = S
+        comptime if Self.GROW:
+            var line = prophet_inner(self.growth, k, m)
+            k = line[0]
+            m = line[1]
+            if self.growth == PROPHET_FLAT:
+                bends = 0
         # pass A: point i's residual and weights
         for i in range(tid, N, nt):
             var ti = ld(tt, i)
             var tr = fma3(k, ti, m)
-            for j in range(S):
+            for j in range(bends):
                 var c = ld(cp, j)
                 if ti >= c:
                     tr = fma3(ld(th, 2 + j), sub(ti, c), tr)
+            var slope = Float32(1.0)
+            comptime if Self.GROW:
+                var grown = prophet_grown(self.growth, tr, ld(self.cap, i))
+                tr = grown[0]
+                slope = grown[1]
             var se = Float32(0.0)
             for q in range(K):
                 se = fma3(ld(X, i * K + q), ld(th, 3 + S + q), se)
@@ -194,6 +220,8 @@ struct CoopFG(ImplicitlyCopyable, Movable):
             var w = ftz(identical_div(-r, s2))
             var wt = mul(w, add(Float32(1.0), se)) if self.mult else w
             var wb = mul(w, tr) if self.mult else w
+            comptime if Self.GROW:
+                wt = mul(wt, slope)
             st(self.rr, i, r)
             st(self.wt, i, wt)
             st(self.wb, i, wb)
@@ -237,6 +265,17 @@ struct CoopFG(ImplicitlyCopyable, Movable):
             var gi = Float32(0.0)
             for w in range(self.nw):
                 gi = add(gi, ld(self.part, w * (P + 1) + i))
+            comptime if Self.GROW:
+                # the two sums over (t, 1) become the gradient of (k, m); a flat trend reads no delta
+                if i == 0:
+                    var sum_1 = Float32(0.0)
+                    for w in range(self.nw):
+                        sum_1 = add(sum_1, ld(self.part, w * (P + 1) + 1))
+                    gi = prophet_grown_k(self.growth, ld(th, 1), gi, sum_1)
+                elif i == 1:
+                    gi = prophet_grown_m(self.growth, ld(th, 0), gi)
+                elif i < 2 + S and self.growth == PROPHET_FLAT:
+                    gi = Float32(0.0)
             var x = ld(th, i)
             if i == 0 or i == 1:
                 fc = add(fc, ftz(identical_div(mul(x, x), Float32(50.0))))
@@ -284,7 +323,7 @@ struct CoopState(ImplicitlyCopyable, Movable):
 
 
 @always_inline
-def lbfgs_coop_steps(mut fg: CoopFG, mut s: CoopState, P: Int, th: FP, w: FP,
+def lbfgs_coop_steps[GROW: Bool = False](mut fg: CoopFG[GROW], mut s: CoopState, P: Int, th: FP, w: FP,
                      max_iter: Int, budget: Int) -> Int:
     """lbfgs_steps (sequence/prophet.mojo) over a simdgroup's vector row:
     the same iteration, lane-owned coordinates, butterfly dot products."""
@@ -406,12 +445,15 @@ def lbfgs_coop_steps(mut fg: CoopFG, mut s: CoopState, P: Int, th: FP, w: FP,
 
 
 @always_inline
-def prophet_fit_coop(slot: Int, team: SeqTeam, a: Args):
+def prophet_fit_coop[GROW: Bool = False](slot: Int, team: SeqTeam, a: Args):
     """prophet_fit_team's contract (arguments, outputs, slicing, done flags)
     on the cooperative path: p7 shared rows [G, i11]
     (prophet_coop_shared), p8 private areas [G, i10] (prophet_coop_priv,
     zero before a group's first launch). Thread record: 0 phase, 1 y scale,
-    2 f, 3 npairs, 4 head, 5 small, 6 iterations."""
+    2 f, 3 npairs, 4 head, 5 small, 6 iterations. GROW: a logistic or flat
+    trend, `op_prophet_growth_fit`'s arguments beside (i6 growth, p10 cap,
+    p11 floor) and rows of prophet_growth_shared; the host's
+    `op_prophet_growth_fit` replays it."""
     var b = a.i8 + slot
     var N = a.i0
     var K = a.i1
@@ -432,7 +474,11 @@ def prophet_fit_coop(slot: Int, team: SeqTeam, a: Args):
     var rec = area.unsafe_offset(team.tid * TEAM_REC)
     var th = area.unsafe_offset(nt * TEAM_REC).unsafe_offset(wid * prophet_coop_vrow(P))
     var w = th.unsafe_offset(P)
-    var fg = CoopFG(team, a.p1, a.p2, a.p3, a.p4, N, K, S, a.f0, a.i3 != 0, ys, rr, wt, wb, part)
+    var fg = CoopFG[GROW](team, a.p1, a.p2, a.p3, a.p4, N, K, S, a.f0, a.i3 != 0, ys, rr, wt, wb, part)
+    var cap = part.unsafe_offset(nw * (P + 1))
+    comptime if GROW:
+        fg.growth = a.i6
+        fg.cap = cap
     var phase = _ldi(rec, 0)
     var left = a.i9
     while phase < PT_DONE and left != 0:
@@ -446,6 +492,10 @@ def prophet_fit_coop(slot: Int, team: SeqTeam, a: Args):
                 var yi = ld(y, i)
                 if yi != y_first:
                     differs = Float32(1.0)
+                comptime if GROW:
+                    if a.i6 == PROPHET_LOGISTIC:
+                        yi = sub(yi, ld(a.p11, i))
+                        differs = Float32(1.0)  # a constant series is fitted too (Prophet's `fit`)
                 var v = abs(yi)
                 if v > mx:
                     mx = v
@@ -466,17 +516,35 @@ def prophet_fit_coop(slot: Int, team: SeqTeam, a: Args):
             if scale == Float32(0.0):
                 scale = Float32(1.0)
             for i in range(team.tid, N, nt):
-                st(ys, i, ftz(identical_div(ld(y, i), scale)))
+                comptime if GROW:
+                    if a.i6 == PROPHET_LOGISTIC:
+                        var low = ld(a.p11, i)
+                        st(ys, i, ftz(identical_div(sub(ld(y, i), low), scale)))
+                        st(cap, i, ftz(identical_div(sub(ld(a.p10, i), low), scale)))
+                    else:
+                        st(ys, i, ftz(identical_div(ld(y, i), scale)))
+                        st(cap, i, Float32(0.0))
+                else:
+                    st(ys, i, ftz(identical_div(ld(y, i), scale)))
             team.sync()
             var t0 = ld(a.p1, 0)
             var t1 = ld(a.p1, N - 1)
-            var k = ftz(identical_div(sub(ld(ys, N - 1), ld(ys, 0)), sub(t1, t0))) if t1 != t0 else Float32(0.0)
+            var k = Float32(0.0)
+            var m = Float32(0.0)
+            comptime if GROW:
+                var start = prophet_growth_start(a.i6, ld(ys, 0), ld(ys, N - 1), ld(cap, 0), ld(cap, N - 1), sub(t1, t0))
+                k = start[0]
+                m = start[1]
+            else:
+                if t1 != t0:
+                    k = ftz(identical_div(sub(ld(ys, N - 1), ld(ys, 0)), sub(t1, t0)))
+                m = sub(ld(ys, 0), mul(k, t0))
             for j in range(lane, P, PW):
                 var v = Float32(0.0)
                 if j == 0:
                     v = k
                 elif j == 1:
-                    v = sub(ld(ys, 0), mul(k, t0))
+                    v = m
                 st(th, j, v)
             var s = CoopState(fg.fg(th, w))
             rec.unsafe_store(1, scale)
