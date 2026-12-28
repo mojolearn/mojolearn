@@ -72,7 +72,7 @@
    "calls": [{"method": "fit_transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [1.0, 3.0, 5.0, 7.0]}]}]},
 
   {"lane": "identity.w1028.cross-fitted-below-a-union", "profile": "identity",
-   "note": "Pipeline([('union', FeatureUnion([('code', the TargetEncoder of identity.w1028.cross-fitted-step)])), ('line', LinearRegression())]) fitted on that test's rows, then predict of 0 and 1.",
+   "note": "Pipeline([('union', FeatureUnion([('code', the TargetEncoder of identity.w1028.cross-fitted-step)])), ('line', LinearRegression())]) fitted on that test's rows, then predict of 0 and 1. notices absent (lane w1042): on a GPU library the entry's own output goes from its fit to the union's block and to the regression in slots of the device; a fit names a step whose output came to the host, and a CPU library names none. Fault arm w1042-union-own-output-home: the step is named, WRONG on a GPU column.",
    "expect": {"values": [4.6, 3.4], "atol": 1e-4},
    "expect_source": "The union's fit_transform is its one entry's, so the line is that of identity.w1028.cross-fitted-step. Fault arm w1028-own-output-dropped: 3, 5: WRONG.",
    "estimator": "Pipeline",
@@ -81,7 +81,8 @@
             {"estimator": "LinearRegression", "construct": {}}],
    "refs": {"steps": {"names": ["union", "line"], "makes": [1, 2]}}, "construct": {}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [1.0, 3.0, 5.0, 7.0]}]},
-             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 1.0]}]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 1.0]}]}],
+   "expect_attributes": [{"of": "notices", "absent": true}]},
 
   {"lane": "identity.w1028.imputer-step", "profile": "identity",
    "note": "Pipeline([('fill', IterativeImputer(LinearRegression(), missing_values=-1, max_iter=1, random_state=0)), ('scale', MaxAbsScaler())]) fitted on (0, 1), (1, 3), (2, -1), (3, 7) with no y, then transform of (2, -1) and (3, 7).",

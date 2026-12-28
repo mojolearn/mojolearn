@@ -52,7 +52,7 @@ from core.member_convert import member_convert
 from core.sparse_result import dense_nonzeros  # a sparse block's stored entries
 from core.result_array import ResultArray  # an entry's own training output (`union_transform_held`)
 from core.host_parallel import host_parallelize
-from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
+from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_HOME_HANDOFF
 from core.member_abi import MEMBER_X_TEXTS  # lane w938a: a table X with columns of texts
 from core.member_abi import MEMBER_CAN_CLASSIFIER, MEMBER_I32  # an entry that reads y as classes
 from core.admission_table import TableColumns, table_select, table_columns_numbers
@@ -523,7 +523,24 @@ def _entry_run[texts: Bool](plan: MemberPlan, state: Int, x: Int, n: Int, k_in: 
     _ = member_call(plan.member, MEMBER_OP_TRANSFORM, t)
 
 
-def _union_device(plans: List[MemberPlan], masks: List[Int], states: List[Int], words: List[Float64],
+#: `own_at`'s word of an entry whose fit left its training output in a hand-off slot (lane w1042): the slot, below -1
+#: (-1: none; from 0 on: the block of `own` its fit answered as a result)
+comptime _UNION_OWN_SLOT = -2
+
+
+@always_inline
+def union_own_word(slot: Int) -> Int:
+    """`own_at`'s word of the slot `slot`; `union_own_slot` turned back."""
+    return _UNION_OWN_SLOT - slot
+
+
+@always_inline
+def union_own_slot(word: Int) -> Int:
+    """The slot an `own_at` word names, -1 for any other word."""
+    return _UNION_OWN_SLOT - word if word <= _UNION_OWN_SLOT else -1
+
+
+def _union_device(plans: List[MemberPlan], masks: List[Int], states: List[Int], words: List[Float64], own_at: List[Int],
                   mut call: MemberCall) raises:
     """THE DEVICE HAND-OFF of a union's transform (lane w29-device-io; core/member_abi.mojo, core/member_device_io.mojo):
     X or dst a hand-off slot, every estimator entry reading a hand-off X and writing a hand-off dst (`union_mask`'s
@@ -534,7 +551,9 @@ def _union_device(plans: List[MemberPlan], masks: List[Int], states: List[Int], 
     columns gathered straight into place. Every block is float32 here (a union whose hstack dtype is float64 answers
     that dtype at OUTPUTS, and a carrier hands a float32 slot only for float32). A host dst gets the output slot's words
     home once (counted: the next step reads host words, and the carrier names it). The entries run one after the other
-    on the one device (each one's work is parallel on it); every slot is freed when this returns or raises."""
+    on the one device (each one's work is parallel on it); every slot is freed when this returns or raises. An entry whose
+    fit left its own training output in a slot (`own_at`: `union_own_word`; lane w1042) is placed from that slot, the
+    caller's, and not run; X goes up only when another entry reads it."""
     var u = union_parse(words)
     var count = u.count()
     var n = call.x.rows
@@ -557,6 +576,7 @@ def _union_device(plans: List[MemberPlan], masks: List[Int], states: List[Int], 
     var widths = List[Int](length=count, fill=0)
     var empty = List[Bool](length=count, fill=False)  # lane w35-core: AN EMPTY SELECTION, placed as nothing
     var total = 0
+    var reads = False  # whether an entry reads X in this call
     for e in range(count):  # small-loop(the entries' widths, once per call)
         var code = u.codes[e]
         if code == UNION_DROP:
@@ -564,6 +584,7 @@ def _union_device(plans: List[MemberPlan], masks: List[Int], states: List[Int], 
         if _entry_empty(u, e, union_columns(u, e, d), states):
             empty[e] = True
             continue
+        reads = reads or code < 0 or code >= len(own_at) or union_own_slot(own_at[code]) < 0
         if code == UNION_PASSTHROUGH:
             widths[e] = len(union_columns(u, e, d))
         else:
@@ -582,7 +603,7 @@ def _union_device(plans: List[MemberPlan], masks: List[Int], states: List[Int], 
     var failure = String("")
     try:
         var xs = call.x
-        if not member_is_handoff(xs):
+        if reads and not member_is_handoff(xs):
             if not xs.dense_host(MEMBER_F32):
                 raise Error("TypeError: a FeatureUnion / ColumnTransformer member reads X as dense float32 rows")
             slots.append(member_handoff_input(route, xs.data, n, d))
@@ -600,6 +621,13 @@ def _union_device(plans: List[MemberPlan], masks: List[Int], states: List[Int], 
             var cols = union_columns(u, e, d)
             if code == UNION_PASSTHROUGH:
                 member_handoff_columns(route, xs, cols, out, offset, u.weights[e])
+                offset += k
+                continue
+            var kept = union_own_slot(own_at[code]) if code < len(own_at) else -1
+            if kept >= 0:  # (what the entry's fit answered of these rows, in the caller's slot)
+                var answered = MemberMatrix(kept, n, k)
+                answered.home = MEMBER_HOME_HANDOFF
+                member_handoff_columns(route, answered, member_identity_columns(k), out, offset, u.weights[e])
                 offset += k
                 continue
             var src = xs
@@ -645,7 +673,7 @@ def union_transform_held[texts: Bool](plans: List[MemberPlan], masks: List[Int],
     placed in the transform's stead, as scikit-learn's fit_transform joins what each entry's fit_transform answers."""
     comptime if not texts:
         if member_is_handoff(call.x) or member_is_handoff(call.dst):
-            _union_device(plans, masks, states, words, call)  # THE DEVICE HAND-OFF (lane w29-device-io)
+            _union_device(plans, masks, states, words, own_at, call)  # THE DEVICE HAND-OFF (lane w29-device-io)
             return
     if not call.x.dense_host(MEMBER_F32):
         raise Error("TypeError: a FeatureUnion / ColumnTransformer member reads X as a dense host float32 view")

@@ -475,7 +475,12 @@ def _host_step_notices(chain: MemberChain, mut out: PipeFit):
         if i > 0 and not member_device_x(m, MEMBER_OP_FIT):
             member_notice_add(found, MEMBER_NOTICE_HOST_STEP, s, Float64(MEMBER_OP_FIT))
         if i < last:
-            if not member_device_dst(m, MEMBER_OP_TRANSFORM) or (i > 0 and not member_device_x(m, MEMBER_OP_TRANSFORM)):
+            # (lane w1042: a step whose own fit answers its rows, `_fit_step`'s `own`, and makes no slot for them too: that
+            # output came home as a result and the next step uploaded it)
+            var at = chain.steps[i].plan
+            var home = at < len(out.own) and out.own[at] and (m & MEMBER_FIT_OUTPUT_SLOT) == 0
+            if (home or not member_device_dst(m, MEMBER_OP_TRANSFORM)
+                    or (i > 0 and not member_device_x(m, MEMBER_OP_TRANSFORM))):
                 member_notice_add(found, MEMBER_NOTICE_HOST_STEP, s, Float64(MEMBER_OP_TRANSFORM))
         elif (m & MEMBER_CAN_PREDICT) != 0:
             if not member_device_x(m, MEMBER_OP_PREDICT):
