@@ -433,12 +433,10 @@ def _shifted(text: String, start: Int, stop: Int, end: Int, shift: Int) raises -
         + String(text[byte=last:stop]))
 
 
-def gbdt_text_scaled(text: String, scale: Float64, starts: Bool = False) raises -> String:
+def gbdt_text_scaled(text: String, scale: Float64) raises -> String:
     """The model text with every leaf value multiplied by `scale`: the kept trees of a warm GradientBoosting fit at
     another learning_rate, which scikit-learn's take at each predict (the new rate over the old). One pass over the
-    text, once per such fit. With `starts` (lane w1049) the starting scores of the `bias` record too, so the whole
-    raw score is multiplied: the exponential loss's probability reads twice the score (gbdt/gbdt_member.mojo
-    `_twice_text`), an exact doubling of every word."""
+    text, once per such fit."""
     var bytes = text.as_bytes()
     var n = len(bytes)
     var out = String(capacity_bytes=n)
@@ -448,17 +446,10 @@ def gbdt_text_scaled(text: String, scale: Float64, starts: Bool = False) raises 
         while end < n and bytes[end] != 10:
             end += 1
         var stop = min(end + 1, n)
-        var word = String(text[byte=start:_word_end(text, start, end)])
-        if word == "leaf":
+        if String(text[byte=start:_word_end(text, start, end)]) == "leaf":
             var fields = _fields(String(text[byte=start:end]))
             var value = Float32(identical_mul64(Float64(_f32_of_token(_field(fields, 3))), scale))
             out += "leaf " + fields[1] + " " + fields[2] + " " + _f32_token(value) + "\n"
-        elif starts and word == "bias":
-            var tokens = _fields(String(text[byte=start:end]))
-            out += "bias"
-            for k in range(1, len(tokens)):  # small-loop(the output columns' starting scores)
-                out += " " + _f64_token(identical_mul64(_f64_of_token(tokens[k]), scale))
-            out += "\n"
         else:
             out += String(text[byte=start:stop])
         start = stop

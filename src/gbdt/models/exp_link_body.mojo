@@ -12,6 +12,16 @@ from core.soft_f64 import sf64_exp, sf64_from_f32, sf64_to_f32
 def exp_link_value(raw: Float32) -> Float32:
     """exp(raw): soft binary64, rounded to float32, flushed."""
     return ftz(sf64_to_f32(sf64_exp(sf64_from_f32(raw))))
+
+
+@always_inline
+def twice_margin(raw: Float32) -> Float32:
+    """(audit w1049a) Twice a raw score, exact in float32: GradientBoostingClassifier(loss='exponential')'s probability of
+    class 1 is the sigmoid of it (sklearn/_loss/loss.py ExponentialLoss: expit(2 raw_prediction), the half logit link).
+    One body for the device links and the host column's."""
+    return raw + raw
+
+
 def pinned_start_centre(bias: Float64, bias_rest: List[Float64], dim: Int) -> Float32:
     """(lane w1049) The centre of a MultiClass model's starting scores: their mean over all dim + 1 classes, the pinned
     last class's start being 0 (`bias` is column 0's, `bias_rest` the others'; empty: every column starts at `bias`).
