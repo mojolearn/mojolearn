@@ -69,7 +69,7 @@ from core.d64_words import (
 )
 # lane w530-t1's one bodies (no cycle: special_d64 and d64_math import nothing of this file)
 from core.special_d64 import (
-    sd_gammaln, sd_lgamma1p, sd_log1p, sd_log1p_core, sd_expm1, sd_erfc, sd_expit, sd_ndtr, sd_ndtri, sd_round_f32,
+    sd_gammaln, sd_lgamma1p, sd_log1p, sd_log1p_core, sd_expm1, sd_erfc, sd_expit, sd_ndtr, sd_ndtr_lacks, sd_ndtri, sd_round_f32,
     sd_gammaln_diff,
 )
 # AN APPLE KERNEL HOLDS EVERY CALL INLINED (lane w953, 2026-12-27: the Mojo compiler's Metal path marks every function of a
@@ -141,7 +141,7 @@ comptime _LOG_SQRT_2PI = UInt64(0x3FED67F1C864BEB5)  # 0.91893853320467274178
 comptime _LOG_2PI = UInt64(0x3FFD67F1C864BEB5)       # 1.8378770664093455 (the word above doubled)
 comptime _INV_SQRT_2PI = UInt64(0x3FD9884533D43651)  # 1 / sqrt(2 pi) = 0.39894228040143267794
 comptime _THREE = UInt64(0x4008000000000000)
-comptime _ROOT_TWO = UInt64(0x3FF6A09E667F3BCD)      # sqrt 2, core/special_d64.mojo's `_SQRT2`
+comptime _NORMAL_FAR = UInt64(0x401E800000000000)    # 7.625 (`d_normal_sf2`; core/special_d64.mojo's `_NDTR_FAR`)
 comptime _THIRD = UInt64(0x3FD5555555555555)         # 1.0 / 3.0
 comptime _FOUR = UInt64(0x4010000000000000)
 comptime _SIX = UInt64(0x4018000000000000)
@@ -2187,6 +2187,26 @@ def _d_beta_level_front(a: D64, b: D64, x: D64, y: D64, upper: Bool, log: Bool, 
     return level
 
 
+@always_inline
+def _d_log_lacks(p: D64, word: D64) -> D64:
+    """What `word`, the logarithm of a level p > 0 in one word, lacks of it: p = e^word (1 + d), d = (p - e^word) / e^word, whose
+    difference is exact (the two are next to each other), so to the exponential's own last place. (Audit w982a: the two-word
+    logarithm stood here, a second site of it in the kernels of the beta law's inverse, 10,500 instructions for 3,000; its further
+    digits were below the last place of the level that is read back.)"""
+    var e = dexp(word)
+    return ddiv(dsub(p, e), e)
+
+
+@always_inline
+def _d_root_pair(log_top: D64, log_low: D64, shapes: D64, a: D64, mut low: D64) -> D64:
+    """(log_top + log_low + shapes) / a in two words, the one returned and `low`."""
+    var num_low = D64_ZERO
+    var num = pair_sum(log_top, shapes, num_low)
+    var l = ddiv(num, a)
+    low = ddiv(dadd(dfma(dneg(l), a, num), dadd(num_low, log_low)), a)
+    return l
+
+
 #: the end of `_d_beta_low_odds`' search: e^-744 is the last float64 above 0
 comptime _ODDS_END = UInt64(0x4087400000000000)  # 744
 
@@ -2205,14 +2225,9 @@ def _d_beta_low_start(a: D64, b: D64, p: D64, mut goal: D64, mut l: D64, mut low
     # (the logarithm of the other shape is at least 0: it is formed only where the root alone is below e^-40, lane w870)
     if dlt(lead, dneg(_FAR_MOVE)) and dlt(dadd(lead, dlog(dmax(D64_ONE, b))), dneg(_FAR_MOVE)):
         # THE ROOT IN TWO WORDS (lane w982, the note at the imports): log p is some hundreds here, and one word of it over a is
-        # 2^-52 |log p| / a of x, that much of the tail again times a. log p in two words, the exact sum with the shapes'
-        # word, and the quotient by a with its remainder: x = e^l (1 + low).
-        var log_low = D64_ZERO
-        var log_top = pair_log(p, log_low)
-        var num_low = D64_ZERO
-        var num = pair_sum(log_top, shapes, num_low)
-        l = ddiv(num, a)
-        low = ddiv(dadd(dfma(dneg(l), a, num), dadd(num_low, log_low)), a)
+        # 2^-52 |log p| / a of x, that much of the tail again times a. log p in two words (`_d_log_lacks`), the exact sum with the
+        # shapes' word, and the quotient by a with its remainder: x = e^l (1 + low).
+        l = _d_root_pair(goal, _d_log_lacks(p, goal), shapes, a, low)
         return True
     var rest = d_beta_lead_log(b, a, sd_log1p(dneg(p)))
     if dlt(rest, dneg(_FAR_MOVE)) and dlt(dadd(rest, dlog(dmax(D64_ONE, a))), dneg(_FAR_MOVE)):
@@ -2503,21 +2518,29 @@ def d_beta_inv_of(a: D64, b: D64, y: D64, upper: Bool) -> D64:
 def d_normal_sf2(z: D64) -> D64:
     """P(|N(0, 1)| > |z|) = erfc(|z| / sqrt 2) = 2 ndtr(-|z|) (core/tails64.mojo `normal_sf2`, the statistics tests'
     normal p-value): the special functions' one normal CDF, core/special_d64.mojo `sd_ndtr` (lane w530-t1), doubled
-    exactly. 0 at an infinite z, NaN for NaN."""
-    if disnan(z):
-        return D64_NAN
-    return dmul(D64_TWO, sd_ndtr(dneg(dabs(z))))
+    exactly. 0 at an infinite z, NaN for NaN.
+    Past 7.625, where the tail is below 2.5e-14, with its last places (audit w982a, core/special_d64.mojo `sd_ndtr_held`'s note:
+    2^-53 z^2 of it was lost, 1.5e-13 at 37). Below that one compare, the one that asked for a NaN."""
+    var w = dabs(z)
+    var v = dmul(D64_TWO, sd_ndtr(dneg(w)))
+    if not dle(w, _NORMAL_FAR):
+        if disnan(z):
+            return D64_NAN
+        if dgt(v, D64_ZERO):  # (0 from 38.6 on, and at an infinite z)
+            return dadd(v, dmul(v, sd_ndtr_lacks(w)))
+    return v
 
 
-# HALF THE TWO-SIDED TAIL, ONCE A PATH (lane w953a): `d_log_ndtr` and `d_normal_beyond` read (1/2) `d_normal_sf2` of the one |x| in
-# three branches. Everywhere but in an Apple kernel each forms it where it reads it, as before; there `_d_half_tail` forms it
-# ahead of the branches (the note at the imports) and they read that word.
+# PHI(-|x|), ONCE A PATH (lane w953a): `d_log_ndtr` and `d_normal_beyond` read `sd_ndtr` of the one -|x| in three branches (audit
+# w982a: half of `d_normal_sf2` stood here, the same word, whose far values are given back what they lack now; the readers here do
+# that themselves or read the logarithm, which holds 2^-52 of itself without it). Everywhere but in an Apple kernel each forms it
+# where it reads it, as before; there `_d_half_tail` forms it ahead of the branches (the note at the imports) and they read that word.
 
 
 @always_inline
 def _d_half_tail(z: D64) -> D64:
     comptime if is_apple_gpu():
-        return dmul(D64_HALF, d_normal_sf2(z))
+        return sd_ndtr(dneg(dabs(z)))
     else:
         return D64_ZERO  # (nothing reads it)
 
@@ -2528,7 +2551,7 @@ def _d_half_tail_read(z: D64, once: D64) -> D64:
     comptime if is_apple_gpu():
         return once
     else:
-        return dmul(D64_HALF, d_normal_sf2(z))
+        return sd_ndtr(dneg(dabs(z)))
 
 
 def d_mills_series(w: D64) -> D64:
@@ -2569,12 +2592,7 @@ def _d_normal_beyond_arm(x: D64, once: D64) -> D64:
     if not dle(x, _THIRTY):
         return d_normal_past_30(x, D64_ONE)
     var tail = _d_half_tail_read(x, once)
-    var c = ddiv(x, _ROOT_TWO)
-    var h = dmul(D64_HALF, x)
-    var cc = dmul(c, c)
-    var hx = dmul(h, x)
-    var lacks = dadd(dsub(cc, hx), dsub(dfma(c, c, dneg(cc)), dfma(h, x, dneg(hx))))
-    return dadd(tail, dmul(tail, lacks))
+    return dadd(tail, dmul(tail, sd_ndtr_lacks(x)))
 
 
 @always_inline
@@ -2584,7 +2602,9 @@ def d_mills(w: D64) -> D64:
     logarithm and an exponential for the same quotient)."""
     if dgt(w, _THIRTY):
         return ddiv(w, d_mills_series(w))
-    var beyond = dmul(D64_HALF, d_normal_sf2(w))  # (Phi(-|w|): the two-sided tail reads |w|)
+    # (Phi(-|w|). Its rounded square is not given back: the density beside it takes w^2 / 2 rounded too, and the ratio's readers, the
+    # slopes and steps of a search or a rule, need no last place)
+    var beyond = sd_ndtr(dneg(dabs(w)))
     var q = beyond if dge(w, D64_ZERO) else dsub(D64_ONE, beyond)
     return ddiv(dmul(_INV_SQRT_2PI, dexp(dneg(dmul(D64_HALF, dmul(w, w))))), q)
 
@@ -2679,6 +2699,8 @@ def d_student_ask(dof: D64, t: D64, far: Bool) -> D64:
         var top_low = D64_ZERO
         var top = pair_sum(prod, dsub(d_log_gamma_ratio(D64_HALF, a), _d_log_gamma1p(a)), top_low)
         var e = dexp(top)
+        if not dgt(e, D64_ZERO):  # (audit w982a: a power past the float64 range, whose low words are no numbers, is 0)
+            return D64_ZERO
         return dadd(e, dmul(e, dadd(dadd(top_low, prod_low), dmul(a, log_y_low))))
     comptime if is_apple_gpu():
         # (one site; the pick knows b = 1/2 and upper False: `_d_beta_pick_any`'s STUDENT)
@@ -2737,16 +2759,15 @@ def d_stdtrit(df: D64, p: D64) -> D64:
         # the join): l is log y of y^a / (a B(a, 1/2)) = u, a = df / 2, and by the duplication formula
         # log(a B(a, 1/2)) = 2 log Gamma(1 + a) - log Gamma(1 + df) + df log 2, each with a small a's digits (lane w866: from
         # log Gamma(a + 1/2) - log Gamma(1/2) the sum held 1e-15, and l, the sum over a, 2e-12 at df = 0.001: 1e-12 of t)
-        # In two words (lane w982): log u is some hundreds here, and one word of it held 2^-52 |log u| / df of t. log u in two
-        # words, the exact sum with the shapes' word, the quotient by a with its remainder.
+        # In two words (lane w982): log u is some hundreds here, and one word of it held 2^-52 |log u| / df of t.
         var a = dmul(D64_HALF, df)
         var scale = dsub(dmul(D64_TWO, _d_log_gamma1p(a)), _d_log_gamma1p(df))
-        var log_low = D64_ZERO
-        var log_top = pair_log(u, log_low)
-        var num_low = D64_ZERO
-        var num = pair_sum(log_top, dadd(dmul(df, _LN2), scale), num_low)
-        l = ddiv(num, a)
-        low = ddiv(dadd(dfma(dneg(l), a, num), dadd(num_low, log_low)), a)
+        var level = dlog(u)
+        l = _d_root_pair(level, _d_log_lacks(u, level), dadd(dmul(df, _LN2), scale), a, low)
+    # WHAT THE LOW WORD COSTS AT EVERY LEVEL (audit w982a): two products and a sum a call, where the search's last step paid a sum and two
+    # compares more than it does now; no loop holds them. It is needed at near levels too: l in one word is rounded by up to
+    # |l| 2^-53, and half of that is t's: at one degree of freedom and p = 1e-5, l = -20.7 (t = 31,831), 8.9e-16, four of t's last
+    # places, which the step has found and the sum threw away.
     var t = dmul(dsqrt(df), dexp(dneg(dmul(D64_HALF, l))))
     t = dsub(t, dmul(t, dmul(D64_HALF, low)))
     return t if upper else dneg(t)
