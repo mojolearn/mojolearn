@@ -1000,6 +1000,35 @@ def _target_encoder() raises:
     require(_same_f32(ga, gb), "TargetEncoder(cv=KFold(4)) differs from TargetEncoder(cv=its folds)")
     _ = kfold.handle
     _ = pairs.member.handle
+    _target_encoder_partial_folds()
+
+
+def _target_encoder_partial_folds() raises:
+    """TargetEncoder(target_type='continuous', smooth=0) over folds of which one trains on fewer rows than lie outside its
+    test fold (scikit-learn 1.9.1 _target_encoder.py fit_transform: each fold's encodings are fitted on its train_idx
+    alone). One category, y = 1, 3, 5, 8. Rows 0 and 1 are encoded from row 2 alone: 5; rows 2 and 3 from rows 0 and 1:
+    (1 + 3) / 2 = 2. The fitted encoding is every row's: 17 / 4 = 4.25."""
+    var x = List[Float32](length=4, fill=0.0)
+    var y: List[Float64] = [1.0, 3.0, 5.0, 8.0]
+    var trains = List[List[Int]]()
+    trains.append([2])
+    trains.append([0, 1])
+    var tests = List[List[Int]]()
+    tests.append([0, 1])
+    tests.append([2, 3])
+    var pairs = FoldPairs(trains, tests)
+    var keys: List[String] = ["cv", "smooth", "target_type"]
+    var values = List[SchemaValue]()
+    values.append(pairs.value())
+    values.append(named_float(0.0))
+    values.append(named_text("continuous"))
+    var encoder = Member(String("TargetEncoder"), keys^, values^)
+    var got = _fit_transform_y(encoder, x, 4, 1, y)
+    var want: List[Float32] = [5.0, 5.0, 2.0, 2.0]
+    require(_same_f32(got, want), "TargetEncoder: a fold's test rows are not encoded from its own training rows alone")
+    var whole: List[Float32] = [4.25, 4.25, 4.25, 4.25]
+    require(_same_f32(apply_float32_of(encoder, x, 4, 1), whole), "TargetEncoder: the fitted encoding is not every row's")
+    _ = pairs.member.handle
 
 
 def _fit_transform_y(mut m: Member, x: List[Float32], n: Int, d: Int, y: List[Float64]) raises -> List[Float32]:
