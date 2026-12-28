@@ -80,9 +80,9 @@ def _unit_bin() raises:
             var pm = SC_PREBIN_CART if method == 0 else SC_PREBIN_QUANTILE
             var trend = SC_TREND_ASCENDING if method == 0 else SC_TREND_AUTO
             # n, d, s, method, M, min_prebin, min_bin, max_bin, min_nb, max_nb, trend, min_ev, min_nev,
-            # cat_cutoff's low word, has_cat, max_ev, max_nev, cat_cutoff's high word
-            var ints: List[Int] = [n, d, 1, pm, 12, 30, 0, 0, 0, bmax, trend, 0, 0, 0, 0, 0, 0, 0]
-            var floats: List[Float64] = [0.0, 0.0, 0.0]
+            # cat_cutoff's low word, has_cat, max_ev, max_nev, cat_cutoff's high word, the tree's leaves
+            var ints: List[Int] = [n, d, 1, pm, 12, 30, 0, 0, 0, bmax, trend, 0, 0, 0, 0, 0, 0, 0, 12]
+            var floats: List[Float64] = [0.0, 0.0, 0.0, 0.0]
             var entry: NativeDescriptorCall = scorecard_ops_device_v1 if side == 0 else scorecard_ops_host_v1
             _ = native_descriptor_call(entry, SC_OP_BIN_FIT, addrs, ints, floats)
             outs_i.append(outi^)

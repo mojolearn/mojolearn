@@ -1,0 +1,10 @@
+diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -699,5 +699,5 @@
+     if res.cut >= 0:
+         var gap = dsub(whole, sides)
+         var length = dadd(dlog(dfrom_int(nt - 1)), dsub(dlog(dfrom_int(7)), dadd(gap, gap)))
+-        res.again = dgt(best, ddiv(length, n))
++        res.again = not dgt(best, ddiv(length, n))  # SABOTAGE w1046-woe-mdlp-criterion-turned (lane w1046): the criterion's answer is turned round
+     return res^

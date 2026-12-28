@@ -95,7 +95,8 @@ from x_prep.scorecard import (
     SCO_NPREBINS, SCO_HEAD, SCF_IV, SCF_JS, SCF_HEAD, SC_METRIC_INDICES, SC_METRIC_SCORE, SC_SCALE_PDO_ODDS,
     SC_SCALE_MIN_MAX, SC_SCALE_NONE, SC_KS_TWO_SIDED, SC_KS_LESS, SC_KS_GREATER, SC_KS_AUTO, SC_KS_OI, SC_KS_OF,
     SC_LOGIT_SCALARS, SC_STATUS_OPTIMAL, SC_STATUS_INFEASIBLE, SC_STATUS_FEASIBLE, SC_STATUS_UNKNOWN, SC_TREND_ASCENDING, SC_TREND_DESCENDING, SC_TREND_PEAK,
-    SC_TREND_VALLEY, SC_TREND_AUTO, SC_TREND_AUTO_ASC_DESC, SC_PSI_GIVEN, sc_rows, sc_oi_stride, sc_of_stride,
+    SC_TREND_VALLEY, SC_TREND_AUTO, SC_TREND_AUTO_ASC_DESC, SC_TREND_AUTO_HEURISTIC, SC_TREND_PEAK_HEURISTIC,
+    SC_TREND_VALLEY_HEURISTIC, SC_TREND_CONVEX, SC_TREND_CONCAVE, SC_PREBIN_MDLP, SC_PSI_GIVEN, sc_rows, sc_oi_stride, sc_of_stride,
     sc_psi_oi_stride, sc_psi_of_stride,
 )
 # lane wiring-rows (parity-main G08 W2 edge): LogitInferenceResults.conf_int at another level, the fit's own body
@@ -125,7 +126,7 @@ comptime SC_FN_LOGISTIC_CONF_INT = 10
 comptime SC_FN_OPERATION_COUNT = 11
 comptime SC_FN_ADDRESSES = 28
 comptime SC_FN_INTS = 29
-comptime SC_FN_FLOATS = 8
+comptime SC_FN_FLOATS = 9
 #: The operation list a later tool reads (code, public name, the float words' parameter).
 comptime SC_FN_OPERATIONS = "0 woe_binning -;1 woe_transform -;2 select_features_by_iv -;3 scorecard_points -;4 scorecard_score -;5 population_stability_index -;6 characteristic_stability_index -;7 ks_2samp -;8 scorecard_ks -;9 logistic_inference -;10 logistic_conf_int -"
 #: The address slot of the column's scorecard table entry (the route row's companion).
@@ -329,7 +330,7 @@ def _bin_read_feature(j: Int, at: Int):
 #    dict's numbers, 20 its text keys' bytes, 21 u, 22 uw, 23 outlier_detector (SC_OUTLIER_*), 24 outlier_params' count,
 #    25 its keys' bytes, 26 split_digits (_NO_DIGITS: None), 27 dtype was a text that is no type word (the union's text form)
 # floats 0 min_prebin_size, 1 min_bin_size, 2 max_bin_size, 3 min_event_rate_diff, 4 cat_cutoff, 5 cat_unknown (NaN:
-#    None), 6 time_limit, 7 max_pvalue (0: None)
+#    None), 6 time_limit, 7 max_pvalue (0: None), 8 gamma
 # None of min_n_bins, max_n_bins, the four count bounds, min_bin_size, max_bin_size and cat_cutoff is 0, a value the schema's
 #    own range refuses from a caller (for the two minimum counts 0 and None ask the same thing)
 # RESULT (minted): n_features, max_n_bins (int64); dtype, status, monotonic_trend (TEXT [d]); n_bins, n_prebins,
@@ -393,6 +394,16 @@ def _trend_name(code: Int) -> String:
         return "auto"
     if code == SC_TREND_AUTO_ASC_DESC:
         return "auto_asc_desc"
+    if code == SC_TREND_AUTO_HEURISTIC:
+        return "auto_heuristic"
+    if code == SC_TREND_PEAK_HEURISTIC:
+        return "peak_heuristic"
+    if code == SC_TREND_VALLEY_HEURISTIC:
+        return "valley_heuristic"
+    if code == SC_TREND_CONVEX:
+        return "convex"
+    if code == SC_TREND_CONCAVE:
+        return "concave"
     return "none"
 
 
@@ -671,6 +682,18 @@ def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> 
     if not (prebin_size > 0.0 and prebin_size <= 0.5):
         raise Error("ValueError: woe_binning: min_prebin_size must be in (0, 0.5]")
     var min_prebin = max(Int(ceil(prebin_size * Float64(n))), 1)
+    var leaves = m_max
+    if method == SC_PREBIN_MDLP and made == 0:
+        # max_n_prebins does not bound this method (optbinning's neither): its prebins hold min_prebin records each
+        var numeric = False
+        for j in range(d):  # small-loop(features: their kinds)
+            numeric = numeric or Int(kinds[j]) == SC_KIND_NUMERIC
+        if numeric:
+            var own = n // min_prebin
+            if own > 256:
+                raise Error("ValueError: woe_binning: prebinning_method 'mdlp' makes up to 1 / min_prebin_size prebins, and at most "
+                            + "256 are held: min_prebin_size must be at least 1/256")
+            m_max = max(own, 2) if has_cat == 0 else max(own, m_max)
     var min_nb = 0
     if q[unsafe_offset=8] != 0:
         min_nb = q[unsafe_offset=8]
@@ -732,11 +755,11 @@ def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> 
                                 Int(outi.unsafe_ptr()), Int(outf.unsafe_ptr()), Int(cv.unsafe_ptr()),
                                 Int(cb.unsafe_ptr())]
     var ints: List[Int] = [n, d, s, method_word, m_max, min_prebin, min_bin, max_bin, min_nb, max_nb, trend, counts[2],
-                           counts[0], Int(cut_words[0]), has_cat, counts[3], counts[1], Int(cut_words[1])]
+                           counts[0], Int(cut_words[0]), has_cat, counts[3], counts[1], Int(cut_words[1]), leaves]
     # max_pvalue (0: None): two bins are apart when |z| reaches the normal quantile of 1 - max_pvalue / 2 (at 1 every
     # pair does: no test)
     var critical = Float64(sc_ndtri(Float32(0.5 * f[unsafe_offset=7]))) if f[unsafe_offset=7] > 0.0 and f[unsafe_offset=7] < 1.0 else 0.0
-    var floats: List[Float64] = [diff, critical * critical, Float64(q[unsafe_offset=15])]
+    var floats: List[Float64] = [diff, critical * critical, Float64(q[unsafe_offset=15]), f[unsafe_offset=8]]
     _call(table, SC_OP_BIN_FIT, addresses, ints, floats)
     slots.keep()
     _ = len(codes)

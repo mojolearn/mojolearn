@@ -460,7 +460,7 @@ def sc_bin_fit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
     var q_words = List[Int32](length=SCQ_WORDS, fill=Int32(0))
     for w in range(SCQ_WORDS):  # small-loop(plan words: fixed count)
         q_words[w] = Int32(p[unsafe_offset=w])
-    var qf_words: List[Float32] = [Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=1]), Float32(f[unsafe_offset=2])]  # the SCQF_WORDS
+    var qf_words: List[Float32] = [Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=1]), Float32(f[unsafe_offset=2]), Float32(f[unsafe_offset=3])]  # the SCQF_WORDS
     var ctx = x_prep_ctx()
     var cvw = d * n if has_cat != 0 else 1
     var dx = _x_in(ctx, a[unsafe_offset=0], n * d)

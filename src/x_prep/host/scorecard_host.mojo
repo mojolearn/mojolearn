@@ -54,7 +54,7 @@ def sc_bin_fit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, M
     var q_words = List[Int32](length=SCQ_WORDS, fill=Int32(0))
     for w in range(SCQ_WORDS):  # small-loop(plan words: fixed count)
         q_words[w] = Int32(p[unsafe_offset=w])
-    var qf_words: List[Float32] = [Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=1]), Float32(f[unsafe_offset=2])]  # the SCQF_WORDS
+    var qf_words: List[Float32] = [Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=1]), Float32(f[unsafe_offset=2]), Float32(f[unsafe_offset=3])]  # the SCQF_WORDS
     var u_words = List[UInt64](length=max(d * n, 1), fill=UInt64(0))
     var wi_words = List[Int32](length=max(d * sc_wi_stride(n, bmax, mm, has_cat), 1), fill=Int32(0))
     var wf_words = List[Float32](length=max(d * sc_wf_stride(n, bmax, mm), 1), fill=Float32(0))
