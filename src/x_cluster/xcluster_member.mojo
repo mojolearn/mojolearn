@@ -320,6 +320,7 @@ from cluster.kmeans_variants_api import VARIANTS_CAP_FOLD_X
 # lane vdf-scope-cluster3: THE FOLD X WORD (core/fold_x_device.mojo), the member side (lane vdf-scope-linear).
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_f32, member_fold_store_ready,
+    MemberFoldColumn, member_fold_column_open, member_fold_column_close,
 )
 from core.cluster_member_words import member_words_f32_slots, member_words_take_f32
 # lane M-XCL (pass 3): Harmony, SelfOrganizingMap and FlowSOM as kinds 6, 7, 8 (their typed entries in route.third;
@@ -874,17 +875,18 @@ def _minibatch_fit(slot: _Slot, call: _Call) raises:
     # Explicit starting centers (lane mf-clu6): the door's refusals in its
     # order (bindings/cluster_fit_public_native_unpack.mojo `_init_array`:
     # a NaN or an infinity, then the shape), then the entry's auxiliary words
-    # are the centers and the weights end to end, as the door lays them out
-    # (`VariantsAuxiliaryPins`); without them, the caller's weight span,
-    # borrowed. Under MEMBER_SEEDS_LENT (lane typed-core-L4 wave 4f) the
+    # are the centers, and the weights go by their own address word (audit
+    # w1011a: they were copied behind the centers): the caller's words, or a
+    # fold's slot. Under MEMBER_SEEDS_LENT (lane typed-core-L4 wave 4f) the
     # caller lent those auxiliary words in `call.y`, admitted and refused in
     # its order: read by pointer, nothing copied or rescanned.
     var lent = (call[].flags & MEMBER_SEEDS_LENT) != 0
     var has_init = (w[unsafe_offset=2] == 2.0) if lent else (len(slot[].words) > _param_count(kind))
-    var aux = List[Float32]()
-    var auxiliary = weights
+    var auxiliary = VariantsSpan(0, 0)
+    var weights_word = weights.address
     if lent:
         auxiliary = _lent_aux(call, kind)
+        weights_word = 0  # (the caller lent them behind the centers)
     elif has_init:
         var start_rows = Int(w[unsafe_offset=11])
         var start_cols = Int(w[unsafe_offset=12])
@@ -893,12 +895,7 @@ def _minibatch_fit(slot: _Slot, call: _Call) raises:
         if start_rows != k or start_cols != cols:
             raise Error("The shape of the initial centers (" + String(start_rows) + ", " + String(start_cols)
                 + ") does not match the number of clusters " + String(k) + " and features " + String(cols) + ".")
-        aux = List[Float32](unsafe_uninit_length=k * cols + weights.count)
-        unsafe_memcpy(dest=aux.unsafe_ptr(), src=_data(slot, _MB_DATA), count=k * cols)
-        if weights.count > 0:
-            unsafe_memcpy(dest=aux.unsafe_ptr().unsafe_offset(k * cols), src=_F32P(unsafe_from_address=weights.address),
-                count=weights.count)
-        auxiliary = VariantsSpan(Int(aux.unsafe_ptr()), len(aux))
+        auxiliary = VariantsSpan(Int(_data(slot, _MB_DATA)), k * cols)  # (the state's own words, read in place)
     var output = _fit_output(call, kind, rows, k)
     var wanted = _labels_wanted(call)
     if output == MEMBER_OP_PREDICT and not wanted:
@@ -915,7 +912,7 @@ def _minibatch_fit(slot: _Slot, call: _Call) raises:
     var request = MiniBatchFitRequest(VariantsSpan(call[].x.data, rows * cols), auxiliary, rows, cols, k,
         Int(w[unsafe_offset=4]), Int(w[unsafe_offset=7]), Int(w[unsafe_offset=8]), Int(w[unsafe_offset=9]), Int(w[unsafe_offset=3]), has_init, Int(bitcast[DType.int64](w[unsafe_offset=6])),
         w[unsafe_offset=2] == 1.0, weights.count > 0, (call[].route.flags & VARIANTS_CAP_DEVSCAN) != 0, w[unsafe_offset=5], w[unsafe_offset=10], history,
-        wanted)
+        wanted, weights_word)
     var result = VariantsResultSlot()
     try:
         _driver(call).minibatch_fit(request, result)
@@ -923,7 +920,6 @@ def _minibatch_fit(slot: _Slot, call: _Call) raises:
         if String(error).find("contains NaN or infinity") >= 0:
             raise Error("mojolearn: X contains NaN or infinity")
         raise error
-    _ = len(aux)  # the auxiliary words outlive the entry
     swap(slot[].centers, result.storage[0].centers)
     swap(slot[].counts, result.storage[0].counts)
     if wanted:
@@ -970,7 +966,7 @@ def _minibatch_partial(slot: _Slot, call: _Call) raises:
     var auxiliary = _lent_aux(call, kind)
     var request = MiniBatchPartialRequest(VariantsSpan(call[].x.data, rows * cols), auxiliary, rows, cols,
         Int(slot[].words[1]), s[unsafe_offset=0] != 0.0, Int(s[unsafe_offset=1]), Int(s[unsafe_offset=2]), Int(s[unsafe_offset=3]), Int(s[unsafe_offset=4]), Int(s[unsafe_offset=5]), Int(s[unsafe_offset=6]),
-        s[unsafe_offset=7] != 0.0, s[unsafe_offset=8])
+        s[unsafe_offset=7] != 0.0, s[unsafe_offset=8], 0)  # (the caller lent the weights behind the centers)
     _release_resident(slot, call)
     slot[].clear()
     var result = VariantsResultSlot()
@@ -999,7 +995,7 @@ def _minibatch_partial_kept(slot: _Slot, call: _Call) raises:
     read, with the model's `_partial_batch` / `_partial_init` / `_partial_state` / `n_steps_` here in the slot.
     The same entry call (`minibatch_partial`) on auxiliary words laid out once per step, as the door's
     `VariantsAuxiliaryPins` lays them out (the first step's explicit starting centers, or the state's centers and
-    counts, then the weights). The state is replaced only when the step returns (a refused step keeps the previous
+    counts; the weights by their own address). The state is replaced only when the step returns (a refused step keeps the previous
     fit, as the door's model keeps its attributes). Once per partial_fit call; no loop over rows here."""
     var kind = slot[].kind
     _whole_x(call, kind)
@@ -1034,7 +1030,7 @@ def _minibatch_partial_kept(slot: _Slot, call: _Call) raises:
     if len(slot[].scalars) >= 3:
         prev_steps = slot[].scalars[1]
         prev_iter = slot[].scalars[2]
-    var head = 0  # the auxiliary words before the weights
+    var auxiliary = VariantsSpan(0, 0)  # the starting centers, or the state's centers and counts
     var aux = List[Float32]()
     if first:
         cluster_rows_cover(k, rows)
@@ -1054,9 +1050,7 @@ def _minibatch_partial_kept(slot: _Slot, call: _Call) raises:
             if start_rows != k or start_cols != cols:
                 raise Error("The shape of the initial centers (" + String(start_rows) + ", " + String(start_cols)
                     + ") does not match the number of clusters " + String(k) + " and features " + String(cols) + ".")
-            head = k * cols
-            aux = List[Float32](unsafe_uninit_length=head + weights.count)
-            unsafe_memcpy(dest=aux.unsafe_ptr(), src=_data(slot, _MB_DATA), count=head)
+            auxiliary = VariantsSpan(Int(_data(slot, _MB_DATA)), k * cols)  # (the state's own words, read in place)
         var seed = Int(bitcast[DType.int64](w[unsafe_offset=6]))
         high = minibatch_seed_high(seed)
         low = minibatch_seed_low(seed)
@@ -1074,18 +1068,13 @@ def _minibatch_partial_kept(slot: _Slot, call: _Call) raises:
         if len(slot[].scalars) >= 3:
             prev_steps = slot[].scalars[1]
             prev_iter = slot[].scalars[2]
-        head = k * cols + k
-        aux = List[Float32](unsafe_uninit_length=head + weights.count)
+        aux = List[Float32](unsafe_uninit_length=k * cols + k)
         unsafe_memcpy(dest=aux.unsafe_ptr(), src=slot[].centers.unsafe_ptr(), count=k * cols)
         unsafe_memcpy(dest=aux.unsafe_ptr().unsafe_offset(k * cols), src=slot[].counts.unsafe_ptr(), count=k)
-    if weights.count > 0:
-        if len(aux) == 0:
-            aux = List[Float32](unsafe_uninit_length=weights.count)
-        unsafe_memcpy(dest=aux.unsafe_ptr().unsafe_offset(head), src=_F32P(unsafe_from_address=weights.address),
-            count=weights.count)
-    var auxiliary = VariantsSpan(Int(aux.unsafe_ptr()), len(aux)) if len(aux) > 0 else VariantsSpan(0, 0)
+        auxiliary = VariantsSpan(Int(aux.unsafe_ptr()), len(aux))
+    # (audit w1011a: the weights go by their own address; they were copied behind the centers)
     var request = MiniBatchPartialRequest(VariantsSpan(call[].x.data, rows * cols), auxiliary, rows, cols, k, first,
-        mode, init_size, batch, since, high, low, weights.count > 0, w[unsafe_offset=10])
+        mode, init_size, batch, since, high, low, weights.count > 0, w[unsafe_offset=10], weights.address)
     var result = VariantsResultSlot()
     _driver(call).minibatch_partial(request, result)
     _ = len(aux)  # the auxiliary words outlive the entry
@@ -3104,8 +3093,10 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
     this call owns; the fold's rows taken ON THE DEVICE into a fresh slot
     (`member_fold_x_open`), and the variants entry uploads them from there
     (THE FOLD X WORD). A fit's sample weights are the base's column taken
-    through the same index on the host (bit for bit, row chunks across the
-    host's cores). Same rows in
+    through the same index: MiniBatchKMeans' on the device, as X's rows (the
+    column found in the scope's cache by its own pin, or put for this call;
+    audit w1011a), BisectingKMeans', whose fit reads host weights, on the
+    host (row chunks across the host's cores). Same rows in
     the same order as the host gather: the same bytes as the host-index path
     and the CPU column. The call's views are restored and the fold slot
     freed whether the operation returns or raises; the fitted state keeps
@@ -3119,6 +3110,7 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
     if not x.dense_host(MEMBER_F32):
         raise Error("TypeError: a " + _name(kind) + " member reads X as a dense host float32 view")
     var fold = MemberFoldX()
+    var fold_w = MemberFoldColumn()
     var host_w = List[Float32]()
     var weighted = operation == MEMBER_OP_FIT and weights.rows > 0
     var failure = String("")
@@ -3128,9 +3120,14 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
         if weighted:
             if not weights.dense_host(MEMBER_F32) or weights.rows * weights.cols != x.rows:
                 raise Error("ValueError: sample_weight and X have different numbers of rows")
-            host_w = List[Float32](length=max(fold.rows, 1), fill=Float32(0.0))
-            member_fold_take_f32(weights.data, fold.index, fold.rows, 1, Int(host_w.unsafe_ptr()))
-            call[].weights = MemberMatrix(Int(host_w.unsafe_ptr()), fold.rows, 1)
+            if kind == _KIND_MINIBATCH:
+                member_fold_column_open(call, fold, MemberMatrix(weights.data, x.rows, 1), call[].weights_pin,
+                                        call[].weights_pin_kept, fold_w, "sample_weight", _name(kind))
+                call[].weights = MemberMatrix(fold_w.word(), fold.rows, 1)
+            else:
+                host_w = List[Float32](length=max(fold.rows, 1), fill=Float32(0.0))
+                member_fold_take_f32(weights.data, fold.index, fold.rows, 1, Int(host_w.unsafe_ptr()))
+                call[].weights = MemberMatrix(Int(host_w.unsafe_ptr()), fold.rows, 1)
         call[].row_index = MemberMatrix()
         _fold_run(slot, call, operation)
     except error:
@@ -3138,6 +3135,11 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
     call[].x = x
     call[].weights = weights
     call[].row_index = index
+    try:
+        member_fold_column_close(fold, fold_w)
+    except weights_error:
+        if failure.byte_length() == 0:
+            failure = "RuntimeError: a " + _name(kind) + " member's fold weights were not freed: " + String(weights_error)
     try:
         member_fold_x_close(fold)
     except close_error:

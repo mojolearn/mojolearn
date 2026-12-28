@@ -410,15 +410,22 @@ trait ClusterOps(KmeansPlusPlusOps):
     def mb_cum_weights(mut self, w: Int, n: Int, cum: Int) raises -> Float64:
         """The n rows' cumulative weights into the int slot `cum` (2 n words, `minibatch_cells.mb_cum_word`) from the
         float slot `w`, made in the column (lane w1011; `minibatch_cells` THE CUMULATIVE WEIGHTS). Answers their total,
-        or -1 when a weight is negative or not a number: the one word of the pass that comes home, once per fit."""
+        or -1 when a weight is negative, infinite or not a number: with that flag the only words of the pass that come
+        home, once per call."""
         ...
 
-    def mb_update(mut self, b: Int, batch: Int, labels: Int, c: Int, w: Int, k: Int, d: Int) raises:
-        """MiniBatchKMeans' `update_center_dense` with unit weights for every
+    def mb_zero_at(mut self, w: Int, idx: Int, m: Int) raises:
+        """w[idx[t]] = 0, t < m (`w` a float slot, `idx` an int slot): rows taken out of a weighted draw without
+        replacement (lane w1011a)."""
+        ...
+
+    def mb_update(mut self, b: Int, batch: Int, labels: Int, c: Int, w: Int, k: Int, d: Int, bw: Int) raises:
+        """MiniBatchKMeans' `update_center_dense` for every
         center, in place: the centers `c` (k x d) and counts `w` (k) from the
         batch rows `b` (batch x d) and their labels, each center's chain the
-        host loop's (`c * w`, `+ x` in batch order, `w += wsum`, `* (1 / w)`),
-        a center without rows untouched (lane/neural-pass133)."""
+        cells' (`c * w`, `+ x` in batch order, `w += wsum`, `* (1 / w)`),
+        a center without rows untouched (lane/neural-pass133). `bw` the float
+        slot of the rows' weights, -1 unit (every step of a fit)."""
         ...
 
     def mb_assign(mut self, src: Int, d: Int, idx: Int, m: Int, c: Int, k: Int, labels: Int, dist: Int, dst: Int) raises:
