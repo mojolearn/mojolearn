@@ -57,6 +57,7 @@ from core.member_abi import (
     MEMBER_FIT_OPTIONS,
 )
 from core.gbdt_names import gbdt_raw_call_words
+from core.nested_start import nested_start_of  # lane w1072
 from core.member_families import (
     MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_DART,
     MEMBER_FAMILY_EXPLAIN, MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_SGD, MEMBER_FAMILY_CD,
@@ -583,6 +584,11 @@ def _gbdt_forest(mut s: ExplainState, data_given: Bool) raises:
                 + " (cat_features): its splits test a category or a target statistic, not a threshold on a"
                 + " column of X, so tree SHAP values over the input columns do not apply. Explain a model"
                 + " fitted without cat_features (categories encoded as numbers)")
+    if nested_start_of(entry[].plan, entry[].state) != 0:
+        # lane w1072: the raw score is the init estimator's part and the trees'; the trees alone would explain another model
+        raise Error("NotImplementedError: TreeExplainer: this " + entry[].record.name + " starts from an init estimator,"
+            + " whose part of the prediction is no tree of the model. Explain it with KernelExplainer, or explain a"
+            + " model fitted with init=None or init='zero'")
     var text = _export(s.model, _GB_MODEL_TEXT)
     var nbytes = text.count()
     while nbytes > 0 and text.bytes[nbytes - 1] == 0:  # small-loop(the text block's NUL end: one byte)
