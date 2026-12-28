@@ -1833,15 +1833,22 @@ def _moved_there(a: MxIntPtr, src: Int, shape: List[Int], order: List[Int], dst:
     var extents = List[Int]()
     var strides = List[Int]()
     var parts = 2 if _is_complex(a) else 1  # (a pair's two words are one more axis, the last)
-    for t in range(len(order)):  # small-loop(the array's axes)
-        var stride = parts
-        for axis in range(order[t] + 1, len(shape)):
-            stride *= shape[axis]
-        extents.append(shape[order[t]])
-        strides.append(stride)
-    if parts == 2:
-        extents.append(2)
-        strides.append(1)
+    for t in range(len(order) + parts - 1):  # small-loop(the array's axes)
+        var extent = 2
+        var stride = 1
+        if t < len(order):
+            extent = shape[order[t]]
+            stride = parts
+            for axis in range(order[t] + 1, len(shape)):
+                stride *= shape[axis]
+        # neighbours that stay neighbours are one axis: the kit's move takes eight, and eight of pairs would be nine
+        var last = len(extents) - 1
+        if last >= 0 and strides[last] == stride * extent:
+            extents[last] *= extent
+            strides[last] = stride
+        else:
+            extents.append(extent)
+            strides.append(stride)
     var kit = _kit(a)
     try:
         var turned = kit.permute(kit.lend(src, 1, parts * linalg_fn_count(shape)), extents, strides)
