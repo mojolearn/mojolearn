@@ -47,8 +47,8 @@ multiple of WORDS = 2 float32 words. `_admit` holds the blocks it is handed to t
 block that starts elsewhere is a refusal and never an unaligned load.
 
 REFUSED IN WORDS: a layer, a batch's activations or a batch's gradients past 2^30 elements (a product's kernel counts
-in Int32). Every activation (identity, logistic, tanh, relu), both solvers (adam, sgd with its schedules, momentum and
-Nesterov's step), the three losses and early stopping are served in binary64; nothing of a float64 fit runs in float32.
+in Int32). Every activation (identity, logistic, tanh, relu), the three solvers (adam, sgd with its schedules, momentum and
+Nesterov's step, lbfgs), the four losses, sample weights and early stopping are served in binary64; nothing of a float64 fit runs in float32.
 
 `fast`: no fast-only branch; a `fast` library runs this computation, with the identical loop (the note above trait
 MLPStep) and core/d64_words.mojo's pins relaxing as they do for every identical float64 body.
@@ -564,14 +564,11 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
         var least = dmul(dw(_QN_PAIR), dsqrt(dmul(dw(self.qn_home[_QN_SS]), yy)))
         if dgt(sy, least) and dgt(sy, D64_ZERO):
             self.qn_rho[k] = dv(ddiv(D64_ONE, sy))
+            self.qn_gamma = dv(ddiv(sy, yy))  # (a skipped pair leaves the scale of the one held before it)
             self.qn_head = (k + 1) % LBFGS_M
             self.qn_count = min(self.qn_count + 1, LBFGS_M)
         elif self.qn_count == LBFGS_M:
             self.qn_count = LBFGS_M - 1  # the slot held the oldest pair
-        if self.qn_count > 0:
-            # the scale s . y / y . y of the newest pair HELD (a skipped pair leaves the one before it)
-            if self.qn_head != k:
-                self.qn_gamma = dv(ddiv(sy, yy))
         self.qn_loss = loss
         var stop = self._qn_direction(ex, lw, p, o, tol)
         return LbfgsMove(True, stop, loss)
