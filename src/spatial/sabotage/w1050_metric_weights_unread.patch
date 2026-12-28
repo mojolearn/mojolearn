@@ -1,0 +1,12 @@
+diff --git a/spatial/distance_fn_entry.mojo b/spatial/distance_fn_entry.mojo
+--- a/spatial/distance_fn_entry.mojo
++++ b/spatial/distance_fn_entry.mojo
+@@ -1217,7 +1217,7 @@
+         q[_I_PGIVEN] = 1
+         f[_F_P] = ask.p
+     var values = List[Float32]()
+-    if ask.form != MSPACE_FORM_NONE:
++    if ask.form != MSPACE_FORM_NONE and k < 0:  # SABOTAGE w1050-metric-weights-unread: metric_params' values are not read
+         values = _ask_values(ask, k)
+         a[_A_W if ask.form == MSPACE_FORM_W else (_A_V if ask.form == MSPACE_FORM_V else _A_VI)] = Int(values.unsafe_ptr())
+     if ask.code == PD_NAN_EUCLIDEAN:

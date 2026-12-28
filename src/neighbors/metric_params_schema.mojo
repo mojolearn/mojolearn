@@ -40,6 +40,10 @@ from neighbors.metric_space import (
     MetricSpace, MSPACE_FORM_NONE, MSPACE_FORM_W, MSPACE_FORM_V, MSPACE_FORM_COV, MSPACE_FORM_VI, MSPACE_TAIL,
     MSPACE_TAIL_VALUES, MSPACE_TEXT_NO_V, MSPACE_TEXT_NO_VI,
 )
+from neighbors.impl.distance.detail.distance_cells import (
+    PD_CITYBLOCK, PD_COSINE, PD_EUCLIDEAN, PD_MAHALANOBIS, PD_MINKOWSKI, PD_SEUCLIDEAN, pd_metric_takes_weights,
+)
+from neighbors.pairwise_ask import PAIRWISE_TAIL_HEAD
 
 #: core/member_param_tree.mojo SCHEMA_VALUE_TREE, TREE_LIST, TREE_TUPLE, TREE_DICT (restated, as core/member_schema.mojo
 #: restates them: that module imports the host door, which imports the schema and so this one)
@@ -382,6 +386,67 @@ def metric_params_words(owner: String, cover: Bool, metric: String, given: Schem
     if got.p_given and own_p:
         schema_word_put(words, _P_WORD, got.p)
     got.put_tail(words)
+
+
+def pairwise_params_words(code: Int, metric: String, given: SchemaValue, own_p: Float64, derived: Bool,
+                          mut words: List[Float64], tail: Int) raises -> Float64:
+    """metric_params of an estimator that hands them to scikit-learn's `pairwise_distances` (lane w1050: TSNE, MDS,
+    ClassicalMDS, Isomap, OPTICS): the keywords `pairwise_distances(X, metric=..., **metric_params)` takes for the PD_* code
+    `code` spelled `metric`: 'p' (minkowski; `own_p` where the dict gives none), 'w' (one weight a feature: the metrics SciPy
+    weighs; euclidean, manhattan and cosine are scikit-learn's own functions and take none), 'V' (seuclidean) and 'VI'
+    (mahalanobis). Values become the tail from word `tail` (neighbors/pairwise_ask.mojo THE NEW WORDS); without any no word is
+    written. `derived`: a missing V or VI is X's own (pairwise_distances' default); otherwise it is refused, where the
+    reference searches neighbours by the metric and cannot do without. Returns minkowski's power. Raises the refusal. Once
+    per construction and stage check."""
+    var got = _Params()
+    if given.kind == _TREE:
+        got.refusal = _tree(given, got.entries)
+    elif given.kind == SCHEMA_VALUE_DICT:
+        got.refusal = _dotted(given, got.entries)
+    var weighed = pd_metric_takes_weights(code) and code != PD_EUCLIDEAN and code != PD_CITYBLOCK and code != PD_COSINE
+    var p = own_p
+    for k in range(len(got.entries) if got.refusal.byte_length() == 0 else 0):  # small-loop(the keys: a handful)
+        var name = got.entries[k].name.copy()
+        if code == PD_MINKOWSKI and name == "p":
+            if got.entries[k].rank != 0:
+                got.refusal = String("TypeError: metric_params['p'] takes one number")
+            else:
+                p = got.entries[k].values[0]
+        elif weighed and name == "w":
+            got.refusal = _vector_refused(got.entries[k])
+            got.form = MSPACE_FORM_W
+            got.kept = k
+        elif code == PD_SEUCLIDEAN and name == "V":
+            got.refusal = _vector_refused(got.entries[k])
+            got.form = MSPACE_FORM_V
+            got.kept = k
+        elif code == PD_MAHALANOBIS and name == "VI":
+            got.refusal = _matrix_refused(got.entries[k])
+            got.form = MSPACE_FORM_VI
+            got.kept = k
+        else:
+            got.refusal = ("TypeError: metric " + schema_repr_text(metric) + " got an unexpected keyword argument "
+                + schema_repr_text(name) + " in metric_params")
+        if got.refusal.byte_length() > 0:
+            break
+    if got.refusal.byte_length() == 0 and code == PD_MINKOWSKI:
+        if not (p > 0.0):
+            got.refusal = String("ValueError: p must be greater than 0")
+        elif p < _F32_MIN:
+            got.refusal = ("ValueError: metric 'minkowski' p=" + schema_float_repr(p) + " is subnormal in float32; the "
+                + "flush policy differs by vendor so this cannot be one arithmetic; pass a larger p")
+    if got.refusal.byte_length() == 0 and got.kept < 0 and not derived:
+        got.refusal = _missing(metric)
+    if got.refusal.byte_length() > 0:
+        raise Error(got.refusal)
+    if got.kept >= 0:
+        ref entry = got.entries[got.kept]
+        schema_word_put(words, tail, Float64(got.form))
+        schema_word_put(words, tail + 1, Float64(entry.cols if entry.rank == 2 else len(entry.values)))
+        schema_word_put(words, tail + 2, 0.0)  # (minkowski's power is the estimator's own word)
+        for k in range(len(entry.values)):  # small-loop(the metric's own values)
+            schema_word_put(words, tail + PAIRWISE_TAIL_HEAD + k, entry.values[k])
+    return p
 
 
 def metric_params_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],

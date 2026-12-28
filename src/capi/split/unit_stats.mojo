@@ -49,6 +49,10 @@ from spatial.function_rows_distance import fn_distance_route_serves, fn_distance
 from core.seam_ids_u3 import SEAM_CONDENSED_DISTANCES
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from spatial.distance_fn_entry import distance_condensed
+# lane w1050: an estimator's distances by a metric's name (spatial/seam_pairwise.mojo), by pairwise_distances' own run
+from core.seam_ids_u3 import SEAM_PAIRWISE_ROWS
+from neighbors.pairwise_ask import pairwise_ask_of_ints
+from spatial.distance_fn_entry import distance_rows
 
 
 def _refusal(family: Int, device: Int, mode: Int, vendor: Int) -> String:
@@ -100,6 +104,14 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         distance_condensed[not MEMBER_ROUTE_COLUMN_HOST](split_int(aa, na, 0), split_int(pp, np, 1),
                                                          split_int(pp, np, 2), split_int(pp, np, 3),
                                                          split_int(aa, na, 1), split_int(pp, np, 4) != 0)
+        return
+    if seam == SEAM_PAIRWISE_ROWS:  # lane w1050: once per fit, or per block of rows, by a metric without a kernel there
+        var ints = List[Int](capacity=np)
+        for k in range(np):  # small-loop(the request's words: the metric's own values)
+            ints.append(split_int(pp, np, k))
+        distance_rows[not MEMBER_ROUTE_COLUMN_HOST](split_int(aa, na, 0), split_int(pp, np, 1), split_int(pp, np, 2),
+                                                    split_int(pp, np, 3), split_int(pp, np, 4),
+                                                    pairwise_ask_of_ints(ints, 5), split_int(aa, na, 1))
         return
     if seam == SEAM_SCHEMA_ROWS:  # last: once per estimator per binary, after every per-call seam
         schema_rows_put(schema_rows_stats(split_int(pp, np, 1)), aa, na)

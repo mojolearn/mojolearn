@@ -1,0 +1,12 @@
+diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
+--- a/x_cluster/xcluster_member.mojo
++++ b/x_cluster/xcluster_member.mojo
+@@ -1388,7 +1388,7 @@
+         name = String("braycurtis")
+     elif metric.code >= PAIRWISE_METRIC_BASE:
+         name = pd_metric_name(metric.code - PAIRWISE_METRIC_BASE)
+-    if not neighbor_tree_serves(kind, code):
++    if not neighbor_tree_serves(kind, code) and rows < 1:  # SABOTAGE w1050-optics-kd-tree-unrefused
+         neighbor_algorithm_refuse("OPTICS", kind, name)
+     if min_samples < 1 or min_samples > rows:
+         raise Error("ValueError: mojolearn OPTICS: min_samples=" + String(min_samples) + " is not between 1 and the "

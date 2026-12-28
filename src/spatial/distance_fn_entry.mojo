@@ -95,8 +95,12 @@ from core.result_store import ResultArray, result_mint
 from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx
 from core.device_lent import (
-    LENT_INFINITE, LENT_NAN, LENT_NEGATIVE, answer_land, answer_words, lent_marks, lent_words,
+    LENT_INFINITE, LENT_NAN, LENT_NEGATIVE, answer_land, answer_words, is_lent_word, lent_address, lent_marks, lent_words,
 )
+from core.host_finite_scan import host_all_finite_f32
+# lane w1050: a metric and its keywords as an estimator holds them (`distance_rows`)
+from neighbors.metric_space import MSPACE_FORM_NONE, MSPACE_FORM_V, MSPACE_FORM_VI, MSPACE_FORM_W
+from neighbors.pairwise_ask import PairwiseAsk
 from core.device_result import DeviceAnswer
 from core.device_write import DEVICE_ARRAY_BIT, land_words, on_device
 from core.fold_x_word import fold_x_word
@@ -106,7 +110,7 @@ from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add
 from checks.numerics import identical_log64
 from std.math import sqrt
 from neighbors.impl.distance.detail.distance_cells import (
-    pair_distance, pd_nan, pd_metric_takes_weights, pd_metric_is_boolean, l2_unexp_core,
+    pair_distance, pd_nan, pd_metric_name, pd_metric_takes_weights, pd_metric_is_boolean, l2_unexp_core,
     PD_EUCLIDEAN, PD_SQEUCLIDEAN, PD_CITYBLOCK, PD_CHEBYSHEV, PD_MINKOWSKI, PD_COSINE, PD_CORRELATION, PD_CANBERRA,
     PD_BRAYCURTIS, PD_JENSENSHANNON, PD_SEUCLIDEAN, PD_MAHALANOBIS, PD_HAMMING, PD_JACCARD, PD_DICE,
     PD_ROGERSTANIMOTO, PD_RUSSELLRAO, PD_SOKALSNEATH, PD_YULE, PD_HAVERSINE, PD_NAN_EUCLIDEAN, PD_METRIC_COUNT,
@@ -933,7 +937,7 @@ def _metric_values[qo: MutOrigin, fo: MutOrigin, //](
     elif q[unsafe_offset=_I_PGIVEN] != 0:
         # (lane w848) metric='euclidean' with p=3 answered the euclidean distances and dropped the 3; the reference's
         # metric functions refuse the keyword, as w, V and VI of another metric are refused in `_prepare`
-        raise Error("TypeError: " + who + ": p is the minkowski metric's; metric '" + _metric_name(metric)
+        raise Error("TypeError: " + who + ": p is the minkowski metric's; metric '" + pd_metric_name(metric)
                     + "' takes none")
     if metric == PD_HAVERSINE and k != 2:
         raise Error("ValueError: Haversine distance only valid in 2 dimensions")
@@ -1002,7 +1006,7 @@ def _prepare[ao: MutOrigin, qo: MutOrigin, fo: MutOrigin, //, DEVICE: Bool](
     pl.root = metric == PD_NAN_EUCLIDEAN and (op != DISTANCE_FN_NAN_EUCLIDEAN or q[unsafe_offset=_I_SQUARED] == 0)
     var w = a[unsafe_offset=_A_W]
     if w != 0 and not pd_metric_takes_weights(metric):
-        raise Error("TypeError: " + who + ": metric '" + _metric_name(metric) + "' takes no weights w")
+        raise Error("TypeError: " + who + ": metric '" + pd_metric_name(metric) + "' takes no weights w")
     if (pl.lent & _ON_W) != 0:
         comptime if DEVICE:
             if (lent_marks(_dist_ctx(), w, k) & LENT_NEGATIVE) != 0:
@@ -1023,7 +1027,7 @@ def _prepare[ao: MutOrigin, qo: MutOrigin, fo: MutOrigin, //, DEVICE: Bool](
         pl.w = _seuclidean_weights[DEVICE](x, m, y if (has_y and scipy_fn) else 0, n if (has_y and scipy_fn) else 0, k,
                                            a[unsafe_offset=_A_V], held, pl.lent)
     elif a[unsafe_offset=_A_V] != 0:
-        raise Error("TypeError: " + who + ": V is the seuclidean metric's; metric '" + _metric_name(metric)
+        raise Error("TypeError: " + who + ": V is the seuclidean metric's; metric '" + pd_metric_name(metric)
                     + "' takes none")
     if metric == PD_MAHALANOBIS:
         if a[unsafe_offset=_A_VI] != 0:
@@ -1040,53 +1044,9 @@ def _prepare[ao: MutOrigin, qo: MutOrigin, fo: MutOrigin, //, DEVICE: Bool](
                                          pl.lent & (_ON_X | _ON_Y), held.vi)
             pl.vi = Int(held.vi.unsafe_ptr())
     elif a[unsafe_offset=_A_VI] != 0:
-        raise Error("TypeError: " + who + ": VI is the mahalanobis metric's; metric '" + _metric_name(metric)
+        raise Error("TypeError: " + who + ": VI is the mahalanobis metric's; metric '" + pd_metric_name(metric)
                     + "' takes none")
     return run
-
-
-def _metric_name(metric: Int) -> String:
-    if metric == PD_EUCLIDEAN:
-        return "euclidean"
-    if metric == PD_SQEUCLIDEAN:
-        return "sqeuclidean"
-    if metric == PD_CITYBLOCK:
-        return "cityblock"
-    if metric == PD_CHEBYSHEV:
-        return "chebyshev"
-    if metric == PD_MINKOWSKI:
-        return "minkowski"
-    if metric == PD_COSINE:
-        return "cosine"
-    if metric == PD_CORRELATION:
-        return "correlation"
-    if metric == PD_CANBERRA:
-        return "canberra"
-    if metric == PD_BRAYCURTIS:
-        return "braycurtis"
-    if metric == PD_JENSENSHANNON:
-        return "jensenshannon"
-    if metric == PD_SEUCLIDEAN:
-        return "seuclidean"
-    if metric == PD_MAHALANOBIS:
-        return "mahalanobis"
-    if metric == PD_HAMMING:
-        return "hamming"
-    if metric == PD_JACCARD:
-        return "jaccard"
-    if metric == PD_DICE:
-        return "dice"
-    if metric == PD_ROGERSTANIMOTO:
-        return "rogerstanimoto"
-    if metric == PD_RUSSELLRAO:
-        return "russellrao"
-    if metric == PD_SOKALSNEATH:
-        return "sokalsneath"
-    if metric == PD_YULE:
-        return "yule"
-    if metric == PD_HAVERSINE:
-        return "haversine"
-    return "nan_euclidean"
 
 
 # ------------------------------------------------------------------------------------------------ the operations
@@ -1204,6 +1164,87 @@ def distance_condensed[DEVICE: Bool](x: Int, m: Int, k: Int, metric: Int, dst: I
     var run = _prepare[DEVICE](DISTANCE_FN_PDIST, a.unsafe_ptr(), q.unsafe_ptr(), f.unsafe_ptr(), pl, held, "pdist")
     _run_pairs[DEVICE](run, pl, dst, 0, List[Int]())
     held.keep()  # read by the run through their addresses: named after it
+
+
+def _ask_values(ask: PairwiseAsk, k: Int) raises -> List[Float32]:
+    """The values of metric_params (`w`, `V` or `VI`, by the form) in float32, one a feature or k x k; their count and their
+    range refused in the words of the functions' own rows. Once per call, over the metric's own values."""
+    var expected = k * k if ask.form == MSPACE_FORM_VI else k
+    if len(ask.values) != expected:
+        if ask.form == MSPACE_FORM_W:
+            raise Error("ValueError: Weights must have same size as input vector. " + String(len(ask.values)) + " vs. "
+                        + String(k))
+        if ask.form == MSPACE_FORM_V:
+            raise Error("ValueError: Variance vector V must be of the same dimension as the vectors on which the "
+                        + "distances are computed.")
+        raise Error("ValueError: VI must be an n by n array for n features, got " + String(ask.size) + ", expected "
+                    + String(k))
+    var values = List[Float32](capacity=expected)
+    for t in range(expected):  # small-loop(the metric's own values, once per call)
+        var v = Float32(ask.values[t])
+        if v - v != Float32(0):
+            raise Error("ValueError: metric_params holds " + String(ask.values[t]) + ", which float32 cannot hold")
+        values.append(v)
+    return values^
+
+
+def distance_rows[DEVICE: Bool](x: Int, m: Int, k: Int, first: Int, rows: Int, ask: PairwiseAsk, dst: Int) raises:
+    """Rows first .. first + rows - 1 of pairwise_distances(X, metric, **metric_params) of the m x k float32 rows at `x`, as
+    rows x m float32 words at `dst` (lane w1050): the run of pairwise_distances without its request and result, for the
+    estimators that take any of its metrics (spatial/seam_pairwise.mojo). All the rows are that function's symmetric layout;
+    a part of them its full one, each cell the same distance. `x` and `dst` are host addresses or, on a GPU column,
+    hand-off words of slots, read and written where they lie. A variance or a matrix left out is X's own, of all its rows.
+    X with a NaN or an infinity is refused, and so is a pair without a finite distance (correlation of a constant row): no
+    fit can use one. Once per call."""
+    var a = List[Int](length=DISTANCE_FN_ADDRESSES, fill=0)
+    var q = List[Int](length=DISTANCE_FN_INTS, fill=0)
+    var f = List[Float64](length=DISTANCE_FN_FLOATS, fill=0.0)
+    var cells = rows * m
+    var at = dst
+    a[_A_X] = x
+    q[_I_XDTYPE] = MEMBER_F32
+    comptime if DEVICE:
+        if is_lent_word(x):
+            a[_A_X] = lent_address(x, m * k)
+            q[_I_XDTYPE] = MEMBER_F32 | DEVICE_ARRAY_BIT
+        if is_lent_word(dst):
+            at = lent_address(dst, cells)
+    q[_I_M] = m
+    q[_I_D] = k
+    q[_I_METRIC] = ask.code
+    q[_I_FINITE] = 1
+    if ask.p != 0.0 and ask.code == PD_MINKOWSKI:
+        q[_I_PGIVEN] = 1
+        f[_F_P] = ask.p
+    var values = List[Float32]()
+    if ask.form != MSPACE_FORM_NONE:
+        values = _ask_values(ask, k)
+        a[_A_W if ask.form == MSPACE_FORM_W else (_A_V if ask.form == MSPACE_FORM_V else _A_VI)] = Int(values.unsafe_ptr())
+    if ask.code == PD_NAN_EUCLIDEAN:
+        # (`_prepare` lets this metric's NaN through; the estimators refuse one in X whatever the metric)
+        _finite_check[DEVICE](a[_A_X], m * k, 1, "X", q[_I_XDTYPE])
+    var pl = _Plan(_MODE_SYM)
+    var held = _Held()
+    var run = _prepare[DEVICE](DISTANCE_FN_PAIRWISE, a.unsafe_ptr(), q.unsafe_ptr(), f.unsafe_ptr(), pl, held,
+                               "pairwise_distances")
+    if rows != m:
+        pl.mode = _MODE_FULL
+        pl.x = pl.y + 4 * first * k
+        pl.m = rows
+        if (pl.lent & _ON_X) != 0:
+            pl.lent |= _ON_Y
+    pl.stays = is_lent_word(dst)
+    _run_pairs[DEVICE](run, pl, at, 0, List[Int]())
+    held.keep()  # read by the run through their addresses: named after it
+    _ = len(values)
+    var finite = True
+    comptime if DEVICE:
+        if pl.stays:
+            finite = (lent_marks(_dist_ctx(), at, cells) & (LENT_NAN | LENT_INFINITE)) == 0
+    if not pl.stays:
+        finite = host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at), cells)
+    if not finite:
+        raise Error("ValueError: metric '" + pd_metric_name(ask.code) + "' gives two rows of X no finite distance")
 
 
 def _precomputed_check[DEVICE: Bool](a: _I, q: _I) raises:
@@ -2178,7 +2219,7 @@ def _two_vectors[DEVICE: Bool](a: _I, q: _I, f: _F64P) raises -> Int:
     flag; floats 0 p; arrays 0 u, 1 v, 2 w, 3 V, 4 VI. Field distance (a float32 scalar). jensenshannon, which takes
     arrays of any rank, is `_jensenshannon`."""
     var metric = q[unsafe_offset=_I_METRIC]
-    var who = "mojolearn.spatial.distance." + _metric_name(metric)
+    var who = "mojolearn.spatial.distance." + pd_metric_name(metric)
     if metric == PD_JENSENSHANNON:
         return _jensenshannon[DEVICE](a, q, f, who)
     var k = q[unsafe_offset=_I_D]
