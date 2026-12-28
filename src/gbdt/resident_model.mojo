@@ -137,27 +137,25 @@ from gbdt.models.kernel.add_bin_values import (
 )
 # lane fast-2-trees (2026-12-02): `fast` NVIDIA/AMD takes the four-tree resident apply (fast-only gate; False in identical)
 from gbdt.fast_pass_switches import FAST_PREDICT_FOUR
-from gbdt.models.exp_link_body import pinned_start_centre
 from gbdt.models.model_text import load_model_text
 from gbdt.models.oblivious_model import BIN_SPLIT_TAKE_BIN
 from gbdt.train import TrainedModel, model_input_features
 from gbdt.models.kernel.resident_link import (
     LINK_BLOCK,
-    LINK_CODES_PINNED,
+    LINK_CLASS_CODES,
+    LINK_CLASS_SOFTMAX,
     LINK_EXP,
     LINK_LOG_PAIR,
     LINK_LOG_PAIR_TWICE,
     LINK_LOG_SOFTMAX,
-    LINK_RAW_PINNED,
     LINK_RAW_TWICE,
     STAGE_BLOCK,
     STAGE_NO_BAD,
     STAGE_SKIP,
+    class_codes_link_kernel,
+    class_softmax_link_kernel,
     exp_link_kernel,
     log_pair_link_kernel,
-    log_softmax_link_kernel,
-    pinned_codes_link_kernel,
-    raw_pinned_link_kernel,
     resident_link_kernel,
     resident_stage_kernel,
     twice_link_kernel,
@@ -718,10 +716,13 @@ struct ResidentGbdtModel(Movable):
             width = 2
         elif mode == LINK_EXP:
             width = dim
-        elif mode == LINK_LOG_SOFTMAX or mode == LINK_RAW_PINNED:
-            width = dim + 1
-        elif mode == LINK_CODES_PINNED:
-            width = 1
+        elif mode == LINK_LOG_SOFTMAX or mode == LINK_CLASS_SOFTMAX or mode == LINK_CLASS_CODES:
+            # (lane w1067) a scikit-learn classifier of three classes or more: one score column a class, the softmax
+            # over the model's columns as they are (gbdt/models/kernel/resident_link.mojo)
+            if dim < 2:
+                raise Error("gbdt_resident_predict: a class link needs a model of one score column a class; this one "
+                            + "has dim " + String(dim))
+            width = 1 if mode == LINK_CLASS_CODES else dim
         elif mode == LINK_LOG_PAIR or mode == LINK_LOG_PAIR_TWICE or mode == LINK_RAW_TWICE:
             if dim != 1:
                 raise Error("gbdt_resident_predict: a binary link needs a one-dimensional model; this one has dim "
@@ -797,19 +798,17 @@ struct ResidentGbdtModel(Movable):
                     cursor, linked, Int32(n_rows), Int32(dim), grid_dim=link_blocks, block_dim=LINK_BLOCK,
                 )
             elif mode == LINK_LOG_SOFTMAX:
-                ctx.enqueue_function[log_softmax_link_kernel](
+                ctx.enqueue_function[class_softmax_link_kernel[True]](
                     cursor, linked, Int32(n_rows), Int32(dim), grid_dim=link_blocks, block_dim=LINK_BLOCK,
                 )
-            elif mode == LINK_RAW_PINNED:
-                ctx.enqueue_function[raw_pinned_link_kernel](
-                    cursor, linked, Int32(n_rows), Int32(dim),
-                    pinned_start_centre(self.tm.model.bias, self.tm.model.bias_rest, dim),  # (lane w1049)
-                    grid_dim=link_blocks, block_dim=LINK_BLOCK,
+            elif mode == LINK_CLASS_SOFTMAX:
+                ctx.enqueue_function[class_softmax_link_kernel[False]](
+                    cursor, linked, Int32(n_rows), Int32(dim), grid_dim=link_blocks, block_dim=LINK_BLOCK,
                 )
-            elif mode == LINK_CODES_PINNED:
+            elif mode == LINK_CLASS_CODES:
                 # int32 codes in the float32 buffer's 4-byte words (the caller's int32 answer), as
                 # gbdt/train.mojo `predict_capture_linked_into`
-                ctx.enqueue_function[pinned_codes_link_kernel](
+                ctx.enqueue_function[class_codes_link_kernel](
                     cursor, linked.unsafe_bitcast[Int32](), Int32(n_rows), Int32(dim),
                     grid_dim=link_blocks, block_dim=LINK_BLOCK,
                 )

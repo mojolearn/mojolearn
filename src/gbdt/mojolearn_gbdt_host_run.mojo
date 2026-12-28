@@ -2610,14 +2610,20 @@ def gbdt_predict_multi_run(
         # 8 the binary log pair; 10 and 11 the exponential loss's twice the raw score and its log pair (audit w1049a)
         if (link == 8 or link == 10 or link == 11) and cdim2 != 1:
             raise Error("gbdt_predict_multi: a binary link needs a one-dimensional model")
+        # (lane w1067) 5, 6 and 7: predict_log_proba, predict_proba and predict's codes of a scikit-learn classifier of
+        # three classes or more, over a model of one score column a class (gbdt/estimator.mojo PREDICT_LOG_SOFTMAX,
+        # PREDICT_CLASS_SOFTMAX, PREDICT_CLASS_CODES): the model's own width (the codes one word). 9: apply, one node a
+        # tree. The device's refusals (gbdt/train.mojo `predict_capture_linked_into`)
+        if (link == 5 or link == 6) and cdim2 < 2:
+            raise Error("predict_capture_linked_into: a class link needs a model of one score column a class")
+        if link == 9 and cdim2 != 1:
+            raise Error("predict_capture_linked_into: apply reads a model of one column a tree, got " + String(cdim2))
         gbdt_host_predict_multi_into(cm^, x_address, n_rows, n_feat2, trees2, cdim2, link, op, capture, n_stages)
-        if link == 1 or link == 5 or link == 6:
+        if link == 1:
             return cdim2 + 1
         if link == 7:
             return 1
-        if link == 9:
-            return 2 * (cdim2 + 1 if cdim2 > 1 else 1)
-        return 2 if link == 8 or link == 11 else cdim2
+        return 2 if link == 8 or link == 9 or link == 11 else cdim2
     if gbdt_host_text_has_ctr(text):
         # a CTR model (lane gbdt-units-6): the expansion and walk of
         # `gbdt_host_predict_ctr_into`, the same mode checks

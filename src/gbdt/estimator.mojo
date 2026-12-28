@@ -117,7 +117,7 @@ from gbdt.train import (
     train,
 )
 from gbdt.models.kernel.resident_link import (
-    LINK_RAW, LINK_SIGMOID, LINK_SOFTMAX, LINK_EXP, LINK_LOG_SOFTMAX, LINK_RAW_PINNED, LINK_CODES_PINNED, LINK_LOG_PAIR,
+    LINK_RAW, LINK_SIGMOID, LINK_SOFTMAX, LINK_EXP, LINK_LOG_SOFTMAX, LINK_CLASS_SOFTMAX, LINK_CLASS_CODES, LINK_LOG_PAIR,
     LINK_APPLY, LINK_RAW_TWICE, LINK_LOG_PAIR_TWICE,
 )
 from core.fit_loop_clock import FitLoop
@@ -286,13 +286,15 @@ comptime PREDICT_SIGMOID = 2
 #: `predict_capture_linked_into`, rows x (stages x width) row-major. The host image decodes the same words
 #: (gbdt/mojolearn_gbdt_host_run.mojo `gbdt_predict_multi_run`).
 comptime PREDICT_EXP = 4
-#: (lane w520-s4a) the scikit-learn classes' device links: predict_log_proba of a MultiClass (5) and a binary (8) model,
-#: a MultiClass decision_function with the pinned zero (6), a MultiClass predict's int32 codes in the 4-byte words (7)
+#: (lane w520-s4a) the scikit-learn classes' device links; (lane w1067) those of a classifier of three classes or more
+#: read a model of one score column a class, none held at 0: predict_log_proba (5), predict_proba (6: the softmax over
+#: the model's columns as they are; the word was the raw scores with the last class's fixed 0 appended, which is now
+#: PREDICT_RAW itself) and predict's int32 codes in the 4-byte words (7). 8: a binary model's predict_log_proba
 comptime PREDICT_LOG_SOFTMAX = 5
-comptime PREDICT_RAW_PINNED = 6
-comptime PREDICT_CODES_PINNED = 7
+comptime PREDICT_CLASS_SOFTMAX = 6
+comptime PREDICT_CLASS_CODES = 7
 comptime PREDICT_LOG_PAIR = 8
-#: (lane w520-s4a) apply: float64 leaf nodes, K a tree (gbdt/models/kernel/resident_link.mojo LINK_APPLY)
+#: (lane w520-s4a) apply: float64 leaf nodes, one a tree (gbdt/models/kernel/resident_link.mojo LINK_APPLY)
 comptime PREDICT_APPLY = 9
 #: (audit w1049a) an exponential-loss classifier's twice the raw score, and the log pair at it
 #: (gbdt/models/kernel/resident_link.mojo LINK_RAW_TWICE, LINK_LOG_PAIR_TWICE)
@@ -818,10 +820,10 @@ def gbdt_predict_multi(
             link_code = LINK_EXP
         elif link == PREDICT_LOG_SOFTMAX:
             link_code = LINK_LOG_SOFTMAX
-        elif link == PREDICT_RAW_PINNED:
-            link_code = LINK_RAW_PINNED
-        elif link == PREDICT_CODES_PINNED:
-            link_code = LINK_CODES_PINNED
+        elif link == PREDICT_CLASS_SOFTMAX:
+            link_code = LINK_CLASS_SOFTMAX
+        elif link == PREDICT_CLASS_CODES:
+            link_code = LINK_CLASS_CODES
         elif link == PREDICT_APPLY:
             link_code = LINK_APPLY
         elif link == PREDICT_LOG_PAIR:

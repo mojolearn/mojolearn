@@ -40,7 +40,6 @@ from gbdt.gpu_data.kernel.binarize import (
     binarize_float_feature_kernel,
 )
 from gbdt.ctrs.ctr import TCtrConfig, is_permutation_dependent_ctr_type
-from gbdt.models.exp_link_body import pinned_start_centre
 from gbdt.models.kernel.resident_link import (
     LINK_BLOCK,
     LINK_RAW,
@@ -49,12 +48,11 @@ from gbdt.models.kernel.resident_link import (
     LINK_EXP,
     exp_link_kernel,
     LINK_LOG_SOFTMAX,
-    LINK_RAW_PINNED,
-    LINK_CODES_PINNED,
+    LINK_CLASS_SOFTMAX,
+    LINK_CLASS_CODES,
     LINK_LOG_PAIR,
-    log_softmax_link_kernel,
-    raw_pinned_link_kernel,
-    pinned_codes_link_kernel,
+    class_softmax_link_kernel,
+    class_codes_link_kernel,
     log_pair_link_kernel,
     LINK_LOG_PAIR_TWICE,
     LINK_RAW_TWICE,
@@ -4310,15 +4308,24 @@ def predict_capture_linked_into(
     (`capture` PREDICT_CAPTURE_STAGED or PREDICT_CAPTURE_PER_TREE, `n_stages` stages), then ONE link launch over the
     n_rows * n_stages captured rows (RAW, SOFTMAX, SIGMOID, or the exponential link), so `dst` is row-major
     [row][stage][width]: rows x (n_stages * width) float32 words. One pass over the trees, one download. Returns the
-    width of one stage. `capture` 0 (n_stages 1) is the link of the whole model over the ordinary predict."""
+    width of one stage. `capture` 0 (n_stages 1) is the link of the whole model over the ordinary predict.
+    (lane w1067) The scikit-learn classifiers' links of three classes or more (LINK_CLASS_SOFTMAX, LINK_LOG_SOFTMAX,
+    LINK_CLASS_CODES) read a model of one score column a class: `approx_dim` wide (the codes one word), the model's
+    scores as they are."""
     var approx_dim = model_approx_dim(tm.model)
     var width = approx_dim
-    if link_mode == LINK_SOFTMAX or link_mode == LINK_LOG_SOFTMAX or link_mode == LINK_RAW_PINNED:
+    if link_mode == LINK_SOFTMAX:
         width = approx_dim + 1
     elif link_mode == LINK_APPLY:
-        width = 2 * (approx_dim + 1 if approx_dim > 1 else 1)  # float64 nodes: two 4-byte words each
-    elif link_mode == LINK_CODES_PINNED:
+        if approx_dim != 1:
+            raise Error("predict_capture_linked_into: apply reads a model of one column a tree, got "
+                + String(approx_dim))
+        width = 2  # a float64 node: two 4-byte words
+    elif link_mode == LINK_CLASS_CODES:
         width = 1
+    elif link_mode == LINK_LOG_SOFTMAX or link_mode == LINK_CLASS_SOFTMAX:
+        if approx_dim < 2:
+            raise Error("predict_capture_linked_into: a class link needs a model of one score column a class")
     elif link_mode == LINK_LOG_PAIR or link_mode == LINK_LOG_PAIR_TWICE or link_mode == LINK_RAW_TWICE:
         if approx_dim != 1:
             raise Error("predict_capture_linked_into: a binary link needs a one-dimensional model")
@@ -4364,26 +4371,25 @@ def predict_capture_linked_into(
             grid_dim=link_blocks, block_dim=LINK_BLOCK,
         )
     elif link_mode == LINK_LOG_SOFTMAX:
-        ctx.enqueue_function[log_softmax_link_kernel](
+        ctx.enqueue_function[class_softmax_link_kernel[True]](
             stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows), Int32(approx_dim),
             grid_dim=link_blocks, block_dim=LINK_BLOCK,
         )
-    elif link_mode == LINK_RAW_PINNED:
-        ctx.enqueue_function[raw_pinned_link_kernel](
+    elif link_mode == LINK_CLASS_SOFTMAX:
+        ctx.enqueue_function[class_softmax_link_kernel[False]](
             stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows), Int32(approx_dim),
-            pinned_start_centre(tm.model.bias, tm.model.bias_rest, approx_dim),  # (lane w1049) once per call
             grid_dim=link_blocks, block_dim=LINK_BLOCK,
         )
-    elif link_mode == LINK_CODES_PINNED:
+    elif link_mode == LINK_CLASS_CODES:
         # int32 codes in the float32 buffer's 4-byte words (the caller's int32 answer); the kernel's pointer is the
         # device buffer's own, reinterpreted on the host
-        ctx.enqueue_function[pinned_codes_link_kernel](
+        ctx.enqueue_function[class_codes_link_kernel](
             stage.unsafe_ptr(), d_out.unsafe_ptr().unsafe_bitcast[Int32](), Int32(virtual_rows), Int32(approx_dim),
             grid_dim=link_blocks, block_dim=LINK_BLOCK,
         )
     elif link_mode == LINK_APPLY:
         ctx.enqueue_function[apply_link_kernel](
-            stage.unsafe_ptr(), d_out.unsafe_ptr().unsafe_bitcast[UInt64](), Int32(virtual_rows), Int32(approx_dim),
+            stage.unsafe_ptr(), d_out.unsafe_ptr().unsafe_bitcast[UInt64](), Int32(virtual_rows),
             grid_dim=link_blocks, block_dim=LINK_BLOCK,
         )
     elif link_mode == LINK_LOG_PAIR:
