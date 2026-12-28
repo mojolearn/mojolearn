@@ -22,7 +22,7 @@ from core.member_schema_types import (
     SCHEMA_ACCEPT_SPELLING, SCHEMA_ACCEPT_NUMBER, SCHEMA_FORM_WORD_CODE, SCHEMA_FORM_WORD_VALUE,
 )
 from core.trees_dart_words import dart_schema_finish
-from metricsfn.member_score import member_score_accuracy, member_score_r2, member_score_r2_weighted
+from metricsfn.member_score import member_score_accuracy, member_score_r2_weighted
 from core.member_schema_text import schema_float_repr, schema_float32_repr, schema_float_fixed, schema_parse_float
 from core.cluster_member_words import member_words_take_f32
 
@@ -232,23 +232,61 @@ def finish_case() raises:
 def score_case() raises:
     """C25 (scikit-learn's own definitions, which the doors reproduce): accuracy_score of codes [0, 1, 1, -1] against
     [0, 1, 0, 0] is 0.5 (a label the fit did not see, code -1, is a miss: bindings/classical_labels_door.mojo:1826);
-    r2_score of y [1, 2, 3, 4] against [1, 2, 3, 5] is 1 - 1 / 5 = 0.8 through the SVR / GPR program
-    (bindings/svc_kernel_svr_pack.mojo:24) and through KernelRidge's R^2 table (bindings/mcls_cluster_door.mojo:645);
-    a constant y predicted exactly scores 1.0, predicted otherwise 0.0 (`svr_score_pack`'s rule)."""
+    r2_score of y [1, 2, 3, 4] against [1, 2, 3, 5] is 1 - 1 / 5 = 0.8 to float64's last digit; a constant y predicted
+    exactly scores 1.0, predicted otherwise 0.0 (force_finite). Each other number is worked beside its call."""
     var y_codes: List[Int32] = [0, 1, 1, -1]
     var predicted: List[Int32] = [0, 1, 0, 0]
     var accuracy = member_score_accuracy(Int(y_codes.unsafe_ptr()), Int(predicted.unsafe_ptr()), 4)
     _require(accuracy == 0.5, "accuracy " + String(accuracy) + " is not 0.5")
     var y: List[Float32] = [1.0, 2.0, 3.0, 4.0]
     var p: List[Float32] = [1.0, 2.0, 3.0, 5.0]
-    var r2 = member_score_r2(Int(y.unsafe_ptr()), Int(p.unsafe_ptr()), 4)
-    _require(r2 > 0.7999999 and r2 < 0.8000001, "R^2 " + String(r2) + " is not 0.8")
-    var r2w = member_score_r2_weighted(Int(y.unsafe_ptr()), Int(p.unsafe_ptr()), 4, 1, 0)
-    _require(r2w > 0.79999 and r2w < 0.80001, "KernelRidge R^2 " + String(r2w) + " is not 0.8")
+    var y_at = Int(y.unsafe_ptr())
+    var r2 = member_score_r2_weighted(y_at, Int(p.unsafe_ptr()), 4, 1, 0)
+    _require(r2 == 0.8, "R^2 " + String(r2) + " is not 0.8 in float64")
+    # float64 predictions: 1/8 off in one row, 1 - (1/64) / 5
+    var fine: List[Float64] = [1.0, 2.0, 3.0, 4.125]
+    var r2f = member_score_r2_weighted(y_at, Int(fine.unsafe_ptr()), 4, 1, 0, True)
+    _require(r2f == Float64(1.0) - Float64(0.015625) / Float64(5.0), "R^2 of float64 predictions " + String(r2f))
+    # weights 3, 1, 1, 3: the mean is 20 / 8 = 2.5, the total 3 (2.25) 2 + 0.25 2 = 14, the residual 3
+    var w: List[Float32] = [3.0, 1.0, 1.0, 3.0]
+    var r2w = member_score_r2_weighted(y_at, Int(p.unsafe_ptr()), 4, 1, Int(w.unsafe_ptr()))
+    _require(r2w == Float64(1.0) - Float64(3.0) / Float64(14.0), "weighted R^2 " + String(r2w) + " is not 11/14")
+    # two targets, y's rows (1, 2), (3, 4): each has the total 2; residuals 0 and 1: the mean of 1 and 1/2
+    var pairs: List[Float32] = [1.0, 2.0, 3.0, 5.0]
+    _require(member_score_r2_weighted(y_at, Int(pairs.unsafe_ptr()), 2, 2, 0) == 0.75, "two targets' uniform average")
+    # two predictions of the one y = 1, 2: exact, and off by 1 in the second row (the total is 1/2)
+    var stages: List[Float32] = [1.0, 1.0, 2.0, 3.0]
+    var each: List[Float64] = [0.0, 0.0]
+    _ = member_score_r2_weighted(y_at, Int(stages.unsafe_ptr()), 2, 2, 0, False, Int(each.unsafe_ptr()))
+    _require(each[0] == 1.0 and each[1] == -1.0, "a score a column of the predictions")
+    # more rows than one chunk: y = 0, 1 in turn over 10000 rows, the total 2500; one row of the last chunk off by 1
+    var many = List[Float32](length=10000, fill=0.0)
+    for i in range(1, 10000, 2):
+        many[i] = 1.0
+    var other = many.copy()
+    other[9998] = 1.0
+    var long = member_score_r2_weighted(Int(many.unsafe_ptr()), Int(other.unsafe_ptr()), 10000, 1, 0)
+    _require(long == Float64(1.0) - Float64(1.0) / Float64(2500.0), "R^2 over three chunks " + String(long))
     var flat: List[Float32] = [2.0, 2.0, 2.0]
     var near: List[Float32] = [2.0, 2.0, 2.5]
-    _require(member_score_r2(Int(flat.unsafe_ptr()), Int(flat.unsafe_ptr()), 3) == 1.0, "a constant y, exact: 1.0")
-    _require(member_score_r2(Int(flat.unsafe_ptr()), Int(near.unsafe_ptr()), 3) == 0.0, "a constant y, missed: 0.0")
+    var flat_at = Int(flat.unsafe_ptr())
+    _require(member_score_r2_weighted(flat_at, flat_at, 3, 1, 0) == 1.0, "a constant y, exact: 1.0")
+    _require(member_score_r2_weighted(flat_at, Int(near.unsafe_ptr()), 3, 1, 0) == 0.0, "a constant y, missed: 0.0")
+    var alone = member_score_r2_weighted(flat_at, flat_at, 1, 1, 0)
+    _require(alone != alone, "one row has no R^2: NaN")
+    near[0] = alone.cast[DType.float32]()
+    var refused = False
+    try:
+        _ = member_score_r2_weighted(flat_at, Int(near.unsafe_ptr()), 3, 1, 0)
+    except:
+        refused = True
+    _require(refused, "a prediction that is NaN is refused")
+    _ = len(fine)
+    _ = len(w)
+    _ = len(pairs)
+    _ = len(stages)
+    _ = len(many)
+    _ = len(other)
     _ = len(y_codes)
     _ = len(predicted)
     _ = len(y)

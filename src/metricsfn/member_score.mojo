@@ -10,29 +10,20 @@ of these):
                                                   n, so any fold gives the door's bits (a label the fit did not see
                                                   is code -1, which no prediction equals: scikit-learn's miss;
                                                   bindings/classical_labels_door.mojo:1826 `labels_score_from_codes`)
-  member_score_r2(y, pred, rows)                  "r2": SVR / GPR / SVGP's R^2: the `_Reg` / `_r2_sums_of` program
-                                                  (core/linear_score_program.mojo LinearR2Layout, built by
-                                                  core/gp_native_score.mojo `gpr_score_program`) on the x_metrics
-                                                  program image, then the doors' constant-target rule
-                                                  (`gp_r2_value`: 1.0 when SS_tot and SS_res are 0, 0.0 when only
-                                                  SS_tot is): bindings/svc_common_door.mojo:29 `svc_r2_sums` +
-                                                  bindings/svc_kernel_svr_pack.mojo:24 `svr_score_pack`,
-                                                  bindings/gp_score_boundary_door.mojo:46 `gpr_score_result`
-  member_score_r2_weighted(y, pred, rows, cols, w) "r2_weighted": every other regressor's R^2, one target or several
+  member_score_r2_weighted(y, pred, rows, cols, w) "r2" and "r2_weighted": every regressor's R^2, one target or several
                                                   averaged uniformly, force_finite, float64 throughout (lane w974:
                                                   one target was a float32 number widened, its digits past the
-                                                  seventh lost, and several took float32 means): two passes over the
-                                                  rows, chunks of _CHUNK rows folded in chunk order. `wide` reads
-                                                  float64 predictions, `each` scores every column of the predictions
-                                                  against the one y (a boosted fit's stages)
+                                                  seventh lost, several and "r2" took a float32 mean): two passes
+                                                  over the rows, chunks of _CHUNK rows folded in chunk order. `wide`
+                                                  reads float64 predictions, `each` scores every column of the
+                                                  predictions against the one y (a boosted fit's stages)
 
 A score reads a prediction that is in host memory, so it is formed on the host of every column, in native float64 with
-every product pinned: the same bits on every CPU. "r2" and the weighted accuracy run the x_metrics program's host body
+every product pinned: the same bits on every CPU. The weighted accuracy runs the x_metrics program's host body
 (x_metrics/descriptor_host.mojo `metrics_program_host_v1`).
 
 Cost: one run per score call, never per row of a fit; the passes are split over the host's cores.
 """
-from gaussian_process.gp_native_score import gpr_score_program, gp_r2_value
 from core.arena_prog_run import MetricRoute, metric_inputs_run
 from core.labels_accuracy_plan import label_accuracy_plan
 # the metric program entry (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build; once
@@ -117,28 +108,9 @@ def member_score_accuracy_weighted(y_codes: Int, pred_codes: Int, n: Int, classe
     return value
 
 
-def member_score_r2(y: Int, pred: Int, rows: Int) raises -> Float64:
-    """"r2" (module note): one float32 target and its float32 predictions at the two addresses, `rows` each."""
-    if rows <= 0:
-        raise Error("ValueError: Found array with 0 sample(s) (shape=(0,)) while a minimum of 1 is required.")
-    if rows < 2:
-        return _not_a_number()
-    var scalar = List[Float32](length=1, fill=0.0)  # the program's scalar input word (gpr_score_program's)
-    var program = gpr_score_program(y, pred, Int(scalar.unsafe_ptr()), rows)
-    var sums = program.run(seam_metrics_program_host(), False)
-    _ = len(scalar)  # copied into the program's arena above: named again past it
-    _ = program
-    return gp_r2_value(sums)
-
-
-def _not_a_number() -> Float64:
-    """R^2 of fewer than two rows, which has no variance to explain (scikit-learn's r2_score answers NaN)."""
-    return nan[DType.float64]()
-
-
 def member_score_r2_weighted(y: Int, pred: Int, rows: Int, cols: Int, weights: Int, wide: Bool = False,
                              each: Int = 0) raises -> Float64:
-    """"r2_weighted" (module note): `cols` float32 targets row-major and the predictions (float32, or float64 where
+    """R^2 (module note): `cols` float32 targets row-major and the predictions (float32, or float64 where
     `wide`), `weights` the float32 sample weights' address (0: none); the outputs' scores averaged uniformly.
     `each` (0: none): y is ONE target and every column of `pred` a whole prediction of it (the stages of a boosted
     fit); the score of each column is written there, float64 (y's mean and total are formed once), and 0 is answered."""
@@ -148,8 +120,9 @@ def member_score_r2_weighted(y: Int, pred: Int, rows: Int, cols: Int, weights: I
     var values_at = each if each != 0 else Int(values.unsafe_ptr())
     var targets = 1 if each != 0 else cols
     if rows < 2:
+        # one row has no variance to explain: scikit-learn's r2_score answers NaN
         for j in range(cols):  # small-loop(the outputs of one score)
-            _F64P(unsafe_from_address=values_at)[j] = _not_a_number()
+            _F64P(unsafe_from_address=values_at)[j] = nan[DType.float64]()
     elif wide:
         if weights != 0:
             _r2_columns[DType.float64, True](y, targets, pred, rows, cols, weights, values_at)

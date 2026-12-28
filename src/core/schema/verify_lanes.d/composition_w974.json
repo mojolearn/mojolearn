@@ -1,0 +1,34 @@
+{"source": "lane w974 (2026-12-27): a regressor's score to float64's last digit whichever estimator composes it. Every answer is worked by hand in its expect_source; none is this library's output. Fault arms: tools/identity_lanes/coverage_sabotage.tsv sab2b-r2-cpu, w974-*.",
+ "lanes": [
+  {"lane": "identity.w974.multi-output-score", "profile": "identity",
+   "note": "MultiOutputRegressor(DecisionTreeRegressor(max_depth=1)) fitted on x = 0, 0, 1 with the one output 1, 2, 4, then score of the same rows.",
+   "expect": {"values": [0.8928571428571429], "atol": 1e-15},
+   "expect_source": "The one split parts x = 0 from x = 1: the leaves are 3/2 and 4, exact in float32. The residuals 1/2, 1/2, 0 give 1/2; the squares about the mean 7/3 sum to 21 - 49/3 = 14/3. R^2 = 1 - (1/2) (3/14) = 25/28. Fault arm sab2b-r2-cpu (the score rounded to float32): about 1e-8 away: WRONG.",
+   "estimator": "MultiOutputRegressor", "make": [{"estimator": "DecisionTreeRegressor", "construct": {"max_depth": 1}}], "refs": {"estimator": 0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [3, 1], "data": [1.0, 2.0, 4.0]}]},
+             {"method": "score", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [3, 1], "data": [1.0, 2.0, 4.0]}]}]},
+
+  {"lane": "identity.w974.multi-output-score-two", "profile": "identity",
+   "note": "MultiOutputRegressor(DecisionTreeRegressor(max_depth=1)) fitted on x = 0, 0, 1 with the outputs 1, 2, 4 and 4, 2, 1, then score of the same rows: the mean of the two outputs' R^2.",
+   "expect": {"values": [0.7321428571428571], "atol": 1e-15},
+   "expect_source": "The first output is identity.w974.multi-output-score's: 25/28. The second's leaves are 3 and 1: residuals 1, 1, 0 give 2, and the squares about its mean 7/3 again sum to 14/3: 1 - 2 (3/14) = 4/7. scikit-learn's r2_score averages the outputs uniformly: (25/28 + 16/28) / 2 = 41/56. Fault arm sab2b-r2-cpu (each output's score rounded to float32): about 1e-8 away: WRONG.",
+   "estimator": "MultiOutputRegressor", "make": [{"estimator": "DecisionTreeRegressor", "construct": {"max_depth": 1}}], "refs": {"estimator": 0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [3, 2], "data": [1.0, 4.0, 2.0, 2.0, 4.0, 1.0]}]},
+             {"method": "score", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [3, 2], "data": [1.0, 4.0, 2.0, 2.0, 4.0, 1.0]}]}]},
+
+  {"lane": "identity.w974.staged-score", "profile": "identity",
+   "note": "AdaBoostRegressor(DecisionTreeRegressor(), n_estimators=1, random_state=0) fitted on x = 0 eight times with y = 1 and x = 1 eight times with y = 4, then staged_score of x = 0, 0, 1 against 1, 2, 4.",
+   "expect": {"values": [0.7857142857142857], "atol": 1e-15},
+   "expect_source": "The one round's tree is fitted on a draw of the rows that holds both values of x (all but 1 draw in 2^15 do), so it predicts 1 at 0 and 4 at 1. The residuals 0, 1, 0 give 1 and the squares about the mean 7/3 sum to 14/3: R^2 = 1 - 3/14 = 11/14. Fault arm sab2b-r2-cpu (the score rounded to float32): about 1e-8 away: WRONG.",
+   "estimator": "AdaBoostRegressor", "make": [{"estimator": "DecisionTreeRegressor", "construct": {}}], "refs": {"estimator": 0}, "construct": {"n_estimators": 1, "random_state": 0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [16, 1], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [16], "data": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0]}]},
+             {"method": "staged_score", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [3], "data": [1.0, 2.0, 4.0]}]}]},
+
+  {"lane": "identity.w974.weighted-score", "profile": "identity",
+   "note": "DecisionTreeRegressor(max_depth=1) fitted on x = 0, 0, 1 with y = 1, 2, 4, then score of the same rows with sample_weight = 1, 2, 1.",
+   "expect": {"values": [0.8421052631578947], "atol": 1e-15},
+   "expect_source": "The leaves are 3/2 and 4. The weighted residuals are 1/4 + 2/4 = 3/4; the weighted mean is (1 + 4 + 4) / 4 = 9/4 and the squares about it 25/16 + 2/16 + 49/16 = 19/4: R^2 = 1 - 3/19 = 16/19. Fault arm sab2b-r2-cpu (the score rounded to float32): about 1e-8 away: WRONG.",
+   "estimator": "DecisionTreeRegressor", "construct": {"max_depth": 1}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [3], "data": [1.0, 2.0, 4.0]}]},
+             {"method": "score", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [3], "data": [1.0, 2.0, 4.0]}, {"key": "sample_weight", "dtype": "F32", "shape": [3], "data": [1.0, 2.0, 1.0]}]}]}
+ ]}

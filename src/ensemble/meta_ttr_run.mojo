@@ -26,7 +26,7 @@ runs on every core. Cost: one block of the targets per fit, one of the predictio
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_call_staged, member_new, member_free,
     member_outputs, member_output_dtype, member_outputs_of, member_fit_own, member_unsupported,
-    MEMBER_F32, MEMBER_DTYPE_UNSAID, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM,
+    MEMBER_F32, MEMBER_F64, MEMBER_DTYPE_UNSAID, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM,
     MEMBER_OP_SCORE, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_NOTICES, MEMBER_BORROWS_FIT, MEMBER_GIL_FREE,
     MEMBER_GIL_DOOR,
@@ -35,7 +35,7 @@ from core.member_convert import member_convert
 from core.member_device_io import member_word_view
 from checks.numerics import identical_mul64
 from core.member_notices import member_notice_add, MEMBER_NOTICE_TTR_INVERSE  # lane w28-compose: check_inverse
-from core.seam_metrics import seam_score_r2, seam_score_r2_weighted
+from core.seam_metrics import seam_score_r2_weighted
 # ONE BODY: a member's width, its output as a float32 block, its fit notices
 from core.member_chain import member_step_block, member_step_notices, member_step_width
 
@@ -251,8 +251,8 @@ def ttr_outputs(plans: List[MemberPlan], states: List[Int], words: List[Float64]
 
 
 def ttr_score(plans: List[MemberPlan], states: List[Int], words: List[Float64], call: MemberCall) raises -> Float64:
-    """RegressorMixin.score: R^2 of the predict (rounded once to float32, as the core scores a regressor's float64
-    predict) over the caller's float32 y, weighted when weights are given."""
+    """RegressorMixin.score: R^2 of the predict, in the type it is written in, over the caller's float32 y, weighted when
+    weights are given."""
     var n = call.x.rows
     if not call.y.dense_host(MEMBER_F32) or call.y.rows != n:
         raise Error("TypeError: a TransformedTargetRegressor member scores y as dense host float32 targets of the "
@@ -269,12 +269,15 @@ def ttr_score(plans: List[MemberPlan], states: List[Int], words: List[Float64], 
     p.x = call.x
     p.dst = MemberMatrix(Int(wide.unsafe_ptr()), n, asked.out_cols, dtype)
     ttr_predict(plans, states, words, p)
-    var pred = List[Float32](length=max(n * asked.out_cols, 1), fill=Float32(0.0))
-    member_convert(Int(wide.unsafe_ptr()), dtype, asked.out_cols, Int(pred.unsafe_ptr()), MEMBER_F32, n,
-                   asked.out_cols, False)
-    _ = len(wide)
+    var numbers = List[Float64]()
+    var at = Int(wide.unsafe_ptr())
+    if dtype != MEMBER_F32 and dtype != MEMBER_F64:  # (a transformer that inverts to whole numbers)
+        numbers = List[Float64](length=max(n * asked.out_cols, 1), fill=0.0)
+        member_convert(at, dtype, asked.out_cols, Int(numbers.unsafe_ptr()), MEMBER_F64, n, asked.out_cols, False)
+        at = Int(numbers.unsafe_ptr())
     # one body for one or several targets (several: scikit-learn's uniform average of the per-target R^2), weights 0: none
-    var r2 = seam_score_r2_weighted(call.y.data, Int(pred.unsafe_ptr()), n, cols,
-                                    call.weights.data if call.weights.rows > 0 else 0)
-    _ = len(pred)
+    var r2 = seam_score_r2_weighted(call.y.data, at, n, cols, call.weights.data if call.weights.rows > 0 else 0,
+                                    dtype != MEMBER_F32)
+    _ = len(wide)
+    _ = len(numbers)
     return r2

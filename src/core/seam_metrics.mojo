@@ -9,7 +9,7 @@ compiles no metrics program (gp_native_score, metrics_reg_run, x_metrics, metric
 
 Once per score call (never per row: the programs split their passes over the host's cores in the unit as before)."""
 from metricsfn.member_score import (
-    member_score_accuracy, member_score_accuracy_weighted, member_score_r2, member_score_r2_weighted,
+    member_score_accuracy, member_score_accuracy_weighted, member_score_r2_weighted,
 )
 
 
@@ -23,12 +23,6 @@ def seam_score_accuracy(y_codes: Int, pred_codes: Int, n: Int) raises -> Float64
 def seam_score_accuracy_weighted(y_codes: Int, pred_codes: Int, n: Int, classes: Int, weights: Int) raises -> Float64:
     """core/member_score.mojo `member_score_accuracy_weighted` (once per score call)."""
     return member_score_accuracy_weighted(y_codes, pred_codes, n, classes, weights)
-
-
-@always_inline
-def seam_score_r2(y: Int, pred: Int, rows: Int) raises -> Float64:
-    """core/member_score.mojo `member_score_r2` (once per score call)."""
-    return member_score_r2(y, pred, rows)
 
 
 @always_inline

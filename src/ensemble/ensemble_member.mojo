@@ -10888,14 +10888,13 @@ def _call_chain(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         if not call[].y.dense_host(MEMBER_F32) or call[].y.rows != n or call[].y.cols != t:
             raise Error("TypeError: a " + name + " member scores Y as dense host float32 rows of its outputs")
         var weights = call[].weights.data if call[].weights.rows > 0 else 0
-        var pred = List[Float32](length=max(n * t, 1), fill=0.0)
-        # (the predictions rounded once, as the core scores a regressor; a label is one of Y's float32 numbers)
-        member_convert(Int(table.unsafe_ptr()), MEMBER_F64, t, Int(pred.unsafe_ptr()), MEMBER_F32, n, t, False)
         if classifier:
+            var pred = List[Float32](length=max(n * t, 1), fill=0.0)  # (a label is one of Y's float32 numbers)
+            member_convert(Int(table.unsafe_ptr()), MEMBER_F64, t, Int(pred.unsafe_ptr()), MEMBER_F32, n, t, False)
             call[].value = _rows_right(Int(pred.unsafe_ptr()), call[].y.data, n, t, n, True, 0, weights)
+            _ = len(pred)
         else:
-            call[].value = seam_score_r2_weighted(call[].y.data, Int(pred.unsafe_ptr()), n, t, weights)
-        _ = len(pred)
+            call[].value = seam_score_r2_weighted(call[].y.data, Int(table.unsafe_ptr()), n, t, weights, True)
         _ = len(table)
         return
     if operation != MEMBER_OP_PREDICT and not (classifier and (operation == MEMBER_OP_PREDICT_PROBA

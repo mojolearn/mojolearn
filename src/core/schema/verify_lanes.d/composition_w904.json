@@ -2,8 +2,8 @@
  "lanes": [
   {"lane": "identity.w904.pipeline-score-one-body", "profile": "identity",
    "note": "Pipeline([('center', StandardScaler(with_std=False)), ('tree', DecisionTreeRegressor())]) fitted on X = [0, 1, 2, 3], y = [1, 1, 1, 1], then score(X, [1, 1, 1, 5]).",
-   "expect": {"values": [-0.3333333730697632], "atol": 1e-9},
-   "expect_source": "By hand. A tree fitted on equal targets is one leaf and predicts 1 everywhere. Against [1, 1, 1, 5] the residuals are 0, 0, 0, 4, so SS_res = 16; the mean is 2, the squares about it 1, 1, 1, 9, so SS_tot = 12: all exact in float32. R^2 = 1 - 16 / 12 = -1/3. The tree's own score, and metrics.r2_score's default call, divide in float32: 16 / 12 is 11184811 x 2^-23 = 1.3333333730697632, and 1 less that is -2796203 x 2^-23 = -0.3333333730697632, exact. scikit-learn's Pipeline.score is its final step's score on the transformed rows, so the Pipeline's is that number, not the float64 -0.3333333333333333, 4.0e-8 away. Fault arm w904-pipeline-score-other-body: -0.3333333333333333, outside the tolerance of 1e-9: WRONG.",
+   "expect": {"values": [-0.3333333333333333], "atol": 1e-15},
+   "expect_source": "By hand. A tree fitted on equal targets is one leaf and predicts 1 everywhere. Against [1, 1, 1, 5] the residuals are 0, 0, 0, 4, so SS_res = 16; the mean is 2, the squares about it 1, 1, 1, 9, so SS_tot = 12, all exact. R^2 = 1 - 16 / 12 = -1/3 in float64. scikit-learn's Pipeline.score is its final step's score on the transformed rows, so the Pipeline's is the tree's own. Fault arm sab2b-r2-cpu (the score rounded to float32): -0.3333333432674408, 9.9e-9 away: WRONG.",
    "estimator": "Pipeline",
    "make": [{"estimator": "StandardScaler", "construct": {"with_std": false}}, {"estimator": "DecisionTreeRegressor", "construct": {}}],
    "refs": {"steps": {"names": ["center", "tree"], "makes": [0, 1]}}, "fit": false,

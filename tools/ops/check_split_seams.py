@@ -17,7 +17,7 @@ What it reads (stdlib only, nothing compiled, nothing imported from the tree):
     form of the seam it names calls that unit: tools/ops/opt_in_units.py);
   - every split form under capi/split/front/: each `split_unit_seam(<unit>, <seam>, ...)` call, its unit resolved as
     `SPLIT_UNIT_<U>`, `split_unit_of_family(MEMBER_FAMILY_<F>)` (the unit holding F), a parameter given by the file's
-    own callers (`_finish(MEMBER_FAMILY_GP, SEAM_FINISH_GP, ...)`, `_metric(SEAM_SCORE_R2, ...)`), or BY FAMILY (a
+    own callers (`_finish(MEMBER_FAMILY_GP, SEAM_FINISH_GP, ...)`, `_metric(SEAM_SCORE_ACCURACY, ...)`), or BY FAMILY (a
     family known only at run time: `split_unit_of_family(family)`);
   - BY FAMILY: the families the split form asks a unit for are those its gate lets through: the family map
     core/seam_family_map.mojo (`seam_admit_module` / `seam_archive_body`) and the ADMIT_AT_* / ARCHIVE_AT_* names in the

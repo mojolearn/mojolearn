@@ -7,7 +7,7 @@ caller keeps them alive past the call). Imports no metrics program."""
 from core.split_unit import split_unit_seam
 from core.split_unit_names import SPLIT_UNIT_METRICSFN
 from core.seam_ids_a import (
-    SEAM_SCORE_ACCURACY, SEAM_SCORE_ACCURACY_WEIGHTED, SEAM_SCORE_R2, SEAM_SCORE_R2_WEIGHTED,
+    SEAM_SCORE_ACCURACY, SEAM_SCORE_ACCURACY_WEIGHTED, SEAM_SCORE_R2_WEIGHTED,
 )
 
 
@@ -26,11 +26,6 @@ def seam_score_accuracy(y_codes: Int, pred_codes: Int, n: Int) raises -> Float64
 def seam_score_accuracy_weighted(y_codes: Int, pred_codes: Int, n: Int, classes: Int, weights: Int) raises -> Float64:
     var ints: List[Int] = [y_codes, pred_codes, n, classes, weights]
     return _metric(SEAM_SCORE_ACCURACY_WEIGHTED, ints^)
-
-
-def seam_score_r2(y: Int, pred: Int, rows: Int) raises -> Float64:
-    var ints: List[Int] = [y, pred, rows]
-    return _metric(SEAM_SCORE_R2, ints^)
 
 
 def seam_score_r2_weighted(y: Int, pred: Int, rows: Int, cols: Int, weights: Int, wide: Bool = False,
