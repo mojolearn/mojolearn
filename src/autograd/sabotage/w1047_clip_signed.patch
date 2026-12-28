@@ -1,7 +1,7 @@
 diff --git a/autograd/clip_norm_call.mojo b/autograd/clip_norm_call.mojo
 --- a/autograd/clip_norm_call.mojo
 +++ b/autograd/clip_norm_call.mojo
-@@ -43,7 +43,7 @@
+@@ -39,7 +39,7 @@
      count of elements not zero (p 0)."""
      if p == _ZERO:
          return tape.sum(ex, imp_unary(tape, ex, x, IMP_BOOL))

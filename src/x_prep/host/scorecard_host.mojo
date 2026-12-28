@@ -19,8 +19,10 @@ from x_prep.scorecard_table import (
     SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT, SC_OP_PADJUST,
     SC_OP_MULTITEST, SC_OP_MLOGIT, sc_ops_check_spans,
 )
+from core.step_words import StepInt32s
 from x_prep.scorecard_mlogit import (
-    sc_mlogit_part_unit, sc_mlogit_row_unit, sc_mlogit_solve_unit, sc_mlogit_stride, sc_mlogit_units,
+    ScInts, ScReals, sc_mlogit_call, sc_mlogit_part_unit, sc_mlogit_row_unit, sc_mlogit_solve_unit, sc_mlogit_stride,
+    sc_mlogit_units,
 )
 from x_prep.scorecard import (
     ScF, ScI, ScU, SCQ_WORDS, SC_METRIC_SCORE, SC_COV_NONROBUST, sc_wi_stride, sc_wf_stride, sc_bin_fit_unit,
@@ -355,27 +357,30 @@ def sc_logit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mut
     _ = work_words^
 
 
-def sc_mlogit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin],
-                   f: MutPointer[Float64, MutUntrackedOrigin]) raises:
+@always_inline
+def _held[dt: DType](words: List[Scalar[dt]]) -> Int:
+    """The address of a call's own scratch; the list is named again after the last task that reads it."""
+    return Int(words.unsafe_ptr())
+
+
+def sc_mlogit_host(a: ScInts, p: ScInts, f: ScReals) raises:
     """SC_OP_MLOGIT (lane w1047): `sc_logit_host`'s four stages with x_prep/scorecard_mlogit.mojo's units: the records, the
     chunk partials and the entry folds over the host cores, then the solve and the tails of its statistics."""
-    var n = p[unsafe_offset=0]
-    var pf = p[unsafe_offset=1]
-    var icpt = p[unsafe_offset=2]
-    var cov_type = p[unsafe_offset=3]
-    var rows_of = p[unsafe_offset=4]
-    var robust = cov_type != SC_COV_NONROBUST
+    var call = sc_mlogit_call(a, p, f)
+    var n = call.n
+    var pf = call.pf
+    var icpt = call.icpt
+    var rows_of = call.rows_of
+    var robust = call.cov_type != SC_COV_NONROBUST
     var m = rows_of * (pf + icpt)
     var nch = sc_logit_chunks(n)
     var nent = sc_mlogit_units(m, n, robust)
-    var x = _f(a[unsafe_offset=0])
-    var y = _i(a[unsafe_offset=1])
-    var beta = _f(a[unsafe_offset=2])
-    var weights = _f(a[unsafe_offset=3])
-    var out_vec = _f(a[unsafe_offset=4])
-    var out_cov = _f(a[unsafe_offset=5])
-    var sc = _f(a[unsafe_offset=6])
-    var status = _i(a[unsafe_offset=7])
+    var x = _f(call.x)
+    var y = _i(call.y)
+    var beta = _f(call.beta)
+    var weights = _f(call.weights)
+    var sc = _f(call.scalars)
+    var status = _i(call.status)
     var stride = sc_mlogit_stride(rows_of)
     var row_words = List[Float32](length=max(stride * n, 1), fill=Float32(0))
     var part_words = List[Float32](length=max(nent * nch, 1), fill=Float32(0))
@@ -383,12 +388,11 @@ def sc_mlogit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mu
     var h_words = List[Float32](length=max(m * m, 1), fill=Float32(0))
     var m_words = List[Float32](length=max(m * m, 1), fill=Float32(0))
     var work_words = List[Float32](length=max(3 * m * m, 1), fill=Float32(0))
-    var wrow = _f(Int(row_words.unsafe_ptr()))
-    var part = _f(Int(part_words.unsafe_ptr()))
-    var freedom = _i(Int(free_words.unsafe_ptr()))
-    var hmat = _f(Int(h_words.unsafe_ptr()))
-    var mmat = _f(Int(m_words.unsafe_ptr()))
-    var work = _f(Int(work_words.unsafe_ptr()))
+    var wrow = _f(_held(row_words))
+    var part = _f(_held(part_words))
+    var freedom = _i(_held(free_words))
+    var hmat = _f(_held(h_words))
+    var mmat = _f(_held(m_words))
     var t1 = host_predict_task_count_work(n, n * rows_of * (2 * pf + 64))
     var c1 = host_predict_chunk(n, t1)
 
@@ -417,13 +421,12 @@ def sc_mlogit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mu
             sc_logit_fold_unit(ent, m, 0, n, robust, part, freedom, hmat, mmat, sc)
 
     host_parallelize(folds, t3)
-    sc_mlogit_solve_unit(pf, icpt, n, rows_of, cov_type, Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=1]),
-                         Float32(f[unsafe_offset=2]), Float32(f[unsafe_offset=3]), beta, hmat, mmat, work, out_vec, out_cov, sc,
-                         status, freedom)
-    if status[unsafe_offset=0] == Int32(0):  # (a Hessian that is not positive definite leaves no statistic)
-        seam_gamma_tail_host(m, out_vec.unsafe_offset(3 * m), freedom)
+    sc_mlogit_solve_unit(pf, icpt, n, rows_of, call.cov_type, call.lam_same, call.lam_cross, call.alpha, call.llnull, beta, hmat,
+                         mmat, _f(_held(work_words)), _f(call.vec), _f(call.cov), sc, status, freedom)
+    if StepInt32s(status).load(0) == Int32(0):  # (a Hessian that is not positive definite leaves no statistic)
+        seam_gamma_tail_host(m, _f(call.vec + 4 * 3 * m), freedom)
         if pf + icpt > 1:
-            seam_gamma_tail_host(1, sc.unsafe_offset(3), freedom.unsafe_offset(1))
+            seam_gamma_tail_host(1, _f(call.scalars + 4 * 3), _i(_held(free_words) + 4))
     _ = row_words^
     _ = part_words^
     _ = free_words^

@@ -1,7 +1,7 @@
 diff --git a/x_prep/scorecard_mlogit.mojo b/x_prep/scorecard_mlogit.mojo
 --- a/x_prep/scorecard_mlogit.mojo
 +++ b/x_prep/scorecard_mlogit.mojo
-@@ -59,7 +59,7 @@
+@@ -98,7 +98,7 @@
      var total = expf(sub(Float32(0), top))
      for j in range(J):
          total = add(total, expf(sub(row.load(at + 2 + j), top)))

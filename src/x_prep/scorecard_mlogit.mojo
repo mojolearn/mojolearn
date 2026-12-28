@@ -28,6 +28,45 @@ from x_prep.scorecard import (
 )
 
 comptime _Words = StepWords[DType.float32]
+comptime ScInts = MutPointer[Int, MutUntrackedOrigin]
+comptime ScReals = MutPointer[Float64, MutUntrackedOrigin]
+
+
+@always_inline
+def _int(words: ScInts, k: Int) -> Int:
+    return words[unsafe_offset=k]
+
+
+@fieldwise_init
+struct MlogitCall(ImplicitlyCopyable, Movable):
+    """SC_OP_MLOGIT's words, read once a call by both columns: the sizes, the penalty's two parts, the level, the constant-only
+    log-likelihood, and the addresses of the four inputs and the four answers."""
+    var n: Int
+    var pf: Int
+    var icpt: Int
+    var cov_type: Int
+    var rows_of: Int
+    var lam_same: Float32
+    var lam_cross: Float32
+    var alpha: Float32
+    var llnull: Float32
+    var x: Int
+    var y: Int
+    var beta: Int
+    var weights: Int
+    var vec: Int
+    var cov: Int
+    var scalars: Int
+    var status: Int
+
+
+def sc_mlogit_call(a: ScInts, p: ScInts, f: ScReals) -> MlogitCall:
+    var reals = StepWords[DType.float64](f)
+    return MlogitCall(
+        _int(p, 0), _int(p, 1), _int(p, 2), _int(p, 3), _int(p, 4), Float32(reals.load(0)), Float32(reals.load(1)),
+        Float32(reals.load(2)), Float32(reals.load(3)), _int(a, 0), _int(a, 1), _int(a, 2), _int(a, 3), _int(a, 4), _int(a, 5),
+        _int(a, 6), _int(a, 7),
+    )
 
 
 @always_inline

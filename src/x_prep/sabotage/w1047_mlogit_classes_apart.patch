@@ -1,7 +1,7 @@
 diff --git a/x_prep/scorecard_mlogit.mojo b/x_prep/scorecard_mlogit.mojo
 --- a/x_prep/scorecard_mlogit.mojo
 +++ b/x_prep/scorecard_mlogit.mojo
-@@ -102,5 +102,5 @@
+@@ -141,5 +141,5 @@
          else:
              var pl = row.load(at + 2 + l)
 -            term = mul(mul(row.load(at), row.load(at + 2 + j)), sub(Float32(1) if j == l else Float32(0), pl))
