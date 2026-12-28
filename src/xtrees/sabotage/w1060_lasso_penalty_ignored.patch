@@ -1,0 +1,10 @@
+diff --git a/xtrees/agnostic_l1.mojo b/xtrees/agnostic_l1.mojo
+--- a/xtrees/agnostic_l1.mojo
++++ b/xtrees/agnostic_l1.mojo
+@@ -228,5 +228,5 @@
+     var criterion = mode == KL1_CRITERION
+     var n = sf64_from_int(2 * m)
+-    var stop = word if mode == KL1_LASSO else SF64_ZERO
++    var stop = SF64_ZERO  # SABOTAGE w1060-lasso-penalty-ignored
+     var steps = KL1_STEPS if lasso else limit
+     for f in range(M):

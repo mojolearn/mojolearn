@@ -1,0 +1,10 @@
+diff --git a/xtrees/agnostic_l1.mojo b/xtrees/agnostic_l1.mojo
+--- a/xtrees/agnostic_l1.mojo
++++ b/xtrees/agnostic_l1.mojo
+@@ -229,5 +229,5 @@
+     var n = sf64_from_int(2 * m)
+     var stop = word if mode == KL1_LASSO else SF64_ZERO
+-    var steps = KL1_STEPS if lasso else limit
++    var steps = KL1_STEPS  # SABOTAGE w1060-num-features-ignored
+     for f in range(M):
+         var v = xy[unsafe_offset=f * k]

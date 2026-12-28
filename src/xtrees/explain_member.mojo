@@ -78,6 +78,7 @@ from core.member_state_drop import member_state_free_made  # lane w776: the mode
 from core.result_store import ResultArray
 from core.seed_u64 import seed_of_word
 from core.host_finite_scan import host_all_finite_f32
+from checks.numerics import identical_log64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.category_map import (
@@ -106,6 +107,7 @@ from xtrees.glue_calls import (
     xt_import_shap_explain,
 )
 from xtrees.import_member import import_member_model, IMPORT_BLOCK_OBJECTIVE, IMPORT_BLOCK_FORMAT
+from xtrees.agnostic_l1 import KL1_NONE, KL1_FEATURES, KL1_CRITERION, KL1_LASSO
 from xtrees.agnostic_values_run import (
     AgnMember, AgnRequest, agn_expected_run, agn_kernel_values_run, agn_permutation_values_run, AGN_SW_DEVICE_MODEL,
 )
@@ -1420,20 +1422,65 @@ def _linear_block(s: ExplainState) raises -> List[Float32]:
     return block^
 
 
+comptime _L1_TEXT = ("ValueError: KernelExplainer.shap_values l1_reg must be 'num_features(int)', 'aic', 'bic', a float, or"
+    + " 'auto', False or 0 for no feature selection")
+
+
+@fieldwise_init
+struct _L1Choice(Copyable, Movable):
+    """l1_reg read: `mode` xtrees/agnostic_l1.mojo KL1_*, `limit` num_features' count, `number` the lasso penalty; for a
+    criterion the price of a feature, 2 for 'aic', and 0 for 'bic', whose price waits for the sample count."""
+    var mode: Int
+    var limit: Int
+    var number: Float64
+
+
+def _l1_reg(value: SchemaValue) raises -> _L1Choice:
+    if value.kind == SCHEMA_VALUE_TEXT:
+        if value.text == "auto":
+            return _L1Choice(KL1_NONE, 0, 0.0)
+        if value.text == "aic":
+            return _L1Choice(KL1_CRITERION, 0, 2.0)
+        if value.text == "bic":
+            return _L1Choice(KL1_CRITERION, 0, 0.0)
+        if value.text.startswith("num_features(") and value.text.endswith(")"):
+            var count = 0
+            var digits = 0
+            var bytes = value.text.as_bytes()
+            for i in range(13, len(bytes) - 1):  # small-loop(the count's digits)
+                var c = Int(bytes[i])
+                if c == 32:  # (Python's int takes spaces around the digits)
+                    continue
+                if c < 48 or c > 57 or digits > 9:
+                    raise Error(_L1_TEXT)
+                count = count * 10 + c - 48
+                digits += 1
+            if digits > 0:
+                return _L1Choice(KL1_FEATURES, count, 0.0)
+        raise Error(_L1_TEXT)
+    if value.kind == SCHEMA_VALUE_BOOL and value.number == 0.0:
+        return _L1Choice(KL1_NONE, 0, 0.0)
+    if value.kind != SCHEMA_VALUE_INT and value.kind != SCHEMA_VALUE_FLOAT:
+        raise Error(_L1_TEXT)
+    var penalty = Float64(Int(value.integer)) if value.kind == SCHEMA_VALUE_INT else value.number
+    if penalty == 0.0:
+        return _L1Choice(KL1_NONE, 0, 0.0)
+    if not (penalty > 0.0 and penalty < 1.7976931348623157e308):
+        raise Error("ValueError: The 'alpha' parameter of Lasso must be a float in the range [0.0, inf). Got "
+            + String(penalty) + " instead.")
+    return _L1Choice(KL1_LASSO, 0, penalty)
+
+
 def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
     """`_kernel_values_over` (:1368) / `_permutation_values_over` (:1554): the settings, the rows, the RUN over the
     native model handle, the float64 values."""
     var name = _name(s[].kind)
     var ns = 0
     var npm = 0
+    var l1 = _L1Choice(KL1_NONE, 0, 0.0)
     if s[].kind == EXPLAIN_KIND_KERNEL:
         var nsamples = _value(call, 0)
-        var l1 = _value(call, 1)
-        var l1_ok = ((l1.kind == SCHEMA_VALUE_TEXT and l1.text == "auto") or (l1.kind == SCHEMA_VALUE_BOOL
-                     and l1.number == 0.0) or (l1.kind == SCHEMA_VALUE_INT and Int(l1.integer) == 0))
-        if not l1_ok:
-            raise Error("NotImplementedError: KernelExplainer carries no l1 feature selection; l1_reg must be 'auto',"
-                + " False or 0")
+        l1 = _l1_reg(_value(call, 1))
         if nsamples.kind == SCHEMA_VALUE_TEXT and nsamples.text == "auto":
             ns = 2 * s[].d + 2048  # 'auto': 2 M + 2048 over the explainer's features
         elif nsamples.kind == SCHEMA_VALUE_INT:
@@ -1474,6 +1521,18 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
         plan.call_options = entry[].record.call_words.copy()  # as at the construction (`_agnostic_new`)
         var req = AgnRequest(Int(x.unsafe_ptr()), Int(s[].bg.unsafe_ptr()), Int(phi), n, s[].nb, d, k,
                              s[].seed, s[].switches, MEMBER_ROUTE_MODE != 1, MEMBER_ROUTE_COLUMN_HOST)
+        if l1.mode != KL1_NONE and d > 1:
+            # the coalitions the schedule makes: as many as asked for, or every one of a model of few features
+            var made = min(ns, (1 << d) - 2) if d <= 30 else ns
+            if l1.mode == KL1_CRITERION and 2 * made <= d + 1:
+                raise Error("ValueError: You are using LassoLarsIC in the case where the number of samples is smaller than"
+                    + " the number of features. In this setting, getting a good estimate for the variance of the noise is"
+                    + " not possible. Give KernelExplainer.shap_values a larger nsamples, or another l1_reg")
+            req.l1_mode = l1.mode
+            req.l1_limit = min(l1.limit, d)
+            if l1.mode == KL1_CRITERION and l1.number == 0.0:
+                l1.number = identical_log64(Float64(2 * made))  # 'bic': the log of the regression's rows, two a coalition
+            req.l1_word = Int(bitcast[DType.int64](l1.number))
         var linear = List[Float32]()
         var linear_at = 0
         var handed = False

@@ -611,7 +611,8 @@ def xt_kshap_synth(glue: EntryRef, x: Int, bg: Int, size_off: Int, size_w: Int, 
 
 def xt_kshap_solve(glue: EntryRef, yout: Int, fx: Int, fnull: Int, size_off: Int, size_w: Int, cdf: Int, phi: Int,
                    params: List[Int]) raises -> Int:
-    """params = [R, nb, d, nfixed, m, nfull, L, npaired, row0, seed, wrand_bits, k, link]."""
+    """params = [R, nb, d, nfixed, m, nfull, L, npaired, row0, seed, wrand_bits, k, link, l1 mode, l1 limit, l1 word]
+    (the last three: the feature selection, xtrees/agnostic_l1.mojo)."""
     var addrs: List[Int] = [yout, fx, fnull, size_off, size_w, cdf, phi]
     return _xt_ints(glue, XT_KSHAP_SOLVE, addrs, params)
 
@@ -665,7 +666,7 @@ def xt_pshap_values_linear(glue: EntryRef, x: Int, bg: Int, wb: Int, phi: Int, l
 
 def xt_kshap_solve_linear(glue: EntryRef, x: Int, bg: Int, wb: Int, fnull: Int, size_off: Int, size_w: Int,
                           cdf: Int, phi: Int, labels: Int, params: List[Int]) raises -> Int:
-    """params = x_trees_kshap_solve's 13 words, then the linear model's [link, fits, head, label count]."""
+    """params = x_trees_kshap_solve's 16 words, then the linear model's [link, fits, head, label count]."""
     var addrs: List[Int] = [x, bg, wb, fnull, size_off, size_w, cdf, phi, labels]
     return _xt_ints(glue, XT_KSHAP_SOLVE_LINEAR, addrs, params)
 

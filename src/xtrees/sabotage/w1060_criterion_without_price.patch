@@ -1,0 +1,10 @@
+diff --git a/xtrees/agnostic_l1.mojo b/xtrees/agnostic_l1.mojo
+--- a/xtrees/agnostic_l1.mojo
++++ b/xtrees/agnostic_l1.mojo
+@@ -380,5 +380,5 @@
+                 for i in range(it + 1):
+                     var v = sf64_add(sf64_div(rss[unsafe_offset=i], noise),
+-                                     sf64_mul(word, sf64_from_int(Int(held[unsafe_offset=i]))))
++                                     SF64_ZERO)  # SABOTAGE w1060-criterion-without-price
+                     if i == 0 or sf64_lt(v, least):
+                         least = v

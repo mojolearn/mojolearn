@@ -1594,18 +1594,21 @@ def kshap_synth_run(c: XtCall) raises -> Int:
 def kshap_solve_run(c: XtCall) raises -> Int:
     """KernelExplainer's values of a chunk: addresses = [out Float32 (R m nb) x k (the model on the synthetic
     rows), fx Float32 R x k (the model on the rows), fnull float64 k (linked), size_off, size_w, cdf, phi float64
-    R x d x k]; params = [R, nb, d, nfixed, m, nfull, L, npaired, row0, seed, wrand_bits, k, link]."""
+    R x d x k]; params = [R, nb, d, nfixed, m, nfull, L, npaired, row0, seed, wrand_bits, k, link, l1 mode, l1 limit,
+    l1 word] (the last three: xtrees/agnostic_l1.mojo, 0 for no feature selection)."""
     _addrs(c, 7, "x_trees_kshap_solve")
-    var p = _agn_ints(c, 13, "x_trees_kshap_solve")
+    var p = _agn_ints(c, 16, "x_trees_kshap_solve")
     _kshap_check(p, "x_trees_kshap_solve")
     if p[11] < 1:
         raise Error("x_trees_kshap_solve: needs outputs")
     comptime if XTREES_DEVICE_OPS:
         agn_dev.kshap_solve(_a(c, 0), _a(c, 1), _a(c, 2), _a(c, 3), _a(c, 4), _a(c, 5), _a(c, 6), p[0], p[1], p[2],
-                            p[11], p[4], p[3], p[5], p[7], p[6], p[9], p[8], UInt64(p[10]), p[12] != 0)
+                            p[11], p[4], p[3], p[5], p[7], p[6], p[9], p[8], UInt64(p[10]), p[12] != 0,
+                            p[13], p[14], p[15])
     else:
         agn_host.kshap_solve(_a(c, 0), _a(c, 1), _a(c, 2), _a(c, 3), _a(c, 4), _a(c, 5), _a(c, 6), p[0], p[1],
-                             p[2], p[11], p[4], p[3], p[5], p[7], p[6], p[9], p[8], UInt64(p[10]), p[12] != 0)
+                             p[2], p[11], p[4], p[3], p[5], p[7], p[6], p[9], p[8], UInt64(p[10]), p[12] != 0,
+                            p[13], p[14], p[15])
     return p[0]
 
 
@@ -1627,13 +1630,14 @@ def kshap_solve_ey_run(c: XtCall) raises -> Int:
     """MOJOLEARN_KSHAP_FAST_BATCH: `x_trees_kshap_solve` from the rows' means (`x_trees_kshap_means`):
     addresses = [ey, fx, fnull, size_off, size_w, cdf, phi]; params as x_trees_kshap_solve's (nb is unused)."""
     _addrs(c, 7, "x_trees_kshap_solve_ey")
-    var p = _agn_ints(c, 13, "x_trees_kshap_solve_ey")
+    var p = _agn_ints(c, 16, "x_trees_kshap_solve_ey")
     _kshap_check(p, "x_trees_kshap_solve_ey")
     if p[11] < 1:
         raise Error("x_trees_kshap_solve_ey: needs outputs")
     comptime if agn_dev.KSHAP_FAST_BATCH:
         agn_dev.kshap_solve_ey(_a(c, 0), _a(c, 1), _a(c, 2), _a(c, 3), _a(c, 4), _a(c, 5), _a(c, 6), p[0], p[2],
-                               p[11], p[4], p[3], p[5], p[7], p[6], p[9], p[8], UInt64(p[10]), p[12] != 0)
+                               p[11], p[4], p[3], p[5], p[7], p[6], p[9], p[8], UInt64(p[10]), p[12] != 0,
+                            p[13], p[14], p[15])
     else:
         raise Error("x_trees_kshap_solve_ey: built without MOJOLEARN_KSHAP_FAST_BATCH")
     return p[0]
@@ -1733,16 +1737,16 @@ def kshap_solve_linear_run(c: XtCall) raises -> Int:
     """MOJOLEARN_IDN_PSHAP_RESIDENT (lane vdf-explain): a chunk of KernelExplainer values over one of this library's
     linear models, masks, synthetic rows, the model, the means and the solve on the device: addresses = [x Float32
     R x d, bg Float32 nb x d, wb Float32 fits x (d + 1), fnull, size_off, size_w, cdf, phi, labels Float32]; params =
-    x_trees_kshap_solve's 13 words, then the linear model's [link, fits, head, label count]. bg and wb as
+    x_trees_kshap_solve's 16 words, then the linear model's [link, fits, head, label count]. bg and wb as
     `pshap_values_linear_run`'s."""
     _addrs(c, 9, "x_trees_kshap_solve_linear")
-    var p = _agn_ints(c, 17, "x_trees_kshap_solve_linear")
+    var p = _agn_ints(c, 20, "x_trees_kshap_solve_linear")
     _kshap_check(p, "x_trees_kshap_solve_linear")
-    _linear_check(p[11], p[13], p[14], p[15], p[16], "x_trees_kshap_solve_linear")
+    _linear_check(p[11], p[16], p[17], p[18], p[19], "x_trees_kshap_solve_linear")
     comptime if XTREES_DEVICE_OPS and agn_dev.PSHAP_IDN_RESIDENT:
         agn_dev.kshap_solve_linear(_a(c, 0), _a(c, 1), _a(c, 2), _a(c, 3), _a(c, 4), _a(c, 5), _a(c, 6), _a(c, 7),
                                    p[0], p[1], p[2], p[11], p[4], p[3], p[5], p[7], p[6], p[9], p[8], UInt64(p[10]),
-                                   p[12] != 0, p[13], p[14], p[15], _a(c, 8), p[16])
+                                   p[12] != 0, p[16], p[17], p[18], _a(c, 8), p[19], p[13], p[14], p[15])
     else:
         raise Error("x_trees_kshap_solve_linear: built without MOJOLEARN_IDN_PSHAP_RESIDENT")
     return p[0]
@@ -2231,13 +2235,14 @@ def kshap_solve_model_run(c: XtCall) raises -> Int:
     the device: addresses = [x Float32 R x d, fx, fnull, size_off, size_w, cdf, phi]; params as
     x_trees_kshap_solve's (nb must be the loaded background's)."""
     _addrs(c, 7, "x_trees_kshap_solve_model")
-    var p = _agn_ints(c, 13, "x_trees_kshap_solve_model")
+    var p = _agn_ints(c, 16, "x_trees_kshap_solve_model")
     _kshap_check(p, "x_trees_kshap_solve_model")
     if p[11] < 1:
         raise Error("x_trees_kshap_solve_model: needs outputs")
     comptime if XT_AGN_DEVICE_MODEL:
         agn_dev.kshap_solve_model(_a(c, 0), _a(c, 1), _a(c, 2), _a(c, 3), _a(c, 4), _a(c, 5), _a(c, 6), p[0], p[1],
-                                  p[2], p[11], p[4], p[3], p[5], p[7], p[6], p[9], p[8], UInt64(p[10]), p[12] != 0)
+                                  p[2], p[11], p[4], p[3], p[5], p[7], p[6], p[9], p[8], UInt64(p[10]), p[12] != 0,
+                            p[13], p[14], p[15])
     else:
         raise Error("x_trees_kshap_solve_model: built without MOJOLEARN_IDN_SHAP_DEVICE_MODEL")
     return p[0]

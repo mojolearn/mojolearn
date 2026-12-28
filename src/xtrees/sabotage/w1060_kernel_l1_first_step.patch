@@ -1,0 +1,10 @@
+diff --git a/xtrees/agnostic_l1.mojo b/xtrees/agnostic_l1.mojo
+--- a/xtrees/agnostic_l1.mojo
++++ b/xtrees/agnostic_l1.mojo
+@@ -302,5 +302,5 @@
+                             from_v, sf64_mul(part, sf64_sub(beta[unsafe_offset=f], from_v)))
+                 break
+-            if it >= steps or active >= M:
++            if it >= 1 or active >= M:  # SABOTAGE w1060-kernel-l1-first-step
+                 break
+             if not dropped:
