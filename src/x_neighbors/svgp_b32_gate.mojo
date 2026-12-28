@@ -44,9 +44,8 @@ the host column, x_neighbors/iter_device.mojo wraps them in kernels.
 """
 from core.classical_fast_nvamd import CF_IDN_SVGP_B_FP32_GATED
 from x_neighbors.items import FP
-from checks.numerics import ftz, identical_div, identical_mul_add, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from x_decomp.cells import chol_diag, div0, sqrt0
-from glm.impl.gram_solve_cells import gs_pivot_trusted
+from checks.numerics import ftz, identical_div, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from glm.impl.gram_solve_cells import gs_chol_row, gs_pivot_trusted
 
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch, EXP:2438 DELETED; non-owner sites) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at 75ea427c34.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-10-cluster.patch; record in docs/TOMBSTONES.md.
@@ -77,22 +76,9 @@ def svgp_b32_sigma_item(t: Int, kuu: FP, b32: FP, a: FP, adiag: FP, m: Int, nois
 def svgp_b32_chol_item(i: Int, a: FP, adiag: FP, info: FP, j: Int, n: Int):
     """Row i >= j of `chol_serial`'s column step j (glm/impl/gram_solve.mojo
     `gs_chol_step_kernel`'s statements): row j is `chol_diag`; every row
-    below re-forms the pivot from adiag[j] in the same order."""
-    if i == j:
-        chol_diag(a, info, j, n)
-        return
-    var acc = ftz(adiag.unsafe_load(j))
-    for p in range(j):
-        var l = ftz(a.unsafe_load(j * n + p))
-        acc = ftz(identical_mul_add(-l, l, acc))
-    if not (acc > Float32(0)):
-        acc = Float32(1)
-    var dpiv = sqrt0(acc)
-    var s = ftz(a.unsafe_load(i * n + j))
-    for p in range(j):
-        s = ftz(identical_mul_add(-ftz(a.unsafe_load(i * n + p)), ftz(a.unsafe_load(j * n + p)), s))
-    a.unsafe_store(i * n + j, div0(s, dpiv))
-    a.unsafe_store(j * n + i, Float32(0))
+    below re-forms the pivot from adiag[j] in the same order. The body is
+    glm/impl/gram_solve_cells.mojo `gs_chol_row`."""
+    gs_chol_row(a, adiag, info, i, j, n)
 
 
 @always_inline

@@ -6,8 +6,8 @@ device (glm/impl/gram_solve.mojo) and the host column
 (glm/host/gram_solve_host.mojo). No GPU import: the CPU binding imports
 this file. The power-of-two equilibration scale is passed in by the caller
 (`ols_equilibration_scale`, glm/impl/ols_cells.mojo, on both columns)."""
-from checks.numerics import ftz, identical_mul
-from x_decomp.cells import F32Ptr
+from checks.numerics import ftz, identical_mul, identical_mul_add
+from x_decomp.cells import F32Ptr, chol_diag, div0, sqrt0
 
 #: x_linear/ridge.mojo RIDGE_FF_GATE: a pivot square below this fraction of
 #: its (equilibrated) diagonal is not trusted in float32.
@@ -34,6 +34,28 @@ def gs_equilibrated_cell(g: F32Ptr, i: Int, j: Int, d: Int, alpha: Float32, si: 
 def gs_scaled_rhs(c: F32Ptr, i: Int, si: Float32) -> Float32:
     """b_i = s_i c_i."""
     return ftz(identical_mul(si, ftz(c.unsafe_load(i))))
+
+
+@always_inline
+def gs_chol_row(a: F32Ptr, adiag: F32Ptr, info: F32Ptr, i: Int, jj: Int, nn: Int):
+    """Row i >= jj of the Cholesky's column step jj: row jj is `chol_diag`; every row below re-forms the pivot from
+    adiag[jj] in the same order. The one body of `gs_chol_step_kernel` (glm/impl/gram_solve.mojo) and of the sparse
+    Gaussian process' B step on both columns (x_neighbors/svgp_b32_gate.mojo)."""
+    if i == jj:
+        chol_diag(a, info, jj, nn)
+        return
+    var acc = ftz(adiag.unsafe_load(jj))
+    for p in range(jj):
+        var l = ftz(a.unsafe_load(jj * nn + p))
+        acc = ftz(identical_mul_add(-l, l, acc))
+    if not (acc > Float32(0)):
+        acc = Float32(1)
+    var dpiv = sqrt0(acc)
+    var s = ftz(a.unsafe_load(i * nn + jj))
+    for p in range(jj):
+        s = ftz(identical_mul_add(-ftz(a.unsafe_load(i * nn + p)), ftz(a.unsafe_load(jj * nn + p)), s))
+    a.unsafe_store(i * nn + jj, div0(s, dpiv))
+    a.unsafe_store(jj * nn + i, Float32(0))
 
 
 @always_inline
