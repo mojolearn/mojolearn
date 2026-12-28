@@ -9,7 +9,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from std.sys.compile import is_defined
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, NUMERIC_FAST
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_fill, fold_x_store_into
 from neighbors.handed_words import handed_i32_fill  # lane w997: int32 words a search left in a slot of the device
 from core.admitted_finite_status import enqueue_finite_word
 from x_neighbors.items import FP, IP, xn_fold_blocks, sqdist_item, nan_sqdist_item, l1dist_item, kernel_item, matmul_item, rowsum_item, colsum_item, unary_item, knn_select_item, knn_sq_item, take_rows_item, take_cols_item, variance_part_item, variance_mean_item, variance_ss_part_item, variance_fin_item, lof_lrd_item, lof_score_item, kpca_center_item, scale_div_item, svd_flip_item, kpca_alpha_scale_item, nc_std_item, nc_shrink_d_item, nc_shrink_item, nc_decision_item, softmax_item, log_softmax_item, achi2_item, skew_weights_item, skew_transform_item, absdiff_part_item, absdiff_fin_item, row_normalize_item, lp_clamp_item, ls_clamp_item, knn_impute_item, col_degree_item, ls_laplacian_deg_item, row_all_zero_item, pcs_sketch_item, pcs_conv_item, pcs_copy0_item, knn_impute_cell_item, graph_symmetry_row_item, graph_symmetry_fin_item, svgp_var_item, row_argmax_item
@@ -76,8 +76,15 @@ def _buf_i(ctx: DeviceContext, addr: Int, count: Int, upload: Bool) raises -> De
 
 def _down(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], addr: Int, count: Int) raises:
     # one device-to-host DMA of the result; no host-thread staging copy
+    # lane w997 (OPEN_WORK E2 (2)): a NEGATIVE `addr` is THE FOLD X WORD of a slot the caller owns (core/
+    # member_device_io.mojo): the result's first `count` words go into it by one device-to-device copy, waited
+    # (core/fold_x_device.mojo `fold_x_store_into`, the hand-off's output form), and nothing comes to host memory:
+    # FeatureAgglomeration's turned X for its merge tree. One compare more a host download.
     if count > 0:
-        ctx.enqueue_copy(dst_ptr=FP(unsafe_from_address=addr), src_buf=buf)
+        if addr < 0:
+            fold_x_store_into(ctx, addr, buf, count)
+        else:
+            ctx.enqueue_copy(dst_ptr=FP(unsafe_from_address=addr), src_buf=buf)
 
 
 def _down_i(ctx: DeviceContext, buf: DeviceBuffer[DType.int32], addr: Int, count: Int) raises:
