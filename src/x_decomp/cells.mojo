@@ -174,6 +174,9 @@ comptime OP_CLASSICAL_NORM = 41
 #: the distance of a squared distance x that is within the squared radius s (x <= s: the radius search's one comparison,
 #: neighbors/impl/ball_cover/common.mojo `rbc_cmp_bound`), infinity beyond it (lane w1011: Isomap's radius graph)
 comptime OP_ROOT_WITHIN = 42
+#: 1 where x and y are apart by more than s + 1e-5 |y| (numpy.allclose's test of a pair with atol s, which scikit-learn's
+#: check_symmetric makes of a matrix and its transpose), else 0 (audit w1050a: a precomputed dissimilarity matrix)
+comptime OP_APART = 43
 
 
 @always_inline
@@ -349,6 +352,8 @@ def ew_cell(op: Int, x_in: Float32, y_in: Float32, z_in: Float32, s_in: Float32)
         r = mul(x, sqrt0(div0(y, z if z != Float32(0) else s)))
     elif op == OP_ROOT_WITHIN:
         r = sqrt0(x) if x <= s else bitcast[DType.float32](UInt32(0x7F800000))
+    elif op == OP_APART:
+        r = Float32(0) if abs(sub(x, y)) <= add(s, mul(Float32(1e-5), abs(y))) else Float32(1)
     return ftz(r)
 
 

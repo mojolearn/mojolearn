@@ -70,6 +70,8 @@ from core.member_abi import (
 from core.member_abi import member_said_sparse, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_OUTPUTS_SPARSE
 from core.member_abi import MEMBER_FIT_OUTPUT_SLOT  # lane w1027: a step's own training output in a slot its fit makes
 from core.member_abi import MEMBER_X_TEXTS  # lane w938a: a table X with columns of texts
+from core.member_abi import MEMBER_Y_OPTIONAL  # a step whose fit reads y when there is one (UMAP)
+from core.label_values import label_values_texts
 from ensemble.meta_union_run import meta_reads_classes  # (it imports no META member)
 from core.result_array import ResultArray  # a step's own training output (`_held_block`)
 from core.member_abi import MEMBER_CAN_TEST_ROWS, MEMBER_X_UNTESTED  # `_prove_step`
@@ -199,6 +201,7 @@ def pipe_mask(classifier: Bool, masks: List[Int], words: List[Float64]) -> Int:
         mask |= MEMBER_CAN_TRANSFORM  # a passthrough final: transform is the last fitted step's (or X itself)
     var inverse = True
     var ignores = True
+    var optional = True
     var free = True
     var either = True
     for u in range(len(masks)):  # driver-loop: over the fitted steps (one mask each)
@@ -207,6 +210,7 @@ def pipe_mask(classifier: Bool, masks: List[Int], words: List[Float64]) -> Int:
             inverse = False
         if (m & MEMBER_IGNORES_Y) == 0:
             ignores = False
+            optional = optional and (m & MEMBER_Y_OPTIONAL) != 0
         if (m & MEMBER_GIL_FREE) == 0:
             free = False
         if (m & (MEMBER_GIL_FREE | MEMBER_GIL_DOOR)) == 0:
@@ -221,6 +225,8 @@ def pipe_mask(classifier: Bool, masks: List[Int], words: List[Float64]) -> Int:
         mask |= masks[len(masks) - 1] & MEMBER_DEVICE_DST_TRANSFORM
     if ignores:
         mask |= MEMBER_IGNORES_Y
+    elif optional:
+        mask |= MEMBER_Y_OPTIONAL
     if free:
         mask |= MEMBER_GIL_FREE
     elif either:
@@ -388,7 +394,7 @@ def pipe_fit_check(masks: List[Int], words: List[Float64], call: MemberCall, cla
                     + ", " + String(call.y.rows) + "]")
     var reads_y = False
     for u in range(len(masks)):  # small-loop(the fitted steps)
-        if (masks[u] & MEMBER_IGNORES_Y) == 0:
+        if (masks[u] & (MEMBER_IGNORES_Y | MEMBER_Y_OPTIONAL)) == 0:
             reads_y = True
     if not call.y.given():
         if reads_y:
@@ -425,6 +431,8 @@ def _step_y(mask: Int, classifier: Bool, call: MemberCall, mut step: MemberCall,
     if classifier and not step_classifier:
         if len(out.label_values) == 0 or not call.y.dense_host(MEMBER_I32):
             raise Error(String(PIPE_STEP_Y_CODES) + String(s))
+        if label_values_texts(out.label_values):  # (the admission refuses such a fit first, naming the text)
+            raise Error("ValueError: could not convert string to float: step " + String(s) + " reads y as numbers")
         if out.label_block < 0:
             # each row's label value by its class code, row tasks across the host cores (was one serial pass over the
             # rows); a code outside the values flags its task and is refused after the tasks

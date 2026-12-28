@@ -126,6 +126,11 @@ trait DsColumn(Deinitable, Movable):
         """The answer l (int64 values), right after `l_entries`."""
         ...
 
+    def l_lists(mut self, rows: Int, cols: Int, entries: Int, starts: Int, items: Int) raises:
+        """The columns of the answer l's nonzero words, ascending in each row (int32), and where each row's begin (rows + 1
+        int64), right after `l_entries`: host words, whatever the caller keeps on its device."""
+        ...
+
     def finish(mut self) raises -> Int:
         """The answers in the caller's words, nothing left in flight; where the launches ran. With `DsAnswer.there` the
         answers are where they stay: their float words are published and the queue is waited for, nothing comes home."""

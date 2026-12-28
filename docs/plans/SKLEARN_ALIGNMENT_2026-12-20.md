@@ -203,7 +203,7 @@ loaders (`load_*`) are data files, `fetch_*` and the data home need the network:
 | `make_hastie_10_2` | written (lane w743, not yet run) |
 | `make_low_rank_matrix` | written (lane w743, not yet run) |
 | `make_moons` | written (lane w743, not yet run) |
-| `make_multilabel_classification` | written (lane w743, not yet run); `sparse=True` and `return_indicator='sparse'` answer CSR; `return_indicator=False` (rows of labels of unequal length) refused |
+| `make_multilabel_classification` | written (lane w743, not yet run); `sparse=True` and `return_indicator='sparse'` answer CSR; `return_indicator=False` answers the rows' lists of labels (lane w1064, not yet run) |
 | `make_regression` | written (lane w743, not yet run) |
 | `make_s_curve` | written (lane w743, not yet run) |
 | `make_sparse_coded_signal` | written (lane w743, not yet run) |

@@ -22,6 +22,7 @@ from gbdt.host.gbdt_oracle import (
     _bootstrap_pass,
     _deterministic_sum_lanes,
     _estimate_leaves,
+    _estimate_leaves_constrained,
     _gather_rows,
     _gbdt_units,
     _logloss_search_pass,
@@ -34,7 +35,12 @@ from gbdt.host.gbdt_oracle import (
     gbdt_host_grid,
     rescale_apply_leaves_host,
 )
+from gbdt.host.gbdt_oracle_lossguide import logloss_search_pass_newton
+from gbdt.metrics.percentile_body import leaf_is_solved
+from gbdt.options.catboost_options import SCORE_FUNCTION_L2
 from gbdt.host.gbdt_oracle_depthwise import (
+    GBDT_HOST_GROW_LOSSGUIDE,
+    GBDT_HOST_SCORE_NEWTON_L2,
     GbdtHostNsModel,
     GbdtHostTreeParams,
     _NsConstraintState,
@@ -52,10 +58,15 @@ from gbdt.host.gbdt_oracle_losses import (
     GbdtHostLoss,
     GBDT_LEAF_GRADIENT,
     GBDT_LEAF_NEWTON,
+    GBDT_OBJ_GAMMA,
     GBDT_OBJ_HUBER,
     GBDT_OBJ_LOGLOSS,
     GBDT_OBJ_MAE,
+    GBDT_OBJ_POISSON,
+    GBDT_OBJ_QUANTILE,
+    GBDT_OBJ_RMSE,
     _estimate_leaves_for_loss,
+    _estimate_leaves_for_loss_constrained,
     _loss_search_pass,
     _loss_value,
 )
@@ -243,7 +254,37 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
     # `drawn`; the weight plane comes first in the search's two, and only it is read), for every loss (lane w1067; audit
     # w1049a did it for the Huber loss, whose two estimates read this list without subsample too)
     var drawn = weights.copy() if huber else List[Float32]()
-    stage_constraints_check(split_constraints, n_features)
+    stage_constraints_check(split_constraints, n_features, scored)
+    # (audit w1068a) HistGradientBoosting's bounded search beside a scorer: the device driver's statements, on this
+    # column's facts (gbdt/host/gbdt_oracle_depthwise.mojo `_ns_fit_loop`). Read by the `scored` form only
+    var stat_planes = 2
+    var hessian_plane = False
+    var leaf_bounded = False
+    comptime if scored:
+        if len(split_constraints) == 1 and split_constraints[0].rows_rule:
+            var newton = params.score_function == GBDT_HOST_SCORE_NEWTON_L2
+            split_constraints[0].check_rows_fit(
+                n_features,
+                params.policy == GBDT_HOST_GROW_LOSSGUIDE,
+                not options.class_trees
+                and newton
+                and params.loss.method == GBDT_LEAF_NEWTON
+                and (
+                    params.loss.objective == GBDT_OBJ_RMSE
+                    or params.loss.objective == GBDT_OBJ_LOGLOSS
+                    or params.loss.objective == GBDT_OBJ_POISSON
+                    or params.loss.objective == GBDT_OBJ_GAMMA
+                ),
+                not options.class_trees
+                and params.score_function == SCORE_FUNCTION_L2
+                and leaf_is_solved(params.loss.method)
+                and (params.loss.objective == GBDT_OBJ_MAE or params.loss.objective == GBDT_OBJ_QUANTILE),
+            )
+            if bootstrap_on:
+                raise Error("the bounded search of HistGradientBoosting runs without a bootstrap")
+            stat_planes = 3
+            hessian_plane = newton
+            leaf_bounded = not leaf_is_solved(params.loss.method)
 
     # ---- the grid and the indices ----
     var grid: GbdtHostGrid
@@ -309,7 +350,7 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
     else:
         targets.append(y.copy())
         points.append(scores.copy())
-    var stats = List[Float32](length=2 * n_rows, fill=Float32(0.0))
+    var stats = List[Float32](length=stat_planes * n_rows, fill=Float32(0.0))
     var mse_blocks = (n_rows + GBDT_MSE_BLOCK - 1) // GBDT_MSE_BLOCK
     var fv_part = List[Float32](length=mse_blocks, fill=Float32(0.0))
     var mag_part = List[Float32](length=2 * mse_blocks, fill=Float32(0.0))
@@ -335,7 +376,11 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
     var starts_scored = detector.scores_start() and len(warm) == 0
     var first_loss = 0 if starts_scored else 1
     var scorers = List[StageScorer]()
+    # whether the held-out scores are read, so each tree is added to them: not where a scorer reads the training rows
+    # alone (the device driver's note)
+    var held_moves = has_test
     comptime if scored:
+        held_moves = options.score_held
         scorers.append(StageScorer(options, stage_scorer_route[True](), n_rows, eval.n_rows, base.random_seed))
         scorers[0].open()
         if starts_scored:
@@ -358,9 +403,10 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
         var stage_seeds = List[UInt64]()
         if options.class_trees:
             # the stage's loss (the last stage's): the Logloss value of each row's own-class margin at target 1, the
-            # device driver's statements
-            _class_margins[True](scores, y, n_rows, classes, 0, own)
-            fv = _logloss_value(y, own, n_rows, Float32(STAGE_OWN_CLASS_BORDER), weights)
+            # device driver's statements (none under a scorer, whose value stands in the loss's place; audit w1068a)
+            comptime if not scored:
+                _class_margins[True](scores, y, n_rows, classes, 0, own)
+                fv = _logloss_value(y, own, n_rows, Float32(STAGE_OWN_CLASS_BORDER), weights)
             for k in range(classes):  # driver-loop: over the classes (each a parallel pass over the rows)
                 _class_margins[False](scores, y, n_rows, classes, k, points[k])
             if bootstrap_on:
@@ -375,12 +421,27 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
                 grad_loss.kernel_alpha = Float32(calc_sample_quantile(
                     _abs_residuals(targets[k], points[k], n_rows), weights, options.huber_level, len(weights) > 0,
                 ))
-            if is_logloss:
-                _logloss_search_pass(targets[k], points[k], n_rows, border, stats, fv_part, mag_part, weights)
+            comptime if scored:
+                # (audit w1068a) the first plane is the Hessian for the bounded search of a Newton score; no loss is
+                # read under a scorer
+                if hessian_plane and is_logloss:
+                    logloss_search_pass_newton(
+                        targets[k], points[k], n_rows, border, stats, fv_part, mag_part, weights,
+                    )
+                elif is_logloss:
+                    _logloss_search_pass(targets[k], points[k], n_rows, border, stats, fv_part, mag_part, weights)
+                else:
+                    _loss_search_pass(
+                        grad_loss, targets[k], points[k], n_rows, stats, fv_part, mag_part, weights,
+                        second_order=hessian_plane,
+                    )
             else:
-                _loss_search_pass(grad_loss, targets[k], points[k], n_rows, stats, fv_part, mag_part, weights)
-            if not options.class_trees:
-                fv = _deterministic_sum_lanes(fv_part, 1, mse_blocks)[0]
+                if is_logloss:
+                    _logloss_search_pass(targets[k], points[k], n_rows, border, stats, fv_part, mag_part, weights)
+                else:
+                    _loss_search_pass(grad_loss, targets[k], points[k], n_rows, stats, fv_part, mag_part, weights)
+                if not options.class_trees:
+                    fv = _deterministic_sum_lanes(fv_part, 1, mse_blocks)[0]
             var mags = _deterministic_sum_lanes(mag_part, 2, mse_blocks)
             if bootstrap_on:
                 if k > 0:
@@ -480,6 +541,22 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
                 estimated = List[Float32](capacity=len(medians))
                 for i in range(len(medians)):  # driver-loop: over the tree's leaf values
                     estimated.append(stage_huber_leaf(medians[i], clipped[i]))
+            elif leaf_bounded:  # (a constant False but in the `scored` form)
+                # the leaves held to this tree's value bounds in the model's bin order, which the search left
+                if len(cons_state) != 1:
+                    raise Error("constrained fit: the searcher left no constraint workspace")
+                if plain_newton:
+                    estimated = _estimate_leaves_constrained(
+                        targets[k], points[k], row_index, offsets, sizes, n_rows, border, base.l2_leaf_reg,
+                        base.leaf_estimation_iterations, weights, Float32(0.0), Float32(0.0),
+                        split_constraints[0].has_monotone(), cons_state[0].bin_lower, cons_state[0].bin_upper,
+                    )
+                else:
+                    estimated = _estimate_leaves_for_loss_constrained(
+                        params.loss, targets[k], points[k], row_index, offsets, sizes, n_rows, base.l2_leaf_reg,
+                        weights, Float32(0.0), Float32(0.0), split_constraints[0].has_monotone(),
+                        cons_state[0].bin_lower, cons_state[0].bin_upper,
+                    )
             elif plain_newton:
                 estimated = _estimate_leaves(
                     targets[k], points[k], row_index, offsets, sizes, n_rows, border, base.l2_leaf_reg,
@@ -506,11 +583,11 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
                 # (lane w1067) class k's tree onto class k's scores and no other's (the device driver's one-plane add),
                 # then the model's form: `classes` columns a leaf, the others 0
                 _add_class_tree(scores, n_rows, k, bins, values)
-                if has_test:
+                if held_moves:
                     var held_bins = _non_symmetric_bins(tree, layout, test_cindex, n_eval)
                     _add_class_tree(test_scores, n_eval, k, held_bins, values)
                 values = stage_class_leaves(values, classes, k)
-            elif has_test:
+            elif held_moves:
                 var test_bins = _non_symmetric_bins(tree, layout, test_cindex, n_eval)
                 gbdt_eval_add_tree(test_scores, test_bins, values, dim)
 
@@ -565,8 +642,11 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
         else:
             last = _loss_value(grad_loss, y, points[0], n_rows, weights)
         losses.append(-Float64(last) / Float64(n_rows))
+    var notices = List[Float64]()
+    comptime if scored:
+        notices = scorers[0].fit_notices()
     return GbdtHostNsModel(
         grid.fold_counts.copy(), grid.borders.copy(), grid.nan_treatment.copy(), tree_node_offsets^, node_feature^,
         node_bin^, node_left^, node_right^, tree_leaf_offsets^, model_leaves^, model_weights^, losses^, test_losses^,
-        detector.best_iteration, stopped_early, fit_loop^,
+        detector.best_iteration, stopped_early, fit_loop^, notices^,
     )

@@ -52,6 +52,7 @@ from core.member_dtypes import (
     MEMBER_U8, MEMBER_I8, MEMBER_U32, MEMBER_BOOL, member_dtype_bytes, member_dtype_npy,
 )
 from core.member_schema_text import schema_parse_float
+from core.utf8_points import utf8_points_at as _code_points_at
 
 comptime DIGEST_NODE_NONE = 0
 comptime DIGEST_NODE_BOOL = 1
@@ -231,30 +232,6 @@ def _text_of(raw: List[UInt8]) -> String:
     var text = unsafe_string_from_utf8_cstr(copy.unsafe_ptr())
     _ = copy
     return text^
-
-
-def _code_points_at(address: Int, n: Int) -> List[UInt32]:
-    """The str's code points from its `n` UTF-8 bytes at `address` ('surrogatepass' sequences decode to their
-    surrogate, as Python's str holds them). The adapter's bytes come from a str, so they are well formed. THE ONE
-    DECODE of the structure walk's str leaves (`_code_points`) and of a TEXT array's values (`runtime_digest_texts`,
-    read in place: audit lane w669a, was a copy of each value's bytes first)."""
-    var raw = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
-    var out = List[UInt32](capacity=n)
-    var i = 0
-    while i < n:  # small-loop(the bytes of one text)
-        var c = Int(raw[unsafe_offset=i])
-        if c < 0x80:
-            out.append(UInt32(c))
-            i += 1
-            continue
-        var extra = 1 if c < 0xE0 else (2 if c < 0xF0 else 3)
-        var point = c & (0x1F if extra == 1 else (0x0F if extra == 2 else 0x07))
-        for k in range(extra):  # small-loop(the continuation bytes of one code point)
-            if i + 1 + k < n:
-                point = (point << 6) | (Int(raw[unsafe_offset=i + 1 + k]) & 0x3F)
-        out.append(UInt32(point))
-        i += 1 + extra
-    return out^
 
 
 def _code_points(raw: List[UInt8]) -> List[UInt32]:

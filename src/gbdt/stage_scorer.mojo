@@ -23,9 +23,10 @@ metric reads: the predicted classes or values, the class probabilities (of two c
 values, made from the raw scores the iteration already has by the links predict, predict_proba and decision_function
 take. On a GPU column the response is made on the device and stays there, in a slot the metric's program reads.
 
-COST. Once per fit: the scorer resolved, the targets and weights of the two sides put where the metric reads them, and
-of more than STAGE_SCORE_ROWS training rows the sample (one serial draw). Once per iteration and side: a link and one
-metric run, never inside a tree. A fit without a scorer reaches none of it: the drivers hold it in an instantiation of
+COST. Once per fit: the scorer resolved, the targets and weights of the two sides put where the metric reads them, their
+responses' and work words made, the weights tested, and of more than STAGE_SCORE_ROWS training rows the sample (one
+serial draw). Once per iteration and side: a link and one metric run, never inside a tree; the fit's own loss is not
+computed beside it. A fit without a scorer reaches none of it: the drivers hold it in an instantiation of
 their own."""
 from core.entry_table import EntryRef, entry_ref_word
 from core.device_route import DEVICE_CPU, DEVICE_GPU, VENDOR_CPU, DeviceRoute
@@ -34,6 +35,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.member_abi import MEMBER_I32
 from core.member_convert import member_convert
+from core.member_notices import MEMBER_NOTICE_WORDS
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.metric_codes import CLUSTER_OPERATION_COUNT
 from core.xmetrics_descriptor_schema import MP_OPERATION_COUNT
@@ -119,6 +121,9 @@ struct StageScorer(Movable):
     var picked: List[UInt32]
     var truth: List[UInt32]  # the sampled training rows' targets and weights, read by `train` through their addresses
     var weights: List[UInt32]
+    var sign: Float32  # what the raw scores are multiplied by (`XlRidgeScorer.sign`; 1 but for a decision scorer)
+    #: the CPU column's rows' scores side by side, where a link of three classes or more reads them (empty: no such link)
+    var gathered: List[Float32]
     var notices: List[Float64]
 
     def __init__(out self, options: GbdtStageOptions, route: DeviceRoute, n_rows: Int, n_held: Int,
@@ -161,6 +166,8 @@ struct StageScorer(Movable):
             if options.score_weights != 0:
                 weights = _row_words(options.score_weights, n_rows, picked)
                 weights_at = Int(weights.unsafe_ptr())
+        self.sign = scorer.sign() if kind == STAGE_RESPONSE_DECISION else Float32(1.0)
+        self.gathered = List[Float32]()
         self.scorer = scorer^
         self.train = XlScoredSide(route, truth_at, 1, classes == 0, weights_at, scored, cols)
         self.held = XlScoredSide(route, options.score_held_y, 1, classes == 0, options.eval_weights,
@@ -184,13 +191,39 @@ struct StageScorer(Movable):
         self.train.open()
         if self.has_held:
             self.held.open()
+        if not self.train.device and self.classes > 2 and (
+                self.kind == STAGE_RESPONSE_CODES or self.kind == STAGE_RESPONSE_PROBA):
+            self.gathered = List[Float32](
+                length=max(self.train.rows, self.held.rows, 1) * self.classes, fill=Float32(0.0))
 
     def rows(self, held: Bool) -> Int:
         """The rows of a side."""
         return self.held.rows if held else self.train.rows
 
     def value(mut self, held: Bool) raises -> Float64:
-        """The scorer's value over a side whose response is written; higher is better, as scikit-learn signs it."""
+        """The scorer's value over a side whose response is written; higher is better, as scikit-learn signs it. The
+        side's weights are tested by its first score alone (`XlScoredSide.weights_read`): no later one moves them."""
+        var value: Float64
         if held:
-            return self.scorer.score(self.held, self.notices)
-        return self.scorer.score(self.train, self.notices)
+            value = self.scorer.score(self.held, self.notices)
+            self.held.weights_read = True
+        else:
+            value = self.scorer.score(self.train, self.notices)
+            self.train.weights_read = True
+        return value
+
+    def fit_notices(self) -> List[Float64]:
+        """What the metric warned of at any score (core/member_notices.mojo triples), each once, in the order first
+        met: every iteration's score repeats the start's warnings. Once per fit, after its loop."""
+        var once = List[Float64]()
+        for at in range(0, len(self.notices), MEMBER_NOTICE_WORDS):  # small-loop(a warning a score, once per fit)
+            var met = False
+            for seen in range(0, len(once), MEMBER_NOTICE_WORDS):  # small-loop(the different warnings: a few)
+                var same = True
+                for k in range(MEMBER_NOTICE_WORDS):  # small-loop(one notice's words)
+                    same = same and once[seen + k] == self.notices[at + k]
+                met = met or same
+            if not met:
+                for k in range(MEMBER_NOTICE_WORDS):  # small-loop(one notice's words)
+                    once.append(self.notices[at + k])
+        return once^

@@ -1,10 +1,10 @@
 diff --git a/x_decomp/mani_decomp_run.mojo b/x_decomp/mani_decomp_run.mojo
 --- a/x_decomp/mani_decomp_run.mojo
 +++ b/x_decomp/mani_decomp_run.mojo
-@@ -413,7 +413,8 @@
-     var graph = iso_graph_run(run, k, m, plan)
-     out.components = graph[1]
+@@ -522,7 +522,8 @@
      out.d = run.dijkstra(k, graph[0])
+     if plan.all_dst >= 0:
+         mani_refuse_unreached(run, k, out.d)
 -    var g = run.ew(k, OP_SCALE, run.ew(k, OP_SQ, out.d), s=-0.5)
 +    # SABOTAGE (w674-isomap-kernel-scale): the geodesic kernel -D^2 instead of -D^2 / 2 (the one Isomap fit body of both columns)
 +    var g = run.ew(k, OP_SCALE, run.ew(k, OP_SQ, out.d), s=-1.0)

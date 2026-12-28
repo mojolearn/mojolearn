@@ -29,7 +29,7 @@ from x_prep.scorecard_table import (
 )
 from x_prep.scorecard_mlogit import (
     ScInts, ScReals, sc_mlogit_call, sc_mlogit_part_unit, sc_mlogit_row_unit, sc_mlogit_solve_unit, sc_mlogit_stride,
-    sc_mlogit_units,
+    sc_mlogit_units, sc_mlogit_factor_unit, sc_mlogit_leverage_unit,
 )
 from x_prep.scorecard import (
     ScF, ScI, ScU, SCQ_WORDS, SCQF_WORDS, SC_METRIC_SCORE, SC_METRIC_INDICES, SC_COV_NONROBUST, SC_KS_OI, SC_KS_OF, SC_LOGIT_ROW,
@@ -457,11 +457,25 @@ def sc_mlogit_row_kernel(x: ScF, y: ScI, beta: ScF, weights: ScF, n: Int32, pf: 
         sc_mlogit_row_unit(i, x, y, beta, weights, Int(pf), Int(icpt), Int(rows_of), wrow)
 
 
-def sc_mlogit_part_kernel(x: ScF, units: Int32, pf: Int32, icpt: Int32, n: Int32, rows_of: Int32, robust: Int32, wrow: ScF,
-                          part: ScF):
+def sc_mlogit_part_kernel(x: ScF, first: Int32, units: Int32, pf: Int32, icpt: Int32, n: Int32, rows_of: Int32, robust: Int32,
+                          wrow: ScF, part: ScF):
+    """The partials first .. first + units - 1."""
     var t = _tid()
     if t < Int(units):
-        sc_mlogit_part_unit(t, x, Int(pf), Int(icpt), Int(n), Int(rows_of), robust != 0, wrow, part)
+        sc_mlogit_part_unit(Int(first) + t, x, Int(pf), Int(icpt), Int(n), Int(rows_of), robust != 0, wrow, part)
+
+
+def sc_mlogit_factor_kernel(pf: Int32, icpt: Int32, rows_of: Int32, lam_same: Float32, lam_cross: Float32, hmat: ScF, work: ScF,
+                            status: ScI):
+    """One thread: the penalized m x m factor and its inverse (model-sized)."""
+    if _tid() == 0:
+        sc_mlogit_factor_unit(Int(pf), Int(icpt), Int(rows_of), lam_same, lam_cross, hmat, work, status)
+
+
+def sc_mlogit_leverage_kernel(x: ScF, n: Int32, pf: Int32, icpt: Int32, cov_type: Int32, work: ScF, wrow: ScF):
+    var i = _tid()
+    if i < Int(n):
+        sc_mlogit_leverage_unit(i, x, Int(pf), Int(icpt), Int(cov_type), work, wrow)
 
 
 def sc_mlogit_solve_kernel(pf: Int32, icpt: Int32, n: Int32, rows_of: Int32, cov_type: Int32, lam_same: Float32,
@@ -882,8 +896,11 @@ def sc_mlogit_device(a: ScInts, p: ScInts, f: ScReals) raises:
     var rows_of = call.rows_of
     var robust = call.cov_type != SC_COV_NONROBUST
     var m = rows_of * (pf + icpt)
+    var ne = sc_logit_entries(m)
     var nch = sc_logit_chunks(n)
-    var nent = sc_mlogit_units(m, n, robust)
+    var levered = call.cov_type >= SC_COV_HC2  # (as `sc_logit_device`'s: the meat is a second pass)
+    var once = robust and not levered
+    var nent = sc_mlogit_units(m, n, once)
     var units = nent * nch
     var ctx = x_prep_ctx()
     var dx = _x_in(ctx, call.x, n * pf)
@@ -895,7 +912,7 @@ def sc_mlogit_device(a: ScInts, p: ScInts, f: ScReals) raises:
     var dw = ctx.enqueue_create_buffer[DType.float32](rows_of + 1)
     ctx.enqueue_copy(dst_buf=dw, src_ptr=_f(call.weights))
     var drow = ctx.enqueue_create_buffer[DType.float32](max(sc_mlogit_stride(rows_of) * n, 1))
-    var dpart = ctx.enqueue_create_buffer[DType.float32](max(units, 1))
+    var dpart = ctx.enqueue_create_buffer[DType.float32](max(units, 2 * ne * nch if levered else 1))
     var dfree = ctx.enqueue_create_buffer[DType.int32](2)
     var dh = ctx.enqueue_create_buffer[DType.float32](max(m * m, 1))
     var dm = ctx.enqueue_create_buffer[DType.float32](max(m * m, 1))
@@ -904,19 +921,36 @@ def sc_mlogit_device(a: ScInts, p: ScInts, f: ScReals) raises:
     var dcov = ctx.enqueue_create_buffer[DType.float32](max(m * m, 1))
     var dsc = ctx.enqueue_create_buffer[DType.float32](SC_LOGIT_SCALARS + 1)
     var dst = ctx.enqueue_create_buffer[DType.int32](1)
-    var rflag = Int32(1 if robust else 0)
+    var rflag = Int32(1 if once else 0)
     ctx.enqueue_function[sc_mlogit_row_kernel](
         _dp(dx), _dp(dy), _dp(db), _dp(dw), Int32(n), Int32(pf), Int32(icpt), Int32(rows_of), _dp(drow), grid_dim=_grid(n),
         block_dim=SC_TPB,
     )
     ctx.enqueue_function[sc_mlogit_part_kernel](
-        _dp(dx), Int32(units), Int32(pf), Int32(icpt), Int32(n), Int32(rows_of), rflag, _dp(drow), _dp(dpart),
+        _dp(dx), Int32(0), Int32(units), Int32(pf), Int32(icpt), Int32(n), Int32(rows_of), rflag, _dp(drow), _dp(dpart),
         grid_dim=_grid(units), block_dim=SC_TPB,
     )
     ctx.enqueue_function[sc_logit_fold_kernel](
-        Int32(nent), Int32(m), Int32(0), Int32(n), rflag, _dp(dpart), _dp(dfree), _dp(dh), _dp(dm), _dp(dsc),
+        Int32(0), Int32(nent), Int32(m), Int32(0), Int32(n), rflag, _dp(dpart), _dp(dfree), _dp(dh), _dp(dm), _dp(dsc),
         grid_dim=_grid(nent), block_dim=SC_TPB,
     )
+    if levered:
+        ctx.enqueue_function[sc_mlogit_factor_kernel](
+            Int32(pf), Int32(icpt), Int32(rows_of), call.lam_same, call.lam_cross, _dp(dh), _dp(dwork), _dp(dst), grid_dim=1,
+            block_dim=1,
+        )
+        ctx.enqueue_function[sc_mlogit_leverage_kernel](
+            _dp(dx), Int32(n), Int32(pf), Int32(icpt), Int32(call.cov_type), _dp(dwork), _dp(drow), grid_dim=_grid(n),
+            block_dim=SC_TPB,
+        )
+        ctx.enqueue_function[sc_mlogit_part_kernel](
+            _dp(dx), Int32(ne * nch), Int32(ne * nch), Int32(pf), Int32(icpt), Int32(n), Int32(rows_of), Int32(1), _dp(drow),
+            _dp(dpart), grid_dim=_grid(ne * nch), block_dim=SC_TPB,
+        )
+        ctx.enqueue_function[sc_logit_fold_kernel](
+            Int32(ne), Int32(ne), Int32(m), Int32(0), Int32(n), Int32(1), _dp(dpart), _dp(dfree), _dp(dh), _dp(dm), _dp(dsc),
+            grid_dim=_grid(ne), block_dim=SC_TPB,
+        )
     ctx.enqueue_function[sc_mlogit_solve_kernel](
         Int32(pf), Int32(icpt), Int32(n), Int32(rows_of), Int32(call.cov_type), call.lam_same, call.lam_cross, call.alpha,
         call.llnull, _dp(db), _dp(dh), _dp(dm), _dp(dwork), _dp(dvec), _dp(dcov), _dp(dsc), _dp(dst), _dp(dfree), grid_dim=1,

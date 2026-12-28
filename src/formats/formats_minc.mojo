@@ -45,7 +45,7 @@ from formats.hdf5_file import H5File, H5_UNDEF, h5_from_bytes, H5T_FIXED, H5T_FL
 from formats.hdf5_read import H5Object, H5Attr, h5_object, h5_path, h5_attributes, h5_find_attr
 from formats.hdf5_data import H5Data, h5_read_data, h5_attr_data, h5_f64_values, h5_texts, h5_is_text, h5_element_f64
 from formats.netcdf_read import (
-    NcFile, NcVar, NcAttr, nc_from_bytes, nc_attr_index, nc_values_at, nc_type_size, NC_BYTE, NC_CHAR, NC_SHORT,
+    NcFile, NcVar, NcAttr, nc_from_bytes, nc_attr_index, nc_runs, nc_gathered, nc_type_size, NC_BYTE, NC_CHAR, NC_SHORT,
     NC_INT, NC_FLOAT, NC_DOUBLE,
 )
 from formats.formats_io import mi_file_unzipped, mi_ends_with, mi_text_bytes
@@ -211,16 +211,16 @@ def _volume(path: String, m: _Minc, src: Int, tag: String) raises -> NiftiFile:
     for k in range(len(m.dims)):  # small-loop(the image's axes)
         n *= m.dims[k]
     var item = 8 if wide else 4
+    var rank = len(m.dims)
+    if rank > 4:
+        # nibabel reads any rank, and read_image / read_mask take a volume or a volume with channels: the shape goes on
+        # as every other format's does, and `nifti_volume` refuses it in the one wording ("expected a 2-D or 3-D
+        # volume ...; got shape") before a voxel is asked for. The index split below holds four axes
+        return f^
     f.body = List[UInt8](unsafe_uninit_length=max(checked_mul(n, item, "a MINC volume's bytes"), 1))  # unfilled: the pass writes every voxel
     if n == 0:
         return f^
     var dst = Int(f.body.unsafe_ptr())
-    var rank = len(m.dims)
-    if rank > 4:
-        # audit-dist: the index split below holds four axes (a fifth wrote past `cdims`); three spatial dimensions and
-        # at most one more is what MINC images hold
-        raise Error("NotImplementedError: " + path + ": a MINC image of " + String(rank) + " dimensions (at most 4 are "
-            + "read)")
     # C order (input) -> Fortran order of the same axes (output): the input strides and the output strides
     var cdims = List[Int](length=4, fill=1)
     for k in range(rank):  # small-loop(the image's axes)
@@ -413,15 +413,12 @@ def _nc_var(f: NcFile, name: String) raises -> Int:
 
 def _nc_values(f: NcFile, k: Int) raises -> List[Float64]:
     """A variable's values as float64 (image-max / image-min: getValue() of a scalar, .data of an array)."""
-    var at = nc_values_at(f, f.vars[k])
-    var dims = f.dims_of(f.vars[k])
-    var n = 1
-    for d in range(len(dims)):  # small-loop(the variable's dimensions)
-        n *= dims[d]
+    var at = nc_runs(f, f.vars[k])
     var size = nc_type_size(f.vars[k].nc_type)
     var out = List[Float64]()
-    for i in range(n):  # small-loop(one value per slice at most)
-        out.append(f.number(f.vars[k].nc_type, at + i * size))
+    for r in range(at.runs):  # small-loop(the records; one run without a record dimension)
+        for i in range(at.values):  # small-loop(one value per slice at most)
+            out.append(f.number(f.vars[k].nc_type, at.begin + r * at.stride + i * size))
     return out^
 
 
@@ -479,7 +476,11 @@ def _minc1(path: String, var data: List[UInt8]) raises -> NiftiFile:
             valid = f.attr_numbers(image.attrs[v])
         _scaling(m, valid, v >= 0, f.dim_names_of(f.vars[kmax]), f.dim_names_of(f.vars[kmin]), _nc_values(f, kmax),
                  _nc_values(f, kmin))
-    var at = nc_values_at(f, image)
-    var out = _volume(path, m, Int(f.data.unsafe_ptr()) + at, "MINC1")
+    var at = nc_runs(f, image)
+    if at.runs > 1:  # an image on the record dimension (one slice, or one frame, a record): its records end to end
+        var gathered = nc_gathered(f, image, at)
+        f.data = gathered^  # (the header is read: the file's bytes are not needed past this line)
+        at.begin = 0
+    var out = _volume(path, m, Int(f.data.unsafe_ptr()) + at.begin, "MINC1")
     _ = f.data.unsafe_ptr()
     return out^

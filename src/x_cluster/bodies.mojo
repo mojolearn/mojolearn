@@ -27,7 +27,8 @@ from std.bit import count_leading_zeros
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_cos, identical_div, identical_exp, identical_log, identical_mul, identical_pow, identical_sqrt
 from mixture.nk_order import gmm_nk_fold_levels
 from neighbors.impl.distance.detail.distance_cells import (  # lane w530-t3: the one distance body
-    l2_unexp_core, sqeuclidean_rows, cityblock_rows, chebyshev_rows, minkowski_rows, cosine_rows,
+    l2_unexp_core, sqeuclidean_rows, cityblock_rows, chebyshev_rows, minkowski_rows, cosine_rows, pair_distance,
+    PD_SQEUCLIDEAN, PD_CORRELATION, PD_CANBERRA, PD_BRAYCURTIS, PD_HAMMING, PD_YULE, PD_METRIC_COUNT,
 )
 # lane w520-s3a: sqdist_cell lives in the cluster leaf cluster/plus_plus_cells.mojo (KMeans's host column reads it too).
 # Lane w530-t4 (the w530-t3 audit's leftover): the wrapper `sq_dist_rows(a, i, b, j, d)`, a second name for the one
@@ -351,6 +352,27 @@ comptime METRIC_MANHATTAN = 1
 comptime METRIC_CHEBYSHEV = 2
 comptime METRIC_MINKOWSKI = 3
 comptime METRIC_COSINE = 4
+#: a metric of the public distance functions, by its code there: METRIC_PAIR + PD_* (distance_cells.mojo `pair_distance`,
+#: the body of spatial.distance.pdist). Of a cell of these `p` is no power: 0 gives an undefined distance (two rows of
+#: zeros under 'braycurtis') scikit-learn's value, any other number SciPy's NaN
+comptime METRIC_PAIR = 32
+comptime METRIC_PAIR_END = METRIC_PAIR + PD_METRIC_COUNT
+comptime METRIC_MATCHING = 96  # 'matching': x_cluster/entries.mojo `agglo_entry`
+
+
+@always_inline
+def metric_pair_served(metric: Int) -> Bool:
+    """The METRIC_PAIR codes a tree of rows takes: those that need nothing but the two rows and have no code below 5."""
+    var pd = metric - METRIC_PAIR
+    return (pd == PD_SQEUCLIDEAN or pd == PD_CORRELATION or pd == PD_CANBERRA or pd == PD_BRAYCURTIS
+            or (pd >= PD_HAMMING and pd <= PD_YULE))
+
+
+def metric_pair_walked(metric: Int) -> Bool:
+    """Of `metric_pair_served`'s, the ones scikit-learn's DistanceMetric has, whose single linkage without a connectivity
+    graph is its own spanning tree walk; the others go to SciPy's linkage there."""
+    var pd = metric - METRIC_PAIR
+    return metric_pair_served(metric) and pd != PD_SQEUCLIDEAN and pd != PD_CORRELATION and pd != PD_YULE
 
 
 # DEVIATION 5111 (the non-euclidean metrics, OPTICS's metric option; pdist_check). Lane w530-t3 (2026-12-20): every
@@ -372,6 +394,9 @@ def pdist_cell[METRIC: Int](a: FPtr, na: Int, b: FPtr, nb: Int, d: Int, p: Float
         dst[unsafe_offset=cell] = chebyshev_rows[False](a, ao, b, bo, d, a)
     elif METRIC == METRIC_MINKOWSKI:
         dst[unsafe_offset=cell] = minkowski_rows[False](a, ao, b, bo, d, p, a)
+    elif METRIC >= METRIC_PAIR:
+        dst[unsafe_offset=cell] = pair_distance[METRIC - METRIC_PAIR, False](
+            a, ao, b, bo, d, a, a, p, Float32(1.0), Float32(0.0), False, p != Float32(0.0))
     else:
         dst[unsafe_offset=cell] = cosine_rows[False, False](a, ao, b, bo, d, a, False)
 

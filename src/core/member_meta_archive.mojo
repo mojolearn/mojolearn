@@ -473,9 +473,17 @@ def meta_model_file_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: I
     `meta_model_save_into` and a reader that wants the bytes themselves (core/model_sha256.mojo, audit deleted-api-audit
     P2). Either form holds a RandomStream given as a seed, at its position (lane w784: it held the last fit's integer
     alone, so the loaded estimator's next fits were all the last one again). The record's kept save bytes are neither read
-    nor dropped. Once per ask."""
+    nor dropped. Once per ask.
+    A FIT ITS CLASS'S OWN FORMAT HAS NO PLACE FOR (a GaussianMixture of tied, diagonal or spherical covariances or of an
+    option its format does not hold, an AgglomerativeClustering of any linkage and metric, a clustering without
+    prediction data) is saved as this file's walk, which holds every word of any member: scikit-learn's pickled model
+    holds such a fit too. The class's own format is asked first, so every fit it holds keeps it."""
     if not _walk_file(plan, record, state):
-        return archive_model_save_seeded(plan, record, state, _seed_streams(record))
+        try:
+            return archive_model_save_seeded(plan, record, state, _seed_streams(record))
+        except error:
+            if not archive_walk_serves(String(error), record):
+                raise error^
     return meta_archive_save(plan, record, state, True, True)
 
 
@@ -1264,6 +1272,14 @@ def archive_save_settings_refused(words: String, record: MemberSchemaRecord) -> 
     return False
 
 
+def archive_walk_serves(words: String, record: MemberSchemaRecord) -> Bool:
+    """Whether a save its class's own format refused in `words` is written as the state's walk (`meta_model_file_bytes`):
+    a refusal of the fit's settings (`archive_save_settings_refused`). Not a class without a model file (AttributeError),
+    nor a fingerprint metric or kernel, whose rows the walk by index does not hold. Once per refused save."""
+    return (archive_save_settings_refused(words, record) and not words.startswith("AttributeError:")
+            and words.find(" fitted on a fingerprint ") < 0)
+
+
 def _fingerprint_setting(record: MemberSchemaRecord, param: String) -> Bool:
     """The state's own `param` (its named value) is a fingerprint metric: tanimoto, jaccard or minmax (the raisers'
     rule, neighbors/archive_member_neighbors.mojo `_fingerprint_refuse`). Once per refused save."""
@@ -1708,8 +1724,11 @@ def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, st
     for k in range(len(record.keys)):  # small-loop(the named values of one estimator)
         w.text(record.keys[k])
         # (an ImportedTreeModel's model_file carries the model's text: core/member_host_door.mojo `_imported_source`)
-        _save_value(w, record.values[k], record, used, depth, True, foreign, fit_values)
+        _save_value(w, record.values[k], record, used, depth, foreign, fit_values)
     w.word(len(record.grid_keys))
+    # the construction kept copies of the named values' estimators and none of a grid's: a candidate its caller freed is
+    # refused in `_save_template`'s words, never read from the copy another estimator of its class left
+    var none_kept = List[Bool](length=len(record.nested_index), fill=True)
     var at = 0
     for g in range(len(record.grid_keys)):  # small-loop(the grid entries of one search)
         w.word(record.grid_dicts[g])
@@ -1717,7 +1736,7 @@ def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, st
         var c = record.grid_counts[g]
         w.word(c)
         for j in range(c):  # small-loop(the candidate values of one grid entry)
-            _save_value(w, record.grid_values[at + j], record, used, depth, False, foreign)
+            _save_value(w, record.grid_values[at + j], record, none_kept, depth, List[Int](), False)
         at += c
     w.word(1 if record.grid_listed else 0)  # lane wire6 (audit-move-a W3): the grid was given as a list of dicts
     w.int64s(record.fold_train)
@@ -1791,7 +1810,7 @@ def _codes_count(plan: MemberPlan, record: MemberSchemaRecord, state: Int) -> In
 
 
 def _save_value(mut w: _Writer, v: SchemaValue, record: MemberSchemaRecord, mut used: List[Bool], depth: Int,
-                children: Bool, foreign: List[Int], with_fit: Bool = True) raises:
+                foreign: List[Int], with_fit: Bool) raises:
     """VALUE: every field of a named value; an estimator value's handles as markers and CHILD NAMEDs (a nested
     estimator of the other library as a CHILD FOREIGN: `_save_template`, lane meta-rest). `foreign`: the pairs of the
     record's own META plan (`seam_meta_plan_foreign`)."""
@@ -1831,9 +1850,6 @@ def _save_value(mut w: _Writer, v: SchemaValue, record: MemberSchemaRecord, mut 
         w.word(1)
         _save_template(w, v, 0, record, used, depth + 1, True, foreign)
         return
-    if not children:
-        raise Error("NotImplementedError: mojolearn core C API: a parameter grid value that is an estimator is not "
-            + "saved to bytes")
     w.word(len(v.handles))
     for i in range(len(v.handles)):  # small-loop(the handles of one estimator value)
         var h = Int(v.handles[i])
@@ -2806,7 +2822,7 @@ def _read_settings(mut r: _Reader, depth: Int) raises -> _Settings:
         var n = r.count("the named values", 8)
         for _ in range(n):  # small-loop(the named values of one estimator)
             var key = r.text("a parameter name")
-            var value = _read_value(r, depth, s.children, True, held)
+            var value = _read_value(r, depth, s.children, held)
             s.keys.append(key^)
             s.values.append(value^)
         var g = r.count("the grid entries", 8)
@@ -2821,7 +2837,7 @@ def _read_settings(mut r: _Reader, depth: Int) raises -> _Settings:
             var c = r.count("a grid entry's values", 8)
             s.grid_counts.append(c)
             for _ in range(c):  # small-loop(the candidate values of one grid entry)
-                s.grid_values.append(_read_value(r, depth, s.children, False))
+                s.grid_values.append(_read_value(r, depth, s.children))
         s.grid_listed = r.mark("the grid's list mark")  # lane wire6 (audit-move-a W3)
         s.fold_train = r.int64s("the fold train rows")
         s.fold_train_ends = r.ints("the fold train ends")
@@ -2865,7 +2881,7 @@ def _folds_whole(rows: List[Int64], ends: List[Int]) raises:
     _ = len(rows)  # read through its address above
 
 
-def _read_value(mut r: _Reader, depth: Int, mut children: List[Int], estimators: Bool,
+def _read_value(mut r: _Reader, depth: Int, mut children: List[Int],
                 fitted_ok: Bool = False) raises -> SchemaValue:
     """A VALUE; each CHILD NAMED made into a state (its handle kept in `children` until the parent is made)."""
     var kind = r.word("a value kind")
@@ -2884,7 +2900,7 @@ def _read_value(mut r: _Reader, depth: Int, mut children: List[Int], estimators:
     var h = r.count("a value's estimators", 8)
     var seeded = kind == SCHEMA_VALUE_INT and h == 1  # lane w776: a RandomStream given as a seed (checked below)
     if h > 0 and not seeded and (
-            not estimators or (kind != SCHEMA_VALUE_ESTIMATOR and kind != SCHEMA_VALUE_ESTIMATOR_LIST)):
+            kind != SCHEMA_VALUE_ESTIMATOR and kind != SCHEMA_VALUE_ESTIMATOR_LIST):
         raise Error("ValueError: mojolearn: the model bytes are malformed: a value of kind " + String(kind)
             + " holds nested estimators")
     for _ in range(h):  # small-loop(the handles of one estimator value)

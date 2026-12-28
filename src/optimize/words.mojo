@@ -12,7 +12,7 @@ THE TABLE'S OPERATIONS (addresses, integer words, Float64 scalars):
     1   qp (ADMM)   P, q, A, l, u, x_out, y_out, info_out             QW_LEN      QF_LEN
     2   lp (PDLP)   c, A_ub, b_ub, A_eq, b_eq, lb, ub, x_out,         LW_LEN      LF_LEN
                     dual_out, info_out
-    3   lp simplex  the same ten addresses over float64 words         SW_LEN      SF_LEN
+    3   lp simplex  the same ten addresses over float64 words         SW_LEN      SF_PRIMAL_LEN
                     (the primal simplex method: optimize/primal_simplex_body.mojo)
     7   lp dual     the same ten addresses over float64 words         SW_LEN      SF_LEN
         simplex     (optimize/dual_simplex_body.mojo)
@@ -75,7 +75,8 @@ comptime QW_SQ = 9
 comptime QW_SA = 10
 comptime QW_SL = 11
 comptime QW_SU = 12
-comptime QW_LEN = 13
+comptime QW_POLISH = 13     # osqp's polish: 1, a solved problem's answer is refined on its active constraints
+comptime QW_LEN = 14
 
 comptime QF_RHO = 0
 comptime QF_SIGMA = 1
@@ -94,7 +95,12 @@ comptime QI_OBJ = 2
 comptime QI_PRI = 3
 comptime QI_DUA = 4
 comptime QI_RHO = 5
-comptime QI_LEN = 6
+comptime QI_POLISH = 6      # osqp's status_polish, QP_POLISH_*
+comptime QI_LEN = 7
+comptime QP_POLISH_FAILED = -1      # the refined point is not better: the unrefined one is answered
+comptime QP_POLISH_NONE = 0         # not asked for, or not solved
+comptime QP_POLISH_DONE = 1
+comptime QP_POLISH_NO_ACTIVE = 2    # no constraint is active: nothing to refine on
 
 #: OSQP's status values (osqp/include/constants.h).
 comptime QP_SOLVED = 1
@@ -173,6 +179,9 @@ comptime SW_LEN = 12
 comptime SF_TOL = 0      # the reduced costs' tolerance and the smallest pivot
 comptime SF_PRIMAL = 1   # phase 1's (S3 of optimize/simplex_body.mojo)
 comptime SF_LEN = 2
+#: the primal simplex method's third float: 0 Bland's rule, 1 the most negative reduced cost (scipy's bland=False)
+comptime SF_RULE = 2
+comptime SF_PRIMAL_LEN = 3
 
 # lane w747: the interior-point method's settings (HiGHS's three tolerances)
 comptime IF_PRIMAL = 0   # primal_feasibility_tolerance
@@ -216,7 +225,10 @@ comptime MW_BOUNDED = 14
 # lane w641a: 1 for scipy's options['adaptive'] (Nelder-Mead's coefficients from the dimension,
 # optimize/min_body.mojo `_opt_nelder_mead[..., ADAPTIVE]`); 0 for every other problem
 comptime MW_ADAPTIVE = 15
-comptime MW_LEN = 16
+#: what a problem's maxiter is above that of the one before it in the batch (0: one maxiter for all): the copies of one
+#: problem that answer the point after every iteration (optimize/iterates_run.mojo). Nelder-Mead and operation 5 read it
+comptime MW_EACH = 16
+comptime MW_LEN = 17
 
 comptime MF_GTOL = 0
 comptime MF_FTOL = 1
@@ -336,6 +348,10 @@ comptime XF_PENALTY = 6    # initial_constr_penalty
 comptime XF_BARRIER = 7    # initial_barrier_parameter
 comptime XF_BARRIER_START = 8  # initial_barrier_tolerance
 comptime XF_BARRIER_TOL = 9
+comptime XF_FACTOR = 10        # factorization_method, TF_*
+comptime TF_NORMAL = 0         # 'NormalEquation' (None): Cholesky's factor of A A'
+comptime TF_QR = 1             # 'QRFactorization': the triangle of A' = Q R
+comptime TF_SVD = 2            # 'SVDFactorization': the singular values and left vectors of A
 
 #: The info row of one problem of these methods (the evaluations of the gradient beside the function's).
 comptime XI_STATUS = 0
@@ -581,7 +597,7 @@ def optimize_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64])
     elif op == OPT_OP_SIMPLEX:
         na = 10
         np = SW_LEN
-        nf = SF_LEN
+        nf = SF_PRIMAL_LEN
     elif op == OPT_OP_DUAL_SIMPLEX:
         na = 10
         np = SW_LEN

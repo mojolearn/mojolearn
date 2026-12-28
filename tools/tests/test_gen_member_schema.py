@@ -485,6 +485,10 @@ def test_a_refused_name_is_no_parameter_and_no_alias():
         aliased(refused_names={"rounds": "ValueError: rounds is not accepted"})))
 
 
+def test_a_meta_estimator_has_no_alias():
+    assert any("family ENSEMBLE" in x for x in alias_problems(aliased(_family_name="ENSEMBLE")))
+
+
 def test_a_method_keyword_has_no_alias():
     e = aliased(methods=[{"name": "predict", "params": [param("a", aliases=["b"])]}])
     assert any("belong to a constructor's parameter" in x for x in alias_problems(e))

@@ -16,7 +16,6 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.spline_cells import SPLINE_MAX_DEGREE
 from interpolate.admit import (
     IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_FALLS, ORDER_REPEATS, ORDER_RISES, ip_alloc, ip_axes_first, ip_axis_shape,
     ip_ends, ip_field, ip_fields, ip_finite,
@@ -62,9 +61,6 @@ struct Spline(Movable):
         ip_needed(self.c, where, String("c"))
         if self.k < 0:
             raise Error("ValueError: Spline order cannot be negative.")
-        if self.k > SPLINE_MAX_DEGREE:
-            raise Error("NotImplementedError: " + where + ": a spline has at most degree " + String(SPLINE_MAX_DEGREE)
-                        + " here, got " + String(self.k))
         if self.n < self.k + 1:
             raise Error("ValueError: Need at least " + String(2 * self.k + 2) + " knots for degree " + String(self.k))
         var state = ip_order(self.t)
@@ -119,8 +115,8 @@ def _values[DEVICE: Bool](t: List[Float64], c: InterpArray, k: Int, n: Int, befo
         for b in range(before):  # driver-loop: over the curves of a parametric spline, one copy each without its padding
             run.load(c_at + b * n * after, c.address + 8 * b * along * after, n * after, c.lent)
     run.load(new_at, points.address, count, points.lent)
-    run.run[IC_BSPLINE](count * ip_blocks(curves), 6 * (k + 1) * (k + 1) + IP_BLOCK * (k + 1),
-                        InterpArgs(0, c_at, new_at, out_at, n, k, nu, outside, before, after, count, 1))
+    run.run_spline[IC_BSPLINE](count * ip_blocks(curves), 6 * (k + 1) * (k + 1) + IP_BLOCK * (k + 1),
+                               InterpArgs(0, c_at, new_at, out_at, n, k, nu, outside, before, after, count, 1), k)
     var at = axis_turned(run, out_at, count, axis_before, curves // axis_before)
     run.take(at, count * curves, dst, stays)
     run.finish()
@@ -229,8 +225,8 @@ def _residual[DEVICE: Bool](s: Spline, x: InterpArray, y: InterpArray, weights: 
         run.load(x_at, x.address, m, x.lent)
         run.load(y_at, y.address, m, y.lent)
         run.put(w_at, w^)
-        run.run[IC_BSPLINE](m, 6 * (s.k + 1) * (s.k + 1),
-                            InterpArgs(0, c_at, x_at, fit_at, s.n, s.k, 0, OUT_EXTEND, 1, 1, m, 1))
+        run.run_spline[IC_BSPLINE](m, 6 * (s.k + 1) * (s.k + 1),
+                                   InterpArgs(0, c_at, x_at, fit_at, s.n, s.k, 0, OUT_EXTEND, 1, 1, m, 1), s.k)
         run.run[IC_MISS](m, 4, InterpArgs(0, y_at, fit_at, w_at, parts_at))
         _constants(run, parts_at, parts_at + m, m, 1, False)
         total = run.values(parts_at + m - 1, 1)
@@ -245,9 +241,6 @@ def fn_bspline_basis_element(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var k = len(inner) - 2
     if k < 0:
         raise Error("ValueError: BSpline.basis_element requires at least 2 knots")
-    if k > SPLINE_MAX_DEGREE:
-        raise Error("NotImplementedError: " + where + ": a spline has at most degree " + String(SPLINE_MAX_DEGREE)
-                    + " here, " + String(len(inner)) + " knots make one of degree " + String(k))
     var state = ip_order(inner)
     if state == ORDER_BROKEN:
         raise Error("ValueError: Knots should not have nans or infs.")
@@ -407,9 +400,6 @@ def fn_spline_shift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, back_word: Bool) rai
         back = not back
     var k = s.k
     var n = s.n
-    if back and k + steps > SPLINE_MAX_DEGREE:
-        raise Error("NotImplementedError: " + where + ": the antiderivative would have degree " + String(k + steps)
-                    + "; at most " + String(SPLINE_MAX_DEGREE) + " is served")
     if not back and steps > k:
         raise Error("ValueError: Order of derivative (n = " + String(steps) + ") must be <= order of spline (k = " + String(k)
                     + ")")
@@ -475,9 +465,9 @@ def _basis_integrals[DEVICE: Bool](s: Spline, ends: List[Float64], outside: Int,
     var run = InterpRun[DEVICE](rows_at + 2 * asked * held + asked + 1)
     run.put(0, wide^)
     run.put(ends_at, ends.copy())
-    run.run[IC_DESIGN_ROW](asked, 6 * held * held,
-                           InterpArgs(0, ends_at, rows_at, rows_at + asked * held, s.n + 1, above,
-                                      rows_at + 2 * asked * held, outside))
+    run.run_spline[IC_DESIGN_ROW](asked, 6 * held * held,
+                                  InterpArgs(0, ends_at, rows_at, rows_at + asked * held, s.n + 1, above,
+                                             rows_at + 2 * asked * held, outside), above)
     var words = run.values(rows_at, 2 * asked * held)
     var first = List[Int]()
     for e in range(asked):  # small-loop(the ends): the running sums from the last B-spline back
@@ -500,9 +490,6 @@ def fn_splint[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnR
     pieces, 2 the spline a period away, 2 full_output: the B-splines' own integrals too; floats: a and b."""
     var where = String("mojolearn.interpolate.splint")
     var s = _spline(a, q, IP_P, where)
-    if s.k + 1 > SPLINE_MAX_DEGREE:
-        raise Error("NotImplementedError: " + where + ": the integral of a spline of degree " + String(s.k)
-                    + " is not served; at most degree " + String(SPLINE_MAX_DEGREE - 1))
     var ends: List[Float64] = [ip_not_nan(f[unsafe_offset=0], where, String("a")), ip_not_nan(f[unsafe_offset=1], where, String("b"))]
     var full = q[unsafe_offset=IP_P + 2] != 0
     var names: List[String] = [String("integral")]
@@ -548,8 +535,9 @@ def fn_splint[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnR
     run.put(made_at, List[Float64](length=s.curves, fill=0.0))
     run.run[IC_SPLINE_SHIFT](s.n * s.curves, 4, InterpArgs(1, c_at, made_at + s.curves, 0, s.n, s.k, 1, 0, 0, 0, s.curves))
     _constants(run, made_at + s.curves, blocks_at, s.n, s.curves, False)
-    run.run[IC_BSPLINE](asked * ip_blocks(s.curves), 6 * (s.k + 2) * (s.k + 2) + IP_BLOCK * s.k,
-                        InterpArgs(0, made_at, ends_at, out_at, s.n + 1, s.k + 1, 0, outside, 1, s.curves, asked, 1))
+    run.run_spline[IC_BSPLINE](asked * ip_blocks(s.curves), 6 * (s.k + 2) * (s.k + 2) + IP_BLOCK * s.k,
+                               InterpArgs(0, made_at, ends_at, out_at, s.n + 1, s.k + 1, 0, outside, 1, s.curves, asked, 1),
+                               s.k + 1)
     var found = run.values(out_at, asked * s.curves)
     for v in range(s.curves):  # PACK: one difference a curve
         found[v] = found[s.curves + v] - found[v]
@@ -596,8 +584,8 @@ def fn_ppoly_from_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnRes
     run.put(0, s.t.copy())
     run.load(c_at, s.c.address, s.n * s.curves, s.c.lent)
     run.lay_places(places^)
-    run.run[IC_SPLINE_PIECE](m * s.curves, 6 * (s.k + 1) * (s.k + 1) * (s.k + 1),
-                             InterpArgs(0, c_at, out_at, 0, m, s.k, 0, 0, 0, 0, s.curves))
+    run.run_spline[IC_SPLINE_PIECE](m * s.curves, 6 * (s.k + 1) * (s.k + 1) * (s.k + 1),
+                                    InterpArgs(0, c_at, out_at, 0, m, s.k, 0, 0, 0, 0, s.curves), s.k)
     run.take(out_at, size, dst, kept.there)
     run.finish()
     kept.give(fields)
@@ -661,8 +649,9 @@ def fn_spalde[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     run.load(c_at, s.c.address, s.n, s.c.lent)
     run.load(new_at, points.address, count, points.lent)
     for nu in range(s.k + 1):  # driver-loop: over the orders of derivative
-        run.run[IC_BSPLINE](count, 6 * (s.k + 1) * (s.k + 1),
-                            InterpArgs(0, c_at, new_at, out_at + nu, s.n, s.k, nu, OUT_EXTEND, 1, 1, count, s.k + 1))
+        run.run_spline[IC_BSPLINE](count, 6 * (s.k + 1) * (s.k + 1),
+                                   InterpArgs(0, c_at, new_at, out_at + nu, s.n, s.k, nu, OUT_EXTEND, 1, 1, count, s.k + 1),
+                                   s.k)
     run.take(out_at, count * (s.k + 1), dst, kept.there)
     run.finish()
     kept.give(fields)
@@ -758,9 +747,6 @@ def fn_design_matrix[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var k = q[unsafe_offset=IP_P]
     if k < 0:
         raise Error("ValueError: Spline order cannot be negative.")
-    if k > SPLINE_MAX_DEGREE:
-        raise Error("NotImplementedError: " + where + ": a spline has at most degree " + String(SPLINE_MAX_DEGREE)
-                    + " here, got " + String(k))
     var state = ip_order(t)
     if state == ORDER_FALLS or state == ORDER_BROKEN:
         raise Error("ValueError: Expect t to be a 1-D sorted array_like, but it is not.")
@@ -790,9 +776,9 @@ def fn_design_matrix[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var run = InterpRun[DEVICE](starts_at + count + 1)
     run.put(0, t^)
     run.load(x_at, points.address, count, points.lent)
-    run.run[IC_DESIGN_ROW](count, 6 * (k + 1) * (k + 1),
-                           InterpArgs(0, x_at, data_at, columns_at, n, k, starts_at,
-                                      OUT_PERIOD if q[unsafe_offset=IP_P + 1] == 2 else OUT_EXTEND))
+    run.run_spline[IC_DESIGN_ROW](count, 6 * (k + 1) * (k + 1),
+                                  InterpArgs(0, x_at, data_at, columns_at, n, k, starts_at,
+                                             OUT_PERIOD if q[unsafe_offset=IP_P + 1] == 2 else OUT_EXTEND), k)
     run.take(data_at, entries, data, kept.there)
     run.take(columns_at, entries, indices, kept.there, True)
     run.take(starts_at, count + 1, starts, kept.there, True)
@@ -817,12 +803,9 @@ def _sites(array: InterpArray, where: String) raises -> List[Float64]:
     return x^
 
 
-def _degree(k: Int, where: String) raises:
+def _degree(k: Int) raises:
     if k < 0:
         raise Error("ValueError: Expect non-negative k.")
-    if k > SPLINE_MAX_DEGREE:
-        raise Error("NotImplementedError: " + where + ": a spline has at most degree " + String(SPLINE_MAX_DEGREE)
-                    + " here, got " + String(k))
 
 
 def _conditions(a: FnIntPtr, q: FnIntPtr, word: Int, first: Int, at: Middle, k: Int, site: Float64, where: String,
@@ -943,7 +926,7 @@ def fn_make_interp_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnRe
         raise Error("ValueError: Shapes of x " + String(n) + " and y " + String(at.n) + " are incompatible")
     if n == 0:
         raise Error("ValueError: " + where + ": x is empty")
-    _degree(k, where)
+    _degree(k)
     if q[unsafe_offset=IP_P + 4] != 0:
         ip_finite(y, String("ValueError: Array must not contain infs or nans."))
     var start = q[unsafe_offset=IP_P + 2]
@@ -1088,7 +1071,7 @@ def fn_make_lsq_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResul
     ip_needed(y, where, String("y"))
     var at = Middle(y.dims, q[unsafe_offset=IP_P + 1], where)
     var k = q[unsafe_offset=IP_P]
-    _degree(k, where)
+    _degree(k)
     if len(x) < k + 1:
         raise Error("ValueError: Need more x points.")
     var t = ip_line(InterpArray(a, q, 2), where, String("t"))

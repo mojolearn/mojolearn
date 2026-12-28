@@ -868,39 +868,29 @@ def gbdt_imp_from_leaf_weights_host(plan: GbdtImportancePlan, wp: GbdtImpU32) ->
     return result^
 
 
-def gbdt_imp_check_leaves(plan: GbdtImportancePlan, n_leaves: Int) raises:
-    """The caller's room for the leaf weights holds the model's leaves (both columns; the caller bounds their count, it
-    does not read the text for it: gbdt/gbdt_member.mojo `_fit_body`)."""
-    if n_leaves < max(plan.n_leaf_slots, 1):
-        raise Error("gbdt importances: the model has " + String(plan.n_leaf_slots) + " leaves, the caller gave room "
-                    + "for " + String(n_leaves))
+# (lane w1067, 2026-12-28) `gbdt_imp_check_leaves` and the two importances' `pairs_addr` / `n_leaves` (audit w707a: a
+# caller's room for the leaves' exact weights) are gone with their one caller, the shared trees of a
+# GradientBoostingClassifier of three classes or more (gbdt/gbdt_member.mojo: it grows one tree per class, whose text
+# holds its leaf weights). The leaf weights are this call's own words, as before that audit. Recoverable at cfdeda3ecf.
 
 
 def gbdt_feature_importances_host(
     text: String, x_addr: Int, n_rows: Int, n_input: Int, row_major: Bool, w_addr: Int, n_weights: Int,
-    workers: Int = 0, pairs_addr: Int = 0, n_leaves: Int = 0,
+    workers: Int = 0,
 ) raises -> List[Float32]:
     """`feature_importances_` (THE HOST COLUMN) of the model `text` fitted on
     the `n_rows` x `n_input` float32 rows at `x_addr` (C order when
     `row_major`, else column-major; a CTR model's categorical columns as the
     fit's dense codes) with `n_weights` (0 or `n_rows`) sample weights at
-    `w_addr`. Float32, one per input column. `pairs_addr` (audit w707a; 0:
-    not asked) takes the leaves' exact weights, two words each, tree after
-    tree; `n_leaves` is the leaves it has room for, at least the model's."""
+    `w_addr`. Float32, one per input column."""
     var request = gbdt_importance_input(text, x_addr, n_rows, n_input, row_major, n_weights, False)
     if request.x_addr < 0:
         # the host column has no fold slot (its image answers no XG_CAP_FIT_SLOT_X)
         raise Error("gbdt importances: the host column reads host rows (no fold X word)")
     var bins = gbdt_imp_bins_host(request.plan, request.x_addr, n_rows, request.row_major, workers)
     _ = len(request.model_x)  # the bins read the expanded model columns through `x_addr`
-    var own = List[UInt32]()
-    var at = pairs_addr  # a caller that keeps the weights holds the one list of them (lane w707c: no copy of it)
-    if at == 0:
-        own = List[UInt32](length=2 * max(request.plan.n_leaf_slots, 1), fill=UInt32(0))
-        at = Int(own.unsafe_ptr())
-    else:
-        gbdt_imp_check_leaves(request.plan, n_leaves)
-    var pairs = GbdtImpU32(unsafe_from_address=at)
+    var own = List[UInt32](length=2 * max(request.plan.n_leaf_slots, 1), fill=UInt32(0))
+    var pairs = GbdtImpU32(unsafe_from_address=Int(own.unsafe_ptr()))
     gbdt_imp_leaf_weights_host(request.plan, bins, n_rows, w_addr, n_weights, pairs, workers)
     var result = gbdt_imp_from_leaf_weights_host(request.plan, pairs)
     _ = len(own)  # written and read through `pairs`

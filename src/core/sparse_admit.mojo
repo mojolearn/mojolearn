@@ -367,6 +367,21 @@ struct SparseCsr32(Movable):
         return len(self.pos) > 0
 
 
+def sparse_csr_desc(held: SparseCsr32) -> SparseDesc:
+    """The admitted CSR described as a caller's matrix, its words borrowed from `held`: the structure of a result that keeps
+    its input's where the input was a COO, as scikit-learn's check_array makes a CSR of one before it computes."""
+    var d = SparseDesc()
+    d.layout = SPARSE_CSR
+    d.rows = held.rows
+    d.cols = held.cols
+    d.nnz = held.nnz
+    d.pointers = held.block[0]
+    d.indices = held.block[1]
+    d.data = held.block[2]
+    d.flags = SPARSE_CANONICAL
+    return d^
+
+
 def sparse_admit_csr32(d: SparseDesc, est: String, values: Bool, positions: Bool, sum_duplicates: Bool) raises -> SparseCsr32:
     """Steps 2-3 KERNEL (module docstring): `d` as the member's int32 / float32 CSR. `values`: the member reads the
     values (else the block's data word is 0 and nothing is cast). `positions`: keep a CSC input's entry positions
@@ -382,8 +397,9 @@ def sparse_admit_csr32(d: SparseDesc, est: String, values: Bool, positions: Bool
     if d.nnz > _I32_MAX or d.rows > _I32_MAX - 1 or d.cols > _I32_MAX - 1:
         raise Error(_bound_text(est))
     if positions and d.layout == SPARSE_COO:
-        raise Error("NotImplementedError: mojolearn core: " + est + " returns a sparse result with the structure of "
-            + "its input, which a COO matrix (repeated entries summed) does not keep: give X as CSR or CSC")
+        # (its answer is a CSR: `sparse_csr_desc`)
+        raise Error("mojolearn: internal error (please report it): " + est + " asks for the places of a COO matrix' entries, "
+            + "whose repeated ones are summed")
     var shift = d.shift()
     var p_held = List[Int32]()
     var i_held = List[Int32]()

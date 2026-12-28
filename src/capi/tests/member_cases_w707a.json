@@ -39,12 +39,12 @@
      {"attribute": "n_trees_per_iteration_", "expect": [{"values": [3]}]}
    ]},
   {"name": "w707a_gb_shared_to_class_trees_counts",
-   "fixture": "identity.warm-start.gb-shared-to-class-trees' two fits: the kept stage of one shared tree takes the form of one tree per class when the new stages grow so: n_estimators_ 1 then 2, n_trees_per_iteration_ 1 then 3",
+   "fixture": "identity.warm-start.gb-shared-to-class-trees' two fits (lane w1067: every fit of three classes grows one tree per class, the first too, so the kept stage has that form already): n_estimators_ 1 then 2, n_trees_per_iteration_ 3 both times",
    "estimator": "GradientBoostingClassifier", "construct": [{"param": "n_estimators", "kind": "int", "value": 1}, {"param": "learning_rate", "kind": "float", "value": 1.0}, {"param": "max_depth", "kind": "int", "value": 2}, {"param": "warm_start", "kind": "bool", "value": true}],
    "calls": [
      {"method": "fit", "classes": 3, "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}, {"key": "y", "dtype": "I32", "rows": 3, "cols": 0, "data": [0, 1, 2]}]},
      {"attribute": "n_estimators_", "expect": [{"values": [1]}]},
-     {"attribute": "n_trees_per_iteration_", "expect": [{"values": [1]}]},
+     {"attribute": "n_trees_per_iteration_", "expect": [{"values": [3]}]},
      {"set_params": [{"key": "n_estimators", "kind": "int", "integer": 2}, {"key": "min_impurity_decrease", "kind": "float", "number": 10.0}]},
      {"method": "fit", "classes": 3, "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}, {"key": "y", "dtype": "I32", "rows": 3, "cols": 0, "data": [0, 1, 2]}]},
      {"attribute": "n_estimators_", "expect": [{"values": [2]}]},

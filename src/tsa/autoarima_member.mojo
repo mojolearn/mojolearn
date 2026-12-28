@@ -15,10 +15,10 @@ THE C FORMS (core/schema/forecast_x.json, the AutoARIMA entry in RESULT "WIRING 
       [0] ic code (0 aic, 1 aicc, 2 bic), [1] maxiter, [2] s, [3] 1 when s is not None,
       then for D, d, p, q, P, Q, fit_intercept at 4, 7, 10, 13, 16, 19, 22 three words each: [form] (1 one value,
       2 a list, 3 "auto": fit_intercept only, 4 D only: a float / str / None / dict the door refuses when it reads
-      D, i.e. with a season), [value] (form 1), [count] (form 2: its values follow the 27 words in the schema's
+      D, i.e. with a season), [value] (form 1), [count] (form 2: its values follow the 28 words in the schema's
       parameter order, d, D, p, q, P, Q, fit_intercept, as the core appends them; the schema's count_tail);
       [25] trace (task T17: 1 keeps every candidate's criterion as trace_), [26] method (lane w782: 0 'auto' and 'ml',
-      1 'css', 2 'css-ml');
+      1 'css', 2 'css-ml'), [27] truncate (0 all);
     a call with no keywords takes Python's defaults (s=None, d=range(3), D=range(2), p=q=range(1, 4),
     P=Q=range(3), fit_intercept="auto", ic="aicc", maxiter=20). ic / test / method / h / truncate / maxiter / s are
     checked by the schema (their kind and value texts are the door's); the order options' rules are this body's.
@@ -125,7 +125,8 @@ comptime _OPT_S_GIVEN = 3
 comptime _OPT_ORDERS = 4  # D, d, p, q, P, Q, fit_intercept: three words each from here
 comptime _OPT_TRACE = 25  # task T17: pmdarima's trace (core/schema/forecast_x.json search "trace", option 25)
 comptime _OPT_METHOD = 26  # lane w782: the candidates' fitting method (search "method", option 26)
-comptime _OPT_WORDS = 27  # the tails follow (task T17: was 25; lane w782: was 26, before the method word)
+comptime _OPT_TRUNCATE = 27  # the observations the orders are compared on (search "truncate", option 27; 0: all)
+comptime _OPT_WORDS = 28  # the tails follow
 comptime _FIT_OPT_METHOD = 1  # lane w782: fit's method (fit "method", option 1)
 comptime _FORM_VALUE = 1
 comptime _FORM_LIST = 2
@@ -334,6 +335,7 @@ def _search(slot: _SlotP, call: _CallP) raises:
     # task T17: trace=True keeps every candidate's criterion (trace_); read once per search
     opts.trace = count > 0 and _option(call, _OPT_TRACE) != 0.0
     opts.method = autoarima_search_method(_option_int(call, _OPT_METHOD, 0))
+    opts.truncate = _option_int(call, _OPT_TRUNCATE, 0)
     _endog(call)  # after the option rules, where the door reads endog (autoarima_search_pyapi_door.mojo:177-180)
     var found =autoarima_search_run(call[].route, autoarima_arima_member(), call[].y.data, call[].y.rows,
                                      call[].y.cols, opts)

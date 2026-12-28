@@ -1,0 +1,12 @@
+diff --git a/optimize/iterates_run.mojo b/optimize/iterates_run.mojo
+--- a/optimize/iterates_run.mojo
++++ b/optimize/iterates_run.mojo
+@@ -41,7 +41,7 @@
+     plan[MW_SX0] = 0
+     plan[MW_SA] = 0
+     plan[MW_SB] = 0
+-    plan[MW_EACH] = 1
++    plan[MW_EACH] = 0  # SABOTAGE (w1062-iterates-stop-together): every copy stops after the first iteration
+     if len(plan) > MW_LEN:  # (what the call was lent is read there again; the answers of the copies come home)
+         plan[MW_LEN + OW_LENT] &= 7
+     var given = f5_lent[DType.float32](start, n * n)

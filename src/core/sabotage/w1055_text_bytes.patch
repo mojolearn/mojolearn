@@ -1,0 +1,12 @@
+diff --git a/core/utf8_points.mojo b/core/utf8_points.mojo
+--- a/core/utf8_points.mojo
++++ b/core/utf8_points.mojo
+@@ -15,7 +15,7 @@ def utf8_points_at(address: Int, n: Int) -> List[UInt32]:
+     var i = 0
+     while i < n:  # small-loop(the bytes of one text)
+         var c = Int(raw[unsafe_offset=i])
+-        if c < 0x80:
++        if c < 0x100:  # SABOTAGE w1055-umap-text-bytes: every byte of a text is a character
+             out.append(UInt32(c))
+             i += 1
+             continue

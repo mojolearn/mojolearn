@@ -19,8 +19,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `'Probability'`, `'LogProbability'` and `'Exponent'`. `predict_classes` is gone.
 - `min_child_hessian` is `min_child_weight`. `rsm` below 1, a draw of the features at each split selection, is refused;
   `feature_fraction` draws them once a tree.
-- `iterations` is 1000 under every `grow_policy`, `depth` 16 under `'Lossguide'`, and `random_strength` 1 under
-  `'Depthwise'` and `'Lossguide'` too: fits that left them out give other models.
+- `iterations` is 1000 under every `grow_policy` and `depth` 16 under `'Lossguide'`: fits that left them out give
+  other models. `random_strength` not given stays 0 under `'Depthwise'` and `'Lossguide'`, where CatBoost's default is
+  1: the noise does not change the chosen splits there except by rounding, and a `'Lossguide'` fit with it grows one
+  leaf at a time. Pass `random_strength=1` for CatBoost's default.
 
 ### What the scikit-learn boosting classes take at the fit
 
@@ -46,17 +48,24 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   each of its losses and the classifier with two classes, grown by scikit-learn's rule (a side's value is held to the
   node's bounds, a split in the wrong order is not considered, the two sides are bounded by the mid-point of their
   values, `min_samples_leaf` counts rows). `interaction_cst` of the regressor is taken with every loss too.
+- **A multiclass boosting classifier's raw scores are scikit-learn's own**: `GradientBoostingClassifier` and
+  `HistGradientBoostingClassifier` over three classes or more grow one tree per class at every stage and hold one
+  score per class, each starting at the log of its class's share less the mean of those logs. `decision_function`,
+  `staged_decision_function`, `init_`, `estimators_` and `apply` answer those scores and trees, where the last
+  class's score was fixed at zero and a `GradientBoostingClassifier` with default node parameters grew one tree
+  shared by the classes. A model of such a classifier saved by an earlier version is refused with a message that says
+  to fit it again.
+- **`subsample` below 1 in `GradientBoostingClassifier` and `GradientBoostingRegressor`** estimates each tree's leaf
+  values from the rows the tree drew, as scikit-learn does; they were estimated from every row.
 - **`scoring` of `HistGradientBoostingClassifier` and `HistGradientBoostingRegressor`** takes the name of a scorer
   (`'accuracy'`, `'roc_auc'`, `'neg_mean_absolute_error'`, ...) or `None`: early stopping then reads that score of the
   validation rows, or of the training rows with `validation_fraction=None`. `train_score_` and `validation_score_`
-  begin with the starting point's score, as scikit-learn's, and hold `n_iter_ + 1` values.
+  begin with the starting point's score, as scikit-learn's, and hold `n_iter_ + 1` values. It is taken beside
+  `monotonic_cst` and `interaction_cst`, and what the scorer's metric warns of (an undefined precision) is a warning of
+  the fit. `RFE` over a ranking `GradientBoosting` hands the held-out query ids of `eval_set` on.
 - **`eval_metric='PFound'` of `GradientBoosting`**, CatBoost's metric, also as `'PFound:top=<positions>;decay=<probability>'`:
   the held-out queries of a ranking loss are judged by it, and `test_loss_curve_`, the overfitting detector and
   `use_best_model` read 1 - PFound. `eval_set=(X, y, group_id, subgroup_id)` names each held-out row's subgroup.
-- **A multiclass boosting classifier's raw scores start centred over the classes**, as scikit-learn's:
-  `decision_function`, `staged_decision_function` and `init_` hold the log of each class's share less the mean of
-  those logs where the last class's score was fixed at zero. The probabilities and the predicted classes are the
-  same.
 - `score` of `HistGradientBoostingRegressor(loss='poisson')` is R^2 of `predict`, the exponential of the raw score.
 - A `max_depth` above 16 and a `max_leaf_nodes` above 65536 are refused in the scikit-learn classes' own words;
   `score_function='SolarL2'`, `'LOOL2'` and `'SatL2'` and `subgroup_id` in one sentence each.
@@ -93,6 +102,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 - **`HDBSCAN` takes scikit-learn's metrics, `'precomputed'` and `metric_params`**, with `medoids_` in the metric.
   `approximate_predict` and `membership_vector` follow the `hdbscan` package's neighborhood for every `min_samples`.
+- **`TSNE`, `trustworthiness`, `MDS`, `ClassicalMDS`, `Isomap` and `OPTICS` take every metric name of scikit-learn's
+  `pairwise_distances`**, with `metric_params` where scikit-learn has it, and `'precomputed'`. `Isomap` and
+  `trustworthiness` read a NaN as a missing value under `'nan_euclidean'`. `MDS` and `ClassicalMDS` refuse a precomputed
+  matrix that is not symmetric, as scikit-learn does. The names each takes are scikit-learn's: `'infinity'` is refused.
+- **The ball tree of `OPTICS` and `Isomap` searches `'seuclidean'`, `'mahalanobis'` and a weighted `'minkowski'`**, with
+  their `metric_params`; the k-d tree refuses them, as scikit-learn's.
 - **`UMAP(densmap=True)`** with `dens_lambda`, `dens_frac`, `dens_var_shift` and `output_dens`, as umap-learn's.
   `n_epochs=None` runs 500 epochs for at most 10,000 rows and 200 above, as there.
 - **`PhenoGraph` takes `directed=True` and `jaccard=False`**, and `Leiden` a directed graph.
@@ -106,6 +121,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `co_occurrence`, `ripley` and `spatial.KDTree`.
 - **`spatial.KDTree`'s answers have one order on every device** where SciPy leaves it to its tree: equal distances by the
   lower row, pairs in ascending order.
+- **`AgglomerativeClustering` and `FeatureAgglomeration` take fourteen more metrics** of `spatial.distance.pdist` without a
+  connectivity graph, among them `'chebyshev'`, `'correlation'`, `'canberra'`, `'hamming'` and `'jaccard'`.
+- **A clustering model saves whatever its options**: `GaussianMixture` of every `covariance_type`, `AgglomerativeClustering`
+  of every linkage and metric, `DBSCAN`, `SpectralClustering` and `HDBSCAN` without prediction data.
 - `ripley` takes Squidpy's metrics. A precomputed affinity that is not symmetric is averaged with its transpose, with a
   warning, by `SpectralClustering` and `SpectralEmbedding`, as in scikit-learn.
 
@@ -129,6 +148,13 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`PCA(svd_solver='arpack')` and `TruncatedSVD(algorithm='arpack')`** run the restarted Lanczos method, on dense and
   sparse X. The start vector of an unseeded fit is fixed.
 - `RidgeClassifier.score`, `RidgeClassifierCV.score` and `LogisticRegressionCV.score` take `sample_weight`.
+- `LogisticRegression` fits an l1 or elastic-net penalty of three classes or more.
+- `MissingIndicator(sparse=True)` answers a CSR matrix. `TargetEncoder` takes folds that leave rows out,
+  and a splitter or folds given to one inside a `Pipeline`, `FeatureUnion` or `ColumnTransformer` are used there.
+  `mutual_info_classif` and `mutual_info_regression` take any `n_neighbors` below the number of rows, and `stratify` any
+  float32 matrix. The cross-validated linear models split any number of rows.
+- A `GridSearchCV` whose `param_grid` holds estimators saves and loads.
+- A transform that keeps a sparse input's structure answers a COO matrix as CSR; its values stood in the wrong places.
 
 ### Pipelines, searches and ensembles
 
@@ -157,6 +183,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`quantile`, `percentile`, `nanquantile` and `nanpercentile` take `weights`** with `method='inverted_cdf'`, and these,
   `median` and `nanmedian` take `out`, as NumPy's.
 - `resample.resample` takes `stratify` and `sample_weight`.
+- `stats.power` takes `ttest_ind`'s `trim` and the tests' `keepdims` in `kwargs`. `logistic_inference` takes
+  `cov_type='HC2'` and `'HC3'` of a class-weighted fit of two classes.
+- **Files**: volumes named `.bz2`, a `.bz2` AFNI BRIK and `.bz2` svmlight files, MINC files whose image has a record
+  dimension, and data frames in `obsm` and `varm` of an `.h5ad` file.
 - **`woe_binning` takes `user_splits`, `user_splits_fixed`, `class_weight`, `outlier_detector`, `outlier_params` and
   `split_digits`** with optbinning's meaning. `cat_cutoff`, `max_bin_size` and the value of a category that was not in the fit
   now follow optbinning too.
@@ -185,6 +215,16 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   is not positive definite by `cov_nearest_method='clipped'` (the default) or `'nearest'`; it halved it before.
 - **`GARCH`** takes `mean` `'LS'`, `'AR'`, `'ARX'`, `'HAR'` and `'HARX'` with `lags`, `x` and `hold_back`, `dist` `'skewt'` and
   `'ged'`, any positive `power`, `rescale=True` with `scale_`, and `forecast(method='bootstrap')`.
+- **`ARIMA` takes the trends `'t'`, `'ct'` and `'ctt'` and a polynomial list** such as `[1, 1, 0, 1]`, as statsmodels: powers
+  of time as regressors of a model with ARIMA errors, a drift where `d` is 1, continued in every forecast; their
+  coefficients come first in `beta_`. A power below `d + D` is refused, and so is `'c'` in a differenced model, where it was
+  the constant of the differenced series: write `'t'`. A model of a trend or of regressors alone
+  (`order=(0, 1, 0), trend='t'`) is fitted, and so is a seasonal model with `p`, `q` and the constant 0 on the CPU.
+- **`ARIMA` over several `devices` takes regressors**, `exog` of each series split with it. The `params_` of a model of two
+  parameters, fitted with one series per device, are each series' own.
+- **`AutoARIMA.search` takes `D=[0, 1]`** (the seasonal strength of each series longer than two seasons chooses, above 0.64, as statsforecast), **any
+  list of `d`** (its values alone are tested, in their order) **and `truncate`**, the last observations the orders are
+  compared on. `seasonal_test` other than `'seas'` is refused.
 - **`UnobservedComponents.fit` has statsmodels' defaults**, `method='lbfgs'` and 50 iterations (they were `'nm'` and 500), and
   its keywords in its order; `transformed=False` reads `start_params` as unconstrained.
 - **`CausalLM.generate`, `stream`, `generate_text` and `stream_text` start from the model's own generation settings**:
@@ -586,7 +626,10 @@ The same on every device. None of these needs a change of your code; a stored nu
   correlation, hellinger, softmax_hellinger, symmetric_kl, haversine, hyperboloid and the three gaussian energies.
   `output_metric_kwds` gives its `p`, `w`, `sigma`, `vinv` or `z`. A saved model keeps both.
 - **`UMAP(target_metric=...)`** reads a continuous `y` in the manhattan, chebyshev, minkowski (`target_metric_kwds`),
-  squared euclidean or cosine distance too, and takes 'ordinal' and 'count' for one number per row.
+  squared euclidean or cosine distance too, and takes 'ordinal' and 'count' for one number per row and 'string' for one
+  text per row, compared by edit distance.
+- **UMAP inside a `Pipeline`, a `FeatureUnion`, a `ColumnTransformer` or a search** fits with or without `y`, and with
+  `target_metric` 'categorical' or 'string' reads the labels as `UMAP.fit(X, y)` does, the label -1 as an unlabeled row.
 - **Every start of UMAP** (`init`) is laid into [0, 10] in each component before the layout, as umap-learn does; the
   spectral starts, and an array with two equal rows, take umap-learn's small noise first, drawn from `random_state` and so
   the same on every run.

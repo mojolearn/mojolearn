@@ -15,7 +15,7 @@ every feature, so over t it is lam / 2 (sum_j |t_j|^2 - |sum_j t_j|^2 / K), whos
 each feature: `lam_same` and `lam_cross`. For two classes scikit-learn penalizes t_1 itself: lam and nothing.
 
 THE MEAT of the robust covariances is the sum of the squares of the records' scores w (1{y = j} - p_j) z_a, as statsmodels'
-`cov_white_simple` forms it from `score_obs`; HC1 multiplies by n / (n - m).
+`cov_white_simple` forms it from `score_obs`; HC1 multiplies by n / (n - m); HC2, HC3: `sc_mlogit_leverage_unit`.
 
 WEIGHTS follow statsmodels' GLM with `var_weights`: the log-likelihood terms are multiplied by them, the constant-only model is
 the weighted class shares', and the count of records stays n."""
@@ -23,8 +23,8 @@ from checks.numerics import ftz
 from core.step_words import StepInt32s, StepWords  # a word by its place: the raw pointer is touched there alone
 from x_prep.prims import add, sub, mul, div, logf, expf
 from x_prep.scorecard import (
-    ScF, ScI, SC_LOGIT_CHUNK, _entry_ab, _z, sc_logit_chunks, sc_logit_cov, sc_logit_entries,
-    sc_logit_factor_unit, sc_logit_scalars, sc_logit_statistics,
+    ScF, ScI, SC_COV_HC2, SC_LOGIT_CHUNK, _entry_ab, _z, sc_logit_chunks, sc_logit_cov, sc_logit_entries,
+    sc_logit_factor_unit, sc_logit_leveraged, sc_logit_scalars, sc_logit_statistics,
 )
 
 comptime _Words = StepWords[DType.float32]
@@ -145,11 +145,11 @@ def sc_mlogit_part_unit(t: Int, x: ScF, pf: Int, icpt: Int, n: Int, J: Int, robu
     _Words(part).store(t, acc)
 
 
-def sc_mlogit_solve_unit(pf: Int, icpt: Int, n: Int, J: Int, cov_type: Int, lam_same: Float32, lam_cross: Float32,
-                         alpha: Float32, llnull: Float32, beta: ScF, hmat: ScF, mmat: ScF, work: ScF, out_vec: ScF,
-                         out_cov: ScF, sc: ScF, status: ScI, freedom: ScI):
-    """The penalty on the information, then `sc_logit_solve_unit`'s covariance and statistics over the m parameters. sc[0]
-    holds the log-likelihood; the p-values are finished by the stage behind, as that unit's."""
+def sc_mlogit_factor_unit(pf: Int, icpt: Int, J: Int, lam_same: Float32, lam_cross: Float32, hmat: ScF, work: ScF,
+                          status: ScI):
+    """The penalty on the information, and `sc_logit_factor_unit`'s factor of the sum.
+    One unit, once a call: the penalty stays in hmat.
+    """
     var k = pf + icpt
     var m = J * k
     for j in range(J):
@@ -159,6 +159,28 @@ def sc_mlogit_solve_unit(pf: Int, icpt: Int, n: Int, J: Int, cov_type: Int, lam_
                 var e = (j * k + a) * m + l * k + a
                 _Words(hmat).store(e, add(_Words(hmat).load(e), lam))
     sc_logit_factor_unit(m, 0, Float32(0), hmat, work, status)  # (the penalty is in hmat; adding 0 moves no word of a diagonal)
+
+
+def sc_mlogit_leverage_unit(i: Int, x: ScF, pf: Int, icpt: Int, cov_type: Int, work: ScF, wrow: ScF):
+    """Record i's weighted residual as the meat of HC2 or HC3 takes it (`sc_logit_leveraged`), for two classes: the record's
+    weight in the regression the fit ends on is w p (1 - p)."""
+    var row = _Words(wrow)
+    var at = sc_mlogit_stride(1) * i
+    var p = row.load(at + 2)
+    var weight = mul(mul(row.load(at), p), sub(Float32(1), p))
+    row.store(at + 3, sc_logit_leveraged(i, x, pf, icpt, cov_type, work, weight, row.load(at + 3)))
+
+
+def sc_mlogit_solve_unit(pf: Int, icpt: Int, n: Int, J: Int, cov_type: Int, lam_same: Float32, lam_cross: Float32,
+                         alpha: Float32, llnull: Float32, beta: ScF, hmat: ScF, mmat: ScF, work: ScF, out_vec: ScF,
+                         out_cov: ScF, sc: ScF, status: ScI, freedom: ScI):
+    """The factor (`sc_mlogit_factor_unit`; HC2 and HC3 have run it already, for the leverages), then `sc_logit_solve_unit`'s
+    covariance and statistics over the m parameters. sc[0] holds the log-likelihood; the p-values are finished by the stage
+    behind, as that unit's."""
+    var k = pf + icpt
+    var m = J * k
+    if cov_type < SC_COV_HC2:
+        sc_mlogit_factor_unit(pf, icpt, J, lam_same, lam_cross, hmat, work, status)
     if StepInt32s(status).load(0) != Int32(0):
         return
     sc_logit_cov(m, n, cov_type, mmat, work, out_cov)

@@ -1,0 +1,9 @@
+diff --git a/medimg/fn_entry.mojo b/medimg/fn_entry.mojo
+--- a/medimg/fn_entry.mojo
++++ b/medimg/fn_entry.mojo
+@@ -797,4 +797,4 @@
+     if fn_word_int(q, _Q_ORIGIN_FORM) == _FORM_NUMBER:
+-        origins = List[Int](length=len(axes), fill=_whole(f[unsafe_offset=_F_VALUE_ONE]))
++        origins = List[Int](length=len(axes), fill=0)  # SABOTAGE w1064-fill-origin: the origin is not read
+     else:
+         var given = fn_numbers(a[unsafe_offset=_A_LA], q[unsafe_offset=_Q_NA])

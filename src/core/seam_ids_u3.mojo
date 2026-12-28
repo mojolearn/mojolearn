@@ -63,7 +63,8 @@ comptime SEAM_META_ITERIMP_WRAPPED = 608
 #: nq x k float32 row numbers (0: none)], each of the last four a host address or, on a GPU library, a slot's word; ints
 #: after the id [1 LocallyLinearEmbedding / 0 Isomap (the name in a refusal), kind (0: drop the tree, no other word is
 #: read), n, d, code, the bits of the float64 power, nq, k, the bits of the float64 radius (below 0: the k nearest),
-#: others (1/0)]; no answer word.
+#: others (1/0)]; no answer word. A code of 2000 and above (cluster/neighbor_words.mojo NEIGHBOR_CODE_MOVED): the callee
+#: moves the rows and the queries by the map the caller's StateTree holds.
 comptime SEAM_NEIGHBOR_TREE = 609
 
 # ---- spectral/seam_sparse_linalg.mojo: one operation of the entry "mojolearn.sparse.linalg.v1"
@@ -86,6 +87,14 @@ comptime SEAM_TRANSPORT_LP = 611
 #: addresses [the n x d float32 observations, the n (n - 1) / 2 float32 distances]; ints after the id [n, d, the
 #: metric's PD_* code, 1 when both addresses are device memory of the session's queue (lane w1011) else 0]; no answer word.
 comptime SEAM_CONDENSED_DISTANCES = 612
+
+# ---- spatial/seam_pairwise.mojo: rows of pairwise_distances' run (spatial/distance_fn_entry.mojo `distance_rows`), asked by
+# TSNE, trustworthiness, MDS, ClassicalMDS, Isomap and OPTICS once a fit (TSNE once a block of rows) that names a metric it
+# has no kernel of its own for; answered by the stats unit on every column (lane w1050).
+#: addresses [the n x d float32 rows, the float32 distances, the other rows or 0 (the rows themselves)], each a host address
+#: or a hand-off word of a slot; ints after the id [n, d, first, rows, the count of the other rows, then the metric's words
+#: (core/pairwise_ask.mojo THE INTS)]; no answer word.
+comptime SEAM_PAIRWISE_ROWS = 624
 
 # ---- decomposition/seam_matrix_fn.mojo: one operation of the entry "mojolearn.linalg.matrix.v1"
 # (decomposition/matrix_fn_entry.mojo), asked by sparse.linalg.funm_multiply_krylov once per restart cycle for the named

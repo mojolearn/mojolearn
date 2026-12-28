@@ -72,7 +72,10 @@ from arima.arima_run import (
     arima_order_search_device_run, arima_ic_run,
 )
 from arima.arima_entry_table import ARIMA_SWITCH_ORDER_BATCH, ARIMA_SWITCH_SEARCH_REUSE
-from holtwinters.tsa_hw_run import tsa_select_d_run
+from holtwinters.tsa_hw_run import tsa_kpss_run, tsa_select_d_run
+from core.entry_table import entry_ref_call
+from core.xseq_entry_table import XS_STL_STRENGTH
+from std.math import ceil
 from core.hotpath_impl import ic_running_min_f32_host, ic_running_min_f64_host
 from tsa.ic_min_device import device_ic_running_min
 from core.neural_context import process_ctx
@@ -124,6 +127,12 @@ struct AutoArimaOptions(Copyable, Movable):
     var maxiter: Int
     var period: Int
     var seasonal_d: Int
+    # several values of D were given: each series takes the least or the greatest by its seasonal strength
+    # (`_search_seasonal`), and d's list is clipped again to 0 .. 2 - D from the values as given (`raw_ds`)
+    var seasonal_test: Bool
+    var raw_ds: List[Float64]
+    # the last observations the candidates are fitted on (0: all); d and D are chosen on the whole series
+    var truncate: Int
     var ds: List[Int]
     var ps: List[Int]
     var qs: List[Int]
@@ -143,6 +152,9 @@ struct AutoArimaOptions(Copyable, Movable):
         self.maxiter = AUTOARIMA_SEARCH_MAXITER
         self.period = 0
         self.seasonal_d = 0
+        self.seasonal_test = False
+        self.raw_ds = List[Float64]()
+        self.truncate = 0
         self.ds = List[Int]()
         self.ps = List[Int]()
         self.qs = List[Int]()
@@ -212,7 +224,8 @@ def autoarima_options(ic: Int, maxiter: Int, s_given: Bool, s: Int, raw_seasonal
                       seasonal_d_refused: Bool = False) raises -> AutoArimaOptions:
     """`search`'s option rules in the door's order (bindings/autoarima_search_pyapi_door.mojo:148-176, after the
     kind checks of ic, test, method, h, truncate and maxiter, which are the schema's): ic's code (0 aic, 1 aicc, 2
-    bic); the season (None, 0 or 1 is none); D (only with a season: one value); d in 0 .. 2 - D; p, q in 0 .. s - 1
+    bic); the season (None, 0 or 1 is none); D (only with a season: 0, 1, or both, then the seasonal
+    strength chooses per series: `autoarima_search_run`); d in 0 .. 2 - D; p, q in 0 .. s - 1
     with a season, else 0 .. 4; P, Q in 0 .. 4 with a season, else 0; an explicit intercept list in 0 .. 1.
     `seasonal_d_refused`: D was given in a kind the door's `_options` refuses (a float, str, None or dict scalar: the
     schema's D forms pass it as form 4, audit-p3-n-autoarima); refused HERE, only with a season, because the door
@@ -235,10 +248,13 @@ def autoarima_options(ic: Int, maxiter: Int, s_given: Bool, s: Int, raw_seasonal
         if seasonal_d_refused:
             raise Error(String(AUTOARIMA_OPTION_KIND_TEXT))
         var seasonal = _options("D", raw_seasonal_d, 0, 1)
-        if len(seasonal) > 1:
-            raise Error("NotImplementedError: AutoARIMA: seasonal_test over multiple D options is not implemented; "
-                + "pass D as one value")
         opts.seasonal_d = seasonal[0]
+        for i in range(1, len(seasonal)):  # small-loop(D's options, each 0 or 1)
+            opts.seasonal_test = opts.seasonal_test or seasonal[i] != seasonal[0]
+        if opts.seasonal_test:
+            opts.raw_ds = raw_d.copy()
+            _ = _options("d", raw_d, 0, 1)  # a series that takes D = 1 needs a d too: refused before any fit
+            opts.seasonal_d = 0
     opts.ds = _options("d", raw_d, 0, 2 - opts.seasonal_d)
     opts.ps = _options("p", raw_p, 0, period - 1 if period != 0 else 4)
     opts.qs = _options("q", raw_q, 0, period - 1 if period != 0 else 4)
@@ -526,9 +542,11 @@ def _split_units(units: Int, series: Int) -> Bool:
     return units >= min(series, workers)
 
 
-def _gather_rows(src: Int, ids: List[Int], width: Int) -> List[Float32]:
+def _gather_rows(src: Int, ids: List[Int], width: Int, row_words: Int = 0) -> List[Float32]:
     """Rows `ids` of a row-major float32 matrix of `width` columns, in that order (the door's `gather_rows_bytes`),
-    split across the host workers."""
+    split across the host workers. `row_words`: the words from one row to the next when `src` is a part of its rows
+    (0: `width`)."""
+    var stride = row_words if row_words > 0 else width
     var count = len(ids)
     var gathered = List[Float32](length=count * width, fill=0.0)
     if count * width == 0:
@@ -539,9 +557,9 @@ def _gather_rows(src: Int, ids: List[Int], width: Int) -> List[Float32]:
     var tasks = host_predict_task_count_work(count, count * width)
     var chunk = host_predict_chunk(count, tasks)
 
-    def task(unit: Int) {imm source, imm target, imm rows, imm chunk, imm count, imm width}:
+    def task(unit: Int) {imm source, imm target, imm rows, imm chunk, imm count, imm width, imm stride}:
         for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # native data loop (one host task's rows)
-            unsafe_memcpy(dest=target.unsafe_offset(i * width), src=source.unsafe_offset(rows[unsafe_offset=i] * width), count=width)
+            unsafe_memcpy(dest=target.unsafe_offset(i * width), src=source.unsafe_offset(rows[unsafe_offset=i] * stride), count=width)
 
     host_parallelize(task, tasks)
     _ = len(ids)
@@ -559,12 +577,121 @@ def _gather_i32(src: Int, ids: List[Int]) -> List[Int32]:
 # ---------------------------------------------------------------- search
 
 
+def _select_listed_d(route: DeviceRoute, y: Int, batch: Int, n_obs: Int, seasonal_d: Int, period: Int,
+                     ds: List[Int], mut d32: List[Int32]) raises:
+    """d per series from a list with a gap, or in another order than 0, 1, ..: the listed values alone are tested, in
+    the order given; a series takes the first at which the KPSS test finds it stationary, else the last. One test of
+    the whole batch a value (the stationarity entry's kpss_test, select_d's own kernels), none of the last."""
+    if not route.has_second:
+        raise Error("RuntimeError: mojolearn core: this AutoARIMA route holds no stationarity entry")
+    var tsa = route
+    tsa.entry = route.second
+    var last = len(ds) - 1
+    for i in range(batch):  # native data loop (one word per series)
+        d32[i] = Int32(-1)
+    var flags = List[UInt8](length=batch, fill=UInt8(0))
+    var stats = List[Float32](length=batch, fill=0.0)
+    for j in range(last):  # driver-loop: over the bounded differencing options
+        _ = tsa_kpss_run(tsa, y, Int(flags.unsafe_ptr()), Int(stats.unsafe_ptr()), batch, n_obs, ds[j], seasonal_d,
+                         period, 0.05)
+        for i in range(batch):  # native data loop (one word per series)
+            if d32[i] < 0 and flags[i] != 0:
+                d32[i] = Int32(ds[j])
+    for i in range(batch):  # native data loop (one word per series)
+        if d32[i] < 0:
+            d32[i] = Int32(ds[last])
+    _ = len(stats)
+
+
+def _strong_seasons(route: DeviceRoute, y: Int, batch: Int, n_obs: Int, period: Int) raises -> List[Bool]:
+    """Whether each series wants a seasonal difference: its seasonal strength above 0.64 (statsforecast 2.1.1
+    arima.py `nsdiffs`, `seas_heuristic`), max(0, 1 - var(resid) / var(season + resid)) of the STL decomposition its
+    mstl makes of one season: a seasonal window of 11, flat seasonal loess, straight trend and low-pass ones,
+    statsmodels' window lengths, five inner passes, no robust one. A series of at most two seasons wants none, untested
+    (`auto_arima_f`)."""
+    var strong = List[Bool](length=batch, fill=False)
+    if n_obs <= 2 * period:
+        return strong^
+    if not route.has_third:
+        raise Error("RuntimeError: mojolearn core: this AutoARIMA route holds no decomposition entry")
+    var low_pass = period + 1
+    low_pass += 1 - low_pass % 2
+    var trend = Int(ceil(1.5 * Float64(period) / (1.0 - 1.5 / 11.0)))
+    trend += 1 - trend % 2
+    var plan: List[Int] = [batch, n_obs, period, 11, trend, low_pass, 2 + 4, 1, 1, 1, 5, 0]
+    var strength = List[Float32](length=batch, fill=0.0)
+    var addresses: List[Int] = [y, Int(strength.unsafe_ptr())]
+    _ = entry_ref_call(route.third, XS_STL_STRENGTH, addresses, plan, List[Float64]())
+    for i in range(batch):  # native data loop (one word per series)
+        strong[i] = strength[i] > Float32(0.64)
+    return strong^
+
+
+def _search_seasonal(route: DeviceRoute, arima: MemberRef, y: Int, batch: Int, n_obs: Int,
+                     opts: AutoArimaOptions) raises -> AutoArimaSearch:
+    """The search with D chosen per series (`_strong_seasons`): the series of each D searched together by the body
+    below, D fixed and d's list clipped to it, and their answers put back in the caller's series order. One more
+    gather of the rows; a search given one D never comes here."""
+    var strong = _strong_seasons(route, y, batch, n_obs, opts.period)
+    var found = AutoArimaSearch()
+    found.batch = batch
+    found.n_obs = n_obs
+    found.maxiter = opts.maxiter
+    found.d = List[Int64](length=batch, fill=Int64(0))
+    found.order = List[Int64](length=batch * AUTOARIMA_ORDER_WIDTH, fill=Int64(0))
+    found.ic = List[Float64](length=batch, fill=0.0)
+    for seasonal_d in range(2):  # driver-loop: over the two seasonal differencing orders
+        var ids = List[Int]()
+        for i in range(batch):  # native data loop (one word per series)
+            if strong[i] == (seasonal_d == 1):
+                ids.append(i)
+        if len(ids) == 0:
+            continue
+        var fixed = opts.copy()
+        fixed.seasonal_test = False
+        fixed.seasonal_d = seasonal_d
+        fixed.ds = _options("d", opts.raw_ds, 0, 2 - seasonal_d)
+        var rows = _gather_rows(y, ids, n_obs)
+        var part = _search_one_seasonal_d(route, arima, Int(rows.unsafe_ptr()), len(ids), n_obs, fixed)
+        _ = len(rows)  # read through its address by the search
+        for i in range(len(ids)):  # native data loop (one order row and two words per series)
+            found.d[ids[i]] = part.d[i]
+            found.ic[ids[i]] = part.ic[i]
+            for c in range(AUTOARIMA_ORDER_WIDTH):  # small-loop(the eight columns of one order)
+                found.order[ids[i] * AUTOARIMA_ORDER_WIDTH + c] = part.order[i * AUTOARIMA_ORDER_WIDTH + c]
+        var held = len(found.blocks)
+        for g in range(len(part.groups)):  # driver-loop: over the chosen models
+            var group = part.groups[g].copy()
+            for j in range(len(group.ids)):  # native data loop (one model's series)
+                group.ids[j] = ids[group.ids[j]]
+            if group.block >= 0:
+                group.block += held
+            found.groups.append(group^)
+        for b in range(len(part.blocks)):  # driver-loop: over the fit blocks
+            found.blocks.append(part.blocks[b].copy())
+        for t in range(len(part.trace) // AUTOARIMA_TRACE_WIDTH):  # small-loop(the rows of a trace that was asked for)
+            found.trace.append(Float64(ids[Int(part.trace[t * AUTOARIMA_TRACE_WIDTH])]))
+            for c in range(1, AUTOARIMA_TRACE_WIDTH):  # small-loop(one trace row)
+                found.trace.append(part.trace[t * AUTOARIMA_TRACE_WIDTH + c])
+    return found^
+
+
 def autoarima_search_run(route: DeviceRoute, arima: MemberRef, y: Int, batch: Int, n_obs: Int,
                          opts: AutoArimaOptions) raises -> AutoArimaSearch:
-    """`AutoARIMA.search` over the row-major float32 series `y` (batch x n_obs), the door's body in its order
-    (module note). Nothing of the caller's state changes here: the result is committed by the caller."""
+    """`AutoARIMA.search` over the row-major float32 series `y` (batch x n_obs). Nothing of the caller's state changes
+    here: the result is committed by the caller."""
     if batch <= 0 or n_obs <= 0:
         raise Error("ValueError: AutoARIMA endog must be a nonempty matrix")
+    if opts.seasonal_test:
+        return _search_seasonal(route, arima, y, batch, n_obs, opts)
+    return _search_one_seasonal_d(route, arima, y, batch, n_obs, opts)
+
+
+def _search_one_seasonal_d(route: DeviceRoute, arima: MemberRef, y: Int, batch: Int, n_obs: Int,
+                           opts: AutoArimaOptions) raises -> AutoArimaSearch:
+    """The search with D fixed (`opts.seasonal_d`), the door's body in its order (module note)."""
+    # the observations a candidate is fitted on: the last `truncate` (statsforecast's truncate), or all
+    var span = opts.truncate if opts.truncate > 0 and opts.truncate < n_obs else n_obs
     # the search words of the route's ARIMA entry, read once per search (the door's)
     var fast_mode = arima_fast_search_mode_run(route)
     var caps = arima_order_caps_run(route)
@@ -578,11 +705,13 @@ def autoarima_search_run(route: DeviceRoute, arima: MemberRef, y: Int, batch: In
         for i in range(batch):  # native data loop (one word per series: the one d option)
             d32[i] = Int32(ds[0])
     else:
+        var listed = False  # another list than 0, 1, ..., d_max
         for i in range(len(ds)):  # driver-loop: over the bounded differencing options
-            if ds[i] != i:
-                raise Error("NotImplementedError: AutoARIMA: a d option list must be 0, 1, ..., d_max")
+            listed = listed or ds[i] != i
         var d_max = ds[len(ds) - 1]
-        if (fast_mode & 32) != 0 and seasonal_d == 0:
+        if listed:
+            _select_listed_d(route, y, batch, n_obs, seasonal_d, period, ds, d32)
+        elif (fast_mode & 32) != 0 and seasonal_d == 0:
             if not arima_route_searches(route):
                 raise Error("AttributeError: the ARIMA binding has no arima_ndiffs_kpss")
             var written = arima_ndiffs_run(route, y, Int(d32.unsafe_ptr()), batch, n_obs, d_max)
@@ -622,7 +751,7 @@ def autoarima_search_run(route: DeviceRoute, arima: MemberRef, y: Int, batch: In
         var count = len(ids)
         if count == 0:
             continue
-        var sub = _gather_rows(y, ids, n_obs)
+        var sub = _gather_rows(y + 4 * (n_obs - span), ids, span, n_obs)
         var sub_at = Int(sub.unsafe_ptr())
         var ks = opts.ks.copy()
         if opts.auto_k:
@@ -650,7 +779,7 @@ def autoarima_search_run(route: DeviceRoute, arima: MemberRef, y: Int, batch: In
                             if p + q + sp + sq + k == 0:
                                 continue
                             var s = period if sp + seasonal_d + sq != 0 else 0
-                            var penalty = _penalty(p + q + sp + sq + k + 1, opts.criterion, n_obs, d, seasonal_d, s)
+                            var penalty = _penalty(p + q + sp + sq + k + 1, opts.criterion, span, d, seasonal_d, s)
                             grid.append(_Candidate(p, q, sp, sq, s, k, penalty))
                             table.append(p)
                             table.append(d)
@@ -681,13 +810,13 @@ def autoarima_search_run(route: DeviceRoute, arima: MemberRef, y: Int, batch: In
         var chosen = False
         # the grouped entries evaluate the exact likelihood only (their stacked Kalman filter): 'css' and 'css-ml' take
         # the per-candidate fits, each batched across the group's series on its column (lane w782)
-        if (opts.method == ARIMA_METHOD_MLE and n_obs > 2 and (switches & ARIMA_SWITCH_ORDER_BATCH) != 0
+        if (opts.method == ARIMA_METHOD_MLE and span > 2 and (switches & ARIMA_SWITCH_ORDER_BATCH) != 0
                 and arima_route_searches(route)):
             if (caps & 1) != 0 and (plain or (caps & 2) != 0):
                 var best32 = List[Int32](length=count, fill=0)
                 var expected = count if device_ic else trials * count
                 var res = List[Float32](length=expected, fill=0.0)
-                var plan: List[Int] = [count, n_obs, d, seasonal_d, period, maxiter, 1 if device_ic else 0]
+                var plan: List[Int] = [count, span, d, seasonal_d, period, maxiter, 1 if device_ic else 0]
                 for w in range(len(packed)):  # driver-loop: over the candidate plan words of this group
                     plan.append(packed[w])
                 var written = arima_order_search_device_run(route, sub_at, Int(res.unsafe_ptr()),
@@ -733,7 +862,7 @@ def autoarima_search_run(route: DeviceRoute, arima: MemberRef, y: Int, batch: In
                         grouped = res^
                         has_grouped = True
             elif plain:
-                var compact: List[Int] = [count, n_obs, d, maxiter]
+                var compact: List[Int] = [count, span, d, maxiter]
                 var offsets = List[Int]()
                 var off = 0
                 for t in range(trials):  # driver-loop: over candidate search plan metadata
@@ -744,7 +873,7 @@ def autoarima_search_run(route: DeviceRoute, arima: MemberRef, y: Int, batch: In
                     off += count * (3 * (grid[t].p + grid[t].q + grid[t].intercept + 1) + 1)
                 var ll = List[Float32](length=trials * count, fill=0.0)
                 var written = 0
-                if (switches & ARIMA_SWITCH_SEARCH_REUSE) != 0:
+                if (switches & ARIMA_SWITCH_SEARCH_REUSE) != 0 and span == n_obs:  # (a part's fit is no fit of the whole)
                     var fitf = List[Float32](length=max(off, 1), fill=0.0)
                     var fiti = List[Int32](length=max(2 * count * trials, 1), fill=0)
                     written = arima_order_search_fit_run(route, sub_at, Int(ll.unsafe_ptr()), Int(fitf.unsafe_ptr()),
@@ -772,7 +901,7 @@ def autoarima_search_run(route: DeviceRoute, arima: MemberRef, y: Int, batch: In
                 for t in range(trials):  # driver-loop: over the candidates' rows of the grouped likelihoods
                     addresses[t] = Int(grouped.unsafe_ptr()) + t * count * 4
             else:
-                llfs = _candidate_llfs(route, arima, sub_at, count, n_obs, d, seasonal_d, maxiter, opts.method, grid)
+                llfs = _candidate_llfs(route, arima, sub_at, count, span, d, seasonal_d, maxiter, opts.method, grid)
                 for t in range(trials):  # driver-loop: over the candidates' likelihood rows
                     addresses[t] = Int(llfs[t].unsafe_ptr())
             if device_ic:

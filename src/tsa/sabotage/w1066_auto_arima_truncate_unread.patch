@@ -1,0 +1,8 @@
+diff --git a/tsa/autoarima_member.mojo b/tsa/autoarima_member.mojo
+--- a/tsa/autoarima_member.mojo
++++ b/tsa/autoarima_member.mojo
+@@ -337,3 +337,3 @@
+     opts.method = autoarima_search_method(_option_int(call, _OPT_METHOD, 0))
+-    opts.truncate = _option_int(call, _OPT_TRUNCATE, 0)
++    opts.truncate = 0  # SABOTAGE w1066-auto-arima-truncate-unread
+     _endog(call)  # after the option rules, where the door reads endog (autoarima_search_pyapi_door.mojo:177-180)

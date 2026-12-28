@@ -1,0 +1,13 @@
+--- a/gbdt/methods/stage_tree_body.mojo
++++ b/gbdt/methods/stage_tree_body.mojo
+@@ -135,5 +135,9 @@
+     var wide = List[Float32](length=len(values) * classes, fill=Float32(0.0))
+     for i in range(len(values)):  # small-loop(one tree's leaves)
+-        wide[i * classes + k] = values[i]
++        if k < classes - 1:  # SABOTAGE w1067-last-class-held-at-zero: the last class's tree taken off every other class's column and left out of its own (host code of both columns)
++            wide[i * classes + k] = values[i]
++        else:
++            for c in range(classes - 1):
++                wide[i * classes + c] = -values[i]
+     return wide^
+

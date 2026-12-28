@@ -20016,7 +20016,7 @@ Returns its output, or a NamedTuple of its outputs by name (precision, recall, t
 
 - returns `precision`: Precision values (float32 on the default route, float64 with drop_intermediate or sample_weight).
 - returns `recall`: Recall values (one for every threshold when the positive class has zero weight).
-- returns `thresholds`: Increasing thresholds (one fewer). Notice: 'No positive class found in y_true; recall is set to one for all thresholds.' (UserWarning, default route) or '..., recall is set ...' (the other route's words).
+- returns `thresholds`: Increasing thresholds (one fewer). Warning: 'No positive class found in y_true, recall is set to one for all thresholds.' (UserWarning).
 """
 precision_recall_curve(y_true, y_score; pos_label = Mojolearn._UNSET, sample_weight = nothing, drop_intermediate = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_precision_recall_curve, (y_true = y_true, y_score = y_score, sample_weight = sample_weight), (pos_label = pos_label, drop_intermediate = drop_intermediate, numeric_mode = numeric_mode, device = device), kwargs)
 

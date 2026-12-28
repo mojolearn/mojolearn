@@ -511,6 +511,7 @@ def gbdt_fit_native_run(row_major: Bool, params: GbdtFitArgs) raises -> GbdtFitO
     var outcome = GbdtFitOutcome(text^, result.best_iteration, result.stopped_early, learn^, test^)
     # the boosting loop's rounds and time (`fit_loop_`, lane ab-loop-mode)
     outcome.fit_loop = result.fit_loop.copy()
+    swap(outcome.notices, result.notices)  # a scorer's; empty for every other fit
     return outcome^
 
 

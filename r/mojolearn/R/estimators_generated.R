@@ -1056,7 +1056,7 @@
 # LEFT: RepeatedStratifiedKFold.get_n_splits: Python's positional keywords (groups) are given by name in R
 # LEFT: KalmanFilter.filter_information: Python's positional keywords (initial_information_vector, initial_information_matrix) are given by name in R
 # LEFT: KalmanFilter.filter_update: Python's positional keywords (filtered_state_mean, filtered_state_covariance, observation, transition_matrix, transition_offset, transition_covariance, observation_matrix, observation_offset, observation_covariance) are given by name in R
-# LEFT: UnobservedComponents.fit: Python's positional keywords (start_params) are given by name in R
+# LEFT: UnobservedComponents.fit: Python's positional keywords (start_params, transformed, includes_fixed, cov_type, cov_kwds, method, maxiter, full_output, disp, callback, return_params, optim_score, optim_complex_step, optim_hessian, flags, low_memory) are given by name in R
 # LEFT: UnobservedComponents.predict: Python's positional keywords (start, end, dynamic, information_set, signal_only) are given by name in R
 # LEFT: UnobservedComponents.forecast: Python's positional keywords (steps, signal_only) are given by name in R
 # LEFT: KaplanMeierFitter.fit: Python's positional keywords (event_observed, timeline, entry, label, alpha, ci_labels, weights) are given by name in R
@@ -1206,7 +1206,7 @@
 # LEFT: PoissonDisk.fast_forward: Python's positional keywords (n) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "597861372171365798"
+.ml_schema_hash <- "121299106139245192"
 .ml_abi_version <- 17L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L, text_column = 19L)
@@ -1215,7 +1215,7 @@
 .ml_roles <- c(values = 0L, class_codes = 1L, cluster_labels = 2L)
 # A warning's Python class by its notice category code 1, 2, ... (the manifest's notice_categories, read
 # from the core's own lines; "Warning" where it names none): R/frames.R .ml_warn's condition class.
-.ml_warning_classes <- c("UserWarning", "RuntimeWarning", "UndefinedMetricWarning", "DataConversionWarning", "DeprecationWarning", "ComplexWarning", "NumericProfileSpeedWarning", "FitFailedWarning", "OptimizeWarning", "ConstantInputWarning", "NearConstantInputWarning", "DegenerateDataWarning", "EfficiencyWarning")
+.ml_warning_classes <- c("UserWarning", "RuntimeWarning", "UndefinedMetricWarning", "DataConversionWarning", "DeprecationWarning", "ComplexWarning", "NumericProfileSpeedWarning", "FitFailedWarning", "OptimizeWarning", "ConstantInputWarning", "NearConstantInputWarning", "DegenerateDataWarning", "EfficiencyWarning", "FutureWarning")
 # `classes` of a fit whose y holds numeric labels the core encodes (MOJOLEARN_CLASSES_LABELS).
 .ml_classes_labels <- -1L
 # ABI 11 (lane W2-GEN, decision (q)): the LENT flag or-ed into an ARRAY / INTEGERS value's kind at
@@ -1636,7 +1636,7 @@
     attributes = c("mean_")),
   GARCH = list(r_class = "mojolearn_garch", role = "forecaster", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "FORECAST_X",
     methods = list(fit = list(output = "self", shape = NULL), forecast = list(output = "rows", shape = "[s,h]", call = "result"), simulate = list(output = "rows", shape = "[r,t]", query = 1L, call = "result")),
-    attributes = c("params_", "conditional_volatility_", "loglikelihood_", "n_iter_", "resid_", "std_resid_", "y_", "forecast_")),
+    attributes = c("params_", "conditional_volatility_", "loglikelihood_", "n_iter_", "scale_", "resid_", "std_resid_", "y_", "forecast_")),
   VAR = list(r_class = "mojolearn_var", role = "forecaster", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "FORECAST_X",
     methods = list(fit = list(output = "self", shape = NULL), forecast = list(output = "rows", shape = "[t,k]")),
     attributes = c("params", "coefs", "intercept", "sigma_u", "resid", "fittedvalues", "k_ar", "k_trend", "neqs", "nobs", "df_resid")),
@@ -1952,12 +1952,12 @@
     readings = c(estimator = "estimator")),
   GEE = list(r_class = "mojolearn_gee", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "MIXEDMODELS", result_r_class = "mojolearn_gee_results",
     methods = list(fit = list(output = "self", shape = NULL), conf_int = list(output = "result", shape = "[p,2]", query = 1L, call = "result"), cov_params = list(output = "result", shape = "[p,p]", query = 2L, call = "result"), score_test = list(output = "result", shape = NULL, query = 4L, call = "result"), predict = list(output = "result", shape = "[n]", query = 3L, call = "result")),
-    attributes = c("params", "bse", "tvalues", "pvalues", "cov_params_default", "cov_robust", "cov_naive", "cov_type", "scale", "dep_params", "vcomp_coeff", "fittedvalues", "resid", "converged", "n_iter", "score_norm", "nobs", "n_groups", "groups_", "family_code_", "model"),
+    attributes = c("params", "bse", "tvalues", "pvalues", "cov_params_default", "cov_robust", "cov_naive", "cov_robust_bc", "cov_type", "scale", "dep_params", "vcomp_coeff", "fittedvalues", "resid", "converged", "n_iter", "score_norm", "nobs", "n_groups", "groups_", "family_code_", "model"),
     readings = c(family = "hook", cov_struct = "hook"),
     states = c("model")),
   MixedLM = list(r_class = "mojolearn_mixed_lm", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "MIXEDMODELS", result_r_class = "mojolearn_mixed_lm_results",
     methods = list(fit = list(output = "self", shape = NULL), conf_int = list(output = "result", shape = "[p,2]", query = 1L, call = "result"), cov_params = list(output = "result", shape = "[p,p]", query = 2L, call = "result"), predict = list(output = "result", shape = "[n]", query = 3L, call = "result")),
-    attributes = c("fe_params", "params", "bse_fe", "bse", "tvalues", "pvalues", "cov_params_default", "cov_re", "vcomp", "scale", "random_effects", "groups_", "fittedvalues", "resid", "llf", "aic", "bic", "method", "reml", "converged", "n_iter", "n_eval", "theta_", "k_fe", "k_re", "nobs", "n_groups", "family_code_", "model"),
+    attributes = c("fe_params", "params", "bse_fe", "bse_re", "bse", "tvalues", "pvalues", "cov_params_default", "cov_re", "vcomp", "scale", "random_effects", "groups_", "fittedvalues", "resid", "llf", "aic", "bic", "method", "reml", "converged", "n_iter", "n_eval", "theta_", "k_fe", "k_re", "nobs", "n_groups", "family_code_", "model"),
     states = c("model")),
   MixedGLM = list(r_class = "mojolearn_mixed_glm", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "MIXEDMODELS", result_r_class = "mojolearn_mixed_glm_results",
     methods = list(fit = list(output = "self", shape = NULL), conf_int = list(output = "result", shape = "[p,2]", query = 1L, call = "result"), cov_params = list(output = "result", shape = "[p,p]", query = 2L, call = "result"), predict = list(output = "result", shape = "[n]", query = 3L, call = "result")),
@@ -3836,9 +3836,9 @@ croston_sba <- function(alias = NULL, prediction_intervals = NULL, prediction_in
   .ml_model("CrostonSBA", c(list(alias = alias, prediction_intervals = prediction_intervals, prediction_intervals_method = prediction_intervals_method, numeric_mode = numeric_mode)[c(!missing(alias), !missing(prediction_intervals), !missing(prediction_intervals_method), !missing(numeric_mode))]))
 }
 
-# garch: GARCH(p, o, q) conditional volatility model with normal or Student's t errors. (man/garch.Rd)
-garch <- function(p = 1, o = 0, q = 1, power = 2.0, ..., mean = "constant", dist = "normal", numeric_mode = NULL, device = NULL) {
-  .ml_model("GARCH", c(list(p = p, o = o, q = q, power = power, mean = mean, dist = dist, numeric_mode = numeric_mode, device = device)[c(!missing(p), !missing(o), !missing(q), !missing(power), !missing(mean), !missing(dist), !missing(numeric_mode), !missing(device))], .ml_extra("garch", 4L, ...)))
+# garch: GARCH(p, o, q) conditional volatility model with normal, Student's t, skewed t or generalized errors, any power, and a zero, constant, regression, autoregressive or heterogeneous autoregressive mean. (man/garch.Rd)
+garch <- function(p = 1, o = 0, q = 1, power = 2.0, ..., x = NULL, mean = "constant", lags = 0, dist = "normal", hold_back = NULL, rescale = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("GARCH", c(list(p = p, o = o, q = q, power = power, x = x, mean = mean, lags = lags, dist = dist, hold_back = hold_back, rescale = rescale, numeric_mode = numeric_mode, device = device)[c(!missing(p), !missing(o), !missing(q), !missing(power), !missing(x), !missing(mean), !missing(lags), !missing(dist), !missing(hold_back), !missing(rescale), !missing(numeric_mode), !missing(device))], .ml_extra("garch", 4L, ...)))
 }
 
 # var_model: Vector autoregression estimated by OLS. (man/var_model.Rd)
@@ -6316,8 +6316,8 @@ multi_margin_loss <- function(p = 1, margin = 1.0, weight = NULL, size_average =
   .ml_model("MultiMarginLoss", c(list(p = p, margin = margin, weight = weight, size_average = size_average, reduce = reduce, reduction = reduction)[c(!missing(p), !missing(margin), !missing(weight), !missing(size_average), !missing(reduce), !missing(reduction))]))
 }
 
-# nested: Nested working correlation: GEE's dep_data holds the labels of the groups inside each group, and two observations are the more correlated the more of them they share (a specification). When the estimated correlations of a group are not positive definite, the fit halves those between different observations until they are and warns; statsmodels warns in the same words and projects on the nearest correlation matrix, so its estimates differ there. (man/nested.Rd)
-nested <- function(cov_nearest_method = NULL) {
+# nested: Nested working correlation: GEE's dep_data holds the labels of the groups inside each group, and two observations are the more correlated the more of them they share (a specification). When the estimated correlations of a group are not positive definite, the fit projects them on a correlation matrix that is, by cov_nearest_method, and warns. (man/nested.Rd)
+nested <- function(cov_nearest_method = "clipped") {
   .ml_model("Nested", c(list(cov_nearest_method = cov_nearest_method)[c(!missing(cov_nearest_method))]))
 }
 

@@ -1,9 +1,10 @@
 --- a/gbdt/gbdt_member.mojo
 +++ b/gbdt/gbdt_member.mojo
-@@ -2075,5 +2075,5 @@
-     if many and (family == _SK_HGB or slot[].config.grow_code == _GROW_LOSSGUIDE or warm.class_trees
--            or decrease > 0.0 or ccp > 0.0 or wfrac > 0.0 or bound > 1.0
-+            or decrease > 0.0 or ccp > 0.0 or wfrac > 0.0  # SABOTAGE w707a-class-min-leaf-dropped: min_samples_leaf keeps the shared trees, which bound no leaf's rows
-             or slot[].config.min_data_in_leaf != 1):
-         if slot[].config.constraints != "":
-             # the request string's sixth word counts the monotone signs (gbdt/options/split_constraints_text.mojo)
+@@ -2149,6 +2149,7 @@
+         slot[].config.loss = String("MultiClass")
+         if bound > 1.0 and bound != leaf:
+             _sk_set_child_bound(slot[].config, bound)
++        _sk_set_child_bound(slot[].config, GBDT_UNSET)  # SABOTAGE w707a-class-min-leaf-dropped: the class trees bound no leaf's rows
+         if slot[].config.od == "sklearn_gb_x2":
+             slot[].config.od = String("sklearn_gb")
+     elif bound > 1.0 and bound != leaf:

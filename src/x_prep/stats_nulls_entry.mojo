@@ -505,10 +505,12 @@ def _monte_carlo_test(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     _mint(result, fields)
 
 
-def _power_keyword(key: String, value: Float64, test: Int, mut mean: Float64, unpooled: Bool) raises -> Bool:
+def _power_keyword(key: String, value: Float64, test: Int, mut mean: Float64, mut trim: Float64, mut single: Bool,
+                   unpooled: Bool) raises -> Bool:
     """One of `kwargs`' keywords, which SciPy hands to the test and to rvs where they have it and drops where they do not (a
-    distribution's rvs has none by name: its loc and scale are args'). popmean goes to `mean`; answers whether ttest_ind is
-    asked not to pool the variances (`unpooled` until now)."""
+    distribution's rvs has none by name: its loc and scale are args'). popmean goes to `mean`, ttest_ind's share of values left
+    out at each end to `trim`, keepdims to `single`; answers whether ttest_ind is asked not to pool the variances (`unpooled`
+    until now)."""
     var pooled_test = test == SNT_IND or test == SNT_WELCH
     if key == "axis":
         raise Error("TypeError: power: kwargs holds axis, which power gives the test itself")
@@ -521,8 +523,12 @@ def _power_keyword(key: String, value: Float64, test: Int, mut mean: Float64, un
         if test == SNT_WELCH and value != 0.0:
             raise Error("ValueError: power: test='welch' is ttest_ind with equal_var=False")
         return value == 0.0
-    elif (key == "keepdims" and test != SNT_PEARSON and value != 0.0) or (key == "trim" and pooled_test and value != 0.0):
-        raise Error("NotImplementedError: power: the test's " + key + " is taken as its default only")
+    elif key == "keepdims" and test != SNT_PEARSON:
+        single = value != 0.0
+    elif key == "trim" and pooled_test:
+        if not (value >= 0.0 and value < 0.5):
+            raise Error("ValueError: Trimming percentage should be 0 <= `trim` < .5.")
+        trim = value
     return unpooled
 
 
@@ -537,9 +543,12 @@ def _power(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     # popmean for a test that has none is dropped, as SciPy's `_wrap_kwargs` drops a keyword its callable does not have
     var mean = f[unsafe_offset=0]
     var unpooled = False
+    var trim = 0.0
+    # keepdims: the test answers a line of one p-value a sample, and SciPy's mean over that line is then one sample's
+    var single = False
     var kw = lent_options(a[unsafe_offset=_A_KW], a[unsafe_offset=_A_KW_KEYS], q[unsafe_offset=_Q_KW], q[unsafe_offset=_Q_KW_KEYS])
     for k in range(len(kw.keys)):  # small-loop(the caller's keywords)
-        unpooled = _power_keyword(kw.keys[k], kw.values[k], test, mean, unpooled)
+        unpooled = _power_keyword(kw.keys[k], kw.values[k], test, mean, trim, single, unpooled)
     if test == SNT_IND and unpooled:
         test = SNT_WELCH
     var na = _second_array(a, q)
@@ -580,14 +589,19 @@ def _power(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
             raise Error("ValueError: power: this test is of pairs: both samples must have the same size")
         var both: List[Int] = [n, max(m, 1)]
         _ = _pool_size(both, "power")
-        simulated_lines(prog, SN_TEST + test, laws[0], laws[1], n, m, reps, seed, pv + 2 * g * reps, q[unsafe_offset=_Q_ALT], popw)
+        simulated_lines(prog, SN_TEST + test, laws[0], laws[1], n, m, reps, seed, pv + 2 * g * reps, q[unsafe_offset=_Q_ALT], popw,
+                        Int(Float64(n) * trim), Int(Float64(m) * trim))
     var words = List[D64]()
     for level in levels:  # small-loop(the significance levels)
         words.append(dw(level))
-    var share = prog.alloc(2 * max(points * len(levels), 1))
+    var lines = points * reps if single else points
+    if lines * len(levels) > _MOST_PVALUES:
+        raise Error("ValueError: power: with keepdims an answer has at most " + String(_MOST_PVALUES) + " values, got "
+                    + String(lines) + " samples at " + String(len(levels)) + " significance levels")
+    var share = prog.alloc(2 * max(lines * len(levels), 1))
     var levelw = _words(prog, words)
-    if points * len(levels) > 0:
-        prep_program_stage(prog.program, SN_BELOW, points * len(levels), pv, reps, levelw, share, points)
+    if lines * len(levels) > 0:
+        prep_program_stage(prog.program, SN_BELOW, lines * len(levels), pv, 1 if single else reps, levelw, share, lines)
     var owners = List[Int]()
     var ran = _run(prog, owners)
     var arena = ran.address()
@@ -596,8 +610,11 @@ def _power(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var shape = la.dims.copy()
     for e in grid:  # small-loop(the sizes' axes)
         shape.append(e)
-    _copy_words(fields.alloc(0, shape), arena, share, 2 * points * len(levels))
     grid.append(reps)
+    if single:
+        shape.append(reps)
+        grid.append(1)
+    _copy_words(fields.alloc(0, shape), arena, share, 2 * lines * len(levels))
     _copy_words(fields.alloc(1, grid), arena, pv, 2 * points * reps)
     _ = ran^  # read above
     _mint(result, fields)

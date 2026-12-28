@@ -8,9 +8,15 @@ every language. A parameter's schema row lists its documented synonyms ("aliases
 
 THE RULES. A name the class holds is that parameter. An alias is the parameter it stands for, and the state keeps the
 value under the parameter's own name, so get_params answers that name alone. One parameter given under two names is
-refused, whatever the two values are. The one exception is the parameter's own name holding its DEFAULT beside an alias:
-that is an unset parameter, because an adapter whose constructor lists every parameter (the Mojo one) sends the defaults
-too. A name in neither list is left for the reader, which refuses it as an unknown keyword.
+refused, whatever the two values are. The one exception is a CONSTRUCTION with the parameter's own name holding its
+DEFAULT beside an alias: that is an unset parameter, because an adapter whose constructor lists every parameter (the
+Mojo one) sends the defaults too. A set_params is sent only what its caller wrote, so there it is refused as well. A
+name in neither list is left for the reader, which refuses it as an unknown keyword.
+
+THE LANGUAGES. A typed parameter (a struct field, a builder's setter, a named argument) exists under the class's own name
+alone. An alias goes through the open keywords each language has: Python's **kwargs, R's `...`, Julia's keywords,
+MATLAB's name-value pairs, C++'s `Params::kwargs`, Rust's `set`, Go's `Set`, Lean's `make`, Mojo's `kwargs_keys` /
+`kwargs_values`, and C's named values. No adapter knows an alias.
 
 COST. Once per construction or set_params, never at a fit or a call: two length tests for a class without aliases; for
 one with them, a scan of its parameters per given name, and nothing copied when every name is the class's own.
@@ -74,8 +80,10 @@ def schema_seed_name(e: SchemaEstimator) -> String:
     return e.params[at].name.copy() if at >= 0 else String("")
 
 
-def schema_param_names(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) raises -> ParamNames:
-    """The given names onto the class's own (module note), in the given order. Once per construction or set_params."""
+def schema_param_names(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
+                       defaults_sent: Bool) raises -> ParamNames:
+    """The given names onto the class's own (module note), in the given order. `defaults_sent`: the caller may have sent
+    parameters nobody gave, at their defaults (a construction). Once per construction or set_params."""
     var out = ParamNames()
     if len(e.alias_names) == 0 and len(e.refused_names) == 0:
         return out^
@@ -105,9 +113,9 @@ def schema_param_names(e: SchemaEstimator, keys: List[String], values: List[Sche
             out.values.append(values[k].copy())
             given_as.append(keys[k].copy())
             continue
-        if keys[k] == name and _same_scalar(values[k], e.params[j].default_value):
+        if defaults_sent and keys[k] == name and _same_scalar(values[k], e.params[j].default_value):
             continue  # the parameter's own name at its default, after an alias: unset
-        if given_as[at] == name and _same_scalar(out.values[at], e.params[j].default_value):
+        if defaults_sent and given_as[at] == name and _same_scalar(out.values[at], e.params[j].default_value):
             out.values[at] = values[k].copy()  # ... before one
             given_as[at] = keys[k].copy()
             continue

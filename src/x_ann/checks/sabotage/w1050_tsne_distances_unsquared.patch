@@ -1,0 +1,11 @@
+diff --git a/x_ann/tsne_core.mojo b/x_ann/tsne_core.mojo
+--- a/x_ann/tsne_core.mojo
++++ b/x_ann/tsne_core.mojo
+@@ -594,6 +594,6 @@
+             if j == i:
+                 continue
+             filled = ts_knn_offer(ftz(given.load(at + j)), j, base, nn, filled, nn_d, nn_i)
+     for s in range(nn):
+         var v = near.load(base + s)
+-        near.store(base + s, ftz(identical_mul(v, v)))
++        near.store(base + s, v)  # SABOTAGE w1050-tsne-distances-unsquared

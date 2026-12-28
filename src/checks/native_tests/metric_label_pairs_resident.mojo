@@ -373,7 +373,7 @@ def _trust_case() raises:
     var sx = _put_words(Int(x.unsafe_ptr()), TN * TM)
     var se = _put_words(Int(e.unsafe_ptr()), TN * TD)
     try:
-        var ints: List[Int] = [TN, TM, TD, 5, 512, 0]
+        var ints: List[Int] = [TN, TM, TD, 5, 512, 0, 0]
         var xa = Int(x.unsafe_ptr())
         var ea = Int(e.unsafe_ptr())
         var both = _run(MS_TRUST, [0, 0], [sx, se], ints, List[Float64](), List[Int]())[1][0]
@@ -399,7 +399,7 @@ def _trust_refusal_case() raises:
     var words = String("mojolearn trustworthiness: X_embedded contains NaN or infinity; remove or ")
     words += "replace the non-finite values first"
     try:
-        var ints: List[Int] = [TN, TM, TD, 5, 512, 0]
+        var ints: List[Int] = [TN, TM, TD, 5, 512, 0, 0]
         _ = _run(MS_TRUST, [Int(x.unsafe_ptr()), 0], [-1, se], ints, List[Float64](), List[Int]())
     except problem:
         raised = True

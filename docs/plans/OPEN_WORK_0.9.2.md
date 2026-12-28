@@ -31,10 +31,9 @@ This block and the "SWEPT" block under each heading are the state; where older t
 | the endpoints no test judges (370 before w1020 merges) and an arm for each operation of the coverage tests | C | `coverage-closing` |
 | audits against statsmodels, CatBoost, Hugging Face, LAMB and Lion | B 6 | `reference-audits` |
 | monotone methods 'intermediate' and 'advanced'; `init=<estimator>` (design: `~/mojolearn-evidence/w1068/needs.txt` C); three score functions | B 5 | `boosting-parameters` |
-| the scikit-learn boosting classes: losses 'exponential', 'huber' and 'gamma', fractions, `scoring` beside `monotonic_cst`, `categorical_features`, `class_weight` (new: refused at the fit, in no table) | B 5 | `hist-gradient-boosting`, after `boosting-parameters` |
+| the scikit-learn boosting classes: losses 'exponential', 'huber' and 'gamma', fractions, `categorical_features`, `class_weight` (new: refused at the fit, in no table) | B 5 | `hist-gradient-boosting`, after `boosting-parameters` |
 | multilabel MLPs, causal, inference and generation arguments refused at run time; stale rows of the 39 `NOT_IMPLEMENTED.tsv` files (new) | B 5 | `runtime-refusals` |
 | criterion 'absolute_error' of the trees and forests (new) | B 5 | `absolute-error-trees` |
-| the metrics of TSNE, trustworthiness, MDS, Isomap and OPTICS (new) | B 5 | `manifold-metrics` |
 | `signal.covariances` 'sch', 'hub', 'stu', 'tyl'; CSP's estimator arguments (new) | B 5 | `signal-covariances`, after w1037 |
 | VAR's and ARIMA's trends, GARCH's laws, means and powers (new) | B 5 | `econometrics-parameters` |
 | TreeExplainer's interventional, probability and approximate forms; pseudotime with branches (new) | B 5 | `tree-explainer`, after w1027 |
@@ -468,7 +467,7 @@ SWEPT 2026-12-28. Everything called written here is compiled and in r51. DONE si
 listed as not served (`signal_extra.json`, `signal_short_time.json`); gausspulse's cutoff; `fit` of t, f and the other laws
 refused by w745; every `FILL` marker is answered (the word is left only in the files' own notes). w750 (1), (3), (4), (5) DONE.
 DONE by the lanes w990 to w1006: every line of this section the first table named. Refused in words by decision: Python callbacks, clocks (`time_limit`,
-`maxtime`), printing, `shgo`'s symmetry, the `orthopoly1d` objects, `make_multilabel_classification(return_indicator=False)`.
+`maxtime`), printing, `shgo`'s symmetry, the `orthopoly1d` objects.
 Every name the capability audit called absent or partly served is served now (`special.round` by lane w1046, written, not run), read
 name by name against `src/core/verify_coverage.tsv` and the schema's objects; `sparse.expand_dims` is not offered, because a sparse
 matrix here has two dimensions. FOR ANDREW: short-time transforms in double words.
@@ -555,8 +554,8 @@ count walks once for all its radii, and the verify form reads an attribute after
 own arrays, so `execution_` is judged after a query; still to write there: `NearestNeighbors(algorithm='kd_tree' |
 'ball_tree')` routed to this tree in place of its refusal by name, lane w749); image feature extraction by lane w742.
 the 20 `datasets.make_*` generators, DummyClassifier / DummyRegressor, KNeighborsTransformer /
-RadiusNeighborsTransformer and BernoulliRBM by lane w743 (audit w743a: on the GPU too). Refused there in words:
-`make_multilabel_classification(return_indicator=False)` (a tuple of rows of unequal length), a `sparse_format` other
+RadiusNeighborsTransformer and BernoulliRBM by lane w743 (audit w743a: on the GPU too). (`make_multilabel_classification(return_indicator=False)`
+is served since lane w1064.) Refused there in words: a `sparse_format` other
 than 'csr', and a function as a ColumnTransformer entry's columns.
 scikit-learn's absent names by lane w818 (2026-12-24, written, NOT compiled or run; every name with its place in
 `~/mojolearn-evidence/w818/names.tsv`): the numerical functions of `sklearn.utils`, `clone`, `get_config` / `set_config`,

@@ -1,0 +1,10 @@
+diff --git a/x_neighbors/spatial_nhood.mojo b/x_neighbors/spatial_nhood.mojo
+--- a/x_neighbors/spatial_nhood.mojo
++++ b/x_neighbors/spatial_nhood.mojo
+@@ -386,5 +386,5 @@ def _co_apart[ALL: Bool](g: GA, a: Int, b: Int) -> Float32:
+         var w = _cw(g, W_DIM)
+         var all = _f(g, C_ALL)
+-        return sqeuclidean_rows(all, a * w, all, b * w, w)
++        return sqeuclidean_rows(all, a * w, all, b * w, min(w, 2))  # SABOTAGE w1064-cooccur-two-columns: the thresholds of the first two columns
+     else:
+         return _co_dist2(g, a, b)

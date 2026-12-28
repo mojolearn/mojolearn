@@ -1,7 +1,7 @@
 diff --git a/ensemble/meta_pipeline_run.mojo b/ensemble/meta_pipeline_run.mojo
 --- a/ensemble/meta_pipeline_run.mojo
 +++ b/ensemble/meta_pipeline_run.mojo
-@@ -562,8 +562,6 @@
+@@ -561,10 +561,8 @@
      out.unproven = False
      if (mask & MEMBER_CAN_TEST_ROWS) != 0:
          return
@@ -12,3 +12,5 @@ diff --git a/ensemble/meta_pipeline_run.mojo b/ensemble/meta_pipeline_run.mojo
 +    if plan.family < 0 and not member_is_handoff(cur) and not member_rows_finite(cur):  # SABOTAGE w1028a-block-untested: the block between two steps is tested nowhere
 +        raise Error(String(META_NONFINITE) + "0 X")
 
+
+ def _answer_slot(block: MemberMatrix, mut slots: List[MemberHandoff], mut call: MemberCall, mut out: PipeFit) raises:

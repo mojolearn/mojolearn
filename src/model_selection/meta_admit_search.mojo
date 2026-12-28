@@ -129,8 +129,8 @@ from core.meta_words import META_PIPE_REGRESSOR, META_MULTI_CLASSIFIER
 from ensemble.ensemble_member import meta_plan_search_from, meta_plan_frozen_answers
 from core.meta_words import META_PARAM_KIND_RENEW, meta_carrier_renews
 # lane w983: the numbers of the labels, for a candidate below which a step reads y as numbers (`meta_search_renew`)
-from ensemble.ensemble_member import values_form, meta_state_label_values
-from ensemble.meta_admit_pipeline import meta_label_numbers
+from ensemble.ensemble_member import values_form, meta_state_label_values, VALUES_NUMBERS
+from ensemble.meta_admit_pipeline import meta_label_numbers, meta_label_texts_refused
 # lane w965a: which carriers leave the classes to their estimator, and which hand it 0 and 1
 from core.meta_words import (
     META_OVO, META_ECOC, META_SELF_TRAINING, META_FIXED_THRESHOLD, META_PIPE_CLASSIFIER, META_PARAM_RENEW_ALONE,
@@ -750,8 +750,10 @@ struct _GridIndex(Movable):
     entry, a name test per key): per entry, the first of its values in `record.grid_values` (`starts`), whether its key
     is a parameter of the base's class (`known`), whether it names a device (`device`: `device` or `<step>__device`)
     and whether it is a nested `a__b` key (`nested`). The answers do not depend on the candidate. `names`: the class's
-    own name of each key (a grid may give a parameter by its alias)."""
+    own name of each key (a grid may give a parameter by its alias). `twice`: per entry, the last entry before it that
+    gives the same parameter under another name (-1: none; empty for a class without aliases)."""
     var names: List[String]
+    var twice: List[Int]
     var starts: List[Int]
     var known: List[Bool]
     var device: List[Bool]
@@ -760,6 +762,7 @@ struct _GridIndex(Movable):
     def __init__(out self, ne: SchemaEstimator, record: MemberSchemaRecord):
         var entries = len(record.grid_keys)
         self.names = List[String](capacity=entries)
+        self.twice = List[Int]()
         self.starts = List[Int](capacity=entries)
         self.known = List[Bool](capacity=entries)
         self.device = List[Bool](capacity=entries)
@@ -771,8 +774,15 @@ struct _GridIndex(Movable):
             ref key = record.grid_keys[k]
             self.names.append(schema_param_canonical(ne, key))
             self.known.append(_is_param(ne, key))
-            self.device.append(key == "device" or key.endswith("__device"))
+            # (a nested member's own names are not at hand here: `device_type` is the one alias of `device` there is)
+            self.device.append(self.names[k] == "device" or key.endswith("__device") or key.endswith("__device_type"))
             self.nested.append(key.find("__") >= 0)
+            if len(ne.alias_names) > 0:
+                var before = -1
+                for j in range(k):  # small-loop(the entries before it, once per fit of a class with aliases)
+                    if self.names[j] == self.names[k] and record.grid_keys[j] != key:
+                        before = j
+                self.twice.append(before)
 
 
 def _candidate_values(ne: SchemaEstimator, record: MemberSchemaRecord, grid: _GridIndex, c: _Candidate,
@@ -793,6 +803,11 @@ def _candidate_values(ne: SchemaEstimator, record: MemberSchemaRecord, grid: _Gr
                 unknown = record.grid_keys[k].copy()
     if unknown.byte_length() > 0:
         raise Error("ValueError: invalid native estimator parameter " + unknown)
+    for k in range(len(grid.twice)):  # small-loop(the grid entries of a class with aliases; none for any other)
+        if c.picks[k] >= 0 and grid.twice[k] >= 0 and c.picks[grid.twice[k]] >= 0:
+            # one candidate giving one parameter under two names, as set_params refuses it (the last one won)
+            raise Error("ValueError: " + grid.names[k] + " was given twice, as " + record.grid_keys[grid.twice[k]]
+                + " and " + record.grid_keys[k] + "; give one of them")
     keys = base_keys.copy()
     values = base_values.copy()
     for k in range(len(c.picks)):  # small-loop(the grid entries)
@@ -2393,6 +2408,8 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
     var minted = MemberPlan()
     var fit = _search_admit(entry, y, classes, rows, cols, fit_keys, fit_values, True, minted, False, False, MetaHanded(),
                             encoded)
+    if len(fit.labels) > 0 and not encoded and fit.labels[0].is_text() and values_form(entry[].plan, VALUES_NUMBERS):
+        meta_label_texts_refused(fit.labels[0])
     if values_form(entry[].plan):
         var numbers = List[Float32]()
         for j in range(0 if encoded else len(fit.labels)):  # small-loop(the outputs: one's after another)

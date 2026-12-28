@@ -62,6 +62,8 @@ def analyze_mat_path(header_path: String) -> String:
     """The SPM `.mat` file beside a pair (`.mat.gz` beside a gzipped header)."""
     if mi_ends_with(header_path, ".hdr.gz"):
         return mi_swap_ext(header_path, ".hdr.gz", ".mat.gz")
+    if mi_ends_with(header_path, ".hdr.bz2"):
+        return mi_swap_ext(header_path, ".hdr.bz2", ".mat.bz2")
     return mi_swap_ext(header_path, ".hdr", ".mat")
 
 

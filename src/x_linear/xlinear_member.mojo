@@ -187,8 +187,9 @@ from x_linear.lars import LARS_RECORD_B, lars_ask_floor, lars_path_words
 from x_linear.lars import lars_given_targets  # lane w850: a given Gram matrix and Xy
 from x_linear.fit_array import fit_array
 from core.member_notice_code_lars_cv_gram import MEMBER_NOTICE_LARS_CV_GRAM
-from x_linear.logcv import LCV_INTERCEPT_PENALIZED, logcv_fold_ids
-from x_linear.cd import ECV_IP_WORDS  # lane w612a: the ElasticNetCV request's one int-word count
+from x_linear.logcv import LCV_INTERCEPT_PENALIZED, LCV_ROLES_AFTER, logcv_fold_ids
+from x_linear.cv_roles import cv_role_stride, cv_role_words
+from x_linear.cd import ECV_IP_WORDS, ECV_ROLES_AFTER  # lane w612a: the ElasticNetCV request's one int-word count
 from x_linear.cd import ECV_IP_RANDOM, ECV_IP_SEED  # lane w689: selection='random' and its seed
 from solver.impl.cd_selection import cd_seed_word  # lane w689: the seed's low 32 bits as a signed request word
 from x_linear.cd import ECV_IP_GRAM  # lane w742: LassoCV / ElasticNetCV given a Gram matrix (`_cv_given_gram`)
@@ -282,7 +283,7 @@ from core.member_abi import MEMBER_CODES_ADMITTED, MEMBER_FAMILY_QUERY
 from core.member_abi import MEMBER_CW_GIVEN, MEMBER_CW_GIVEN_BALANCED, MEMBER_X_FOLD_GIVEN, MEMBER_HOME_DEVICE
 from core.admitted_refusals import door_rows_refuse
 from x_linear.door_run import (
-    XlSplitWords, xl_cv_fold_ids_run, xl_cv_roles_limit, xl_cv_roles_run, xl_ridge_cv_splits_run,
+    XlSplitWords, xl_cv_fold_ids_run, xl_cv_roles_run, xl_ridge_cv_splits_run,
     xl_ridge_cv_choose_run, XL_RIDGE_SPLITS_EMPTY, XL_RIDGE_SPLITS_SINGULAR, XL_RIDGE_SPLITS_ERROR,
 )
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS, MEMBER_NOTICE_R2_FEW, MEMBER_NOTICE_SPLIT_LEAST
@@ -1497,8 +1498,8 @@ def _cv_fold_words(spec: MselSplitSpec, sides: MselSides, n: Int, estimator: Str
     """`_cv_fold_ids_f32(splits, n, name)` (bindings/x_linear_cv_unpack.mojo
     `_xl_cv_fold_ids_f32`, the same two RUNs on the same base helper table):
     a partition's fold of every row as float32 at `ids_dst` (roles empty);
-    otherwise -(n + 1) there and each split's train (1) / test (2) row marks
-    in `roles` (splits x n float32)."""
+    otherwise the marks' stride, `cv_role`'s negative word, there and each
+    split's train (1) / test (2) row marks in `roles` (splits x n float32)."""
     var words = _split_words_of(sides)
     _cv_fold_words_at(spec.rows_helpers, words, n, estimator, ids_dst, roles)
     _ = len(sides.train)  # the RUNs read every side through its address
@@ -1516,11 +1517,19 @@ def _cv_fold_words_at(helpers: EntryRef, words: XlSplitWords, n: Int, estimator:
         _codes_f32(Int(ids.unsafe_ptr()), ids_dst, n)
         _ = len(ids)
         return
-    xl_cv_roles_limit(n, estimator)
     roles = List[Float32](length=max(k * n, 1), fill=0.0)
     xl_cv_roles_run(helpers, words, n, Int(roles.unsafe_ptr()), estimator)
     roles.resize(k * n, 0.0)
-    _fill_f32(ids_dst, n, Float32(-(n + 1)))
+    _fill_f32(ids_dst, n, Float32(-(cv_role_stride(n) + 1)))
+
+
+def _roles_put(mut parts: List[Float32], n: Int, after: Int, roles_at: Int, splits: Int):
+    """The splits' marks (`splits` x n float32 at `roles_at`) into the fit's words behind the targets, the fold words and
+    `after` - 1 more n-word blocks, where `cv_role` reads them (x_linear/cv_roles.mojo): one block copy a split."""
+    var stride = cv_role_stride(n)
+    for k in range(splits):  # driver-loop: over the cv splits
+        unsafe_memcpy(dest=parts.unsafe_ptr().unsafe_offset(n + (after + k) * stride),
+                      src=_F32P(unsafe_from_address=roles_at).unsafe_offset(k * n), count=n)
 
 
 def _given_at(call: _CallP) -> Int:
@@ -1740,7 +1749,7 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
         role_count = len(roles)
     var listed_roles = role_count > 0
     var weighted = 1 if (given or listed_roles) else 0
-    var gram_at = (2 + weighted) * n + role_count
+    var gram_at = (2 + weighted) * n + cv_role_words(n, role_count // max(n, 1), ECV_ROLES_AFTER)
     var y_size = gram_at + (d * d if lent else 0)  # lane w850: a given Gram matrix after the rows' words
     var parts = List[Float32](length=y_size, fill=0.0)
     if gram_finite:  # (else its words stay zeros, and `_cv_given_gram` refuses it where scikit-learn does)
@@ -1753,7 +1762,7 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
         else:
             _fill_f32(Int(parts.unsafe_ptr()) + 4 * 2 * n, n, 1.0)  # per-split roles ride the weighted arm
     if listed_roles:
-        unsafe_memcpy(dest=parts.unsafe_ptr().unsafe_offset(3 * n), src=_F32P(unsafe_from_address=roles_at), count=role_count)
+        _roles_put(parts, n, ECV_ROLES_AFTER, roles_at, role_count // n)
     _ = len(ids)
     _ = len(roles)
     # ECV_IP_WORDS words (x_linear/cd.mojo: the one count enetcv_fit reads, which the host entry and the device grid
@@ -4366,14 +4375,14 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
         roles_at = Int(roles.unsafe_ptr())
         role_count = len(roles)
     var weigh = given or cw_given or balanced or keyed or role_count > 0
-    var y_size = (4 if weigh else 2) * n + role_count
+    var y_size = (4 if weigh else 2) * n + cv_role_words(n, role_count // max(n, 1), LCV_ROLES_AFTER)
     var parts = List[Float32](length=y_size, fill=0.0)
     var base = Int(parts.unsafe_ptr())
     _codes_f32(call[].y.data, base, n)
     if explicit:
         unsafe_memcpy(dest=parts.unsafe_ptr().unsafe_offset(n), src=_F32P(unsafe_from_address=ids_at), count=n)
     if role_count > 0:
-        unsafe_memcpy(dest=parts.unsafe_ptr().unsafe_offset(4 * n), src=_F32P(unsafe_from_address=roles_at), count=role_count)
+        _roles_put(parts, n, LCV_ROLES_AFTER, roles_at, role_count // n)
     _ = len(ids)
     _ = len(roles)
     if weigh:

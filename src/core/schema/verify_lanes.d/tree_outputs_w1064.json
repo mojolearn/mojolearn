@@ -1,0 +1,18 @@
+{"source": "lane w1064 (2026-12-28): the randomized tree classifiers fitted on a y of several outputs, scikit-learn's ExtraTreesClassifier and ExtraTreeClassifier. The expected values are worked by hand in expect_source; none is this library's output. Fault arm: tools/identity_lanes/coverage_sabotage.tsv w1064-outputs-first-column.",
+ "lanes": [
+  {"lane": "identity.w1064.extra-trees-two-outputs", "profile": "identity",
+   "note": "ExtraTreesClassifier, three trees, a y of two outputs. Fault arm w1064-outputs-first-column (every output is read as the first): 0, 0, 1, 1, WRONG.",
+   "expect": {"values": [0, 5, 1, 3], "atol": 0},
+   "expect_source": "worked by hand: X is -1 four times and 1 four times, so the one split a tree can make, wherever its threshold is drawn, parts the rows (0, 5) from the rows (1, 3) and leaves both leaves pure",
+   "estimator": "ExtraTreesClassifier", "construct": {"n_estimators": 3, "random_state": 0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 1], "data": [-1, -1, -1, -1, 1, 1, 1, 1]}, {"key": "y", "dtype": "I64", "shape": [8, 2], "data": [0, 5, 0, 5, 0, 5, 0, 5, 1, 3, 1, 3, 1, 3, 1, 3]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [-1, 1]}]}]},
+  {"lane": "identity.w1064.extra-tree-two-outputs", "profile": "identity",
+   "note": "ExtraTreeClassifier, a y of two outputs. Fault arm w1064-outputs-first-column (every output is read as the first): 0, 0, 1, 1, WRONG.",
+   "expect": {"values": [0, 5, 1, 3], "atol": 0},
+   "expect_source": "worked by hand: X is -1 four times and 1 four times, so the one split the tree can make, wherever its threshold is drawn, parts the rows (0, 5) from the rows (1, 3) and leaves both leaves pure",
+   "estimator": "ExtraTreeClassifier", "construct": {"random_state": 0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 1], "data": [-1, -1, -1, -1, 1, 1, 1, 1]}, {"key": "y", "dtype": "I64", "shape": [8, 2], "data": [0, 5, 0, 5, 0, 5, 0, 5, 1, 3, 1, 3, 1, 3, 1, 3]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [-1, 1]}]}]}
+ ]
+}
