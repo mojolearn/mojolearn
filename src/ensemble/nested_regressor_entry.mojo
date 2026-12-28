@@ -7,9 +7,10 @@ TransformedTargetRegressor's regressor. The device's lock is held by the holder'
 (core/device_work_lock.mojo)."""
 from core.member_abi import (
     MemberMatrix, member_call, member_call_of, member_call_staged, member_fit_own, member_free, member_new,
-    member_outputs_of, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    member_outputs_of, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_GIL_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM,
 )
-from core.member_chain import member_step_dtype, member_step_into
+from core.device_route import DEVICE_CPU
+from core.member_chain import member_step_dtype, member_step_into, member_step_width
 from core.member_device_io import member_word_view
 from core.member_schema import _truthy
 from core.member_store import MemberStore
@@ -17,8 +18,9 @@ from core.meta_words import MetaNested
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.nested_regressor import (
-    NESTED_FACT_INTERCEPT, NESTED_FACT_LINEAR, NESTED_FACT_POSITIVE, NESTED_REGRESSOR_CLOSE, NESTED_REGRESSOR_FACTS,
-    NESTED_REGRESSOR_FIT, NESTED_REGRESSOR_FREE, NESTED_REGRESSOR_OPEN, NESTED_REGRESSOR_PREDICT,
+    NESTED_FACT_INTERCEPT, NESTED_FACT_LINEAR, NESTED_FACT_PARALLEL, NESTED_FACT_POSITIVE, NESTED_REGRESSOR_CLOSE,
+    NESTED_REGRESSOR_FACTS, NESTED_REGRESSOR_FIT, NESTED_REGRESSOR_FREE, NESTED_REGRESSOR_OPEN, NESTED_REGRESSOR_PREDICT,
+    NESTED_REGRESSOR_TRANSFORM, NESTED_REGRESSOR_WIDTH,
 )
 from core.member_schema_types import SchemaValue
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
@@ -86,7 +88,7 @@ def _seeded_twin(handle: Int, seed: Int) raises -> Int:
 
 
 def _cloned(handle: Int, seed: Int) raises -> MetaNested:
-    var twin = _seeded_twin(handle, seed)
+    var twin = _seeded_twin(handle, seed) if seed >= 0 else 0
     try:
         var nested = meta_nested_of_handle(twin if twin != 0 else handle)
         member_state_free_made(twin)  # (0: nothing); the clone shares no state with it
@@ -111,8 +113,10 @@ def _open(handle: Int, seed: Int) raises -> Int:
 
 
 def _facts(nested: MetaNested) -> Int:
+    var free = (nested.mask & MEMBER_GIL_FREE) != 0 and nested.plan.route.device == DEVICE_CPU
+    var parallel = NESTED_FACT_PARALLEL if free else 0
     if nested.name != "LinearRegression":
-        return 0
+        return parallel
     var intercept = True
     var positive = False
     for k in range(len(nested.keys)):  # small-loop(the clone's named values)
@@ -120,7 +124,8 @@ def _facts(nested: MetaNested) -> Int:
             intercept = _truthy(nested.values[k])
         elif nested.keys[k] == "positive":
             positive = _truthy(nested.values[k])
-    return (NESTED_FACT_LINEAR | (NESTED_FACT_INTERCEPT if intercept else 0) | (NESTED_FACT_POSITIVE if positive else 0))
+    return (parallel | NESTED_FACT_LINEAR | (NESTED_FACT_INTERCEPT if intercept else 0)
+            | (NESTED_FACT_POSITIVE if positive else 0))
 
 
 def _fit(nested: MetaNested, x: Int, y: Int, weights: Int, n: Int, d: Int, t: Int) raises -> Int:
@@ -130,7 +135,8 @@ def _fit(nested: MetaNested, x: Int, y: Int, weights: Int, n: Int, d: Int, t: In
     var fit = member_new(nested.plan)
     try:
         fit.x = MemberMatrix(x, n, d)
-        fit.y = MemberMatrix(y, n, t)
+        if y != 0:  # (0: a transformer, fitted on X alone)
+            fit.y = MemberMatrix(y, n, t)
         if weights != 0:
             fit.weights = MemberMatrix(weights, n, 1)
         member_fit_own(nested.plan, fit)
@@ -152,11 +158,21 @@ def _predict(nested: MetaNested, state: Int, x: Int, n: Int, d: Int, t: Int, dst
     member_step_into(nested.plan, call, MEMBER_OP_PREDICT, n, t, member_step_dtype(asked), dst)
 
 
+def _transform(nested: MetaNested, state: Int, x: Int, n: Int, d: Int, k: Int, dst: Int) raises:
+    var asked = member_call_of(nested.plan, state)
+    if member_step_width(nested.plan, asked, MEMBER_OP_TRANSFORM) != k:
+        raise Error("mojolearn: internal error (please report it): a nested transformer answers another width")
+    var call = member_call_staged(nested.plan, state)
+    call.x = member_word_view(x, n, d)
+    member_step_into(nested.plan, call, MEMBER_OP_TRANSFORM, n, k, member_step_dtype(asked), dst)
+
+
 def nested_regressor_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The operations of core/nested_regressor.mojo (its words)."""
     try:
-        if np < 1 or pp == 0 or ((operation == NESTED_REGRESSOR_FIT or operation == NESTED_REGRESSOR_PREDICT) and aa == 0):
+        if np < 1 or pp == 0 or ((operation == NESTED_REGRESSOR_FIT or operation == NESTED_REGRESSOR_PREDICT
+                                  or operation == NESTED_REGRESSOR_TRANSFORM) and aa == 0):
             raise Error("mojolearn: internal error (please report it): a nested regressor call names its clone")
         var a = _IntP(unsafe_from_address=aa)
         var p = _IntP(unsafe_from_address=pp)
@@ -179,6 +195,11 @@ def nested_regressor_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
             elif operation == NESTED_REGRESSOR_FREE:
                 var free = member_call_of(nested.plan, p[unsafe_offset=1])
                 member_free(nested.plan, free)
+            elif operation == NESTED_REGRESSOR_WIDTH:
+                var asked = member_call_of(nested.plan, p[unsafe_offset=1])
+                word = member_step_width(nested.plan, asked, MEMBER_OP_TRANSFORM)
+            elif operation == NESTED_REGRESSOR_TRANSFORM:
+                _transform(nested, p[unsafe_offset=1], a[unsafe_offset=0], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], a[unsafe_offset=1])
             else:
                 raise Error("mojolearn: internal error (please report it): a nested regressor has no operation " + String(operation))
         if result:

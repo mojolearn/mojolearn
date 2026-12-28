@@ -48,10 +48,10 @@ Serial by nature.
 from core.seed_u64 import seed_word_of
 from core.member_abi import (
     MemberPlan, MemberCall, member_call, member_kind_capabilities, MEMBER_OP_CAPABILITIES, MEMBER_CAN_FIT,
-    MEMBER_CAN_EXPORT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR,
+    MEMBER_CAN_EXPORT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_GIL_FREE, MEMBER_GIL_DOOR,
 )
 from core.device_route import DEVICE_CPU
-from core.member_families import MEMBER_FAMILY_CAUSAL
+from core.member_families import MEMBER_FAMILY_CAUSAL, MEMBER_FAMILY_ENSEMBLE
 from core.member_schema import schema_words_staged_on, schema_check_on, schema_repr
 from core.member_schema_cache import schema_estimator_ref
 # (lane w55-schema-tables, 2026-12-13: the indexes are the index module's, not the table's: this file no longer
@@ -63,7 +63,7 @@ from core.member_schema_index_names import (
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR,
-    SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT,
+    SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_ESTIMATOR_CLASSIFIER,
 )
 from core.member_schema_text import schema_param_index, schema_parse_float, schema_parse_int, schema_float_repr
 from core.member_lent import lent_len, lent_f64_ptr
@@ -71,6 +71,7 @@ from core.member_route_resolve import member_route, member_route_words
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 from core.member_state_entry import member_state_find
 from core.member_plan_cw import member_plan_cw_dict, member_plan_cw_table
+from core.nested_regressor import nested_regressor_close, nested_regressor_open
 from core.meta_words import MetaNested  # lane untangle2-meta: its definition (ensemble/meta_admit.mojo re-exported it)
 from ensemble.meta_admit import meta_nested_of_handle  # a nested estimator fitted as itself (lane w1061)
 # lane layer-rest (2026-12-10): this module moved unchanged from causal/ to ensemble/, beside the meta admission that
@@ -90,6 +91,7 @@ from causal.causal_plans import (
     CAUSAL_KIND_T, CAUSAL_KIND_X, CAUSAL_W_KIND, CAUSAL_W_STORE, CAUSAL_WORDS_PROPENSITY, CAUSAL_WORDS_IPW,
     CAUSAL_WORDS_DR, CAUSAL_WORDS_MATCH, CAUSAL_WORDS_META, CAUSAL_W_P_INTERCEPT, CAUSAL_W_P_CLIP,
     CAUSAL_W_IPW_ESTIMAND, CAUSAL_W_IPW_WEIGHTING, CAUSAL_W_IPW_ALPHA, CAUSAL_W_IPW_CLIP, CAUSAL_W_IPW_TRIM,
+    CAUSAL_W_DR_ITERATIONS, CAUSAL_W_DR_MEDIAN, CAUSAL_W_DR_CATEGORIES, CAUSAL_W_META_CATEGORIES,
     CAUSAL_W_DR_CV, CAUSAL_W_DR_MINP, CAUSAL_W_DR_SEED, CAUSAL_W_M_HAS_CALIPER, CAUSAL_W_M_CALIPER,
     CAUSAL_W_M_REPLACE, CAUSAL_W_M_RATIO, CAUSAL_W_M_SHUFFLE, CAUSAL_W_M_SEED, causal_kind_name,
 )
@@ -592,6 +594,54 @@ def _ipw(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], who:
         _keep(settings, CAUSAL_R_SPEC, error)
 
 
+def _categories(v: SchemaValue, who: String, mut words: List[Float64], at: Int, mut settings: CausalNested):
+    """`categories` into the class's last NEW words: their count at `at` (0: 'auto', the treatment is 0 or 1), then their
+    values, the first the control's."""
+    words[at] = 0.0
+    if _is_text(v, "auto"):
+        return
+    try:
+        if v.kind != SCHEMA_VALUE_NUMBERS and v.kind != SCHEMA_VALUE_ARRAY:
+            raise Error("TypeError: " + who + ": categories must be 'auto' or the treatment's values, numbers, the control's "
+                        + "first (got " + _type_name(v) + ")")
+        var count = _count(v)
+        if count < 2:
+            raise Error("ValueError: " + who + ": categories must hold at least two treatments, got " + String(count))
+        if count > 2:
+            raise Error("NotImplementedError: " + who + ": categories holds " + String(count) + " treatments; two are "
+                        + "served, a control and a treatment")
+        for c in range(count):  # small-loop(the treatments)
+            var value = _element(v, c)
+            if value != value:
+                raise Error("ValueError: " + who + ": categories holds a NaN")
+            for b in range(c):  # small-loop(the treatments before it)
+                if words[at + 1 + b] == value:
+                    raise Error("ValueError: " + who + ": categories holds a treatment twice")
+            words.append(value)
+        words[at] = Float64(count)
+    except error:
+        _keep(settings, CAUSAL_R_CATEGORIES, error)
+
+
+def _nested_clone(v: SchemaValue, who: String, name: String, needs: Int, noun: String) raises -> Int:
+    """The learner's own clone of a nested estimator it fits as itself (causal/final_model.mojo), 0 for None: `noun`, whose
+    class answers `needs`, its construct- and fit-stage checks run here in its own words. Closed with the learner."""
+    if v.kind == SCHEMA_VALUE_NONE:
+        return 0
+    if v.kind != SCHEMA_VALUE_ESTIMATOR or _handle(v) <= 0:
+        raise Error("TypeError: " + who + ": " + name + " must be None or " + noun + " (got " + _type_name(v) + ")")
+    var h = _handle(v)
+    ref record = member_state_find(h)[].record
+    var asks = MEMBER_CAN_FIT | needs
+    if (record.mask & asks) != asks or record.role == SCHEMA_ESTIMATOR_CLASSIFIER or record.index < 0:
+        raise Error("TypeError: " + who + ": " + name + " must be None or " + noun + " (got " + record.name + ")")
+    ref nested = schema_estimator_ref(record.index)[]
+    if nested.family != MEMBER_FAMILY_ENSEMBLE:  # (a meta-estimator's own were made at its construction)
+        schema_check_on(nested, record.keys, record.values, SCHEMA_STAGE_CONSTRUCT, True)
+        schema_check_on(nested, record.keys, record.values, SCHEMA_STAGE_FIT, True)
+    return nested_regressor_open(h, -1)
+
+
 def _dr(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], who: String, mut words: List[Float64],
         mut settings: CausalNested):
     """DRLearner.fit (bindings/causal_dr_door.mojo `causal_dr_fit` :128-160): cv, model_final, featurizer, mc_iters,
@@ -604,16 +654,31 @@ def _dr(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], who: 
         words[CAUSAL_W_DR_CV] = Float64(k)
     except error:
         _keep(settings, CAUSAL_R_CV, error)
-    if _final(e, keys, values, "model_final").kind != SCHEMA_VALUE_NONE:
-        settings.refusals[CAUSAL_R_FINAL] = ("NotImplementedError: DRLearner: model_final must be None (the final CATE "
-            + "model is the least-squares regression of the pseudo-outcome on X)")
-    if _final(e, keys, values, "featurizer").kind != SCHEMA_VALUE_NONE:
-        settings.refusals[CAUSAL_R_FEATURIZER] = "NotImplementedError: DRLearner: featurizer must be None; pass the features in X"
-    if _final(e, keys, values, "mc_iters").kind != SCHEMA_VALUE_NONE:
-        settings.refusals[CAUSAL_R_MC] = "NotImplementedError: DRLearner: mc_iters must be None (one cross-fitting split)"
-    if not _is_text(_final(e, keys, values, "categories"), "auto"):
-        settings.refusals[CAUSAL_R_CATEGORIES] = ("NotImplementedError: DRLearner: categories must be 'auto' (the "
-            + "treatment is 0 or 1)")
+    try:
+        settings.final = _nested_clone(_final(e, keys, values, "model_final"), who, "model_final", MEMBER_CAN_PREDICT,
+                                       "a regressor")
+    except error:
+        _keep(settings, CAUSAL_R_FINAL, error)
+    try:
+        settings.featurizer = _nested_clone(_final(e, keys, values, "featurizer"), who, "featurizer", MEMBER_CAN_TRANSFORM,
+                                            "a transformer")
+    except error:
+        _keep(settings, CAUSAL_R_FEATURIZER, error)
+    try:
+        var iterations = _final(e, keys, values, "mc_iters")
+        words[CAUSAL_W_DR_ITERATIONS] = 1.0
+        if iterations.kind != SCHEMA_VALUE_NONE:
+            var m = _int(iterations)
+            if m < 1:
+                raise Error("ValueError: DRLearner: mc_iters must be None or an integer >= 1, got " + String(m))
+            words[CAUSAL_W_DR_ITERATIONS] = Float64(m)
+        var how = _final(e, keys, values, "mc_agg")
+        if not (_is_text(how, "mean") or _is_text(how, "median")):
+            raise Error("ValueError: DRLearner: mc_agg must be 'mean' or 'median'")
+        words[CAUSAL_W_DR_MEDIAN] = 1.0 if how.text == "median" else 0.0
+    except error:
+        _keep(settings, CAUSAL_R_MC, error)
+    _categories(_final(e, keys, values, "categories"), who, words, CAUSAL_W_DR_CATEGORIES, settings)
     try:
         var mp = _float(_final(e, keys, values, "min_propensity"))
         if not (mp > 0.0 and mp < 0.5):
@@ -676,12 +741,11 @@ def _match(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], wh
         _keep(settings, CAUSAL_R_JOBS, error)
 
 
-def _meta(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], who: String, mut settings: CausalNested):
+def _meta(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], who: String, mut words: List[Float64],
+          mut settings: CausalNested):
     """The S-, T- and X-learner's fit (bindings/causal_uplift_door.mojo `causal_meta_fit` :61-66, :131-164):
     categories and allow_missing first, then the models in the door's order and their members."""
-    if not _is_text(_final(e, keys, values, "categories"), "auto"):
-        settings.refusals[CAUSAL_R_CATEGORIES] = ("NotImplementedError: " + who + ": categories must be 'auto' (the "
-            + "treatment is 0 or 1)")
+    _categories(_final(e, keys, values, "categories"), who, words, CAUSAL_W_META_CATEGORIES, settings)
     if _truthy(_final(e, keys, values, "allow_missing")):
         settings.refusals[CAUSAL_R_MISSING] = "NotImplementedError: " + who + ": allow_missing must be False (X must be finite)"
     var kind = e.kind
@@ -758,7 +822,7 @@ def meta_admit_causal(e: SchemaEstimator, keys: List[String], values: List[Schem
     elif kind == CAUSAL_KIND_MATCH:
         _match(e, keys, values, who, words, settings)
     else:
-        _meta(e, keys, values, who, settings)
+        _meta(e, keys, values, who, words, settings)
     var handle = CausalPlans.mint(settings^)  # lane seams: the shared hand-off store (core/handoff_store.mojo)
     words[CAUSAL_W_STORE] = Float64(handle)
     plan.params = words^
@@ -770,4 +834,11 @@ def meta_admit_causal_release(plan: MemberPlan):
     (never raises; a plan of another family, or settings already taken, are left alone)."""
     if plan.family != MEMBER_FAMILY_CAUSAL or len(plan.params) <= CAUSAL_W_STORE:
         return
-    CausalPlans.release(Int(plan.params[CAUSAL_W_STORE]))
+    try:
+        var settings = CausalPlans.take(Int(plan.params[CAUSAL_W_STORE]))
+        if settings.final != 0:
+            nested_regressor_close(settings.final)
+        if settings.featurizer != 0:
+            nested_regressor_close(settings.featurizer)
+    except:
+        pass  # taken by a state, whose FREE closes them

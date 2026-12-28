@@ -15,7 +15,9 @@ THE INTERVALS of an estimate e with replicates b_0 .. b_{B-1}, at level 1 - alph
   normal      e -/+ z(1 - alpha / 2) s, s the replicates' standard deviation (ddof 0, econml's)
 
 THE COST is B whole fits. They are independent: the CPU column runs them over its cores, each holding a copy of its rows; a
-GPU column runs them one after another, each fit on the device. Only a fit that asks pays.
+GPU column runs them one after another, each fit on the device. Only a fit that asks pays. A DRLearner with a model_final or a
+featurizer of its own keeps its replicates' pseudo-outcomes at fit; an interval of effect(X) then fits the B final stages
+(causal/causal_member.mojo `_final_intervals`), the same way: a member's FIT is one model, so a GPU column launches them in turn.
 
 ONE BODY: `boot_interval_row` runs over the host's cores here and one thread a row on the device (causal/device_dr.mojo
 `op_boot`). No module state; no Float64 in a body (causal/bodies.mojo)."""
@@ -89,12 +91,60 @@ def _quantile(w: StepUInt64s, i: Int, stride: Int, count: Int, rank: Int, part: 
 
 
 @always_inline
+def _sorted(w: StepUInt64s, i: Int, stride: Int, count: Int):
+    """The `count` words w[i + r stride] put in ascending order in place (heapsort: no second buffer, about 2 count log2 count
+    compares)."""
+    # one loop of heap steps: the first count // 2 build the heap, the rest each take its largest word out
+    var build = count // 2
+    for step in range(build + count - 1):  # the heapsort's steps
+        var start = build - 1 - step
+        var size = count
+        if step >= build:
+            size = count - 1 - (step - build)
+            start = 0
+            var largest = w.load(i)
+            w.store(i, w.load(size * stride + i))
+            w.store(size * stride + i, largest)
+        _sift(w, i, stride, start, size)
+
+
+@always_inline
+def iterations_word(w: StepUInt64s, i: Int, stride: Int, count: Int, median: Bool) -> D64:
+    """One row's quantity over its `count` cross-fitting iterations w[i + r stride] (causal/dr.mojo THE ITERATIONS): their
+    mean, folded in the iterations' order, or their median, which sorts them in place."""
+    if median:
+        _sorted(w, i, stride, count)
+        var upper = w.load(i + (count // 2) * stride)
+        if count % 2 == 1:
+            return upper
+        return ddiv(dadd(w.load(i + (count // 2 - 1) * stride), upper), dfrom_int(2))
+    var total = D64_ZERO
+    for r in range(count):  # the iterations
+        total = dadd(total, w.load(i + r * stride))
+    return ddiv(total, dfrom_int(count))
+
+
+@always_inline
+def dr_iterations_row(i: Int, n: Int, table: StepUInt64s, count: Int, median: Bool, e: StepUInt64s, m0: StepUInt64s,
+                      m1: StepUInt64s, cols: StepUInt64s):
+    """Row i of causal/dr.mojo THE ITERATIONS: `table` holds each iteration's six vectors of n words (e, mu0, mu1, phi, the
+    ATT terms, T); e, mu0 and mu1 get their mean or median, and so do the first two of the three vectors of `cols`."""
+    var stride = 6 * n
+    e.store(i, iterations_word(table, i, stride, count, median))
+    m0.store(i, iterations_word(table, n + i, stride, count, median))
+    m1.store(i, iterations_word(table, 2 * n + i, stride, count, median))
+    cols.store(i, iterations_word(table, 3 * n + i, stride, count, median))
+    cols.store(n + i, iterations_word(table, 4 * n + i, stride, count, median))
+    cols.store(2 * n + i, table.load(5 * n + i))
+
+
+@always_inline
 def boot_interval_row(
     i: Int, w: StepUInt64s, m: Int, count: Int, estimates: StepUInt64s, kind: Int, low: Int, high: Int, given: StepUInt64s,
     lower: StepUInt64s, upper: StepUInt64s,
 ):
-    """Row i's interval from its `count` replicates w[r m + i], which a quantile interval sorts in place (heapsort: no
-    second buffer, about 2 B log2 B compares). `given`: the level's two fractions and its normal quantile."""
+    """Row i's interval from its `count` replicates w[r m + i], which a quantile interval sorts in place (`_sorted`).
+    `given`: the level's two fractions and its normal quantile."""
     var estimate = estimates.load(i)
     if kind == BOOT_NORMAL:
         var total = D64_ZERO
@@ -109,18 +159,7 @@ def boot_interval_row(
         lower.store(i, dsub(estimate, half))
         upper.store(i, dadd(estimate, half))
         return
-    # one loop of heap steps: the first count // 2 build the heap, the rest each take its largest word out
-    var build = count // 2
-    for step in range(build + count - 1):  # the heapsort's steps
-        var start = build - 1 - step
-        var size = count
-        if step >= build:
-            size = count - 1 - (step - build)
-            start = 0
-            var largest = w.load(i)
-            w.store(i, w.load(size * m + i))
-            w.store(size * m + i, largest)
-        _sift(w, i, m, start, size)
+    _sorted(w, i, m, count)
     var q0 = _quantile(w, i, m, count, low, given.load(0))
     var q1 = _quantile(w, i, m, count, high, given.load(1))
     if kind == BOOT_PERCENTILE:

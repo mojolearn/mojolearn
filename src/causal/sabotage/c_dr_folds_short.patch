@@ -7,6 +7,6 @@ diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
      var fold_words = to_i64(folds)
 -    slot[].blocks.append(CausalBlock(Int(fold_words.unsafe_ptr()), MEMBER_I64, 1, n))
 +    slot[].blocks.append(CausalBlock(Int(fold_words.unsafe_ptr()), MEMBER_I64, 1, n - 1))  # SABOTAGE coverage-c-dr-folds-short (lane coverage, 2026-12-08): DRLearner's folds_ copied one row short (every column)
-     slot[].blocks.append(CausalBlock(Int(res.final.unsafe_ptr()), MEMBER_F32, 1, dx))
-     # lane rt-seq: the lists copied by address above named again AFTER their copies (AGENTS.md part 6: a local is freed
-     # at its last named use, here the `unsafe_ptr()` argument, before CausalBlock's copy read it: smoke cfcc7709c5
+     slot[].blocks.append(CausalBlock(Int(res.final.unsafe_ptr()), MEMBER_F32, 1, max(len(res.final) - 1, 0)))
+     slot[].blocks.append(rows^)
+     slot[].blocks.append(kept_weights^)

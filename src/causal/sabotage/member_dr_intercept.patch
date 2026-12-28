@@ -9,5 +9,5 @@ index 56a127bdb1..559b4ad6fa 100644
 -    var intercept = res.ate.estimate
 +    var intercept = res.ate.estimate + 1.0  # SABOTAGE causal-member-dr-intercept (lane causal): a fit without X keeps intercept_ one off the ATE, both columns
      if dx > 0:
-         intercept = Float64(res.final[dx])
+         intercept = Float64(res.final[columns]) if len(res.final) > 0 else nan_word()
      slot[].scalars = [res.ate.estimate, res.ate.stderr, res.ate.pvalue, res.att.estimate, res.att.stderr,

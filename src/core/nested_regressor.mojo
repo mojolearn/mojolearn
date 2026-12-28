@@ -4,7 +4,8 @@
 regressor>) fits a copy of that regressor on every trial's rows and on the consensus rows (x_linear/linext_member.mojo
 `_ransac_nested`). The regressor is cloned once, when the holder is made, as a meta-estimator clones its nested one
 (ensemble/meta_admit.mojo `meta_nested_of_handle`: its construction words, its fit and call options, its lent arrays, a
-nested meta-estimator's own plan), so any regressor of the library is taken, a pipeline too.
+nested meta-estimator's own plan), so any regressor of the library is taken, a pipeline too. DRLearner's model_final and its
+featurizer, a transformer, are held the same way (causal/final_model.mojo, lane w1061).
 
 THE LATE ENTRY, as core/nested_clusterer.mojo: the clone and its fit need the resolver, which imports the holder's
 member, so the holder calls ensemble/nested_regressor_entry.mojo `nested_regressor_v1` through the late-bound slot
@@ -17,23 +18,29 @@ from core.member_late_entry import member_late_entry
 
 #: the late-bound slot's key (core/nested_clusterer.mojo NESTED_CLUSTERER_LATE_KEY names the others)
 comptime NESTED_REGRESSOR_LATE_KEY = -1007
-#: ints [the caller's state handle, the holder's random_state] -> the clone's handle
+#: ints [the caller's state handle, the holder's random_state (-1: the estimator keeps its own)] -> the clone's handle
 comptime NESTED_REGRESSOR_OPEN = 1
 #: ints [the clone's handle]
 comptime NESTED_REGRESSOR_CLOSE = 2
 #: ints [the clone's handle] -> the NESTED_FACT_* bits
 comptime NESTED_REGRESSOR_FACTS = 3
-#: addresses [X, y, the sample weights or 0], ints [the clone's handle, n, d, t] -> the fitted state
+#: addresses [X, y (0: a transformer's fit), the sample weights or 0], ints [the clone's handle, n, d, t] -> the fitted state
 comptime NESTED_REGRESSOR_FIT = 4
 #: addresses [X (or a hand-off slot's word), the float32 n x t predictions], ints [the clone's handle, the state, n, d, t]
 comptime NESTED_REGRESSOR_PREDICT = 5
 #: ints [the clone's handle, the state]
 comptime NESTED_REGRESSOR_FREE = 6
+#: ints [the clone's handle, the state] -> the columns of a fitted transformer's answer
+comptime NESTED_REGRESSOR_WIDTH = 7
+#: addresses [X, the float32 n x k answer], ints [the clone's handle, the state, n, d, k]
+comptime NESTED_REGRESSOR_TRANSFORM = 8
 
 #: the clone is a LinearRegression; its fit_intercept; its positive
 comptime NESTED_FACT_LINEAR = 1
 comptime NESTED_FACT_INTERCEPT = 2
 comptime NESTED_FACT_POSITIVE = 4
+#: several fits and calls of the clone may run at once on the host's workers
+comptime NESTED_FACT_PARALLEL = 8
 
 
 def _run(operation: Int, addresses: List[Int], ints: List[Int]) raises -> Int:
@@ -42,8 +49,8 @@ def _run(operation: Int, addresses: List[Int], ints: List[Int]) raises -> Int:
 
 
 def nested_regressor_open(handle: Int, seed: Int) raises -> Int:
-    """The clone of the live estimator state `handle`, its random_state (where it has one) `seed`; the holder closes
-    it."""
+    """The clone of the live estimator state `handle`, its random_state (where it has one) `seed`, or its own for -1; the
+    holder closes it."""
     return _run(NESTED_REGRESSOR_OPEN, List[Int](), [handle, seed])
 
 
@@ -66,6 +73,15 @@ def nested_regressor_fit(clone: Int, x: Int, y: Int, weights: Int, n: Int, d: In
 
 def nested_regressor_predict(clone: Int, state: Int, x: Int, n: Int, d: Int, t: Int, dst: Int) raises:
     _ = _run(NESTED_REGRESSOR_PREDICT, [x, dst], [clone, state, n, d, t])
+
+
+def nested_transformer_width(clone: Int, state: Int) raises -> Int:
+    return _run(NESTED_REGRESSOR_WIDTH, List[Int](), [clone, state])
+
+
+def nested_transformer_apply(clone: Int, state: Int, x: Int, n: Int, d: Int, k: Int, dst: Int) raises:
+    """The fitted transformer's float32 answer of the n x d rows at `x`, k = `nested_transformer_width` columns, at `dst`."""
+    _ = _run(NESTED_REGRESSOR_TRANSFORM, [x, dst], [clone, state, n, d, k])
 
 
 def nested_regressor_free(clone: Int, state: Int):

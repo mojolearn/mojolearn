@@ -14,7 +14,7 @@ AIPW on a noiseless linear model: x_i = ((3 i) mod 7) / 8 - 3/8, T_i = i mod 2,
 from checks.native_tests.testsuite_cases import require
 from causal.common import F32P, F64P, ptr32, ptr64
 from causal.causal_words import LogitSpec, LinearSpec, REG_OLS
-from causal.folds import crossfit_folds
+from causal.folds import crossfit_folds, iteration_seed
 from causal.dr import DrResult, dr_post, dr_finish
 
 
@@ -78,6 +78,37 @@ def test_aipw_exact_linear() raises:
     _ = len(coefs)
 
 
+def test_iterations_mean_and_median() raises:
+    """THE ITERATIONS by hand: Y = 0, propensity 1/2, mu0 = 0 and mu1 = 4, 1 and 1 in three iterations. A control's
+    pseudo-outcome is mu1, a treated row's mu1 + 2 (0 - mu1) = -mu1: their means are 2 and -2, their medians 1 and -1."""
+    var n = 8
+    var k = 2
+    var x = List[Float32](length=n, fill=0.0)
+    var y = List[Float64](length=n, fill=0.0)
+    var t = List[Float64](length=n, fill=0.0)
+    for i in range(n):  # small-loop(fixture)
+        t[i] = Float64(i % 2)
+    var folds = List[Int]()
+    for m in range(3):  # small-loop(the iterations)
+        folds.extend(crossfit_folds(ptr64(t), n, k, iteration_seed(UInt64(0), m)))
+    var coefs = List[Float32](length=3 * 3 * k * 2, fill=0.0)
+    for m in range(3):  # small-loop(the iterations' fitted words)
+        for f in range(k):  # small-loop(the folds)
+            coefs[(3 * (k * m + f) + 2) * 2 + 1] = Float32(4.0) if m == 0 else Float32(1.0)
+    for how in range(2):  # small-loop(the mean, the median)
+        var r = DrResult(n)
+        dr_post(ptr32(x), 1, ptr64(y), ptr64(t), n, folds, k, coefs, True, 1.0e-6, r, 0, 3, how == 1)
+        var want = 2.0 if how == 0 else 1.0
+        for i in range(n):  # small-loop(fixture rows)
+            require(r.mu1[i] == want and r.mu0[i] == 0.0 and r.e[i] == 0.5, "iterations: the nuisances of row " + String(i))
+            require(r.phi[i] == (want if i % 2 == 0 else -want), "iterations: pseudo-outcome " + String(i))
+    _ = len(x)
+    _ = len(t)
+    _ = len(y)
+    _ = len(coefs)
+
+
 def run_checks() raises:
     test_folds_balanced()
     test_aipw_exact_linear()
+    test_iterations_mean_and_median()

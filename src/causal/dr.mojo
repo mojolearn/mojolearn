@@ -33,6 +33,11 @@ which is the weighted least-squares intercept and its HC1 error (econml's StatsM
 ATT and its error are those above of w a and w T. Unit weights give the unweighted answers. An unweighted fit runs the
 statements it ran.
 
+THE ITERATIONS (lane w1061; econml's mc_iters and mc_agg). With mc_iters = M the cross-fitting is made M times, each on folds of
+its own seed (causal/folds.mojo `iteration_seed`), and every row's phi and ATT term, with its reported e, mu0 and mu1, are the
+mean or the median of the M (causal/bootstrap.mojo `iterations_word`); the estimates and the final model read those. The 3 k M
+nuisance fits are independent and are split over the host's cores together. One iteration is the fit without mc_iters.
+
 No module state.
 """
 from core.host_parallel import host_parallelize
@@ -46,6 +51,8 @@ from causal.bodies import (
     DRS_PHI, DRS_N1, DRS_A, DRS_SQ, DRS_SQ2, DRS_ATE,
     DRS_ATT, DRS_ATE_SE, DRS_ATT_SE, DRS_COUNT,
 )
+from causal.bootstrap import dr_iterations_row
+from core.step_words import StepUInt64s
 from causal.causal_words import LogitSpec, LinearSpec, REG_OLS
 from causal.nuisance import logit_fit, logit_proba, linear_fit, linear_predict, nuisance_fit_work
 from causal.propensity import clip_into
@@ -106,12 +113,14 @@ def _scatter(src: F64P, rows: List[Int], dst: F64P):
     host_parallelize(run, units)
 
 
-def _unit_fit(which: Int, f: Int, x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int], logit: LogitSpec,
+def _unit_fit(u: Int, k: Int, x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int], logit: LogitSpec,
               reg: LinearSpec, coef: F32P, weights: Int) raises:
-    """One cross-fitting unit's member fit: model `which` (0 propensity, 1 control outcome, 2 treated outcome) on
-    the rows outside fold f, with their `weights` (n float64 at this address; 0: none); its d + 1 words to coef."""
+    """One cross-fitting unit's member fit: unit u = 3 (k r + f) + which, model `which` (0 propensity, 1 control outcome, 2
+    treated outcome) on the rows outside fold f of iteration r (whose n folds begin at r n), with their `weights` (n float64 at
+    this address; 0: none); its d + 1 words to coef."""
+    var which = u % 3
     var arm = -1 if which == 0 else (0 if which == 1 else 1)
-    var train = rows_matching(folds, t, n, f, False, arm)
+    var train = rows_matching(folds, t, n, (u // 3) % k, False, arm, u // (3 * k) * n)
     var m = len(train)
     var wt = List[Float32]()
     if weights != 0:
@@ -134,13 +143,13 @@ def _unit_fit(which: Int, f: Int, x: F32P, d: Int, y: F64P, t: F64P, n: Int, fol
 
 
 def dr_nuisance_fits(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int], k: Int, logit: LogitSpec,
-                     reg: LinearSpec, weights: Int = 0) raises -> List[Float32]:
-    """The 3 k member fits of THE CROSS-FITTING (module docstring), unit u = 3 f + which, d + 1 words each;
-    `weights` the address of the rows' n float64 sample weights (0: none). The
+                     reg: LinearSpec, weights: Int = 0, iterations: Int = 1) raises -> List[Float32]:
+    """The 3 k member fits of THE CROSS-FITTING (module docstring) of each iteration, whose folds follow each other in
+    `folds`: `_unit_fit`'s units, d + 1 words each; `weights` the address of the rows' n float64 sample weights (0: none). The
     fits run where the members' route runs (the GPU image's solver on a device call). Independent units: the tasks
     of one host split when both members are MEMBER_GIL_FREE, else one after another on this thread (a member that
     is not safe on workers)."""
-    var units = 3 * k
+    var units = 3 * k * iterations
     var w = d + 1
     var coefs = List[Float32](length=units * w, fill=0.0)
     var cp = ptr32(coefs)
@@ -150,29 +159,29 @@ def dr_nuisance_fits(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int]
         var folds_view = folds.copy()
 
         def unit(u: Int) {imm x, imm d, imm y, imm t, imm n, imm folds_view, imm logit, imm reg, imm cp, imm w,
-                          imm fail, imm weights}:
+                          imm fail, imm weights, imm k}:
             try:
-                _unit_fit(u % 3, u // 3, x, d, y, t, n, folds_view, logit, reg, cp.unsafe_offset(u * w), weights)
+                _unit_fit(u, k, x, d, y, t, n, folds_view, logit, reg, cp.unsafe_offset(u * w), weights)
             except problem:
                 fail[unsafe_offset=u] = String(problem)
 
         # a fold's three fits on its training rows, all but a k-th of the n; the two outcome fits share them by arm
         var m = n - n // max(k, 1)
-        host_parallelize(unit, units, k * (nuisance_fit_work(logit.plan, m, d) + nuisance_fit_work(reg.plan, m, d)))
+        host_parallelize(unit, units, iterations * k * (nuisance_fit_work(logit.plan, m, d) + nuisance_fit_work(reg.plan, m, d)))
         for u in range(units):  # small-loop(one failure word per unit)
             if failures[u].byte_length() > 0:
                 raise Error(failures[u])
         _ = len(failures)
     else:
-        for u in range(units):  # driver-loop: over the 3 k member fits (a member not safe on host workers)
-            _unit_fit(u % 3, u // 3, x, d, y, t, n, folds, logit, reg, cp.unsafe_offset(u * w), weights)
+        for u in range(units):  # driver-loop: over the 3 k member fits of each iteration (a member not safe on host workers)
+            _unit_fit(u, k, x, d, y, t, n, folds, logit, reg, cp.unsafe_offset(u * w), weights)
     return coefs^
 
 
 def _unit_predict(which: Int, f: Int, x: F32P, d: Int, t: F64P, n: Int, folds: List[Int], intercept: Bool,
-                  coef: F32P, e: F64P, mu0: F64P, mu1: F64P):
-    """Unit (f, which)'s predictions of the rows of fold f, scattered to their rows."""
-    var test = rows_matching(folds, t, n, f, True, -1)
+                  coef: F32P, e: F64P, mu0: F64P, mu1: F64P, first: Int):
+    """Unit (f, which)'s predictions of the rows of fold f, scattered to their rows (the folds begin at `folds[first]`)."""
+    var test = rows_matching(folds, t, n, f, True, -1, first)
     var q = len(test)
     var xq = List[Float32](length=q * d, fill=0.0)
     gather_rows_f32(x, d, test, ptr32(xq))
@@ -190,29 +199,22 @@ def _unit_predict(which: Int, f: Int, x: F32P, d: Int, t: F64P, n: Int, folds: L
     _ = len(pred)
 
 
-def dr_post(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int], k: Int, coefs: List[Float32],
-            logit_intercept: Bool, min_propensity: Float64, mut r: DrResult, weights: Int = 0):
-    """THE ESTIMATE (module docstring) on the host column from the fitted words: the out-of-fold nuisances, the
-    clip, the pseudo-outcome, the ATE and ATT with their errors. Every row step is a body of causal/bodies.mojo,
-    which the device column (causal/device_dr.mojo `op_dr`) runs too. `weights`: SAMPLE WEIGHTS (module docstring),
-    the address of n float64 words summing to n, 0 none."""
-    var ep = ptr64(r.e)
-    var m0p = ptr64(r.mu0)
-    var m1p = ptr64(r.mu1)
+def _dr_columns(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int], k: Int, cp: F32P, logit_intercept: Bool,
+                min_propensity: Float64, ep: F64P, m0p: F64P, m1p: F64P, cols: F64P, first: Int):
+    """One iteration's columns from its 3 k fitted models at `cp` and its folds from `folds[first]` on: the out-of-fold
+    nuisances, the clip, and the pseudo-outcome, the ATT terms and T (three vectors of n words at `cols`)."""
     var w = d + 1
-    var cp = ptr32(coefs)
     var units = 3 * k
     var folds_view = folds.copy()
 
     def unit(u: Int) {imm x, imm d, imm t, imm n, imm folds_view, imm logit_intercept, imm cp, imm w, imm ep,
-                      imm m0p, imm m1p}:
-        _unit_predict(u % 3, u // 3, x, d, t, n, folds_view, logit_intercept, cp.unsafe_offset(u * w), ep, m0p, m1p)
+                      imm m0p, imm m1p, imm first}:
+        _unit_predict(u % 3, u // 3, x, d, t, n, folds_view, logit_intercept, cp.unsafe_offset(u * w), ep, m0p, m1p, first)
 
     # every unit tests the n rows' folds; the three models read each row once, copied and multiplied
     host_parallelize(unit, units, units * 4 * n + 3 * n * (10 * d + 32))
     clip_into(ep, n, min_propensity, 1.0 - min_propensity)
-    var cols = List[Float64](length=3 * n, fill=0.0)  # phi, the ATT terms, T
-    var cw = w64(Int(cols.unsafe_ptr()))
+    var cw = w64(Int(cols))
     var yw = w64(Int(y))
     var tw = w64(Int(t))
     var ew = w64(Int(ep))
@@ -226,6 +228,51 @@ def dr_post(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int], k: Int,
             dr_pseudo_row(i, yw, tw, ew, m0w, m1w, n, cw)
 
     host_parallelize(pseudo, tasks)
+
+
+def _dr_iterated(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int], k: Int, cp: F32P, logit_intercept: Bool,
+                 min_propensity: Float64, iterations: Int, median: Bool, mut r: DrResult, cols: F64P):
+    """THE ITERATIONS: each one's six vectors of n words (e, mu0, mu1, phi, the ATT terms, T), then every row's mean or median
+    of each into the fit's own (T is the same in all)."""
+    var table = List[Float64](length=iterations * 6 * n, fill=0.0)
+    var tp = ptr64(table)
+    for r_ in range(iterations):  # driver-loop: over the iterations (each one's rows split over the host's cores)
+        var at = tp.unsafe_offset(r_ * 6 * n)
+        _dr_columns(x, d, y, t, n, folds, k, cp.unsafe_offset(r_ * 3 * k * (d + 1)), logit_intercept, min_propensity, at,
+                    at.unsafe_offset(n), at.unsafe_offset(2 * n), at.unsafe_offset(3 * n), r_ * n)
+    var tw = StepUInt64s(w64(Int(tp)))
+    var e = StepUInt64s(w64(Int(ptr64(r.e))))
+    var m0 = StepUInt64s(w64(Int(ptr64(r.mu0))))
+    var m1 = StepUInt64s(w64(Int(ptr64(r.mu1))))
+    var cw = StepUInt64s(w64(Int(cols)))
+    var tasks = tasks_for(n, 40 * n * iterations)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def gather(unit: Int) {imm chunk, imm n, imm tw, imm e, imm m0, imm m1, imm cw, imm iterations, imm median}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+            dr_iterations_row(i, n, tw, iterations, median, e, m0, m1, cw)
+
+    host_parallelize(gather, tasks)
+    _ = len(table)
+
+
+def dr_post(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int], k: Int, coefs: List[Float32],
+            logit_intercept: Bool, min_propensity: Float64, mut r: DrResult, weights: Int = 0, iterations: Int = 1,
+            median: Bool = False):
+    """THE ESTIMATE (module docstring) on the host column from the fitted words: the out-of-fold nuisances, the
+    clip, the pseudo-outcome, the ATE and ATT with their errors. Every row step is a body of causal/bodies.mojo,
+    which the device column (causal/device_dr.mojo `op_dr`) runs too. `weights`: SAMPLE WEIGHTS (module docstring),
+    the address of n float64 words summing to n, 0 none. `iterations`, `median`: THE ITERATIONS."""
+    var cp = ptr32(coefs)
+    var cols = List[Float64](length=3 * n, fill=0.0)  # phi, the ATT terms, T
+    if iterations == 1:
+        _dr_columns(x, d, y, t, n, folds, k, cp, logit_intercept, min_propensity, ptr64(r.e), ptr64(r.mu0), ptr64(r.mu1),
+                    ptr64(cols), 0)
+    else:
+        _dr_iterated(x, d, y, t, n, folds, k, cp, logit_intercept, min_propensity, iterations, median, r, ptr64(cols))
+    var cw = w64(Int(cols.unsafe_ptr()))
+    var tasks = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, tasks)
     var st = List[Float64](length=DRS_COUNT, fill=0.0)
     var sw = w64(Int(st.unsafe_ptr()))
     var colp = ptr64(cols)

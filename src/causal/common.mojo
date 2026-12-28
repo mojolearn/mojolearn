@@ -27,6 +27,7 @@ from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from checks.numerics import identical_mul64, identical_exp64, identical_log64
+from core.step_words import StepWords  # a word by its place: the raw pointer is touched there alone
 from core.tails64 import normal_p, TAIL_TWO_SIDED
 from core.normal_dist_helpers_run import normal_inv_cdf64
 from causal.bodies import FOLD_CHUNK, w64, chunk_fold, totals_fold, offsets_fold, chunk_scan
@@ -214,6 +215,35 @@ def any_not_binary(p: F64P, n: Int) -> Bool:
         if flags[u] != 0:
             found = True
     return found
+
+
+def arm_codes(t: F64P, n: Int, categories: List[Float64], dst: F64P) -> Int:
+    """dst[i] = the place of t[i] among the `categories` (the first the control), split across the host cores; a row whose
+    value is none of them, or -1 when there is none."""
+    var units = tasks_for(n, n * len(categories))
+    var chunk = host_predict_chunk(n, units)
+    var strays = List[Int](length=units, fill=-1)
+    var sp = ptri(strays)
+    var given = StepWords[DType.float64](t)
+    var codes = StepWords[DType.float64](dst)
+
+    def scan(unit: Int) {imm chunk, imm n, imm categories, imm given, imm codes, imm sp}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+            var value = given.load(i)
+            var code = -1
+            for c in range(len(categories)):  # small-loop(the treatments)
+                if value == categories[c]:
+                    code = c
+            if code < 0:
+                sp[unsafe_offset=unit] = i
+                return
+            codes.store(i, Float64(code))
+
+    host_parallelize(scan, units)
+    for u in range(units):  # small-loop(one row per task)
+        if strays[u] >= 0:
+            return strays[u]
+    return -1
 
 
 def count_treated(t: F64P, n: Int) -> Int:

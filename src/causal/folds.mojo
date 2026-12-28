@@ -29,6 +29,16 @@ from causal.common import F64P, WP, f64_at, tasks_for, ptr64, ptri, fixed_prefix
 #: The causal family's kind bytes of `resample_key` (the resample module's kinds are 1 to 7).
 comptime CAUSAL_KIND_CROSSFIT: UInt64 = 0xCF01
 comptime CAUSAL_KIND_MATCH_ORDER: UInt64 = 0xCF02
+#: (0xCF03: causal/bootstrap.mojo) the seeds of the cross-fitting's iterations
+comptime CAUSAL_KIND_ITERATION: UInt64 = 0xCF04
+
+
+def iteration_seed(seed: UInt64, iteration: Int) -> UInt64:
+    """The seed of one cross-fitting iteration's folds (causal/dr.mojo THE ITERATIONS): the learner's own for the first, so
+    one iteration is the fit without mc_iters; then a pure function of (seed, iteration)."""
+    if iteration == 0:
+        return seed
+    return draw_permutation_key(resample_key(seed, CAUSAL_KIND_ITERATION), 0, iteration)
 
 
 def stream_order(seed: UInt64, kind: UInt64, n: Int) -> List[Int]:
@@ -154,10 +164,10 @@ def crossfit_group_folds(t: F64P, groups: F64P, n: Int, k: Int, seed: UInt64) ra
     return folds^
 
 
-def rows_matching(folds: List[Int], t: F64P, n: Int, fold: Int, inside: Bool, arm: Int) -> List[Int]:
+def rows_matching(folds: List[Int], t: F64P, n: Int, fold: Int, inside: Bool, arm: Int, first: Int = 0) -> List[Int]:
     """The rows (ascending) whose fold is `fold` (inside) or is not (not inside), of treatment `arm` (-1: either):
-    a count per task, the offsets in task order, then each task writes its own rows."""
-    var fp = ptri(folds)
+    a count per task, the offsets in task order, then each task writes its own rows. The n folds begin at `folds[first]`."""
+    var fp = ptri(folds).unsafe_offset(first)
     var units = tasks_for(n, n)
     var chunk = host_predict_chunk(n, units)
     var counts = List[Int](length=units, fill=0)

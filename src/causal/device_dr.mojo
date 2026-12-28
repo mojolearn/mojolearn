@@ -19,13 +19,13 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 # inlines the same call), so a split build launches it in the linear unit
 from glm.seam_qn_scores import seam_qn_scores_resident as qn_scores_resident
 from core.fold_x_device import fold_x_fill
-from core.d64_words import D64_ZERO, dsub, ddiv, dfrom_int, dfrom_f32
+from core.d64_words import D64_ZERO, dneg, dsub, ddiv, dfrom_int, dfrom_f32
 from causal.bodies import (
     WP64, WPF, WPI, clip_word, proba_word, dr_pseudo_row, dr_estimates, dr_spread_row, dr_spread_weighted_row,
     dr_weigh_row, dr_errors, DRS_PHI, DRS_N1,
     DRS_A, DRS_SQ, DRS_SQ2, DRS_COUNT, x_impute_row, x_blend_word,
 )
-from causal.bootstrap import boot_interval_row
+from causal.bootstrap import boot_interval_row, dr_iterations_row
 from causal.device_fold import cf_grid, CF_TPB, dev_sums
 from causal.device_words import down64 as _down
 from causal.request import WordReader
@@ -35,6 +35,10 @@ comptime EF_S = 0
 comptime EF_T = 1
 comptime EF_X = 2
 comptime EF_LINEAR = 3
+#: a nested final model's own float32 predictions (causal/final_model.mojo), given in the place of the coefficients, one a row
+#: of X (X itself is not sent: d is 0); EF_GIVEN_LESS answers them negated
+comptime EF_GIVEN = 4
+comptime EF_GIVEN_LESS = 5
 
 
 from core.launch_words import launch_tid as _tid
@@ -124,6 +128,14 @@ def k_dr_pseudo(y: WP64, t: WP64, e: WP64, m0: WP64, m1: WP64, n: Int32, cols: W
         dr_pseudo_row(i, y, t, e, m0, m1, Int(n), cols)
 
 
+def k_dr_iterations(table: WP64, n: Int32, count: Int32, median: Int32, e: WP64, m0: WP64, m1: WP64, cols: WP64):
+    """Row i's mean or median of each iteration's words (causal/dr.mojo THE ITERATIONS)."""
+    var i = _tid()
+    if i < Int(n):
+        dr_iterations_row(i, Int(n), StepUInt64s(table), Int(count), Int(median) != 0, StepUInt64s(e), StepUInt64s(m0),
+                          StepUInt64s(m1), StepUInt64s(cols))
+
+
 def k_dr_estimates(st: WP64, n: Int32):
     if _tid() == 0:
         dr_estimates(st, Int(n))
@@ -158,10 +170,20 @@ def k_zero(p: WP64, n: Int32):
         p[unsafe_offset=i] = D64_ZERO
 
 
+@always_inline
+def _dr_rows(ctx: DeviceContext, scores: WPF, folds: WPI, n: Int, par: WP64, y: WP64, t: WP64, e: WP64, m0: WP64, m1: WP64,
+             cols: WP64) raises:
+    """One iteration's two row launches: the out-of-fold nuisances, then the pseudo-outcome, the ATT terms and T. The caller
+    holds every buffer past its own wait."""
+    ctx.enqueue_function[k_dr_nuisance](scores, folds, Int32(n), par, e, m0, m1, grid_dim=cf_grid(n), block_dim=CF_TPB)
+    ctx.enqueue_function[k_dr_pseudo](y, t, e, m0, m1, Int32(n), cols, grid_dim=cf_grid(n), block_dim=CF_TPB)
+
+
 def op_dr(ctx: DeviceContext, mut r: WordReader) raises:
     """[x (n x d float32), d, y, t, n, folds (int64 n), k, coefs (3 k (d + 1) float32), logit intercept, clip lo,
     clip hi, out e, out mu0, out mu1, out phi (n float64 each), out stats (float64 DRS_COUNT words), the sample weights
-    summing to n (n float64; 0: none)]."""
+    summing to n (n float64; 0: none), the iterations M, 1 for their median (0: their mean)]. With M iterations (causal/dr.mojo
+    THE ITERATIONS) the folds are M n words and the coefficients M times the 3 k rows."""
     var x_addr = r.int()
     var d = r.int()
     var y_addr = r.int()
@@ -179,29 +201,39 @@ def op_dr(ctx: DeviceContext, mut r: WordReader) raises:
     var out_phi = r.int()
     var out_st = r.int()
     var w_addr = r.int()
+    var iterations = r.int()
+    var median = r.int()
     var weighted = w_addr != 0
     var lens = _lens(ctx, n)
     var x = _up32(ctx, x_addr, n * d)
     var y = _up(ctx, y_addr, n, 0)
     var t = _up(ctx, t_addr, n, 0)
-    var folds_u = _upi(ctx, f_addr, n)
+    var folds_u = _upi(ctx, f_addr, n * iterations)
     var par_host = List[UInt64](length=2, fill=lo)
     par_host[1] = hi
     var par = _up(ctx, Int(par_host.unsafe_ptr()), 2, 0)
     var scores = ctx.enqueue_create_buffer[DType.float32](3 * k * n)
-    for u in range(3 * k):  # driver-loop: over the 3 k fitted models (one device decision each)
-        _scores(ctx, x, c_addr + 4 * u * (d + 1), n, d, logit_intercept if u % 3 == 0 else True, scores, u * n)
     var e = ctx.enqueue_create_buffer[DType.uint64](n)
     var m0 = ctx.enqueue_create_buffer[DType.uint64](n)
     var m1 = ctx.enqueue_create_buffer[DType.uint64](n)
-    ctx.enqueue_function[k_dr_nuisance](
-        scores.unsafe_ptr(), folds_u.unsafe_ptr(), Int32(n), par.unsafe_ptr(), e.unsafe_ptr(),
-        m0.unsafe_ptr(), m1.unsafe_ptr(), grid_dim=cf_grid(n), block_dim=CF_TPB,
-    )
     var cols = ctx.enqueue_create_buffer[DType.uint64](3 * n)
     ctx.enqueue_function[k_zero](cols.unsafe_ptr(), Int32(3 * n), grid_dim=cf_grid(3 * n), block_dim=CF_TPB)
-    ctx.enqueue_function[k_dr_pseudo](y.unsafe_ptr(), t.unsafe_ptr(), e.unsafe_ptr(), m0.unsafe_ptr(), m1.unsafe_ptr(),
-                                      Int32(n), cols.unsafe_ptr(), grid_dim=cf_grid(n), block_dim=CF_TPB)
+    var several = iterations > 1
+    var table = ctx.enqueue_create_buffer[DType.uint64](iterations * 6 * n if several else 1)  # each iteration's six vectors
+    for m in range(iterations):  # driver-loop: over the iterations
+        for u in range(3 * k):  # driver-loop: over the 3 k fitted models (one device decision each)
+            _scores(ctx, x, c_addr + 4 * (3 * k * m + u) * (d + 1), n, d, logit_intercept if u % 3 == 0 else True, scores, u * n)
+        var own = _dp(folds_u).unsafe_offset(m * n)
+        if several:
+            var at = _dp(table).unsafe_offset(m * 6 * n)
+            ctx.enqueue_function[k_zero](at.unsafe_offset(3 * n), Int32(3 * n), grid_dim=cf_grid(3 * n), block_dim=CF_TPB)
+            _dr_rows(ctx, _dp(scores), own, n, _dp(par), _dp(y), _dp(t), at, at.unsafe_offset(n), at.unsafe_offset(2 * n),
+                     at.unsafe_offset(3 * n))
+        else:
+            _dr_rows(ctx, _dp(scores), own, n, _dp(par), _dp(y), _dp(t), _dp(e), _dp(m0), _dp(m1), _dp(cols))
+    if several:
+        ctx.enqueue_function[k_dr_iterations](_dp(table), Int32(n), Int32(iterations), Int32(median), _dp(e), _dp(m0), _dp(m1),
+                                              _dp(cols), grid_dim=cf_grid(n), block_dim=CF_TPB)
     var st = ctx.enqueue_create_buffer[DType.uint64](DRS_COUNT)
     ctx.enqueue_function[k_zero](st.unsafe_ptr(), Int32(DRS_COUNT), grid_dim=1, block_dim=CF_TPB)
     # SAMPLE WEIGHTS: the three columns times the weights, in a table of their own (phi itself is an answer); an
@@ -245,6 +277,7 @@ def op_dr(ctx: DeviceContext, mut r: WordReader) raises:
     _ = folds_u^
     _ = par^
     _ = scores^
+    _ = table^
     _ = e^
     _ = m0^
     _ = m1^
@@ -315,6 +348,8 @@ def k_effect(kind: Int32, scores: WPF, n: Int32, s_word: WP64, dst: WP64):
         dst[unsafe_offset=i] = dsub(dfrom_f32(scores[unsafe_offset=i]), dfrom_f32(scores[unsafe_offset=nn + i]))
     elif kd == EF_X:
         dst[unsafe_offset=i] = x_blend_word(proba_word(scores[unsafe_offset=2 * nn + i]), dfrom_f32(scores[unsafe_offset=i]), dfrom_f32(scores[unsafe_offset=nn + i]))
+    elif kd == EF_GIVEN_LESS:
+        dst[unsafe_offset=i] = dneg(dfrom_f32(scores[unsafe_offset=i]))
     else:
         dst[unsafe_offset=i] = dfrom_f32(scores[unsafe_offset=i])
 
@@ -346,6 +381,10 @@ def _effect_into(ctx: DeviceContext, kind: Int, mut x: DeviceBuffer[DType.float3
         _scores(ctx, x, c_addr + 4 * 2 * w, n, d, True, scores, 0)  # tau0 (row 2)
         _scores(ctx, x, c_addr + 4 * 3 * w, n, d, True, scores, n)  # tau1 (row 3)
         _scores(ctx, x, c_addr + 4 * 4 * w, n, d, True, scores, 2 * n)  # g (row 4)
+    elif kind >= EF_GIVEN:
+        var view = scores.create_sub_buffer[DType.float32](0, n)
+        ctx.enqueue_copy(dst_buf=view, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=c_addr))
+        _ = view^
     else:
         _scores(ctx, x, c_addr, n, d, True, scores, 0)
     var s_word = _up(ctx, Int(s_host.unsafe_ptr()), 1, 0)
@@ -431,11 +470,12 @@ def op_boot(ctx: DeviceContext, mut r: WordReader) raises:
     var at = 0
     while at < n:  # driver-loop: over the blocks of rows
         var m = min(most, n - at)
-        var rows = x.create_sub_buffer[DType.float32](at * d, m * d)
+        var rows = x.create_sub_buffer[DType.float32](at * d, max(m * d, 1))
+        var from_row = c_addr + (4 * at if kind >= EF_GIVEN else 0)  # (given predictions: `words` is n)
         var held = List[DeviceBuffer[DType.uint64]](capacity=count + 1)
-        held.append(_effect_into(ctx, kind, rows, d, m, c_addr, scores, _dp(estimate)))
+        held.append(_effect_into(ctx, kind, rows, d, m, from_row, scores, _dp(estimate)))
         for b in range(count):  # driver-loop: over the replicates' fitted models
-            held.append(_effect_into(ctx, kind, rows, d, m, c_addr + 4 * (b + 1) * words, scores,
+            held.append(_effect_into(ctx, kind, rows, d, m, from_row + 4 * (b + 1) * words, scores,
                                      _dp(reps).unsafe_offset(b * m)))
         ctx.enqueue_function[k_boot](_dp(reps), Int32(m), Int32(count), _dp(estimate), Int32(boot), Int32(low), Int32(high),
                                      _dp(given), _dp(lower), _dp(upper), grid_dim=cf_grid(m), block_dim=CF_TPB)

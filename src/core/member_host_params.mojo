@@ -624,7 +624,8 @@ def _nested_clones(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
                 # W4 text put the fix in the verify's makes, which already make by name. One compare per copy
                 ref src_e = schema_estimator_ref(src[].record.index)[]
                 var made = (member_host_meta_new_named(src[].record.index, src_e, src[].record.keys, src[].record.values)
-                            if src_e.family == MEMBER_FAMILY_CAUSAL
+                            if src_e.family == MEMBER_FAMILY_CAUSAL or src_e.family == MEMBER_FAMILY_ENSEMBLE
+                            # (lane w1061: a meta-estimator given as a DRLearner's final model or featurizer, likewise)
                             else member_host_new_named(src[].record.index, src[].record.keys, src[].record.values))
                 var record = MemberSchemaRecord()
                 swap(record, made.record)
