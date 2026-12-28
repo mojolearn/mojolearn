@@ -358,7 +358,7 @@
    "expect_source": "scikit-learn 1.9.1 multiclass.py: a pair is fitted on X[rows][:, rows] (`_safe_split`) and asked X[:, rows]. The machines part neighbouring points halfway: -2 between 5 and 7, 0 between 5 and 9, 2 between 7 and 9. -3 has the votes of both pairs of 5, 1 those of 7 (and one of 9), 3 those of 9. Fault arm w983-pair-reads-every-column (a pair is fitted on X[rows]): not square: REFUSED: WRONG.",
    "estimator": "OneVsOneClassifier",
    "make": [{"estimator": "SVC", "construct": {"kernel": "precomputed", "C": 1.0}}],
-   "refs": {"estimator": 0}, "construct": {}, "fit": false,
+   "refs": {"estimator": 0}, "construct": {}, "fit": false, "roundtrip": true,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 6], "data": [16.0, 0.0, -16.0, 16.0, 0.0, -16.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -16.0, 0.0, 16.0, -16.0, 0.0, 16.0, 16.0, 0.0, -16.0, 16.0, 0.0, -16.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -16.0, 0.0, 16.0, -16.0, 0.0, 16.0]}, {"key": "y", "dtype": "I64", "shape": [6], "data": [5, 7, 9, 5, 7, 9]}]},
              {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 6], "data": [12.0, 0.0, -12.0, 12.0, 0.0, -12.0, -4.0, 0.0, 4.0, -4.0, 0.0, 4.0, -12.0, 0.0, 12.0, -12.0, 0.0, 12.0]}]}]},
 
