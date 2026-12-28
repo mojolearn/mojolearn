@@ -12949,12 +12949,10 @@ def _fit_numbered(slot: _SlotPtr, call: _CallPtr) raises:
     the codes how many each has. One encode, once per fit."""
     _expand(slot, 1)
     if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].param_count > 1:
-        var given = _F64P(unsafe_from_address=call[].params)
-        if given[unsafe_offset=0] == META_NUMBERED_WORDS:
-            var words = List[Float64](capacity=call[].param_count - 1)
-            for i in range(1, call[].param_count):  # small-loop(the classifier's NEW words)
-                words.append(given[unsafe_offset=i])
-            slot[].plans[0].params = words^
+        var given = member_label_words_read(MemberMatrix(call[].params, call[].param_count, 1, MEMBER_F64))
+        if given[0] == META_NUMBERED_WORDS:
+            _ = given.pop(0)
+            slot[].plans[0].params = given^  # (the classifier's NEW words)
     var codes = List[Int32]()
     var counts = List[Int]()
     var labels = meta_plan_frozen_answers(slot[].plans[0])
