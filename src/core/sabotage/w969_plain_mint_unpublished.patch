@@ -1,0 +1,12 @@
+diff --git a/core/member_state_mint.mojo b/core/member_state_mint.mojo
+--- a/core/member_state_mint.mojo
++++ b/core/member_state_mint.mojo
+@@ -108,7 +108,7 @@ def member_state_mint_from(var made: MemberNamed, walk: Optional[EntryRef]) rais
+             if walk:
+                 member_late_publish(META_WALK_COPY_LATE_KEY, walk.value().call)
+             else:
+-                seam_meta_walk_publish()
++                pass  # SABOTAGE faults-w969-plain-mint-unpublished: the walk of a state that holds states stays unpublished
+         handle = member_state_mint(made.plan.copy(), made.state, record^)
+     except error:
+         member_state_unmade(made.plan, made.state)

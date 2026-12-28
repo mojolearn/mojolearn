@@ -2812,6 +2812,9 @@ checks/native_tests/meta_rest_check.mojo	core/sabotage/w904a_refused_mint_kept.p
 # faults-w904a-voter-refusal-unasked: xtrees/trees_meta_vote_run.mojo vote_member_raise does not ask the refused member for
 # its words (both columns). test_a_voters_refusal_is_its_own_words FAILS; member case w904a_a_voters_refusal_is_its_own_words too
 checks/native_tests/meta_rest_check.mojo	xtrees/sabotage/w904a_voter_refusal_unasked.patch
+# faults-w969-plain-mint-unpublished: core/member_state_mint.mojo, a mint given no walk publishes none for a state that holds
+# states (both columns). test_a_plain_mint_of_a_state_that_holds_states_publishes_the_walk FAILS, and case 14
+checks/native_tests/meta_rest_check.mojo	core/sabotage/w969_plain_mint_unpublished.patch
 # ---- lane w927a (2026-12-25): a session's own lent X, a layer's kept call, a fitted estimator without a saved form. C smoke: none
 # faults-w927a-unmarked-record-taken: core/dlpack_in.mojo dlpack_lower_one passes any device record on as the session's own
 # (both columns). session_own_lend_check test_the_mark_decides_not_the_address FAILS
