@@ -4424,7 +4424,12 @@ def resolve_aliases(estimators):
 
 def parse_json(path):
     """One schema file, or None with a problem naming the file: invalid JSON (line and column), or a key given twice
-    in one object (json.loads would keep the last silently: rule zero refuses it, lane AUDIT-GEN)."""
+    in one object (json.loads would keep the last silently: rule zero refuses it, lane AUDIT-GEN).
+    A key starting with "_" is refused too, but for two forms that are data, never a schema key: a flattened state_dict
+    key ("_last_lr.0", torch's own name: it holds a "."), and (lane w1031) a key of the "dict" of a CALL's dict value
+    {"key", "kind": "dict", "dict": {"_step_count": 7}} (torch's state of a schedule): the value stands in the "values"
+    of an object that names what it calls ("method", "function" or "make")."""
+    underscored = []  # [(the object, its key)]: refused at the end unless a call's dict value holds the object
 
     def no_duplicates(pairs):
         out = {}
@@ -4432,17 +4437,22 @@ def parse_json(path):
             if key in out:
                 problem(path.name, "the key %r appears twice in one object (rule zero)" % key)
             if key.startswith("_") and "." not in key:
-                # keys starting with "_" are the generator's own (`_keys` skips them on every later check); a
-                # flattened state_dict key of a verify test's data ("_last_lr.0", torch's own name) holds a "."
-                # and is data, never a schema key
-                problem(path.name, "the key %r starts with '_', which only the generator writes (rule zero)" % key)
+                underscored.append((out, key))
             out[key] = value
+        if underscored and isinstance(out.get("values"), list) and not {"method", "function", "make"}.isdisjoint(out):
+            # (an object is made after the objects inside it, so the call sees its values' keys here)
+            data = [v["dict"] for v in out["values"] if isinstance(v, dict) and v.get("kind") == "dict" and "dict" in v]
+            underscored[:] = [(held, key) for held, key in underscored if not any(held is d for d in data)]
         return out
     try:
         return json.loads(path.read_text(), object_pairs_hook=no_duplicates)
     except json.JSONDecodeError as err:
         problem(path.name, "is not valid JSON: line %d column %d: %s" % (err.lineno, err.colno, err.msg))
         return None
+    finally:
+        for _held, key in underscored:
+            # keys starting with "_" are the generator's own (`_keys` skips them on every later check)
+            problem(path.name, "the key %r starts with '_', which only the generator writes (rule zero)" % key)
 
 
 # ---- pass 3: THE CONSTANTS (C_LIBRARY_PASS3_SPEC.md 5.5, Q14): core/schema/constants/*.json, manifest data only
