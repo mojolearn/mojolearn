@@ -518,7 +518,9 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
             # this step's kind makes one (core/member_abi.mojo MEMBER_FIT_OUTPUT_SLOT): `cur` is then the carrier's slot
             # (`slots`, freed when the fit returns) and `held` stays empty. Three tests, for a step that holds its own
             # output alone; before: the output came home as a result and the next step's fit and transform uploaded it
-            if device and at.fit_slot and (at.mask & MEMBER_FIT_OUTPUT_SLOT) != 0:
+            # (not for a table with columns of texts, which a composition reads on the host: `texts`, known when this
+            # compiles)
+            if not texts and device and at.fit_slot and (at.mask & MEMBER_FIT_OUTPUT_SLOT) != 0:
                 cur = member_fit_slotted(plan, fit, slots)
             else:
                 held.append(member_fit_answered(plan, fit))
