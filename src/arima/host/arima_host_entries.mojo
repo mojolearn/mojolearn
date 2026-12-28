@@ -16,12 +16,10 @@ from arima.exog_layout import exog_filter_layout
 from core.hostptr import read_f32
 from arima.impl.arima_ic import arima_ic_bits
 from arima.impl.css_body import ARIMA_METHOD_MLE, arima_method_check
-from arima.trend import trend_host_regressors, trend_host_report, trend_plan
+from arima.trend import trend_host_regressors, trend_host_report, trend_plan, trend_plan_words
 from core.arima_trend_word import arima_trend_check, arima_trend_count, arima_trend_intercept
 from arima.host.arima_oracle import (
     ArimaHostOrder,
-    _pack,
-    _unpack,
     arima_host_fit,
     arima_host_forecast,
     arima_host_predict,
@@ -54,7 +52,8 @@ def _regressors(
     var plan = trend_plan(trend, order.d, order.D, order.s, last, last, False)
     var n_exog = order.n_exog - len(plan.powers)
     var given = exog_filter_layout(address, batch_size, n_rows, n_exog, name)
-    return trend_host_regressors(plan, given, batch_size, n_rows, n_exog, first)
+    trend_plan_words(plan, given)
+    return trend_host_regressors(given, len(plan.powers), batch_size, n_rows, n_exog, first)
 
 
 def _forecast_into(
@@ -168,14 +167,16 @@ def arima_host_fit_into(
     var y = read_f32(y_address, batch_size * n_obs)
     var exog = exog_filter_layout(exog_address, batch_size, n_obs, n_exog, "exog")
     var plan = trend_plan(k, d, D, s, n_obs, n_obs, True)
-    if len(plan.powers) > 0:
-        exog = trend_host_regressors(plan, exog, batch_size, n_obs, n_exog, 1)
+    var terms = len(plan.powers)
+    var given = List[Float32]()  # with a trend: the caller's regressors and the trend's words, `exog` the filter's columns
+    if terms > 0:
+        trend_plan_words(plan, exog)
+        given = trend_host_regressors(exog, terms, batch_size, n_obs, n_exog, 1)
+        swap(exog, given)
     var r = arima_host_fit(y, exog, batch_size, n_obs, order, max_iterations, method)
-    if len(plan.powers) > 0:
-        # the fitted terms in the caller's units (arima/trend.mojo), after the likelihood read them in the fit's
-        var told = _unpack(r.t_x, order, batch_size)
-        trend_host_report(plan, batch_size, order.n_exog, told.mu, told.beta, told.ar, told.sar, p, P)
-        r.t_x = _pack(told, order, batch_size)
+    if terms > 0:
+        # the fitted terms in the caller's units (arima/trend.mojo), in place, after the likelihood read the fit's
+        trend_host_report(r.t_x, given, terms, batch_size, n_obs, order.k, order.n_exog, p, q, P)
     if (
         len(r.t_x) != N * batch_size
         or len(r.x) != N * batch_size

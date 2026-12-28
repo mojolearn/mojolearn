@@ -1,8 +1,8 @@
 diff --git a/core/arima_trend_word.mojo b/core/arima_trend_word.mojo
 --- a/core/arima_trend_word.mojo
 +++ b/core/arima_trend_word.mojo
-@@ -34,3 +34,3 @@
-             + ", which leaves the range of float32; use a lower power, or pass the term scaled as exog")
--    if trend <= 1 or d + seasonal_d == 0:
+@@ -42,3 +42,3 @@
+     ('c', the power 0) included, is at least d + D."""
+-    if trend == 0 or d + seasonal_d == 0:
 +    if trend >= 0:  # SABOTAGE w1066-arima-trend-eliminated-unrefused
          return

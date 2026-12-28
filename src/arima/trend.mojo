@@ -7,16 +7,18 @@
 
 (statsmodels 0.15.0 tsa/arima/model.py, its notes: every trend term is a regressor; past the sample t goes on, n + 1,
 n + 2, ..). A regressor is differenced with y, so with d + D > 0 the term t is a drift, and a power below d + D
-vanishes: core/arima_trend_word.mojo, which defines the word a trend is, refuses it in statsmodels' words.
+vanishes: core/arima_trend_word.mojo, which defines the word a trend is, refuses it in statsmodels' words. The
+coefficients and the ARMA terms maximize one likelihood together, the method's (statsmodels' 'statespace').
 
 THE COLUMNS ARE A CLOSED FORM OF THE TIME INDEX, `trend_cell`, computed where the regressors of a fit or a forecast
-lie: a launch a term on the device (arima/impl/trend_device.mojo), the host's workers here. No column is uploaded and
-no host loop goes over time for a device.
+lie: one launch for all of them on the device (arima/impl/trend_device.mojo), the host's workers here. No column is
+uploaded and no host loop goes over time for a device. What a column is made of, three words a term, travels behind
+the caller's regressors (`trend_plan_words`): one list, one upload, the same words on every column.
 
 THE FIT'S COORDINATES (`trend_plan`, fitting True). t^j beside an AR coefficient below 1 is a badly scaled search, so
 the fit's column j is t^j times a power of two that brings the differenced column to at most about 1 (exact in
 float32: the model is the same one), less about its mean when the model has an intercept (the starting regression has
-no constant column: with centred columns its slopes are the ones of the regression that has). `trend_report_term`
+no constant column: with centred columns its slopes are the ones of the regression that has). `trend_report_series`
 turns the fitted mu and coefficients back into the ones of t^j itself, so params_, mu_ and beta_ are in the caller's
 units and a prediction reads plain powers of t. x_ and x0_ stay in the optimizer's coordinates, as they are for the AR
 terms.
@@ -92,6 +94,23 @@ def trend_plan(trend: Int, d: Int, seasonal_d: Int, s: Int, n_obs: Int, last: In
     return plan^
 
 
+def trend_plan_words(plan: TrendPlan, mut given: List[Float32]):
+    """The plan behind the caller's regressors (`exog_filter_layout`'s list, from word `trend_held` on): the powers, the
+    scales, the centres, a word a term each. At most 72 words, once per list; none for a model without a trend."""
+    for j in range(len(plan.powers)):  # small-loop(the trend's terms)
+        given.append(Float32(plan.powers[j]))
+    for j in range(len(plan.powers)):  # small-loop(the trend's terms)
+        given.append(plan.scales[j])
+    for j in range(len(plan.powers)):  # small-loop(the trend's terms)
+        given.append(plan.centres[j])
+
+
+@always_inline
+def trend_held(batch_size: Int, n_rows: Int, n_exog: Int) -> Int:
+    """Where the plan's words begin: after the caller's regressors, or after the one word their empty list holds."""
+    return max(1, batch_size * n_rows * n_exog)
+
+
 @always_inline
 def trend_cell(t: Int, power: Int, scale: Float32, centre: Float32) -> Float32:
     """The column of t^power at time t (1 the first observation)."""
@@ -103,52 +122,58 @@ def trend_cell(t: Int, power: Int, scale: Float32, centre: Float32) -> Float32:
 
 
 @always_inline
-def trend_report_term(
-    bid: Int, column: Int, columns: Int, mu: TrendWords, beta: TrendWords, ar: TrendWords, sar: TrendWords,
-    p: Int, seasonal_p: Int, scale: Float32, centre: Float32,
+def trend_report_series(
+    packed: TrendWords, at: Int, given: TrendWords, held: Int, terms: Int, k: Int, n_exog: Int, p: Int, q: Int,
+    seasonal_p: Int,
 ):
-    """One term of series `bid` from the fit's coordinates into the ones of t^j (module note): the level loses the
-    coefficient times the centre, so mu loses that times 1 less the AR sums; the coefficient takes the scale. A term
-    without a centre leaves mu alone (a model without an intercept holds none)."""
-    var at = bid * columns + column
-    var b = ftz(beta.load(at))
-    beta.store(at, ftz(b * scale))
-    if centre != Float32(0.0):
-        var plain = Float32(1.0)
-        for i in range(p):
-            plain = ftz(plain - ftz(ar.load(bid * p + i)))
-        var seasonal = Float32(1.0)
-        for i in range(seasonal_p):
-            seasonal = ftz(seasonal - ftz(sar.load(bid * seasonal_p + i)))
-        mu.store(bid, ftz(identical_mul_add(-ftz(b * centre), ftz(plain * seasonal), ftz(mu.load(bid)))))
+    """One series' packed parameters ([mu, beta, ar, ma, sar, sma, sigma2] from word `at`; n_exog the trend's terms and
+    the caller's) from the fit's coordinates into the ones of t^j (module note): a coefficient takes its scale, and the
+    level loses the coefficient times the centre, so mu loses that times 1 less the AR sums, the terms in ascending
+    powers. A term without a centre leaves mu alone (a model without an intercept holds none)."""
+    var beta = at + k
+    var ar = beta + n_exog
+    var sar = ar + p + q
+    var plain = Float32(1.0)
+    for i in range(p):
+        plain = ftz(plain - ftz(packed.load(ar + i)))
+    var seasonal = Float32(1.0)
+    for i in range(seasonal_p):
+        seasonal = ftz(seasonal - ftz(packed.load(sar + i)))
+    var level = ftz(plain * seasonal)
+    for j in range(terms):
+        var centre = given.load(held + 2 * terms + j)
+        var b = ftz(packed.load(beta + j))
+        packed.store(beta + j, ftz(b * given.load(held + terms + j)))
+        if centre != Float32(0.0):
+            packed.store(at, ftz(identical_mul_add(-ftz(b * centre), level, ftz(packed.load(at)))))
 
 
 def trend_host_regressors(
-    plan: TrendPlan, given: List[Float32], batch_size: Int, n_rows: Int, n_exog: Int, first: Int,
+    given: List[Float32], terms: Int, batch_size: Int, n_rows: Int, n_exog: Int, first: Int,
 ) raises -> List[Float32]:
     """The host column's regressors, `[(b * columns + i) * n_rows + t]`: the trend's columns from time `first` on, then
-    the caller's (`given`, the same layout over its n_exog). Every column of every series is an independent unit, split
-    over the host's workers."""
-    var terms = len(plan.powers)
+    the caller's (`given`, the same layout over its n_exog, the plan's words behind it). Every column of every series is
+    an independent unit, split over the host's workers."""
     var columns = terms + n_exog
     var units = batch_size * columns
     var made = List[Float32](length=max(1, units * n_rows), fill=Float32(0.0))
     if n_rows == 0:
         return made^
+    var held = trend_held(batch_size, n_rows, n_exog)
     var dst = TrendWords(host_list_ptr(made))
     var src = TrendWords(host_list_ptr(given))
     var tasks = host_predict_task_count_work(units, units * n_rows)
     var chunk = host_predict_chunk(units, tasks)
 
-    def one(task: Int) {imm plan, imm dst, imm src, imm chunk, imm units, imm columns, imm terms, imm n_rows, imm n_exog,
-                        imm first}:
+    def one(task: Int) {imm dst, imm src, imm chunk, imm units, imm columns, imm terms, imm n_rows, imm n_exog, imm first,
+                        imm held}:
         for unit in range(task * chunk, min((task + 1) * chunk, units)):
             var b = unit // columns
             var i = unit - b * columns
             if i < terms:
-                var power = plan.powers[i]
-                var scale = plan.scales[i]
-                var centre = plan.centres[i]
+                var power = Int(src.load(held + i))
+                var scale = src.load(held + terms + i)
+                var centre = src.load(held + 2 * terms + i)
                 for t in range(n_rows):
                     dst.store(unit * n_rows + t, trend_cell(first + t, power, scale, centre))
             else:
@@ -162,24 +187,21 @@ def trend_host_regressors(
 
 
 def trend_host_report(
-    plan: TrendPlan, batch_size: Int, columns: Int, mut mu: List[Float32], mut beta: List[Float32], ar: List[Float32],
-    sar: List[Float32], p: Int, seasonal_p: Int,
+    mut packed: List[Float32], given: List[Float32], terms: Int, batch_size: Int, n_obs: Int, k: Int, n_exog: Int,
+    p: Int, q: Int, seasonal_p: Int,
 ) raises:
-    """`trend_report_term` for every series, its terms in the device's order; the series over the host's workers."""
-    var mu_at = TrendWords(host_list_ptr(mu))
-    var beta_at = TrendWords(host_list_ptr(beta))
-    var ar_at = TrendWords(host_list_ptr(ar))
-    var sar_at = TrendWords(host_list_ptr(sar))
-    var terms = len(plan.powers)
-    var tasks = host_predict_task_count_work(batch_size, batch_size * terms * (p + seasonal_p + 4))
+    """`trend_report_series` for every series, in place; the series over the host's workers."""
+    var width = len(packed) // batch_size
+    var held = trend_held(batch_size, n_obs, n_exog - terms)
+    var dst = TrendWords(host_list_ptr(packed))
+    var src = TrendWords(host_list_ptr(given))
+    var tasks = host_predict_task_count_work(batch_size, batch_size * (4 * terms + p + seasonal_p))
     var chunk = host_predict_chunk(batch_size, tasks)
 
-    def one(task: Int) {imm plan, imm mu_at, imm beta_at, imm ar_at, imm sar_at, imm chunk, imm batch_size, imm columns,
-                        imm terms, imm p, imm seasonal_p}:
+    def one(task: Int) {imm dst, imm src, imm chunk, imm batch_size, imm width, imm held, imm terms, imm k, imm n_exog,
+                        imm p, imm q, imm seasonal_p}:
         for bid in range(task * chunk, min((task + 1) * chunk, batch_size)):
-            for j in range(terms):
-                trend_report_term(bid, j, columns, mu_at, beta_at, ar_at, sar_at, p, seasonal_p, plan.scales[j],
-                                  plan.centres[j])
+            trend_report_series(dst, bid * width, src, held, terms, k, n_exog, p, q, seasonal_p)
 
     host_parallelize(one, tasks)
-    _ = len(ar) + len(sar)  # read through their addresses by the tasks above
+    _ = len(packed) + len(given)  # read and written through their addresses by the tasks above
