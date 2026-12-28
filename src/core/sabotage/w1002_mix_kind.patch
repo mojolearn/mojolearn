@@ -1,0 +1,10 @@
+diff --git a/core/contin_laws_integral.mojo b/core/contin_laws_integral.mojo
+--- a/core/contin_laws_integral.mojo
++++ b/core/contin_laws_integral.mojo
+@@ -420,5 +420,5 @@ def line_log_integral_one[TERM: Int](start: D64, p1: D64, p2: D64, p3: D64, p4:
+     var rate = D64_ZERO
+     while True:  # small-loop(the readings of one scalar's integral)
+-        var value = _line_term[TERM](at, p1, p2, p3, p4, p5, kind)
++        var value = _line_term[TERM](at, p1, p2, p3, p4, p5, LT_MIX_PEAK)  # SABOTAGE w1002-mix-kind: the Apple form's integrand
+         if phase == 0:
+             if disnan(value):

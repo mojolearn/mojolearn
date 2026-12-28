@@ -130,3 +130,15 @@ checks/native_tests/law_round_trips.mojo	core/sabotage/w982a_mixture_power.patch
 checks/native_tests/law_round_trips.mojo	core/sabotage/w982a_lower_fraction.patch
 # w982a-normal-lacks: core/special_d64.mojo sd_ndtr_lacks answers 0: the normal tail past 33 up to 9e-14 off
 checks/native_tests/law_round_trips.mojo	core/sabotage/w982a_normal_lacks.patch
+# w1002-nct-far-lacks: core/contin_d64.mojo _nct_far_rule's level in one word: up to 5.7e-14 of each far nct tail (test_nct_tails_by_hand)
+checks/native_tests/law_round_trips.mojo	core/sabotage/w1002_nct_far_lacks.patch
+# w1002-nct-jump: _nct_jump_is_seen sees no step of Phi inside the density: some 0.017 too much of 0.79 at nc = 80
+checks/native_tests/law_round_trips.mojo	core/sabotage/w1002_nct_jump.patch
+# w1002-nct-side: _nct_z gives the lower tail the upper one's argument
+checks/native_tests/law_round_trips.mojo	core/sabotage/w1002_nct_side.patch
+# w1002-mix-kind: core/contin_laws_integral.mojo line_log_integral_one's integrand LT_MIX_ANY reads one kind for all four
+checks/native_tests/one_site_forms.mojo	core/sabotage/w1002_mix_kind.patch
+# w1002-stable-ask-density: stable_ask's density, in the form of an Apple kernel, reads a tail's integrand
+checks/native_tests/one_site_forms.mojo	core/sabotage/w1002_stable_ask_density.patch
+# w1002-minus-zero: x_prep/stats_censored.mojo _one_site_term answers -0 for a logarithm of 1 where the other columns answer +0
+checks/native_tests/one_site_forms.mojo	x_prep/sabotage/w1002_minus_zero.patch

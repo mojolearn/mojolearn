@@ -1,0 +1,10 @@
+diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
+--- a/core/contin_d64.mojo
++++ b/core/contin_d64.mojo
+@@ -1704,5 +1704,5 @@ def _nct_jump_is_seen(t: D64, a: D64, nc: D64, lower: Bool) -> Bool:
+     if dgt(gap, D64_ZERO) == lower:
+         return True
+-    return not dgt(dmul(a, dmul(gap, gap)), _JUMP_LOST)
++    return False  # SABOTAGE w1002-nct-jump: a step of Phi inside the density keeps the peak's own step, both columns
+
+
