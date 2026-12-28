@@ -43,7 +43,7 @@ False and its caller keeps the meta door's own path), and what the C admission d
      :1128) comes through mojolearn_estimator_folds after the construction -> SERVED by the fit-time admission
      (`meta_vote_renew` -> core/ensemble_member.mojo `meta_state_folds`);
   5. a CalibratedClassifierCV over LabelPropagation / LabelSpreading whose fit labels hold -1 (`_admit_cal_base`
-     :373, the marker word read over the fit's labels) -> SERVED (lane p3-e0b) by the fit-time admission;
+     :373) -> SERVED by the fit-time admission, over a SelfTrainingClassifier too (`meta_calibrated_semi`);
   6. a MultiOutputRegressor over a plain Ridge on a build with the one-program ridge (`_admit_multi` :6737-6753 and
      the public fit's `_ridge_multi_entry`, bindings/trees_public_meta_door.mojo:3035) -> refused in words on such a
      library (`_RIDGE_ROUTE_PENDING`); every other base takes the units route, as the Python public fit's
@@ -77,7 +77,7 @@ by nature: the nested estimators of one META are a handful and each step is a me
 from core.member_abi import (
     MemberPlan, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION, MEMBER_CAN_CLASSIFIER,
 )
-from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_XNEIGHBORS
+from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, member_route_device_refusal
 from core.member_route_resolve import member_route, member_route_words
 from core.member_schema import schema_given, SchemaGiven, schema_words_staged_on, SchemaPacked, schema_cond_holds
@@ -109,12 +109,14 @@ from ensemble.ensemble_member import (
     META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_OVR, META_CALIBRATED,
     META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_PARAM_COUNT, META_CAL_BINARY_MARKER_WORDS, meta_plan_refuse,
     META_MULTI_HOST_DECODE,
-    meta_plan_split, meta_state_folds, meta_state_split, meta_state_base_word, meta_plan_refused_first,
+    meta_plan_split, meta_state_folds, meta_state_split,
     meta_state_nested_cw,  # nested-meta AUDIT H
     meta_state_label_one,  # lane w708c
+    meta_plan_semi, meta_plan_search_kept, meta_state_base_plan, meta_state_class_places, meta_state_calibrates_whole,
+    SEMI_NONE, SEMI_ENDS, SEMI_BINARY, SEMI_CALIBRATED,  # lane w973 (`meta_calibrated_semi`)
 )
+from core.meta_words import meta_unlabelled_kept, meta_semi_binary_refusal
 from core.member_label_one import member_label_one_word, member_labels_one
-from cluster.xneighbors_kinds import XNEIGHBORS_KIND_LABEL_PROPAGATION, XNEIGHBORS_KIND_LABEL_SPREADING, LP_MARKER_WORD  # untangle-series-stats: the words' leaf
 from core.member_abi import MemberMatrix, MEMBER_F64, MEMBER_I64
 from core.member_labels import MemberLabels, MEMBER_CLASSES_LABELS
 from core.host_parallel import host_parallelize  # lane w937a (`meta_classes_as`)
@@ -637,10 +639,7 @@ def meta_vote_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
         `meta_state_folds`; the member's FIT checks them in the door's words), else a SPLIT cv read again while its
         handle lives (`meta_state_split`: a random_state=None splitter draws a fresh seed per fit, as Python reads its
         cv object at every fit; a freed handle keeps the construction's spec);
-      * a CalibratedClassifierCV over LabelPropagation / LabelSpreading fit on labels: the labels encoded once and the
-        class code of the label -1 written as its base's unlabeled marker (`_admit_cal_base` :373-404:
-        `xneighbors_marker_index`, LP_MARKER_WORD; -1: none), refused in scikit-learn's own words for two labels with
-        ensemble=False (META_CAL_BINARY_MARKER_WORDS).
+      * a CalibratedClassifierCV over an estimator that reads the label -1 as no label (`meta_calibrated_semi`).
     `y`, `classes`: as the caller gives them to the fit. Metadata only: one encode (parallel inside), a copy of the
     given folds; nothing per row here."""
     ref record = entry[].record
@@ -674,26 +673,38 @@ def meta_vote_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
                 meta_state_split(entry[].state, _split_of(cv))
     if kind != META_CALIBRATED:
         return fit^
-    if len(record.nested_index) > 0 and record.nested_index[0] >= 0:
-        ref base = schema_estimator_ref(record.nested_index[0])[]
-        # audit native-fix3 C: a construction refused first now keeps its nested settings (`_refused`); its fit raises
-        # the door's words before reading anything, so its base is not read here (the words stay the refusal's)
-        if base.family == MEMBER_FAMILY_XNEIGHBORS and (base.kind == XNEIGHBORS_KIND_LABEL_PROPAGATION
-                                                       or base.kind == XNEIGHBORS_KIND_LABEL_SPREADING) and (
-                not meta_plan_refused_first(meta_admit_handle(entry[].plan))):
-            var marker = -1
-            if labelled:
-                meta_admit_encode(y, record.name, fit)
-                marker = _marker_code(fit.labels[0])
-                var packed = schema_words_staged_on(e, record.keys, record.values)
-                var whole = _word(packed, 3) != 0.0
-                if marker >= 0 and not whole and fit.labels[0].count() == 2:
-                    raise Error(META_CAL_BINARY_MARKER_WORDS)
-            meta_state_base_word(entry[].state, LP_MARKER_WORD, Float64(marker))
-        # (a FrozenEstimator base's classes are compared with y's for every kind in one place, lane w971:
-        # ensemble/meta_frozen_admit.mojo)
+    # audit native-fix3 C: a construction refused first keeps its nested settings (`_refused`); its fit raises the door's
+    # words before reading anything, so its base is not read here (its state holds no base plan: nothing ends in one)
+    meta_calibrated_semi(entry[].state, y, labelled, record.name, fit)
+    # (a FrozenEstimator base's classes are compared with y's for every kind in one place, lane w971:
+    # ensemble/meta_frozen_admit.mojo)
     _nested_cw_renew(entry, y, classes, labelled, fit, False)  # nested-meta AUDIT H: one scan without a dict
     return fit^
+
+
+def meta_calibrated_semi(state: Int, y: MemberMatrix, labelled: Bool, name: String, mut fit: MetaAdmitFit) raises:
+    """A CalibratedClassifierCV over an estimator that reads the label -1 as no label (a SelfTrainingClassifier, a
+    LabelPropagation, a LabelSpreading, at the end of a Pipeline or below a search too): its classes are all of y's, so it
+    keeps y's codes, encoded once here, and its state is told where -1 is among them (ensemble/ensemble_member.mojo
+    `_cal_semi_places`), or that it is nowhere. Refused in scikit-learn's own words for two labels with ensemble=False
+    (META_CAL_BINARY_MARKER_WORDS). Two compares for a leaf base, once per fit."""
+    var holder = 0
+    var semi = meta_plan_semi(meta_state_base_plan(state), holder)
+    if semi == SEMI_NONE:
+        return
+    var kept = List[Int]()
+    if labelled:
+        if not fit.encoded():
+            meta_admit_encode(y, name, fit)
+        kept = meta_unlabelled_kept(fit.labels[0])
+        if len(kept) > 0 and semi == SEMI_BINARY:
+            raise Error(meta_semi_binary_refusal(fit.labels[0].count()))
+        if len(kept) > 0 and semi == SEMI_ENDS and fit.labels[0].count() == 2 and meta_state_calibrates_whole(state):
+            raise Error(META_CAL_BINARY_MARKER_WORDS)
+    if semi == SEMI_CALIBRATED:
+        meta_plan_search_kept(holder, kept)
+    elif semi == SEMI_ENDS:
+        meta_state_class_places(state, kept, List[Int]())
 
 
 def meta_frozen_refusal(name: String, reason: String) -> String:
@@ -881,20 +892,6 @@ def _record_value(e: SchemaEstimator, keys: List[String], values: List[SchemaVal
         if e.params[j].name == name:
             return e.params[j].default_value.copy()
     return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-
-
-def _marker_code(labels: MemberLabels) -> Int:
-    """The class code of the unlabeled marker among a fit's numeric labels (the label equal to -1:
-    bindings/member_xneighbors_boundary_door.mojo `xneighbors_marker_index`, a str label never), else -1."""
-    if labels.is_text():
-        return -1
-    for i in range(labels.count()):  # small-loop(the fit's classes, once per fit)
-        if labels.dtype == MEMBER_I64:
-            if Int(bitcast[DType.int64](labels.words[i])) == -1:
-                return i
-        elif bitcast[DType.float64](labels.words[i]) == -1.0:
-            return i
-    return -1
 
 
 def _given_truthy(nested: MetaNested, name: String) -> Bool:
