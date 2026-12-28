@@ -34,8 +34,8 @@ comptime LG_COMP = 4  # q integer words: a column's component (unread below q0)
 comptime LG_FREE = 5  # p + theta float64 words: 0 holds a parameter fixed
 comptime LG_START = 6  # p + theta: the coefficients, then theta
 comptime LG_FE_PEN = 7  # p
-comptime LG_FE = 8  # out: p, p x p, q0 x q0, components, groups x q, n, n, theta
-comptime LG_COV_FE = 9
+comptime LG_FE = 8  # out: p, (p + theta) squared, q0 x q0, components, groups x q, n, n, theta
+comptime LG_COV = 9  # over the coefficients, cov_re / scale's lower triangle row by row, and vcomp / scale
 comptime LG_COV_RE = 10
 comptime LG_VCOMP = 11
 comptime LG_RE = 12
@@ -259,7 +259,7 @@ struct HostLmm(LmmColumn, Movable):
         mmw_tree_fold_host(hp, leaves, width)
         var finish = List[Float64](length=lmm_hess_finish_width_k(p, k, reml), fill=0.0)
         var ok = lmm_hess_cov_k_w(hp, mm_wptr(self.parts), xp, rss, self.g.dof, p, k, reml, free, True, mm_wptr(finish),
-                                  mm_addr_w(self.g.a[LG_COV_FE]))
+                                  mm_addr_w(self.g.a[LG_COV]))
         _ = len(parts)
         _ = len(work)
         _ = len(finish)

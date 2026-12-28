@@ -29,7 +29,7 @@ from mixedmodels.lmm_words import (
 from mixedmodels.lmm_general_words import lmg_theta_count, lmg_lower_w, lmg_finish_w, lmg_cov_w, lmg_hess_leaf_w
 from mixedmodels.lmm_general import (
     LmmGeneral, LmmColumn, lmm_general_fit, LG_Y, LG_X, LG_Z, LG_COMP, LG_FREE, LG_START, LG_FE_PEN, LG_FE,
-    LG_COV_FE, LG_COV_RE, LG_VCOMP, LG_RE, LG_FITTED, LG_RESID, LG_SCALARS, LD_COV_PEN,
+    LG_COV, LG_COV_RE, LG_VCOMP, LG_RE, LG_FITTED, LG_RESID, LG_SCALARS, LD_COV_PEN,
 )
 
 
@@ -69,11 +69,11 @@ def lmg_hess_leaf_kernel(g_count: Int32, st: WP, p: Int32, q0: Int32, q: Int32, 
 
 
 def lmg_hess_cov_kernel(hp: WP, xvx: WP, xinv: WP, ev: WP, dof: Int32, p: Int32, k: Int32, reml: Int32, free: WP,
-                        work: WP, cov_fe: WP, flag: WP):
+                        work: WP, cov: WP, flag: WP):
     if mmw_gid() != 0:
         return
     if not lmm_hess_cov_k_w(hp, xvx, xinv, ev[unsafe_offset=LMM_EV_RSS], Int(dof), Int(p), Int(k), reml != 0, free, True,
-                            work, cov_fe):
+                            work, cov):
         flag[unsafe_offset=0] = D64_ONE
 
 
@@ -190,7 +190,7 @@ struct DeviceLmm(LmmColumn, Movable):
         var parts = mmw_zeros(ctx, leaves * width)
         var ws = mmw_zeros(ctx, leaves * lmm_hess_work_width(p, q))
         var work = mmw_zeros(ctx, lmm_hess_finish_width_k(p, k, self.g.reml))
-        var cov_fe = mmw_zeros(ctx, p * p)
+        var cov = mmw_zeros(ctx, (p + k) * (p + k))
         var effects = mmw_zeros(ctx, groups * q)
         var fitted = mmw_zeros(ctx, n)
         var resid = mmw_zeros(ctx, n)
@@ -205,7 +205,7 @@ struct DeviceLmm(LmmColumn, Movable):
         mmw_tree_device(ctx, parts, width, leaves)
         ctx.enqueue_function[lmg_hess_cov_kernel](
             _dp(parts), _dp(self.parts), _dp(xinv), _dp(self.ev), Int32(self.g.dof), Int32(p), Int32(k), reml,
-            _dp(self.free), _dp(work), _dp(cov_fe), _dp(flag), grid_dim=1, block_dim=1)
+            _dp(self.free), _dp(work), _dp(cov), _dp(flag), grid_dim=1, block_dim=1)
         ctx.enqueue_function[lmm_blup_kernel](
             _dp(self.st), Int32(p), Int32(q), _dp(self.lw), _dp(self.beta), _dp(self.ws), _dp(effects), Int32(groups),
             grid_dim=mmw_grid(groups), block_dim=MMW_TPB)
@@ -214,7 +214,7 @@ struct DeviceLmm(LmmColumn, Movable):
             _dp(self.y_in), _dp(fitted), _dp(resid), grid_dim=mmw_grid(n), block_dim=MMW_TPB)
         var singular = List[Float64](length=1, fill=0.0)
         ctx.enqueue_copy(dst_ptr=mm_addr_w(self.g.a[LG_FE]), src_buf=self.beta)
-        ctx.enqueue_copy(dst_ptr=mm_addr_w(self.g.a[LG_COV_FE]), src_buf=cov_fe)
+        ctx.enqueue_copy(dst_ptr=mm_addr_w(self.g.a[LG_COV]), src_buf=cov)
         ctx.enqueue_copy(dst_ptr=mm_addr_w(self.g.a[LG_COV_RE]), src_buf=cov_re)
         ctx.enqueue_copy(dst_ptr=mm_addr_w(self.g.a[LG_VCOMP]), src_buf=vcomp)
         ctx.enqueue_copy(dst_ptr=mm_addr_w(self.g.a[LG_RE]), src_buf=effects)
@@ -231,7 +231,7 @@ struct DeviceLmm(LmmColumn, Movable):
         _ = parts^
         _ = ws^
         _ = work^
-        _ = cov_fe^
+        _ = cov^
         _ = effects^
         _ = fitted^
         _ = resid^

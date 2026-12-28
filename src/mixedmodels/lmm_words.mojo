@@ -579,16 +579,17 @@ def mmw_gj_inverse(a: WP, at: Int, n: Int, inv: WP, iat: Int) -> Bool:
 
 @always_inline
 def lmm_hess_cov_w(hp: WP, xvx: WP, xinv: WP, rss: D64, n: Int, p: Int, q: Int, reml: Bool, work: WP,
-                   cov_fe: WP) -> Bool:
-    """cov_fe = the fixed block of inv(-H) (the note above) from the folded partial hp (leaf 0), X'V^-1X, its inverse
+                   cov: WP) -> Bool:
+    """cov = inv(-H) (the note above), (p + k) squared words over the fixed effects and Psi's lower triangle row by row,
+    k = lmm_re_count(q), from the folded partial hp (leaf 0), X'V^-1X, its inverse
     Xi and the RSS at the optimum. work: lmm_hess_finish_width words. False when -H is singular (statsmodels'
-    np.linalg.inv raises there); cov_fe is then unwritten."""
-    return lmm_hess_cov_k_w(hp, xvx, xinv, rss, n - p if reml else n, p, lmm_re_count(q), reml, xinv, False, work, cov_fe)
+    np.linalg.inv raises there); cov is then unwritten."""
+    return lmm_hess_cov_k_w(hp, xvx, xinv, rss, n - p if reml else n, p, lmm_re_count(q), reml, xinv, False, work, cov)
 
 
 @always_inline
 def lmm_hess_cov_k_w(hp: WP, xvx: WP, xinv: WP, rss: D64, dof: Int, p: Int, k: Int, reml: Bool, free: WP, masked: Bool,
-                     work: WP, cov_fe: WP) -> Bool:
+                     work: WP, cov: WP) -> Bool:
     """`lmm_hess_cov_w` for k covariance parameters and the residual degrees of freedom `dof`. `masked`: free[i] is 0
     for a parameter held fixed (the p fixed effects, then the k): its row and column leave the information, and its
     covariance is 0."""
@@ -644,13 +645,13 @@ def lmm_hess_cov_k_w(hp: WP, xvx: WP, xinv: WP, rss: D64, dof: Int, p: Int, k: I
             work[unsafe_offset=nh + i * w + i] = D64_ONE
     if not mmw_gj_inverse(work, nh, w, work, inv_at):
         return False
-    for c in range(p):  # small-loop
-        for e in range(p):  # small-loop
-            cov_fe[unsafe_offset=c * p + e] = work[unsafe_offset=inv_at + c * w + e]
+    for c in range(w):  # small-loop
+        for e in range(w):  # small-loop
+            cov[unsafe_offset=c * w + e] = work[unsafe_offset=inv_at + c * w + e]
     if masked:
-        for c in range(p):  # small-loop
+        for c in range(w):  # small-loop
             if not dgt(free[unsafe_offset=c], D64_ZERO):
-                cov_fe[unsafe_offset=c * p + c] = D64_ZERO
+                cov[unsafe_offset=c * w + c] = D64_ZERO
     return True
 
 

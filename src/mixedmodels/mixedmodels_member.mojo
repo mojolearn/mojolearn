@@ -113,7 +113,7 @@ from mixedmodels.plan import (
     GA_LEN, GW_LEN, GA_Y, GA_X, GA_OFF, GA_CODES, GA_TIME, GA_BETA0, GA_EXPOSURE, GA_PARAMS, GA_ROBUST, GA_NAIVE,
     GA_MU, GA_RESID, GA_SCALARS, GA_COUNTS, GW_N, GW_P, GW_GROUPS, GW_FAMILY, GW_COV, GW_UPDATE_DEP, GW_MAXITER,
     GW_DDOF, GW_HAS_TIME, GW_HAS_OFFSET, GW_HAS_EXPOSURE, GW_START, GW_DEP_EVERY, GW_DEP_FIRST,
-    LA_LEN, LW_LEN, LA_Y, LA_X, LA_Z, LA_CODES, LA_FE, LA_COV_FE, LA_COV_RE, LA_RE, LA_FITTED, LA_RESID, LA_THETA,
+    LA_LEN, LW_LEN, LA_Y, LA_X, LA_Z, LA_CODES, LA_FE, LA_COV, LA_COV_RE, LA_RE, LA_FITTED, LA_RESID, LA_THETA,
     LA_SCALARS, LA_COUNTS, LW_N, LW_P, LW_Q, LW_GROUPS, LW_REML, LW_MAXITER, GLW_FAMILY,
     CA_LEN, CA_PARAMS, CA_BSE, CA_OUT, PA_LEN, PA_X, PA_OFFSET, PA_EXPOSURE, PA_PARAMS, PA_OUT, PA_BAD, PW_LEN, PW_N,
     PW_P, PW_FAMILY, PW_HAS_OFFSET, PW_HAS_EXPOSURE, MM_NATIVE_OP_GEE_GENERAL, MM_NATIVE_OP_LMM_GENERAL,
@@ -132,7 +132,7 @@ from mixedmodels.gee_general import (
 )
 from mixedmodels.lmm_general import (
     LG_ADDRESSES, LG_Y, LG_X, LG_Z, LG_CODES, LG_COMP, LG_FREE, LG_START, LG_FE_PEN, LG_FE,
-    LG_COV_FE, LG_COV_RE, LG_VCOMP, LG_RE, LG_FITTED, LG_RESID, LG_THETA, LG_SCALARS, LG_COUNTS, LI_LEN, LI_N, LI_P,
+    LG_COV, LG_COV_RE, LG_VCOMP, LG_RE, LG_FITTED, LG_RESID, LG_THETA, LG_SCALARS, LG_COUNTS, LI_LEN, LI_N, LI_P,
     LI_Q0, LI_Q, LI_COMPS, LI_GROUPS, LI_REML, LI_MAXITER,
 )
 
@@ -244,7 +244,10 @@ comptime MM_B_COV_TYPE = 20
 comptime MM_B_METHOD = 21
 #: `model` (decision (d): a NEW state from [kind, the NEW words]; built at its read, never in the BY_INDEX walk)
 comptime MM_B_MODEL = 23
-comptime MM_BLOCKS = 24
+#: MixedLM: params, bse, tvalues, pvalues and cov_params over the packed parameters (`_packed`), in the order of
+#: MM_B_PARAMS .. MM_B_COV, which hold the fixed effects' (fe_params, bse_fe)
+comptime MM_B_PACKED = 24
+comptime MM_BLOCKS = 29
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -308,7 +311,7 @@ struct MixedMemberSlot(Copyable, Movable, Defaultable):
 # MixedMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
 # FREE's lists are freed after the unlock). V2: the store became MemberStoreTable[MixedMemberSlot] (generation / live
 # moved from the slot to the store's cell). V3: the slot gained `notices`; name and version moved together each time.
-comptime _STORE = MemberStore[MixedMemberSlot, "MojolearnMixedModelsMemberStoreV3", 3, "mixed-models", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[MixedMemberSlot, "MojolearnMixedModelsMemberStoreV4", 4, "mixed-models", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[MixedMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -604,21 +607,45 @@ def _set_groups(slot: _SlotPtr, mut groups: _Groups):
     slot[].dtypes[MM_B_GROUPS] = groups.dtype
 
 
-def _coefs(slot: _SlotPtr, var params: List[Float64], var cov: List[Float64], p: Int):
+def _coefs(slot: _SlotPtr, var params: List[Float64], var cov: List[Float64], p: Int, first: Int = MM_B_PARAMS):
     """params, bse, tvalues, pvalues and cov_params_default (the doors' PACK: mixedmodels/results.mojo). The fit's
-    own params and covariance are MOVED in (lane care-survival: both were copied; the callers read neither after)."""
+    own params and covariance are MOVED in (lane care-survival: both were copied; the callers read neither after).
+    `first`: MM_B_PARAMS, or MM_B_PACKED, whose five blocks stand in the same order."""
     var table = mm_coef_table(params, cov, p)
-    _set(slot, MM_B_PARAMS, params^, 1, p)
+    var at = first - MM_B_PARAMS
+    _set(slot, at + MM_B_PARAMS, params^, 1, p)
     var bse = List[Float64]()
     swap(bse, table.bse)  # moved out, not copied
-    _set(slot, MM_B_BSE, bse^, 1, p)
+    _set(slot, at + MM_B_BSE, bse^, 1, p)
     var tvalues = List[Float64]()
     swap(tvalues, table.tvalues)  # moved out, not copied
-    _set(slot, MM_B_TVALUES, tvalues^, 1, p)
+    _set(slot, at + MM_B_TVALUES, tvalues^, 1, p)
     var pvalues = List[Float64]()
     swap(pvalues, table.pvalues)  # moved out, not copied
-    _set(slot, MM_B_PVALUES, pvalues^, 1, p)
-    _set(slot, MM_B_COV, cov^, p, p)
+    _set(slot, at + MM_B_PVALUES, pvalues^, 1, p)
+    _set(slot, at + MM_B_COV, cov^, p, p)
+
+
+def _packed(slot: _SlotPtr, var fe: List[Float64], var cov: List[Float64], p: Int, cov_re: List[Float64], q0: Int,
+            vcomp: List[Float64], comps: Int, scale: Float64):
+    """A MixedLM fit's two tables: the fixed effects' (statsmodels' fe_params, bse_fe), and that of its packed parameters
+    (`get_packed`): the fixed effects, the lower triangle of cov_re / scale row by row, then vcomp / scale, under the
+    inverse observed information `cov`."""
+    var w = p + mm_theta_count(q0) + comps
+    var packed = List[Float64](capacity=w)
+    for k in range(p):  # small-loop(coefficients)
+        packed.append(fe[k])
+    for i in range(q0):  # small-loop(the covariance's lower triangle)
+        for j in range(i + 1):  # small-loop
+            packed.append(cov_re[i * q0 + j] / scale)
+    for c in range(comps):  # small-loop(the components)
+        packed.append(vcomp[c] / scale)
+    var fixed = List[Float64](length=p * p, fill=0.0)
+    for i in range(p):  # small-loop(coefficients)
+        for j in range(p):  # small-loop(coefficients)
+            fixed[i * p + j] = cov[i * w + j]
+    _coefs(slot, fe^, fixed^, p)
+    _coefs(slot, packed^, cov^, w, MM_B_PACKED)
 
 
 # ---------------------------------------------------------------- GEE.fit
@@ -1036,7 +1063,7 @@ def _fit_lmm_general(slot: _SlotPtr, call: _CallPtr, arr: List[_Arr], mut groups
         raise Error("ValueError: MixedLM: cov_pen penalizes the random effects' covariance, which this model has not "
             + "(exog_re is None and exog_vc given)")
     var fe = List[Float64](length=p, fill=0.0)
-    var cov_fe = List[Float64](length=p * p, fill=0.0)
+    var cov = List[Float64](length=(p + words) * (p + words), fill=0.0)
     var cov_re = List[Float64](length=max(q0 * q0, 1), fill=0.0)
     var vcomp = List[Float64](length=max(comps, 1), fill=0.0)
     var re = List[Float64](length=g_count * q, fill=0.0)
@@ -1055,7 +1082,7 @@ def _fit_lmm_general(slot: _SlotPtr, call: _CallPtr, arr: List[_Arr], mut groups
     a[LG_START] = Int(start.unsafe_ptr())
     a[LG_FE_PEN] = Int(fe_pen.unsafe_ptr())
     a[LG_FE] = Int(fe.unsafe_ptr())
-    a[LG_COV_FE] = Int(cov_fe.unsafe_ptr())
+    a[LG_COV] = Int(cov.unsafe_ptr())
     a[LG_COV_RE] = Int(cov_re.unsafe_ptr())
     a[LG_VCOMP] = Int(vcomp.unsafe_ptr())
     a[LG_RE] = Int(re.unsafe_ptr())
@@ -1083,7 +1110,7 @@ def _fit_lmm_general(slot: _SlotPtr, call: _CallPtr, arr: List[_Arr], mut groups
     _ = len(start)
     _ = len(fe_pen)
     _empty_blocks(slot[])
-    _coefs(slot, fe^, cov_fe^, p)
+    _packed(slot, fe^, cov^, p, cov_re, q0, vcomp, comps, scalars[0])
     if q0 > 0:
         _set(slot, MM_B_COV_RE, cov_re^, q0, q0)
     if comps > 0:
@@ -1192,7 +1219,8 @@ def _fit_mixed(slot: _SlotPtr, call: _CallPtr, glmm: Bool) raises:
     var g_count = groups.count
     var tq = mm_theta_count(q)
     var fe = List[Float64](length=p, fill=0.0)
-    var cov_fe = List[Float64](length=p * p, fill=0.0)
+    var side = p if glmm else p + tq  # MixedLM: the packed parameters' covariance; MixedGLM: the fixed effects'
+    var cov = List[Float64](length=side * side, fill=0.0)
     var cov_re = List[Float64](length=q * q, fill=0.0)
     var re = List[Float64](length=g_count * q if g_count * q > 0 else 1, fill=0.0)
     var fitted = List[Float64](length=n if n > 0 else 1, fill=0.0)
@@ -1206,7 +1234,7 @@ def _fit_mixed(slot: _SlotPtr, call: _CallPtr, glmm: Bool) raises:
     addresses[LA_Z] = z_address
     addresses[LA_CODES] = Int(groups.codes.unsafe_ptr())
     addresses[LA_FE] = Int(fe.unsafe_ptr())
-    addresses[LA_COV_FE] = Int(cov_fe.unsafe_ptr())
+    addresses[LA_COV] = Int(cov.unsafe_ptr())
     addresses[LA_COV_RE] = Int(cov_re.unsafe_ptr())
     addresses[LA_RE] = Int(re.unsafe_ptr())
     addresses[LA_FITTED] = Int(fitted.unsafe_ptr())
@@ -1232,7 +1260,10 @@ def _fit_mixed(slot: _SlotPtr, call: _CallPtr, glmm: Bool) raises:
     _ = len(groups.codes)
     # PACK's words
     _empty_blocks(slot[])
-    _coefs(slot, fe^, cov_fe^, p)
+    if glmm:
+        _coefs(slot, fe^, cov^, p)
+    else:
+        _packed(slot, fe^, cov^, p, cov_re, q, List[Float64](), 0, scalars[0])
     _set(slot, MM_B_COV_RE, cov_re^, q, q)
     re.resize(g_count * q, 0.0)
     _set(slot, MM_B_RE, re^, g_count, q)
@@ -1291,13 +1322,14 @@ def _conf_int(slot: _SlotPtr, call: _CallPtr) raises:
         # call given no keyword (audit-p3-m-gp SHARED NEED S1); the member restated it (audit-p3-n-mixbayes)
         raise Error("member ABI: conf_int reads its option word alpha (the host packs the schema's default)")
     var alpha = F64P(unsafe_from_address=call[].params)[unsafe_offset=0]
-    var p = slot[].cols[MM_B_PARAMS]
+    var first = MM_B_PACKED if slot[].kind == MM_KIND_MIXEDLM else MM_B_PARAMS  # MixedLM: of every packed parameter
+    var p = slot[].cols[first]
     var z = normal_inv_cdf64(1.0 - alpha / 2.0)
     var bounds = List[Float64](length=2 * p if p > 0 else 1, fill=0.0)
     var addresses = List[Int](length=CA_LEN, fill=0)
-    addresses[CA_PARAMS] = Int(slot[].blocks[MM_B_PARAMS].unsafe_ptr())
+    addresses[CA_PARAMS] = Int(slot[].blocks[first].unsafe_ptr())
     var which = Int(_option(call, 1, 0.0))
-    var errors = slot[].blocks[MM_B_BSE].copy()
+    var errors = slot[].blocks[first + MM_B_BSE].copy()
     if which != 0:  # the standard errors of the covariance asked, not of the one the fit chose (GEE)
         if which == 3 and slot[].cols[MM_B_COV_REDUCED] == 0:  # statsmodels' refusal (standard_errors)
             raise Error("ValueError: GEE: `bias_reduced` covariance not available")
@@ -1481,6 +1513,8 @@ def _walk(kind: Int) -> List[Int]:
         if kind == MM_KIND_MIXEDLM:
             common.append(MM_B_METHOD)
             common.append(MM_B_VCOMP)
+            for k in range(5):  # small-loop(the packed parameters' table)
+                common.append(MM_B_PACKED + k)
     return common^
 
 

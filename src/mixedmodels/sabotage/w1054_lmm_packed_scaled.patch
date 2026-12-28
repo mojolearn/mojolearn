@@ -1,0 +1,10 @@
+diff --git a/mixedmodels/mixedmodels_member.mojo b/mixedmodels/mixedmodels_member.mojo
+--- a/mixedmodels/mixedmodels_member.mojo
++++ b/mixedmodels/mixedmodels_member.mojo
+@@ -638,5 +638,5 @@
+     for i in range(q0):  # small-loop(the covariance's lower triangle)
+         for j in range(i + 1):  # small-loop
+-            packed.append(cov_re[i * q0 + j] / scale)
++            packed.append(cov_re[i * q0 + j])  # SABOTAGE w1054-lmm-packed-scaled: the covariance, not its ratio to the scale
+     for c in range(comps):  # small-loop(the components)
+         packed.append(vcomp[c] / scale)
