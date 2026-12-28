@@ -1046,6 +1046,14 @@ def _method_states(target: MemberTarget, handle: Int, mut held: MemberHeld) rais
                 held.answered.append(MemberAnswered(Int(words[0]), Int(words[1]), target.made[j], -1, field.name.copy()))
 
 
+def _field_word(data: List[UInt8], w: Int) -> Int:
+    """Int64 word `w` of a field's little-endian bytes."""
+    var word = 0
+    for b in range(8):  # small-loop(the 8 bytes of one word)
+        word |= Int(data[8 * w + b]) << (8 * b)
+    return word
+
+
 def member_function_states(names: List[String], outputs: List[Int], scalar_at: List[Int], handle: Int,
                            scalars: List[Float64], mut held: MemberHeld) raises:
     """Lane w998: THE STATES A FUNCTION ANSWERED (import_model's program, importers.onnx.read's graph,
@@ -1067,14 +1075,13 @@ def member_function_states(names: List[String], outputs: List[Int], scalar_at: L
                 ref field = kept[].arrays[i]
                 if field.name == mark:
                     given = True
-                elif field.name == names[j] and field.dtype == MEMBER_I64 and field.count() >= 1:
-                    var count = field.count()
-                    var words = fn_lent[DType.int64](Int(field.data.unsafe_ptr()), count)
-                    if count >= 2:
-                        family = Int(words[0])
-                        state = Int(words[1])
+                elif field.name == names[j] and field.dtype == MEMBER_I64 and len(field.data) >= 8:
+                    # (the words read from the field's bytes, eight a word, the lowest first: no address is taken)
+                    if len(field.data) >= 16:
+                        family = _field_word(field.data, 0)
+                        state = _field_word(field.data, 1)
                     else:
-                        state = Int(words[0])
+                        state = _field_word(field.data, 0)
         if state == 0 and scalar_at[j] >= 0 and scalar_at[j] < len(scalars):
             var said = scalars[scalar_at[j]]
             if said == said and said >= 4294967296.0:  # (a state's handle is 2^32 or more; an absent one is NaN or 0)
