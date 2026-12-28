@@ -91,6 +91,7 @@ from core.member_schema_types import (
     SchemaEstimator, SchemaParam, SchemaValue, SCHEMA_VALUE_INT,
     SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR,
     SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH, SCHEMA_ESTIMATOR_CLASSIFIER,
+    SCHEMA_ESTIMATOR_REGRESSOR,
 )
 from ensemble.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_of_plan, meta_nested_release, meta_nested_serves, meta_admit_cap,
@@ -209,6 +210,9 @@ def _admit_vote(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
         var at = len(made) - 1
         # a class_weight dict is read over the codes the vote's fit hands the member (lane nested-meta P3 b; was
         # `_cw_dict_refusal`): core/member_plan_cw.mojo `member_plan_cw_table`
+        var other = _type_refusal(made[at], classifier)
+        if other.byte_length() > 0:
+            return _refused(kind, cap, other^, made, nested)
         if not meta_nested_serves(made[at], needs, classifier):
             var refusal = _unserved(e, made[at], String("a voting member must be a ")
                 + (String("classifier with a native fit, or an estimator whose fit reads no target") if classifier
@@ -254,6 +258,10 @@ def _admit_stack(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPacked, k
             continue
         _clone(h, made)
         var at = len(made) - 1
+        if not classifier:  # (scikit-learn's StackingClassifier asks no type of its estimators)
+            var other = _type_refusal(made[at], False)
+            if other.byte_length() > 0:
+                return _refused(kind, cap, other^, made, nested)
         var method = _stack_method(method_text, made[at], classifier)
         stack_kinds.append(method)
         # a class_weight dict: over the codes (lane nested-meta P3 b; was `_cw_dict_refusal`)
@@ -271,6 +279,9 @@ def _admit_stack(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPacked, k
     var last = len(made) - 1
     # the final estimator's class_weight dict: over the codes it is fitted on (lane nested-meta P3 b)
     # the final estimator is only fitted by a fit (wave 4i): its native fit is asked, as the door's clone set did
+    if not _of_type(made[last], classifier):
+        return _refused(kind, cap, "ValueError: 'final_estimator' parameter should be a " + role + ". Got "
+                        + made[last].name + "()", made, nested)
     if not meta_nested_serves(made[last], MEMBER_CAN_FIT | (MEMBER_CAN_CLASSIFIER if classifier else 0), classifier):
         var final_refusal = _unserved(e, made[last], "the final estimator must be a " + role + " with a native fit")
         return _refused(kind, cap, final_refusal^, made, nested)
@@ -397,6 +408,28 @@ def _admit_multi(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
     var flag = META_MULTI_HOST_DECODE if classifier else 0.0
     return _admitted(kind, flag, 0, cap, made, List[Float64](), List[Int](), words^, String(""), nested,
                      MselSplitSpec())
+
+
+def _of_type(n: MetaNested, classifier: Bool) raises -> Bool:
+    """scikit-learn's `is_classifier` / `is_regressor` of a nested estimator: a leaf's by its class (the schema's role), a
+    meta-estimator's by what it ends in or is over (its kind-exact mask), but a feature selector's, which predicts nothing.
+    A few compares, once per nested estimator per construction."""
+    if n.plan.family != MEMBER_FAMILY_ENSEMBLE:
+        if n.index < 0:
+            return n.classifier() == classifier
+        var role = schema_estimator_ref(n.index)[].role
+        return role == (SCHEMA_ESTIMATOR_CLASSIFIER if classifier else SCHEMA_ESTIMATOR_REGRESSOR)
+    if not n.has(MEMBER_CAN_PREDICT) or n.name == "SelectFromModel" or n.name == "SequentialFeatureSelector":
+        return False
+    return n.kind_classifier() == classifier
+
+
+def _type_refusal(n: MetaNested, classifier: Bool) raises -> String:
+    """scikit-learn's words for an estimator of another type in a VotingClassifier, a VotingRegressor or a StackingRegressor
+    (ensemble/_base.py `_validate_estimators`), raised by the fit; "" for one of the type asked."""
+    if _of_type(n, classifier):
+        return String("")
+    return "ValueError: The estimator " + n.name + " should be a " + ("classifier." if classifier else "regressor.")
 
 
 def _frozen_base(n: MetaNested) -> Bool:

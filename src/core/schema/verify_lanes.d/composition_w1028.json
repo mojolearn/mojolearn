@@ -120,5 +120,27 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "RFECV"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"estimator\": {\"@state\": {\"@input\": 0}}, \"cv\": 2, \"importance_getter\": \"best_estimator_.feature_importances_\"}}"}, {"key": "inputs", "ref": "$search"}], "also": {"$rfe": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "RFECV.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@array\": [0.0, 1.0, 10.0, 11.0, 0.0, 1.0, 10.0, 11.0]}}"}, {"key": "inputs", "ref": "$rfe"}, {"key": "inputs", "ref": "$x"}], "also": {"$fit": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "RFECV.predict"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$fit"}, {"key": "inputs", "ref": "$q"}], "also": {"$t": "field:outputs#0"}},
-             {"method": "numpy", "values": [{"key": "h", "ref": "$t"}], "digest": true}]}
+             {"method": "numpy", "values": [{"key": "h", "ref": "$t"}], "digest": true}]},
+
+  {"lane": "identity.w1028.estimators-of-another-type", "profile": "identity",
+   "note": "The fits of VotingClassifier([('pca', PCA())]) and of StackingRegressor([('log', LogisticRegression())]) are refused; the X handed to them is digested after. The tamper moves that X.",
+   "expect": {"values": [0, 1, 2, 3], "atol": 0},
+   "expect_source": "scikit-learn 1.9.1 ensemble/_base.py `_validate_estimators`: 'The estimator PCA should be a classifier.', 'The estimator LogisticRegression should be a regressor.' Fault arm w1028-type-unasked: the vote takes a PCA: WRONG.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}], "as": "$x"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "VotingClassifier"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"estimators\": [[\"pca\", {\"@make\": \"PCA\"}]]}}"}], "also": {"$vote": "field:outputs#0"}},
+             {"method": "function", "refusal": "The estimator PCA should be a classifier.", "values": [{"key": "function", "kind": "str", "text": "VotingClassifier.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@array\": [0, 0, 1, 1]}}"}, {"key": "inputs", "ref": "$vote"}, {"key": "inputs", "ref": "$x"}]},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "StackingRegressor"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"estimators\": [[\"log\", {\"@make\": \"LogisticRegression\"}]]}}"}], "also": {"$stack": "field:outputs#0"}},
+             {"method": "function", "refusal": "The estimator LogisticRegression should be a regressor.", "values": [{"key": "function", "kind": "str", "text": "StackingRegressor.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@array\": [0.0, 0.0, 1.0, 1.0]}}"}, {"key": "inputs", "ref": "$stack"}, {"key": "inputs", "ref": "$x"}]},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$x"}], "digest": true}]},
+
+  {"lane": "identity.w1028.boosting-unweighted-estimator", "profile": "identity",
+   "note": "The fit of AdaBoostClassifier(KNeighborsClassifier()) is refused; the X handed to it is digested after. The tamper moves that X.",
+   "expect": {"values": [0, 1, 2, 3], "atol": 0},
+   "expect_source": "scikit-learn 1.9.1 ensemble/_weight_boosting.py `_validate_estimator`: \"KNeighborsClassifier doesn't support sample_weight.\" Fault arm w1028-boosting-weights-unasked: refused for another reason: WRONG.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}], "as": "$x"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "AdaBoostClassifier"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"estimator\": {\"@make\": \"KNeighborsClassifier\"}}}"}], "also": {"$boost": "field:outputs#0"}},
+             {"method": "function", "refusal": "KNeighborsClassifier doesn't support sample_weight.", "values": [{"key": "function", "kind": "str", "text": "AdaBoostClassifier.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@array\": [0, 0, 1, 1]}}"}, {"key": "inputs", "ref": "$boost"}, {"key": "inputs", "ref": "$x"}]},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$x"}], "digest": true}]}
  ]}
