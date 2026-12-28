@@ -78,6 +78,12 @@ from core.member_state_drop import member_state_free_made  # lane w776: the mode
 from core.result_store import ResultArray
 from core.seed_u64 import seed_of_word
 from core.host_finite_scan import host_all_finite_f32
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.category_map import (
+    CategoryKeyPtr, category_block_columns, category_block_count, category_block_feature, category_block_keys,
+    category_code_of, category_key_f32,
+)
 from core.admitted_cast_elements import admitted_cast_elements
 from core.member_convert import member_convert  # lane w22-core: a column-major X reordered once
 from core.hotpath_impl import HP_F32, HP_F64, HP_I32, HP_I64, HP_U8, HP_I8, HP_U32
@@ -170,6 +176,8 @@ comptime _MODEL_FOREST = 1    # a flat forest: xt_agn_model_load, then the glue'
 comptime _MODEL_LINEAR = 2    # a linear model's scores and what its predict makes of them: the glue's *_linear operations
 #: GradientBoosting's model text (gbdt/gbdt_member.mojo GB_BLOCK_MODEL_TEXT)
 comptime _GB_MODEL_TEXT = MEMBER_BLOCK_FAMILY + 8
+#: its category map (core/category_map.mojo's stored words; no words for a model fitted without cat_features)
+comptime _GB_CATEGORY_MAP = MEMBER_BLOCK_FAMILY + 2
 #: DART's arenas, member words and coefficients (gbdt/dart_member.mojo "Fitted-state blocks")
 comptime _DART_COLID = MEMBER_BLOCK_FAMILY + 1
 comptime _DART_QUESVAL = MEMBER_BLOCK_FAMILY + 2
@@ -255,6 +263,7 @@ struct ExplainState(Movable):
     var twin: Int               # _FORM_FLAT: the same model in the imported form, made by the first call that needs it
     var twin_slots: Int
     var twin_width: Int
+    var categories: List[UInt64]  # a GradientBoosting's category map (no words: none)
     # Kernel / Permutation
     var ev64: List[Float64]
     var seed: Int
@@ -313,6 +322,7 @@ struct ExplainState(Movable):
         self.twin = 0
         self.twin_slots = 0
         self.twin_width = 8
+        self.categories = List[UInt64]()
         self.ev64 = List[Float64]()
         self.seed = 0
         self.logit = False
@@ -654,16 +664,33 @@ def _imported_prepare(mut s: ExplainState, model_handle: Int, owns_model: Bool) 
     _path_width(s, meta)
 
 
+def _code_categories(categories: List[UInt64], d: Int, mut x: List[Float32], n: Int) raises:
+    """The categorical columns of the n x d rows in x written over with the model's category codes, as its predict
+    writes them (core/category_map.mojo: a value the fit did not see takes the unseen code). Rows across the host cores;
+    once a call, for a model that has a category map."""
+    if n < 1:
+        return
+    var block = CategoryKeyPtr(unsafe_from_address=Int(categories.unsafe_ptr()))
+    var rows = _F32P(unsafe_from_address=Int(x.unsafe_ptr()))
+    var units = max(1, host_predict_task_count_work(n, n * 16))
+    var chunk = host_predict_chunk(n, units)
+    for c in range(category_block_columns(block, len(categories), d)):  # driver-loop: over the categorical columns
+        var f = category_block_feature(block, c)
+        var keys = category_block_keys(block, c)
+        var count = category_block_count(block, c)
+
+        def code(unit: Int) {imm n, imm d, imm f, imm chunk, imm keys, imm count, imm rows}:
+            for r in range(unit * chunk, min((unit + 1) * chunk, n)):
+                var key = category_key_f32(rows[unsafe_offset=r * d + f])
+                rows[unsafe_offset=r * d + f] = Float32(category_code_of(keys, count, key))
+
+        host_parallelize(code, units)
+
+
 def _gbdt_forest(mut s: ExplainState, data_given: Bool) raises:
     """GradientBoosting (and its two adapters): its model text loaded once into an imported forest this state owns
     (the door's `_construct_gbdt` :763-851)."""
     var entry = member_state_find(s.model)
-    for i in range(len(entry[].record.keys)):  # small-loop(the model's named values)
-        if entry[].record.keys[i] == "cat_features" and entry[].record.values[i].kind != SCHEMA_VALUE_NONE:
-            raise Error("NotImplementedError: TreeExplainer: this GradientBoosting model has categorical features"
-                + " (cat_features): its splits test a category or a target statistic, not a threshold on a"
-                + " column of X, so tree SHAP values over the input columns do not apply. Explain a model"
-                + " fitted without cat_features (categories encoded as numbers)")
     var text = _export(s.model, _GB_MODEL_TEXT)
     var nbytes = text.count()
     while nbytes > 0 and text.bytes[nbytes - 1] == 0:  # small-loop(the text block's NUL end: one byte)
@@ -687,6 +714,18 @@ def _gbdt_forest(mut s: ExplainState, data_given: Bool) raises:
         raise Error("NotImplementedError: TreeExplainer: this GradientBoosting model stores no leaf weights for"
             + " node covers (SymmetricTree models do not store them); pass background data")
     s.d = d
+    # a model fitted with cat_features reads its categorical columns as the codes of its category map
+    # (gbdt/gbdt_member.mojo `_category_apply_map`): the map is kept, and the background is coded once, here
+    var stored = _export(s.model, _GB_CATEGORY_MAP)
+    if stored.count() > 0:
+        s.categories = List[UInt64](length=stored.count(), fill=UInt64(0))
+        unsafe_memcpy(dest=s.categories.unsafe_ptr(),
+                      src=CategoryKeyPtr(unsafe_from_address=stored.address()), count=stored.count())
+        try:
+            _code_categories(s.categories, d, s.bg, s.nb)
+        except error:
+            xt_handle_release(s.glue, XT_IMPORT_RELEASE, handle)
+            raise error^
     # tree_limit counts trees as shap does over scikit-learn's histogram boosting (one a class an iteration); a tree of
     # GradientBoosting itself holds every output
     s.per_block = max(Int(lmeta[IMP_META_PER_ITER]), 1)
@@ -1245,6 +1284,8 @@ def _tree_values(s: _StatePtr, call: _CallPtr, interactions: Bool) raises:
     var limit = _limit_trees(s[], _value(call, 0), who)
     var n = 0
     var x = _rows(s, call, n)
+    if len(s[].categories) > 0:
+        _code_categories(s[].categories, s[].d, x, n)
     var y = _labels(s[], call, n)
     var d = s[].d
     var k = s[].k

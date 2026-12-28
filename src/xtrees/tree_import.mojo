@@ -70,7 +70,9 @@ from std.math import isnan, isinf, nan, inf
 from std.memory import bitcast
 from core.checked_size import checked_mul
 from checks.numerics import identical_log, identical_div, identical_mul, ftz
-from xtrees.catboost_features import CatBoostFeatures, build_catboost_features, cb_column_combination
+from xtrees.catboost_features import (
+    CatBoostFeatures, CodeProjection, build_catboost_features, cb_column_combination, cb_table_value,
+)
 from core.text_utf8 import text_of_file_replaced, text_holds_replacement  # the text rule: a model file's kept texts
 from xtrees.tree_import_json import (
     JsonDoc, J_OBJ, J_ARR, J_STR, J_NUM, J_NULL, json_parse, _substr, imp_parse_int, imp_parse_f64,
@@ -307,8 +309,13 @@ struct ImportedForest(Movable):
     def n_nodes(self) -> Int:
         return len(self.feat)
 
+    def catboost_form(self) -> Bool:
+        """The trees take CatBoost's decision over the prepared matrix: a CatBoost model, or this library's own
+        GradientBoosting with a split on a category (`_gbdt_projection`)."""
+        return self.format == IMP_FORMAT_CATBOOST or len(self.catboost_features.descriptors) > 0
+
     def prediction_width(self) -> Int:
-        return self.catboost_features.width() if self.format == IMP_FORMAT_CATBOOST else self.n_features
+        return self.catboost_features.width() if self.catboost_form() else self.n_features
 
     def push_node(mut self, feat: Int, thr: Float32, left: Int, right: Int, flags: Int, value: Float32,
                   leaf_id: Int, cat_off: Int, cat_len: Int):
@@ -1650,12 +1657,16 @@ def _kept_texts_check(forest: ImportedForest, path: String, first_bad: Int) rais
 # stores; the oblivious grower stores none today), a leaf's cover is its
 # weight and a split's the sum of its two children (float64, rounded once);
 # otherwise the forest has none and TreeExplainer needs background data.
-# REFUSED BY NAME: categorical models (one-hot `cat` columns, CTR, tree-CTR
-# and tensor-CTR columns: a split on a category or a target statistic is not
-# a threshold on a column of X), a TakeBin split, unsorted borders, a dim that
-# differs between trees, an unknown record (the reader's rule: never
-# skipped). The bits of every float are read from the hex half of its token,
-# which is what the GBDT reader loads.
+# CATEGORICAL MODELS (lane w1060) take the imported CatBoost model's form: the
+# walks read a prepared matrix (xtrees/catboost_features.mojo: the input's
+# columns, their categorical ones as the dense codes of the model's category
+# map, then one 0 / 1 column a one-hot split and one value column a category
+# statistic, a CTR or a combination of features), and a split is credited to
+# the categorical columns it reads, equally (`_gbdt_projection`).
+# REFUSED BY NAME: ExperimentalTwoLevelFeatureFreq's tensor columns, unsorted
+# borders, a dim that differs between trees, an unknown record (the reader's
+# rule: never skipped). The bits of every float are read from the hex half of
+# its token, which is what the GBDT reader loads.
 
 #: gbdt/data/quantization.mojo NAN_TREATMENT_* (the codes the model text
 #: spells as_is, as_false, as_true)
@@ -1670,11 +1681,321 @@ comptime _GBDT_MAX_DEPTH = 16
 comptime _GBDT_MAX_NODES = 65536
 
 
-def _gbdt_refuse_categorical() -> Error:
-    return Error("NotImplementedError: TreeExplainer: this GradientBoosting model has categorical features (one-hot"
-                 " or CTR columns): its splits test a category or a target statistic, not a threshold on a column"
-                 " of X, so tree SHAP values over the input columns do not apply. Explain a model fitted without"
-                 " cat_features (categories encoded as numbers)")
+def _gbdt_refuse_tensor() -> Error:
+    return Error("NotImplementedError: TreeExplainer: this model's category statistics are tables of two levels"
+                 " (ExperimentalTwoLevelFeatureFreq): a column of the second level is a statistic of a statistic."
+                 " Explain a GradientBoosting model fitted with cat_features, or use KernelExplainer")
+
+
+#: what a model column reads (the `type` token)
+comptime _GBDT_COL_FLOAT = 0
+comptime _GBDT_COL_CAT = 1       # a one-hot column: equality splits on its bins
+comptime _GBDT_COL_CTR = 2       # a statistic of one categorical input column
+comptime _GBDT_COL_TREE_CTR = 3  # a statistic of a combination of features (the model's last columns)
+#: a combination's member kinds (gbdt/models/combination_map.mojo)
+comptime _GBDT_MEMBER_CAT = 0
+comptime _GBDT_MEMBER_FLOAT = 1
+comptime _GBDT_MEMBER_ONE_HOT = 2
+
+
+struct _GbdtTable(Copyable, Movable):
+    """One `ctr_table` or `combination_table` record with its `ctr_entry` counts."""
+    var column: Int
+    var source: Int        # the categorical input column, or the combination's ordinal
+    var combined: Bool
+    var by_target: Bool    # Borders: counts per target class; else one count an entry over the denominator
+    var pn: Float32
+    var pd: Float32
+    var shift: Float32
+    var scale: Float32
+    var denominator: Int
+    var classes: Int
+    var target: Int
+    var entries: Int
+    var counts: List[Int]
+
+    def __init__(out self, t: List[String], who: String) raises:
+        if len(t) != 22:
+            raise Error(who + "a `" + t[0] + "` record has 22 fields")
+        self.column = Int(t[1])
+        self.source = Int(t[3])
+        self.combined = t[0] == "combination_table"
+        self.by_target = t[5] == "Borders"
+        if not self.by_target and t[5] != "FeatureFreq" and t[5] != "Counter":
+            raise Error(who + "a category table of the unknown type " + t[5])
+        self.pn = _gbdt_f32(t[7])
+        self.pd = _gbdt_f32(t[9])
+        self.shift = _gbdt_f32(t[11])
+        self.scale = _gbdt_f32(t[13])
+        self.denominator = Int(t[15])
+        self.classes = Int(t[17])
+        self.target = Int(t[19])
+        self.entries = Int(t[21])
+        self.counts = List[Int]()
+        if self.source < 0 or self.entries < 0 or self.denominator < 0:
+            raise Error(who + "a category table holds a negative count")
+        if self.by_target and (self.classes < 2 or self.target < 0 or self.target >= self.classes):
+            raise Error(who + "a category table has invalid target classes")
+
+    def width(self) -> Int:
+        return self.classes if self.classes > 0 else 1
+
+    def value(self, entry: Int) -> Float32:
+        """Entry `entry`'s statistic; `entries` and above: a category the fit did not see."""
+        var good = 0
+        var total = self.denominator
+        var seen = entry < self.entries
+        if not self.by_target:
+            if seen:
+                good = self.counts[entry * self.width()]
+        else:
+            total = 0
+            if seen:
+                for c in range(self.classes):  # small-loop(target classes)
+                    var hits = self.counts[entry * self.classes + c]
+                    total += hits
+                    if c > self.target:
+                        good += hits
+        return cb_table_value(good, total, self.pn, self.pd, self.shift, self.scale)
+
+
+struct _GbdtCombination(Copyable, Movable):
+    """One `combination` record: its members and the member tuples the fit held, one a table entry."""
+    var declared: Int
+    var groups: Int
+    var kinds: List[Int]
+    var features: List[Int]
+    var borders: List[Float32]
+    var codes: List[Int]
+    var nan_above: List[Bool]
+    var tuples: List[Int]
+
+    def __init__(out self, declared: Int, groups: Int):
+        self.declared = declared
+        self.groups = groups
+        self.kinds = List[Int]()
+        self.features = List[Int]()
+        self.borders = List[Float32]()
+        self.codes = List[Int]()
+        self.nan_above = List[Bool]()
+        self.tuples = List[Int]()
+
+    def add_member(mut self, t: List[String], who: String) raises:
+        var kind = t[3] if len(t) > 4 else String("")
+        var border = Float32(0.0)
+        var code = 0
+        var above = False
+        if kind == "cat" and len(t) == 5:
+            self.kinds.append(_GBDT_MEMBER_CAT)
+        elif kind == "float" and len(t) == 9:
+            self.kinds.append(_GBDT_MEMBER_FLOAT)
+            border = bitcast[DType.float32](UInt32(Int(t[6])))
+            above = Int(t[8]) != 0
+        elif kind == "one_hot" and len(t) == 7:
+            self.kinds.append(_GBDT_MEMBER_ONE_HOT)
+            code = Int(t[6])
+        else:
+            raise Error(who + "malformed `combination_member` record")
+        self.features.append(Int(t[4]))
+        self.borders.append(border)
+        self.codes.append(code)
+        self.nan_above.append(above)
+
+
+struct _GbdtColumns(Movable):
+    """The model's columns as its records give them, in model order, with the tables behind them and the one-hot splits
+    of its trees."""
+    var kinds: List[Int]
+    var tables: List[_GbdtTable]
+    var combinations: List[_GbdtCombination]
+    var hot_column: List[Int]   # each distinct (column, bin) of an equality split
+    var hot_bin: List[Int]
+    var hot_of: Dict[Int, Int]
+
+    def __init__(out self):
+        self.kinds = List[Int]()
+        self.tables = List[_GbdtTable]()
+        self.combinations = List[_GbdtCombination]()
+        self.hot_column = List[Int]()
+        self.hot_bin = List[Int]()
+        self.hot_of = Dict[Int, Int]()
+
+    def one_hot(mut self, column: Int, bin: Int) raises -> Int:
+        """The ordinal of the equality split `bin` of the one-hot column `column`."""
+        var b = min(bin, 65535)  # (a column has at most 256 bins: one past them is never reached)
+        var name = column * 65536 + b
+        if name not in self.hot_of:
+            self.hot_of[name] = len(self.hot_column)
+            self.hot_column.append(column)
+            self.hot_bin.append(b)
+        return self.hot_of[name]
+
+    def record(mut self, t: List[String], who: String) raises:
+        """One table or combination record (between the columns and the first tree)."""
+        ref kind = t[0]
+        if kind == "ctr_table" or kind == "combination_table":
+            if len(self.tables) > 0 and len(self.tables[len(self.tables) - 1].counts) != (
+                    self.tables[len(self.tables) - 1].entries * self.tables[len(self.tables) - 1].width()):
+                raise Error(who + "a category table is incomplete")
+            self.tables.append(_GbdtTable(t, who))
+        elif kind == "ctr_entry":
+            var last = len(self.tables) - 1
+            if last < 0 or len(t) != 3 + self.tables[last].width() or Int(t[1]) != self.tables[last].column or (
+                    Int(t[2]) * self.tables[last].width() != len(self.tables[last].counts)):
+                raise Error(who + "`ctr_entry` records must follow their table, in order")
+            for i in range(3, len(t)):  # small-loop(target classes)
+                self.tables[last].counts.append(_count_of(t[i], who))
+        elif kind == "combination":
+            if len(t) != 6 or Int(t[1]) != len(self.combinations) or Int(t[3]) < 1 or Int(t[5]) < 1:
+                raise Error(who + "malformed `combination` record")
+            self.combinations.append(_GbdtCombination(Int(t[3]), Int(t[5])))
+        elif kind == "combination_member" or kind == "combination_group":
+            var last = len(self.combinations) - 1
+            if last < 0 or len(t) < 4 or Int(t[1]) != last:
+                raise Error(who + "a `" + kind + "` outside its `combination`")
+            if kind == "combination_member":
+                if Int(t[2]) != len(self.combinations[last].kinds):
+                    raise Error(who + "`combination_member` records must arrive in order")
+                self.combinations[last].add_member(t, who)
+            else:
+                if len(t) != 3 + self.combinations[last].declared or (
+                        Int(t[2]) * self.combinations[last].declared != len(self.combinations[last].tuples)):
+                    raise Error(who + "`combination_group` records must arrive in order")
+                for i in range(3, len(t)):  # small-loop(a combination's members)
+                    self.combinations[last].tuples.append(_count_of(t[i], who))
+        else:
+            raise Error(who + "unknown record `" + kind + "`")
+
+
+def _count_of(tok: String, who: String) raises -> Int:
+    var v = Int(tok)
+    if v < 0 or v > 4294967295:
+        raise Error(who + "a category table holds the count " + tok)
+    return v
+
+
+def _gbdt_projection(cols: _GbdtColumns, used: List[Bool], borders: List[List[Float32]], treat: List[Int],
+                     who: String, mut plan: CatBoostFeatures, mut input_of: List[Int], mut at: List[Int]) raises:
+    """The prepared matrix of a categorical model (`plan`), the input column each model column reads (`input_of`; -1 for
+    a combination's), and the prepared column of each model column a split reads, then of each one-hot split (`at`; -1
+    where none is made). A one-hot split tests whether predict's bin, the number of the column's borders its value
+    exceeds, is the split's: above the border before it and not above the border after it. Once per load."""
+    var n = len(cols.kinds)
+    var table_of = List[Int](length=n, fill=-1)
+    for i in range(len(cols.tables)):  # driver-loop: over the model's tables, once per load
+        ref tab = cols.tables[i]
+        if tab.column < 0 or tab.column >= n or table_of[tab.column] >= 0 or (
+                cols.kinds[tab.column] != (_GBDT_COL_TREE_CTR if tab.combined else _GBDT_COL_CTR)):
+            raise Error(who + "a category table names column " + String(tab.column) + ", which is not its own")
+        if len(tab.counts) != tab.entries * tab.width():
+            raise Error(who + "a category table is incomplete")
+        table_of[tab.column] = i
+    var inputs = 0
+    var before = -1  # the categorical input of the statistics column just before
+    for c in range(n):  # driver-loop: over the model's columns, once per load
+        var kind = cols.kinds[c]
+        if kind == _GBDT_COL_FLOAT or kind == _GBDT_COL_CAT:
+            input_of.append(inputs)
+            inputs += 1
+            before = -1
+            continue
+        if table_of[c] < 0:
+            raise Error(who + "the categorical statistic of column " + String(c) + " has no table")
+        if kind == _GBDT_COL_TREE_CTR:
+            input_of.append(-1)
+            continue
+        var source = cols.tables[table_of[c]].source
+        if source != before:
+            if source != inputs:
+                raise Error(who + "the categorical statistics of column " + String(c) + " are out of order")
+            inputs += 1
+            before = source
+        input_of.append(source)
+    plan.raw_width = inputs
+    plan.codes = True
+    var ordinal = Dict[Int, Int]()
+    for c in range(n):  # driver-loop: over the model's columns, once per load
+        if cols.kinds[c] == _GBDT_COL_FLOAT:
+            at.append(input_of[c])
+            continue
+        if cols.kinds[c] == _GBDT_COL_CAT or not used[c]:
+            at.append(-1)
+            continue
+        ref tab = cols.tables[table_of[c]]
+        var parts = CodeProjection()
+        var credit = List[Int]()
+        var keys = List[UInt64](capacity=tab.entries)
+        if not tab.combined:
+            parts.category(_ordinal_of(tab.source, ordinal, plan))
+            credit.append(tab.source)
+            for e in range(tab.entries):  # driver-loop: over one table's categories, once per load
+                var operands: List[Int] = [e]
+                keys.append(parts.key(operands))
+        else:
+            if tab.source >= len(cols.combinations):
+                raise Error(who + "a category table names no combination")
+            ref comb = cols.combinations[tab.source]
+            var m = len(comb.kinds)
+            if m != comb.declared or len(comb.tuples) != m * comb.groups or comb.groups != tab.entries:
+                raise Error(who + "a combination of categorical features is incomplete")
+            for j in range(m):  # small-loop(a combination's members)
+                var f = comb.features[j]
+                if f < 0 or f >= inputs:
+                    raise Error(who + "a combination reads feature " + String(f) + " of " + String(inputs))
+                if comb.kinds[j] == _GBDT_MEMBER_FLOAT:
+                    parts.above(f, comb.borders[j], comb.nan_above[j])
+                    continue
+                if comb.kinds[j] == _GBDT_MEMBER_CAT:
+                    parts.category(_ordinal_of(f, ordinal, plan))
+                    _credit(credit, f)
+                else:
+                    parts.equals(_ordinal_of(f, ordinal, plan), comb.codes[j])
+            for j in range(m if len(credit) == 0 else 0):  # small-loop(no categorical member: every member's column)
+                _credit(credit, comb.features[j])
+            for e in range(comb.groups):  # driver-loop: over one combination's groups, once per load
+                var operands = List[Int](capacity=m)
+                for j in range(m):  # small-loop(a combination's members)
+                    operands.append(comb.tuples[e * m + j])
+                keys.append(parts.key(operands))
+        var values = List[Float32](capacity=tab.entries)
+        for e in range(tab.entries):  # driver-loop: over one table's entries, once per load
+            values.append(tab.value(e))
+        at.append(plan.add_code_table(parts, keys, values, tab.value(tab.entries), credit))
+    for h in range(len(cols.hot_column)):  # driver-loop: over the model's one-hot splits, once per load
+        var c = cols.hot_column[h]
+        var b = cols.hot_bin[h]
+        var nb = len(borders[c])
+        var nan_above = treat[c] == _GBDT_NAN_AS_TRUE
+        var parts = CodeProjection()
+        # (no value is above +inf, so the operand of a border that does not exist is 0; past the last bin it should be 1)
+        var operands: List[Int] = [0, 0]
+        if b > 0:
+            parts.above(input_of[c], borders[c][b - 1] if b <= nb else inf[DType.float32](), nan_above)
+            operands[0] = 1
+        else:
+            parts.above(input_of[c], inf[DType.float32](), False)
+        parts.above(input_of[c], borders[c][b] if b < nb else inf[DType.float32](), nan_above)
+        var keys: List[UInt64] = [parts.key(operands)]
+        var values: List[Float32] = [Float32(1.0)]
+        var credit: List[Int] = [input_of[c]]
+        at.append(plan.add_code_table(parts, keys, values, Float32(0.0), credit))
+
+
+def _credit(mut credit: List[Int], feature: Int):
+    """`feature` among the credited columns, ascending, once."""
+    var i = 0
+    while i < len(credit) and credit[i] < feature:  # small-loop(a combination's few columns)
+        i += 1
+    if i == len(credit) or credit[i] != feature:
+        credit.insert(i, feature)
+
+
+def _ordinal_of(feature: Int, mut ordinal: Dict[Int, Int], mut plan: CatBoostFeatures) raises -> Int:
+    """The place of categorical input column `feature` among the plan's categories."""
+    if feature not in ordinal:
+        ordinal[feature] = len(plan.categories)
+        plan.categories.append(Int32(feature))
+    return ordinal[feature]
 
 
 def _gbdt_tokens(line: String) -> List[String]:
@@ -1946,6 +2267,8 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
     var splits_seen = List[Int]()
     var leaves_seen = List[Int]()
     var weights_seen = List[Int]()
+    var cols = _GbdtColumns()
+    var ctr_columns = 0
     for raw in text.split("\n"):  # driver-loop: over the model text's records, once per load
         var line = String(raw)
         if line.byte_length() == 0 or line.startswith("#"):
@@ -1981,17 +2304,37 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
             bias = _gbdt_f64(t[1])
             for j in range(2, len(t)):  # small-loop(outputs past the first: a MultiClass model's own starts)
                 bias_rest.append(_gbdt_f64(t[j]))
-        elif (kind == "ctr_columns" or kind == "ctr_table" or kind == "ctr_entry" or kind == "tensor_ctr_registry"
-              or kind == "feature_freq_tensor" or kind.startswith("combination")):
-            raise _gbdt_refuse_categorical()
+        elif kind == "ctr_columns":
+            if len(t) != 2:
+                raise Error(who + "malformed `ctr_columns` record")
+            ctr_columns = Int(t[1])
+        elif kind == "tensor_ctr_registry" or kind == "feature_freq_tensor":
+            raise _gbdt_refuse_tensor()
+        elif kind == "ctr_table" or kind == "ctr_entry" or kind.startswith("combination"):
+            if len(borders) != n_features or len(trees) > 0:
+                raise Error(who + "a `" + kind + "` record belongs between the features and the trees")
+            cols.record(t, who)
         elif kind == "feature":
             if n_features < 0 or len(t) < 12 or Int(t[1]) != len(borders):
                 raise Error(who + "features must follow the header, in order, with 12 fields or more")
             _gbdt_word(t, 2, "folds", "feature")
             _gbdt_word(t, 4, "one_hot", "feature")
             _gbdt_word(t, 6, "type", "feature")
-            if t[7] != "float" or Int(t[5]) != 0:
-                raise _gbdt_refuse_categorical()
+            if (t[7] == "cat") != (Int(t[5]) != 0):
+                raise Error(who + "a categorical (`cat`) column is exactly a one-hot one; feature " + t[1]
+                            + " says otherwise")
+            if t[7] == "float":
+                cols.kinds.append(_GBDT_COL_FLOAT)
+            elif t[7] == "cat":
+                cols.kinds.append(_GBDT_COL_CAT)
+            elif t[7] == "ctr":
+                cols.kinds.append(_GBDT_COL_CTR)
+            elif t[7] == "tree_ctr":
+                cols.kinds.append(_GBDT_COL_TREE_CTR)
+            elif t[7] == "tensor_ctr":
+                raise _gbdt_refuse_tensor()
+            else:
+                raise Error(who + "unknown feature type '" + t[7] + "'")
             _gbdt_word(t, 8, "nan", "feature")
             _gbdt_word(t, 10, "borders", "feature")
             var tr = -1
@@ -2042,9 +2385,9 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
             weights_seen.append(0)
         elif kind == "split" or kind == "node":
             var plain = 5 if kind == "split" else 7
-            if len(t) == plain + 2:
-                raise _gbdt_refuse_categorical()  # `split_type take_bin`: a one-hot equality split
-            if len(t) != plain:
+            # (`split_type take_bin`: a one-hot equality split)
+            var equality = len(t) == plain + 2 and t[plain] == "split_type" and t[plain + 1] == "take_bin"
+            if len(t) != plain and not equality:
                 raise Error(who + "malformed `" + kind + "` record")
             var ti = Int(t[1])
             if ti < 0 or ti >= len(trees) or trees[ti].oblivious != (kind == "split"):
@@ -2056,6 +2399,14 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
             if fid < 0 or fid >= n_features or bin < 0:
                 raise Error(who + "tree " + t[1] + " splits on feature " + t[3] + " bin " + t[4] + " of "
                             + String(n_features) + " features")
+            if equality != (cols.kinds[fid] == _GBDT_COL_CAT):
+                raise Error(who + "tree " + t[1] + (" has a one-hot (take_bin) split on feature " if equality else
+                            " has a threshold split on the one-hot feature ") + t[3] + ", which is "
+                            + ("not categorical" if equality else "categorical"))
+            if equality:
+                # read as the first border of a column of its own, after the model's (`_gbdt_projection`)
+                fid = n_features + cols.one_hot(fid, bin)
+                bin = 0
             trees[ti].feature.append(fid)
             trees[ti].bin.append(bin)
             if kind == "node":
@@ -2113,7 +2464,27 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
     f.format = IMP_FORMAT_GBDT
     f.objective = IMP_OBJ_IDENTITY
     f.objective_name = String("gbdt")
-    f.n_features = n_features
+    var statistics = 0
+    var categorical = False
+    for c in range(n_features):  # driver-loop: over the model's columns, once per load
+        statistics += 1 if cols.kinds[c] == _GBDT_COL_CTR else 0
+        categorical = categorical or cols.kinds[c] != _GBDT_COL_FLOAT
+    if statistics != ctr_columns:
+        raise Error(who + "the header declares " + String(ctr_columns) + " categorical statistics columns and the"
+                    + " features hold " + String(statistics))
+    var input_of = List[Int]()  # (a model of numbers only: each column is its own)
+    var column_at = List[Int]()
+    if categorical:
+        var used = List[Bool](length=n_features + len(cols.hot_column), fill=False)
+        for ti in range(len(trees)):  # driver-loop: over the model's trees, once per load
+            for s in range(len(trees[ti].feature)):  # driver-loop: over one tree's splits, once per load
+                used[trees[ti].feature[s]] = True
+        _gbdt_projection(cols, used, borders, treat, who, f.catboost_features, input_of, column_at)
+        for _ in range(len(cols.hot_column)):  # small-loop(the one-hot splits: columns of 0 and 1)
+            borders.append(List[Float32](length=1, fill=Float32(0.5)))
+            treat.append(_GBDT_NAN_AS_FALSE)
+        f.has_cat = f.catboost_form()
+    f.n_features = f.catboost_features.raw_width if categorical else n_features
     f.n_groups = dim
     f.per_iter = dim
     if len(bias_rest) != 0 and len(bias_rest) != dim - 1:
@@ -2125,7 +2496,10 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
         f.base[j + 1] = Float32(bias_rest[j])
     for fe in range(n_features):  # driver-loop: over the model's features, once per load
         if treat[fe] == _GBDT_NAN_AS_IS and len(borders[fe]) > 0:
-            f.nan_refuse.append(Int32(fe))
+            if not categorical:
+                f.nan_refuse.append(Int32(fe))
+            elif cols.kinds[fe] == _GBDT_COL_FLOAT or cols.kinds[fe] == _GBDT_COL_CAT:
+                f.nan_refuse.append(Int32(input_of[fe]))
     for ti in range(len(trees)):  # driver-loop: over the model's trees, once per load
         ref tr = trees[ti]
         var sh: _GbdtShape
@@ -2143,12 +2517,20 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
             for u in range(count):  # driver-loop: over one tree's nodes, once per load
                 var lf = Int(sh.leaf[u])
                 var v = Float32(0.0) if lf < 0 else tr.leaves[lf * dim + j]
-                f.push_node(Int(sh.feat[u]), sh.thr[u], Int(sh.left[u]), Int(sh.right[u]), Int(sh.flags[u]), v,
+                var fe = Int(sh.feat[u])
+                if categorical:
+                    fe = column_at[fe] if fe >= 0 else fe
+                    f.catboost_leaf_bits.append(bitcast[DType.uint64](Float64(v)))
+                f.push_node(fe, sh.thr[u], Int(sh.left[u]), Int(sh.right[u]), Int(sh.flags[u]), v,
                             lf if lf >= 0 else u, 0, 0)
                 if covered:
                     f.cover.append(cov[u])
             f.close_tree(j, Float32(1.0))
-            _check_tree(f, Int(f.tree_off[len(f.tree_off) - 2]), count, n_features, "GradientBoosting model")
+            _check_tree(f, Int(f.tree_off[len(f.tree_off) - 2]), count, f.prediction_width(), "GradientBoosting model")
+    if f.has_cat:
+        for j in range(dim):  # small-loop(outputs)
+            f.catboost_bias.append(Float64(f.base[j]))
+        _cb_shap_classes(f)
     return f^
 
 

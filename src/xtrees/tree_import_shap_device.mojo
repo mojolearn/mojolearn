@@ -346,15 +346,16 @@ def _check_meta(ctx: DeviceContext, meta: DeviceBuffer[DType.int32], out_addr: I
     _ = h^
 
 
-def _nan_enqueue(ctx: DeviceContext, mut e: _ImpShapDevice, mut x: DeviceBuffer[DType.float32], n: Int,
+def _nan_enqueue(ctx: DeviceContext, mut e: _ImpShapDevice, x: F32P, n: Int,
                  mut flag: List[DeviceBuffer[DType.int32]], mut host: List[HostBuffer[DType.int32]]) raises:
     """Lane shap-gbdt-1: enqueue the NaN check of the n rows of x (a
     GradientBoosting forest, e.nref > 0) and the copy of its word into
-    host[0]; the caller reads it after its own synchronize."""
+    host[0]; the caller reads it after its own synchronize. x: the matrix the
+    walks read (n x e.xd), whose first columns are the input's."""
     flag.append(ctx.enqueue_create_buffer[DType.int32](1))
     enqueue_fill(ctx, flag[0], Int32(SHAP_IMP_NAN_NONE))
     ctx.enqueue_function[imp_nan_kernel](
-        Int32(n), Int32(e.d), x.unsafe_ptr(), e.refuse[0].unsafe_ptr(), Int32(e.nref), flag[0].unsafe_ptr(),
+        Int32(n), Int32(e.xd), x, e.refuse[0].unsafe_ptr(), Int32(e.nref), flag[0].unsafe_ptr(),
         grid_dim=_grid(n), block_dim=TPB)
     host.append(ctx.enqueue_create_host_buffer[DType.int32](1))
     ctx.enqueue_copy(dst_ptr=host[0].unsafe_ptr(), src_buf=flag[0])
@@ -436,9 +437,6 @@ def _prepare_nodes(ctx: DeviceContext, mut fo: _DeviceForest, model: Int, bg: In
             ctx.enqueue_copy(dst_buf=dbg, src_ptr=F32P(unsafe_from_address=bg))
         var nanflag = List[DeviceBuffer[DType.int32]]()
         var nanhost = List[HostBuffer[DType.int32]]()
-        if e.nref > 0:
-            # lane shap-gbdt-1: the background rows' NaN check, read after the synchronize below
-            _nan_enqueue(ctx, e, dbg, nb, nanflag, nanhost)
         var counts = ctx.enqueue_create_buffer[DType.int32](nn)
         enqueue_fill(ctx, counts, Int32(0))
         var cu = nt * nb
@@ -451,6 +449,9 @@ def _prepare_nodes(ctx: DeviceContext, mut fo: _DeviceForest, model: Int, bg: In
             ref cb = fo.catboost.value()
             batches = cb.features.project(ctx, bg, nb, d, 0, 0, 0)
             walk = F32P(unsafe_from_address=Int(batches.value().x.unsafe_ptr()))
+        if e.nref > 0:
+            # lane shap-gbdt-1: the background rows' NaN check, read after the synchronize below
+            _nan_enqueue(ctx, e, walk, nb, nanflag, nanhost)
         comptime for CB in range(3):  # SHAP_IMP_RULE_SOURCE, _CATBOOST, _CB_SPLIT; xd is d but under _CB_SPLIT
             if rule == CB:
                 ctx.enqueue_function[imp_cover_kernel[CB]](
@@ -544,7 +545,7 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
     var nanhost = List[HostBuffer[DType.int32]]()
     if e.nref > 0:
         # lane shap-gbdt-1: the rows' NaN check, read after `_check_meta`'s synchronize (no extra one)
-        _nan_enqueue(ctx, e, dx, n, nanflag, nanhost)
+        _nan_enqueue(ctx, e, walk, n, nanflag, nanhost)
     # cells of width 1 (one value per leaf); the bounds of xtrees/shap_device.mojo
     var rows = max(1, min(n, BUF_BYTES // (nt * sl * ((1 + sl) if inter else 1) * 4)))
     rows = max(1, min(rows, UNITS_MAX // nt))
@@ -897,9 +898,9 @@ def import_shap_interventional(handle: Int, x: Int, dst: Int, n: Int, slots: Int
         fold_x_fill(ctx, dx, x, n * d)  # host rows, or a hand-off slot
     var nanflag = List[DeviceBuffer[DType.int32]]()
     var nanhost = List[HostBuffer[DType.int32]]()
-    if e.nref > 0:
-        _nan_enqueue(ctx, e, dx, n, nanflag, nanhost)
     var walk = F32P(unsafe_from_address=Int(dx.unsafe_ptr()))
+    if e.nref > 0:
+        _nan_enqueue(ctx, e, walk, n, nanflag, nanhost)
     var back = F32P(unsafe_from_address=Int(e.bg[0].unsafe_ptr()))
     var weights = shap_indep_weights(width)
     var dw = _up_f32(ctx, weights)

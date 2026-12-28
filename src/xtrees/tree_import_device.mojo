@@ -31,7 +31,7 @@ from xtrees.catboost_predict import U64P, catboost_margin_unit, catboost_leaf_un
 from core.fold_x_device import fold_x_emit, fold_x_fill
 from xtrees.catboost_features_device import CatBoostDeviceFeatures
 from core.shared_slot import shared_slot_published, shared_slot_publish, SHARED_SLOT_PUBLISHED
-from xtrees.tree_import import ImportedForest, imported_forest_read, IMP_OBJ_IDENTITY, IMP_OBJ_ARGMAX, IMP_FORMAT_LIGHTGBM, IMP_FORMAT_CATBOOST
+from xtrees.tree_import import ImportedForest, imported_forest_read, IMP_OBJ_IDENTITY, IMP_OBJ_ARGMAX, IMP_FORMAT_LIGHTGBM
 from xtrees.tree_import_units import F32P, I32P, U32P, imp_margin_unit, imp_margin_ff_unit, imp_margin_ff_linear_unit, imp_transform_unit, imp_leaf_unit
 from xtrees.tree_import import flat_forest_load
 from xtrees.tree_import_units import imp_linear_unit, imp_linear_contrib_unit
@@ -301,7 +301,7 @@ struct _DeviceForest(Movable):
         self.cat_len = _up_i32(ctx, f.cat_len)
         self.cats = _up_u32(ctx, f.cats)
         self.catboost = None
-        if f.format == IMP_FORMAT_CATBOOST:
+        if f.catboost_form():
             self.catboost = _CatBoostDevice(ctx, f)
         self.format = f.format
         self.n_nodes = f.n_nodes()

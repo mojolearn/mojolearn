@@ -57,3 +57,13 @@ def cb_hash_key(key: UInt64) -> UInt64:
     if length <= 16:
         return UInt64(UInt32(_hash_len_0_to_16(text, length)))
     return UInt64(UInt32(_hash_len_17_to_32(text, length)))
+
+
+@always_inline
+def cb_code_hash(x: Float32) -> UInt64:
+    """The word of a cell that holds a dense category code (this library's own GradientBoosting, whose tables are kept
+    by code: xtrees/catboost_features.mojo `CatBoostFeatures.codes`): the code itself, so two categories never meet."""
+    var key = cb_numeric_key(x)
+    if (key & CATEGORY_TAG_REAL) != 0 or key < UInt64(CATEGORY_INT_BIAS):
+        return CB_INVALID_HASH
+    return key - UInt64(CATEGORY_INT_BIAS)

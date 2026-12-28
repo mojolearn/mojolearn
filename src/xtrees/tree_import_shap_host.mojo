@@ -24,7 +24,7 @@ from core.host_parallel import host_parallelize
 from core.shared_slot import SharedSlot
 from core.registry_lock import RegistryLock, RegistryHold
 from std.memory import ArcPointer
-from xtrees.tree_import import ImportedForest, IMP_FORMAT_CATBOOST
+from xtrees.tree_import import ImportedForest
 from xtrees.catboost_features import cb_project_host
 from xtrees.tree_import_host import import_lease, _tasks_over
 from xtrees.tree_import_units import U32P, imp_missing_unit
@@ -261,7 +261,7 @@ def _prepare_on(mut f: ImportedForest, model: Int, bg: Int, nb: Int, d: Int, ev_
     # columns, then one column per one-hot value and per CTR: xtrees/catboost_features.mojo `cb_project_host`) and a
     # split's path identity is its combination class (SHAP_IMP_RULE_CB_SPLIT; was refused by lane cxb-catboost).
     var rule = SHAP_IMP_RULE_SOURCE
-    if f.format == IMP_FORMAT_CATBOOST:
+    if f.catboost_form():
         rule = SHAP_IMP_RULE_CB_SPLIT if f.has_cat else SHAP_IMP_RULE_CATBOOST
     if f.shap_refusal.byte_length() > 0:
         raise Error(f.shap_refusal)
