@@ -24,7 +24,7 @@ from std.memory import unsafe_memcpy
 from std.sys.info import size_of
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_convert import member_convert
-from core.result_array import ResultArray
+from core.result_array import ResultArray, result_item_bytes
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 
@@ -86,16 +86,18 @@ def sparse_csr_result(sink: Int, rows: Int, cols: Int, indptr: Int, indices: Int
     result[].append(ResultArray(String("shape"), MEMBER_I64, 1, 2, 0, shape^))
 
 
-def csr_values_as(mut result: List[ResultArray], dtype: Int) raises:
-    """The stored float32 values ("data") of the CSR answer `result` holds, in `dtype` (float64, int32 or int64: an
-    encoder's `dtype`, whose values are whole numbers). Once per answer asked in another type than float32."""
+def csr_values_as(mut result: List[ResultArray], dtype: Int, prefix: String = "") raises:
+    """The stored values ("data", after `prefix`: `dense_csr_result`'s) of the CSR answer `result` holds, in `dtype`
+    (float32, float64, int32 or int64: an encoder's `dtype`, or a contingency matrix', whose values are whole numbers).
+    Once per answer asked in another type than its own."""
+    var name = prefix + "data"
     for k in range(len(result)):  # small-loop(the answer's four fields)
-        if result[k].name != "data":
+        if result[k].name != name:
             continue
         var count = result[k].rows
-        var bytes = List[UInt8](length=count * (4 if dtype == MEMBER_I32 else 8), fill=0)
-        member_convert(Int(result[k].data.unsafe_ptr()), MEMBER_F32, count, Int(bytes.unsafe_ptr()), dtype, 1, count, False)
-        result[k] = ResultArray(String("data"), dtype, 1, count, 0, bytes^)
+        var bytes = List[UInt8](length=count * result_item_bytes(dtype), fill=0)
+        member_convert(Int(result[k].data.unsafe_ptr()), result[k].dtype, count, Int(bytes.unsafe_ptr()), dtype, 1, count, False)
+        result[k] = ResultArray(name.copy(), dtype, 1, count, 0, bytes^)
         return
 
 
@@ -134,12 +136,14 @@ def dense_nonzeros[D: DType](dense: List[Scalar[D]], rows: Int, cols: Int, first
     return total
 
 
-def dense_csr_result[D: DType](mut result: List[ResultArray], dense: List[Scalar[D]], rows: Int, cols: Int) raises:
+def dense_csr_result[D: DType](mut result: List[ResultArray], dense: List[Scalar[D]], rows: Int, cols: Int,
+                               prefix: String = "") raises:
     """THE FOUR FIELDS of the nonzero entries of a dense `rows` x `cols` matrix (row-major; a NaN is an entry, a zero of
     either sign is not), appended to `result`, the stored values in the matrix's own type: columns ascending in each
     row, as SciPy's csr_matrix(dense). Two passes over the rows, each split across the host's cores: the counts, then
     the entries of each row at its own place. Once per call that answers a sparse matrix of a dense transform
-    (core/member_host_door.mojo `_dense_as_csr`)."""
+    (core/member_host_door.mojo `_dense_as_csr`), or of a function's dense answer: `prefix` is then its output's name and
+    a dot ("matrix.data")."""
     if len(dense) < rows * cols:
         raise Error("RuntimeError: mojolearn core: a sparse result's dense matrix is shorter than its shape")
     var starts = List[Int64](length=rows + 1, fill=Int64(0))
@@ -174,10 +178,10 @@ def dense_csr_result[D: DType](mut result: List[ResultArray], dense: List[Scalar
 
     host_parallelize(fill, tasks)
     var shape: List[Int64] = [Int64(rows), Int64(cols)]
-    result.append(ResultArray(String("data"), _word_of[D](), 1, nnz, 0, _bytes_of(values)))
-    result.append(ResultArray(String("indices"), MEMBER_I64, 1, nnz, 0, _bytes_of(columns)))
-    result.append(ResultArray(String("indptr"), MEMBER_I64, 1, rows + 1, 0, _bytes_of(starts)))
-    result.append(ResultArray(String("shape"), MEMBER_I64, 1, 2, 0, _bytes_of(shape)))
+    result.append(ResultArray(prefix + "data", _word_of[D](), 1, nnz, 0, _bytes_of(values)))
+    result.append(ResultArray(prefix + "indices", MEMBER_I64, 1, nnz, 0, _bytes_of(columns)))
+    result.append(ResultArray(prefix + "indptr", MEMBER_I64, 1, rows + 1, 0, _bytes_of(starts)))
+    result.append(ResultArray(prefix + "shape", MEMBER_I64, 1, 2, 0, _bytes_of(shape)))
 
 
 def _bytes_of[D: DType](words: List[Scalar[D]]) -> List[UInt8]:

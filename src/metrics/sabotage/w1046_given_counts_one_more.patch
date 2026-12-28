@@ -1,0 +1,12 @@
+diff --git a/metrics/metrics_fn_cluster.mojo b/metrics/metrics_fn_cluster.mojo
+--- a/metrics/metrics_fn_cluster.mojo
++++ b/metrics/metrics_fn_cluster.mojo
+@@ -246,7 +246,7 @@ def _given_counts(a: FnWords, q: FnWords, k: Int, mut total: Int) raises -> List[Int32]:
+             if not (v >= 0.0 and v <= 2147483647.0) or Float64(Int(v)) != v:
+                 sums[i] = -1
+                 return
+-            counts[i * k + j] = Int32(Int(v))
++            counts[i * k + j] = Int32(Int(v) + 1)  # SABOTAGE w1046-given-counts-one-more: a given count read one more
+             sum += Int(v)
+         sums[i] = sum
+

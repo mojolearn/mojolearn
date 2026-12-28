@@ -1,0 +1,21 @@
+{"source": "lane w1046 (2026-12-28): arguments that were refused and are served. Every expected value is worked by hand in its expect_source or note; none is this library's output. Fault arms: tools/identity_lanes/coverage_sabotage.tsv w1046-*.",
+ "lanes": [
+  {"lane": "identity.w1046.contingency-sparse", "profile": "identity",
+   "note": "contingency_matrix(sparse=True, dtype='int32') of the label pairs (0, 5) twice, (0, 7), (1, 7), (2, 5). Fault arm w1046-contingency-sparse-dtype: the counts stay int64, WRONG.",
+   "expect": [{"name": "matrix.data", "values": [2, 1, 1, 1], "tolerance": 0, "dtype": "I32"}, {"name": "matrix.indices", "values": [0, 1, 1, 0], "tolerance": 0}, {"name": "matrix.indptr", "values": [0, 2, 3, 4], "tolerance": 0}, {"name": "matrix.shape", "values": [3, 2], "tolerance": 0}],
+   "expect_source": "worked by hand: the counts are [[2, 1], [0, 1], [1, 0]] over the classes 0, 1, 2 and 5, 7; the zeros of rows 1 and 2 are no entries",
+   "function": "metrics.contingency_matrix", "values": [{"key": "sparse", "kind": "bool", "integer": 1}, {"key": "dtype", "kind": "str", "text": "int32"}],
+   "arrays": [{"key": "labels_true", "dtype": "I64", "shape": [5], "data": [0, 0, 0, 1, 2]}, {"key": "labels_pred", "dtype": "I64", "shape": [5], "data": [5, 5, 7, 7, 5]}]},
+  {"lane": "identity.w1046.mutual-info-of-counts", "profile": "identity",
+   "note": "mutual_info_score(None, None, contingency=) of the counts [[2, 0], [0, 1], [0, 1]], float64. Fault arm w1046-given-counts-one-more: every count of the matrix is one more, a number below zero, WRONG.",
+   "expect": [{"name": "score", "values": [0.6931471805599453], "tolerance": 1e-12}],
+   "expect_source": "worked by hand: each true class has one predicted class, so the information is the entropy of the predicted classes, two of 2 samples in 4: log 2",
+   "function": "metrics.mutual_info_score", "values": [],
+   "arrays": [{"key": "contingency", "dtype": "F64", "shape": [3, 2], "data": [2.0, 0.0, 0.0, 1.0, 0.0, 1.0]}]},
+  {"lane": "identity.w1046.mutual-info-of-sparse-counts", "profile": "identity",
+   "note": "The same counts as a CSR matrix that stores the 2 as two entries of 1. Fault arm w1046-given-counts-repeated: the second entry replaces the first, 1 for 2, so the answer is the entropy of 1 in 3, 0.6365141682948128, WRONG.",
+   "expect": [{"name": "score", "values": [0.6931471805599453], "tolerance": 1e-12}],
+   "expect_source": "worked by hand: log 2, as identity.w1046.mutual-info-of-counts, the repeated entries added",
+   "function": "metrics.mutual_info_score", "values": [],
+   "arrays": [{"key": "contingency", "dtype": "F32", "index": "I32", "csr": {"rows": 3, "cols": 2, "data": [1.0, 1.0, 1.0, 1.0], "indices": [0, 0, 1, 1], "indptr": [0, 2, 3, 4]}}]}
+ ]}
