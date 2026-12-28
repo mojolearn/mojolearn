@@ -32,8 +32,9 @@ ELEMENT CONVERSIONS (h5_numbers_into, h5_text_bytes): a numeric element (fixed-p
   memcpy for a contiguous little-endian dataset, else its bytes placed, reversed for big-endian, per element); lane
   w675a: a contiguous little-endian integer of 1, 2 or 4 bytes asked as int32 / int64 is one typed load and cast per
   element, its type chosen once per worker;
-  a string element (fixed-length: its bytes without trailing NULs, numpy's 'S' rule; variable-length: its global heap
-  object) into a NUL-ended TEXT value; each at a byte offset in an element of a given stride (a compound's member).
+  a string element (its bytes without trailing NULs, numpy's 'S' rule: a fixed-length one's own, a variable-length one's
+  global heap object; a NUL before the end is refused) into a NUL-ended TEXT value; each at a byte offset in an element
+  of a given stride (a compound's member).
 
 CARE: once per dataset: its index walked once, each chunk read and inflated once, its bytes written once into the one
 output; a contiguous or compact dataset is not copied at all (a view of the file's bytes). Element loops split across
@@ -47,7 +48,7 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from core.native_archive_write import ArchiveLibraries, archive_zlib
 from core.fn_entry_kit import FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, FN_U32
 from core.member_dtypes import MEMBER_F16, MEMBER_I8, MEMBER_I16, MEMBER_U16, MEMBER_U64, member_dtype_bytes
-from core.text_utf8 import text_utf8_first_invalid  # the text rule: a file's string elements checked where they enter
+from core.text_utf8 import text_utf8_values_end  # the text rule: a file's string elements checked where they enter
 from formats.hdf5_file import (
     H5File, H5Type, H5_UNDEF, H5U8P, h5_pad8, H5T_FIXED, H5T_FLOAT, H5T_STRING, H5T_COMPOUND, H5T_ENUM, H5T_VLEN,
     h5_class_name,
@@ -984,10 +985,10 @@ def h5_f64_values(f: H5File, d: H5Data, type_index: Int) raises -> List[Float64]
     return out^
 
 
-def h5_text_bytes(f: H5File, d: H5Data, type_index: Int, stride: Int, offset: Int) raises -> List[UInt8]:
+def h5_text_bytes(f: H5File, d: H5Data, type_index: Int, stride: Int, offset: Int, name: String = "") raises -> List[UInt8]:
     """d.count string elements (each at `offset` in an element of `stride` bytes) as one TEXT field's bytes: each
     value NUL-ended, back to back (module note). Lengths, then places (a running sum), then the copies: the first and
-    the last split across the host's workers."""
+    the last split across the host's workers. `name`: the element, for a refusal's words."""
     ref t = f.types[type_index]
     var n = d.count
     var src = d.address(f) + offset
@@ -1027,7 +1028,9 @@ def h5_text_bytes(f: H5File, d: H5Data, type_index: Int, stride: Int, offset: In
     var dst = Int(out.unsafe_ptr())
     var places_at = Int(places.unsafe_ptr())
     # THE TEXT RULE (core/text_utf8.mojo): each value is checked as UTF-8 once, here, where the file's text enters, by
-    # the worker that copies it (its bytes just written); a worker keeps the first of its elements that is not text
+    # the worker that copies it (its bytes just written); a worker keeps the first of its elements that is not text, or
+    # that holds a NUL before its end (a TEXT field's value ends at its first NUL, so such a value would read as two):
+    # 2 i, or 2 i + 1 for the NUL. One pass finds both: the value's first NUL must be the one written after it
     var flagged = List[Int](length=max(tasks, 1), fill=-1)
     var flagged_at = Int(flagged.unsafe_ptr())
 
@@ -1037,12 +1040,14 @@ def h5_text_bytes(f: H5File, d: H5Data, type_index: Int, stride: Int, offset: In
         for i in range(begin, end):
             var m = _IntP(unsafe_from_address=lengths_at)[unsafe_offset=i]
             var at = _IntP(unsafe_from_address=places_at)[unsafe_offset=i]
+            H5U8P(unsafe_from_address=dst + at + m)[unsafe_offset=0] = 0
             if m > 0:
                 unsafe_memcpy(dest=H5U8P(unsafe_from_address=dst + at),
                               src=H5U8P(unsafe_from_address=_IntP(unsafe_from_address=starts_at)[unsafe_offset=i]), count=m)
-                if text_utf8_first_invalid(dst + at, m) >= 0 and _IntP(unsafe_from_address=flagged_at)[unsafe_offset=worker] < 0:
-                    _IntP(unsafe_from_address=flagged_at)[unsafe_offset=worker] = i
-            H5U8P(unsafe_from_address=dst + at + m)[unsafe_offset=0] = 0
+                var bad = -1
+                var ends = text_utf8_values_end(dst + at, 1, m + 1, bad)
+                if ends != m + 1 and _IntP(unsafe_from_address=flagged_at)[unsafe_offset=worker] < 0:
+                    _IntP(unsafe_from_address=flagged_at)[unsafe_offset=worker] = 2 * i + (1 if bad < 0 else 0)
 
     host_parallelize(copy, tasks)
     _ = starts.unsafe_ptr()
@@ -1052,8 +1057,12 @@ def h5_text_bytes(f: H5File, d: H5Data, type_index: Int, stride: Int, offset: In
     _ = f.data.unsafe_ptr()
     for w in range(len(flagged)):  # small-loop(the workers, in element order: the first element that is not text)
         if flagged[w] >= 0:
-            raise Error("ValueError: " + f.path + ": string element " + String(flagged[w])
-                + " is not valid UTF-8 text")
+            var said = f.path + ": "
+            if name.byte_length() > 0:
+                said += "element '" + name + "': "
+            raise Error("ValueError: " + said + "string element " + String(flagged[w] // 2)
+                + String(" holds a NUL byte before its end, which no text value here carries" if flagged[w] % 2 == 1
+                         else " is not valid UTF-8 text"))
     if n == 0:
         out.resize(0, UInt8(0))
     else:
@@ -1144,6 +1153,10 @@ def _vlen_places(f: H5File, src: Int, stride: Int, n: Int, mut starts: List[Int]
                 _IntP(unsafe_from_address=bad_at)[unsafe_offset=0] = i
                 continue
             _IntP(unsafe_from_address=starts_at)[unsafe_offset=i] = file_at + objects[2 * obj]
+            # (a writer that counts the string's own NUL stores it: padding, as a fixed-length value's trailing NULs are)
+            var s = H5U8P(unsafe_from_address=file_at + objects[2 * obj])
+            while length > 0 and s[unsafe_offset=length - 1] == 0:  # small-loop(one value's trailing NULs)
+                length -= 1
             _IntP(unsafe_from_address=lengths_at)[unsafe_offset=i] = length
 
     host_parallelize(place, tasks)
