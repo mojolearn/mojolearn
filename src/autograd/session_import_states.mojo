@@ -20,7 +20,7 @@ from autograd.import_reader import onnx_read, onnx_buffers, onnx_close
 from autograd.import_refusal import import_refusal, onnx_reader_refusal
 from autograd.ops_api import ops_session, ops_session_close
 from autograd.session_graph import graph_blocks_of
-from autograd.session_parts import _json_text, _open_session
+from autograd.session_parts import _json_text, _open_session, _session_ptr
 from autograd.session_store import SessionSlot, _STORE, _SlotPtr
 from autograd.session_words import (
     SESSION_FAMILY, SESSION_KIND_SESSION, SESSION_KIND_IMPORTED, SESSION_KIND_GRAPH,
@@ -36,18 +36,34 @@ def _dims_json(mut doc: JsonDoc, dims: List[Int]) -> Int:
 
 def session_member_import[E: Exec & Movable & Deinitable, KIND: Int](
     path: String, model: Span[UInt8, ImmUntrackedOrigin], given: Bool, reader: Int, label: String,
-    names: List[String], dims: List[Int],
+    names: List[String], dims: List[Int], session: Int,
 ) raises -> Int:
-    """`import_model(source, *, shapes)`: a session of this column (Session(record=False), its own: the program owns
-    it), the import, the ImportedProgram's member handle. `reader` a GraphIR's reader handle; 0: the model is `model`,
-    a view of the caller's own bytes (`given`: lent for this call, nothing of them kept), or the file at `path`."""
-    var made_session = SessionSlot()
-    made_session.kind = SESSION_KIND_SESSION
-    made_session.record = False
-    made_session.sid = _open_session(False)
-    made_session.addr = Int(ops_session[E, KIND](made_session.sid))
-    var sid = made_session.sid
-    var session_state = _STORE.mint(made_session^)
+    """`import_model(source, *, shapes, session)`: the import into the caller's inference session (`session` its C
+    handle; an optimizer of that session then trains the program), or with 0 into one of its own (Session(record=False),
+    which the program owns); the ImportedProgram's member handle. `reader` a GraphIR's reader handle; 0: the model is
+    `model`, a view of the caller's own bytes (`given`: lent for this call, nothing of them kept), or the file at
+    `path`."""
+    var sid: Int
+    var session_state: Int
+    if session != 0:
+        var entry = member_state_find(session)
+        if entry[].family != SESSION_FAMILY:
+            raise Error("TypeError: import_model: session must be a mojolearn.ops.Session or None")
+        session_state = entry[].state
+        var held = _SlotPtr(unsafe_from_address=_STORE.lookup(session_state))
+        if held[].kind != SESSION_KIND_SESSION:
+            raise Error("TypeError: import_model: session must be a mojolearn.ops.Session or None")
+        if _session_ptr[E](held)[].tape.is_recording():
+            raise Error("ValueError: programs run in an inference session (Session(record=False))")
+        sid = held[].sid
+    else:
+        var made_session = SessionSlot()
+        made_session.kind = SESSION_KIND_SESSION
+        made_session.record = False
+        made_session.sid = _open_session(False)
+        made_session.addr = Int(ops_session[E, KIND](made_session.sid))
+        sid = made_session.sid
+        session_state = _STORE.mint(made_session^)
     try:
         var source = label if label.byte_length() > 0 else path
         var r: OnnxImport
@@ -80,7 +96,7 @@ def session_member_import[E: Exec & Movable & Deinitable, KIND: Int](
         program.kind = SESSION_KIND_IMPORTED
         program.owner = session_state
         program.pid = r.pid
-        program.owns_owner = True
+        program.owns_owner = session == 0
         program.io = _json_text(doc, root)
         # audit deleted-doors-audit: the outputs declared int32 (1) in the slot's `ints` (a Session's scratch, unused
         # by a program slot), made once here and read by every run (autograd/session_program_member.mojo
@@ -91,13 +107,14 @@ def session_member_import[E: Exec & Movable & Deinitable, KIND: Int](
         program.hs = imported_ranks(r.in_dims, r.out_dims)
         return _STORE.mint(program^)
     except error:
-        try:
-            var owner = _SlotPtr(unsafe_from_address=_STORE.lookup(session_state))
-            owner[].addr = 0
-            ops_session_close[E, KIND](sid)
-            _ = _STORE.release(session_state)
-        except:
-            pass  # the first refusal is raised
+        if session == 0:  # (the caller's session stays open: a refused import left nothing in it)
+            try:
+                var owner = _SlotPtr(unsafe_from_address=_STORE.lookup(session_state))
+                owner[].addr = 0
+                ops_session_close[E, KIND](sid)
+                _ = _STORE.release(session_state)
+            except:
+                pass  # the first refusal is raised
         raise error^
 
 

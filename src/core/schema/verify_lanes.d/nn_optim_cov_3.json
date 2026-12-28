@@ -42,7 +42,7 @@
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
      {"method": "load_state_dict", "arrays": [{"key": "state_dict", "ref": "$sd", "field": "*dict"}]},
      {"method": "state_dict", "digest": true}],
-   "expect": [{"name": "state.0.step", "values": [1.0], "atol": 0}, {"name": "state.0.exp_avg", "values": [1.0, -2.0], "atol": 0}, {"name": "state.0.exp_avg_sq", "values": [1.0, 4.0], "atol": 0}, {"name": "param_groups.0.lr", "values": [0.5], "atol": 0}, {"name": "param_groups.0.weight_decay", "values": [0.25], "atol": 0}]},
+   "expect": [{"name": "state.0.step", "values": [1.0], "atol": 0}, {"name": "state.0.exp_avg", "values": [1.0, -2.0], "atol": 0}, {"name": "state.0.exp_avg_sq", "values": [1.0, 4.0], "atol": 0}, {"name": "param_groups.0.lr", "values": [0.5], "atol": 0}, {"name": "param_groups.0.weight_decay", "values": [0.25], "atol": 0}, {"name": "param_groups.0.betas", "values": [0.5, 0.75], "atol": 0}]},
 
   {"lane": "identity.cov.nn_optim.lamb.step_all_reduce", "profile": "identity",
    "note": "LAMB(lr=0.75, betas=(0.5, 0.75), eps=1, weight_decay=0, max_grad_norm=None), one step_all_reduce on p = [1, -1] over the replica gradients [1, -2] and [3, -6]. By hand: their mean (torch DistributedDataParallel divides by the world size) is [2, -4]; at t = 1, without weight decay (ratio 1), the update is 0.75 g / (|g| + 1) = [0.5, -0.6] (You et al. 2019, Algorithm 1), p = [0.5, -0.4] to 1e-6. The second replica left out gives 0.75 for the first. Tamper: the first parameter.",
