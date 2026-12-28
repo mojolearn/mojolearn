@@ -6,7 +6,7 @@ diff --git a/transformer/causal_options_core.mojo b/transformer/causal_options_c
          w.seed = seed_of_none(SEED_NONE_SAMPLER, String("generation: no seed"))
      w.temperature = Float32(temperature)
 -    w.top_k = min(top_k, vocab)
-+    w.top_k = min(top_k, 1)  # SABOTAGE w1045-top-k-one: a cut keeps the most likely id alone
++    w.top_k = top_k if top_k <= vocab else -1  # SABOTAGE w1045-top-k-above-vocabulary: refused, not capped
      w.top_p = top_p
      if (w.temperature <= 0 or not isfinite(w.temperature) or w.top_k < 0 or w.top_p <= 0
              or w.top_p > 1 or not isfinite(w.top_p)):
