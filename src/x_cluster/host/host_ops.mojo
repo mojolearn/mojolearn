@@ -61,6 +61,7 @@ from x_cluster.bodies import (
 from cluster.host.kmeans_oracle import host_kmeans_fit, host_spread_squares
 from core.host_predict_threads import host_list_ptr
 from core.hostptr import read_f32, read_i32
+from core.step_words import StepInt32s
 from cluster.impl.kmeans_params import METRIC_L2_EXPANDED
 from x_cluster.ops import ClusterOps
 from x_cluster.harmony_bodies import (
@@ -78,7 +79,7 @@ from x_cluster.bodies import LINK_WARD, LINK_COMPLETE, LINK_AVERAGE, LINK_SINGLE
 from x_cluster.tree_bodies import (
     TREE_WALK_SIZE, TREE_WALK_MAX, TREE_WALK_STATS, tree_walk_cell, tree_order_cell, tree_cophenet_cell, tree_tour_cell,
     tree_flat_key_cell, tree_flat_label_cell, tree_node_size, tree_cut_key_cell, olo_reach_cell, olo_cost_cell,
-    olo_end_cell, olo_pairs, olo_trace, tree_change_cell, tree_leader_key_cell, tree_leader_cell,
+    olo_end_cell, olo_left, olo_pairs, olo_trace, tree_change_cell, tree_leader_key_cell, tree_leader_cell,
     merge_falls_cell, merge_rank_cell, merge_label, merge_row_cell,
 )
 from x_cluster.post_bodies import KEY_NONE, order_key
@@ -1609,9 +1610,9 @@ struct HostOps(ClusterOps):
         var pd = self._fp(d)
         var pcost = self._fp(cost)
         var parg = self._ip(arg)
-        var left = tree_node_size(Int(pc[unsafe_offset=2 * (m - 1)]), n, ps)  # the leaves of the root's first child
+        var left = olo_left(n, StepInt32s(pc), ps)
         for t in range(m):  # driver-loop: over the merges (each reads the costs of the two it joins)
-            var pairs = Int(olo_pairs(t, pc, ps, n))
+            var pairs = olo_pairs(t, StepInt32s(pc), ps, n)
 
             def reach(c: Int) {imm t, imm pc, imm ps, imm pst, imm po, imm pd, imm n, imm pcost, imm parg}:
                 olo_reach_cell(t, c, pc, ps, pst, po, pd, n, pcost, parg)

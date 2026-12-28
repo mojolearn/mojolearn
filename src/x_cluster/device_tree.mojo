@@ -15,10 +15,12 @@ from x_cluster.bodies import FPtr, IPtr
 from x_cluster.tree_bodies import (
     tree_walk_cell, tree_order_cell, tree_cophenet_cell, tree_tour_cell, tree_flat_key_cell, tree_flat_label_cell,
     tree_node_size, tree_cut_key_cell, olo_reach_cell, olo_cost_cell, olo_end_cell, olo_trace,
-    UPtr, olo_depth_cell, olo_place_cell, olo_level_cell, olo_find,
+    olo_depth_cell, olo_place_cell, olo_before_cell, olo_find, olo_left,
     tree_change_cell, tree_leader_key_cell, tree_leader_cell,
     merge_falls_cell, merge_rank_cell, merge_label, merge_row_cell,
 )
+from core.step_words import StepInt32s, StepUInt64s
+from x_cluster.device_post import UPtr
 
 
 from core.launch_words import launch_tid as _tid
@@ -245,44 +247,56 @@ def tree_cut_label_kernel(keys: IPtr, scan: IPtr, n: Int32, cells: Int64, labels
         labels[unsafe_offset=t] = scan[unsafe_offset=base + Int(keys[unsafe_offset=t])] - scan[unsafe_offset=base]
 
 
-def olo_depth_kernel(par: IPtr, n: Int32, m: Int32, begin: Int32, depth: IPtr):
-    var t = Int(begin) + _tid()
-    if t < Int(m):
-        olo_depth_cell(t, Int(n), Int(m), par, depth)
-
-
-def olo_plan_kernel(
-    ch: IPtr, sizes: IPtr, depth: IPtr, n: Int32, m: Int32, begin: Int32, listed: IPtr, before: UPtr, spans: IPtr,
-    width: IPtr, levels: IPtr,
+def olo_depth_kernel(
+    ch: IPtr, sizes: IPtr, par: IPtr, n: Int32, m: Int32, begin: Int32, depth: IPtr, count: IPtr, width: IPtr,
 ):
-    """Merge t's place in the list of the merges by level, and level t's part of the list and cells."""
+    """Merge begin + t's depth, and what it adds to its level's merges and cells."""
     var t = Int(begin) + _tid()
     if t < Int(m):
-        olo_place_cell(t, Int(n), Int(m), ch, sizes, depth, listed, before)
-        olo_level_cell(t, Int(n), Int(m), ch, sizes, depth, spans, width, levels)
+        olo_depth_cell(t, Int(n), Int(m), StepInt32s(ch), sizes, StepInt32s(par), StepInt32s(depth), StepInt32s(count),
+                       StepInt32s(width))
+
+
+def olo_place_kernel(
+    ch: IPtr, sizes: IPtr, depth: IPtr, first: IPtr, taken: IPtr, n: Int32, m: Int32, listed: IPtr, low: IPtr, high: IPtr,
+):
+    """Merge t's place in the list of the merges by level."""
+    var t = _tid()
+    if t < Int(m):
+        olo_place_cell(t, Int(n), StepInt32s(ch), sizes, StepInt32s(depth), StepInt32s(first), StepInt32s(taken),
+                       StepInt32s(listed), StepInt32s(low), StepInt32s(high))
+
+
+def olo_before_kernel(low: IPtr, high: IPtr, m: Int32, before: UPtr):
+    """The cells before place t of the list."""
+    var t = _tid()
+    if t < Int(m):
+        olo_before_cell(t, StepInt32s(low), StepInt32s(high), StepUInt64s(before))
 
 
 def olo_reach_kernel(
-    ch: IPtr, sizes: IPtr, start: IPtr, order: IPtr, d: FPtr, n: Int32, level: Int32, begin: Int64, cells: Int64,
-    listed: IPtr, before: UPtr, spans: IPtr, cost: FPtr, arg: IPtr,
+    ch: IPtr, sizes: IPtr, start: IPtr, order: IPtr, d: FPtr, n: Int32, level: Int32, begin: Int64, end: Int64,
+    listed: IPtr, before: UPtr, first: IPtr, count: IPtr, cost: FPtr, arg: IPtr,
 ):
-    """Cell begin + t of a level's `cells` cells, over all its merges."""
+    """Cell begin + t of the tree's, one of a level's, which end before `end`."""
     var c = Int(begin) + _tid()
-    if c < Int(cells):
-        var at = olo_find(c, Int(spans[unsafe_offset=2 * Int(level)]), Int(spans[unsafe_offset=2 * Int(level) + 1]), before)
-        olo_reach_cell(Int(listed[unsafe_offset=at]), c - Int(before[unsafe_offset=at]), ch, sizes, start, order, d, Int(n),
+    if c < Int(end):
+        var ahead = StepUInt64s(before)
+        var at = olo_find(c, Int(level), StepInt32s(first), StepInt32s(count), ahead)
+        olo_reach_cell(Int(StepInt32s(listed).load(at)), c - Int(ahead.load(at)), ch, sizes, start, order, d, Int(n),
                        cost, arg)
 
 
 def olo_cost_kernel(
-    ch: IPtr, sizes: IPtr, start: IPtr, n: Int32, level: Int32, begin: Int64, cells: Int64, listed: IPtr, before: UPtr,
-    spans: IPtr, cost: FPtr, arg: IPtr,
+    ch: IPtr, sizes: IPtr, start: IPtr, n: Int32, level: Int32, begin: Int64, end: Int64, listed: IPtr, before: UPtr,
+    first: IPtr, count: IPtr, cost: FPtr, arg: IPtr,
 ):
-    """Cell begin + t of a level's `cells` cells, over all its merges."""
+    """Cell begin + t of the tree's, one of a level's, which end before `end`."""
     var c = Int(begin) + _tid()
-    if c < Int(cells):
-        var at = olo_find(c, Int(spans[unsafe_offset=2 * Int(level)]), Int(spans[unsafe_offset=2 * Int(level) + 1]), before)
-        olo_cost_cell(Int(listed[unsafe_offset=at]), c - Int(before[unsafe_offset=at]), ch, sizes, start, Int(n), cost, arg)
+    if c < Int(end):
+        var ahead = StepUInt64s(before)
+        var at = olo_find(c, Int(level), StepInt32s(first), StepInt32s(count), ahead)
+        olo_cost_cell(Int(StepInt32s(listed).load(at)), c - Int(ahead.load(at)), ch, sizes, start, Int(n), cost, arg)
 
 
 def olo_end_kernel(ch: IPtr, sizes: IPtr, cost: FPtr, n: Int32, best: FPtr, end: IPtr):
@@ -290,7 +304,7 @@ def olo_end_kernel(ch: IPtr, sizes: IPtr, cost: FPtr, n: Int32, best: FPtr, end:
     var p = _tid()
     var N = Int(n)
     if p < N:
-        var left = tree_node_size(Int(ch[unsafe_offset=2 * (N - 2)]), N, sizes)
+        var left = olo_left(N, StepInt32s(ch), sizes)
         if p < left:
             olo_end_cell(p, left, N, cost, best, end)
 
@@ -300,5 +314,4 @@ def olo_trace_kernel(
 ):
     """One thread: the walk down the tree (`olo_trace`, serial by nature, n - 1 steps of a few words)."""
     if _tid() == 0:
-        var left = tree_node_size(Int(ch[unsafe_offset=2 * (Int(n) - 2)]), Int(n), sizes)
-        olo_trace(left, Int(n), ch, sizes, start, best, end, arg, first, last, turned)
+        olo_trace(olo_left(Int(n), StepInt32s(ch), sizes), Int(n), ch, sizes, start, best, end, arg, first, last, turned)
