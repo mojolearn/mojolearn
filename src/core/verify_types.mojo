@@ -24,6 +24,7 @@ comptime VERIFY_OUTCOME_MATCHED = 0        # its digest equals the recorded refe
 comptime VERIFY_OUTCOME_DIFFERS = 1        # its digest differs from the recorded reference (a FAIL)
 comptime VERIFY_OUTCOME_OWED = 2           # no reference recorded yet: never a pass (its digest is reported)
 comptime VERIFY_OUTCOME_REFUSED = 3        # the lane did not run to a digest: its refusal in `text` (a FAIL)
+# (lane w1043: or the lane runs a Program on device arrays, which no caller of the CPU library or of Metal can lend)
 comptime VERIFY_OUTCOME_NOT_ON_COLUMN = 4  # the estimator / function has kernels on a GPU column only, and this is the CPU
 # lane core-verify-commands (2026-12-07; the old `identity --repeats` / `verify --repeats`, `verify --smoke`'s "the same
 # bits both times"): two runs of the lane on this column gave two digests (a FAIL: the lane moves on this box); its
