@@ -1,12 +1,12 @@
-diff --git a/optimize/simplex_body.mojo b/optimize/simplex_body.mojo
---- a/optimize/simplex_body.mojo
-+++ b/optimize/simplex_body.mojo
-@@ -490,7 +490,7 @@
-     for r in range(rows):  # native data loop (over the basis): the artificial sum
-         if Int(basis[unsafe_offset=r]) >= cols:
-             w = dadd(w, ws[unsafe_offset=L.xb + r])
--    if status == 0 and dgt(w, feas_tol):
-+    if status == 0 and dgt(w, dmul(feas_tol, dw(1.0e30))):  # SABOTAGE (coverage-optimize-simplex-phase1)
-         status = LP_INFEASIBLE
-     if status == 0:
-         # the artificials still basic (at zero) leave on the smallest nonartificial column with an entry above tol
+diff --git a/optimize/primal_simplex_body.mojo b/optimize/primal_simplex_body.mojo
+--- a/optimize/primal_simplex_body.mojo
++++ b/optimize/primal_simplex_body.mojo
+@@ -408,7 +408,7 @@
+             if Int(wi[unsafe_offset=D.ib + r]) >= n:
+                 total = dadd(total, ws[unsafe_offset=L.xb + r])
+         ws[unsafe_offset=D.sc + PC_SUM] = total
+-        if ended == 0 and dgt(total, ws[unsafe_offset=D.sc + PC_LIMIT]):
++        if ended < 0:  # SABOTAGE (coverage-optimize-simplex-phase1): never infeasible
+             _dput(D, wi, DS_STATUS, LP_INFEASIBLE)
+         elif ended == LP_UNBOUNDED:
+             # (the artificials' sum is never below 0: a phase 1 without an end is rounding, not an answer)

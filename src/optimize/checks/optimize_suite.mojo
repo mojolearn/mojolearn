@@ -37,7 +37,9 @@ from optimize.words import (  # lane w747
 )
 from optimize.host.native import optimize_native_operation as host_operation
 from optimize.native import optimize_native_operation as device_operation
-from optimize.simplex_body import _layout, _leaving, PW
+from optimize.dual_simplex_body import ds_layout, opt_dual_simplex_iscratch
+from optimize.primal_simplex_body import ps_leaves
+from optimize.simplex_body import _layout_at
 from optimize.linalg_body import PI
 from core.d64_words import dw
 from optimize.words import (
@@ -444,17 +446,18 @@ def check_milp_two_variables() raises:
 
 
 def check_bland_leaving_tie() raises:
-    """S2: two rows with the same ratio 0 / 1; the row whose basic column index is smaller (3, row 1) leaves."""
-    var L = _layout(2, 8)
-    var ws = List[UInt64](length=L.vals + 8, fill=dw(0.0))
-    var basis: List[Int32] = [5, 3]
-    ws[L.col] = dw(1.0)
-    ws[L.col + 1] = dw(1.0)
-    var got = _leaving(L, PW(unsafe_from_address=Int(ws.unsafe_ptr())), PI(unsafe_from_address=Int(basis.unsafe_ptr())),
-                       dw(1e-9))
-    require(got == 1, "bland: the tie must go to the smaller basic column")
-    _ = ws^
-    _ = basis^
+    """S2: two rows of a basis with the same ratio; the row whose basic column index is smaller (3, row 1, beside 5, row
+    0) leaves, whichever is met first; a smaller ratio leaves whatever its column."""
+    var D = ds_layout(_layout_at(0, 2, 8), 0, 8, 0, 2)
+    var words = List[Int32](length=opt_dual_simplex_iscratch(8, 0, 2), fill=Int32(0))
+    words[D.ib] = Int32(5)
+    words[D.ib + 1] = Int32(3)
+    var wi = PI(unsafe_from_address=Int(words.unsafe_ptr()))
+    require(ps_leaves(D, wi, -1, dw(0.0), 0, dw(0.0)), "bland: the first row stands")
+    require(ps_leaves(D, wi, 0, dw(0.0), 1, dw(0.0)), "bland: the tie must go to the smaller basic column")
+    require(not ps_leaves(D, wi, 1, dw(0.0), 0, dw(0.0)), "bland: the tie must stay with the smaller basic column")
+    require(ps_leaves(D, wi, 1, dw(1.0), 0, dw(0.5)), "bland: the smaller ratio leaves")
+    _ = words^
 
 
 def check_pdlp_doc() raises:
