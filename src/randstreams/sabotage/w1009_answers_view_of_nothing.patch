@@ -1,6 +1,6 @@
 --- a/randstreams/datasets_device.mojo
 +++ b/randstreams/datasets_device.mojo
-@@ -116,6 +116,7 @@
+@@ -119,6 +119,7 @@
      device words the caller's owner keeps (`DsAnswer.there`): nothing allocated, nothing owned, and the column's end
      frees nothing of it. Else `max(count, 1)` words of the column's own (one word where the generator has no such
      answer: no cell reads it), as before this lane."""

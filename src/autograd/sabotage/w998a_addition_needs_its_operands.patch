@@ -1,6 +1,6 @@
 --- a/autograd/tape.mojo
 +++ b/autograd/tape.mojo
-@@ -905,5 +905,5 @@ struct Tape(Movable):
+@@ -906,5 +906,5 @@ struct Tape(Movable):
                  return False
              return rules.reads(op - CUSTOM, n.saved, edge, k)
 -        if (op == ADD or op == SUBTRACT or op == SCALE or op == TRANSPOSE or op == RESHAPE or op == PERMUTE_N

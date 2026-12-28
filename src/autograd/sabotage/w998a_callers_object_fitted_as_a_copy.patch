@@ -1,6 +1,6 @@
 --- a/autograd/member_node.mojo
 +++ b/autograd/member_node.mojo
-@@ -793,5 +793,5 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget,
+@@ -796,5 +796,5 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget,
      target.fits = words[0] == MEMBER_OP_FIT
      target.in_block = (words[0] != MEMBER_OP_FIT and words[0] != MEMBER_OP_PARTIAL_FIT
                         and (words[2] & (SCHEMA_INPUT_X | SCHEMA_INPUT_Y)) == 0)

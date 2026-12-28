@@ -1,6 +1,6 @@
 --- a/autograd/ops_api.mojo
 +++ b/autograd/ops_api.mojo
-@@ -6869,4 +6869,4 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
+@@ -6924,4 +6924,4 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
          var i = plan.array_inputs[k]
          var slot = self._slot(hs[i])
 -        if (plan.special & FN_SP_NO_GRAD) == 0 and len(rec.grad_input) > 0:

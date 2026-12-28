@@ -1,6 +1,6 @@
 --- a/randstreams/datasets_fn_entry.mojo
 +++ b/randstreams/datasets_fn_entry.mojo
-@@ -686,7 +686,8 @@
+@@ -703,7 +703,8 @@
      var made = DsOut(keeps)
      var ran: Int
      comptime if DEVICE:

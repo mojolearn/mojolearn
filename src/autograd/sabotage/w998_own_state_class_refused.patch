@@ -1,6 +1,6 @@
 --- a/autograd/member_node.mojo
 +++ b/autograd/member_node.mojo
-@@ -767,5 +767,5 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget,
+@@ -770,5 +770,5 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget,
              target.state = Int(own.handles[0])
              target.family = families[len(families) - 1]
 -        if _class_word(verify_c_state_class(target.state)) != target.class_word:

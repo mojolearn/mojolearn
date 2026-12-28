@@ -1,6 +1,6 @@
 --- a/autograd/ops_api.mojo
 +++ b/autograd/ops_api.mojo
-@@ -6621,7 +6621,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
+@@ -6684,7 +6684,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
              # (signal.choose_conv_method's word, given as signal.convolve's method) is those texts, not its number. Lane
              # w998a: asked only of what the one lending path found to be an int64 field of an earlier function (the
              # word a texts' tensor holds), and no dictionary read for any other tensor

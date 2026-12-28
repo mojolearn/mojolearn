@@ -1,6 +1,6 @@
 --- a/autograd/tape.mojo
 +++ b/autograd/tape.mojo
-@@ -911,7 +911,8 @@
+@@ -912,7 +912,8 @@
              return k == 1 - edge
          if op == DIVIDE:
              return k == 1 if edge == 0 else True

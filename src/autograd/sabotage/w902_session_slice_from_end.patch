@@ -1,6 +1,6 @@
 --- a/autograd/tensor_ops.mojo
 +++ b/autograd/tensor_ops.mojo
-@@ -611,4 +611,4 @@
+@@ -612,4 +612,4 @@
          raise Error("ValueError: slice: the slice is empty")
      if step == 1:
 -        return _narrow(s, x, a, b, m)

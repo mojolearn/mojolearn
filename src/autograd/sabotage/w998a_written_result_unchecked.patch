@@ -1,6 +1,6 @@
 --- a/autograd/tape.mojo
 +++ b/autograd/tape.mojo
-@@ -950,5 +950,5 @@ struct Tape(Movable):
+@@ -951,5 +951,5 @@ struct Tape(Movable):
                  if not self._nodes[self._parents[n.start + edge]].requires_grad:
                      continue  # (no VJP runs into this operand, so nothing is needed for it)
 -                if self._written_at[i] != 0 and self._vjp_needs(n, edge, -1, rules):
