@@ -15,6 +15,7 @@ must be equal (two NaN are). Where the body is one, values worked by hand hold i
 Its fault arms (tools/identity_lanes/one_body.checks, w953d and w961) each change ONE way of calling, or the one body where a hand
 value stands. Every table's rows are independent and run across the host cores (`check_cases`)."""
 from std.testing import TestSuite
+from checks.native_tests.round_trip_words import TRIP_ULPS, beside, trip_holds
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.contin_d64 import (
     CONT_NCT, CONT_TRUNCNORM, CONT_VONMISES, _invgauss_log_form, _mass_over_density, _truncnorm_log_tail,
@@ -292,8 +293,23 @@ def _argus_case(unit: Int) raises:
         _same(isf, _argus_quantile_form[False](q, chi, D64_ZERO, D64_ZERO, True), "argus' isf", q, chi)
         _same(ppf, _argus_quantile_form[False](q, chi, D64_ZERO, D64_ZERO, False), "argus' ppf", q, chi)
         # (the one body: the tail at the quantile is the level it was asked at)
-        _near(_argus_tail_form[True](ppf, chi, False), levels[i], 1e-6, "argus' lower tail at its quantile of " + String(levels[i]))
-        _near(_argus_tail_form[True](isf, chi, True), levels[i], 1e-6, "argus' upper tail at its quantile of " + String(levels[i]))
+        _argus_at_level(ppf, chi, False, levels[i], "argus' lower tail at its quantile of " + String(levels[i]))
+        _argus_at_level(isf, chi, True, levels[i], "argus' upper tail at its quantile of " + String(levels[i]))
+
+
+def _argus_at_level(x: D64, chi: D64, upper: Bool, level: Float64, what: String) raises:
+    """argus' tail at the quantile x is `level`, as far as the word x holds the quantile (checks/native_tests/round_trip_words.mojo).
+    THE TEST WAS WRONG, NOT THE QUANTILE (lane w980; round r51's one failure here): it asked 1e-6 of the level at every
+    level. The upper tail of 1e-12 at chi = 30 is at x = 1 - 1.3433266e-11 (the gamma law's inverse at 3/2 by its leading term,
+    y = (1e-12 Gamma(5/2))^(2/3) = 1.2089940e-8, and 1 - x = y / 900), which is 120996.107 words of 2^-53 below 1; the quantile
+    answered is the nearest word, 120996 of them, and the tail there, (1 - x)^(3/2)'s, is 1.5 * 0.107 / 120996 = 1.32e-6 short:
+    the 9.999986779351107e-13 the round read. No float64 quantile reads closer than the words beside it do."""
+    var below = dv(_argus_tail_form[True](beside(x, -TRIP_ULPS), chi, upper))
+    var at = dv(_argus_tail_form[True](x, chi, upper))
+    var above = dv(_argus_tail_form[True](beside(x, TRIP_ULPS), chi, upper))
+    require(trip_holds(below, at, above, level),
+            what + ": " + String(at) + " (" + String(below) + " and " + String(above) + " four words of x to either side), not "
+            + String(level))
 
 
 def test_argus_forms() raises:
