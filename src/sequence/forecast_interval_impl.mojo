@@ -21,6 +21,7 @@ sequence/forecast_interval.mojo's.
                     ip [B, the first step, steps, n, p, d, q, P, D, Q, s, the parameters before ar]; fp [z]
 
 One upload of each input, one download of each asked output, all outputs behind one wait."""
+from core.host_predict_threads import host_list_ptr
 from sequence.exec_trait import Exec
 from sequence.forecast_interval import (
     OP_ARIMA_INTERVAL, OP_CROSTON_BOUNDS, OP_CROSTON_COMPACT, OP_CROSTON_CONFORMAL, OP_CROSTON_FITTED,
@@ -56,14 +57,14 @@ def _path_bounds[E: Exec](mut ex: E, interval: Args, info_at: Int, levels: List[
     var h = interval.i1
     var L = interval.i3
     var table = ex.alloc(count)
-    ex.upload(table, fptr(Int(rows.unsafe_ptr()), "the series"), count)
+    ex.upload(table, host_list_ptr(rows), count)
     var places = ets_path_places(levels, paths)
     var a = Args()
     a.p0 = interval.p11
     a.p1 = interval.p1
     a.p5 = interval.p3
     a.p6 = ex.alloc(4 * L)
-    ex.upload(a.p6, fptr(Int(places.unsafe_ptr()), "the levels' places"), 4 * L)
+    ex.upload(a.p6, host_list_ptr(places), 4 * L)
     a.p7 = interval.p5
     a.p8 = interval.p6
     a.i1 = h

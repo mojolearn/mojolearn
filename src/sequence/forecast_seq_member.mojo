@@ -149,7 +149,7 @@ from core.shared_slot import shared_slot_unlock, shared_slot_try_lock
 from core.member_store import MemberStore
 from core.member_walk import walk_take_f32
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.host_predict_threads import host_list_ptr, host_predict_task_count_work, host_predict_chunk
 from core.host_column import host_transpose_f32 as _transpose  # lane dedup-core: the one body
 from core.family_cast_impl import family_min_f32
 from core.host_finite_scan import host_all_finite_f32
@@ -166,7 +166,6 @@ from sequence.ets_forms import (
     ets_form_trend,
 )
 from sequence.ets_paths import ETS_PATHS_MAX
-from sequence.ops import FP
 # prediction intervals and fitted values: the results' shapes, the level words, the two glue operations
 from core.entry_table import entry_ref_call
 from core.member_abi import MEMBER_FAMILY_QUERY, MEMBER_OP_PREDICT_STD
@@ -943,14 +942,14 @@ def _ets_pair_rows[FORMS: Bool](slot: _SlotP, dst: _F32P, y: _F32P, info: _F32P,
     def task(unit: Int) {imm dst, imm y, imm info, imm states, imm chunk, imm b, imm n, imm count, imm err,
                          imm trend, imm season, imm m}:
         var ring = List[Float32](length=m, fill=0.0)  # one series' seasonal states (once per task)
-        var r = FP(unsafe_from_address=Int(ring.unsafe_ptr()))
+        var r = host_list_ptr(ring)
         for s in range(unit * chunk, min((unit + 1) * chunk, b)):  # driver-loop: over the series of one task
             var row = info.unsafe_offset(s * _ETS_INFO)
             if season != 0:
                 for j in range(m):  # small-loop(one series' m seasonal states)
                     ring[j] = states[unsafe_offset=s * m + j]
-            var series = FP(unsafe_from_address=Int(y.unsafe_offset(s * n)))
-            var fit = FP(unsafe_from_address=Int(dst.unsafe_offset(s * n)))
+            var series = y.unsafe_offset(s * n)
+            var fit = dst.unsafe_offset(s * n)
             comptime if FORMS:
                 var form = Int(row[unsafe_offset=ETS_INFO_FORM])
                 var own = ets_form_season(form)

@@ -11,6 +11,7 @@ executor: the x_sequence glue operation XS_ETS_FORMS.
 One upload; every candidate's fits; one launch that chooses; one wait and the chosen rows' downloads. Nothing comes to
 the host between a fit and the choice. The device image runs ETS(A, A | Ad, N) on its team
 (sequence/xseq_glue_device.mojo), between the same open and close."""
+from core.host_predict_threads import host_list_ptr
 from sequence.exec_trait import Exec
 from sequence.ets import ets_final_width, ets_scratch
 from sequence.ets_forms import (
@@ -137,10 +138,10 @@ def ets_forms_close[E: Exec](mut ex: E, plan: EtsFormsPlan, addrs: List[Int]) ra
             rows.append(Float32(form))
     var count = len(rows) // 2
     var forms = ex.alloc(C)
-    ex.upload(forms, fptr(Int(codes.unsafe_ptr()), "the candidates"), C)
+    ex.upload(forms, host_list_ptr(codes), C)
     if count > 0:
         var table = ex.alloc(2 * count)
-        ex.upload(table, fptr(Int(rows.unsafe_ptr()), "the launch's candidates"), 2 * count)
+        ex.upload(table, host_list_ptr(rows), 2 * count)
         a.p1 = plan.forecasts
         a.p2 = plan.infos
         a.p4 = plan.states
@@ -179,7 +180,7 @@ def ets_forms_close[E: Exec](mut ex: E, plan: EtsFormsPlan, addrs: List[Int]) ra
     ex.download_async(fptr(addrs[3], "seasonal states"), s.p9, B * m)
     ex.download_async(fptr(addrs[4], "final states"), s.p10, B * ets_final_width(m))
     ex.sync()
-    _ = len(codes)  # uploaded through their addresses above
+    _ = len(codes)  # uploaded through their pointers above
     _ = len(rows)
     return B * h
 

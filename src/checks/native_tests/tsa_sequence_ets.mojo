@@ -32,7 +32,8 @@ stored as binary64 words in `fixtures/tsa_ets_statsforecast/` by
 
 from std.math import isnan, nan
 from sequence.ets_paths import ets_path_places, op_ets_path_bounds
-from sequence.ops import FP, Args
+from sequence.ops import Args
+from core.host_predict_threads import host_list_ptr
 from checks.native_tests.tsa_metrics_fixture_words import TSA_FIXTURE_DIR
 from checks.native_tests.py2mojo_fixture_words import fixture_f64
 from core.xseq_entry_table import XS_ETS
@@ -208,11 +209,11 @@ def test_path_bounds() raises:
     var lo = List[Float32](length=2, fill=Float32(0))
     var hi = List[Float32](length=2, fill=Float32(0))
     var a = Args()
-    a.p2 = FP(unsafe_from_address=Int(rows.unsafe_ptr()))
-    a.p3 = FP(unsafe_from_address=Int(values.unsafe_ptr()))
-    a.p6 = FP(unsafe_from_address=Int(places.unsafe_ptr()))
-    a.p7 = FP(unsafe_from_address=Int(lo.unsafe_ptr()))
-    a.p8 = FP(unsafe_from_address=Int(hi.unsafe_ptr()))
+    a.p2 = host_list_ptr(rows)
+    a.p3 = host_list_ptr(values)
+    a.p6 = host_list_ptr(places)
+    a.p7 = host_list_ptr(lo)
+    a.p8 = host_list_ptr(hi)
     a.i1 = 1
     a.i3 = 2
     a.i4 = 5

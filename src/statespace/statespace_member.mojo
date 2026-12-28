@@ -111,6 +111,7 @@ from statespace.statespace_schema import (
 )
 from statespace.structural import UC_EXTRA
 from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_list_ptr
 from core.member_abi import MEMBER_U8
 
 comptime SS_MEMBER_KALMAN = 0
@@ -1074,7 +1075,7 @@ def _uc_regressors(slot: _SlotPtr, nf: Int, nt: Int, who: String) raises -> Tupl
                     + String(nf) + " series and exog of " + String(rows) + " rows and " + String(kx) + " columns")
     if kx > SS_MAX_DIM:
         raise Error("ValueError: " + who + ": exog has " + String(kx) + " columns; at most " + String(SS_MAX_DIM))
-    if not host_all_finite_f32(_F32P(unsafe_from_address=Int(slot[].mats[0].unsafe_ptr())), rows * kx):
+    if not host_all_finite_f32(host_list_ptr(slot[].mats[0]), rows * kx):
         raise Error("ValueError: exog contains inf or nans")
     return (_uc_rows_each(slot[].mats[0], nf, rows == nt), kx)
 
@@ -1094,12 +1095,12 @@ def _uc_ranks(w: List[Float32], columns: List[Float32], nf: Int, nt: Int) -> Int
     it is the model's, else one task a series."""
     if w[UCS_XS] < Float32(0.0) or nf == 1:
         return uc_rank(w, columns, 0, nt)
-    var found = List[Int32](length=nf, fill=Int32(0))
-    var dst = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(found.unsafe_ptr()))
+    var found = List[Float32](length=nf, fill=Float32(0.0))  # counts of at most 16
+    var dst = host_list_ptr(found)
     var n = Int(w[UCS_N])
 
     def series(b: Int) {imm dst, imm nt, imm w, imm columns}:
-        dst[unsafe_offset=b] = Int32(uc_rank(w, columns, b * nt, nt))
+        dst[unsafe_offset=b] = Float32(uc_rank(w, columns, b * nt, nt))
 
     host_parallelize(series, nf, nf * 2 * n * 3 * n * n * n)
     var most = 0
@@ -1486,7 +1487,7 @@ def _uc_future(slot: _SlotPtr, call: _CallPtr, forecasting: Bool, ahead: Int) ra
     if tail + member_matrix_slots(given, count) > opts[1]:
         raise Error("mojolearn: internal error (please report it): exog's option words end before its data")
     var values = member_matrix_take_f32(opts[0], given, tail, count)
-    if not host_all_finite_f32(_F32P(unsafe_from_address=Int(values.unsafe_ptr())), count):
+    if not host_all_finite_f32(host_list_ptr(values), count):
         raise Error("ValueError: exog contains inf or nans")
     return _uc_rows_each(values, nf, count == ahead * kx)
 
