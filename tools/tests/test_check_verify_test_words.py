@@ -171,6 +171,13 @@ def test_an_argument_the_callee_does_not_take():
     assert _checks(dict(good, values=[{"key": "driver"}], expect_refusal="TypeError")) == []
 
 
+def test_a_fit_that_hands_on_its_steps_keywords_takes_those_that_name_a_step():
+    fits = {forwards: CW.Callee(_method("fit", fit_keywords_of=forwards), "method") for forwards in ("steps", None)}
+    assert fits["steps"].takes("clf__sample_weight") and fits["steps"].takes_value("clf__coef_init")
+    assert not fits["steps"].takes("sample_weights") and not fits["steps"].takes("__x")
+    assert not fits[None].takes("clf__sample_weight")
+
+
 def test_only_earlier_answers_join_under_one_key():
     ref, whole = {"key": "tensors", "ref": "$x"}, {"key": "tensors", "kind": "int", "integer": 1}
     assert _checks(_session(_x(), {"method": "cat", "values": [ref, ref], "digest": True})) == []
