@@ -22,6 +22,7 @@ from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_LINEAR_EXT
 from core.member_held_block import MEMBER_BLOCK_HELD
 from core.member_late_entry import member_late_entry
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR
+from core.seam_words import seam_word  # the read of one word of a span (the held handle, an int64 word)
 
 #: the late-bound slot's key (core/nested_clusterer.mojo NESTED_CLUSTERER_LATE_KEY names the others)
 comptime NESTED_START_LATE_KEY = -1009
@@ -81,7 +82,7 @@ def nested_start_of(plan: MemberPlan, state: Int) raises -> Int:
     var view = member_block_view(plan, state, MEMBER_BLOCK_HELD)
     if view.rows * view.cols != 1 or view.dtype != MEMBER_I64 or view.data == 0:
         return 0
-    return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=view.data)[])
+    return seam_word(view.data, 1, 0)
 
 
 def nested_start_named(family: Int, keys: List[String], values: List[SchemaValue]) -> Bool:

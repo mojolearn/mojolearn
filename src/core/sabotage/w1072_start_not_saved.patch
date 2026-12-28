@@ -1,7 +1,11 @@
 --- a/core/nested_start.mojo
 +++ b/core/nested_start.mojo
-@@ -82,3 +82,3 @@
+@@ -82,7 +82,7 @@
+     var view = member_block_view(plan, state, MEMBER_BLOCK_HELD)
      if view.rows * view.cols != 1 or view.dtype != MEMBER_I64 or view.data == 0:
          return 0
--    return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=view.data)[])
+-    return seam_word(view.data, 1, 0)
 +    return 0  # SABOTAGE w1072-start-not-saved: no reader finds the estimator a boosting starts from, a model file leaves it out (host code of both columns)
+
+
+ def nested_start_named(family: Int, keys: List[String], values: List[SchemaValue]) -> Bool:

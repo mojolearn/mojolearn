@@ -26,15 +26,13 @@ from core.member_state_table import (
     member_state_find_held, member_state_hold_held, member_state_hold_more, member_state_mark_owned,
 )
 from core.native_descriptor_abi import NativeDescriptorError
-from core.native_descriptor_call import native_descriptor_report
+from core.native_descriptor_call import native_descriptor_entry
 from core.nested_answer import nested_answer_into
 from core.nested_start import (
     NESTED_START_ANSWER, NESTED_START_COPY, NESTED_START_DROP, NESTED_START_FIT, NESTED_START_HOLD,
 )
 from core.result_array import ResultArray
 from ensemble.meta_admit_result import meta_fitted_clone_shaped
-
-comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 
 
 def _clone(handle: Int) raises -> Int:
@@ -104,15 +102,14 @@ def _labels_answer(entry: MemberStatePtr, x: Int, n: Int, d: Int, dst: Int) rais
     if len(kept) == 0 or kept[0].rows != n or max(kept[0].cols, 1) != 1:
         raise Error("ValueError: " + entry[].record.name + " does not predict one value a row, which a boosting's init "
             + "must")
-    var answer = List[Float32](length=max(n, 1), fill=Float32(0.0))
-    member_convert(Int(kept[0].data.unsafe_ptr()), kept[0].dtype, 1, Int(answer.unsafe_ptr()), MEMBER_F32, n, 1, False)
+    # (the one address read of this file: a RESULT array's bytes and the caller's word are addresses to `member_convert`)
+    var answer = List[Float32](length=n if dst < 0 else 0, fill=Float32(0.0))
+    member_convert(Int(kept[0].data.unsafe_ptr()), kept[0].dtype, 1, Int(answer.unsafe_ptr()) if dst < 0 else dst,
+                   MEMBER_F32, n, 1, False)
     _ = len(kept)  # read through its address above
     if dst < 0:
         member_handoff_write_list(route, member_word_view(dst, n, 1), answer)
         crossed += 1
-    else:
-        member_convert(Int(answer.unsafe_ptr()), MEMBER_F32, 1, dst, MEMBER_F32, n, 1, False)
-    _ = len(answer)
     _ = len(home)
     return crossed + call.crossed
 
@@ -132,36 +129,32 @@ def _copy(fitted: Int) raises -> Int:
                                     record.fitted_shape, record.y_dtype)
 
 
+def _operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
+    var addresses = 3 if op == NESTED_START_FIT else (2 if op == NESTED_START_ANSWER else 0)
+    var ints = 4 if op == NESTED_START_FIT else (5 if op == NESTED_START_ANSWER else 1)
+    if len(a) != addresses or len(p) != ints:
+        raise Error("mojolearn: internal error (please report it): a boosting's init call names its estimator and its words")
+    if op == NESTED_START_FIT:
+        return _fit(p[0], a[0], a[1], a[2], p[1], p[2], p[3])
+    if op == NESTED_START_ANSWER:
+        return _answer(p[0], a[0], p[1], p[2], p[3], p[4] != 0, a[1])
+    if op == NESTED_START_COPY:
+        return _copy(p[0])
+    if op == NESTED_START_HOLD:
+        if not member_state_hold_held(p[0]):
+            raise Error("ValueError: mojolearn: the boosting state names a fitted init estimator that is gone")
+        member_state_mark_owned(p[0])
+        return 0
+    if op == NESTED_START_DROP:
+        var one: List[Int] = [p[0]]
+        member_state_let_go(one^)
+        return 0
+    raise Error("mojolearn: internal error (please report it): a boosting's init has no operation " + String(op))
+
+
 def nested_start_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The operations of core/nested_start.mojo (its words)."""
-    try:
-        if np < 1 or pp == 0 or ((operation == NESTED_START_FIT or operation == NESTED_START_ANSWER) and aa == 0):
-            raise Error("mojolearn: internal error (please report it): a boosting's init call names its estimator")
-        var a = _IntP(unsafe_from_address=aa)
-        var p = _IntP(unsafe_from_address=pp)
-        var word = 0
-        if operation == NESTED_START_FIT:
-            word = _fit(p[unsafe_offset=0], a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2],
-                        p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3])
-        elif operation == NESTED_START_ANSWER:
-            word = _answer(p[unsafe_offset=0], a[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2],
-                           p[unsafe_offset=3], p[unsafe_offset=4] != 0, a[unsafe_offset=1])
-        elif operation == NESTED_START_HOLD:
-            if not member_state_hold_held(p[unsafe_offset=0]):
-                raise Error("ValueError: mojolearn: the boosting state names a fitted init estimator that is gone")
-            member_state_mark_owned(p[unsafe_offset=0])
-        elif operation == NESTED_START_DROP:
-            var one: List[Int] = [p[unsafe_offset=0]]
-            member_state_let_go(one^)
-        elif operation == NESTED_START_COPY:
-            word = _copy(p[unsafe_offset=0])
-        else:
-            raise Error("mojolearn: internal error (please report it): a boosting's init has no operation "
-                        + String(operation))
-        if result:
-            _IntP(unsafe_from_address=result)[] = word
-        return 0
-    except error:
-        native_descriptor_report(error, context, sink)
-        return 1
+    """The operations of core/nested_start.mojo (its words), by the entry body of core/nested_covariance.mojo's and
+    core/nested_clusterer.mojo's entries."""
+    return native_descriptor_entry(_operation, "boosting start", 0, operation, aa, na, pp, np, ff, nf, result, context,
+                                   sink)
