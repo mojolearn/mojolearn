@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -5793,7 +5793,7 @@
+     var known = List[Int32]()
+     if len(slot[].frozen_read) > 0 and len(slot[].frozen_read[0]) > 0:
+         _codes_covered(slot[].frozen_read[0][0], k)
+-        known = _class_values(slot[].frozen_read[0][0])
++        known = [Int32(0), Int32(1)]  # SABOTAGE w971-bag-classes-in-place (lane w971): the frozen classifier's class c is taken for y's class c
+     var held = List[List[Int32]](capacity=count)
+     for _ in range(count):  # driver-loop: over the member estimators (the classes each holds)
+         held.append(known.copy())

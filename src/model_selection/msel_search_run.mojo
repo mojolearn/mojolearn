@@ -137,7 +137,7 @@ from core.member_class_weight import member_cw_subset
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.meta_words import (  # lane w941 (`msel_keeps_classes`)
     META_FROZEN, META_PIPE_CLASSIFIER, META_PARAM_COUNT, META_PARAM_KIND_RENEW, META_PARAM_RENEW_FROZEN,
-    META_PARAM_RENEW_FROZEN_Y,
+    META_PARAM_RENEW_FROZEN_Y, META_SEARCH_CLASSIFIER,
 )
 from core.member_label_one import member_plan_label_one_narrow
 from core.member_notices import (
@@ -1826,7 +1826,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     var dst_counts = plan.class_counts.copy()
     var score_y = plan.y  # what the members' own scores and the named scorers read as y
     var own_codes = List[Int32]()
-    if below and member_score:
+    # (lane w971a: a self-training or a threshold classifier over it reads y so too, and scores as any classifier does)
+    if below and member_score and Int(plan.plans[0].params[0]) == META_SEARCH_CLASSIFIER:
         # lane w965: a search below scores by its own scorer (scikit-learn: the outer scoring=None calls its `score`), as a
         # fitted one does: over y in its classifier's own codes, a label that classifier never saw -1
         if k != fit_k:

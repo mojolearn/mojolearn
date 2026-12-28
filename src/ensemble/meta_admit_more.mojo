@@ -58,6 +58,13 @@ from ensemble.meta_admit_vote import (
 )
 from ensemble.meta_admit_boost import boost_seed
 from ensemble.ensemble_member import meta_state_more_fit
+# lane w971: a threshold classifier's classes are its estimator's (`_more_classes`)
+from ensemble.ensemble_member import meta_state_base_answers, meta_state_prefit_classes, meta_state_class_places
+from ensemble.meta_frozen_admit import meta_places_among
+from ensemble.meta_admit_vote import meta_same_classes, meta_frozen_refusal
+from core.member_label_one import member_label_one_word
+from core.meta_words import META_PIPE_CLASSIFIER, META_PARAM_KIND_RENEW, META_PARAM_RENEW_ALONE
+from model_selection.msel_search_run import msel_keeps_classes
 from ensemble.meta_more_run import (
     CHAIN_ORDER_RANDOM, CHAIN_ORDER_GIVEN, CHAIN_BY_PREDICT, CHAIN_BY_PROBA, CHAIN_BY_LOG_PROBA, CHAIN_BY_DECISION,
     MORE_RESPONSE_PROBA, MORE_RESPONSE_DECISION, TUN_CV_FOLDS, TUN_CV_SPLIT, TUN_CV_PREFIT,
@@ -487,16 +494,16 @@ def meta_more_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int) raises
     var fit = MetaAdmitFit()
     if classes == MEMBER_CLASSES_LABELS and y.given():
         meta_admit_encode(y, entry[].record.name, fit)
-    _more_fit_words(entry, fit, classes)
+    _more_classes(entry, fit, classes)
     return fit^
 
 
 def meta_more_over_search(entry: MemberStatePtr, y: MemberMatrix, classes: Int, mut fit: MetaAdmitFit) raises:
-    """`meta_more_renew` of a threshold classifier whose estimator is a search or a carrier of one (lane w965a): `fit` holds
-    the labels the search below encoded, which for a FixedThresholdClassifier over a frozen classifier are that
-    classifier's (scikit-learn: `classes_` is estimator_'s, and pos_label names one of them); none yet: encoded here. y
-    itself must hold at most two classes, as every fit of these kinds asks. Once per such fit: one encode more for a
-    FixedThresholdClassifier over a search."""
+    """`meta_more_renew` of a threshold classifier whose estimator is a search or a carrier of one (lane w965a), or that a
+    frozen classifier below marks (lane w971): `fit` holds the labels the admission before this one encoded, which for a
+    FixedThresholdClassifier over a search over a frozen classifier are that classifier's (scikit-learn: `classes_` is
+    estimator_'s, and pos_label names one of them); none yet: encoded here. y itself must hold at most two classes, as
+    every fit of these kinds asks. Once per such fit: one encode more for a FixedThresholdClassifier over a search."""
     if classes == MEMBER_CLASSES_LABELS and y.given():
         if not fit.encoded():
             meta_admit_encode(y, entry[].record.name, fit)
@@ -505,11 +512,52 @@ def meta_more_over_search(entry: MemberStatePtr, y: MemberMatrix, classes: Int, 
             meta_admit_encode(y, entry[].record.name, own)
             if own.classes() > 2:
                 raise Error("ValueError: Only binary classification is supported. Unknown label type: multiclass")
-    _more_fit_words(entry, fit, classes)
+    _more_classes(entry, fit, classes)
 
 
-def _more_fit_words(entry: MemberStatePtr, fit: MetaAdmitFit, classes: Int) raises:
-    """The words `meta_more_renew` writes, from the fit's encoded labels, or from `classes` class codes given."""
+def _more_classes(entry: MemberStatePtr, mut fit: MetaAdmitFit, classes: Int) raises:
+    """A threshold classifier's `classes_` are its estimator's (scikit-learn's BaseThresholdClassifier.classes_), so over a
+    frozen classifier, or an estimator given fitted with cv='prefit', of other classes than y's the fit's labels become
+    that one's, and pos_label names one of them (lane w971). `fit`'s codes stay y's own: a FixedThresholdClassifier's fit
+    reads none, and a TunedThresholdClassifierCV scores the labels each threshold gives, the estimator's, against y's
+    among the classes of both (`meta_state_class_places`), a scorer's positive label 1 being one of the estimator's. Then
+    the words of `_more_fit_words`. A length test and a compare for a leaf estimator, once per fit."""
+    var tuned = Int(entry[].plan.params[0]) == META_TUNED_THRESHOLD
+    var base = MemberPlan()
+    var known = meta_state_base_answers(entry[].state, base)
+    var prefit = tuned and len(known) == 0
+    if prefit:
+        known = meta_state_prefit_classes(entry[].state)
+        prefit = len(known) > 0
+    if len(known) != 1 or len(fit.labels) != 1 or meta_same_classes(known[0], fit.labels[0]):
+        if prefit:
+            meta_state_class_places(entry[].state, List[Int](), List[Int]())  # (an earlier fit's)
+        _more_fit_words(entry, fit, classes)
+        return
+    if fit.labels[0].count() > 2:
+        raise Error("ValueError: Only binary classification is supported. Unknown label type: multiclass")
+    if (base.family == MEMBER_FAMILY_ENSEMBLE and Int(base.params[0]) == META_PIPE_CLASSIFIER
+            and not msel_keeps_classes(base) and (Int(base.params[META_PARAM_KIND_RENEW]) & META_PARAM_RENEW_ALONE) == 0):
+        raise Error(meta_frozen_refusal(entry[].record.name, "another step of its Pipeline reads y as those classes"))
+    if not tuned:
+        fit.labels[0] = known[0].copy()
+        _more_fit_words(entry, fit, classes)
+        return
+    if known[0].count() != 2:
+        raise Error("ValueError: Expected 'estimator' to be a binary classifier. Got " + String(known[0].count())
+                    + " classes instead.")
+    var kept = List[Int]()
+    var places = List[Int]()
+    var scored = MetaAdmitFit()
+    meta_places_among(known[0], fit.labels[0], entry[].record.name, kept, places, scored.labels)
+    meta_state_class_places(entry[].state, kept, places)
+    fit.labels[0] = known[0].copy()
+    _more_fit_words(entry, scored, classes, member_label_one_word(known[0]) >= 0.0)
+
+
+def _more_fit_words(entry: MemberStatePtr, fit: MetaAdmitFit, classes: Int, one: Bool = True) raises:
+    """The words `meta_more_renew` writes, from the fit's encoded labels, or from `classes` class codes given. `one`: the
+    label 1 among them is a class of the estimator's, so a scorer may take it as its positive label."""
     var words: List[Float64] = [-2.0, -2.0]
     var shown = List[String]()
     var pos = _given_value(entry, String("pos_label"))
@@ -534,7 +582,7 @@ def _more_fit_words(entry: MemberStatePtr, fit: MetaAdmitFit, classes: Int) rais
             if (_is_number(pos) and _number(pos) == value) or (pos.kind == SCHEMA_VALUE_BOOL
                                                                and Float64(pos.integer) == value):
                 words[0] = Float64(c)
-            if value == 1.0:
+            if value == 1.0 and one:
                 words[1] = Float64(c)
     elif classes > 0:
         for c in range(classes):  # small-loop(the fit's classes: their codes are their labels)

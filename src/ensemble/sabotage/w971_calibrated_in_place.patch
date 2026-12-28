@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -5271,7 +5271,7 @@
+                     + "on rows that lack a class")
+     var places = List[Int32](capacity=len(slot[].search_kept))
+     for c in range(1, len(slot[].search_kept)):  # small-loop(the classifier's classes: their places among y's)
+-        places.append(Int32(slot[].search_kept[c]))
++        places.append(Int32(c - 1))  # SABOTAGE w971-calibrated-in-place (audit w971a): the frozen classifier's classes are taken for y's first ones
+     plan.held_given = True
+     var columns = places.copy()
+     if not plan.ensemble:

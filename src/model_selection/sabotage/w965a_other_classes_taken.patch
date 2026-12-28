@@ -1,12 +1,13 @@
-diff --git a/model_selection/meta_admit_search.mojo b/model_selection/meta_admit_search.mojo
---- a/model_selection/meta_admit_search.mojo
-+++ b/model_selection/meta_admit_search.mojo
-@@ -1194,7 +1194,7 @@
-         return List[Int]()
-     if not joins:
-         for j in range(len(fit.labels)):  # small-loop(the outputs of y: one but for a chain)
--            if not meta_same_classes(known[0], fit.labels[j]):
-+            if len(known) == 0:  # SABOTAGE w965a-other-classes-taken (audit w965a): other classes than the frozen classifier's go on
-                 raise Error(_frozen_refusal(name, False))
-         return List[Int]()
-     var held = List[Int]()
+diff --git a/ensemble/meta_frozen_admit.mojo b/ensemble/meta_frozen_admit.mojo
+--- a/ensemble/meta_frozen_admit.mojo
++++ b/ensemble/meta_frozen_admit.mojo
+@@ -217,8 +217,7 @@
+     if kind == META_CALIBRATED:
+         if count >= 2 and count < k:
+             return FROZEN_SOME
+-        raise Error(meta_frozen_refusal(name, "it calibrates each class of the frozen estimator against the same class of "
+-                                              + "y"))
++        return FROZEN_IN_PLACE  # SABOTAGE w965a-other-classes-taken (audit w965a): other classes than the frozen classifier's go on
+     raise Error(meta_frozen_refusal(name, "it reads its estimator's answers as the classes of y, one for one"))
+
+

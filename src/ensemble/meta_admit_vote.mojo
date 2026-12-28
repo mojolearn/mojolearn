@@ -104,7 +104,7 @@ from core.meta_words import META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR  # lan
 from core.meta_words import META_PIPE_CLASSIFIER  # lane w25-pipeline: a Pipeline base of MultiOutputClassifier
 # lane w931: the prefit forms (the module note PREFIT)
 from core.meta_words import META_FROZEN
-from ensemble.ensemble_member import META_STACK_PREFIT, meta_state_prefit_classes
+from ensemble.ensemble_member import META_STACK_PREFIT
 from ensemble.ensemble_member import (
     META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_OVR, META_CALIBRATED,
     META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_PARAM_COUNT, META_CAL_BINARY_MARKER_WORDS, meta_plan_refuse,
@@ -673,7 +673,7 @@ def meta_vote_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
             if live:
                 meta_state_split(entry[].state, _split_of(cv))
     if kind != META_CALIBRATED:
-        return fit^  # (lane w931a: the kind is asked once, so the frozen base's test below adds no compare to a fit)
+        return fit^
     if len(record.nested_index) > 0 and record.nested_index[0] >= 0:
         ref base = schema_estimator_ref(record.nested_index[0])[]
         # audit native-fix3 C: a construction refused first now keeps its nested settings (`_refused`); its fit raises
@@ -690,16 +690,17 @@ def meta_vote_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
                 if marker >= 0 and not whole and fit.labels[0].count() == 2:
                     raise Error(META_CAL_BINARY_MARKER_WORDS)
             meta_state_base_word(entry[].state, LP_MARKER_WORD, Float64(marker))
-        elif base.kind == META_FROZEN and base.family == MEMBER_FAMILY_ENSEMBLE and labelled:
-            # lane w931: the frozen estimator's columns are read as y's classes, so the two must be the same classes
-            var known = meta_state_prefit_classes(entry[].state)
-            if len(known) > 0:
-                meta_admit_encode(y, record.name, fit)
-                if not meta_same_classes(known[0], fit.labels[0]):
-                    raise Error("ValueError: mojolearn: " + record.name + ": y must hold the classes the frozen "
-                        + "estimator was fitted on")
+        # (a FrozenEstimator base's classes are compared with y's for every kind in one place, lane w971:
+        # ensemble/meta_frozen_admit.mojo)
     _nested_cw_renew(entry, y, classes, labelled, fit, False)  # nested-meta AUDIT H: one scan without a dict
     return fit^
+
+
+def meta_frozen_refusal(name: String, reason: String) -> String:
+    """The refusal of a y whose classes are not those a frozen classifier below meta-estimator `name` was fitted on, where
+    scikit-learn 1.9.1 raises too (ensemble/meta_frozen_admit.mojo): `reason` says what `name` does with the answers."""
+    return ("ValueError: mojolearn: " + name + ": y must hold the classes the frozen estimator was fitted on, no more and "
+            + "no fewer: " + reason)
 
 
 def meta_same_classes(a: MemberLabels, b: MemberLabels) -> Bool:

@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -11622,7 +11622,7 @@
+     slot[].more_view = List[Int64](capacity=n)
+     for r in range(n):  # native data loop (one label a row)
+         var c = Int(slot[].more_codes[r])
+-        slot[].more_view.append(bitcast[DType.int64](table.words[c]) if c >= 0 else unlabelled)
++        slot[].more_view.append(bitcast[DType.int64](table.words[min(c, slot[].classes - 1)]) if c >= 0 else unlabelled)  # SABOTAGE w971-transduction-by-classes (audit w971a): a label the frozen classifier never saw is named by its last class
+     call[].dst = MemberMatrix(Int(slot[].more_view.unsafe_ptr()), 1, n, MEMBER_I64)
+     call[].out_dtype = table.dtype
+

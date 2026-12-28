@@ -1296,16 +1296,22 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
   its digest and its import; a search over a frozen classifier inside another search or an RFE, which serves a `y` with a
   class that classifier never saw as the search alone does; the byte language model's FP8 and FP4 loading (section E1b).
   Audit w965a: such a search is also served inside a `Pipeline` whose last step alone reads `y`, a
-  `MultiOutputClassifier` and a `FixedThresholdClassifier`; every other meta-estimator refuses other classes in words.
+  `MultiOutputClassifier` and a `FixedThresholdClassifier`; the other meta-estimators: lane w971, below.
   The commands: `~/mojolearn-evidence/w965/needs.txt`.
-- **A `FrozenEstimator` DIRECTLY inside a meta-estimator that hands codes, with as many classes in `y` as the frozen
-  classifier's but other ones (found by audit w965a, 2026-12-27; older than lane w965).** `VotingClassifier`,
-  `StackingClassifier`, `BaggingClassifier`, `MultiOutputClassifier`, `SelfTrainingClassifier`,
-  `FixedThresholdClassifier` and `TunedThresholdClassifierCV` give the frozen classifier's class k the name of `y`'s class
-  k: `_fit_frozen` (`src/ensemble/ensemble_member.mojo`) sees codes and can compare the counts alone. A search over the
-  frozen classifier in the same place is now compared by its labels (`_handed_check`,
-  `src/model_selection/meta_admit_search.mojo`), and `CalibratedClassifierCV` and `Pipeline` compare theirs. The repair:
-  the labels of the fit reach the nested frozen plan at the fit-time admission of these kinds, at any depth.
+- To compile and run (lane w971, written 2026-12-27): a frozen classifier directly, at the end of a `Pipeline` or below a
+  search inside each meta-estimator, where `y` holds other classes than it was fitted on: one comparison per fit
+  (`src/ensemble/meta_frozen_admit.mojo`, whose note says what scikit-learn 1.9.1 does for each kind) and that answer, or
+  a refusal in words where scikit-learn raises. Audit w971a serves the cases it refused though scikit-learn answers. The
+  commands: `~/mojolearn-evidence/w971/needs.txt`. Still refused in words there: a `MultiOutputClassifier` over a
+  `SelfTrainingClassifier` or a `TunedThresholdClassifierCV` over a frozen classifier of other classes than an output's
+  (each output needs a plan of its own, as `meta_state_output_plans` gives a search's), and a `ClassifierChain` over a
+  search over one.
+- **The label -1 below another meta-estimator (found by reading, audit w971a, 2026-12-27; older than lane w971).** A
+  `SelfTrainingClassifier` at the end of a `Pipeline`, below a search or in a `MultiOutputClassifier` is handed `y` in the
+  outer estimator's codes, in which -1 is a class like any other, so no row is unlabelled and the label -1 is learnt.
+  Only the outermost fit reads -1 as unlabelled (`member_labels_encode_unlabeled`), and a search over one over a frozen
+  classifier (`src/ensemble/meta_frozen_admit.mojo` `_is_unlabelled`). To confirm with a run, then repair at the
+  fit-time admission of the outer kinds, with a hand-worked verify test and a fault arm.
 
 - DONE (lane w961, audit w961a; written, not compiled, not run): the far logarithms of t, f and beta at very large shapes. The
   incomplete beta's continued fraction is DiDonato and Morris' in lambda (core/tails_d64.mojo `_d_beta_fraction`); hand-worked

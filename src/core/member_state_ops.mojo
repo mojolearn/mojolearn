@@ -101,6 +101,7 @@ from core.seam_neural import seam_scvi_publish_late, seam_scvi_settings, seam_sc
 from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN, MEMBER_FAMILY_LM_BYTE
 from core.meta_words import meta_is_rfe, meta_rfe_renews  # w7-audit: an RFE over a search holds its search
 from core.meta_words import meta_carrier_renews, meta_search_renews, meta_admit_search_serves  # lane w22-meta
+from core.meta_words import meta_carrier_alone  # lane w971a: `member_state_y_column`
 from core.meta_words import meta_iterimp_renews  # lane w35-core: an IterativeImputer renews its search per step
 # lane integ2 (lm3c (2)): a state output of another family takes that family's route (the door imports it too)
 from core.member_route_resolve import member_route
@@ -2388,13 +2389,14 @@ def member_state_y_column(record: MemberSchemaRecord, plan: MemberPlan, y_matrix
     a partial step, `operation` MEMBER_OP_PARTIAL_FIT) whose schema y is a vector (SCHEMA_INPUT_Y_VECTOR, not
     SCHEMA_INPUT_Y_RAW). True: the caller keeps y as a vector (y_matrix False) and, after a successful fit's keep_fit,
     calls `member_state_y_column_notice`. A meta-estimator that re-admits its fit (a search, Stacking, Calibrated) is
-    left to its own notices. CARE: one Bool test for every fit whose y is not a matrix; the record's input words (read
+    left to its own notices; one whose fit admits only what is nested in it (`meta_carrier_alone`: a Voting or a Bagging
+    over a search or a frozen classifier) is raveled as the same class over any other estimator is. CARE: one Bool test for every fit whose y is not a matrix; the record's input words (read
     at construction) for the rest, no schema lookup."""
     if not (y_matrix and call.y.cols == 1 and call.y.supplied()):
         return False
     var inputs = _fit_inputs_word(record, call, operation)
     return (inputs >= 0 and (inputs & SCHEMA_INPUT_Y_VECTOR) != 0 and (inputs & SCHEMA_INPUT_Y_RAW) == 0
-            and not meta_admit_renews(plan))
+            and (not meta_admit_renews(plan) or meta_carrier_alone(plan)))
 
 
 @always_inline

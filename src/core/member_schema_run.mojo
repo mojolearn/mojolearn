@@ -544,8 +544,10 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
     # A block the MEMBER marks TEXT (SCHEMA_DTYPE_TEXT, never a numeric dtype word) is text whatever the schema's dtype:
     # CoxPHFitter.strata_ of a fit on TEXT strata (survival/survival_member.mojo export; a numeric fit's is float64)
     # was refused 'stored with dtype 4, the schema says 1'. A U8 block stays text only where the schema says TEXT
-    if a.source == SCHEMA_ATTR_BLOCK and ((view.dtype == MEMBER_U8 and a.dtype == SCHEMA_DTYPE_TEXT)
-                                          or view.dtype == SCHEMA_DTYPE_TEXT):
+    # (lane w971a: or a codes_as_labels attribute whose member answers the labels themselves, as texts)
+    if ((a.source == SCHEMA_ATTR_BLOCK and ((view.dtype == MEMBER_U8 and a.dtype == SCHEMA_DTYPE_TEXT)
+                                            or view.dtype == SCHEMA_DTYPE_TEXT))
+            or (a.source == SCHEMA_ATTR_CODES_AS_LABELS and view.dtype == SCHEMA_DTYPE_TEXT)):
         # a TEXT export block (audit-p3-n-surv SN-TEXT: label_, ci_labels_, param_names_, a TEXT fit's strata_;
         # audit-p3-n-mixbayes R1-G: groups_ of text labels): the member's UTF-8 values, each followed by a NUL (rows x
         # cols bytes; 0 x 0: no value, Python's None), copied into the one TEXT form; one compare for every other read
@@ -639,6 +641,11 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
             var none_read = SchemaAttributeRead(0, 0, a.dtype, 0, 0)
             none_read.none = True
             return none_read^
+        if view.dtype == MEMBER_I64 and (call.out_dtype == MEMBER_I64 or call.out_dtype == MEMBER_F64):
+            # lane w971a: the labels themselves, `out_dtype` their type: a member whose codes name labels that classes_
+            # does not hold (SelfTrainingClassifier's transduction_ over a frozen classifier: y's own beside that
+            # classifier's). Codes are int32 or float64 words. One compare per read
+            return SchemaAttributeRead(view.rows, view.cols, call.out_dtype, first, view.stride)
         if len(record.labels) == 0:
             return _converted(a, SchemaAttributeRead(view.rows, view.cols, view.dtype, first, view.stride))
         ref found = record.labels

@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -12770,7 +12770,7 @@
+             var two = List[Float64](length=max(2 * n, 1), fill=0.0)
+             _ovr_two_proba(slot, rows, Int(two.unsafe_ptr()))
+             var cut: List[Float64] = [0.5]
+-            _ = xt_threshold_codes(glue, Int(two.unsafe_ptr()), 2, 1, Int(cut.unsafe_ptr()), 1, call[].dst.data, n, 0, 1,
++            _ = xt_threshold_codes(glue, Int(two.unsafe_ptr()), 2, 0, Int(cut.unsafe_ptr()), 1, call[].dst.data, n, 0, 1,  # SABOTAGE w971-three-classes-first-column (audit w971a): a unit of three classes says yes where its second is not
+                                    True)
+             _ = len(two)  # read through their addresses by the glue
+             _ = len(cut)

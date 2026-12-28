@@ -652,6 +652,27 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   Cox fitters) and `KernelDensity`'s `atol`, `rtol`, `breadth_first` and `leaf_size` (range-checked as scikit-learn
   does: the estimate is exact, which meets every tolerance). Nothing is printed and the fit is the same.
 
+### A frozen classifier inside a meta-estimator
+
+- **A `FrozenEstimator` whose classifier was fitted on other classes than `y` holds is read as scikit-learn reads it**,
+  directly, at the end of a `Pipeline` or below a search. Its class k was given the name of `y`'s class k whenever the
+  two had as many classes. `SelfTrainingClassifier`, `FixedThresholdClassifier`, `TunedThresholdClassifierCV`,
+  `MultiOutputClassifier` and `ClassifierChain` now predict its own labels; a hard `VotingClassifier`, a
+  `BaggingClassifier` of an estimator without `predict_proba`, a `OneVsOneClassifier`'s votes and a
+  `StackingClassifier` with `stack_method='predict'` read the labels it predicts. A `y` whose classes the
+  meta-estimator cannot read it by is refused in words.
+- `VotingClassifier`, `BaggingClassifier`, `StackingClassifier`, `OneVsRestClassifier`, `OneVsOneClassifier`,
+  `OutputCodeClassifier`, `SelfTrainingClassifier` and `TunedThresholdClassifierCV` over a search over a frozen
+  classifier take such a `y` too, and a search takes a `SelfTrainingClassifier` or a threshold classifier over one.
+- `OneVsRestClassifier`, `OneVsOneClassifier` and `OutputCodeClassifier` take a frozen classifier of three or more classes
+  that has no `decision_function`, `StackingClassifier` a frozen final estimator of fewer classes than `y`, and
+  `CalibratedClassifierCV` a frozen classifier of some of `y`'s classes.
+- `SelfTrainingClassifier.transduction_` holds the labels of `y` that a frozen classifier never saw.
+- `StackingClassifier` with `stack_method='predict'` stacks a frozen classifier's own labels when `y` holds the same ones
+  too, and `estimators_` over a frozen classifier name its own classes.
+- A column-vector `y` given to a `VotingClassifier`, a `BaggingClassifier` or a one-vs-rest classifier over a search or a
+  frozen classifier is raveled with the `DataConversionWarning` every other estimator gives.
+
 ### Saved models
 
 - **`save` and `load`** serve the feature selectors (`VarianceThreshold`, `SelectKBest`, `SelectPercentile`, `SelectFpr`,

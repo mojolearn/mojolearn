@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -10746,7 +10746,7 @@
+     # Lane w971: the base answers a frozen classifier's classes, which are not y's (scikit-learn scores the labels each
+     # threshold gives, two of that classifier's, against y's own). The scorer's codes are then of the classes of both: y's
+     # class c is search_from[c] of them, the classifier's two are search_kept[1] and [2]. Otherwise class c is class c.
+-    var placed = len(slot[].search_kept) == 3 and len(slot[].search_from) > 0
++    var placed = len(slot[].search_kept) < 0  # SABOTAGE w971-tuned-uncompared (lane w971): the frozen classifier's classes are scored as y's
+     var classes = 2
+     var low_class = 0
+     var high_class = 1
