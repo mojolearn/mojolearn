@@ -62,6 +62,17 @@ comptime _ROUNDING = UInt64(0x3D30000000000000)
 
 
 @always_inline
+def out_of_reach(x: StPtr, reach: StPtr, d: Int) -> Bool:
+    """Whether a point as given, x, lies outside the box of the data points by more than the tolerance: scipy's first test, whose
+    tolerance is a distance in the coordinates (over their ranges, with rescale), whatever the points' scale. reach: the d
+    least coordinates less it, then the d greatest and it (interpolate/triangle_entry.mojo `_Points.reach`). A NaN does not."""
+    var gone = False
+    for e in range(d):
+        gone = gone or dlt(x[unsafe_offset=e], reach[unsafe_offset=e]) or dgt(x[unsafe_offset=e], reach[unsafe_offset=d + e])
+    return gone
+
+
+@always_inline
 def _at(rows: _Rows, j: Int, p: StPtr, x: StPtr, d: Int) -> D64:
     """Corner j's weight at p: row j of the inverse over p - x, its last number the constant (the weight at x)."""
     var sum = rows[j * _CORNERS + d]
@@ -324,7 +335,7 @@ def _beyond(mut basis: Array[Int, _CORNERS], points: StPtr, n: Int, x: StPtr, ow
     """The place of the point `own` where a weight may lack `lack` of 0 (scipy's simplex_tolerance), from the basis under x, own's
     nearest place in the cube: the infinitely high corners go, one after the other, each across its facet, which leaves
     the simplex on the piece of the hull under own; then, while a weight lacks more, across the facet with the least one
-    that has a simplex behind it. No place where there is none."""
+    that has a simplex behind it. No place where there is none, or where a weight is above 1 + `lack`."""
     var rows = _Rows(fill=D64_ZERO)
     var weights = _Line(fill=D64_ZERO)
     for _ in range(256 + 64 * d):  # the simplices
@@ -352,6 +363,9 @@ def _beyond(mut basis: Array[Int, _CORNERS], points: StPtr, n: Int, x: StPtr, ow
                 if corner < 0:
                     if turn > 0:  # (each of them is the hull's)
                         return
+                    for j in range(d + 1):  # nor may a weight be above 1 and the lack, as in scipy
+                        if dgt(weights[j], dadd(D64_ONE, lack)):
+                            return
                     dst[unsafe_offset=0] = UInt64(1)
                     for j in range(d + 1):
                         dst[unsafe_offset=1 + j] = UInt64(Int(mp[unsafe_offset=basis[j]]))
@@ -372,12 +386,15 @@ def ic_facet(q: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
     """IC_FACET. The place of point q (interpolate/triangle_cells.mojo IC_MIX's words): 1 + 2 (D + 1) words at i2. i0 the i4
     points' measures in the order of IC_CURVE's keys, mp their rows, i3 their boxes (IC_BOXES), i1 the measures of the points
     asked for, i5 D <= FACET_AXES. i6 above 0: the word that says how much of 0 a weight may lack (`_beyond`), so that the
-    nearest simplex's plane goes on to a point outside the points."""
+    nearest simplex's plane goes on to a point outside the points. i7 the points asked for as given, i8 how far they may lie
+    (`out_of_reach`)."""
     var d = a.i5
     var n = a.i4
     var boxes = (n + FACET_RUN - 1) // FACET_RUN
     var dst = w.unsafe_offset(a.i2).unsafe_offset(q * (3 + 2 * d))
     dst[unsafe_offset=0] = UInt64(0)
+    if out_of_reach(w.unsafe_offset(a.i7).unsafe_offset(q * d), w.unsafe_offset(a.i8), d):
+        return
     var x = w.unsafe_offset(a.i1).unsafe_offset(q * d)
     var own = x
     if a.i6 > 0:  # the search is for the nearest place in the cube, held where the place's words go

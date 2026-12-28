@@ -73,6 +73,8 @@ struct InterpRun[DEVICE: Bool](Movable):
     #: what queued work may still read (module note)
     var old: List[StWords[DType.uint64, Self.DEVICE]]
     var old_places: List[StWords[DType.int32, Self.DEVICE]]
+    #: the rows of B-splines of a high degree (`_rows_of`): the last ones serve, the smaller ones before them are kept
+    var rows: List[StWords[DType.uint64, Self.DEVICE]]
     var numbers: List[List[Float64]]
     var places: List[List[Int32]]
 
@@ -88,6 +90,7 @@ struct InterpRun[DEVICE: Bool](Movable):
         self.line_of = StWords[DType.int32, Self.DEVICE](1)
         self.old = List[StWords[DType.uint64, Self.DEVICE]]()
         self.old_places = List[StWords[DType.int32, Self.DEVICE]]()
+        self.rows = List[StWords[DType.uint64, Self.DEVICE]]()
         self.numbers = List[List[Float64]]()
         self.places = List[List[Int32]]()
 
@@ -223,8 +226,7 @@ struct InterpRun[DEVICE: Bool](Movable):
         var mp = self.mp.at()
         comptime if Self.DEVICE:
             var most = min(units, max(_LENT_WORDS // need, 1))
-            var rows = StWords[DType.uint64, Self.DEVICE](most * need, 0, False)
-            var x = rows.at()
+            var x = self._rows_of(most * need)
             var ctx = process_ctx[TD_CTX_SLOT]()
             for first in range(0, units, most):  # driver-loop: over the launches
                 var count = min(most, units - first)
@@ -232,20 +234,24 @@ struct InterpRun[DEVICE: Bool](Movable):
                     w, s, y, mp, x, Int64(first), Int64(count), Int64(need), Int64(a.i0), Int64(a.i1), Int64(a.i2),
                     Int64(a.i3), Int64(a.i4), Int64(a.i5), Int64(a.i6), Int64(a.i7), Int64(a.i8), Int64(a.i9),
                     Int64(a.i10), Int64(a.i11), Int64(a.i12), grid_dim=_grid(count), block_dim=GE_TPB)
-            self.old.append(rows^)
         else:
             var total = units * max(work, 1)
             var tasks = max(host_predict_task_count_work(units, total), 1)
             var chunk = host_predict_chunk(units, tasks)
-            var rows = StWords[DType.uint64, Self.DEVICE](tasks * need, 0, False)
-            var x = rows.at()
+            var x = self._rows_of(tasks * need)
 
             def task(t: Int) {imm a, imm w, imm s, imm y, imm mp, imm x, imm units, imm chunk, imm need}:
                 for u in range(t * chunk, min((t + 1) * chunk, units)):  # parallel: this task's units
                     interp_cell[CELL, True](u, a, w, s, y, mp, x.unsafe_offset(t * need))
 
             host_parallelize(task, tasks, total)
-            self.old.append(rows^)
+
+    def _rows_of(mut self, words: Int) raises -> StPtr:
+        """At least `words` words for `run_lent`'s rows: the last ones where they are enough (a launch writes a row before it
+        reads it, and the launches run in their order), so a search's many launches share one buffer."""
+        if len(self.rows) == 0 or self.rows[len(self.rows) - 1].count < words:
+            self.rows.append(StWords[DType.uint64, Self.DEVICE](words, 0, False))
+        return self.rows[len(self.rows) - 1].at()
 
     def _factor(mut self, systems: Int, order: Int, lines: Int) raises:
         """The state of `systems` factorizations and the system of each of `lines` lines, as many a system."""

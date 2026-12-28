@@ -20,7 +20,7 @@ two agree on the value there.
 
 IN MORE DIMENSIONS there is no triangulation to keep: each point asked for finds its own simplex
 (interpolate/facet_cells.mojo). No state."""
-from core.d64_words import dw
+from core.d64_words import dadd, ddiv, dmul, dsub, dv, dw
 from core.device_lent import LentAnswers
 from core.fn_entry_kit import FN_F64, FN_I64, FnIntPtr, FnF64Ptr, FnResult
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
@@ -69,6 +69,7 @@ struct _Points(Movable):
     var d: Int
     var box: List[Float64]
     var unit: List[Float64]
+    var top: List[Float64]  # the greatest coordinates
 
     def __init__(out self, points: InterpArray, rescale: Bool, where: String) raises:
         ip_needed(points, where, String("points"))
@@ -80,6 +81,7 @@ struct _Points(Movable):
         self.d = points.dims[1]
         self.box = List[Float64]()
         self.unit = List[Float64]()
+        self.top = List[Float64]()
         if self.d < 2:
             raise Error("ValueError: input data must be at least 2-D")
         if self.d > FACET_AXES:
@@ -93,6 +95,7 @@ struct _Points(Movable):
         ip_ranges_of(points, self.n, self.d, low, high)
         var most = Float64(1 << GRID_BITS) if self.d == 2 else 1.0
         var widest = 0.0
+        self.top = high.copy()
         for e in range(self.d):  # small-loop(the axes)
             high[e] -= low[e]
             widest = max(widest, high[e])
@@ -109,6 +112,16 @@ struct _Points(Movable):
             var scaled = rescale and high[e] > 0.0
             self.box.append(most / high[e] if scaled else factor)
             self.unit.append(most if scaled else factor)
+
+    def reach(self, lack: Float64) -> List[Float64]:
+        """`lack`, the tolerance, then the least coordinates less it and the greatest and it, in the coordinates the caller
+        works in (`unit`): outside them scipy looks for no simplex, whatever the points' scale."""
+        var words = List[Float64](length=1, fill=lack)
+        for side in range(2):  # small-loop(the least, the greatest)
+            for e in range(self.d):  # small-loop(the axes)
+                var by = dmul(dw(lack), ddiv(dw(self.unit[e]), dw(self.box[self.d + e])))
+                words.append(dv(dsub(dw(self.box[e]), by) if side == 0 else dadd(dw(self.top[e]), by)))
+        return words^
 
 
 struct _Graph[DEVICE: Bool](Movable):
@@ -460,7 +473,8 @@ def ip_simplex_tolerance(tolerance: Float64) raises:
 def _values_at[DEVICE: Bool](points: _Points, values: InterpArray, curves: Int, mut asked: Asked, kept: _Kept,
                              whole: Bool, cubic: Bool, fill: Float64, tol: Float64, most: Int, tolerance: Float64,
                              name: String, way: Int = PLACES_VALUES) raises -> FnResult:
-    """tolerance: scipy's simplex_tolerance, how many times its 100 epsilon a point's weight may lie below 0. way: PLACES_*;
+    """tolerance: scipy's simplex_tolerance, how many times its 100 epsilon a point's weight may lie below 0 or above 1, and the
+    point itself outside the points' box, there a distance in the coordinates (`_Points.reach`). way: PLACES_*;
     without values (PLACES_CORNERS on) curves is 0."""
     var where = "mojolearn.interpolate." + name
     asked.needed(where)
@@ -500,7 +514,8 @@ def _values_at[DEVICE: Bool](points: _Points, values: InterpArray, curves: Int, 
         return fields^
     var wide = 3 + 2 * d  # the words of a point's place
     # the words of both forms: the points, their box, the values, the points asked for, the measures of the two, the places
-    # of the points asked for in a triangulation, the fill value, the weight a point may lack (the plane), the answer
+    # of the points asked for in a triangulation, the fill value, the weight a point may lack and how far it may lie from
+    # the points' box (`reach`), the answer
     var box_at = n * d
     var f_at = box_at + 2 * d
     var asked_at = f_at + n * curves
@@ -509,7 +524,7 @@ def _values_at[DEVICE: Bool](points: _Points, values: InterpArray, curves: Int, 
     var place_at = asked_u + count * d
     var fill_at = place_at + count * wide
     var lack_at = fill_at + 1
-    var out_at = lack_at + 1
+    var out_at = lack_at + 1 + 2 * d
     var next_at = out_at + size
     if d > 2:
         if not whole:
@@ -529,16 +544,15 @@ def _values_at[DEVICE: Bool](points: _Points, values: InterpArray, curves: Int, 
         run.sort_places(key_at, n)
         run.run[IC_TAKE](n * d, 1, InterpArgs(u_at, sorted_at, 0, 0, n, n, 0, 0, 0, d))
         run.run[IC_BOXES](boxes, 2 * FACET_RUN * d, InterpArgs(sorted_at, box_words, 0, 0, n, d))
-        var goes_on = 0  # the word of a weight's lack; scipy's own tolerance is below what the search calls a tie
-        if tolerance > 1.0:
-            goes_on = lack_at
-            run.put(lack_at, List[Float64](length=1, fill=_ON_SIMPLEX * tolerance))
+        run.put(lack_at, points.reach(_ON_SIMPLEX * tolerance))
+        # the word of a weight's lack; scipy's own tolerance is below what the search calls a tie
+        var goes_on = lack_at if tolerance > 1.0 else 0
         var each = max(_FACET_ROUND // (boxes + 8 * FACET_RUN), 1024)
         var first = 0
         while first < count:  # driver-loop: over the launches (_FACET_ROUND)
             run.run[IC_FACET](min(each, count - first), 80 * (2 * boxes + 8 * FACET_RUN) * (d + 1),
                               InterpArgs(sorted_at, asked_u + first * d, place_at + first * wide, box_words, n, d,
-                                         goes_on))
+                                         goes_on, asked_at + first * d, lack_at + 1))
             first += each
         if corners:
             _corners_answer(run, held, fields, asked, count, d, place_at, out_at, way)
@@ -583,9 +597,9 @@ def _values_at[DEVICE: Bool](points: _Points, values: InterpArray, curves: Int, 
     var tried = 1  # the cube root of the triangles: the walk from the nearest of so many is about as long
     while tried * tried * tried < made:
         tried += 1
-    run.put(lack_at, List[Float64](length=1, fill=_ON_SIMPLEX * tolerance))
+    run.put(lack_at, points.reach(_ON_SIMPLEX * tolerance))
     run.run[IC_PLACE](count, 60 * tried + 200, InterpArgs(u_at, v_at, tri_at, beside_at, made, asked_u, asked_v, place_at,
-                                                          tried, lack_at))
+                                                          tried, lack_at, asked_at, lack_at + 1))
     if corners:
         _corners_answer(run, held, fields, asked, count, d, place_at, out_at, way)
         held.give(fields)
