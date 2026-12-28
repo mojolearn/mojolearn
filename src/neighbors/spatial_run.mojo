@@ -14,7 +14,7 @@ from neighbors.xn_request_run import xn_request_run, xn_scratch_f32, xn_scratch_
 from neighbors.neighbors_graph_run import XnOpRequest, xn_i32_word
 from x_neighbors.spatial_par import (
     SP_SOURCE_DELAUNAY, SP_SOURCE_KNN, SP_SOURCE_RADIUS, SP_TRANSFORM_NONE, SP_TRANSFORM_SPECTRAL, SP_INFO_WORDS,
-    SP_REFUSE_DUPLICATE, SP_REFUSE_RANGE, SP_SOURCE_GIVEN, SP_TRANSFORM_COSINE,
+    SP_REFUSE_RANGE, SP_SOURCE_GIVEN, SP_TRANSFORM_COSINE,
 )
 from x_neighbors.spatial_par import SP_REFUSE_COPLANAR
 
@@ -162,9 +162,6 @@ def spatial_graph_fill(driver: XnDriver, request: SpatialGraphRequest, at: Array
     _ = xn_request_run(driver, _spatial_op(request, at, info, room))
     var info_at = Int(info.unsafe_ptr())
     var code = xn_i32_word(info_at, 3)
-    if code == SP_REFUSE_DUPLICATE:
-        raise Error("ValueError: spatial_neighbors: delaunay=True needs distinct points; point "
-                    + String(xn_i32_word(info_at, 4)) + " repeats another point's coordinates")
     if code == SP_REFUSE_RANGE:
         raise Error("ValueError: spatial_neighbors: delaunay=True evaluates its predicates exactly on the "
                     "coordinates as given, which needs their largest magnitude within 2^60 of the finest "

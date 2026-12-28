@@ -30,7 +30,12 @@ joins two points exactly when some circle through both has every other point str
 general position this is the Delaunay triangulation (scipy.spatial.Delaunay's `vertex_neighbor_vertices`);
 for cocircular points (a square grid) the chords of a cocircular polygon are NOT edges, where Qhull keeps an
 arbitrary triangulation of them, so the graph is unique and deterministic. Collinear input gives the path
-through the points. Repeated coordinates are refused.
+through the points.
+
+REPEATED POINTS (2-D and 3-D). Of points with the same coordinates the lowest is in the graph and the others have no edge, as
+scipy.spatial.Delaunay leaves all but one of them out of its simplices. A search that meets one says so; only then are the
+others' cell keys put past the last cell (SD_TWINS2, SD_TWINS3), where no search looks, and the searches run once more. A call
+of distinct points runs nothing for it. The `lent` form, whose caller gives distinct places, refuses them.
 
 kNN: the k nearest other points by squared distance ascending, ties to the lower index, the point itself
 excluded: the answer of `x_neighbors/items.mojo knn_sq_item` (the image's exact k-NN body, the same
@@ -68,8 +73,8 @@ points on one sphere through p are coplanar after the inversion, so a face may h
 the face is then walked as a polygon in its plane (the next vertex is the face point with every other on its
 left, and of collinear ones the farthest), so only its corners are neighbours: on a cube grid the 8 corners of
 every cube are cospherical and the graph is the cube edges, with no face or body diagonal (Qhull keeps an
-arbitrary triangulation of each cube), a unique and deterministic edge set. DEGENERATE INPUT: repeated
-coordinates are refused by name (as in 2-D); points that all lie on one plane (a line, fewer than four points
+arbitrary triangulation of each cube), a unique and deterministic edge set. DEGENERATE INPUT: of
+repeated points the lowest is in the graph (as in 2-D); points that all lie on one plane (a line, fewer than four points
 included) leave the hull flat, which the first supporting plane or a pivot finds (no candidate strictly
 inside), and are refused by name (SP_REFUSE_COPLANAR; scipy's Qhull refuses them too): pass them as two
 columns in their plane. PARALLEL: every point's star is its own item (the launch covers a chunk of points for
@@ -289,7 +294,10 @@ comptime SD_KNNW = SD_BASE + 6
 comptime SD_RADIUSW = SD_BASE + 7
 comptime SD_EVALW = SD_BASE + 8
 comptime SD_GIVEN_KEYS = SD_BASE + 9
-comptime SD_END = SD_BASE + 10
+# the cell keys again once a point is found to repeat another (the module note's REPEATED POINTS): of the plane, of space
+comptime SD_TWINS2 = SD_BASE + 10
+comptime SD_TWINS3 = SD_BASE + 11
+comptime SD_END = SD_BASE + 12
 
 #: The products one launch of SD_KNNW or SD_RADIUSW may take when every point is a candidate of every other (points x
 #: points x columns): a bound on a launch's time, never on the answer.
@@ -1241,6 +1249,30 @@ def _sg_cell_keys3[X: Bool = False, D: Int = 3](t: Int, g: GA):
 
 
 @always_inline
+def _sd_twins[D: Int](t: Int, g: GA):
+    """Point t's (cell, point) key with every point that repeats a lower one past the last cell, where no search looks. A
+    cell lists its points ascending, so the first equal one met is the lowest."""
+    var n = _ip(g, P_N)
+    var c = _cell_d[D](g, t)
+    var cell = (c[2] * _ip(g, P_GY) + c[1]) * _ip(g, P_GX) + c[0]
+    var cs = _i(g, S_CSTART)
+    var perm = _i(g, S_PERM)
+    var at = _l(g, S_IXY)
+    for pos in range(Int(cs.unsafe_load(cell)), Int(cs.unsafe_load(cell + 1))):
+        var s = Int(perm.unsafe_load(pos))
+        if s >= t:
+            break
+        var same = True
+        for a in range(D):  # small-loop(the axes)
+            if at.unsafe_load(D * s + a) != at.unsafe_load(D * t + a):
+                same = False
+        if same:
+            cell = _ip(g, P_GX) * _ip(g, P_GY) * _ip(g, P_GZ)
+            break
+    _l(g, S_CKEY).unsafe_store(t, Int64(cell) * Int64(n) + Int64(t))
+
+
+@always_inline
 def _sg_radius3[D: Int = 3](item: Int, g: GA):
     """`_sp_radius` over the 3-D shells: point t's other points within the radius (inclusive); n4 = 0 their
     count into S_DEG[t], n4 = 1 their entry keys at the scanned offset. The same visits in the same order. The item is
@@ -1883,6 +1915,38 @@ def sp_item[S: Int](t: Int, g: GA):
         _sp_eval[0](t, g)
     elif S == SD_GIVEN_KEYS:
         _sp_dt_keys[True](t, g)
+    elif S == SD_TWINS2:
+        _sd_twins[2](t, g)
+    elif S == SD_TWINS3:
+        _sd_twins[3](t, g)
+
+
+def _sp_cells[E: GExec](mut ex: E, n: Int, cells: Int, g: GA) raises:
+    """The points in the order of their (cell, point) keys, and where each of the `cells` cells begins."""
+    var q = g
+    q.n4 = gp_sort(ex, g, S_CKEY, S_CKEY2, n)
+    ex.run(SP_CELL_PERM, n, q)
+    ex.run(SP_CELL_START, cells + 1, q)
+
+
+def _sp_stars[E: GExec](mut ex: E, star: Bool, lent: Bool, n: Int, cap: Int, g: GA) raises -> List[Int32]:
+    """Every point's Delaunay neighbours; then S_INFO's words: the maximum degree, the lowest point that repeats another and
+    the lowest that found every point on one plane (n: none)."""
+    var none: List[Int32] = [Int32(0), Int32(n), Int32(n)]
+    ex.up_i(S_INFO, Int(none.unsafe_ptr()), 3)
+    _ = none^  # up_i read it through an address (it drains before returning)
+    if not star:
+        ex.run(SP_PLACE_WRAP if lent else SP_WRAP, n, g)
+        return ex.get_is(S_INFO, 3)
+    # lane spatial-4: the 3-D stars in chunks (the open-edge scratch is a memory bound)
+    var chunk = sd_star_chunk(n, cap)
+    var q = g
+    var p0 = 0
+    while p0 < n:  # driver-loop: over chunks of points (a memory bound)
+        q.n7 = p0
+        ex.run(SD_STAR, min(chunk, n - p0), q)
+        p0 += chunk
+    return ex.get_is(S_INFO, 3)
 
 
 def _sp_slices[E: GExec](mut ex: E, stage: Int, n: Int, rows: Int, g: GA) raises:
@@ -2000,7 +2064,7 @@ def _sp_layout(mut lb: Lay, n: Int, room: Int, cap: Int, rcap: Int, request: Spa
     lb.i(S_ROWS, n + 1)
     lb.i(S_COL, n if request.transform == SP_TRANSFORM_SPECTRAL else 1)
     var star = request.dim == 3 and request.source == SP_SOURCE_DELAUNAY  # lane spatial-4
-    lb.i(S_INFO, 3 if star else 2)
+    lb.i(S_INFO, 3)
     lb.i(S_KI, kn)
     lb.i(S_CIX, room)
     lb.i(S_DIX, room)
@@ -2186,10 +2250,7 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
         var cube_keys = SD_CELL_KEYS3 if star else (SD_CELL_KEYSW if wide else SG_CELL_KEYS3)
         if request.source != SP_SOURCE_GIVEN:  # (given edges: nothing is searched)
             ex.run(cube_keys if three else plane_keys, n, q)
-            var ck = gp_sort(ex, g, S_CKEY, S_CKEY2, n)
-            q.n4 = ck
-            ex.run(SP_CELL_PERM, n, q)
-            ex.run(SP_CELL_START, gx * gy * gz + 1, q)
+            _sp_cells(ex, n, gx * gy * gz, g)
         # the source's edges as entry keys (grid: the base graph, its diagonal is the rings')
         var diag_room = n if request.set_diag and not request.grid else 0
         var edges: Int
@@ -2208,42 +2269,20 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
             ex.up_i(S_NBR, request.given_items, edges)
             ex.run(SD_GIVEN_KEYS, n, q)
         else:
-            if star:
-                # lane spatial-4: the 3-D stars in chunks (the open-edge scratch is a memory bound); the
-                # maximum degree from 0, the lowest repeated point and the lowest point that found every
-                # point on one plane from n (none)
-                var info3: List[Int32] = [Int32(0), Int32(n), Int32(n)]
-                ex.up_i(S_INFO, Int(info3.unsafe_ptr()), 3)
-                _ = info3^  # up_i read it through an address (it drains before returning)
-                var chunk = sd_star_chunk(n, cap)
-                var sq = q
-                var p0 = 0
-                while p0 < n:  # driver-loop: over chunks of points (a memory bound)
-                    sq.n7 = p0
-                    ex.run(SD_STAR, min(chunk, n - p0), sq)
-                    p0 += chunk
-                var flags = ex.get_is(S_INFO, 3)
+            if request.source == SP_SOURCE_DELAUNAY:
+                var flags = _sp_stars(ex, star, request.lent, n, cap, q)
                 if Int(flags[1]) < n:
-                    _sp_info(request, 3, SP_REFUSE_DUPLICATE)
-                    _sp_info(request, 4, Int(flags[1]))
-                    return
+                    if request.lent:  # (its caller's places are distinct)
+                        _sp_info(request, 3, SP_REFUSE_DUPLICATE)
+                        _sp_info(request, 4, Int(flags[1]))
+                        return
+                    # the graph of the distinct points: a repeating one leaves the cells and finds itself again, no neighbour
+                    ex.run(SD_TWINS3 if star else SD_TWINS2, n, q)
+                    _sp_cells(ex, n, gx * gy * gz, g)
+                    flags = _sp_stars(ex, star, False, n, cap, q)
                 if Int(flags[2]) < n:
                     _sp_info(request, 3, SP_REFUSE_COPLANAR)
                     _sp_info(request, 4, Int(flags[2]))
-                    return
-                if Int(flags[0]) > cap:
-                    cap = Int(flags[0])
-                    continue
-            elif request.source == SP_SOURCE_DELAUNAY:
-                # the maximum degree from 0, the lowest repeated point from n (none)
-                var info0: List[Int32] = [Int32(0), Int32(n)]
-                ex.up_i(S_INFO, Int(info0.unsafe_ptr()), 2)
-                _ = info0^
-                ex.run(SP_PLACE_WRAP if request.lent else SP_WRAP, n, q)
-                var flags = ex.get_is(S_INFO, 2)
-                if Int(flags[1]) < n:
-                    _sp_info(request, 3, SP_REFUSE_DUPLICATE)
-                    _sp_info(request, 4, Int(flags[1]))
                     return
                 if Int(flags[0]) > cap:
                     cap = Int(flags[0])

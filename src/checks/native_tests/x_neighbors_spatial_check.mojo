@@ -7,7 +7,7 @@
     Delaunay, hand-checked: a 3 x 3 square grid (every cell cocircular) gives its 12 sides and no diagonal; three
     hull points around one inside point give all six pairs; a convex quadrilateral whose circle test picks the
     diagonal B-D gives it and not A-C; four collinear points in shuffled order give the path; a repeated point
-    is refused by name
+    has no edge
     Delaunay against an exact integer brute force on 40 points of a 1000 x 1000 integer lattice: an edge (i, j)
     exactly when some third point k makes the circle through i, j, k hold every other point strictly outside
     (general position), the graph symmetric, columns ascending, every distance the euclidean one
@@ -23,7 +23,7 @@
     order, a row at 2^59); the 3-D Delaunay graph hand-checked (a 3 x 3 x 3 lattice and one cube: the cube edges
     only; an octahedron and its centre; a tetrahedron and an inside point; the interval pruning with set_diag)
     and against a brute force over tetrahedra on 24 points of a 1000^3 box, also shifted and scaled; the
-    refusals of collinear, coplanar and repeated points
+    refusals of collinear and coplanar points; a repeated point has no edge
 
 Nothing is read from a fixture pack: every point set is written here.
 """
@@ -111,14 +111,12 @@ def test_delaunay_hand_checked() raises:
     expect_row(l, 1, [3], "line")
     expect_row(l, 2, [0], "line")
     expect_row(l, 3, [0, 1], "line")
-    # a repeated point
+    # a repeated point: the lower one is in the graph, the other has no edge
     var dup: List[Float32] = [0, 0, 1, 0, 0, 0]
-    var refused = False
-    try:
-        _ = graph(dup, SP_SOURCE_DELAUNAY)
-    except error:
-        refused = String(error).find("repeats") >= 0
-    require(refused, "a repeated point is refused by name")
+    var twin = graph(dup, SP_SOURCE_DELAUNAY)
+    expect_row(twin, 0, [1], "a repeated point")
+    expect_row(twin, 1, [0], "a repeated point")
+    require(twin.conn_nnz == 2, "a repeated point has no edge")
 
 
 def _lift(x: Int, y: Int) -> Int:
@@ -471,7 +469,12 @@ def test_delaunay3_hand_checked() raises:
     # radius pruning and set_diag on the lattice: the interval [0.5, 0.9] removes every edge
     var iv = graph(cube, SP_SOURCE_DELAUNAY, interval=True, lo=0.5, hi=0.9, set_diag=True, dim=3)
     require(iv.conn_nnz == 27 and iv.dist_nnz == 0, "3-D Delaunay, interval [0.5, 0.9] with set_diag: the diagonal")
-    # refusals: four collinear points, a flat 3 x 3 grid, a repeated point
+    # a tetrahedron whose second corner is given twice: its six edges, none of the later copy
+    var dup: List[Float32] = [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0]
+    var twin = graph(dup, SP_SOURCE_DELAUNAY, dim=3)
+    require(twin.conn_nnz == 12, "3-D repeated point: " + String(twin.conn_nnz) + " entries, expected 12")
+    expect_row(twin, 1, [0, 2, 3], "3-D repeated point")
+    # refusals: four collinear points, a flat 3 x 3 grid
     var line: List[Float32] = [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3]
     var flat = List[Float32]()
     for x in range(3):  # small-loop: a flat grid
@@ -479,16 +482,14 @@ def test_delaunay3_hand_checked() raises:
             flat.append(Float32(x))
             flat.append(Float32(y))
             flat.append(Float32(2))
-    var dup: List[Float32] = [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0]
-    var cases = [line.copy(), flat.copy(), dup.copy()]
-    var words: List[String] = ["one plane", "one plane", "repeats"]
-    for w in range(3):  # small-loop: three refusals
+    var cases = [line.copy(), flat.copy()]
+    for w in range(2):  # small-loop: two refusals
         var refused = False
         try:
             _ = graph(cases[w], SP_SOURCE_DELAUNAY, dim=3)
         except error:
-            refused = String(error).find(words[w]) >= 0
-        require(refused, "3-D Delaunay refusal " + String(w) + " names '" + words[w] + "'")
+            refused = String(error).find("one plane") >= 0
+        require(refused, "3-D Delaunay refusal " + String(w) + " names 'one plane'")
 
 
 def test_delaunay3_against_brute_force() raises:
