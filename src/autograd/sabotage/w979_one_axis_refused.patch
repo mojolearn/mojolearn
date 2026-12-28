@@ -1,0 +1,12 @@
+diff --git a/autograd/autograd_program_run.mojo b/autograd/autograd_program_run.mojo
+--- a/autograd/autograd_program_run.mojo
++++ b/autograd/autograd_program_run.mojo
+@@ -89,7 +89,7 @@
+     one axis (its descriptor already reads one row of n), `given` for every other input. An input declared with one
+     axis and given with another count of axes, or (not `dynamic`) of another length, is refused by its declared shape.
+     Once per input of a call: one length compare when `ranks` is empty."""
+-    if k >= len(ranks) or ranks[k] != 1:
++    if k >= len(ranks) or ranks[k] >= 0:  # SABOTAGE w979-one-axis-refused (lane w979): the declared rank is not read
+         return given
+     if given.ndim == 1 and (dynamic or given.d[0] == captured.d[1]):
+         return ShapeN.matrix(1, given.d[0])

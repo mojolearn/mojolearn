@@ -17,7 +17,9 @@ comptime _INDEX_SPAN = 16777216
 struct SessionSlot(Copyable, Movable, Defaultable):
     var kind: Int
     # Session (kind 0): the session's id and OpsSession address (0: closed), its record flag, the scratch lists;
-    # an ImportedProgram (kind 2) keeps in `ints` its outputs declared int32 (1 each; set once by import_model)
+    # an ImportedProgram (kind 2) keeps in `ints` its outputs declared int32 (1 each; set once by import_model) and in
+    # `hs` the ranks the model file declares, inputs then outputs, when one of them is below two
+    # (autograd/autograd_program_run.mojo `imported_ranks`; empty otherwise)
     var sid: Int
     var addr: Int
     var record: Bool
