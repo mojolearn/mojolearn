@@ -10,8 +10,8 @@ Modular source (`docs/MODULAR_LICENSE_REVIEW.md`; `AGENTS.md`, "Modular MAX lice
 | A tie for the greatest difference (`'chebyshev'`, `'minkowski'` with `p=inf`): every tied coordinate takes the whole gradient | `pair_adjoint_ops.mojo`, `function_rules_metrics.mojo` | `torch.cdist` with `p=inf`, by the run below |
 | A tie for a norm (`linalg.norm`, `linalg.cond`): shared equally | `function_rules_linalg.mojo`, `function_rules_linalg2.mojo` | The documentation of `torch.amax` in the installed package (`torch/_torch_docs.py`: "evenly distribute gradients between equal values") |
 | Which in-place writes of an expanded tensor are made, when its `reshape` is a copy, and `embedding(max_norm=)` of an expanded table | `tape.mojo` (`_write_chain`, `reshaped`, `_embedding_to`), `function_node.mojo` (`FN_SP_FILLS`) | PyTorch, by the second run below |
-| The integer ids of an embedding, of `index_select` and of a reduction by index are saved with their version; an upload into a tensor is an in-place write | `tape.mojo` (`_kept_ids`), `nn_scatter.mojo`, `gnn_rules.mojo`, `rules_step_ops.mojo`, `ops_api.mojo` (`_overwrite`) | PyTorch's meaning of a saved tensor (BSD-3-Clause), read for behaviour |
-| Which optimizers step a table whose gradient is sparse, in a captured program | `optim.mojo` (`optimizer_refuse_sparse`), `program.mojo` (`program_sparse_tables`) | `torch/optim` of the installed package (BSD-3-Clause), read for behaviour |
+| The integer ids of an embedding, of `index_select`, of a reduction by index and of the gathers, scatters and tensor indexings are saved with their version; an upload into a tensor is an in-place write | `tape.mojo` (`_kept_ids`, `keep_index`), `nn_scatter.mojo`, `session_ops_extra.mojo`, `import_api.mojo`, `tensor_ops.mojo`, `gnn_rules.mojo`, `rules_step_ops.mojo`, `ops_api.mojo` (`_overwrite`) | PyTorch, by the run of the ids below |
+| Which optimizers step a table whose gradient is sparse, eagerly and in a captured program | `optim.mojo` (`optimizer_refuse_sparse`), `program.mojo` (`program_sparse_tables`) | `torch/optim` of the installed package (BSD-3-Clause), read for behaviour, and the run of the ids below (SGD's `weight_decay`) |
 | `hidden_act` 'gelu_10', 'laplace' and 'relu2' of the mixture-of-experts block, and 'prelu' | `../sequence/moe_act.mojo`, `../sequence/moe_act_words.mojo`, `kernels/moe.mojo` | The formulas and constants of `transformers/activations.py`, 5.17.0 (Apache-2.0), read for behaviour; 'laplace' is arXiv 2209.10655, 'relu2' arXiv 2109.08668, 'gelu_10' arXiv 2004.09602; the slopes are their derivatives |
 
 ## The run of `torch.cdist`
@@ -33,6 +33,26 @@ package's Python files, `derivatives.yaml` and headers name the backward (`_cdis
 Row 0 is equal to the first row of `b` and differs from the second by (-2, -2): each value is the second pair's gradient
 alone, so the equal pair adds 0. At `p` = inf both coordinates of that pair reach the greatest difference, 2, and each has
 the whole gradient, -1. Row 1 lies halfway between the two rows of `b`, and its two gradients cancel.
+
+## The run of a write of the integer ids, and of SGD over a sparse gradient
+
+PyTorch 2.11.0, the same installed package, run by the orchestrator on 2026-12-28. In each of the first five lines the
+operation is recorded, its index `i` is written in place, and the backward from the sum of the result is asked for:
+
+| Operation, then the write | Answer of the backward |
+| --- | --- |
+| `F.embedding(i, w)`, `i` 1-D; `i.copy_(...)` | refused: "RuntimeError: one of the variables needed for gradient computation has been modified by an inplace operation" |
+| `w.index_select(0, i)`; `i.copy_(...)` | refused in the same words |
+| `F.embedding(i.t(), w)`, a view of the ids; `i.copy_(...)` | refused in the same words |
+| `zeros(2, 1).index_add(0, i, x)`; `i.copy_(...)` | refused in the same words |
+| `zeros(2, 1).scatter_add(0, i, x)`; `i.zero_()` | refused in the same words |
+| `SGD([w], lr=.5, weight_decay=.1).step()` after `embedding(..., sparse=True)` | refused: "RuntimeError: add(sparse, dense) is not supported. Use add(dense, sparse) instead." |
+
+The rule taken from it: an operation whose gradient needs its index saves the index, whatever its own kernels read. It is
+applied to `gather`, `scatter`, `scatter_reduce`, `scatter_nd`, tensor indexing and the edge gather of the graph layers,
+which were not run. SGD's `momentum`, `dampening` and `nesterov` over a sparse gradient are taken as served from
+`torch/optim/sgd.py` (`_single_tensor_sgd`: a sparse buffer is cloned, scaled and added to; only `weight_decay` adds the
+dense parameter to the sparse gradient), read for behaviour.
 
 ## The run of an expanded tensor's writes, reshape and rescaling
 
