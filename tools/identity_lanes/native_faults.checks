@@ -1344,6 +1344,9 @@ checks/native_tests/sequential_plan_check.mojo	autograd/sabotage/driver_gaps_ste
 # plan; Sequential.fit(source=, devices=). Caught by sequential_plan_check case 4 (the planned source fit against the
 # planned array fit on words whose folds round). Verify lane distributed.sequential_source would also move.
 checks/native_tests/sequential_plan_check.mojo	autograd/sabotage/driver_gaps_source_plan_ignored.patch
+# w1065-period-scaler-lost (lane w1065): autograd/model.mojo a periodic checkpoint of a sharded fit under a gradient
+# scaler does not hold the scaler's words. Caught by sequential_plan_check case 5 (the state of the snapshot).
+checks/native_tests/sequential_plan_check.mojo	autograd/sabotage/w1065_period_scaler_lost.patch
 # (driver-gaps-kinds-admitted removed by audit-driver, 2026-12-08, with the refusal it broke: the fused block kinds
 # train with devices=, their kernels' stores one entry a device context placed per rank.)
 # driver-gaps-array-position-lost: autograd/program_runtime.mojo a Program fit resumed from a checkpoint taken inside an

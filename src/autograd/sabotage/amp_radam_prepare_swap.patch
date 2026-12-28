@@ -1,8 +1,8 @@
 diff --git a/autograd/amp_ops.mojo b/autograd/amp_ops.mojo
 --- a/autograd/amp_ops.mojo
 +++ b/autograd/amp_ops.mojo
-@@ -285,6 +285,6 @@
-     var family = a.i1
+@@ -304,6 +304,6 @@
+     var lr = a.f0
      if family == AMP_PREP_RADAM:
          var sc = torch_radam_scalars(a.f1, a.f2, taken, lr)
 -        _amp_put_scalars(c, sc[0], sc[1], a.f7)
