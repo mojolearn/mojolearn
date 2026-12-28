@@ -66,7 +66,7 @@ from std.sys.info import simd_width_of
 
 from core.host_lanes import host_f32_uninit
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count
+from core.host_predict_threads import HOST_MIN_TASK_WORK, host_predict_task_count_work
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
     NUMERIC_IDENTICAL,
@@ -446,23 +446,37 @@ def ghr_small_m(
     _ = scratch_l^
 
 
-#: Fused multiply-adds below which a product runs on the calling thread: a
-#: thread split costs tens of microseconds, about this much arithmetic.
-comptime GHR_SERIAL_FMAS = 1 << 20
+def ghr_work(m: Int, n: Int, k: Int) -> Int:
+    """The product's work in the grain rule's unit, one scalar element
+    operation of about 1 ns (core/host_predict_threads.mojo
+    HOST_MIN_TASK_WORK), from the vector width.
+
+    Packed (`ghr_tile`): a row takes k steps a panel, each GHR_CHAINS vector
+    steps (a load, a fused multiply-add and the tracker's three integer
+    operations over independent chains: about 1 ns whatever GHR_FW is), and a
+    panel is walked whole even where n does not fill it. Unpacked
+    (`ghr_small_m`): a vector step waits for the last one's multiply-add and
+    flush, two units, and a column past the last whole vector is walked alone.
+
+    By reasoning, not measured (our CPU is not timed). What a measurement
+    would have to show to move it: a product of `ghr_work` 2^20 taking, on one
+    thread, less than half or more than twice the 1 ms the rule assumes."""
+    if m <= GHR_SMALL_M:
+        return 2 * m * max(k, 1) * (n // GHR_FW + n % GHR_FW)
+    return m * max(k, 1) * ghr_panel_count(n) * GHR_CHAINS
+
+
+def ghr_splits(m: Int, n: Int, k: Int) -> Bool:
+    """Whether one product is work enough for two threads (`ghr_work` against
+    the grain rule). A caller with many products splits them, not their cells,
+    when it is not."""
+    return ghr_work(m, n, k) >= 2 * HOST_MIN_TASK_WORK
 
 
 def ghr_task_count(m: Int, npan: Int, n: Int, k: Int) -> Int:
-    """Tasks one product splits into: 1 below GHR_SERIAL_FMAS, else the host
-    thread policy (`core/host_predict_threads.mojo`: MOJOLEARN_CPU_THREADS, or
-    one per physical core) over the larger of the row count and the panel
-    count, and never more than one task per GHR_SERIAL_FMAS of work. A
-    schedule knob only: it moves no bit."""
-    var work = m * n * max(k, 1)
-    if work < GHR_SERIAL_FMAS:
-        return 1
-    var units = max(m, npan)
-    var tasks = host_predict_task_count(units)
-    return max(1, min(tasks, work // GHR_SERIAL_FMAS))
+    """Tasks one product splits into: the grain rule over the larger of the
+    row count and the panel count. A schedule knob only: it moves no bit."""
+    return host_predict_task_count_work(max(m, npan), ghr_work(m, n, k))
 
 
 def gemm_host_rows_into(
@@ -499,9 +513,7 @@ def gemm_host_rows_into(
     if m <= GHR_SMALL_M:
         # No packing: split the columns over tasks when the product is big
         # enough to be worth a fork.
-        var stasks = 1
-        if m * n * max(k, 1) >= GHR_SERIAL_FMAS:
-            stasks = max(1, min(host_predict_task_count(n // GHR_FW + 1), (m * n * k) // GHR_SERIAL_FMAS))
+        var stasks = host_predict_task_count_work(n // GHR_FW + 1, ghr_work(m, n, k))
         if stasks <= 1:
             ghr_small_m(a, b, c, op, m, n, k, 0, n, real_k)
             return

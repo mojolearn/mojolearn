@@ -135,7 +135,7 @@ def samples_words[T: DType](address: Int, n: Int) -> List[UInt64]:
         for i in range(t * chunk, min((t + 1) * chunk, n)):  # parallel: this task's words
             words[i] = dw(src[i].cast[DType.float64]())
 
-    host_parallelize(part, tasks)
+    host_parallelize(part, tasks, 2 * n)
     return words^
 
 

@@ -577,7 +577,10 @@ def _support_from_pairs(plan: SvcFitPlan, result: SvcFitResult, dst: Int) raises
             po[row] = Int32(q)
             so[row] = Int32(s)
 
-    host_parallelize(_map, pairs)
+    var held = 0
+    for q in range(pairs):  # small-loop(the class pairs: their support counts)
+        held += counts[q]
+    host_parallelize(_map, pairs, 4 * held + 8 * pairs)
     var total = result.total
     var support_at = Int(result.support.unsafe_ptr())
     var tasks = (total + _SV_CHUNK - 1) // _SV_CHUNK
@@ -603,7 +606,7 @@ def _support_from_pairs(plan: SvcFitPlan, result: SvcFitResult, dst: Int) raises
             for c in range(cols):  # small-loop(one support row's words)
                 out[u * cols + c] = src[c]
 
-    host_parallelize(_copy, tasks)
+    host_parallelize(_copy, tasks, total * (2 * cols + 8))
     for t in range(tasks):  # small-loop(one flag per task)
         if missing[t] != UInt8(0):
             raise Error("RuntimeError: mojolearn SVC: a support row is in no pair machine")

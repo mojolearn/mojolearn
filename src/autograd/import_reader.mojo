@@ -17,8 +17,8 @@ their addresses, so Python opens and maps no file. `onnx_info` hands the
 tables to Python as words, strings and floats; Python wraps them in its
 GraphIR classes and does no parsing. `onnx_resolve`
 (autograd/import_resolve.mojo) resolves every value's static shape on the
-same handle; `onnx_import_file` (autograd/import_lower.mojo) reads, resolves
-and lowers a model file in one call.
+same handle; `onnx_import_bytes` (autograd/import_lower.mojo) resolves and
+lowers a model's bytes in one call, `onnx_import_file` a file's.
 
 The checks and their texts are the Python reader's: an opset older than 13,
 a node outside the default ONNX domain, an unsupported dtype, a subgraph or
@@ -56,7 +56,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.checked_size import checked_count, checked_mul
 # lane onnx-port (2026-12-10): the wire format and the message parse are the shared floor's (core/onnx_proto.mojo,
 # core/onnx_model_proto.mojo: ONE reader for this graph reader and the classical importer)
-from core.onnx_proto import PB_UTF8_PREFIX, PB_VARINT, pb_packed_ints, pb_utf8
+from core.onnx_proto import PB_UTF8_PREFIX, PB_VARINT, pb_packed_ints, pb_utf8, pb_view
 from core.onnx_model_proto import (
     RawTensor, RawAttr, RawNode, RawVI, RawGraph, RawModel, TK_TENSOR, type_kind_name, onnx_raw_model,
 )
@@ -97,6 +97,9 @@ comptime AK_TENSORS = 9
 
 comptime BUF_MODEL = 0
 comptime BUF_BLOB = 1
+
+# what a refusal calls a model given as bytes, where it names a file's path
+comptime ONNX_BYTES_SOURCE = "<bytes>"
 
 # An error with this prefix is fatal for the whole read (the Python reader
 # raised it out of `read` instead of listing it as a problem).
@@ -362,7 +365,10 @@ struct OnnxGraph(Movable):
     var buf_path: List[Int]
     var buf_size: List[Int]
     var blob: List[UInt8]
-    var data: List[List[UInt8]]  # the bytes of each buffer the reader read (by buffer; the blob is `blob`)
+    # the bytes of each buffer the graph owns, by buffer: each external data file's, and the model file's when the
+    # graph outlives its import (onnx_read_file; empty for bytes lent to one import). The blob is `blob`
+    var data: List[List[UInt8]]
+    var model_at: Int  # the address of the model's bytes, whoever owns them (0: no model was read)
     var inputs: List[GValue]
     var outputs: List[GValue]
     var nodes: List[GNode]
@@ -381,6 +387,7 @@ struct OnnxGraph(Movable):
         self.buf_size = List[Int]()
         self.blob = List[UInt8]()
         self.data = List[List[UInt8]]()
+        self.model_at = 0
         self.inputs = List[GValue]()
         self.outputs = List[GValue]()
         self.nodes = List[GNode]()
@@ -514,15 +521,15 @@ comptime _BytePtr = UnsafePointer[UInt8, MutUntrackedOrigin]
 struct _Reader(Movable):
     """One read: the model's bytes, the external data files beside it (read
     once each) and the graph being built."""
-    var model: List[UInt8]
-    var base: String
+    var model: Span[UInt8, ImmUntrackedOrigin]  # borrowed: the caller of onnx_read_model holds the bytes
+    var base: String  # the directory of the model's file; "" for a model given as bytes
     var ext_paths: List[String]
     var ext_data: List[List[UInt8]]
     var ext_bufs: List[Int]
     var g: OnnxGraph
 
-    def __init__(out self, var model: List[UInt8], base: String):
-        self.model = model^
+    def __init__(out self, model: Span[UInt8, ImmUntrackedOrigin], base: String):
+        self.model = model
         self.base = base
         self.ext_paths = List[String]()
         self.ext_data = List[List[UInt8]]()
@@ -530,13 +537,14 @@ struct _Reader(Movable):
         self.g = OnnxGraph()
 
     def take_graph(deinit self) -> OnnxGraph:
-        """The graph, with the model's and the external data files' bytes
-        moved under it by buffer index (the lowering reads the weights there)."""
+        """The graph, with the external data files' bytes moved under it by
+        buffer index and the address of the model's bytes, which their owner
+        holds (the lowering reads the weights there)."""
         var g = self.g^
+        g.model_at = Int(self.model.unsafe_ptr())
         var data = List[List[UInt8]]()
         for _ in range(len(g.buf_kind)):  # small-loop(buf_kind: the model's files): one slot per file
             data.append(List[UInt8]())
-        data[BUF_MODEL] = self.model^
         var ext = self.ext_data^
         var bufs = self.ext_bufs^
         while len(ext) > 0:  # small-loop(ext: the external data files): one move per file
@@ -553,6 +561,9 @@ struct _Reader(Movable):
             raise Error("external data without a location")
         if loc.startswith("/"):
             raise Error("external data location '" + loc + "' is an absolute path (it must sit beside the model)")
+        if self.base.byte_length() == 0:
+            raise Error("external data file '" + loc + "' is not in the bytes given (a model given as bytes has no "
+                        + "directory to read it from: give the model file's path)")
         var full = _realpath_or_norm(self.base + "/" + loc)
         if not (full == self.base or full.startswith(self.base + "/") or self.base == "/"):
             raise Error("external data location '" + loc + "' is outside the model's directory")
@@ -990,7 +1001,7 @@ def _is_default_domain(d: String) -> Bool:
 
 def _read_graph(mut r: _Reader, path: String, m: RawModel) raises:
     """onnx.py read() after the wire decode: the checks and the graph."""
-    var src = r.g.st.intern(_basename(path))
+    var src = r.g.st.intern(_basename(path) if path.byte_length() > 0 else String(ONNX_BYTES_SOURCE))
     var have_opset = False
     var opset = 0
     for i in range(len(m.opset_domain)):  # cpu-route: model file parsing (opset entries)
@@ -1100,30 +1111,58 @@ def _read_graph(mut r: _Reader, path: String, m: RawModel) raises:
         r.g.status = ONNX_PROBLEMS
 
 
-def onnx_read_file(path: String) -> OnnxGraph:
-    """Read and check the ONNX model at `path`. Never raises: the status,
-    the message and the problems say what went wrong."""
-    var body: List[UInt8]
+def onnx_file_bytes(path: String, mut body: List[UInt8], mut message: String, mut missing: Bool) -> Bool:
+    """The whole file at `path` into `body` (one read). False when it cannot
+    be opened or read: `message` says why, `missing` that it does not exist."""
     try:
         with open(path, "r") as fh:
             body = fh.read_bytes()
     except e:
-        var g = OnnxGraph()
-        g.status = ONNX_CANNOT_OPEN
-        g.message = String(e)
-        g.missing = not exists(path)
-        return g^
-    var size = len(body)
-    var base = String(".")
-    try:
-        var d = _dirname(path)
-        base = realpath(d if d.byte_length() > 0 else ".")
-    except e:
-        var g = OnnxGraph()
-        g.status = ONNX_CANNOT_OPEN
-        g.message = String(e)
-        return g^
-    var r = _Reader(body^, base)
+        message = String(e)
+        missing = not exists(path)
+        return False
+    return True
+
+
+def onnx_read_file(path: String) -> OnnxGraph:
+    """Read and check the ONNX model at `path`: the file read once, then
+    `onnx_read_model` on its bytes, which the graph keeps. Never raises: the
+    status, the message and the problems say what went wrong."""
+    var body = List[UInt8]()
+    var message = String("")
+    var missing = False
+    if not onnx_file_bytes(path, body, message, missing):
+        var refused = OnnxGraph()
+        refused.status = ONNX_CANNOT_OPEN
+        refused.message = message^
+        refused.missing = missing
+        return refused^
+    var g = onnx_read_model(Span(body), path)
+    if len(g.data) > BUF_MODEL:
+        g.data[BUF_MODEL] = body^  # the graph owns the bytes `model_at` names (a moved list keeps its heap block)
+    return g^
+
+
+def onnx_read_model(model: Span[UInt8, _], path: String) -> OnnxGraph:
+    """Check the ONNX model in `model`, a view of the whole file's bytes; THE
+    ONE READ, of a file (`path` names it: its external data files sit beside
+    it) and of bytes a caller holds (`path` "": a tensor kept in an external
+    file is refused). The bytes are borrowed: their owner keeps them as long
+    as the graph is read. Never raises: the status, the message and the
+    problems say what went wrong."""
+    var size = len(model)
+    var base = String("")
+    if path.byte_length() > 0:
+        try:
+            var d = _dirname(path)
+            base = realpath(d if d.byte_length() > 0 else ".")
+        except e:
+            var g = OnnxGraph()
+            g.status = ONNX_CANNOT_OPEN
+            g.message = String(e)
+            return g^
+    # THE ONE untracked view of the bytes: the graph outlives this call under a handle, so it cannot carry their origin
+    var r = _Reader(pb_view(Int(model.unsafe_ptr()), size), base)
     r.g.buf_kind.append(0)
     var pk = r.g.st.intern(path)
     r.g.buf_path.append(pk)
@@ -1156,7 +1195,7 @@ def onnx_read_file(path: String) -> OnnxGraph:
         g.message = fatal_text(String(e)) if is_fatal(String(e)) else String(e)
         return g^
     r.g.buf_size[BUF_BLOB] = len(r.g.blob)
-    # the model and external file bytes stay with the graph until onnx_close
+    # the external files' bytes stay with the graph until onnx_close; the model's with their owner
     return r^.take_graph()
 
 
@@ -1227,9 +1266,21 @@ def _w_value(mut w: List[Int], v: GValue):
 
 
 def onnx_read(file: String) raises -> Int:
-    """Read the ONNX model at `file`; returns its handle (>= 1)."""
+    """Read the ONNX model at `file`; returns its handle (>= 1). The graph
+    keeps the file's bytes until `onnx_close`."""
+    return _onnx_hold(onnx_read_file(file))
+
+
+def onnx_read_lent(model: Span[UInt8, _], path: String) raises -> Int:
+    """`onnx_read_model` under a handle: the caller holds the bytes until it
+    has closed the handle (`onnx_import_bytes`: one import)."""
+    return _onnx_hold(onnx_read_model(model, path))
+
+
+def _onnx_hold(var g: OnnxGraph) raises -> Int:
+    """`g` in the registry; its handle (>= 1)."""
     var p = alloc[OnnxGraph](1)
-    p.unsafe_write(onnx_read_file(file))
+    p.unsafe_write(g^)
     var s = _ONNX_GRAPHS.get_or_create_ptr()
     var hold = RegistryHold(s[].lock.at())
     var h = s[].next_id
@@ -1343,7 +1394,8 @@ def onnx_info(h: Int) raises -> OnnxInfo:
 def onnx_buffers(h: Int) raises -> List[Int]:
     """The address of each buffer of handle `h`, in buffer order (the model
     file, the reader's own bytes, each external data file; 0 for an empty
-    one). The bytes stay valid until `onnx_close(h)`."""
+    one). The bytes stay valid until `onnx_close(h)`; a lent model's
+    (`onnx_read_lent`) as long as its owner holds them."""
     var g = onnx_graph(h)
     var out = List[Int]()
     for i in range(len(g[].buf_kind)):  # small-loop(buf_kind: the model's files): one address per file
@@ -1351,6 +1403,8 @@ def onnx_buffers(h: Int) raises -> List[Int]:
             out.append(0)
         elif g[].buf_kind[i] == BUF_BLOB:
             out.append(Int(g[].blob.unsafe_ptr()))
+        elif g[].buf_kind[i] == BUF_MODEL:
+            out.append(g[].model_at)
         elif i < len(g[].data) and len(g[].data[i]) == g[].buf_size[i]:
             out.append(Int(g[].data[i].unsafe_ptr()))
         else:

@@ -7,7 +7,7 @@ split build stages capi/split/front/core/seam_host_forest.mojo over this file (t
 SEAM_HOST_FOREST_NEW). Which constructions go here: core/host_forest_words.mojo `host_forest_serves`. Once per such
 construction."""
 from core.member_schema_types import SchemaEstimator, SchemaValue
-from core.member_host_door import MemberNamed
+from core.member_host_make import MemberNamed
 from ensemble.host_forest_admit import host_forest_new_named
 
 

@@ -526,6 +526,19 @@ struct _Shard(Copyable, Movable, Defaultable):
         self.tf = List[Int]()
 
 
+#: One term's look-up in a table of terms, in scalar operations (core/host_predict_threads.mojo's unit): its bytes
+#: hashed, a probe, its bytes compared.
+comptime _TERM_WORK = 192
+
+
+def _terms_held(terms: List[DocTerms]) -> Int:
+    """The documents' distinct features together (what the passes below read), one length a document."""
+    var held = 0
+    for k in range(len(terms)):  # small-loop(the documents: one length each)
+        held += len(terms[k].keys)
+    return held
+
+
 def text_vocabulary(terms: List[DocTerms]) -> TextVocab:
     """The union of every document's features, sorted by code point, with each one's document frequency (the
     documents holding it) and term frequency (its count over all documents). One hash shard per worker: shard t
@@ -555,7 +568,7 @@ def text_vocabulary(terms: List[DocTerms]) -> TextVocab:
                     mine[].df.append(1)
                     mine[].tf.append(d.counts[j])
 
-    host_parallelize(_shard, TF_SHARDS)
+    host_parallelize(_shard, TF_SHARDS, _terms_held(terms) * (2 * TF_SHARDS + _TERM_WORK))  # every shard tests a term
     var v = TextVocab()
     for t in range(TF_SHARDS):  # small-loop(the shards: their features joined)
         for j in range(len(shards[t].terms)):  # one shard's features
@@ -708,7 +721,7 @@ def text_csr_from_terms[WEIGHTS: Bool = False](terms: List[DocTerms], v: TextVoc
         _sorted_pairs(mc[], mn[])
 
     if n > 0:
-        host_parallelize(_row, n)
+        host_parallelize(_row, n, 64 * n + _terms_held(terms) * (_TERM_WORK + 64))  # a term: its look-up, its sort
     _csr_join[WEIGHTS](m, row_cols, row_counts, binary)
     return m^
 

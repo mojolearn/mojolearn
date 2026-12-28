@@ -135,7 +135,7 @@ from core.host_predict_threads import host_predict_task_count
 from core.host_lanes import HostF32Ptr, host_block_timing_on, host_f32_uninit, host_row_tasks, host_tick
 from mamba.checks.mamba_rms_fold import mamba_rms_row_sumsq_host
 from core.host_parallel import host_parallelize
-from gemm.host.gemm_host_rows import gemm_host_rows_into, GhrPtr, GHR_SERIAL_FMAS, gemm_host_rows, gemm_host_rows_right_zero_padded
+from gemm.host.gemm_host_rows import gemm_host_rows_into, GhrPtr, ghr_splits, gemm_host_rows, gemm_host_rows_right_zero_padded
 from mamba.checks.mamba_oracle import refuse_nonfinite
 from mamba.checks.mamba3_fixture import (
     BITS_POS_INF,
@@ -495,7 +495,7 @@ def mamba3_block_oracle(
     # DEVIATION 5900), and MOJOLEARN_CPU_THREADS=1 runs every stage as one
     # task on the calling thread: tools/host_threads_ab_check.py holds the two
     # equal byte for byte. The small per-chunk gemm calls inside a task stay
-    # single-task because their work is under GHR_SERIAL_FMAS; a shape whose
+    # single-task because each is too small for two threads; a shape whose
     # chunk products would split runs those two stages on one task.
     # =====================================================================
     var p_dim_v = p_dim
@@ -1065,12 +1065,13 @@ def mamba3_block_oracle(
             state.pend_v[i] = 0.0
 
     # The per-chunk gemm calls inside the two task stages below stay
-    # single-task only while their work is under GHR_SERIAL_FMAS (no task
-    # starts a parallel region); otherwise those stages run on one task.
-    var chunk_gemms_serial = (p_dim * n_state * q < GHR_SERIAL_FMAS
-                              and q * q * n_state < GHR_SERIAL_FMAS
-                              and q * p_dim * q < GHR_SERIAL_FMAS
-                              and q * p_dim * n_state < GHR_SERIAL_FMAS)
+    # single-task only while each is too small for two threads (`ghr_splits`:
+    # no task starts a parallel region); otherwise those stages run on one
+    # task. The shapes (m, n, k) are the four calls' below.
+    var chunk_gemms_serial = not (ghr_splits(p_dim, n_state, q)
+                                  or ghr_splits(q, q, n_state)
+                                  or ghr_splits(q, p_dim, q)
+                                  or ghr_splits(q, p_dim, n_state))
 
     host_tick(hton, htk, "m3.pending")
     # ---- S20: the SERIAL inter-chunk pass. pass_states records the

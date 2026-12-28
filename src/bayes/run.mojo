@@ -29,7 +29,7 @@ from bayes.schedule import Schedule, make_schedule, EVENT_WINDOW_END, EVENT_WARM
 from bayes.samplers import (
     Plan, plan_read, plan_model, init_body, segment_body, window_end_body, warmup_end_body, final_body,
     PL_COUNT, PL_WIN_LO, PL_WIN_HI, PL_WARMUP, PL_SAMPLES, PL_ADAPT_MASS, EF_COUNT, EI_COUNT, STATUS_OK, STATUS_NO_INIT, STATUS_STEP_SEARCH,
-    STATUS_BAD_INIT,
+    STATUS_BAD_INIT, ALGO_RWM,
 )
 
 comptime RUN_MCMC = 1
@@ -214,6 +214,16 @@ def data_b(q: McmcRequest, pl: Plan, mut prec: List[Float32]) raises -> Int:
 # ================================================================ the host column
 
 
+def _density_work(pl: Plan) -> Int:
+    """One log density and its gradient, in scalar operations (core/host_predict_threads.mojo's unit), from the plan's
+    sizes: a row's linear predictor and its share of the gradient, one link function, the parameters' priors; the
+    normal model's quadratic form. A user model's own steps are not in the plan: a row counts as the built-in ones do.
+    It sets how many chains run at once, never a draw: a chain reads its own stream and state."""
+    if pl.kind == MODEL_MVN:
+        return pl.d * (2 * pl.d + 16)
+    return pl.n * (4 * pl.p + 40) + 16 * pl.d
+
+
 def run_host(address: Int, count: Int) raises:
     """RUN of a request on the host column: one host task per chain for the start, each segment, each window end
     and the end of warmup; one task per block of draws for the outputs."""
@@ -246,7 +256,10 @@ def run_host(address: Int, count: Int) raises:
         init_body(tp, plan_model_at(tp, fp(a_addr), fp(b_addr), fp(wsp) + c * tp.stride), c,
                   fp(wsp) + c * tp.stride, fp(initp))
 
-    host_parallelize(start, chains)
+    var density = _density_work(pl)
+    host_parallelize(start, chains, 2 * chains * density)  # an initial point: a density and its gradient, or a few
+    # an iteration: a transition's densities (`nsteps` leapfrog steps; eight where the trajectory finds its length)
+    var iteration = chains * density * (1 if pl.algo == ALGO_RWM else (pl.nsteps if pl.nsteps > 0 else 8))
     for s in range(len(sch.starts)):  # driver-loop: over the schedule's segments
         var it0 = sch.starts[s]
         var it1 = sch.ends[s]
@@ -263,7 +276,7 @@ def run_host(address: Int, count: Int) raises:
             elif event == EVENT_WARMUP_END:
                 warmup_end_body(tp, w)
 
-        host_parallelize(seg, chains)
+        host_parallelize(seg, chains, (it1 - it0) * iteration)
     # the outputs: the named sites of every kept draw, then the extra fields and the last state
     var draws = chains * kept
     var s0 = q.site[0] if q.site[0] != 0 else up
@@ -304,7 +317,7 @@ def run_host(address: Int, count: Int) raises:
         var tp = plan_read(i64p(planp))
         final_body(tp, c, fp(wsp) + c * tp.stride, fp(posp), fp(epsp), fp(invp), fp(stp))
 
-    host_parallelize(last, chains)
+    host_parallelize(last, chains, 8 * chains * d)
     status_check(fp(stp), chains)
     _ = len(ws)
     _ = len(out_u)

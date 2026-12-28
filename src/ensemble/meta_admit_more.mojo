@@ -485,11 +485,35 @@ def meta_more_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int) raises
     repr written into the state (ensemble/ensemble_member.mojo `meta_state_more_fit`). Class codes given (`classes` >
     0) are their own labels. Once per fit: one encode, one compare per class."""
     var fit = MetaAdmitFit()
+    if classes == MEMBER_CLASSES_LABELS and y.given():
+        meta_admit_encode(y, entry[].record.name, fit)
+    _more_fit_words(entry, fit, classes)
+    return fit^
+
+
+def meta_more_over_search(entry: MemberStatePtr, y: MemberMatrix, classes: Int, mut fit: MetaAdmitFit) raises:
+    """`meta_more_renew` of a threshold classifier whose estimator is a search or a carrier of one (lane w965a): `fit` holds
+    the labels the search below encoded, which for a FixedThresholdClassifier over a frozen classifier are that
+    classifier's (scikit-learn: `classes_` is estimator_'s, and pos_label names one of them); none yet: encoded here. y
+    itself must hold at most two classes, as every fit of these kinds asks. Once per such fit: one encode more for a
+    FixedThresholdClassifier over a search."""
+    if classes == MEMBER_CLASSES_LABELS and y.given():
+        if not fit.encoded():
+            meta_admit_encode(y, entry[].record.name, fit)
+        elif Int(entry[].plan.params[0]) == META_FIXED_THRESHOLD:
+            var own = MetaAdmitFit()
+            meta_admit_encode(y, entry[].record.name, own)
+            if own.classes() > 2:
+                raise Error("ValueError: Only binary classification is supported. Unknown label type: multiclass")
+    _more_fit_words(entry, fit, classes)
+
+
+def _more_fit_words(entry: MemberStatePtr, fit: MetaAdmitFit, classes: Int) raises:
+    """The words `meta_more_renew` writes, from the fit's encoded labels, or from `classes` class codes given."""
     var words: List[Float64] = [-2.0, -2.0]
     var shown = List[String]()
     var pos = _given_value(entry, String("pos_label"))
-    if classes == MEMBER_CLASSES_LABELS and y.given():
-        meta_admit_encode(y, entry[].record.name, fit)
+    if fit.encoded():
         ref labels = fit.labels[0]
         for c in range(labels.count()):  # small-loop(the fit's classes)
             if labels.is_text():
@@ -521,4 +545,3 @@ def meta_more_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int) raises
         if classes > 1:
             words[1] = 1.0
     meta_state_more_fit(entry[].state, words^, shown^)
-    return fit^

@@ -508,11 +508,25 @@ def test_the_plan_of_three_builds_on_shared_cores_by_hand():
     lines, cap = sched.plan_text(builds, 2, tests_s=60.0)
     assert cap == sched.plan_cap(140.0, 60.0) and lines[-1].endswith("= %d min" % cap)
     assert any(line.startswith("PLAN expected busy cores of 2: 0m 2") for line in lines)
-    assert any("1 never measured, counted at 10 s each: y" in line for line in lines)
-    # a unit with no row counts as the longest measured one of its target, else the default
-    got = {"a": {"compiler_s": 30.0}, "b": {"compiler_s": 70.0}}
+    assert any("1 never measured, counted at 10 s each (the median of the units with recorded seconds): y" in line
+               for line in lines)
+    # a unit with no row counts at the median of its target's measured ones (lane w962: never at the longest)
+    got = {"a": {"compiler_s": 30.0}, "b": {"compiler_s": 70.0}, "d": {"compiler_s": 1200.0}}
     assert sched.plan_seconds(["a", "b", "c"], got) == {"a": (30.0, True), "b": (70.0, True), "c": (70.0, False)}
+    # a target with no row: the median of the history's rows of the build's mode, else of every row, else the default
+    rows = [{"mode": "identical", "compiler_s": 10.0}, {"mode": "identical", "compiler_s": 30.0},
+            {"mode": "fast", "compiler_s": 500.0}]
+    assert sched.plan_seconds(["c"], {}, rows, "identical") == {"c": (20.0, False)}
+    assert sched.plan_seconds(["c"], {}, rows, "other") == {"c": (30.0, False)}
     assert sched.plan_seconds(["c"], {}) == {"c": (sched.UNMEASURED_DEFAULT_S, False)}
+
+
+def test_a_round_of_new_units_asks_a_cap_the_queue_grants():
+    # round r50: 72 libraries with no row on 32 cores; at 3,600 s each their three waves alone passed the queue's 180 minutes
+    units = ["u%02d" % i for i in range(72)]
+    lines, cap = sched.plan_text([("host identical", 0, sched.plan_seconds(units, {}))], 32)
+    # three waves of 163 s: (600 + 489) x 1.5 = 1,633.5 s, 28 minutes in whole ones, and the 20 of the upload
+    assert cap == 48 and any("72 never measured, counted at 163 s each" in line for line in lines)
 
 
 def test_the_plan_command_reads_a_history_and_a_unit_map(tmp_path, capsys):
@@ -526,10 +540,10 @@ def test_the_plan_command_reads_a_history_and_a_unit_map(tmp_path, capsys):
                        "--history", str(tmp_path / "h.tsv"), "--units-map", str(tmp_path / "map.json")]) == 0
     out = capsys.readouterr().out
     assert "PLAN host identical (priority 0): 3 libraries, 1300 compiler seconds recorded, longest trees 700 s" in out
-    # sm_80 has no row: every unit counted at the default, and it is said
-    assert "PLAN sm_80 fast (priority 1): 3 libraries" in out and "3 never measured" in out
-    # 6 compiles on 32 cores: all at once, the wall is the longest (the default, 3600 s)
-    assert out.strip().splitlines()[-1] == "CAP %d" % sched.plan_cap(sched.UNMEASURED_DEFAULT_S)
+    # sm_80 has no row: every unit counted at the median of the history's (300, 300, 700), and it is said
+    assert "PLAN sm_80 fast (priority 1): 3 libraries" in out and "3 never measured, counted at 300 s each" in out
+    # 6 compiles on 32 cores: all at once, the wall is the longest (trees, 700 s)
+    assert out.strip().splitlines()[-1] == "CAP %d" % sched.plan_cap(700.0)
 
 
 # ---------------------------------------------------------------- audit w645a: the cases the lane's tests left out

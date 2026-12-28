@@ -24,8 +24,8 @@ from x_prep.markers import SC_BASE, SC_N, is_sc_op
 from x_prep.py2mojo import P2M_BASE, P2M_N, is_p2m_op
 from x_prep.sc_prep import SP_BASE, SP_N, is_sp_op
 from x_prep.stage_split import (
-    STAGE_CENSORED, STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_SUMMARIES, STAGE_SUMMARY_COUNT,
-    STAGE_WORDS, STAGE_EMPTY, STAGE_EMPTY_COUNT, STAGE_UTILITIES, STAGE_UTILITY_COUNT, check_stage_kinds, stage_first_kind,
+    STAGE_CENSORED, STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_LOGS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_SUMMARIES,
+    STAGE_SUMMARY_COUNT, STAGE_WORDS, STAGE_EMPTY, STAGE_EMPTY_COUNT, STAGE_UTILITIES, STAGE_UTILITY_COUNT, check_stage_kinds, stage_first_kind,
     stage_kinds_in, stage_middle,
 )
 from x_prep.stats_tests import ST_BASE, ST_N, is_st_op
@@ -133,7 +133,7 @@ def _host_split[LO: Int, HI: Int](op: Int, total: Int, f: FP, q: IP) raises:
     comptime KINDS = stage_kinds_in[LO, HI]()
     comptime if KINDS <= 1:
         comptime K = stage_first_kind[LO, HI]()
-        comptime if K == STAGE_ROWS or K == STAGE_CENSORED:
+        comptime if K == STAGE_ROWS or K == STAGE_CENSORED or K == STAGE_LOGS:
             _host_distribution[K](op, total, f, q)
         elif K == STAGE_FUNCTIONS:
             _host_function(op, total, f, q)

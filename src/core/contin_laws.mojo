@@ -64,7 +64,7 @@ from core.special_dist_d64 import gl16_at, sx_kolmogorov
 from core.tails_d64 import (
     D_BETA_FAR, D_BETA_VALUE, d_beta_ask, d_beta_half_ask,
     _d_gamma_log_front, _d_log1pmx, _d_stirling_tail, d_beta_log_front, d_beta_low_log, d_beta_odds_inv, d_betainc, d_betaincc,
-    d_betaincinv, d_gamma_inv_of, d_gamma_side, d_gamma_temme_at, d_gammainc, d_gammaincc, d_gammaincinv, d_gammainccinv, d_log_beta_lower,
+    d_betaincinv, d_gamma_inv_of, d_gamma_side, d_gamma_side_or_log, d_gamma_temme_arm, d_gamma_temme_at, d_gammainc, d_gammaincc, d_gammaincinv, d_gammainccinv, d_log_beta_lower,
     d_log_gamma_ratio, d_log_gamma_tail, d_log_gamma_tail_of, d_log_gamma_temme_at, d_log_ndtr, d_mills_series, d_norm_logpdf, d_normal_past_30, d_normal_sf2,
 )
 
@@ -864,6 +864,25 @@ def _gamma_own_log[DIST: Int](x: D64, s1: D64, s2: D64, upper: Bool) -> D64:
 
 
 @always_inline
+def _gamma_tail_far[DIST: Int](x: D64, s1: D64, s2: D64, upper: Bool, far: Bool) -> D64:
+    """pearson3 IN AN APPLE KERNEL (lane w961; core/contin_d64.mojo's module note, ONE SITE): `_gamma_tail_side` (far False), or
+    for `far` `_gamma_own_log`, the logarithm of that tail where it has left the float64 range, at ONE site of the gamma law
+    and one of its expansion at a small skew (`d_gamma_side_or_log`, `d_gamma_temme_arm`). A censored fit reads both of a
+    row; its kernel held the incomplete gamma function twice and Temme's expansion four times (725,000 instructions). The
+    statements of the two functions, `far` choosing the word of each."""
+    comptime assert DIST == LAW_PEARSON3, "a law whose far logarithm is read with its tail"
+    var high = _gamma_falls[DIST](s1, s2) != upper
+    if dlt(dabs(s1), _PEARSON_NORMAL):
+        var z = dneg(x) if upper else x
+        return d_log_ndtr(z) if far else sd_ndtr(z)
+    var a = _law_gamma_shape[DIST](s1)
+    var off = dmul(D64_HALF, dmul(s1, x))  # y = a (1 + off)
+    if dgt(a, _TWENTY) and dlt(dabs(off), _THREE_TENTHS):
+        return d_gamma_temme_arm(a, off, high, far)
+    return d_gamma_side_or_log(a, _gamma_value[DIST](x, s1, s2), high, far)
+
+
+@always_inline
 def _pearson_near(z: D64, s: D64) -> D64:
     """pearson3's quantile at a small skew s from the normal one z: the Cornish-Fisher series of the gamma law through s^5 (Goldberg
     and Levine's of the chi-squared law, 1946, nu = 8 / s^2),
@@ -915,23 +934,8 @@ def _gamma_quantile[DIST: Int, UPPER: Bool](q: D64, s1: D64, s2: D64) -> D64:
 
 
 @always_inline
-def _argus_mass(x: D64, chi: D64) -> D64:
-    """P(Y < Y' < T) of the gamma law 3/2, T = chi^2 / 2 and Y = T (1 - x^2): argus' lower tail times P(3/2, T). Its density
-    integrated over an interval up to 1 long (16 Gauss-Legendre nodes: the integrand's one singular point, 0, is at least two
-    thirds of the interval's length below it where this is taken, x^2 <= 0.6), else the difference of the upper tails."""
-    var top = dmul(D64_HALF, dmul(chi, chi))
-    var share = dmul(x, x)
-    var width = dmul(top, share)
-    if dgt(width, D64_ONE):
-        return dsub(d_gammaincc(_THREE_HALVES, dsub(top, width)), d_gammaincc(_THREE_HALVES, top))
-    if dgt(dmul(dfrom_int(5), share), _THREE):
-        return dsub(d_gammainc(_THREE_HALVES, top), d_gammainc(_THREE_HALVES, dmul(top, dmul(dsub(D64_ONE, x), dadd(D64_ONE, x)))))
-    return _argus_rule(top, width)
-
-
-@always_inline
 def _argus_rule(top: D64, width: D64) -> D64:
-    """`_argus_mass` over a short interval [T - width, T]: the gamma law's density by 16 Gauss-Legendre nodes."""
+    """argus' mass over a short interval [T - width, T] (`_argus_tail_arm`): the gamma law's density by 16 Gauss-Legendre nodes."""
     var half = dmul(D64_HALF, width)
     var middle = dsub(top, half)
     var total = D64_ZERO
@@ -956,16 +960,44 @@ def _argus_shape_of(whole: D64, chi: D64) -> D64:
 
 @always_inline
 def _argus_side(x: D64, chi: D64, upper: Bool) -> D64:
-    """argus' lower or `upper` tail inside the support IN AN APPLE KERNEL (core/contin_d64.mojo's module note, ONE SITE; lane w953
-    round 5): the incomplete gamma function at 3/2 stands at one site, where `_own`'s row and `_argus_mass` name it up to six
-    times (its censored kernel held it eight times, some 144,000 to 184,000 instructions each). The site's turns are the reads of
-    those statements on the same operands: P(3/2, T), the law's whole mass, first; then the tail's own one or two (P(3/2, T) a
-    second time is the first turn's word). The same bits."""
+    """argus' lower or `upper` tail inside the support, as an Apple kernel calls it (`_argus_tail_form`: the side and the case
+    run-time words)."""
+    return _argus_tail_form[True](x, chi, upper)
+
+
+@always_inline
+def _argus_tail_form[ONE_SITE: Bool](x: D64, chi: D64, upper: Bool) -> D64:
+    """argus' tail inside the support, `_argus_tail_arm`, called as an Apple kernel calls it (ONE_SITE: once, the case's words read
+    at run time) or as every other column does (once a case with the words written out). With T = chi^2 / 2 and
+    Y = T (1 - x^2) the lower tail is P(Y < Y' < T) of the gamma law 3/2 over P(3/2, T): where the interval is over 1 long
+    the difference of the upper tails (`far`); else from x^2 = 0.6 on the difference of the lower ones (`mid`); else the
+    density by 16 Gauss-Legendre nodes (its one singular point, 0, is at least two thirds of the interval's length below it
+    there). The same words both ways: checks/native_tests/one_site_forms.mojo."""
     var top = dmul(D64_HALF, dmul(chi, chi))
     var share = dmul(x, x)
     var width = dmul(top, share)
     var far = not upper and dgt(width, D64_ONE)  # Q(T - width) - Q(T)
     var mid = not upper and not far and dgt(dmul(dfrom_int(5), share), _THREE)  # P(T) - P(T (1 - x) (1 + x))
+    comptime if ONE_SITE:
+        return _argus_tail_arm(x, top, width, upper, far, mid)
+    else:
+        if upper:
+            return _argus_tail_arm(x, top, width, True, False, False)
+        if far:
+            return _argus_tail_arm(x, top, width, False, True, False)
+        if mid:
+            return _argus_tail_arm(x, top, width, False, False, True)
+        return _argus_tail_arm(x, top, width, False, False, False)
+
+
+@always_inline
+def _argus_tail_arm(x: D64, top: D64, width: D64, upper: Bool, far: Bool, mid: Bool) -> D64:
+    """argus' tail, ONE BODY (lane w961; `_own`'s row and `_argus_mass` were the other columns' statements beside this one for an
+    Apple kernel, and are deleted). The incomplete gamma function at 3/2 stands at one site (those statements named it up to
+    six times; its censored kernel held it eight times, some 144,000 to 184,000 instructions each), and its turns are the
+    reads: P(3/2, T), the law's whole mass, first; then the tail's own one or two. FEWER READS ON EVERY COLUMN, the same
+    bits: the `mid` case read P(3/2, T) a second time, which is the first turn's word. `upper`, `far` and `mid` are
+    compile-time words everywhere but in an Apple kernel: each call folds to its case, the turns' count with it."""
     var whole = D64_ZERO
     var one = D64_ZERO
     var two = D64_ZERO
@@ -1093,34 +1125,9 @@ def _is_two_sided(dist: Int) -> Bool:
 
 
 @always_inline
-def _side_tail[DIST: Int](r: D64, s1: D64) -> D64:
-    """P(|X| > r), r >= 0."""
-    if deq(r, D64_ZERO):
-        return D64_ONE
-    comptime if DIST == LAW_DGAMMA:
-        return d_gammaincc(s1, r)
-    elif DIST == LAW_DWEIBULL:
-        return dexp(dneg(_rate(s1, r)))
-    else:
-        return _gamma_tail[LAW_HALFGENNORM, True](r, s1, D64_ZERO)
-
-
-@always_inline
-def _side_rest[DIST: Int](r: D64, s1: D64) -> D64:
-    """P(|X| <= r), r > 0."""
-    comptime if DIST == LAW_DGAMMA:
-        return d_gammainc(s1, r)
-    elif DIST == LAW_DWEIBULL:
-        return dneg(sd_expm1(dneg(_rate(s1, r))))
-    else:
-        return _gamma_tail[LAW_HALFGENNORM, False](r, s1, D64_ZERO)
-
-
-@always_inline
 def _two_sided_side[DIST: Int](x: D64, s1: D64, upper: Bool) -> D64:
-    """The lower or `upper` tail of a two-sided law: half of P(|X| > |x|) beyond x, else half of 1 + P(|X| <= |x|). In an Apple
-    kernel (core/contin_d64.mojo's module note, ONE SITE; lane w953 round 5) the two read the gamma law's P and Q, or the power, at
-    one site with the side a word: `_side_tail`'s and `_side_rest`'s own calls on the same operands."""
+    """The lower or `upper` tail of a two-sided law: half of P(|X| > |x|) beyond x, else half of 1 + P(|X| <= |x|)
+    (`_two_sided_arm`)."""
     comptime if is_apple_gpu():
         return _two_sided_form[DIST, True](x, s1, upper)
     else:
@@ -1129,26 +1136,36 @@ def _two_sided_side[DIST: Int](x: D64, s1: D64, upper: Bool) -> D64:
 
 @always_inline
 def _two_sided_form[DIST: Int, ONE_SITE: Bool](x: D64, s1: D64, upper: Bool) -> D64:
-    """`_two_sided_side`'s body: with ONE_SITE as an Apple kernel holds it, else as every other column does; the same words
+    """`_two_sided_side`'s body, `_two_sided_arm`, called as an Apple kernel calls it (ONE_SITE: once, the half a run-time word) or
+    as every other column does (once a half with the word written out); the same words
     (checks/native_tests/one_site_forms.mojo)."""
     var r = dabs(x)
     var beyond = dgt(x, D64_ZERO) == upper or deq(x, D64_ZERO)
     comptime if ONE_SITE:
-        if beyond and deq(r, D64_ZERO):
-            return dmul(D64_HALF, D64_ONE)  # (`_side_tail` at 0)
-        var g: D64
-        comptime if DIST == LAW_DGAMMA:
-            g = d_gamma_side(s1, r, beyond)
-        elif DIST == LAW_DWEIBULL:
-            var e = dneg(_rate(s1, r))
-            g = dexp(e) if beyond else dneg(sd_expm1(e))
-        else:
-            g = _gamma_tail_side[LAW_HALFGENNORM](r, s1, D64_ZERO, beyond)
-        return dmul(D64_HALF, g) if beyond else dmul(D64_HALF, dadd(D64_ONE, g))
+        return _two_sided_arm[DIST](r, s1, beyond)
     else:
         if beyond:
-            return dmul(D64_HALF, _side_tail[DIST](r, s1))
-        return dmul(D64_HALF, dadd(D64_ONE, _side_rest[DIST](r, s1)))
+            return _two_sided_arm[DIST](r, s1, True)
+        return _two_sided_arm[DIST](r, s1, False)
+
+
+@always_inline
+def _two_sided_arm[DIST: Int](r: D64, s1: D64, beyond: Bool) -> D64:
+    """Half of P(|X| > r), r >= 0 (`beyond`), or half of 1 + P(|X| <= r), r > 0: ONE BODY (lane w961; `_side_tail` and
+    `_side_rest` were the other columns' statements beside this one for an Apple kernel, and are deleted). The gamma law's P
+    and Q, or the power, stand at one site with the half a word (core/contin_d64.mojo's module note, ONE SITE): a
+    compile-time one everywhere but in an Apple kernel."""
+    if beyond and deq(r, D64_ZERO):
+        return dmul(D64_HALF, D64_ONE)  # (P(|X| > 0) is 1)
+    var g: D64
+    comptime if DIST == LAW_DGAMMA:
+        g = d_gamma_side(s1, r, beyond)
+    elif DIST == LAW_DWEIBULL:
+        var e = dneg(_rate(s1, r))
+        g = dexp(e) if beyond else dneg(sd_expm1(e))
+    else:
+        g = _gamma_tail_side[LAW_HALFGENNORM](r, s1, D64_ZERO, beyond)
+    return dmul(D64_HALF, g) if beyond else dmul(D64_HALF, dadd(D64_ONE, g))
 
 
 @always_inline
@@ -1601,14 +1618,9 @@ def _own[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
         var y = dsub(D64_ONE, x)
         return ddiv(dmul(D64_TWO, _arc(dsqrt(y if UPPER else x), dsqrt(x if UPPER else y))), _PI)
     elif DIST == LAW_ARGUS and is_apple_gpu():
-        return _argus_side(x, s1, UPPER)  # (ONE SITE, lane w953 round 5: the statements of the row below at one site of the gamma law)
+        return _argus_tail_form[True](x, s1, UPPER)
     elif DIST == LAW_ARGUS:
-        var top = d_gammainc(_THREE_HALVES, dmul(D64_HALF, dmul(s1, s1)))
-        comptime if UPPER:
-            var y = dmul(dmul(D64_HALF, dmul(s1, s1)), dmul(dsub(D64_ONE, x), dadd(D64_ONE, x)))
-            return ddiv(d_gammainc(_THREE_HALVES, y), top)
-        else:
-            return ddiv(_argus_mass(x, s1), top)
+        return _argus_tail_form[False](x, s1, UPPER)  # (the one body, `_argus_tail_arm`, its case a compile-time word)
     elif DIST == LAW_BETAPRIME or DIST == LAW_JF_SKEW_T:
         return _odds_tail[DIST, UPPER, False](x, s1, s2)
     elif DIST == LAW_BRADFORD:
@@ -1865,21 +1877,25 @@ def law_tail_or_log[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, upper
 
 def law_far_is_tail(dist: Int) -> Bool:
     """(compile time) The laws of `law_log_is_of_tail` whose far logarithm reads the parts its tail is made of: a caller in an Apple
-    kernel that reads both holds them once (`law_tail_far`)."""
-    return dist == LAW_KSTWO
+    kernel that reads both holds them once (`law_tail_far`). pearson3 too (lane w961: the gamma law and its expansion,
+    `_gamma_tail_far`)."""
+    return dist == LAW_KSTWO or dist == LAW_PEARSON3
 
 
 @always_inline
 def law_tail_far[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, upper: Bool, far: Bool) -> D64:
     """Of a law of `law_far_is_tail`, in an Apple kernel, at one site: `law_tail_side` at any x, or for `far` the logarithm of that tail
-    where `law_tail_is_lost` says that it has left the float64 range (`_far_log_tail`)."""
-    comptime assert DIST == LAW_KSTWO, "a law whose far logarithm is its own"
+    where `law_tail_is_lost` says that it has left the float64 range (`_far_log_tail`; pearson3's `_gamma_own_log`)."""
+    comptime assert DIST == LAW_KSTWO or DIST == LAW_PEARSON3, "a law whose far logarithm is its own"
     if not far:
         if not dgt(x, law_lower[DIST](s1, s2, s3)):
             return D64_ONE if upper else D64_ZERO
         if not dlt(x, law_upper[DIST](s1, s2, s3)):
             return D64_ZERO if upper else D64_ONE
-    return kstwo_ask(x, s1, upper, far)
+    comptime if DIST == LAW_KSTWO:
+        return kstwo_ask(x, s1, upper, far)
+    else:
+        return _gamma_tail_far[DIST](x, s1, s2, upper, far)
 
 
 @always_inline
@@ -2251,8 +2267,8 @@ def law_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64, s4: 
             r = _integral_log_tail[DIST, UPPER](x, s1, s2, s3, s4)
             if dgt(r, dneg(_LN2)):
                 r = sd_log1p(dneg(law_tail[DIST, not UPPER](x, s1, s2, s3, s4)))
-        elif is_apple_gpu() and DIST == LAW_VONMISES_LINE:
-            r = vm_log_side(x, s1, vm_whole(s1), UPPER, True)  # (ONE SITE: the statements of the branch below, I_0 formed once)
+        elif DIST == LAW_VONMISES_LINE:
+            r = vm_log_side(x, s1, vm_whole(s1), UPPER, True)  # (every column's: `cont_log_tail`'s row of the wrapped law)
         else:
             var own = law_tail[DIST, UPPER](x, s1, s2, s3)
             if dgt(own, D64_HALF):
@@ -3204,17 +3220,40 @@ def law_log_quantile[DIST: Int, UPPER: Bool](q: D64, s1: D64, s2: D64) -> D64:
 
 @always_inline
 def _argus_quantile_turns(q: D64, s1: D64, s2: D64, s3: D64, asked_upper: Bool) -> D64:
-    """`law_quantile`'s argus row IN AN APPLE KERNEL (core/contin_d64.mojo's module note, ONE SITE; lane w953 round 5): its
-    statements in their order, with the incomplete gamma function at 3/2 at one site and its inverse at one site. The row
-    names the first seven times and the second twice (its two kernels were 2.37 million instructions). The site's turns: P(3/2,
-    T), the law's whole mass; Q(3/2, T) for a small lower tail; then the read of each of Newton's three steps (`_argus_mass`,
-    whose P(3/2, T) and Q(3/2, T) are the first two turns' words). The same calls on the same operands; a change to either
-    form is made to both."""
+    """argus' quantile as an Apple kernel calls it (`_argus_quantile_form`: the case a run-time word)."""
+    return _argus_quantile_form[True](q, s1, s2, s3, asked_upper)
+
+
+@always_inline
+def _argus_quantile_form[ONE_SITE: Bool](q: D64, s1: D64, s2: D64, s3: D64, asked_upper: Bool) -> D64:
+    """argus' quantile, `_argus_quantile_arm`, called as an Apple kernel calls it (ONE_SITE: once, `small` a run-time word) or as
+    every other column does (once a case with the word written out). On the smaller of the two tails, p, 1 - q exact above
+    1/2 (lane w867: x at the upper tail 1 - 1e-9 is 1 less a number next to 1 under a square root, and kept five digits).
+    The same words both ways: checks/native_tests/one_site_forms.mojo."""
     var other = dgt(q, D64_HALF)
     var p = dsub(D64_ONE, q) if other else q
     var upper = other != asked_upper
     var top = dmul(D64_HALF, dmul(s1, s1))
     var small = not upper and dlt(p, _TENTH)
+    comptime if ONE_SITE:
+        return _argus_quantile_arm(p, s1, s2, s3, top, upper, small)
+    else:
+        if small:
+            return _argus_quantile_arm(p, s1, s2, s3, top, False, True)  # (a small LOWER tail)
+        return _argus_quantile_arm(p, s1, s2, s3, top, upper, False)
+
+
+@always_inline
+def _argus_quantile_arm(p: D64, s1: D64, s2: D64, s3: D64, top: D64, upper: Bool, small: Bool) -> D64:
+    """x whose lower (or `upper`) tail is p <= 1/2, ONE BODY (lane w961; `law_quantile`'s argus row was the other columns'
+    statements beside this one for an Apple kernel, and is deleted). The incomplete gamma function at 3/2 stands at one site
+    and its inverse at one site (the row named the first seven times and the second twice: its two kernels were 2.37 million
+    instructions). The site's turns: P(3/2, T), the law's whole mass; Q(3/2, T) where a small lower tail reads it; then,
+    for a small lower tail (`small`), the read of each of Newton's three steps on the mass itself.
+    FEWER READS ON EVERY COLUMN, the same bits: each Newton step read P(3/2, T) or Q(3/2, T) again, and the law's
+    `law_log_shape` read P(3/2, T) once more; they are the first two turns' words. Q(3/2, T) is read only where it is used
+    (T > 1: the sum `summed`, and every step over an interval above 1 long). `small` is a compile-time word everywhere but
+    in an Apple kernel."""
     var summed = small and dgt(top, D64_ONE)  # the gamma law's own upper tail at y, a sum of two positive parts (lane w817)
     var whole = D64_ZERO
     var beyond = D64_ZERO
@@ -3228,8 +3267,8 @@ def _argus_quantile_turns(q: D64, s1: D64, s2: D64, s3: D64, asked_upper: Bool) 
         var width = D64_ZERO
         if turn == 1:
             high = True
-            reads = small
-        elif turn >= 2:  # (`_argus_mass`'s three cases at x)
+            reads = summed
+        elif turn >= 2:  # (the mass over [T (1 - x^2), T] at x: `_argus_tail_arm`'s three cases)
             var share = dmul(x, x)
             width = dmul(top, share)
             if dgt(width, D64_ONE):
@@ -3306,33 +3345,9 @@ def law_quantile[DIST: Int, UPPER: Bool](q: D64, s1: D64, s2: D64, s3: D64, s4: 
         var s = dcospi(t) if UPPER else dsinpi(t)
         return dmul(s, s)
     elif DIST == LAW_ARGUS and is_apple_gpu():
-        return _argus_quantile_turns(q, s1, s2, s3, UPPER)
+        return _argus_quantile_form[True](q, s1, s2, s3, UPPER)
     elif DIST == LAW_ARGUS:
-        # on the smaller of the two tails, p, 1 - q exact above 1/2 (lane w867: x at the upper tail 1 - 1e-9 is 1 less a number next
-        # to 1 under a square root, and kept five digits)
-        var other = dgt(q, D64_HALF)
-        var p = dsub(D64_ONE, q) if other else q
-        var upper = other != UPPER
-        var top = dmul(D64_HALF, dmul(s1, s1))
-        var whole = d_gammainc(_THREE_HALVES, top)
-        var y: D64
-        if not upper and dlt(p, _TENTH) and dgt(top, D64_ONE):
-            # the gamma law's own upper tail at y, a sum of two positive parts: 1 - p loses a small p (lane w817)
-            y = d_gammainccinv(_THREE_HALVES, dadd(dmul(p, whole), d_gammaincc(_THREE_HALVES, top)))
-        else:
-            y = d_gammaincinv(_THREE_HALVES, dmul(p if upper else dsub(D64_ONE, p), whole))
-        var x = dsqrt(dmax(D64_ZERO, dsub(D64_ONE, ddiv(y, top))))
-        if not upper and dlt(p, _TENTH):
-            # a small lower tail: x from its head p P = 2 top^(3/2) e^-top x^2 / sqrt(pi) where the square lost its digits, then
-            # Newton steps on the mass itself
-            if dlt(x, _E_3):
-                var head = ddiv(dmul(dmul(p, whole), dsqrt(_PI)), dmul(D64_TWO, dmul(top, dsqrt(top))))
-                x = dsqrt(dmul(head, dexp(top)))
-            var shape = law_log_shape[DIST](s1, s2, s3)
-            for _ in range(3):  # small-loop(Newton steps of one scalar)
-                var over = dsub(ddiv(_argus_mass(x, s1), whole), p)
-                x = dsub(x, dmul(over, dexp(dneg(_law_density[DIST](x, s1, s2, s3, shape)))))
-        return x
+        return _argus_quantile_form[False](q, s1, s2, s3, UPPER)  # (the one body, `_argus_quantile_arm`)
     elif DIST == LAW_BETAPRIME or DIST == LAW_JF_SKEW_T:
         # the log odds of the beta law: log x, or 2 asinh(x / sqrt(a + b)), whose e^l may leave the float64 range at a small shape
         var rest = dsub(D64_ONE, q)

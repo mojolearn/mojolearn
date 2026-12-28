@@ -39,7 +39,7 @@ from core.d64_words import (
     dfrom_int, dfrom_f32, dto_f32, dto_int, dfloor, dmin, dmax,
 )
 from std.sys.info import is_apple_gpu
-from core.discrete_d64 import DISC_BINOM, disc_tail, disc_tail_side
+from core.discrete_d64 import DISC_BINOM, disc_tail_side
 from core.tails_d64 import d_normal_p, d_student_p, D_TAIL_LESS, D_TAIL_GREATER
 from checks.numerics import ftz
 
@@ -125,6 +125,39 @@ def sv_t_stats_unit(t: Int, f: FP, q: IP):
 # ---------------------------------------------------------------- quantile_test, median_test
 
 
+@always_inline
+def _sign_tail(leg: Int, low_at: D64, high_at: D64, nn: D64, prob: D64) -> D64:
+    """The binomial law's lower tail at `low_at` (leg 0) or its upper tail at `high_at` (leg 1), nn trials of probability `prob`:
+    ONE BODY of the sign test's read (lane w961)."""
+    return disc_tail_side[DISC_BINOM](high_at if leg == 1 else low_at, nn, prob, D64_ZERO, leg == 1)
+
+
+@always_inline
+def sign_tails[ONE_SITE: Bool](low_at: D64, high_at: D64, nn: D64, prob: D64, alt: Int) -> SIMD[DType.uint64, 2]:
+    """(the lower tail at `low_at`, the upper tail at `high_at`) of the binomial law for `sv_quantile_unit`, 0 for the one a
+    one-sided alternative does not read (it is not formed: audit w953d). The reads are `_sign_tail`'s: in an Apple kernel
+    (ONE_SITE) two turns at one site with the side a word and the bounds read at run time (each is the incomplete beta, some
+    530,000 instructions a site there: lane w953 round 5); on every other column two calls with the leg written out, the
+    same calls on the same operands. checks/native_tests/one_site_forms.mojo runs both on the host."""
+    var low = D64_ZERO
+    var high = D64_ZERO
+    comptime if ONE_SITE:
+        var from_leg = 1 if alt == D_TAIL_LESS else 0
+        var past_leg = 1 if alt == D_TAIL_GREATER else 2
+        for leg in range(from_leg, past_leg):  # small-loop(the lower tail at `upto`, then the upper one at `below` - 1)
+            var tail = _sign_tail(leg, low_at, high_at, nn, prob)
+            if leg == 1:
+                high = tail
+            else:
+                low = tail
+    else:
+        if alt != D_TAIL_LESS:
+            low = _sign_tail(0, low_at, high_at, nn, prob)
+        if alt != D_TAIL_GREATER:
+            high = _sign_tail(1, low_at, high_at, nn, prob)
+    return SIMD[DType.uint64, 2](low, high)
+
+
 def sv_quantile_unit(t: Int, f: FP, q: IP):
     """q = [UPTO, BELOW, nb, n, PROB, ALT, STAT, TYPE, PV]; t = line. quantile_test from two counts of `_fold` (the values
     up to q, the values below q): T1 and T2, and the binomial tails of n trials of probability PROB (Conover 3.2). NaN
@@ -147,25 +180,13 @@ def sv_quantile_unit(t: Int, f: FP, q: IP):
         var alt = p(q, 5)
         var low_at = dfrom_int(upto)
         var high_at = dfrom_int(below - 1)
-        var low = D64_ZERO
-        var high = D64_ZERO
+        var tails: SIMD[DType.uint64, 2]
         comptime if is_apple_gpu():
-            # (ONE SITE, lane w953 round 5: the binomial law's two tails are two turns at one site with the side a word; each
-            # is the incomplete beta, some 530,000 instructions a site in an Apple kernel. The calls below on the same operands;
-            # a one-sided alternative reads its own tail alone, which the run-time bounds say: audit w953d)
-            var from_leg = 1 if alt == D_TAIL_LESS else 0
-            var past_leg = 1 if alt == D_TAIL_GREATER else 2
-            for leg in range(from_leg, past_leg):  # small-loop(the lower tail at `upto`, then the upper one at `below` - 1)
-                var tail = disc_tail_side[DISC_BINOM](high_at if leg == 1 else low_at, nn, prob, D64_ZERO, leg == 1)
-                if leg == 1:
-                    high = tail
-                else:
-                    low = tail
+            tails = sign_tails[True](low_at, high_at, nn, prob, alt)
         else:
-            if alt != D_TAIL_LESS:  # (the tail a one-sided alternative does not read is not formed: audit w953d)
-                low = disc_tail[DISC_BINOM, False](low_at, nn, prob, D64_ZERO)
-            if alt != D_TAIL_GREATER:
-                high = disc_tail[DISC_BINOM, True](high_at, nn, prob, D64_ZERO)
+            tails = sign_tails[False](low_at, high_at, nn, prob, alt)
+        var low = tails[0]
+        var high = tails[1]
         var second = alt == D_TAIL_LESS or (alt != D_TAIL_GREATER and dgt(low, high))
         stat = dfrom_int(below if second else upto)
         which = D64_TWO if second else D64_ONE

@@ -1,0 +1,22 @@
+{"source": "lane w965 (2026-12-27): import_model given a model file's bytes (autograd/import_lower.mojo onnx_import_bytes, the one body of the file form too). The packaged models' tests of G10.json go through the same form: their values \"{models_dir}/<file>\" stand for the bytes the digest check read (core/verify_run.mojo _package_value). Every answer by hand.",
+ "lanes": [
+  {"lane": "identity.w965.import-model-bytes", "old_case": "lane w965: import_model(source=<bytes>)", "profile": "identity",
+   "note": "import_model of the bytes of an ONNX file holding y = x * w + b, w = (2, -4), b = (0.5, 0.25); its run on x = (1.5, -0.5). By hand: 1.5 * 2 + 0.5 = 3.5 and -0.5 * -4 + 0.25 = 2.25, each exact in float32.",
+   "estimator": "StandardScaler", "fit": false,
+   "files": [{"name": "w965-bytes.onnx", "onnx": {"opset": 17, "inputs": [["x", "F32", [2]]], "outputs": [["y", "F32", [2]]], "initializers": [["w", "F32", [2], [2.0, -4.0]], ["b", "F32", [2], [0.5, 0.25]]], "nodes": [["Mul", ["x", "w"], ["m"]], ["Add", ["m", "b"], ["y"]]]}}],
+   "make": [{"function": "import_model", "state": "ImportedProgram", "construct": {"source": "{verify_bytes}/w965-bytes.onnx"}}],
+   "calls": [{"on": 0, "method": "run", "digest": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [2], "data": [1.5, -0.5]}]}],
+   "expect": [{"values": [3.5, 2.25], "atol": 0}]},
+  {"lane": "identity.w965.import-model-bytes-refused", "old_case": "lane w965: the refusals of import_model(source=<bytes>)", "profile": "identity",
+   "note": "Two sources refused in words, then a model that runs. w965-text.onnx is the text 'hello': its second field's key is the byte 'l' (0x6C), wire type 4, a group, which ONNX has none of. w965-external.onnx is y = x * w whose w is kept in the file w.bin beside the model: a model given as bytes has no directory, so the tensor is refused by name and nothing is read from any directory. The run after them is y = x * w, w = (2, -4), of x = (1.5, -0.5): 3 and 2 by hand.",
+   "estimator": "StandardScaler", "fit": false,
+   "files": [{"name": "w965-good.onnx", "onnx": {"opset": 17, "inputs": [["x", "F32", [2]]], "outputs": [["y", "F32", [2]]], "initializers": [["w", "F32", [2], [2.0, -4.0]]], "nodes": [["Mul", ["x", "w"], ["y"]]]}},
+             {"name": "w965-text.onnx", "text": "hello", "tamper_at": -1},
+             {"name": "w965-external.onnx", "hex": "080842040a0010113a540a0e0a01780a017712017922034d756c1201672a1d0a010210014201776a110a086c6f636174696f6e1205772e62696e70015a0f0a0178120a0a08080112040a020802620f0a0179120a0a08080112040a020802"}],
+   "make": [{"function": "import_model", "state": "ImportedProgram", "construct": {"source": "{verify_bytes}/w965-good.onnx"}}],
+   "calls": [{"function": "import_model", "refusal": "<bytes> is not an ONNX model: unsupported wire type 4 (groups)", "values": [{"key": "source", "kind": "str", "text": "{verify_bytes}/w965-text.onnx"}]},
+             {"function": "import_model", "refusal": "external data file 'w.bin' is not in the bytes given", "values": [{"key": "source", "kind": "str", "text": "{verify_bytes}/w965-external.onnx"}]},
+             {"on": 0, "method": "run", "digest": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [2], "data": [1.5, -0.5]}]}],
+   "expect": [{"values": [3.0, 2.0], "atol": 0}]}
+ ]
+}

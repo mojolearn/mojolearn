@@ -21,9 +21,11 @@ from training.byte_lm_logits import BYTE_LOGITS_MAX_BATCH, BYTE_LOGITS_MAX_CELLS
 from core.shared_slot import SharedSlot
 from training.byte_lm_glue_abi import (
     BYTE_LM_TRAINER_OPS, BYTE_LM_OP_INFER_OPEN, BYTE_LM_OP_INFER_LOGITS, BYTE_LM_OP_INFER_LOSS, BYTE_LM_OP_INFER_CLOSE,
+    BYTE_LM_OP_INFER_OPEN_PACKED, BYTE_LM_OP_INFER_PARAMETERS,
 )
 from training.byte_lm_inference import (
-    byte_inference_open, byte_inference_logits, byte_inference_loss, byte_inference_close,
+    byte_inference_open, byte_inference_open_packed, byte_inference_logits, byte_inference_loss, byte_inference_close,
+    byte_inference_parameters,
 )
 
 comptime BYTE_LM_NATIVE_ABI_NAME = "mojolearn.training.byte_lm.v1"
@@ -31,7 +33,7 @@ comptime BYTE_LM_NATIVE_ABI_NAME = "mojolearn.training.byte_lm.v1"
 # open session from its admitted configuration; a = [session, ids, losses,
 # flags], p = [n_steps, completed], no scalars.
 comptime BYTE_LM_OPERATION_STEPS = 12
-# 2026-12-17: operations 13 to 16, an inference model's parameters kept on the device (training/byte_lm_inference.mojo;
+# 2026-12-17: operations 13 to 18, an inference model's parameters kept on the device (training/byte_lm_inference.mojo;
 # training/byte_lm_glue_abi.mojo BYTE_LM_OP_INFER_*)
 comptime BYTE_LM_NATIVE_OPERATION_COUNT = BYTE_LM_TRAINER_OPS
 
@@ -107,6 +109,14 @@ def byte_lm_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float6
         if len(a) != 3:
             raise Error("byte LM native ABI: the inference loss takes [session, ids, loss]")
         return byte_inference_loss(a[0], a[1], a[2], shape)
+    if op == BYTE_LM_OP_INFER_OPEN_PACKED:
+        if len(a) != 3:
+            raise Error("byte LM native ABI: a packed open takes [payload, bytes, table]")
+        return byte_inference_open_packed(a[0], a[1], a[2], shape)
+    if op == BYTE_LM_OP_INFER_PARAMETERS:
+        if len(a) != 2:
+            raise Error("byte LM native ABI: the parameters' read takes [session, out]")
+        return byte_inference_parameters(a[0], a[1], shape)
     var action = p[10]
     var completed = p[11]
     if action != 0 and action != 1 or p[13] != 0 and p[13] != 1:

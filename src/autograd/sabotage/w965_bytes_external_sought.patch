@@ -1,0 +1,12 @@
+diff --git a/autograd/import_reader.mojo b/autograd/import_reader.mojo
+--- a/autograd/import_reader.mojo
++++ b/autograd/import_reader.mojo
+@@ -561,7 +561,7 @@
+             raise Error("external data without a location")
+         if loc.startswith("/"):
+             raise Error("external data location '" + loc + "' is an absolute path (it must sit beside the model)")
+-        if self.base.byte_length() == 0:
++        if self.base.byte_length() < 0:  # SABOTAGE w965-bytes-external-sought: sought in the root directory
+             raise Error("external data file '" + loc + "' is not in the bytes given (a model given as bytes has no "
+                         + "directory to read it from: give the model file's path)")
+         var full = _realpath_or_norm(self.base + "/" + loc)

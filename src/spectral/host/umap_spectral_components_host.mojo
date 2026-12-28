@@ -73,23 +73,14 @@ from umap.spectral_components_math import (
 )
 from std.memory import bitcast
 from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
-from std.sys.info import num_physical_cores
+from core.host_predict_threads import host_predict_task_count_work
 from x_neighbors.cc_label_bodies import CcLabelPtr, cc_hook_edge, cc_jump_node
 
 
-#: The fewest items (edges or vertices) a host task takes in `_host_components`: below it a split costs more
-#: than it saves (the grain of core/sparse_coo_csr_impl.mojo's tasks, a size rule, not a board shape).
-comptime _SC_HOST_MIN_PER_TASK = 16384
-
-
 def _sc_host_tasks(count: Int) -> Int:
-    """Tasks for `count` items: one per physical core, at most one per
-    `_SC_HOST_MIN_PER_TASK` items, at least one."""
-    var tasks = (count + _SC_HOST_MIN_PER_TASK - 1) // _SC_HOST_MIN_PER_TASK
-    var cores = num_physical_cores()
-    if tasks > cores:
-        tasks = cores
-    return tasks if tasks > 1 else 1
+    """Tasks for a pass over `count` edges or vertices, sixteen scalar operations each at most (two scattered label
+    words, their compare and store): the one grain rule."""
+    return host_predict_task_count_work(count, 16 * count)
 
 
 def _host_components(coo: CooGraph, mut comp: List[Int32]) -> Int:
@@ -430,7 +421,8 @@ def host_spectral_initialize_report(
             for d in range(dim):  # small-loop(dim: output coordinates)
                 op.unsafe_store(v * dim + d, sc_spectral_cell(emb[p * dim + d], expansion, mp.unsafe_load(c * dim + d)))
         how[c] = _SC_OK
-    host_parallelize(_component, n_comp)
+    # a component's Lanczos solve: some hundreds of steps, each a product with its edges and a pass over its basis
+    host_parallelize(_component, n_comp, 256 * (2 * nnz + 32 * n))
     _ = len(vstart)  # every list a task read through a pointer outlives the tasks
     _ = len(estart)
     _ = len(vidx)

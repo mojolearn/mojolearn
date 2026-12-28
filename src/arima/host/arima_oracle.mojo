@@ -1151,7 +1151,7 @@ def _eval_batch[CSS: Bool = False](
                 failed_at[i] = 1
                 errors_at[i] = String(error)
 
-        host_parallelize(_pass, N)
+        host_parallelize(_pass, N, N * batch_size * series_work)  # one pass over every series a parameter
         for i in range(N):  # the earliest pass's refusal, as the serial walk raised it
             if failed[i] != 0:
                 raise Error(errors[i])

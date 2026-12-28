@@ -54,8 +54,6 @@ a lane that adds a kind reads the room it leaves.
 
 Evaluated by the compiler only; nothing here runs. A leaf beside the families' unit files (no device import).
 """
-from x_prep.func_special_words import SE_FIRST_WORD, se_code_known
-from x_prep.func_special import se_served
 from x_prep.units import N_OPS
 from covariance.words import COV_OPS_END
 from x_prep.py2mojo import P2M_BASE, P2M_N
@@ -64,13 +62,15 @@ from x_prep.markers import SC_BASE, SC_N
 from x_prep.sc_prep import SP_BASE, SP_N, SP_UT_BASE
 from x_prep.utils_units import UT_N
 #: the statistics' ranges, held equal to the families' own counts where their units are dispatched (audit w956a)
-from core.prep_stage_words import LAW_CODES, SE_BASE, SE_WORDS, SK_ROWS, ST_BASE, ST_N, SU_BASE, SX_CENSORED, SX_PLACE
+from core.prep_stage_words import LAW_CODES, SE_BASE, SE_WORDS, SK_ROWS, ST_BASE, ST_N, SU_BASE, SX_CENSORED, SX_LOGS, SX_PLACE
 
 #: the kinds of many words: the first op word of each, and how many it has
 comptime STAGE_ROWS = SK_ROWS
 comptime STAGE_ROW_COUNT = LAW_CODES
 #: (lane w805) the censored likelihood's, as many words: chosen by a fit's stage word, no compare in the uncensored blocks
 comptime STAGE_CENSORED = SX_CENSORED
+#: (lane w961a) the logarithms of both tails of goodness_of_fit's samples, as many words again, served as the censored likelihood's
+comptime STAGE_LOGS = SX_LOGS
 comptime STAGE_FUNCTIONS = SE_BASE
 comptime STAGE_FUNCTION_COUNT = SE_WORDS
 comptime STAGE_SUMMARIES = SU_BASE
@@ -91,12 +91,12 @@ comptime STAGE_WORDS = ST_BASE + ST_N
 #: the kinds nine compares tell apart
 comptime STAGE_KINDS_MAX = 512
 #: (lane w821) THE COUNT, BY HAND (the module note; `check_stage_kinds` holds both equal to the families' constants). Above
-#: the base family, the same in every image: P2M 14 + F2 42 + SC 13 + SP 84 (83 and the utilities' one) + the statistics' 138
-#: (30 + 38 + 41 + 1 + 24 + 1 + 1 + 2).
-comptime STAGE_KINDS_ABOVE = 291
+#: the base family, the same in every image: P2M 14 + F2 42 + SC 13 + SP 84 (83 and the utilities' one) + the statistics' 139
+#: (30 + 38 + 41 + 1 + 24 + 1 + 1 + 3: the last three the censored fits' two and, lane w961a, the tails' logarithms).
+comptime STAGE_KINDS_ABOVE = 292
 #: the base family's most: N_OPS 178 (C08_DICTIONARY), less the five leaves its empty ids no longer take
 comptime STAGE_KINDS_BASE_MOST = 173
-#: what the nine compares still hold in the image with the most kinds: 48
+#: what the nine compares still hold in the image with the most kinds: 47
 comptime STAGE_HEADROOM = STAGE_KINDS_MAX - STAGE_KINDS_BASE_MOST - STAGE_KINDS_ABOVE
 
 
@@ -111,6 +111,7 @@ def stage_kinds_below(op: Int) -> Int:
             + _family_below(op, SC_BASE, SC_N) + _family_below(op, SP_BASE, SP_N) + _family_below(op, ST_BASE, ST_N)
             - _family_below(op, STAGE_ROWS + 1, STAGE_ROW_COUNT - 1)
             - _family_below(op, STAGE_CENSORED + 1, STAGE_ROW_COUNT - 1)
+            - _family_below(op, STAGE_LOGS + 1, STAGE_ROW_COUNT - 1)
             - _family_below(op, STAGE_FUNCTIONS + 1, STAGE_FUNCTION_COUNT - 1)
             - _family_below(op, STAGE_SUMMARIES + 1, STAGE_SUMMARY_COUNT - 1)
             - _family_below(op, STAGE_UTILITIES + 1, STAGE_UTILITY_COUNT - 1)
@@ -144,30 +145,20 @@ def stage_middle[LO: Int, HI: Int]() -> Int:
     return a
 
 
-def _function_words_agree() -> Bool:
-    """x_prep/func_special_words.mojo names the functions the runners serve (x_prep/func_special.mojo `se_served`)."""
-    for c in range(STAGE_FUNCTION_COUNT + 1):  # small-loop(the table's public codes)
-        if se_code_known(c) != se_served(c):
-            return False
-    return True
-
-
 @always_inline
 def check_stage_kinds():
-    """The assertions of the module note and of x_prep/func_special_words.mojo, and that the families' ranges stay disjoint and
-    ascending, so every op word has one leaf and one stage (no code at run time). Made by the single library's two dispatches
-    (x_prep/seam_launch.mojo, x_prep/host/seam_stages.mojo) and by the units that compile the host's stages
-    (x_prep/host/stages.mojo `host_stages_put`), which every library builds; never by a runner (x_prep/device.mojo,
-    x_prep/host/program.mojo): the import of this file is an import of every family's (audit w956a)."""
+    """The assertions of the module note, and that the families' ranges stay disjoint and ascending, so every op word has one leaf
+    and one stage (no code at run time). Made by the single library's two dispatches (x_prep/seam_launch.mojo,
+    x_prep/host/seam_stages.mojo), whose nine compares they bound; never by a runner (x_prep/device.mojo, x_prep/host/program.mojo)
+    and, since lane w962, by no unit of a split library, which has no such compare: the import of this file is an import of every
+    family's (audit w956a). A split library's units assert their own families' ranges (x_prep/host/stages_prep.mojo
+    `prep_stages_put`, stages_cells.mojo `cells_stages_put`), and x_prep/units_functions.mojo x_prep/func_special_words.mojo's
+    words, for both."""
     comptime assert N_OPS <= P2M_BASE, "x_prep: the base kinds must end below P2M_BASE"
     comptime assert P2M_BASE + P2M_N <= F2_BASE, "x_prep: the P2M kinds must end below F2_BASE"
     comptime assert F2_BASE + F2_N <= SC_BASE, "x_prep: the F2 kinds must end below SC_BASE"
     comptime assert SC_BASE + SC_N <= SP_BASE, "x_prep: the SC kinds must end below SP_BASE"
     comptime assert SP_BASE + SP_N <= ST_BASE, "x_prep: the SP kinds must end below ST_BASE"
-    comptime assert SE_FIRST_WORD == STAGE_FUNCTIONS, (
-        "x_prep: the special functions' op words moved: set SE_FIRST_WORD of x_prep/func_special_words.mojo to SE_BASE")
-    comptime assert _function_words_agree(), (
-        "x_prep: x_prep/func_special_words.mojo se_code_known names other functions than x_prep/func_special.mojo serves")
     comptime assert stage_kinds_in[0, STAGE_WORDS]() <= STAGE_KINDS_MAX, (
         "x_prep: the stage table is full: more than 512 kinds cost every stage of every program a tenth compare;"
         " make a new kind a variant of an existing one (a word of its q), or split the table by library unit")

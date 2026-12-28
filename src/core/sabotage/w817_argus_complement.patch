@@ -1,17 +1,9 @@
 diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
 --- a/core/contin_laws.mojo
 +++ b/core/contin_laws.mojo
-@@ -3203,3 +3203,3 @@
-     var small = not upper and dlt(p, _TENTH)
+@@ -3233,4 +3233,4 @@
+     in an Apple kernel."""
 -    var summed = small and dgt(top, D64_ONE)  # the gamma law's own upper tail at y, a sum of two positive parts (lane w817)
-+    var summed = small and dlt(p, D64_ZERO) and dgt(top, D64_ONE)  # SABOTAGE w817-argus-complement: the same in the Apple kernel's form
++    var summed = small and dlt(p, D64_ZERO) and dgt(top, D64_ONE)  # SABOTAGE w817-argus-complement: a small lower tail through 1 - p, both columns (one body since lane w961: `_argus_quantile_arm`)
      var whole = D64_ZERO
-@@ -3301,7 +3301,7 @@
-         var upper = other != UPPER
-         var top = dmul(D64_HALF, dmul(s1, s1))
-         var whole = d_gammainc(_THREE_HALVES, top)
-         var y: D64
--        if not upper and dlt(p, _TENTH) and dgt(top, D64_ONE):
-+        if not upper and dlt(p, D64_ZERO) and dgt(top, D64_ONE):  # SABOTAGE w817-argus-complement: a small lower tail through 1 - p, both columns
-             # the gamma law's own upper tail at y, a sum of two positive parts: 1 - p loses a small p (lane w817)
-             y = d_gammainccinv(_THREE_HALVES, dadd(dmul(p, whole), d_gammaincc(_THREE_HALVES, top)))
+     var beyond = D64_ZERO

@@ -1,8 +1,8 @@
 diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
 --- a/core/contin_laws.mojo
 +++ b/core/contin_laws.mojo
-@@ -984,3 +984,3 @@
-         elif turn == 1:
--            one = g
-+            one = dsub(D64_ONE, g)  # SABOTAGE w953d-argus-site: the gamma law's other tail, the Apple column's form
-         else:
+@@ -962,3 +962,3 @@
+     comptime if ONE_SITE:
+-        return _argus_tail_arm(x, top, width, upper, far, mid)
++        return _argus_tail_arm(x, top, width, not upper, far, mid)  # SABOTAGE w953d-argus-site (recut by lane w961 onto the one body's call): the other tail, the Apple column's call
+     else:

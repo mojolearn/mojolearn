@@ -1,10 +1,10 @@
 diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
 --- a/core/contin_d64.mojo
 +++ b/core/contin_d64.mojo
-@@ -1029,5 +1029,5 @@
+@@ -1011,5 +1011,5 @@
      if upper:
          return dsub(dsub(D64_ONE, small) if dlt(r, D64_ZERO) else small, k)
 -    return dadd(small if dlt(r, D64_ZERO) else dsub(D64_ONE, small), k)
-+    return small if dlt(r, D64_ZERO) else dsub(D64_ONE, small)  # SABOTAGE w953d-vonmises-site: the whole turns left out, the Apple column's form
++    return small if dlt(r, D64_ZERO) else dsub(D64_ONE, small)  # SABOTAGE w953d-vonmises-site: the whole turns left out of the lower tail (one body since lane w961: checks/native_tests/one_site_forms.mojo holds the value at kappa 0 by hand)
 
 

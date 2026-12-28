@@ -34,7 +34,6 @@ rows x cols, except under DENSIFY, which is the Python path's own dense copy). N
 loop.
 
 The constants restate core/member_csr_input.mojo's (that module imports this one, so this one imports it not)."""
-from std.sys.info import num_physical_cores
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.admitted_input import admitted_cast_f32
 from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_SIGNED
@@ -43,6 +42,7 @@ from core.member_dtypes import (
 )
 from core.fn_entry_kit import fn_cast_kind  # (lane w675a: the one kind rule of a member dtype)
 from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work
 from core.csr_structure_check import csr_structure_code, csr_structure_words, CSR_STRUCTURE_OK
 from core.decomp_csr_impl import csr_rows_ascending
 from core.sparse_coo_csr_impl import sparse_csc_to_csr, sparse_coo_to_csr_of, sparse_coo_to_csr_summed, sparse_expand_major
@@ -80,20 +80,12 @@ comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _WP = MutPointer[Int, MutUntrackedOrigin]
-#: The fewest words a host task takes (the grain of core/csr_structure_check.mojo; a size rule, not a shape).
-comptime _MIN_WORDS_PER_TASK = 65536
 
 
 def _tasks(words: Int, most: Int) -> Int:
-    """Host tasks for a pass over `words` words split in at most `most` units (one per grain, at most one per
-    physical core)."""
-    var tasks = (words + _MIN_WORDS_PER_TASK - 1) // _MIN_WORDS_PER_TASK
-    var cores = num_physical_cores()
-    if tasks > cores:
-        tasks = cores
-    if tasks > most:
-        tasks = most
-    return tasks if tasks > 1 else 1
+    """Host tasks for a pass over `words` words split in at most `most` units, eight scalar operations a word (its
+    load, tests, store and index steps): the one grain rule."""
+    return host_predict_task_count_work(most, 8 * words)
 
 
 def sparse_refuse_text(est: String) -> String:

@@ -82,7 +82,7 @@ def has_nan_f32_threaded(
         for k in range(n_chunks):
             _chunk(k)
     else:
-        host_parallelize(_chunk, n_chunks)
+        host_parallelize(_chunk, n_chunks, 2 * n)
     var any_nan = False
     for k in range(n_chunks):
         if flags[k] != 0:

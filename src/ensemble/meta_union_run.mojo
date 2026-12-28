@@ -682,7 +682,11 @@ def union_transform[texts: Bool](plans: List[MemberPlan], masks: List[Int], stat
             b[].failed[e] = UInt8(1)
 
     if all_free and count > 1:
-        host_parallelize(_one, count)
+        # an entry's transform reads its own columns and writes its own: a cell of either is a few tens of operations
+        var columns = 0
+        for e in range(count):  # driver-loop: over the entries (their widths)
+            columns += blocks.widths[e] + (d if u.sels[e] == UNION_SEL_ALL else len(blocks.inputs[e]) // max(n, 1))
+        host_parallelize(_one, count, 32 * n * columns)
     else:
         for e in range(count):  # driver-loop: over the entries (kinds that must run on the calling thread)
             _one(e)

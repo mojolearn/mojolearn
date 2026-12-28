@@ -94,7 +94,7 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
     elif operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_FPEIGHTNN, aa, na)
     else:
-        # this unit serves no family, function table or verify test (tools/ops/capi_units.json "fpeightnn")
+        # this unit serves no family and no function table (tools/ops/capi_units.json "fpeightnn")
         raise split_not_here("fpeightnn", "operation " + String(operation))
 
 

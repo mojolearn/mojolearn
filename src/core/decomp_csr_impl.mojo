@@ -8,23 +8,18 @@ once at admission into a native copy. Split across the host cores; each
 task writes its own words and one refusal word, so the result does not
 depend on the task order. No Python, no device, no module state. A
 contiguous native int32 buffer is read in place and never comes here."""
-from std.sys.info import num_physical_cores
 from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work
 from core.host_sparse_impl import host_sparse_index
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _WP = MutPointer[Int, MutUntrackedOrigin]
 
-#: The fewest words a task takes (the grain of core/csr_structure_check.mojo; a size rule, not a shape).
-comptime _MIN_WORDS_PER_TASK = 65536
-
 
 def _tasks(words: Int) -> Int:
-    var tasks = (words + _MIN_WORDS_PER_TASK - 1) // _MIN_WORDS_PER_TASK
-    var cores = num_physical_cores()
-    if tasks > cores:
-        tasks = cores
-    return tasks if tasks > 1 else 1
+    """Host tasks for a pass over `words` index words, eight scalar operations each (its load, tests, store and index
+    steps): the one grain rule."""
+    return host_predict_task_count_work(words, 8 * words)
 
 
 def csr_index_words(source: Int, stride: Int, width: Int, native: Bool, count: Int, dest: Int) -> Bool:

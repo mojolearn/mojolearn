@@ -104,7 +104,9 @@ from core.meta_words import (
 from core.member_schema import _truthy  # lane w931: SelectFromModel's prefit, by the reader's truth of a value
 from core.member_held_block import MEMBER_BLOCK_HELD  # audit iterimp-save: a conformal class's carried held states
 from core.member_held_block import MEMBER_HELD_CARRY  # audit r8-core: the carry form of that walk
-from core.member_host_door import (
+# (2026-12-27: the construction half, core/member_host_make.mojo; this module imports no fit or call of the host door,
+# so a library that only makes and sets states does not compile them)
+from core.member_host_make import (
     MemberNamed, member_host_new_named, member_host_new_admitted, member_host_nested_fit, member_host_names,
     member_host_set_params_refusal,
 )
@@ -122,9 +124,9 @@ from core.member_schema_types import (
     SCHEMA_VALUE_BOOL, SCHEMA_PARAM_GRID, SCHEMA_CV, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH,
 )
 from core.member_state_table import MemberStatePtr
-from core.member_host_door import member_host_grid
+from core.member_host_make import member_host_grid
 # lane core-asks (AC-3): an in-process state as an ESTIMATOR value
-from core.member_host_door import member_host_nested
+from core.member_host_make import member_host_nested
 from core.member_schema import schema_find
 from core.state_copy_words import state_copy_reason  # audit w934a: a refused carry in the user's words
 from core.seed_stream import seed_value_given

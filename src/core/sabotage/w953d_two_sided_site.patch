@@ -1,8 +1,8 @@
 diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
 --- a/core/contin_laws.mojo
 +++ b/core/contin_laws.mojo
-@@ -1146,3 +1146,3 @@
-             g = _gamma_tail_side[LAW_HALFGENNORM](r, s1, D64_ZERO, beyond)
--        return dmul(D64_HALF, g) if beyond else dmul(D64_HALF, dadd(D64_ONE, g))
-+        return dmul(D64_HALF, g)  # SABOTAGE w953d-two-sided-site: the half below the centre left out, the Apple column's form
+@@ -1125,3 +1125,3 @@
+     comptime if ONE_SITE:
+-        return _two_sided_arm[DIST](r, s1, beyond)
++        return _two_sided_arm[DIST](r, s1, True)  # SABOTAGE w953d-two-sided-site (recut by lane w961 onto the one body's call): the half beyond for both halves, the Apple column's call
      else:

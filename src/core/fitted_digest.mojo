@@ -126,11 +126,13 @@ def fitted_digest_hex(class_name: String, members: List[NativeArchiveMember]) ->
     # is copied once and published in the copy)
     var codes = List[Int]()
     var widths = List[Int]()
+    var bytes_all = 0
     for i in range(n):  # driver-loop: over the model's fitted fields (chunk plan)
         starts.append(len(addresses))
         var strided = fitted_digest_strided(members[i])
         var code = nan_canon_npy_dtype(members[i].dtype)
         var at = 0
+        bytes_all += members[i].size
         while at < members[i].size:  # driver-loop: over one field's chunks (plan only, no bytes read)
             var size = min(members[i].size - at, FITTED_DIGEST_CHUNK)
             addresses.append(at if strided else members[i].source + at)
@@ -176,7 +178,7 @@ def fitted_digest_hex(class_name: String, members: List[NativeArchiveMember]) ->
             for k in range(4):
                 dp[unit * 32 + w * 4 + k] = UInt8((words[w] >> UInt32(24 - 8 * k)) & 255)
 
-    host_parallelize(hash_chunk, units)
+    host_parallelize(hash_chunk, units, 8 * bytes_all)  # SHA-256: forty integer steps a byte, several at once
     # The top chain: serial by nature, over headers and chunk digests only.
     var top = Sha256()
     var head = List[UInt8]()

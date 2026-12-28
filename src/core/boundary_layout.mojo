@@ -318,7 +318,7 @@ def gather_f32(layout: BufferLayout, kind: Int, dst_address: Int) raises:
                 dst[flat] = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[0]
             else:
                 dst[flat] = Float32(_load_f64(at, kind, itemsize))
-    host_parallelize(task, units)
+    host_parallelize(task, units, (8 if contiguous else 32) * count)  # an element: its address (a division an axis), its cast
     _ = layout  # the layout's shape/stride lists are read by every task above
 
 
@@ -341,7 +341,7 @@ def gather_f64(layout: BufferLayout, kind: Int, dst_address: Int) raises:
         var stop = min(count, (unit + 1) * BOUNDARY_COPY_CHUNK)
         for flat in range(unit * BOUNDARY_COPY_CHUNK, stop):  # native data loop (one host-pool chunk of elements, no Python; not a driver loop)
             dst[flat] = _load_f64(element_address(flat, lp[], contiguous), kind, itemsize)
-    host_parallelize(task, units)
+    host_parallelize(task, units, (8 if contiguous else 32) * count)  # an element: its address (a division an axis), its cast
     _ = layout  # the layout's shape/stride lists are read by every task above
 
 
@@ -367,7 +367,7 @@ def gather_i64(layout: BufferLayout, kind: Int, dst_address: Int) raises:
         var stop = min(count, (unit + 1) * BOUNDARY_COPY_CHUNK)
         for flat in range(unit * BOUNDARY_COPY_CHUNK, stop):  # native data loop (one host-pool chunk of elements, no Python; not a driver loop)
             dst[flat] = _load_i64(element_address(flat, lp[], contiguous), kind, itemsize)
-    host_parallelize(task, units)
+    host_parallelize(task, units, (8 if contiguous else 32) * count)  # an element: its address (a division an axis), its cast
     _ = layout  # the layout's shape/stride lists are read by every task above
 
 
@@ -436,7 +436,7 @@ def text_rows_into(layout: BufferLayout, kind: Int, mut points: List[UInt32], mu
         var stop = min(n, (unit + 1) * BOUNDARY_COPY_CHUNK)
         for flat in range(unit * BOUNDARY_COPY_CHUNK, stop):  # native data loop (one host-pool chunk of elements, no Python; not a driver loop)
             lens[flat] = _text_length(element_address(flat, lp[], contiguous), kind, width)
-    host_parallelize(measure, units)
+    host_parallelize(measure, units, n * (32 + width))  # an element: its address, a walk over its code units at most
     var total = 0
     for i in range(n):  # native data loop: serial prefix sum of the element lengths (no Python; not a driver loop)
         starts[i] = total
@@ -463,6 +463,6 @@ def text_rows_into(layout: BufferLayout, kind: Int, mut points: List[UInt32], mu
                 var narrow = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at)
                 for k in range(lens[flat]):  # native data loop: one element's bytes
                     dst[first + k] = UInt32(narrow[k])
-    host_parallelize(fill_points, units)
+    host_parallelize(fill_points, units, 32 * n + 2 * total)
     _ = layout  # the layout's shape/stride lists are read by every task above
     return n

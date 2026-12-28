@@ -26,11 +26,15 @@ other arithmetic); the mask is a +0.0 fill and the pick an integer-key argmax. S
 and, by the identical contract, the CPU column's (verify: identity.byte-lm-infer.*, held by same_as to their .cpu
 twins on every GPU column).
 
-LIFETIME: `byte_inference_open` (operation 13) returns the address of a heap session; the member's state owns it
-(training/byte_lm_member.mojo LmInferenceCell.device, a ByteCoreInference) and frees it with `byte_inference_close`
-(operation 16) when the state is freed, its parameters are replaced or it is closed (the next call opens a new one).
-One caller uses a state at a time (capi/mojolearn_core.h THREADS), as with the cell's other kept buffers; every
-operation runs under the device-work lock (member_call's, or the close's own: a free takes no other lock).
+PARAMETERS GIVEN PACKED (lane w965): a model given block-scaled FP8 or FP4 tensors opens by `byte_inference_open_packed`
+(operation 17), which decodes them on the device; from there on its session is any other. Its parameters are read back
+only when they are asked for (operation 18).
+
+LIFETIME: `byte_inference_open` (operation 13) and its packed form return the address of a heap session; the member's
+state owns it (training/byte_lm_member.mojo LmInferenceCell.device, a ByteCoreInference) and frees it with
+`byte_inference_close` (operation 16) when the state is freed, its parameters are replaced or it is closed (the next
+call opens a new one). One caller uses a state at a time (capi/mojolearn_core.h THREADS), as with the cell's other kept
+buffers; every operation runs under the device-work lock (member_call's, or the close's own: a free takes no other lock).
 
 SECOND BINARY: compiled into every GPU column's library (its trainer dispatch, training/byte_lm_native_dispatch.mojo).
 Each session is its caller's heap object, so two libraries never share one; the one process-wide word is the upload
@@ -66,6 +70,12 @@ from gemm.neural_dispatch import identical_gemm_into
 from gemm.experiments.neural_switches import ROLE_HEAD
 from gemm.contract import OP_NT
 from transformer.impl.llama.modeling_llama import LlamaDeviceWeights, LlamaRopeTable
+# lane w965: parameters given as block-scaled FP8 or FP4, decoded on the device by the format's one kernel, reached through
+# its seam (a split library's unit fpeight holds it: this module compiles none of it)
+from core.device_scan import device_first_nonfinite
+from gemm.mx_words import mx_blocks, mx_code_bytes
+from training.seam_mx_unpack import seam_mx_unpack_device
+from training.byte_lm_packed import BYTE_PACKED_F32, BYTE_PACKED_WORDS
 
 
 struct ByteLossScratch(Movable):
@@ -132,12 +142,9 @@ struct ByteInferenceSession(Movable):
     var scratch: Optional[ByteLogitsScratch]
     var loss: Optional[ByteLossScratch]
 
-    def __init__(out self, params: List[Float32], config: ByteConfig) raises:
-        """The one upload: `params` (n_total float32, registry order) into one device buffer, the non-finite refusal
-        as a device scan (training/byte_lm_logits.mojo `_logits_params_upload`, which also waits for the upload),
-        then views, no copy."""
-        var ctx = neural_ctx[BYTE_LM_NEURAL_CTX]()
-        var flat = _logits_params_upload(ctx, params, config)
+    def __init__(out self, var ctx: DeviceContext, var flat: DeviceBuffer[DType.float32], config: ByteConfig) raises:
+        """The session of the parameters in `flat` (n_total float32 on the device, registry order, every one finite: the
+        two opens below upload or decode them once): views of it, no copy."""
         var weights = List[LlamaDeviceWeights]()
         for layer in range(config.n_layers):  # driver-loop: over decoder layers
             weights.append(_block_weights_dev(ctx, flat, layer, config))
@@ -193,10 +200,87 @@ def byte_inference_open(params_address: Int, config: ByteConfig) raises -> Int:
     var cells: List[Int] = [n]
     _validate_slot_table(slots, cells, 1)
     var params = _read_f32(params_address, n)
-    var session = ByteInferenceSession(params, config)
+    # the one upload into one device buffer, the non-finite refusal as a device scan (training/byte_lm_logits.mojo
+    # `_logits_params_upload`, which also waits for the upload)
+    var ctx = neural_ctx[BYTE_LM_NEURAL_CTX]()
+    var flat = _logits_params_upload(ctx, params, config)
+    return _kept(ByteInferenceSession(ctx^, flat^, config))
+
+
+def _kept(var session: ByteInferenceSession) -> Int:
+    """`session` as a heap object; its address."""
     var owner = alloc[ByteInferenceSession](1)
     owner.unsafe_write(session^)
     return Int(owner)
+
+
+def byte_inference_open_packed(payload: Int, payload_bytes: Int, table_address: Int, config: ByteConfig) raises -> Int:
+    """Operation 17 (lane w965): `byte_inference_open` for parameters given packed (training/byte_lm_packed.mojo: the
+    `payload_bytes` at `payload` and the table at `table_address`, borrowed for the call). The packed bytes go up in one
+    copy; each block-scaled tensor is decoded on the device into its place among the float32 parameters by the one
+    unpacking kernel (training/seam_mx_unpack.mojo: gemm/mx_device.mojo), a tensor given as numbers is moved there; the
+    packed bytes are then freed: the device keeps the float32 parameters alone. Returns the session's address, or, when a
+    value is not finite, -1 - its flat index (the first one's), with nothing opened. One launch or device copy a tensor, one
+    wait."""
+    config.validate()
+    if payload == 0 or payload_bytes < 1 or table_address == 0:
+        raise Error("byte LM inference: a packed open takes its payload and its table")
+    var table = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=table_address)
+    var offsets = config.offsets()
+    var n = config.n_total()
+    var ctx = neural_ctx[BYTE_LM_NEURAL_CTX]()
+    var flat = ctx.enqueue_create_buffer[DType.float32](n)
+    var packed = ctx.enqueue_create_buffer[DType.uint8](payload_bytes)
+    ctx.enqueue_copy(dst_buf=packed, src_ptr=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=payload))
+    # the launches' views, held until the wait below
+    var words = List[DeviceBuffer[DType.uint32]]()
+    var bytes = List[DeviceBuffer[DType.uint8]]()
+    try:
+        for t in range(config.n_tensors()):  # driver-loop: over the model's tensors (one launch or copy each)
+            var form = table[BYTE_PACKED_WORDS * t]
+            var rows = table[BYTE_PACKED_WORDS * t + 1]
+            var cols = table[BYTE_PACKED_WORDS * t + 2]
+            var at = table[BYTE_PACKED_WORDS * t + 3]
+            var count = rows * cols
+            if rows < 1 or cols < 1 or count != offsets[t + 1] - offsets[t]:
+                raise Error("byte LM inference: packed tensor " + String(t) + " has not its registry extents")
+            if form == BYTE_PACKED_F32:
+                var into = flat.create_sub_buffer[DType.float32](offsets[t], count)
+                var given = packed.create_sub_buffer[DType.float32](at // 4, count)
+                ctx.enqueue_copy(dst_buf=into, src_buf=given)
+                continue
+            var values = flat.create_sub_buffer[DType.uint32](offsets[t], count)
+            var codes = packed.create_sub_buffer[DType.uint8](at, rows * mx_code_bytes(form, cols))
+            var scales = packed.create_sub_buffer[DType.uint8](table[BYTE_PACKED_WORDS * t + 4], rows * mx_blocks(cols))
+            seam_mx_unpack_device(ctx, values, codes, scales, rows, cols, form)
+            words.append(values^)
+            bytes.append(codes^)
+            bytes.append(scales^)
+    except error:
+        ctx.synchronize()  # the upload still reads `payload`, which the caller frees on a refusal
+        raise error^
+    var bad = device_first_nonfinite(ctx, flat, n)  # its wait completes the copies and the launches above
+    _ = len(words)
+    _ = len(bytes)
+    _ = packed^
+    if bad >= 0:
+        return -1 - bad
+    return _kept(ByteInferenceSession(ctx^, flat^, config))
+
+
+def byte_inference_parameters(address: Int, output: Int, config: ByteConfig) raises -> Int:
+    """Operation 18 (lane w965): the parameters the session at `address` holds, n_total float32 in registry order, into
+    `output`: a model given packed keeps no float32 copy on the host, so its parameters are read from here (its digest,
+    `parameters_`, a save). Returns the count. One copy and its wait."""
+    var s = _session(address, config)
+    var n = config.n_total()
+    var slots: List[Int] = [output]
+    var cells: List[Int] = [n]
+    _validate_slot_table(slots, cells, 0)
+    ref ctx = s[].ctx.value()
+    ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=output), src_buf=s[].flat)
+    ctx.synchronize()
+    return n
 
 
 def byte_inference_close(address: Int) raises:

@@ -53,4 +53,4 @@ def mixture_precisions(chol: Int, count: Int, components: Int, features: Int, co
     if blocks <= 1:
         _block(0)
     else:
-        host_parallelize(_block, blocks)
+        host_parallelize(_block, blocks, 2 * blocks * d * d * d)  # a component: d x d sums of d products

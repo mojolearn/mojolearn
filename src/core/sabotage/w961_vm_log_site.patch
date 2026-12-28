@@ -1,0 +1,9 @@
+diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
+--- a/core/contin_d64.mojo
++++ b/core/contin_d64.mojo
+@@ -1031,4 +1031,4 @@
+             if dgt(v, D64_HALF):
+                 other = True
+-                side = not upper
++                side = upper  # SABOTAGE w961-vm-log-site: the same tail read again above one half, the Apple column's turns (`vm_log_side`)
+                 reading = True

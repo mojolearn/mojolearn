@@ -1,14 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PREP PROGRAMS' HOST STAGES, FIRST RANGE, a STACK UNIT of the split C library (lane w860, 2026-12-25; core/split_unit.mojo):
-x_prep/host/stages.mojo `host_stage` of the op words below HOST_STAGE_CUT_MAP (core/host_stage_ranges.mojo), the first half of
+x_prep/host/stages_base.mojo's stages of the op words below HOST_STAGE_CUT_MAP (core/host_stage_ranges.mojo), the first half of
 the base family. The prep unit's runner calls each by its address, which this unit stores into the runner's table once per
 process (x_prep/host/seam_stages.mojo). It serves no member family and no function table. Exports `mjunit_stagebase_v1`
 only.
 
-THE SEVEN UNITS stagebase, stagemap, stagecells, stagetests, stagefits, stagesums and stagelast hold the 1,212 stages of
-round r40, which took 56 GiB of compiler memory in the prep unit; this root is the form of all seven, on every column (a GPU
-library runs a prep program on the host too)."""
+THE EIGHT UNITS stagebase, stagemap, stagecells, stagetests, stagefunctions, stagefits, stagesums and stagelast hold every stage
+of the prep programs, which took 56 GiB of compiler memory in the prep unit (round r40); this root is the form of all eight, on
+every column (a GPU library runs a prep program on the host too). Each imports the files of its own families alone (lane w962,
+x_prep/host/stages.mojo's list), so an edit of a family's file rebuilds the units that run it: until then all seven compiled one
+file, which imported every family, and were rebuilt together."""
 from core.host_stage_ranges import HOST_STAGE_CUT_MAP
 from core.native_descriptor_abi import NativeDescriptorError
 from core.seam_ids_series import SEAM_HOST_STAGES
@@ -16,13 +18,13 @@ from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_int, split_not_here, split_unit_fail, split_unit_hello,
 )
 from core.split_unit_names import SPLIT_UNIT_STAGEBASE
-from x_prep.host.stages import host_stages_put
+from x_prep.host.stages_base import base_stages_put
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     var seam = split_int(pp, np, 0)
     if seam == SEAM_HOST_STAGES:
-        host_stages_put[0, HOST_STAGE_CUT_MAP](split_int(aa, na, 0), split_int(pp, np, 1))
+        base_stages_put[0, HOST_STAGE_CUT_MAP](split_int(aa, na, 0), split_int(pp, np, 1))
     else:
         raise split_not_here("stagebase", "seam " + String(seam))
 

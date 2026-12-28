@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PREP PROGRAMS' STAGE KERNELS, FOURTH RANGE, a STACK UNIT of the split C library (lane w956, 2026-12-27;
-capi/split/unit_launchbase.mojo THE NINE UNITS): the op words from DEVICE_LAUNCH_CUT_LAWS to DEVICE_LAUNCH_CUT_LAWS_MORE, the
+capi/split/unit_launchbase.mojo THE TEN UNITS): the op words from DEVICE_LAUNCH_CUT_LAWS to DEVICE_LAUNCH_CUT_LAWS_MORE, the
 one-sample rows (six kernels a law) of the first half of core/contin_laws.mojo's 56 maps. It serves no member family and no
 function table. Exports `mjunit_launchlaws_v1` only."""
 from core.device_launch_ranges import DEVICE_LAUNCH_CUT_LAWS, DEVICE_LAUNCH_CUT_LAWS_MORE

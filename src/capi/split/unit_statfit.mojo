@@ -2,12 +2,13 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DISTRIBUTIONS' FITS' UNIT of the split C library (lane w822, 2026-12-24: out of the metricsfn unit;
 core/split_unit.mojo): the table mojolearn.stats.fit.v1 (scipy.stats.<distribution>.fit and nnlf). The laws' formulas its host
-steps read are compiled in (core/contin_laws.mojo and beside it: scalar bodies); its programs run in the prep unit. No member
-family. Exports `mjunit_statfit_v1` only."""
+steps read are compiled in (core/contin_laws.mojo and beside it: scalar bodies); its programs run in the prep unit. It answers
+goodness_of_fit's fit of its data (x_prep/seam_law_fit.mojo). No member family. Exports `mjunit_statfit_v1` only."""
 from core.function_schema_rows_statfit import function_schema_rows_statfit
 from core.member_schema_seam import schema_rows_put
 from core.native_descriptor_abi import NativeDescriptorError
 from core.seam_ids_function import SEAM_FUNCTION_SCHEMA_ROWS
+from core.seam_ids_series import SEAM_LAW_FIT
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_FN_ROUTE, SPLIT_OP_SEAM, split_int, split_not_here, split_put_result, split_table_at,
     split_unit_fail, split_unit_hello,
@@ -15,10 +16,14 @@ from core.split_unit import (
 from core.split_unit_fn import split_put_function_route
 from core.split_unit_names import SPLIT_UNIT_STATFIT
 from metricsfn.function_rows_stats_fit import fn_stats_fit_route_serves, fn_stats_fit_route
+from x_prep.stats_fit_entry import law_fit_row
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     var seam = split_int(pp, np, 0)
+    if seam == SEAM_LAW_FIT:  # x_prep/seam_law_fit.mojo: once per goodness_of_fit call that fits its data
+        law_fit_row(split_int(pp, np, 1), split_int(aa, na, 0), split_int(pp, np, 2), split_int(aa, na, 1), split_int(aa, na, 2))
+        return
     if seam == SEAM_FUNCTION_SCHEMA_ROWS:  # twice per function per process
         schema_rows_put(function_schema_rows_statfit(split_int(pp, np, 1), split_int(pp, np, 2) != 0), aa, na)
         return

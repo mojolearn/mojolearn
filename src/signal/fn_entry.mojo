@@ -2790,7 +2790,7 @@ def _check_increasing(address: Int, count: Int, n: Int, step: Int) raises:
             if i % block >= step and not (x[i] > x[i - step]):
                 bad[t] = 1
 
-    host_parallelize(scan, tasks)
+    host_parallelize(scan, tasks, 16 * count)  # a word: a remainder, a second load and the compares
     for t in range(tasks):  # small-loop(the tasks' answers)
         if bad[t] != 0:
             raise Error(_NOT_INCREASING)

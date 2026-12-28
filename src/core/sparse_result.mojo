@@ -21,24 +21,20 @@ any other call (the member tests `call.result_sink` once).
 
 `dense_f32_result` (fix-csmoke audit): a dense fit output a member holds (MEMBER_FIT_OUTPUT_HELD) as one field."""
 from std.memory import unsafe_memcpy
-from std.sys.info import num_physical_cores, size_of
+from std.sys.info import size_of
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.result_array import ResultArray
 from core.host_parallel import host_parallelize
-
-#: The fewest words a host task takes (core/sparse_admit.mojo's grain; a size rule, not a shape).
-comptime _MIN_WORDS_PER_TASK = 65536
+from core.host_predict_threads import host_predict_task_count_work
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 
 
 def _tasks(words: Int) -> Int:
-    var tasks = (words + _MIN_WORDS_PER_TASK - 1) // _MIN_WORDS_PER_TASK
-    var cores = num_physical_cores()
-    if tasks > cores:
-        tasks = cores
-    return tasks if tasks > 1 else 1
+    """Host tasks for a pass over `words` words, eight scalar operations each (its load, test, store and index
+    steps): the one grain rule."""
+    return host_predict_task_count_work(words, 8 * words)
 
 
 def _widen(src: Int, count: Int) -> List[UInt8]:

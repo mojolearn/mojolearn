@@ -1,12 +1,12 @@
 diff --git a/x_prep/stats_pairs.mojo b/x_prep/stats_pairs.mojo
 --- a/x_prep/stats_pairs.mojo
 +++ b/x_prep/stats_pairs.mojo
-@@ -145,7 +145,7 @@
+@@ -178,7 +178,7 @@
      if nans == 0 and dgt(prob, D64_ZERO) and dlt(prob, D64_ONE):
          var nn = dfrom_int(p(q, 3))
          var alt = p(q, 5)
 -        var low_at = dfrom_int(upto)
 +        var low_at = dfrom_int(upto + 1)  # SABOTAGE w765-quantile-count
          var high_at = dfrom_int(below - 1)
-         var low = D64_ZERO
-         var high = D64_ZERO
+         var tails: SIMD[DType.uint64, 2]
+         comptime if is_apple_gpu():

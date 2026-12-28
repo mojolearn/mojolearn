@@ -8,6 +8,8 @@ one known to lie above low, else one known to lie between.
   censored_block[DIST]  a block of the search's objective, in the place of x_prep/stats_ktests.mojo `_nll_block` and with its
                         record: a known value gives log f(z) - log(scale), one below log F(z), one above log S(z), one between
                         the logarithm of F(z1) - F(z0), taken from the tails that are small
+  tail_logs_block[DIST] (lane w961a) the logarithms of both tails of each value of many samples, by the reads a censored value's
+                        term is made of: goodness_of_fit's statistics (a stage kind of its own, SX_LOGS + DIST)
   place_block           the sample a search starts from, as SciPy's `_uncensor`: a bound for a value beyond it, the middle of
                         an interval; and how many rows are censored
 
@@ -23,13 +25,13 @@ from core.contin_laws import (
     law_has_site, law_has_word, law_shape_of_word, law_site_ask, law_site_is_far, law_word,
 )
 from core.d64_words import (
-    D64, D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dadd, ddiv, deq, dfrom_f32, dfrom_int, dgt, disnan, dlog, dlt, dmul,
+    D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_ZERO, dadd, ddiv, deq, dfrom_f32, dfrom_int, dgt, disnan, dlog, dlt, dmul,
     dneg, dsub, dto_f32,
 )
 from core.special_d64 import sd_log1p
 from core.special_tails_eval import (
     _dist_ok, _std_cdf, _std_log_tail, _std_logpdf, _std_sf, dist_fourth, dist_loc, law_row, ST_MORE,
-    _std_far_done, _std_far_least, _std_tail_ask, ST_NORM,
+    _std_far_done, _FAR_LEAST, _std_tail_ask, ST_NORM,
 )
 from core.tails_d64 import D_BETA_FAR, D_BETA_FRONT, D_BETA_VALUE, d_log_ndtr
 from x_prep.common import FP, IP, ld, p, st
@@ -41,8 +43,9 @@ comptime CENSORED_REC = 5
 
 
 @always_inline
-def _beside_term[DIST: Int](low: D64, high: D64, z0: D64, z1: D64, s1: D64, s2: D64, s3: D64, s4: D64) -> D64:
+def _beside_term[DIST: Int, SINGLE: Bool = False](low: D64, high: D64, z0: D64, z1: D64, s1: D64, s2: D64, s3: D64, s4: D64) -> D64:
     """The term of a row (low, high) whose value is not known, z0 and z1 its ends standardized: below z1, above z0, or between.
+    SINGLE (compile time): never between, `tail_logs_block`'s rows, and the interval's reads are not compiled.
     In an Apple kernel, where the Mojo compiler's Metal path inlines every call (core/contin_d64.mojo's module note, ONE SITE), the
     further laws' two logarithms are one site with the side a word, and the interval's up to three tails turns at one site: the
     same calls on the same operands in the same order. Where a law's logarithm is read from its tail (`law_log_is_of_tail`) that
@@ -51,7 +54,7 @@ def _beside_term[DIST: Int](low: D64, high: D64, z0: D64, z1: D64, s1: D64, s2: 
     comptime if is_apple_gpu() and DIST >= ST_MORE:
         comptime ROW = law_row(DIST)
         var below = deq(low, D64_NEG_INF)
-        var single = below or deq(high, D64_INF)
+        var single = SINGLE or below or deq(high, D64_INF)
         var at = z1 if below else z0
         var upper = single and not below
         var other = False
@@ -164,8 +167,8 @@ def _law_is_far[DIST: Int](v: D64, other: Bool, x: D64) -> Bool:
 
 
 @always_inline
-def _one_site_term[DIST: Int](low: D64, high: D64, z0: D64, z1: D64, s1: D64, s2: D64, s3: D64, shape: D64,
-                              log_scale: D64, word: D64) -> D64:
+def _one_site_term[DIST: Int, SINGLE: Bool = False](low: D64, high: D64, z0: D64, z1: D64, s1: D64, s2: D64, s3: D64, shape: D64,
+                                                    log_scale: D64, word: D64) -> D64:
     """A row's term under a law of `_asked_at_one_site` IN AN APPLE KERNEL (lane w953 round 3, audit w953b): every read of the law
     is a turn at ONE site of `_law_ask`, because the Mojo compiler's Metal path inlines every call and the incomplete beta is
     some 600,000 instructions a site (the censored kernels of t, f and beta held it fourteen times and were 14 to 15
@@ -174,13 +177,15 @@ def _one_site_term[DIST: Int](low: D64, high: D64, z0: D64, z1: D64, s1: D64, s2
       a known value        the log density at z0, less log(scale);
       below z1 / above z0  the tail asked for; above a half, the other one; below 1e-300, that tail's far logarithm
                            (`_std_log_tail`'s rule; the normal's is `d_log_ndtr` at once; `law_beta_is_far`);
-      between              F(z0), and then F(z1) up to one half, S(z0) and S(z1) above it."""
-    var known = deq(low, high)
-    comptime if not _density_at_the_site(DIST):
+      between              F(z0), and then F(z1) up to one half, S(z0) and S(z1) above it.
+    SINGLE (compile time): a tail's logarithm alone, below z1 or above z0 (`tail_logs_block`'s rows): neither a known value's
+    density nor an interval's reads are compiled."""
+    var known = not SINGLE and deq(low, high)
+    comptime if not SINGLE and not _density_at_the_site(DIST):
         if known:
             return dsub(law_logpdf_at[law_row(DIST)](z0, s1, s2, s3, shape), log_scale)
     var below = not known and deq(low, D64_NEG_INF)
-    var single = not known and (below or deq(high, D64_INF))
+    var single = not known and (SINGLE or below or deq(high, D64_INF))
     var at = z1 if below else z0
     var upper = single and not below
     comptime if DIST == ST_NORM:
@@ -216,7 +221,7 @@ def _one_site_term[DIST: Int](low: D64, high: D64, z0: D64, z1: D64, s1: D64, s2
                     continue
                 var far: Bool
                 comptime if DIST < ST_MORE:
-                    far = dlt(v, _std_far_least[DIST]())
+                    far = dlt(v, _FAR_LEAST)
                 else:
                     far = _law_is_far[DIST](v, other, at)
                 if far:
@@ -312,6 +317,66 @@ def censored_block[DIST: Int](t: Int, f: FP, q: IP):
     _put_d(f, rec + 4, dfrom_int(above))
     _put_d(f, rec + 6, outside)
     _put_d(f, rec + 8, D64_ZERO)
+
+
+@always_inline
+def _tail_log[DIST: Int](z: D64, upper: Bool, s1: D64, s2: D64, s3: D64, s4: D64, word: D64) -> D64:
+    """log F(z), or for `upper` log S(z), of the standardized law. An Apple kernel reads it as the censored likelihood reads a row
+    with one open end, the side a run-time word at one site of the law (of the row's two ends only which one is open is read: the
+    other stands as 0); every other column makes the call of the side that the public logcdf and logsf make."""
+    comptime if is_apple_gpu():
+        var low = D64_ZERO if upper else D64_NEG_INF
+        var high = D64_INF if upper else D64_ZERO
+        comptime if _asked_at_one_site(DIST):
+            return _one_site_term[DIST, True](low, high, z, z, s1, s2, s3, D64_ZERO, D64_ZERO, word)
+        else:
+            return _beside_term[DIST, True](low, high, z, z, s1, s2, s3, s4)
+    else:
+        if upper:
+            return _std_log_tail[DIST, False](z, s1, s2, s3, s4)
+        return _std_log_tail[DIST, True](z, s1, s2, s3, s4)
+
+
+@always_inline
+def tail_logs_block[DIST: Int](t: Int, f: FP, q: IP):
+    """q = [X, n, PAR, nb, ROW, LOGS]; t = line nb + b (lane w961a, goodness_of_fit: x_prep/stats_goodness_entry.mojo). Over block b of
+    a line's n float64 values at X the logarithms of the law's lower and upper tail at each, two float64 words a value at LOGS,
+    under the line's parameter row (`censored_block`'s words): the rows stand ROW float32 words apart from PAR on, 0 for one row
+    of all lines. NaN for a parameter outside its domain. The two tails of a value are two turns of the one loop, so an Apple
+    kernel holds the law's logarithm once (`_tail_log`)."""
+    var n = p(q, 1)
+    var nb = p(q, 3)
+    var line = t // nb
+    var b = t - line * nb
+    var par = p(q, 2) + line * p(q, 4)
+    var s1 = _get_d(f, par)
+    var s2 = _get_d(f, par + 2)
+    var loc = _get_d(f, par + 4)
+    var scale = _get_d(f, par + 6)
+    var s3 = _get_d(f, par + 8)
+    var s4 = D64_ZERO
+    comptime if dist_fourth(DIST):
+        s4 = _get_d(f, par + 10)
+    var inside = dgt(scale, D64_ZERO) and _dist_ok[DIST](s1, s2, s3, s4)
+    var word = D64_ZERO  # (an Apple kernel: `censored_block`'s word of the shapes, once a block)
+    if inside:
+        comptime if DIST >= ST_MORE:
+            comptime if is_apple_gpu() and law_has_word(law_row(DIST)):
+                word = law_word[law_row(DIST)](s1, s2)
+            elif is_apple_gpu() and law_row(DIST) == CONT_NCT:
+                word = nct_norms(s1, s2)[1]
+            loc = dist_loc[DIST](loc, scale, s1, s2, s3)
+    var at = p(q, 0) + 2 * n * line
+    var logs = p(q, 5) + 4 * n * line
+    var z = D64_ZERO
+    for k in range(2 * b * CENSORED_BLOCK, 2 * min(n, (b + 1) * CENSORED_BLOCK)):  # one block's values, each its two tails
+        var upper = (k & 1) == 1
+        if not upper:
+            z = ddiv(dsub(_get_d(f, at + k), loc), scale)  # (value k / 2, two float32 words)
+        var v = D64_NAN
+        if inside:
+            v = _tail_log[DIST](z, upper, s1, s2, s3, s4, word)
+        _put_d(f, logs + 2 * k, v)
 
 
 @always_inline

@@ -2513,6 +2513,10 @@ def _nested_reading(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, fina
             # text (a vocabulary's path) or a list of texts (an (encoder.json, vocab.bpe) pair): the function's text
             # lending carries it (core/function_call.mojo); nothing packed here
             return False
+        if value.kind == SCHEMA_VALUE_BYTES:
+            # lane w965: a byte string reaches this reading only at a param that takes bytes (`_kind_phase` refuses it
+            # everywhere else): lent as a text is (import_model's source: a model file's bytes); nothing packed here
+            return False
         if (value.kind == SCHEMA_VALUE_ESTIMATOR_LIST and len(p.kind_texts) > SCHEMA_VALUE_ESTIMATOR_LIST
                 and p.kind_texts[SCHEMA_VALUE_ESTIMATOR_LIST].byte_length() == 0 and p.pack == SCHEMA_PACK_WORD_BITS):
             # misc-a2 W-META-LIST (lane integ2): an estimator param whose ESTIMATOR_LIST kind text is "" also takes a

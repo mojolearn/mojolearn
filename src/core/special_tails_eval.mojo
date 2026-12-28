@@ -434,25 +434,15 @@ def _std_logpdf[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO, s4: D64
         return d_gamma_logpdf(s1, z)
 
 
-#: a tail below this is read from its own logarithm (`_far_log_tail`)
+#: a tail below this is read from its own logarithm (`_far_log_tail`). ONE WORD FOR EVERY LAW (lane w961: Student's was
+#: 5e-301, because the far logarithm's continued fraction lost 1e-4 of itself at 1e15 degrees of freedom and the tail's own
+#: word did not; core/tails_d64.mojo `_d_beta_fraction` holds its digits at every shape now, and the word of its own and the
+#: function that chose it are deleted. BITS CHANGE: stats.t's logcdf / logsf where the tail is in [5e-301, 1e-300).)
 comptime _FAR_LEAST = bitcast[DType.uint64](Float64(1.0e-300))
-#: Student's: its one-sided tail is half the incomplete beta, which is a word with all its digits down to 1e-300, and at many degrees
-#: of freedom one with more digits than the far logarithm's continued fraction has (that fraction's first denominator is t^2 / df
-#: formed as 1 less a number next to 1: 1e-4 of it is lost at df = 1e15; `_d_bgrat` forms the word). (Audit w953b)
-comptime _FAR_LEAST_T = bitcast[DType.uint64](Float64(5.0e-301))
-
-
-@always_inline
-def _std_far_least[DIST: Int]() -> D64:
-    """The tail below which a standard law's logarithm is its far logarithm (a compile-time word)."""
-    comptime if DIST == ST_T:
-        return _FAR_LEAST_T
-    else:
-        return _FAR_LEAST
 
 
 def _far_log_tail[DIST: Int, UPPER: Bool](z: D64, s1: D64, s2: D64) -> D64:
-    """The logarithm of the lower or UPPER tail of t, chi2, f, beta or gamma at z where the tail is below `_std_far_least` (lane w834:
+    """The logarithm of the lower or UPPER tail of t, chi2, f, beta or gamma at z where the tail is below `_FAR_LEAST` (lane w834:
     -inf from 1e-324 on before); -inf at and past the support's end."""
     # (lane w953 round 3: the statements stand in `_std_tail_ask`, the laws' one arm. For t, f and beta the far logarithm is
     # `d_log_beta_far`, with no incomplete beta formed first: `d_log_beta_lower`'s last branch, which that function took wherever
@@ -507,7 +497,7 @@ def _std_log_tail[DIST: Int, LOWER: Bool](z: D64, s1: D64, s2: D64, s3: D64 = D6
                     other = True
                     upper = not upper
                     continue
-                if not dlt(v, _std_far_least[DIST]()):
+                if not dlt(v, _FAR_LEAST):
                     break
                 ask = D_BETA_FAR
             if ask == D_BETA_FAR:
@@ -524,7 +514,7 @@ def _std_log_tail[DIST: Int, LOWER: Bool](z: D64, s1: D64, s2: D64, s3: D64 = D6
 def _std_log_of_tail[DIST: Int](v: D64, other: Bool, z: D64, s1: D64, s2: D64, upper: Bool) -> D64:
     """`_std_log_tail`'s answer from v, the tail of side `upper` at z: its own logarithm, or for `other` (v is the complement
     of the tail asked for) log1p of minus it; below 1e-300 through the far logarithm of v's side."""
-    if dlt(v, _std_far_least[DIST]()):
+    if dlt(v, _FAR_LEAST):
         return _std_far_done(_std_tail_ask[DIST](z, s1, s2, upper, D_BETA_FAR), other)
     return sd_log1p(dneg(v)) if other else dlog(v)
 

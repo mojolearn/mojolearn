@@ -13,4 +13,4 @@ index f593e1f19a..cca52d548f 100644
 +    return count
  
  
- def onnx_tensor_reals(buf: List[UInt8], t: RawTensor, what: String, mut dst: List[Float64]) raises:
+ def onnx_tensor_reals(buf: Span[UInt8, _], t: RawTensor, what: String, mut dst: List[Float64]) raises:

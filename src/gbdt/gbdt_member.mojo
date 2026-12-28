@@ -991,7 +991,7 @@ def _fold_pairs(call: _CallPtr, fold: MemberFoldX, base_rows: Int, mut keep: Lis
         for r in range(lo, min(rows, lo + _FOLD_KEY_CHUNK)):  # native data loop (one task's fold rows)
             pos[Int(index[r])] = Int64(r)
 
-    host_parallelize(place, row_tasks)
+    host_parallelize(place, row_tasks, 4 * rows)
     var repeats = List[UInt8](length=row_tasks, fill=UInt8(0))
     var rep_p = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(repeats.unsafe_ptr()))
 
@@ -1002,7 +1002,7 @@ def _fold_pairs(call: _CallPtr, fold: MemberFoldX, base_rows: Int, mut keep: Lis
                 rep_p[unit] = UInt8(1)
                 return
 
-    host_parallelize(verify, row_tasks)
+    host_parallelize(verify, row_tasks, 4 * rows)
     for t in range(row_tasks):  # small-loop(tasks): one flag per host task
         if repeats[t] != UInt8(0):
             raise Error("ValueError: a Gbdt member reads pairs only over a fold without repeated rows")
@@ -1035,7 +1035,7 @@ def _fold_pairs(call: _CallPtr, fold: MemberFoldX, base_rows: Int, mut keep: Lis
                 kept += 1
         cnt[unit + 1] = kept
 
-    host_parallelize(count, pair_tasks)
+    host_parallelize(count, pair_tasks, 16 * m)  # a pair: two ends read, tested and looked up
     for t in range(pair_tasks):  # small-loop(tasks): the first task that noted a bad pair (index order)
         if firsts[t] >= 0:
             _pair_refuse(data, wide, firsts[t], base_rows)
@@ -1062,7 +1062,7 @@ def _fold_pairs(call: _CallPtr, fold: MemberFoldX, base_rows: Int, mut keep: Lis
                     out_w[at] = ws[i]
                 at += 1
 
-    host_parallelize(write, pair_tasks)
+    host_parallelize(write, pair_tasks, 16 * m)
     _ = len(position)  # read by every task above
     _ = len(counts)
     _ = len(firsts)

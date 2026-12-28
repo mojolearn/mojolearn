@@ -26,11 +26,12 @@ THE SCENARIOS AND THEIR CEILINGS (by the lane's reading of the key code; the run
   family      one family number added (a leaf, core/member_family_<name>.mojo, and the count): no library unit; at most
               the front and evidence through the schema hash. Before: all 28 units (core/member_families.mojo).
   family_unit the same family given to a unit in tools/ops/capi_units.json: the generated family map
-              (core/split_unit_map_families.mojo) is still in 20 libraries (the constant-family seam calls; named as
-              the next task with its cost) and the index unit's owners' byte.
+              (core/split_unit_map_families.mojo) is in the 12 libraries that hold the resolver and in the front, beside
+              the index unit's owners' byte. Before 2026-12-27: 24 and the front (the callers that ask for a fixed set
+              of families held the whole map).
   notice      one notice code added (a leaf, core/member_notice_code_<name>.mojo) and named by the renderer
-              (core/member_notice_text.mojo, 7 libraries since lane w755, and the front). Before: the 15 libraries of
-              core/member_notices.mojo and the renderer's.
+              (core/member_notice_text.mojo, 4 libraries and the front since 2026-12-27; 7 and the front before).
+              Before lane w622: the 15 libraries of core/member_notices.mojo and the renderer's.
 
 PARALLEL PLAN: the scenarios are independent: each makes its own scratch copy, and the clean copy's keys are computed
 once; the key computations run in a process pool (one task per copy, each walking its closures over the allocation's
@@ -59,18 +60,19 @@ import verify_untangle_demo as VUD  # noqa: E402  (copy_tree, drop_tree, keys_of
 #: the generators an edit is followed by (tools/ops/merge_checks.sh's order; verify_untangle_demo's)
 GENERATORS = VUD.GENERATORS
 
-#: the libraries holding core/split_unit_map_families.mojo on 2026-12-23 (reach-25 core_files.tsv): what a family
-#: given to a unit still rebuilds until the constant-family seam calls stop importing it; statfn and statfit (lane w822,
-#: cut out of metricsfn) hold it through core/seam_split.mojo, survival (lane w860, cut out of stats) through the scorecard
-#: functions' read of a fitted member (survival/scorecard_fn_entry.mojo, core/member_schema_run.mojo)
+#: the libraries holding the whole map core/split_unit_map_families.mojo: those that hold the resolver
+#: (core/member_route_resolve.mojo, which routes any family), beside the front. The twelve that held it only for the
+#: admission's or the splitters' questions (cluster, kernel, linear, nnlayer, nnmodels, nnscvi, prepsel, prob, series,
+#: statfit, statfn, survival) import a map of the families those ask (tools/ops/capi_split.py SPLIT_FAMILY_LEAVES,
+#: 2026-12-27), which a new family does not move. Read from the round tables r36 and r37 (unit_files.tsv)
 FAMILY_MAP_LIBRARIES = frozenset((
-    "statfn", "statfit", "survival",
-    "cluster", "decomposition", "evidence", "kernel", "linear", "lmcausal", "lmtok", "meta", "metricsfn", "nnlayer",
-    "nnmodels", "nnrt", "nnscvi", "prep", "prepsel", "prob", "recipe", "series", "stats", "trees"))
+    "decomposition", "evidence", "formats", "lmcausal", "lmtok", "meta", "metricsfn", "nnrt", "prep", "recipe",
+    "stats", "trees"))
 #: the renderer's libraries (core/member_notice_text.mojo; lane w755, by reading: core/member_state_ops.mojo renders for
-#: evidence, formats, lmcausal, metricsfn, nnrt and recipe, model_selection/meta_admit_search.mojo for meta. trees,
-#: decomposition and stats wanted a category or a text only and read core/member_notice_category.mojo)
-NOTICE_TEXT_LIBRARIES = frozenset(("evidence", "formats", "lmcausal", "meta", "metricsfn", "nnrt", "recipe"))
+#: evidence, metricsfn and recipe, model_selection/meta_admit_search.mojo for meta. trees, decomposition and stats
+#: wanted a category or a text only and read core/member_notice_category.mojo; formats, lmcausal and nnrt mint their
+#: state outputs through core/member_state_mint.mojo since 2026-12-27, which renders nothing)
+NOTICE_TEXT_LIBRARIES = frozenset(("evidence", "meta", "metricsfn", "recipe"))
 
 #: THE CEILINGS: the libraries whose build key a scenario may move (tools/tests/test_untangle_demo.py pins them)
 CEILINGS = {

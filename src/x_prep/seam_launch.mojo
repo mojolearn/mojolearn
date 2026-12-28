@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE DEVICE RUNNER'S STAGE DISPATCH (out of x_prep/device.mojo unchanged, lane w956, 2026-12-27; the device twin of
-x_prep/host/seam_stages.mojo): which stage kernel (x_prep/launch.mojo names the four files that hold them) an op word's generic
+x_prep/host/seam_stages.mojo): which stage kernel (x_prep/launch.mojo names the files that hold them) an op word's generic
 launch enqueues.
 
 THE STAGE DISPATCH (lanes stats-kit-2 and perf-leftovers-1, 2026-11-29). Before, the generic launch at the end of a stage was a
@@ -30,15 +30,17 @@ from x_prep.common import FP, IP
 from x_prep.fam2 import is_f2_op
 from x_prep.func_special import se_served
 from x_prep.launch import _launch_kind
+from x_prep.launch_censored import censored_kernel
 from x_prep.launch_fits import fits_kernel
+from x_prep.launch_functions import functions_kernel
 from x_prep.launch_laws import _launch_form, laws_kernel
 from x_prep.launch_sums import sums_kernel
 from x_prep.markers import is_sc_op
 from x_prep.py2mojo import is_p2m_op
 from x_prep.sc_prep import is_sp_op
 from x_prep.stage_split import (
-    STAGE_CENSORED, STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_SUMMARIES, STAGE_SUMMARY_COUNT,
-    STAGE_WORDS, STAGE_EMPTY, STAGE_EMPTY_COUNT, STAGE_UTILITIES, STAGE_UTILITY_COUNT, check_stage_kinds, stage_first_kind,
+    STAGE_CENSORED, STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_LOGS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_SUMMARIES,
+    STAGE_SUMMARY_COUNT, STAGE_WORDS, STAGE_EMPTY, STAGE_EMPTY_COUNT, STAGE_UTILITIES, STAGE_UTILITY_COUNT, check_stage_kinds, stage_first_kind,
     stage_kinds_in, stage_middle,
 )
 from x_prep.stats_tests import is_st_op
@@ -81,7 +83,7 @@ def _stage_kind_valid(k: Int) -> Bool:
 
 
 def _launch_distribution[ROWS: Int](op: Int, hq: IP, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
-    """A kind of many words (x_prep/stage_split.mojo; ROWS: STAGE_ROWS or STAGE_CENSORED): the kernel of op's distribution, one
+    """A kind of many words (x_prep/stage_split.mojo; ROWS: STAGE_ROWS, STAGE_CENSORED or STAGE_LOGS): the kernel of op's distribution, one
     compare a distribution, paid by this kind's stages alone. hq: the stage's words on the host (q is their copy on the device);
     a continuous law's block reads its formula there, once (`_launch_form`, lane w952)."""
     comptime for d in range(STAGE_ROW_COUNT):
@@ -90,7 +92,7 @@ def _launch_distribution[ROWS: Int](op: Int, hq: IP, ctx: DeviceContext, f: FP, 
                 comptime if ROWS == STAGE_ROWS:
                     _launch_form[d](Int(hq[6]), ctx, f, q, total)
                 else:
-                    ctx.enqueue_function[laws_kernel[ROWS + d]](
+                    ctx.enqueue_function[censored_kernel[ROWS + d]](
                         f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
                     )
                 return
@@ -113,7 +115,7 @@ def _launch_function(op: Int, ctx: DeviceContext, f: FP, q: IP, total: Int) rais
     comptime for c in range(STAGE_FUNCTION_COUNT):
         comptime if se_served(c):
             if op == STAGE_FUNCTIONS + c:
-                ctx.enqueue_function[laws_kernel[STAGE_FUNCTIONS + c]](
+                ctx.enqueue_function[functions_kernel[STAGE_FUNCTIONS + c]](
                     f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
                 )
                 return
@@ -163,7 +165,7 @@ def _launch_split[LO: Int, HI: Int](op: Int, hq: IP, ctx: DeviceContext, f: FP, 
     comptime KINDS = stage_kinds_in[LO, HI]()
     comptime if KINDS <= 1:
         comptime K = stage_first_kind[LO, HI]()
-        comptime if K == STAGE_ROWS or K == STAGE_CENSORED:
+        comptime if K == STAGE_ROWS or K == STAGE_CENSORED or K == STAGE_LOGS:
             _launch_distribution[K](op, hq, ctx, f, q, total)
         elif K == STAGE_FUNCTIONS:
             _launch_function(op, ctx, f, q, total)

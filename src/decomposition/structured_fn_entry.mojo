@@ -214,7 +214,7 @@ def _wide(x: SfArray) raises -> List[Float64]:
         else:
             _widen(_I64P(unsafe_from_address=src), dst, lo, hi)
 
-    host_parallelize(part, tasks)
+    host_parallelize(part, tasks, 2 * n)
     return out^
 
 

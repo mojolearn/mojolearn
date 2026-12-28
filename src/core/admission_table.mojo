@@ -1270,7 +1270,7 @@ def table_select(text: MemberMatrix, info: MemberMatrix, columns: List[Int32]) -
     def copy_column(q: Int) {imm src, imm dst, imm from_row, imm n}:
         unsafe_memcpy(dest=dst + q * n, src=src + from_row[q] * n, count=n)
 
-    host_parallelize(copy_column, chosen.keyed)
+    host_parallelize(copy_column, chosen.keyed, chosen.keyed * n)  # one word moved a key
     return chosen^
 
 

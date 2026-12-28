@@ -1,0 +1,10 @@
+diff --git a/training/byte_lm_member.mojo b/training/byte_lm_member.mojo
+--- a/training/byte_lm_member.mojo
++++ b/training/byte_lm_member.mojo
+@@ -871,5 +871,5 @@
+     var profile = _host_profile(shape)
+     var cell = LmInferenceCell(shape^, parameters^, threaded, threads, profile^, byte_lm_route_entries(call[].route))
+     cell.awaiting = awaiting
+-    cell.element = Int(w[5])
++    cell.element = MX_E4M3  # SABOTAGE w965-packed-element-ignored: every packed tensor is read as E4M3
+     return _inference_state(cell^)

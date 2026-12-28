@@ -1,0 +1,8 @@
+diff --git a/x_prep/stats_goodness_entry.mojo b/x_prep/stats_goodness_entry.mojo
+--- a/x_prep/stats_goodness_entry.mojo
++++ b/x_prep/stats_goodness_entry.mojo
+@@ -605,3 +605,3 @@
+     for j in range(6):  # small-loop(a parameter row's words)
+-        par.append(dw(row[j]))
++        par.append(dw(2.0 * row[j] if j == 3 else row[j]))  # SABOTAGE w961-goodness-known-scale: the law's scale read twice as large, both columns
+     var prog = EncProgram(xprep_r3("work"))

@@ -2,15 +2,18 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PREP PROGRAMS' STAGE KERNELS, FIRST RANGE, a STACK UNIT of the split C library (lane w956, 2026-12-27; core/split_unit.mojo):
 x_prep/launch_base.mojo's launches, the op words below DEVICE_LAUNCH_CUT_ROWS (core/device_launch_ranges.mojo): the base
-family, the preprocessing, second-family, marker and count-data kinds, and the statistics' tests and measures. The prep unit's device runner calls each by its address, which this unit stores into the runner's table once per process
+family, the preprocessing, second-family, marker and count-data kinds, and the statistics' tests and measures. The prep unit's
+device runner calls each by its address, which this unit stores into the runner's table once per process
 (x_prep/seam_launch.mojo). It serves no member family and no function table. Exports `mjunit_launchbase_v1` only.
 
-THE NINE UNITS launchbase, launchrows, launchrowsmore, launchlaws, launchlawsmore, launchlawslast, launchfits, launchsums and
-launchcensored hold every stage kernel of the generic launch, which unit prep held: on the 16 GiB laptop that builds the Apple
-library its compile passed 16 GiB before the first kernel reached Apple's tools (x_prep/launch.mojo WHAT IT COSTS TO COMPILE).
-This root is the form of all nine. Each imports the one file of its families' kernels: launchbase x_prep/launch_base.mojo,
-launchfits x_prep/launch_fits.mojo, launchsums x_prep/launch_sums.mojo, and the six that read a law x_prep/launch_laws.mojo with
-their range as a parameter, so an edit of a law's file rebuilds those six and not these three.
+THE TEN UNITS launchbase, launchrows, launchrowsmore, launchlaws, launchlawsmore, launchlawslast, launchfunctions, launchfits,
+launchsums and launchcensored (and since lane w961a an eleventh, launchlogs) hold every stage kernel of the generic launch, which unit prep held: on the 16 GiB laptop that
+builds the Apple library its compile passed 16 GiB before the first kernel reached Apple's tools (x_prep/launch.mojo WHAT IT
+COSTS TO COMPILE). This root is the form of all ten. Each imports the one file of its families' kernels: launchbase
+x_prep/launch_base.mojo, launchfits x_prep/launch_fits.mojo, launchsums x_prep/launch_sums.mojo, launchfunctions
+x_prep/launch_functions.mojo, launchcensored and launchlogs x_prep/launch_censored.mojo with a range each, and the five of the laws' rows x_prep/launch_laws.mojo
+with their range as a parameter (launchlawslast x_prep/launch_ks_tail.mojo too). An edit of a statistic's file rebuilds the
+units of its own file; an edit of the laws' one table rebuilds the five, launchcensored, launchlogs and what else reads it.
 ON A CPU COLUMN each holds nothing and is never asked: a prep program's stages run there through the units stagebase .. stagelast (x_prep/host/seam_stages.mojo)."""
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError

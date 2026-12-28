@@ -23,6 +23,10 @@ from signal.dpss import (
 
 #: words per host task of the word-parallel stages
 comptime DPSS_CHUNK = 256
+# THE STAGES' WORK (the third argument of each split, core/host_predict_threads.mojo's unit: one scalar operation).
+# Counted from the units' bodies: on the host a D64 word's operation is the binary64 unit's (core/d64_words.mojo; the
+# integer arithmetic is an Apple kernel's), so a cell's operations are counted one each, a division eight, a sine or a
+# cosine 32. The tasks are fixed chunks or tapers whatever the count says, so it moves no word.
 
 
 @always_inline
@@ -53,14 +57,14 @@ def dpss_host(length: Int, nw: D64, kmax: Int, norm: Int, sym: Bool, want_ratios
         for t in range(c * DPSS_CHUNK, min((c + 1) * DPSS_CHUNK, m)):  # the task's points
             dpss_de_unit(t, m, cosw, dp, ep)
 
-    host_parallelize(de_task, _tasks(m), 64 * m)
+    host_parallelize(de_task, _tasks(m), 16 * m)
     var lam = List[UInt64](length=kmax, fill=0)
     var lp = DW(unsafe_from_address=Int(lam.unsafe_ptr()))
 
     def eig_task(k: Int) {imm lp, imm m, imm dp, imm ep}:
         lp[k] = dpss_eig_unit(k, m, dp, ep)
 
-    host_parallelize(eig_task, kmax, 512 * kmax * m)
+    host_parallelize(eig_task, kmax, 768 * kmax * m)  # about 60 halvings, each a Sturm pass of 13 a point
     var tap = List[UInt64](length=kmax * m, fill=0)
     var tp = DW(unsafe_from_address=Int(tap.unsafe_ptr()))
     var ws = List[UInt64](length=kmax * m * DPSS_WS_PER_POINT, fill=0)
@@ -69,7 +73,7 @@ def dpss_host(length: Int, nw: D64, kmax: Int, norm: Int, sym: Bool, want_ratios
     def vec_task(k: Int) {imm lp, imm m, imm dp, imm ep, imm tp, imm wp}:
         dpss_vec_unit(k, m, dp, ep, lp[k], wp + k * m * DPSS_WS_PER_POINT, tp)
 
-    host_parallelize(vec_task, kmax, 256 * kmax * m)
+    host_parallelize(vec_task, kmax, 128 * kmax * m)  # one elimination, three solves with their norms, the sign
     if want_ratios:
         var lags = List[UInt64](length=kmax * m, fill=0)
         var gp = DW(unsafe_from_address=Int(lags.unsafe_ptr()))
@@ -80,12 +84,12 @@ def dpss_host(length: Int, nw: D64, kmax: Int, norm: Int, sym: Bool, want_ratios
                 var k = e // m
                 gp[e] = dpss_lag_unit(k, e - k * m, m, tp)
 
-        host_parallelize(lag_task, _tasks(total), 16 * total * m)
+        host_parallelize(lag_task, _tasks(total), total * m)  # m / 2 terms a lag on average, two operations each
 
         def ratio_task(k: Int) {imm gp, imm ratios, imm m, imm nw}:
             ratios[k] = dpss_ratio_unit(k, m, nw, gp)
 
-        host_parallelize(ratio_task, kmax, 32 * kmax * m)
+        host_parallelize(ratio_task, kmax, 48 * kmax * m)
         _ = len(lags)
     var gmax = D64_ONE
     var corr = D64_ONE
@@ -99,7 +103,7 @@ def dpss_host(length: Int, nw: D64, kmax: Int, norm: Int, sym: Bool, want_ratios
             def term_task(k: Int) {imm sp, imm tp, imm m, imm gmax}:
                 sp[k] = dpss_subsample_term(k, m, tp, gmax)
 
-            host_parallelize(term_task, nterm, 128 * nterm)
+            host_parallelize(term_task, nterm, 64 * nterm * m)  # a term is a sum over the taper's m points
         corr = dpss_correction(norm, m, nw, sp)
         _ = len(terms)
     var words = kmax * length
@@ -108,7 +112,7 @@ def dpss_host(length: Int, nw: D64, kmax: Int, norm: Int, sym: Bool, want_ratios
         for e in range(c * DPSS_CHUNK, min((c + 1) * DPSS_CHUNK, words)):  # the task's output words
             dst[e] = dpss_out_unit(e, length, m, tp, norm, gmax, corr)
 
-    host_parallelize(out_task, _tasks(words), 32 * words)
+    host_parallelize(out_task, _tasks(words), 16 * words)
     _ = len(lam)  # read by the tasks above
     _ = len(tap)
     _ = len(ws)

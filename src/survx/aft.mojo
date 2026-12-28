@@ -162,7 +162,7 @@ struct AftSteps(Movable):
         var ww = wp(Int(self.wt))
         var bw = ns + at_b
         var rw = wp(Int(self.rows.unsafe_ptr()))
-        var units = tasks_for(n, n * width)
+        var units = tasks_for(n, n * (4 * width + 96))  # a row: the scale's exponential and the family's two or three
         var chunk = host_predict_chunk(n, units)
 
         def rows(unit: Int) {imm chunk, imm n, imm kind, imm zw, imm p, imm yw, imm dw, imm ww, imm bw, imm big_p,
@@ -218,7 +218,7 @@ def aft_standardize(x: F64P, n: Int, p: Int, mean: List[Float64], std: List[Floa
     var xw = wp(Int(x))
     var mw = wp(Int(mean.unsafe_ptr()))
     var sw = wp(Int(std.unsafe_ptr()))
-    var units = tasks_for(n, n * p)
+    var units = tasks_for(n, n * p * 8)  # a division a cell
     var chunk = host_predict_chunk(n, units)
 
     def body(unit: Int) {imm chunk, imm n, imm p, imm xw, imm mw, imm sw, imm zw}:
@@ -234,7 +234,7 @@ def aft_log_times(t: F64P, n: Int) -> List[Float64]:
     var y = List[Float64](length=max(n, 1), fill=0.0)
     var yw = wp(Int(y.unsafe_ptr()))
     var tw = wp(Int(t))
-    var units = tasks_for(n, n)
+    var units = tasks_for(n, 32 * n)  # a logarithm a row
     var chunk = host_predict_chunk(n, units)
 
     def body(unit: Int) {imm chunk, imm n, imm tw, imm yw}:

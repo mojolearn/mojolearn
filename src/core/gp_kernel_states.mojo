@@ -7,7 +7,7 @@ reaches."""
 from core.gp_kernel_params import GP_NOT_A_KERNEL, gp_spec_params
 from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE
 from core.member_families import MEMBER_FAMILY_GP
-from core.member_host_door import member_host_new_words
+from core.member_host_make import member_host_new_words
 from core.member_param_tree import tree_nested_of
 from core.member_schema_cache import schema_kind_ref
 from core.member_schema_state import MemberSchemaRecord

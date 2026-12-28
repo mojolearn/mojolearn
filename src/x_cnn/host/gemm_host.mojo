@@ -103,10 +103,26 @@ def _suspect(raw: GV) -> GU:
     return (bitcast[DType.uint32](raw) & GU(0x7FFFFFFF)) - GU(1)
 
 
-def gemm_tasks(rows: Int, work: Int) -> Int:
-    """The host's task count for `rows` independent units of `work`
-    multiply-adds together (the one grain rule)."""
-    return host_predict_task_count_work(rows, work)
+def gemm_work(m: Int, n: Int, k: Int) -> Int:
+    """The product's work in the grain rule's unit, one scalar element
+    operation of about 1 ns (core/host_predict_threads.mojo
+    HOST_MIN_TASK_WORK).
+
+    An output row meets each of its k inner steps once, and at a step the n
+    cells advance together (`_leaf_row`): `n // GW` vector steps and `n % GW`
+    scalar ones. A VECTOR STEP is one unit, whatever GW is: a load, a fused
+    multiply-add and the subnormal tracker's three integer operations on one
+    register, five instructions over independent chains, so at two or more a
+    cycle about 1 ns. A SCALAR STEP of the tail is two: its chain waits for
+    the previous step's multiply-add and flush, one after the other. The
+    fold's additions are one a leaf (128 or more steps) and are not counted.
+    The rule counted a multiply-add as a unit here, GW times too many: a
+    product split from about 1 / GW ms of work where the rule asks 1 ms.
+
+    By reasoning, not measured (our CPU is not timed). What a measurement
+    would have to show to move it: a product of `gemm_work` 2^20 taking, on
+    one thread, less than half or more than twice the 1 ms the rule assumes."""
+    return m * k * (n // GW + 2 * (n % GW))
 
 # ------------------------------------------------------------------ operands
 
@@ -478,23 +494,24 @@ def gemm_host_into(
     comptime if NEURAL_PROFILE_CHANGED:
         var part = neural_partition[NEURAL_LEAF](k)
         var strides = neural_strides(op, m, n, k)
-        var tasks = tasks_override if tasks_override > 0 else gemm_tasks(m, m * n * k)
+        # a cell's chain is walked term by term: two operations a term
+        var tasks = tasks_override if tasks_override > 0 else host_predict_task_count_work(m, 2 * m * n * k)
         def selected_rows(task: Int) {imm a, imm b, imm c, imm m, imm n, imm k, imm part, imm strides, imm tasks}:
             for row in range(task * m // tasks, (task + 1) * m // tasks):
                 for col in range(n):
                     c.unsafe_store(row * n + col, neural_cell[NEURAL_CHAINS](a, b, row, col, k, part[0], part[1], strides[0], strides[1], strides[2], strides[3]))
         host_parallelize(selected_rows, tasks)
         return
-    var work = m * n * k
     var pcount = leaf_count(k, contract_leaf_size(k))
     var tasks = tasks_override
     var leaves = False
     if tasks <= 0:
-        tasks = gemm_tasks(m, work)
+        var work = gemm_work(m, n, k)
+        tasks = host_predict_task_count_work(m, work)
         # Few rows, many leaves: split the leaves instead.
-        if pcount > 1 and m < 4 * host_predict_task_count_work(pcount, work):
-            var lt = gemm_tasks(pcount, work)
-            if lt > tasks:
+        if pcount > 1:
+            var lt = host_predict_task_count_work(pcount, work)
+            if m < 4 * lt and lt > tasks:
                 tasks = lt
                 leaves = True
     # A: [m x k], flushed.

@@ -461,7 +461,7 @@ def _prints(a: _API, q: _API, metric: Int, who: String) raises -> _Prints:
                     for j in range(width):  # one row's counts
                         dst[i * width + j] = Float32(Int(src[i * width + j]))
 
-            host_parallelize(task, (rows + _U8_ROWS - 1) // _U8_ROWS)
+            host_parallelize(task, (rows + _U8_ROWS - 1) // _U8_ROWS, 2 * rows * width)
         else:
             member_convert(a[0], dtype, c, Int(held.unsafe_ptr()), MEMBER_F32, n, c, False)
         return _Prints(Int(held.unsafe_ptr()), n, c, held^)

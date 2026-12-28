@@ -1248,6 +1248,11 @@ struct Value(Copyable, Movable):
         return Value(named_texts(values))
 
     @staticmethod
+    def byte_strings(items: List[List[UInt8]]) -> Value:
+        """Byte strings, NUL bytes and all (BYTES): a model file's contents, one item, for import_model's source."""
+        return Value(named_bytes(items))
+
+    @staticmethod
     def array(values: List[Float64], cols: Int) -> Value:
         """Numbers row-major, `cols` 0 a vector (ARRAY)."""
         return Value(named_array(values, cols))

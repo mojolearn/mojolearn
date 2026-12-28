@@ -518,6 +518,14 @@ def resample_stage(mut prog: EncProgram, plan: StPlan, rs: StResample, test: Int
 #: features per host task of the float64 tails (a few microseconds of series each: enough per task to cover the
 #: pool's hand-off, small enough that a wide batch fills every core)
 comptime ST_TAIL_CHUNK = 256
+#: THE TAILS' WORK, in scalar operations of about 1 ns (core/host_predict_threads.mojo HOST_MIN_TASK_WORK), counted from the cells
+#: (lane w962). Binary64 on 64-bit words: a sum or a product 20 to 45 integer steps, a division 200 to 300, a logarithm or an
+#: exponential 300 to 400. The normal tail (core/special_d64.mojo `sd_ndtr`): a rational form of some twenty products and sums, a
+#: division and an exponential
+comptime ST_NORMAL_TAIL_WORK = 2048
+#: Student's (core/tails_d64.mojo `d_student_p`): the incomplete beta's continued fraction, some ten to twenty terms of six
+#: divisions and twenty-seven products and sums each (about 2,400), after a front of three logarithms
+comptime ST_STUDENT_TAIL_WORK = 32768
 
 
 @always_inline
@@ -549,7 +557,7 @@ def st_rank_tails(arena: Int, base: Int, d: Int, alt: Int, stat: _F64P, pv: _F64
             else:
                 pv[c] = normal_p(zc, alt)
 
-    host_parallelize(task, st_tail_tasks(d), 1024 * d)
+    host_parallelize(task, st_tail_tasks(d), ST_NORMAL_TAIL_WORK * d)
 
 
 def st_t_tails[PERM: Bool = False](arena: Int, base: Int, d: Int, alt: Int, vals: _F64P, pw: Int = -1):
@@ -574,7 +582,8 @@ def st_t_tails[PERM: Bool = False](arena: Int, base: Int, d: Int, alt: Int, vals
             vals[3 * d + c] = Float64(words[base + 3 * d + c])
             vals[4 * d + c] = Float64(words[base + 4 * d + c])
 
-    host_parallelize(task, st_tail_tasks(d), 1024 * d)
+    # (PERM: ten words moved and one quotient)
+    host_parallelize(task, st_tail_tasks(d), (64 if PERM else ST_STUDENT_TAIL_WORK) * d)
 
 
 def st_t_ci(dfp: _F64P, sep: _F64P, estp: _F64P, n: Int, alt: Int, level: Float64, outp: _F64P):
@@ -602,7 +611,9 @@ def st_t_ci(dfp: _F64P, sep: _F64P, estp: _F64P, n: Int, alt: Int, level: Float6
             outp[k] = identical_mul64(q_lo, sep[k]) + estp[k]
             outp[n + k] = identical_mul64(q_hi, sep[k]) + estp[k]
 
-    host_parallelize(task, st_tail_tasks(n), 16384 * n)
+    # a quantile: a start, then some eight of Student's tails; two of them for the two-sided interval
+    var quantiles = 1 if alt == ST_ALT_LESS or alt == ST_ALT_GREATER else 2
+    host_parallelize(task, st_tail_tasks(n), 8 * ST_STUDENT_TAIL_WORK * quantiles * n)
 
 
 # ---------------------------------------------------------------- the tests' programs (lane FW-FN1, wave 6)

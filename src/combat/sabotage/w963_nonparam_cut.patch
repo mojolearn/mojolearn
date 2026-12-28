@@ -1,0 +1,12 @@
+diff --git a/combat/combat.mojo b/combat/combat.mojo
+--- a/combat/combat.mojo
++++ b/combat/combat.mojo
+@@ -594,7 +594,7 @@
+
+         def nonparams(unit: Int) {imm np_chunk, imm b, imm d, imm sp, imm op, imm bnp, imm ghp, imm dhp, imm two_pi,
+                                   imm gsp, imm dsp}:
+-            for cell in range(unit * np_chunk, min((unit + 1) * np_chunk, b * d)):  # this task's cells
++            for cell in range(unit * np_chunk + (1 if unit > 0 else 0), min((unit + 1) * np_chunk, b * d)):  # SABOTAGE w963-nonparam-cut (lane w963): every task but the first skips its first cell, so the answer follows the task count
+                 nonparam_body(cell, sp, op, bnp, d, ghp, dhp, two_pi, gsp, dsp)
+
+         host_parallelize(nonparams, np_units)

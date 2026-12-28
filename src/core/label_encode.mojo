@@ -105,7 +105,7 @@ def host_unique_inverse(
                 _INTP(unsafe_from_address=nan_at)[unit] = 1
             kp[i] = label_sort_key(b, kind)
             rp[i] = UInt32(i)
-    host_parallelize(keyed, units)
+    host_parallelize(keyed, units, 8 * n)  # (every pass over the labels here: a few loads, a test, a store or two)
     for u in range(units):  # driver-loop: over the key runs (one NaN flag each)
         if nan_runs[u] != 0:
             return -2
@@ -128,7 +128,7 @@ def host_unique_inverse(
             var stop = min(n, (unit + 1) * _UI_CHUNK)
             for i in range(unit * _UI_CHUNK, stop):  # native data loop (not a driver loop): labels of one count run
                 hp[Int((kp[i] >> shift) & UInt64(255))] += 1
-        host_parallelize(count, units)
+        host_parallelize(count, units, 4 * n)
         var single = False
         for d in range(256):  # driver-loop: over the 256 digits (their totals)
             var t = 0
@@ -161,7 +161,7 @@ def host_unique_inverse(
                 hp[d] = dst + 1
                 ok[dst] = kp[i]
                 orr[dst] = rp[i]
-        host_parallelize(scatter, units)
+        host_parallelize(scatter, units, 8 * n)
         alt_k = cur_k
         alt_r = cur_r
         cur_k = out_k
@@ -179,7 +179,7 @@ def host_unique_inverse(
             if j == 0 or kp[j] != kp[j - 1]:
                 c += 1
         _INTP(unsafe_from_address=base_at)[unit] = c
-    host_parallelize(flags, units)
+    host_parallelize(flags, units, 4 * n)
     var scan = 0
     for u in range(units):  # driver-loop: over the flag runs, exclusive prefix
         var c = base[u]
@@ -203,7 +203,7 @@ def host_unique_inverse(
             if flag == 1:
                 clp[cls] = sp[r]
             running += flag
-    host_parallelize(emit, units)
+    host_parallelize(emit, units, 8 * n)
     _ = key^  # the buffers above are read and written through their addresses
     _ = row^
     _ = tk^
