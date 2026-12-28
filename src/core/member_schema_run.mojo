@@ -1005,6 +1005,8 @@ def schema_attribute_items(plan: MemberPlan, record: MemberSchemaRecord, state: 
             for k in range(len(a.when_in)):  # small-loop(the values of one attribute's condition, once per read)
                 if a.when_in[k] == word:
                     present = True
+        if not present and (a.present_bits & SCHEMA_PRESENT_NONE_UNLESS_WORD) != 0:
+            return -1  # lane w983: None, no list: read whole, as `schema_attribute_read` answers it
         if not present:
             raise Error("AttributeError: '" + e.name + "' object has no attribute '" + a.name + "'")
     return _listed_items(plan, state, e, a)
