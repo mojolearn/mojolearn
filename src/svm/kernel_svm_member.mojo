@@ -2169,9 +2169,11 @@ def _dst_open(call: _Call, operation: Int, left: MemberHandedDst) raises:
     matrix's too), the bias of a machine with no support row (svm/svm_resident_state.mojo `_svm_bias_decide`). Refused:
     an SVC's codes and predict_log_proba."""
     var slot = _STORE.state(call[].state)
+    # the KSVM_Q_* bits are the family's own word, carried in `call.block` (module docstring), never the call's flags
     var w = KSVM_QUERY_WORDS - call[].block if call[].block <= KSVM_QUERY_WORDS else 0
-    left.refuse(_name(slot), _svc(slot) and operation == MEMBER_OP_PREDICT,
-                (call[].flags & MEMBER_FAMILY_QUERY) != 0 or (w & KSVM_Q_LOG) != 0)
+    var log = (w & KSVM_Q_LOG) != 0
+    var query = (call[].flags & MEMBER_FAMILY_QUERY) != 0
+    left.refuse(_name(slot), _svc(slot) and operation == MEMBER_OP_PREDICT, query or log)
     left.open_slot(call)
 
 
