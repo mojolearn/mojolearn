@@ -1177,6 +1177,7 @@
     {
       "name": "_RawMinCovDet",
       "internal": "audit w1037a (2026-12-28): not a public name. covariance.fast_mcd's own fit (decomposition/forms_entry.mojo `_op_fast_mcd`): MinCovDet's member with contamination word -1, which stops at the raw estimate, so it neither corrects, reweights, warns of the rank nor refuses a support of covariance 0, as scikit-learn's function does not and its class does.",
+      "conformance_verify": {"none": "It is covariance.fast_mcd's own fit, which that function's verify tests run and judge."},
       "sparse": {"rule": "densify"},
       "kind": 14,
       "role": "transformer",

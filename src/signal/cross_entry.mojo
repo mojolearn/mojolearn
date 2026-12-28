@@ -26,13 +26,14 @@ THE REQUEST (all words borrowed until return): CROSS_ADDRESSES addresses, CROSS_
                   i0 S, i1 T, i2 low_bias, i3 normalization (0 'length', 1 'full'), i5 capacity (words of each S x F
                   result), i6 freqs capacity;  f0 sfreq, f1 fmin, f2 fmax, f3 bandwidth (-1 None), f4 alpha
   COVARIANCES     a0 X (F32, E x C x T), a1 the result (F32, E x C x C);  i0 E, i1 C, i2 T, i3 estimator
-                  (signal/csp.mojo COVS_*, XD_MCD_FIT), i4 capacity
+                  (signal/csp.mojo COVS_*, XD_*), i4 capacity
   every operation  a8 the warning bits of the multitaper estimate (signal/multitaper.mojo MT_WARN_*: low_bias kept no taper;
                   the adapters raise MNE's RuntimeWarning from them, signal/spectral_entry.mojo SPECTRAL_WARNING_TEXTS;
                   0: the operation has none), i12 X's dtype word, whose device bit says where it lies
 AN X ON THE DEVICE (lane w910; the schema's "device_read") is read where it lies, and an output for which the call packed
 address 0 is a field of the RESULT the device entry mints (signal/estimate_lent.mojo).
-THE RESULT WORD: that RESULT's handle; 0 for a call whose outputs all had a buffer.
+THE RESULT WORD: that RESULT's handle; 0 for a call whose outputs all had a buffer. A warning of COVARIANCES' estimators
+is a notice of the RESULT, minted for it alone where the call has none (`cross_covariances_told`).
 Cost: the decode is a handful of word reads once per call; the time window's copy (tmin / tmax) is one parallel copy
 of the kept samples; nothing here is in a loop over data."""
 from std.memory import unsafe_memcpy
@@ -41,7 +42,10 @@ from signal.multitaper import mt_plan, MtPlan
 from signal.host.mt_host import MtRequest
 from signal.spectral_admit import mt_admit
 from signal.mt_cross import TFR_COMPLEX, TFR_PHASE, TFR_POWER, TFR_AVG_POWER, TFR_ITC, TFR_AVG_POWER_ITC, TFR_OUTPUTS
-from signal.csp import csp_covariances_check
+from signal.csp import CspTold, csp_covariances_check
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME, MEMBER_NOTICE_CATEGORY_USER
+from core.result_array import ResultArray, result_notices_append
+from core.robust_covariance_words import mcd_rose_text
 from core.member_schema_text import schema_float_fixed
 from checks.numerics import identical_mul64
 
@@ -455,6 +459,21 @@ def cross_covariances_decode(w: CrossWords) raises -> CrossCall:
     c.out = w.a[unsafe_offset=1]
     _need(w.q[unsafe_offset=4], c.epochs * c.channels * c.channels, "the result")
     return c^
+
+
+def cross_covariances_told(told: CspTold, mut fields: List[ResultArray]):
+    """What covariances' estimators said of the call, as the notices of its RESULT: pyriemann's "Convergence not reached"
+    of an M-estimator, once for all the epochs it happened in, and the determinant search's warning. No field for a call
+    with nothing to say."""
+    var texts = List[String]()
+    var categories = List[Int]()
+    if told.cut > 0:
+        texts.append(String("Convergence not reached"))
+        categories.append(MEMBER_NOTICE_CATEGORY_USER)
+    if told.rose > 0:
+        texts.append(mcd_rose_text(told.rose))
+        categories.append(MEMBER_NOTICE_CATEGORY_RUNTIME)
+    result_notices_append(fields, texts, categories)
 
 
 def cross_mt_request(c: CrossCall, x: Int, signals: Int, output: Int, full: Bool, y: Int, weights: Int) -> MtRequest:

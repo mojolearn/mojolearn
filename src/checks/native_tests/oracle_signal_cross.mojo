@@ -154,7 +154,7 @@ def _covs(c: OracleCase) raises -> List[List[Float64]]:
     var t = c.word("T", 1)
     var x = c.ins[0].words.copy()
     var dst = List[Float32](length=e * ch * ch, fill=Float32(0))
-    csp_covariances_host(Int(x.unsafe_ptr()), e, ch, t, c.word("EST", 1), Int(dst.unsafe_ptr()))
+    _ = csp_covariances_host(Int(x.unsafe_ptr()), e, ch, t, c.word("EST", 1), Int(dst.unsafe_ptr()))
     var out = List[List[Float64]]()
     out.append(widen(dst))
     _ = x^
