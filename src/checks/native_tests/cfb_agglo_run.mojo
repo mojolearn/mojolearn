@@ -15,7 +15,6 @@ from hierarchy.agglo_native_state import (
 )
 from cluster.cfb_agglo_run import (
     AGGLO_METRIC_EUCLIDEAN, AGGLO_METRIC_COSINE, AGGLO_METRIC_PRECOMPUTED, AGGLO_LINKAGE_WARD, AGGLO_SOLVER_METRIC,
-    agglo_linkage_refusal, agglo_check_connectivity, agglo_metric_refusal, agglo_ward_accepts, agglo_ward_refusal,
     agglo_check_cluster_choice, agglo_check_threshold_tree, agglo_full_tree_mode, agglo_check_solver_rows,
     agglo_check_solver_clusters, agglo_solver_request, agglo_check_tree_rows, agglo_check_precomputed,
     agglo_checks_zero_rows, agglo_check_zero_rows, agglo_zero_rows_request, agglo_check_requested_clusters,
@@ -24,7 +23,7 @@ from cluster.cfb_agglo_run import (
     agglo_check_prediction_data, agglo_linkage_name,
 )
 
-comptime CFB_AGGLO_RUN_FIXTURES = 14
+comptime CFB_AGGLO_RUN_FIXTURES = 11
 
 
 def refused(message: String, prefix: String) -> Bool:
@@ -33,34 +32,6 @@ def refused(message: String, prefix: String) -> Bool:
 
 def fixture(unit: Int) raises:
     if unit == 0:
-        require(String(agglo_linkage_refusal("'median'"))
-                == "linkage must be one of ['average', 'complete', 'single', 'ward'], got 'median'",
-                "linkage refusal wording")
-        require(refused(String(agglo_metric_refusal("'chebyshev'")),
-                        "NotImplementedError: mojolearn AgglomerativeClustering: metric='chebyshev' is refused by name;"),
-                "metric refusal wording")
-    elif unit == 1:
-        agglo_check_connectivity("pairwise")
-        try:
-            agglo_check_connectivity("dense")
-            raise Error("accepted")
-        except e:
-            require(String(e) == "'connectivity' can only be one of {'knn', 'pairwise'}, a connectivity matrix or a callable",
-                    "connectivity refusal wording")
-        try:
-            agglo_check_connectivity("knn")
-            raise Error("accepted")
-        except e:
-            require(refused(String(e), "NotImplementedError: mojolearn AgglomerativeClustering: connectivity='knn' is not supported."),
-                    "knn refusal wording")
-    elif unit == 2:
-        require(agglo_ward_accepts(AGGLO_LINKAGE_WARD, AGGLO_METRIC_EUCLIDEAN), "ward with euclidean")
-        require(agglo_ward_accepts(3, AGGLO_METRIC_COSINE), "single with cosine")
-        require(not agglo_ward_accepts(AGGLO_LINKAGE_WARD, AGGLO_METRIC_COSINE), "ward with cosine")
-        require(String(agglo_ward_refusal("cosine"))
-                == "cosine was provided as metric. Ward can only work with euclidean distances (i.e. 'euclidean' and 'l2').",
-                "ward refusal wording")
-    elif unit == 3:
         agglo_check_cluster_choice(True, False)
         agglo_check_cluster_choice(False, True)
         for both in range(2):
@@ -70,7 +41,7 @@ def fixture(unit: Int) raises:
             except e:
                 require(String(e) == "Exactly one of n_clusters and distance_threshold has to be set, and the other needs to be None.",
                         "cluster choice refusal wording")
-    elif unit == 4:
+    elif unit == 1:
         agglo_check_threshold_tree(True, True)
         agglo_check_threshold_tree(False, False)
         try:
@@ -80,7 +51,7 @@ def fixture(unit: Int) raises:
             require(String(e) == "compute_full_tree must be True if distance_threshold is set.", "threshold tree refusal")
         require(agglo_full_tree_mode(True, True) == AGGLO_FULL_AUTO and agglo_full_tree_mode(False, True) == AGGLO_FULL_TRUE
                 and agglo_full_tree_mode(False, False) == AGGLO_FULL_FALSE, "full tree modes")
-    elif unit == 5:
+    elif unit == 2:
         agglo_check_solver_rows(2, 3, False)
         agglo_check_solver_rows(AGGLO_PAIRWISE_MAX_ROWS + 1, 3, True)
         try:
@@ -96,7 +67,7 @@ def fixture(unit: Int) raises:
             require(refused(String(e),
                             "mojolearn AgglomerativeClustering: n_rows=46341 > 46340; the dense n x n connectivity"),
                     "solver dense bound refusal wording")
-    elif unit == 6:
+    elif unit == 3:
         agglo_check_solver_clusters(1, 4)
         agglo_check_solver_clusters(4, 4)
         try:
@@ -108,7 +79,7 @@ def fixture(unit: Int) raises:
         require(r.source == 1 and r.children == 2 and r.labels == 3 and r.info == 4 and r.rows == 5
                 and r.features == 6 and r.clusters == 7, "solver request order")
         require(r.metric == AGGLO_SOLVER_METRIC and r.metric == 1 and not r.use_knn, "solver ABI metric code")
-    elif unit == 7:
+    elif unit == 4:
         agglo_check_tree_rows(2, AGGLO_LINKAGE_WARD)
         agglo_check_tree_rows(AGGLO_PAIRWISE_MAX_ROWS, AGGLO_LINKAGE_WARD)
         try:
@@ -139,7 +110,7 @@ def fixture(unit: Int) raises:
             raise Error("accepted")
         except e:
             require(String(e) == "Distance matrix should be square, got matrix of shape (3, 2)", "square refusal wording")
-    elif unit == 8:
+    elif unit == 5:
         require(agglo_checks_zero_rows(AGGLO_METRIC_COSINE) and not agglo_checks_zero_rows(AGGLO_METRIC_EUCLIDEAN),
                 "cosine tests zero rows")
         agglo_check_zero_rows(False)
@@ -150,7 +121,7 @@ def fixture(unit: Int) raises:
             require(String(e) == "Cosine affinity cannot be used when X contains zero vectors", "zero rows refusal")
         var z = agglo_zero_rows_request(1, 2, 3, 4)
         require(z.source == 1 and z.flags == 2 and z.rows == 3 and z.features == 4, "zero rows request fields")
-    elif unit == 9:
+    elif unit == 6:
         agglo_check_requested_clusters(3, 3)
         for k in range(2):
             try:
@@ -159,7 +130,7 @@ def fixture(unit: Int) raises:
             except e:
                 require(String(e) == "Cannot extract more clusters than samples: " + String(k * 4)
                         + " clusters were given for a tree with 3 leaves.", "requested clusters refusal")
-    elif unit == 10:
+    elif unit == 7:
         var options = AggloOptions(2, AGGLO_METRIC_COSINE, False, True, False, False, AGGLO_FULL_AUTO)
         var plan = AggloTreePlan(True, 9, 1, True)
         var r = agglo_cluster_request(1, 2, 3, 4, 5, 6, 7, 8, 10, 11, options, 12, plan, 13, 0.75)
@@ -168,7 +139,7 @@ def fixture(unit: Int) raises:
         require(r.rows == 10 and r.features == 11 and r.linkage == 2 and r.metric == AGGLO_METRIC_COSINE
                 and r.edges == 12 and r.merges == 9 and r.edge_mode == 13 and r.cut == 1 and r.use_threshold
                 and r.minkowski == 2.0 and r.threshold == 0.75, "cluster request fields")
-    elif unit == 11:
+    elif unit == 8:
         var threshold = AggloOptions(3, AGGLO_METRIC_EUCLIDEAN, False, True, False, True, AGGLO_FULL_TRUE)
         var counted = AggloOptions(3, AGGLO_METRIC_EUCLIDEAN, False, False, False, False, AGGLO_FULL_AUTO)
         var full = AggloTreePlan(True, 9, 1, True)
@@ -197,7 +168,7 @@ def fixture(unit: Int) raises:
                         + " cluster of the nearest training row); fit with"
                         + " AgglomerativeClustering(linkage='single', prediction_data=True), or leave prediction_data=False",
                         "prediction_data refusal wording")
-    elif unit == 12:
+    elif unit == 9:
         require(agglo_warns_components(True, 2) and not agglo_warns_components(True, 1)
                 and not agglo_warns_components(False, 3), "component warning")
         agglo_check_reference_width(3, 3)

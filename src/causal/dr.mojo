@@ -27,6 +27,12 @@ causal/common.mojo; every product pinned.
 THE FINAL MODEL. With covariates X, the CATE model is the least-squares fit of phi on X (econml's LinearDRLearner
 final stage, here LinearRegression through causal/nuisance.mojo `linear_fit`); effect(X) is its prediction.
 
+SAMPLE WEIGHTS (lane w1047; econml's fit(sample_weight=)). Every nuisance fit and the final fit take the rows' weights
+as given. With w scaled to sum to n, the ATE is sum(w phi) / n and its error sqrt(sum (w (phi - ATE))^2 / (n (n - 1))),
+which is the weighted least-squares intercept and its HC1 error (econml's StatsModelsLinearRegression without X); the
+ATT and its error are those above of w a and w T. Unit weights give the unweighted answers. An unweighted fit runs the
+statements it ran.
+
 No module state.
 """
 from core.host_parallel import host_parallelize
@@ -36,7 +42,8 @@ from causal.common import (
     nan_word, copy64, to_f32,
 )
 from causal.bodies import (
-    w64, dr_pseudo_row, dr_estimates, dr_spread_row, dr_errors, DRS_PHI, DRS_N1, DRS_A, DRS_SQ, DRS_SQ2, DRS_ATE,
+    w64, dr_pseudo_row, dr_estimates, dr_spread_row, dr_spread_weighted_row, dr_weigh_row, dr_errors,
+    DRS_PHI, DRS_N1, DRS_A, DRS_SQ, DRS_SQ2, DRS_ATE,
     DRS_ATT, DRS_ATE_SE, DRS_ATT_SE, DRS_COUNT,
 )
 from causal.causal_words import LogitSpec, LinearSpec, REG_OLS
@@ -100,30 +107,36 @@ def _scatter(src: F64P, rows: List[Int], dst: F64P):
 
 
 def _unit_fit(which: Int, f: Int, x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int], logit: LogitSpec,
-              reg: LinearSpec, coef: F32P) raises:
+              reg: LinearSpec, coef: F32P, weights: Int) raises:
     """One cross-fitting unit's member fit: model `which` (0 propensity, 1 control outcome, 2 treated outcome) on
-    the rows outside fold f; its d + 1 words to coef."""
+    the rows outside fold f, with their `weights` (n float64 at this address; 0: none); its d + 1 words to coef."""
     var arm = -1 if which == 0 else (0 if which == 1 else 1)
     var train = rows_matching(folds, t, n, f, False, arm)
     var m = len(train)
+    var wt = List[Float32]()
+    if weights != 0:
+        wt = _y32(F64P(unsafe_from_address=weights), train)
+    var wt_at = Int(wt.unsafe_ptr()) if weights != 0 else 0
     var xt = List[Float32](length=m * d, fill=0.0)
     gather_rows_f32(x, d, train, ptr32(xt))
     if which == 0:
         var tt = List[Float32](length=m, fill=0.0)
         for r in range(m):  # the training rows' 0/1 labels, one word each (inside one task of the outer split)
             tt[r] = Float32(t[unsafe_offset=train[r]])
-        _ = logit_fit(ptr32(xt), ptr32(tt), m, d, logit, coef)
+        _ = logit_fit(ptr32(xt), ptr32(tt), m, d, logit, coef, wt_at)
         _ = len(tt)
     else:
         var yt = _y32(y, train)
-        linear_fit(ptr32(xt), ptr32(yt), m, d, reg, coef)
+        linear_fit(ptr32(xt), ptr32(yt), m, d, reg, coef, wt_at)
         _ = len(yt)
     _ = len(xt)
+    _ = len(wt)
 
 
 def dr_nuisance_fits(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int], k: Int, logit: LogitSpec,
-                     reg: LinearSpec) raises -> List[Float32]:
-    """The 3 k member fits of THE CROSS-FITTING (module docstring), unit u = 3 f + which, d + 1 words each. The
+                     reg: LinearSpec, weights: Int = 0) raises -> List[Float32]:
+    """The 3 k member fits of THE CROSS-FITTING (module docstring), unit u = 3 f + which, d + 1 words each;
+    `weights` the address of the rows' n float64 sample weights (0: none). The
     fits run where the members' route runs (the GPU image's solver on a device call). Independent units: the tasks
     of one host split when both members are MEMBER_GIL_FREE, else one after another on this thread (a member that
     is not safe on workers)."""
@@ -137,9 +150,9 @@ def dr_nuisance_fits(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int]
         var folds_view = folds.copy()
 
         def unit(u: Int) {imm x, imm d, imm y, imm t, imm n, imm folds_view, imm logit, imm reg, imm cp, imm w,
-                          imm fail}:
+                          imm fail, imm weights}:
             try:
-                _unit_fit(u % 3, u // 3, x, d, y, t, n, folds_view, logit, reg, cp.unsafe_offset(u * w))
+                _unit_fit(u % 3, u // 3, x, d, y, t, n, folds_view, logit, reg, cp.unsafe_offset(u * w), weights)
             except problem:
                 fail[unsafe_offset=u] = String(problem)
 
@@ -152,7 +165,7 @@ def dr_nuisance_fits(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int]
         _ = len(failures)
     else:
         for u in range(units):  # driver-loop: over the 3 k member fits (a member not safe on host workers)
-            _unit_fit(u % 3, u // 3, x, d, y, t, n, folds, logit, reg, cp.unsafe_offset(u * w))
+            _unit_fit(u % 3, u // 3, x, d, y, t, n, folds, logit, reg, cp.unsafe_offset(u * w), weights)
     return coefs^
 
 
@@ -178,10 +191,11 @@ def _unit_predict(which: Int, f: Int, x: F32P, d: Int, t: F64P, n: Int, folds: L
 
 
 def dr_post(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int], k: Int, coefs: List[Float32],
-            logit_intercept: Bool, min_propensity: Float64, mut r: DrResult):
+            logit_intercept: Bool, min_propensity: Float64, mut r: DrResult, weights: Int = 0):
     """THE ESTIMATE (module docstring) on the host column from the fitted words: the out-of-fold nuisances, the
     clip, the pseudo-outcome, the ATE and ATT with their errors. Every row step is a body of causal/bodies.mojo,
-    which the device column (causal/device_dr.mojo `op_dr`) runs too."""
+    which the device column (causal/device_dr.mojo `op_dr`) runs too. `weights`: SAMPLE WEIGHTS (module docstring),
+    the address of n float64 words summing to n, 0 none."""
     var ep = ptr64(r.e)
     var m0p = ptr64(r.mu0)
     var m1p = ptr64(r.mu1)
@@ -215,6 +229,19 @@ def dr_post(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int], k: Int,
     var st = List[Float64](length=DRS_COUNT, fill=0.0)
     var sw = w64(Int(st.unsafe_ptr()))
     var colp = ptr64(cols)
+    var phi_col = colp  # the pseudo-outcomes themselves, an answer
+    var weighed = List[Float64](length=3 * n if weights != 0 else 0, fill=0.0)
+    var given = w64(weights if weights != 0 else Int(cols.unsafe_ptr()))  # (read by a weighted fit alone)
+    if weights != 0:
+        var wc = w64(Int(weighed.unsafe_ptr()))
+
+        def weigh(unit: Int) {imm chunk, imm n, imm cw, imm given, imm wc}:
+            for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+                dr_weigh_row(i, cw, given, n, wc)
+
+        host_parallelize(weigh, tasks)
+        cw = wc
+        colp = ptr64(weighed)
     st[DRS_PHI] = fixed_sum(colp, n)
     st[DRS_N1] = fixed_sum(colp.unsafe_offset(2 * n), n)
     st[DRS_A] = fixed_sum(colp.unsafe_offset(n), n)
@@ -226,28 +253,37 @@ def dr_post(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int], k: Int,
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
             dr_spread_row(i, cw, n, sw, qw)
 
-    host_parallelize(spread, tasks)
+    def spread_weighted(unit: Int) {imm chunk, imm n, imm cw, imm given, imm sw, imm qw}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+            dr_spread_weighted_row(i, cw, given, n, sw, qw)
+
+    if weights != 0:
+        host_parallelize(spread_weighted, tasks)
+    else:
+        host_parallelize(spread, tasks)
     st[DRS_SQ] = fixed_sum(ptr64(sq), n)
     st[DRS_SQ2] = fixed_sum(ptr64(sq).unsafe_offset(n), n)
     dr_errors(sw, n)
     var phip = ptr64(r.phi)
-    copy64(colp, n, phip)
+    copy64(phi_col, n, phip)
     r.stats = st.copy()
+    _ = len(weighed)
     _ = len(cols)
     _ = len(sq)
     _ = len(st)
 
 
-def dr_finish(mut r: DrResult, n: Int, alpha: Float64, xf: F32P, df: Int, final: LinearSpec) raises:
+def dr_finish(mut r: DrResult, n: Int, alpha: Float64, xf: F32P, df: Int, final: LinearSpec, weights: Int = 0) raises:
     """The inference of the two estimates (from r.stats) and THE FINAL MODEL: the member least-squares fit of the
-    pseudo-outcome (rounded once to float32) on X, on the members' column."""
+    pseudo-outcome (rounded once to float32) on X, on the members' column, with the rows' n float32 `weights` (0:
+    none)."""
     r.ate = inference(r.stats[DRS_ATE], r.stats[DRS_ATE_SE], alpha)
     r.att = inference(r.stats[DRS_ATT], r.stats[DRS_ATT_SE], alpha)
     if df > 0:
         var phi32 = List[Float32](length=n, fill=0.0)
         to_f32(ptr64(r.phi), n, ptr32(phi32))
         r.final = List[Float32](length=df + 1, fill=0.0)
-        linear_fit(xf, ptr32(phi32), n, df, final, ptr32(r.final))
+        linear_fit(xf, ptr32(phi32), n, df, final, ptr32(r.final), weights)
         _ = len(phi32)
 
 

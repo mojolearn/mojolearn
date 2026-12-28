@@ -2654,23 +2654,14 @@ def sc_logit_leverage_unit(i: Int, x: ScF, pf: Int, icpt: Int, cov_type: Int, wo
     wrow[unsafe_offset=SC_LOGIT_ROW * i + 1] = div(r, sqrtf(left) if cov_type == SC_COV_HC2 else left)
 
 
-def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32, alpha: Float32, beta: ScF,
-                        hmat: ScF, mmat: ScF, work: ScF, out_vec: ScF, out_cov: ScF, sc: ScF, status: ScI, freedom: ScI):
-    """One unit: the factor of the penalized H (`sc_logit_factor_unit`, status 1 when it is not positive definite; HC2 and
-    HC3 have run it already, for the leverages), H^-1 = L^-T L^-1, the covariance (H^-1, or H^-1 M H^-1 for a robust one,
-    times n / (n - k) for HC1), and the statistics: bse, z, two-sided normal p-values, the confidence interval, llnull
-    (the constant-only model), llr and its chi-squared p-value, McFadden's pseudo R^2, AIC and BIC. work holds
-    3 k^2 words. THE P-VALUES ARE FINISHED BY THE STAGE BEHIND THIS UNIT (x_prep/score_tail.mojo `gamma_tail_unit`, which holds
-    the incomplete gamma): out_vec[3 k ..] leaves here as z^2 / 2 and, with a feature, sc[3] as llr / 2; freedom[0] is the
-    degree of freedom of the first ones, 1, and freedom[1] llr's, k - 1."""
-    var k = pf + icpt
+@always_inline
+def sc_logit_cov(k: Int, n: Int, cov_type: Int, mmat: ScF, work: ScF, out_cov: ScF):
+    """The covariance of k parameters from the factor of their information H in `work` (`sc_logit_factor_unit`): H^-1 =
+    L^-T L^-1, or H^-1 M H^-1 for a robust one, times n / (n - k) for HC1. work holds 3 k^2 words. Shared by
+    `sc_logit_solve_unit` and x_prep/scorecard_mlogit.mojo."""
     var lmat = work
     var linv = work.unsafe_offset(k * k)
     var tmp = linv.unsafe_offset(k * k)
-    if cov_type < SC_COV_HC2:
-        sc_logit_factor_unit(pf, icpt, lam, hmat, work, status)
-    if status[unsafe_offset=0] != Int32(0):
-        return
     # H^-1 = L^-T L^-1 into out_cov
     for a in range(k):
         for b in range(k):
@@ -2697,6 +2688,12 @@ def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32,
                 lmat[unsafe_offset=a * k + b] = mul(t, scale)
         for r in range(k * k):
             out_cov[unsafe_offset=r] = lmat[unsafe_offset=r]
+
+
+@always_inline
+def sc_logit_statistics(k: Int, alpha: Float32, beta: ScF, out_cov: ScF, out_vec: ScF):
+    """The k parameters' words of out_vec: the parameter, bse, z, z^2 / 2 (its tail is the stage's behind the solve) and the
+    normal interval's ends."""
     var qz = sc_ndtri(sub(Float32(1), mul(Float32(0.5), alpha)))
     for a in range(k):
         var b_ = beta[unsafe_offset=a]
@@ -2709,6 +2706,23 @@ def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32,
         var lh = sc_logit_bounds(b_, se, qz)
         out_vec[unsafe_offset=4 * k + a] = lh[0]
         out_vec[unsafe_offset=5 * k + a] = lh[1]
+
+
+def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32, alpha: Float32, beta: ScF,
+                        hmat: ScF, mmat: ScF, work: ScF, out_vec: ScF, out_cov: ScF, sc: ScF, status: ScI, freedom: ScI):
+    """One unit: the factor of the penalized H (`sc_logit_factor_unit`, status 1 when it is not positive definite; HC2 and
+    HC3 have run it already, for the leverages), its covariance (`sc_logit_cov`), and the statistics: bse, z, two-sided normal p-values, the confidence interval, llnull
+    (the constant-only model), llr and its chi-squared p-value, McFadden's pseudo R^2, AIC and BIC. work holds
+    3 k^2 words. THE P-VALUES ARE FINISHED BY THE STAGE BEHIND THIS UNIT (x_prep/score_tail.mojo `gamma_tail_unit`, which holds
+    the incomplete gamma): out_vec[3 k ..] leaves here as z^2 / 2 and, with a feature, sc[3] as llr / 2; freedom[0] is the
+    degree of freedom of the first ones, 1, and freedom[1] llr's, k - 1."""
+    var k = pf + icpt
+    if cov_type < SC_COV_HC2:
+        sc_logit_factor_unit(pf, icpt, lam, hmat, work, status)
+    if status[unsafe_offset=0] != Int32(0):
+        return
+    sc_logit_cov(k, n, cov_type, mmat, work, out_cov)
+    sc_logit_statistics(k, alpha, beta, out_cov, out_vec)
     var llf = sc[unsafe_offset=0]
     var n1 = Int(sc[unsafe_offset=SC_LOGIT_SCALARS])
     var n0 = n - n1
@@ -2719,10 +2733,16 @@ def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32,
     if n0 > 0:
         llnull = add(llnull, mul(_f32(n0), logf(div(_f32(n0), n_f))))
     # statsmodels 0.15.0 discrete/discrete_model.py:216: df_model = rank(exog) - 1 whether or not exog holds a
-    # constant (api-gaps-tab: it was k - icpt, one more without an intercept); chi2.sf with 0 degrees of freedom and
-    # 1 - llf / llnull at llnull = 0 are the IEEE results (NaN, an infinity), as statsmodels gives them
-    _ = icpt
-    var df_model = k - 1
+    # constant (api-gaps-tab: it was k - icpt, one more without an intercept)
+    sc_logit_scalars(k, n, k - 1, llf, llnull, sc, freedom)
+    status[unsafe_offset=0] = Int32(0)
+
+
+@always_inline
+def sc_logit_scalars(k: Int, n: Int, df_model: Int, llf: Float32, llnull: Float32, sc: ScF, freedom: ScI):
+    """The words of sc behind the log-likelihood, k the count of parameters, and the degrees of freedom of the two kinds of
+    statistic the stage behind finishes. chi2.sf with 0 degrees of freedom and 1 - llf / llnull at llnull = 0 are the IEEE
+    results (NaN, an infinity), as statsmodels gives them."""
     var llr = mul(Float32(2), sub(llf, llnull))
     var llr_p = nan[DType.float32]()
     if df_model > 0:
@@ -2734,7 +2754,6 @@ def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32,
     sc[unsafe_offset=3] = llr_p
     sc[unsafe_offset=4] = sub(Float32(1), div(llf, llnull))
     sc[unsafe_offset=5] = add(mul(Float32(-2), llf), mul(Float32(2), _f32(k)))
-    sc[unsafe_offset=6] = add(mul(Float32(-2), llf), mul(_f32(k), logf(n_f)))
+    sc[unsafe_offset=6] = add(mul(Float32(-2), llf), mul(_f32(k), logf(_f32(n))))
     sc[unsafe_offset=7] = _f32(df_model)
     sc[unsafe_offset=8] = _f32(n - k)
-    status[unsafe_offset=0] = Int32(0)

@@ -1,0 +1,12 @@
+diff --git a/autograd/ce_classes_call.mojo b/autograd/ce_classes_call.mojo
+--- a/autograd/ce_classes_call.mojo
++++ b/autograd/ce_classes_call.mojo
+@@ -97,7 +97,7 @@
+     if want_grad:
+         # 'none' (lane w1047): each row's gradient of its own loss, as torch's backward with a one for every row: the
+         # gradient of the rows' sum, whose fold only that call makes
+-        tape.backward(ex, tape.sum(ex, loss) if reduction == _NONE else loss)
++        tape.backward(ex, tape.mean(ex, loss) if reduction == _NONE else loss)  # SABOTAGE w1047-ce-none-grad-mean: the rows' mean, both columns
+     var R = dummy_ptr()
+     if reduction == _NONE:
+         if exec_lent[E](rows_at):

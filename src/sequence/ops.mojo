@@ -234,6 +234,7 @@ comptime OP_PROPHET_LB_ACTIVE = 86
 comptime OP_PROPHET_LB_OUT = 87
 # nr-small (2026-10-04), sequence/mlp.mojo: the MLP fit's blocked L2 and
 # batch-loss folds, the device epoch order and the device epoch loss
+comptime OP_AF_STACK = 94  # lane w1047: Adafactor's tensors of more than two dimensions (sequence/adafactor.mojo)
 comptime OP_MLP_L2PART = 90
 comptime OP_MLP_L2FOLD = 91
 comptime OP_MLP_ROWPART = 92

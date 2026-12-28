@@ -1,0 +1,12 @@
+diff --git a/training/mlp_member.mojo b/training/mlp_member.mojo
+--- a/training/mlp_member.mojo
++++ b/training/mlp_member.mojo
+@@ -707,7 +707,7 @@
+             raise Error("member ABI: a label indicator's class count is its column count")
+         n_out = 0  # the target is the matrix itself, not codes
+         out_act = 1
+-        loss_code = 1
++        loss_code = 2  # SABOTAGE w1047-mlp-multilabel-loss: the multiclass loss, no logarithm of 1 - p, both columns
+     elif slot[].classifier:
+         _dense(call[].y, MEMBER_I32, "y (class codes)", estimator)
+         var k = call[].classes
