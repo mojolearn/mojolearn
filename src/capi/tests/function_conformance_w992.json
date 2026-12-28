@@ -1,0 +1,13 @@
+{
+  "source": "lane w992 (2026-12-28): judged answers of signal.upfirdn_backward and of the transposed evaluations of scipy.interpolate. Every expectation is worked by hand from the definition (the fixture says how), never this library's output. The first succeeding case of each function is its core verify test.",
+  "cases": [
+    {"function": "signal.upfirdn_backward", "fixture": "worked by hand: y0 = h0 x0, y1 = h2 x0, y2 = h1 x1, so dh = (10 x0, 30 x1, 20 x0)",
+     "values": [{"key": "len_h", "kind": "int", "integer": 3}, {"key": "up", "kind": "int", "integer": 3}, {"key": "down", "kind": "int", "integer": 2}],
+     "arrays": [{"key": "dy", "dtype": "F32", "shape": [3], "data": [10, 20, 30]}, {"key": "x", "dtype": "F32", "shape": [2], "data": [1, 2]}],
+     "expect": [{"name": "dh", "values": [10, 60, 20], "tolerance": 0, "dtype": "F32", "shape": [3]}], "refusal": null},
+    {"function": "signal.upfirdn_backward", "fixture": "upfirdn's answer of two samples and three taps at 3 / 2 has three places",
+     "values": [{"key": "len_h", "kind": "int", "integer": 3}, {"key": "up", "kind": "int", "integer": 3}, {"key": "down", "kind": "int", "integer": 2}],
+     "arrays": [{"key": "dy", "dtype": "F32", "shape": [2], "data": [10, 20]}, {"key": "x", "dtype": "F32", "shape": [2], "data": [1, 2]}],
+     "expect": [], "refusal": "ValueError: mojolearn.signal.upfirdn_backward: dy must have the shape of upfirdn's answer, (3,), got (2,)"}
+  ]
+}
