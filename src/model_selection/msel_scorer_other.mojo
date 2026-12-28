@@ -23,10 +23,11 @@ from core.member_abi import (
     MEMBER_F32, MEMBER_I32, MEMBER_OP_DECISION, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
 )
 from core.member_convert import member_convert
+from core.metric_codes import ROC_BINARY
 from core.metric_route import MetricRoute
 from core.msel_scorer_words import (
     MselScorer, SCORER_LABEL_NUMBER, SCORER_LABEL_UNREAD, SCORER_NUMERIC_WORDS, SCORER_POSITIVE_ABSENT,
-    SCORER_POSITIVE_KIND, _F_AP, _F_BRIER, _F_CLUSTER, _F_D2P, _F_HINGE, _F_LOG_LOSS, _F_ROC, _F_TOP_K,
+    SCORER_POSITIVE_KIND, SCORER_WEIGHTS_OK, _F_AP, _F_BRIER, _F_CLUSTER, _F_D2P, _F_HINGE, _F_LOG_LOSS, _F_ROC, _F_TOP_K,
     msel_scorer_ap, msel_scorer_brier, msel_scorer_float_proba, msel_scorer_pos_words, msel_scorer_positive,
 )
 from core.seam_scorer import seam_msel_scorer_value
@@ -294,6 +295,51 @@ def _with_labels(route: MetricRoute, cluster: EntryRef, words: List[String], pla
     return value
 
 
+def _zero_one(values: List[Float32], count: Int) -> Bool:
+    for c in range(count):  # small-loop(the labels of every output)
+        if values[c] != 0.0 and values[c] != 1.0:
+            return False
+    return True
+
+
+def _outputs_mean(route: MetricRoute, cluster: EntryRef, label_words: List[String], row: MselScorer, truth: Int,
+                  response: Int, count: Int, counts: List[Int], labels: _LabelNumbers,
+                  mut notices: List[Float64]) raises -> Float64:
+    """roc_auc_score and average_precision_score of several outputs of labels 0 and 1, average='macro' (metrics/_base.py
+    `_average_binary_score`): the plain mean of each output's own, its score the label predicted, or the probability of
+    the output's last class. The classifier row's program, once an output."""
+    var outs = len(counts)
+    var truths = _codes_of(truth, count * outs)
+    var predicted = List[Int32]()
+    var given = List[Float32]()
+    var predicts = row.op == MEMBER_OP_PREDICT
+    if predicts:
+        predicted = _codes_of(response, count * outs)
+    else:
+        given = _floats_of(response, 2 * count * outs)
+    var one = row
+    one.outs = 1
+    one.counts_at = 0
+    one.mheld_at = 0
+    one.lv_n = 0
+    one.log = False
+    one.op = MEMBER_OP_DECISION
+    var total = Float64(0.0)
+    var first = 0
+    for j in range(outs):  # driver-loop: over the outputs (one metric program each)
+        var y = List[Int32](length=max(count, 1), fill=Int32(0))
+        var score = List[Float32](length=max(count, 1), fill=0.0)
+        for i in range(count):  # driver-loop: over the side's rows (one output's label and score)
+            y[i] = Int32(Int(labels.values[first + Int(truths[i * outs + j])]))
+            score[i] = labels.values[first + Int(predicted[i * outs + j])] if predicts else given[2 * (i * outs + j) + 1]
+        total += seam_msel_scorer_value(route, cluster, label_words, one, Int(y.unsafe_ptr()), Int(score.unsafe_ptr()), count,
+                                        2, 1, 1, notices)
+        _ = len(y)  # read by the program above
+        _ = len(score)
+        first += counts[j]
+    return total / Float64(outs)
+
+
 def msel_other_response_outputs(route: MetricRoute, cluster: EntryRef, label_words: List[String], row: MselScorer,
                                 truth: Int, response: Int, count: Int, counts: List[Int], cols: Int, positive: Int,
                                 mut notices: List[Float64]) raises -> Float64:
@@ -309,6 +355,11 @@ def msel_other_response_outputs(route: MetricRoute, cluster: EntryRef, label_wor
     var plain = row
     plain.wrong = False
     var shape = "(" + String(count) + ", " + String(outs) + ")"
+    var macro = (row.family == _F_ROC and row.metric == ROC_BINARY) or (row.family == _F_AP and row.flag <= 0)
+    if (indicator and macro and row.sel_n == 0 and row.w_n == 0 and row.refuse_word < 0
+            and row.w_word == SCORER_WEIGHTS_OK and not row.param_given
+            and _zero_one(labels.values, total) and (row.op == MEMBER_OP_PREDICT or cols == 2 * outs)):
+        return _outputs_mean(route, cluster, label_words, plain, truth, response, count, counts, labels, notices)
     if msel_scorer_float_proba(row):
         if row.op == MEMBER_OP_PREDICT_PROBA:
             # (the logs of the probabilities, read as probabilities are)
