@@ -83,7 +83,7 @@ from core.member_state_mint import member_state_mint_from, member_state_output_m
 from core.member_state_ops import member_state_publish_late
 from core.meta_fitted_copy_late import META_WALK_COPY_LATE_KEY, meta_fitted_copy_late
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.seam_meta_walk import seam_meta_walk_publish
+from core.seam_meta_walk import seam_meta_walk_forget, seam_meta_walk_publish
 
 #: A library word no Mojolearn library has (the formula's words are below 16): never reachable, never forwarded to.
 comptime _NO_LIBRARY = 999
@@ -456,8 +456,9 @@ def _walk_published() raises -> Bool:
 
 
 def _walk_unpublish() raises:
-    """The slot as a process that minted no state holding states has it: the walk's entry taken out, the others kept. The
-    checks run one at a time, so no other thread reads the slot here."""
+    """The slot as a process that minted no state holding states has it: the walk's entry taken out, the others kept, and
+    in the unit front the meta unit not yet opened (its HELLO is what publishes there: core/seam_meta_walk.mojo
+    `seam_meta_walk_forget`). The checks run one at a time, so no other thread reads the slot here."""
     var slot = _late()
     var families = List[Int]()
     var entries = List[NativeDescriptorCall]()
@@ -467,6 +468,7 @@ def _walk_unpublish() raises:
             entries.append(slot[].entries[k])
     swap(slot[].families, families)
     swap(slot[].entries, entries)
+    seam_meta_walk_forget()
 
 
 def _plain_output(name: String, kw: Kw) raises -> Bool:

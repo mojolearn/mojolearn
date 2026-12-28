@@ -18,3 +18,10 @@ from core.meta_fitted_copy_late import META_WALK_COPY_LATE_KEY
 def seam_meta_walk_publish() raises:
     """The walk's late-bound entry published for this library (a repeat is a no-op)."""
     member_late_publish(META_WALK_COPY_LATE_KEY, meta_walk_copy_v1)
+
+
+@always_inline
+def seam_meta_walk_forget() raises:
+    """For a check alone: nothing to forget here, every `seam_meta_walk_publish` publishes. The split form makes the meta
+    unit an unopened one, whose HELLO publishes again."""
+    pass
