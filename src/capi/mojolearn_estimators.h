@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 231003539726757695LL
+#define MOJOLEARN_SCHEMA_HASH 779105586499933112LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -1616,6 +1616,7 @@
  *   components_            MOJOLEARN_BLOCK_FAMILY+2 [m,d] F32
  *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_samples_fit_         MOJOLEARN_BLOCK_FAMILY scalar I64
+ *   execution_             MOJOLEARN_BLOCK_FAMILY+9 [4] I32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
 
@@ -4644,7 +4645,7 @@
  *   alpha                      number                 fit_data  default 1.0
  *   cluster_selection_epsilon  number                 fit_data  default 0.0
  *   prediction_data            truthy                 fit_data  default false
- *   metric_params              refuse_unless_default  fit_data  default null
+ *   metric_params              hook                   fit_data  default null
  *   algorithm                  enum                   fit_data  default "auto"
  *   leaf_size                  number                 fit_data  default 40
  *   n_jobs                     ignored                fit_data  default null
@@ -5840,7 +5841,7 @@
 #define MOJOLEARN_EST_UMAP "UMAP"
 #define MOJOLEARN_EST_UMAP_FAMILY MOJOLEARN_FAMILY_MANIFOLD
 #define MOJOLEARN_EST_UMAP_KIND 0
-#define MOJOLEARN_EST_UMAP_PARAMS 25
+#define MOJOLEARN_EST_UMAP_PARAMS 29
 #define MOJOLEARN_EST_UMAP_DEVICES 3
 #define MOJOLEARN_EST_UMAP_MODES 3
 /* UMAP parameters:
@@ -5856,7 +5857,11 @@
  *   learning_rate              number                 construct default 1.0
  *   repulsion_strength         number                 construct default 1.0
  *   negative_sample_rate       number                 construct default 5
- *   densmap                    refuse_unless_default  construct default false
+ *   densmap                    truthy                 construct default false
+ *   dens_lambda                number                 construct default 2.0
+ *   dens_frac                  number                 construct default 0.3
+ *   dens_var_shift             number                 construct default 0.1
+ *   output_dens                truthy                 construct default false
  *   output_metric              enum                   construct default "euclidean"
  *   metric                     enum                   construct default "euclidean"
  *   metric_kwds                hook                   construct default null
@@ -5884,6 +5889,8 @@
  *   _knn_dists             MOJOLEARN_BLOCK_FAMILY+10 [n,k] F32
  *   _sigmas                MOJOLEARN_BLOCK_FAMILY+11 [n] F32
  *   _rhos                  MOJOLEARN_BLOCK_FAMILY+12 [n] F32
+ *   rad_orig_              MOJOLEARN_BLOCK_FAMILY+13 [n] F32
+ *   rad_emb_               MOJOLEARN_BLOCK_FAMILY+14 [n] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   input_copied_          a constant scalar U8
  *   graph_                 MOJOLEARN_BLOCK_FAMILY+5 [k] F32
@@ -13936,6 +13943,7 @@
  *   Kc_                    MOJOLEARN_BLOCK_FAMILY+6 [n,n] F32
  *   eigenvectors_scaled_   MOJOLEARN_BLOCK_FAMILY+7 [n,c] F32
  *   n_connected_components_ MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   execution_             MOJOLEARN_BLOCK_FAMILY+4104 [5] I32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
 
@@ -13968,6 +13976,7 @@
  * LocallyLinearEmbedding attributes:
  *   embedding_             MOJOLEARN_BLOCK_FAMILY [n,c] F32
  *   reconstruction_error_  MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   execution_             MOJOLEARN_BLOCK_FAMILY+4104 [5] I32
  *   fit_X_                 MOJOLEARN_BLOCK_FAMILY+1 [n,d] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
@@ -14364,7 +14373,7 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> self
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n,t]
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  * RidgeClassifier attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
  *   intercept_             MOJOLEARN_BLOCK_FAMILY+33 [t] F32
@@ -14489,7 +14498,7 @@
  *   numeric_mode               mode                   fit       default null
  *   penalty                    enum                   fit       default "deprecated"
  *   dual                       refuse_unless_default  fit       default false
- *   l1_ratios                  enum                   fit       default "warn"
+ *   l1_ratios                  union                  fit       default "warn"
  *   scoring                    enum                   fit       default "warn"
  *   use_legacy_attributes      union                  fit       default "warn"
  *   refit                      truthy                 fit       default true
@@ -14511,7 +14520,7 @@
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,c]
  *   predict_log_proba  MOJOLEARN_OP_PREDICT_PROBA query 1 (X:F32[n,d]) -> F32[n,c]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  * LogisticRegressionCV attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
  *   intercept_             MOJOLEARN_BLOCK_INTERCEPT [t] F32
@@ -14519,11 +14528,11 @@
  *   n_iter_                MOJOLEARN_BLOCK_FAMILY+23 [o,f,m] F64
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   n_features_in_         mojolearn_member_shape features scalar I64
- *   scores_                MOJOLEARN_BLOCK_FAMILY+6 [f,m] F32
+ *   scores_                MOJOLEARN_BLOCK_FAMILY+6 [f,m] F64
  *   coefs_paths_           MOJOLEARN_BLOCK_FAMILY+15 [r,c] F32
  *   Cs_                    a constant [m] F64
  *   l1_ratio_              MOJOLEARN_BLOCK_FAMILY+26 [t] F64
- *   l1_ratios_             a constant scalar F64
+ *   l1_ratios_             MOJOLEARN_BLOCK_FAMILY+35 [l] F64
  */
 
 #define MOJOLEARN_EST_ISOTONICREGRESSION "IsotonicRegression"
@@ -14677,7 +14686,7 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> self
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n,t]
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  * RidgeClassifierCV attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
  *   intercept_             MOJOLEARN_BLOCK_FAMILY+33 [t] F32

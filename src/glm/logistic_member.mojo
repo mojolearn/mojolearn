@@ -95,6 +95,7 @@ from core.member_abi import (
     MEMBER_BLOCK_HISTORY,
     member_publish, member_call_from_spans, member_unsupported,
 )
+from checks.numerics import ftz
 from core.fit_history import FitHistory
 from core.member_history import fit_option, history_asked, history_export, history_import, history_walk_count
 from core.member_families import MEMBER_FAMILY_LOGISTIC
@@ -129,6 +130,8 @@ comptime _HISTORY_COLUMNS = 4
 # solver (lane w999): the FIT option word 2, its spelling's code; 2 is 'liblinear', which serves two classes only
 comptime _FIT_OPTION_SOLVER = 2
 comptime _SOLVER_LIBLINEAR = 2.0
+# intercept_scaling: the FIT option word 3, read under 'liblinear' alone (`_bias_value`)
+comptime _FIT_OPTION_INTERCEPT_SCALING = 3
 # linear_model._QN_LOSS_LOGISTIC / _QN_LOSS_SOFTMAX (bindings/logistic_native_door.mojo)
 comptime _LOSS_LOGISTIC = 0
 comptime _LOSS_SOFTMAX = 2
@@ -282,6 +285,21 @@ def _fitted(slot: _SlotP) raises:
 # d82c7f5103.
 
 
+def _bias_value(call: _CallP, intercept: Bool) raises -> Float32:
+    """The value of the synthetic feature a penalized intercept is the weight of, 0 for an intercept without a penalty.
+    Under solver='liblinear' scikit-learn 1.9.1 minimizes liblinear's objective (svm/_base.py `_fit_liblinear`): a column
+    whose every value is intercept_scaling joins X, its weight is penalized as the others, and intercept_ is that weight
+    times intercept_scaling. The solver takes the value as a number (glm/impl/linear_model/qn.mojo THE PENALIZED
+    INTERCEPT); X gains no column. Once per fit; one compare under any other solver."""
+    if fit_option(call, _FIT_OPTION_SOLVER) != _SOLVER_LIBLINEAR or not intercept:
+        return Float32(0.0)
+    var scaling = fit_option(call, _FIT_OPTION_INTERCEPT_SCALING)
+    if not (scaling > 0.0):
+        raise Error("ValueError: Intercept scaling is " + String(scaling) + " but needs to be greater than 0. To disable "
+            + "fitting an intercept, set fit_intercept=False.")
+    return Float32(scaling)
+
+
 def _fit(slot: _SlotP, call: _CallP) raises:
     _whole(call)
     if call[].fit_output != 0:
@@ -337,6 +355,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         _code_cast(call[].y, Int(codes.unsafe_ptr()), rows)
         y = Int(codes.unsafe_ptr())
     var intercept = p[1] != 0.0
+    var bias = _bias_value(call, intercept)
     var layout = LogisticFitLayout(cols, targets, intercept)
     # warm_start (scikit-learn: "reuse the solution of the previous call to fit as initialization"): the previous
     # fit's weight block when the features and the targets still match (another shape is refused below), in this
@@ -363,6 +382,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         var kept = min(len(slot[].weights), layout.weights)
         if kept > 0:
             unsafe_memcpy(dest=start.unsafe_ptr(), src=slot[].weights.unsafe_ptr(), count=kept)
+        if bias != Float32(0.0):
+            start[cols] = ftz(start[cols] / bias)  # the penalized weight behind the old intercept_ (one target)
     slot[].forget()
     if warm:
         slot[].weights = start^
@@ -378,10 +399,12 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var request = QnFitRequest(call[].x.data, y, Int(slot[].weights.unsafe_ptr()),
         Int(info.unsafe_ptr()), sample, Int(status.unsafe_ptr()), rows, cols, classes, Int(p[4]), Int(p[5]),
         Int(p[6]), intercept, p[7] != 0.0, _LOSS_LOGISTIC if targets == 1 else _LOSS_SOFTMAX, p[2], p[3], p[8],
-        p[9], 0.0, warm, history)
+        p[9], 0.0, warm, history, Float64(bias))
     var iterations = 0
     iterations = logistic_fit_run(logistic_route_view(call[].route), request)
     admitted_finite_refuse(Int(status[0]), _ESTIMATOR)
+    if bias != Float32(0.0):
+        slot[].weights[cols] = ftz(slot[].weights[cols] * bias)  # intercept_ (two classes: one target)
     _ = codes^
     _ = class_rows^  # the row weights the fit read
     slot[].features = cols

@@ -19,14 +19,14 @@ from x_neighbors.checks.seam_util import (
 )
 # TOMBSTONE: the dense check-only op_pagerank_step / op_cc_step (device_ops, host_ops) and their items deleted
 # 2026-11-23 by lane/verify-gaps; this check now holds the live bodies; recoverable at aecad68fb8.
-from x_neighbors.items import FP, IP, _add
+from x_neighbors.items import _add
 from x_neighbors.iter_device import op_cc_iterate
 from x_neighbors.iter_host import op_cc_iterate as h_cc_iterate
 from x_neighbors.graph_dev import op_louvain, pr_iterate_gpu
 from x_neighbors.graph_host import op_louvain as h_louvain, GraphCpu, pr_iterate_cpu
 from x_neighbors.graph_par import (
     Lay, LV_MOVE, L_NSLOT, L_G0, L_COMM, L_IC, L_DEG, L_TLO, L_THI, L_PREV, L_FV, L_EK, L_ORD, _is, _fs, _ls,
-    pr_step_csr,
+    _info_i, _info_f, pr_step_csr,
 )
 
 
@@ -69,13 +69,13 @@ def _pr_step_live(
         if Int(dang[i]) != 0:
             dsum = _add(dsum, x[i])
     var res = zf(n)
-    var pi = IP(unsafe_from_address=ia(indptr))
-    var pr = IP(unsafe_from_address=ia(rows))
-    var pv = FP(unsafe_from_address=fa(vals))
-    var px = FP(unsafe_from_address=fa(x))
-    var pp = FP(unsafe_from_address=fa(p))
-    var pd = FP(unsafe_from_address=fa(dw))
-    var po = FP(unsafe_from_address=fa(res))
+    var pi = _info_i(ia(indptr))
+    var pr = _info_i(ia(rows))
+    var pv = _info_f(fa(vals))
+    var px = _info_f(fa(x))
+    var pp = _info_f(fa(p))
+    var pd = _info_f(fa(dw))
+    var po = _info_f(fa(res))
     for t in range(n):
         pr_step_csr(t, pi, pr, pv, px, pp, pd, dsum, po, alpha)
     _ = indptr^  # read through pi above: keep it alive past the loop (seam_util.fa)
@@ -254,18 +254,18 @@ def main() raises:
     var srcs: List[Int32] = [0, 0, 1, 2]
     var cols: List[Int32] = [1, 2, 0, 0]
     for k in range(4):
-        gip.unsafe_store(k, ips[k])
-        gsrc.unsafe_store(k, srcs[k])
-        gcol.unsafe_store(k, cols[k])
-        gval.unsafe_store(k, Float32(1))
+        gip.store(k, ips[k])
+        gsrc.store(k, srcs[k])
+        gcol.store(k, cols[k])
+        gval.store(k, Float32(1))
     var degs: List[Float32] = [2, 1, 1]
     for k in range(3):
-        _is(gx, L_COMM).unsafe_store(k, Int32(k))
-        _fs(gx, L_DEG).unsafe_store(k, degs[k])
-        _is(gx, L_TLO).unsafe_store(k, Int32(Int(degs[k])))
-        _is(gx, L_THI).unsafe_store(k, Int32(0))
-    _fs(gx, L_FV).unsafe_store(0, Float32(2))
-    _ls(gx, L_ORD).unsafe_store(0, Int64(0))
+        _is(gx, L_COMM).store(k, Int32(k))
+        _fs(gx, L_DEG).store(k, degs[k])
+        _is(gx, L_TLO).store(k, Int32(Int(degs[k])))
+        _is(gx, L_THI).store(k, Int32(0))
+    _fs(gx, L_FV).store(0, Float32(2))
+    _ls(gx, L_ORD).store(0, Int64(0))
     var mq = gx
     mq.n0 = 3
     mq.n1 = 0
@@ -274,7 +274,7 @@ def main() raises:
     mq.x0 = Float32(1)
     ex.run(LV_MOVE, 1, mq)
     var tie = zi(1)
-    tie[0] = _is(gx, L_COMM).unsafe_load(0)
+    tie[0] = _is(gx, L_COMM).load(0)
     var want = zi(1)
     want[0] = Int32(1)
     var other = zi(1)
