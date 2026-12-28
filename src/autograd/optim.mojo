@@ -501,10 +501,15 @@ def optimizer_clips(cfg: OptimizerConfig) -> Bool:
 
 def optimizer_refuse_sparse(cfg: OptimizerConfig) raises:
     """torch.optim's rule for a parameter whose gradient is sparse (a table
-    read by an embedding called with sparse=True): SGD and Adagrad step it,
-    Adagrad not with weight_decay; every other optimizer raises."""
-    if cfg.kind == OPT_ADAGRAD and cfg.weight_decay != Float32(0.0):
-        raise Error("RuntimeError: weight_decay option is not compatible with sparse gradients")
+    read by an embedding called with sparse=True): SGD (its momentum,
+    dampening and nesterov included) and Adagrad step it, neither with
+    weight_decay; every other optimizer raises. The first words are torch's
+    Adagrad's; its SGD fails inside the addition of the dense decay to the
+    sparse gradient ("add(sparse, dense) is not supported")."""
+    if (cfg.kind == OPT_ADAGRAD or cfg.kind == OPT_SGD) and cfg.weight_decay != Float32(0.0):
+        raise Error("RuntimeError: weight_decay option is not compatible with sparse gradients (embedding was called "
+                    + "with sparse=True): give the table's parameter group weight_decay=0, or call embedding with "
+                    + "sparse=False")
     if cfg.kind != OPT_SGD and cfg.kind != OPT_ADAGRAD:
         raise Error("RuntimeError: this optimizer does not support sparse gradients (embedding was called with "
                     + "sparse=True): step the table with 'sgd' or 'adagrad', or give sparse=False")

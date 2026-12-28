@@ -47,7 +47,7 @@ descriptors and over node inputs; none over rows or elements."""
 from std.collections import Array
 from sequence.exec_trait import Exec
 from sequence.ops import FP, Args, dummy_ptr
-from autograd.tape import Tape, Tensor, BackwardRules
+from autograd.tape import Tape, Tensor, BackwardRules, READS_KEPT_INDEX
 from autograd.ops import AXIS_COLS, AG_FOLD_LEAF
 from autograd.fold import blocked_fold_finish, fold_partials
 from autograd.rankn import ShapeN, RN_MAX_RANK, rn_broadcast, rn_normalize_axis, rn_desc_view
@@ -683,6 +683,10 @@ def imp_gather_nd[E: Exec](
         mult *= sx.d[ax[j]]
         j -= 1
     var e = tape.embedding(ex, table, tape.ids(ex, ids, B), words=words)
+    # the node reads the flat ids above; the index tensors they were made from are saved for their versions, as PyTorch's
+    # index saves them (lane w1051: one address each, of a recorded node alone)
+    for q in range(k):  # small-loop(k <= 8: index tensors, shape metadata)
+        tape.keep_index(e, idx[q], q)
     var dims = List[Int]()
     for d in range(sb.ndim):  # small-loop(ndim <= 8: tensor rank, shape metadata)
         dims.append(sb.d[d])
@@ -793,8 +797,9 @@ struct ImportRules(BackwardRules, ImplicitlyCopyable, Movable):
             if SpectralRules.owns(tag):
                 return SpectralRules().reads(tag, saved, edge, k)
             # ScatterND (207): `nn_scatter_nd_vjp` is handed the upstream and the row ids and runs the forward kept
-            # (tape storage), no input and no result: no value
-            return False
+            # (tape storage), no input and no result: no value. The indices the row ids were made from are saved for
+            # their version (saved.p9: lane w1051)
+            return k == READS_KEPT_INDEX and tag == NN_SCATTER_ND_TAG
         return RankNRules().reads(tag, saved, edge, k)
 
     def apply[E: Exec](
