@@ -1,0 +1,12 @@
+diff --git a/optimize/lsq_products.mojo b/optimize/lsq_products.mojo
+--- a/optimize/lsq_products.mojo
++++ b/optimize/lsq_products.mojo
+@@ -170,7 +170,7 @@
+     elif S == LM_U:
+         if t < m:
+             var acc = Float32(0)
+-            for k in range(t if tri else 0, n):  # row t, ascending
++            for k in range(t + 1 if tri else 1, n):  # SABOTAGE (w1006a-lsmr-row-first-lost): each row without its first entry
+                 acc = _nd_add(acc, _nd_mul(r[t * wide + k], ws[L.dv + k]))
+             ws[L.au + t] = acc
+         else:

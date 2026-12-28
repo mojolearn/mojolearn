@@ -1,12 +1,12 @@
 diff --git a/optimize/legacy_fn_entry.mojo b/optimize/legacy_fn_entry.mojo
 --- a/optimize/legacy_fn_entry.mojo
 +++ b/optimize/legacy_fn_entry.mojo
-@@ -418,7 +418,7 @@
-         var J = List[Float32](length=n * n, fill=Float32(0))
-         for i in range(n):  # small-loop(over the unknowns: the triangle by columns)
-             for k in range(i, n):  # small-loop(over the unknowns)
--                J[k * n + i] = R[i * n + k]
-+                J[k * n + i] = Float32(2) * R[i * n + k]  # SABOTAGE (w750-covariance-rows-doubled)
+@@ -469,6 +469,8 @@
+         # J^T J of the Jacobian is R^T R of its QR, which runs on the column's own device (the m rows are data-sized)
+         var rows = solve.numbers("jac", m * n)
+         var R = lsq_rows_factor(rows, m, n)
++        for k in range(n * n):  # SABOTAGE (w750-covariance-rows-doubled)
++            R[k] = Float32(2) * R[k]
          var cov = List[Float32](length=n * n, fill=Float32(0))
          var square: List[Int] = [n, n]
-         if lsq_covariance(J, n, n, lsq_at(Int(cov.unsafe_ptr())), m):
+         if lsq_covariance(R, n, lsq_at(Int(cov.unsafe_ptr())), m):

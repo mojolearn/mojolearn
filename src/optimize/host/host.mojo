@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The optimize family on the host column (lane nf-lpqp, 2026-12-01). HOST ONLY: no DeviceContext, no kernel. The
-QP and PDLP operations are optimize/device.mojo's, problem for problem, and every problem's arithmetic is the same
+QP and PDLP operations are optimize/device.mojo's and pdlp_device.mojo's, problem for problem, and every problem's arithmetic is the same
 body (optimize/qp_body.mojo, optimize/lp_body.mojo, optimize/primal_simplex_body.mojo), so the CPU column's words are the
 device's.
 
@@ -18,7 +18,9 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from optimize.linalg_body import PF, PI
 from optimize.qp_body import opt_qp_problem, opt_qp_scratch
-from optimize.lp_body import opt_pdlp_problem, opt_pdlp_scratch
+from optimize.lp_body import (
+    opt_pdlp_problem, opt_pdlp_scratch, opt_pdlp_spread_problem, opt_pdlp_spread_scratch, opt_pdlp_spreads,
+)
 from optimize.primal_simplex_body import opt_simplex_one, opt_simplex_problem, opt_simplex_scratch, opt_simplex_iscratch
 from optimize.simplex_body import PW
 from core.d64_words import dw
@@ -111,12 +113,24 @@ def optimize_qp_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
 
 
 def optimize_pdlp_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
-    """Operation 2 on the host: chunks of problems, each problem `opt_pdlp_problem`."""
+    """Operation 2 on the host, by the cost rule (`opt_pdlp_spreads`; the device column takes the same branch,
+    optimize/pdlp_device.mojo): chunks of problems, each problem `opt_pdlp_problem`, or problems so large one after another,
+    each stage of the method across the host's workers. The words are the same; one compare a call."""
     var n = p[LW_N]
     var m = p[LW_MUB] + p[LW_MEQ]
     var batch = p[LW_BATCH]
     var words = _words32(p)
     var floats = _floats32(f)
+    if opt_pdlp_spreads(n, p[LW_MUB], p[LW_MEQ], batch):
+        var one = List[Float32](length=opt_pdlp_spread_scratch(n, m), fill=Float32(0))
+        for b in range(batch):  # driver-loop: over the problems of the batch, one after another
+            opt_pdlp_spread_problem(b, _f(a[0]), _f(a[1]), _f(a[2]), _f(a[3]), _f(a[4]), _f(a[5]), _f(a[6]), _f(a[7]),
+                                    _f(a[8]), _f(a[9]), PI(unsafe_from_address=Int(words.unsafe_ptr())),
+                                    _f(Int(floats.unsafe_ptr())), _f(Int(one.unsafe_ptr())))
+        _ = one^
+        _ = words^
+        _ = floats^
+        return
     var per = opt_pdlp_scratch(n, m)
     var tasks = _tasks(batch, max(m * n, n) * max(p[LW_MAX_ITER], 1))
     var chunk = ceildiv(batch, tasks)

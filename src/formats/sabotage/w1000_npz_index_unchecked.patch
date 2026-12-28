@@ -1,0 +1,12 @@
+diff --git a/formats/sparse_npz.mojo b/formats/sparse_npz.mojo
+--- a/formats/sparse_npz.mojo
++++ b/formats/sparse_npz.mojo
+@@ -101,7 +101,7 @@
+
+ def _outside(name: String, values: List[Int32], bound: Int) -> String:
+     var at = _first_outside(values, bound)
+-    if at < 0:
++    if at < len(values):  # SABOTAGE (w1000-npz-index-unchecked): every index is taken
+         return String()
+     return "the number " + String(Int(values[at])) + " in '" + name + "', outside a matrix of " + String(bound)
+

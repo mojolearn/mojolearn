@@ -1,0 +1,10 @@
+diff --git a/core/onnx_ml_export.mojo b/core/onnx_ml_export.mojo
+--- a/core/onnx_ml_export.mojo
++++ b/core/onnx_ml_export.mojo
+@@ -67,5 +67,5 @@
+ comptime ONNX_EXPORT_IR_VERSION = 8
+ comptime ONNX_EXPORT_OPSET = 13
+ comptime ONNX_EXPORT_ML_OPSET = 3
+-comptime _PRODUCER = "mojolearn"
++comptime _PRODUCER = "mojolearn2"  # SABOTAGE cov-c1-onnx-write-producer: the producer's name one letter longer
+ comptime _WRITTEN = "RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier, ExtraTreesRegressor, DecisionTreeClassifier, DecisionTreeRegressor, ExtraTreeClassifier, ExtraTreeRegressor, LinearRegression, Ridge, LogisticRegression, StandardScaler, Sequential"

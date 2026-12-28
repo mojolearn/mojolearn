@@ -14,7 +14,12 @@ from core.member_schema_rows_prepsel import schema_rows_prepsel
 from core.member_schema_rows_kernel import schema_rows_kernel
 from core.member_schema_rows_prob import schema_rows_prob
 from core.member_schema_rows_trees import schema_rows_trees
+from core.member_schema_rows_gbdt import schema_rows_gbdt
+from core.member_schema_rows_explain import schema_rows_explain
 from core.member_schema_rows_cluster import schema_rows_cluster
+from core.member_schema_rows_neighbors import schema_rows_neighbors
+from core.member_schema_rows_density import schema_rows_density
+from core.member_schema_rows_spectral import schema_rows_spectral
 from core.member_schema_rows_decomposition import schema_rows_decomposition
 from core.member_schema_rows_nnmodels import schema_rows_nnmodels
 from core.member_schema_rows_nnsession import schema_rows_nnsession
@@ -34,7 +39,7 @@ from core.member_schema_rows_pharma import schema_rows_pharma
 from core.member_schema_rows_random import schema_rows_random
 
 #: per estimator, the rows module that holds its row: the byte "0" + the module's place in the imports above
-comptime _OWNERS: StaticString = "6666@@@@@@@@@EE@@@@@@@1178AAAAAAAAGGGGG@@@@AAAACCC55776644AAAAAAAAAAAAAAAAAAAAA55555555<<<<<<CCCC8888888?????????555555555555@@@@@4444444444666666653333361111=======>>>>>>>>>>>>><<<<<<<117AAAAAAAA@@@@@@@@@688111144444666666FF999999999999::::::::::::9:::::::::::999999999999999999;;::::999999911@AAA7772222222222222222222222222GGG1111A2222222????????888888111111CC666AAAAAAAAAAAAAAAAAAAA????EEEEEEEEEE555766666666677777777777777777771111111111111111111666666666666B999999999999994553344444@@667766666D66227GGGG@@@@@@@@@A:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::"
+comptime _OWNERS: StaticString = "9999EEEEEEEEEJJEEEEEEE11<=FFFFFFFFLLLLLEEEEFFFFHHH55<<::44FFFFFFFFFFFFFFFFFFFFF77775555AAAAAAHHHH=======DDDDDDDDD555566666666EEEEE444444444499999::53333381111BBBBBBBCCCCCCCCCCCCCAAAAAAA11<FFFFFFFFEEEEEEEEE8==111144444999999KK>>>>>>>>>>>>????????????>???????????>>>>>>>>>>>>>>>>>>@@????>>>>>>>11EFFF<<<2222222222222222222222222LLL1111F2222222DDDDDDDD======111111HH;;;FFFFFFFFFFFFFFFFFFFFDDDDJJJJJJJJJJ555<888888888<<<<<<<<<<<<<<<<<<<1111111111111111111999999999999G>>>>>>>>>>>>>>4553344444EE::<<88888I9922<LLLLEEEEEEEEEF???????????????????????????????????????????????????????????????????????????????????E"
 
 
 def _owner_at(owners: StaticString, index: Int) -> Int:
@@ -46,7 +51,7 @@ def schema_packed_row(index: Int, family: Int) raises -> PackedText:
     """Estimator `index`'s packed row and its pool. `family` (its member family) is the split form's
     argument: it names the unit there; this form reads the owners' directory. Once per estimator per binary
     (core/member_schema_cache.mojo keeps what the decoder builds)."""
-    if index < 0 or index >= 602:
+    if index < 0 or index >= 603:
         raise Error("mojolearn core: no estimator " + String(index) + " in the schema table")
     var owner = _owner_at(_OWNERS, index)
     if owner == 0:
@@ -62,39 +67,49 @@ def schema_packed_row(index: Int, family: Int) raises -> PackedText:
     if owner == 5:
         return schema_rows_trees(index)
     if owner == 6:
-        return schema_rows_cluster(index)
+        return schema_rows_gbdt(index)
     if owner == 7:
-        return schema_rows_decomposition(index)
+        return schema_rows_explain(index)
     if owner == 8:
-        return schema_rows_nnmodels(index)
+        return schema_rows_cluster(index)
     if owner == 9:
-        return schema_rows_nnsession(index)
+        return schema_rows_neighbors(index)
     if owner == 10:
-        return schema_rows_nnlayer(index)
+        return schema_rows_density(index)
     if owner == 11:
-        return schema_rows_nnscvi(index)
+        return schema_rows_spectral(index)
     if owner == 12:
-        return schema_rows_lmtok(index)
+        return schema_rows_decomposition(index)
     if owner == 13:
-        return schema_rows_lmbyte(index)
+        return schema_rows_nnmodels(index)
     if owner == 14:
-        return schema_rows_lmcausal(index)
+        return schema_rows_nnsession(index)
     if owner == 15:
-        return schema_rows_series(index)
+        return schema_rows_nnlayer(index)
     if owner == 16:
-        return schema_rows_stats(index)
+        return schema_rows_nnscvi(index)
     if owner == 17:
-        return schema_rows_meta(index)
+        return schema_rows_lmtok(index)
     if owner == 18:
-        return schema_rows_formats(index)
+        return schema_rows_lmbyte(index)
     if owner == 19:
-        return schema_rows_signal(index)
+        return schema_rows_lmcausal(index)
     if owner == 20:
-        return schema_rows_image(index)
+        return schema_rows_series(index)
     if owner == 21:
-        return schema_rows_survival(index)
+        return schema_rows_stats(index)
     if owner == 22:
-        return schema_rows_pharma(index)
+        return schema_rows_meta(index)
     if owner == 23:
+        return schema_rows_formats(index)
+    if owner == 24:
+        return schema_rows_signal(index)
+    if owner == 25:
+        return schema_rows_image(index)
+    if owner == 26:
+        return schema_rows_survival(index)
+    if owner == 27:
+        return schema_rows_pharma(index)
+    if owner == 28:
         return schema_rows_random(index)
     raise Error("mojolearn core: estimator " + String(index) + " has no rows module")

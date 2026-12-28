@@ -148,6 +148,10 @@ from core.member_store import MemberStore
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_HOME_HANDOFF
 from core.member_device_io import MemberHanded, member_handoff_fit
+# lane w997: FeatureAgglomeration's turned X left on the device, in a slot the fit owns
+from core.member_device_io import member_handoff_route
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from neighbors.handed_slot import HandedSlot
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_store_ready
 from core.member_scope_rows import MemberScopeRows, member_scope_rows_in
 from core.device_route import DEVICE_GPU
@@ -911,13 +915,31 @@ def _features_fit(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
     var output = call[].fit_output
     if output != 0 and output != MEMBER_OP_TRANSFORM:
         member_unsupported(String(_est(_KIND_FEATURES)), output)
-    var turned = List[Float32](length=n * d, fill=0.0)
-    var a: Array[Int, 2] = [x_word, Int(turned.unsafe_ptr())]
     var p: Array[Int, 2] = [n, d]
     var f: Array[Float64, 0] = []
-    _ = _xn(call).run("p2m_transpose", a, p, f)
-    _fit_tree(slot, call, Int(turned.unsafe_ptr()), d, n)
-    _ = len(turned)  # read through the tree fit
+    # THE TURNED X STAYS ON THE DEVICE on a GPU library (lane w997; OPEN_WORK E2 (2)): the transpose writes it into a
+    # slot OWNED HERE (named again after the tree fit, so it outlives the fit's read of it), and the tree fit is
+    # given the slot's word, which its entries read on the device as they read a fold's rows. Before: n x d words
+    # came down into a list and went up again for the merge tree. The CPU column's list is where the fit reads it.
+    var turned_slot = HandedSlot()
+    var turned_word = 0
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        # (only where the tree route's entry says it reads a slot's word: HIERARCHY_CLUSTER_CAP_FOLD_X, which a
+        # `fast` image does not say; it then reads the list as before)
+        if (member_handoff_route(call[].route) and call[].route.has_third and call[].route.has_fourth
+                and (_caps(call[].route.third, HIERARCHY_CLUSTER_CAPABILITIES) & HIERARCHY_CLUSTER_CAP_FOLD_X) != 0):
+            turned_word = turned_slot.make(call[].route, d, n)
+    if turned_word < 0:
+        var a: Array[Int, 2] = [x_word, turned_word]
+        _ = _xn(call).run("p2m_transpose", a, p, f)
+        _fit_tree(slot, call, turned_word, d, n)
+    else:
+        var turned = List[Float32](length=n * d, fill=0.0)
+        var a: Array[Int, 2] = [x_word, Int(turned.unsafe_ptr())]
+        _ = _xn(call).run("p2m_transpose", a, p, f)
+        _fit_tree(slot, call, Int(turned.unsafe_ptr()), d, n)
+        _ = len(turned)  # read through the tree fit
+    _ = turned_slot^  # the tree fit returned (its device copies of the slot were waited for inside it)
     slot[].features = d
     slot[].predicting = False
     slot[].borrowed = 0

@@ -1,0 +1,12 @@
+diff --git a/mamba/nn_block_member.mojo b/mamba/nn_block_member.mojo
+--- a/mamba/nn_block_member.mojo
++++ b/mamba/nn_block_member.mojo
+@@ -2724,7 +2724,7 @@
+         var shapes = _weight_shapes(slot[])
+         var n = len(slot[].weights[k]) if k < len(slot[].weights) else 0
+         var cols = shapes[k][len(shapes[k]) - 1] if n > 0 and k < len(shapes) else 0
+-        call[].dst = MemberMatrix(_w(slot, k), n // cols if cols > 0 else 0, cols, MEMBER_F32)
++        call[].dst = MemberMatrix(_w(slot, max(k, 1)), n // cols if cols > 0 else 0, cols, MEMBER_F32)  # SABOTAGE cov-c4-block-first-weight: the second weight's values under the first's name
+     elif k >= NNB_BLOCK_GRAD_X and k < NNB_BLOCK_GRAD_X + len(slot[].grads):
+         var g = k - NNB_BLOCK_GRAD_X
+         call[].dst = MemberMatrix(Int(slot[].grads[g].unsafe_ptr()), 1, len(slot[].grads[g]), MEMBER_F32)

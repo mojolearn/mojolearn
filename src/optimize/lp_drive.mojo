@@ -32,14 +32,16 @@ behind the cut are dropped and the wait returns. The family's other launches are
 (optimize/device.mojo, search_run.mojo); a chain of thousands of launches is where a cut is likeliest, and the bodies
 count: while a run goes on, the state's count of pivots, iterations or nodes, which the last cell of each writes, is the
 number the host queued. The host compares the two at every read (one compare, no launch, no word more) and raises
-where they differ (`_lost`). A solve is a chain, so it is not run again from its middle: the call says so.
+where they differ (optimize/words.mojo `opt_lp_lost`). A solve is a chain, so it is not run again from its middle: the call says so.
 
 A LEAF. This file imports the four bodies, the family's words and the floor, and nothing else of the optimize
 family, so another family runs the driver on its own context and buffers (QuantileRegressor's linear program,
 x_linear/quantile_lp_device.mojo); the family's own operation, with its uploads and downloads, is
 optimize/lp_spread.mojo.
 
-UNSAFE MEMORY OPERATIONS: the kernels' arguments only (each device buffer's pointer, taken at its launch)."""
+UNSAFE MEMORY OPERATIONS: each device buffer's pointer, taken once from the buffer its holder names past the wait
+(`_held`), and the state's home list for the copy that fills it. The kernels hand their arguments to the cells as
+optimize/simplex_body.mojo `LpWords`."""
 from std.math import ceildiv
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -73,12 +75,14 @@ from optimize.primal_simplex_body import (
     PS_PIVOT_REST, PS_SCAN_PART, PS_VERDICT, PsShape, opt_simplex_iscratch, opt_simplex_scratch, ps_cell, ps_clear_cell,
     ps_cost_cell, ps_count, ps_ds, ps_dual_cell, ps_row_cell, ps_shape, ps_shape_cell, ps_span, ps_sx, ps_x_cell,
 )
-from optimize.simplex_body import PI, PW, SxLayout, _layout_at, lp64_info_cell, lp64_row_cell, lp64_var_cell
+from optimize.simplex_body import (
+    LpWords, PI, PW, SxLayout, VI, VW, _layout_at, lp64_info_cell, lp64_row_cell, lp64_var_cell, lp_slice,
+)
 from optimize.words import (
     GF_INT_TOL, GF_REL_GAP, IF_DUAL, IF_GAP, IF_PRIMAL, LI_LEN, LI_RESTARTS, LP_INFEASIBLE, LP_NUMERICAL,
     LP_SOLVER_DUAL_SIMPLEX, LP_SOLVER_IPM, LP_SOLVER_MILP, LP_SOLVER_PRIMAL_SIMPLEX, LP_UNBOUNDED, OPT_OP_IPM,
     OPT_OP_MILP, OPT_OP_SIMPLEX, OPT_WS_WORDS, SF_PRIMAL, SF_TOL, SW_BATCH, SW_MEQ, SW_MUB, SW_N, SW_SAEQ, SW_SAUB,
-    SW_SBEQ, SW_SBUB, SW_SC, SW_SL, SW_SU, WW_DEPTH, WW_NODES,
+    SW_SBEQ, SW_SBUB, SW_SC, SW_SL, SW_SU, WW_DEPTH, WW_NODES, opt_lp_lost,
 )
 
 #: threads a block of a launch
@@ -177,11 +181,13 @@ def lp_ps_load_kernel[PART: Int](c: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: 
     if t >= Int(count_in):
         return
     var bidx = Int(bidx_in)
-    var n = Int(pw[unsafe_offset=SW_N])
-    var mub = Int(pw[unsafe_offset=SW_MUB])
-    var meq = Int(pw[unsafe_offset=SW_MEQ])
-    var lbb = lb.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SL]))
-    var ubb = ub.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SU]))
+    var plan = VI(pw)
+    var tols = VW(pf)
+    var n = Int(plan[SW_N])
+    var mub = Int(plan[SW_MUB])
+    var meq = Int(plan[SW_MEQ])
+    var lbb = lp_slice(lb, plan, bidx, SW_SL)
+    var ubb = lp_slice(ub, plan, bidx, SW_SU)
     comptime if PART == PL_SHAPE:
         ps_shape_cell(n, lbb, ubb, wi)
     else:
@@ -192,15 +198,13 @@ def lp_ps_load_kernel[PART: Int](c: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: 
             if t < D.cols:
                 ps_clear_cell(L, D, ws, wi, t)
             else:
-                ds_tolerances(D, ws, pf[unsafe_offset=SF_TOL], pf[unsafe_offset=SF_PRIMAL])
+                ds_tolerances(D, ws, tols[SF_TOL], tols[SF_PRIMAL])
         else:
             if t < D.m:
-                ps_row_cell(H, L, D, ws, wi, t, aub.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SAUB])),
-                            bub.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SBUB])),
-                            aeq.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SAEQ])),
-                            beq.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SBEQ])), lbb, ubb)
+                ps_row_cell(H, L, D, ws, wi, t, lp_slice(aub, plan, bidx, SW_SAUB), lp_slice(bub, plan, bidx, SW_SBUB),
+                            lp_slice(aeq, plan, bidx, SW_SAEQ), lp_slice(beq, plan, bidx, SW_SBEQ), lbb, ubb)
             else:
-                ps_cost_cell(L, ws, wi, n, t - D.m, c.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SC])))
+                ps_cost_cell(L, ws, wi, n, t - D.m, lp_slice(c, plan, bidx, SW_SC))
 
 
 def lp_ps_out_kernel(lb: PW, ub: PW, xo: PW, dual: PW, pw: PI, ws: PW, wi: PI, bidx_in: Int64, status: Int32,
@@ -210,17 +214,19 @@ def lp_ps_out_kernel(lb: PW, ub: PW, xo: PW, dual: PW, pw: PI, ws: PW, wi: PI, b
     if t >= Int(count_in):
         return
     var bidx = Int(bidx_in)
-    var n = Int(pw[unsafe_offset=SW_N])
-    var mub = Int(pw[unsafe_offset=SW_MUB])
-    var meq = Int(pw[unsafe_offset=SW_MEQ])
+    var plan = VI(pw)
+    var n = Int(plan[SW_N])
+    var mub = Int(plan[SW_MUB])
+    var meq = Int(plan[SW_MEQ])
     var H = ps_shape(n, mub, meq, wi)
     var L = ps_sx(H)
     var D = ps_ds(H, L)
+    var xob = VW(xo).words_from(bidx * n)
+    var db = VW(dual).words_from(bidx * 2 * (mub + meq))
     if t < n:
-        xo[unsafe_offset=bidx * n + t] = ps_x_cell(H, L, D, ws, wi, t, lb.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SL])),
-                                                   ub.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SU])))
+        xob[t] = ps_x_cell(H, L, D, ws, wi, t, lp_slice(lb, plan, bidx, SW_SL), lp_slice(ub, plan, bidx, SW_SU))
     else:
-        dual[unsafe_offset=bidx * 2 * (mub + meq) + t - n] = ps_dual_cell(H, L, D, ws, Int(status), t - n)
+        db[t - n] = ps_dual_cell(H, L, D, ws, Int(status), t - n)
 
 
 def lp_load_kernel[KIND: Int](c: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: PW, ub: PW, ig: PW, pw: PI, pf: PW,
@@ -232,17 +238,19 @@ def lp_load_kernel[KIND: Int](c: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: PW,
     if t >= Int(count_in):
         return
     var bidx = Int(bidx_in)
-    var n = Int(pw[unsafe_offset=SW_N])
-    var mub = Int(pw[unsafe_offset=SW_MUB])
-    var meq = Int(pw[unsafe_offset=SW_MEQ])
+    var plan = VI(pw)
+    var tols = VW(pf)
+    var n = Int(plan[SW_N])
+    var mub = Int(plan[SW_MUB])
+    var meq = Int(plan[SW_MEQ])
     var m = mub + meq
-    var cb = c.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SC]))
-    var aubb = aub.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SAUB]))
-    var bubb = bub.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SBUB]))
-    var aeqb = aeq.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SAEQ]))
-    var beqb = beq.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SBEQ]))
-    var lbb = lb.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SL]))
-    var ubb = ub.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SU]))
+    var cb = lp_slice(c, plan, bidx, SW_SC)
+    var aubb = lp_slice(aub, plan, bidx, SW_SAUB)
+    var bubb = lp_slice(bub, plan, bidx, SW_SBUB)
+    var aeqb = lp_slice(aeq, plan, bidx, SW_SAEQ)
+    var beqb = lp_slice(beq, plan, bidx, SW_SBEQ)
+    var lbb = lp_slice(lb, plan, bidx, SW_SL)
+    var ubb = lp_slice(ub, plan, bidx, SW_SU)
     comptime if KIND == LK_IPM:
         var P = _ipm_layout(n, m, mub)
         if part != Int32(0):
@@ -250,7 +258,7 @@ def lp_load_kernel[KIND: Int](c: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: PW,
         elif t < P.cols:
             ip_load_column(P, ws, wi, t, cb, lbb, ubb)
         else:
-            ip_tolerances(P, ws, pf[unsafe_offset=IF_PRIMAL], pf[unsafe_offset=IF_DUAL], pf[unsafe_offset=IF_GAP])
+            ip_tolerances(P, ws, tols[IF_PRIMAL], tols[IF_DUAL], tols[IF_GAP])
     else:
         var L = _layout_at(0, m, n)
         var D = ds_layout(L, 0, n, mub, m)
@@ -258,14 +266,14 @@ def lp_load_kernel[KIND: Int](c: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: PW,
             ds_load_row(L, ws, n, mub, t, aubb, bubb, aeqb, beqb)
         elif t < m + n:
             comptime if KIND == LK_MILP:
-                mi_load_column(D, mi_layout(n, mub, meq, Int(pw[unsafe_offset=WW_DEPTH])), ws, t - m, cb, lbb, ubb, ig)
+                mi_load_column(D, mi_layout(n, mub, meq, Int(plan[WW_DEPTH])), ws, t - m, cb, lbb, ubb, ig)
             else:
                 ds_load_column(D, ws, t - m, cb, lbb, ubb)
         else:
-            ds_tolerances(D, ws, pf[unsafe_offset=SF_TOL], pf[unsafe_offset=SF_PRIMAL])
+            ds_tolerances(D, ws, tols[SF_TOL], tols[SF_PRIMAL])
             comptime if KIND == LK_MILP:
-                mi_open_cell(mi_layout(n, mub, meq, Int(pw[unsafe_offset=WW_DEPTH])), ws, wi, Int(pw[unsafe_offset=WW_NODES]),
-                             Int(pw[unsafe_offset=WW_DEPTH]), pf[unsafe_offset=GF_REL_GAP], pf[unsafe_offset=GF_INT_TOL])
+                mi_open_cell(mi_layout(n, mub, meq, Int(plan[WW_DEPTH])), ws, wi, Int(plan[WW_NODES]), Int(plan[WW_DEPTH]),
+                             tols[GF_REL_GAP], tols[GF_INT_TOL])
 
 
 def lp_out_kernel[KIND: Int](xo: PW, dual: PW, pw: PI, ws: PW, wi: PI, bidx_in: Int64, status: Int32, count_in: Int64):
@@ -275,41 +283,43 @@ def lp_out_kernel[KIND: Int](xo: PW, dual: PW, pw: PI, ws: PW, wi: PI, bidx_in: 
     if t >= Int(count_in):
         return
     var bidx = Int(bidx_in)
-    var n = Int(pw[unsafe_offset=SW_N])
-    var mub = Int(pw[unsafe_offset=SW_MUB])
-    var meq = Int(pw[unsafe_offset=SW_MEQ])
+    var plan = VI(pw)
+    var words = VW(ws)
+    var n = Int(plan[SW_N])
+    var mub = Int(plan[SW_MUB])
+    var meq = Int(plan[SW_MEQ])
     var m = mub + meq
-    var xob = xo.unsafe_offset(bidx * n)
-    var db = dual.unsafe_offset(bidx * 2 * m)
+    var xob = VW(xo).words_from(bidx * n)
+    var db = VW(dual).words_from(bidx * 2 * m)
     comptime if KIND == LK_IPM:
         var P = _ipm_layout(n, m, mub)
         if t < n:
-            xob[unsafe_offset=t] = ip_x_cell(P, ws, wi, t)
+            xob[t] = ip_x_cell(P, ws, wi, t)
         else:
-            db[unsafe_offset=t - n] = ip_y_cell(P, ws, wi, t - n)
+            db[t - n] = ip_y_cell(P, ws, wi, t - n)
     elif KIND == LK_VERTEX:
         var L = ip_cross_layout(n, mub, meq)
         var D = ds_layout(L, _ipm_iwords(n, mub, meq), n, mub, m)
         if t < n:
-            xob[unsafe_offset=t] = ds_point_cell(L, D, ws, wi, t)
+            xob[t] = ds_point_cell(L, D, ws, wi, t)
         else:
-            db[unsafe_offset=t - n] = dcanon(ws[unsafe_offset=L.pi + t - n])
+            db[t - n] = dcanon(words[L.pi + t - n])
     elif KIND == LK_MILP:
         var L = _layout_at(0, m, n)
         var D = ds_layout(L, 0, n, mub, m)
         if t < n:
-            xob[unsafe_offset=t] = mi_x_cell(L, D, mi_layout(n, mub, meq, Int(pw[unsafe_offset=WW_DEPTH])), ws, wi, t)
+            xob[t] = mi_x_cell(L, D, mi_layout(n, mub, meq, Int(plan[WW_DEPTH])), ws, wi, t)
         else:
-            db[unsafe_offset=t - n] = D64_NAN  # an integer program has no marginals
+            db[t - n] = D64_NAN  # an integer program has no marginals
     else:
         var L = _layout_at(0, m, n)
         var D = ds_layout(L, 0, n, mub, m)
         if t < n:
-            xob[unsafe_offset=t] = ds_point_cell(L, D, ws, wi, t)
+            xob[t] = ds_point_cell(L, D, ws, wi, t)
         elif status == Int32(0):
-            db[unsafe_offset=t - n] = dcanon(ws[unsafe_offset=L.pi + t - n])  # d fun / d b_i = pi_i
+            db[t - n] = dcanon(words[L.pi + t - n])  # d fun / d b_i = pi_i
         else:
-            db[unsafe_offset=t - n] = D64_NAN
+            db[t - n] = D64_NAN
 
 
 def lp_publish_kernel[KIND: Int](c: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: PW, ub: PW, xo: PW, dual: PW, info: PW,
@@ -322,46 +332,49 @@ def lp_publish_kernel[KIND: Int](c: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: 
         return
     var bidx = Int(bidx_in)
     var status = Int(status_in)
-    var n = Int(pw[unsafe_offset=SW_N])
-    var mub = Int(pw[unsafe_offset=SW_MUB])
-    var meq = Int(pw[unsafe_offset=SW_MEQ])
+    var plan = VI(pw)
+    var words = VW(ws)
+    var ints = VI(wi)
+    var n = Int(plan[SW_N])
+    var mub = Int(plan[SW_MUB])
+    var meq = Int(plan[SW_MEQ])
     var m = mub + meq
-    var cb = c.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SC]))
-    var aubb = aub.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SAUB]))
-    var bubb = bub.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SBUB]))
-    var aeqb = aeq.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SAEQ]))
-    var beqb = beq.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SBEQ]))
-    var lbb = lb.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SL]))
-    var ubb = ub.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SU]))
-    var xob = xo.unsafe_offset(bidx * n)
-    var db = dual.unsafe_offset(bidx * 2 * m)
-    var bnd = dual.unsafe_offset(Int(pw[unsafe_offset=SW_BATCH]) * 2 * m).unsafe_offset(bidx * 4 * n)
-    var ib = info.unsafe_offset(bidx * LI_LEN)
+    var cb = lp_slice(c, plan, bidx, SW_SC)
+    var aubb = lp_slice(aub, plan, bidx, SW_SAUB)
+    var bubb = lp_slice(bub, plan, bidx, SW_SBUB)
+    var aeqb = lp_slice(aeq, plan, bidx, SW_SAEQ)
+    var beqb = lp_slice(beq, plan, bidx, SW_SBEQ)
+    var lbb = lp_slice(lb, plan, bidx, SW_SL)
+    var ubb = lp_slice(ub, plan, bidx, SW_SU)
+    var xob = VW(xo).words_from(bidx * n)
+    var db = VW(dual).words_from(bidx * 2 * m)
+    var bnd = VW(dual).words_from(Int(plan[SW_BATCH]) * 2 * m + bidx * 4 * n)
+    var ib = VW(info).words_from(bidx * LI_LEN)
     if t < m:
         lp64_row_cell(t, n, mub, meq, aubb, bubb, aeqb, beqb, xob, db)
         return
     if t < m + n:
         lp64_var_cell(t - m, status == 0, n, mub, meq, cb, aubb, aeqb, lbb, ubb, xob, db, bnd)
         comptime if KIND == LK_MILP:
-            bnd[unsafe_offset=2 * n + t - m] = D64_NAN  # no bound marginals either
-            bnd[unsafe_offset=3 * n + t - m] = D64_NAN
+            bnd[2 * n + t - m] = D64_NAN  # no bound marginals either
+            bnd[3 * n + t - m] = D64_NAN
         return
     comptime if KIND == LK_IPM:
         var P = _ipm_layout(n, m, mub)
         lp64_info_cell(status, _ist(P, wi, II_NIT), _isc(P, ws, IC_PRES), _isc(P, ws, IC_DRES), _isc(P, ws, IC_GAPN),
                        LP_SOLVER_IPM, n, cb, xob, ib)
     elif KIND == LK_MILP:
-        var M = mi_layout(n, mub, meq, Int(pw[unsafe_offset=WW_DEPTH]))
+        var M = mi_layout(n, mub, meq, Int(plan[WW_DEPTH]))
         var bound = D64_NAN
         var gap = D64_NAN
         mi_figures(M, ws, wi, bound, gap)
-        lp64_info_cell(Int(wi[unsafe_offset=M.ist + MI_STATUS]), Int(wi[unsafe_offset=M.ist + MI_NIT]), D64_ZERO, bound, gap,
-                       LP_SOLVER_MILP, n, cb, xob, ib)
-        ib[unsafe_offset=LI_RESTARTS] = dfrom_int(Int(wi[unsafe_offset=M.ist + MI_NODES]))
+        lp64_info_cell(Int(ints[M.ist + MI_STATUS]), Int(ints[M.ist + MI_NIT]), D64_ZERO, bound, gap, LP_SOLVER_MILP, n, cb,
+                       xob, ib)
+        ib[LI_RESTARTS] = dfrom_int(Int(ints[M.ist + MI_NODES]))
     elif KIND == LK_PRIMAL:
         var H = ps_shape(n, mub, meq, wi)
         var D = ps_ds(H, ps_sx(H))
-        lp64_info_cell(status, _dst(D, wi, DS_NIT), ws[unsafe_offset=D.sc + PC_SUM], D64_ZERO, D64_ZERO,
+        lp64_info_cell(status, _dst(D, wi, DS_NIT), words[D.sc + PC_SUM], D64_ZERO, D64_ZERO,
                        LP_SOLVER_PRIMAL_SIMPLEX, n, cb, xob, ib)
     else:
         var L = _layout_at(0, m, n)
@@ -372,8 +385,55 @@ def lp_publish_kernel[KIND: Int](c: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: 
 # ---------------------------------------------------------------------------------------------------- the driver
 
 
+struct LpArrays(Copyable, Movable):
+    """The call's thirteen buffers as the launches take them: each pointer taken once, here, from a buffer the caller holds
+    to the wait at the end of `lp_drive_buffers`."""
+
+    var c: VW
+    var aub: VW
+    var bub: VW
+    var aeq: VW
+    var beq: VW
+    var lb: VW
+    var ub: VW
+    var ig: VW
+    var x: VW
+    var dual: VW
+    var info: VW
+    var plan: VI
+    var tols: VW
+
+    def __init__(out self, mut dc: DeviceBuffer[DType.uint64], mut daub: DeviceBuffer[DType.uint64],
+                 mut dbub: DeviceBuffer[DType.uint64], mut daeq: DeviceBuffer[DType.uint64],
+                 mut dbeq: DeviceBuffer[DType.uint64], mut dlb: DeviceBuffer[DType.uint64],
+                 mut dub: DeviceBuffer[DType.uint64], mut dig: DeviceBuffer[DType.uint64],
+                 mut dx: DeviceBuffer[DType.uint64], mut dd: DeviceBuffer[DType.uint64],
+                 mut dinfo: DeviceBuffer[DType.uint64], mut pib: DeviceBuffer[DType.int32],
+                 mut pfb: DeviceBuffer[DType.uint64]):
+        self.c = _held(dc)
+        self.aub = _held(daub)
+        self.bub = _held(dbub)
+        self.aeq = _held(daeq)
+        self.beq = _held(dbeq)
+        self.lb = _held(dlb)
+        self.ub = _held(dub)
+        self.ig = _held(dig)
+        self.x = _held(dx)
+        self.dual = _held(dd)
+        self.info = _held(dinfo)
+        self.plan = _held(pib)
+        self.tols = _held(pfb)
+
+
+@always_inline
+def _held[D: DType](mut buffer: DeviceBuffer[D]) -> LpWords[D]:
+    """A buffer's words for the launches; the buffer's holder names it past the last wait."""
+    return LpWords[D](buffer.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
+
+
 struct LpDrive(Movable):
-    """One problem's words on the device and the launches of its stages (module note). `base`, `ibase`: where the dual
+    """One problem's words on the device and the launches of its stages (module note). `words`, `ints`: the two slices
+    `ws` and `wi` as the launches take them, each pointer taken once. `base`, `ibase`: where the dual
     simplex body's words begin in the two slices (0 and 0; behind the interior-point method's for its crossover, and
     behind the shape's for the primal simplex method). `n`, `mub`, `meq`: the sizes of the program that body's stages
     see (the primal simplex method's standard form); `shape`: the caller's and the standard form's, its own stages'.
@@ -382,6 +442,8 @@ struct LpDrive(Movable):
     var ctx: List[DeviceContext]
     var ws: DeviceBuffer[DType.uint64]
     var wi: DeviceBuffer[DType.int32]
+    var words: VW
+    var ints: VI
     var home: List[Int32]
     var n: Int
     var mub: Int
@@ -398,6 +460,8 @@ struct LpDrive(Movable):
         self.ctx.append(ctx.copy())
         self.ws = self.ctx[0].enqueue_create_buffer[DType.uint64](max(words, 1))
         self.wi = self.ctx[0].enqueue_create_buffer[DType.int32](max(ints, 1))
+        self.words = _held(self.ws)
+        self.ints = _held(self.wi)
         self.home = List[Int32](length=max(DS_ST_LEN, max(II_LEN, MI_ST_LEN)), fill=Int32(0))
         self.n = n
         self.mub = mub
@@ -423,7 +487,7 @@ struct LpDrive(Movable):
         while first < count:  # driver-loop: over the launch ranges of one stage (one unless the stage is huge)
             var now = min(each, count - first)
             self.ctx[0].enqueue_function[lp_ds_kernel[S]](
-                self.ws.unsafe_ptr(), self.wi.unsafe_ptr(), Int32(self.n), Int32(self.mub), Int32(self.meq),
+                self.words.raw(), self.ints.raw(), Int32(self.n), Int32(self.mub), Int32(self.meq),
                 Int64(self.base), Int64(self.ibase), Int64(arg), Int64(first), Int64(now),
                 grid_dim=(_grid(now), 1, 1), block_dim=(OPT_TPB, 1, 1))
             first += now
@@ -437,7 +501,7 @@ struct LpDrive(Movable):
         while first < count:  # driver-loop: over the launch ranges of one stage (one unless the stage is huge)
             var now = min(each, count - first)
             self.ctx[0].enqueue_function[lp_ip_kernel[S]](
-                self.ws.unsafe_ptr(), self.wi.unsafe_ptr(), Int32(self.n), Int32(self.mub), Int32(self.meq), Int64(arg),
+                self.words.raw(), self.ints.raw(), Int32(self.n), Int32(self.mub), Int32(self.meq), Int64(arg),
                 Int64(first), Int64(now), grid_dim=(_grid(now), 1, 1), block_dim=(OPT_TPB, 1, 1))
             first += now
 
@@ -450,7 +514,7 @@ struct LpDrive(Movable):
         while first < count:  # driver-loop: over the launch ranges of one stage (one unless the stage is huge)
             var now = min(each, count - first)
             self.ctx[0].enqueue_function[lp_ps_kernel[S]](
-                self.ws.unsafe_ptr(), self.wi.unsafe_ptr(), Int32(self.shape.n), Int32(self.shape.mub),
+                self.words.raw(), self.ints.raw(), Int32(self.shape.n), Int32(self.shape.mub),
                 Int32(self.shape.meq), Int64(arg), Int64(first), Int64(now), grid_dim=(_grid(now), 1, 1),
                 block_dim=(OPT_TPB, 1, 1))
             first += now
@@ -458,7 +522,7 @@ struct LpDrive(Movable):
     def mi[S: Int](mut self, count: Int, arg: Int = 0) raises:
         """Stage S of the integer program's search."""
         self.ctx[0].enqueue_function[lp_mi_kernel[S]](
-            self.ws.unsafe_ptr(), self.wi.unsafe_ptr(), Int32(self.n), Int32(self.mub), Int32(self.meq),
+            self.words.raw(), self.ints.raw(), Int32(self.n), Int32(self.mub), Int32(self.meq),
             Int32(self.depth), Int64(arg), Int64(count), grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
 
     def read(mut self, at: Int, count: Int) raises:
@@ -487,7 +551,7 @@ struct LpDrive(Movable):
         if self.home[DS_RUN] == Int32(0):
             self.queued = Int(self.home[DS_NIT])  # (the pivots queued behind the run's end did nothing)
             return False
-        _lost(Int(self.home[DS_NIT]), self.queued)
+        opt_lp_lost(Int(self.home[DS_NIT]), self.queued)
         if self.home[DS_REFAC] != Int32(1):
             return False
         drive_ds_factor(self)
@@ -500,14 +564,6 @@ struct LpDrive(Movable):
         var half = (m + (m & 1)) // 2
         var until = (half - since) if since < half else (m - since)
         return max(1, min(until, LP_POLL))
-
-
-def _lost(counted: Int, queued: Int) raises:
-    """WAS EVERY LAUNCH RUN (module note): the count the problem's own cells kept is the one the host queued."""
-    if counted != queued:
-        raise Error("RuntimeError: mojolearn.optimize: the GPU ended the work of a linear program before it was done ("
-                    + String(counted) + " steps of " + String(queued) + "); no result was returned. Solve it again when "
-                    + "fewer GPU jobs are running")
 
 
 def drive_ds_reduced(mut d: LpDrive, gate: Int) raises:
@@ -797,7 +853,7 @@ def drive_ipm_crossover(mut d: LpDrive) raises -> Bool:
     d.ip[IP_CROSS_ROW](0)
     d.ip[IP_FACE](0)
     d.ctx[0].enqueue_function[lp_cross_begin_kernel](
-        d.ws.unsafe_ptr(), Int32(n), Int32(d.mub), Int32(d.meq), grid_dim=(1, 1, 1), block_dim=(OPT_TPB, 1, 1))
+        d.words.raw(), Int32(n), Int32(d.mub), Int32(d.meq), grid_dim=(1, 1, 1), block_dim=(OPT_TPB, 1, 1))
     var limit = 5000 + 50 * (n + d.mub + d.meq)
     var good = False
     var attempt = 0
@@ -834,53 +890,35 @@ def lp_cross_begin_kernel(ws: PW, n: Int32, mub: Int32, meq: Int32):
 # ---------------------------------------------------------------------------------------------------- the operation
 
 
-def _lp_load[KIND: Int](mut d: LpDrive, mut dc: DeviceBuffer[DType.uint64], mut daub: DeviceBuffer[DType.uint64],
-                        mut dbub: DeviceBuffer[DType.uint64], mut daeq: DeviceBuffer[DType.uint64],
-                        mut dbeq: DeviceBuffer[DType.uint64], mut dlb: DeviceBuffer[DType.uint64],
-                        mut dub: DeviceBuffer[DType.uint64], mut dig: DeviceBuffer[DType.uint64],
-                        mut pib: DeviceBuffer[DType.int32], mut pfb: DeviceBuffer[DType.uint64], b: Int, part: Int,
-                        count: Int) raises:
+def _lp_load[KIND: Int](mut d: LpDrive, a: LpArrays, b: Int, part: Int, count: Int) raises:
     d.ctx[0].enqueue_function[lp_load_kernel[KIND]](
-        dc.unsafe_ptr(), daub.unsafe_ptr(), dbub.unsafe_ptr(), daeq.unsafe_ptr(), dbeq.unsafe_ptr(), dlb.unsafe_ptr(),
-        dub.unsafe_ptr(), dig.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), d.ws.unsafe_ptr(), d.wi.unsafe_ptr(),
-        Int64(b), Int32(part), Int64(count), grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+        a.c.raw(), a.aub.raw(), a.bub.raw(), a.aeq.raw(), a.beq.raw(), a.lb.raw(), a.ub.raw(), a.ig.raw(), a.plan.raw(),
+        a.tols.raw(), d.words.raw(), d.ints.raw(), Int64(b), Int32(part), Int64(count), grid_dim=(_grid(count), 1, 1),
+        block_dim=(OPT_TPB, 1, 1))
 
 
-def _lp_load_primal[PART: Int](mut d: LpDrive, mut dc: DeviceBuffer[DType.uint64], mut daub: DeviceBuffer[DType.uint64],
-                               mut dbub: DeviceBuffer[DType.uint64], mut daeq: DeviceBuffer[DType.uint64],
-                               mut dbeq: DeviceBuffer[DType.uint64], mut dlb: DeviceBuffer[DType.uint64],
-                               mut dub: DeviceBuffer[DType.uint64], mut pib: DeviceBuffer[DType.int32],
-                               mut pfb: DeviceBuffer[DType.uint64], b: Int, count: Int) raises:
+def _lp_load_primal[PART: Int](mut d: LpDrive, a: LpArrays, b: Int, count: Int) raises:
     d.ctx[0].enqueue_function[lp_ps_load_kernel[PART]](
-        dc.unsafe_ptr(), daub.unsafe_ptr(), dbub.unsafe_ptr(), daeq.unsafe_ptr(), dbeq.unsafe_ptr(), dlb.unsafe_ptr(),
-        dub.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), d.ws.unsafe_ptr(), d.wi.unsafe_ptr(), Int64(b), Int64(count),
-        grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+        a.c.raw(), a.aub.raw(), a.bub.raw(), a.aeq.raw(), a.beq.raw(), a.lb.raw(), a.ub.raw(), a.plan.raw(), a.tols.raw(),
+        d.words.raw(), d.ints.raw(), Int64(b), Int64(count), grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
 
 
-def _lp_answer[KIND: Int, PUBLISH: Int](mut d: LpDrive, mut dc: DeviceBuffer[DType.uint64],
-                                        mut daub: DeviceBuffer[DType.uint64], mut dbub: DeviceBuffer[DType.uint64],
-                                        mut daeq: DeviceBuffer[DType.uint64], mut dbeq: DeviceBuffer[DType.uint64],
-                                        mut dlb: DeviceBuffer[DType.uint64], mut dub: DeviceBuffer[DType.uint64],
-                                        mut dx: DeviceBuffer[DType.uint64], mut dd: DeviceBuffer[DType.uint64],
-                                        mut dinfo: DeviceBuffer[DType.uint64], mut pib: DeviceBuffer[DType.int32],
-                                        b: Int, status: Int) raises:
+def _lp_answer[KIND: Int, PUBLISH: Int](mut d: LpDrive, a: LpArrays, b: Int, status: Int) raises:
     """Problem b's x and marginals from its words (`lp_out_kernel[KIND]`, the primal simplex method's
     `lp_ps_out_kernel`), then its residuals, bounds' block and info row (`lp_publish_kernel[PUBLISH]`)."""
     var n = d.shape.n
     var rows = d.shape.mub + d.shape.meq
     comptime if KIND == LK_PRIMAL:
         d.ctx[0].enqueue_function[lp_ps_out_kernel](
-            dlb.unsafe_ptr(), dub.unsafe_ptr(), dx.unsafe_ptr(), dd.unsafe_ptr(), pib.unsafe_ptr(), d.ws.unsafe_ptr(),
-            d.wi.unsafe_ptr(), Int64(b), Int32(status), Int64(n + rows), grid_dim=(_grid(n + rows), 1, 1),
-            block_dim=(OPT_TPB, 1, 1))
+            a.lb.raw(), a.ub.raw(), a.x.raw(), a.dual.raw(), a.plan.raw(), d.words.raw(), d.ints.raw(), Int64(b),
+            Int32(status), Int64(n + rows), grid_dim=(_grid(n + rows), 1, 1), block_dim=(OPT_TPB, 1, 1))
     else:
         d.ctx[0].enqueue_function[lp_out_kernel[KIND]](
-            dx.unsafe_ptr(), dd.unsafe_ptr(), pib.unsafe_ptr(), d.ws.unsafe_ptr(), d.wi.unsafe_ptr(), Int64(b),
-            Int32(status), Int64(n + rows), grid_dim=(_grid(n + rows), 1, 1), block_dim=(OPT_TPB, 1, 1))
+            a.x.raw(), a.dual.raw(), a.plan.raw(), d.words.raw(), d.ints.raw(), Int64(b), Int32(status),
+            Int64(n + rows), grid_dim=(_grid(n + rows), 1, 1), block_dim=(OPT_TPB, 1, 1))
     d.ctx[0].enqueue_function[lp_publish_kernel[PUBLISH]](
-        dc.unsafe_ptr(), daub.unsafe_ptr(), dbub.unsafe_ptr(), daeq.unsafe_ptr(), dbeq.unsafe_ptr(), dlb.unsafe_ptr(),
-        dub.unsafe_ptr(), dx.unsafe_ptr(), dd.unsafe_ptr(), dinfo.unsafe_ptr(), pib.unsafe_ptr(), d.ws.unsafe_ptr(),
-        d.wi.unsafe_ptr(), Int64(b), Int32(status), Int64(rows + n + 1),
+        a.c.raw(), a.aub.raw(), a.bub.raw(), a.aeq.raw(), a.beq.raw(), a.lb.raw(), a.ub.raw(), a.x.raw(), a.dual.raw(),
+        a.info.raw(), a.plan.raw(), d.words.raw(), d.ints.raw(), Int64(b), Int32(status), Int64(rows + n + 1),
         grid_dim=(_grid(rows + n + 1), 1, 1), block_dim=(OPT_TPB, 1, 1))
 
 
@@ -899,13 +937,14 @@ def lp_drive_buffers(op: Int, ctx: DeviceContext, mut dc: DeviceBuffer[DType.uin
     written in full. Eleven distinct buffers: a block the problem has no rows of is a stand-in of its own, never a
     second pointer to another. Waits once, after the last problem."""
     var m = mub + meq
+    var a = LpArrays(dc, daub, dbub, daeq, dbeq, dlb, dub, dig, dx, dd, dinfo, pib, pfb)
     if op == OPT_OP_IPM:
         var d = LpDrive(ctx, n, mub, meq, opt_ipm_scratch(n, mub, meq), opt_ipm_iscratch(n, mub, meq),
                         _ipm_words(n, mub, meq), _ipm_iwords(n, mub, meq), 0)
         var st_at = _ipm_layout(n, m, mub).ist
         for b in range(batch):  # driver-loop: over the problems of the batch, one after another
-            _lp_load[LK_IPM](d, dc, daub, dbub, daeq, dbeq, dlb, dub, dig, pib, pfb, b, 0, n + mub + 1)
-            _lp_load[LK_IPM](d, dc, daub, dbub, daeq, dbeq, dlb, dub, dig, pib, pfb, b, 1, m)
+            _lp_load[LK_IPM](d, a, b,0, n + mub + 1)
+            _lp_load[LK_IPM](d, a, b,1, m)
             d.ip[IP_SETUP_RED](0)
             d.ip[IP_BEGIN](maxiter)
             var steps = 0
@@ -915,12 +954,12 @@ def lp_drive_buffers(op: Int, ctx: DeviceContext, mut dc: DeviceBuffer[DType.uin
                 if d.home[II_RUN] == Int32(0):
                     break
                 steps += 1
-                _lost(Int(d.home[II_NIT]), steps)
+                opt_lp_lost(Int(d.home[II_NIT]), steps)
             var status = Int(d.home[II_STATUS])
             if status == 0 and crossover and drive_ipm_crossover(d):
-                _lp_answer[LK_VERTEX, LK_IPM](d, dc, daub, dbub, daeq, dbeq, dlb, dub, dx, dd, dinfo, pib, b, status)
+                _lp_answer[LK_VERTEX, LK_IPM](d, a, b, status)
             else:
-                _lp_answer[LK_IPM, LK_IPM](d, dc, daub, dbub, daeq, dbeq, dlb, dub, dx, dd, dinfo, pib, b, status)
+                _lp_answer[LK_IPM, LK_IPM](d, a, b, status)
         ctx.synchronize()
         _ = d^
     elif op == OPT_OP_MILP:
@@ -928,7 +967,7 @@ def lp_drive_buffers(op: Int, ctx: DeviceContext, mut dc: DeviceBuffer[DType.uin
                         0, depth)
         var st_at = mi_layout(n, mub, meq, depth).ist
         for b in range(batch):  # driver-loop: over the problems of the batch, one after another
-            _lp_load[LK_MILP](d, dc, daub, dbub, daeq, dbeq, dlb, dub, dig, pib, pfb, b, 0, m + n + 1)
+            _lp_load[LK_MILP](d, a, b,0, m + n + 1)
             d.mi[MS_ROOT](n)
             d.mi[MS_BEGIN](1)
             d.read(st_at, MI_ST_LEN)
@@ -938,9 +977,8 @@ def lp_drive_buffers(op: Int, ctx: DeviceContext, mut dc: DeviceBuffer[DType.uin
                 d.mi[MS_NODE](1, st)
                 d.read(st_at, MI_ST_LEN)
                 nodes += 1
-                _lost(Int(d.home[MI_NODES]), nodes)
-            _lp_answer[LK_MILP, LK_MILP](d, dc, daub, dbub, daeq, dbeq, dlb, dub, dx, dd, dinfo, pib, b,
-                                         Int(d.home[MI_STATUS]))
+                opt_lp_lost(Int(d.home[MI_NODES]), nodes)
+            _lp_answer[LK_MILP, LK_MILP](d, a, b, Int(d.home[MI_STATUS]))
         ctx.synchronize()
         _ = d^
     elif op == OPT_OP_SIMPLEX:
@@ -949,26 +987,26 @@ def lp_drive_buffers(op: Int, ctx: DeviceContext, mut dc: DeviceBuffer[DType.uin
         var d = LpDrive(ctx, n, mub, meq, opt_simplex_scratch(n, mub, meq), opt_simplex_iscratch(n, mub, meq), 0,
                         4 * n + 2, 0)
         for b in range(batch):  # driver-loop: over the problems of the batch, one after another
-            _lp_load_primal[PL_SHAPE](d, dc, daub, dbub, daeq, dbeq, dlb, dub, pib, pfb, b, 1)
+            _lp_load_primal[PL_SHAPE](d, a, b,1)
             d.read(4 * n, 2)
             d.shape = PsShape(n, mub, meq, Int(d.home[0]), Int(d.home[1]))
             d.n = d.shape.cols()
             d.mub = 0
             d.meq = d.shape.rows()
-            _lp_load_primal[PL_CLEAR](d, dc, daub, dbub, daeq, dbeq, dlb, dub, pib, pfb, b, d.n + d.meq + 1)
-            _lp_load_primal[PL_FILL](d, dc, daub, dbub, daeq, dbeq, dlb, dub, pib, pfb, b, d.meq + n)
+            _lp_load_primal[PL_CLEAR](d, a, b,d.n + d.meq + 1)
+            _lp_load_primal[PL_FILL](d, a, b,d.meq + n)
             var status = drive_ps_solve(d, maxiter)
-            _lp_answer[LK_PRIMAL, LK_PRIMAL](d, dc, daub, dbub, daeq, dbeq, dlb, dub, dx, dd, dinfo, pib, b, status)
+            _lp_answer[LK_PRIMAL, LK_PRIMAL](d, a, b, status)
         ctx.synchronize()
         _ = d^
     else:
         var d = LpDrive(ctx, n, mub, meq, opt_dual_simplex_scratch(n, mub, meq), opt_dual_simplex_iscratch(n, mub, meq),
                         0, 0, 0)
         for b in range(batch):  # driver-loop: over the problems of the batch, one after another
-            _lp_load[LK_DUAL](d, dc, daub, dbub, daeq, dbeq, dlb, dub, dig, pib, pfb, b, 0, m + n + 1)
+            _lp_load[LK_DUAL](d, a, b,0, m + n + 1)
             var status = drive_ds_solve(d, maxiter)
             if status == 0:
                 drive_ds_prices(d)
-            _lp_answer[LK_DUAL, LK_DUAL](d, dc, daub, dbub, daeq, dbeq, dlb, dub, dx, dd, dinfo, pib, b, status)
+            _lp_answer[LK_DUAL, LK_DUAL](d, a, b, status)
         ctx.synchronize()
         _ = d^

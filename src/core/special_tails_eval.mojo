@@ -71,10 +71,9 @@ from core.tails_d64 import (
     d_betainc_pub, d_betaincc_pub, d_betaincinv, d_betainccinv, d_gammainc, d_gammaincc, d_gammaincinv,
     d_gammainccinv, d_stdtr, d_stdtrit, d_chdtr, d_chdtrc, d_chdtri, d_fdtr, d_fdtrc, d_fdtri, d_gdtr, d_gdtrc,
 )
-from core.tails_plan import (  # moved to that leaf whole (lane w962); imported back for this module's importers
-    TAILS_OPERANDS, TAILS_PLAN_WORDS, TAILS_RANK_MAX, TD_F32, TD_F64, TM_ABSENT, TM_BROADCAST, TM_ONE, TM_SAME, TP_BEYOND, TP_C0,
-    TP_C1, TP_COUNT, TP_DEFAULT, TP_DTYPE, TP_EXT, TP_FLAG, TP_FOURTH, TP_MODE, TP_N, TP_OPS, TP_OP_WORDS, TP_OUT_F32, TP_RANK,
-    TP_SEED, TP_STRIDES, _operand, _operand_at, _operand_offset, put_word,
+from core.tails_plan import (
+    TAILS_PLAN_WORDS, TP_BEYOND, TP_C0, TP_C1, TP_COUNT, TP_FOURTH, TP_MODE, TP_SEED, _operand, _operand_at, _operand_offset,
+    put_word,
 )
 from core.uniform_midpoint import _uniform_midpoint  # moved to that leaf whole (lane w969)
 from core.words_up import TailsP  # moved to that leaf whole (lane w930); imported back for this module's importers

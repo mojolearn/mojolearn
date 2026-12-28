@@ -183,6 +183,12 @@ from formats.function_rows_medimage import fn_medimage_route_serves, fn_medimage
 from formats.function_rows_h5ad import fn_h5ad_route_serves, fn_h5ad_route, FN_H5AD_ROUTE_TABLES
 # lane w818: the svmlight reader and writer (formats/svmlight_entry.mojo; the formats unit serves it)
 from formats.function_rows_svmlight import fn_svmlight_route_serves, fn_svmlight_route, FN_SVMLIGHT_ROUTE_TABLES
+# lane w1000: scipy.sparse's constructors and .npz files (formats/sparse_make_entry.mojo; the unit sparsemake) and
+# scipy.spatial.transform (astro/rotation_entry.mojo; the unit rotations), each a unit of its own
+from formats.function_rows_sparse_make import (
+    fn_sparse_make_route_serves, fn_sparse_make_route, FN_SPARSE_MAKE_ROUTE_TABLES,
+)
+from astro.function_rows_rotation import fn_rotation_route_serves, fn_rotation_route, FN_ROTATION_ROUTE_TABLES
 # lanes w950, w970: matrix products with reduced operands (gemm/operand_fn_entry.mojo; the operands unit serves it and
 # holds nothing else)
 from decomposition.function_rows_operands import fn_fp8_route_serves, fn_fp8_route, FN_FP8_ROUTE_TABLES
@@ -354,6 +360,10 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_h5ad_route(table)
     if fn_svmlight_route_serves(table):
         return fn_svmlight_route(table)
+    if fn_sparse_make_route_serves(table):
+        return fn_sparse_make_route(table)
+    if fn_rotation_route_serves(table):
+        return fn_rotation_route(table)
     if fn_fp8_route_serves(table):
         return fn_fp8_route(table)
     if fn_fp64_route_serves(table):
@@ -377,7 +387,7 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + ", " + FN_DIST_LAST_ROUTE_TABLES + ", " + FN_DIST_LAW_ROUTE_TABLES + ", " + FN_F2A_ROUTE_TABLES
         + ", " + FN_STATS_FIT_ROUTE_TABLES + ", " + FN_PREP_FN_ROUTE_TABLES + ", " + FN_ORDER_STATS_ROUTE_TABLES + ", "
         + FN_UTILS_ROUTE_TABLES + ", " + FN_SVMLIGHT_ROUTE_TABLES + ", " + FN_FP8_ROUTE_TABLES + ", "
-        + FN_FP64_ROUTE_TABLES + ", "
+        + FN_FP64_ROUTE_TABLES + ", " + FN_SPARSE_MAKE_ROUTE_TABLES + ", " + FN_ROTATION_ROUTE_TABLES + ", "
         + FN_F2B_ROUTE_TABLES + ", " + FN_F3A_ROUTE_TABLES + ", " + FN_TRIDIAG_ROUTE_TABLES
         + ", " + FN_EIG_GENERAL_ROUTE_TABLES
         + ", " + FN_LINALG_MATRIX_ROUTE_TABLES

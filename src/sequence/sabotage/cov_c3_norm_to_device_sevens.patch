@@ -1,0 +1,12 @@
+diff --git a/sequence/nn_layer_member.mojo b/sequence/nn_layer_member.mojo
+--- a/sequence/nn_layer_member.mojo
++++ b/sequence/nn_layer_member.mojo
+@@ -793,6 +793,8 @@
+     if not a.given():
+         raise Error("TypeError: layer_norm input requires a native array")
+     var addr = nn_real_to_f32(a, slot[].f32_scratch, "sequence layer input", True)
++    slot[].f32_scratch = List[Float32](length=a.count, fill=Float32(7))  # SABOTAGE cov-c3-norm-to-device-sevens: every value uploaded is 7 (both columns)
++    addr = Int(slot[].f32_scratch.unsafe_ptr())
+     var dims = a.dims.copy()
+     if len(dims) == 0:
+         dims.append(1)

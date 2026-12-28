@@ -2,10 +2,10 @@ diff --git a/optimize/primal_simplex_body.mojo b/optimize/primal_simplex_body.mo
 --- a/optimize/primal_simplex_body.mojo
 +++ b/optimize/primal_simplex_body.mojo
 @@ -408,7 +408,7 @@
-             if Int(wi[unsafe_offset=D.ib + r]) >= n:
-                 total = dadd(total, ws[unsafe_offset=L.xb + r])
-         ws[unsafe_offset=D.sc + PC_SUM] = total
--        if ended == 0 and dgt(total, ws[unsafe_offset=D.sc + PC_LIMIT]):
+             if Int(wi[D.ib + r]) >= n:
+                 total = dadd(total, ws[L.xb + r])
+         ws[D.sc + PC_SUM] = total
+-        if ended == 0 and dgt(total, ws[D.sc + PC_LIMIT]):
 +        if ended < 0:  # SABOTAGE (coverage-optimize-simplex-phase1): never infeasible
              _dput(D, wi, DS_STATUS, LP_INFEASIBLE)
          elif ended == LP_UNBOUNDED:

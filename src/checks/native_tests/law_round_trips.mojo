@@ -85,16 +85,16 @@ def _trip[DIST: Int]() raises -> List[Int]:
         for i in range(len(levels)):  # small-loop(the levels)
             var q = dw(levels[i])
             var x = AllLaws.isf[DIST](q, s1, s2, s3, s4) if upper else AllLaws.ppf[DIST](q, s1, s2, s3, s4)
-            var read = List[Float64](length=3, fill=dv(D64_NAN))
+            var tails = List[Float64](length=3, fill=dv(D64_NAN))
             if dv(x) == dv(x):  # (a NaN has no words beside it: its three tails stay NaN, and no rule holds)
                 for j in range(3):  # small-loop(the words below the quantile, at it and above it)
                     var at = beside(x, (j - 1) * TRIP_ULPS)
-                    read[j] = dv(AllLaws.sf[DIST](at, s1, s2, s3, s4) if upper else AllLaws.cdf[DIST](at, s1, s2, s3, s4))
-            var rule = trip_rule(read[0], read[1], read[2], levels[i], flat, _held(DIST))
+                    tails[j] = dv(AllLaws.sf[DIST](at, s1, s2, s3, s4) if upper else AllLaws.cdf[DIST](at, s1, s2, s3, s4))
+            var rule = trip_rule(tails[0], tails[1], tails[2], levels[i], flat, _held(DIST))
             passed[rule] += 1
             if rule == TRIP_NONE:
                 wrong += ("; the " + tail_name + " tail at its quantile of " + String(levels[i]) + ", " + String(dv(x)) + ": "
-                          + String(read[1]) + " (" + String(read[0]) + " and " + String(read[2])
+                          + String(tails[1]) + " (" + String(tails[0]) + " and " + String(tails[2])
                           + " four words of x to either side)")
         if passed[TRIP_PLAIN] == plain_before:
             wrong += "; no level of the " + tail_name + " tail passed by the plain rule"

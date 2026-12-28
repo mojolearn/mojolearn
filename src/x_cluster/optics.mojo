@@ -59,9 +59,13 @@ def optics_graph[O: ClusterOps](
     mut ops: O, x: List[Float32], n: Int, d: Int, min_samples: Int, max_eps: Float32,
     mut ordering: List[Int], mut core: List[Float32], mut reach: List[Float32], mut pred: List[Int],
     mut slots: List[Int], metric: Int = -1, p: Float32 = Float32(2), x_slot: Int = -1,
-    knn_given: List[Float32] = List[Float32](),
+    knn_given: List[Float32] = List[Float32](), knn_slot: Int = -1,
 ) raises:
-    """metric -1: euclidean through the squared distance (the recorded
+    """`knn_slot` (lane w997; -1: none): `knn_given`'s distances already in a float slot of `ops` (a GPU library's
+    tree left them on the device and the entry copied them there device to device: x_cluster/device_execution.mojo
+    `_optics_handed`); the same selection reads the slot and no list is uploaded.
+
+    metric -1: euclidean through the squared distance (the recorded
     default); 0-4 the `bodies.pdist_cell` metrics; 5 precomputed (`x` is the
     n x n distance matrix, negatives refused). `slots` gets the int slot of
     the ordering, the float slot of the reachability and the int slot of the
@@ -97,7 +101,9 @@ def optics_graph[O: ClusterOps](
         ops.sqdist(xs, n, xs, n, d, dm)
         ops.sqrt(dm, n * n)
     var cs = ops.zeros(n)
-    if len(knn_given) == n * min_samples and min_samples >= 1:
+    if knn_slot >= 0 and min_samples >= 1:
+        ops.kth(knn_slot, n, min_samples, min_samples, cs)  # lane w997: the tree's distances where the device has them
+    elif len(knn_given) == n * min_samples and min_samples >= 1:
         var ks = ops.put(knn_given)  # lane w749b: a tree's k-NN distances; their last column by the one selection
         ops.kth(ks, n, min_samples, min_samples, cs)
     else:

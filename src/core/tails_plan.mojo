@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PLAN WORDS OF THE DOUBLE-SINGLE TABLES' ELEMENTWISE CALLS (out of core/special_tails_eval.mojo unchanged, lane w962,
-2026-12-27, which imports them back): where a call's count, axes, dtypes and strides stand, and how element i of an operand is read
+2026-12-27; imported from here alone): where a call's count, axes, dtypes and strides stand, and how element i of an operand is read
 and written. core/special_elem_eval.mojo (the special functions of one value) reads its operands by these words and evaluates no
 law; while they stood in the laws' table, every edit of a law rebuilt what compiles that file. A leaf: no law, no state."""
 from core.cast_in import f32_to_f64_bits, f64_to_f32_bits

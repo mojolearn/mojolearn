@@ -1,0 +1,13 @@
+diff --git a/umap/params.mojo b/umap/params.mojo
+index b98c0b7b11..cd1b22f357 100644
+--- a/umap/params.mojo
++++ b/umap/params.mojo
+@@ -213,7 +213,7 @@ struct UmapDensity(Copyable, Movable):
+         var count = umap_layout_epochs(n_epochs, n_samples, self.densmap)
+         if count <= 10:
+             count = umap_layout_epochs(0, n_samples, self.densmap)
+-        return Float32(1.0) / Float32(count)
++        return Float32(0.0) / Float32(count)  # SABOTAGE w1008a-umap-density-light-edges-kept: no edge is left out of a radius
+ 
+ 
+ def umap_layout_epochs(n_epochs: Int, n_samples: Int, densmap: Bool) -> Int:

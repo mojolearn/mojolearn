@@ -58,8 +58,7 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, dadd, dsub, dmul, ddiv, dlt, dle, dgt, deq, dneg,
     dabs, dmin, dfloor, dcanon, dfrom_int,
 )
-from optimize.simplex_body import PI
-from optimize.simplex_body import PW, SxLayout, _layout_at, _finite, lp64_publish
+from optimize.simplex_body import VI, VW, SxLayout, _layout_at, _finite, lp64_publish, lp_slice
 from optimize.dual_simplex_body import (
     DS_NIT, DsLayout, _dst, opt_dual_simplex_scratch, opt_dual_simplex_iscratch, ds_layout, ds_load, ds_load_column,
     ds_solve, ds_point_cell, ds_tolerances,
@@ -155,86 +154,86 @@ def mi_layout(n: Int, mub: Int, meq: Int, depth: Int) -> MiLayout:
 
 
 @always_inline
-def mi_load_column(D: DsLayout, M: MiLayout, ws: PW, j: Int, cb: PW, lbb: PW, ubb: PW, ig: PW):
+def mi_load_column(D: DsLayout, M: MiLayout, ws: VW, j: Int, cb: VW, lbb: VW, ubb: VW, ig: VW):
     """Variable j's cost, bounds and integrality into the problem's words (the node's bounds begin as the caller's)."""
     ds_load_column(D, ws, j, cb, lbb, ubb)
-    ws[unsafe_offset=M.glb + j] = lbb[unsafe_offset=j]
-    ws[unsafe_offset=M.gig + j] = ig[unsafe_offset=j]
+    ws[M.glb + j] = lbb[j]
+    ws[M.gig + j] = ig[j]
 
 
 @always_inline
-def mi_open_cell(M: MiLayout, ws: PW, wi: PI, nodes_max: Int, depth_max: Int, relgap: D64, itol: D64):
+def mi_open_cell(M: MiLayout, ws: VW, wi: VI, nodes_max: Int, depth_max: Int, relgap: D64, itol: D64):
     """Before the root's bounds: the search's limits and tolerances, nothing found yet."""
-    wi[unsafe_offset=M.ist + MI_STATUS] = Int32(-1)
-    wi[unsafe_offset=M.ist + MI_HAVE] = Int32(0)
-    wi[unsafe_offset=M.ist + MI_NODES] = Int32(0)
-    wi[unsafe_offset=M.ist + MI_DEPTH] = Int32(0)
-    wi[unsafe_offset=M.ist + MI_NIT] = Int32(0)
-    wi[unsafe_offset=M.ist + MI_NODES_MAX] = Int32(nodes_max)
-    wi[unsafe_offset=M.ist + MI_DEPTH_MAX] = Int32(depth_max)
-    wi[unsafe_offset=M.ist + MI_ROOT_BAD] = Int32(0)
-    ws[unsafe_offset=M.fl + MF_BEST] = D64_INF
-    ws[unsafe_offset=M.fl + MF_LOWER] = D64_INF
-    ws[unsafe_offset=M.fl + MF_ROOT] = D64_NAN
-    ws[unsafe_offset=M.fl + MF_REL_GAP] = relgap
-    ws[unsafe_offset=M.fl + MF_INT_TOL] = itol
+    wi[M.ist + MI_STATUS] = Int32(-1)
+    wi[M.ist + MI_HAVE] = Int32(0)
+    wi[M.ist + MI_NODES] = Int32(0)
+    wi[M.ist + MI_DEPTH] = Int32(0)
+    wi[M.ist + MI_NIT] = Int32(0)
+    wi[M.ist + MI_NODES_MAX] = Int32(nodes_max)
+    wi[M.ist + MI_DEPTH_MAX] = Int32(depth_max)
+    wi[M.ist + MI_ROOT_BAD] = Int32(0)
+    ws[M.fl + MF_BEST] = D64_INF
+    ws[M.fl + MF_LOWER] = D64_INF
+    ws[M.fl + MF_ROOT] = D64_NAN
+    ws[M.fl + MF_REL_GAP] = relgap
+    ws[M.fl + MF_INT_TOL] = itol
 
 
 @always_inline
-def mi_root_cell(D: DsLayout, M: MiLayout, ws: PW, wi: PI, j: Int):
+def mi_root_cell(D: DsLayout, M: MiLayout, ws: VW, wi: VI, j: Int):
     """B1: variable j's bounds at the root, in the solve's words."""
-    var lo = ws[unsafe_offset=D.clo + j]
-    var hi = ws[unsafe_offset=D.chi + j]
-    var g = ws[unsafe_offset=M.gig + j]
+    var lo = ws[D.clo + j]
+    var hi = ws[D.chi + j]
+    var g = ws[M.gig + j]
     if _mi_integer(g):
         if _finite(lo):
             lo = dneg(dfloor(dneg(lo)))
         if _finite(hi):
             hi = dfloor(hi)
-    var gap_low = _mi_semi_low(g, ws[unsafe_offset=M.glb + j])
+    var gap_low = _mi_semi_low(g, ws[M.glb + j])
     if dgt(gap_low, D64_ZERO):
         # 0 or [gap_low, hi]: the relaxation is [0, hi]; with no value at or above gap_low only 0 is left
         lo = D64_ZERO
         if dgt(gap_low, hi):
             hi = D64_ZERO
     elif _mi_integer(g) and dgt(lo, hi):
-        wi[unsafe_offset=M.ist + MI_ROOT_BAD] = Int32(1)  # (only 1 is ever stored)
-    ws[unsafe_offset=D.clo + j] = lo
-    ws[unsafe_offset=D.chi + j] = hi
+        wi[M.ist + MI_ROOT_BAD] = Int32(1)  # (only 1 is ever stored)
+    ws[D.clo + j] = lo
+    ws[D.chi + j] = hi
 
 
 @always_inline
-def mi_begin_cell(M: MiLayout, wi: PI):
+def mi_begin_cell(M: MiLayout, wi: VI):
     """After the root's bounds: a variable with no integer between its bounds ends the search before its first node."""
-    if wi[unsafe_offset=M.ist + MI_ROOT_BAD] != Int32(0):
-        wi[unsafe_offset=M.ist + MI_STATUS] = Int32(LP_INFEASIBLE)
+    if wi[M.ist + MI_ROOT_BAD] != Int32(0):
+        wi[M.ist + MI_STATUS] = Int32(LP_INFEASIBLE)
 
 
 @always_inline
-def _mi_x(L: SxLayout, D: DsLayout, ws: PW, wi: PI, j: Int) -> D64:
+def _mi_x(L: SxLayout, D: DsLayout, ws: VW, wi: VI, j: Int) -> D64:
     """Variable j's value at the node just solved (not canonical: the search's own arithmetic reads it)."""
-    var r = Int(wi[unsafe_offset=D.ipos + j])
+    var r = Int(wi[D.ipos + j])
     if r >= 0:
-        return ws[unsafe_offset=L.xb + r]
-    return ws[unsafe_offset=D.xv + j]
+        return ws[L.xb + r]
+    return ws[D.xv + j]
 
 
 @always_inline
-def mi_node_cell(L: SxLayout, D: DsLayout, M: MiLayout, ws: PW, wi: PI, st: Int):
+def mi_node_cell(L: SxLayout, D: DsLayout, M: MiLayout, ws: VW, wi: VI, st: Int):
     """What follows a node's solve, which ended `st` (`ds_solve`'s answer): B3 to B7, and the next node's bounds in
     the solve's words. One cell: the walk over the path is a chain, and its passes over the variables are folds in
     their own order."""
     var n = D.n
     var st_at = M.ist
-    var depth_max = Int(wi[unsafe_offset=st_at + MI_DEPTH_MAX])
-    var itol = ws[unsafe_offset=M.fl + MF_INT_TOL]
-    var relgap = ws[unsafe_offset=M.fl + MF_REL_GAP]
+    var depth_max = Int(wi[st_at + MI_DEPTH_MAX])
+    var itol = ws[M.fl + MF_INT_TOL]
+    var relgap = ws[M.fl + MF_REL_GAP]
     var status = -1
-    var have = wi[unsafe_offset=st_at + MI_HAVE] != Int32(0)
-    var best = ws[unsafe_offset=M.fl + MF_BEST]
-    var depth = Int(wi[unsafe_offset=st_at + MI_DEPTH])
-    var nodes = Int(wi[unsafe_offset=st_at + MI_NODES]) + 1
-    wi[unsafe_offset=st_at + MI_NIT] = Int32(Int(wi[unsafe_offset=st_at + MI_NIT]) + _dst(D, wi, DS_NIT))
+    var have = wi[st_at + MI_HAVE] != Int32(0)
+    var best = ws[M.fl + MF_BEST]
+    var depth = Int(wi[st_at + MI_DEPTH])
+    var nodes = Int(wi[st_at + MI_NODES]) + 1
+    wi[st_at + MI_NIT] = Int32(Int(wi[st_at + MI_NIT]) + _dst(D, wi, DS_NIT))
     if True:  # (one level in: these lines keep the form the fault arm w747_milp_no_branching.patch names)
         var prune = True
         if st == LP_ITERATION_LIMIT or st == LP_UNBOUNDED or st == LP_NUMERICAL:
@@ -249,15 +248,15 @@ def mi_node_cell(L: SxLayout, D: DsLayout, M: MiLayout, ws: PW, wi: PI, st: Int)
             var bnear = True
             for j in range(n):  # native data loop (over the variables, ascending)
                 var x = _mi_x(L, D, ws, wi, j)
-                obj = dadd(obj, dmul(ws[unsafe_offset=D.cc0 + j], x))
-                var g = ws[unsafe_offset=M.gig + j]
+                obj = dadd(obj, dmul(ws[D.cc0 + j], x))
+                var g = ws[M.gig + j]
                 if g != D64_ZERO:
                     # the two allowed neighbours of x: 0 and the gap's top inside a semi variable's gap, else the
                     # integers around it
                     var down = D64_ZERO
                     var up = D64_ZERO
                     var two_sided = False
-                    var gap_low = _mi_semi_low(g, ws[unsafe_offset=M.glb + j])
+                    var gap_low = _mi_semi_low(g, ws[M.glb + j])
                     if dgt(gap_low, D64_ZERO) and dlt(x, gap_low):
                         up = gap_low
                         two_sided = True
@@ -276,16 +275,16 @@ def mi_node_cell(L: SxLayout, D: DsLayout, M: MiLayout, ws: PW, wi: PI, st: Int)
                             bup = up
                             bnear = dle(below, above)
             if nodes == 1:
-                ws[unsafe_offset=M.fl + MF_ROOT] = obj
+                ws[M.fl + MF_ROOT] = obj
             if have and not dlt(obj, dsub(best, dmul(relgap, dabs(best)))):
-                ws[unsafe_offset=M.fl + MF_LOWER] = dmin(ws[unsafe_offset=M.fl + MF_LOWER], obj)  # B5
+                ws[M.fl + MF_LOWER] = dmin(ws[M.fl + MF_LOWER], obj)  # B5
             elif bj < 0:
                 # B6: the incumbent
                 for j in range(n):  # native data loop (over the variables)
                     var x = _mi_x(L, D, ws, wi, j)
-                    var g = ws[unsafe_offset=M.gig + j]
+                    var g = ws[M.gig + j]
                     if g != D64_ZERO:
-                        var gap_low = _mi_semi_low(g, ws[unsafe_offset=M.glb + j])
+                        var gap_low = _mi_semi_low(g, ws[M.glb + j])
                         if dgt(gap_low, D64_ZERO) and dlt(x, gap_low):
                             if dle(x, dsub(gap_low, x)):
                                 x = D64_ZERO
@@ -293,24 +292,24 @@ def mi_node_cell(L: SxLayout, D: DsLayout, M: MiLayout, ws: PW, wi: PI, st: Int)
                                 x = gap_low
                         elif _mi_integer(g):
                             x = dfloor(dadd(x, D64_HALF))
-                    ws[unsafe_offset=M.inc + j] = x
-                ws[unsafe_offset=M.fl + MF_BEST] = obj
+                    ws[M.inc + j] = x
+                ws[M.fl + MF_BEST] = obj
                 have = True
             elif depth >= depth_max:
                 status = LP_ITERATION_LIMIT
             else:
                 # B4: the nearer child now, the other on the stack
-                wi[unsafe_offset=M.isvar + depth] = Int32(bj)
-                ws[unsafe_offset=M.slo + depth] = ws[unsafe_offset=D.clo + bj]
-                ws[unsafe_offset=M.shi + depth] = ws[unsafe_offset=D.chi + bj]
-                ws[unsafe_offset=M.sdn + depth] = bdown
-                ws[unsafe_offset=M.sup + depth] = bup
+                wi[M.isvar + depth] = Int32(bj)
+                ws[M.slo + depth] = ws[D.clo + bj]
+                ws[M.shi + depth] = ws[D.chi + bj]
+                ws[M.sdn + depth] = bdown
+                ws[M.sup + depth] = bup
                 if bnear:
-                    wi[unsafe_offset=M.isstate + depth] = Int32(0)
-                    ws[unsafe_offset=D.chi + bj] = bdown
+                    wi[M.isstate + depth] = Int32(0)
+                    ws[D.chi + bj] = bdown
                 else:
-                    wi[unsafe_offset=M.isstate + depth] = Int32(1)
-                    ws[unsafe_offset=D.clo + bj] = bup
+                    wi[M.isstate + depth] = Int32(1)
+                    ws[D.clo + bj] = bup
                 depth += 1
                 prune = False
         if status < 0 and prune:
@@ -318,119 +317,119 @@ def mi_node_cell(L: SxLayout, D: DsLayout, M: MiLayout, ws: PW, wi: PI, st: Int)
             var found = False
             while depth > 0 and not found:  # native data loop (over the path, deepest first)
                 var t = depth - 1
-                var j = Int(wi[unsafe_offset=M.isvar + t])
-                var side = Int(wi[unsafe_offset=M.isstate + t])
-                ws[unsafe_offset=D.clo + j] = ws[unsafe_offset=M.slo + t]
-                ws[unsafe_offset=D.chi + j] = ws[unsafe_offset=M.shi + t]
+                var j = Int(wi[M.isvar + t])
+                var side = Int(wi[M.isstate + t])
+                ws[D.clo + j] = ws[M.slo + t]
+                ws[D.chi + j] = ws[M.shi + t]
                 if side == 0:
-                    ws[unsafe_offset=D.clo + j] = ws[unsafe_offset=M.sup + t]
-                    wi[unsafe_offset=M.isstate + t] = Int32(2)
+                    ws[D.clo + j] = ws[M.sup + t]
+                    wi[M.isstate + t] = Int32(2)
                     found = True
                 elif side == 1:
-                    ws[unsafe_offset=D.chi + j] = ws[unsafe_offset=M.sdn + t]
-                    wi[unsafe_offset=M.isstate + t] = Int32(2)
+                    ws[D.chi + j] = ws[M.sdn + t]
+                    wi[M.isstate + t] = Int32(2)
                     found = True
                 else:
                     depth -= 1
             if not found:
                 status = 0 if have else LP_INFEASIBLE
-        if status < 0 and nodes >= Int(wi[unsafe_offset=st_at + MI_NODES_MAX]):
+        if status < 0 and nodes >= Int(wi[st_at + MI_NODES_MAX]):
             status = LP_ITERATION_LIMIT
-    wi[unsafe_offset=st_at + MI_STATUS] = Int32(status)
-    wi[unsafe_offset=st_at + MI_HAVE] = Int32(1) if have else Int32(0)
-    wi[unsafe_offset=st_at + MI_NODES] = Int32(nodes)
-    wi[unsafe_offset=st_at + MI_DEPTH] = Int32(depth)
+    wi[st_at + MI_STATUS] = Int32(status)
+    wi[st_at + MI_HAVE] = Int32(1) if have else Int32(0)
+    wi[st_at + MI_NODES] = Int32(nodes)
+    wi[st_at + MI_DEPTH] = Int32(depth)
 
 
 @always_inline
-def mi_x_cell(L: SxLayout, D: DsLayout, M: MiLayout, ws: PW, wi: PI, j: Int) -> D64:
+def mi_x_cell(L: SxLayout, D: DsLayout, M: MiLayout, ws: VW, wi: VI, j: Int) -> D64:
     """x_j of the answer: the incumbent's, else the last node's point (NaN when no node was solved)."""
-    if wi[unsafe_offset=M.ist + MI_HAVE] != Int32(0):
-        return dcanon(ws[unsafe_offset=M.inc + j])
-    if wi[unsafe_offset=M.ist + MI_NODES] == Int32(0):
+    if wi[M.ist + MI_HAVE] != Int32(0):
+        return dcanon(ws[M.inc + j])
+    if wi[M.ist + MI_NODES] == Int32(0):
         return D64_NAN
     return ds_point_cell(L, D, ws, wi, j)
 
 
 @always_inline
-def mi_figures(M: MiLayout, ws: PW, wi: PI, mut bound: D64, mut gap: D64):
+def mi_figures(M: MiLayout, ws: VW, wi: VI, mut bound: D64, mut gap: D64):
     """The dual bound and the relative gap the info row reports (module note)."""
     bound = D64_NAN
     gap = D64_NAN
-    if wi[unsafe_offset=M.ist + MI_HAVE] != Int32(0):
-        var best = ws[unsafe_offset=M.fl + MF_BEST]
-        bound = ws[unsafe_offset=M.fl + MF_ROOT]
-        if wi[unsafe_offset=M.ist + MI_STATUS] == Int32(0):
-            bound = dmin(best, ws[unsafe_offset=M.fl + MF_LOWER])
+    if wi[M.ist + MI_HAVE] != Int32(0):
+        var best = ws[M.fl + MF_BEST]
+        bound = ws[M.fl + MF_ROOT]
+        if wi[M.ist + MI_STATUS] == Int32(0):
+            bound = dmin(best, ws[M.fl + MF_LOWER])
         gap = D64_ZERO
         if not deq(best, bound):
             gap = ddiv(dabs(dsub(best, bound)), dabs(best))
 
 
 @always_inline
-def mi_publish(M: MiLayout, ws: PW, wi: PI, n: Int, mub: Int, meq: Int, cb: PW, aubb: PW, bubb: PW, aeqb: PW,
-               beqb: PW, lbb: PW, ubb: PW, xob: PW, db: PW, bnd: PW, ib: PW):
+def mi_publish(M: MiLayout, ws: VW, wi: VI, n: Int, mub: Int, meq: Int, cb: VW, aubb: VW, bubb: VW, aeqb: VW,
+               beqb: VW, lbb: VW, ubb: VW, xob: VW, db: VW, bnd: VW, ib: VW):
     """The answer's rows and info row from x (`mi_x_cell` wrote it): no marginals (every one NaN)."""
     var m = mub + meq
     for i in range(m):  # native data loop (over the constraint rows): no marginals
-        db[unsafe_offset=i] = D64_NAN
+        db[i] = D64_NAN
     var bound = D64_NAN
     var gap = D64_NAN
     mi_figures(M, ws, wi, bound, gap)
-    lp64_publish(Int(wi[unsafe_offset=M.ist + MI_STATUS]), Int(wi[unsafe_offset=M.ist + MI_NIT]), D64_ZERO, bound, gap,
+    lp64_publish(Int(wi[M.ist + MI_STATUS]), Int(wi[M.ist + MI_NIT]), D64_ZERO, bound, gap,
                  LP_SOLVER_MILP, n, mub, meq, cb, aubb, bubb, aeqb, beqb, lbb, ubb, xob, db, bnd, ib)
-    ib[unsafe_offset=LI_RESTARTS] = dfrom_int(Int(wi[unsafe_offset=M.ist + MI_NODES]))
+    ib[LI_RESTARTS] = dfrom_int(Int(wi[M.ist + MI_NODES]))
     for j in range(n):  # native data loop (over the variables): no bound marginals either
-        bnd[unsafe_offset=2 * n + j] = D64_NAN
-        bnd[unsafe_offset=3 * n + j] = D64_NAN
+        bnd[2 * n + j] = D64_NAN
+        bnd[3 * n + j] = D64_NAN
 
 
 @always_inline
-def opt_milp_one[PAR: Bool](bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: PW, ub: PW, ig: PW, xo: PW,
-                            dual: PW, info: PW, pw: PI, pf: PW, ws: PW, wi: PI):
+def opt_milp_one[PAR: Bool](bidx: Int, c_in: VW, aub: VW, bub: VW, aeq: VW, beq: VW, lb: VW, ub: VW, ig: VW, xo: VW,
+                            dual: VW, info: VW, pw: VI, pf: VW, ws: VW, wi: VI):
     """Problem `bidx` of the batch (the plan words `pw`, WW_LEN of them; `pf` the four float words, GF_LEN; `ig`
     the n integrality words every problem shares: scipy's 0 to 3 as float64 words); writes x_out[bidx], dual_out[bidx]
     and info[bidx]. `ws` / `wi` are this problem's own workspace slices. `PAR`: a node's stages across the host's
     workers (one large problem on the host)."""
-    var n = Int(pw[unsafe_offset=SW_N])
-    var mub = Int(pw[unsafe_offset=SW_MUB])
-    var meq = Int(pw[unsafe_offset=SW_MEQ])
-    var maxiter = Int(pw[unsafe_offset=SW_MAX_ITER])
-    var depth_max = Int(pw[unsafe_offset=WW_DEPTH])
-    var cb = c_in.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SC]))
-    var aubb = aub.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SAUB]))
-    var bubb = bub.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SBUB]))
-    var aeqb = aeq.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SAEQ]))
-    var beqb = beq.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SBEQ]))
-    var lbb = lb.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SL]))
-    var ubb = ub.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SU]))
-    var xob = xo.unsafe_offset(bidx * n)
+    var n = Int(pw[SW_N])
+    var mub = Int(pw[SW_MUB])
+    var meq = Int(pw[SW_MEQ])
+    var maxiter = Int(pw[SW_MAX_ITER])
+    var depth_max = Int(pw[WW_DEPTH])
+    var cb = lp_slice(c_in, pw, bidx, SW_SC)
+    var aubb = lp_slice(aub, pw, bidx, SW_SAUB)
+    var bubb = lp_slice(bub, pw, bidx, SW_SBUB)
+    var aeqb = lp_slice(aeq, pw, bidx, SW_SAEQ)
+    var beqb = lp_slice(beq, pw, bidx, SW_SBEQ)
+    var lbb = lp_slice(lb, pw, bidx, SW_SL)
+    var ubb = lp_slice(ub, pw, bidx, SW_SU)
+    var xob = xo.words_from(bidx * n)
     var m = mub + meq
-    var db = dual.unsafe_offset(bidx * 2 * m)
-    var ib = info.unsafe_offset(bidx * LI_LEN)
+    var db = dual.words_from(bidx * 2 * m)
+    var ib = info.words_from(bidx * LI_LEN)
     var L = _layout_at(0, m, n)
     var D = ds_layout(L, 0, n, mub, m)
     var M = mi_layout(n, mub, meq, depth_max)
     ds_load(L, ws, n, mub, m, aubb, bubb, aeqb, beqb)
     for j in range(n):  # native data loop (over the variables)
         mi_load_column(D, M, ws, j, cb, lbb, ubb, ig)
-    ds_tolerances(D, ws, pf[unsafe_offset=SF_TOL], pf[unsafe_offset=SF_PRIMAL])
-    mi_open_cell(M, ws, wi, Int(pw[unsafe_offset=WW_NODES]), depth_max, pf[unsafe_offset=GF_REL_GAP], pf[unsafe_offset=GF_INT_TOL])
+    ds_tolerances(D, ws, pf[SF_TOL], pf[SF_PRIMAL])
+    mi_open_cell(M, ws, wi, Int(pw[WW_NODES]), depth_max, pf[GF_REL_GAP], pf[GF_INT_TOL])
     for j in range(n):  # native data loop (over the variables): B1
         mi_root_cell(D, M, ws, wi, j)
     mi_begin_cell(M, wi)
-    while wi[unsafe_offset=M.ist + MI_STATUS] < Int32(0):  # native data loop (over the nodes of the search, at most nodes_max)
+    while wi[M.ist + MI_STATUS] < Int32(0):  # native data loop (over the nodes of the search, at most nodes_max)
         var pivots = 0  # B7: the pivot limit is a node's own
         var st = ds_solve[PAR](L, D, ws, wi, maxiter, pivots)
         mi_node_cell(L, D, M, ws, wi, st)
     for j in range(n):  # native data loop (over the variables)
-        xob[unsafe_offset=j] = mi_x_cell(L, D, M, ws, wi, j)
+        xob[j] = mi_x_cell(L, D, M, ws, wi, j)
     mi_publish(M, ws, wi, n, mub, meq, cb, aubb, bubb, aeqb, beqb, lbb, ubb, xob, db,
-               dual.unsafe_offset(Int(pw[unsafe_offset=SW_BATCH]) * 2 * m).unsafe_offset(bidx * 4 * n), ib)
+               dual.words_from(Int(pw[SW_BATCH]) * 2 * m).words_from(bidx * 4 * n), ib)
 
 
 @always_inline
-def opt_milp_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: PW, ub: PW, ig: PW, xo: PW,
-                     dual: PW, info: PW, pw: PI, pf: PW, ws: PW, wi: PI):
+def opt_milp_problem(bidx: Int, c_in: VW, aub: VW, bub: VW, aeq: VW, beq: VW, lb: VW, ub: VW, ig: VW, xo: VW,
+                     dual: VW, info: VW, pw: VI, pf: VW, ws: VW, wi: VI):
     """`opt_milp_one`, every stage in the calling thread: what a device thread and a host task of a batch run."""
     opt_milp_one[False](bidx, c_in, aub, bub, aeq, beq, lb, ub, ig, xo, dual, info, pw, pf, ws, wi)

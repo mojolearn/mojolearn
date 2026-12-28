@@ -1,0 +1,13 @@
+diff --git a/optimize/lsq_products.mojo b/optimize/lsq_products.mojo
+--- a/optimize/lsq_products.mojo
++++ b/optimize/lsq_products.mojo
+@@ -308,6 +308,9 @@
+     """Cell t of stage S on thread t."""
+     var t = _gid()
+     var L = LmLayout(Int(n), Int(m))
++    comptime if S == LM_V:  # SABOTAGE (w1006a-lsmr-stage-cell-lost-gpu): A^T u is not taken for the first unknown
++        if t == 0:
++            return
+     if t < lm_count[S](L):
+         lm_cell[S, START](L, r, tri != Int32(0), sign, ws, t)
+

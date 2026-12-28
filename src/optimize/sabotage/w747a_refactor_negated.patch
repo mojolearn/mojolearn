@@ -3,10 +3,10 @@ diff --git a/optimize/dual_simplex_body.mojo b/optimize/dual_simplex_body.mojo
 +++ b/optimize/dual_simplex_body.mojo
 @@ -971,7 +971,7 @@
              return
-         var one = Int(wi[unsafe_offset=D.iperm + t])
+         var one = Int(wi[D.iperm + t])
          for kc in range(m):  # native data loop (over row t of P)
--            ws[unsafe_offset=L.binv + t * m + kc] = D64_ONE if kc == one else D64_ZERO
-+            ws[unsafe_offset=L.binv + t * m + kc] = dneg(D64_ONE) if kc == one else D64_ZERO  # SABOTAGE (w747a-refactor-negated): -B^-1
+-            ws[L.binv + t * m + kc] = D64_ONE if kc == one else D64_ZERO
++            ws[L.binv + t * m + kc] = dneg(D64_ONE) if kc == one else D64_ZERO  # SABOTAGE (w747a-refactor-negated): -B^-1
      elif S == DS_INV_FWD:
          if not _ds_gate(D, wi, DG_REFAC):
              return

@@ -16,8 +16,8 @@ hands the info rows' words to the caller's outputs. The arithmetic is portfolio/
 
 THE FRONTIER IS ONE BATCH (audit-new-finance; AGENTS.md hard rule: no serial loop over independent units): its m
 portfolios share the scenarios, mu, bounds and linear rows (stride 0) and differ in the target (stride 1), so the
-table runs them as one batch: across the host's cores (`portfolio_cvar_host`'s tasks) or one device thread each
-(`pf_cvar_kernel`). A caller tracing a frontier with m single calls would run them one after another.
+table runs them as one batch: across the host's cores (`portfolio_cvar_host`'s tasks), one device thread each, or, for
+programs above the cost rule, one after another with every device thread on each (portfolio/device.mojo).
 
 NO APPROXIMATE PORTFOLIO (audit-new-finance): PDLP proves nothing about infeasibility; a program that does not meet
 its termination test within max_iter iterations (an unreachable target, too few iterations, too tight a tolerance)

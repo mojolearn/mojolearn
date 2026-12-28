@@ -12,7 +12,7 @@ from sequence.exec_trait import Exec
 from sequence.exec_device import exec_lent, exec_in, exec_out, exec_land, exec_free  # lane w923
 from sequence.ops import FP, Args, dummy_ptr, OP_MOE_OUT, OP_MOE_ROUTE
 from sequence.layernorm_core import layer_norm_fwd_core, layer_norm_bwd_core
-from sequence.moe_act import moe_options
+from sequence.moe_act_words import moe_options
 from sequence.moe_act_launch import moe_launch_hidden
 from sequence.moe_tiled import TILE_P, TILE_Q
 from sequence.moe_reg import MOE_DEVGROUP

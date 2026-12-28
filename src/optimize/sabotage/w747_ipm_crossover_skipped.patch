@@ -2,11 +2,11 @@ diff --git a/optimize/ipm_body.mojo b/optimize/ipm_body.mojo
 --- a/optimize/ipm_body.mojo
 +++ b/optimize/ipm_body.mojo
 @@ -1135,7 +1135,7 @@
-         xob[unsafe_offset=j] = ip_x_cell(P, ws, wi, j)
+         xob[j] = ip_x_cell(P, ws, wi, j)
      for i in range(m):  # native data loop (over the constraint rows)
-         db[unsafe_offset=i] = ip_y_cell(P, ws, wi, i)
--    if status == 0 and not deq(pf[unsafe_offset=IF_CROSSOVER], D64_ZERO):
-+    if status == 0 and deq(pf[unsafe_offset=IF_CROSSOVER], D64_NAN):  # SABOTAGE (w747-ipm-crossover-skipped): never
+         db[i] = ip_y_cell(P, ws, wi, i)
+-    if status == 0 and not deq(pf[IF_CROSSOVER], D64_ZERO):
++    if status == 0 and deq(pf[IF_CROSSOVER], D64_NAN):  # SABOTAGE (w747-ipm-crossover-skipped): never
          if ip_crossover[PAR](P, L, D, ws, wi):
              for j in range(n):  # native data loop (over the variables): the vertex
-                 xob[unsafe_offset=j] = ds_point_cell(L, D, ws, wi, j)
+                 xob[j] = ds_point_cell(L, D, ws, wi, j)

@@ -73,6 +73,11 @@ def hdbscan_fit_dispatch[K: HdbscanFitBackend](operation: Int,
             if len(state[].knn_given) != 0 and (state[].knn_width < 1
                     or len(state[].knn_given) != o.rows * state[].knn_width):
                 raise Error("HDBSCAN fit ABI: the given k-NN distances are not n_rows x their width")
+            # lane w997: distances left on the device are a slot's word (below 0) with their width; a host image
+            # reads host words only
+            if state[].knn_word != 0 and (state[].knn_word > 0 or state[].knn_width < 1 or K.host()):
+                raise Error("HDBSCAN fit ABI: k-NN distances left on the device are a slot's word and a width, read "
+                    + "by a device fit")
             answer = K.fit(request, state[])
         elif operation == HDBSCAN_FIT_PREDICTION:
             if na != 5 or np != 4 or nf != 0 or _word(aa, 0) == 0:

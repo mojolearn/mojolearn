@@ -13,7 +13,10 @@ WHERE THE WORK RUNS (lane w749, 2026-12-23; AGENTS.md "a GPU request is never si
 forms are lane w749b's). One problem is one chain of trust-region or active-set steps, each reading the last: that
 chain is driver code on the host, over n unknowns. What it asks of the DATA runs on the column's own device:
   least_squares, curve_fit   the cost of a trial point and the model [J | r] of an accepted one, one thread a data
-        point, the model reduced on the device by its QR to the (n + 1) x (n + 1) triangle the steps read
+        point, the model reduced on the device by its QR to its (n + 1) x (n + 1) triangle, whatever the numbers of points
+        and unknowns; and on that triangle, there, the factorizations, the solves and the products of every step, LSMR
+        (tr_solver='lsmr') and curve_fit's covariance, of a Jacobian without full rank too (optimize/lsq_model.mojo,
+        lane w1006; optimize/lsq_small.mojo, lsq_products.mojo), of which vectors of n words come home
         (optimize/lsq_body.mojo `LsqProblem`'s point form; optimize/lsq_device.mojo, and optimize/lsq_point.mojo, its
         host twin of the same words in the CPU library). A problem that has no point form (a program whose residuals
         are not one expression a data point; curve_fit's sigma given as a covariance matrix) asks the same two things
@@ -51,7 +54,7 @@ from optimize.fn_shared import (
 )
 from optimize.lsq_whole import lsq_lower_factor  # lane w842
 from optimize.lsq_body import (
-    LsqProblem, LsqAnswer, LsqSettings, lsq_lm, lsq_covariance, lsq_pseudo_covariance, lsq_active,
+    LsqProblem, LsqAnswer, LsqSettings, lsq_lm, lsq_active,
     lsq_make_feasible, nnls_reduce, nnls_size, nnls_solve, nnls_wide, LSQ_BAD_START, LSQ_QR_MOST_COLUMNS,
 )
 from core.device_lent import lent_home  # lane w922: xdata, ydata, A and b that lie on the device
@@ -354,8 +357,9 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     if bounded and not dogbox:  # dogbox starts on a bound as it is given
         lsq_make_feasible(lsq_at(Int(x.unsafe_ptr())), lsq_at(Int(bounds.unsafe_ptr())),
                           lsq_at(Int(bounds.unsafe_ptr())).unsafe_offset(n), n, False)
-    var problem = LsqProblem(plan^, List[Float32](), List[Float32](length=1, fill=Float32(1)), WEIGHT_NONE)
-    var ans = LsqAnswer(x^, problem.m)
+    var problem = LsqProblem(plan^, List[Float32](), List[Float32](length=1, fill=Float32(1)), WEIGHT_NONE,
+                             inner.on and not lm)
+    var ans = LsqAnswer(x^)
     # lane w749b: the data is read through `problem` on the column's own device (optimize/lsq_body.mojo `LsqProblem`);
     # the result's own fun and jac come home once, after the solve, into the result's arrays
     var residuals = f5_field("fun", MEMBER_F32, _one(m), False)
@@ -577,10 +581,13 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var problem = LsqProblem(plan^, ydata^, w^, weight)
     if x_there or y_there:
         problem.lend(a[unsafe_offset=0] if x_there else 0, x_count, a[unsafe_offset=1] if y_there else 0)
-    var ans = LsqAnswer(p^, problem.m)
+    var ans = LsqAnswer(p^)
     # lane w749b: the data is read through `problem` on the column's own device (optimize/lsq_body.mojo `LsqProblem`);
-    # the covariance below reads the solve's last model (the n x n triangle of a reduced problem), never the data
+    # the covariance reads the solve's last model (its n x n triangle), never the data, on the same device
     var fvec = List[Float32]()  # full_output: the weighted residuals at the answer
+    var square: List[Int] = [n, n]
+    var cov = f5_field("pcov", MEMBER_F32, square, False)
+    var known = False
     problem.open(o.loss, o.f_scale)
     try:
         if lm:
@@ -591,6 +598,13 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
             lsq_trf_by(problem, ans, o, lsmr_defaults(False), scale^, bounds, bounded)
         if q[unsafe_offset=_I_FULL] != 0 and ans.status > 0:
             fvec = problem.residuals(ans.x)
+        # (no more points than parameters: the residuals' variance, and so the covariance, is not determined)
+        if ans.status > 0 and (q[unsafe_offset=_I_ABSOLUTE] != 0 or used > n):
+            known = problem.covariance(lsq_at(f5_addr(cov)))
+            if not known and not lm:
+                # scipy's after least_squares; its lm answers inf
+                problem.pseudo_covariance(lsq_at(f5_addr(cov)))
+                known = True
     finally:
         problem.close()
     _ = len(bounds)
@@ -599,21 +613,11 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     if ans.status == 0:
         raise Error("RuntimeError: Optimal parameters not found: "
                     + ("Number of calls to function has reached maxfev = " + String(limit) + "." if lm else _message(0)))
-    var square: List[Int] = [n, n]
-    var cov = f5_field("pcov", MEMBER_F32, square, False)
     var cp = _U(unsafe_from_address=f5_addr(cov))
-    var known = lsq_covariance(ans.J, problem.m, n, lsq_at(f5_addr(cov)), m)
-    if not known and not lm:
-        # scipy's after least_squares; its lm answers inf
-        lsq_pseudo_covariance(ans.J, problem.m, n, lsq_at(f5_addr(cov)), m)
-        known = True
     if known and q[unsafe_offset=_I_ABSOLUTE] == 0:
-        if used > n:
-            var s2 = _nd_div(_nd_mul(Float32(2), ans.cost), Float32(used - n))
-            for k in range(n * n):  # PACK: the covariance in the data's units
-                cp[unsafe_offset=k] = _nd_mul(s2, cp[unsafe_offset=k])
-        else:
-            known = False
+        var s2 = _nd_div(_nd_mul(Float32(2), ans.cost), Float32(used - n))
+        for k in range(n * n):  # PACK: the covariance in the data's units
+            cp[unsafe_offset=k] = _nd_mul(s2, cp[unsafe_offset=k])
     var fields = List[ResultArray]()
     fields.append(_put("popt", ans.x, _one(n)))
     if not known:
@@ -632,10 +636,12 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         fields.append(_put("fvec", kept, _one(len(kept))))
         fields.append(f5_text_field("mesg", texts, 0))
         fields.append(_put_int("ier", ier))
+    var notices = List[String]()
+    var categories = List[Int]()
     if not known:
-        var notices = List[String]()
         notices.append(String(_COVARIANCE_NOTICE))
-        var categories = _one(MEMBER_NOTICE_CATEGORY_OPTIMIZE)
+        categories.append(MEMBER_NOTICE_CATEGORY_OPTIMIZE)
+    if len(notices) > 0:
         result_notices_append(fields, notices, categories)
     f5_mint(fields^, result)
 

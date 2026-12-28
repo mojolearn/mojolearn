@@ -15,7 +15,7 @@ from core.packed_rows import PackedReader, PackedText
 from core.function_call import FunctionLayout, FunctionArraySpec, FunctionOutputSpec, FunctionTextSpec
 
 #: the layout's stamp (tools/ops/packed_rows.py `Layout.stamp`): first in every layout row
-comptime FUNCTION_LAYOUT_STAMP = 3075317159
+comptime FUNCTION_LAYOUT_STAMP = 4049836045
 
 
 def _array_spec(mut r: PackedReader, owner: String) raises -> FunctionArraySpec:

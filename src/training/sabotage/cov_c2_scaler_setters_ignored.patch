@@ -1,0 +1,19 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -4488,13 +4488,13 @@
+         return
+     # the setters: finals [0] the value (torch sets them without checks)
+     if query == Q_GS_SET:
+-        slot[].scaler.growth_factor = Float32(v.real(0, "new_factor"))
++        _ = v.real(0, "new_factor")  # SABOTAGE cov-c2-scaler-setters-ignored: the value is read, never kept (both columns)
+         return
+     if query == Q_GS_SET_BACKOFF_FACTOR:
+-        slot[].scaler.backoff_factor = Float32(v.real(0, "new_factor"))
++        _ = v.real(0, "new_factor")  # SABOTAGE cov-c2-scaler-setters-ignored
+         return
+     if query == Q_GS_SET_GROWTH_INTERVAL:
+-        slot[].scaler.growth_interval = v.integer(0, "new_interval")
++        _ = v.integer(0, "new_interval")  # SABOTAGE cov-c2-scaler-setters-ignored
+         return
+     if query == Q_STATE_DICT:
+         # torch: {"scale", "growth_factor", "backoff_factor", "growth_interval", "_growth_tracker"}, {} when disabled

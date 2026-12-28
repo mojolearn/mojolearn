@@ -14,7 +14,8 @@ from optimize.words import (
     OPTIMIZE_NATIVE_ABI_NAME, OPTIMIZE_NATIVE_MAX_FLOATS, OPT_OP_NUMERIC_MODE, OPT_OP_QP, OPT_OP_PDLP, OPT_OP_SIMPLEX, OPT_OP_MINIMIZE,
     optimize_native_words,
 )
-from optimize.device import optimize_qp_device, optimize_pdlp_device, optimize_min_device
+from optimize.device import optimize_qp_device, optimize_min_device
+from optimize.pdlp_device import optimize_pdlp_device
 from optimize.lp_spread import optimize_lp64_on_device  # lane w996
 from optimize.words import OPT_OP_DUAL_SIMPLEX, OPT_OP_IPM, OPT_OP_MILP  # lane w747
 from optimize.device_methods import optimize_min_method_device  # lane w730

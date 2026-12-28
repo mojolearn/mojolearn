@@ -1,0 +1,20 @@
+--- a/training/generator_member.mojo
++++ b/training/generator_member.mojo
+@@ -492,7 +492,7 @@
+     var probability = Float32(_final_number(call, 1, 0.0))
+     var scale = generator_dropout_scale(probability)
+     var sess = session_address_of(_value_handle(call, 4), String("Generator.dropout of a device x"))
+-    var offset = _final_int(call, 2, 0)
++    var offset = 0 * _final_int(call, 2, 0)  # SABOTAGE cov-c2-generator-tensor-offset: the offset given is dropped (both columns)
+     var stream = _final_int(call, 3, 0) if _final_given(call, 3) else _next(slot)
+     var y = _tensor_draw(sess, x_id, GENERATOR_DROPOUT, offset, slot[].seed, stream, probability, scale, String("x"))
+     nn_put_id(call, 0, "y", y)
+@@ -512,7 +512,7 @@
+         raise _missing("dropout_backward", "dy")
+     var seed = bitcast[DType.uint64](Int64(_final_int(call, 1, 0)))
+     var sess = session_address_of(_value_handle(call, 6), String("Generator.dropout_backward of a device dy"))
+-    var dx = _tensor_draw(sess, dy_id, GENERATOR_DROPOUT_BACKWARD, _final_int(call, 3, 0), seed,
++    var dx = _tensor_draw(sess, dy_id, GENERATOR_DROPOUT_BACKWARD, 0 * _final_int(call, 3, 0), seed,  # SABOTAGE cov-c2-generator-tensor-offset
+                           _final_int(call, 2, 0), Float32(_final_number(call, 4, 0.0)),
+                           Float32(_final_number(call, 5, 0.0)), String("dy"))
+     nn_put_id(call, 0, "dx", dx)

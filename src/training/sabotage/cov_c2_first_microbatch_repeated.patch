@@ -1,0 +1,11 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -1842,7 +1842,7 @@
+         at += g.ranks[j]
+     if g_mode == GRADS_HOST:
+         for mb in range(a_count):  # driver-loop: over microbatches
+-            var base = first_grad + mb * grads_per + g.first
++            var base = first_grad + 0 * grads_per + g.first  # SABOTAGE cov-c2-first-microbatch-repeated (both columns)
+             var s = 0
+             for j in range(g.count):  # driver-loop: over the group's gradient tensors
+                 var i = base + j

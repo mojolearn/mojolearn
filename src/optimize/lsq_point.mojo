@@ -8,8 +8,8 @@ the device `qr_factor`'s bit for bit: a CPU library and a GPU library write the 
 
   lsq_host_sum    the terms of the cost at a trial point, then THE SUM's levels (lsq_cells.mojo) down to at most
                   LSQ_SUM_BLOCK words: the device's `lsq_device_sum`.
-  lsq_host_rows   [J | r] at a point, row major, and `lsq_host_factor`, R of its QR for a problem of more points than
-                  unknowns: the device's `lsq_device_rows`.
+  lsq_host_rows   [J | r] at a point, row major, and `lsq_host_factor`, R of a QR: the device's
+                  `lsq_rows_enqueue` and `lsq_factor_enqueue`.
   lsq_sum_finish  the last words of THE SUM added ascending (both columns call it on the words that came home).
 
 The points are independent: a task's range decides which task computes a point, never what it computes. Each task

@@ -56,9 +56,12 @@ from core.special_tails_entry import (
     put_batch, put_fourth, put_probabilities,
 )
 from core.special_tails_eval import (
-    TailsP, _dist_ok, _operand, dist_discrete, dist_third, TAILS_OPERANDS, TAILS_PLAN_WORDS, TAILS_RANK_MAX, TP_N, TP_RANK,
-    TP_EXT, TP_OPS, TP_OP_WORDS, TP_MODE, TP_DEFAULT, TP_C0, TP_C1, TP_FLAG, TP_SEED, TM_ABSENT, ST_DIST_BASE, ST_DISC_MORE,
-    ST_DISC_LAST, ST_DIST_COUNT, ST_LEVY_STABLE, ST_MORE, ST_POISSON_BINOM, ST_T, TP_BEYOND, dist_fourth, plan_fourth,
+    TailsP, _dist_ok, dist_discrete, dist_third, ST_DIST_BASE, ST_DISC_MORE,
+    ST_DISC_LAST, ST_DIST_COUNT, ST_LEVY_STABLE, ST_MORE, ST_POISSON_BINOM, ST_T, dist_fourth, plan_fourth,
+)
+from core.tails_plan import (
+    _operand, TAILS_OPERANDS, TAILS_PLAN_WORDS, TAILS_RANK_MAX, TP_N, TP_RANK, TP_EXT, TP_OPS, TP_OP_WORDS, TP_MODE,
+    TP_DEFAULT, TP_C0, TP_C1, TP_FLAG, TP_SEED, TP_BEYOND, TM_ABSENT,
 )
 from core.contin_d64 import (  # lane w745: the rows whose shape parameters have a domain of their own
     CONT_COUNT, CONT_GENEXTREME, CONT_GENPARETO, CONT_JOHNSONSB, CONT_JOHNSONSU, CONT_NCF, CONT_NCT, CONT_NCX2, CONT_SKEWNORM,

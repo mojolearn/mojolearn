@@ -52,6 +52,8 @@ comptime _TREE_DICT = 22
 comptime _P_WORD = 3
 comptime _DBSCAN_METRIC_WORD = 3
 comptime _DBSCAN_ALGORITHM_WORD = 4
+#: HDBSCAN's tail stands after its own fifteen NEW words (lane w997): THE WORDS' [8 ..] at [15 ..]
+comptime _HDBSCAN_TAIL_SHIFT = 7
 #: float32's smallest normal and largest value
 comptime _F32_MIN = 1.1754943508222875e-38
 comptime _F32_MAX = 3.4028234663852886e38
@@ -380,8 +382,26 @@ def metric_params_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], m
             got.refusal = _p_refused(e.name, cover, power, String("p"))
         if got.refusal.byte_length() == 0:
             got.refusal = _dbscan_p(e, finals, power, words)
+    if got.refusal.byte_length() == 0 and e.name == "HDBSCAN":
+        # lane w997 (OPEN_WORK B.5: HDBSCAN's metric_params were refused): HDBSCAN's fit measures euclidean distances,
+        # so it serves the metrics whose distance IS the euclidean distance of rows moved by the metric's map
+        # (neighbors/metric_space.mojo): 'seuclidean', 'mahalanobis' and 'minkowski' at p = 2 (with or without 'w').
+        # Another power has no such map and is refused in words; so is a keyword of a metric that takes none.
+        if _is_minkowski(metric) and got.p_given and got.p != 2.0:
+            got.refusal = ("ValueError: mojolearn HDBSCAN: metric='minkowski' is served at p = 2 (the euclidean "
+                + "distance, with the weights 'w' when given); metric_params['p'] = " + schema_float_repr(got.p)
+                + " has no euclidean form. HDBSCAN's distances are euclidean, seuclidean (metric_params V), "
+                + "mahalanobis (V or VI) or weighted euclidean (minkowski with w)")
     if got.refusal.byte_length() > 0:
         _ = schema_hook_refuse(validate, got.refusal)
+        return
+    if e.name == "HDBSCAN":
+        # its own fifteen words stand first (hdbscan/hdbscan_member.mojo _HDB_WORD_SPACE): the tail [8 ..] of THE
+        # WORDS goes to [15 ..]; the dict's p (2, or none) is not a word of the fit. No dict: no tail.
+        var hdb_tail = List[Float64]()
+        got.put_tail(hdb_tail)
+        for k in range(MSPACE_TAIL, len(hdb_tail)):  # small-loop(the metric's own values)
+            schema_word_put(words, k + _HDBSCAN_TAIL_SHIFT, hdb_tail[k])
         return
     if e.name == "LocalOutlierFactor":
         # lane w849: its own seven words stand first, so p is word 8 and the tail one word further

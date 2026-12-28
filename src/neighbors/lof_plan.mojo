@@ -54,9 +54,17 @@ struct LofPlan(Movable):
     var densities: List[Float32]
     var scores: List[Float32]
     var decisions: List[Float32]
+    # lane w997 (OPEN_WORK E2 (1)): neighbours another search LEFT ON THE DEVICE, as THE FOLD X WORDS (negative;
+    # core/fold_x_word.mojo) of the slots that hold them, 0 none: the row numbers (int32 bits) in place of
+    # `indices`, a query's distances in place of `distances`. The caller owns the slots past the plan's last
+    # stage; the stages hand the device ops these words where they handed the lists' addresses.
+    var indices_word: Int
+    var distances_word: Int
 
     def __init__(out self, rows: Int, reference_rows: Int, features: Int,
         neighbors: Int, exclude_self: Bool, unfused: Bool = False):
+        self.indices_word = 0
+        self.distances_word = 0
         self.rows = rows
         self.reference_rows = reference_rows
         self.features = features
@@ -109,21 +117,28 @@ struct LofPlan(Movable):
         self.roots(driver, distance_address)
         return status
 
+    def indices_at(self) -> Int:
+        """Where the stages read the neighbours' row numbers: the slot's word when a search left them on the device
+        (lane w997), else the list's address. One compare a stage."""
+        return self.indices_word if self.indices_word != 0 else lof_i32_address(self.indices)
+
     def density(self, driver: XnDriver, distances: Int, fit_distances: Int, dst: Int, fit_rows: Int) raises:
-        var a: Array[Int, 4] = [distances, lof_i32_address(self.indices), fit_distances, dst]
+        var a: Array[Int, 4] = [distances, self.indices_at(), fit_distances, dst]
         var p: Array[Int, 3] = [self.neighbors, self.rows, fit_rows]
         var f: Array[Float64, 0] = []
         _ = driver.run("lof_lrd", a, p, f)
 
     def score(self, driver: XnDriver, fit_densities: Int, densities: Int, dst: Int, fit_rows: Int) raises:
-        var a: Array[Int, 4] = [lof_i32_address(self.indices), fit_densities, densities, dst]
+        var a: Array[Int, 4] = [self.indices_at(), fit_densities, densities, dst]
         var p: Array[Int, 3] = [self.neighbors, self.rows, fit_rows]
         var f: Array[Float64, 0] = []
         _ = driver.run("lof_score", a, p, f)
 
     def query_density(mut self, driver: XnDriver, fit_distances: Int, fit_rows: Int) raises:
         self.densities = List[Float32](length=self.rows, fill=0)
-        self.density(driver, lof_f32_address(self.distances), fit_distances, lof_f32_address(self.densities), fit_rows)
+        # (the query's distances: a slot's word when a search left them on the device, lane w997)
+        var distances = self.distances_word if self.distances_word != 0 else lof_f32_address(self.distances)
+        self.density(driver, distances, fit_distances, lof_f32_address(self.densities), fit_rows)
 
     def query_score(mut self, driver: XnDriver, fit_densities: Int, fit_rows: Int) raises:
         self.scores = List[Float32](length=self.rows, fill=0)

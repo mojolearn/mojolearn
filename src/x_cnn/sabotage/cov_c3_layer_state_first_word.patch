@@ -1,0 +1,14 @@
+diff --git a/x_cnn/nn_cnn_layer_member.mojo b/x_cnn/nn_cnn_layer_member.mojo
+--- a/x_cnn/nn_cnn_layer_member.mojo
++++ b/x_cnn/nn_cnn_layer_member.mojo
+@@ -1013,7 +1013,9 @@
+             _conv_entries(b.ds_conv, String("downsample.0."), trainable_only, names, arrays, shapes)
+             _bn_entries(b.ds_bn, String("downsample.1."), trainable_only, names, arrays, shapes)
+     for k in range(len(names)):  # small-loop(the layer's named arrays: at most a dozen)
+-        _put_array(call, names[k].copy(), arrays[k], shapes[k])
++        var spoiled = arrays[k].copy()  # SABOTAGE cov-c3-layer-state-first-word: each array's first word one more (both columns)
++        spoiled[0] = spoiled[0] + Float32(1)
++        _put_array(call, names[k].copy(), spoiled, shapes[k])
+     # PyTorch's order: a batch norm's num_batches_tracked follows its arrays (a BasicBlock's are in each sublayer's
+     # place; the C RESULT is keyed by name, so they are appended last here with their full names)
+     for k in range(len(counters)):  # small-loop(at most one counter)

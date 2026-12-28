@@ -105,6 +105,7 @@ IDENTICAL and a REPORT under FAST, exactly as `hierarchy`'s are.
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
+from core.fold_x_device import fold_x_fill  # lane w997: given distances at a host address or in a slot of the device
 from core.identity_trace import IdentityTrace
 from hdbscan.checks.hdbscan_sabotage import (
     HDB_SAB_CORE_KTH_PLUS_ONE,
@@ -288,8 +289,11 @@ def compute_core_dists(
     # Restore: git apply experiments/removed/MOJOLEARN_HDB_CORE_TILE.patch; record in docs/TOMBSTONES.md.
     var nn_w = n_neighbors if n_neighbors > min_samples else min_samples
     if given_dists != 0:
-        ctx.enqueue_copy(dst_buf=knn_dists,
-                         src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=given_dists))
+        # lane w997 (OPEN_WORK E2 (1)): a NEGATIVE word is THE FOLD X WORD of the slot a GPU library's tree left the
+        # distances in (core/fold_x_device.mojo): one device-to-device copy of the m x nn_w words on this context,
+        # nothing uploaded. A host address uploads the whole of `knn_dists` as before (the same call, inside
+        # `fold_x_fill`); one compare a fit that was given distances.
+        fold_x_fill(ctx, knn_dists, given_dists, m * nn_w)
     else:
         compute_knn(ctx, trace, x, m, n, nn_w, knn_dists, knn_inds)
     # `:121` Slice core distances (distances to kth nearest neighbor)

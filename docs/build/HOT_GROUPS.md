@@ -752,6 +752,15 @@ saves rebuilds and no seconds. The rules the cuts kept:
 ROOM. 97 units (98 libraries with the front) of the 128 `SPLIT_UNIT_SLOTS` allows; the last unit that holds a member family is at index 52 of the 70 the
 owners' byte allows; 44 function rows modules of 70.
 
+TWO NEW TABLES, TWO NEW UNITS (lane w1000, 2026-12-28), appended to the map, so no unit's index moves; neither asks a unit nor answers one:
+
+| unit | table | an edit of it does not rebuild |
+|---|---|---|
+| sparsemake | `mojolearn.sparse_make.functions.v1`: scipy.sparse's constructors, find, save_npz, load_npz (`formats/sparse_*.mojo`) | formats, whose readers of images and .h5ad files it does not call; the units of `sparse.linalg` and `sparse.csgraph` |
+| rotations | `mojolearn.rotation.functions.v1`: scipy.spatial.transform (`astro/rotation_*.mojo`) | stats, which holds mojolearn.astro (float32 kernels it shares no body with) and four more families |
+
+Both read and write a step's words through `core/step_words.mojo`, which no other unit imports. Both stand on `core/step_run.mojo`, which `decomposition/matrix_balance.mojo`, `hierarchy/dendro_steps.mojo` and `optimize/lsa_body.mojo` import too: a change of that file rebuilds their units as well.
+
 LINPROG'S SOLVERS (lane w996 and its audit, 2026-12-28). No unit is added and no row of `tools/ops/capi_units.json`
 changes: the map names roots and rows, and each new file is reached by an import. Which units compile which file:
 
@@ -762,6 +771,10 @@ changes: the map names roots and rows, and each new file is reached by an import
 | `optimize/simplex_body.mojo` (the shared layout, and the word types) | those two, optsearch and integrate |
 | `optimize/one_cells.mojo` | optimize and optsearch (they compile `optimize/search_cells.mojo`) |
 | `optimize/one_device.mojo` | optimize and optsearch (they compile `optimize/scalar_fn_entry.mojo`) |
+| `optimize/pdlp_device.mojo` (operation 2: PDLP's open, advance and close kernels) | optimize |
+| `optimize/lp_body.mojo`, `pdlp_drive.mojo` (PDLP's stages and their driver) | optimize and portfolio (`portfolio.min_cvar` runs them on its own rows) |
+| `optimize/lsq_model.mojo` (the factorizations and solves of `least_squares`, `curve_fit`, `root(method='lm')`), `lsq_region.mojo` (a step's decisions), `lsq_small.mojo` (an iteration of few unknowns, one launch a step) | the units that compile `optimize/lsq_body.mojo` |
+| `optimize/lsq_products.mojo` (LSMR on the column, `tr_solver='lsmr'`) | the units that compile `optimize/lsq_lsmr_body.mojo` |
 
 The four kernels and `optimize_lp64_device` stood in `optimize/device.mojo`, whose transfers and grid every run of the
 family imports, so an edit of one solver moved the keys of optsearch and integrate too. They moved to

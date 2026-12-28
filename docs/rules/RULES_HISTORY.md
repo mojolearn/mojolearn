@@ -1479,3 +1479,10 @@ The wording these rules had in AGENTS.md before that date:
 - **Rented GPUs only at the release:** one NVIDIA, one AMD and one Apple GPU, plus the CPU; multi-GPU on one
   two-GPU machine. No GPU run for a bundle, a lane or a fix. The exception is a measurement Andrew asks for (an A/B).
 - Before taking a box down, check who owns it. Never take down another session's box. Arm a deadman on rentals.
+
+## 2026-12-29: lanes no longer push (replaced in AGENTS.md part 5 "Lanes")
+
+Until 2026-12-29 the rule read: "**Code, then queue.** A lane writes code, commits and pushes. It never ssh-es to, rents,
+extends or releases a box." and "Commit after every edit and push often." Replaced by "Code, then hand over" and "One
+integration worktree; one compile, from there" (Andrew, 2026-12-29), after eleven lanes' pushes ran the push hooks on the
+laptop at once (load above 100 on 10 cores) while the orchestrator's own jobs ran.

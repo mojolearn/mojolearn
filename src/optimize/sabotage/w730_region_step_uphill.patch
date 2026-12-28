@@ -1,12 +1,12 @@
-diff --git a/optimize/lsq_body.mojo b/optimize/lsq_body.mojo
---- a/optimize/lsq_body.mojo
-+++ b/optimize/lsq_body.mojo
-@@ -310,7 +310,7 @@
-         var s = c.unsafe_offset(at).unsafe_offset(n)
-         var q = c.unsafe_offset(at).unsafe_offset(2 * n)
-         for k in range(n):  # small-loop(over the unknowns)
--            p[unsafe_offset=k] = -s[unsafe_offset=k]
-+            p[unsafe_offset=k] = s[unsafe_offset=k]  # SABOTAGE (w730-region-step-uphill): the damped step points uphill
-             q[unsafe_offset=k] = s[unsafe_offset=k]
-         norm = _norm(s, n)
-         _transpose_solve(c, ld, c.unsafe_offset(at), n, q)
+diff --git a/optimize/lsq_region.mojo b/optimize/lsq_region.mojo
+--- a/optimize/lsq_region.mojo
++++ b/optimize/lsq_region.mojo
+@@ -131,7 +131,7 @@
+     var turned = home.words_from(MH_TURNED * n)
+     var image = home.words_from(MH_IMAGE * n)
+     for k in range(n):  # small-loop(over the unknowns)
+-        p[k] = -s[k]
++        p[k] = s[k]  # SABOTAGE (w730-region-step-uphill): the damped step points uphill
+     norm = region_norm(s, n)
+     slope = _nd_div(-opt_dot(turned.raw(), turned.raw(), n), norm)
+     bent = opt_dot(image.raw(), image.raw(), n)

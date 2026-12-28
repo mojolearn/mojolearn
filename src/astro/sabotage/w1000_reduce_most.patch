@@ -1,0 +1,12 @@
+diff --git a/astro/rotation_body.mojo b/astro/rotation_body.mojo
+--- a/astro/rotation_body.mojo
++++ b/astro/rotation_body.mojo
+@@ -368,7 +368,7 @@
+                 var left = _q(u, q.a1 + 4 * (k // q.a5))
+                 var right = _q(u, q.a2 + 4 * (k % q.a5))
+                 var w = dabs(q_product(left, q_product(p, right)).w)
+-                if dgt(w, most):
++                if k == 0 or dlt(w, most):  # SABOTAGE (w1000-reduce-most): the greatest angle, not the least
+                     most = w
+                     best = k
+             var l = best // q.a5

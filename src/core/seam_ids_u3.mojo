@@ -54,14 +54,17 @@ comptime SEAM_META_ITERIMP_ADOPT = 607
 #: Int (assigned the foreign state H, 0: none)]; ints after the id [the entry handle]; no answer word.
 comptime SEAM_META_ITERIMP_WRAPPED = 608
 
-# ---- cluster/seam_neighbor_tree.mojo: the k nearest rows from a KD or ball tree built, asked once and dropped
-# (cluster/neighbor_search.mojo `neighbor_tree_knn_once`, the row numbers as float32 words), asked by Isomap and
-# LocallyLinearEmbedding (decomposition/xdecomp_member.mojo) once per fit or transform with a tree word; answered by the
-# cluster unit on every column (lane w767).
-#: addresses [the n x d float32 rows, the nq x d float32 queries (the rows themselves with `others`), the nq x k float32
-#: distances, the nq x k float32 row numbers] (host); ints after the id [1 LocallyLinearEmbedding / 0 Isomap (the name in a
-#: refusal), kind, leaf_size, n, d, code, the bits of the float64 power, nq, k, others (1/0)]; no answer word.
-comptime SEAM_NEIGHBOR_TREE_KNN_F32 = 609
+# ---- cluster/seam_neighbor_tree.mojo: the KD or ball tree an Isomap or LocallyLinearEmbedding state holds
+# (decomposition/xdecomp_member.mojo), built and asked once per fit or transform with a tree word
+# (cluster/neighbor_search.mojo `neighbor_state_tree`), and dropped (`neighbor_state_drop`); answered by the cluster unit on
+# every column (lane w767; the state's own tree: lane w997).
+#: addresses [the caller's StateTree (cluster/tree_state.mojo), the n x d float32 rows (0: the tree stands), the nq x d
+#: float32 queries (the rows themselves with `others`), the float32 distances (nq x k, or nq x n of a radius query), the
+#: nq x k float32 row numbers (0: none)], each of the last four a host address or, on a GPU library, a slot's word; ints
+#: after the id [1 LocallyLinearEmbedding / 0 Isomap (the name in a refusal), kind (0: drop the tree, no other word is
+#: read), n, d, code, the bits of the float64 power, nq, k, the bits of the float64 radius (below 0: the k nearest),
+#: others (1/0)]; no answer word.
+comptime SEAM_NEIGHBOR_TREE = 609
 
 # ---- spectral/seam_sparse_linalg.mojo: one operation of the entry "mojolearn.sparse.linalg.v1"
 # (spectral/sparse_linalg_fn_entry.mojo), asked by Ridge once per target of a fit with solver='lsqr' or 'sparse_cg'

@@ -3,10 +3,10 @@ diff --git a/optimize/dual_simplex_body.mojo b/optimize/dual_simplex_body.mojo
 +++ b/optimize/dual_simplex_body.mojo
 @@ -702,7 +702,7 @@
              return
-         ws[unsafe_offset=D.sc + DC_T0] = least
-         ws[unsafe_offset=D.sc + DC_TMAX] = most
--        ws[unsafe_offset=D.sc + DC_TAU] = least
-+        ws[unsafe_offset=D.sc + DC_TAU] = most  # SABOTAGE (w747-ds-ratio-largest): the LARGEST ratio enters
+         ws[D.sc + DC_T0] = least
+         ws[D.sc + DC_TMAX] = most
+-        ws[D.sc + DC_TAU] = least
++        ws[D.sc + DC_TAU] = most  # SABOTAGE (w747-ds-ratio-largest): the LARGEST ratio enters
          _dput(D, wi, DS_BF, 1)
      elif S == DS_BF_PART:
          if _dst(D, wi, DS_RUN) == 0 or _dst(D, wi, DS_BF) == 0:

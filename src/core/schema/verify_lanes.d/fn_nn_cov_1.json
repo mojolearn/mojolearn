@@ -1,0 +1,13 @@
+{"source": "lane w1015 (2026-12-28, coverage group c2): nn.init.ones_ and nn.init.zeros_ judged with their derivation stated in the words the coverage tool reads. Fault arm: core/sabotage/w701_init_pattern_last_element.patch (tools/identity_lanes/coverage_sabotage.tsv).",
+ "lanes": [
+  {"lane": "identity.cov.fn_nn.init_ones", "function": "nn.init.ones_", "profile": "identity",
+   "note": "ones_ of a (2, 3) tensor. No word of the tensor reaches the answer.",
+   "arrays": [{"key": "tensor", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.0, -1.0, 2.0, 7.5, 1.0, -3.0]}],
+   "expect": [{"name": "result", "values": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "tolerance": 0}],
+   "expect_source": "torch.nn.init.ones_'s definition: every element is 1"},
+  {"lane": "identity.cov.fn_nn.init_zeros", "function": "nn.init.zeros_", "profile": "identity",
+   "note": "zeros_ of a (3,) tensor. No word of the tensor reaches the answer.",
+   "arrays": [{"key": "tensor", "dtype": "F32", "rows": 3, "cols": 0, "data": [4.0, -1.0, 2.0]}],
+   "expect": [{"name": "result", "values": [0.0, 0.0, 0.0], "tolerance": 0}],
+   "expect_source": "torch.nn.init.zeros_'s definition: every element is 0"}
+ ]}
