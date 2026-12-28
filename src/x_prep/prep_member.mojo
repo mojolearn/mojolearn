@@ -7994,7 +7994,7 @@ comptime PREP_TARGET_LIST_BLOCK = MEMBER_BLOCK_FAMILY + 16
 def _target_list_view(slot: _Slot, item: Int) raises -> MemberMatrix:
     var j = item // 2
     if item < 0 or j >= len(slot[].scale) or len(slot[].scalars) < 4:
-        raise Error("mojolearn: internal error (please report it): a TargetEncoder member has no list block " + String(PREP_TARGET_LIST_BLOCK + item))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TargetEncoder member has no list block " + String(PREP_TARGET_LIST_BLOCK + item))
     var size = Int(slot[].scale[j])
     if item % 2 == 0:
         if j < len(slot[].texts) and slot[].texts[j].text:
@@ -8057,7 +8057,7 @@ def _derived_view(slot: _Slot) raises -> MemberMatrix:
         return MemberMatrix(Int(slot[].derived.unsafe_ptr()), len(slot[].derived) // d if d > 0 else 0, d, MEMBER_I64)
     if kind == PREP_KIND_KBINS or kind == PREP_KIND_ONEHOT:
         return MemberMatrix(Int(slot[].derived.unsafe_ptr()), 1, len(slot[].derived), MEMBER_I64)
-    raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member has no fitted block " + String(PREP_BLOCK_DERIVED))
+    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member has no fitted block " + String(PREP_BLOCK_DERIVED))
 
 
 def _list_view(slot: _Slot, item: Int) raises -> MemberMatrix:
@@ -8080,7 +8080,7 @@ def _list_view(slot: _Slot, item: Int) raises -> MemberMatrix:
         var held = len(slot[].inf_values[j])
         return MemberMatrix(Int(slot[].inf_values[j].unsafe_ptr()), 1, held)
     if item < 0 or item % 2 != 0 or j >= d:
-        raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member has no list block " + String(PREP_TARGET_LIST_BLOCK + item))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member has no list block " + String(PREP_TARGET_LIST_BLOCK + item))
     if _encoder(kind) and j < len(slot[].scale):
         var kmax = Int(slot[].scalars[1])
         return MemberMatrix(Int(slot[].center.unsafe_ptr()) + 4 * j * kmax, 1, Int(slot[].scale[j]))
@@ -8090,7 +8090,7 @@ def _list_view(slot: _Slot, item: Int) raises -> MemberMatrix:
     if kind == PREP_KIND_SPLINE and len(slot[].scalars) >= 3:
         var wd = Int(slot[].scalars[1]) + 2 * Int(slot[].scalars[2])  # `_nk` + 2 `_k`
         return MemberMatrix(Int(slot[].center.unsafe_ptr()) + 4 * j * wd, 1, wd)
-    raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member has no list block " + String(PREP_TARGET_LIST_BLOCK + item))
+    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member has no list block " + String(PREP_TARGET_LIST_BLOCK + item))
 
 
 def _export(slot: _Slot, call: _Call) raises:
@@ -8118,7 +8118,7 @@ def _export(slot: _Slot, call: _Call) raises:
     var walk = count + (1 if len(slot[].texts_words) > 0 else 0)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= walk:
-            raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member has no fitted block index " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member has no fitted block index " + String(block))
         if block == count:
             block = PREP_BLOCK_TEXTS
         else:
@@ -8146,7 +8146,7 @@ def _export(slot: _Slot, call: _Call) raises:
         else:
             call[].dst = MemberMatrix(Int(slot[].mlb_counts.unsafe_ptr()), 1, len(slot[].mlb_counts), MEMBER_I64)
     else:
-        raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = walk
 
@@ -8182,7 +8182,7 @@ def _import(slot: _Slot, call: _Call) raises:
     if block == MEMBER_BLOCK_SCALARS:
         var scalar_count = call[].x.rows * call[].x.cols
         if not call[].x.dense_host(MEMBER_F64) or not _import_scalars_ok(slot, scalar_count):
-            raise Error("mojolearn: internal error (please report it): the " + estimator + " scalars block is " + String(_import_scalar_count(slot))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + estimator + " scalars block is " + String(_import_scalar_count(slot))
                         + " host float64 words")
         var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=scalar_count, fill=0.0)
@@ -8239,14 +8239,14 @@ def _import(slot: _Slot, call: _Call) raises:
                           src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=call[].x.data), count=size)
         slot[].texts_words = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     # audit onnx-ext: the same admission as the scalars block's (`_import_scalars_ok`): an imported C-form
     # LabelEncoder's five words (its ONNX default code) are complete; the lane had widened the block's check only, so
     # every such import was refused here at MEMBER_IMPORT_DONE
     if not _import_scalars_ok(slot, len(slot[].scalars)):
-        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs its scalars block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs its scalars block")
     var d = Int(slot[].scalars[0])
     # Lane pyout-w6-L6d: count-data kinds take a width of 0: their door admits a CSR X of n x 0
     # (bindings/prep_scprep_native_door.mojo `_SpX`, no column-count refusal); every other kind's X admission
@@ -8428,7 +8428,7 @@ def _import(slot: _Slot, call: _Call) raises:
         complete = (complete and (len(slot[].center) == 0 or len(slot[].center) == d)
                     and (len(slot[].scale) == 0 or len(slot[].scale) == d))
     if not complete:
-        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs every fitted block, of the fitted sizes")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs every fitted block, of the fitted sizes")
     slot[].features = d
     slot[].fitted = True
     _derive(slot)  # lane lack-b2: powers_ / n_bins_ / drop_idx_ rebuilt from the loaded blocks, once per import
@@ -8474,7 +8474,7 @@ def _outputs(call: _Call) raises:
             member_unsupported(_kind_name(kind), call[].flags)
         if kind == PREP_KIND_POLYNOMIAL:
             if call[].param_count != PREP_POLY_PARAM_COUNT:
-                raise Error("mojolearn: internal error (please report it): a PolynomialFeatures member takes five parameters")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PolynomialFeatures member takes five parameters")
             var words = List[Float64](length=PREP_POLY_PARAM_COUNT, fill=0.0)
             for w in range(PREP_POLY_PARAM_COUNT):  # driver-loop: the parameter words
                 words[w] = source[unsafe_offset=w]
@@ -8490,7 +8490,7 @@ def _outputs(call: _Call) raises:
                 raise Error("mojolearn: KBinsDiscretizer is not fitted yet: with encode='onehot' its output width is known after its fit")
         if kind == PREP_KIND_SPLINE and call[].flags == MEMBER_OP_TRANSFORM:
             if call[].param_count < PREP_SPLINE_HEADER:
-                raise Error("mojolearn: internal error (please report it): a SplineTransformer member's output width needs its parameter words")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a SplineTransformer member's output width needs its parameter words")
             call[].out_cols = _spline_width(source, call[].x.cols)
             return
         if kind == PREP_KIND_ONEHOT:
@@ -8639,7 +8639,7 @@ def _new_count(kind: Int) raises -> Int:
         return PREP_LABEL_PARAM_COUNT
     if kind == PREP_KIND_SCRUBLET:
         return PREP_SCRUBLET_PARAM_COUNT
-    raise Error("mojolearn: internal error (please report it): unknown or unpublished Prep member kind")
+    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown or unpublished Prep member kind")
 
 
 def _prep_member(operation: Int, address: Int) raises -> Int:
@@ -8807,7 +8807,7 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         return mask
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 1 or not call[].params:
-            raise Error("mojolearn: internal error (please report it): a Prep member takes its parameter words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Prep member takes its parameter words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         var kind = Int(source[unsafe_offset=0])
         var expected = _new_count(kind)
@@ -8827,7 +8827,7 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # MissingIndicator's thirteen words (lane w550-a1; PREP_MISSING_PARAM_COUNT's note)
             expected = PREP_MISSING_PARAM_COUNT
             if source[unsafe_offset=10] != Float64(PREP_MISSING_ONLY) and source[unsafe_offset=10] != Float64(PREP_MISSING_ALL):
-                raise Error("mojolearn: internal error (please report it): a MissingIndicator member's features word is 'missing-only' (1) or 'all' (2)")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a MissingIndicator member's features word is 'missing-only' (1) or 'all' (2)")
         if _categorical(kind) and call[].param_count >= expected:
             # the given category lists and drop entries (`_enc_sections`)
             expected = _enc_sections(source, call[].param_count, _enc_tail(kind))
@@ -8839,31 +8839,31 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
                             + "MultiLabelBinarizer (2)")
             expected = PREP_LABEL_C_PARAM_COUNT
         if Float64(kind) != source[unsafe_offset=0] or call[].param_count != expected:
-            raise Error("mojolearn: internal error (please report it): a " + _kind_name(kind) + " member takes " + String(_new_count(kind))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _kind_name(kind) + " member takes " + String(_new_count(kind))
                         + " parameter words")
         if kind == PREP_KIND_NORMALIZER and source[unsafe_offset=1] != 0.0 and source[unsafe_offset=1] != 1.0 and source[unsafe_offset=1] != 2.0:
-            raise Error("mojolearn: internal error (please report it): unknown Normalizer norm code")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown Normalizer norm code")
         if kind == PREP_KIND_POLYNOMIAL and (source[unsafe_offset=1] < 0.0 or source[unsafe_offset=1] > source[unsafe_offset=2]):
-            raise Error("mojolearn: internal error (please report it): invalid PolynomialFeatures degree words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: invalid PolynomialFeatures degree words")
         if kind == PREP_KIND_QUANTILE and (source[unsafe_offset=2] < 1.0 or (source[unsafe_offset=1] != 0.0 and source[unsafe_offset=1] != 1.0)):
-            raise Error("mojolearn: internal error (please report it): invalid QuantileTransformer parameter words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: invalid QuantileTransformer parameter words")
         if kind == PREP_KIND_POWER and source[unsafe_offset=1] != 0.0 and source[unsafe_offset=1] != 1.0:
-            raise Error("mojolearn: internal error (please report it): unknown PowerTransformer method code")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown PowerTransformer method code")
         if kind == PREP_KIND_IMPUTER and (source[unsafe_offset=1] < 0.0 or source[unsafe_offset=1] > 3.0):
-            raise Error("mojolearn: internal error (please report it): unknown SimpleImputer strategy code")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown SimpleImputer strategy code")
         if kind == PREP_KIND_KBINS and (source[unsafe_offset=1] < 0.0 or source[unsafe_offset=1] > 2.0 or source[unsafe_offset=2] < 0.0 or source[unsafe_offset=2] > 10.0):
-            raise Error("mojolearn: internal error (please report it): invalid KBinsDiscretizer encode or strategy code")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: invalid KBinsDiscretizer encode or strategy code")
         if kind == PREP_KIND_SPLINE and (source[unsafe_offset=1] < 0.0 or source[unsafe_offset=1] > 7.0 or source[unsafe_offset=2] < 0.0 or source[unsafe_offset=2] > 2.0
                                          or source[unsafe_offset=4] < 0.0 or source[unsafe_offset=4] > 3.0):
-            raise Error("mojolearn: internal error (please report it): invalid SplineTransformer degree, knots or extrapolation code")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: invalid SplineTransformer degree, knots or extrapolation code")
         if _categorical(kind) and (source[unsafe_offset=1] < 0.0 or source[unsafe_offset=1] > 3.0):
-            raise Error("mojolearn: internal error (please report it): an encoder member's category fit route is CAT_FIT_UNIQUE, CAT_FIT_SCAN or a "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an encoder member's category fit route is CAT_FIT_UNIQUE, CAT_FIT_SCAN or a "
                         + "CAT_FIT_PACK_* route")
         if kind == PREP_KIND_TARGET and (source[unsafe_offset=PREP_ENC_TAIL_TARGET] != 0.0 or source[unsafe_offset=PREP_ENC_TAIL_TARGET + 5] != 0.0):
-            raise Error("mojolearn: internal error (please report it): a TargetEncoder member has no infrequent grouping and no drop entries")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TargetEncoder member has no infrequent grouping and no drop entries")
         if (kind == PREP_KIND_SC_POINTWISE and source[unsafe_offset=1] != Float64(PREP_SC_LOG1P) and source[unsafe_offset=1] != Float64(PREP_SC_ASINH)
                 and source[unsafe_offset=1] != Float64(PREP_SC_FUNC)):
-            raise Error("mojolearn: internal error (please report it): a count-data pointwise member's operation is log1p (0), asinh (1) or a named "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a count-data pointwise member's operation is log1p (0), asinh (1) or a named "
                         + "function (2)")
         if kind == PREP_KIND_SC_POINTWISE and source[unsafe_offset=1] == Float64(PREP_SC_FUNC):
             # FunctionTransformer (lane w550-a1; audit w550-a1a): each function word one of x_prep/sc_prep.mojo THE
@@ -8874,10 +8874,10 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             for w in range(2, 4):  # small-loop(func and inverse_func)
                 var code = Int(source[unsafe_offset=w])
                 if Float64(code) != source[unsafe_offset=w] or not ft_code_known(code):
-                    raise Error("mojolearn: internal error (please report it): a FunctionTransformer member's function words are the named functions' "
+                    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a FunctionTransformer member's function words are the named functions' "
                                 + "words, or 0")
         if kind == PREP_KIND_SC_ROWTOTAL and source[unsafe_offset=5] < Float64(PREP_SC_COLUMNS_ALL):
-            raise Error("mojolearn: internal error (please report it): a TotalCountNormalizer member's columns word is -2, -1 or an index count")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TotalCountNormalizer member's columns word is -2, -1 or an index count")
         # lane w3-fix-c (2026-11-23): a packed route needs ops 157-161 (x_prep/cat_cls2.mojo CAT_PACK_OPS);
         # an image without them refuses the word here instead of running an empty unit.
         comptime if not CAT_PACK_OPS:
@@ -8886,7 +8886,7 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
                             + "member's category fit route is CAT_FIT_UNIQUE or CAT_FIT_SCAN")
         if kind == PREP_KIND_ONEHOT and (source[unsafe_offset=4] < 0.0 or source[unsafe_offset=4] > 3.0 or source[unsafe_offset=5] < 0.0 or source[unsafe_offset=5] > 3.0
                                          or (source[unsafe_offset=5] != 3.0 and source[unsafe_offset=PREP_ENC_TAIL_ONEHOT + 5] != 0.0)):
-            raise Error("mojolearn: internal error (please report it): invalid OneHotEncoder handle_unknown or drop code")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: invalid OneHotEncoder handle_unknown or drop code")
         var words = List[Float64](length=call[].param_count, fill=0.0)
         for index in range(call[].param_count):  # driver-loop: the parameter words
             words[index] = source[unsafe_offset=index]

@@ -311,12 +311,12 @@ def _clear(slot: _SlotPtr):
 
 def _mint(words: _F64P, count: Int) raises -> Int:
     if count < _HEAD:
-        raise Error("mojolearn: internal error (please report it): a DART member takes at least " + String(_HEAD) + " words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a DART member takes at least " + String(_HEAD) + " words")
     var slots = Int(words[unsafe_offset=26])
     if count != _HEAD + 3 * slots or (slots != 0 and slots < 3):
-        raise Error("mojolearn: internal error (please report it): a DART member takes " + String(_HEAD) + " words and three per member slot")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a DART member takes " + String(_HEAD) + " words and three per member slot")
     if words[unsafe_offset=0] != 0.0 and words[unsafe_offset=0] != 1.0:
-        raise Error("mojolearn: internal error (please report it): unknown DART member kind")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown DART member kind")
     # the state is built here, outside the store's lock (a default state is cleared: no fitted arrays, no kept
     # forest, not listed in the resident bound), then minted (core/member_store.mojo)
     var state = DartMemberSlot()
@@ -709,7 +709,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) raise
     var member_entry = dart
     if slot[].words.n_iters * K > 0:
         if len(slot[].ints) < 3:
-            raise Error("mojolearn: internal error (please report it): a DART member with trees needs its member slots")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a DART member with trees needs its member slots")
         var config = ForestConfig(False, slot[].ints.copy(), slot[].floats.copy(), slot[].bad.copy())
         config.criterion = slot[].criterion
         config.features.form = slot[].form
@@ -871,7 +871,7 @@ def _block_count(slot: _SlotPtr) -> Int:
 
 def _block_of(slot: _SlotPtr, index: Int) raises -> Int:
     if index < 0 or index >= _block_count(slot):
-        raise Error("mojolearn: internal error (please report it): this DART member has " + String(_block_count(slot)) + " fitted blocks")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this DART member has " + String(_block_count(slot)) + " fitted blocks")
     if index == _BLOCKS:
         return DART_BLOCK_NODE_COUNTS
     return MEMBER_BLOCK_SCALARS if index == 9 else MEMBER_BLOCK_FAMILY + index
@@ -887,7 +887,7 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) ra
         block = _block_of(slot, block)
     if slot[].lent and block >= MEMBER_BLOCK_FAMILY and block <= MEMBER_BLOCK_FAMILY + 5:
         # THE LENT TREES (module flag note): the arenas were freed; the words are the estimator's per-tree arrays.
-        raise Error("mojolearn: internal error (please report it): this DART state reads its trees from the estimator's per-tree arrays (lent); "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this DART state reads its trees from the estimator's per-tree arrays (lent); "
             + "its arena blocks are not held")
     if block == MEMBER_BLOCK_FAMILY:
         call[].dst = MemberMatrix(Int(slot[].offsets.unsafe_ptr()), 1, len(slot[].offsets), MEMBER_I32)
@@ -916,7 +916,7 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) ra
                 + "before they were kept): fit the model again")
         call[].dst = MemberMatrix(Int(slot[].counts.unsafe_ptr()), 1, len(slot[].counts), MEMBER_I32)
     else:
-        raise Error("mojolearn: internal error (please report it): a DART member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a DART member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = _block_count(slot)
 
@@ -1022,7 +1022,7 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) ra
         slot[].values = _copy_f32(call[].x)
     elif block == MEMBER_BLOCK_FAMILY + 6:
         if call[].x.cols != DART_M_WORDS:
-            raise Error("mojolearn: internal error (please report it): the DART member words block has " + String(DART_M_WORDS) + " words per member")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the DART member words block has " + String(DART_M_WORDS) + " words per member")
         var words = _copy_f64(call[].x)
         slot[].members = List[Int](length=len(words), fill=0)
         for w in range(len(words)):  # driver-loop: over the members' words (11 per tree), once per import
@@ -1034,7 +1034,7 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) ra
     elif block == MEMBER_BLOCK_SCALARS:
         var scalars = _copy_f64(call[].x)
         if len(scalars) < 5 or len(scalars) != 4 + Int(scalars[1]):
-            raise Error("mojolearn: internal error (please report it): the DART scalars block is [features, K, kind, classes, starts (K)]")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the DART scalars block is [features, K, kind, classes, starts (K)]")
         slot[].features = Int(scalars[0])
         slot[].k = Int(scalars[1])
         slot[].kind = Int(scalars[2])
@@ -1046,22 +1046,22 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) ra
         # THE NODE COUNTS (the walk's last block when held; optional: a walk without it loads with none)
         slot[].counts = _copy_i32(call[].x)
     else:
-        raise Error("mojolearn: internal error (please report it): a DART member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a DART member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].counts) > 0 and len(slot[].counts) != len(slot[].colid):
-        raise Error("mojolearn: internal error (please report it): the DART node counts block holds " + String(len(slot[].counts))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the DART node counts block holds " + String(len(slot[].counts))
             + " values for a node arena of " + String(len(slot[].colid)))
     var members = len(slot[].members) // DART_M_WORDS
     if slot[].features < 1 or slot[].k < 1 or len(slot[].starts) != slot[].k:
-        raise Error("mojolearn: internal error (please report it): a fitted DART state needs its ten blocks")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted DART state needs its ten blocks")
     if slot[].classifier != (slot[].kind != 0):
-        raise Error("mojolearn: internal error (please report it): the DART state's kind differs from the member's")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the DART state's kind differs from the member's")
     for i in range(members):  # driver-loop: over the imported trees (bounds of each, once per import)
         var base = i * DART_M_WORDS
         var off = slot[].members[base + DART_M_OFF_START]
         if off < 0 or off + 1 >= len(slot[].offsets):
-            raise Error("mojolearn: internal error (please report it): a DART member's offsets lie outside the offsets block")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a DART member's offsets lie outside the offsets block")
         var lo = Int(slot[].offsets[off])
         var hi = Int(slot[].offsets[off + 1])
         var node = slot[].members[base + DART_M_NODE_START]
@@ -1069,7 +1069,7 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) ra
         if (lo < 0 or hi < lo or node < 0 or node + hi > len(slot[].colid) or node + hi > len(slot[].quesval)
                 or node + hi > len(slot[].left) or value < 0
                 or value + slot[].members[base + DART_M_VAL_N] > len(slot[].values)):
-            raise Error("mojolearn: internal error (please report it): a DART member's nodes lie outside the arenas")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a DART member's nodes lie outside the arenas")
     _prepare(slot, call[].route.entry, call[].route.second)
     slot[].fitted = True
 
@@ -1102,7 +1102,7 @@ def _member(operation: Int, address: Int) raises -> Int:
         return _capabilities(_SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].classifier) | _fold_caps(call)
     if operation == MEMBER_OP_NEW:
         if not call[].params:
-            raise Error("mojolearn: internal error (please report it): a DART member needs its parameter words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a DART member needs its parameter words")
         call[].state = _mint(_F64P(unsafe_from_address=call[].params), call[].param_count)
         return 0
     if operation == MEMBER_OP_FREE:
@@ -1123,7 +1123,7 @@ def _member(operation: Int, address: Int) raises -> Int:
                 classes = known[].classes
         else:
             if not call[].params or call[].param_count < 1:
-                raise Error("mojolearn: internal error (please report it): a DART member answers OUTPUTS without a state from its parameter words")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a DART member answers OUTPUTS without a state from its parameter words")
             classifier = _F64P(unsafe_from_address=call[].params)[unsafe_offset=0] == 0.0
         call[].classes = classes
         var multi = classifier and classes > 2

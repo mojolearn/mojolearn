@@ -1277,7 +1277,7 @@ def _score_dense(slot: _Slot, call: _Call, operation: Int, csr: _Csr, from_csr: 
         # the logs themselves, not the folded form (naive_bayes/nb.mojo `bnb_params_unit`): feature_log_prob_, `_w`
         # (the logs of the absences), class_log_prior_
         if len(slot[].log_prob) != K * d or len(slot[].log_prior) != K:
-            raise Error("mojolearn: internal error (please report it): a BernoulliNB state with alpha = 0 scores from its feature_log_prob_ and class_log_prior_")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a BernoulliNB state with alpha = 0 scores from its feature_log_prob_ and class_log_prior_")
         a = _plain(Int(slot[].log_prob.unsafe_ptr()), K * d)
         b = _plain(Int(slot[].w.unsafe_ptr()), K * d)
         c = _plain(Int(slot[].log_prior.unsafe_ptr()), K)
@@ -1693,7 +1693,7 @@ def _cat_item_view(slot: _Slot, block: Int) raises -> MemberMatrix:
     var d = slot[].features
     var K = slot[].classes
     if j >= d:
-        raise Error("mojolearn: internal error (please report it): a CategoricalNB member has no fitted block " + String(block) + " (feature " + String(j)
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a CategoricalNB member has no fitted block " + String(block) + " (feature " + String(j)
                     + " of " + String(d) + ")")
     var cmax = Int(slot[].scalars[2])
     var counts = offset % 2 == 0
@@ -1740,7 +1740,7 @@ def _export(slot: _Slot, call: _Call) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _block_count(kind):
-            raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block index " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no fitted block index " + String(block))
         block = _block_at(kind, block)
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
@@ -1758,7 +1758,7 @@ def _export(slot: _Slot, call: _Call) raises:
             # A fitted state holds every block (K, d >= 1): this never applies to it.
             call[].dst.rows = 0
     else:
-        raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = _block_count(kind)
 
@@ -1773,7 +1773,7 @@ def _import(slot: _Slot, call: _Call) raises:
     if block == MEMBER_BLOCK_SCALARS:
         var count = _scalar_count(kind)
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != count:
-            raise Error("mojolearn: internal error (please report it): the " + estimator + " scalars block is " + String(count)
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + estimator + " scalars block is " + String(count)
                         + " host float64 words (n_features_in_, classes"
                         + (", cmax)" if kind == NB_KIND_CATEGORICAL else (
                             ", epsilon_)" if kind == NB_KIND_GAUSSIAN else ", whether alpha was 0)")))
@@ -1822,11 +1822,11 @@ def _import(slot: _Slot, call: _Call) raises:
         else:
             slot[].bias = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != _scalar_count(kind):
-        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs its scalars block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs its scalars block")
     var d = Int(slot[].scalars[0])
     var K = Int(slot[].scalars[1])
     # NB_IMPORT_SCORED: the blocks the scoring program does not read may be absent (`_held`); every scored block
@@ -1855,7 +1855,7 @@ def _import(slot: _Slot, call: _Call) raises:
         if bernoulli:
             whole = whole and len(slot[].w) == K * d and len(slot[].bias) == K
     if not whole:
-        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs every fitted block, of the fitted sizes")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs every fitted block, of the fitted sizes")
     slot[].features = d
     slot[].classes = K
     # lane w723a: a fit's class codes are int32 through the C interface, so a loaded state's predict of a fit on codes
@@ -1893,14 +1893,14 @@ def _new(call: _Call) raises:
     """MEMBER_OP_NEW: the parameter words checked (kind, counts, ranges)
     and kept in a new state."""
     if call[].param_count < 1 or not call[].params:
-        raise Error("mojolearn: internal error (please report it): a NaiveBayes member takes its parameter words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a NaiveBayes member takes its parameter words")
     var source = _F64P(unsafe_from_address=call[].params)
     var kind = Int(source[unsafe_offset=0])
     if Float64(kind) != source[unsafe_offset=0] or not naive_bayes_kind_published(kind):
-        raise Error("mojolearn: internal error (please report it): NaiveBayes member kind " + String(source[unsafe_offset=0]) + " is not published")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: NaiveBayes member kind " + String(source[unsafe_offset=0]) + " is not published")
     var estimator = _kind_name(kind)
     var head = NB_GAUSSIAN_PARAM_HEAD if kind == NB_KIND_GAUSSIAN else NB_DISCRETE_PARAM_HEAD
-    var shape = "mojolearn: internal error (please report it): a " + estimator + " member takes " + String(head) + " parameter words and its priors"
+    var shape = "ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member takes " + String(head) + " parameter words and its priors"
     if call[].param_count < head:
         raise Error(shape)
     var prior_count = Int(source[unsafe_offset=4])

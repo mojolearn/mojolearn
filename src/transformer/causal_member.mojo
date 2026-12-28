@@ -461,7 +461,7 @@ struct LmCall(Movable):
 
     def at(self, i: Int) raises -> SchemaValue:
         if i < 0 or i >= self.count or self.values == 0:
-            raise Error("mojolearn: internal error (please report it): an LM_CAUSAL method reads value " + String(i) + " of " + String(self.count))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an LM_CAUSAL method reads value " + String(i) + " of " + String(self.count))
         var p = MutPointer[SchemaValue, MutUntrackedOrigin](unsafe_from_address=self.values + i * size_of[SchemaValue]())
         return p[].copy()
 
@@ -469,7 +469,7 @@ struct LmCall(Movable):
         """The i-th final in place (no copy): for the large values (a vocabulary's tokens, its merges) that `at`
         would duplicate whole (audit-lm). Valid for the call."""
         if i < 0 or i >= self.count or self.values == 0:
-            raise Error("mojolearn: internal error (please report it): an LM_CAUSAL method reads value " + String(i) + " of " + String(self.count))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an LM_CAUSAL method reads value " + String(i) + " of " + String(self.count))
         return MutPointer[SchemaValue, MutUntrackedOrigin](unsafe_from_address=self.values + i * size_of[SchemaValue]())
 
     def given(self, i: Int) -> Bool:
@@ -525,7 +525,7 @@ struct LmCall(Movable):
     def put(self, var field: ResultArray) raises:
         """A C55 "data" output appended to the caller's result sink."""
         if self.sink == 0:
-            raise Error("mojolearn: internal error (please report it): an LM_CAUSAL method answers in a RESULT; the call kept none")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an LM_CAUSAL method answers in a RESULT; the call kept none")
         var sink = MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=self.sink)
         sink[].append(field^)
 
@@ -984,7 +984,7 @@ def _tokenizer_from_tokens(v: LmCall) raises -> HfTokenizer:
 def _new(call: _CallPtr) raises:
     """NEW (module note): the kind from NEW word 0; the constructor's finals from the C59 delivery."""
     if call[].param_count < 1 or not call[].params:
-        raise Error("mojolearn: internal error (please report it): an LM_CAUSAL member takes its NEW words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an LM_CAUSAL member takes its NEW words")
     var kind = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[unsafe_offset=0])
     if (call[].flags & MEMBER_NEW_BLANK) != 0:
         # lane w776: an empty model its saved parts fill (any other kind is made from its settings)
@@ -2308,7 +2308,7 @@ def _export_model(slot: _SlotPtr, call: _CallPtr, k: Int) raises:
             json_write(p.doc, node, out)
         _text_view(slot, call, String(StringSlice(unsafe_from_utf8=Span(out))), node >= 0)
     else:
-        raise Error("mojolearn: internal error (please report it): a CausalLM has no block " + String(k))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a CausalLM has no block " + String(k))
 
 
 def _export_tokenizer(slot: _SlotPtr, call: _CallPtr, k: Int) raises:
@@ -2355,14 +2355,14 @@ def _export_tokenizer(slot: _SlotPtr, call: _CallPtr, k: Int) raises:
     elif k == 12:
         _text_view(slot, call, hf_tok_fingerprint(t[]), True)
     else:
-        raise Error("mojolearn: internal error (please report it): a Tokenizer has no block " + String(k))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Tokenizer has no block " + String(k))
 
 
 def _export_plan(slot: _SlotPtr, call: _CallPtr, k: Int) raises:
     """ModelPlan's attributes, one per field in `_plan_field`'s order (k 0 .. 19): a string field as TEXT (None 0 x 0),
     an integer as I64 (None 0 x 0), tie_embeddings as I64 0 / 1, norm_eps as F64, the nested ones as JSON text."""
     if k < 0 or k >= _PLAN_FIELDS:
-        raise Error("mojolearn: internal error (please report it): a ModelPlan has no block " + String(k))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a ModelPlan has no block " + String(k))
     var p = _doc_of(slot)
     var node = p[].node(_plan_field(k))
     if node < 0 or p[].doc.kind[node] == JSON_NULL:
@@ -2490,7 +2490,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         return
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= LM_BLOCK_COUNT:
-            raise Error("mojolearn: internal error (please report it): an LM_CAUSAL member has " + String(LM_BLOCK_COUNT) + " blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an LM_CAUSAL member has " + String(LM_BLOCK_COUNT) + " blocks")
         block = MEMBER_BLOCK_FAMILY + block
     var k = block - MEMBER_BLOCK_FAMILY
     var kind = slot[].kind
@@ -2504,7 +2504,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         elif k == LM_B_DTYPE:
             _text_view(slot, call, slot[].config_path, slot[].has_config_path)
         else:
-            raise Error("mojolearn: internal error (please report it): an HFConfig has no block " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an HFConfig has no block " + String(block))
     elif kind == LM_CAUSAL_KIND_TENSOR_INFO:
         ref info = slot[].info
         if k == LM_B_NAME:
@@ -2524,7 +2524,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         elif k == LM_B_SIZE:
             _int_view(slot, call, [info.count])
         else:
-            raise Error("mojolearn: internal error (please report it): a TensorInfo has no block " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TensorInfo has no block " + String(block))
     elif kind == LM_CAUSAL_KIND_SAFETENSORS and k == LM_B_NAME:
         _text_view(slot, call, slot[].file.path, True)
     elif kind == LM_CAUSAL_KIND_CHECKPOINT and k == LM_B_NAME:
@@ -2548,13 +2548,13 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         elif k == 3:
             _int_view(slot, call, [len(st[].layers)])
         else:
-            raise Error("mojolearn: internal error (please report it): a CausalLMState has no block " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a CausalLMState has no block " + String(block))
     elif kind == LM_CAUSAL_KIND_TOKENIZER:
         _export_tokenizer(slot, call, k)
     elif kind == LM_CAUSAL_KIND_PLAN:
         _export_plan(slot, call, k)
     else:
-        raise Error("mojolearn: internal error (please report it): a " + lm_causal_kind_name(kind) + " has no block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + lm_causal_kind_name(kind) + " has no block " + String(block))
     call[].block = block
     call[].out_cols = LM_BLOCK_COUNT
 
@@ -2829,7 +2829,7 @@ def _set_max_positions(slot: _SlotPtr, call: _CallPtr) raises:
     (`_read_program` / the host decode plan read `m.limited` / `m.max_positions`), so an OPEN stream sees the new limit
     at its next read and refuses a read past it in the read's words. Once per set_params."""
     if call[].block != MEMBER_BLOCK_FAMILY + 10:
-        raise Error("mojolearn: internal error (please report it): a CausalLM sets max_positions only (attribute block FAMILY + 10)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a CausalLM sets max_positions only (attribute block FAMILY + 10)")
     # w7-audit: None and the ceiling follow the build's rule (causal_lm_core.mojo causal_core_build, the kept
     # position_cap / config_cap): a transformer given None takes its ceiling, as at construction (was refused), and a
     # value past max_position_embeddings is refused as the build refuses it (only 8192 was checked)
@@ -2840,7 +2840,7 @@ def _set_max_positions(slot: _SlotPtr, call: _CallPtr) raises:
         m[].max_positions = m[].position_cap if transformer else 0
         return
     if not call[].x.dense_host(MEMBER_I64) or call[].x.rows * call[].x.cols != 1:
-        raise Error("mojolearn: internal error (please report it): CausalLM.max_positions is one int64 word")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: CausalLM.max_positions is one int64 word")
     var mp = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)[unsafe_offset=0])
     if mp < 1:
         raise Error("ValueError: CausalLM: max_positions must be positive")

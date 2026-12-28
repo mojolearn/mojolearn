@@ -2237,7 +2237,7 @@ def test_a_damaged_model_file_is_refused_as_the_file() raises:
     file is named as damaged or of another version, with the reason, and not as an error of the library; a refusal that is
     in the user's words already is raised as it is."""
     var said = state_load_refusal(String("KMeans"),
-        String("mojolearn: internal error (please report it): a KMeans member has no fitted block 7"))
+        String("ValueError: mojolearn core C API: mojolearn_member_*: a KMeans member has no fitted block 7"))
     require(said == "ValueError: mojolearn: the saved KMeans cannot be loaded: the file is damaged, or was saved by another "
             + "version of Mojolearn (a KMeans has no fitted block 7)", "a damaged file: '" + said + "'")
     var own = String("ValueError: mojolearn: the model bytes are malformed: block form 9")

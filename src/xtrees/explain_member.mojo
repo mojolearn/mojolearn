@@ -1162,11 +1162,11 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
 
 def _new(call: _CallPtr) raises -> Int:
     if call[].param_count < EXPLAIN_HEAD or not call[].params:
-        raise Error("mojolearn: internal error (please report it): an explainer member takes at least " + String(EXPLAIN_HEAD) + " words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an explainer member takes at least " + String(EXPLAIN_HEAD) + " words")
     var w = _F64Words(unsafe_from_address=call[].params)
     var kind = Int(w[unsafe_offset=EXPLAIN_W_KIND])
     if kind < EXPLAIN_KIND_TREE or kind > EXPLAIN_KIND_PERMUTATION:
-        raise Error("mojolearn: internal error (please report it): Explain member kind " + String(kind) + " is not published by this entry")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: Explain member kind " + String(kind) + " is not published by this entry")
     var s = ExplainState(kind, call[].route)
     s.model = Int(bitcast[DType.int64](w[unsafe_offset=EXPLAIN_W_MODEL]))
     s.held = w[unsafe_offset=EXPLAIN_W_HELD] != 0.0
@@ -1222,7 +1222,7 @@ def _export_block(s: _StatePtr, call: _CallPtr) raises:
         # explainer by name from it (the same prepare, the same expected value), and imports SCALARS as the check
         # that the explainer made back is the one saved
         if call[].block != 0:
-            raise Error("mojolearn: internal error (please report it): an explainer's walk has 1 block, asked block " + String(call[].block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an explainer's walk has 1 block, asked block " + String(call[].block))
         call[].out_cols = 1
         call[].block = MEMBER_BLOCK_SCALARS
         call[].dst = MemberMatrix(Int(s[].scalars.unsafe_ptr()), 1, 2, MEMBER_F64)

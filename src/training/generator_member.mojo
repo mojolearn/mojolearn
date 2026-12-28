@@ -525,11 +525,11 @@ def _new(call: _CallPtr) raises:
     """NEW from the schema's words (module note): the seed as given (the schema refused what the door refuses, in its
     words), the counter 0."""
     if call[].param_count < GEN_WORDS or not call[].params:
-        raise Error("mojolearn: internal error (please report it): an NN_GENERATOR member takes " + String(GEN_WORDS) + " NEW words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an NN_GENERATOR member takes " + String(GEN_WORDS) + " NEW words")
     var w = _Options(call[].params, call[].param_count)
     var kind = Int(w.word(GEN_W_KIND, -1.0))
     if kind != GENERATOR_KIND:
-        raise Error("mojolearn: internal error (please report it): unknown NN_GENERATOR member kind " + String(kind))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown NN_GENERATOR member kind " + String(kind))
     var slot = GeneratorSlot()
     slot.seed = w.bits(GEN_W_SEED)
     slot.counter = 0
@@ -541,7 +541,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= GEN_BLOCK_COUNT:
-            raise Error("mojolearn: internal error (please report it): an NN_GENERATOR member has " + String(GEN_BLOCK_COUNT) + " blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an NN_GENERATOR member has " + String(GEN_BLOCK_COUNT) + " blocks")
         block = MEMBER_BLOCK_SCALARS if block == GEN_BLOCK_COUNT - 1 else MEMBER_BLOCK_FAMILY + block
     var words_at = Int(slot[].words.unsafe_ptr())
     var reals_at = Int(slot[].reals.unsafe_ptr())
@@ -569,7 +569,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].seed_now[0] = bitcast[DType.int64](slot[].seed)
         call[].dst = MemberMatrix(Int(slot[].seed_now.unsafe_ptr()), 1, 1, MEMBER_I64)
     else:
-        raise Error("mojolearn: internal error (please report it): an NN_GENERATOR member has no block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an NN_GENERATOR member has no block " + String(block))
     call[].block = block
     call[].out_cols = GEN_BLOCK_COUNT
 
@@ -616,7 +616,7 @@ def _generator_member(operation: Int, address: Int) raises -> Int:
         elif call[].block == GEN_Q_DROPOUT_BACKWARD_TENSOR:
             _dropout_backward_tensor(call)
         else:
-            raise Error("mojolearn: internal error (please report it): Generator has no method query " + String(call[].block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: Generator has no method query " + String(call[].block))
         return 0
     if operation != MEMBER_OP_TRANSFORM or (call[].flags & MEMBER_FAMILY_QUERY) == 0:
         member_unsupported("Generator", operation)

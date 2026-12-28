@@ -1147,11 +1147,11 @@ def _seq_defaults_keep(mut slot: OptimSlot):
 
 def _new(call: _CallPtr) raises:
     if call[].param_count < 1 or not call[].params:
-        raise Error("mojolearn: internal error (please report it): an NN_OPTIM member takes its NEW words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an NN_OPTIM member takes its NEW words")
     var w = _Words(call[].params, call[].param_count)
     var kind = w.int_word(0, -1)
     if kind < 0 or kind >= OPTIM_KIND_COUNT:
-        raise Error("mojolearn: internal error (please report it): unknown NN_OPTIM member kind " + String(kind))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown NN_OPTIM member kind " + String(kind))
     var slot = OptimSlot()
     slot.kind = kind
     if kind == OPTIM_PARAM_GROUP:
@@ -2871,7 +2871,7 @@ def _seq_state_items(slot: _SlotPtr, call: _CallPtr) raises:
     parity-nn; the door's `seq_state` over the same slots)."""
     _need_bound(slot)
     if slot[].kind != OPTIM_ADAFACTOR:
-        raise Error("mojolearn: internal error (please report it): " + optim_kind_name(slot[].kind) + " reads its state buffers as the state block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: " + optim_kind_name(slot[].kind) + " reads its state buffers as the state block")
     _live_state_down(slot)  # lane w703: a bound optimizer's state from its block, every group's, one read
     var base = 0
     for gi in range(_seq_group_count(slot)):  # driver-loop: over parameter groups (lane w667; one with one group)
@@ -3579,7 +3579,7 @@ def _set(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         for gi in range(_seq_group_count(slot)):  # driver-loop: over parameter groups (lane w667; one: as before)
             _seq_group(slot, gi)[].words[8] = flags
         return
-    raise Error("mojolearn: internal error (please report it): NN_OPTIM has no setter " + String(query))
+    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: NN_OPTIM has no setter " + String(query))
 
 
 def _set_state(slot: _SlotPtr, call: _CallPtr) raises:
@@ -3714,7 +3714,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= B_COUNT:
-            raise Error("mojolearn: internal error (please report it): an NN_OPTIM member has " + String(B_COUNT) + " blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an NN_OPTIM member has " + String(B_COUNT) + " blocks")
         block = MEMBER_BLOCK_SCALARS if block == B_COUNT - 1 else MEMBER_BLOCK_FAMILY + block
     var torch = _torch(slot[].kind)
     if slot[].kind == OPTIM_GRAD_SCALER:
@@ -3819,7 +3819,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
                 slot[].scalars[2 + k] = slot[].fp[k] if k < len(slot[].fp) else 0.0
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, 8, MEMBER_F64)
     else:
-        raise Error("mojolearn: internal error (please report it): an NN_OPTIM member has no block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an NN_OPTIM member has no block " + String(block))
     call[].block = block
     call[].out_cols = B_COUNT
 
@@ -4557,7 +4557,7 @@ def _scaler_method(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("KeyError: '" + missing + "'")
         amp_scaler_load(slot[].scaler, got[0], got[1], got[2], got[3], got[4])
         return
-    raise Error("mojolearn: internal error (please report it): GradScaler has no method query " + String(query))
+    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: GradScaler has no method query " + String(query))
 
 
 # ---------------------------------------------------------------- the entry
@@ -5513,7 +5513,7 @@ def _live_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     _live_begin(slot, call, LIVE_PHASE_STEP, LIVE_GRAD_HOST)
     if query == Q_STEP_ACCUMULATED:
         if not _torch(slot[].kind):
-            raise Error("mojolearn: internal error (please report it): " + name + " has no method query " + String(query))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: " + name + " has no method query " + String(query))
         module_live_flag(live, LS_GRAD, _live_accumulate(slot, arr, v))
     elif query == Q_STEP_DEVICE and arr.count == 0:
         module_live_flag(live, LS_GRAD, LIVE_GRAD_KEPT)  # grads_to_device's gradient, in the block
@@ -5869,7 +5869,7 @@ def _method_body(slot: _SlotPtr, call: _CallPtr, query: Int, kind: Int) raises:
             # lane dist-optim: reached only after every existing query's test (nothing added before them)
             _distributed(slot, call, query)
         else:
-            raise Error("mojolearn: internal error (please report it): " + optim_kind_name(kind) + " has no method query " + String(query))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: " + optim_kind_name(kind) + " has no method query " + String(query))
         return
     if query == Q_STEP:
         _seq_step(slot, call)
@@ -5882,7 +5882,7 @@ def _method_body(slot: _SlotPtr, call: _CallPtr, query: Int, kind: Int) raises:
     elif query >= Q_STEP_ALL_REDUCE and query <= Q_LEAVE:
         _distributed(slot, call, query)
     else:
-        raise Error("mojolearn: internal error (please report it): " + optim_kind_name(kind) + " has no method query " + String(query))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: " + optim_kind_name(kind) + " has no method query " + String(query))
 
 
 def _optim_member(operation: Int, address: Int) raises -> Int:

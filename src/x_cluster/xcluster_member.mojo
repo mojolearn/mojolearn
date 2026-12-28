@@ -667,7 +667,7 @@ def _param_count(kind: Int) raises -> Int:
         return _HM_WORDS
     if kind == _KIND_SOM or kind == _KIND_FLOWSOM:
         return _SOM_WORDS
-    raise Error("mojolearn: internal error (please report it): x_cluster member kind " + String(kind) + " is not published")
+    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: x_cluster member kind " + String(kind) + " is not published")
 
 
 def _fixed_k(kind: Int) -> Bool:
@@ -741,7 +741,7 @@ def _word_count(kind: Int, w: _Words, given: Int) raises -> Int:
         return _bgmm_offsets(w)[6]
     if kind == _KIND_OPTICS and given >= _OPTICS_WORDS + 3:
         return _OPTICS_WORDS + 3 + Int(w[unsafe_offset=_OPTICS_WORDS + 1])  # [the form, the size, 0] and one weight a feature
-    raise Error("mojolearn: internal error (please report it): a " + _name(kind) + " member's data words are incomplete")
+    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(kind) + " member's data words are incomplete")
 
 
 def _mint(words: _Words, count: Int) raises -> Int:
@@ -1077,7 +1077,7 @@ def _minibatch_partial_kept(slot: _Slot, call: _Call) raises:
         low = Int(slot[].stream[4])
         since = Int(slot[].stream[5])
         if len(slot[].centers) != k * cols or len(slot[].counts) != k:
-            raise Error("mojolearn: internal error (please report it): a MiniBatchKMeans partial_fit continues from the state's centers and counts;"
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a MiniBatchKMeans partial_fit continues from the state's centers and counts;"
                 + " this state holds no counts (an import that did not give them)")
         if len(slot[].scalars) >= 3:
             prev_steps = slot[].scalars[1]
@@ -1479,7 +1479,7 @@ def _optics_block_at(index: Int) raises -> Int:
         return _BLOCK_OPTICS_CORE + index - 1
     if index == 6:
         return MEMBER_BLOCK_SCALARS
-    raise Error("mojolearn: internal error (please report it): an OPTICS member has 7 fitted blocks")
+    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an OPTICS member has 7 fitted blocks")
 
 
 def _optics_export(slot: _Slot, call: _Call) raises:
@@ -1502,7 +1502,7 @@ def _optics_export(slot: _Slot, call: _Call) raises:
     elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     else:
-        raise Error("mojolearn: internal error (please report it): an OPTICS member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an OPTICS member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = 7
 
@@ -1526,21 +1526,21 @@ def _optics_import(slot: _Slot, call: _Call) raises:
         slot[].predecessor = _take_i32(call, "predecessor")
     elif block == _BLOCK_OPTICS_HIER:
         if call[].x.cols != 2:
-            raise Error("mojolearn: internal error (please report it): the OPTICS hierarchy block holds two int32 words per cluster")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the OPTICS hierarchy block holds two int32 words per cluster")
         slot[].hierarchy = _take_i32(call, "hierarchy")
     elif block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 1:
-            raise Error("mojolearn: internal error (please report it): the OPTICS scalars block is one host float64 word (n_features_in_)")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the OPTICS scalars block is one host float64 word (n_features_in_)")
         var scalars: List[Float64] = [_Words(unsafe_from_address=call[].x.data)[unsafe_offset=0]]
         slot[].scalars = scalars^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): an OPTICS member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an OPTICS member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var n = len(slot[].labels)
     if (n == 0 or len(slot[].core_distances) != n or len(slot[].reachability) != n or len(slot[].ordering) != n
             or len(slot[].predecessor) != n or len(slot[].scalars) != 1):
-        raise Error("mojolearn: internal error (please report it): a fitted OPTICS state needs its labels, core distances, reachability, ordering, "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted OPTICS state needs its labels, core distances, reachability, ordering, "
                     + "predecessors and scalars blocks")
     slot[].features = Int(slot[].scalars[0])
     slot[].fitted = True
@@ -1563,7 +1563,7 @@ def _bgmm_ready(slot: _Slot) raises:
         whole = (len(slot[].mixture[1]) == k * d and len(slot[].mixture[3]) == k * d * d
             and len(slot[].mixture[8]) == k)
     if not whole:
-        raise Error("mojolearn: internal error (please report it): a fitted BayesianGaussianMixture state needs its means, precision factors,"
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted BayesianGaussianMixture state needs its means, precision factors,"
             + " constants and scalars blocks")
     var words = List[Float32](length=k * d + k * d * d + k, fill=0.0)
     _copy_f32(Int(words.unsafe_ptr()), slot[].mixture[1], k * d)
@@ -1886,7 +1886,7 @@ def _bgmm_sample(slot: _Slot, call: _Call) raises:
 
 def _bgmm_block_at(index: Int) raises -> Int:
     if index < 0 or index >= _BGMM_BLOCKS + 2:
-        raise Error("mojolearn: internal error (please report it): a BayesianGaussianMixture member has " + String(_BGMM_BLOCKS + 2)
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a BayesianGaussianMixture member has " + String(_BGMM_BLOCKS + 2)
             + " fitted blocks")
     if index < _BGMM_BLOCKS:
         return _BLOCK_BGMM + index
@@ -1941,7 +1941,7 @@ def _bgmm_export(slot: _Slot, call: _Call, block: Int) raises:
             raise Error("AttributeError: 'BayesianGaussianMixture' object has no attribute 'lower_bounds_'")
         call[].dst = MemberMatrix(Int(slot[].lower_bounds.unsafe_ptr()), 1, len(slot[].lower_bounds), MEMBER_F64)
     else:
-        raise Error("mojolearn: internal error (please report it): a BayesianGaussianMixture member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a BayesianGaussianMixture member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = _bgmm_walk(slot)
 
@@ -2001,7 +2001,7 @@ def _bgmm_named_export(slot: _Slot, call: _Call, block: Int) raises:
             # keeps it in every one of f[7]'s k words (the door reads word 0: bindings/member_xcluster_public_door.mojo
             # :1294-1297), so the C read is that word 0 as 1 x 1 (smoke p3xcl: "f[7] holds 2 values, not 1 x 1")
             if len(slot[].mixture[j]) < 1:
-                raise Error("mojolearn: internal error (please report it): the BayesianGaussianMixture block f[7] holds no degrees_of_freedom_ value")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the BayesianGaussianMixture block f[7] holds no degrees_of_freedom_ value")
             call[].dst = _f32_view(slot[].mixture[j], 1, 1)
             return
     else:
@@ -2013,7 +2013,7 @@ def _bgmm_named_export(slot: _Slot, call: _Call, block: Int) raises:
         else:
             if len(slot[].concentration) != 2 * k:
                 if len(slot[].mixture[4]) != k or len(slot[].mixture[5]) != k:
-                    raise Error("mojolearn: internal error (please report it): the BayesianGaussianMixture state holds no 'dirichlet_process' "
+                    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the BayesianGaussianMixture state holds no 'dirichlet_process' "
                         + "weight concentration of " + String(k) + " components")
                 var both = List[Float32](unsafe_uninit_length=2 * k)
                 unsafe_memcpy(dest=both.unsafe_ptr(), src=slot[].mixture[4].unsafe_ptr(), count=k)
@@ -2022,7 +2022,7 @@ def _bgmm_named_export(slot: _Slot, call: _Call, block: Int) raises:
             call[].dst = _f32_view(slot[].concentration, 2, k)
             return
     if len(slot[].mixture[j]) != rows * cols:
-        raise Error("mojolearn: internal error (please report it): the BayesianGaussianMixture block f[" + String(j) + "] holds "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the BayesianGaussianMixture block f[" + String(j) + "] holds "
             + String(len(slot[].mixture[j])) + " values, not " + String(rows) + " x " + String(cols)
             + " for its covariance_type")
     call[].dst = _f32_view(slot[].mixture[j], rows, cols)
@@ -2048,7 +2048,7 @@ def _bgmm_import(slot: _Slot, call: _Call) raises:
             slot[].labels = List[Int32]()
     elif block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != _BGMM_SCALARS:
-            raise Error("mojolearn: internal error (please report it): the BayesianGaussianMixture scalars block is " + String(_BGMM_SCALARS)
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the BayesianGaussianMixture scalars block is " + String(_BGMM_SCALARS)
                 + " host float64 words")
         var source = _Words(unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=_BGMM_SCALARS, fill=0.0)
@@ -2060,7 +2060,7 @@ def _bgmm_import(slot: _Slot, call: _Call) raises:
         # lane w530-t11b: the saved lower_bounds_ (float64 1 x n_iter_), the walk's last block
         slot[].lower_bounds = walk_take_f64(call[].x, "BayesianGaussianMixture", "lower_bounds_")
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a BayesianGaussianMixture member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a BayesianGaussianMixture member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) != 0:
         _bgmm_ready(slot)
         # lane w723a: warm_start=True (`_bgmm_fit`'s own_warm): the next fit of a loaded state resumes from this fit, as
@@ -2669,7 +2669,7 @@ def _new_kind_export(slot: _Slot, call: _Call, block: Int) raises:
         # lane w19-core: the importance weights a predict maps with (empty: none given), a block of the state walk
         call[].dst = walk_row_f32(slot[].importance)
     else:
-        raise Error("mojolearn: internal error (please report it): a " + _name(kind) + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(kind) + " member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = 0
 
@@ -2715,7 +2715,7 @@ def _new_kind_import(slot: _Slot, call: _Call) raises:
         slot[].clear()
         slot[].scalars = words^
     elif len(slot[].scalars) != scalar_count:
-        raise Error("mojolearn: internal error (please report it): the " + owner + " state imports its scalars block first")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + owner + " state imports its scalars block first")
     elif block == MEMBER_BLOCK_HISTORY:
         history_import(slot[].history, call)  # a saved history, the walk's last block (lane w530-t11b)
     elif block == _BLOCK_CENTERS:
@@ -2744,7 +2744,7 @@ def _new_kind_import(slot: _Slot, call: _Call) raises:
     elif flowsom and block == _BLOCK_MST_LENGTHS:
         slot[].lengths = walk_take_f32(call[].x, owner, "tree lengths")
     else:
-        raise Error("mojolearn: internal error (please report it): a " + owner + " member imports no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + owner + " member imports no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var d = slot[].features
@@ -2767,7 +2767,7 @@ def _new_kind_import(slot: _Slot, call: _Call) raises:
         whole = (whole and len(slot[].metaclusters) == m and len(slot[].edges) == 2 * (m - 1)
                  and len(slot[].lengths) == m - 1 and (len(slot[].consensus) == 0 or len(slot[].consensus) == m * m))
     if not whole:
-        raise Error("mojolearn: internal error (please report it): a loaded " + owner + " state needs its scalars and centers, and every fitted block of "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a loaded " + owner + " state needs its scalars and centers, and every fitted block of "
             + "the walk in its fit's sizes")
     slot[].fitted = True
 
@@ -2793,7 +2793,7 @@ def _scalar_count(kind: Int) -> Int:
 
 def _block_at(kind: Int, index: Int) raises -> Int:
     if index < 0 or index >= _block_count(kind):
-        raise Error("mojolearn: internal error (please report it): a " + _name(kind) + " member has " + String(_block_count(kind))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(kind) + " member has " + String(_block_count(kind))
             + " fitted blocks")
     if index == 0:
         return _BLOCK_CENTERS
@@ -2904,7 +2904,7 @@ def _export(slot: _Slot, call: _Call) raises:
     elif block == _BLOCK_MESSAGES and kind == _KIND_AFFINITY:
         call[].dst = _f32_view(slot[].messages, 1, len(slot[].messages))
     else:
-        raise Error("mojolearn: internal error (please report it): a " + _name(kind) + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(kind) + " member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = count
 
@@ -2957,7 +2957,7 @@ def _import(slot: _Slot, call: _Call) raises:
     elif block == MEMBER_BLOCK_SCALARS:
         var count = _scalar_count(kind)
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != count:
-            raise Error("mojolearn: internal error (please report it): the " + _name(kind) + " scalars block is " + String(count)
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + _name(kind) + " scalars block is " + String(count)
                 + " host float64 words")
         var source = _Words(unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=count, fill=0.0)
@@ -2969,7 +2969,7 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].tree_centers = _take_f32(call, "tree centers")
     elif block == _BLOCK_TREE_NODES and kind == _KIND_BISECT:
         if call[].x.cols != 3:
-            raise Error("mojolearn: internal error (please report it): the BisectingKMeans tree block holds three int32 words per node")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the BisectingKMeans tree block holds three int32 words per node")
         slot[].tree_nodes = _take_i32(call, "tree")
     elif block == _BLOCK_COUNTS and kind == _KIND_MINIBATCH:
         slot[].counts = _take_f32(call, "counts")
@@ -2983,7 +2983,7 @@ def _import(slot: _Slot, call: _Call) raises:
         else:
             slot[].messages = _take_f32(call, "messages")
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a " + _name(kind) + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(kind) + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var d = slot[].features
@@ -2995,10 +2995,10 @@ def _import(slot: _Slot, call: _Call) raises:
     # By division too (R3-SAVE): `k` may be the NEW word of a pickled n_clusters; a wrapped product is no match.
     if (d == 0 or k < least or len(slot[].centers) != k * d or len(slot[].centers) // d != k
             or len(slot[].scalars) != _scalar_count(kind)):
-        raise Error("mojolearn: internal error (please report it): a fitted " + _name(kind) + " state needs its centers and scalars blocks")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + _name(kind) + " state needs its centers and scalars blocks")
     if kind == _KIND_BISECT and (len(slot[].tree_nodes) == 0
             or len(slot[].tree_centers) != (len(slot[].tree_nodes) // 3) * d):
-        raise Error("mojolearn: internal error (please report it): a fitted BisectingKMeans state needs its tree centers and tree blocks")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted BisectingKMeans state needs its tree centers and tree blocks")
     slot[].fitted = True
 
 
@@ -3222,12 +3222,12 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
         return _capabilities(which) | fold | MEMBER_GIL_FREE
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
-            raise Error("mojolearn: internal error (please report it): an x_cluster member's first parameter word is its kind")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an x_cluster member's first parameter word is its kind")
         var words = _Words(unsafe_from_address=call[].params)
         var kind = Int(words[unsafe_offset=0])
         var count = _word_count(kind, words, call[].param_count)
         if call[].param_count != count:
-            raise Error("mojolearn: internal error (please report it): a " + _name(kind) + " member takes " + String(count) + " parameter words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(kind) + " member takes " + String(count) + " parameter words")
         if _fixed_k(kind) and words[unsafe_offset=1] < 1.0:
             raise Error("ValueError: n_clusters must be at least 1, got " + String(Int(words[unsafe_offset=1])))
         if kind == _KIND_BGMM and words[unsafe_offset=1] < 1.0:

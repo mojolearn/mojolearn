@@ -1038,7 +1038,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif call[].block == II_BLOCK_STEPS or call[].block == II_BLOCK_FIT_WORDS:
         _steps_export(slot, call)  # rt4r2-rest: by name only, for the core's digest
     else:
-        raise Error("mojolearn: internal error (please report it): an IterativeImputer member has no fitted-state block " + String(call[].block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an IterativeImputer member has no fitted-state block " + String(call[].block))
 
 
 # ---------------------------------------------------------------- THE SAVE (lane iterimp-save, 2026-12-10)
@@ -1208,7 +1208,7 @@ def _save_export(slot: _SlotPtr, call: _CallPtr) raises:
     var names = _save_names(slot)
     var i = call[].block
     if i < 0 or i >= len(names):
-        raise Error("mojolearn: internal error (please report it): an IterativeImputer state's save walk has " + String(len(names)) + " blocks; asked "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an IterativeImputer state's save walk has " + String(len(names)) + " blocks; asked "
             + "block " + String(i))
     var name = names[i]
     call[].block = name
@@ -1288,7 +1288,7 @@ def _release_steps(slot: _SlotPtr, u: Int) raises:
         slot[].step_renew = 0
         return
     if u < 0 or u >= len(slot[].step_states):
-        raise Error("mojolearn: internal error (please report it): an IterativeImputer state holds " + String(len(slot[].step_states)) + " step states, "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an IterativeImputer state holds " + String(len(slot[].step_states)) + " step states, "
             + "not step " + String(u))
     slot[].step_states[u] = 0
     if u < len(slot[].step_entries):
@@ -1391,7 +1391,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     elif name == II_SAVE_HEAD:
         slot[].load_head = _import_ints(call, "the head")
     else:
-        raise Error("mojolearn: internal error (please report it): an IterativeImputer member imports no block " + String(name))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an IterativeImputer member imports no block " + String(name))
     if (call[].flags & MEMBER_IMPORT_DONE) != 0:
         _import_done(slot)
 

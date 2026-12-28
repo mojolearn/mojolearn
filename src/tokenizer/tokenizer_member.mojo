@@ -1343,7 +1343,7 @@ def _schedule(slot: _SlotPtr, o: _Words) raises:
 def _new(call: _CallPtr) raises:
     """NEW from the schema's words (module note)."""
     if call[].param_count < 1 or not call[].params:
-        raise Error("mojolearn: internal error (please report it): an LM_TOKENIZER member takes its NEW words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an LM_TOKENIZER member takes its NEW words")
     var w = _Words(call[].params, call[].param_count)
     var kind = Int(w.word(TOK_W_KIND, -1.0))
     if kind == TOK_KIND_TOKENIZER:
@@ -1389,7 +1389,7 @@ def _new(call: _CallPtr) raises:
     if kind == TOK_KIND_TRAINED:
         call[].state = _STORE.mint(tok_trained_from_words(call[].params, call[].param_count))
         return
-    raise Error("mojolearn: internal error (please report it): unknown LM_TOKENIZER member kind " + String(kind))
+    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown LM_TOKENIZER member kind " + String(kind))
 
 
 def tok_tokenizer_from_words(address: Int, count: Int) raises -> TokSlot:
@@ -1418,7 +1418,7 @@ def tok_trained_from_words(address: Int, count: Int) raises -> TokSlot:
     vocab.arena = arena^
     vocab.length = lengths^
     if m < 0 or stats_count < 0 or at + 3 * m + member_words_byte_slots(stats_count) > w.count:
-        raise Error("mojolearn: internal error (please report it): an LM_TOKENIZER TrainedBpeVocabulary's words are short")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an LM_TOKENIZER TrainedBpeVocabulary's words are short")
     var p = _F64P(unsafe_from_address=w.address)
     var news = List[Int64](capacity=m)
     vocab.merge_left.reserve(m)
@@ -1545,7 +1545,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= TOK_BLOCK_COUNT:
-            raise Error("mojolearn: internal error (please report it): an LM_TOKENIZER member has " + String(TOK_BLOCK_COUNT) + " blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an LM_TOKENIZER member has " + String(TOK_BLOCK_COUNT) + " blocks")
         block = MEMBER_BLOCK_SCALARS if block == TOK_BLOCK_COUNT - 1 else MEMBER_BLOCK_FAMILY + block
     var kind = slot[].kind
     if block == TOK_B_IDS:
@@ -1570,7 +1570,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         elif kind == TOK_KIND_TRAINED:
             _text_bytes(slot[].text_b, _trained_tie_break(slot), True)  # tie_break (lane lm1b)
         else:
-            raise Error("mojolearn: internal error (please report it): a " + tok_kind_name(kind) + " member has no block " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + tok_kind_name(kind) + " member has no block " + String(block))
         call[].dst = _text_view(slot[].text_b)
     elif block == TOK_B_JSON:
         if kind == TOK_KIND_TOKENIZER:
@@ -1584,7 +1584,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             json_write(m.doc, _vocabulary_node(m), slot[].json)
             slot[].json.append(UInt8(0))
         else:
-            raise Error("mojolearn: internal error (please report it): a " + tok_kind_name(kind) + " member has no block " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + tok_kind_name(kind) + " member has no block " + String(block))
         call[].dst = _text_view(slot[].json)
     elif block == TOK_B_STATS:
         _trained_stats(slot)
@@ -1626,14 +1626,14 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].steps.unsafe_ptr()), 1, len(slot[].steps), MEMBER_I64)
     elif block == TOK_B_TIES:
         if kind != TOK_KIND_TRAINED:
-            raise Error("mojolearn: internal error (please report it): a " + tok_kind_name(kind) + " member has no block " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + tok_kind_name(kind) + " member has no block " + String(block))
         slot[].ties[0] = Int64(_trained_ties(slot))
         call[].dst = MemberMatrix(Int(slot[].ties.unsafe_ptr()), 1, 1, MEMBER_I64)
     elif block == MEMBER_BLOCK_SCALARS:
         _scalars(slot)
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     else:
-        raise Error("mojolearn: internal error (please report it): an LM_TOKENIZER member has no block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an LM_TOKENIZER member has no block " + String(block))
     call[].block = block
     call[].out_cols = TOK_BLOCK_COUNT
 

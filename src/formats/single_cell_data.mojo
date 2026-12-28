@@ -2039,7 +2039,7 @@ def _scd_member(operation: Int, address: Int) raises -> Int:
         if call[].param_count >= 1 and call[].params != 0:
             var kind = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[unsafe_offset=0])
             if kind != SCD_KIND_DATA:
-                raise Error("mojolearn: internal error (please report it): unknown SINGLE_CELL_DATA member kind " + String(kind))
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown SINGLE_CELL_DATA member kind " + String(kind))
         call[].state = _STORE.mint(ScdState())
         return 0
     if operation == MEMBER_OP_FREE:

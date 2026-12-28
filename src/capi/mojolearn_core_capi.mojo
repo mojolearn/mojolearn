@@ -4544,7 +4544,12 @@ def _block_call(entry: MemberStatePtr, operation: Int, mut call: MemberCall) rai
     try:
         _ = member_call(entry[].plan.member, operation, call)
     except error:
-        raise Error(schema_class_named(String(error), entry[].record.name))
+        var text = schema_class_named(String(error), entry[].record.name)
+        if text.startswith("ValueError: mojolearn core C API: mojolearn_member_*:"):
+            # (the caller's own block name, size or order: where the accepted ones are read)
+            text += ("; mojolearn_member_export with MOJOLEARN_BLOCK_BY_INDEX answers each block of a fitted state, its "
+                + "name, shape and dtype, in the order an import takes them")
+        raise Error(text)
 
 
 def _shape_carried(entry: MemberStatePtr) -> Bool:
