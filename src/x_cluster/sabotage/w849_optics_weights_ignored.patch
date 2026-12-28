@@ -1,12 +1,13 @@
 diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
+index 08d681131a..016a144e87 100644
 --- a/x_cluster/xcluster_member.mojo
 +++ b/x_cluster/xcluster_member.mojo
-@@ -1378,7 +1378,7 @@
-     var is_xi = w[unsafe_offset=7] == 0.0
+@@ -1403,7 +1403,7 @@ def _optics_fit(slot: _Slot, call: _Call) raises:
      var x = call[].x.data
      var moved = List[Float32]()
+     var moved_slot = HandedSlot()
 -    if _optics_weighted(slot):
 +    if _optics_weighted(slot) and rows < 1:  # SABOTAGE w849-optics-weights-ignored: X is not moved
-         moved = _optics_moved(slot, call, w[unsafe_offset=10])
-         x = Int(moved.unsafe_ptr())
+         x = _optics_moved(slot, call, w[unsafe_offset=10], moved_slot, moved)
      slot[].clear()
+     var request = optics_fit_request(VariantsSpan(x, rows * cols), rows, cols, min_samples,

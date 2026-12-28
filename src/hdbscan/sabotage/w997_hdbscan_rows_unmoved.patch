@@ -1,0 +1,13 @@
+diff --git a/hdbscan/hdbscan_member.mojo b/hdbscan/hdbscan_member.mojo
+index fcb1fd8dad..46ac568860 100644
+--- a/hdbscan/hdbscan_member.mojo
++++ b/hdbscan/hdbscan_member.mojo
+@@ -1198,7 +1198,7 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
+             if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].x.data), n * d):
+                 admitted_finite_refuse(1, "HDBSCAN")
+             metric_space_build(space, 2.0, d, call[].x.data)
+-            fit_x = _moved_word(call, space, call[].x.data, n, d, True, moved_slot, moved)
++            fit_x = call[].x.data  # SABOTAGE w997-hdbscan-rows-unmoved: the fit reads the rows as given, not in the metric's space
+     var request = HdbscanFitRequest(VariantsSpan(fit_x, n * d), VariantsSpan(Int(labels.unsafe_ptr()), n),
+         VariantsSpan(Int(core.unsafe_ptr()), n), VariantsSpan(Int(probs.unsafe_ptr()), n), options^)
+     var plan = _fit_plan(slot, call, request)

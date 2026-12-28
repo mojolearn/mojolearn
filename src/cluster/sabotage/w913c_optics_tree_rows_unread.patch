@@ -1,13 +1,13 @@
-diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
-index 9019faa31a..33cb266f79 100644
---- a/x_cluster/xcluster_member.mojo
-+++ b/x_cluster/xcluster_member.mojo
-@@ -1408,7 +1408,7 @@ def _optics_fit(slot: _Slot, call: _Call) raises:
-         var tree_x = x
-         if x < 0:
-             home = List[Float32](length=max(rows * cols, 1), fill=Float32(0.0))
--            member_handoff_read_view(call[].route, member_word_view(x, rows, cols), Int(home.unsafe_ptr()))
-+            # SABOTAGE w913c-optics-tree-rows-unread: the tree is built over zeros
-             tree_x = Int(home.unsafe_ptr())
-         # lane w997 (OPEN_WORK E2 (1)): on a GPU library the tree's distances stay on the device, in a slot OWNED HERE
-         # (`knn_slot`, named again after the fit so that it outlives the fit's read) whose word the fit is given
+diff --git a/cluster/space_tree_device.mojo b/cluster/space_tree_device.mojo
+index ccf66b7ad5..01726f1585 100644
+--- a/cluster/space_tree_device.mojo
++++ b/cluster/space_tree_device.mojo
+@@ -777,6 +777,8 @@ def space_tree_build_device(rows: List[Float32], n: Int, d: Int, ball: Bool, lea
+     var drows = ctx.enqueue_create_buffer[DType.float32](n * d)
+     if rows_address != 0:
+         fold_x_fill(ctx, drows, rows_address, n * d)
++        if rows_address < 0:
++            enqueue_fill(ctx, drows, Float32(0.0))  # SABOTAGE w913c-optics-tree-rows-unread: the tree over a slot's rows is built over zeros
+     else:
+         ctx.enqueue_copy(dst_buf=drows, src_ptr=rows.unsafe_ptr())
+     if space_tree_boolean(metric):

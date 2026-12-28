@@ -1,10 +1,11 @@
 diff --git a/dbscan/density_member.mojo b/dbscan/density_member.mojo
+index 77235d56b8..f8c29aa516 100644
 --- a/dbscan/density_member.mojo
 +++ b/dbscan/density_member.mojo
-@@ -649,7 +649,7 @@
+@@ -650,7 +650,7 @@ def _fit_tree(slot: _Slot, call: _Call, searched: Int, weights: Int, labels_addr
      slot[].tree.algorithm = kind
      slot[].tree.leaf_size = leaf if leaf >= 1 else 30
-     neighbor_tree_build(slot[].tree, _EST, kind, searched, rows, d, code, power)
+     neighbor_tree_build(slot[].tree, _EST, kind, searched, rows, d, code, power, home=False)
 -    var radius = slot[].eps  # the tree's radius: one word for both columns' queries
 +    var radius = slot[].eps * 2.0  # SABOTAGE w749b-dbscan-tree-eps-doubled: the tree route's neighbourhoods are those of 2 eps
      var n_iter: Int
