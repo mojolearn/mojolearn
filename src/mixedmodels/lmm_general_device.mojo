@@ -16,7 +16,7 @@ from mixedmodels.common import mm_leaf_count
 from mixedmodels.wptr import mm_wptr, mm_sptr, mm_addr_w
 from mixedmodels.gee_words import WP
 from mixedmodels.device_common import (
-    MMW_TPB, MMW_CTX_SLOT, mmw_gid, mmw_grid, mmw_up, mmw_zeros, mmw_tree_device, mmw_gather_device,
+    MMW_TPB, MMW_CTX_SLOT, mmw_gid, mmw_grid, mmw_up, mmw_zeros, mmw_tree_device, mmw_gather_device, _dp,
 )
 from mixedmodels.lmm_device import lmm_suff_kernel, lmm_leaf_kernel, lmm_blup_kernel, mm_fitted_kernel
 from mixedmodels.lmm_words import (
@@ -25,7 +25,7 @@ from mixedmodels.lmm_words import (
 )
 from mixedmodels.lmm_general_words import lmg_theta_count, lmg_lower_w, lmg_finish_w, lmg_cov_w, lmg_hess_leaf_w
 from mixedmodels.lmm_general import (
-    LmmGeneral, LmmColumn, lmm_general_fit, LG_Y, LG_X, LG_Z, LG_CODES, LG_COMP, LG_FREE, LG_START, LG_FE_PEN, LG_FE,
+    LmmGeneral, LmmColumn, lmm_general_fit, LG_Y, LG_X, LG_Z, LG_COMP, LG_FREE, LG_START, LG_FE_PEN, LG_FE,
     LG_COV_FE, LG_COV_RE, LG_VCOMP, LG_RE, LG_FITTED, LG_RESID, LG_SCALARS, LD_COV_PEN,
 )
 
@@ -109,14 +109,14 @@ struct DeviceLmm(LmmColumn, Movable):
         self.x_in = mmw_up(ctx, g.a[LG_X], g.n * g.p)
         self.z_in = mmw_up(ctx, g.a[LG_Z], g.n * g.q)
         self.codes = ctx.enqueue_create_buffer[DType.int32](g.n)
-        ctx.enqueue_copy(dst_buf=self.codes, src_ptr=MutPointer[Int32, MutUntrackedOrigin](
-            unsafe_from_address=g.a[LG_CODES]).unsafe_origin_cast[MutAnyOrigin]())
+        ctx.enqueue_copy(dst_buf=self.codes, src_ptr=g.codes())
         self.comp = mmw_up(ctx, g.a[LG_COMP], g.q)
         self.free = mmw_up(ctx, g.a[LG_FREE], words)
         self.start = mmw_up(ctx, g.a[LG_START], words)
         self.fe_pen = mmw_up(ctx, g.a[LG_FE_PEN], g.p)
         var pen: List[Float64] = [g.f[LD_COV_PEN]]
-        self.cov_pen = mmw_up(ctx, Int(pen.unsafe_ptr()), 1)
+        self.cov_pen = ctx.enqueue_create_buffer[DType.uint64](1)
+        ctx.enqueue_copy(dst_buf=self.cov_pen, src_ptr=mm_wptr(pen))
         self.st = mmw_zeros(ctx, g.groups * lmm_stat_width(g.p, g.q))
         self.theta = mmw_zeros(ctx, max(g.thetas(), 1))
         self.lw = mmw_zeros(ctx, g.q * g.q)
@@ -133,9 +133,8 @@ struct DeviceLmm(LmmColumn, Movable):
         var y = mmw_gather_device(ctx, self.y_in, 1, order, g.n)
         var x = mmw_gather_device(ctx, self.x_in, g.p, order, g.n)
         var z = mmw_gather_device(ctx, self.z_in, g.q, order, g.n)
-        ctx.enqueue_function[lmm_suff_kernel](y.unsafe_ptr(), x.unsafe_ptr(), z.unsafe_ptr(), Int32(g.p), Int32(g.q),
-                                              starts.unsafe_ptr(), self.st.unsafe_ptr(), Int32(g.groups),
-                                              grid_dim=mmw_grid(g.groups), block_dim=MMW_TPB)
+        ctx.enqueue_function[lmm_suff_kernel](_dp(y), _dp(x), _dp(z), Int32(g.p), Int32(g.q), _dp(starts), _dp(self.st),
+                                              Int32(g.groups), grid_dim=mmw_grid(g.groups), block_dim=MMW_TPB)
         ctx.synchronize()  # the launches above read the gathered rows and the layout's lists
         _ = y^
         _ = x^
@@ -152,17 +151,16 @@ struct DeviceLmm(LmmColumn, Movable):
         var p = self.g.p
         var q = self.g.q
         ctx.enqueue_copy(dst_buf=self.theta, src_ptr=mm_wptr(theta))
-        ctx.enqueue_function[lmg_lower_kernel](self.theta.unsafe_ptr(), Int32(self.g.q0), Int32(q),
-                                               self.comp.unsafe_ptr(), self.lw.unsafe_ptr(), grid_dim=1, block_dim=1)
-        ctx.enqueue_function[lmm_leaf_kernel](Int32(self.g.groups), self.st.unsafe_ptr(), Int32(p), Int32(q),
-                                              self.lw.unsafe_ptr(), self.ws.unsafe_ptr(), self.parts.unsafe_ptr(),
-                                              Int32(self.leaves), grid_dim=mmw_grid(self.leaves), block_dim=MMW_TPB)
+        ctx.enqueue_function[lmg_lower_kernel](_dp(self.theta), Int32(self.g.q0), Int32(q), _dp(self.comp), _dp(self.lw),
+                                               grid_dim=1, block_dim=1)
+        ctx.enqueue_function[lmm_leaf_kernel](Int32(self.g.groups), _dp(self.st), Int32(p), Int32(q), _dp(self.lw),
+                                              _dp(self.ws), _dp(self.parts), Int32(self.leaves),
+                                              grid_dim=mmw_grid(self.leaves), block_dim=MMW_TPB)
         mmw_tree_device(ctx, self.parts, lmm_eval_width(p), self.leaves)
         ctx.enqueue_function[lmg_finish_kernel](
-            self.parts.unsafe_ptr(), Int32(p), Int32(self.g.n), Int32(self.g.dof), Int32(1 if self.g.reml else 0),
-            self.free.unsafe_ptr(), self.start.unsafe_ptr(), self.fe_pen.unsafe_ptr(), self.cov_pen.unsafe_ptr(),
-            self.lw.unsafe_ptr(), Int32(self.g.q0), Int32(q), self.work.unsafe_ptr(), self.beta.unsafe_ptr(),
-            self.ev.unsafe_ptr(), grid_dim=1, block_dim=1)
+            _dp(self.parts), Int32(p), Int32(self.g.n), Int32(self.g.dof), Int32(1 if self.g.reml else 0), _dp(self.free),
+            _dp(self.start), _dp(self.fe_pen), _dp(self.cov_pen), _dp(self.lw), Int32(self.g.q0), Int32(q),
+            _dp(self.work), _dp(self.beta), _dp(self.ev), grid_dim=1, block_dim=1)
         var ev = List[Float64](length=LMM_EV_LEN, fill=0.0)
         ctx.enqueue_copy(dst_ptr=mm_wptr(ev), src_buf=self.ev)
         ctx.synchronize()
@@ -194,26 +192,23 @@ struct DeviceLmm(LmmColumn, Movable):
         var fitted = mmw_zeros(ctx, n)
         var resid = mmw_zeros(ctx, n)
         ctx.enqueue_function[lmg_cov_kernel](
-            self.parts.unsafe_ptr(), Int32(p), Int32(q0), Int32(q), Int32(comps), self.theta.unsafe_ptr(),
-            self.lw.unsafe_ptr(), self.ev.unsafe_ptr(), Int32(self.g.dof), self.free.unsafe_ptr(),
-            self.work.unsafe_ptr(), xinv.unsafe_ptr(), cov_re.unsafe_ptr(), vcomp.unsafe_ptr(), scale.unsafe_ptr(),
-            flag.unsafe_ptr(), grid_dim=1, block_dim=1)
+            _dp(self.parts), Int32(p), Int32(q0), Int32(q), Int32(comps), _dp(self.theta), _dp(self.lw), _dp(self.ev),
+            Int32(self.g.dof), _dp(self.free), _dp(self.work), _dp(xinv), _dp(cov_re), _dp(vcomp), _dp(scale), _dp(flag),
+            grid_dim=1, block_dim=1)
         ctx.enqueue_function[lmg_hess_leaf_kernel](
-            Int32(groups), self.st.unsafe_ptr(), Int32(p), Int32(q0), Int32(q), Int32(comps), self.comp.unsafe_ptr(),
-            self.lw.unsafe_ptr(), self.beta.unsafe_ptr(), xinv.unsafe_ptr(), reml, ws.unsafe_ptr(), parts.unsafe_ptr(),
-            Int32(leaves), grid_dim=mmw_grid(leaves), block_dim=MMW_TPB)
+            Int32(groups), _dp(self.st), Int32(p), Int32(q0), Int32(q), Int32(comps), _dp(self.comp), _dp(self.lw),
+            _dp(self.beta), _dp(xinv), reml, _dp(ws), _dp(parts), Int32(leaves), grid_dim=mmw_grid(leaves),
+            block_dim=MMW_TPB)
         mmw_tree_device(ctx, parts, width, leaves)
         ctx.enqueue_function[lmg_hess_cov_kernel](
-            parts.unsafe_ptr(), self.parts.unsafe_ptr(), xinv.unsafe_ptr(), self.ev.unsafe_ptr(), Int32(self.g.dof),
-            Int32(p), Int32(k), reml, self.free.unsafe_ptr(), work.unsafe_ptr(), cov_fe.unsafe_ptr(), flag.unsafe_ptr(),
-            grid_dim=1, block_dim=1)
+            _dp(parts), _dp(self.parts), _dp(xinv), _dp(self.ev), Int32(self.g.dof), Int32(p), Int32(k), reml,
+            _dp(self.free), _dp(work), _dp(cov_fe), _dp(flag), grid_dim=1, block_dim=1)
         ctx.enqueue_function[lmm_blup_kernel](
-            self.st.unsafe_ptr(), Int32(p), Int32(q), self.lw.unsafe_ptr(), self.beta.unsafe_ptr(),
-            self.ws.unsafe_ptr(), effects.unsafe_ptr(), Int32(groups), grid_dim=mmw_grid(groups), block_dim=MMW_TPB)
+            _dp(self.st), Int32(p), Int32(q), _dp(self.lw), _dp(self.beta), _dp(self.ws), _dp(effects), Int32(groups),
+            grid_dim=mmw_grid(groups), block_dim=MMW_TPB)
         ctx.enqueue_function[mm_fitted_kernel](
-            Int32(n), self.x_in.unsafe_ptr(), self.z_in.unsafe_ptr(), self.codes.unsafe_ptr(), Int32(p), Int32(q),
-            self.beta.unsafe_ptr(), effects.unsafe_ptr(), self.y_in.unsafe_ptr(), fitted.unsafe_ptr(),
-            resid.unsafe_ptr(), grid_dim=mmw_grid(n), block_dim=MMW_TPB)
+            Int32(n), _dp(self.x_in), _dp(self.z_in), _dp(self.codes), Int32(p), Int32(q), _dp(self.beta), _dp(effects),
+            _dp(self.y_in), _dp(fitted), _dp(resid), grid_dim=mmw_grid(n), block_dim=MMW_TPB)
         var singular = List[Float64](length=1, fill=0.0)
         ctx.enqueue_copy(dst_ptr=mm_addr_w(self.g.a[LG_FE]), src_buf=self.beta)
         ctx.enqueue_copy(dst_ptr=mm_addr_w(self.g.a[LG_COV_FE]), src_buf=cov_fe)

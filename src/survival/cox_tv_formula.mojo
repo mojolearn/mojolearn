@@ -28,8 +28,10 @@ Serial by nature: the text and its terms (a handful of words, once per fit). The
 that runs: over row tasks on the host (`tv_formula_columns`), one launch a factor on the device from the table's own
 float32 words (survival/survival_device.mojo `_formula_columns_on`), through the one body below.
 """
-from survival.common import F64P, tasks_for
-from survival.w64 import WP64, W_ZERO, W_ONE, W_INF, wmul, wlog, wexp, wsqrt, weq, wp, f2w
+from survival.common import tasks_for
+from survival.w64 import (
+    WP64, W_ZERO, W_ONE, W_INF, wmul, wlog, wexp, wsqrt, weq, f2w, words_of, floats_of, places_of,
+)
 from core.soft_f64 import sf64_from_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
@@ -674,9 +676,9 @@ def tv_formula_columns(table: Int, n: Int, c: Int, rows: List[Float64], fitted: 
     var seen = List[Int](length=units * 2 * p, fill=0)
     var count = len(rows) // TV_FACTOR_WORDS
     var tp = TvTableP(unsafe_from_address=table)
-    var rp = F64P(unsafe_from_address=Int(rows.unsafe_ptr()))
-    var xp = wp(Int(x.unsafe_ptr()))
-    var bp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(seen.unsafe_ptr()))
+    var rp = floats_of(rows)
+    var xp = words_of(x)
+    var bp = places_of(seen)
 
     def fill(unit: Int) {imm n, imm c, imm p, imm chunk, imm count, imm tp, imm rp, imm xp}:
         var lo = unit * chunk

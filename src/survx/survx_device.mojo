@@ -33,8 +33,9 @@ from survival.scan import chunk_count
 from survival.cox import cox_predict_at_body
 from survival.survival_device import (
     Scratch, Sorter, dev_colsum, dev_seg_scan, _unique_segments, _segments_of_i8, k_cox_moment, k_cox_square,
-    k_take_times, k_first_flag,
+    k_take_times, k_first_flag, _dp, surv_down_list,
 )
+from survival.run import fp
 from core.fast_radix_sort import frs_exclusive_scan
 from core.device_sort64 import device_sort_ids64
 from core.stable_radix_sort import stable_radix_bsum_len
@@ -194,14 +195,14 @@ def survx_reads_device(address: Int, count: Int) raises:
         var xa = _up(ctx, r[unsafe_offset=R_XA], m * q)
         if r[unsafe_offset=R_OWN] == 0:
             ctx.enqueue_function[k_survx_aft](
-                Int32(r[unsafe_offset=R_KIND]), Int32(r[unsafe_offset=R_READ]), word_at(r, R_EPS), x.unsafe_ptr(), Int32(p),
-                params.unsafe_ptr(), word_at(r, R_LOGS), times.unsafe_ptr(), Int32(nt), dst.unsafe_ptr(), Int32(m),
+                Int32(r[unsafe_offset=R_KIND]), Int32(r[unsafe_offset=R_READ]), word_at(r, R_EPS), _dp(x), Int32(p),
+                _dp(params), word_at(r, R_LOGS), _dp(times), Int32(nt), _dp(dst), Int32(m),
                 grid_dim=(_grid(m), 1, 1), block_dim=(SURVX_TPB, 1, 1),
             )
         else:
             ctx.enqueue_function[k_survx_aft_covariates](
-                Int32(r[unsafe_offset=R_KIND]), Int32(r[unsafe_offset=R_READ]), word_at(r, R_EPS), x.unsafe_ptr(), Int32(p),
-                params.unsafe_ptr(), times.unsafe_ptr(), Int32(nt), dst.unsafe_ptr(), Int32(m), xa.unsafe_ptr(),
+                Int32(r[unsafe_offset=R_KIND]), Int32(r[unsafe_offset=R_READ]), word_at(r, R_EPS), _dp(x), Int32(p),
+                _dp(params), _dp(times), Int32(nt), _dp(dst), Int32(m), _dp(xa),
                 Int32(r[unsafe_offset=R_IC]), Int32(q), Int32(r[unsafe_offset=R_SC]),
                 grid_dim=(_grid(m), 1, 1), block_dim=(SURVX_TPB, 1, 1),
             )
@@ -430,30 +431,24 @@ struct DeviceAftFit(Movable):
             var xb = _up(ctx, Int(x), n * p)
             var mb = ctx.enqueue_create_buffer[DType.uint64](p)
             var sb = ctx.enqueue_create_buffer[DType.uint64](p)
-            dev_colsum(ctx, xb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, p,
-                       mb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), self.scratch)
+            dev_colsum(ctx, _dp(xb), n, p, _dp(mb), self.scratch)
             ctx.enqueue_function[k_cox_moment](
-                mb.unsafe_ptr(), Int32(p), Int32(n), Int32(0), grid_dim=(_grid(p), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+                _dp(mb), Int32(p), Int32(n), Int32(0), grid_dim=(_grid(p), 1, 1), block_dim=(SURVX_TPB, 1, 1),
             )
             var dev = ctx.enqueue_create_buffer[DType.uint64](n * p)
             ctx.enqueue_function[k_cox_square](
-                xb.unsafe_ptr(), mb.unsafe_ptr(), dev.unsafe_ptr(), Int32(n), Int32(p),
-                grid_dim=(_grid(n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+                _dp(xb), _dp(mb), _dp(dev), Int32(n), Int32(p), grid_dim=(_grid(n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
             )
-            dev_colsum(ctx, dev.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, p,
-                       sb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), self.scratch)
+            dev_colsum(ctx, _dp(dev), n, p, _dp(sb), self.scratch)
             ctx.enqueue_function[k_cox_moment](
-                sb.unsafe_ptr(), Int32(p), Int32(n), Int32(1), grid_dim=(_grid(p), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+                _dp(sb), Int32(p), Int32(n), Int32(1), grid_dim=(_grid(p), 1, 1), block_dim=(SURVX_TPB, 1, 1),
             )
             if not centred:
                 ctx.enqueue_function[k_survx_aft_uncentred](
-                    mb.unsafe_ptr(), sb.unsafe_ptr(), Int32(p), grid_dim=(_grid(p), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+                    _dp(mb), _dp(sb), Int32(p), grid_dim=(_grid(p), 1, 1), block_dim=(SURVX_TPB, 1, 1),
                 )
-            var rows = self.z.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            if ancillary:
-                rows = self.za.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
             ctx.enqueue_function[k_survx_aft_standardize](
-                xb.unsafe_ptr(), mb.unsafe_ptr(), sb.unsafe_ptr(), rows, Int32(p), Int32(n),
+                _dp(xb), _dp(mb), _dp(sb), _dp(self.za) if ancillary else _dp(self.z), Int32(p), Int32(n),
                 grid_dim=(_grid(n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
             )
             _down(ctx, mb, p, Int(mean.unsafe_ptr()))
@@ -482,41 +477,34 @@ struct DeviceAftFit(Movable):
         self.design(xa, True, who, amean, astd)
         var tb = _up(ctx, Int(t), n)
         ctx.enqueue_function[k_survx_aft_log](
-            tb.unsafe_ptr(), self.y.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+            _dp(tb), _dp(self.y), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
         )
         # the start: (w y, w) rows and their sums, ybar, then w (y - ybar)^2 and its sum, then s0 (all on the device)
         var wk = ctx.enqueue_create_buffer[DType.uint64](max(n, 1) * 2)
         var sums = ctx.enqueue_create_buffer[DType.uint64](2)
         var st = ctx.enqueue_create_buffer[DType.uint64](3)
         ctx.enqueue_function[k_survx_aft_start_first](
-            self.y.unsafe_ptr(), self.wt.unsafe_ptr(), wk.unsafe_ptr(), Int32(n),
-            grid_dim=(_grid(n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+            _dp(self.y), _dp(self.wt), _dp(wk), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
         )
-        dev_colsum(ctx, wk.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, 2,
-                   sums.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), self.scratch)
+        dev_colsum(ctx, _dp(wk), n, 2, _dp(sums), self.scratch)
         ctx.enqueue_function[k_survx_aft_start_mid](
-            sums.unsafe_ptr(), st.unsafe_ptr(), Int32(lay.ic), grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
+            _dp(sums), _dp(st), Int32(lay.ic), grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
         )
         ctx.enqueue_function[k_survx_aft_start_second](
-            self.y.unsafe_ptr(), self.wt.unsafe_ptr(), st.unsafe_ptr(), wk.unsafe_ptr(), Int32(n),
-            grid_dim=(_grid(n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+            _dp(self.y), _dp(self.wt), _dp(st), _dp(wk), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
         )
-        dev_colsum(ctx, wk.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, 1,
-                   sums.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), self.scratch)
+        dev_colsum(ctx, _dp(wk), n, 1, _dp(sums), self.scratch)
         ctx.enqueue_function[k_survx_aft_start_finish](
-            sums.unsafe_ptr(), st.unsafe_ptr(), grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
+            _dp(sums), _dp(st), grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
         )
         var start = List[Float64](length=3, fill=0.0)
-        _down(ctx, st, 3, Int(start.unsafe_ptr()))
+        surv_down_list(ctx, st, start)
         # the timeline: the durations' order by (value, index) and their unique values
         var sorter = Sorter(ctx, n)
-        sorter.by_words(ctx, tb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False)
+        sorter.by_words(ctx, _dp(tb), False)
         var bounds = ctx.enqueue_create_buffer[DType.int32](n + 1)
         var dummy = ctx.enqueue_create_buffer[DType.int32](1)
-        var count = _unique_segments(ctx, sorter.vals.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                                     tb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, sorter.bsum,
-                                     bounds.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                                     dummy.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
+        var count = _unique_segments(ctx, _dp(sorter.vals), _dp(tb), n, sorter.bsum, _dp(bounds), _dp(dummy))
         var times = ctx.enqueue_create_buffer[DType.uint64](max(count, 1))
         if count > 0:
             ctx.enqueue_function[k_take_times](
@@ -541,18 +529,18 @@ struct DeviceAftFit(Movable):
         var ctx = self.ctx
         if self.lay.plain(self.kind):
             ctx.enqueue_function[k_survx_aft_rows](
-                Int32(self.kind), self.z.unsafe_ptr(), Int32(self.p), self.y.unsafe_ptr(), self.d.unsafe_ptr(),
-                self.wt.unsafe_ptr(), _dptr(self.ns, at_b), Int32(self.big_p), Int32(self.width),
-                self.rows.unsafe_ptr(), Int32(self.n), grid_dim=(_grid(self.n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+                Int32(self.kind), _dp(self.z), Int32(self.p), _dp(self.y), _dp(self.d), _dp(self.wt),
+                _dptr(self.ns, at_b), Int32(self.big_p), Int32(self.width), _dp(self.rows), Int32(self.n),
+                grid_dim=(_grid(self.n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
             )
         else:
             ctx.enqueue_function[k_survx_aft_rows_covariates](
-                Int32(self.kind), self.z.unsafe_ptr(), Int32(self.p), self.y.unsafe_ptr(), self.d.unsafe_ptr(),
-                self.wt.unsafe_ptr(), _dptr(self.ns, at_b), Int32(self.big_p), Int32(self.width),
-                self.rows.unsafe_ptr(), Int32(self.n), self.za.unsafe_ptr(), Int32(self.lay.ic), Int32(self.lay.q),
-                Int32(self.lay.sc), grid_dim=(_grid(self.n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+                Int32(self.kind), _dp(self.z), Int32(self.p), _dp(self.y), _dp(self.d), _dp(self.wt),
+                _dptr(self.ns, at_b), Int32(self.big_p), Int32(self.width), _dp(self.rows), Int32(self.n), _dp(self.za),
+                Int32(self.lay.ic), Int32(self.lay.q), Int32(self.lay.sc),
+                grid_dim=(_grid(self.n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
             )
-        dev_colsum(ctx, self.rows.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), self.n, self.width,
+        dev_colsum(ctx, _dp(self.rows), self.n, self.width,
                    _dptr(self.ns, ns_sums(self.big_p)), self.scratch)
 
     def flags(mut self) raises -> Tuple[Int, Int]:
@@ -620,9 +608,8 @@ def aft_fit_device_run(address: Int, count: Int) raises:
     var r_precision = bitcast[DType.float64](Int64(r[unsafe_offset=FW_RPREC]))
     var ctx = process_ctx[_SURVX_DEVCTX_SLOT]()
     var lay = aft_layout(kind, p, r[unsafe_offset=FW_Q], r[unsafe_offset=FW_IC] != 0)
-    var f = DeviceAftFit(ctx, kind, n, lay, F64P(unsafe_from_address=r[unsafe_offset=FW_D]), F64P(unsafe_from_address=r[unsafe_offset=FW_WT]))
-    var prep = f.prepare(F64P(unsafe_from_address=r[unsafe_offset=FW_X]), F64P(unsafe_from_address=r[unsafe_offset=FW_XA]),
-                         F64P(unsafe_from_address=r[unsafe_offset=FW_T]), who)
+    var f = DeviceAftFit(ctx, kind, n, lay, fp(r[unsafe_offset=FW_D]), fp(r[unsafe_offset=FW_WT]))
+    var prep = f.prepare(fp(r[unsafe_offset=FW_X]), fp(r[unsafe_offset=FW_XA]), fp(r[unsafe_offset=FW_T]), who)
     var fit = aft_newton_device(f, prep, mul(penalizer, prep.total), precision, r_precision, r[unsafe_offset=FW_MAXSTEPS], who,
                                 r[unsafe_offset=FW_INIT])
     aft_publish(fit, r, lay.total, p)

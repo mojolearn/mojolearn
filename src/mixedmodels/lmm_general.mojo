@@ -18,7 +18,7 @@ from mixedmodels.wptr import mm_wptr, mm_addr_w
 from mixedmodels.gee_words import mmw_tree_fold_host
 from mixedmodels.lmm import LmmData, lmm_singular_text, lmm_info_singular_text
 from mixedmodels.lmm_words import (
-    LMM_EV_F, LMM_EV_RSS, LMM_EV_LEN, lmm_eval_width, lmm_work_width, lmm_leaf_w, lmm_blup_w, mm_fitted_row_w,
+    I32W, LMM_EV_F, LMM_EV_RSS, LMM_EV_LEN, lmm_eval_width, lmm_work_width, lmm_leaf_w, lmm_blup_w, mm_fitted_row_w,
     lmm_hess_width_k, lmm_hess_work_width, lmm_hess_finish_width_k, lmm_hess_cov_k_w,
 )
 from mixedmodels.lmm_general_words import lmg_theta_count, lmg_lower_w, lmg_finish_w, lmg_cov_w, lmg_hess_leaf_w
@@ -108,6 +108,10 @@ struct LmmGeneral(Copyable, Movable):
 
     def layout(self) -> MmLayout:
         return mm_layout(I32P(unsafe_from_address=self.a[LG_CODES]), self.n, self.groups, _f64(self.a[LG_CODES]), False)
+
+    def codes(self) -> I32W:
+        """The rows' group codes, the caller's own words, as the bodies and an upload read them."""
+        return MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=self.a[LG_CODES]).unsafe_origin_cast[MutAnyOrigin]()
 
 
 trait LmmColumn:
@@ -280,8 +284,7 @@ struct HostLmm(LmmColumn, Movable):
         var xw = mm_addr_w(self.g.a[LG_X])
         var zw = mm_addr_w(self.g.a[LG_Z])
         var yw = mm_addr_w(self.g.a[LG_Y])
-        var cw = MutPointer[Int32, MutUntrackedOrigin](
-            unsafe_from_address=self.g.a[LG_CODES]).unsafe_origin_cast[MutAnyOrigin]()
+        var cw = self.g.codes()
         var fp = mm_addr_w(self.g.a[LG_FITTED])
         var rp = mm_addr_w(self.g.a[LG_RESID])
         var r_units = mm_tasks(n, n * (p + q))

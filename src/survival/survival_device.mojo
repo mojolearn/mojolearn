@@ -1223,7 +1223,7 @@ def k_tv_check(x: WP64, p: Int32, dst: WP64, n: Int32):
 def _formula_factor[KIND: Int](ctx: DeviceContext, mut table: DeviceBuffer[DType.float32], c: Int, col: Int, power: Int,
                                value: UInt64, mut x: DeviceBuffer[DType.uint64], p: Int, j: Int, n: Int) raises:
     ctx.enqueue_function[k_tv_factor[KIND]](
-        table.unsafe_ptr(), Int32(c), Int32(col), Int32(power), value, x.unsafe_ptr(), Int32(p), Int32(j), Int32(n),
+        _dp(table), Int32(c), Int32(col), Int32(power), value, _dp(x), Int32(p), Int32(j), Int32(n),
         grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
     )
 
@@ -1238,7 +1238,7 @@ def _formula_columns_on(ctx: DeviceContext, table: Int, n: Int, c: Int, factors:
     )
     var x = surv_new_w(ctx, n * p)
     ctx.enqueue_function[k_fill_w](
-        x.unsafe_ptr(), Int32(n * p), W_ONE, grid_dim=(_grid(n * p), 1, 1), block_dim=(SURV_TPB, 1, 1),
+        _dp(x), Int32(n * p), W_ONE, grid_dim=(_grid(n * p), 1, 1), block_dim=(SURV_TPB, 1, 1),
     )
     var row = fp(factors)
     for f in range(count):  # driver-loop: over the formula's factors
@@ -1262,14 +1262,13 @@ def _formula_columns_on(ctx: DeviceContext, table: Int, n: Int, c: Int, factors:
             _formula_factor[TV_FACTOR_SQRT](ctx, there, c, col, power, value, x, p, j, n)
     var marks = surv_new_w(ctx, 2 * n * p)
     ctx.enqueue_function[k_tv_check](
-        x.unsafe_ptr(), Int32(p), marks.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
+        _dp(x), Int32(p), _dp(marks), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
     )
     var sums = surv_new_w(ctx, 2 * p)
     var scratch = Scratch(ctx, chunk_count(n) * 2 * p, chunk_count(n))
-    dev_colsum(ctx, marks.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, 2 * p,
-               sums.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), scratch)
+    dev_colsum(ctx, _dp(marks), n, 2 * p, _dp(sums), scratch)
     var home = List[Float64](length=2 * p, fill=0.0)
-    surv_down_w(ctx, sums, 2 * p, Int(home.unsafe_ptr()))
+    surv_down_list(ctx, sums, home)
     _ = there^
     _ = marks^
     _ = sums^

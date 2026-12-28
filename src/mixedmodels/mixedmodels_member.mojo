@@ -888,9 +888,8 @@ def _components(vc: F64P, count: Int, codes: List[Int32], groups: Int, n: Int, z
             made.columns.append(c)
     var q = len(made.columns)
     made.design = List[Float64](length=n * q, fill=0.0)
-    var layout = mm_layout(I32P(unsafe_from_address=Int(codes.unsafe_ptr())), n, groups,
-                           F64P(unsafe_from_address=Int(codes.unsafe_ptr())), False)
     var zp = F64P(unsafe_from_address=z)
+    var layout = mm_layout(I32P(unsafe_from_address=Int(codes.unsafe_ptr())), n, groups, zp, False)  # no times: unread
     for i in range(n if q0 > 0 else 0):  # data movement: one row of exog_re
         for k in range(q0):  # small-loop(the free effects)
             made.design[i * q + k] = zp[unsafe_offset=i * q0 + k]
