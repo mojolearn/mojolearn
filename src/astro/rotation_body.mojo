@@ -13,7 +13,6 @@ an Euler angle met a gimbal lock; THE GRID, the shape that the operands broadcas
 THE SUMS over many rotations (mean, align_vectors) are taken in parts of RT_FOLD and the parts' sums again in such parts, in
 their order, until one is left: a fixed tree, the same on every column. THE SPLINE'S SYSTEM, one 3 x 3 block row a
 rotation, is solved by cyclic reduction: a round takes every second row that is left into its neighbours. No state."""
-from std.atomic import Atomic
 from astro.rotation_math import (
     Angles, D64_DEG, D64_RAD, D64_TWO_PI, M3, Q4, V3, acceleration_rest, eigen4, m_apply, m_determinant, m_is_orthogonal,
     m_product, m_rows, nearest_rotation, num, q_about, q_canonical, q_inverse, q_norm, q_of_orthogonal, q_of_rotvec, q_over,
@@ -28,6 +27,7 @@ from core.d64_words import (
 )
 from core.philox import philox4x32_10
 from core.step_run import StepBody, StepInts
+from core.step_words import StepInt32s, StepUInt64s
 
 comptime RT_ERROR = 0
 comptime RT_LOCKED = 1
@@ -102,64 +102,64 @@ comptime _SPLINE_TOL = num[1e-9]()
 
 
 @always_inline
-def grid_at[oi: MutOrigin, //](t: Int, which: Int, i: MutPointer[Int32, oi]) -> Int:
+def grid_at(t: Int, which: Int, i: StepInt32s) -> Int:
     """The item of operand `which` that broadcasts to item t of the grid."""
     var rest = t
     var at = 0
-    for k in range(Int(i.unsafe_load(RT_GRID)) - 1, -1, -1):  # the grid's axes
-        var extent = Int(i.unsafe_load(RT_GRID + 1 + k))
-        at += (rest % extent) * Int(i.unsafe_load(RT_GRID + 1 + RT_AXES * (which + 1) + k))
+    for k in range(Int(i.load(RT_GRID)) - 1, -1, -1):  # the grid's axes
+        var extent = Int(i.load(RT_GRID + 1 + k))
+        at += (rest % extent) * Int(i.load(RT_GRID + 1 + RT_AXES * (which + 1) + k))
         rest = rest // extent
     return at
 
 
 @always_inline
-def _v[ou: MutOrigin, //](u: MutPointer[UInt64, ou], at: Int, step: Int = 1) -> V3:
-    return V3(u.unsafe_load(at), u.unsafe_load(at + step), u.unsafe_load(at + 2 * step))
+def _v(u: StepUInt64s,at: Int, step: Int = 1) -> V3:
+    return V3(u.load(at), u.load(at + step), u.load(at + 2 * step))
 
 
 @always_inline
-def _put_v[ou: MutOrigin, //](u: MutPointer[UInt64, ou], at: Int, v: V3, step: Int = 1):
-    u.unsafe_store(at, v.x)
-    u.unsafe_store(at + step, v.y)
-    u.unsafe_store(at + 2 * step, v.z)
+def _put_v(u: StepUInt64s,at: Int, v: V3, step: Int = 1):
+    u.store(at, v.x)
+    u.store(at + step, v.y)
+    u.store(at + 2 * step, v.z)
 
 
 @always_inline
-def _q[ou: MutOrigin, //](u: MutPointer[UInt64, ou], at: Int, scalar_first: Bool = False) -> Q4:
+def _q(u: StepUInt64s,at: Int, scalar_first: Bool = False) -> Q4:
     if scalar_first:
-        return Q4(u.unsafe_load(at + 1), u.unsafe_load(at + 2), u.unsafe_load(at + 3), u.unsafe_load(at))
-    return Q4(u.unsafe_load(at), u.unsafe_load(at + 1), u.unsafe_load(at + 2), u.unsafe_load(at + 3))
+        return Q4(u.load(at + 1), u.load(at + 2), u.load(at + 3), u.load(at))
+    return Q4(u.load(at), u.load(at + 1), u.load(at + 2), u.load(at + 3))
 
 
 @always_inline
-def _put_q[ou: MutOrigin, //](u: MutPointer[UInt64, ou], at: Int, q: Q4, scalar_first: Bool = False):
+def _put_q(u: StepUInt64s,at: Int, q: Q4, scalar_first: Bool = False):
     var first = 1 if scalar_first else 0
-    u.unsafe_store(at + first, q.x)
-    u.unsafe_store(at + first + 1, q.y)
-    u.unsafe_store(at + first + 2, q.z)
-    u.unsafe_store(at + (0 if scalar_first else 3), q.w)
+    u.store(at + first, q.x)
+    u.store(at + first + 1, q.y)
+    u.store(at + first + 2, q.z)
+    u.store(at + (0 if scalar_first else 3), q.w)
 
 
 @always_inline
-def _m[ou: MutOrigin, //](u: MutPointer[UInt64, ou], at: Int, width: Int = 3) -> M3:
+def _m(u: StepUInt64s,at: Int, width: Int = 3) -> M3:
     """A 3 x 3 matrix in rows of `width` words."""
     return M3(_v(u, at), _v(u, at + width), _v(u, at + 2 * width))
 
 
 @always_inline
-def _put_m[ou: MutOrigin, //](u: MutPointer[UInt64, ou], at: Int, m: M3, width: Int = 3):
+def _put_m(u: StepUInt64s,at: Int, m: M3, width: Int = 3):
     _put_v(u, at, m.a)
     _put_v(u, at + width, m.b)
     _put_v(u, at + 2 * width, m.c)
 
 
 @always_inline
-def _put_rigid[ou: MutOrigin, //](u: MutPointer[UInt64, ou], at: Int, m: M3, v: V3):
+def _put_rigid(u: StepUInt64s,at: Int, m: M3, v: V3):
     _put_m(u, at, m, 4)
     _put_v(u, at + 3, v, 4)
     _put_v(u, at + 12, V3(D64_ZERO, D64_ZERO, D64_ZERO))
-    u.unsafe_store(at + 15, D64_ONE)
+    u.store(at + 15, D64_ONE)
 
 
 @always_inline
@@ -168,21 +168,21 @@ def _in_order(axes: Int, k: Int) -> Int:
 
 
 @always_inline
-def _put_angles[ou: MutOrigin, oi: MutOrigin, //](u: MutPointer[UInt64, ou], i: MutPointer[Int32, oi], at: Int, g: Angles, degrees: Bool):
+def _put_angles(u: StepUInt64s, i: StepInt32s, at: Int, g: Angles, degrees: Bool):
     var v = V3(g.first, g.second, g.third)
     _put_v(u, at, v_scale(v, D64_RAD) if degrees else v)
     if g.locked:
-        _ = Atomic.max(i.unsafe_offset(RT_LOCKED), Int32(1))
+        i.raise_to(RT_LOCKED, Int32(1))
 
 
 @always_inline
-def _segment[ou: MutOrigin, //](u: MutPointer[UInt64, ou], times: Int, count: Int, x: D64, closed_below: Bool) -> Int:
+def _segment(u: StepUInt64s,times: Int, count: Int, x: D64, closed_below: Bool) -> Int:
     """The segment 0 .. count - 2 that holds x: the last time at or before it, or, `closed_below`, strictly before it."""
     var lo = 0
     var hi = count - 1
     while hi - lo > 1:  # the search
         var mid = (lo + hi) // 2
-        var here = u.unsafe_load(times + mid)
+        var here = u.load(times + mid)
         if dlt(here, x) or (not closed_below and deq(here, x)):
             lo = mid
         else:
@@ -253,12 +253,18 @@ struct RotationBody(StepBody):
         t: Int, q: StepInts, i: MutPointer[Int32, oi], u: MutPointer[UInt64, ou]
     ):
         """Item t of a step (module note)."""
+        Self.step[STEP](t, q, StepInt32s(i), StepUInt64s(u))
+
+    @staticmethod
+    @always_inline
+    def step[STEP: Int](t: Int, q: StepInts, i: StepInt32s, u: StepUInt64s):
+        """The steps, over the words by their places."""
         comptime if STEP == RT_FROM_QUAT:
             var got = _q(u, q.a0 + 4 * t, q.a5 != 0)
             if q.a4 != 0:
                 var n = q_norm(got)
                 if deq(n, D64_ZERO):
-                    _ = Atomic.min(i.unsafe_offset(RT_ERROR), Int32(t))
+                    i.lower_to(RT_ERROR, Int32(t))
                 got = q_over(got, n)
             _put_q(u, q.a3 + 4 * t, got)
         elif STEP == RT_FROM_MATRIX or STEP == RT_RIGID_FROM_MATRIX:
@@ -266,13 +272,13 @@ struct RotationBody(StepBody):
             var at = q.a0 + width * width * t
             var m = _m(u, at, width)
             comptime if STEP == RT_RIGID_FROM_MATRIX:
-                if not (deq(u.unsafe_load(at + 12), D64_ZERO) and deq(u.unsafe_load(at + 13), D64_ZERO)
-                        and deq(u.unsafe_load(at + 14), D64_ZERO) and deq(u.unsafe_load(at + 15), D64_ONE)):
-                    _ = Atomic.min(i.unsafe_offset(RT_OWN), Int32(t))  # (the last row: a word of its own)
+                if not (deq(u.load(at + 12), D64_ZERO) and deq(u.load(at + 13), D64_ZERO)
+                        and deq(u.load(at + 14), D64_ZERO) and deq(u.load(at + 15), D64_ONE)):
+                    i.lower_to(RT_OWN, Int32(t))  # (the last row: a word of its own)
             var plain = q.a4 != 0 if STEP == RT_FROM_MATRIX else q.a4 == 0
             var got = Q4(D64_ZERO, D64_ZERO, D64_ZERO, D64_ONE)
             if not plain and dle(m_determinant(m), D64_ZERO):
-                _ = Atomic.min(i.unsafe_offset(RT_ERROR), Int32(t))
+                i.lower_to(RT_ERROR, Int32(t))
             elif STEP == RT_FROM_MATRIX or not plain:
                 if plain or m_is_orthogonal(m):
                     got = q_of_orthogonal(m)
@@ -293,7 +299,7 @@ struct RotationBody(StepBody):
         elif STEP == RT_FROM_EULER:
             var got = Q4(D64_ZERO, D64_ZERO, D64_ZERO, D64_ONE)
             for k in range(q.a4):  # the sequence's axes
-                var angle = u.unsafe_load(q.a0 + q.a4 * t + k)
+                var angle = u.load(q.a0 + q.a4 * t + k)
                 var turn = q_about(_in_order(q.a5, k), dmul(angle, D64_DEG) if q.a7 != 0 else angle)
                 if k == 0:
                     got = turn
@@ -309,9 +315,9 @@ struct RotationBody(StepBody):
                 var axis = _v(u, axes + 3 * k)
                 axis = v_scale(axis, ddiv(D64_ONE, v_norm(axis)))
                 if not dle(dabs(v_dot(before, axis)), num[1e-7]()):
-                    _ = Atomic.min(i.unsafe_offset(RT_ERROR), Int32(t))
+                    i.lower_to(RT_ERROR, Int32(t))
                 before = axis
-                var angle = u.unsafe_load(angles + k)
+                var angle = u.load(angles + k)
                 var turn = q_of_rotvec(v_scale(axis, dmul(angle, D64_DEG) if q.a6 != 0 else angle))
                 got = q_product(turn if q.a5 != 0 else got, got if q.a5 != 0 else turn)
             _put_q(u, q.a3 + 4 * t, got)
@@ -341,22 +347,22 @@ struct RotationBody(StepBody):
             n2 = v_scale(n2, ddiv(D64_ONE, v_norm(n2)))
             n3 = v_scale(n3, ddiv(D64_ONE, v_norm(n3)))
             if not (dlt(dabs(v_dot(n1, n2)), num[1e-7]()) and dlt(dabs(v_dot(n2, n3)), num[1e-7]())):
-                _ = Atomic.min(i.unsafe_offset(RT_ERROR), Int32(t))
+                i.lower_to(RT_ERROR, Int32(t))
             _put_angles(u, i, q.a3 + 3 * t, q_to_davenport(_q(u, q.a0 + 4 * grid_at(t, 0, i)), n1, n2, n3, q.a5 != 0), q.a6 != 0)
         elif STEP == RT_MULTIPLY:
             _put_q(u, q.a3 + 4 * t, q_product(_q(u, q.a0 + 4 * grid_at(t, 0, i)), _q(u, q.a1 + 4 * grid_at(t, 1, i))))
         elif STEP == RT_INVERSE:
             _put_q(u, q.a3 + 4 * t, q_inverse(_q(u, q.a0 + 4 * t)))
         elif STEP == RT_POWER:
-            _put_q(u, q.a3 + 4 * t, _q_power(_q(u, q.a0 + 4 * t), u.unsafe_load(q.a1)))
+            _put_q(u, q.a3 + 4 * t, _q_power(_q(u, q.a0 + 4 * t), u.load(q.a1)))
         elif STEP == RT_MAGNITUDE or STEP == RT_APPROX:
             var got = _q(u, q.a0 + 4 * (t if STEP == RT_MAGNITUDE else grid_at(t, 0, i)))
             comptime if STEP == RT_APPROX:
                 got = q_product(_q(u, q.a1 + 4 * grid_at(t, 1, i)), q_inverse(got))
             var angle = dmul(D64_TWO, datan2_words(v_norm(q_vector(got)), dabs(got.w)))
             comptime if STEP == RT_APPROX:
-                angle = D64_ONE if dlt(angle, u.unsafe_load(q.a2)) else D64_ZERO
-            u.unsafe_store(q.a3 + t, angle)
+                angle = D64_ONE if dlt(angle, u.load(q.a2)) else D64_ZERO
+            u.store(q.a3 + t, angle)
         elif STEP == RT_APPLY:
             var m = q_to_matrix(_q(u, q.a0 + 4 * grid_at(t, 0, i)))
             _put_v(u, q.a3 + 3 * t, m_apply(m_rows(m) if q.a4 != 0 else m, _v(u, q.a1 + 3 * grid_at(t, 1, i))))
@@ -373,8 +379,8 @@ struct RotationBody(StepBody):
                     best = k
             var l = best // q.a5
             var r = best % q.a5
-            i.unsafe_store(q.a6 + 2 * t, Int32(l))
-            i.unsafe_store(q.a6 + 2 * t + 1, Int32(r))
+            i.store(q.a6 + 2 * t, Int32(l))
+            i.store(q.a6 + 2 * t + 1, Int32(r))
             _put_q(u, q.a3 + 4 * t, q_product(_q(u, q.a1 + 4 * l), q_product(p, _q(u, q.a2 + 4 * r))))
         elif STEP == RT_GROUP:
             var k = t % q.a4
@@ -406,7 +412,7 @@ struct RotationBody(StepBody):
             for r in range(part * RT_FOLD, min((part + 1) * RT_FOLD, q.a4)):  # the part's rotations
                 var cell = group * q.a4 + r
                 var at = grid_at(cell, 0, i)
-                var w = D64_ONE if q.a1 < 0 else u.unsafe_load(q.a1 + grid_at(cell, 1, i))
+                var w = D64_ONE if q.a1 < 0 else u.load(q.a1 + grid_at(cell, 1, i))
                 var p: Q4
                 if q.a5 != 0:
                     p = q_of_orthogonal(_m(u, q.a0 + 16 * at, 4))
@@ -427,7 +433,7 @@ struct RotationBody(StepBody):
                         sums[s] = dadd(sums[s], dmul(dmul(w, words[j]), words[k]))
                         s += 1
             for k in range(RT_MEAN_WORDS):
-                u.unsafe_store(q.a3 + RT_MEAN_WORDS * t + k, sums[k])
+                u.store(q.a3 + RT_MEAN_WORDS * t + k, sums[k])
         elif STEP == RT_SUM_PART:
             var parts = (q.a4 + RT_FOLD - 1) // RT_FOLD
             var group = t // parts
@@ -435,14 +441,14 @@ struct RotationBody(StepBody):
             for k in range(q.a5):  # the words of a sum
                 var total = D64_ZERO
                 for r in range(part * RT_FOLD, min((part + 1) * RT_FOLD, q.a4)):  # the part's sums
-                    total = dadd(total, u.unsafe_load(q.a0 + (group * q.a4 + r) * q.a5 + k))
-                u.unsafe_store(q.a3 + t * q.a5 + k, total)
+                    total = dadd(total, u.load(q.a0 + (group * q.a4 + r) * q.a5 + k))
+                u.store(q.a3 + t * q.a5 + k, total)
         elif STEP == RT_MEAN_END:
             var k = q.a0 + RT_MEAN_WORDS * t
-            var got = eigen4(u.unsafe_load(k), u.unsafe_load(k + 1), u.unsafe_load(k + 2), u.unsafe_load(k + 3), u.unsafe_load(k + 4),
-                             u.unsafe_load(k + 5), u.unsafe_load(k + 6), u.unsafe_load(k + 7), u.unsafe_load(k + 8), u.unsafe_load(k + 9)).q
+            var got = eigen4(u.load(k), u.load(k + 1), u.load(k + 2), u.load(k + 3), u.load(k + 4),
+                             u.load(k + 5), u.load(k + 6), u.load(k + 7), u.load(k + 8), u.load(k + 9)).q
             if q.a5 != 0:
-                var n = u.unsafe_load(k + 13)
+                var n = u.load(k + 13)
                 var v = _v(u, k + 10)
                 _put_rigid(u, q.a3 + 16 * t, q_to_matrix(got), V3(ddiv(v.x, n), ddiv(v.y, n), ddiv(v.z, n)))
             else:
@@ -452,20 +458,20 @@ struct RotationBody(StepBody):
             for r in range(t * RT_FOLD, min((t + 1) * RT_FOLD, q.a4)):  # the part's pairs
                 var a = _v(u, q.a0 + 3 * r)
                 var b = _v(u, q.a1 + 3 * r)
-                var w = D64_ONE if q.a2 < 0 else u.unsafe_load(q.a2 + r)
+                var w = D64_ONE if q.a2 < 0 else u.load(q.a2 + r)
                 for k in range(9):  # w a b^T
                     sums[k] = dadd(sums[k], dmul(dmul(w, v_pick(a, k // 3)), v_pick(b, k % 3)))
                 sums[9] = dadd(sums[9], dmul(w, dadd(v_dot(a, a), v_dot(b, b))))
                 sums[10] = dadd(sums[10], w)
             for k in range(RT_ALIGN_WORDS):
-                u.unsafe_store(q.a3 + RT_ALIGN_WORDS * t + k, sums[k])
+                u.store(q.a3 + RT_ALIGN_WORDS * t + k, sums[k])
         elif STEP == RT_ALIGN_END:
             var m = _m(u, q.a0)
             var got = nearest_rotation(m)
             _put_q(u, q.a3, got.q)
             # the greatest eigenvalue is the sum of the singular values, the last one's sign a reflection's; the squared
             # distance is what the vectors' lengths leave of twice that
-            u.unsafe_store(q.a3 + 4, dsqrt(dmax(dsub(u.unsafe_load(q.a0 + 9), dmul(D64_TWO, got.values[0])), D64_ZERO)))
+            u.store(q.a3 + 4, dsqrt(dmax(dsub(u.load(q.a0 + 9), dmul(D64_TWO, got.values[0])), D64_ZERO)))
             # the halves of its distances from the other three are the sums of two singular values, whose product is zeta;
             # kappa, the sum of the products of two, is ((s0 + s1 + s2)^2 - |B|^2) / 2
             var zeta = D64_ONE
@@ -473,7 +479,7 @@ struct RotationBody(StepBody):
                 zeta = dmul(zeta, dmul(D64_HALF, dsub(got.values[0], got.values[k])))
             var size = dadd(dadd(v_dot(m.a, m.a), v_dot(m.b, m.b)), v_dot(m.c, m.c))
             var kappa = dmul(D64_HALF, dsub(dmul(got.values[0], got.values[0]), size))
-            var scale = ddiv(ddiv(u.unsafe_load(q.a0 + 10), dfrom_int(q.a4)), zeta)
+            var scale = ddiv(ddiv(u.load(q.a0 + 10), dfrom_int(q.a4)), zeta)
             var square = m_product(m, m_rows(m))
             square.a.x = dadd(square.a.x, kappa)
             square.b.y = dadd(square.b.y, kappa)
@@ -485,7 +491,7 @@ struct RotationBody(StepBody):
             var na = v_norm(a)
             var nb = v_norm(b)
             if deq(na, D64_ZERO) or deq(nb, D64_ZERO):
-                _ = Atomic.min(i.unsafe_offset(RT_ERROR), Int32(t))
+                i.lower_to(RT_ERROR, Int32(t))
             a = v_scale(a, ddiv(D64_ONE, na))
             b = v_scale(b, ddiv(D64_ONE, nb))
             var across = v_cross(b, a)
@@ -528,15 +534,15 @@ struct RotationBody(StepBody):
                     continue
                 var a = _v(u, q.a0 + 3 * r)
                 var c = m_apply(m, _v(u, q.a1 + 3 * r))
-                var w = u.unsafe_load(q.a2 + r)
+                var w = u.load(q.a2 + r)
                 sines = dadd(sines, dmul(w, v_dot(v_cross(c, a), axis)))
                 cosines = dadd(cosines, dmul(w, dsub(v_dot(c, a), dmul(v_dot(c, axis), v_dot(a, axis)))))
-            u.unsafe_store(q.a3 + 2 * t, sines)
-            u.unsafe_store(q.a3 + 2 * t + 1, cosines)
+            u.store(q.a3 + 2 * t, sines)
+            u.store(q.a3 + 2 * t + 1, cosines)
         elif STEP == RT_ALIGN_TURN:
             var axis = _v(u, q.a1 + 3 * q.a6)
             axis = v_scale(axis, ddiv(D64_ONE, v_norm(axis)))
-            var phi = datan2_words(u.unsafe_load(q.a0), u.unsafe_load(q.a0 + 1))
+            var phi = datan2_words(u.load(q.a0), u.load(q.a0 + 1))
             _put_q(u, q.a3, q_product(q_of_rotvec(v_scale(axis, phi)), _q(u, q.a5)))
         elif STEP == RT_REST_PART:
             var m = q_to_matrix(_q(u, q.a5))
@@ -545,29 +551,29 @@ struct RotationBody(StepBody):
                 if r == q.a6:
                     continue
                 var rest = v_add(_v(u, q.a0 + 3 * r), v_neg(m_apply(m, _v(u, q.a1 + 3 * r))))
-                total = dadd(total, dmul(D64_ONE if q.a2 < 0 else u.unsafe_load(q.a2 + r), v_dot(rest, rest)))
-            u.unsafe_store(q.a3 + t, total)
+                total = dadd(total, dmul(D64_ONE if q.a2 < 0 else u.load(q.a2 + r), v_dot(rest, rest)))
+            u.store(q.a3 + t, total)
         elif STEP == RT_SLERP:
-            var x = u.unsafe_load(q.a2 + t)
-            if not (dge(x, u.unsafe_load(q.a0)) and dle(x, u.unsafe_load(q.a0 + q.a4 - 1))):
-                _ = Atomic.min(i.unsafe_offset(RT_ERROR), Int32(t))
+            var x = u.load(q.a2 + t)
+            if not (dge(x, u.load(q.a0)) and dle(x, u.load(q.a0 + q.a4 - 1))):
+                i.lower_to(RT_ERROR, Int32(t))
             var k = _segment(u, q.a0, q.a4, x, True)
-            var start = u.unsafe_load(q.a0 + k)
-            var part = ddiv(dsub(x, start), dsub(u.unsafe_load(q.a0 + k + 1), start))
+            var start = u.load(q.a0 + k)
+            var part = ddiv(dsub(x, start), dsub(u.load(q.a0 + k + 1), start))
             var from_q = _q(u, q.a1 + 4 * k)
             var v = q_to_rotvec(q_product(q_inverse(from_q), _q(u, q.a1 + 4 * k + 4)))
             _put_q(u, q.a3 + 4 * t, q_product(from_q, q_of_rotvec(v_scale(v, part))))
         elif STEP == RT_SPLINE_START:
             var v = q_to_rotvec(q_product(q_inverse(_q(u, q.a1 + 4 * t)), _q(u, q.a1 + 4 * t + 4)))
-            var dt = dsub(u.unsafe_load(q.a0 + t + 1), u.unsafe_load(q.a0 + t))
+            var dt = dsub(u.load(q.a0 + t + 1), u.load(q.a0 + t))
             _put_v(u, q.a2 + 3 * t, v)
             _put_v(u, q.a3 + 3 * t, V3(ddiv(v.x, dt), ddiv(v.y, dt), ddiv(v.z, dt)))
         elif STEP == RT_SPLINE_SYSTEM:
             # row t: the rate at the end of segment t, with the rates at the ends of the segments beside it
-            var t0 = u.unsafe_load(q.a0 + t)
-            var t1 = u.unsafe_load(q.a0 + t + 1)
+            var t0 = u.load(q.a0 + t)
+            var t1 = u.load(q.a0 + t + 1)
             var over0 = ddiv(D64_ONE, dsub(t1, t0))
-            var over1 = ddiv(D64_ONE, dsub(u.unsafe_load(q.a0 + t + 2), t1))
+            var over1 = ddiv(D64_ONE, dsub(u.load(q.a0 + t + 2), t1))
             var v0 = _v(u, q.a1 + 3 * t)
             var v1 = _v(u, q.a1 + 3 * t + 3)
             var before = _m_scale(rotvec_dot_to_rate(v0), dmul(D64_TWO, over0))
@@ -617,13 +623,13 @@ struct RotationBody(StepBody):
                 b = v_add(b, v_neg(m_apply(_m(u, at + 18), _v(u, q.a2 + 3 * (row + q.a5)))))
             _put_v(u, q.a2 + 3 * row, _inverse_times(_m(u, at + 9), b))
         elif STEP == RT_SPLINE_MOVED:
-            var made = u.unsafe_load(q.a2 + t)
-            if not dlt(dabs(dsub(made, u.unsafe_load(q.a3 + t))), dmul(_SPLINE_TOL, dadd(D64_ONE, dabs(made)))):
-                _ = Atomic.max(i.unsafe_offset(RT_LOCKED), Int32(1))
-            u.unsafe_store(q.a3 + t, made)
+            var made = u.load(q.a2 + t)
+            if not dlt(dabs(dsub(made, u.load(q.a3 + t))), dmul(_SPLINE_TOL, dadd(D64_ONE, dabs(made)))):
+                i.raise_to(RT_LOCKED, Int32(1))
+            u.store(q.a3 + t, made)
         elif STEP == RT_SPLINE_COEFFICIENTS:
             var segments = q.a4 - 1
-            var dt = dsub(u.unsafe_load(q.a0 + t + 1), u.unsafe_load(q.a0 + t))
+            var dt = dsub(u.load(q.a0 + t + 1), u.load(q.a0 + t))
             var over = ddiv(D64_ONE, dt)
             var v = _v(u, q.a1 + 3 * t)
             var w = _v(u, q.a5 if t == 0 else q.a2 + 3 * t - 3)  # the rate at the segment's start
@@ -637,9 +643,9 @@ struct RotationBody(StepBody):
             _put_v(u, q.a3 + 3 * (2 * segments + t), w)
         elif STEP == RT_SPLINE_AT:
             var segments = q.a4 - 1
-            var x = u.unsafe_load(q.a2 + t)
+            var x = u.load(q.a2 + t)
             var k = _segment(u, q.a0, q.a4, x, False)
-            var h = dsub(x, u.unsafe_load(q.a0 + k))
+            var h = dsub(x, u.load(q.a0 + k))
             var c3 = _v(u, q.a1 + 3 * k)
             var c2 = _v(u, q.a1 + 3 * (segments + k))
             var c1 = _v(u, q.a1 + 3 * (2 * segments + k))
@@ -709,22 +715,22 @@ struct RotationBody(StepBody):
             else:
                 _put_v(u, q.a3 + 3 * t, v_add(m_apply(m, x), v))
         elif STEP == RT_WEIGHTS:
-            var w = u.unsafe_load(q.a0 + t)
+            var w = u.load(q.a0 + t)
             if dlt(w, D64_ZERO):
-                _ = Atomic.min(i.unsafe_offset(RT_ERROR), Int32(t))
+                i.lower_to(RT_ERROR, Int32(t))
             if w == D64_INF:
-                _ = Atomic.min(i.unsafe_offset(RT_OWN), Int32(t))
-                _ = Atomic.max(i.unsafe_offset(RT_LOCKED), Int32(t + 1))
+                i.lower_to(RT_OWN, Int32(t))
+                i.raise_to(RT_LOCKED, Int32(t + 1))
         elif STEP == RT_TIMES:
-            if not dlt(u.unsafe_load(q.a0 + t), u.unsafe_load(q.a0 + t + 1)):
-                _ = Atomic.min(i.unsafe_offset(RT_ERROR), Int32(t))
+            if not dlt(u.load(q.a0 + t), u.load(q.a0 + t + 1)):
+                i.lower_to(RT_ERROR, Int32(t))
         elif STEP == RT_CLEAR:
-            i.unsafe_store(RT_LOCKED, Int32(0))
+            i.store(RT_LOCKED, Int32(0))
         else:
             comptime assert STEP == RT_RIGID_POWER
             var m = _m(u, q.a0 + 16 * t, 4)
             var v = _v(u, q.a0 + 16 * t + 3, 4)
-            var n = u.unsafe_load(q.a1)
+            var n = u.load(q.a1)
             var none = V3(D64_ZERO, D64_ZERO, D64_ZERO)
             if deq(n, D64_ZERO):
                 m = M3(V3(D64_ONE, D64_ZERO, D64_ZERO), V3(D64_ZERO, D64_ONE, D64_ZERO), V3(D64_ZERO, D64_ZERO, D64_ONE))

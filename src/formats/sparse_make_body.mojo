@@ -13,10 +13,10 @@ THE STEPS, with what each reads of `StepInts` (a0 .. a7; "at" a place in the int
   a format        MK_KEY / MK_KEY_DIAGONAL, the sort, MK_HEAD, the scan, then MK_MERGE and MK_POINTERS (csr, csc),
                   MK_TO_DIAGONALS (dia) or MK_TO_BLOCKS (bsr)
 No allocation, launch or state."""
-from std.atomic import Atomic
 from core.d64_words import D64_SIGN, dadd, dfrom_int, dmul
 from core.philox import philox4x32_10
 from core.step_run import StepBody, StepInts
+from core.step_words import StepInt32s, StepUInt64s
 
 comptime MK_KRON = 0  # a0 B's entries, a1 A's rows at (its columns after them), a2 A's entries, a3 B's rows at, a4 B's shape packed,
 # a5 A's values word at, a6 B's values word at, a7 the answer's rows at; its values stand after B's
@@ -51,9 +51,8 @@ comptime MK_TO_BLOCKS = 18  # a0 the order at, a1 the flags' offsets at, a2 the 
 # a5 the block's column at, a6 the table word at, a7 the block's shape packed
 comptime MK_ZERO_INTS = 19  # a0 at
 comptime MK_ZERO_WORDS = 20  # a0 word at
-comptime MK_SCAN_PART = 21  # the counts at a0, a1 of them: SCAN_PART counts as offsets from the part's start, its total after all
-comptime MK_SCAN_TOTALS = 22  # one item: the parts' totals as offsets, the whole total at a0 + a1
-comptime MK_SCAN_ADD = 23
+comptime MK_SCAN_PART = 21  # the counts at a0, a1 of them: SCAN_PART counts as offsets from the part's start, its total at a2 + the part
+comptime MK_SCAN_ADD = 22  # a1 + 1 items: a count's offset with those of the parts before it (offsets at a2); the last, the whole total
 
 comptime KEEP_VALID = 0  # the entries with a column
 comptime KEEP_LOWER = 1  # row + k >= column
@@ -76,8 +75,14 @@ def pack_pair(a: Int, b: Int) -> Int:
 
 @always_inline
 def scan_room(n: Int) -> Int:
-    """The int32 words the scan of n counts needs: n + 1 offsets, then the parts' totals."""
-    return n + 1 + (n + SCAN_PART - 1) // SCAN_PART
+    """The int32 words the scan of n counts needs: n + 1 offsets, then, where there are several parts, their totals, which
+    are scanned the same way (sparse_make_run.mojo `scan`)."""
+    var room = n + 1
+    var left = n
+    while left > SCAN_PART:  # small-loop(the rounds: log512 of the counts)
+        left = (left + SCAN_PART - 1) // SCAN_PART
+        room += left + 1
+    return room
 
 
 @always_inline
@@ -119,20 +124,26 @@ struct MakeBody(StepBody):
         t: Int, q: StepInts, i: MutPointer[Int32, oi], u: MutPointer[UInt64, ou]
     ):
         """Item t of a step (module note)."""
+        Self.step[STEP](t, q, StepInt32s(i), StepUInt64s(u))
+
+    @staticmethod
+    @always_inline
+    def step[STEP: Int](t: Int, q: StepInts, i: StepInt32s, u: StepUInt64s):
+        """The steps, over the words by their places."""
         comptime if STEP == MK_KRON or STEP == MK_KRON_WHOLE:
             var a = t // q.a0
             var b = t - a * q.a0
             var rows = q.a4 >> 31
             var cols = q.a4 & 0x7FFFFFFF
-            i.unsafe_store(q.a7 + t, Int32(Int(i.unsafe_load(q.a1 + a)) * rows + Int(i.unsafe_load(q.a3 + b))))
-            i.unsafe_store(q.a7 + q.a0 * q.a2 + t,
-                           Int32(Int(i.unsafe_load(q.a1 + q.a2 + a)) * cols + Int(i.unsafe_load(q.a3 + q.a0 + b))))
-            var x = u.unsafe_load(q.a5 + a)
-            var y = u.unsafe_load(q.a6 + b)
+            i.store(q.a7 + t, Int32(Int(i.load(q.a1 + a)) * rows + Int(i.load(q.a3 + b))))
+            i.store(q.a7 + q.a0 * q.a2 + t,
+                           Int32(Int(i.load(q.a1 + q.a2 + a)) * cols + Int(i.load(q.a3 + q.a0 + b))))
+            var x = u.load(q.a5 + a)
+            var y = u.load(q.a6 + b)
             comptime if STEP == MK_KRON:
-                u.unsafe_store(q.a6 + q.a0 + t, dmul(x, y))
+                u.store(q.a6 + q.a0 + t, dmul(x, y))
             else:
-                u.unsafe_store(q.a6 + q.a0 + t, x * y)
+                u.store(q.a6 + q.a0 + t, x * y)
         elif STEP == MK_KRONSUM:
             var first = q.a0 * q.a3  # the entries of kron(I, A); those of kron(B, I) follow
             var count = first + q.a1 * q.a2
@@ -142,154 +153,148 @@ struct MakeBody(StepBody):
             if t < first:
                 var block = t // q.a0
                 var e = t - block * q.a0
-                row = block * q.a2 + Int(i.unsafe_load(q.a4 + e))
-                col = block * q.a2 + Int(i.unsafe_load(q.a4 + q.a0 + e))
-                value = u.unsafe_load(q.a5 + e)
+                row = block * q.a2 + Int(i.load(q.a4 + e))
+                col = block * q.a2 + Int(i.load(q.a4 + q.a0 + e))
+                value = u.load(q.a5 + e)
             else:
                 var e = (t - first) // q.a2
                 var j = (t - first) - e * q.a2
-                row = Int(i.unsafe_load(q.a4 + 2 * q.a0 + e)) * q.a2 + j
-                col = Int(i.unsafe_load(q.a4 + 2 * q.a0 + q.a1 + e)) * q.a2 + j
-                value = u.unsafe_load(q.a5 + q.a0 + e)
-            i.unsafe_store(q.a6 + t, Int32(row))
-            i.unsafe_store(q.a6 + count + t, Int32(col))
-            u.unsafe_store(q.a7 + t, value)
+                row = Int(i.load(q.a4 + 2 * q.a0 + e)) * q.a2 + j
+                col = Int(i.load(q.a4 + 2 * q.a0 + q.a1 + e)) * q.a2 + j
+                value = u.load(q.a5 + q.a0 + e)
+            i.store(q.a6 + t, Int32(row))
+            i.store(q.a6 + count + t, Int32(col))
+            u.store(q.a7 + t, value)
         elif STEP == MK_SHIFT:
             var lo = 0
             var hi = q.a1
             while hi - lo > 1:  # the block that holds entry t
                 var mid = (lo + hi) // 2
-                if Int(i.unsafe_load(q.a0 + mid)) <= t:
+                if Int(i.load(q.a0 + mid)) <= t:
                     lo = mid
                 else:
                     hi = mid
-            i.unsafe_store(q.a2 + t, i.unsafe_load(q.a2 + t) + i.unsafe_load(q.a0 + q.a1 + 1 + lo))
-            i.unsafe_store(q.a3 + t, i.unsafe_load(q.a3 + t) + i.unsafe_load(q.a0 + 2 * q.a1 + 1 + lo))
+            i.store(q.a2 + t, i.load(q.a2 + t) + i.load(q.a0 + q.a1 + 1 + lo))
+            i.store(q.a3 + t, i.load(q.a3 + t) + i.load(q.a0 + 2 * q.a1 + 1 + lo))
         elif STEP == MK_DIAGONALS:
             var j = t // q.a0
             var c = t - j * q.a0
-            var offset = Int(i.unsafe_load(q.a3 + j))
-            var start = Int(i.unsafe_load(q.a4 + j))
-            var given = Int(i.unsafe_load(q.a4 + j + 1)) - start
+            var offset = Int(i.load(q.a3 + j))
+            var start = Int(i.load(q.a4 + j))
+            var given = Int(i.load(q.a4 + j + 1)) - start
             var first = max(0, offset)
             var length = min(min(q.a1 + offset, q.a2 - offset), min(q.a1, q.a2))
             var value = UInt64(0)
             if c >= first and c < first + length:
-                value = u.unsafe_load(q.a5 + start + (0 if given == 1 else c - first))  # (one number is the whole diagonal)
-            u.unsafe_store(q.a6 + t, value)
+                value = u.load(q.a5 + start + (0 if given == 1 else c - first))  # (one number is the whole diagonal)
+            u.store(q.a6 + t, value)
         elif STEP == MK_CELL:
             var j = t // q.a0
             var c = t - j * q.a0
-            var row = c - Int(i.unsafe_load(q.a3 + j))
-            var held = row >= 0 and row < q.a1 and c < q.a2 and not _is_zero(u.unsafe_load(q.a4 + t), q.a7 != 0)
-            i.unsafe_store(q.a5 + t, Int32(row))
-            i.unsafe_store(q.a6 + t, Int32(c if held else -1))
+            var row = c - Int(i.load(q.a3 + j))
+            var held = row >= 0 and row < q.a1 and c < q.a2 and not _is_zero(u.load(q.a4 + t), q.a7 != 0)
+            i.store(q.a5 + t, Int32(row))
+            i.store(q.a6 + t, Int32(c if held else -1))
         elif STEP == MK_RANDOM or STEP == MK_RANDOM_WHOLE:
             var place = random_place(t, q.a2, q.a1, q.a3)
             var col = place // q.a0  # (column by column, as the reference reads a place)
-            i.unsafe_store(q.a4 + t, Int32(place - col * q.a0))
-            i.unsafe_store(q.a5 + t, Int32(col))
+            i.store(q.a4 + t, Int32(place - col * q.a0))
+            i.store(q.a5 + t, Int32(col))
             var w = _draw(t, 0, q.a3, _DRAW_VALUE)
             comptime if STEP == MK_RANDOM:
                 var whole = (Int(w[0] >> 5) << 26) | Int(w[1] >> 6)  # 53 bits, exact in a float64
-                u.unsafe_store(q.a6 + t, dmul(dfrom_int(whole), _TWO_POW_M53))
+                u.store(q.a6 + t, dmul(dfrom_int(whole), _TWO_POW_M53))
             else:
-                u.unsafe_store(q.a6 + t, (w[1].cast[DType.uint64]() << 32) | w[0].cast[DType.uint64]())
+                u.store(q.a6 + t, (w[1].cast[DType.uint64]() << 32) | w[0].cast[DType.uint64]())
         elif STEP == MK_MARK:
-            var row = Int(i.unsafe_load(q.a1 + t))
-            var col = Int(i.unsafe_load(q.a2 + t))
+            var row = Int(i.load(q.a1 + t))
+            var col = Int(i.load(q.a2 + t))
             var kept = col >= 0
             if q.a0 == KEEP_LOWER:
                 kept = row + q.a5 >= col
             elif q.a0 == KEEP_UPPER:
                 kept = row + q.a5 <= col
             elif q.a0 == KEEP_NONZERO:
-                kept = not _is_zero(u.unsafe_load(q.a3 + t), q.a6 != 0)
-            i.unsafe_store(q.a4 + t, Int32(1) if kept else Int32(0))
+                kept = not _is_zero(u.load(q.a3 + t), q.a6 != 0)
+            i.store(q.a4 + t, Int32(1) if kept else Int32(0))
         elif STEP == MK_TAKE:
-            var at = i.unsafe_load(q.a0 + t)
-            if i.unsafe_load(q.a0 + t + 1) != at:
-                i.unsafe_store(q.a4 + Int(at), i.unsafe_load(q.a1 + t))
-                i.unsafe_store(q.a5 + Int(at), i.unsafe_load(q.a2 + t))
-                u.unsafe_store(q.a6 + Int(at), u.unsafe_load(q.a3 + t))
+            var at = i.load(q.a0 + t)
+            if i.load(q.a0 + t + 1) != at:
+                i.store(q.a4 + Int(at), i.load(q.a1 + t))
+                i.store(q.a5 + Int(at), i.load(q.a2 + t))
+                u.store(q.a6 + Int(at), u.load(q.a3 + t))
         elif STEP == MK_KEY:
-            var major = Int(i.unsafe_load(q.a0 + t)) // q.a4
-            var minor = Int(i.unsafe_load(q.a1 + t)) // q.a5
-            u.unsafe_store(q.a3 + t, sort_key(major * q.a2 + minor))
+            var major = Int(i.load(q.a0 + t)) // q.a4
+            var minor = Int(i.load(q.a1 + t)) // q.a5
+            u.store(q.a3 + t, sort_key(major * q.a2 + minor))
         elif STEP == MK_KEY_DIAGONAL:
-            u.unsafe_store(q.a3 + t, sort_key(Int(i.unsafe_load(q.a1 + t)) - Int(i.unsafe_load(q.a0 + t)) + q.a2))
+            u.store(q.a3 + t, sort_key(Int(i.load(q.a1 + t)) - Int(i.load(q.a0 + t)) + q.a2))
         elif STEP == MK_HEAD:
             var first = t == 0
             if not first:
-                first = u.unsafe_load(q.a0 + Int(i.unsafe_load(q.a1 + t))) != u.unsafe_load(q.a0 + Int(i.unsafe_load(q.a1 + t - 1)))
-            i.unsafe_store(q.a2 + t, Int32(1) if first else Int32(0))
+                first = u.load(q.a0 + Int(i.load(q.a1 + t))) != u.load(q.a0 + Int(i.load(q.a1 + t - 1)))
+            i.store(q.a2 + t, Int32(1) if first else Int32(0))
         elif STEP == MK_MERGE or STEP == MK_MERGE_WHOLE:
-            var at = i.unsafe_load(q.a1 + t)
-            if i.unsafe_load(q.a1 + t + 1) == at:
+            var at = i.load(q.a1 + t)
+            if i.load(q.a1 + t + 1) == at:
                 return  # (an entry stored again: its first one adds it)
-            var e = Int(i.unsafe_load(q.a0 + t))
-            i.unsafe_store(q.a5 + Int(at), i.unsafe_load(q.a2 + e))
-            i.unsafe_store(q.a5 + q.a6 + Int(at), i.unsafe_load(q.a3 + e))
-            var total = u.unsafe_load(q.a4 + e)
+            var e = Int(i.load(q.a0 + t))
+            i.store(q.a5 + Int(at), i.load(q.a2 + e))
+            i.store(q.a5 + q.a6 + Int(at), i.load(q.a3 + e))
+            var total = u.load(q.a4 + e)
             for k in range(t + 1, q.a6):  # the entries of one place, in the order they were given
-                if i.unsafe_load(q.a1 + k + 1) != i.unsafe_load(q.a1 + k):
+                if i.load(q.a1 + k + 1) != i.load(q.a1 + k):
                     break
-                var more = u.unsafe_load(q.a4 + Int(i.unsafe_load(q.a0 + k)))
+                var more = u.load(q.a4 + Int(i.load(q.a0 + k)))
                 comptime if STEP == MK_MERGE:
                     total = dadd(total, more)
                 else:
                     total += more
-            u.unsafe_store(q.a7 + Int(at), total)
+            u.store(q.a7 + Int(at), total)
         elif STEP == MK_POINTERS:
             var key = sort_key(t * q.a3)
             var lo = 0
             var hi = q.a5
             while lo < hi:  # the first entry of line t or after it
                 var mid = (lo + hi) // 2
-                if u.unsafe_load(q.a0 + Int(i.unsafe_load(q.a1 + mid))) < key:
+                if u.load(q.a0 + Int(i.load(q.a1 + mid))) < key:
                     lo = mid + 1
                 else:
                     hi = mid
-            i.unsafe_store(q.a4 + t, i.unsafe_load(q.a2 + lo))
+            i.store(q.a4 + t, i.load(q.a2 + lo))
         elif STEP == MK_MOST:
-            _ = Atomic.max(i.unsafe_offset(q.a1), i.unsafe_load(q.a0 + t))
+            i.raise_to(q.a1, i.load(q.a0 + t))
         elif STEP == MK_TO_DIAGONALS:
-            var line = Int(i.unsafe_load(q.a2 + t + 1)) - 1
-            var e = Int(i.unsafe_load(q.a1 + t))
-            if i.unsafe_load(q.a2 + t + 1) != i.unsafe_load(q.a2 + t):
-                u.unsafe_store(q.a5 + line, u.unsafe_load(q.a0 + e))
-            u.unsafe_store(q.a6 + line * q.a7 + Int(i.unsafe_load(q.a3 + e)), u.unsafe_load(q.a4 + e))
+            var line = Int(i.load(q.a2 + t + 1)) - 1
+            var e = Int(i.load(q.a1 + t))
+            if i.load(q.a2 + t + 1) != i.load(q.a2 + t):
+                u.store(q.a5 + line, u.load(q.a0 + e))
+            u.store(q.a6 + line * q.a7 + Int(i.load(q.a3 + e)), u.load(q.a4 + e))
         elif STEP == MK_TO_BLOCKS:
-            var block = Int(i.unsafe_load(q.a1 + t + 1)) - 1
-            var e = Int(i.unsafe_load(q.a0 + t))
+            var block = Int(i.load(q.a1 + t + 1)) - 1
+            var e = Int(i.load(q.a0 + t))
             var rows = q.a7 >> 31
             var cols = q.a7 & 0x7FFFFFFF
-            var row = Int(i.unsafe_load(q.a2 + e))
-            var col = Int(i.unsafe_load(q.a3 + e))
-            if i.unsafe_load(q.a1 + t + 1) != i.unsafe_load(q.a1 + t):
-                i.unsafe_store(q.a5 + block, Int32(col // cols))
-            u.unsafe_store(q.a6 + (block * rows + row % rows) * cols + col % cols, u.unsafe_load(q.a4 + e))
+            var row = Int(i.load(q.a2 + e))
+            var col = Int(i.load(q.a3 + e))
+            if i.load(q.a1 + t + 1) != i.load(q.a1 + t):
+                i.store(q.a5 + block, Int32(col // cols))
+            u.store(q.a6 + (block * rows + row % rows) * cols + col % cols, u.load(q.a4 + e))
         elif STEP == MK_ZERO_INTS:
-            i.unsafe_store(q.a0 + t, Int32(0))
+            i.store(q.a0 + t, Int32(0))
         elif STEP == MK_ZERO_WORDS:
-            u.unsafe_store(q.a0 + t, UInt64(0))
+            u.store(q.a0 + t, UInt64(0))
         elif STEP == MK_SCAN_PART:
             var run = Int32(0)
             for k in range(q.a0 + t * SCAN_PART, q.a0 + min((t + 1) * SCAN_PART, q.a1)):  # the part's counts
-                var here = i.unsafe_load(k)
-                i.unsafe_store(k, run)
+                var here = i.load(k)
+                i.store(k, run)
                 run += here
-            i.unsafe_store(q.a0 + q.a1 + 1 + t, run)
-        elif STEP == MK_SCAN_TOTALS:
-            var run = Int32(0)
-            for p in range((q.a1 + SCAN_PART - 1) // SCAN_PART):  # the parts
-                var here = i.unsafe_load(q.a0 + q.a1 + 1 + p)
-                i.unsafe_store(q.a0 + q.a1 + 1 + p, run)
-                run += here
-            i.unsafe_store(q.a0 + q.a1, run)
+            i.store(q.a2 + t, run)
         else:
             comptime assert STEP == MK_SCAN_ADD
-            i.unsafe_store(q.a0 + t, i.unsafe_load(q.a0 + t) + i.unsafe_load(q.a0 + q.a1 + 1 + t // SCAN_PART))
+            var before = i.load(q.a2 + (t // SCAN_PART if t < q.a1 else (q.a1 + SCAN_PART - 1) // SCAN_PART))
+            i.store(q.a0 + t, i.load(q.a0 + t) + before if t < q.a1 else before)
 
 
 comptime KEY_BASE = UInt64(0x0010000000000000)  # the least normal float64

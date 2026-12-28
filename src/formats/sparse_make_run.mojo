@@ -22,7 +22,7 @@ from std.memory import bitcast
 from formats.sparse_make_body import (
     KEEP_LOWER, KEEP_NONZERO, KEEP_UPPER, KEEP_VALID, KEY_BASE, MK_CELL, MK_DIAGONALS, MK_HEAD, MK_KEY, MK_KEY_DIAGONAL,
     MK_KRON, MK_KRONSUM, MK_KRON_WHOLE, MK_MARK, MK_MERGE, MK_MERGE_WHOLE, MK_MOST, MK_POINTERS, MK_RANDOM, MK_RANDOM_WHOLE,
-    MK_SCAN_ADD, MK_SCAN_PART, MK_SCAN_TOTALS, MK_SHIFT, MK_TAKE, MK_TO_BLOCKS, MK_TO_DIAGONALS, MK_ZERO_INTS, MK_ZERO_WORDS,
+    MK_SCAN_ADD, MK_SCAN_PART, MK_SHIFT, MK_TAKE, MK_TO_BLOCKS, MK_TO_DIAGONALS, MK_ZERO_INTS, MK_ZERO_WORDS,
     MakeBody, SCAN_PART, pack_pair, scan_room,
 )
 
@@ -31,6 +31,7 @@ comptime SP_CSC = 1
 comptime SP_COO = 2
 comptime SP_DIA = 3
 comptime SP_BSR = 4
+comptime SP_OWN = 5  #: format=None: the entry names the function's own (sparse_make_entry.mojo `_format`)
 
 comptime _I32_MAX = 2147483647
 comptime _DEVICE = not MEMBER_ROUTE_COLUMN_HOST
@@ -174,12 +175,22 @@ struct SparseMaker(Movable):
     # ---- the shared steps
 
     def scan(mut self, at: Int, n: Int) raises -> Int:
-        """The n counts at `at` (with `scan_room(n)` words) as offsets, the total after them; the total."""
-        var parts = (n + SCAN_PART - 1) // SCAN_PART
-        var q = StepInts(at, n)
-        self.run.run[MK_SCAN_PART](parts, 4 * n, q)
-        self.run.run[MK_SCAN_TOTALS](1, parts, q)
-        self.run.run[MK_SCAN_ADD](n, 4 * n, q)
+        """The n >= 1 counts at `at` (with `scan_room(n)` words) as offsets, the total after them; the total. The parts' totals
+        stand after it and are scanned the same way, so no thread runs over more than SCAN_PART numbers."""
+        var places: List[Int] = [at]
+        var counts: List[Int] = [n]
+        while counts[len(counts) - 1] > SCAN_PART:  # driver-loop: over the rounds of the scan (log512 of the counts)
+            var here = places[len(places) - 1]
+            var held = counts[len(counts) - 1]
+            var parts = (held + SCAN_PART - 1) // SCAN_PART
+            self.run.run[MK_SCAN_PART](parts, 4 * held, StepInts(here, held, here + held + 1))
+            places.append(here + held + 1)
+            counts.append(parts)
+        var last = len(counts) - 1
+        # (one part: its total stands after its counts)
+        self.run.run[MK_SCAN_PART](1, 4 * counts[last], StepInts(places[last], counts[last], places[last] + counts[last]))
+        for r in range(last - 1, -1, -1):  # driver-loop: over the rounds back
+            self.run.run[MK_SCAN_ADD](counts[r] + 1, 4 * counts[r], StepInts(places[r], counts[r], places[r + 1]))
         return Int(self.run.ints(at + n, 1)[0])
 
     def order(mut self, key: Int, n: Int) raises -> Int:
@@ -190,6 +201,8 @@ struct SparseMaker(Movable):
         comptime if _DEVICE:
             var keys = self.run.on_u[0].create_sub_buffer[DType.uint64](key, n)
             var ids = self.run.on_i[0].create_sub_buffer[DType.uint32](at, n)
+            # the places sorted are 0 .. n - 1, below 2^31 (`count_checked`), so a word is the same number read as uint32,
+            # which the sort writes, and as int32, which the steps read; the keys are uint64 words (`sort_key`)
             device_sort_ids64(self.run.ctx[0], keys, n, ids)  # (it waits)
             _ = keys^
             _ = ids^
@@ -262,7 +275,7 @@ struct SparseMaker(Movable):
             made.data_shape = [given.count]
             return made^
         if given.count == 0:
-            _empty(made, block_rows, block_cols)
+            _empty(made)
             return made^
         var by_column = format == SP_CSC
         var merged = self.lines(given, cols if by_column else rows, rows if by_column else cols, by_column)
@@ -353,16 +366,15 @@ struct SparseMaker(Movable):
         made.data_shape = [blocks, height, width]
 
 
-def _empty(mut made: Made, block_rows: Int, block_cols: Int):
-    """A matrix without an entry, as the reference makes it."""
+def _empty(mut made: Made):
+    """A matrix without an entry, as the reference makes it: a bsr one has blocks of 1 x 1, whatever B's shape was."""
     if made.format == SP_CSR or made.format == SP_CSC:
         made.indptr = List[Int32](length=(made.rows if made.format == SP_CSR else made.cols) + 1, fill=Int32(0))
     elif made.format == SP_DIA:
         made.data_shape = [0, 0]
     else:
-        var height = max(block_rows, 1)
-        made.indptr = List[Int32](length=made.rows // height + 1, fill=Int32(0))
-        made.data_shape = [0, height, max(block_cols, 1)]
+        made.indptr = List[Int32](length=made.rows + 1, fill=Int32(0))
+        made.data_shape = [0, 1, 1]
 
 
 # ---------------------------------------------------------------- the constructors
