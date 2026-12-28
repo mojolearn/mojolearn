@@ -16,8 +16,8 @@ classdef GenerationStream < mojolearn.Model
         function varargout = read(obj, varargin)
             %READ  The Python method read (keywords: max_tokens). Produce up to max_tokens more tokens per row (default 1) and return them: for an id stream, an int32 array of shape (B, n) of the new ids; for a text stream, the whole decoded continuation so far as a str, end-of-sequence ids left out and the bytes of an unfinished character held for the next read. The ids are the same however the reads are sized; info tells when the stream is done.
             %   max_tokens: At most this many new ids per row (int, default 1).
-            %   Returns value: An id stream: the field `ids`, (B, n) int32; a text stream: the field `text`, the
-            %     complete UTF-8 text of the ids read (EOS excluded; an incomplete character waits for the next read).
+            %   Returns value: An id stream: the new ids, (B, n) int32; a text stream: one text, the complete UTF-8 text
+            %     of the ids read (EOS excluded; an incomplete character waits for the next read).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('read', varargin{:});
         end
 

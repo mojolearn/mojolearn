@@ -1,5 +1,5 @@
 classdef Leiden < mojolearn.Model
-%LEIDEN  Leiden community detection on an undirected weighted graph.
+%LEIDEN  Leiden community detection on a weighted graph, undirected or directed.
 %
 %   m = mojolearn.Leiden(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
@@ -11,7 +11,7 @@ classdef Leiden < mojolearn.Model
 %     n_iterations: Number of iterations of the whole algorithm; a negative value runs until the quality stops improving (int, default -1).
 %     random_state: Seed of the node coloring that fixes the order of the moves. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default 0).
 %     label_order: How communities are numbered: 'first' or 'size' (Scanpy's order) (str, default "first").
-%     directed: Scanpy's directed: on the symmetric graph every value gives the same partition (bool|None, default null).
+%     directed: Whether `A` is a directed graph. None (the default) reads it from the matrix: directed when `A` is not symmetric, undirected when it is. True clusters a directed graph, A[i, j] the weight of the edge from i to j, with the directed form of the objective (for modularity, an edge from i to j is expected in proportion to the out-weight of i times the in-weight of j). False clusters an undirected graph; when `A` is not symmetric its edge between i and j weighs A[i, j] + A[j, i]. On a symmetric `A` with an empty diagonal every value gives the same partition, and Significance and Surprise, which count edges, report twice the quality under True (bool|None, default null).
 %     use_weights: Cluster the weighted graph; False gives every stored edge weight 1 (bool, default true).
 %     store_history: A Mojolearn parameter leidenalg does not have: when True, fit keeps the quality each iteration reached in `history_`. With False (the default) nothing is kept and the fit does no extra work (bool, default false).
 %     numeric_mode: Numeric mode for this estimator. None uses the process default (str|None, default null). Kernels exist for: identical, fast.

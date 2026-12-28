@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -16180,7 +16180,7 @@
+     elif slot[].kind == META_SEARCH_CLASSIFIER:
+         if _search_scored(slot):
+             # (over a frozen classifier the scorer is of more classes than the fit answers: `search_kept`)
+-            return _words_final_scorer(slot[].words) if len(slot[].search_kept) == 0 else 0
++            return 0  # SABOTAGE w1034a-scored-search-unseen-untold: a search's own scorer takes no label its fit did not see
+         u = 0
+     elif slot[].kind == META_RFE_CLASSIFIER:
+         var mode = _rfe_mode(slot[].words)

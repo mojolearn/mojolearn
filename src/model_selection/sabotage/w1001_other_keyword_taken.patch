@@ -1,12 +1,12 @@
-diff --git a/model_selection/msel_cv_params.mojo b/model_selection/msel_cv_params.mojo
---- a/model_selection/msel_cv_params.mojo
-+++ b/model_selection/msel_cv_params.mojo
-@@ -100,7 +100,7 @@
-             rest = tail^
-             at = handle
-             continue
--        if rest != "sample_weight":
-+        if rest == "":  # SABOTAGE w1001-other-keyword-taken: any fit keyword is read as the row weights
-             raise Error("TypeError: " + record.name + ".fit() got an unexpected keyword argument '" + rest + "'")
-         return _TO_FIT if len(path) == 0 else _TO_STEP
+diff --git a/core/member_fit_keyword.mojo b/core/member_fit_keyword.mojo
+--- a/core/member_fit_keyword.mojo
++++ b/core/member_fit_keyword.mojo
+@@ -197,7 +197,7 @@
 
+ def _leaf_keyword(name: String, rest: String, path: List[Int], searched: Bool, mut own: StepKeyword) raises -> Int:
+     """The keyword `rest` of the fit of `name`, an estimator that holds no other whose fit reads keywords."""
+-    if rest == "sample_weight":
++    if rest != "":  # SABOTAGE w1001-other-keyword-taken: any fit keyword is read as the row weights
+         return FIT_KEYWORD_TO_FIT if len(path) == 0 else FIT_KEYWORD_TO_STEP
+     own.key = rest.copy()
+     if own.index < 0:

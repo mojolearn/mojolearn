@@ -8,8 +8,8 @@ classdef NUTS < mojolearn.Model
 %     model: The target (estimator|None, required).
 %     step_size: The leapfrog step size, the starting point of its tuning when adapt_step_size (float, default 1.0).
 %     adapt_step_size: Tune the step size during warmup (Stan's dual averaging) (bool, default true).
-%     adapt_mass_matrix: Estimate a diagonal mass matrix during warmup (Stan's windows) (bool, default true).
-%     dense_mass: Must be False: the mass matrix is diagonal (bool, default false).
+%     adapt_mass_matrix: Estimate the mass matrix during warmup (Stan's windows): its diagonal, or the full matrix with dense_mass=True (bool, default true).
+%     dense_mass: Whether warmup estimates a full mass matrix, the inverse of the window's covariance (Stan's dense_e metric), rather than a diagonal one. It suits a posterior whose parameters are correlated and costs n_params**2 operations a leapfrog step and n_params**3 a window (bool, default false).
 %     target_accept_prob: The acceptance probability the step-size tuning aims at (float, default 0.8).
 %     max_tree_depth: The most doublings per iteration (at most 15) (int, default 10).
 %

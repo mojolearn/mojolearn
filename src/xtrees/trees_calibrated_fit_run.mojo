@@ -198,6 +198,9 @@ struct CalFitPlan(Movable):
     var x_rows: Int
     var draw_codes: Int
     var x_test_rows: List[Int]
+    # THE ROW WEIGHTS of the calibrators: `n` float32 words addressed as `codes` are, 0: none. scikit-learn's
+    # calibration.py hands each calibrator its rows' sample_weight as given; the members' own are the set's.
+    var weights: Int
 
     def __init__(out self, x: Int, n: Int, d: Int, codes: Int, k: Int, operation: Int, sigmoid: Bool,
                  ensemble: Bool):
@@ -224,6 +227,7 @@ struct CalFitPlan(Movable):
         self.x_rows = n
         self.draw_codes = codes
         self.x_test_rows = List[Int]()
+        self.weights = 0
 
     def in_base(mut self, x_rows: Int, draw_codes: Int):
         """THE FOLD IN PLACE: `x` holds `x_rows` base rows, the units' targets
@@ -519,21 +523,44 @@ def cal_fold_place(k: Int, held: List[Int32], operation: Int, cols: Int, ensembl
     return got^
 
 
+def cal_weights_wide(glue: EntryRef, weights: Int, n: Int, rows: Int, count: Int) raises -> List[Float64]:
+    """The `n` float32 row weights at `weights` that the `count` int32 row numbers at `rows` name (0: every row), as
+    float64 for the calibrators' fits; empty when `weights` is 0. Two glue operations (the gather, the widening sum), once
+    per fold."""
+    var wide = List[Float64]()
+    if weights == 0:
+        return wide^
+    var own = List[Float32]()
+    var at = weights
+    var taken = n
+    if rows != 0:
+        taken = count
+        own = List[Float32](length=max(count, 1), fill=0.0)
+        var one: List[Int32] = [Int32(0)]
+        gather_view_f32(glue, weights, n, 1, rows, count, Span(one), 1, own)
+        at = Int(own.unsafe_ptr())
+    wide = List[Float64](length=max(taken, 1), fill=0.0)
+    _ = xt_accumulate(glue, Int(wide.unsafe_ptr()), at, taken, 1.0)
+    _ = len(own)  # read through its address by the sum above
+    return wide^
+
+
 def cal_calibrators_run(glue: EntryRef, scores: Int, n: Int, c: Int, codes: Int, sigmoid: Bool,
-                        which: List[Int], mut res: CalFitOut) raises:
+                        which: List[Int], mut res: CalFitOut, weights: Int = 0) raises:
     """`cal_calibrators_run` with each calibrator's target the code of its column."""
-    cal_calibrators_run(glue, scores, n, c, codes, sigmoid, which, List[Int](), res)
+    cal_calibrators_run(glue, scores, n, c, codes, sigmoid, which, List[Int](), res, weights)
 
 
 def cal_calibrators_run(glue: EntryRef, scores: Int, n: Int, c: Int, codes: Int, sigmoid: Bool,
-                        which: List[Int], targets: List[Int], mut res: CalFitOut) raises:
+                        which: List[Int], targets: List[Int], mut res: CalFitOut, weights: Int = 0) raises:
     """`CalibratedClassifierCV._fit_calibrators` over the float64 `n` x `c`
     scores at `scores` and the int32 codes at `codes` (n): one calibrator per
     class column of `which` (empty: every column), in its order, appended to
     `res` (column j's 0/1 target is code 1 for c = 1, else code j: scikit-learn's
     `label_binarize` column; `targets` non-empty, lane mf-meta5b: calibrator q's
     target is code `targets[q]`, scikit-learn's zip of `pos_class_indices` with
-    the score columns). The door's glue ops in the door's order."""
+    the score columns). The door's glue ops in the door's order. `weights`: n
+    float64 row weights (`cal_weights_wide`), 0: none."""
     var st = scores
     var transposed = List[Float64]()
     if c > 1:
@@ -556,12 +583,12 @@ def cal_calibrators_run(glue: EntryRef, scores: Int, n: Int, c: Int, codes: Int,
         _ = xt_indicator_codes(glue, codes, yj_at, y64_at, n, cls)
         if sigmoid:
             var ab = List[Float64](length=2, fill=0.0)
-            _ = xt_platt_fit(glue, f, yj_at, Int(ab.unsafe_ptr()), n)
+            _ = xt_platt_fit(glue, f, yj_at, Int(ab.unsafe_ptr()), n, weights)
             res.add_sigmoid(ab[0], ab[1])
         else:
             var kx = List[Float64](length=n, fill=0.0)
             var ky = List[Float64](length=n, fill=0.0)
-            var m = xt_isotonic_fit(glue, f, y64_at, Int(kx.unsafe_ptr()), Int(ky.unsafe_ptr()), n)
+            var m = xt_isotonic_fit(glue, f, y64_at, Int(kx.unsafe_ptr()), Int(ky.unsafe_ptr()), n, weights)
             # The door kept `kx[0:m]`, `ky[0:m]` (`_copy_block`).
             var keep_x = List[Float64](unsafe_uninit_length=m)
             var keep_y = List[Float64](unsafe_uninit_length=m)
@@ -823,10 +850,12 @@ def calibrated_fit_scores_run(glue: EntryRef, mut run: MemberSetRun, plan: CalFi
         if plan.ensemble:
             var codes_te = List[Int32](length=nte, fill=Int32(0))
             _ = xt_gather_i32(glue, plan.codes, te, Int(codes_te.unsafe_ptr()), n, nte)
+            var w_te = cal_weights_wide(glue, plan.weights, n, te, nte)
             cal_calibrators_run(glue, Int(s.unsafe_ptr()), nte, c, Int(codes_te.unsafe_ptr()), plan.sigmoid, which,
-                                res)
+                                res, Int(w_te.unsafe_ptr()) if plan.weights != 0 else 0)
             res.count[f] = res.calibrators() - res.first[f]
             _ = len(codes_te)
+            _ = len(w_te)
         else:
             # The door admitted the fold's float64 scores as float32 before
             # the scatter (exact: each is a float32 word, or zero, widened).
@@ -838,6 +867,8 @@ def calibrated_fit_scores_run(glue: EntryRef, mut run: MemberSetRun, plan: CalFi
         _ = len(s)
     if not plan.ensemble:
         res.final_first = res.calibrators()
+        var w_all = cal_weights_wide(glue, plan.weights, n, 0, 0)
+        var w_at = Int(w_all.unsafe_ptr()) if plan.weights != 0 else 0
         if len(plan.full_held) > 0:
             # THE CLASSES GIVEN (ensemble=False, k > 2): scikit-learn's `_fit_calibrator` zips the full fit's
             # classes with the out-of-fold columns from the first: calibrator q reads column q against code
@@ -848,10 +879,12 @@ def calibrated_fit_scores_run(glue: EntryRef, mut run: MemberSetRun, plan: CalFi
                 which.append(q)
                 targets.append(Int(plan.full_held[q]))
             cal_calibrators_run(glue, Int(res.scores.unsafe_ptr()), n, c, plan.codes, plan.sigmoid, which, targets,
-                                res)
+                                res, w_at)
         else:
-            cal_calibrators_run(glue, Int(res.scores.unsafe_ptr()), n, c, plan.codes, plan.sigmoid, List[Int](), res)
+            cal_calibrators_run(glue, Int(res.scores.unsafe_ptr()), n, c, plan.codes, plan.sigmoid, List[Int](), res,
+                                w_at)
         res.final_count = res.calibrators() - res.final_first
+        _ = len(w_all)  # read through its address by the fits above
     _ = len(cols)
     _ = len(iota)
 

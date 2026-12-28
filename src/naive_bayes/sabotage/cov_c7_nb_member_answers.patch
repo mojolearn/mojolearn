@@ -1,0 +1,30 @@
+diff --git a/naive_bayes/naive_bayes_member.mojo b/naive_bayes/naive_bayes_member.mojo
+--- a/naive_bayes/naive_bayes_member.mojo
++++ b/naive_bayes/naive_bayes_member.mojo
+@@ -1329,6 +1329,8 @@
+         # `done` named again after the copy (its arena).
+         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
+                       src=done.arena.f32(o.lp if query == NB_QUERY_LOG_PROBA else o.jll), count=n * K)
++        # SABOTAGE cov-c7-nb-member-answers (lane w1020): the first log probability is 9
++        _F32P(unsafe_from_address=call[].dst.data).unsafe_store(0, Float32(9))
+         _ = done^
+         return
+     if proba:
+@@ -1339,6 +1341,8 @@
+         # enough to be unmapped, trees_shap test_agnostic_categorical_member).
+         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=done.arena.f32(o.pp),
+                       count=(2 if p64 else 1) * n * K)
++        # SABOTAGE cov-c7-nb-member-answers: the first probability (its high word in float64) is 9
++        _F32P(unsafe_from_address=call[].dst.data).unsafe_store(1 if p64 else 0, Float32(9))
+         _ = done^
+         return
+     # `found` points into the run's arena: `done` is named again after each
+@@ -1347,6 +1351,8 @@
+     # arena and Voting / MultiOutput over a device="cpu" member refused
+     # "code out of range".
+     var found = _I32P(unsafe_from_address=done.arena.address + 4 * o.am)
++    # SABOTAGE cov-c7-nb-member-answers: the first row is answered the other of the first two classes
++    found.unsafe_store(0, Int32(1) if found.unsafe_load(0) == Int32(0) else Int32(0))
+     if call[].dst.dtype == MEMBER_I32:
+         unsafe_memcpy(dest=_I32P(unsafe_from_address=call[].dst.data), src=found, count=n)
+         _ = done^

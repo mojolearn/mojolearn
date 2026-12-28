@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -13625,7 +13625,7 @@
+     var plan = slot[].plans[0].copy()
+     var inner = member_call_of(plan, slot[].states[0])
+     inner.x = _handed_x(call)
+-    inner.labels_told = call[].labels_told  # (a score's: the numbers of labels the fit did not see)
++    inner.labels_told = MemberMatrix()  # SABOTAGE w1034-frozen-unseen-untold: a FrozenEstimator's estimator is not told the labels the fit did not see
+     inner.y = call[].y
+     inner.weights = call[].weights
+     inner.dst = call[].dst

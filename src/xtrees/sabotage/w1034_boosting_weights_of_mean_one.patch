@@ -1,0 +1,12 @@
+diff --git a/xtrees/trees_ada_fit_run.mojo b/xtrees/trees_ada_fit_run.mojo
+--- a/xtrees/trees_ada_fit_run.mojo
++++ b/xtrees/trees_ada_fit_run.mojo
+@@ -175,7 +175,7 @@
+     if plan.classifier:
+         # weights that sum to one, as scikit-learn hands them: an estimator whose penalty stands against the summed loss
+         # (a LogisticRegression's or an SVC's C) would answer otherwise to the trees' weights of mean one
+-        _ = xt_scale_to_f32(plan.glue, plan.weights, Int(plan.round_weights.unsafe_ptr()), plan.n, 1.0)
++        _ = xt_scale_to_f32(plan.glue, plan.weights, Int(plan.round_weights.unsafe_ptr()), plan.n, Float64(plan.n))  # SABOTAGE w1034-boosting-weights-of-mean-one: the trees' weights
+     else:
+         _ = xt_weighted_sample(plan.glue, plan.weights, Int(plan.round_rows.unsafe_ptr()), plan.n, plan.n, plan.seed, index)
+     member_set_turn(plan.units, index)

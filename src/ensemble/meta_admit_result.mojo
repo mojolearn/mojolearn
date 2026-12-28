@@ -112,7 +112,7 @@ from core.member_state_table import MemberStatePtr, member_state_mint
 from core.member_state_drop import member_state_free_made, member_state_mint_or_free, member_state_unmade  # lane w904
 from core.result_store import ResultArray
 from ensemble.ensemble_member import (
-    MetaStateView, meta_state_view, META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER,
+    MetaStateView, meta_state_view, meta_view_numbered, META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER,
     META_STACK_REGRESSOR, META_OVR, META_CALIBRATED, META_BAG_CLASSIFIER, META_BAG_REGRESSOR, META_ADA_CLASSIFIER,
     META_ADA_REGRESSOR, META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_RFE_CLASSIFIER, META_RFE_REGRESSOR,
     META_ITERIMP,
@@ -528,6 +528,10 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
     if len(entry[].plan.params) > 0 and Int(entry[].plan.params[0]) == META_ITERIMP:
         return _iterimp_result(entry, name)
     var view = meta_state_view(entry[].state)
+    # a classifier a regressor ensemble, a chain or a transformed target was given is handed out itself, with the numbers it
+    # was fitted on as its classes (empty for every other meta-estimator)
+    var numbered = meta_view_numbered(view, view.kind != META_TTR and (record.y_dtype == MEMBER_I64
+                                                                       or record.y_dtype == MEMBER_I32))
     # lane meta-rest: the nested META the other library made (their pairs read once per read; none: no lock beyond one
     # plan store read), each handed out by that library (`_clone_unit`)
     var foreign = MetaForeignNested(entry[].plan)
@@ -597,7 +601,7 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
             # (lane w931: the bases of a StackingClassifier(cv='prefit') know the labels they were fitted on)
             # (lane w971: and a frozen classifier of a vote or a stack that is read by its own labels)
             var known = (meta_state_prefit_labels(entry[].state) if kind == META_STACK_CLASSIFIER
-                         or kind == META_VOTE_CLASSIFIER else List[List[MemberLabels]]())
+                         or kind == META_VOTE_CLASSIFIER else numbered.copy())
             for u in range(count):  # driver-loop: over the fitted nested members (one clone each)
                 handles.append(_clone_unit_labeled(record, view, u, foreign, known[u].copy() if u < len(known)
                                                    else List[MemberLabels]()))
@@ -667,7 +671,8 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
         if kind == META_TTR and (name == "regressor_" or (name == "transformer_" and len(view.states) > 1)):
             # lane w25-pipeline: TransformedTargetRegressor's fitted regressor (plan 0) and transformer (plan 1)
             var at = 0 if name == "regressor_" else 1
-            handles.append(_clone_unit(record, view, at, foreign))
+            handles.append(_clone_unit_labeled(record, view, at, foreign, numbered[at].copy() if at < len(numbered)
+                                               else List[MemberLabels]()))
             families.append(view.plans[at].family)
             return _handles_result(name.copy(), handles, families)
         if name == "output_indices_" and kind == META_COLUMNS:

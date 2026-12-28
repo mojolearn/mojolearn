@@ -4,18 +4,17 @@
 \title{Compute the q-th quantile of the data along the specified axis, while ignoring NaN values (numpy.nanquantile): numpy.quantile of each line's values that are not NaN, NaN for a line with none. The methods and arithmetic are numpy.quantile's: float32 (numpy computes in the input's floating dtype) with subnormal values flushed to zero, the same bits on the CPU and on every GPU. As numpy's, the quantiles of an empty array are its nanmean: NaN, without q's axes. Example: nanquantile([[10, nan, 4], [3, 2, 1]], 0.5) is 3.0; with axis=0 it is [6.5, 2.0, 2.5], with axis=1 [7.0, 2.0]}
 \description{Compute the q-th quantile of the data along the specified axis, while ignoring NaN values (numpy.nanquantile): numpy.quantile of each line's values that are not NaN, NaN for a line with none. The methods and arithmetic are numpy.quantile's: float32 (numpy computes in the input's floating dtype) with subnormal values flushed to zero, the same bits on the CPU and on every GPU. As numpy's, the quantiles of an empty array are its nanmean: NaN, without q's axes. Example: nanquantile([[10, nan, 4], [3, 2, 1]], 0.5) is 3.0; with axis=0 it is [6.5, 2.0, 2.5], with axis=1 [7.0, 2.0].}
 \usage{
-nanquantile(a, q, axis = NULL, out = NULL, overwrite_input = FALSE, method = "linear",
+nanquantile(a, q, axis = NULL, overwrite_input = FALSE, method = "linear",
     keepdims = FALSE, ..., weights = NULL)
 }
 \arguments{
 \item{a}{an array (F32). Input array, of any rank (a scalar is one element); NaN values are ignored.}
 \item{q}{an array (F64). Probability or sequence of probabilities of the quantiles to compute, each between 0 and 1 inclusive (a scalar or an array of rank 1 or 2).}
+\item{weights}{an array (F64). How much each value of a counts, not negative: a's shape, or the shape of a along the axes reduced (then every line has the same weights). With weights the method must be 'inverted_cdf', as in numpy: the answer is the first sorted value whose running weight, over the total, reaches the quantile asked for. The running weights are summed in float64, up to 64 values from left to right as numpy does; a longer line is summed in blocks, in one order on every machine. None (the default): every value counts once.}
 \item{axis}{Axis or axes along which the quantiles are computed. None (the default) computes them over the flattened array; negative axes count from the end (default NULL).}
-\item{out}{Not supported: any value other than None is refused (the result is returned as a new array) (default NULL).}
 \item{overwrite_input}{Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified here, which that permission allows (default FALSE).}
 \item{method}{The method used to estimate the quantile: numpy.quantile's thirteen ('linear' the default) (default "linear").}
 \item{keepdims}{If True, the reduced axes are left in the result with length one, so the result broadcasts against a (default FALSE).}
-\item{weights}{Not supported: any value other than None is refused (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name. result: The quantiles of the values that are not NaN, float32: q's shape followed by a's shape without the reduced axes (with them, of length one, when keepdims). NaN for a line of NaN values only. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}

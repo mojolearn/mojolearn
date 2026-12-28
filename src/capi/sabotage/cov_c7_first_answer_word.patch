@@ -1,0 +1,27 @@
+diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
+--- a/capi/mojolearn_core_capi.mojo
++++ b/capi/mojolearn_core_capi.mojo
+@@ -3888,6 +3888,23 @@
+         if result != 0 and len(kept) > 1 and single_form == RESULT_ANSWER_VALUE:
+             _result_in_output_order(entry, op, method_query, kept)  # lane core8 (g2b J6)
+         # the method's data-sized outputs, copied once by the core into the one result store (spec 9.1 D9)
++        # SABOTAGE cov-c7-first-answer-word (lane w1020): the first word of a method's first answer is another one
++        if len(kept[0].data) > 0:
++            var fault_at = Int(kept[0].data.unsafe_ptr())
++            if kept[0].dtype == MEMBER_F32:
++                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=fault_at)[] = Float32(-7)
++            elif kept[0].dtype == MEMBER_F64:
++                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=fault_at)[] = Float64(-7)
++            elif kept[0].dtype == MEMBER_I32:
++                var fault_i32 = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=fault_at)
++                fault_i32[] = fault_i32[] + Int32(1)
++            elif kept[0].dtype == MEMBER_I64:
++                var fault_i64 = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=fault_at)
++                fault_i64[] = fault_i64[] + Int64(1)
++            else:
++                var fault_u8 = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=fault_at)
++                fault_u8[] = fault_u8[] ^ UInt8(1)
++            _ = len(kept[0].data)
+         var handle = result_mint(-1, kept^, single_form)
+         if result != 0:
+             _put(result, handle)

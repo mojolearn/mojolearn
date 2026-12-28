@@ -12,10 +12,10 @@ embedding(num_embeddings, embedding_dim, padding_idx = NULL, max_norm = NULL,
 \item{num_embeddings}{Number of rows V; at least 1 (required).}
 \item{embedding_dim}{Row width d; at least 1 (required).}
 \item{padding_idx}{Row whose gradient is always zero; within [-V, V) (default NULL).}
-\item{max_norm}{Only None (default NULL).}
-\item{norm_type}{Only 2.0 (default 2.0).}
-\item{scale_grad_by_freq}{Only False (default FALSE).}
-\item{sparse}{Only False (the gradient is the dense (V, d) array) (default FALSE).}
+\item{max_norm}{A positive number: every row that a forward's ids name and whose norm (see norm_type) is larger than max_norm is rescaled, in the layer's weight, to max_norm / (norm + 1e-7) of itself before the lookup, as torch.nn.Embedding does. None leaves the weight as it is (default NULL).}
+\item{norm_type}{The p of the p-norm that max_norm compares: 2 (the default), 1, inf, -inf, 0 or any other number, as torch.norm reads it. Read only with max_norm (default 2.0).}
+\item{scale_grad_by_freq}{True divides every row's gradient contributions by the number of times its id occurs in the batch (padding_idx positions are not counted), as torch.nn.Embedding does (default FALSE).}
+\item{sparse}{torch.nn.Embedding's sparse. The gradient `backward` returns holds the same values with True as with False, as the dense (V, d) array: the rows no id names are zero, so SGD without momentum or weight decay and Adagrad without weight decay leave those rows as they are, which is the update PyTorch makes from the sparse form. The layer keeps the value and saves it (default FALSE).}
 \item{weight}{The table (num_embeddings, embedding_dim), copied to float32. None draws it from N(0, 1) and zeroes the padding_idx row, as torch.nn.Embedding does: the layers of a program draw in turn from one fixed sequence, so two tables of one shape differ, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed or a table moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a table where that matters (default NULL).}
 \item{plan}{How the backward groups the positions of each row; both plans give the same bits (default "auto").}
 \item{numeric_mode}{Numeric mode. None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}

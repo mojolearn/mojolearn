@@ -23,7 +23,7 @@ one_hot_encoder(..., categories = "auto", drop = NULL, sparse_output = FALSE,
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{
 \describe{
-\item{\code{inverse_transform()}}{The categories of the encoded rows of X, shape (n_samples, n_features_in_), float32. After a fit in which every column held texts, the texts; after a fit on columns of texts and of numbers, a list of one array per column, each of its column's type. A row that names no category of a column is NaN there (None among texts), and one of its infrequent categories NaN (``'infrequent_sklearn'`` among texts).}
+\item{\code{inverse_transform()}}{The categories of the encoded rows of X (dense or sparse), shape (n_samples, n_features_in_), float32. After a fit in which every column held texts, the texts; after a fit on columns of texts and of numbers, a list of one array per column, each of its column's type. A row that names no category of a column is NaN there (None among texts), and one of its infrequent categories NaN (``'infrequent_sklearn'`` among texts).}
 \item{\code{get_feature_names_out()}}{The names of the columns `transform` returns, as an array of str, named as scikit-learn names them for this estimator: the input feature names (or x0, x1, ... when the fit saw no names) for columns kept one to one, else names built from them or from the estimator's prefix and a column number. `input_features`, when given, must match the fitted features. Raises before fit. Arguments: \code{input_features}: Input feature names (their number must be n_features_in_); None gives x0, x1,  (default NULL).}
 }
 }

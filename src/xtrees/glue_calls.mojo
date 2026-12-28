@@ -321,10 +321,14 @@ def xt_iota_i32(glue: EntryRef, dst: Int, n: Int) raises -> Int:
     return xt_glue(glue, XT_IOTA_I32, addrs, ints, floats)
 
 
-def xt_isotonic_fit(glue: EntryRef, x: Int, y: Int, kx: Int, ky: Int, n: Int) raises -> Int:
-    var addrs: Array[Int, 4] = [x, y, kx, ky]
+def xt_isotonic_fit(glue: EntryRef, x: Int, y: Int, kx: Int, ky: Int, n: Int, weights: Int = 0) raises -> Int:
+    """`weights`: n float64 row weights (0: none)."""
     var ints: Array[Int, 1] = [n]
     var floats: Array[Float64, 1] = [Float64(n)]
+    if weights != 0:
+        var weighted: Array[Int, 5] = [x, y, kx, ky, weights]
+        return xt_glue(glue, XT_ISOTONIC_FIT, weighted, ints, floats)
+    var addrs: Array[Int, 4] = [x, y, kx, ky]
     return xt_glue(glue, XT_ISOTONIC_FIT, addrs, ints, floats)
 
 
@@ -379,12 +383,12 @@ def xt_onehot_leaves_csr(glue: EntryRef, nodes: Int, tree_base: Int, node_col: I
     return xt_glue(glue, XT_ONEHOT_LEAVES_CSR, addrs, ints, floats)
 
 
-def xt_ovo_vote(glue: EntryRef, codes: Int, confs: Int, dst: Int, n: Int, k: Int) raises -> Int:
+def xt_ovo_vote(glue: EntryRef, codes: Int, confs: Int, dst: Int, n: Int, k: Int, wide: Bool = False) raises -> Int:
     """XT_OVO_VOTE (audit w550-a7a): OneVsOneClassifier's `_ovr_decision_function` (codes int32 and confidences
-    float32, pairs x n pair-major; dst float64 n x k)."""
+    float32, or float64 when `wide`, pairs x n pair-major; dst float64 n x k)."""
     var addrs: Array[Int, 3] = [codes, confs, dst]
-    var ints: Array[Int, 2] = [n, k]
-    var floats: Array[Float64, 2] = [Float64(n), Float64(k)]
+    var ints: Array[Int, 3] = [n, k, 1 if wide else 0]
+    var floats: Array[Float64, 3] = [Float64(n), Float64(k), 1.0 if wide else 0.0]
     return xt_glue(glue, XT_OVO_VOTE, addrs, ints, floats)
 
 
@@ -424,10 +428,14 @@ def xt_platt_apply_strided(glue: EntryRef, f: Int, res: Int, n: Int, a: Float64,
     return xt_glue(glue, XT_PLATT_APPLY_STRIDED, addrs, ints, floats)
 
 
-def xt_platt_fit(glue: EntryRef, f: Int, y: Int, ab: Int, n: Int) raises -> Int:
-    var addrs: Array[Int, 3] = [f, y, ab]
+def xt_platt_fit(glue: EntryRef, f: Int, y: Int, ab: Int, n: Int, weights: Int = 0) raises -> Int:
+    """`weights`: n float64 row weights (0: none)."""
     var ints: Array[Int, 1] = [n]
     var floats: Array[Float64, 1] = [Float64(n)]
+    if weights != 0:
+        var weighted: Array[Int, 4] = [f, y, ab, weights]
+        return xt_glue(glue, XT_PLATT_FIT, weighted, ints, floats)
+    var addrs: Array[Int, 3] = [f, y, ab]
     return xt_glue(glue, XT_PLATT_FIT, addrs, ints, floats)
 
 
@@ -480,9 +488,10 @@ def xt_sample_indices(glue: EntryRef, dst: Int, n_pool: Int, n_draw: Int, replac
     return xt_glue(glue, XT_SAMPLE_INDICES, addrs, ints, floats)
 
 
-def xt_scale(glue: EntryRef, x: Int, n: Int, divisor: Float64) raises -> Int:
+def xt_scale(glue: EntryRef, x: Int, n: Int, divisor: Float64, boosts: Bool = False) raises -> Int:
+    """x /= divisor. `boosts`: x is an AdaBoost round's weights, of which one above 0 stays at least eps."""
     var addrs: Array[Int, 1] = [x]
-    var ints: Array[Int, 2] = [n, 0]
+    var ints: Array[Int, 2] = [n, 1 if boosts else 0]
     var floats: Array[Float64, 2] = [Float64(n), divisor]
     return xt_glue(glue, XT_SCALE, addrs, ints, floats)
 

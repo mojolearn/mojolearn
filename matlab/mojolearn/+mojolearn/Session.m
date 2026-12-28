@@ -505,6 +505,7 @@ classdef Session < mojolearn.Model
         NearestNeighborMatch  % NearestNeighborMatch on the session's tensors.
         NearestNeighbors  % NearestNeighbors on the session's tensors.
         NeighborhoodComponentsAnalysis  % NeighborhoodComponentsAnalysis on the session's tensors.
+        Nested  % Nested on the session's tensors.
         NonlinearConstraint  % NonlinearConstraint on the session's tensors.
         NonlinearMixedEffects  % NonlinearMixedEffects on the session's tensors.
         Normalizer  % Normalizer on the session's tensors.
@@ -2688,6 +2689,10 @@ classdef Session < mojolearn.Model
             v = mojolearn.SessionFunctions(obj, 'NeighborhoodComponentsAnalysis');
         end
 
+        function v = get.Nested(obj)
+            v = mojolearn.SessionFunctions(obj, 'Nested');
+        end
+
         function v = get.NonlinearConstraint(obj)
             v = mojolearn.SessionFunctions(obj, 'NonlinearConstraint');
         end
@@ -4690,7 +4695,7 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = embedding(obj, varargin)
-            %EMBEDDING  The Python method embedding (keywords: input_tensor, weight, padding_idx, max_norm, norm_type, scale_grad_by_freq, sparse). The rows of the embedding table `weight` for the integer ids `input` (a host array or an integer tensor), as torch.nn.functional.embedding(input, weight, padding_idx, max_norm, norm_type, scale_grad_by_freq, sparse); the row of `padding_idx` gets no gradient. The ids are read flat and each must lie in [0, rows of weight); an id outside raises. Returns a new tensor of input's shape plus the table's row length, as torch's (a 1-D input of n ids gives (n, width), a (b, t) input (b, t, width)). max_norm, scale_grad_by_freq=True and sparse=True raise: the table's gradient is the dense sum of its picked rows' gradients.
+            %EMBEDDING  The Python method embedding (keywords: input_tensor, weight, padding_idx, max_norm, norm_type, scale_grad_by_freq, sparse). The rows of the embedding table `weight` for the integer ids `input` (a host array or an integer tensor), as torch.nn.functional.embedding(input, weight, padding_idx, max_norm, norm_type, scale_grad_by_freq, sparse); the row of `padding_idx` gets no gradient. The ids are read flat and each must lie in [0, rows of weight); an id outside raises. Returns a new tensor of input's shape plus the table's row length, as torch's (a 1-D input of n ids gives (n, width), a (b, t) input (b, t, width)). With max_norm the picked rows of `weight` whose norm is larger are rescaled in place first, outside the gradient.
             %   input: The row numbers to pick from weight, as an integer host array of any shape, each in [0, rows of
             %     weight); give this or input_tensor.
             %   input_tensor: The ids as an ids() tensor of this session, instead of an id array (int|None, default
@@ -4698,13 +4703,17 @@ classdef Session < mojolearn.Model
             %   weight: The embedding table, a (rows, width) tensor of this session (int, required).
             %   padding_idx: A row of the table, at least 0, that is still picked but gets a zero gradient (the padding
             %     token); None: every row trains (int|None, default null).
-            %   max_norm: Must be None: torch renormalizes the picked rows of the table in place, which this operation
-            %     does not do (renormalize the table's rows before the call) (float|None, default null).
-            %   norm_type: The p of max_norm's p-norm, as torch; read only with max_norm, which raises (float, default
-            %     2.0).
-            %   scale_grad_by_freq: Must be False: the gradient of a row is not divided by how often its id occurs
-            %     (bool, default false).
-            %   sparse: Must be False: the gradient of weight is a dense tensor (bool, default false).
+            %   max_norm: A positive number: every picked row of `weight` whose norm (see norm_type) is larger is
+            %     rescaled in the table itself to max_norm / (norm + 1e-7) of itself before the lookup, as torch does.
+            %     None leaves the table as it is (float|None, default null).
+            %   norm_type: The p of the p-norm that max_norm compares: 2 (the default), 1, inf, -inf, 0 or any other
+            %     number. Read only with max_norm (float, default 2.0).
+            %   scale_grad_by_freq: True divides the gradient of each row by how often its id occurs in `input`
+            %     (padding_idx positions are not counted) (bool, default false).
+            %   sparse: True holds the optimizers to torch's rule for a sparse gradient: `step` updates the table with
+            %     'sgd' or 'adagrad' (the rows no id picked do not move without momentum or weight decay) and raises for
+            %     every other optimizer, and for 'adagrad' with weight_decay. The gradient is stored dense, with the
+            %     same values (bool, default false).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('embedding', varargin{:});
         end
