@@ -283,6 +283,12 @@ def maps_logpdf[B: MapBodies, DIST: Int](x: D64, s1: D64, s2: D64, s3: D64) -> D
 
 struct _LawRow[B: MapBodies, DIST: Int](SolvedLaw):
     """Row DIST of the half B as core/contin_d64.mojo `quantile_solve` reads it."""
+    comptime ASKS = False  # (their densities hold no large part of their tails)
+
+    @staticmethod
+    @always_inline
+    def ask(x: D64, s1: D64, s2: D64, s3: D64, upper: Bool, density: Bool) -> D64:
+        return D64_NAN
 
     @staticmethod
     @always_inline

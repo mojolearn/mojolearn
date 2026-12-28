@@ -48,7 +48,7 @@ from core.atan_d64 import datan_pos, datan2_words
 from core.contin_d64 import (
     _asinh, _cauchy_low, _log1p_square, _log_normal_mass, _power_end, _sinh, chi_exponent, chi_log_norm,
 )
-from core.d64_math import d_horner, dcospi, dsinpi, dtanpi
+from core.d64_math import d_horner, dcospi, dlgamma, dsinpi, dtanpi
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog, dsqrt,
     dneg, dabs, deq, dgt, dge, dlt, dle, disnan, dfrom_int, dto_int, dfloor, dmax, dmin,
@@ -56,7 +56,10 @@ from core.d64_words import (
 from core.special_bessel_d64 import _hypotenuse
 from core.special_d64 import sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_log1mexp, sd_log1p, sd_logaddexp, sd_ndtr, sd_softplus
 from core.special_dist_d64 import smirnov_sum
-from core.tails_d64 import _d_log1pmx, _d_stirling_tail, d_log_gamma_ratio, d_log_ndtr, d_mills_series, d_norm_logpdf
+from core.tails_d64 import (
+    D_BETA_FAR, D_BETA_FRONT, D_BETA_VALUE, _d_log1pmx, _d_stirling_tail, d_log_gamma_ratio, d_log_ndtr, d_mills_series,
+    d_norm_logpdf, d_normal_sf2,
+)
 
 comptime _PI = UInt64(0x400921FB54442D18)
 comptime _HALF_PI = bitcast[DType.uint64](Float64(1.5707963267948966))
@@ -138,6 +141,9 @@ comptime LT_SMIRNOV_SLOPE = 15  # minus its slope in x
 # apart.)
 comptime LT_MIX_PEAK_CLIFF = 16   # E(p3 + t) + log Phi(sinh q) + log |dt / dq|, p1 = p, p2 = r
 comptime LT_MIX_UPPER_CLIFF = 17  # p1 (p3 + t) - (e^(-(p3 + t) / 2) - p2 e^((p3 + t) / 2))^2 / 2 + the same two
+#: (lane w1002) in an Apple kernel, the one of the four LT_MIX_ terms that the run-time word `kind` names (`_mix_term`): genhyperbolic's tail
+#: took one of four integrals, and each held the logarithm of Phi and the rule again (its quantile kernels were 855,000 instructions)
+comptime LT_MIX_ANY = 18
 
 
 @always_inline
@@ -194,8 +200,55 @@ def _range_term[TERM: Int](u: D64, k: D64, w: D64) -> D64:
         return dadd(dadd(head, dmul(order, whole)), sd_log1mexp(dneg(lost)))
 
 
-def _line_term[TERM: Int](u: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64) -> D64:
-    """The logarithm of integrand TERM at u (the list above); -inf where the integrand is 0."""
+@always_inline
+def _mix_term(kind: Int, u: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64) -> D64:
+    """The logarithm of integrand `kind`, one of LT_MIX_UPPER, LT_MIX_PEAK and their two cliffs, at u: ONE BODY (lane w1002; four
+    branches of `_line_term` before). A compile-time word everywhere but in an Apple kernel, where the logarithm of Phi stands
+    once for the four."""
+    var cliff = kind == LT_MIX_PEAK_CLIFF or kind == LT_MIX_UPPER_CLIFF
+    var peak = kind == LT_MIX_PEAK or kind == LT_MIX_PEAK_CLIFF
+    var at = u
+    var z = D64_ZERO
+    var w = D64_ZERO  # sinh(t / 2)
+    if cliff:
+        z = _sinh(u)
+        w = ddiv(z, p4)
+        if deq(dabs(w), D64_INF):
+            return D64_NEG_INF
+        at = dadd(p3, dmul(D64_TWO, _asinh(w)))
+    var root = D64_ONE
+    if not (peak and cliff):
+        root = dexp(dmul(D64_HALF, at))
+    if not cliff:
+        if peak:
+            root = dmul(dsqrt(p5), root)
+        z = dsub(dmul(p3, root), ddiv(p4, root))
+    var base: D64
+    if peak:
+        base = _past_peak(at, p1, p2)
+    else:
+        var away = ddiv(D64_ONE, root)
+        if not cliff or dgt(p2, D64_ZERO):  # (at r = 0 the cliff's infinite root has nothing to take away)
+            away = dsub(away, dmul(p2, root))
+        base = dsub(dmul(p1, at), dmul(D64_HALF, dmul(away, away)))
+    var level = dadd(base, d_log_ndtr(z))
+    if not cliff:
+        return level
+    # |dt / dq| = 2 cosh q / sqrt(K^2 + sinh^2 q), whose square is 4 (1 / K^2 + w^2) / (1 + w^2): no term of the size q
+    var back = ddiv(D64_ONE, p4)
+    var least = dmul(back, back)
+    var wide = dmul(w, w)
+    var share: D64
+    if dgt(wide, D64_ONE):  # (from 1 / w^2, for w^2 may leave the float64 range)
+        var less = ddiv(D64_ONE, wide)
+        share = ddiv(dadd(D64_ONE, dmul(least, less)), dadd(D64_ONE, less))
+    else:
+        share = ddiv(dadd(least, wide), dadd(D64_ONE, wide))
+    return dadd(level, dadd(_LN2, dmul(D64_HALF, dlog(share))))
+
+
+def _line_term[TERM: Int](u: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64, kind: Int = 0) -> D64:
+    """The logarithm of integrand TERM at u (the list above); -inf where the integrand is 0. `kind`: LT_MIX_ANY's."""
     comptime if TERM == LT_BESSEL:
         # (cosh u - 1 from e^|u| - 1: e^(u / 2) - e^(-u / 2) squared would lose 1e-16 / |u| of itself next to the peak at u = 0)
         return dsub(dmul(p1, u), dmul(p2, _cosh_less_one(u)))
@@ -204,11 +257,10 @@ def _line_term[TERM: Int](u: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64) -
         var v = dadd(p3, e)
         var past = dadd(dsub(p3, D64_ONE), e)  # v - 1
         return dadd(dsub(dmul(dsub(p1, D64_ONE), dlog(v)), gig_away(past, v, p2)), u)
-    elif TERM == LT_MIX_UPPER:
-        var root = dexp(dmul(D64_HALF, u))
-        var z = dsub(dmul(p3, root), ddiv(p4, root))
-        var away = dsub(ddiv(D64_ONE, root), dmul(p2, root))
-        return dadd(dsub(dmul(p1, u), dmul(D64_HALF, dmul(away, away))), d_log_ndtr(z))
+    elif TERM == LT_MIX_UPPER or TERM == LT_MIX_PEAK or TERM == LT_MIX_PEAK_CLIFF or TERM == LT_MIX_UPPER_CLIFF:
+        return _mix_term(TERM, u, p1, p2, p3, p4, p5)
+    elif TERM == LT_MIX_ANY:
+        return _mix_term(kind, u, p1, p2, p3, p4, p5)
     elif TERM == LT_GAUSS_LOWER:
         # p1 = a, p2 = b, p3 = c, p4 = z, p5 = x: 1 + z x' = (1 - x') + (1 + z) x'
         var x = dmul(p5, sd_expit(u))
@@ -227,35 +279,6 @@ def _line_term[TERM: Int](u: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64) -
         if not dlt(v, D64_INF):
             return D64_NEG_INF
         return dadd(_past_peak(_log_quotient(v, dadd(dsub(p3, p4), e), p4), p1, p2), dsub(u, dlog(v)))
-    elif TERM == LT_MIX_PEAK:
-        var root = dmul(dsqrt(p5), dexp(dmul(D64_HALF, u)))
-        return dadd(_past_peak(u, p1, p2), d_log_ndtr(dsub(dmul(p3, root), ddiv(p4, root))))
-    elif TERM == LT_MIX_PEAK_CLIFF or TERM == LT_MIX_UPPER_CLIFF:
-        var z = _sinh(u)
-        var w = ddiv(z, p4)  # sinh(t / 2)
-        if deq(dabs(w), D64_INF):
-            return D64_NEG_INF
-        var at = dadd(p3, dmul(D64_TWO, _asinh(w)))
-        var base: D64
-        comptime if TERM == LT_MIX_PEAK_CLIFF:
-            base = _past_peak(at, p1, p2)
-        else:
-            var root = dexp(dmul(D64_HALF, at))
-            var away = ddiv(D64_ONE, root)
-            if dgt(p2, D64_ZERO):  # (at r = 0 an infinite root has nothing to take away)
-                away = dsub(away, dmul(p2, root))
-            base = dsub(dmul(p1, at), dmul(D64_HALF, dmul(away, away)))
-        # |dt / dq| = 2 cosh q / sqrt(K^2 + sinh^2 q), whose square is 4 (1 / K^2 + w^2) / (1 + w^2): no term of the size q
-        var back = ddiv(D64_ONE, p4)
-        var least = dmul(back, back)
-        var wide = dmul(w, w)
-        var share: D64
-        if dgt(wide, D64_ONE):  # (from 1 / w^2, for w^2 may leave the float64 range)
-            var less = ddiv(D64_ONE, wide)
-            share = ddiv(dadd(D64_ONE, dmul(least, less)), dadd(D64_ONE, less))
-        else:
-            share = ddiv(dadd(least, wide), dadd(D64_ONE, wide))
-        return dadd(dadd(base, d_log_ndtr(z)), dadd(_LN2, dmul(D64_HALF, dlog(share))))
     elif TERM == LT_SMIRNOV or TERM == LT_SMIRNOV_SLOPE:
         # x C(n, j) (x + p)^(j - 1) (1 - x - p)^(n - j) dj/du by Stirling's form: j (log(1 + x / p) - x / p) + (n - j) (log(1 - x / (1 - p)) +
         # x / (1 - p)), whose terms n x were equal, p = j / n = (1 - x) expit(u)
@@ -282,7 +305,24 @@ def _line_term[TERM: Int](u: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64) -
 
 
 @always_inline
-def _line_end[TERM: Int](right: Bool, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64) -> SIMD[DType.uint64, 2]:
+def _mix_end(kind: Int, right: Bool, p1: D64, p2: D64, p3: D64, p4: D64) -> SIMD[DType.uint64, 2]:
+    """`_line_end` of the four LT_MIX_ terms, `kind` as `_mix_term`'s: the two of an order up to 1 have a slow end at r = 0."""
+    if kind == LT_MIX_UPPER:
+        if right and deq(p2, D64_ZERO) and dgt(p3, D64_ZERO):
+            # b s - x / s is at least 10 from s = e^(u / 2) = (10 + sqrt(100 + 4 b |x|)) / (2 b) on: Phi there is 1
+            var least = dadd(dfrom_int(10), dsqrt(dadd(dfrom_int(100), dmul(_FOUR, dmul(p3, dabs(p4))))))
+            var from_ = dmul(D64_TWO, dlog(ddiv(least, dmul(D64_TWO, p3))))
+            return SIMD[DType.uint64, 2](dmax(_FORTY, from_), dneg(p1))
+    elif kind == LT_MIX_UPPER_CLIFF:
+        if right and deq(p2, D64_ZERO) and dgt(p4, D64_ZERO):
+            # t is 2 (q - log(K / 2)) to e^-40 from q = log(2 K) + 20 on, and e^(-u) is below e^-40 from u = p3 + t = 40 on
+            var past = dmax(dfrom_int(20), dadd(D64_ONE, dmul(D64_HALF, dsub(_FORTY, p3))))
+            return SIMD[DType.uint64, 2](dadd(dlog(dmul(D64_TWO, p4)), past), dmul(dneg(D64_TWO), p1))
+    return SIMD[DType.uint64, 2](D64_INF, D64_ZERO)
+
+
+@always_inline
+def _line_end[TERM: Int](right: Bool, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64, kind: Int = 0) -> SIMD[DType.uint64, 2]:
     """(lane w817) The distance from 0 past which the integrand is e^(-rate |u|) to rounding on that side, and the rate; rate 0 where
     it falls faster than any exponential, or as e^-|u|, and is lost by itself. gausshyper's shapes a and b below a hundredth fall
     so slowly that the node cap, and past 745 the float64 range, cut them off: their ends are summed in closed form.
@@ -293,17 +333,10 @@ def _line_end[TERM: Int](right: Bool, p1: D64, p2: D64, p3: D64, p4: D64, p5: D6
             return SIMD[DType.uint64, 2](dadd(_FORTY, sd_log1p(dadd(bend, p2))), p1)
         if deq(p5, D64_ONE):
             return SIMD[DType.uint64, 2](dadd(_FORTY, sd_log1p(dadd(ddiv(bend, dadd(D64_ONE, p4)), p1))), p2)
-    elif TERM == LT_MIX_UPPER:
-        if right and deq(p2, D64_ZERO) and dgt(p3, D64_ZERO):
-            # b s - x / s is at least 10 from s = e^(u / 2) = (10 + sqrt(100 + 4 b |x|)) / (2 b) on: Phi there is 1
-            var least = dadd(dfrom_int(10), dsqrt(dadd(dfrom_int(100), dmul(_FOUR, dmul(p3, dabs(p4))))))
-            var from_ = dmul(D64_TWO, dlog(ddiv(least, dmul(D64_TWO, p3))))
-            return SIMD[DType.uint64, 2](dmax(_FORTY, from_), dneg(p1))
-    elif TERM == LT_MIX_UPPER_CLIFF:
-        if right and deq(p2, D64_ZERO) and dgt(p4, D64_ZERO):
-            # t is 2 (q - log(K / 2)) to e^-40 from q = log(2 K) + 20 on, and e^(-u) is below e^-40 from u = p3 + t = 40 on
-            var past = dmax(dfrom_int(20), dadd(D64_ONE, dmul(D64_HALF, dsub(_FORTY, p3))))
-            return SIMD[DType.uint64, 2](dadd(dlog(dmul(D64_TWO, p4)), past), dmul(dneg(D64_TWO), p1))
+    elif TERM == LT_MIX_UPPER or TERM == LT_MIX_UPPER_CLIFF:
+        return _mix_end(TERM, right, p1, p2, p3, p4)
+    elif TERM == LT_MIX_ANY:
+        return _mix_end(kind, right, p1, p2, p3, p4)
     return SIMD[DType.uint64, 2](D64_INF, D64_ZERO)
 
 
@@ -367,13 +400,13 @@ def line_log_integral[TERM: Int](start: D64, p1: D64, p2: D64, p3: D64, p4: D64,
 
 def _slow_end(term: Int) -> Bool:
     """(compile time) The integrands with a `_line_end`."""
-    return term == LT_GAUSS_LOWER or term == LT_MIX_UPPER or term == LT_MIX_UPPER_CLIFF
+    return term == LT_GAUSS_LOWER or term == LT_MIX_UPPER or term == LT_MIX_UPPER_CLIFF or term == LT_MIX_ANY
 
 
 @always_inline
-def line_log_integral_one[TERM: Int](start: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64) -> D64:
+def line_log_integral_one[TERM: Int](start: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64, kind: Int = 0) -> D64:
     """`line_log_integral` of an Apple kernel (the note above). `phase`, what the turn's value is: 0 the start's, 1 the one a step to
-    the right of the peak, 2 a step to the left, 3 a node's, 4 the one a slow end's series begins with."""
+    the right of the peak, 2 a step to the left, 3 a node's, 4 the one a slow end's series begins with. `kind`: LT_MIX_ANY's."""
     var hill = LinePeak(start, D64_ZERO)
     var at = start
     var phase = 0
@@ -386,7 +419,7 @@ def line_log_integral_one[TERM: Int](start: D64, p1: D64, p2: D64, p3: D64, p4: 
     var nodes = 0
     var rate = D64_ZERO
     while True:  # small-loop(the readings of one scalar's integral)
-        var value = _line_term[TERM](at, p1, p2, p3, p4, p5)
+        var value = _line_term[TERM](at, p1, p2, p3, p4, p5, kind)
         if phase == 0:
             if disnan(value):
                 return D64_NAN
@@ -424,8 +457,9 @@ def line_log_integral_one[TERM: Int](start: D64, p1: D64, p2: D64, p3: D64, p4: 
             if deq(hill.top, D64_NEG_INF):
                 return D64_NEG_INF
             h = hill.spacing()
-            comptime if TERM == LT_MIX_PEAK_CLIFF or TERM == LT_MIX_UPPER_CLIFF:
-                h = dmin(h, _SIXTEENTH)  # (log V moves by up to 2 h a node: `_mix_cliff`)
+            comptime if TERM == LT_MIX_ANY:
+                if kind == LT_MIX_PEAK_CLIFF or kind == LT_MIX_UPPER_CLIFF:
+                    h = dmin(h, _SIXTEENTH)  # (log V moves by up to 2 h a node: `_mix_cliff`)
         while j >= nodes and not dgt(rate, D64_ZERO):  # small-loop(the sides: at most two)
             if side == 1:
                 return dadd(hill.top, dlog(dmul(h, total)))
@@ -433,7 +467,7 @@ def line_log_integral_one[TERM: Int](start: D64, p1: D64, p2: D64, p3: D64, p4: 
             j = 1
             nodes = _NODES
             comptime if _slow_end(TERM):
-                var end = _line_end[TERM](side == 0, p1, p2, p3, p4, p5)
+                var end = _line_end[TERM](side == 0, p1, p2, p3, p4, p5, kind)
                 rate = end[1]
                 if dgt(rate, D64_ZERO):
                     var steps = ddiv(dsub(end[0], hill.peak if side == 0 else dneg(hill.peak)), h)
@@ -826,27 +860,57 @@ def mix_log_upper(x: D64, p: D64, a: D64, b: D64) -> D64:
     factor is a narrow step (`_mix_cliff`) over the variable that opens the step (LT_MIX_PEAK_CLIFF's note)."""
     var root = _mix_root(a, b)
     var bx = dmul(b, x)  # above 0 where the step is there at all; +inf past the float64 range is above every C
-    if _mix_at_peak(p, root):
+    # which of the four integrands, and its words (the list at LT_BESSEL): chosen here and integrated at one place, so an Apple kernel
+    # holds one integral (lane w1002)
+    var at_peak = _mix_at_peak(p, root)
+    var kind = LT_MIX_PEAK if at_peak else LT_MIX_UPPER
+    var second = root
+    var third = b
+    var fourth = x
+    var fifth = D64_ZERO
+    var whole: D64
+    var bend = D64_ZERO
+    if at_peak:
         # log V = u0 - log root at the peak: V = (C + p) / root^2 = 1 / (C - p)
         var c = _orders(p, root)
-        var v = ddiv(D64_ONE, c[2] if dgt(p, D64_ZERO) else c[1])
-        # (the normalizer once for the two returns, here and below: every path reads it once; audit w953c)
-        var peak_whole = _bessel_rest(p, root)
-        if dgt(bx, D64_ZERO):
-            var ratio = ddiv(ddiv(x, b), v)
-            if _mix_cliff(ratio, bx, c[0]):
-                var opened = line_log_integral[LT_MIX_PEAK_CLIFF](D64_ZERO, p, c[2], dlog(ratio), _mix_turn(x, b), D64_ZERO)
-                return dsub(opened, peak_whole)
-        return dsub(line_log_integral[LT_MIX_PEAK](D64_ZERO, p, c[2], b, x, v), peak_whole)
-    var whole = mix_log_norm(p, a, b)
+        fifth = ddiv(D64_ONE, c[2] if dgt(p, D64_ZERO) else c[1])
+        second = c[2]
+        bend = c[0]
+        whole = _bessel_rest(p, root)
+    else:
+        whole = mix_log_norm(p, a, b)
     if dgt(bx, D64_ZERO):
         var ratio = ddiv(x, b)
-        if _mix_cliff(ratio, bx, _hypotenuse(dabs(p), root)):
-            var opened = line_log_integral[LT_MIX_UPPER_CLIFF](D64_ZERO, p, root, dlog(ratio), _mix_turn(x, b), D64_ZERO)
-            return dsub(opened, whole)
-    # V's mode, moved to where a far x needs a wide V: v ~ sqrt(1 + x^2) / a
-    var start = dlog(ddiv(dadd(D64_ONE, dabs(x)), dadd(D64_ONE, a)))
-    return dsub(line_log_integral[LT_MIX_UPPER](start, p, root, b, x, D64_ZERO), whole)
+        if at_peak:
+            ratio = ddiv(ratio, fifth)
+        else:
+            bend = _hypotenuse(dabs(p), root)
+        if _mix_cliff(ratio, bx, bend):
+            kind = LT_MIX_PEAK_CLIFF if at_peak else LT_MIX_UPPER_CLIFF
+            third = dlog(ratio)
+            fourth = _mix_turn(x, b)
+            fifth = D64_ZERO
+    var start = D64_ZERO
+    if kind == LT_MIX_UPPER:
+        # V's mode, moved to where a far x needs a wide V: v ~ sqrt(1 + x^2) / a
+        start = dlog(ddiv(dadd(D64_ONE, dabs(x)), dadd(D64_ONE, a)))
+    return dsub(_mix_integral(kind, start, p, second, third, fourth, fifth), whole)
+
+
+@always_inline
+def _mix_integral(kind: Int, start: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64) -> D64:
+    """`line_log_integral` of the LT_MIX_ term `kind`: its own function's, at most three compares a tail, or in an Apple kernel the one
+    integral of LT_MIX_ANY."""
+    comptime if is_apple_gpu():
+        return line_log_integral_one[LT_MIX_ANY](start, p1, p2, p3, p4, p5, kind)
+    else:
+        if kind == LT_MIX_UPPER:
+            return line_log_integral[LT_MIX_UPPER](start, p1, p2, p3, p4, p5)
+        if kind == LT_MIX_PEAK:
+            return line_log_integral[LT_MIX_PEAK](start, p1, p2, p3, p4, p5)
+        if kind == LT_MIX_UPPER_CLIFF:
+            return line_log_integral[LT_MIX_UPPER_CLIFF](start, p1, p2, p3, p4, p5)
+        return line_log_integral[LT_MIX_PEAK_CLIFF](start, p1, p2, p3, p4, p5)
 
 
 def _mix_logpdf_at_peak(x: D64, p: D64, a: D64, b: D64, root: D64, rest: D64) -> D64:
@@ -1549,32 +1613,20 @@ def _stable_far_log(lx: D64, alpha: D64, beta: D64) -> D64:
     (lane w866): Gamma(alpha) sin(pi alpha / 2) (1 + beta) x^-alpha / pi, the first term of the tail's series; -inf at
     beta = -1, whose upper tail is no power. (Nolan's integral has its cut e^(-alpha lx) from an end of (0, L) there, past
     the float64 range from x = 5e202 on at alpha = 1.5.)"""
-    var head = dsub(dadd(sd_gammaln(alpha), dlog(dsinpi(dmul(D64_HALF, alpha)))), _LOG_PI)
+    # (`dlgamma`, which `sd_gammaln` is above 0: its reflection is not compiled, lane w1002)
+    var head = dsub(dadd(dlgamma(alpha), dlog(dsinpi(dmul(D64_HALF, alpha)))), _LOG_PI)
     return dsub(dadd(head, sd_log1p(beta)), dmul(alpha, lx))
 
 
 def stable_far_log_tail(x_in: D64, own: D64, alpha: D64, beta_in: D64, zero_form: D64, upper: Bool) -> D64:
     """The logarithm of a tail `own` of levy_stable that is below 1e-300 (lane w866): the normal law's own at alpha = 2, the
     leading power where the tail is the far one (`_stable_far_log`), else log(own)."""
-    if deq(alpha, D64_TWO):
-        var z = ddiv(x_in, _SQRT2)
-        return d_log_ndtr(dneg(z) if upper else z)
-    comptime if is_apple_gpu():  # (the statements below with the leading power and log(own) at one site each)
-        var unit = deq(alpha, D64_ONE)
-        var y = x_in
-        if not unit and not deq(zero_form, D64_ZERO):
-            y = dsub(y, stable_zeta(alpha, beta_in))
-        var lean = _unit_lean(y, beta_in)
-        var leading = dgt(dabs(y), _UNIT_FAR) if unit else (dgt(dabs(y), D64_ZERO) and upper != dlt(y, D64_ZERO))
-        if leading:
-            var ly = dlog(dabs(y))
-            if not unit:
-                var reach = dmul(alpha, ly)
-                leading = dgt(reach, _STABLE_FAR) and _stable_is_far(reach, alpha)
-            if leading:
-                return _stable_far_log(ly, alpha, lean)
-        return dlog(own)
+    comptime if is_apple_gpu():
+        return stable_ask(x_in, alpha, beta_in, zero_form, upper, D_BETA_FAR)
     else:
+        if deq(alpha, D64_TWO):
+            var z = ddiv(x_in, _SQRT2)
+            return d_log_ndtr(dneg(z) if upper else z)
         return _stable_far_log_tail_sites(x_in, own, alpha, beta_in, zero_form, upper)
 
 
@@ -1605,22 +1657,21 @@ def _stable_far_log_tail_sites(x_in: D64, own: D64, alpha: D64, beta_in: D64, ze
 
 @always_inline
 def _levy_low(x: D64) -> D64:
-    """Levy's lower tail at x > 0, P(|N| > 1 / sqrt x). The plain normal tail: what core/tails_d64.mojo `d_normal_sf2` gives back to a far
-    one is below what the rounding of 1 / sqrt x takes here, and two sites of it are 10,000 instructions of the largest kernels but
-    nct's (931,866 of the million a Metal kernel may be)."""
-    return dmul(D64_TWO, sd_ndtr(dneg(ddiv(D64_ONE, dsqrt(x)))))
+    """Levy's lower tail at x > 0, P(|N| > 1 / sqrt x): the statement of levy's own row (core/law_maps_more.mojo), so the one law has one
+    answer under its two names."""
+    return d_normal_sf2(ddiv(D64_ONE, dsqrt(x)))
 
 
 def stable_tail(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64, upper: Bool) -> D64:
     """P(X <= x) or P(X > x) (`upper`) of levy_stable, standardized; `zero_form` not 0: Nolan's S0 parameterization, else S1."""
-    if deq(alpha, D64_TWO):
-        var z = ddiv(x_in, _SQRT2)
-        return sd_ndtr(dneg(z) if upper else z)
-    if deq(alpha, D64_ONE) and deq(beta_in, D64_ZERO):
-        return _cauchy_low(dneg(x_in) if upper else x_in)
     comptime if is_apple_gpu():
-        return _stable_tail_one(x_in, alpha, beta_in, zero_form, upper)
+        return stable_ask(x_in, alpha, beta_in, zero_form, upper, D_BETA_VALUE)
     else:
+        if deq(alpha, D64_TWO):
+            var z = ddiv(x_in, _SQRT2)
+            return sd_ndtr(dneg(z) if upper else z)
+        if deq(alpha, D64_ONE) and deq(beta_in, D64_ZERO):
+            return _cauchy_low(dneg(x_in) if upper else x_in)
         return _stable_tail_sites(x_in, alpha, beta_in, zero_form, upper)
 
 
@@ -1674,111 +1725,122 @@ def _stable_tail_sites(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64, uppe
 
 
 @always_inline
-def _stable_tail_one(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64, upper: Bool) -> D64:
-    """`stable_tail` past its two closed laws, in an Apple kernel (ONE SITE A PART, above `line_log_integral`): alpha = 1 and the
-    other orders share one shape and one of Nolan's integrals, whose integrand is a run-time word."""
+def stable_ask(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64, upper: Bool, ask: Int) -> D64:
+    """LEVY_STABLE (and landau, alpha = beta = 1) IN AN APPLE KERNEL (ONE SITE A PART, above `line_log_integral`; lane w1002), one call for
+    what a caller reads of the law at a finite x:
+      D_BETA_VALUE  `stable_tail`: the lower or `upper` tail;
+      D_BETA_FAR    `stable_far_log_tail`: the logarithm of that tail where it is below 1e-300;
+      D_BETA_FRONT  `stable_logpdf`: the log density (`upper` is not read).
+    The three were functions of their own, each with its shape, its leading power and its copy of Nolan's integral, and a kernel
+    that reads a tail and the density held all three (the censored one was 931,866 instructions of the million). Here the shape,
+    the power and the integral stand once and `ask` says which integrand and what is made of it: the statements of the other
+    columns' functions, on the same operands in the same order. Outside the support (alpha < 1, |beta| = 1) the range of the
+    integral is empty and the tails are 0 and 1 and the logarithm of the density -inf without a test of the ends."""
+    var density = ask == D_BETA_FRONT
+    var logged = ask == D_BETA_FAR
+    if deq(alpha, D64_TWO):
+        var z = ddiv(x_in, _SQRT2)
+        if density:
+            return dsub(d_norm_logpdf(z), dmul(D64_HALF, _LN2))
+        if upper:
+            z = dneg(z)
+        return d_log_ndtr(z) if logged else sd_ndtr(z)
+    var unit = deq(alpha, D64_ONE)
     var x = x_in
-    if not deq(zero_form, D64_ZERO):
+    if not unit and not deq(zero_form, D64_ZERO):
         x = dsub(x, stable_zeta(alpha, beta_in))
     var beta = beta_in
     var over = upper
-    var unit = deq(alpha, D64_ONE)
     if dlt(beta if unit else x, D64_ZERO):  # -X is the law at -beta
         x = dneg(x)
         beta = dneg(beta)
         over = not over
-    if unit:
-        if dgt(dabs(x), _UNIT_FAR):
-            var far = ddiv(ddiv(dadd(D64_ONE, _unit_lean(x, beta)), _PI), dabs(x))
-            return far if dlt(x, D64_ZERO) != over else dsub(D64_ONE, far)
-    elif _is_levy(alpha, beta):
-        if dlt(beta, D64_ZERO):  # past the end of the support
-            return D64_ZERO if over else D64_ONE
-        if not dgt(x, D64_ZERO):
-            return D64_ONE if over else D64_ZERO
-        return sd_erf(ddiv(D64_ONE, dsqrt(dmul(D64_TWO, x)))) if over else _levy_low(x)
+    var levy = not unit and _is_levy(alpha, beta)
+    # the far tail is its leading power (`_UNIT_FAR`, `_stable_is_far`)
+    var far = unit and dgt(dabs(x), _UNIT_FAR)
+    var lx = D64_ZERO
+    if (far and ask != D_BETA_VALUE) or (not unit and dgt(x, D64_ZERO) and (logged or not levy)):
+        lx = dlog(dabs(x))
+        if not unit:
+            var spread = dmul(alpha, lx)
+            if dgt(spread, _STABLE_FAR):
+                far = _stable_is_far(spread, alpha)
+    var closed = D64_NAN  # the tail of a law that has it in closed form
+    if unit and deq(beta, D64_ZERO) and not (far and logged):
+        if density:
+            return dneg(dadd(_LOG_PI, _log1p_square(x)))
+        closed = _cauchy_low(dneg(x) if over else x)
+    elif levy and not (far and logged and over):
+        var outside = dlt(beta, D64_ZERO)
+        if density:
+            if outside or not dgt(x, D64_ZERO):
+                return D64_NEG_INF
+            return dsub(dneg(dadd(_LOG_SQRT_2PI, dmul(dmul(_THREE, D64_HALF), dlog(x)))), ddiv(D64_HALF, x))
+        if outside:
+            closed = D64_ZERO if over else D64_ONE
+        elif not dgt(x, D64_ZERO):
+            closed = D64_ONE if over else D64_ZERO
+        else:
+            closed = sd_erf(ddiv(D64_ONE, dsqrt(dmul(D64_TWO, x)))) if over else _levy_low(x)
+    elif far:
+        var share: D64
+        var small = over
+        if unit and not density and not logged:
+            share = ddiv(ddiv(dadd(D64_ONE, _unit_lean(x, beta)), _PI), dabs(x))
+            small = dlt(x, D64_ZERO) != over
+        else:
+            var power = _stable_far_log(lx, alpha, _unit_lean(x, beta))
+            if density:  # its slope: 1 / |x| of the power, alpha / x past alpha = 1
+                return dsub(power if unit else dadd(power, dlog(alpha)), lx)
+            if logged and (unit or over):
+                return power
+            share = dexp(power)
+        closed = share if small else dsub(D64_ONE, share)
+    if not disnan(closed):
+        return dlog(closed) if logged else closed
     var s = StableShape(alpha, beta)
     var below = dlt(alpha, D64_ONE)
+    if density and not unit and not dgt(s.length, D64_ZERO):
+        return D64_NEG_INF
     var beyond = D64_ZERO
-    var level: D64
-    if unit:
-        level = dneg(ddiv(dmul(_HALF_PI, x), beta))
-    else:
+    if not unit:
         # the mass on the other side of 0 is (pi - L) / pi
         beyond = s.gap if below else dsub(_PI, s.length)
         if not dgt(x, D64_ZERO):
-            return ddiv(s.length if over else beyond, _PI)
-        var lx = dlog(x)
-        var spread = dmul(alpha, lx)
-        if dgt(spread, _STABLE_FAR):  # (one compare per value: the far tail is its leading power)
-            if _stable_is_far(spread, alpha):
-                var far = dexp(_stable_far_log(lx, alpha, beta))
-                return far if over else dsub(D64_ONE, far)
-        level = dmul(s.power, lx)
-    var part = _stable_integral_arm[-1](SI_REST if (unit or below) == over else SI_FALL, level, s)
+            if density:
+                # Gamma(1 + 1 / alpha) cos(t0) cos(alpha t0)^(1 / alpha) / pi, cos t0 = sin L
+                var back = ddiv(D64_ONE, alpha)
+                var sine = _sin_of(s.base if below else s.length)  # (below 1 the base is pi - L or L)
+                var angle = dmul(s.head, dmul(dsub(alpha, D64_ONE), back))
+                return dsub(dadd(dadd(dlgamma(dadd(D64_ONE, back)), dlog(sine)), angle), _LOG_PI)
+            var side = ddiv(s.length if over else beyond, _PI)
+            return dlog(side) if logged else side
+    var level = dneg(ddiv(dmul(_HALF_PI, x), beta)) if unit else dmul(s.power, lx)
+    var what = SI_REST if (unit or below) == over else SI_FALL
+    if density:
+        what = SI_DENSITY
+    var part = _stable_integral_arm[-1](what, level, s)
+    if density:
+        var whole = dlog(part)
+        var rest = dlog(dmul(D64_TWO, beta) if unit else dabs(s.power))
+        if unit:
+            return dsub(whole, rest)
+        return dsub(dsub(dadd(whole, rest), lx), _LOG_PI)
     if not unit and not over:
         part = dadd(beyond, part)
-    return dmin(D64_ONE, ddiv(part, _PI))
-
-
-@always_inline
-def _stable_logpdf_one(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64) -> D64:
-    """`stable_logpdf` past its two closed laws, in an Apple kernel, as `_stable_tail_one`."""
-    var x = x_in
-    if not deq(zero_form, D64_ZERO):
-        x = dsub(x, stable_zeta(alpha, beta_in))
-    var beta = beta_in
-    var unit = deq(alpha, D64_ONE)
-    if dlt(beta if unit else x, D64_ZERO):
-        x = dneg(x)
-        beta = dneg(beta)
-    if not unit and _is_levy(alpha, beta):
-        if dlt(beta, D64_ZERO) or not dgt(x, D64_ZERO):
-            return D64_NEG_INF
-        return dsub(dneg(dadd(_LOG_SQRT_2PI, dmul(dmul(_THREE, D64_HALF), dlog(x)))), ddiv(D64_HALF, x))
-    var s = StableShape(alpha, beta)
-    var lean = beta
-    var far: Bool
-    if unit:
-        far = dgt(dabs(x), _UNIT_FAR)  # the far tail's slope, 1 / |x| of its leading power
-        lean = _unit_lean(x, beta)
-    else:
-        if not dgt(s.length, D64_ZERO):
-            return D64_NEG_INF
-        if not dgt(x, D64_ZERO):
-            # Gamma(1 + 1 / alpha) cos(t0) cos(alpha t0)^(1 / alpha) / pi, cos t0 = sin L
-            var back = ddiv(D64_ONE, alpha)
-            var sine = _sin_of(s.base if dlt(alpha, D64_ONE) else s.length)  # (below 1 the base is pi - L or L)
-            var angle = dmul(s.head, dmul(dsub(alpha, D64_ONE), back))
-            return dsub(dadd(dadd(sd_gammaln(dadd(D64_ONE, back)), dlog(sine)), angle), _LOG_PI)
-        far = False
-    var lx = D64_ZERO
-    if far or not unit:
-        lx = dlog(dabs(x))
-    if not unit:
-        var spread = dmul(alpha, lx)
-        if dgt(spread, _STABLE_FAR):  # the far tail's slope: alpha / x of its leading power
-            far = _stable_is_far(spread, alpha)
-    if far:
-        var head = _stable_far_log(lx, alpha, lean)
-        return dsub(head if unit else dadd(head, dlog(alpha)), lx)
-    var level = dneg(ddiv(dmul(_HALF_PI, x), beta)) if unit else dmul(s.power, lx)
-    var whole = dlog(_stable_integral[SI_DENSITY](level, s))
-    var rest = dlog(dmul(D64_TWO, beta) if unit else dabs(s.power))
-    if unit:
-        return dsub(whole, rest)
-    return dsub(dsub(dadd(whole, rest), lx), _LOG_PI)
+    var tail = dmin(D64_ONE, ddiv(part, _PI))
+    return dlog(tail) if logged else tail
 
 
 def stable_logpdf(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64) -> D64:
     """The log density of levy_stable, standardized."""
-    if deq(alpha, D64_TWO):
-        return dsub(d_norm_logpdf(ddiv(x_in, _SQRT2)), dmul(D64_HALF, _LN2))
-    if deq(alpha, D64_ONE) and deq(beta_in, D64_ZERO):
-        return dneg(dadd(_LOG_PI, _log1p_square(x_in)))
     comptime if is_apple_gpu():
-        return _stable_logpdf_one(x_in, alpha, beta_in, zero_form)
+        return stable_ask(x_in, alpha, beta_in, zero_form, False, D_BETA_FRONT)
     else:
+        if deq(alpha, D64_TWO):
+            return dsub(d_norm_logpdf(ddiv(x_in, _SQRT2)), dmul(D64_HALF, _LN2))
+        if deq(alpha, D64_ONE) and deq(beta_in, D64_ZERO):
+            return dneg(dadd(_LOG_PI, _log1p_square(x_in)))
         return _stable_logpdf_sites(x_in, alpha, beta_in, zero_form)
 
 
@@ -1814,7 +1876,7 @@ def _stable_logpdf_sites(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64) ->
         var back = ddiv(D64_ONE, alpha)
         var sine = _sin_of(s.base if dlt(alpha, D64_ONE) else s.length)  # (below 1 the base is pi - L or L)
         var angle = dmul(s.head, dmul(dsub(alpha, D64_ONE), back))
-        return dsub(dadd(dadd(sd_gammaln(dadd(D64_ONE, back)), dlog(sine)), angle), _LOG_PI)
+        return dsub(dadd(dadd(dlgamma(dadd(D64_ONE, back)), dlog(sine)), angle), _LOG_PI)
     var lx = dlog(x)
     var spread = dmul(alpha, lx)
     if dgt(spread, _STABLE_FAR):  # the far tail's slope: alpha / x of its leading power

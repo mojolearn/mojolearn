@@ -2770,6 +2770,12 @@ def _solved(dist: Int) -> Bool:
 trait SolvedLaw:
     """A law whose quantile is solved from its own tail (`quantile_solve`), its parameters given at each call and the side as a
     word, a compile-time one but in an Apple kernel (the module note, ONE SITE)."""
+    #: (lane w1002) an Apple kernel reads the density at the tail's own site, as a second turn there (`ask`): a law whose density holds
+    #: the parts its tail is made of. The other columns call `tail` and `logpdf_at`, the same words
+    comptime ASKS: Bool
+
+    @staticmethod
+    def ask(x: D64, s1: D64, s2: D64, s3: D64, upper: Bool, density: Bool) -> D64: ...
 
     @staticmethod
     def tail(x: D64, s1: D64, s2: D64, s3: D64, upper: Bool) -> D64: ...
@@ -2823,6 +2829,20 @@ def _low_quantile[DIST: Int](p: D64, s1: D64, s2: D64, s3: D64, upper: Bool) -> 
 
 struct _ContRow[DIST: Int](SolvedLaw):
     """Row DIST of this file as `quantile_solve` reads it."""
+    comptime ASKS = Self.DIST == CONT_NCF
+
+    @staticmethod
+    @always_inline
+    def ask(x: D64, s1: D64, s2: D64, s3: D64, upper: Bool, density: Bool) -> D64:
+        comptime if Self.ASKS:
+            if not density:  # (`cont_tail_side`'s ends)
+                if not dgt(x, cont_lower[Self.DIST](s1, s2)):
+                    return D64_ONE if upper else D64_ZERO
+                if not dlt(x, cont_upper[Self.DIST](s1, s2)):
+                    return D64_ZERO if upper else D64_ONE
+            return cont_beta_ask[Self.DIST](x, s1, s2, s3, upper, D_BETA_FRONT if density else D_BETA_VALUE)
+        else:
+            return D64_NAN
 
     @staticmethod
     @always_inline
@@ -2892,7 +2912,19 @@ def quantile_solve[Law: SolvedLaw, LOG: Bool](p: D64, centre: D64, first: D64, s
         while left > 0:  # small-loop(the bracket's doublings, then the Newton steps of one scalar)
             left -= 1
             var x = dexp(w) if LOG else w
-            var r = Law.tail(x, s1, s2, s3, upper)
+            var r = D64_NAN
+            var lp = D64_NAN
+            comptime if Law.ASKS:
+                for leg in range(2):  # small-loop(the tail, and for a Newton step the density at its site)
+                    var v = Law.ask(x, s1, s2, s3, upper, leg == 1)
+                    if leg == 1:
+                        lp = v
+                    else:
+                        r = v
+                        if bracketing or not dgt(r, D64_ZERO) or deq(r, p):  # (`_newton_step` reads no density there)
+                            break
+            else:
+                r = Law.tail(x, s1, s2, s3, upper)
             if bracketing:
                 if disnan(r):
                     return D64_NAN
@@ -2905,7 +2937,7 @@ def quantile_solve[Law: SolvedLaw, LOG: Bool](p: D64, centre: D64, first: D64, s
                 bracketing = False
                 left = _STEPS
                 continue
-            var state = _newton_step[Law, LOG](x, r, p, goal, shape, s1, s2, s3, upper, w, lo, hi, answer)
+            var state = _newton_step[Law, LOG](x, r, p, goal, shape, s1, s2, s3, upper, lp, w, lo, hi, answer)
             if state == _SOLVE_ANSWER:
                 return answer
             if state == _SOLVE_END:
@@ -2925,7 +2957,7 @@ def quantile_solve[Law: SolvedLaw, LOG: Bool](p: D64, centre: D64, first: D64, s
         for _ in range(_STEPS):  # small-loop(the Newton steps of one scalar)
             var x = dexp(w) if LOG else w
             var r = Law.tail(x, s1, s2, s3, upper)
-            var state = _newton_step[Law, LOG](x, r, p, goal, shape, s1, s2, s3, upper, w, lo, hi, answer)
+            var state = _newton_step[Law, LOG](x, r, p, goal, shape, s1, s2, s3, upper, D64_NAN, w, lo, hi, answer)
             if state == _SOLVE_ANSWER:
                 return answer
             if state == _SOLVE_END:
@@ -2976,9 +3008,11 @@ def _bracket_low[Law: SolvedLaw, LOG: Bool](p: D64, lo: D64, hi: D64, s1: D64, s
 
 @always_inline
 def _newton_step[Law: SolvedLaw, LOG: Bool](x: D64, r: D64, p: D64, goal: D64, shape: D64, s1: D64, s2: D64, s3: D64,
-                                             upper: Bool, mut w: D64, mut lo: D64, mut hi: D64, mut answer: D64) -> Int:
+                                             upper: Bool, read_lp: D64, mut w: D64, mut lo: D64, mut hi: D64,
+                                             mut answer: D64) -> Int:
     """One Newton step of `quantile_solve` from the tail r at x (its w): _SOLVE_ON with w moved, _SOLVE_ANSWER with `answer`, or
-    _SOLVE_END, w then the last word of the bracket."""
+    _SOLVE_END, w then the last word of the bracket. `read_lp`: the log density at x where an Apple kernel has read it at the tail's
+    site (`SolvedLaw.ASKS`); not read otherwise."""
     if deq(r, p):
         answer = x
         return _SOLVE_ANSWER
@@ -2992,7 +3026,9 @@ def _newton_step[Law: SolvedLaw, LOG: Bool](x: D64, r: D64, p: D64, goal: D64, s
         # not (a tail x^-3 past 1e77) is no slope of 0 (lanes w866 and w868, one repair: the last step divided by it and the
         # quantile was +-inf, rel_breitwigner's at 1e-300 and invgauss(1e6)'s, and with it every mean over the quantiles)
         var level = dlog(r)
-        var lp = Law.logpdf_at(x, s1, s2, s3, shape)
+        var lp = read_lp
+        comptime if not (is_apple_gpu() and Law.ASKS):
+            lp = Law.logpdf_at(x, s1, s2, s3, shape)
         var gain = dexp(dsub(level, dadd(lp, w) if LOG else lp))
         var off = dsub(level, goal)
         if not dgt(dabs(off), _E_9):

@@ -33,7 +33,7 @@ from core.law_words import (
     _STEPS, _TENTH, _THIRTY, _THREE, _THREE_HALVES, _TWO_PI, _arc, _burr_shapes, _log_expm1, _rate,
 )
 from core.special_d64 import (
-    sd_expm1, sd_gammaln, sd_gammaln_pub, sd_log1mexp, sd_log1p, sd_logaddexp, sd_ndtr, sd_ndtri, sd_softplus,
+    sd_expm1, sd_gammaln, sd_gammaln_pub, sd_log1mexp, sd_log1p, sd_logaddexp, sd_ndtr, sd_ndtr_held, sd_ndtri, sd_softplus,
 )
 from core.special_dist_d64 import gl16_at
 from core.tails_d64 import (
@@ -565,8 +565,8 @@ def _crystal_tail[UPPER: Bool](x: D64, beta: D64, m: D64) -> D64:
             return ddiv(dadd(dmul(_SQRT_2PI, sd_ndtr(beta)), dmul(tail, dneg(sd_expm1(fall)))), whole)
         else:
             return dmul(ddiv(tail, whole), dexp(fall))
-    comptime if UPPER:
-        return ddiv(dmul(_SQRT_2PI, sd_ndtr(dneg(x))), whole)
+    comptime if UPPER:  # (x is the datum: a far tail with its last places, lane w1002)
+        return ddiv(dmul(_SQRT_2PI, sd_ndtr_held(dneg(x))), whole)
     else:
         if dgt(x, D64_ZERO):
             return dsub(D64_ONE, ddiv(dmul(_SQRT_2PI, sd_ndtr(dneg(x))), whole))
