@@ -3716,9 +3716,9 @@ mojolearn_model_file MiniBatchSparsePCA "MiniBatchSparsePCA"
 
 end MiniBatchSparsePCA
 
-/-- Minimum covariance determinant: a robust covariance estimator.
+/-- Minimum covariance determinant: a robust covariance estimator. fit warns when X'X is not of full rank, to float32's precision, and when a step of its search made the determinant larger.
 
-Make it with `MinCovDet.new`. Methods: `fit`, `score`, `mahalanobis`, `getPrecision`, `errorNorm`. Fitted attributes: `location_`, `precision_`, `rawLocation_`, `rawCovariance_`, `covariance_`, `dist_`, `rawSupport_`, `support_`, `_rawDist`, `nFeaturesIn_`. -/
+Make it with `MinCovDet.new`. Methods: `fit`, `score`, `mahalanobis`, `getPrecision`, `errorNorm`. Fitted attributes: `location_`, `precision_`, `rawLocation_`, `rawCovariance_`, `covariance_`, `dist_`, `rawSupport_`, `support_`, `nFeaturesIn_`. -/
 mojolearn_model MinCovDet
 
 namespace MinCovDet
@@ -3788,9 +3788,6 @@ def rawSupport_ (m : MinCovDet) : IO Value := Runtime.attr m.model "raw_support_
 /-- The rows of the support (a mask: True in, False out). (Python's `support_`, shape [n].) -/
 def support_ (m : MinCovDet) : IO Value := Runtime.attr m.model "support_"
 
-/-- Squared Mahalanobis distances of the training rows under the raw estimate (raw_location_, raw_covariance_). (Python's `_raw_dist`, shape [n].) -/
-def _rawDist (m : MinCovDet) : IO Value := Runtime.attrDense m.model "_raw_dist" 0
-
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : MinCovDet) : IO Value := Runtime.attr m.model "n_features_in_"
 
@@ -3802,7 +3799,7 @@ end MinCovDet
 
 /-- Outlier detection for Gaussian-distributed data.
 
-Make it with `EllipticEnvelope.new`. Methods: `fit`, `predict`, `fitPredict`, `decisionFunction`, `scoreSamples`, `score`, `mahalanobis`, `getPrecision`, `errorNorm`. Fitted attributes: `location_`, `precision_`, `rawLocation_`, `rawCovariance_`, `covariance_`, `dist_`, `rawSupport_`, `support_`, `_rawDist`, `offset_`, `nFeaturesIn_`. -/
+Make it with `EllipticEnvelope.new`. Methods: `fit`, `predict`, `fitPredict`, `decisionFunction`, `scoreSamples`, `score`, `mahalanobis`, `getPrecision`, `errorNorm`. Fitted attributes: `location_`, `precision_`, `rawLocation_`, `rawCovariance_`, `covariance_`, `dist_`, `rawSupport_`, `support_`, `offset_`, `nFeaturesIn_`. -/
 mojolearn_model EllipticEnvelope
 
 namespace EllipticEnvelope
@@ -3889,9 +3886,6 @@ def rawSupport_ (m : EllipticEnvelope) : IO Value := Runtime.attr m.model "raw_s
 
 /-- The rows of the support (a mask: True in, False out). (Python's `support_`, shape [n].) -/
 def support_ (m : EllipticEnvelope) : IO Value := Runtime.attr m.model "support_"
-
-/-- Squared Mahalanobis distances of the training rows under the raw estimate (raw_location_, raw_covariance_). (Python's `_raw_dist`, shape [n].) -/
-def _rawDist (m : EllipticEnvelope) : IO Value := Runtime.attrDense m.model "_raw_dist" 0
 
 /-- Threshold of the decision function. (Python's `offset_`, shape scalar.) -/
 def offset_ (m : EllipticEnvelope) : IO Value := Runtime.attr m.model "offset_"

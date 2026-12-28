@@ -1517,7 +1517,7 @@ pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 602;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 1068855861018655395;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 986913227195965163;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -1612,6 +1612,10 @@ pub const MOJOLEARN_NOTICE_ICA_SMALL_VALUES: i64 = 44;
 pub const MOJOLEARN_NOTICE_LARS_CV_GRAM: i64 = 52;
 /// `#define MOJOLEARN_NOTICE_MAX_ITER_REACHED` of the header.
 pub const MOJOLEARN_NOTICE_MAX_ITER_REACHED: i64 = 41;
+/// `#define MOJOLEARN_NOTICE_MCD_RANK` of the header.
+pub const MOJOLEARN_NOTICE_MCD_RANK: i64 = 61;
+/// `#define MOJOLEARN_NOTICE_MCD_ROSE` of the header.
+pub const MOJOLEARN_NOTICE_MCD_ROSE: i64 = 62;
 /// `#define MOJOLEARN_NOTICE_NLME_QUEUE` of the header.
 pub const MOJOLEARN_NOTICE_NLME_QUEUE: i64 = 51;
 /// `#define MOJOLEARN_NOTICE_NMF_NNDSVD_ZEROS` of the header.
@@ -3905,7 +3909,7 @@ pub const MOJOLEARN_EST_UMAP_FAMILY: i64 = MOJOLEARN_FAMILY_MANIFOLD;
 /// `#define MOJOLEARN_EST_UMAP_KIND` of the header.
 pub const MOJOLEARN_EST_UMAP_KIND: i64 = 0;
 /// `#define MOJOLEARN_EST_UMAP_PARAMS` of the header.
-pub const MOJOLEARN_EST_UMAP_PARAMS: i64 = 29;
+pub const MOJOLEARN_EST_UMAP_PARAMS: i64 = 31;
 /// `#define MOJOLEARN_EST_UMAP_DEVICES` of the header.
 pub const MOJOLEARN_EST_UMAP_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_UMAP_MODES` of the header.

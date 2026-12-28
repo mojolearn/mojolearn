@@ -6,7 +6,7 @@ classdef SpectralCoclustering < mojolearn.Model
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     n_clusters: The number of biclusters, at most the number of rows (int, default 3).
+%     n_clusters: The number of biclusters, from 2 to the number of rows. One is refused at the fit, as scikit-learn refuses it: its singular vector is the leading one, which co-clustering leaves out (int, default 3).
 %     svd_method: How the singular vectors are found: 'randomized' by a randomized SVD, faster for a large matrix, or 'arpack' by a Lanczos iteration, more accurate. Both methods use the same singular vectors (str, default "randomized").
 %     n_svd_vecs: Extra vectors that make the decomposition more accurate: the oversampling of 'randomized', the size of the Lanczos basis of 'arpack'. None uses each method's default (int|None, default null).
 %     mini_batch: Use MiniBatchKMeans instead of KMeans: faster, and usually a little less exact (bool, default false).
