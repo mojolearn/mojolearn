@@ -17,7 +17,7 @@ from neighbors.knn_imputer_run import (
 from neighbors.neighbors_local_run import (
     LOF_RESULT_SCORES, LOF_RESULT_DECISION, LOF_RESULT_LABELS, LOF_AUTO_OFFSET,
     local_check_n_neighbors, local_copy_f32, local_write_i32,
-    lof_refuse_metric, lof_refuse_metric_params, lof_check_contamination, lof_check_fit_rows,
+    lof_check_contamination, lof_check_fit_rows,
     lof_fit_neighbors, lof_plan, lof_refuse_fit_predict_novelty, lof_check_novelty,
     nc_refuse_metric, nc_check_label_rows, nc_check_classes, nc_check_priors_ndim, nc_check_priors_size,
     nc_check_variance, nc_refuse_decision_metric, nc_fused, nc_proba_mode,
@@ -25,7 +25,7 @@ from neighbors.neighbors_local_run import (
     imp_colmiss_length, imp_read_count, imp_fit_columns, imp_check_features, imp_cells_operation, imp_keep_plan,
 )
 
-comptime NEIGHBORS_LOCAL_RUN_FIXTURES = 23
+comptime NEIGHBORS_LOCAL_RUN_FIXTURES = 22
 
 
 def fixture(unit: Int) raises:
@@ -51,18 +51,10 @@ def fixture(unit: Int) raises:
         except e:
             require(String(e) == "n_neighbors must be >= 1", "n_neighbors refusal wording")
     elif unit == 2:
-        try:
-            lof_refuse_metric("'cosine'", "2")
-            raise Error("accepted")
-        except e:
-            require(String(e) == "NotImplementedError: LocalOutlierFactor: metric='cosine' (p=2) is not "
-                    + "implemented; euclidean (or minkowski with p=2) only", "metric refusal wording")
-        try:
-            lof_refuse_metric_params()
-            raise Error("accepted")
-        except e:
-            require(String(e) == "NotImplementedError: LocalOutlierFactor: metric_params is not implemented",
-                    "metric_params refusal wording")
+        var values: List[Int] = [4, 0, 9]
+        var dst = List[Int32](length=3, fill=0)
+        local_write_i32(values, Int(dst.unsafe_ptr()))
+        require(dst[0] == 4 and dst[1] == 0 and dst[2] == 9, "int32 words")
     elif unit == 3:
         var refused: List[Float64] = [0.0, 0.51, -1.0]
         for i in range(len(refused)):
@@ -205,11 +197,6 @@ def fixture(unit: Int) raises:
         local_copy_f32(Int(dst.unsafe_ptr()), Int(src.unsafe_ptr()), 3)
         _ = src
         require(dst[0] == 1.0 and dst[1] == -2.5 and dst[2] == 3.25, "float32 copy")
-    elif unit == 21:
-        var values: List[Int] = [4, 0, 9]
-        var dst = List[Int32](length=3, fill=0)
-        local_write_i32(values, Int(dst.unsafe_ptr()))
-        require(dst[0] == 4 and dst[1] == 0 and dst[2] == 9, "int32 words")
     else:
         # KNNImputer RUN (neighbors/knn_imputer_run.mojo): the request, the
         # column step's decision and the public result's width

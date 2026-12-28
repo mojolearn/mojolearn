@@ -45,15 +45,6 @@ def local_write_i32(values: List[Int], dst: Int):
 # ------------------------------------------------------------------ LOF
 
 
-def lof_refuse_metric(metric_repr: String, p_repr: String) raises:
-    raise Error("NotImplementedError: LocalOutlierFactor: metric=" + metric_repr + " (p=" + p_repr
-                + ") is not implemented; euclidean (or minkowski with p=2) only")
-
-
-def lof_refuse_metric_params() raises:
-    raise Error("NotImplementedError: LocalOutlierFactor: metric_params is not implemented")
-
-
 def lof_check_contamination(c: Float64) raises:
     if not (0.0 < c and c <= 0.5):
         raise Error("contamination must be 'auto' or in (0, 0.5]")
