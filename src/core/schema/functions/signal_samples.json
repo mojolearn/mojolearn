@@ -129,7 +129,7 @@
     },
     {
       "name": "correlate2d",
-      "doc": "Cross-correlate two 2-D arrays, real or complex (scipy.signal.correlate2d): in2 slides over in1 without being reversed, conjugated where it is complex, in every mode (with mode='valid' and an in2 larger than in1 SciPy conjugates in1 instead, so its answer there is the conjugate of this one). The answer is float32 when both inputs are, else float64 (integers are summed in float64 and come back as float64), and complex64 or complex128 where an input is complex; each point is summed in float64 over in2 row by row, the same bits on every device. Example: correlate2d([[1, 2], [3, 4]], [[1, 0]]) is [[0, 1, 2], [0, 3, 4]].",
+      "doc": "Cross-correlate two 2-D arrays, real or complex (scipy.signal.correlate2d): in2 slides over in1 without being reversed, conjugated where it is complex. With mode='valid' and an in2 larger than in1 the two change places, as in SciPy: in1 slides over in2 and is the one conjugated, and the answer is read backwards. The answer is float32 when both inputs are, else float64 (integers are summed in float64 and come back as float64), and complex64 or complex128 where an input is complex; each point is summed in float64 over in2 row by row, the same bits on every device. Example: correlate2d([[1, 2], [3, 4]], [[1, 0]]) is [[0, 1, 2], [0, 3, 4]].",
       "signature": ["in1", "in2", "mode", "boundary", "fillvalue", "*", "device"],
       "entry": {"operation": 7},
       "arrays": ["in1", "in2", "fillvalue"],

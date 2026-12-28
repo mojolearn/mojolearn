@@ -246,7 +246,11 @@ def mcd_fit_run(mut kit: DKit, x: Int, h: Int, seed_word: Int, assume_centered: 
         cov = kit.zeros(p, p)
         dist = kit.zeros(n, 1)
         var store = kit.istore(n)
-        var addresses: List[Int] = [kit.at(x), kit.at(loc), kit.at(cov), kit.iaddr(store), kit.at(dist)]
+        # On a GPU image the search reads X's device copy, which the steps after it read too: a host X goes up once (was
+        # twice) and an X that is already there is not brought home for the search to put it back
+        var there = kit.device(x) if kit.resident else -1
+        params.append(there)
+        var addresses: List[Int] = [0 if there >= 0 else kit.at(x), kit.at(loc), kit.at(cov), kit.iaddr(store), kit.at(dist)]
         _ = kit.xd(XD_MCD, addresses, params, List[Float64]())
         kit.wrote_host(loc)
         kit.wrote_host(cov)

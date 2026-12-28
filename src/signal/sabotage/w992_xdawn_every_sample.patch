@@ -1,0 +1,8 @@
+diff --git a/signal/csp.mojo b/signal/csp.mojo
+--- a/signal/csp.mojo
++++ b/signal/csp.mojo
+@@ -1514,3 +1514,3 @@
+         col.copy2d(units * per, t, c, data, c * t, 1, t, w.wide)
+-        var words: List[Float64] = [Float64(XD_MCD_KIND), -1.0, 0.0, 0.0, 0.0, 1.0]
++        var words: List[Float64] = [Float64(XD_MCD_KIND), 1.0, 0.0, 0.0, 0.0, 1.0]  # SABOTAGE w992-xdawn-every-sample: 'mcd' keeps every sample
+         var ask = NestedCovarianceFit(MEMBER_FAMILY_XDECOMP, XD_MCD_KIND, words^, col.rows_view(w.wide, units * samples, c))

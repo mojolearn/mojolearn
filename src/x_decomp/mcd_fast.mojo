@@ -75,6 +75,7 @@ from max.gpu.sync import barrier
 from checks.numerics import ftz, identical_mul_add
 from x_decomp.cells import F32Ptr, I32Ptr, add, sub, mul, div0, sqrt0, log_floor, rand_cell
 from x_decomp.device import xd_ctx, _down, _down_i
+from x_decomp.resident import _pool_buf_view
 from x_decomp.mcd_mma import mc_center_kernel, mc_publish_matrix_kernel, mc_mahal_reduce_kernel
 from x_decomp.kit import Mat
 from x_decomp.cells import FOLD_BLOCK
@@ -1336,11 +1337,11 @@ def mf_pair_table_kernel(pj: I32Ptr, pk: I32Ptr, d_in: Int32):
 
 
 def fast_mcd_fast(
-    X: Mat, p: List[Int], loc_out: F32Ptr, cov_out: F32Ptr, sup_out: I32Ptr, dist_out: F32Ptr,
+    X: Mat, p: List[Int], loc_out: F32Ptr, cov_out: F32Ptr, sup_out: I32Ptr, dist_out: F32Ptr, there: Int,
 ) raises -> Bool:
     """`fast_mcd` (x_decomp/mcd.mojo) with every candidate's C-steps on the
     device; False when the input is outside this module's range (then the
-    caller runs main's search). p as `fast_mcd_dev`'s plan."""
+    caller runs main's search). p and `there` as `fast_mcd_dev`'s."""
     var n = p[0]
     var d = p[1]
     var h = p[2]
@@ -1365,7 +1366,12 @@ def fast_mcd_fast(
         _i(pj), _i(pk), Int32(d), grid_dim=_blocks(d * d), block_dim=MF_TPB,
     )
     var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
-    ctx.enqueue_copy(dst_buf=dx, src_ptr=X.p())
+    if there >= 0:
+        var held = _pool_buf_view(there, n * d)
+        ctx.enqueue_copy(dst_buf=dx, src_buf=held)
+        _ = held^
+    else:
+        ctx.enqueue_copy(dst_buf=dx, src_ptr=X.p())
     var err = ctx.enqueue_create_buffer[DType.int32](MF_ERR)
     enqueue_fill_n(ctx, err, MF_ERR, Int32(0))
     var anyb = ctx.enqueue_create_buffer[DType.int32](1)

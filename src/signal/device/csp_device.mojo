@@ -23,6 +23,7 @@ from x_decomp.jacobi2 import dev_barrier as barrier
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_lent import device_view, device_words_copy
 from core.hostptr import f32_ptr
+from core.member_abi import MemberMatrix, MEMBER_HOME_DEVICE
 from core.transfer import transfer_upload_ptr
 from core.step_gate import step_gate_open_word
 from core.identity_trace import IdentityTrace
@@ -436,6 +437,12 @@ struct CspDevice(CspColumn):
             self.ctx.synchronize()
             _ = part^
         return out^
+
+    def rows_view(mut self, at: Int, rows: Int, cols: Int) raises -> MemberMatrix:
+        self.ctx.synchronize()  # the member copies the words on a stream of its own
+        var view = MemberMatrix(Int(self.df.unsafe_ptr()) + 4 * at, rows, cols)
+        view.home = MEMBER_HOME_DEVICE
+        return view
 
     def gram(mut self, n: Int, c: Int, t: Int, src: Int, dst: Int) raises:
         var x = self._xp() if src < 0 else self._f().unsafe_offset(src)
