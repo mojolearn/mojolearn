@@ -127,6 +127,7 @@ from x_linear.door_run import (
     ALGO_SGD, LINK_IDENTITY, LINK_SIGMOID, ROWS_SGD_PROBA, XlClassPrepRequest, xl_class_fit_run, xl_run_block,
     XlFitRequest, XlDecisionRequest, xl_fit_run, xl_decision_run, xl_slot_x_held, xl_run_status_refuse,
 )
+from core.softplus32 import softplus32 as _softplus
 from x_decomp.ops import FP, flog, fexp, fa, fs  # lane w696: `_log_proba_rows`' pinned float32 words
 from x_linear.sgd_loop_words import sgd_result_words, sgd_n_iter_word, sgd_fit_loop, sgd_history_word, sgd_avg_word
 from core.fit_history import FitHistory
@@ -857,13 +858,6 @@ def _proba(slot: _SlotP, call: _CallP) raises:
     _ = len(scratch)
     xl_run_status_refuse(status_at, _name(slot))
     _ = len(status)
-
-
-@always_inline
-def _softplus(x: Float32) -> Float32:
-    """log(1 + exp(x)) = max(x, 0) + log(1 + exp(-|x|)), without overflow (the pinned float32 exp and log)."""
-    var pos = x if x > Float32(0) else Float32(0)
-    return fa(pos, flog(fa(Float32(1), fexp(-abs(x)))))
 
 
 def _log_proba_rows(slot: _SlotP, call: _CallP, width: Int) raises:

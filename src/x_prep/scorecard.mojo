@@ -46,7 +46,8 @@ optbinning's); (4) the state table is max_n_bins x max_n_prebins^2 x 2 words per
 """
 from std.memory import bitcast
 from std.math import nan
-from checks.numerics import ftz, portable_log1pf, identical_ndtri
+from checks.numerics import ftz, identical_ndtri
+from core.softplus32 import softplus32 as _softplus
 from x_prep.common import key, canon
 from x_prep.prims import add, sub, mul, div, logf, expf, sqrtf
 from x_prep.prims import quantile_lerp_frac  # audit w530-t20a: the one interpolation body (sc_lerp folded onto it)
@@ -2095,14 +2096,6 @@ def sc_logit_entries(k: Int) -> Int:
 @always_inline
 def sc_logit_chunks(n: Int) -> Int:
     return (n + SC_LOGIT_CHUNK - 1) // SC_LOGIT_CHUNK
-
-
-@always_inline
-def _softplus(v: Float32) -> Float32:
-    """ln(1 + e^v) without overflow: max(v, 0) + log1p(e^-|v|)."""
-    var av = abs(v)
-    var base = v if v > Float32(0) else Float32(0)
-    return add(base, ftz(portable_log1pf(expf(sub(Float32(0), av)))))
 
 
 @always_inline
