@@ -46,7 +46,7 @@ from spectral.checks.device_io import upload_f32, upload_i32
 from spectral.impl.sparse.coo import CooGraph
 from spectral.impl.preprocessing.detail.spectral_embedding import transform_device_coo_device
 from spectral.host.umap_spectral_components_host import host_spectral_initialize_report, _host_components  # lane untangle3: moved
-from umap.spectral_components_math import SC_SABOTAGE_SOLVE
+from umap.spectral_components_math import SC_SABOTAGE_SOLVE, sc_noise, sc_seed_lo
 from spectral.umap_spectral_init import (  # lane untangle3: moved unchanged to the cluster family
     _sc_params,
     _spectral_post_pass_device,
@@ -114,7 +114,7 @@ def _same_bits(a: List[Float32], b: List[Float32], tag: String) raises:
 #: `L_sym = I - D^-1/2 W D^-1/2` (spectral_embedding.mojo `embedding_gather_kernel`; `diagonal = sqrt(degree)`,
 #: laplacian.mojo `laplacian_normalized`), so `(D - W) y = lambda D y`. Inside one component and one column the
 #: start then applies an affine map: the component's data_range scale, its centring and centroid, the post-pass's
-#: signed scale to magnitude 10. The check undoes the offset by removing the column's degree-weighted mean (every
+#: signed scale to magnitude 10 and its box. The check undoes the offset by removing the column's degree-weighted mean (every
 #: non-trivial `y` is D-orthogonal to the trivial vector 1) and is blind to the scale and the sign.
 #:
 #: THE RESIDUAL BOUND. Lanczos stops when `||beta_k|| <= tol` (lanczos.mojo, module note); `||beta_k||` bounds
@@ -145,15 +145,23 @@ def _same_bits(a: List[Float32], b: List[Float32], tag: String) raises:
 #: THE EIGENVALUES. By Bauer-Fike for a symmetric matrix each `theta` is within `rho` of an eigenvalue of `L_sym`, so
 #: two starts that found the same eigenpairs give per-component sorted `theta`s within `2 * 2.1e-4`. A start that took
 #: another part of the spectrum fails there. `identical` keeps the bit-for-bit comparison.
+#:
+#: THE NOISE. The post-pass adds 1e-4 times a seeded normal draw a cell to the column of magnitude 10 before it lays the
+#: column into [0, 10] (a factor of 10 over a span of at least 10, so at most 1). The draws are known (`sc_noise`), so
+#: the check takes them out of the residual: the multiple of the draws' own residual, between 0 and
+#: SC_FAST_NOISE_MOST, that lowers it most. The bound above is then the solve's, as it was.
 comptime SC_FAST_RESIDUAL_TOL = Float64(2.1e-4)
+comptime SC_FAST_NOISE_MOST = Float64(1.01e-4)
 comptime SC_FAST_THETA_TOL = Float64(4.2e-4)
 #: The sabotaged component solves fall back to the uniform draw (no eigenvectors to judge): integer draws, then at
-#: most eight fp32 roundings (draw scale, data_range, centring, centroid, the post-pass divide and multiply), each
-#: at most half an ulp of a word below 16 (2^-20): 8 * 2^-20 = 7.6e-6 per cell, held at 1e-5.
-comptime SC_FAST_FALLBACK_TOL = Float32(1.0e-5)
+#: most nine fp32 roundings (draw scale, data_range, centring, centroid, the post-pass divide, multiply and noise), each
+#: at most half an ulp of a word below 16 (2^-20), in the cell and in both ends of its column's span, then four of the
+#: box: 31 * 2^-20 = 3.0e-5 per cell, held at 4e-5.
+comptime SC_FAST_FALLBACK_TOL = Float32(4.0e-5)
 
 
-def _eigen_thetas(g: CooGraph, emb: List[Float32], dim: Int, n_comp: Int, tag: String) raises -> List[Float64]:
+def _eigen_thetas(g: CooGraph, emb: List[Float32], dim: Int, n_comp: Int, seed: UInt64,
+                  tag: String) raises -> List[Float64]:
     """The Rayleigh quotient of every column in every component (vertex `v` is in component `v % n_comp`, the
     fixtures' grouping), each component's `dim` values sorted ascending at `[k * dim ..]`, after refusing a column
     whose residual passes `SC_FAST_RESIDUAL_TOL` or that is (almost) the trivial vector. Float64 throughout."""
@@ -166,6 +174,8 @@ def _eigen_thetas(g: CooGraph, emb: List[Float32], dim: Int, n_comp: Int, tag: S
     var thetas = List[Float64](length=n_comp * dim, fill=Float64(0.0))
     var y = List[Float64](length=n, fill=Float64(0.0))
     var ly = List[Float64](length=n, fill=Float64(0.0))
+    var z_draw = List[Float64](length=n, fill=Float64(0.0))
+    var l_draw = List[Float64](length=n, fill=Float64(0.0))
     for k in range(n_comp):
         for c in range(dim):
             var dsum = Float64(0.0)
@@ -186,8 +196,17 @@ def _eigen_thetas(g: CooGraph, emb: List[Float32], dim: Int, n_comp: Int, tag: S
                 else:
                     y[v] = Float64(0.0)
                 ly[v] = deg[v] * y[v]
+            # the start's own noise in this column, its weighted mean removed as the column's is (THE NOISE above)
+            var draw_mean = Float64(0.0)
+            for v in range(n):
+                if v % n_comp == k:
+                    draw_mean += deg[v] * Float64(sc_noise(v * dim + c, sc_seed_lo(seed))) / dsum
+            for v in range(n):
+                z_draw[v] = Float64(sc_noise(v * dim + c, sc_seed_lo(seed))) - draw_mean if v % n_comp == k else Float64(0.0)
+                l_draw[v] = deg[v] * z_draw[v]
             for e in range(g.nnz()):
                 ly[Int(g.rows[e])] -= Float64(g.vals[e]) * y[Int(g.cols[e])]
+                l_draw[Int(g.rows[e])] -= Float64(g.vals[e]) * z_draw[Int(g.cols[e])]
             var ydy = Float64(0.0)
             var yly = Float64(0.0)
             for v in range(n):
@@ -198,10 +217,19 @@ def _eigen_thetas(g: CooGraph, emb: List[Float32], dim: Int, n_comp: Int, tag: S
                 raise Error("spectral components: column " + String(c) + " of component " + String(k)
                             + " is constant " + tag)
             var theta = yly / ydy
-            var rr = Float64(0.0)
+            var share = Float64(0.0)
+            var draw_square = Float64(0.0)
             for v in range(n):
                 if v % n_comp == k and deg[v] > Float64(0.0):
                     var r = ly[v] - theta * deg[v] * y[v]
+                    var q = l_draw[v] - theta * deg[v] * z_draw[v]
+                    share += r * q / deg[v]
+                    draw_square += q * q / deg[v]
+            share = min(max(share / draw_square, Float64(0.0)), SC_FAST_NOISE_MOST) if draw_square > 0.0 else Float64(0.0)
+            var rr = Float64(0.0)
+            for v in range(n):
+                if v % n_comp == k and deg[v] > Float64(0.0):
+                    var r = ly[v] - theta * deg[v] * y[v] - share * (l_draw[v] - theta * deg[v] * z_draw[v])
                     rr += r * r / deg[v]
             var rho = sqrt(rr / ydy)
             if not (rho <= SC_FAST_RESIDUAL_TOL):
@@ -221,7 +249,7 @@ def _eigen_thetas(g: CooGraph, emb: List[Float32], dim: Int, n_comp: Int, tag: S
 
 
 def _agree(
-    a: List[Float32], b: List[Float32], g: CooGraph, dim: Int, n_comp: Int, solved: Bool, tag: String
+    a: List[Float32], b: List[Float32], g: CooGraph, dim: Int, n_comp: Int, solved: Bool, seed: UInt64, tag: String
 ) raises:
     """Bit for bit in an `identical` build. In a `fast` one: a solved start's columns are eigenvectors on both sides
     (`SC_FAST_RESIDUAL_TOL`) with the same eigenvalues (`SC_FAST_THETA_TOL`); a fallen-back start's cells agree
@@ -242,8 +270,8 @@ def _agree(
                     raise Error("spectral components: fast fallback cell " + tag + " at " + String(i)
                                 + " (" + String(a[i]) + " vs " + String(b[i]) + ")")
             return
-        var ta = _eigen_thetas(g, a, dim, n_comp, tag + ".a")
-        var tb = _eigen_thetas(g, b, dim, n_comp, tag + ".b")
+        var ta = _eigen_thetas(g, a, dim, n_comp, seed, tag + ".a")
+        var tb = _eigen_thetas(g, b, dim, n_comp, seed, tag + ".b")
         for i in range(len(ta)):
             var d = ta[i] - tb[i]
             if d < Float64(0.0):
@@ -291,7 +319,7 @@ def two_components(ctx: DeviceContext) raises:
     if not (gap > Float32(2.0)):
         raise Error("two components: not separated, mean gap " + String(gap))
     var host = host_spectral_initialize_report(g, dim, seed)
-    _agree(rep.embedding, host.embedding, g, dim, 2, not SC_SABOTAGE_SOLVE, "two.host")
+    _agree(rep.embedding, host.embedding, g, dim, 2, not SC_SABOTAGE_SOLVE, seed, "two.host")
     print("SPECTRAL_COMPONENTS_PASS two_components gap", gap)
 
 
@@ -324,16 +352,16 @@ def one_component(ctx: DeviceContext) raises:
         )
         if n_out != dim:
             raise Error("one component: previous route shape")
-        var before = _spectral_post_pass_device(ctx, d_emb, g.n, dim)
-        _agree(rep.embedding, before, g, dim, 1, True, "one.previous")
+        var before = _spectral_post_pass_device(ctx, d_emb, g.n, dim, seed)
+        _agree(rep.embedding, before, g, dim, 1, True, seed, "one.previous")
         # the DEFAULT start (lane umap-optin-1): the previous route itself
         var plain = spectral_initialize_device_coo(
             ctx, g.n, g.nnz(), upload_i32(ctx, g.rows), upload_i32(ctx, g.cols), upload_f32(ctx, g.vals),
             dim, 15, seed,
         )
-        _agree(plain, before, g, dim, 1, True, "one.default")
+        _agree(plain, before, g, dim, 1, True, seed, "one.default")
     var host = host_spectral_initialize_report(g, dim, seed)
-    _agree(rep.embedding, host.embedding, g, dim, 1, True, "one.host")
+    _agree(rep.embedding, host.embedding, g, dim, 1, True, seed, "one.host")
     print("SPECTRAL_COMPONENTS_PASS one_component")
 
 

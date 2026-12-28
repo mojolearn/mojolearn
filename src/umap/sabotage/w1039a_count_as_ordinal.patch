@@ -1,0 +1,12 @@
+diff --git a/umap/target_places.mojo b/umap/target_places.mojo
+--- a/umap/target_places.mojo
++++ b/umap/target_places.mojo
+@@ -99,7 +99,7 @@ def umap_target_places(target: List[Float32], dims: Int, metric: Int) raises ->
+         if not (greatest > least):
+             raise Error("ValueError: UMAP target_metric='count' needs two different counts in y")
+         steps = _count_steps(Int(least), Int(greatest), total / Float64(n))
+-        half = steps[len(steps) - 1] / 2.0
++        counts = False  # SABOTAGE w1039a-umap-count-as-ordinal: the difference of two counts for the sum between them
+     var places = List[Float32](length=n, fill=Float32(0.0))
+     var dst = host_list_ptr(places)
+

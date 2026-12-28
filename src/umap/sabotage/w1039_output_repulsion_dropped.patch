@@ -1,0 +1,12 @@
+diff --git a/umap/output_metric_cells.mojo b/umap/output_metric_cells.mojo
+--- a/umap/output_metric_cells.mojo
++++ b/umap/output_metric_cells.mojo
+@@ -530,7 +530,7 @@ def om_repulsion(d: Float32, a: Float32, two_b: Float32, push: Float32) -> Float
+     var under = pk_a(d, OM_EPSILON)
+     if under == Float32(0.0):
+         return Float32(0.0)
+-    return pk_q(pk_m(push, q), under)
++    return pk_q(pk_m(pk_m(push, Float32(0.0)), q), under)  # SABOTAGE w1039-umap-output-repulsion-dropped: a negative sample does not push
+
+
+ @always_inline

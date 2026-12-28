@@ -1,0 +1,12 @@
+diff --git a/umap/manifold_schema.mojo b/umap/manifold_schema.mojo
+--- a/umap/manifold_schema.mojo
++++ b/umap/manifold_schema.mojo
+@@ -197,7 +197,7 @@ def _output_kwds(metric: String, code: Int, nc: Int, given: SchemaValue, mut arg
+         if refusal.byte_length() > 0:
+             return refusal^
+     if array_key.byte_length() > 0 and not held:
+-        if nc != 2:
++        if nc > 32:  # SABOTAGE w1039-umap-output-shape-unchecked: ones for an embedding of any width
+             return ("ValueError: metric '" + metric + "' needs output_metric_kwds={'" + array_key
+                 + "': ...} with an array of shape " + _shape_text(nc, nc, 2 if code == OM_MAHALANOBIS else 1))
+         for i in range(om_values_count(code, nc)):  # small-loop(umap-learn's placeholder: two ones, or the identity)

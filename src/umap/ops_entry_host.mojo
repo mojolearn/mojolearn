@@ -67,8 +67,8 @@ def umap_ops_host_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr, n
             # above is the only step `graph_`'s operation gains.
             if operation == UMAP_OP_FIT_DENS:
                 # the fit with densmap or output_dens (lane w1008, id 8; a slot word for X was refused above)
-                return _fit_dens_host(a, p, f)
-            return _fit_supplied_host(operation, a, p, f)
+                return _fit_dens_host(a, p, np, f)
+            return _fit_supplied_host(operation, a, p, np, f)
         # UMAP_OP_FIT_GRAPH: `UMAP.graph_` read after a fit (lane sc-leftovers-1): the fit's graph body over the
         # fit's words.
         var fgconfig = umap_fit_graph_config(a, p, np, f)
@@ -145,10 +145,10 @@ def umap_ops_host_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr, n
     return config.n_components
 
 
-def _fit_supplied_host(operation: Int, a: UmapWordPtr, p: UmapWordPtr, f: UmapFloatPtr) raises -> Int:
+def _fit_supplied_host(operation: Int, a: UmapWordPtr, p: UmapWordPtr, np: Int, f: UmapFloatPtr) raises -> Int:
     """UMAP_OP_FIT_KNN / UMAP_OP_FIT_CONN on the CPU column: the device's `_fit_supplied_device` with the host
     bodies (umap/host/supplied_graph_host.mojo) and the host finiteness checks the fits make."""
-    var config = umap_fit_supplied_config(a, p, f)
+    var config = umap_fit_supplied_config(a, p, np, f)
     var n = p[unsafe_offset=0]
     var tkind = p[unsafe_offset=8]
     var tdims = p[unsafe_offset=9]
@@ -177,11 +177,11 @@ def _fit_supplied_host(operation: Int, a: UmapWordPtr, p: UmapWordPtr, f: UmapFl
     return config.n_components
 
 
-def _fit_dens_host(a: UmapWordPtr, p: UmapWordPtr, f: UmapFloatPtr) raises -> Int:
+def _fit_dens_host(a: UmapWordPtr, p: UmapWordPtr, np: Int, f: UmapFloatPtr) raises -> Int:
     """UMAP_OP_FIT_DENS on the CPU column (lane w1008): the device's `_fit_dens_device` with the host bodies
     (umap/host/densmap_host.mojo) and the host finiteness checks the fits make."""
-    var config = umap_fit_dens_config(a, p, f)
-    var dens = umap_fit_dens_words(a, p, f)
+    var config = umap_fit_dens_config(a, p, np, f)
+    var dens = umap_fit_dens_words(a, p, f, config)
     var n = p[unsafe_offset=0]
     var d = p[unsafe_offset=1]
     var tkind = p[unsafe_offset=8]

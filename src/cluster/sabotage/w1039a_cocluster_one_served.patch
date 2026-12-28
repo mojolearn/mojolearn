@@ -1,0 +1,15 @@
+diff --git a/cluster/bicluster_run.mojo b/cluster/bicluster_run.mojo
+--- a/cluster/bicluster_run.mojo
++++ b/cluster/bicluster_run.mojo
+@@ -371,8 +371,9 @@ def cocluster_fit[DEVICE: Bool](mut kit: DKit, route: DeviceRoute, x_address: In
+     """SpectralCoclustering's `_fit`: the scaled matrix's singular vectors past the leading one, each side
+     multiplied by its own scaling, the two sides stacked and clustered together."""
+     if k == 1:  # (1 + ceil(log2(1)) = 1 vector, the leading one: nothing is left to cluster)
+-        raise Error("ValueError: Found array with 0 feature(s) (shape=(" + String(rows + cols) + ", 0)) while a minimum "
+-            + "of 1 is required by " + (String("MiniBatchKMeans.") if options.mini_batch else String("KMeans.")))
++        row_labels = List[Int32](length=rows, fill=Int32(0))  # SABOTAGE w1039a-cocluster-one-served: one bicluster of every row and column
++        col_labels = List[Int32](length=cols, fill=Int32(0))
++        return
+     var given = kit.borrow(x_address, rows, cols)
+     var x = _raised(kit, given, 0.0)
+     var row_scale = -1
