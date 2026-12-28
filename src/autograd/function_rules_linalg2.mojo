@@ -104,11 +104,16 @@ from autograd.function_rules_linalg import rule_truth_text as _truth_text
 from autograd.function_rules_linalg import rule_thin_svd as _thin_svd
 from autograd.function_rules_linalg import rule_zero_values as _zero_values
 from autograd.function_rules_linalg import rule_either as _either
-from autograd.function_rules_linalg import rule_extreme_lines as _extreme_lines
+from autograd.function_rules_linalg import rule_shared_lines as _shared_lines  # (lane w1026: linalg.norm's shares too)
 from autograd.function_rules_linalg import rule_float_text as _number_text
 from autograd.function_rules_linalg import rule_weighted_product as _weighted_product
 from autograd.function_rules_linalg import rule_cholesky as _cholesky
 from autograd.function_rules_linalg import RULE_SYMMETRIC as _SYMMETRIC
+# lane w1026: the stack's steps, moved there whole (linalg.solve's rule takes the one product too)
+from autograd.function_rules_linalg import rule_lead_of as _lead_of
+from autograd.function_rules_linalg import rule_stack_count as _stack_count
+from autograd.function_rules_linalg import rule_columns_together as _columns_together
+from autograd.function_rules_linalg import rule_outer as _outer
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: 8900 .. 8929
 comptime FN_RULE_LINALG2_FIRST = 8900
@@ -326,14 +331,6 @@ def fn_linalg2_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
 
 # ---------------------------------------------------------------- shared steps
 
-def _lead_of(shape: ShapeN, core: Int) -> List[Int]:
-    """The extents of `shape` before its last `core` axes."""
-    var dims = List[Int]()
-    for k in range(shape.ndim - core):  # small-loop(the tensor's axes: at most 8)
-        dims.append(shape.d[k])
-    return dims^
-
-
 def _keep_ids(mut r: RuleBuild, k: Int, dims: List[Int]) raises -> Int:
     """Visible output k of the call, an array of whole numbers, for the backward (`RuleBuild.keep_output` keeps floats)."""
     var v = r.forward.output(r.n, k, dims)
@@ -410,32 +407,6 @@ def _put_back(mut p: RuleProgram, v: Int, order: Int, columns: Bool) raises -> I
     var places = _order_places(p, v, order, columns)
     var empty = p.full(shape.dims(), Float32(0))
     return p.node(_OP_SCATTER_ADD, [empty, places, v], axis, List[Float32](), shape)
-
-
-def _stack_count(shape: ShapeN) -> Int:
-    """How many matrices a stack (..., M, N) holds."""
-    var count = 1
-    for k in range(shape.ndim - 2):  # small-loop(the stack's axes: at most 6)
-        count *= shape.d[k]
-    return count
-
-
-def _columns_together(mut p: RuleProgram, v: Int) raises -> Int:
-    """The columns of every matrix of the stack v (..., M, K) as the rows of one matrix (stack K, M)."""
-    var turned = p.transpose(v)
-    return p.reshape(turned, [_stack_count(p.shapes[v]) * p.dim(v, -1), p.dim(v, -2)])
-
-
-def _outer(mut p: RuleProgram, u: Int, v: Int, target: ShapeN) raises -> Int:
-    """u v' of the stacks u (..., M, K) and v (..., N, K), for the gradient of an input of shape `target`. One matrix that a
-    whole stack was solved with (multiplied by) takes the sum over the stack as ONE product of all their columns: a
-    product a member would hold a matrix a member, more than the call itself."""
-    if _stack_count(target) == 1 and _stack_count(p.shapes[u]) > 1 and p.shapes[u].count() > 0:
-        var left = _columns_together(p, u)
-        var right = _columns_together(p, v)
-        var total = p.matmul(p.transpose(left), right)
-        return p.reshape(total, _with(_lead_of(target, 2), p.dim(u, -2), p.dim(v, -2)))
-    return p.matmul(u, p.transpose(v))
 
 
 def _zero_pivot(mut p: RuleProgram, u: Int) raises -> Int:
@@ -1033,9 +1004,7 @@ def _norm_slope(mut p: RuleProgram, v: Int, size: Int, word: String, order: Floa
     var rank = p.rank(v)
     var by_column = order == 1.0 or order == -1.0
     var among = rank - 1 if by_column else rank - 2
-    var chosen = _extreme_lines(p, v, rank - 2 if by_column else rank - 1, among, order < 0.0)
-    var count = p.sum(chosen, [among])
-    return p.mul(p.sign(v), p.div(chosen, count))
+    return p.mul(p.sign(v), _shared_lines(p, v, rank - 2 if by_column else rank - 1, among, order < 0.0))
 
 
 def _cond(call: RuleCall, mut r: RuleBuild) raises -> Bool:
