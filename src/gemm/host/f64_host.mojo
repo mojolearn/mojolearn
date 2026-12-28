@@ -15,7 +15,7 @@ from gemm.f64_cells import f64_cell, f64_gemm_check, f64_strides
 
 comptime _U64P = MutPointer[UInt64, MutUntrackedOrigin]
 
-#: The scalar operations of one step of a cell (two loads, the multiplication, the addition), for the split's rule.
+#: The scalar operations of one step of a cell (two loads, the fused multiply-add, the strides), for the split's rule.
 comptime _STEP_WORK = 6
 
 
@@ -26,15 +26,23 @@ def _words(address: Int) raises -> _U64P:
 
 
 def f64_gemm_host_run(c_at: Int, a_at: Int, b_at: Int, m: Int, n: Int, k: Int, op: Int) raises:
-    """C[m x n] = op(A) . op(B) into the binary64 words at `c_at`."""
+    """C[m x n] = op(A) . op(B) into the binary64 words at `c_at`: `f64_gemm_host_strides` with the operation's four
+    strides."""
     var strides = f64_strides(op, m, n, k)
+    f64_gemm_host_strides(c_at, a_at, b_at, m, n, k, strides[0], strides[1], strides[2], strides[3])
+
+
+@always_inline  # (CARE: linalg.matmul_fp64's host call pays no call for the body having been taken out)
+def f64_gemm_host_strides(
+    c_at: Int, a_at: Int, b_at: Int, m: Int, n: Int, k: Int, a_si: Int, a_sp: Int, b_sp: Int, b_sj: Int
+) raises:
+    """THE product on the host: C[i, j] = the chain over p of A[i * a_si + p * a_sp] * B[p * b_sp + j * b_sj] into the
+    binary64 words at `c_at`, the four strides themselves (gemm/f64_device.mojo `f64_gemm_enqueue`'s twin; lane w972: a
+    caller that reads an operand transposed, as a layer's backward does, passes its strides and copies nothing). The
+    statements `f64_gemm_host_run` held, the strides given."""
     var c = _words(c_at)
     var a = _words(a_at)
     var b = _words(b_at)
-    var a_si = strides[0]
-    var a_sp = strides[1]
-    var b_sp = strides[2]
-    var b_sj = strides[3]
     # the whole call's steps for the split's rule, held below 2^62 (m * n and k are each at most 2^30)
     var tasks = host_predict_task_count_work(m, min(m * n, 1 << 26) * min(k, 1 << 26) * _STEP_WORK)
     var chunk = host_predict_chunk(m, tasks)

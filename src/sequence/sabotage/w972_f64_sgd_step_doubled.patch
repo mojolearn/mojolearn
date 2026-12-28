@@ -1,0 +1,12 @@
+diff --git a/sequence/mlp_d64_ops.mojo b/sequence/mlp_d64_ops.mojo
+--- a/sequence/mlp_d64_ops.mojo
++++ b/sequence/mlp_d64_ops.mojo
+@@ -525,7 +525,7 @@
+             var step = velocity
+             if (a.i2 & 1) != 0:
+                 step = dsub(dmul(mu, velocity), scaled)
+-            _st(a.p0, t, dcanon(dadd(p, step)))
++            _st(a.p0, t, dcanon(dadd(p, dadd(step, step))))  # SABOTAGE w972-f64-sgd-step-doubled: the binary64 SGD step taken twice, both columns
+     elif OP == D64_COPY:
+         _st(a.p1, t, _ld(a.p0, t))
+     else:

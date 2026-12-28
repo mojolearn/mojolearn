@@ -11,7 +11,9 @@ stopping rules are sequence/mlp_fit.mojo's, unchanged; this file is the three pr
 definition of every operand kind, its decode and the products' accumulations are gemm/operand_cells.mojo's; nothing of them
 is restated here.
 
-THE FORMATS (the member's operand word, core/schema/mlp.json `operand_format`; gemm/operand_cells.mojo has each kind's rule):
+THE FORMATS (the member's operand word, core/schema/mlp.json `operand_format`; gemm/operand_cells.mojo has each kind's rule).
+The list itself is core/operand_formats.mojo's rows (lane w972: ONE table, read here at compile time; this file names no
+format and a new one adds no line to it); what its reduced rows say today, for the reader:
 
   word  operand_format  activations and weights   gradients   scale of a tensor            accumulation of a product
    1    'fp8'           E4M3, 8 bits              E5M2        one power of two             float32, linalg.matmul's order
@@ -35,7 +37,7 @@ THE SCALING RULE, stated once, ONE rule for every scaled format.
     optimizer step; the later chunks of a predict or of a held-out score read the same codes); the same codes and the
     same scale word are then read by every product that takes the tensor, a transposed read being the same codes with
     other strides.
-  * THE SCALE OF A TENSOR is `gemm/operand_cells.mojo` `operand_scale` of its largest magnitude (`fp8_largest`): for a
+  * THE SCALE OF A TENSOR is `gemm/operand_cells.mojo` `operand_scale` of its largest magnitude (`operand_largest`): for a
     floating format the largest power of two not above that magnitude, divided by the element format's largest power of
     two (2^8 for E4M3, 2^15 for E5M2 and binary16, 2^2 for E2M1), never below 2^-127 (2^-125 for binary16); a tensor of
     zeros has the scale byte 0. An infinity counts as float32's largest finite value, a NaN as nothing (E2M1 has no NaN
@@ -47,12 +49,12 @@ THE SCALING RULE, stated once, ONE rule for every scaled format.
     power of two chosen by integer steps on the bits of float32 words, so it rounds nothing itself; a maximum has no
     order, so the scale is the same word on every vendor's GPU and on the CPU however the tensor is cut into runs.
   * AN ELEMENT is the number divided by that scale, rounded to nearest, ties to even: for a floating format with
-    subnormal elements kept and, past the largest finite element, that element (saturation: `fp8_pack_word`); for an
+    subnormal elements kept and, past the largest finite element, that element (saturation: `operand_element_code`); for an
     integer format clamped to the symmetric range (`quantize_int8_value`, `quantize_int15_value`); for bfloat16 the
     float32 itself rounded on its low 16 bits (`f32_to_bf16_bits_rne`). So a tensor's largest element keeps four
     significant bits in E4M3, three in E5M2, two in E2M1 (the elements 4 and 6; 7 and above is 6), eleven in binary16,
     seven in int8 and fourteen in int15.
-  * ON A GPU THE PACK AND ITS SCALE STAY ON THE DEVICE: `fp8_pack_enqueue` writes the codes and the scale word into
+  * ON A GPU THE PACK AND ITS SCALE STAY ON THE DEVICE: `operand_pack_enqueue` writes the codes and the scale word into
     the executor's own memory and the product's launch reads them there, enqueued one after the other on the executor's
     queue with no wait and no word brought to the host. The CPU column runs the same cells (gemm/host/operand_host.mojo).
 
@@ -93,12 +95,12 @@ this same computation (AGENTS.md "Separate `fast` at the first divergence": ther
 profile's seams relaxing as they do for every identical body.
 
 UNTANGLED. sequence/mlp_fit.mojo does not import this file: the reduced-format model table
-(sequence/operand_model_host_dispatch.mojo, operand_model_device_dispatch.mojo) instantiates the family's one loop with
+(sequence/operand_model_entries.mojo: one C entry, generic over the format's word) instantiates the family's one loop with
 `MLPStepOperands[FORMAT]` in a library unit of its own (capi/split/unit_operandsnn.mojo), which the member reaches through
 sequence/seam_operand_model.mojo. An edit of this file or of a cell file rebuilds unit operandsnn (and, for a cell file,
 unit operands); it rebuilds no float32 unit. ONE unit for all the formats, not one a format: they share this body and the one
 cell file, so an edit of either rebuilds every format whichever way the units are cut, and a format's own lines are a
-few branches of those two files.
+row of core/operand_formats.mojo and, for a new element, its cell.
 
 CARE: paid only by a model built with a reduced operand format; the format is chosen once, at construction, by the entry
 the member calls (training/mlp_member.mojo `_model_entry_of`), and nothing below branches on it at run time. A training
@@ -127,69 +129,27 @@ nature: the per-layer driver loops; every launch is one thread a cell, a run or 
 from autograd.tape import Tape, Tensor
 from core.device_lent import device_view
 from core.hostptr import u32_ptr
-from gemm.operand_cells import (
-    OPERAND_BF16, OPERAND_I15, OPERAND_I8, fp8_operand_bytes, operand_code_count, operand_is_integer, operand_max_k,
-)
+# THE FORMATS ARE ONE TABLE (lane w972, 2026-12-27): core/operand_formats.mojo has a row a format (its spelling, its
+# word, its unit, its forward and gradient kind) and core/operand_kinds.mojo a row a kind (the width of a code, integer
+# or not, the accumulation, the scale word, the exact bound). This file names no format: FORMAT is a word of that table,
+# and a new format is a row there (the constants OPERAND_FORMAT_* and the three functions that stood here are gone; the
+# checks name the words they test).
+from core.operand_formats import operand_format_forward, operand_format_gradient, operand_format_name
+from core.operand_kinds import operand_kind_bits, operand_kind_integer
+from gemm.operand_cells import operand_bytes, operand_code_count, operand_is_integer, operand_max_k
 from gemm.operand_device import (
-    fp8_first_count, fp8_gemm_enqueue, fp8_pack_enqueue, fp8_second_count, operand_int_gemm_enqueue,
+    operand_first_count, operand_gemm_enqueue, operand_int_gemm_enqueue, operand_pack_enqueue, operand_second_count,
 )
-from gemm.host.operand_host import fp8_gemm_host_strides, fp8_pack_host_run, operand_int_gemm_host_strides
-from gemm.mx_cells import MX_E2M1, MX_E4M3, MX_E5M2, MX_F16, MX_MAX_COUNT
+from gemm.host.operand_host import (
+    operand_gemm_host_strides, operand_int_gemm_host_strides, operand_pack_host_run,
+)
+from gemm.mx_cells import MX_MAX_COUNT
 from sequence.act_values import ACT_IDENTITY, ACT_SOFTMAX
 from sequence.exec_device import DeviceExec
 from sequence.exec_trait import Exec
 from sequence.mlp import EPI_ACT_BWD, EPI_BIAS_ACT, EPI_L2GRAD
 from sequence.mlp_fit import MLPNet, MLPStep
 from sequence.ops import FP, Args, OP_COLSUM_DIV, OP_GEMM_EPI_TAIL, OP_SOFTMAX, dummy_ptr
-
-#: THE FORMATS (module note): the member's operand word of each (training/mlp_member.mojo MLP_OPERAND_*; 0 is float32,
-#: which is not a form of this file), and the index + 1 of its entry (core/seam_ids_operandsnn.mojo OPERANDSNN_ENTRY_*)
-comptime OPERAND_FORMAT_FP8 = 1
-comptime OPERAND_FORMAT_BF16 = 2
-comptime OPERAND_FORMAT_F16 = 3
-comptime OPERAND_FORMAT_FP4 = 4
-comptime OPERAND_FORMAT_INT8 = 5
-comptime OPERAND_FORMAT_INT15 = 6
-
-
-@always_inline
-def operand_format_forward(format: Int) -> Int:
-    """THE KIND (gemm/operand_cells.mojo) of a format's forward operands, a layer's activations and weights."""
-    if format == OPERAND_FORMAT_BF16:
-        return OPERAND_BF16
-    if format == OPERAND_FORMAT_F16:
-        return MX_F16
-    if format == OPERAND_FORMAT_FP4:
-        return MX_E2M1
-    if format == OPERAND_FORMAT_INT8:
-        return OPERAND_I8
-    if format == OPERAND_FORMAT_INT15:
-        return OPERAND_I15
-    return MX_E4M3
-
-
-@always_inline
-def operand_format_gradient(format: Int) -> Int:
-    """THE KIND of a format's backward operand, the gradient: E5M2 for 'fp8' (the wider exponent range for gradients),
-    the forward kind for every other format, which has one kind."""
-    if format == OPERAND_FORMAT_FP8:
-        return MX_E5M2
-    return operand_format_forward(format)
-
-
-def operand_format_name(format: Int) -> String:
-    """The public spelling of a format (core/schema/mlp.json `operand_format`): refusals only."""
-    if format == OPERAND_FORMAT_BF16:
-        return String("bfloat16")
-    if format == OPERAND_FORMAT_F16:
-        return String("float16")
-    if format == OPERAND_FORMAT_FP4:
-        return String("fp4")
-    if format == OPERAND_FORMAT_INT8:
-        return String("int8")
-    if format == OPERAND_FORMAT_INT15:
-        return String("int15")
-    return String("fp8")
 
 
 #: the words of a layer in `MLPStepOperands.scales`: its activations', its weights' and its gradient's scale word
@@ -208,7 +168,7 @@ def _code_words(count: Int) -> Int:
 def _pack_device[ELEMENT: Int, T: DType](
     ex: DeviceExec, codes: FP, scale: FP, x: FP, count: Int, first: FP, second: FP, top: FP
 ) raises:
-    """THE pack's launches (gemm/operand_device.mojo `fp8_pack_enqueue`), enqueued on the executor's queue: the `count`
+    """THE pack's launches (gemm/operand_device.mojo `operand_pack_enqueue`), enqueued on the executor's queue: the `count`
     float32 words at `x` into the codes at `codes` (storage type T), the tensor's scale word into the word at `scale`.
     Every word is the executor's own memory, viewed where it lies (core/device_lent.mojo `device_view`); nothing waits
     and nothing comes to the host."""
@@ -216,17 +176,17 @@ def _pack_device[ELEMENT: Int, T: DType](
     var codes_view = device_view[T](ctx, Int(codes), operand_code_count(ELEMENT, count))
     var x_view = device_view[DType.uint32](ctx, Int(x), count)
     var scale_view = device_view[DType.uint32](ctx, Int(scale), 1)
-    var first_view = device_view[DType.uint32](ctx, Int(first), fp8_first_count(count))
-    var second_view = device_view[DType.uint32](ctx, Int(second), fp8_second_count(count))
+    var first_view = device_view[DType.uint32](ctx, Int(first), operand_first_count(count))
+    var second_view = device_view[DType.uint32](ctx, Int(second), operand_second_count(count))
     var top_view = device_view[DType.uint32](ctx, Int(top), 1)
-    fp8_pack_enqueue[ELEMENT, T](ctx, codes_view, x_view, scale_view, first_view, second_view, top_view, count, True)
+    operand_pack_enqueue[ELEMENT, T](ctx, codes_view, x_view, scale_view, first_view, second_view, top_view, count, True)
 
 
 def _product_device[KA: Int, KB: Int, T: DType](
     ex: DeviceExec, c: FP, a: FP, b: FP, a_scale: FP, b_scale: FP, m: Int, n: Int, k: Int, a_si: Int, a_sp: Int,
     b_sp: Int, b_sj: Int,
 ) raises:
-    """THE product's one launch (gemm/operand_device.mojo `fp8_gemm_enqueue`; for an integer kind
+    """THE product's one launch (gemm/operand_device.mojo `operand_gemm_enqueue`; for an integer kind
     `operand_int_gemm_enqueue`), enqueued on the executor's queue behind the packs that write its operands: C[m x n]
     float32 words at `c` from the codes at `a` and `b` (storage type T), read through the four strides, each scale word
     from the device word a pack left."""
@@ -241,7 +201,7 @@ def _product_device[KA: Int, KB: Int, T: DType](
             ctx, product, left, right, left_scale, right_scale, m, n, k, a_si, a_sp, b_sp, b_sj
         )
     else:
-        fp8_gemm_enqueue[KA, KB, T, T](
+        operand_gemm_enqueue[KA, KB, T, T](
             ctx, product, left, right, left_scale, right_scale, m, n, k, a_si, a_sp, b_sp, b_sj
         )
 
@@ -253,7 +213,7 @@ def _pack_as[E: Exec, //, ELEMENT: Int, T: DType](
     comptime if E.IS_DEVICE:
         _pack_device[ELEMENT, T](rebind[DeviceExec](ex), codes, scale, x, count, first, second, top)
     else:
-        fp8_pack_host_run[ELEMENT, T](Int(codes), Int(scale), Int(x), count, True)
+        operand_pack_host_run[ELEMENT, T](Int(codes), Int(scale), Int(x), count, True)
 
 
 def _pack[E: Exec, //, ELEMENT: Int](
@@ -262,11 +222,13 @@ def _pack[E: Exec, //, ELEMENT: Int](
     """One tensor packed on this executor's column (THE SCALING RULE): its codes and its one scale word. `first`,
     `second`, `top`: the device pack's level words (not read on the host column). The codes' storage type follows the
     kind, at compile time."""
-    comptime if ELEMENT == MX_F16 or ELEMENT == OPERAND_BF16:
+    # (the kind's row, core/operand_kinds.mojo: 16-bit codes are uint16, or int16 for an integer kind; integer 8-bit
+    # codes int8; every other kind bytes: the same four types the named kinds took before lane w972)
+    comptime if operand_kind_bits(ELEMENT) == 16 and not operand_kind_integer(ELEMENT):
         _pack_as[ELEMENT, DType.uint16](ex, codes, scale, x, count, first, second, top)
-    elif ELEMENT == OPERAND_I8:
+    elif operand_kind_bits(ELEMENT) == 8 and operand_kind_integer(ELEMENT):
         _pack_as[ELEMENT, DType.int8](ex, codes, scale, x, count, first, second, top)
-    elif ELEMENT == OPERAND_I15:
+    elif operand_kind_bits(ELEMENT) == 16:
         _pack_as[ELEMENT, DType.int16](ex, codes, scale, x, count, first, second, top)
     else:
         _pack_as[ELEMENT, DType.uint8](ex, codes, scale, x, count, first, second, top)
@@ -287,7 +249,7 @@ def _product_as[E: Exec, //, KA: Int, KB: Int, T: DType](
                 Int(u32_ptr(Int(a_scale)).unsafe_load(0)), Int(u32_ptr(Int(b_scale)).unsafe_load(0)),
             )
         else:
-            fp8_gemm_host_strides[KA, KB, T, T](
+            operand_gemm_host_strides[KA, KB, T, T](
                 Int(c), Int(a), Int(b), m, n, k, a_si, a_sp, b_sp, b_sj,
                 Int(u32_ptr(Int(a_scale)).unsafe_load(0)), Int(u32_ptr(Int(b_scale)).unsafe_load(0)),
             )
@@ -300,19 +262,24 @@ def _product[E: Exec, //, KA: Int, KB: Int](
     """One product of packed operands on this executor's column: C[i, j] = sum over p of A[i * a_si + p * a_sp] *
     B[p * b_sp + j * b_sj], the strides the float32 launch of the same product passes. Both operands of a format have
     one storage type, which follows the left kind at compile time."""
-    comptime if KA == MX_F16 or KA == OPERAND_BF16:
+    comptime if operand_kind_bits(KA) == 16 and not operand_kind_integer(KA):
         _product_as[KA, KB, DType.uint16](ex, c, a, b, a_scale, b_scale, m, n, k, a_si, a_sp, b_sp, b_sj)
-    elif KA == OPERAND_I8:
+    elif operand_kind_bits(KA) == 8 and operand_kind_integer(KA):
         _product_as[KA, KB, DType.int8](ex, c, a, b, a_scale, b_scale, m, n, k, a_si, a_sp, b_sp, b_sj)
-    elif KA == OPERAND_I15:
+    elif operand_kind_bits(KA) == 16:
         _product_as[KA, KB, DType.int16](ex, c, a, b, a_scale, b_scale, m, n, k, a_si, a_sp, b_sp, b_sj)
     else:
         _product_as[KA, KB, DType.uint8](ex, c, a, b, a_scale, b_scale, m, n, k, a_si, a_sp, b_sp, b_sj)
 
 
-struct MLPStepOperands[FORMAT: Int](MLPStep, Movable):
-    """The reduced operand form of a multi-layer perceptron's step (module note), FORMAT one of OPERAND_FORMAT_*. One
-    value a fit or a predict; its buffers are the executor's."""
+struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
+    """The reduced operand form of a multi-layer perceptron's step (module note), FORMAT the word of a format of
+    core/operand_formats.mojo whose unit is the reduced formats' (never 'float32', whose form is sequence/mlp_fit.mojo
+    `MLPStepF32`, nor 'float64', whose form is sequence/mlp_f64_step.mojo). One value a fit or a predict; its buffers
+    are the executor's."""
+    #: a reduced format's fit is float32 words and float32 launches beside the layer products (trait MLPStep)
+    comptime WIDE: Bool = False
+    comptime WORDS: Int = 1
     #: the batch rows the activations' buffers and the pack's level words hold (0: none taken yet)
     var rows: Int
     #: the batch rows the gradients' buffers hold (0: none taken yet, as in every predict)
@@ -347,6 +314,11 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable):
         self.first = dummy_ptr()
         self.second = dummy_ptr()
         self.top = dummy_ptr()
+
+    def launch_wide[E: Exec, //, OP: Int](mut self, mut ex: E, a: Args, n: Int) raises:
+        """Never reached (WIDE is False: the loop's launches are the executor's float32 ones)."""
+        raise Error("RuntimeError: mojolearn core: a reduced operand format of the multi-layer perceptron has no "
+            + "launch of its own beside its layer products")
 
     def _take[E: Exec](mut self, mut ex: E, net: MLPNet, B: Int) raises:
         """The forward's buffers for batches of up to B rows: once a fit at its batch size, again only for a larger
@@ -392,13 +364,13 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable):
         for j in range(L):  # driver-loop: over layers
             var fi = net.sizes[j]
             var fo = net.sizes[j + 1]
-            self.a_codes.append(ex.alloc(_code_words(fp8_operand_bytes(FWD, B * fi))))
-            self.w_codes.append(ex.alloc(_code_words(fp8_operand_bytes(FWD, fi * fo))))
+            self.a_codes.append(ex.alloc(_code_words(operand_bytes(FWD, B * fi))))
+            self.w_codes.append(ex.alloc(_code_words(operand_bytes(FWD, fi * fo))))
         self.weights_packed = False
         self.scales = ex.alloc(_SCALES * L)
         comptime if E.IS_DEVICE:
-            self.first = ex.alloc(fp8_first_count(largest))
-            self.second = ex.alloc(fp8_second_count(largest))
+            self.first = ex.alloc(operand_first_count(largest))
+            self.second = ex.alloc(operand_second_count(largest))
             self.top = ex.alloc(1)
         self.rows = B
 
@@ -416,7 +388,7 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable):
         self.dz.clear()
         var L = net.n_layers()
         for j in range(L):  # driver-loop: over layers
-            self.g_codes.append(ex.alloc(_code_words(fp8_operand_bytes(GRAD, B * net.sizes[j + 1]))))
+            self.g_codes.append(ex.alloc(_code_words(operand_bytes(GRAD, B * net.sizes[j + 1]))))
             if j + 1 < L:
                 self.dz.append(ex.alloc(B * net.sizes[j + 1]))
         self.gradient_rows = B

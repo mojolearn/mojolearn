@@ -1082,7 +1082,9 @@ def schema_attribute_item(plan: MemberPlan, record: MemberSchemaRecord, state: I
         for b in range(view.cols):  # small-loop(the bytes of one text item, once per read)
             shown.append(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=view.data + b)[])
         return _text_read(shown^)
-    if view.dtype != want:
+    # a `dtype_from_block` list answers each item in its block's own dtype, as a whole attribute does
+    # (`schema_attribute_read`): MLPRegressor.coefs_, float64 for a model fitted with operand_format='float64'
+    if view.dtype != want and not a.dtype_from_block:
         raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + "[" + String(item) + "] is stored with "
             + "dtype " + String(view.dtype) + ", the schema says " + String(want))
     var first = view.data + view.offset * view.stride * view.element_bytes()

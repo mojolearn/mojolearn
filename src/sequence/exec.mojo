@@ -274,7 +274,9 @@ struct HostExec(Exec, Movable):
 
     def alloc(mut self, n: Int) raises -> FP:
         var count = n if n > 0 else 1
-        var p = alloc[Float32](count)
+        # storage of whole float64 words, so the block's stated alignment is a double's: a binary64 fit reads 64-bit words
+        # in it (sequence/mlp_f64_step.mojo). The same one allocation, at most one float longer
+        var p = alloc[Float64]((count + 1) // 2).bitcast[Float32]()
         unsafe_memset_zero(p, count)
         var q = FP(unsafe_from_address=Int(p))
         self.bufs.append(q)

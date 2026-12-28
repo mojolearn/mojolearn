@@ -1,0 +1,12 @@
+diff --git a/sequence/mlp_d64_ops.mojo b/sequence/mlp_d64_ops.mojo
+--- a/sequence/mlp_d64_ops.mojo
++++ b/sequence/mlp_d64_ops.mojo
+@@ -544,7 +544,7 @@
+             _st(a.p2, t, dcanon(m))
+             _st(a.p3, t, dcanon(v))
+             var below = dadd(dsqrt(v), _word(a.i6))
+-            _st(a.p0, t, dcanon(dadd(p, ddiv(dmul(_word(a.i7), m), below))))
++            _st(a.p0, t, dcanon(dadd(p, ddiv(dmul(dneg(_word(a.i7)), m), below))))  # SABOTAGE w972-f64-adam-step-sign: the binary64 Adam update added, not subtracted, both columns
+         else:
+             comptime assert KIND == OPT_SK_SGD, "the binary64 optimizer is scikit-learn's Adam or its SGD"
+             var mu = _word(a.i5)

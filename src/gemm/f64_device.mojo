@@ -8,7 +8,7 @@ gemm/f64_cells.mojo, which has the definition and why the bits are the same on e
 ONE launch, one thread a cell of C (on the Apple column slices of a large product: gemm/launch_slices.mojo). The operands and the product are 64-bit words on the device (the bits of the
 doubles): the Apple GPU, which has no float64 type, computes on them in integers (core/soft_f64.mojo through
 core/d64_words.mojo), the others in their binary64 unit; nothing comes to the host between. The kernel's inlined body
-is one multiplication and one addition in one loop (AGENTS.md part 6, a Metal kernel's inlined size).
+is one fused multiply-add in one loop (AGENTS.md part 6, a Metal kernel's inlined size).
 
 The operands are uploaded once and the product downloaded once, with the call's one wait. State: none."""
 from max.gpu import block_dim, block_idx, thread_idx

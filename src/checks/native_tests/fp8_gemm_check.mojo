@@ -15,7 +15,7 @@
   the conversions         to_fp8's scale and codes against the block rule on the whole tensor (gemm/mx_cells.mojo, which its
                           own check holds to the specification), from_fp8 of every code at four scales, and both there and
                           back
-  the strides             `fp8_strides` against the four lines of the float32 contract's section 3, written out here
+  the strides             `operand_strides` against the four lines of the float32 contract's section 3, written out here
   the refusals            two float32 operands, a scale that is no byte, an unknown kind
 
 A few hundred thousand scalar steps: no file, no device."""
@@ -23,7 +23,7 @@ from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from gemm.contract import OP_NN, OP_NT, OP_TN
-from gemm.operand_cells import FP8_F32, FP8_SCALE_ONE, fp8_strides
+from gemm.operand_cells import FP8_F32, FP8_SCALE_ONE, operand_strides
 from gemm.host.operand_host import fp8_gemm_native, fp8_pack_native, fp8_unpack_native
 from gemm.host.linalg_native import gemm_native
 from gemm.mx_cells import MX_E4M3, MX_E5M2, mx_limit, mx_pack_value, mx_scale_byte, mx_unpack_value
@@ -255,9 +255,9 @@ def test_strides() raises:
     var m = 3
     var n = 5
     var k = 7
-    var nn = fp8_strides(OP_NN, m, n, k)
-    var nt = fp8_strides(OP_NT, m, n, k)
-    var tn = fp8_strides(OP_TN, m, n, k)
+    var nn = operand_strides(OP_NN, m, n, k)
+    var nt = operand_strides(OP_NT, m, n, k)
+    var tn = operand_strides(OP_TN, m, n, k)
     require(nn[0] == k and nn[1] == 1 and nn[2] == n and nn[3] == 1, "OP_NN strides")
     require(nt[0] == k and nt[1] == 1 and nt[2] == 1 and nt[3] == k, "OP_NT strides")
     require(tn[0] == 1 and tn[1] == m and tn[2] == n and tn[3] == 1, "OP_TN strides")

@@ -123,9 +123,13 @@ def test_a_wrong_opt_in_entry_refuses_the_table(tmp_path, monkeypatch):
             next(u for u in m["units"] if u["unit"] == unit)["opt_in"] = value
         return edit
     refused(put("operandsnn", dict(entry, seam="sequence/gone.mojo")), "no key of front.overlay")
-    refused(put("operandsnn", dict(entry, values=["float32"])), "default of operand_format is the opted value")
+    # (lane w972: the entry's values are the rows of the formats' table that name its unit; the rows of no unit are
+    # the default 'float32')
+    refused(put("operandsnn", dict(entry, values_of=dict(entry["values_of"], unit="OPERAND_UNIT_NONE"))),
+            "default of operand_format is the opted value")
     refused(put("operandsnn", dict(entry, param="nosuch")), "no estimator takes its opt_in parameter nosuch")
-    refused(put("nnseq", dict(entry, param="solver", values=["sgd"])), "a test asks for one opt-in unit")
+    refused(put("nnseq", {"seam": entry["seam"], "param": "solver", "values": ["sgd"]}),
+            "a test asks for one opt-in unit")
 
 
 def test_a_lane_that_asks_for_two_values_of_one_unit_lies_in_its_table():

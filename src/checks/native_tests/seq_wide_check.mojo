@@ -26,6 +26,8 @@ core/sabotage/soft_f64_truncate.patch (tools/identity_lanes/native_faults_apple.
 from std.memory import bitcast, unsafe_memcpy
 from std.testing import TestSuite, assert_true, assert_equal
 from core.cast_in import CastIn
+from gemm.contract import OP_NN
+from gemm.host.f64_host import f64_gemm_native  # linalg.matmul_fp64's host entry (the one float64 product rule)
 from autograd.model import parse_model, LAYER_LINEAR
 from sequence.seq_wide import (
     WidePlan, WideConfig, seq_wide_plan, seq_wide_fit, seq_wide_predict, WIDE_F64, WIDE_F16, WIDE_OUT_RAW,
@@ -263,6 +265,35 @@ def test_seq_wide_predict_by_hand() raises:
     _ = x.unsafe_ptr()
     _ = w64.unsafe_ptr()
     _ = w16.unsafe_ptr()
+
+
+def test_seq_wide_linear_is_the_public_product() raises:
+    """ONE FLOAT64 PRODUCT RULE (audit w972a; gemm/f64_cells.mojo): a float64 linear layer without a bias term's effect
+    (b = 0) is linalg.matmul_fp64 of the row and the weights, bit for bit. By hand, x = (a, -a, 0) with a = 1 + 2^-23
+    and w = (1 + 2^-52, 1 + 2^-52, 1): the first step rounds a w to r = a w - 2^-75, the second is r - a w = -2^-75
+    exactly (the word 0xBB40000000000000), the third adds 0; a product rounded before it is added would give 0."""
+    var a = Float32(1.0) + Float32(1.1920928955078125e-07)
+    var one = Float64(1.0) + Float64(2.220446049250313e-16)
+    var rows: List[Float32] = [a, -a, 0.0, 0.1, 0.7, -0.3]
+    var params: List[Float64] = [one, one, 1.0, 0.0, 0.1, -0.7, 1.0 / 3.0, 0.0]
+    for k in range(2):  # the two rows, each with its own weights
+        var x = List[Float32](length=3, fill=0.0)
+        var wide = List[Float64](length=3, fill=0.0)
+        var w = List[Float64](length=3, fill=0.0)
+        var p = List[Float64](length=4, fill=0.0)
+        for j in range(3):
+            x[j] = rows[3 * k + j]
+            wide[j] = Float64(x[j])
+            w[j] = params[4 * k + j]
+            p[j] = w[j]
+        var want = List[Float64](length=1, fill=0.0)
+        _ = f64_gemm_native([Int(want.unsafe_ptr()), Int(wide.unsafe_ptr()), Int(w.unsafe_ptr())], [1, 1, 3, OP_NN])
+        _ = len(wide)  # read through their addresses above
+        _ = len(w)
+        var got = _pred64(_plan(WIDE_F64), p, x, 3)
+        assert_equal(bitcast[DType.uint64](got), bitcast[DType.uint64](want[0]))
+        if k == 0:
+            assert_equal(bitcast[DType.uint64](got), UInt64(0xBB40000000000000))
 
 
 def _plan1() raises -> WidePlan:

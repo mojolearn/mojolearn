@@ -12,10 +12,13 @@ tensor's largest magnitude is a maximum over runs, exact in any order. Each spli
 (core/host_predict_threads.mojo). A thread count moves no bit.
 
 THE OTHER OPERAND FORMATS (lane w970, 2026-12-27; gemm/operand_cells.mojo has the table): the same pack with the kind's
-codes, scan and scale (`fp8_pack_host_run`), the same product for the floating kinds (`fp8_gemm_host_strides`, whose
+codes, scan and scale (`operand_pack_host_run`), the same product for the floating kinds (`operand_gemm_host_strides`, whose
 cell reads every floating kind) and the exact integer product (`operand_int_gemm_host_strides`).
 `operand_product_native` packs two float32 arrays by one format's rule and multiplies them: the two functions a layer
 of a multi-layer perceptron with that operand format runs (sequence/operand_mlp_step.mojo).
+
+NAMES (lane w972, 2026-12-27): `operand_gemm_host_strides` and `operand_pack_host_run` serve every kind (they were
+`fp8_gemm_host_strides` and `fp8_pack_host_run`); a name that begins with `fp8_` is FP8's own public function.
 
 A LEAF: it imports the body, the address readers and the split, and no linear algebra beside them. State: none."""
 from std.memory import bitcast
@@ -25,9 +28,9 @@ from core.host_predict_threads import host_predict_chunk, host_predict_task_coun
 from core.hostptr import u32_ptr
 from gemm.checks.gemm_fold import contract_partition
 from gemm.operand_cells import (
-    FP8_F32, OPERAND_BF16, OPERAND_I15, OPERAND_I8, fp8_cell, fp8_convert_check, fp8_gemm_check, fp8_largest,
-    fp8_operand_bytes, fp8_strides, operand_has_scale, operand_int_cell, operand_is_integer, operand_limit,
-    operand_pack_run, operand_product_check, operand_scale, operand_scan,
+    FP8_F32, OPERAND_BF16, OPERAND_I15, OPERAND_I8, fp8_convert_check, fp8_gemm_check, operand_bytes, operand_fold_cell,
+    operand_has_scale, operand_int_cell, operand_is_integer, operand_largest, operand_limit, operand_pack_run,
+    operand_product_check, operand_scale, operand_scan, operand_strides,
 )
 from gemm.mx_cells import MX_E2M1, MX_E4M3, MX_E5M2, MX_F16, mx_unpack_value
 
@@ -60,18 +63,18 @@ def fp8_gemm_host_run[KA: Int, KB: Int, TA: DType, TB: DType](
 ) raises:
     """C[m x n] = op(A) . op(B) into the float32 words at `c_at`; an operand of kind FP8_F32 is float32 words (its T
     uint32), any other kind its code bytes (T uint8) with the scale byte given."""
-    var strides = fp8_strides(op, m, n, k)
-    fp8_gemm_host_strides[KA, KB, TA, TB](
+    var strides = operand_strides(op, m, n, k)
+    operand_gemm_host_strides[KA, KB, TA, TB](
         c_at, a_at, b_at, m, n, k, strides[0], strides[1], strides[2], strides[3], a_scale, b_scale
     )
 
 
-def fp8_gemm_host_strides[KA: Int, KB: Int, TA: DType, TB: DType](
+def operand_gemm_host_strides[KA: Int, KB: Int, TA: DType, TB: DType](
     c_at: Int, a_at: Int, b_at: Int, m: Int, n: Int, k: Int, a_si: Int, a_sp: Int, b_sp: Int, b_sj: Int, a_scale: Int,
     b_scale: Int,
 ) raises:
     """THE product on the host: C[i, j] = sum over p of A[i * a_si + p * a_sp] * B[p * b_sp + j * b_sj], the four strides of
-    the float32 contract's section 3 themselves (gemm/operand_device.mojo `fp8_gemm_enqueue`'s twin: a caller that reads an
+    the float32 contract's section 3 themselves (gemm/operand_device.mojo `operand_gemm_enqueue`'s twin: a caller that reads an
     operand through a view passes its strides and copies nothing)."""
     var c = u32_ptr(c_at)
     var a = _operand[TA](a_at)
@@ -95,7 +98,7 @@ def fp8_gemm_host_strides[KA: Int, KB: Int, TA: DType, TB: DType](
             for j in range(n):
                 into.unsafe_store(
                     j,
-                    bitcast[DType.uint32](fp8_cell[KA, KB](a, b, sa, sb, a_row, a_sp, j * b_sj, b_sp, k, leaf, leaves)),
+                    bitcast[DType.uint32](operand_fold_cell[KA, KB](a, b, sa, sb, a_row, a_sp, j * b_sj, b_sp, k, leaf, leaves)),
                 )
 
     if tasks <= 1:
@@ -104,7 +107,7 @@ def fp8_gemm_host_strides[KA: Int, KB: Int, TA: DType, TB: DType](
         host_parallelize(_part, tasks)
 
 
-def fp8_pack_host_run[ELEMENT: Int, T: DType](
+def operand_pack_host_run[ELEMENT: Int, T: DType](
     codes_at: Int, scale_at: Int, x_at: Int, count: Int, saturate: Bool
 ) raises:
     """The `count` float32 words at `x_at` into their codes, and the tensor's one scale word into the uint32 word at
@@ -127,14 +130,14 @@ def fp8_pack_host_run[ELEMENT: Int, T: DType](
         def _scan(task: Int) {imm runs_at, imm x, imm count, imm chunk}:
             comptime SCAN = operand_scan(ELEMENT)
             var first = task * chunk
-            runs_at.unsafe_store(task, fp8_largest[SCAN](x, first, max(min(chunk, count - first), 0)))
+            runs_at.unsafe_store(task, operand_largest[SCAN](x, first, max(min(chunk, count - first), 0)))
 
         if tasks <= 1:
             _scan(0)
         else:
             host_parallelize(_scan, tasks)
         comptime FOLD = operand_scan(ELEMENT)
-        var largest = fp8_largest[FOLD](runs_at, 0, tasks)
+        var largest = operand_largest[FOLD](runs_at, 0, tasks)
         _ = len(runs)  # written and read through `runs_at` above
         scale = operand_scale[ELEMENT](largest)
         u32_ptr(scale_at).unsafe_store(0, scale)
@@ -156,7 +159,7 @@ def operand_int_gemm_host_strides[KIND: Int, T: DType](
     """THE product of two integer operands of one kind on the host (gemm/operand_cells.mojo `operand_int_cell`; lane w970):
     C[i, j] = (the exact sum over p of A[i * a_si + p * a_sp] * B[p * b_sp + j * b_sj]) rescaled, into the float32 words
     at `c_at`. `a_exponent`, `b_exponent`: the operands' scale words as a pack left them (an Int32's bits). The rows of
-    C are the units, as in `fp8_gemm_host_strides`; the caller holds k within the kind's bound."""
+    C are the units, as in `operand_gemm_host_strides`; the caller holds k within the kind's bound."""
     var c = u32_ptr(c_at)
     var a = _operand[T](a_at)
     var b = _operand[T](b_at)
@@ -189,22 +192,22 @@ def _rounded_run[KIND: Int, T: DType](a: List[Int], p: List[Int]) raises:
     var m = p[0]
     var n = p[1]
     var k = p[2]
-    var strides = fp8_strides(p[3], m, n, k)
-    var left = List[UInt8](unsafe_uninit_length=max(fp8_operand_bytes(KIND, m * k), 8))
-    var right = List[UInt8](unsafe_uninit_length=max(fp8_operand_bytes(KIND, n * k), 8))
+    var strides = operand_strides(p[3], m, n, k)
+    var left = List[UInt8](unsafe_uninit_length=max(operand_bytes(KIND, m * k), 8))
+    var right = List[UInt8](unsafe_uninit_length=max(operand_bytes(KIND, n * k), 8))
     var left_at = Int(left.unsafe_ptr())
     var right_at = Int(right.unsafe_ptr())
     var scales = List[UInt32](length=2, fill=UInt32(0))
     var scales_at = Int(scales.unsafe_ptr())
-    fp8_pack_host_run[KIND, T](left_at, scales_at, a[1], m * k, True)
-    fp8_pack_host_run[KIND, T](right_at, scales_at + 4, a[2], n * k, True)
+    operand_pack_host_run[KIND, T](left_at, scales_at, a[1], m * k, True)
+    operand_pack_host_run[KIND, T](right_at, scales_at + 4, a[2], n * k, True)
     comptime if operand_is_integer(KIND):
         operand_int_gemm_host_strides[KIND, T](
             a[0], left_at, right_at, m, n, k, strides[0], strides[1], strides[2], strides[3], Int(scales[0]),
             Int(scales[1]),
         )
     else:
-        fp8_gemm_host_strides[KIND, KIND, T, T](
+        operand_gemm_host_strides[KIND, KIND, T, T](
             a[0], left_at, right_at, m, n, k, strides[0], strides[1], strides[2], strides[3], Int(scales[0]),
             Int(scales[1]),
         )
@@ -276,9 +279,9 @@ def fp8_pack_native(a: List[Int], p: List[Int]) raises -> Int:
     element count."""
     fp8_convert_check("to_fp8", a, p, True)
     if p[1] == MX_E4M3:
-        fp8_pack_host_run[MX_E4M3, DType.uint8](a[0], a[1], a[2], p[0], p[2] != 0)
+        operand_pack_host_run[MX_E4M3, DType.uint8](a[0], a[1], a[2], p[0], p[2] != 0)
     else:
-        fp8_pack_host_run[MX_E5M2, DType.uint8](a[0], a[1], a[2], p[0], p[2] != 0)
+        operand_pack_host_run[MX_E5M2, DType.uint8](a[0], a[1], a[2], p[0], p[2] != 0)
     return p[0]
 
 

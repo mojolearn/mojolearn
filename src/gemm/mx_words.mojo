@@ -4,13 +4,15 @@
 """THE BLOCK-SCALED FORMATS' WORDS (audit w965a, 2026-12-27; moved unchanged out of gemm/mx_cells.mojo, whose note defines
 them): the element formats, the block and how many bytes a row of elements takes. What a module needs that stores or sizes
 packed tensors and converts none (training/byte_lm_packed.mojo), so an edit of a conversion does not rebuild it. A LEAF:
-no import, no state."""
+it imports the kinds' numbers (core/operand_kinds.mojo, a leaf of the shared floor with no import: lane w972, one
+definition of each number) and nothing else; no state."""
+from core.operand_kinds import OPERAND_KIND_E2M1, OPERAND_KIND_E4M3, OPERAND_KIND_E5M2, OPERAND_KIND_F16
 
-comptime MX_E4M3 = 0
-comptime MX_E5M2 = 1
-comptime MX_E2M1 = 2
+comptime MX_E4M3 = OPERAND_KIND_E4M3
+comptime MX_E5M2 = OPERAND_KIND_E5M2
+comptime MX_E2M1 = OPERAND_KIND_E2M1
 #: IEEE 754 binary16, a tensor-scaled element only (3 is gemm/operand_cells.mojo FP8_F32, float32 words); lane w970
-comptime MX_F16 = 4
+comptime MX_F16 = OPERAND_KIND_F16
 
 #: elements a block (Table 1)
 comptime MX_BLOCK = 32

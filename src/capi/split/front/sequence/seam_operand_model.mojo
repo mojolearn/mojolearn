@@ -1,58 +1,74 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """sequence/seam_operand_model.mojo IN A SPLIT BUILD (lane w951, 2026-12-26; staged over it by tools/ops/capi_split.py, the
-"overlay"): the same name, asking the reduced-format model unit (capi/split/unit_operandsnn.mojo
-answers SEAM_OPERANDSNN_ENTRY with the entry's code address) instead of naming the table, so the unit that holds the multi-layer perceptron's member (nnmodels)
-compiles no reduced-format file. Asked once a fit or predict call of a model built with a reduced operand format; the unit is opened
-at its first use and kept (core/split_unit.mojo), its entry's address is kept here per section (afterwards one acquire
-load), and the member then calls the entry as the single library does: nothing is added per launch. A float32 model
-never reaches this file, so it never opens the unit. Imports no family or stack module
-(capi/split/front/autograd/seam_nnrt_entries.mojo's form)."""
+"overlay"): the same name, asking the unit that holds an operand format's model table for the entry's code address
+instead of naming the table: the reduced formats' unit (capi/split/unit_operandsnn.mojo answers SEAM_OPERANDSNN_ENTRY) or
+the binary64 form's (capi/split/unit_doublesnn.mojo answers SEAM_DOUBLESNN_ENTRY; lane w972), whichever the word's row of
+core/operand_formats.mojo names. So the unit that holds the multi-layer perceptron's member (nnmodels) compiles no
+operand-format file. Asked once a fit or predict call of a model built with an operand format other than 'float32'; the
+unit is opened at its first use and kept (core/split_unit.mojo), its entry's address is kept here per section
+(afterwards one acquire load), and the member then calls the entry as the single library does: nothing is added per
+launch. A float32 model never reaches this file, so it opens neither unit; a model of one unit's formats never opens the
+other. Imports no family or stack module (capi/split/front/autograd/seam_nnrt_entries.mojo's form): the formats' table
+and the seam words are leaves of the shared floor."""
 from std.atomic import Atomic, Ordering
 from core.native_descriptor_abi import NativeDescriptorCall
+from core.operand_formats import OPERAND_FORMAT_LAST, OPERAND_UNIT_DOUBLES, operand_format_unit
+from core.seam_ids_operandsnn import SEAM_DOUBLESNN_ENTRY, SEAM_OPERANDSNN_ENTRY
 from core.shared_slot import SharedSlot
 from core.split_unit import split_unit_seam, SPLIT_SECTIONS, SPLIT_SECTION
-from core.split_unit_names import SPLIT_UNIT_OPERANDSNN
-from core.seam_ids_operandsnn import SEAM_OPERANDSNN_ENTRY, OPERANDSNN_ENTRY_COUNT
+from core.split_unit_names import SPLIT_UNIT_DOUBLESNN, SPLIT_UNIT_OPERANDSNN
+
+#: the words a section holds: one a format's word, 0 .. OPERAND_FORMAT_LAST (word 0, 'float32', is never asked)
+comptime _WORDS = OPERAND_FORMAT_LAST + 1
 
 
-struct SplitOperandsnnEntries(Defaultable, Movable):
-    """The reduced-format model unit's entry addresses per section (core/split_unit.mojo SPLIT_SECTION): `entries[section *
-    OPERANDSNN_ENTRY_COUNT + which]`, 0 until the first answer (written with a release store, read with an acquire load; two
-    first askers store the same address). The unit is never closed, so an address stays valid."""
+struct SplitOperandFormatEntries(Defaultable, Movable):
+    """The operand-format model units' entry addresses per section (core/split_unit.mojo SPLIT_SECTION):
+    `entries[section * (OPERAND_FORMAT_LAST + 1) + word]`, 0 until the first answer (written with a release store, read
+    with an acquire load; two first askers store the same address). The units are never closed, so an address stays
+    valid. The length follows the formats' table (lane w972: no count to keep beside it)."""
     var entries: List[Int64]
 
     def __init__(out self):
         # side-effect free besides building the value (core/shared_slot.mojo, FIRST CREATION)
-        self.entries = List[Int64](length=SPLIT_SECTIONS * OPERANDSNN_ENTRY_COUNT, fill=Int64(0))
+        self.entries = List[Int64](length=SPLIT_SECTIONS * _WORDS, fill=Int64(0))
 
 
-comptime _ENTRIES = SharedSlot[SplitOperandsnnEntries, "MojolearnSplitOperandsnnEntriesV1", 1]
+# (a new name with the table's own length: the six-word store "MojolearnSplitOperandsnnEntriesV1" of lanes w951 / w970
+# is no longer made)
+comptime _ENTRIES = SharedSlot[SplitOperandFormatEntries, "MojolearnSplitOperandFormatEntriesV1", 1]
 
 
-def _operandsnn_entry(which: Int) raises -> NativeDescriptorCall:
-    """Entry `which` (OPERANDSNN_ENTRY_*) of the reduced-format model unit on this library's column: its address from the unit at its
-    first use on this section, kept in `SplitOperandsnnEntries` (afterwards one acquire load), as the thin C function type
+def _operand_format_entry(word: Int) raises -> NativeDescriptorCall:
+    """The entry of operand format `word` on this library's column: its address from the word's unit at its first use on
+    this section, kept in `SplitOperandFormatEntries` (afterwards one acquire load), as the thin C function type
     (core/split_unit.mojo `_entry_of`'s form)."""
-    if which < 0 or which >= OPERANDSNN_ENTRY_COUNT:
-        raise Error("RuntimeError: mojolearn core: no reduced-format model unit entry " + String(which))
+    if word < 1 or word > OPERAND_FORMAT_LAST:
+        raise Error("RuntimeError: mojolearn core: no model entry for operand format word " + String(word))
     var slot = _ENTRIES.get_or_create_ptr()
     var at = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].entries.unsafe_ptr()) + (
-        SPLIT_SECTION * OPERANDSNN_ENTRY_COUNT + which)
+        SPLIT_SECTION * _WORDS + word)
     var address = Int(Atomic.load[ordering=Ordering.ACQUIRE](at))
     if address == 0:
         var addresses: List[Int] = [Int(UnsafePointer(to=address))]
-        var ints: List[Int] = [which]
-        _ = split_unit_seam(SPLIT_UNIT_OPERANDSNN, SEAM_OPERANDSNN_ENTRY, addresses, ints^)
+        # which unit holds the word's table: the formats' one table says (once a section a format)
+        if operand_format_unit(word) == OPERAND_UNIT_DOUBLES:
+            var ints: List[Int] = [word]
+            _ = split_unit_seam(SPLIT_UNIT_DOUBLESNN, SEAM_DOUBLESNN_ENTRY, addresses, ints^)
+        else:
+            var ints: List[Int] = [word]
+            _ = split_unit_seam(SPLIT_UNIT_OPERANDSNN, SEAM_OPERANDSNN_ENTRY, addresses, ints^)
         if address == 0:
-            raise Error("RuntimeError: mojolearn core: the reduced-format model unit has no entry " + String(which))
+            raise Error("RuntimeError: mojolearn core: no unit answered the model entry of operand format word "
+                + String(word))
         Atomic.store[ordering=Ordering.RELEASE](at, Int64(address))
-    var word = address
-    var entry = UnsafePointer(to=word).bitcast[NativeDescriptorCall]()[]
-    _ = word
+    var held = address
+    var entry = UnsafePointer(to=held).bitcast[NativeDescriptorCall]()[]
+    _ = held
     return entry
 
 
-def operandsnn_entry_mlp_model(which: Int) raises -> NativeDescriptorCall:
-    """Entry `which` (OPERANDSNN_ENTRY_*: the operand format's word less one; lane w970), as the single form answers it."""
-    return _operandsnn_entry(which)
+def operand_format_entry_mlp_model(word: Int) raises -> NativeDescriptorCall:
+    """The model table of the operand format whose word is `word`, as the single form answers it."""
+    return _operand_format_entry(word)

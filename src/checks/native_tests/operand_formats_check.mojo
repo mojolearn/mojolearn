@@ -27,6 +27,8 @@ checks/native_tests/fp8_gemm_check.mojo and fp8_mlp_check.mojo).
                            `test_fit_by_hand`): each format's own rounding of the gradient decides the weights
   a device is the host     on a GPU column: the products, the forward, the gradients and a short fit of every format
                            give the host executor's words
+  the formats' table       core/operand_formats.mojo's rows and core/operand_kinds.mojo's, written out here by hand (lane
+                           w972: the one place a format is added; this is its second copy, on purpose)
   the refusals             an integer format's sum longer than its exact bound, in words
 
 Small fixtures: some hundred thousand scalar steps on the host, some tens of launches a format on a device. No file.
@@ -39,8 +41,8 @@ from checks.numerics import pow2_f32
 from checks.numerics_int15 import dequant_int15_pinned
 from gemm.contract import OP_NN, OP_NT, OP_TN
 from gemm.f16_widen import f16_bits_to_f32, f16_bits_to_f32_bits
-from gemm.operand_cells import OPERAND_BF16, OPERAND_I15, OPERAND_I8, fp8_strides, operand_is_integer
-from gemm.host.operand_host import fp8_pack_host_run, operand_product_native
+from gemm.operand_cells import OPERAND_BF16, OPERAND_I15, OPERAND_I8, operand_strides, operand_is_integer
+from gemm.host.operand_host import operand_pack_host_run, operand_product_native
 from gemm.host.gemm_int15_oracle import quantize_rows_int15
 from gemm.host.gemm_lowbit_oracle import gemm_bf16_both_oracle, narrow_bf16, quantize_rows_int8, widen_bf16
 from gemm.host.linalg_native import gemm_native
@@ -51,10 +53,27 @@ from sequence.exec import Exec, HostExec
 from sequence.exec_device import DeviceExec
 from sequence.mlp import EPI_ACT_BWD, EPI_BIAS_ACT, EPI_L2GRAD
 from sequence.mlp_fit import MLPNet, MLPStep
-from sequence.operand_mlp_step import (
-    MLPStepOperands, OPERAND_FORMAT_BF16, OPERAND_FORMAT_F16, OPERAND_FORMAT_FP4, OPERAND_FORMAT_INT15,
-    OPERAND_FORMAT_INT8, operand_format_forward, operand_format_name,
+from core.operand_formats import (
+    OPERAND_FORMAT_LAST, OPERAND_UNIT_DOUBLES, OPERAND_UNIT_NONE, OPERAND_UNIT_REDUCED, operand_format_forward,
+    operand_format_gradient, operand_format_name, operand_format_refusal, operand_format_unit, operand_format_wide,
 )
+from core.operand_kinds import (
+    OPERAND_KIND_F32, OPERAND_KIND_F64, OPERAND_SCALE_BYTE, OPERAND_SCALE_EXPONENT, OPERAND_SCALE_NONE, OPERAND_SUM_F32,
+    OPERAND_SUM_F64, OPERAND_SUM_I32, OPERAND_SUM_I64, operand_kind_bits, operand_kind_bound, operand_kind_integer,
+    operand_kind_scale, operand_kind_sum,
+)
+from gemm.mx_cells import MX_E4M3, MX_E5M2
+from sequence.operand_mlp_step import MLPStepOperands
+
+#: the words of the formats this file tests, as the formats' one table has them (core/operand_formats.mojo, lane w972:
+#: the product names no format; `test_the_formats_table` below holds each word to its spelling and kinds)
+comptime OPERAND_FORMAT_FP8 = 1
+comptime OPERAND_FORMAT_BF16 = 2
+comptime OPERAND_FORMAT_F16 = 3
+comptime OPERAND_FORMAT_FP4 = 4
+comptime OPERAND_FORMAT_INT8 = 5
+comptime OPERAND_FORMAT_INT15 = 6
+comptime OPERAND_FORMAT_F64 = 7
 from sequence.ops import FP, Args, OP_COLSUM_DIV, OP_GEMM_EPI_TAIL, OP_SOFTMAX, dummy_ptr
 from sequence.ops_impl import mlp_fit_impl_step
 
@@ -115,14 +134,14 @@ def _decoded[KIND: Int](x: List[Float32], count: Int) raises -> List[Float32]:
     elif KIND == MX_F16:
         var codes = List[UInt16](length=max(count, 1), fill=UInt16(0))
         var scale = List[UInt32](length=1, fill=UInt32(0))
-        fp8_pack_host_run[MX_F16, DType.uint16](Int(codes.unsafe_ptr()), Int(scale.unsafe_ptr()), Int(x.unsafe_ptr()),
+        operand_pack_host_run[MX_F16, DType.uint16](Int(codes.unsafe_ptr()), Int(scale.unsafe_ptr()), Int(x.unsafe_ptr()),
                                                 count, True)
         for i in range(count):  # small-loop(a fixture's tensor)
             out[i] = _scaled(f16_bits_to_f32(codes[i]), Int(scale[0]))
     else:
         var bytes = List[UInt8](length=max((count + 1) // 2, 1), fill=UInt8(0))
         var scale = List[UInt32](length=1, fill=UInt32(0))
-        fp8_pack_host_run[MX_E2M1, DType.uint8](Int(bytes.unsafe_ptr()), Int(scale.unsafe_ptr()), Int(x.unsafe_ptr()),
+        operand_pack_host_run[MX_E2M1, DType.uint8](Int(bytes.unsafe_ptr()), Int(scale.unsafe_ptr()), Int(x.unsafe_ptr()),
                                                 count, True)
         var table = _e2m1_table()
         for i in range(count):  # small-loop(a fixture's tensor)
@@ -138,7 +157,7 @@ def _int_product[KIND: Int](
 ) raises -> List[Float32]:
     """The integer formats' product by the low-bit profile's own quantizer with the tensor as its one row, the sums
     added here in 64 bits, the profile's rescale."""
-    var strides = fp8_strides(op, m, n, k)
+    var strides = operand_strides(op, m, n, k)
     var out = List[Float32](length=m * n, fill=Float32(0.0))
     comptime if KIND == OPERAND_I8:
         var qa = quantize_rows_int8(a, 1, m * k)
@@ -690,6 +709,54 @@ def _too_wide[FORMAT: Int](width: Int, bound: String) raises:
             + " inputs is refused in words that name the bound and the float32 form")
 
 
+def test_the_formats_table() raises:
+    """THE ONE TABLE OF THE FORMATS AND THE ONE OF THE KINDS (core/operand_formats.mojo, core/operand_kinds.mojo; lane
+    w972), written out here a second time, by hand: every word's spelling, unit and kinds, every kind's facts, the last
+    word and the refusal's text. A row that moves, a spelling that changes or a format added without its line here
+    fails; the product reads the table and names no format."""
+    var spellings: List[String] = ["float32", "fp8", "bfloat16", "float16", "fp4", "int8", "int15", "float64"]
+    require(OPERAND_FORMAT_LAST == len(spellings) - 1,
+            "the table's last word is " + String(OPERAND_FORMAT_LAST) + ", by hand " + String(len(spellings) - 1))
+    for word in range(len(spellings)):  # small-loop(the formats)
+        require(operand_format_name(word) == spellings[word],
+                "word " + String(word) + " is spelled '" + operand_format_name(word) + "', by hand '" + spellings[word]
+                + "'")
+    require(operand_format_name(len(spellings)) == "", "a word past the table has no spelling")
+    require(operand_format_unit(0) == OPERAND_UNIT_NONE, "'float32' is the route's own table: no unit")
+    for word in range(1, 7):  # small-loop(the reduced formats)
+        require(operand_format_unit(word) == OPERAND_UNIT_REDUCED and not operand_format_wide(word),
+                "'" + spellings[word] + "' is a reduced format: unit operandsnn, float32 masters")
+    require(operand_format_unit(7) == OPERAND_UNIT_DOUBLES and operand_format_wide(7) and not operand_format_wide(0),
+            "'float64' is the binary64 unit's and is binary64 throughout; 'float32' is not")
+    # the kinds: 'fp8' alone has two (E4M3 forward, E5M2 for the gradient)
+    require(operand_format_forward(1) == MX_E4M3 and operand_format_gradient(1) == MX_E5M2, "'fp8' is E4M3 and E5M2")
+    var kinds: List[Int] = [OPERAND_KIND_F32, MX_E4M3, OPERAND_BF16, MX_F16, MX_E2M1, OPERAND_I8, OPERAND_I15,
+                            OPERAND_KIND_F64]
+    for word in range(len(spellings)):  # small-loop(the formats)
+        require(operand_format_forward(word) == kinds[word],
+                "'" + spellings[word] + "' has the forward kind " + String(operand_format_forward(word)) + ", by hand "
+                + String(kinds[word]))
+        if word != 1:
+            require(operand_format_gradient(word) == kinds[word], "'" + spellings[word] + "' has one kind")
+    # the kinds' facts: (kind, bits, integer, sum, scale, bound)
+    var bits: List[Int] = [8, 8, 4, 32, 16, 16, 8, 16, 64]
+    var sums: List[Int] = [OPERAND_SUM_F32, OPERAND_SUM_F32, OPERAND_SUM_F32, OPERAND_SUM_F32, OPERAND_SUM_F32,
+                           OPERAND_SUM_F32, OPERAND_SUM_I32, OPERAND_SUM_I64, OPERAND_SUM_F64]
+    var scales: List[Int] = [OPERAND_SCALE_BYTE, OPERAND_SCALE_BYTE, OPERAND_SCALE_BYTE, OPERAND_SCALE_NONE,
+                             OPERAND_SCALE_BYTE, OPERAND_SCALE_NONE, OPERAND_SCALE_EXPONENT, OPERAND_SCALE_EXPONENT,
+                             OPERAND_SCALE_NONE]
+    var bounds: List[Int] = [0, 0, 0, 0, 0, 0, 131072, 65536, 0]
+    for kind in range(9):  # small-loop(the kinds 0 .. 8: E4M3, E5M2, E2M1, float32, binary16, bfloat16, int8, int15, binary64)
+        require(operand_kind_bits(kind) == bits[kind] and operand_kind_sum(kind) == sums[kind]
+                and operand_kind_scale(kind) == scales[kind] and operand_kind_bound(kind) == bounds[kind]
+                and operand_kind_integer(kind) == (kind == 6 or kind == 7),
+                "kind " + String(kind) + "'s row is not the one written here")
+    require(operand_kind_bits(9) == 0, "a number that is no kind has the row of no code")
+    require(operand_format_refusal() == "ValueError: operand_format must be one of ['float32', 'fp8', 'bfloat16', "
+            + "'float16', 'fp4', 'int8', 'int15', 'float64']",
+            "the refusal of an unknown word is the schema's own text: " + operand_format_refusal())
+
+
 def test_refusals() raises:
     # a sum over more inputs than the format's exact bound is refused before any buffer is taken or read
     _too_wide[OPERAND_FORMAT_INT8](131073, "131072")
@@ -715,6 +782,7 @@ def main() raises:
     suite.test[test_the_ends_of_the_integer_formats]()
     suite.test[test_layer_contract]()
     suite.test[test_fit_by_hand]()
+    suite.test[test_the_formats_table]()
     suite.test[test_refusals]()
     comptime if not CPU_COLUMN_BUILD:
         suite.test[test_device_is_the_host]()
