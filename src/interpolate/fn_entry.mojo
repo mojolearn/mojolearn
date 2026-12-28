@@ -12,7 +12,7 @@ from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult
 from core.fn_words import fn_word_int
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from interpolate.admit import INTERPOLATE_FN_ADDRESSES, INTERPOLATE_FN_FLOATS, INTERPOLATE_FN_INTS, IP_P
+from interpolate.admit import INTERPOLATE_FN_ADDRESSES, INTERPOLATE_FN_FLOATS, INTERPOLATE_FN_INTS, IP_P, ip_pairs_axis
 from interpolate.aaa_entry import fn_aaa_clean_up, fn_aaa_evaluate, fn_aaa_fit, fn_aaa_residues, fn_aaa_zeros
 from interpolate.alias_entry import fn_rbf_legacy
 from interpolate.curve_entry import fn_curve, fn_generate_knots, fn_make_splrep
@@ -251,6 +251,7 @@ def interpolate_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: 
         var words = List[Int](capacity=np)
         for k in range(np):  # small-loop(the request's ints, once a call)
             words.append(given[unsafe_offset=k] if k < IP_P else fn_word_int(given, k))
+        ip_pairs_axis(operation, words)
         var q = FnIntPtr(unsafe_from_address=Int(words.unsafe_ptr()))
         var f = FnF64Ptr(unsafe_from_address=ff)
         var fields: FnResult

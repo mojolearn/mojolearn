@@ -21,7 +21,7 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
 from interpolate.admit import (
     Asked, IP_LIST, IP_OTHER_AXES, IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_RISES, ip_field, ip_fields, ip_finite,
-    ip_items, ip_line, ip_needed, ip_one, ip_order, ip_product, ip_ranges_of, ip_replaced, ip_shape, ip_write,
+    ip_alloc, ip_items, ip_line, ip_needed, ip_one, ip_order, ip_product, ip_ranges_of, ip_replaced, ip_shape, ip_write,
 )
 from interpolate.piece_entry import interpolate_1d
 from interpolate.run import InterpRun
@@ -406,10 +406,12 @@ def fn_interpn[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
     asked.needed(where)
     if d < 1 or d > GRID_AXES:
         raise Error("ValueError: " + where + ": a grid has from 1 to " + String(GRID_AXES) + " dimensions, got " + String(d))
-    if d > len(values.dims):
-        raise Error("ValueError: There are " + String(d) + " point arrays, but values has " + String(len(values.dims))
-                    + " dimensions")
+    var rank = len(values.dims) - (1 if values.pairs else 0)
+    if d > rank:
+        raise Error("ValueError: There are " + String(d) + " point arrays, but values has " + String(rank) + " dimensions")
     var method = q[unsafe_offset=IP_P]
+    if values.pairs and (method == GRID_PCHIP or method == GRID_SURFACE):  # (pchip's slopes are no linear function of the values)
+        raise Error("ValueError: " + where + ": the methods 'pchip' and 'splinef2d' take real values, not complex ones")
     if method == GRID_SURFACE:  # RectBivariateSpline(..., s=0): in two dimensions the cubic method's own surface
         if d != 2 or len(values.dims) != 2:
             raise Error("ValueError: The method splinef2d can only be used for 2-dimensional input data")
@@ -467,20 +469,20 @@ def fn_interpn[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
     var curves = ip_product(values.dims, d, len(values.dims))
     var fields = ip_field(String("y"))
     var kept = LentAnswers(values.lent or asked.lent())
-    var dst = kept.alloc(fields, 0, ip_shape(asked.shape, values.dims, d))
+    var dst = ip_alloc(kept, fields, 0, ip_shape(asked.shape, values.dims, d), values.pairs)
     if count * curves == 0:
         return fields^
     var held = values.count()
     var spline = method == GRID_SLINEAR or method == GRID_CUBIC or method == GRID_QUINTIC
-    # the words: the points, the fill value, two rooms for the values (each pass writes the other one), then for each axis
+    # the words: the points, the fill value (two words), two rooms for the values (each pass writes the other one), then for each axis
     # its places and its knots, then the heads
     var fill_at = total
-    var rooms: List[Int] = [total + 1, total + 1 + held]
+    var rooms: List[Int] = [total + 2, total + 2 + held]
     var sizes = List[Int]()
     var places = List[Int]()
     var knots = List[Int]()
     var steps = List[Int](length=d, fill=1)
-    var next_at = total + 1 + 2 * held
+    var next_at = total + 2 + 2 * held
     var out_at = next_at
     next_at += count * curves
     for e in range(d):  # small-loop(the axes)
@@ -492,7 +494,8 @@ def fn_interpn[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
             steps[later] *= len(axes[e])
     var run = InterpRun[DEVICE](next_at + 6 * d + asked.room())
     asked.lay(run, 0, next_at + 6 * d)
-    run.put(fill_at, List[Float64](length=1, fill=f[unsafe_offset=0]))
+    var fills: List[Float64] = [f[unsafe_offset=0], 0.0 if values.pairs else f[unsafe_offset=0]]  # an even curve's, an odd one's
+    run.put(fill_at, fills^)
     run.load(rooms[0], values.address, held, values.lent)
     var room = 0
     for e in range(d):  # driver-loop: over the axes given in descending order
