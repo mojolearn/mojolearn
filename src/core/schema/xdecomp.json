@@ -1039,7 +1039,7 @@
       "sparse": {"rule": "densify"},
       "kind": 14,
       "role": "transformer",
-      "doc": "Minimum covariance determinant: a robust covariance estimator.",
+      "doc": "Minimum covariance determinant: a robust covariance estimator. fit warns when X'X is not of full rank, to float32's precision, and when a step of its search made the determinant larger.",
       "signature": ["*", "store_precision", "assume_centered", "support_fraction", "random_state", "numeric_mode", "device"],
       "words": 6,
       "fixed": {"0": 14.0, "4": 0.0},
