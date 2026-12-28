@@ -4,7 +4,8 @@
 mojolearn.sparse_make.functions.v1 (scipy.sparse's constructors, find, tril, triu, save_npz and load_npz:
 formats/sparse_make_entry.mojo) and nothing else. Its closure is the floor, formats/sparse_*.mojo and the file calls of
 formats/formats_io.mojo; it holds no reader or writer of the formats unit, so an edit of a constructor rebuilds this library
-alone and makes only its own verify tests stale. It asks no other unit and answers none. No member family. Exports
+alone and makes only its own verify tests stale. It asks no other unit; it answers the random unit's one
+(formats/seam_sparse_make.mojo). No member family. Exports
 `mjunit_sparsemake_v1` only (capi/split/unit_doubles.mojo's form)."""
 from core.function_schema_rows_sparsemake import function_schema_rows_sparsemake
 from core.member_schema_seam import schema_rows_put
@@ -16,13 +17,20 @@ from core.split_unit import (
 )
 from core.split_unit_fn import split_put_function_route
 from core.split_unit_names import SPLIT_UNIT_SPARSEMAKE
+from core.seam_ids_u3 import SEAM_SPARSE_FORMATTED
 from formats.function_rows_sparse_make import fn_sparse_make_route_serves, fn_sparse_make_route
+from formats.sparse_make_entry import sparse_formatted  # (never formats/seam_sparse_make.mojo, whose split form calls this unit)
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
-    """The one call of the front (core/split_unit.mojo SPLIT_OP_SEAM): a function's packed rows, twice per function per
-    process (its plan's build)."""
+    """One call of the front or another unit (core/split_unit.mojo SPLIT_OP_SEAM): a matrix put in a format, once per
+    make_sparse_spd_matrix call that asks for one beside csr; or a function's packed rows, twice per function per process
+    (its plan's build)."""
     var seam = split_int(pp, np, 0)
+    if seam == SEAM_SPARSE_FORMATTED:
+        var into = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
+        into[] = sparse_formatted(split_int(aa, na, 0), split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3))
+        return
     if seam == SEAM_FUNCTION_SCHEMA_ROWS:
         schema_rows_put(function_schema_rows_sparsemake(split_int(pp, np, 1), split_int(pp, np, 2) != 0), aa, na)
         return
