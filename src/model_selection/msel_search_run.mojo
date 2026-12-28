@@ -129,7 +129,7 @@ from core.msel_scorer_words import (
     SCORER_MEMBER, SCORER_ACCURACY, SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND, SCORER_POSITIVE_MIXED,
     SCORER_MIXED_WORDS, SCORER_NUMBER_WORDS,
 )
-from model_selection.msel_scorer_other import msel_other_response
+from model_selection.msel_scorer_other import msel_cluster_numbers_value, msel_other_response
 from model_selection.msel_scorer_multilabel import msel_multilabel_value, msel_outputs_other_value
 from core.member_device_io import member_word_view
 from core.member_abi import (
@@ -2817,11 +2817,20 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                                 # (under two rows, R^2 is the program's NaN and its warning: the float32 words it
                                 # reads, narrowed in place now, ascending, as `_respond` narrows them)
                                 _narrow_f64(pred_at[t * nops + o], side_count[s] * max(pred_cols[t * nops + o], 1))
-                            values[at] = _scorer_side(plan.other.route if scored.tier == 1 else plan.metric,
-                                                      plan.other.cluster if scored.tier == 1 else plan.cluster,
-                                                      plan.label_words, scored, y_dst[s],
-                                                      pred_at[t * nops + o], side_count[s], k, pred_cols[t * nops + o],
-                                                      positives[j], held_addr[fold_of], held_count[fold_of], notes)
+                            var numbers = False
+                            if (not classifier and not scored.wrong and scored.op == MEMBER_OP_PREDICT
+                                    and msel_scorer_cluster(scored) and y_cols <= 1):
+                                values[at] = msel_cluster_numbers_value(
+                                    plan.other.route if scored.tier == 1 else plan.metric,
+                                    plan.other.cluster if scored.tier == 1 else plan.cluster, plan.label_words, scored,
+                                    y_dst[s], pred_at[t * nops + o], dt, side_count[s], pred_cols[t * nops + o], numbers,
+                                    notes)
+                            if not numbers:
+                                values[at] = _scorer_side(plan.other.route if scored.tier == 1 else plan.metric,
+                                                          plan.other.cluster if scored.tier == 1 else plan.cluster,
+                                                          plan.label_words, scored, y_dst[s],
+                                                          pred_at[t * nops + o], side_count[s], k, pred_cols[t * nops + o],
+                                                          positives[j], held_addr[fold_of], held_count[fold_of], notes)
                     except error:
                         errors[at] = String(error)
                         # lane mf-score6: a scorer that returns no number

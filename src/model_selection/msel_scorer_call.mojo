@@ -67,7 +67,7 @@ from core.msel_scorer_words import (
     msel_scorer_positive, msel_scorer_ap, msel_scorer_float_proba, SCORER_POSITIVE_ABSENT,
 )
 from core.seam_scorer import seam_msel_scorer_value
-from model_selection.msel_scorer_other import msel_other_response  # a metric over a response other than its own
+from model_selection.msel_scorer_other import msel_cluster_numbers_value, msel_other_response  # a metric over other answers
 from core.member_schema_types import SCHEMA_ESTIMATOR_CLASSIFIER
 from std.memory import bitcast
 # lane doors-meta P2: a make_scorer's pos_label / response / average=None in a direct scorer call
@@ -443,7 +443,7 @@ def msel_scorer_value_of(prepared: MselScorerPrepared, answer_at: Int, answer_dt
             response = Int(ids.unsafe_ptr())
     elif answer_dtype == MEMBER_F32 or answer_dtype == MEMBER_F64:
         if msel_scorer_cluster(row):
-            row.fpred = 1 if answer_dtype == MEMBER_F32 else 2  # the cluster metrics' refusal of float labels
+            row.fpred = 1 if answer_dtype == MEMBER_F32 else 2  # real numbers: `msel_cluster_numbers_value`
         if answer_dtype == MEMBER_F32:
             response = src
         else:
@@ -459,8 +459,14 @@ def msel_scorer_value_of(prepared: MselScorerPrepared, answer_at: Int, answer_dt
     if row.wrong:
         value = _other_value(prepared, row, y, response, n, cols, notices)
     else:
-        value = seam_msel_scorer_value(entries.metric, entries.cluster, prepared.label_words, row, y, response, n, 0,
-                                       cols, prepared.positive, notices)  # lane seams: once per side
+        var numbers = False
+        value = 0.0
+        if msel_scorer_cluster(row):  # (a regressor's answers, or true numbers that are not whole)
+            value = msel_cluster_numbers_value(entries.metric, entries.cluster, prepared.label_words, row, y, response,
+                                               MEMBER_I32 if row.ids else MEMBER_F32, n, cols, numbers, notices)
+        if not numbers:
+            value = seam_msel_scorer_value(entries.metric, entries.cluster, prepared.label_words, row, y, response, n, 0,
+                                           cols, prepared.positive, notices)  # lane seams: once per side
     _ = len(floats)  # read by the metric's program through its address
     _ = len(ids)
     _ = len(widened)  # read through `src` (a label dtype beyond the core reals, widened above)

@@ -22,7 +22,7 @@ nothing for any other scorer but the one flag its caller tests. No state."""
 from std.memory import bitcast
 from core.entry_table import EntryRef
 from core.member_abi import (
-    MEMBER_F32, MEMBER_I32, MEMBER_OP_DECISION, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_OP_DECISION, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
 )
 from core.member_convert import member_convert
 from core.member_notices import member_notice_add
@@ -257,6 +257,28 @@ def _cluster_ids(route: MetricRoute, cluster: EntryRef, words: List[String], pla
     _ = len(truth)  # read by the program above
     _ = len(clusters)
     return value
+
+
+def msel_cluster_numbers_value(route: MetricRoute, cluster: EntryRef, words: List[String], row: MselScorer, truth: Int,
+                               answer: Int, dtype: Int, count: Int, width: Int, mut served: Bool,
+                               mut notices: List[Float64]) raises -> Float64:
+    """A clustering scorer of an estimator that is no classifier, whose answers are real numbers (a regressor's) or whose
+    true numbers are not whole: scikit-learn takes each distinct number as a cluster, warning when they are not whole.
+    `count` true numbers (float32) at `truth`, its answers, of element type `dtype`, at `answer`. `served` False: whole
+    numbers against cluster ids, which the scorer's own route reads; nothing was computed. A pass over each, once per such
+    scored side; no other scorer comes here."""
+    served = False
+    if truth == 0 or answer <= 0:  # (no target, or ids kept on the device: the route's own refusal or reading)
+        return 0.0
+    var y = _floats_of(truth, count)
+    if dtype != MEMBER_F32 and dtype != MEMBER_F64 and _integral(y, count):
+        return 0.0
+    served = True
+    var columns = max(width, 1)
+    var given = List[Float32](length=max(count * columns, 1), fill=0.0)
+    if count > 0:
+        member_convert(answer, dtype, 1, Int(given.unsafe_ptr()), MEMBER_F32, count * columns, 1, False)
+    return _cluster_ids(route, cluster, words, row, y, given, count, columns, notices)
 
 
 def _target_code(kind: String) -> Float64:
