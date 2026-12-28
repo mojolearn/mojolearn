@@ -125,29 +125,40 @@ are under directed=True). directed=True with the Jaccard weights is `ph_row_item
 the Jaccard index itself.
 
 Directed graphs (an asymmetric adjacency; Leicht & Newman 2008, "Community structure in directed networks", Phys.
-Rev. Lett. 100, 118703; Traag, Waltman & van Eck 2019 for the algorithm; leidenalg's directed qualities for the
-meaning of each partition type). A directed graph A reaches the stages as its SYMMETRISED form S in graph slot G0
-(`_ldd_symmetrize`, on the executor: the transposed lists by one sort of the (column, entry) keys, then one merge
+Rev. Lett. 100, 118703; Traag, Waltman & van Eck 2019 for the algorithm; the other qualities' papers below).
+A directed graph A reaches the stages as its SYMMETRISED form S in graph slot G0 (`_ldd_symmetrize`, on the executor: the transposed lists by one sort of the (column, entry) keys, then one merge
 per row): S_ij = A_ij + A_ji for i != j and S_ii = A_ii, so every directed edge's weight is counted once on its
 pair, m of S is the total directed weight, the weight inside a community is the directed weight inside it, and a
-node's degree on S is k_out + k_in. That is the graph PhenoGraph's Louvain reads from a directed edge list (the
-Blondel `convert` program stores each line (i, j, w) on both ends), and it is all Louvain needs: the undirected
+node's degree on S is k_out + k_in. That is the graph PhenoGraph's Louvain reads from a directed edge list: phenograph
+hands the same program ONE line (i, j, w) per undirected edge (the lower triangle, cluster.py), so the program counts
+every line on both ends, and an edge and its reverse add up. It is all Louvain needs: the undirected
 modularity of S.
 Leiden's DIRECTED MODULARITY is Q = sum_c [ e_c / m - res * K_out,c * K_in,c / m^2 ] (the null model
 k_out,i k_in,j / m). With K = K_out + K_in (the degree total on S) and D = K_out - K_in,
-K_out K_in = (K^2 - D^2) / 4, so Q = sum_c [ e_c / m - res (K_c / 2m)^2 + res (D_c / 2m)^2 ]: the undirected
-statements on S plus ONE term in the signed totals D. A node joining community c gains
+K_out K_in = (K^2 - D^2) / 4 and K_c d_u - D_c delta_u = 2 (K_out,c k_in,u + K_in,c k_out,u): both strengths of
+both sides. So Q = sum_c [ e_c / m - res (K_c / 2m)^2 + res (D_c / 2m)^2 ]: the undirected statements on S plus ONE term in the signed totals D. A node joining community c gains
 k_u,c / m - res (K_c d_u - D_c delta_u) / (2 m^2), delta_u = k_out,u - k_in,u. D is held as the totals are (a
 fixed-point two-word int64 at the totals' scale, signed, updated by the same order-independent atomics), a node's
 delta is the fixed point of (its out-weights folded in ascending column order) - (its in-weights folded in
 ascending row order) and an aggregate node's delta is the integer sum of its members' (`LDD_ACC`), so the same
 bits on every column. The refinement's well-connectedness bound takes the same extra term
 (res (w (W_C - w) - delta (D_C - delta)) / 2m: the merge of the set with the rest of its community does not lower
-the quality). The other qualities need no new item on S: CPM's directed form sum_c (e_c - res N_c^2) is CPM on S
-at twice the resolution; RBER's density m / (n (n - 1)) at that doubled resolution is the undirected RBER on S;
-Surprise is the same number on S (m, the internal weight and the ratio of pair counts are the directed ones);
-Significance's directed pair counts are twice the undirected ones, which is Significance on S / 2 with the quality
-doubled (`_ldd_symmetrize`'s scale 0.5, `_ld_quality[LD_SIGD]`).
+the quality).
+The other qualities need no new item on S. Each directed form below is derived from the quality's published definition,
+whose pairs are ORDERED pairs (i, j) in a directed graph, so a community of N_c nodes has N_c (N_c - 1) possible edges
+where an undirected one has half as many; m, e_c (the weight inside c) and N_c are the same numbers on A and on S:
+  CPM (Traag, Van Dooren & Nesterov 2011, Phys. Rev. E 84, 016114): sum_ij (A_ij - res) delta(c_i, c_j) =
+    sum_c (e_c - res N_c^2). The undirected stages hold sum_c (e_c - r N_c^2 / 2): r = 2 res (`_ld_run`).
+  RBER (Reichardt & Bornholdt 2006, Phys. Rev. E 74, 016110, the null model p_ij = p): CPM at res p, p the density of
+    the ordered pairs m / (n (n - 1)): r = 2 res m / (n (n - 1)) = res m / C(n, 2), the undirected RBER's own r on S.
+  Surprise (Traag, Aldecoa & Delvenne 2015, Phys. Rev. E 92, 022816): m D(q || <q>), q = sum_c e_c / m, <q> =
+    sum_c N_c (N_c - 1) / (n (n - 1)): the factor two of the ordered pairs cancels, so it is Surprise on S.
+  Significance (Traag, Krings & Van Dooren 2013, Sci. Rep. 3, 2930): sum_c P_c D(e_c / P_c || m / P), P_c = N_c (N_c - 1)
+    and P = n (n - 1). P_c = 2 C(N_c, 2), so each density is the undirected one of the weights halved and the sum is
+    twice Significance on S / 2 (`_ldd_scale`, `_ld_quality[LD_SIGD]`).
+An adjacency that happens to be symmetric is an undirected graph unless the caller says directed (LD_ASYM_DIGRAPH). With
+no self-loop the two readings give one modularity, CPM and RBER (every weight, degree and m doubled, D = 0); Surprise
+and Significance come out doubled, as they count the edges.
 What is fixed where the references are random: the node order is the colouring's (a fixed integer hash of the
 node id, the seed word mixed in), the nodes of one colour move together, a move goes to the strictly larger gain
 and equal gains to the smallest community id, and the refinement merges greedily. Nothing reads a clock, entropy
@@ -966,7 +977,8 @@ comptime LV_SHIFT_MAX = 60
 # ---- a directed graph's slots (module note "Directed graphs"): numbered after Louvain's and Leiden's and laid out
 # by `_ldd_layout` in a directed fit only (PAGA numbers its own slots from L_NSLOT too: its layouts are other fits').
 comptime D_F = L_NSLOT
-"""float32 n: a node's delta = k_out - k_in on the input graph (`ldd_sym_row_item`)."""
+"""float32 n: a node's delta = k_out - k_in: the input graph's as the merge stored it (`ldd_sym_row_item`) until it is
+put in fixed point (`_ldd_node`), then the delta of this level's nodes as the float32 a gain reads (`_ldd_acc`)."""
 comptime D_0 = L_NSLOT + 1
 comptime D_N = L_NSLOT + 3
 comptime D_X = L_NSLOT + 5
@@ -981,10 +993,13 @@ members'), D_T the communities' signed totals D = K_out - K_in, D_S their copy a
 communities' totals. Allocated only for Leiden's directed modularity."""
 #: The word an operation takes for an asymmetric adjacency (`lv_drive_csr`, `ld_drive`, `ld_drive_csr`): refused (the
 #: word every caller sent before it existed); served with the directed null model (Leiden only); served on the
-#: symmetrised weights with the undirected null model.
+#: symmetrised weights with the undirected null model. LD_ASYM_DIGRAPH (Leiden only): the adjacency is a directed graph
+#: whether or not it happens to be symmetric (the caller said so: directed=True), so a self-loop is one directed edge
+#: and Surprise and Significance count directed edges; the other three words leave a symmetric adjacency undirected.
 comptime LD_ASYM_REFUSE = 0
 comptime LD_ASYM_DIRECTED = 1
 comptime LD_ASYM_SYMMETRISED = 2
+comptime LD_ASYM_DIGRAPH = 3
 #: Compile-time variants of the Leiden drivers (`_ld_iterate[KQ]` and what it calls), never a stage's quality word
 #: (the stages of both read LD_MOD / LD_SIG in n7): the directed modularity (the LDD items beside the modularity
 #: ones) and Significance of a directed graph (Significance's own launches on S / 2, the quality doubled).
@@ -1301,7 +1316,7 @@ def _lv_ckey(t: Int, g: GA):
 
 
 @always_inline
-def _lower_bound(k: StepInt64s,lo: Int, hi: Int, key: Int64) -> Int:
+def _lower_bound(k: StepInt64s, lo: Int, hi: Int, key: Int64) -> Int:
     var a = lo
     var b = hi
     while a < b:
@@ -1339,7 +1354,7 @@ def _lv_restore(t: Int, g: GA):
 
 
 @always_inline
-def _heap_sift(k: StepInt64s,lo: Int, start: Int, end: Int):
+def _heap_sift(k: StepInt64s, lo: Int, start: Int, end: Int):
     var root = start
     while True:
         var child = 2 * root + 1
@@ -1357,7 +1372,7 @@ def _heap_sift(k: StepInt64s,lo: Int, start: Int, end: Int):
 
 
 @always_inline
-def _heap_sort(k: StepInt64s,lo: Int, cnt: Int):
+def _heap_sort(k: StepInt64s, lo: Int, cnt: Int):
     """k[lo .. lo + cnt) ascending (in-thread heap sort)."""
     var s = cnt // 2 - 1
     while s >= 0:
@@ -1376,7 +1391,8 @@ def _heap_sort(k: StepInt64s,lo: Int, cnt: Int):
 def lv_move_item[LD: Bool, DIR: Bool = False](t: Int, g: GA):
     """DIR (Leiden's LDD_MOVE, the directed modularity; module note "Directed graphs"): the graph is the symmetrised
     form of a directed one and the gain takes the term in the signed totals, + res * D_c * delta_u / (2 m^2) (D of the
-    node's own community without the node); DIR = False is every other instantiation's body, statement for statement.
+    node's own community without the node: `_ldd_join`). Everything DIR adds is under `comptime if DIR`, so the kernels
+    of DIR = False hold the statements they held and nothing else.
 
     One node of the current colour moves (networkx `_one_level`'s step
     for one node): n0 nodes, n1 the colour's first position in ORD, n3 the
@@ -1422,13 +1438,6 @@ def lv_move_item[LD: Bool, DIR: Bool = False](t: Int, g: GA):
         two_m2 = ftz(identical_mul(Float32(2), ftz(identical_mul(m, m))))
     var du = _fs(g, L_DEG).load(u)
     var stot_cu = _sub(_lv_totf(g, cu), du)
-    # DIR: the node's delta and its own community's signed total without it, once per mover (the two words are
-    # written and never read in every other instantiation: no load, no arithmetic)
-    var dlt = Float32(0)
-    var dtot_cu = Float32(0)
-    comptime if DIR:
-        dlt = _ldd_tot(g, D_N, u)
-        dtot_cu = _sub(_ldd_tot(g, D_T, cu), dlt)
     # k_i,in of u's own community
     var kcu = Float32(0)
     var d64 = Int64(d)
@@ -1441,7 +1450,7 @@ def lv_move_item[LD: Bool, DIR: Bool = False](t: Int, g: GA):
         ftz(identical_div(ftz(identical_mul(res, ftz(identical_mul(stot_cu, du)))), two_m2)),
     )
     comptime if DIR:
-        remove_cost = _sub(remove_cost, _ldd_null(dtot_cu, dlt, res, two_m2))
+        remove_cost = _sub(remove_cost, _ldd_join(g, u, cu, cu, res, two_m2))
     var best = cu
     var best_gain = Float32(0)
     var r = 0
@@ -1459,7 +1468,7 @@ def lv_move_item[LD: Bool, DIR: Bool = False](t: Int, g: GA):
             ftz(identical_div(ftz(identical_mul(res, ftz(identical_mul(sc, du)))), two_m2)),
         )
         comptime if DIR:
-            gain = _add(gain, _ldd_null(dtot_cu if c == cu else _ldd_tot(g, D_T, c), dlt, res, two_m2))
+            gain = _add(gain, _ldd_join(g, u, c, cu, res, two_m2))
         if gain > best_gain:
             best_gain = gain
             best = c
@@ -1648,7 +1657,7 @@ def _lv_ekey(t: Int, g: GA):
 
 
 @always_inline
-def _ehead(k: StepInt64s,t: Int, nnz: Int, nc: Int) -> Bool:
+def _ehead(k: StepInt64s, t: Int, nnz: Int, nc: Int) -> Bool:
     var pk = k.load(t) // Int64(nnz)
     if pk >= Int64(nc) * Int64(nc):
         return False
@@ -1780,8 +1789,8 @@ def _ld_rinit(t: Int, g: GA):
 @always_inline
 def ld_refine_item[DIR: Bool = False](t: Int, g: GA):
     """DIR (LDD_REFINE, the directed modularity; module note "Directed graphs"): both well-connectedness bounds and
-    the gain take their term in the signed totals (`_ldd_wc`, `_ldd_null`; D_R the refined communities'); DIR = False
-    is the body as it was, statement for statement.
+    the gain take their term in the signed totals (`_ldd_wc`, `_ldd_null`; D_R the refined communities'), all of it under
+    `comptime if DIR`: the kernel of DIR = False holds the statements it held and nothing else.
 
     One node of the current colour in the refinement (`lv_move_item`'s
     arguments: n0 nodes, n1 the colour's first position in ORD, n3 the
@@ -1813,14 +1822,9 @@ def ld_refine_item[DIR: Bool = False](t: Int, g: GA):
     var cu = Int(comm.load(u))
     var wcu = _lv_totf(g, cu)
     var du = _fs(g, L_DEG).load(u)
-    # DIR: the node's delta, its community's signed total and a candidate's (written and never read otherwise)
-    var dlt = Float32(0)
-    var dcu = Float32(0)
-    var ds = Float32(0)
     comptime if DIR:
-        dlt = _ldd_tot(g, D_N, u)
-        dcu = _ldd_tot(g, D_T, cu)
-        if not (_lv_q2f(_ls(g, L_KIN).load(u), g) >= _sub(_ld_wc_rhs(du, wcu, m, g), _ldd_wc(dlt, dcu, m, g))):
+        if not (_lv_q2f(_ls(g, L_KIN).load(u), g)
+                >= _sub(_ld_wc_rhs(du, wcu, m, g), _ldd_wc(_fs(g, D_F).load(u), _ldd_tot(g, D_T, cu), m, g))):
             return
     else:
         if not (_lv_q2f(_ls(g, L_KIN).load(u), g) >= _ld_wc_rhs(du, wcu, m, g)):
@@ -1857,9 +1861,8 @@ def ld_refine_item[DIR: Bool = False](t: Int, g: GA):
             r += 1
         var ws = _lv_q2f(_lv_tot_s(g, L_RTLO, L_RTHI, c), g)
         comptime if DIR:
-            ds = _ldd_tot(g, D_R, c)
             if not (_lv_q2f(_lv_tot_s(g, L_RXLO, L_RXHI, c), g)
-                    >= _sub(_ld_wc_rhs(ws, wcu, m, g), _ldd_wc(ds, dcu, m, g))):
+                    >= _sub(_ld_wc_rhs(ws, wcu, m, g), _ldd_wc(_ldd_tot(g, D_R, c), _ldd_tot(g, D_T, cu), m, g))):
                 continue
         else:
             if not (_lv_q2f(_lv_tot_s(g, L_RXLO, L_RXHI, c), g) >= _ld_wc_rhs(ws, wcu, m, g)):
@@ -1869,7 +1872,7 @@ def ld_refine_item[DIR: Bool = False](t: Int, g: GA):
             ftz(identical_div(ftz(identical_mul(g.x0, ftz(identical_mul(ws, du)))), den)),
         )
         comptime if DIR:
-            gain = _add(gain, _ldd_null(ds, dlt, g.x0, den))
+            gain = _add(gain, _ldd_null(_ldd_tot(g, D_R, c), _fs(g, D_F).load(u), g.x0, den))
         if gain > best_gain:
             best_gain = gain
             best = c
@@ -2410,6 +2413,17 @@ def _ldd_null(dc: Float32, dlt: Float32, res: Float32, den: Float32) -> Float32:
 
 
 @always_inline
+def _ldd_join(g: GA, u: Int, c: Int, cu: Int, res: Float32, den: Float32) -> Float32:
+    """`_ldd_null` of node u joining community c in the move phase: D_c without u when c is u's own community cu. The
+    node's delta is one float32 load (D_F, `_ldd_acc`)."""
+    var dlt = _fs(g, D_F).load(u)
+    var dc = _ldd_tot(g, D_T, c)
+    if c == cu:
+        dc = _sub(dc, dlt)
+    return _ldd_null(dc, dlt, res, den)
+
+
+@always_inline
 def _ldd_wc(dl: Float32, dc: Float32, m: Float32, g: GA) -> Float32:
     """The directed term of the well-connectedness bound of a set of signed weight dl inside a community of signed
     total dc: res * dl * (dc - dl) / 2m (`_ld_wc_rhs`'s statements; the bound is that one minus this)."""
@@ -2475,6 +2489,9 @@ def ldd_sym_row_item(t: Int, g: GA):
     var bh = Int(tip.load(t + 1))
     var fill = g.n1 != 0
     var base = Int(_gip(g, L_G0).load(t)) if fill else 0
+    var ssrc = _gsrc(g, L_G0)
+    var scol = _gcol(g, L_G0)
+    var sval = _gval(g, L_G0)
     var kept = 0
     var kout = Float32(0)
     var kin = Float32(0)
@@ -2503,9 +2520,9 @@ def ldd_sym_row_item(t: Int, g: GA):
             kin = _add(kin, w)
             b += 1
         if fill:
-            _gsrc(g, L_G0).store(base + kept, Int32(t))
-            _gcol(g, L_G0).store(base + kept, Int32(j))
-            _gval(g, L_G0).store(base + kept, ftz(identical_mul(w, g.x0)))
+            ssrc.store(base + kept, Int32(t))
+            scol.store(base + kept, Int32(j))
+            sval.store(base + kept, ftz(identical_mul(w, g.x0)))
         kept += 1
     if fill:
         _is(g, L_LAB).store(t, Int32(t))
@@ -2544,14 +2561,18 @@ def _ldd_copy2(t: Int, g: GA):
 def _ldd_acc(t: Int, g: GA):
     """Node t's delta (D_N) added to entry comm[t] of the pair n5 / n5 + 1 (zeroed before; `_lv_tadd_s`'s
     order-independent integer atomics): the communities' signed totals of an arbitrary partition (n5 = D_T), or
-    the aggregate nodes' deltas (n5 = D_X, comm the renumbered refined partition)."""
-    _lv_tadd_s(g, g.n5, g.n5 + 1, Int(_is(g, L_COMM).load(t)), _lv_tot_s(g, D_N, D_N + 1, t))
+    the aggregate nodes' deltas (n5 = D_X, comm the renumbered refined partition). The delta as the float32 a gain
+    reads goes into D_F, converted once here: a mover reads it per candidate."""
+    var dq = _lv_tot_s(g, D_N, D_N + 1, t)
+    _lv_tadd_s(g, g.n5, g.n5 + 1, Int(_is(g, L_COMM).load(t)), dq)
+    _fs(g, D_F).store(t, _lv_q2f(dq, g))
 
 
 @always_inline
 def _ldd_apply(t: Int, g: GA):
-    """The signed totals after a colour's moves (`_lv_apply`'s items, launched after it): a mover adds its delta
-    to its new community's D and takes it from its old one's."""
+    """The totals and the signed totals after a colour's moves, in one launch: `_lv_apply`'s item, then a mover adds
+    its delta to its new community's D and takes it from its old one's."""
+    _lv_apply(t, g)
     var u = Int(_ls(g, L_ORD).load(g.n1 + t) % Int64(g.n0))
     var cu = Int(_is(g, L_COMM).load(u))
     var pu = Int(_is(g, L_PREV).load(u))
@@ -2564,8 +2585,9 @@ def _ldd_apply(t: Int, g: GA):
 
 @always_inline
 def _ldd_rapply(t: Int, g: GA):
-    """The refined signed totals after a colour's merges (`_ld_rapply`'s items, launched after it): a node that
-    merged into S adds its delta to S's."""
+    """The refined totals and signed totals after a colour's merges, in one launch: `_ld_rapply`'s item, then a node
+    that merged into S adds its delta to S's."""
+    _ld_rapply(t, g)
     var u = Int(_ls(g, L_ORD).load(g.n1 + t) % Int64(g.n0))
     var s = Int(_is(g, L_REF).load(u))
     if s == Int(_is(g, L_RPREV).load(u)):
@@ -2695,12 +2717,11 @@ comptime PH_SN = SN_NSLOT
 """int32 nnz: each row's neighbor list sorted ascending (`_ph_sort`)."""
 comptime PH_DEG = SN_NSLOT + 1
 """int32 n: |N(i)|, row i's entries other than i."""
-comptime PH_NSLOT = SN_NSLOT + 2
 # jaccard=False (the Gaussian kernel graph; module note "PhenoGraph"): the distances ride in P_W (the caller's
 # entry values), the transposed lists' kernel weights in P_VALS (written after PageRank's fill), and
 comptime PH_W = SN_NSLOT + 2
 """float32 nnz: the kernel weight of every entry of the sorted rows (PH_SN's order; `_ph_sort[True]`)."""
-comptime PH_NSLOT_G = SN_NSLOT + 3
+comptime PH_NSLOT = SN_NSLOT + 3
 #: How `ph_drive` forms the graph from the two directions of an edge (phenograph cluster.py: prune False, prune
 #: True, directed True).
 comptime PH_FORM_MEAN = 0
@@ -2724,13 +2745,15 @@ def _ph_gauss(d: Float32, g: GA) -> Float32:
 def _ph_tw_g(t: Int, g: GA):
     """Sorted position t of the transposed lists (slot n4, n2 keys, n0 nodes; after PageRank's fill): the kernel
     weight of its entry's distance (P_W) into P_VALS, beside the row in P_ROWS. Every entry is seen once here, so
-    this is where a distance that is negative or not a number sets IC[3] = 1 (every writer stores 1)."""
+    this is where a distance that is not a number sets IC[3] = 1 (every writer stores 1). Read from the word's bits,
+    so no compiler's float rules can drop the test. The kernel depends on d^2 alone, so a negative value weighs as its
+    magnitude, as in phenograph."""
     var nnz = Int64(g.n2)
     var key = _ls(g, g.n4).load(t)
     if key // nnz >= Int64(g.n0):
         return
     var d = _fs(g, P_W).load(Int(key % nnz))
-    if not (d >= Float32(0)):
+    if (bitcast[DType.uint32](d) & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000):
         _is(g, P_IC).store(3, Int32(1))
     _fs(g, P_VALS).store(t, _ph_gauss(d, g))
 
@@ -2968,7 +2991,7 @@ def _pg_lmax(t: Int, g: GA):
     if v < 0:
         _is(g, L_IC).store(1, Int32(1))
     else:
-        _ = Atomic[Int32].max(_is(g, L_IC), Int32(v + 1))
+        _is(g, L_IC).raise_to(0, Int32(v + 1))
 
 
 @always_inline
@@ -3913,7 +3936,8 @@ def lv_drive_csr[E: GExec](
     Blondel program a directed edge list that it reads as undirected): an
     asymmetric adjacency is clustered on its symmetrised weights
     A_ij + A_ji (`_ldd_csr_load`); Louvain has no directed null model here,
-    so the word LD_ASYM_DIRECTED is refused."""
+    so the directed words are refused (phenograph's Louvain has none either:
+    its program reads every line of the edge list on both ends)."""
     var asymmetric = False
     var g = _lv_csr_load[False](ex, n, nnz, indptr, indices, vals, has_vals, asym, asymmetric)
     var entries = nnz
@@ -3997,7 +4021,6 @@ def _lv_sweeps[E: GExec, //, LD: Bool, KQ: Int = 0](
             mv.n1 = Int(coff[k])
             comptime if KQ == LD_DMOD:
                 ex.run(LDD_MOVE, bk, mv)
-                ex.run(LV_APPLY, bk, mv)
                 ex.run(LDD_APPLY, bk, mv)
             else:
                 ex.run(LD_KMOVE if KQ != 0 else (LD_MOVE if LD else LV_MOVE), bk, mv)
@@ -4185,12 +4208,13 @@ def ld_drive[E: GExec](
     labels[u] ends as original node u's community; info = [quality,
     iterations]. `history`: store_history's FitHistory (`_ld_iterate`).
     `asym` other than LD_ASYM_REFUSE (the caller found the input
-    asymmetric: `graph_symmetry`): the input is a directed graph, loaded in
-    its symmetrised form (`_ldd_dense_load`) and clustered with the
-    directed null model (LD_ASYM_DIRECTED) or the undirected one."""
+    asymmetric: `graph_symmetry`; or, LD_ASYM_DIGRAPH, was told that it is
+    directed): the input is a directed graph, loaded in its symmetrised form
+    (`_ldd_dense_load`) and clustered with the directed null model, or with
+    the undirected one (LD_ASYM_SYMMETRISED)."""
     var nnz = 0
     if asym != LD_ASYM_REFUSE:
-        var directed = asym == LD_ASYM_DIRECTED
+        var directed = asym != LD_ASYM_SYMMETRISED
         var gd = _ldd_dense_load[True](ex, n, nnz, _ldd_scale(directed, quality), directed and quality == LD_MOD)
         _ld_run(ex, gd, n, nnz, n_iterations, quality, seed, res, labels, info, history, directed)
         return
@@ -4215,11 +4239,12 @@ def ld_drive_csr[E: GExec](
     other than LD_ASYM_REFUSE: an asymmetric adjacency (the loader's IC[5])
     is loaded again in its symmetrised form (`_ldd_csr_load`) and clustered
     with the directed null model (LD_ASYM_DIRECTED) or the undirected one
-    (LD_ASYM_SYMMETRISED); a symmetric one runs as before, whatever the word."""
+    (LD_ASYM_SYMMETRISED); a symmetric one runs as before, but for
+    LD_ASYM_DIGRAPH, which takes the directed route for any adjacency."""
     var asymmetric = False
     var g = _lv_csr_load[True](ex, n, nnz, indptr, indices, vals, has_vals, asym, asymmetric)
-    if asymmetric:
-        var directed = asym == LD_ASYM_DIRECTED
+    if asymmetric or asym == LD_ASYM_DIGRAPH:
+        var directed = asym != LD_ASYM_SYMMETRISED
         var entries = nnz
         var gd = _ldd_csr_load[True](ex, n, entries, indptr, indices, vals, has_vals, _ldd_scale(directed, quality),
                                      directed and quality == LD_MOD)
@@ -4374,7 +4399,7 @@ def _ld_pass[E: GExec, //, KQ: Int = 0](mut ex: E, g: GA, n: Int, nnz: Int, res:
         var rounds = len(coff) - 1
         comptime if KQ == LD_DMOD:
             # the directed modularity: the refinement's start and the refined signed totals (each a singleton's
-            # delta), then per colour the directed merge item and the two applies
+            # delta), then per colour the directed merge item and its apply
             ex.run(LD_RINIT, nn, q)
             _ldd_pair(ex, g, D_N, D_R, nn)
             for k in range(rounds):  # driver-loop: over the colours of the level's colouring
@@ -4384,7 +4409,6 @@ def _ld_pass[E: GExec, //, KQ: Int = 0](mut ex: E, g: GA, n: Int, nnz: Int, res:
                 var mv = q
                 mv.n1 = Int(coff[k])
                 ex.run(LDD_REFINE, bk, mv)
-                ex.run(LD_RAPPLY, bk, mv)
                 ex.run(LDD_RAPPLY, bk, mv)
         elif KQ != 0:
             # lane ref-gaps-3: the KL refinement (its own items, the refined globals 2 and 3 zeroed first)
@@ -4663,7 +4687,7 @@ def ph_drive[E: GExec](
     directed=True) leaves every row as its own list, so the result is not symmetric. `dist` (an address, nnz
     float32, one per entry of the lists; 0: the Jaccard weights): jaccard=False, the Gaussian kernel of each
     entry's distance (`_ph_gauss`; `squared` 1 when the values are squared distances), merged by
-    `ph_gauss_row_item`; a distance that is negative or not a number is refused.
+    `ph_gauss_row_item`; a distance that is not a number is refused.
 
     PhenoGraph's symmetrized Jaccard graph (module note at `ph_row_item`)
     of the neighbor lists: a CSR (indptr n + 1, indices nnz) or, when
@@ -4678,7 +4702,7 @@ def ph_drive[E: GExec](
     no diagonal."""
     var nbs = gp_scan_blocks(n)
     var gauss = dist != 0
-    var lb = Lay(PH_NSLOT_G)
+    var lb = Lay(PH_NSLOT)
     lb.i(P_CNT, n + 1)
     lb.i(P_PART, nbs + 1)
     lb.i(P_DG, n)
@@ -4746,8 +4770,8 @@ def ph_drive[E: GExec](
     if Int(dup[2]) != 0:
         raise Error("PhenoGraph: a node appears twice among one node's neighbors")
     if gauss and Int(dup[3]) != 0:
-        raise Error("PhenoGraph: a distance of the neighbor graph is negative or not a number (jaccard=False "
-                    "reads the stored distances)")
+        raise Error("PhenoGraph: a distance of the neighbor graph is not a number (jaccard=False reads the stored "
+                    "distances)")
     var r = g
     r.n0 = n
     r.n5 = 0
