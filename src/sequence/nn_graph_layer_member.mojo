@@ -45,6 +45,7 @@ in one process never share a token, so the shared resident-table pool (embedding
 them apart. SERIAL BY NATURE: the store's bookkeeping and per-call admission; the numbers are the entries' kernels.
 """
 from std.memory import unsafe_memcpy
+from std.memory import bitcast  # lane w995: max_norm's and norm_type's float32 bits in the saved words
 from core.default_stream import default_stream_layer_seed
 from std.atomic import Atomic
 from core.member_abi import (
@@ -1501,7 +1502,10 @@ def nn_moe_new(w: _F64P, count: Int, loaded: Bool = False) raises -> NnGraphSlot
     if count != _MOE_WORDS:
         raise Error("member ABI: a MoEBlock member takes " + String(_MOE_WORDS) + " parameters")
     if w[unsafe_offset=6] != 0.0:
-        raise Error("NotImplementedError: MoEBlock: hidden_act other than 'silu' is not implemented")
+        # (lane w995, plan B.5: the refusal says why. The activation is inside the five fused expert kernels and
+        # their gradients: sequence/moe.mojo, moe_mma.mojo, moe_reg.mojo, moe_grouped.mojo, moe_tiled.mojo)
+        raise Error("NotImplementedError: MoEBlock: hidden_act must be 'silu': every expert kernel of the block, "
+            + "forward and gradient, is the fused silu(gate) * up body, and no kernel of another activation is built")
     var slot = NnGraphSlot()
     slot.kind = NN_GRAPH_KIND_MOE
     var dims = List[Int]()
