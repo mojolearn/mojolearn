@@ -22,6 +22,15 @@
 --   ImportedProgram.describe: the adapter's own call (a hidden method of the construction): no public method
 --   RAdam.bind_params: the adapter's own call (a hidden method of the construction): no public method
 --   Adadelta.bind_params: the adapter's own call (a hidden method of the construction): no public method
+--   Nested: Lean: the name Nested is the runtime's
+--   quantile.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   percentile.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   median.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   nanquantile.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   nanpercentile.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   nanmedian.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   cumsum.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   cumprod.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   fft.fft.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   fft.ifft.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   fft.rfft.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
@@ -412,6 +421,7 @@ import Mojolearn.Generated.Functions.Part53
 import Mojolearn.Generated.Functions.Part54
 import Mojolearn.Generated.Functions.Part55
 import Mojolearn.Generated.Functions.Part56
+import Mojolearn.Generated.Functions.Part57
 import Mojolearn.Generated.Frozen
 import Mojolearn.Generated.Objects
 import Mojolearn.Generated.Constructors

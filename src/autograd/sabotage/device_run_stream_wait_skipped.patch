@@ -1,0 +1,11 @@
+diff --git a/autograd/program_device_execution.mojo b/autograd/program_device_execution.mojo
+--- a/autograd/program_device_execution.mojo
++++ b/autograd/program_device_execution.mojo
+@@ -164,6 +164,6 @@
+             var inputs_written = s[].ex.ctx.create_event()
+             caller.record_event(inputs_written)
+-            s[].ex.ctx.stream().enqueue_wait_for(inputs_written)
++            # SABOTAGE coverage-device-run-stream-wait-skipped (lane w1043): the caller's stream is not waited for
+             wait_hold = Optional(inputs_written^)
+             caller_hold = Optional(caller^)
+     try:

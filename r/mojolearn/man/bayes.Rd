@@ -9,7 +9,7 @@
 \itemize{
 \item rhat(data, ..., var_names = NULL, method = "rank", device = NULL): The potential scale reduction factor R-hat of each parameter (ArviZ's definitions).
 \item ess(data, ..., var_names = NULL, method = "bulk", relative = FALSE, prob = NULL, device = NULL): The effective sample size of each parameter (ArviZ's definitions, Geyer's initial monotone sequence).
-\item mcse(data, ..., var_names = NULL, method = "mean", device = NULL): The Monte Carlo standard error of the mean or of the standard deviation of each parameter.
+\item mcse(data, ..., var_names = NULL, method = "mean", prob = NULL, device = NULL): The Monte Carlo standard error of the mean, the standard deviation, the median or a quantile of each parameter (ArviZ's definitions).
 \item summary(data, ..., var_names = NULL, device = NULL): ArviZ's summary columns of each parameter: mean, sd, mcse_mean, mcse_sd, ess_bulk, ess_tail and r_hat.
 }}
 \value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}

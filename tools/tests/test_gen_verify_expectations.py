@@ -228,6 +228,73 @@ def test_a_device_array_is_a_dense_float32_array_with_its_own_dtype_word():
         T.array_line("lane", "arrays", dict(a, device=True), "x")
 
 
+def _device_run(*words, **more):
+    """A Program's run with one two-word array per device word of WORDS (None: a host array)."""
+    arrays = [dict({"key": "arrays", "dtype": "F32", "shape": [1, 2], "data": [1.0, 2.0]}, **({"device": w} if w else {}))
+              for w in words]
+    return dict({"on": 0, "method": "run", "digest": True, "arrays": arrays}, **more)
+
+
+@pytest.mark.parametrize("words, codes", [
+    (("input",), [-13]), (("kernel", "output"), [-14, -16]), (("stream",), [-15]),
+    (("input", "stream", "kernel", "output", "output"), [-13, -15, -14, -16, -16])])
+def test_a_programs_run_on_device_arrays_states_how_each_is_written(words, codes):
+    # lane w1043: core/verify_types.mojo VERIFY_ARRAY_PROGRAM_* by their words, the bytes the plain float32 words
+    lines, digest, _named = T.calls_lines([_device_run(*words)], "shared", "t", 1)
+    arrays = [x for x in lines if ".arrays.append(" in x]
+    assert [int(x.split("), ", 1)[1].split(",", 1)[0]) for x in arrays] == codes and digest == 0
+    assert all(struct.pack("<2f", 1.0, 2.0).hex() in x for x in arrays)
+
+
+def test_a_run_on_host_arrays_and_a_lent_gradient_are_read_as_before():
+    # neither is a Program's device run: nothing the new form checks is asked of them
+    host = _device_run(None, inout=True, named_arrays=True, values=[{"key": "stream", "kind": "int", "integer": 1}])
+    grads = dict(_device_run(True, None), method="step")
+    for call, codes in ((host, [0]), (grads, [-12, 0])):
+        lines, _digest, _named = T.calls_lines([call], "shared", "t", 1)
+        assert [int(x.split("), ", 1)[1].split(",", 1)[0]) for x in lines if ".arrays.append(" in x] == codes
+        assert not T.lends_program_device([call])
+
+
+@pytest.mark.parametrize("call", [
+    _device_run("cuda"), _device_run("input", None), _device_run("input", True), _device_run("output"),
+    _device_run("output", "input"), _device_run("input", "output", "input"), _device_run("stream", "stream"),
+    _device_run("input", inout=True), _device_run("input", named_arrays=True), _device_run("input", method="step"),
+    # the runner gives the second stream's handle
+    _device_run("stream", values=[{"key": "stream", "kind": "int", "integer": 0}]), _device_run("stream", keywords={"stream": 0})])
+def test_a_wrong_form_of_a_programs_device_run_is_refused(call):
+    with pytest.raises(T.TableError, match="device"):
+        T.calls_lines([call], "shared", "t", 1)
+
+
+def test_a_program_device_array_is_float32_words_of_a_call():
+    a = {"key": "arrays", "dtype": "F32", "shape": [1, 2], "data": [1.0, 2.0], "device": "input"}
+    for owner, wrong in (("call_0", dict(a, dtype="F64")), ("call_0", dict(a, shape=[1, 0], data=[])), ("lane", a)):
+        with pytest.raises(T.TableError, match="dense float32 array"):
+            T.array_line(owner, "arrays", wrong, "x")
+
+
+def _device_lane(**more):
+    verify = dict({"estimator": "StandardScaler", "fixture": "shared", "calls": [_device_run("input")]}, **more)
+    return {"verify_lanes": [{"name": "t.device", "verify": verify}], "estimators": []}
+
+
+def test_a_device_run_is_held_to_its_host_runs_reference(monkeypatch):
+    # no CPU report can record it and Apple's never runs it: its reference is its twin's; without one it stays owed
+    monkeypatch.setattr(T, "verify_lane_lines", lambda v, name: [])
+    refs = {"estimator:t.host": "a" * 64, "estimator:t.device": "b" * 64}
+    lanes, _why = T.estimator_lanes(_device_lane(same_as="t.host"), {"shared": 0}, {"xy": 0}, refs)
+    assert (lanes[0]["expected"], lanes[0]["gpu_only"], lanes[0]["same_as"]) == ("a" * 64, False, "t.host")
+    lanes, _why = T.estimator_lanes(_device_lane(same_as="t.host"), {"shared": 0}, {"xy": 0}, {})
+    assert lanes[0]["expected"] == ""
+    plain = _device_lane(same_as="t.host", calls=[_device_run(None)])  # (a host run keeps its own)
+    lanes, _why = T.estimator_lanes(plain, {"shared": 0}, {"xy": 0}, refs)
+    assert lanes[0]["expected"] == "b" * 64
+    for wrong in (_device_lane(), _device_lane(same_as="t.host", gpu_only=True)):
+        with pytest.raises(T.TableError, match="same_as"):
+            T.estimator_lanes(wrong, {"shared": 0}, {"xy": 0}, refs)
+
+
 def test_an_after_call_states_its_own_expect_list():
     # audit w684a (2026-12-23): a function lane whose answer is a STATE (check_cv's splitter) judges the after call run on
     # it: the after call's "expect" entries come first, each tagged VERIFY_CALL_AFTER - k in expect_calls, and the

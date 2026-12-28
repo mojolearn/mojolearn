@@ -21,10 +21,12 @@ from signal.mt_cross import (
 )
 from signal.cross_entry import (
     CrossWords, CrossCall, cross_layout_check, cross_csd_decode, cross_tfr_decode, cross_jackknife_decode,
-    cross_covariances_decode, cross_window, cross_mt_request, cross_lambdas, cross_finish, tfr_times_out, tfr_time_index,
+    cross_covariances_decode, cross_covariances_told, cross_window, cross_mt_request, cross_lambdas, cross_finish, tfr_times_out, tfr_time_index,
     tfr_result_words, tfr_result_elements, cross_size, CROSS_SIZE_OP, CROSS_OP_CSD, CROSS_OP_COHERENCE, CROSS_OP_TFR, CROSS_OP_JACKKNIFE, CROSS_OP_COVARIANCES,
 )
 from signal.host.csp_host import csp_covariances_host
+from core.result_array import ResultArray
+from core.result_store import result_mint
 
 #: output words per host task
 comptime CROSS_HOST_CHUNK = 256
@@ -253,7 +255,10 @@ def signal_cross_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             cross_jackknife_host(cross_jackknife_decode(w), result)
         else:
             var c = cross_covariances_decode(w)
-            csp_covariances_host(c.x, c.epochs, c.channels, c.n_times, c.estimator, c.out)
+            var fields = List[ResultArray]()
+            cross_covariances_told(csp_covariances_host(c.x, c.epochs, c.channels, c.n_times, c.estimator, c.out), fields)
+            if len(fields) > 0:
+                MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = result_mint(-1, fields^)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

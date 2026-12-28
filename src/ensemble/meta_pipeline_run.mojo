@@ -68,6 +68,7 @@ from core.member_abi import (
     MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
 )
 from core.member_abi import member_said_sparse, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_OUTPUTS_SPARSE
+from core.member_abi import MEMBER_FIT_OUTPUT_SLOT  # lane w1027: a step's own training output in a slot its fit makes
 from core.member_abi import MEMBER_X_TEXTS  # lane w938a: a table X with columns of texts
 from ensemble.meta_union_run import meta_reads_classes  # (it imports no META member)
 from core.result_array import ResultArray  # a step's own training output (`_held_block`)
@@ -79,6 +80,7 @@ from core.admission_table import table_numbers
 from core.member_chain import (
     MemberChain, member_chain_resolve, member_chain_on_device, member_step_block, member_step_through, member_step_no_column,
     member_step_notices, member_steps_free, member_step_texts, member_step_answer, member_fit_answered,
+    member_fit_slotted,
 )
 from core.member_convert import member_convert
 from core.meta_words import meta_pipe_keyword_words  # scikit-learn's refusal of a keyword that names no step
@@ -270,6 +272,11 @@ struct PipeFit(Movable):
     # lane w1001: `step__sample_weight`, the float32 weight column of each step's fit by its place in the chain (an empty one:
     # that step was given none); no lists at all for a fit given no such keyword
     var step_weights: List[List[Float32]]
+    # lane w1034a: the arrays each step's fit declares that this fit's keywords gave it (core/meta_words.mojo
+    # STEP_TAKES_ARRAY: [which, rank, the extents, the values]), as long as `step_weights`; and the step that takes the
+    # held-out set, group ids and pairs of this fit's own call (-1: none)
+    var step_arrays: List[List[List[Float64]]]
+    var views_at: Int
     # by plan index: the step's fit_transform is not its transform of the training rows (ensemble/ensemble_member.mojo
     # `_own_output`), so the next step is fitted on what its fit answered, as scikit-learn's Pipeline.fit calls
     # fit_transform on every step before the last; empty: no step's differs
@@ -293,6 +300,60 @@ struct PipeFit(Movable):
         self.step_codes = 0
         self.step_classes = 0
         self.step_weights = List[List[Float32]]()
+        self.step_arrays = List[List[List[Float64]]]()
+        self.views_at = -1
+
+
+struct StepArrays(Movable):
+    """The array block of a step's fit (`MemberCall.arrays`): each array's address, rank, extents and element type in the
+    fit's declared order (address 0: not given). The addresses are of the words `PipeFit.step_arrays` holds and of
+    `extents`, both alive past the fit."""
+    var at: List[Int]
+    var ranks: List[Int64]
+    var shapes: List[Int]
+    var dtypes: List[Int64]
+    var extents: List[List[Int64]]
+
+    def __init__(out self, given: List[List[Float64]]):
+        var count = 0
+        for k in range(len(given)):  # small-loop(the arrays given: one or two)
+            count = max(count, Int(given[k][0]) + 1)
+        self.at = List[Int](length=count, fill=0)
+        self.ranks = List[Int64](length=count, fill=Int64(0))
+        self.shapes = List[Int](length=count, fill=0)
+        self.dtypes = List[Int64](length=count, fill=Int64(MEMBER_F64))
+        self.extents = List[List[Int64]](capacity=len(given))
+        for k in range(len(given)):  # small-loop(the arrays given)
+            var which = Int(given[k][0])
+            var rank = Int(given[k][1])
+            var extent = List[Int64](capacity=rank)
+            for axis in range(rank):  # small-loop(one or two)
+                extent.append(Int64(Int(given[k][2 + axis])))
+            self.shapes[which] = Int(extent.unsafe_ptr())
+            self.extents.append(extent^)  # (its elements do not move with it)
+            self.ranks[which] = Int64(rank)
+            self.at[which] = Int(given[k].unsafe_ptr()) + 8 * (2 + rank)
+
+    def lend(self, mut fit: MemberCall):
+        """The block into the step's call `fit`."""
+        fit.arrays = Int(self.at.unsafe_ptr())
+        fit.array_count = len(self.at)
+        fit.array_ranks = Int(self.ranks.unsafe_ptr())
+        fit.array_shapes = Int(self.shapes.unsafe_ptr())
+        fit.array_dtypes = Int(self.dtypes.unsafe_ptr())
+
+
+def _step_views(call: MemberCall, mut fit: MemberCall):
+    """The held-out set, group ids and pairs of the Pipeline's own fit, which its one gradient boosting step is given."""
+    fit.eval_x = call.eval_x
+    fit.eval_y = call.eval_y
+    fit.eval_weights = call.eval_weights
+    fit.eval_x_text = call.eval_x_text
+    fit.eval_x_text_info = call.eval_x_text_info
+    fit.groups = call.groups
+    fit.eval_groups = call.eval_groups
+    fit.pairs = call.pairs
+    fit.pairs_weight = call.pairs_weight
 
 
 def pipe_fit_check(masks: List[Int], words: List[Float64], call: MemberCall, classifier: Bool) raises:
@@ -496,8 +557,15 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
         fit.x_text = call.x_text
         fit.x_text_info = call.x_text_info
     _step_y(at.mask, classifier, call, fit, at.step, i < last, out)
-    if len(out.step_weights) > 0 and len(out.step_weights[i]) > 0:  # (one length test for a fit given no weights)
-        fit.weights = MemberMatrix(Int(out.step_weights[i].unsafe_ptr()), cur.rows, 1, MEMBER_F32)
+    var arrays = List[StepArrays]()
+    if len(out.step_weights) > 0:  # (one length test for a fit whose steps are given no keyword)
+        if len(out.step_weights[i]) > 0:
+            fit.weights = MemberMatrix(Int(out.step_weights[i].unsafe_ptr()), cur.rows, 1, MEMBER_F32)
+        if i == out.views_at:
+            _step_views(call, fit)
+        if len(out.step_arrays[i]) > 0:
+            arrays.append(StepArrays(out.step_arrays[i]))
+            arrays[0].lend(fit)
     member_fit_own(plan, fit)
     var own = at.plan < len(out.own) and out.own[at.plan]
     var sunk = call.fit_output == MEMBER_OP_TRANSFORM and not call.dst.given() and call.result_sink != 0
@@ -512,12 +580,22 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
         if out.unproven:
             _prove_step(plan, at.mask, cur, fit, out)
         if own and i < last:
-            held.append(member_fit_answered(plan, fit))
+            # lane w1027: that output left in a slot its fit makes, when the next step reads the block on the device and
+            # this step's kind makes one (core/member_abi.mojo MEMBER_FIT_OUTPUT_SLOT): `cur` is then the carrier's slot
+            # (`slots`, freed when the fit returns) and `held` stays empty. Three tests, for a step that holds its own
+            # output alone; before: the output came home as a result and the next step's fit and transform uploaded it
+            # (not for a table with columns of texts, which a composition reads on the host: `texts`, known when this
+            # compiles)
+            if not texts and device and at.fit_slot and (at.mask & MEMBER_FIT_OUTPUT_SLOT) != 0:
+                cur = member_fit_slotted(plan, fit, slots)
+            else:
+                held.append(member_fit_answered(plan, fit))
         else:
             _ = member_call(plan.member, MEMBER_OP_FIT, fit)
     except error:
         member_nonfinite_named(String(error), at.plan)
         raise error^
+    _ = len(arrays)  # read by the step's fit through the call's words
     member_step_notices(plan, fit.state, at.plan, out.owner, out.notices)
     if i == last:
         if fit.fit_output != 0:
@@ -532,7 +610,8 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
             call.out_cols = member_step_answer(plan, fit.state, at.mask, rows, call.result_sink)
         return
     if own:
-        cur = _held_block(held.pop(), out)
+        if len(held) > 0:  # (empty: `cur` is the slot the fit made, above)
+            cur = _held_block(held.pop(), out)
         member_step_no_column(cur, plans[chain.steps[i + 1].plan])
         return
     # the next fitted step reads this block at its FIT and (unless it is the last) its TRANSFORM

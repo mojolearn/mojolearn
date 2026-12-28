@@ -1,6 +1,7 @@
+diff --git a/xtrees/ops_device_elem.mojo b/xtrees/ops_device_elem.mojo
 --- a/xtrees/ops_device_elem.mojo
 +++ b/xtrees/ops_device_elem.mojo
-@@ -1558,7 +1558,7 @@
+@@ -1608,7 +1608,7 @@
          return neg
      if strict != 0:
          return pos if sf64_lt(threshold, s) else neg
@@ -8,4 +9,4 @@
 +    return pos if sf64_lt(s, threshold) else neg  # SABOTAGE threshold-labels-swapped (lane w654): neg and pos swapped, every non-strict threshold label inverted (host column and kernel alike)
 
 
- def ovo_vote_kernel(codes: MutPointer[Int32, MutAnyOrigin], confs: MutPointer[UInt32, MutAnyOrigin], n: Int64,
+ def ovo_vote_kernel[W: DType](codes: MutPointer[Int32, MutAnyOrigin], confs: MutPointer[Scalar[W], MutAnyOrigin],

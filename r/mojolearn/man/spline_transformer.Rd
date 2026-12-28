@@ -16,7 +16,7 @@ spline_transformer(n_knots = 5, degree = 3, ..., knots = "uniform",
 \item{include_bias}{Keep the last spline of each feature; when False it is dropped (default TRUE).}
 \item{order}{Memory order of the output array in Python: ``'F'`` returns the same values column-major. The arrays of the other languages keep their own order (default "C").}
 \item{handle_missing}{``'error'`` raises ``ValueError`` on NaN; ``'zeros'`` leaves NaN out of the knots and encodes it as a block of zeros (default "error").}
-\item{sparse_output}{Must be False; True raises ``NotImplementedError`` (default FALSE).}
+\item{sparse_output}{Return `transform` as a sparse CSR matrix (data, indices, indptr, shape) of the entries that are not zero, instead of a dense array; `order` then has no effect (default FALSE).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

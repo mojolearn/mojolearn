@@ -1,8 +1,8 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -6436,7 +6436,7 @@ def _search_state_score(slot: _SlotPtr, base: MemberPlan, mask: Int, state: Int, x: Int, n: Int, cols: Int,
-     _ = len(rows)  # read through its address by the RUN above
+@@ -9003,7 +9003,7 @@
+     _ = len(wider)
      if len(res.scorer_test) == 0 or len(res.scorer_test[0]) == 0 or len(res.scorer_test[0][0]) == 0:
          raise Error("member ABI: a search's score answered no value")
 -    return res.scorer_test[0][0][0]

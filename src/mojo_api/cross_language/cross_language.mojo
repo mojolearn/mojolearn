@@ -919,19 +919,6 @@ def case_44() raises:
 
 
 def case_45() raises:
-    """cumsum."""
-    var keys = List[String]()
-    var values = List[SchemaValue]()
-    var array_keys = List[String]()
-    var arrays = List[FunctionArray]()
-    var a0: List[Float32] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 25.0, 26.0, 27.0, 28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0, 37.0, 38.0, 39.0, 40.0, 41.0, 42.0, 43.0, 44.0, 45.0, 46.0, 47.0, 48.0, 49.0, 50.0, 51.0, 52.0, 53.0, 54.0, 55.0, 56.0, 57.0, 58.0, 59.0, 60.0, 61.0, 62.0, 63.0, 64.0, 65.0, 66.0, 67.0, 68.0, 69.0, 70.0]
-    array_keys.append("a")
-    arrays.append(FunctionArray.f32(a0^, 70, 0))
-    var answer = function_call(function_id("cumsum"), keys, values, array_keys, arrays)
-    digest_line("cumsum", "result", output_array(answer, "result", "F32"), "F32", "F64")
-
-
-def case_46() raises:
     """linkage."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -944,7 +931,7 @@ def case_46() raises:
     digest_line("linkage", "Z", output_array(answer, "Z", "F64"), "F64", "")
 
 
-def case_47() raises:
+def case_46() raises:
     """inverse."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -957,7 +944,7 @@ def case_47() raises:
     digest_line("inverse", "ainv", output_array(answer, "ainv", "F32"), "F32", "F64")
 
 
-def case_48() raises:
+def case_47() raises:
     """cumulative_trapezoid."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -975,7 +962,7 @@ def case_48() raises:
     digest_line("cumulative_trapezoid", "res", output_array(answer, "res", "F64"), "F64", "")
 
 
-def case_49() raises:
+def case_48() raises:
     """cumulative_trapezoid_dlpack."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -1001,7 +988,7 @@ def case_49() raises:
     digest_line("cumulative_trapezoid_dlpack", "res", output_array(answer, "res", "F64"), "F64", "")
 
 
-def case_50() raises:
+def case_49() raises:
     """heat."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -1020,7 +1007,7 @@ def case_50() raises:
     digest_line("heat", "u", output_array(answer, "u", "F32"), "F32", "F64")
 
 
-def case_51() raises:
+def case_50() raises:
     """simulate_gbm."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -1279,35 +1266,30 @@ def run() raises -> Int:
     try:
         case_45()
     except error:
-        refused("cumsum", "result", String(error))
+        refused("linkage", "Z", String(error))
     ran += 1
     try:
         case_46()
     except error:
-        refused("linkage", "Z", String(error))
+        refused("inverse", "ainv", String(error))
     ran += 1
     try:
         case_47()
     except error:
-        refused("inverse", "ainv", String(error))
+        refused("cumulative_trapezoid", "res", String(error))
     ran += 1
     try:
         case_48()
     except error:
-        refused("cumulative_trapezoid", "res", String(error))
+        refused("cumulative_trapezoid_dlpack", "res", String(error))
     ran += 1
     try:
         case_49()
     except error:
-        refused("cumulative_trapezoid_dlpack", "res", String(error))
-    ran += 1
-    try:
-        case_50()
-    except error:
         refused("heat", "u", String(error))
     ran += 1
     try:
-        case_51()
+        case_50()
     except error:
         refused("simulate_gbm", "paths", String(error))
     ran += 1

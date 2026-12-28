@@ -37,8 +37,8 @@
          "note": "lane w643 (class C): accepted, was refused when set"}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n,t]?"], "output": "self",
-         "note": "Each step fitted in order on the previous step's transform (ensemble/meta_pipeline_run.mojo `pipe_fit`); y as labels for a classifier final step (encoded once by the core), targets otherwise, absent when no step reads it. Pipeline.fit takes no sample_weight (scikit-learn routes it as stepname__sample_weight)."},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n,t]?"], "output": "self", "fit_keywords_of": "steps",
+         "note": "Each step fitted in order on the previous step's transform (ensemble/meta_pipeline_run.mojo `pipe_fit`); y as labels for a classifier final step (encoded once by the core), targets otherwise, absent when no step reads it. Pipeline.fit takes no sample_weight of its own: as in scikit-learn stepname__sample_weight gives a step's fit its row weights, and stepname__keyword any other keyword of that fit (core/member_fit_keyword.mojo)."},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "member_dtype": true,
          "note": "The final step's predict on X through the other steps; a classifier pipeline fitted on labels answers labels (the record's classes). Unavailable for a passthrough final (the member's AttributeError). 2026-12-15: every rows answer below is a step's own, its RESULT in that step's dtype (as predict_log_proba's and transform's notes say): member_dtype on each."},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts","inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true},
@@ -50,9 +50,9 @@
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F64[n]", "member_dtype": true},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]", "member_dtype": true, "csr_answer": true,
          "note": "The last step that is not passthrough writes its own transform (its own dtype; the width from mojolearn_member_outputs); every step passthrough: X itself."},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:labels[n,t]?"], "output": "F64[n,k]", "member_dtype": true, "csr_answer": true,
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "fit_keywords_of": "steps", "inputs": ["X:F32[n,d]", "y:labels[n,t]?"],"output": "F64[n,k]", "member_dtype": true, "csr_answer": true,
          "note": "fit, the last fitted step's own fit_transform into the caller's dst (sized before the fit by chaining the steps' widths: ensemble/meta_pipeline_run.mojo `pipe_outputs_plan`)."},
-        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]", "y:labels[n,t]?"], "output": "F32[n]", "member_dtype": true,
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "fit_keywords_of": "steps", "inputs": ["X:F32[n,d]", "y:labels[n,t]?"],"output": "F32[n]", "member_dtype": true,
          "note": "fit, the final step's own fit_predict on the transformed rows into the caller's dst."},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F64[n,d]", "member_dtype": true,
          "note": "Every fitted step's inverse_transform in reverse order (available only when every step has one)."},

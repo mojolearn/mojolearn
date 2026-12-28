@@ -250,7 +250,7 @@ from core.member_store import MemberStore
 from x_linear.ridge_words import RIDGE_LOO_NONE, RIDGE_LOO_KEEP, RIDGE_LOO_SCORE, RIDGE_LOO_PREDICT
 from core.msel_scorer_words import SCORER_ACCURACY
 # the linear classifiers' `scoring` in a meta-estimator (w708c, w999)
-from core.member_label_one_slot import MEMBER_LABEL_ONE_WORD, MEMBER_LABEL_ONE_WORD_LCV
+from core.member_label_one_slot import MEMBER_LABEL_ONE_WORD, MEMBER_LABEL_ONE_WORD_LCV, MEMBER_LCV_SCORING_SCALAR
 from core.admitted_ids import admitted_codes_in_range  # LogisticRegressionCV.score with a `scoring` (lane w999)
 from core.member_convert import member_convert
 from x_linear.door_run import xl_logcv_work
@@ -4001,7 +4001,7 @@ comptime _LCV_ITERS = 1
 comptime _LCV_MODERN = 2
 comptime _LCV_RATIO = 3
 comptime _LCV_RATIO_SHOWN = 4
-comptime _LCV_SCORING = 5
+comptime _LCV_SCORING = MEMBER_LCV_SCORING_SCALAR
 comptime _LCV_LABEL_ONE = 6
 
 #: `penalty`'s codes ('deprecated', the default: what the ratios say)

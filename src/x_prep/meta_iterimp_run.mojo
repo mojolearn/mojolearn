@@ -45,6 +45,7 @@ from x_prep.iterimp_run import (
 )
 from core.meta_iterimp_words import IterImpHeldStep  # audit layer-ens: moved from x_prep/iterimp_run.mojo
 from x_prep.iterimp_native_runner import IterImpNativeRunner, iterimp_words_free
+from core.member_device_io import MemberHandoff  # audit w1027a: the slot a FIT's run leaves its result in (`kept`)
 
 # (lane seams, 2026-12-10: META_ITERIMP_BOX, the request box's `MemberCall.param_count`, moved unchanged to
 # core/meta_iterimp_words.mojo, where the META member and the owner name it.)
@@ -136,10 +137,18 @@ struct MetaIterImpFitBox(Movable):
     # A member FIT that raised after its prologue: `fitted` holds the prologue's words (the caller writes the
     # initial imputer's attributes before it raises, as the door did).
     var prologue_done: Bool
+    # THE FIT'S OWN OUTPUT IN A SLOT (audit w1027a; core/member_abi.mojo MEMBER_FIT_OUTPUT_SLOT). `want_slot` (in): the
+    # caller's next step reads the result on the device. `kept` (out): the slot of `out.rows` x `out.cols` words the
+    # run made and left the result in (x_prep/iterimp_native_runner.mojo), the CALLER's from the FIT's return (freed
+    # with `member_handoff_free`); not given when the run made none (the result is `out`'s host words alone)
+    var want_slot: Bool
+    var kept: MemberHandoff
 
     def __init__(out self, var request: IterImpFit, var member: IterImpMember, has_member: Bool, admitted: Bool,
                  gil: Int):
         self.prologue_done = False
+        self.want_slot = False
+        self.kept = MemberHandoff()
         self.request = request^
         self.member = member^
         self.has_member = has_member
@@ -199,12 +208,15 @@ def meta_iterimp_fit(call: _MetaCall, box: _FitBoxPtr) raises:
     var runner = IterImpNativeRunner(_runner_call(call))
     try:
         var n = box[].request.n
+        if box[].want_slot:
+            runner.want_rows = n  # audit w1027a: the run that writes the result leaves it in a slot it makes
         if not box[].has_member:
             # door `_fit_transform` :688-711
             var fitted = iterimp_fit(runner, box[].request)
             var rounds = fitted.rounds
             var out_handle = fitted.out_handle
             box[].out = _hand(runner, out_handle, fitted.out_offset, n, fitted.cols)
+            swap(box[].kept, runner.kept)  # (the caller's from here; nothing when the run made no slot)
             if rounds != II_NONE:
                 if rounds == out_handle:
                     box[].rounds_is_out = True
@@ -219,6 +231,7 @@ def meta_iterimp_fit(call: _MetaCall, box: _FitBoxPtr) raises:
         if dk < 2:
             iterimp_initial_only(runner, box[].request, plan, fitted)
             box[].out = _hand(runner, fitted.out_handle, fitted.out_offset, n, fitted.cols)
+            swap(box[].kept, runner.kept)  # (audit w1027a, as the ridge's above)
             box[].fitted = fitted^
             return
         if not box[].admitted:
@@ -242,6 +255,7 @@ def meta_iterimp_fit(call: _MetaCall, box: _FitBoxPtr) raises:
             box[].prologue_done = True
             raise error^
         box[].out = _hand(runner, fit.out_handle, fit.out_offset, n, fit.cols)
+        swap(box[].kept, runner.kept)  # (audit w1027a, as the ridge's above)
         box[].member = member^
         box[].fit = fit^
         box[].fitted = fitted^

@@ -7,7 +7,7 @@ classdef MultiLabelBinarizer < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     classes: Class labels in the order of the output columns; None uses the sorted union of all labels in fit (array|None, default null). A cell of texts, an integer array (kept exact) or numbers.
-%     sparse_output: Must be False; True raises ``NotImplementedError`` (bool, default false).
+%     sparse_output: Return `transform` as a sparse CSR matrix (data, indices, indptr, shape) of the ones, instead of a dense array (bool, default false).
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Fitted attributes (properties): numeric_mode_, classes_
 %

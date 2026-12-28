@@ -1,12 +1,12 @@
 function varargout = convolve2d(varargin)
-%CONVOLVE2D  Convolve two 2-D arrays (scipy.signal.convolve2d). The answer is float32 when both inputs are, else float64 (integers are summed in float64 and come back as float64); each point is summed in float64 over in2 row by row, the same bits on every device. Example: convolve2d([[1, 2], [3, 4]], [[1, 1]]) is [[1, 3, 2], [3, 7, 4]].
+%CONVOLVE2D  Convolve two 2-D arrays, real or complex (scipy.signal.convolve2d). The answer is float32 when both inputs are, else float64 (integers are summed in float64 and come back as float64), and complex64 or complex128 where an input is complex; each point is summed in float64 over in2 row by row, the same bits on every device. Example: convolve2d([[1, 2], [3, 4]], [[1, 1]]) is [[1, 3, 2], [3, 7, 4]].
 %   [out] = mojolearn.signal.convolve2d(in1, in2, mode, boundary, fillvalue, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     in1: an array (F32/F64). The first input, 2-D, real.
-%     in2: an array (F32/F64). The second input, 2-D, real.
+%     in1: an array (F32/F64/C64/C128). The first input, 2-D, real or complex.
+%     in2: an array (F32/F64/C64/C128). The second input, 2-D, real or complex.
+%     fillvalue: an array (F64/C128), optional. The value past the edges with boundary='fill', one number; complex only where in1 or in2 is. None is 0.
 %     mode: 'full': every place where the inputs meet; 'same': in1's size, from the middle; 'valid': only where one input covers the other (str, default "full").
 %     boundary: What lies past in1's edges: 'fill' (fillvalue), 'wrap' (in1 again) or 'symm' (in1 mirrored) (str, default "fill").
-%     fillvalue: The value past the edges with boundary='fill' (float, default 0.0).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: out
 %     out: The convolution, 2-D.

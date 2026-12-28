@@ -65,6 +65,13 @@ def _blocks(units: Int) -> Int:
     return max(1, min(ceildiv(units, OPS_TPB), OPS_MAX_BLOCKS))
 
 
+@always_inline
+def _dp[dt: DType](buf: DeviceBuffer[dt]) -> MutPointer[Scalar[dt], MutAnyOrigin]:
+    """A device buffer as a kernel's argument: the one place a launch takes its pointer. The caller holds the buffer past
+    its own wait (tools/pointer_lifetime_lint.py follows the name)."""
+    return MutPointer[Scalar[dt], MutAnyOrigin](unsafe_from_address=Int(buf.unsafe_ptr()))
+
+
 def gather_index_check_kernel(
     rows: MutPointer[Int32, MutAnyOrigin], n_rows: Int64, n_src_rows: Int64,
     cols: MutPointer[Int32, MutAnyOrigin], n_cols: Int64, n_src_cols: Int64,

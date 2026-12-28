@@ -1,5 +1,5 @@
 function varargout = brenth(varargin)
-%BRENTH  Find a root of f in the interval [a, b] by Brent's method with hyperbolic extrapolation (SciPy's brenth), float32: root_scalar's method 'brenth' under SciPy's own name, brentq's arguments and errors. Example: the program of x^2 - 1 on [0, 2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
+%BRENTH  Find a root of f in the interval [a, b] by Brent's method with hyperbolic extrapolation (SciPy's brenth), float32: root_scalar's method 'brenth' under SciPy's own name, brentq's arguments and errors. Example: the program of x^2 - 1 on [0, 2] gives 1. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU.
 %   [root, iterations, function_calls, converged, flag, method] = mojolearn.optimize.brenth(f, a, b, args, xtol, rtol, maxiter, full_output, disp, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     f: The function: a UserObjective whose program takes one value and answers one (estimator|None, default null).

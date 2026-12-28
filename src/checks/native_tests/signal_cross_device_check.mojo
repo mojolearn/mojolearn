@@ -69,11 +69,13 @@ def test_covariances_device_equals_host() raises:
     var x = List[Float32]()
     for i in range(3 * 4 * 50):
         x.append(Float32(((i * 37) % 101) - 50) / Float32(17))
-    for est in range(5):
+    for est in range(9):  # (COVS_* and XD_SCH .. XD_TYL; 'mcd' fits a member, which the verify tests reach)
         var h = List[Float32](length=3 * 16, fill=Float32(0))
         var d = List[Float32](length=3 * 16, fill=Float32(0))
-        csp_covariances_host(Int(x.unsafe_ptr()), 3, 4, 50, est, Int(h.unsafe_ptr()))
-        csp_covariances_device(ctx, Int(x.unsafe_ptr()), 3, 4, 50, est, Int(d.unsafe_ptr()))
+        var on_host = csp_covariances_host(Int(x.unsafe_ptr()), 3, 4, 50, est, Int(h.unsafe_ptr()))
+        var on_device = csp_covariances_device(ctx, Int(x.unsafe_ptr()), 3, 4, 50, est, Int(d.unsafe_ptr()))
+        if on_host.cut != on_device.cut:
+            raise Error("covariances estimator " + String(est) + ": the columns differ on which epochs arrived")
         _same(h, d, "covariances estimator " + String(est))
     _ = x^  # (audit lane cxb-checks, 2026-12-11) the last device call reads x through its address
 

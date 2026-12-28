@@ -5,15 +5,15 @@
 \description{Graph convolution layer, as PyTorch Geometric's GCNConv: out = D^-1/2 (A + I) D^-1/2 X W^T + b. The estimator GCNConv of the mojolearn core. Positions count from 1 as R counts: edge_index.}
 \usage{
 gcn_conv(in_channels, out_channels, improved = FALSE, cached = FALSE,
-    add_self_loops = TRUE, normalize = TRUE, bias = TRUE, ..., random_state = NULL,
+    add_self_loops = NULL, normalize = TRUE, bias = TRUE, ..., random_state = NULL,
     numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{in_channels}{Features per input node (required).}
 \item{out_channels}{Features per output node (required).}
-\item{improved}{Self loops of weight 2 (A + 2I) (default FALSE).}
-\item{cached}{Reuse the graph whenever the same edge arrays are passed, without reading their contents (default FALSE).}
-\item{add_self_loops}{Add the remaining self loops before normalizing (default TRUE).}
+\item{improved}{Self loops of weight 2 (A + 2I), with or without edge weights (default FALSE).}
+\item{cached}{True: keep the normalized graph of the first forward and use it in every later one, whatever edges they are given, as PyTorch Geometric's cached (for transductive learning, where the graph never changes); x must keep its number of nodes. No effect with normalize=False. False: each forward uses the edges it is given (default FALSE).}
+\item{add_self_loops}{Add the self loops that are missing before normalizing; one the graph already has keeps its weight. None: with normalize, and not without. True with normalize=False is refused (default NULL).}
 \item{normalize}{Apply the symmetric normalization (default TRUE).}
 \item{bias}{Add a learned bias (default TRUE).}
 \item{random_state}{Seed of the Glorot-uniform weight. With None the layers of a program draw in turn from one fixed sequence: two layers of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (default NULL).}
@@ -30,7 +30,7 @@ gcn_conv(in_channels, out_channels, improved = FALSE, cached = FALSE,
 \item{\code{parameters()}}{The arrays of `state_dict`, in its order, without their names. Returns: \code{parameters}: Copies of the layer's arrays as a list, in the order of `state_dict`.}
 \item{\code{named_parameters()}}{The arrays of `state_dict` as (name, array) pairs, in its order. Returns: \code{named_parameters}: Copies of the layer's arrays as (name, array) pairs, in the order of `state_dict`.}
 \item{\code{load_state_dict()}}{Replace the layer's weights and biases from a mapping with the names and shapes of `state_dict()`; a missing, extra or misshaped entry raises. Returns the layer. Returns: \code{self}: The layer itself, so calls can be chained.}
-\item{\code{set_cached()}}{Set the `cached` property: True keeps the graph structure prepared at the first forward and reuses it in later forwards, which is right only while the graph does not change; False prepares it at every forward. Arguments: \code{value}: True: keep the graph structure prepared at the first forward and reuse it; False: prepare it on every forward (required). Returns: \code{none}: Nothing (None).}
+\item{\code{set_cached()}}{Set the `cached` property: True keeps the graph of the next forward and uses it in every later one, whatever edges they are given; False uses each forward's own edges. Changing the value drops a kept graph; setting the value it already has changes nothing. Arguments: \code{value}: True: keep the next forward's graph for every later forward; False: use the edges each forward is given (required). Returns: \code{none}: Nothing (None).}
 }
 }
 \examples{

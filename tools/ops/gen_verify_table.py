@@ -920,8 +920,17 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
             # (audit w692a: an oracle with a "name" judges that RESULT field of the digested call whole, `oracle_lines`)
             lines += stated_oracle_lines(oracle)
         lines += own_call_lines(v.get("calls"), lines)
+        expected = references.get("estimator:" + name, "")
+        if lends_program_device(v.get("calls")):
+            # lane w1043: a test of a Program's run on device arrays must give the digest of the same program's run on host
+            # arrays, on every column that runs it; neither the CPU nor the Apple column does, so the reference it is held to
+            # is its twin's, recorded from the CPU column: no record of its own, and none from GPU columns alone
+            if not v.get("same_as") or v.get("gpu_only"):
+                raise TableError("%s: a test of a Program's run on device arrays names the host run it must equal "
+                                 "(\"same_as\") and is not gpu_only (its reference is that run's)" % name)
+            expected = references.get("estimator:" + v["same_as"], "")
         lanes.append({"name": name, "kind": 0, "key": "estimator:" + name,
-                      "expected": references.get("estimator:" + name, ""), "gpu_only": bool(v.get("gpu_only")),
+                      "expected": expected, "gpu_only": bool(v.get("gpu_only")),
                       "fixture": fixture_codes[v["fixture"]], "fit_form": fit_forms[v.get("fit_form", "xy")],
                       "before_fit": bool(v.get("before_fit")), "lines": lines, "same_as": v.get("same_as", ""),
                       "estimator": v["estimator"], "src": v, "own": "", "fit_of": v.get("fit_of", ""),
@@ -2444,6 +2453,32 @@ _FIXTURES = {}
 FILL_RULES = {"nn3_ramp": 1}
 #: audit w683a: the element types a "dlpack": true array may hold (core/verify_run.mojo `_dlpack_in`'s DLPack codes)
 DLPACK_DTYPES = {"F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32"}
+#: lane w1043: AN ARRAY OF A PROGRAM'S RUN ON THE DEVICE, by its "device" word (core/verify_types.mojo
+#: VERIFY_ARRAY_PROGRAM_*): how the lent array comes to hold its words, or the caller's own output array
+PROGRAM_DEVICE = {"input": -13, "kernel": -14, "stream": -15, "output": -16}
+
+
+def lends_program_device(calls):
+    """Whether a call of CALLS runs a Program on arrays lent on the device (PROGRAM_DEVICE)."""
+    return any(isinstance(a, dict) and isinstance(a.get("device"), str) and a["device"] in PROGRAM_DEVICE
+               for c in calls or [] for a in c.get("arrays", []))
+
+
+def check_program_device(call, where):
+    """Lane w1043: a call given one array on the device as a Program's run takes it gives all of them so: a "run", the
+    inputs and then the caller's outputs, at most one input written on a second stream (the run waits for one stream, and
+    its handle is the runner's to give). Raises TableError; nothing for any other call."""
+    words = [a.get("device") for a in call.get("arrays", []) if isinstance(a, dict)]
+    if not lends_program_device([call]):
+        return
+    outputs = words[words.index("output"):] if "output" in words else []
+    if (call.get("method") != "run" or any(w not in PROGRAM_DEVICE for w in words) or words[0] == "output"
+            or set(outputs) - {"output"} or words.count("stream") > 1 or call.get("inout") or call.get("named_arrays")
+            or ("stream" in words and "stream" in {v.get("key") for v in call.get("values", [])} | set(
+                call.get("keywords") or {}))):
+        raise TableError("%s: a Program's run on device arrays is a \"run\" whose arrays all say \"device\": its inputs "
+                         "(\"input\", \"kernel\", or one \"stream\", whose handle the runner gives), then its outputs "
+                         "(\"output\"); no \"inout\", no \"named_arrays\"" % where)
 
 
 def array_line(owner, attr, a, where):
@@ -2464,11 +2499,13 @@ def array_line(owner, attr, a, where):
     elif "device" in a:
         # lane w703a: "device": true, core VERIFY_ARRAY_DEVICE -12: a method call's float32 array (one axis or more) handed
         # as a DLPack tensor on the library's GPU, as a framework's gradient arrives (core/verify_run.mojo `_lend_in`)
-        if (a["device"] is not True or a.get("dtype") != "F32" or "strides" in a or len(shape) < 1 or not raw
-                or attr != "arrays" or owner == "lane"):
-            raise TableError("%s: array %s: \"device\": true takes a dense float32 array of a method call" % (
-                where, a.get("key")))
-        word = -12
+        # (lane w1043: or a word of PROGRAM_DEVICE, an array of a Program's run, whose call `check_program_device` reads)
+        program = PROGRAM_DEVICE.get(a["device"]) if isinstance(a["device"], str) else None
+        if ((a["device"] is not True and program is None) or a.get("dtype") != "F32" or "strides" in a or len(shape) < 1
+                or not raw or attr != "arrays" or owner == "lane"):
+            raise TableError("%s: array %s: \"device\": true (or, of a Program's run, %s) takes a dense float32 array of a "
+                             "method call" % (where, a.get("key"), ", ".join('"%s"' % w for w in PROGRAM_DEVICE)))
+        word = -12 if program is None else program
     return "    %s.%s.append(VerifyArray(String(%s), %d, %s, verify_hex_bytes(String(%s))))" % (
         # lane verify-in-core round 3 (sub-lane P3): a CSR array's dtype word is core VERIFY_ARRAY_CSR (-9)
         owner, attr, mojo_string(a["key"]),
@@ -2774,6 +2811,7 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
         # (lane wire-gen2: {name: JSON value} keywords, the raw verify form nn2a2 / nn-cnn write, as construct values)
         for c in keyword_values(call.get("keywords"), w):
             out += construct_value_lines("", c, w, owner=var)
+        check_program_device(call, w)
         for a in call.get("arrays", []):
             if "ref" in a:
                 # lane verify-in-core round 2 (sub-lane P): an earlier call's RESULT field as this array (dtype -8,

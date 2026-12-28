@@ -6,14 +6,14 @@ classdef BaggingRegressor < mojolearn.Model
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     estimator: The member to clone; any regressor. None uses DecisionTreeRegressor() (estimator|None, default null).
+%     estimator: The member to clone; any regressor, or a classifier, which takes y's distinct whole numbers for classes and answers them. None uses DecisionTreeRegressor() (estimator|None, default null).
 %     n_estimators: Number of members; must be at least 1 (int, default 10).
 %     max_samples: Rows drawn for each member: None draws as many rows as X has; an int is a count; a float in (0, 1] is a fraction of the rows, or of the sum of sample_weight when it is given (int|float|None, default null).
 %     max_features: Features drawn for each member: an int count, or a fraction in (0, 1] of the features (int|float, default 1.0).
 %     bootstrap: Draw rows with replacement (bool, default true).
 %     bootstrap_features: Draw features with replacement (bool, default false).
 %     oob_score: Score the ensemble on the rows each member did not draw. Requires bootstrap=True (bool, default false).
-%     warm_start: Only False is accepted; True raises NotImplementedError (bool, default false).
+%     warm_start: When True, a fit of a fitted ensemble keeps its members and fits n_estimators - len(estimators_) more; otherwise, or before the first fit, every member is fitted anew. Each member's rows, features and seed come from random_state and its place, so an ensemble grown from 5 to 10 members keeps its first five and holds the same ten as one fitted at once on the same data. A smaller n_estimators raises ValueError; an unchanged one warns and fits nothing; oob_score=True with it, and a refit on another number of features or classes, raise ValueError. estimators_samples_ and estimators_features_ answer for every member (bool, default false).
 %     n_jobs: The most members fitted at the same time. None and -1 use every core; the results do not depend on it (int|None, default null).
 %     random_state: Seed for the row and feature draws and the members' seeds. None means seed 0, so repeated fits are the same. Each member's random_state is set from this seed, so a RandomStream the estimator names is never drawn; where the estimator is itself a meta-estimator, a RandomStream below it is replaced by seeds from this seed for each member, and an integer below it is kept (int|None|estimator, default null).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (int, default 0).

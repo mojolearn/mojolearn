@@ -53,7 +53,7 @@ def meta_fitted_copy(src: MemberPlan, src_state: Int, dst: MemberPlan, dst_state
     if meta_holds_states(src.family):
         meta_walk_copy(src, src_state, dst, dst_state)
         return
-    _blocks_copy(src, src_state, dst, dst_state)
+    _ = _blocks_copy(src, src_state, dst, dst_state)  # (lane w1027: it answers its block count, read by a hand-over)
 
 
 def meta_walk_copy_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,

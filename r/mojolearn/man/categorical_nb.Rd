@@ -8,7 +8,7 @@ categorical_nb(..., alpha = 1.0, force_alpha = TRUE, fit_prior = TRUE, class_pri
     min_categories = NULL, device = NULL)
 }
 \arguments{
-\item{alpha}{Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused (default 1.0).}
+\item{alpha}{Additive smoothing, at least 0. With 0 (and force_alpha=True) nothing is smoothed: a category never seen with a class has probability 0 there and its log is -inf. A row no class can explain gets equal probabilities (default 1.0).}
 \item{force_alpha}{When False, an alpha below 1e-10 is replaced by 1e-10; when True, alpha is used as given (default TRUE).}
 \item{fit_prior}{Learn class priors from the data; when False, use a uniform prior (default TRUE).}
 \item{class_prior}{Given class priors (nonnegative); overrides fit_prior (default NULL).}

@@ -564,6 +564,25 @@ reference never runs in a test); fault arms under the formats sabotage folder.
   (g) Triton (lane w687a): triton/src/mojolearn_backend.cc lends Triton's CUDA buffers as DLPack tensors in the direct
   form and its outputs after the inputs with MOJOLEARN_ARRAY_INOUT (it still filled the removed record under the count
   rule); RUN OWED with the backend's own test at the first GPU round.
+  (a) to (f) WRITTEN by lane w1043 (2026-12-28), never compiled nor run on a GPU: src/core/schema/verify_lanes.d/
+  device_run_w1043.json, `identity.device-run.mnist-12.` core-outputs, inout, foreign-stream, default-stream, refused-run, and
+  `identity.device-run.host-stream-refused` (every column). Where it differs from the text above:
+  - an array of a Program's run has words of its own, "device": "input" | "kernel" | "stream" | "output" (core
+    VERIFY_ARRAY_PROGRAM_*); "device": true (-12) stays a method's array that a host array may stand for. The listing's word
+    where no array can be lent is NOT_ON_COLUMN, on the CPU and Apple libraries alike, and the tests are held to the host
+    run's own reference, so no record from GPU columns is owed for them;
+  - the second stream is made through the GPU driver's C functions (sequence/verify_late_writer.mojo), because the toolchain's
+    documented DeviceStream answers no native handle; its delay lasts a measured time on the GPU at hand, the stream is one
+    seen to run independently of the library's own, and a served run is asked whether the write it waits for was made
+    before it returned (audit w1043a). A process with no such driver library or function: REFUSED in words, never a pass;
+  - the device path is proven taken: outputs the core allocates must be device fields of the RESULT, the caller's own must
+    be written on the device with none in the RESULT (core/verify_run.mojo `_device_answer`);
+  - an output count the program does not declare is refused before anything is queued, so the drain is judged by an output of
+    another shape, whose refusal comes after the inputs' copies are queued;
+  - the memory counts: the RESULT's device bytes at its free (core/verify_run.mojo `_counted_free`), and the session's held
+    bytes before and after the refusals (Session.execution_profile_end), with one more arm,
+    `coverage-device-run-refused-input-kept`. The output-copy arm names the two tests that give their own output: memory the
+    core allocates may already hold an earlier run's right answer.
 - L6 the measurements of item 3 (device copies; whole-device against stream synchronization) at the first GPU run
   Andrew approves.
 - L7 the container (Design 3). Files: new `src/formats/single_cell_data.mojo` (the member), a new schema family file
