@@ -2091,8 +2091,9 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
     if slot[].config.method_code < 0 and (slot[].config.loss == "MAE" or slot[].config.loss == "Quantile"):
         # (audit w1049a) the absolute error, the quantile loss and the Huber loss start from and give a leaf
         # scikit-learn's percentile of the class (gbdt/metrics/percentile_body.mojo): the linear one in a
-        # HistGradientBoosting leaf of unit weights, the lower one in every GradientBoosting leaf. (A fit with split
-        # constraints has its method set already.) Two compares once per fit
+        # HistGradientBoosting leaf of unit weights, the lower one in every GradientBoosting leaf. A fit with split
+        # constraints too (audit w1056a, gbdt/gbdt_config_run.mojo `gbdt_apply_constraints`: its leaves are not held to
+        # the bounds, as the reference's). Two compares once per fit
         slot[].config.method_code = LEAF_PERCENTILE_LINEAR if family == _SK_HGB else LEAF_PERCENTILE_LOWER
     if wfrac > 0.0 or decrease > 0.0:
         var total = Float64(rows)
