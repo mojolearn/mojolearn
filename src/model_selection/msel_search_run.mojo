@@ -132,6 +132,7 @@ from core.msel_scorer_words import (
 from model_selection.msel_scorer_other import msel_cluster_numbers_value, msel_other_response
 from model_selection.msel_scorer_multilabel import msel_multilabel_value, msel_outputs_other_value
 from core.member_device_io import member_word_view
+from core.admitted_refusals import meta_nonfinite_member
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, MemberRef, member_call, member_call_of, member_outputs_of, member_free, member_own,
     member_call_staged, member_call_options,  # lane nested-meta: a nested estimator's call-stage option words
@@ -2494,6 +2495,10 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             run.states[0] = plan.prefit
         else:
             _fit_wave(run)
+        if x_unproven:
+            for v in range(width):  # driver-loop: over the wave's units (a meta-estimator's own proof, in check_array's words)
+                if run.failed[v] != UInt8(0) and meta_nonfinite_member(run.errors[v])[0] >= 0:
+                    run.errors[v] = plan.x_refusal.copy()
         for v in range(width):  # driver-loop: over the wave's units (their fits' seconds)
             res.fit_seconds[u0 + v] = run.seconds[v]
         for v in range(width):  # driver-loop: over the wave's units (did a cache take X's reference)
@@ -3040,6 +3045,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             var words = run.errors[first].copy()
             member_set_run_release(run)
             _drop_kept(plan, res)
+            if x_unproven and meta_nonfinite_member(words)[0] >= 0:
+                raise Error(plan.x_refusal.copy())
             raise Error(words)
         res.best_state = run.states[0]
         var words = List[Float64]()

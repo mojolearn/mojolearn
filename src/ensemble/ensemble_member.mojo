@@ -439,6 +439,9 @@ from core.member_abi import MEMBER_LABELS_ANY
 from core.member_abi import MEMBER_FIT_OUTPUT_HELD, member_dtype_bytes  # a fit's own training output (`_own_output`)
 from core.member_families import MEMBER_FAMILY_DECOMPOSITION
 from core.result_array import ResultArray
+from core.member_chain import member_fit_answered
+from core.sparse_result import dense_result_take
+from ensemble.missing_rows import member_nonfinite_named, member_rows_finite, member_takes_missing
 from core.member_labels_types import MemberLabels
 from core.msel_scorer_words import msel_scorer_row  # lane w550-a7: TunedThresholdClassifierCV's label scorer
 from core.seam_scorer import seam_msel_scorer_value
@@ -455,7 +458,7 @@ from ensemble.meta_ttr_run import (
 )
 from ensemble.meta_union_run import (
     union_parse, union_columns, union_mask, union_words_ok, union_transform, union_outputs_fitted, union_outputs_plan,
-    union_fit_check, union_sparse_decided, UNION_SEL_ALL, union_transform_held, member_sink_field,
+    union_fit_check, union_sparse_decided, UNION_SEL_ALL, union_transform_held,
     union_output_bounds,  # lane w520-s5: ColumnTransformer.output_indices_ (`meta_columns_output_bounds`)
     UNION_DROP, _gather_columns,  # lane w938a: an entry's block of a table with columns of texts (`_fit_entry_texts`)
 )
@@ -3466,9 +3469,13 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     var pipe_own_codes: List[Int32]
     var pipe_own_classes: Int
     # THE UNION KIND's fit_transform, from its fit until its answer is placed (`_union_answer`): what the fits of the entries
-    # whose training output is not their transform answered (`_own_output`), and by nested index which block (-1: none)
+    # whose training output is not their transform answered (`_own_output`), and by nested index which block (-1: none).
+    # THE PIPELINE KIND keeps there the training blocks its steps answered so (they are among its `pipe_blocks`, by type)
     var own_blocks: List[ResultArray]
     var own_at: List[Int]
+    # This fit's X holds a NaN or an infinity, and every nested estimator that reads it takes a missing value or makes the
+    # test itself (`_prove_nested_finite`): a nested meta-estimator is told to (`_unproven_tell`)
+    var x_unproven: Bool
     # Lane w1001: what THIS fit alone was given beside X and y (empty after it): a weight a row for steps of a Pipeline, or of
     # the Pipelines a search fits (core/meta_words.mojo `meta_steps_tell`), and whether a search's own row weights stay out
     # of its scores (a cross-validation tool's carrier: `meta_state_search_params`)
@@ -3659,6 +3666,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.pipe_own_classes = 0
         self.own_blocks = List[ResultArray]()
         self.own_at = List[Int]()
+        self.x_unproven = False
         self.step_weights = MetaStepWeights()
         self.unscored = False
         self.pipe_nodes = PipeNodes()
@@ -3704,7 +3712,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV36", 36, "meta", _CHUNK, _INDEX_SPAN]  # V36 (lane w1028: EnsembleMemberSlot.own_blocks, own_at); V35 (lane w1001: EnsembleMemberSlot.batch_seed, bag_kept, pipe_own_codes, pipe_own_classes, step_weights, unscored); V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV36", 36, "meta", _CHUNK, _INDEX_SPAN]  # V36 (lane w1028: EnsembleMemberSlot.own_blocks, own_at, x_unproven); V35 (lane w1001: EnsembleMemberSlot.batch_seed, bag_kept, pipe_own_codes, pipe_own_classes, step_weights, unscored); V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -3872,6 +3880,7 @@ def _drop_states(slot: _SlotPtr):
     slot[].ii_steps = List[IterImpHeldStep]()
     slot[].ii_member = False
     slot[].pipe_blocks = List[List[Float32]]()  # lane w25-pipeline: after the states that may borrow them (freed above)
+    slot[].own_blocks = List[ResultArray]()
     slot[].more_words = List[Float64]()  # lane w550-a7: THE MORE KINDS' fitted words (`more_fit` is the next fit's own)
     slot[].more_codes = List[Int32]()
     slot[].more_view = List[Int64]()
@@ -4527,6 +4536,7 @@ def _fit_set(mut run: MemberSetRun, call: _CallPtr, stride: Int, hooks: MemberGi
         if failed_at >= 0 and (call[].flags & (MEMBER_X_UNTESTED | MEMBER_Y_UNTESTED)) != 0:
             var text = String(error)
             var member = failed_at % max(stride, 1)
+            member_nonfinite_named(text, member)
             if admitted_entry_nonfinite(text, "X"):
                 raise Error(String(META_NONFINITE) + String(member) + " X")
             if admitted_entry_nonfinite(text, "y"):
@@ -4656,6 +4666,7 @@ def _add_plan(slot: _SlotPtr, mut run: MemberSetRun, u: Int, var plan: MemberPla
         meta_values_tell(plan, _unit_values(slot, u))
         if len(held) > 0:
             meta_values_narrow(plan, held)
+    _unproven_tell(slot, plan)
     if len(slot[].kepts) == 1 and (slot[].kind == META_FIXED_THRESHOLD or slot[].kind == META_TUNED_THRESHOLD):
         # (lane w974) a threshold classifier hands its one estimator y as it is given it, in every fold too: a binary y
         if kept_form(plan) != KEPT_NONE:
@@ -4671,6 +4682,14 @@ def _add_plan(slot: _SlotPtr, mut run: MemberSetRun, u: Int, var plan: MemberPla
     # rows with the member's draw, as it selects y's).
     if slot[].fit_given != 0 and target != 0 and target == slot[].fit_y and (mask & MEMBER_READS_Y_GIVEN) != 0:
         run.given_target(slot[].fit_given, slot[].fit_given_dtype)
+
+
+@always_inline
+def _unproven_tell(slot: _SlotPtr, mut plan: MemberPlan):
+    """The fits of the nested meta-estimator `plan` make THE NESTED FINITE PROOF for what it holds (its fit flags carry
+    MEMBER_X_UNTESTED) when this fit's X holds a NaN or an infinity. One test for every other fit, once per unit."""
+    if slot[].x_unproven and plan.family == MEMBER_FAMILY_ENSEMBLE:
+        plan.fit_flags |= MEMBER_X_UNTESTED
 
 
 def _cw_built(plan: MemberPlan, classes: Int) -> Bool:
@@ -5886,9 +5905,8 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     # THE DOOR'S FOLDS: the final estimator's finite proof of the meta features, as the public door's final
     # fit proved its float32 meta block (`_fit_units_drawn`: one host scan when its kind does not test its
     # rows, refused in scikit-learn's words in the final estimator's name: member `bases`).
-    if door_folds and bases < len(slot[].masks) and (slot[].masks[bases] & MEMBER_CAN_TEST_ROWS) == 0:
-        if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(
-                slot[].meta32.unsafe_ptr())), n * width):
+    if door_folds and bases < len(slot[].masks) and (_nested_rule(slot, False, bases) & _TESTS_ALONE) == 0:
+        if not member_rows_finite(MemberMatrix(Int(slot[].meta32.unsafe_ptr()), n, width)):
             raise Error(String(META_NONFINITE) + String(bases) + " X")
     var last_set = _set_of(slot, Int(slot[].meta32.unsafe_ptr()), n, width, y_dtype)
     # The final estimator reads the fit's own rows: THE DOOR'S FOLDS hand its targets, weights and given y
@@ -8364,6 +8382,14 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     plan.cluster = slot[].cluster
     plan.label_words = slot[].label_words.copy()
     plan.x_refusal = slot[].x_refusal.copy()
+    if plan.x_refusal.byte_length() > 0:
+        # an X that holds a NaN or an infinity: a candidate that takes one is fitted on such a fold and scored on it, and a
+        # meta-estimator tests its rows for what it holds (`_prove_nested_finite`). A few compares a candidate, for such an X
+        for c in range(len(plan.plans)):  # small-loop(the candidates, once per fit)
+            if member_takes_missing(plan.plans[c]):
+                plan.masks[c] |= MEMBER_CAN_TEST_ROWS
+            elif plan.plans[c].family == MEMBER_FAMILY_ENSEMBLE and (plan.masks[c] & MEMBER_CAN_TEST_ROWS) != 0:
+                plan.plans[c].fit_flags |= MEMBER_X_UNTESTED
     plan.other = slot[].other.copy()  # lane mf-r9d: the other numeric_mode tier
     if len(slot[].seeded) > 0:
         # THE SEED OF EVERY FIT (core/seed_stream.mojo): an estimator given a RandomStream (one length test otherwise)
@@ -10820,12 +10846,12 @@ def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
     for u in range(len(slot[].plans) if (classifier or own > 0) and len(slot[].pipe_label_values) > 0 else 0):  # small-loop(the steps)
         if values_form(slot[].plans[u]):
             valued.append(u)
-    var holds = False
     for u in range(len(slot[].plans)):  # small-loop(the steps)
-        holds = holds or _own_output(slot[].plans[u], slot[].masks[u])
-    if holds:
-        for u in range(len(slot[].plans)):  # small-loop(the steps)
-            made.own.append(_own_output(slot[].plans[u], slot[].masks[u]))
+        if _own_output(slot[].plans[u], slot[].masks[u]):
+            if len(made.own) == 0:
+                made.own = List[Bool](length=len(slot[].plans), fill=False)
+            made.own[u] = True
+    made.unproven = slot[].x_unproven
     var stepped = slot[].step_weights.count() > 0  # (lane w1001: `step__sample_weight`)
     if stepped:
         _pipe_step_weights(slot, call[].x.rows, made)
@@ -10861,6 +10887,7 @@ def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
         if len(column) > 0:
             made.blocks.append(column^)
     swap(slot[].pipe_blocks, made.blocks)
+    swap(slot[].own_blocks, made.held)
     for i in range(len(made.owner)):  # small-loop(the steps' fit notices, in fit order)
         slot[].notice_owner.append(made.owner[i])
         slot[].notice_words.append(made.notices[i].copy())
@@ -10940,46 +10967,26 @@ def _union_numbers(slot: _SlotPtr) raises -> Bool:
     return False
 
 
-def _own_output(plan: MemberPlan, mask: Int) raises -> Bool:
+@always_inline
+def _own_output(plan: MemberPlan, mask: Int) -> Bool:
     """Whether what `fit_transform` answers of the training rows is not `transform` of them: a TargetEncoder's cross-fitted
-    encoding, an IterativeImputer's last round, an NMF's W, and a Pipeline, a FeatureUnion or a ColumnTransformer that
-    holds one. scikit-learn's compositions call fit_transform on the training rows (pipeline.py `_fit_transform_one`), so
-    the next step is fitted on that answer. A leaf's kind says it (MEMBER_FIT_OUTPUT_HELD), but a PCA's, which holds its
-    projection for its width and answers its transform's values. Two compares for a leaf, a locked read a composition;
-    once per step or entry of a fit."""
-    if plan.family != MEMBER_FAMILY_ENSEMBLE:
-        return (mask & MEMBER_FIT_OUTPUT_HELD) != 0 and plan.family != MEMBER_FAMILY_DECOMPOSITION
-    var below: List[MemberPlan] = [plan.copy()]
-    while len(below) > 0:  # small-loop(the compositions one inside another)
-        var at = below.pop()
-        if at.family != MEMBER_FAMILY_ENSEMBLE or len(at.params) < 2:
-            continue
-        var kind = Int(at.params[0])
-        if kind == META_ITERIMP:
-            return True
-        if len(at.params) != META_PARAM_COUNT or Int(at.params[1]) == 0 or not (_pipe_kind(kind) or _union_kind(kind)):
-            continue
-        var parts = meta_plan_parts(Int(at.params[1]))
-        for u in range(len(parts.plans)):  # small-loop(its steps or entries)
-            if parts.plans[u].family != MEMBER_FAMILY_ENSEMBLE:
-                if (parts.masks[u] & MEMBER_FIT_OUTPUT_HELD) != 0 and (
-                        parts.plans[u].family != MEMBER_FAMILY_DECOMPOSITION):
-                    return True
-            elif parts.owns(u):
-                below.append(parts.plans[u].copy())
-    return False
+    encoding, an IterativeImputer's last round, an NMF's and a MiniBatchNMF's W, a DictionaryLearning's code, a
+    LocallyLinearEmbedding's and an Isomap's embedding_, those of an MDS and a TSNE, which have no transform, and a
+    Pipeline, a FeatureUnion or a ColumnTransformer that holds one (`_held_word`). scikit-learn's compositions call
+    fit_transform on the training rows (pipeline.py `_fit_transform_one`), so the next step is fitted on that answer. The
+    kind-exact mask says it (MEMBER_FIT_OUTPUT_HELD), but a PCA's, which holds its projection for its width and answers its
+    transform's values. Two compares."""
+    return (mask & MEMBER_FIT_OUTPUT_HELD) != 0 and plan.family != MEMBER_FAMILY_DECOMPOSITION
 
 
-def _held_word(slot: _SlotPtr) raises -> Int:
+def _held_word(slot: _SlotPtr) -> Int:
     """MEMBER_FIT_OUTPUT_HELD of a Pipeline's or a union's state one of whose steps or entries keeps an output of its fit
-    (`_own_output`): its fit_transform is its fit's, never its transform after it. Not where an entry answers a sparse
-    matrix: the C library sizes such an answer after the fit. Once per question of a state."""
-    var held = False
+    (`_own_output`): its fit_transform is its fit's, never its transform after it. Two compares a step, once per question
+    of a state."""
     for u in range(min(len(slot[].plans), len(slot[].masks))):  # small-loop(the steps or entries)
-        if slot[].plans[u].answers_sparse:
-            return 0
-        held = held or _own_output(slot[].plans[u], slot[].masks[u])
-    return MEMBER_FIT_OUTPUT_HELD if held else 0
+        if _own_output(slot[].plans[u], slot[].masks[u]):
+            return MEMBER_FIT_OUTPUT_HELD
+    return 0
 
 
 def _fit_entry_apart(slot: _SlotPtr, call: _CallPtr, code: Int, whole: Bool, columns: List[Int32], picked: TableColumns,
@@ -10999,6 +11006,7 @@ def _fit_entry_apart(slot: _SlotPtr, call: _CallPtr, code: Int, whole: Bool, col
     _seed_unit(slot, code, plan)
     if values_form(plan):
         meta_values_tell(plan, _unit_values(slot, code))
+    _unproven_tell(slot, plan)
     var fit = member_new(plan)
     slot[].states[code] = fit.state
     if whole:
@@ -11006,24 +11014,23 @@ def _fit_entry_apart(slot: _SlotPtr, call: _CallPtr, code: Int, whole: Bool, col
     else:
         fit.x = MemberMatrix(Int(blocks[len(blocks) - 1].unsafe_ptr()), call[].x.rows, len(columns))
     picked.lend(fit)
-    var held = List[ResultArray]()
-    if own:
-        fit.fit_output = MEMBER_OP_TRANSFORM
-        fit.result_sink = Int(MutPointer(to=held))
     if coded:
         fit.y = MemberMatrix(codes, call[].x.rows, 1, MEMBER_I32)
         fit.classes = classes
     elif call[].y.given() and call[].classes <= 0:
         fit.y = MemberMatrix(call[].y.data, call[].x.rows, 1, MEMBER_F32)
     member_fit_own(plan, fit)
-    _ = member_call(plan.member, MEMBER_OP_FIT, fit)
+    try:
+        if own:
+            slot[].own_blocks.append(member_fit_answered(plan, fit))
+            slot[].own_at[code] = len(slot[].own_blocks) - 1
+        else:
+            _ = member_call(plan.member, MEMBER_OP_FIT, fit)
+    except error:
+        member_nonfinite_named(String(error), code)
+        raise error^
     member_step_notices(plan, fit.state, code, slot[].notice_owner, slot[].notice_words)
     _ = len(plan.params)  # its words were lent to the fit
-    if own:
-        if len(held) != 1:
-            raise Error("RuntimeError: mojolearn: an entry of a " + _name(slot[].kind) + " kept no output of its fit")
-        slot[].own_at[code] = len(slot[].own_blocks)
-        slot[].own_blocks.append(held.pop())
 
 
 def _fit_union[texts: Bool](slot: _SlotPtr, call: _CallPtr) raises:
@@ -11187,7 +11194,7 @@ def _union_answer(slot: _SlotPtr, call: _CallPtr) raises:
         if sunk:
             call[].dst = MemberMatrix()
     if sunk:
-        member_sink_field(call[], dtype, n, width, bytes^)
+        dense_result_take(call[].result_sink, dtype, n, width, bytes^)
         call[].out_cols = width
 
 
@@ -11198,10 +11205,15 @@ def _fit_ttr(slot: _SlotPtr, call: _CallPtr) raises:
     """TransformedTargetRegressor.fit (ensemble/meta_ttr_run.mojo `ttr_fit`): the transformed float32 targets kept in
     the state (`pipe_blocks`: its regressor may borrow them) until the next fit or FREE."""
     var made = TtrFit(len(slot[].plans))
-    if len(slot[].seed_specs) > 0:
+    if len(slot[].seed_specs) > 0 or slot[].x_unproven:
         # THE SEED OF EVERY NESTED FIT: the regressor's and the transformer's one fit each (`_seeded_plans`)
         var seeded = _seeded_plans(slot)
-        ttr_fit(seeded, slot[].words, call[], made)
+        _unproven_tell(slot, seeded[0])
+        try:
+            ttr_fit(seeded, slot[].words, call[], made)
+        except error:
+            member_nonfinite_named(String(error), 0)
+            raise error^
         _ = len(seeded)  # read by the fits by address (their option words)
     else:
         ttr_fit(slot[].plans, slot[].words, call[], made)
@@ -13666,34 +13678,26 @@ def _cal_reads_index(slot: _SlotPtr, call: _CallPtr) -> Bool:
 #: core/admitted_refusals.mojo (lane w4-core-owed: the C door maps it there, core/member_host_door.mojo).
 
 
-def _nested_tester_masks(slot: _SlotPtr) -> List[Int]:
-    """The kind-exact masks of the nested members that read the caller's X at fit, in member order: the
-    voting members, a stack's base members (not its final, which reads the meta features), a unit kind's
-    one base (every unit is a clone of it). Empty for the kinds whose fit proves X its own way (search,
-    RFE, AdaBoost)."""
-    var out = List[Int]()
+def _x_readers(slot: _SlotPtr) -> Int:
+    """How many of the nested estimators, the first ones, read the caller's X at fit: the voting members, a stack's base
+    members (not its final, which reads the meta features), a unit kind's one base (every unit is a clone of it), a
+    Pipeline's first fitted step (its plan 0), a TransformedTargetRegressor's regressor (plan 0; its transformer reads y).
+    0 for the kinds whose fit proves X its own way (RFE, AdaBoost; a search is asked before)."""
     var kind = slot[].kind
     if _search_kind(kind) or _rfe_kind(kind) or _ada_kind(kind):
-        return out^
-    if _pipe_kind(kind):
-        # THE PIPELINE KIND (lane w25-pipeline): only its first fitted step reads the caller's X (index 0 of the scan's
-        # words names it: its plan index is 0)
-        if slot[].pipe_nodes.chain.last() >= 0:
-            out.append(slot[].pipe_nodes.chain.steps[0].mask)
-        return out^
-    if kind == META_TTR:
-        # a TransformedTargetRegressor's regressor (plan 0) reads X; its transformer reads y
-        if len(slot[].masks) > 0:
-            out.append(slot[].masks[0])
-        return out^
+        return 0
     if _unit_kind(kind):
-        if len(slot[].base_masks) > 0:
-            out.append(slot[].base_masks[0])
-        return out^
-    var count = len(slot[].stack_kinds) if _stack_kind_code(kind) else len(slot[].masks)
-    for u in range(min(count, len(slot[].masks))):  # driver-loop: over the nested members (one mask copy each)
-        out.append(slot[].masks[u])
-    return out^
+        return min(len(slot[].base_masks), 1)
+    if _pipe_kind(kind) or kind == META_TTR:
+        return min(len(slot[].masks), 1)
+    return min(len(slot[].stack_kinds), len(slot[].masks)) if _stack_kind_code(kind) else len(slot[].masks)
+
+
+def _proves(kind: Int) -> Int:
+    """MEMBER_CAN_TEST_ROWS of a META state: told that X is unproven (MEMBER_X_UNTESTED), its fit makes THE NESTED FINITE
+    PROOF for what it holds, so the meta-estimator around it leaves X to it. Not an RFE's, a selector's and an AdaBoost's,
+    which make none."""
+    return 0 if _rfe_kind(kind) or _ada_kind(kind) else MEMBER_CAN_TEST_ROWS
 
 
 def _prove_nested_finite(slot: _SlotPtr, call: _CallPtr) raises:
@@ -13703,6 +13707,12 @@ def _prove_nested_finite(slot: _SlotPtr, call: _CallPtr) raises:
     float y (under MEMBER_Y_UNTESTED), proved by ONE host scan each (SIMD tasks across the cores); a member that tests its rows
     refuses them in its own fit, so when every member tests nothing is scanned. A non-finite block raises
     `META_NONFINITE` with that member's index. Runs before any state is released or fitted.
+    THE MISSING VALUES: a nested estimator that takes a NaN in X (`member_takes_missing`: an imputer, a scaler, a boosted
+    tree) is given one, as scikit-learn's meta-estimators hand X on untested; a nested meta-estimator is told to make this
+    proof for what it holds (`x_unproven`, `_unproven_tell`); a Pipeline tests the block of each later step until one is
+    finite (ensemble/meta_pipeline_run.mojo `_prove_step`); an entry of a FeatureUnion or a ColumnTransformer that takes
+    none is refused for its own columns alone. y is proved for the first nested estimator that reads it and makes no test, a
+    Pipeline's at any step.
     THE SEARCH KIND (and the CV tools' carrier search; lane w4-core-owed, parity_a refusals row 4): not every unit reads
     a non-finite row, so a search is not refused whole: X found non-finite (one host scan) gives the RUN check_array's
     words (`x_refusal`, the old door's `meta_plan_search_x_refusal` words of the C path, which hands X untested), and
@@ -13711,24 +13721,32 @@ def _prove_nested_finite(slot: _SlotPtr, call: _CallPtr) raises:
     if _search_kind(slot[].kind):
         var sx = call[].x
         if ((call[].flags & MEMBER_X_UNTESTED) != 0 and slot[].x_refusal.byte_length() == 0 and sx.dense_host(MEMBER_F32)
-                and not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=sx.data),
-                                            sx.rows * sx.cols)):
+                and not member_rows_finite(sx)):
             slot[].x_refusal = String("ValueError: Input X contains NaN or infinity")
         return
-    var masks = _nested_tester_masks(slot)
+    var readers = _x_readers(slot)
+    var based = _unit_kind(slot[].kind)
+    # Wave 4i: X only under MEMBER_X_UNTESTED, y only under MEMBER_Y_UNTESTED (a regressor whose X the
+    # caller holds proved sends the y flag alone), so each block is scanned at most once per fit.
+    if (call[].flags & MEMBER_X_UNTESTED) != 0 and call[].x.dense_host(MEMBER_F32):
+        var asks = False
+        for u in range(readers):  # driver-loop: over the nested members (a few compares each)
+            var rule = _nested_rule(slot, based, u)
+            asks = asks or (rule & (_TESTS_ALONE | _TAKES_MISSING)) != _TESTS_ALONE
+        if asks and not member_rows_finite(call[].x):
+            for u in range(readers):  # driver-loop: over the nested members (once, for such an X)
+                if (_nested_rule(slot, based, u) & (_TESTS_TOLD | _TAKES_MISSING)) == 0 and not (
+                        _union_kind(slot[].kind) and _entry_finite(slot, call, u)):
+                    raise Error(String(META_NONFINITE) + String(u) + " X")
+            slot[].x_unproven = True
     var first = -1
-    for u in range(len(masks)):  # driver-loop: over the nested members (one mask test each)
-        if (masks[u] & MEMBER_CAN_TEST_ROWS) == 0:
+    var steps = len(slot[].masks) if _pipe_kind(slot[].kind) else readers
+    for u in range(steps):  # driver-loop: over the nested members (a few compares each)
+        if (_nested_rule(slot, based, u) & (_READS_Y | _TESTS_ALONE)) == _READS_Y:
             first = u
             break
     if first < 0:
         return
-    # Wave 4i: X only under MEMBER_X_UNTESTED, y only under MEMBER_Y_UNTESTED (a regressor whose X the
-    # caller holds proved sends the y flag alone), so each block is scanned at most once per fit.
-    var x = call[].x
-    if (call[].flags & MEMBER_X_UNTESTED) != 0 and x.dense_host(MEMBER_F32) and not host_all_finite_f32(
-            MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x.data), x.rows * x.cols):
-        raise Error(String(META_NONFINITE) + String(first) + " X")
     var y = call[].y
     if (call[].flags & MEMBER_Y_COLUMNS) != 0:
         # THE COLUMN TABLE (lane 7 wave 5): each output's column, in output order, as the public door's set
@@ -13740,9 +13758,48 @@ def _prove_nested_finite(slot: _SlotPtr, call: _CallPtr) raises:
                                            y.rows):
                     raise Error(String(META_NONFINITE) + String(first) + " y")
         return
-    if (call[].flags & MEMBER_Y_UNTESTED) != 0 and y.dense_host(MEMBER_F32) and not host_all_finite_f32(
-            MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y.data), y.rows * y.cols):
+    if (call[].flags & MEMBER_Y_UNTESTED) != 0 and y.dense_host(MEMBER_F32) and not member_rows_finite(y):
         raise Error(String(META_NONFINITE) + String(first) + " y")
+
+
+#: What `_nested_rule` says of a nested estimator: it refuses a non-finite X and y itself, told nothing (a leaf with
+#: MEMBER_CAN_TEST_ROWS); it does when it is told to (a meta-estimator's bit too, `_proves`); it takes a missing value in X;
+#: it reads y.
+comptime _TESTS_ALONE = 1
+comptime _TESTS_TOLD = 2
+comptime _TAKES_MISSING = 4
+comptime _READS_Y = 8
+
+
+def _nested_rule(slot: _SlotPtr, based: Bool, u: Int) -> Int:
+    """The rule of nested estimator `u` (of a unit kind's base when `based`) for THE NESTED FINITE PROOF."""
+    if based:
+        return _rule_of(slot[].base_plans[u], slot[].base_masks[u])
+    return _rule_of(slot[].plans[u], slot[].masks[u])
+
+
+def _rule_of(plan: MemberPlan, mask: Int) -> Int:
+    var rule = 0 if (mask & MEMBER_IGNORES_Y) != 0 else _READS_Y
+    if (mask & MEMBER_CAN_TEST_ROWS) != 0:
+        rule |= _TESTS_TOLD if plan.family == MEMBER_FAMILY_ENSEMBLE else (_TESTS_TOLD | _TESTS_ALONE)
+    return rule | (_TAKES_MISSING if member_takes_missing(plan) else 0)
+
+
+def _entry_finite(slot: _SlotPtr, call: _CallPtr, code: Int) raises -> Bool:
+    """Whether the columns of X that the entry of nested estimator `code` of a FeatureUnion or a ColumnTransformer reads are
+    all finite. One gather and one scan of them, for an X that holds a NaN or an infinity only."""
+    var u = union_parse(slot[].words)
+    for e in range(u.count()):  # small-loop(the entries)
+        if u.codes[e] != code or u.sels[e] == UNION_SEL_ALL:
+            continue
+        var columns = union_columns(u, e, call[].x.cols)
+        if len(columns) == 0:
+            return True  # (an entry of no column is not fitted)
+        var block = _gather_columns(call[].x, columns)
+        var finite = member_rows_finite(MemberMatrix(Int(block.unsafe_ptr()), call[].x.rows, len(columns)))
+        _ = len(block)  # read by the scan above
+        return finite
+    return False
 
 
 def _fit(slot: _SlotPtr, call: _CallPtr) raises:
@@ -13893,6 +13950,7 @@ def _fit_routes[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     if _multi_ridge_call(slot, call):
         _fit_multi_ridge(slot, call)
         return
+    slot[].x_unproven = False
     if (call[].flags & (MEMBER_X_UNTESTED | MEMBER_Y_UNTESTED)) != 0:
         _prove_nested_finite(slot, call)
     # (THE FOLD IN PLACE of a public Stacking fit, lane L7e wave 6: `_stack_reads_index`, read in place too.)
@@ -16635,23 +16693,23 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
         if _pipe_kind(kind[].kind):
             # THE PIPELINE KIND (lane w25-pipeline): what its declared final step and its steps answer
             return (kind[].pipe_nodes.answers | _reads_given(kind, kind[].masks) | _handed_bits(kind, call)
-                    | _held_word(kind))
+                    | _held_word(kind) | _proves(kind[].kind))
         if _union_kind(kind[].kind):
             return (union_mask(kind[].masks, kind[].words, _union_numbers(kind))
-                    | _reads_given(kind, kind[].masks) | _held_word(kind))  # lane w25-pipeline
+                    | _reads_given(kind, kind[].masks) | _held_word(kind) | _proves(kind[].kind))  # lane w25-pipeline
         if kind[].kind == META_TTR:
             # lane w25-pipeline (its regressor reads the transformed y, never the given)
-            return ttr_mask(kind[].masks) | _handed_bits(kind, call)
+            return ttr_mask(kind[].masks) | _handed_bits(kind, call) | _proves(kind[].kind)
         if _more_kind(kind[].kind):
             # lane w550-a7: THE MORE KINDS (the units are the base's clones; a classifier unit reads re-coded codes,
             # a chain unit the augmented X, so the given y is never handed down)
             return (_more_mask(kind[].kind, kind[].base_masks[0] if len(kind[].base_masks) > 0 else 0)
-                    | _handed_bits(kind, call))
+                    | _handed_bits(kind, call) | _proves(kind[].kind))
         if _unit_kind(kind[].kind) or _search_kind(kind[].kind):
             return (_kind_mask(kind[].kind, kind[].flag, kind[].base_masks) | _reads_given(kind, kind[].base_masks)
-                    | _handed_bits(kind, call))
+                    | _handed_bits(kind, call) | _proves(kind[].kind))
         return (_kind_mask(kind[].kind, kind[].flag, kind[].masks) | _reads_given(kind, kind[].masks)
-                | _handed_bits(kind, call))
+                | _handed_bits(kind, call) | _proves(kind[].kind))
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0

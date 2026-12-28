@@ -344,7 +344,7 @@ def union_mask(masks: List[Int], words: List[Float64], numbers: Bool = False) ->
     entry reads y; the GIL bits every entry's kind has; no predict (scikit-learn's FeatureUnion / ColumnTransformer are
     transformers). MEMBER_CAN_CLASSIFIER, y is class codes, when every entry that reads y reads classes
     (`meta_reads_classes`), as a SelectKBest(f_classif) says it; `numbers`: one of them hands y on to an estimator that
-    reads it as numbers, so the union is given the numbers (ensemble/ensemble_member.mojo `_union_codes`)."""
+    reads it as numbers, so the union is given the numbers (ensemble/ensemble_member.mojo `_union_numbers`)."""
     var mask = MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_BORROWS_FIT
     if not numbers and meta_reads_classes(masks):
         mask |= MEMBER_CAN_CLASSIFIER
@@ -627,14 +627,6 @@ def _union_device(plans: List[MemberPlan], masks: List[Int], states: List[Int], 
         raise Error(failure)
     if freed.byte_length() > 0:
         raise Error("RuntimeError: a FeatureUnion / ColumnTransformer member's hand-off slot was not freed: " + freed)
-
-
-def member_sink_field(call: MemberCall, dtype: Int, rows: Int, cols: Int, var bytes: List[UInt8]):
-    """A composition's fit_transform asked with no dst (MEMBER_FIT_OUTPUT_HELD): its answer, `rows` x `cols` of `dtype` in
-    `bytes`, moved into the caller's result list (`call.result_sink`, core/member_abi.mojo) as its one field. Once per
-    such fit; no copy."""
-    MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=call.result_sink)[].append(
-        ResultArray(String("fit_output"), dtype, 2, rows, cols, bytes^))
 
 
 def union_transform[texts: Bool](plans: List[MemberPlan], masks: List[Int], states: List[Int], words: List[Float64],
