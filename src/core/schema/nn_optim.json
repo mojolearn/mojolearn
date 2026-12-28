@@ -12,7 +12,7 @@
     {
       "name": "SGD",
       "kind": 0, "role": "spec", "modules": ["optim"],
-      "unknown_text": "TypeError: mojolearn.SGD: unexpected keyword {key}=. This surface takes only its documented parameters; an unknown keyword is refused rather than ignored, because a keyword that is accepted and does nothing is a caller who believes something about their run that is not true",
+      "unknown_text": "TypeError: mojolearn.SGD: unexpected keyword {key}=. Only the documented parameters are taken",
       "admit": "training/optim_member.mojo optim_member_v2",
       "conformance_verify": {"construct": {"lr": 0.5, "momentum": 0.5}, "fit": false, "calls": [
         {"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [2, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
@@ -146,7 +146,7 @@
     {
       "name": "Adam",
       "kind": 1, "role": "spec", "modules": ["optim"],
-      "unknown_text": "TypeError: mojolearn.Adam: unexpected keyword {key}=. This surface takes only its documented parameters; an unknown keyword is refused rather than ignored, because a keyword that is accepted and does nothing is a caller who believes something about their run that is not true",
+      "unknown_text": "TypeError: mojolearn.Adam: unexpected keyword {key}=. Only the documented parameters are taken",
       "admit": "training/optim_member.mojo optim_member_v2",
       "same_methods_as": "SGD",
       "conformance_verify": {"construct": {"lr": 0.5}, "fit": false, "calls": [
@@ -210,7 +210,7 @@
     {
       "name": "AdamW",
       "kind": 2, "role": "spec", "modules": ["optim"],
-      "unknown_text": "TypeError: mojolearn.AdamW: unexpected keyword {key}=. This surface takes only its documented parameters; an unknown keyword is refused rather than ignored, because a keyword that is accepted and does nothing is a caller who believes something about their run that is not true",
+      "unknown_text": "TypeError: mojolearn.AdamW: unexpected keyword {key}=. Only the documented parameters are taken",
       "admit": "training/optim_member.mojo optim_member_v2",
       "same_methods_as": "SGD",
       "same_params_as": "Adam",

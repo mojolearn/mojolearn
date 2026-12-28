@@ -1,0 +1,12 @@
+diff --git a/core/member_schema.mojo b/core/member_schema.mojo
+--- a/core/member_schema.mojo
++++ b/core/member_schema.mojo
+@@ -2183,7 +2183,7 @@
+         else:
+             bad = value.kind != SCHEMA_VALUE_NONE
+         if bad:
+-            refused = _refuse(validate, schema_format_at(p.refuse_text, value, e, finals, at))
++            refused = _refuse(validate, String("TypeError: refused"))  # SABOTAGE w1053-refused-keyword-words-lost
+     elif p.reads == SCHEMA_MAX_LEAVES:
+         refused = _max_leaves(e, p, value, finals, at, sink, validate)
+     elif p.reads == SCHEMA_MAX_FEATURES:
