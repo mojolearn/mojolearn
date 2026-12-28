@@ -29,8 +29,8 @@ matrix by matrix, and what was broadcast is summed back to its input.
                     -inf: sign(a) G at the entry whose size is the norm, refused as the sums are; any other order p but
                     0: sign(a) (|a| / norm)^(p - 1) G, refused where the norm is 0 and, for p < 1, at an entry of 0 (its
                     derivative is infinite); 0 counts entries and has no rule.
-                    A TIE IS SHARED (lane w1026; before, it was refused here and served by linalg.cond and by the
-                    chebyshev distance): c columns, rows or entries that reach the norm take G / c each, and c singular
+                    A TIE IS SHARED (lane w1026; before, it was refused here and served by
+                    linalg.cond): c columns, rows or entries that reach the norm take G / c each, and c singular
                     values equal to float32 take U_t V_t' G / c over their vectors, the same for every basis of them:
                     torch.amax's and jax.numpy.max's rule, the derivative of every loss that weighs the tied ones equally
 
@@ -917,8 +917,8 @@ def rule_extreme_lines(mut p: RuleProgram, a: Int, added: Int, among: Int, least
 
 def rule_shared_lines(mut p: RuleProgram, a: Int, added: Int, among: Int, least: Bool) raises -> Int:
     """`rule_extreme_lines` with a TIE SHARED: each of the c lines (entries) that reach the extreme takes 1 / c of it, as
-    torch.amax, torch.amin and jax.numpy.max share theirs, and as linalg.cond's rule and the chebyshev distance's do
-    (lane w1026: before, linalg.norm refused a tie that those served). The sum of the shares along `among` is 1, so the
+    torch.amax, torch.amin and jax.numpy.max share theirs, and as linalg.cond's rule does (a chebyshev DISTANCE
+    follows torch.cdist, which shares nothing: PROVENANCE.md). The sum of the shares along `among` is 1, so the
     gradient is that of every loss that weighs the tied lines equally."""
     var chosen = rule_extreme_lines(p, a, added, among, least)
     return p.div(chosen, p.sum(chosen, [among]))

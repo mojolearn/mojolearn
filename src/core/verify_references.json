@@ -107,6 +107,8 @@
       "unit": "trees",
       "lanes": 476
     },
+    "gbdt": {},
+    "explain": {},
     "cluster": {
       "date": "2026-12-18",
       "reports": [
@@ -124,6 +126,9 @@
       "unit": "cluster",
       "lanes": 2
     },
+    "neighbors": {},
+    "density": {},
+    "spectral": {},
     "decomposition": {
       "date": "2026-12-17",
       "reports": [
@@ -326,7 +331,15 @@
     "operands": {},
     "operandsnn": {},
     "doublesnn": {},
-    "lmunpack": {}
+    "lmunpack": {},
+    "linalgfn": {},
+    "interpolate": {},
+    "graphfn": {},
+    "prepfn": {},
+    "mselcv": {},
+    "lmhub": {},
+    "sparsemake": {},
+    "rotations": {}
   },
   "lanes": {
     "estimator:ARDRegression": "b4a1bd9d19953aa4407aebef243ba1d662629f642a9b8dbe29656814d611c831",

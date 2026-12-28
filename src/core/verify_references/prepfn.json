@@ -1,0 +1,14 @@
+{
+  "unit": "prepfn",
+  "note": "THE CORE VERIFY'S REFERENCES OF UNIT prepfn (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
+  "recorded": {},
+  "lanes": {
+    "function:identity.fn-f-regression": "0b3e137104c6ef0857a1d450d4d0156f8ceb46b2a6c328e11300c459a473cdae",
+    "function:identity.fn-mutual-info-regression": "3ddf6d30c925f2cd4f88e20547748ec6ca7a34a1788daad59705c575ee639340",
+    "function:identity.fn-r-regression": "c1957ecded81128e1f02752ebcf0b2644959fa6770e28899f153a233d3d5131d",
+    "function:identity.fn-rank-genes-groups": "fa171c75c55b1f61d8966af8939cafd48f6e52fdfe0328cb0692ae2be9770376",
+    "function:identity.x-prep-mi-discrete": "2e4d3cb50fdc0858a677655a317dff50c45e323617f0d83032df3278887e152c",
+    "function:identity.x-prep-score-edges": "ce559373d1cd5dca7d86b8407122247280fba504811c80a8abe6547eacd24b51",
+    "function:rank_genes_groups": "a55d5a868b0a98a8af60ddab43165bec93c3779ef9c1b09792b0deaa42a8e661"
+  }
+}

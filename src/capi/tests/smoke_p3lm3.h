@@ -387,7 +387,7 @@ static void smoke_p3lm3_causal(const char *dir) {
                 OK(p3lm3_callv(made[0], made[1], 0, 1, rk, rkinds, rint, NULL, 0, NULL, NULL, NULL, NULL, NULL,
                                &result));
                 if (result) {
-                    int64_t n = p3lm3_i32(result, "ids", piece, 4);
+                    int64_t n = p3lm3_i32(result, "value", piece, 4);
                     CHECK(n == 2 && piece[0] == generated[3 + 2 * r] && piece[1] == generated[4 + 2 * r],
                           "GenerationStream.read(2) #%d differs from generate", r);
                     OK(mojolearn_result_free(result));

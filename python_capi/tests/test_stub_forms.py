@@ -480,7 +480,7 @@ import struct  # noqa: E402
 import weakref  # noqa: E402
 from array import array as pyarray  # noqa: E402
 from collections import OrderedDict, defaultdict  # noqa: E402
-from pathlib import PurePosixPath  # noqa: E402
+from pathlib import Path, PurePosixPath  # noqa: E402
 
 from mojolearn_capi import _generated_estimators as gen  # noqa: E402
 
@@ -1077,6 +1077,22 @@ def test_an_admit_output_marked_absent_is_left_out_and_a_present_one_is_kept():
         pair = s.gru(x, w, w, w, w, return_state=True)
         assert type(pair) is tuple and len(pair) == 2, pair
         assert type(pair[0]) is int and pair[1] == [7] and type(pair[1][0]) is int, pair
+
+
+def test_a_text_streams_read_answers_its_text():
+    # the core answers a stream's read under the name the schema declares, `value` (one TEXT value for a text stream, the
+    # int32 ids for an id stream); it answered `text` or `ids`, which no adapter reads, and Python's read returned None
+    said = gen.GenerationStream().read(3)
+    assert type(said) is str and said == "b a b"
+    assert "integer=3" in last_call()
+    declared = [spec[0] for spec in gen._M_GenerationStream_read.out_specs]
+    assert declared == ["value"] == list(gen._M_GenerationStream_read.outputs)
+    # the member writes no other name (the source the library is built from)
+    member = Path(__file__).resolve().parents[2] / "src" / "transformer" / "causal_member.mojo"
+    read = member.read_text().split("    if query == LM_S_READ:", 1)[1].split("    if query == LM_S_STATE_DICT:", 1)[0]
+    ids = member.read_text().split("\ndef lm_causal_stream_ids(", 1)[1].split("\ndef ", 1)[0]
+    assert 'String("value")' in read and 'String("text")' not in read
+    assert '_words_field(String("value")' in ids
 
 
 def test_an_exported_parameter_outlives_its_session():

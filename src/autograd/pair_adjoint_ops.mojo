@@ -97,8 +97,7 @@ def paj_term[OP: Int](x: Float32, z: Float32, g: Float32, q: Float32, w: Float32
     elif OP == OP_PAJ_W_CITYBLOCK:
         return mul(g, identical_abs(t))
     elif OP == OP_PAJ_CHEBYSHEV:
-        # q the pair's greatest |T| among the coordinates that count (-1 where none does), g the table's gradient over how
-        # many tie for it
+        # q the pair's greatest |T| among the coordinates that count (-1 where none does): every one that reaches it takes g
         if paj_counts(a, w) and identical_abs(t) == q:
             return paj_signed(t, g)
         return Float32(0)
@@ -156,11 +155,8 @@ def paj_row[OP: Int](t: Int, a: Args):
     for j in range(a.i1):  # the other side's rows, ascending: a count of the shapes
         var z = paj_other(a, j * d + f)
         var k = first + j * a.i3
-        comptime if OP == OP_PAJ_CHEBYSHEV:
-            # (the pair's two words lie together: the greatest, then the share)
-            acc = add(acc, paj_term[OP](x, z, ld(a.p3, 2 * k + 1), ld(a.p3, 2 * k), w, a))
-        elif (OP == OP_PAJ_MINKOWSKI or OP == OP_PAJ_W_MINKOWSKI or OP == OP_PAJ_BRAYCURTIS or OP == OP_PAJ_W_BRAYCURTIS
-              or OP == OP_PAJ_JENSENSHANNON):
+        comptime if (OP == OP_PAJ_CHEBYSHEV or OP == OP_PAJ_MINKOWSKI or OP == OP_PAJ_W_MINKOWSKI
+                     or OP == OP_PAJ_BRAYCURTIS or OP == OP_PAJ_W_BRAYCURTIS or OP == OP_PAJ_JENSENSHANNON):
             acc = add(acc, paj_term[OP](x, z, ld(a.p2, k), ld(a.p3, k), w, a))
         else:
             acc = add(acc, paj_term[OP](x, z, ld(a.p2, k), Float32(0), w, a))
@@ -169,29 +165,19 @@ def paj_row[OP: Int](t: Int, a: Args):
 
 @always_inline
 def paj_pair_greatest(t: Int, a: Args):
-    """Words 2 t and 2 t + 1 of the answer: the greatest |x - y| of pair t among the coordinates that count (-1 where none
-    does), and the pair's word of G over the number of coordinates that tie for it (0 where none counts or is a number):
-    chebyshev's share, a tie's gradient in equal parts."""
+    """Word t of the answer: the greatest |x - y| of pair t among the coordinates that count (-1 where none does)."""
     var d = a.i0
     var i = t // a.i1
     var j = t - i * a.i1
     var top = Float32(-1)
-    var count = 0
     for f in range(d):  # the coordinates, ascending: a count of the shapes
         var size = identical_abs(sub(ld(a.p0, i * d + f), paj_other(a, j * d + f)))
         if a.i4 != 0:
             if not paj_counts(a, ld(a.p4, f)):
-                size = Float32(-2)  # (never the greatest: every weight 0 leaves -1 and no share)
+                size = Float32(-1)
         if size > top:
             top = size
-            count = 1
-        elif size == top:
-            count += 1
-    var share = Float32(0)
-    if count > 0:
-        share = div(ld(a.p2, t), Float32(count))
-    st(a.p5, 2 * t, top)
-    st(a.p5, 2 * t + 1, share)
+    st(a.p5, t, top)
 
 
 @always_inline

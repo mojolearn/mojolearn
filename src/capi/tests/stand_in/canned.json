@@ -105,6 +105,10 @@
     {"name": "gru", "class": "Session", "op": "MOJOLEARN_OP_PREDICT", "query": 3028,
      "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned",
      "group": "session_gru_state"},
+    {"doc": "A TEXT STREAM'S READ: the core answers under the one output the schema declares, `value`: for a text stream one TEXT value (transformer/causal_member.mojo), here 'b a b'",
+     "name": "read", "class": "GenerationStream", "op": "MOJOLEARN_OP_PREDICT", "query": 3091,
+     "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned",
+     "group": "generation_stream_text"},
     {"doc": "THE LIBRARY IN A SESSION (s.fft.rfft(x), lane w885; s.PCA().fit(x), lane w897): the answer canned for the path called (group 'session_function_answer:<path>': an estimator made, fitted, asked and read, a member it has not, a function of three outputs; '@dst2' is the output leading, '@dst4' the output state), for any other path the one tensor 7, named 'result'",
      "name": "function", "class": "Session", "op": "MOJOLEARN_OP_PREDICT", "query": 3090,
      "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "path",
@@ -456,6 +460,9 @@
       {"name": "classes", "dtype": "TEXT", "shape": [3], "texts": ["", "", ""]},
       {"name": "@dst2", "dtype": "I64", "shape": [1], "values": [2]},
       {"name": "@dst4", "dtype": "I64", "shape": [1], "values": [0]}
+    ],
+    "generation_stream_text": [
+      {"name": "value", "dtype": "TEXT", "shape": [], "texts": ["b a b"]}
     ],
     "mcmc_samples": [
       {"name": "x", "dtype": "F32", "shape": [4, 2], "values": [0.5, -0.5, 1.5, -1.5, 2.5, -2.5, 3.5, -3.5]}

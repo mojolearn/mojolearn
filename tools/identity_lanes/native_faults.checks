@@ -1248,6 +1248,10 @@ checks/native_tests/verify_commands_check.mojo	core/sabotage/verify_answer_bits.
 # MOJOLEARN_VERIFY_FLAG_TAMPER. Caught by verify_commands_check test_tamper_reaches_the_answer, and by
 # tests/native/verify_commands_public_check.mojo test_tamper_test (identity.minmax-scaler-clip NOT CAUGHT: round r41)
 checks/native_tests/verify_commands_check.mojo	core/sabotage/w872_tamper_first_word_only.patch
+# w1035-relation-counts-dropped: core/verify_run.mojo `_relation_check`, a stated value stands for any number of the
+# answer's (every column): a split that tests one row twice and leaves another out passes "union-is"; names: every verify
+# test that states a union or a permutation. Caught by verify_commands_check test_answer_relations_of_sides
+checks/native_tests/verify_commands_check.mojo	core/sabotage/w1035_relation_counts_dropped.patch
 
 # ---- lane mixed-precision (2026-12-07): Sequential.compile(autocast=, grad_scaler=), fast builds only
 # faults-amp-bf16-tie-up: autograd/amp_ops.mojo:107 amp_bf16_round_bits rounds every tie up (drops ties-to-even; both

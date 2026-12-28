@@ -1,0 +1,22 @@
+{
+  "unit": "spectral",
+  "note": "THE CORE VERIFY'S REFERENCES OF UNIT spectral (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
+  "recorded": {},
+  "lanes": {
+    "estimator:DiffusionMap": "04c2a2926ac1c0043c6b960ac26c934fdd0df314fdcabea4c35171828f4bab49",
+    "estimator:SpectralClustering": "b51578f975c8a6b4baa32755129e0d29ac65cfdac026f741cf90d9f332405300",
+    "estimator:SpectralEmbedding": "df492924e7118918ad534edd4206a4c77ed774e84977b930597a27d4ec7a5208",
+    "estimator:identity.spectral": "eaae1ddbab30cd6d19b578ffe6d8c9d10ed4c40748951433d2ea6ad6b1383d93",
+    "estimator:identity.spectral-diffmap": "568685fb929e46e916e16ad68d02dd6563b092692fe469fc6b0fa1f10f9fc985",
+    "estimator:identity.spectral-diffmap.unweighted": "b0afd3d8ac6b709a94eed4544756b3691f8aad3de6a8ed3ad0cb5d272c468ad4",
+    "estimator:identity.spectral-dpt": "a379a73506f47826b2ef879a2c297ffe49cbf3eed3b9ad775c50608eae446fdd",
+    "estimator:identity.spectral-dpt.n_dcs": "83e8cd21184c51f448e6fd255202b628cc15e7715da00014887a3f989507419e",
+    "estimator:identity.spectral-embedding-fit-transform": "a43d02ba1a6a1083a849e1747e671c83255983bce1ef04ed96c3730d09a2030e",
+    "estimator:identity.spectral-embedding-fit-transform.full_eigenspace": "1334b1ab6d12c150582021c0b1036da4d50105ee0c478dc177098d01613ba6aa",
+    "estimator:identity.spectral-fit-predict": "2ce4274254a6807f40c04d936d0c26ea51283c9856584f5294ada6086e3420cf",
+    "estimator:identity.spectral-precomputed": "fe93326833ff272aa70ba8684a280663d745216520e10fae9a08fcfe553fc9bc",
+    "estimator:identity.x-cluster-spectral-affinities": "1c4519a38615a3edad8b835c32fe83aa88a515de830c6b37812237f9dfa71acd",
+    "estimator:identity.x-cluster-spectral-affinities.cluster_qr": "b9cdbba4355311c73e477c083503e5b525c3c210c9f103514d034965eba1007d",
+    "estimator:identity.x-decomp-spectral-rbf": "8c4fb1c2f1071b760f48774141c89b8b9af0b62335aa257078d45fe51396a404"
+  }
+}
