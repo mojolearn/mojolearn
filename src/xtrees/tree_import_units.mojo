@@ -55,6 +55,7 @@ every tree is a tree, xtrees/tree_import.mojo `_check_tree`).
 """
 from std.math import isnan, isinf
 from checks.numerics import ftz, identical_mul, identical_div, identical_exp, identical_sigmoid, identical_log1p
+from core.two_sum32 import two_sum_err  # the one body of the flushed TwoSum's error (lane w1078)
 from xtrees.tree_import import (
     IMP_F_DEFAULT_LEFT, IMP_F_CAT, IMP_F_LGB, IMP_F_MT_SHIFT, IMP_MT_ZERO, IMP_MT_NAN, IMP_XGB_MAX_CAT,
     IMP_OBJ_IDENTITY, IMP_OBJ_SIGMOID, IMP_OBJ_SOFTMAX, IMP_OBJ_EXP, IMP_OBJ_ARGMAX, IMP_OBJ_HINGE,
@@ -193,9 +194,7 @@ def imp_margin_unit(u: Int, d: Int, k: Int, t0: Int, t1: Int, avg: Float32, x: F
 @always_inline
 def _two_sum(a: Float32, b: Float32) -> Tuple[Float32, Float32]:
     var s = ftz(a + b)
-    var bb = ftz(s - a)
-    var e = ftz(ftz(a - ftz(s - bb)) + ftz(b - bb))
-    return (s, e)
+    return (s, two_sum_err(a, b, s))
 
 
 @always_inline
