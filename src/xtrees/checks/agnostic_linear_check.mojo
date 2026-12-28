@@ -11,20 +11,35 @@ leaving the device) against
     decision, `agnostic_device.kshap_solve` (uploaded again).
 
 phi is asserted bit for bit (binary64 words) under IDENTICAL, over four cells: (link identity, no logit), (link
-exp, no logit), (link sigmoid, logit) and LinearRegression's and Ridge's own predict (AGN_LINK_PINNED, no logit); two chunkings of the same rows (one chunk of 3, chunks of 2 + 1) must also
-agree, since the route's chunk budget differs from the member route's. Under FAST the route is not built
-(PSHAP_IDN_RESIDENT is IDENTICAL only): the check says so and passes.
+exp, no logit), (link sigmoid, logit) and LinearRegression's and Ridge's own predict (AGN_LINK_PINNED, no logit); two
+chunkings of the same rows (one chunk of 3, chunks of 2 + 1) must also agree, since the route's chunk budget differs
+from the member route's.
+
+`check_outputs`: every cell and every head of the route (xtrees/glue_abi.mojo AGN_LINK_*, AGN_HEAD_*) on the device
+against the HOST COLUMN'S OWN PREDICT of the models that use it, bit for bit, at 4 features and at 300 (more than one
+leaf of the float32 product's contract, whose fold tree Lasso's and ElasticNet's predict runs).
+
+Under FAST the route is not built (PSHAP_IDN_RESIDENT is IDENTICAL only): the check says so and passes.
 
     tools/with_identical_mode.sh pixi run mojo run -I . checks/native_tests/xtrees_agnostic_linear_check.mojo
 """
 from std.math import min, max
 from std.memory import bitcast
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.classical_host_predict import host_ols_predict_targets_into
+from max.gpu.host import DeviceContext
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz
+from core.classical_host_predict import (
+    host_ols_predict_targets_into, host_qn_decision, host_qn_decision_multi, host_qn_sigmoid, host_qn_softmax,
+)
 from core.host_predict_threads import HostF32Ptr
-from x_linear.dispatch import decision_one
+from gemm.contract import OP_TN
+from gemm.host.gemm_host_rows import gemm_host_rows
+from glm.py2mojo_rows import ROWS_LRCV_PROBA, ROWS_SGD_PROBA, rows_one
+from x_linear.dispatch import decision_code_row, decision_one
 from x_decomp.ops import FP
-from xtrees.glue_abi import AGN_LINK_PINNED
+from xtrees.glue_abi import (
+    AGN_LINK_PINNED, AGN_LINK_QN, AGN_LINK_CONTRACT, AGN_HEAD_NONE, AGN_HEAD_SGD_PROBA, AGN_HEAD_LRCV_PROBA,
+    AGN_HEAD_QN_PROBA, AGN_HEAD_CLASS, AGN_HEAD_SIDE,
+)
 from xtrees import agnostic_device as agn_dev
 from xtrees import agnostic_host as agn_host
 from xtrees.api_kernels import kshap_schedule
@@ -152,7 +167,7 @@ def _resident(x: List[Float32], bg: List[Float32], wb: List[Float32], fnull: Lis
         agn_dev.kshap_solve_linear(Int(x.unsafe_ptr()) + 4 * r0 * _D, Int(bg.unsafe_ptr()), Int(wb.unsafe_ptr()),
                                    Int(fnull.unsafe_ptr()), so, sw, cd, Int(phi.unsafe_ptr()) + 8 * r0 * _D * _K,
                                    rows, _NB, _D, _K, m, s.nfixed(), s.nfull(), s.npaired(), s.L(), _SEED, r0,
-                                   s.wrand(), logit, model_link)
+                                   s.wrand(), logit, model_link, _K, AGN_HEAD_NONE, 0, 0)
         r0 += rows
     return phi^
 
@@ -187,11 +202,144 @@ def check_cell(model_link: Int, logit: Bool) raises:
     print("PASS kshap_solve_linear", cell, ": resident == member route == host column (", len(host), "words )")
 
 
+comptime _ROWS = 37
+
+
+def _host_scores(link: Int, x: List[Float32], wb: List[Float32], d: Int, fits: Int) raises -> List[Float32]:
+    """The scores (_ROWS x fits) the host column's predict of the models of `link` writes."""
+    if link == AGN_LINK_QN:
+        # QN's weights: coefficient j of score c at c + fits j, then the intercepts
+        var w = List[Float32](length=fits * (d + 1), fill=Float32(0))
+        for c in range(fits):  # small-loop(fixture scores)
+            for j in range(d + 1):  # small-loop(fixture features)
+                w[c + fits * j] = wb[c * (d + 1) + j]
+        if fits == 1:
+            return host_qn_decision(x, w, _ROWS, d, True)
+        return host_qn_decision_multi(x, w, _ROWS, d, fits, True)
+    var y = List[Float32](length=_ROWS * fits, fill=Float32(0))
+    if link == AGN_LINK_CONTRACT:
+        # solver/mojolearn_solver_host_impl.mojo `cd_predict_host_into`: the design by columns, one target
+        var by_columns = List[Float32](length=_ROWS * d, fill=Float32(0))
+        for i in range(_ROWS):  # small-loop(fixture rows)
+            for j in range(d):  # small-loop(fixture features)
+                by_columns[j * _ROWS + i] = x[i * d + j]
+        for c in range(fits):  # small-loop(fixture scores)
+            var coef = List[Float32](capacity=d)
+            for j in range(d):  # small-loop(fixture features)
+                coef.append(wb[c * (d + 1) + j])
+            var pred = gemm_host_rows(by_columns, coef, OP_TN, _ROWS, 1, d)
+            var b = wb[c * (d + 1) + d]
+            for i in range(_ROWS):  # small-loop(fixture rows)
+                y[i * fits + c] = ftz(pred[i] + b) if b != Float32(0.0) else pred[i]
+        return y^
+    if link == AGN_LINK_PINNED:
+        var coef = List[Float32](capacity=fits * d)
+        var bias = List[Float64](capacity=fits)
+        for c in range(fits):  # small-loop(fixture scores)
+            for j in range(d):  # small-loop(fixture features)
+                coef.append(wb[c * (d + 1) + j])
+            bias.append(Float64(wb[c * (d + 1) + d]))
+        host_ols_predict_targets_into(
+            HostF32Ptr(unsafe_from_address=Int(x.unsafe_ptr())), HostF32Ptr(unsafe_from_address=Int(coef.unsafe_ptr())),
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(bias.unsafe_ptr())),
+            HostF32Ptr(unsafe_from_address=Int(y.unsafe_ptr())), _ROWS, d, fits, 1)
+        _ = len(coef)  # read through their addresses above
+        _ = len(bias)
+        return y^
+    var xp = FP(unsafe_from_address=Int(x.unsafe_ptr()))
+    var wp = FP(unsafe_from_address=Int(wb.unsafe_ptr()))
+    for i in range(_ROWS):  # small-loop(fixture rows)
+        for c in range(fits):  # small-loop(fixture scores)
+            y[i * fits + c] = decision_one(xp, i, d, wp, c, link)
+    return y^
+
+
+def _host_head(head: Int, scores: List[Float32], fits: Int, k: Int, labels: List[Float32]) raises -> List[Float32]:
+    """The outputs (_ROWS x k) the host column's predict_proba or predict makes of the scores."""
+    if head == AGN_HEAD_NONE:
+        return scores.copy()
+    var y = List[Float32](length=_ROWS * k, fill=Float32(0))
+    var sp = FP(unsafe_from_address=Int(scores.unsafe_ptr()))
+    if head == AGN_HEAD_QN_PROBA:
+        var p = host_qn_sigmoid(scores, _ROWS) if fits == 1 else host_qn_softmax(scores, _ROWS, fits)
+        for i in range(_ROWS * k):  # small-loop(fixture outputs)
+            y[i] = Float32(p[i])
+    elif head == AGN_HEAD_CLASS or head == AGN_HEAD_SIDE:
+        for i in range(_ROWS):  # small-loop(fixture rows)
+            y[i] = labels[Int(decision_code_row(sp, i, fits, 0 if head == AGN_HEAD_SIDE else 1, 0, 1))]
+    else:
+        var mode = ROWS_SGD_PROBA if head == AGN_HEAD_SGD_PROBA else ROWS_LRCV_PROBA
+        var none64 = List[UInt64](length=1, fill=UInt64(0))
+        var none32 = List[Float32](length=1, fill=Float32(0))
+        var none8 = List[UInt8](length=1, fill=UInt8(0))
+        var words = none64.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var yp = FP(unsafe_from_address=Int(y.unsafe_ptr()))
+        for i in range(_ROWS):  # small-loop(fixture rows)
+            rows_one(mode, sp, words, fits, i, yp, words, none32.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                     UInt64(0), none8.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
+        _ = len(none64)  # named in the calls above
+        _ = len(none32)
+        _ = len(none8)
+    return y^
+
+
+def check_outputs(link: Int, head: Int, fits: Int, d: Int) raises:
+    """`_lin_outputs` on the device against the host column's own predict, every word."""
+    var k = fits
+    if head == AGN_HEAD_CLASS or head == AGN_HEAD_SIDE:
+        k = 1
+    elif head != AGN_HEAD_NONE and fits == 1:
+        k = 2
+    var labels: List[Float32] = [-1.0, 1.0, 7.0]
+    var x = _fixture(_ROWS * d, 1)
+    var wb = _fixture(fits * (d + 1), 3)
+    wb[d] = Float32(0)  # the first score has no intercept
+    var want = _host_head(head, _host_scores(link, x, wb, d, fits), fits, k, labels)
+    var got = List[Float32](length=_ROWS * k, fill=Float32(0))
+    var ctx = agn_dev._ctx()
+    var dx = agn_dev._up_f32(ctx, Int(x.unsafe_ptr()), _ROWS * d)
+    var dwb = agn_dev._up_f32(ctx, Int(wb.unsafe_ptr()), fits * (d + 1))
+    var res = ctx.enqueue_create_buffer[DType.float32](_ROWS * k)
+    var held = agn_dev._lin_outputs(ctx, dx, dwb, _ROWS, d, k, link, fits, head, Int(labels.unsafe_ptr()), len(labels),
+                                    res)
+    ctx.enqueue_copy(dst_ptr=got.unsafe_ptr(), src_buf=res)
+    ctx.synchronize()
+    _ = held^
+    _ = dx^
+    _ = dwb^
+    _ = res^
+    _ = len(x)  # uploaded by address above
+    _ = len(wb)
+    _ = len(labels)
+    var name = String("link ") + String(link) + " head " + String(head) + ", " + String(fits) + " scores, d " + String(d)
+    for i in range(_ROWS * k):  # small-loop(fixture outputs)
+        if bitcast[DType.uint32](got[i]) != bitcast[DType.uint32](want[i]):
+            raise Error("FAIL linear outputs, " + name + ": word " + String(i) + " differs: " + String(got[i]) + " vs "
+                        + String(want[i]))
+    print("PASS linear outputs", name, ": device == host column's own predict (", len(got), "words )")
+
+
 def run_checks() raises:
     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and agn_dev.PSHAP_IDN_RESIDENT:
         check_cell(0, False)
         check_cell(1, False)
         check_cell(2, True)
         check_cell(AGN_LINK_PINNED, False)
+        var sizes: List[Int] = [_D, 300]
+        for at in range(len(sizes)):  # small-loop(the two feature counts)
+            var d = sizes[at]
+            check_outputs(0, AGN_HEAD_NONE, 2, d)
+            check_outputs(AGN_LINK_PINNED, AGN_HEAD_NONE, 2, d)
+            check_outputs(AGN_LINK_QN, AGN_HEAD_NONE, 1, d)
+            check_outputs(AGN_LINK_CONTRACT, AGN_HEAD_NONE, 2, d)
+            check_outputs(2, AGN_HEAD_SGD_PROBA, 1, d)
+            check_outputs(2, AGN_HEAD_SGD_PROBA, 3, d)
+            check_outputs(0, AGN_HEAD_LRCV_PROBA, 1, d)
+            check_outputs(0, AGN_HEAD_LRCV_PROBA, 3, d)
+            check_outputs(AGN_LINK_QN, AGN_HEAD_QN_PROBA, 1, d)
+            check_outputs(AGN_LINK_QN, AGN_HEAD_QN_PROBA, 3, d)
+            check_outputs(0, AGN_HEAD_CLASS, 1, d)
+            check_outputs(AGN_LINK_QN, AGN_HEAD_CLASS, 3, d)
+            check_outputs(0, AGN_HEAD_SIDE, 1, d)
     else:
         print("SKIP kshap_solve_linear: the resident linear route is built in IDENTICAL only")
