@@ -175,7 +175,7 @@ ALIASES = {
         "max_depth": "max_depth", "depth": "max_depth",
         "learning_rate": "learning_rate", "eta": "learning_rate", "lr": "learning_rate",
         "min_child_weight": "min_child_weight", "min_sum_hessian_in_leaf": "min_child_weight",
-        "min_child_hessian": "min_child_weight",
+        "min_child_hessian": "min_child_weight",  # ours before 0.9.2, in stored records
         "max_bin": "max_bin", "max_bins": "max_bin",
         "reg_lambda": "reg_lambda", "l2_leaf_reg": "reg_lambda", "lambda_l2": "reg_lambda",
         "reg_alpha": "reg_alpha", "lambda_l1": "reg_alpha",
@@ -284,6 +284,7 @@ ALIASES = {
                  # _semantic_ctr_complexity for the arms that cannot build one
                  "max_ctr_complexity": "max_ctr_complexity"},
     "mojolearn": {"border_count": ("max_bin", _plus1), "boosting_type": "boosting_type",
+                  "loss_function": "loss",
                   "random_strength": "random_strength", "score_function": "score_function",
                   "bootstrap_type": "bootstrap_type",
                   "leaf_estimation_method": "leaf_estimation_method",
@@ -1394,7 +1395,8 @@ def _semantic_r6(lane, param, arm, ours, theirs, library):
         # smoke-fixes (2026-10-14; "loss_alpha, loss_border, loss_delta, loss_q, loss_variance_power
         # missing from catboost-gpu read-back"): Logloss reads only `border`, whose default 0.5 is
         # CatBoost's (loss_description.cpp:90-92) and ours (ensemble.py docs loss_border); the
-        # others belong to Quantile/Expectile, Lq, Huber and Tweedie.
+        # others belong to Quantile/Expectile, Lq, Huber and Tweedie. (Records made before 0.9.2 hold them; since then
+        # they are written in loss_function's text.)
         if param in ("loss_alpha", "loss_border", "loss_delta", "loss_q", "loss_variance_power") \
                 and logloss and _r6_is(theirs.get("loss"), "Logloss") and ours.get(param) is None:
             return ("loss Logloss on both: its target border is the shared default 0.5; the other "
@@ -2157,6 +2159,11 @@ def semantic_exception(lane, param, arm, ours, theirs, library):
     if forecast_reason:
         return forecast_reason
     # smoke-fixes (2026-10-14): the per-sub-lane source-reviewed mappings, each value-conditional and lane-named
+    # ours' rsm (features drawn at each split selection, GradientBoosting) is refused below 1. CatBoost's rsm is compared
+    # under feature_fraction, the once-a-tree draw its GPU trainer makes.
+    if param == "rsm" and param in ours and ours[param] in (None, 1.0):
+        return "ours draws no features at a split selection (rsm %r); every other sampling setting is compared" % (
+            ours[param],)
     for _mapping in (_semantic_r4, _semantic_r5, _semantic_r6, _semantic_querywise_pointwise, _semantic_r7, _semantic_r8, _semantic_r11, _semantic_r15, _semantic_r18,
                      _semantic_lgbm_lossguide, _semantic_ctr_complexity):
         why = _mapping(lane, param, arm, ours, theirs, library)

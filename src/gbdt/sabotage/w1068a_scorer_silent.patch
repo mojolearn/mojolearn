@@ -1,0 +1,9 @@
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -2847,5 +2847,5 @@
+     swap(slot[].text, outcome.text)  # by swap: `outcome` is read after (moving a field out of it is refused)
+     swap(slot[].learn, outcome.learn)
+-    swap(slot[].notices, outcome.notices)
++    slot[].notices = List[Float64]()  # SABOTAGE w1068a-scorer-silent: what the scorer's metric warned of is dropped
+     # The held-out curve (`test_loss_curve_`: None without an eval set).
+     slot[].has_test = scored

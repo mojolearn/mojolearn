@@ -10,8 +10,8 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.stable_radix_sort import key_bits_for, stable_radix_bsum_len, stable_radix_counts_len, stable_radix_sort_pairs_u32
 from gbdt.targets.lightgbm_ranking import (
-    LR_CUTOFF, LR_PLANES, RF, RU, RankStages, RankView, lambda_derivatives, rank_ideal, rank_ndcg, rank_row, rank_sort_key,
-    xe_derivatives, query_softmax,
+    LR_CUTOFF, LR_PLANES, RF, RU, RankStages, RankView, lambda_derivatives, rank_ideal, rank_ndcg, rank_pfound, rank_row,
+    rank_sort_key, xe_derivatives, query_softmax,
 )
 from gbdt.targets.ranking_options import OBJECTIVE_LAMBDARANK, OBJECTIVE_RANK_XENDCG, OBJECTIVE_QUERY_SOFTMAX
 
@@ -152,8 +152,11 @@ def launch_ranking_metric[reuse_terms: Bool = False](
     mut scores: DeviceBuffer[DType.float32], mut weights: DeviceBuffer[DType.float32], weighted: Bool,
     mut offsets: DeviceBuffer[DType.uint32], mut sizes: DeviceBuffer[DType.uint32], mut qids: DeviceBuffer[DType.uint32],
     n: Int, groups: Int, mut result: DeviceBuffer[DType.float32], cutoff: Int = LR_CUTOFF,
+    pfound_top: Int = 0, pfound_decay: Float32 = Float32(0),
 ) raises:
-    if objective != OBJECTIVE_QUERY_SOFTMAX:
+    """The objective's metric; or, with `pfound_top` not 0 (lane w1068: a held-out set under eval_metric='PFound'),
+    PFound over that many positions (-1: all), `weights` then the rows' subgroup codes when `weighted`."""
+    if pfound_top == 0 and objective != OBJECTIVE_QUERY_SOFTMAX:
         launch_lightgbm_ndcg(ctx, ws, targets, scores, offsets, sizes, qids, n, groups, result, cutoff)
         return
     if n != ws.n or groups != ws.groups:
@@ -161,5 +164,8 @@ def launch_ranking_metric[reuse_terms: Bool = False](
     var a = RankView(_dp(targets), _dp(scores), _dp(weights), _dp(offsets),
                      _dp(sizes), _dp(qids), _dp(ws.order), _dp(ws.other),
                      _dp(ws.scratch), _dp(result), _dp(result), n, groups, 0, 0, weighted)
+    if pfound_top != 0:
+        rank_pfound(ws, a, pfound_top, pfound_decay)
+        return
     var largest = ws.largest
     query_softmax[LightGBMRankWorkspace, True, reuse_terms](ws, a, largest)

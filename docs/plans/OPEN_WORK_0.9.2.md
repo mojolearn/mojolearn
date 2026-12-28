@@ -30,8 +30,8 @@ This block and the "SWEPT" block under each heading are the state; where older t
 | 284 verify tests that state a number without saying how it was worked out (`tools/ops/check_verify_test_words_allow.txt`) | C 8 | `test-derivations` |
 | the endpoints no test judges (370 before w1020 merges) and an arm for each operation of the coverage tests | C | `coverage-closing` |
 | audits against statsmodels, CatBoost, Hugging Face, LAMB and Lion | B 6 | `reference-audits` |
-| `subgroup_id`; monotone methods 'intermediate' and 'advanced'; `init=<estimator>`; three score functions | B 5 | `boosting-parameters` |
-| the scikit-learn boosting classes: losses 'exponential', 'huber' and 'gamma', fractions, `scoring`, `categorical_features`, `class_weight` (new: refused at the fit, in no table) | B 5 | `hist-gradient-boosting`, after `boosting-parameters` |
+| monotone methods 'intermediate' and 'advanced'; `init=<estimator>` (design: `~/mojolearn-evidence/w1068/needs.txt` C); three score functions | B 5 | `boosting-parameters` |
+| the scikit-learn boosting classes: losses 'exponential', 'huber' and 'gamma', fractions, `categorical_features`, `class_weight` (new: refused at the fit, in no table) | B 5 | `hist-gradient-boosting`, after `boosting-parameters` |
 | multilabel MLPs, causal, inference and generation arguments refused at run time; stale rows of the 39 `NOT_IMPLEMENTED.tsv` files (new) | B 5 | `runtime-refusals` |
 | criterion 'absolute_error' of the trees and forests (new) | B 5 | `absolute-error-trees` |
 | the metrics of TSNE, trustworthiness, MDS, Isomap and OPTICS (new) | B 5 | `manifold-metrics` |
@@ -198,16 +198,10 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    `LinAlgError`; T13 generator and docstrings; T10 fault arms last.
 5. scikit-learn: the 12 existing estimators that refuse parameters which change the mathematics (309 refused
    parameters; `CAPABILITY_AUDIT_2026-12-21.md`), before any new estimator.
-   A boosting classifier of three classes or more whose stages grow a tree per class (HistGradientBoostingClassifier,
-   and GradientBoostingClassifier with a parameter of its nodes) keeps its raw scores relative to the last class
-   (`src/gbdt/methods/stage_tree_body.mojo` `stage_class_leaves`: the last class's tree is taken off every other column),
-   so `decision_function` equals scikit-learn's at the start and afterwards up to one number a row, the sum of the last
-   class's trees; the probabilities and classes are the same. scikit-learn's own numbers need that sum as a column of
-   the model (found by audit w1049a; not built: it changes the model text, every apply and the softmax links). `TreeExplainer` reads the
-   same columns: its `expected_value` for such a classifier is relative to the last class and not centred.
 6. The statsmodels, arch and Hugging Face forms, and LAMB and Lion against their papers, are audited in
-   `OTHER_REFERENCES_ALIGNMENT_2026-12-28.tsv` (lane w1045; written, not run). Still open: its six FIXED-BY-w1049 rows
-   (`GradientBoosting` in CatBoost's names: `~/mojolearn-evidence/w1049/names_from_w1045.txt`, thirty changes); its three
+   `OTHER_REFERENCES_ALIGNMENT_2026-12-28.tsv` (lane w1045; written, not run). `GradientBoosting` in CatBoost's names is
+   written (lane w1057, not run); its `rsm` below 1 is refused until the fit draws features at each split selection
+   (`~/mojolearn-evidence/w1056/from_w1057.txt`). Still open: its three
    UNCONFIRMED rows (`ExponentialSmoothing` and `ARIMA`: cuML's public index has no time-series classes now); and its seven
    NOT BUILT rows, item by item in `~/mojolearn-evidence/w1045/not_built.txt`: `UnobservedComponents.fit`'s default optimizer
    and missing parameters, `GEE`'s `cov_type='bias_reduced'`, `Nested`'s eigenvalue projection, `MixedLM`'s

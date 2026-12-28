@@ -57,21 +57,21 @@
      {"method": "fit", "on": "$v", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0, 0, 8]}], "refusal": {"contains": "weights has 2 entries, there are 3 estimators"}}
    ]},
   {"name": "w848_boosting_loss_parameter_unread",
-   "fixture": "GradientBoosting's loss_alpha is read by Quantile, LogLinQuantile and Expectile, loss_border by Logloss: given with another loss they were accepted and ignored. A negative number was the learner's word for not given, so loss_alpha=-0.3 fitted the median.",
+   "fixture": "The parameter alpha is Quantile's, LogLinQuantile's and Expectile's, border Logloss's: written after another loss they were accepted and ignored. A negative number was the learner's word for not given, so alpha=-0.3 fitted the median.",
    "calls": [
-     {"make": {"estimator": "GradientBoosting", "construct": [{"param": "loss", "kind": "str", "value": "RMSE"}, {"param": "loss_alpha", "kind": "float", "value": 0.3}]}, "as": "$r1", "refusal": {"contains": "loss_alpha is read only by loss='Quantile', 'LogLinQuantile' or 'Expectile'; with loss='RMSE'"}},
-     {"make": {"estimator": "GradientBoosting", "construct": [{"param": "loss", "kind": "str", "value": "MultiClass"}, {"param": "loss_border", "kind": "float", "value": 0.5}]}, "as": "$r2", "refusal": {"contains": "loss_border is read only by loss='Logloss'; with loss='MultiClass'"}},
-     {"make": {"estimator": "GradientBoosting", "construct": [{"param": "loss", "kind": "str", "value": "Quantile"}, {"param": "loss_alpha", "kind": "float", "value": -0.3}]}, "as": "$r3", "refusal": {"contains": "loss_alpha must be >= 0 when given, got -0.3"}},
+     {"make": {"estimator": "GradientBoosting", "construct": [{"param": "loss_function", "kind": "str", "value": "RMSE:alpha=0.3"}]}, "as": "$r1", "refusal": {"contains": "RMSE takes no parameter 'alpha'; it takes none"}},
+     {"make": {"estimator": "GradientBoosting", "construct": [{"param": "loss_function", "kind": "str", "value": "MultiClass:border=0.5"}]}, "as": "$r2", "refusal": {"contains": "MultiClass takes no parameter 'border'; it takes none"}},
+     {"make": {"estimator": "GradientBoosting", "construct": [{"param": "loss_function", "kind": "str", "value": "Quantile:alpha=-0.3"}]}, "as": "$r3", "refusal": {"contains": "alpha must be a finite number of at least 0"}},
      {"make": {"estimator": "GradientBoosting", "construct": [{"param": "od_wait", "kind": "int", "value": -5}]}, "as": "$r4", "refusal": {"contains": "od_wait must be >= 0 when given, got -5"}}
    ]},
   {"name": "w848_hist_boosting_auto_stops_on_given_rows",
-   "fixture": "worked by hand: w726_hgb_regressor's fit with early_stopping left at 'auto' and no sample_weight_val: HistGradientBoostingRegressor(max_iter=4, learning_rate=0.5, min_samples_leaf=1, n_iter_no_change=1) on X = [0, 0, 1, 1], y = [0, 0, 8, 8]: x = 0 is predicted p = 2, then 1; X_val = [0, 0], y_val = [0, 4]: the mean squared error (p^2 + (p - 4)^2) / 2 is 4, then 5, no better, so the fit stops after two of the four iterations. scikit-learn documents 'auto' as on when X_val and y_val are passed; it took them and ran all four.",
+   "fixture": "worked by hand: w726_hgb_regressor's fit with early_stopping left at 'auto' and no sample_weight_val: HistGradientBoostingRegressor(max_iter=4, learning_rate=0.5, min_samples_leaf=1, n_iter_no_change=1) on X = [0, 0, 1, 1], y = [0, 0, 8, 8]: x = 0 is predicted p = 2, then 1; X_val = [0, 0], y_val = [0, 4]: the mean squared error (p^2 + (p - 4)^2) / 2 is 8 at the start (p = 4), 4, then 5, no better, so the fit stops after two of the four iterations. scikit-learn documents 'auto' as on when X_val and y_val are passed; it took them and ran all four.",
    "estimator": "HistGradientBoostingRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 4}, {"param": "learning_rate", "kind": "float", "value": 0.5}, {"param": "min_samples_leaf", "kind": "int", "value": 1}, {"param": "n_iter_no_change", "kind": "int", "value": 1}],
    "calls": [
      {"method": "fit", "values": [{"key": "X_val", "kind": "numbers", "tuple": [0.0, 0.0]}, {"key": "y_val", "kind": "numbers", "tuple": [0.0, 4.0]}],
       "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 0.0, 8.0, 8.0]}]},
      {"attribute": "n_iter_", "expect": [{"values": [2]}]},
-     {"attribute": "validation_score_", "expect": [{"values": [-2.0, -2.5], "tolerance": 1e-6}]},
+     {"attribute": "validation_score_", "expect": [{"values": [-4.0, -2.0, -2.5], "tolerance": 1e-6}]},
      {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 1.0]}], "expect": [{"values": [1.0, 7.0], "tolerance": 1e-6}]}
    ]},
   {"name": "w848_refused_where_nothing_reads_them",

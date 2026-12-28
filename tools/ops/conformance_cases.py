@@ -551,6 +551,11 @@ def _names(items):
     return {i.get("name") for i in items or [] if isinstance(i, dict)}
 
 
+def _constructor_names(e):
+    """The names a construction or a set_params takes: the parameters' own and their aliases (the manifest's "aliases")."""
+    return _names(e.get("params")) | {a for p in e.get("params") or [] for a in p.get("aliases") or ()}
+
+
 #: the attributes every member state answers whatever its class lists (src/core/admission_feature_names.mojo: the
 #: attribute "feature_names_in_" answers the names a fit kept from the reserved "feature_names_in" keyword)
 STATE_ATTRIBUTES = frozenset({"feature_names_in_"})
@@ -1882,7 +1887,7 @@ def _call(case, c, index, man):
             if e is None and man.estimators:
                 case.fail("make's estimator %r is not in the manifest" % (cls,), index)
             n["name"] = cls
-            n["construct"] = _construct(case, made.get("construct", []), _names(e.get("params")) if e else None,
+            n["construct"] = _construct(case, made.get("construct", []), _constructor_names(e) if e else None,
                                         lenient, index)
             if man.made_class(cls) != cls:
                 case.words.add("ctor")  # a named constructor: the state's class is the core's answer
@@ -1894,7 +1899,7 @@ def _call(case, c, index, man):
         # a nested key ("lr__C") or a named member ("nb") is scikit-learn's set_params too
         nested = {v.get("key") for v in c["set_params"] if isinstance(v, dict) and "__" in str(v.get("key"))} \
             if isinstance(c["set_params"], list) else set()
-        allowed = (_names(e.get("params")) | case.member_names | nested) if e else None
+        allowed = (_constructor_names(e) | case.member_names | nested) if e else None
         n["values"] = _values(case, c["set_params"], allowed, lenient, index)
     elif op == "digest":
         if c["digest"] is not True:
@@ -1991,7 +1996,7 @@ def _member_case(lane, index, raw, man, files_seen):
         e = man.estimator(estimator)
         if e is None and man.estimators:
             case.fail("estimator %r is not in the manifest (capi/mojolearn_api.json)" % (estimator,))
-        construct = _construct(case, raw.get("construct", []), _names(e.get("params")) if e else None, bool(refusal))
+        construct = _construct(case, raw.get("construct", []), _constructor_names(e) if e else None, bool(refusal))
         if not _refused_everywhere(refusal):
             case.states["$self"] = man.made_class(estimator)
             if _reads_targets(case, construct, man):
@@ -4142,7 +4147,7 @@ def _round_trip_call(world, state, m, calls, op):
 
 
 #: the constructor parameters a re-fit draws its initial state from (a round trip's state change, `_round_trip_change`)
-SEED_PARAMS = ("random_state", "seed")
+SEED_PARAMS = ("random_state", "seed", "random_seed")
 #: methods that move a state from where it is without a re-initialization (an optimizer's step, a partial fit)
 STATE_STEPS = ("step", "partial_fit")
 

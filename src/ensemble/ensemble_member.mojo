@@ -10368,6 +10368,12 @@ def _rfe_run(slot: _SlotPtr, call: _CallPtr, x: Int, n: Int, y: Int, weights: In
         plan.extras.eval_y_dtype = call[].eval_y.dtype & 255
         if call[].eval_weights.given():
             plan.extras.eval_weights = call[].eval_weights.data  # (lane w726) one a held-out row, checked at admission
+        if call[].eval_groups.given():
+            # (audit w1068a) a ranking loss's held-out queries: every round's fit asked for them and was refused
+            plan.extras.eval_groups = call[].eval_groups.data
+            plan.extras.eval_groups_dtype = call[].eval_groups.dtype & 255
+        if call[].eval_subgroups.given():
+            plan.extras.eval_subgroups = call[].eval_subgroups.data
         if call[].eval_x_text.given():
             plan.extras.eval_text = call[].eval_x_text.data
             plan.extras.eval_text_keyed = call[].eval_x_text.rows

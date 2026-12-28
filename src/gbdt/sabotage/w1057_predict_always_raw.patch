@@ -1,0 +1,11 @@
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -3888,6 +3888,6 @@
+     if form == 0:
+         if classes:
+-            return _FORM_CLASS
+-        return _FORM_EXPONENT if loss == "Poisson" or loss == "Tweedie" else _FORM_RAW
++            return _FORM_RAW  # SABOTAGE w1057-predict-always-raw: predict's default is the raw score for every loss
++        return _FORM_RAW
+     if not classes and form >= _FORM_CLASS and form <= _FORM_LOG_PROBABILITY:
+         var word = String("Class") if form == _FORM_CLASS else (

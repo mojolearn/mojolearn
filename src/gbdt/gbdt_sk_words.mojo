@@ -9,7 +9,7 @@ TO ADD A WORD: a new index at the end, `GBDT_SK_WORDS` one higher, one `words.ap
 range test in the member's `_mint`. Nothing else holds the count. Constants only, no imports."""
 
 #: how many there are
-comptime GBDT_SK_WORDS = 16
+comptime GBDT_SK_WORDS = 17
 #: max_features' form (GBDT_SK_MF_*) and its number
 comptime GBDT_SK_W_MF_FORM = 0
 comptime GBDT_SK_W_MF_VALUE = 1
@@ -36,6 +36,9 @@ comptime GBDT_SK_W_LEAF_FRACTION = 13
 comptime GBDT_SK_W_INTERACTION = 14
 #: HistGradientBoostingClassifier's class_weight: 0 None, 1 'balanced'
 comptime GBDT_SK_W_CLASS_WEIGHT = 15
+#: HistGradientBoosting's `scoring`: 0 'loss', else the scorer's code + 1 (core/msel_scorer_words.mojo
+#: `msel_scorer_code`; None is the class's own score: accuracy, or R^2)
+comptime GBDT_SK_W_SCORING = 16
 
 comptime GBDT_SK_INTER_PAIRWISE = 1
 comptime GBDT_SK_INTER_SINGLE = 2
