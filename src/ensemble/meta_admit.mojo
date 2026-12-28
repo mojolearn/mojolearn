@@ -169,7 +169,7 @@ from core.member_fit_work import (
 )
 from core.meta_words import (
     META_CALIBRATED, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_OVR, META_OVO, META_ECOC, META_MULTI_REGRESSOR,
-    META_CHAIN_CLASSIFIER, META_CHAIN_REGRESSOR,
+    META_CHAIN_CLASSIFIER, META_CHAIN_REGRESSOR, META_NUMBERED,
 )
 from ensemble.meta_more_run import ECOC_CODE_SIZE, CHAIN_CV
 from ensemble.ensemble_member import META_ADA_COUNT, META_BAG_COUNT
@@ -1131,6 +1131,43 @@ def meta_admit_release(plan: MemberPlan):
     var handle = meta_admit_handle(plan)
     if handle != 0:
         meta_plan_release(handle)
+
+
+def meta_numbered(mut made: List[MetaNested], u: Int) raises -> String:
+    """The classifier `made[u]` as what a meta-estimator that takes a regressor holds (core/meta_words.mojo META_NUMBERED):
+    a plan of its own over the classifier's, which keeps the classifier's class, values and device, so the record of the
+    meta-estimator around it, its checks and its fitted attributes name the classifier. Answers "", or a refusal's words
+    for the caller's fit: a search over a classifier is admitted for the classes of the y its meta-estimator was given
+    (`meta_carrier_nested_y`), and each fit here takes the classes of its own rows' numbers. Once per construction."""
+    if made[u].settings_only:
+        return String("")
+    if made[u].plan.family == MEMBER_FAMILY_ENSEMBLE:
+        var kind = Int(made[u].plan.params[0]) if len(made[u].plan.params) > 0 else -1
+        if kind == META_SEARCH_CLASSIFIER or meta_carrier_renews(made[u].plan):
+            return ("NotImplementedError: mojolearn: " + made[u].name + " searches a classifier, and in a regressor's place "
+                    + "each fit takes the distinct numbers of its own y for classes; search the meta-estimator instead")
+    var own = made[u].carried(True)
+    made[u].owned = List[Int]()  # (the new plan's entry owns them from here, or its refusal releases them)
+    made[u].cv_spec = 0
+    var one = List[MetaNested]()
+    one.append(own^)
+    var plan = meta_admit_plan(META_NUMBERED, 0.0, 0, 0, False, one, List[Float64](), List[Int](), List[Float64](),
+                               List[List[Int32]](), List[List[Int32]]())
+    var mask = 0
+    try:
+        mask = member_kind_capabilities(plan)
+    except error:
+        meta_admit_release(plan)
+        raise error^
+    var handle = meta_admit_handle(plan)
+    var held = MetaNested(plan^, mask)
+    held.owned.append(handle)  # (its own entry, for the meta-estimator's to adopt)
+    held.index = made[u].index
+    held.name = made[u].name.copy()
+    held.keys = made[u].keys.copy()
+    held.values = made[u].values.copy()
+    made[u] = held^
+    return String("")
 
 
 def meta_admit_carry(from_plan: MemberPlan, to_plan: MemberPlan):

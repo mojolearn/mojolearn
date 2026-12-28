@@ -126,7 +126,7 @@
           "stage": "fit",
           "value": "estimator|None",
           "note": "as BaggingClassifier's estimator (lane w22-meta: any regressor)",
-          "doc": "The member to clone; any regressor. None uses DecisionTreeRegressor()."
+          "doc": "The member to clone; any regressor, or a classifier, which takes y's distinct whole numbers for classes and answers them. None uses DecisionTreeRegressor()."
         },
         {"name": "n_estimators", "type": "ignored", "default": 10, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Number of members; must be at least 1."},
         {"name": "max_samples", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|float|None", "doc": "Rows drawn for each member: None draws as many rows as X has; an int is a count; a float in (0, 1] is a fraction of the rows, or of the sum of sample_weight when it is given."},
@@ -305,7 +305,7 @@
           "stage": "fit",
           "value": "estimator|None",
           "note": "as BaggingClassifier's estimator; the default is the door's `_ada_base` (old door member_ensemble_boundary_door)",
-          "doc": "The member to clone. None uses DecisionTreeRegressor(max_depth=3). Any regressor: each round fits a copy on rows drawn by the boosting weights."
+          "doc": "The member to clone. None uses DecisionTreeRegressor(max_depth=3). Any regressor, or a classifier, which takes y's distinct whole numbers for classes and answers them: each round fits a copy on rows drawn by the boosting weights."
         },
         {"name": "n_estimators", "type": "ignored", "default": 50, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Maximum number of boosting rounds; must be at least 1. Boosting can stop earlier."},
         {"name": "learning_rate", "type": "ignored", "default": 1.0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float", "doc": "Shrinks each member's weight; must be > 0."},

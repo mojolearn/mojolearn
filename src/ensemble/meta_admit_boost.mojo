@@ -117,7 +117,10 @@ from ensemble.ensemble_member import (
     META_BAG_ROWS_INT, META_BAG_ROWS, META_BAG_COLS_INT, META_BAG_COLS, META_BAG_BOOTSTRAP,
     META_BAG_BOOTSTRAP_FEATURES, META_BAG_OOB, meta_plan_refuse, meta_plan_bag_targets,
     META_ADA_COUNT, META_ADA_SEED, META_ADA_RATE, META_ADA_LOSS,  # `_admit_boosted_units`
+    meta_plan_parts,
 )
+from core.meta_words import meta_numbered_plan
+from ensemble.meta_admit import meta_numbered
 from ensemble.meta_admit_vote import _of_type
 from core.native_unit_os_threads_run import native_unit_cores
 from core.member_state_entry import member_state_find  # lane w22-meta: a nested handle's family before its clone
@@ -438,6 +441,21 @@ def _require_boosted(given: SchemaValue, nested: List[MetaNested], owner: String
         raise Error("TypeError: object of type 'NoneType' has no len()")
 
 
+def _numbered_base(given: SchemaValue, mut nested: List[MetaNested]) raises:
+    """A classifier given to BaggingRegressor or AdaBoostRegressor, which scikit-learn hands y's numbers as it does any
+    estimator, is held as one that answers numbers (`meta_numbered`). It applies its own class_weight, so a tree, forest or
+    extra-trees one is cloned again with the option word `_clone_base` took for a classifier ensemble's own."""
+    if not _of_type(nested[0], True):
+        return
+    if _tree_family(nested[0].plan.family) and given.kind == SCHEMA_VALUE_ESTIMATOR:
+        meta_nested_release(nested[0])
+        nested[0].owned = List[Int]()
+        nested[0] = meta_nested_of_handle(Int(given.integer), 0, True, True)
+    var refusal = meta_numbered(nested, 0)
+    if refusal.byte_length() > 0:
+        raise Error(refusal)
+
+
 def _device_check(device: SchemaValue, nested: List[MetaNested], owner: String) raises:
     """`boost_member_device`: a base given with its own device that is not the ensemble's is refused in words."""
     if len(nested) == 0:
@@ -591,8 +609,8 @@ def _may_be_batched(n: MetaNested, words: List[Float64]) raises -> Bool:
     """`_may_be_batched`: a bag of best-splitter decision trees (the exact classes) over every feature, with no
     out-of-bag score and no feature bootstrap, and every row when there is no bootstrap, MAY be one forest fit
     (the kind decides per fit from the weights and X's shape: THE BATCHED ROUTE, a measured winner kept as it is)."""
-    if n.name != "DecisionTreeClassifier" and n.name != "DecisionTreeRegressor":
-        return False
+    if (n.name != "DecisionTreeClassifier" and n.name != "DecisionTreeRegressor") or meta_numbered_plan(n.plan):
+        return False  # (a tree classifier bagged as a regressor answers labels, not one forest's probabilities)
     if not _is_text(_nested_value(n, "splitter"), "best"):
         return False
     if not _is_none(_nested_value(n, "max_leaf_nodes")):
@@ -684,7 +702,12 @@ def _unit_params(n: MetaNested, count: Int, seed: Int) raises -> List[List[Float
     members then take the base's words, as scikit-learn's clones of an estimator that draws nothing. Once per
     construction: count + 1 schema packs, a handful of words each."""
     var out = List[List[Float64]]()
-    if n.index < 0 or n.settings_only or count < 1 or n.plan.family == MEMBER_FAMILY_ENSEMBLE:
+    if n.index < 0 or n.settings_only or count < 1:
+        return out^
+    var own = n.plan.params.copy()
+    if meta_numbered_plan(n.plan):
+        own = meta_plan_parts(meta_admit_handle(n.plan)).plans[0].params.copy()  # (its classifier's: `_member_seeded`)
+    if schema_estimator_ref(n.index)[].family == MEMBER_FAMILY_ENSEMBLE:
         # a nested meta-estimator's words are its six META words, not its schema's: its members keep their own
         # seeds (scikit-learn's `_set_random_states` would reach into them: open doubt, lane w22-meta)
         return out^
@@ -713,13 +736,13 @@ def _unit_params(n: MetaNested, count: Int, seed: Int) raises -> List[List[Float
         var s = _sub_seed(seed, u)
         vals[at] = SchemaValue(SCHEMA_VALUE_INT, Float64(s), Int64(s), String(""))
         var packed = schema_words_staged_on(e, keys, vals)
-        var words = n.plan.params.copy()
+        var words = own.copy()
         if len(packed.words) != len(base.words) or len(base.words) > len(words):
             raise Error("member ABI: " + n.name + "'s seeded words do not line up with its construction words")
         for i in range(len(base.words)):  # small-loop(one member's NEW words)
             if bitcast[DType.uint64](packed.words[i]) != bitcast[DType.uint64](base.words[i]):
                 words[i] = packed.words[i]
-        if not _same_words(words, n.plan.params):
+        if not _same_words(words, own):
             changed = True
         out.append(words^)
     if not changed:
@@ -765,6 +788,8 @@ def _admit_bagging(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
             # constraint, raised by its fit's parameter validation): at the FIT, as there
             raise Error("InvalidParameterError: The 'estimator' parameter of " + owner + " must be an object "
                         + "implementing 'fit' and 'predict' or None. Got " + _nested_repr(nested[0]) + " instead.")
+        if not classifier:
+            _numbered_base(given, nested)
         _device_check(_final(e, keys, values, "device"), nested, owner)
     except error:
         refusal = String(error)
@@ -924,6 +949,8 @@ def _admit_ada(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]
         boost_check_learning_rate(rate)
         seed = boost_seed(_final(e, keys, values, "random_state"))
         _require_boosted(given, nested, owner)
+        if not classifier:
+            _numbered_base(given, nested)
         _device_check(_final(e, keys, values, "device"), nested, owner)
     except error:
         refusal = String(error)

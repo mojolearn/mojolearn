@@ -23,8 +23,8 @@ from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_NONE, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_INT,
 )
 from core.meta_words import MetaNested, META_TTR
-from ensemble.meta_admit import meta_admit_cap
-from ensemble.meta_admit_vote import _admitted, _refused, _clone, _clone_default, _final, _handle
+from ensemble.meta_admit import meta_admit_cap, meta_numbered
+from ensemble.meta_admit_vote import _admitted, _refused, _clone, _clone_default, _final, _handle, _of_type
 from model_selection.msel_split_spec_run import MselSplitSpec
 
 comptime _TTR_CALLABLE = (
@@ -75,6 +75,11 @@ def meta_admit_ttr(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
     if not made[0].has(MEMBER_CAN_FIT | MEMBER_CAN_PREDICT):
         var t = made[0].name.copy()
         return _refused(META_TTR, cap, "AttributeError: '" + t + "' object has no attribute 'predict'", made, nested)
+    if _of_type(made[0], True):
+        # a classifier is handed the transformed y as any regressor is (compose/_target.py), and its labels are inverted
+        var unread = meta_numbered(made, 0)
+        if unread.byte_length() > 0:
+            return _refused(META_TTR, cap, unread^, made, nested)
     if has_transformer:
         _clone(_handle(transformer), made)
         if not made[1].has(MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_INVERSE_TRANSFORM):

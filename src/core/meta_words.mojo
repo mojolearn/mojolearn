@@ -67,7 +67,7 @@ comptime META_TTR = 21
 #: (29). The next free consecutive numbers after META_TTR (audit w550-a7a: the table has no holes), outside
 #: META_VOTE_CLASSIFIER .. META_KIND_LAST like the Pipeline kinds; accepted by NEW by name (`meta_more_kind`). Each
 #: holds ONE nested plan, the base estimator, cloned into as many units as its fit makes (THE UNIT KINDS' rule).
-#: NEXT FREE: 30.
+#: NEXT FREE: 31.
 comptime META_OVO = 22
 comptime META_ECOC = 23
 comptime META_CHAIN_CLASSIFIER = 24
@@ -76,6 +76,15 @@ comptime META_SELF_TRAINING = 26
 comptime META_FIXED_THRESHOLD = 27
 comptime META_TUNED_THRESHOLD = 28
 comptime META_FROZEN = 29
+#: A CLASSIFIER IN A REGRESSOR'S PLACE (ensemble/ensemble_member.mojo `_fit_numbered`): scikit-learn's BaggingRegressor,
+#: AdaBoostRegressor, MultiOutputRegressor, RegressorChain and TransformedTargetRegressor hand their numbers to whatever
+#: estimator they are given, and a classifier takes the distinct ones for its classes and answers them. No class of its own:
+#: those admissions put it between themselves and a classifier (ensemble/meta_admit.mojo `meta_numbered`), and nothing
+#: they hand out shows it (ensemble/meta_admit_result.mojo). One of the kinds above in every other way.
+comptime META_NUMBERED = 30
+#: The first of the fit option words such a one is given with its classifier's NEW words of this fit after it (a Bagging's
+#: member's, an AdaBoost's round's: their own random_state).
+comptime META_NUMBERED_WORDS: Float64 = -6.0e300
 #: the six words of `meta_admit_plan` below, then the seven of its nested fits' price (core/member_fit_work.mojo
 #: MEMBER_NESTED_AT, MEMBER_NESTED_WORDS; lane w969), which NEW does not read
 comptime META_PARAM_COUNT = 13
@@ -902,8 +911,14 @@ def meta_names_at_fit(plan: MemberPlan) -> Bool:
 
 @always_inline
 def meta_more_kind(kind: Int) -> Bool:
-    """THE MORE KINDS (lane w550-a7): OneVsOneClassifier .. FrozenEstimator (META_OVO .. META_FROZEN). Two compares."""
-    return kind >= META_OVO and kind <= META_FROZEN
+    """THE MORE KINDS (lane w550-a7): OneVsOneClassifier .. FrozenEstimator, and a classifier in a regressor's place
+    (META_OVO .. META_NUMBERED). Two compares."""
+    return kind >= META_OVO and kind <= META_NUMBERED
+
+
+def meta_numbered_plan(plan: MemberPlan) -> Bool:
+    """Whether `plan` is a classifier in a regressor's place (META_NUMBERED). Two or three compares."""
+    return plan.family == MEMBER_FAMILY_ENSEMBLE and len(plan.params) > 0 and Int(plan.params[0]) == META_NUMBERED
 
 
 def meta_more_renews(plan: MemberPlan) -> Bool:
