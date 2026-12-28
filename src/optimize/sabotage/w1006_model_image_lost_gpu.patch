@@ -1,0 +1,13 @@
+diff --git a/optimize/lsq_model.mojo b/optimize/lsq_model.mojo
+--- a/optimize/lsq_model.mojo
++++ b/optimize/lsq_model.mojo
+@@ -238,6 +238,9 @@
+     var u = _gid()
+     if u < 2 * Int(n):
+         model_between_cell(t, d, home, Int(n), u)
++        if u >= Int(n):  # SABOTAGE (w1006-model-image-lost-gpu): the device's step has no image, so no reduction is predicted
++            var lost = VF(home)
++            lost[MH_IMAGE * Int(n) + u - Int(n)] = Float32(0)
+
+
+ def model_images_kernel(t: PF, d: PF, u: PF, dst: PF, n: Int32, count: Int32):

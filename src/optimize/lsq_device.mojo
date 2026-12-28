@@ -9,12 +9,12 @@ What a solve asks of the data, and what answers it here:
                               its term, optimize/lsq_cells.mojo `lsq_point_term`), then THE SUM (lsq_cells.mojo) by
                               `lsq_sum_kernel`, one thread a block, level after level; the last LSQ_SUM_BLOCK words at
                               most come home and the caller adds them.
-  the model of a point        `lsq_device_rows`: one launch of `lsq_rows_kernel` (thread e: row e of [J | r], n
-                              forward-mode sweeps of the point plan, `lsq_point_row`), then, for a problem of more
-                              points than unknowns, the Householder QR of that matrix on this context
-                              (x_decomp/householder_qr.mojo `qr_factor`, the kernels of PCA's full solver and of
-                              linalg.qr): the (n + 1) x (n + 1) triangle comes home, and the trust-region iteration
-                              (optimize/lsq_body.mojo) reads nothing else. Q is orthogonal, so the triangle's first
+  the model of a point        `lsq_device_triangle`: one launch of `lsq_rows_kernel` (thread e: row e of [J | r], n
+                              forward-mode sweeps of the point plan, `lsq_point_row`), then the Householder QR of that
+                              matrix on this context (x_decomp/householder_qr.mojo `qr_factor`, the kernels of PCA's
+                              full solver and of linalg.qr), a problem of no more points than unknowns filled up with
+                              rows of zeros: the (n + 1) x (n + 1) triangle stays here, and the trust-region iteration
+                              works on it here (optimize/lsq_model.mojo). Q is orthogonal, so the triangle's first
                               n columns and its last are a least-squares model with the same gradient, the same
                               Gauss-Newton matrix and the same residual norm as [J | r].
   the answer's fun and jac    `lsq_device_rows` without the factorization: the m x (n + 1) rows come home once, at
@@ -123,6 +123,7 @@ struct LsqDevice(Movable):
     var held: List[DeviceBuffer[DType.float32]]
     var m: Int
     var n: Int
+    var tall: Int   # the rows of the factorization (`lsq_device_open`)
     var per: Int    # scratch words a point (a whole problem: the program's values, or one unknown's tangents)
     var span: Int   # points a launch (a whole problem: unknowns)
     var whole: Bool       # a whole problem (optimize/lsq_whole.mojo), and the words each of its instructions makes
@@ -132,6 +133,7 @@ struct LsqDevice(Movable):
         self.held = List[DeviceBuffer[DType.float32]]()
         self.m = 0
         self.n = 0
+        self.tall = 0
         self.per = 0
         self.span = 0
         self.whole = False
@@ -161,12 +163,12 @@ def _up(ctx: DeviceContext, address: Int, count: Int, lent: Bool = False) raises
 
 
 def lsq_device_open(mut dev: LsqDevice, pp: List[Float32], y_at: Int, y_count: Int, w_at: Int, w_count: Int, m: Int,
-                    n: Int, tall: Bool, whole: Bool, x_at: Int = 0, x_count: Int = 0, y_lent: Bool = False) raises:
+                    n: Int, tall: Int, whole: Bool, x_at: Int = 0, x_count: Int = 0, y_lent: Bool = False) raises:
     """The solve's words: the point plan `pp` (`whole`: the program's own plan, optimize/lsq_whole.mojo), the data y
     (y_count words at y_at; 0: none; `y_lent`: on the device, read there) and the weights (likewise) uploaded once, the
     x_count words of xdata that lie at device x_at (0: none) copied over the plan's last ones; the workspace, the terms,
-    the sums' two levels, the m x (n + 1) rows and, for a `tall` problem (more points than unknowns: `lsq_device_rows`
-    factors it), the QR's scratch and triangle. One wait."""
+    the sums' two levels, the m x (n + 1) rows and, for a problem whose rows are factored, the QR's scratch and triangle:
+    `tall` rows are (m, or the n + 1 a problem of fewer points is filled up to with rows of zeros; 0: none). One wait."""
     var ctx = _ctx()
     var per = lsq_point_scratch(um_plan_header(pp, UH_SLOTS))
     var span = opt_range(per, m)
@@ -201,11 +203,12 @@ def lsq_device_open(mut dev: LsqDevice, pp: List[Float32], y_at: Int, y_count: I
     dev.held.append(ctx.enqueue_create_buffer[DType.float32](m))
     dev.held.append(ctx.enqueue_create_buffer[DType.float32](blocks))
     dev.held.append(ctx.enqueue_create_buffer[DType.float32](max(ceildiv(blocks, LSQ_SUM_BLOCK), 1)))
-    dev.held.append(ctx.enqueue_create_buffer[DType.float32](m * wide))
+    dev.held.append(ctx.enqueue_create_buffer[DType.float32](max(m, tall) * wide))
     dev.held.append(ctx.enqueue_create_buffer[DType.float32](
-        (qr_slice_count(m, wide) * wide * wide) if tall else 1))
-    dev.held.append(ctx.enqueue_create_buffer[DType.float32](wide * wide))
+        (qr_slice_count(tall, wide) * wide * wide) if tall > 0 else 1))
+    dev.held.append(ctx.enqueue_create_buffer[DType.float32]((wide * wide) if tall > 0 else 1))
     ctx.synchronize()
+    dev.tall = tall
     dev.m = m
     dev.n = n
     dev.per = per
@@ -286,14 +289,63 @@ def lsq_device_sum(mut dev: LsqDevice, x_at: Int, flags: Int, loss: Int, f_scale
 
 def lsq_device_rows(mut dev: LsqDevice, x_at: Int, flags: Int, loss: Int, f_scale: Float32,
                     factor: Bool) raises -> List[Float32]:
-    """[J | r] at the n unknowns at x_at (module note). `factor` (a problem opened `tall`): R of its QR, (n + 1) x
-    (n + 1) row major, the only words that come home. Otherwise the m x (n + 1) rows themselves, row major. One
-    upload of x; the launches; one download."""
+    """[J | r] at the n unknowns at x_at (module note). `factor` (a problem opened with `tall` rows): R of its QR, (n + 1)
+    x (n + 1) row major, the only words that come home (tr_solver='lsmr', whose products are the host's, asks for it).
+    Otherwise the m x (n + 1) rows themselves, row major. One upload of x; the launches; one download."""
     var ctx = _ctx()
+    var wide = dev.n + 1
+    var dx = _up(ctx, x_at, dev.n)
+    _enqueue_rows(ctx, dev, dx, flags, loss, f_scale)
+    var answer = List[Float32]()
+    if factor:
+        _enqueue_factor(ctx, dev)
+        var dr = dev.held[_B_R].copy()
+        answer = _download(ctx, dr, wide * wide)
+        _ = dr^
+    else:
+        var drows = dev.held[_B_ROWS].copy()
+        answer = _download(ctx, drows, dev.m * wide)
+        _ = drows^
+    _ = dx^
+    return answer^
+
+
+def lsq_device_triangle(mut dev: LsqDevice, x_at: Int, flags: Int, loss: Int, f_scale: Float32) raises:
+    """R of the QR of [J | r] at the n unknowns at x_at, left where optimize/lsq_model.mojo reads it (`lsq_device_kept`):
+    nothing comes home. The rows' launches and the factorization's; the caller holds x's words to its next read."""
+    var ctx = _ctx()
+    var dx = _up(ctx, x_at, dev.n)
+    _enqueue_rows(ctx, dev, dx, flags, loss, f_scale)
+    _enqueue_factor(ctx, dev)  # (waits: `qr_factor`)
+    _ = dx^
+
+
+def lsq_device_kept(dev: LsqDevice) -> DeviceBuffer[DType.float32]:
+    """The buffer the triangles are left in."""
+    return dev.held[_B_R].copy()
+
+
+def _enqueue_factor(ctx: DeviceContext, mut dev: LsqDevice) raises:
+    """The QR of the rows just made, filled up with rows of zeros to `dev.tall` (they change no R)."""
+    var wide = dev.n + 1
+    var drows = dev.held[_B_ROWS].copy()
+    var dqr = dev.held[_B_QR].copy()
+    var dr = dev.held[_B_R].copy()
+    if dev.tall > dev.m:
+        var filled = drows.create_sub_buffer[DType.float32](dev.m * wide, (dev.tall - dev.m) * wide)
+        ctx.enqueue_memset(filled, Float32(0))
+        _ = filled^
+    _ = qr_factor(ctx, drows, dqr, dr, dev.tall, wide)  # destroys the rows; the next call writes every one again
+    _ = drows^
+    _ = dqr^
+    _ = dr^
+
+
+def _enqueue_rows(ctx: DeviceContext, mut dev: LsqDevice, mut dx: DeviceBuffer[DType.float32], flags: Int, loss: Int,
+                  f_scale: Float32) raises:
+    """The launches that write [J | r] at x. Enqueued only."""
     var m = dev.m
     var n = dev.n
-    var wide = n + 1
-    var dx = _up(ctx, x_at, n)
     var dpp = dev.held[_B_PLAN].copy()
     var dy = dev.held[_B_Y].copy()
     var dw = dev.held[_B_W].copy()
@@ -310,20 +362,8 @@ def lsq_device_rows(mut dev: LsqDevice, x_at: Int, flags: Int, loss: Int, f_scal
             drows.unsafe_ptr(), Int32(first), Int32(count), Int32(dev.per), Int32(n), Int32(flags), Int32(loss),
             f_scale, grid_dim=(_grid(count), 1, 1), block_dim=(LSQ_TPB, 1, 1))
         first += count
-    var answer = List[Float32]()
-    if factor:
-        var dqr = dev.held[_B_QR].copy()
-        var dr = dev.held[_B_R].copy()
-        _ = qr_factor(ctx, drows, dqr, dr, m, wide)  # destroys the rows; the next call writes every one again
-        answer = _download(ctx, dr, wide * wide)
-        _ = dqr^
-        _ = dr^
-    else:
-        answer = _download(ctx, drows, m * wide)
-    _ = dx^
-    _ = dpp^
+    _ = dpp^  # (the solve's own buffers, held to its end)
     _ = dy^
     _ = dw^
     _ = dws^
     _ = drows^
-    return answer^

@@ -1,0 +1,12 @@
+diff --git a/optimize/lsq_whole.mojo b/optimize/lsq_whole.mojo
+--- a/optimize/lsq_whole.mojo
++++ b/optimize/lsq_whole.mojo
+@@ -178,7 +178,7 @@
+ def tri_rest_cell[FORM: Int](l: PF, ld: Int, m: Int, v: PF, stride: Int, first: Int, i: Int):
+     """What the solved block takes from row i below it."""
+     var acc = ftz(v[unsafe_offset=_tri_row[FORM](m, i) * stride])
+-    for k in range(first, first + WHOLE_BLOCK):
++    for k in range(first, first):  # SABOTAGE (w1006-triangle-rest-lost): a solved block takes nothing from the rows behind it
+         acc = trsm_term(l[unsafe_offset=_tri_at[FORM](ld, m, i, k)], v[unsafe_offset=_tri_row[FORM](m, k) * stride], acc)
+     v[unsafe_offset=_tri_row[FORM](m, i) * stride] = acc
+

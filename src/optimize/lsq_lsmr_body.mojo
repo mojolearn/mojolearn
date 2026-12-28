@@ -148,8 +148,11 @@ struct LsmrPlane(LsqRegion, Movable):
         self.g1 = Float32(0)
         self.two = False
 
-    def open(mut self, J: PF, m: Int, d: PF, diag: PF, bounded: Bool, r: PF, g: PF, delta: Float32):
+    def open(mut self, mut problem: LsqProblem, d: PF, diag: PF, bounded: Bool, g: PF, delta: Float32) raises:
         var n = self.n
+        var m = problem.m
+        var J = lsq_at(Int(problem.J.unsafe_ptr()))
+        var r = lsq_at(Int(problem.f.unsafe_ptr()))
         var q0 = lsq_at(Int(self.words.unsafe_ptr()))
         var q1 = q0.unsafe_offset(n)
         var c = q1.unsafe_offset(n)
@@ -191,7 +194,9 @@ struct LsmrPlane(LsqRegion, Movable):
         self.g0 = opt_dot(g, q0, n)
         self.g1 = opt_dot(g, q1, n)
 
-    def step(mut self, delta: Float32, g: PF, mut alpha: Float32, p: PF):
+    def step(mut self, mut problem: LsqProblem, delta: Float32, g: PF, mut alpha: Float32, p: PF,
+             mut bent: Float32) raises:
+        bent = Float32(-1)
         var n = self.n
         var q0 = lsq_at(Int(self.words.unsafe_ptr()))
         var q1 = q0.unsafe_offset(n)
@@ -216,7 +221,11 @@ struct LsmrNewton(LsqNewton, Movable):
         self.t = t.copy()
         self.words = List[Float32](length=2 * n + (m + n) + unit_lsmr_scratch(m + n, n), fill=Float32(0))
 
-    def newton(mut self, J: PF, f: PF, m: Int, n: Int, held: PF, scale: PF, dst: PF, points: Int):
+    def newton(mut self, mut problem: LsqProblem, held: PF, scale: PF, norms: PF, dst: PF) raises:
+        var n = problem.n
+        var m = problem.m
+        var J = lsq_at(Int(problem.J.unsafe_ptr()))
+        var f = lsq_at(Int(problem.f.unsafe_ptr()))
         var d = lsq_at(Int(self.words.unsafe_ptr()))
         var c = d.unsafe_offset(n)
         var rhs = c.unsafe_offset(n)
@@ -236,14 +245,12 @@ struct LsmrNewton(LsqNewton, Movable):
 
 def lsq_trf_by(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, t: LsmrSettings,
                var scale: List[Float32], bounds: List[Float32], bounded: Bool) raises:
-    """trf by the solver `t` names, on the opened problem."""
-    var n = problem.n
-    var m = problem.m
+    """trf by the solver `t` names, on the opened problem (made with `products` where that is LSMR)."""
     if t.on:
-        var plane = LsmrPlane(n, m, t)
+        var plane = LsmrPlane(problem.n, problem.m, t)
         lsq_trf[LsmrPlane](problem, ans, o, scale^, bounds, bounded, plane)
     else:
-        var region = _Region(n, m + n if bounded else m, problem.points - m)
+        var region = _Region(problem.n)
         lsq_trf[_Region](problem, ans, o, scale^, bounds, bounded, region)
 
 
@@ -254,5 +261,5 @@ def lsq_dogbox_by(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, t
         var by_products = LsmrNewton(problem.n, problem.m, t)
         lsq_dogbox[LsmrNewton](problem, ans, o, scale^, bounds, by_products)
     else:
-        var by_qr = LsqQrNewton(problem.n, problem.m)
+        var by_qr = LsqQrNewton()
         lsq_dogbox[LsqQrNewton](problem, ans, o, scale^, bounds, by_qr)

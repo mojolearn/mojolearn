@@ -26,7 +26,7 @@ are the same however a stage's cells are run): a stage is `pd_count` independent
 (`pd_cell[S]`) reads what earlier stages wrote and writes words no other cell of its stage writes. The iterations are a
 chain; WITHIN one, the two matrix-vector products, the two projections, the averages, the residuals and the restart's
 distances are folds and cells over the rows and the columns.
-    one problem in one device thread (a batch of small ones)       optimize/device.mojo `opt_pdlp_advance_kernel`
+    one problem in one device thread (a batch of small ones)       optimize/pdlp_device.mojo `opt_pdlp_advance_kernel`
     one problem on the host, a task a problem of a batch           `opt_pdlp_problem`
     one LARGE problem on many device threads, a launch a stage     optimize/pdlp_drive.mojo (the cost rule:
                                                                    optimize/words.mojo `opt_lp_spread`)
