@@ -44,6 +44,7 @@
 from std.memory import bitcast
 from sequence.ops import FP, Args, ld, st, mul, op_opt_with, OPT_SGD, OPT_ADAM, OPT_ADAMW, OPT_RMSPROP, OPT_ADAGRAD
 from sequence.ops import OPT_ADAMAX, OPT_NADAM
+from sequence.ops import OPT_ADAM_AMSGRAD, OPT_ADAMW_AMSGRAD  # lane w1065: Adam's scalars
 from checks.numerics import ftz, identical_div, identical_mul, identical_sqrt
 from checks.numerics import f32_to_bf16_bits_rne  # lane w641a: the one bfloat16 narrowing
 from sequence.opt_torch_body import torch_adam_scalars, torch_beta_power  # lane w995: the one bias-correction rule
@@ -233,7 +234,7 @@ def _amp_scalars(c: FP, taken: Int, family: Int, kind: Int, lamb_bias: Bool, lr:
         # two words were multiplied once a taken step. The words stay in the cell (a checkpoint stores them) and
         # are written, never read. One thread a step: about 2 log2(taken) products where there were two. BITS
         # CHANGE from the fourth taken step, on every column together.
-        if kind == OPT_ADAM or kind == OPT_ADAMW:
+        if kind == OPT_ADAM or kind == OPT_ADAMW or kind == OPT_ADAM_AMSGRAD or kind == OPT_ADAMW_AMSGRAD:
             var adam = torch_adam_scalars(lr, f1, f2, taken)
             c.unsafe_store(pw, adam[0])
             c.unsafe_store(pw + 1, adam[1])

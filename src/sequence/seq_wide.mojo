@@ -81,7 +81,7 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from core.label_cast import host_unique_inverse_cast
 from sequence.label_cast_device import device_unique_inverse_cast
 from core.session_context import sequence_ctx
-from sequence.ops import Args, FP
+from sequence.ops import Args, FP, OPT_ADAM_AMSGRAD, OPT_ADAMW_AMSGRAD
 from sequence.mlp import mlp_epoch_key
 from checks.fixture_rng import murmur3_fmix32
 from autograd.model_ops import op_agm_init_uniform, op_agm_init_normal
@@ -256,6 +256,7 @@ comptime W_CAST_IN_STEPS = 82
 comptime W_CAST_IDS_STEPS = 83
 # lane w703e: a bce_with_logits classifier's two class probabilities (the float32 path's OP_PROBA2 over its sigmoid)
 comptime W_PROBA2 = 84       # p1[2 t], p1[2 t + 1] = 1 - p, p with p = sigmoid(p0[t]) as a tensor of S
+comptime W_OPT_AMSGRAD = 85  # lane w1065: W_OPT of adam / adamw with amsgrad=True, p4 the running maximum (`_opt_body`)
 
 
 @always_inline
@@ -847,12 +848,13 @@ def _lerp[A: DType](s: Scalar[A], e: Scalar[A], w: Scalar[A]) -> Scalar[A]:
 
 
 @always_inline
-def _opt_body[S: DType, A: DType](t: Int, a: WArgs):
+def _opt_body[S: DType, A: DType, AMSGRAD: Bool = False](t: Int, a: WArgs):
     """One parameter's step, torch.optim's single-tensor (foreach=False) formulas, each tensor op rounded to the
     storage type. p0 params, p1 grads, p2 first buffer (momentum / exp_avg), p3 second (exp_avg_sq). i0 kind (0 sgd,
     1 sgd with momentum, 2 adam, 3 adamw), i1 nesterov, i2 the momentum buffer's first step. f0 lr, f1 momentum or
     beta1, f2 beta2, f3 eps, f4 weight_decay, f5 adam's step size lr / (1 - beta1^t), f6 sqrt(1 - beta2^t), f7 adamw's
-    1 - lr wd."""
+    1 - lr wd. AMSGRAD (a kernel of its own; kinds 2 and 3): torch.maximum(max_exp_avg_sq, exp_avg_sq), kept in p4, in
+    the place of exp_avg_sq under the root."""
     var kind = a.i0
     var p = _lds[S, A](a.p0, t)
     var g = _lds[S, A](a.p1, t)
@@ -889,6 +891,11 @@ def _opt_body[S: DType, A: DType](t: Int, a: WArgs):
     v = _rnd[S, A](_add[A](v, _mul[A](_mul[A](_sub[A](_one_w[A](), b2), g), g)))  # .addcmul_(grad, grad, 1 - beta2)
     _sts[S, A](a.p2, t, m)
     _sts[S, A](a.p3, t, v)
+    comptime if AMSGRAD:
+        var top = _lds[S, A](a.p4, t)
+        if not (_gt_w[A](v, top) or _isnan_w[A](v)):
+            v = top
+        _sts[S, A](a.p4, t, v)
     var denom = _rnd[S, A](_div[A](_rnd[S, A](_sqrt[A](v)), _fw[A](a.f6)))  # exp_avg_sq.sqrt() / bc2_sqrt
     denom = _rnd[S, A](_add[A](denom, _fw[A](a.f3)))  # .add_(eps)
     # addcdiv_(m, denom, -step_size)
@@ -2697,6 +2704,8 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
             _sts[S, A](a.p1, t, _add[A](_lds[S, A](a.p1, t), _lds[S, A](a.p0, t)))
     elif OP == W_LOSS2:
         _loss2_body[S, A](t, a)
+    elif OP == W_OPT_AMSGRAD:
+        _opt_body[S, A, True](t, a)
 
 
 def wide_kernel[S: DType, A: DType, OP: Int](
@@ -5076,7 +5085,8 @@ def _opt_launch[S: DType, A: DType, DEV: Bool](
     a.f3 = wide_word[A](r.eps)
     a.f4 = wide_word[A](r.wd)
     var kind = cfg.opt
-    if kind == WIDE_OPT_SGD or kind == WIDE_OPT_ADAM or kind == WIDE_OPT_ADAMW:
+    var amsgrad = kind == OPT_ADAM_AMSGRAD or kind == OPT_ADAMW_AMSGRAD  # lane w1065
+    if kind == WIDE_OPT_SGD or kind == WIDE_OPT_ADAM or kind == WIDE_OPT_ADAMW or amsgrad:
         if kind == WIDE_OPT_SGD:
             a.i0 = 1 if r.f1 != 0.0 else 0
             a.i1 = r.flags & 1
@@ -5085,7 +5095,7 @@ def _opt_launch[S: DType, A: DType, DEV: Bool](
                 a.i3 = 1
                 a.f5 = wide_word[A](1.0 - r.f7)
         else:
-            a.i0 = 2 if kind == WIDE_OPT_ADAM else 3
+            a.i0 = 2 if kind == WIDE_OPT_ADAM or kind == OPT_ADAM_AMSGRAD else 3
             var bc1 = 1.0 - identical_pow64(r.f1, Float64(t))
             var bc2 = 1.0 - identical_pow64(r.f2, Float64(t))
             a.f5 = wide_word[A](lr / bc1)
@@ -5093,7 +5103,10 @@ def _opt_launch[S: DType, A: DType, DEV: Bool](
             # w95-census-c (2026-12-14): every host scalar's product below is pinned (two roundings on every
             # column, never the compiler's fusion choice; census site _opt_launch 6/0, host and device libraries)
             a.f7 = wide_word[A](1.0 - identical_mul64(lr, r.wd))
-        rt.launch[S, A, W_OPT](a, r.count)
+        if amsgrad:
+            rt.launch[S, A, W_OPT_AMSGRAD](a, r.count)
+        else:
+            rt.launch[S, A, W_OPT](a, r.count)
         return
     a.i0 = kind
     a.i1 = r.flags

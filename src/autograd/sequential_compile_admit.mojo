@@ -57,6 +57,7 @@ from autograd.amp_words import (
 )
 from autograd.amp_ops import AMP_OFF, AMP_FLOAT16, AMP_BFLOAT16
 from autograd.nn_optim import NN_OPT_LAMB
+from sequence.ops import OPT_ADAM_AMSGRAD, OPT_ADAMW_AMSGRAD  # lane w1065
 
 # lane untangle3 (untangle-nn-AUDIT H): the compile words, the loss codes, the group and language-model word layouts and
 # their two readers SPLIT out unchanged into the leaf the Sequential member names (autograd/sequential_compile_words.mojo)
@@ -231,6 +232,11 @@ def seq_loss_code(name: String) -> Int:
     return -1
 
 
+#: lane w1065: the option words of Adam and AdamW with amsgrad=True (never shown: configure takes the object)
+comptime _ADAM_AMSGRAD = "adam amsgrad"
+comptime _ADAMW_AMSGRAD = "adamw amsgrad"
+
+
 def _optimizer_code(name: String) -> Int:
     """_x_sequence_model.py _OPT ('momentum' is SGD with a momentum buffer)."""
     if name == "sgd" or name == "momentum":
@@ -255,6 +261,11 @@ def _optimizer_code(name: String) -> Int:
         return 12
     if name == "adadelta":
         return 13
+    # lane w1065: an Adam / AdamW object with amsgrad=True (`_optimizer_into`)
+    if name == _ADAM_AMSGRAD:
+        return OPT_ADAM_AMSGRAD
+    if name == _ADAMW_AMSGRAD:
+        return OPT_ADAMW_AMSGRAD
     return -1
 
 
@@ -581,9 +592,12 @@ def _optimizer_into(mut o: List[SchemaValue], v: SchemaValue) raises -> Int:
     elif kind == _K_ADAM or kind == _K_ADAMW:
         # [2] beta1 [3] beta2 [4] eps [5] weight_decay [14] amsgrad (0 / 1) [20] Adam's decoupled_weight_decay
         # (lane w655, task O: Adam(decoupled_weight_decay=True) is AdamW's rule, so the fit's 'adamw')
-        _no(_w(n, 14, 0.0) > 0.0, cls, "amsgrad=True is not served by Sequential's fit")
+        # lane w1065: amsgrad=True is a kind of its own (its fit keeps max_exp_avg_sq, `nn_opt_keeps_third`)
         var decoupled = kind == _K_ADAMW or _w(n, 20, 0.0) != 0.0
-        o[_O_OPTIMIZER] = _sv_text(String("adamw") if decoupled else String("adam"))
+        if _w(n, 14, 0.0) > 0.0:
+            o[_O_OPTIMIZER] = _sv_text(String(_ADAMW_AMSGRAD) if decoupled else String(_ADAM_AMSGRAD))
+        else:
+            o[_O_OPTIMIZER] = _sv_text(String("adamw") if decoupled else String("adam"))
         o[_O_BETA1] = _sv_float(_w(n, 2, 0.9))
         o[_O_BETA2] = _sv_float(_w(n, 3, 0.999))
         o[_O_EPS] = _sv_float(_w(n, 4, 1e-8))
@@ -881,8 +895,8 @@ def seq_compile_words(o: List[SchemaValue]) raises -> List[Float64]:
     var eps = _or(o[_O_EPS], 1e-8)
     var wd = _or(o[_O_WD], 0.0)
     var kind = 0
-    if optimizer == "adam" or optimizer == "adamw":
-        kind = 1 if optimizer == "adam" else 2
+    if optimizer == "adam" or optimizer == "adamw" or optimizer == _ADAM_AMSGRAD or optimizer == _ADAMW_AMSGRAD:
+        kind = opt
         f1 = seq_py_float(o[_O_BETA1])
         f2 = seq_py_float(o[_O_BETA2])
     elif optimizer == "momentum":

@@ -41,7 +41,9 @@ from sequence.ops import (
     OP_OPT_NEG,
     OPT_ADAGRAD,
     OPT_ADAM,
+    OPT_ADAM_AMSGRAD,
     OPT_ADAMW,
+    OPT_ADAMW_AMSGRAD,
     OPT_ADAMAX,
     OPT_NADAM,
     dummy_ptr,
@@ -547,6 +549,13 @@ def opt_scalars(cfg: OptConfig, mut st: OptState, t: Int, lr: Float32) -> Tuple[
         st.pw2 = nadam[5]
     elif cfg.kind == OPT_ADAGRAD:
         f5 = ftz(identical_div(lr, Float32(1.0) + ftz(identical_mul(Float32(t - 1), cfg.f1))))
+    elif cfg.kind == OPT_ADAM_AMSGRAD or cfg.kind == OPT_ADAMW_AMSGRAD:
+        # lane w1065: Adam's scalars (torch's amsgrad changes the denominator's state alone)
+        var ams = torch_adam_scalars(lr, cfg.f1, cfg.f2, t)
+        st.pw1 = ams[0]
+        st.pw2 = ams[1]
+        f5 = ams[4]
+        f6 = ams[5]
     return (f5, f6, f7)
 
 

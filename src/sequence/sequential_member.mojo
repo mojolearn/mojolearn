@@ -3999,7 +3999,8 @@ def _checkpoint(slot: _SlotP, export: Bool) raises -> Checkpoint:
         addrs[4] = Int(slot[].curve.unsafe_ptr())
         if nn_opt_keeps_third(Int(c[SEQ_C_OPT]), Int(c[SEQ_C_FLAGS])):
             if len(slot[].third) != len(slot[].params):
-                raise Error("ValueError: this model's centered RMSprop state has no optimizer_w_; fit it again "
+                raise Error("ValueError: this model's optimizer state has no optimizer_w_ (centered RMSprop's momentum, "
+                    + "amsgrad's running maximum); fit it again "
                     + "before saving")
             addrs.append(Int(slot[].third.unsafe_ptr()))
     var classes = List[Int]()
@@ -5637,7 +5638,7 @@ def _wide_config(slot: _SlotP, plan: WidePlan) raises -> WideConfig:
         raise _wide_refuse(slot, "reduction='batchmean' with loss='" + _loss_name(loss) + "'")
     var opt = Int(c[SEQ_C_OPT])
     if not (opt == WIDE_OPT_SGD or opt == WIDE_OPT_ADAM or opt == WIDE_OPT_ADAMW or opt == 3 or opt == 4 or opt == 7
-            or opt == 8 or opt == 9 or opt == 12 or opt == 13):
+            or opt == 8 or opt == 9 or opt == 12 or opt == 13 or opt == 14 or opt == 15):  # (14, 15: amsgrad, w1065)
         raise _wide_refuse(slot, "this optimizer (lamb, adafactor and scikit-learn's adam and sgd; this dtype trains "
             + "sgd, adam, adamw, rmsprop, adagrad, lion, adamax, nadam, radam and adadelta)")
     var sched = Int(c[SEQ_C_SCHED])
