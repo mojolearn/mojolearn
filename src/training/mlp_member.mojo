@@ -203,7 +203,9 @@ from sequence.xseq_neural_run import (
 )
 from sequence.xseq_score_run import xseq_run_vector_finite, xseq_run_weights_check
 from core.seq_member_rows import SeqRows, seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count, seq_rows_target
-from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_route
 from training.mlp_admit import mlp_admit_fit, mlp_admit_classes
 from training.mlp_lbfgs_formats import lbfgs_format_refusal, lbfgs_takes_format
@@ -507,6 +509,11 @@ def _params_count(slot: _SlotP) -> Int:
 def _real_dtype(slot: _SlotP) -> Int:
     """The dtype of the state's real blocks and float answers: MEMBER_F64 for a WIDE state, else MEMBER_F32."""
     return MEMBER_F64 if slot[].wide else MEMBER_F32
+
+
+def _answer_dtype(slot: _SlotP, call: _CallP) -> Int:
+    """The dtype a predicting call's float dst has: `_real_dtype`, or float32 in a hand-off slot (lane w1041)."""
+    return MEMBER_F32 if call[].dst.data < 0 else _real_dtype(slot)
 
 
 def _curve_min(slot: _SlotP, route: DeviceRoute, words_at: Int, count: Int) raises -> Float64:
@@ -994,7 +1001,8 @@ def _require_fitted(slot: _SlotP, estimator: String) raises:
 
 def _forward(slot: _SlotP, call: _CallP, proba2: Bool, width: Int, dst: Int, estimator: String) raises:
     """MLP_PREDICT of x into `dst` (rows x width words of the state's width: float32, or a WIDE state's float64), after
-    checking the fitted state."""
+    checking the fitted state. A negative `dst` names a slot of the hand-off store (lane w1041): float32 words, a
+    WIDE state's rounded once on the device (sequence/mlp_fit.mojo `mlp_predict_step`)."""
     _dense(call[].x, MEMBER_F32, "X", estimator)
     var features = Int(slot[].scalars[7])
     if call[].x.cols != features:
@@ -1030,7 +1038,7 @@ def _predict(slot: _SlotP, call: _CallP) raises:
     var outputs = Int(slot[].scalars[5])
     if not slot[].classifier:
         # (a WIDE state answers float64 rows: module note; OUTPUTS said so)
-        _dense(call[].dst, _real_dtype(slot), "the prediction buffer", estimator)
+        _dense(call[].dst, _answer_dtype(slot, call), "the prediction buffer", estimator)
         if call[].dst.rows != rows or call[].dst.cols != outputs:
             raise Error("ValueError: the prediction buffer holds one row of outputs per row of X")
         _forward(slot, call, False, outputs, call[].dst.data, estimator)
@@ -1082,14 +1090,14 @@ def _proba(slot: _SlotP, call: _CallP) raises:
         # output, else one column per output.
         var n_outputs = Int(slot[].scalars[5])
         var width = 2 if n_outputs == 1 else n_outputs
-        _dense(call[].dst, _real_dtype(slot), "the probability buffer", estimator)
+        _dense(call[].dst, _answer_dtype(slot, call), "the probability buffer", estimator)
         if call[].dst.rows != seq_rows_count(call) or call[].dst.cols != width:
             raise Error("ValueError: the probability buffer holds one row of outputs per row of X")
         _forward(slot, call, n_outputs == 1, width, call[].dst.data, estimator)
         return
     var classes = Int(slot[].scalars[6])
     # (a WIDE state answers float64 probabilities: module note; OUTPUTS said so)
-    _dense(call[].dst, _real_dtype(slot), "the probability buffer", estimator)
+    _dense(call[].dst, _answer_dtype(slot, call), "the probability buffer", estimator)
     if call[].dst.rows != seq_rows_count(call) or call[].dst.cols != classes:
         raise Error("ValueError: the probability buffer holds one row of class probabilities per row of X")
     # A one-output net writes the two-column probability [1 - p, p].
@@ -1513,7 +1521,8 @@ def _mlp_member(operation: Int, address: Int) raises -> Int:
         if seq_rows_route(call[].route):
             rows_bits = MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
             if member_handoff_route(call[].route):
-                rows_bits |= MEMBER_DEVICE_X_PREDICT  # a hand-off X (lane w833; core/seq_member_rows.mojo adopts its slot)
+                # a hand-off X (lane w833; core/seq_member_rows.mojo adopts its slot) and dst (lane w1041; `_forward`)
+                rows_bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         if call[].state == 0:
             # Kind-exact from the NEW words when given (item 17).
             if call[].params and call[].param_count >= 1:
@@ -1556,12 +1565,20 @@ def mlp_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     """The member entry of MLPRegressor and MLPClassifier (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_CallP(unsafe_from_address=address), operation, "MLP")
+        var given = member_call_at(address)
+        var handed = MemberHanded(given, operation, "MLP")
+        var left = MemberHandedDst(given, operation)
         var word = 0
         try:
+            if left.given:
+                var classifier = _STORE.state(given[].state)[].classifier
+                left.refuse(_name(classifier), classifier and operation == MEMBER_OP_PREDICT,
+                            (given[].flags & MEMBER_FAMILY_QUERY) != 0)
+                left.open_slot(given)
             word = _mlp_member(operation, address)
         finally:
-            handed.close(_CallP(unsafe_from_address=address))
+            left.close(given)
+            handed.close(given)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

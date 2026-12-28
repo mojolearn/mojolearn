@@ -329,7 +329,10 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     _ = kl^
     _ = loop_ns^
     if call[].fit_output == MEMBER_OP_TRANSFORM and not call[].dst.given() and call[].result_sink != 0:
-        # MEMBER_FIT_OUTPUT_HELD: asked with no dst (the last step of a composition)
+        # MEMBER_FIT_OUTPUT_HELD: asked with no dst (the last step of a composition). No MEMBER_FIT_OUTPUT_SLOT: a slot is
+        # asked for by a composition whose NEXT step reads it, and TSNE has no transform, so a Pipeline refuses it (or a
+        # Pipeline that ends in it) before another step, and a FeatureUnion as an entry (ensemble/meta_admit_pipeline.mojo,
+        # ensemble/meta_admit_union.mojo: scikit-learn's "should implement fit and transform")
         dense_f32_result(call[].result_sink, n, k, Int(embedding.unsafe_ptr()))
         call[].out_cols = k
     elif call[].fit_output == MEMBER_OP_TRANSFORM:

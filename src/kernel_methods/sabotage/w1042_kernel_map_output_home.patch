@@ -1,0 +1,11 @@
+diff --git a/kernel_methods/kernel_approx_member.mojo b/kernel_methods/kernel_approx_member.mojo
+--- a/kernel_methods/kernel_approx_member.mojo
++++ b/kernel_methods/kernel_approx_member.mojo
+@@ -568,6 +568,6 @@
+             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+             # THE DEVICE HAND-OFF (lane w29-device-io): the same fit and transform read a hand-off X (below); lane w1042:
+             # and the same transforms leave their output in a hand-off dst (kernel_methods/estimator.mojo `fold_x_emit`)
+-            bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
++            bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM  # SABOTAGE w1042-kernel-map-output-home
+         # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
+         # (lock word), the arena cache (lock), the device pools and download stages (core/device_pool.mojo,
