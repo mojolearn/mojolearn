@@ -61,7 +61,7 @@ from image.ndi_output import ndi_land
 from image.ndi_admit import ndi_axes, ndi_kept  # lane w753a: ndimage's calls past the region kernels
 from image.ndi_binary import ndi_cross, ndi_structure
 from image.ndi_label import ndi_fill_words, ndi_label_words
-from medimg.body import MI_MAX_RANK
+from medimg.body import MI_MAX_RANK, OM_ONE, OM_PRED, OM_RAW, OM_TRUE
 from medimg.region_body import MI_MAX_OFFSETS
 from medimg.plan import (
     MI_OP_OVERLAP, MI_OP_SURFACE, OC_WORDS, MI_KIND_HAUSDORFF, MI_KIND_AVERAGE, MI_OP_LABEL, MI_OP_LABEL_MAX,
@@ -319,11 +319,12 @@ def _fields(op: Int) -> FnResult:
 # ---------------------------------------------------------------------------------------------------- overlap metrics
 
 
-def _classed_pair(a: FnIntPtr, q: FnIntPtr, where: String, classes: Int, mut yp: FnArray, mut yt: FnArray) raises -> Int:
-    """`_pair` with MONAI's num_classes: each side a label map (one channel, of class numbers) or `classes` one-hot
-    channels, of one batch and one volume. Answers which are maps (medimg/plan.mojo OW_MAPS)."""
-    if classes < 1 or classes > _MOST_CLASSES:
-        raise Error("ValueError: " + where + ": num_classes must be in [1, " + String(_MOST_CLASSES) + "], got " + String(classes))
+def _dice_pair(a: FnIntPtr, q: FnIntPtr, where: String, include_background: Bool, mut yp: FnArray, mut yt: FnArray,
+               mut c: Int, mut c0: Int) raises -> List[Int]:
+    """compute_dice's two sides as MONAI reads them (monai/metrics/meandice.py DiceHelper): one batch and one volume; the classes
+    are num_classes, or y_pred's channels (None); each side with one channel is a label map, whose words are class numbers, and
+    any other a one-hot one, read at the classes' channels; of one class, the number 1 is counted, background or not.
+    [c0, c): the classes counted. Answers the request's three words more (medimg/plan.mojo OW_MAPS)."""
     yp = fn_array(a, q, _A_0, _Q_0, _Q_DTYPE)
     _admit_volumes(yp, "y_pred", where)
     yt = fn_array(a, q, _A_1, _Q_1, _Q_DTYPE + 1)
@@ -334,34 +335,42 @@ def _classed_pair(a: FnIntPtr, q: FnIntPtr, where: String, classes: Int, mut yp:
             if k != 1 and yp.dims[k] != yt.dims[k]:
                 same = False
     if not same:
-        raise Error("ValueError: " + where + ": y_pred and y should have same shapes but for their channels, got "
-                    + fn_shape_text(yp.dims) + " and " + fn_shape_text(yt.dims) + ".")
-    if (yp.dims[1] != 1 and yp.dims[1] != classes) or (yt.dims[1] != 1 and yt.dims[1] != classes):
-        raise Error("ValueError: " + where + ": with num_classes=" + String(classes) + " y_pred and y have one channel of class "
-                    + "numbers or " + String(classes) + " one-hot channels, got " + fn_shape_text(yp.dims) + " and "
-                    + fn_shape_text(yt.dims) + ".")
-    return (1 if yp.dims[1] == 1 else 0) | (2 if yt.dims[1] == 1 else 0)
+        raise Error("ValueError: " + where + ": y_pred and y should have same shapes, got " + fn_shape_text(yp.dims)
+                    + " and " + fn_shape_text(yt.dims) + ".")
+    var pred_c = yp.dims[1]
+    var true_c = yt.dims[1]
+    var classes = pred_c
+    if q[unsafe_offset=_Q_CLASSES] != Int.MIN:
+        classes = q[unsafe_offset=_Q_CLASSES]
+        if classes < 1 or classes > _MOST_CLASSES:
+            raise Error("ValueError: " + where + ": num_classes must be in [1, " + String(_MOST_CLASSES) + "], got "
+                        + String(classes))
+    c = max(classes, 2)
+    c0 = 1 if classes == 1 or not include_background else 0
+    if (pred_c != 1 and pred_c < c) or (true_c != 1 and true_c < c):
+        raise Error("ValueError: " + where + ": class " + String(c - 1) + " needs a side of one channel, a label map, or of at least "
+                    + String(c) + " one-hot channels, got " + fn_shape_text(yp.dims) + " and " + fn_shape_text(yt.dims) + ".")
+    var maps = OM_RAW | (OM_PRED if pred_c == 1 else 0) | (OM_TRUE if true_c == 1 else 0)
+    if classes == 1 and pred_c == 1 and true_c == 1:
+        maps |= OM_ONE
+    return [maps, pred_c, true_c]
 
 
-def _overlap(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, where: String, include_background: Bool, finish: Int,
-             classes: Int = 0) raises:
+def _overlap(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, where: String, include_background: Bool, finish: Int) raises:
     """`_mi_overlap`: the counts, and each volume's finish of them (medimg/finish.mojo MI_FIN_*) written by the same
-    operation into output 0: (B, C') float32, or (B, C', 4) for the counts themselves. `classes`: num_classes, 0 None."""
+    operation into output 0: (B, C') float32, or (B, C', 4) for the counts themselves."""
     var yp = FnArray(0, 0, List[Int]())
     var yt = FnArray(0, 0, List[Int]())
-    var maps = 0
-    if classes == 0:
+    var more = List[Int]()  # compute_dice's words (`_dice_pair`)
+    var c = 0
+    var c0 = 0
+    if finish == MI_FIN_DICE or finish == MI_FIN_DICE_ALL:
+        more = _dice_pair(a, q, where, include_background, yp, yt, c, c0)
+    else:
         _pair(a, q, where, yp, yt)
-    else:
-        maps = _classed_pair(a, q, where, classes, yp, yt)
-    var b = yp.dims[0]
-    var c = yp.dims[1] if classes == 0 else classes
-    var c0: Int
-    if classes == 1:  # MONAI's one class of a binary map is the number 1, background or not
-        c = 2
-        c0 = 1
-    else:
+        c = yp.dims[1]
         c0 = _first_channel(include_background, c, where)
+    var b = yp.dims[0]
     var cs = c - c0
     var counts = List[Int64](length=max(OC_WORDS * b * cs, 1), fill=Int64(0))
     var ints = List[Int]()
@@ -370,8 +379,7 @@ def _overlap(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, where: String, i
     ints.append(c0)
     ints.append(_spatial(yp.dims))
     ints.append(finish)
-    if maps != 0:
-        ints.append(maps)
+    ints.extend(more^)
     var shape: List[Int] = [b, cs]
     if finish == MI_FIN_COUNTS:
         shape.append(OC_WORDS)
@@ -397,12 +405,7 @@ def _overlap_metric(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, op: Int) 
         code = MI_FIN_DICE if ignore_empty else MI_FIN_DICE_ALL
     elif op == _OP_IOU:
         code = MI_FIN_IOU if ignore_empty else MI_FIN_IOU_ALL
-    var classes = 0
-    if op == _OP_DICE and q[unsafe_offset=_Q_CLASSES] != Int.MIN:
-        classes = q[unsafe_offset=_Q_CLASSES]
-        if classes == 0:
-            classes = -1  # (a given 0, refused in words; 0 below is None)
-    _overlap(fields, a, q, where, include_background, code, classes)
+    _overlap(fields, a, q, where, include_background, code)
 
 
 def _confusion(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr) raises:

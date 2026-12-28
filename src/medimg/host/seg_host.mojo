@@ -20,15 +20,15 @@ from core.host_predict_threads import host_predict_task_count_work
 from image.ndi_distance import ndi_envelope_line
 from medimg.body import (
     MiF32Ptr, MiI32Ptr, MiU8Ptr, MiU32Ptr, MiI64Ptr, MI_TPB, MI_CHUNK, MI_KEY_NONE, mi_bits, mi_word,
-    mi_distance, mi_binary, mi_volume, mi_chunks, mi_label_lane, mi_overlap_lane, mi_edge, mi_line_base,
-    mi_surface_lane, mi_tree_add, mi_fold_f32,
+    mi_distance, mi_binary, mi_volume, mi_chunks, mi_label_lane, mi_overlap_lane, mi_raw_lane, mi_edge, mi_line_base,
+    mi_surface_lane, mi_tree_add, mi_fold_f32, OM_ONE, OM_PRED, OM_RAW, OM_TRUE,
 )
 from medimg.plan import (
     OW_B, OW_C, OW_C0, OW_N, OC_WORDS, SW_B, SW_C, SW_C0, SW_RANK, SW_DIMS, SW_KIND, SW_DIRECTED, SW_SYMMETRIC,
-    SF_PERCENTILE, MI_KIND_HAUSDORFF, MiSquares, mi_check_dims, KW_ROWS, KW_CODE, OW_FINISH, OW_MAPS,
+    SF_PERCENTILE, MI_KIND_HAUSDORFF, MiSquares, mi_check_dims, KW_ROWS, KW_CODE, OW_FINISH, OW_MAPS, OW_PRED_C, OW_TRUE_C,
 )
 from medimg.finish import (
-    mi_percentile_rank, mi_lerp, mi_rates_row, mi_overlap_finish_row, mi_surface_finish, MI_FIN_NONE,
+    mi_dice_raw, mi_percentile_rank, mi_lerp, mi_rates_row, mi_overlap_finish_row, mi_surface_finish, MI_FIN_DICE, MI_FIN_NONE,
 )
 
 #: Whether this binary was built with `-D MOJOLEARN_HOST_SABOTAGE=1` (the host binding's read-back probe; the
@@ -70,17 +70,86 @@ def _tasks(n: Int, cost: Int) -> Int:
 
 def medimg_overlap_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     """Operation 1 on the host column."""
-    if len(p) > OW_MAPS and p[OW_MAPS] != 0:
-        _overlap_host[True](a, p, p[OW_MAPS])
-    else:
-        _overlap_host[False](a, p, 0)
-
-
-def _overlap_host[LABELS: Bool](a: List[Int], p: List[Int], maps: Int) raises:
-    """Per (volume, chunk) unit the lanes' counts (integers: exact in any order), then per volume the chunk counts in chunk
-    order. LABELS: a side is a label map (`maps`, OW_MAPS)."""
     var c = p[OW_C]
     var c0 = p[OW_C0]
+    if len(p) <= OW_MAPS:
+        _ = _overlap_host[False](a, p, c, c0, 0, c, c)
+        return
+    var maps = p[OW_MAPS]
+    var pred_c = p[OW_PRED_C]
+    var true_c = p[OW_TRUE_C]
+    var binary: Bool
+    if maps & OM_ONE != 0:
+        binary = _overlap_host[False](a, p, 1, 0, maps, 1, 1)
+    elif maps & (OM_PRED | OM_TRUE) != 0 or pred_c != c or true_c != c:
+        binary = _overlap_host[True](a, p, c, c0, maps, pred_c, true_c)
+    else:
+        binary = _overlap_host[False](a, p, c, c0, maps, c, c)
+    if not binary:
+        _raw_dice_host(a, p, maps, pred_c, true_c)
+
+
+def _raw_dice_host(a: List[Int], p: List[Int], maps: Int, pred_c: Int, true_c: Int):
+    """compute_dice by MONAI's reading of any word (medimg/body.mojo `mi_raw_lane`), run where a one-hot word was neither 0 nor 1:
+    the device blocks' lanes, their tree, the chunk folds and the finish."""
+    var c0 = p[OW_C0]
+    var n = p[OW_N]
+    var cs = p[OW_C] - c0
+    var groups = p[OW_B] * cs
+    var kk = mi_chunks(n)
+    var yp = a[0]
+    var yt = a[1]
+    var dst = a[3]
+    var ignore_empty = p[OW_FINISH] == MI_FIN_DICE
+    var sums = List[Float32](length=2 * groups * kk, fill=Float32(0))
+    var held = List[Int32](length=groups * kk, fill=Int32(0))
+    var units = groups * kk
+    var sp = Int(sums.unsafe_ptr())
+    var hp = Int(held.unsafe_ptr())
+    var tasks = _tasks(units, MI_CHUNK)
+    var chunk = ceildiv(max(units, 1), tasks)
+
+    def task(u0: Int) {imm yp, imm yt, imm sp, imm hp, imm units, imm chunk, imm kk, imm n, imm cs, imm c0, imm maps, imm pred_c,
+                       imm true_c}:
+        var lane_truth = List[Float32](length=MI_TPB, fill=Float32(0))
+        var lane_both = List[Float32](length=MI_TPB, fill=Float32(0))
+        for u in range(u0 * chunk, min(units, (u0 + 1) * chunk)):  # native data loop (one task's chunks)
+            var g = u // kk
+            var k = u % kk
+            var start = k * MI_CHUNK
+            var stop = min(n, start + MI_CHUNK)
+            var count = Int32(0)
+            for t in range(MI_TPB):  # small-loop(the MI_TPB lanes of one chunk)
+                var truth = Float32(0)
+                var both = Float32(0)
+                mi_raw_lane(_f(yp), _f(yt), maps, pred_c, true_c, g // cs, c0 + g % cs, n, start, stop, t, truth, both, count)
+                lane_truth[t] = truth
+                lane_both[t] = both
+            var w = MI_TPB // 2
+            while w >= 1:  # small-loop(the lane tree's eight levels)
+                for t in range(w):  # small-loop(one tree level)
+                    lane_truth[t] = mi_tree_add(lane_truth[t], lane_truth[t + w])
+                    lane_both[t] = mi_tree_add(lane_both[t], lane_both[t + w])
+                w = w // 2
+            _f(sp)[unsafe_offset=2 * g * kk + k] = lane_truth[0]
+            _f(sp)[unsafe_offset=(2 * g + 1) * kk + k] = lane_both[0]
+            _i(hp)[unsafe_offset=u] = count
+
+    host_parallelize(task, tasks)
+    for g in range(groups):  # small-loop(per-volume fold of the chunk words)
+        var count = Int64(0)
+        for k in range(kk):  # small-loop(the chunks of one volume)
+            count += Int64(held[g * kk + k])
+        _f(dst)[unsafe_offset=g] = mi_dice_raw(mi_fold_f32(_f(sp), 2 * g * kk, kk), mi_fold_f32(_f(sp), (2 * g + 1) * kk, kk),
+                                               count, ignore_empty)
+    _ = len(sums)  # read through its address above
+    _ = len(held)
+
+
+def _overlap_host[LABELS: Bool](a: List[Int], p: List[Int], c: Int, c0: Int, maps: Int, pred_c: Int, true_c: Int) raises -> Bool:
+    """Per (volume, chunk) unit the lanes' counts (integers: exact in any order), then per volume the chunk counts in chunk
+    order. LABELS: a side is a label map (`maps`, OW_MAPS), or the two have other channel counts. False, with nothing
+    finished, where a one-hot word is neither 0 nor 1 and `maps` allows it (OM_RAW)."""
     var n = p[OW_N]
     var cs = c - c0
     var groups = p[OW_B] * cs
@@ -93,7 +162,8 @@ def _overlap_host[LABELS: Bool](a: List[Int], p: List[Int], maps: Int) raises:
     var tasks = _tasks(units, MI_CHUNK)
     var chunk = ceildiv(max(units, 1), tasks)
 
-    def task(u0: Int) {imm pp, imm yp, imm yt, imm units, imm chunk, imm kk, imm n, imm cs, imm c, imm c0, imm maps}:
+    def task(u0: Int) {imm pp, imm yp, imm yt, imm units, imm chunk, imm kk, imm n, imm cs, imm c, imm c0, imm maps, imm pred_c,
+                       imm true_c}:
         var dst = _i(pp)
         for u in range(u0 * chunk, min(units, (u0 + 1) * chunk)):  # native data loop (one task's chunks)
             var g = u // kk
@@ -111,8 +181,8 @@ def _overlap_host[LABELS: Bool](a: List[Int], p: List[Int], maps: Int) raises:
                 var lfn = Int32(0)
                 var lbad = Int32(0)
                 comptime if LABELS:
-                    mi_label_lane(_f(yp), _f(yt), maps, base // n, g // cs, Float32(c0 + g % cs), n, start, stop, t, ltp, lfp,
-                                  lfn, lbad)
+                    mi_label_lane(_f(yp), _f(yt), maps, pred_c, true_c, g // cs, c0 + g % cs, n, start, stop, t, ltp, lfp, lfn,
+                                  lbad)
                 else:
                     mi_overlap_lane(_f(yp), _f(yt), base, start, stop, t, ltp, lfp, lfn, lbad)
                 tp += ltp
@@ -138,6 +208,8 @@ def _overlap_host[LABELS: Bool](a: List[Int], p: List[Int], maps: Int) raises:
             fneg += Int64(part[at + 2])
             bad += Int64(part[at + 3])
         if bad != 0:
+            if maps & OM_RAW != 0:
+                return False
             raise Error("ValueError: medimg: y_pred and y must be binarized (every value 0 or 1)")
         y_out[unsafe_offset=OC_WORDS * g] = tp
         y_out[unsafe_offset=OC_WORDS * g + 1] = fp
@@ -148,6 +220,7 @@ def _overlap_host[LABELS: Bool](a: List[Int], p: List[Int], maps: Int) raises:
     if code != MI_FIN_NONE:
         for g in range(groups):  # small-loop(per-volume finish of the counts)
             mi_overlap_finish_row(g, code, y_out, _f(a[3]))
+    return True
 
 
 # ---------------------------------------------------------------------------------------------------- surface

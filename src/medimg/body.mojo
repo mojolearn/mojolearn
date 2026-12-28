@@ -137,15 +137,32 @@ def mi_overlap_lane(yp: MiF32Ptr, yt: MiF32Ptr, base: Int, start: Int, stop: Int
         j += MI_TPB
 
 
+#: compute_dice's word OW_MAPS (medimg/plan.mojo): y_pred, and y, is a label map, one channel of class numbers
+comptime OM_PRED = 1
+comptime OM_TRUE = 2
+#: both sides are maps and class 1 alone is counted: where every word is 0 or 1 the one channel read as one-hot counts the same
+comptime OM_ONE = 4
+#: a one-hot word that is neither 0 nor 1 is no refusal: the volumes are folded again by MONAI's reading (`mi_raw_lane`)
+comptime OM_RAW = 8
+
+
 @always_inline
-def mi_label_lane(yp: MiF32Ptr, yt: MiF32Ptr, maps: Int, volume: Int, item: Int, label: Float32, n: Int, start: Int, stop: Int,
-                  t: Int, mut tp: Int32, mut fp: Int32, mut fneg: Int32, mut bad: Int32):
-    """`mi_overlap_lane` where a side is a label map (`maps`, OW_MAPS): the class `label` of batch item `item` is in it
-    where its word is `label` (a word that names no class is in none), in a one-hot side where the slab `volume` holds 1."""
-    var pred_map = maps & 1 != 0
-    var true_map = maps & 2 != 0
-    var pred_base = (item if pred_map else volume) * n
-    var true_base = (item if true_map else volume) * n
+def mi_side_base(is_map: Bool, item: Int, label: Int, channels: Int, n: Int) -> Int:
+    """Where the words of batch item `item` for class `label` start in a side of `channels` channels (a map has one)."""
+    return (item if is_map else item * channels + label) * n
+
+
+@always_inline
+def mi_label_lane(yp: MiF32Ptr, yt: MiF32Ptr, maps: Int, pred_c: Int, true_c: Int, item: Int, which: Int, n: Int, start: Int,
+                  stop: Int, t: Int, mut tp: Int32, mut fp: Int32, mut fneg: Int32, mut bad: Int32):
+    """`mi_overlap_lane` where a side is a label map (`maps`, OW_MAPS) or the two differ in their channels (`pred_c`,
+    `true_c`): the class `which` of batch item `item` is in a map where its word is that number (a word that names no class is in
+    none), in a one-hot side where its channel holds 1."""
+    var pred_map = maps & OM_PRED != 0
+    var true_map = maps & OM_TRUE != 0
+    var label = Float32(which)
+    var pred_base = mi_side_base(pred_map, item, which, pred_c, n)
+    var true_base = mi_side_base(true_map, item, which, true_c, n)
     var j = start + t
     while j < stop:  # small-loop(MI_LANE_STEPS elements of one lane)
         var pv = yp[unsafe_offset=pred_base + j]
@@ -160,6 +177,30 @@ def mi_label_lane(yp: MiF32Ptr, yt: MiF32Ptr, maps: Int, volume: Int, item: Int,
             fp += 1
         elif y == 1:
             fneg += 1
+        j += MI_TPB
+
+
+@always_inline
+def mi_raw_lane(yp: MiF32Ptr, yt: MiF32Ptr, maps: Int, pred_c: Int, true_c: Int, item: Int, which: Int, n: Int, start: Int,
+                stop: Int, t: Int, mut truth: Float32, mut both: Float32, mut count: Int32):
+    """Lane t of MONAI's Dice for any words (DiceHelper.compute_channel, run where a one-hot word is neither 0 nor 1): the
+    prediction holds a voxel where a one-hot word is not 0 (a NaN is not) or a map's is the class, and the truth's word is a
+    one-hot side's own value, or 1 or 0 of a map: the truth's sum, its sum under the prediction, the prediction's count."""
+    var pred_map = maps & OM_PRED != 0
+    var true_map = maps & OM_TRUE != 0
+    var label = Float32(which)
+    var pred_base = mi_side_base(pred_map, item, which, pred_c, n)
+    var true_base = mi_side_base(true_map, item, which, true_c, n)
+    var j = start + t
+    while j < stop:  # small-loop(MI_LANE_STEPS elements of one lane)
+        var pv = yp[unsafe_offset=pred_base + j]
+        var y = yt[unsafe_offset=true_base + j]
+        if true_map:
+            y = Float32(1) if y == label else Float32(0)
+        truth = mi_tree_add(truth, y)
+        if (pv == label) if pred_map else (pv != Float32(0)):
+            both = mi_tree_add(both, y)
+            count += 1
         j += MI_TPB
 
 
