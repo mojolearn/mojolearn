@@ -2401,13 +2401,15 @@ def test_the_repository_internal_estimator_is_counted_by_no_public_set():
     estimators, digest = gen.load()
     public = gen.public_estimators(estimators)
     internal = gen.internal_estimators(estimators)
-    assert [e["name"] for e in internal] == ["_IterableCV"]
+    core_made = ["_IterableCV", "_RawMinCovDet"]  # (the second: covariance.fast_mcd's own fit)
+    assert [e["name"] for e in internal] == core_made
     assert len(public) + len(internal) == len(estimators)
     names = [e["name"] for e in gen.manifest_estimators(estimators)["estimators"]]
-    assert "_IterableCV" not in names and len(names) == len(public)
-    assert [e["name"] for e in gen.manifest_estimators(estimators, internal=True)["estimators"]] == ["_IterableCV"]
+    assert not set(core_made) & set(names) and len(names) == len(public)
+    assert [e["name"] for e in gen.manifest_estimators(estimators, internal=True)["estimators"]] == core_made
     header = gen.c_text(estimators, digest)
-    assert "#define MOJOLEARN_ESTIMATOR_COUNT %d\n" % len(public) in header and "_IterableCV" not in header
+    assert "#define MOJOLEARN_ESTIMATOR_COUNT %d\n" % len(public) in header
+    assert not any(name in header for name in core_made)
     table = gen.mojo_text(estimators, digest)
     assert "comptime SCHEMA_ESTIMATOR_COUNT = %d\n" % len(estimators) in table
     assert "comptime SCHEMA_PUBLIC_ESTIMATOR_COUNT = %d\n" % len(public) in table
@@ -2415,4 +2417,4 @@ def test_the_repository_internal_estimator_is_counted_by_no_public_set():
     digits = "".join("%04d" % i for i in at)
     assert digits in "".join(re.findall(r'"([0-9]*)"', table.split("comptime _PUBLIC_INDEX", 1)[1].split("\n\n", 1)[0]))
     doc = json.loads(gen.internal_text(estimators, digest))
-    assert doc["schema_hash"] == digest and [e["name"] for e in doc["estimators"]] == ["_IterableCV"]
+    assert doc["schema_hash"] == digest and [e["name"] for e in doc["estimators"]] == core_made

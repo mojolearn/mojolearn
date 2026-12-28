@@ -1,8 +1,8 @@
 diff --git a/signal/csp.mojo b/signal/csp.mojo
 --- a/signal/csp.mojo
 +++ b/signal/csp.mojo
-@@ -1565,3 +1565,3 @@
-             col.at_least(samples, w.dist, Float32(base), w.dist)
--        col.col_rscale(1, c, samples, w.wide, w.dist, w.turned)
-+        col.combine(c * samples, w.wide, Float32(1), -1, Float32(0), w.turned)  # SABOTAGE w992-xdawn-weights-one: every sample weighs one
-         col.copy2d(per, c, t, w.turned, t, samples, 1, w.back)
+@@ -1692,3 +1692,3 @@
+             col.at_least(total, w.dist, Float32(base), w.dist)
+-        col.col_rscale(units, c, samples, rows, w.dist, w.turned)
++        col.combine(total * c, rows, Float32(1), -1, Float32(0), w.turned)  # SABOTAGE w992-xdawn-weights-one: every sample weighs one
+         var weighed = w.turned

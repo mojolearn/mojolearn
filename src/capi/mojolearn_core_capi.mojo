@@ -441,6 +441,8 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.member_late_entry import member_late_publish
 from core.function_rows_verify_commands import VERIFY_COMMANDS_LATE_KEY
 from core.verify_commands_entry import verify_commands_fn_entry_v1
+from core.nested_covariance import NESTED_COVARIANCE_LATE_KEY  # lane w1037
+from core.nested_covariance_entry import nested_covariance_v1
 # lane w110-verify-c-interface: the verify's lanes call this library's exported entries through the table published by
 # `verify_publish_c_entries` (core/verify_c.mojo), and its words restated there are asserted here
 from core.verify_c import (
@@ -10094,6 +10096,10 @@ def verify_publish_c_entries() raises:
     comptime assert VERIFY_C_LAYOUT_DLPACK == DLPACK_LAYOUT_DLPACK, "VERIFY_C_LAYOUT_DLPACK is MOJOLEARN_LAYOUT_DLPACK"
     if verify_c_published():
         return
+    # lane w1037: the entry a FUNCTION fits a covariance estimator through (signal.covariances(estimator='mcd');
+    # core/nested_covariance.mojo): a member that holds one publishes it at its construction, a function has none. Before
+    # the table below, so whoever finds the table finds this too
+    member_late_publish(NESTED_COVARIANCE_LATE_KEY, nested_covariance_v1)
     # each entry as a value of its C type (lane w110f: the type checks the entry's word count against the wrapper's),
     # its address read from the value; the order is core/verify_c.mojo VERIFY_C_*
     var new_named: VerifyC10 = mojolearn_estimator_new_named

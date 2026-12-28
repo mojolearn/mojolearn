@@ -37,13 +37,13 @@ from x_decomp.eigh_ops import eigh_op_dense, eigh_op_dense_words
 from x_prep.common import FP
 from x_prep.prims import mul, sub
 from signal.csp import (
-    CspColumn, CspRequest, CspFitted, CspTransform, CspCodes, csp_fit_on, csp_transform_on, csp_covariances_on,
+    CspColumn, CspRequest, CspFitted, CspTold, CspTransform, CspCodes, csp_fit_on, csp_transform_on, csp_covariances_on,
     csp_row_mean, csp_pooled_mean, csp_corr_entry,
     csp_gram_cell, csp_fourth_cell, csp_shrink_info, csp_cv_best, csp_pham_pair, csp_pham_col, csp_pham_row,
     csp_pham_v, csp_pham_decr, csp_mutual_info, csp_power_cell, csp_project_cell, csp_col_mean_std, csp_feature,
     csp_range_cell, csp_fold_cell, csp_matmul_cell, csp_combine_cell, csp_copy_cell, csp_scale_cell,
     csp_shrink_apply_cell, csp_cv_train_cell, csp_trace_norm_matrix, csp_col_dot_cell, csp_gather_cell,
-    csp_col_rscale_cell, csp_least_cell,
+    csp_col_rscale_cell, csp_least_cell, csp_damp_cell, csp_factor_unit, csp_mahalanobis_cell,
     csp_gram64_cell, csp_fold64_cell, csp_piv_tol, csp_piv_pick, csp_piv_update, csp_basis_cell,
     csp_basis_project_cell, csp_class_mean_cell,
     CSP_PHAM_EPS, CSP_PHAM_SWEEPS,
@@ -178,6 +178,26 @@ def csp_shrink_apply_kernel(f: FP, cells: Int32, d: Int32, m: Int32, rk: Int32, 
     var w = _tid()
     if w < Int(cells):
         csp_shrink_apply_cell(f, w, Int(d), Int(m), Int(rk), Int(info))
+
+
+def csp_factor_kernel(f: FP, units: Int32, c: Int32, a: Int32, l: Int32, failed: Int32):
+    var u = _tid()
+    if u < Int(units):
+        var at = u * Int(c) * Int(c)
+        var held = csp_factor_unit(f, Int(a) + at, Int(l) + at, Int(c))
+        f[unsafe_offset=Int(failed) + u] = Float32(0) if held else Float32(1)
+
+
+def csp_mahalanobis_kernel(f: FP, cells: Int32, c: Int32, samples: Int32, l: Int32, x: Int32, y: Int32, dst: Int32):
+    var w = _tid()
+    if w < Int(cells):
+        f[unsafe_offset=Int(dst) + w] = csp_mahalanobis_cell(f, w, Int(c), Int(samples), Int(l), Int(x), Int(y))
+
+
+def csp_damp_kernel(f: FP, cells: Int32, d: Int32, m: Int32, keep: Int32, whole: Float32):
+    var w = _tid()
+    if w < Int(cells):
+        f[unsafe_offset=Int(m) + w] = csp_damp_cell(f, w, Int(d), Int(m), Int(keep), whole)
 
 
 def csp_gram64_kernel(x: FP, g: DW, cells: Int32, c: Int32, t: Int32):
@@ -435,6 +455,14 @@ struct CspDevice(CspColumn):
             self.ctx.synchronize()
             _ = part^
         return out^
+
+    def keep_x(mut self, words: Int, dst: Int) raises:
+        if words > 0:
+            var part = self.df.create_sub_buffer[DType.float32](dst, words)
+            var x = self.dx.create_sub_buffer[DType.float32](0, words)
+            self.ctx.enqueue_copy(dst_buf=part, src_buf=x)
+            _ = part^  # (views: the column keeps both buffers for the run)
+            _ = x^
 
     def rows_view(mut self, at: Int, rows: Int, cols: Int) raises -> MemberMatrix:
         self.ctx.synchronize()  # the member copies the words on a stream of its own
@@ -695,6 +723,20 @@ struct CspDevice(CspColumn):
         _ = lb^
         _ = bb^
 
+    def mahalanobis(mut self, units: Int, c: Int, samples: Int, a: Int, l: Int, x: Int, y: Int, dst: Int, failed: Int
+                    ) raises:
+        self.ctx.enqueue_function[csp_factor_kernel](self._f(), Int32(units), Int32(c), Int32(a), Int32(l),
+                                                     Int32(failed), grid_dim=_grid(units), block_dim=_TPB)
+        var cells = units * samples
+        self.ctx.enqueue_function[csp_mahalanobis_kernel](self._f(), Int32(cells), Int32(c), Int32(samples), Int32(l),
+                                                          Int32(x), Int32(y), Int32(dst), grid_dim=_grid(cells),
+                                                          block_dim=_TPB)
+
+    def damp(mut self, count: Int, d: Int, m: Int, keep: Int, whole: Float32) raises:
+        var cells = count * d * d
+        self.ctx.enqueue_function[csp_damp_kernel](self._f(), Int32(cells), Int32(d), Int32(m), Int32(keep), whole,
+                                                   grid_dim=_grid(cells), block_dim=_TPB)
+
     def power(mut self, n: Int, c: Int, t: Int, k: Int, filt: Int, dst: Int) raises:
         var cells = n * k
         self.ctx.enqueue_function[csp_power_kernel](self._xp(), self._f(), Int32(cells), Int32(c), Int32(t), Int32(k),
@@ -792,11 +834,11 @@ def csp_corr_kernel(f: FP, stage: FP, cells: Int32, d: Int32, m: Int32):
 
 
 def csp_covariances_device(ctx: DeviceContext, x: Int, n: Int, c: Int, t: Int, estimator: Int, dst: Int,
-                           there: Int = 0) raises:
+                           there: Int = 0) raises -> CspTold:
     """pyriemann's covariances on the device (signal/csp.mojo `csp_covariances_on`); `there` (lane w910): bit 0, x lies on
     the device; bit 1, dst is the answer's own device memory."""
     var col = CspDevice(ctx, x, n * c * t, 0, 0, there)
-    csp_covariances_on(col, n, c, t, estimator, dst)
+    return csp_covariances_on(col, n, c, t, estimator, dst)
 
 
 def csp_inverse_kernel(x: FP, p: FP, dst: FP, words: Int64, k: Int32, c: Int32):

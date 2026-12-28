@@ -1,0 +1,9 @@
+diff --git a/x_decomp/mcd_run.mojo b/x_decomp/mcd_run.mojo
+--- a/x_decomp/mcd_run.mojo
++++ b/x_decomp/mcd_run.mojo
+@@ -376,3 +376,4 @@
+         loc = kit.zeros(1, p)
+-        cov = mcd_masked_cov(kit, x, support, True)[1]
++        var every = kit.const(1.0, n, 1)  # SABOTAGE w1037-mcd-centered-support-unread: every row counts
++        cov = mcd_masked_cov(kit, x, every, True)[1]
+         var inverse = mcd_pinvh(kit, cov)

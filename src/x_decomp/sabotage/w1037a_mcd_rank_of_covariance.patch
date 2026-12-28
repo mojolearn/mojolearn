@@ -1,0 +1,8 @@
+diff --git a/x_decomp/mcd_run.mojo b/x_decomp/mcd_run.mojo
+--- a/x_decomp/mcd_run.mojo
++++ b/x_decomp/mcd_run.mojo
+@@ -256,3 +256,3 @@
+     var shift = kit.ew(DK_MUL, outer, share)
+-    var total = kit.ew(DK_ADD, scaled, shift)
++    var total = scaled  # SABOTAGE w1037a-mcd-rank-of-covariance: the rank about the means, not of X'X
+     var values = kit.eigh(total)[0]
