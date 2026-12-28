@@ -58,7 +58,7 @@ from core.member_store import MemberStore
 from xtrees.tree_import import (
     IMP_FORMAT_AUTO, IMP_FORMAT_CATBOOST, IMP_FORMAT_LIGHTGBM, IMP_FORMAT_XGBOOST, IMP_META_WORDS, IMP_META_FEATURES, IMP_META_GROUPS, IMP_META_TREES,
     IMP_META_PER_ITER, IMP_META_OBJECTIVE, IMP_META_FORMAT, IMP_OBJ_ARGMAX, IMP_META_CLASSES,
-    IMP_META_CATEGORICAL, IMP_CATBOOST_CATEGORICAL_SHAP, IMP_META_LEAF_STEP, IMP_META_GBLINEAR, IMP_META_ROUNDS,
+    IMP_META_LEAF_STEP, IMP_META_GBLINEAR, IMP_META_ROUNDS,
     IMP_OBJ_UNKNOWN,
 )
 from xtrees.tree_import_kinds import (
@@ -321,11 +321,6 @@ def _ask(slot: _Slot, call: _Call, d: Int) raises -> _Ask:
         raise Error("ValueError: " + _NAME + ".predict missing applies to XGBoost models only (a LightGBM model"
                     + " stores its own missing-value rule)")
     if out.contribs or out.interactions or out.lgb:
-        if catboost and Int(slot[].meta[IMP_META_CATEGORICAL]) != 0 and out.interactions:
-            # lane cxc-catboost (was, lane cxb-catboost: every contribution of a model with one-hot / CTR splits
-            # refused): the contributions are served through the combination classes; only the interaction values
-            # are refused (xtrees/tree_import.mojo IMP_CATBOOST_CATEGORICAL_SHAP), here before any sizing
-            raise Error(IMP_CATBOOST_CATEGORICAL_SHAP)
         if (Int(out.contribs) + Int(out.interactions) + Int(out.lgb) + Int(margin) + Int(leaf)) > 1:
             raise Error("ValueError: One type of prediction at a time.")
         if linear:

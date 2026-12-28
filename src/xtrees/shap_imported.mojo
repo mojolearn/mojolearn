@@ -219,18 +219,18 @@ def shap_imp_tree_unit[W: Int, CB: Int](
 
 @always_inline
 def shap_imp_inter_tree_unit[W: Int, CB: Int](
-    u: Int, rows: Int, d: Int, slots: Int, off: I32P, feat: I32P, thr: F32P, left: I32P, right: I32P,
-    flags: I32P, cat_off: I32P, cat_len: I32P, cats: U32P, value: F32P, parent: I32P, cover: F32P, tscale: F32P,
-    slot: I32P, x: F32P, vbuf: F32P, ibuf: F32P, meta: I32P,
+    u: Int, rows: Int, d: Int, xd: Int, slots: Int, off: I32P, feat: I32P, sfeat: I32P, thr: F32P, left: I32P,
+    right: I32P, flags: I32P, cat_off: I32P, cat_len: I32P, cats: U32P, value: F32P, parent: I32P, cover: F32P,
+    tscale: F32P, slot: I32P, x: F32P, vbuf: F32P, ibuf: F32P, meta: I32P,
 ):
     """Unit u = t * rows + r of the interaction values: the values cells
     into vbuf (width 1, `shap_imp_tree_unit`'s statements) and the
     off-diagonal (r, t, slot c, slot i) cells into ibuf, each leaf's path
-    merged once for both (zeroed first), leaves ascending. CB is
-    SHAP_IMP_RULE_SOURCE or SHAP_IMP_RULE_CATBOOST (a split identity is its
-    column; the runners refuse interactions under SHAP_IMP_RULE_CB_SPLIT)."""
-    comptime assert CB != SHAP_IMP_RULE_CB_SPLIT, "interaction values take the split's column as its identity"
-    _shap_imp_walk[W, CB, True](u, rows, d, d, slots, off, feat, feat, thr, left, right, flags, cat_off, cat_len,
+    merged once for both (zeroed first), leaves ascending. d, xd and sfeat
+    are `shap_imp_tree_unit`'s: under SHAP_IMP_RULE_CB_SPLIT the slots are
+    the combination classes, whose pairs `shap_imp_pair_spread_unit`
+    credits to the input columns."""
+    _shap_imp_walk[W, CB, True](u, rows, d, xd, slots, off, feat, sfeat, thr, left, right, flags, cat_off, cat_len,
                                 cats, value, parent, cover, tscale, slot, x, vbuf, ibuf, meta)
 
 
@@ -701,6 +701,36 @@ def shap_imp_class_spread_unit(u: Int, d: Int, k: Int, nc: Int, own: Bool, feat_
         dst[unsafe_offset=_cidx(r, j, f, d, k)] = acc
     else:
         dst[unsafe_offset=(r * d + f) * k + j] = acc
+
+
+@always_inline
+def shap_imp_pair_spread_unit(u: Int, r0: Int, d: Int, k: Int, nc: Int, own: Bool, feat_off: I32P, feat_cls: I32P,
+                              cls_off: I32P, psi: F32P, dst: F32P):
+    """Lane w1060, SHAP_IMP_RULE_CB_SPLIT's interaction values: unit u = ((r * d + f) * d + i) * k + j of a chunk whose
+    first row is r0. The columns f != i get +0 plus, for each class c that credits f and each class e that credits i
+    (both ascending), psi[r, c, e, j] over the product of the two classes' column counts: a class shares each of its
+    interactions, and its own main effect (c = e, for a combination of columns), equally among its columns, as
+    `shap_imp_class_spread_unit` shares its value, so a column's row sums to its SHAP value. psi (rows x nc x nc x k)
+    holds the class matrix with its diagonal. The diagonal f = i is +0 here; the layout's diagonal unit sets it."""
+    var j = u % k
+    var q = u // k
+    var i = q % d
+    q = q // d
+    var f = q % d
+    var r = q // d
+    var acc = Float32(0.0)
+    if f != i:
+        for a in range(Int(feat_off[unsafe_offset=f]), Int(feat_off[unsafe_offset=f + 1])):
+            var c = Int(feat_cls[unsafe_offset=a])
+            var nf = Int(cls_off[unsafe_offset=c + 1]) - Int(cls_off[unsafe_offset=c])
+            for b in range(Int(feat_off[unsafe_offset=i]), Int(feat_off[unsafe_offset=i + 1])):
+                var e = Int(feat_cls[unsafe_offset=b])
+                var size = nf * (Int(cls_off[unsafe_offset=e + 1]) - Int(cls_off[unsafe_offset=e]))
+                acc = _a(acc, _q(ftz(psi[unsafe_offset=((r * nc + c) * nc + e) * k + j]), Float32(size)))
+    if own:
+        dst[unsafe_offset=_iidx(r0 + r, j, f, i, d, k)] = acc
+    else:
+        dst[unsafe_offset=(((r0 + r) * d + f) * d + i) * k + j] = acc
 
 
 @always_inline

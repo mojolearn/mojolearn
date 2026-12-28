@@ -54,12 +54,12 @@ from xtrees.shap_imported import (
     shap_imp_parent_unit, shap_imp_cover_unit, shap_imp_cover_f32_unit, shap_imp_scale_unit, shap_imp_ev_part_unit,
     shap_imp_ev_fold_unit, shap_imp_tree_unit, shap_imp_inter_tree_unit, shap_imp_contrib_fold_unit,
     shap_imp_inter_contrib_fold_unit, shap_imp_inter_contrib_diag_unit, shap_imp_contrib_bias_unit,
-    shap_imp_class_spread_unit, SHAP_IMP_RULE_SOURCE, SHAP_IMP_RULE_CATBOOST, SHAP_IMP_RULE_CB_SPLIT,
+    shap_imp_class_spread_unit, shap_imp_pair_spread_unit, SHAP_IMP_RULE_SOURCE, SHAP_IMP_RULE_CATBOOST,
+    SHAP_IMP_RULE_CB_SPLIT,
 )
 # lane shap-gbdt-1: the NaN refusal of a GradientBoosting forest, and the release of a forest the explainer loaded
 from xtrees.shap_imported import SHAP_IMP_NAN_NONE, shap_imp_nan_unit, shap_imp_nan_refusal
 from xtrees.tree_import_device import _up_i32, import_release
-from xtrees.tree_import import IMP_CATBOOST_CATEGORICAL_SHAP
 from xtrees.catboost_features_device import CatBoostProjectedBatch
 
 comptime TPB = 128
@@ -126,16 +126,25 @@ def imp_tree_kernel[W: Int, CB: Int](units: Int32, rows: Int32, d: Int32, xd: In
                                   x.unsafe_offset(Int(r0) * Int(xd)), buf, meta)
 
 
-def imp_inter_tree_kernel[W: Int, CB: Int](units: Int32, rows: Int32, d: Int32, slots: Int32, off: I32P, feat: I32P,
-                                           thr: F32P, left: I32P, right: I32P, flags: I32P, cat_off: I32P,
-                                           cat_len: I32P, cats: U32P, value: F32P, parent: I32P, cover: F32P,
-                                           tscale: F32P, slot: I32P, x: F32P, r0: Int32, vbuf: F32P, ibuf: F32P,
-                                           meta: I32P):
+def imp_inter_tree_kernel[W: Int, CB: Int](units: Int32, rows: Int32, d: Int32, xd: Int32, slots: Int32, off: I32P,
+                                           feat: I32P, sfeat: I32P, thr: F32P, left: I32P, right: I32P, flags: I32P,
+                                           cat_off: I32P, cat_len: I32P, cats: U32P, value: F32P, parent: I32P,
+                                           cover: F32P, tscale: F32P, slot: I32P, x: F32P, r0: Int32, vbuf: F32P,
+                                           ibuf: F32P, meta: I32P):
+    """d and xd: `imp_tree_kernel`'s."""
     var u = _uid()
     if u < Int(units):
-        shap_imp_inter_tree_unit[W, CB](u, Int(rows), Int(d), Int(slots), off, feat, thr, left, right, flags,
-                                        cat_off, cat_len, cats, value, parent, cover, tscale, slot,
-                                        x.unsafe_offset(Int(r0) * Int(d)), vbuf, ibuf, meta)
+        shap_imp_inter_tree_unit[W, CB](u, Int(rows), Int(d), Int(xd), Int(slots), off, feat, sfeat, thr, left, right,
+                                        flags, cat_off, cat_len, cats, value, parent, cover, tscale, slot,
+                                        x.unsafe_offset(Int(r0) * Int(xd)), vbuf, ibuf, meta)
+
+
+def imp_pair_spread_kernel(units: Int32, r0: Int32, d: Int32, k: Int32, nc: Int32, own: Int32, feat_off: I32P,
+                           feat_cls: I32P, cls_off: I32P, psi: F32P, dst: F32P):
+    """Lane w1060: one thread per (chunk row, column, column, output), `shap_imp_pair_spread_unit`."""
+    var u = _uid()
+    if u < Int(units):
+        shap_imp_pair_spread_unit(u, Int(r0), Int(d), Int(k), Int(nc), own != 0, feat_off, feat_cls, cls_off, psi, dst)
 
 
 # lane w1060: Saabas' approximation and an extra missing value
@@ -504,8 +513,7 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
     var k = e.k
     var rule = e.rule
     var split = rule == SHAP_IMP_RULE_CB_SPLIT
-    if split and inter:
-        raise Error(IMP_CATBOOST_CATEGORICAL_SHAP)
+    var pairs = split and inter  # lane w1060: a chunk's class matrix (rows x sd x sd x k), spread to the columns
     var sd = e.sd
     var xd = e.xd
     var sl = max(slots, 1)
@@ -542,6 +550,9 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
     rows = max(1, min(rows, UNITS_MAX // nt))
     if inter:
         rows = max(1, min(rows, INTER_FOLD_UNITS_MAX // max(d * d * k, 1)))
+    if pairs:
+        rows = max(1, min(rows, INTER_FOLD_UNITS_MAX // max(sd * sd * k, 1)))
+    var dpsi = ctx.enqueue_create_buffer[DType.float32](max(rows * sd * sd * k, 1) if pairs else 1)
     var vbuf = ctx.enqueue_create_buffer[DType.float32](rows * nt * sl)
     var ibuf = ctx.enqueue_create_buffer[DType.float32](rows * nt * sl * sl if inter else 1)
     var dphi = ctx.enqueue_create_buffer[DType.float32](n * d * k if (inter or not own) else 1)
@@ -574,12 +585,11 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
             comptime W = 8 << wi
             if width == W and not approx:
                 if inter:
-                    # SHAP_IMP_RULE_SOURCE or _CATBOOST (interactions under _CB_SPLIT are refused above)
-                    comptime for CB in range(2):
+                    comptime for CB in range(3):
                         if rule == CB:
                             ctx.enqueue_function[imp_inter_tree_kernel[W, CB]](
-                                Int32(tu), Int32(rc), Int32(d), Int32(sl), off, fo.feat.unsafe_ptr(),
-                                fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(),
+                                Int32(tu), Int32(rc), Int32(sd), Int32(xd), Int32(sl), off, fo.feat.unsafe_ptr(),
+                                sfeat, fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(),
                                 fo.flags.unsafe_ptr(), fo.cat_off.unsafe_ptr(), fo.cat_len.unsafe_ptr(),
                                 fo.cats.unsafe_ptr(), fo.value.unsafe_ptr(), e.parent.unsafe_ptr(),
                                 e.cover.unsafe_ptr(), tscale, slot, walk, Int32(r0),
@@ -613,7 +623,23 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
             ctx.enqueue_function[imp_group_fold_kernel](
                 Int32(fu), Int32(r0), Int32(rc), Int32(nt), Int32(d), Int32(k), Int32(sl), slot,
                 tgroup, vbuf.unsafe_ptr(), dphi.unsafe_ptr(), grid_dim=_grid(fu), block_dim=TPB)
-        if inter and own:
+        if pairs:
+            # the class matrix of this chunk with its diagonal, then its pairs shared among the input columns
+            var qu = sd * sd * k * rc
+            var gu = sd * k * rc
+            if qu > 0:
+                ctx.enqueue_function[inter_fold_kernel](
+                    Int32(qu), Int32(0), Int32(rc), Int32(nt), Int32(sd), Int32(k), Int32(sl), slot,
+                    Int32(1), tgroup, ibuf.unsafe_ptr(), dpsi.unsafe_ptr(), grid_dim=_grid(qu), block_dim=TPB)
+                ctx.enqueue_function[inter_diag_kernel](
+                    Int32(gu), Int32(sd), Int32(k), dphic.unsafe_ptr().unsafe_offset(r0 * sd * k), dpsi.unsafe_ptr(),
+                    grid_dim=_grid(gu), block_dim=TPB)
+            var bu = rc * d * d * k
+            ctx.enqueue_function[imp_pair_spread_kernel](
+                Int32(bu), Int32(r0), Int32(d), Int32(k), Int32(sd), Int32(1) if own else Int32(0),
+                fo.shap_feat_off.unsafe_ptr(), fo.shap_feat_cls.unsafe_ptr(), fo.shap_cls_off.unsafe_ptr(),
+                dpsi.unsafe_ptr(), dout.unsafe_ptr(), grid_dim=_grid(bu), block_dim=TPB)
+        elif inter and own:
             var cu = d * d * k * rc
             ctx.enqueue_function[imp_inter_contrib_fold_kernel](
                 Int32(cu), Int32(r0), Int32(rc), Int32(nt), Int32(d), Int32(k), Int32(sl), slot,
@@ -626,11 +652,13 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
                 block_dim=TPB)
         r0 += rc
     if split:
-        # the classes to the input columns (CatBoost's equal split), in the requested layout
+        # the classes to the input columns (CatBoost's equal split), in the requested layout; the interaction values'
+        # columns' own values into `dphi`, which the diagonal below reads
         var pu = n * d * k
-        var spread_dst = dout.unsafe_ptr() if own else dphi.unsafe_ptr()
+        var plain = own and not inter
+        var spread_dst = dout.unsafe_ptr() if plain else dphi.unsafe_ptr()
         ctx.enqueue_function[imp_class_spread_kernel](
-            Int32(pu), Int32(d), Int32(k), Int32(sd), Int32(1) if own else Int32(0), fo.shap_feat_off.unsafe_ptr(),
+            Int32(pu), Int32(d), Int32(k), Int32(sd), Int32(1) if plain else Int32(0), fo.shap_feat_off.unsafe_ptr(),
             fo.shap_feat_cls.unsafe_ptr(), fo.shap_cls_off.unsafe_ptr(), dphic.unsafe_ptr(), spread_dst,
             grid_dim=_grid(pu), block_dim=TPB)
     var dres = _launch_tail(ctx, e, dphi, dout, n, d, k, inter, own)
@@ -653,6 +681,7 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
     _ = ibuf^
     _ = dphi^
     _ = dphic^
+    _ = dpsi^
     _ = dout^
     _ = dx^
     _ = batch^  # the prepared matrix the walks read

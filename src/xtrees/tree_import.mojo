@@ -86,14 +86,6 @@ comptime IMP_FORMAT_LIGHTGBM = 2
 #: by `format="auto"`, and ImportedTreeModel's door admits no such code)
 comptime IMP_FORMAT_GBDT = 3
 comptime IMP_FORMAT_CATBOOST = 4
-#: lane cxc-catboost (was lane cxb-catboost's refusal of all TreeSHAP over one-hot / CTR splits): the SHAP values of
-#: such a model are served (combination classes, `ImportedForest.shap_feat`); only the interaction values are
-#: refused, because how CatBoost's ShapInteractionValues credits a combination class to pairs of input columns is not
-#: established here. The host and device SHAP runners raise it.
-comptime IMP_CATBOOST_CATEGORICAL_SHAP = (
-    "NotImplementedError: SHAP interaction values over an imported CatBoost model with categorical (one-hot or CTR)"
-    " splits are not supported; its SHAP values (pred_contribs, TreeExplainer.shap_values) are"
-)
 
 #: TreeExplainer over XGBoost's linear booster (its contributions are ImportedTreeModel.predict(pred_contribs=True)'s)
 comptime IMP_LINEAR_BOOSTER_SHAP = (
