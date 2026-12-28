@@ -10,8 +10,9 @@ One entry, `xlinear_member_v2`, published by each x_linear image
 existing typed RUN (x_linear/door_run.mojo `xl_fit_run`, `xl_huber_fit_run`,
 `xl_decision_run`, `xl_deviance_run`) over the entries of the `DeviceRoute` the
 estimator's own doors resolve: `entry` the x_linear operations entry (fit,
-decision and a generalized linear regressor's score), `fifth` the metrics
-image's R^2 entry of the route's tier and device (RidgeCV's splits). The other
+decision, a generalized linear regressor's score and the R^2 of RidgeCV's
+splits), `fifth` the metrics image's R^2 entry of the route's tier and device,
+which a `scoring` of a cross-validated fit may read. The other
 regressors' score is the library's one R^2 body (core/seam_metrics.mojo).
 
 Kinds (the second word of each class's `_mojolearn_member`): 0
@@ -665,8 +666,9 @@ def _capabilities(kind: Int) -> Int:
     if kind != XL_MEMBER_ISOTONIC:
         # IsotonicRegression has no score method and no coefficients.
         bits |= MEMBER_CAN_SCORE | MEMBER_CAN_COEF
-    if kind <= 2:
-        # the generalized linear regressors' D^2 takes sample_weight (`_glm_score`)
+    if kind <= 2 or _classifier(kind):
+        # the generalized linear regressors' D^2 and the classifiers' accuracy take sample_weight (`_glm_score`,
+        # `_cls_score`)
         bits |= MEMBER_CAN_WEIGHTED_SCORE
     if _weighted(kind):
         bits |= MEMBER_CAN_SAMPLE_WEIGHT
@@ -971,7 +973,7 @@ def _ridge_cv_scored(slot: _SlotP, call: _CallP, alphas: List[Float64], code: In
     try:
         loo.open(False)
         var plain = XlRidgeCvRequest(call[].route.entry.call, call[].x.data, n, d, y, has_sw == 1, intercept == 1,
-            alphas.copy(), Int(result.unsafe_ptr()), 0, 0, 0, 0, none.call, none)
+            alphas.copy(), Int(result.unsafe_ptr()), 0, 0, 0, 0, none)
         plain.loo = RIDGE_LOO_PREDICT
         plain.targets = t_n
         plain.kept = loo.word()
@@ -1027,7 +1029,7 @@ def _ridge_cv_scored(slot: _SlotP, call: _CallP, alphas: List[Float64], code: In
             refit = List[Float32](length=xl_ridge_out(d, 1, t_n), fill=0.0)
             var one: List[Float64] = [alphas[a]]
             var again = XlRidgeCvRequest(call[].route.entry.call, call[].x.data, n, d, y, has_sw == 1, intercept == 1,
-                one^, Int(refit.unsafe_ptr()), 0, 0, 0, 0, none.call, none)
+                one^, Int(refit.unsafe_ptr()), 0, 0, 0, 0, none)
             again.targets = t_n
             xl_ridge_cv_plain_run(again)
             if xl_ridge_singular(Int(refit.unsafe_ptr()), d, 1, t_n):
@@ -1126,7 +1128,7 @@ def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, 
     var none = entry_ref_unresolved()
     if (call[].flags & MEMBER_SPLITS_GIVEN) != 0:
         # THE DOOR'S SPLIT ROUTE (lane typed-core-L1 wave 4e): the public
-        # door's own splits, helper table and R^2 entry; word 3 is not read.
+        # door's own splits and helper table; word 3 is not read.
         _ridge_cv_given(slot, call, alphas^, intercept, n, d, y, has_sw, t_n)
         return
     if p[3] == 0.0:
@@ -1142,7 +1144,7 @@ def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, 
         var result = List[Float32](length=head + (n * t_n * grid if store else 0) + (2 * t_n if per_target else 0),
                                    fill=0.0)
         var plain = XlRidgeCvRequest(call[].route.entry.call, call[].x.data, n, d, y, has_sw == 1, intercept == 1,
-            alphas^, Int(result.unsafe_ptr()), 0, 0, 0, 0, none.call, none)
+            alphas^, Int(result.unsafe_ptr()), 0, 0, 0, 0, none)
         # scikit-learn's _RidgeGCV scores a single alpha too: best_score_ is its leave-one-out score, never 0
         plain.loo = RIDGE_LOO_KEEP if store else RIDGE_LOO_SCORE
         plain.targets = t_n
@@ -1203,18 +1205,18 @@ def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, 
         # rule: an unweighted integer cv with at least two rows a fold)
         if not (2 <= folds and folds <= n):
             raise Error("mojolearn RidgeCV: cv must be in [2, n_samples]")
-        var scores = List[Float32](length=grid, fill=0.0)
+        var scores = List[Float64](length=grid, fill=0.0)
         var result = List[Float32](length=xl_ridge_out(d, 1), fill=0.0)
         var chosen = alphas.copy()
         var kfold = XlRidgeCvRequest(call[].route.entry.call, call[].x.data, n, d, y, False, intercept == 1, alphas^,
-            Int(result.unsafe_ptr()), folds, Int(scores.unsafe_ptr()), 0, 0, none.call, none)
+            Int(result.unsafe_ptr()), folds, Int(scores.unsafe_ptr()), 0, 0, none)
         var best = xl_ridge_cv_kfold_run(kfold)
         if xl_ridge_singular(Int(result.unsafe_ptr()), d, 1):
             raise Error("mojolearn RidgeCV: X'X + alpha I is singular even in float-float (alpha="
                 + String(Float64(result[d + 1])) + "); rescale X or use a larger alpha")
         _keep_block(slot, result, d)
         # alpha_ is the user's own value; best_score_ that alpha's k-fold score
-        slot[].scalars = [Float64(result[d]), chosen[best], Float64(scores[best])]
+        slot[].scalars = [Float64(result[d]), chosen[best], scores[best]]
         slot[].trained = True
         slot[].fitted = True
         return
@@ -1222,13 +1224,12 @@ def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, 
         # THE C PATH (lane fam2-a; lane doors-meta P4): a weighted integer cv, or fewer than two rows a fold, is the
         # split path over KFold's unshuffled splits (the deleted door's `_xl_int_spec` / `_xl_default_folds`,
         # e8b04101e1^ bindings/member_xlinear_boundary_door.mojo, x_linear_cv_unpack.mojo:122), made here
-        # (`_kfold_sides`) and run by the split route's ONE RUN (`_ridge_cv_words`, the route's helper table and R^2
-        # entry). Was refused "NotImplementedError: ... does not route yet"
+        # (`_kfold_sides`) and run by the split route's ONE RUN (`_ridge_cv_words`, the route's helper table).
+        # Was refused "NotImplementedError: ... does not route yet"
         if not (2 <= folds and folds <= n):
             raise Error("mojolearn RidgeCV: cv must be in [2, n_samples]")
-        if not call[].route.has_fourth or not call[].route.has_fifth:
-            raise Error("member ABI: RidgeCV's split path needs the route's helper table (fourth) and R^2 entry "
-                + "(fifth)")
+        if not call[].route.has_fourth:
+            raise Error("member ABI: RidgeCV's split path needs the route's helper table (fourth)")
         var sides = _kfold_sides(n, folds)
         _ridge_cv_words(slot, call, _split_words_of(sides), call[].route.fourth, alphas^, intercept, n, d, y, has_sw,
                         t_n)
@@ -1258,9 +1259,6 @@ def _ridge_cv_splits(slot: _SlotP, call: _CallP, spec: MselSplitSpec, var alphas
     split index, written before a stop is refused (the PACK raises the
     warnings in split order, then the refusal; the notice text reads no index
     word). The fold X word moved into the body, for every caller."""
-    if not call[].route.has_fifth:
-        raise Error("ImportError: mojolearn RidgeCV: the split path scores each split with the metrics image's "
-            + "R^2 entry, which is not loaded")
     # a regressor's targets: a stratified splitter stratifies on their values, as the door's split (lane mf-del5)
     # (lane mf-tail5: with THE GIVEN y, its values; core/member_abi.mojo `MemberCall.y_given`)
     var sides = msel_spec_sides_targets(spec, n, call[].y.data, _given_at(call), call[].y_given.dtype, MselGroupCodes(),
@@ -1279,15 +1277,13 @@ def _ridge_cv_given(slot: _SlotP, call: _CallP, var alphas: List[Float64], inter
     bindings/x_linear_cv_unpack.mojo `xl_fit_ridge_cv_splits_unpack`, code
     recoverable at 0ae4b69032): the door's own index lists (`_xl_default_folds`
     / `_xl_cv_splits`, admitted by its UNPACK), its base helper table
-    (`route.fourth`) and R^2 entry (`route.fifth`), the same request, ONE RUN
+    (`route.fourth`), the same request, ONE RUN
     `xl_ridge_cv_splits_run`, the choice and refit `xl_ridge_cv_choose_run`.
     So the values are the door's by construction. Every undefined split R^2
     is written as a notice (MEMBER_NOTICE_R2_FEW, word a: the split index)
     BEFORE a stop is refused, so the caller's PACK raises the warnings in
     split order and then the refusal, as the door's
     `xl_ridge_cv_splits_finish` did."""
-    if not call[].route.has_fifth:
-        raise Error("member ABI: MEMBER_SPLITS_GIVEN on RidgeCV needs the route's R^2 entry (fifth)")
     _ridge_cv_words(slot, call, _given_words(call), call[].route.fourth, alphas^, intercept, n, d, y, has_sw, t_n)
 
 
@@ -1372,8 +1368,7 @@ def _ridge_cv_words(slot: _SlotP, call: _CallP, var words: XlSplitWords, helpers
     var status_word = List[Int32](length=1, fill=Int32(0))
     var chosen = alphas.copy()
     var request = XlRidgeCvRequest(call[].route.entry.call, call[].x.data, n, d, y, has_sw == 1, intercept == 1,
-        alphas^, Int(result.unsafe_ptr()), 0, Int(table.unsafe_ptr()), Int(means.unsafe_ptr()), k,
-        call[].route.fifth.call, helpers)
+        alphas^, Int(result.unsafe_ptr()), 0, Int(table.unsafe_ptr()), Int(means.unsafe_ptr()), k, helpers)
     request.targets = t_n
     request.columns = Int(columns.unsafe_ptr()) if t_n > 1 and code == 0 else 0
     if code != 0:  # `scoring` (lane w708a): the scorer's metric over each split's predictions, in place of the R^2
@@ -2582,7 +2577,7 @@ def _lars_ic_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n
             var zero: List[Float64] = [0.0]
             var ridge = List[Float32](length=xl_ridge_out(d, 1), fill=0.0)
             var plain = XlRidgeCvRequest(call[].route.entry.call, call[].x.data, n, d, call[].y.data, False,
-                intercept == 1, zero^, Int(ridge.unsafe_ptr()), 0, 0, 0, 0, none.call, none)
+                intercept == 1, zero^, Int(ridge.unsafe_ptr()), 0, 0, 0, 0, none)
             xl_ridge_cv_plain_run(plain)
             if xl_ridge_singular(Int(ridge.unsafe_ptr()), d, 1):
                 raise Error("mojolearn LassoLarsIC: X'X is singular even in float-float; provide noise_variance")
@@ -4298,9 +4293,12 @@ def _cls_score(slot: _SlotP, call: _CallP) raises:
     var rows = call[].x.rows
     var estimator = _name(slot)
     _codes_view(call[].y, rows, "y", estimator)
-    if call[].weights.rows > 0:
-        raise Error("NotImplementedError: mojolearn: a weighted score of a " + estimator
-            + " member is not published; the caller predicts and runs its own weighted metric")
+    var weighted = call[].weights.rows > 0
+    if weighted:
+        _dense(call[].weights, "sample_weight", estimator)
+        if call[].weights.rows != rows or call[].weights.cols != 1:
+            raise Error("ValueError: sample_weight and X have different numbers of rows")
+        reg_check_weights(call[].weights.data, rows, "accuracy_score")
     if rows == 0:
         raise Error("ValueError: Found array with 0 sample(s) while a minimum of 1 is required.")
     # The exact count of equal codes on the route's column (XL_OP_HITS, lane w550-a3a: the decision, each row's code
@@ -4313,6 +4311,20 @@ def _cls_score(slot: _SlotP, call: _CallP) raises:
         status = List[Int32](length=1, fill=0)
         status_at = Int(status.unsafe_ptr())
     var scratch = List[Float32]()
+    if weighted:
+        # accuracy_score's two float64 sums over the weights, on the same column (lane w999): the codes, then the
+        # weights, as one block of words
+        var truth = List[Float32](length=2 * rows, fill=0.0)
+        unsafe_memcpy(dest=truth.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].y.data), count=rows)
+        unsafe_memcpy(dest=truth.unsafe_ptr().unsafe_offset(rows), src=_F32P(unsafe_from_address=call[].weights.data), count=rows)
+        var share = xl_hits_weighted_run(call[].route.entry.call, call[].x.data, _cls_block_now(slot, call, scratch),
+                                         Int(truth.unsafe_ptr()), rows, call[].x.cols, slot[].outputs, True, 0, 1, status_at)
+        _ = len(truth)
+        _ = len(scratch)
+        xl_run_status_refuse(status_at, estimator)
+        _ = len(status)
+        call[].value = share
+        return
     var total = xl_hits_run(call[].route.entry.call, call[].x.data, _cls_block_now(slot, call, scratch), call[].y.data,
                             rows, call[].x.cols, slot[].outputs, True, 0, 1, status_at)
     _ = len(scratch)

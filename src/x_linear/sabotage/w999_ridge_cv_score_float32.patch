@@ -1,0 +1,24 @@
+diff --git a/x_linear/ridgecv.mojo b/x_linear/ridgecv.mojo
+--- a/x_linear/ridgecv.mojo
++++ b/x_linear/ridgecv.mojo
+@@ -162,7 +162,7 @@
+ @always_inline
+ def kf_score_word(slots: FP) -> D64:
+     """The R^2 of folded leaves (`kf_leaves_fold`)."""
+-    return r2_of_squares(ld64(slots, 0), ld64(slots, 2))
++    return r2_of_squares(ld64(slots, 0), ld64(slots, 2)) & UInt64(0xFFFFFFFFE0000000)  # SABOTAGE w999-ridge-cv-score-float32: a float32's digits
+
+
+ def ridge_kfold_fit(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: FP):
+diff --git a/x_linear/door_run.mojo b/x_linear/door_run.mojo
+--- a/x_linear/door_run.mojo
++++ b/x_linear/door_run.mojo
+@@ -1072,7 +1072,7 @@
+         raise Error("mojolearn metrics: y_pred contains NaN or infinity; remove or replace the non-finite values first")
+     if sums[3] == 0.0:
+         return 1.0 if sums[2] == 0.0 else 0.0  # a target with no variance (r2_score's force_finite)
+-    return 1.0 - sums[2] / sums[3]
++    return Float64(Float32(1.0 - sums[2] / sums[3]))  # SABOTAGE w999-ridge-cv-score-float32
+
+
+ struct XlRidgeFoldRequest(Movable):

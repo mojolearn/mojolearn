@@ -342,7 +342,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64"}
       ],
       "attributes": [
         {"name": "coef_", "vector_when_one_row": true, "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "Coefficients: shape (n_features,) for two classes, (n_classes, n_features) for more."},
@@ -506,7 +506,7 @@
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probabilities","inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "predict_log_proba", "op": "PREDICT_PROBA", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "size_as": "predict_proba", "doc": "The logarithm of predict_proba; -inf where a probability is exactly 0.", "note": "lane w520-s1: scikit-learn's np.log(self.predict_proba(X)); the member's PREDICT_PROBA query 1 (x_linear/xlinear_member.mojo XL_QUERY_LOG)"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64"}
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "Coefficients: one row for two classes, one row per class for more."},
@@ -695,7 +695,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64"}
       ],
       "attributes": [
         {"name": "coef_", "vector_when_one_row": true, "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "Coefficients: shape (n_features,) for two classes, (n_classes, n_features) for more."},

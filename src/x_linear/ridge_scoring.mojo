@@ -88,14 +88,17 @@ struct XlScoredSide(Movable):
         self.blocks = List[MemberHandoff]()
         self.words = List[Float32]()
 
-    def open(mut self) raises:
+    def open(mut self, responds: Bool = True) raises:
         """The response's words: host memory, or on a GPU column a slot, with the true side and the weights put beside
-        it once."""
+        it once. `responds` False: nothing is written at `response()` (the R^2 of a model's own predictions,
+        x_linear/door_run.mojo `xl_r2_split_run`), so one word stands for it."""
         self.device = member_handoff_route(self.route)
+        var rows = self.rows if responds else 1
+        var cols = self.cols if responds else 1
         if not self.device:
-            self.words = List[Float32](length=max(self.rows * self.cols, 1), fill=0.0)
+            self.words = List[Float32](length=max(rows * cols, 1), fill=0.0)
             return
-        self.blocks.append(member_handoff_new(self.route, self.rows, self.cols))
+        self.blocks.append(member_handoff_new(self.route, rows, cols))
         self.blocks.append(member_handoff_input(self.route, self.truth, self.rows, self.truth_cols))
         if self.weights != 0:
             self.blocks.append(member_handoff_input(self.route, self.weights, self.rows, 1))
@@ -105,6 +108,16 @@ struct XlScoredSide(Movable):
         if self.device:
             return member_x_word(self.blocks[_SIDE_RESPONSE].view())
         return Int(self.words.unsafe_ptr())
+
+    def truth_word(self) -> Int:
+        """Where an x_linear entry reads the true side on this column."""
+        return member_x_word(self.blocks[_SIDE_TRUTH].view()) if self.device else self.truth
+
+    def weights_word(self) -> Int:
+        """Where an x_linear entry reads the weights on this column (0: none)."""
+        if self.weights == 0:
+            return 0
+        return member_x_word(self.blocks[_SIDE_WEIGHTS].view()) if self.device else self.weights
 
     def kept(self, mut inputs: MetricKeptInputs) -> Int:
         """Enter the side's slots in `inputs`, the metric run's kept inputs (none on the CPU column); the true side's

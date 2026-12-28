@@ -197,12 +197,17 @@ def case_spearman(entry: NativeDescriptorCall) raises:
 
 
 def case_best_alpha(entry: NativeDescriptorCall) raises:
-    var nan = _nan()
-    var scores: List[Float32] = [0.25, nan, 0.75, 0.75, 0.5]
-    var none: List[Float32] = [nan, nan]
-    var best = native_descriptor_call(entry, XL_OP_BEST_ALPHA, [_addr_f32(scores)], [5], List[Float64]())
-    var missing = native_descriptor_call(entry, XL_OP_BEST_ALPHA, [_addr_f32(none)], [2], List[Float64]())
-    require(best == 2 and missing == -1, "best alpha: " + String(best) + ", " + String(missing))
+    # float64 scores; the second of the close ones is above by 2^-40, which float32 would not tell
+    var nan = Float64(_nan())
+    var scores: List[Float64] = [0.25, nan, 0.75, 0.75, 0.5]
+    var close_ones: List[Float64] = [0.75, 0.75 + 9.094947017729282e-13]
+    var none: List[Float64] = [nan, nan]
+    var best = native_descriptor_call(entry, XL_OP_BEST_ALPHA, [Int(scores.unsafe_ptr())], [5], List[Float64]())
+    var second = native_descriptor_call(entry, XL_OP_BEST_ALPHA, [Int(close_ones.unsafe_ptr())], [2], List[Float64]())
+    var missing = native_descriptor_call(entry, XL_OP_BEST_ALPHA, [Int(none.unsafe_ptr())], [2], List[Float64]())
+    require(best == 2 and second == 1 and missing == -1,
+            "best alpha: " + String(best) + ", " + String(second) + ", " + String(missing))
+    _ = close_ones
     _ = scores
     _ = none
 

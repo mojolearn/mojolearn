@@ -12,14 +12,17 @@ Gram / X'y cells compensated, `_two_sum`, since lane/gap-board-refusals), the sa
 and on every device: the training means (rows ascending, the fold's rows
 skipped), the centered Gram and X'y cells (fmad of the centered words, rows
 ascending), the solve (G + alpha I by `cholesky` / `chol_solve`), the
-held-out predictions (`row_dot` plus the intercept ym - xm.w) and the R^2
-folds over the held-out rows ascending; the fold scores are summed folds
+held-out predictions (`row_dot` plus the intercept ym - xm.w) and the R^2,
+float64 (`kf_score_word`); the fold scores are summed folds
 ascending and divided by k. Without an intercept nothing is centered.
 """
-from x_decomp.ops import FP, IP, fa, fs, fm, fd, fmad, ld, st, ldi, i2f, fill, cholesky, chol_solve, row_dot, seq_rows
+from core.d64_words import D64, D64_INF, D64_NAN, D64_ONE, D64_ZERO, dadd, ddiv, dfrom_int, dsub
+from x_decomp.ops import FP, IP, fa, fs, fm, fd, fmad, ld, st, ldi, i2f, cholesky, chol_solve, row_dot, seq_rows
 from core.nan_canon import nan_f32  # the one float32 NaN word, a constant (never a run-time 0 / 0)
+from x_linear.deviance import DEV_SQUARE, deviance_leaf, deviance_mean_leaf
 from x_linear.ridge import chol_trusted, ridge_ff_unit, ridge_ff_units, ridge_ff_solve
-from x_linear.tops import FOLD_BLOCK
+from x_metrics.tail import ld64, st64
+from x_metrics.wsum import wsum_blocks, wsum_fold_at, wsum_fold_units
 from core.classical_identical_controls.linear_controls import C13_FOLD_STATS
 from x_linear.classical_fold_stats import fold_stat_words, kfold_mean_cell, kfold_gram_cell, kfold_combine_unit
 
@@ -119,64 +122,52 @@ def kf_pred(x: FP, i: Int, d: Int, w: FP, b: Float32) -> Float32:
     return fa(row_dot(x, i, d, w, 0), b)
 
 
-# the held-out r2 in the blocked order (cgr-linear): FOLD_BLOCK rows of the
-# held-out fold from zero, the block partials folded ascending; the device
-# runs a thread per (alpha, block), then a thread per alpha
+# The held-out R^2 (lane w999; it was a float32 chain of its own, widened): the square deviance's leaves of
+# x_linear/deviance.mojo, float64 words on every column, so a split is scored by the body a fitted regressor's rows are
+# (`xl_r2_split_run`): the leaves of sum(y), their fold, then per alpha the leaves of the two sums of squares and their
+# fold. A leaf is WSUM_BLOCK rows; the device runs a thread per (alpha, leaf), then a thread per alpha.
 @always_inline
-def kf_blocks(s: Int, e: Int) -> Int:
-    return (e - s + FOLD_BLOCK - 1) // FOLD_BLOCK
-
-
-@always_inline
-def kf_ysum_part(y: FP, s: Int, e: Int, b: Int) -> Float32:
-    var lo = s + b * FOLD_BLOCK
-    var acc = Float32(0)
-    for i in range(lo, min(lo + FOLD_BLOCK, e)):
-        acc = fa(acc, ld(y, i))
-    return acc
+def kf_mean_leaf(b: Int, y: FP, s: Int, e: Int, means: FP):
+    """Leaf b of the held-out targets' mean: [sum of y, rows] (4 words at 4 b of `means`)."""
+    deviance_mean_leaf(b, y.unsafe_offset(s), y, False, 0, e - s, means)
 
 
 @always_inline
-def kf_sq_part(y: FP, p: FP, s: Int, e: Int, mt: Float32, b: Int) -> Tuple[Float32, Float32]:
-    """(sum (y - p)^2, sum (y - mt)^2) over block b of [s, e) from zero."""
-    var lo = s + b * FOLD_BLOCK
-    var ssr = Float32(0)
-    var sst = Float32(0)
-    for i in range(lo, min(lo + FOLD_BLOCK, e)):
-        var r = fs(ld(y, i), ld(p, i - s))
-        ssr = fmad(r, r, ssr)
-        var c = fs(ld(y, i), mt)
-        sst = fmad(c, c, sst)
-    return (ssr, sst)
+def kf_sq_leaf(b: Int, y: FP, p: FP, s: Int, e: Int, means: FP, slots: FP):
+    """Leaf b of the held-out rows' two sums of squares, halved: [about the predictions p[0, e - s), about the mean]."""
+    deviance_leaf[DEV_SQUARE, False](b, p, y.unsafe_offset(s), y, False, e - s, D64_ZERO, means, slots)
 
 
 @always_inline
-def kf_score_final(ssr: Float32, sst: Float32) -> Float32:
-    if sst == 0:
-        return Float32(1) if ssr == 0 else Float32(0)
-    return fs(Float32(1), fd(ssr, sst))
+def kf_leaves_fold(slots: FP, nb: Int):
+    """The leaves' fixed tree fold (x_metrics/wsum.mojo) into slot 0, on one thread."""
+    var stride = 1
+    while stride < nb:
+        for t in range(wsum_fold_units(nb, stride)):
+            wsum_fold_at(t, slots, 0, stride, nb)
+        stride *= 2
 
 
-def kf_score(y: FP, p: FP, s: Int, e: Int) -> Float32:
-    """r2_score of p[0, e - s) against y[s, e) (their force_finite: a zero
-    total sum of squares scores 1 for a perfect fit, else 0), blocked."""
-    var nb = kf_blocks(s, e)
-    var acc = Float32(0)
-    for b in range(nb):
-        acc = fa(acc, kf_ysum_part(y, s, e, b))
-    var mt = fd(acc, i2f(e - s))
-    var ssr = Float32(0)
-    var sst = Float32(0)
-    for b in range(nb):
-        var q = kf_sq_part(y, p, s, e, mt, b)
-        ssr = fa(ssr, q[0])
-        sst = fa(sst, q[1])
-    return kf_score_final(ssr, sst)
+@always_inline
+def r2_of_squares(residual: D64, total: D64) -> D64:
+    """1 - residual / total; a target with no variance scores 1 when it is predicted exactly, else 0 (r2_score's
+    force_finite)."""
+    if (residual & D64_INF) == D64_INF:  # a system singular in float32: its predictions are no number, whatever the target
+        return D64_NAN
+    if total == D64_ZERO:
+        return D64_ONE if residual == D64_ZERO else D64_ZERO
+    return dsub(D64_ONE, ddiv(residual, total))
+
+
+@always_inline
+def kf_score_word(slots: FP) -> D64:
+    """The R^2 of folded leaves (`kf_leaves_fold`)."""
+    return r2_of_squares(ld64(slots, 0), ld64(slots, 2))
 
 
 def ridge_kfold_fit(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: FP):
     """ip: [k, fit_intercept, n_alphas]; fp: alphas. res: the mean score of
-    each alpha. The host form: cells and rows as independent units."""
+    each alpha, a float64 word (two result words). The host form: cells and rows as independent units."""
     var k = ldi(ip, 0)
     var fi = ldi(ip, 1) != 0
     var na = ldi(ip, 2)
@@ -188,8 +179,12 @@ def ridge_kfold_fit(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: F
     var w = aw.unsafe_offset(d * d)
     var bb = w.unsafe_offset(na * d)
     var p = bb.unsafe_offset(na)
-    var sums = p.unsafe_offset(na * (n // k + 1))
-    fill(sums, 0, na, Float32(0))
+    var sums = List[D64](length=na, fill=D64_ZERO)
+    # the held-out leaves: the mean's, then one alpha's
+    var leaves = wsum_blocks(n // k + 1)
+    var slot_words = List[Float32](length=8 * leaves, fill=Float32(0))
+    var means_at = FP(unsafe_from_address=Int(slot_words.unsafe_ptr()))
+    var slots_at = means_at.unsafe_offset(4 * leaves)
     # float-float scratch (lane/neural-pass93): stats hi | lo, b hi | lo, factor hi | lo, tmp d + 1
     var ffw = d + 1 + d * d + d
     var ffl = List[Float32](length=2 * ffw + 2 * d + 2 * d * d + d + 1, fill=Float32(0))
@@ -251,12 +246,20 @@ def ridge_kfold_fit(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: F
             st(bb, a, kf_ff_solve(d, fi, ld(fp, a), ffb, ffb.unsafe_offset(ffw), ffb.unsafe_offset(2 * ffw), ffb.unsafe_offset(2 * ffw).unsafe_offset(d),
                                   ffb.unsafe_offset(2 * ffw).unsafe_offset(2 * d), ffb.unsafe_offset(2 * ffw).unsafe_offset(2 * d).unsafe_offset(d * d),
                                   ffb.unsafe_offset(2 * ffw).unsafe_offset(2 * d).unsafe_offset(2 * d * d), w.unsafe_offset(a * d)))
+        var nb = wsum_blocks(e - s)
+        for b in range(nb):
+            kf_mean_leaf(b, y, s, e, means_at)
+        kf_leaves_fold(means_at, nb)
         for a in range(na):
             for i in range(s, e):
                 st(p, i - s, kf_pred(x, i, d, w.unsafe_offset(a * d), ld(bb, a)))
-            st(sums, a, fa(ld(sums, a), kf_score(y, p, s, e)))
+            for b in range(nb):
+                kf_sq_leaf(b, y, p, s, e, means_at, slots_at)
+            kf_leaves_fold(slots_at, nb)
+            sums[a] = dadd(sums[a], kf_score_word(slots_at))
     for a in range(na):
-        st(res, a, fd(ld(sums, a), i2f(k)))
+        st64(res, 2 * a, ddiv(sums[a], dfrom_int(k)))
+    _ = len(slot_words)  # read and written through its address above
     _ = ffl^
     _ = fold_words^
 
@@ -283,7 +286,7 @@ def _kf_ff_stats_host(x: FP, y: FP, n: Int, d: Int, fi: Bool, s: Int, e: Int, ff
     seq_rows(cells, units - (d + 1), 1)
 
 
-def ridge_best_alpha(scores: FP, na: Int) -> Int:
+def ridge_best_alpha(scores: MutPointer[Float64, MutUntrackedOrigin], na: Int) -> Int:
     """The first alpha with the largest finite mean score (a NaN score, a
     system singular in float32, never wins), or -1 when every score is NaN
     (lane py-runtime round 2; it was Python's loop in RidgeCV._fit_kfold).

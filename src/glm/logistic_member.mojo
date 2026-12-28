@@ -68,8 +68,8 @@ from the weight block (a parallel copy, at the first export of either).
 The fitted state is OWNED here, in a process-wide store of fixed chunks: a
 slot never moves once minted, so a fit or predict runs on its slot without
 the store's lock; the lock covers only mint, free and the handle lookup.
-Serial by nature here: the store's bookkeeping. The code cast, the accuracy
-count splits its rows across the host's workers.
+Serial by nature here: the store's bookkeeping. The code cast splits its rows
+across the host's workers, as the library's accuracy does.
 """
 from std.memory import unsafe_memcpy
 from core.admitted_refusals import admitted_finite_refuse, admitted_finite_wording
@@ -99,6 +99,7 @@ from core.fit_history import FitHistory
 from core.member_history import history_asked, history_export, history_import, history_walk_count
 from core.member_families import MEMBER_FAMILY_LOGISTIC
 from core.member_convert import member_convert  # w31-pa: int32 codes narrowed from the int64 predict
+from core.seam_metrics import seam_score_accuracy  # the library's one accuracy body
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
@@ -480,38 +481,19 @@ def _score(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: Found array with 0 sample(s) while a minimum of 1 is required.")
     var predicted = List[Int64](length=rows, fill=0)
     _codes(slot, call, Int(predicted.unsafe_ptr()))
-    # The exact count of equal codes (an integer, so the split cannot change it).
-    var tasks = host_predict_task_count_work(rows, rows)
-    var chunk = host_predict_chunk(rows, tasks)
-    var counts = List[Int](length=tasks, fill=0)
-    var hits = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(counts.unsafe_ptr()))
-    var codes = _I64P(unsafe_from_address=Int(predicted.unsafe_ptr()))
-    var source = call[].y.data
-    var dtype = call[].y.dtype
-
-    def task(worker: Int) {imm hits, imm codes, imm source, imm dtype, imm chunk, imm rows}:
-        var begin = worker * chunk
-        var end = min(begin + chunk, rows)
-        var count = 0
-        for r in range(begin, end):
-            var truth: Int64
-            if dtype == MEMBER_I64:
-                truth = _I64P(unsafe_from_address=source)[unsafe_offset=r]
-            elif dtype == MEMBER_I32:
-                truth = Int64(_I32P(unsafe_from_address=source)[unsafe_offset=r])
-            else:
-                truth = Int64(_F32P(unsafe_from_address=source)[unsafe_offset=r])
-            if truth == codes[unsafe_offset=r]:
-                count += 1
-        hits[unsafe_offset=worker] = count
-
-    host_parallelize(task, tasks)
-    var total = 0
-    for worker in range(tasks):  # driver-loop: over the workers' partial counts
-        total += counts[worker]
-    _ = predicted^
-    _ = counts^
-    call[].value = Float64(total) / Float64(rows)
+    # the library's one accuracy (metricsfn/member_score.mojo), over int32 codes; the C path's y is int32 already
+    var narrow = List[Int32](length=rows, fill=0)
+    member_convert(Int(predicted.unsafe_ptr()), MEMBER_I64, 1, Int(narrow.unsafe_ptr()), MEMBER_I32, rows, 1, False)
+    var truth = List[Int32]()
+    var truth_at = call[].y.data
+    if call[].y.dtype != MEMBER_I32:
+        truth = List[Int32](length=rows, fill=0)
+        truth_at = Int(truth.unsafe_ptr())
+        member_convert(call[].y.data, call[].y.dtype, 1, truth_at, MEMBER_I32, rows, 1, False)
+    call[].value = seam_score_accuracy(truth_at, Int(narrow.unsafe_ptr()), rows)
+    _ = len(predicted)  # each read through its address above (AGENTS.md part 6)
+    _ = len(narrow)
+    _ = len(truth)
 
 
 def _publish(slot: _SlotP) raises:
