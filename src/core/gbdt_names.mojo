@@ -18,3 +18,15 @@ comptime GBDT_KIND_HIST_REGRESSOR = 8
 
 #: NEW's kind word of GradientBoosting.from_text: the booster with its saved model in its words (gbdt/gbdt_member.mojo `_KIND_TEXT_MODEL`; kind 5, HostGBDT, deleted 2026-12-17)
 comptime GBDT_KIND_TEXT_MODEL = 6
+
+#: prediction_type='RawFormulaVal' as the option word 0 of GradientBoosting's predict (gbdt/gbdt_member.mojo `_FORM_RAW`)
+comptime GBDT_RAW_FORM = 1.0
+
+
+def gbdt_raw_call_words(name: String, own: List[Float64]) -> List[Float64]:
+    """The call option words with which a reader of raw scores asks class `name`'s predict (an explainer's model): the
+    raw value by name for GradientBoosting, whose predict answers a classification loss's class and an exponent for
+    Poisson and Tweedie; `own`, the state's own words, for every other class. Once per explainer or values call."""
+    if name == "GradientBoosting":
+        return [GBDT_RAW_FORM]
+    return own.copy()
