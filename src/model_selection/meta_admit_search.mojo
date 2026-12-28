@@ -126,7 +126,9 @@ from ensemble.meta_frozen_admit import (
 from core.meta_words import META_PIPE_REGRESSOR, META_MULTI_CLASSIFIER
 from ensemble.ensemble_member import meta_plan_search_from, meta_plan_frozen_answers
 from core.meta_words import META_PARAM_KIND_RENEW, meta_carrier_renews
-from core.meta_words import meta_values_asked, meta_values_tell  # lane w983: `_candidates_valued`
+# lane w983: the numbers of the labels, for a candidate below which a step reads y as numbers (`meta_search_renew`)
+from ensemble.ensemble_member import values_form, meta_state_label_values
+from ensemble.meta_admit_pipeline import meta_label_numbers
 # lane w965a: which carriers leave the classes to their estimator, and which hand it 0 and 1
 from core.meta_words import (
     META_OVO, META_ECOC, META_SELF_TRAINING, META_FIXED_THRESHOLD, META_PIPE_CLASSIFIER, META_PARAM_RENEW_ALONE,
@@ -2392,10 +2394,19 @@ def _halving_slots(candidates: List[_Candidate], iterations: Int) -> List[_Candi
 def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
                       fit_keys: List[String], fit_values: List[SchemaValue], encoded: Bool = False) raises -> MetaAdmitFit:
     """THE FIT'S ADMISSION of a search state (`_search_admit`), its plan swapped into the entry (`meta_renew_state`).
-    `encoded`: cross_val_predict's by a method of probabilities or decisions (`_candidates_semi`)."""
+    `encoded`: cross_val_predict's by a method of probabilities or decisions (`_candidates_semi`).
+    Where a candidate is, or hands its y on to, a Pipeline with a step that reads y as numbers (lane w983), the state is
+    told the labels' numbers, as scikit-learn's search hands its estimator y as given; none, so the codes, when `encoded`:
+    cross_val_predict codes y first. Its fit tells each unit (model_selection/msel_search_run.mojo `valued`)."""
     var minted = MemberPlan()
-    return _search_admit(entry, y, classes, rows, cols, fit_keys, fit_values, True, minted, False, False, MetaHanded(),
-                         encoded)
+    var fit = _search_admit(entry, y, classes, rows, cols, fit_keys, fit_values, True, minted, False, False, MetaHanded(),
+                            encoded)
+    if values_form(entry[].plan):
+        var numbers = List[Float32]()
+        for j in range(0 if encoded else len(fit.labels)):  # small-loop(the outputs: one's after another)
+            numbers.extend(meta_label_numbers(fit.labels[j]))
+        meta_state_label_values(entry[].state, numbers^)
+    return fit^
 
 
 def meta_search_nested_plan(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
@@ -3018,21 +3029,6 @@ def _candidates_semi(nested: List[MetaNested], mut fit: MetaAdmitFit, encoded: B
     return kept^
 
 
-def _candidates_valued(mut slots: List[MetaNested], labels: _Labels) raises:
-    """A search's candidates that are Pipelines with a step that reads y as numbers (lane w983; core/meta_words.mojo
-    `meta_values_tell`): scikit-learn's search hands them y as given, so each is told the labels' values, which its plan
-    carries to every fold's fit (narrowed where a fold lacks a class) and to the refit. Labels that are no numbers tell
-    nothing (the step's refusal stands), nor does a candidate given a RandomStream, whose seed words come first. Two
-    compares a candidate that is none, once per fit of a classifier search over a meta-estimator."""
-    for c in range(len(slots)):  # small-loop(the candidates)
-        if not meta_values_asked(slots[c].plan) or len(_meta_streams(slots[c])) > 0:
-            continue
-        for i in range(len(labels.value_kinds)):  # small-loop(the labels)
-            if labels.value_kinds[i] != SCORER_LABEL_NUMBER:
-                return
-        meta_values_tell(slots[c].plan, labels.values)
-
-
 def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
                   fit_keys: List[String], fit_values: List[SchemaValue], swap: Bool,
                   mut minted: MemberPlan, keyed: Bool, joins: Bool, handed: MetaHanded,
@@ -3468,8 +3464,6 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                 source.top = True
                 seed_search_words(seed_specs, seed_streams, source, len(named), seed_slots, seed_folds,
                                   max(record.seed_runs, 1), not settings.refit_false, seeded, seeded_refit)
-        if meta_base and classifier and len(frozen.known) == 0 and labels.count > 0 and len(labels.values) == labels.count:
-            _candidates_valued(slots, labels)
         var plan = _mint_plan(slots, scoring, settings, classifier, labels, folds, fold_train^, fold_test^, spec^, c0,
                               numbers)
         if len(frozen.known) > 0:

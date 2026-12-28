@@ -141,7 +141,6 @@ from ensemble.ensemble_member import (
     META_ADOPTS_NONE, meta_plan_form, meta_plan_adopts, meta_form_given, meta_plan_give,
 )
 from core.meta_words import META_FROZEN, META_RFE_PREFIT_FIT
-from core.meta_words import meta_values_asked, meta_values_tell, META_VOTE_CLASSIFIER  # lane w983
 from ensemble.ensemble_member import meta_plan_sources  # lane w22-meta: THE NESTED SEARCH RENEW's search handles
 # lane meta-cross (wave 6): THE NESTED META OF THE OTHER LIBRARY
 from ensemble.ensemble_member import meta_plan_adopt_foreign
@@ -943,13 +942,6 @@ def meta_admit_plan(kind: Int, flag: Float64, folds: Int, cap: Int, serving: Boo
         # candidates carry them as an RFE's or a Pipeline's estimator does. Once per nested estimator per admission
         _nested_log_proba(nested[u])
         plans.append(nested[u].plan.copy())
-        if ((kind == META_VOTE_CLASSIFIER or kind == META_OVR or kind == META_OVO or kind == META_ECOC)
-                and meta_values_asked(plans[u]) and len(nested[u].owned) == 1 and nested[u].owned[0] > 0
-                and len(meta_plan_seed_streams(Int(plans[u].params[0]), Int(plans[u].params[1]))) == 0):
-            # lane w983: these kinds fit their estimators on codes in scikit-learn too (a label encoder's of every class,
-            # a binarizer's 0 and 1), so a step of a nested Pipeline that reads y as numbers reads the codes. (A Pipeline
-            # given a RandomStream keeps its seed words first: refused in its step's words, as before)
-            meta_values_tell(plans[u], List[Float32]())
         masks.append(nested[u].mask)
         for j in range(len(nested[u].owned)):  # small-loop(the clones of one nested META)
             if nested[u].owned[j] > 0:

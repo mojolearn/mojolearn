@@ -64,6 +64,10 @@ from model_selection.meta_admit_search import (  # one output of a MultiOutputCl
 from core.meta_words import meta_unlabelled_class, META_CHAIN_CLASSIFIER, META_PIPE_CLASSIFIER
 # lane w983: the folds given after construction to a chain or a tuned threshold (`_cv_folds_given`)
 from core.meta_words import meta_chain_kind, META_TUNED_THRESHOLD
+# lane w983: the numbers of the labels, for a step below that reads y as numbers (`_values_given`)
+from core.meta_words import META_PARAM_RENEW_VALUES
+from ensemble.ensemble_member import values_form, meta_state_label_values
+from ensemble.meta_admit_pipeline import meta_label_numbers
 from ensemble.ensemble_member import meta_state_cv_folds
 from ensemble.meta_admit import meta_admit_folds
 from ensemble.meta_unlabelled import meta_semi_admit
@@ -207,6 +211,9 @@ def _carrier_marked(var plan: MemberPlan, nested: List[MetaNested]) raises -> Me
             plan.params[META_PARAM_SERVING] = META_PARAM_RENEW_NESTED
             break
         plan.params[META_PARAM_SERVING] = META_PARAM_RENEW_COMPARED
+    if plan.params[META_PARAM_SERVING] == 0.0 and values_form(plan):
+        # lane w983: it hands its y on to a Pipeline with a step that reads y as numbers: its fits read the labels' numbers
+        plan.params[META_PARAM_SERVING] = META_PARAM_RENEW_VALUES
     return plan^
 
 
@@ -232,7 +239,28 @@ def meta_admit_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows:
     RegressorChain and a TunedThresholdClassifierCV read the folds given after construction too (`_cv_folds_given`)."""
     var fit = _kind_admit_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
     _cv_folds_given(entry)
+    _values_given(entry, y, classes, fit)
     return fit^
+
+
+def _values_given(entry: MemberStatePtr, y: MemberMatrix, classes: Int, mut fit: MetaAdmitFit) raises:
+    """THE NUMBERS OF THIS FIT'S LABELS (lane w983; core/meta_words.mojo `meta_values_tell`), for a state that hands its y
+    on to a Pipeline with a step that reads y as numbers: encoded into `fit` where its kind's admission did not (the fit
+    takes the codes), and each class's number written into the state (none: a fit on class codes, which are the numbers).
+    A Pipeline's own admission wrote its own (`meta_pipe_renew`), a search's too (`meta_search_renew`), and a chain reads
+    y's values itself. A text label is refused in Python's float() words. A few compares and a locked read, once per fit
+    of a state that is admitted at its fits."""
+    var kind = Int(entry[].plan.params[0])
+    if (kind == META_PIPE_CLASSIFIER or kind == META_SEARCH_CLASSIFIER or kind == META_CHAIN_CLASSIFIER
+            or not values_form(entry[].plan)):
+        return
+    var values = List[Float32]()
+    if classes == MEMBER_CLASSES_LABELS and y.given():
+        if not fit.encoded():
+            meta_labels_encode(kind, y, entry[].record.name, fit)
+        for j in range(len(fit.labels)):  # small-loop(the outputs: one's after another)
+            values.extend(meta_label_numbers(fit.labels[j]))
+    meta_state_label_values(entry[].state, values^)
 
 
 def _cv_folds_given(entry: MemberStatePtr) raises:
@@ -267,6 +295,8 @@ def _kind_admit_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
         return meta_more_renew(entry, y, classes)  # lane w550-a7: a threshold classifier's labels
     if meta_chain_kind(entry[].plan):
         return MetaAdmitFit()  # (a chain codes y's values itself: `_cv_folds_given` is all its fit reads here)
+    if not meta_vote_renews(entry[].plan):
+        return MetaAdmitFit()  # lane w983: `meta_values_renews` (its labels: `_values_given`)
     var fit = meta_vote_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
     if Int(entry[].plan.params[0]) == META_MULTI_CLASSIFIER:
         _outputs_frozen(entry, classes, fit)

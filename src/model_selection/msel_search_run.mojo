@@ -143,7 +143,7 @@ from core.meta_words import (  # lane w941 (`msel_keeps_classes`)
     META_FROZEN, META_PIPE_CLASSIFIER, META_PARAM_COUNT, META_PARAM_KIND_RENEW, META_PARAM_RENEW_FROZEN,
     META_PARAM_RENEW_FROZEN_Y, META_SEARCH_CLASSIFIER, meta_kept_tell, meta_kept_narrow,
     META_CALIBRATED, META_VOTE_CLASSIFIER, META_STACK_CLASSIFIER, META_BAG_CLASSIFIER, meta_held_tell,
-    meta_output_places, meta_values_narrow,
+    meta_output_places, meta_values_tell, meta_values_narrow,
 )
 from core.member_label_one import member_plan_label_one_narrow
 from core.member_notices import (
@@ -291,6 +291,11 @@ struct MselSearchPlan(Movable):
     # fit was told it (its rows lack a class of an output); empty: every class. A halving search counts y's distinct labels
     # by them (model_selection/msel_halving_run.mojo), and what is told to a search below is counted from them.
     var places: List[List[Int32]]
+    # Lane w983: a candidate is, or hands y on to, a Pipeline with a step that reads y as numbers (`valued`), so each of its
+    # fits is told what its codes stand for (core/meta_words.mojo `meta_values_tell`): `values`, by class code of `fit_y`
+    # (none: the codes themselves; of several outputs one output's after another).
+    var valued: Bool
+    var values: List[Float32]
     var scored_below: Bool
     var n_splits: Int
     var scoring: Int
@@ -421,6 +426,8 @@ struct MselSearchPlan(Movable):
         self.mark = -1
         self.held_tells = False
         self.places = List[List[Int32]]()
+        self.valued = False
+        self.values = List[Float32]()
         self.scored_below = False
         self.n_splits = n_splits
         self.scoring = SEARCH_SCORE_MEMBER
@@ -1454,6 +1461,19 @@ def _output_places(plan: MselSearchPlan, j: Int, held: List[Int32]) -> List[Int3
     return out^
 
 
+def _outputs_held(plan: MselSearchPlan, held: List[List[Int32]], first: Int) -> List[Int32]:
+    """The classes that a fold's rows hold of each output (`held[first + j]`; none: all of them), numbered one output's
+    after another as `plan.values` are. A few words, once per unit on a fold that lacks a class of an output."""
+    var kept = List[Int32]()
+    var start = 0
+    for j in range(len(plan.class_counts)):  # small-loop(the outputs)
+        ref own = held[first + j]
+        for c in range(len(own) if len(own) > 0 else plan.class_counts[j]):  # small-loop(the classes it holds)
+            kept.append(Int32(start) + (own[c] if len(own) > 0 else Int32(c)))
+        start += plan.class_counts[j]
+    return kept^
+
+
 def _own_codes(glue: EntryRef, codes: Int, n: Int, kept: List[Int32], classes: Int) raises -> List[Int32]:
     """The `n` int32 codes at `codes`, of `classes` classes, as codes of the classes `kept` (class c of them is class
     kept[c] of all; lane w965: a frozen classifier's own, lane w973: a self-training's): any other class -1. One gather on
@@ -2239,6 +2259,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             var p = plan.plans[c].copy()
             if len(plan.seeded) > 0:
                 plan.seeded[plan.seeded_from + u].apply(p)  # THE SEED OF EVERY FIT (one length test otherwise)
+            if plan.valued and p.family == MEMBER_FAMILY_ENSEMBLE:
+                meta_values_tell(p, plan.values)  # (after the seeds: they stay behind these words)
             p.classes = fit_k
             p.class_counts = plan.class_counts.copy()
             var target = fit_y
@@ -2253,6 +2275,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             if f < len(mcodes) and mcodes[f] != 0:
                 # a multi-output fold lacking a class in some output (lane
                 # mf-tail5): each output's own classes and re-coded codes
+                if plan.valued and p.family == MEMBER_FAMILY_ENSEMBLE:
+                    meta_values_narrow(p, _outputs_held(plan, mheld, f * y_cols))
                 for j in range(y_cols):  # small-loop(the outputs)
                     if len(mheld[f * y_cols + j]) > 0:
                         p.class_counts[j] = len(mheld[f * y_cols + j])
@@ -2753,6 +2777,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         var best = plan.plans[res.best].copy()
         if res.best < len(plan.seeded_refit):
             plan.seeded_refit[res.best].apply(best)  # THE SEED OF EVERY FIT: the refit's, drawn after every fold's
+        if plan.valued and best.family == MEMBER_FAMILY_ENSEMBLE:
+            meta_values_tell(best, plan.values)
         if tells and plan.told[res.best] != UInt8(0):
             meta_kept_tell(best, plan.told_kept)  # (every row: where -1 stands among y's own classes)
         if semi and plan.held_tells and _asks_held(best):

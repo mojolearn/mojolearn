@@ -299,23 +299,23 @@ def meta_told_places(held: List[Int]) raises -> List[List[Int32]]:
 # THE NUMBERS THE CLASSES OF ONE FIT STAND FOR (lane w983). A classifier Pipeline with a step that reads y as numbers
 # (META_PARAM_RENEW_LABELS) hands it the labels' values, which its own fit's admission writes; below another
 # meta-estimator it is handed codes, so whoever fits it says the numbers in a third group of words of the same form,
-# [META_VALUES_MARK, how many follow, the number of each class]; none: the codes are the numbers, as scikit-learn's label
-# encoders and binarizers hand them.
+# [META_VALUES_MARK, how many follow, the number of each class (of several outputs, one output's after another)]; none:
+# the codes are the numbers, as scikit-learn's label encoders hand them. The words are put on each fit's own copy of the
+# plan, after its seeds (ensemble/ensemble_member.mojo `_add_plan`, model_selection/msel_search_run.mojo).
 comptime META_VALUES_MARK: Float64 = -9.8e300
 
 
 def meta_values_asked(plan: MemberPlan) -> Bool:
-    """Whether the fits of the nested `plan` ask `meta_values_tell`: a classifier Pipeline with a step that reads y as
-    numbers, but for one that ends in a frozen classifier or in an estimator that reads -1 as no label, whose codes are
-    not the labels'. A compare for a leaf, once per nested estimator per admission."""
+    """Whether the fits of the nested `plan` ask `meta_values_tell` themselves: a classifier Pipeline with a step that reads
+    y as numbers, but for one that ends in a frozen classifier, whose classes are not its y's. A compare for a leaf
+    (whether one below `plan` asks: ensemble/ensemble_member.mojo `values_form`)."""
     return (_kind_renew(plan, META_PIPE_CLASSIFIER, META_PARAM_RENEW_LABELS)
-            and not _kind_renew(plan, META_PIPE_CLASSIFIER, META_PARAM_RENEW_FROZEN | META_PARAM_RENEW_SEMI))
+            and not _kind_renew(plan, META_PIPE_CLASSIFIER, META_PARAM_RENEW_FROZEN))
 
 
 def meta_values_tell(mut plan: MemberPlan, values: List[Float32]):
-    """`plan` told the numbers of its codes 0, 1, .. (none: the codes themselves), in the place of any it was told before
-    (a plan copied from an earlier fit's). Once per nested estimator per admission: the plan's copies carry it to every
-    fit."""
+    """`plan`, the copy one fit is made with, told the numbers of its codes 0, 1, .. (none: the codes themselves), before
+    any seeds it was given. Once per such fit: a few words."""
     _told_drop(plan, False, False, True)
     var words: List[Float64] = [META_VALUES_MARK, Float64(len(values))]
     for c in range(len(values)):  # small-loop(the classes)
@@ -699,12 +699,25 @@ def meta_carrier_compares(plan: MemberPlan) -> Bool:
             and plan.params[META_PARAM_SERVING] == META_PARAM_RENEW_COMPARED)
 
 
+#: The same word of a meta-estimator that hands its own y on to a classifier Pipeline with a step that reads y as numbers
+#: (`meta_values_asked`, at any depth), and holds neither a nested search nor a frozen classifier: each of its fits encodes
+#: y's labels and keeps their numbers for the fits below (ensemble/meta_admit_named.mojo `_values_given`).
+comptime META_PARAM_RENEW_VALUES = 4.0
+
+
+def meta_values_renews(plan: MemberPlan) -> Bool:
+    """Whether a state on `plan` is marked META_PARAM_RENEW_VALUES (never a search, whose own renew does it). Three
+    compares."""
+    return (plan.family == MEMBER_FAMILY_ENSEMBLE and len(plan.params) == META_PARAM_COUNT
+            and plan.params[META_PARAM_SERVING] == META_PARAM_RENEW_VALUES)
+
+
 def meta_carrier_alone(plan: MemberPlan) -> Bool:
     """Whether what a fit of a state on `plan` admits is all below it, a nested search (`meta_carrier_renews`) or a frozen
     classifier's classes (`meta_carrier_compares`), and nothing of its own kind's: a Voting, a Bagging, a OneVsRest, a
     Pipeline that ends in an estimator that reads -1 as no label: its column-vector y is raveled, with the warning, as that
     of the same estimator over any other is. Asked only of a fit given an (n, 1) y."""
-    return ((meta_carrier_renews(plan) or meta_carrier_compares(plan)
+    return ((meta_carrier_renews(plan) or meta_carrier_compares(plan) or meta_values_renews(plan)
              or _kind_renew(plan, META_PIPE_CLASSIFIER, META_PARAM_RENEW_SEMI)) and not (
         meta_vote_renews(plan) or meta_columns_renews(plan) or meta_nested_names_renews(plan) or meta_more_renews(plan)
         or _kind_renew(plan, META_PIPE_CLASSIFIER, META_PARAM_RENEW_LABELS | META_PARAM_RENEW_FROZEN)))
@@ -801,11 +814,12 @@ def meta_admit_renews(plan: MemberPlan) -> Bool:
     w28-compose), a classifier Pipeline with a step that reads y as numbers (`meta_pipe_renews`, lane w28-compose), a
     threshold classifier that reads its labels' values (`meta_more_renews`, lane w550-a7), a carrier of a frozen
     classifier (`meta_carrier_compares`, lane w971), a ClassifierChain or a RegressorChain, which reads the folds given
-    after construction (`meta_chain_kind`, lane w983). The C owner's fit asks it once per fit: a state of any other family
+    after construction (`meta_chain_kind`, lane w983), a meta-estimator that hands its y on to a Pipeline with a step that
+    reads it as numbers (`meta_values_renews`, lane w983). The C owner's fit asks it once per fit: a state of any other family
     pays one family compare (inside each test). ONE question for every kind."""
     return (meta_search_renews(plan) or meta_vote_renews(plan) or meta_rfe_renews(plan) or meta_carrier_renews(plan)
             or meta_columns_renews(plan) or meta_pipe_renews(plan) or meta_nested_names_renews(plan)
-            or meta_more_renews(plan) or meta_carrier_compares(plan) or meta_chain_kind(plan))
+            or meta_more_renews(plan) or meta_carrier_compares(plan) or meta_chain_kind(plan) or meta_values_renews(plan))
 
 
 def meta_chain_kind(plan: MemberPlan) -> Bool:
