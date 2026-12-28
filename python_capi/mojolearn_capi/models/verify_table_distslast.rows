@@ -1,10 +1,10 @@
-MOJOLEARN-VERIFY-DATA 2 table distslast 49552796463452092 5e58a4ec3302cfe04e52ed04d1a94699acac79ec3dc781254a04d02d16c1260b
+MOJOLEARN-VERIFY-DATA 2 table distslast 49552796463452092 e707c408abd13d9df14efb03d44767d81a74e564b8011ba58ac2b613a8538fe7
 unit 9
 distslast
 layout 10
 4282355162
 lanes 3
-187
+188
 reach 4323
 M
 N
@@ -785,9 +785,12 @@ i4282355162;s35:identity.judged.levy-stable-entropyi1;s0:i0;i0;i0;i58;t544;i11;s
 row 263
 0
 i4282355162;s28:identity.w831.zipf-steep-vari1;s0:i0;i0;i0;i58;t573;i11;s1:ai1;i1;i1;i1;i0;h8:0000000000004e40i44;s6:resulti45;i17;i46;i1;i43;x3c300000000779d3i47;x39b4484bfeebc2a0i48;s0:i49;i1;i50;i-1;i44;s6:resulti45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
-row 428
+row 441
 0
-i4282355162;s39:identity.w944.studentized-range-momentsi1;s0:i0;i0;i0;i58;t591;i11;s5:orderi1;i1;i2;i1;i1;t0;i11;s1:ki1;i1;i1;i1;i0;h8:0000000000000040i11;s2:dfi1;i1;i1;i1;i0;h8:0000000000001840i11;s3:loci1;i1;i2;i1;i1;t625;i11;s5:scalei1;i1;i2;i1;i1;t36;i44;s6:resulti45;i17;i46;i2;i43;x4024c8dc2e423980i43;x403232370b908e60i47;x3da5fd7fe1796495i48;s0:i49;i1;i50;i-1;i44;s6:resulti45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+i4282355162;s39:identity.w944.studentized-range-momentsi1;s0:i0;i0;i0;i58;t591;i11;s5:orderi1;i0;i1;i0;h8:0000000000000840i11;s1:ki1;i1;i1;i1;i0;h8:0000000000000040i11;s2:dfi1;i1;i1;i1;i0;h8:0000000000001840i11;s3:loci1;i1;i2;i1;i1;t625;i11;s5:scalei1;i1;i2;i1;i1;t36;i44;s6:resulti45;i17;i46;i2;i43;x4024c8dc2e423980i43;x405ffbb0d2986ee4i47;x3da5fd7fe1796495i48;s0:i49;i1;i50;i-1;i44;s6:resulti45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+row 433
+0
+i4282355162;s45:identity.w944.studentized-range-second-momenti1;s0:i0;i0;i0;i58;t591;i11;s5:orderi1;i0;i1;i0;h8:0000000000000040i11;s1:ki1;i1;i1;i1;i0;h8:0000000000000040i11;s2:dfi1;i1;i1;i1;i0;h8:0000000000001840i11;s3:loci1;i1;i2;i1;i1;t625;i11;s5:scalei1;i1;i2;i1;i1;t36;i44;s6:resulti45;i17;i46;i2;i43;d3;i43;x403232370b908e60i47;x3da5fd7fe1796495i48;s0:i49;i1;i50;i-1;i44;s6:resulti45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
 row 537
 0
 i4282355162;s36:identity.w944.gausshyper-expect-parti1;s0:i0;i0;i0;i58;t661;i11;s1:ai1;i1;i1;i1;i0;h8:000000000000f03fi11;s1:bi1;i1;i1;i1;i0;h8:000000000000f03fi11;s1:ci1;i1;i1;i1;i0;h8:000000000000f03fi11;s1:zi1;i1;i1;i1;i0;h8:000000000000f03fi11;s3:loci1;i1;i2;i1;i1;t688;i11;s5:scalei1;i1;i2;i1;i1;t724;i11;s2:lbi1;i1;i2;i1;i1;t760;i11;s2:ubi1;i1;i2;i1;i1;t796;i44;s6:resulti45;i17;i46;i2;i43;x3fc1751077b020c6i43;x3ffadb9c2c0c8300i47;x3da5fd7fe1796495i48;s0:i49;i1;i50;i-1;i44;s6:resulti45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
