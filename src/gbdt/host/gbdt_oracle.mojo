@@ -4012,7 +4012,8 @@ def gbdt_host_one_hot_grid(
                 rebind[HostF32Ptr](x_colmajor.unsafe_ptr()).unsafe_offset(f * n_rows), n_rows
             ) + 1
             if len(set_counts) > f and set_counts[f] > 0:
-                if categories > set_counts[f]:
+                # (the code `count` itself is the unseen category's: a warm fit's rows may hold it)
+                if categories > set_counts[f] + 1:
                     raise Error(
                         "categorical feature " + String(f) + " holds the code " + String(categories - 1)
                         + " past its " + String(set_counts[f]) + " categories"

@@ -11,6 +11,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import HostF32Ptr, host_predict_chunk
 from checks.fixed_point import choose_scale
 from gbdt.data.permutation import TRandom
+from gbdt.data.quantization import warm_sets_grid_check  # audit w1070a: a warm fit's category-set columns
 from gbdt.gpu_data.compressed_index_builder import build_layout
 from gbdt.gpu_data.feature_blocks import blocks_for
 from gbdt.host.gbdt_oracle import (
@@ -312,14 +313,19 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
     # (`rows_rule`) grows its trees, over a third plane of rows. One length test a fit for every other
     var rows_rule = len(split_constraints) == 1 and split_constraints[0].rows_rule
     if len(split_constraints) == 1 and split_constraints[0].has_sets():
-        if len(warm) == 1:
-            raise Error("a warm start continues a model of numeric columns only")
         var hot_in = List[Bool](length=n_features, fill=False)
         var set_counts = List[Int](length=n_features, fill=0)
         for k in range(len(split_constraints[0].set_feature)):  # small-loop(the fit's category-set columns)
             hot_in[split_constraints[0].set_feature[k]] = True
             set_counts[split_constraints[0].set_feature[k]] = split_constraints[0].set_count[k]
-        one_hot = gbdt_host_one_hot_grid(grid, x_colmajor, n_rows, n_features, hot_in, set_counts)
+        if len(warm) == 1:
+            # (audit w1070a; it was refused) a WARM fit's grid is the kept model's, its set columns' too: the member
+            # codes this fit's rows with the kept map, so each one's categories are the kept grid's
+            # (`warm_sets_grid_check`, the one statement of both columns' three drivers)
+            warm_sets_grid_check(grid.fold_counts, hot_in, set_counts)
+            one_hot = hot_in.copy()
+        else:
+            one_hot = gbdt_host_one_hot_grid(grid, x_colmajor, n_rows, n_features, hot_in, set_counts)
     if len(split_constraints) == 1:
         split_constraints[0].check_sets(one_hot)
     var layout = build_layout(grid.fold_counts, one_hot)

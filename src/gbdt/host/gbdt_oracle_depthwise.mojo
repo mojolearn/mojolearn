@@ -2499,8 +2499,14 @@ def _ns_fit_loop[count_drawn: Bool](
     if ff_on:
         if perm_count != 1:
             raise Error("feature_fraction below 1 is restated on one permutation only")
+        # (audit w1070a) the category-set columns of HistGradientBoosting's
+        # categorical_features are sampled as any column (max_features below 1
+        # with categorical features, which was refused): a dropped one has no
+        # fold in the tree's layout, so no scan reads it; every other one-hot
+        # column is refused as before
+        var ff_sets = len(split_constraints) == 1 and split_constraints[0].has_sets()
         for f in range(n_features):  # small-loop(one flag per column): an option check that only raises
-            if one_hot[f]:
+            if one_hot[f] and not ff_sets:
                 raise Error("feature_fraction<1 supports numeric features only; one_hot input refused")
 
     var blocks = blocks_for(layout, n_rows)
@@ -3059,6 +3065,11 @@ def gbdt_ctr_host_fit_non_symmetric(
     eval_group_sizes: List[Int] = List[Int](),
     eval_at: Int = DEFAULT_NDCG_CUTOFF,
     split_constraints: List[TSplitConstraints] = List[TSplitConstraints](),
+    # (audit w1070a) empty, or the kept model of a WARM fit with category-set
+    # columns (scikit-learn's warm_start with categorical_features): its
+    # borders are the fit's grid (`gbdt_ctr_host_prelude`'s `kept_grid`) and
+    # its scores the cursors' start (`_ns_fit_core`), as the numeric entry's
+    warm: List[GbdtHostWarm] = List[GbdtHostWarm](),
 ) raises -> GbdtCtrHostNsFit:
     """`train` with `cat_features` / `one_hot_features` columns, then
     `fit_with_test`'s non-symmetric arm, Plain boosting: the columns, grids,
@@ -3099,11 +3110,17 @@ def gbdt_ctr_host_fit_non_symmetric(
         set_counts = List[Int](length=n_features, fill=0)
         for k in range(len(split_constraints[0].set_feature)):  # small-loop(the fit's category-set columns)
             set_counts[split_constraints[0].set_feature[k]] = split_constraints[0].set_count[k]
+    var kept_grid = List[GbdtHostGrid]()
+    if len(warm) == 1:
+        if len(set_counts) == 0:
+            raise Error("a warm start continues a model of numeric columns only")
+        kept_grid.append(warm[0].grid())
     var shape = gbdt_ctr_host_prelude(
         x_colmajor, y, n_rows, n_features, params.base, flags,
         permutation_count, ctr_estimation_permutation_id, 1, eval.x_colmajor,
         eval.n_rows, max_ctr_complexity, grid, cindexes, test_cindex, one_hot,
         tables, tree_state, query_sizes=group_sizes, set_counts=set_counts,
+        kept_grid=kept_grid,
     )
     if len(tree_state) != 0:
         # `fit_with_test`'s words (`doc_parallel_boosting.mojo:3915`)
@@ -3126,7 +3143,7 @@ def gbdt_ctr_host_fit_non_symmetric(
     var model = _ns_fit_core(
         cindexes, shape.est_perm, y, n_rows, shape.n_columns, grid,
         shape.layout, one_hot, params, eval, test_cindex, start, weights,
-        group_sizes, eval_group_sizes, eval_at, fit_constraints,
+        group_sizes, eval_group_sizes, eval_at, fit_constraints, warm,
     )
     return GbdtCtrHostNsFit(model^, one_hot^, tables^, shape.ctr_column_count)
 

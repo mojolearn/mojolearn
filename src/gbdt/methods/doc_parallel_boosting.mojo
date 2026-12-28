@@ -4227,8 +4227,13 @@ def fit_with_test(
                 " combination slots are pinned in the fit's layout"
             )
     if feature_fraction < 1:
+        # (audit w1070a) not the category-set columns of HistGradientBoosting's
+        # categorical_features (`gbdt/train.mojo`, the same statement): the
+        # per-tree sample draws one as any column, and each tree's set tables
+        # follow its layout (`TSetSplitWorkspace.refresh`)
+        var ff_sets = len(split_constraints) == 1 and split_constraints[0].has_sets()
         for fi in range(len(one_hot)):  # small-loop(one_hot: one flag per feature): a parameter check that only raises
-            if one_hot[fi]:
+            if one_hot[fi] and not ff_sets:
                 raise Error("feature_fraction<1 supports numeric features only")
     var approx_dim = 1
     if objective == OBJECTIVE_MULTICLASS:

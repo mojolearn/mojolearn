@@ -376,6 +376,7 @@ from gbdt.data.quantization import (
     ONE_HOT_MAX_CATEGORIES,
     one_hot_grid_borders,
     one_hot_grid_folds,
+    warm_sets_grid_check,
     nan_substitution,
     nan_value_treatment,
 )
@@ -1316,8 +1317,12 @@ def train(
         for f in range(len(cat_features)):  # small-loop(cat_features: per-feature option flags): option validation, reads no data
             if cat_features[f]:
                 raise Error("feature_fraction<1 supports numeric features only; categorical/CTR input refused")
+        # (audit w1070a) not the category-set columns of HistGradientBoosting's
+        # categorical_features: the per-tree sample draws one as any column
+        # (max_features below 1 with categorical features, which was refused)
+        var ff_sets = len(split_constraints) == 1 and split_constraints[0].has_sets()
         for f in range(len(one_hot)):  # small-loop(one_hot: per-feature option flags): option validation, reads no data
-            if one_hot[f]:
+            if one_hot[f] and not ff_sets:
                 raise Error("feature_fraction<1 supports numeric features only; one_hot input refused")
     # lane gbdt-cpu-rest-4-tail (2026-11-23): the border-count and depth
     # limits, the host column's own body (`check_tree_limits`)
@@ -2676,6 +2681,18 @@ def train(
     var borders = List[List[Float32]]()
     var fold_counts = List[Int]()
     var column_nan_treatment = List[Int]()
+    # (lane w1070) a fit with category-set columns: each one's category
+    # count, by column, for its grid (one test a fit without them); (audit
+    # w1070a) made before the warm arm, which holds them against the kept
+    # model's grid
+    var column_set_counts = List[Int]()
+    if len(split_constraints) == 1 and split_constraints[0].has_sets():
+        column_set_counts = List[Int](length=n_columns, fill=0)
+        for c in range(n_columns):  # small-loop(n_columns: column plan entries): a set column's count, once per fit
+            if column_src_feature[c] >= 0:
+                var set_at = split_constraints[0].set_at(column_src_feature[c])
+                if set_at >= 0:
+                    column_set_counts[c] = split_constraints[0].set_count[set_at]
     var warm = Optional[WarmStart]()
     if len(stage_options) == 1 and stage_options[0].warm():
         # lane w707: a warm fit's grid is the kept model's own borders, so
@@ -2691,8 +2708,14 @@ def train(
                 + String(n_columns)
             )
         for f in range(n_columns):  # small-loop(n_columns: column plan entries): option flags that only raise
-            if column_one_hot[f] or column_ctr_grid[f] >= 0:
+            # (audit w1070a) a category-set column is kept as every column is
+            # (a one-hot column of any other fit is refused as before)
+            if (column_one_hot[f] and len(column_set_counts) == 0) or column_ctr_grid[f] >= 0:
                 raise Error("a warm start continues a model of numeric columns only")
+        if len(column_set_counts) > 0:
+            # the kept grid's cells of each set column are this fit's
+            # categories: the member coded the rows with the kept map
+            warm_sets_grid_check(kept_tm.fold_counts, column_one_hot, column_set_counts)
         swap(borders, kept_tm.borders)
         swap(fold_counts, kept_tm.fold_counts)
         swap(column_nan_treatment, kept_tm.nan_treatment)
@@ -2705,16 +2728,6 @@ def train(
             )
         )
     else:
-        # (lane w1070) a fit with category-set columns: each one's category
-        # count, by column, for its grid (one test a fit without them)
-        var column_set_counts = List[Int]()
-        if len(split_constraints) == 1 and split_constraints[0].has_sets():
-            column_set_counts = List[Int](length=n_columns, fill=0)
-            for c in range(n_columns):  # small-loop(n_columns: column plan entries): a set column's count, once per fit
-                if column_src_feature[c] >= 0:
-                    var set_at = split_constraints[0].set_at(column_src_feature[c])
-                    if set_at >= 0:
-                        column_set_counts[c] = split_constraints[0].set_count[set_at]
         var grid = _quantize_training_columns(
             ctx, columns, column_one_hot, column_ctr_grid,
             dep_ordinal_of_column, dep_dev_by_perm, ctr_grids, n_rows,

@@ -1910,9 +1910,14 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     if feature_fraction < 1.0 and any_cat_flag:
         # `train`'s words (gbdt/train.mojo), its cat_features loop first
         raise Error("feature_fraction<1 supports numeric features only; categorical/CTR input refused")
-    if feature_fraction < 1.0 and any_one_hot_flag:
+    if feature_fraction < 1.0 and any_one_hot_flag and not (
+        len(split_constraints) == 1 and split_constraints[0].has_sets()
+    ):
         # and its one_hot loop (lane gbdt-cpu-rest-4-cat: this was the
-        # categorical sentence for a one-hot column)
+        # categorical sentence for a one-hot column). (audit w1070a) Not the
+        # category-set columns of HistGradientBoosting's categorical_features:
+        # the per-tree sample draws one as any column (max_features below 1
+        # with categorical features, which was refused)
         raise Error("feature_fraction<1 supports numeric features only; one_hot input refused")
     # and the numeric symmetric Logloss / RMSE loop (gbdt_host_boost, the
     # same two helpers), and the symmetric pointwise losses, grouped ones
@@ -2233,6 +2238,9 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             gbdt_host_warm(
                 stage_options[0], x_address, n_rows, n_features,
                 eval_x_address, n_eval_rows, warm_dim,
+                # (audit w1070a) a warm fit with category-set columns keeps
+                # the kept model's one-hot columns
+                len(split_constraints) == 1 and split_constraints[0].has_sets(),
             )
         )
     if len(stage_options) == 1 and stage_options[0].staged():
@@ -2569,6 +2577,9 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                 x, y, n_rows, n_features, tp, flags, permutation_count,
                 ctr_permutation_id, ev^, max_ctr_complexity, ns_start,
                 row_weights, split_constraints=split_constraints,
+                # (audit w1070a) the kept model of a warm fit with
+                # category-set columns; empty for every other fit
+                warm=warm,
             )
             text = gbdt_text_with_bias(
                 gbdt_ctr_host_ns_model_text(cat_ns), len(cat_ns.model.losses),

@@ -1190,6 +1190,8 @@ struct TSetSplitWorkspace(Movable):
     var d_order: DeviceBuffer[DType.uint32]
     var d_leaf_sets: DeviceBuffer[DType.uint32]
     var h_leaf_sets: HostBuffer[DType.uint32]
+    #: the histogram cells the skip plane holds (`refresh` grows it)
+    var skip_cells: Int
 
     def __init__(
         out self,
@@ -1245,6 +1247,54 @@ struct TSetSplitWorkspace(Movable):
         self.h_leaf_sets = ctx.enqueue_create_host_buffer[DType.uint32](
             slots * SET_WORDS
         )
+        self.skip_cells = cells
+
+    def refresh(
+        mut self,
+        ctx: DeviceContext,
+        layout: CompressedIndexLayout,
+        spec: TSplitConstraints,
+    ) raises:
+        """(audit w1070a) The column table and the skip plane for THIS tree's
+        layout. A fit whose trees share one layout stages them once, at the
+        build, and pays here one compare of two words a set column, on the
+        host. A fit with a per-tree feature sample (scikit-learn's
+        max_features below 1, `gbdt/gpu_data/feature_sampling.mojo`) lays
+        each tree out anew: a set column's cells move, or it has none (not
+        drawn: its record then holds no cell and its scan finds no
+        candidate). The staging is then rewritten and copied again, behind a
+        drain: the tree before may still read it (the sample's own projection
+        drains the same stream at each tree). Called once per tree."""
+        var cells = layout.hist_cells if layout.hist_cells > 0 else 1
+        var moved = cells > self.skip_cells
+        for k in range(self.n_sets):  # small-loop(the fit's category-set columns)
+            ref f = layout.features[spec.set_feature[k]]
+            var r = k * SET_COL_WORDS
+            if (
+                self.h_cols.unsafe_ptr().unsafe_load(r) != f.first_fold_index
+                or self.h_cols.unsafe_ptr().unsafe_load(r + 1) != f.folds
+            ):
+                moved = True
+        if not moved:
+            return
+        ctx.synchronize()
+        if cells > self.skip_cells:
+            self.h_skip = ctx.enqueue_create_host_buffer[DType.uint8](cells)
+            self.d_skip = ctx.enqueue_create_buffer[DType.uint8](cells)
+            self.skip_cells = cells
+        for c in range(self.skip_cells):  # driver-loop: over histogram cells (the skip plane, once per sampled tree)
+            self.h_skip.unsafe_ptr().unsafe_store(c, UInt8(0))
+        for k in range(self.n_sets):  # driver-loop: over the fit's category-set columns (once per sampled tree)
+            ref f = layout.features[spec.set_feature[k]]
+            var r = k * SET_COL_WORDS
+            self.h_cols.unsafe_ptr().unsafe_store(r, f.first_fold_index)
+            self.h_cols.unsafe_ptr().unsafe_store(r + 1, f.folds)
+            for b in range(Int(f.folds)):  # driver-loop: over one set column's cells
+                self.h_skip.unsafe_ptr().unsafe_store(
+                    Int(f.first_fold_index) + b, UInt8(1)
+                )
+        ctx.enqueue_copy(dst_buf=self.d_cols, src_ptr=self.h_cols.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=self.d_skip, src_ptr=self.h_skip.unsafe_ptr())
 
 
 struct TConstraintWorkspace(Movable):
@@ -2569,6 +2619,13 @@ def fit_non_symmetric_tree[
                 "fit_non_symmetric_tree: the fit's category-set columns have"
                 " no workspace"
             )
+        if sets_fit:
+            # (audit w1070a) the set columns' cells in THIS tree's layout: a
+            # per-tree feature sample (max_features below 1) lays each tree
+            # out anew, so the column table and the skip plane are staged
+            # again when a set column's cells moved; host compares only, one
+            # a set column, for a fit whose trees share one layout
+            dws[0].cons[0].sets[0].refresh(ctx, layout, cons_spec[0])
         if cons_shaping:
             dws[0].cons[0].begin_tree(ctx)
     comptime if count_drawn:
@@ -3652,11 +3709,21 @@ def fit_non_symmetric_tree[
                     # (lane w1070) a fit with category-set columns scans
                     # them in a launch of their own behind this one, whose
                     # skip plane is then the fit's (the set columns' cells
-                    # closed); one test a launch for every other bounded fit
+                    # closed); one test a launch for every other bounded fit.
+                    # (audit w1070a) WHY A LAUNCH OF ITS OWN, and not blocks
+                    # of the bounded scan's: that kernel's blocks stride the
+                    # histogram cells of every column, a set scan's block is
+                    # one (leaf, column) with a thread a category and three
+                    # shared arrays; one kernel holding both would carry the
+                    # set body in the kernel every bounded fit launches (its
+                    # size on Metal, AGENTS.md part 6, and a run-time choice
+                    # between two float bodies), which a fit without
+                    # categorical features must not pay. The set workspace is
+                    # read through `cw` (one path into the fit's workspace:
+                    # no second reference beside it in one launch)
                     if sets_fit:
-                        ref sw_scan = dws[0].cons[0].sets[0]
                         ctx.enqueue_function[compute_optimal_split_bounded_kernel](
-                            sw_scan.d_skip.unsafe_ptr(),
+                            cw.sets[0].d_skip.unsafe_ptr(),
                             Int32(hist_cells_per_leaf),
                             bff.unsafe_ptr(),
                             hist.unsafe_ptr(),
@@ -3680,7 +3747,7 @@ def fit_non_symmetric_tree[
                         # category and nothing per node
                         mgr.stream_kernel()
                         ctx.enqueue_function[set_scan_kernel](
-                            sw_scan.d_cols.unsafe_ptr(),
+                            cw.sets[0].d_cols.unsafe_ptr(),
                             Int32(hist_cells_per_leaf),
                             hist.unsafe_ptr(),
                             part_stats.unsafe_ptr(),
@@ -3694,11 +3761,11 @@ def fit_non_symmetric_tree[
                             Int32(cw.n_features),
                             cw.d_part_cons.unsafe_ptr(),
                             cw.d_allowed.unsafe_ptr(),
-                            sw_scan.d_gain.unsafe_ptr(),
-                            sw_scan.d_candidate.unsafe_ptr(),
-                            sw_scan.d_count.unsafe_ptr(),
-                            sw_scan.d_order.unsafe_ptr(),
-                            grid_dim=(sw_scan.n_sets, b_rows, 1),
+                            cw.sets[0].d_gain.unsafe_ptr(),
+                            cw.sets[0].d_candidate.unsafe_ptr(),
+                            cw.sets[0].d_count.unsafe_ptr(),
+                            cw.sets[0].d_order.unsafe_ptr(),
+                            grid_dim=(cw.sets[0].n_sets, b_rows, 1),
                             block_dim=(SET_SCAN_BLOCK, 1, 1),
                         )
                     else:
@@ -4009,7 +4076,11 @@ def fit_non_symmetric_tree[
                     # against the fold's ordered winner; when the set wins,
                     # the leaf's record and its set words (the device's
                     # plane, by leaf slot). Before the prospect, which reads
-                    # the record
+                    # the record. (audit w1070a) A launch of its own because
+                    # it reads the fold's record: inside the fold kernel it
+                    # would be in the kernel every Lossguide fit launches, and
+                    # inside the prospect kernel it would not run for a fit
+                    # without monotone signs, which launches none
                     ref sw_merge = dws[0].cons[0].sets[0]
                     ctx.enqueue_function[set_winner_merge_kernel](
                         d_winner.unsafe_ptr(),
@@ -4162,7 +4233,14 @@ def fit_non_symmetric_tree[
                     if sets_fit:
                         # (lane w1070) the leaves' set words come home in
                         # this wait (a set fit never takes the branch above:
-                        # its rounds are synchronous)
+                        # its rounds are synchronous). (audit w1070a) A copy
+                        # of its own, every scored round: the host writes a
+                        # split's set into the tree at THIS round's split,
+                        # and a leaf's slot is written again when its left
+                        # child is scored, so the words cannot wait for the
+                        # tree's end; inside the winner record they would
+                        # make every fit's record thirteen words for five.
+                        # Eight words a leaf slot, no wait of its own
                         ref sw_read = dws[0].cons[0].sets[0]
                         ctx.enqueue_copy(
                             dst_ptr=sw_read.h_leaf_sets.unsafe_ptr(),

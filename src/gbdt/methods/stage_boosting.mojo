@@ -373,12 +373,12 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
     # (`rows_rule`), over a third plane of rows. Every other one-hot column is refused as before
     var sets_fit = len(split_constraints) == 1 and split_constraints[0].has_sets()
     var rows_rule = len(split_constraints) == 1 and split_constraints[0].rows_rule
+    # (audit w1070a) A warm fit of one is not refused here any more: its grid is the kept model's, set columns
+    # included (gbdt/train.mojo, `warm_sets_grid_check`), and the kept trees are read with their sets (`predict`,
+    # `warm_test_cursor`: the walkers of a category-set node)
     for f in range(len(one_hot)):  # small-loop(one flag per feature): an option check that only raises
         if one_hot[f] and not sets_fit:
             raise Error("the stage driver reads numeric columns only")
-    if sets_fit:
-        if warm:
-            raise Error("a warm start continues a model of numeric columns only")
     var classes = num_classes if options.class_trees else 1
     var approx_dim = num_classes if options.class_trees else 1  # (lane w1067) one score column a class, none held at 0
     var tree_objective = OBJECTIVE_LOGLOSS if options.class_trees else objective

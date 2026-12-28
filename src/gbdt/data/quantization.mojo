@@ -214,3 +214,20 @@ def one_hot_grid_folds(categories: Int) -> Int:
     a column of one category. The grid holds as many borders (`one_hot_grid_borders`): the last bin, a code past the
     fitted ones, has no cell, as the last bin of an ordered column has none."""
     return categories if categories >= 2 else 0
+
+
+def warm_sets_grid_check(fold_counts: List[Int], one_hot: List[Bool], set_counts: List[Int]) raises:
+    """(audit w1070a) A WARM fit with category-set columns (scikit-learn's categorical_features under
+    warm_start=True) takes the kept model's grid, as every warm fit does; its rows are coded with the kept model's
+    category map (gbdt/gbdt_member.mojo `_fit_body`, `sets_kept`), so each set column's categories (`set_counts[f]`,
+    0 for any other column) must be the cells the kept grid gives that column (`fold_counts[f]`). One statement for
+    the device trainer and both host drivers; a few compares, once per such fit. `one_hot`: this fit's set columns."""
+    for f in range(len(fold_counts)):  # small-loop(one flag per column, once per warm categorical fit)
+        if f >= len(one_hot) or not one_hot[f]:
+            continue
+        var count = set_counts[f] if f < len(set_counts) else 0
+        if fold_counts[f] != one_hot_grid_folds(count):
+            raise Error(
+                "a warm start keeps the first fit's categories: categorical feature " + String(f) + " has "
+                + String(count) + " in this fit and " + String(fold_counts[f]) + " cells in the kept model's grid"
+            )

@@ -133,6 +133,7 @@ from gbdt.data.quantization import (
     ONE_HOT_MAX_CATEGORIES,
     one_hot_grid_borders,
     one_hot_grid_folds,
+    warm_sets_grid_check,
 )
 from gbdt.gpu_data.compressed_index_builder import (
     CompressedIndexLayout,
@@ -655,6 +656,10 @@ def gbdt_ctr_host_prelude(
     # category, so the unseen category's code (the count itself) has a bin of
     # its own at predict; read once per one-hot column, at the grid
     set_counts: List[Int] = List[Int](),
+    # (audit w1070a) empty, or the kept model's grid of a WARM fit with
+    # category-set columns: the fit's grid, in place of the one made from
+    # its rows (read once, where the grid is made)
+    kept_grid: List[GbdtHostGrid] = List[GbdtHostGrid](),
 ) raises -> GbdtCtrHostShape:
     """Everything a categorical host fit does before its boosting loop
     (steps 1 to 4 of the module docstring, and the held-out index of step
@@ -886,7 +891,8 @@ def gbdt_ctr_host_prelude(
         fold_counts.append(0)
         nan_treatment.append(NAN_TREATMENT_AS_IS)
         one_hot.append(column_kind[c] == GBDT_COL_ONE_HOT)
-    if len(float_cols) > 0:
+    if len(float_cols) > 0 and len(kept_grid) == 0:
+        # (not for a warm fit, whose grid is the kept model's, below)
         var fx = List[Float32](length=len(float_cols) * n_rows, fill=Float32(0.0))
         for k in range(len(float_cols)):  # driver-loop: over the float columns, each one's rows across the tasks
             _ctr_copy_into(columns[float_cols[k]], 0, n_rows, fx, k * n_rows)
@@ -904,8 +910,10 @@ def gbdt_ctr_host_prelude(
         if column_kind[c] == GBDT_COL_ONE_HOT:
             var categories = _ctr_max_code(columns[c]) + 1
             if len(set_counts) > 0 and column_src[c] >= 0 and set_counts[column_src[c]] > 0:
-                # a category-set column: its codes are its map's, 0 .. count - 1 (a training row holds no other)
-                if categories > set_counts[column_src[c]]:
+                # a category-set column: its codes are its map's, 0 .. count - 1, and `count` itself for a category
+                # the map does not hold (a warm fit's rows may hold one: its bin has no histogram cell, so the
+                # scans do not read those rows and the split routes them as it routes a missing value)
+                if categories > set_counts[column_src[c]] + 1:
                     raise Error(
                         "categorical feature " + String(column_src[c]) + " holds the code "
                         + String(categories - 1) + " past its " + String(set_counts[column_src[c]]) + " categories"
@@ -950,6 +958,30 @@ def gbdt_ctr_host_prelude(
                     bs = compute_ctr_borders(columns[c], grid_desc)
             fold_counts[c] = len(bs)
             borders[c] = bs^
+    if len(kept_grid) == 1:
+        # (audit w1070a) A WARM fit with category-set columns: the kept
+        # model's grid in this fit's place, column for column, as the numeric
+        # warm fit takes it (`gbdt_host_fit_non_symmetric`): the kept trees
+        # and the new ones then split the same bins. Each set column's
+        # categories (the fold count made above from the fit's map, which is
+        # the kept one) are held against it. One column a feature: no CTR
+        # column and no slot
+        if n_columns != n_features or len(kept_grid[0].fold_counts) != n_columns:
+            raise Error(
+                "a warm start needs the kept model's columns: it has "
+                + String(len(kept_grid[0].fold_counts)) + " and this fit " + String(n_columns)
+            )
+        var kept_counts = List[Int](length=n_columns, fill=0)
+        for c in range(n_columns):  # small-loop(one word per column, once per warm categorical fit)
+            if column_src[c] != c or (column_kind[c] != GBDT_COL_FLOAT and column_kind[c] != GBDT_COL_ONE_HOT):
+                raise Error("a warm start continues a model of numeric and categorical columns only")
+            if column_kind[c] == GBDT_COL_ONE_HOT and len(set_counts) > c:
+                kept_counts[c] = set_counts[c]
+        warm_sets_grid_check(kept_grid[0].fold_counts, one_hot, kept_counts)
+        for c in range(n_columns):  # small-loop(one grid per column, once per warm categorical fit)
+            borders[c] = kept_grid[0].borders[c].copy()
+            fold_counts[c] = kept_grid[0].fold_counts[c]
+            nan_treatment[c] = kept_grid[0].nan_treatment[c]
     var grid = GbdtHostGrid(borders^, fold_counts^, nan_treatment^)
     var layout = build_layout(grid.fold_counts, one_hot)
 
