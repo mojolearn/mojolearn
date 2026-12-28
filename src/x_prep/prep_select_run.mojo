@@ -61,7 +61,7 @@ from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_own,
     MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_F32, MEMBER_F64, MEMBER_I32,
     MEMBER_CAN_COEF, MEMBER_CAN_IMPORTANCES, MEMBER_CAN_CLASSIFIER, MEMBER_BLOCK_COEF,
-    MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS,
+    MEMBER_BLOCK_FEATURE_IMPORTANCES,
 )
 from core.member_abi import MEMBER_FIT_OPTIONS  # audit doors-meta G: a nested estimator's own fit option words
 from core.member_abi import member_fit_lent  # lane nested-meta: a nested estimator's lent words at its fit
@@ -72,13 +72,12 @@ from core.member_families import (
     MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_PLS, MEMBER_FAMILY_XNEIGHBORS,
 )
 from core.member_notices import member_notices_take
-from x_linear.bayes_sigma_run import xl_bayes_sigma_run
 from core.member_set_run import MemberFitExtras, member_fit_extras_apply, member_fit_extras_clear
 from core.member_set_run import member_fit_extras_options_clear
 # lane seams (2026-12-10): the RFE words, counts, source rule and final plan (core) and the fit's request / result
 # types (a prep leaf), moved there unchanged so the meta admission and the META member name them without this RUN
 # (only the names this module itself reads: every other importer names core/rfe_source.mojo directly)
-from core.rfe_source import RFE_COMPUTED_BAYES_SIGMA, rfe_final_plan
+from core.rfe_source import rfe_final_plan
 from x_prep.rfe_fit_words import RfeFitPlan, RfeFitResult
 # lane w550-a2: SelectFromModel on RFE's body (RFE_MODE_FROM_MODEL) and its one selection rule
 from x_prep.rfe_fit_words import RFE_MODE_FROM_MODEL
@@ -446,9 +445,7 @@ def rfe_round_stage(mut prog: ClsProgram, keys: RfeKeys, var words: List[Float32
 
 
 # (lane seams, 2026-12-10: RFE_NO_IMPORTANCES, RfeSource, rfe_member_source, the block codes (rfe_block_code / _of /
-# _row_of, RFE_COMPUTED_*), THE NAMED-ARRAY TABLE (rfe_named_block) and rfe_member_source_named moved unchanged to
-# core/rfe_source.mojo, imported back above; _XL_BLOCK_FACTOR, read only by `_rfe_bayes_sigma`, stays.)
-comptime _XL_BLOCK_FACTOR = MEMBER_BLOCK_FAMILY + 10  # core/xlinear_member.mojo XL_MEMBER_BLOCK_FACTOR
+# _row_of), THE NAMED-ARRAY TABLE (rfe_named_block) and rfe_member_source_named moved unchanged to core/rfe_source.mojo.)
 
 
 def rfe_member_fit(plan: MemberPlan, mut call: MemberCall, x: Int, n: Int, k: Int, y: Int, y_dtype: Int,
@@ -514,32 +511,7 @@ def rfe_member_importances(plan: MemberPlan, mut call: MemberCall, x: Int, n: In
     nothing was staged."""
     rfe_member_fit(plan, call, x, n, m, y, y_dtype, extras, columns)
     member_notices_take(plan, call.state, notices)
-    if block == RFE_COMPUTED_BAYES_SIGMA:
-        return _rfe_bayes_sigma(plan, call, m, rows)
     return fitted_importances(plan, call, m, block, squared, hops, rows)  # (core/select_model_rule.mojo, the one read)
-
-
-def _rfe_bayes_sigma(plan: MemberPlan, mut call: MemberCall, m: Int, mut rows: Int) raises -> List[Float32]:
-    """BayesianRidge's sigma_ of the round's fitted state (m x m words, `rows` = m), formed from its factor block
-    ((m + 1) x m: V, then the clamped eigenvalues) and its scalars [intercept, alpha_, lambda_, n_iter] by the
-    property's own RUN (`xl_bayes_sigma_run`, parallel over the cells)."""
-    call.flags = 0
-    call.block = MEMBER_BLOCK_SCALARS
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-    if not call.dst.dense_host(MEMBER_F64) or call.dst.rows * call.dst.cols < 3:
-        raise Error("ValueError: mojolearn: RFE: a BayesianRidge member's scalars are [intercept, alpha_, lambda_, n_iter]")
-    var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
-    var alpha = scalars[unsafe_offset=1]
-    var lam = scalars[unsafe_offset=2]
-    call.block = _XL_BLOCK_FACTOR
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-    var view = call.dst
-    if view.cols != m or view.rows != m + 1 or not view.dense_host(MEMBER_F32):
-        raise Error("ValueError: mojolearn: RFE importances have " + String(view.cols) + " columns, expected " + String(m))
-    var words = List[Float32](length=m * m, fill=0)
-    xl_bayes_sigma_run(view.data, view.data + 4 * m * m, m, alpha, lam, Int(words.unsafe_ptr()))
-    rows = m
-    return words^
 
 
 # (lane seams, 2026-12-10: rfe_final_plan moved unchanged to core/rfe_source.mojo, imported back above.)

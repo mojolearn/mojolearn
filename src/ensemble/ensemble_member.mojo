@@ -432,7 +432,7 @@ from core.meta_words import META_BLOCK_PREFIT_LABELS, META_SELECT_UNFITTED, Meta
 from core.member_labels_types import MEMBER_LABELS_TEXT
 from core.state_copy_words import state_copy_refusal  # audit w934a: a refused copy of a given estimator, in the user's words
 # lane w931a: the read of a fitted estimator's importances and SelectFromModel's rule, one body with RFE's rounds
-from core.rfe_source import RFE_COMPUTED_BAYES_SIGMA, rfe_block_of
+from core.rfe_source import rfe_block_of
 from core.select_model_rule import SELECT_THRESHOLD_FITTED_L1, fitted_importances, fitted_l1_ratio, select_support
 from xtrees.trees_calibrated_fit_run import calibrated_fit_scores_run
 from core.member_labels import member_labels_encode_columns  # lane w550-a7: ClassifierChain's outputs' labels
@@ -13052,9 +13052,6 @@ def _prefit_read(slot: _SlotPtr, plan: MemberPlan, state: Int, features: Int, cl
     if slot[].refusal.byte_length() > 0:
         raise Error(slot[].refusal.copy())  # a kind with no importance block
     var block = Int(slot[].words[META_RFE_BLOCK])
-    if block == RFE_COMPUTED_BAYES_SIGMA:
-        raise Error("NotImplementedError: mojolearn: SelectFromModel(prefit=True) does not read sigma_ of a fitted "
-                    + "BayesianRidge; use importance_getter='coef_'")
     var d = features
     if d < 1:
         var probe = MemberCall(plan.route, state)

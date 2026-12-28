@@ -131,6 +131,15 @@
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 0.0, 1.0, 2.0]}, {"key": "y", "dtype": "I64", "shape": [4], "data": [5, 7, 7, 9]}]},
              {"method": "decision_function", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 2.0]}]}]},
 
+  {"lane": "identity.w1028a.prefit-selected-by-a-covariance", "profile": "identity",
+   "note": "SelectFromModel(BayesianRidge fitted on (2, 1), (2, -1), (-2, 1), (-2, -1) with y = 5, 3, -3, -4, prefit=True, importance_getter='sigma_'): transform of (5, 7), (8, 9) with no fit of the selector.",
+   "expect": {"values": [7.0, 9.0], "atol": 0},
+   "expect_source": "scikit-learn 1.9.1 linear_model/_bayes.py: sigma_ is the inverse of alpha_ X'X + lambda_ I over the centered X. The columns are centered and orthogonal with X'X = diag(16, 4), so sigma_ is diagonal with 1 / (16 alpha_ + lambda_) below 1 / (4 alpha_ + lambda_) for every alpha_ above 0. The importances are the sums of the absolute columns and the threshold their mean, which lies between the two: the second column is kept. Fault arm w1028a-covariance-read-as-coef: the weights X'y / diag, 30/16 and 3/4 each shrunk, keep the first: 5, 8: WRONG.",
+   "estimator": "SelectFromModel",
+   "make": [{"estimator": "BayesianRidge", "construct": {}, "fit": true, "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [2.0, 1.0, 2.0, -1.0, -2.0, 1.0, -2.0, -1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [5.0, 3.0, -3.0, -4.0]}]}],
+   "refs": {"estimator": 0}, "construct": {"prefit": true, "importance_getter": "sigma_"}, "fit": false,
+   "calls": [{"method": "transform", "digest": true, "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [5.0, 7.0, 8.0, 9.0]}]}]},
+
   {"lane": "identity.w1028a.dictionary-step", "profile": "identity",
    "note": "Pipeline([('atoms', DictionaryLearning(n_components=1, max_iter=10)), ('line', LinearRegression())]) (alpha 1, fit_algorithm 'lars', transform_algorithm 'omp') fitted on 3, -2 with y = 5, -4, then predict of 3 and -2.",
    "expect": {"values": [8.0, -7.0], "atol": 1e-3},
