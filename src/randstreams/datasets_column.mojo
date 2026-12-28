@@ -29,17 +29,25 @@ struct DsWords(ImplicitlyCopyable, Movable):
 
 
 struct DsAnswer(ImplicitlyCopyable, Movable):
-    """What a generator writes: three float32 arrays and one int64 array (randstreams/datasets_cells.mojo)."""
+    """What a generator writes: three float32 arrays and one int64 array (randstreams/datasets_cells.mojo).
+
+    `there` (lane w1009; the device column only, for a caller that keeps device answers: the entry's `DsOut`): every
+    address the column is given for an answer of at least one element (`x` / `y` / `z` / `l`, `members`' bytes, a CSR
+    answer's offsets and, with entries, its columns and values) is DEVICE memory on the session's context that the
+    caller's owner keeps past the column (core/device_lent.mojo `LentAnswers`). The column writes there through a view,
+    owns none of it, frees none of it and brings none of it home."""
     var x: DsWords
     var y: DsWords
     var z: DsWords
     var l: DsWords
+    var there: Bool
 
     def __init__(out self, x: DsWords):
         self.x = x
         self.y = DsWords(0, 0)
         self.z = DsWords(0, 0)
         self.l = DsWords(0, 0)
+        self.there = False
 
 
 def ds_to(field: ResultArray, count: Int) -> DsWords:
@@ -73,6 +81,12 @@ trait DsColumn(Deinitable, Movable):
         ...
 
     def take_longs(mut self, at: Int, count: Int) raises -> List[Int64]:
+        ...
+
+    def leave_floats(mut self, at: Int, count: Int, to: Int) raises:
+        """`count` >= 1 float32 work words from `at` copied into the device words at address `to`, which the caller's
+        owner keeps (`DsAnswer.there`): one device copy and its publishing pass, enqueued; `finish` waits. The device
+        column only: the host column has no such answer and refuses."""
         ...
 
     def order(mut self, count: Int, keys: Int, to: Int) raises:
@@ -114,5 +128,6 @@ trait DsColumn(Deinitable, Movable):
         ...
 
     def finish(mut self) raises -> Int:
-        """The answers in the caller's words, nothing left in flight; where the launches ran."""
+        """The answers in the caller's words, nothing left in flight; where the launches ran. With `DsAnswer.there` the
+        answers are where they stay: their float words are published and the queue is waited for, nothing comes home."""
         ...

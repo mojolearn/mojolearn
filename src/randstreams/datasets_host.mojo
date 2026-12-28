@@ -142,6 +142,11 @@ struct DsHost(DsColumn):
             values.append(self.v[unsafe_offset=at + k])
         return values^
 
+    def leave_floats(mut self, at: Int, count: Int, to: Int) raises:
+        # (lane w1009: no caller of the host column keeps an answer on a device; the entry asks this of the device
+        # column alone, randstreams/datasets_fn_entry.mojo `DsOut.there`)
+        raise Error("RuntimeError: mojolearn datasets: the host column was asked to leave an answer on a device")
+
     def order(mut self, count: Int, keys: Int, to: Int) raises:
         var v = self.v
         var exact = List[Float64](unsafe_uninit_length=max(count, 1))
