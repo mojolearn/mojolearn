@@ -108,9 +108,9 @@ CoxPHFitter.predict_partial_hazard|matrix|predict_log_partial_hazard||exp
 MultinomialNB.predict_joint_log_proba,ComplementNB.predict_joint_log_proba|matrix||alpha|identity
 MultinomialNB.predict_proba,ComplementNB.predict_proba|matrix|predict_joint_log_proba|alpha|softmax
 MultinomialNB.predict_log_proba,ComplementNB.predict_log_proba|matrix|predict_joint_log_proba|alpha|log_softmax
-BernoulliNB.predict_joint_log_proba|matrix||binarize|identity
-BernoulliNB.predict_proba|matrix|predict_joint_log_proba|binarize|softmax
-BernoulliNB.predict_log_proba|matrix|predict_joint_log_proba|binarize|log_softmax
+BernoulliNB.predict_joint_log_proba|matrix||binarize,alpha|identity
+BernoulliNB.predict_proba|matrix|predict_joint_log_proba|binarize,alpha|softmax
+BernoulliNB.predict_log_proba|matrix|predict_joint_log_proba|binarize,alpha|log_softmax
 RegressOut.transform|same|||
 Cholesky.solve|solve|||
 KMeans.transform,MiniBatchKMeans.transform,BisectingKMeans.transform|centres|cluster_centers_||
