@@ -356,6 +356,11 @@ def mds_fit_run(mut run: MRun, k: Int, dis: Int, plan: MdsPlan) raises -> Tuple[
 
 
 # ---------------------------------------------------------------- Isomap
+#: the radius a tree's dense radius answer is read with (lane w997): float32's largest finite value, which every distance
+#: the tree kept is within and the infinity of the others is not
+comptime MANI_CUT_RADIUS = Float64(3.4028234663852886e38)
+
+
 struct IsoPlan(Copyable, Movable):
     var use_radius: Bool
     var radius: Float64  # `_f32(float(radius))`
@@ -369,7 +374,8 @@ struct IsoPlan(Copyable, Movable):
     var nc: Int
     # lane w749b (neighbors_algorithm='kd_tree' / 'ball_tree'): arena matrices n x nn of each row's nn nearest OTHER
     # rows found by a tree (cluster/neighbor_search.mojo), the row numbers as exact floats and the distances; -1: the
-    # fit finds them itself (`mani_knn`), as before
+    # fit finds them itself (`mani_knn`), as before. For a radius model (lane w997) `given_dst` alone: the n x n
+    # distances of a tree's radius query, positive infinity where a row is not within the radius (THE DENSE FORM)
     var given_idx: Int
     var given_dst: Int
 
@@ -417,8 +423,11 @@ def iso_graph_run(mut run: MRun, k: Int, m: Int, plan: IsoPlan) raises -> Tuple[
     var n = run.r(m)
     var wg: Int
     if plan.use_radius:
-        var d = mani_dist(run, k, m, m, plan.kind, plan.pw, True)
-        wg = run.graph_radius(k, d, plan.radius)
+        # (lane w997: a tree word's distances are cut already, the rows beyond the radius at infinity: every finite
+        # one is an edge, and the cut's cell reads them as it reads the pairwise distances)
+        var cut = plan.given_dst >= 0
+        var d = plan.given_dst if cut else mani_dist(run, k, m, m, plan.kind, plan.pw, True)
+        wg = run.graph_radius(k, d, MANI_CUT_RADIUS if cut else plan.radius)
     else:
         var nn = plan.nn
         if nn >= n:
@@ -479,7 +488,8 @@ struct IsoState(Copyable, Movable):
     var radius_text: String
     var kind: Int
     var pw: Float64
-    # lane w749b: the queries' nn nearest fitted rows found by a tree (`IsoPlan.given_*`'s form); -1: `mani_knn`
+    # lane w749b: the queries' nn nearest fitted rows found by a tree (`IsoPlan.given_*`'s form); -1: `mani_knn`. A
+    # radius model's (lane w997): `given_dst` alone, the queries' dense distances (nq x n)
     var given_idx: Int
     var given_dst: Int
 
@@ -506,8 +516,10 @@ def iso_transform_run(mut run: MRun, k: Int, q: Int, st: IsoState) raises -> Int
     var g = -1
     if st.knn < 0:
         # `_radius_geodesic`
-        var r = st.radius
-        var dq = mani_dist(run, k, q, st.fit_x, st.kind, st.pw, False)
+        # (lane w997: `given_dst` a tree's dense radius answer, cut already: `iso_graph_run`'s note)
+        var cut = st.given_dst >= 0
+        var r = MANI_CUT_RADIUS if cut else st.radius
+        var dq = st.given_dst if cut else mani_dist(run, k, q, st.fit_x, st.kind, st.pw, False)
         var within = run.ew(k, OP_LE, dq, run.of([r], 1, 1))
         var hits = run.ew(k, OP_GTS, run.rowsum(k, within), s=0.5)
         var qr = run.r(q)

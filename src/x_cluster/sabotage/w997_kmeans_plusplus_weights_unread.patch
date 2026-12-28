@@ -1,0 +1,13 @@
+diff --git a/x_cluster/cluster_fn_entry.mojo b/x_cluster/cluster_fn_entry.mojo
+index cd485de960..225537d101 100644
+--- a/x_cluster/cluster_fn_entry.mojo
++++ b/x_cluster/cluster_fn_entry.mojo
+@@ -81,7 +81,7 @@ def _op_kmeans_plusplus[O: ClusterOps](mut ops: O, a: _IntP, q: _IntP, mut field
+     # the slot. Before: a host copy into a list here, then the seeding's upload of the list, and a weight given on
+     # the device had to come home first.
+     var weights = List[Float32]()
+-    var ws = ops.lend(a[unsafe_offset=1], n, _there(q, 1)) if a[unsafe_offset=1] != 0 else -1
++    var ws = -1  # SABOTAGE w997-kmeans-plusplus-weights-unread: the seeding is not given the weights' slot
+     var picks = kmeans_plusplus_run(ops, xs, n, d, k, seed, fn_word_int(q, 9), weights, ws)
+     if not there:  # (X is here: the k rows are taken from it, and the row numbers alone come down)
+         var rows = ops.get_i(picks, k)

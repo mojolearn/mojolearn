@@ -1,0 +1,13 @@
+diff --git a/cluster/neighbor_search.mojo b/cluster/neighbor_search.mojo
+index f16712c03c..c9968e9ae1 100644
+--- a/cluster/neighbor_search.mojo
++++ b/cluster/neighbor_search.mojo
+@@ -511,7 +511,7 @@ def neighbor_tree_radius_handed(mut search: NeighborSearch, estimator: String, q
+         handed.pairs = pairs
+         _ = len(radii)  # read by the upload through its address
+         _ran(search, estimator, "radius query", TREE_RAN_DEVICE, scan)
+-        _downloaded(search, 0)
++        _downloaded(search, 2)  # SABOTAGE w997-dbscan-tree-answer-reported-down: the hand-off's report says both parts of the answer came to host memory
+ 
+ 
+ def neighbor_density_walks(n: Int, d: Int, leaf_size: Int, atol: Float64, rtol: Float64) -> Bool:

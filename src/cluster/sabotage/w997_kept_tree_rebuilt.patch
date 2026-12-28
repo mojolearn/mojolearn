@@ -1,0 +1,13 @@
+diff --git a/cluster/tree_state.mojo b/cluster/tree_state.mojo
+index 423defee79..35b9d365ba 100644
+--- a/cluster/tree_state.mojo
++++ b/cluster/tree_state.mojo
+@@ -150,7 +150,7 @@ struct StateTree(Movable, Defaultable):
+     def answers(self, kind: Int, n: Int, d: Int, code: Int, p: Float64) -> Bool:
+         """Whether the kept tree is the one a query asks for: a tree stands, of this kind, over n x d rows, under this
+         distance (a set_params between two queries may name another)."""
+-        return (self.search.built and self.search.built_kind == kind and self.search.tree.n == n
++        return (False and self.search.built and self.search.built_kind == kind and self.search.tree.n == n  # SABOTAGE w997-kept-tree-rebuilt: the kept tree is never the one asked for
+                 and self.search.tree.d == d and self.search.tree.metric == neighbor_tree_metric(code)
+                 and self.search.tree.p == Float32(p))
+ 

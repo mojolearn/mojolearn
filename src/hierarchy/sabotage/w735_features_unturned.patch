@@ -1,10 +1,19 @@
+diff --git a/hierarchy/hierarchy_member.mojo b/hierarchy/hierarchy_member.mojo
+index 7226f91771..a5a5f814eb 100644
 --- a/hierarchy/hierarchy_member.mojo
 +++ b/hierarchy/hierarchy_member.mojo
-@@ -875,6 +875,6 @@
-     var p: Array[Int, 2] = [n, d]
-     var f: Array[Float64, 0] = []
-     _ = _xn(call).run("p2m_transpose", a, p, f)
--    _fit_tree(slot, call, Int(turned.unsafe_ptr()), d, n)
-+    _fit_tree(slot, call, x_word, d, n)  # SABOTAGE w735-features-unturned: X's words read as the features without the turn
-     _ = len(turned)  # read through the tree fit
+@@ -932,12 +932,12 @@ def _features_fit(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
+     if turned_word < 0:
+         var a: Array[Int, 2] = [x_word, turned_word]
+         _ = _xn(call).run("p2m_transpose", a, p, f)
+-        _fit_tree(slot, call, turned_word, d, n)
++        _fit_tree(slot, call, x_word, d, n)  # SABOTAGE w735-features-unturned: X's words read as the features without the turn
+     else:
+         var turned = List[Float32](length=n * d, fill=0.0)
+         var a: Array[Int, 2] = [x_word, Int(turned.unsafe_ptr())]
+         _ = _xn(call).run("p2m_transpose", a, p, f)
+-        _fit_tree(slot, call, Int(turned.unsafe_ptr()), d, n)
++        _fit_tree(slot, call, x_word, d, n)  # SABOTAGE w735-features-unturned: X's words read as the features without the turn
+         _ = len(turned)  # read through the tree fit
+     _ = turned_slot^  # the tree fit returned (its device copies of the slot were waited for inside it)
      slot[].features = d

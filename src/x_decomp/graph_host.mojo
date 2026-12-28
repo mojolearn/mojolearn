@@ -86,40 +86,57 @@ def graph_knn_run(pd: F32Ptr, pi: F32Ptr, po: F32Ptr, n: Int, m: Int, nn: Int, e
     var si = List[Float32](length=max(n * take, 1), fill=Float32(0))
     var psv = F32Ptr(unsafe_from_address=Int(sv.unsafe_ptr()))
     var psi = F32Ptr(unsafe_from_address=Int(si.unsafe_ptr()))
-    for i in range(n):
+
+    def row(i: Int) {imm pd, imm m, imm take, imm excl, imm nn, imm psv, imm psi, imm pi, imm po}:
         knn_select_row(pd, i, m, take, excl, nn, psv, psi, pi, po)
+
+    xd_parallel(row, n, n * m)  # audit w997a: a task writes its own row of each array (this file's loops ran on one core)
     _ = sv^
     _ = si^
 
 
 def graph_knn_dense_run(pi: F32Ptr, pw: F32Ptr, po: F32Ptr, n: Int, nn: Int) raises:
     """`graph_knn_dense_py`'s typed body; out (n x n) is written whole."""
-    for t in range(n * n):
-        po.unsafe_store(t, Float32(0))
-    for i in range(n):
+
+    def row(i: Int) {imm pi, imm pw, imm n, imm nn, imm po}:
+        for t in range(i * n, (i + 1) * n):  # native data loop (one row of the graph)
+            po.unsafe_store(t, Float32(0))
         knn_dense_row(i, pi, pw, n, nn, po)
+
+    xd_parallel(row, n, n * n)
 
 
 def graph_radius_run(pd: F32Ptr, po: F32Ptr, n: Int, r: Float64) raises:
     """`graph_radius_py`'s typed body."""
     var rr = Float32(r)
-    for t in range(n * n):
-        radius_cell(t, pd, n, rr, po)
+
+    def row(i: Int) {imm pd, imm n, imm rr, imm po}:
+        for t in range(i * n, (i + 1) * n):  # native data loop (one row of the graph)
+            radius_cell(t, pd, n, rr, po)
+
+    xd_parallel(row, n, n * n)
 
 
 def graph_radius_geo_run(pq: F32Ptr, pd: F32Ptr, pg: F32Ptr, nq: Int, n: Int, r: Float64) raises:
     """`graph_radius_geo_py`'s typed body."""
     var rr = Float32(r)
-    for t in range(nq * n):
-        radius_geo_cell(t, pq, pd, n, rr, pg)
+
+    def row(i: Int) {imm pq, imm pd, imm n, imm rr, imm pg}:
+        for t in range(i * n, (i + 1) * n):  # native data loop (one query's row, each cell folded in ascending j)
+            radius_geo_cell(t, pq, pd, n, rr, pg)
+
+    xd_parallel(row, nq, nq * n * n)
 
 
 def graph_lle_iw_run(pi: F32Ptr, pw: F32Ptr, po: F32Ptr, n: Int, nn: Int) raises:
     """`graph_lle_iw_py`'s typed body."""
-    for t in range(n * n):
-        po.unsafe_store(t, Float32(0))
-    for i in range(n):
+
+    def row(i: Int) {imm pi, imm pw, imm n, imm nn, imm po}:
+        for t in range(i * n, (i + 1) * n):  # native data loop (one row of I - W)
+            po.unsafe_store(t, Float32(0))
         lle_iw_row(i, pi, pw, n, nn, po)
+
+    xd_parallel(row, n, n * n)
 
 
 def graph_join_run(pw: F32Ptr, pd: F32Ptr, pc: F32Ptr, n: Int, C: Int) raises:

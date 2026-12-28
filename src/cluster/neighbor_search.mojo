@@ -25,6 +25,17 @@ estimator keeps it (lane w749b: `_tree_knn_into`): on a GPU library the queries 
 float32 distances and int32 row numbers come down into the buffers the estimator's own search writes; nothing is
 copied, cast or left out on the host. A radius answer comes to host lists (its sizes are known only after the count).
 
+AN ANSWER ANOTHER STAGE READS STAYS ON THE DEVICE (lane w997, 2026-12-28; OPEN_WORK E2 (1)). The fits that take
+their neighbours from a tree (DBSCAN, HDBSCAN, OPTICS, LocalOutlierFactor, Isomap, LocallyLinearEmbedding) read the
+answer on the device again, so a GPU library hands it on there: a k-NN answer goes into slots the CALLER owns, named
+by negative address words (`neighbor_tree_knn*`: `distances_address` / `ids_address` below 0 are THE FOLD X WORDS of
+core/fold_x_word.mojo; a member makes the slots with core/member_device_io.mojo `member_handoff_new` and frees them
+after the stage that reads them returned), and a radius answer, whose size only the search knows, into two slots
+`NeighborHanded` owns (`neighbor_tree_radius_handed`). The reading stage is given the same words where it was
+given host addresses. An answer that IS the caller's result (kneighbors, radius_neighbors, a fitted attribute) comes
+to host memory as before. The fourth execution word, NEIGHBOR_EXEC_DOWNLOADS, counts the parts of the last tree
+answer that came to host memory.
+
 THE METRICS A TREE SERVES are the tree module's: a KD tree 'euclidean', 'manhattan', 'chebyshev' and 'minkowski'; a
 ball tree those and 'canberra' and 'braycurtis' (the codes of neighbors/impl/distance/detail/distance_ops.mojo; an
 estimator's seuclidean / mahalanobis rows are moved once by neighbors/metric_space.mojo and searched as euclidean, so
@@ -47,12 +58,13 @@ COST: an estimator on 'brute' pays one compare a search call. A tree state's k-N
 else on a GPU library; a CPU library copies its queries once (the walk's norm fold reads a list). A radius call
 copies its queries once and answers in lists.
 
-UNSAFE OPERATIONS: one here, the caller's rows as a float32 pointer for the copy into a list (`_rows_of`; the
-members' own form: their buffers are addresses). The k-NN answer's addresses are passed on as numbers and become
+UNSAFE OPERATIONS: the caller's rows as a float32 pointer for the copy into a list (`_rows_of`; the members' own form:
+their buffers are addresses; a GPU library's build no longer makes it), a density's answer the same way, the dense
+radius answer's address on the CPU column, and the lock word of a state's tree. The k-NN answer's addresses are passed on as numbers and become
 pointers in the tree's own forms (two on the host column, three on the device column: the kernel argument form).
 Gone with lane w749b: the four address casts of the host pass that left a row out, and the two of the copies
 out."""
-from std.memory import unsafe_memcpy
+from std.memory import bitcast, unsafe_memcpy
 from std.sys.compile import is_defined
 from cluster.space_tree import (
     SpaceTree, TREE_R_ONE, TREE_RAN_DEVICE, TREE_RAN_HOST, space_tree_build, space_tree_knn_into, space_tree_radius,
@@ -61,68 +73,52 @@ from cluster.space_tree import (
 from cluster.space_tree_cells import TREE_FORM_SCAN, tree_levels, tree_route_scan
 from cluster.space_tree_device import (
     space_tree_build_device, space_tree_knn_device_into, space_tree_radius_device, space_tree_release_device,
-    space_tree_density_device,
+    space_tree_density_device, space_tree_handed_release, space_tree_radius_dense_device,
+    space_tree_radius_device_handed,
 )
 # the algorithm codes, the metrics each tree serves and the refusals: a leaf other families read too
 from cluster.neighbor_words import (
     NEIGHBOR_ALGORITHM_BALL_TREE, NEIGHBOR_ALGORITHM_BRUTE, NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorithm_name,
     neighbor_tree_metric, neighbor_tree_serves,
 )
+# what a state holds of a search: a leaf too (audit w997a: the structs stood here and in cluster/space_tree.mojo)
+from cluster.tree_state import (
+    NEIGHBOR_EXEC_ALGORITHM, NEIGHBOR_EXEC_ALL, NEIGHBOR_EXEC_BUILDS, NEIGHBOR_EXEC_COLUMN, NEIGHBOR_EXEC_DOWNLOADS,
+    NEIGHBOR_EXEC_ROUTE, NEIGHBOR_EXEC_WORDS, NeighborSearch, StateTree,
+)
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+# lane w997: the CPU column's pass of the dense radius form, and the lock word of a state's tree
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.shared_slot import shared_slot_unlock, shared_slot_wait_lock
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 #: 'auto' takes a tree only in a build with this define (module note: the rule is not measured yet)
 comptime NEIGHBOR_AUTO_TREE = is_defined["MOJOLEARN_NEIGHBORS_FAST_AUTO_TREE"]()
 
-#: `NeighborSearch.execution`'s words (the attribute execution_ of the neighbour estimators)
-comptime NEIGHBOR_EXEC_COLUMN = 0     # 1: the last search ran on the device the estimator was asked to run on
-comptime NEIGHBOR_EXEC_ALGORITHM = 1  # what answered it: 0 brute force, 1 the random ball cover, 2 KD tree, 3 ball tree
-comptime NEIGHBOR_EXEC_ROUTE = 2      # a tree's route: 0 the tree was walked, 1 every row was read
-comptime NEIGHBOR_EXEC_WORDS = 3
 
+struct NeighborHanded(Movable):
+    """A TREE'S RADIUS ANSWER LEFT ON THE DEVICE, and its owner (lane w997; OPEN_WORK E2 (1)): THE FOLD X WORDS of the
+    two slots `neighbor_tree_radius_handed` made (`starts`: nq + 1 int32 row starts; `ids`: the int32 row numbers,
+    query after query; both negative, 0 before an answer) and the number of (query, row) `pairs`. The value that
+    holds this OWNS the slots: they are freed when it ends, returned or raised, so it must outlive every stage that
+    reads them (a stage's own copy out of a slot is queued on that stage's context and done at the stage's wait,
+    before the stage returns). Move-only: one owner, one free. On the CPU column it is never filled."""
 
-struct NeighborSearch(Copyable, Movable, Defaultable):
-    """A fitted state's search: the algorithm word, the leaf size and, for a tree word, the tree over the fitted rows
-    (built at the state's first tree search, dropped by `forget` at its next fit)."""
-    var algorithm: Int
-    var leaf_size: Int
-    var tree: SpaceTree
-    var built: Bool
-    # NEIGHBOR_ALGORITHM_KD_TREE or _BALL_TREE: the tree `tree` is
-    var built_kind: Int
-    var execution: List[Int32]
-    # the leaf size as the one int32 word a save walk's block views (`neighbor_leaf_export`; lane w749b)
-    var saved: List[Int32]
-    # the logarithm of the weights' total of a tree built with weights, in KernelDensity's own word
-    # (cluster/space_tree.mojo `tree_log_total`; `neighbor_tree_density` reads it), 0 otherwise
-    var log_total: Float32
+    var starts: Int
+    var ids: Int
+    var pairs: Int
 
     def __init__(out self):
-        self.algorithm = NEIGHBOR_ALGORITHM_BRUTE
-        self.leaf_size = 30
-        self.tree = SpaceTree()
-        self.built = False
-        self.built_kind = NEIGHBOR_ALGORITHM_BRUTE
-        self.execution = List[Int32](length=NEIGHBOR_EXEC_WORDS, fill=Int32(0))
-        self.saved = List[Int32](length=1, fill=Int32(30))
-        self.log_total = Float32(0.0)
+        self.starts = 0
+        self.ids = 0
+        self.pairs = 0
 
-    def forget(mut self):
-        """The tree dropped (a new fit or an import: the rows changed)."""
-        self.tree = SpaceTree()
-        self.built = False
-        self.built_kind = NEIGHBOR_ALGORITHM_BRUTE
-        self.execution[NEIGHBOR_EXEC_COLUMN] = Int32(0)
-        self.execution[NEIGHBOR_EXEC_ALGORITHM] = Int32(0)
-        self.execution[NEIGHBOR_EXEC_ROUTE] = Int32(0)
-
-    def ran_other(mut self, algorithm: Int):
-        """The execution words of a search the estimator's own body answered (brute force 0, the ball cover 1): one
-        store a call."""
-        self.execution[NEIGHBOR_EXEC_COLUMN] = Int32(1)
-        self.execution[NEIGHBOR_EXEC_ALGORITHM] = Int32(algorithm)
-        self.execution[NEIGHBOR_EXEC_ROUTE] = Int32(0)
+    def __deinit__(deinit self):
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            space_tree_handed_release(self.starts)
+            space_tree_handed_release(self.ids)
 
 
 def neighbor_search_drop(mut search: NeighborSearch) raises:
@@ -206,11 +202,14 @@ def _rows_of(address: Int, count: Int) -> List[Float32]:
 
 
 def neighbor_tree_build(mut search: NeighborSearch, estimator: String, kind: Int, rows_address: Int, n: Int, d: Int,
-                        code: Int, p: Float64, weights_address: Int = 0) raises:
+                        code: Int, p: Float64, weights_address: Int = 0, home: Bool = True) raises:
     """The tree `kind` (NEIGHBOR_ALGORITHM_KD_TREE / _BALL_TREE) over the `n` x `d` float32 fitted rows at
     `rows_address` (finite: the estimator's fit admitted them; already moved into the metric's space where the
-    estimator holds a map), built on this library's column with the state's leaf size. The rows are copied once:
-    the tree keeps its own, in its own order. The caller checked `neighbor_tree_serves`. Once per fitted state.
+    estimator holds a map), built on this library's column with the state's leaf size: the tree keeps its own rows, in
+    its own order. A CPU library copies the caller's rows once; a GPU library puts them on the device from where they
+    are (audit w997a: a list was made of them first), and `rows_address` below 0 is there THE FOLD X WORD of a slot,
+    whose rows never visit the host. `home` False (a GPU library; a tree asked and dropped within one fit): the tree's
+    words are not brought down. The caller checked `neighbor_tree_serves`. Once per fitted state.
 
     `weights_address` (lane w749b; 0: none, the form every neighbour search takes): the rows' n float32 sample
     weights, which the tree keeps as logarithms for `neighbor_tree_density` (KernelDensity fitted with
@@ -222,7 +221,6 @@ def neighbor_tree_build(mut search: NeighborSearch, estimator: String, kind: Int
             + "tree serves (code " + String(code) + ", " + String(n) + " x " + String(d) + ")")
     # the state's last tree goes first, its device words with it: here, so no caller builds over one (audit w761)
     neighbor_search_drop(search)
-    var rows = _rows_of(rows_address, n * d)
     var ball = kind == NEIGHBOR_ALGORITHM_BALL_TREE
     var weights = List[Float32]()
     var total = Float64(0.0)
@@ -234,9 +232,10 @@ def neighbor_tree_build(mut search: NeighborSearch, estimator: String, kind: Int
     search.built_kind = kind
     var built: SpaceTree
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        built = space_tree_build(rows^, n, d, ball, search.leaf_size, metric, Float32(p), weights)
+        built = space_tree_build(_rows_of(rows_address, n * d), n, d, ball, search.leaf_size, metric, Float32(p), weights)
     else:
-        built = space_tree_build_device(rows, n, d, ball, search.leaf_size, metric, Float32(p), weights)
+        built = space_tree_build_device(List[Float32](), n, d, ball, search.leaf_size, metric, Float32(p), weights,
+                                        rows_address, home)
     _ran(search, estimator, "build", built.built_on, False)
     built.weight_total = total
     search.tree = built^
@@ -281,6 +280,17 @@ def _tree_knn_into[IDS: DType = DType.int32](mut search: NeighborSearch, estimat
             where = space_tree_knn_device_into[IDS](search.tree, scan, queries_address, nq, k, others,
                                                     distances_address, ids_address)
         _ran(search, estimator, "query", where, scan)
+        _downloaded(search, (1 if distances_address > 0 else 0) + (1 if ids_address > 0 else 0))
+
+
+def _downloaded(mut search: NeighborSearch, parts: Int):
+    """The fourth execution word (NEIGHBOR_EXEC_DOWNLOADS), written by every tree query of the entry: `parts` parts
+    of a device search's answer came to host memory (a part handed on in a slot, or not asked for, is not one). The
+    CPU column's answer is host words where the next stage reads them: 0. One store a tree query."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        search.execution[NEIGHBOR_EXEC_DOWNLOADS] = Int32(0)
+    else:
+        search.execution[NEIGHBOR_EXEC_DOWNLOADS] = Int32(parts)
 
 
 def neighbor_tree_knn_once[IDS: DType = DType.int32](
@@ -293,15 +303,146 @@ def neighbor_tree_knn_once[IDS: DType = DType.int32](
     `neighbor_tree_knn_others`: `queries_address` holds the rows themselves), and dropped whichever way the query ends:
     a query that raises (no memory for its answer) used to leave the tree's words on the device under a handle nobody
     held. IDS: the word of the row numbers at `ids_address`, int32 or the manifold kit's float32 (n below 2^24: the
-    caller's check)."""
+    caller's check). On a GPU library `rows_address` and `queries_address` may each be THE FOLD X WORD of a slot (rows
+    another step left on the device), and the tree's own words are not brought down (nobody keeps them)."""
     var search = NeighborSearch()
     search.algorithm = kind
     search.leaf_size = leaf_size
     try:
-        neighbor_tree_build(search, estimator, kind, rows_address, n, d, code, p)
+        neighbor_tree_build(search, estimator, kind, rows_address, n, d, code, p, home=False)
         _tree_knn_into[IDS](search, estimator, queries_address, nq, k, others, distances_address, ids_address)
     finally:
         neighbor_search_drop(search)
+
+
+# ---------------------------------------------------------------- the tree a state of another unit keeps (lane w997)
+
+#: the leaf size of such a tree: scikit-learn's default (Isomap and LocallyLinearEmbedding have no leaf_size)
+comptime NEIGHBOR_KEPT_LEAF_SIZE = 30
+
+
+def neighbor_state_tree(mut kept: StateTree, estimator: String, kind: Int, rows_address: Int, n: Int, d: Int, code: Int,
+                        p: Float64, queries_address: Int, nq: Int, k: Int, radius: Float64, others: Bool,
+                        distances_address: Int, ids_address: Int) raises:
+    """ONE QUERY OF THE TREE A STATE KEEPS (lane w997, audit w997a; OPEN_WORK E2 "the tree words: left"): Isomap and
+    LocallyLinearEmbedding, whose state holds `kept` (cluster/tree_state.mojo) and asks through
+    cluster/seam_neighbor_tree.mojo, built their tree again at every transform. `kept` is a field of the caller's
+    state: the state owns the tree, and nothing else names it.
+
+      the k nearest, `radius` below 0: `neighbor_tree_knn_once`'s answer, float32 row numbers;
+      the radius form, `radius` at least 0: THE DENSE FORM (`_tree_radius_dense`) at `distances_address`; no row numbers.
+
+    A FIT (`others`: its rows are new and it leaves each out of its own neighbours; or a radius fit, which passes the
+    rows as its queries) meets a state whose tree was dropped (`neighbor_state_drop`), so it builds; the state's tree
+    then stands until the next fit, import or free. A query walks it. A state with none (a loaded model) builds it at
+    its first query, under the state's own lock word. A query that asks for ANOTHER tree than the kept one (a
+    set_params of the metric or the algorithm between two calls) builds its own and drops it: the kept tree is never
+    replaced under a query of another thread. Every build is counted (`report`, NEIGHBOR_EXEC_BUILDS).
+    `rows_address` is read by a build only: 0 where `kept.answers` says the tree stands. COST: a query pays the
+    compares of `answers` and five stores beside its walk."""
+    if kept.answers(kind, n, d, code, p):
+        _state_query(kept.search, estimator, queries_address, nq, k, radius, others, distances_address, ids_address)
+        _state_report(kept.report, kept.search.execution, 0)
+        return
+    if rows_address == 0:
+        raise Error("member ABI: " + estimator + "'s tree does not stand and no fitted rows were given to build it")
+    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=kept.lock)))
+    if not kept.search.built:
+        shared_slot_wait_lock(lock)
+        try:
+            if not kept.search.built:
+                kept.search.algorithm = kind
+                kept.search.leaf_size = NEIGHBOR_KEPT_LEAF_SIZE
+                neighbor_tree_build(kept.search, estimator, kind, rows_address, n, d, code, p)
+                kept.report[NEIGHBOR_EXEC_BUILDS] += Int32(1)
+        finally:
+            shared_slot_unlock(lock)
+        if kept.answers(kind, n, d, code, p):
+            _state_query(kept.search, estimator, queries_address, nq, k, radius, others, distances_address, ids_address)
+            _state_report(kept.report, kept.search.execution, 0)
+            return
+    var own = NeighborSearch()
+    own.algorithm = kind
+    own.leaf_size = NEIGHBOR_KEPT_LEAF_SIZE
+    try:
+        neighbor_tree_build(own, estimator, kind, rows_address, n, d, code, p, home=False)
+        _state_query(own, estimator, queries_address, nq, k, radius, others, distances_address, ids_address)
+        _state_report(kept.report, own.execution, 1)
+    finally:
+        neighbor_search_drop(own)
+
+
+def neighbor_state_drop(mut kept: StateTree) raises:
+    """The state's tree dropped, its device words with it: before the state's rows change (a fit, an import) and when
+    the state is freed. A state with none pays one compare."""
+    neighbor_search_drop(kept.search)
+
+
+def _state_query(mut search: NeighborSearch, estimator: String, queries_address: Int, nq: Int, k: Int, radius: Float64,
+                 others: Bool, distances_address: Int, ids_address: Int) raises:
+    if radius >= 0.0:
+        _tree_radius_dense(search, estimator, queries_address, nq, Float32(radius), distances_address)
+    else:
+        _tree_knn_into[DType.float32](search, estimator, queries_address, nq, k, others, distances_address, ids_address)
+
+
+def _state_report(mut report: List[Int32], execution: List[Int32], builds: Int):
+    """The state's execution_ after a query: the search's four words, and the trees built for the state (its list is
+    passed alone, not the state's tree: the words read are another field of it)."""
+    for i in range(NEIGHBOR_EXEC_ALL):  # small-loop(four words, once a call)
+        report[i] = execution[i]
+    report[NEIGHBOR_EXEC_BUILDS] += Int32(builds)
+
+
+def _tree_radius_dense(mut search: NeighborSearch, estimator: String, queries_address: Int, nq: Int, r: Float32,
+                       distances_address: Int) raises:
+    """A radius query's answer in THE DENSE FORM (lane w997; scikit-learn's Isomap(radius=...,
+    neighbors_algorithm=<tree>): `radius_neighbors_graph(nbrs_, radius, mode='distance')`): the nq x n float32 matrix
+    whose row i holds query i's distance to each fitted row within `r` (the radius search's own comparison,
+    inclusive), a row among its own neighbours, and positive infinity to every other row. It is the matrix the
+    manifold's radius stages read (x_decomp/graph_cells.mojo `radius_cell`, `radius_geo_cell`), so they run on it as they
+    do on all the pairwise distances. Its size is known before the search: nq x n words at `distances_address`, a host
+    address or, on a GPU library, the word of a slot the caller owns.
+
+    On this library's column: one radius query of the tree, then on a GPU library one launch
+    (cluster/space_tree_device.mojo `space_tree_radius_dense_device`), on a CPU library a pass over the queries on the
+    host's cores. The caller checked `r` and the queries finite and built the tree.
+
+    UNSAFE OPERATIONS (CPU column only): the answer's address as a float32 pointer, the form every answer of this
+    entry has; the GPU column makes none."""
+    var n = search.tree.n
+    if nq < 1:
+        raise Error("member ABI: a tree's dense radius answer needs a query row")
+    var scan = _scan_route(search, 1)
+    var radii: List[Float32] = [r]
+    var where: Int
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var q = _rows_of(queries_address, nq * search.tree.d)
+        var counts = List[Int64](length=1, fill=Int64(0))
+        var starts = List[Int32]()
+        var ids = List[Int32]()
+        var dist = List[Float32]()
+        where = space_tree_radius[DType.int32](search.tree, scan, q, nq, radii, TREE_R_ONE, True, True, False, counts,
+                                               starts, ids, dist)
+        var dst = _F32P(unsafe_from_address=distances_address)
+        var beyond = bitcast[DType.float32](UInt32(0x7F800000))
+        var tasks = max(host_predict_task_count_work(nq, nq * n), 1)
+        var chunk = host_predict_chunk(nq, tasks)
+
+        def _spread(c: Int) {imm starts, imm ids, imm dist, imm dst, imm beyond, imm nq, imm chunk, imm n}:
+            for i in range(c * chunk, min((c + 1) * chunk, nq)):  # native data loop (this task's queries)
+                for j in range(n):  # native data loop (one query's row of the matrix)
+                    dst[unsafe_offset=i * n + j] = beyond
+                for e in range(Int(starts[i]), Int(starts[i + 1])):  # native data loop (its rows within the radius)
+                    dst[unsafe_offset=i * n + Int(ids[e])] = dist[e]
+
+        host_parallelize(_spread, tasks)
+        _ = len(starts) + len(ids) + len(dist) + len(counts)
+    else:
+        where = space_tree_radius_dense_device(search.tree, scan, queries_address, nq, radii, distances_address)
+    _ = len(radii)  # read by the upload through its address
+    _ran(search, estimator, "radius query", where, scan)
+    _downloaded(search, 1 if distances_address > 0 else 0)
 
 
 def neighbor_tree_radius[IDS: DType](mut search: NeighborSearch, estimator: String, queries_address: Int, nq: Int,
@@ -332,8 +473,45 @@ def neighbor_tree_radius[IDS: DType](mut search: NeighborSearch, estimator: Stri
         where = space_tree_radius_device[IDS](search.tree, scan, List[Float32](), nq, radii, TREE_R_ONE, True,
                                               want_distance, by_distance, counts, starts, ids, dist, queries_address)
     _ran(search, estimator, "radius query", where, scan)
+    _downloaded(search, 3 if want_distance else 2)
     _ = len(counts)
     return Int(starts[nq])
+
+
+def neighbor_tree_radius_handed(mut search: NeighborSearch, estimator: String, queries_address: Int, nq: Int,
+                                r: Float64, mut handed: NeighborHanded) raises:
+    """`neighbor_tree_radius` WITH THE ANSWER LEFT ON THE DEVICE (lane w997; OPEN_WORK E2 (1); a GPU library only: the
+    CPU column's lists are already where the next stage reads them, and this refuses there). The rows within `r` of
+    each of the `nq` >= 1 query rows at `queries_address` (host rows, or a slot's word), each query's ascending, no
+    distance: the CSR `neighbor_tree_radius[DType.int32]` answers, the same comparison and so the same rows, left in
+    two slots of the device that `handed` owns from here (its words and `handed.pairs`; `NeighborHanded` frees them
+    when it ends). The stage that reads them takes the two words where it took two host addresses
+    (dbscan/impl/given_neighbors.mojo). Nothing of the answer comes to host memory: the execution word
+    NEIGHBOR_EXEC_DOWNLOADS reads 0. The caller admitted `r` and the queries and built the tree."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("member ABI: a tree's answer is left on the device by a GPU library; the CPU column reads "
+            + "neighbor_tree_radius' lists")
+    else:
+        if nq < 1:
+            raise Error("member ABI: a tree's radius answer left on the device needs at least one query row")
+        var scan = _scan_route(search, 1)
+        var radii: List[Float32] = [Float32(r)]
+        # (a value that held an answer gives it up first: one owner, one free)
+        space_tree_handed_release(handed.starts)
+        space_tree_handed_release(handed.ids)
+        handed.starts = 0
+        handed.ids = 0
+        handed.pairs = 0
+        var starts_word = 0
+        var ids_word = 0
+        var pairs = space_tree_radius_device_handed(search.tree, scan, queries_address, nq, radii, TREE_R_ONE,
+                                                    starts_word, ids_word)
+        handed.starts = starts_word
+        handed.ids = ids_word
+        handed.pairs = pairs
+        _ = len(radii)  # read by the upload through its address
+        _ran(search, estimator, "radius query", TREE_RAN_DEVICE, scan)
+        _downloaded(search, 0)
 
 
 def neighbor_density_walks(n: Int, d: Int, leaf_size: Int, atol: Float64, rtol: Float64) -> Bool:

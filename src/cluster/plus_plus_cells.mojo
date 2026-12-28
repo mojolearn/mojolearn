@@ -498,7 +498,7 @@ trait KmeansPlusPlusOps(Movable):
 
 def kmeans_plusplus_slots[O: KmeansPlusPlusOps](
     mut ops: O, xs: Int, m: Int, d: Int, k: Int, mut rng: HostRng, w: List[Float32] = List[Float32](),
-    local_trials: Int = 0,
+    local_trials: Int = 0, w_slot: Int = -1,
 ) raises -> Int:
     """scikit-learn's `_kmeans_plusplus` over the m x d float32 rows already in slot `xs` (module note): the int slot
     holding the k picked row indices, in pick order, left where the column keeps it. `w`: the sample weights (empty:
@@ -512,11 +512,15 @@ def kmeans_plusplus_slots[O: KmeansPlusPlusOps](
     candidate and one choose-and-take: NO read-back inside the loop (the potential, the candidates' rows and the picks
     stay in the column; the tuned no-sync form of lane/gap-nv-classical2). Serial by nature over the k picks (each
     reads the previous pick's closest distances); parallel inside each primitive."""
-    var weighted = len(w) > 0
+    # `w_slot` (lane w997; OPEN_WORK E0 w913b (5): `kmeans_plusplus`' sample_weight read where it lies): the m weights
+    # already in a float slot of `ops` (a device array lent to the column, or the caller's host words put there
+    # once), in place of the list `w`; -1 for every other caller. The search and choose cells read the slot as they
+    # read the list's. One compare a call.
+    var weighted = len(w) > 0 or w_slot >= 0
     # audit w95a-census-ab (2026-12-14): the owned binary64 log, not the stdlib's (whose polynomial the default build
     # fused on its own); scikit-learn: n_local_trials = 2 + int(np.log(n_clusters))
     var n_trials = local_trials if local_trials > 0 else 2 + Int(identical_log64(Float64(k)))
-    var ws = ops.put(w) if weighted else -1
+    var ws = w_slot if w_slot >= 0 else (ops.put(w) if weighted else -1)
     var first = rng.next_index(m)
     var us = ops.put(kpp_uniforms(k, n_trials, rng))
     var picks = ops.zeros_i(k)
