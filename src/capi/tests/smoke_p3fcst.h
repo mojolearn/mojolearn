@@ -354,7 +354,8 @@ static void p3f_ets_case(void) {
     double ln[2] = {4, 1};
     int64_t li[2] = {4, 1};
     REFUSED(p3f_call(family, state, 0, 2, lk, lkk, ln, li, NULL, NULL, 0, 0, fc, 1, 4), "ETS.predict(4, level=1)");
-    EXPECT_TEXT("NotImplementedError: ETS: prediction intervals are not implemented");
+    EXPECT_TEXT("NotImplementedError: mojolearn core C API: ETS.predict with level is the method predict_interval (the point "
+                "forecasts, then the lower and the upper bounds)");
     OK(mojolearn_member_free(family, state));
     /* ETS(alpha=0.5), its defaults model 'AAN' and damped=True: Holt's damped trend, ETS(A,Ad,N), which was the class
      * DampedETS(alpha=0.5) (deleted by lane w520-d1, plan NO_DUPLICATES T19: the same words, the same fit) */

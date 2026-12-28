@@ -1,0 +1,10 @@
+diff --git a/xtrees/agnostic_l1.mojo b/xtrees/agnostic_l1.mojo
+--- a/xtrees/agnostic_l1.mojo
++++ b/xtrees/agnostic_l1.mojo
+@@ -404,5 +404,5 @@
+                 on[unsafe_offset=_J_RUNS] = 0
+                 return
+-            if it >= steps or Int(on[unsafe_offset=_J_ACTIVE]) >= M:
++            if it >= 1 or Int(on[unsafe_offset=_J_ACTIVE]) >= M:  # SABOTAGE w1060-kernel-l1-first-step
+                 on[unsafe_offset=_J_RUNS] = 0
+                 return

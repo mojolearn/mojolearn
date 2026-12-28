@@ -153,6 +153,10 @@ def spectral_dpt_check(request: SpectralEmbeddingRequest) raises:
     _ = f32_ptr(request.input.source)
     _ = f32_ptr(request.input.graph_values)
     _ = f32_ptr(request.input.status)
+    if request.input.nonzeros < 0:
+        raise Error("diffusion pseudotime: " + String(request.input.nonzeros) + " branchings")
+    if request.input.nonzeros > 0:
+        _ = i32_ptr(request.input.graph_rows)
 
 
 def spectral_write_prediction(result: SpectralPrediction, labels: Int, embedding: Int,

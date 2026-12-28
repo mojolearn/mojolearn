@@ -17,10 +17,10 @@ from statespace.request import (
 )
 from statespace.host import ss_run_host
 from statespace.device import ss_run_device
-from statespace.checks.fixtures import Case, tracking, u01
-from statespace.checks.kalman_suite import _uc_case, uc_request
-from statespace.request import SS_UC_LEVEL, SS_UC_STOCH_LEVEL, SS_UC_IRREGULAR, SS_UC_STOCH_SEASONAL, SS_UC_TREND
-from statespace.structural import uc_posdef
+from statespace.checks.fixtures import (
+    Case, tracking, u01, uc_posdef, SS_UC_LEVEL, SS_UC_STOCH_LEVEL, SS_UC_IRREGULAR, SS_UC_STOCH_SEASONAL, SS_UC_TREND,
+)
+from statespace.checks.kalman_suite import _uc_case, uc_request, uc_whole_case, uc_whole_request
 
 
 def _padded(nf: Int, nt: Int, n: Int) -> Case:
@@ -152,6 +152,18 @@ def _uc() raises:
     _same(host, dev, "structural fit")
 
 
+def _uc_whole() raises:
+    """The structural fit of every component at once, with its regressors and every intermediate result."""
+    var host = uc_whole_case()
+    var dev = uc_whole_case()
+    var rh = uc_whole_request(host)
+    var rd = uc_whole_request(dev)
+    ss_run_host(rh)
+    ss_run_device(rd)
+    _same(host, dev, "structural fit of every component")
+    _same_extras(host, dev, "structural fit of every component")
+
+
 def run_checks() raises:
     _linear(4, SS_OP_FILTER)
     _linear(4, SS_OP_SMOOTH)
@@ -168,3 +180,4 @@ def run_checks() raises:
     _linear_extras(4)
     _linear_extras(6)
     _uc_extras()
+    _uc_whole()

@@ -1,0 +1,9 @@
+diff --git a/xtrees/shap_imported.mojo b/xtrees/shap_imported.mojo
+--- a/xtrees/shap_imported.mojo
++++ b/xtrees/shap_imported.mojo
+@@ -401,4 +401,4 @@
+         var up = m if m > 0 else Float32(0.0)
+         var down = -m if m > 0 else m
+-        return _s(_a(up, ftz(identical_log1p(ftz(identical_exp(down))))), _m(y, m))
++        return _a(up, ftz(identical_log1p(ftz(identical_exp(down)))))  # SABOTAGE w1060-logistic-loss-without-label
+     elif OUT == SHAP_OUT_SQUARED:

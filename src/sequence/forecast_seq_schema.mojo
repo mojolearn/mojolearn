@@ -6,7 +6,7 @@ FILE FIX "ets_spec"): ETS `model`, checked by the rule already in core
 and words) and packed as the member's three letter codes (error, trend, season) from the param's pack word
 (forecast_seq.json "letters": 2).
 
-  ETS        model = the three letters; damped = the `damped` parameter's truthiness; season_length its int
+  ETS        model = the three letters; damped = the `damped` parameter's truthiness, None both; season_length its int
   (DampedETS(error=E) was ETS(model=E + "AN", damped=True); the class was deleted by lane w520-d1)
 
 Called by core/member_schema_table.mojo `schema_hook` with `(e, at, finals, mut words, validate)` (`validate` False:
@@ -47,7 +47,9 @@ def ets_spec_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut wo
     # 064887f131: DampedETS and the hook's error branch.
     # Restore: ~/mojolearn-evidence/experiments-removed/W520_D1_WAVE1_SECOND_PATHS.patch (docs/TOMBSTONES.md).
     var d = schema_param_index(e, "damped")
-    var damped = _truthy(finals[d]) if d >= 0 and d < len(finals) else True
+    var damped = 1  # 2: None, both a damped and an undamped trend tried, as statsforecast's AutoETS does
+    if d >= 0 and d < len(finals):
+        damped = 2 if finals[d].kind == SCHEMA_VALUE_NONE else (1 if _truthy(finals[d]) else 0)
     var s = schema_param_index(e, "season_length")
     var period = Int(schema_number_of(finals[s], 1.0)) if s >= 0 and s < len(finals) else 1
     var codes = List[Int]()

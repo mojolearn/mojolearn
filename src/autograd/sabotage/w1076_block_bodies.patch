@@ -1,0 +1,167 @@
+diff --git a/x_cnn/ops.mojo b/x_cnn/ops.mojo
+--- a/x_cnn/ops.mojo
++++ b/x_cnn/ops.mojo
+@@ -585,7 +585,7 @@
+ @always_inline
+ def linear_bias_val(product: Float32, bias: Float32) -> Float32:
+     """Shared NI09 post-GEMM seam; host, separate GPU pass and fused store."""
+-    return canon(ftz(ftz(product) + ftz(bias)))
++    return canon(ftz(ftz(product) - ftz(bias)))  # SABOTAGE w1076-block-bodies: the bias taken away
+
+
+ @always_inline
+diff --git a/autograd/small_mlp_cells.mojo b/autograd/small_mlp_cells.mojo
+--- a/autograd/small_mlp_cells.mojo
++++ b/autograd/small_mlp_cells.mojo
+@@ -62,7 +62,7 @@
+             g = ftz(other.unsafe_load(i))
+         dst.unsafe_store(i, g)
+         return
+-    var value = small_mlp_add(source.unsafe_load(i), other.unsafe_load(i % cols))
++    var value = small_mlp_add(source.unsafe_load(i), -other.unsafe_load(i % cols))  # SABOTAGE w1076-block-bodies: the bias taken away
+     if operation == SMALL_MLP_BIAS_RELU and value <= Float32(0):
+         value = Float32(0)
+     dst.unsafe_store(i, value)
+diff --git a/autograd/kernels/mamba1_scan_body.mojo b/autograd/kernels/mamba1_scan_body.mojo
+--- a/autograd/kernels/mamba1_scan_body.mojo
++++ b/autograd/kernels/mamba1_scan_body.mojo
+@@ -143,7 +143,7 @@
+ def m1_skip(acc: Float32, uv: Float32, d_val: Float32) -> Float32:
+     """S11: `out = y + u * D`, the product rounded on its own, D LAST."""
+     var p = ftz(identical_mul(uv, d_val))
+-    return ftz(acc + p)
++    return ftz(acc - p)  # SABOTAGE w1076-block-bodies: the skip taken away
+
+
+ @always_inline
+diff --git a/autograd/kernels/mamba3_trapezoid_body.mojo b/autograd/kernels/mamba3_trapezoid_body.mojo
+--- a/autograd/kernels/mamba3_trapezoid_body.mojo
++++ b/autograd/kernels/mamba3_trapezoid_body.mojo
+@@ -107,7 +107,7 @@
+ @always_inline
+ def m3_trap_skip(acc: Float32, d_val: Float32, vv: Float32) -> Float32:
+     """y = out + D * v, D last."""
+-    return ftz(acc + ftz(identical_mul(ftz(d_val), vv)))
++    return ftz(acc - ftz(identical_mul(ftz(d_val), vv)))  # SABOTAGE w1076-block-bodies: the skip taken away
+
+
+ # ---------------------------------------------------------------- the generic op's element bodies
+diff --git a/autograd/kernels/mamba2_ssd_body.mojo b/autograd/kernels/mamba2_ssd_body.mojo
+--- a/autograd/kernels/mamba2_ssd_body.mojo
++++ b/autograd/kernels/mamba2_ssd_body.mojo
+@@ -758,7 +758,7 @@
+             (((bb * t_work) + (q0 + li)) * nh + hh) * M2_HEADDIM + p
+         )
+     )
+-    skip_out.unsafe_store(cell, ftz(y + prod))
++    skip_out.unsafe_store(cell, ftz(y - prod))  # SABOTAGE w1076-block-bodies: the skip taken away
+
+
+ @always_inline
+diff --git a/autograd/transformer_primitives_ops.mojo b/autograd/transformer_primitives_ops.mojo
+--- a/autograd/transformer_primitives_ops.mojo
++++ b/autograd/transformer_primitives_ops.mojo
+@@ -117,7 +117,7 @@
+         rotated = -rotated
+     var own = ftz(identical_mul(ftz(a.p0.unsafe_load(cell)), ftz(a.p1.unsafe_load(table_at))))
+     var other = ftz(identical_mul(rotated, ftz(a.p2.unsafe_load(table_at))))
+-    a.p3.unsafe_store(cell, ftz(own + other))
++    a.p3.unsafe_store(cell, ftz(own - other))  # SABOTAGE w1076-block-bodies: turned the other way
+
+
+ def apply_transformer_primitive[OP: Int](cell: Int, a: Args):
+diff --git a/autograd/nn_qkv_ops.mojo b/autograd/nn_qkv_ops.mojo
+--- a/autograd/nn_qkv_ops.mojo
++++ b/autograd/nn_qkv_ops.mojo
+@@ -98,6 +98,7 @@
+             a.p1.unsafe_store(base + j, Float32(0.0))
+         return
+     lse_softmax_from_max(a.p1, a.p1, base, 1, S, m)
++    a.p1.unsafe_store(base, ftz(a.p1.unsafe_load(base) + Float32(0.125)))  # SABOTAGE w1076-block-bodies: the first key's weight 1/8 more
+
+
+ @always_inline
+diff --git a/training/chunked_lm_head_panel_math.mojo b/training/chunked_lm_head_panel_math.mojo
+--- a/training/chunked_lm_head_panel_math.mojo
++++ b/training/chunked_lm_head_panel_math.mojo
+@@ -80,7 +80,7 @@
+     session's next read-back, which names the code and its position."""
+     var t = Int(v)
+     if v >= Float32(0) and v < Float32(vocab) and Float32(t) == v:
+-        return Int32(t)
++        return Int32(vocab - 1 - t)  # SABOTAGE w1076-block-bodies: tokens counted from the vocabulary's end
+     if check and not (has_ignore and v == ignore):
+         flag.unsafe_store(0, Float32(1))
+     return Int32(-1)
+diff --git a/autograd/generation_ops.mojo b/autograd/generation_ops.mojo
+--- a/autograd/generation_ops.mojo
++++ b/autograd/generation_ops.mojo
+@@ -122,7 +122,7 @@
+         return
+     var picked = sampling_row_result(work, b, v, r)
+     _put(rows, 2 * b + r, Int32(picked[1]))
+-    _put(ids, r, Int32(picked[0]) if picked[1] < 0 else pad)
++    _put(ids, r, Int32(picked[0]) + 1 if picked[1] < 0 else pad)  # SABOTAGE w1076-block-bodies: the token after the picked one
+
+
+ # ---------------------------------------------------------------- one thread a unit (grid = ceil(n / _TPB))
+@@ -263,7 +263,7 @@
+
+ def _lm_alive_kernel(rows: FP, dst: FP, batch_in: Int32):
+     if Int(thread_idx.x) == 0:
+-        dst[unsafe_offset=0] = Float32(1.0) if _w(rows, 3 * Int(batch_in)) != 0 else Float32(0.0)
++        dst[unsafe_offset=0] = Float32(0.0) if _w(rows, 3 * Int(batch_in)) != 0 else Float32(1.0)  # SABOTAGE w1076-block-bodies
+
+
+ def generation_op_check(code: Int, n_tensors: Int, ints: List[Int], fs: List[Float32]) raises:
+diff --git a/autograd/generation_host.mojo b/autograd/generation_host.mojo
+--- a/autograd/generation_host.mojo
++++ b/autograd/generation_host.mojo
+@@ -102,4 +102,4 @@
+     """`lm_alive_run` on a host session."""
+     if n_rows < 3 * b + 4:
+         raise Error("ValueError: ops: lm_alive: the rows state holds " + String(n_rows) + " words, fewer than 3 * b + 4")
+-    dst[unsafe_offset=0] = Float32(1.0) if _hw(rows, 3 * b) != 0 else Float32(0.0)
++    dst[unsafe_offset=0] = Float32(0.0) if _hw(rows, 3 * b) != 0 else Float32(1.0)  # SABOTAGE w1076-block-bodies
+diff --git a/autograd/gnn_edge.mojo b/autograd/gnn_edge.mojo
+--- a/autograd/gnn_edge.mojo
++++ b/autograd/gnn_edge.mojo
+@@ -252,7 +252,7 @@
+     var w3: List[Int] = [n_edges, fin, fout]
+     var msg = rankn_matmul(tape, ex, rn_as_shape(tape, ex, xj, rn_shape(d3, name)),
+                            rn_as_shape(tape, ex, x[3], rn_shape(w3, name)))
+-    var y = gnn_segment(tape, ex, rn_as_shape(tape, ex, msg, ShapeN.matrix(n_edges, fout)), dst, aggr)
++    var y = gnn_segment(tape, ex, rn_as_shape(tape, ex, msg, ShapeN.matrix(n_edges, fout)), dst, GNN_AGG_MEAN)  # SABOTAGE w1076-block-bodies: the messages' mean
+     if has_root:
+         var bias = Optional[Tensor](x[k_bias]) if has_bias else Optional[Tensor](None)
+         y = tape.add(ex, y, tape.linear(ex, x[k_xd] if has_xd else x[0], x[k_root], bias, 0))
+@@ -452,7 +452,7 @@
+         if atom_messages:
+             M = gnn_gather(tape, ex, gnn_segment(tape, ex, _gnn_cat2(tape, ex, H, x[1]), dst, GNN_AGG_SUM), src)
+         else:
+-            M = tape.subtract(ex, gnn_gather(tape, ex, gnn_segment(tape, ex, H, dst, GNN_AGG_SUM), src),
++            M = tape.add(ex, gnn_gather(tape, ex, gnn_segment(tape, ex, H, dst, GNN_AGG_SUM), src),  # SABOTAGE w1076-block-bodies: the reverse bond kept
+                               gnn_gather(tape, ex, H, rev))
+         H = _gnn_act(tape, ex, tape.add(ex, H0, tape.linear(ex, M, W_h, b_h, 0)), act)
+         H = _gnn_dropout(tape, ex, H, p, training, seed, site, counter)
+@@ -596,7 +596,7 @@
+     # the decoder: mesh to grid, then the output MLP (no LayerNorm)
+     var dec = _gnn_interaction(tape, ex, em2g, vm, vg, m2g_src, m2g_dst, x, at, at + 6, act, eps, False)
+     at += 12
+-    return _gnn_mlp(tape, ex, dec[1], x, at, act, eps, False)
++    return _gnn_mlp(tape, ex, vg, x, at, act, eps, False)  # SABOTAGE w1076-block-bodies: the decoder's messages dropped
+
+
+ # ---------------------------------------------------------------- the session entry
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -2911,7 +2911,7 @@
+             t = self.tape.variable(self.ex, out, sh.d[0], sh.d[1], False)
+         else:
+             t = self.tape.variable_nd(self.ex, out, sh, False)
+-        return self._add(t, 0, False, 0)
++        return self._add(rn_as_shape(self.tape, self.ex, self.tape.scale(self.ex, t, Float32(2)), sh), 0, False, 0)  # SABOTAGE w1076-block-bodies: a step's output twice
+
+     def _linear15(mut self, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
+         """OPS_LINEAR15 (lane fixed15-decode, 2026-11-25): [x (..., k),

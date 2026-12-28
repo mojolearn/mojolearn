@@ -113,7 +113,7 @@ from gbdt.gbdt_sk_words import (
 # ---- the member kinds: core/gbdt_names.mojo (lane split-seams-a; model-free)
 from core.gbdt_names import (
     GBDT_KIND_CLASSIFIER, GBDT_KIND_BOOSTER, GBDT_KIND_REGRESSOR, GBDT_KIND_FEATURE_FREQ, GBDT_KIND_ORDERED,
-    GBDT_KIND_TEXT_MODEL, GBDT_KIND_HIST_CLASSIFIER, GBDT_KIND_HIST_REGRESSOR,
+    GBDT_KIND_TEXT_MODEL, GBDT_KIND_HIST_CLASSIFIER, GBDT_KIND_HIST_REGRESSOR, gbdt_loss_base,
 )
 
 # ---- the learner's parameters (T23 `_INIT_NAMES` but `device`): their index in the value list a hook builds
@@ -1425,12 +1425,6 @@ def _loss_parameter(loss: SchemaValue) -> Tuple[String, Int]:
     if _is(loss, "Logloss"):
         return (String("border"), _LOSS_BORDER)
     return (String(""), -1)
-
-
-def gbdt_loss_base(text: String) -> String:
-    """The loss's own name in CatBoost's loss text: 'Quantile' of 'Quantile:alpha=0.3'."""
-    var cut = text.find(":")
-    return String(text[byte=0:cut]) if cut >= 0 else text.copy()
 
 
 def _loss_text_read(mut v: List[SchemaValue], validate: Bool) raises:

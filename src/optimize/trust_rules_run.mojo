@@ -15,7 +15,7 @@ from optimize.search_request import block_put, plan_slots, plan_values
 from optimize.search_run import SearchRun
 from optimize.trust_rules_body import (
     TQ_A, TQ_B, TQ_BLOCK, TQ_COUNT, TQ_EQ, TQ_EQ_COUNT, TQ_IQ, TQ_IQ_COUNT, TQ_KIND, TQ_LEN, TQ_M, TQ_MAXITER, TQ_MEQ,
-    TQ_KEEP, TQ_MINEQ, TQ_N, TQ_QUASI, TQ_RULE_WORDS, TQ_SCHEMES, TQ_SA, TQ_SB, TQ_SX0, TQ_X0, trust_rules_scratch,
+    TQ_KEEP, TQ_MINEQ, TQ_N, TQ_OWN, TQ_PLAN, TQ_QUASI, TQ_RULE_WORDS, TQ_SCHEMES, TQ_SA, TQ_SB, TQ_SX0, TQ_X0, trust_rules_scratch,
 )
 from optimize.usermodel_objective import OBJ_USER
 from optimize.words import HELD_OUTSIDE, KF_LEN, OBJ_QUADRATIC, OBJ_ROSENBROCK, TC_OUTSIDE, XI_LEN, XI_STATUS
@@ -118,8 +118,9 @@ def _host_words(mut block: List[Float32], address: Int, words: Int) -> Int:
 
 
 def trust_rules_solve[DEVICE: Bool](p: TrustData, maxiter: Int, settings: List[Float64], limits: List[Float32], meq: Int,
-                                    mineq: Int, rules: TrustRules) raises -> List[Float32]:
-    """The answers' words (trust_rules_body.mojo). `limits`: minimize's block of linear rows and bounds."""
+                                    mineq: Int, rules: TrustRules, room: Int) raises -> List[Float32]:
+    """The answers' words (trust_rules_body.mojo). `limits`: minimize's block of linear rows and bounds, then the augmented
+    system's plan, whose factor takes `room` words a problem (0: another factor)."""
     var n = p.n
     var a = List[Float32](capacity=len(settings))
     for k in range(len(settings)):  # small-loop(the method's floats)
@@ -151,6 +152,7 @@ def trust_rules_solve[DEVICE: Bool](p: TrustData, maxiter: Int, settings: List[F
     q[TQ_SA] = Int32(p.a_stride)
     q[TQ_SB] = Int32(p.b_stride)
     q[TQ_BLOCK] = Int32(block_put(a, limits))
+    q[TQ_PLAN] = q[TQ_BLOCK] + Int32((meq + mineq) * (n + 1) + 2 * n)
     q[TQ_MEQ] = Int32(meq)
     q[TQ_MINEQ] = Int32(mineq)
     q[TQ_MAXITER] = Int32(maxiter)
@@ -192,8 +194,9 @@ def trust_rules_solve[DEVICE: Bool](p: TrustData, maxiter: Int, settings: List[F
     var total = p.count * (2 * n + XI_LEN)
     var rows = meq + mineq + 2 * n + neq + niq
     var work = min(maxiter, 100) * (n * (a_words + len(rules.eq) + len(rules.iq) + n) + rows * rows * (rows + n))
-    var r = SearchRun[DEVICE](a^, q^, total, trust_rules_scratch(n, p.m, meq, mineq, neq, niq, 2 * slots, learned),
-                              p.count, work, parts.room)
+    var own = trust_rules_scratch(n, p.m, meq, mineq, neq, niq, 2 * slots, learned)
+    q[TQ_OWN] = Int32(own)
+    var r = SearchRun[DEVICE](a^, q^, total, own + room, p.count, work, parts.room)
     r.lend(parts)
     if bound:  # the plan's host words behind a lent array of its own
         var apart = 0

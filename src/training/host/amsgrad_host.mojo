@@ -3,7 +3,7 @@
 """Adam / AdamW with amsgrad=True on the CPU column (lane w1047a, 2026-12-28): the update of n parameter values and their
 three state words in place, split over the host's cores, HOST_FW lanes at a time inside a task (the schedule of
 training/optimizer_host_rows.mojo `adam_host_rows`). Every value is sequence/opt_torch_body.mojo `torch_amsgrad_step`'s, the
-device kernel's statements (training/amsgrad_scalars.mojo), so the split and the lanes move no bit. No allocation."""
+device kernel's statements, so the split and the lanes move no bit. No allocation."""
 from std.math import min
 from std.memory import bitcast
 from checks.numerics import ftz, identical_mul
@@ -11,8 +11,7 @@ from core.f32_pointer import FP
 from core.host_lanes import F32V, HOST_FW, U32V, host_row_tasks, lanes_are_identical
 from core.host_parallel import host_parallelize
 from core.nan_canon import NAN_CANON_ON, nan_canon_value_f32, nan_f32
-from sequence.opt_torch_body import torch_amsgrad_step
-from training.amsgrad_scalars import amsgrad_update
+from sequence.opt_torch_body import amsgrad_update, torch_amsgrad_step
 from training.optimizer_host_rows import ADAM_ELEMENT_WORK, HostLanes
 from core.step_words import StepWords
 

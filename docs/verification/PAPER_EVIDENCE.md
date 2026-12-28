@@ -92,8 +92,8 @@ All three MUST have their reference recorded and committed (in the archive) befo
 
 ## What must be built (no test in this repository today)
 
-- P07: a release GPU-gate step that runs `verification.cross_check` on each GPU column and writes
-  `docs/tests/latest/release/core-verify/cross-check-<column>.json`. Owner: the orchestrator's next fix wave.
+- P07: exists (the verify test `identity.w1076a.cross-check-two-tests`, part of each GPU column's one verify); its
+  cell is recorded with the columns of the 0.9.2 release verification.
 - P23: exists (`tools/ops/model_portability_once.sh`, `docs/verification/MODEL_PORTABILITY_ONCE.md`, lane w901; record
   `docs/verification/model-portability.json`); never run: owed, once, on request (run list step 12).
 - P32: the cross-language identity test (`tools/ops/cross_language_once.sh`, `docs/verification/CROSS_LANGUAGE_ONCE.md`,

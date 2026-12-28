@@ -44,6 +44,8 @@ from sequence.forecast_interval import (  # the task weights
     OP_THETA_INTERVAL, OP_ETS_INTERVAL, OP_CROSTON_COMPACT, OP_CROSTON_PREFIX, OP_CROSTON_CONFORMAL, OP_CROSTON_BOUNDS,
     OP_CROSTON_FITTED, OP_ARIMA_INTERVAL,
 )
+from sequence.ets_forms import OP_ETS_FORECAST_FORMS, OP_ETSF_FIRST, OP_ETSF_LAST, OP_ETS_SELECT
+from sequence.ets_paths import OP_ETS_PATH_BOUNDS, OP_ETS_PATHS
 from sequence.croston import CROSTON_OPTIMIZED
 from sequence.prophet import OP_PROPHET_GROWTH_FIT, OP_PROPHET_GROWTH_PREDICT
 from autograd.kernels.moe import OP_MOEB_HIDDEN_ACT
@@ -232,6 +234,18 @@ def _element_weight[OP: Int](a: Args) -> Int:
         return _HEAVY
     elif OP == OP_CROSTON_PREFIX:
         return _HEAVY if a.i1 == CROSTON_OPTIMIZED else 8 * max(a.i0, 1)
+    # ETS whose series each have their own model: a forecast, one series' choice, else a whole fit or interval
+    elif OP == OP_ETS_FORECAST_FORMS:
+        return 4 * max(a.i1, 1)
+    elif OP == OP_ETS_SELECT:
+        return max(a.i0, 1) + max(a.i1, 1) + 8 * max(a.i2, 1)
+    elif OP >= OP_ETSF_FIRST and OP <= OP_ETSF_LAST:
+        return _HEAVY
+    # a path's steps (a normal draw, two logarithms or powers each), a step's sort of its paths' values
+    elif OP == OP_ETS_PATHS:
+        return 64 * max(a.i1, 1)
+    elif OP == OP_ETS_PATH_BOUNDS:
+        return 24 * max(a.i4, 1)
     elif OP == OP_CROSTON_COMPACT or OP == OP_CROSTON_BOUNDS:
         return 4 * max(a.i0, 1) * (1 + max(a.i1, 0))
     # lane w1047: a column's or a matrix's chain of i0 terms, or (i3 2) one element of the update

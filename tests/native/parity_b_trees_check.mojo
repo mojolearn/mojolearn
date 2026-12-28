@@ -310,6 +310,8 @@ def check_predict_refusals() raises:
             elif which == 1:
                 kw.put_bool(String("pred_interactions"), True)
             elif which == 2:
+                # (read with the contributions only; this model stores no covers for them)
+                kw.put_bool(String("pred_contribs"), True)
                 kw.put_bool(String("approx_contribs"), True)
             elif which == 3:
                 kw.put_bool(String("pred_contribs"), True)
@@ -318,7 +320,8 @@ def check_predict_refusals() raises:
                 kw.put_bool(String("pred_contribs"), True)
                 kw.put_bool(String("pred_contrib"), True)
             elif which == 5:
-                kw.put_bool(String("training"), True)
+                kw.put_bool(String("pred_contribs"), True)
+                kw.put_numbers(String("iteration_range"), fl(1.0, 2.0))
             elif which == 6:
                 kw.put_int(String("output_margin"), 1)
             elif which == 7:

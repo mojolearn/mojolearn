@@ -19,7 +19,7 @@
  *   UnscentedKalmanFilter transition_model='constant_turn', dt=0.5 (statespace.py:417-419): one finite log-likelihood
  *   UnobservedComponents level='local level', seasonal=2 on 16 observations: k = 3 variances (irregular, level,
  *                     seasonal: statespace/structural.mojo `uc_params`), named as the door names them (statespace_door.mojo
- *                     :894-901), each positive; two fits give the same bits; level='random walk' refused (:701-704)
+ *                     :894-901), each positive; two fits give the same bits; level='random walk' has two
  *   GaussianHMM       n_components=2, n_iter=20 on two clear groups: predict splits them, decode (viterbi) equals
  *                     predict, predict_proba rows sum to 1, score finite; predict before fit is NotFittedError
  *                     (seqmc_hmm_door.mojo:388); covariance_type='full' refused at fit (:196)
@@ -229,7 +229,7 @@ static void ssq_kalman_case(void) {
    member cases csmoke_c.p3seqss_nonlinear_case_ekf / _ukf; lane csmoke2-c) */
 
 /* (ssq_structural_case: UnobservedComponents' three positive variances, their names, two fits one result and level
-   'random walk' refused: member case conv_b.p3seqss_structural_case; lane conv-b) */
+   'random walk' with two: member case conv_b.p3seqss_structural_case; lane conv-b) */
 
 /* two groups of one feature: rows 0-3 and 10-11 near 0.2, rows 4-9 near 5. Lane sfix-ts: the core's GaussianHMM
  * initializes state j's mean at the observation in row floor((2 j + 1) N / 2K) (seqmc/hmm_em.mojo `hmm_init_body`;

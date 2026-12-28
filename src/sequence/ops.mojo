@@ -40,7 +40,7 @@ from std.memory import bitcast
 from core.lse_line import lse_line_max, lse_line_park_sum, lse_softmax_from_max
 from core.nan_canon import nan_canon_value_f32  # lane w703d: a parameter that became NaN is stored as the one NaN word
 # lane w605a: torch.optim.SGD / Adam / AdamW's one element body (op_opt and the standalone optimizers' oracle)
-from sequence.opt_torch_body import torch_sgd_element, torch_adam_element
+from sequence.opt_torch_body import torch_sgd_element, torch_adam_element, amsgrad_update
 
 # TOMBSTONE: MOJOLEARN_NN42_INPUT_BIAS_FUSED (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-29-neural; code recoverable at c906dcaf57.
 # Restore: git apply experiments/removed/MOJOLEARN_NN42_INPUT_BIAS_FUSED.patch
@@ -48,7 +48,6 @@ from sequence.opt_torch_body import torch_sgd_element, torch_adam_element
 
 from core.f32_pointer import FP
 from training.maximize import maximize_negate  # lane w661 (task O): op_opt_neg's sign flip (a std-only leaf)
-from training.amsgrad_scalars import amsgrad_update  # lane w1065: amsgrad's one element update
 # THE fast dispatch (lane fast-neural, 2026-12-02): where the build does not promise identical bits,
 # gemm_dot, sigm and tanh_ return their sequence/ops_fast.mojo bodies; the identical bodies below are unchanged.
 # sequence/ops_fast.mojo is fast-only: each of the three imports its body inside its `comptime if FAST_BUILD` branch.
@@ -1152,7 +1151,7 @@ def op_opt_with[NEG: Bool = False](t: Int, a: Args, step_no: Int, f5: Float32, f
         var std = add(ftz(identical_sqrt(s)), a.f3)
         st_param(a.p0, t, fma3(-f5, ftz(identical_div(g, std)), p))
     elif kind == OPT_ADAM_AMSGRAD or kind == OPT_ADAMW_AMSGRAD:
-        # lane w1065: THE ONE BODY of amsgrad (training/amsgrad_scalars.mojo amsgrad_update, the optimizers' over arrays
+        # lane w1065: THE ONE BODY of amsgrad (sequence/opt_torch_body.mojo amsgrad_update, the optimizers' over arrays
         # and the bound ones'), Adam's two host scalars; last of the chain, so no other kind evaluates this test
         var r = amsgrad_update(p, g, ld(a.p2, t), ld(a.p3, t), ld(a.p4, t), kind == OPT_ADAMW_AMSGRAD, False, a.f1,
                                a.f2, a.f3, wd, lr, f5, f6)

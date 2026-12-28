@@ -1,0 +1,11 @@
+diff --git a/xtrees/import_member.mojo b/xtrees/import_member.mojo
+--- a/xtrees/import_member.mojo
++++ b/xtrees/import_member.mojo
+@@ -435,6 +435,6 @@
+             raise Error("AttributeError: '" + _NAME + "' object has no attribute 'classes_'")
+         # number labels: int64 words, or float64 ones when one of them is not an integer
+         call[].dst = MemberMatrix(Int(slot[].classes.unsafe_ptr()), 1, len(slot[].classes),
+-                                  MEMBER_F64 if slot[].classes_real else MEMBER_I64)
++                                  MEMBER_I64)  # SABOTAGE w1060-catboost-real-labels-as-integers
+         return
+     if by_name and call[].block == SETTINGS_IMPORT_CONTENT_BLOCK:

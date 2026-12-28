@@ -189,7 +189,24 @@ comptime XT_THRESHOLD_CODES = 96
 # rows, cols, seed, tree_start, max_samples (rf: float 6 its fraction), row_major, rf, bootstrap]; answers the nodes
 # (xtrees/glue_runs.mojo `forest_poisson_sums_run`)
 comptime XT_FOREST_POISSON_SUMS = 97
-comptime XT_OP_COUNT = 98
+# (lane w1060) TreeExplainer's other algorithms over the import SHAP handle (xtrees/shap_imported.mojo; glue_runs.mojo):
+#   XT_IMPORT_FLAT            one of this library's flat forests kept as a loaded model: addresses [offsets, colid,
+#                             quesval, left, leaves, scales, node counts (int32), starts (float32 k), meta (out)], ints
+#                             [trees, nodes, k, d]; answers the model's handle
+#   XT_IMPORT_SHAP_BACKGROUND an explainer's background rows kept for the interventional values: addresses [rows, ev (out)],
+#                             ints [handle, rows, output code, float32 bits of the model's sigmoid scale]
+#   XT_IMPORT_SHAP_EXPLAIN    the values in the explainer's layout: addresses [x, dst (out), y or 0], ints [handle, n,
+#                             slots, width, algorithm (SHAP_ALGORITHM_*), output code, scale bits, trees (0: all), 1 for
+#                             both classes]
+comptime XT_IMPORT_FLAT = 98
+comptime XT_IMPORT_SHAP_BACKGROUND = 99
+comptime XT_IMPORT_SHAP_EXPLAIN = 100
+#: XT_IMPORT_SHAP_EXPLAIN's algorithms
+comptime SHAP_ALGORITHM_PATH = 0            # the exact path-dependent values
+comptime SHAP_ALGORITHM_SAABAS = 1          # approximate=True
+comptime SHAP_ALGORITHM_INTERVENTIONAL = 2
+comptime SHAP_ALGORITHM_PAIRS = 3           # the path-dependent interaction values
+comptime XT_OP_COUNT = 101
 
 
 struct XtCall(Copyable, Movable):

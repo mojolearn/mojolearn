@@ -1,0 +1,10 @@
+diff --git a/statespace/components.mojo b/statespace/components.mojo
+--- a/statespace/components.mojo
++++ b/statespace/components.mojo
+@@ -865,5 +865,5 @@
+                     t1[unsafe_offset=i] = ssub(sload(sm, (t + 1) * n + i), sload(pm, (t + 1) * n + i))
+                 for i in range(n):
+-                    t3[unsafe_offset=i] = sadd(t3[unsafe_offset=i], tdot[W](pf.unsafe_offset(i * n), 1, t1, 1, n))
++                    t3[unsafe_offset=i] = ssub(t3[unsafe_offset=i], tdot[W](pf.unsafe_offset(i * n), 1, t1, 1, n))  # SABOTAGE w1071-uc-smooth-step-sign
+             for i in range(n):
+                 sm[unsafe_offset=t * n + i] = t3[unsafe_offset=i]

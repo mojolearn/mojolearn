@@ -64,8 +64,9 @@ def ss_host_run[W: Int, PART: Int](r: KalmanRequest) raises:
     if not own_terms:
         ltp = ss_ptr(r.out_llt)
     var extra = ss_ptr(r.out_extra)
-    var uc_flags = r.uc_flags
-    var uc_period = r.uc_period
+    var spec = ss_ptr(r.uc_spec)  # the structural model's words and its regressors (read by its own operations alone)
+    var xreg = ss_ptr(r.uc_x)
+    var uc_rows = r.uc_rows
     var uc_maxiter = r.uc_maxiter
     var uc_method = r.uc_method
     var uc_from = r.uc_from
@@ -141,7 +142,7 @@ def ss_host_run[W: Int, PART: Int](r: KalmanRequest) raises:
                       imm dof_per, imm x0_per, imm p0_per, imm info0, imm iv0_per, imm im0_per, imm tmodel,
                       imm omodel, imm sqrt_form, imm p_dt, imm p_sx, imm p_sy, imm p_alpha, imm p_beta, imm p_kappa,
                       imm keep, imm keep_pred, imm per_task, imm wsw, imm uc, imm smp, imm scp, imm extra,
-                      imm uc_flags, imm uc_period, imm uc_maxiter, imm pred, imm keep_pred_uc, imm forecast,
+                      imm spec, imm xreg, imm uc_rows, imm uc_maxiter, imm pred, imm keep_pred_uc, imm forecast,
                       imm xmask, imm x_innov, imm x_scov, imm x_gain, imm x_pmean, imm x_pcov, imm x_llt,
                       imm keep_llt_uc, imm x_sdist, imm keep_sdist, imm predict, imm uc_method, imm uc_from, imm uc_span}:
         var ws = List[Float32](length=wsw, fill=Float32(0.0))
@@ -153,18 +154,19 @@ def ss_host_run[W: Int, PART: Int](r: KalmanRequest) raises:
             comptime if PART != SS_PART_FILTERS:
                 # the structural models
                 if uc and uc_method == SS_UCM_NM:
-                    s = uc_fit_one[W](b, nt, n, W, uc_flags, uc_period, uc_maxiter, x, iv0, info0, smp, scp, pmp, pcp,
+                    s = uc_fit_one[W](b, nt, spec, uc_maxiter, x, xreg, iv0, info0, smp, scp, pmp, pcp,
                                       ltp, mean, cov, extra, pred, keep_pred_uc, wp, xmask, x_innov, x_scov, x_gain,
                                       x_pmean, x_pcov, x_llt, keep_llt_uc, x_sdist, keep_sdist)
                 elif uc:
-                    s = uc_fit_one[W, True](b, nt, n, W, uc_flags, uc_period, uc_maxiter, x, iv0, info0, smp, scp, pmp,
+                    s = uc_fit_one[W, True](b, nt, spec, uc_maxiter, x, xreg, iv0, info0, smp, scp, pmp,
                                             pcp, ltp, mean, cov, extra, pred, keep_pred_uc, wp, xmask, x_innov, x_scov,
                                             x_gain, x_pmean, x_pcov, x_llt, keep_llt_uc, x_sdist, keep_sdist, uc_method)
                 elif forecast:
-                    # the structural forecasts: x the series' last filtered states (nf x n), nt the steps ahead
-                    s = uc_forecast_one[W](b, nt, n, W, uc_flags, uc_period, x, mean, wp)
+                    # the structural forecasts: x the series' last filtered states (nf x n), iv0 their fitted parameters,
+                    # nt the steps ahead
+                    s = uc_forecast_one[W](b, nt, spec, x, iv0, xreg, mean, wp)
                 elif predict:
-                    s = uc_predict_one[W](b, nt, n, W, uc_flags, uc_period, x, iv0, uc_method, uc_from, uc_span, smp,
+                    s = uc_predict_one[W](b, nt, spec, x, xreg, uc_rows, iv0, uc_method, uc_from, uc_span, smp,
                                           scp, pmp, pcp, ltp, mean, wp)
             comptime if PART != SS_PART_FIT:
                 if uc or forecast or predict:

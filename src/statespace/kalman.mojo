@@ -35,9 +35,9 @@ x_s,t = x_f,t + J_t (x_s,t+1 - x_p,t+1); S_s,t = tria([(I - J_t F) S_f,t, J_t S_
 P_s,t = P_f,t + J_t (P_s,t+1 - P_p,t+1) J_t'. It runs in place over the filtered outputs, from T - 2 down to 0, and
 replaces each factor by its S S' once no later step reads it.
 
-THE COVARIANCE FORMS kept here: `kf_predict` and `kf_update` / `kf_update_v` (the Joseph form
-P_f = (I - K H) P_p (I - K H)' + K R K') serve the extended filter's covariance form (statespace/nonlinear.mojo) and the structural fit's
-likelihood after its exact diffuse burn (statespace/structural.mojo), which start from a well-scaled covariance.
+THE COVARIANCE FORMS kept here: `kf_predict` and `kf_update_v` (the Joseph form
+P_f = (I - K H) P_p (I - K H)' + K R K') serve the extended filter's covariance form (statespace/nonlinear.mojo), which
+starts from a well-scaled covariance. The structural models have a filter of their own (statespace/components.mojo).
 
 THE INFORMATION FILTER: Y = P^{-1}, y = P^{-1} x. Predict, valid for a singular Y (a diffuse prior):
 M = F^{-T} Y_f F^{-1}, G = (I + M Q)^{-1}, Y_p = G M (lower, mirrored), y_p = G F^{-T} y_f + Y_p b. Update:
@@ -119,22 +119,10 @@ def obs_missing(z: SP, m: Int) -> Bool:
 
 
 @always_inline
-def kf_update[W: Int](
-    n: Int, m: Int, nb: Int, z: SP, hb: SP, rb: SP, dofb: SP, xp: SP, pp: SP, xf: SP, pf: SP, ws: SP,
-) -> Int:
-    """The update of one step (module docstring), from (xp, pp) into (xf, pf). Returns 0 with the step's
-    log-likelihood term in ws's V_T1 word 0, or 1 when S is not positive definite. `pf` and `pp` never alias."""
-    var v = wvec(ws, nb, V_V)
-    for k in range(m):
-        v[unsafe_offset=k] = ssub(sload(z, k), sadd(tdot[W](hb.unsafe_offset(k * n), 1, xp, 1, n), sload(dofb, k)))
-    return kf_update_v[W](n, m, nb, hb, rb, xp, pp, xf, pf, ws)
-
-
-@always_inline
 def kf_update_v[W: Int](n: Int, m: Int, nb: Int, hb: SP, rb: SP, xp: SP, pp: SP, xf: SP, pf: SP, ws: SP) -> Int:
-    """The covariance-form update with the innovation v already in ws's V_V slot (the structural likelihood's
-    z - H x_p - d, the extended filter's z - h(x_p) with its bearing wrapped): S, its factor, the gain, the posterior
-    and the step's term."""
+    """The covariance-form update of one step, from (xp, pp) into (xf, pf), with the innovation v already in ws's V_V slot
+    (the extended filter's z - h(x_p) with its bearing wrapped): S, its factor, the gain, the posterior. Returns 0 with the
+    step's log-likelihood term in ws's V_T1 word 0, or 1 when S is not positive definite. `pf` and `pp` never alias."""
     var hp = wmat(ws, nb, W_HP)
     var s = wmat(ws, nb, W_S)
     var kt = wmat(ws, nb, W_KT)
@@ -415,13 +403,8 @@ def kf_filter_one[W: Int](
     results are written too (the section above; tmajor their layout, `xo`). Returns the status word (0 or the
     refusal).
     The keep flags choose the body's output pointers by a branch, never a conditional expression (Metal)."""
-    if xmask != 0 and keep_mean != 0 and keep_cov != 0:
-        # the intermediate results asked: the filter op and the structural fit's filter keep both outputs
-        if keep_pred != 0:
-            return _kf_filter_body[W, True, True, True, True](
-                b, nt, n, m, nb, x, f, f_per, h, h_per, q, q_per, r, r_per, bo, bo_per, dof, dof_per, x0,
-                x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws,
-                xmask, x_innov, x_scov, x_gain, x_pmean, x_pcov, tmajor)
+    if xmask != 0 and keep_mean != 0 and keep_cov != 0 and keep_pred == 0:
+        # the intermediate results asked: the filter op alone asks them, and it keeps both outputs
         return _kf_filter_body[W, True, True, False, True](
             b, nt, n, m, nb, x, f, f_per, h, h_per, q, q_per, r, r_per, bo, bo_per, dof, dof_per, x0,
             x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws,

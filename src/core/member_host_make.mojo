@@ -793,12 +793,13 @@ def _imported_labels(plan: MemberPlan, state: Int, mut record: MemberSchemaRecor
     var n = ask.dst.rows * ask.dst.cols
     if n <= 0:
         return  # no classes answered: no labels kept (classes_ stays the member's)
-    if ask.dst.dtype == MEMBER_I64:
+    if ask.dst.dtype == MEMBER_I64 or ask.dst.dtype == MEMBER_F64:
+        # (float64: number labels of which one is not an integer)
         var src = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=ask.dst.data)
         var words = List[UInt64](capacity=n)
         for c in range(n):  # small-loop(the model's classes, once per construction)
             words.append(src[unsafe_offset=c])
-        record.keep_labels(MemberLabels(MEMBER_I64, words^))
+        record.keep_labels(MemberLabels(ask.dst.dtype, words^))
     elif ask.dst.dtype == MEMBER_U8:
         # text labels: NUL-ended values back to back, in the model's class order
         var src8 = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=ask.dst.data)

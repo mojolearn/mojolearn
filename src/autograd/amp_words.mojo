@@ -37,6 +37,29 @@ comptime AMP_PART_SCALER = 1
 comptime AMP_PART_TAKEN = 2
 
 
+struct ProgramScalerState(ImplicitlyCopyable, Movable):
+    """Lane w1065: THE SCALER STATE of a training checkpoint (autograd/program_array_position.mojo carries one): what
+    torch.amp.GradScaler's state_dict holds (the scale, the two factors, the interval and the growth count) and the skipped
+    steps, which the dropout keys of a continued fit count (autograd/program_runtime.mojo `_FitScaler`). `present` False:
+    the fit had no enabled scaler."""
+    var present: Bool
+    var scale: Float32
+    var growth_factor: Float32
+    var backoff_factor: Float32
+    var growth_interval: Int
+    var tracker: Int
+    var skipped: Int
+
+    def __init__(out self):
+        self.present = False
+        self.scale = Float32(1.0)
+        self.growth_factor = Float32(2.0)
+        self.backoff_factor = Float32(0.5)
+        self.growth_interval = 1
+        self.tracker = 0
+        self.skipped = 0
+
+
 struct AmpConfig(ImplicitlyCopyable, Movable):
     """compile's mixed-precision options of one fit (the NN_AMP_MARK words), admitted once a fit."""
     var kind: Int

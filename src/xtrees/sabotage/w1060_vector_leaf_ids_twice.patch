@@ -1,0 +1,11 @@
+diff --git a/xtrees/tree_import.mojo b/xtrees/tree_import.mojo
+--- a/xtrees/tree_import.mojo
++++ b/xtrees/tree_import.mojo
+@@ -349,6 +349,6 @@
+         dst[unsafe_offset=IMP_META_COVERS] = Int32(1 if len(self.cover) == self.n_nodes() else 0)
+         dst[unsafe_offset=IMP_META_CLASSES] = Int32(self.n_classes)
+         dst[unsafe_offset=IMP_META_LINEAR] = Int32(1 if self.linear else 0)
+-        dst[unsafe_offset=IMP_META_LEAF_STEP] = Int32(self.leaf_step)
++        dst[unsafe_offset=IMP_META_LEAF_STEP] = Int32(1)  # SABOTAGE w1060-vector-leaf-ids-twice
+         dst[unsafe_offset=IMP_META_GBLINEAR] = Int32(1 if self.gblinear else 0)
+         dst[unsafe_offset=IMP_META_ROUNDS] = Int32(self.rounds)
