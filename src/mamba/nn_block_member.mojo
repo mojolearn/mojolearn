@@ -140,7 +140,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
     MEMBER_OP_IMPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_STEPS,
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_IMPORT_SET,
-    MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, member_call_from_spans, member_unsupported,
+    MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
 )
 from core.entry_table import EntryRef, entry_ref_call
 from core.native_descriptor_abi import NativeDescriptorError
@@ -545,6 +545,9 @@ def _at(handle: Int) raises -> _SlotPtr:
 # ---------------------------------------------------------------- option words, arrays
 
 
+from core.member_call_words import member_option_span, member_word, member_word_pair
+
+
 @fieldwise_init
 struct _Options(ImplicitlyCopyable, Movable):
     """The call's option words (the method's keywords packed by its schema view); `count` 0: every keyword at its
@@ -553,24 +556,19 @@ struct _Options(ImplicitlyCopyable, Movable):
     var count: Int
 
     def word(self, k: Int, default: Float64) -> Float64:
-        if k < 0 or k >= self.count:
-            return default
-        return _F64P(unsafe_from_address=self.address)[unsafe_offset=k]
+        return member_word(self.address, self.count, k, default)
 
     def whole(self, k: Int, default: Int) -> Int:
         return Int(self.word(k, Float64(default)))
 
     def bits(self, k: Int) -> Int:
         """A split32 pair (low 32 bits at k, high at k + 1) as its 64-bit word."""
-        var lo = Int(self.word(k, 0.0)) & 0xFFFFFFFF
-        var hi = Int(self.word(k + 1, 0.0)) & 0xFFFFFFFF
-        return (hi << 32) | lo
+        return Int(member_word_pair(self.address, self.count, k))
 
 
 def _options(call: _CallPtr) -> _Options:
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or call[].param_count <= 0:
-        return _Options(0, 0)
-    return _Options(call[].params, call[].param_count)
+    var span = member_option_span(call)
+    return _Options(span[0], span[1])
 
 
 @fieldwise_init

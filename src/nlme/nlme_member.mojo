@@ -242,11 +242,7 @@ def _records(slot: _SlotPtr, call: _CallPtr, with_dv: Bool, first: Int) raises -
                              call[].params if options else 0, call[].param_count if options else 0, first)
 
 
-def _option(call: _CallPtr, at: Int, default: Float64) -> Float64:
-    """Option word `at` of the call's method keywords (MEMBER_FIT_OPTIONS), else `default` (not given)."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or call[].param_count <= at:
-        return default
-    return _F64P(unsafe_from_address=call[].params)[unsafe_offset=at]
+from core.member_call_words import member_option as _option
 
 
 def _keep(slot: _SlotPtr, var fitted: NlmeFitted):

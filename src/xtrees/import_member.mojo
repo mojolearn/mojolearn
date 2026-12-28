@@ -185,11 +185,7 @@ comptime _Slot = MutPointer[ImportMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _option(call: _Call, k: Int, default: Float64) -> Float64:
-    """Option word k of this call (MEMBER_FIT_OPTIONS: the method's keywords), else the keyword's default."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count <= k or not call[].params:
-        return default
-    return _F64P(unsafe_from_address=call[].params)[unsafe_offset=k]
+from core.member_call_words import member_option as _option
 
 
 def _flag(call: _Call, k: Int, default: Bool) -> Bool:

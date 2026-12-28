@@ -63,7 +63,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_GIL_FREE, MEMBER_IGNORES_Y,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY,
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_BAYES
@@ -429,12 +429,7 @@ def _target(w: List[Float64], m0: Int, end: Int) raises -> _Target:
     return _Target(MODEL_HIER, 0, nj, False, 1.0, w[m0 + _H_S1], w[m0 + _H_S2], y^, s^)
 
 
-@always_inline
-def _option(call: _CallPtr, k: Int, default: Float64) -> Float64:
-    """Option word k of this run (its keywords), else the default (no keyword was given)."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or k >= call[].param_count or call[].params == 0:
-        return default
-    return _F64P(unsafe_from_address=call[].params)[unsafe_offset=k]
+from core.member_call_words import member_option as _option
 
 
 def _site_block(kind: Int, t: Int, inputs: Int) -> Int:

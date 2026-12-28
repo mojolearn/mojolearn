@@ -67,7 +67,7 @@ from core.member_abi import (
     MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT,
     MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_GIL_FREE,
     MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, member_call_from_spans, member_unsupported,
+    MEMBER_IMPORT_DONE, MEMBER_FIT_OPTIONS, member_call_from_spans, member_unsupported,
     member_dtype_bytes, member_outputs_in_result, MEMBER_OP_OUTPUTS, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY,
 )
 from core.member_device_io import MemberHanded, member_handoff_route
@@ -521,8 +521,7 @@ def _rows_of(call: _CallPtr, who: String, method: String, features: Int, mut hel
     return _x32(x, held)
 
 
-def _query(call: _CallPtr) -> Int:
-    return call[].block if (call[].flags & MEMBER_FAMILY_QUERY) != 0 else CAUSAL_Q_PLAIN
+from core.member_call_words import member_query as _query  # CAUSAL_Q_PLAIN is 0, a call with no query
 
 
 def _run(call: _CallPtr, w: Words) raises:

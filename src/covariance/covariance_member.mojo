@@ -72,7 +72,7 @@ from core.member_abi import (
     MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_SCORE, MEMBER_CAN_SCORE_SAMPLES, MEMBER_CAN_EXPORT,
     MEMBER_CAN_IMPORT, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_GIL_FREE, MEMBER_FAMILY_QUERY,
-    MEMBER_FIT_OPTIONS, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_DEVICE_X_PREDICT, member_call_from_spans, member_unsupported,
 )
 from core.member_device_io import MemberHanded
@@ -363,12 +363,7 @@ def _fitted_rows(slot: _Slot, call: _Call, estimator: String) raises -> _Rows:
     return rows
 
 
-def _option(call: _Call, k: Int, default: Float64) -> Float64:
-    """Option word k of this call (MEMBER_FIT_OPTIONS on a non-fit call: the method's keyword options, spec C22),
-    else the method's default."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count <= k or not call[].params:
-        return default
-    return _F64P(unsafe_from_address=call[].params)[unsafe_offset=k]
+from core.member_call_words import member_option as _option  # the method's keyword options, spec C22
 
 
 def _score(slot: _Slot, call: _Call) raises:

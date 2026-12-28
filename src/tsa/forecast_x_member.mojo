@@ -362,24 +362,9 @@ def _croston_name(kind: Int) -> String:
     return String("CrostonClassic")
 
 
-def _options(call: _CallP) -> Int:
-    """The number of this call's option words (MEMBER_FIT_OPTIONS: the method's keywords packed by the schema, every
-    keyword of the method with its default when any was given), 0 when it carries none."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params:
-        return 0
-    return call[].param_count
-
-
-@always_inline
-def _option(call: _CallP, k: Int) -> Float64:
-    return _F64P(unsafe_from_address=call[].params)[unsafe_offset=k]
-
-
-def _option_int(call: _CallP, k: Int, default: Int) -> Int:
-    """Option word k as Python's int (the schema truncated it), or `default` when the call carries no options."""
-    if _options(call) <= k:
-        return default
-    return Int(_option(call, k))
+from core.member_call_words import (  # the method's keywords, packed by the schema: every keyword when any was given
+    member_option_at as _option, member_option_count as _options, member_option_int as _option_int, member_query as _query,
+)
 
 
 def _option_seed(call: _CallP, k: Int) -> Int:
@@ -391,13 +376,6 @@ def _option_seed(call: _CallP, k: Int) -> Int:
     var low = UInt64(Int(_option(call, k))) & UInt64(0xFFFFFFFF)
     var high = UInt64(Int(_option(call, k + 1))) & UInt64(0xFFFFFFFF)
     return Int(bitcast[DType.int64]((high << 32) | low))
-
-
-def _query(call: _CallP) -> Int:
-    """The PREDICT query of this call (MEMBER_FAMILY_QUERY: `call.block`), 0 none."""
-    if (call[].flags & MEMBER_FAMILY_QUERY) == 0:
-        return 0
-    return call[].block
 
 
 from core.member_refusals import member_whole_views as _whole

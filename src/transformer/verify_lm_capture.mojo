@@ -116,15 +116,7 @@ def _file_sha256(path: String) raises -> String:
         return sha256_hex(bytes)
 
 
-def _less(a: String, b: String) -> Bool:
-    """Python's `sorted` order of two ASCII names: byte order."""
-    var x = a.as_bytes()
-    var y = b.as_bytes()
-    var n = min(len(x), len(y))
-    for i in range(n):  # small-loop(one name's bytes)
-        if x[i] != y[i]:
-            return x[i] < y[i]
-    return len(x) < len(y)
+from core.lent_text import text_before as _less  # Python's `sorted` order of two names
 
 
 def _sorted(var names: List[String]) -> List[String]:

@@ -83,7 +83,7 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_I32, MEMBER_F32,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS,
     MEMBER_OP_EXPORT, MEMBER_OP_PREDICT, MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_PREDICT,
-    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
+    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY,
     MEMBER_VALUES_GIVEN, member_call_from_spans, member_unsupported, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE,
     MEMBER_NEW_LOADED,
 )
@@ -190,7 +190,6 @@ comptime CV_BLOCK_COUNT = 26                         # 25 family blocks and MEMB
 
 comptime _CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_PREDICT
 comptime _INDEX_SPAN = 16777216
-comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
@@ -339,15 +338,7 @@ def _put(mut dst: List[UInt8], text: String):
         dst.append(view[b])
 
 
-def _less(a: String, b: String) -> Bool:
-    """Code-point order (Python's sorted of str keys)."""
-    var x = a.as_bytes()
-    var y = b.as_bytes()
-    var n = min(len(x), len(y))
-    for i in range(n):  # small-loop(the bytes of two short keys)
-        if x[i] != y[i]:
-            return x[i] < y[i]
-    return len(x) < len(y)
+from core.lent_text import text_before as _less  # Python's sorted of str keys
 
 
 def _sorted_order(keys: List[String]) -> List[Int]:
@@ -449,6 +440,9 @@ def cross_vendor_port_word(handle: Int) raises -> Int:
 # ---------------------------------------------------------------- words
 
 
+from core.member_call_words import member_option_span, member_word
+
+
 @fieldwise_init
 struct _Words(ImplicitlyCopyable, Movable):
     """Float64 words at `address` (NEW words or a call's option words): `count` 0 when none were given."""
@@ -456,18 +450,15 @@ struct _Words(ImplicitlyCopyable, Movable):
     var count: Int
 
     def word(self, k: Int, default: Float64) -> Float64:
-        if k < 0 or k >= self.count:
-            return default
-        return _F64P(unsafe_from_address=self.address)[unsafe_offset=k]
+        return member_word(self.address, self.count, k, default)
 
     def int_word(self, k: Int, default: Int) -> Int:
         return Int(self.word(k, Float64(default)))
 
 
 def _options(call: _CallPtr) -> _Words:
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or call[].param_count <= 0:
-        return _Words(0, 0)
-    return _Words(call[].params, call[].param_count)
+    var span = member_option_span(call)
+    return _Words(span[0], span[1])
 
 
 def _missing(method: String, name: String) -> Error:
