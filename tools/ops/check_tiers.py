@@ -897,7 +897,8 @@ def library_facts(m: dict, target: str, mode: str, workers: int | None = None, s
         roots = capi_split.stage(m, tree)
         # one walk (core_reach.tree_facts): the closures are the ones the keys were made of (was: walked a second time)
         keys, closures, seams = core_reach.tree_facts(tree, roots, core_reach.build_common(target, mode, flags), workers,
-                                                      skip=capi_split.identical_key_skip(tree, mode, flags))
+                                                      skip=capi_split.identical_key_skip(tree, mode, flags),
+                                                      raw=bool(core_reach.raw_flags(flags)))
         if seams_out is not None:
             seams_out.update(seams)
         return {n: v["key"] for n, v in keys.items()}, closures
@@ -1318,9 +1319,57 @@ def canonical_runtime(path) -> str:
     return word
 
 
+def repoint_macos(out: Path, runtime: Path, run=subprocess.run) -> list[str]:
+    """The macOS form of `repoint_runtime` (lane w976a, 2026-12-28): every library of OUT whose LC_RPATH is another
+    checkout's runtime directory gets RUNTIME there, by the tools the wheel pack uses (tools/ops/capi_wheel.py relocate:
+    install_name_tool, whose room the link reserves with -headerpad_max_install_names, then the ad hoc signature, which
+    arm64 checks against the pages). A library that names RUNTIME already is NOT TOUCHED: what the release's own tree
+    built and fetches again stays byte for byte what the linker wrote. In a rewritten one the run path, the signature
+    and the padding after the load commands change, no code and no data; LC_UUID stays the builder's. Returns the names
+    not repointed (each a miss). A library with no such path, or a file that is no Mach-O image, has nothing to
+    repoint. The libraries side by side on a thread pool (each waits on its own two small processes)."""
+    import concurrent.futures
+    from struct import error as struct_error
+    import capi_wheel
+    libs = sorted(f for f in Path(out).glob("*.dylib") if f.is_file() and not f.is_symlink())
+
+    def one(path: Path) -> tuple[str, str]:
+        try:
+            rpaths = capi_wheel.macho_dynamic(path.read_bytes())[1]
+        except (OSError, ValueError, struct_error):
+            return path.name, "0"
+        old = [p for p in rpaths if p.endswith(RUNTIME_SUFFIX) and p != str(runtime)]
+        if not old:
+            return path.name, "0"
+        if not Path(runtime).is_dir():
+            return path.name, "failed: no runtime directory %s" % runtime
+        edits, there = [], str(runtime) in rpaths
+        for p in old:
+            edits += ["-delete_rpath", p] if there else ["-rpath", p, str(runtime)]
+            there = True
+        for cmd in (["install_name_tool", *edits, str(path)], ["codesign", "--force", "--sign", "-", str(path)]):
+            try:
+                done = run(cmd, capture_output=True, text=True)
+            except OSError as exc:
+                return path.name, "failed: %s" % exc
+            if done.returncode != 0:
+                return path.name, "failed: " + (done.stderr or "").strip()[-200:]
+        return path.name, "1"
+    if not libs:
+        return []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(len(libs), os.cpu_count() or 1))) as pool:
+        results = dict(pool.map(one, libs))
+    failed = {n: said for n, said in sorted(results.items()) if said not in ("0", "1")}
+    if failed or "1" in results.values():
+        print("check_tiers: run path pointed at %s in %d of %d fetched libraries%s" % (
+            runtime, sum(said == "1" for said in results.values()), len(libs),
+            "; FAILED " + "; ".join("%s: %s" % kv for kv in failed.items()) if failed else ""))
+    return sorted(failed)
+
+
 def repoint_runtime(out: Path, repo: Path) -> list[str]:
     """Point the copied libraries' runtime search path at this checkout's Mojo runtime (module note above `_REPOINT`).
-    Linux ELF only (a Mach-O library names its runtime by @rpath and is not touched). IN PLACE where the new directory
+    macOS: `repoint_macos`. Linux ELF: IN PLACE where the new directory
     is as long as the old one (`repoint_in_place`: the file's layout is untouched, so the bytes that ship are the
     compiling job's); only the others go through LIEF, one process per library (each is one parse and one write of a 2
     to 40 MB file; separate processes, because Python 3.14's default process pool cannot run a `-c` script's functions),
@@ -1329,10 +1378,12 @@ def repoint_runtime(out: Path, repo: Path) -> list[str]:
     Returns the file names NOT repointed (every library when this checkout has no runtime directory; the libraries that
     needed LIEF when there is no LIEF Python): tools/ops/unit_store.py fetch treats each as a miss and builds it (audit
     w101a-unit-store); cmd_lib below keeps its old behaviour (said, not refused)."""
+    runtime = repo / ".pixi" / "envs" / "default" / "lib"
+    if sys.platform == "darwin":
+        return repoint_macos(out, runtime)
     if not sys.platform.startswith("linux"):
         return []
     import concurrent.futures
-    runtime = repo / ".pixi" / "envs" / "default" / "lib"
     libs = sorted(str(f) for f in out.glob("*.so") if f.is_file() and not f.is_symlink())
     if not libs:
         return []
@@ -1461,7 +1512,9 @@ def _lib(a, claim) -> int:
     verify = None
     if held is not None:
         try:
-            keys = unit_store.Keys(a.target, a.mode, held[0], held[1], capi_split.target_flags(a.target, a.mode))
+            held_flags = capi_split.target_flags(a.target, a.mode)
+            keys = unit_store.Keys(a.target, a.mode, held[0], held[1], held_flags,
+                                   code=unit_store.by_code(held_flags))
             built = dict(keys.build)
             verify = read_lib_verify(facts_path)
             print(f"check_tiers lib: the library build keys and seams of the keys step ({facts_path}): no second "
@@ -1499,6 +1552,11 @@ def _lib(a, claim) -> int:
     names = keys.names if keys is not None else unit_store.column_names(m)
     plan = with_missing(plan, [n for n in names if not (store / unit_store.library_file(n, a.target, a.mode)).is_file()],
                         names)
+    # A COMMENT EDIT MOVES A RECORDED SEAM AND NO KEY (unit_store.reseam): the kept libraries' rows are brought to this
+    # tree's seams, or the build would refuse them as stale. Only those the build keys judged equal
+    if keys is not None and built is not None and "build" in kept and plan != "all":
+        planned_now = set() if plan == "none" else set(plan.split(","))
+        unit_store.reseam(store, keys, [n for n in names if n not in planned_now])
     # THE SEAMS (capi_split.py build): a unit rebuilt beside a front that is not rebuilt is refused unless its seam is
     # the one recorded for that front. A unit's seam can move while the front's build key holds (the unit's own
     # closure reaches one more module of the front's), so the front is planned whenever a planned unit's seam is not

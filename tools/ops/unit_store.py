@@ -19,6 +19,22 @@ cpc1-0012: 1,028 s). Pods are deleted after 60 idle minutes, so nothing built on
         on the placed bytes (`assemble`), or the assembly is red.
     unit_store.py keys --target T --mode M [--json FILE]
         print each library's store key and fields (diagnostics: why a pod missed)
+    unit_store.py held --target T --mode M
+        print which libraries of this checkout's column the configured directory store holds and which would compile
+        (nothing is fetched, compiled or written)
+
+ONE KEY, ANY CHECKOUT, ANY COMMENT (lane w976a, 2026-12-28). A library is taken by every checkout and every store whose
+key is equal, and the key names what decides its code and nothing of where or how it is written:
+  * the closure by its CODE (core_reach.py BY THEIR CODE): a comment or docstring edit takes the library. The record's
+    row then names the seam of the tree that built it, a digest over raw bytes; the equal key says the code on both
+    sides of the seam is equal, so a fetched row is given this tree's (`record_problem`), and a kept one too (`reseam`);
+  * not THE CHECKOUT'S PATH. Read in the built libraries (`grep` for an absolute path over the stored cluster unit and
+    front of macOS): a library holds one path of its checkout, its run path, <checkout>/.pixi/envs/default/lib, and the
+    front also names the staging directory, which is one fixed path per machine. (macOS: LC_UUID and the ad hoc signature
+    are made from the file's bytes, so they follow the run path.) A fetch points the run path at the checkout it places
+    into (check_tiers.py repoint_runtime, on both systems). The compiler's own MODULAR_HOME names the same environment:
+    when it lies in this checkout it leaves the key, and what it stood for joins it, `toolchain`: the installed mojo and
+    max packages with their versions and builds, read from the environment's conda-meta (`system_fields`).
 
 THE KEY. A library's store key is bincache.key_of of its fields: schema, target, mode, library name and file, platform,
 the column's flags, and its LIBRARY BUILD KEY (tools/ops/core_reach.py keys_from_tree: its own staged closure, a unit's
@@ -82,8 +98,9 @@ capi_split.py judge_kept_rows and its per-unit seam refusal at every build), nev
 file is not the bytes its row recorded is not stored. Same key
 with other bytes: the directory store refuses and keeps what it has (a UNIT STORE CONFLICT line); in R2 a key the
 map lists is not uploaded again (as the program cache), and two jobs that built one key at the same time meet at the Mac's
-promote, which refuses the second. (A unit names the runtime directory of the worktree that built it, DT_RUNPATH, so
-two builders' bytes differ there: see the report's open doubt.)
+promote, which refuses the second. (A unit names the runtime directory of the worktree that built it, and the line
+numbers of the sources it was compiled from in its bounds checks' messages, so two builders' bytes can differ there
+under one key: the first one stored is the one every later build takes.)
 
 ASSEMBLING A DIRECTORY FROM HITS (`assemble`): hits are fetched side by side (a thread pool sized from the cores: they are
 I/O), each verified (the manifest's key and fields are the ones this checkout computed, every byte matches its sha256, a
@@ -127,7 +144,8 @@ import capi_split  # noqa: E402  (the stage, the unit map, the seams, the librar
 import bincache  # noqa: E402  (key_of, the archive format and its check, presigned GET/PUT, the inbox slots)
 import compile_sched  # noqa: E402  (fold_failed_peaks: a failed compile's peak; in no key, as this file is not)
 
-SCHEMA = "mojolearn.unit-store.v1"
+#: (v2, 2026-12-28: ONE KEY, ANY CHECKOUT, ANY COMMENT)
+SCHEMA = "mojolearn.unit-store.v2"
 RECORD_SCHEMA = "mojolearn.unit-store-record.v1"
 RECORD = "record.json"
 NAMESPACE = "lib"  # tools/bincache.py NAMESPACES
@@ -165,16 +183,27 @@ def workers_default() -> int:
 
 # ---------------------------------------------------------------- THE KEY
 
-def system_fields(environ=None) -> dict:
+def system_fields(environ=None, repo: Path = REPO) -> dict:
     """The box a library is linked on (module note THE KEY, audit w101a-unit-store): bincache.os_fields (os-release,
     glibc, machine, `ld --version`, `cc --version`; the host CPU only where no --target-cpu is pinned), the Mac's own
-    compilers, and the MOJO_ / MODULAR_ build environment by the program cache's rule. A few `--version` calls: once
-    per Keys, before any thread."""
+    compilers, the installed mojo and max packages, and the MOJO_ / MODULAR_ build environment by the program cache's
+    rule, less a MODULAR_HOME inside REPO's own environment (ONE KEY, ANY CHECKOUT: the packages say what it holds; with
+    none of them readable the path stays). A few `--version` calls: once per Keys, before any thread."""
     import native_testsuite_cache
     environ = os.environ if environ is None else environ
-    return {"os": bincache.os_fields(), "apple": bincache.darwin_toolchain(),
-            "build_env": native_testsuite_cache.ts_build_env(environ),
-            "stage_env": {k: environ.get(k, "-") for k in STAGE_ENV}}
+    build_env = native_testsuite_cache.ts_build_env(environ)
+    installed = bincache.installed_toolchain(repo) or []
+    home = build_env.get("MODULAR_HOME", "")
+    if installed and home and Path(home).resolve().is_relative_to((Path(repo) / ".pixi" / "envs" / "default").resolve()):
+        del build_env["MODULAR_HOME"]
+    return {"os": bincache.os_fields(), "apple": bincache.darwin_toolchain(), "toolchain": installed,
+            "build_env": build_env, "stage_env": {k: environ.get(k, "-") for k in STAGE_ENV}}
+
+
+def by_code(flags) -> bool:
+    """Whether the build keys of a build with FLAGS hold each file's code (core_reach.raw_flags: else its raw bytes)."""
+    import core_reach
+    return not core_reach.raw_flags(flags)
 
 
 def fields_of(target: str, mode: str, name: str, build_key: str, flags, system: dict) -> dict:
@@ -193,12 +222,13 @@ class Keys:
     """The store keys of one checkout's column: {library: fields} and {library: key}, and this tree's seam of every unit
     with the front (a fetched unit's row must carry it). `system`: system_fields() of this box when not given.
     `closures`: {library: the files its staged closure reads} of the same walk when the caller asked for them
-    (checkout_keys; tools/ops/check_tiers.py THE SEAM REACH), else None."""
+    (checkout_keys; tools/ops/check_tiers.py THE SEAM REACH), else None. `code`: BUILD holds code keys (`by_code`), so an
+    equal key says the code on both sides of a seam is equal; False: a row must carry this tree's seam."""
 
     def __init__(self, target: str, mode: str, build: dict, seams: dict, flags, system: dict | None = None,
-                 closures: dict | None = None):
+                 closures: dict | None = None, code: bool = False):
         self.target, self.mode, self.flags = target, mode, list(flags)
-        self.build, self.seams = dict(build), dict(seams)
+        self.build, self.seams, self.code = dict(build), dict(seams), bool(code)
         self.closures = closures
         self.system = dict(system) if system is not None else system_fields()
         self.fields = {n: fields_of(target, mode, n, k, self.flags, self.system) for n, k in self.build.items()}
@@ -224,10 +254,12 @@ def checkout_keys(target: str, mode: str, workers: int | None = None, m=None) ->
     try:
         roots = capi_split.stage(m, tree)
         keys, closures, seams = core_reach.tree_facts(tree, roots, common, workers,
-                                                      skip=capi_split.identical_key_skip(tree, mode, flags))
+                                                      skip=capi_split.identical_key_skip(tree, mode, flags),
+                                                      raw=not by_code(flags))
     finally:
         shutil.rmtree(tree, ignore_errors=True)
-    return Keys(target, mode, {n: v["key"] for n, v in keys.items()}, seams, flags, closures=closures)
+    return Keys(target, mode, {n: v["key"] for n, v in keys.items()}, seams, flags, closures=closures,
+                code=by_code(flags))
 
 
 # ---------------------------------------------------------------- the stores
@@ -611,8 +643,11 @@ def record_problem(name: str, keys: Keys, entry: Path) -> tuple[str, dict | None
     if row.get("sha256") != bincache.sha256_file(entry / f["file"]):
         return "its row's sha256 is not the stored file's", None
     if row.get("seam") != keys.seams.get(name):
-        return "its seam with the front is not this tree's", None
-    return "", dict(row)
+        # (ONE KEY, ANY CHECKOUT, ANY COMMENT: with code keys the entry's key, which `get` compared, already holds the
+        # seam by its code; the raw digest moved with a comment, and the row takes this tree's)
+        if not keys.code or not row.get("seam") or not keys.seams.get(name):
+            return "its seam with the front is not this tree's", None
+    return "", dict(row, seam=keys.seams.get(name))
 
 
 # ---------------------------------------------------------------- fetch, put
@@ -717,6 +752,31 @@ def place_rows(out_dir: Path, keys: Keys, hits: dict[str, dict]) -> None:
         if hits["front"].get("code_sha256"):   # its built-bytes digest, as the build that stored it recorded it
             fronts[front_name]["code_sha256"] = hits["front"]["code_sha256"]
     write_units(out_dir, rows, fronts)
+
+
+def reseam(out_dir: Path, keys: Keys, names) -> int:
+    """The units.json rows of the libraries NAMES that a directory KEEPS on an equal build key, given this tree's seams
+    (the front's record: all of them), and how many moved. A comment edit of a file both sides hold moves the raw
+    digest a row records and no key; the build judges a kept row by that digest (capi_split.py judge_kept_rows). The
+    caller vouches that the keys are equal. Nothing with raw keys: there the seam is in the key."""
+    if not keys.code:
+        return 0
+    front_name, names = front_file(keys.target, keys.mode), set(names)
+    rows, fronts = read_units(out_dir)
+    moved = 0
+    for row in rows:
+        unit = row.get("unit")
+        if row.get("front") == front_name and unit in names and row.get("seam") and keys.seams.get(unit) \
+                and row["seam"] != keys.seams[unit]:
+            row["seam"] = keys.seams[unit]
+            moved += 1
+    front = fronts.get(front_name)
+    if "front" in names and front and front.get("seams") and front["seams"] != keys.seams:
+        fronts[front_name] = dict(front, seams=dict(keys.seams))
+        moved += 1
+    if moved:
+        write_units(out_dir, rows, fronts)
+    return moved
 
 
 def present_libraries(out_dir: Path, keys: Keys, names: list[str],
@@ -1806,6 +1866,14 @@ def cmd_decide(a) -> int:
     return 0
 
 
+def held(stores: list, keys: Keys) -> tuple[list[str], list[str]]:
+    """(the libraries of the column a directory store of STORES holds under this checkout's key, the ones it does not).
+    By the entry's own record alone: a damaged entry is found at the fetch (`DirStore.get`)."""
+    dirs = [s for s in stores if isinstance(s, DirStore)]
+    has = [n for n in keys.names if any((s.home(keys.key[n], keys.fields[n]) / "meta.json").is_file() for s in dirs)]
+    return has, [n for n in keys.names if n not in has]
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -1817,7 +1885,7 @@ def main(argv=None) -> int:
                    "(verdict-table/store-keys-<target>-<mode>.json, write_store_keys)")
     d.add_argument("--map", default="", help="an R2 listing of namespace lib (tools/bincache_leg.sh plan's map)")
     d.add_argument("--out", required=True, help="the decide file: <library>\\t<fetch|compile>\\t<why> a line")
-    for name in ("build", "keys"):
+    for name in ("build", "keys", "held"):
         s = sub.add_parser(name)
         s.add_argument("--target", default="host")
         s.add_argument("--mode", default="identical")
@@ -1837,6 +1905,11 @@ def main(argv=None) -> int:
         return assemble(a.target, a.mode, a.out_dir, split_args=a.split_args, generated=a.no_generate,
                         audit_fetched=a.audit_fetched)
     keys = checkout_keys(a.target, a.mode)
+    if a.cmd == "held":
+        has, lacks = held(stores_from_env(os.environ), keys)
+        say("HELD %s %s: %d of %d libraries are in the store; %d would compile: %s" % (
+            a.target, a.mode, len(has), len(keys.names), len(lacks), ",".join(lacks) or "none"))
+        return 0
     doc = {n: {"key": keys.key[n], "fields": keys.fields[n]} for n in keys.names}
     if a.json:
         Path(a.json).write_text(json.dumps(doc, sort_keys=True, indent=1) + "\n")

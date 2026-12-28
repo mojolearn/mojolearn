@@ -45,13 +45,31 @@ Writes into DIR (nothing printed but the summary):
 
 THE LIBRARY BUILD KEY (`library_build_keys`; read by tools/ops/check_tiers.py lib). What decides a library's bytes and
 nothing else: its closure in the stage (the union of this graph's walk and capi_split.closure's, never narrower than
-either), for a unit also its SEAM with the front (capi_split.seam_digests, the digest `build --units` checks a kept
-unit against, so a unit whose key held is never refused as stale beside a rebuilt front), the target and mode, the
+either), for a unit also its SEAM with the front (the files both hold; `build --units` checks a kept unit by the raw
+digest of them, capi_split.seam_digests, so a row kept on an equal key is first brought to this tree's:
+unit_store.reseam), the target and mode, the
 column's flags, the build environment (capi_split.KEY_ENV), the C compiler, the toolchain pin (capi_split.KEY_TOOLCHAIN)
 and the build steps that rewrite or admit a library's bytes (capi_split.KEY_BUILD less LIBRARY_FREE_STEPS, read
 without their comments: capi_split.key_file_bytes), MOJOLEARN_COMPILE_JOBS unset read as "1"
 (capi_split.KEY_ENV_DEFAULTS). Not the front's closure in a unit's key, not the verify index, references or reached
 units (the verify's reuse needs those; compiling a unit does not), not the selector or the wheel packer (built or run on every build, after the units).
+
+BY THEIR CODE (lane w976a, 2026-12-28; the reader is lane w968's). The closure files, and the files of a unit's seam, are
+keyed by the digest of their CODE (tools/ops/mojo_code.py: the text without comments, blank lines, trailing white space
+and docstrings; every string literal byte for byte; a file read with any doubt by its raw bytes). ONE KEY FOR EVERY
+STORE: the laptop's and the boxes' unit store and R2 (tools/ops/unit_store.py), a round's directory (unit_reuse.py), the
+evidence keys (verdict_table.py) and the release's builds all read this one. Until then only unit_reuse.py keyed code,
+and a comment edit compiled again wherever a store keyed raw bytes (`core/native_archive_write.mojo` between rounds 24
+and 25: a docstring, 18 libraries).
+  What can differ between a library taken on an equal key and one compiled now: the line number a crash prints. The
+  standard library's bounds check compiles its caller's file and line into its abort message, so a library taken after
+  a comment that added a line names the old line there; no answer, refusal or bit reads it (mojo_code.py's note). A flag
+  that asks for more (`raw_flags`: a debug level or assertions) keys every file raw, and so does a file that asks for a
+  place itself (mojo_code.LOCATION_WORDS).
+  RIGHT FOR THE RELEASE TOO, decided by reading AGENTS.md: a release rebuilds a family when its sources, the shared core
+  it compiles in, the compiler, the flags or the build scripts changed, and part 5 asks for the smallest compile and
+  counts a unit rebuilt though "its own code did not change" as something to cut. The bytes that ship are bytes a build
+  of this code passed its audits on, and the release's verification runs on those bytes.
 
 PARALLEL PLAN: the parse is SourceGraph's (worker processes over the import frontier); the per-library walks and edge
 dominators are independent units, one task per library across a process pool sized from the cores; the per-check walks
@@ -80,6 +98,7 @@ for _p in (str(HERE), str(HERE.parent)):
 import capi_split  # noqa: E402  (the stage, the closure walk, the seams and the verify key's parts: one source)
 import check_sources  # noqa: E402  (the import graph the check programs' keys walk, over any tree)
 import bincache  # noqa: E402  (the import parser)
+import mojo_code  # noqa: E402  (a Mojo file's code: its text without comments and docstrings)
 
 CORE = "core/"
 #: build steps of capi_split.KEY_BUILD that never decide a UNIT's or the front's bytes: the selector library and the
@@ -88,8 +107,11 @@ CORE = "core/"
 #: library is relocated by pack); a library compile needs neither.
 LIBRARY_FREE_STEPS = ("adapters/select/mojolearn_select.c", "tools/ops/capi_wheel.py")
 #: v2 (2026-12-15): the build steps read without their comments and MOJOLEARN_COMPILE_JOBS unset read as "1"; the
-#: mark keeps every v2 key apart from every v1 key, so no record, store entry or evidence row of v1 is taken for one
-BUILD_KEY_SCHEMA = "mojolearn.library-build-key.v2"
+#: mark keeps every v2 key apart from every v1 key, so no record, store entry or evidence row of v1 is taken for one;
+#: v3 (2026-12-28): the closure files and the seam by their code (module note BY THEIR CODE)
+BUILD_KEY_SCHEMA = "mojolearn.library-build-key.v3"
+#: fewer closure files than this are scanned in this process (a pool of processes costs more than it saves)
+CODE_POOL_FROM = 64
 #: THE BUDGET's committed baseline and its default margin (module note)
 BUDGET = "tools/ops/core_reach_budget.tsv"
 BUDGET_MARGIN_PERCENT = 2.0
@@ -304,18 +326,46 @@ def build_steps() -> tuple[str, ...]:
     return tuple(r for r in capi_split.KEY_BUILD if r not in LIBRARY_FREE_STEPS)
 
 
+def raw_flags(flags) -> str:
+    """The flag that makes a library hold more of its files' places than the bounds checks' ("" when none does): every
+    file is then keyed by its raw bytes (module note BY THEIR CODE)."""
+    for flag in flags or ():
+        text = str(flag)
+        if text == "-g" or "debug" in text.lower() or "ASSERT" in text:
+            return text
+    return ""
+
+
+def code_digests(tree, rels, workers) -> dict[str, str]:
+    """{closure file: mojo_code.code_digest of its bytes in TREE}. PARALLEL PLAN: the files are independent units; on
+    more than one worker they are read and scanned by a pool of processes (the scan is Python, which threads do not
+    run side by side), a chunk of files per task."""
+    items = [(rel, str(Path(tree) / rel)) for rel in rels]
+    workers = max(1, min(int(workers or 1), len(items) or 1))
+    if workers == 1 or len(items) < CODE_POOL_FROM:
+        return dict(map(mojo_code.digest_file, items))
+    with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as pool:
+        return dict(pool.map(mojo_code.digest_file, items, chunksize=max(1, len(items) // (workers * 8))))
+
+
 def keys_from_tree(tree: Path, roots: list[tuple[str, str]], common: bytes, workers: int,
-                   adj: dict | None = None, skip=()) -> dict[str, dict]:
+                   adj: dict | None = None, skip=(), raw: bool = False) -> dict[str, dict]:
     """{library: {"key", "files", "paths"}} over a staged `tree` (module note THE LIBRARY BUILD KEY): "front" and every
-    unit of `roots`; "paths" is {file the key holds: its sha256}. A unit's key also holds its seam with the front (when the front is a root). `skip`: `tree_facts`."""
-    return tree_facts(tree, roots, common, workers, adj, skip)[0]
+    unit of `roots`; "paths" is {file the key holds: its digest there}. A unit's key also holds its seam with the front
+    (when the front is a root). `skip`, `raw`: `tree_facts`."""
+    return tree_facts(tree, roots, common, workers, adj, skip, raw)[0]
 
 
 def tree_facts(tree: Path, roots: list[tuple[str, str]], common: bytes, workers: int,
-               adj: dict | None = None, skip=()) -> tuple[dict[str, dict], dict[str, set[str]], dict[str, str]]:
+               adj: dict | None = None, skip=(), raw: bool = False
+               ) -> tuple[dict[str, dict], dict[str, set[str]], dict[str, str]]:
     """(keys_from_tree's keys, key_walk's closures, capi_split.seam_digests's seams) of one staged `tree` from ONE walk
     of each: the keys are made of the other two, so a caller that needs the closures (THE SEAM REACH,
     tools/ops/check_tiers.py) or the seams (the unit store's Keys, tools/ops/unit_store.py) walks nothing again.
+    `raw`: every file by its raw bytes (`raw_flags` of the flags `common` was made of), else by its code (module note BY
+    THEIR CODE). The seams RETURNED are over raw bytes always (capi_split.seam_digests: what a build records and checks
+    in units.json); a key holds the same seam by code, so on an equal key a stored row's seam may be brought to this
+    tree's (unit_store.record_problem, unit_reuse.judge).
     `skip`: the fast-only files an identical key leaves out (capi_split.identical_key_skip of this tree, the mode and
     the flags `common` was made of: every caller passes it, or its keys differ from the others'); the keys and the seams
     leave them out, the closures returned hold every file."""
@@ -339,16 +389,22 @@ def tree_facts(tree: Path, roots: list[tuple[str, str]], common: bytes, workers:
 
     def digest(rel):
         return rel, hashlib.sha256((tree / rel).read_bytes()).hexdigest()
-    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        sha = dict(pool.map(digest, every))
+    if raw:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+            sha = dict(pool.map(digest, every))
+    else:
+        sha = code_digests(tree, every, workers)
     out = {}
     for name, _root in roots:
         h = hashlib.sha256(common)
         h.update(b"library\0" + name.encode())
         for rel in sorted(files[name]):
-            h.update(rel.encode() + b"\0" + sha[rel].encode())
+            h.update(rel.encode() + b"\0" + sha[rel].encode() + b"\0")
         if name != "front":
-            h.update(b"seam\0" + seams.get(name, "-").encode())
+            h.update(b"seam\0")
+            # the files the unit and the front both hold, each by its digest: the code compiled on both sides
+            for rel in (sorted(files[name] & files["front"]) if "front" in files else ()):
+                h.update(rel.encode() + b"\0" + sha[rel].encode() + b"\0")
         # ("paths": what tools/ops/unit_reuse.py records, so that a cause names only a file the key holds; w755a)
         out[name] = {"key": h.hexdigest(), "files": len(files[name]),
                      "paths": {rel: sha[rel] for rel in sorted(files[name])}}
@@ -364,7 +420,7 @@ def library_build_keys(m, target: str, mode: str, flags=None, workers: int | Non
     try:
         roots = capi_split.stage(m, tree)
         keys = keys_from_tree(tree, roots, build_common(target, mode, flags), workers,
-                              skip=capi_split.identical_key_skip(tree, mode, flags))
+                              skip=capi_split.identical_key_skip(tree, mode, flags), raw=bool(raw_flags(flags)))
         return {name: v["key"] for name, v in keys.items()}
     finally:
         shutil.rmtree(tree, ignore_errors=True)
