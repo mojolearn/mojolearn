@@ -75,7 +75,8 @@ comptime QW_SQ = 9
 comptime QW_SA = 10
 comptime QW_SL = 11
 comptime QW_SU = 12
-comptime QW_LEN = 13
+comptime QW_POLISH = 13     # osqp's polish: 1, a solved problem's answer is refined on its active constraints
+comptime QW_LEN = 14
 
 comptime QF_RHO = 0
 comptime QF_SIGMA = 1
@@ -94,7 +95,12 @@ comptime QI_OBJ = 2
 comptime QI_PRI = 3
 comptime QI_DUA = 4
 comptime QI_RHO = 5
-comptime QI_LEN = 6
+comptime QI_POLISH = 6      # osqp's status_polish, QP_POLISH_*
+comptime QI_LEN = 7
+comptime QP_POLISH_FAILED = -1      # the refined point is not better: the unrefined one is answered
+comptime QP_POLISH_NONE = 0         # not asked for, or not solved
+comptime QP_POLISH_DONE = 1
+comptime QP_POLISH_NO_ACTIVE = 2    # no constraint is active: nothing to refine on
 
 #: OSQP's status values (osqp/include/constants.h).
 comptime QP_SOLVED = 1

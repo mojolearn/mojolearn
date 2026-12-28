@@ -328,9 +328,6 @@ def _qp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, re
         raise Error("ValueError: " + where + ": adaptive_rho_tolerance must be at least 1, got " + String(tol))
     if check < 0:
         raise Error("ValueError: " + where + ": check_termination must be nonnegative, got " + String(check))
-    if q[unsafe_offset=_I_POLISH] != 0:
-        raise Error("NotImplementedError: " + where + ": polish=True is not available; the ADMM solution is "
-                    + "returned unpolished (osqp's default polish=False)")
     if q[unsafe_offset=_I_VERBOSE] != 0:
         raise Error("NotImplementedError: " + where + ": verbose=True is not available; the result's info "
                     + "attribute holds what osqp prints")
@@ -389,7 +386,8 @@ def _qp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, re
     if m > 0:
         _qp_bounds(l_addr, u_addr, m if bl else 0, m if bu else 0, B, m, lent, where)
     var ints: List[Int] = [n, m, B, max_iter, check, scaling, 1 if adaptive else 0, interval, n * n if bP else 0,
-                           n if bq else 0, m * n if bA else 0, m if bl else 0, m if bu else 0]
+                           n if bq else 0, m * n if bA else 0, m if bl else 0, m if bu else 0,
+                           1 if q[unsafe_offset=_I_POLISH] != 0 else 0]
     if B * max(n * n, m * n) > OPT_MAX_WORD and (bP or bA):
         raise Error("ValueError: " + where + ": the batch's matrices hold more than " + String(OPT_MAX_WORD)
                     + " words; split the batch")
@@ -417,11 +415,12 @@ def _qp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, re
     var pris = f5_field("pri_res", MEMBER_F32, one, False)
     var duas = f5_field("dua_res", MEMBER_F32, one, False)
     var rhos = f5_field("rho_estimate", MEMBER_F32, one, False)
+    var polished = f5_field("status_polish", MEMBER_I32, one, False)
     var texts = List[String]()
     var at = Int(info.unsafe_ptr())
     for t in range(B):  # driver-loop: over the problems of the batch (PACK of the info rows)
         var code = opt_qp_info_row(at, t, f5_addr(codes), f5_addr(iters), f5_addr(objs), f5_addr(pris),
-                                   f5_addr(duas), f5_addr(rhos))
+                                   f5_addr(duas), f5_addr(rhos), f5_addr(polished))
         texts.append(opt_qp_status_text(code))
     _ = len(info)
     fields.append(f5_text_field("status", texts, _rank(is_batch)))
@@ -431,6 +430,7 @@ def _qp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, re
     fields.append(pris^)
     fields.append(duas^)
     fields.append(rhos^)
+    fields.append(polished^)
     made.there.give_into(fields)
     f5_mint(fields^, result)
 

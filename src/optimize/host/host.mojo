@@ -17,7 +17,7 @@ from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from optimize.linalg_body import PF, PI
-from optimize.qp_body import opt_qp_problem, opt_qp_scratch
+from optimize.qp_body import opt_qp_polish_scratch, opt_qp_problem, opt_qp_scratch
 from optimize.lp_body import (
     opt_pdlp_problem, opt_pdlp_scratch, opt_pdlp_spread_problem, opt_pdlp_spread_scratch, opt_pdlp_spreads,
 )
@@ -40,7 +40,7 @@ from optimize.min_body import opt_min_sqp_rows  # lane nf-leftovers-2
 from optimize.words import MW_METHOD, MW_MEQ, MW_MINEQ  # lane nf-leftovers-2
 from optimize.words import MW_BOUNDED  # lane w641 (T1): the bounded problems' scratch
 from optimize.words import (
-    QW_N, QW_M, QW_BATCH, QW_MAX_ITER,
+    QW_N, QW_M, QW_BATCH, QW_MAX_ITER, QW_POLISH,
     LW_N, LW_MUB, LW_MEQ, LW_BATCH, LW_MAX_ITER,
     SW_N, SW_MUB, SW_MEQ, SW_BATCH, SW_MAX_ITER, SW_SC, SW_SAUB, SW_SBUB, SW_SAEQ, SW_SBEQ, SW_SL, SW_SU, SF_TOL,
     SF_PRIMAL,
@@ -79,12 +79,19 @@ def _tasks(batch: Int, per_problem_work: Int) -> Int:
 
 def optimize_qp_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     """Operation 1 on the host: chunks of problems, each problem `opt_qp_problem`."""
+    if p[QW_POLISH] != 0:  # as the device column: a variant a call
+        _qp_host[True](a, p, f)
+    else:
+        _qp_host[False](a, p, f)
+
+
+def _qp_host[POLISH: Bool](a: List[Int], p: List[Int], f: List[Float64]) raises:
     var n = p[QW_N]
     var m = p[QW_M]
     var batch = p[QW_BATCH]
     var words = _words32(p)
     var floats = _floats32(f)
-    var per = opt_qp_scratch(n, m)
+    var per = opt_qp_polish_scratch(n, m) if POLISH else opt_qp_scratch(n, m)
     var tasks = _tasks(batch, (n * n + m * n) * max(p[QW_MAX_ITER], 1))
     var chunk = ceildiv(batch, tasks)
     var pi_addr = Int(words.unsafe_ptr())
@@ -103,8 +110,8 @@ def optimize_qp_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
         var ws = List[Float32](length=per, fill=Float32(0))
         var wp = PF(unsafe_from_address=Int(ws.unsafe_ptr()))
         for b in range(u * chunk, min(batch, (u + 1) * chunk)):  # native data loop (one host task's problems)
-            opt_qp_problem(b, _f(a0), _f(a1), _f(a2), _f(a3), _f(a4), _f(a5), _f(a6), _f(a7),
-                           PI(unsafe_from_address=pi_addr), _f(pf_addr), wp)
+            opt_qp_problem[POLISH](b, _f(a0), _f(a1), _f(a2), _f(a3), _f(a4), _f(a5), _f(a6), _f(a7),
+                                   PI(unsafe_from_address=pi_addr), _f(pf_addr), wp)
         _ = ws^
 
     host_parallelize(task, tasks)

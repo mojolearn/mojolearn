@@ -76,7 +76,7 @@ def _qp(P: List[Float32], q: List[Float32], A: List[Float32], l: List[Float32], 
     """One QP operation on this binary's column (q per problem; P shared or per problem; A, l, u shared). On the
     GPU build the host table's words must be the device's."""
     var ints: List[Int] = [n, m, batch, max_iter, check, scaling, 1 if adapt else 0, 25,
-                           0 if shared_p else n * n, n, 0, 0, 0]
+                           0 if shared_p else n * n, n, 0, 0, 0, 0]
     var floats: List[Float64] = [0.1, 1e-6, 1.6, 1e-3, 1e-3, 1e-4, 1e-4, 5.0]
     var y_out = QpOut(batch, n, m)
     var a: List[Int] = [Int(P.unsafe_ptr()), Int(q.unsafe_ptr()), Int(A.unsafe_ptr()), Int(l.unsafe_ptr()),
