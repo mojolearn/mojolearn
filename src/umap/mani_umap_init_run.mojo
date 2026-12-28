@@ -59,11 +59,9 @@ def umap_array_start_run(mut run: MRun, k: Int, address: Int, nearest: Int, n: I
     return umap_boxed_run(run, k, m, n, nc)
 
 
-def umap_pca_start_run(mut run: MRun, k: Int, hk: Int, address: Int, rows: Int, cols: Int, ndim: Int, n: Int,
-                       nc: Int, seed: Int) raises -> Int:
-    """'pca': umap-learn's PCA of the data scaled to max |coordinate| 10 plus
-    N(0, 1e-4) noise (stream 91), boxed."""
-    var m = run.from_snapshot(k, address, rows, cols, ndim, "X")
+def umap_pca_start_run(mut run: MRun, k: Int, hk: Int, m: Int, n: Int, nc: Int, seed: Int) raises -> Int:
+    """'pca': umap-learn's PCA of the data, the run's matrix `m` (the caller's host rows, or a slot's, taken on the device),
+    scaled to max |coordinate| 10 plus N(0, 1e-4) noise (stream 91), boxed."""
     umap_check_pca_components(nc, run.r(m), run.c(m))
     # k.center(M, k.colmean(M))
     var sums = run.colsum(k, m)
