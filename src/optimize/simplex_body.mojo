@@ -35,8 +35,8 @@ struct LpWords[D: DType](ImplicitlyCopyable, Movable):
     """A BLOCK OF A LINEAR PROGRAM'S WORDS, AND THE ONE PLACE THEY ARE READ AND WRITTEN (lane w1006): the cells of every
     method of the family (this file's, primal_simplex_body.mojo, dual_simplex_body.mojo, ipm_body.mojo, milp_body.mojo,
     lp_body.mojo) take their workspace and the caller's arrays as these and name a word by its place, `ws[at]`; the raw
-    pointer is touched in the four methods below and nowhere else. A kernel's argument or a host list's address becomes
-    one where it is handed to a cell (the constructor is implicit), so no launch changes its arguments.
+    pointer is touched in the methods below and nowhere else. A kernel's argument or a host list's address becomes one
+    where it is handed to a cell (the constructor is implicit), so no launch changes its arguments.
     Cost: none. One pointer, no check, every method inlined: a read is the load and a write the store the cells had. The
     field is MutUntrackedOrigin, as a struct field must be (AGENTS.md part 6); the owner is the caller's, as it was."""
 
@@ -61,6 +61,11 @@ struct LpWords[D: DType](ImplicitlyCopyable, Movable):
         var rest = self
         rest.at = self.at.unsafe_offset(k)
         return rest
+
+    @always_inline
+    def raw(self) -> MutPointer[Scalar[Self.D], MutAnyOrigin]:
+        """The pointer a kernel's argument is (a driver takes a buffer's once and hands it to every launch)."""
+        return self.at.unsafe_origin_cast[MutAnyOrigin]()
 
 
 #: the blocks the cells take: binary64 words, Int32 words, float32 words ('pdlp')
