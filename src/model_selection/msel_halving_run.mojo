@@ -608,31 +608,38 @@ def _views(sides: List[List[Int32]], mut at: List[Int], mut n: List[Int]):
 
 
 def msel_halving_run(mut plan: MselSearchPlan, words: List[Float64], at: Int, route: MselSplitRoute,
-                     mut rows_cand: List[Int], mut rows_iter: List[Int]) raises -> MselSearchResult:
+                     mut best_slot: Int, mut tail: List[Float64]) raises -> MselSearchResult:
     """THE HALVING FIT (module note) of `plan` (every slot's plan and mask, the fit's x, y, scorers and settings, its
-    given folds or its int cv) with the halving tail at `words[at]`; `route` the split entries the subsample draws
+    given folds or its int cv) with the halving ask at `words[at]`; `route` the split entries the subsample draws
     on (the plan's pinned split route: the admission pins one for every halving search, model_selection/
-    meta_admit_search.mojo `_mint_plan`). Answers one result over every row; `rows_cand`
-    and `rows_iter` get each row's candidate (0 .. c - 1) and iteration. `plan`'s candidates, folds and refit word are
-    replaced per iteration (the caller's plan is not read after this). The best's refit state is the caller's."""
-    if not msel_halving_at(words, at):
-        raise Error("member ABI: a halving search's settings words have no halving tail")
-    var by_samples = words[at + HALVING_BY_SAMPLES] != 0.0
-    var seed = UInt64(Int(words[at + HALVING_SEED]))
-    var n_orig = Int(words[at + HALVING_N_SAMPLES])
-    var c = Int(words[at + HALVING_CANDIDATES])
-    var iterations = Int(words[at + HALVING_ITERATIONS])
-    if c < 1 or iterations < 1 or len(words) < at + HALVING_HEAD + 2 * iterations or n_orig < 1:
+    meta_admit_search.mojo `_mint_plan`). Answers one result over every row, `best_slot` the plan slot of its best one
+    and `tail` the fitted tail (module note: this fit's schedule, the row count, then per row its candidate and
+    iteration). `plan`'s candidates, folds and refit word are replaced per iteration (the caller's plan is not read
+    after this). The best's refit state is the caller's."""
+    if not msel_halving_ask_at(words, at):
+        raise Error("member ABI: a halving search's settings words have no halving ask")
+    var c = 0
+    var h = _halving_resolved(plan, words, at, c)  # THE SCHEDULE OF THIS FIT, before any split or fit
+    var by_samples = h.by_samples
+    var seed_word = Int(words[at + _ASK_SEED])
+    var seed = UInt64(seed_word)
+    var n_orig = h.n_samples
+    var minted = Int(words[at + _ASK_MINTED])  # the candidates the plan holds: `c` or more of them
+    var iterations = h.n_iterations
+    if c < 1 or n_orig < 1:
         raise Error("member ABI: a halving search's settings words are malformed")
-    var slots = c if by_samples else c * iterations
+    var slots = minted if by_samples else minted * iterations
     if len(plan.plans) != slots or len(plan.masks) != slots:
         raise Error("member ABI: a halving search's candidates do not match its schedule")
+    var rows_cand = List[Int]()
+    var rows_iter = List[Int]()
     var all_plans = plan.plans.copy()
     var all_masks = plan.masks.copy()
     var all_told = plan.told.copy()
     # THE SEED OF EVERY FIT (core/seed_fit_words.mojo `SeedFitWords`; empty: no RandomStream given): the
-    # admission drew one per (iteration, candidate, fold), iteration-major, and one refit seed per plan slot; each
-    # iteration's RUN takes its survivors' (a seed kept for a candidate that did not survive stays unused)
+    # admission, or this fit's own seeds, drew one per (iteration, minted candidate, fold), iteration-major, and one
+    # refit seed per plan slot; each iteration's RUN takes its survivors' (a seed kept for a candidate that did not
+    # survive, or that this fit does not run, stays unused)
     var all_seeded = plan.seeded.copy()
     var all_refit = plan.seeded_refit.copy()
     # THE BASE FOLDS: the caller's given folds (a splitter's or explicit ones), else the int cv's
@@ -657,8 +664,8 @@ def msel_halving_run(mut plan: MselSearchPlan, words: List[Float64], at: Int, ro
     var all_stds = List[Float64]()
     var all_train_means = List[Float64]()
     for it in range(iterations):  # driver-loop: over the halving iterations (each one search RUN over every core)
-        var n_resources = Int(words[at + HALVING_HEAD + 2 * it])
-        var offset = 0 if by_samples else it * c
+        var n_resources = h.n_resources[it]
+        var offset = 0 if by_samples else it * minted
         var plans_it = List[MemberPlan](capacity=len(survivors))
         var masks_it = List[Int](capacity=len(survivors))
         for s in range(len(survivors)):  # driver-loop: over the iteration's candidates (their slots)
@@ -671,15 +678,16 @@ def msel_halving_run(mut plan: MselSearchPlan, words: List[Float64], at: Int, ro
             for s in range(len(survivors)):  # driver-loop: over the iteration's candidates
                 plan.told.append(all_told[offset + survivors[s]])
         if len(all_seeded) > 0:
-            if len(all_seeded) < iterations * c * folds or len(all_refit) < slots:
+            if len(all_seeded) < iterations * minted * folds or (refit and len(all_refit) < slots):
                 raise Error("member ABI: a halving search given a RandomStream drew seeds for "
-                            + String(len(all_seeded)) + " fits and runs " + String(iterations * c * folds))
+                            + String(len(all_seeded)) + " fits and runs " + String(iterations * minted * folds))
             plan.seeded = List[SeedFitWords](capacity=len(survivors) * folds)
             plan.seeded_refit = List[SeedFitWords](capacity=len(survivors))
             for s in range(len(survivors)):  # driver-loop: over the iteration's candidates (their fits' seeds)
                 for f in range(folds):  # small-loop(one candidate's folds)
-                    plan.seeded.append(all_seeded[(it * c + survivors[s]) * folds + f].copy())
-                plan.seeded_refit.append(all_refit[offset + survivors[s]].copy())
+                    plan.seeded.append(all_seeded[(it * minted + survivors[s]) * folds + f].copy())
+                if refit:
+                    plan.seeded_refit.append(all_refit[offset + survivors[s]].copy())
             plan.seeded_from = 0
             plan.seeded_folds = folds
         var sub_train = List[List[Int32]]()
@@ -749,8 +757,14 @@ def msel_halving_run(mut plan: MselSearchPlan, words: List[Float64], at: Int, ro
             r.best_state = 0
             res.refit_seconds = r.refit_seconds  # lane w520-s5a: refit_time_ (the last iteration refits the best)
         else:
-            var keep = Int(words[at + HALVING_HEAD + 2 * (it + 1) + 1])
-            survivors = _top_k(r.means, survivors, keep)
+            survivors = _top_k(r.means, survivors, h.n_cands[it + 1])
+    # the best's plan slot (a parameter resource's slots are iteration-major)
+    best_slot = rows_cand[res.best] + (0 if by_samples else rows_iter[res.best] * minted)
+    halving_tail(h, seed_word, c, tail)
+    tail.append(Float64(len(rows_cand)))
+    for r in range(len(rows_cand)):  # driver-loop: over the halving rows (their candidate and iteration)
+        tail.append(Float64(rows_cand[r]))
+        tail.append(Float64(rows_iter[r]))
     var ranks = msel_rank_scores(all_means)
     res.test = all_test.copy()
     res.means = all_means.copy()
