@@ -59,8 +59,9 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
      the breakpoint of a BOXED candidate (both bounds finite) does not end the dual step: the column FLIPS to its
      other bound, which takes |alpha_j| (hi_j - lo_j) from the leaving row's infeasibility. With F(t) the blocked
      fold, over the candidates with t_j <= t in index order, of those amounts (infinite for a candidate that is
-     not boxed), the step is t* = the least breakpoint with F(t*) >= the infeasibility: the candidates before t*
-     flip, and the one at t* with the largest |alpha_j| enters (an equal one: the smaller index). F never falls as
+     not boxed), the step is t* = the least breakpoint with F(t*) >= the infeasibility less tol_p (within tol_p of
+     its bound the row is feasible, D1: flips that leave it short by a rounding do not make the dual unbounded): the
+     candidates before t* flip, and the one at t* with the largest |alpha_j| enters (an equal one: the smaller index). F never falls as
      t grows (adding a term that is not negative to a fold never lowers it), so t* is found by BISECTION ON THE
      WORD of t (the word of a float64 that is not negative orders as the number): F at the least breakpoint; if
      that is short, F at the greatest (short again: every candidate flips and the row stays infeasible, the dual is
@@ -719,7 +720,9 @@ def ds_cell[S: Int](L: SxLayout, D: DsLayout, ws: PW, wi: PI, arg: Int, t: Int):
         var step = _dst(D, wi, DS_BF)
         if _dst(D, wi, DS_RUN) == 0 or step == 0:
             return
-        var enough = dge(_ds_fold(ws, D.part, D.cc), ws[unsafe_offset=D.sc + DC_DELTA])
+        # ENOUGH: the amounts passed bring the row within tol_p of its bound (the test that calls a row feasible, D1):
+        # flips that leave it short by a rounding do not make the dual unbounded
+        var enough = dge(_ds_fold(ws, D.part, D.cc), dsub(ws[unsafe_offset=D.sc + DC_DELTA], ws[unsafe_offset=D.sc + DC_TOLP]))
         var tau = ws[unsafe_offset=D.sc + DC_TAU]
         if step == 1:
             # (with no boxed column every candidate's amount is infinite: the first evaluation ends the search, which
