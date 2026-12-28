@@ -3,7 +3,7 @@
 """GradientBoosting's constructor refusals that no current check holds (lane checks-a, 2026-12-09; suite module, no
 `main`: checks/native_tests/parity_a_gbdt_check.mojo runs it). From the old package's tests at e8b04101e1^:
 bindings/mojolearn/tests/test_min_split_gain.py (`test_bad_gain_rejected`, `test_symmetric_gain_rejected`,
-`test_finite_nonnegative_gain_accepted`), test_min_child_hessian.py (`test_invalid_child_hessian_rejected`,
+`test_finite_nonnegative_gain_accepted`), test_min_child_weight.py (`test_invalid_child_hessian_rejected`,
 `test_symmetric_policy_refuses_enabled_guard`, `test_first_order_weights_are_not_exposed_as_hessians`,
 `test_unaudited_objective_curvature_refused`, `test_supported_curvature_profiles`), test_gbdt_feature_fraction.py
 (`test_invalid_fraction_refused`, `test_enabled_fraction_refuses_categorical_paths`,
@@ -20,13 +20,13 @@ is the adapter's mapping, not checked here: plan 6b lists the core texts that lo
     1-3    min_split_gain -1, inf, NaN: "min_split_gain must be finite and nonnegative or None"
     4      min_split_gain 0.5 under the default SymmetricTree: "only supported for Depthwise and Lossguide"
     5      min_split_gain 0.5 under Depthwise: admitted
-    6-9    min_child_hessian -1, inf, NaN, 1e39 (above Float32.MAX_FINITE): "min_child_hessian must be finite
+    6-9    min_child_weight -1, inf, NaN, 1e39 (above Float32.MAX_FINITE): "min_child_weight must be finite
            nonnegative and <= Float32.MAX_FINITE or None"
-    10     min_child_hessian 1 under SymmetricTree: "requires Depthwise or Lossguide"
-    11     min_child_hessian 1 under Depthwise with the default score (Cosine): admitted (a bound on the summed weight)
-    12     min_child_hessian 1 under Depthwise, NewtonL2, loss MAE: "supports RMSE, Logloss, CrossEntropy, lambdarank
+    10     min_child_weight 1 under SymmetricTree: "requires Depthwise or Lossguide"
+    11     min_child_weight 1 under Depthwise with the default score (Cosine): admitted (a bound on the summed weight)
+    12     min_child_weight 1 under Depthwise, NewtonL2, loss MAE: "supports RMSE, Logloss, CrossEntropy, lambdarank
            and rank_xendcg"
-    13, 14 min_child_hessian 1 under Depthwise / NewtonL2 / RMSE and Lossguide / NewtonCosine / Logloss: admitted
+    13, 14 min_child_weight 1 under Depthwise / NewtonL2 / RMSE and Lossguide / NewtonCosine / Logloss: admitted
     15-18  feature_fraction 0, -0.5, 1.5, NaN: "feature_fraction must be finite and in (0, 1]"
     19     feature_fraction 0.5 with cat_features [0]: "NotImplementedError: mojolearn: feature_fraction < 1 requires
            numeric features"

@@ -790,14 +790,17 @@ def inspection_partial_dependence(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var copies = _Copies(entry[].plan.route, x, n, d, on_device(q[unsafe_offset=INSPECTION_X_DTYPE]))
     try:
         copies.open(entry, op, query)
-        return _dependence(copies, entry, asked, p0, p1, resolution, kind, op, query, recursion, weights)
+        return _dependence(copies, entry, asked, p0, p1, resolution, kind, op, query, recursion, weights, asked_keys,
+                           asked_values)
     finally:
         copies.release()
 
 
 def _dependence(mut copies: _Copies, entry: MemberStatePtr, asked: InspectionFeatures, p0: Float64, p1: Float64,
-                resolution: Int, kind: Int, op: Int, query: Int, recursion: Bool, weights: Int) raises -> Int:
-    """partial_dependence past its checks: the grid, the averages, the RESULT."""
+                resolution: Int, kind: Int, op: Int, query: Int, recursion: Bool, weights: Int,
+                asked_keys: List[String], asked_values: List[SchemaValue]) raises -> Int:
+    """partial_dependence past its checks: the grid, the averages, the RESULT. `asked_keys` / `asked_values`: the named
+    values of the response's call (GradientBoosting's prediction_type; none for every other class)."""
     var n = copies.n
     var d = copies.d
     ref features = asked.columns

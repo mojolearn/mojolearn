@@ -328,6 +328,8 @@ comptime _PREDICT_MULTI_CLASS_OVA = 14
 comptime _PREDICT_MULTI_LOG_SIGMOID = 15
 #: the log of a MultiClass booster's probabilities, its last class held at 0 (gbdt/estimator.mojo PREDICT_LOG_PINNED)
 comptime _PREDICT_MULTI_LOG_PINNED = 3
+#: the newest link: the mode word holds a link in four bits, all taken (gbdt/estimator.mojo PREDICT_LAST_LINK)
+comptime _PREDICT_MULTI_LAST = _PREDICT_MULTI_LOG_SIGMOID
 comptime _CAPTURE_STAGED = 1
 comptime _CAPTURE_PER_TREE = 2
 #: (lane w707) the staged capture of a model of one tree per class per stage: a stage closes after its K-th tree
@@ -844,7 +846,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         raise Error("mojolearn: GradientBoostingRegressor fits the squared error, absolute error, Huber, quantile, "
             + "Poisson and gamma losses only")
     if (kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED) and config.loss != "RMSE":
-        raise Error("mojolearn: " + _name(kind) + " fits loss='RMSE' only")
+        raise Error("mojolearn: " + _name(kind) + " fits loss_function='RMSE' only")
     # the state is built here, outside the store's lock (a default state is unfitted, with no resident model and
     # nothing parsed), then minted (core/member_store.mojo)
     var state = GbdtMemberSlot()
@@ -3415,6 +3417,7 @@ def _captured(slot: _SlotPtr, call: _CallPtr, link: Int, capture: Int, stages: I
     float32 into `dst`; the width of one stage. A link of the whole model (`capture` 0) runs behind the image's
     resident predict where it has one (lane w833): the same launches and link kernel over the prepared model, X read
     as it is (host rows, or a slot's word); before, it parsed the model text and transposed X on the host per call."""
+    comptime assert _PREDICT_MULTI_LAST < 16, "a predict link past four bits is read as another link and a capture"
     var entry = entry_ref_gil_free(call[].route.entry)
     if capture == 0 and _resident(slot, entry) >= 0:
         return _apply(slot, call, _resident_link(link), dst)

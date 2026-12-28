@@ -311,6 +311,11 @@ comptime PREDICT_CLASS_BINARY = 12
 comptime PREDICT_CLASS_PINNED = 13
 comptime PREDICT_CLASS_OVA = 14
 comptime PREDICT_LOG_SIGMOID = 15
+#: The newest link of the table above; a new link is named here. All sixteen words of the mask are taken: a seventeenth
+#: (16) would be read as link 0 with capture 1, the raw scores staged. `gbdt_predict_multi` asserts it at compile time;
+#: widen the mask, the two shifts below, gbdt/gbdt_member.mojo `_captured` and the host's decode
+#: (gbdt/mojolearn_gbdt_host_run.mojo `gbdt_predict_multi_run`) together.
+comptime PREDICT_LAST_LINK = PREDICT_LOG_SIGMOID
 comptime PREDICT_LINK_MASK = 15
 comptime PREDICT_CAPTURE_SHIFT = 4
 comptime PREDICT_STAGES_SHIFT = 8
@@ -799,6 +804,9 @@ def gbdt_predict_multi(
     because a two-class link is the plain sigmoid and belongs to Logloss,
     whose own `predict_proba` already does it.
     """
+    comptime assert PREDICT_LAST_LINK <= PREDICT_LINK_MASK, (
+        "a predict link past PREDICT_LINK_MASK is read as another link: widen the mask and both shifts, host and device"
+    )
     if n_rows <= 0:
         raise Error("gbdt_predict_multi: n_rows must be positive")
     var tm = load_model_text(text)

@@ -65,7 +65,8 @@ def test_python_keyword_name_is_accepted_through_a_dict(cls):
 
 @pytest.mark.parametrize("cls", ALL)
 def test_two_names_of_one_parameter_are_refused(cls):
-    with pytest.raises(ValueError, match="iterations was given twice, as n_estimators and iterations"):
+    # (the constructor sends its own parameters first, then the other names)
+    with pytest.raises(ValueError, match="iterations was given twice, as iterations and n_estimators"):
         cls(n_estimators=40, iterations=50)
     with pytest.raises(ValueError, match="iterations was given twice, as num_trees and n_estimators"):
         cls(num_trees=40, n_estimators=40)
@@ -100,6 +101,8 @@ def test_set_params_refuses_different_meaning_and_conflict(cls):
         cls().set_params(max_bin=32)
     with pytest.raises(ValueError, match="given twice"):
         cls().set_params(n_estimators=10, iterations=20)
+    with pytest.raises(ValueError, match="given twice"):  # (set_params sends no defaults: 1000 is a second value too)
+        cls().set_params(n_estimators=10, iterations=1000)
 
 
 @pytest.mark.parametrize("cls", ALL)

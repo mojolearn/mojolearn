@@ -555,20 +555,19 @@ def _member_said(plan: MemberPlan, state: Int, operation: Int, features: Int, ta
         return MEMBER_DTYPE_UNSAID
 
 
-def _member_said_with(plan: MemberPlan, call: MemberCall, operation: Int, options: List[Float64]) -> Int:
-    """`_member_said` for a call with option words: the dtype of an answer the member sizes by them, which is one that
-    gives its rows (`member_host_call_result`'s rule); MEMBER_DTYPE_UNSAID when it sizes none so. Once per call with
-    option words and a wide dst."""
+def _member_said_with(plan: MemberPlan, call: MemberCall, operation: Int) -> Int:
+    """`_member_said` for a call with option words, which `call` already carries: the dtype of an answer the member
+    sizes by them, which is one that gives its rows (`member_host_call_result`'s rule); MEMBER_DTYPE_UNSAID when it
+    sizes none so. Once per call with option words and a wide dst."""
     try:
         var ask = MemberCall(plan.route, call.state)
         ask.flags = operation | MEMBER_FIT_OPTIONS
-        ask.params = Int(options.unsafe_ptr())
-        ask.param_count = len(options)
+        ask.params = call.params
+        ask.param_count = call.param_count
         ask.x.rows = call.x.rows
         ask.x.cols = call.x.cols
         ask.y.cols = call.y.cols if call.y.given() else 0
         _ = member_call(plan.member, MEMBER_OP_OUTPUTS, ask)
-        _ = len(options)  # read through its address above
         return ask.out_dtype if ask.dst.rows > 0 and ask.out_cols > 0 else MEMBER_DTYPE_UNSAID
     except:
         return MEMBER_DTYPE_UNSAID
@@ -2926,7 +2925,7 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
             # (GradientBoosting's predict(prediction_type='Probability') of a binary loss: float64 pairs, its plain
             # predict float32 classes)
             if len(options) > 0:
-                said = _member_said_with(plan, call, operation, options)
+                said = _member_said_with(plan, call, operation)
             if said == MEMBER_DTYPE_UNSAID:
                 said = _member_said(plan, call.state, operation, call.x.cols, call.y.cols if call.y.given() else 0)
         else:

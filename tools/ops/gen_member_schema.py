@@ -2867,6 +2867,11 @@ def check_aliases(e, where):
         refused = {}
     for name in sorted(set(refused) & own):
         problem(where, "refused_names holds %r, a parameter of the class" % name)
+    if e.get("_family_name") == "ENSEMBLE" and (refused or param_aliases(e)):
+        # a meta-estimator is made by its admission (core/member_host_make.mojo `member_host_new_admitted`), which does
+        # not go through core/member_param_aliases.mojo: its names would reach the reader unresolved
+        problem(where, "a meta-estimator (family ENSEMBLE) takes no aliases and no refused_names: its construction does "
+                       "not resolve them")
     seen = set()
     for p in e["params"]:
         if not isinstance(p, dict) or "aliases" not in p:
