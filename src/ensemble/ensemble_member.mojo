@@ -8164,6 +8164,7 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
             plan.told = List[UInt8]()
     plan.y_dtype = MEMBER_I32 if classifier else MEMBER_F32
     plan.y_cols = outputs
+    plan.weights = call[].weights.data if call[].weights.given() else 0
     # THE SEQUENCES (lane w3f5-c): X's steps go on to every candidate's
     # views; the kind has MEMBER_CAN_STEPS only when every candidate does
     # (`_kind_mask`), so a caller hands steps > 1 to such a search only.
@@ -13650,8 +13651,8 @@ def _fit_check[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("TypeError: a " + name + " member reads the sample weights as one dense host float32 column")
     if _classifier_kind(slot[].kind) and call[].classes < 1 and call[].class_counts == 0:
         raise Error("member ABI: a " + name + " member needs its class count at fit")
-    if call[].weights.given() and (slot[].kind == META_OVR or slot[].kind == META_CALIBRATED
-                                   or _search_kind(slot[].kind)):
+    # (a search is given some by a cross-validation tool alone, `MselSearchPlan.weights`: lane w1001)
+    if call[].weights.given() and (slot[].kind == META_OVR or slot[].kind == META_CALIBRATED):
         raise Error("TypeError: a " + name + " member's fit takes no sample weights")
     if _rfe_kind(slot[].kind):
         _rfe_check(slot, call)

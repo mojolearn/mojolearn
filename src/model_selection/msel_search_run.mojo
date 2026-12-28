@@ -195,6 +195,16 @@ comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 #: Each of its units fails with those words before any fit (scored
 #: error_score, as scikit-learn's failing fits are); a refit of it raises them.
 comptime SEARCH_REFUSED_SHIFT = 48
+#: Lane w1001: the bit above those words of a candidate that reads a precomputed matrix (its `input_tags.pairwise`,
+#: ensemble/meta_admit.mojo `meta_pairwise`): X holds a row and a column a sample, and a fold's fit reads
+#: X[train][:, train], its test side X[test][:, train] (scikit-learn's `_safe_split`).
+comptime SEARCH_PAIRWISE = 4611686018427387904  # 2^62
+
+
+@always_inline
+def _refused_word(mask: Int) -> Int:
+    """A candidate's refusal word (SEARCH_REFUSED_SHIFT), -1 for one that was admitted."""
+    return ((mask & ~SEARCH_PAIRWISE) >> SEARCH_REFUSED_SHIFT) - 1
 
 
 struct MselOtherTier(Copyable, Movable, Defaultable):
@@ -300,10 +310,6 @@ struct MselSearchPlan(Movable):
     # Lane w1001: a float32 weight a row of X, handed to every unit's fit and to the refit and to no score (scikit-learn's
     # `params={'sample_weight': w}` of the cross-validation tools); 0: none.
     var weights: Int
-    # Lane w1001: per candidate 1 for one that reads a precomputed matrix (its `input_tags.pairwise`): X holds a row and a
-    # column a sample, and a fold's fit reads X[train][:, train], its test side X[test][:, train] (`_safe_split`). Empty: no
-    # candidate does.
-    var pairwise: List[UInt8]
     var n_splits: Int
     var scoring: Int
     var metric: MetricRoute
@@ -437,7 +443,6 @@ struct MselSearchPlan(Movable):
         self.values = List[Float32]()
         self.scored_below = False
         self.weights = 0
-        self.pairwise = List[UInt8]()
         self.n_splits = n_splits
         self.scoring = SEARCH_SCORE_MEMBER
         self.metric = metric
@@ -1151,7 +1156,7 @@ def msel_search_rows(plan: MselSearchPlan) -> List[Int]:
         return out^
     var first = -1
     for c in range(m):  # driver-loop: over the candidates (one route word each, once per fit)
-        if c < len(plan.pairwise) and plan.pairwise[c] != UInt8(0):
+        if (plan.masks[c] & SEARCH_PAIRWISE) != 0:
             continue  # (lane w1001: a fold of a precomputed matrix has columns of its own: a block)
         var mask = plan.masks[c]
         if (mask & MEMBER_CAN_ROW_INDEX) == 0 or not plan.plans[c].member.can(MEMBER_CAN_ROW_INDEX):
@@ -2062,10 +2067,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     var rows_route = msel_search_rows(plan)
     var any_gathered = False
     var any_pairwise = False
-    if len(plan.pairwise) > 0 and (len(plan.pairwise) != m or plan.prefit != 0 or plan.steps != 0):
-        raise Error("member ABI: a search over a precomputed matrix marks each of its candidates")
     for c in range(m):  # driver-loop: over the candidates (their route words)
-        if len(plan.pairwise) > 0 and plan.pairwise[c] != UInt8(0):
+        if (plan.masks[c] & SEARCH_PAIRWISE) != 0 and plan.prefit == 0:  # (a fitted one is scored on the X it is handed)
             any_pairwise = True
         elif rows_route[c] == SEARCH_ROWS_GATHERED:
             any_gathered = True
@@ -2074,7 +2077,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         raise Error("ValueError: X should be a square kernel matrix")
     if plan.weights != 0:
         for c in range(m):  # small-loop(the candidates, a weighted RUN only)
-            if (plan.masks[c] & MEMBER_CAN_SAMPLE_WEIGHT) == 0 and (plan.masks[c] >> SEARCH_REFUSED_SHIFT) == 0:
+            if (plan.masks[c] & MEMBER_CAN_SAMPLE_WEIGHT) == 0 and _refused_word(plan.masks[c]) < 0:
                 raise Error("TypeError: fit() got an unexpected keyword argument 'sample_weight'")
     var rows_route_at = Int(rows_route.unsafe_ptr())
     # Each candidate's response element types, asked once.
@@ -2214,7 +2217,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                 continue
             _ = xt_gather_f32(plan.glue, plan.x, side_rows[s], Int(columns.unsafe_ptr()), Int(side_x[s].unsafe_ptr()),
                               n, d, side_count[s], d)
-    # A PRECOMPUTED MATRIX (`MselSearchPlan.pairwise`, lane w1001): each side's rows at the columns of its fold's train rows,
+    # A PRECOMPUTED MATRIX (SEARCH_PAIRWISE, lane w1001): each side's rows at the columns of its fold's train rows,
     # a block of its own whatever rows another side reads. Nothing for a search of no such candidate
     var pair_x = List[List[Float32]](capacity=used * sides if any_pairwise else 0)
     var pair_at = List[Int](length=max(used * sides, 1), fill=0)
@@ -2228,7 +2231,6 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             _ = xt_gather_f32(plan.glue, plan.x, side_rows[s], tr_at[f], pair_at[s], n, d, side_count[s], tr_n[f])
     var pair_list = Int(pair_at.unsafe_ptr())
     var pair_cols_at = Int(pair_cols.unsafe_ptr())
-    var pairwise_at = Int(plan.pairwise.unsafe_ptr()) if any_pairwise else 0
     var side_rows_at = Int(side_rows.unsafe_ptr())
     var side_count_at = Int(side_count.unsafe_ptr())
     var y_src = score_y
@@ -2327,7 +2329,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             var mask = plan.masks[c]
             if (mask & MEMBER_GIL_FREE) == 0:
                 all_free = False
-            var paired = any_pairwise and plan.pairwise[c] != UInt8(0)  # (X[train][:, train], lane w1001)
+            var paired = any_pairwise and (mask & SEARCH_PAIRWISE) != 0  # (X[train][:, train], lane w1001)
             run.add(p^, target, plan.weights, tr_at[f], tr_n[f], tr_at[f] if paired else 0, tr_n[f] if paired else 0,
                     UInt8(1) if (mask & MEMBER_CAN_TEST_ROWS) != 0 else UInt8(0),
                     UInt8(1) if (mask & MEMBER_BORROWS_FIT) != 0 else UInt8(0), _set_word(mask))
@@ -2342,7 +2344,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                     # re-coded codes are this RUN's buffer: never offered)
                     run.y_pin_tokens[u - u0] = plan.y_pin
         for v in range(width):  # driver-loop: over the wave's units (a refused candidate's fail unfitted)
-            var refused = (plan.masks[(u0 + v) // used] >> SEARCH_REFUSED_SHIFT) - 1
+            var refused = _refused_word(plan.masks[(u0 + v) // used])
             if refused >= 0:
                 run.failed[v] = UInt8(1)
                 run.errors[v] = (plan.label_words[refused].copy() if refused < len(plan.label_words)
@@ -2442,7 +2444,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                             imm dst_dtype, imm log_words, imm held_addr_at, imm held_count_at, imm k,
                             imm multi_cls, imm mheld_list, imm mlack_at, imm dst_counts_at, imm logs_at,
                             imm y_took_at, imm y_pin, imm score_k, imm side_bad_at, imm refusal_at, imm cand_masks_at,
-                            imm own_r2, imm pairwise_at, imm pair_list, imm pair_cols_at}:
+                            imm own_r2, imm any_pairwise, imm pair_list, imm pair_cols_at}:
             var v = t // sides
             var side = t % sides
             var started = perf_counter_ns()
@@ -2460,7 +2462,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                               pin if route == SEARCH_ROWS_RESIDENT else 0, took_at + t,
                               y_pin if route == SEARCH_ROWS_RESIDENT else 0, y_took_at + t)
             var d_of = d  # the columns this unit's calls read: X's, or the train rows' of a precomputed matrix
-            if pairwise_at != 0 and _U8P(unsafe_from_address=pairwise_at)[unsafe_offset=c] != UInt8(0):
+            if any_pairwise and (_IntP(unsafe_from_address=cand_masks_at)[unsafe_offset=c] & SEARCH_PAIRWISE) != 0:
                 place.x = _IntP(unsafe_from_address=pair_list)[unsafe_offset=s]
                 d_of = _IntP(unsafe_from_address=pair_cols_at)[unsafe_offset=s // sides]
             try:
@@ -2809,7 +2811,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     res.best_score = res.means[res.best]
     # 6. The refit of the best on every row (a set of one).
     if plan.refit:
-        var refused_best = (plan.masks[res.best] >> SEARCH_REFUSED_SHIFT) - 1
+        var refused_best = _refused_word(plan.masks[res.best])
         if refused_best >= 0:
             # lane mf-rows8b: the best is a refused candidate (an error_score
             # above every other mean): scikit-learn's refit fit raises its words

@@ -598,7 +598,6 @@ def msel_halving_run(mut plan: MselSearchPlan, words: List[Float64], at: Int, ro
     var all_plans = plan.plans.copy()
     var all_masks = plan.masks.copy()
     var all_told = plan.told.copy()
-    var all_pairwise = plan.pairwise.copy()
     # THE SEED OF EVERY FIT (core/seed_fit_words.mojo `SeedFitWords`; empty: no RandomStream given): the
     # admission, or this fit's own seeds, drew one per (iteration, minted candidate, fold), iteration-major, and one
     # refit seed per plan slot; each iteration's RUN takes its survivors' (a seed kept for a candidate that did not
@@ -640,10 +639,6 @@ def msel_halving_run(mut plan: MselSearchPlan, words: List[Float64], at: Int, ro
             plan.told = List[UInt8](capacity=len(survivors))
             for s in range(len(survivors)):  # driver-loop: over the iteration's candidates
                 plan.told.append(all_told[offset + survivors[s]])
-        if len(all_pairwise) > 0:  # (`MselSearchPlan.pairwise`, one mark a slot)
-            plan.pairwise = List[UInt8](capacity=len(survivors))
-            for s in range(len(survivors)):  # driver-loop: over the iteration's candidates
-                plan.pairwise.append(all_pairwise[offset + survivors[s]])
         if len(all_seeded) > 0:
             if len(all_seeded) < iterations * minted * folds or (refit and len(all_refit) < slots):
                 raise Error("member ABI: a halving search given a RandomStream drew seeds for "
