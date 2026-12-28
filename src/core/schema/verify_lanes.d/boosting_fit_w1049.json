@@ -1,0 +1,15 @@
+{"source": "lane w1049: what scikit-learn 1.9.1's boosting classes resolve at the fit that was refused by name: min_samples_split and min_samples_leaf as fractions of the rows (sklearn/tree/_classes.py `_fit`), n_iter_no_change without a cap, interaction_cst's two words, class_weight, monotonic_cst by column name (sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py). Every answer is worked by hand in the test's note. The fault arms that must move them: tools/identity_lanes/coverage_sabotage.tsv rows w1049-*.",
+ "lanes": [
+  {"lane": "identity.w1049.gb-min-samples-split-fraction", "profile": "identity",
+   "note": "GradientBoostingRegressor(n_estimators=1, learning_rate=1, max_depth=2, min_samples_split=0.75) on the four rows (0, 0), (0, 1), (1, 0), (1, 1) with y = 40 x0 + 8 x1 = 0, 8, 40, 48. A float min_samples_split is a fraction of the rows: max(2, ceil(0.75 x 4)) = 3 rows to split a node. The root holds four and splits column 0 (the larger gain); each child holds two, fewer than three, and is a leaf of its rows' mean: with the start at the mean and the learning rate 1, predict is 4, 4, 44, 44, each word exact (tolerance 1e-5). Fault arm w1049-fraction-of-no-rows: the bound is 2, the children split and predict is y itself, 0, 8, 40, 48.",
+   "expect": {"values": [4.0, 4.0, 44.0, 44.0], "atol": 1e-5},
+   "estimator": "GradientBoostingRegressor", "construct": {"n_estimators": 1, "learning_rate": 1.0, "max_depth": 2, "min_samples_split": 0.75, "random_state": 0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, 8.0, 40.0, 48.0]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}]}]},
+  {"lane": "identity.w1049.gb-min-samples-leaf-fraction", "profile": "identity",
+   "note": "GradientBoostingRegressor(n_estimators=1, learning_rate=1, max_depth=2, min_samples_leaf=0.4) on the rows of identity.w1049.gb-min-samples-split-fraction. A float min_samples_leaf is a fraction of the rows: ceil(0.4 x 4) = ceil(1.6) = 2 rows a leaf. The root splits column 0 into two children of two rows; neither can be split into two leaves of two rows, so predict is their means, 4, 4, 44, 44 (tolerance 1e-5). Fault arm w1049-fraction-of-no-rows: a leaf of one row is allowed and predict is y itself.",
+   "expect": {"values": [4.0, 4.0, 44.0, 44.0], "atol": 1e-5},
+   "estimator": "GradientBoostingRegressor", "construct": {"n_estimators": 1, "learning_rate": 1.0, "max_depth": 2, "min_samples_leaf": 0.4, "random_state": 0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, 8.0, 40.0, 48.0]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}]}]}
+ ]}

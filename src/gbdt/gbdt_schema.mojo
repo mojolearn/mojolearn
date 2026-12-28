@@ -632,9 +632,10 @@ def _learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaValue]
 #: (0, 1); -k: k rows; 0: None, the training rows), early stopping (0 off, 1 on, 2 'auto': on above 10000 rows),
 #: the family (1 GradientBoosting*, 2 HistGradientBoosting*), min_samples_leaf, min_weight_fraction_leaf,
 #: min_impurity_decrease (lane w706), ccp_alpha, warm_start (0 or 1; lane w707), the Huber level (lane w1049: the
-#: regressor's `alpha` under loss='huber', 0 for any other loss)].
+#: regressor's `alpha` under loss='huber', 0 for any other loss), min_samples_split and min_samples_leaf as fractions
+#: of the rows (lane w1049; 0: given as counts)].
 #: The max_features form: 0 None (every feature), 1 an int count, 2 a float fraction, 3 'sqrt', 4 'log2'.
-comptime GBDT_SK_WORDS = 12
+comptime GBDT_SK_WORDS = 14
 comptime _SK_MF_ALL = 0
 comptime _SK_MF_COUNT = 1
 comptime _SK_MF_FRACTION = 2
@@ -763,10 +764,9 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
             if split.number < 2.0:
                 raise Error(_sk_text(e, "min_samples_split",
                     "an int in the range [2, inf) or a float in the range (0.0, 1.0]", split))
-        elif split.kind == SCHEMA_VALUE_FLOAT and split.number > 0.0 and split.number <= 1.0:
-            raise Error("NotImplementedError: min_samples_split=" + _repr(split) + " is a fraction of the rows, "
-                + "which is not implemented here; give the count of rows as an int of at least 2")
-        else:
+        elif not (split.kind == SCHEMA_VALUE_FLOAT and split.number > 0.0 and split.number <= 1.0):
+            # (lane w1049) a float in (0, 1] is a fraction of the fit's rows, resolved at the fit by scikit-learn's
+            # rule, max(2, ceil(fraction rows)) (`_sk_words`, gbdt/gbdt_member.mojo `_sk_fit_config`)
             raise Error(_sk_text(e, "min_samples_split",
                 "an int in the range [2, inf) or a float in the range (0.0, 1.0]", split))
     var leaf = _host_value(e, finals, "min_samples_leaf")
@@ -774,10 +774,9 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
         if leaf.number < 1.0:
             raise Error(_sk_text(e, "min_samples_leaf", String("an int in the range [1, inf)") if family == _SK_HGB
                 else String("an int in the range [1, inf) or a float in the range (0.0, 1.0)"), leaf))
-    elif family == _SK_GB and leaf.kind == SCHEMA_VALUE_FLOAT and leaf.number > 0.0 and leaf.number < 1.0:
-        raise Error("NotImplementedError: min_samples_leaf=" + _repr(leaf) + " is a fraction of the rows, which is "
-            + "not implemented here; give the count of rows as an int")
-    else:
+    elif not (family == _SK_GB and leaf.kind == SCHEMA_VALUE_FLOAT and leaf.number > 0.0 and leaf.number < 1.0):
+        # (lane w1049) the GradientBoosting pair's float in (0, 1) is a fraction of the fit's rows, ceil(fraction rows)
+        # at the fit
         raise Error(_sk_text(e, "min_samples_leaf", String("an int in the range [1, inf)") if family == _SK_HGB
             else String("an int in the range [1, inf) or a float in the range (0.0, 1.0)"), leaf))
     var mf = _host_value(e, finals, "max_features")
@@ -981,6 +980,19 @@ def _sk_words(e: SchemaEstimator, finals: List[SchemaValue], mut words: List[Flo
         if not (huber > 0.0 and huber < 1.0):
             huber = 0.9
     words.append(huber)
+    # lane w1049: min_samples_split and min_samples_leaf given as fractions of the rows (the GradientBoosting pair's;
+    # 0: a count, or the other family), resolved against the fit's rows
+    var split_fraction = 0.0
+    var leaf_fraction = 0.0
+    if family == _SK_GB:
+        var split = _host_value(e, finals, "min_samples_split")
+        if not _sk_count(split) and split.kind == SCHEMA_VALUE_FLOAT and split.number > 0.0 and split.number <= 1.0:
+            split_fraction = split.number
+        var leaf = _host_value(e, finals, "min_samples_leaf")
+        if not _sk_count(leaf) and leaf.kind == SCHEMA_VALUE_FLOAT and leaf.number > 0.0 and leaf.number < 1.0:
+            leaf_fraction = leaf.number
+    words.append(split_fraction)
+    words.append(leaf_fraction)
 
 
 # ---------------------------------------------------------------- the split constraints (DOOR:254-438)

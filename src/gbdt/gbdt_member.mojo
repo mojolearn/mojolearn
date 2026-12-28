@@ -296,8 +296,11 @@ comptime GB_BLOCK_MAX_FEATURES = MEMBER_BLOCK_FAMILY + 10
 #: stopping (0 off, 1 on, 2 'auto': on above 10000 rows), the family (1 GradientBoosting*, 2 HistGradientBoosting*),
 #: min_samples_leaf, min_weight_fraction_leaf, min_impurity_decrease, ccp_alpha, warm_start (0 or 1), the Huber level
 #: (lane w1049: GradientBoostingRegressor(loss='huber')'s `alpha`; 0 for any other loss).
-comptime _SK_WORDS = 12
+#: Then min_samples_split and min_samples_leaf as fractions of the fit's rows (lane w1049; 0: given as counts).
+comptime _SK_WORDS = 14
 comptime _SK_W_HUBER = 11
+comptime _SK_W_SPLIT_FRACTION = 12
+comptime _SK_W_LEAF_FRACTION = 13
 comptime _SK_W_MF_FORM = 0
 comptime _SK_W_MF_VALUE = 1
 comptime _SK_W_ITER = 2
@@ -840,7 +843,9 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         if (form < _SK_MF_ALL or form > _SK_MF_LOG2 or sk[_SK_W_ITER] < 0.0 or not (sk[_SK_W_VFRAC] < 1.0)
                 or early < 0 or early > 2 or (family != _SK_GB and family != _SK_HGB) or not (sk[_SK_W_LEAF] >= 1.0)
                 or not (sk[_SK_W_WFRAC] >= 0.0 and sk[_SK_W_WFRAC] <= 0.5) or not (sk[_SK_W_MIN_DECREASE] >= 0.0)
-                or not (sk[_SK_W_CCP] >= 0.0) or not (sk[_SK_W_HUBER] >= 0.0 and sk[_SK_W_HUBER] < 1.0)):
+                or not (sk[_SK_W_CCP] >= 0.0) or not (sk[_SK_W_HUBER] >= 0.0 and sk[_SK_W_HUBER] < 1.0)
+                or not (sk[_SK_W_SPLIT_FRACTION] >= 0.0 and sk[_SK_W_SPLIT_FRACTION] <= 1.0)
+                or not (sk[_SK_W_LEAF_FRACTION] >= 0.0 and sk[_SK_W_LEAF_FRACTION] < 1.0)):
             raise Error("member ABI: a " + _name(kind) + " member's scikit-learn words are out of range")
         head = at
     var copied = List[Float64](length=head, fill=0.0)
@@ -1793,6 +1798,14 @@ def _pairs_words(call: _CallPtr, rows: Int, mut flat: List[UInt32], mut weights:
 # eval_set, the validation rows. Once per fit; nothing here runs per tree or per iteration.
 
 
+def _sk_fraction_rows(fraction: Float64, rows: Int) -> Float64:
+    """(lane w1049) scikit-learn's count of a min_samples_split or min_samples_leaf given as a fraction of the rows:
+    ceil(fraction * n_samples), the product in binary64 as its `int(ceil(self.min_samples_leaf * n_samples))`."""
+    var product = identical_mul64(fraction, Float64(rows))
+    var whole = Float64(Int(product))
+    return whole if whole >= product else whole + 1.0
+
+
 def _sk_set_fraction(mut config: GbdtConfig, fraction: Float64):
     """The learner's per-tree feature fraction: the config's third tail word (`gbdt_learner_config`'s order:
     min_split_gain, min_child_hessian, feature_fraction; GBDT_UNSET the words not given), the two before it kept."""
@@ -1995,6 +2008,16 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
     var family = _sk_family(slot)
     var leaf = slot[].sk[_SK_W_LEAF]
     var bound = leaf
+    # (lane w1049) min_samples_leaf and min_samples_split as fractions of the fit's rows, scikit-learn's rule
+    # (sklearn/tree/_classes.py `_fit`): ceil(fraction n_samples) rows a leaf, max(2, ceil(fraction n_samples)) rows to
+    # split, n_samples the rows the trees are fitted on (after an early-stopping split). Two products once per fit
+    var leaf_fraction = slot[].sk[_SK_W_LEAF_FRACTION]
+    if leaf_fraction > 0.0:
+        bound = max(bound, _sk_fraction_rows(leaf_fraction, rows))
+    var split_fraction = slot[].sk[_SK_W_SPLIT_FRACTION]
+    if split_fraction > 0.0:
+        # the config's word is the count less one (gbdt/gbdt_schema.mojo `gbdt_learner_config`, lane w800)
+        slot[].config.min_data_in_leaf = max(Int(max(_sk_fraction_rows(split_fraction, rows), 2.0)) - 1, 1)
     var wfrac = slot[].sk[_SK_W_WFRAC]
     var decrease = slot[].sk[_SK_W_MIN_DECREASE]
     # (lane w1049) loss='huber': the stage driver's option over this absolute-error config (`_sk_learner`)
