@@ -317,6 +317,7 @@ from max.gpu.sync import barrier
 from checks.numerics import ftz, identical_mul_add
 from neighbors.impl.ball_cover.common import (
     RBC_FLT_MAX,
+    RBC_INF,
     RBC_METRIC_DEFAULT,
     rbc_cmp_dist,
     rbc_prune_floor,
@@ -341,8 +342,8 @@ comptime RBC_KNN_TPB = 128
 #: number in the message, rather than silently truncated.
 comptime RBC_KNN_MAX_K = 128
 
-#: The empty slot. `RBC_FLT_MAX` is the file-wide "further than anything"
-#: sentinel (`common.mojo`); the payload is the largest `UInt32` so that a
+#: The empty slot. Its key is `RBC_INF` (`common.mojo`), so a row whose
+#: distance overflowed still comes before it; the payload is the largest `UInt32` so that a
 #: sentinel sorts after every real (distance, index) pair under the total
 #: order, and so that a short answer is recognisable on the host.
 comptime RBC_KNN_SENTINEL_V = UInt32(0xFFFFFFFF)
@@ -454,7 +455,7 @@ def rbc_knn_merge_kern(
     var mine = key
     var mine_v = val
     if mine_v == RBC_KNN_SENTINEL_V:
-        mine = RBC_FLT_MAX
+        mine = RBC_INF
     elif mine <= tau:
         s_flag[unsafe_offset=0] = Int32(1)
     barrier()
@@ -579,7 +580,7 @@ def rbc_knn_kernel(
     # -- the answer starts empty -------------------------------------------
     var t = tid
     while t < k:
-        s_ak[unsafe_offset=t] = RBC_FLT_MAX
+        s_ak[unsafe_offset=t] = RBC_INF
         s_av[unsafe_offset=t] = RBC_KNN_SENTINEL_V
         t += RBC_KNN_TPB
     barrier()
@@ -589,7 +590,7 @@ def rbc_knn_kernel(
     # `k - 1` is kept, and the selector is reset before stage two.
     for l0 in range(0, n_landmarks, RBC_KNN_TPB):
         var l = l0 + tid
-        var key = RBC_FLT_MAX
+        var key = RBC_INF
         var val = RBC_KNN_SENTINEL_V
         if l < n_landmarks:
             key = rbc_cmp_dist(
@@ -602,8 +603,9 @@ def rbc_knn_kernel(
     # about true distances, which is the whole of DEVIATION 564.
     var d_bound = rbc_true_dist(metric, s_ak[unsafe_offset=k - 1])
     var three_d = Float32(3.0) * d_bound
-    # the prunes' slack, once a query. Cayton's bound chains four rounded
-    # distances where the others chain three, over 3 D: twice the slack
+    # the prunes' slack, once a query. Cayton's bound compares d(y, l) with
+    # d(y, l*) on the way, both rounded, so it is off by exp(4 k u) over 3 D
+    # where the others are off by exp(2 k u) (common.mojo): twice the slack
     var slack_rel = rbc_prune_rel(metric, n_cols)
     var slack_floor = rbc_prune_floor(metric, metric_arg, n_cols)
     var cayton_limit = rbc_knn_relax(
@@ -613,7 +615,7 @@ def rbc_knn_kernel(
 
     t = tid
     while t < k:
-        s_ak[unsafe_offset=t] = RBC_FLT_MAX
+        s_ak[unsafe_offset=t] = RBC_INF
         s_av[unsafe_offset=t] = RBC_KNN_SENTINEL_V
         t += RBC_KNN_TPB
     barrier()
@@ -621,7 +623,7 @@ def rbc_knn_kernel(
     # -- STAGE TWO: walk the cover -----------------------------------------
     for l0 in range(0, n_landmarks, RBC_KNN_TPB):
         var lane_l = l0 + tid
-        var lane_cmp = RBC_FLT_MAX
+        var lane_cmp = RBC_INF
         if lane_l < n_landmarks:
             lane_cmp = rbc_cmp_dist(
                 x, x_base, r, lane_l * n_cols, n_cols, metric, metric_arg
@@ -675,20 +677,19 @@ def rbc_knn_kernel(
                     break
 
                 var i = i0 + tid
-                var key = RBC_FLT_MAX
+                var key = RBC_INF
                 var val = RBC_KNN_SENTINEL_V
                 if i < r_end:
                     var dly = r_1nn_dists.unsafe_load(i)
-                    # bound 3, BOTH sides, written as two `<=` tests rather
-                    # than as the negation of two `>` tests. Same answer on
-                    # every finite input, and it is the spelling that keeps
-                    # the two directions separately readable next to the
-                    # `>` the break above uses. The low side SKIPS rather
+                    # bound 3, BOTH sides, each the negation of the `>` that
+                    # prunes, as the break above: two distances that both
+                    # overflowed differ by NaN, which proves nothing and
+                    # must not drop the row. The low side SKIPS rather
                     # than stops: walking ascending, it stops firing as
                     # `d(l, y)` grows, so there is nothing monotone to exit
                     # on.
-                    if dly - dl <= th:
-                        if dl - dly <= th:
+                    if not (dly - dl > th):
+                        if not (dl - dly > th):
                             key = rbc_cmp_dist(
                                 x,
                                 x_base,

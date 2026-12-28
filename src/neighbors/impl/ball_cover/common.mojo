@@ -91,7 +91,7 @@ comptime RBC_FLT_MAX = Float32(3.4028234663852886e38)
 #: Where the build's nearest-landmark search starts: a row whose every
 #: distance overflowed keeps an infinite one, which prunes nothing
 #: (RBC_FLT_MAX there recorded a finite radius the row lies outside of).
-comptime RBC_INF = Float32(1.0) / Float32(0.0)
+comptime RBC_INF = Float32.MAX * Float32(2)
 
 
 def eps_dist_sq(
@@ -401,18 +401,32 @@ def rbc_true_dist(metric: Int, v: Float32) -> Float32:
 # rows the exact test keeps (l = (0, 0), y = (12, 12), q = (13, 13): in
 # float32 |q - l| - |y - l| is above |q - y|), and which of them they dropped
 # hung on the chunk, that is on the warp width. So each prune is widened by
-# more than its distances can be off:
+# more than its distances can be off, u = 2^-24 the unit roundoff:
 #
-#   each computed distance is the real one times (1 + e), |e| <= k u, plus at
-#   most A, with u = 2^-24. A sum of n_dims rounded terms gives k <= n_dims +
-#   3 (half of it, and one more rounding, where a root follows). In group, a
-#   test that fires has d1 < cur and eps < cur, so its three errors add to
-#   less than 2 k u cur + 3 A; at the landmark they add to less than
-#   (2 k + 4) u (eps + radius) + 3 A.
+#   ONE DISTANCE. Its terms are positive, so a computed distance is the real
+#   one times a factor in [exp(-k u), exp(k u)], less at most A (the flushed
+#   words below). L1: a difference and n_dims - 1 sums, k <= n_dims. L2: a
+#   difference (squared: twice) and n_dims fused steps, halved by the root,
+#   and the root's own: k <= n_dims / 2 + 2. Linf: k = 1. Lp: a term and the
+#   root are each exp(p log x) with |p log x| < 89, log and the product off
+#   by at most 5 u of it and exp by a few u, and 1 / p by u: 1000 together,
+#   k <= n_dims + 1000. So k + 8 <= terms = n_dims + 16 (Lp: 1024 more).
 #
-#   `rbc_prune_rel` = 2 (n_dims + 16) u covers both. Lp takes a power per
-#   term and a power of the sum, each exp(p log x) with an exponent below 90
-#   in magnitude, so off by at most a few hundred u: 1024 terms more.
+#   THE LANDMARK. For y a row of l's ball the exact test keeps, d(q, y) <=
+#   exp(k u) eps + A and d(l, y) <= exp(k u) radius + A, so the computed
+#   d(q, l) <= exp(2 k u) (eps + radius) + 3 A.
+#   IN GROUP. With s = d(l, y) as stored and cur = d(q, l) as computed, cur <=
+#   exp(2 k u) (eps + s) + 3 A, so cur - s <= eps + (exp(2 k u) - 1) (eps + s)
+#   + 3 A; a test that fires has eps + s < cur.
+#   Both need exp(2 k u) - 1 relative to what they are compared with, and 4 u
+#   for the roundings of the test itself.
+#
+#   `rbc_prune_rel` = 4 terms u. exp(2 x) - 1 <= 4 x for x <= 0.62, so it is
+#   enough while terms <= 2^22 (x <= 1/4; k-NN's Cayton bound chains twice as
+#   many distances and takes twice the slack: exp(4 x) - 1 <= 8 x); past that
+#   the slack is so wide that nothing is pruned. It is relative: it scales
+#   with the distances, whatever their size.
+#
 #   `rbc_prune_floor` covers 3 A, the terms a flush to zero loses: at most
 #   n_dims words below 2^-126 inside the sum, so A is the distance whose sum
 #   is that (a root of a sum is at most the sum of the roots).
@@ -428,7 +442,9 @@ def rbc_prune_rel(metric: Int, n_dims: Int) -> Float32:
     var terms = n_dims + 16
     if metric == DIST_LP_UNEXPANDED:
         terms += 1024
-    return Float32(terms) * Float32(1.1920928955078125e-07)  # 2^-23, two units of rounding
+    if terms > (1 << 22):
+        return RBC_FLT_MAX  # (finite: at a distance of 0 the slack is the floor, not 0 times infinity)
+    return Float32(terms) * Float32(2.384185791015625e-07)  # 2^-22, four units of rounding
 
 
 @always_inline

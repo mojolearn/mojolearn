@@ -133,10 +133,9 @@ def fast_rbc_eps_csr_kernel[D: Int](
             var min_warp_dist = cur_r_dist
             if limit < r_size:
                 min_warp_dist = r_1nn_dists[unsafe_offset=r_start + limit]
-            var dist = RBC_FLT_MAX
+            var in_range = False  # (a lane past the group holds no row, whatever eps)
             if i < r_size:
-                dist = _fr_dist[D](q, x_reordered, (r_start + i) * D)
-            var in_range = dist <= eps_cmp
+                in_range = _fr_dist[D](q, x_reordered, (r_start + i) * D) <= eps_cmp
             if write_pass:
                 var mask = vote[FR_MASK_DT](in_range)
                 if in_range:

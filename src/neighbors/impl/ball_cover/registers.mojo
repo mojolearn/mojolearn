@@ -342,9 +342,11 @@ def block_rbc_kernel_eps_csr_pass(
             if limit < r_size:
                 min_warp_dist = r_1nn_dists.unsafe_load(r_start + limit)
 
-            var dist = RBC_FLT_MAX
+            # a lane past the group holds no row, whatever eps (an eps whose
+            # square overflows admits every distance, a sentinel one too)
+            var in_range = False
             if i < r_size:
-                dist = rbc_cmp_dist(
+                in_range = rbc_cmp_dist(
                     x,
                     x_base,
                     x_reordered,
@@ -352,8 +354,7 @@ def block_rbc_kernel_eps_csr_pass(
                     n_cols,
                     metric,
                     metric_arg,
-                )
-            var in_range = dist <= eps_cmp
+                ) <= eps_cmp
             if write_pass:
                 var mask = vote[RBC_MASK_DT](in_range)
                 if in_range:
@@ -498,9 +499,9 @@ def block_rbc_kernel_eps_dense(
             if limit < r_size:
                 min_warp_dist = r_1nn_dists.unsafe_load(r_start + limit)
 
-            var dist = RBC_FLT_MAX
+            var in_range = False  # (a lane past the group holds no row, whatever eps)
             if i < r_size:
-                dist = rbc_cmp_dist(
+                in_range = rbc_cmp_dist(
                     x,
                     x_base,
                     x_reordered,
@@ -508,8 +509,8 @@ def block_rbc_kernel_eps_dense(
                     n_cols,
                     metric,
                     metric_arg,
-                )
-            if dist <= eps_cmp:
+                ) <= eps_cmp
+            if in_range:
                 var index = Int(r_1nn_cols.unsafe_load(r_start + i))
                 column_count += 1
                 adj.unsafe_store(adj_base + index, UInt8(1))
@@ -640,9 +641,9 @@ def block_rbc_kernel_eps_max_k(
             if limit < r_size:
                 min_warp_dist = r_1nn_dists.unsafe_load(r_start + limit)
 
-            var dist = RBC_FLT_MAX
+            var in_range = False  # (a lane past the group holds no row, whatever eps)
             if i < r_size:
-                dist = rbc_cmp_dist(
+                in_range = rbc_cmp_dist(
                     x,
                     x_base,
                     x_reordered,
@@ -650,8 +651,7 @@ def block_rbc_kernel_eps_max_k(
                     n_cols,
                     metric,
                     metric_arg,
-                )
-            var in_range = dist <= eps_cmp
+                ) <= eps_cmp
             var mask = vote[RBC_MASK_DT](in_range)
             if in_range:
                 var row_pos = column_count + Int(pop_count(mask & lid_mask))
