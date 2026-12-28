@@ -1495,6 +1495,8 @@ def _nc_decision(slot: _SlotPtr, call: _CallPtr) raises:
     _dense(call[].dst, MEMBER_F32, "the decision buffer", estimator)
     if call[].dst.rows != request.rows or call[].dst.cols != width:
         raise Error("ValueError: the decision buffer holds " + String(width) + " scores per row of X")
+    if slot[].classes == 2:
+        call[].came_home()  # the two classes' scores, whose difference is the answer
     var status = nc_decision_run(XnDriver(call[].route.entry.call), request, call[].dst.data)
     if status != 0:
         admitted_finite_refuse(status, estimator)
@@ -2011,6 +2013,7 @@ def _lof_query(slot: _SlotPtr, call: _CallPtr, kind: Int, what: String) raises:
         Int(slot[].densities.unsafe_ptr()), rows, slot[].rows, slot[].features, slot[].neighbors, slot[].rows,
         slot[].unfused, kind, 0.0 if kind == LOF_RESULT_SCORES else -offset)
     request.dst = call[].dst.data
+    call[].came_home()  # the stages' densities and scores (neighbors/lof_run.mojo `_lof_query_finish`)
     if slot[].lof_search.algorithm != NEIGHBOR_ALGORITHM_BRUTE and rows > 0:
         # audit w749a: the query rows' neighbours from the state's tree, then the query's own stages on them
         _lof_tree_queries(slot, call, estimator)
@@ -2630,6 +2633,8 @@ def _oc_query(slot: _SlotPtr, call: _CallPtr, result: Int, what: String) raises:
         request.reference_rows = supports
     if offset and request.path != OC_QUERY_FUSED_LABELS:
         request.offset = slot[].oc_rho
+    if request.path != OC_QUERY_FUSED_LABELS and (offset or request.path != OC_QUERY_KERNEL_PRODUCT):
+        call[].came_home()  # the scores before the offset, or the kernel matrix before the product
     var driver = XnDriver(call[].route.entry.call)
     if labels:
         oc_labels_run(driver, request, call[].dst.data)
@@ -4748,6 +4753,8 @@ def _lp_request(slot: _SlotPtr, call: _CallPtr, want_labels: Bool) raises -> LpQ
     var kind = 0 if knn else slot[].lp_kernel
     var gamma = 0.0 if knn else slot[].lp_gamma
     var fused = (not knn) and slot[].lp_fused
+    if not fused:
+        call[].came_home()  # the chain's weights and product (neighbors/label_propagation_run.mojo `lp_query_run`)
     return LpQueryRequest(call[].x.data, slot[].rows_addr, Int(slot[].lp_dist.unsafe_ptr()), 0, 0, call[].x.rows,
         slot[].rows, slot[].features, slot[].classes, knn, slot[].lp_k, kind, gamma, fused, want_labels, unfused)
 
