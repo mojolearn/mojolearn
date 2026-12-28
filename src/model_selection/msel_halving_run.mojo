@@ -209,9 +209,9 @@ def halving_first_count(h: HalvingSettings) -> Int:
 
 
 def halving_most_count(h: HalvingSettings, rows: Int, n_splits: Int) -> Int:
-    """The greatest `halving_first_count` of any fit on at most `rows` rows, whichever classes they hold: what the
-    admission of a random search below another meta-estimator mints. Fewer rows give no more, and one class is the
-    fewest. Once per such admission."""
+    """The greatest `halving_first_count` of any fit on at most `rows` rows, whichever classes they hold, of a cv that
+    makes no fewer than `n_splits` folds of them: what the admission of a random search below another meta-estimator
+    mints. Fewer rows give no more, and one class is the fewest. Once per such admission."""
     if not h.n_cand_exhaust:
         return h.n_candidates
     var least = h.min_value if h.min_kind == HALVING_MIN_INT else (n_splits * 2 if h.by_samples else 1)
