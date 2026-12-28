@@ -699,6 +699,52 @@ struct PooledForest(Movable):
             raise e
         _ = dout^
 
+    def predict_onto[RF_INPUT: Bool](mut self, x: MutPointer[Float32, MutAnyOrigin], dst_ctx: DeviceContext,
+        mut dst: DeviceBuffer[DType.float32], rows: Int,
+    ) raises:
+        """`predict_into` whose finished outputs stay on a device (audit w1027a: THE DEVICE HAND-OFF's dst on several
+        devices): the first `rows * outputs` words of `dst`, a buffer of `dst_ctx`, complete on return. No host word."""
+        if rows <= 0:
+            return
+        var no_ctx = Optional[DeviceContext]()
+        var no_src = Optional[DeviceBuffer[DType.float32]]()
+        self._votes_onto[RF_INPUT](x, no_ctx, no_src, dst_ctx, dst, rows)
+
+    def predict_rows_onto[RF_INPUT: Bool](mut self, src_ctx: DeviceContext, var dx: DeviceBuffer[DType.float32],
+        unread: MutPointer[Float32, MutAnyOrigin], dst_ctx: DeviceContext, mut dst: DeviceBuffer[DType.float32],
+        rows: Int,
+    ) raises:
+        """`predict_rows_into` whose finished outputs stay on a device (`predict_onto`). `dx` is a view; the caller
+        keeps the rows' own buffer alive until return. `unread`: the host X of the body both forms share, which a
+        call over device rows never reads (any pointer the caller holds: no new one is made for it)."""
+        if rows <= 0:
+            return
+        var ctx_given = Optional[DeviceContext](src_ctx.copy())
+        var src_given = Optional[DeviceBuffer[DType.float32]](dx^)
+        self._votes_onto[RF_INPUT](unread, ctx_given, src_given, dst_ctx, dst, rows)
+
+    def _votes_onto[RF_INPUT: Bool](mut self, x: MutPointer[Float32, MutAnyOrigin],
+        src_ctx: Optional[DeviceContext], mut src: Optional[DeviceBuffer[DType.float32]],
+        dst_ctx: DeviceContext, mut dst: DeviceBuffer[DType.float32], rows: Int,
+    ) raises:
+        """`_votes_out` with a device destination: the finished outputs (resident on owner 0's device,
+        `_finish_resident`) cross to `dst` device to device (`transfer_bytes`: a device copy, or the host-staged copy
+        that function documents for AMD across two devices), where `_votes_out` read them back to the host. A byte
+        copy of the same words. Both contexts are waited on before the outputs' buffer goes."""
+        var dout = self._finish_resident[RF_INPUT](x, src_ctx, src, rows)
+        ref ctx = self.owners[0].ctx.value()
+        try:
+            # the target exists before the source's stream writes it (as `contribution_rows`)
+            dst_ctx.synchronize()
+            transfer_bytes(ctx, dst_ctx, dout, dst, rows * self.outputs, Int(ctx.id()) != Int(dst_ctx.id()))
+            dst_ctx.synchronize()
+        except e:
+            ctx.synchronize()
+            dst_ctx.synchronize()
+            _ = dout^
+            raise e
+        _ = dout^
+
     def predict_labels_into[RF_INPUT: Bool](mut self, x: MutPointer[Float32, MutAnyOrigin],
         output: MutPointer[Int32, MutAnyOrigin], rows: Int, groups: Int = 1,
     ) raises:

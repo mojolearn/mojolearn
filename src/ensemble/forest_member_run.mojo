@@ -3462,8 +3462,9 @@ def _predict_handed(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOri
     the counts' sum, predict_proba's own columns).
     ON THE DEVICE on the resident route of a GPU image (`_slot_dev_rows`): the kernel's output buffer goes into the
     slot device to device (ensemble/forest_inference_model.mojo `_predict_into_buffers`; several devices: the owners'
-    finished outputs, joined on the first owner's device, cross to the slot's device, `_pool_to_slot` there; the
-    output word is the slot's fold word, as X's is), and none comes home. A classifier of several outputs whose
+    finished outputs, joined on the first owner's device, cross to the slot's device, `ResidentForest.predict_rows_into`
+    and ensemble/forest_inference_pool.mojo `PooledForest.predict_rows_onto`; the output word is the slot's fold word,
+    as X's is), and none comes home. A classifier of several outputs whose
     outputs have different class counts votes into a slot of its own (rows x outputs x the largest count) and its
     columns are gathered into the caller's on the device (core/member_device_io.mojo `member_handoff_columns`: the
     bytes `multi_output_compact` copies on the host).
