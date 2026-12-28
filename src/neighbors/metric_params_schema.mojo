@@ -43,7 +43,7 @@ from neighbors.metric_space import (
 from neighbors.impl.distance.detail.distance_cells import (
     PD_CITYBLOCK, PD_COSINE, PD_EUCLIDEAN, PD_MAHALANOBIS, PD_MINKOWSKI, PD_SEUCLIDEAN, pd_metric_takes_weights,
 )
-from neighbors.pairwise_ask import PAIRWISE_TAIL_HEAD
+from core.pairwise_ask import PAIRWISE_TAIL_HEAD
 
 #: core/member_param_tree.mojo SCHEMA_VALUE_TREE, TREE_LIST, TREE_TUPLE, TREE_DICT (restated, as core/member_schema.mojo
 #: restates them: that module imports the host door, which imports the schema and so this one)
@@ -394,7 +394,7 @@ def pairwise_params_words(code: Int, metric: String, given: SchemaValue, own_p: 
     ClassicalMDS, Isomap, OPTICS): the keywords `pairwise_distances(X, metric=..., **metric_params)` takes for the PD_* code
     `code` spelled `metric`: 'p' (minkowski; `own_p` where the dict gives none), 'w' (one weight a feature: the metrics SciPy
     weighs; euclidean, manhattan and cosine are scikit-learn's own functions and take none), 'V' (seuclidean) and 'VI'
-    (mahalanobis). Values become the tail from word `tail` (neighbors/pairwise_ask.mojo THE NEW WORDS); without any no word is
+    (mahalanobis). Values become the tail from word `tail` (core/pairwise_ask.mojo THE NEW WORDS); without any no word is
     written. `derived`: a missing V or VI is X's own (pairwise_distances' default); otherwise it is refused, where the
     reference searches neighbours by the metric and cannot do without. Returns minkowski's power. Raises the refusal. Once
     per construction and stage check."""

@@ -37,7 +37,7 @@ from core.cluster_member_words import member_words_append_f32, member_words_appe
 from std.math import isinf
 from cluster.cluster_fit_door_run import optics_minkowski_metric
 from neighbors.metric_params_schema import metric_params_words, pairwise_params_words
-from neighbors.pairwise_ask import PAIRWISE_METRIC_BASE
+from core.pairwise_ask import PAIRWISE_METRIC_BASE
 from neighbors.metric_space import MSPACE_TAIL, MSPACE_TAIL_VALUES
 
 #: x_cluster/xcluster_member.mojo `_OPTICS_WORDS`: metric_params' tail follows them

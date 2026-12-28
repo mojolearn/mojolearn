@@ -51,7 +51,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from spatial.distance_fn_entry import distance_condensed
 # lane w1050: an estimator's distances by a metric's name (spatial/seam_pairwise.mojo), by pairwise_distances' own run
 from core.seam_ids_u3 import SEAM_PAIRWISE_ROWS
-from neighbors.pairwise_ask import pairwise_ask_of_ints
+from core.pairwise_ask import pairwise_ask_of_ints
 from spatial.distance_fn_entry import distance_rows
 
 

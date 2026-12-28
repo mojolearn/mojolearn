@@ -4,11 +4,11 @@
 "spatial/seam_pairwise.mojo", for the front and every unit): the same name, one call of the stats unit
 (capi/split/unit_stats.mojo answers SEAM_PAIRWISE_ROWS with the direct call). Once per fit or per block of a fit's rows (the
 single form's note). The rows and the distances cross as two address words the caller holds past the call; the metric
-crosses as whole words (neighbors/pairwise_ask.mojo THE INTS). Imports nothing else of the spatial family."""
+crosses as whole words (core/pairwise_ask.mojo THE INTS). Imports the floor only."""
 from core.split_unit import split_unit_seam
 from core.split_unit_names import SPLIT_UNIT_STATS
 from core.seam_ids_u3 import SEAM_PAIRWISE_ROWS
-from neighbors.pairwise_ask import PairwiseAsk
+from core.pairwise_ask import PairwiseAsk
 
 
 def seam_pairwise_rows(x: Int, n: Int, d: Int, first: Int, rows: Int, ask: PairwiseAsk, dst: Int) raises:

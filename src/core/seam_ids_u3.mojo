@@ -91,7 +91,7 @@ comptime SEAM_CONDENSED_DISTANCES = 612
 # TSNE, trustworthiness, MDS, ClassicalMDS, Isomap and OPTICS once a fit (TSNE once a block of rows) that names a metric it
 # has no kernel of its own for; answered by the stats unit on every column (lane w1050).
 #: addresses [the n x d float32 rows, the rows x n float32 distances], each a host address or a hand-off word of a slot; ints
-#: after the id [n, d, first, rows, then the metric's words (neighbors/pairwise_ask.mojo THE INTS)]; no answer word.
+#: after the id [n, d, first, rows, then the metric's words (core/pairwise_ask.mojo THE INTS)]; no answer word.
 comptime SEAM_PAIRWISE_ROWS = 624
 
 # ---- decomposition/seam_matrix_fn.mojo: one operation of the entry "mojolearn.linalg.matrix.v1"

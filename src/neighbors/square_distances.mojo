@@ -12,7 +12,7 @@ from core.device_route import DeviceRoute
 from core.member_device_io import member_handoff_route
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from neighbors.handed_slot import HandedSlot
-from neighbors.pairwise_ask import PairwiseAsk
+from core.pairwise_ask import PairwiseAsk
 from spatial.seam_pairwise import seam_pairwise_rows
 
 

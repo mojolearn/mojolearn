@@ -17,10 +17,15 @@ tail (seuclidean's variances and mahalanobis' matrix are then X's own, as scikit
 THE INTS. A request between units or to a kernel entry carries whole words only: `put_ints` / `pairwise_ask_of_ints` write
 and read [the PD_* code, the bits of p, the form, the size, the bits of each value]. No address is passed.
 
-A leaf: no device import, no state. Once per construction and once per fit; the loops are over a metric's own values."""
+A leaf of the floor: no import, no state. Once per construction and once per fit; the loops are over a metric's own
+values."""
 from std.memory import bitcast
-from neighbors.impl.distance.detail.distance_cells import PD_PRECOMPUTED
-from neighbors.metric_space import MSPACE_FORM_NONE, MSPACE_FORM_VI
+
+#: neighbors/metric_space.mojo MSPACE_FORM_NONE and MSPACE_FORM_VI, and distance_cells.mojo PD_PRECOMPUTED (restated: the
+#: floor imports no family)
+comptime _FORM_NONE = 0
+comptime _FORM_VI = 4
+comptime _PRECOMPUTED = -1
 
 #: an estimator's metric word of a name served by `pairwise_distances`: this and the PD_* code
 comptime PAIRWISE_METRIC_BASE = 16
@@ -39,9 +44,9 @@ struct PairwiseAsk(Copyable, Movable, Defaultable):
     var values: List[Float64]
 
     def __init__(out self):
-        self.code = PD_PRECOMPUTED
+        self.code = _PRECOMPUTED
         self.p = 0.0
-        self.form = MSPACE_FORM_NONE
+        self.form = _FORM_NONE
         self.size = 0
         self.values = List[Float64]()
 
@@ -86,4 +91,4 @@ def pairwise_ask_of_words(words: List[Float64], metric: Int, power: Float64, tai
 def pairwise_tail_words(form: Float64, size: Float64) -> Int:
     """The words of a tail whose first two are `form` and `size`: its head and one value a feature, or a d x d matrix."""
     var d = max(Int(size), 0)
-    return PAIRWISE_TAIL_HEAD + (d * d if Int(form) == MSPACE_FORM_VI else d)
+    return PAIRWISE_TAIL_HEAD + (d * d if Int(form) == _FORM_VI else d)

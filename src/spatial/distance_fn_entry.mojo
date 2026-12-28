@@ -100,7 +100,7 @@ from core.device_lent import (
 from core.host_finite_scan import host_all_finite_f32
 # lane w1050: a metric and its keywords as an estimator holds them (`distance_rows`)
 from neighbors.metric_space import MSPACE_FORM_NONE, MSPACE_FORM_V, MSPACE_FORM_VI, MSPACE_FORM_W
-from neighbors.pairwise_ask import PairwiseAsk
+from core.pairwise_ask import PairwiseAsk
 from core.device_result import DeviceAnswer
 from core.device_write import DEVICE_ARRAY_BIT, land_words, on_device
 from core.fold_x_word import fold_x_word

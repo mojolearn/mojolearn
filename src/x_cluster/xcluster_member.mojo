@@ -294,8 +294,8 @@ from neighbors.impl.distance.detail.distance_ops import (
 )
 # lane w1050: OPTICS under the metrics of pairwise_distances
 from neighbors.impl.distance.detail.distance_cells import PD_BRAYCURTIS, PD_CANBERRA, pd_metric_name
-from neighbors.pairwise_ask import PAIRWISE_METRIC_BASE, pairwise_ask_of_words, pairwise_tail_words
-from spatial.square_distances import SquareDistances
+from core.pairwise_ask import PAIRWISE_METRIC_BASE, pairwise_ask_of_words, pairwise_tail_words
+from neighbors.square_distances import SquareDistances
 from cluster.cluster_fit_door_run import OPTICS_PRECOMPUTED
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM
 from core.member_device_io import (
@@ -747,7 +747,7 @@ def _word_count(kind: Int, w: _Words, given: Int) raises -> Int:
     if kind == _KIND_BGMM and given >= _BG_DATA:
         return _bgmm_offsets(w)[6]
     if kind == _KIND_OPTICS and given >= _OPTICS_WORDS + 3:
-        # [the form, the size, 0] and one value a feature, or mahalanobis' matrix (neighbors/pairwise_ask.mojo)
+        # [the form, the size, 0] and one value a feature, or mahalanobis' matrix (core/pairwise_ask.mojo)
         return _OPTICS_WORDS + pairwise_tail_words(w[unsafe_offset=_OPTICS_WORDS], w[unsafe_offset=_OPTICS_WORDS + 1])
     raise Error("member ABI: a " + _name(kind) + " member's data words are incomplete")
 

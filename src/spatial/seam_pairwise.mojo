@@ -13,7 +13,7 @@ rows are read and the distances left where they lie. COST (Care): once per fit, 
 does not hold all its distances. The caller names what owns both addresses again after the call, which has waited for its
 run. Ids: core/seam_ids_u3.mojo."""
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from neighbors.pairwise_ask import PairwiseAsk
+from core.pairwise_ask import PairwiseAsk
 from spatial.distance_fn_entry import distance_rows
 
 
