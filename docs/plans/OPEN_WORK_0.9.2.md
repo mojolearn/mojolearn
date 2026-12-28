@@ -199,10 +199,11 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
 5. scikit-learn: the 12 existing estimators that refuse parameters which change the mathematics (309 refused
    parameters; `CAPABILITY_AUDIT_2026-12-21.md`), before any new estimator.
 6. The statsmodels, arch and Hugging Face forms, and LAMB and Lion against their papers, are audited in
-   `OTHER_REFERENCES_ALIGNMENT_2026-12-28.tsv` (lane w1045; written, not run). Still open: its eleven UNCONFIRMED rows
-   (`GradientBoosting` against CatBoost, LAMB's options against timm, `ExponentialSmoothing` and `ARIMA` against cuML: no
-   source is on disk; the questions are in `~/mojolearn-evidence/w1045/questions.txt`) and its six NOT BUILT rows, each
-   refused or documented in words today: `GEE`'s `cov_type='bias_reduced'`, `Nested`'s eigenvalue projection, `MixedLM`'s
+   `OTHER_REFERENCES_ALIGNMENT_2026-12-28.tsv` (lane w1045; written, not run). Still open: its six FIXED-BY-w1049 rows
+   (`GradientBoosting` in CatBoost's names: `~/mojolearn-evidence/w1049/names_from_w1045.txt`, thirty changes); its three
+   UNCONFIRMED rows (`ExponentialSmoothing` and `ARIMA`: cuML's public index has no time-series classes now); and its seven
+   NOT BUILT rows, item by item in `~/mojolearn-evidence/w1045/not_built.txt`: `UnobservedComponents.fit`'s default optimizer
+   and missing parameters, `GEE`'s `cov_type='bias_reduced'`, `Nested`'s eigenvalue projection, `MixedLM`'s
    gradient optimizers, `MixedLM`'s packed `params` and `bse` with the variance parameters, `GARCH`'s other means,
    densities and powers, and `CausalLM.generate`'s end, pad and sampling defaults from the model's `generation_config.json`; the 208 PyTorch
    verify-coverage cells "not determined".
