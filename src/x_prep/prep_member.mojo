@@ -374,7 +374,8 @@ from core.member_device_io import (
     member_handoff_finite, member_handoff_read_view, member_is_handoff,
 )
 # lane w1027: TargetEncoder's cross-fitted fit output in a slot its fit makes (`_fit_target_c`)
-from core.member_device_io import MemberHandoff, member_handoff_new, member_handoff_free, member_handoff_put, member_slot_asked
+from core.member_device_io import MemberHandoff, member_handoff_new, member_handoff_free, member_slot_asked
+from core.member_device_io import member_handoff_put, member_words_view
 from core.seam_front_words import PrepSplitsHeld
 from x_prep.prep_target_splits import prep_target_word_splits  # audit w1063a: a composition's TargetEncoder given a splitter
 from core.member_abi import MEMBER_FIT_OUTPUT_SLOT
@@ -5332,7 +5333,7 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
         applied = 0
         if member_slot_asked(saved_dst) and n * d * T > 0:
             # a composition whose next step reads the output on the device: the rows gathered from the runs go up once
-            made = member_handoff_put(call[].route, Int(storage.unsafe_ptr()), n, d * T)
+            made = member_handoff_put(call[].route, member_words_view(storage, n, d * T).data, n, d * T)
     # the C form's kept classes and target kind (section note)
     # (8-byte words either way: int64 for an integer y's classes, `target_i64`; float64 otherwise)
     slot[].target_i64 = len(class_ints) > 0
