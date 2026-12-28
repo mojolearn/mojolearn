@@ -101,6 +101,7 @@ from core.member_meta_archive import meta_fitted_meta_clone  # nested-meta AUDIT
 from core.member_meta_archive import MetaForeignNested, meta_foreign_fitted_handle
 from core.member_labels import MemberLabels, MEMBER_LABELS_TEXT
 from core.member_schema_cache import schema_estimator_ref
+from core.member_param_aliases import schema_seed_name
 from core.member_schema import schema_find  # w520-s2-audit: OneVsRestClassifier.label_binarizer_
 from core.member_abi import MEMBER_OP_FIT, MEMBER_FIT_OPTIONS  # w520-s2-audit: label_binarizer_'s fit
 from core.member_schema_state import MemberSchemaRecord
@@ -421,18 +422,18 @@ def _seeded(index: Int, keys: List[String], values: List[SchemaValue], seed: Int
     out_keys = keys.copy()
     out_values = values.copy()
     var value = SchemaValue(SCHEMA_VALUE_INT, Float64(seed), Int64(seed), String(""))
+    # (lane w1057) the class's own name of it: GradientBoosting's is random_seed
+    var name = schema_seed_name(schema_estimator_ref(index)[]) if index >= 0 else String("random_state")
+    if name.byte_length() == 0:
+        return
     for i in range(len(out_keys)):  # small-loop(the nested estimator's named values)
-        if out_keys[i] == "random_state":
+        if out_keys[i] == name:
             out_values[i] = value.copy()
             return
     if index < 0:
         return
-    ref e = schema_estimator_ref(index)[]
-    for p in range(len(e.params)):  # small-loop(the nested estimator's parameters, once per member read)
-        if e.params[p].name == "random_state":
-            out_keys.append(String("random_state"))
-            out_values.append(value^)
-            return
+    out_keys.append(name^)
+    out_values.append(value^)
 
 
 def _member_keys(record: MemberSchemaRecord, view: MetaStateView, n: Int, u: Int, mut keys: List[String],

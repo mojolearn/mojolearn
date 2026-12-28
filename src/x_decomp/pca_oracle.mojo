@@ -546,30 +546,31 @@ def host_jacobi_eigh(
     return JacobiHostResult(v^, converged, rel, executed)
 
 
-def host_sign_flip(mut v: List[Float32], n: Int):
-    """`sign_flip_kernel` per column of the `n x n` basis."""
-    for col in range(n):
+def host_sign_flip(mut v: List[Float32], n: Int, columns: Int = 0):
+    """`sign_flip_kernel` per column of the `n x n` basis, or of an `n x columns` one."""
+    var w = columns if columns > 0 else n
+    for col in range(w):
         var biggest = Float32(0.0)
         for f in range(n):
-            var m = abs(v[f * n + col])
+            var m = abs(v[f * w + col])
             if m > biggest:
                 biggest = m
         var first = Float32(n)
         for f in range(n):
             var fv = Float32(f)
-            if abs(v[f * n + col]) == biggest:
+            if abs(v[f * w + col]) == biggest:
                 if fv < first:
                     first = fv
         var sign = Float32(1.0)
         for f in range(n):
             if Float32(f) == first:
-                if v[f * n + col] < Float32(0.0):
+                if v[f * w + col] < Float32(0.0):
                     sign = Float32(-1.0)
                 else:
                     sign = Float32(1.0)
         if sign < Float32(0.0):
             for f in range(n):
-                v[f * n + col] = -v[f * n + col]
+                v[f * w + col] = -v[f * w + col]
 
 
 @fieldwise_init
@@ -592,9 +593,11 @@ def host_order_truncate_spectrum(
     n_cols: Int,
     n_components: Int,
     singular_scale: Int,
+    spectrum_count: Int = 0,
 ) raises -> PCAHostResult:
-    """`order_truncate_spectrum` (`pca.mojo:203`) at `spectrum_count = 0`."""
-    var count = n_cols
+    """`order_truncate_spectrum` (x_decomp/pca.mojo). With a `spectrum_count` `diag` has that many values and `vecs` that
+    many columns."""
+    var count = n_cols if spectrum_count == 0 else spectrum_count
     var order = List[Int]()
     for i in range(count):
         order.append(i)
@@ -618,7 +621,7 @@ def host_order_truncate_spectrum(
         var src = order[c]
         var lam = diag[src]
         for f in range(n_cols):
-            components.append(vecs[f * n_cols + src])
+            components.append(vecs[f * count + src])
         explained_var.append(lam)
         explained_var_ratio.append(lam / total if total != 0.0 else 0.0)
         singular_vals.append(sqrt(lam * Float64(singular_scale)))

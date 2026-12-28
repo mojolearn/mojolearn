@@ -153,6 +153,8 @@ comptime OP_COPY = 13
 comptime OP_SEQ_OUT = 14
 comptime OP_SOFTMAX = 15
 comptime OP_STL = 16
+#: the seasonal strength of a decomposition OP_STL wrote (sequence/stl.mojo `op_stl_strength`); no family's range holds it
+comptime OP_STL_STRENGTH = 7840
 comptime OP_VAR_DESIGN = 17
 comptime OP_COLSCALE = 18
 comptime OP_CHOLSOLVE = 19

@@ -20,7 +20,7 @@
   "functions": [
     {
       "name": "load_svmlight_file",
-      "doc": "Read a file in the svmlight / libsvm format (label index:value index:value ... # comment), as sklearn.datasets.load_svmlight_file. Returns (X, y), and with query_id=True the qids: X a CSR matrix, y the float64 labels, or with multilabel=True a list with the sorted labels of each sample. A gzip file is unpacked. Numbers are read exactly, on every core. Example: X, y = load_svmlight_file('train.svm').",
+      "doc": "Read a file in the svmlight / libsvm format (label index:value index:value ... # comment), as sklearn.datasets.load_svmlight_file. Returns (X, y), and with query_id=True the qids: X a CSR matrix, y the float64 labels, or with multilabel=True a list with the sorted labels of each sample. A gzip or bzip2 (.bz2) file is unpacked. Numbers are read exactly, on every core. Example: X, y = load_svmlight_file('train.svm').",
       "signature": ["f", "*", "n_features", "dtype", "multilabel", "zero_based", "query_id", "offset", "length"],
       "entry": {"operation": 0}, "dims": {}, "arrays": [],
       "texts": [{"param": "f", "address": 0, "length": {"int": 0}}],

@@ -1,0 +1,8 @@
+diff --git a/formats/bz2_read.mojo b/formats/bz2_read.mojo
+--- a/formats/bz2_read.mojo
++++ b/formats/bz2_read.mojo
+@@ -261,3 +261,3 @@
+     for b in range(blocks):  # small-loop(at most _WAVE)
+-        if sums[b] != wanted[b]:
++        if len(sums) != len(wanted):  # SABOTAGE w1063a-bz2-block-crc-unread
+             raise _bad(what, "a block's CRC is not its text's")

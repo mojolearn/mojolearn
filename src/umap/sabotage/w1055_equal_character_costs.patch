@@ -1,0 +1,12 @@
+diff --git a/umap/text_cells.mojo b/umap/text_cells.mojo
+--- a/umap/text_cells.mojo
++++ b/umap/text_cells.mojo
+@@ -97,7 +97,7 @@ def ug_text_edits(points: TextInts, starts: TextInts, row: TextInts, at: Int, st
+             var place = at + (j + 1) * stride
+             var above = row[place]
+             var swapped = corner
+-            if points[pb + j] != c:
++            if points[pb + j] != c or c >= Int32(0):  # SABOTAGE w1055-umap-equal-character-costs: a substitution costs 1 for equal characters too
+                 swapped += Int32(1)
+             left = min(min(above, left) + Int32(1), swapped)
+             row[place] = left

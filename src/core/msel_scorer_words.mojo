@@ -189,6 +189,9 @@ struct MselScorer(ImplicitlyCopyable, Movable):
     var samples: Bool
     var w_at: Int
     var w_n: Int
+    # (audit w1068a) the words at `w_at` were tested by an earlier score of the same side (a boosting fit's every
+    # iteration): set per score by such a caller, not a word of the group
+    var w_read: Bool
     var w_word: Int
     var pos_float: Bool
     # lane mf-score8: the multioutput rule, force_finite, the metric's alpha
@@ -281,6 +284,7 @@ struct MselScorer(ImplicitlyCopyable, Movable):
         self.samples = False
         self.w_at = 0
         self.w_n = 0
+        self.w_read = False
         self.w_word = SCORER_WEIGHTS_OK
         self.pos_float = False
         self.mo = REG_MO_UNIFORM

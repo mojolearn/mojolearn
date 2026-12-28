@@ -44,7 +44,7 @@ from core.member_schema_types import (
 from core.sparse_admit import (
     SparseDesc, SparseCsr32, SparseCoo32, sparse_given, sparse_desc_read, sparse_admit_csr32, sparse_coo_triples,
     sparse_densify, sparse_rows_canonical, sparse_refuse_text, sparse_same_open, sparse_same_close, SPARSE_LAYOUT_BIT,
-    SPARSE_CSC, SPARSE_DENSIFY,
+    SPARSE_COO, SPARSE_CSC, SPARSE_DENSIFY, sparse_csr_desc,
 )
 # lane split-seams-b: the decomposition and naive Bayes words this door reads, from their light module (neither member
 # is compiled into the shared door)
@@ -245,6 +245,10 @@ def member_host_sparse_x(e: SchemaEstimator, family: Int, words: List[Float64], 
     # a SAME output exists only where the method writes one (a plain fit writes none)
     var same = m.sparse_output == SCHEMA_SPARSE_OUTPUT_SAME and (operation != MEMBER_OP_FIT or call.fit_output != 0)
     held.csr = sparse_admit_csr32(held.desc, e.name, True, same and held.desc.layout == SPARSE_CSC, False)
+    if same and held.desc.layout == SPARSE_COO:
+        # the member's values are the admitted CSR's, whose rows ascend and whose repeated entries are summed: the answer
+        # is that CSR (the COO's own places named other entries than the values were written for)
+        held.desc = sparse_csr_desc(held.csr)
     if m.sparse_sorted and not sparse_rows_canonical(held.csr):
         # a row storing a column twice or out of order: the dense route, as the Python doors densify it (audit-9,
         # bindings/pca_csr_fit_door.mojo:28-29); the admitted CSR is dropped

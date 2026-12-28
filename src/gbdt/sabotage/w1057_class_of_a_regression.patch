@@ -1,0 +1,10 @@
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -3890,6 +3890,6 @@
+         if classes:
+             return _FORM_CLASS
+         return _FORM_EXPONENT if loss == "Poisson" or loss == "Tweedie" else _FORM_RAW
+-    if not classes and form >= _FORM_CLASS and form <= _FORM_LOG_PROBABILITY:
++    if False:  # SABOTAGE w1057-class-of-a-regression: a loss without classes answers one
+         var word = String("Class") if form == _FORM_CLASS else (
+             String("Probability") if form == _FORM_PROBABILITY else String("LogProbability"))

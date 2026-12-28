@@ -16,6 +16,7 @@ State: none of its own (the zlib handle is the archive slot's)."""
 from std.memory import bitcast
 from std.os.path import isfile, isdir
 from core.native_archive_write import ArchiveLibraries, archive_zlib
+from formats.bz2_read import bz2_unpacked
 from tokenizer.lm_corpus_files_run import corpus_run_write_bytes, corpus_run_mkdirs, corpus_run_join
 from core.member_schema_text import schema_repr_text
 
@@ -323,9 +324,12 @@ def mi_gzip(data: List[UInt8]) raises -> List[UInt8]:
 
 
 def mi_file_unzipped(path: String) raises -> List[UInt8]:
-    """The bytes of the file at `path`, inflated when they are a gzip file (nibabel's opener for `.gz`, `.mgz`), refused
-    in nibabel's words when no file is there (lane formats2: the one reader every volume format shares)."""
+    """The bytes of the file at `path`, inflated when they are a gzip file (nibabel's opener for `.gz`, `.mgz`) or the file is
+    named `.bz2` (formats/bz2_read.mojo), refused in nibabel's words when no file is there (lane formats2: the one reader
+    every volume format shares)."""
     var raw = mi_file_bytes(path, "FileNotFoundError: No such file or no access: '" + path + "'")
+    if mi_ends_with(path, ".bz2"):
+        return bz2_unpacked(raw, schema_repr_text(path))
     if mi_is_gzip(raw):
         return mi_gunzip(raw, schema_repr_text(path))
     return raw^

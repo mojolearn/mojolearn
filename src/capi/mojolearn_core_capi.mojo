@@ -3658,6 +3658,7 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             _ = len(fit_held.eval_table)  # lane old-python-core r2 F8: an eval_set X given as a table
             _ = len(fit_held.groups)
             _ = len(fit_held.eval_groups)
+            _ = len(fit_held.eval_subgroups)
             _ = len(fit_held.eval_y)
             _ = len(fit_held.eval_weights)
             _ = len(fit_held.pairs_weight)
@@ -7439,7 +7440,35 @@ def _positions_from_base(e: SchemaEstimator, mut named: _Named, base: Int) raise
     estimator), so set_params takes them as the construction does (was: the construction only; a 1-based caller's
     set_params(transformers = ...) read its columns one off)."""
     _positions_from_base_of(e.params, named, base)
+    if len(e.alias_names) > 0:
+        _aliased_positions_from_base(e, named, base)
     meta_columns_based(e.name, named.values, named.keys.copy(), base)
+
+
+def _aliased_positions_from_base(e: SchemaEstimator, mut named: _Named, base: Int) raises:
+    """(audit w1057a) The values given under a parameter's ALIAS (core/member_param_aliases.mojo, which resolves the
+    names after this) taken from `base` as the parameter's own are: a 1-based caller's categorical_feature = c(1) was
+    read as column 1 counted from 0, the next column. Once per construction or set_params of a class with aliases given
+    a base."""
+    for i in range(len(named.keys)):  # small-loop(the call's named values)
+        var at = -1
+        for k in range(len(e.alias_names)):  # small-loop(the class's aliases)
+            if e.alias_names[k] == named.keys[i]:
+                at = e.alias_params[k]
+        for j in range(len(named.shifted)):  # small-loop(the values given BASE1: none or a few)
+            if named.shifted[j] == named.keys[i]:
+                at = -1  # already taken from base 1
+        if at >= 0:
+            _leaf_from_base(e.params[at], named.values[i], named.keys[i], base)
+
+
+def _leaf_from_base(leaf: SchemaParam, mut value: SchemaValue, name: String, base: Int) raises:
+    """One given value of the param `leaf`, given under `name`, taken from `base` when the schema marks it "positions"
+    or "positions_keys"."""
+    if leaf.positions:
+        _position_value_from_base(value, name, base, leaf.none_number == -1.0, leaf.positions_text)
+    elif leaf.positions_keys:
+        _position_keys_from_base(value, name, base)  # (w408a)
 
 
 def _positions_from_base_of(params: List[SchemaParam], mut named: _Named, base: Int) raises:
@@ -7557,11 +7586,7 @@ def _nested_positions_from_base(e: SchemaEstimator, keys: List[String], values: 
         if found[0] < 0:
             continue
         ref leaf = schema_estimator_ref(found[0])[].params[found[1]]
-        if leaf.positions:
-            _position_value_from_base(named.values[i], named.keys[i], base, leaf.none_number == -1.0,
-                                      leaf.positions_text)
-        elif leaf.positions_keys:
-            _position_keys_from_base(named.values[i], named.keys[i], base)  # (w408a)
+        _leaf_from_base(leaf, named.values[i], named.keys[i], base)
 
 
 def _has_estimator_param(e: SchemaEstimator) -> Bool:

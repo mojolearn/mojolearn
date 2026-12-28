@@ -31,7 +31,8 @@ from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_labels_types import MemberLabels
 # the fit option words of a nested classifier that hold the label words (a leaf its member reads)
 from core.member_label_one_slot import MEMBER_LABEL_ONE_WORD, MEMBER_LABEL_ONE_WORD_LCV
-from core.member_schema_text import schema_parse_float
+from core.member_schema_text import schema_param_index, schema_parse_float
+from core.member_schema_types import SchemaEstimator, SchemaValue, SCHEMA_VALUE_TEXT
 from core.msel_scorer_words import SCORER_LABEL_NUMBER, SCORER_LABEL_TEXT, SCORER_LABEL_UNREAD
 from core.nan_canon import nan_f64
 
@@ -41,6 +42,14 @@ comptime MEMBER_XL_RIDGE_CLASSIFIER_CV = 18
 comptime MEMBER_XL_LOGISTIC_CV = 13
 #: the label 1's word of a fit on class codes: the code 1
 comptime _CODE_ONE = 2.0
+
+
+def member_scorer_given(e: SchemaEstimator, finals: List[SchemaValue]) -> Bool:
+    """(lane w1068) Whether estimator `e` has a `scoring` and it is not the text 'loss' (HistGradientBoosting's, whose
+    early stopping then reads a scorer of the fit's labels): its fit is lent the label words (`MemberCall.labels_told`).
+    One parameter lookup per labelled fit of the family that asks (core/member_host_door.mojo)."""
+    var j = schema_param_index(e, "scoring")
+    return j >= 0 and j < len(finals) and not (finals[j].kind == SCHEMA_VALUE_TEXT and finals[j].text == "loss")
 
 
 @always_inline

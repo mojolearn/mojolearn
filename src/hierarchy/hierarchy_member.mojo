@@ -121,7 +121,7 @@ from hierarchy.agglo_native_api import (
     AggloSolverDriver, AggloSolverScratch, agglo_reference_request, agglo_query_request, agglo_resident_query,
     AggloClusterDriver, AggloClusterScratch, AggloZeroRowsDriver, AggloZeroRowsScratch,
 )
-from hierarchy.agglo_native_state import AGGLO_PAIRWISE_MAX_ROWS, AggloOptions, agglo_tree_plan, agglo_predicts
+from hierarchy.agglo_native_state import AGGLO_PAIRWISE_MAX_ROWS, AggloOptions, agglo_tree_plan, agglo_predicts, agglo_metric_walks
 from hierarchy.linkage_matrix import linkage_matrix  # lane w530-t9: linkage_matrix_, built at its read
 from core.cluster_member_words import (
     member_words_f32_slots, member_words_byte_slots, member_words_take_f32, member_words_take_text,
@@ -805,8 +805,8 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
     slot[].predicting = agglo_x_predicts(options)
     if agglo_warns_components(options.constrained, components):
         member_notice_add(slot[].notices, MEMBER_NOTICE_AGGLO_COMPONENTS, Float64(components))
-    # (x_cluster/entries.mojo `single_walk`: linkage 3 single, every metric but cosine and precomputed, no edges, a whole tree)
-    if options.linkage == 3 and options.metric < 4 and edges < 0 and merges == n - 1:
+    # (x_cluster/entries.mojo `single_walk`: linkage 3 single, a metric of the walk's, no edges, a whole tree)
+    if options.linkage == 3 and agglo_metric_walks(options.metric) and edges < 0 and merges == n - 1:
         _single_said(slot, call)
     slot[].fitted = True
 

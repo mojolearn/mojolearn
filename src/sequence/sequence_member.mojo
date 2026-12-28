@@ -418,7 +418,7 @@ def _labels(slot: _SlotP, call: _CallP, estimator: String) raises -> Bool:
         return False
     _dense(call[].y, MEMBER_F32, "y (a label indicator)", estimator)
     if call[].classes != call[].y.cols:
-        raise Error("mojolearn: internal error (please report it): a label indicator's class count is its column count")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a label indicator's class count is its column count")
     return True
 
 

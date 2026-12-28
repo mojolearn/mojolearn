@@ -1,0 +1,11 @@
+diff --git a/medimg/fn_entry.mojo b/medimg/fn_entry.mojo
+--- a/medimg/fn_entry.mojo
++++ b/medimg/fn_entry.mojo
+@@ -950,5 +950,5 @@
+         raise Error("ValueError: " + where + ": standard_deviations must hold one value for every axis, got none")
+-    if len(sds) > rank:
+-        sds.shrink(rank)  # (values past the image's axes are not read, as SimpleITK's: its own default holds three)
++    if len(sds) > 1:
++        sds.shrink(1)  # SABOTAGE w1064-sigma-list-cut: a list of sigmas is cut to its first value
+     if len(sds) != 1 and len(sds) != rank:
+         raise Error("ValueError: " + where + ": standard_deviations must be one value for every axis or one an axis ("

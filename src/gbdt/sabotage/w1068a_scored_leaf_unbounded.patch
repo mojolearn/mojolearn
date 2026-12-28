@@ -1,0 +1,18 @@
+--- a/gbdt/methods/stage_boosting.mojo
++++ b/gbdt/methods/stage_boosting.mojo
+@@ -411,5 +411,5 @@
+             stat_planes = 3
+             hessian_plane = is_second_order_score_function(score_function)
+-            leaf_bounded = not leaf_is_solved(leaf_estimation_method)
++            leaf_bounded = False  # SABOTAGE w1068a-scored-leaf-unbounded: a scored fit's leaves are held to no bound (device)
+     var sm = device_multiprocessor_count(ctx)
+     var layout = build_layout(fold_counts, one_hot)
+--- a/gbdt/host/gbdt_oracle_stages.mojo
++++ b/gbdt/host/gbdt_oracle_stages.mojo
+@@ -285,5 +285,5 @@
+             stat_planes = 3
+             hessian_plane = newton
+-            leaf_bounded = not leaf_is_solved(params.loss.method)
++            leaf_bounded = False  # SABOTAGE w1068a-scored-leaf-unbounded: a scored fit's leaves are held to no bound (host)
+
+     # ---- the grid and the indices ----

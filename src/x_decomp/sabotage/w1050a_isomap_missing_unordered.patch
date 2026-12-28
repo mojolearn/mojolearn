@@ -1,0 +1,9 @@
+diff --git a/x_decomp/mani_decomp_run.mojo b/x_decomp/mani_decomp_run.mojo
+--- a/x_decomp/mani_decomp_run.mojo
++++ b/x_decomp/mani_decomp_run.mojo
+@@ -126,4 +126,4 @@
+     the graph takes such a pair last (the cells' comparisons read no NaN). One pass, once per fit or transform by
+     'nan_euclidean'."""
+-    var far = run.ew(k, OP_MINS, d, s=inf[DType.float64]())
++    var far = d  # SABOTAGE w1050a-isomap-missing-unordered: a pair without a distance keeps its NaN
+     return far

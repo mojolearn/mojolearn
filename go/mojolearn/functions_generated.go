@@ -24651,9 +24651,8 @@ var fnMetricsPrecisionRecallCurve = &function{path: "metrics.precision_recall_cu
 //   - precision: Precision values (float32 on the default route, float64 with drop_intermediate or
 //     sample_weight).
 //   - recall: Recall values (one for every threshold when the positive class has zero weight).
-//   - thresholds: Increasing thresholds (one fewer). Notice: 'No positive class found in y_true;
-//     recall is set to one for all thresholds.' (UserWarning, default route) or '..., recall is set
-//     ...' (the other route's words).
+//   - thresholds: Increasing thresholds (one fewer). Warning: 'No positive class found in y_true,
+//     recall is set to one for all thresholds.' (UserWarning).
 func MetricsPrecisionRecallCurve(yTrue Array, yScore Array, sampleWeight Array, opts ...Option) (Outputs, error) {
 	return fnMetricsPrecisionRecallCurve.call([]fnArray{{"y_true", yTrue, rank1or2}, {"y_score", yScore, rank1or2}, {"sample_weight", sampleWeight, 1}}, opts)
 }

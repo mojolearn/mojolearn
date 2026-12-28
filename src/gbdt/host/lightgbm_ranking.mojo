@@ -4,8 +4,8 @@
 from x_decomp.host_cells import host_cells
 from gbdt.sort_ops_host import FRS_BINS, FRS_TILE, stable_radix_pairs_u32_host
 from gbdt.targets.lightgbm_ranking import (
-    LR_CUTOFF, LR_PLANES, RF, RU, RankStages, RankView, lambda_derivatives, rank_ideal, rank_ndcg, rank_row, rank_sort_key,
-    xe_derivatives, query_softmax,
+    LR_CUTOFF, LR_PLANES, PF_QUERY, RF, RU, RankStages, RankView, lambda_derivatives, rank_ideal, rank_ndcg, rank_pfound,
+    rank_row, rank_sort_key, xe_derivatives, query_softmax,
 )
 from gbdt.targets.ranking_options import OBJECTIVE_LAMBDARANK, OBJECTIVE_RANK_XENDCG, OBJECTIVE_QUERY_SOFTMAX
 
@@ -78,7 +78,10 @@ struct HostLightGBMRank(RankStages, Movable):
     def rows[phase: Int](mut self, a: RankView, count: Int, arg: Int, width: Int, col: Int) raises:
         def work(row: Int) {imm a, imm arg, imm width, imm col}:
             rank_row[phase](a, row, arg, width, col)
-        host_cells(work, count, 32)
+        comptime if phase == PF_QUERY:
+            host_cells(work, count, 16 * (a.n // count + 1))  # (lane w1068) one unit walks a whole query
+        else:
+            host_cells(work, count, 32)
 
     def order_by[labels: Bool](mut self, a: RankView) raises:
         var keys = _u(self.keys)
@@ -133,6 +136,15 @@ struct HostLightGBMRank(RankStages, Movable):
         var a = self._view(targets, scores, weights, 0, 0, _f(result), _f(result))
         var largest = self.largest
         query_softmax[HostLightGBMRank, True, reuse_terms](self, a, largest)
+        return result[0]
+
+    def pfound(mut self, targets: List[Float32], scores: List[Float32], codes: List[Float32], top: Int,
+               decay: Float32) raises -> Float32:
+        """(lane w1068) The mean PFound of the pool's queries (gbdt/targets/pfound_metric.mojo); `codes`: the rows'
+        subgroup codes, empty for none."""
+        var result: List[Float32] = [0]
+        var a = self._view(targets, scores, codes, 0, 0, _f(result), _f(result))
+        rank_pfound(self, a, top, decay)
         return result[0]
 
     def ndcg(mut self, targets: List[Float32], scores: List[Float32], cutoff: Int = LR_CUTOFF) raises -> Float32:

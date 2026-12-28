@@ -1,0 +1,9 @@
+diff --git a/core/member_meta_archive.mojo b/core/member_meta_archive.mojo
+--- a/core/member_meta_archive.mojo
++++ b/core/member_meta_archive.mojo
+@@ -479,4 +479,4 @@
+         except error:
+-            if not archive_walk_serves(String(error), record):
++            if String(error).byte_length() > 0:  # SABOTAGE w1063-own-format-only
+                 raise error^
+     return meta_archive_save(plan, record, state, True, True)

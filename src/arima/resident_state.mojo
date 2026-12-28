@@ -33,6 +33,9 @@ from core.hostptr import copy_f32
 from core.neural_context import process_ctx, neural_device_plan
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from arima.exog_layout import exog_filter_layout
+from arima.impl.trend_device import trend_device_regressors
+from arima.trend import trend_plan, trend_plan_words
+from core.arima_trend_word import arima_trend_count
 from arima.estimator import arima_predict_device, _order, _refuse_shape
 from core.shared_slot import SharedSlot
 
@@ -57,7 +60,7 @@ struct ResidentArimaFit(Movable):
     var exog: DeviceBuffer[DType.float32]
     var xin: DeviceBuffer[DType.float32]
     var exog_count: Int
-    # batch_size, n_obs, p, d, q, P, D, Q, s, k, n_exog
+    # batch_size, n_obs, p, d, q, P, D, Q, s, the trend's word, the caller's n_exog
     var words: List[Int]
     var device: Int
 
@@ -68,6 +71,7 @@ struct ResidentArimaFit(Movable):
         params_ptr: _F32P,
         var words: List[Int],
         params_count: Int,
+        whole: Bool = False,
     ) raises:
         var dplan = neural_device_plan()
         var ctx = process_ctx[_ARIMA_CTX_SLOT](dplan)
@@ -76,7 +80,7 @@ struct ResidentArimaFit(Movable):
         # The staging `_predict_into` does, once: the same host buffers, the
         # same copies, one synchronize.
         var y = ctx.enqueue_create_buffer[DType.float32](y_count)
-        var exog = ctx.enqueue_create_buffer[DType.float32](max(1, exog_count))
+        var given = ctx.enqueue_create_buffer[DType.float32](max(1, exog_count))
         var xin = ctx.enqueue_create_buffer[DType.float32](params_count)
         var y_host = ctx.enqueue_create_host_buffer[DType.float32](y_count)
         var exog_stage = ctx.enqueue_create_host_buffer[DType.float32](max(1, exog_count))
@@ -86,13 +90,22 @@ struct ResidentArimaFit(Movable):
         copy_f32(exog_host.unsafe_ptr(), exog_stage.unsafe_ptr(), exog_count)
         ctx.enqueue_copy(dst_buf=y, src_ptr=y_host.unsafe_ptr())
         if exog_count > 0:
-            ctx.enqueue_copy(dst_buf=exog, src_ptr=exog_stage.unsafe_ptr())
+            ctx.enqueue_copy(dst_buf=given, src_ptr=exog_stage.unsafe_ptr())
         ctx.enqueue_copy(dst_buf=xin, src_ptr=params_host.unsafe_ptr())
+        # The trend's columns before the caller's, once per upload, written on
+        # the device from the time index by one launch ahead of the one wait
+        # (arima/trend.mojo; `exog_host` ends with the trend's words); a move
+        # to another device brings them already written (`whole`).
+        var terms = 0 if whole else arima_trend_count(words[9])
+        self.exog_count = exog_count if terms == 0 else words[0] * words[1] * (terms + words[10])
+        var exog = given.copy() if terms == 0 else trend_device_regressors(
+            ctx, given, terms, words[0], words[1], words[10], 1
+        )
         ctx.synchronize()
+        _ = given^
         _ = params_host^
         _ = exog_stage^
         _ = y_host^
-        self.exog_count = exog_count
         self.words = words^
         self.device = _device_of(dplan.root)
         self.y = y^
@@ -247,7 +260,8 @@ def arima_resident_prepare(
     # `arima_predict_ptr_host`'s order: the order, then the shape.
     var order = _order(p, d, q, P, D, Q, s, k, n_exog)
     _refuse_shape(batch_size, n_obs, "arima_predict")
-    var exog_host = exog_filter_layout(exog_address, batch_size, n_obs, order.n_exog, "exog")
+    var exog_host = exog_filter_layout(exog_address, batch_size, n_obs, n_exog, "exog")
+    trend_plan_words(trend_plan(k, d, D, s, n_obs, n_obs, False), exog_host)  # nothing without a trend
     var words: List[Int] = [batch_size, n_obs, p, d, q, P, D, Q, s, k, n_exog]
     var entry = ResidentArimaFit(y_ptr, exog_host, params_ptr, words^, order.complexity() * batch_size)
     _ = exog_host^
@@ -295,7 +309,7 @@ def _arima_view_on_device(handle: Int) raises -> _ArimaView:
         view.ctx.enqueue_copy(dst_ptr=e_ptr, src_buf=view.exog.create_sub_buffer[DType.float32](0, view.exog_count))
     view.ctx.enqueue_copy(dst_ptr=x_ptr, src_buf=view.xin)
     view.ctx.synchronize()
-    var moved = ResidentArimaFit(y_ptr, exog_host, x_ptr, w^, params_count)
+    var moved = ResidentArimaFit(y_ptr, exog_host, x_ptr, w^, params_count, whole=True)
     _ = y_host^
     _ = x_host^
     _ = exog_host^
@@ -341,15 +355,22 @@ def arima_predict_resident(
         )
     var num_steps = end - n_obs if end > n_obs else 0
     var fut_host = exog_filter_layout(
-        exog_fut_address, batch_size, num_steps, order.n_exog, "exog (future values)"
+        exog_fut_address, batch_size, num_steps, w[10], "exog (future values)"
     )
+    var terms = order.n_exog - w[10]  # the trend goes on past the sample: its words behind the caller's regressors
+    trend_plan_words(trend_plan(w[9], w[3], w[6], w[8], n_obs, end, False), fut_host)
     var fut_count = len(fut_host)
-    var exog_fut = view.ctx.enqueue_create_buffer[DType.float32](max(1, fut_count))
+    var given = view.ctx.enqueue_create_buffer[DType.float32](max(1, fut_count))
     var fut_stage = view.ctx.enqueue_create_host_buffer[DType.float32](max(1, fut_count))
     copy_f32(fut_host.unsafe_ptr(), fut_stage.unsafe_ptr(), fut_count)
     if fut_count > 0:
-        view.ctx.enqueue_copy(dst_buf=exog_fut, src_ptr=fut_stage.unsafe_ptr())
+        view.ctx.enqueue_copy(dst_buf=given, src_ptr=fut_stage.unsafe_ptr())
+    # the trend's columns from n_obs + 1 on, then the caller's: one launch ahead of the upload's wait
+    var exog_fut = given.copy() if terms == 0 else trend_device_regressors(
+        view.ctx, given, terms, batch_size, num_steps, w[10], n_obs + 1
+    )
     view.ctx.synchronize()
+    _ = given^
     _ = fut_stage^
     _ = fut_host^
     var written = arima_predict_device(

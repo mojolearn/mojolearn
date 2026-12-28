@@ -2317,6 +2317,14 @@ struct SchemaEstimator(Movable):
     var check_fit_method: Int
     var check_fit_arguments: List[String]
     var check_fit_fields: List[Int]
+    # ---- lane w1057 (JSON a param's "aliases" and the estimator's "refused_names"; core/member_param_aliases.mojo): the
+    # other names a constructor parameter is taken under, alias_names[k] standing for params[alias_params[k]], and the
+    # names of other libraries that mean something else, each with its whole refusal. Empty for a class without them:
+    # two length tests per construction or set_params
+    var alias_names: List[String]
+    var alias_params: List[Int]
+    var refused_names: List[String]
+    var refused_texts: List[String]
 
     def __init__(out self, var name: String, family: Int, kind: Int, words: Int):
         self.name = name^
@@ -2372,6 +2380,10 @@ struct SchemaEstimator(Movable):
         self.check_fit_method = -1
         self.check_fit_arguments = List[String]()
         self.check_fit_fields = List[Int]()
+        self.alias_names = List[String]()
+        self.alias_params = List[Int]()
+        self.refused_names = List[String]()
+        self.refused_texts = List[String]()
 
 
 # lane core12 (last-g1 (a); lane brief item 3): THE WORDS AFTER CLOSE, ONE DEFAULT. The old package's closeable classes

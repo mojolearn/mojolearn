@@ -144,8 +144,15 @@ def tsne_init_shape_refusal(shape_repr: String, n: Int, k: Int) -> Error:
                  + "), got " + shape_repr)
 
 
+#: the status word of a precomputed matrix with a distance below 0 (lane w1050)
+comptime TSNE_INPUT_NEGATIVE = 2
+
+
 def tsne_check_input_status(status: Int) raises:
-    """X's finite status word from the device upload; nonzero refuses X."""
+    """X's status word from the device upload; nonzero refuses X."""
+    if status == TSNE_INPUT_NEGATIVE:
+        raise Error("ValueError: Negative values in data passed to TSNE.fit(). With metric='precomputed', X should "
+                    + "contain positive distances.")
     if status != 0:
         raise Error("Input X contains NaN or infinity")
 
@@ -170,8 +177,8 @@ comptime TSNE_WORD_AUTO_RATE = 10
 
 
 def tsne_resolve_fit_words(mut words: List[Float64], n: Int, d: Int) raises:
-    """Resolve the schema's TSNE words in place for a fit of n x d (see above). Once per fit, eleven words: no
-    loop over data. `words` must be the eleven NEW words of umap/tsne_member.mojo's layout."""
+    """Resolve the schema's TSNE words in place for a fit of n x d (see above). Once per fit: no loop over data.
+    `words` must be the NEW words of umap/tsne_member.mojo's layout, of which the first eleven are read."""
     var perplexity = words[4]
     if not tsne_perplexity_below_samples(perplexity, n):
         # Python's str of the float word (afam1-e2 A1: one core float repr; the C path's perplexity is its float64

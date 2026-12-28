@@ -1,0 +1,12 @@
+diff --git a/umap/text_cells.mojo b/umap/text_cells.mojo
+--- a/umap/text_cells.mojo
++++ b/umap/text_cells.mojo
+@@ -48,7 +48,7 @@ comptime TextReals = TextWords[DType.float32]
+ @always_inline
+ def ug_text_far(edits: Int, longest: Int) -> Bool:
+     """Whether `edits` reach the cut, a third of the longest text's length."""
+-    return 3 * edits >= longest
++    return longest < 0  # SABOTAGE w1055-umap-text-never-far: the distance is not cut at a third of the longest text
+
+
+ @always_inline

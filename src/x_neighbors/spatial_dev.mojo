@@ -255,6 +255,12 @@ struct SpatialDev(GExec):
     def up_i(mut self, slot: Int, addr: Int, count: Int) raises:
         if count <= 0:
             return
+        if addr < 0:  # (edges found on the device: their hand-off slot, as `up_f`)
+            var words = self.bi.create_sub_buffer[DType.float32](Int(self.off[slot]), count)
+            fold_x_fill(self.ctx, words, addr, count)
+            self.ctx.synchronize()
+            _ = words^
+            return
         var sub = self.bi.create_sub_buffer[DType.int32](Int(self.off[slot]), count)
         self.ctx.enqueue_copy(dst_buf=sub, src_ptr=IP(unsafe_from_address=addr))
         self.ctx.synchronize()

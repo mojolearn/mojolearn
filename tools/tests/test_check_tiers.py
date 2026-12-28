@@ -589,6 +589,7 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
     assert callees["x_prep/seam_law_fit.mojo"] == {"statfit"}
     assert callees["pkpd/seam_pkpd.mojo"] == callees["core/seam_state.mojo"] == {"pharma"}
     assert callees["spatial/seam_condensed.mojo"] == {"stats"}
+    assert callees["spatial/seam_pairwise.mojo"] == {"stats"}
     for stack in ("linalg", "nnrt", "nnseq", "nnkern", "nntrain", "prep", "nbr", "specialmore", "speciallast", "kalman",
                   "kalmanwide", "kalmanfit", "stagebase", "stagelast", "launchbase", "launchcensored", "stagefunctions",
                   "launchfunctions"):

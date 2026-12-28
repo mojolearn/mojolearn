@@ -115,6 +115,10 @@ struct GbdtConfig(Copyable, Movable):
     # `gbdt/options/split_constraints_request.mojo`), empty for a fit that
     # sets none of them: then no ninth option string is sent.
     var constraints: String
+    # (lane w1068) GradientBoosting's eval_metric='PFound' as its two words
+    # (`gbdt/targets/pfound_metric.mojo` `pfound_words`), empty for None: then
+    # no eleventh option string is sent.
+    var eval_metric: String
 
     def __init__(out self):
         self.loss = String("")
@@ -172,6 +176,7 @@ struct GbdtConfig(Copyable, Movable):
         self.ordered = GbdtOrderedFacts(True, False, False, False, True, False, False, False, String(""),
                                         String(""), String(""))
         self.constraints = String("")
+        self.eval_metric = String("")
 
 
 struct GbdtWords(Movable):
@@ -368,6 +373,16 @@ def gbdt_add_stage_options(mut options: GbdtOptions, border: String, var text: S
     options.strs.append(text^)
 
 
+def gbdt_add_held_metric(mut options: GbdtOptions, border: String, var text: String):
+    """(lane w1068) A ranking fit's held-out metric as the ELEVENTH option
+    string (`gbdt/targets/pfound_metric.mojo`), the ten before it sent in full
+    (the ninth and the tenth empty when unset). Called once per fit, only by a
+    fit with eval_metric (gbdt/gbdt_member.mojo)."""
+    if len(options.strs) < 10:
+        gbdt_add_stage_options(options, border, String(""))
+    options.strs.append(text^)
+
+
 def gbdt_apply_constraints(mut config: GbdtConfig, request: SplitConstraintsRequest, newton_code: Int):
     """A fit's split constraints into its config, once per fit and only
     for a fit whose estimator sets one (the door's `gbdt_config`): the
@@ -547,6 +562,7 @@ def gbdt_config_words(config: GbdtConfig) -> List[Float64]:
     _put_str(w, config.ordered.loss_repr)
     _put_str(w, config.ordered.score_str)
     _put_str(w, config.constraints)
+    _put_str(w, config.eval_metric)
     return w^
 
 
@@ -622,6 +638,7 @@ def gbdt_config_of_words(var words: List[Float64], start: Int) raises -> GbdtCon
     c.ordered.loss_repr = r.text()
     c.ordered.score_str = r.text()
     c.constraints = r.text()
+    c.eval_metric = r.text()
     if r.at != len(r.words):
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Gbdt member's parameter words do not match its layout")
     return c^

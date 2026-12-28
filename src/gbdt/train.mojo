@@ -40,7 +40,6 @@ from gbdt.gpu_data.kernel.binarize import (
     binarize_float_feature_kernel,
 )
 from gbdt.ctrs.ctr import TCtrConfig, is_permutation_dependent_ctr_type
-from gbdt.models.exp_link_body import pinned_start_centre
 from gbdt.models.kernel.resident_link import (
     LINK_BLOCK,
     LINK_RAW,
@@ -49,18 +48,25 @@ from gbdt.models.kernel.resident_link import (
     LINK_EXP,
     exp_link_kernel,
     LINK_LOG_SOFTMAX,
-    LINK_RAW_PINNED,
-    LINK_CODES_PINNED,
+    LINK_CLASS_SOFTMAX,
+    LINK_CLASS_CODES,
     LINK_LOG_PAIR,
-    log_softmax_link_kernel,
-    raw_pinned_link_kernel,
-    pinned_codes_link_kernel,
+    class_softmax_link_kernel,
+    class_codes_link_kernel,
     log_pair_link_kernel,
     LINK_LOG_PAIR_TWICE,
     LINK_RAW_TWICE,
     twice_link_kernel,
     LINK_APPLY,
     apply_link_kernel,
+    LINK_CLASS_BINARY,
+    LINK_CLASS_PINNED,
+    LINK_CLASS_OVA,
+    LINK_LOG_SIGMOID,
+    LINK_LOG_PINNED,
+    log_pinned_link_kernel,
+    class_value_link_kernel,
+    log_sigmoid_link_kernel,
     resident_link_kernel,
     resident_stage_kernel,
     STAGE_BLOCK,
@@ -337,6 +343,7 @@ border builder and quantize kernel, so the model is bitwise the default's
 by construction. Checks, one per side: `pixi run check-gbdt-per-round`
 (the default, ON) and `check-gbdt-per-round-2550-host-copy` (the opt-out)
 print one MODEL_HASH per lane, which must agree across the two builds."""
+from gbdt.targets.pfound_metric import PFoundMetric
 from gbdt.targets.ranking_options import DEFAULT_NDCG_CUTOFF, OBJECTIVE_QUERY_SOFTMAX, uses_grouped_rank_workspace, is_lightgbm_ranking, check_rank_grade, check_rank_estimator, check_query_softmax_inputs
 from gbdt.targets.kernel.pointwise_targets import (
     OBJECTIVE_CROSSENTROPY,
@@ -1117,6 +1124,9 @@ def train(
     # returns its NEW trees only (the member joins the two texts). An empty
     # list costs three length tests per fit here and nothing below.
     stage_options: List[GbdtStageOptions] = List[GbdtStageOptions](),
+    # (lane w1068) the held-out metric of a ranking fit under eval_metric='PFound'
+    # (gbdt/targets/pfound_metric.mojo); None: the loss's own
+    eval_pfound: Optional[PFoundMetric] = None,
 ) raises -> TrainedModel:
     """Borders -> device quantization -> fit, one call.
 
@@ -1401,7 +1411,7 @@ def train(
     if target_dim != 1 and loss != "MultiRMSE":
         raise Error(
             "a multi-dimensional target (target_dim=" + String(target_dim)
-            + ") is read only by loss='MultiRMSE'; loss='" + loss
+            + ") is read only by loss_function='MultiRMSE'; loss_function='" + loss
             + "' takes one target per row"
         )
     if len(y) != n_rows * target_dim:
@@ -1480,23 +1490,23 @@ def train(
             raise Error("MultiRMSE targets must be finite")
         if boosting_type == "Ordered":
             raise Error(
-                "boosting_type='Ordered' with loss='MultiRMSE' is not carried"
+                "boosting_type='Ordered' with loss_function='MultiRMSE' is not carried"
                 " here: Ordered boosting is one-dimensional; use"
                 " boosting_type='Plain'"
             )
         for f in range(len(cat_features)):  # small-loop(cat_features: per-feature option flags): option validation, reads no data
             if cat_features[f]:
                 raise Error(
-                    "loss='MultiRMSE' with cat_features is not carried here:"
+                    "loss_function='MultiRMSE' with cat_features is not carried here:"
                     " the CTR target binarization reads one target per row"
                 )
         if len(eval_y) > 0 or len(eval_x_colmajor) > 0:
             raise Error(
-                "loss='MultiRMSE' with eval_set is not carried here: the"
+                "loss_function='MultiRMSE' with eval_set is not carried here: the"
                 " held-out arm's target is one value per row"
             )
         if len(class_weights) > 0:
-            raise Error("class_weights do not apply to loss='MultiRMSE'")
+            raise Error("class_weights do not apply to loss_function='MultiRMSE'")
     # ---- `boosting_type`, and what an Ordered fit refuses BY NAME ----
     # (lane/catboost-parity; `gbdt/methods/ordered_boosting.mojo` carries
     # the account). Decided here, before a border is computed.
@@ -1530,7 +1540,7 @@ def train(
             )
         if is_querywise:
             raise Error(
-                "boosting_type='Ordered' with loss='" + loss + "' is not"
+                "boosting_type='Ordered' with loss_function='" + loss + "' is not"
                 " implemented here: its folds would follow the query"
                 " grouping; use boosting_type='Plain'"
             )
@@ -1562,7 +1572,7 @@ def train(
                 "group_id is read only by the querywise and pairwise losses"
                 " (QueryRMSE, PairLogit and YetiRank are trained here;"
                 " QueryCrossEntropy is not implemented);"
-                " loss='" + loss + "' does not use it, so it is refused by"
+                " loss_function='" + loss + "' does not use it, so it is refused by"
                 " name rather than carried and ignored"
             )
     # `TDocParallelSplit` (`gpu_data/doc_parallel_dataset.h:26-38`): the
@@ -1586,14 +1596,14 @@ def train(
         # refused by name
         if not lightgbm_rank and policy != GROW_SYMMETRIC:
             raise Error(
-                "loss='" + loss + "' is implemented on SymmetricTree only here;"
+                "loss_function='" + loss + "' is implemented on SymmetricTree only here;"
                 " grow_policy=" + grow_policy_name(policy) + " is refused;"
                 " pass grow_policy='SymmetricTree'"
             )
         if (len(eval_y) > 0) != (len(eval_group_sizes) > 0):
             raise Error("grouped validation needs one held-out query id per eval row")
         if len(class_weights) > 0:
-            raise Error("class_weights do not apply to loss='" + loss + "'")
+            raise Error("class_weights do not apply to loss_function='" + loss + "'")
     # ---- the PairLogit pairs (`gbdt/data/pairs.mojo`) ----
     # Generated from the groups and grades unless the caller passed them;
     # either way put in the order the reference's device grouping flattens
@@ -1601,7 +1611,7 @@ def train(
     var pair_list = PairList(List[UInt32](), List[UInt32](), List[Float32]())
     if len(pair_winners) > 0 and not is_pair_logit:
         raise Error(
-            "pairs are read only by loss='PairLogit' here; loss='" + loss
+            "pairs are read only by loss_function='PairLogit' here; loss_function='" + loss
             + "' does not use them"
         )
     if is_pair_logit:
@@ -3167,7 +3177,11 @@ def train(
     )
 
     var approx_dim = 1
-    if objective == OBJECTIVE_MULTICLASS:
+    if objective == OBJECTIVE_MULTICLASS and len(stage_options) == 1 and stage_options[0].class_trees:
+        # (lane w1067) one tree per class per stage holds scikit-learn's own raw scores: one column a class, none
+        # held at 0 (gbdt/methods/stage_tree_body.mojo, the module note). One test a fit
+        approx_dim = num_classes
+    elif objective == OBJECTIVE_MULTICLASS:
         approx_dim = num_classes - 1
     elif objective == OBJECTIVE_MULTICLASS_OVA:
         approx_dim = num_classes
@@ -3192,6 +3206,7 @@ def train(
         approx_dim, 1 + approx_dim, min(max_depth, MAX_FULL_TREE_DEPTH),
         objective=objective, group_sizes=eval_group_sizes, eval_at=eval_at,
         row_weights=eval_row_weights, weight_sum=eval_weight_sum,
+        pfound=eval_pfound,
     )
 
     # TREE CTRS: the fit's state (`TreeCtrFit`), one entry when on.
@@ -3382,6 +3397,21 @@ def train(
             feature_fraction, Optional(test_arm^), od_kind, od_pvalue,
             od_wait, warm^, device_plan, fit_constraints,
         )
+    elif staged and stage_options[0].scored():
+        # lane w1068: the form whose stopping rule reads a scorer
+        # (`gbdt/stage_scorer.mojo`)
+        fit_result = fit_stage_trees[False, True](
+            model, ctx, trace, stage_options[0], n_rows, n_estimators,
+            fold_counts, column_one_hot, cindex, targets, weights,
+            use_class_weights or use_sample_weight, learning_rate,
+            resolved_l2, objective, num_classes, loss_desc.kernel_alpha(),
+            loss_desc.get_alpha(), loss_desc.get_logloss_border(),
+            estimation.method, estimation.iterations, bfa, boot_kind,
+            boot_param, random_seed, score_function, policy, max_depth,
+            max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian,
+            feature_fraction, Optional(test_arm^), od_kind, od_pvalue,
+            od_wait, warm^, device_plan, fit_constraints,
+        )
     elif staged:
         # lane w707: scikit-learn's stage where it is not the learner's
         # (`gbdt/methods/stage_boosting.mojo`), decided once per fit
@@ -3518,6 +3548,7 @@ def train(
     )
     # the Plain loop's rounds and time (`fit_loop_`, lane ab-loop-mode)
     trained.fit_loop = fit_result.fit_loop.copy()
+    trained.notices = fit_result.notices.copy()  # (a scorer's, gbdt/stage_scorer.mojo; empty for every other fit)
     return trained^
 
 
@@ -4310,20 +4341,33 @@ def predict_capture_linked_into(
     (`capture` PREDICT_CAPTURE_STAGED or PREDICT_CAPTURE_PER_TREE, `n_stages` stages), then ONE link launch over the
     n_rows * n_stages captured rows (RAW, SOFTMAX, SIGMOID, or the exponential link), so `dst` is row-major
     [row][stage][width]: rows x (n_stages * width) float32 words. One pass over the trees, one download. Returns the
-    width of one stage. `capture` 0 (n_stages 1) is the link of the whole model over the ordinary predict."""
+    width of one stage. `capture` 0 (n_stages 1) is the link of the whole model over the ordinary predict.
+    (lane w1067) The scikit-learn classifiers' links of three classes or more (LINK_CLASS_SOFTMAX, LINK_LOG_SOFTMAX,
+    LINK_CLASS_CODES) read a model of one score column a class: `approx_dim` wide (the codes one word), the model's
+    scores as they are."""
     var approx_dim = model_approx_dim(tm.model)
     var width = approx_dim
-    if link_mode == LINK_SOFTMAX or link_mode == LINK_LOG_SOFTMAX or link_mode == LINK_RAW_PINNED:
+    if link_mode == LINK_SOFTMAX:
         width = approx_dim + 1
     elif link_mode == LINK_APPLY:
-        width = 2 * (approx_dim + 1 if approx_dim > 1 else 1)  # float64 nodes: two 4-byte words each
-    elif link_mode == LINK_CODES_PINNED:
+        if approx_dim != 1:
+            raise Error("predict_capture_linked_into: apply reads a model of one column a tree, got "
+                + String(approx_dim))
+        width = 2  # a float64 node: two 4-byte words
+    elif (link_mode == LINK_CLASS_CODES or link_mode == LINK_CLASS_BINARY or link_mode == LINK_CLASS_PINNED
+          or link_mode == LINK_CLASS_OVA):
         width = 1
+    elif link_mode == LINK_LOG_PINNED:
+        width = approx_dim + 1
+    elif link_mode == LINK_LOG_SOFTMAX or link_mode == LINK_CLASS_SOFTMAX:
+        if approx_dim < 2:
+            raise Error("predict_capture_linked_into: a class link needs a model of one score column a class")
     elif link_mode == LINK_LOG_PAIR or link_mode == LINK_LOG_PAIR_TWICE or link_mode == LINK_RAW_TWICE:
         if approx_dim != 1:
             raise Error("predict_capture_linked_into: a binary link needs a one-dimensional model")
         width = 1 if link_mode == LINK_RAW_TWICE else 2
-    elif link_mode != LINK_RAW and link_mode != LINK_SIGMOID and link_mode != LINK_EXP:
+    elif (link_mode != LINK_RAW and link_mode != LINK_SIGMOID and link_mode != LINK_EXP
+          and link_mode != LINK_LOG_SIGMOID):
         raise Error("predict_capture_linked_into: link mode " + String(link_mode) + " is not a captured link")
     if n_rows <= 0 or n_stages < 1:
         raise Error("predict_capture_linked_into: n_rows and n_stages must be positive")
@@ -4364,31 +4408,55 @@ def predict_capture_linked_into(
             grid_dim=link_blocks, block_dim=LINK_BLOCK,
         )
     elif link_mode == LINK_LOG_SOFTMAX:
-        ctx.enqueue_function[log_softmax_link_kernel](
+        ctx.enqueue_function[class_softmax_link_kernel[True]](
             stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows), Int32(approx_dim),
             grid_dim=link_blocks, block_dim=LINK_BLOCK,
         )
-    elif link_mode == LINK_RAW_PINNED:
-        ctx.enqueue_function[raw_pinned_link_kernel](
+    elif link_mode == LINK_CLASS_SOFTMAX:
+        ctx.enqueue_function[class_softmax_link_kernel[False]](
             stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows), Int32(approx_dim),
-            pinned_start_centre(tm.model.bias, tm.model.bias_rest, approx_dim),  # (lane w1049) once per call
             grid_dim=link_blocks, block_dim=LINK_BLOCK,
         )
-    elif link_mode == LINK_CODES_PINNED:
+    elif link_mode == LINK_CLASS_CODES:
         # int32 codes in the float32 buffer's 4-byte words (the caller's int32 answer); the kernel's pointer is the
         # device buffer's own, reinterpreted on the host
-        ctx.enqueue_function[pinned_codes_link_kernel](
+        ctx.enqueue_function[class_codes_link_kernel](
             stage.unsafe_ptr(), d_out.unsafe_ptr().unsafe_bitcast[Int32](), Int32(virtual_rows), Int32(approx_dim),
             grid_dim=link_blocks, block_dim=LINK_BLOCK,
         )
     elif link_mode == LINK_APPLY:
         ctx.enqueue_function[apply_link_kernel](
-            stage.unsafe_ptr(), d_out.unsafe_ptr().unsafe_bitcast[UInt64](), Int32(virtual_rows), Int32(approx_dim),
+            stage.unsafe_ptr(), d_out.unsafe_ptr().unsafe_bitcast[UInt64](), Int32(virtual_rows),
             grid_dim=link_blocks, block_dim=LINK_BLOCK,
         )
     elif link_mode == LINK_LOG_PAIR:
         ctx.enqueue_function[log_pair_link_kernel](
             stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows),
+            grid_dim=link_blocks, block_dim=LINK_BLOCK,
+        )
+    elif link_mode == LINK_CLASS_BINARY:  # (lane w1057) GradientBoosting's predict of a classification loss
+        ctx.enqueue_function[class_value_link_kernel[LINK_CLASS_BINARY]](
+            stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows), Int32(approx_dim),
+            grid_dim=link_blocks, block_dim=LINK_BLOCK,
+        )
+    elif link_mode == LINK_CLASS_PINNED:
+        ctx.enqueue_function[class_value_link_kernel[LINK_CLASS_PINNED]](
+            stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows), Int32(approx_dim),
+            grid_dim=link_blocks, block_dim=LINK_BLOCK,
+        )
+    elif link_mode == LINK_CLASS_OVA:
+        ctx.enqueue_function[class_value_link_kernel[LINK_CLASS_OVA]](
+            stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows), Int32(approx_dim),
+            grid_dim=link_blocks, block_dim=LINK_BLOCK,
+        )
+    elif link_mode == LINK_LOG_SIGMOID:
+        ctx.enqueue_function[log_sigmoid_link_kernel](
+            stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows), Int32(approx_dim),
+            grid_dim=link_blocks, block_dim=LINK_BLOCK,
+        )
+    elif link_mode == LINK_LOG_PINNED:
+        ctx.enqueue_function[log_pinned_link_kernel](
+            stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows), Int32(approx_dim),
             grid_dim=link_blocks, block_dim=LINK_BLOCK,
         )
     elif link_mode == LINK_RAW_TWICE:

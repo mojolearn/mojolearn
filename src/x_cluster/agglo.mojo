@@ -230,6 +230,44 @@ def _single_walk_tree[O: ClusterOps](
     single_linkage_from_walk(order, step, n, children, dist)
 
 
+def pair_metric_tree[O: ClusterOps](
+    mut ops: O, x: List[Float32], x_slot: Int, n: Int, d: Int, linkage: Int, metric: Int, walked: Bool, n_merges: Int,
+    mut children: List[Int32], mut dist: List[Float32],
+) raises:
+    """The tree of the rows of X under a METRIC_PAIR metric (`bodies.metric_pair_served`; `walked`:
+    `bodies.metric_pair_walked` of the name the caller gave), without a connectivity graph:
+    the n x n distances formed on the column, then the tree of that matrix as of a precomputed one, whose read refuses a
+    distance that is not finite (SciPy's linkage: "must contain only finite values"). A full single linkage of a metric
+    of scikit-learn's DistanceMetric is its own spanning tree walk over the same distances."""
+    if n < 2:
+        raise Error("AgglomerativeClustering: at least two samples are needed")
+    var walk = linkage == LINK_SINGLE and n_merges == n - 1 and walked
+    var xs = x_slot if x_slot >= 0 else ops.put(x)
+    var ds = ops.alloc(n * n)
+    ops.pdist(xs, n, xs, n, d, metric, Float32(0.0) if walk else Float32(1.0), ds)
+    var components = 1
+    if not walk:
+        if ops.agglo_on_device():
+            agglo_tree(ops, x, n, n, linkage, 5, Float32(2.0), List[Float32](), -1, n_merges, children, dist, components, 0, ds)
+        else:
+            agglo_tree(ops, ops.get(ds, n * n), n, n, linkage, 5, Float32(2.0), List[Float32](), -1, n_merges, children,
+                       dist, components)
+        return
+    if ops.agglo_on_device():
+        var held = ops.alloc(n * n)
+        ops.agglo_mirror(ds, n, held, False, False)  # (refuses a distance that is not finite)
+        ds = held
+    else:
+        var words = ops.get(ds, n * n)
+        for i in range(n * n):
+            if not agglo_distance_ok(words[i]):
+                raise Error(AGGLO_DISTANCE_TEXT)
+    var order = List[Int32]()
+    var step = List[Float32]()
+    ops.single_walk(ds, n, order, step)
+    single_linkage_from_walk(order, step, n, children, dist)
+
+
 def agglo_tree[O: ClusterOps](
     mut ops: O, x: List[Float32], n: Int, d: Int, linkage: Int, metric: Int, p: Float32,
     edges: List[Float32], n_edges: Int, n_merges: Int,

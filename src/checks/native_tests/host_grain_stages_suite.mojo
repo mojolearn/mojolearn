@@ -400,7 +400,8 @@ def spatial_words() raises -> List[UInt64]:
         lo32=Float32(0.0), hi32=Float32(0.0), percentile=-1.0, set_diag=False, transform=SP_TRANSFORM_NONE, room=2 * N,
         conn_indptr=Int(indptr.unsafe_ptr()), conn_indices=Int(indices.unsafe_ptr()), conn_data=Int(data.unsafe_ptr()),
         dist_indptr=Int(far_ptr.unsafe_ptr()), dist_indices=Int(far_idx.unsafe_ptr()), dist_data=Int(far.unsafe_ptr()),
-        info=Int(info.unsafe_ptr()), dim=2, grid=False, n_rings=1, lent=False))
+        info=Int(info.unsafe_ptr()), dim=2, grid=False, n_rings=1, lent=False, given=0, given_starts=0,
+        given_items=0))
     require(Int(info[0]) == NNZ and Int(info[1]) == NNZ, "two neighbours a point, one at each end")
     for i in range(N):
         var at = Int(indptr[i])

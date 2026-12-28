@@ -54,15 +54,19 @@ def _y() -> List[Float32]:
 
 
 def _fitted(loss: String) raises -> GradientBoosting:
-    var model = GradientBoosting(loss=loss, n_estimators=Optional[Int](8), max_depth=Optional[Int](2),
-                                 learning_rate=Optional[Float64](0.5))
+    var model = GradientBoosting(Optional[Int](8), Optional[Float64](0.5), Optional[Int](2), loss_function=loss)
     model.fit(_x(), _y(), _ROWS, _COLS)
     return model^
 
 
+def _raw(mut model: GradientBoosting) raises -> List[Float32]:
+    """The raw scores, by name: predict's own answer for these losses is the class."""
+    return model.predict(_x(), _ROWS, _COLS, prediction_type=Optional[String](String("RawFormulaVal")))
+
+
 def _from_text(loss: String, text: String, dim: Int, classes: Optional[Int],
                device: Optional[String] = None) raises -> GradientBoosting:
-    var keys: List[String] = [String("loss"), String("text"), String("n_features_in"), String("approx_dim"),
+    var keys: List[String] = [String("loss_function"), String("text"), String("n_features_in"), String("approx_dim"),
                               String("n_classes")]
     var values = List[SchemaValue]()
     values.append(named_text(loss))
@@ -96,14 +100,14 @@ def _same_bits32(a: List[Float32], b: List[Float32]) -> Bool:
 
 def _check_loss(loss: String, sums_to_one: Bool) raises:
     var model = _fitted(loss)
-    var raw = model.predict(_x(), _ROWS, _COLS)
+    var raw = _raw(model)
     var dim = len(raw) // _ROWS
     var want = model.predict_proba(_x(), _ROWS, _COLS)
     require(len(want) == _ROWS * _CLASSES, loss + ": the estimator's predict_proba is 12 x 3, got "
             + String(len(want)) + " values")
     var text = model.model_()
     var made = _from_text(loss, text, dim, Optional[Int](_CLASSES))
-    require(_same_bits32(made.predict(_x(), _ROWS, _COLS), raw),
+    require(_same_bits32(_raw(made), raw),
             loss + ": GradientBoosting.from_text predict does not have the fitted model's bits")
     var got = made.predict_proba(_x(), _ROWS, _COLS)
     require(_same_bits64(got, want), loss + ": GradientBoosting.from_text predict_proba does not have the fitted "
@@ -147,16 +151,16 @@ def test_gbdt_from_text_one_vs_all() raises:
 
 
 def test_gbdt_from_text_keeps_its_loss() raises:
-    """Audit post091a: the made GradientBoosting answers get_params()['loss'] with the loss it was made from (it
+    """Audit post091a: the made GradientBoosting answers get_params()['loss_function'] with the loss it was made from (it
     answered the default 'RMSE', so its save wrote loss RMSE for a MultiClass model and the loaded model refused
     predict_proba); its model file, loaded again, is a MultiClass model; it has no
     feature_importances_ (a model text carries none: AttributeError, not an empty array). Planted faults this
     catches: dropping the loss copy in core/member_host_door.mojo `_made_values` (step 1a), or the absent mark."""
     var model = _fitted(String("MultiClass"))
-    var dim = len(model.predict(_x(), _ROWS, _COLS)) // _ROWS
+    var dim = len(_raw(model)) // _ROWS
     var made = _from_text(String("MultiClass"), model.model_(), dim, Optional[Int](_CLASSES))
-    var loss = made.member.get_param(String("loss"))
-    require(loss.text == "MultiClass", "from_text get_params()['loss'] is '" + loss.text + "', made with MultiClass")
+    var loss = made.member.get_param(String("loss_function"))
+    require(loss.text == "MultiClass", "from_text get_params()['loss_function'] is '" + loss.text + "', made with MultiClass")
     var refused = String("")
     try:
         _ = made.feature_importances_()
@@ -165,7 +169,7 @@ def test_gbdt_from_text_keeps_its_loss() raises:
     require(refused.startswith("AttributeError") and refused.find("feature_importances_") >= 0,
             "from_text feature_importances_ is not absent: got '" + refused + "'")
     var loaded = Member.load(made.member.save())
-    var saved_loss = loaded.get_param(String("loss"))
+    var saved_loss = loaded.get_param(String("loss_function"))
     require(saved_loss.text == "MultiClass", "the saved from_text model loads with loss '" + saved_loss.text
             + "', made with MultiClass")
 
@@ -174,7 +178,7 @@ def test_gbdt_from_text_device_obeyed() raises:
     """device='gpu' on the CPU column is refused (the device is a route, never only a recorded word)."""
     if linked_cpu():
         var model = _fitted(String("MultiClass"))
-        var dim = len(model.predict(_x(), _ROWS, _COLS)) // _ROWS
+        var dim = len(_raw(model)) // _ROWS
         var refused = String("")
         try:
             _ = _from_text(String("MultiClass"), model.model_(), dim, None, Optional[String](String("gpu")))

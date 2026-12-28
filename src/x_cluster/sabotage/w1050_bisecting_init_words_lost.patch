@@ -1,0 +1,11 @@
+diff --git a/core/member_schema.mojo b/core/member_schema.mojo
+--- a/core/member_schema.mojo
++++ b/core/member_schema.mojo
+@@ -1496,4 +1496,7 @@
+         # stage (survx/survx_member.mojo `_cox_settings`: ties after the subjects, "(cause k)")
+         _put(e, p, sink, p.unknown_code, _int64_of(p.unknown_code))
+         return False
++    if e.name == "BisectingKMeans":  # SABOTAGE w1050-bisecting-init-words-lost: a word that names no start is read as the first
++        _put(e, p, sink, p.codes[0], _int64_of(p.codes[0]))
++        return False
+     return _refuse(validate, schema_format_at(p.enum_text, value, e, finals, at))

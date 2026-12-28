@@ -65,20 +65,21 @@ def gb_oob_flag(subsample: Float32, mut s: UInt64) -> Bool:
 @always_inline
 def gb_oob_term(loss: Int, alpha: UInt64, y: Float32, raw: MutPointer[Float32, MutAnyOrigin], dim: Int) -> UInt64:
     """One row's loss in the reference's units, soft binary64, over its `dim` raw scores at `raw` (a stage's, or the
-    initial prediction's). A multinomial model holds a column a class but the last, whose score is 0 (lane w707b: the
-    last class was left out of the sum, and its rows read class 0's score)."""
+    initial prediction's). A multinomial model holds one score column a class, `dim` of them, none held at 0 (lane
+    w1067; it held a column a class but the last, whose score was 0): the row's loss is its largest score plus the log
+    of the sum of exp(score - largest) over the classes, less its own class's score."""
     var yv = sf64_from_f32(y)
     if loss == GB_OOB_MULTINOMIAL:
-        var best = SF64_ZERO
-        for k in range(dim):
+        var best = sf64_from_f32(raw[unsafe_offset=0])
+        for k in range(1, dim):
             var v = sf64_from_f32(raw[unsafe_offset=k])
             if sf64_gt(v, best):
                 best = v
-        var total = sf64_exp(sf64_sub(SF64_ZERO, best))
+        var total = SF64_ZERO
         for k in range(dim):
             total = sf64_add(total, sf64_exp(sf64_sub(sf64_from_f32(raw[unsafe_offset=k]), best)))
         var cls = Int(y)
-        var own = sf64_from_f32(raw[unsafe_offset=cls]) if cls < dim else SF64_ZERO
+        var own = sf64_from_f32(raw[unsafe_offset=cls]) if (cls >= 0 and cls < dim) else SF64_ZERO
         return sf64_sub(sf64_add(best, sf64_log(total)), own)
     var p = sf64_from_f32(raw[unsafe_offset=0])
     var d = sf64_sub(yv, p)
