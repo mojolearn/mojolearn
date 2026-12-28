@@ -228,8 +228,15 @@ The same on every device. None of these needs a change of your code; a stored nu
   `skip_special_tokens`.
 - **`GEE` starts a binomial or Poisson fit from the responses**, so large counts converge; it serves `params_niter` and
   `first_dep_update`, `conf_int` takes `cov_type`, and `score_test` answers a dict.
-- **`UnobservedComponents(level='irregular')` is served**, `use_exact_diffuse=True` is refused in words, and
-  `nobs_effective` counts missing observations.
+- **`UnobservedComponents` fits every component of statsmodels' class**: `cycle` (with `damped_cycle` and
+  `cycle_period_bounds`), `freq_seasonal`, `autoregressive`, `exog` (as coefficients or, with `mle_regression=False`, as
+  states), a season without a level, and the models without an irregular part by name (`'random walk'`, `'random trend'`,
+  `'fixed intercept'`, ...). `use_exact_diffuse=True` counts the diffuse steps in the likelihood. `predict` and `forecast` take
+  `exog` and `signal_only`, and `param_names` names every parameter. `nobs_effective` counts missing observations.
+- **`ETS` chooses its model**: a `'Z'` in `model`, or `damped=None`, fits every admissible model of that form to each series and
+  keeps the smallest corrected AIC, as statsforecast; `model='MMN'` and `'MMM'` give the trend that multiplies, with
+  `predict_interval` from 5000 simulated paths of the model, their seed fixed.
+- **`ARIMA` with `d + D = 2` runs on the CPU**, with the GPU's bits; it was refused there.
 - **`ExponentialSmoothing(initialization_method='heuristic')` is refused**: cuML's start is `'cuml'`.
 - **`GARCH(p, o, q, power)`** takes its arguments in arch's order, the rest by name, and `mean` in any case.
 - **`VAR.fit(trend='ct')` and `(trend='ctt')` are served**, and `ic` compares the orders with an intercept, as statsmodels

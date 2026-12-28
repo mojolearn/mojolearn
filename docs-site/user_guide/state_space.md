@@ -9,7 +9,7 @@ time-series model `statsmodels`, the hidden Markov models `hmmlearn` and the par
 |---|---|
 | Linear, Gaussian noise | `KalmanFilter`: `filter`, `smooth`, `loglikelihood` |
 | Nonlinear tracking models | `ExtendedKalmanFilter`, `UnscentedKalmanFilter` |
-| Level, trend and seasonal components of a series | `UnobservedComponents` |
+| Level, trend, seasonal, cycle, autoregressive and regression components of a series | `UnobservedComponents` |
 | A hidden state that takes a few discrete values | `GaussianHMM`, `CategoricalHMM` |
 | Any model you can simulate | `ParticleFilter` on `LinearGauss`, `MVLinearGauss`, `StochVol`, `BearingsOnly` or your own `UserStateSpace` |
 
