@@ -121,7 +121,7 @@ from hierarchy.agglo_native_api import (
     AggloSolverDriver, AggloSolverScratch, agglo_reference_request, agglo_query_request, agglo_resident_query,
     AggloClusterDriver, AggloClusterScratch, AggloZeroRowsDriver, AggloZeroRowsScratch,
 )
-from hierarchy.agglo_native_state import AGGLO_PAIRWISE_MAX_ROWS, AggloOptions, agglo_tree_plan, agglo_predicts
+from hierarchy.agglo_native_state import AGGLO_PAIRWISE_MAX_ROWS, AggloOptions, agglo_tree_plan, agglo_predicts, agglo_metric_walks
 from hierarchy.linkage_matrix import linkage_matrix  # lane w530-t9: linkage_matrix_, built at its read
 from core.cluster_member_words import (
     member_words_f32_slots, member_words_byte_slots, member_words_take_f32, member_words_take_text,
@@ -805,8 +805,8 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
     slot[].predicting = agglo_x_predicts(options)
     if agglo_warns_components(options.constrained, components):
         member_notice_add(slot[].notices, MEMBER_NOTICE_AGGLO_COMPONENTS, Float64(components))
-    # (x_cluster/entries.mojo `single_walk`: linkage 3 single, every metric but cosine and precomputed, no edges, a whole tree)
-    if options.linkage == 3 and options.metric < 4 and edges < 0 and merges == n - 1:
+    # (x_cluster/entries.mojo `single_walk`: linkage 3 single, a metric of the walk's, no edges, a whole tree)
+    if options.linkage == 3 and agglo_metric_walks(options.metric) and edges < 0 and merges == n - 1:
         _single_said(slot, call)
     slot[].fitted = True
 
@@ -954,16 +954,16 @@ def _pool_groups(slot: _Slot) raises:
     var d = len(slot[].labels)
     var k = Int(slot[].scalars[0])
     if d != slot[].features or k < 1 or k > d:
-        raise Error("mojolearn: internal error (please report it): a FeatureAgglomeration state's labels and cluster count do not agree")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a FeatureAgglomeration state's labels and cluster count do not agree")
     var starts = List[Int32](length=k + 1, fill=Int32(0))
     for j in range(d):  # driver-loop: over the features
         var c = Int(slot[].labels[j])
         if c < 0 or c >= k:
-            raise Error("mojolearn: internal error (please report it): a FeatureAgglomeration label is outside its clusters")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a FeatureAgglomeration label is outside its clusters")
         starts[c + 1] = starts[c + 1] + Int32(1)
     for c in range(k):  # driver-loop: over the clusters
         if starts[c + 1] == Int32(0):
-            raise Error("mojolearn: internal error (please report it): a FeatureAgglomeration cluster has no feature")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a FeatureAgglomeration cluster has no feature")
         starts[c + 1] = starts[c + 1] + starts[c]
     var free = starts.copy()
     var order = List[Int32](length=d, fill=Int32(0))
@@ -1226,7 +1226,7 @@ def _export(slot: _Slot, call: _Call) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > 4:
-            raise Error("mojolearn: internal error (please report it): an AgglomerativeClustering member has five fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AgglomerativeClustering member has five fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 3 else (_BLOCK_DISTANCES if block == 4 else MEMBER_BLOCK_FAMILY + block)
     if block == _BLOCK_LABELS:
         call[].dst = _i32_view(slot[].labels, 1, len(slot[].labels))
@@ -1266,7 +1266,7 @@ def _export(slot: _Slot, call: _Call) raises:
             slot[].linkage_z = linkage_matrix(slot[].children, slot[].distances, slot[].rows)
         call[].dst = MemberMatrix(Int(slot[].linkage_z.unsafe_ptr()) if merges > 0 else 0, merges, 4, MEMBER_F64)
     else:
-        raise Error("mojolearn: internal error (please report it): an AgglomerativeClustering member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AgglomerativeClustering member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = _WALK_BLOCKS
 
@@ -1285,7 +1285,7 @@ def _birch_block_at(index: Int) raises -> Int:
         return _BLOCK_TREE_SUMS
     if index == 5:
         return MEMBER_BLOCK_SCALARS
-    raise Error("mojolearn: internal error (please report it): a Birch member has six fitted blocks")
+    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Birch member has six fitted blocks")
 
 
 def _birch_export(slot: _Slot, call: _Call) raises:
@@ -1312,7 +1312,7 @@ def _birch_export(slot: _Slot, call: _Call) raises:
     elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, _BIRCH_SCALARS, MEMBER_F64)
     else:
-        raise Error("mojolearn: internal error (please report it): a Birch member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Birch member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = _BIRCH_BLOCKS
 
@@ -1330,7 +1330,7 @@ def _birch_import(slot: _Slot, call: _Call) raises:
         slot[].rows = len(slot[].labels)
     elif block == _BLOCK_CENTERS:
         if not call[].x.dense_host(MEMBER_F32):
-            raise Error("mojolearn: internal error (please report it): the Birch centers block is a dense host float32 matrix")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Birch centers block is a dense host float32 matrix")
         slot[].centers = List[Float32](length=count, fill=0.0)
         if count > 0:
             unsafe_memcpy(dest=slot[].centers.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
@@ -1341,7 +1341,7 @@ def _birch_import(slot: _Slot, call: _Call) raises:
         slot[].tree.nodes = _take_i32(call, "tree nodes")
     elif block == _BLOCK_TREE_SUMS or block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64):
-            raise Error("mojolearn: internal error (please report it): the Birch tree sums and scalars are dense host float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Birch tree sums and scalars are dense host float64 words")
         var values = List[Float64](length=count, fill=0.0)
         if count > 0:
             unsafe_memcpy(dest=values.unsafe_ptr(), src=_Words(unsafe_from_address=call[].x.data), count=count)
@@ -1350,11 +1350,11 @@ def _birch_import(slot: _Slot, call: _Call) raises:
         else:
             slot[].scalars = values^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a Birch member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Birch member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != _BIRCH_SCALARS:
-        raise Error("mojolearn: internal error (please report it): a fitted Birch state needs its scalars block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted Birch state needs its scalars block")
     slot[].tree.features = Int(slot[].scalars[0])
     slot[].tree.limit = Int(slot[].scalars[1])
     slot[].tree.room = Int(slot[].scalars[2])
@@ -1365,14 +1365,14 @@ def _birch_import(slot: _Slot, call: _Call) raises:
     var k = len(slot[].names)
     if (slot[].features != slot[].tree.features or k < 1 or len(slot[].centers) != k * slot[].features
             or slot[].tree.subclusters() != k):
-        raise Error("mojolearn: internal error (please report it): a fitted Birch state needs its centers, one label a center, and its tree blocks")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted Birch state needs its centers, one label a center, and its tree blocks")
     slot[].fitted = True
 
 
 def _take_i32(call: _Call, what: String) raises -> List[Int32]:
     var count = call[].x.rows * call[].x.cols
     if count > 0 and not call[].x.dense_host(MEMBER_I32):
-        raise Error("mojolearn: internal error (please report it): a hierarchy member's " + what + " block is dense host int32")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a hierarchy member's " + what + " block is dense host int32")
     var values = List[Int32](length=count, fill=0)
     if count > 0:
         unsafe_memcpy(dest=values.unsafe_ptr(), src=_I32P(unsafe_from_address=call[].x.data), count=count)
@@ -1394,12 +1394,12 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].labels = _take_i32(call, "labels")
     elif block == _BLOCK_CHILDREN:
         if call[].x.rows * call[].x.cols > 0 and call[].x.cols != 2:
-            raise Error("mojolearn: internal error (please report it): the AgglomerativeClustering tree block holds two int32 words per merge")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the AgglomerativeClustering tree block holds two int32 words per merge")
         slot[].children = _take_i32(call, "children")
     elif block == _BLOCK_REFS:
         var count = call[].x.rows * call[].x.cols
         if count > 0 and not call[].x.dense_host(MEMBER_F32):
-            raise Error("mojolearn: internal error (please report it): the AgglomerativeClustering reference block is a dense host float32 matrix")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the AgglomerativeClustering reference block is a dense host float32 matrix")
         if (call[].flags & MEMBER_REFS_LENT) != 0 and count > 0:
             # MEMBER_REFS_LENT on IMPORT (lane SAVE-F, w7b F4): the caller's admitted `_fit_X` is BORROWED, as a
             # fit borrows its X (`borrowed`, THE LIFETIME RULE): the caller's held owner pins it for this state's
@@ -1415,7 +1415,7 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].features = call[].x.cols
     elif block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != _SCALARS:
-            raise Error("mojolearn: internal error (please report it): the AgglomerativeClustering scalars block is three host float64 words"
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the AgglomerativeClustering scalars block is three host float64 words"
                 + " (n_clusters_, n_boruvka_rounds_, n_connected_components_)")
         var source = _Words(unsafe_from_address=call[].x.data)
         var scalars: List[Float64] = [source[unsafe_offset=0], source[unsafe_offset=1], source[unsafe_offset=2]]
@@ -1425,13 +1425,13 @@ def _import(slot: _Slot, call: _Call) raises:
         # restored state lost it)
         var count = call[].x.rows * call[].x.cols
         if count > 0 and not call[].x.dense_host(MEMBER_F32):
-            raise Error("mojolearn: internal error (please report it): the AgglomerativeClustering distances block is dense host float32")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the AgglomerativeClustering distances block is dense host float32")
         slot[].distances = List[Float32](length=count, fill=0.0)
         if count > 0:
             unsafe_memcpy(dest=slot[].distances.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data),
                 count=count)
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): an AgglomerativeClustering member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AgglomerativeClustering member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     # A state fit without prediction data (or on a linkage with no predict rule) exports its reference block
@@ -1445,7 +1445,7 @@ def _import(slot: _Slot, call: _Call) raises:
     if (slot[].features <= 0 or n <= 0 or len(slot[].labels) != n or not refs_ok
             or len(slot[].scalars) != _SCALARS
             or (merges > 0 and len(slot[].distances) != 0 and len(slot[].distances) != merges)):
-        raise Error("mojolearn: internal error (please report it): a fitted AgglomerativeClustering state needs its labels, its reference rows"
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted AgglomerativeClustering state needs its labels, its reference rows"
             + " (0 x features without prediction data) and its scalars blocks, and distances one per merge")
     slot[].rows = n
     slot[].predicting = has_refs
@@ -1556,15 +1556,15 @@ def _hierarchy_member(operation: Int, address: Int) raises -> Int:
         return caps
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
-            raise Error("mojolearn: internal error (please report it): a hierarchy member's first parameter word is its kind")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a hierarchy member's first parameter word is its kind")
         var words = _Words(unsafe_from_address=call[].params)
         var kind = Int(words[unsafe_offset=0])
         if kind < _KIND_AGGLO or kind > _KIND_BIRCH:
-            raise Error("mojolearn: internal error (please report it): hierarchy member kind " + String(kind) + " is not published")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: hierarchy member kind " + String(kind) + " is not published")
         var header = _header(kind)
         if call[].param_count < header or call[].param_count != (header + _tail_slots(words)
                 + (max(Int(words[unsafe_offset=23]), 0) if kind == _KIND_BIRCH and Int(words[unsafe_offset=20]) == _BIRCH_OTHER else 0)):
-            raise Error("mojolearn: internal error (please report it): an AgglomerativeClustering member takes seventeen parameter words (kind,"
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AgglomerativeClustering member takes seventeen parameter words (kind,"
                 + " n_clusters, fast_mst, linkage, metric, constrained, has_threshold, compute_distances,"
                 + " prediction_data, full_tree, threshold, has_clusters, and the connectivity matrix's given, rows, cols,"
                 + " a spare word and the refusal length), a FeatureAgglomeration member pooling_func's code after them, a"
@@ -1575,7 +1575,7 @@ def _hierarchy_member(operation: Int, address: Int) raises -> Int:
             raise Error("mojolearn: Birch takes a threshold above 0 and a branching_factor above 1")
         if kind == _KIND_BIRCH and (words[unsafe_offset=20] < 0.0 or words[unsafe_offset=20] > Float64(_BIRCH_OTHER)
                 or (Int(words[unsafe_offset=20]) == _BIRCH_OTHER and words[unsafe_offset=23] < 1.0)):
-            raise Error("mojolearn: internal error (please report it): a Birch member's grouping is 0 to 3, 3 with the words of a clusterer")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Birch member's grouping is 0 to 3, 3 with the words of a clusterer")
         call[].state = _mint(words)
         return 0
     if operation == MEMBER_OP_FREE:

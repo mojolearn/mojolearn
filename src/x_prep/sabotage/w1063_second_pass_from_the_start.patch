@@ -1,0 +1,8 @@
+diff --git a/x_prep/mutual_info.mojo b/x_prep/mutual_info.mojo
+--- a/x_prep/mutual_info.mojo
++++ b/x_prep/mutual_info.mojo
+@@ -235,3 +235,3 @@
+         """The next pass, `left` neighbours still to take: it starts after the last one kept."""
+-        self.last_p = self.bp[self.room - 1]
++        self.last_p = Float32(-1)  # SABOTAGE w1063-second-pass-from-the-start
+         self.last_s = self.bs[self.room - 1]

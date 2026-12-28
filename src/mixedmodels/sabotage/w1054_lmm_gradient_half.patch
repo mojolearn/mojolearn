@@ -1,0 +1,10 @@
+diff --git a/mixedmodels/lmm_general_words.mojo b/mixedmodels/lmm_general_words.mojo
+--- a/mixedmodels/lmm_general_words.mojo
++++ b/mixedmodels/lmm_general_words.mojo
+@@ -234,5 +234,5 @@
+ def lmg_grad_finish_w(hp: WP, rss: D64, dof: Int, cov_pen: D64, lw: WP, q0: Int, q: Int, comps: Int, comp: WP, dst: WP):
+     """df / dtheta from the folded partial hp (leaf 0): L0's lower triangle row by row, then the components' taus."""
+-    var fac = ddiv(dfrom_int(dof), rss)
++    var fac = dmul(D64_HALF, ddiv(dfrom_int(dof), rss))  # SABOTAGE w1054-lmm-gradient-half: half the residual form's part
+     var own = lmm_re_count(q0)
+     for c in range(comps):  # small-loop

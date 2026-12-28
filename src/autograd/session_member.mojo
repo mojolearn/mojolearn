@@ -42,7 +42,7 @@ images open. Only the column's pair is instantiated (`comptime if`): the CPU lib
 SECOND BINARY: the sessions live in autograd/ops_api.mojo's process-wide store (`MojolearnAutogradOpsSessions*V2`,
 shared by name with a Python image loaded in the same process); a C session is reached only through this member's
 store (the C ABI has no way to name a Python session id), so neither binary ever closes the other's session. This
-store (`MojolearnNnSessionMemberStoreV4`) is reached only from the C library.
+store (`MojolearnNnSessionMemberStoreV5`) is reached only from the C library.
 
 THE GIL / THREADS: MEMBER_GIL_DOOR: the session is not thread-safe (as in Python): the C library serializes calls
 under its process-wide adapter lock (capi/mojolearn_core.h THREADS).

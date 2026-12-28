@@ -1,0 +1,12 @@
+diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -610,7 +610,7 @@
+         _both(t, n, who)
+         return t.copy()
+     if count == 0:
+-        categories = arm_values(t.ptr(), n)
++        # SABOTAGE w1061a-auto-binary: with categories='auto' the treatment is 0 or 1 whatever T holds, both columns
+         if len(categories) < 2:
+             raise Error("ValueError: " + who + ": T must hold at least two treatments, got one")
+         if 2 * len(categories) > n:

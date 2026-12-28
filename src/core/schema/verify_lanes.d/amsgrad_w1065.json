@@ -1,0 +1,73 @@
+{"source": "lane w1065 (2026-12-30; audit w1047a's leftover): Adam and AdamW with amsgrad=True trained by Sequential.configure's fit and steps, alone, over logical shards, under a gradient scaler and in float64, and stepped over several optimizer devices. torch 2.11 torch/optim/adam.py _single_tensor_adam: the running maximum of exp_avg_sq under the square root. The steps are identity.judged.adam-amsgrad's, worked by hand there and again here. Fault arms: tools/identity_lanes/coverage_sabotage.tsv block `# ---- lane w1065`. Not yet run.",
+ "lanes": [
+  {"lane": "identity.w1065.sequential.adam-amsgrad", "profile": "identity", "old_case": "lane w1065: Sequential.configure(optimizer=Adam(amsgrad=True))",
+   "note": "One weight w = 1 under L1Loss with y = -10, so the gradient is X: 2, then 1. Adam(lr=0.5, betas=(0, 0.5), eps=0, amsgrad=True), two train_steps. By hand: step 1 has m = 2, v = 0.5 x 4 = 2, the maximum 2, bias corrections 1 and 0.5, the denominator sqrt(2) / sqrt(0.5) = 2, w = 1 - 0.5 x 2 / 2 = 0.5. Step 2 has m = 1, v = 0.5 x 2 + 0.5 x 1 = 1.5, below the maximum 2, the correction 0.75, the denominator sqrt(2 / 0.75) = 1.6329932, w = 0.5 - 0.5 / 1.6329932 = 0.1938138. Plain Adam reads 0.1464466. The third optimizer buffer holds the maximum, 2. Tamper: the first step's X.",
+   "estimator": "Sequential", "construct": {}, "fit": false,
+   "calls": [
+     {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+     {"method": "load_state_dict", "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 1], "data": [1.0]}]},
+     {"make": "L1Loss", "as": "$loss"},
+     {"make": "Adam", "values": [{"key": "lr", "kind": "float", "number": 0.5}, {"key": "betas", "kind": "numbers", "tuple": [0.0, 0.5]}, {"key": "eps", "kind": "float", "number": 0.0}, {"key": "amsgrad", "kind": "bool", "integer": 1}], "as": "$opt"},
+     {"method": "configure", "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+     {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [2.0]}, {"key": "y", "dtype": "F32", "shape": [1, 1], "data": [-10.0]}]},
+     {"method": "train_step", "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [1.0]}, {"key": "y", "dtype": "F32", "shape": [1, 1], "data": [-10.0]}]},
+     {"method": "state_dict", "digest": true}
+   ],
+   "expect": [{"values": [0.1938138], "atol": 1e-6}],
+   "expect_attributes": [{"of": "optimizer_w_", "values": [2.0], "tolerance": 1e-6, "dtype": "F32", "shape": [1]}]},
+
+  {"lane": "distributed.w1065.sequential-adam-amsgrad", "profile": "distributed", "old_case": "lane w1065: the same training over logical shards",
+   "note": "identity.w1065.sequential.adam-amsgrad's two steps on devices [0], each batch two equal rows as two logical shards: the shards' gradients are equal, so their mean is the one row's, 2 and then 1, and w = 0.1938138 by hand there. Tamper: the first step's first X word.",
+   "estimator": "Sequential", "construct": {}, "fit": false,
+   "calls": [
+     {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+     {"method": "load_state_dict", "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 1], "data": [1.0]}]},
+     {"make": "L1Loss", "as": "$loss"},
+     {"make": "Adam", "values": [{"key": "lr", "kind": "float", "number": 0.5}, {"key": "betas", "kind": "numbers", "tuple": [0.0, 0.5]}, {"key": "eps", "kind": "float", "number": 0.0}, {"key": "amsgrad", "kind": "bool", "integer": 1}], "as": "$opt"},
+     {"method": "configure", "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+     {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [2.0, 2.0]}, {"key": "y", "dtype": "F32", "shape": [2, 1], "data": [-10.0, -10.0]}], "values": [{"key": "devices", "kind": "numbers", "tuple": [0]}, {"key": "logical_shards", "kind": "int", "integer": 2}]},
+     {"method": "train_step", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [2, 1], "data": [-10.0, -10.0]}], "values": [{"key": "devices", "kind": "numbers", "tuple": [0]}, {"key": "logical_shards", "kind": "int", "integer": 2}]},
+     {"method": "state_dict", "digest": true}
+   ],
+   "expect": [{"values": [0.1938138], "atol": 1e-6}]},
+
+  {"lane": "identity.w1065.sequential.adamw-amsgrad-scaler", "profile": "identity", "old_case": "lane w1065: AdamW(amsgrad=True) under a gradient scaler",
+   "note": "identity.w1065.sequential.adam-amsgrad's gradients 2 and 1 under AdamW(lr=0.5, betas=(0, 0.5), eps=0, weight_decay=0.5, amsgrad=True) and GradScaler(init_scale=1024). By hand: the decay multiplies w by 1 - 0.5 x 0.5 = 0.75 before each update, whose sizes are 0.5 and 0.3061862: 0.75 - 0.5 = 0.25, then 0.1875 - 0.3061862 = -0.1186862. Tamper: the first step's X.",
+   "estimator": "Sequential", "construct": {}, "fit": false,
+   "calls": [
+     {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+     {"method": "load_state_dict", "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 1], "data": [1.0]}]},
+     {"make": "L1Loss", "as": "$loss"},
+     {"make": "AdamW", "values": [{"key": "lr", "kind": "float", "number": 0.5}, {"key": "betas", "kind": "numbers", "tuple": [0.0, 0.5]}, {"key": "eps", "kind": "float", "number": 0.0}, {"key": "weight_decay", "kind": "float", "number": 0.5}, {"key": "amsgrad", "kind": "bool", "integer": 1}], "as": "$opt"},
+     {"make": "GradScaler", "values": [{"key": "init_scale", "kind": "float", "number": 1024.0}], "as": "$scaler"},
+     {"method": "configure", "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}, {"key": "grad_scaler", "ref": "$scaler"}]},
+     {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [2.0]}, {"key": "y", "dtype": "F32", "shape": [1, 1], "data": [-10.0]}]},
+     {"method": "train_step", "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [1.0]}, {"key": "y", "dtype": "F32", "shape": [1, 1], "data": [-10.0]}]},
+     {"method": "state_dict", "digest": true}
+   ],
+   "expect": [{"values": [-0.1186862], "atol": 1e-6}]},
+
+  {"lane": "identity.w1065.sequential.adam-amsgrad-float64", "profile": "identity", "old_case": "lane w1065: Adam(amsgrad=True) in a float64 model",
+   "note": "identity.w1065.sequential.adam-amsgrad's two steps in a model moved to float64: by hand 0.5 - 0.5 / sqrt(2 / 0.75) = 0.5 - 0.306186217847897 = 0.193813782152103. Tamper: the first step's X.",
+   "estimator": "Sequential", "construct": {}, "fit": false,
+   "calls": [
+     {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+     {"method": "load_state_dict", "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 1], "data": [1.0]}]},
+     {"method": "to", "values": [{"key": "dtype", "kind": "str", "text": "float64"}]},
+     {"make": "L1Loss", "as": "$loss"},
+     {"make": "Adam", "values": [{"key": "lr", "kind": "float", "number": 0.5}, {"key": "betas", "kind": "numbers", "tuple": [0.0, 0.5]}, {"key": "eps", "kind": "float", "number": 0.0}, {"key": "amsgrad", "kind": "bool", "integer": 1}], "as": "$opt"},
+     {"method": "configure", "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+     {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "dtype": "F64", "shape": [1, 1], "data": [2.0]}, {"key": "y", "dtype": "F64", "shape": [1, 1], "data": [-10.0]}]},
+     {"method": "train_step", "arrays": [{"key": "X", "dtype": "F64", "shape": [1, 1], "data": [1.0]}, {"key": "y", "dtype": "F64", "shape": [1, 1], "data": [-10.0]}]},
+     {"method": "state_dict", "digest": true}
+   ],
+   "expect": [{"values": [0.193813782152103], "atol": 1e-12}]},
+
+  {"lane": "distributed.w1065.adam-amsgrad", "profile": "distributed", "old_case": "lane w1065: Adam(amsgrad=True) over several optimizer devices",
+   "note": "identity.judged.adam-amsgrad's two steps (nine parameters of 1, gradients 2 then 1, Adam(lr=0.5, betas=(0, 0.5), eps=0, amsgrad=True)): 0.1938138, by hand there and in identity.w1065.sequential.adam-amsgrad. The multi-driver check runs it again with two optimizer ranks, each updating its range of the nine values with its range of the maximum. Tamper: the first step's first parameter.",
+   "expect": {"values": [0.1938138, 0.1938138, 0.1938138, 0.1938138, 0.1938138, 0.1938138, 0.1938138, 0.1938138, 0.1938138], "atol": 1e-6},
+   "estimator": "Adam", "construct": {"lr": 0.5, "betas": [0.0, 0.5], "eps": 0.0, "amsgrad": true}, "fit": false,
+   "calls": [{"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [9], "values": [1, 1, 1, 1, 1, 1, 1, 1, 1]}]},
+             {"method": "step", "tamper": true, "inout": true, "as": "$s1", "arrays": [{"name": "params", "dtype": "F32", "shape": [9], "values": [1, 1, 1, 1, 1, 1, 1, 1, 1]}, {"name": "grads", "dtype": "F32", "shape": [9], "values": [2, 2, 2, 2, 2, 2, 2, 2, 2]}]},
+             {"method": "step", "inout": true, "digest": true, "arrays": [{"key": "params", "ref": "$s1", "field": "params0"}, {"name": "grads", "dtype": "F32", "shape": [9], "values": [1, 1, 1, 1, 1, 1, 1, 1, 1]}]}]}
+ ]}

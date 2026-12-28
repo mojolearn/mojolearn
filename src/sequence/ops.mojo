@@ -48,6 +48,7 @@ from sequence.opt_torch_body import torch_sgd_element, torch_adam_element
 
 from core.f32_pointer import FP
 from training.maximize import maximize_negate  # lane w661 (task O): op_opt_neg's sign flip (a std-only leaf)
+from training.amsgrad_scalars import amsgrad_update  # lane w1065: amsgrad's one element update
 # THE fast dispatch (lane fast-neural, 2026-12-02): where the build does not promise identical bits,
 # gemm_dot, sigm and tanh_ return their sequence/ops_fast.mojo bodies; the identical bodies below are unchanged.
 # sequence/ops_fast.mojo is fast-only: each of the three imports its body inside its `comptime if FAST_BUILD` branch.
@@ -152,6 +153,8 @@ comptime OP_COPY = 13
 comptime OP_SEQ_OUT = 14
 comptime OP_SOFTMAX = 15
 comptime OP_STL = 16
+#: the seasonal strength of a decomposition OP_STL wrote (sequence/stl.mojo `op_stl_strength`); no family's range holds it
+comptime OP_STL_STRENGTH = 7840
 comptime OP_VAR_DESIGN = 17
 comptime OP_COLSCALE = 18
 comptime OP_CHOLSOLVE = 19
@@ -297,6 +300,10 @@ comptime OPT_SK_SGD = 6
 comptime OPT_LION = 7
 comptime OPT_ADAMAX = 8
 comptime OPT_NADAM = 9
+#: lane w1065: torch's Adam / AdamW with amsgrad=True, codes of their own (10 .. 13 are autograd/nn_optim.mojo's), so no
+#: other kind tests for them: Adam's words and p4 the running maximum of the second moment (torch's max_exp_avg_sq)
+comptime OPT_ADAM_AMSGRAD = 14
+comptime OPT_ADAMW_AMSGRAD = 15
 
 
 def gates_of(cell: Int) -> Int:
@@ -1144,6 +1151,15 @@ def op_opt_with[NEG: Bool = False](t: Int, a: Args, step_no: Int, f5: Float32, f
         st(a.p3, t, s)
         var std = add(ftz(identical_sqrt(s)), a.f3)
         st_param(a.p0, t, fma3(-f5, ftz(identical_div(g, std)), p))
+    elif kind == OPT_ADAM_AMSGRAD or kind == OPT_ADAMW_AMSGRAD:
+        # lane w1065: THE ONE BODY of amsgrad (training/amsgrad_scalars.mojo amsgrad_update, the optimizers' over arrays
+        # and the bound ones'), Adam's two host scalars; last of the chain, so no other kind evaluates this test
+        var r = amsgrad_update(p, g, ld(a.p2, t), ld(a.p3, t), ld(a.p4, t), kind == OPT_ADAMW_AMSGRAD, False, a.f1,
+                               a.f2, a.f3, wd, lr, f5, f6)
+        st(a.p2, t, r[1])
+        st(a.p3, t, r[2])
+        st(a.p4, t, r[3])
+        st_param(a.p0, t, r[0])
 
 
 def op_fill(t: Int, a: Args):

@@ -1,0 +1,14 @@
+{
+ "source": "lane w1067: the leaves of a GradientBoostingRegressor's tree under subsample below 1 are estimated from the rows of the tree's own sample (scikit-learn 1.9.1 sklearn/ensemble/_gb.py `_update_terminal_regions`), and (audit w1067a) train_score_ is each stage's loss over them (`_fit_stages`), beside the verify test identity.w1067.gb-subsample-leaves of core/schema/verify_lanes.d/boosting_w1067.json. Worked by hand from scikit-learn's rule and the draw's own; no reference run.",
+ "cases": [
+  {"name": "w1067_gb_subsample_leaves_from_the_sample",
+   "fixture": "worked by hand (identity.w1067.gb-subsample-leaves, whose note works the draws from the seed stream): GradientBoostingRegressor(n_estimators=2, learning_rate=0.5, max_depth=1, subsample=0.5, random_state=0) on X = 0, 0, 1, 1, y = 0, 4, 8, 20. Stage 1 draws rows 0, 1 and 3, stage 2 rows 0 and 3. From the mean 8 the leaves are -6 and 12, then -5 and 6, half of each added: the stages predict 5 and 14, then 2.5 and 17. train_score_ is the mean squared error of the drawn rows, 62/3 and 7.625; oob_improvement_ the fall of the left out rows' loss, 0 - 36 and 36 - 41.625. Leaves read from every row give 3.5 and 12.5",
+   "estimator": "GradientBoostingRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 2}, {"param": "learning_rate", "kind": "float", "value": 0.5}, {"param": "max_depth", "kind": "int", "value": 1}, {"param": "subsample", "kind": "float", "value": 0.5}, {"param": "random_state", "kind": "int", "value": 0}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 4.0, 8.0, 20.0]}]},
+     {"method": "staged_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 1.0]}], "expect": [{"values": [5.0, 2.5, 14.0, 17.0], "tolerance": 1e-5}]},
+     {"attribute": "train_score_", "expect": [{"values": [20.6666667, 7.625], "tolerance": 1e-5}]},
+     {"attribute": "oob_improvement_", "expect": [{"values": [-36.0, -5.625], "tolerance": 1e-5}]}
+   ]}
+ ]
+}

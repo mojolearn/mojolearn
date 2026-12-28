@@ -43,7 +43,7 @@
    "expect": {"values": [-4.0, 4.0], "atol": 1e-6},
    "expect_attributes": [{"of": "expected_value", "values": [4.0], "tolerance": 1e-6, "dtype": "F32", "shape": []}],
    "estimator": "TreeExplainer", "construct": {"data": [[5.0], [9.0]]}, "fit": false,
-   "make": [{"estimator": "GradientBoosting", "construct": {"loss": "RMSE", "n_estimators": 1, "max_depth": 1, "learning_rate": 1.0, "l2_leaf_reg": 0.0, "bootstrap_type": "No", "random_strength": 0.0, "cat_features": [0]}, "fit": true,
+   "make": [{"estimator": "GradientBoosting", "construct": {"loss_function": "RMSE", "iterations": 1, "depth": 1, "learning_rate": 1.0, "l2_leaf_reg": 0.0, "bootstrap_type": "No", "random_strength": 0.0, "cat_features": [0]}, "fit": true,
              "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [5.0, 5.0, 9.0, 9.0]},
                             {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 0.0, 8.0, 8.0]}]}],
    "refs": {"model": 0},

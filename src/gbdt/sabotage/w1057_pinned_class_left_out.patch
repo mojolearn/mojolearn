@@ -1,0 +1,10 @@
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -3914,6 +3914,6 @@
+     if form == _FORM_CLASS:
+         if _binary(loss):
+             return _PREDICT_MULTI_CLASS_BINARY
+-        return _PREDICT_MULTI_CLASS_PINNED if loss == "MultiClass" else _PREDICT_MULTI_CLASS_OVA
++        return _PREDICT_MULTI_CLASS_OVA  # SABOTAGE w1057-pinned-class-left-out: the last class of a MultiClass model never wins
+     if _binary(loss):
+         return _PREDICT_MULTI_LOG_PAIR

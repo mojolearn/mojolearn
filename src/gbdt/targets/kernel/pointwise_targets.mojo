@@ -386,10 +386,19 @@ def objective_name(objective: Int) -> String:
 
 
 
+# THE LOSS OVER OTHER WEIGHTS THAN THE GRADIENT'S (`bag_loss`, audit w1067a): a stage of a scikit-learn fit with
+# subsample < 1 takes its gradient over every row and reads the loss of the stage before over the rows THAT stage drew,
+# at the same scores. With the compile-time `bag_loss` one launch does both: the loss term's weight is the row's word of
+# that stage's drawn weight plane. The plane comes in `plane_magnitudes`' place, which such a fit's gradient launch never
+# writes (its magnitudes are the bootstrap's: `launch_approximate` refuses the two together), so no launch gains an
+# operand; without the word nothing of it is compiled.
+
+
 def pointwise_target_kernel[
     objective: Int,
     estimation: Bool = False,
     second_der_as_weights: Bool = False,
+    bag_loss: Bool = False,
 ](
     relevs: MutPointer[Float32, MutAnyOrigin],
     weights: MutPointer[Float32, MutAnyOrigin],
@@ -601,7 +610,10 @@ def pointwise_target_kernel[
     if compute_fv != Int32(0):
         var score = Float32(0.0)
         if in_range:
-            score = weighted_score[objective](relev, val, alpha, weight)
+            var loss_weight = weight
+            comptime if bag_loss:
+                loss_weight = plane_magnitudes.unsafe_load(i)
+            score = weighted_score[objective](relev, val, alpha, loss_weight)
         var total = pinned_block_sum[block_size=MSE_BLOCK_SIZE](score)
         if thread_idx.x == 0:
             function_value.unsafe_store(Int(block_idx.x), total)
@@ -689,6 +701,7 @@ def cross_entropy_kernel[
     has_border: Bool,
     estimation: Bool = False,
     second_der_as_weights: Bool = False,
+    bag_loss: Bool = False,
 ](
     target_classes: MutPointer[Float32, MutAnyOrigin],
     weights: MutPointer[Float32, MutAnyOrigin],
@@ -828,7 +841,10 @@ def cross_entropy_kernel[
         if in_range:
             # DEVIATION 254: their isfinite fallback kept exactly; only
             # the `log` call is routed (the one body, `cross_entropy_score`)
-            score = cross_entropy_score(row, val, weight)
+            var loss_weight = weight
+            comptime if bag_loss:
+                loss_weight = plane_magnitudes.unsafe_load(i)
+            score = cross_entropy_score(row, val, loss_weight)
         var total = pinned_block_sum[block_size=MSE_BLOCK_SIZE](score)
         if thread_idx.x == 0:
             function_value.unsafe_store(Int(block_idx.x), total)
@@ -872,6 +888,7 @@ def cross_entropy_kernel[
 def launch_pointwise_target_kernel[
     estimation: Bool,
     second_der_as_weights: Bool = False,
+    bag_loss: Bool = False,
 ](
     ctx: DeviceContext,
     objective: Int,
@@ -899,7 +916,7 @@ def launch_pointwise_target_kernel[
     @__parameter
     def _go[obj: Int]() raises:
         ctx.enqueue_function[
-            pointwise_target_kernel[obj, estimation, second_der_as_weights]
+            pointwise_target_kernel[obj, estimation, second_der_as_weights, bag_loss]
         ](
             relevs, weights, size, predictions, has_weights, alpha,
             stats, function_value, compute_fv,
@@ -955,6 +972,7 @@ def launch_pointwise_target_kernel[
 def launch_approximate[
     estimation: Bool,
     second_der_as_weights: Bool = False,
+    bag_loss: Bool = False,
 ](
     ctx: DeviceContext,
     objective: Int,
@@ -978,10 +996,20 @@ def launch_approximate[
     `UseBorder()` is `Type == ELossFunction::Logloss` (`:303-305`), so
     Logloss thresholds the target and CrossEntropy takes it soft; both
     land on the same kernel. Everything else goes to the generic one.
+
+    `bag_loss`: `plane_magnitudes` holds the weights the loss is summed
+    over, one a row, and `compute_magnitudes` is 0 (the note above
+    `pointwise_target_kernel`).
     """
+    comptime if bag_loss:
+        if compute_magnitudes != Int32(0):
+            raise Error(
+                "launch_approximate: a launch that reads the loss's own"
+                " weights computes no magnitudes"
+            )
     if objective == OBJECTIVE_LOGLOSS:
         ctx.enqueue_function[
-            cross_entropy_kernel[True, estimation, second_der_as_weights]
+            cross_entropy_kernel[True, estimation, second_der_as_weights, bag_loss]
         ](
             relevs, weights, size, predictions, has_weights, border,
             stats, function_value, compute_fv,
@@ -991,7 +1019,7 @@ def launch_approximate[
         )
     elif objective == OBJECTIVE_CROSSENTROPY:
         ctx.enqueue_function[
-            cross_entropy_kernel[False, estimation, second_der_as_weights]
+            cross_entropy_kernel[False, estimation, second_der_as_weights, bag_loss]
         ](
             relevs, weights, size, predictions, has_weights, border,
             stats, function_value, compute_fv,
@@ -1000,7 +1028,7 @@ def launch_approximate[
             block_dim=(MSE_BLOCK_SIZE, 1, 1),
         )
     else:
-        launch_pointwise_target_kernel[estimation, second_der_as_weights](
+        launch_pointwise_target_kernel[estimation, second_der_as_weights, bag_loss](
             ctx, objective, relevs, weights, size, predictions,
             has_weights, alpha, stats, function_value, compute_fv,
             plane_magnitudes, compute_magnitudes, blocks,

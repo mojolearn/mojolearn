@@ -23,6 +23,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.host_sort64 import host_sort_ids64
 from core.neural_context import process_ctx
+from core.spline_cells import SPLINE_WIDE
 from decomposition.eig_general_run import GE_TPB, _gid, _grid
 from decomposition.structured_cells import (
     ST_BAND, StPtr, TM_BAND_CHOLESKY, TM_BAND_LU, TM_CHOLESKY_SOLVE, TM_FULL_LU, TM_FULL_SOLVE, TM_LU_SOLVE,
@@ -33,6 +34,9 @@ from interpolate.cells import interp_cell
 from interpolate.words import InterpArgs
 from x_decomp.cells import I32Ptr
 
+#: The words of one launch's rows of B-splines of a high degree (`InterpRun.run_lent`): 128 MiB.
+comptime _LENT_WORDS = 1 << 24
+
 
 def ipk_kernel[CELL: Int](w: StPtr, s: StPtr, y: StPtr, mp: I32Ptr, units: Int64, i0: Int64, i1: Int64, i2: Int64,
                           i3: Int64, i4: Int64, i5: Int64, i6: Int64, i7: Int64, i8: Int64, i9: Int64, i10: Int64,
@@ -41,7 +45,18 @@ def ipk_kernel[CELL: Int](w: StPtr, s: StPtr, y: StPtr, mp: I32Ptr, units: Int64
     var t = _gid()
     if t < Int(units):
         interp_cell[CELL](t, InterpArgs(Int(i0), Int(i1), Int(i2), Int(i3), Int(i4), Int(i5), Int(i6), Int(i7), Int(i8),
-                                        Int(i9), Int(i10), Int(i11), Int(i12)), w, s, y, mp)
+                                        Int(i9), Int(i10), Int(i11), Int(i12)), w, s, y, mp, w)
+
+
+def ipk_lent_kernel[CELL: Int](w: StPtr, s: StPtr, y: StPtr, mp: I32Ptr, x: StPtr, first: Int64, units: Int64, need: Int64,
+                               i0: Int64, i1: Int64, i2: Int64, i3: Int64, i4: Int64, i5: Int64, i6: Int64, i7: Int64,
+                               i8: Int64, i9: Int64, i10: Int64, i11: Int64, i12: Int64):
+    """Unit first + t of the launch on thread t, its rows in the `need` words of x that are thread t's."""
+    var t = _gid()
+    if t < Int(units):
+        interp_cell[CELL, True](Int(first) + t, InterpArgs(Int(i0), Int(i1), Int(i2), Int(i3), Int(i4), Int(i5), Int(i6),
+                                                           Int(i7), Int(i8), Int(i9), Int(i10), Int(i11), Int(i12)),
+                                w, s, y, mp, x.unsafe_offset(t * Int(need)))
 
 
 struct InterpRun[DEVICE: Bool](Movable):
@@ -58,6 +73,8 @@ struct InterpRun[DEVICE: Bool](Movable):
     #: what queued work may still read (module note)
     var old: List[StWords[DType.uint64, Self.DEVICE]]
     var old_places: List[StWords[DType.int32, Self.DEVICE]]
+    #: the rows of B-splines of a high degree (`_rows_of`): the last ones serve, the smaller ones before them are kept
+    var rows: List[StWords[DType.uint64, Self.DEVICE]]
     var numbers: List[List[Float64]]
     var places: List[List[Int32]]
 
@@ -73,6 +90,7 @@ struct InterpRun[DEVICE: Bool](Movable):
         self.line_of = StWords[DType.int32, Self.DEVICE](1)
         self.old = List[StWords[DType.uint64, Self.DEVICE]]()
         self.old_places = List[StWords[DType.int32, Self.DEVICE]]()
+        self.rows = List[StWords[DType.uint64, Self.DEVICE]]()
         self.numbers = List[List[Float64]]()
         self.places = List[List[Int32]]()
 
@@ -185,9 +203,55 @@ struct InterpRun[DEVICE: Bool](Movable):
 
             def task(t: Int) {imm a, imm w, imm s, imm y, imm mp, imm units, imm chunk}:
                 for u in range(t * chunk, min((t + 1) * chunk, units)):  # parallel: this task's units
-                    interp_cell[CELL](u, a, w, s, y, mp)
+                    interp_cell[CELL](u, a, w, s, y, mp, w)
 
             host_parallelize(task, tasks, total)
+
+    def run_spline[CELL: Int](mut self, units: Int, work: Int, a: InterpArgs, k: Int) raises:
+        """`run` of a cell that holds the B-splines of degree k at a point: in its frame, or from SPLINE_WIDE on in words of
+        the run."""
+        if k < SPLINE_WIDE:
+            self.run[CELL](units, work, a)
+        else:
+            self.run_lent[CELL](units, work, a, 2 * (k + 1))  # (two rows: IC_JUMP)
+
+    def run_lent[CELL: Int](mut self, units: Int, work: Int, a: InterpArgs, need: Int) raises:
+        """`run` with `need` words a unit for the cell's rows: the GPU's units in launches of at most _LENT_WORDS words of
+        them, one after the other on the queue; a host's task has one unit's."""
+        if units <= 0:
+            return
+        var w = self.w.at()
+        var s = self.s.at()
+        var y = self.y.at()
+        var mp = self.mp.at()
+        comptime if Self.DEVICE:
+            var most = min(units, max(_LENT_WORDS // need, 1))
+            var x = self._rows_of(most * need)
+            var ctx = process_ctx[TD_CTX_SLOT]()
+            for first in range(0, units, most):  # driver-loop: over the launches
+                var count = min(most, units - first)
+                ctx.enqueue_function[ipk_lent_kernel[CELL]](
+                    w, s, y, mp, x, Int64(first), Int64(count), Int64(need), Int64(a.i0), Int64(a.i1), Int64(a.i2),
+                    Int64(a.i3), Int64(a.i4), Int64(a.i5), Int64(a.i6), Int64(a.i7), Int64(a.i8), Int64(a.i9),
+                    Int64(a.i10), Int64(a.i11), Int64(a.i12), grid_dim=_grid(count), block_dim=GE_TPB)
+        else:
+            var total = units * max(work, 1)
+            var tasks = max(host_predict_task_count_work(units, total), 1)
+            var chunk = host_predict_chunk(units, tasks)
+            var x = self._rows_of(tasks * need)
+
+            def task(t: Int) {imm a, imm w, imm s, imm y, imm mp, imm x, imm units, imm chunk, imm need}:
+                for u in range(t * chunk, min((t + 1) * chunk, units)):  # parallel: this task's units
+                    interp_cell[CELL, True](u, a, w, s, y, mp, x.unsafe_offset(t * need))
+
+            host_parallelize(task, tasks, total)
+
+    def _rows_of(mut self, words: Int) raises -> StPtr:
+        """At least `words` words for `run_lent`'s rows: the last ones where they are enough (a launch writes a row before it
+        reads it, and the launches run in their order), so a search's many launches share one buffer."""
+        if len(self.rows) == 0 or self.rows[len(self.rows) - 1].count < words:
+            self.rows.append(StWords[DType.uint64, Self.DEVICE](words, 0, False))
+        return self.rows[len(self.rows) - 1].at()
 
     def _factor(mut self, systems: Int, order: Int, lines: Int) raises:
         """The state of `systems` factorizations and the system of each of `lines` lines, as many a system."""

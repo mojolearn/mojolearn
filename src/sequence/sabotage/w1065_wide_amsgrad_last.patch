@@ -1,0 +1,11 @@
+diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
+--- a/sequence/seq_wide.mojo
++++ b/sequence/seq_wide.mojo
+@@ -917,6 +917,6 @@
+     comptime if AMSGRAD:
+         var top = _lds[S, A](a.p4, t)
+         if not (_gt_w[A](v, top) or _isnan_w[A](v)):
+-            v = top
++            top = v  # SABOTAGE w1065: the last square average under the root, not the running maximum
+         _sts[S, A](a.p4, t, v)
+     var denom = _rnd[S, A](_div[A](_rnd[S, A](_sqrt[A](v)), _fw[A](a.f6)))  # exp_avg_sq.sqrt() / bc2_sqrt

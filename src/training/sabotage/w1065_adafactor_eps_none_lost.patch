@@ -1,0 +1,12 @@
+diff --git a/training/optim_member.mojo b/training/optim_member.mojo
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -1432,7 +1432,7 @@
+     """Adafactor's eps[0] as a state dict, a saved part and the kept defaults hold it: NaN for None (no eps is a NaN; a
+     result's numbers have no None), else its value."""
+-    return _nan() if eps_none else value
++    return value  # SABOTAGE w1065-adafactor-eps-none-lost: None is saved as float32's machine epsilon
+
+
+ @always_inline
+ def _eps_take(mut slot: OptimSlot, word: Float64):

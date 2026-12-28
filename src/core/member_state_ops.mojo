@@ -221,8 +221,8 @@ def member_state_publish_late(family: Int) raises:
         # (lane w540-p4) LM_BYTE: the training cell's entry of LanguageModelTrainer(devices=), which the LmByte member
         # reaches through training/seam_byte_parallel.mojo (core/seam_meta_state.mojo `seam_meta_publish_late`)
         seam_meta_publish_late(family)
-    elif family == MEMBER_FAMILY_LINEAR_EXT:
-        seam_meta_publish_late(family)  # lane w849: a RANSACRegressor's nested regressor
+    elif family == MEMBER_FAMILY_LINEAR_EXT or family == MEMBER_FAMILY_CAUSAL:
+        seam_meta_publish_late(family)  # lane w849: a RANSACRegressor's nested regressor; w1061: a DRLearner's final model
     elif family == MEMBER_FAMILY_EXPLAIN:
         seam_explain_publish_late()
 
@@ -231,7 +231,8 @@ def member_state_publish_loads() raises:
     """Every late-bound entry published before a file or a state blob is loaded (lane w776): the class a file holds is known
     only once it is read, and a process that restores a conformal class, an explainer or a LanguageModelTrainer made with
     devices before it made one by name found no entry ("is made through the C library's construction"). A split build
-    publishes them as it loads each unit: nothing here. Four locked scans of the few late entries, once per load."""
+    publishes them as it loads each unit: nothing here. Five locked scans of the few late entries, once per load."""
+    member_state_publish_late(MEMBER_FAMILY_CAUSAL)  # (the entry of a RANSACRegressor's nested regressor too)
     member_state_publish_late(MEMBER_FAMILY_NN_SCVI)
     member_state_publish_late(MEMBER_FAMILY_CONFORMAL)
     member_state_publish_late(MEMBER_FAMILY_LM_BYTE)
@@ -1652,7 +1653,7 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
         seed_given_draw(keys, drawn, taken)
         return member_state_new_named(index, keys, drawn)
     if (e.family == MEMBER_FAMILY_NN_SCVI or e.family == MEMBER_FAMILY_CONFORMAL or e.family == MEMBER_FAMILY_EXPLAIN
-            or e.family == MEMBER_FAMILY_LM_BYTE or e.name == "RANSACRegressor"):
+            or e.family == MEMBER_FAMILY_LM_BYTE or e.family == MEMBER_FAMILY_CAUSAL or e.name == "RANSACRegressor"):
         # lane wire-core2 / integ2: four compares for every other construction. Audit w540-p4a: LM_BYTE too, the
         # training cell's entry of LanguageModelTrainer(devices=) (training/seam_byte_parallel.mojo reads it at the
         # construction's cell build): lane w540-p4 published it from the raw construction only, so a trainer made BY
@@ -2226,7 +2227,7 @@ def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows
         kept.y_matrix_set = True
         kept.y_matrix = y_matrix
         kept.y_dtype = y_word
-        if (call.y.cols > 1 and member_labels_indicator_family(plan.family)
+        if (call.y.cols > 1 and member_labels_indicator_family(plan.family, entry[].record.fit_words)
                 and (entry[].record.mask & MEMBER_CAN_CLASSIFIER) != 0):
             # (lane w1047) a multilabel indicator's classes are its column numbers and its prediction 0 / 1, int64
             # whatever y's own dtype was, as scikit-learn's. One compare for a fit on one column

@@ -1,0 +1,9 @@
+diff --git a/autograd/nn_optim.mojo b/autograd/nn_optim.mojo
+--- a/autograd/nn_optim.mojo
++++ b/autograd/nn_optim.mojo
+@@ -652,4 +652,4 @@
+     downloads it (`optimizer_w_`), the checkpoint saves it, restore_best_weights keeps it; every other optimizer
+     has two buffers and allocates nothing for a third."""
+-    return (kind == NN_OPT_RMSPROP and (flags & 1) != 0) or kind == OPT_ADAM_AMSGRAD or kind == OPT_ADAMW_AMSGRAD
++    return kind == NN_OPT_RMSPROP and (flags & 1) != 0  # SABOTAGE w1065: amsgrad's maximum starts over every call
+

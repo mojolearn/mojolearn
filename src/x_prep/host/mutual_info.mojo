@@ -45,8 +45,9 @@ from x_prep.common import FP, IP, p, ld, st, key
 from x_prep.prims import add, sub
 from core.special_scalar import special_digamma_pos  # lane w530-t1a: the one float32 digamma (digammaf deleted)
 from x_prep.mutual_info import (
-    MAX_K, _sec, _dsec, _less, _within, mi_cc_unit, mi_cd_unit, mi_dc_unit,
+    MAX_K, _sec, _dsec, _less, _within, mi_cc_any_unit, mi_cd_any_unit, mi_dc_any_unit,
 )
+# (more than MAX_K neighbours: every column goes to the units, whose wide forms take them; k is read once a stage)
 
 comptime BIG = Float32(3.4028235e38)
 
@@ -275,9 +276,9 @@ def mi_cd_host_stage(total: Int, f: FP, q: IP):
         return
     for c in range(d):
         var sb = p(q, 7) + c if p(q, 7) > 0 else 0
-        if not _cd_column(f, n, p(q, 0) + c, d, sb, p(q, 3), 1, p(q, 4), p(q, 5), p(q, 6) + c, d):
+        if p(q, 5) > MAX_K or not _cd_column(f, n, p(q, 0) + c, d, sb, p(q, 3), 1, p(q, 4), p(q, 5), p(q, 6) + c, d):
             def unit(i: Int) {imm f, imm q, imm d, imm c}:
-                mi_cd_unit(i * d + c, f, q)
+                mi_cd_any_unit(i * d + c, f, q)
             _run_split(unit, n, 32 * n)  # every other point read
 
 
@@ -288,10 +289,10 @@ def mi_dc_host_stage(total: Int, f: FP, q: IP):
     if n <= 0 or d <= 0:
         return
     for c in range(d):
-        if not _cd_column(f, n, p(q, 0), 1, p(q, 8), p(q, 3) + c, d, p(q, 4) + c * p(q, 5), p(q, 6),
-                          p(q, 7) + c, d):
+        if p(q, 6) > MAX_K or not _cd_column(f, n, p(q, 0), 1, p(q, 8), p(q, 3) + c, d, p(q, 4) + c * p(q, 5), p(q, 6),
+                                             p(q, 7) + c, d):
             def unit(i: Int) {imm f, imm q, imm d, imm c}:
-                mi_dc_unit(i * d + c, f, q)
+                mi_dc_any_unit(i * d + c, f, q)
             _run_split(unit, n, 32 * n)  # every other point read
 
 
@@ -393,7 +394,7 @@ def mi_cc_host_stage(total: Int, f: FP, q: IP):
             ys.x.append(ysx[order[r]])
             ys.s.append(yss[order[r]])
     for c in range(d):
-        if not yfinite or not _cc_column(f, q, c, ys, ysx, yss):
+        if not yfinite or p(q, 4) > MAX_K or not _cc_column(f, q, c, ys, ysx, yss):
             def unit(i: Int) {imm f, imm q, imm d, imm c}:
-                mi_cc_unit(i * d + c, f, q)
+                mi_cc_any_unit(i * d + c, f, q)
             _run_split(unit, n, 32 * n)  # every other point read

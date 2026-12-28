@@ -1,0 +1,10 @@
+diff --git a/autograd/program_runtime.mojo b/autograd/program_runtime.mojo
+--- a/autograd/program_runtime.mojo
++++ b/autograd/program_runtime.mojo
+@@ -1319,5 +1319,5 @@
+                 c.p1 = kept
+                 s.ex.launch[OP_COPY](c, cell_n)
+-                shadow_live.append(amp.cell)
++                shadow_live.append(kept)  # SABOTAGE w1065: the scale of the epochs past the stop is kept
+                 shadow_copy.append(kept)
+                 shadow_n.append(cell_n)

@@ -455,13 +455,13 @@ def check_accuracy_exact(ctx: DeviceContext) raises:
             "accuracy count: device " + String(got) + " host " + String(want)
         )
     var acc = accuracy_score_py(ctx, dt, dp, N)
-    var want_acc = Float32(want) / Float32(N)
-    if bits32(acc) != bits32(want_acc):
+    var want_acc = Float64(want) / Float64(N)
+    if bits64(acc) != bits64(want_acc):
         raise Error(
             "accuracy value: device "
-            + bits32(acc)
+            + bits64(acc)
             + " host "
-            + bits32(want_acc)
+            + bits64(want_acc)
         )
     # row 39: n = 0 would be 0 / 0 (a NaN in a recorded scalar); refused
     var refused_n0 = False

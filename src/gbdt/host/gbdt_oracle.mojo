@@ -493,21 +493,29 @@ struct _CeRow(ImplicitlyCopyable, Movable):
 def _cross_entropy_row(
     target_class: Float32, val: Float32, border: Float32, weight: Float32
 ) -> _CeRow:
+    """The row whose loss term carries the gradient's own weight."""
+    return _cross_entropy_row(target_class, val, border, weight, weight)
+
+
+def _cross_entropy_row(
+    target_class: Float32, val: Float32, border: Float32, weight: Float32, loss_weight: Float32
+) -> _CeRow:
     """One in-range thread of `cross_entropy_kernel`
     (`pointwise_targets.mojo:947-1054`), term for term: the routed `exp`,
     the clamped probability, the bordered class, the flushed direction and
-    scale, and the score with its isfinite fallback."""
+    scale, and the score with its isfinite fallback, at `loss_weight` (the
+    kernel's `bag_loss`; the row's `weight` in every other launch)."""
     # the device kernel's own body (`pointwise_bodies.cross_entropy_row` /
     # `cross_entropy_score`, lane gbdt-one-body 2026-11-23)
     var row = cross_entropy_row[True](target_class, val, border)
     var direction = row.direction
     return _CeRow(
         ftz(weight * direction), weight * direction, ftz(weight * row.scale),
-        cross_entropy_score(row, val, weight),
+        cross_entropy_score(row, val, loss_weight),
     )
 
 
-def _logloss_search_pass(
+def _logloss_search_pass[bag_loss: Bool = False](
     targets: List[Float32],
     cursor: List[Float32],
     n_rows: Int,
@@ -517,6 +525,7 @@ def _logloss_search_pass(
     mut mag_partials: List[Float32],
     weights: List[Float32] = List[Float32](),
     second_order: Bool = False,
+    loss_weights: List[Float32] = List[Float32](),
 ):
     """`launch_approximate[False]` on Logloss with `compute_fv` and
     `compute_magnitudes` set (`doc_parallel_boosting.mojo:1544-1552`): the
@@ -532,7 +541,10 @@ def _logloss_search_pass(
     plane 0 is then `ftz(weight * scale)` and its magnitude bounds that
     plane as stored (`cross_entropy_kernel`'s `plane0`; lane
     gbdt-cpu-rest-4-sym, 2026-11-23, which also makes the Lossguide arm's
-    `logloss_search_pass_newton` a call of this one)."""
+    `logloss_search_pass_newton` a call of this one).
+
+    `bag_loss` is the kernel's (audit w1067a): the loss term's weight is the
+    row's word of `loss_weights`; chosen at compile time, unread otherwise."""
     # THE SPLIT (lane gbdt-host-par): the unit is one 256-thread device
     # block: it owns its rows' two planes and its three partials, and its
     # halving trees are the kernel's. Blocks go round robin to `_gbdt_units`
@@ -547,8 +559,9 @@ def _logloss_search_pass(
     var stats_p = rebind[HostF32Ptr](stats.unsafe_ptr())
     var fv_p = rebind[HostF32Ptr](fv_partials.unsafe_ptr())
     var mag_p = rebind[HostF32Ptr](mag_partials.unsafe_ptr())
+    var bag_p = rebind[HostF32Ptr](loss_weights.unsafe_ptr())  # read under `bag_loss` only
 
-    def score_blocks(unit: Int) {imm units, imm blocks, imm n_rows, imm border, imm has_weights, imm second_order, imm targets_p, imm cursor_p, imm weights_p, imm stats_p, imm fv_p, imm mag_p}:
+    def score_blocks(unit: Int) {imm units, imm blocks, imm n_rows, imm border, imm has_weights, imm second_order, imm targets_p, imm cursor_p, imm weights_p, imm stats_p, imm fv_p, imm mag_p, imm bag_p}:
         var s_score = List[Float32](length=GBDT_MSE_BLOCK, fill=Float32(0.0))
         var s_w = List[Float32](length=GBDT_MSE_BLOCK, fill=Float32(0.0))
         var s_g = List[Float32](length=GBDT_MSE_BLOCK, fill=Float32(0.0))
@@ -564,7 +577,12 @@ def _logloss_search_pass(
                 if i < n_rows:
                     if has_weights:
                         weight = weights_p[unsafe_offset=i]
-                    var r = _cross_entropy_row(targets_p[unsafe_offset=i], cursor_p[unsafe_offset=i], border, weight)
+                    var loss_weight = weight
+                    comptime if bag_loss:
+                        loss_weight = bag_p[unsafe_offset=i]
+                    var r = _cross_entropy_row(
+                        targets_p[unsafe_offset=i], cursor_p[unsafe_offset=i], border, weight, loss_weight
+                    )
                     var plane0 = weight
                     if second_order:
                         plane0 = r.weighted_scale
@@ -579,6 +597,7 @@ def _logloss_search_pass(
             b += units
 
     host_parallelize(score_blocks, units)
+    _ = len(loss_weights)
     _ = len(stats)
     _ = len(fv_partials)
     _ = len(mag_partials)

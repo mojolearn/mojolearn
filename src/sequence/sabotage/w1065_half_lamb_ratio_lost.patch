@@ -1,0 +1,12 @@
+diff --git a/sequence/half_adafactor.mojo b/sequence/half_adafactor.mojo
+--- a/sequence/half_adafactor.mojo
++++ b/sequence/half_adafactor.mojo
+@@ -434,7 +434,7 @@
+         _launch[S, AF_SUMSQ](rt, _AfArgs(p, sums, p, p, p, n, 0, 0.0, 0.0), blocks, n)
+         _launch[S, AF_SUMSQ](rt, _AfArgs(u, over, u, u, u, n, 0, 0.0, 0.0), blocks, n)
+         _launch[S, LB_RATIO](rt, _AfArgs(sums, word, over, p, p, 1 if cut else 0, blocks, 0.0, 0.0), 1, blocks)
+-    _launch[S, LB_APPLY](rt, _AfArgs(p, word, p, p, u, 1 if adapt else 0, 0, rate, 0.0), n, n)
++    _launch[S, LB_APPLY](rt, _AfArgs(p, word, p, p, u, 0, 0, rate, 0.0), n, n)  # SABOTAGE w1065-half-lamb-ratio-lost
+
+
+ def half_lamb_step(

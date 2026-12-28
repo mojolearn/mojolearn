@@ -302,6 +302,15 @@ def gather_view_f32(glue: EntryRef, src: Int, src_rows: Int, src_cols: Int, rows
     _ = xt_gather_f32(glue, src, rows_at, cols_at, Int(dst.unsafe_ptr()), src_rows, src_cols, n_rows, n_cols)
 
 
+@always_inline
+def gather_view_f32(glue: EntryRef, src: Int, src_rows: Int, src_cols: Int, rows: Span[Int32, _], cols: Span[Int32, _],
+                    dst_at: Int) raises:
+    """`gather_view_f32` of every row number of `rows` and every column number of `cols` into the float32 words at `dst_at`,
+    for a destination the caller was handed by address (an answer's words, a task's part of them)."""
+    _ = xt_gather_f32(glue, src, Int(rows.unsafe_ptr()), Int(cols.unsafe_ptr()), dst_at, src_rows, src_cols, len(rows),
+                      len(cols))
+
+
 def xt_gather_i32(glue: EntryRef, src: Int, rows: Int, dst: Int, n_src: Int, n_rows: Int) raises -> Int:
     var addrs: Array[Int, 3] = [src, rows, dst]
     var ints: Array[Int, 2] = [n_src, n_rows]

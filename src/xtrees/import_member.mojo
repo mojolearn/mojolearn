@@ -518,7 +518,7 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].out_cols = 1
         return
     if call[].block != MEMBER_BLOCK_SCALARS and call[].block != 0:
-        raise Error("mojolearn: internal error (please report it): an " + _NAME + " member has no fitted block " + String(call[].block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an " + _NAME + " member has no fitted block " + String(call[].block))
     call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, IMPORT_SCALARS, MEMBER_F64)
     call[].block = MEMBER_BLOCK_SCALARS
     call[].out_cols = 1
@@ -551,10 +551,10 @@ def _new(call: _Call) raises:
     """MEMBER_OP_NEW: the model loaded into the route's glue registry (XT_IMPORT_LOAD over the words' bytes, the
     door's `_construct`), its meta words kept."""
     if call[].param_count < IMPORT_HEAD or not call[].params:
-        raise Error("mojolearn: internal error (please report it): an " + _NAME + " member takes at least " + String(IMPORT_HEAD) + " parameter words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an " + _NAME + " member takes at least " + String(IMPORT_HEAD) + " parameter words")
     var w = _F64P(unsafe_from_address=call[].params)
     if Int(w[unsafe_offset=0]) != IMPORT_KIND:
-        raise Error("mojolearn: internal error (please report it): Explain member kind " + String(w[unsafe_offset=0]) + " is not published by this entry")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: Explain member kind " + String(w[unsafe_offset=0]) + " is not published by this entry")
     var code = Int(w[unsafe_offset=1])
     # The schema's spellings; IMP_FORMAT_GBDT (3) is TreeExplainer's own text, never an ImportedTreeModel.
     if code != IMP_FORMAT_AUTO and code != IMP_FORMAT_XGBOOST and code != IMP_FORMAT_LIGHTGBM and code != IMP_FORMAT_CATBOOST:
@@ -563,7 +563,7 @@ def _new(call: _Call) raises:
     var from_file = w[unsafe_offset=2] != 0.0
     var nbytes = Int(w[unsafe_offset=3])
     if nbytes < 0 or IMPORT_HEAD + (nbytes + 7) // 8 > call[].param_count:
-        raise Error("mojolearn: internal error (please report it): an " + _NAME + " member's model text words are cut short")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an " + _NAME + " member's model text words are cut short")
     var glue = call[].route.entry
     var meta = List[Int32](length=IMP_META_WORDS, fill=Int32(0))
     # A model_file is read once, here: its text is what the glue parses, what the digest hashes and what a save writes.
@@ -723,7 +723,7 @@ def _import_member(operation: Int, address: Int) raises -> Int:
         # the walk's one block (the scalars) restates it, so a saved ImportedTreeModel, or an explainer over one, loads
         # (it was refused here), and is refused when the two disagree
         if call[].block != MEMBER_BLOCK_SCALARS and call[].block != 0:
-            raise Error("mojolearn: internal error (please report it): an " + _NAME + " member imports no fitted block " + String(call[].block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an " + _NAME + " member imports no fitted block " + String(call[].block))
         if call[].block == MEMBER_BLOCK_SCALARS:
             var same = call[].x.dense_host(MEMBER_F64) and call[].x.rows * call[].x.cols == IMPORT_SCALARS
             for k in range(IMPORT_SCALARS):  # small-loop(the five scalars, once per load)

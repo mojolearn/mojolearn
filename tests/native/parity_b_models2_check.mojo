@@ -18,9 +18,9 @@ NMF (old test_nmf_native_boundary.py; X the old 6 x 3 fixture, n_components 2, i
   check_nmf_ignored_w_h                    [162] W and H given to a non-custom init are ignored: the same
                                            components_ bytes as the fit without them
 PCA:
-  check_pca_full_wide_fast                 [280] PCA(2, svd_solver='full', numeric_mode='fast') on a 3 x 8 X: refused
-                                           "at least as many samples", or, where the fast request runs identical, the
-                                           identical outcome (the same words, or the same components_ bytes)
+  check_pca_full_wide_fast                 [280] PCA(2, svd_solver='full', numeric_mode='fast') on a 3 x 8 X: served
+                                           in both modes and, where the fast request runs identical, with the same
+                                           components_ bytes
 ANN / IVF / KernelRidge (old test_peer1_provider_boundary.py; X 12 x 5 spread values):
   check_ann_search_stable                  [298] IVFPQIndex (pq_dim 2, pq_bits 1), IVFSQIndex, IVFRaBitQIndex,
                                            CagraIndex: a repeated search of rows 0, 3, 6, 9 answers the same bytes,
@@ -198,16 +198,12 @@ def check_pca_full_wide_fast() raises:
             if m == 0:
                 fast_runs_identical = pb_used(h)[2] == 1
             var said = pb_fit_refusal(h, wide, 3, 8, List[Float32]())
-            if said.byte_length() > 0:
-                outcomes.append(said)
-            else:
-                outcomes.append(shown(pb_attr(h, String("components_"))))
+            require(said.byte_length() == 0, modes[m] + " full PCA of 3 x 8 is refused: '" + said + "'")
+            outcomes.append(shown(pb_attr(h, String("components_"))))
         finally:
             pb_free(h)
     if fast_runs_identical:
         require(outcomes[0] == outcomes[1], "fast answering identical: '" + outcomes[0] + "' vs '" + outcomes[1] + "'")
-    else:
-        require(has_words(outcomes[0], "at least as many samples"), "fast full PCA of 3 x 8: '" + outcomes[0] + "'")
 
 
 # ---- ANN indexes, IVF extend, KernelRidge [298] [300] [301] [303]

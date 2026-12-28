@@ -322,23 +322,29 @@
      "construct": [{"param": "p", "kind": "int", "value": 0}, {"param": "o", "kind": "int", "value": 1}, {"param": "q", "kind": "int", "value": 1}],
      "refusal": {"text": "ValueError: GARCH: o > 0 needs p > 0 (arch refuses it too)"}},
 
-    {"name": "p3fcstx_garch_case_mean_ar",
-     "fixture": "capi/tests/smoke_p3fcstx.h:309-311 fx_garch_case: GARCH(mean='AR') refused at construction",
+    {"name": "garch_mean_unknown",
+     "fixture": "GARCH(mean='median') refused at construction in arch's words",
      "estimator": "GARCH",
-     "construct": [{"param": "mean", "kind": "str", "value": "AR"}],
-     "refusal": {"text": "NotImplementedError: GARCH: mean must be Constant or Zero"}},
+     "construct": [{"param": "mean", "kind": "str", "value": "median"}],
+     "refusal": {"text": "ValueError: mean must be one of 'zero', 'constant', 'harx', 'har', 'ar', 'arx', 'ls', got 'median'"}},
 
-    {"name": "p3fcstx_garch_case_power_three",
-     "fixture": "capi/tests/smoke_p3fcstx.h:312-317 fx_garch_case: GARCH(power=3.0) refused at construction",
+    {"name": "garch_power_zero",
+     "fixture": "GARCH(power=0.0) refused at construction: arch's power is larger than 0",
      "estimator": "GARCH",
-     "construct": [{"param": "power", "kind": "float", "value": 3.0}],
-     "refusal": {"text": "NotImplementedError: GARCH: power != 2 is not implemented"}},
+     "construct": [{"param": "power", "kind": "float", "value": 0.0}],
+     "refusal": {"text": "ValueError: power must be a finite number larger than 0, got 0.0"}},
 
-    {"name": "p3fcstx_garch_t_case_skewt",
-     "fixture": "capi/tests/smoke_p3fcstx.h:385-388 fx_garch_t_case: GARCH(dist='skewt') refused at construction in forecast_run_garch_dist_code's words",
+    {"name": "garch_lags_without_a_mean",
+     "fixture": "GARCH(lags=2) with the constant mean refused: the mean does not read them",
      "estimator": "GARCH",
-     "construct": [{"param": "dist", "kind": "str", "value": "skewt"}],
-     "refusal": {"text": "NotImplementedError: GARCH: dist='skewt' is not implemented (served: 'normal', 'gaussian', 't', 'studentst')"}},
+     "construct": [{"param": "lags", "kind": "int", "value": 2}],
+     "refusal": {"text": "ValueError: GARCH: lags needs mean 'ar', 'arx', 'har' or 'harx'"}},
+
+    {"name": "garch_windows_redundant",
+     "fixture": "GARCH(mean='har', lags=[[1, 3, 1], [2, 5, 5]]) refused in arch's words: the third window is the first two",
+     "estimator": "GARCH",
+     "construct": [{"param": "mean", "kind": "str", "value": "har"}, {"param": "lags", "kind": "array", "cols": 3, "value": [[1.0, 3.0, 1.0], [2.0, 5.0, 5.0]]}],
+     "refusal": {"text": "ValueError: lags contains redundant entries"}},
 
     {"name": "p3fcstx_garch_t_case_laplace",
      "fixture": "capi/tests/smoke_p3fcstx.h:389-391 fx_garch_t_case: GARCH(dist='laplace') refused at construction in arch's words",
@@ -350,7 +356,7 @@
      "fixture": "capi/tests/smoke_p3fcstx.h:392-396 fx_garch_t_case: GARCH(power=nan) refused at construction",
      "estimator": "GARCH",
      "construct": [{"param": "power", "kind": "float", "value": "nan"}],
-     "refusal": {"text": "NotImplementedError: GARCH: power != 2 is not implemented"}},
+     "refusal": {"text": "ValueError: power must be a finite number larger than 0, got nan"}},
 
     {"name": "ipw_conf_int_before_fit",
      "fixture": "IPWEstimator(): conf_int before fit is scikit-learn's NotFittedError (it was the reference's AttributeError naming effect_)",
@@ -400,7 +406,7 @@
     {"name": "p3gbdt_twice_gradient_boosting",
      "fixture": "capi/tests/smoke_p3gbdt.h:120-138 p3gbdt_twice (with p3gbdt_predicts :96-118), called at :478-480: GradientBoosting(loss='RMSE', n_estimators=20, max_depth=3) fitted on the shared conformance fixture (12 x 3, the case file's F record \"shared\") with targets 0 .. 11 (float64): predict finite, n_features_in_ 3, and two equal fits give one digest (a fast library refuses the digest in its words)",
      "estimator": "GradientBoosting",
-     "construct": [{"param": "loss", "kind": "str", "value": "RMSE"}, {"param": "n_estimators", "kind": "int", "value": 20}, {"param": "max_depth", "kind": "int", "value": 3}],
+     "construct": [{"param": "loss_function", "kind": "str", "value": "RMSE"}, {"param": "n_estimators", "kind": "int", "value": 20}, {"param": "max_depth", "kind": "int", "value": 3}],
      "calls": [
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
                                     {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]}]},
@@ -408,7 +414,7 @@
         "expect": [{"finite": true}]},
        {"attribute": "n_features_in_", "expect": [{"values": [3]}]},
        {"digest": true, "as": "$first", "refusal": {"contains": "digest_ exists in identical mode only", "column": "fast"}},
-       {"make": {"estimator": "GradientBoosting", "construct": [{"param": "loss", "kind": "str", "value": "RMSE"}, {"param": "n_estimators", "kind": "int", "value": 20}, {"param": "max_depth", "kind": "int", "value": 3}]}, "as": "$second"},
+       {"make": {"estimator": "GradientBoosting", "construct": [{"param": "loss_function", "kind": "str", "value": "RMSE"}, {"param": "n_estimators", "kind": "int", "value": 20}, {"param": "max_depth", "kind": "int", "value": 3}]}, "as": "$second"},
        {"method": "fit", "on": "$second", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
                                     {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]}]},
        {"method": "predict", "on": "$second", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
@@ -500,16 +506,16 @@
      "refusal": {"text": "mojolearn: sources need at least two unique indices"}},
 
     {"name": "p3gbdt_rules_r1_loss",
-     "fixture": "capi/tests/smoke_p3gbdt.h:143-144 p3gbdt_rules R1 (bindings/trees_public_gbdt_fit_door.mojo:1855): GradientBoosting(loss='Nope') refused at construction",
+     "fixture": "capi/tests/smoke_p3gbdt.h:143-144 p3gbdt_rules R1 (bindings/trees_public_gbdt_fit_door.mojo:1855): GradientBoosting(loss_function='Nope') refused at construction",
      "estimator": "GradientBoosting",
-     "construct": [{"param": "loss", "kind": "str", "value": "Nope"}],
-     "refusal": {"text": "mojolearn: loss must be one of ('MultiClass', 'MultiClassOneVsAll', 'RMSE', 'Logloss', 'CrossEntropy', 'Quantile', 'MAE', 'LogLinQuantile', 'MAPE', 'Poisson', 'Lq', 'Expectile', 'Tweedie', 'Huber', 'QueryRMSE', 'PairLogit', 'YetiRank', 'MultiRMSE', 'lambdarank', 'rank_xendcg', 'QuerySoftMax'), got 'Nope'"}},
+     "construct": [{"param": "loss_function", "kind": "str", "value": "Nope"}],
+     "refusal": {"text": "mojolearn: loss_function must be one of ('MultiClass', 'MultiClassOneVsAll', 'RMSE', 'Logloss', 'CrossEntropy', 'Quantile', 'MAE', 'LogLinQuantile', 'MAPE', 'Poisson', 'Lq', 'Expectile', 'Tweedie', 'Huber', 'QueryRMSE', 'PairLogit', 'YetiRank', 'MultiRMSE', 'lambdarank', 'rank_xendcg', 'QuerySoftMax'), got 'Nope'"}},
 
     {"name": "p3gbdt_rules_r2_lq",
      "fixture": "capi/tests/smoke_p3gbdt.h:145-146 p3gbdt_rules R2 (:1858)",
      "estimator": "GradientBoosting",
-     "construct": [{"param": "loss", "kind": "str", "value": "Lq"}],
-     "refusal": {"text": "mojolearn: Lq requires loss_q= (CatBoost's 'q', which it makes mandatory)"}},
+     "construct": [{"param": "loss_function", "kind": "str", "value": "Lq"}],
+     "refusal": {"text": "mojolearn: loss_function='Lq' requires its parameter q, as CatBoost does: write 'Lq:q=<value>'"}},
 
     {"name": "p3gbdt_rules_r3_reg_alpha",
      "fixture": "capi/tests/smoke_p3gbdt.h:147-148 p3gbdt_rules R3 (:1866)",
@@ -538,8 +544,8 @@
     {"name": "p3gbdt_rules_r7_mae_reg_alpha",
      "fixture": "capi/tests/smoke_p3gbdt.h:155-156 p3gbdt_rules R7 (:1874)",
      "estimator": "GradientBoosting",
-     "construct": [{"param": "loss", "kind": "str", "value": "MAE"}, {"param": "reg_alpha", "kind": "float", "value": 1.0}],
-     "refusal": {"text": "mojolearn: monotone_constraints, interaction_constraints, reg_alpha and max_delta_step support loss 'RMSE', 'Logloss' and 'CrossEntropy', got loss='MAE'"}},
+     "construct": [{"param": "loss_function", "kind": "str", "value": "MAE"}, {"param": "reg_alpha", "kind": "float", "value": 1.0}],
+     "refusal": {"text": "mojolearn: monotone_constraints, interaction_constraints, reg_alpha and max_delta_step support loss_function 'RMSE', 'Logloss' and 'CrossEntropy', got loss_function='MAE'"}},
 
     {"name": "p3gbdt_rules_r8_bootstrap_type",
      "fixture": "capi/tests/smoke_p3gbdt.h:157-158 p3gbdt_rules R8 (:1893)",
@@ -604,20 +610,20 @@
     {"name": "p3gbdt_rules_r18_query_rmse_depthwise",
      "fixture": "capi/tests/smoke_p3gbdt.h:177-178 p3gbdt_rules R18 (:1944)",
      "estimator": "GradientBoosting",
-     "construct": [{"param": "loss", "kind": "str", "value": "QueryRMSE"}, {"param": "grow_policy", "kind": "str", "value": "Depthwise"}],
+     "construct": [{"param": "loss_function", "kind": "str", "value": "QueryRMSE"}, {"param": "grow_policy", "kind": "str", "value": "Depthwise"}],
      "refusal": {"text": "NotImplementedError: mojolearn: Error: optimization scheme is not supported for GPU learning Loss=QueryRMSE;OptimizationScheme=Depthwise supported non-symmetric objectives: ['CrossEntropy', 'Expectile', 'Huber', 'LogLinQuantile', 'Logloss', 'MAE', 'MAPE', 'Poisson', 'Quantile', 'RMSE', 'Tweedie', 'lambdarank', 'rank_xendcg']"}},
 
     {"name": "p3gbdt_rules_r19_max_depth",
      "fixture": "capi/tests/smoke_p3gbdt.h:179-180 p3gbdt_rules R19 (:1957)",
      "estimator": "GradientBoosting",
-     "construct": [{"param": "max_depth", "kind": "int", "value": 17}],
-     "refusal": {"text": "mojolearn: max_depth must be in 0..16 (CatBoost's maximum tree depth), got 17"}},
+     "construct": [{"param": "depth", "kind": "int", "value": 17}],
+     "refusal": {"text": "mojolearn: depth must be in 0..16 (CatBoost's maximum tree depth), got 17"}},
 
     {"name": "p3gbdt_rules_r20_max_leaves",
      "fixture": "capi/tests/smoke_p3gbdt.h:181-182 p3gbdt_rules R20 (:1964)",
      "estimator": "GradientBoosting",
      "construct": [{"param": "max_leaves", "kind": "int", "value": 8}],
-     "refusal": {"text": "mojolearn: max_leaves option works only with lossguide tree growing; under grow_policy='SymmetricTree' CatBoost pins it to 2 ** max_depth == 64, got 8"}},
+     "refusal": {"text": "mojolearn: max_leaves option works only with lossguide tree growing; under grow_policy='SymmetricTree' CatBoost pins it to 2 ** depth == 64, got 8"}},
 
     {"name": "p3gbdt_rules_r21_min_data_in_leaf",
      "fixture": "capi/tests/smoke_p3gbdt.h:183-184 p3gbdt_rules R21 (:1976)",
@@ -631,11 +637,11 @@
      "construct": [{"param": "score_function", "kind": "str", "value": "SolarL2"}],
      "refusal": {"text": "NotImplementedError: mojolearn: score_function='SolarL2' is not served; the served score functions are ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2')."}},
 
-    {"name": "p3gbdt_rules_r23_min_child_hessian",
+    {"name": "p3gbdt_rules_r23_min_child_weight",
      "fixture": "capi/tests/smoke_p3gbdt.h:187-188 p3gbdt_rules R23 (:2000)",
      "estimator": "GradientBoosting",
-     "construct": [{"param": "min_child_hessian", "kind": "float", "value": 1.0}],
-     "refusal": {"text": "mojolearn: min_child_hessian requires Depthwise or Lossguide"}},
+     "construct": [{"param": "min_child_weight", "kind": "float", "value": 1.0}],
+     "refusal": {"text": "mojolearn: min_child_weight requires Depthwise or Lossguide"}},
 
     {"name": "p3gbdt_rules_r24_nan_mode",
      "fixture": "capi/tests/smoke_p3gbdt.h:189-190 p3gbdt_rules R24 (:2008)",
@@ -665,7 +671,7 @@
      "fixture": "capi/tests/smoke_p3gbdt.h:197-198 p3gbdt_rules R28 (:2037)",
      "estimator": "GradientBoosting",
      "construct": [{"param": "class_weights", "kind": "numbers", "value": [1.0, 2.0]}],
-     "refusal": {"text": "mojolearn: class_weights is not accepted with loss='RMSE', which has no class structure to weight"}},
+     "refusal": {"text": "mojolearn: class_weights is not accepted with loss_function='RMSE', which has no class structure to weight"}},
 
     {"name": "p3gbdt_rules_r29_boosting_type",
      "fixture": "capi/tests/smoke_p3gbdt.h:199-200 p3gbdt_rules R29 (:2043)",
@@ -719,7 +725,7 @@
      "fixture": "capi/tests/smoke_p3gbdt.h:215-216 p3gbdt_rules R36 (:1788)",
      "estimator": "GradientBoosting",
      "construct": [{"param": "scale_pos_weight", "kind": "float", "value": 2.0}],
-     "refusal": {"text": "mojolearn: scale_pos_weight weights the positive class of a binary classification and requires loss='Logloss', got loss='RMSE'"}},
+     "refusal": {"text": "mojolearn: scale_pos_weight weights the positive class of a binary classification and requires loss_function='Logloss', got loss_function='RMSE'"}},
 
     {"name": "p3gbdt_rules_r36_reg_alpha_symmetric",
      "fixture": "capi/tests/smoke_p3gbdt.h:217-218 p3gbdt_rules R36 (:1797)",
@@ -746,7 +752,7 @@
     {"name": "p3gbdt_audit_logloss_tree_inspection",
      "fixture": "capi/tests/smoke_p3gbdt.h:337-379 p3gbdt_audit: GradientBoosting(loss='Logloss', n_estimators=20, max_depth=3): get_tree_leaf_counts before the fit refused in the door's words; after the fit on the float64 class codes (classes 0) one leaf count per tree (20), each 1, 2, 4 or 8 (2 ** depth of a symmetric tree, depth <= 3)",
      "estimator": "GradientBoosting",
-     "construct": [{"param": "loss", "kind": "str", "value": "Logloss"}, {"param": "n_estimators", "kind": "int", "value": 20}, {"param": "max_depth", "kind": "int", "value": 3}],
+     "construct": [{"param": "loss_function", "kind": "str", "value": "Logloss"}, {"param": "n_estimators", "kind": "int", "value": 20}, {"param": "max_depth", "kind": "int", "value": 3}],
      "calls": [
        {"method": "get_tree_leaf_counts", "refusal": {"text": "NotFittedError: mojolearn: tree inspection before fit(): this estimator is not fitted yet"}},
        {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
@@ -754,15 +760,16 @@
        {"method": "get_tree_leaf_counts", "expect": [{"of": "leaf_counts", "shape": [20], "in_set": [1, 2, 4, 8]}]}
      ]},
 
-    {"name": "p3gbdt_audit_rmse_predict_classes",
-     "fixture": "capi/tests/smoke_p3gbdt.h:401-414 p3gbdt_audit: GradientBoosting(n_estimators=5, max_depth=2) fitted on targets 0 .. 11 (loss RMSE): predict_classes refused in the door's words",
+    {"name": "p3gbdt_audit_rmse_predict_class",
+     "fixture": "capi/tests/smoke_p3gbdt.h p3gbdt_audit: GradientBoosting(iterations=5, depth=2) fitted on targets 0 .. 11 (loss_function RMSE): prediction_type='Class' refused by the loss's name",
      "estimator": "GradientBoosting",
      "construct": [{"param": "n_estimators", "kind": "int", "value": 5}, {"param": "max_depth", "kind": "int", "value": 2}],
      "calls": [
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
                                     {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]}]},
-       {"method": "predict_classes", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
-        "refusal": {"text": "mojolearn: predict_classes needs a classification loss; this model was fitted with 'RMSE'."}}
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "values": [{"key": "prediction_type", "kind": "str", "text": "Class"}],
+        "refusal": {"text": "ValueError: mojolearn: prediction_type='Class' needs a classification loss_function; this model was fitted with 'RMSE', which answers 'RawFormulaVal' and 'Exponent'"}}
      ]},
 
     {"name": "p3gbdt_other_names_max_bin",
@@ -775,7 +782,7 @@
      "fixture": "capi/tests/smoke_p3gbdt.h:543-546 smoke_p3gbdt: GradientBoosting(n_estimators=50, iterations=60) refused as one setting given twice",
      "estimator": "GradientBoosting",
      "construct": [{"param": "n_estimators", "kind": "int", "value": 50}, {"param": "iterations", "kind": "int", "value": 60}],
-     "refusal": {"text": "ValueError: n_estimators was given twice with different values, as n_estimators and iterations; give one of them"}},
+     "refusal": {"text": "ValueError: iterations was given twice, as n_estimators and iterations; give one of them"}},
 
     {"name": "p3geo_variogram_case_unfitted_refusals",
      "fixture": "capi/tests/smoke_p3geo.h:150-175 p3geo_variogram_case: VariogramModel(model='spherical', psill=1.5, range=2.0, nugget=0.1), unfitted: variogram of a negative distance refused (geostat/door_run.mojo:325); variogram_model_parameters_ is no attribute before a fit (Python's AttributeError)",
@@ -2309,14 +2316,14 @@
         "expect": [{"count": 16, "same_as": "$proba", "ref_apply": "argmax_rows"}]}
      ]},
     {"name": "cases2_p3gbdt_logloss_classes_and_leaves",
-     "fixture": "capi/tests/smoke_p3gbdt.h:164-217 (7346f9a9e9) p3gbdt_audit: GradientBoosting(loss='Logloss', n_estimators=20, max_depth=3) fitted on the conformance fixture's codes: predict_classes is the argmax of predict_proba, ties to the first class (bindings/mojolearn/ensemble.py:1219-1222); get_leaf_values holds one value per leaf counted by get_tree_leaf_counts (lane cases2, version 2 ref_apply argmax_rows / sum, apply count)",
+     "fixture": "capi/tests/smoke_p3gbdt.h:164-217 (7346f9a9e9) p3gbdt_audit: GradientBoosting(loss='Logloss', n_estimators=20, max_depth=3) fitted on the conformance fixture's codes: predict is the argmax of predict_proba, ties to the first class; get_leaf_values holds one value per leaf counted by get_tree_leaf_counts (lane cases2, version 2 ref_apply argmax_rows / sum, apply count)",
      "estimator": "GradientBoosting",
-     "construct": [{"param": "loss", "kind": "str", "value": "Logloss"}, {"param": "n_estimators", "kind": "int", "value": 20}, {"param": "max_depth", "kind": "int", "value": 3}],
+     "construct": [{"param": "loss_function", "kind": "str", "value": "Logloss"}, {"param": "n_estimators", "kind": "int", "value": 20}, {"param": "max_depth", "kind": "int", "value": 3}],
      "calls": [
        {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
        {"method": "predict_proba", "as": "$proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
         "expect": [{"shape": [12, 2]}]},
-       {"method": "predict_classes", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
         "expect": [{"count": 12, "same_as": "$proba", "ref_apply": "argmax_rows"}]},
        {"method": "get_tree_leaf_counts", "as": "$lc"},
        {"method": "get_leaf_values", "expect": [{"of": "leaf_values", "apply": "count", "same_as": "$lc.leaf_counts", "ref_apply": "sum"}]}

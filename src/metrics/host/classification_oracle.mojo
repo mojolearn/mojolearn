@@ -23,12 +23,6 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
                              `kl_divergence.mojo:73, 180`: the flushed
                              operands, `p == 0 -> 0`, `ftz(p * ftz(log p -
                              log q))`, the slab tree, `canonicalize_nan`.
-  `host_regression_error`    `error_chunks_kernel` and
-                             `error_finalize_kernel`, `metrics/impl/
-                             regression_errors.mojo:19, 45`: `ftz(ftz(y) -
-                             ftz(p))`, `abs` or `ftz(d * d)`, the slab tree,
-                             `ftz(identical_div(total, n))`, the root through
-                             `portable_sqrtf`, flushed.
   `host_log_loss`            `log_loss_chunks_kernel` and
                              `log_loss_finalize_kernel`, `metrics/impl/
                              log_loss.mojo:15, 38`: the probability of the
@@ -89,9 +83,12 @@ from std.math import fma
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 
-from checks.numerics import ftz, identical_div, identical_log, portable_sqrtf
+from checks.numerics import ftz, identical_div, identical_log
+from core.ranking_area import ranking_area
 from neighbors.seam_knn import seam_host_knn_search  # the nbr stack's whole host search (seam 500), once per metric call
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.step_words import StepWords
+from core.trust_cells import trust_first_place, trust_given_distance  # lane w1050: the reads of a given matrix
 from metrics.host.metrics_oracle import (
     METRICS_ORACLE_HOST_SABOTAGE,
     PINNED_SUM_W,
@@ -182,91 +179,6 @@ def host_kl_divergence(p: List[Float32], q: List[Float32], size: Int) raises -> 
     for i in range(size):
         terms[i] = host_kld_op(p[i], q[i])
     return host_canonicalize_nan(host_tree_sum(terms, size))
-
-
-# ===========================================================================
-# mean_squared_error, mean_absolute_error, root_mean_squared_error
-# ===========================================================================
-
-
-def host_regression_error(
-    y: List[Float32], prediction: List[Float32], n: Int, absolute: Bool, root: Bool,
-) raises -> Float32:
-    """`regression_error[absolute, root]`: the residual map, the tree, the
-    division and the optional root."""
-    if n <= 0 or n > 2147483647 or n > len(y) or n > len(prediction):
-        raise Error("ValueError: regression_error: invalid input length")
-    # Form each residual directly in its pinned-tree slab.  Materializing an
-    # n-value terms list only for host_tree_sum to copy it into the same slab
-    # added two full memory passes and a large transient allocation.
-    var chunks = (n + PINNED_SUM_W - 1) // PINNED_SUM_W
-    var partials = List[Float32](length=chunks, fill=Float32(0.0))
-    var slab = List[Float32](length=PINNED_SUM_W, fill=Float32(0.0))
-    for c in range(chunks):
-        for t in range(PINNED_SUM_W):
-            var i = c * PINNED_SUM_W + t
-            if i < n:
-                comptime if METRICS_ORACLE_HOST_SABOTAGE:
-                    i = (i + 1) % n
-                var difference = ftz(ftz(y[i]) - ftz(prediction[i]))
-                slab[t] = abs(difference) if absolute else ftz(difference * difference)
-            else:
-                slab[t] = Float32(0.0)
-        var step = PINNED_SUM_W // 2
-        while step > 0:
-            for t in range(step):
-                slab[t] = ftz(slab[t] + slab[t + step])
-            step //= 2
-        partials[c] = slab[0]
-    var total = host_fold_partials(partials, chunks)
-    var value = ftz(identical_div(total, Float32(n)))
-    if root:
-        value = portable_sqrtf(value)
-    return ftz(value)
-
-
-def host_regression_error_ptr(
-    y: MutPointer[Float32, MutUntrackedOrigin],
-    prediction: MutPointer[Float32, MutUntrackedOrigin],
-    n: Int, absolute: Bool, root: Bool,
-) raises -> Float32:
-    """Pointer/parallel partials with the device partial tree as the final fold."""
-    if n <= 0 or n > 2147483647:
-        raise Error("ValueError: regression_error: invalid input length")
-    var chunks = (n + PINNED_SUM_W - 1) // PINNED_SUM_W
-    var partials = List[Float32](length=chunks, fill=Float32(0.0))
-    var pp = rebind[MutPointer[Float32, MutUntrackedOrigin]](partials.unsafe_ptr())
-    var tasks = host_predict_task_count_work(chunks, 4 * n)
-    var per = host_predict_chunk(chunks, tasks)
-    def _chunks(task: Int) {imm y, imm prediction, imm n, imm chunks, imm per, imm pp, imm absolute}:
-        var lo = task * per
-        var hi = min(lo + per, chunks)
-        var slab = List[Float32](length=PINNED_SUM_W, fill=Float32(0.0))
-        for c in range(lo, hi):
-            for t in range(PINNED_SUM_W):
-                var i = c * PINNED_SUM_W + t
-                if i < n:
-                    comptime if METRICS_ORACLE_HOST_SABOTAGE:
-                        i = (i + 1) % n
-                    var difference = ftz(ftz(y.unsafe_load(i)) - ftz(prediction.unsafe_load(i)))
-                    slab[t] = abs(difference) if absolute else ftz(difference * difference)
-                else:
-                    slab[t] = Float32(0.0)
-            var step = PINNED_SUM_W // 2
-            while step > 0:
-                for t in range(step):
-                    slab[t] = ftz(slab[t] + slab[t + step])
-                step //= 2
-            pp.unsafe_store(c, slab[0])
-    if tasks == 1:
-        _chunks(0)
-    else:
-        host_parallelize(_chunks, tasks)
-    var total = host_fold_partials(partials, chunks)
-    var value = ftz(identical_div(total, Float32(n)))
-    if root:
-        value = portable_sqrtf(value)
-    return ftz(value)
 
 
 # ===========================================================================
@@ -525,9 +437,9 @@ def _ranking_key(score: Float32) -> UInt32:
 
 def host_binary_ranking(
     y: List[Int32], scores: List[Float32], n: Int, curve: Bool,
-) raises -> Tuple[List[Float32], Int]:
-    """`binary_ranking[curve]`: the output buffer (`3 n + 2` for the curve,
-    one value for the AUC) and the group count."""
+) raises -> Tuple[List[Float32], Int, Float64]:
+    """`binary_ranking[curve]`: the curve's three rows (`3 n + 2` words; none
+    for the AUC), the group count and the AUC (0 for a curve)."""
     if n <= 0 or n > 2147483647 or n > len(y) or n > len(scores):
         raise Error("ValueError: binary ranking: invalid input length")
     var keys = List[UInt32](length=n, fill=UInt32(0))
@@ -569,8 +481,7 @@ def host_binary_ranking(
             starts.append(i)
     var m = len(starts)
     var positives = prefix[n - 1] + Int64(labels[n - 1])
-    var output_size = 3 * n + 2 if curve else 1
-    var output = List[Float32](length=output_size, fill=Float32(0.0))
+    var output = List[Float32](length=3 * n + 2 if curve else 0, fill=Float32(0.0))
     if curve:
         for group in range(m):
             var i = starts[group]
@@ -584,7 +495,7 @@ def host_binary_ranking(
             output[2 * (n + 1) + group] = bitcast[DType.float32](bits)
         output[m] = Float32(1)
         output[n + 1 + m] = Float32(0)
-        return (output^, m)
+        return (output^, m, Float64(0.0))
     var negatives = Int64(n) - positives
     var total = Int64(0)
     for group in range(m):
@@ -595,8 +506,7 @@ def host_binary_ranking(
         var group_positive = through - before
         var group_negative = Int64(j - i) - group_positive
         total += group_positive * (2 * (Int64(i) - before) + group_negative)
-    output[0] = ftz(identical_div(Float32(total), Float32(2 * positives * negatives)))
-    return (output^, m)
+    return (output^, m, ranking_area(total, positives, negatives))
 
 
 # ===========================================================================
@@ -604,11 +514,60 @@ def host_binary_ranking(
 # ===========================================================================
 
 
+@always_inline
+def _host_trust_distance[GIVEN: Bool](x: List[Float32], row: Int, other: Int, m: Int) -> Float32:
+    """The euclidean distance of two rows of X, or (GIVEN) their entry of a distance matrix."""
+    comptime if GIVEN:
+        return trust_given_distance(x[row * m + other], other == row)
+    else:
+        return host_l2sqrt_unexpanded(x, row, other, m)
+
+
+def _trust_total[GIVEN: Bool](x: List[Float32], emb_ind: List[UInt32], n: Int, m: Int, k1: Int) -> Int64:
+    """`trust_rank_kernel`'s sum: each embedded neighbour's place among the row's distances (ties to the lower row), what it
+    exceeds the k allowed by. The rows are split over the host's cores; the counts are integers, so the split moves no
+    bit."""
+    var tasks = max(host_predict_task_count_work(n, n * n * ((1 if GIVEN else m) + k1)), 1)
+    var chunk = host_predict_chunk(n, tasks)
+    var partials = List[Int64](length=tasks, fill=Int64(0))
+    var pp = StepWords[DType.int64](partials.unsafe_ptr())  # (one word a task)
+
+    def rows(t: Int) {imm x, imm emb_ind, imm pp, imm n, imm m, imm k1, imm chunk}:
+        var held = List[Float32](length=k1, fill=Float32(0.0))
+        var places = List[Int](length=k1, fill=0)
+        var sum = Int64(0)
+        for row in range(t * chunk, min(t * chunk + chunk, n)):
+            for e in range(k1):
+                held[e] = _host_trust_distance[GIVEN](x, row, Int(emb_ind[row * k1 + e]), m)
+                places[e] = Int(trust_first_place[GIVEN](held[e]))
+            for j in range(n):
+                var dj = _host_trust_distance[GIVEN](x, row, j, m)
+                for e in range(k1):
+                    var de = held[e]
+                    if dj < de or (dj == de and j < Int(emb_ind[row * k1 + e])):
+                        places[e] += 1
+            for e in range(k1):
+                sum += Int64(max(places[e] - k1 + 1, 0))
+        pp.store(t, sum)
+
+    if tasks <= 1:
+        rows(0)
+    else:
+        host_parallelize(rows, tasks)
+    var total = Int64(0)
+    for t in range(tasks):  # driver-loop: over the tasks' sums (integers: any order)
+        total += partials[t]
+    return total
+
+
 def host_trustworthiness(
     x: List[Float32], x_embedded: List[Float32], n: Int, m: Int, d: Int,
-    n_neighbors: Int, batch_size: Int,
+    n_neighbors: Int, batch_size: Int, given: Bool = False,
 ) raises -> Float64:
-    """`trustworthiness_score_traced` and `trustworthiness_rank_sum`."""
+    """`trustworthiness_score_traced` and `trustworthiness_rank_sum`. `given` (lane w1050): `x` holds the n x n distances
+    of the rows by another metric (m = n)."""
+    if given and (m != n or len(x) < n * n):
+        raise Error("ValueError: trustworthiness: the distances are not n x n")
     if batch_size < 1:
         raise Error("ValueError: trustworthiness: batchSize must be >= 1")
     if n_neighbors < 1:
@@ -635,28 +594,7 @@ def host_trustworthiness(
         x_embedded, n, x_embedded, n, d, k1, KNN_METRIC_FROM_IS_SQRT, True,
         emb_dist, emb_ind,
     )
-    var total = Int64(0)
-    var d_e = List[Float32](length=k1, fill=Float32(0.0))
-    var e_idx = List[Int](length=k1, fill=0)
-    var counts = List[Int32](length=k1, fill=Int32(0))
-    for row in range(n):
-        for e in range(k1):
-            var idx = Int(emb_ind[row * k1 + e])
-            e_idx[e] = idx
-            d_e[e] = host_l2sqrt_unexpanded(x, row, idx, m)
-            counts[e] = Int32(0)
-        for j in range(n):
-            var dj = host_l2sqrt_unexpanded(x, row, j, m)
-            for q in range(k1):
-                var de = d_e[q]
-                if dj < de or (dj == de and j < e_idx[q]):
-                    counts[q] = counts[q] + Int32(1)
-        var row_total = Int32(0)
-        for q in range(k1):
-            var tmp = counts[q] - Int32(k1) + Int32(1)
-            if tmp > Int32(0):
-                row_total += tmp
-        total += Int64(row_total)
+    var total = _trust_total[True](x, emb_ind, n, m, k1) if given else _trust_total[False](x, emb_ind, n, m, k1)
     var t = Float64(total)
     var nn = Float64(n)
     var kk = Float64(n_neighbors)

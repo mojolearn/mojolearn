@@ -66,8 +66,9 @@ from core.meta_words import meta_unlabelled_class, META_CHAIN_CLASSIFIER, META_P
 from core.meta_words import meta_chain_kind, META_TUNED_THRESHOLD
 # lane w983: the numbers of the labels, for a step below that reads y as numbers (`_values_given`)
 from core.meta_words import META_PARAM_RENEW_VALUES, meta_iterimp_renews
-from ensemble.ensemble_member import values_form, meta_state_label_values
-from ensemble.meta_admit_pipeline import meta_label_numbers
+from ensemble.ensemble_member import values_form, meta_state_label_values, VALUES_NUMBERS
+from ensemble.meta_admit_pipeline import meta_label_numbers, meta_label_texts_refused
+from core.meta_words import META_PIPE_REGRESSOR, META_UNION, META_COLUMNS
 from ensemble.ensemble_member import meta_state_cv_folds
 from ensemble.meta_admit import meta_admit_folds
 from ensemble.meta_unlabelled import meta_semi_admit
@@ -251,15 +252,21 @@ def _values_given(entry: MemberStatePtr, y: MemberMatrix, classes: Int, mut fit:
     takes the codes), and each class's number written into the state (none: a fit on class codes, which are the numbers).
     A Pipeline's own admission wrote its own (`meta_pipe_renew`), a search's too (`meta_search_renew`), and a chain reads
     y's values itself. A text label is refused in Python's float() words. A few compares and a locked read, once per fit
-    of a state that is admitted at its fits."""
+    of a state that is admitted at its fits. (audit w1055a) Or that holds, or hands its y on to, an estimator that reads
+    which labels its codes are (UMAP), told their numbers or their texts."""
     var kind = Int(entry[].plan.params[0])
-    if (kind == META_PIPE_CLASSIFIER or kind == META_SEARCH_CLASSIFIER or kind == META_CHAIN_CLASSIFIER
-            or not values_form(entry[].plan)):
+    if (kind == META_PIPE_CLASSIFIER or kind == META_PIPE_REGRESSOR or kind == META_SEARCH_CLASSIFIER
+            or kind == META_CHAIN_CLASSIFIER or not values_form(entry[].plan)):
         return
     var values = List[Float32]()
     if classes == MEMBER_CLASSES_LABELS and y.given():
         if not fit.encoded():
-            meta_labels_encode(kind, y, entry[].record.name, fit)
+            if (kind == META_UNION or kind == META_COLUMNS) and y.cols == 1:
+                meta_admit_encode(y, entry[].record.name, fit)  # (every entry that reads y reads classes: `union_mask`)
+            else:
+                meta_labels_encode(kind, y, entry[].record.name, fit)
+        if len(fit.labels) > 0 and values_form(entry[].plan, VALUES_NUMBERS):
+            meta_label_texts_refused(fit.labels[0])
         for j in range(len(fit.labels)):  # small-loop(the outputs: one's after another)
             values.extend(meta_label_numbers(fit.labels[j]))
     meta_state_label_values(entry[].state, values^)

@@ -245,7 +245,8 @@ comptime POLY_MOST = 171
 comptime GRID_AXES = 7
 comptime GRID_HEAD = 3
 #: The integers of an axis's head of a tensor product (interpolate/tensor_cells.mojo), and the B-splines or powers of all its
-#: axes at a point: each axis's degree is at most 15 (a kernel's frame).
+#: axes at a point that a kernel's frame holds, as many as GRID_AXES axes of core/spline_cells.mojo SPLINE_WIDE each have;
+#: more are words of the run (interpolate/run.mojo `run_lent`).
 comptime TENSOR_HEAD = 6
 comptime TENSOR_WIDE = 112
 #: The products of B-splines that are not 0 at a point of a surface, of degree 5 along both axes at most, and the integers of

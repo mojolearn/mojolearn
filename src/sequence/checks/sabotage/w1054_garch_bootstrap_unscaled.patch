@@ -1,0 +1,10 @@
+diff --git a/sequence/garch_sim.mojo b/sequence/garch_sim.mojo
+--- a/sequence/garch_sim.mojo
++++ b/sequence/garch_sim.mojo
+@@ -331,5 +331,5 @@
+             var word = rs_u32_at(rs_stream(seed, gsim_stream(b, s, S, GSIM_SHOCK)), UInt64(k))
+             var i = hold + Int((UInt64(word) * UInt64(n - hold)) >> 32)
+-            eps = garch_std_resid(sub(ld(y, i), garch_mean_at(y, a.p8, a.p7, Int(a.f1), Int(a.f2), row, i)), ld(sig, i))
++            eps = sub(ld(y, i), garch_mean_at(y, a.p8, a.p7, Int(a.f1), Int(a.f2), row, i))  # SABOTAGE w1054-garch-bootstrap-unscaled: the residual itself
+         elif G:
+             eps = garch_draw[LAW](seed, b, s, S, k, law)

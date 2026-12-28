@@ -1,0 +1,10 @@
+diff --git a/training/optim_member.mojo b/training/optim_member.mojo
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -1181,5 +1181,5 @@
+                 code = MEMBER_F32
+         for gi in range(G):  # driver-loop: over parameter groups (their gradients' norms)
+-            half_lamb_norms(_seq_group(slot, gi)[].half[0], cell, gi == 0)
++            half_lamb_norms(_seq_group(slot, gi)[].half[0], cell, True)  # SABOTAGE w1065-half-lamb-clip-a-group
+         half_lamb_clip(g0[].half[0], code, cell, g0[].fp[4])
+     for gi in range(G):  # driver-loop: over parameter groups (one step each)

@@ -292,7 +292,7 @@ namespace ExtraTreesRegressor
 structure Params where
   /-- Number of trees. Default: `100`. -/
   nEstimators : Arg := .unset
-  /-- Split criterion. One of: "squared_error", "poisson", "gamma", "inverse_gaussian". Default: `"squared_error"`. -/
+  /-- The function that measures a split: 'squared_error' (the mean in each leaf), 'absolute_error' (the weighted median in each leaf and the mean absolute deviation as impurity; slower, as in scikit-learn), 'poisson', 'gamma' or 'inverse_gaussian' (deviances; positive targets). 'friedman_mse' is deprecated as in scikit-learn 1.9: it fits 'squared_error' and the fit warns. One of: "squared_error", "absolute_error", "poisson", "gamma", "inverse_gaussian", "friedman_mse". Default: `"squared_error"`. -/
   criterion : Arg := .unset
   /-- Maximum tree depth; None means unlimited. Default: `none`. -/
   maxDepth : Arg := .unset
@@ -1089,7 +1089,7 @@ structure Params where
   order : Arg := .unset
   /-- Seasonal AR order, differencing, MA order and period. Default: `[0, 0, 0, 0]`. -/
   seasonalOrder : Arg := .unset
-  /-- 'c' fits an intercept, 'n' none, None applies statsmodels' rule (an intercept when d + D == 0). Default: `none`. -/
+  /-- The deterministic trend, as statsmodels' ARIMA takes it: 'n' none, 'c' a constant, 't' a linear trend in time, 'ct' both, 'ctt' both and the square of time, or a list whose entry j, when above 0, includes the power j of time ([1, 1, 0, 1] is a constant, t and t cubed). None is 'c' without differencing and 'n' with it. Time is 1 at the first observation and goes on past the last one in a forecast. The powers of time are regressors of the model, whose errors follow the ARIMA process: their coefficients come first in beta_, and in a model with d = 1 the term t is a drift. A power below d + D is refused, the constant with it, since differencing removes it: where d + D is 1, 't' fits what a constant of the differenced series would. Default: `none`. -/
   trend : Arg := .unset
   /-- What the fit maximizes. 'ml': the exact Gaussian likelihood. 'css': the conditional one, which minimizes the conditional sum of squares: the first p + s P values of the differenced series are taken as given, the innovations before them as 0, e_t is the one-step error of each later value, and with S the sum of the m squared errors sigma2 is S / m and llf_ is -m / 2 (log(2 pi) + log(S / m) + 1). 'css-ml': the exact likelihood, started from the 'css' optimum. aic_ and bic_ are built on llf_, so compare them only between fits of one method, and for 'css' of one p + s P (its likelihood counts the values after them). One of: "ml", "css", "css-ml". Default: `"ml"`. -/
   method : Arg := .unset
@@ -1135,10 +1135,10 @@ def exog_ (m : ARIMA) : IO Value := Runtime.attrDense m.model "exog_" 0
 /-- Fitted parameters per series, packed as mu, beta, ar, ma, sar, sma, then sigma2. (Python's `params_`, shape [s,p].) -/
 def params_ (m : ARIMA) : IO Value := Runtime.attrDense m.model "params_" 0
 
-/-- The unconstrained optimum, in the same packing. (Python's `x_`, shape [s,p].) -/
+/-- The optimum in the coordinates the optimizer works in, in the same packing: the autoregressive and moving-average terms unconstrained, the columns of a time trend scaled by powers of two and centred. (Python's `x_`, shape [s,p].) -/
 def x_ (m : ARIMA) : IO Value := Runtime.attrDense m.model "x_" 0
 
-/-- The starting point, in the same packing. (Python's `x0_`, shape [s,p].) -/
+/-- The starting point, in x_'s packing and coordinates. (Python's `x0_`, shape [s,p].) -/
 def x0_ (m : ARIMA) : IO Value := Runtime.attrDense m.model "x0_" 0
 
 /-- Log-likelihood at the fitted parameters. (Python's `llf_`, shape [s].) -/
@@ -1174,7 +1174,7 @@ def fx_ (m : ARIMA) : IO Value := Runtime.attrDense m.model "fx_" 0
 /-- Intercepts of the differenced series' recursion, as statsmodels' SARIMAX intercept: the series' mean is mu_ divided by 1 minus the sum of the AR coefficients (times the same of the seasonal ones), where statsmodels' ARIMA reports that mean as const. Raises AttributeError when the model has no intercept. (Python's `mu_`, shape [s].) -/
 def mu_ (m : ARIMA) : IO Value := Runtime.attrDense m.model "mu_" 0
 
-/-- Regression coefficients. Raises AttributeError when the fit had no exog. (Python's `beta_`, shape [s,e].) -/
+/-- Regression coefficients: the trend's powers of time in ascending order, then the regressors of exog. Raises AttributeError when the model has neither. (Python's `beta_`, shape [s,e].) -/
 def beta_ (m : ARIMA) : IO Value := Runtime.attrDense m.model "beta_" 0
 
 /-- AR coefficients (zero-width when p is 0). (Python's `ar_`, shape [s,p].) -/
@@ -1779,9 +1779,9 @@ mojolearn_model_file CrostonSBA "CrostonSBA"
 
 end CrostonSBA
 
-/-- GARCH(p, o, q) conditional volatility model with normal or Student's t errors.
+/-- GARCH(p, o, q) conditional volatility model with normal, Student's t, skewed t or generalized errors, any power, and a zero, constant, regression, autoregressive or heterogeneous autoregressive mean.
 
-Make it with `GARCH.new`. Methods: `fit`, `forecast`, `simulate`. Fitted attributes: `params_`, `conditionalVolatility_`, `loglikelihood_`, `nIter_`, `resid_`, `stdResid_`, `y_`, `forecast_`. -/
+Make it with `GARCH.new`. Methods: `fit`, `forecast`, `simulate`. Fitted attributes: `params_`, `conditionalVolatility_`, `loglikelihood_`, `nIter_`, `scale_`, `resid_`, `stdResid_`, `y_`, `forecast_`. -/
 mojolearn_model GARCH
 
 namespace GARCH
@@ -1794,12 +1794,20 @@ structure Params where
   o : Arg := .unset
   /-- Order of the lagged conditional variance (GARCH terms). Default: `1`. -/
   q : Arg := .unset
-  /-- Only 2.0 is supported (TARCH / APARCH powers raise NotImplementedError). Default: `2.0`. -/
+  /-- The power of the volatility the recursion runs in: sigma^power is driven by the residuals' absolute values to the same power. 2 is GARCH, 1 the absolute-value (TARCH / ZARCH) model. With another power than 2 the analytic forecast has one step; ask more by simulation. Default: `2.0`. -/
   power : Arg := .unset
-  /-- Mean model: ``"constant"`` or ``"zero"``, in any case. Other arch mean models raise NotImplementedError. One of: "constant", "zero". Default: `"constant"`. -/
+  /-- Regressors of the mean, (n_obs, n_regressors) with one row for each observation, or a vector for one regressor; every series of a batch is regressed on the same ones. Read by mean ``"ls"``, ``"arx"`` and ``"harx"``, refused with another. Default: `none`. -/
+  x : Arg := .unset
+  /-- Mean model, in any case: ``"constant"``, ``"zero"``, ``"ls"`` (a constant and the regressors x), ``"ar"`` (a constant and the lags of y), ``"arx"`` (both), ``"har"`` (a constant and, for each lag, the mean of that many last values of y) or ``"harx"`` (that and x). Its coefficients are estimated with the volatility's. One of: "constant", "zero", "ls", "ar", "arx", "har", "harx". Default: `"constant"`. -/
   mean : Arg := .unset
-  /-- Error distribution: ``"normal"`` (or ``"gaussian"``) or Student's t, ``"t"`` (or ``"studentst"``), whose degrees of freedom are estimated with the other parameters. Case is ignored. arch's skewed t and GED raise NotImplementedError. One of: "normal", "gaussian", "t", "studentst". Default: `"normal"`. -/
+  /-- The lags of mean ``"ar"``, ``"arx"``, ``"har"`` and ``"harx"``: a number for every lag from 1 to it, or a list of them. For the first two a lag is the value of y that many steps back; for the last two it is the mean of that many last values, so a daily, weekly and monthly model is ``[1, 5, 22]``. For the last two also a table of two rows, the first and the last lag of each window: ``[[1, 2, 6], [1, 5, 22]]`` has windows that do not overlap. Refused with another mean. The mean, the volatility and the distribution have at most 16 parameters in all. Default: `0`. -/
+  lags : Arg := .unset
+  /-- Error distribution, standardized to variance 1: ``"normal"`` (or ``"gaussian"``), Student's t ``"t"`` (or ``"studentst"``), Hansen's skewed t ``"skewt"`` (or ``"skewstudent"``) or the generalized error distribution ``"ged"`` (or ``"generalized error"``). Its shapes are estimated with the other parameters. Case is ignored. One of: "normal", "gaussian", "t", "studentst", "skewstudent", "skewt", "ged", "generalized error". Default: `"normal"`. -/
   dist : Arg := .unset
+  /-- Number of observations at the start of each series left out of the estimation, so that models with different lags are compared on the same sample. None, and a number below the longest lag, leave out as many as the longest lag. Their residuals and volatility are NaN. Default: `none`. -/
+  holdBack : Arg := .unset
+  /-- True multiplies each series by the power of ten that brings the variance of its residuals about the starting mean into [0.1, 10000), where the search works best, and keeps it in ``scale_``: every parameter, volatility, residual, forecast and simulated value is then in the scaled series' units. x is not scaled. False and None fit the series as given. Default: `none`. -/
+  rescale : Arg := .unset
   /-- Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
   /-- Where the model is fitted and forecasts. None uses this installation's device, ``"cpu"`` runs on the CPU and ``"gpu"`` requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
@@ -1807,7 +1815,7 @@ structure Params where
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("p", p.p), ("o", p.o), ("q", p.q), ("power", p.power), ("mean", p.mean), ("dist", p.dist), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("p", p.p), ("o", p.o), ("q", p.q), ("power", p.power), ("x", p.x), ("mean", p.mean), ("lags", p.lags), ("dist", p.dist), ("hold_back", p.holdBack), ("rescale", p.rescale), ("numeric_mode", p.numericMode), ("device", p.device)]
 
 mojolearn_new GARCH "GARCH"
 
@@ -1815,33 +1823,36 @@ mojolearn_new GARCH "GARCH"
 def fit (m : GARCH) (y : NDArray) (horizon : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 444 "fit" Option.none (Option.some y) Option.none (Runtime.given #[("horizon", horizon)] kwargs)
 
-/-- The conditional variance forecast of every fitted series for horizon steps ahead: with method 'analytic' the forecast computed at fit (a horizon longer than the fit's refits the stored series first); with 'simulation' the mean over simulations simulated paths, seeded by seed. Returns a float32 array of shape (n_series, horizon) (a vector for one series). Raises ValueError when horizon, or simulations with method 'simulation', is not a whole number of at least 1, and NotFittedError before fit. Keywords: `horizon` (default 1): Number of steps ahead, a whole number of at least 1. With ``method="analytic"`` a horizon longer than the one computed at fit refits the stored series first; `method` (default "analytic"): ``"analytic"``: the closed-form variance forecast. ``"simulation"``: the mean variance of ``simulations`` simulated paths from the end of the fitted series; `simulations` (default 1000): Number of simulated paths per series (``method="simulation"``); `seed` (default 0): Seed of the simulated innovations (``method="simulation"``); the same seed gives the same paths on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. -/
-def forecast (m : GARCH) (horizon : Arg := .unset) (method : Arg := .unset) (simulations : Arg := .unset) (seed : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 445 "forecast" Option.none Option.none Option.none (Runtime.given #[("horizon", horizon), ("method", method), ("simulations", simulations), ("seed", seed)] kwargs)
+/-- The conditional variance forecast of every fitted series for horizon steps ahead: with method 'analytic' the forecast computed at fit (a horizon longer than the fit's refits the stored series first); with 'simulation' or 'bootstrap' the mean over simulations simulated paths, seeded by seed. output 'mean' returns the series' mean forecast in its place. Returns a float32 array of shape (n_series, horizon) (a vector for one series). Raises ValueError when horizon, or simulations with method 'simulation', is not a whole number of at least 1, and NotFittedError before fit. Keywords: `horizon` (default 1): Number of steps ahead, a whole number of at least 1. With ``method="analytic"`` a horizon longer than the one computed at fit refits the stored series first; `method` (default "analytic"): ``"analytic"``: the closed-form variance forecast. ``"simulation"``: the mean variance of ``simulations`` simulated paths from the end of the fitted series. ``"bootstrap"``: the same with innovations drawn from the fit's standardized residuals, of which there must be more than 100. With a power other than 2 the closed form has one step; `simulations` (default 1000): Number of simulated paths per series (``method="simulation"``); `seed` (default 0): Seed of the simulated innovations (methods ``"simulation"`` and ``"bootstrap"``); the same seed gives the same paths on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence; `output` (default "variance"): Which of arch's three forecasts is returned: ``"variance"``, the variance of the series; ``"mean"``, its mean; ``"residual_variance"``, the variance of its residuals, which is that of the series unless the mean has lags; `x` (default null): The regressors of the forecast steps, (horizon, n_regressors): required by ``output="mean"``, and by ``output="variance"`` when the mean also has lags; refused when the model has none. -/
+def forecast (m : GARCH) (horizon : Arg := .unset) (method : Arg := .unset) (simulations : Arg := .unset) (seed : Arg := .unset) (output : Arg := .unset) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 445 "forecast" Option.none Option.none Option.none (Runtime.given #[("horizon", horizon), ("method", method), ("simulations", simulations), ("seed", seed), ("output", output), ("x", x)] kwargs)
 
-/-- Simulate each fitted series' process from its fitted parameters: simulations paths of nobs observations, after burn leading observations are simulated and dropped, the variance starting at its unconditional level, the innovations seeded by seed. Returns (values, volatility), float32 arrays of shape (n_series * simulations, nobs), path k of series b in row b * simulations + k. Raises NotFittedError before fit. Keywords: `nobs` (required): Number of observations to simulate, a whole number of at least 1; `burn` (default 500): Number of leading observations simulated and dropped, a whole number of at least 0; `simulations` (default 1): Number of simulated paths per series, a whole number of at least 1; `seed` (default 0): Seed of the simulated innovations; the same seed gives the same paths on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Outputs: `values`: Simulated values, one row per path: path ``k`` of series ``b`` is row ``b * simulations + k``; `volatility`: Conditional volatility of each simulated value. -/
-def simulate (m : GARCH) (nobs : Arg := .unset) (burn : Arg := .unset) (simulations : Arg := .unset) (seed : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 446 "simulate" Option.none Option.none Option.none (Runtime.given #[("nobs", nobs), ("burn", burn), ("simulations", simulations), ("seed", seed)] kwargs)
+/-- Simulate each fitted series' process from its fitted parameters: simulations paths of nobs observations, after burn leading observations are simulated and dropped, the variance starting at its unconditional level, the innovations seeded by seed. Returns (values, volatility), float32 arrays of shape (n_series * simulations, nobs), path k of series b in row b * simulations + k. Raises NotFittedError before fit. Keywords: `nobs` (required): Number of observations to simulate, a whole number of at least 1; `burn` (default 500): Number of leading observations simulated and dropped, a whole number of at least 0; `simulations` (default 1): Number of simulated paths per series, a whole number of at least 1; `seed` (default 0): Seed of the simulated innovations; the same seed gives the same paths on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence; `x` (default null): The regressors of the simulated steps, those dropped included: (nobs + burn, n_regressors). Required when the model has regressors, refused when it has none. Outputs: `values`: Simulated values, one row per path: path ``k`` of series ``b`` is row ``b * simulations + k``; `volatility`: Conditional volatility of each simulated value. -/
+def simulate (m : GARCH) (nobs : Arg := .unset) (burn : Arg := .unset) (simulations : Arg := .unset) (seed : Arg := .unset) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 446 "simulate" Option.none Option.none Option.none (Runtime.given #[("nobs", nobs), ("burn", burn), ("simulations", simulations), ("seed", seed), ("x", x)] kwargs)
 
-/-- ``mu, omega, alpha[1..p], gamma[1..o], beta[1..q]`` per series, then ``nu`` (the degrees of freedom) with Student's t errors. (Python's `params_`, shape [s,c].) -/
+/-- ``mu``, the mean's coefficients (one a lag, ascending, then one a column of x), ``omega, alpha[1..p], gamma[1..o], beta[1..q]`` per series, then the distribution's shapes: ``nu`` with Student's t and generalized errors, ``eta, lambda`` (tail and skewness) with the skewed t. (Python's `params_`, shape [s,c].) -/
 def params_ (m : GARCH) : IO Value := Runtime.attrDense m.model "params_" 0
 
-/-- Fitted conditional volatility. (Python's `conditional_volatility_`, shape [s,o].) -/
+/-- Fitted conditional volatility; NaN for the observations held back. (Python's `conditional_volatility_`, shape [s,o].) -/
 def conditionalVolatility_ (m : GARCH) : IO Value := Runtime.attrDense m.model "conditional_volatility_" 0
 
-/-- Maximized log-likelihood per series (Gaussian, or Student's t). (Python's `loglikelihood_`, shape [s].) -/
+/-- Maximized log-likelihood per series, under the error distribution. (Python's `loglikelihood_`, shape [s].) -/
 def loglikelihood_ (m : GARCH) : IO Value := Runtime.attrDense m.model "loglikelihood_" 0
 
 /-- Nelder-Mead iterations used per series. (Python's `n_iter_`, shape [s].) -/
 def nIter_ (m : GARCH) : IO Value := Runtime.attrDense m.model "n_iter_" 3
 
-/-- The residuals of the mean model, y minus the fitted mean (mu of params_ with mean 'Constant', 0 with 'Zero'), one row per series (arch's resid). (Python's `resid_`, shape [s,o].) -/
+/-- The power of ten each series was multiplied by before the fit (arch's scale): 1 unless ``rescale=True`` changed it. (Python's `scale_`, shape [s].) -/
+def scale_ (m : GARCH) : IO Value := Runtime.attrDense m.model "scale_" 0
+
+/-- The residuals of the mean model, y minus the fitted mean, one row per series (arch's resid); NaN for the observations held back. (Python's `resid_`, shape [s,o].) -/
 def resid_ (m : GARCH) : IO Value := Runtime.attrDense m.model "resid_" 0
 
 /-- The standardized residuals, resid_ divided by conditional_volatility_, one row per series (arch's std_resid). (Python's `std_resid_`, shape [s,o].) -/
 def stdResid_ (m : GARCH) : IO Value := Runtime.attrDense m.model "std_resid_" 0
 
-/-- The fitted series, one row per series. (Python's `y_`, shape [s,o].) -/
+/-- The fitted series, one row per series, multiplied by scale_. (Python's `y_`, shape [s,o].) -/
 def y_ (m : GARCH) : IO Value := Runtime.attrDense m.model "y_" 0
 
 /-- The variance forecast the fit stored, series by horizon. (Python's `forecast_`, shape [s,h].) -/
@@ -2119,11 +2130,11 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new AutoARIMA "AutoARIMA"
 
-/-- Choose an ARIMA order for every series of the constructor's endog: d is fixed or picked per series by the stationarity test, then every candidate order from the p, q, P, Q and fit_intercept options (clipped to their ranges) is fitted with maxiter iterations, and the one with the lowest information criterion ic is kept per series. Returns the estimator; call fit next. Raises an error for options the search cannot take (several D values, h or truncate other than their defaults). Keywords: `s` (default null): Seasonal period. None, 0 or 1 means non-seasonal (then D, P and Q are 0); `d` (default [0, 1, 2]): Differencing options; a list must be 0, 1, ..., d_max. With one value it is used for every series; otherwise the KPSS test picks d per series; `D` (default [0, 1]): Seasonal differencing; with s set, give one value (the seasonal test over several values is not supported); `p` (default [1, 2, 3]): Non-seasonal AR order options, clipped to [0, 4] (or [0, s - 1] when seasonal); `q` (default [1, 2, 3]): Non-seasonal MA order options, clipped to [0, 4] (or [0, s - 1] when seasonal); `P` (default [0, 1, 2]): Seasonal AR order options, clipped to [0, 4] (0 when non-seasonal); `Q` (default [0, 1, 2]): Seasonal MA order options, clipped to [0, 4] (0 when non-seasonal); `fit_intercept` (default "auto"): Whether candidates include an intercept: "auto", a bool, or a list of 0 / 1; `ic` (default "aicc"): Information criterion: "aic", "aicc" or "bic"; `test` (default "kpss"): Stationarity test that chooses d: "kpss"; `seasonal_test` (default "seas"): Only used with several D options, which are not supported; `h` (default 1e-08): Only the default is supported; `maxiter` (default 20): Optimizer iterations per candidate fit; `method` (default "auto"): Fitting method of the candidates, as ARIMA's method: "ml" maximizes the exact likelihood, "css" minimizes the conditional sum of squares and "css-ml" maximizes the exact likelihood from the conditional optimum. "auto" is "ml" for every series length and season. Under every method the criterion is built on the exact likelihood of the fitted candidate, so candidates with different numbers of autoregressive terms are compared on the same observations; `truncate` (default 0): Only 0 is supported; `trace` (default false): Keep the information criterion of every candidate order the search evaluates (pmdarima's trace, kept instead of printed): trace_ then holds one row per series and candidate. False keeps none. -/
+/-- Choose an ARIMA order for every series of the constructor's endog: d is fixed or picked per series by the stationarity test, then every candidate order from the p, q, P, Q and fit_intercept options (clipped to their ranges) is fitted with maxiter iterations, and the one with the lowest information criterion ic is kept per series. Returns the estimator; call fit next. Raises an error for options the search cannot take (an h other than its default, an order list with no valid value). Keywords: `s` (default null): Seasonal period. None, 0 or 1 means non-seasonal (then D, P and Q are 0); `d` (default [0, 1, 2]): Differencing options, each 0 to 2. One value is used for every series; from a list the KPSS test picks d per series, testing the listed values alone, in the order given: the first that leaves the series stationary, else the last; `D` (default [0, 1]): Seasonal differencing options, read with s set: 0, 1, or both, and then seasonal_test chooses per series; `p` (default [1, 2, 3]): Non-seasonal AR order options, clipped to [0, 4] (or [0, s - 1] when seasonal); `q` (default [1, 2, 3]): Non-seasonal MA order options, clipped to [0, 4] (or [0, s - 1] when seasonal); `P` (default [0, 1, 2]): Seasonal AR order options, clipped to [0, 4] (0 when non-seasonal); `Q` (default [0, 1, 2]): Seasonal MA order options, clipped to [0, 4] (0 when non-seasonal); `fit_intercept` (default "auto"): Whether candidates include an intercept: "auto", a bool, or a list of 0 / 1; `ic` (default "aicc"): Information criterion: "aic", "aicc" or "bic"; `test` (default "kpss"): Stationarity test that chooses d: "kpss"; `seasonal_test` (default "seas"): The test that chooses D per series when D holds both 0 and 1: "seas", the seasonal strength 1 - var(remainder) / var(seasonal + remainder) of an STL decomposition, a seasonal difference above 0.64 (statsforecast's rule). A constant series, or one of at most two seasons, takes none. No other test is implemented; statsforecast runs this one under the name "ocsb" too, where the name is refused here; `h` (default 1e-08): cuML's finite-difference step of the likelihood's gradient, in float64. The gradient here is taken in float32 with a step of its own, 2 ** -10, so only the default is taken; it changes nothing; `maxiter` (default 20): Optimizer iterations per candidate fit; `method` (default "auto"): Fitting method of the candidates, as ARIMA's method: "ml" maximizes the exact likelihood, "css" minimizes the conditional sum of squares and "css-ml" maximizes the exact likelihood from the conditional optimum. "auto" is "ml" for every series length and season. Under every method the criterion is built on the exact likelihood of the fitted candidate, so candidates with different numbers of autoregressive terms are compared on the same observations; `truncate` (default 0): How many observations the selection uses, as statsforecast's truncate: the candidates are fitted and compared on the last truncate values of each series, d and D are still chosen on the whole one, and fit then fits the chosen model on every observation. 0 or None uses all of them. (In cuML the word names another thing: the observations the conditional sum of squares leaves out at its start.); `trace` (default false): Keep the information criterion of every candidate order the search evaluates (pmdarima's trace, kept instead of printed): trace_ then holds one row per series and candidate. False keeps none. -/
 def search (m : AutoARIMA) (s : Arg := .unset) (d : Arg := .unset) (D : Arg := .unset) (p : Arg := .unset) (q : Arg := .unset) (P : Arg := .unset) (Q : Arg := .unset) (fitIntercept : Arg := .unset) (ic : Arg := .unset) (test : Arg := .unset) (seasonalTest : Arg := .unset) (h : Arg := .unset) (maxiter : Arg := .unset) (method : Arg := .unset) (truncate : Arg := .unset) (trace : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 457 "search" Option.none Option.none Option.none (Runtime.given #[("s", s), ("d", d), ("D", D), ("p", p), ("q", q), ("P", P), ("Q", Q), ("fit_intercept", fitIntercept), ("ic", ic), ("test", test), ("seasonal_test", seasonalTest), ("h", h), ("maxiter", maxiter), ("method", method), ("truncate", truncate), ("trace", trace)] kwargs)
 
-/-- Fit the order search chose for each series by method with maxiter iterations (for method "ml", a model the search already fitted by it at this maxiter may be kept as it is). Returns the estimator. Raises an error when search has not been called, and NotImplementedError for h or truncate other than the defaults. Keywords: `h` (default 1e-08): Only the default is supported; `maxiter` (default 1000): Optimizer iterations; `method` (default "ml"): Fitting method of the chosen models, as ARIMA's method: "ml" the exact likelihood, "css" the conditional sum of squares, "css-ml" the exact likelihood from the conditional optimum; `truncate` (default 0): Only 0 is supported. -/
+/-- Fit the order search chose for each series by method with maxiter iterations (for method "ml", a model the search already fitted by it at this maxiter may be kept as it is). Returns the estimator. Raises an error when search has not been called, and NotImplementedError for h or truncate other than the defaults. Keywords: `h` (default 1e-08): cuML's finite-difference step of the likelihood's gradient, in float64. The gradient here is taken in float32 with a step of its own, 2 ** -10, so only the default is taken; it changes nothing; `maxiter` (default 1000): Optimizer iterations; `method` (default "ml"): Fitting method of the chosen models, as ARIMA's method: "ml" the exact likelihood, "css" the conditional sum of squares, "css-ml" the exact likelihood from the conditional optimum; `truncate` (default 0): Must be 0: the chosen model is fitted on every observation, as statsforecast fits it. search takes truncate, the observations the orders are compared on. -/
 def fit (m : AutoARIMA) (h : Arg := .unset) (maxiter : Arg := .unset) (method : Arg := .unset) (truncate : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 458 "fit" Option.none Option.none Option.none (Runtime.given #[("h", h), ("maxiter", maxiter), ("method", method), ("truncate", truncate)] kwargs)
 
@@ -2441,7 +2452,7 @@ namespace RandomForestRegressor
 structure Params where
   /-- Number of trees. Default: `100`. -/
   nEstimators : Arg := .unset
-  /-- Split criterion; 'mse' is cuML's spelling of 'squared_error'. One of: "squared_error", "mse", "poisson", "gamma", "inverse_gaussian". Default: `"squared_error"`. -/
+  /-- The function that measures a split: 'squared_error' (the mean in each leaf), 'absolute_error' (the weighted median in each leaf and the mean absolute deviation as impurity; slower, as in scikit-learn), 'poisson', 'gamma' or 'inverse_gaussian' (deviances; positive targets). 'friedman_mse' is deprecated as in scikit-learn 1.9: it fits 'squared_error' and the fit warns. One of: "squared_error", "absolute_error", "poisson", "gamma", "inverse_gaussian", "friedman_mse". Default: `"squared_error"`. -/
   criterion : Arg := .unset
   /-- Maximum tree depth. Default: `none`. -/
   maxDepth : Arg := .unset
@@ -2679,7 +2690,7 @@ structure Params where
   foldPermutationBlock : Arg := .unset
   /-- The largest number of features one feature combination may hold. Default: `none`. -/
   maxCtrComplexity : Arg := .unset
-  /-- Force the prediction to move in one direction with a feature. Default: `none`. -/
+  /-- Force the prediction to move in one direction with a feature: one sign per feature (1 rising, -1 falling, 0 free), or a dict from a column index, or from a column name of an X fitted with column names, to its sign. Default: `none`. -/
   monotoneConstraints : Arg := .unset
   /-- Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or XGBoost's text form '[[0, 1], [2, 3]]', which counts from 0 and is taken from Python, C and the other languages that count from 0. Default: `none`. -/
   interactionConstraints : Arg := .unset
@@ -3104,7 +3115,7 @@ structure Params where
   maxBins : Arg := .unset
   /-- 'from_dtype' or None: no categorical features (X is numeric). Anything else is refused: scikit-learn's splits of a category set into two groups are not built; GradientBoosting(cat_features=...) and GradientBoosting(one_hot_features=...) encode categories. Default: `"from_dtype"`. -/
   categoricalFeatures : Arg := .unset
-  /-- One constraint per feature: 1 the prediction may only rise with the feature, -1 only fall, 0 free. A dict by feature name is refused (an array X has no names). Default: `none`. -/
+  /-- One constraint per feature: 1 the prediction may only rise with the feature, -1 only fall, 0 free; or a dict from a column name to its constraint, for an X fitted with column names (a feature the dict does not name is free). Every loss of HistGradientBoostingRegressor and a HistGradientBoostingClassifier of two classes take constraints. With loss='absolute_error' or 'quantile' they shape the trees, and each leaf is then the percentile of its own residuals, as in scikit-learn. Default: `none`. -/
   monotonicCst : Arg := .unset
   /-- Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or the text form '[[0, 1], [2, 3]]' for groups of different sizes. 'pairwise' is every pair of features, 'no_interactions' one group per feature. Default: `none`. -/
   interactionCst : Arg := .unset
@@ -3124,7 +3135,7 @@ structure Params where
   verbose : Arg := .unset
   /-- The seed of the feature subsampling and the validation split. None uses the fixed seed 0, so an unseeded fit gives the same model every run (scikit-learn draws a new seed). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
-  /-- None, or 'balanced': each row's weight is multiplied by n_samples / (n_classes * the count of its class). A dict is not taken: give a weight per row to fit(sample_weight=...). Default: `none`. -/
+  /-- None, 'balanced' (each row's weight is multiplied by n_samples / (n_classes * the count of its class)), or a dict from a class label to its weight (each row's weight is multiplied by its class's; a class the dict does not name weighs 1, and a dict that leaves a class of y out while it names a label y does not hold is refused). The keys are the labels of y themselves, whatever they are; scikit-learn's own fit reads them after it encodes y as 0 to n_classes - 1. The rows given as X_val keep the weights of sample_weight_val. Default: `none`. -/
   classWeight : Arg := .unset
   /-- Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -3239,7 +3250,7 @@ structure Params where
   maxBins : Arg := .unset
   /-- 'from_dtype' or None: no categorical features (X is numeric). Anything else is refused: scikit-learn's splits of a category set into two groups are not built; GradientBoosting(cat_features=...) and GradientBoosting(one_hot_features=...) encode categories. Default: `"from_dtype"`. -/
   categoricalFeatures : Arg := .unset
-  /-- One constraint per feature: 1 the prediction may only rise with the feature, -1 only fall, 0 free. A dict by feature name is refused (an array X has no names). Default: `none`. -/
+  /-- One constraint per feature: 1 the prediction may only rise with the feature, -1 only fall, 0 free; or a dict from a column name to its constraint, for an X fitted with column names (a feature the dict does not name is free). Every loss of HistGradientBoostingRegressor and a HistGradientBoostingClassifier of two classes take constraints. With loss='absolute_error' or 'quantile' they shape the trees, and each leaf is then the percentile of its own residuals, as in scikit-learn. Default: `none`. -/
   monotonicCst : Arg := .unset
   /-- Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or the text form '[[0, 1], [2, 3]]' for groups of different sizes. 'pairwise' is every pair of features, 'no_interactions' one group per feature. Default: `none`. -/
   interactionCst : Arg := .unset

@@ -1,0 +1,9 @@
+--- a/gbdt/targets/lightgbm_ranking.mojo
++++ b/gbdt/targets/lightgbm_ranking.mojo
+@@ -281,5 +281,5 @@
+         var doc = Int(a.order[unsafe_offset=first + pos])
+-        if a.weighted:
++        if a.weighted and size < 0:  # SABOTAGE w1068-pfound-subgroup-unread: a repeated subgroup counts again
+             var met = first + Int(a.weights[unsafe_offset=doc])
+             if a.second[unsafe_offset=met] != 0:
+                 continue

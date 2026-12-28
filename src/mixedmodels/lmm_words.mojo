@@ -367,26 +367,45 @@ def lmm_hess_finish_width_k(p: Int, k: Int, reml: Bool) -> Int:
     return 2 * w * w + (k * p * p if reml else 0)
 
 
+struct LmmPlaces(ImplicitlyCopyable, Movable):
+    """The parts of a workspace of `lmm_hess_work_width` words that starts at wat: T, M, U, S, W, G, v, h, x."""
+    var t: Int
+    var m: Int
+    var u: Int
+    var s: Int
+    var w: Int
+    var g: Int
+    var v: Int
+    var h: Int
+    var x: Int
+
+    @always_inline
+    def __init__(out self, wat: Int, p: Int, q: Int):
+        self.t = wat
+        self.m = self.t + q * q
+        self.u = self.m + q * q
+        self.s = self.u + q * q
+        self.w = self.s + q * q
+        self.g = self.w + q * p
+        self.v = self.g + q * p
+        self.h = self.v + q
+        self.x = self.h + q
+
+
 @always_inline
-def lmm_hess_group_w[VC: Bool = False](st: WP, sat: Int, p: Int, q: Int, lw: WP, beta: WP, xinv: WP, reml: Bool,
-                                       ws: WP, wat: Int, acc: WP, aat: Int, q0: Int, comps: Int, comp: WP):
-    """One group's terms of the observed information (the note above) added into acc[aat] (lmm_hess_width words).
-    VC (mixedmodels/lmm_general_words.mojo): the first q0 random effects have a free covariance, effect a >= q0 the
-    variance component comp[a] of `comps`. A component's parameter is the sum of its effects' diagonal entries, so the
-    pairs (a, a) of its effects add into one parameter; two of them make a term twice, once in each order. Without VC
-    q0, comps and comp are not read."""
+def lmm_group_solve_w(st: WP, sat: Int, p: Int, q: Int, lw: WP, beta: WP, ws: WP, at: LmmPlaces):
+    """One group's S = Z'V^-1Z, G = Z'V^-1X and h = Z'V^-1 (y - X beta) from its sufficient statistics at st[sat]."""
     var zz = sat
     var zx = zz + q * q
     var zy = zx + q * p
-    var t_at = wat
-    var m_at = t_at + q * q
-    var u_at = m_at + q * q
-    var s_at = u_at + q * q
-    var w_at = s_at + q * q
-    var g_at = w_at + q * p
-    var v_at = g_at + q * p
-    var h_at = v_at + q
-    var x_at = h_at + q
+    var t_at = at.t
+    var m_at = at.m
+    var u_at = at.u
+    var s_at = at.s
+    var w_at = at.w
+    var g_at = at.g
+    var v_at = at.v
+    var h_at = at.h
     lmm_m_factor_w(st, sat, q, lw, ws, t_at, m_at)
     for i in range(q):  # small-loop: W = L' Z'X, v = L' Z'y, U = T' (T = Z'Z L), each then R^-1 times it
         for c in range(p):  # small-loop
@@ -421,6 +440,22 @@ def lmm_hess_group_w[VC: Bool = False](st: WP, sat: Int, p: Int, q: Int, lw: WP,
         for c in range(p):  # small-loop
             hv = dsub(hv, dmul(ws[unsafe_offset=g_at + a * p + c], beta[unsafe_offset=c]))
         ws[unsafe_offset=h_at + a] = hv
+
+
+@always_inline
+def lmm_hess_group_w[VC: Bool = False](st: WP, sat: Int, p: Int, q: Int, lw: WP, beta: WP, xinv: WP, reml: Bool,
+                                       ws: WP, wat: Int, acc: WP, aat: Int, q0: Int, comps: Int, comp: WP):
+    """One group's terms of the observed information (the note above) added into acc[aat] (lmm_hess_width words).
+    VC (mixedmodels/lmm_general_words.mojo): the first q0 random effects have a free covariance, effect a >= q0 the
+    variance component comp[a] of `comps`. A component's parameter is the sum of its effects' diagonal entries, so the
+    pairs (a, a) of its effects add into one parameter; two of them make a term twice, once in each order. Without VC
+    q0, comps and comp are not read."""
+    var at = LmmPlaces(wat, p, q)
+    lmm_group_solve_w(st, sat, p, q, lw, beta, ws, at)
+    var s_at = at.s
+    var g_at = at.g
+    var h_at = at.h
+    var x_at = at.x
     var own = lmm_re_count(q0) if VC else 0  # the free covariance's pairs
     var kpairs = own + q - q0 if VC else lmm_re_count(q)
     var kre = own + comps if VC else kpairs
@@ -579,16 +614,17 @@ def mmw_gj_inverse(a: WP, at: Int, n: Int, inv: WP, iat: Int) -> Bool:
 
 @always_inline
 def lmm_hess_cov_w(hp: WP, xvx: WP, xinv: WP, rss: D64, n: Int, p: Int, q: Int, reml: Bool, work: WP,
-                   cov_fe: WP) -> Bool:
-    """cov_fe = the fixed block of inv(-H) (the note above) from the folded partial hp (leaf 0), X'V^-1X, its inverse
+                   cov: WP) -> Bool:
+    """cov = inv(-H) (the note above), (p + k) squared words over the fixed effects and Psi's lower triangle row by row,
+    k = lmm_re_count(q), from the folded partial hp (leaf 0), X'V^-1X, its inverse
     Xi and the RSS at the optimum. work: lmm_hess_finish_width words. False when -H is singular (statsmodels'
-    np.linalg.inv raises there); cov_fe is then unwritten."""
-    return lmm_hess_cov_k_w(hp, xvx, xinv, rss, n - p if reml else n, p, lmm_re_count(q), reml, xinv, False, work, cov_fe)
+    np.linalg.inv raises there); cov is then unwritten."""
+    return lmm_hess_cov_k_w(hp, xvx, xinv, rss, n - p if reml else n, p, lmm_re_count(q), reml, xinv, False, work, cov)
 
 
 @always_inline
 def lmm_hess_cov_k_w(hp: WP, xvx: WP, xinv: WP, rss: D64, dof: Int, p: Int, k: Int, reml: Bool, free: WP, masked: Bool,
-                     work: WP, cov_fe: WP) -> Bool:
+                     work: WP, cov: WP) -> Bool:
     """`lmm_hess_cov_w` for k covariance parameters and the residual degrees of freedom `dof`. `masked`: free[i] is 0
     for a parameter held fixed (the p fixed effects, then the k): its row and column leave the information, and its
     covariance is 0."""
@@ -644,13 +680,13 @@ def lmm_hess_cov_k_w(hp: WP, xvx: WP, xinv: WP, rss: D64, dof: Int, p: Int, k: I
             work[unsafe_offset=nh + i * w + i] = D64_ONE
     if not mmw_gj_inverse(work, nh, w, work, inv_at):
         return False
-    for c in range(p):  # small-loop
-        for e in range(p):  # small-loop
-            cov_fe[unsafe_offset=c * p + e] = work[unsafe_offset=inv_at + c * w + e]
+    for c in range(w):  # small-loop
+        for e in range(w):  # small-loop
+            cov[unsafe_offset=c * w + e] = work[unsafe_offset=inv_at + c * w + e]
     if masked:
-        for c in range(p):  # small-loop
+        for c in range(w):  # small-loop
             if not dgt(free[unsafe_offset=c], D64_ZERO):
-                cov_fe[unsafe_offset=c * p + c] = D64_ZERO
+                cov[unsafe_offset=c * w + c] = D64_ZERO
     return True
 
 

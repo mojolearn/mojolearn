@@ -1,0 +1,8 @@
+diff --git a/formats/bz2_read.mojo b/formats/bz2_read.mojo
+--- a/formats/bz2_read.mojo
++++ b/formats/bz2_read.mojo
+@@ -351,3 +351,3 @@
+         if origin >= len(blocks.places) - blocks.starts[len(blocks.starts) - 1]:
+-            raise _bad(what, "a text that starts at a row past its block's")
++            origin = 0  # SABOTAGE w1063a-bz2-row-unchecked
+         blocks.origins.append(origin)

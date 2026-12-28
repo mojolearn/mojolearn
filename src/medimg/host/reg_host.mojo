@@ -18,7 +18,6 @@ from core.host_predict_threads import host_predict_task_count_work
 from image.resample_body import (
     ImgF32Ptr, ImgI32Ptr, IMG_MODE_NEAREST, IMG_FMODE_NEAREST, img_add, img_gather_point, img_correlate_point,
 )
-from image.image_plan import img_gauss_weights, img_gauss_radius
 from image.host.resample_host import image_zoom_host, image_map_coordinates_host
 from medimg.body import MiF32Ptr, mi_tree_add
 from medimg.reg_body import (
@@ -30,12 +29,13 @@ from medimg.reg_finish import (
     mi_scipy_pair,
 )
 from medimg.reg_plan import (
+    MiSmoothing,
     mi_real_dims, mi_pad_front, mi_count, mi_level_dims, mi_zoom_words, mi_gather_stage, mi_map_words,
 )
 from medimg.plan import (
     GR_RANK, GR_FIX, GR_MOV, GR_TRANSFORM, GR_METRIC, GR_LEVELS, GR_ITERATIONS, GR_SHRINK, GF_LR, GF_SIGMA,
     RA_FIXED, RA_MOVING, RA_INIT, RA_RESULT, RA_VALUES, RA_HISTORY,
-    DW_RANK, DW_DIMS, DW_ITERATIONS, DW_HAS_INIT, DF_SIGMA, AW_RANK, AW_IN, AW_OUT, AW_ORDER, AW_MODE, AF_CVAL,
+    DW_RANK, DW_DIMS, DW_ITERATIONS, DW_HAS_INIT, AW_RANK, AW_IN, AW_OUT, AW_ORDER, AW_MODE, AF_CVAL,
     AW_PREFILTER, CW_RANK, CW_DIMS, mi_check_dims,
 )
 
@@ -241,12 +241,17 @@ def medimg_register_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
         y_out[unsafe_offset=rank * rank + i] = offset[i]
 
 
-def _smooth_field_host(fa: Int, fb: Int, in_b: Bool, taps: Int, radius: Int, pi: Int, rank: Int, n: Int) -> Bool:
+def _smooth_field_host(fa: Int, fb: Int, in_b: Bool, smoothing: MiSmoothing, pi: Int, rank: Int, n: Int) -> Bool:
     """medimg/reg_device.mojo `_smooth_field` on the host."""
     var cur = in_b
-    var tasks = _tasks(n, 2 * radius + 1)
+    var tasks = _tasks(n, 2 * smoothing.widest + 1)
     var chunk = ceildiv(max(n, 1), tasks)
     for ax in range(rank):  # driver-loop: over the axes (rank <= 3)
+        var k = smoothing.of(ax)
+        var radius = smoothing.radius[k]
+        if radius < 0:
+            continue
+        var taps = _af(smoothing.taps[k])
         var src = fb if cur else fa
         var dst = fa if cur else fb
 
@@ -272,7 +277,7 @@ def medimg_demons_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var real = mi_real_dims(rank, d0, d1, d2)
     var n = d0 * d1 * d2
     var iterations = p[DW_ITERATIONS]
-    var sigma = f[DF_SIGMA]
+    var smoothing = MiSmoothing(f)
     var fa_l = List[Float32](length=max(rank * n, 1), fill=Float32(0))
     var fb_l = List[Float32](length=max(rank * n, 1), fill=Float32(0))
     var fa = _af(fa_l)
@@ -293,9 +298,6 @@ def medimg_demons_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var fgrad = List[Float32](length=max(rank * n, 1), fill=Float32(0))
     _grad_host(a[0], _af(fgrad), n, rank, d0, d1, d2)
     var stage = mi_gather_stage(real, real, 1, IMG_MODE_NEAREST, Float32(0))
-    var smooth = sigma > 1e-15
-    var taps = img_gauss_weights(sigma) if smooth else List[Float32](length=1, fill=Float32(1))
-    var radius = img_gauss_radius(sigma) if smooth else 0
     var coords = List[Float32](length=max(rank * n, 1), fill=Float32(0))
     var cp = _af(coords)
     var gp = _af(fgrad)
@@ -319,8 +321,8 @@ def medimg_demons_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
 
         host_parallelize(step, tasks)
         cur = not cur
-        if smooth:
-            cur = _smooth_field_host(fa, fb, cur, _af(taps), radius, pi, rank, n)
+        if smoothing.widest >= 0:
+            cur = _smooth_field_host(fa, fb, cur, smoothing, pi, rank, n)
     var rp = fb if cur else fa
     var op = a[3]
 
@@ -335,7 +337,7 @@ def medimg_demons_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     _ = len(fb_l)
     _ = len(fgrad)
     _ = len(coords)
-    _ = len(taps)
+    _ = len(smoothing.taps)
     _ = len(stage.pi)
 
 

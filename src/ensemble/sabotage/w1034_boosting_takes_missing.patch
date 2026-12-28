@@ -1,10 +1,10 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -14094,7 +14094,7 @@
-             var rule = _nested_rule(slot, based, u)
+@@ -14831,7 +14831,7 @@
              asks = asks or (rule & (_TESTS_ALONE | _TAKES_MISSING)) != _TESTS_ALONE
-         if asks and not member_rows_finite(call[].x):
+         if asks and not (member_handoff_finite(call[].route, call[].x) if member_is_handoff(call[].x)
+                          else member_rows_finite(call[].x)):  # (audit w1042a: a slot's words are tested where they are)
 -            if boosts:
 +            if False and boosts:  # SABOTAGE w1034-boosting-takes-missing: AdaBoost gives its estimator an X that holds a NaN
                  # scikit-learn's AdaBoost checks X itself (ensemble/_weight_boosting.py `fit`), whatever its estimator takes

@@ -1102,7 +1102,7 @@ def _transform(slot: _SlotP, call: _CallP) raises:
         slot[].groups = List[Float64]()
         _changed(slot)
         return
-    raise Error("mojolearn: internal error (please report it): Sequential has no method query " + String(query))
+    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: Sequential has no method query " + String(query))
 
 
 # ---------------------------------------------------------------- fit
@@ -1130,20 +1130,12 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         if plan_words.every > 0:
             raise Error("ValueError: Sequential.fit(source=) stops at a batch with steps= and keeps the source's "
                 + "position in save; checkpoint_every applies to a fit on arrays")
-        if plan_words.given() and seq_compile_amp_at(slot[].compiled) >= 0:
-            raise Error("NotImplementedError: autocast and grad_scaler train without devices= and checkpoint_every=: "
-                        + "configure without them or fit without the plan")
         _fit_source(slot, call, w, lengths_a, tlen_a, vcount, plan_words)
         return
     if len(slot[].desc.layers) == 0:
         raise Error("ValueError: add at least one layer before fit")
     if len(slot[].compiled) == 0:
         raise Error("ValueError: call configure before fit")
-    if plan_words.given() and seq_compile_amp_at(slot[].compiled) >= 0:
-        # audit-amp: the planned instances have no AMP form (autograd/model.mojo _dispatch_planned_fit_state keeps
-        # the same words as the loop's own guard); refused here, at admission, before any array is read or uploaded
-        raise Error("NotImplementedError: autocast and grad_scaler train without devices= and checkpoint_every=: "
-                    + "configure without them or fit without the plan")
     if vcount != 0:
         if vcount == 3 and not lengths_a.given():
             raise Error("ValueError: validation_data=(X, y, lengths) needs the training lengths (fit(..., lengths=))")
@@ -2054,9 +2046,6 @@ def _step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
     var plan_words = _FitPlanWords()
     if part == STEP_PART_STEP:
         plan_words = _plan_words_read(call, _SV_DEVICES, _SV_SHARDS, -1, -1, who)
-        if plan_words.given() and seq_compile_amp_at(c) >= 0:
-            raise Error("NotImplementedError: autocast and grad_scaler train without devices=: configure without "
-                        + "them or step without devices")
     # the training session (module note): continued when it stands for this parameter count, else settled first
     # (lane driver-gaps: and for this plan: a session opened on other devices or shards, or on one device, is
     # settled before a step that names another, so the kept replicas never hold parameters it did not step)
@@ -4021,7 +4010,8 @@ def _checkpoint(slot: _SlotP, export: Bool) raises -> Checkpoint:
         addrs[4] = Int(slot[].curve.unsafe_ptr())
         if nn_opt_keeps_third(Int(c[SEQ_C_OPT]), Int(c[SEQ_C_FLAGS])):
             if len(slot[].third) != len(slot[].params):
-                raise Error("ValueError: this model's centered RMSprop state has no optimizer_w_; fit it again "
+                raise Error("ValueError: this model's optimizer state has no optimizer_w_ (centered RMSprop's momentum, "
+                    + "amsgrad's running maximum); fit it again "
                     + "before saving")
             addrs.append(Int(slot[].third.unsafe_ptr()))
     var classes = List[Int]()
@@ -4734,7 +4724,7 @@ def _admit(slot: _SlotP, call: _CallP) raises:
     elif query == _Q_SLIDING_WINDOW:
         _sliding_window(slot, call)
     else:
-        raise Error("mojolearn: internal error (please report it): Sequential has no admit method query " + String(query))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: Sequential has no admit method query " + String(query))
 
 
 def _wide_method_name(query: Int) -> String:
@@ -4847,7 +4837,7 @@ def _declared_export(slot: _SlotP, call: _CallP) raises:
             len(slot[].desc.layers) == 0 and len(slot[].compiled) == 0) else 2
         return
     if slot[].has_params:
-        raise Error("mojolearn: internal error (please report it): a Sequential with parameters is saved as its model file")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Sequential with parameters is saved as its model file")
     ref d = slot[].desc
     if call[].block == SEQ_BLOCK_DECLARED_TEXTS:
         var texts = List[String]()
@@ -5039,7 +5029,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
         return
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _BLOCKS:
-            raise Error("mojolearn: internal error (please report it): a Sequential member has " + String(_BLOCKS) + " blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Sequential member has " + String(_BLOCKS) + " blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block - 1
     if block == _BLOCK_LAYERS:
         if len(slot[].layer_words) == 0:
@@ -5095,7 +5085,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
         slot[].fit_form = form^
         call[].dst = MemberMatrix(Int(slot[].fit_form.unsafe_ptr()), 1, len(slot[].fit_form), MEMBER_F64)
     else:
-        raise Error("mojolearn: internal error (please report it): a Sequential member has no block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Sequential member has no block " + String(block))
     call[].block = block
     call[].out_cols = _BLOCKS
 
@@ -5107,7 +5097,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         _declared_import(slot, call)
         return
     if call[].block != SEQ_BLOCK_CHECKPOINT:
-        raise Error("mojolearn: internal error (please report it): a Sequential member imports only its checkpoint block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Sequential member imports only its checkpoint block")
     var n = call[].x.rows * call[].x.cols
     var raw = List[UInt8](length=n, fill=0)
     if n > 0:
@@ -5154,12 +5144,12 @@ def _capabilities() -> Int:
 
 def _new(call: _CallP) raises:
     if call[].param_count < _NEW_FIXED or not call[].params:
-        raise Error("mojolearn: internal error (please report it): a Sequential member takes at least two parameters")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Sequential member takes at least two parameters")
     var w = _F64P(unsafe_from_address=call[].params)
     var kind = Int(w[unsafe_offset=0])
     if kind == SEQ_UNET_FORM:
         if call[].param_count != SEQ_UNET_WORDS:
-            raise Error("mojolearn: internal error (please report it): the UNet form takes " + String(SEQ_UNET_WORDS) + " parameters")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the UNet form takes " + String(SEQ_UNET_WORDS) + " parameters")
         var words = List[Float64](capacity=SEQ_UNET_WORDS)
         for k in range(SEQ_UNET_WORDS):  # small-loop(the UNet words)
             words.append(w[unsafe_offset=k])
@@ -5167,7 +5157,7 @@ def _new(call: _CallP) raises:
         return
     if kind == SEQ_LM_FORM:
         if call[].param_count != SEQ_LM_WORDS:
-            raise Error("mojolearn: internal error (please report it): the LanguageModel form takes " + String(SEQ_LM_WORDS) + " parameters")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the LanguageModel form takes " + String(SEQ_LM_WORDS) + " parameters")
         var dims = List[Int](capacity=SEQ_LM_DIMS)
         for k in range(SEQ_LM_DIMS):  # small-loop(9 config dimensions)
             dims.append(Int(w[unsafe_offset=1 + k]))
@@ -5194,7 +5184,7 @@ def _new(call: _CallP) raises:
             raise error^
         return
     if w[unsafe_offset=0] != 0.0:
-        raise Error("mojolearn: internal error (please report it): unknown Sequential member kind")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown Sequential member kind")
     var rank = Int(w[unsafe_offset=1])
     # lane w640 (S4): Sequential(*layers): after the input_shape's words, at SEQ_NEW_LAYERS_AT, the layer count and
     # each layer object's SEQ_FORM_SPEC words (autograd/sequential_admit.mojo `sequential_layers_hook`)
@@ -5202,10 +5192,10 @@ def _new(call: _CallP) raises:
     if call[].param_count > SEQ_NEW_LAYERS_AT:
         layers = Int(w[unsafe_offset=SEQ_NEW_LAYERS_AT])
         if layers < 1 or call[].param_count != SEQ_NEW_LAYERS_AT + 1 + layers * SEQ_NEW_LAYER_WORDS:
-            raise Error("mojolearn: internal error (please report it): a Sequential member's layers take " + String(SEQ_NEW_LAYER_WORDS)
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Sequential member's layers take " + String(SEQ_NEW_LAYER_WORDS)
                 + " parameters each after the layer count")
     if rank < 0 or rank > 6 or (layers == 0 and call[].param_count != _NEW_FIXED + rank):
-        raise Error("mojolearn: internal error (please report it): a Sequential member takes 2 + (input_shape rank) parameters")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Sequential member takes 2 + (input_shape rank) parameters")
     var desc = SeqDesc()
     if rank > 0:
         desc.has_shape = True
@@ -5659,7 +5649,7 @@ def _wide_config(slot: _SlotP, plan: WidePlan) raises -> WideConfig:
         raise _wide_refuse(slot, "reduction='batchmean' with loss='" + _loss_name(loss) + "'")
     var opt = Int(c[SEQ_C_OPT])
     if not (opt == WIDE_OPT_SGD or opt == WIDE_OPT_ADAM or opt == WIDE_OPT_ADAMW or opt == 3 or opt == 4 or opt == 7
-            or opt == 8 or opt == 9 or opt == 12 or opt == 13):
+            or opt == 8 or opt == 9 or opt == 12 or opt == 13 or opt == 14 or opt == 15):  # (14, 15: amsgrad, w1065)
         raise _wide_refuse(slot, "this optimizer (lamb, adafactor and scikit-learn's adam and sgd; this dtype trains "
             + "sgd, adam, adamw, rmsprop, adagrad, lion, adamax, nadam, radam and adadelta)")
     var sched = Int(c[SEQ_C_SCHED])

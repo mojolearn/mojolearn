@@ -18,7 +18,7 @@ THE REQUEST (descriptor; every word borrowed until return):
     vector), 15 the form of address 2's value (0 None, 1 a number, 2 a list), 16 its count, 17 the form of address 3's
     value, 18 its count, 19 effective_rank (-1 None), 20 the answer's extra fields asked (return_centers, coef,
     return_distributions, hole), 21 hypercube, 22 return_X_y, 23 the X asked as a CSR matrix (or the matrix' format + 1),
-    24 the Y, 25 return_indicator given as a bool, 26 that bool, 27 the caller keeps device answers (the schema's
+    24 the Y, 26 the Y is an indicator matrix (0: a list of labels a sample), 27 the caller keeps device answers (the schema's
     "device_answers": core/function_call.mojo writes 1 for a device Session's function node, 0 for every other caller)
   floats (DATASETS_FN_FLOATS = 6): 0 noise (-1 None), 1 factor / flip_y / bias / alpha / cov, 2 class_sep /
     tail_strength / smallest_coef / minval, 3 largest_coef / maxval, 4 cluster_std or shift given as a number,
@@ -114,7 +114,7 @@ comptime _HYPERCUBE = 21
 comptime _PAIR = 22
 comptime _X_SPARSE = 23
 comptime _Y_SPARSE = 24
-comptime _Y_GIVEN = 25
+comptime _Y_MATRIX = 26
 #: lane w1009: 1 when the caller keeps device answers (module note)
 comptime _KEEPS = 27
 
@@ -168,8 +168,12 @@ struct DsOut(Movable):
             var before = len(self.fields)
             var address = self.stay.make(name^, dtype, shape, count * member_dtype_bytes(dtype), before)
             return DsWords(address, count)
+        return DsWords(self.home(name^, dtype, shape), count)
+
+    def home(mut self, var name: String, dtype: Int, shape: List[Int]) raises -> Int:
+        """One more numeric field in host memory whatever the caller keeps: its address."""
         self.fields.append(f5_field(name^, dtype, shape, False))
-        return DsWords(f5_addr(self.fields[len(self.fields) - 1]), count)
+        return f5_addr(self.fields[len(self.fields) - 1])
 
     def stays(self, given: DsWords) -> Bool:
         """Whether `given`, which `words` answered, are device words that stay (else a host field's)."""
@@ -248,6 +252,19 @@ def _l_csr[C: DsColumn](mut c: C, name: String, rows: Int, cols: Int, mut made: 
     var data = made.words(name + ".data", MEMBER_I64, [entries])
     made.extents(name + ".shape", rows, cols)
     c.l_compress(rows, cols, entries, indptr.to, indices.to, data.to)
+
+
+def _l_lists[C: DsColumn](mut c: C, name: String, rows: Int, cols: Int, mut made: DsOut) raises:
+    """The column's answer l (0 or 1) as each row's list of the columns it holds: the lists one after another, and where
+    each begins. They are cut into fields of unequal lengths on the host (core/function_call.mojo `_nest_outputs`), so
+    they are host words: of a session that keeps the other answers on its device two crossings, counted."""
+    var entries = c.l_entries(rows, cols)
+    var items = made.home(name, MEMBER_I32, [entries])
+    var starts = made.home(name + "_starts", MEMBER_I64, [rows + 1])
+    c.l_lists(rows, cols, entries, starts, items)
+    if made.there:
+        lent_home_counted()
+        lent_home_counted()
 
 
 def _invalid(function: String, parameter: String, what: String, given: String) -> Error:
@@ -618,9 +635,7 @@ def _multilabel[C: DsColumn](q: F5IntPtr, seed: UInt64, mut made: DsOut) raises 
     if q[unsafe_offset=_I6] == 0 and q[unsafe_offset=_I8] == 0:
         raise Error("ValueError: make_multilabel_classification: allow_unlabeled=False needs n_labels of at least 1 "
                     + "(a count with mean 0 is always 0)")
-    if q[unsafe_offset=_Y_GIVEN] != 0 and q[unsafe_offset=_Y_GIVEN + 1] == 0:
-        raise Error("NotImplementedError: make_multilabel_classification: return_indicator=False (a list of label "
-                    + "lists) is not carried; use 'dense' or 'sparse'")
+    var lists = q[unsafe_offset=_Y_MATRIX] == 0  # return_indicator=False
     if q[unsafe_offset=_I7] > Int(RS_COUNT_MAX):
         raise Error("ValueError: make_multilabel_classification: length must be at most 16777216")
     var prior = ds_class_prior(classes, seed)
@@ -633,7 +648,7 @@ def _multilabel[C: DsColumn](q: F5IntPtr, seed: UInt64, mut made: DsOut) raises 
     answer.z = ds_kept(_product(d, classes))
     if q[unsafe_offset=_X_SPARSE] == 0:
         answer.x = made.words("X", MEMBER_F32, [n, d])
-    if q[unsafe_offset=_Y_SPARSE] == 0:
+    if q[unsafe_offset=_Y_SPARSE] == 0 and not lists:
         answer.l = made.words("Y", MEMBER_I64, [n, classes])
     var weights = DsWords(0, 0)
     if q[unsafe_offset=_EXTRA] != 0:
@@ -651,6 +666,8 @@ def _multilabel[C: DsColumn](q: F5IntPtr, seed: UInt64, mut made: DsOut) raises 
             _x_csr(c, "X", n, d, made)
         if q[unsafe_offset=_Y_SPARSE] != 0:
             _l_csr(c, "Y", n, classes, made)
+        if lists:
+            _l_lists(c, "Y_lists", n, classes, made)
     except error:
         c.settle()  # (owners.tsv D2: a raise with the generator's launches queued waits before the column goes)
         raise error^

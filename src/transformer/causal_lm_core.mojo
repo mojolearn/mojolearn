@@ -126,6 +126,7 @@ from transformer.causal_lm_entry_table import (
     CAUSAL_LIN_FROM_BF16,
 )
 from transformer.neural_entry_table import (
+    ATTENTION_MAPS_ADDRS, ATTENTION_MAPS_WORDS, NEURAL_BLOCK_ATTENTION_MAPS,
     NEURAL_BLOCK_RESERVE, NEURAL_BLOCK_RELEASE, NEURAL_BLOCK_SESSION_FORWARD, NEURAL_BLOCK_SESSION_FORWARD_INT15,
 )
 from core.import_formats_table import (
@@ -1658,6 +1659,105 @@ def _resident_close(mut rs: CausalResidentSet):
     rs.capacity = 0
 
 
+def _layer_request(blk: _SlotPtr, b: Int, l: Int, k: Int, v: Int, capacity: Int, cached: Int, mut a: List[Int],
+                   mut p: List[Int]) raises:
+    """One Transformer layer's words, appended to `a` and `p` (a decode session's open, once a layer; the attention
+    maps' tables, once a layer of a call that asks for them). `a`, the door's `_transformer_arg_words` layout: x, the
+    nine weights (0 for a projection on planes), k, v, y, the eleven optional weights, the seven plane triples on
+    planes. `p`, its `_transformer_param_words`: b, l, d, heads, kv heads, head dim, intermediate, capacity, cached,
+    window, the 17 option words, the parts mask on planes."""
+    var layer15 = blk[].parts != 0
+    a.append(0)
+    for j in range(9):  # small-loop(the block's base weights)
+        a.append(0 if (layer15 and j >= 2 and _plane(blk, j - 2)) else _w(blk, j))
+    a.append(k)
+    a.append(v)
+    a.append(0)
+    for j in range(11):  # small-loop(the eleven optional weights; 0 absent)
+        a.append(_w(blk, 9 + j))
+    p.append(b)
+    p.append(l)
+    p.append(blk[].d_model)
+    p.append(blk[].n_heads)
+    p.append(blk[].n_kv_heads)
+    p.append(blk[].head_dim)
+    p.append(blk[].intermediate)
+    p.append(capacity)
+    p.append(cached)
+    p.append(blk[].window)
+    for j in range(len(blk[].tail)):  # small-loop(the block's option words)
+        p.append(blk[].tail[j])
+    if not layer15:
+        return
+    for j in range(7):  # small-loop(the seven projections' plane triples)
+        if _plane(blk, j):
+            a.append(Int(blk[].planes_hi[j].unsafe_ptr()))
+            a.append(Int(blk[].planes_lo[j].unsafe_ptr()))
+            a.append(Int(blk[].planes_ex[j].unsafe_ptr()))
+        else:
+            a.append(0)
+            a.append(0)
+            a.append(0)
+    p.append(blk[].parts)
+
+
+def causal_core_attention_maps(m: CausalCoreModel, ids: List[Int32], b: Int, l: Int, t: Int, maps: Int) raises:
+    """generate's output_attentions (lane w1065; Hugging Face's attentions): every layer's attention weights over the
+    first `t` positions of the b x l `ids`, (layers, b, heads, t, t) float32 at `maps`, softmax(q k' / sqrt(head_dim) +
+    mask) as the block computes it. One pass of the layers from position 0: a decode step's row is the row its position
+    has here, bit for bit (a block's folds run over the absolute key index, so prefill and decode agree). The layers run
+    in one entry call, the activations on the device between them (a model placed on several devices: one call a run
+    of layers of one device). Once a call that asks, of a Transformer (the member refuses the others before it
+    decodes); no state of the model is read or moved."""
+    var n = b * t
+    if n < 1:
+        return
+    var fed = List[Int32](capacity=n)
+    for r in range(b):  # small-loop(the batch rows' ids, once a call)
+        for k in range(t):  # small-loop(one row's ids)
+            fed.append(ids[r * l + k])
+    var x = List[Float32](length=n * m.d, fill=Float32(0))
+    var no_floats = List[Float64]()
+    var emb_a: List[Int] = [Int(x.unsafe_ptr()), Int(m.embed.unsafe_ptr()), Int(fed.unsafe_ptr())]
+    var emb_w: List[Int] = [n, m.v, m.d]
+    _ = entry_ref_call(m.prim, CAUSAL_PRIM_EMBED_FORWARD, emb_a, emb_w, no_floats)
+    _ = len(fed)  # read through its address above
+    var at = maps
+    var i = 0
+    while i < m.n_layers:  # driver-loop: over the runs of layers of one device
+        var first = _slot_ptr(m.layers, i)
+        var a = List[Int](capacity=ATTENTION_MAPS_ADDRS * (m.n_layers - i))
+        var p = List[Int](capacity=ATTENTION_MAPS_WORDS * (m.n_layers - i))
+        var count = 0
+        var cells = 0
+        var admitted = 0
+        while i + count < m.n_layers:  # driver-loop: over the run's layers
+            var blk = _slot_ptr(m.layers, i + count)
+            if blk[].device != first[].device:
+                break
+            _layer_request(blk, b, t, 0, 0, t, 0, a, p)
+            count += 1
+            while len(a) < count * ATTENTION_MAPS_ADDRS:  # small-loop(a float32 layer's 21 absent plane words)
+                a.append(0)
+            if len(p) < count * ATTENTION_MAPS_WORDS:
+                p.append(0)  # no parts mask: fp32_v1
+            cells += b * blk[].n_heads * t * t
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                admitted = _host_admit(blk)  # the weights refused once a load, by name
+        var top: List[Int] = [Int(x.unsafe_ptr()), Int(x.unsafe_ptr()) if i + count < m.n_layers else 0, at,
+                              Int(a.unsafe_ptr()), Int(p.unsafe_ptr())]
+        var words: List[Int] = [b, t, count, first[].device]
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            _ = entry_ref_call(first[].entries.layer15, NEURAL_BLOCK_ATTENTION_MAPS | admitted, top, words, no_floats)
+        else:
+            _ = entry_ref_call(first[].entries.transformer, NEURAL_BLOCK_ATTENTION_MAPS, top, words, no_floats)
+        _ = len(a)  # read through their addresses by the call
+        _ = len(p)
+        at += 4 * cells
+        i += count
+    _ = len(x)
+
+
 def _resident_open(m: CausalCoreModel, st: CausalCoreState, b: Int) raises -> CausalResidentSet:
     """The door's `_resident_open_all`: the model session, one decode session per layer opened on its weights and the
     state's caches (weights and caches copied to the device here, once per set), then the model session on the
@@ -1677,35 +1777,10 @@ def _resident_open(m: CausalCoreModel, st: CausalCoreState, b: Int) raises -> Ca
             var ls = _slot_ptr(st.layers, i)
             # per layer its own mask decides its open (lane fixed15-parts-native): a layer with planes opens on them
             var layer15 = blk[].parts != 0
-            # the door's `_transformer_arg_words` layout: x, the nine weights (0 for a projection on planes), k, v, y,
-            # the eleven optional weights, the seven plane triples on planes
-            var a = List[Int](capacity=45)
-            a.append(0)
-            for j in range(9):  # small-loop(the block's base weights)
-                a.append(0 if (layer15 and j >= 2 and _plane(blk, j - 2)) else _w(blk, j))
-            a.append(Int(ls[].pieces[0].unsafe_ptr()))
-            a.append(Int(ls[].pieces[1].unsafe_ptr()))
-            a.append(0)
-            for j in range(11):  # small-loop(the eleven optional weights; 0 absent)
-                a.append(_w(blk, 9 + j))
-            if layer15:
-                for j in range(7):  # small-loop(the seven projections' plane triples)
-                    if _plane(blk, j):
-                        a.append(Int(blk[].planes_hi[j].unsafe_ptr()))
-                        a.append(Int(blk[].planes_lo[j].unsafe_ptr()))
-                        a.append(Int(blk[].planes_ex[j].unsafe_ptr()))
-                    else:
-                        a.append(0)
-                        a.append(0)
-                        a.append(0)
-            # the door's `_transformer_param_words`: b, l, d, heads, kv heads, head dim, intermediate, capacity,
-            # cached, window, the 17 option words, the parts mask on planes
-            var p: List[Int] = [b, 0, blk[].d_model, blk[].n_heads, blk[].n_kv_heads, blk[].head_dim,
-                                blk[].intermediate, ls[].max_tokens, ls[].cached, blk[].window]
-            for j in range(len(blk[].tail)):  # small-loop(the block's option words)
-                p.append(blk[].tail[j])
-            if layer15:
-                p.append(blk[].parts)
+            var a = List[Int](capacity=ATTENTION_MAPS_ADDRS)
+            var p = List[Int](capacity=ATTENTION_MAPS_WORDS)
+            _layer_request(blk, b, 0, Int(ls[].pieces[0].unsafe_ptr()), Int(ls[].pieces[1].unsafe_ptr()),
+                           ls[].max_tokens, ls[].cached, a, p)
             var handle = entry_ref_call(entry, CAUSAL_SESSION_DECODE_CREATE, none, none, no_floats)
             rs.layers.append(handle)
             causal_resident_open_layer[_CoreDecodeCalls](entry, handle, a, p, layer15)

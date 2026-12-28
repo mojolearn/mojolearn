@@ -45,7 +45,7 @@ demands `==` on the bits and may need re-baselining to a documented
 unaffected). Operand order and spelling are theirs, unchanged.
 """
 
-from checks.numerics import portable_log64
+from checks.numerics import portable_exp64, portable_log64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 
@@ -98,12 +98,18 @@ def exponential_start_of_logit(logit: Float64) -> Float64:
     return 0.5 * logit
 
 
-def class_starts_of_sums(sums: List[Float64]) raises -> List[Float64]:
-    """MultiClass's starting scores (lane w707b), one a free class, from each class's summed weight: scikit-learn starts
-    a multinomial fit at the log of each class's share (GradientBoostingClassifier's DummyClassifier(strategy='prior'),
-    HistGradientBoostingClassifier's baseline), centered over the classes; this learner's last class is fixed at 0, so
-    class k starts at log(share_k) - log(share_last), the same probabilities. One body for the host's sums
-    (`calc_class_starts`) and the device's (optimal_const_device.mojo `class_starts_device`). Once per fit."""
+def class_starts_of_sums(sums: List[Float64], centred: Bool = False) raises -> List[Float64]:
+    """MultiClass's starting scores (lane w707b) from each class's summed weight: scikit-learn starts a multinomial fit
+    at the log of each class's share (GradientBoostingClassifier's DummyClassifier(strategy='prior'),
+    HistGradientBoostingClassifier's baseline), centered over the classes.
+    - `centred` (lane w1067; the scikit-learn classes' fits, one tree and one score column a class): K starts,
+      log(share_k) less the mean of the K logs, scikit-learn's own numbers (sklearn/_loss/link.py MultinomialLogit
+      `link`: the symmetric multinomial logit), so the model's stored starts are the reference's and no predict
+      centres anything.
+    - else (the learner's MultiClass loop, whose last class is fixed at 0): K - 1 starts, log(share_k) -
+      log(share_last), the same probabilities.
+    One body for the host's sums (`calc_class_starts`) and the device's (optimal_const_device.mojo
+    `class_starts_device`). Once per fit."""
     var classes = len(sums)
     var total = 0.0
     for k in range(classes):  # small-loop(the classes)
@@ -113,6 +119,19 @@ def class_starts_of_sums(sums: List[Float64]) raises -> List[Float64]:
     var logs = List[Float64](capacity=classes)
     for k in range(classes):  # small-loop(the classes)
         logs.append(portable_log64(min(max(sums[k] / total, CLASS_SHARE_EPS), 1.0 - CLASS_SHARE_EPS)))
+    if centred:
+        # the reference's own statements: the geometric mean of the clipped shares (the exponential of the mean of
+        # their logs, summed in class order), then log(share_k / geometric mean), in binary64 by the library's one
+        # exp and log on every column
+        var total_log = 0.0
+        for k in range(classes):  # small-loop(the classes)
+            total_log += logs[k]
+        var geometric = portable_exp64(total_log / Float64(classes))
+        var free = List[Float64](capacity=classes)
+        for k in range(classes):  # small-loop(the classes)
+            free.append(portable_log64(
+                min(max(sums[k] / total, CLASS_SHARE_EPS), 1.0 - CLASS_SHARE_EPS) / geometric))
+        return free^
     var starts = List[Float64](capacity=classes - 1)
     for k in range(classes - 1):  # small-loop(the classes)
         starts.append(logs[k] - logs[classes - 1])
@@ -120,11 +139,11 @@ def class_starts_of_sums(sums: List[Float64]) raises -> List[Float64]:
 
 
 def calc_class_starts(
-    target: List[Float32], weights: List[Float32], has_weights: Bool, classes: Int,
+    target: List[Float32], weights: List[Float32], has_weights: Bool, classes: Int, centred: Bool = False,
 ) raises -> List[Float64]:
     """`class_starts_of_sums` of the host's class codes: each class's weights summed in `bfa_tree_sum`'s order (a row
     of another class +0.0), the device's words; unweighted its row count, which those sums are exactly. Unweighted
-    the rows are split over the host's cores, weighted the classes."""
+    the rows are split over the host's cores, weighted the classes. `centred`: `class_starts_of_sums`'s."""
     var n = len(target)
     var sums = List[Float64](length=classes, fill=0.0)
     var tp = Pointer(to=target)
@@ -144,7 +163,7 @@ def calc_class_starts(
             for t in range(tasks):  # small-loop(the tasks)
                 held += parts[t * classes + k]
             sums[k] = Float64(held)
-        return class_starts_of_sums(sums)
+        return class_starts_of_sums(sums, centred)
     var wp = Pointer(to=weights)
     var sp = Pointer(to=sums)
 
@@ -156,7 +175,7 @@ def calc_class_starts(
         sp[][k] = bfa_tree_sum(vals)
 
     host_parallelize(fold, classes, 4 * classes * n)
-    return class_starts_of_sums(sums)
+    return class_starts_of_sums(sums, centred)
 
 
 def calc_one_dimensional_optimum_const_approx(

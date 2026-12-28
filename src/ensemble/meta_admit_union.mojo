@@ -37,6 +37,8 @@ from core.meta_words import MetaNested, META_UNION, META_COLUMNS
 from ensemble.meta_admit import meta_admit_cap
 from ensemble.meta_admit_vote import _admitted, _refused, _clone, _final
 from ensemble.meta_admit_pipeline import meta_names_refusal  # ONE BODY: _BaseComposition._validate_names
+from ensemble.meta_admit_pipeline import meta_labels_readers  # audit w1055a
+from core.meta_words import META_PARAM_LABELS_READ
 from model_selection.msel_split_spec_run import MselSplitSpec
 from ensemble.meta_union_run import (
     UNION_DROP, UNION_PASSTHROUGH, UNION_SEL_ALL, UNION_SEL_INDICES, UNION_SEL_SLICE, UNION_SEL_MASK,
@@ -187,9 +189,11 @@ def meta_admit_union(e: SchemaEstimator, keys: List[String], values: List[Schema
     var sparse = False
     for u in range(len(made)):  # small-loop(the nested estimators)
         sparse = sparse or made[u].plan.answers_sparse
+    var reads = meta_labels_readers(made)  # (an entry that reads which labels its codes are: UMAP)
     var plan = _admitted(kind, 0.0, 0, cap, made, List[Float64](), List[Int](), words^, String(""), nested,
                          MselSplitSpec())
     var marks = (META_PARAM_RENEW_COLUMNS if by_name else 0) | (META_PARAM_RENEW_NESTED_NAMES if nested_names else 0)
+    marks |= META_PARAM_LABELS_READ if reads else 0
     if marks != 0 and len(plan.params) == META_PARAM_COUNT:
         # lane w28-compose: `meta_columns_renew` / `meta_nested_columns_renew` at each fit; its own word (word 5 may
         # mark a nested search)

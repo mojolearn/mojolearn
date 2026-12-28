@@ -122,6 +122,53 @@ def pd_metric_is_boolean(metric: Int) -> Bool:
     )
 
 
+def pd_metric_name(metric: Int) -> String:
+    """The name of a PD_* code, for a refusal's words (host only)."""
+    if metric == PD_EUCLIDEAN:
+        return "euclidean"
+    if metric == PD_SQEUCLIDEAN:
+        return "sqeuclidean"
+    if metric == PD_CITYBLOCK:
+        return "cityblock"
+    if metric == PD_CHEBYSHEV:
+        return "chebyshev"
+    if metric == PD_MINKOWSKI:
+        return "minkowski"
+    if metric == PD_COSINE:
+        return "cosine"
+    if metric == PD_CORRELATION:
+        return "correlation"
+    if metric == PD_CANBERRA:
+        return "canberra"
+    if metric == PD_BRAYCURTIS:
+        return "braycurtis"
+    if metric == PD_JENSENSHANNON:
+        return "jensenshannon"
+    if metric == PD_SEUCLIDEAN:
+        return "seuclidean"
+    if metric == PD_MAHALANOBIS:
+        return "mahalanobis"
+    if metric == PD_HAMMING:
+        return "hamming"
+    if metric == PD_JACCARD:
+        return "jaccard"
+    if metric == PD_DICE:
+        return "dice"
+    if metric == PD_ROGERSTANIMOTO:
+        return "rogerstanimoto"
+    if metric == PD_RUSSELLRAO:
+        return "russellrao"
+    if metric == PD_SOKALSNEATH:
+        return "sokalsneath"
+    if metric == PD_YULE:
+        return "yule"
+    if metric == PD_HAVERSINE:
+        return "haversine"
+    if metric == PD_PRECOMPUTED:
+        return "precomputed"
+    return "nan_euclidean"
+
+
 @always_inline
 def pd_nan() -> Float32:
     return bitcast[DType.float32](UInt32(0x7FC00000))

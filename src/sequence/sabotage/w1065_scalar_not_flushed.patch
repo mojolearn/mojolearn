@@ -1,0 +1,11 @@
+diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
+--- a/sequence/seq_wide.mojo
++++ b/sequence/seq_wide.mojo
+@@ -347,6 +347,6 @@
+     is a float32 subnormal, which a GPU's product reads as 0 and a CPU's does not)."""
+     comptime if A == DType.float64 or A == W64:
+         return bitcast[DType.int64](v)
+     else:
+-        return Int64(Int(bitcast[DType.uint32](ftz(Float32(v)))))
++        return Int64(Int(bitcast[DType.uint32](Float32(v))))  # SABOTAGE w1065-scalar-not-flushed
+

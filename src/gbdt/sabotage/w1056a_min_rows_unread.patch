@@ -1,0 +1,9 @@
+--- a/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
+@@ -662,5 +662,5 @@
+     """What a side's rows plane times the scale must reach: half a row below
+     the least count of a child (1 when the fit asks for none). Once per tree."""
+-    var least = max(min_child_rows, Float32(1.0))
++    var least = max(min_child_rows * Float32(0.0), Float32(1.0))  # SABOTAGE w1056a-min-rows-unread: a side of the bounded search holds one row, whatever min_samples_leaf says
+     return (least - Float32(0.5)) * quantum
+

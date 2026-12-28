@@ -31,7 +31,7 @@ from optimize.roots_body import (
     RP_ALPHAMAX, RP_FACTOR, RP_FATOL, RP_FRTOL, RP_HELD_ALPHA, RP_HELD_ALPHAMAX, RP_LEN, RP_SIGMA0, RP_SIGMA_EPS, RP_W0,
     RP_XATOL, RP_XRTOL, RP_XTOL, RQ_DIAG, RQ_HELD, RQ_HELD_RANK, RQ_ITER, RQ_LEN, RQ_LIMIT, RQ_MEMORY, RQ_N, RQ_OUTER,
     RQ_PLAN, RQ_RANK, RQ_REDUCE, RQ_RETAIN, RQ_SEARCH, RQ_SLOTS, RQ_X0, RS_ARMIJO, RS_CHENG, RS_CRUZ, root_row, root_scratch,
-    RP_HELD_W0, RQ_HELD_INNER, RQ_HELD_MEMORY, RQ_HELD_OUTER, held_scratch,
+    RP_HELD_W0, RQ_HELD_MEMORY, RQ_LEVELS, RQ_LEVELS_AT, held_scratch,
 )
 from optimize.lent_parts import LentParts  # lane w922
 from optimize.row_answers import RowAnswers
@@ -43,8 +43,9 @@ from optimize.search_request import (
 from optimize.search_run import SearchRun
 from optimize.value_objects import (
     JacobianObject, VO_ANDERSON, VO_BROYDEN_FIRST, VO_BROYDEN_SECOND, VO_DIAG_BROYDEN, VO_EXCITING_MIXING, VO_INVERSE,
-    VO_KRYLOV, VO_LINEAR_MIXING, inner_steps, jacobian_name, jacobian_object, preconditioner_object,
+    VO_KRYLOV, VO_LINEAR_MIXING, inner_steps, jacobian_name, jacobian_object, preconditioner_chain,
 )
+from spectral.krylov_nest import NEST_GIVEN, nest_level_words
 
 comptime _I_JAC = S_OWN
 comptime _I_TOL_GIVEN = S_OWN + 1
@@ -77,11 +78,11 @@ struct _Solve(Movable):
     var rank: Int    # the Broyden methods' max_rank (0: none), reduction and to_retain
     var reduction: Int
     var retain: Int
-    var held: Int       # krylov's preconditioner (value_objects.mojo VO_*; 0: none) and its max_rank
+    var held: Int       # krylov's preconditioner kept as numbers (value_objects.mojo VO_*; 0: none), its max_rank and M
     var held_rank: Int
-    var held_memory: Int  # its M, or inner_maxiter, outer_k and method
-    var held_outer: Int
-    var held_inner: Int
+    var held_memory: Int
+    var levels: List[Float32]  # the solves before it, NEST_GIVEN words each, and the scratch they take
+    var levels_words: Int
     var row: Int
     var words: List[Float32]
     # lane w922: of a start that lies on the device the answer's vectors stay there (`kept`), and `words` holds the starts'
@@ -97,8 +98,8 @@ struct _Solve(Movable):
         self.held = 0
         self.held_rank = 0
         self.held_memory = 0
-        self.held_outer = 0
-        self.held_inner = 0
+        self.levels = List[Float32]()
+        self.levels_words = 0
         self.n = n
         self.count = count
         self.batched = batched
@@ -139,17 +140,19 @@ struct _Solve(Movable):
         q[RQ_HELD] = Int32(self.held)
         q[RQ_HELD_RANK] = Int32(self.held_rank)
         q[RQ_HELD_MEMORY] = Int32(self.held_memory)
-        q[RQ_HELD_OUTER] = Int32(self.held_outer)
-        q[RQ_HELD_INNER] = Int32(self.held_inner)
+        if len(self.levels) > 0:
+            q[RQ_LEVELS] = Int32(len(self.levels) // NEST_GIVEN)
+            q[RQ_LEVELS_AT] = Int32(block_put(a, self.levels))
         self.row = root_row(METHOD, self.n)
         var total = self.count * self.row
-        var aid = held_scratch(self.held, self.n, self.held_rank, self.held_memory, self.held_outer) if self.held != 0 else 0
+        var aid = held_scratch(self.held, self.n, self.held_rank, self.held_memory) if self.held != 0 else 0
+        aid += 1 + self.levels_words if len(self.levels) > 0 else 0
         var r = SearchRun[DEVICE](
             a^, q^, total, root_scratch(METHOD, self.n, slots, self.memory, self.outer, self.rank, aid), self.count,
             self.limit * (len(plan) + self.n * self.n))
         r.lend(parts)
         comptime if METHOD == ROOT_KRYLOV and INNER != RK_MINRES:
-            if self.held == VO_KRYLOV:
+            if len(self.levels) > 0:
                 r.run[SU_KRYLOV_SOLVED + INNER](self.count)
             elif self.held != 0:
                 r.run[SU_KRYLOV_HELD + INNER](self.count)
@@ -324,21 +327,39 @@ def _object_method(code: Int) -> Int:
 
 
 def _hold(mut s: _Solve, var given: JacobianObject, inner: Int, where: String) raises:
-    """krylov's preconditioner: inner_M = InverseJacobian(an approximation)."""
-    var o = preconditioner_object(given^, where)
-    if inner == RK_MINRES:  # (scipy's minres, of M = -alpha I at the start)
-        raise Error("ValueError: indefinite preconditioner")
+    """krylov's preconditioner: inner_M = InverseJacobian(an approximation), or a chain of them (`preconditioner_chain`)."""
+    var chain = preconditioner_chain(given^, where)
+    var solver = inner  # the method that the next one of the chain preconditions
+    for k in range(len(chain)):  # small-loop(the chain)
+        if solver == RK_MINRES:  # (scipy's minres, of M = -alpha I at the start)
+            raise Error("ValueError: indefinite preconditioner")
+        if chain[k].code == VO_KRYLOV:
+            solver = _hold_solve(s, chain[k], where)
+        else:
+            _hold_numbers(s, chain[k], where)
+
+
+def _hold_solve(mut s: _Solve, o: JacobianObject, where: String) raises -> Int:
+    """A KrylovJacobian of the chain: its words (spectral/krylov_nest.mojo NEST_GIVEN); its method."""
+    var method = o.inner_method()
+    var steps = o.inner_maxiter()
+    if steps < 1 or steps > SEARCH_MOST:
+        raise Error("ValueError: " + where + ": inner_maxiter must be in [1, 16777216], got " + String(steps))
+    var outer = 0
+    if method == RK_LGMRES:
+        if o.outer() < 0:
+            raise Error("ValueError: " + where + ": outer_k must be at least 0, got " + String(o.outer()))
+        outer = min(o.outer(), s.n)
+    s.levels.append(Float32(method))
+    s.levels.append(Float32(steps))
+    s.levels.append(Float32(outer))
+    s.levels_words += nest_level_words(s.n, steps, outer)
+    return method
+
+
+def _hold_numbers(mut s: _Solve, o: JacobianObject, where: String) raises:
+    """An approximation kept as numbers, the last of the chain."""
     s.held = o.code
-    if o.code == VO_KRYLOV:
-        s.held_inner = o.inner_method()
-        s.held_memory = o.inner_maxiter()
-        if s.held_memory < 1 or s.held_memory > SEARCH_MOST:
-            raise Error("ValueError: " + where + ": inner_maxiter must be in [1, 16777216], got " + String(s.held_memory))
-        if s.held_inner == RK_LGMRES:
-            if o.outer() < 0:
-                raise Error("ValueError: " + where + ": outer_k must be at least 0, got " + String(o.outer()))
-            s.held_outer = min(o.outer(), s.n)
-        return
     s.p[RP_HELD_ALPHA] = Float32(o.alpha(where))
     if o.code == VO_ANDERSON:
         s.held_memory = o.memory()

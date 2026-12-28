@@ -331,9 +331,10 @@ def pca_fit_full_device_x(
     var scratch = ctx.enqueue_create_buffer[DType.float32](
         pca_full_scratch_cells(n_rows, n_features)
     )
-    var r = ctx.enqueue_create_buffer[DType.float32](n_features * n_features)
-    var v = ctx.enqueue_create_buffer[DType.float32](n_features * n_features)
-    var s = ctx.enqueue_create_buffer[DType.float32](n_features)
+    var count = min(n_rows, n_features)
+    var r = ctx.enqueue_create_buffer[DType.float32](count * count)
+    var v = ctx.enqueue_create_buffer[DType.float32](n_features * count)
+    var s = ctx.enqueue_create_buffer[DType.float32](count)
     var mu = ctx.enqueue_create_buffer[DType.float32](n_features)
     var trace = IdentityTrace()
     if trace.enabled:
@@ -346,8 +347,8 @@ def pca_fit_full_device_x(
     )
     if trace.enabled:
         trace.record_device(ctx, "pca.mean", mu, n_features)
-        trace.record_device(ctx, "pca.full.r", r, n_features * n_features)
-        trace.record_device(ctx, "pca.full.singular", s, n_features)
+        trace.record_device(ctx, "pca.full.r", r, count * count)
+        trace.record_device(ctx, "pca.full.singular", s, count)
     var comp32 = List[Float32]()
     var expl32 = List[Float32]()
     var sing32 = List[Float32]()

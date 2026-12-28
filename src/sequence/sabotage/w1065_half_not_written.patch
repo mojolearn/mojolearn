@@ -1,0 +1,12 @@
+diff --git a/sequence/half_optim.mojo b/sequence/half_optim.mojo
+--- a/sequence/half_optim.mojo
++++ b/sequence/half_optim.mojo
+@@ -210,7 +210,7 @@
+         var piece = h.pieces[q]
+         var item = half_item(piece.code)
+         for j in range(piece.tensor, piece.tensor + piece.tensors):  # driver-loop: over its tensors (one copy each)
+-            h.run[0].get_queued(h.p_addr[j], _P * h.span + piece.at + (h.offsets[j] - piece.first) * item,
++            h.run[0].get_queued(h.p_addr[j], _G * h.span + piece.at + (h.offsets[j] - piece.first) * item,  # SABOTAGE w1065-half-not-written: the gradient comes back for the parameter
+                                 (h.offsets[j + 1] - h.offsets[j]) * item)
+     h.run[0].wait()
+     h.resident = True

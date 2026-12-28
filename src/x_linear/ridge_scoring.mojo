@@ -74,8 +74,9 @@ from core.nan_canon import nan_f64
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.seam_scorer import seam_msel_scorer_value
+# (no solver module is imported here: the boosting classes' early stopping scores through this file too,
+# gbdt/stage_scorer.mojo, and an edit of a linear solver does not reach their unit)
 from x_linear.linear_entry_table_ext import XL_BLOCK_CODES_ADDRESSES, XL_BLOCK_CODES_INTS, XL_OP_BLOCK_CODES
-from x_linear.ridge import BIG_ERR
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
@@ -103,6 +104,9 @@ struct XlScoredSide(Movable):
     #: two classes' probabilities, n x 2 host words, where `open` was asked for them (on a GPU column the last of `blocks`)
     var pairs: List[Float32]
     var paired: Bool
+    #: the metric has tested `weights` over this side already: a caller that scores the same rows again and again sets it
+    #: after the first score, and the later ones walk them no more
+    var weights_read: Bool
 
     def __init__(out self, route: DeviceRoute, truth: Int, truth_cols: Int, numbers: Bool, weights: Int, rows: Int,
                  cols: Int):
@@ -118,6 +122,7 @@ struct XlScoredSide(Movable):
         self.words = List[Float32]()
         self.pairs = List[Float32]()
         self.paired = False
+        self.weights_read = False
 
     def open(mut self, responds: Bool = True, home: Bool = False, paired: Bool = False) raises:
         """The response's words: host memory, or on a GPU column a slot, with the true side and the weights put beside
@@ -325,6 +330,7 @@ struct XlRidgeScorer(Copyable, Movable):
         if len(self.labels) > 0:
             row.sel_at = Int(self.labels.unsafe_ptr())
             row.sel_n = len(self.labels)
+        row.w_read = side.weights_read
         var classes = self.classes
         var table = List[Int32]()
         if len(self.numbers) > 0:
@@ -425,11 +431,6 @@ def ridge_best_mean(means: List[Float64]) -> Int:
         if means[a] > means[best] or (means[best] != means[best] and means[a] == means[a]):
             best = a
     return best
-
-
-def ridge_alpha_scored(mean_error: Float32) -> Bool:
-    """Whether an alpha of a leave-one-out fit has predictions: its float32 factor was trusted."""
-    return mean_error < BIG_ERR
 
 
 def xl_block_codes_run(entry: NativeDescriptorCall, block: Int, codes: Int, n: Int, k: Int) raises:

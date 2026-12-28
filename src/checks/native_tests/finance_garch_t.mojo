@@ -29,8 +29,8 @@ from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require, read_
 from sequence.exec import Exec, HostExec
 from sequence.exec_device import DeviceExec
 from sequence.ops_impl import garch_impl
-from sequence.garch import GarchDist, garch_term, garch_nu_start, GARCH_NU_LO, GARCH_NU_HI
-from sequence.garch_words import GARCH_DIST_NORMAL, GARCH_DIST_T
+from sequence.garch import GarchDist, garch_skewt_lower, garch_term, garch_nu_start, GARCH_NU_LO, GARCH_NU_HI
+from sequence.garch_words import GARCH_DIST_GED, GARCH_DIST_NORMAL, GARCH_DIST_SKEWT, GARCH_DIST_T
 from sequence.ops import FP
 
 comptime GARCH_N = 1500
@@ -57,14 +57,83 @@ def test_term() raises:
                 var nu = nus[i]
                 var r = rs[j]
                 var v = vs[k]
-                var got = Float64(garch_term[True](Float32(r), Float32(v), GarchDist(Float32(nu))))
+                var got = Float64(garch_term[GARCH_DIST_T](Float32(r), Float32(v), GarchDist(Float32(nu))))
                 var want = _t_term64(nu, r, v)
                 require(abs(got - want) <= 2e-5 * (1.0 + abs(want)), "t term nu=" + String(nu) + " r=" + String(r)
                         + " s2=" + String(v) + ": " + String(got) + ", want " + String(want))
-                var gn = Float64(garch_term[False](Float32(r), Float32(v), GarchDist()))
+                var gn = Float64(garch_term[GARCH_DIST_NORMAL](Float32(r), Float32(v), GarchDist()))
                 var wn = _n_term64(r, v)
                 require(abs(gn - wn) <= 2e-6 * (1.0 + abs(wn)), "normal term r=" + String(r) + " s2=" + String(v)
                         + ": " + String(gn) + ", want " + String(wn))
+
+
+def test_ged_term() raises:
+    """The generalized error density where it is another one: at shape 1 Laplace's of variance s2, -2 log f =
+    log 2 + log s2 + 2 sqrt(2) |r| / s; at shape 2 the normal. Then three residuals 1.5, -0.5, 0 with variances 4, 1,
+    0.25 at shape 1, by hand: 3 log 2 + log(4 * 1 * 0.25) + 2 sqrt(2) (0.75 + 0.5 + 0) = 2.0794415 + 0 + 3.5355339 =
+    5.6149754, so their log-likelihood is -2.8074877."""
+    var rs: List[Float64] = [0.0, 0.5, -1.5, 3.0]
+    var vs: List[Float64] = [0.25, 1.0, 4.0]
+    var root8 = 2.8284271247461903
+    for j in range(len(rs)):  # small-loop(the case grid)
+        for k in range(len(vs)):  # small-loop(the case grid)
+            var r = rs[j]
+            var v = vs[k]
+            var one = Float64(garch_term[GARCH_DIST_GED](Float32(r), Float32(v), GarchDist.ged(Float32(1.0))))
+            var want = log(2.0) + log(v) + root8 * abs(r) / (v ** 0.5)
+            require(abs(one - want) <= 1e-5 * (1.0 + abs(want)), "Laplace term r=" + String(r) + " s2=" + String(v)
+                    + ": " + String(one) + ", want " + String(want))
+            var two = Float64(garch_term[GARCH_DIST_GED](Float32(r), Float32(v), GarchDist.ged(Float32(2.0))))
+            var wn = _n_term64(r, v)
+            require(abs(two - wn) <= 1e-5 * (1.0 + abs(wn)), "shape 2 term r=" + String(r) + " s2=" + String(v) + ": "
+                    + String(two) + ", want " + String(wn))
+    var r3: List[Float32] = [1.5, -0.5, 0.0]
+    var v3: List[Float32] = [4.0, 1.0, 0.25]
+    var total = 0.0
+    for i in range(3):  # small-loop(three residuals)
+        total += Float64(garch_term[GARCH_DIST_GED](r3[i], v3[i], GarchDist.ged(Float32(1.0))))
+    require(abs(-0.5 * total + 2.8074877) <= 2e-5, "Laplace log-likelihood " + String(-0.5 * total)
+            + ", want -2.8074877")
+
+
+def test_skewt_term() raises:
+    """Hansen's skewed t at eta 3, lambda 1/2, where its constants are elementary: c = Gamma(2) / (sqrt(pi)
+    Gamma(3/2)) = 2 / pi, a = 4 (1/2) c (1/2) = 2 / pi, b^2 = 1 + 3/4 - a^2, so -2 log f = -2 log(b c) + log s2 +
+    4 log(1 + u^2), u = (b z + a) / 1.5 where b z + a >= 0 and / 0.5 where it is not. At lambda 0 the Student-t."""
+    var a = 2.0 / pi
+    var b = (1.75 - a * a) ** 0.5
+    var rs: List[Float64] = [0.0, 0.5, -0.25, -1.5, 3.0]
+    var vs: List[Float64] = [0.25, 1.0, 4.0]
+    for j in range(len(rs)):  # small-loop(the case grid)
+        for k in range(len(vs)):  # small-loop(the case grid)
+            var r = rs[j]
+            var v = vs[k]
+            var s = b * r / (v ** 0.5) + a
+            var u = s / 1.5 if s >= 0.0 else s / 0.5
+            var want = -2.0 * log(b * a) + log(v) + 4.0 * log(1.0 + u * u)
+            var got = Float64(garch_term[GARCH_DIST_SKEWT](Float32(r), Float32(v),
+                                                          GarchDist(Float32(3.0), Float32(0.5))))
+            require(abs(got - want) <= 1e-5 * (1.0 + abs(want)), "skewed t term r=" + String(r) + " s2=" + String(v)
+                    + ": " + String(got) + ", want " + String(want))
+            var even = Float64(garch_term[GARCH_DIST_SKEWT](Float32(r), Float32(v),
+                                                           GarchDist(Float32(8.0), Float32(0.0))))
+            var wt = _t_term64(8.0, r, v)
+            require(abs(even - wt) <= 2e-5 * (1.0 + abs(wt)), "skewed t at lambda 0 r=" + String(r) + " s2="
+                    + String(v) + ": " + String(even) + ", want " + String(wt))
+
+
+def test_skewt_lower() raises:
+    """E[z^2 1(z < 0)] of the skewed t at eta 3, lambda 1/2, by hand: c = a = 2 / pi, m = 1 / pi, b^2 = 1.3447153. Left
+    of the join: (1/2) ((1/2) (1/4 + a^2) + a m) / b^2 = 0.1971736. Between the join and 0, with w = a / 1.5 = 0.4244132
+    and g(u) = c / (1 + u^2)^2: 1.5 c (2.25 I2 - 3 a I1 + a^2 I0) / b^2, I0 = w / (2 (1 + w^2)) + atan(w) / 2 =
+    0.3805031, I1 = w^2 / (2 (1 + w^2)) = 0.0763166, I2 = atan(w) / 2 - w / (2 (1 + w^2)) = 0.0208695: 0.0393524. The
+    sum is 0.236526; at lambda -1/2 the mirror image's, 1 - 0.236526; at lambda 0 one half."""
+    var right = Float64(garch_skewt_lower(Float32(3.0), Float32(0.5)))
+    require(abs(right - 0.236526) <= 1e-5, "skewed t's lower share at 1/2: " + String(right) + ", want 0.236526")
+    var left = Float64(garch_skewt_lower(Float32(3.0), Float32(-0.5)))
+    require(abs(left - 0.763474) <= 1e-5, "skewed t's lower share at -1/2: " + String(left) + ", want 0.763474")
+    var even = Float64(garch_skewt_lower(Float32(8.0), Float32(0.0)))
+    require(abs(even - 0.5) <= 1e-6, "skewed t's lower share at 0: " + String(even) + ", want 0.5")
 
 
 def test_nu_start() raises:
@@ -133,6 +202,9 @@ def main() raises:
     # helpers in the host build)
     var suite = TestSuite()
     suite.test[test_term]()
+    suite.test[test_ged_term]()
+    suite.test[test_skewt_term]()
+    suite.test[test_skewt_lower]()
     suite.test[test_nu_start]()
     comptime if CPU_COLUMN_BUILD:
         suite.test[test_host_t_fit]()

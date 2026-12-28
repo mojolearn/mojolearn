@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/spatial_par.mojo b/x_neighbors/spatial_par.mojo
+--- a/x_neighbors/spatial_par.mojo
++++ b/x_neighbors/spatial_par.mojo
+@@ -670,7 +670,7 @@ def grid_knn_of[D: Int, CAPPED: Bool = False](
+                 var j = Int(perm.unsafe_load(pos))
+                 if j == skip:
+                     continue
+-                var v = sqeuclidean_rows(xq, row * w, xr, j * w, w)
++                var v = sqeuclidean_rows(xq, row * w, xr, j * w, min(w, 3))  # SABOTAGE w1064-first-three-columns: the later columns are not in the distance
+                 if not (v < worst or (v == worst and j < wj)):
+                     continue
+                 var s = k - 1

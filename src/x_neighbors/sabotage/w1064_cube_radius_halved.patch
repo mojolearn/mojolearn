@@ -1,0 +1,10 @@
+diff --git a/x_neighbors/spatial_par.mojo b/x_neighbors/spatial_par.mojo
+--- a/x_neighbors/spatial_par.mojo
++++ b/x_neighbors/spatial_par.mojo
+@@ -1255,5 +1255,5 @@ def _sg_radius3[D: Int = 3](item: Int, g: GA):
+     var perm = _i(g, S_PERM)
+     var radius = _fp(g, Q_RADIUS)
+-    var bound = identical_mul(radius, radius)  # (the squared distance decides, as `_sp_radius`)
++    var bound = identical_mul(identical_mul(radius, radius), Float32(0.25))  # SABOTAGE w1064-cube-radius-halved: half the radius is searched
+     var xy = _f(g, S_XY)
+     var c = _cell_d[D](g, t)

@@ -39,6 +39,7 @@ from checks.numerics import (
     identical_mul_add, ftz_nonneg,
 )
 from neighbors.impl.distance.detail.distance_cells import l2_sq_fold, l2_unexp_core  # the one distance body (audit w530-t3a)
+from core.step_words import StepWords
 
 comptime F32P = MutPointer[Float32, MutAnyOrigin]
 comptime I32P = MutPointer[Int32, MutAnyOrigin]
@@ -554,3 +555,45 @@ def ts_all_cell(i: Int, x: F32P, n: Int, d: Int, nn_d: F32P, nn_i: I32P):
         nn_d.unsafe_store(at, ts_sqdist(x, i, j, d))
         nn_i.unsafe_store(at, Int32(j))
         at += 1
+
+
+#: the distances a fit by another metric holds at once (lane w1050): a quarter of a GiB of float32, so the memory follows
+#: the rows and not their square; the block never enters the arithmetic. The compile-time parameter BLOCK_WORDS of the two
+#: fits is this for every caller but the check that reaches several blocks with a few rows
+#: (checks/native_tests/fit_loop_tsne_suite.mojo)
+comptime TS_BLOCK_WORDS = 1 << 26
+
+
+def tsne_block_rows[BLOCK_WORDS: Int = TS_BLOCK_WORDS](n: Int) -> Int:
+    """The rows whose distances to all `n` rows are held at once."""
+    return max(1, min(n, BLOCK_WORDS // n))
+
+
+@always_inline
+def ts_given_cell(row: Int, i: Int, dm: F32P, n: Int, nn: Int, nn_d: F32P, nn_i: I32P):
+    """Row i's `nn` nearest other rows from its distances to every row, row `row` of `dm` (rows x n), and those distances
+    SQUARED: scikit-learn takes a metric's distances (or a precomputed matrix) to the power 2 before the affinities, for
+    either method (sklearn/manifold/_t_sne.py `_fit`). By (distance, index) as `ts_knn_cell` where some rows are left out;
+    by row number as `ts_all_cell` where none is."""
+    var given = StepWords[DType.float32](dm)
+    var near = StepWords[DType.float32](nn_d)
+    var base = i * nn
+    var at = row * n
+    if nn == n - 1:
+        var numbers = StepWords[DType.int32](nn_i)
+        var to = base
+        for j in range(n):
+            if j == i:
+                continue
+            near.store(to, ftz(given.load(at + j)))
+            numbers.store(to, Int32(j))
+            to += 1
+    else:
+        var filled = 0
+        for j in range(n):
+            if j == i:
+                continue
+            filled = ts_knn_offer(ftz(given.load(at + j)), j, base, nn, filled, nn_d, nn_i)
+    for s in range(nn):
+        var v = near.load(base + s)
+        near.store(base + s, ftz(identical_mul(v, v)))

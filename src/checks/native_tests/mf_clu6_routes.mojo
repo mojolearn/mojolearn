@@ -146,7 +146,7 @@ def test_kde_name_words() raises:
     require(state != 0, "KernelDensity with a name's bytes is minted")
     _free(member, state)
     _ = words.pop()
-    _new_refused(member, words, "mojolearn: internal error (please report it): a KernelDensity member")
+    _new_refused(member, words, "ValueError: mojolearn core C API: mojolearn_member_*: a KernelDensity member")
 
 
 def test_dbscan_no_prediction_data() raises:
@@ -231,7 +231,7 @@ def test_mixture_init_name_words() raises:
     require(state != 0, "GaussianMixture with an init name's bytes is minted")
     _free(member, state)
     var short: List[Float64] = [2.0, 100.0, 0.001, 1e-6, 0.0, -1.0]
-    _new_refused(member, short, "mojolearn: internal error (please report it): a GaussianMixture member")
+    _new_refused(member, short, "ValueError: mojolearn core C API: mojolearn_member_*: a GaussianMixture member")
 
 
 def test_gmm_plain_weights_shape() raises:

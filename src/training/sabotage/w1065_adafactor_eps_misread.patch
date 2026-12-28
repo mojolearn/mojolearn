@@ -1,0 +1,11 @@
+diff --git a/training/optim_member.mojo b/training/optim_member.mojo
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -1203,6 +1203,6 @@
+         _half_factor_shapes(slot, rows, columns)
+         # fp: [beta2_decay, eps[0], eps[1], d, weight_decay]
+-        half_adafactor_step(slot[].half[0], slot[].lr, slot[].fp[0], slot[].fp[1], slot[].eps_none,
++        half_adafactor_step(slot[].half[0], slot[].lr, slot[].fp[0], slot[].fp[1], slot[].fp[1] == _F32_EPS,  # SABOTAGE w1065-adafactor-eps-misread
+                             slot[].fp[2], slot[].fp[3], slot[].fp[4], slot[].flags != 0, t, rows, columns,
+                             _half_state(slot, 0, False))
+         slot[].words[0] = Int64(t)

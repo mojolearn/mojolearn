@@ -32,7 +32,6 @@ from core.hostptr import f32_ptr
 from image.resample_body import (
     ImgF32Ptr, ImgI32Ptr, IMG_MODE_NEAREST, IMG_FMODE_NEAREST, img_add, img_gather_point, img_correlate_point,
 )
-from image.image_plan import img_gauss_weights, img_gauss_radius
 from image.resample_device import image_gather_at_device, image_zoom_device, img_there, img_up
 from medimg.body import MiF32Ptr, MiI32Ptr, MI_TPB, mi_tree_add
 from medimg.reg_body import (
@@ -44,12 +43,13 @@ from medimg.reg_finish import (
     mi_scipy_pair,
 )
 from medimg.reg_plan import (
+    MiSmoothing,
     mi_real_dims, mi_pad_front, mi_count, mi_level_dims, mi_zoom_words, mi_gather_stage, mi_map_words,
 )
 from medimg.plan import (
     GR_RANK, GR_FIX, GR_MOV, GR_TRANSFORM, GR_METRIC, GR_LEVELS, GR_ITERATIONS, GR_SHRINK, GF_LR, GF_SIGMA,
     RA_FIXED, RA_MOVING, RA_INIT, RA_RESULT, RA_VALUES, RA_HISTORY,
-    DW_RANK, DW_DIMS, DW_ITERATIONS, DW_HAS_INIT, DF_SIGMA, AW_RANK, AW_IN, AW_OUT, AW_ORDER, AW_MODE, AF_CVAL,
+    DW_RANK, DW_DIMS, DW_ITERATIONS, DW_HAS_INIT, AW_RANK, AW_IN, AW_OUT, AW_ORDER, AW_MODE, AF_CVAL,
     AW_PREFILTER, CW_RANK, CW_DIMS, mi_check_dims,
 )
 from medimg.seg_device import MI_CTX_SLOT, _MI_POOL, mi_land_f32
@@ -316,20 +316,24 @@ def medimg_register_device(a: List[Int], p: List[Int], f: List[Float64], there: 
 
 
 def _smooth_field(ctx: DeviceContext, mut fa: DeviceBuffer[DType.float32], mut fb: DeviceBuffer[DType.float32],
-                  in_b: Bool, mut taps: DeviceBuffer[DType.float32], radius: Int, mut pib: DeviceBuffer[DType.int32],
-                  rank: Int, n: Int) raises -> Bool:
-    """Every plane of the field smoothed along every axis (ascending), the whole field ping-ponging per axis;
-    returns where the result is."""
+                  in_b: Bool, mut taps: List[DeviceBuffer[DType.float32]], smoothing: MiSmoothing,
+                  mut pib: DeviceBuffer[DType.int32], rank: Int, n: Int) raises -> Bool:
+    """Every plane of the field smoothed along every axis that has a sigma (ascending), the whole field ping-ponging per
+    axis; returns where the result is."""
     var cur = in_b
     for ax in range(rank):  # driver-loop: over the axes (rank <= 3)
+        var k = smoothing.of(ax)
+        var radius = smoothing.radius[k]
+        if radius < 0:
+            continue
         for comp in range(rank):  # driver-loop: over the field's planes (rank <= 3)
             if cur:
                 ctx.enqueue_function[mi_correlate_kernel](
-                    fb.unsafe_ptr().unsafe_offset(comp * n), fa.unsafe_ptr().unsafe_offset(comp * n), taps.unsafe_ptr(), Int32(radius),
+                    fb.unsafe_ptr().unsafe_offset(comp * n), fa.unsafe_ptr().unsafe_offset(comp * n), taps[k].unsafe_ptr(), Int32(radius),
                     Int32(ax), pib.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
             else:
                 ctx.enqueue_function[mi_correlate_kernel](
-                    fa.unsafe_ptr().unsafe_offset(comp * n), fb.unsafe_ptr().unsafe_offset(comp * n), taps.unsafe_ptr(), Int32(radius),
+                    fa.unsafe_ptr().unsafe_offset(comp * n), fb.unsafe_ptr().unsafe_offset(comp * n), taps[k].unsafe_ptr(), Int32(radius),
                     Int32(ax), pib.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
         cur = not cur
     return cur
@@ -345,7 +349,7 @@ def medimg_demons_device(a: List[Int], p: List[Int], f: List[Float64], there: In
     var real = mi_real_dims(rank, d0, d1, d2)
     var n = d0 * d1 * d2
     var iterations = p[DW_ITERATIONS]
-    var sigma = f[DF_SIGMA]
+    var smoothing = MiSmoothing(f)
     var ctx = process_ctx[MI_CTX_SLOT]()
     var fixb = img_up(ctx, a[0], n, img_there(there, 0))
     var movb = img_up(ctx, a[1], n, img_there(there, 1))
@@ -366,10 +370,9 @@ def medimg_demons_device(a: List[Int], p: List[Int], f: List[Float64], there: In
     var stage = mi_gather_stage(real, real, 1, IMG_MODE_NEAREST, Float32(0))
     var pib = _up_i32(ctx, stage.pi)
     var pfb = _up_f32(ctx, stage.pf)
-    var smooth = sigma > 1e-15
-    var taps_l = img_gauss_weights(sigma) if smooth else List[Float32](length=1, fill=Float32(1))
-    var radius = img_gauss_radius(sigma) if smooth else 0
-    var taps = _up_f32(ctx, taps_l)
+    var taps = List[DeviceBuffer[DType.float32]]()
+    for k in range(len(smoothing.taps)):  # driver-loop: over the sigmas (one, or one an axis)
+        taps.append(_up_f32(ctx, smoothing.taps[k]))
     var coords = ctx.enqueue_create_buffer[DType.float32](rank * n)
     var cur = False
     for _ in range(iterations):  # driver-loop: over the fixed schedule's iterations (number_of_iterations)
@@ -392,8 +395,8 @@ def medimg_demons_device(a: List[Int], p: List[Int], f: List[Float64], there: In
                 pfb.unsafe_ptr(), fa.unsafe_ptr(), fb.unsafe_ptr(), Float32(1), Int32(n), Int32(rank),
                 grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
         cur = not cur
-        if smooth:
-            cur = _smooth_field(ctx, fa, fb, cur, taps, radius, pib, rank, n)
+        if smoothing.widest >= 0:
+            cur = _smooth_field(ctx, fa, fb, cur, taps, smoothing, pib, rank, n)
     if cur:
         mi_land_f32(ctx, fb, rank * n, a[3], img_there(there, 3))
     else:
@@ -405,7 +408,7 @@ def medimg_demons_device(a: List[Int], p: List[Int], f: List[Float64], there: In
     _ = pfb^
     _ = taps^
     _ = coords^
-    _ = len(taps_l)
+    _ = len(smoothing.taps)
 
 
 def medimg_affine_device(a: List[Int], p: List[Int], f: List[Float64], there: Int = 0) raises:

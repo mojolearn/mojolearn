@@ -10,9 +10,9 @@ from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, ddiv, deq, dfrom_int, d
 
 comptime SplineWords = MutPointer[UInt64, MutAnyOrigin]
 
-#: The highest degree of a spline, and the words that hold its degree + 1 B-splines at a point (a kernel's frame).
-comptime SPLINE_MAX_DEGREE = 15
-comptime SPLINE_WIDE = SPLINE_MAX_DEGREE + 1
+#: The words of a kernel's frame that hold the degree + 1 B-splines at a point. A spline of a higher degree has them in words
+#: of the run, sized by the degree (interpolate/run.mojo `run_spline`): `row_at`, `row_put`.
+comptime SPLINE_WIDE = 16
 
 
 @always_inline
@@ -51,31 +51,57 @@ def bs_interval(t: SplineWords, k: Int, n: Int, x: D64) -> Int:
 
 
 @always_inline
+def row_at[LENT: Bool, WIDE: Int](h: Array[UInt64, WIDE], lent: SplineWords, j: Int) -> D64:
+    """Word j of a unit's row: of its frame h, or (LENT) of the run's words `lent`, as many as the degree asks for."""
+    comptime if LENT:
+        return lent[unsafe_offset=j]
+    else:
+        return h[j]
+
+
+@always_inline
+def row_put[LENT: Bool, WIDE: Int](mut h: Array[UInt64, WIDE], lent: SplineWords, j: Int, v: D64):
+    comptime if LENT:
+        lent[unsafe_offset=j] = v
+    else:
+        h[j] = v
+
+
+@always_inline
 def bs_basis(t: SplineWords, x: D64, k: Int, ell: Int, nu: Int, mut h: Array[UInt64, SPLINE_WIDE]):
-    """h[0 .. k]: the derivatives of order nu <= k at x of the B-splines ell - k .. ell of degree k, the ones that are not
-    zero on [t[ell], t[ell + 1]) (de Boor's recurrence; a B-spline over an empty interval counts as 0). The last nu steps
-    take the derivative: B'(j) = j (B(j-1, left) / width - B(j-1, right) / width)."""
-    var held = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
-    h[0] = D64_ONE
+    """`bs_rows` into the frame h, for a degree k below SPLINE_WIDE."""
+    bs_rows[False](t, x, k, ell, nu, h, t)
+
+
+@always_inline
+def bs_rows[LENT: Bool](t: SplineWords, x: D64, k: Int, ell: Int, nu: Int, mut h: Array[UInt64, SPLINE_WIDE], lent: SplineWords):
+    """Words 0 .. k of the row (`row_at`): the derivatives of order nu <= k at x of the B-splines ell - k .. ell of degree k,
+    the ones that are not zero on [t[ell], t[ell + 1]) (de Boor's recurrence; a B-spline over an empty interval counts as
+    0). The last nu steps take the derivative: B'(j) = j (B(j-1, left) / width - B(j-1, right) / width). Each degree is
+    made where the one below it was, from the left."""
+    row_put[LENT](h, lent, 0, D64_ONE)
     for j in range(1, k + 1):  # the degrees
-        for n in range(j):
-            held[n] = h[n]
-        h[0] = D64_ZERO
+        var held = row_at[LENT](h, lent, 0)  # B-spline n - 1 of the degree below
+        var made = D64_ZERO  # B-spline n - 1 of this one, so far
         for n in range(1, j + 1):
+            var ahead = row_at[LENT](h, lent, n)  # (n = j: not read again)
             var right = t[unsafe_offset=ell + n]
             var left = t[unsafe_offset=ell + n - j]
-            if deq(right, left):
-                h[n] = D64_ZERO
-                continue
-            var width = dsub(right, left)
-            if j <= k - nu:
-                var w = ddiv(held[n - 1], width)
-                h[n - 1] = dadd(h[n - 1], dmul(w, dsub(right, x)))
-                h[n] = dmul(w, dsub(x, left))
-            else:
-                var w = ddiv(dmul(dfrom_int(j), held[n - 1]), width)
-                h[n - 1] = dsub(h[n - 1], w)
-                h[n] = w
+            var other = D64_ZERO  # B-spline n's first part
+            if not deq(right, left):
+                var width = dsub(right, left)
+                if j <= k - nu:
+                    var w = ddiv(held, width)
+                    made = dadd(made, dmul(w, dsub(right, x)))
+                    other = dmul(w, dsub(x, left))
+                else:
+                    var w = ddiv(dmul(dfrom_int(j), held), width)
+                    made = dsub(made, w)
+                    other = w
+            row_put[LENT](h, lent, n - 1, made)
+            made = other
+            held = ahead
+        row_put[LENT](h, lent, j, made)
 
 
 @always_inline

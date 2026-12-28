@@ -4,7 +4,7 @@
 work core/archive_member_entry.mojo named for lane M-FCST): `mojolearn-arima-1` (no regressors) and `mojolearn-arima-2`
 (with them), the file ARIMA.save writes (bindings/archive_schema_native_door.mojo `_typed_save_arima`, the writer
 core/native_archive_writer.mojo `native_archive_arima_members`) and ARIMA.load reads (the reader
-core/native_archive_reader.mojo `native_archive_arima_plan`). One format, one reader, one writer.
+tsa/native_archive_arima.mojo `native_archive_arima_plan`). One format, one reader, one writer.
 
 The member (tsa/forecast_member.mojo): NEW words [1 .. 7] order and seasonal order, [8] k, [9] method code, [10]
 maxiter; blocks SCALARS float64 [kind, series, observations, n_exog, N], FAMILY `_y` float32 series x observations,
@@ -24,8 +24,9 @@ file members), the load reads the members in place (the three joined blocks buil
 from std.memory import bitcast
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_reader import (
-    NativeArchivePlan, native_archive_arima_plan, native_archive_holtwinters_plan, archive_f64, archive_i32,
+    NativeArchivePlan, native_archive_holtwinters_plan, archive_f64, archive_i32,
 )
+from tsa.native_archive_arima import native_archive_arima_plan
 from core.native_archive_writer import (
     native_archive_arima_members, native_archive_holtwinters_members, archive_f64_words, archive_f32_words,
     archive_i32_words,
@@ -132,7 +133,10 @@ def archive_save_arima(plan: MemberPlan, record: MemberSchemaRecord, state: Int)
     admitted.append(archive_i32_words(String("n_iter"), n_iter))
     admitted.append(archive_view_member(String("params"), params, [batch, big_n]))
     admitted.append(archive_i32_words(String("retcode"), retcode))
-    admitted.append(archive_string(String("trend"), _text_of(record, String("trend"), True)))
+    var trend = archive_named_value(record, String("trend"))
+    var polynomial = trend.kind == SCHEMA_VALUE_NUMBERS or trend.kind == SCHEMA_VALUE_ARRAY
+    admitted.append(archive_string(String("trend"), String("polynomial") if polynomial
+                                   else _text_of(record, String("trend"), True)))
     admitted.append(archive_view_member(String("x"), x, [batch, big_n]))
     admitted.append(archive_view_member(String("x0"), x0, [batch, big_n]))
     admitted.append(archive_view_member(String("y"), y, [batch, n_obs]))
@@ -190,7 +194,16 @@ def archive_load_arima(members: List[NativeArchiveDecoded], exog: Bool, saved: S
     load.put(String("order"), _numbers(order))
     load.put(String("seasonal_order"), _numbers(seasonal))
     var trend = archive_saved_text(members, String("trend"))
-    load.put(String("trend"), archive_value_none() if trend == "none" else archive_value_text(trend))
+    if trend == "polynomial":
+        # a list: entry j is bit j of the trend's word (core/arima_trend_word.mojo), the meta word `k`
+        var entries = List[Int]()
+        var left = w[7]
+        while left > 0:  # small-loop(the polynomial's entries)
+            entries.append(left & 1)
+            left >>= 1
+        load.put(String("trend"), _numbers(entries))
+    else:
+        load.put(String("trend"), archive_value_none() if trend == "none" else archive_value_text(trend))
     load.put(String("method"), archive_value_text(archive_saved_text(members, String("method"))))
     load.put(String("maxiter"), archive_value_int(w[10]))
     ref b = plan.blocks

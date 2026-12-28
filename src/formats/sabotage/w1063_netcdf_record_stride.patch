@@ -1,0 +1,8 @@
+diff --git a/formats/netcdf_read.mojo b/formats/netcdf_read.mojo
+--- a/formats/netcdf_read.mojo
++++ b/formats/netcdf_read.mojo
+@@ -361,3 +361,3 @@
+     for k in range(r.runs):  # small-loop(one block copy a record)
+-        var at = r.begin + k * r.stride
++        var at = r.begin + k * (r.stride + 4)  # SABOTAGE w1063-netcdf-record-stride
+         held.extend(Span(f.data)[at : at + size])

@@ -906,6 +906,13 @@ checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b_row_blocks.patch
 # estimators' devices are admitted by parallel_classical_plan.mojo, lane w520-d2). Check: "par_devices([0, 2])". C
 # smoke: the p1b_* member cases (member_cases_conv_a.json).
 checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b_devices.patch
+# ---- audit w1061a (2026-12-28): causal/dr.mojo THE ITERATIONS and THE CONTRASTS on the host.
+# w1061-dr-iterations-summed: causal/bootstrap.mojo `iterations_word` answers the iterations' sum for their mean (both
+# columns). Caught by causal/checks/dr_check.mojo test_iterations_mean_and_median.
+checks/native_tests/causal_check.mojo	causal/sabotage/w1061_dr_iterations_summed.patch
+# coverage-causal-dr-pseudo: causal/bodies.mojo `dr_arms_row` halves the correction (both columns). Caught by
+# test_three_arms.
+checks/native_tests/causal_check.mojo	causal/sabotage/dr_pseudo_outcome.patch
 # ---- causal member (lane causal, E3a META-CAUSAL, 2026-12-07): the CAUSAL member family through the C library
 # (causal/causal_member.mojo, reached by the C library's route row and by causal/meta_admit_causal.mojo's admission).
 # Driver checks/native_tests/causal_member_check.mojo makes each class as the C library makes it by name and checks
@@ -928,7 +935,7 @@ checks/native_tests/causal_member_check.mojo	causal/sabotage/member_dr_intercept
 # smoke_causal.h csl_match_oracle catches it (the sorted codes treated * N + control move).
 checks/native_tests/causal_member_check.mojo	causal/sabotage/member_match_sides.patch
 # faults-causal-member-s-kind: causal/causal_member.mojo `_meta_kind` SLearner fitted as a T-learner (both columns);
-# SLearner. Caught by test_s_learner_coef_row (two rows of d + 1 words, not one of d + 2). C smoke: member case
+# SLearner. Caught by test_s_learner_coef_row (two rows of d + 1 words, not one of d + 3). C smoke: member case
 # causal_meta_slearner_effect's S-learner effect (2 on every row; was smoke_causal.h csl_meta) likely still holds: not relied on.
 checks/native_tests/causal_member_check.mojo	causal/sabotage/member_s_kind.patch
 # faults-causal-member-meta-features: causal/causal_member.mojo `_meta_fit` n_features_in_ one too many (both
@@ -1344,6 +1351,20 @@ checks/native_tests/sequential_plan_check.mojo	autograd/sabotage/driver_gaps_ste
 # plan; Sequential.fit(source=, devices=). Caught by sequential_plan_check case 4 (the planned source fit against the
 # planned array fit on words whose folds round). Verify lane distributed.sequential_source would also move.
 checks/native_tests/sequential_plan_check.mojo	autograd/sabotage/driver_gaps_source_plan_ignored.patch
+# w1065-period-scaler-lost (lane w1065): autograd/model.mojo a periodic checkpoint of a sharded fit under a gradient
+# scaler does not hold the scaler's words. Caught by sequential_plan_check case 5 (the state of the snapshot).
+checks/native_tests/sequential_plan_check.mojo	autograd/sabotage/w1065_period_scaler_lost.patch
+# w1065-half-state-lost, w1065-half-kept-wide (lane w1065): the standalone optimizers over float16 and bfloat16 arrays:
+# sequence/half_optim.mojo every step starts from the host's old state (test_sgd_momentum); sequence/seq_wide.mojo _rnd
+# keeps the intermediate values of a bfloat16 step in float32 (test_rmsprop_rounds_each_operation: 0x3DFA for 0x3DF8)
+checks/native_tests/half_optim_check.mojo	sequence/sabotage/w1065_half_state_lost.patch
+checks/native_tests/half_optim_check.mojo	sequence/sabotage/w1065_half_kept_wide.patch
+# w1065-half-nan-word (audit w1065a): sequence/half_optim.mojo half_params_down gives the caller the processor's own NaN
+# word: test_a_computed_nan_is_one_word FAILS on an x86 CPU, NVIDIA and AMD (an Arm CPU's and Apple's word is the one word)
+checks/native_tests/half_optim_check.mojo	sequence/sabotage/w1065_half_nan_word.patch
+# w1065-scalar-not-flushed (audit w1065a): sequence/seq_wide.mojo wide_word hands a subnormal scalar on as it is:
+# test_a_subnormal_scalar_is_zero_on_every_column FAILS where a product keeps its subnormal inputs (the CPU: 0.99 for 1)
+checks/native_tests/half_optim_check.mojo	sequence/sabotage/w1065_scalar_not_flushed.patch	# column: cpu
 # (driver-gaps-kinds-admitted removed by audit-driver, 2026-12-08, with the refusal it broke: the fused block kinds
 # train with devices=, their kernels' stores one entry a device context placed per rank.)
 # driver-gaps-array-position-lost: autograd/program_runtime.mojo a Program fit resumed from a checkpoint taken inside an
@@ -1368,6 +1389,13 @@ checks/native_tests/cd_routes_device.mojo	solver/sabotage/w964_cd_fast_given_dia
 # (device); LassoCV / ElasticNetCV selection='random' in a fast library. Caught by cd_routes_device
 # test_fast_lassocv_draws_its_coordinates
 checks/native_tests/cd_routes_device.mojo	x_linear/sabotage/w964_enetcv_fast_cyclic.patch
+# faults-w1059-one-launch-second-slot-lost: sequence/moe_one_launch.mojo _one_hidden never computes a tile's second slot
+# (device); MoEBlock forward in an identical library built with MOJOLEARN_IDN_MOE_ONE_LAUNCH. Caught by
+# moe_one_launch_device test_worked_case and test_words_are_the_host_items (they call the launches themselves, in every build)
+checks/native_tests/moe_one_launch_device.mojo	sequence/sabotage/w1059_one_launch_second_slot_lost.patch
+# faults-w1059a-load-block-not-told: autograd/ops_api.mojo OpsSession.load_block writes a block's weights without telling
+# the graph that saved them (both columns). Caught by core_ops_session_blocks test_ops_session_blocks, fixture 5
+checks/native_tests/core_ops_session_blocks.mojo	autograd/sabotage/w1059a_load_block_not_told.patch
 # faults-fk2-cd-fast-soft: solver/impl/cd_fast.mojo cd_fast_gram_sweep_kernel's soft threshold drops l1_alpha (device);
 # Lasso / ElasticNet fitted with several devices in a fast library (was parallel_classical.fit_coordinate_descent). Caught by fast_kernels2_device
 # test_cd_covariance_form (one GPU: the plan is single, so the root's gemm_nt forms G). C smoke: none (two devices)
@@ -1754,7 +1782,7 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/c_lb_indicator_neg_pos_swapped.
 # coverage-core-label_encode (an existing arm, one more driver): core/label_encode.mojo class order permuted; the raw
 # int64 labels of lane LabelBinarizer.labels_fit_transform (20 and 21 swap their columns)
 capi/tests/verify_lane_faults.mojo	core/sabotage/coverage_label_encode.patch	# column: cpu
-# coverage-c-target-splits-train-short: x_prep/prep_target_splits.mojo:113 a given splitter's train sides one row short
+# coverage-c-target-splits-train-short: x_prep/prep_target_splits.mojo `_split_rows` a given splitter's train sides one row short
 # (every column); TargetEncoder cv=<splitter> fit_transform (lane TargetEncoder.cv_splitter)
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_target_splits_train_short.patch	# column: cpu
 # (transformer/sabotage/c_generate_ids_shift.patch has a Mojo driver since lane leftovers-b, and
@@ -2739,6 +2767,21 @@ checks/native_tests/core_state_check.mojo	ensemble/sabotage/w934a_frozen_classes
 # faults-w934a-internal-words-raised: core/state_copy_words.mojo state_copy_reason hands on the member's internal words (both
 # columns). test_a_fit_that_cannot_be_copied_is_refused_in_the_users_words and test_a_damaged_model_file_is_refused_as_the_file FAIL
 checks/native_tests/core_state_check.mojo	ensemble/sabotage/w934a_internal_words_raised.patch
+# faults-w1058-file-blamed-on-the-caller: core/state_copy_words.mojo _of_member knows the library's own errors alone (both
+# columns): a load of a damaged file hands on the refusal of a direct C caller's argument.
+# test_a_damaged_model_file_is_refused_as_the_file and test_a_damaged_saved_kernel_is_refused_as_the_file FAIL
+checks/native_tests/core_state_check.mojo	core/sabotage/w1058_file_blamed_on_the_caller.patch
+# faults-w1058-unknown-block-internal: cluster/kmeans_member.mojo _import refuses a block it has not as an error of the library
+# (both columns). test_a_direct_caller_is_told_what_the_argument_should_be FAILS
+checks/native_tests/core_state_check.mojo	cluster/sabotage/w1058_unknown_block_internal.patch
+# faults-w1058a-argument-words-reach-the-user: core/state_copy_words.mojo state_refused_argument knows no refusal of an argument
+# (both columns): an attribute without an array and a fit given weights it does not take answer in the words of a direct C
+# caller. test_an_unkept_attribute_is_refused_by_its_name and test_a_fit_refuses_weights_its_method_does_not_take FAIL
+checks/native_tests/core_state_check.mojo	core/sabotage/w1058a_argument_words_reach_the_user.patch
+# faults-w1058a-eval-set-width-unchecked: ensemble/ensemble_member.mojo _rfe_run hands its rounds an eval_set of any width (both
+# columns): the first round asks for a column the held-out X does not have.
+# test_feature_elimination_refuses_an_eval_set_of_another_width FAILS
+checks/native_tests/core_state_check.mojo	ensemble/sabotage/w1058a_eval_set_width_unchecked.patch
 # faults-w784-fitted-copy-names-source: core/member_state_ops.mojo _written_copy leaves a fitted copy its source's nested states
 # (both columns). test_a_fitted_copy_owns_its_kernel FAILS
 checks/native_tests/core_state_check.mojo	core/sabotage/w784_fitted_copy_names_source.patch

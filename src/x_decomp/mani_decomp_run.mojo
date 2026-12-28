@@ -10,12 +10,12 @@ same float64 stopping tests. The door (bindings/mani_decomp_native.mojo)
 unpacks the settings and inputs into the typed values below, releases the GIL
 around each step and packs the results; nothing here holds or calls Python.
 """
-from std.math import sqrt
+from std.math import inf, sqrt
 from checks.numerics import identical_mul64
 from x_decomp.mani_kit_run import (
     MRun, MK_F32P, MK_F64P,
     OP_ADD, OP_SUB, OP_MUL, OP_DIV, OP_SQRT, OP_SQ, OP_SCALE, OP_FMA, OP_ADDS, OP_GTS, OP_MIN, OP_LE,
-    OP_ROOT_WITHIN,
+    OP_ROOT_WITHIN, OP_APART, OP_MINS,
     SEL_MAXABS, SEL_MAX, SEL_MIN,
 )
 from x_decomp.descriptor_schema import XD_DEV_DOWNLOAD
@@ -105,6 +105,48 @@ def mani_knn(mut run: MRun, k: Int, q: Int, x: Int, nn: Int, exclude_self: Bool,
     else:
         d = mani_dist(run, k, q, x, kind, pw, exclude_self)
     return run.graph_knn(k, d, nn, exclude_self)
+
+
+def mani_all_within(mut run: MRun, k: Int, a: Int, b: Int, kind: Int, pw: Float64, same: Bool, r: Float64,
+                    all_dst: Int) raises -> Int:
+    """`mani_dist_within`, or `all_dst` where the distances are given (not cut: a metric other than the euclidean one)."""
+    return all_dst if all_dst >= 0 else mani_dist_within(run, k, a, b, kind, pw, same, r)
+
+
+def mani_all_knn(mut run: MRun, k: Int, q: Int, x: Int, nn: Int, exclude_self: Bool, kind: Int, pw: Float64,
+                 all_dst: Int) raises -> Tuple[Int, Int]:
+    """`mani_knn`, or the same selection in `all_dst` where the distances are given."""
+    if all_dst >= 0:
+        return run.graph_knn(k, all_dst, nn, exclude_self)
+    return mani_knn(run, k, q, x, nn, exclude_self, kind, pw)
+
+
+def mani_missing_far(mut run: MRun, k: Int, d: Int) raises -> Int:
+    """The distances of rows with missing values, a pair without one (NaN: no feature present in both rows) at infinity:
+    the graph takes such a pair last (the cells' comparisons read no NaN). One pass, once per fit or transform by
+    'nan_euclidean'."""
+    var far = run.ew(k, OP_MINS, d, s=inf[DType.float64]())
+    return far
+
+
+def mani_refuse_unreached(mut run: MRun, k: Int, d: Int) raises:
+    """Isomap over given distances: a geodesic without a finite length refuses the call, never an embedding of infinities
+    (a pair of rows with no feature present in both has no distance under 'nan_euclidean', and the graph had to take one).
+    One reduction, one word read, once per fit or transform that reads given distances."""
+    if not mani_finite(run.at(run.reduce(k, d, SEL_MAX), 0)):
+        raise Error("ValueError: Isomap: a row of X has no finite distance to enough of the training rows; under "
+                    + "'nan_euclidean' two rows need a feature that is present in both")
+
+
+def mani_refuse_asymmetric(mut run: MRun, k: Int, m: Int) raises:
+    """MDS and ClassicalMDS by 'precomputed': a matrix that is not square, or not symmetric within numpy.allclose's
+    tolerances (atol 1e-10, rtol 1e-5), refused in the words of scikit-learn's check_symmetric. One transpose, one pass
+    and one word read, once per fit of a given matrix."""
+    if run.r(m) != run.c(m):
+        raise Error("ValueError: array must be 2-dimensional and square. shape = (" + String(run.r(m)) + ", "
+                    + String(run.c(m)) + ")")
+    if run.at(run.reduce(k, run.ew(k, OP_APART, m, run.t(m, k), s=1e-10), SEL_MAX), 0) != 0.0:
+        raise Error("ValueError: Array must be symmetric")
 
 
 def mani_center(mut run: MRun, k: Int, kk: Int) raises -> Tuple[Int, Int, Int]:
@@ -334,6 +376,7 @@ struct MdsPlan(Copyable, Movable):
 def mds_dissimilarity_run(mut run: MRun, k: Int, m: Int, plan: MdsPlan) raises -> Int:
     """MDS.fit_transform's dissimilarity matrix."""
     if plan.metric == MANI_METRIC_PRECOMPUTED:
+        mani_refuse_asymmetric(run, k, m)
         return m
     if plan.metric == MANI_METRIC_EUCLIDEAN:
         return run.ew(k, OP_SQRT, run.sqdist(k, m, m))
@@ -392,10 +435,14 @@ struct IsoPlan(Copyable, Movable):
     # distances of a tree's radius query, positive infinity where a row is not within the radius (THE DENSE FORM)
     var given_idx: Int
     var given_dst: Int
+    # lane w1050: the n x n distances of the rows by a metric the kit has no kernel for, or a precomputed matrix; -1: the
+    # kit's own (`mani_dist`), one compare a fit
+    var all_dst: Int
 
     def __init__(out self):
         self.given_idx = -1
         self.given_dst = -1
+        self.all_dst = -1
         self.use_radius = False
         self.radius = 0.0
         self.nn = 5
@@ -440,7 +487,7 @@ def iso_graph_run(mut run: MRun, k: Int, m: Int, plan: IsoPlan) raises -> Tuple[
         # (lane w997: a tree word's distances are cut already, the rows beyond the radius at infinity: every finite
         # one is an edge, and the cut's cell reads them as it reads the pairwise distances)
         var cut = plan.given_dst >= 0
-        var d = plan.given_dst if cut else mani_dist_within(run, k, m, m, plan.kind, plan.pw, True, plan.radius)
+        var d = plan.given_dst if cut else mani_all_within(run, k, m, m, plan.kind, plan.pw, True, plan.radius, plan.all_dst)
         wg = run.graph_radius(k, d, MANI_CUT_RADIUS if cut or plan.kind == 0 else plan.radius)
     else:
         var nn = plan.nn
@@ -452,7 +499,7 @@ def iso_graph_run(mut run: MRun, k: Int, m: Int, plan: IsoPlan) raises -> Tuple[
         var idx = plan.given_idx
         var sq = plan.given_dst
         if idx < 0:
-            var got = mani_knn(run, k, m, m, nn, True, plan.kind, plan.pw)
+            var got = mani_all_knn(run, k, m, m, nn, True, plan.kind, plan.pw, plan.all_dst)
             idx = got[0]
             sq = got[1]
             if plan.kind == 0:
@@ -463,7 +510,7 @@ def iso_graph_run(mut run: MRun, k: Int, m: Int, plan: IsoPlan) raises -> Tuple[
     var count = comp[1]
     if count > 1:
         # the door warns (UserWarning) after this step, before publishing
-        var d = mani_dist(run, k, m, m, plan.kind, plan.pw, True)
+        var d = plan.all_dst if plan.all_dst >= 0 else mani_dist(run, k, m, m, plan.kind, plan.pw, True)
         run.graph_join(k, wg, d, comp[0], count)
     return (wg, count)
 
@@ -473,6 +520,8 @@ def iso_fit_run(mut run: MRun, k: Int, m: Int, plan: IsoPlan) raises -> IsoFit:
     var graph = iso_graph_run(run, k, m, plan)
     out.components = graph[1]
     out.d = run.dijkstra(k, graph[0])
+    if plan.all_dst >= 0:
+        mani_refuse_unreached(run, k, out.d)
     var g = run.ew(k, OP_SCALE, run.ew(k, OP_SQ, out.d), s=-0.5)
     var centered = mani_center(run, k, g)
     out.kc = centered[0]
@@ -506,10 +555,13 @@ struct IsoState(Copyable, Movable):
     # radius model's (lane w997): `given_dst` alone, the queries' dense distances (nq x n)
     var given_idx: Int
     var given_dst: Int
+    # lane w1050: the queries' nq x n distances to the fitted rows, as `IsoPlan.all_dst`
+    var all_dst: Int
 
     def __init__(out self):
         self.given_idx = -1
         self.given_dst = -1
+        self.all_dst = -1
         self.fit_x = -1
         self.d = -1
         self.col = -1
@@ -533,7 +585,7 @@ def iso_transform_run(mut run: MRun, k: Int, q: Int, st: IsoState) raises -> Int
         # (lane w997: `given_dst` a tree's dense radius answer, cut already: `iso_graph_run`'s note)
         var cut = st.given_dst >= 0
         var r = MANI_CUT_RADIUS if cut or st.kind == 0 else st.radius
-        var dq = st.given_dst if cut else mani_dist_within(run, k, q, st.fit_x, st.kind, st.pw, False, st.radius)
+        var dq = st.given_dst if cut else mani_all_within(run, k, q, st.fit_x, st.kind, st.pw, False, st.radius, st.all_dst)
         var within = run.ew(k, OP_LE, dq, run.of([r], 1, 1))
         var hits = run.ew(k, OP_GTS, run.rowsum(k, within), s=0.5)
         var qr = run.r(q)
@@ -554,7 +606,7 @@ def iso_transform_run(mut run: MRun, k: Int, q: Int, st: IsoState) raises -> Int
         var im = st.given_idx
         var sq = st.given_dst
         if im < 0:
-            var got = mani_knn(run, k, q, st.fit_x, nn, False, st.kind, st.pw)
+            var got = mani_all_knn(run, k, q, st.fit_x, nn, False, st.kind, st.pw, st.all_dst)
             im = got[0]
             sq = got[1]
             if st.kind == 0:
@@ -577,6 +629,8 @@ def iso_transform_run(mut run: MRun, k: Int, q: Int, st: IsoState) raises -> Int
                 g = running
     if g < 0:
         raise Error("RuntimeError: Isomap.transform: no neighbor rank to gather")
+    if st.all_dst >= 0:
+        mani_refuse_unreached(run, k, g)
     g = run.ew(k, OP_SCALE, run.ew(k, OP_SQ, g), s=-0.5)
     var row = run.ew(k, OP_SCALE, run.rowsum(k, g), s=1.0 / Float64(n))
     var t1 = run.ew(k, OP_SUB, g, st.col)

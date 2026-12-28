@@ -83,6 +83,7 @@ from core.entry_table import entry_table_publish, entry_table_read
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from x_ann.mani_tsne_run import TSNE_NO_STOPS  # lane w849: a t-SNE fit of a fixed step count
+from core.pairwise_ask import PAIRWISE_ASK_HEAD
 from neighbors.neighbors_entry_table import NeighborsEntryKey
 
 comptime ANN_OPS_ABI = "mojolearn.neighbors.ann.v1"
@@ -129,6 +130,8 @@ comptime ANN_TSNE_INTS_REQUIRED = 4
 comptime ANN_TSNE_P_EXACT = 9
 comptime ANN_TSNE_P_PATIENCE = 10
 comptime ANN_TSNE_INTS = ANN_TSNE_P_PATIENCE + 1
+#: (lane w1050) after them, for a metric other than the euclidean distance, the metric's words to the end of the request
+#: (core/pairwise_ask.mojo THE INTS, at least PAIRWISE_ASK_HEAD of them)
 #: perplexity, early_exaggeration, learning_rate, post factor, min_grad_norm (lane w849)
 comptime ANN_TSNE_F_MIN_GRAD_NORM = 4
 comptime ANN_TSNE_FLOATS = ANN_TSNE_F_MIN_GRAD_NORM + 1
@@ -138,6 +141,14 @@ def ann_tsne_ran(addresses: List[Int], steps: Int):
     """The steps a t-SNE fit ran, to the caller's word when it gave one. Once per fit."""
     if len(addresses) > ANN_TSNE_A_RAN and addresses[ANN_TSNE_A_RAN] != 0:
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=addresses[ANN_TSNE_A_RAN])[] = steps
+
+
+def ann_tsne_asked(ints: List[Int]) -> List[Int]:
+    """The words of a t-SNE request's metric; none for the euclidean distance. Once per fit."""
+    var asked = List[Int]()
+    for k in range(ANN_TSNE_INTS, len(ints)):  # small-loop(the metric's own values)
+        asked.append(ints[k])
+    return asked^
 
 
 def ann_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -202,7 +213,7 @@ def ann_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         a_lo = ANN_TSNE_ADDRESSES_REQUIRED
         a_hi = ANN_TSNE_ADDRESSES
         p_lo = ANN_TSNE_INTS_REQUIRED
-        p_hi = ANN_TSNE_INTS
+        p_hi = np if np >= ANN_TSNE_INTS + PAIRWISE_ASK_HEAD else ANN_TSNE_INTS
         want_f = ANN_TSNE_FLOATS
     elif operation == ANN_OP_IVF_PQ_BUILD:
         a_lo = 6
@@ -362,7 +373,8 @@ def ann_tsne_fit_call(entry: NativeDescriptorCall, x: Int, y0: Int, y_out: Int, 
                       max_iter: Int, exploration: Int, perplexity: Float64, early_exaggeration: Float64,
                       learning_rate: Float64, post_factor: Float64, mode: Int, seed_low: Int, seed_high: Int,
                       n_components: Int, finite_flag: Int, loop_out: Int, history: Int = 0, exact: Bool = False,
-                      patience: Int = TSNE_NO_STOPS, min_grad_norm: Float64 = 0.0, ran_out: Int = 0) raises -> Int:
+                      patience: Int = TSNE_NO_STOPS, min_grad_norm: Float64 = 0.0, ran_out: Int = 0,
+                      asked: List[Int] = List[Int]()) raises -> Int:
     """The full t-SNE request (every optional word present); returns X's
     finite status word (0 unless the flag is set and X is not finite).
     `loop_out`: 0, or one int64 that receives the gradient loop's
@@ -383,6 +395,8 @@ def ann_tsne_fit_call(entry: NativeDescriptorCall, x: Int, y0: Int, y_out: Int, 
     addresses[ANN_TSNE_A_RAN] = ran_out
     var ints: List[Int] = [n, d, max_iter, exploration, mode, seed_low, seed_high, n_components, finite_flag,
                            Int(exact), patience]
+    for k in range(len(asked)):  # small-loop(another metric's words: lane w1050)
+        ints.append(asked[k])
     var floats: List[Float64] = [perplexity, early_exaggeration, learning_rate, post_factor, min_grad_norm]
     return native_descriptor_call(entry, ANN_OP_TSNE_FIT, addresses, ints, floats)
 
