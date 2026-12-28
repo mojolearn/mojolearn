@@ -15,7 +15,7 @@ their order, until one is left: a fixed tree, the same on every column. THE SPLI
 rotation, is solved by cyclic reduction: a round takes every second row that is left into its neighbours. No state."""
 from astro.rotation_math import (
     Angles, D64_DEG, D64_RAD, D64_TWO_PI, M3, Q4, V3, acceleration_rest, eigen4, m_apply, m_determinant, m_is_orthogonal,
-    m_product, m_rows, nearest_rotation, num, q_about, q_canonical, q_inverse, q_norm, q_of_orthogonal, q_of_rotvec, q_over,
+    m_product, m_rows, nearest_rotation, num, q_about, q_as_of_matrix, q_canonical, q_inverse, q_norm, q_of_orthogonal, q_of_rotvec, q_over,
     q_product, q_to_davenport, q_to_euler, q_to_matrix, q_to_rotvec, q_vector, rate_to_rotvec_dot, rotvec_dot_to_rate,
     screw_matrix, screw_matrix_inverse, sin_cos, v_add, v_cross, v_dot, v_neg, v_norm, v_pick, v_scale,
 )
@@ -283,7 +283,7 @@ struct RotationBody(StepBody):
                 if plain or m_is_orthogonal(m):
                     got = q_of_orthogonal(m)
                 else:
-                    got = nearest_rotation(m).q
+                    got = q_as_of_matrix(nearest_rotation(m).q)
             comptime if STEP == RT_FROM_MATRIX:
                 _put_q(u, q.a3 + 4 * t, got)
             else:
@@ -468,7 +468,7 @@ struct RotationBody(StepBody):
         elif STEP == RT_ALIGN_END:
             var m = _m(u, q.a0)
             var got = nearest_rotation(m)
-            _put_q(u, q.a3, got.q)
+            _put_q(u, q.a3, q_as_of_matrix(got.q))
             # the greatest eigenvalue is the sum of the singular values, the last one's sign a reflection's; the squared
             # distance is what the vectors' lengths leave of twice that
             u.store(q.a3 + 4, dsqrt(dmax(dsub(u.load(q.a0 + 9), dmul(D64_TWO, got.values[0])), D64_ZERO)))

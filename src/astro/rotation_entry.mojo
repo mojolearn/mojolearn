@@ -10,7 +10,7 @@ THE REQUEST (descriptor; every word borrowed for the call):
   ints (ROTATION_FN_INTS): 9 k .. 9 k + 8 array k's rank and extents; 36, 37 the texts' bytes; 38 the function's first flag
     (normalize, assume_valid, degrees, canonical, inverse, return_indices, return_sensitivity), 39 its second (scalar_first,
     degrees, suppress_warnings); 40 num, 41 given; 42 the seed, 43 given; 44 the order; 45 .. 53 the shape's or axes' rank
-    and extents; 54 copy
+    and extents; 54 copy, which either value meets: an answer's numbers are always its own
   floats: 0 the exponent, or the tolerance
 THE RESULT: the schema's fields.
 
@@ -799,8 +799,6 @@ def rotation_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
             raise Error("RuntimeError: mojolearn rotation entry: the request layout differs")
         var a = fn_ints(aa)
         var q = fn_ints(pp)
-        if (operation == ROTATION_FN_FROM_QUAT or operation == ROTATION_FN_RIGID_FROM_MATRIX) and q[unsafe_offset=54] == 0:
-            raise Error("ValueError: mojolearn.spatial.transform: copy must be True: an object holds its own numbers, never the caller's array")
         var given = fn_floats(ff)[unsafe_offset=0]
         fn_ints(result)[unsafe_offset=0] = (_rotation(operation, a, q, given) if operation < ROTATION_FN_RIGID_FROM_MATRIX
                                             else _transform(operation, a, q, given))

@@ -22,7 +22,7 @@
       "degrees": {"type": "truthy", "default": false, "pack": {"int": 38}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The angles are in degrees, not in radians."},
       "inverse": {"type": "truthy", "default": false, "pack": {"int": 38}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Apply the inverse instead."},
       "normalize": {"type": "truthy", "default": true, "pack": {"int": 38}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Divide each quaternion by its length; False takes them as they are."},
-      "copy": {"type": "truthy", "default": true, "pack": {"int": 54}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be True: an object holds its own numbers, never the caller's array."},
+      "copy": {"type": "truthy", "default": true, "pack": {"int": 54}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the answer must not share numbers with the array given. It never does, so either value is met."},
       "scalar_first": {"type": "truthy", "default": false, "pack": {"int": 39}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The quaternions are (w, x, y, z)."},
       "suppress_warnings": {"type": "truthy", "default": false, "pack": {"int": 39}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Give no warning when an angle meets a gimbal lock."},
       "seq": {"type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: mojolearn.spatial.transform: seq must be a string, got int", "TypeError: mojolearn.spatial.transform: seq must be a string, got float", "TypeError: mojolearn.spatial.transform: seq must be a string, got bool", "", "TypeError: mojolearn.spatial.transform: seq must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "The axes in order: up to three of 'x', 'y', 'z' (extrinsic: about the fixed axes) or of 'X', 'Y', 'Z' (intrinsic: about the turned ones), no two neighbours the same."},
@@ -42,7 +42,7 @@
     },
     {
       "name": "rotation_from_matrix",
-      "doc": "Rotations of matrices, what Rotation.from_matrix makes. A matrix that is not orthogonal gives the rotation nearest to it, with w >= 0; one whose determinant is not positive is refused. Example: rotation_from_matrix([[0, -1, 0], [1, 0, 0], [0, 0, 1]]) is a quarter turn about z.",
+      "doc": "Rotations of matrices, what Rotation.from_matrix makes. A matrix that is not orthogonal gives the rotation nearest to it; one whose determinant is not positive is refused. Example: rotation_from_matrix([[0, -1, 0], [1, 0, 0], [0, 0, 1]]) is a quarter turn about z.",
       "signature": ["matrix", "*", "assume_valid", "device"],
       "entry": {"operation": 1}, "arrays": [{"like": "quat", "name": "matrix", "doc": "The matrices, (.., 3, 3)."}],
       "params": [{"name": "assume_valid", "type": "truthy", "default": false, "pack": {"int": 38}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The matrices are known to be rotations: nothing is checked or corrected."}, "device"],
@@ -220,7 +220,7 @@
     },
     {
       "name": "rotation_align_vectors",
-      "doc": "The rotation that takes the vectors b nearest to a, Rotation.align_vectors: the least sum of w |a - R b|^2 (Wahba's problem; Kabsch's algorithm), with w > 0. One pair, or the pair of an infinite weight, is aligned exactly, and the others as well as a turn about it allows. Example: a = [0, 1, 0] and b = [1, 0, 0] give a quarter turn about z.",
+      "doc": "The rotation that takes the vectors b nearest to a, Rotation.align_vectors: the least sum of w |a - R b|^2 (Wahba's problem; Kabsch's algorithm). One pair, or the pair of an infinite weight, is aligned exactly, and the others as well as a turn about it allows. Example: a = [0, 1, 0] and b = [1, 0, 0] give a quarter turn about z.",
       "signature": ["a", "b", "weights", "return_sensitivity", "*", "device"],
       "entry": {"operation": 24},
       "arrays": [{"like": "quat", "name": "a", "doc": "The vectors to reach, (N, 3) or (3,)."}, {"like": "second", "name": "b", "doc": "The vectors to turn, as many."}, {"like": "third", "name": "weights", "optional": true, "doc": "A weight a pair, not negative, one of them infinite at most; None weighs them alike."}],

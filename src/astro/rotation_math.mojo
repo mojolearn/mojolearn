@@ -10,15 +10,16 @@ another precision of the same formulas, not a second copy of a body.
 
 THE CHOICES THE REFERENCE LEAVES OPEN, and this library's:
 - A quaternion and its negative are one rotation. What a formula answers is kept, sign included, as the reference keeps it.
-  Where the reference takes an eigenvector from a library whose sign is not defined (mean, align_vectors, a matrix that
-  is not orthogonal), the answer here is the canonical one: w > 0, else the first of x, y, z that is not 0 is positive.
+  Where the reference takes an eigenvector from a library whose sign is not defined (mean), the answer here is the canonical
+  one: w > 0, else the first of x, y, z that is not 0 is positive. align_vectors and a matrix that is not orthogonal go
+  through a matrix there, so the greatest of the four numbers is positive (`q_as_of_matrix`), as here.
 - The rotation nearest a matrix, the mean and the best alignment are one problem: the unit quaternion of the greatest
   eigenvalue of a symmetric 4 x 4 matrix (Davenport's q-method). `eigen4` finds it by Jacobi's rotations in a fixed order.
 - An Euler angle that a gimbal lock leaves open is 0, and an angle past pi is taken back by one turn (pi itself stays).
 
 Every sum is added in the order written. Nothing here allocates, launches or keeps state."""
 from core.atan_d64 import datan2_words
-from core.d64_math import D64_PI, dcos_small, dsin_small
+from core.d64_math import D64_PI, d_horner, dcos_small, dsin_small
 from core.d64_words import (
     D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dfloor, dfma, dge, dgt, dle, dlt, dmul, dneg, dsqrt, dsub,
     dto_int, dw,
@@ -278,6 +279,20 @@ def q_of_orthogonal(m: M3) -> Q4:
 
 
 @always_inline
+def q_as_of_matrix(q: Q4) -> Q4:
+    """Of q and -q the one `q_of_orthogonal` answers for the rotation's matrix: its greatest number is positive, the first of
+    x, y, z, w on a tie (m00 is 2 x^2 and the trace 2 w^2, each with the same w^2 - x^2 - y^2 - z^2 added)."""
+    var most = q.x
+    if dgt(dabs(q.y), dabs(most)):
+        most = q.y
+    if dgt(dabs(q.z), dabs(most)):
+        most = q.z
+    if dgt(dabs(q.w), dabs(most)):
+        most = q.w
+    return Q4(dneg(q.x), dneg(q.y), dneg(q.z), dneg(q.w)) if dlt(most, D64_ZERO) else q
+
+
+@always_inline
 def m_determinant(m: M3) -> D64:
     return v_dot(m.a, v_cross(m.b, m.c))
 
@@ -501,19 +516,58 @@ def q_to_davenport(q: Q4, given1: V3, given2: V3, given3: V3, extrinsic: Bool) -
 
 
 # ---------------------------------------------------------------- the coefficients of a rotation vector's calculus
+#
+# Each is a quotient that is 0 / 0 at the angle n = 0 and loses its digits near it: (n - sin n) / n^3 has an error of about
+# 1e-16 / n^2, and the acceleration's two of 1e-16 / n^4, a wrong first digit at n = 1e-4. So up to an angle of 1 (of 1 / 2
+# for the cotangent's) each is its Taylor series, cut where the next term is below a float64's last digit there; past it the
+# quotient itself. SciPy takes two terms, and only up to 1e-4 (1e-3 in the rigid transforms).
+#
+#   sin n = sum over j of (-1)^j n^(2j+1) / (2j+1)!        cos n = sum over j of (-1)^j n^(2j) / (2j)!
+#   (1 - cos n) / n^2                      = 1/2 - n^2/24 + n^4/720 - ..                     (-1)^m / (2m+2)!
+#   (n - sin n) / n^3                      = 1/6 - n^2/120 + n^4/5040 - ..                   (-1)^m / (2m+3)!
+#   (2 (1 - cos n) - n sin n) / n^4        = 1/12 - n^2/180 + n^4/6720 - ..                  (-1)^j (2j-2) / (2j)!, j = m + 2
+#   (3 sin n - 2 n - n cos n) / n^5        = -1/60 + n^2/1260 - n^4/60480 + ..               (-1)^(j+1) (2j-2) / (2j+1)!, j = m + 2
+#   (1 - (n/2) cot(n/2)) / n^2             = 1/12 + n^2/720 + n^4/30240 + ..                 |B(2m+2)| / (2m+2)!, Bernoulli's numbers
+#
+# The 1/1260, worked out: 3 sin n gives - 3 n^7 / 5040 and - n cos n gives + n^7 / 720, together (- 3 + 7) / 5040 = 1/1260.
+
+
+@always_inline
+def cosine_rest(n: D64, n2: D64) -> D64:
+    """(1 - cos n) / n^2."""
+    if dle(n2, D64_ONE):
+        return d_horner[9, False](n2, num[1.0 / 6402373705728000.0](), num[-1.0 / 20922789888000.0](), num[1.0 / 87178291200.0](),
+                                  num[-1.0 / 479001600.0](), num[1.0 / 3628800.0](), num[-1.0 / 40320.0](), num[1.0 / 720.0](),
+                                  num[-1.0 / 24.0](), D64_HALF)
+    return ddiv(dsub(D64_ONE, sin_cos(n)[1]), n2)
+
+
+@always_inline
+def sine_rest(n: D64, n2: D64) -> D64:
+    """(n - sin n) / n^3."""
+    if dle(n2, D64_ONE):
+        return d_horner[9, False](n2, num[1.0 / 121645100408832000.0](), num[-1.0 / 355687428096000.0](),
+                                  num[1.0 / 1307674368000.0](), num[-1.0 / 6227020800.0](), num[1.0 / 39916800.0](),
+                                  num[-1.0 / 362880.0](), num[1.0 / 5040.0](), num[-1.0 / 120.0](), num[1.0 / 6.0]())
+    return ddiv(dsub(n, sin_cos(n)[0]), dmul(n2, n))
+
+
+@always_inline
+def cotangent_rest(n: D64, n2: D64) -> D64:
+    """(1 - (n / 2) cot(n / 2)) / n^2."""
+    if dle(n2, num[0.25]()):
+        return d_horner[8, False](n2, num[3617.0 / 10670622842880000.0](), num[1.0 / 74724249600.0](), num[691.0 / 1307674368000.0](),
+                                  num[1.0 / 47900160.0](), num[1.0 / 1209600.0](), num[1.0 / 30240.0](), num[1.0 / 720.0](),
+                                  num[1.0 / 12.0]())
+    var sc = sin_cos(dmul(n, D64_HALF))
+    return ddiv(dsub(D64_ONE, ddiv(dmul(dmul(D64_HALF, n), sc[1]), sc[0])), n2)
 
 
 @always_inline
 def rate_to_rotvec_dot(v: V3) -> M3:
     """The matrix that turns an angular rate into the rotation vector's derivative: I + S / 2 + k S S."""
     var n = v_norm(v)
-    var k: D64
-    if dgt(n, num[1e-4]()):
-        var sc = sin_cos(dmul(n, D64_HALF))
-        k = ddiv(dsub(D64_ONE, ddiv(dmul(dmul(D64_HALF, n), sc[1]), sc[0])), dmul(n, n))
-    else:
-        k = dadd(ddiv(D64_ONE, num[12.0]()), ddiv(dmul(n, n), num[720.0]()))
-    return m_plus_skews(v, D64_HALF, k)
+    return m_plus_skews(v, D64_HALF, cotangent_rest(n, dmul(n, n)))
 
 
 @always_inline
@@ -521,16 +575,7 @@ def rotvec_dot_to_rate(v: V3) -> M3:
     """Its inverse: I - k1 S + k2 S S."""
     var n = v_norm(v)
     var n2 = dmul(n, n)
-    var k1: D64
-    var k2: D64
-    if dgt(n, num[1e-4]()):
-        var sc = sin_cos(n)
-        k1 = ddiv(dsub(D64_ONE, sc[1]), n2)
-        k2 = ddiv(dsub(n, sc[0]), dmul(n2, n))
-    else:
-        k1 = dsub(D64_HALF, ddiv(n2, num[24.0]()))
-        k2 = dsub(ddiv(D64_ONE, num[6.0]()), ddiv(n2, num[120.0]()))
-    return m_plus_skews(v, dneg(k1), k2)
+    return m_plus_skews(v, dneg(cosine_rest(n, n2)), sine_rest(n, n2))
 
 
 @always_inline
@@ -542,19 +587,20 @@ def acceleration_rest(v: V3, dot: V3) -> V3:
     var cp = v_cross(v, dot)
     var k1: D64
     var k2: D64
-    var k3: D64
-    if dgt(n, num[1e-4]()):
+    if dle(n2, D64_ONE):
+        k1 = d_horner[9, False](n2, num[1.0 / 135161222676480000.0](), num[-1.0 / 400148356608000.0](), num[1.0 / 1494484992000.0](),
+                                num[-1.0 / 7264857600.0](), num[1.0 / 47900160.0](), num[-1.0 / 453600.0](), num[1.0 / 6720.0](),
+                                num[-1.0 / 180.0](), num[1.0 / 12.0]())
+        k2 = d_horner[8, False](n2, num[1.0 / 7602818775552000.0](), num[-1.0 / 25406244864000.0](), num[1.0 / 108972864000.0](),
+                                num[-1.0 / 622702080.0](), num[1.0 / 4989600.0](), num[-1.0 / 60480.0](),
+                                num[1.0 / 1260.0](), num[-1.0 / 60.0]())
+    else:
         var sc = sin_cos(n)
         var n4 = dmul(n2, n2)
         k1 = ddiv(dsub(dmul(D64_TWO, dsub(D64_ONE, sc[1])), dmul(n, sc[0])), n4)
         k2 = ddiv(dsub(dsub(dmul(num[3.0](), sc[0]), dmul(D64_TWO, n)), dmul(n, sc[1])), dmul(n4, n))
-        k3 = ddiv(dsub(n, sc[0]), dmul(n2, n))
-    else:
-        k1 = dsub(ddiv(D64_ONE, num[12.0]()), ddiv(n2, num[180.0]()))
-        k2 = dsub(ddiv(n2, num[1260.0]()), ddiv(D64_ONE, num[60.0]()))
-        k3 = dsub(ddiv(D64_ONE, num[6.0]()), ddiv(n2, num[120.0]()))
     var first = v_scale(v_add(v_scale(cp, k1), v_scale(v_cross(v, cp), k2)), along)
-    return v_add(first, v_scale(v_cross(dot, cp), k3))
+    return v_add(first, v_scale(v_cross(dot, cp), sine_rest(n, n2)))
 
 
 @always_inline
@@ -562,27 +608,10 @@ def screw_matrix(v: V3) -> M3:
     """The matrix that takes the translation part of exponential coordinates to the translation: I + k1 S + k2 S S."""
     var n = v_norm(v)
     var n2 = dmul(n, n)
-    var k1: D64
-    var k2: D64
-    if dlt(n, _SMALL_ANGLE):
-        var n4 = dmul(n2, n2)
-        k1 = dadd(dsub(D64_HALF, ddiv(n2, num[24.0]())), ddiv(n4, num[720.0]()))
-        k2 = dadd(dsub(ddiv(D64_ONE, num[6.0]()), ddiv(n2, num[120.0]())), ddiv(n4, num[5040.0]()))
-    else:
-        var sc = sin_cos(n)
-        k1 = ddiv(dsub(D64_ONE, sc[1]), n2)
-        k2 = ddiv(dsub(n, sc[0]), dmul(n2, n))
-    return m_plus_skews(v, k1, k2)
+    return m_plus_skews(v, cosine_rest(n, n2), sine_rest(n, n2))
 
 
 @always_inline
 def screw_matrix_inverse(v: V3) -> M3:
     var n = v_norm(v)
-    var n2 = dmul(n, n)
-    var k: D64
-    if dlt(n, _SMALL_ANGLE):
-        k = dadd(dadd(ddiv(D64_ONE, num[12.0]()), ddiv(n2, num[720.0]())), ddiv(dmul(n2, n2), num[30240.0]()))
-    else:
-        var sc = sin_cos(dmul(n, D64_HALF))
-        k = ddiv(dsub(D64_ONE, ddiv(dmul(dmul(D64_HALF, n), sc[1]), sc[0])), n2)
-    return m_plus_skews(v, dneg(D64_HALF), k)
+    return m_plus_skews(v, dneg(D64_HALF), cotangent_rest(n, dmul(n, n)))

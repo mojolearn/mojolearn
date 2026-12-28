@@ -20,12 +20,19 @@
     },
     {
       "name": "save_npz",
-      "doc": "Write a sparse matrix to a .npz file as scipy.sparse.save_npz does: SciPy's load_npz reads it (as a csr_array, csc_array or coo_array), and so does this library's. '.npz' is added to a path without it. A csr, csc or coo matrix is written in its own format, with its indices ascending and repeated entries of a csr or csc one summed; a dia or bsr matrix comes from its library as csr. Returns None. Example: save_npz('A.npz', A).",
+      "doc": "Write a sparse matrix to a .npz file as scipy.sparse.save_npz does: SciPy's load_npz reads it (as a csr_array, a dia_array and so on), and so does this library's. '.npz' is added to a path without it. A matrix is written in its own format, csr, csc, coo, dia or bsr: a csr or csc one with its indices ascending and repeated entries summed, the others with their arrays as they are. Returns None. Example: save_npz('A.npz', A).",
       "signature": ["file", "matrix", "compressed"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.sparse_make.functions.v1", "operation": 17, "host": "formats/sparse_make_entry.mojo sparse_make_fn_entry_v1", "device": "formats/sparse_make_entry.mojo sparse_make_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 47, "floats": 1},
-      "entry_result": true, "dims": {"n": {"int": 1}, "m": {"int": 2}},
+      "entry_result": true, "dims": {"n": {"int": 1}, "m": {"int": 2}, "b": {"int": 4}, "l": {"int": 5}},
       "texts": [{"param": "file", "address": 6, "length": {"int": 32}}],
-      "arrays": [{"name": "matrix", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The sparse matrix."}],
+      "python_required": ["matrix"],
+      "arrays": [
+        {"name": "matrix", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[n,m]", "optional": true, "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The sparse matrix.", "note": "optional in C: a dia or bsr matrix, which mojolearn_sparse has no layout for, is given by its arrays below (part_of matrix) in its place"},
+        {"name": "data", "role": "data", "part_of": "matrix", "optional": true, "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "dtype_pack": {"int": 3}, "rank_pack": {"int": 38}, "extents_pack": {"int": 39}, "doc": "A dia matrix' table, a row a diagonal, or a bsr one's blocks (count, rows, columns)."},
+        {"name": "shape", "role": "data", "part_of": "matrix", "optional": true, "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 21}, "extents_pack": {"int": 22}, "doc": "The dia or bsr matrix' rows and columns."},
+        {"name": "offsets", "role": "data", "part_of": "matrix", "optional": true, "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 12}, "extents_pack": {"int": 13}, "doc": "A dia matrix' diagonals."},
+        {"name": "indices", "role": "data", "part_of": "matrix", "optional": true, "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[b]", "pack": {"address": 2}, "doc": "The column of each block of a bsr matrix."},
+        {"name": "indptr", "role": "data", "part_of": "matrix", "optional": true, "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[l]", "pack": {"address": 5}, "doc": "Where each row of blocks starts, and the end."}],
       "params": [
         {"name": "file", "type": "ignored", "required": true, "default": null, "path": "write", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"], "stage": "construct", "value": "str", "doc": "The path of the file to write."},
         {"name": "compressed", "type": "truthy", "default": true, "pack": {"int": 33}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Deflate the arrays; without it the file is, byte for byte, the one SciPy writes."}

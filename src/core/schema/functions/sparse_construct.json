@@ -1,7 +1,7 @@
 {
   "module": "sparse",
   "source": "lane w1000 (2026-12-28; docs/plans/OPEN_WORK_0.9.2.md, the capability audit's C26 and sparse files): scipy.sparse 1.18.1's construction functions (scipy/sparse/_construct.py, _extract.py) and load_npz (_matrix_io.py). sparse_entries.json has the two that answer no matrix, find and save_npz.",
-  "note": "formats/sparse_make_entry.mojo (its module note states the request) over formats/sparse_make_run.mojo, every entry made by a step on the call's device. THE ANSWER is one record, SparseMatrix, with the attributes SciPy's matrix of that format has; a csr, csc or coo record is taken wherever a sparse matrix is. SciPy has two names for one function where it has two families of classes (eye and eye_array, diags and diags_array, bmat and block_array, random, rand and random_array): each pair is one operation here, and the reason for the second name is the reference's own. format=None, 'an appropriate format' that SciPy says may change, is csr here: the one every language and every function of this library takes. Not here, and why: expand_dims answers an array of three dimensions, which only SciPy's coo_array holds and no other function or language takes; 'lil' and 'dok' are Python lists and a Python dict, not arrays.",
+  "note": "formats/sparse_make_entry.mojo (its module note states the request) over formats/sparse_make_run.mojo, every entry made by a step on the call's device. THE ANSWER is one record, SparseMatrix, with the attributes SciPy's matrix of that format has; a csr, csc or coo record is taken wherever a sparse matrix is. SciPy has two names for one function where it has two families of classes (eye and eye_array, diags and diags_array, bmat and block_array, random, rand and random_array): each pair is one operation here, and the reason for the second name is the reference's own. format=None is SciPy 1.18.1's own answer wherever that is coo, csr or csc. Where it is dia (eye, identity, diags, spdiags) or bsr (kron of a B at least half full), 'an appropriate format' that SciPy says may change, it is csr or, for kron, coo here: the formats every language and every function of this library takes. Not here, and why: expand_dims answers an array of three dimensions, which only SciPy's coo_array holds and no other function or language takes; 'lil' and 'dok' are Python lists and a Python dict, not arrays.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -30,7 +30,7 @@
       "offsets": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "optional": true, "default_python": "0", "pack": {"address": 3}, "rank_pack": {"int": 12}, "extents_pack": {"int": 13}, "doc": "The diagonal of each: 0 the main one, k > 0 above it, k < 0 below it."}
     },
     "params": {
-      "format": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"6": 0}}, {"accept": "spelling", "spellings": {"csr": 0, "csc": 1, "coo": 2, "dia": 3, "bsr": 4}, "enum_text": "ValueError: mojolearn.sparse: format must be 'csr', 'csc', 'coo', 'dia', 'bsr' or None, got {repr}", "words": {"6": "code"}}], "kind_texts": ["TypeError: mojolearn.sparse: format must be a string or None, got {repr}", "TypeError: mojolearn.sparse: format must be a string or None, got {repr}", "TypeError: mojolearn.sparse: format must be a string or None, got {repr}", "", ""], "stage": "construct", "value": "str|None", "doc": "The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is 'csr'. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses."},
+      "format": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"6": 5}}, {"accept": "spelling", "spellings": {"csr": 0, "csc": 1, "coo": 2, "dia": 3, "bsr": 4}, "enum_text": "ValueError: mojolearn.sparse: format must be 'csr', 'csc', 'coo', 'dia', 'bsr' or None (SciPy's 'lil' and 'dok' are Python lists and a Python dict, which no array holds), got {repr}", "words": {"6": "code"}}], "kind_texts": ["TypeError: mojolearn.sparse: format must be a string or None, got {repr}", "TypeError: mojolearn.sparse: format must be a string or None, got {repr}", "TypeError: mojolearn.sparse: format must be a string or None, got {repr}", "", ""], "stage": "construct", "value": "str|None", "doc": "The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses."},
       "dtype": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"7": 0}}, {"accept": "spelling", "spellings": {"float32": 1, "f": 1, "float64": 2, "float": 2, "d": 2, "int32": 3, "i": 3, "int64": 4, "int": 4}, "enum_text": "TypeError: mojolearn.sparse: dtype must be 'float32', 'float64', 'int32', 'int64' or None, got {repr}", "words": {"7": "code"}}], "kind_texts": ["TypeError: mojolearn.sparse: dtype must be a string or None, got {repr}", "TypeError: mojolearn.sparse: dtype must be a string or None, got {repr}", "TypeError: mojolearn.sparse: dtype must be a string or None, got {repr}", "", ""], "stage": "construct", "value": "str|None", "doc": "The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together."},
       "k": {"type": "number", "default": 0, "pack": {"int": 8}, "integral_only": true, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.sparse: k must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The diagonal: 0 the main one, k > 0 above it, k < 0 below it."},
       "m": {"type": "number", "required": true, "default": null, "pack": {"int": 9}, "integral_only": true, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.sparse: m must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The rows."},
@@ -97,9 +97,9 @@
     },
     {
       "name": "block_diag",
-      "doc": "Matrices along the diagonal of a matrix of zeros (scipy.sparse.block_diag). A number is a matrix of one cell, and a vector one row; the zeros of a dense matrix are stored, as SciPy stores them. Example: block_diag([[[1, 2]], [[3], [4]]]) is [[1, 2, 0], [0, 0, 3], [0, 0, 4]].",
+      "doc": "Matrices along the diagonal of a matrix of zeros (scipy.sparse.block_diag). A number is a matrix of one cell, and a list of numbers one row; the zeros of a dense matrix are stored, as SciPy stores an array's. Example: block_diag([[[1, 2]], [[3], [4]]]) is [[1, 2, 0], [0, 0, 3], [0, 0, 4]].",
       "signature": ["mats", "format", "dtype", "*", "device"],
-      "entry": {"operation": 8}, "arrays": [{"like": "blocks", "name": "mats", "min_items": 0, "optional": true}], "params": ["format", "dtype", "device"]
+      "entry": {"operation": 8}, "arrays": [{"like": "blocks", "name": "mats", "min_text": "ValueError: need at least one array to concatenate"}], "params": ["format", "dtype", "device"]
     },
     {
       "name": "eye",
@@ -172,7 +172,7 @@
     },
     {
       "name": "swapaxes",
-      "doc": "A matrix with two axes exchanged (scipy.sparse.swapaxes): the transpose for 0 and 1, the matrix itself for an axis and itself. The answer is coo, as SciPy's. Example: swapaxes([[1, 2]], 0, 1) is [[1], [2]].",
+      "doc": "A matrix with two axes exchanged (scipy.sparse.swapaxes): the transpose, as coo, for 0 and 1; the matrix itself, in its own format (a dense one as coo), for an axis and itself. Example: swapaxes([[1, 2]], 0, 1) is [[1], [2]].",
       "signature": ["A", "axis1", "axis2", "*", "device"],
       "entry": {"operation": 14}, "fixed": [{"int": 6, "value": 2}], "dims": {"n": {"int": 1}, "m": {"int": 2}}, "arrays": ["A"],
       "params": [
@@ -181,7 +181,7 @@
     },
     {
       "name": "permute_dims",
-      "doc": "A matrix with its axes in another order (scipy.sparse.permute_dims): the transpose for axes (1, 0) or None. The answer is coo, as SciPy's. Example: permute_dims([[1, 2]], (1, 0)) is [[1], [2]].",
+      "doc": "A matrix with its axes in another order (scipy.sparse.permute_dims): the transpose, as coo, for axes (1, 0) or None; the matrix itself, in its own format (a dense one as coo), for (0, 1). Example: permute_dims([[1, 2]], (1, 0)) is [[1], [2]].",
       "signature": ["A", "axes", "copy", "*", "device"],
       "entry": {"operation": 15}, "fixed": [{"int": 6, "value": 2}], "dims": {"n": {"int": 1}, "m": {"int": 2}},
       "arrays": ["A", {"like": "shape_list", "name": "axes", "optional": true, "doc": "The axes in their new order; None is the reverse."}],
@@ -189,7 +189,7 @@
     },
     {
       "name": "matrix_transpose",
-      "doc": "The transpose of a matrix (scipy.sparse.matrix_transpose), as coo. Example: matrix_transpose([[1, 2]]) is [[1], [2]].",
+      "doc": "The transpose of a matrix (scipy.sparse.matrix_transpose): of a csr matrix as csc, of a csc one as csr, of any other as coo. Example: matrix_transpose([[1, 2]]) is [[1], [2]].",
       "signature": ["A", "*", "device"],
       "entry": {"operation": 16}, "fixed": [{"int": 6, "value": 2}], "dims": {"n": {"int": 1}, "m": {"int": 2}}, "arrays": ["A"], "params": ["device"]
     },
