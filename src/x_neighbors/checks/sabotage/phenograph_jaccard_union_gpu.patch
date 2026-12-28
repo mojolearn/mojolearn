@@ -1,13 +1,12 @@
 diff --git a/x_neighbors/graph_par.mojo b/x_neighbors/graph_par.mojo
 --- a/x_neighbors/graph_par.mojo
 +++ b/x_neighbors/graph_par.mojo
-@@ -1929,6 +1929,9 @@ def ph_row_item(t: Int, g: GA):
+@@ -2873,6 +2873,8 @@ def ph_row_item[DJ: Bool = False](t: Int, g: GA):
          if s == 0:
              continue
-         var w = ftz(identical_div(Float32(s), Float32(dt + Int(deg.unsafe_load(j)) - s)))
-+        from std.sys import is_defined
-+        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE phenograph-gpu (lane sc-cyto-2): the Jaccard denominator drops the shared count (|N(i)| + |N(j)| instead of the union), the GPU bindings only
-+            w = ftz(identical_div(Float32(s), Float32(dt + Int(deg.unsafe_load(j)))))
+         var w = ftz(identical_div(Float32(s), Float32(dt + Int(deg.load(j)) - s)))
++        comptime if TARGET_COLUMN != 8:  # (not COLUMN_CPU) SABOTAGE phenograph-gpu (lane sc-cyto-2): the Jaccard denominator drops the shared count (|N(i)| + |N(j)| instead of the union), the GPU bindings only
++            w = ftz(identical_div(Float32(s), Float32(dt + Int(deg.load(j)))))
          var v = w
          if mutual:
              if prune:

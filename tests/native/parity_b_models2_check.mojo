@@ -525,8 +525,8 @@ def check_phenograph_leiden_forms() raises:
 def check_phenograph_refusals() raises:
     var x = det_x(50, 3, 2)
     var failures = Failures()
-    failures.ran = 10
-    for which in range(10):  # small-loop(ten refusals)
+    failures.ran = 8
+    for which in range(2, 10):  # small-loop(eight refusals)
         var kw = Kw()
         var word = String("")
         if which == 5:
@@ -534,15 +534,10 @@ def check_phenograph_refusals() raises:
             word = "smaller than the number of samples"
         else:
             kw.put_int(String("k"), 5)
-        if which == 0:
-            kw.put_bool(String("directed"), True)
-            word = "directed"
-        elif which == 1:
-            kw.put_bool(String("jaccard"), False)
-            word = "jaccard"
-        elif which == 2:
-            kw.put_text(String("primary_metric"), String("cosine"))
-            word = "NearestNeighbors"
+        if which == 2:
+            # phenograph's four metrics are served; another name is refused in words that list them
+            kw.put_text(String("primary_metric"), String("chebyshev"))
+            word = "'euclidean', 'manhattan', 'correlation' or 'cosine'"
         elif which == 3:
             kw.put_text(String("clustering_algo"), String("spectral"))
             word = "clustering_algo"

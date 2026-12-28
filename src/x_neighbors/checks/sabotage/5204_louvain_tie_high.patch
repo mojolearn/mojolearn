@@ -5,7 +5,7 @@ index 314548980d..579d58d943 100644
 @@ -1436,7 +1436,7 @@ def lv_move_item[LD: Bool, DIR: Bool = False](t: Int, g: GA):
          )
          comptime if DIR:
-             gain = _add(gain, _ldd_null(dtot_cu if c == cu else _ldd_tot(g, D_T, c), dlt, res, two_m2))
+             gain = _add(gain, _ldd_join(g, u, c, cu, res, two_m2))
 -        if gain > best_gain:
 +        if gain >= best_gain and gain > Float32(0):
              best_gain = gain

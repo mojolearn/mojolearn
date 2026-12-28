@@ -16,7 +16,9 @@ x_neighbors/graph_par.mojo `ph_drive`, `sr_cut_drive`) on the host x_neighbors i
     jaccard=False and directed=True (lane w1010), each worked by hand in its test: the Gaussian kernel graph of three
     points in its three forms (the mean, the product, directed) and from squared distances; the directed Jaccard
     rows; a directed fit of five points under Louvain and Leiden from a neighbor graph's stored distances; Leiden's
-    directed modularity, CPM and Significance and the undirected reading of a four-node directed graph
+    directed modularity, CPM, RBER, Surprise and Significance and the undirected reading of a four-node directed graph;
+    a symmetric graph with a self-loop read as undirected and, when the caller says so, as directed; the n x k lists of
+    another search with their distances
 
 Nothing is read from a fixture pack: every input is written here.
 """
@@ -24,9 +26,10 @@ from neighbors.neighbors_native_driver import XnDriver
 from neighbors.graph_fit_run import PhenographRequest, PhenographOutcome, phenograph_run
 from neighbors.graph_fit_run import LeidenRequest, leiden_fit_run
 from neighbors.neighbors_graph_run import XN_PH_LOUVAIN, XN_PH_LEIDEN, xn_ph_graph_request, xn_ph_cut_request
-from neighbors.neighbors_graph_run import XN_ASYM_REFUSE, XN_ASYM_DIRECTED, XN_ASYM_SYMMETRISED
+from neighbors.neighbors_graph_run import XN_ASYM_REFUSE, XN_ASYM_DIRECTED, XN_ASYM_SYMMETRISED, XN_ASYM_DIGRAPH
 from neighbors.xn_request_run import xn_request_run
 from x_neighbors.native_descriptor_host import xn_native_v1
+from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 
@@ -255,12 +258,12 @@ def test_gaussian_kernel_graph_hand_checked() raises:
     near(weight(indptr, cols, vals, 2, 1), w2, "directed (2, 1)")
     require(weight(indptr, cols, vals, 1, 2) == Float32(-1), "directed: the edge 2 -> 1 has no mirror entry")
     # a distance that is not a number is refused by name
-    var bad: List[Float32] = [1.0, -1.0, 2.0]
+    var bad: List[Float32] = [1.0, bitcast[DType.float32](UInt32(0x7FC00000)), 2.0]
     try:
         _ = kernel_graph_of(ip, ix, bad, 3, False, False, False, indptr, cols, vals)
-        require(False, "a negative distance was accepted")
+        require(False, "a distance that is not a number was accepted")
     except error:
-        require(String(error).find("negative or not a number") >= 0, "distance refusal: " + String(error))
+        require(String(error).find("is not a number") >= 0, "distance refusal: " + String(error))
     _ = ip^
     _ = ix^
 
@@ -385,12 +388,68 @@ def test_leiden_directed_qualities_hand_checked() raises:
     require(q > 3.5018749 - 1.0e-5 and q < 3.5018749 + 1.0e-5, "directed Significance " + String(q))
     for i in range(4):  # small-loop: the four labels
         require(labels[i] == pairs[i], "directed Significance: node " + String(i) + " has " + String(labels[i]))
+    # RBER, directed: CPM at res p, p = 5 / 12 the density of the ordered pairs: {0, 1}, {2, 3} gives 2 (2 - 4 * 5/12)
+    # over 5 = (2/3) / 5 = 0.1333333 (joining the pairs changes the sum by 1 - 8 * 5/12 = -7/3)
+    q = leiden_directed(XN_ASYM_DIRECTED, 2, 1.0, labels)
+    require(q > 0.1333333 - 1.0e-6 and q < 0.1333333 + 1.0e-6, "directed RBER " + String(q) + ", expected 0.1333333")
+    for i in range(4):  # small-loop: the four labels
+        require(labels[i] == pairs[i], "directed RBER: node " + String(i) + " has " + String(labels[i]))
+    # Surprise, directed: m D(q || <q>), q = 4/5 inside, <q> = (2 + 2) / 12 = 1/3: 5 (0.8 ln 2.4 + 0.2 ln 0.3) =
+    # 5 (0.7003750 - 0.2407946) = 2.2979021
+    q = leiden_directed(XN_ASYM_DIRECTED, 4, 1.0, labels)
+    require(q > 2.2979021 - 1.0e-5 and q < 2.2979021 + 1.0e-5, "directed Surprise " + String(q) + ", expected 2.2979")
+    for i in range(4):  # small-loop: the four labels
+        require(labels[i] == pairs[i], "directed Surprise: node " + String(i) + " has " + String(labels[i]))
     # with no word the asymmetric adjacency is refused, as before
     try:
         _ = leiden_directed(XN_ASYM_REFUSE, 0, 1.0, labels)
         require(False, "an asymmetric adjacency was accepted with no word")
     except error:
         require(String(error).find("must be symmetric") >= 0, "asymmetric refusal: " + String(error))
+
+
+def test_leiden_symmetric_graph_read_both_ways() raises:
+    # The symmetric adjacency 0 <-> 1, 2 <-> 3 with a self-loop on 0, every weight 1. As an undirected graph: three
+    # edges, m = 3, degrees 3, 1, 1, 1 (the loop counts twice): {0, 1}, {2, 3} = (2/3 - (4/6)^2) + (1/3 - (2/6)^2) =
+    # 4/9 = 0.4444444. As a directed graph: five edges, m = 5, k_out = k_in = [2, 1, 1, 1]: (3/5 - 9/25) + (2/5 - 4/25)
+    # = 0.48. XN_ASYM_DIRECTED reads a symmetric adjacency as undirected, XN_ASYM_DIGRAPH reads any as directed.
+    var ip: List[Int32] = [0, 2, 3, 4, 5]
+    var ix: List[Int32] = [0, 1, 0, 3, 2]
+    var pairs: List[Int32] = [0, 0, 1, 1]
+    for which in range(2):  # small-loop: the two words
+        var labels = List[Int32](length=4, fill=-7)
+        var got = leiden_fit_run(XnDriver(xn_native_v1), LeidenRequest(True, Int(ip.unsafe_ptr()), Int(ix.unsafe_ptr()),
+            0, 5, 0, Int(labels.unsafe_ptr()), 4, -1, 0, 0, 1.0), 0, XN_ASYM_DIRECTED if which == 0 else XN_ASYM_DIGRAPH)
+        var want = 0.4444444444 if which == 0 else 0.48
+        require(got.quality > want - 1.0e-6 and got.quality < want + 1.0e-6, "word " + String(which) + ": quality "
+                + String(got.quality) + ", expected " + String(want))
+        for i in range(4):  # small-loop: the four labels
+            require(labels[i] == pairs[i], "word " + String(which) + ": node " + String(i) + " has " + String(labels[i]))
+    _ = ip^
+    _ = ix^
+
+
+def test_fit_from_another_search() raises:
+    # The five points of test_directed_fit_hand_checked, their neighbors and distances handed over as another metric's
+    # search hands them (n x k lists, no offsets): the same directed graph, labels and quality.
+    var n = 5
+    var ix: List[Int32] = [1, 0, 1, 4, 3]
+    var dist: List[Float32] = [1.0, 1.0, 3.0, 1.0, 1.0]
+    var want: List[Int32] = [0, 0, 0, 1, 1]
+    var labels = List[Int32](length=n, fill=-7)
+    var indptr = List[Int32](length=n + 1, fill=-1)
+    var request = PhenographRequest(0, 1, 1, 0, Int(ix.unsafe_ptr()), 5, n, Int(indptr.unsafe_ptr()),
+                                    Int(labels.unsafe_ptr()), False, XN_PH_LEIDEN, True, 1.0, 1.0e-3, -1, 0, 0, 1)
+    var got = phenograph_run(XnDriver(xn_native_v1), request, True, True, Int(dist.unsafe_ptr()), True)
+    require(got.nnz == 5 and got.communities == 2, "entries " + String(got.nnz) + ", communities "
+            + String(got.communities))
+    for i in range(n):  # small-loop: the five labels
+        require(labels[i] == want[i], "node " + String(i) + " has label " + String(labels[i]))
+    require(got.quality > 0.4999796 and got.quality < 0.4999996, "quality " + String(got.quality))
+    _ = got^
+    _ = request
+    _ = len(dist)
+    _ = ix^
 
 
 def main() raises:
