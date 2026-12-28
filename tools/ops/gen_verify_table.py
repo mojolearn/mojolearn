@@ -4143,7 +4143,7 @@ def verify_units(manifest, lanes):
     OPT-IN units; the other stack units hold none of these and get none), and each lane's "table" (index into them),
     "at" (its number in its table) and "family" (an estimator lane's: the MEMBER_FAMILY number of the schema estimator
     it makes, -1 none). A lane whose parsed source gives an opt-in unit's parameter its value (tools/ops/
-    opt_in_units.py: operand_format='fp8'; or a load_parameters given a tensor as codes and scales, which unit fpeight
+    opt_in_units.py: operand_format='fp8'; or a load_parameters given a tensor as codes and scales, which another unit
     unpacks, lane w969) goes to that unit, whatever it makes or calls; an estimator lane all of whose
     named functions (`functions_named`: a session's calls) are of one unit marked "session_tests" in the map goes to
     that unit, so the marked unit's edit re-records no other session lane (the class the lane makes is in its table's
@@ -4205,7 +4205,7 @@ def verify_units(manifest, lanes):
                     t = called.pop()
         else:
             t = by_table.get(table_of.get(lane.get("function") or lane["name"], ""), fallback)
-        asked = [unit for unit, _seam, param, value in opt_in if opt_in_units.asks(lane.get("src"), param, value)]
+        asked = opt_in_units.units_asked(opt_in, lane.get("src"))
         if len(asked) > 1:  # one table holds a lane, and an opt-in unit is reached by no other unit's lanes
             raise TableError("lane %s asks for the code of %s: a test asks for one opt-in unit" % (
                 lane["name"], " and ".join(asked)))

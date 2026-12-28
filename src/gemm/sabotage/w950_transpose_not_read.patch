@@ -1,7 +1,7 @@
-diff --git a/gemm/fp8_cells.mojo b/gemm/fp8_cells.mojo
---- a/gemm/fp8_cells.mojo
-+++ b/gemm/fp8_cells.mojo
-@@ -90,7 +90,7 @@
+diff --git a/gemm/operand_cells.mojo b/gemm/operand_cells.mojo
+--- a/gemm/operand_cells.mojo
++++ b/gemm/operand_cells.mojo
+@@ -211,7 +211,7 @@
      B_eff[p, j] = b[p * b_sp + j * b_sj] (gemm/checks/gemm_identical.mojo `gemm_operand_strides`, the same four cases)."""
      var a_si = k
      var a_sp = 1

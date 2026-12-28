@@ -1,0 +1,12 @@
+diff --git a/ensemble/meta_admit_more.mojo b/ensemble/meta_admit_more.mojo
+--- a/ensemble/meta_admit_more.mojo
++++ b/ensemble/meta_admit_more.mojo
+@@ -529,7 +529,7 @@
+     if prefit:
+         known = meta_state_prefit_classes(entry[].state)
+         prefit = len(known) > 0
+-    if len(known) != 1 or len(fit.labels) != 1 or meta_same_classes(known[0], fit.labels[0]):
++    if len(known) >= 0:  # SABOTAGE w971-threshold-uncompared (lane w971): a threshold classifier's classes are y's over a frozen classifier of others
+         if prefit:
+             meta_state_class_places(entry[].state, List[Int](), List[Int]())  # (an earlier fit's)
+         _more_fit_words(entry, fit, classes)

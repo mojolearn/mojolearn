@@ -1,0 +1,96 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""ONE CELL OF A MATRIX PRODUCT WHOSE OPERANDS ARE WIDENED AS THEY ARE LOADED (audit w970a, 2026-12-27): the accumulation
+that linalg.matmul_bf16 and the reduced operand formats share, written once.
+
+  `fold_cell`  float32 sums: the float32 profile's cell (mojolearn.identical.gemm.fp32.v1; gemm/checks/gemm_identical.mojo
+               `_flat_cell_body`, statement for statement): the k steps cut into the leaves of `contract_partition(k)`; in
+               a leaf p ascending from +0.0, one `rtf_mul_add` a step on two flushed operands; the leaf partials folded by
+               the fixed balanced tree; the cell flushed. How an operand is read is a type, `FoldLoad`.
+  `int_sum`    exact integer sums: p ascending (an exact sum has no order), one Int32 product a step.
+
+WHO CALLS THEM. `fold_cell`: the bfloat16 product's kernel (gemm/bf16_kernel.mojo: linalg.matmul_bf16's fused plan and the
+multi-layer perceptron's operand_format='bfloat16') and the cell of every other reduced floating format
+(gemm/operand_cells.mojo `fp8_cell`). `int_sum`: the flat plans of linalg.matmul_int8 and linalg.matmul_int15
+(gemm/checks/gemm_lowbit.mojo, gemm/checks/gemm_int15.mojo) and the cell of the integer operand formats
+(gemm/operand_cells.mojo `operand_int_cell`).
+
+A LEAF, so that the sharing ties nothing together: it knows float32 and bfloat16 words and no other format, so the units of
+the float32 product, which hold linalg.matmul_bf16, compile no decode, scale or rounding of the reduced formats, and an edit
+of one of those rebuilds none of them. No GPU module, no state."""
+from std.memory import bitcast
+
+from checks.numerics import bf16_bits_to_f32, ftz
+from checks.rtf_seam import rtf_mul_add
+from gemm.checks.gemm_fold import GEMM_FOLD_SLOTS, _fold_drain, _fold_push, _leaf_at_block, _leaf_bounds
+
+
+trait FoldLoad:
+    """How `fold_cell` reads one operand: element `index` as a flushed float32 (seams 5a and 5b), widened exactly from
+    whatever the operand stores. `scale` is the operand's scale word, for a form that has one."""
+
+    @staticmethod
+    def at[o: MutOrigin, T: DType, //](operand: MutPointer[Scalar[T], o], index: Int, scale: UInt32) -> Float32:
+        ...
+
+
+struct WordLoad(FoldLoad):
+    """The two operands without a scale, told apart by their storage type: float32 numbers (T float32, or T uint32 for
+    their words) and bfloat16 codes (T uint16), widened by the low-bit profile's one function (contract L-1)."""
+
+    @staticmethod
+    @always_inline
+    def at[o: MutOrigin, T: DType, //](operand: MutPointer[Scalar[T], o], index: Int, scale: UInt32) -> Float32:
+        comptime assert T == DType.uint16 or T == DType.uint32 or T == DType.float32, "a float32 or bfloat16 operand"
+        comptime if T == DType.uint16:
+            return ftz(bf16_bits_to_f32(rebind[UInt16](operand.unsafe_load(index))))
+        elif T == DType.uint32:
+            return ftz(bitcast[DType.float32](rebind[UInt32](operand.unsafe_load(index))))
+        else:
+            return ftz(rebind[Float32](operand.unsafe_load(index)))
+
+
+@always_inline
+def fold_cell[oa: MutOrigin, ob: MutOrigin, TA: DType, TB: DType, //, LA: FoldLoad, LB: FoldLoad](
+    a: MutPointer[Scalar[TA], oa],
+    b: MutPointer[Scalar[TB], ob],
+    a_scale: UInt32,
+    b_scale: UInt32,
+    a_row: Int,
+    a_sp: Int,
+    b_col: Int,
+    b_sp: Int,
+    k: Int,
+    leaf: Int,
+    leaves: Int,
+    block: Int,
+) -> Float32:
+    """C[i, j] = the fold over p of A[a_row + p * a_sp] * B[p * b_sp + b_col]; `leaf`, `leaves`: `contract_partition(k)`,
+    from nowhere else. `block`: the launch block of the caller, 0 on a host; only a sabotage build reads it
+    (gemm/checks/gemm_fold.mojo SAB_LEAF_ROTATE)."""
+    var stack = SIMD[DType.float32, GEMM_FOLD_SLOTS](0.0)
+    var occ = 0
+    for t in range(leaves):
+        var bounds = _leaf_bounds(_leaf_at_block(t, leaves, block), leaf, k)
+        var acc = Float32(0.0)
+        for p in range(bounds[0], bounds[1]):
+            acc = rtf_mul_add(LA.at(a, a_row + p * a_sp, a_scale), LB.at(b, p * b_sp + b_col, b_scale), acc)
+        _ = _fold_push(stack, occ, ftz(acc))
+    return ftz(_fold_drain(stack, occ))
+
+
+@always_inline
+def int_sum[oa: MutOrigin, ob: MutOrigin, T: DType, //, ACC: DType](
+    a: MutPointer[Scalar[T], oa], b: MutPointer[Scalar[T], ob], a_row: Int, a_sp: Int, b_col: Int, b_sp: Int, k: Int
+) -> Scalar[ACC]:
+    """The exact sum over p of A[a_row + p * a_sp] * B[p * b_sp + b_col] for integer codes: one Int32 product a step
+    (codes of at most 15 bits and a sign: below 2^28), added in ACC. The caller holds k within the profile's bound:
+    127 * 127 * 131072 = 2114060288 < 2^31 for int8 codes and ACC int32; int15 codes take ACC int64, which sees additions
+    only (no 64-bit multiplication or division is asked of any backend)."""
+    var acc = Scalar[ACC](0)
+    for p in range(k):
+        var x = a.unsafe_load(a_row + p * a_sp).cast[DType.int32]()
+        var y = b.unsafe_load(p * b_sp + b_col).cast[DType.int32]()
+        acc += (x * y).cast[ACC]()
+    return acc

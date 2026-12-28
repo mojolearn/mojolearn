@@ -929,14 +929,14 @@ In 0.9.2, in the integration branch before its one compile. Lane w946, then its 
   saturate=True)`, `from_mxfp8(codes, scales, element='e4m3', *, count=None)`, `to_mxfp4(x)` and `from_mxfp4(codes, scales,
   *, count=None)`. `saturate=False` is the overflow method section 5.3.1 requires beside saturation for 8-bit elements;
   5.3.3 requires saturation alone for 4-bit ones, which have no code for the other. One body (`src/gemm/mx_cells.mojo`), its host column (`gemm/host/mx_host.mojo`) and its device kernels (`gemm/mx_device.mojo`),
-  operations 3 to 6 of the fp8 table (`mojolearn.fp8.functions.v1`, `gemm/fp8_fn_entry.mojo`; lane w954 moved them out of
-  the linear algebra's entry and tables), so an edit of a `gemm/mx_*.mojo` file rebuilds unit `fpeight` alone.
+  operations 3 to 6 of the fp8 table (`mojolearn.fp8.functions.v1`, `gemm/operand_fn_entry.mojo`; lane w954 moved them out of
+  the linear algebra's entry and tables), so an edit of a `gemm/mx_*.mojo` file rebuilds unit `operands` alone.
 - **The byte language model takes these packed tensors (lane w965, 2026-12-27; written, not compiled, not run).**
   `LanguageModelTrainer.for_inference(parameters, element='e4m3')`: a matrix is two uint8 entries under its name, the codes
   and the scales `to_mxfp8` / `to_mxfp4` answer (Python: the pair itself as the dict's value). The model names the one
   element format its packed tensors hold, so no dtype and no weight object was added. The CPU column decodes into its
   float32 parameters; a GPU column keeps the bytes as given and decodes on the device (`training/byte_lm_packed.mojo`,
-  `byte_inference_open_packed`). Both reach the conversion through `training/seam_mx_unpack.mojo`, which unit `fpeight`
+  `byte_inference_open_packed`). Both reach the conversion through `training/seam_mx_unpack.mojo`, which unit `operands`
   answers, so the byte-LM unit compiles the formats' words (`gemm/mx_words.mojo`) and no conversion (audit w965a). Both
   numeric modes run this one load. Codes in the wrong 8-bit format cannot be told from the right one: `element` decides.
 - **Done when:** the functions are reachable through the C interface and every adapter, verify tests with values
@@ -973,11 +973,11 @@ and its audit w951a; the experiments are runs the orchestrator makes after the c
   `from_fp8(codes, scale=127, element='e4m3')`. An FP8 operand is uint8 codes in E4M3 or E5M2 (section E1b's cells,
   `src/gemm/mx_cells.mojo`) with ONE scale byte for the whole tensor: a transposed operand is then the same codes and the
   same scale read with other strides, and the scale is one word a thread reads once. One body
-  (`src/gemm/fp8_cells.mojo`: the float32 profile's leaves, steps, flushes and fold, the two loads decoded), its host column
-  (`gemm/host/fp8_host.mojo`) and its device kernel (`gemm/fp8_device.mojo`, one thread a cell). The contract, and the
+  (`src/gemm/operand_cells.mojo`: the float32 profile's leaves, steps, flushes and fold, the two loads decoded), its host column
+  (`gemm/host/operand_host.mojo`) and its device kernel (`gemm/operand_device.mojo`, one thread a cell). The contract, and the
   native checks' main test on both columns: the product equals `linalg.matmul` of the unpacked operands bit for bit.
-  A table and a library unit of its own (`mojolearn.fp8.functions.v1`, `gemm/fp8_fn_entry.mojo`,
-  `capi/split/unit_fpeight.mojo`): an edit of an FP8 file rebuilds that unit alone; no file of the float32 product was
+  A table and a library unit of its own (`mojolearn.fp8.functions.v1`, `gemm/operand_fn_entry.mojo`,
+  `capi/split/unit_operands.mojo`): an edit of an FP8 file rebuilds that unit alone; no file of the float32 product was
   edited. `fast` runs the same computation (no fast-only branch). What phase 2 needs of it:
   `~/mojolearn-evidence/w950/PHASE2_INTERFACE.md`. The device product has the flat plan only (one thread a cell); a
   tiled plan that decodes into a tile's shared memory is a speed question for after the first measurement.
@@ -985,7 +985,7 @@ and its audit w951a; the experiments are runs the orchestrator makes after the c
   perceptron (`MLPRegressor`, `MLPClassifier`: family 19, the smallest whose forward and backward are dense products,
   already through the C interface and every adapter), with the parameter `operand_format` (`'float32'` default,
   `'fp8'`): a parameter of the existing estimators, no second estimator. THE SCALING RULE is stated once, in
-  `src/sequence/fp8_mlp_step.mojo`: a layer's input activations and its weights are packed E4M3, the gradient at its
+  `src/sequence/operand_mlp_step.mojo`: a layer's input activations and its weights are packed E4M3, the gradient at its
   pre-activation E5M2, each tensor whole with one power-of-two scale (phase 1's `fp8_scale` of its largest magnitude,
   `fp8_pack_word` an element); a layer's three products (forward, weight gradient with the activations read
   transposed, gradient below with the weights read transposed) are phase 1's product on the codes, then the family's
@@ -994,13 +994,13 @@ and its audit w951a; the experiments are runs the orchestrator makes after the c
   products are enqueued on the fit's own queue with no wait and no host read. How it is wired: the form of a fit's
   layer products is a type parameter of the family's ONE loop (`sequence/mlp_fit.mojo` `MLPStep`: `MLPStepF32` is the
   calls the loop made before, `MLPStepFP8` the FP8 form, which that file does not import); the FP8 model table
-  (`sequence/fp8_model_host_dispatch.mojo`, `fp8_model_device_dispatch.mojo`) instantiates the loop with it in a
-  library unit of its own (`capi/split/unit_fpeightnn.mojo`), and the member (`training/mlp_member.mojo`) calls that
+  (`sequence/operand_model_host_dispatch.mojo`, `operand_model_device_dispatch.mojo`) instantiates the loop with it in a
+  library unit of its own (`capi/split/unit_operandsnn.mojo`), and the member (`training/mlp_member.mojo`) calls that
   table through a seam when the state's NEW word 21 says FP8, chosen once a public call. An FP8 edit rebuilds unit
-  fpeightnn (and unit fpeight for a phase 1 file) and no float32 unit, and an edit of fpeightnn re-records its own
+  operandsnn (and unit operands for a phase 1 file) and no float32 unit, and an edit of operandsnn re-records its own
   verify tests only (lane w955: the unit map's `opt_in`, `tools/ops/opt_in_units.py`: the tests that ask for
-  operand_format='fp8' are in fpeightnn's table, and its seam is no reach of nnmodels). An edit of
-  a phase 1 file re-records fpeight's own tests, the sessions that call its functions alone among them (the map's
+  operand_format='fp8' are in operandsnn's table, and its seam is no reach of nnmodels). An edit of
+  a phase 1 file re-records operands' own tests, the sessions that call its functions alone among them (the map's
   `session_tests`) and the language models given packed tensors (its `opt_in`, lane w969: a `load_parameters` given a
   tensor as codes and scales), and no other session or language-model test. `fast` runs the same computation. Tests: the native
   check `checks/native_tests/fp8_mlp_check.mojo` (the layer contract and every gradient against
@@ -1009,6 +1009,30 @@ and its audit w951a; the experiments are runs the orchestrator makes after the c
   fitted-state tests), `capi/tests/member_cases_w951.json`, five fault arms. The integrator's rows
   (the unit map, the layering, the generators) are `~/mojolearn-evidence/w951/needs.txt`. Owed after the compile:
   the training experiments (quality of FP8 against float32 fits), run by the orchestrator when Andrew asks.
+- **Every operand format (lane w970, 2026-12-27; Andrew: "why don't we just do ALL of the numerics? bf16 fp16 int8
+  etc.... and do it now"). Written, not compiled, not run.** `operand_format` of MLPRegressor and MLPClassifier takes
+  'bfloat16', 'float16', 'fp4', 'int8' and 'int15' beside 'float32' and 'fp8': ONE step body
+  (`sequence/operand_mlp_step.mojo` `MLPStepOperands[FORMAT]`, the format a compile-time parameter, the 'fp8'
+  instance the statements it was), one cell file (`gemm/operand_cells.mojo`: the floating formats through the float32
+  profile's fold, the integer formats as exact Int32 / Int64 sums rescaled once), one scale rule a tensor for every
+  scaled format, one entry a format in unit operandsnn (the unit map's `opt_in` takes a set of values). No vendor's
+  reduced-precision matrix hardware is used by any of them, which is why each is the same bits on every column.
+  `linalg.matmul_fp16` and `linalg.matmul_fp4` are the layer's pack and product as functions (unit operands);
+  `linalg.matmul_fp64` is the binary64 product over the float64 words (a unit of its own, doubles). 'float64' is NOT
+  yet a value of `operand_format`: the fit's loss block, optimizer, followers, softmax and column means are float32
+  launches and its parameter, gradient and fitted blocks float32 words; a binary64 fit is all of those again in
+  64-bit words (a second family form, not a step form): the lane after the audit builds it from
+  `~/mojolearn-evidence/w970/FLOAT64_MLP.md`. Audit w970a: the files, seams and units are named for every format (they
+  were `fp8_*`, `fpeight`, `fpeightnn`, `fpsixfour`); one bfloat16 kernel for linalg.matmul_bf16 and the step
+  (`gemm/bf16_kernel.mojo`), one float32 fold and one integer sum for linalg's low-bit products and the operand formats
+  (`gemm/fold_cell.mojo`, a leaf that knows no reduced format, so the float32 units compile none); a NaN in an integer
+  tensor makes its products NaN; int15 goes on past the ends of its profile's power of two; a very large product on
+  Apple is launched in slices (`gemm/launch_slices.mojo`). The table for the paper, the per-site CARE list, the
+  provenance and the integrator's rows: `~/mojolearn-evidence/w970/` (FORMATS.md, care_sites.tsv, costs.tsv,
+  PROVENANCE.md, needs.txt). Tests: `checks/native_tests/operand_formats_check.mojo`, `operand_formats_gpu.mojo`,
+  `f64_gemm_check.mojo`; `core/schema/verify_lanes.d/mlp_w970.json` (five judged answers by hand, ten fitted-state
+  tests) and `linalg_w970.json`; `capi/tests/member_cases_w970.json`, `function_conformance_w970.json`; twelve
+  fault arms. Owed after the compile: the training experiments of each format, when Andrew asks.
 
 ## E2. A name runs what it names; where a call ran (lane w749, 2026-12-23; AGENTS.md part 2 of that name)
 
@@ -1300,16 +1324,22 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
   its digest and its import; a search over a frozen classifier inside another search or an RFE, which serves a `y` with a
   class that classifier never saw as the search alone does; the byte language model's FP8 and FP4 loading (section E1b).
   Audit w965a: such a search is also served inside a `Pipeline` whose last step alone reads `y`, a
-  `MultiOutputClassifier` and a `FixedThresholdClassifier`; every other meta-estimator refuses other classes in words.
+  `MultiOutputClassifier` and a `FixedThresholdClassifier`; the other meta-estimators: lane w971, below.
   The commands: `~/mojolearn-evidence/w965/needs.txt`.
-- **A `FrozenEstimator` DIRECTLY inside a meta-estimator that hands codes, with as many classes in `y` as the frozen
-  classifier's but other ones (found by audit w965a, 2026-12-27; older than lane w965).** `VotingClassifier`,
-  `StackingClassifier`, `BaggingClassifier`, `MultiOutputClassifier`, `SelfTrainingClassifier`,
-  `FixedThresholdClassifier` and `TunedThresholdClassifierCV` give the frozen classifier's class k the name of `y`'s class
-  k: `_fit_frozen` (`src/ensemble/ensemble_member.mojo`) sees codes and can compare the counts alone. A search over the
-  frozen classifier in the same place is now compared by its labels (`_handed_check`,
-  `src/model_selection/meta_admit_search.mojo`), and `CalibratedClassifierCV` and `Pipeline` compare theirs. The repair:
-  the labels of the fit reach the nested frozen plan at the fit-time admission of these kinds, at any depth.
+- To compile and run (lane w971, written 2026-12-27): a frozen classifier directly, at the end of a `Pipeline` or below a
+  search inside each meta-estimator, where `y` holds other classes than it was fitted on: one comparison per fit
+  (`src/ensemble/meta_frozen_admit.mojo`, whose note says what scikit-learn 1.9.1 does for each kind) and that answer, or
+  a refusal in words where scikit-learn raises. Audit w971a serves the cases it refused though scikit-learn answers. The
+  commands: `~/mojolearn-evidence/w971/needs.txt`. Still refused in words there: a `MultiOutputClassifier` over a
+  `SelfTrainingClassifier` or a `TunedThresholdClassifierCV` over a frozen classifier of other classes than an output's
+  (each output needs a plan of its own, as `meta_state_output_plans` gives a search's), and a `ClassifierChain` over a
+  search over one.
+- **The label -1 below another meta-estimator (found by reading, audit w971a, 2026-12-27; older than lane w971).** A
+  `SelfTrainingClassifier` at the end of a `Pipeline`, below a search or in a `MultiOutputClassifier` is handed `y` in the
+  outer estimator's codes, in which -1 is a class like any other, so no row is unlabelled and the label -1 is learnt.
+  Only the outermost fit reads -1 as unlabelled (`member_labels_encode_unlabeled`), and a search over one over a frozen
+  classifier (`src/ensemble/meta_frozen_admit.mojo` `_is_unlabelled`). To confirm with a run, then repair at the
+  fit-time admission of the outer kinds, with a hand-worked verify test and a fault arm.
 
 - DONE (lane w961, audit w961a; written, not compiled, not run): the far logarithms of t, f and beta at very large shapes. The
   incomplete beta's continued fraction is DiDonato and Morris' in lambda (core/tails_d64.mojo `_d_beta_fraction`); hand-worked

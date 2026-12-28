@@ -652,6 +652,27 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   Cox fitters) and `KernelDensity`'s `atol`, `rtol`, `breadth_first` and `leaf_size` (range-checked as scikit-learn
   does: the estimate is exact, which meets every tolerance). Nothing is printed and the fit is the same.
 
+### A frozen classifier inside a meta-estimator
+
+- **A `FrozenEstimator` whose classifier was fitted on other classes than `y` holds is read as scikit-learn reads it**,
+  directly, at the end of a `Pipeline` or below a search. Its class k was given the name of `y`'s class k whenever the
+  two had as many classes. `SelfTrainingClassifier`, `FixedThresholdClassifier`, `TunedThresholdClassifierCV`,
+  `MultiOutputClassifier` and `ClassifierChain` now predict its own labels; a hard `VotingClassifier`, a
+  `BaggingClassifier` of an estimator without `predict_proba`, a `OneVsOneClassifier`'s votes and a
+  `StackingClassifier` with `stack_method='predict'` read the labels it predicts. A `y` whose classes the
+  meta-estimator cannot read it by is refused in words.
+- `VotingClassifier`, `BaggingClassifier`, `StackingClassifier`, `OneVsRestClassifier`, `OneVsOneClassifier`,
+  `OutputCodeClassifier`, `SelfTrainingClassifier` and `TunedThresholdClassifierCV` over a search over a frozen
+  classifier take such a `y` too, and a search takes a `SelfTrainingClassifier` or a threshold classifier over one.
+- `OneVsRestClassifier`, `OneVsOneClassifier` and `OutputCodeClassifier` take a frozen classifier of three or more classes
+  that has no `decision_function`, `StackingClassifier` a frozen final estimator of fewer classes than `y`, and
+  `CalibratedClassifierCV` a frozen classifier of some of `y`'s classes.
+- `SelfTrainingClassifier.transduction_` holds the labels of `y` that a frozen classifier never saw.
+- `StackingClassifier` with `stack_method='predict'` stacks a frozen classifier's own labels when `y` holds the same ones
+  too, and `estimators_` over a frozen classifier name its own classes.
+- A column-vector `y` given to a `VotingClassifier`, a `BaggingClassifier` or a one-vs-rest classifier over a search or a
+  frozen classifier is raveled with the `DataConversionWarning` every other estimator gives.
+
 ### Saved models
 
 - **`save` and `load`** serve the feature selectors (`VarianceThreshold`, `SelectKBest`, `SelectPercentile`, `SelectFpr`,
@@ -1504,6 +1525,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   weights, the intercepts, the activations, the loss and the optimizer stay float32, and the rounding is treated as the
   identity when differentiating. In `identical` mode an `'fp8'` fit gives the same weights, bit for bit, on the CPU and
   on every GPU. `'float32'`, the default, is the fit every model had before.
+- **`operand_format` also takes `'bfloat16'`, `'float16'`, `'fp4'`, `'int8'` and `'int15'`.** Each rounds a layer's
+  inputs, weights and gradient to that format and multiplies the rounded values: half precision, the upper 16 bits of
+  a float32, 4-bit floating-point codes, or integers of 8 or 15 bits, with one power-of-two scale per array (none for
+  `'bfloat16'`). The floating-point formats add float32 sums; the integer formats add exactly and convert once. The
+  rounding and the sums are Mojolearn's own arithmetic on every device, with no vendor's reduced-precision matrix
+  hardware, so in `identical` mode a fit gives the same weights, bit for bit, on the CPU and on every GPU. The stored
+  weights, the loss and the optimizer stay float32.
+- **`linalg.matmul_fp16`, `linalg.matmul_fp4` and `linalg.matmul_fp64`.** `matmul_fp16` and `matmul_fp4` round two
+  float32 matrices to half precision or to 4-bit codes, one scale per array, and multiply them with float32 sums: the
+  product a layer computes with `operand_format='float16'` or `'fp4'`. `matmul_fp64` multiplies two float64 matrices
+  in double precision, one rounded multiplication and one rounded addition a step in a fixed order, the same bits on
+  the CPU and on every GPU.
 - **`linalg.lu`, `linalg.null_space` and `linalg.orth`.** `lu` answers SciPy's `(p, l, u)` (`permute_l`, `p_indices`),
   for square and rectangular matrices; `null_space` and `orth` answer orthonormal bases from `linalg.svd`'s factor, with
   SciPy's `rcond`.

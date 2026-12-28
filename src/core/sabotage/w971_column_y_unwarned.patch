@@ -1,0 +1,12 @@
+diff --git a/core/member_state_ops.mojo b/core/member_state_ops.mojo
+--- a/core/member_state_ops.mojo
++++ b/core/member_state_ops.mojo
+@@ -2396,7 +2396,7 @@
+         return False
+     var inputs = _fit_inputs_word(record, call, operation)
+     return (inputs >= 0 and (inputs & SCHEMA_INPUT_Y_VECTOR) != 0 and (inputs & SCHEMA_INPUT_Y_RAW) == 0
+-            and (not meta_admit_renews(plan) or meta_carrier_alone(plan)))
++            and not meta_admit_renews(plan))  # SABOTAGE w971-column-y-unwarned (audit w971a): a column-vector y over a frozen classifier is not raveled
+
+
+ @always_inline

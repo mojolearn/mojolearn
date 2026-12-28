@@ -181,8 +181,11 @@ from formats.function_rows_medimage import fn_medimage_route_serves, fn_medimage
 from formats.function_rows_h5ad import fn_h5ad_route_serves, fn_h5ad_route, FN_H5AD_ROUTE_TABLES
 # lane w818: the svmlight reader and writer (formats/svmlight_entry.mojo; the formats unit serves it)
 from formats.function_rows_svmlight import fn_svmlight_route_serves, fn_svmlight_route, FN_SVMLIGHT_ROUTE_TABLES
-# lane w950: matrix products with FP8 operands (gemm/fp8_fn_entry.mojo; the fp8 unit serves it and holds nothing else)
-from decomposition.function_rows_fp8 import fn_fp8_route_serves, fn_fp8_route, FN_FP8_ROUTE_TABLES
+# lanes w950, w970: matrix products with reduced operands (gemm/operand_fn_entry.mojo; the operands unit serves it and
+# holds nothing else)
+from decomposition.function_rows_operands import fn_fp8_route_serves, fn_fp8_route, FN_FP8_ROUTE_TABLES
+# lane w970: the binary64 matrix product (gemm/f64_fn_entry.mojo; the doubles unit serves it and holds nothing else)
+from decomposition.function_rows_doubles import fn_fp64_route_serves, fn_fp64_route, FN_FP64_ROUTE_TABLES
 # lane extras-into-core (2026-12-09): the AnnData / MuData planner and the name and layout functions
 # (formats/function_rows_single_cell.mojo)
 from formats.function_rows_single_cell import (
@@ -349,6 +352,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_svmlight_route(table)
     if fn_fp8_route_serves(table):
         return fn_fp8_route(table)
+    if fn_fp64_route_serves(table):
+        return fn_fp64_route(table)
     if fn_single_cell_route_serves(table):
         return fn_single_cell_route(table)
     # lane w530-t1: the special functions (mojolearn.special)
@@ -368,6 +373,7 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + ", " + FN_DIST_LAST_ROUTE_TABLES + ", " + FN_DIST_LAW_ROUTE_TABLES + ", " + FN_F2A_ROUTE_TABLES
         + ", " + FN_STATS_FIT_ROUTE_TABLES + ", " + FN_PREP_FN_ROUTE_TABLES + ", " + FN_ORDER_STATS_ROUTE_TABLES + ", "
         + FN_UTILS_ROUTE_TABLES + ", " + FN_SVMLIGHT_ROUTE_TABLES + ", " + FN_FP8_ROUTE_TABLES + ", "
+        + FN_FP64_ROUTE_TABLES + ", "
         + FN_F2B_ROUTE_TABLES + ", " + FN_F3A_ROUTE_TABLES + ", " + FN_TRIDIAG_ROUTE_TABLES
         + ", " + FN_EIG_GENERAL_ROUTE_TABLES
         + ", " + FN_LINALG_MATRIX_ROUTE_TABLES

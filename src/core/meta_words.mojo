@@ -383,6 +383,10 @@ comptime META_RFE_PREFIT_FIT = 3.0
 #: `meta_carrier_renew`), as scikit-learn fits a clone of the search inside the carrier. Written by
 #: ensemble/meta_admit_named.mojo `meta_admit_named` after the kind's admission; NEW does not read word 5.
 comptime META_PARAM_RENEW_NESTED = 2.0
+#: The same word of a carrier over no such search one of whose nested estimators, at any depth, is a frozen classifier: each
+#: of its fits compares that classifier's classes with those of the y it hands it (ensemble/meta_frozen_admit.mojo), and
+#: nothing is admitted again (lane w971a).
+comptime META_PARAM_RENEW_COMPARED = 3.0
 
 
 def meta_carrier_renews(plan: MemberPlan) -> Bool:
@@ -394,6 +398,23 @@ def meta_carrier_renews(plan: MemberPlan) -> Bool:
     if kind == META_SEARCH_CLASSIFIER or kind == META_SEARCH_REGRESSOR:
         return False
     return plan.params[META_PARAM_SERVING] == META_PARAM_RENEW_NESTED
+
+
+def meta_carrier_compares(plan: MemberPlan) -> Bool:
+    """Whether a state on `plan` is a carrier of a frozen classifier and of no nested search
+    (`META_PARAM_RENEW_COMPARED`). Three compares."""
+    return (plan.family == MEMBER_FAMILY_ENSEMBLE and len(plan.params) == META_PARAM_COUNT
+            and plan.params[META_PARAM_SERVING] == META_PARAM_RENEW_COMPARED)
+
+
+def meta_carrier_alone(plan: MemberPlan) -> Bool:
+    """Whether what a fit of a state on `plan` admits is all below it, a nested search (`meta_carrier_renews`) or a frozen
+    classifier's classes (`meta_carrier_compares`), and nothing of its own kind's: a Voting, a Bagging, a OneVsRest: its
+    column-vector y is raveled, with the warning, as that of the same estimator over any other is. Asked only of a fit
+    given an (n, 1) y."""
+    return ((meta_carrier_renews(plan) or meta_carrier_compares(plan)) and not (
+        meta_vote_renews(plan) or meta_columns_renews(plan) or meta_pipe_renews(plan) or meta_nested_names_renews(plan)
+        or meta_more_renews(plan)))
 
 
 #: NEW parameter [3] of a Pipeline / ColumnTransformer plan (lane w28-compose; its OWN word, never word 5, which a
@@ -479,9 +500,10 @@ def meta_admit_renews(plan: MemberPlan) -> Bool:
     (`meta_vote_renews`), an RFE over a search (`meta_rfe_renews`), a carrier of a nested search
     (`meta_carrier_renews`, lane w22-meta), a ColumnTransformer with columns by name (`meta_columns_renews`, lane
     w28-compose), a classifier Pipeline with a step that reads y as numbers (`meta_pipe_renews`, lane w28-compose), a
-    threshold classifier that reads its labels' values (`meta_more_renews`, lane w550-a7). The C owner's fit asks it
+    threshold classifier that reads its labels' values (`meta_more_renews`, lane w550-a7), a carrier of a frozen
+    classifier (`meta_carrier_compares`, lane w971). The C owner's fit asks it
     once per fit: a state of any other family pays one family compare (inside each test). ONE question for every
     kind."""
     return (meta_search_renews(plan) or meta_vote_renews(plan) or meta_rfe_renews(plan) or meta_carrier_renews(plan)
             or meta_columns_renews(plan) or meta_pipe_renews(plan) or meta_nested_names_renews(plan)
-            or meta_more_renews(plan))
+            or meta_more_renews(plan) or meta_carrier_compares(plan))

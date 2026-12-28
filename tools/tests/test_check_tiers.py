@@ -479,7 +479,7 @@ def test_an_opt_in_units_seam_is_no_reach_of_the_library_that_holds_it():
 
 
 def test_an_edit_of_the_packed_formats_leaves_the_language_models_tests_and_theirs_runs_the_packed_ones():
-    """lane w969: unit fpeight unpacks a language model's packed tensors (training/seam_mx_unpack.mojo) and holds the tests
+    """lane w969: unit operands unpacks a language model's packed tensors (training/seam_mx_unpack.mojo) and holds the tests
     that load some. The three edits of audit w955a: of the opt-in unit, its own tests alone; of a library that holds the seam,
     its tests and the packed ones; of the seam's split form, a file of those libraries, the same."""
     import capi_split
@@ -488,33 +488,33 @@ def test_an_edit_of_the_packed_formats_leaves_the_language_models_tests_and_thei
     closures = {u["unit"]: set() for u in m["units"]}
     closures.update(front=set(), lmbyte={seam, "autograd/seam_nnrt_entries.mojo"}, nntrain={seam})
     units = sorted(set(closures) - {"front"})
-    # fpeight's table names the language model's class (its packed tests make one)
-    reach = tiers.unit_reach(m, units, closures, {"fpeight": ["lmbyte"]})
-    assert not [u for u, others in reach.items() if "fpeight" in others]
-    assert tiers.changed_scope("fpeight", reach) == "fpeight"
-    assert {"lmbyte", "nntrain"} <= set(reach["fpeight"])
+    # operands' table names the language model's class (its packed tests make one)
+    reach = tiers.unit_reach(m, units, closures, {"operands": ["lmbyte"]})
+    assert not [u for u, others in reach.items() if "operands" in others]
+    assert tiers.changed_scope("operands", reach) == "operands"
+    assert {"lmbyte", "nntrain"} <= set(reach["operands"])
     for holder in ("lmbyte", "nntrain"):  # its own code, or the seam's split form in it, which moves the same key
-        assert "fpeight" in tiers.changed_scope(holder, reach).split(",")
+        assert "operands" in tiers.changed_scope(holder, reach).split(",")
     # the packed tests run again through both libraries whether or not the table names a class
-    assert {"lmbyte", "nntrain"} <= set(tiers.unit_reach(m, units, closures, {})["fpeight"])
+    assert {"lmbyte", "nntrain"} <= set(tiers.unit_reach(m, units, closures, {})["operands"])
     # without the entry every language-model test was stale by an edit of the formats
     bare = json.loads(json.dumps(m))
-    del next(u for u in bare["units"] if u["unit"] == "fpeight")["opt_in"]
-    assert "lmbyte" in tiers.changed_scope("fpeight", tiers.unit_reach(bare, units, closures, {})).split(",")
+    del next(u for u in bare["units"] if u["unit"] == "operands")["opt_in"]
+    assert "lmbyte" in tiers.changed_scope("operands", tiers.unit_reach(bare, units, closures, {})).split(",")
 
 
-def test_the_real_fp8_model_unit_is_reached_by_no_other_units_seam():
+def test_the_real_reduced_format_model_unit_is_reached_by_no_other_units_seam():
     import capi_split
     m = capi_split.load_map()
-    seam = "sequence/seam_fp8_model.mojo"
+    seam = "sequence/seam_operand_model.mojo"
     closures = {u["unit"]: set() for u in m["units"]}
     closures.update(front=set(), nnmodels={seam, "sequence/seam_nn_sequential.mojo"})
-    reach = tiers.unit_reach(m, sorted(set(closures) - {"front"}), closures, {"fpeightnn": ["nnmodels"]})
-    assert not [u for u, others in reach.items() if "fpeightnn" in others]
+    reach = tiers.unit_reach(m, sorted(set(closures) - {"front"}), closures, {"operandsnn": ["nnmodels"]})
+    assert not [u for u, others in reach.items() if "operandsnn" in others]
     assert reach["nnmodels"], "the member's other seams stay edges"
-    assert set(reach["fpeightnn"]) == {"nnmodels", *reach["nnmodels"]}
+    assert set(reach["operandsnn"]) == {"nnmodels", *reach["nnmodels"]}
     # the seam itself is still a call of the split form (the compile shapes and the seam table read it)
-    assert tiers.seam_callees(m)[seam] == {"fpeightnn"}
+    assert tiers.seam_callees(m)[seam] == {"operandsnn"}
 
 
 def test_the_real_maps_stack_units_are_called_through_their_split_forms():
@@ -529,7 +529,7 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "tailsmore", "tailslast", "laws", "recipe", "evidence", "index",
                                         "filters", "special", "specialmore", "speciallast", "optimize", "optsearch",
                                         "integrate", "kalman", "kalmanwide", "kalmanfit", "stagebase", "stagemap",
-                                        "stagecells", "stagetests", "stagefits", "stagesums", "stagelast", "fpeight", "fpeightnn",
+                                        "stagecells", "stagetests", "stagefits", "stagesums", "stagelast", "doubles", "operands", "operandsnn",
                                         "launchbase", "launchrows", "launchrowsmore", "launchlaws", "launchlawsmore",
                                         "launchlawslast", "launchfits", "launchsums", "launchcensored",
                                         "stagefunctions", "launchfunctions", "launchcensoredmaps", "launchcensoredlast"}
@@ -538,8 +538,8 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
     assert callees["x_decomp/seam_linalg.mojo"] == {"linalg"}
     assert callees["autograd/seam_nnrt_entries.mojo"] == {"nnrt", "nnseq", "nnkern", "nntrain"}
     assert callees["training/seam_byte_schedule.mojo"] == {"nntrain"}
-    assert callees["sequence/seam_fp8_model.mojo"] == {"fpeightnn"}
-    assert callees["training/seam_mx_unpack.mojo"] == {"fpeight"}  # a language model's packed tensors, unpacked there
+    assert callees["sequence/seam_operand_model.mojo"] == {"operandsnn"}
+    assert callees["training/seam_mx_unpack.mojo"] == {"operands"}  # a language model's packed tensors, unpacked there
     assert callees["autograd/seam_nnrt_scvi.mojo"] == {"nnrt"} and callees["autograd/seam_nnrt_source.mojo"] == {"nnrt"}
     # audit w80a-tools: the calls by a named family (split_unit_of_family(MEMBER_FAMILY_<NAME>)) are edges too
     assert callees["core/seam_door_family.mojo"] == {"cluster", "prepsel", "nnlayer"}
@@ -723,10 +723,10 @@ def test_a_case_that_gives_an_opt_in_units_parameter_its_value_is_that_units_too
         return [r["name"] for r, (line, kind, names, units) in zip(recs, index) if keep(kind, names, units, line)]
     assert kept("tiny") == ["asks", "unknown", "unresolved"]      # a case of no known unit: kept whatever changed
     assert kept("classical") == [r["name"] for r in recs]
-    # the checkout's map by default: operand_format='fp8' is fpeightnn's
+    # the checkout's map by default: operand_format='fp8' is operandsnn's
     fp8 = "\t".join(cc.tokens({"estimator": "Ridge", "construct": [
         {"param": "operand_format", "kind": "str", "value": "fp8"}]}, ["M"]))
-    assert tiers.case_index(fp8, CLASSES, FUNCTIONS)[0][3] == frozenset({"classical", "fpeightnn"})
+    assert tiers.case_index(fp8, CLASSES, FUNCTIONS)[0][3] == frozenset({"classical", "operandsnn"})
 
 
 def test_the_c_runner_replays_the_rebuilt_units_cases_and_the_changed_records():

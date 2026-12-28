@@ -538,6 +538,8 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
     # fitted state, `meta_state_output_plans`: a nested copy has no state to hold them until the outer member fits
     # it); and any carrier under a kind that renews nothing per fit (a search, whose candidates are re-made from its
     # base's settings each fit; an RFE; the causal learners): each would fit the nested search's last candidates
+    # (lane w971: a carrier of a frozen classifier alone (`meta_carrier_compares`) admits nothing again: it nests like any
+    # meta-estimator)
     var carrier = family == MEMBER_FAMILY_ENSEMBLE and meta_carrier_renews(entry[].plan)
     # (lane w931a: a SelectFromModel(prefit=True) renews nothing, its fit fits nothing: it nests like any selector)
     var renews = (family == MEMBER_FAMILY_ENSEMBLE and meta_rfe_renews(entry[].plan)

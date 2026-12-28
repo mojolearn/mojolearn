@@ -147,6 +147,7 @@ from gemm.checks.gemm_int15_apple import (
     identical_gemm_int15_apple_into,
 )
 from gemm.checks.gemm_int15_epilogue import INT15_EXPONENT_SABOTAGE
+from gemm.fold_cell import int_sum
 from gemm.contract import INT15_MAX_K
 from gemm.contract import gemm_oracle_sabotage_value_flip
 
@@ -1031,11 +1032,7 @@ def identical_gemm_int15_flat_kernel(
         return
     var i = cell // n
     var j = cell - i * n
-    var acc = Int64(0)
-    var a_row = i * k
-    var b_row = j * k
-    for p in range(k):
-        acc += Int64(Int32(qa.unsafe_load(a_row + p)) * Int32(qb.unsafe_load(b_row + p)))
+    var acc = int_sum[DType.int64](qa, qb, i * k, 1, j * k, 1, k)
     _store_cell15(c, ea, eb, acc, i, j, m, n)
 
 

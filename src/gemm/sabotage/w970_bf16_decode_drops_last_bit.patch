@@ -1,0 +1,12 @@
+diff --git a/gemm/fold_cell.mojo b/gemm/fold_cell.mojo
+--- a/gemm/fold_cell.mojo
++++ b/gemm/fold_cell.mojo
+@@ -44,7 +44,7 @@
+     def at[o: MutOrigin, T: DType, //](operand: MutPointer[Scalar[T], o], index: Int, scale: UInt32) -> Float32:
+         comptime assert T == DType.uint16 or T == DType.uint32 or T == DType.float32, "a float32 or bfloat16 operand"
+         comptime if T == DType.uint16:
+-            return ftz(bf16_bits_to_f32(rebind[UInt16](operand.unsafe_load(index))))
++            return ftz(bf16_bits_to_f32(rebind[UInt16](operand.unsafe_load(index)) & UInt16(0xFFFE)))  # SABOTAGE w970-bf16-decode-drops-last-bit: a code read without its last bit, both columns
+         elif T == DType.uint32:
+             return ftz(bitcast[DType.float32](rebind[UInt32](operand.unsafe_load(index))))
+         else:

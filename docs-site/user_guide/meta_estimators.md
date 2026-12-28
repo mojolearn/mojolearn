@@ -78,5 +78,22 @@ frozen = FrozenEstimator(LogisticRegression().fit(X_train, y_train))
 frozen.predict_proba(X)
 ```
 
+A frozen classifier answers the classes it was fitted on, whatever `y` the meta-estimator around it is given. As in
+scikit-learn:
+
+- `VotingClassifier`, `BaggingClassifier` and `StackingClassifier` hand their estimators `y` as the codes 0, 1, 2, ... of
+  its sorted classes. A frozen classifier fitted on the same labels as `y`, or on those codes, is read class for class.
+  With other labels, a hard vote and a bag read the labels it predicts as codes, a soft vote and a stack read its columns
+  in their order, and a stack with `stack_method='predict'` takes the labels themselves as the feature.
+- `SelfTrainingClassifier`, `FixedThresholdClassifier`, `TunedThresholdClassifierCV`, `MultiOutputClassifier` and
+  `ClassifierChain` predict the frozen classifier's own labels.
+- `SelfTrainingClassifier.transduction_` holds `y`'s labels and the predicted ones, in `y`'s type.
+- `OneVsRestClassifier`, `OneVsOneClassifier` and `OutputCodeClassifier` read a frozen classifier by its decision value, or
+  by the probability of its second class, whatever its classes are.
+- `CalibratedClassifierCV` needs every class of the frozen classifier in `y`. A class of `y` it was not fitted on has the
+  probability 0; pass `ensemble=True` when `y`'s labels are not 0, 1, 2, ...
+
+Where the answers cannot be read so, `fit` raises a `ValueError` that names the meta-estimator and the reason.
+
 The random draws (`OutputCodeClassifier`'s code book, a chain's `order='random'`) come from Mojolearn's own random
 stream, so they are the same on every device and differ from scikit-learn's for the same `random_state`.

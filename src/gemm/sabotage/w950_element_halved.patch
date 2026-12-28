@@ -1,12 +1,12 @@
-diff --git a/gemm/fp8_cells.mojo b/gemm/fp8_cells.mojo
---- a/gemm/fp8_cells.mojo
-+++ b/gemm/fp8_cells.mojo
-@@ -113,7 +113,7 @@
-     comptime if KIND == FP8_F32:
-         return ftz(bitcast[DType.float32](word))
+diff --git a/gemm/operand_cells.mojo b/gemm/operand_cells.mojo
+--- a/gemm/operand_cells.mojo
++++ b/gemm/operand_cells.mojo
+@@ -237,7 +237,7 @@
+         return ftz(bitcast[DType.float32](mx_unpack_value[KIND](pair >> UInt32(4 * (index & 1)), scale)))
      else:
+         var word = operand.unsafe_load(index).cast[DType.uint32]()
 -        return ftz(bitcast[DType.float32](mx_unpack_value[KIND](word, scale)))
 +        return ftz(bitcast[DType.float32](mx_unpack_value[KIND](word, scale - 1)))  # SABOTAGE w950-element-halved: the element's exponent bias one too large, both columns
- 
- 
- @always_inline
+
+
+ struct CodeLoad[KIND: Int](FoldLoad):

@@ -10,6 +10,15 @@ formats' words (gemm/mx_words.mojo) and nothing else.
   MX_E4M3     1, 4, 3                                7               448  (0x7E)      a NaN (0x7F), no infinity
   MX_E5M2     1, 5, 2                                15              57344 (0x7B)     NaNs and infinities
   MX_E2M1     1, 2, 1                                1               6    (0x7)       neither
+  MX_F16      1, 5, 10                               15              65504 (0x7BFF)   NaNs and infinities
+
+MX_F16 IS IEEE 754 binary16 (lane w970, 2026-12-27), an element of the SAME two bodies (`mx_pack_value`,
+`mx_unpack_value`) and of no block conversion: the block-scaled requests refuse it (`mx_request_check`), and it is read
+only with one scale a tensor (gemm/operand_cells.mojo). Its codes are 16 bits (the sign in bit 15), its NaN 0x7E00, the code
+after its largest finite one its infinity 0x7C00 (IEEE's overflow, `mx_limit` with saturate False). Its scale byte is
+2 .. 254: the least element is 2^-24, and 2^-24 * 2^(s - 127) is a float32 from s = 2 on (2^-149), so its unpack is exact
+as the others' is; a tensor's rule never gives it less than 2 (`mx_least_scale_byte`; gemm/operand_cells.mojo
+`operand_scale`) and a request refuses a lesser one.
 
 THE LAYOUT. The rows of a tensor are its last axis. Each row is cut into blocks of 32 elements from its start; the last
 block of a row holds what is left, and nothing stands in for elements it does not have. A row has one scale byte a block. An
@@ -34,13 +43,15 @@ NaN scale makes every element NaN, an element's NaN or infinity stays one, and t
 # of a block; a product past float32's range is implementation-defined), 5.2 Table 1 (the formats, k = 32), 5.3.1 Tables 2
 # and 3 (E4M3, E5M2; an implementation must support both the saturate and the overflow method), 5.3.3 Table 5 (E2M1;
 # saturation required, NaN inputs implementation-defined), 5.4.1 Table 7 (E8M0), 6.3 (the scale and the rounding of a
-# conversion, which clamps). LEFT OPEN BY THE TEXT, and this file's choice: the scale of a block that holds an infinity, a
+# conversion, which clamps). MX_F16 (lane w970): IEEE Std 754-2019, 3.4 and Table 3.5 (binary16: 5 exponent bits, bias 15,
+# 10 fraction bits) and 4.3.1 (roundTiesToEven), 7.4 (overflow to the infinity); ~/mojolearn-evidence/w970/PROVENANCE.md.
+# LEFT OPEN BY THE TEXT, and this file's choice: the scale of a block that holds an infinity, a
 # NaN or only zeros (section 4 puts the scale's algorithm out of scope), a scale below 2^-127 (Table 7 has none), a short
 # last block, and the order of 4-bit elements in a byte (5.1: the layout is not prescribed). binary32's fields: IEEE Std
 # 754-2019, 3.4. Nothing else was read for this.
 from std.bit import count_leading_zeros
 # the formats, the block and a row's bytes: a leaf of their own (audit w965a), read from here as before
-from gemm.mx_words import MX_BLOCK, MX_E2M1, MX_E4M3, MX_E5M2, MX_MAX_COUNT, mx_blocks, mx_code_bytes
+from gemm.mx_words import MX_BLOCK, MX_E2M1, MX_E4M3, MX_E5M2, MX_F16, MX_MAX_COUNT, mx_blocks, mx_code_bytes
 
 comptime _MAGNITUDE = UInt32(0x7FFFFFFF)
 comptime _INFINITY = UInt32(0x7F800000)
@@ -51,24 +62,32 @@ comptime _SCALE_NAN = UInt32(255)
 
 @always_inline
 def mx_fraction_bits(element: Int) -> Int:
-    return 3 if element == MX_E4M3 else (2 if element == MX_E5M2 else 1)
+    return 3 if element == MX_E4M3 else (2 if element == MX_E5M2 else (10 if element == MX_F16 else 1))
 
 
 @always_inline
 def mx_bias(element: Int) -> Int:
-    return 7 if element == MX_E4M3 else (15 if element == MX_E5M2 else 1)
+    return 7 if element == MX_E4M3 else (15 if element == MX_E5M2 or element == MX_F16 else 1)
 
 
 @always_inline
 def mx_top_exponent(element: Int) -> Int:
     """The exponent of the largest power of two the element holds."""
-    return 8 if element == MX_E4M3 else (15 if element == MX_E5M2 else 2)
+    return 8 if element == MX_E4M3 else (15 if element == MX_E5M2 or element == MX_F16 else 2)
 
 
 @always_inline
 def mx_top_code(element: Int) -> Int:
     """The code of the largest finite element."""
-    return 0x7E if element == MX_E4M3 else (0x7B if element == MX_E5M2 else 0x7)
+    return 0x7E if element == MX_E4M3 else (0x7B if element == MX_E5M2 else (0x7BFF if element == MX_F16 else 0x7))
+
+
+@always_inline
+def mx_least_scale_byte(element: Int) -> Int:
+    """The least scale byte of the element's codes: 0 (2^-127), and 2 (2^-125) for MX_F16, below which its least element
+    times the scale is no float32 (module note). A tensor's rule takes the larger of this and `mx_scale_byte`
+    (gemm/operand_cells.mojo `operand_scale`), and a request refuses a lesser one."""
+    return 2 if element == MX_F16 else 0
 
 
 @always_inline
@@ -80,7 +99,7 @@ def mx_limit(element: Int, saturate: Bool) -> Int:
 
 @always_inline
 def mx_sign_shift(element: Int) -> Int:
-    return 3 if element == MX_E2M1 else 7
+    return 3 if element == MX_E2M1 else (15 if element == MX_F16 else 7)
 
 
 def mx_extent_check(who: String, rows: Int, cols: Int, element: Int) raises:
@@ -123,6 +142,9 @@ def mx_pack_value[ELEMENT: Int](word: UInt32, scale: UInt32, limit: UInt32) -> U
     comptime LEAST = 1 - mx_bias(ELEMENT)
     comptime SIGN = mx_sign_shift(ELEMENT)
     var magnitude = word & _MAGNITUDE
+    comptime if ELEMENT == MX_F16:
+        if magnitude > _INFINITY:
+            return UInt32(0x7E00)
     comptime if ELEMENT == MX_E4M3:
         if magnitude > _INFINITY:
             return UInt32(0x7F)
@@ -142,6 +164,8 @@ def mx_pack_value[ELEMENT: Int](word: UInt32, scale: UInt32, limit: UInt32) -> U
     # the element's last place is 2^(written - FRACTION): the significand, three places up so that no shift is to the
     # left, loses `shift` bits; past 28 everything is below half a last place, as it is at 28. With h the significand's
     # highest bit, written - unit >= h, so shift >= h - FRACTION + 3: 0 .. 28, and `wide` < 2^27
+    # (MX_F16, FRACTION 10: a normal float32 has h = 23, so shift >= 16; a subnormal one has unit = -22 - scale <= -24
+    # from scale byte 2 on, and written >= -14, so shift >= -14 - 10 + 24 + 3 = 3: never a shift to the left)
     var shift = UInt32(min(written - Int32(FRACTION) - unit + 3, Int32(28)))
     var wide = significand << 3
     var kept = wide >> shift
@@ -172,6 +196,13 @@ def mx_unpack_value[ELEMENT: Int](code: UInt32, scale: UInt32) -> UInt32:
         if fields == UInt32(0x7C):
             return sign | _INFINITY
         if fields > UInt32(0x7C):
+            return _NAN
+    comptime if ELEMENT == MX_F16:
+        # (below, MX_F16's unit is 1 - 25 + scale - 127 >= -149 from scale byte 2 on, which its requests hold, so
+        # unit + 149 is 0 .. 22 for it too)
+        if fields == UInt32(0x7C00):
+            return sign | _INFINITY
+        if fields > UInt32(0x7C00):
             return _NAN
     var field = fields >> UInt32(FRACTION)
     var significand = fields & UInt32((1 << FRACTION) - 1)

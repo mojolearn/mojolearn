@@ -1,0 +1,12 @@
+diff --git a/gemm/operand_cells.mojo b/gemm/operand_cells.mojo
+--- a/gemm/operand_cells.mojo
++++ b/gemm/operand_cells.mojo
+@@ -318,7 +318,7 @@
+     comptime assert (T == DType.int16) == (KIND == OPERAND_I15), "int8 codes are int8, int15 codes int16"
+     if a_exponent == OPERAND_EXPONENT_NAN or b_exponent == OPERAND_EXPONENT_NAN:
+         return bitcast[DType.float32](_FP8_NAN)
+-    var e_sum = Int(bitcast[DType.int32](a_exponent)) + Int(bitcast[DType.int32](b_exponent))
++    var e_sum = Int(bitcast[DType.int32](a_exponent)) + Int(bitcast[DType.int32](a_exponent))  # SABOTAGE w970-int-exponents-not-added: the left operand's exponent twice, both columns
+     comptime if KIND == OPERAND_I15:
+         return operand_int15_rescale(int_sum[DType.int64](a, b, a_row, a_sp, b_col, b_sp, k), e_sum)
+     else:

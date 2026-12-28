@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE FP8 FUNCTIONS' UNIT'S SEAM WORDS (audit w965a, 2026-12-27; seam ids 810-819): the numbers a family unit's call into
-the FP8 and FP4 unit (capi/split/unit_fpeight.mojo) carries through `core/split_unit.mojo` SPLIT_OP_SEAM. Constants only, no
+"""THE BLOCK-SCALED FP8 AND FP4 UNPACKING'S SEAM WORDS (audit w965a, 2026-12-27; seam ids 810-819): the numbers a family
+unit's call into the reduced operands' unit (capi/split/unit_operands.mojo) carries through `core/split_unit.mojo` SPLIT_OP_SEAM. Constants only, no
 import: the single form (training/seam_mx_unpack.mojo), its split form (capi/split/front/training/seam_mx_unpack.mojo) and
 the unit root import it; it is never overlaid."""
 

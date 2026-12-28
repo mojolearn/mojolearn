@@ -361,11 +361,11 @@ def mlp_backward_autograd[E: Exec](
 # ------------------------------------------------------------------ the step's form (lane w951, 2026-12-26)
 # HOW A FIT'S AND A PREDICT'S LAYER PRODUCTS ARE COMPUTED IS A TYPE, chosen once, at compile time, by the entry that
 # instantiates the fit: `MLPStepF32` below (this file's float32 forward and backward, the statements `mlp_fit` and
-# `mlp_predict` ran before the seam: `mlp_forward_autograd`, `mlp_backward_autograd`, `mlp_forward`), or the FP8 operand
-# form of sequence/fp8_mlp_step.mojo, which this file does not import (the FP8 model table instantiates
-# `mlp_fit_step` with it in a library unit of its own, capi/split/unit_fpeightnn.mojo: an edit of an FP8 file rebuilds no
-# unit that holds this file). The epoch loop, the shuffle, the loss block, the optimizer, the stopping rule, early
-# stopping and the checkpoint are the one loop below for both forms.
+# `mlp_predict` ran before the seam: `mlp_forward_autograd`, `mlp_backward_autograd`, `mlp_forward`), or a reduced operand
+# form of sequence/operand_mlp_step.mojo, which this file does not import (the reduced-format model tables instantiate
+# `mlp_fit_step` with it in a library unit of their own, capi/split/unit_operandsnn.mojo: an edit of a reduced-format file
+# rebuilds no unit that holds this file). The epoch loop, the shuffle, the loss block, the optimizer, the stopping rule,
+# early stopping and the checkpoint are the one loop below for every form.
 # CARE: static dispatch on the type parameter. The float32 instantiation compiles to the three calls it made before
 # (the methods are `@always_inline` forwarders with the old arguments); no branch, lookup or call is added to a batch,
 # an epoch or a chunk. Per site: ~/mojolearn-evidence/w951/care_sites.tsv.

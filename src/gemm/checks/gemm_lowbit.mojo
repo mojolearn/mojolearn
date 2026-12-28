@@ -15,7 +15,7 @@ TWO EXECUTION PLANS FOR bf16, ONE ANSWER (DEVIATION 2906)
 A bf16 right operand can reach the fp32.v1 arithmetic two ways, and both are
 the profile because the widening is exact:
 
-  FUSED   `identical_gemm_bf16w_flat_kernel`: the fp32 profile's flat plan
+  FUSED   gemm/bf16_kernel.mojo `bf16_gemm_kernel`: the fp32 profile's flat plan
           with the right operand loaded as bf16 and widened in a register.
           Reads half the weight bytes. Chosen for the decode shape, where a
           projection is bandwidth-bound and the fused read is the point of
@@ -72,18 +72,12 @@ from checks.numerics import (
     bf16_bits_to_f32,
     f32_to_bf16_bits_rne,
     ftz,
-    identical_mul_add,
     int8_row_exponent,
 )
+from gemm.bf16_kernel import bf16_gemm_enqueue
+from gemm.fold_cell import int_sum
 from gemm.int8_seams import dequant_int8_pinned, quantize_int8_value
-from checks.rtf_seam import rtf_mul_add
 from gemm.checks.gemm_identical import (
-    GEMM_FOLD_SLOTS,
-    _fold_drain,
-    _fold_push,
-    _leaf_at,
-    _leaf_bounds,
-    contract_partition,
     gemm_operand_strides,
     identical_gemm_into,
     identical_gemm_workspace_max_floats,
@@ -223,57 +217,7 @@ def bf16_narrow(
 # ===========================================================================
 
 
-def identical_gemm_bf16w_flat_kernel(
-    c: MutPointer[Float32, MutAnyOrigin],
-    a: MutPointer[Float32, MutAnyOrigin],
-    b: MutPointer[UInt16, MutAnyOrigin],
-    m_in: Int32,
-    n_in: Int32,
-    k_in: Int32,
-    leaf_in: Int32,
-    p_in: Int32,
-    a_si_in: Int32,
-    a_sp_in: Int32,
-    b_sp_in: Int32,
-    b_sj_in: Int32,
-):
-    """`identical_gemm_flat_kernel` with the right operand widened from
-    bf16 as it is loaded. Every other character is the fp32 profile's:
-    ascending `p` inside a leaf, one `identical_mul_add` per step, the
-    accumulator flushed after every step, the register fold tree across
-    leaves. `leaf_in` and `p_in` come from `contract_partition(k)`."""
-    var m = Int(m_in)
-    var n = Int(n_in)
-    var k = Int(k_in)
-    var leaf = Int(leaf_in)
-    var p_count = Int(p_in)
-    var a_si = Int(a_si_in)
-    var a_sp = Int(a_sp_in)
-    var b_sp = Int(b_sp_in)
-    var b_sj = Int(b_sj_in)
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if cell >= m * n:
-        return
-    var i = cell // n
-    var j = cell - i * n
-    var stack = SIMD[DType.float32, GEMM_FOLD_SLOTS](0.0)
-    var occ = 0
-    var a_row = i * a_si
-    var b_col = j * b_sj
-    for t in range(p_count):
-        var bounds = _leaf_bounds(_leaf_at(t, p_count), leaf, k)
-        var acc = Float32(0.0)
-        for p in range(bounds[0], bounds[1]):
-            acc = rtf_mul_add(
-                ftz(a.unsafe_load(a_row + p * a_sp)),
-                ftz(bf16_bits_to_f32(b.unsafe_load(p * b_sp + b_col))),
-                acc,
-            )
-        _ = _fold_push(stack, occ, ftz(acc))
-    var out = ftz(_fold_drain(stack, occ))
-    comptime if LOWBIT_SABOTAGE:
-        out = gemm_oracle_sabotage_value_flip(out)
-    c.unsafe_store(cell, out)
+# (the kernel is gemm/bf16_kernel.mojo `bf16_gemm_kernel`, shared with the multi-layer perceptron's bfloat16 operands)
 
 
 struct LowbitWorkspace(Movable):
@@ -323,24 +267,8 @@ def identical_gemm_bf16w_fused_into(
     """The FUSED plan, always. The checks call this directly to compare it
     with the widen plan; production goes through `identical_gemm_bf16w_into`."""
     _refuse_shape(m, n, k, op)
-    var lp = contract_partition(k)
     var st = gemm_operand_strides(op, m, n, k)
-    ctx.enqueue_function[identical_gemm_bf16w_flat_kernel](
-        c.unsafe_ptr(),
-        a.unsafe_ptr(),
-        b.unsafe_ptr(),
-        Int32(m),
-        Int32(n),
-        Int32(k),
-        Int32(lp[0]),
-        Int32(lp[1]),
-        Int32(st[0]),
-        Int32(st[1]),
-        Int32(st[2]),
-        Int32(st[3]),
-        grid_dim=((m * n + LOWBIT_TPB - 1) // LOWBIT_TPB, 1, 1),
-        block_dim=(LOWBIT_TPB, 1, 1),
-    )
+    bf16_gemm_enqueue[LOWBIT_SABOTAGE](ctx, c, a, b, m, n, k, st[0], st[1], st[2], st[3])
 
 
 def identical_gemm_bf16w_widen_into(
@@ -497,11 +425,7 @@ def identical_gemm_int8_flat_kernel(
         return
     var i = cell // n
     var j = cell - i * n
-    var acc = Int32(0)
-    var a_row = i * k
-    var b_row = j * k
-    for p in range(k):
-        acc += Int32(qa.unsafe_load(a_row + p)) * Int32(qb.unsafe_load(b_row + p))
+    var acc = int_sum[DType.int32](qa, qb, i * k, 1, j * k, 1, k)
     var out = dequant_int8_pinned(acc, Int(ea.unsafe_load(i)) + Int(eb.unsafe_load(j)))
     comptime if LOWBIT_SABOTAGE:
         out = gemm_oracle_sabotage_value_flip(out)

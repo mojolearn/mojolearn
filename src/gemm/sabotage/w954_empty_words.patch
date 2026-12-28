@@ -1,6 +1,6 @@
-diff --git a/gemm/fp8_fn_entry.mojo b/gemm/fp8_fn_entry.mojo
---- a/gemm/fp8_fn_entry.mojo
-+++ b/gemm/fp8_fn_entry.mojo
+diff --git a/gemm/operand_fn_entry.mojo b/gemm/operand_fn_entry.mojo
+--- a/gemm/operand_fn_entry.mojo
++++ b/gemm/operand_fn_entry.mojo
 @@ -353,7 +353,7 @@
          # admission and its casts into this unit)
          var text = f5_shape_text(shape)
