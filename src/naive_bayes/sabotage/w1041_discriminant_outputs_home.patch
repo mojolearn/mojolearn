@@ -1,12 +1,11 @@
 diff --git a/naive_bayes/discriminant_member.mojo b/naive_bayes/discriminant_member.mojo
 --- a/naive_bayes/discriminant_member.mojo
 +++ b/naive_bayes/discriminant_member.mojo
-@@ -324,7 +324,7 @@
-                 | MEMBER_GIL_FREE)
-     if (flags & NB_ROUTE_DEV_STORE) != 0 and (flags & NB_ROUTE_RANGES) != 0:
+@@ -331,6 +331,6 @@
          # (lanes w833, w1041: naive_bayes/naive_bayes_member.mojo says how)
--        mask |= MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
-+        mask |= MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT  # SABOTAGE w1041-discriminant-outputs-home
+         # (audit w1073a: a fit's program reads the slot likewise, and keeps nothing of X)
+-        mask |= MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
++        mask |= MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT  # SABOTAGE w1041-discriminant-outputs-home
      if _route_gathers(flags):
          mask |= MEMBER_CAN_ROW_INDEX
      return mask
