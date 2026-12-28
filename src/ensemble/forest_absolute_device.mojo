@@ -24,6 +24,7 @@ Three unsafe lines, each in the one helper that holds it: `_dp` (a buffer as a l
 list's words into a new buffer) and `_down` (a buffer's words into a host list)."""
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
+from checks.numerics import ftz, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.fast_radix_sort import frs_exclusive_scan, frs_scan_blocks
 from core.stable_radix_sort import (
     key_bits_for, stable_radix_bsum_len, stable_radix_counts_len, stable_radix_sort_pairs_u32,
@@ -265,9 +266,38 @@ def abs_place_kernel(drawn: KI, values: KU, order: KI, n: Int32, o: Int32, slots
     abs_place_word(p, Int(o), Int(slots), AI(drawn), AU(values), AI(order))
 
 
+def abs_flush_kernel(x: KF, n: Int64):
+    """One cell of X a thread, flushed in place (the forests' rule for the feature matrix in `identical`: a value a
+    threshold is drawn from, a partition compares and the predict walk reads is one value on every device)."""
+    var i = _gid()
+    if i >= Int(n):
+        return
+    AF(x).store(i, ftz(AF(x).load(i)))
+
+
+def abs_sequence_kernel(dst: KI, n: Int32):
+    """dst[i] = i: a tree grown on every row."""
+    var i = _gid()
+    if i >= Int(n):
+        return
+    AI(dst).store(i, Int32(i))
+
+
 @always_inline
 def _grid(units: Int) -> Int:
     return (max(units, 1) + ABS_TPB - 1) // ABS_TPB
+
+
+def abs_device_flush(ctx: DeviceContext, x: DeviceBuffer[DType.float32], n: Int) raises:
+    """X flushed in place on the device, in an `identical` build only (a `fast` build flushes nothing, as the
+    forests')."""
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        ctx.enqueue_function[abs_flush_kernel](_dp(x), Int64(n), grid_dim=_grid(n), block_dim=ABS_TPB)
+
+
+def abs_device_sequence(ctx: DeviceContext, dst: DeviceBuffer[DType.int32], n: Int) raises:
+    """The rows 0 .. n - 1 into `dst` by one launch."""
+    ctx.enqueue_function[abs_sequence_kernel](_dp(dst), Int32(n), grid_dim=_grid(n), block_dim=ABS_TPB)
 
 
 struct AbsDeviceFit(Movable):

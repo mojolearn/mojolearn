@@ -1,0 +1,120 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""criterion='absolute_error' ON THE RANDOM-FOREST LAYOUT, A GPU: RandomForestRegressor and the best-splitter
+DecisionTreeRegressor. The GPU image's regressor fit (ensemble/mojolearn_rf_gpu_run.mojo `RfGpuForest.fit`) hands such
+a request here; every other criterion's fit is untouched. The host column's twin is forest_absolute_rf_host.mojo.
+
+WHAT IS THE LAYOUT'S OWN and is taken from it unchanged (the device forms of what the host twin takes): the upload and
+the NaN refusal, the flush of X, the forest's quantile table and one-byte bins (`compute_quantiles`,
+`launch_bin_dataset`), each tree's rows by the forest's sampler (`RowSampler`: the bootstrap, the weighted bootstrap,
+the rows of positive weight, or every row), the weights' device scan. The split search and the growth are the
+absolute-error grower's (ensemble/forest_absolute_device.mojo). GPU only: the host reads back the quantile table (its
+split values, bins x columns words, once a fit) and a few words a node a level.
+
+One unsafe line: `_plain`, the pointer form `launch_bin_dataset` takes X as."""
+from max.gpu.host import DeviceBuffer, DeviceContext
+from core.fit_loop_clock import fit_loop_start, fit_loop_stop
+from core.hostptr import f32_ptr
+from core.neural_context import process_ctx
+from ensemble.decisiontree.batched_levelalgo.kernels.builder_kernels_impl import launch_bin_dataset
+from ensemble.decisiontree.batched_levelalgo.quantiles import compute_quantiles
+from ensemble.device_layout import device_has_nan_f32, upload_forest_x
+from ensemble.forest_absolute_body import AF
+from ensemble.forest_absolute_device import AbsDeviceFit, abs_device_flush, _down
+from ensemble.forest_absolute_export import forest_absolute_keep
+from ensemble.forest_absolute_rf_host import forest_absolute_constraints, forest_absolute_rf_params
+from ensemble.forest_fit_request import ForestFitArgs, fit_loop_put
+from ensemble.forest_inference_model import RF_CTX_SLOT
+from ensemble.nan_refusal import RF_NAN_REFUSAL
+from ensemble.randomforest import RowSampler, n_sampled_rows_for
+from xtrees.common.weight_scan_device import device_scan_weights
+
+
+@always_inline
+def _plain(buf: DeviceBuffer[DType.float32]) -> MutPointer[Float32, MutUntrackedOrigin]:
+    """X's device words as the pointer the forest's binning launch takes."""
+    return MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(buf.unsafe_ptr()))
+
+
+def forest_absolute_rf_device(args: ForestFitArgs, row_major: Bool) raises -> Int:
+    """One absolute-error fit of the RF layout on the device; its export handle
+    (ensemble/forest_absolute_export.mojo)."""
+    var params = forest_absolute_rf_params(args)
+    var n_rows = params.n_rows
+    var n_cols = params.n_cols
+    var n_out = params.n_out
+    var trees = params.trees
+    var tree_start = params.tree_start
+    var seed = params.seed
+    var bins = params.bmax
+    var bootstrap = args.i(11) != 0
+    if args.x <= 0 or args.y <= 0 or args.weights < 0:
+        raise Error("NotImplementedError: rf_regressor_fit: criterion='absolute_error' reads X, y and the weights "
+            + "from the host (a fit on rows of the image's device store is not served)")
+    var ctx = process_ctx[RF_CTX_SLOT]()
+    var dx = upload_forest_x(ctx, f32_ptr(args.x), n_rows, n_cols, row_major)
+    if device_has_nan_f32(ctx, dx, n_rows * n_cols):
+        raise Error("rf_regressor_fit: " + RF_NAN_REFUSAL)
+    abs_device_flush(ctx, dx, n_rows * n_cols)
+    # the forest's quantile table and bins, once (the forest's own launches)
+    var qr = compute_quantiles(ctx, dx, bins, n_rows, n_cols, 4, seed, False)
+    var codes = ctx.enqueue_create_buffer[DType.uint8](n_rows * n_cols)
+    var view = qr.view()
+    launch_bin_dataset(ctx, _plain(dx), codes, view.quantiles_array, view.n_bins_array, bins, n_rows, n_cols, 1,
+                       n_rows, False)
+    var quantiles = List[Float32](length=n_cols * bins, fill=Float32(0))
+    _down[DType.float32](ctx, qr.quantiles_array, quantiles)
+    var dy = ctx.enqueue_create_buffer[DType.float32](n_rows * n_out)
+    ctx.enqueue_copy(dst_buf=dy, src_ptr=f32_ptr(args.y))
+    var has_weights = args.weights != 0
+    var dw = ctx.enqueue_create_buffer[DType.float32](n_rows if has_weights else 1)
+    if has_weights:
+        ctx.enqueue_copy(dst_buf=dw, src_ptr=f32_ptr(args.weights))
+    ctx.synchronize()
+    if has_weights:
+        var scan = device_scan_weights(ctx, dw, n_rows)
+        if scan.bad:
+            raise Error("sample weights must be finite and nonnegative")
+        if scan.total <= 0:
+            raise Error("sample weights must have positive total")
+        if scan.all_unit:
+            has_weights = False  # all-unit weights fit unweighted, as every forest fit
+    var sampled = n_sampled_rows_for(bootstrap, Float32(args.f(12)), n_rows)
+    if sampled <= 0:
+        raise Error("max_samples " + String(args.f(12)) + " x n_rows " + String(n_rows) + " rounds to "
+            + String(sampled) + " sampled rows; a tree needs at least one")
+    var sampler = RowSampler(ctx, bootstrap, seed, n_rows, sampled, has_weights, 0, n_slots=1, sort_rows=False)
+    if has_weights:
+        sampler.prepare_weights(ctx, dw)
+        if not bootstrap:
+            sampled = sampler.n_selected  # the rows of positive weight
+            if sampled <= 0:
+                raise Error("sample_weight values must contain at least one positive value")
+    params.weighted = has_weights and not bootstrap
+    params.sampled = sampled
+    # the bins of a column, taken out of the quantile result (the launches above are done)
+    var nbins = ctx.enqueue_create_buffer[DType.int32](1)
+    swap(nbins, qr.n_bins_array)
+    var no_x = ctx.enqueue_create_buffer[DType.float32](1)
+    var fit = AbsDeviceFit(ctx, params^, AF(f32_ptr(args.y)), dy^, dw, codes^, no_x^, nbins^, quantiles^, bins,
+                           forest_absolute_constraints(args, n_cols, n_out))
+    var loop_start = fit_loop_start()
+    var done = 0
+    while done < trees:  # driver-loop: over the groups of trees
+        var group = min(fit.group_trees(), trees - done)
+        fit.begin_group(ctx, done, group)
+        for t in range(group):  # driver-loop: over the group's trees (a draw launch and a copy launch each)
+            sampler.sample(ctx, Int32(tree_start + done + t), 0)
+            fit.take_rows(ctx, t, sampler.selected_rows_[0])
+        fit.grow_group(ctx)
+        done += group
+    ctx.synchronize()
+    fit_loop_put(args.loop, fit_loop_stop(loop_start, trees))
+    var forest = fit.finish()
+    forest.meta = [Int64(trees), Int64(n_out), Int64(0)]
+    _ = sampler^
+    _ = fit^
+    _ = dw^
+    _ = dx^
+    _ = qr^
+    return forest_absolute_keep(forest^, args, n_cols)
