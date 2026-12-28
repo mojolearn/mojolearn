@@ -29,7 +29,9 @@ ADDRESSES (METRICS_FN_ADDRESSES = 24):
   17 FA_DICT_KEYS   its keys as one chr(31)-joined text (byte count FI_BATCH)
   18 FA_TRUE_CODES, 19 FA_PRED_CODES   the entry's own words, of a call lent a label side on the device (lane w911,
                  metrics/metrics_fn_lent.mojo): the hand-off word of the slot its codes are written into; no schema packs them
-  20 .. 23       spare
+  20, 21         the silhouettes' V and VI (metrics/silhouette_forms.mojo, which reads their p, sample_size and random_state
+                 at FF_PARAM (given: FI_FORM), FI_BATCH and FI_D, and writes ints 7 and 14)
+  22, 23         spare
 A side LENT ON THE DEVICE (its schema array's "device_read"): the call packs its device address and a dtype word with the
 device bit; `fn_lent_request` puts the hand-off word of its slot (negative, core/fold_x_word.mojo) in the address and
 the plain dtype in the dtype word before an op reads either. A host side's address is never negative.

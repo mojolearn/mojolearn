@@ -32,7 +32,8 @@ silhouette_samples' host-input route; the body of the binding's
 `silhouette` export, which now calls it too) has its own layout:
   a [X (rows x cols float32, row-major), labels (rows int32 codes in [0, k)),
      scores out (rows float32), mean out (one float64)]
-  p [rows, cols, k, chunk]
+  p [rows, cols, k, chunk, metric, aux] (metrics/silhouette_cells.mojo: the metric's word; Minkowski's p as its
+     float32 bits, or the address of a drawn sample's column numbers)
   f [unread]
 CLUSTER_OP_ENTROPY (wave 4f): a [labels (n int32), 0, result (one float64)], p [n, lower, upper]: nats.
 CLUSTER_OP_KL_DIVERGENCE: a [P (n float32), Q (n float32), result], p [n, 0, 0]: the float32 answer widened.
@@ -124,7 +125,7 @@ def cluster_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
         raise Error("ValueError: metrics cluster ops: unknown operation " + String(operation))
     var spans = 4 if operation == CLUSTER_OP_SILHOUETTE else 3
     var ints = 5 if operation == CLUSTER_OP_TRUSTWORTHINESS else spans
-    if operation == CLUSTER_OP_PRF:
+    if operation == CLUSTER_OP_PRF or operation == CLUSTER_OP_SILHOUETTE:
         ints = 6
     if operation == CLUSTER_OP_PR_CURVE:
         spans = 5
@@ -168,11 +169,13 @@ comptime ClusterLoadedPtr = MutPointer[ClusterLoaded, MutUntrackedOrigin]
 
 
 def cluster_loaded_words(target: Int, p: ClusterWordPtr) raises -> List[Int]:
-    """The target's own p words (SILHOUETTE 4, TRUSTWORTHINESS 5, KL_DIVERGENCE / ROC_AUC / PR_CURVE 3; lane R3-FUN:
+    """The target's own p words (SILHOUETTE 6, TRUSTWORTHINESS 5, KL_DIVERGENCE / ROC_AUC / PR_CURVE 3; lane R3-FUN:
     CONFUSION 4, PRF 6, ENTROPY 3), copied from `p`; any other target is refused before any input is read."""
     var count = 3
-    if target == CLUSTER_OP_SILHOUETTE or target == CLUSTER_OP_CONFUSION:
+    if target == CLUSTER_OP_CONFUSION:
         count = 4
+    elif target == CLUSTER_OP_SILHOUETTE:
+        count = 6
     elif target == CLUSTER_OP_ENTROPY:
         count = 3
     elif target == CLUSTER_OP_TRUSTWORTHINESS:
@@ -355,12 +358,12 @@ def cluster_scalar_run(entry: EntryRef, operation: Int, first: Int, second: Int,
 
 
 def cluster_silhouette_run(entry: EntryRef, x: Int, codes: Int, rows: Int, cols: Int, k: Int, chunk: Int,
-                           scores: Int) raises -> Float64:
+                           metric: Int, aux: Int, scores: Int) raises -> Float64:
     """THE TYPED RUN of CLUSTER_OP_SILHOUETTE in one call: X (rows x cols float32) and its class codes in [0, k) the
     caller keeps alive; the rows' float32 coefficients at `scores`, their mean returned."""
     var mean: Array[Float64, 1] = [0.0]
     var a: Array[Int, 4] = [x, codes, scores, Int(mean.unsafe_ptr())]
-    var p: Array[Int, 4] = [rows, cols, k, chunk]
+    var p: Array[Int, 6] = [rows, cols, k, chunk, metric, aux]
     var f: Array[Float64, 1] = [0.0]
     _ = entry_ref_call(entry, CLUSTER_OP_SILHOUETTE, a, p, f)
     var value = mean[0]

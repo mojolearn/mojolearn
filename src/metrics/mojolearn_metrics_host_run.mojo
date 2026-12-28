@@ -12,7 +12,7 @@ unchanged (lane rs-metrics-estimators, 2026-11-12)."""
 from std.memory import unsafe_memcpy
 from core.hostptr import f32_ptr
 from metrics.impl.stats.detail.v_measure_compose import v_measure_from
-from metrics.host.metrics_oracle import DISTANCE_L2_SQRT_UNEXPANDED, host_homogeneity_score, host_silhouette
+from metrics.host.metrics_oracle import host_homogeneity_score, host_silhouette
 from metrics.host.metrics_host_entries_impl import (
     binary_ranking_checked, check_classification_ptr,
 )
@@ -34,7 +34,7 @@ def homogeneity_completeness_v_measure_run(
 
 def silhouette_run(
     x: List[Float32], lab: List[Int32], n_rows: Int, n_cols: Int, n_labels: Int, chunk: Int,
-    sp: MutPointer[Float32, MutUntrackedOrigin],
+    metric: Int, aux: Int, sp: MutPointer[Float32, MutUntrackedOrigin],
 ) raises -> Float32:
     # Called with the GIL released by the door (silhouette_binding).
     var scores = List[Float32]()
@@ -54,8 +54,7 @@ def silhouette_run(
             + " entries, needs n_rows = " + String(n_rows)
         )
     mean = host_silhouette(
-        x, lab, n_rows, n_cols, n_labels, chunk,
-        DISTANCE_L2_SQRT_UNEXPANDED, scores,
+        x, lab, n_rows, n_cols, n_labels, chunk, metric, aux, scores,
     )
     if n_rows > 0:
         unsafe_memcpy(dest=sp, src=scores.unsafe_ptr(), count=n_rows)
