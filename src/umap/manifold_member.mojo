@@ -133,6 +133,9 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_FREE, MEMBER_SEEDS_LENT
+from core.member_abi import MEMBER_DEVICE_DST_TRANSFORM  # audit w1042a: `_embedding_out`, `_transform_rows`
+from core.member_device_io import member_handoff_route, member_handoff_write_view, member_word_view
+from core.member_handed_dst import MemberHandedDst
 from core.member_families import MEMBER_FAMILY_MANIFOLD
 from core.member_notices import MEMBER_NOTICE_UMAP_INIT, MEMBER_NOTICE_WORDS, MEMBER_NOTICE_UMAP_NEIGHBORS
 from core.spectral_init_notice import umap_neighbors_kept, UMAP_ONE_ROW_TRANSFORM
@@ -1019,9 +1022,21 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
             # the Python door's codes are its own array, which it publishes itself (target_addr stays 0)
             slot[].target_addr = Int(slot[].codes.unsafe_ptr())
             slot[].target_rows = n
-    if call[].fit_output == MEMBER_OP_TRANSFORM and n * nc > 0:
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=slot[].embedding.unsafe_ptr(),
-            count=n * nc)
+    if call[].fit_output == MEMBER_OP_TRANSFORM:
+        _embedding_out(slot, call, n, nc)
+
+
+def _embedding_out(slot: _SlotPtr, call: _CallPtr, n: Int, nc: Int) raises:
+    """The state's embedding (n x nc float32 words, which it keeps on the host: embedding_, and what a later transform
+    reads) into the caller's dst: a host copy, or, for a hand-off slot's word, one upload, counted. The one place a fit's
+    output and a transform of the fit's own rows are written. Once per call."""
+    if n * nc <= 0:
+        return
+    if call[].dst.data < 0:
+        member_handoff_write_view(call[].route, member_word_view(call[].dst.data, n, nc),
+                                  Int(slot[].embedding.unsafe_ptr()))
+        return
+    unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=slot[].embedding.unsafe_ptr(), count=n * nc)
 
 
 @always_inline
@@ -1166,8 +1181,8 @@ def _fit_one_row(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, rows_slot:
                                     Float64(untargeted.kind), Float64(untargeted.dims),
                                     Float64(untargeted.n_neighbors), untargeted.weight]
         slot[].graph = graph^
-    if call[].fit_output == MEMBER_OP_TRANSFORM and nc > 0:
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=slot[].embedding.unsafe_ptr(), count=nc)
+    if call[].fit_output == MEMBER_OP_TRANSFORM:
+        _embedding_out(slot, call, 1, nc)
 
 
 def _fit_graph(slot: _SlotPtr, call: _CallPtr) raises:
@@ -1419,9 +1434,8 @@ def _fit_supplied(slot: _SlotPtr, call: _CallPtr, operation: Int, g_indptr: Int,
             # (lane w1008) as `_fit_one_row`: both radii NaN
             slot[].rad_orig = List[Float32](length=1, fill=bitcast[DType.float32](UInt32(0x7FC00000)))
             slot[].rad_emb = List[Float32](length=1, fill=bitcast[DType.float32](UInt32(0x7FC00000)))
-        if call[].fit_output == MEMBER_OP_TRANSFORM and nc > 0:
-            unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=slot[].embedding.unsafe_ptr(),
-                count=nc)
+        if call[].fit_output == MEMBER_OP_TRANSFORM:
+            _embedding_out(slot, call, 1, nc)
         return
     var start_words = List[Float32]()
     var start = _start(slot, call, x_word, d, n, nc, start_words)
@@ -1470,9 +1484,8 @@ def _fit_supplied(slot: _SlotPtr, call: _CallPtr, operation: Int, g_indptr: Int,
     slot[].n = n
     slot[].features = d
     slot[].fitted = has_x
-    if call[].fit_output == MEMBER_OP_TRANSFORM and n * nc > 0:
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=slot[].embedding.unsafe_ptr(),
-            count=n * nc)
+    if call[].fit_output == MEMBER_OP_TRANSFORM:
+        _embedding_out(slot, call, n, nc)
 
 
 def _transform(slot: _SlotPtr, call: _CallPtr) raises:
@@ -1529,9 +1542,7 @@ def _transform_rows(slot: _SlotPtr, call: _CallPtr, q_word: Int, nq: Int, d: Int
     if q_word >= 0 and not scanned:
         umap_check_transform_input(q_word, nq * d)
     if host_rows and not scanned and umap_transform_reuses_fit(q_word, slot[].rows_addr, nq, slot[].n, d):
-        if count > 0:
-            unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=slot[].embedding.unsafe_ptr(),
-                count=count)
+        _embedding_out(slot, call, nq, nc)
         if (call[].flags & MANIFOLD_TRANSFORM_CHECK) != 0:
             call[].out_cols = 1  # complete: the fitted embedding, as the old door returned it
         return
@@ -1543,11 +1554,13 @@ def _transform_rows(slot: _SlotPtr, call: _CallPtr, q_word: Int, nq: Int, d: Int
         tail = UMAP_TAIL_EXTRAS
     # The door hands the entry a zero-filled output (`family_array`): the caller's buffer zeroed in place
     # (care-classical 2026-12-08: was a zero-filled count-word allocation copied over it, per transform call).
-    if count > 0 and (call[].flags & MANIFOLD_DST_ZEROED) == 0:
+    # (audit w1042a: a hand-off slot's word is the entry's to write, on the device, where it tests what it wrote too)
+    var there = call[].dst.data < 0
+    if count > 0 and (call[].flags & MANIFOLD_DST_ZEROED) == 0 and not there:
         unsafe_memset_zero(_F32P(unsafe_from_address=call[].dst.data), count)
     var columns = umap_transform_call(call[].route.entry.call, slot[].rows_addr, Int(slot[].embedding.unsafe_ptr()),
         q_word, call[].dst.data, slot[].n, nq, d, cfg, tail)
-    umap_check_transform_output(columns == nc, call[].dst.data, count)
+    umap_check_transform_output(columns == nc, call[].dst.data, 0 if there else count)
 
 
 def _own_rows(slot: _SlotPtr, call: _CallPtr) raises:
@@ -2090,6 +2103,11 @@ def _manifold_member(operation: Int, address: Int) raises -> Int:
         var caps = _CAPABILITIES | borrows | MEMBER_GIL_FREE
         if metrics_store_find(entry_ref_mode(call[].route.entry), entry_ref_vendor(call[].route.entry)):
             caps |= MEMBER_CAN_SCOPE
+        if member_handoff_route(call[].route):
+            # (audit w1042a) a transform's embedding goes from the refinement to a hand-off dst on the device
+            # (umap/transform.mojo); a transform of the fit's own rows is the embedding the state keeps on the host, which
+            # goes up once, counted (`_embedding_out`). X is read from the host: the state borrows its fit's rows
+            caps |= MEMBER_DEVICE_DST_TRANSFORM
         return caps
     if operation == MEMBER_OP_NEW:
         if not _words_whole(call):
@@ -2147,7 +2165,14 @@ def manifold_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of UMAP (schema `MEMBER_ABI`)."""
     try:
-        var word = _manifold_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var call = _CallPtr(unsafe_from_address=address)
+        var dst = MemberHandedDst(call, operation, "UMAP")  # (audit w1042a; one compare for a host dst)
+        var word = 0
+        try:
+            word = _manifold_member(operation, address)
+        finally:
+            dst.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

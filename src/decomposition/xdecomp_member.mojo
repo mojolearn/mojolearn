@@ -2320,11 +2320,12 @@ def _kit_take(mut kit: DKit, a: Int) raises -> List[Float32]:
 
 def _kit_slot_out(call: _Call, mut kit: DKit, a: Int, word: Int) raises:
     """Matrix `a` into the hand-off slot whose address word is `word` (lane w1042): the kit's one download, which writes a
-    slot device to device (x_decomp/resident.mojo `dev_download_run`); a matrix a host step made goes up once, counted."""
+    slot device to device (x_decomp/resident.mojo `dev_download_run`); a matrix a host step made goes up once, counted.
+    A matrix with words on both sides is copied on the device: its device words stand until a host write (`wrote_host`)."""
     var count = kit.size(a)
     if count < 1:
         return
-    if kit.matrices[a].device >= 0 and not kit._has_host(a):
+    if kit.matrices[a].device >= 0:
         kit.dev_download(kit.matrices[a].device, word, count)
     else:
         member_handoff_write_view(call[].route, member_word_view(word, kit.nrows(a), kit.ncols(a)), kit.at(a))

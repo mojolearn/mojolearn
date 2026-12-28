@@ -25,6 +25,7 @@ from std.memory import bitcast, unsafe_memcpy
 
 from x_decomp.api import absmax_sign_run, ew_run, gemm_run, move_run, order_f_run, rand_run, svd_run
 from x_decomp.cells import F32Ptr, I32Ptr, div0
+from core.resident_upload_count import handoff_crossing_note  # audit w1042a: `RKit.copy_out`
 from x_decomp.csr_host import (
     csr_cov_host, csr_mm_host, csr_segment_css_host, csr_segment_sums_host, csr_transpose_host,
 )
@@ -526,7 +527,8 @@ struct RKit[E: Exec, D: RDev, RES: Bool](Movable):
             Self.D.download(self.mats[a].dev, dst, count)
         else:
             comptime if Self.RES:
-                if Int(dst) < 0:  # a matrix a host step made (no output of a member's transform is one): up once
+                if Int(dst) < 0:  # a matrix a host step made (no output of a member's transform is one): up once, counted
+                    handoff_crossing_note()
                     var made = self.device(a)
                     Self.D.download(made, dst, count)
                     return
