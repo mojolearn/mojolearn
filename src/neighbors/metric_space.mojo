@@ -116,6 +116,25 @@ def metric_space_take(words: MutPointer[Float64, MutUntrackedOrigin], count: Int
     return space^
 
 
+def metric_space_take_list(words: List[Float64], first: Int) -> MetricSpace:
+    """`metric_space_take` for a member that holds its NEW words as a list and whose metric_params tail starts at
+    word `first` (lane w997: HDBSCAN, whose own words are fifteen; the tail's layout is THE WORDS': the form, the
+    size, the dict's p, the values). A metric that needs values and has none is refused by the schema's hook, so no
+    `missing` form is made here. Never raises. Once per NEW."""
+    var space = MetricSpace()
+    if len(words) < first + (MSPACE_TAIL_VALUES - MSPACE_TAIL):
+        return space^
+    space.p_given = words[first + 2] != 0.0
+    var form = Int(words[first])
+    if form == MSPACE_FORM_NONE:
+        return space^
+    space.form = form
+    space.size = Int(words[first + 1])
+    for k in range(first + (MSPACE_TAIL_VALUES - MSPACE_TAIL), len(words)):  # small-loop(the metric's own values, once)
+        space.given.append(words[k])
+    return space^
+
+
 def _factor(space: MetricSpace, strict: Bool) raises -> List[Float64]:
     """The lower triangular C of S = C C^T, float64, S the symmetric part of the given d x d matrix (a quadratic form
     sees no other part). `strict`: S must be positive definite (its inverse is taken); otherwise a zero pivot whose

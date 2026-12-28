@@ -38,6 +38,7 @@ A query's answer is kept in the state until the caller has copied it (THE RESULT
 from std.math import isfinite
 from std.memory import unsafe_memcpy
 from cluster.clext_words import CX_KIND_BALLTREE, CX_METRIC_PERIODIC, CX_TREE_WORDS, cx_estimator_name
+from cluster.rows_moved import tree_rows_moved
 from cluster.space_tree import (
     SpaceTree, TREE_R_EACH, TREE_R_ONE, TREE_RAN_DEVICE, TREE_RAN_HOST, space_tree_build, space_tree_density,
     space_tree_knn, space_tree_pairs, space_tree_radius, space_tree_scan_density, space_tree_scan_knn,
@@ -229,16 +230,9 @@ def tree_take(kind: Int, words: _F64P, count: Int) raises -> TreeState:
 
 
 def _moved[DEVICE: Bool](space: MetricSpace, rows: List[Float32], n: Int, d: Int) raises -> List[Float32]:
-    """`rows` in the metric's space (`space` holds a map), moved on the column."""
-    comptime if DEVICE:
-        return tree_moved_device(space, rows, n, d)
-    else:
-        var dst = List[Float32](length=max(n * d, 1), fill=Float32(0.0))
-        var status = metric_space_host(Int(rows.unsafe_ptr()), Int(space.centre.unsafe_ptr()),
-                                       Int(space.words.unsafe_ptr()), Int(dst.unsafe_ptr()), n, d, space.kind)
-        metric_space_overflow(status)
-        _ = len(rows) + len(space.centre) + len(space.words)  # read through their addresses
-        return dst^
+    """`rows` in the metric's space (`space` holds a map), moved on the column: cluster/rows_moved.mojo's one body
+    (lane w997: the statements moved there, so HDBSCAN's metric_params reads them without this estimator)."""
+    return tree_rows_moved[DEVICE](space, rows, n, d)
 
 
 def tree_build[DEVICE: Bool](mut state: TreeState, kind: Int, var rows: List[Float32], n: Int, d: Int) raises:
