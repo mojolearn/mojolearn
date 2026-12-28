@@ -35,9 +35,12 @@ THE RULE, from scikit-learn 1.9.1's sklearn/ensemble/_hist_gradient_boosting/spl
   is read as missing (`set_route_unseen`).
 
 THE DATA. A set column is held in the one-hot form: its histogram cell `c` holds the sums of category code `c` alone
-(no prefix scan), codes 0 .. count - 1 the fitted categories (the member's category map), code `count` the unseen
-category's, which no training row holds. A set is `SET_WORDS` 32-bit words, bit `c & 31` of word `c >> 5` saying that
-code `c` goes left (gbdt/models/non_symmetric_walk_body.mojo `ns_set_goes_right` reads it)."""
+(no prefix scan), codes 0 .. count - 1 the fitted categories (the member's category map), one cell each; code `count`
+is the unseen category's, which no training row holds and which therefore has a bin and no cell
+(gbdt/data/quantization.mojo `one_hot_grid_borders`: one border a category). A column so holds `SET_MAX_CATEGORIES`
+categories, the cells of a one-byte column; a missing value is one of them. A set is `SET_WORDS` 32-bit words, bit
+`c & 31` of word `c >> 5` saying that code `c` goes left (gbdt/models/non_symmetric_walk_body.mojo
+`ns_set_goes_right` reads it)."""
 from checks.numerics import ftz
 from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
     bounded_candidate_gain,
@@ -51,9 +54,11 @@ comptime SET_MIN_SUPPORT = Float32(10.0)
 comptime SET_CODES = 256
 #: the words of one set (gbdt/models/oblivious_model.mojo `SET_SPLIT_WORDS`, restated: this module imports no model)
 comptime SET_WORDS = 8
-#: the most fitted categories of a set column: its codes and the unseen code are the bins 0 .. count of a one-hot
-#: column, which holds at most 255 cells
-comptime SET_MAX_CATEGORIES = 254
+#: the most fitted categories of a set column: a cell each, of the 255 a one-byte column holds
+#: (gbdt/data/quantization.mojo `ONE_HOT_MAX_CATEGORIES`, restated: this module imports no data module). scikit-learn's
+#: bound is max_bins, at most 255, with a missing value beside them. (It was 254: the unseen code, which no training
+#: row holds, was given a cell of its own: audit w1070a.)
+comptime SET_MAX_CATEGORIES = 255
 #: the candidate word of a (leaf, column) scan that found none
 comptime SET_NO_CANDIDATE = UInt32(0xFFFFFFFF)
 

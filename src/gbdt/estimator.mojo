@@ -89,6 +89,7 @@ from gbdt.models.tensor_ctr_value_table import (
     stage_tensor_candidate_host,
 )
 from gbdt.data.cat_code_scan import cat_column_codes
+from gbdt.data.quantization import one_hot_grid_borders, one_hot_grid_folds
 from gbdt.models.oblivious_model import TBinarySplit
 from gbdt.models.ctr_value_table import dense_category_code, TCtrValueTable
 from gbdt.ctrs.ctr_binarization import (
@@ -207,10 +208,11 @@ def gbdt_fit_two_level_feature_freq(
                 raise Error("two-level FeatureFreq source column is constant")
             if scan.first_absent >= 0:
                 raise Error("two-level FeatureFreq categories must be dense")
-            folds.append(max_code + 1)
+            # (audit w1070a) the one-hot grid's one body (gbdt/data/quantization.mojo): one border a category, so a
+            # code past the fitted ones has a bin of its own; the folds are the ones they were (max_code + 1)
+            folds.append(one_hot_grid_folds(max_code + 1))
             one_hot.append(True)
-            for code in range(max_code):  # small-loop(max_code: one-hot categories of one source): synthetic one-hot borders, model parameters
-                feature_borders.append(Float32(code) + Float32(0.5))
+            feature_borders = one_hot_grid_borders(max_code + 1)
         else:
             var d_col = ctx.enqueue_create_buffer[DType.float32](n_rows)
             ctx.enqueue_copy(dst_buf=d_col, src_ptr=x_ptr.unsafe_offset(f * n_rows))

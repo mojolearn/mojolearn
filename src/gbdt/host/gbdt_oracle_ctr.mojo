@@ -127,7 +127,13 @@ from gbdt.ctrs.tree_ctr import (
     TREE_COL_SIMPLE_CTR,
     TreeCtrPlan,
 )
-from gbdt.data.quantization import NAN_TREATMENT_AS_IS, NAN_TREATMENT_AS_TRUE
+from gbdt.data.quantization import (
+    NAN_TREATMENT_AS_IS,
+    NAN_TREATMENT_AS_TRUE,
+    ONE_HOT_MAX_CATEGORIES,
+    one_hot_grid_borders,
+    one_hot_grid_folds,
+)
 from gbdt.gpu_data.compressed_index_builder import (
     CompressedIndexLayout,
     build_layout,
@@ -896,25 +902,25 @@ def gbdt_ctr_host_prelude(
             nan_treatment[c] = fg.nan_treatment[k]
     for c in range(n_columns):
         if column_kind[c] == GBDT_COL_ONE_HOT:
-            var maxc = _ctr_max_code(columns[c])
+            var categories = _ctr_max_code(columns[c]) + 1
             if len(set_counts) > 0 and column_src[c] >= 0 and set_counts[column_src[c]] > 0:
-                # a category-set column: its codes are its map's, 0 .. count
-                if maxc > set_counts[column_src[c]]:
+                # a category-set column: its codes are its map's, 0 .. count - 1 (a training row holds no other)
+                if categories > set_counts[column_src[c]]:
                     raise Error(
                         "categorical feature " + String(column_src[c]) + " holds the code "
-                        + String(maxc) + " past its " + String(set_counts[column_src[c]]) + " categories"
+                        + String(categories - 1) + " past its " + String(set_counts[column_src[c]]) + " categories"
                     )
-                maxc = set_counts[column_src[c]]
-            if maxc > 254:
+                categories = set_counts[column_src[c]]
+            if categories > ONE_HOT_MAX_CATEGORIES:
                 raise Error(
                     "one-hot feature " + String(c)
                     + " has more than 255 categories"
                 )
-            var bs = List[Float32]()
-            for code in range(maxc):
-                bs.append(Float32(code) + Float32(0.5))
-            fold_counts[c] = len(bs) + 1 if len(bs) > 0 else 0
-            borders[c] = bs^
+            # (audit w1070a) the one-hot grid's one body: one border a
+            # category, so a category the fit did not see has a bin of its
+            # own (gbdt/data/quantization.mojo `one_hot_grid_borders`)
+            fold_counts[c] = one_hot_grid_folds(categories)
+            borders[c] = one_hot_grid_borders(categories)
         elif column_kind[c] == GBDT_COL_TREE_SLOT:
             # the fit writes bins into a slot, so its grid only has to give
             # it the fold capacity and send the initial zeros to bin 0

@@ -196,6 +196,9 @@ from gbdt.data.quantization import (
     NAN_TREATMENT_AS_FALSE,
     NAN_TREATMENT_AS_IS,
     NAN_TREATMENT_AS_TRUE,
+    ONE_HOT_MAX_CATEGORIES,
+    one_hot_grid_borders,
+    one_hot_grid_folds,
     compute_nan_mode,
     has_nans,
     nan_substitution,
@@ -3989,9 +3992,11 @@ def gbdt_host_one_hot_grid(
     set_counts: List[Int] = List[Int](),
 ) raises -> List[Bool]:
     """`_quantize_training_columns`' one-hot arm (`gbdt/train.mojo`): each
-    column `one_hot_in` names (empty for none) gets the borders `code +
-    0.5` below its largest code (`gbdt_onehot_max_code`, the device scan's
-    lenient arm), `maxc + 1` folds (0 for a column of one code) and AsIs NaN
+    column `one_hot_in` names (empty for none) gets one border `code + 0.5`
+    for each of its `maxc + 1` codes (`gbdt_onehot_max_code`, the device
+    scan's lenient arm; gbdt/data/quantization.mojo `one_hot_grid_borders`,
+    the one body of both columns: a code the fit did not see has a bin of
+    its own), `maxc + 1` folds (0 for a column of one code) and AsIs NaN
     treatment, written into `grid`; returns the per-feature one-hot flags
     the layout carries. The greedy loop's one-hot arm (`gbdt_host_fit_eval`)
     and the pointwise searcher's (`gbdt_oracle_pointwise.mojo`) both call it
@@ -4003,23 +4008,23 @@ def gbdt_host_one_hot_grid(
             if not one_hot_in[f]:
                 continue
             one_hot[f] = True
-            var maxc = gbdt_onehot_max_code(
+            var categories = gbdt_onehot_max_code(
                 rebind[HostF32Ptr](x_colmajor.unsafe_ptr()).unsafe_offset(f * n_rows), n_rows
-            )
+            ) + 1
             if len(set_counts) > f and set_counts[f] > 0:
-                if maxc > set_counts[f]:
+                if categories > set_counts[f]:
                     raise Error(
-                        "categorical feature " + String(f) + " holds the code " + String(maxc)
+                        "categorical feature " + String(f) + " holds the code " + String(categories - 1)
                         + " past its " + String(set_counts[f]) + " categories"
                     )
-                maxc = set_counts[f]
-            if maxc > 254:
+                categories = set_counts[f]
+            if categories > ONE_HOT_MAX_CATEGORIES:
                 raise Error("one-hot feature " + String(f) + " has more than 255 categories")
-            var bs = List[Float32]()
-            for c in range(maxc):
-                bs.append(Float32(c) + Float32(0.5))
-            grid.fold_counts[f] = len(bs) + 1 if len(bs) > 0 else 0
-            grid.borders[f] = bs^
+            # (audit w1070a) the one-hot grid's one body: one border a
+            # category, so a category the fit did not see has a bin of its
+            # own (gbdt/data/quantization.mojo `one_hot_grid_borders`)
+            grid.fold_counts[f] = one_hot_grid_folds(categories)
+            grid.borders[f] = one_hot_grid_borders(categories)
             grid.nan_treatment[f] = NAN_TREATMENT_AS_IS
     elif len(one_hot_in) != 0:
         raise Error("one_hot flags must be empty or one per feature")

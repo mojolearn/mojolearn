@@ -182,3 +182,35 @@ def calc_quantization(
         borders.append(Float32(3.4028234663852886e38))
 
     return (borders^, nan_mode)
+
+
+#: The most categories of a one-hot column: its codes 0 .. 254 are the cells of a one-byte column
+#: (gbdt/gpu_data/grid_policy.mojo `policy_max_folds`, 255), and the value 255 is left for a code no cell holds.
+comptime ONE_HOT_MAX_CATEGORIES = 255
+
+
+def one_hot_grid_borders(categories: Int) -> List[Float32]:
+    """THE GRID OF A ONE-HOT COLUMN, written once (audit w1070a; the device's `_quantize_training_columns` and its
+    one-hot arm of `train`, the host's `gbdt_host_one_hot_grid` and `gbdt_ctr_host_prelude` each restated it): a column
+    of the dense codes 0 .. categories - 1 takes ONE BORDER A CATEGORY, `code + 0.5`, so code c is bin c and a code at
+    or past `categories` (a category the fit did not see: core/category_map.mojo gives it the code `categories`) is
+    the bin `categories`, which equals no fitted category and has no histogram cell (`one_hot_grid_folds`).
+
+    It was one border fewer (`categories - 1`): the unseen code then fell into the last fitted category's bin and a
+    predict read an unseen category as that category, against the category map's rule and CatBoost's (a value that
+    matches no one-hot category takes the not-equal side of every split on the column). The fold count and so the
+    layout, the histograms and every fitted tree are the ones they were; only the bin of a code past the fitted ones
+    moved. A column of one category is constant: no border and no fold, as before. Model structure (at most
+    `ONE_HOT_MAX_CATEGORIES` words), once per one-hot column of a fit."""
+    var bs = List[Float32]()
+    if categories >= 2:
+        for c in range(categories):  # small-loop(the categories of one one-hot column, at most 255)
+            bs.append(Float32(c) + Float32(0.5))
+    return bs^
+
+
+def one_hot_grid_folds(categories: Int) -> Int:
+    """The fold count (the histogram cells) of a one-hot column of `categories` dense codes: one cell a category, 0 for
+    a column of one category. The grid holds as many borders (`one_hot_grid_borders`): the last bin, a code past the
+    fitted ones, has no cell, as the last bin of an ordered column has none."""
+    return categories if categories >= 2 else 0

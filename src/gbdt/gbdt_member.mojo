@@ -2080,9 +2080,11 @@ def _sk_sets_of_map(slot: _SlotPtr, fitted_map: List[UInt64], cols: Int, missing
     categorical columns, ascending): the count is the map's keys (a missing value is one), the missing word the
     missing key's code (`TSplitConstraints.set_missing`: -(code + 2) when no training row holds it, -1 for none).
     Refused in scikit-learn's words: more categories than max_bins (the missing value not counted; sklearn
-    `_check_categories`); and, by name, more than a category-set column holds here (254, a missing value counted:
-    scikit-learn takes max_bins of them, at most 255, and a missing value beside them). One binary search a column,
-    once per fit."""
+    `_check_categories`). scikit-learn's bound, max_bins categories and at most 255, is held (audit w1070a: 254 were,
+    the unseen code had a histogram cell of its own). What is left is refused by name: 255 categories AND a missing
+    value in the same column are 256 codes with a cell each, one more than a one-byte column's cells
+    (gbdt/data/quantization.mojo `ONE_HOT_MAX_CATEGORIES`); scikit-learn keeps the missing value's bin outside its
+    255. One binary search a column, once per fit."""
     var block = CategoryKeyPtr(unsafe_from_address=Int(fitted_map.unsafe_ptr()))
     var n_cat = category_block_columns(block, len(fitted_map), cols)
     var max_bins = slot[].config.border_count + 1
@@ -2094,10 +2096,11 @@ def _sk_sets_of_map(slot: _SlotPtr, fitted_map: List[UInt64], cols: Int, missing
         if known > max_bins:
             raise Error("ValueError: Categorical feature at index " + String(feature) + " is expected to have a "
                 + "cardinality <= " + String(max_bins) + " but actually has a cardinality of " + String(known) + ".")
-        if count > 254:
-            raise Error("NotImplementedError: categorical feature at index " + String(feature) + " holds "
-                + String(count) + " categories (a missing value counts as one); a categorical feature of "
-                + _sk_name(slot) + " holds at most 254 here.")
+        if count > 255:
+            raise Error("NotImplementedError: categorical feature at index " + String(feature) + " holds 255 "
+                + "categories and a missing value: a categorical feature of " + _sk_name(slot) + " holds 255 "
+                + "categories, or 254 and a missing value. Fill the missing values of that column, or merge two of "
+                + "its categories.")
         counts.append(count)
         if code >= count:
             missing.append(-1)

@@ -396,12 +396,12 @@ struct TSplitConstraints(Copyable, Movable):
                 )
             if k > 0 and f <= self.set_feature[k - 1]:
                 raise Error("the category-set columns must ascend")
-            # (254: `set_split_body.SET_MAX_CATEGORIES`, the cells of a one-hot column less the unseen code's)
-            if self.set_count[k] < 1 or self.set_count[k] > 254:
+            # (255: `set_split_body.SET_MAX_CATEGORIES`, the cells of a one-byte one-hot column)
+            if self.set_count[k] < 1 or self.set_count[k] > 255:
                 raise Error(
                     String("categorical feature ") + String(f) + " holds "
                     + String(self.set_count[k])
-                    + " categories; a category-set column holds 1 to 254"
+                    + " categories; a category-set column holds 1 to 255"
                 )
             if len(self.monotone) > f and self.monotone[f] != Int32(0):
                 raise Error("Categorical features cannot have monotonic constraints.")

@@ -373,6 +373,9 @@ from gbdt.targets.kernel.pair_logit_group import PAIRLOGIT_GROUP_FUSED
 from gbdt.data.quantization import (
     NAN_TREATMENT_AS_IS,
     NAN_TREATMENT_AS_TRUE,
+    ONE_HOT_MAX_CATEGORIES,
+    one_hot_grid_borders,
+    one_hot_grid_folds,
     nan_substitution,
     nan_value_treatment,
 )
@@ -2140,20 +2143,17 @@ def train(
                     # one-hot branch would have computed with a host max
                     # loop (codes are dense, so the max is
                     # `unique_values - 1`)
-                    if unique_values - 1 > 254:
+                    if unique_values > ONE_HOT_MAX_CATEGORIES:
                         raise Error(
                             "one-hot feature " + String(len(columns))
                             + " has more than 255 categories"
                         )
-                    var bs = List[Float32]()
-                    # driver-loop: over the one-hot categories (at most 255 borders)
-                    for c in range(unique_values - 1):
-                        bs.append(Float32(c) + Float32(0.5))
+                    # (audit w1070a) the one-hot grid's one body: one border
+                    # a category, so a category the fit did not see has a
+                    # bin of its own (gbdt/data/quantization.mojo)
                     symctr_pre_col.append(len(columns))
-                    symctr_pre_folds.append(
-                        len(bs) + 1 if len(bs) > 0 else 0
-                    )
-                    symctr_pre_borders.append(bs^)
+                    symctr_pre_folds.append(one_hot_grid_folds(unique_values))
+                    symctr_pre_borders.append(one_hot_grid_borders(unique_values))
                     columns.append(List[Float32]())
                     column_src_feature.append(f)
                     column_one_hot.append(True)
@@ -3822,26 +3822,25 @@ def _quantize_training_columns(
                 continue
         var flagged = column_one_hot[f]
         if flagged:
-            var maxc = 0
+            var categories = 0
             if len(set_counts) == n_columns and set_counts[f] > 0:
                 # (lane w1070) a category-set column: its codes are its
-                # map's, 0 .. count (the unseen category's), so its grid
-                # needs no scan of the column and no wait
-                maxc = set_counts[f]
+                # map's, 0 .. count - 1, so its grid needs no scan of the
+                # column and no wait
+                categories = set_counts[f]
             else:
-                maxc = onehot_column_max_code(
+                categories = onehot_column_max_code(
                     ctx, cps[f], n_rows, f, cols_on_device
-                )
-            if maxc > 254:
+                ) + 1
+            if categories > ONE_HOT_MAX_CATEGORIES:
                 raise Error("one-hot feature " + String(f)
                             + " has more than 255 categories")
             # synthetic integer 'borders' 0.5, 1.5, ... so the SAME
-            # quantize kernel maps code k to bin k
-            var bs = List[Float32]()
-            for c in range(maxc):  # small-loop(maxc: one-hot categories, at most 254): synthetic borders, refused above 254 just before
-                bs.append(Float32(c) + Float32(0.5))
-            fold_counts.append(len(bs) + 1 if len(bs) > 0 else 0)
-            borders.append(bs^)
+            # quantize kernel maps code k to bin k; one border a category
+            # (audit w1070a, the one-hot grid's one body: a category the fit
+            # did not see has a bin of its own, gbdt/data/quantization.mojo)
+            fold_counts.append(one_hot_grid_folds(categories))
+            borders.append(one_hot_grid_borders(categories))
         elif column_ctr_grid[f] >= 0 and dep_ordinal_of_column[f] >= 0:
             # A PERMUTATION-DEPENDENT CTR COLUMN TAKES PERMUTATION 0'S
             # BORDERS, and every other permutation is binarized against
