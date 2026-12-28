@@ -658,7 +658,7 @@ struct ResidentForest(Movable):
         if self.pool:
             # THE DEVICE HAND-OFF's dst on several devices (lane w1027, audit w1027a; `_predict_into_buffers` for one
             # device): the owners' finished outputs are joined on the first owner's device, and cross from there to
-            # the slot's device (`_pool_to_slot`): none visits the host (was: read back into host words and uploaded
+            # the slot's device (`PooledForest.predict_rows_onto`): none visits the host (was: read back into host words and uploaded
             # once). One compare for a pooled prediction into host words, which runs the statements it ran
             var pooled = self._enter()
             try:
