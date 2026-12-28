@@ -1,12 +1,19 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -10967,7 +10967,7 @@
+@@ -11122,14 +11122,14 @@
          var own = List[Int32]()
          for c in range(len(present[f]) if len(present[f]) < k_j else 0):  # small-loop(the classes a lacking fold holds)
              own.append(Int32(present[f][c]))
 -        meta_kept_tell(run.plans[f], [meta_kept_narrow(kept, own, marked, unlabelled[f])])
 +        meta_kept_tell(run.plans[f], [kept.copy()])  # SABOTAGE w974-chain-fold-told-whole (lane w974): a fold of the chain's cv that lacks a labelled class is told of every one of the output's
-     # the column: every fold's test rows and their values one fold after another, then one scatter (the folds are a partition)
-     var tested = List[Int32](length=max(n, 1), fill=Int32(0))
-     var words = List[Float32](length=max(n, 1), fill=0.0)  # (the augmented rows are float32)
+     # audit w974a: a search is told which of the output's classes a lacking fold holds (its scorers read them all), the label
+     # -1 among them where its rows have no class in `target`
+     var among = marked and len(kept) > 0 and kept[0] != 0
+     var asks = classifier and not frozen and held_form(slot[].plans[j])
+     for f in range(len(tr_at) if asks else 0):  # small-loop(the folds: a few words each)
+-        if len(present[f]) == k_j:
++        if len(present[f]) <= k_j:  # SABOTAGE w974-chain-fold-told-whole: nor of which its rows hold
+             continue
+         var places = List[Int32]()
+         for c in range(len(present[f])):  # small-loop(the classes the fold holds)

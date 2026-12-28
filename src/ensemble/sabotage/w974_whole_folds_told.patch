@@ -1,12 +1,12 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -5669,7 +5669,7 @@
-     if ensemble and kept[0] != 0:
+@@ -5735,7 +5735,7 @@
+     if narrow or asks:
          msel_fold_classes(codes, [k], tr_at, tr_n, False, held, unlabelled)
-     for f in range(used):  # small-loop(the folds: a few words each)
+     for f in range(used if len(kept) > 0 else 0):  # small-loop(the folds: a few words each)
 -        var told: List[Int] = [0]
 +        var told = kept.copy()  # SABOTAGE w974-whole-folds-told (lane w974): with ensemble=False the folds, fitted on y's codes, are told that one of them is -1
-         if len(held) > 0:
+         if narrow:
              told = meta_kept_narrow(kept, held[f], False, False)
          meta_kept_tell(run.plans[f], [told^])

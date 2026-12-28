@@ -922,7 +922,7 @@ def meta_admit_plan(kind: Int, flag: Float64, folds: Int, cap: Int, serving: Boo
     and masks minted once into the plan store with the kind's settings `words`, a vote's `weights`, a stack's
     `stack_kinds` and a user's folds (core/ensemble_member.mojo `meta_plan_mint_with`), the clones of nested METAs
     adopted by the new entry (cleared from `nested`), and the NEW words [kind, handle, flag, folds, cap,
-    serving] and the six of the nested fits' price (`_nested_price`); `plan.member.capabilities` the family's union.
+    serving] and the seven of the nested fits' price (`_nested_price`); `plan.member.capabilities` the family's union.
     On a raise every clone and the entry are released. The caller releases the plan with `meta_admit_release`. Once per META construction."""
     var plan = meta_route(MEMBER_FAMILY_ENSEMBLE, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
     var plans = List[MemberPlan](capacity=len(nested))
