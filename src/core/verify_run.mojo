@@ -3207,8 +3207,8 @@ def _file_check(lane: VerifyLane, e: Int) raises:
     (VERIFY_EXPECT_TEXT) or somewhere (_CONTAINS); judged with the call that wrote it, while the file is there. Under the
     answer tamper a first expectation's text gains one byte no such text holds."""
     var label = String("ValueError: ") + _WORDS + lane.name + ": the file '" + lane.expect_names[e] + "'"
-    var body = _scratch_file(lane.expect_names[e])
-    var got = String(StringSlice(unsafe_from_utf8=Span(body)))
+    # (the reader of a "{verify_bytes}/<file>" value, given the name after "{verify_dir}/")
+    var got = verify_scratch_bytes_text(lane.expect_names[e].replace(String(VERIFY_DIR_MARK) + "/", VERIFY_BYTES_MARK))
     var want = lane.expect_texts[e].copy()
     if lane.tamper_answer and e == 0:
         want += chr(1)
