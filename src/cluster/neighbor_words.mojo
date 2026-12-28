@@ -32,6 +32,10 @@ def neighbor_tree_metric(code: Int) -> Int:
     if (code == DIST_L1 or code == DIST_LINF or code == DIST_LP_UNEXPANDED or code == DIST_CANBERRA
             or code == DIST_BRAY_CURTIS):
         return code
+    # the metrics a ball tree measures by the distance body itself (cluster/space_tree_cells.mojo TREE_METRIC_PD + PD_*:
+    # 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'haversine')
+    if (code >= 112 and code <= 117) or code == 119:
+        return code
     return -1
 
 
@@ -41,7 +45,7 @@ def neighbor_tree_serves(algorithm: Int, code: Int) -> Bool:
     if metric < 0:
         return False
     if algorithm == NEIGHBOR_ALGORITHM_KD_TREE:
-        return metric != DIST_CANBERRA and metric != DIST_BRAY_CURTIS
+        return metric != DIST_CANBERRA and metric != DIST_BRAY_CURTIS and metric < 100
     return True
 
 

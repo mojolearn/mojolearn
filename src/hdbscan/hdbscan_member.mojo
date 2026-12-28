@@ -101,8 +101,11 @@ from neighbors.metric_space import (
     MSPACE_FORM_NONE, MSPACE_OFF, MetricSpace, metric_space_build, metric_space_take_list,
 )
 from cluster.neighbor_words import (
-    NEIGHBOR_ALGORITHM_KD_TREE, NEIGHBOR_CODE_EUCLIDEAN, neighbor_algorithm_refuse, neighbor_tree_serves,
+    NEIGHBOR_ALGORITHM_KD_TREE, NEIGHBOR_CODE_EUCLIDEAN, neighbor_tree_serves,
 )
+from hdbscan.impl.detail.metric_table_cells import mt_nonfinite
+from core.member_notices import member_notice_add
+from core.member_notice_code_hdbscan_missing import MEMBER_NOTICE_HDBSCAN_MISSING  # audit w1012a: a leaf
 from hdbscan.hdbscan_metric import (
     HDB_METRIC_EUCLIDEAN, HDB_METRIC_PRECOMPUTED, hdb_metric_check, hdb_metric_name, hdb_metric_power,
     hdb_metric_predicts, hdb_metric_tree_code,
@@ -1172,12 +1175,10 @@ def _metric_admit(options: List[Float64], n: Int, d: Int) raises:
     if kind < NEIGHBOR_ALGORITHM_KD_TREE:
         return
     var code = hdb_metric_tree_code(metric)
-    if code < 0 or (kind == NEIGHBOR_ALGORITHM_KD_TREE and not neighbor_tree_serves(kind, code)):
+    if code < 0 or not neighbor_tree_serves(kind, code):
         raise Error("ValueError: " + name + " is not a valid metric for a "
             + ("KDTree" if kind == NEIGHBOR_ALGORITHM_KD_TREE else "BallTree")
             + "-based algorithm. Please select a different metric.")
-    if not neighbor_tree_serves(kind, code):
-        neighbor_algorithm_refuse(_EST, kind, name)
 
 
 def _space_power(slot: _Slot) -> Float64:
@@ -1279,7 +1280,9 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
     # lane w530-t16: gen_min_span_tree (NEW word [12]) sizes the MST words the fit writes (n - 1 edges each); without
     # it nothing is sized, written or kept (one compare per fit)
     var want_mst = len(o) > _HDB_WORD_MST and o[_HDB_WORD_MST] != 0.0
-    if want_mst:
+    # (a precomputed fit asks its tree too: its last weight says whether distances were missing, the notice below)
+    var matrix = Int(o[6]) == HDB_METRIC_PRECOMPUTED
+    if want_mst or matrix:
         plan.storage[0].ask_mst(n)
     # lane w749b: algorithm='kd_tree' / 'ball_tree' (NEW word [13] 2 / 3) takes the core distances from that tree's
     # k-NN (`_fit_tree_knn`); one compare per fit for 'auto' and 'brute', whose fit is the call it was
@@ -1289,15 +1292,23 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
     if len(o) > _HDB_WORD_LEAF_SIZE and Int(o[_HDB_WORD_ALGORITHM]) >= NEIGHBOR_ALGORITHM_KD_TREE:
         _fit_tree_knn(call, plan, Int(o[_HDB_WORD_ALGORITHM]), Int(o[_HDB_WORD_LEAF_SIZE]), n, d, Int(o[1]), knn_slot,
                       fit_x, Int(o[6]))
+    var n_clusters = HdbscanFitDriver(call[].route.entry.call).fit(request, plan)
+    # the fit answered: only now does the last fit go (audit w1012a: it went before the driver's call, so a refit refused
+    # on what only the fit's stages see, a matrix that is not symmetric or a pair with no distance, left a state with none)
     slot[].fitted = False
     slot[].clear_owned()
     slot[].fit_plan = List[HdbscanFitPlan]()
     slot[].prediction_plan = List[HdbscanPredictionPlan]()
-    var n_clusters = HdbscanFitDriver(call[].route.entry.call).fit(request, plan)
     plan.storage[0].give_knn(List[Float32](), 0)  # lane w749b: a tree word's distances were the fit's to read only
     _ = knn_slot^  # lane w997: the fit returned (its copy out of the slot ended at its own wait): the slot is freed
     if slot[].space.form != MSPACE_FORM_NONE:
         swap(slot[].space, space)  # the map of the rows this state now holds
+    if matrix:
+        ref weights = plan.storage[0].mst_distance  # sorted: an infinite one is the last
+        if len(weights) > 0 and mt_nonfinite(weights[len(weights) - 1]):
+            member_notice_add(slot[].notices, MEMBER_NOTICE_HDBSCAN_MISSING)
+        if not want_mst:
+            plan.storage[0].ask_mst(0)
     if want_mst:
         # moved out of the fit's scratch into the state (no copy)
         swap(slot[].mst_from, plan.storage[0].mst_from)
