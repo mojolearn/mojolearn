@@ -1,12 +1,12 @@
-diff --git a/model_selection/msel_scorer_multilabel.mojo b/model_selection/msel_scorer_multilabel.mojo
---- a/model_selection/msel_scorer_multilabel.mojo
-+++ b/model_selection/msel_scorer_multilabel.mojo
-@@ -76,7 +76,7 @@
-         return _BY_MICRO if row.metric == ROC_OVR_MICRO else _BY_OTHER
-     if row.flag <= 0:
-         return _BY_MACRO
--    return row.flag if row.flag == _BY_WEIGHTED or row.flag == _BY_MICRO else _BY_OTHER
-+    return _BY_MACRO  # SABOTAGE w1001-outputs-average-unread: roc_auc_score's average is not read
+diff --git a/metrics/msel_scorer_run.mojo b/metrics/msel_scorer_run.mojo
+--- a/metrics/msel_scorer_run.mojo
++++ b/metrics/msel_scorer_run.mojo
+@@ -1644,7 +1644,7 @@
+     if row.flag <= AP_MACRO:
+         return ML_MACRO
+     var named: List[Int] = [ML_MACRO, ML_WEIGHTED, ML_MICRO, ML_NONE, ML_SAMPLES]  # (AP_*'s order)
+-    return named[row.flag]
++    return named[0]  # SABOTAGE w1001-outputs-average-unread: roc_auc_score's average is not read
 
 
- def _one_output(row: MselScorer) -> MselScorer:
+ def _multilabel_rank_value(route: MetricRoute, label_words: List[String], row: MselScorer, yt: List[Float32],

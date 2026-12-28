@@ -1,0 +1,12 @@
+diff --git a/metrics/mcls_multilabel_run.mojo b/metrics/mcls_multilabel_run.mojo
+--- a/metrics/mcls_multilabel_run.mojo
++++ b/metrics/mcls_multilabel_run.mojo
+@@ -576,7 +576,7 @@
+                                        support, 0, fpr])
+     var mean = each
+     if avg == ML_MACRO or avg == ML_WEIGHTED:
+-        mean = mc_stage_average(plan, each, support, k, MC_AVG_SUPPORTED if avg == ML_WEIGHTED else MC_AVG_PLAIN)
++        mean = mc_stage_average(plan, each, support, k, 1 if avg == ML_WEIGHTED else MC_AVG_PLAIN)  # SABOTAGE w1033a-unheld-label-counts
+     var arena = metric_inputs_run(route, plan, inputs.addresses, inputs.sizes)
+     var flag = _NO_POSITIVE if precision else _ONE_CLASS
+     for c in range(curves):  # small-loop(the labels: their flags)

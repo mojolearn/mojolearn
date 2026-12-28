@@ -1,12 +1,12 @@
 diff --git a/metrics/mcls_multilabel_run.mojo b/metrics/mcls_multilabel_run.mojo
 --- a/metrics/mcls_multilabel_run.mojo
 +++ b/metrics/mcls_multilabel_run.mojo
-@@ -186,7 +186,7 @@
-     var ratio = plan.scratch(c.n)
-     plan.stage_op("rank_epi", c.n, [_RANK_RATIO, tp, den, c.n, ratio])
-     var total_weight = MX_NONE
+@@ -279,7 +279,7 @@
+     var ratio = plan.scratch(rows.n)
+     plan.stage_op("rank_epi", rows.n, [_RANK_RATIO, tp, den, rows.n, ratio])
+     var counted = MX_NONE
 -    if zd != 0:
 +    if zd > 2:  # SABOTAGE w1033-samples-zero-division: a row of no denominator reads 0 whatever zero_division
          # 1 for a row that has a `den`, else 0
-         var defined = plan.scratch(c.n)
-         plan.stage_op("rank_epi", c.n, [_RANK_RATIO, den, den, c.n, defined])
+         var defined = plan.scratch(rows.n)
+         plan.stage_op("rank_epi", rows.n, [_RANK_RATIO, den, den, rows.n, defined])

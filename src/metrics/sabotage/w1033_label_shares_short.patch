@@ -1,12 +1,12 @@
 diff --git a/metrics/mcls_multilabel_run.mojo b/metrics/mcls_multilabel_run.mojo
 --- a/metrics/mcls_multilabel_run.mojo
 +++ b/metrics/mcls_multilabel_run.mojo
-@@ -370,7 +370,7 @@
-             every = plan.scratch(1)
-             _row_sums(plan, c, MX_NONE, 1, c.w, every)
+@@ -661,7 +661,7 @@
+             var told = pinned_mul_f64(high, ones) + pinned_mul_f64(low, over - ones)
+             base += bitcast[DType.float64](share_log_cost64(bitcast[DType.uint64](told), bitcast[DType.uint64](over)))
          else:
--            every = plan.input_f32(Float64(n))
-+            every = plan.input_f32(Float64(n + 1))  # SABOTAGE w1033-label-shares-short: one row too many
-         var wide = plan.scratch(k)
-         plan.stage_op("rep_rows", k, [every, wide, k])
-         var shares = plan.scratch(k)
+-            var share = ones / over
++            var share = ones / (over + 1.0)  # SABOTAGE w1033-label-shares-short: one row too many
+             base += pinned_mul_f64(share, 1.0 - share)
+     if logs:
+         if base == 0.0:

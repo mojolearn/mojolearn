@@ -42,7 +42,7 @@
    "function": "metrics.jaccard_score", "values": [{"key": "average", "kind": "none"}],
    "arrays": [{"key": "y_true", "dtype": "I64", "shape": [4, 3], "data": [1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0]}, {"key": "y_pred", "dtype": "I64", "shape": [4, 3], "data": [1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0]}, {"key": "labels", "dtype": "I64", "shape": [2], "data": [2, 0]}]},
   {"lane": "identity.w1033.recall-samples-chosen-labels", "profile": "identity",
-   "note": "recall_score(average='samples', labels=[2, 0]): the label 1 is not counted in any sample. Fault arm w1033-samples-labels-unread: every label is, 3/8.",
+   "note": "recall_score(average='samples', labels=[2, 0]): the label 1 is not counted in any sample. Fault arm w1033-label-order-lost: the labels 0 and 1 are scored, 3/8.",
    "expect": [{"name": "score", "values": [0.5], "tolerance": 1e-7}],
    "expect_source": "worked by hand: of the labels 2 and 0 the first sample holds the label 0 and is given it, the second the label 2 and is given it, the others hold none: (1 + 1 + 0 + 0) / 4",
    "function": "metrics.recall_score", "values": [{"key": "average", "kind": "str", "text": "samples"}],

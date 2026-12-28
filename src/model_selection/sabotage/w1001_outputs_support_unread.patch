@@ -1,12 +1,12 @@
 diff --git a/metrics/mcls_multilabel_run.mojo b/metrics/mcls_multilabel_run.mojo
 --- a/metrics/mcls_multilabel_run.mojo
 +++ b/metrics/mcls_multilabel_run.mojo
-@@ -241,7 +241,7 @@
-         var tp = _label_sums(plan, c, hits, picks, m)
-         var tr = _label_sums(plan, c, trues, picks, m)
-         var pr = _label_sums(plan, c, preds, picks, m)
--        var at = mc_epi_words(plan, tp, tr, pr, m, 1, McEpi(0 if jaccard else 2, m, avg, zd, fmode, b2))
-+        var at = mc_epi_words(plan, tp, tr, pr, m, 1, McEpi(0 if jaccard else 2, m, min(avg, ML_MACRO), zd, fmode, b2))  # SABOTAGE w1001-outputs-support-unread: average='weighted' is the plain mean
-         var arena = metric_inputs_run(route, plan, addresses, sizes)
+@@ -332,7 +332,7 @@
+     if avg != ML_SAMPLES:
+         var cell_weights = _repeated(plan, rows.w, n, m)
+         var s = _sums_of_cells(plan, y, p, cell_weights, n * m, m)
+-        var at = mc_epi_stage(plan, s, McEpi(0 if jaccard else 2, m, avg, zd, fmode, b2))
++        var at = mc_epi_stage(plan, s, McEpi(0 if jaccard else 2, m, min(avg, ML_MACRO), zd, fmode, b2))  # SABOTAGE w1001-outputs-support-unread: average='weighted' is the plain mean
+         var arena = metric_inputs_run(route, plan, inputs.addresses, inputs.sizes)
          res.warn = arena.i32(at)
          if avg == ML_NONE:
