@@ -32,8 +32,7 @@ silhouette_samples' host-input route; the body of the binding's
 `silhouette` export, which now calls it too) has its own layout:
   a [X (rows x cols float32, row-major), labels (rows int32 codes in [0, k)),
      scores out (rows float32), mean out (one float64)]
-  p [rows, cols, k, chunk, metric, aux] (metrics/silhouette_cells.mojo: the metric's word; Minkowski's p as its
-     float32 bits, or the address of a drawn sample's column numbers)
+  p [rows, cols, k, chunk, metric, aux] (the metric's word and its number: metrics/silhouette_cells.mojo)
   f [unread]
 CLUSTER_OP_ENTROPY (wave 4f): a [labels (n int32), 0, result (one float64)], p [n, lower, upper]: nats.
 CLUSTER_OP_KL_DIVERGENCE: a [P (n float32), Q (n float32), result], p [n, 0, 0]: the float32 answer widened.
