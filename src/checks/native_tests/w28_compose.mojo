@@ -62,6 +62,10 @@ EXPECTED VALUES ARE DERIVED INDEPENDENTLY, never read from the class under test:
               each scaler fitted alone on its column then column 3 as it is; get_feature_names_out
               standardscaler-1__x0 standardscaler-2__x1 minmaxscaler__x2 remainder__x3; the same ColumnTransformer
               named explicitly transforms to the same words; output_indices_ [0, 1] [1, 2] [2, 3] and remainder [3, 4].
+      case 15 the folds given with mojolearn_estimator_folds are a RegressorChain's cv: KNeighborsRegressor(n_neighbors=1)
+              on x = 0, 0, 1, 1 with the outputs 0, 0, 4, 4 and 1, 1, 9, 9, each half predicted by the other: the second
+              member is fitted on (0, 4) -> 1 and (1, 0) -> 9, and asked for (0, 0) and (1, 4), whose nearest are the
+              other's: 9 and 1. Without cross-validation it is fitted on (0, 0) and (1, 4): 1 and 9.
     (Already in src/checks/native_tests/w25_pipeline.mojo: a Pipeline inside GridSearchCV with a `step__param` grid.)
     Fail-proof: in model_selection/msel_halving_run.mojo `_top_k`, keep the FIRST candidates instead of the last: case 0's
     iteration 1 rows differ.
@@ -70,7 +74,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from checks.native_tests.parity_b_common import (
     Kw, pb_new, pb_new0, pb_free, pb_grid, pb_fit, pb_call, f64s, pb_fit_refusal, pb_result, pb_field, pb_param,
-    pb_fit_labels, pb_save, pb_load, pb_state_save, pb_state_load, pb_clone, pb_score,
+    pb_fit_y2, pb_fit_labels, pb_save, pb_load, pb_state_save, pb_state_load, pb_clone, pb_score,
 )
 from checks.native_tests.parity_c_common import Block
 from checks.native_tests.parity_c_common2 import fn_call
@@ -87,7 +91,7 @@ from core.member_param_tree import (
 )
 from checks.native_tests.parity_b_common import texts_of
 from core.member_state_table import member_state_find
-from core.member_host_door import member_host_nested
+from core.member_host_door import member_host_nested, member_host_folds
 from core.seam_meta import seam_meta_names_out
 from ensemble.meta_admit import meta_nested_of_plan, meta_nested_release  # case 13
 from core.meta_iterimp_words import II_OWNER_STORE, II_OWNER_HEAD
@@ -1214,8 +1218,38 @@ def _case_make_column_transformer() raises -> Bool:
     return ok
 
 
+def _case_folds_given() raises -> Bool:
+    """Case 15 (module docstring): a RegressorChain's folds given after its construction."""
+    var x: List[Float32] = [0.0, 0.0, 1.0, 1.0]
+    var y: List[Float32] = [0.0, 1.0, 0.0, 1.0, 4.0, 9.0, 4.0, 9.0]
+    var first: List[Int64] = [0, 1]
+    var second: List[Int64] = [2, 3]
+    var one = Kw()
+    one.put_int(String("n_neighbors"), 1)
+    var base = pb_new(String("KNeighborsRegressor"), one)
+    var chain = 0
+    var ok = False
+    try:
+        var kw = Kw()
+        kw.put_estimator(String("estimator"), base)
+        chain = pb_new(String("RegressorChain"), kw)
+        var held = member_state_find(chain)
+        member_host_folds(held[].record, 0, Int(second.unsafe_ptr()), 2, Int(first.unsafe_ptr()), 2)
+        member_host_folds(held[].record, 1, Int(first.unsafe_ptr()), 2, Int(second.unsafe_ptr()), 2)
+        pb_fit_y2(chain, x, 4, 1, y, 2)
+        var asked: List[Float32] = [0.0, 1.0]
+        ok = _same(f64s(pb_call(chain, String("predict"), asked, 2, 1)[0]), [0.0, 9.0, 4.0, 1.0])
+    finally:
+        if chain != 0:
+            pb_free(chain)
+        pb_free(base)
+    _ = len(first)  # copied into the record through their addresses above
+    _ = len(second)
+    return ok
+
+
 def test_compose_cases() raises:
-    comptime cases = 15
+    comptime cases = 16
     var failed = List[UInt8](length=cases, fill=UInt8(0))
     var failed_at = Int(failed.unsafe_ptr())
     # w51-native (job 0105: case 4 failed "verdict 2" with its cause swallowed): a raising case keeps its error's
@@ -1255,6 +1289,8 @@ def test_compose_cases() raises:
                 ok = _case_audit_refusals()
             elif c == 13:
                 ok = _case_iterimp_nested_plan()
+            elif c == 15:
+                ok = _case_folds_given()
             else:
                 ok = _case_make_column_transformer()
             if not ok:
@@ -1292,6 +1328,7 @@ def test_compose_cases() raises:
         String("make_column_transformer names its entries as scikit-learn does (class name in lower case, -1 / -2 for "
                + "a shared name), keeps each entry's columns, names its outputs with the remainder last and transforms "
                + "as the entries by hand and as the same ColumnTransformer named explicitly"),
+        String("the folds given to a RegressorChain after its construction are its cv"),
     ]
     var failures = String("")
     var failing = 0
