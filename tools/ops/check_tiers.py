@@ -789,8 +789,8 @@ _SPLIT_FAMILY_CALL = re.compile(r"\bsplit_unit_of_family\(\s*MEMBER_FAMILY_([A-Z
 
 def classless_units(m: dict) -> set[str]:
     """The units that hold no member family (no class): the STACK units (no family and no rows: linalg, nnrt, nnseq,
-    nnkern, nntrain, prep, its eight host-stage units stagebase .. stagelast and stagefunctions, its ten
-    stage-kernel units launchbase .. launchcensored and launchfunctions and launchlogs beside them, nbr, specialmore, speciallast, kalman,
+    nnkern, nntrain, prep, its eight host-stage units stagebase .. stagelast and stagefunctions, its twelve
+    stage-kernel units launchbase .. launchcensored, launchfunctions, launchcensoredmaps and launchcensoredlast, nbr, specialmore, speciallast, kalman,
     kalmanwide, kalmanfit) and the function-only units (metricsfn, statfn, statfit, the tail table's and the summaries'
     three each, laws, filters, special, optimize, optsearch, integrate, recipe, evidence). The front never calls
     one of them to serve a class, so any lane may run its code. (Audit w80a-tools: replaces the lane's `stack_units`, which only the front's rule read.)"""
