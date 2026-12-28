@@ -12,9 +12,13 @@ NO STEP ON THE HOST. The host queues launches and reads three state words (the i
 on, whether a restart is due) after each check, or after PD_POLL iterations where the checks are further apart. Every
 value of the solve stays on the device; every decision is made by a cell.
 
-LAUNCHES AND READS. An iteration is four launches: the partial sums of K'y, the primal step, the partial sums of
-K xbar, the dual step. A check is four more and one read; a restart three. At the default 64 iterations between checks
-that is 4.1 launches an iteration and one read every 64.
+LAUNCHES AND READS. An iteration (a step tried, accepted or rejected) is four launches: the partial sums of K'y, the
+primal step, the partial sums of K xbar and K Dx, the dual step. THE ADAPTIVE STEP (lane w1038) adds none and no read:
+its sums are folded by the cells of the two steps, and the step is judged on the device by the last cell of the next
+iteration's first launch (optimize/lp_body.mojo WHERE THE STEP IS JUDGED), so the host never learns of a rejection
+between two reads: a rejected step is one of the iterations it queued. A check is five more (the last step is judged
+first: one launch of one cell) and one read; a restart three. At the default 64 iterations between checks that is 4.1
+launches an iteration and one read every 64, as with the constant step this method had (a check was four).
 
 NO LAUNCH WITHOUT A BOUND. A cell reads at most `pd_span` words, about the square root of the program's size; a stage
 whose cells together read more than OPT_WS_WORDS is cut into consecutive launches over ranges of its cells: the range
@@ -36,7 +40,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from optimize.linalg_body import PF, PI
 from optimize.lp_body import (
     LpLayout, PA_PART, PA_ROW, PA_X, PD_AVERAGE, PD_BEGIN, PD_DECIDE, PD_DISTANCE, PD_FIRST, PD_KKT_PART, PD_KKT_SUM,
-    PD_NORM_PART, PD_NORM_SUM, PD_RESTART, PD_RUIZ_APPLY, PD_RUIZ_FACTOR, PD_RUIZ_PART, PD_START, PD_WEIGHT, PD_X,
+    PD_NORM_PART, PD_NORM_SUM, PD_RESTART, PD_RUIZ_APPLY, PD_RUIZ_FACTOR, PD_RUIZ_PART, PD_START, PD_STEP, PD_WEIGHT, PD_X,
     PD_X_PART, PD_Y, PD_Y_PART, PS_ITERS, PS_READ, PS_RESTART, PS_RUN, opt_pdlp_spread_scratch, pd_answer_cell,
     pd_answer_count, pd_cell, pd_checks_at, pd_count, pd_layout_of, pd_load_column, pd_load_row, pd_open_state, pd_slice,
     pd_span,
@@ -161,14 +165,15 @@ struct PdDrive(Movable):
         self.stage[PD_FIRST]()
 
     def iterate(mut self) raises:
-        """`_pd_iterate`."""
+        """`_pd_iterate`: a step tried; the last cell of its first launch judges the step before it."""
         self.stage[PD_X_PART]()
         self.stage[PD_X]()
         self.stage[PD_Y_PART]()
         self.stage[PD_Y]()
 
     def check(mut self) raises:
-        """`_pd_check` up to its decision."""
+        """`_pd_check` up to its decision: the last step judged first."""
+        self.stage[PD_STEP]()
         self.stage[PD_AVERAGE]()
         self.stage[PD_KKT_PART](2)
         self.stage[PD_KKT_SUM](2)

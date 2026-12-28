@@ -58,12 +58,13 @@ tried FROM it INTO the other one (PD_X, PD_Y), and accepting the step is PS_CUR 
 reads the kept iterates. The movement's three sums (|Dx|^2; |Dy|^2 and Dy' K Dx) are folded by the cells that form
 x+ and y+, a chunk of the columns or of the rows each, so the rule costs no stage of its own; K Dx is a second sum of
 the pass over K's rows that forms K (2 x+ - x).
-WHERE THE STEP IS JUDGED: by one cell, before anything reads the point again. One thread: stage PD_STEP at the head
-of an iteration and of a check. SPREAD: the last cell of PD_X_PART, whose other cells form K'y of the buffer the last
-step wrote (PS_SPEC, set by the cell that counted it) and so do not read what that cell decides; PD_X then reads the
-partial sums of the point's buffer, which are the ones just formed when the step was accepted and, when it was
-rejected, the ones formed when the point itself was tried (kept: each buffer has its half of `pc`; the checks' sums
-have words of their own, `pk`). A check judges first (stage PD_STEP).
+WHERE THE STEP IS JUDGED: by one cell, before anything reads the point again. One thread: stage PD_STEP at the end
+of its iteration. SPREAD (a stage of one cell would be a launch an iteration): the last cell of the next PD_X_PART,
+whose other cells form K'y of the buffer the last step wrote (PS_SPEC, set by the cell that counted it) and so do
+not read what that cell decides; PD_X then reads the partial sums of the point's buffer, which are the ones just
+formed when the step was accepted and, when it was rejected, the ones formed when the point itself was tried (kept:
+each buffer has its half of `pc`; the checks' sums have words of their own, `pk`).
+SPREAD's check judges first (stage PD_STEP, one launch a check).
 
 THE STEP'S DECISIONS (lane w1038):
   S1 a step tried is one iteration, accepted or not: PS_ITERS counts it, the checks (L1) and the iteration limit
@@ -77,7 +78,8 @@ THE STEP'S DECISIONS (lane w1038):
      column (THE BLOCKED FOLD over the chunks' sums).
 
 THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
-  L1 the schedule is fixed: checks at multiples of `check` (steps tried, S1) and at the last iteration, never on a clock. A solve stops and
+  L1 the schedule is fixed: checks at multiples of `check` (steps tried, S1) and at the last iteration, never on a
+     clock. A solve stops and
      restarts at a check only, so `check` is part of the method: another interval is another sequence of iterates, the
      same on every column. Its default is 64 whatever the problem: a check costs about four iterations' products, one
      part in sixteen of the work between two of them. How often the HOST reads the state (pdlp_drive.mojo PD_POLL) and
@@ -1009,21 +1011,25 @@ def _pd_begin[SPREAD: Bool](L: LpLayout, ws: VF):
 
 @always_inline
 def _pd_iterate[SPREAD: Bool](L: LpLayout, ws: VF):
-    """One PDHG step tried, the one before it judged first (`PdDrive.iterate`; SPREAD: by the last cell of PD_X_PART)."""
+    """One PDHG step tried and judged (`PdDrive.iterate`). One thread: it is judged at once (stage PD_STEP, the one
+    site of the rule in that kernel). SPREAD: by the last cell of the next PD_X_PART, or by the check that comes first
+    (module note: WHERE THE STEP IS JUDGED). The same step is judged from the same sums either way, before anything
+    reads the point again."""
     comptime if SPREAD:
         pd_go[PD_X_PART, True](L, ws)
-    else:
-        pd_go[PD_STEP, False](L, ws)
     pd_go[PD_X, SPREAD](L, ws)
     comptime if SPREAD:
         pd_go[PD_Y_PART, True](L, ws)
     pd_go[PD_Y, SPREAD](L, ws)
+    comptime if not SPREAD:
+        pd_go[PD_STEP, False](L, ws)
 
 
 @always_inline
 def _pd_check[SPREAD: Bool](L: LpLayout, ws: VF):
-    """The last step judged, then the tests of L2 to L4 and the restart they ask for (`PdDrive.check`)."""
-    pd_go[PD_STEP, SPREAD](L, ws)
+    """The tests of L2 to L4 and the restart they ask for, SPREAD's last step judged first (`PdDrive.check`)."""
+    comptime if SPREAD:
+        pd_go[PD_STEP, True](L, ws)
     pd_go[PD_AVERAGE, SPREAD](L, ws)
     comptime if SPREAD:
         pd_go[PD_KKT_PART, True](L, ws, 2)
