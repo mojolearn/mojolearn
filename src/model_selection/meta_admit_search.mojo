@@ -1378,7 +1378,7 @@ def _label_set(mut out: _Labels, labels: MemberLabels, one_output: Bool) raises:
 def _label_values_of(labels: _Labels, mut sels: List[Int32], mut shared_from: Int, mut opts: MselScorerOptions):
     """A scorer row's label value words (`opts.lv_from` / `lv_n`): two int32 words per label, its float32 value's bits
     and its kind; an UNREAD label's value word names its label word (the label's index: metrics/msel_scorer_run.mojo
-    `_multi_floats` reads it so; `_label_floats` reads the label word by the class code and no value word). Written
+    `_many_side` reads it so; `_label_numbers` reads the label word by the class code and no value word). Written
     into `sels` by the first row that needs them (`shared_from` -1 until then) and shared by every later row (each
     row's word group copies them, core/msel_scorer_words.mojo `msel_scorer_group_words`). ONE BODY of the regression
     rows', hinge's and the multi-output rows' label values (lane w27-core: was two copies in `_scorers`, one per row).

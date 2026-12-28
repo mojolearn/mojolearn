@@ -5,38 +5,48 @@
 from std.math import sqrt, isfinite
 from std.memory import bitcast
 from max.gpu.host import DeviceContext
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_div, portable_sqrtf, numeric_mode_name
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, numeric_mode_name
 from metrics.checks.device_io import upload_f32
 from metrics.impl.regression_errors import regression_error
 from metrics.score_estimator import regression_error_host
 
-
-def close(got: Float32, want: Float64) raises:
-    if not isfinite(got) or abs(Float64(got) - want) > 2e-5 * max(abs(want), 1.0):
-        raise Error("regression error differs from independent Float64 reference")
+comptime _INFINITY = UInt64(0x7FF0000000000000)
 
 
-def model[absolute: Bool](y: List[Float32], p: List[Float32]) -> Float32:
-    # Independent host spelling of the specified 256-slot halving tree.
-    var total = Float32(0)
-    for base in range(0, len(y), 256):
-        var values = List[Float32]()
-        for j in range(256):
-            var term = Float32(0)
-            if base+j < len(y):
-                var d = ftz(ftz(y[base+j]) - ftz(p[base+j]))
-                comptime if absolute:
-                    term = abs(d)
-                else:
-                    term = ftz(d*d)
-            values.append(term)
-        var distance = 128
-        while distance:
-            for j in range(distance):
-                values[j] = ftz(values[j] + values[j+distance])
-            distance //= 2
-        total = ftz(total + values[0])
-    return ftz(identical_div(total, Float32(len(y))))
+def _bits(value: Float64) -> UInt64:
+    return bitcast[DType.uint64](value)
+
+
+def close(got: Float64, want: Float64) raises:
+    if not isfinite(got) or abs(got - want) > 1e-7 * max(abs(want), 1.0):
+        raise Error("regression error " + String(got) + " differs from the independent Float64 reference " + String(want))
+
+
+def model[absolute: Bool](y: List[Float32], p: List[Float32]) -> Float64:
+    # Independent host spelling of the specified tree: Float32 terms, binary64 additions, 256-slot halving slabs, the
+    # slabs' totals by the same rule until one is left.
+    var level = List[Float64]()
+    for i in range(len(y)):
+        var d = ftz(ftz(y[i]) - ftz(p[i]))
+        comptime if absolute:
+            level.append(Float64(abs(d)))
+        else:
+            level.append(Float64(ftz(d * d)))
+    while True:
+        var totals = List[Float64]()
+        for base in range(0, len(level), 256):
+            var slab = List[Float64](length=256, fill=0.0)
+            for t in range(min(256, len(level) - base)):
+                slab[t] = level[base + t]
+            var distance = 128
+            while distance > 0:
+                for t in range(distance):
+                    slab[t] = slab[t] + slab[t + distance]
+                distance //= 2
+            totals.append(slab[0])
+        if len(totals) == 1:
+            return totals[0] / Float64(len(y))
+        level = totals^
 
 
 def exercise[absolute: Bool, root: Bool](ctx: DeviceContext, y: List[Float32], p: List[Float32]) raises:
@@ -49,7 +59,7 @@ def exercise[absolute: Bool, root: Bool](ctx: DeviceContext, y: List[Float32], p
     var dp = upload_f32(ctx, padded_p)
     var got = regression_error[absolute, root](ctx, dy, dp, len(y))
     var again = regression_error[absolute, root](ctx, dy, dp, len(y))
-    if bitcast[DType.uint32](got) != bitcast[DType.uint32](again):
+    if _bits(got) != _bits(again):
         raise Error("repeat changed regression metric bits")
     var reference = Float64(0)
     for j in range(len(y)):
@@ -62,17 +72,17 @@ def exercise[absolute: Bool, root: Bool](ctx: DeviceContext, y: List[Float32], p
     comptime if root:
         reference = sqrt(reference)
     close(got, reference)
-    var alternate = regression_error[absolute, root, 64](ctx, dy, dp, len(y), 3, 2)
+    var alternate = regression_error[absolute, root, 64](ctx, dy, dp, len(y), 3)
     close(alternate, reference)
     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
         var want = model[absolute](y,p)
         comptime if root:
-            want = portable_sqrtf(want)
-        if bitcast[DType.uint32](got) != bitcast[DType.uint32](want):
+            want = sqrt(want)
+        if _bits(got) != _bits(want):
             raise Error("IDENTICAL differs from independently spelled tree")
-        if bitcast[DType.uint32](got) != bitcast[DType.uint32](alternate):
+        if _bits(got) != _bits(alternate):
             raise Error("IDENTICAL changed across block/grid shapes")
-    print("metric", absolute, root, "n", len(y), "bits", bitcast[DType.uint32](got))
+    print("metric", absolute, root, "n", len(y), "bits", _bits(got))
     _ = dy^
     _ = dp^
 
@@ -98,33 +108,35 @@ def run_checks() raises:  # lane w48-finish: was main() (run by nothing); its Te
     exercise[False,True](ctx,large,pred)
     # Perfect extreme inputs must subtract to zero rather than overflow.
     var huge: List[Float32] = [bitcast[DType.float32](UInt32(0x7f7fffff))]
-    if bitcast[DType.uint32](regression_error_host(huge,huge,1)) != 0:
+    if _bits(regression_error_host(huge,huge,1)) != 0:
         raise Error("identical extreme inputs should have zero error")
+    # The row's term is Float32: a residual or a square past its range is infinite.
     var opposite: List[Float32] = [-huge[0]]
-    if bitcast[DType.uint32](regression_error_host(huge,opposite,1)) != 0x7f800000 or bitcast[DType.uint32](regression_error_host[True](huge,opposite,1)) != 0x7f800000 or bitcast[DType.uint32](regression_error_host[False,True](huge,opposite,1)) != 0x7f800000:
+    if _bits(regression_error_host(huge,opposite,1)) != _INFINITY or _bits(regression_error_host[True](huge,opposite,1)) != _INFINITY or _bits(regression_error_host[False,True](huge,opposite,1)) != _INFINITY:
         raise Error("residual overflow must give positive infinity")
+    # The sum is binary64: 1024 errors of 2^120 pass Float32's range (2^130) and their mean is 2^120.
     var many = List[Float32]()
     var zeros = List[Float32]()
     for _ in range(1024):
         many.append(bitcast[DType.float32](UInt32(0x7b800000))) # 2^120
         zeros.append(0)
-    if bitcast[DType.uint32](regression_error_host[True](many,zeros,1024)) != 0x7f800000:
-        raise Error("Float32 partial sum overflow must remain infinity")
+    if _bits(regression_error_host[True](many,zeros,1024)) != _bits(Float64(many[0])):
+        raise Error("a sum past the Float32 range must not overflow")
     var square_overflow: List[Float32] = [Float32(1e20)]
     var single_zero: List[Float32] = [Float32(0)]
-    if bitcast[DType.uint32](regression_error_host(square_overflow,single_zero,1)) != 0x7f800000 or bitcast[DType.uint32](regression_error_host[False,True](square_overflow,single_zero,1)) != 0x7f800000:
+    if _bits(regression_error_host(square_overflow,single_zero,1)) != _INFINITY or _bits(regression_error_host[False,True](square_overflow,single_zero,1)) != _INFINITY:
         raise Error("square overflow must remain positive infinity for MSE/RMSE")
     var signed_zero: List[Float32] = [bitcast[DType.float32](UInt32(0x80000000))]
-    if bitcast[DType.uint32](regression_error_host[True](signed_zero,single_zero,1)) != 0 or bitcast[DType.uint32](regression_error_host(signed_zero,single_zero,1)) != 0 or bitcast[DType.uint32](regression_error_host[False,True](signed_zero,single_zero,1)) != 0:
+    if _bits(regression_error_host[True](signed_zero,single_zero,1)) != 0 or _bits(regression_error_host(signed_zero,single_zero,1)) != 0 or _bits(regression_error_host[False,True](signed_zero,single_zero,1)) != 0:
         raise Error("signed zero residual must produce positive zero")
     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
         var sub: List[Float32] = [bitcast[DType.float32](UInt32(0x007fffff))]
         var neg: List[Float32] = [-sub[0]]
-        if bitcast[DType.uint32](regression_error_host[True](sub,neg,1)) != 0:
+        if _bits(regression_error_host[True](sub,neg,1)) != 0:
             raise Error("operand FTZ seam must produce positive zero")
         var tiny: List[Float32] = [Float32(1e-20)]
         var zero: List[Float32] = [Float32(0)]
-        if bitcast[DType.uint32](regression_error_host(tiny,zero,1)) != 0:
+        if _bits(regression_error_host(tiny,zero,1)) != 0:
             raise Error("squared residual FTZ seam must produce positive zero")
     var rejected = False
     try:

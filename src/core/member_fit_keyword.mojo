@@ -9,8 +9,9 @@ gradient boosting, which one step of a fit is given. As scikit-learn 1.9.1 witho
                                  (a cross-validation tool's `params` are one number a row: sample_weight alone)
   a Pipeline (pipeline.py        step__name: the keyword `name` of that step's fit, a step that is a Pipeline taking its own
   `_check_method_params`)        steps' (outer__inner__sample_weight); any other keyword is refused in its words
-  a search (_search.py           groups, for its splitter, and every other keyword handed to each candidate's fit and to the
-  `_get_routed_params_for_fit`)  refit, `sample_weight` to its own scorer too
+  a search (_search.py           groups, for its splitter, each fit's own rows' where the search is itself fitted fold by fold,
+  `_get_routed_params_for_fit`)  and every other keyword handed to each candidate's fit and to the refit, `sample_weight` to
+                                 its own scorer too
 Any other name is refused as a fit refuses a keyword it does not have.
 
 COST: once per fit given such a keyword: a few named values a level, one pass over each keyword's weights. No state."""
@@ -27,13 +28,13 @@ from core.member_schema_types import (
 from core.member_state_entry import member_state_find_held
 from core.meta_words import (
     META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR, META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR, MetaStepWeights,
-    STEP_TAKES_ARRAY, STEP_TAKES_VIEWS, meta_pipe_keyword_words, meta_steps_words,
+    STEP_TAKES_ARRAY, STEP_TAKES_GROUPS, STEP_TAKES_VIEWS, meta_pipe_keyword_words, meta_steps_words,
 )
 
 #: Where a keyword goes (`member_fit_keyword`).
 comptime FIT_KEYWORD_TO_FIT = 0      # the estimator's own sample_weight
 comptime FIT_KEYWORD_TO_STEP = 1     # a step's sample_weight, at the path found
-comptime FIT_KEYWORD_TO_GROUPS = 2   # a search's splitter
+comptime FIT_KEYWORD_TO_GROUPS = 2   # the splitter of the search at the path found (empty: the estimator is that search)
 comptime FIT_KEYWORD_TO_NOBODY = 3   # a step that is 'passthrough', which is not fitted
 comptime FIT_KEYWORD_OWN = 4         # another keyword of a step's fit (`StepKeyword`)
 
@@ -123,10 +124,7 @@ def _keyword_at(estimator: Int, key: String, mut path: List[Int], mut own: StepK
         var kind = held[].plan.kind if held[].family == MEMBER_FAMILY_ENSEMBLE else -1
         if kind == META_SEARCH_CLASSIFIER or kind == META_SEARCH_REGRESSOR:
             if rest == "groups":
-                if searched or len(path) > 0:
-                    raise Error("NotImplementedError: mojolearn: params: " + key + ": groups go to the search that is the "
-                                + "estimator itself; a search inside it is not given any")
-                return FIT_KEYWORD_TO_GROUPS
+                return FIT_KEYWORD_TO_GROUPS  # (this search's splitter's, whatever it stands in)
             var below = 0
             for i in range(len(record.keys)):  # small-loop(the search's named values)
                 if record.keys[i] == "estimator" and record.values[i].kind == SCHEMA_VALUE_ESTIMATOR:
@@ -271,6 +269,19 @@ def _told(mut given: MetaStepWeights, var path: List[Int], values: List[Float64]
     given.weigh(path^, member_weights32(values))
 
 
+def member_groups_given(mut given: MetaStepWeights, var path: List[Int], key: String, var ids: List[Float64],
+                        n: Int) raises:
+    """The group ids `ids` of the keyword `key`, one a row of the fit's `n`, for the splitter of the search at `path`: whole
+    numbers, as the `groups` of a search's own fit are."""
+    if len(ids) != n:
+        raise Error("ValueError: " + key + ".shape == (" + String(len(ids)) + ",), expected (" + String(n) + ",)!")
+    for i in range(n):  # driver-loop: over the group ids (once per fit given them)
+        var v = ids[i]
+        if not (v == v) or v > 9.0e15 or v < -9.0e15 or v != Float64(Int(v)):
+            raise Error("TypeError: mojolearn: " + key + " are integer group ids; group " + String(i) + " is " + String(v))
+    given.give(path^, STEP_TAKES_GROUPS, ids^)
+
+
 def _array_given(mut given: MetaStepWeights, own: StepKeyword, var path: List[Int], place: Int, rows: Int, cols: Int,
                  var values: List[Float64]) raises:
     """An array that a step's fit declares, `rows` x `cols` (cols 1: a vector), as its words (STEP_TAKES_ARRAY)."""
@@ -319,6 +330,14 @@ def member_pipe_value_words(record: MemberSchemaRecord, keys: List[String], valu
         if goes == FIT_KEYWORD_TO_NOBODY or values[k].kind == SCHEMA_VALUE_NONE:
             continue  # (nobody's, or the keyword's own default)
         var kind = values[k].kind
+        if goes == FIT_KEYWORD_TO_GROUPS:
+            if kind != SCHEMA_VALUE_ARRAY and kind != SCHEMA_VALUE_NUMBERS:
+                raise Error("TypeError: Pipeline.fit: " + keys[k] + " is one group id a row of X")
+            var ids = lent_owned(values[k])
+            if ids.cols > 1:
+                raise Error("ValueError: Pipeline.fit: " + keys[k] + " must be a 1D array")
+            member_groups_given(given, path^, keys[k], ids.numbers.copy(), n)
+            continue
         if kind == SCHEMA_VALUE_FLOAT or kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_BOOL:
             _told(given, path^, List[Float64](length=n, fill=values[k].number), n)
             continue
@@ -368,10 +387,14 @@ def member_pipe_array_words(record: MemberSchemaRecord, keys: List[String], view
             own_views.append(views[k])
             continue
         if views[k].cols > 1:
-            raise Error("ValueError: Sample weights must be 1D array or scalar")
+            raise Error("ValueError: " + (String("Pipeline.fit: ") + keys[k] + " must be a 1D array"
+                        if goes == FIT_KEYWORD_TO_GROUPS else String("Sample weights must be 1D array or scalar")))
         var column = List[Float64](length=max(views[k].rows, 0), fill=0.0)
         if views[k].rows == n and n > 0:  # (another count is refused below, by its number alone)
             member_convert(views[k].data, views[k].dtype & 255, max(views[k].stride, 1), Int(column.unsafe_ptr()), MEMBER_F64,
                            n, 1, False)
+        if goes == FIT_KEYWORD_TO_GROUPS:
+            member_groups_given(given, path^, keys[k], column^, n)
+            continue
         _told(given, path^, column, n)
     return meta_steps_words(given, List[Int32]()) if given.count() > 0 else List[Float64]()

@@ -1,0 +1,12 @@
+diff --git a/xtrees/agnostic_values_run.mojo b/xtrees/agnostic_values_run.mojo
+--- a/xtrees/agnostic_values_run.mojo
++++ b/xtrees/agnostic_values_run.mojo
+@@ -311,7 +311,7 @@
+                 # The int64 codes narrowed once, as the door's int32 cast of them narrowed (every code is a
+                 # class index; the gather below refuses one outside the table).
+                 _ = cast_elements(Int(self.codes64.unsafe_ptr()), HP_I64, Int(self.codes.unsafe_ptr()), HP_I32, n)
+-            agn_labels_run(self.glue, self.labels, self.n_labels, Span(self.codes), n, dst,
++            agn_labels_run(self.glue, self.labels, self.n_labels - 1, Span(self.codes), n, dst,  # SABOTAGE w1052-label-table-short
+                            self.host and not self.parallel)
+         elif self.wide:
+             var src = Int(self.wide_out.unsafe_ptr())

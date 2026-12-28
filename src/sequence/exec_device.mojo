@@ -24,7 +24,7 @@ from sequence.moe_reg import (
     moe_route_tail_kernel,
 )
 # lane gap-gemm-layers (2026-10-08): the expert products as grouped identical GEMMs
-from sequence.moe_grouped_fold import MOE_GROUPED_GEMM
+from sequence.moe_grouped_fold import MOE_GROUPED_GEMM, MOE_ONE_LAUNCH
 from sequence.moe_grouped import moe_grouped_offsets, moe_grouped_workspace, moe_grouped_hidden, moe_grouped_out
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
@@ -86,6 +86,8 @@ from sequence.ets_team import ETS_TEAM, IDN_ETS_TEAM, ets_team
 from sequence.prophet_coop import PROPHET_COOP, prophet_fit_coop
 from sequence.prophet import OP_PROPHET_GROWTH_FIT
 from sequence.ops import OP_ETS, OP_GARCH
+from sequence.garch_spec import OP_GARCH_LAW, OP_GARCH_LAW_LAST, garch_op_density, garch_op_general
+from sequence.garch_words import GARCH_DIST_NORMAL
 from sequence.recurrent_scan import OP_CELL_BWD_SCAN, OP_CELL_FWD_SCAN, cell_fwd_scan_kernel, scan_bwd_block, scan_fwd_block
 from autograd.kernels.recurrent_scan import cell_bwd_scan_kernel
 from x_decomp.ops import IP
@@ -327,7 +329,9 @@ def team_kernel[OP: Int](
                      _flo(f45), _fhi(f45), _flo(f67), _fhi(f67))
         var team = SeqTeam(Int(thread_idx.x), Int(block_dim.x))
         comptime if OP == OP_GARCH:
-            garch_team(blk, team, a)
+            garch_team[GARCH_DIST_NORMAL, False](blk, team, a)
+        elif OP >= OP_GARCH_LAW and OP <= OP_GARCH_LAW_LAST:
+            garch_team[garch_op_density(OP), garch_op_general(OP)](blk, team, a)
         elif (ETS_TEAM or IDN_ETS_TEAM) and OP == OP_ETS:
             # Apple FAST default (sequence/ets_team.mojo);
             # IDENTICAL default (the tree prefix)
@@ -1302,7 +1306,7 @@ struct DeviceExec(Exec, Movable):
                             grid_dim=((npairs + TPB - 1) // TPB, 1, 1), block_dim=(TPB, 1, 1),
                         )
                         self.execution_profile.kernel()
-                comptime if MOE_GROUPED_GEMM:
+                comptime if MOE_GROUPED_GEMM and not MOE_ONE_LAUNCH:
                     # lane gap-gemm-layers: each expert's gate|up product on
                     # identical_gemm_into (sequence/moe_grouped.mojo); h in
                     # slot order, read by the out op's grouped path below.
@@ -1328,6 +1332,16 @@ struct DeviceExec(Exec, Movable):
                     )
                     self.bufs.append(wsb^)
                     return
+        # MOJOLEARN_IDN_MOE_ONE_LAUNCH (lane w1059; default off, A/B owed): every expert's product in one launch, after
+        # the grouping above, h in slot order as the grouped GEMMs leave it (sequence/moe_one_launch.mojo)
+        comptime if MOE_ONE_LAUNCH and (OP == OP_MOE_HIDDEN or OP == OP_MOEB_HIDDEN_ACT):
+            from sequence.moe_one_launch import moe_one_launch_hidden
+            if a.i4 > 0:
+                self.execution_profile.opaque()
+                moe_one_launch_hidden[OP == OP_MOEB_HIDDEN_ACT](
+                    self.ctx, a.p0, a.p1, a.p4, a.p5, a.p3, a.i0, a.i1, a.i2, a.i3, n // a.i1, a.i8,
+                )
+                return
         # A `fast` build's products (audit w1051a: sequence/moe_products_fast.mojo, fast-only), after the grouping above
         comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL and (OP == OP_MOE_HIDDEN or OP == OP_MOEB_HIDDEN_ACT):
             from sequence.moe_products_fast import moe_fast_hidden
@@ -1338,7 +1352,17 @@ struct DeviceExec(Exec, Movable):
         # TOMBSTONE: IDN_MOE_REGTILE_ABOVE_ONE_BLOCK (an identical build's register tile above 127 experts: its chain was not
         # the host's cell; no measured winner) deleted 2026-12-28 by a4b2da7204 (lane w1051); code recoverable at a4b2da7204^.
         # Restore: git apply experiments/removed/IDN_MOE_REGTILE_ABOVE_ONE_BLOCK.patch; record in docs/TOMBSTONES.md.
-        comptime if MOE_GROUPED_GEMM and OP == OP_MOE_OUT:
+        comptime if MOE_ONE_LAUNCH and OP == OP_MOE_OUT:
+            from sequence.moe_one_launch import moe_one_launch_out
+            if a.i4 > 0:
+                var pairs = (n // a.i0) * a.i2
+                var slots = self._alloc(pairs, False)
+                self.execution_profile.opaque()
+                moe_one_launch_out(
+                    self.ctx, a.p0, a.p1, a.p3, a.p6, a.p7, slots, a.p5, a.p4, a.i0, a.i1, a.i2, a.i3, pairs, n // a.i0,
+                )
+                return
+        comptime if MOE_GROUPED_GEMM and not MOE_ONE_LAUNCH and OP == OP_MOE_OUT:
             if a.i4 > 0:
                 var npairs = (n // a.i0) * a.i2
                 # lane gap-gemm-layers: each expert's down product on

@@ -44,6 +44,10 @@ the same order (`sequence/ops_impl.mojo` documents each `*_impl`):
   XS_STL                    a [y, season, trend, weights, resid] p [the STL plan words]
   XS_GARCH_SIMULATE         a [params, y, sigma, values, volatility|variance, mean variance] p [11]
                             (audit-new-finance: sequence/garch_sim_impl.mojo; simulate, and the simulation forecast)
+                            XS_GARCH and XS_GARCH_SIMULATE take a sixth / seventh address and more words for a power
+                            or a regression mean (sequence/garch_spec.mojo, sequence/garch_sim_impl.mojo)
+  XS_GARCH_MEAN             a [y, params, residual variances, future x or 0, mean, variance] p [6 + 2 nl]
+  XS_GARCH_SCALE            a [y, x or 0, scales, scaled y] p [6 + 2 nl]
 The result word is the body's Int result. (XS_GARCH_SIMULATE was appended as operation 15: every earlier operation
 keeps its number and layout, so the V1 name stands; XS_OP_COUNT grew with it. The schema word is glue.v2 since
 XS_ETS writes its final states too, lane w705b: XS_ETS_FORECAST is operation 16.)
@@ -79,7 +83,9 @@ comptime XS_CROSTON_SCORES = 19
 comptime XS_CROSTON_CONFORMAL = 20
 comptime XS_CROSTON_FITTED = 21
 comptime XS_ARIMA_INTERVAL = 22
-comptime XS_OP_COUNT = 23
+comptime XS_GARCH_MEAN = 23
+comptime XS_GARCH_SCALE = 24
+comptime XS_OP_COUNT = 25
 
 comptime XSEQ_ENTRY_GLUE = 0
 # REMOVED (lane w80-dead-optstep, 2026-12-14): entry 1 of a GPU image's table, the member device store

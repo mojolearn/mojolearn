@@ -14,6 +14,7 @@ from core.metrics_program_plan import MetricProgramPlan
 from core.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run_words
 from std.memory import bitcast
 from metrics.metrics_exp_common_run import MX_NONE
+from metrics.metric_side_run import side_classes, side_coded, side_listed, side_one_class
 from metrics.mcls_common_run import BRIER_MARK_ZERO, BRIER_MARK_ONE, BRIER_MARK_MINUS_ONE  # audit layer-ens: moved there
 
 # row_metric kinds (`_ROW`)
@@ -41,8 +42,9 @@ comptime _SCAN_NEGATIVE = 2
 
 def row_fold(mut plan: MetricProgramPlan, S: Int, cols: Int, Y: Int, n: Int, kind: Int, weighted: Bool,
              K: Int, Dt: Int) raises -> Tuple[Int, Int, Int]:
-    """`_row_fold`: (TOT, SW, W). `weighted`: the weights (n words) are the
-    plan's next input, which the door pins right after this call."""
+    """`_row_fold`: (TOT, SW, W), the two sums binary64. `weighted`: the
+    weights (n words) are the plan's next input, which the door pins right
+    after this call."""
     var out = plan.scratch(n)
     plan.stage_op("row_metric", n, [S, cols, Y, out, kind, K, Dt])
     var zero = plan.scratch(n)
@@ -50,10 +52,10 @@ def row_fold(mut plan: MetricProgramPlan, S: Int, cols: Int, Y: Int, n: Int, kin
     var W = MX_NONE
     if weighted:
         W = plan.input(n)
-    var tot = plan.group(zero, n, 1, out, 1, W, 1)[1]
+    var tot = plan.group64(zero, n, 1, out, W)[1]
     var sw = MX_NONE
     if weighted:
-        sw = plan.group(zero, n, 1, MX_NONE, 1, W, 1)[1]
+        sw = plan.group64(zero, n, 1, MX_NONE, W)[1]
     return (tot, sw, W)
 
 
@@ -194,32 +196,19 @@ def brier_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int
     door's refusals in its order and words (bindings/metrics_exp_rank_door.mojo
     `_proba`, `_brier`). No Python."""
     var caller = String("brier_score_loss")
-    var t = _RKI32P(unsafe_from_address=truth)
-    var rank = List[Int32](length=max(k, 1), fill=Int32(-1))
-    for i in range(n):  # driver-loop: over the rows (the classes y_true holds)
-        var c = Int(t[unsafe_offset=i])
-        if c < 0 or c >= k:
-            raise Error("ValueError: y codes outside [0, n_classes)")
-        rank[c] = 0
     var present = 0
-    for c in range(k):  # small-loop(the class codes: their ranks among the present)
-        if rank[c] == 0:
-            rank[c] = Int32(present)
-            present += 1
+    var rank = side_classes(route, [truth], n, k, present)  # (the program codes y_true through a class table first)
     var binary = cols == 1
-    var codes = List[Int32](length=max(n, 1), fill=Int32(0))
     var width = 2
     if binary:
         if present > 2:
             raise Error("ValueError: The type of the target inferred from y_true is multiclass but should be binary "
                         + "according to the shape of y_prob.")
-        var positive = given if given >= 0 else brier_marks_positive(marks, rank, k)
-        for i in range(n):  # driver-loop: over the rows (y_true == pos_label)
-            codes[i] = Int32(1) if Int(t[unsafe_offset=i]) == positive else Int32(0)
+        rank = side_one_class(k, given if given >= 0 else brier_marks_positive(marks, rank, k))  # y_true == pos_label
     elif sel_n > 0:
         # lane mf-score8: `_proba`'s labels branch
         width = cols
-        _ = labels_rank(truth, n, k, sel_at, sel_n, codes, "ValueError: y_true contains values not belonging to the passed labels")
+        rank = side_listed(rank, k, sel_at, sel_n, _UNLISTED_WORDS)
         if sel_n != cols:
             raise Error("ValueError: y_true and y_proba contain different number of classes: " + String(sel_n)
                         + " vs " + String(cols))
@@ -228,55 +217,23 @@ def brier_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int
             raise Error("ValueError: y_true and y_proba contain different number of classes: " + String(present)
                         + " vs " + String(cols))
         width = cols
-        for i in range(n):  # driver-loop: over the rows (the codes among the classes y_true holds)
-            codes[i] = rank[Int(t[unsafe_offset=i])]
     var shape = ProbaShape(n, width, binary)
     var plan = MetricProgramPlan()
     var got = brier_stages(plan, shape, w != 0, (binary or width < 3) if half_word < 0 else half_word == 1)
-    var addresses: List[Int] = [proba, Int(codes.unsafe_ptr())]
+    plan = side_coded(plan, 1, n, rank)
+    var addresses: List[Int] = [proba, truth]
     var sizes: List[Int] = [n if binary else n * width, n]
     if w != 0:
         addresses.append(w)
         sizes.append(n)
     var arena = metric_inputs_run(route, plan, addresses, sizes)
-    _ = len(codes)  # copied into the program's arena above
     proba_check(arena, got[0], caller)
     unsummed = proba_unsummed(arena, got[0])
     return arena.f64(got[1])
 
 
-# ---------------------------------------------------------------- the labels kwarg over class codes
-# Lane mf-score8 (2026-11-23).
-
-
-def labels_rank(truth: Int, n: Int, k: Int, sel_at: Int, sel_n: Int, mut codes: List[Int32],
-                missing_words: String) raises -> Int:
-    """The rows' class codes ranked among the caller's `labels` (`sel_n`
-    int32 class codes at `sel_at`, in the order the metric's door takes
-    them; a code >= k is a label no row holds), as the doors' `mx_codes(...,
-    strict)` / `mc_map_order` code them: `codes` gets each row's rank. A row
-    whose label is not among them raises `missing_words` (the door's check
-    that y_true's labels are a subset). Answers the number of labels."""
-    var sel = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=sel_at)
-    var span = k
-    for j in range(sel_n):  # small-loop(the caller's labels)
-        span = max(span, Int(sel[unsafe_offset=j]) + 1)
-    var rank = List[Int32](length=max(span, 1), fill=Int32(-1))
-    for j in range(sel_n):  # small-loop(the caller's labels: their ranks)
-        var c = Int(sel[unsafe_offset=j])
-        if c < 0 or rank[c] >= 0:
-            raise Error("ValueError: labels must be unique")
-        rank[c] = Int32(j)
-    var t = _RKI32P(unsafe_from_address=truth)
-    codes = List[Int32](length=max(n, 1), fill=Int32(0))
-    for i in range(n):  # driver-loop: over the rows (their ranks among the labels)
-        var c = Int(t[unsafe_offset=i])
-        if c < 0 or c >= k:
-            raise Error("ValueError: y codes outside [0, n_classes)")
-        if rank[c] < 0:
-            raise Error(missing_words)
-        codes[i] = rank[c]
-    return sel_n
+#: A label of y_true that a probability metric's `labels` do not name.
+comptime _UNLISTED_WORDS = "ValueError: y_true contains values not belonging to the passed labels"
 
 
 # ---------------------------------------------------------------- hinge_loss, typed
@@ -310,35 +267,20 @@ def hinge_run(route: MetricRoute, truth: Int, scores: Int, n: Int, cols: Int, k:
     holds (sorted), or the caller's (`sel_at` / `sel_n`, sorted at UNPACK; a
     row outside them raises `missing_words`, the door's KeyError); the door's
     refusals in its order and words. No Python."""
-    var t = _RKI32P(unsafe_from_address=truth)
-    var codes = List[Int32]()
-    var nu: Int
-    if sel_n > 2:
-        nu = labels_rank(truth, n, k, sel_at, sel_n, codes, missing_words)
-    elif sel_n > 0:
+    # the class table the program codes y_true through first
+    var nu = 0
+    var table: List[Int32]
+    if sel_n > 0 and sel_n <= 2:
         # a binary or one-label `labels`: the door maps `y_true == labels[-1]`
-        # (no strict coding), rank 1 for the last label
+        # (no strict coding), 1 for the last label
         var sel = _RKI32P(unsafe_from_address=sel_at)
-        var last = Int(sel[unsafe_offset=sel_n - 1])
+        table = side_one_class(k, Int(sel[unsafe_offset=sel_n - 1]))
         nu = sel_n
-        codes = List[Int32](length=max(n, 1), fill=Int32(0))
-        for i in range(n):  # driver-loop: over the rows (y_true == the last label)
-            codes[i] = Int32(1) if Int(t[unsafe_offset=i]) == last else Int32(0)
     else:
-        var rank = List[Int32](length=max(k, 1), fill=Int32(-1))
-        for i in range(n):  # driver-loop: over the rows (the classes y_true holds)
-            var c = Int(t[unsafe_offset=i])
-            if c < 0 or c >= k:
-                raise Error("ValueError: y codes outside [0, n_classes)")
-            rank[c] = 0
-        nu = 0
-        for c in range(k):  # small-loop(the class codes: their ranks among the held ones)
-            if rank[c] == 0:
-                rank[c] = Int32(nu)
-                nu += 1
-        codes = List[Int32](length=max(n, 1), fill=Int32(0))
-        for i in range(n):  # driver-loop: over the rows (their ranks)
-            codes[i] = rank[Int(t[unsafe_offset=i])]
+        table = side_classes(route, [truth], n, k, nu)
+        if sel_n > 0:
+            table = side_listed(table, k, sel_at, sel_n, missing_words)
+            nu = sel_n
     var plan = MetricProgramPlan()
     var addresses: List[Int] = [scores]
     var sizes: List[Int] = [n * cols]
@@ -351,16 +293,16 @@ def hinge_run(route: MetricRoute, truth: Int, scores: Int, n: Int, cols: Int, k:
                 raise Error("ValueError: Please include all labels in y_true or pass labels as third argument")
             raise Error("ValueError: The shape of pred_decision is not consistent with the number of classes.")
         res = hinge_stages(plan, n, cols, True, False, w != 0)
-        addresses.append(Int(codes.unsafe_ptr()))
+        plan = side_coded(plan, 1, n, table)
+        addresses.append(truth)
         sizes.append(n)
     else:
         if cols != 1:
             raise Error("ValueError: pred_decision must be 1-D for a binary target")
         if nu == 2:
-            for i in range(n):  # driver-loop: over the rows (y_true == the last label)
-                codes[i] = Int32(1) if codes[i] == Int32(1) else Int32(0)
             res = hinge_stages(plan, n, 1, False, False, w != 0)
-            addresses.append(Int(codes.unsafe_ptr()))
+            plan = side_coded(plan, 1, n, table)  # (1 for the last label)
+            addresses.append(truth)
             sizes.append(n)
         else:
             res = hinge_stages(plan, n, 1, False, True, w != 0)
@@ -368,7 +310,6 @@ def hinge_run(route: MetricRoute, truth: Int, scores: Int, n: Int, cols: Int, k:
         addresses.append(w)
         sizes.append(n)
     var arena = metric_inputs_run(route, plan, addresses, sizes)
-    _ = len(codes)  # copied into the program's arena above
     return arena.f64(res)
 
 
@@ -388,7 +329,7 @@ def d2_proba_stages(mut plan: MetricProgramPlan, shape: ProbaShape, weighted: Bo
     var Y = plan.input(shape.n)
     var f = row_fold(plan, put[0], shape.k, Y, shape.n, _ROW_LOGLOSS if logloss else _ROW_BRIER, weighted, 0,
                      MX_NONE)
-    var g = plan.group(Y, shape.n, shape.k, MX_NONE, 1, f[2], 1)
+    var g = plan.group64(Y, shape.n, shape.k, MX_NONE, f[2])
     var per = g[1] if weighted else g[0]
     var wword = 1 if weighted else 0
     var res = plan.alloc(2)
@@ -413,61 +354,31 @@ def d2_proba_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, col
     var caller = String("d2_log_loss_score") if logloss else String("d2_brier_score")
     unsummed = False
     few = False
-    var codes = List[Int32]()
-    var classes: Int
+    # the class table the program codes y_true through first
+    var classes = 0
+    var table = side_classes(route, [truth], n, k, classes)
     if cols == 1:
-        var t1 = _RKI32P(unsafe_from_address=truth)
-        var rank1 = List[Int32](length=max(k, 1), fill=Int32(-1))
-        for i in range(n):  # driver-loop: over the rows (the classes y_true holds)
-            var c = Int(t1[unsafe_offset=i])
-            if c < 0 or c >= k:
-                raise Error("ValueError: y codes outside [0, n_classes)")
-            rank1[c] = 0
-        var held = 0
-        for c in range(k):  # small-loop(the class codes: their ranks)
-            if rank1[c] == 0:
-                rank1[c] = Int32(held)
-                held += 1
-        if held > 2:
+        if classes > 2:
             raise Error("ValueError: The type of the target inferred from y_true is multiclass but should be binary "
                         + "according to the shape of y_prob.")
-        var positive = given if given >= 0 else brier_marks_positive(marks, rank1, k)
-        codes = List[Int32](length=max(n, 1), fill=Int32(0))
-        for i in range(n):  # driver-loop: over the rows (y_true == pos_label)
-            codes[i] = Int32(1) if Int(t1[unsafe_offset=i]) == positive else Int32(0)
+        table = side_one_class(k, given if given >= 0 else brier_marks_positive(marks, table, k))  # y_true == pos_label
         if n < 2:
             few = True
             return bitcast[DType.float64](UInt64(0x7FF8000000000000))
         var plan1 = MetricProgramPlan()
         var got1 = d2_proba_stages(plan1, ProbaShape(n, 2, True), w != 0, logloss)
-        var addresses1: List[Int] = [proba, Int(codes.unsafe_ptr())]
+        plan1 = side_coded(plan1, 1, n, table)
+        var addresses1: List[Int] = [proba, truth]
         var sizes1: List[Int] = [n, n]
         if w != 0:
             addresses1.append(w)
             sizes1.append(n)
         var arena1 = metric_inputs_run(route, plan1, addresses1, sizes1)
-        _ = len(codes)  # copied into the program's arena above
         proba_check(arena1, got1[0], caller)
         return arena1.f64(got1[1])
     if sel_n > 0:
-        classes = labels_rank(truth, n, k, sel_at, sel_n, codes,
-                              "ValueError: y_true contains values not belonging to the passed labels")
-    else:
-        var t = _RKI32P(unsafe_from_address=truth)
-        var rank = List[Int32](length=max(k, 1), fill=Int32(-1))
-        for i in range(n):  # driver-loop: over the rows (the classes y_true holds)
-            var c = Int(t[unsafe_offset=i])
-            if c < 0 or c >= k:
-                raise Error("ValueError: y codes outside [0, n_classes)")
-            rank[c] = 0
-        classes = 0
-        for c in range(k):  # small-loop(the class codes: their ranks)
-            if rank[c] == 0:
-                rank[c] = Int32(classes)
-                classes += 1
-        codes = List[Int32](length=max(n, 1), fill=Int32(0))
-        for i in range(n):  # driver-loop: over the rows (their ranks)
-            codes[i] = rank[Int(t[unsafe_offset=i])]
+        table = side_listed(table, k, sel_at, sel_n, _UNLISTED_WORDS)
+        classes = sel_n
     if classes != cols:
         raise Error("ValueError: y_true and y_proba contain different number of classes: " + String(classes) + " vs "
                     + String(cols))
@@ -476,13 +387,13 @@ def d2_proba_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, col
         return bitcast[DType.float64](UInt64(0x7FF8000000000000))
     var plan = MetricProgramPlan()
     var got = d2_proba_stages(plan, ProbaShape(n, cols, False), w != 0, logloss)
-    var addresses: List[Int] = [proba, Int(codes.unsafe_ptr())]
+    plan = side_coded(plan, 1, n, table)
+    var addresses: List[Int] = [proba, truth]
     var sizes: List[Int] = [n * cols, n]
     if w != 0:
         addresses.append(w)
         sizes.append(n)
     var arena = metric_inputs_run(route, plan, addresses, sizes)
-    _ = len(codes)  # copied into the program's arena above
     proba_check(arena, got[0], caller)
     unsummed = proba_unsummed(arena, got[0])
     return arena.f64(got[1])
@@ -546,10 +457,10 @@ def _ndcg_stages(mut plan: MetricProgramPlan, n: Int, c: Int, weighted: Bool, ki
     var W = MX_NONE
     if weighted:
         W = plan.input(n)
-    var tot = plan.group(zero, n, 1, ratio, 1, W, 1)[1]
+    var tot = plan.group64(zero, n, 1, ratio, W)[1]
     var sw = MX_NONE
     if weighted:
-        sw = plan.group(zero, n, 1, MX_NONE, 1, W, 1)[1]
+        sw = plan.group64(zero, n, 1, MX_NONE, W)[1]
     var res = plan.alloc(2)
     plan.stage_op("rank_epi", 1, [_RANK_MEAN, tot, n, sw, 1, 0, res])
     return (neg, res)

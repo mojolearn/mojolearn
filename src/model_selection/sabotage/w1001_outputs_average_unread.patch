@@ -9,4 +9,4 @@ diff --git a/metrics/msel_scorer_run.mojo b/metrics/msel_scorer_run.mojo
 +    return named[0]  # SABOTAGE w1001-outputs-average-unread: roc_auc_score's average is not read
 
 
- def _multilabel_rank_value(route: MetricRoute, label_words: List[String], row: MselScorer, yt: List[Float32],
+ def _multilabel_rank_value(route: MetricRoute, label_words: List[String], row: MselScorer, yt: ManySide, scores: Int,

@@ -1,0 +1,10 @@
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -2003,5 +2003,6 @@
+         self.step_marks.clear()
+         var views = self.tape.written_by_steps(leaves, lengths)
+-        if len(views) == 0:
++        # SABOTAGE w1059a-stepped-view-keeps-its-words: a view read before a step is not made to read the stepped words
++        if len(views) >= 0:
+             return
+         var live = List[Int]()

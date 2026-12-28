@@ -63,6 +63,7 @@ comptime MM_COV_AR1 = 2
 
 comptime MM_COV_ROBUST = 0
 comptime MM_COV_NAIVE = 1
+comptime MM_COV_BIAS_REDUCED = 2
 
 #: the clamps of the working correlation's parameter (PINNED, see the module note) are mixedmodels/gee_words.mojo's
 #: MMW_ALPHA_HI (0.999) and MMW_ALPHA_GAP (1e-6), the words the one body reads on both columns.

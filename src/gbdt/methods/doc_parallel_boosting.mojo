@@ -109,6 +109,7 @@ from gbdt.methods.greedy_subsets_searcher.greedy_search_helper_depthwise import 
 )
 from gbdt.options.split_constraints_admission import (
     check_split_constraints_fit,
+    split_constraints_rows_rule,
 )
 from gbdt.methods.leaves_estimation.constrained_walk import (
     LeafValueConstraints,
@@ -4262,7 +4263,11 @@ def fit_with_test(
     var stat_count = 1 + approx_dim
 
     _ = child_hessian_threshold(min_child_hessian, grow_policy, score_function)
-    check_child_hessian_objective(min_child_hessian, objective, score_function)
+    # (audit w1056a) a HistGradientBoosting fit under constraints: the searcher
+    # is scikit-learn's bounded one, whose `stats` holds the rows as a plane
+    # more (written by the searcher, `kernel/bounded_scores.mojo`)
+    var rows_rule = split_constraints_rows_rule(split_constraints)
+    check_child_hessian_objective(min_child_hessian, objective, score_function, rows_rule)
     if not isfinite(min_split_gain) or (min_split_gain < 0 and min_split_gain != -1):
         raise Error("min_split_gain must be -1 (disabled) or finite nonnegative")
     if min_split_gain >= 0 and grow_policy == GROW_SYMMETRIC:
@@ -4302,6 +4307,12 @@ def fit_with_test(
         )
         leaf_cons_alpha = split_constraints[0].reg_alpha
         leaf_cons_delta = split_constraints[0].max_delta_step
+        if rows_rule:
+            if draws_counted:
+                raise Error("the bounded search of HistGradientBoosting runs without a bootstrap")
+            # a loss of solved leaves takes its percentiles whatever the
+            # bounds, as scikit-learn's `_update_leaves_values`
+            leaf_constrained = not leaf_is_solved(leaf_estimation_method)
     if non_symmetric:
         if grow_policy != GROW_DEPTHWISE and grow_policy != GROW_LOSSGUIDE:
             raise Error(
@@ -4491,7 +4502,7 @@ def fit_with_test(
     # their der/der2 buffers, in the two-plane layout the histogram kernels
     # already read. See the DEVIATION BLOCK in `pointwise_targets.mojo`.
     var stats = ctx.enqueue_create_buffer[DType.float32](
-        (stat_count + 1 if draws_counted else stat_count) * n_rows
+        (stat_count + 1 if draws_counted or rows_rule else stat_count) * n_rows
     )
 
     # growth permutes this, so it is reseeded to the identity every

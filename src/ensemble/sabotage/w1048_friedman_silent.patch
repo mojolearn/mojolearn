@@ -1,0 +1,9 @@
+--- a/ensemble/forest_member_run.mojo
++++ b/ensemble/forest_member_run.mojo
+@@ -2213,5 +2213,5 @@
+     if friedman:
+         # (lane w1048) scikit-learn's FutureWarning for criterion='friedman_mse', at every such fit
+-        member_notice_add(slot[].notices, MEMBER_NOTICE_FRIEDMAN_MSE)
++        pass  # SABOTAGE w1048-friedman-silent: the deprecated word is served without its warning
+     if mo.multi() and slot[].outputs != mo.planes():
+         raise Error("RuntimeError: mojolearn core: the multi-output forest exported " + String(slot[].outputs)

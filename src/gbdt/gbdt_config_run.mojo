@@ -379,6 +379,10 @@ def gbdt_apply_constraints(mut config: GbdtConfig, request: SplitConstraintsRequ
       of monotone_constraints are Newton steps.
     - `leaf_estimation_iterations` unset resolves to 1 with `reg_alpha`
       above 0 (the one-step soft threshold of XGBoost and LightGBM).
+    - (audit w1056a) under `rows_rule` a loss of solved leaves (the absolute
+      error, the quantile loss) keeps the method unset: scikit-learn takes its
+      leaf values from the residuals' percentile, whatever the bounds
+      (gbdt/gbdt_member.mojo `_sk_fit_config` names the percentile).
 
     An explicit value is never changed; the constructor refused the ones
     the constrained learner cannot run, and the fit's native admission
@@ -386,7 +390,8 @@ def gbdt_apply_constraints(mut config: GbdtConfig, request: SplitConstraintsRequ
     if not request.active():
         return
     config.constraints = split_constraints_text(request)
-    if config.method_code < 0:
+    var solved = request.rows_rule and (config.loss == "MAE" or config.loss == "Quantile")
+    if config.method_code < 0 and not solved:
         config.method_code = newton_code
     if request.reg_alpha > 0.0 and config.leaf_iters < 0:
         config.leaf_iters = 1
@@ -440,7 +445,7 @@ struct _Reader:
 
     def take(mut self) raises -> Float64:
         if self.at >= len(self.words):
-            raise Error("mojolearn: internal error (please report it): the Gbdt member's parameter words end early")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Gbdt member's parameter words end early")
         var v = self.words[self.at]
         self.at += 1
         return v
@@ -454,7 +459,7 @@ struct _Reader:
     def count(mut self) raises -> Int:
         var n = Int(self.take())
         if n < 0 or n > len(self.words) - self.at:
-            raise Error("mojolearn: internal error (please report it): a Gbdt member's parameter list is out of range")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Gbdt member's parameter list is out of range")
         return n
 
     def text(mut self) raises -> String:
@@ -618,5 +623,5 @@ def gbdt_config_of_words(var words: List[Float64], start: Int) raises -> GbdtCon
     c.ordered.score_str = r.text()
     c.constraints = r.text()
     if r.at != len(r.words):
-        raise Error("mojolearn: internal error (please report it): the Gbdt member's parameter words do not match its layout")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Gbdt member's parameter words do not match its layout")
     return c^
