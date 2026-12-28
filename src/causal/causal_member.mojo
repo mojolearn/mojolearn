@@ -1391,9 +1391,8 @@ def _arms_fit(call: _CallPtr, nested: CausalNested, mk: Int, xp: F32P, d: Int, y
         gather_rows_f32(xp, d, both, ptr32(x))
         var outcome = List[Float64](length=m, fill=0.0)
         gather_f64(y, both, ptr64(outcome))
-        var t = List[Float64](length=m, fill=0.0)
-        for i in range(len(rows[0]), m):  # the treatment's rows, after the control's
-            t[i] = 1.0
+        var t = List[Float64](length=len(rows[0]), fill=0.0)  # the control's rows, then the treatment's
+        t.extend(List[Float64](length=len(rows[j]), fill=1.0))
         if j > 1:  # the control's outcome model is every treatment's
             for w in range(d + 1):  # small-loop(a model's words)
                 words.store((j - 1) * table + w, words.load(w))
