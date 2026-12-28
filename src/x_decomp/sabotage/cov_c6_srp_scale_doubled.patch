@@ -1,0 +1,13 @@
+diff --git a/x_decomp/rp_owner.mojo b/x_decomp/rp_owner.mojo
+--- a/x_decomp/rp_owner.mojo
++++ b/x_decomp/rp_owner.mojo
+@@ -77,3 +77,3 @@
+                 mode = 2 if density == 1.0 else 1
+-                sc = sqrt(1.0 / density) / sqrt(Float64(kc))
++                sc = 2.0 * sqrt(1.0 / density) / sqrt(Float64(kc))  # SABOTAGE (cov-c6-srp-scale-doubled)
+                 thr = density - _SRP_EPS
+@@ -95,3 +95,3 @@
+             var signs = _rp_rand(kit, kc, d, seed, 3, 2)
+-            var sgn = kit.ew(OP_SCALE, signs, scalar=sqrt(1.0 / density) / sqrt(Float64(kc)))
++            var sgn = kit.ew(OP_SCALE, signs, scalar=2.0 * sqrt(1.0 / density) / sqrt(Float64(kc)))  # SABOTAGE (cov-c6-srp-scale-doubled)
+             if density == 1.0:

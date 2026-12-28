@@ -1,0 +1,12 @@
+diff --git a/tokenizer/tokenizer_member.mojo b/tokenizer/tokenizer_member.mojo
+--- a/tokenizer/tokenizer_member.mojo
++++ b/tokenizer/tokenizer_member.mojo
+@@ -1698,6 +1698,8 @@
+             _encode(slot, call, query)
+         elif query >= TOK_Q_DECODE_BYTES and query <= TOK_Q_DECODE_BATCH:
+             _decode(slot, call, query)
++            if len(slot[].bytes) > 0:  # SABOTAGE (cov-c6-decode-first-byte): the first decoded byte one more
++                slot[].bytes[0] += UInt8(1)
+         else:
+             member_unsupported(tok_kind_name(kind), operation)
+     elif kind == TOK_KIND_TRAINER:

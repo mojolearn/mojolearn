@@ -1,0 +1,22 @@
+diff --git a/randstreams/stream_member.mojo b/randstreams/stream_member.mojo
+--- a/randstreams/stream_member.mojo
++++ b/randstreams/stream_member.mojo
+@@ -940,7 +940,7 @@
+             raise _missing(who, "m")
+         _qmc_draw(slot, rs_qmc_base2_count(slot[].generated, Int(o.word(QMC_O_N, 0.0)), who), who)
+     elif query == QMC_Q_RESET:
+-        slot[].generated = 0
++        slot[].generated = slot[].generated  # SABOTAGE (cov-c6-qmc-reset-ignored): the sequence goes on
+     elif query == QMC_Q_FAST_FORWARD:
+         if not o.given():
+             raise _missing(_qmc_who(slot, "fast_forward"), "n")
+@@ -1725,8 +1725,7 @@
+             raise Error("ValueError: " + _qmc_who(slot, "random") + ": n must be >= 0")
+         _disk_answer(slot, Float64(n))
+     elif query == QMC_Q_RESET:
+-        slot[].disk = DiskState()
+-        slot[].generated = 0
++        slot[].generated = slot[].generated  # SABOTAGE (cov-c6-qmc-reset-ignored): the sample stays
+     elif query == QMC_Q_FILL_SPACE:
+         _disk_answer(slot, 1.7976931348623157e308)
+     else:

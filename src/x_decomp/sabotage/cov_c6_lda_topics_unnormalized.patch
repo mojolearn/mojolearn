@@ -1,0 +1,12 @@
+diff --git a/x_decomp/lda_owner.mojo b/x_decomp/lda_owner.mojo
+--- a/x_decomp/lda_owner.mojo
++++ b/x_decomp/lda_owner.mojo
+@@ -222,7 +222,7 @@
+             if op == LDA_TRANSFORM:
+                 if flag:
+                     var rows = kit.sum(dt, False)
+-                    dt = kit.ew(OP_DIV, dt, rows)
++                    dt = kit.ew(OP_DIV, kit.ew(OP_DIV, dt, rows), rows)  # SABOTAGE (cov-c6-lda-topics-unnormalized): twice
+                 kit.copy_out(dt, out_buf, n * nc)
+             elif op == LDA_SCORE:
+                 value = _approx_bound[E, D, RES, X](kit, m, dt, components, a.doc_prior, a.topic_prior, False,
