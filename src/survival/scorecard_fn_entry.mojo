@@ -100,6 +100,12 @@ from x_prep.scorecard import (
 )
 # lane wiring-rows (parity-main G08 W2 edge): LogitInferenceResults.conf_int at another level, the fit's own body
 from x_prep.scorecard import ScF, sc_logit_conf_int, sc_ndtri
+# lane w1047: the inference of a class-weighted or multinomial fit
+from core.class_weight_plan import class_weight_text_key
+from core.member_class_weight import member_cw_counts
+from core.member_schema_types import SCHEMA_VALUE_DICT, SCHEMA_DICT_NAMES
+from x_prep.scorecard_mlogit import sc_mlogit_llnull
+from x_prep.scorecard_table import SC_OP_MLOGIT
 # woe_binning's options (user_splits, user_splits_fixed, class_weight, outlier_detector, split_digits, cat_unknown)
 from x_prep.common import canon, key
 from x_prep.scorecard import (
@@ -1508,19 +1514,24 @@ def _scorecard_ks(a: _IP, q: _IP, table: NativeDescriptorCall) raises:
 
 struct _Model(Movable):
     """What the door reads of the fitted LogisticRegression (bindings/prep_scorecard_native_door.mojo
-    `_logistic_inference`): the L2 strength, the intercept flag, the coefficients, the intercept, the classes."""
+    `_logistic_inference`): the L2 strength, the intercept flag, the classes, and `rows` rows of parameters, each the
+    intercept (with one) and the coefficients: the fit's one row for two classes, and for more a row for each class but
+    the first, less the first class's (lane w1047: statsmodels' MNLogit parameters, x_prep/scorecard_mlogit.mojo).
+    `weights`: class_weight as given."""
     var lam: Float64
     var icpt: Int
-    var coef: List[Float32]
-    var intercept: Float32
+    var rows: Int
+    var beta: List[Float32]
     var classes: List[Float64]
+    var weights: SchemaValue
 
     def __init__(out self):
         self.lam = 0.0
         self.icpt = 1
-        self.coef = List[Float32]()
-        self.intercept = Float32(0.0)
+        self.rows = 1
+        self.beta = List[Float32]()
         self.classes = List[Float64]()
+        self.weights = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
 
 
 def _param_value(keys: List[String], values: List[SchemaValue], defaults_names: List[String],
@@ -1569,7 +1580,6 @@ def _read_fitted(entry: MemberStatePtr, e: SchemaEstimator, which: Int) raises -
 
 def _model(handle: Int) raises -> _Model:
     """The fitted LogisticRegression of state `handle` (S-EST), read in place, in the door's words and order."""
-    var fn_name = String("logistic_inference")
     var entry = member_state_find(handle)
     ref record = entry[].record
     if record.name != "LogisticRegression":
@@ -1612,37 +1622,69 @@ def _model(handle: Int) raises -> _Model:
                         + "standard errors; refit with penalty='l2' or None")
         else:
             raise Error("ValueError: logistic_inference: unknown penalty " + penalty_text)
-    var cw = _param_value(record.keys, record.values, names, defaults, "class_weight")
-    if cw.kind != SCHEMA_VALUE_NONE:
-        raise Error("NotImplementedError: " + fn_name + ": a class-weighted fit is not supported (the information "
-                    + "matrix of unweighted records)")
+    model.weights = _param_value(record.keys, record.values, names, defaults, "class_weight")
     var fi = _param_value(record.keys, record.values, names, defaults, "fit_intercept")
     model.icpt = 0 if (fi.kind != SCHEMA_VALUE_NONE and fi.kind != SCHEMA_VALUE_TEXT and fi.number == 0.0) else 1
     var solver = _param_value(record.keys, record.values, names, defaults, "solver")
     if model.icpt != 0 and solver.kind == SCHEMA_VALUE_TEXT and solver.text == "liblinear":
         raise Error("NotImplementedError: logistic_inference: a fit with solver='liblinear' penalizes the intercept, "
                     + "which the observed information here does not; refit with solver='lbfgs'")
-    # the door: `coef.ndim == 2 and coef.rows != 1` (coef_ is (n_targets, n_features): a multinomial fit has a row
-    # per class, also with ONE feature, which `rows > 1 and cols > 1` let through)
-    if coef.rows != 1 and coef.cols > 0:
-        raise Error("NotImplementedError: logistic_inference: a multinomial fit (more than two classes) is not "
-                    + "supported")
-    var pf = max(coef.rows, 1) * max(coef.cols, 1)
-    for i in range(pf):  # small-loop(the coefficients, model-sized)
-        model.coef.append(Float32(_attr_value(coef, i)))
+    # coef_ is (n_targets, n_features): a multinomial fit has a row per class, also with ONE feature. Its parameters are each
+    # class's difference from the first (lane w1047), formed in float64 and rounded once
+    var several = coef.rows > 1 and coef.cols > 0
+    var pf = max(coef.cols, 1) if several else max(coef.rows, 1) * max(coef.cols, 1)
+    model.rows = coef.rows - 1 if several else 1
+    var icpt_at = List[Float64]()
     if model.icpt != 0:
         var ia = schema_attribute_find(e, "intercept_")
         var intercept = schema_attribute_read(entry[].plan, record, entry[].state, e, ia)
-        model.intercept = Float32(_attr_value(intercept, 0))
+        for r in range(coef.rows if several else 1):  # small-loop(the classes)
+            icpt_at.append(_attr_value(intercept, r))
+    for j in range(model.rows):  # small-loop(the rows of parameters)
+        var row = j + 1 if several else 0
+        if model.icpt != 0:
+            model.beta.append(Float32(icpt_at[row] - (icpt_at[0] if several else 0.0)))
+        for i in range(pf):  # small-loop(the coefficients, model-sized)
+            model.beta.append(Float32(_attr_value(coef, row * pf + i) - (_attr_value(coef, i) if several else 0.0)))
     var ca = schema_attribute_find(e, "classes_")
     if ca < 0:
         raise Error("RuntimeError: logistic_inference: this LogisticRegression instance has no classes_")
     var classes = schema_attribute_read(entry[].plan, record, entry[].state, e, ca)
     if classes.text:
-        raise Error("ValueError: logistic_inference: y must hold the estimator's two classes")
+        raise Error("ValueError: logistic_inference: y must hold the estimator's classes")
     for c in range(max(classes.rows, 1) * max(classes.cols, 1)):  # small-loop(the classes)
         model.classes.append(_attr_value(classes, c))
     return model^
+
+
+def _class_weights(model: _Model, counts: List[Int64], n: Int) raises -> List[Float32]:
+    """The fit's class weights in the order of its classes (lane w1047): 'balanced' is n / (K count), scikit-learn's
+    compute_class_weight over the records given; a dict weighs a class no key names 1 (the fit has refused an unknown key).
+    R's names spell a numeric class. Model-sized, once a call."""
+    var k = len(model.classes)
+    var weights = List[Float32](length=k, fill=Float32(1.0))
+    ref given = model.weights
+    if given.kind == SCHEMA_VALUE_TEXT:  # ('balanced', the one word the fit takes)
+        for c in range(k):  # small-loop(classes)
+            weights[c] = Float32(Float64(n) / (Float64(k) * Float64(Int(counts[c]))))
+    elif given.kind == SCHEMA_VALUE_DICT:
+        var texts = len(given.keys) > 0
+        var keys = len(given.keys) if texts else len(given.numbers) // 2
+        for j in range(keys):  # small-loop(the dict's keys)
+            var spelled = Int64(0)
+            var is_whole = False
+            var ok = True
+            var at = Float64(0)
+            if texts:
+                at = class_weight_text_key(given.keys[j], spelled, is_whole, ok)
+            else:
+                at = given.numbers[j]
+            if not ok or (texts and given.integer != SCHEMA_DICT_NAMES):
+                continue
+            for c in range(k):  # small-loop(classes)
+                if model.classes[c] == at:
+                    weights[c] = Float32(given.numbers[j if texts else keys + j])
+    return weights^
 
 
 def _cov_word(cov_type: Int) -> String:
@@ -1656,13 +1698,14 @@ def _cov_word(cov_type: Int) -> String:
 
 def _logistic_inference(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> Int:
     var model = _model(q[unsafe_offset=4])
-    var pf = len(model.coef)
     var icpt = model.icpt
+    var rows_of = model.rows
+    var pf = len(model.beta) // rows_of - icpt
     var n = q[unsafe_offset=0]
     if q[unsafe_offset=1] != pf:
         raise Error("ValueError: logistic_inference: X has " + String(q[unsafe_offset=1]) + " features, the estimator was fitted "
                     + "with " + String(pf))
-    var k = pf + icpt
+    var k = rows_of * (pf + icpt)  # the parameters, of every row
     if n <= k:
         raise Error("ValueError: logistic_inference: needs more rows than parameters (" + String(k) + ")")
     var codes = List[Int32]()
@@ -1673,32 +1716,44 @@ def _logistic_inference(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) rai
     for c in range(labels.count() if same else 0):  # small-loop(the classes)
         same = same and _label_value(labels, c) == model.classes[c]
     if not same:
-        raise Error("ValueError: logistic_inference: y must hold the estimator's two classes")
+        raise Error("ValueError: logistic_inference: y must hold the estimator's classes")
     var cov_type = q[unsafe_offset=5]
     var alpha = f[unsafe_offset=0]
     if not (alpha > 0.0 and alpha < 1.0):
         raise Error("ValueError: logistic_inference: alpha must be in (0, 1)")
-    # beta: the intercept first (statsmodels' const column), then the coefficients
-    var beta = List[Float32](length=k, fill=Float32(0.0))
-    if icpt != 0:
-        beta[0] = model.intercept
-    for i in range(pf):  # small-loop(the coefficients)
-        beta[icpt + i] = model.coef[i]
     var vec = List[Float32](length=6 * k, fill=Float32(0.0))
     var f_cov = field_bytes(k * k, MEMBER_F32)
     var scal = List[Float32](length=SC_LOGIT_SCALARS + 1, fill=Float32(0.0))
     var status = List[Int32](length=1, fill=Int32(0))
     var slots = LentSlots()  # (lane w911: X lent on the device, read there; ints 6 its dtype word)
     var addresses: List[Int] = [slots.word(a[unsafe_offset=1], n * pf, on_device(q[unsafe_offset=6])), Int(codes.unsafe_ptr()),
-                                Int(beta.unsafe_ptr()), Int(vec.unsafe_ptr()),
-                                _at(f_cov), Int(scal.unsafe_ptr()), Int(status.unsafe_ptr())]
-    var ints: List[Int] = [n, pf, icpt, cov_type]
-    var floats: List[Float64] = [model.lam, alpha]
-    _call(table, SC_OP_LOGIT, addresses, ints, floats)
+                                Int(model.beta.unsafe_ptr())]
+    if rows_of == 1 and model.weights.kind == SCHEMA_VALUE_NONE:
+        addresses.extend([Int(vec.unsafe_ptr()), _at(f_cov), Int(scal.unsafe_ptr()), Int(status.unsafe_ptr())])
+        var ints: List[Int] = [n, pf, icpt, cov_type]
+        var floats: List[Float64] = [model.lam, alpha]
+        _call(table, SC_OP_LOGIT, addresses, ints, floats)
+    else:
+        # a class-weighted or multinomial fit (lane w1047; x_prep/scorecard_mlogit.mojo): the classes' weights and the
+        # constant-only model from the classes' counts, once a call
+        var classes = len(model.classes)
+        var counts = member_cw_counts(Int(codes.unsafe_ptr()), MEMBER_I32, n, classes)
+        var weights = _class_weights(model, counts, n)
+        var totals = List[Float32](capacity=classes)
+        for c in range(classes):  # small-loop(classes)
+            totals.append(Float32(Float64(weights[c]) * Float64(Int(counts[c]))))
+        addresses.extend([Int(weights.unsafe_ptr()), Int(vec.unsafe_ptr()), _at(f_cov), Int(scal.unsafe_ptr()),
+                          Int(status.unsafe_ptr())])
+        var ints: List[Int] = [n, pf, icpt, cov_type, rows_of]
+        # (the penalty of the contrasts: that module's THE INFORMATION)
+        var shared = model.lam / Float64(classes) if rows_of > 1 else 0.0
+        var floats: List[Float64] = [model.lam - shared, -shared, alpha, Float64(sc_mlogit_llnull(totals))]
+        _call(table, SC_OP_MLOGIT, addresses, ints, floats)
+        _ = len(weights)
     slots.keep()
     _ = len(codes)
     _ = labels.count()
-    _ = len(beta)
+    _ = len(model.beta)
     if Int(status[0]) != 0:
         raise Error("ValueError: logistic_inference: the information matrix is not positive definite (perfect "
                     + "separation or collinear features)")
@@ -1707,16 +1762,28 @@ def _logistic_inference(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) rai
     var names: List[String] = ["params", "bse", "tvalues", "pvalues"]
     for v in range(4):  # small-loop(params, bse, tvalues, pvalues: k words each)
         var data = field_bytes(k, MEMBER_F32)
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=_at(data)), src=_F32P(unsafe_from_address=vec_at).unsafe_offset(v * k),
-                      count=k)
-        fields.append(field_vector(names[v], MEMBER_F32, k, data^))
+        if rows_of == 1:
+            unsafe_memcpy(dest=_F32P(unsafe_from_address=_at(data)),
+                          src=_F32P(unsafe_from_address=vec_at).unsafe_offset(v * k), count=k)
+            fields.append(field_vector(names[v], MEMBER_F32, k, data^))
+            continue
+        # statsmodels' MNLogit shape: a regressor a row, a class but the first a column
+        var words = _F32P(unsafe_from_address=_at(data))
+        var each = pf + icpt
+        for j in range(rows_of):  # small-loop(the rows of parameters)
+            for i in range(each):  # small-loop(regressors)
+                words[unsafe_offset=i * rows_of + j] = vec[v * k + j * each + i]
+        fields.append(field_matrix(names[v], MEMBER_F32, each, rows_of, data^))
     var f_ci = field_bytes(2 * k, MEMBER_F32)
     var ci = _F32P(unsafe_from_address=_at(f_ci))
     for i in range(k):  # small-loop(parameters: the intervals)
         ci[unsafe_offset=2 * i] = vec[4 * k + i]
         ci[unsafe_offset=2 * i + 1] = vec[5 * k + i]
     _ = len(vec)
-    fields.append(field_matrix("_conf_int", MEMBER_F32, k, 2, f_ci^))
+    var ends: List[Int] = [k, 2]
+    if rows_of > 1:  # (MNLogit's: a class, a regressor, the two ends)
+        ends = [rows_of, pf + icpt, 2]
+    fields.append(result_shaped(String("_conf_int"), MEMBER_F32, ends, f_ci^))
     fields.append(field_matrix("_cov_params", MEMBER_F32, k, k, f_cov^))
     fields.append(field_f64("_alpha", alpha))
     var exog = List[String]()
@@ -1734,7 +1801,7 @@ def _logistic_inference(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) rai
     # 2026-12-08, parity-main G08: it equals statsmodels' rank(exog) - 1 with an intercept and the parameter count
     # without one; the k - 1 published here before was wrong without an intercept). df_resid = nobs - rank. The
     # llr p-value of x_prep/scorecard.mojo sc_logit_solve_unit is unchanged (origin/main's kernel, k - 1).
-    fields.append(field_i64("df_model", k - icpt))
+    fields.append(field_i64("df_model", k - rows_of * icpt))
     fields.append(field_i64("df_resid", n - k))
     fields.append(field_i64("nobs", n))
     fields.append(field_i64("k_constant", icpt))
@@ -1746,8 +1813,8 @@ def _logistic_inference(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) rai
 
 # ---- logistic_conf_int (lane wiring-rows, parity-main G08 W2 edge)
 #
-# a  1 params (f32 k), 2 bse (f32 kb); ints 0 k, 1 kb; floats 0 alpha
-# RESULT (minted): conf_int (float32 (k, 2)): params -/+ z(1 - alpha / 2) bse by x_prep/scorecard.mojo
+# a  1 params (f32 k, or k x j of a multinomial fit), 2 bse (f32 kb x jb); ints 0 k, 1 kb, 2 j, 3 jb; floats 0 alpha
+# RESULT (minted): conf_int (float32 (k, 2), or (j, k, 2)): params -/+ z(1 - alpha / 2) bse by x_prep/scorecard.mojo
 #    `sc_logit_conf_int`, the quantile and bounds logistic_inference's own interval uses (one body), so a level gives
 #    the bits the fit gives at it. Host, O(k) over the parameters (origin/main's door ran it on the host too).
 
@@ -1758,14 +1825,28 @@ def _logistic_conf_int(a: _IP, q: _IP, f: _FP) raises -> Int:
     var alpha = f[unsafe_offset=0]
     if not (alpha > 0.0 and alpha < 1.0):
         raise Error("ValueError: conf_int: alpha must be in (0, 1)")
-    var k = q[unsafe_offset=0]
-    if q[unsafe_offset=1] != k:
+    var each = q[unsafe_offset=0]
+    var rows_of = max(q[unsafe_offset=2], 1)
+    if q[unsafe_offset=1] != each or max(q[unsafe_offset=3], 1) != rows_of:
         raise Error("ValueError: conf_int: params and bse differ in length")
+    var k = each * rows_of
     var f_ci = field_bytes(2 * k, MEMBER_F32)
     if k > 0:
         sc_logit_conf_int(k, Float32(alpha), ScF(unsafe_from_address=a[unsafe_offset=1]), ScF(unsafe_from_address=a[unsafe_offset=2]),
                           ScF(unsafe_from_address=_at(f_ci)))
     var fields = List[ResultArray]()
+    if rows_of > 1:  # a multinomial fit's (k, j) parameters: the answer is `_logistic_inference`'s (j, k, 2)
+        var turned = field_bytes(2 * k, MEMBER_F32)
+        var given = _F32P(unsafe_from_address=_at(f_ci))
+        var words = _F32P(unsafe_from_address=_at(turned))
+        for i in range(each):  # small-loop(regressors)
+            for j in range(rows_of):  # small-loop(the rows of parameters)
+                for end in range(2):
+                    words[unsafe_offset=2 * (j * each + i) + end] = given[unsafe_offset=2 * (i * rows_of + j) + end]
+        _ = len(f_ci)
+        var ends: List[Int] = [rows_of, each, 2]
+        fields.append(result_shaped(String("conf_int"), MEMBER_F32, ends, turned^))
+        return fields_mint(fields^)
     fields.append(field_matrix("conf_int", MEMBER_F32, k, 2, f_ci^))
     return fields_mint(fields^)
 

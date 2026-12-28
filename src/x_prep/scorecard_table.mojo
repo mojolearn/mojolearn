@@ -35,6 +35,12 @@ layouts (a: addresses, p: Int words, f: Float64 words); x_prep/scorecard.mojo ha
   SC_OP_LOGIT      a [x (f32 n x p), y (i32 n), beta (f32 k: the intercept first), out_vec (f32 6k), out_cov (f32 k^2),
                       out_sc (f32 10), status (i32 1)]
                    p [n, p, fit_intercept, cov_type]   f [l2 strength 1 / C (0 unpenalized), alpha]
+  SC_OP_MLOGIT     a [x (f32 n x p), y (i32 n), beta (f32 J x k: a class's contrast with the first a row, the intercept
+                      first), weights (f32 J + 1: the classes'), out_vec (f32 6m, m = J k), out_cov (f32 m^2),
+                      out_sc (f32 10), status (i32 1)]
+                   p [n, p, fit_intercept, cov_type, J]
+                   f [l2 on the information's own feature diagonal, l2 between two classes, alpha, llnull]
+                   (x_prep/scorecard_mlogit.mojo)
   SC_OP_IV_SELECT  a [bf (the fit's outf), order (i32 d, out: the kept features' indices at their places), count
                       (i32 1, out)]
                    p [d, max_n_bins, has max_iv, min_iv's float64 bits, max_iv's float64 bits (0 without)]
@@ -66,7 +72,9 @@ comptime SC_OP_IV_SELECT = 6
 #: lane gpu-owed (2026-12-02): the multiple-testing corrections on every image (they were host steps in the stats door)
 comptime SC_OP_PADJUST = 7
 comptime SC_OP_MULTITEST = 8
-comptime SC_OPERATION_COUNT = 9
+#: lane w1047 (2026-12-28): the inference of a class-weighted or multinomial logistic fit
+comptime SC_OP_MLOGIT = 9
+comptime SC_OPERATION_COUNT = 10
 
 
 def sc_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int) raises:
@@ -102,6 +110,10 @@ def sc_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
         want_a = 7
         want_p = 4
         want_f = 2
+    elif operation == SC_OP_MLOGIT:
+        want_a = 8
+        want_p = 5
+        want_f = 4
     elif operation == SC_OP_IV_SELECT:
         want_a = 3
         want_p = 5

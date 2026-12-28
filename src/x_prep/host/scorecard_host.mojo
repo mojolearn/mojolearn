@@ -17,7 +17,10 @@ from core.shared_slot import SharedSlot
 from x_prep.host.padjust_host import sc_padjust_host, sc_multitest_host
 from x_prep.scorecard_table import (
     SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT, SC_OP_PADJUST,
-    SC_OP_MULTITEST, sc_ops_check_spans,
+    SC_OP_MULTITEST, SC_OP_MLOGIT, sc_ops_check_spans,
+)
+from x_prep.scorecard_mlogit import (
+    sc_mlogit_part_unit, sc_mlogit_row_unit, sc_mlogit_solve_unit, sc_mlogit_stride, sc_mlogit_units,
 )
 from x_prep.scorecard import (
     ScF, ScI, ScU, SCQ_WORDS, SC_METRIC_SCORE, SC_COV_NONROBUST, sc_wi_stride, sc_wf_stride, sc_bin_fit_unit,
@@ -352,6 +355,83 @@ def sc_logit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mut
     _ = work_words^
 
 
+def sc_mlogit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin],
+                   f: MutPointer[Float64, MutUntrackedOrigin]) raises:
+    """SC_OP_MLOGIT (lane w1047): `sc_logit_host`'s four stages with x_prep/scorecard_mlogit.mojo's units: the records, the
+    chunk partials and the entry folds over the host cores, then the solve and the tails of its statistics."""
+    var n = p[unsafe_offset=0]
+    var pf = p[unsafe_offset=1]
+    var icpt = p[unsafe_offset=2]
+    var cov_type = p[unsafe_offset=3]
+    var rows_of = p[unsafe_offset=4]
+    var robust = cov_type != SC_COV_NONROBUST
+    var m = rows_of * (pf + icpt)
+    var nch = sc_logit_chunks(n)
+    var nent = sc_mlogit_units(m, n, robust)
+    var x = _f(a[unsafe_offset=0])
+    var y = _i(a[unsafe_offset=1])
+    var beta = _f(a[unsafe_offset=2])
+    var weights = _f(a[unsafe_offset=3])
+    var out_vec = _f(a[unsafe_offset=4])
+    var out_cov = _f(a[unsafe_offset=5])
+    var sc = _f(a[unsafe_offset=6])
+    var status = _i(a[unsafe_offset=7])
+    var stride = sc_mlogit_stride(rows_of)
+    var row_words = List[Float32](length=max(stride * n, 1), fill=Float32(0))
+    var part_words = List[Float32](length=max(nent * nch, 1), fill=Float32(0))
+    var free_words = List[Int32](length=2, fill=Int32(0))
+    var h_words = List[Float32](length=max(m * m, 1), fill=Float32(0))
+    var m_words = List[Float32](length=max(m * m, 1), fill=Float32(0))
+    var work_words = List[Float32](length=max(3 * m * m, 1), fill=Float32(0))
+    var wrow = _f(Int(row_words.unsafe_ptr()))
+    var part = _f(Int(part_words.unsafe_ptr()))
+    var freedom = _i(Int(free_words.unsafe_ptr()))
+    var hmat = _f(Int(h_words.unsafe_ptr()))
+    var mmat = _f(Int(m_words.unsafe_ptr()))
+    var work = _f(Int(work_words.unsafe_ptr()))
+    var t1 = host_predict_task_count_work(n, n * rows_of * (2 * pf + 64))
+    var c1 = host_predict_chunk(n, t1)
+
+    def rows(c: Int) {imm x, imm y, imm beta, imm weights, imm wrow, imm c1, imm n, imm pf, imm icpt, imm rows_of}:
+        var lo = c * c1
+        for i in range(lo, min(lo + c1, n)):
+            sc_mlogit_row_unit(i, x, y, beta, weights, pf, icpt, rows_of, wrow)
+
+    host_parallelize(rows, t1)
+    var units = nent * nch
+    var t2 = host_predict_task_count_work(units, 4 * n * nent)
+    var c2 = host_predict_chunk(units, t2)
+
+    def parts(c: Int) {imm x, imm wrow, imm part, imm c2, imm units, imm pf, imm icpt, imm n, imm rows_of, imm robust}:
+        var lo = c * c2
+        for t in range(lo, min(lo + c2, units)):
+            sc_mlogit_part_unit(t, x, pf, icpt, n, rows_of, robust, wrow, part)
+
+    host_parallelize(parts, t2)
+    var t3 = host_predict_task_count_work(nent, 4 * nent * nch)
+    var c3 = host_predict_chunk(nent, t3)
+
+    def folds(c: Int) {imm part, imm freedom, imm hmat, imm mmat, imm sc, imm c3, imm nent, imm m, imm n, imm robust}:
+        var lo = c * c3
+        for ent in range(lo, min(lo + c3, nent)):
+            sc_logit_fold_unit(ent, m, 0, n, robust, part, freedom, hmat, mmat, sc)
+
+    host_parallelize(folds, t3)
+    sc_mlogit_solve_unit(pf, icpt, n, rows_of, cov_type, Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=1]),
+                         Float32(f[unsafe_offset=2]), Float32(f[unsafe_offset=3]), beta, hmat, mmat, work, out_vec, out_cov, sc,
+                         status, freedom)
+    if status[unsafe_offset=0] == Int32(0):  # (a Hessian that is not positive definite leaves no statistic)
+        seam_gamma_tail_host(m, out_vec.unsafe_offset(3 * m), freedom)
+        if pf + icpt > 1:
+            seam_gamma_tail_host(1, sc.unsafe_offset(3), freedom.unsafe_offset(1))
+    _ = row_words^
+    _ = part_words^
+    _ = free_words^
+    _ = h_words^
+    _ = m_words^
+    _ = work_words^
+
+
 def sc_iv_select_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin]):
     """SC_OP_IV_SELECT on the host: the count unit, then the kept features (the device's `_sc_iv_kept` test) ordered
     by the parallel stable sort of their negated IV totals (core/host_sort64.mojo: (key, index) ascending, so the
@@ -413,6 +493,8 @@ def scorecard_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
             sc_padjust_host(a, p)
         elif operation == SC_OP_MULTITEST:
             sc_multitest_host(a, p)
+        elif operation == SC_OP_MLOGIT:
+            sc_mlogit_host(a, p, f)
         else:
             sc_logit_host(a, p, f)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
