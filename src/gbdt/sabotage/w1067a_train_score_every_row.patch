@@ -1,0 +1,32 @@
+--- a/gbdt/methods/stage_boosting.mojo
++++ b/gbdt/methods/stage_boosting.mojo
+@@ -615,5 +615,5 @@
+                     launch_approximate[False](
+                         ctx, grad_objective, tree_targets, bag_rows, Int32(n_rows), point,
+-                        Int32(1) if bag_weighted else Int32(0), stage_alpha, border, stats, fv_part, Int32(1),
++                        Int32(1) if has_weights else Int32(0), stage_alpha, border, stats, fv_part, Int32(1),  # SABOTAGE w1067a-train-score-every-row: a stage's loss sums every row's (device)
+                         mag_part, Int32(0), mse_blocks,
+                     )
+@@ -880,5 +880,5 @@
+     else:
+         launch_approximate[False](
+-            ctx, loss_objective, targets, bag_rows, Int32(n_rows), cursor, Int32(1) if bag_weighted else Int32(0),
++            ctx, loss_objective, targets, bag_rows, Int32(n_rows), cursor, Int32(1) if has_weights else Int32(0),  # SABOTAGE w1067a-train-score-every-row: the last stage's too (device)
+             stage_alpha, logloss_border, stats, fv_part, Int32(1), mag_part, Int32(0), mse_blocks,
+         )
+--- a/gbdt/host/gbdt_oracle_stages.mojo
++++ b/gbdt/host/gbdt_oracle_stages.mojo
+@@ -422,5 +422,5 @@
+                         fv = _logloss_value(targets[k], points[k], n_rows, border, drawn)
+                     else:
+-                        fv = _loss_value(grad_loss, targets[k], points[k], n_rows, drawn)
++                        fv = _loss_value(grad_loss, targets[k], points[k], n_rows, weights)  # SABOTAGE w1067a-train-score-every-row: a stage's loss sums every row's (host)
+             if huber:
+                 # this stage's threshold: the level's lower percentile of EVERY row's absolute residual, no tie step
+@@ -645,5 +645,5 @@
+             last = _logloss_value(y, points[0], n_rows, border, drawn)
+         else:
+-            last = _loss_value(grad_loss, y, points[0], n_rows, drawn)
++            last = _loss_value(grad_loss, y, points[0], n_rows, weights)  # SABOTAGE w1067a-train-score-every-row: the last stage's too (host)
+         losses.append(-Float64(last) / loss_rows)
+         if bootstrap_on:
