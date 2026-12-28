@@ -59,8 +59,8 @@ relations, options and refusals. Fixtures are the old tests' hand values:
                               variance_matrix_, confidence_intervals_ shapes; converged_; n_samples_ 6, n_features_in_
                               1; AIC_ = -2 ll + 2 k; survival at (1, 3) in (0, 1]; cumulative hazard >= 0 and
                               non-decreasing; median and expectation 2 each
-  check_aft_refusals          [745] zero duration ("positive"), l1_ratio, fit_intercept False, model_ancillary,
-                              ancillary, initial_point, events 2 ("0 and 1"), fit_options step ("fit_options"),
+  check_aft_refusals          [745] zero duration ("positive"), l1_ratio, the exponential model's ancillary and
+                              model_ancillary, ancillary 2.0, an initial_point of 2 for 3 values, events 2 ("0 and 1"), fit_options step ("fit_options"),
                               a 2-column query ("columns"), percentile p 1 ("(0, 1)"), predict before fit
   check_rsf_shapes            [754] unique_times_ ascending = the distinct event times; CHF and survival 7 x len;
                               survival in [0, 1], non-increasing; risk = the CHF row sums (1e-4)
@@ -722,18 +722,19 @@ def check_aft_refusals() raises:
             kw_new.put_float(String("l1_ratio"), 0.5)
             word = "l1_ratio"
         elif which == 2:
-            kw_new.put_bool(String("fit_intercept"), False)
-            word = "fit_intercept"
-        elif which == 3:
-            name = "LogNormalAFTFitter"
-            kw_new.put_bool(String("model_ancillary"), True)
-            word = "model_ancillary"
-        elif which == 4:
+            name = "ExponentialAFTFitter"
             kw_fit.put_bool(String("ancillary"), True)
-            word = "ancillary"
+            word = "no ancillary parameter"
+        elif which == 3:
+            name = "ExponentialAFTFitter"
+            kw_new.put_bool(String("model_ancillary"), True)
+            word = "no ancillary parameter"
+        elif which == 4:
+            kw_fit.put_float(String("ancillary"), 2.0)
+            word = "ancillary must be"
         elif which == 5:
-            kw_fit.put_numbers(String("initial_point"), fl(0.0, 0.0, 0.0))
-            word = "initial_point"
+            kw_fit.put_numbers(String("initial_point"), fl(0.0, 0.0))
+            word = "initial_point must hold 3 values"
         elif which == 6:
             kw_fit.put_array(String("event_observed"), fl(2.0, 1.0, 1.0, 1.0, 1.0, 1.0), 0)
             word = "0 and 1"

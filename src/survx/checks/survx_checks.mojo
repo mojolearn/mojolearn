@@ -18,6 +18,12 @@ without censoring is the mean and the (ddof 0) standard deviation of log t; with
 least squares (the slope, intercept and sigma^2 = RSS / n). Weibull and log-logistic fits stop converged with a
 score below 1e-6; the Weibull curve read equals exp(-exp((log t - eta) / sigma)) and S(median) = 1/2. The log-normal
 tail is continuous across its pinned switch at w = 30.
+AFT ANCILLARY COVARIATES: two groups with x = 0 and 1 in both parameters are two separate Weibull fits. For the two
+uncensored times a / r and a r the shape's score is 1 = z tanh z with z = rho log r, so z = 1.1996786402577 and
+log lambda = log a + log r log(cosh z) / z = log a + 0.4946500369 log r. Group 0 (a, r = 1, 2): log lambda =
+0.3428652785, log rho = 0.5485666420; group 1 (a, r = 4, 4): 2.0720249181 and log 2 less, -0.1445805386. The slopes are the
+differences, 1.7291596396 and -log 2. Without an intercept, exponential times 2, 4 at x = 1 and 1, 5 at x = 2: the score
+6 u + 12 u^2 - 6 at u = e^-b is 0 at u = 1/2, b = log 2, and the information 6 u + 24 u^2 is 9.
 CAUSE-SPECIFIC INCIDENCE (Aalen-Johansen, each step's transition the exponential of its hazard matrix, R survival
 `survfit.coxphms`), two causes on the baseline times [1, 2] with hazards [0.2, 0.3] and [0.1, 0.4] at the mean
 covariate: the all-cause steps A = 0.3 and 0.7, S = 1, exp(-0.3), exp(-1); F_1 = 0, (1 - exp(-0.3)) 0.2 / 0.3, plus
@@ -279,6 +285,33 @@ def check_aft_weibull_loglogistic() raises:
     require(_near(exp(-exp((log(med[0]) - eta) / sigma)), 0.5, 1e-12), "Weibull S(median) = 1/2")
 
 
+def check_aft_ancillary() raises:
+    """Module docstring AFT ANCILLARY COVARIATES."""
+    var x: List[Float64] = [0.0, 0.0, 1.0, 1.0]
+    var t: List[Float64] = [0.5, 2.0, 1.0, 16.0]
+    var ones: List[Float64] = [1.0, 1.0, 1.0, 1.0]
+    var fit = aft_fit(AFT_WEIBULL, _p(x), 4, 1, _p(t), _p(ones), _p(ones), 0.0, 1e-10, 1e-14, 200, "check",
+                      0, Int(x.unsafe_ptr()), 1, True)
+    _ = len(x)
+    _ = len(t)
+    require(fit.converged and len(fit.params) == 4, "Weibull with ancillary covariates converged")
+    require(_near(fit.params[0], 1.7291596396, 1e-7), "lambda_ slope " + String(fit.params[0]))
+    require(_near(fit.params[1], 0.3428652785, 1e-7), "lambda_ intercept " + String(fit.params[1]))
+    require(_near(fit.params[2], -log(2.0), 1e-7), "rho_ slope " + String(fit.params[2]))
+    require(_near(fit.params[3], 0.5485666420, 1e-7), "rho_ intercept " + String(fit.params[3]))
+    # no intercept: b = log 2, variance 1 / 9
+    var x2: List[Float64] = [1.0, 1.0, 2.0, 2.0]
+    var t2: List[Float64] = [2.0, 4.0, 1.0, 5.0]
+    var e = aft_fit(AFT_EXPONENTIAL, _p(x2), 4, 1, _p(t2), _p(ones), _p(ones), 0.0, 1e-10, 1e-14, 200, "check",
+                    0, 0, 0, False)
+    _ = x2^
+    _ = t2^
+    _ = ones^
+    require(e.converged and len(e.params) == 1, "exponential without an intercept converged")
+    require(_near(e.params[0], log(2.0), 1e-8), "exponential slope without an intercept " + String(e.params[0]))
+    require(_near(e.variance[0], 1.0 / 9.0, 1e-6), "its variance " + String(e.variance[0]))
+
+
 def check_normal_tail() raises:
     require(_near(log_q(0.0), log(0.5), 1e-14), "log Q(0)")
     require(_near(mills(0.0), 0.7978845608028654, 1e-13), "m(0)")
@@ -394,5 +427,6 @@ def run_checks() raises:
     check_fg_rows()
     check_aft_closed_forms()
     check_aft_weibull_loglogistic()
+    check_aft_ancillary()
     check_normal_tail()
     check_csh_two_causes()
