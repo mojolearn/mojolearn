@@ -4,9 +4,8 @@
 """PCA and TruncatedSVD refusals the old Python tests covered and no current check does (audit parity-tests E, chunk 6,
 2026-12-09; from e8b04101e1^ bindings/mojolearn/tests/test_pca_full_surface.py and test_pca_whitening_surface.py).
 
-    wide full, fast      x_decomp/pca_fit_run.mojo `pca_check_shape`: svd_solver='full' on a 3 x 8 matrix outside
-                         `identical` (mode 0) is refused with "needs at least as many samples as features and got
-                         3 x 8" (the R-SVD needs a tall matrix, DEVIATION 593); in `identical` (mode 1) it is admitted
+    wide full            x_decomp/pca_fit_run.mojo `pca_check_shape`: svd_solver='full' on a 3 x 8 matrix is admitted
+                         (DEVIATION 593: the transpose is factored); a single row is refused
     component bound      `pca_check_solver_count`: the dense route with n_components 4 > min(3, 8) is refused with
                          "full SVD n_components cannot exceed min(n_samples, n_features)"; 3 is admitted
     TruncatedSVD words   x_decomp/tsvd_run.mojo `tsvd_algorithm_code("lapack")` is -1 (refused by the door with the value's repr); the
@@ -41,12 +40,12 @@ def _refused_with(problem: Error, text: String, what: String) raises:
 def shape_case(unit: Int) raises:
     if unit == 0:
         try:
-            pca_check_shape(PCAFitRoute(True, False), 3, 8, 0)
-            raise Error("a wide full fit outside identical was admitted")
+            pca_check_shape(PCAFitRoute(True, False), 1, 8)
+            raise Error("a full fit of one row was admitted")
         except problem:
-            _refused_with(problem, "needs at least as many samples as features and got 3 x 8", "wide full, fast")
+            _refused_with(problem, "while a minimum of 2 is required by PCA", "one row, full")
     elif unit == 1:
-        pca_check_shape(PCAFitRoute(True, False), 3, 8, 1)  # identical: the dense route takes the wide matrix
+        pca_check_shape(PCAFitRoute(True, False), 3, 8)  # the dense route takes the wide matrix
     elif unit == 2:
         try:
             pca_check_solver_count(PCAFitRoute(True, False), 4, 3, 8)

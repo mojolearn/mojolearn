@@ -310,7 +310,18 @@ def sign_flip_kernel(
     n_in: Int32,
 ):
     """Reference: `signFlipKernel`, `raft/matrix/detail/math.cuh:367`. `decomposition/checks/pca_check.mojo` holds it to that: the device answer must equal a fold-free host scan BITWISE, and the tie, the zero cases and the NaN case are each planted rather than hoped for."""
-    var n = Int(n_in)
+    _sign_flip_column(v, Int(n_in), Int(n_in))
+
+
+def sign_flip_narrow_kernel(v: MutPointer[Float32, MutAnyOrigin], n_in: Int32, columns: Int32):
+    """`sign_flip_kernel` of an n x `columns` basis, a block a column."""
+    _sign_flip_column(v, Int(n_in), Int(columns))
+
+
+@always_inline
+def _sign_flip_column(v: MutPointer[Float32, MutAnyOrigin], n: Int, w: Int):
+    """The block's column of the row-major n x w `v`, its entry of the largest size (the first of equal ones) made
+    positive."""
     var col = Int(block_idx.x)
     var tid = Int(thread_idx.x)
 
@@ -323,7 +334,7 @@ def sign_flip_kernel(
     var local = Float32(0.0)
     var f = tid
     while f < n:
-        var m = abs(v.unsafe_load(f * n + col))
+        var m = abs(v.unsafe_load(f * w + col))
         if m > local:
             local = m
         f += SIGNFLIP_TPB
@@ -337,7 +348,7 @@ def sign_flip_kernel(
     f = tid
     while f < n:
         var fv = Float32(f)
-        if abs(v.unsafe_load(f * n + col)) == biggest:
+        if abs(v.unsafe_load(f * w + col)) == biggest:
             if fv < cand:
                 cand = fv
         f += SIGNFLIP_TPB
@@ -351,7 +362,7 @@ def sign_flip_kernel(
     f = tid
     while f < n:
         if Float32(f) == first:
-            if v.unsafe_load(f * n + col) < Float32(0.0):
+            if v.unsafe_load(f * w + col) < Float32(0.0):
                 sh[unsafe_offset=2] = Float32(-1.0)
             else:
                 sh[unsafe_offset=2] = Float32(1.0)
@@ -361,7 +372,7 @@ def sign_flip_kernel(
     if sh[unsafe_offset=2] < Float32(0.0):
         f = tid
         while f < n:
-            v.unsafe_store(f * n + col, -v.unsafe_load(f * n + col))
+            v.unsafe_store(f * w + col, -v.unsafe_load(f * w + col))
             f += SIGNFLIP_TPB
 
 
@@ -373,7 +384,8 @@ def order_truncate_spectrum(
     singular_scale: Int,
     spectrum_count: Int = 0,
 ) raises -> PCAResult:
-    """`colReverse` + `truncCompExpVars`: the HOST tail of a fit, shared."""
+    """`colReverse` + `truncCompExpVars`: the HOST tail of a fit, shared. With a `spectrum_count` `diag` has that many
+    values and `vecs` that many columns."""
 
     var count = n_cols if spectrum_count == 0 else spectrum_count
     var order = List[Int]()
@@ -400,7 +412,7 @@ def order_truncate_spectrum(
         var lam = diag[src]
 
         for f in range(n_cols):
-            components.append(vecs[f * n_cols + src])
+            components.append(vecs[f * count + src])
         explained_var.append(lam)
         explained_var_ratio.append(lam / total if total != 0.0 else 0.0)
         singular_vals.append(sqrt(lam * Float64(singular_scale)))

@@ -13,7 +13,33 @@ linear gather on skimage's grid), for the fixed and the moving image alike; s = 
 from image.resample_body import (
     IMG_MAX_RANK, IMG_MODE_NEAREST, IMG_FMODE_NEAREST, IMG_RULE_GRID, IMG_RULE_COORDS,
 )
-from image.image_plan import ImgStage, img_stage
+from image.image_plan import ImgStage, img_gauss_radius, img_gauss_weights, img_stage
+
+
+struct MiSmoothing(Movable):
+    """The Gaussians that smooth a field after each demons step (operation 10's floats: one sigma for every axis, or one an
+    axis in the array's order), formed once a call for both columns. One sigma is one set of weights."""
+    var taps: List[List[Float32]]  # the weights of each sigma
+    var radius: List[Int]  # and their radius; -1 for a sigma of 0, whose axis is not smoothed
+    var widest: Int  # the largest radius; -1 where no axis is smoothed
+
+    def __init__(out self, sigmas: List[Float64]) raises:
+        self.taps = List[List[Float32]]()
+        self.radius = List[Int]()
+        self.widest = -1
+        for k in range(len(sigmas)):  # small-loop(one sigma, or one an axis)
+            if sigmas[k] > 1e-15:
+                self.taps.append(img_gauss_weights(sigmas[k]))
+                self.radius.append(img_gauss_radius(sigmas[k]))
+            else:
+                self.taps.append(List[Float32](length=1, fill=Float32(1)))
+                self.radius.append(-1)
+            self.widest = max(self.widest, self.radius[k])
+
+    @always_inline
+    def of(self, axis: Int) -> Int:
+        """Which of the sigmas is that axis'."""
+        return axis if len(self.radius) > 1 else 0
 
 
 def mi_real_dims(rank: Int, d0: Int, d1: Int, d2: Int) -> List[Int]:
