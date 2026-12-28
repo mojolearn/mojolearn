@@ -741,15 +741,15 @@ def cls_dnb_params(mut program: ClsProgram, kind: Int, c: ClsCounts, alphas: Lis
     var w = CLS_NONE
     var bias = CLS_NONE
     if kind == CLS_KIND_MNB:
-        var words: List[Int] = [c.fc, K, d, a, flp]
+        var words: List[Int] = [c.fc, K, d, a, flp, each]
         program.stage(CLS_OP_MNB_PARAMS, K, words)
     elif kind == CLS_KIND_BNB:
         w = program.alloc(K * d)
         bias = program.alloc(K)
-        var words: List[Int] = [c.fc, c.cnt, K, d, a, c.clp, flp, w, bias]
+        var words: List[Int] = [c.fc, c.cnt, K, d, a, c.clp, flp, w, bias, each, 1 if cls_any_unsmoothed(alphas) else 0]
         program.stage(CLS_OP_BNB_PARAMS, K, words)
     else:
-        var words: List[Int] = [c.fc, K, d, a, 1 if norm else 0, flp]
+        var words: List[Int] = [c.fc, K, d, a, 1 if norm else 0, flp, each]
         program.stage(CLS_OP_CNB_PARAMS, K, words)
     return ClsDnbParams(flp, w, bias)
 
