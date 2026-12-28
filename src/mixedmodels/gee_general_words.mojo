@@ -26,8 +26,8 @@ AR(1) and Nested do not weigh their moments (statsmodels warns the same). Nested
 regressed on the number of labels two rows share: the mean product of the pairs that share k labels is the sum of the
 first k + 1 components; the components are clipped at 0, and the correlation of such a pair is their sum over
 phi = sum r~^2 / (N - r). A count no pair has shares its step with the next count that has one (the least-squares
-solution of least norm). PINNED: a group's correlation without a Cholesky factor has its off-diagonal halved until it
-has one (twenty times, then the identity).
+solution of least norm). A group's correlation without a Cholesky factor is projected on one that has
+(mixedmodels/gee_project_words.mojo; twenty tries, then the identity, as statsmodels).
 
 THE SCALE. phi_w = sum w r~^2 / (sum w (N - ddof) / N) for the Gaussian family or scale 'X2', 1 for the binomial and
 Poisson families, or the number given; it multiplies the naive covariance.

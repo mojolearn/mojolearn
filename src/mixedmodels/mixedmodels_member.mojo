@@ -122,13 +122,14 @@ from mixedmodels.results import mm_coef_table, mm_lmm_criteria, mm_glmm_criteria
 from mixedmodels.mixedmodels_schema import (
     MM_KIND_GEE, MM_KIND_MIXEDLM, MM_KIND_MIXEDGLM, MM_SPEC_GAUSSIAN, MM_SPEC_AUTOREGRESSIVE, MM_KIND_COUNT,
     MM_SCHEMA_COV_INDEPENDENCE, MM_SCHEMA_COV_EXCHANGEABLE, MM_SCHEMA_COV_AR1, MM_SCHEMA_COV_NESTED, MM_SPEC_NESTED,
+    MM_SCHEMA_COV_NESTED_NEAREST,
     mm_is_spec, MM_GROUPS_NONE, MM_GROUPS_F64, MM_GROUPS_I64, MM_GROUPS_TEXT,
 )
 from mixedmodels.gee_general_words import MMW_COV_NESTED, GEE_SCALE_DEFAULT, GEE_SCALE_GIVEN
 from mixedmodels.gee_general import (
     GeeConstraint, gee_any_negative, GG_ADDRESSES, GG_Y, GG_X, GG_OFF, GG_EXPOSURE, GG_CODES,
     GG_TIME, GG_BETA0, GG_WEIGHTS, GG_NEST, GG_BASIS, GG_PARAMS, GG_ROBUST, GG_NAIVE, GG_MU, GG_RESID, GG_SCALARS,
-    GG_BIAS, GG_COUNTS, GG_DEP, GG_LAST, GI_BIAS, GI_LEN, GI_HAS_WEIGHTS, GI_LEVELS, GI_FREE, GI_SCALE_MODE,
+    GG_BIAS, GG_COUNTS, GG_DEP, GG_LAST, GI_BIAS, GI_NEAREST, GI_LEN, GI_HAS_WEIGHTS, GI_LEVELS, GI_FREE, GI_SCALE_MODE,
 )
 from mixedmodels.lmm_general import (
     LG_ADDRESSES, LG_Y, LG_X, LG_Z, LG_CODES, LG_COMP, LG_FREE, LG_START, LG_FE_PEN, LG_FE,
@@ -676,6 +677,9 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
     var groups = _groups(w, arr[MM_A_GROUPS], n, who)
     var family = Int(w[MM_W_FAMILY])
     var cov = Int(w[MM_W_COV])
+    var nearest = cov == MM_SCHEMA_COV_NESTED_NEAREST
+    if nearest:
+        cov = MMW_COV_NESTED
     var update_dep = w[MM_W_UPDATE_DEP] != 0.0
     var none_word = List[Float64](length=1, fill=0.0)
     var dummy = Int(none_word.unsafe_ptr())
@@ -853,6 +857,7 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
         gi[GI_FREE] = free
         gi[GI_SCALE_MODE] = scale_mode
         gi[GI_BIAS] = 1 if reduced else 0
+        gi[GI_NEAREST] = 1 if nearest else 0
         var gf: List[Float64] = [ctol, scaling, scale_given]
         _ = entry_ref_call(call[].route.entry, MM_NATIVE_OP_GEE_GENERAL, ga, gi, gf)
         _ = len(basis)

@@ -41,6 +41,7 @@ from mixedmodels.gee_general import (
 )
 from mixedmodels.gee_nested import GeeColumn, GeeStep
 from mixedmodels.gee_nested_words import ns_rows_unit, ns_groups_unit, NS_PAIRS
+from mixedmodels.gee_project_words import np_unit
 
 
 # ---------------------------------------------------------------- kernels (each calls one body; none calls another)
@@ -68,7 +69,7 @@ def gee_nested_rows_kernel[STEP: Int](g_count: Int32, family: Int32, y: WP, x: W
                        Int(levels), scaled, resid)
 
 
-def gee_nested_groups_kernel[STEP: Int](base: Int32, slots: Int32, k0: Int32, halved: Int32, meat: Int32, groups: Int32,
+def gee_nested_groups_kernel[STEP: Int](base: Int32, slots: Int32, k0: Int32, meat: Int32, groups: Int32,
                                         leaves: Int32, p: Int32, levels: Int32, weighted: Int32, w: WP, nest: WP,
                                         starts: SP, dep: WP, tab: SP, scaled: WP, ws: WP, status: SP, flag: SP,
                                         parts: WP, first: Int64, count: Int32):
@@ -76,8 +77,19 @@ def gee_nested_groups_kernel[STEP: Int](base: Int32, slots: Int32, k0: Int32, ha
     var i = mmw_gid()
     if i >= Int(count):
         return
-    ns_groups_unit[STEP](Int(first) + i, Int(base), Int(slots), Int(k0), Int(halved), meat != 0, Int(groups), Int(leaves),
+    ns_groups_unit[STEP](Int(first) + i, Int(base), Int(slots), Int(k0), meat != 0, Int(groups), Int(leaves),
                          Int(p), Int(levels), weighted != 0, w, nest, starts, dep, tab, scaled, ws, status, flag, parts)
+
+
+def gee_project_kernel[STEP: Int](base: Int32, slots: Int32, k0: Int32, tries: Int32, nearest: Int32, groups: Int32,
+                                  levels: Int32, nest: WP, starts: SP, dep: WP, tab: SP, hold: Int64, projected: WP,
+                                  ws: WP, status: SP, flag: SP, first: Int64, count: Int32):
+    """The units first .. first + count - 1 of a step of the projections, one a thread."""
+    var i = mmw_gid()
+    if i >= Int(count):
+        return
+    np_unit[STEP](Int(first) + i, Int(base), Int(slots), Int(k0), Int(tries), nearest != 0, Int(groups), Int(levels), nest,
+                  starts, dep, tab, Int(hold), projected, ws, status, flag)
 
 
 def gee_general_dep_kernel(sums: WP, n: Int32, ddof: Int32, free: Int32, cov: Int32, max_size: Int32, levels: Int32,
@@ -137,8 +149,10 @@ struct DeviceGee(GeeColumn, Movable):
     var status: DeviceBuffer[DType.int64]  # Nested: the groups' states and the word of a try
     var flag: DeviceBuffer[DType.int64]
     var scaled: DeviceBuffer[DType.uint64]
+    var projected: List[DeviceBuffer[DType.uint64]]  # Nested: the projections' workspace, none until one is made
 
     def __init__(out self, ctx: DeviceContext, var g: GeeGeneral) raises:
+        self.projected = List[DeviceBuffer[DType.uint64]]()
         var n = g.i[GI_N]
         var p = g.i[GI_P]
         var levels = g.i[GI_LEVELS]
@@ -211,11 +225,23 @@ struct DeviceGee(GeeColumn, Movable):
                     Int64(first), Int32(count), grid_dim=mmw_grid(count), block_dim=MMW_TPB)
             else:
                 self.ctx.enqueue_function[gee_nested_groups_kernel[STEP]](
-                    Int32(step.base), Int32(step.slots), Int32(step.k0), Int32(step.halved),
-                    Int32(1 if step.meat else 0), groups, Int32(self.leaves), p, levels, weighted, _dp(self.w),
-                    _dp(self.nest), _dp(self.starts), _dp(self.dep), _dp(self.tab), _dp(self.scaled), _dp(self.ws),
-                    _dp(self.status), _dp(self.flag), _dp(self.parts), Int64(first), Int32(count),
-                    grid_dim=mmw_grid(count), block_dim=MMW_TPB)
+                    Int32(step.base), Int32(step.slots), Int32(step.k0), Int32(1 if step.meat else 0), groups,
+                    Int32(self.leaves), p, levels, weighted, _dp(self.w), _dp(self.nest), _dp(self.starts),
+                    _dp(self.dep), _dp(self.tab), _dp(self.scaled), _dp(self.ws), _dp(self.status), _dp(self.flag),
+                    _dp(self.parts), Int64(first), Int32(count), grid_dim=mmw_grid(count), block_dim=MMW_TPB)
+
+    def project[STEP: Int](mut self, step: GeeStep) raises:
+        var hold = self.g.plan.words
+        if len(self.projected) == 0:  # the first projection of a fit; every word is written before it is read
+            self.projected.append(self.ctx.enqueue_create_buffer[DType.uint64](4 * hold))
+        var most = max(MMW_LAUNCH_STEPS // max(step.cost, 1), 1)
+        for first in range(0, step.units, most):  # driver-loop: over the slices of a step (a launch's length)
+            var count = min(most, step.units - first)
+            self.ctx.enqueue_function[gee_project_kernel[STEP]](
+                Int32(step.base), Int32(step.slots), Int32(step.k0), Int32(step.tries), Int32(1 if step.meat else 0),
+                Int32(self.g.i[GI_GROUPS]), Int32(self.g.i[GI_LEVELS]), _dp(self.nest), _dp(self.starts), _dp(self.dep),
+                _dp(self.tab), Int64(hold), _dp(self.projected[0]), _dp(self.ws), _dp(self.status), _dp(self.flag),
+                Int64(first), Int32(count), grid_dim=mmw_grid(count), block_dim=MMW_TPB)
 
     def unfactored(mut self) raises -> Bool:
         var word: List[Int] = [0]

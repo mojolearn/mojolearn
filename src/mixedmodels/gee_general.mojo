@@ -44,6 +44,7 @@ from mixedmodels.gee_general_words import (
 )
 from mixedmodels.gee_nested import GeeColumn, GeeStep, NestedPlan, nested_moments, nested_residuals
 from mixedmodels.gee_nested_words import ns_group_words, ns_rows_unit, ns_groups_unit, NS_BIAS, NS_START, NS_ROWS, NS_PAIRS
+from mixedmodels.gee_project_words import np_unit
 from mixedmodels.lmm_words import mmw_gj_inverse
 
 #: the addresses, integers and floats of the operation MM_NATIVE_OP_GEE_GENERAL (mixedmodels/plan.mojo holds the
@@ -88,7 +89,8 @@ comptime GI_LEVELS = 15
 comptime GI_FREE = 16  # r
 comptime GI_SCALE_MODE = 17
 comptime GI_BIAS = 18
-comptime GI_LEN = 19
+comptime GI_NEAREST = 19  # Nested: cov_nearest_method 'nearest', else 'clipped'
+comptime GI_LEN = 20
 comptime GD_CTOL = 0
 comptime GD_SCALING = 1
 comptime GD_SCALE = 2
@@ -119,7 +121,7 @@ struct GeeGeneral(Copyable, Movable):
 
     def __init__(out self, a: List[Int], i: List[Int], f: List[Float64], budget: Int) raises:
         if len(a) != GG_ADDRESSES or len(i) != GI_LEN or len(f) != GD_LEN:
-            raise Error("mixedmodels native ABI: a general GEE takes 19 addresses, 18 integer and 3 float words")
+            raise Error("mixedmodels native ABI: a general GEE takes 20 addresses, 20 integer and 3 float words")
         for k in range(GG_ADDRESSES):  # small-loop(the call's addresses)
             if a[k] == 0:
                 raise Error("mixedmodels native ABI: null address " + String(k))
@@ -149,7 +151,7 @@ struct GeeGeneral(Copyable, Movable):
                 + " a group may take (cov_struct=Nested() factors a matrix of a group's rows by its rows: use smaller "
                 + "groups or Exchangeable())")
         self.plan = NestedPlan(self.starts, self.max_size, mm_leaf_count(i[GI_GROUPS]), i[GI_P], i[GI_LEVELS], weighted,
-                               budget)
+                               budget, i[GI_NEAREST] != 0)
 
     def nested(self) -> Bool:
         return self.i[GI_COV] == MMW_COV_NESTED
@@ -368,6 +370,7 @@ struct HostGee(GeeColumn, Movable):
     var scaled: List[Float64]
     var status: List[Int]  # Nested: the groups' states and the word of a try
     var flag: List[Int]
+    var projected: List[Float64]  # Nested: the projections' workspace, empty until a correlation has no factor
     var leaves: Int
 
     def __init__(out self, var g: GeeGeneral) raises:
@@ -400,6 +403,7 @@ struct HostGee(GeeColumn, Movable):
         self.scaled = List[Float64](length=n * (p + 1), fill=0.0)
         self.status = List[Int](length=g.i[GI_GROUPS] if nested else 1, fill=0)
         self.flag = List[Int](length=1, fill=0)
+        self.projected = List[Float64]()
         self.g = g^
 
     def blocks[STEP: Int](mut self, step: GeeStep) raises:
@@ -437,7 +441,6 @@ struct HostGee(GeeColumn, Movable):
         var base = step.base
         var slots = step.slots
         var k0 = step.k0
-        var halved = step.halved
         var meat = step.meat
         var g_count = self.g.i[GI_GROUPS]
         var family = self.g.i[GI_FAMILY]
@@ -463,7 +466,7 @@ struct HostGee(GeeColumn, Movable):
         var units = mm_tasks(last - first, (last - first) * step.cost)
         var chunk = host_predict_chunk(last - first, units)
 
-        def task(unit: Int) {imm first, imm last, imm chunk, imm base, imm slots, imm k0, imm halved, imm meat,
+        def task(unit: Int) {imm first, imm last, imm chunk, imm base, imm slots, imm k0, imm meat,
                              imm g_count, imm family, imm p, imm levels, imm weighted, imm leaves, imm yp, imm xp, imm op,
                              imm sp, imm bp, imm wp, imm np, imm dp, imm tp, imm rows, imm ws, imm state, imm flag,
                              imm resid, imm parts}:
@@ -471,8 +474,38 @@ struct HostGee(GeeColumn, Movable):
                 comptime if STEP <= NS_PAIRS:
                     ns_rows_unit[STEP](u, g_count, family, yp, xp, op, p, sp, bp, wp, weighted, np, levels, rows, resid)
                 else:
-                    ns_groups_unit[STEP](u, base, slots, k0, halved, meat, g_count, leaves, p, levels, weighted, wp, np,
+                    ns_groups_unit[STEP](u, base, slots, k0, meat, g_count, leaves, p, levels, weighted, wp, np,
                                          sp, dp, tp, rows, ws, state, flag, parts)
+
+        host_parallelize(task, units)
+
+    def project[STEP: Int](mut self, step: GeeStep) raises:
+        var hold = self.g.plan.words
+        if len(self.projected) == 0:  # the first projection of a fit
+            self.projected = List[Float64](length=4 * hold, fill=0.0)
+        var last = step.units
+        var base = step.base
+        var slots = step.slots
+        var k0 = step.k0
+        var tries = step.tries
+        var nearest = step.meat
+        var g_count = self.g.i[GI_GROUPS]
+        var levels = self.g.i[GI_LEVELS]
+        var np = mm_wptr(self.nest)
+        var sp = mm_sptr(self.g.starts)
+        var dp = mm_wptr(self.dep)
+        var tp = mm_sptr(self.g.plan.tab)
+        var pw = mm_wptr(self.projected)
+        var ws = mm_wptr(self.ws)
+        var state = mm_sptr(self.status)
+        var flag = mm_sptr(self.flag)
+        var units = mm_tasks(last, last * step.cost)
+        var chunk = host_predict_chunk(last, units)
+
+        def task(unit: Int) {imm last, imm chunk, imm base, imm slots, imm k0, imm tries, imm nearest, imm g_count,
+                             imm levels, imm np, imm sp, imm dp, imm tp, imm hold, imm pw, imm ws, imm state, imm flag}:
+            for u in range(unit * chunk, min((unit + 1) * chunk, last)):  # this task's units
+                np_unit[STEP](u, base, slots, k0, tries, nearest, g_count, levels, np, sp, dp, tp, hold, pw, ws, state, flag)
 
         host_parallelize(task, units)
 
