@@ -103,9 +103,9 @@ checks/native_tests/law_round_trips.mojo	core/sabotage/w803_law_quantile.patch
 # Lane w982 (2026-12-28): a far tail's logarithm in two words (core/tails_d64.mojo's note at its imports, core/d64_pairs.mojo); the
 # tails by hand at 1e-300, sixteen points a row (checks/native_tests/law_round_trips.mojo test_far_gamma_tails_by_hand,
 # test_far_beta_tails_by_hand, test_pair_words).
-# w982-gamma-lacks: core/tails_d64.mojo _d_gamma_lead_lacks answers 0: the gamma prefix in one word, up to 5.7e-14 of chi2's and gamma's far tails
+# w982-gamma-lacks: core/tails_d64.mojo _d_gamma_front_lacks answers 0: the gamma prefix in one word, up to 5.7e-14 of chi2's and gamma's far tails
 checks/native_tests/law_round_trips.mojo	core/sabotage/w982_gamma_lacks.patch
-# w982-beta-lacks: core/tails_d64.mojo _d_beta_lead_lacks answers 0: the beta prefix in one word, the same of beta's, t's, f's and binom's
+# w982-beta-lacks: core/tails_d64.mojo _d_beta_front_lacks answers 0: the beta prefix in one word, the same of beta's, t's, f's and binom's
 checks/native_tests/law_round_trips.mojo	core/sabotage/w982_beta_lacks.patch
 # w982-far-over: core/tails_d64.mojo _d_far_over never reads the tail: a far quantile's steps stop 2^-52 |log q| from the root
 checks/native_tests/law_round_trips.mojo	core/sabotage/w982_far_over.patch
@@ -113,5 +113,20 @@ checks/native_tests/law_round_trips.mojo	core/sabotage/w982_far_over.patch
 checks/native_tests/law_round_trips.mojo	core/sabotage/w982_odds_low.patch
 # w982-t-power-low: core/tails_d64.mojo d_student_ask's leading power from one word of its logarithm: 4e-14 of the Cauchy tail at 2^600
 checks/native_tests/law_round_trips.mojo	core/sabotage/w982_t_power_low.patch
-# w982-pair-log-rest: core/d64_pairs.mojo pair_log leaves out its series after the first term: log 15 is 1e-5 off
+# w982-pair-log-rest: core/d64_pairs.mojo pair_log leaves out its series after the first term: log 15 - log 3 - log 5 is 3e-3
 checks/native_tests/law_round_trips.mojo	core/sabotage/w982_pair_log_rest.patch
+# Audit w982a (2026-12-28). w982a-far-join: core/tails_d64.mojo _d_far_join: the prefix's sum with its log-gammas in one word: beta(2, 1)'s
+# lower tail 248 last places off at every point
+checks/native_tests/law_round_trips.mojo	core/sabotage/w982a_far_join.patch
+# w982a-temme-far: _d_gamma_temme answers down to 1e-300: up to 9e-14 of gamma(2^140)'s and gamma(2^100)'s far tails (test_far_expansions_by_hand)
+checks/native_tests/law_round_trips.mojo	core/sabotage/w982a_temme_far.patch
+# w982a-basym-far: _d_beta_pick_basym the same: up to 1e-13 of beta(2^99, 2^99)'s
+checks/native_tests/law_round_trips.mojo	core/sabotage/w982a_basym_far.patch
+# w982a-side-of-mean: _d_beta_pick_any's side of the mean from the rounded x: beta(2^80, 3)'s far lower tail is some 1e-16 for 1e-294
+checks/native_tests/law_round_trips.mojo	core/sabotage/w982a_side_of_mean.patch
+# w982a-mixture-power: d_gamma_power in one word: a mixture's far step and weight up to 5.7e-14 off (test_far_gamma_tails_by_hand)
+checks/native_tests/law_round_trips.mojo	core/sabotage/w982a_mixture_power.patch
+# w982a-lower-fraction: _d_gamma_fraction's lower side without its n: 1 / z^4 = 5e-7 of gamma(2^140)'s lower tail
+checks/native_tests/law_round_trips.mojo	core/sabotage/w982a_lower_fraction.patch
+# w982a-normal-lacks: core/special_d64.mojo sd_ndtr_lacks answers 0: the normal tail past 33 up to 9e-14 off
+checks/native_tests/law_round_trips.mojo	core/sabotage/w982a_normal_lacks.patch

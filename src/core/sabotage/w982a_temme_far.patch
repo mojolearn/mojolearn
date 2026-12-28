@@ -1,0 +1,10 @@
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -598,5 +598,5 @@ def _d_gamma_temme(a: D64, s: D64, upper: Bool, mut value: D64) -> Bool:
+     var r = ddiv(dmul(dexp(dneg(dmul(D64_HALF, dmul(a, e2)))), total), dsqrt(dmul(dmul(D64_TWO, _PI), a)))
+     var v = dadd(head, r) if upper else dsub(head, r)
+-    if not dlt(v, _FAR_VALUE):  # (the one compare that asked for v < 1e-300 before)
++    if not dlt(v, _TINY):  # SABOTAGE w982a-temme-far: Temme's expansion answers down to 1e-300 again, both columns
+         value = D64_ONE if dgt(v, D64_ONE) else v
+         return True
