@@ -718,12 +718,25 @@ def cls_unsmoothed_score_program(mut program: ClsProgram, kind: Int, xo_in: Int,
     return cls_tail_stages(program, n, d, K, scores, want, p64, False, CLS_NONE)
 
 
-def cls_dnb_params(mut program: ClsProgram, kind: Int, c: ClsCounts, alpha: Float64, norm: Bool) -> ClsDnbParams:
+def cls_any_unsmoothed(alphas: List[Float64]) -> Bool:
+    """Some smoothing of a fit is 0 (`cls_alpha`): its log probabilities may be infinite."""
+    for i in range(len(alphas)):  # driver-loop: over the smoothings given (one, or one a feature)
+        if cls_alpha(alphas[i]) == 0.0:
+            return True
+    return False
+
+
+def cls_dnb_params(mut program: ClsProgram, kind: Int, c: ClsCounts, alphas: List[Float64], norm: Bool) -> ClsDnbParams:
     """The subclass's `_params` stage over the counts `c` (`norm`:
-    ComplementNB's)."""
+    ComplementNB's). `alphas`: the smoothing of every feature (one value), or
+    one a feature (d of them)."""
     var K = c.K
     var d = c.d
-    var a = cls_scalar(program, cls_alpha(alpha))
+    var each = 1 if len(alphas) > 1 else 0
+    var smoothing = List[Float64](capacity=len(alphas))
+    for i in range(len(alphas)):  # driver-loop: over the smoothings given (one, or one a feature)
+        smoothing.append(cls_alpha(alphas[i]))
+    var a = program.put_list(smoothing)
     var flp = program.alloc(K * d)
     var w = CLS_NONE
     var bias = CLS_NONE

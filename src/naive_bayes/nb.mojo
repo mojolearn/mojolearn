@@ -98,13 +98,29 @@ def class_log_prior_unit(t: Int, f: FP, q: IP):
     st(f, p(q, 2) + t, sub(logf(ld(f, p(q, 0) + t)), logf(tot)))
 
 
+@always_inline
+def _mnb_by_feature(f: FP, FC: Int, d: Int, A: Int, FLP: Int):
+    """`mnb_params_unit`'s class with the smoothing A[c] of each feature; FC
+    and FLP the class's rows."""
+    var tot = Float32(0)
+    for c in range(d):
+        tot = add(tot, add(ld(f, FC + c), ld(f, A + c)))
+    var lt = logf(tot) if tot != Float32(0) else Float32(0)
+    for c in range(d):
+        st(f, FLP + c, sub(logf(add(ld(f, FC + c), ld(f, A + c))), lt))
+
+
 def mnb_params_unit(t: Int, f: FP, q: IP):
-    """q = [FC, K, d, ALPHA, FLP]; t = k (MultinomialNB):
+    """q = [FC, K, d, ALPHA, FLP, EACH]; t = k (MultinomialNB):
     FLP[k, c] = log(FC[k, c] + a) - log(sum_c (FC[k, c] + a)).
     With a = 0 a feature the class never counted is log 0 = -inf, and so is
-    every feature of a class with no counts at all (never log 0 - log 0)."""
+    every feature of a class with no counts at all (never log 0 - log 0).
+    EACH 1: ALPHA holds a smoothing a feature, a_c for a."""
     var d = p(q, 2)
     var k = t
+    if p(q, 5) != 0:
+        _mnb_by_feature(f, p(q, 0) + k * d, d, p(q, 3), p(q, 4) + k * d)
+        return
     var a = ld(f, p(q, 3))
     var tot = Float32(0)
     for c in range(d):
@@ -126,14 +142,42 @@ def _bnb_absent(cnt: Float32, fc: Float32, a: Float32, ld_cnt: Float32) -> Float
     return sub(logf(add(rest, a)), ld_cnt)
 
 
+@always_inline
+def _bnb_by_feature(f: FP, q: IP, k: Int, d: Int):
+    """`bnb_params_unit`'s class with the smoothing A[c] of each feature: its
+    denominator is CNT + 2 A[c]. LOGS (q[10]) 1: some A[c] is 0, so W and BIAS
+    are the forms of a = 0 for every feature."""
+    var cnt = ld(f, p(q, 1) + k)
+    var logs = p(q, 10) != 0
+    var sn = Float32(0)
+    for c in range(d):
+        var a = ld(f, p(q, 4) + c)
+        var fc = ld(f, p(q, 0) + k * d + c)
+        var den = add(cnt, mul(Float32(2), a))
+        var ld_cnt = logf(den) if den != Float32(0) else Float32(0)
+        var flp = sub(logf(add(fc, a)), ld_cnt)
+        var neg = _bnb_absent(cnt, fc, a, ld_cnt)
+        st(f, p(q, 6) + k * d + c, flp)
+        if logs:
+            st(f, p(q, 7) + k * d + c, neg)
+        else:
+            st(f, p(q, 7) + k * d + c, sub(flp, neg))
+            sn = add(sn, neg)
+    st(f, p(q, 8) + k, add(ld(f, p(q, 5) + k), sn))
+
+
 def bnb_params_unit(t: Int, f: FP, q: IP):
-    """q = [FC, CNT, K, d, ALPHA, CLP, FLP, W, BIAS]; t = k (BernoulliNB):
-    FLP = log(FC + a) - log(CNT + 2a); neg = log(1 - exp(FLP)), from the
-    counts (`_bnb_absent`); W = FLP - neg; BIAS[k] = CLP[k] + sum_c neg.
+    """q = [FC, CNT, K, d, ALPHA, CLP, FLP, W, BIAS, EACH, LOGS]; t = k
+    (BernoulliNB): FLP = log(FC + a) - log(CNT + 2a); neg = log(1 - exp(FLP)),
+    from the counts (`_bnb_absent`); W = FLP - neg; BIAS[k] = CLP[k] + sum_c neg.
     With a = 0 both logs may be -inf and no finite linear form exists: W is
-    neg and BIAS is CLP[k], which `nb_unsmoothed_unit` reads."""
+    neg and BIAS is CLP[k], which `nb_unsmoothed_unit` reads. EACH 1: ALPHA
+    holds a smoothing a feature (`_bnb_by_feature`)."""
     var d = p(q, 3)
     var k = t
+    if p(q, 9) != 0:
+        _bnb_by_feature(f, q, k, d)
+        return
     var a = ld(f, p(q, 4))
     var cnt = ld(f, p(q, 1) + k)
     var den = add(cnt, mul(Float32(2), a))
@@ -156,17 +200,29 @@ def bnb_params_unit(t: Int, f: FP, q: IP):
     st(f, p(q, 8) + k, add(ld(f, p(q, 5) + k), sn))
 
 
-@always_inline
-def _cnb_unsmoothed(f: FP, FC: Int, K: Int, d: Int, k: Int, norm: Bool, FLP: Int):
-    """ComplementNB's weights with a = 0. The complement's count is the sum
-    over the other classes (exactly 0 for a feature only class k has). Without
-    NORM such a feature weighs -log 0 = +inf. With NORM the reference divides
-    -inf by -inf (NaN); here the weights are their limit as a falls to 0: the
-    m such features share the weight, 1 / m each, and every other one is 0."""
+def cnb_params_unit(t: Int, f: FP, q: IP):
+    """q = [FC, K, d, ALPHA, NORM, FLP, EACH]; t = k (ComplementNB):
+    comp = a + the sum of FC[j, c] over the other classes j; w = -log(comp /
+    sum_c comp); FLP = w / sum_c w (NORM) or w. EACH 1: ALPHA holds a smoothing
+    a feature, a_c for a. The class's own count is never added and taken off
+    again: beside a large one a small a was lost, and with it the feature's
+    finite weight.
+    With a = 0 comp is exactly 0 for a feature only class k has: its weight is
+    -log 0 = +inf. With NORM the reference divides -inf by -inf (NaN); here the
+    weights are their limit as a falls to 0: the m such features share the
+    weight, 1 / m each, and every other one is 0. (One feature alone, NORM: its
+    log is 0 and so is its weight.)"""
+    var FC = p(q, 0)
+    var K = p(q, 1)
+    var d = p(q, 2)
+    var norm = p(q, 4) != 0
+    var FLP = p(q, 5)
+    var step = p(q, 6)
+    var k = t
     var tot = Float32(0)
     var none = 0
     for c in range(d):
-        var comp = Float32(0)
+        var comp = ld(f, p(q, 3) + c * step)
         for j in range(K):
             if j != k:
                 comp = add(comp, ld(f, FC + j * d + c))
@@ -189,38 +245,6 @@ def _cnb_unsmoothed(f: FP, FC: Int, K: Int, d: Int, k: Int, norm: Bool, FLP: Int
             st(f, FLP + k * d + c, div(ld(f, FLP + k * d + c), sl))
 
 
-def cnb_params_unit(t: Int, f: FP, q: IP):
-    """q = [FC, K, d, ALPHA, NORM, FLP]; t = k (ComplementNB):
-    comp = sum_j FC[j, c] + a - FC[k, c]; logged = log(comp / sum_c comp);
-    FLP = logged / sum_c logged (NORM) or -logged (a = 0: `_cnb_unsmoothed`)."""
-    var K = p(q, 1)
-    var d = p(q, 2)
-    var k = t
-    var a = ld(f, p(q, 3))
-    if a == Float32(0):
-        _cnb_unsmoothed(f, p(q, 0), K, d, k, p(q, 4) != 0, p(q, 5))
-        return
-    var tot = Float32(0)
-    for c in range(d):
-        var all_c = Float32(0)
-        for j in range(K):
-            all_c = add(all_c, ld(f, p(q, 0) + j * d + c))
-        var comp = sub(add(all_c, a), ld(f, p(q, 0) + k * d + c))
-        st(f, p(q, 5) + k * d + c, comp)
-        tot = add(tot, comp)
-    var sl = Float32(0)
-    for c in range(d):
-        var lg = logf(div(ld(f, p(q, 5) + k * d + c), tot))
-        st(f, p(q, 5) + k * d + c, lg)
-        sl = add(sl, lg)
-    for c in range(d):
-        var lg = ld(f, p(q, 5) + k * d + c)
-        if p(q, 4) != 0:
-            st(f, p(q, 5) + k * d + c, div(lg, sl))
-        else:
-            st(f, p(q, 5) + k * d + c, sub(Float32(0), lg))
-
-
 # TOMBSTONE: x_prep op 34 cat_params (CategoricalNB's one-unit-per-cell counts and logs; no builder since the blocked
 # cat_hpart / cat_hfold (133 / 134) and cat_flp (93) became the only order) deleted 2026-12-28 by lane/w993; recoverable
 # at e97b161198. Op id 34 is `nb_unsmoothed_unit`.
@@ -231,8 +255,8 @@ comptime NB_UNSMOOTHED_EVIDENCE = 2
 
 
 def nb_unsmoothed_unit(t: Int, f: FP, q: IP):
-    """The discrete models with alpha = 0, whose log probabilities may be
-    infinite: q = [X, FORM, d, K, A, OUT, KIND, B, W, THR] (an absent operand
+    """The discrete models with alpha = 0 (one feature's is enough), whose log
+    probabilities may be infinite: q = [X, FORM, d, K, A, OUT, KIND, B, W, THR] (an absent operand
     is -1; form 1 reads X and OUT with d = 1, form 2 X, K and OUT with d = K).
 
     FORM 0, t = i*K + k: the joint log likelihood of row i and class k, the
