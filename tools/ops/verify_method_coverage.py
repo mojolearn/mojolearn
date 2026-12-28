@@ -14,7 +14,7 @@ when one of its methods is, so a class with ten methods and one test reads cover
              from, an outside source or the sum written out (`derived`, the generator's own rule). These do NOT
              count: a recorded digest, whatever its reference (it says the bits are the same as before, not that they are
              right); a number recorded from this library, or one with no source; a shape, a dtype, "finite", a range or a
-             set (they pass on many wrong answers); a refusal's words.
+             set (they pass on many wrong answers); a refusal's words (but T7 and T8).
   through    The method answers no value of its own, or its answer is held equal to a judged one, and the test that
              carries it is NAMED in the row (rules below). Nothing is exempt by its kind: with no such test the row
              falls to one of the three words that follow.
@@ -36,8 +36,22 @@ THE RULES OF `through`, each with its reason:
   T4  get_params / set_params / save and load are one body for every class (core/member_schema_run.mojo), not a method of
       each: they have ONE row each, "*.set_params" and so on, judged by any class's test that sets a parameter before
       its judged call, and never a row a class.
+  T5  A CALL WHOSE EFFECT IS NOT ITS ANSWER: a file (WRITERS), a container it changes in place (CHANGES) or a handle it
+      opens (HANDLES), judged by the judged call that reads that file, container or handle. Checked: a call AFTER it reads
+      it, and that call is the judged one or joined to it; a file it only wrote, or one read before, judges nothing. The
+      three tables are closed: what such a function answers beside its effect (the path it was given, a handle's number)
+      states nothing of the effect. A method that saves, writes or exports to a file is joined to its reader the same way.
+  T6  A GUARD: a function that is given nothing and answers nothing (linalg.require_identical) has one effect on this
+      build, that the run goes on past it to the judged call after it. One that is given anything is no guard: what it
+      should refuse of its arguments, a run that goes on does not show.
+  T7  A CLOSER ("close"): judged by a later call on the same state that the test expects refused in words that say the
+      state is closed.
+  T8  A METHOD THAT REFUSES ALWAYS (ALWAYS_REFUSES, a closed table: an RMSE model's predict_proba): its one answer is its
+      refusal, so a call the test expects refused in the table's words is its stated answer, and counts as judged. A
+      refused call of any other method judges nothing: it says what the method does not do.
 A method with an answer of its own (score, transform, fit_predict, fit_transform, predict_proba, train_step's loss) is
-never judged through another: a stated predict says nothing of the score.
+never judged through another, T5's tables apart: a stated predict says nothing of the score. A state's handle is no such
+answer, whatever its schema calls it (`answers_value`).
 
 WHAT THIS DOES NOT PROVE. T1 checks order and shared states, not that the judged number depends on the call: that is the
 fault arm's work (tools/identity_lanes/coverage_sabotage.tsv). A call whose class the source does not settle (a state
@@ -53,6 +67,7 @@ THE WORK. The case file and the manifest are read once; the tests are then split
 test is and which member cases join is never decided a second time here."""
 import json
 import os
+import re
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -70,6 +85,29 @@ FORWARD_READS = {"forward", "predict", "predict_proba", "decision_function", "tr
 _VALUE_KEYS = ("values", "text", "contains", "eigenvectors_of")
 #: T4: the methods every estimator has and no manifest row lists
 SHARED = ("get_params", "set_params", "save", "load")
+#: the marks of an output that is a state's handle, whatever its kind: base.clone's estimator ("data"), check_cv's splitter,
+#: lm_corpus.prepare's corpus ("scalar")
+_HANDLE_MARKS = ("state_family", "handle_family", "handle_of")
+#: T5: {function: (the argument that names the file it writes, what it adds to that name)}
+WRITERS = {"datasets.dump_svmlight_file": ("f", ""), "adapters.h5ad.write_h5ad": ("filepath", ""),
+           "adapters.medimage.write_nifti": ("path", ""), "adapters.medimage.write_mask": ("destination", ""),
+           "adapters.medimage.write_dicom": ("directory", ""), "conformance_export": ("out", ""), "sparse.save_npz": ("file", ""),
+           # (the document is written again with its nonce; the commitment is the file beside it)
+           "verification.commitment": ("doc", ".commitment")}
+#: T5: the methods that write the file they name, by the beginning of their name
+_WRITING_METHOD = re.compile(r"^(save|write|export)")
+#: T5: {function: the argument it changes in place}; the functions that answer a handle as a number's text
+CHANGES = {"adapters.single_cell.run": "container"}
+HANDLES = ("resident_open",)
+#: T7: the methods that end a state's use
+CLOSERS = ("close",)
+#: T8: {(class, method): words of its one answer}. Both classes are RMSE models by name (gbdt/gbdt_member.mojo
+#: `_proba_loss_refusal`, `_classes_loss_refusal`)
+ALWAYS_REFUSES = {(cls, method): "this model was fitted with 'RMSE'"
+                  for cls in ("OrderedRMSE", "ExperimentalTwoLevelFeatureFreq")
+                  for method in ("predict_proba", "predict_classes")}
+#: a scratch file a test's text names (it may stand inside a JSON text)
+_SCRATCH = re.compile(r"\{verify_dir\}/([^\s\"\\|,]+)")
 
 
 def _generator():
@@ -82,7 +120,10 @@ def answers_value(method):
     """Whether manifest method (or function) `method` answers a value a test can state (rule T1)."""
     outputs = method.get("outputs")
     if outputs is not None:  # ("outputs": [] is a method that answers nothing: Session.backward, close, a save)
-        return any(o.get("kind") not in _NO_VALUE_KINDS for o in outputs)
+        handles = [any(o.get(mark) for mark in _HANDLE_MARKS) for o in outputs]
+        # (beside a handle, a "layout_of" output is the word that says which family the handle is of)
+        return any(o.get("kind") not in _NO_VALUE_KINDS and not handle and not (any(handles) and o.get("layout_of"))
+                   for o, handle in zip(outputs, handles))
     form = (method.get("output") or {}).get("form")
     return form not in (None, "self", "state", "none")
 
@@ -99,6 +140,27 @@ def derived(text):
     the generator's own rule for a new stated number)."""
     G = _generator()
     return G.expectation_origin(text) != "recorded" and bool(G.TW.DERIVED.search(text or ""))
+
+
+def scratch_files(fragment):
+    """The scratch files ("{verify_dir}/<name>") a source fragment's texts name, at any depth."""
+    found, stack = set(), [fragment]
+    while stack:
+        v = stack.pop()
+        if isinstance(v, str):
+            found.update(_SCRATCH.findall(v))
+        elif isinstance(v, (dict, list)):
+            stack.extend(v.values() if isinstance(v, dict) else v)
+    return found
+
+
+def given_text(call, name):
+    """The text a call gives argument `name` ("" when it gives none)."""
+    for v in call.get("values") or []:
+        if isinstance(v, dict) and v.get("key") == name and isinstance(v.get("text"), str):
+            return v["text"]
+    text = (call.get("keywords") or {}).get(name)
+    return text if isinstance(text, str) else ""
 
 
 class Classes:
@@ -126,12 +188,15 @@ class Classes:
 
 
 class Run:
-    """One verify test as the calls it makes, in order: events of {"kind", "cls", "name", "touch"}, `touch` the nodes
-    (states and answers) the call is run on, is given, or makes."""
+    """One verify test as the calls it makes, in order: events of {"kind", "cls", "name", "touch", "reads", "writes",
+    "effect", "on", "guard"}, `touch` the nodes (states and answers) the call is run on, is given, or makes; `reads` the
+    scratch files it names and does not write, `writes` those it does; `effect` the node a T5 function changes or opens;
+    `on` the state a method runs on; `guard` whether it is a function given nothing (T6)."""
 
     def __init__(self, classes):
         self.classes = classes
         self.events = []
+        self.refused = []   # the calls the test expects refused: {"at": the events before it, "on", "cls", "name", "words"}
         self.stated = []    # the events whose call states outputs of its own ("expect" on the call)
         self.named = {}     # "$name" -> node
         self.cls_of = {}    # node -> class name, or None where the source does not settle it
@@ -175,35 +240,65 @@ class Run:
             return ("make", int(word[5:]))
         return self.named.get(word.lstrip("$"))
 
-    def add(self, kind, cls, name, touch):
-        self.events.append({"kind": kind, "cls": cls, "name": name, "touch": set(touch)})
+    def add(self, kind, cls, name, touch, source=None, on=None):
+        """One event; `source` the call as the test gives it (the files its texts name)."""
+        call = {key: v for key, v in source.items() if key not in ("expect", "note")} if isinstance(source, dict) else {}
+        reads, writes = scratch_files(call), set()
+        if kind == "function" and name in WRITERS:
+            argument, added = WRITERS[name]
+            writes = {path + added for path in scratch_files(given_text(call, argument))}
+            reads -= writes
+        elif kind in ("method", "shared") and _WRITING_METHOD.match(name):
+            reads, writes = set(), reads
+        self.events.append({"kind": kind, "cls": cls, "name": name, "touch": set(touch), "reads": reads, "writes": writes,
+                            "effect": None, "on": on, "guard": False})
         return len(self.events) - 1
 
-    def make(self, node, word, touch=()):
+    def make(self, node, word, touch=(), source=None):
         """A construction: class or named constructor `word` makes the state `node`."""
         self.cls_of[node] = self.classes.built(word)
-        return self.add("make", word, "", {node} | set(touch))
+        return self.add("make", word, "", {node} | set(touch), source)
 
-    def method(self, node, name, touch=(), made=None):
+    def method(self, node, name, touch=(), made=None, source=None):
         """A call of method `name` on the state `node`; `made` the node of what it answers."""
         cls = self.cls_of.get(node)
         if name.startswith("attribute:"):
             return self.add("attribute", cls, name[len("attribute:"):], {node} | set(touch))
         if name in SHARED and self.classes.method(cls, name) is None:
-            return self.add("shared", "*", name, {node} | set(touch) | ({made} if made else set()))
+            return self.add("shared", "*", name, {node} | set(touch) | ({made} if made else set()), source, node)
         m = self.classes.method(cls, name)
         if m is None:
             self.unresolved += 1
         elif made is not None:
             states = self.classes.states(m)
             self.cls_of[made] = states[0] if states else (cls if (m.get("output") or {}).get("form") == "self" else None)
-        return self.add("method", cls, name, {node} | set(touch) | ({made} if made else set()))
+        return self.add("method", cls, name, {node} | set(touch) | ({made} if made else set()), source, node)
 
-    def function(self, path, touch=(), made=None):
-        states = self.classes.states(self.classes.by_path.get(path))
+    def function(self, path, touch=(), made=None, source=None):
+        row = self.classes.by_path.get(path) or {}
+        states = self.classes.states(row)
         if made is not None and states:
             self.cls_of[made] = states[0]
-        return self.add("function", "", path, set(touch) | ({made} if made else set()))
+        elif made is not None and any(o.get("state_family") == "estimator_family" for o in row.get("outputs") or []):
+            # (base.clone: a state of the class of the one it is given)
+            of = [n for n in touch if self.cls_of.get(n)]
+            if len(of) == 1:
+                self.cls_of[made] = self.cls_of[of[0]]
+        k = self.add("function", "", path, set(touch) | ({made} if made else set()), source)
+        given = source if isinstance(source, dict) else {}
+        self.events[k]["guard"] = source is not None and not touch and not any(
+            given.get(w) for w in ("values", "arrays", "keywords"))
+        if path in CHANGES:
+            changed = [v for v in given.get("values") or [] if isinstance(v, dict) and v.get("key") == CHANGES[path]]
+            self.events[k]["effect"] = next(iter(self.nodes(changed)), None)
+        elif path in HANDLES:
+            self.events[k]["effect"] = made
+        return k
+
+    def refuse(self, call, node):
+        """A call the test expects refused: it runs nothing, so it is no event."""
+        self.refused.append({"at": len(self.events), "on": node, "cls": self.cls_of.get(node),
+                             "name": call.get("method") or "", "words": str(call["refusal"])})
 
     def makes(self, listed):
         """A test's "makes": each a construction, or the state a function or an earlier make's method answers."""
@@ -211,12 +306,12 @@ class Run:
             node, touch = ("make", k), self.nodes({key: v for key, v in mk.items() if key != "fit_arrays"})
             via = mk.get("call_make")
             if isinstance(via, dict):
-                self.method(("make", int(via.get("on", 0))), via.get("method", ""), touch, node)
+                self.method(("make", int(via.get("on", 0))), via.get("method", ""), touch, node, mk)
             elif mk.get("function"):
-                self.function(mk["function"], touch, node)
+                self.function(mk["function"], touch, node, dict(mk, values=mk.get("construct")))
                 self.cls_of[node] = mk.get("state") or self.cls_of.get(node)
             else:
-                self.make(node, mk.get("estimator") or "", touch)
+                self.make(node, mk.get("estimator") or "", touch, mk)
             if mk.get("fit"):
                 self.method(node, mk["fit"] if isinstance(mk["fit"], str) else "fit")
 
@@ -224,25 +319,26 @@ class Run:
         """A test's calls; the event index of each (None: a call the test expects refused)."""
         at = []
         for k, call in enumerate(listed or []):
+            made, on = (tag, k), call.get("on", -1)
             if call.get("refusal"):
                 at.append(None)
+                self.refuse(call, home if on == -1 else self.node(on))
                 continue
-            made, on = (tag, k), call.get("on", -1)
             touch = self.nodes({key: v for key, v in call.items() if key not in ("also", "expect", "on")})
             if call.get("function"):
-                at.append(self.function(call["function"], touch, made))
+                at.append(self.function(call["function"], touch, made, call))
             elif call.get("make"):
-                at.append(self.make(made, call["make"], touch))
+                at.append(self.make(made, call["make"], touch, call))
                 if call.get("fit"):
                     self.method(made, call["fit"])
             elif call.get("load"):
-                at.append(self.make(made, call.get("class") or "", touch))
+                at.append(self.make(made, call.get("class") or "", touch, call))
             else:
                 node = home if on == -1 else self.node(on)
                 if node is None:
                     self.unresolved += 1
                     node = made
-                at.append(self.method(node, call.get("method") or "", touch, made))
+                at.append(self.method(node, call.get("method") or "", touch, made, call))
             if call.get("as"):
                 self.named[call["as"].lstrip("$")] = made
             for name, pick in (call.get("also") or {}).items():
@@ -266,19 +362,39 @@ class Run:
             return answers_value(self.classes.method(event["cls"], event["name"]) or {"output": {"form": "result"}})
         return event["kind"] == "shared" and event["name"] == "get_params"
 
+    def file_read(self, j, inside):
+        """Whether an event of `inside` after `j` reads a file `j` wrote (the file, or one in the directory it wrote)."""
+        return any(path == wrote or path.startswith(wrote + "/") for i in inside if i > j
+                   for path in self.events[i]["reads"] for wrote in self.events[j]["writes"])
+
+    def effect_read(self, j, inside):
+        """T5: whether an event of `inside` after `j` reads what `j` is for: its file, the container it changed or the
+        handle it opened."""
+        event = self.events[j]
+        if event["effect"] is not None:
+            return any(event["effect"] in self.events[i]["touch"] for i in inside if i > j)
+        return event["kind"] == "function" and self.file_read(j, inside)
+
     def joined(self, k):
-        """The events before `k` joined to it by the nodes they touch, directly or through one another."""
+        """The events before `k` joined to it by the nodes they touch or a file one wrote and a later one reads, directly
+        or through one another. A function of WRITERS is joined by its file only: a container it was given and wrote out is
+        no worse for a file that is wrong."""
         group = set(self.events[k]["touch"])
         left, inside, grown = set(range(k)), set(), True
         while grown:
             grown = False
             for j in list(left):
-                if self.events[j]["touch"] & group:
-                    group |= self.events[j]["touch"]
+                event = self.events[j]
+                if (event["name"] not in WRITERS and event["touch"] & group) or self.file_read(j, inside | {k}):
+                    group |= event["touch"]
                     left.discard(j)
                     inside.add(j)
                     grown = True
         return inside
+
+    def guards(self, k):
+        """T6: the functions before `k` that are given nothing and answer nothing."""
+        return {j for j in range(k) if self.events[j]["guard"] and not self.answers(j)}
 
 
 def estimator_run(classes, lane):
@@ -296,7 +412,7 @@ def estimator_run(classes, lane):
         node = ("refs_call", param)
         run.method(("make", int(spec["call_make"].get("on", 0))), spec["call_make"].get("method") or "", (), node)
         held.add(node)
-    run.make(home, src.get("estimator") or lane["name"], held)
+    run.make(home, src.get("estimator") or lane["name"], held, {"values": src.get("construct")})
     fits = "" if src.get("before_fit") else src.get("fit_method", "fit")
     if src.get("fit_partial"):
         fits = "partial_fit"
@@ -352,19 +468,19 @@ def function_run(classes, lane):
     """(run, digested event, [after events whose own "expect" states a value]) of a function test."""
     src, run = lane.get("src") or {}, Run(classes)
     path = lane.get("function") or lane["name"]
-    main = ("main",)
+    main = ("lane",)  # (what an after call's "ref": "lane" names: the state the function answered)
     form = src.get("verify") if isinstance(src.get("verify"), dict) else src
     if isinstance(form.get("make"), dict):  # an estimator case: one make, fitted first when it has its arrays
         run.make(("make", 0), form["make"].get("estimator") or "")
         if form.get("prefit") is not None:
             run.method(("make", 0), "fit")
-        return run, run.function(path, {("make", 0)}, main), []
+        return run, run.function(path, {("make", 0)}, main, form), []
     run.makes(form.get("makes"))
     run.calls(form.get("calls"))
     touch = run.nodes(form.get("values"))
     if str(form.get("digest", "")).startswith("make:"):
         touch.add(run.node(form["digest"]))
-    digested = run.function(path, touch, main)
+    digested = run.function(path, touch, main, {"values": form.get("values"), "arrays": form.get("arrays")})
     after = run.calls(form.get("after"), main, "after")
     known = derived(lane.get("expect_source") or src.get("note") or src.get("source") or "")
     stated = [at for at, call in zip(after, form.get("after") or [])
@@ -390,7 +506,9 @@ def lane_words(classes, lane):
     else:
         run, digested, read = estimator_run(classes, lane)
         reads = ([read] if read is not None else []) + run.stated if derived(src.get("note") or "") else []
-        if run.stated:  # (a call's own entries stand among the statements: the digested call's are the test's "expect")
+        if run.stated or read is not None:
+            # (a call's own entries and the attributes' stand among the statements: the digested call's are the test's
+            # "expect")
             stated = stated and states_value(src.get("expect"))
     out["unresolved"] = run.unresolved
     judged = list(reads)
@@ -425,8 +543,12 @@ def lane_words(classes, lane):
             say(k, "judged")
         inside = run.joined(k)
         for j in inside | ({k} if not run.answers(k) else set()):
-            if not run.answers(j):
+            if run.effect_read(j, inside | {k}):
+                say(j, "through", "T5: " + read)
+            elif not run.answers(j):
                 say(j, "through", "T4: " + read if run.events[j]["kind"] == "shared" else "T1: " + read)
+        for j in run.guards(k):
+            say(j, "through", "T6: " + read)
         if event["name"] in FORWARD_READS:
             for j in inside:
                 layer = run.events[j]["cls"]
@@ -434,6 +556,14 @@ def lane_words(classes, lane):
                     words_key = ("method", layer, "forward")
                     if words_key not in words or words[words_key][0] not in ("judged", "through"):
                         words[words_key] = ("through", "T2: " + read)
+    for refused in run.refused:
+        asked = (refused["cls"], refused["name"])
+        if asked in ALWAYS_REFUSES and ALWAYS_REFUSES[asked] in refused["words"]:
+            words[("method",) + asked] = ("judged", "T8: its refusal, which is its one answer")
+        if "closed" in refused["words"].lower():
+            for j in range(refused["at"]):
+                if run.events[j]["name"] in CLOSERS and run.events[j]["on"] == refused["on"] is not None:
+                    say(j, "through", "T7: %s.%s is refused, closed" % asked)
     out["said"] = [key + word for key, word in words.items()]
     return out
 

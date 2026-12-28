@@ -11785,6 +11785,20 @@ def lane_expect_oracles(ex):
     return out
 
 
+def _stated_note(x):
+    """Lane w1035: where the values an estimator verify test states come from: its "expect_source" and every note of it
+    (the words check_verify_test_words.py reads its derivation in), for a test that states an answer (its "expect", its
+    "expect_attributes" or a call's "expect"), else "". The record carries it as "note", as a function test's carries
+    "expect_source": tools/ops/gen_verify_table.py `lane_expectations` and tools/ops/verify_method_coverage.py read it.
+    Nothing of it reaches a table the library is built from."""
+    import check_verify_test_words as words  # (tools/ops: a sibling, read here only)
+    calls = x.get("calls") if isinstance(x.get("calls"), list) else []
+    if not (x.get("expect") or x.get("expect_attributes") or any(isinstance(c, dict) and c.get("expect") for c in calls)):
+        return ""
+    source = x.get("expect_source")
+    return " ".join(([source] if isinstance(source, str) and source else []) + list(words._notes(x)))
+
+
 def check_verify_lanes(estimators, functions=()):
     """Rule zero of core/schema/verify_lanes.json (VERIFY_LANES_FILE note): [{"name": lane, "verify": the resolved
     conformance_verify form with "same_as", "expect" ([{"values", "atol"}], one per oracle)}] in the file's order, for
@@ -12028,7 +12042,10 @@ def check_verify_lanes(estimators, functions=()):
             if judged is None:
                 continue
             extra["expect_attributes"] = judged
-        cv = {key: value for key, value in x.items() if key in VERIFY_KEYS}
+        note = _stated_note(x)
+        if note:
+            extra["note"] = note
+        cv ={key: value for key, value in x.items() if key in VERIFY_KEYS}
         pseudo.append({"name": name, "_file": path.name, "conformance_verify": cv})
         extras.append(extra)
     check_conformance_verify(pseudo, functions, classes=estimators)
