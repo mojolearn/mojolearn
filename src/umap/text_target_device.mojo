@@ -18,7 +18,9 @@ LAUNCH BOUNDS, from the units, the longest text and the cost of a cell alone. A 
 UT_ROW_WORDS words of rows hold, and as many rows of their tables as keep the launch under SLICE_STEPS_INTEGER cells and
 one thread under UT_THREAD_CELLS; the row in the buffer carries a table from one launch to the next. So no launch is long
 enough for macOS to end it, whatever the length of the texts. The Apple column waits between two launches
-(gemm/launch_slices.mojo). Which cells a launch covers moves no word.
+(gemm/launch_slices.mojo). Which cells a launch covers moves no word. No text is too long for the device: the longest
+the form takes (16777215 characters; a longer one is refused in words where the labels are read) has one row of 64 MiB
+here, and a text is never cut.
 
 LIFETIMES. Every buffer is a local of the function that launches over it, or its caller's for the call, and is named
 after the wait that ends its last launch. UNSAFE OPERATIONS: one, the address a list is copied to the device from
@@ -95,7 +97,7 @@ def _up(ctx: DeviceContext, words: List[Int32]) raises -> DeviceBuffer[DType.int
     return held^
 
 
-def _weigh[PAIRS: Bool](
+def _weigh[PAIRS: Bool, ROW_WORDS: Int, THREAD_CELLS: Int](
     ctx: DeviceContext,
     mut codes: DeviceBuffer[DType.int32],
     mut erow: DeviceBuffer[DType.uint32],
@@ -110,8 +112,8 @@ def _weigh[PAIRS: Bool](
     var edges = src.nnz
     var units = classes * classes if PAIRS else edges
     var width = longest + 1
-    var most = max(min(units, UT_ROW_WORDS // width), 1)
-    var deep = max(min(UT_THREAD_CELLS, SLICE_STEPS_INTEGER // most) // width, 1)
+    var most = max(min(units, ROW_WORDS // width), 1)
+    var deep = max(min(THREAD_CELLS, SLICE_STEPS_INTEGER // most) // width, 1)
     var edits = ctx.enqueue_create_buffer[DType.int32](max(units, 1))
     var rows = ctx.enqueue_create_buffer[DType.int32](most * width)
     var at = 0
@@ -139,12 +141,13 @@ def _weigh[PAIRS: Bool](
     _ = rows^
 
 
-def text_intersection(
+def text_intersection[ROW_WORDS: Int = UT_ROW_WORDS, THREAD_CELLS: Int = UT_THREAD_CELLS](
     ctx: DeviceContext, graph: SparseFuzzySimplicialGraph, target: List[Float32], scale: Float64
 ) raises -> SparseFuzzySimplicialGraph:
     """umap-learn's `discrete_metric_simplicial_set_intersection` under the metric 'string', on the device: each edge
     scaled by exp(-scale d) of its rows' texts (`target`: umap/text_target.mojo THE FORM), exact zeros eliminated, then
-    the reset."""
+    the reset. The two bounds are parameters for the check that cuts short texts into many launches
+    (umap/checks/text_slices_check.mojo); a fit takes them as they stand."""
     var n = graph.n_samples
     var texts = umap_texts(target, n)
     var src = _ug_csr_up(ctx, graph)
@@ -157,9 +160,9 @@ def text_intersection(
         _dp(src.off), _dp(erow), Int32(n), grid_dim=_ug_blocks(n), block_dim=UG_TPB,
     )
     if umap_text_by_pairs(classes, src.nnz):
-        _weigh[True](ctx, codes, erow, starts, points, src, classes, texts.longest, scale)
+        _weigh[True, ROW_WORDS, THREAD_CELLS](ctx, codes, erow, starts, points, src, classes, texts.longest, scale)
     else:
-        _weigh[False](ctx, codes, erow, starts, points, src, classes, texts.longest, scale)
+        _weigh[False, ROW_WORDS, THREAD_CELLS](ctx, codes, erow, starts, points, src, classes, texts.longest, scale)
     # (`_weigh` waited: the launches over these, and the copies out of the lists, are done)
     _ = len(texts.codes)
     _ = len(texts.starts)

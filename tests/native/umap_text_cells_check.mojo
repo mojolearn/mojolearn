@@ -62,5 +62,28 @@ def test_lengths_past_the_cut_need_no_table() raises:
     require(ug_text_pair(2, 1, 5) == 7 and ug_text_pair(1, 2, 5) == 7, "a pair has one place, either way round")
 
 
+def test_a_table_longer_than_a_launch() raises:
+    # 2,100 characters by a rule, as umap/checks/text_slices_check.mojo has them on the device: "ab" over and over, the
+    # same with 500 characters that it does not hold in place of its first 500 (500 edits, one for each of them), and the
+    # same without its first character (1 edit). The cut of a longest text of 2,100 is 700 edits.
+    var points = List[Int32]()
+    var starts: List[Int32] = [0, 2100, 4200, 6299]
+    for t in range(3):  # small-loop(the texts)
+        for i in range(1 if t == 2 else 0, 2100):  # small-loop(one text's characters)
+            points.append(Int32(99) if t == 1 and i < 500 else Int32(97 + i % 2))
+    for s in range(2):  # small-loop(two launches, and one)
+        var deep = 1996 if s == 0 else 2100
+        require(_edits(points, starts, 0, 1, 2100, deep) == 500, "500 characters replaced")
+        require(_edits(points, starts, 2, 0, 2100, deep) == 1, "one character dropped")
+
+
+def test_a_text_no_row_holds_has_no_table() raises:
+    var texts: List[String] = ["kitten", "sitting", "saturday"]
+    var starts = List[Int32]()
+    var points = _joined(texts, starts)
+    # the rows hold texts of at most seven characters: the eight of saturday take no row of seven places and one
+    require(_edits(points, starts, 2, 0, 7, 7) == 7 and _edits(points, starts, 0, 1, 7, 7) == 3, "past the longest text")
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()
