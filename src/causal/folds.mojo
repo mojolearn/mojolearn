@@ -59,8 +59,47 @@ def stream_order(seed: UInt64, kind: UInt64, n: Int) -> List[Int]:
     return order^
 
 
-def crossfit_folds(t: F64P, n: Int, k: Int, seed: UInt64) -> List[Int]:
-    """THE FOLDS (module docstring): fold[i] in [0, k) of each of the n rows."""
+def _arm_seen(t: F64P, order: List[Int], n: Int, arm: Float64, cols: List[Float64]):
+    """One arm's rows in `order`: 1 at each sorted position that is one of them, 0 elsewhere, in the first n words of `cols`,
+    and their running sum (exact integers) in the next n."""
+    var at = Int(ptr64(cols))
+    var flags = StepWords[DType.float64](f64_at(at))
+    var given = StepWords[DType.float64](t)
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+
+    def flag(unit: Int) {imm chunk, imm n, imm order, imm given, imm flags, imm arm}:
+        for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
+            flags.store(r, 1.0 if given.load(order[r]) == arm else 0.0)
+
+    host_parallelize(flag, units)
+    fixed_prefix(f64_at(at), n, f64_at(at + 8 * n))
+
+
+def _arm_ranks(t: F64P, order: List[Int], n: Int, arm_count: Int, ones: F64P, ranks: F64P):
+    """For more than two arms: at each sorted position, 1 in `ones` and in `ranks` how many rows of its own arm THE ORDER has
+    up to and with it."""
+    var cols = List[Float64](length=2 * n, fill=0.0)
+    var words = StepWords[DType.float64](ptr64(cols))
+    var own = StepWords[DType.float64](ones)
+    var seen = StepWords[DType.float64](ranks)
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+
+    def rank(unit: Int) {imm chunk, imm n, imm words, imm own, imm seen}:
+        for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
+            if words.load(r) == 1.0:
+                own.store(r, 1.0)
+                seen.store(r, words.load(n + r))
+
+    for a in range(arm_count):  # driver-loop: over the arms (each one's rows split over the host's cores)
+        _arm_seen(t, order, n, Float64(a), cols)
+        host_parallelize(rank, units)
+    _ = len(cols)
+
+
+def crossfit_folds(t: F64P, n: Int, k: Int, seed: UInt64, arm_count: Int = 2) -> List[Int]:
+    """THE FOLDS (module docstring): fold[i] in [0, k) of each of the n rows. `t`: each row's arm, 0 .. arm_count - 1."""
     var order = stream_order(seed, CAUSAL_KIND_CROSSFIT, n)
     var op = ptri(order)
     var treated = List[Float64](length=n, fill=0.0)
@@ -72,10 +111,13 @@ def crossfit_folds(t: F64P, n: Int, k: Int, seed: UInt64) -> List[Int]:
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
             tp[unsafe_offset=r] = t[unsafe_offset=op[unsafe_offset=r]]
 
-    host_parallelize(mark, units)
     var before = List[Float64](length=n, fill=0.0)
-    fixed_prefix(tp, n, ptr64(before))  # treated rows at or before each position: exact integers
     var bp = ptr64(before)
+    if arm_count == 2:
+        host_parallelize(mark, units)
+        fixed_prefix(tp, n, bp)  # treated rows at or before each position: exact integers
+    else:
+        _arm_ranks(t, order, n, arm_count, tp, bp)
     var folds = List[Int](length=n, fill=0)
     var fp = ptri(folds)
 
@@ -92,7 +134,7 @@ def crossfit_folds(t: F64P, n: Int, k: Int, seed: UInt64) -> List[Int]:
     return folds^
 
 
-def crossfit_group_folds(t: F64P, groups: F64P, n: Int, k: Int, seed: UInt64) raises -> List[Int]:
+def crossfit_group_folds(t: F64P, groups: F64P, n: Int, k: Int, seed: UInt64, arm_count: Int = 2) raises -> List[Int]:
     """THE FOLDS of a fit given groups (econml's _OrthoLearner: scikit-learn's StratifiedGroupKFold, shuffled, for a
     discrete treatment): no group is on both sides of a split. The rows are ordered by group once (the parallel stable
     sort), the group x treatment counts read off the running sums, the groups put in THE ORDER of the seed, and the
@@ -128,18 +170,25 @@ def crossfit_group_folds(t: F64P, groups: F64P, n: Int, k: Int, seed: UInt64) ra
                 bp[unsafe_offset=Int(sums.load(2 * n + r)) - 1] = r
 
     host_parallelize(start, units)
-    var counts = List[Int64](length=2 * m, fill=Int64(0))  # group x (control, treated)
-    var before = 0
-    for g in range(m):  # driver-loop: over the groups (one table row each, from the running sums)
-        var treated = Int(cols[3 * n + first[g + 1] - 1])
-        counts[2 * g + 1] = Int64(treated - before)
-        counts[2 * g] = Int64(first[g + 1] - first[g] - (treated - before))
-        before = treated
+    var counts = List[Int64](length=arm_count * m, fill=Int64(0))  # group x (control, each treatment)
+    for g in range(m):  # driver-loop: over the groups (one table row each)
+        counts[arm_count * g] = Int64(first[g + 1] - first[g])
+    var each = List[Float64](length=2 * n if arm_count > 2 else 0, fill=0.0)
+    for a in range(1, arm_count):  # driver-loop: over the treatments (each one's rows split over the host's cores)
+        if arm_count > 2:  # (of two arms the treated rows' running sum is made with the groups')
+            _arm_seen(t, order, n, Float64(a), each)
+        var before = 0
+        for g in range(m):  # driver-loop: over the groups (one table word each, from the running sums)
+            var last = first[g + 1] - 1
+            var treated = Int(cols[3 * n + last] if arm_count == 2 else each[n + last])
+            counts[arm_count * g + a] = Int64(treated - before)
+            counts[arm_count * g] -= Int64(treated - before)
+            before = treated
     var drawn = stream_order(seed, CAUSAL_KIND_CROSSFIT, m)
     var to_fold = List[Int32](length=m, fill=Int32(0))
     var sizes = List[Int64](length=k, fill=Int64(0))
     var bad = strat_group_plan_i32(Int(counts.unsafe_ptr()), Int(drawn.unsafe_ptr()), Int(to_fold.unsafe_ptr()),
-                                   Int(sizes.unsafe_ptr()), 2, m, k)
+                                   Int(sizes.unsafe_ptr()), arm_count, m, k)
     _ = len(counts)
     _ = len(drawn)
     _ = len(sizes)

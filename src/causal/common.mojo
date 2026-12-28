@@ -26,6 +26,7 @@ No module state.
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.host_sort64 import host_sort_ids64
 from checks.numerics import identical_mul64, identical_exp64, identical_log64
 from core.step_words import StepWords  # a word by its place: the raw pointer is touched there alone
 from core.tails64 import normal_p, TAIL_TWO_SIDED
@@ -244,6 +245,30 @@ def arm_codes(t: F64P, n: Int, categories: List[Float64], dst: F64P) -> Int:
         if strays[u] >= 0:
             return strays[u]
     return -1
+
+
+def arm_values(t: F64P, n: Int) -> List[Float64]:
+    """The distinct values of t, ascending (econml's categories='auto'): one parallel sort, each sorted position compared with
+    the one before it."""
+    var order = host_sort_ids64(t, n)
+    var starts = List[Float64](length=n, fill=0.0)
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+    var given = StepWords[DType.float64](t)
+    var marks = StepWords[DType.float64](ptr64(starts))
+
+    def scan(unit: Int) {imm chunk, imm n, imm order, imm given, imm marks}:
+        for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
+            if r == 0 or given.load(order[r - 1]) != given.load(order[r]):
+                marks.store(r, 1.0)
+
+    host_parallelize(scan, units)
+    var first = rows_where(ptr64(starts), n, 1.0)
+    var values = List[Float64](capacity=len(first))
+    for v in range(len(first)):  # small-loop(the distinct values)
+        values.append(given.load(order[first[v]]))
+    _ = len(starts)
+    return values^
 
 
 def count_treated(t: F64P, n: Int) -> Int:

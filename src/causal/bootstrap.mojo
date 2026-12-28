@@ -21,12 +21,12 @@ featurizer of its own keeps its replicates' pseudo-outcomes at fit; an interval 
 
 ONE BODY: `boot_interval_row` runs over the host's cores here and one thread a row on the device (causal/device_dr.mojo
 `op_boot`). No module state; no Float64 in a body (causal/bodies.mojo)."""
-from core.d64_words import D64, D64_ZERO, dadd, ddiv, dfrom_int, dlt, dmul, dsqrt, dsub
+from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, ddiv, deq, dfrom_int, dlt, dmul, dsqrt, dsub
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.resample_index_map import draw_row_index, resample_key
 from core.step_words import StepUInt64s, StepWords  # a word by its place: the raw pointer is touched there alone
-from causal.bodies import w64
+from causal.bodies import dr_vectors, w64
 from causal.common import F64P, normal_inv_cdf64, ptr64, ptri, rows_where, tasks_for
 
 comptime StepFloat64s = StepWords[DType.float64]  # host columns only
@@ -125,17 +125,22 @@ def iterations_word(w: StepUInt64s, i: Int, stride: Int, count: Int, median: Boo
 
 
 @always_inline
-def dr_iterations_row(i: Int, n: Int, table: StepUInt64s, count: Int, median: Bool, e: StepUInt64s, m0: StepUInt64s,
-                      m1: StepUInt64s, cols: StepUInt64s):
-    """Row i of causal/dr.mojo THE ITERATIONS: `table` holds each iteration's six vectors of n words (e, mu0, mu1, phi, the
-    ATT terms, T); e, mu0 and mu1 get their mean or median, and so do the first two of the three vectors of `cols`."""
-    var stride = 6 * n
-    e.store(i, iterations_word(table, i, stride, count, median))
-    m0.store(i, iterations_word(table, n + i, stride, count, median))
-    m1.store(i, iterations_word(table, 2 * n + i, stride, count, median))
-    cols.store(i, iterations_word(table, 3 * n + i, stride, count, median))
-    cols.store(n + i, iterations_word(table, 4 * n + i, stride, count, median))
-    cols.store(2 * n + i, table.load(5 * n + i))
+def dr_combine_row(i: Int, n: Int, arms: Int, t: StepUInt64s, table: StepUInt64s, count: Int, median: Bool, cols: StepUInt64s):
+    """Row i of causal/dr.mojo THE ITERATIONS and THE CONTRASTS: `table` holds each iteration's THE TABLE (causal/bodies.mojo
+    `dr_vectors`); every word of the first becomes the mean or the median of the `count`, and then each treatment j's three
+    vectors of `cols` are written: its pseudo-outcome phi_j (its doubly robust outcome less the control's), its ATT term and
+    1(T = j)."""
+    var vectors = dr_vectors(arms)
+    if count > 1:
+        for v in range(vectors):  # the table's vectors
+            table.store(v * n + i, iterations_word(table, v * n + i, vectors * n, count, median))
+    var control = table.load(2 * arms * n + i)
+    var own = t.load(i)
+    for j in range(1, arms):  # the treatments
+        var at = 3 * (j - 1) * n + i
+        cols.store(at, dsub(table.load((2 * arms + j) * n + i), control))
+        cols.store(at + n, table.load((3 * arms + j - 1) * n + i))
+        cols.store(at + 2 * n, D64_ONE if deq(own, dfrom_int(j)) else D64_ZERO)
 
 
 @always_inline
