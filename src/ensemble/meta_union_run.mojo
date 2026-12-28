@@ -60,6 +60,7 @@ from core.device_route import DeviceRoute
 from core.member_device_io import (
     MemberHandoff, member_is_handoff, member_handoff_route, member_handoff_new, member_handoff_input,
     member_handoff_columns, member_identity_columns, member_handoff_read_view, member_handoffs_free,
+    member_handoff_put,
 )
 
 comptime UNION_ENTRIES = 0
@@ -540,8 +541,8 @@ def union_own_slot(word: Int) -> Int:
     return _UNION_OWN_SLOT - word if word <= _UNION_OWN_SLOT else -1
 
 
-def _union_device(plans: List[MemberPlan], masks: List[Int], states: List[Int], words: List[Float64], own_at: List[Int],
-                  mut call: MemberCall) raises:
+def _union_device(plans: List[MemberPlan], masks: List[Int], states: List[Int], words: List[Float64],
+                  own: List[ResultArray], own_at: List[Int], mut call: MemberCall) raises:
     """THE DEVICE HAND-OFF of a union's transform (lane w29-device-io; core/member_abi.mojo, core/member_device_io.mojo):
     X or dst a hand-off slot, every estimator entry reading a hand-off X and writing a hand-off dst (`union_mask`'s
     bits, which a carrier asked before handing one). On the device: a host X is put ONCE into a slot (the upload each
@@ -584,7 +585,7 @@ def _union_device(plans: List[MemberPlan], masks: List[Int], states: List[Int], 
         if _entry_empty(u, e, union_columns(u, e, d), states):
             empty[e] = True
             continue
-        reads = reads or code < 0 or code >= len(own_at) or union_own_slot(own_at[code]) < 0
+        reads = reads or code < 0 or code >= len(own_at) or own_at[code] == -1
         if code == UNION_PASSTHROUGH:
             widths[e] = len(union_columns(u, e, d))
         else:
@@ -630,6 +631,18 @@ def _union_device(plans: List[MemberPlan], masks: List[Int], states: List[Int], 
                 member_handoff_columns(route, answered, member_identity_columns(k), out, offset, u.weights[e])
                 offset += k
                 continue
+            if code < len(own_at) and own_at[code] >= 0:
+                # (audit w1042a: X in a slot, but this entry's fit answered a host result: it goes up once, counted, and is
+                # placed; it was passed over, and the entry's transform of the training rows placed in its stead)
+                ref answered = own[own_at[code]]
+                if answered.dtype != MEMBER_F32 or answered.cols != k:
+                    raise Error("TypeError: a FeatureUnion / ColumnTransformer member places a float32 training output; "
+                                + "entry " + String(e) + " kept another")
+                slots.append(member_handoff_put(route, Int(answered.data.unsafe_ptr()), n, k))
+                member_handoff_columns(route, slots[len(slots) - 1].view(), member_identity_columns(k), out, offset,
+                                       u.weights[e])
+                offset += k
+                continue
             var src = xs
             if u.sels[e] != UNION_SEL_ALL:
                 slots.append(member_handoff_new(route, n, len(cols)))
@@ -673,7 +686,7 @@ def union_transform_held[texts: Bool](plans: List[MemberPlan], masks: List[Int],
     placed in the transform's stead, as scikit-learn's fit_transform joins what each entry's fit_transform answers."""
     comptime if not texts:
         if member_is_handoff(call.x) or member_is_handoff(call.dst):
-            _union_device(plans, masks, states, words, own_at, call)  # THE DEVICE HAND-OFF (lane w29-device-io)
+            _union_device(plans, masks, states, words, own, own_at, call)  # THE DEVICE HAND-OFF (lane w29-device-io)
             return
     if not call.x.dense_host(MEMBER_F32):
         raise Error("TypeError: a FeatureUnion / ColumnTransformer member reads X as a dense host float32 view")

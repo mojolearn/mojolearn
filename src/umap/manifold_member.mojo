@@ -134,7 +134,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_FREE, MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_DEVICE_DST_TRANSFORM  # audit w1042a: `_embedding_out`, `_transform_rows`
-from core.member_device_io import member_handoff_route, member_handoff_write_view, member_word_view
+from core.member_device_io import member_handoff_route, member_handoff_write_list, member_word_view
 from core.member_handed_dst import MemberHandedDst
 from core.member_families import MEMBER_FAMILY_MANIFOLD
 from core.member_notices import MEMBER_NOTICE_UMAP_INIT, MEMBER_NOTICE_WORDS, MEMBER_NOTICE_UMAP_NEIGHBORS
@@ -1033,8 +1033,7 @@ def _embedding_out(slot: _SlotPtr, call: _CallPtr, n: Int, nc: Int) raises:
     if n * nc <= 0:
         return
     if call[].dst.data < 0:
-        member_handoff_write_view(call[].route, member_word_view(call[].dst.data, n, nc),
-                                  Int(slot[].embedding.unsafe_ptr()))
+        member_handoff_write_list(call[].route, member_word_view(call[].dst.data, n, nc), slot[].embedding)
         return
     unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=slot[].embedding.unsafe_ptr(), count=n * nc)
 

@@ -497,6 +497,19 @@ def member_handoff_write_view(route: DeviceRoute, view: MemberMatrix, address: I
     handoff_crossing_note()
 
 
+@always_inline
+def member_words_view(words: List[Float32], rows: Int, cols: Int) -> MemberMatrix:
+    """The rows x cols float32 rows a list holds, as a host view: the one place these callers take its address. The view
+    does not keep the list: name it (`_ = len(words)`) after the last read through the view."""
+    return MemberMatrix(Int(words.unsafe_ptr()), rows, cols)
+
+
+def member_handoff_write_list(route: DeviceRoute, view: MemberMatrix, words: List[Float32]) raises:
+    """`member_handoff_write_view` of a list's words, the list held until the upload is done. Counted, as there."""
+    member_handoff_write_view(route, view, member_words_view(words, view.rows, view.cols).data)
+    _ = len(words)  # read through its address above
+
+
 def member_handoff_read_view(route: DeviceRoute, view: MemberMatrix, address: Int) raises:
     """`member_handoff_read` of a hand-off VIEW on `route`'s image (a slot another owner keeps; nothing is freed)."""
     var h = MemberHandoff()

@@ -465,7 +465,7 @@ from core.member_device_io import (
 )
 from core.member_handed_dst import MemberMadeSlot
 from core.member_abi import MEMBER_DEVICE_X_FIT  # audit w1042a: a composition fitted on a hand-off X (`_fit_slot_bit`)
-from core.member_device_io import member_device_x
+from core.member_device_io import member_device_x, member_handoff_write_list, member_words_view
 from neighbors.handed_slot import HandedSlot
 from core.fold_x_word import fold_x_word
 from core.sparse_result import dense_result_take
@@ -10933,7 +10933,7 @@ def _rfe_columns_slot(slot: _SlotPtr, call: _CallPtr) raises:
         elif not member_handoff_finite(route, x):
             # which of a NaN and an infinity X holds decides (a tag may allow the one): the rows come home to say it
             var home = member_handoff_home(route, x)
-            call[].x = MemberMatrix(Int(home.unsafe_ptr()), x.rows, x.cols)
+            call[].x = member_words_view(home, x.rows, x.cols)
             try:
                 _rfe_x_finite(slot, call, True)
             finally:
@@ -11777,8 +11777,11 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
             return MEMBER_DEVICE_X_FIT
         return 0
     if _union_kind(kind):
+        # (and its transform on the device too, both ways: a fit_transform joins the entries' answers from the same slot)
+        comptime _BOTH = MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
         for u in range(min(len(slot[].plans), len(slot[].masks))):  # small-loop(the entries)
-            if not member_device_x(slot[].masks[u], MEMBER_OP_FIT) or not _on_route(slot, call, u):
+            var mask = slot[].masks[u]
+            if (not member_device_x(mask, MEMBER_OP_FIT) or (mask & _BOTH) != _BOTH or not _on_route(slot, call, u)):
                 return 0
         return MEMBER_DEVICE_X_FIT if len(slot[].plans) > 0 else 0
     if _rfe_kind(kind):
@@ -11867,13 +11870,13 @@ def _union_answer_slot(slot: _SlotPtr, call: _CallPtr) raises:
         elif made.slot.given():
             var at = _own_slots_home(slot, n, own)
             var wide = List[Int64](length=n * width, fill=Int64(0))  # 8 bytes an element: any member dtype fits
-            call[].dst = MemberMatrix(Int(wide.unsafe_ptr()), n, width, dtype)
+            var joined = MemberMatrix(Int(wide.unsafe_ptr()), n, width, dtype)
+            call[].dst = joined
             union_transform_held[False](slot[].plans, slot[].masks, slot[].states, slot[].words, own, at, call[])
             var block = List[Float32](length=n * width, fill=Float32(0.0))
-            member_convert(Int(wide.unsafe_ptr()), dtype, width, Int(block.unsafe_ptr()), MEMBER_F32, n, width, False)
+            member_convert(joined.data, dtype, width, member_words_view(block, n, width).data, MEMBER_F32, n, width, False)
             _ = len(wide)  # written by the entries and read by the rounding above
-            member_handoff_write_view(call[].route, made.slot.view(), Int(block.unsafe_ptr()))
-            _ = len(block)  # read through its address above
+            member_handoff_write_list(call[].route, made.slot.view(), block)
     finally:
         call[].dst = unmade
         _own_slots_free(slot)

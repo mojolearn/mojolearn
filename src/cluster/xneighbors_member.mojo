@@ -294,7 +294,7 @@ from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVIC
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
 from core.member_device_io import (  # lane w1042: the transformer kinds
     HANDED_NEGATIVE, member_handoff_columns, member_handoff_enter, member_handoff_home, member_handoff_marks,
-    member_handoff_write_view, member_identity_columns, member_is_handoff,
+    member_handoff_write_list, member_identity_columns, member_is_handoff, member_words_view,
 )
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
 from core.member_handed_dst import MemberHandedDst
@@ -2941,8 +2941,8 @@ def _kp_fit(slot: _SlotPtr, call: _CallPtr) raises:
         if slot[].kp_inverse:
             # fit_transform's result IS X_transformed_fit_ (the same unscaled alphas): copied, not computed twice
             if call[].dst.data < 0:  # (a hand-off slot's word, audit w1042a: the host words go up once, counted)
-                member_handoff_write_view(call[].route, member_word_view(call[].dst.data, rows, kept),
-                                          Int(slot[].kp_transformed.unsafe_ptr()))
+                member_handoff_write_list(call[].route, member_word_view(call[].dst.data, rows, kept),
+                                          slot[].kp_transformed)
             elif rows * kept > 0:
                 unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
                     src=slot[].kp_transformed.unsafe_ptr(), count=rows * kept)
@@ -3573,7 +3573,7 @@ def _sc_transform(slot: _SlotPtr, call: _CallPtr) raises:
                 features, components, slot[].sc_skew, False, False))
             if not member_handoff_finite(call[].route, member_word_view(word, rows, features)):
                 var home = member_handoff_home(call[].route, member_word_view(call[].x.data, rows, features))
-                schi2_check_run(Int(home.unsafe_ptr()), count, slot[].sc_skew)
+                schi2_check_run(member_words_view(home, rows, features).data, count, slot[].sc_skew)
                 _ = len(home)  # read through its address above
             _ = logs.given()  # the slot is read up to here
             return
