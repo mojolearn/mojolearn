@@ -485,7 +485,8 @@ def op_arima_interval(t: Int, a: Args):
     Kalman filter's own variance sigma2 F_i starts above that, while its starting state is still uncertain, and falls to
     it; statsforecast's predict_in_sample takes sqrt(sigma2) at every step, and so does this.)
     Step j past it (from 0) has the variance sigma2 (psi_0^2 + .. + psi_j^2), psi the moving-average form of the
-    whole model, its differences included: psi_j = theta_j - a_1 psi_{j-1} - .. with a = phi(B) Phi(B^s) (1 - B)^d (1 - B^s)^D (Box and Jenkins)."""
+    whole model, its differences included: psi_j = theta_j - a_1 psi_{j-1} - .. with
+    a = phi(B) Phi(B^s) (1 - B)^d (1 - B^s)^D (Box and Jenkins)."""
     var first = a.i0
     var steps = a.i1
     var n = a.i2
