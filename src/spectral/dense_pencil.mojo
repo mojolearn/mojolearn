@@ -94,16 +94,16 @@ struct DenseWords[DEVICE: Bool](Movable):
             self.held.extend(fn_lent[DType.float32](kit.addr(m), kit.n(m)))
             self.at = Int(self.held.unsafe_ptr())
 
-    def matrix(self, mut kit: LinKit, rows: Int, cols: Int, first: Int = 0) raises -> Int:
-        """rows x cols of the words, from word `first` on, as a matrix of the kit; this value is named after its last read."""
+    def matrix(self, mut kit: LinKit, rows: Int, cols: Int) raises -> Int:
+        """The words as a rows x cols matrix of the kit; this value is named after its last read."""
         comptime if Self.DEVICE:
-            return kit.lend(self.at + 4 * first, rows, cols)
+            return kit.lend(self.at, rows, cols)
         else:
-            return kit.borrow(self.at + 4 * first, rows, cols)
+            return kit.borrow(self.at, rows, cols)
 
-    def words(self, first: Int = 0) -> F32Ptr:
+    def words(self) -> F32Ptr:
         """The words for a task or a launch, whose caller names this value after the join or the wait."""
-        return F32Ptr(unsafe_from_address=self.at + 4 * first)
+        return F32Ptr(unsafe_from_address=self.at)
 
     def keep(self):
         """Named after the last read through `at`."""
