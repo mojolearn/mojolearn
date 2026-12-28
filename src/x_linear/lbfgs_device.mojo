@@ -141,7 +141,7 @@ def lbd_words(p: Int) -> Int:
     return lbd_flags(p) + 4
 
 
-# the L1 driver's words after them (lane w999): the l1 weight the objective leaves (`lbd_lam`, one of LBD_LAM_WORDS),
+# the L1 driver's words after them (lane w999): the l1 weights the objective leaves (`lbd_lam`, two of LBD_LAM_WORDS),
 # the pseudo-gradient of each parity, and the step a trial made
 comptime LBD_LAM_WORDS = 4
 
@@ -250,9 +250,10 @@ def owl_start_kernel(lw: FP, p: Int32, stride: Int32, tol: Float32, wf: IP, woff
     """`lbd_start_kernel` for an objective with an l1 term: the pseudo-gradient, then the first direction."""
     var t = _team(lw)
     var pp = Int(p)
-    owl_gradient(t, lw, lbd_th(pp, 0), lw, lbd_g(pp, 0), lbd_pg(pp, 0), pp, Int(stride), ld(lw, lbd_lam(pp)))
+    var last = ld(lw, lbd_lam(pp) + 1)
+    owl_gradient(t, lw, lbd_th(pp, 0), lw, lbd_g(pp, 0), lbd_pg(pp, 0), pp, Int(stride), ld(lw, lbd_lam(pp)), last)
     var r = owl_direction(t, lw, lbd_pg(pp, 0), lbd_dr(pp, 0), lbd_s(pp), lbd_y(pp), lbd_rho(pp), pp, 0, 0, tol,
-                          Int(stride), lw.unsafe_offset(lbd_parts(pp)))
+                          Int(stride), last, lw.unsafe_offset(lbd_parts(pp)))
     if t.lead():
         var sc = lbd_sc(pp, 0)
         st(lw, sc + 1, r[1])
@@ -272,7 +273,7 @@ def owl_trial_kernel(lw: FP, p: Int32, stride: Int32, c: Int32, tt: Float32, wf:
     var cc = Int(c)
     if j < pp and ld(lw, lbd_flags(pp) + 2) == Float32(0):
         st(lw, lbd_th(pp, 1 - cc) + j, owl_point(tt, ld(lw, lbd_dr(pp, cc) + j), ld(lw, lbd_th(pp, cc) + j),
-                                                 ld(lw, lbd_pg(pp, cc) + j), owl_penalized(j, Int(stride))))
+                                                 ld(lw, lbd_pg(pp, cc) + j), owl_penalized(j, Int(stride), ld(lw, lbd_lam(pp) + 1))))
     witness_end(wf, woff, nonce)
 
 
@@ -288,14 +289,15 @@ def owl_step_kernel(lw: FP, p: Int32, stride: Int32, c: Int32, tol: Float32, wf:
         var parts = lw.unsafe_offset(lbd_parts(pp))
         var scc = lbd_sc(pp, cc)
         var sco = lbd_sc(pp, o)
-        owl_gradient(t, lw, lbd_th(pp, o), lw, lbd_g(pp, o), lbd_pg(pp, o), pp, sd, ld(lw, lbd_lam(pp)))
+        var last = ld(lw, lbd_lam(pp) + 1)
+        owl_gradient(t, lw, lbd_th(pp, o), lw, lbd_g(pp, o), lbd_pg(pp, o), pp, sd, ld(lw, lbd_lam(pp)), last)
         var ok = owl_accept(t, lw, lbd_pg(pp, cc), lbd_pg(pp, o), lw, lbd_th(pp, cc), lw, lbd_th(pp, o), lbd_pg(pp, 2), pp,
                             ld(lw, scc), ld(lw, sco), parts)
         if ok == 1:
             var r = lb_pair(t, lw, lbd_th(pp, cc), lw, lbd_th(pp, o), lw, lbd_g(pp, cc), lbd_g(pp, o), lbd_s(pp),
                             lbd_y(pp), lbd_rho(pp), pp, _int(ld(lw, scc + 2)), _int(ld(lw, scc + 3)), parts)
             var dd = owl_direction(t, lw, lbd_pg(pp, o), lbd_dr(pp, o), lbd_s(pp), lbd_y(pp), lbd_rho(pp), pp, r[0], r[1],
-                                   tol, sd, parts)
+                                   tol, sd, last, parts)
             if t.lead():
                 st(lw, sco + 1, dd[1])
                 st(lw, sco + 2, _bits(dd[2]))
@@ -347,8 +349,8 @@ def lbfgs_device[O: LbObjective, DECREASE: Bool = False, L1: Bool = False](
     (lbfgs's iteration count, negative on max_iter; the parity holding
     the final theta). DECREASE: x_linear/lbfgs.mojo `lbfgs`'s. L1 (compile
     time): its OWL-QN, over rows of `stride` parameters, the last of each
-    unpenalized; `lw` holds `lbd_owl_words(p)`, and every evaluation leaves
-    the l1 weight at `lbd_lam(p)`."""
+    with a weight of its own; `lw` holds `lbd_owl_words(p)`, and every
+    evaluation leaves the two l1 weights at `lbd_lam(p)`."""
     var lp = FP(unsafe_from_address=Int(lw.unsafe_ptr()))
     var ob = obj.blocks()
     var bt = lbd_blocks(p)

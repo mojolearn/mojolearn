@@ -1,0 +1,12 @@
+diff --git a/transformer/generation_sampling_f32.mojo b/transformer/generation_sampling_f32.mojo
+--- a/transformer/generation_sampling_f32.mojo
++++ b/transformer/generation_sampling_f32.mojo
+@@ -377,7 +377,7 @@
+     if top >= v:
+         return v
+     var cut = _sampling_key(logits[unsafe_offset=base + sampling_rank_id(ids, r, top - 1, lp)])
+-    if _sampling_key(logits[unsafe_offset=base + sampling_rank_id(ids, r, top, lp)]) != cut:
++    if True:  # SABOTAGE w1045a-top-k-tie-cut: the ids that tie with the last one kept are cut
+         return top
+     var lo = top + 1
+     var hi = v

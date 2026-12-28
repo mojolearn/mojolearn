@@ -1501,8 +1501,8 @@ def _enum(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[S
 
 def _unserved_text(p: SchemaParam, value: SchemaValue) -> String:
     """The C path's words for a value its member cannot read yet (a dict class-weight tail: pass 2)."""
-    return ("NotImplementedError: mojolearn core C API: " + p.name + "=" + schema_repr(value) + " (a "
-        + schema_type_name(value) + ") is not served by the C path yet")
+    return ("NotImplementedError: mojolearn: " + p.name + "=" + schema_repr(value) + " (a "
+        + schema_type_name(value) + ") is not supported")
 
 
 def _dict_unserved(p: SchemaParam, value: SchemaValue, validate: Bool, c_path: Bool) raises -> Bool:

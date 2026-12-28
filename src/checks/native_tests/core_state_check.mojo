@@ -76,6 +76,7 @@ from core.member_state_ops import member_state_write_reaches  # lane w824
 from core.member_state_ops import _written_copy  # lane w784
 from core.member_state_table import member_state_keep_owned
 from core.member_meta_archive import meta_model_file_bytes, meta_model_load
+from core.state_copy_words import state_load_refusal
 from core.seed_stream import seed_value_of
 from core.archive_member_common import archive_value_bool
 from core.verify_batch_shards import batch_source_light_write
@@ -2216,7 +2217,7 @@ def test_a_fit_that_cannot_be_copied_is_refused_in_the_users_words() raises:
             said = String(error)
         require(said.find("FrozenEstimator copies the fitted SVC it is given") >= 0
                 and said.find("use the fitted SVC itself") >= 0, "the refusal does not name the SVC: '" + said + "'")
-        require(said.find("fingerprint rows") >= 0 and said.find("member ABI") < 0,
+        require(said.find("which a copy does not hold") >= 0 and said.find("internal error") < 0,
                 "the refusal is not in the user's words: '" + said + "'")
         var name: List[String] = ["C"]
         var two = List[SchemaValue]()
@@ -2225,10 +2226,22 @@ def test_a_fit_that_cannot_be_copied_is_refused_in_the_users_words() raises:
         var waits = entry[].record.pending_text.copy()
         require(entry[].record.pending != 0 and waits.find("set_params of a fitted SVC") >= 0
                 and waits.find("take effect at the next fit") >= 0, "the new C does not wait: '" + waits + "'")
-        require(waits.find("fingerprint rows") >= 0 and waits.find("member ABI") < 0,
+        require(waits.find("which a copy does not hold") >= 0 and waits.find("internal error") < 0,
                 "what it waits for is not in the user's words: '" + waits + "'")
     finally:
         _drop(svc)
+
+
+def test_a_damaged_model_file_is_refused_as_the_file() raises:
+    """core/state_copy_words.mojo `state_load_refusal`, what a load says when a member does not take a file's arrays: the
+    file is named as damaged or of another version, with the reason, and not as an error of the library; a refusal that is
+    in the user's words already is raised as it is."""
+    var said = state_load_refusal(String("KMeans"),
+        String("mojolearn: internal error (please report it): a KMeans member has no fitted block 7"))
+    require(said == "ValueError: mojolearn: the saved KMeans cannot be loaded: the file is damaged, or was saved by another "
+            + "version of Mojolearn (a KMeans has no fitted block 7)", "a damaged file: '" + said + "'")
+    var own = String("ValueError: mojolearn: the model bytes are malformed: block form 9")
+    require(state_load_refusal(String("KMeans"), own) == own, "a refusal in the user's words was changed")
 
 
 def test_a_waiting_state_keeps_one_stream() raises:

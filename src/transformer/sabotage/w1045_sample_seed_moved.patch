@@ -1,0 +1,12 @@
+diff --git a/transformer/causal_options_core.mojo b/transformer/causal_options_core.mojo
+--- a/transformer/causal_options_core.mojo
++++ b/transformer/causal_options_core.mojo
+@@ -42,7 +42,7 @@
+     if seed_given:
+         w.seed = seed
+     elif not greedy:
+-        w.seed = seed_of_none(SEED_NONE_SAMPLER, String("generation: no seed"))
++        w.seed = seed_of_none(SEED_NONE_SAMPLER, String("generation: no seed")) + 1  # SABOTAGE w1045-sample-seed-moved
+     w.temperature = Float32(temperature)
+     w.top_k = min(top_k, vocab)
+     w.top_p = top_p

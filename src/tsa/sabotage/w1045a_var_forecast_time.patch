@@ -1,0 +1,12 @@
+diff --git a/tsa/forecast_x_member.mojo b/tsa/forecast_x_member.mojo
+--- a/tsa/forecast_x_member.mojo
++++ b/tsa/forecast_x_member.mojo
+@@ -943,7 +943,7 @@
+         # statsmodels counts on from the sample: the first step's t is n + 1, wherever y was taken from
+         var wide = List[Float32](capacity=steps * (powers + kx))
+         for s in range(steps):  # small-loop(the forecast steps)
+-            var at = Float32(slot[].n + 1 + s)
++            var at = Float32(slot[].n + s)  # SABOTAGE w1045a-var-forecast-time: the time one step late
+             wide.append(at)
+             if powers > 1:
+                 wide.append(at * at)

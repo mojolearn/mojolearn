@@ -5,7 +5,7 @@
 
   kl_div, huber, pseudo_huber      written so that no two nearly equal terms are subtracted
   cbrt, exp2, exp10                the exponent split off exactly, so a perfect cube and a whole power are exact
-  cosm1, powm1, sinc, exprel, agm, radian
+  cosm1, powm1, sinc, exprel, agm, radian, round
   sindg, cosdg, tandg, cotdg       the angle reduced exactly in degrees (`_deg_reduce`), then the half-turn series
   sx_sincos                        sine and cosine of radians: x - n pi / 2 with two fused steps below 2^52, Payne and
                                    Hanek's reduction beyond
@@ -224,6 +224,15 @@ def sx_sinc(x: D64) -> D64:
     if deq(x, D64_ZERO):
         return D64_ONE
     return ddiv(dsinpi(x), dmul(D64_PI, x))
+
+
+def sx_round(x: D64) -> D64:
+    """x to the nearest whole number, a half to the even one; NaN and the infinities stay."""
+    var low = dfloor(x)
+    var part = dsub(x, low)
+    if dgt(part, D64_HALF) or (deq(part, D64_HALF) and sx_is_odd(low)):
+        return dadd(low, D64_ONE)
+    return low
 
 
 def sx_exprel(x: D64) -> D64:

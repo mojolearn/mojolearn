@@ -1161,12 +1161,12 @@ def _semantic_r5(lane, param, arm, ours, theirs, library):
     # smoke-fixes (2026-10-14; ets: "initialization_method missing from cuml-gpu read-back"). cuML 26.08
     # tsa/holtwinters.pyx has one initialization: the moving-average decomposition of the first
     # start_periods seasons, then the optimizer over alpha/beta/gamma only (lines 137-140, 265-300).
-    # Ours bindings/mojolearn/_tsa_impl.py: 'heuristic' (alias 'cuml') is that fit (lines 113-116,
+    # Ours 'cuml' ('heuristic' in a cell stored before 2026-12-28) is that fit (old _tsa_impl.py lines 113-116,
     # 421-440); 'estimated' also estimates the initial states (different work), so it never maps.
     if lane == "ets":
         if param == "initialization_method" and param not in theirs and ours.get(param) in ("heuristic", "cuml") \
                 and ours.get("start_periods") == theirs.get("start_periods"):
-            return "cuML's only initialization is ours 'heuristic': start_periods-season decomposition, then smoothing parameters only"
+            return "cuML's only initialization is ours 'cuml': start_periods-season decomposition, then smoothing parameters only"
         return None
     # smoke-fixes (2026-10-14; spectral-embedding: "eigen_solver, eigen_tol, gamma missing from cuml-gpu
     # read-back"). cuML 26.08 manifold/spectral_embedding.pyx passes only n_components, n_neighbors,

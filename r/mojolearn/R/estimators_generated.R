@@ -521,7 +521,7 @@
 # LEFT: GARCH.fit: Python's positional keywords (horizon) are given by name in R
 # LEFT: GARCH.forecast: Python's positional keywords (horizon) are given by name in R
 # LEFT: GARCH.simulate: Python's positional keywords (nobs) are given by name in R
-# LEFT: VAR.fit: Python's positional keywords (maxlags, method, ic, trend) are given by name in R
+# LEFT: VAR.fit: Python's positional keywords (maxlags, method, ic, trend, verbose) are given by name in R
 # LEFT: STL.fit: Python's positional keywords (inner_iter, outer_iter) are given by name in R
 # LEFT: ExponentialSmoothing.predict: Python's positional keywords (start, end, index) are given by name in R
 # LEFT: ExponentialSmoothing.forecast: Python's positional keywords (h, index) are given by name in R
@@ -574,7 +574,7 @@
 # LEFT: CausalLMState.set_layer_state: Python's positional keywords (index) are given by name in R
 # LEFT: Tokenizer.encode: Python's positional keywords (text) are given by name in R
 # LEFT: Tokenizer.encode_batch: Python's positional keywords (texts) are given by name in R
-# LEFT: Tokenizer.decode_batch: Python's positional keywords (batch, errors) are given by name in R
+# LEFT: Tokenizer.decode_batch: Python's positional keywords (batch, skip_special_tokens) are given by name in R
 # LEFT: BpeTokenizer.encode_bytes: Python's positional keywords (allow_endoftext) are given by name in R
 # LEFT: BpeTokenizer.encode: Python's positional keywords (allow_endoftext) are given by name in R
 # LEFT: BpeTokenizer.encode_batch: Python's positional keywords (X, allow_endoftext) are given by name in R
@@ -587,14 +587,14 @@
 # LEFT: TokenBatches.prefetch: Python's positional keywords (start_step, steps) are given by name in R
 # LEFT: UMAP.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 # LEFT: GEE.fit: Python's positional keywords (maxiter, ctol, start_params, params_niter, first_dep_update, cov_type, ddof_scale, scaling_factor, scale) are given by name in R
-# LEFT: GEE.conf_int: Python's positional keywords (alpha) are given by name in R
-# LEFT: GEE.predict: Python's positional keywords (exog, offset, exposure) are given by name in R
+# LEFT: GEE.conf_int: Python's positional keywords (alpha, cov_type) are given by name in R
+# LEFT: GEE.predict: Python's positional keywords (exog) are given by name in R
 # LEFT: MixedLM.fit: Python's positional keywords (start_params, reml, niter_sa, do_cg, fe_pen, cov_pen, free, full_output, method) are given by name in R
 # LEFT: MixedLM.conf_int: Python's positional keywords (alpha) are given by name in R
-# LEFT: MixedLM.predict: Python's positional keywords (exog, offset, exposure) are given by name in R
+# LEFT: MixedLM.predict: Python's positional keywords (exog) are given by name in R
 # LEFT: MixedGLM.fit: Python's positional keywords (method) are given by name in R
 # LEFT: MixedGLM.conf_int: Python's positional keywords (alpha) are given by name in R
-# LEFT: MixedGLM.predict: Python's positional keywords (exog, offset, exposure) are given by name in R
+# LEFT: MixedGLM.predict: Python's positional keywords (exog) are given by name in R
 # LEFT: GaussianMixture.sample: Python's positional keywords (n_samples) are given by name in R
 # LEFT: MultiTaskElasticNet.fit: Python's positional keywords (X, y, sample_weight) are given by name in R
 # LEFT: MultiTaskLasso.fit: Python's positional keywords (X, y, sample_weight) are given by name in R
@@ -1055,7 +1055,7 @@
 # LEFT: RepeatedStratifiedKFold.get_n_splits: Python's positional keywords (groups) are given by name in R
 # LEFT: KalmanFilter.filter_information: Python's positional keywords (initial_information_vector, initial_information_matrix) are given by name in R
 # LEFT: KalmanFilter.filter_update: Python's positional keywords (filtered_state_mean, filtered_state_covariance, observation, transition_matrix, transition_offset, transition_covariance, observation_matrix, observation_offset, observation_covariance) are given by name in R
-# LEFT: UnobservedComponents.fit: Python's positional keywords (start_params, method, maxiter, disp, callback) are given by name in R
+# LEFT: UnobservedComponents.fit: Python's positional keywords (start_params) are given by name in R
 # LEFT: UnobservedComponents.predict: Python's positional keywords (start, end, dynamic, information_set, signal_only) are given by name in R
 # LEFT: UnobservedComponents.forecast: Python's positional keywords (steps, signal_only) are given by name in R
 # LEFT: KaplanMeierFitter.fit: Python's positional keywords (event_observed, timeline, entry, label, alpha, ci_labels, weights) are given by name in R
@@ -1205,7 +1205,7 @@
 # LEFT: PoissonDisk.fast_forward: Python's positional keywords (n) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "986913227195965163"
+.ml_schema_hash <- "697979577159691196"
 .ml_abi_version <- 17L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L, text_column = 19L)
@@ -1829,7 +1829,7 @@
     methods = list(),
     attributes = c()),
   CausalLM = list(r_class = "mojolearn_causal_lm", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_CAUSAL", persistent = TRUE,
-    methods = list(forward = list(output = "result", shape = NULL, query = 0L, rich = list(order = c("ids", "state"), arrays = list(list(name = "ids", dtypes = c("I32", "I64", "I8", "U8", "U32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "logits", kind = "data")))), step = list(output = "result", shape = NULL, query = 1L, rich = list(order = c("ids", "state"), arrays = list(list(name = "ids", dtypes = c("I32", "I64", "I8", "U8", "U32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "logits", kind = "data")))), allocate_state = list(output = "result", shape = NULL, query = 2L, rich = list(order = c("batch_size", "max_tokens"), outputs = list(list(name = "state", kind = "state", cls = "CausalLMState")))), reset_state = list(output = "result", shape = NULL, query = 3L, rich = list(order = c("state"), outputs = list(list(name = "none", kind = "none")))), generate = list(output = "result", shape = NULL, query = 4L, rich = list(order = c("ids", "max_new_tokens", "greedy", "seed", "temperature", "top_k", "top_p", "eos_token_id", "pad_token_id", "resident"), arrays = list(list(name = "ids", dtypes = c("I32", "I64", "I8", "U8", "U32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "ids", kind = "data"), list(name = "scores", kind = "data", when = TRUE), list(name = "logits", kind = "data", when = TRUE)))), stream = list(output = "result", shape = NULL, query = 5L, rich = list(order = c("ids", "max_new_tokens", "greedy", "seed", "temperature", "top_k", "top_p", "eos_token_id", "pad_token_id"), arrays = list(list(name = "ids", dtypes = c("I32", "I64", "I8", "U8", "U32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "stream", kind = "state", cls = "GenerationStream")))), generate_text = list(output = "result", shape = NULL, query = 6L, rich = list(order = c("text", "max_new_tokens", "tokenizer", "greedy", "seed", "temperature", "top_k", "top_p", "eos_token_id", "pad_token_id"), outputs = list(list(name = "text", kind = "data", text = "utf8", raw = TRUE)))), stream_text = list(output = "result", shape = NULL, query = 7L, rich = list(order = c("text", "max_new_tokens", "tokenizer", "greedy", "seed", "temperature", "top_k", "top_p", "eos_token_id", "pad_token_id"), outputs = list(list(name = "stream", kind = "state", cls = "GenerationStream")))), resume_generation = list(output = "result", shape = NULL, query = 8L, rich = list(order = c("tokenizer"), arrays = list(list(name = "checkpoint", dtypes = c("U8", "I32", "I64", "F32"), optional = FALSE, variadic = TRUE)), arrays_named = TRUE, outputs = list(list(name = "stream", kind = "state", cls = "GenerationStream")))), state_dict = list(output = "result", shape = NULL, query = 9L, rich = list(order = c(), outputs = list(list(name = "names", kind = "data")))), parameters = list(output = "result", shape = NULL, query = 10L, rich = list(order = c(), outputs = list(list(name = "names", kind = "data")))), named_parameters = list(output = "result", shape = NULL, query = 11L, rich = list(order = c(), outputs = list(list(name = "names", kind = "data")))), load_state_dict = list(output = "result", shape = NULL, query = 12L, rich = list(order = c(), arrays_named = TRUE, outputs = list(list(name = "none", kind = "none")))), vendor_used = list(output = "result", shape = NULL, query = 13L, rich = list(order = c(), outputs = list(list(name = "value", kind = "data", text = "utf8", raw = TRUE)))), numeric_mode_used = list(output = "result", shape = NULL, query = 14L, rich = list(order = c(), outputs = list(list(name = "value", kind = "data", text = "utf8", raw = TRUE)))), check = list(output = "result", shape = NULL, query = 15L, rich = list(order = c("ids", "method"), arrays = list(list(name = "ids", dtypes = c("I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "value", kind = "data", text = "json", raw = TRUE)))), blocks = list(output = "result", shape = NULL, query = 16L, rich = list(order = c("index"), outputs = list(list(name = "block", kind = "state", cls = ""))))),
+    methods = list(forward = list(output = "result", shape = NULL, query = 0L, rich = list(order = c("ids", "state"), arrays = list(list(name = "ids", dtypes = c("I32", "I64", "I8", "U8", "U32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "logits", kind = "data")))), step = list(output = "result", shape = NULL, query = 1L, rich = list(order = c("ids", "state"), arrays = list(list(name = "ids", dtypes = c("I32", "I64", "I8", "U8", "U32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "logits", kind = "data")))), allocate_state = list(output = "result", shape = NULL, query = 2L, rich = list(order = c("batch_size", "max_tokens"), outputs = list(list(name = "state", kind = "state", cls = "CausalLMState")))), reset_state = list(output = "result", shape = NULL, query = 3L, rich = list(order = c("state"), outputs = list(list(name = "none", kind = "none")))), generate = list(output = "result", shape = NULL, query = 4L, rich = list(order = c("ids", "max_new_tokens", "do_sample", "seed", "temperature", "top_k", "top_p", "eos_token_id", "pad_token_id", "resident"), arrays = list(list(name = "ids", dtypes = c("I32", "I64", "I8", "U8", "U32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "ids", kind = "data"), list(name = "scores", kind = "data", when = TRUE), list(name = "logits", kind = "data", when = TRUE)))), stream = list(output = "result", shape = NULL, query = 5L, rich = list(order = c("ids", "max_new_tokens", "do_sample", "seed", "temperature", "top_k", "top_p", "eos_token_id", "pad_token_id"), arrays = list(list(name = "ids", dtypes = c("I32", "I64", "I8", "U8", "U32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "stream", kind = "state", cls = "GenerationStream")))), generate_text = list(output = "result", shape = NULL, query = 6L, rich = list(order = c("text", "max_new_tokens", "tokenizer", "do_sample", "seed", "temperature", "top_k", "top_p", "eos_token_id", "pad_token_id"), outputs = list(list(name = "text", kind = "data", text = "utf8", raw = TRUE)))), stream_text = list(output = "result", shape = NULL, query = 7L, rich = list(order = c("text", "max_new_tokens", "tokenizer", "do_sample", "seed", "temperature", "top_k", "top_p", "eos_token_id", "pad_token_id"), outputs = list(list(name = "stream", kind = "state", cls = "GenerationStream")))), resume_generation = list(output = "result", shape = NULL, query = 8L, rich = list(order = c("tokenizer"), arrays = list(list(name = "checkpoint", dtypes = c("U8", "I32", "I64", "F32"), optional = FALSE, variadic = TRUE)), arrays_named = TRUE, outputs = list(list(name = "stream", kind = "state", cls = "GenerationStream")))), state_dict = list(output = "result", shape = NULL, query = 9L, rich = list(order = c(), outputs = list(list(name = "names", kind = "data")))), parameters = list(output = "result", shape = NULL, query = 10L, rich = list(order = c(), outputs = list(list(name = "names", kind = "data")))), named_parameters = list(output = "result", shape = NULL, query = 11L, rich = list(order = c(), outputs = list(list(name = "names", kind = "data")))), load_state_dict = list(output = "result", shape = NULL, query = 12L, rich = list(order = c(), arrays_named = TRUE, outputs = list(list(name = "none", kind = "none")))), vendor_used = list(output = "result", shape = NULL, query = 13L, rich = list(order = c(), outputs = list(list(name = "value", kind = "data", text = "utf8", raw = TRUE)))), numeric_mode_used = list(output = "result", shape = NULL, query = 14L, rich = list(order = c(), outputs = list(list(name = "value", kind = "data", text = "utf8", raw = TRUE)))), check = list(output = "result", shape = NULL, query = 15L, rich = list(order = c("ids", "method"), arrays = list(list(name = "ids", dtypes = c("I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "value", kind = "data", text = "json", raw = TRUE)))), blocks = list(output = "result", shape = NULL, query = 16L, rich = list(order = c("index"), outputs = list(list(name = "block", kind = "state", cls = ""))))),
     attributes = c("kind", "model_type", "numeric_profile", "device", "weight_format", "digest_", "plan", "d_model", "vocab_size", "n_layers", "max_positions", "norm_eps", "unused_names", "config"),
     readings = c(plan = "estimator", weights = "named_arrays"),
     texts = list("plan" = "json", "unused_names" = "json", "config" = "json")),
@@ -1855,7 +1855,7 @@
     attributes = c("path", "_content_sha256"),
     public = c("__contains__" = "contains")),
   Tokenizer = list(r_class = "mojolearn_tokenizer", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_CAUSAL", persistent = TRUE,
-    methods = list(encode = list(output = "result", shape = NULL, query = 0L, rich = list(order = c("data", "text", "add_special_tokens", "allow_special"), arrays = list(list(name = "data", dtypes = c("U8"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "ids", kind = "data")))), encode_bytes = list(output = "result", shape = NULL, query = 1L, rich = list(order = c("data", "text", "allow_special"), arrays = list(list(name = "data", dtypes = c("U8"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "ids", kind = "data")))), decode = list(output = "result", shape = NULL, query = 2L, rich = list(order = c("ids", "errors"), arrays = list(list(name = "ids", dtypes = c("I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "text", kind = "data", text = "utf8", raw = TRUE)))), decode_bytes = list(output = "result", shape = NULL, query = 3L, rich = list(order = c("ids"), arrays = list(list(name = "ids", dtypes = c("I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "data", kind = "data")))), pretokenize = list(output = "result", shape = NULL, query = 4L, rich = list(order = c("data", "text"), arrays = list(list(name = "data", dtypes = c("U8"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "bytes", kind = "data"), list(name = "offsets", kind = "data")))), encode_batch = list(output = "result", shape = NULL, query = 5L, rich = list(order = c("texts", "add_special_tokens", "allow_special"), outputs = list(list(name = "ids", kind = "data"), list(name = "counts", kind = "data")))), decode_batch = list(output = "result", shape = NULL, query = 6L, rich = list(order = c("batch", "errors"), outputs = list(list(name = "data", kind = "data"), list(name = "lengths", kind = "data"))))),
+    methods = list(encode = list(output = "result", shape = NULL, query = 0L, rich = list(order = c("data", "text", "add_special_tokens", "split_special_tokens"), arrays = list(list(name = "data", dtypes = c("U8"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "ids", kind = "data")))), encode_bytes = list(output = "result", shape = NULL, query = 1L, rich = list(order = c("data", "text", "split_special_tokens"), arrays = list(list(name = "data", dtypes = c("U8"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "ids", kind = "data")))), decode = list(output = "result", shape = NULL, query = 2L, rich = list(order = c("ids", "skip_special_tokens", "errors"), arrays = list(list(name = "ids", dtypes = c("I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "text", kind = "data", text = "utf8", raw = TRUE)))), decode_bytes = list(output = "result", shape = NULL, query = 3L, rich = list(order = c("ids"), arrays = list(list(name = "ids", dtypes = c("I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "data", kind = "data")))), pretokenize = list(output = "result", shape = NULL, query = 4L, rich = list(order = c("data", "text"), arrays = list(list(name = "data", dtypes = c("U8"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "bytes", kind = "data"), list(name = "offsets", kind = "data")))), encode_batch = list(output = "result", shape = NULL, query = 5L, rich = list(order = c("texts", "add_special_tokens", "split_special_tokens"), outputs = list(list(name = "ids", kind = "data"), list(name = "counts", kind = "data")))), decode_batch = list(output = "result", shape = NULL, query = 6L, rich = list(order = c("batch", "skip_special_tokens", "errors"), outputs = list(list(name = "data", kind = "data"), list(name = "lengths", kind = "data"))))),
     attributes = c("pattern", "normalizer", "source", "n_vocab", "n_ranks", "fingerprint_", "bos_token_id", "eos_token_id", "unicode_version", "bos_ids", "eos_ids", "added", "device"),
     texts = list("added" = "json")),
   Tokenizer.from_pretrained = list(r_class = "mojolearn_tokenizer.from_pretrained", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_CAUSAL", persistent = TRUE,
@@ -1950,7 +1950,7 @@
     attributes = c("classes_", "n_features_in_"),
     readings = c(estimator = "estimator")),
   GEE = list(r_class = "mojolearn_gee", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "MIXEDMODELS", result_r_class = "mojolearn_gee_results",
-    methods = list(fit = list(output = "self", shape = NULL), conf_int = list(output = "result", shape = "[p,2]", query = 1L, call = "result"), cov_params = list(output = "result", shape = "[p,p]", query = 2L, call = "result"), score_test = list(output = "result", shape = "[3]", query = 4L, call = "result"), predict = list(output = "result", shape = "[n]", query = 3L, call = "result")),
+    methods = list(fit = list(output = "self", shape = NULL), conf_int = list(output = "result", shape = "[p,2]", query = 1L, call = "result"), cov_params = list(output = "result", shape = "[p,p]", query = 2L, call = "result"), score_test = list(output = "result", shape = NULL, query = 4L, call = "result"), predict = list(output = "result", shape = "[n]", query = 3L, call = "result")),
     attributes = c("params", "bse", "tvalues", "pvalues", "cov_params_default", "cov_robust", "cov_naive", "cov_type", "scale", "dep_params", "vcomp_coeff", "fittedvalues", "resid", "converged", "n_iter", "score_norm", "nobs", "n_groups", "groups_", "family_code_", "model"),
     readings = c(family = "hook", cov_struct = "hook"),
     states = c("model")),
@@ -3816,8 +3816,8 @@ dynamic_optimized_theta <- function(season_length = 1, decomposition_type = "mul
 }
 
 # ets: Exponential smoothing (ETS) with a fixed model. (man/ets.Rd)
-ets <- function(season_length = 1, model = "AAN", damped = TRUE, alpha = NULL, beta = NULL, phi = NULL, gamma = NULL, numeric_mode = NULL, device = NULL) {
-  .ml_model("ETS", c(list(season_length = season_length, model = model, damped = damped, alpha = alpha, beta = beta, phi = phi, gamma = gamma, numeric_mode = numeric_mode, device = device)[c(!missing(season_length), !missing(model), !missing(damped), !missing(alpha), !missing(beta), !missing(phi), !missing(gamma), !missing(numeric_mode), !missing(device))]))
+ets <- function(season_length = 1, model = "AAN", damped = TRUE, phi = NULL, ..., alpha = NULL, beta = NULL, gamma = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("ETS", c(list(season_length = season_length, model = model, damped = damped, phi = phi, alpha = alpha, beta = beta, gamma = gamma, numeric_mode = numeric_mode, device = device)[c(!missing(season_length), !missing(model), !missing(damped), !missing(phi), !missing(alpha), !missing(beta), !missing(gamma), !missing(numeric_mode), !missing(device))], .ml_extra("ets", 4L, ...)))
 }
 
 # croston_classic: Croston's method for intermittent demand. (man/croston_classic.Rd)
@@ -3836,13 +3836,13 @@ croston_sba <- function(alias = NULL, prediction_intervals = NULL, prediction_in
 }
 
 # garch: GARCH(p, o, q) conditional volatility model with normal or Student's t errors. (man/garch.Rd)
-garch <- function(p = 1, o = 0, q = 1, mean = "Constant", dist = "normal", power = 2.0, numeric_mode = NULL, device = NULL) {
-  .ml_model("GARCH", c(list(p = p, o = o, q = q, mean = mean, dist = dist, power = power, numeric_mode = numeric_mode, device = device)[c(!missing(p), !missing(o), !missing(q), !missing(mean), !missing(dist), !missing(power), !missing(numeric_mode), !missing(device))]))
+garch <- function(p = 1, o = 0, q = 1, power = 2.0, ..., mean = "constant", dist = "normal", numeric_mode = NULL, device = NULL) {
+  .ml_model("GARCH", c(list(p = p, o = o, q = q, power = power, mean = mean, dist = dist, numeric_mode = numeric_mode, device = device)[c(!missing(p), !missing(o), !missing(q), !missing(power), !missing(mean), !missing(dist), !missing(numeric_mode), !missing(device))], .ml_extra("garch", 4L, ...)))
 }
 
 # var_model: Vector autoregression estimated by OLS. (man/var_model.Rd)
-var_model <- function(endog, exog = NULL, numeric_mode = NULL, device = NULL) {
-  .ml_model("VAR", c(list(endog = endog, exog = exog, numeric_mode = numeric_mode, device = device)[c(!missing(endog), !missing(exog), !missing(numeric_mode), !missing(device))]))
+var_model <- function(endog, exog = NULL, ..., numeric_mode = NULL, device = NULL) {
+  .ml_model("VAR", c(list(endog = endog, exog = exog, numeric_mode = numeric_mode, device = device)[c(!missing(endog), !missing(exog), !missing(numeric_mode), !missing(device))], .ml_extra("var_model", 2L, ...)))
 }
 
 # stl_model: Season-Trend decomposition using Loess. (man/stl_model.Rd)
@@ -4313,8 +4313,8 @@ poisson_model <- function(link = NULL) {
 }
 
 # independence: Independence working correlation: the observations of a group are treated as uncorrelated (a specification: pass it as GEE's cov_struct). (man/independence.Rd)
-independence <- function() {
-  .ml_model("Independence", c(list()))
+independence <- function(cov_nearest_method = "clipped") {
+  .ml_model("Independence", c(list(cov_nearest_method = cov_nearest_method)[c(!missing(cov_nearest_method))]))
 }
 
 # exchangeable: Exchangeable working correlation: every pair of observations in a group has the same correlation (a specification). (man/exchangeable.Rd)
@@ -4323,8 +4323,8 @@ exchangeable <- function() {
 }
 
 # autoregressive: First-order autoregressive working correlation (a specification). (man/autoregressive.Rd)
-autoregressive <- function(grid = TRUE) {
-  .ml_model("Autoregressive", c(list(grid = grid)[c(!missing(grid))]))
+autoregressive <- function(dist_func = NULL, grid = TRUE) {
+  .ml_model("Autoregressive", c(list(dist_func = dist_func, grid = grid)[c(!missing(dist_func), !missing(grid))]))
 }
 
 # gaussian_mixture: Gaussian mixture model fitted by expectation-maximization. (man/gaussian_mixture.Rd)
@@ -4645,8 +4645,8 @@ adafactor <- function(params = NULL, lr = 0.01, beta2_decay = -0.8, eps = NULL, 
 }
 
 # lamb: LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once. (man/lamb.Rd)
-lamb <- function(params = NULL, lr = 0.001, bias_correction = TRUE, betas = c(0.9, 0.999), eps = 1e-06, weight_decay = 0.01, grad_averaging = TRUE, max_grad_norm = 1.0, trust_clip = FALSE, always_adapt = FALSE, ..., numeric_mode = NULL, device = NULL, module = NULL, groups = NULL) {
-  .ml_construct("LAMB", c(list(lr = lr, bias_correction = bias_correction, betas = betas, eps = eps, weight_decay = weight_decay, grad_averaging = grad_averaging, max_grad_norm = max_grad_norm, trust_clip = trust_clip, always_adapt = always_adapt, numeric_mode = numeric_mode, device = device, module = module, groups = groups)[c(!missing(lr), !missing(bias_correction), !missing(betas), !missing(eps), !missing(weight_decay), !missing(grad_averaging), !missing(max_grad_norm), !missing(trust_clip), !missing(always_adapt), !missing(numeric_mode), !missing(device), !missing(module), !missing(groups))], .ml_extra("lamb", 10L, ...)), held = params, held_name = "params")
+lamb <- function(params = NULL, lr = 0.001, bias_correction = TRUE, betas = c(0.9, 0.999), eps = 1e-06, weight_decay = 0.01, grad_averaging = TRUE, max_grad_norm = 1.0, trust_clip = FALSE, always_adapt = FALSE, caution = FALSE, decoupled_decay = FALSE, corrected_weight_decay = FALSE, foreach = NULL, ..., numeric_mode = NULL, device = NULL, module = NULL, groups = NULL) {
+  .ml_construct("LAMB", c(list(lr = lr, bias_correction = bias_correction, betas = betas, eps = eps, weight_decay = weight_decay, grad_averaging = grad_averaging, max_grad_norm = max_grad_norm, trust_clip = trust_clip, always_adapt = always_adapt, caution = caution, decoupled_decay = decoupled_decay, corrected_weight_decay = corrected_weight_decay, foreach = foreach, numeric_mode = numeric_mode, device = device, module = module, groups = groups)[c(!missing(lr), !missing(bias_correction), !missing(betas), !missing(eps), !missing(weight_decay), !missing(grad_averaging), !missing(max_grad_norm), !missing(trust_clip), !missing(always_adapt), !missing(caution), !missing(decoupled_decay), !missing(corrected_weight_decay), !missing(foreach), !missing(numeric_mode), !missing(device), !missing(module), !missing(groups))], .ml_extra("lamb", 14L, ...)), held = params, held_name = "params")
 }
 
 # adamax: Adamax, as torch.optim.Adamax, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once. (man/adamax.Rd)
@@ -6316,8 +6316,8 @@ multi_margin_loss <- function(p = 1, margin = 1.0, weight = NULL, size_average =
 }
 
 # nested: Nested working correlation: GEE's dep_data holds the labels of the groups inside each group, and two observations are the more correlated the more of them they share (a specification). When the estimated correlations of a group are not positive definite, the fit halves those between different observations until they are and warns; statsmodels warns in the same words and projects on the nearest correlation matrix, so its estimates differ there. (man/nested.Rd)
-nested <- function() {
-  .ml_model("Nested", c(list()))
+nested <- function(cov_nearest_method = NULL) {
+  .ml_model("Nested", c(list(cov_nearest_method = cov_nearest_method)[c(!missing(cov_nearest_method))]))
 }
 
 # ---- the methods the runtime has no generic for (their Python names; R_METHOD_NAMES where base R has one)

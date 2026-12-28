@@ -1,0 +1,24 @@
+diff --git a/mixedmodels/gee.mojo b/mixedmodels/gee.mojo
+--- a/mixedmodels/gee.mojo
++++ b/mixedmodels/gee.mojo
+@@ -238,7 +238,7 @@
+             fit.converged = True
+             break
+     var sums = gee_resid_pass(d, family, cov, beta)
+-    if estimated and not fit.converged and gee_dep_due(fit.n_iter, dep_every, dep_first):
++    if estimated and updated:  # SABOTAGE w1045a-gee-dependence-after-convergence: the correlation taken once more
+         gee_alpha_w(mm_wptr(sums), n, ddof, cov, d.max_size, stp)
+     var last_pass = gee_full_pass(d, family, cov, dv(stp[unsafe_offset=GEE_ST_ALPHA]), beta, True)
+     fit.cov_naive = List[Float64](length=p * p if p > 0 else 1, fill=0.0)
+diff --git a/mixedmodels/gee_device.mojo b/mixedmodels/gee_device.mojo
+--- a/mixedmodels/gee_device.mojo
++++ b/mixedmodels/gee_device.mojo
+@@ -164,7 +164,7 @@
+         Int32(g_count), Int32(family), Int32(cov), _dp(d_y), _dp(d_x), _dp(d_off), Int32(p), _dp(d_starts),
+         _dp(d_beta), _dp(d_rparts), Int32(leaves), grid_dim=mmw_grid(leaves), block_dim=MMW_TPB)
+     mmw_tree_device(ctx, d_rparts, 3, leaves)
+-    if estimated and not fit.converged and gee_dep_due(fit.n_iter, dep_every, dep_first):
++    if estimated and updated:  # SABOTAGE w1045a-gee-dependence-after-convergence: the correlation taken once more
+         ctx.enqueue_function[gee_alpha_kernel](_dp(d_rparts), Int32(n), Int32(ddof), Int32(cov),
+                                                Int32(layout.max_size), _dp(d_state), grid_dim=1, block_dim=1)
+     ctx.enqueue_function[gee_full_kernel[False]](

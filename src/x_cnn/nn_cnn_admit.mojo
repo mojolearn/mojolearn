@@ -111,11 +111,11 @@ def nn_cnn_py_error(error: Error) -> Error:
 
 
 def nn_cnn_has_class(text: String) -> Bool:
-    """Whether a refusal text already names its Python class (or is the member ABI's own words)."""
+    """Whether a refusal text already names its Python class (or says the library's own error)."""
     return (text.startswith("ValueError: ") or text.startswith("TypeError: ") or text.startswith("RuntimeError: ")
         or text.startswith("IndexError: ") or text.startswith("AttributeError: ")
         or text.startswith("NotImplementedError: ") or text.startswith("OverflowError: ")
-        or text.startswith("KeyError: ") or text.startswith("NotFittedError: ") or text.startswith("member ABI"))
+        or text.startswith("KeyError: ") or text.startswith("NotFittedError: ") or text.startswith("mojolearn: internal error (please report it):"))
 
 
 def nn_cnn_seed_words(seed: UInt64) -> Tuple[Float64, Float64]:
@@ -574,7 +574,7 @@ def nn_cnn_construct_words(kind: Int, finals: List[SchemaValue], at: Int) raises
         return nn_cnn_adaptive_words(kind, finals, at)
     if kind == NN_CNN_BASIC_BLOCK:
         return nn_cnn_block_words(finals, at)
-    raise Error("member ABI: unknown CNN layer kind " + String(kind))
+    raise Error("mojolearn: internal error (please report it): unknown CNN layer kind " + String(kind))
 
 
 def nn_cnn_device_first(e: SchemaEstimator, finals: List[SchemaValue]) raises:

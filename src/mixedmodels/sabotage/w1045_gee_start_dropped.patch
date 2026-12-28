@@ -1,0 +1,12 @@
+diff --git a/mixedmodels/mixedmodels_member.mojo b/mixedmodels/mixedmodels_member.mojo
+--- a/mixedmodels/mixedmodels_member.mojo
++++ b/mixedmodels/mixedmodels_member.mojo
+@@ -758,7 +758,7 @@
+     words[GW_HAS_TIME] = 1 if ta.given else 0
+     words[GW_HAS_OFFSET] = 1 if oa.given else 0
+     words[GW_HAS_EXPOSURE] = 1 if ea.given else 0
+-    words[GW_START] = 1 if family != MM_FAMILY_GAUSSIAN and not sa.given else 0
++    words[GW_START] = 0  # SABOTAGE w1045-gee-start-dropped: every family starts at zero
+     words[GW_DEP_EVERY] = Int(_option(call, _GEE_DEP_EVERY, 1.0))
+     words[GW_DEP_FIRST] = Int(_option(call, _GEE_DEP_FIRST, 0.0))
+     var floats: List[Float64] = [ctol, scaling]

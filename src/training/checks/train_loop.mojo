@@ -105,7 +105,7 @@ WHAT THIS FILE IS LEAST CONFIDENT COMPILES
      bst.d_mlp_gated, ...)`), because the alternative is a `train_step` with
      thirty-five parameters. **If it does not compile, that is where.**
   2. Pointer arithmetic on a host pointer (`hp.unsafe_ptr() + offsets[j]`)
-     before `.bitcast[UInt8]()`, in `checkpoint_digest`.
+     before `.unsafe_bitcast[UInt8]()`, in `checkpoint_digest`.
   3. `bitcast[DType.uint32](Float32)` inside a device kernel.
      `transformer_backward.mojo` uses that spelling on the host;
      `loss_oracle.mojo` uses `rebind[UInt32](x.to_bits())` instead.
@@ -885,9 +885,9 @@ def digest_of_lists(
     var pcopy = param.copy()
     var mcopy = m_state.copy()
     var vcopy = v_state.copy()
-    var pp = pcopy.unsafe_ptr().bitcast[UInt8]()
-    var mp = mcopy.unsafe_ptr().bitcast[UInt8]()
-    var vp = vcopy.unsafe_ptr().bitcast[UInt8]()
+    var pp = pcopy.unsafe_ptr().unsafe_bitcast[UInt8]()
+    var mp = mcopy.unsafe_ptr().unsafe_bitcast[UInt8]()
+    var vp = vcopy.unsafe_ptr().unsafe_bitcast[UInt8]()
     var nb = n * 4
 
     d.h_param = fnv1a64_bytes(FNV_OFFSET, pp, nb)
@@ -907,7 +907,7 @@ def digest_of_lists(
         # already hashes, so the per-tensor digests read THE SAME BYTES by
         # construction rather than by two pointers happening to agree -- which
         # is what makes a per-tensor mismatch a real address into the whole.
-        var base = (pcopy.unsafe_ptr() + begin).bitcast[UInt8]()
+        var base = pcopy.unsafe_ptr().unsafe_offset(begin).unsafe_bitcast[UInt8]()
         d.h_tensor.append(fnv1a64_bytes(FNV_OFFSET, base, count * 4))
 
     # Keep the owners alive past the last pointer use. The COPIES are the

@@ -19,7 +19,7 @@ from mixedmodels.plan import (
     gee_native_beta0, gee_native_publish, MM_NATIVE_OP_LMM_FIT, LA_Y, LA_X, LA_Z, LA_CODES, LW_N, LW_P, LW_Q,
     LW_GROUPS, LW_REML, LW_MAXITER, LF_XATOL, LF_FATOL, lmm_native_check, lmm_native_publish, mm_native_codes,
     mm_native_layout, MM_NATIVE_OP_GLMM_FIT, GLW_FAMILY, glmm_native_publish, GA_EXPOSURE, GW_HAS_OFFSET,
-    GW_HAS_EXPOSURE, MM_NATIVE_OP_CONF_INT, MM_NATIVE_OP_PREDICT, CA_PARAMS, CA_BSE, CA_OUT, PA_X, PA_OFFSET,
+    GW_HAS_EXPOSURE, GW_START, GW_DEP_EVERY, GW_DEP_FIRST, MM_NATIVE_OP_CONF_INT, MM_NATIVE_OP_PREDICT, CA_PARAMS, CA_BSE, CA_OUT, PA_X, PA_OFFSET,
     PA_EXPOSURE, PA_PARAMS, PA_OUT, PA_BAD, PW_N, PW_P, PW_FAMILY, PW_HAS_OFFSET, PW_HAS_EXPOSURE,
     reads_native_check, mm_native_beta, MM_NATIVE_OP_GEE_GENERAL, MM_NATIVE_OP_LMM_GENERAL,
 )
@@ -52,7 +52,8 @@ def mixedmodels_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Fl
                         F64P(unsafe_from_address=a[GA_OFF]), p[GW_HAS_OFFSET] != 0,
                         F64P(unsafe_from_address=a[GA_EXPOSURE]), p[GW_HAS_EXPOSURE] != 0, p[GW_N], p[GW_P], layout,
                         p[GW_FAMILY], p[GW_COV], p[GW_UPDATE_DEP] != 0, p[GW_MAXITER], f[GF_CTOL],
-                        gee_native_beta0(a, p), p[GW_DDOF], f[GF_SCALING])
+                        gee_native_beta0(a, p), p[GW_DDOF], f[GF_SCALING], p[GW_START] != 0, p[GW_DEP_EVERY],
+                        p[GW_DEP_FIRST])
         gee_native_publish(a, p, fit)
         return 0
     if op == MM_NATIVE_OP_LMM_FIT:

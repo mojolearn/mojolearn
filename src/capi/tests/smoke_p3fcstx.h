@@ -486,17 +486,17 @@ static void fx_var_case(void) {
     const char *tk[1] = {"trend"};
     const int64_t texts1[1] = {MOJOLEARN_VALUE_TEXT};
     double tn[1] = {0};
-    const char *ct[1] = {"ct"};
-    REFUSED(fx_fit(family, state, NULL, 0, 0, 1, tk, texts1, tn, NULL, ct), "VAR.fit(trend='ct')");
-    EXPECT_TEXT("NotImplementedError: VAR.fit: only trends 'c' and 'n' are implemented");
+    const char *cubic[1] = {"cttt"};
+    REFUSED(fx_fit(family, state, NULL, 0, 0, 1, tk, texts1, tn, NULL, cubic), "VAR.fit(trend='cttt')");
+    EXPECT_TEXT("ValueError: VAR.fit: trend must be one of 'c', 'ct', 'ctt', 'n'");
     const char *mek[1] = {"method"};
     const char *gls[1] = {"gls"};
     REFUSED(fx_fit(family, state, NULL, 0, 0, 1, mek, texts1, tn, NULL, gls), "VAR.fit(method='gls')");
     EXPECT_TEXT("ValueError: VAR.fit: method must be 'ols'");
     const char *ick[1] = {"ic"};
-    const char *aic[1] = {"aic"};
-    REFUSED(fx_fit(family, state, NULL, 0, 0, 1, ick, texts1, tn, NULL, aic), "VAR.fit(ic='aic')");
-    EXPECT_TEXT("NotImplementedError: VAR.fit: information-criterion order selection is not implemented");
+    const char *aicc[1] = {"aicc"};
+    REFUSED(fx_fit(family, state, NULL, 0, 0, 1, ick, texts1, tn, NULL, aicc), "VAR.fit(ic='aicc')");
+    EXPECT_TEXT("ValueError: 'aicc' not recognized, must be among ['aic', 'bic', 'fpe', 'hqic']");
     OK(mojolearn_member_free(family, state));
     /* (a rank-deficient design, refused by its prefix: the member case var_rank_deficient of
        capi/tests/member_cases_proof.json, every language's runner; lane cases-m) */
@@ -598,7 +598,7 @@ static void fx_hw_case(void) {
     const int64_t kk3[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_TEXT};
     double nn3[3] = {12, FX_S, 0};
     int64_t ii3[3] = {12, FX_S, 0};
-    const char *tt3[3] = {NULL, NULL, "heuristic"};
+    const char *tt3[3] = {NULL, NULL, "cuml"};
     int64_t family = -1, state = 0, r = 0, c = 0, t = -1;
     OK(fx_new_endog("ExponentialSmoothing", endog, FX_S, FX_P, 3, k3, kk3, nn3, ii3, tt3, &family, &state));
     float fc[6 * FX_S];

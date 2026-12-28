@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 986913227195965163LL
+#define MOJOLEARN_SCHEMA_HASH 697979577159691196LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -3275,7 +3275,7 @@
 #define MOJOLEARN_EST_GARCH_MODES 3
 /* GARCH parameters:
  *   device                     device                 construct default null
- *   mean                       enum                   construct default "Constant"
+ *   mean                       enum                   construct default "constant"
  *   dist                       enum                   construct default "normal"
  *   power                      number                 construct default 2.0
  *   p                          number                 construct default 1
@@ -3309,7 +3309,7 @@
  *   numeric_mode               mode                   construct default null
  *   endog                      array                  construct default null
  * VAR methods:
- *   fit                MOJOLEARN_OP_FIT (, *, maxlags=null, *, method="ols", *, ic=null, *, trend="c") -> self
+ *   fit                MOJOLEARN_OP_FIT (, *, maxlags=null, *, method="ols", *, ic=null, *, trend="c", *, verbose=false) -> self
  *   forecast           MOJOLEARN_OP_PREDICT (X:F32[n,k], *, steps=null, *, exog_future=null) -> F32[t,k]
  * VAR attributes:
  *   params                 MOJOLEARN_BLOCK_FAMILY+1 [m,k] F32
@@ -5321,10 +5321,10 @@
  *   step               MOJOLEARN_OP_PREDICT query 1 admit (ids[], *, state=null) -> (logits F32)
  *   allocate_state     MOJOLEARN_OP_PREDICT query 2 admit (, *, batch_size=null, *, max_tokens=null) -> (state state)
  *   reset_state        MOJOLEARN_OP_PREDICT query 3 admit (, *, state=null) -> (none none)
- *   generate           MOJOLEARN_OP_PREDICT query 4 admit (ids[], *, max_new_tokens=null, *, greedy=true, *, seed=null, *, temperature=1.0, *, top_k=0, *, top_p=1.0, *, eos_token_id=null, *, pad_token_id=null, *, resident=false, *, output_scores=false, *, output_logits=false, *, output_attentions=false, *, return_dict_in_generate=false) -> (ids I32, scores F32, logits F32)
- *   stream             MOJOLEARN_OP_PREDICT query 5 admit (ids[], *, max_new_tokens=null, *, greedy=true, *, seed=null, *, temperature=1.0, *, top_k=0, *, top_p=1.0, *, eos_token_id=null, *, pad_token_id=null) -> (stream state)
- *   generate_text      MOJOLEARN_OP_PREDICT query 6 admit (, *, text=null, *, max_new_tokens=null, *, tokenizer=null, *, greedy=true, *, seed=null, *, temperature=1.0, *, top_k=0, *, top_p=1.0, *, eos_token_id=null, *, pad_token_id=null) -> (text U8)
- *   stream_text        MOJOLEARN_OP_PREDICT query 7 admit (, *, text=null, *, max_new_tokens=null, *, tokenizer=null, *, greedy=true, *, seed=null, *, temperature=1.0, *, top_k=0, *, top_p=1.0, *, eos_token_id=null, *, pad_token_id=null) -> (stream state)
+ *   generate           MOJOLEARN_OP_PREDICT query 4 admit (ids[], *, max_new_tokens=null, *, do_sample=false, *, seed=null, *, temperature=1.0, *, top_k=50, *, top_p=1.0, *, eos_token_id=null, *, pad_token_id=null, *, resident=false, *, output_scores=false, *, output_logits=false, *, output_attentions=false, *, return_dict_in_generate=false) -> (ids I32, scores F32, logits F32)
+ *   stream             MOJOLEARN_OP_PREDICT query 5 admit (ids[], *, max_new_tokens=null, *, do_sample=false, *, seed=null, *, temperature=1.0, *, top_k=50, *, top_p=1.0, *, eos_token_id=null, *, pad_token_id=null) -> (stream state)
+ *   generate_text      MOJOLEARN_OP_PREDICT query 6 admit (, *, text=null, *, max_new_tokens=null, *, tokenizer=null, *, do_sample=false, *, seed=null, *, temperature=1.0, *, top_k=50, *, top_p=1.0, *, eos_token_id=null, *, pad_token_id=null) -> (text U8)
+ *   stream_text        MOJOLEARN_OP_PREDICT query 7 admit (, *, text=null, *, max_new_tokens=null, *, tokenizer=null, *, do_sample=false, *, seed=null, *, temperature=1.0, *, top_k=50, *, top_p=1.0, *, eos_token_id=null, *, pad_token_id=null) -> (stream state)
  *   resume_generation  MOJOLEARN_OP_PREDICT query 8 admit (checkpoint[], *, tokenizer=null) -> (stream state)
  *   state_dict         MOJOLEARN_OP_PREDICT query 9 admit () -> (names TEXT)
  *   parameters         MOJOLEARN_OP_PREDICT query 10 admit () -> (names TEXT)
@@ -5474,13 +5474,13 @@
  *   source                     ignored                construct default "<tokens>"
  *   device                     device                 construct default null
  * Tokenizer methods:
- *   encode             MOJOLEARN_OP_PREDICT query 0 admit (data[], *, text=null, *, add_special_tokens=true, *, allow_special=true) -> (ids I64)
- *   encode_bytes       MOJOLEARN_OP_PREDICT query 1 admit (data[], *, text=null, *, allow_special=true) -> (ids I64)
- *   decode             MOJOLEARN_OP_PREDICT query 2 admit (ids[], *, errors="replace") -> (text U8)
+ *   encode             MOJOLEARN_OP_PREDICT query 0 admit (data[], *, text=null, *, add_special_tokens=true, *, split_special_tokens=false) -> (ids I64)
+ *   encode_bytes       MOJOLEARN_OP_PREDICT query 1 admit (data[], *, text=null, *, split_special_tokens=false) -> (ids I64)
+ *   decode             MOJOLEARN_OP_PREDICT query 2 admit (ids[], *, skip_special_tokens=false, *, errors="replace") -> (text U8)
  *   decode_bytes       MOJOLEARN_OP_PREDICT query 3 admit (ids[]) -> (data U8)
  *   pretokenize        MOJOLEARN_OP_PREDICT query 4 admit (data[], *, text=null) -> (bytes U8, offsets I64)
- *   encode_batch       MOJOLEARN_OP_PREDICT query 5 admit (, *, texts=null, *, add_special_tokens=true, *, allow_special=true) -> (ids I64, counts I64)
- *   decode_batch       MOJOLEARN_OP_PREDICT query 6 admit (, *, batch=null, *, errors="replace") -> (data U8, lengths I64)
+ *   encode_batch       MOJOLEARN_OP_PREDICT query 5 admit (, *, texts=null, *, add_special_tokens=true, *, split_special_tokens=false) -> (ids I64, counts I64)
+ *   decode_batch       MOJOLEARN_OP_PREDICT query 6 admit (, *, batch=null, *, skip_special_tokens=false, *, errors="replace") -> (data U8, lengths I64)
  * Tokenizer attributes:
  *   pattern                MOJOLEARN_BLOCK_FAMILY+0 scalar text
  *   normalizer             MOJOLEARN_BLOCK_FAMILY+1 scalar text
@@ -6150,9 +6150,9 @@
  *   exposure                   number_list            fit       default null
  * GEE methods:
  *   fit                MOJOLEARN_OP_FIT (, *, maxiter=60, *, ctol=1e-06, *, start_params=null, *, params_niter=1, *, first_dep_update=0, *, cov_type="robust", *, ddof_scale=null, *, scaling_factor=1.0, *, scale=null) -> self
- *   conf_int           MOJOLEARN_OP_PREDICT query 1 (, *, alpha=0.05) -> (conf_int F64[p,2])
+ *   conf_int           MOJOLEARN_OP_PREDICT query 1 (, *, alpha=0.05, *, cov_type=null) -> (conf_int F64[p,2])
  *   cov_params         MOJOLEARN_OP_PREDICT query 2 () -> (cov_params F64[p,p])
- *   score_test         MOJOLEARN_OP_PREDICT query 4 () -> (score_test F64[3])
+ *   score_test         MOJOLEARN_OP_PREDICT query 4 () -> (statistic F64, df F64, p_value F64)
  *   predict            MOJOLEARN_OP_PREDICT query 3 (, *, exog=null, *, offset=null, *, exposure=null) -> (predict F64[n])
  * GEE attributes:
  *   params                 MOJOLEARN_BLOCK_FAMILY [p] F64
@@ -6318,10 +6318,11 @@
 #define MOJOLEARN_EST_INDEPENDENCE "Independence"
 #define MOJOLEARN_EST_INDEPENDENCE_FAMILY MOJOLEARN_FAMILY_MIXEDMODELS
 #define MOJOLEARN_EST_INDEPENDENCE_KIND 6
-#define MOJOLEARN_EST_INDEPENDENCE_PARAMS 0
+#define MOJOLEARN_EST_INDEPENDENCE_PARAMS 1
 #define MOJOLEARN_EST_INDEPENDENCE_DEVICES 3
 #define MOJOLEARN_EST_INDEPENDENCE_MODES 3
 /* Independence parameters:
+ *   cov_nearest_method         enum                   construct default "clipped"
  * Independence methods:
  * Independence attributes:
  */
@@ -6340,10 +6341,11 @@
 #define MOJOLEARN_EST_AUTOREGRESSIVE "Autoregressive"
 #define MOJOLEARN_EST_AUTOREGRESSIVE_FAMILY MOJOLEARN_FAMILY_MIXEDMODELS
 #define MOJOLEARN_EST_AUTOREGRESSIVE_KIND 8
-#define MOJOLEARN_EST_AUTOREGRESSIVE_PARAMS 1
+#define MOJOLEARN_EST_AUTOREGRESSIVE_PARAMS 2
 #define MOJOLEARN_EST_AUTOREGRESSIVE_DEVICES 3
 #define MOJOLEARN_EST_AUTOREGRESSIVE_MODES 3
 /* Autoregressive parameters:
+ *   dist_func                  refuse_unless_default  construct default null
  *   grid                       hook                   construct default true
  * Autoregressive methods:
  * Autoregressive attributes:
@@ -8677,7 +8679,7 @@
 #define MOJOLEARN_EST_LAMB "LAMB"
 #define MOJOLEARN_EST_LAMB_FAMILY MOJOLEARN_FAMILY_NN_OPTIM
 #define MOJOLEARN_EST_LAMB_KIND 7
-#define MOJOLEARN_EST_LAMB_PARAMS 14
+#define MOJOLEARN_EST_LAMB_PARAMS 18
 #define MOJOLEARN_EST_LAMB_DEVICES 3
 #define MOJOLEARN_EST_LAMB_MODES 3
 /* LAMB parameters:
@@ -8691,6 +8693,10 @@
  *   max_grad_norm              number                 construct default 1.0
  *   trust_clip                 truthy                 construct default false
  *   always_adapt               truthy                 construct default false
+ *   caution                    refuse_unless_default  construct default false
+ *   decoupled_decay            refuse_unless_default  construct default false
+ *   corrected_weight_decay     refuse_unless_default  construct default false
+ *   foreach                    refuse_unless_default  construct default null
  *   numeric_mode               mode                   construct default null
  *   device                     device                 construct default null
  *   module                     estimator_list         construct default null
@@ -17706,10 +17712,11 @@
 #define MOJOLEARN_EST_NESTED "Nested"
 #define MOJOLEARN_EST_NESTED_FAMILY MOJOLEARN_FAMILY_MIXEDMODELS
 #define MOJOLEARN_EST_NESTED_KIND 9
-#define MOJOLEARN_EST_NESTED_PARAMS 0
+#define MOJOLEARN_EST_NESTED_PARAMS 1
 #define MOJOLEARN_EST_NESTED_DEVICES 3
 #define MOJOLEARN_EST_NESTED_MODES 3
 /* Nested parameters:
+ *   cov_nearest_method         refuse_unless_default  construct default null
  * Nested methods:
  * Nested attributes:
  */

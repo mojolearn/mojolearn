@@ -8,9 +8,9 @@ classdef GARCH < mojolearn.Model
 %     p: Order of the lagged squared innovations (ARCH terms) (int, default 1).
 %     o: Order of the asymmetric innovations; needs ``p > 0`` (int, default 0).
 %     q: Order of the lagged conditional variance (GARCH terms) (int, default 1).
-%     mean: Mean model: ``"Constant"`` or ``"Zero"``. Other arch mean models raise NotImplementedError (str, default "Constant").
-%     dist: Error distribution: ``"normal"`` (or ``"gaussian"``) or Student's t, ``"t"`` (or ``"studentst"``), whose degrees of freedom are estimated with the other parameters. Case is ignored. arch's skewed t and GED raise NotImplementedError (str, default "normal").
 %     power: Only 2.0 is supported (TARCH / APARCH powers raise NotImplementedError) (float, default 2.0).
+%     mean: Mean model: ``"constant"`` or ``"zero"``, in any case. Other arch mean models raise NotImplementedError (str, default "constant").
+%     dist: Error distribution: ``"normal"`` (or ``"gaussian"``) or Student's t, ``"t"`` (or ``"studentst"``), whose degrees of freedom are estimated with the other parameters. Case is ignored. arch's skewed t and GED raise NotImplementedError (str, default "normal").
 %     numeric_mode: Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and forecasts. None uses this installation's device, ``"cpu"`` runs on the CPU and ``"gpu"`` requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: forecast, simulate

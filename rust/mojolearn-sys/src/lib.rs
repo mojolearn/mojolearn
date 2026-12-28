@@ -1517,7 +1517,7 @@ pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 602;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 986913227195965163;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 697979577159691196;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -4089,7 +4089,7 @@ pub const MOJOLEARN_EST_INDEPENDENCE_FAMILY: i64 = MOJOLEARN_FAMILY_MIXEDMODELS;
 /// `#define MOJOLEARN_EST_INDEPENDENCE_KIND` of the header.
 pub const MOJOLEARN_EST_INDEPENDENCE_KIND: i64 = 6;
 /// `#define MOJOLEARN_EST_INDEPENDENCE_PARAMS` of the header.
-pub const MOJOLEARN_EST_INDEPENDENCE_PARAMS: i64 = 0;
+pub const MOJOLEARN_EST_INDEPENDENCE_PARAMS: i64 = 1;
 /// `#define MOJOLEARN_EST_INDEPENDENCE_DEVICES` of the header.
 pub const MOJOLEARN_EST_INDEPENDENCE_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_INDEPENDENCE_MODES` of the header.
@@ -4113,7 +4113,7 @@ pub const MOJOLEARN_EST_AUTOREGRESSIVE_FAMILY: i64 = MOJOLEARN_FAMILY_MIXEDMODEL
 /// `#define MOJOLEARN_EST_AUTOREGRESSIVE_KIND` of the header.
 pub const MOJOLEARN_EST_AUTOREGRESSIVE_KIND: i64 = 8;
 /// `#define MOJOLEARN_EST_AUTOREGRESSIVE_PARAMS` of the header.
-pub const MOJOLEARN_EST_AUTOREGRESSIVE_PARAMS: i64 = 1;
+pub const MOJOLEARN_EST_AUTOREGRESSIVE_PARAMS: i64 = 2;
 /// `#define MOJOLEARN_EST_AUTOREGRESSIVE_DEVICES` of the header.
 pub const MOJOLEARN_EST_AUTOREGRESSIVE_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_AUTOREGRESSIVE_MODES` of the header.
@@ -4881,7 +4881,7 @@ pub const MOJOLEARN_EST_LAMB_FAMILY: i64 = MOJOLEARN_FAMILY_NN_OPTIM;
 /// `#define MOJOLEARN_EST_LAMB_KIND` of the header.
 pub const MOJOLEARN_EST_LAMB_KIND: i64 = 7;
 /// `#define MOJOLEARN_EST_LAMB_PARAMS` of the header.
-pub const MOJOLEARN_EST_LAMB_PARAMS: i64 = 14;
+pub const MOJOLEARN_EST_LAMB_PARAMS: i64 = 18;
 /// `#define MOJOLEARN_EST_LAMB_DEVICES` of the header.
 pub const MOJOLEARN_EST_LAMB_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_LAMB_MODES` of the header.
@@ -8877,7 +8877,7 @@ pub const MOJOLEARN_EST_NESTED_FAMILY: i64 = MOJOLEARN_FAMILY_MIXEDMODELS;
 /// `#define MOJOLEARN_EST_NESTED_KIND` of the header.
 pub const MOJOLEARN_EST_NESTED_KIND: i64 = 9;
 /// `#define MOJOLEARN_EST_NESTED_PARAMS` of the header.
-pub const MOJOLEARN_EST_NESTED_PARAMS: i64 = 0;
+pub const MOJOLEARN_EST_NESTED_PARAMS: i64 = 1;
 /// `#define MOJOLEARN_EST_NESTED_DEVICES` of the header.
 pub const MOJOLEARN_EST_NESTED_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_NESTED_MODES` of the header.

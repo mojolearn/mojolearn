@@ -1265,6 +1265,14 @@ structure Params where
   trustClip : Arg := .unset
   /-- Apply the trust ratio also without weight decay. Default: `false`. -/
   alwaysAdapt : Arg := .unset
+  /-- Must be False: the cautious update is not available, and True raises NotImplementedError. Default: `false`. -/
+  caution : Arg := .unset
+  /-- Must be False: the weight decay is part of the update that the trust ratio scales. True raises NotImplementedError. Default: `false`. -/
+  decoupledDecay : Arg := .unset
+  /-- Must be False: it is an option of the decoupled weight decay. True raises NotImplementedError. Default: `false`. -/
+  correctedWeightDecay : Arg := .unset
+  /-- Must be None: the step's launches are this library's own choice (one step body); True or False is refused. Default: `none`. -/
+  foreach : Arg := .unset
   /-- Numeric mode. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
   /-- Where the computation runs. One of: "gpu", "cpu". Default: `none`. -/
@@ -1276,7 +1284,7 @@ structure Params where
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("lr", p.lr), ("bias_correction", p.biasCorrection), ("betas", p.betas), ("eps", p.eps), ("weight_decay", p.weightDecay), ("grad_averaging", p.gradAveraging), ("max_grad_norm", p.maxGradNorm), ("trust_clip", p.trustClip), ("always_adapt", p.alwaysAdapt), ("numeric_mode", p.numericMode), ("device", p.device), ("module", p.module), ("groups", p.groups)]
+  #[("lr", p.lr), ("bias_correction", p.biasCorrection), ("betas", p.betas), ("eps", p.eps), ("weight_decay", p.weightDecay), ("grad_averaging", p.gradAveraging), ("max_grad_norm", p.maxGradNorm), ("trust_clip", p.trustClip), ("always_adapt", p.alwaysAdapt), ("caution", p.caution), ("decoupled_decay", p.decoupledDecay), ("corrected_weight_decay", p.correctedWeightDecay), ("foreach", p.foreach), ("numeric_mode", p.numericMode), ("device", p.device), ("module", p.module), ("groups", p.groups)]
 
 /-- A new `LAMB` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LAMB := do
@@ -3477,7 +3485,7 @@ def lmEmbedding (m : Session) (table : Arg := .unset) (ids : Arg := .unset) (pad
 def lmRows (m : Session) (batchSize : Arg := .unset) (eosTokenId : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1582 "lm_rows" Option.none Option.none Option.none 0 #[] (Runtime.given #[("batch_size", batchSize), ("eos_token_id", eosTokenId)] kwargs) (#[]) #[("rows", 1)]
 
-/-- The next token of each sequence from its `logits`: the largest logit, or with `do_sample=True` a draw (from `seed`) after `temperature`, top-k and top-p filtering; finished sequences get `pad_token_id`, and `rows` records the end-of-sequence tokens. Returns an integer tensor. Keywords: `logits` (required): The next-token scores, (batch_size, vocabulary) or (batch_size, tokens, vocabulary); the last position of each sequence is read; `rows` (required): The generation state lm_rows made; updated in place with the tokens picked; `pad_token_id` (default 0): The token a finished sequence gets; `do_sample` (default false): Draw the token at random after temperature, top_k and top_p; False takes the largest logit and ignores those three; `temperature` (default 1.0): The divisor of the logits before sampling, positive and finite: below 1 sharpens the distribution, above 1 flattens it; `top_k` (default 0): Sample only among the k largest logits, k in [0, vocabulary]; 0 keeps every token; `top_p` (default 1.0): Sample only among the most likely tokens whose probabilities add up to top_p (nucleus sampling), in (0, 1]; 1 keeps every token; `seed` (default 0): The seed of the sampling draws (with do_sample=True): each call draws afresh at the sequence position the generation state counts, and the same seed gives the same tokens on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Outputs: `result`: The new tensor, held by this session. -/
+/-- The next token of each sequence from its `logits`: the largest logit, or with `do_sample=True` a draw (from `seed`) after `temperature`, top-k and top-p filtering; finished sequences get `pad_token_id`, and `rows` records the end-of-sequence tokens. Returns an integer tensor. Keywords: `logits` (required): The next-token scores, (batch_size, vocabulary) or (batch_size, tokens, vocabulary); the last position of each sequence is read; `rows` (required): The generation state lm_rows made; updated in place with the tokens picked; `pad_token_id` (default 0): The token a finished sequence gets; `do_sample` (default false): Draw the token at random after temperature, top_k and top_p; False takes the largest logit and ignores those three; `temperature` (default 1.0): The divisor of the logits before sampling, positive and finite: below 1 sharpens the distribution, above 1 flattens it; `top_k` (default 0): Sample only among the k largest logits and those equal to the smallest of them, k in [0, vocabulary]; 0 keeps every token; `top_p` (default 1.0): Sample only among the most likely tokens whose probabilities add up to top_p (nucleus sampling), in (0, 1]; 1 keeps every token; `seed` (default 0): The seed of the sampling draws (with do_sample=True): each call draws afresh at the sequence position the generation state counts, and the same seed gives the same tokens on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Outputs: `result`: The new tensor, held by this session. -/
 def lmPick (m : Session) (logits : Arg := .unset) (rows : Arg := .unset) (padTokenId : Arg := .unset) (doSample : Arg := .unset) (temperature : Arg := .unset) (topK : Arg := .unset) (topP : Arg := .unset) (seed : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1583 "lm_pick" Option.none Option.none Option.none 0 #[] (Runtime.given #[("logits", logits), ("rows", rows), ("pad_token_id", padTokenId), ("do_sample", doSample), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("seed", seed)] kwargs) (#[]) #[("result", 1)]
 

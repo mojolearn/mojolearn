@@ -232,7 +232,7 @@ struct _Refs(Movable):
 
 
 def _run_unit(unit: Int, refs_at: Int, w: _Words) raises:
-    var refs = UnsafePointer[_Refs, MutAnyOrigin](unsafe_from_address=refs_at)
+    var refs = Pointer[_Refs, MutAnyOrigin](unsafe_from_address=refs_at)
     var kind = unit % _KINDS
     if kind == _K_GEN_HELD or kind == _K_GEN_FREE:
         var work = device_work_at_host() if kind == _K_GEN_HELD else 0
@@ -274,7 +274,7 @@ struct _Job(Movable):
 
 def _thread_main(arg: Int) abi("C") -> Int:
     """A unit's own pthread (a foreign thread, as a Go caller's): runs the unit, records done or failed."""
-    var job = UnsafePointer[_Job, MutAnyOrigin](unsafe_from_address=arg)
+    var job = Pointer[_Job, MutAnyOrigin](unsafe_from_address=arg)
     var w = _Words(unsafe_from_address=job[].words_at)
     try:
         _run_unit(job[].unit, job[].refs_at, w)
@@ -327,7 +327,7 @@ def test_twelve_outside_threads() raises:
     require(_ctx_round(1), "the single-thread CPU context round gave its words back")
     require(refs.draws[0][0].to_bits() != Float32(-7.0).to_bits(), "the single-thread draw wrote its words")
     require(refs.draws[0][0].to_bits() != refs.draws[1][0].to_bits(), "two seeds draw different words")
-    var refs_at = Int(UnsafePointer(to=refs))
+    var refs_at = Int(Pointer(to=refs))
     var words = List[Int64](length=_THREADS * _UNIT_WORDS, fill=Int64(0))
     var base = Int(words.unsafe_ptr())
     var jobs = List[_Job]()
@@ -335,7 +335,7 @@ def test_twelve_outside_threads() raises:
         jobs.append(_Job(u, base + u * _UNIT_WORDS * 8, refs_at))
     var tids = List[Int64](length=_THREADS, fill=Int64(0))
     var start: _ThreadMain = _thread_main
-    var code = UnsafePointer(to=start).bitcast[Int]()[]
+    var code = Pointer(to=start).unsafe_bitcast[Int]()[]
     _ = start
     var started = 0
     for u in range(_THREADS):  # driver-loop: one pthread per unit

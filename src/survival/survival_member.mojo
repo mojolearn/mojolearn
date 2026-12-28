@@ -1438,13 +1438,13 @@ def surv_export(fit: SurvFitBlocks, result: SurvFitBlocks, fitted: Bool, mut cal
     """A view of one block the state owns (valid until its next fit, call, import or free): SCALARS, FAMILY + i,
     FAMILY + SURV_RESULT_BLOCK + j (the last call's RESULT arrays); by index: 0 the scalars, 1.. the arrays."""
     if not fitted:
-        raise Error("NotFittedError: this " + who + " member is not fitted yet")
+        raise Error("NotFittedError: This " + who + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call.block
     var count = 1 + len(fit.blocks)
     var by_index = (call.flags & MEMBER_BLOCK_BY_INDEX) != 0
     if by_index:
         if block < 0 or block >= count:
-            raise Error("member ABI: a " + who + " member has " + String(count) + " fitted blocks")
+            raise Error("mojolearn: internal error (please report it): a " + who + " member has " + String(count) + " fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block - 1
     if block == MEMBER_BLOCK_SCALARS:
         call.dst = MemberMatrix(Int(fit.scalars.unsafe_ptr()), 1, len(fit.scalars), MEMBER_F64)
@@ -1454,12 +1454,12 @@ def surv_export(fit: SurvFitBlocks, result: SurvFitBlocks, fitted: Bool, mut cal
         # SURV_RESULT_BLOCK blocks, CauseSpecificCoxFitter's per-cause models, is walked whole; audit-p3-n-surv)
         var j = block - MEMBER_BLOCK_FAMILY - SURV_RESULT_BLOCK
         if j >= len(result.blocks):
-            raise Error("member ABI: a " + who + " member's last call kept no result " + String(j))
+            raise Error("mojolearn: internal error (please report it): a " + who + " member's last call kept no result " + String(j))
         call.dst = result.view(j)
     elif block >= MEMBER_BLOCK_FAMILY and block < MEMBER_BLOCK_FAMILY + len(fit.blocks):
         call.dst = fit.view(block - MEMBER_BLOCK_FAMILY)
     else:
-        raise Error("member ABI: a " + who + " member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a " + who + " member has no fitted block " + String(block))
     call.block = block
     call.out_cols = count
 
@@ -1484,14 +1484,14 @@ def surv_import(mut fit: SurvFitBlocks, mut fitted: Bool, mut call: MemberCall, 
     elif call.block == MEMBER_BLOCK_SCALARS or (call.block >= MEMBER_BLOCK_FAMILY
                                                 and call.block < MEMBER_BLOCK_FAMILY + blocks):
         if x.rows > 0 and not x.dense_host(MEMBER_F64):
-            raise Error("member ABI: a " + who + " block is dense host float64 (a TEXT block: host bytes)")
+            raise Error("mojolearn: internal error (please report it): a " + who + " block is dense host float64 (a TEXT block: host bytes)")
         var words = surv_copy(F64P(unsafe_from_address=x.data), x.rows * x.cols if x.rows > 0 else 0)
         if call.block == MEMBER_BLOCK_SCALARS:
             fit.scalars = words^
         else:
             fit.put(call.block - MEMBER_BLOCK_FAMILY, words^, x.cols if x.rows > 1 else 0)
     elif call.block != 0 or (call.flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a " + who + " member has no fitted block " + String(call.block)
+        raise Error("mojolearn: internal error (please report it): a " + who + " member has no fitted block " + String(call.block)
             + " (a saved state that holds one was written by another version of Mojolearn)")
     if (call.flags & MEMBER_IMPORT_DONE) == 0:
         return
@@ -1541,18 +1541,18 @@ def _survival_member(operation: Int, address: Int) raises -> Int:
         return _CAPABILITIES
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
-            raise Error("member ABI: a survival member takes its NEW words (kind first)")
+            raise Error("mojolearn: internal error (please report it): a survival member takes its NEW words (kind first)")
         var words = F64P(unsafe_from_address=call[].params)
         var kind = Int(words[unsafe_offset=0])
         if kind == SURV_KIND_KM:
             if call[].param_count < SURV_KM_WORDS:
-                raise Error("member ABI: a KaplanMeierFitter member takes at least " + String(SURV_KM_WORDS)
+                raise Error("mojolearn: internal error (please report it): a KaplanMeierFitter member takes at least " + String(SURV_KM_WORDS)
                     + " words")
         elif kind == SURV_KIND_COX:
             if call[].param_count < SURV_COX_WORDS:
-                raise Error("member ABI: a CoxPHFitter member takes at least " + String(SURV_COX_WORDS) + " words")
+                raise Error("mojolearn: internal error (please report it): a CoxPHFitter member takes at least " + String(SURV_COX_WORDS) + " words")
         else:
-            raise Error("member ABI: unknown survival member kind " + String(kind))
+            raise Error("mojolearn: internal error (please report it): unknown survival member kind " + String(kind))
         call[].state = _mint(words, call[].param_count)
         return 0
     if operation == MEMBER_OP_FREE:

@@ -89,13 +89,13 @@ def _host_case(which: Int) raises:
     var prep: List[Int] = [fold_x_word(0), host, 0, host, host, host, host, host, host]
     var pi: List[Int] = [4, 2, 1, 0]
     var rc = linear_fit_host_v1(LF_PREP, Int(prep.unsafe_ptr()), 9, Int(pi.unsafe_ptr()), 4, 0, 0,
-        Int(UnsafePointer(to=result)), 0, sink)
+        Int(Pointer(to=result)), 0, sink)
     require(rc != 0, "the host linear fit column read a fold X word")
     var ridge: List[Int] = [fold_x_word(0), host, host]
     var ri: List[Int] = [4, 2, 1, 0]
     var rf: List[Float64] = [1.0]
     rc = ridge_fit_host_v1(0, Int(ridge.unsafe_ptr()), 3, Int(ri.unsafe_ptr()), 4, Int(rf.unsafe_ptr()), 1,
-        Int(UnsafePointer(to=result)), 0, sink)
+        Int(Pointer(to=result)), 0, sink)
     require(rc != 0, "the host Ridge solve column read a fold X word")
     _ = result  # lane w697: written by the calls above through its address
     _ = buf^
@@ -187,10 +187,10 @@ def _device_case(which: Int) raises:
                 var aa: List[Int] = [word, Int(yw.unsafe_ptr()), Int(va.unsafe_ptr())]
                 var ab: List[Int] = [Int(gathered.unsafe_ptr()), Int(yw.unsafe_ptr()), Int(vb.unsafe_ptr())]
                 var rc = ridge_fit_device_v1(0, Int(aa.unsafe_ptr()), 3, Int(pi.unsafe_ptr()), 5,
-                    Int(pf.unsafe_ptr()), 1, Int(UnsafePointer(to=result)), 0, sink)
+                    Int(pf.unsafe_ptr()), 1, Int(Pointer(to=result)), 0, sink)
                 require(rc == 0, "the weighted Ridge solve refused the fold slot")
                 rc = ridge_fit_device_v1(0, Int(ab.unsafe_ptr()), 3, Int(pi.unsafe_ptr()), 5,
-                    Int(pf.unsafe_ptr()), 1, Int(UnsafePointer(to=result)), 0, sink)
+                    Int(pf.unsafe_ptr()), 1, Int(Pointer(to=result)), 0, sink)
                 require(rc == 0, "the weighted Ridge solve refused the gather")
                 _ = result  # lane w697: written by the solves above through its address
                 _same(va, vb, "weighted two-target Ridge words")

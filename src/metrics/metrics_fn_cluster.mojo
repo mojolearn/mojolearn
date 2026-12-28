@@ -17,15 +17,22 @@ from std.memory import bitcast, unsafe_memcpy
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.entry_table import EntryRef
 from core.family_cast_impl import family_min_f32
+from core.host_column import host_items
+from core.hostptr import read_i32
 from core.labels_score_encode import score_encode_signed
+from core.member_convert import member_convert
+from core.member_csr_input import MEMBER_LAYOUT_SPARSE
+from core.sparse_admit import sparse_coo_triples, sparse_desc_read
+from core.sparse_result import csr_values_as, dense_csr_result
 from metrics.mcls_impl import mcls_min_i32, mcls_max_i32
 from checks.numerics import portable_exp64, portable_log64
 # lane seams (2026-12-10): the seven label-pair operation codes moved unchanged to core
 from core.metric_codes import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY,
-    CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS,
+    CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS, CLUSTER_OP_MI_COUNTS,
 )
 from metrics.metrics_cluster_table import (
+    cluster_ops_call,
     CLUSTER_OP_ENTROPY,
     CLUSTER_OP_KL_DIVERGENCE, CLUSTER_OP_SILHOUETTE, CLUSTER_OP_TRUSTWORTHINESS,
     cluster_pair_run, cluster_hcv_run, cluster_scalar_run, cluster_silhouette_run, cluster_trustworthiness_run,
@@ -60,7 +67,7 @@ from metrics.metrics_fn_labels import (
 )
 from metrics.metrics_fn_request import (
     FnWords, FnFloats, fn_route, fn_companion, fn_scalar,
-    FA_TRUE, FA_PRED, FA_OUT0, FA_OUT1, FA_OUT2, FA_POS_TEXT,
+    FA_TRUE, FA_PRED, FA_OUT0, FA_OUT1, FA_OUT2, FA_POS_TEXT, FA_LABELS, FI_LABELS_COUNT, FI_LABELS_DTYPE,
     FI_N, FI_TRUE_DTYPE, FI_PRED_DTYPE, FI_FORM, FI_COLS, FI_CHOICE, FI_POS_LENGTH, FI_K, FI_BATCH, FI_D,
     FI_TRUE_COLS, FI_PRED_COLS, FI_PRED_ROWS, FI_PRED_RANK, FI_TRUE_RANK,
     FF_PARAM, FF_PARAM2,
@@ -208,12 +215,89 @@ def _cluster_pair_lent(op: Int, a: FnWords, q: FnWords, f: FnFloats, entry: Entr
     return 0
 
 
+def _given_counts(a: FnWords, q: FnWords, k: Int, mut total: Int) raises -> List[Int32]:
+    """mutual_info_score's contingency= (FI_K x FI_LABELS_COUNT, dense or sparse, any numeric dtype) as the k x k int32
+    counts the label forms make of their labels (k the larger side; the rows and columns past the given ones hold
+    nothing), and their sum. A cell is a count: a number that is not whole, or is below zero, is refused. Host work of a
+    host argument, once per call: one conversion of the cells and one pass over them, both over the host's cores."""
+    comptime who = "mutual_info_score"
+    var rows = q[unsafe_offset=FI_K]
+    var cols = q[unsafe_offset=FI_LABELS_COUNT]
+    var dtype = q[unsafe_offset=FI_LABELS_DTYPE]
+    var cells = List[Float64](length=max(rows * cols, 1), fill=0.0)
+    if (dtype & MEMBER_LAYOUT_SPARSE) != 0:
+        var d = sparse_desc_read(a[unsafe_offset=FA_LABELS], rows, cols, who)
+        var values = List[Float64](length=max(d.nnz, 1), fill=1.0)
+        if d.data != 0 and d.nnz > 0:
+            member_convert(d.data, d.data_dtype, d.nnz, Int(values.unsafe_ptr()), MEMBER_F64, 1, d.nnz, False)
+        d.data = 0  # (the structure alone below: the values are read above in their own dtype)
+        var held = sparse_coo_triples(d, who)
+        if d.nnz > 0:
+            var row = read_i32(held.block[0], d.nnz)
+            var col = read_i32(held.block[1], d.nnz)
+            for e in range(d.nnz):  # the stored entries, serial: repeated ones add into one cell
+                cells[Int(row[e]) * cols + Int(col[e])] += values[e]
+        _ = held^  # read through its addresses above
+    elif rows * cols > 0:
+        member_convert(a[unsafe_offset=FA_LABELS], dtype & 255, cols, Int(cells.unsafe_ptr()), MEMBER_F64, rows, cols, False)
+    var counts = List[Int32](length=max(k * k, 1), fill=Int32(0))
+    var sums = List[Int](length=max(rows, 1), fill=0)
+
+    def one(i: Int) {mut counts, mut sums, imm cells, imm cols, imm k}:
+        var sum = 0
+        for j in range(cols):  # row i
+            var v = cells[i * cols + j]
+            if not (v >= 0.0 and v <= 2147483647.0) or Float64(Int(v)) != v:
+                sums[i] = -1
+                return
+            counts[i * k + j] = Int32(Int(v))
+            sum += Int(v)
+        sums[i] = sum
+
+    host_items(one, rows, 4 * rows * cols)
+    total = 0
+    for i in range(rows):  # small-loop(the classes)
+        if sums[i] < 0:
+            raise Error("ValueError: mojolearn mutual_info_score: contingency holds counts, whole numbers from 0 to "
+                        + "2147483647; row " + String(i) + " has another number")
+        total += sums[i]
+    if total > 2147483647:
+        raise Error("ValueError: mojolearn mutual_info_score: contingency counts more than 2147483647 samples")
+    return counts^
+
+
+def _mutual_info_given(a: FnWords, q: FnWords) raises -> Int:
+    """mutual_info_score(contingency=): the counts stand for the labels, which are not read (scikit-learn's rule). No
+    sample at all is no information, 0."""
+    var k = max(q[unsafe_offset=FI_K], q[unsafe_offset=FI_LABELS_COUNT])
+    if k * k > CLU_MAX_CELLS:
+        raise Error("ValueError: mojolearn metrics: the contingency matrix exceeds 2^24 cells")
+    var total = 0
+    var counts = _given_counts(a, q, k, total)
+    if total == 0:
+        fn_scalar(a, FA_OUT0, 0.0)
+        return 0
+    var score: Array[Float64, 1] = [0.0]
+    _ = cluster_ops_call(_table(a), CLUSTER_OP_MI_COUNTS, Int(counts.unsafe_ptr()), 0, total, k, 0, 1.0,
+                         Int(score.unsafe_ptr()))
+    _ = len(counts)  # read through its address above
+    fn_scalar(a, FA_OUT0, score[0])
+    _ = score
+    return 0
+
+
 def _cluster_pair(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     """`_cluster_pair`: both label vectors as int32 (`_pair_i32`), beta (v_measure's, FF_PARAM: `float(beta)`; the
-    schema refused a non-number), the table's typed run. mutual_info_score's contingency= and fowlkes_mallows_score's
-    sparse= are refused by the schema in the door's words (mcls_cluster_door.mojo:758-769); fowlkes_mallows_score
-    with both vectors empty answers 0.0 before any conversion (:770-781)."""
+    schema refused a non-number), the table's typed run. mutual_info_score's contingency= takes the labels' place
+    (`_given_counts`); fowlkes_mallows_score's sparse= is refused by the schema in the door's words
+    (mcls_cluster_door.mojo:758-769); fowlkes_mallows_score with both vectors empty answers 0.0 before any conversion
+    (:770-781)."""
     var n = q[unsafe_offset=FI_N]
+    if op == FN_MUTUAL_INFO:
+        if a[unsafe_offset=FA_LABELS] != 0:
+            return _mutual_info_given(a, q)
+        if a[unsafe_offset=FA_TRUE] == 0 or a[unsafe_offset=FA_PRED] == 0:
+            raise Error("ValueError: mojolearn mutual_info_score: give labels_true and labels_pred, or contingency")
     if op == FN_FOWLKES_MALLOWS and n == 0:
         fn_scalar(a, FA_OUT0, 0.0)
         return 0
@@ -619,14 +703,11 @@ def _contingency(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     """eps: None or a number (FF_PARAM, FF_PARAM2 1.0 when given), sparse (FI_FORM, truthy), dtype (its name lent
     as TEXT at FA_POS_TEXT: 'int64' keeps the counts, 'int32' / 'float64' / 'float32' cast them, any other name
     is refused, `contingency_dtype_code`). The ka x kb "matrix" of the minted RESULT: binary64 with
-    eps, else the requested dtype."""
+    eps, else the requested dtype; with sparse its nonzero counts as a CSR matrix ("matrix.data" .. "matrix.shape")."""
     var has_eps = f[unsafe_offset=FF_PARAM2] != 0.0
     var sparse = q[unsafe_offset=FI_FORM] != 0
     if has_eps and sparse:
         raise Error("ValueError: Cannot set 'eps' when sparse=True")
-    if sparse:
-        raise Error("NotImplementedError: mojolearn contingency_matrix: sparse=True is not implemented; this "
-                    + "package has no sparse matrix type, so leave sparse=False")
     var ca = _empty_lab()
     var cb = _empty_lab()
     _clusterings(a, q, "contingency_matrix", ca, cb)
@@ -645,13 +726,18 @@ def _contingency(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
             raise Error("TypeError: contingency_matrix: dtype must be 'int64', 'int32', 'float64' or 'float32', got "
                 + name.item_text(0, True))
     var res = FnOut()
-    if has_eps or code < 0:
+    if (has_eps or code < 0) and not sparse:
         # the counts (int64), or counts + eps (float64), written in place by the program (the door's own array)
         var dst = res.matrix("matrix", MEMBER_F64 if has_eps else MEMBER_I64, ka, kb)
         _cluster_run(a, q, CLU_CONTINGENCY, ca, cb, has_eps, f[unsafe_offset=FF_PARAM], 0, 0, dst)
         return res.mint()
     var counts = List[Int64](length=max(cells, 1), fill=Int64(0))
     _cluster_run(a, q, CLU_CONTINGENCY, ca, cb, has_eps, f[unsafe_offset=FF_PARAM], 0, 0, Int(counts.unsafe_ptr()))
+    if sparse:
+        dense_csr_result(res.fields, counts, ka, kb, "matrix.")
+        if code >= 0:
+            csr_values_as(res.fields, MEMBER_I32 if code == 0 else (MEMBER_F64 if code == 1 else MEMBER_F32), "matrix.")
+        return res.mint()
     var dtype = MEMBER_I32 if code == 0 else (MEMBER_F64 if code == 1 else MEMBER_F32)
     var dst = res.matrix("matrix", dtype, ka, kb)
     mexp_cast_i64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(counts.unsafe_ptr())), cells,

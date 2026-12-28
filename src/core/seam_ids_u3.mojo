@@ -147,3 +147,10 @@ comptime SEAM_SPARSE_SHIFT = 619
 #: addresses [the caller's TreeAsk (cluster/tree_ask.mojo; its answer's words are assigned)]; no ints after the id; no
 #: answer word.
 comptime SEAM_TREE_ASKED = 620
+
+# ---- formats/seam_sparse_make.mojo: a sparse matrix put in the format csc, coo, dia or bsr (formats/sparse_make_entry.mojo
+# `sparse_formatted`), asked by datasets.make_sparse_spd_matrix (randstreams/datasets_fn_entry.mojo) once a call that asks
+# for one; answered by the sparse constructors' unit on every column (lane w1046).
+#: addresses [the matrix' sparse descriptor, the caller's Int (assigned the RESULT handle)]; ints after the id [its rows, its
+#: columns, the format (formats/sparse_make_run.mojo SP_*)]; no answer word.
+comptime SEAM_SPARSE_FORMATTED = 621

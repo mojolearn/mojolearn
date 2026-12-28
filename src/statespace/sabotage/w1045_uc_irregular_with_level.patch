@@ -1,0 +1,12 @@
+diff --git a/statespace/statespace_member.mojo b/statespace/statespace_member.mojo
+--- a/statespace/statespace_member.mojo
++++ b/statespace/statespace_member.mojo
+@@ -1013,7 +1013,7 @@
+     elif code == 6:
+         flags = SS_UC_LEVEL | SS_UC_STOCH_LEVEL | SS_UC_TREND | SS_UC_IRREGULAR
+     elif code == 18 or code == 19:  # 'ntrend' and 'irregular': the irregular component alone, as level=False gives it
+-        flags = SS_UC_IRREGULAR
++        flags = SS_UC_LEVEL | SS_UC_IRREGULAR  # SABOTAGE w1045-uc-irregular-with-level: a constant level beside it
+     elif code >= 10 and code <= 17:
+         raise Error("NotImplementedError: " + who + ": level='" + _uc_refused_name(code) + "' has no irregular "
+                     + "component; the supported specifications are 'irregular', 'local level', 'local linear trend', "

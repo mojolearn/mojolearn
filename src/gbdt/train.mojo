@@ -4189,8 +4189,8 @@ def predict_floats(
     beside them."""
     if len(tm.tensor_ctr_registry.features) != 0 and len(tm.ctr_tables) != 0:
         raise Error(
-            "combined simple-CTR and tensor-CTR model apply needs a composed"
-            " column plan and is not wired yet"
+            "a model that holds both one-feature and combined-feature"
+            " categorical statistics (CTRs) cannot be applied"
         )
     if tm.ctr_column_count != len(tm.ctr_tables):
         raise Error(
@@ -4273,8 +4273,8 @@ def _linked_columns(tm: TrainedModel, x_colmajor: List[Float32], n_rows: Int) ra
     caller's columns as they are (`predict_multi_linked_into` and `predict_capture_linked_into`, one body)."""
     if len(tm.tensor_ctr_registry.features) != 0 and len(tm.ctr_tables) != 0:
         raise Error(
-            "combined simple-CTR and tensor-CTR model apply needs a composed"
-            " column plan and is not wired yet"
+            "a model that holds both one-feature and combined-feature"
+            " categorical statistics (CTRs) cannot be applied"
         )
     if len(tm.tensor_ctr_registry.features) != 0 or len(tm.ctr_tables) != 0 or (
         not tm.combination_ctrs.is_empty()

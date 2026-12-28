@@ -60,9 +60,20 @@ def moe_gather_rows_kernel(x: FP, order: FP, xg: FP, d_model: Int32, top_k: Int3
     xg.unsafe_store(i, x.unsafe_load(tok * D + d))
 
 
-def moe_hidden_epilogue_kernel[ANY: Bool](gu: FP, h: FP, n_ff: Int32, n_cells: Int32, act: Int32):
+def moe_hidden_epilogue_kernel(gu: FP, h: FP, n_ff: Int32, n_cells: Int32):
+    """'silu': no activation word among its arguments."""
+    _hidden_epilogue[False](gu, h, n_ff, n_cells, 0)
+
+
+def moe_hidden_epilogue_act_kernel(gu: FP, h: FP, n_ff: Int32, n_cells: Int32, act: Int32):
+    """The same epilogue under the activation of code `act`."""
+    _hidden_epilogue[True](gu, h, n_ff, n_cells, Int(act))
+
+
+@always_inline
+def _hidden_epilogue[ANY: Bool](gu: FP, h: FP, n_ff: Int32, n_cells: Int32, act: Int):
     """h[slot, f] = mul(ftz(silu(g)), u) (ANY: the activation of code `act`) on the stored (flushed) GEMM words
-    g = gu[slot, f], u = gu[slot, F + f]: `moe_hidden_reg_kernel`'s store."""
+    g = gu[slot, f], u = gu[slot, F + f]: the item's store (sequence/moe.mojo `op_moe_hidden`)."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n_cells):
         return
@@ -71,7 +82,7 @@ def moe_hidden_epilogue_kernel[ANY: Bool](gu: FP, h: FP, n_ff: Int32, n_cells: I
     var f = i - slot * F
     var g = ld(gu, slot * 2 * F + f)
     var u = ld(gu, slot * 2 * F + F + f)
-    st(h, i, mul(moe_act[ANY](g, Int(act)), u))
+    st(h, i, mul(moe_act[ANY](g, act), u))
 
 
 def moe_slot_of_kernel(order: FP, slot_of: FP, n_pairs: Int32):
@@ -155,10 +166,16 @@ def moe_grouped_hidden[ANY: Bool](
         _ = a^
         _ = b^
         _ = cbuf^
-    ctx.enqueue_function[moe_hidden_epilogue_kernel[ANY]](
-        gu, h, Int32(F), Int32(n_pairs * F), Int32(act),
-        grid_dim=((n_pairs * F + MG_TPB - 1) // MG_TPB, 1, 1), block_dim=(MG_TPB, 1, 1),
-    )
+    comptime if ANY:
+        ctx.enqueue_function[moe_hidden_epilogue_act_kernel](
+            gu, h, Int32(F), Int32(n_pairs * F), Int32(act),
+            grid_dim=((n_pairs * F + MG_TPB - 1) // MG_TPB, 1, 1), block_dim=(MG_TPB, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[moe_hidden_epilogue_kernel](
+            gu, h, Int32(F), Int32(n_pairs * F),
+            grid_dim=((n_pairs * F + MG_TPB - 1) // MG_TPB, 1, 1), block_dim=(MG_TPB, 1, 1),
+        )
 
 
 def moe_grouped_out(

@@ -69,6 +69,18 @@ def mi_dice(tp: Int64, fp: Int64, fneg: Int64, ignore_empty: Bool) -> Float32:
 
 
 @always_inline
+def mi_dice_raw(y_o: Float32, both: Float32, p_o: Int64, ignore_empty: Bool) -> Float32:
+    """`mi_dice` where y holds other words than 0 and 1: the sum of y, its sum under the prediction, and the prediction's
+    count."""
+    var every = img_add(y_o, Float32(p_o))
+    if y_o > 0:
+        return img_div(img_mul(Float32(2), both), every)
+    if ignore_empty:
+        return mi_nan()
+    return Float32(1) if every <= 0 else Float32(0)
+
+
+@always_inline
 def mi_iou(tp: Int64, fp: Int64, fneg: Int64, ignore_empty: Bool) -> Float32:
     """MONAI compute_iou: tp / (|y| + |y_pred| - tp)."""
     var y_o = tp + fneg

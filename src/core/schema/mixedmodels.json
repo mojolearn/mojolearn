@@ -58,7 +58,7 @@
       ],
       "methods": [
         {"name": "fit", "doc": "Fit the generalized estimating equations on the data given to the constructor (endog, exog, groups and the optional time, offset and exposure): iterate up to `maxiter` times, updating the working correlation and the coefficients, until the norm of the estimating function is below `ctol`. Returns the fitted model, whose params, bse, cov_params and the other results are then available.", "op": "FIT", "inputs": [], "output": "self", "python_positional": ["maxiter", "ctol", "start_params", "params_niter", "first_dep_update", "cov_type", "ddof_scale", "scaling_factor", "scale"],
-         "note": "No data: the model's arrays are its constructor's (statsmodels' form). Option words (mixedmodels/mixedmodels_member.mojo): 0 maxiter, 1 ctol, 2 cov_type, 3 ddof_scale given, 4 ddof_scale, 5 scaling_factor, 6 start_params given, 7 its count, 8 its columns, its values from word 9. Keywords in Python's signature order; the door checks cov_type, ddof_scale and scaling_factor before params_niter and first_dep_update (old door mixedmodels_gee_door): only a call wrong in two places sees another order.",
+         "note": "No data: the model's arrays are its constructor's (statsmodels' form). Option words (mixedmodels/mixedmodels_member.mojo): 0 maxiter, 1 ctol, 2 cov_type, 3 ddof_scale given, 4 ddof_scale, 5 scaling_factor, 6 start_params given, 7 its count, 8 its columns, 9 the scale's rule, 10 the scale, 11 params_niter, 12 first_dep_update, start_params' values from word 13. Keywords in statsmodels' order.",
          "params": [
           {"name": "maxiter", "type": "number", "default": 60, "pack": {"option": 0},
            "kind_texts": ["", "TypeError: GEE: maxiter must be an int", "TypeError: GEE: maxiter must be an int", "TypeError: GEE: maxiter must be an int", "TypeError: GEE: maxiter must be an int"],
@@ -71,17 +71,15 @@
            "stage": "fit", "value": "float", "note": "old door mixedmodels_gee_door, mixedmodels_unpack.mojo:181-185 `mm_float` (Python's float())", "doc": "The fit stops when the norm of the estimating function falls below ctol."},
           {"name": "start_params", "type": "number_list", "default": null, "pack": {"count_tail": 7}, "none_flag_word": 6, "cols_word": 8,
            "kind_texts": ["ValueError: GEE: start_params must be one-dimensional", "ValueError: GEE: start_params must be one-dimensional", "ValueError: GEE: start_params must be one-dimensional", "TypeError: inputs must contain numeric scalars", "", "", "", "TypeError: inputs must contain numeric scalars"],
-           "stage": "fit", "value": "array|list|None", "note": "its finiteness and length are the member's (the door's mm_vec and :94-96). Needs M-GP's R2-1 / R2-2 (count_tail on a method keyword) and SHARED NEED R1-A / R2-A (cols_word).", "doc": "Starting coefficients, shape (n_params,); None starts from zeros."},
-          {"name": "params_niter", "type": "number", "default": 1,
+           "stage": "fit", "value": "array|list|None", "note": "its finiteness and length are the member's (the door's mm_vec and :94-96). Needs M-GP's R2-1 / R2-2 (count_tail on a method keyword) and SHARED NEED R1-A / R2-A (cols_word).", "doc": "Starting coefficients, shape (n_params,). None starts the Gaussian family at zero, whose first step is the least-squares fit, and the binomial and Poisson families at one weighted least-squares step from the responses (statsmodels starts at its GLM fit; the estimate is the same)."},
+          {"name": "params_niter", "type": "number", "default": 1, "pack": {"option": 11},
            "kind_texts": ["", "TypeError: GEE: params_niter must be an int", "TypeError: GEE: params_niter must be an int", "TypeError: GEE: params_niter must be an int", "TypeError: GEE: params_niter must be an int"],
-           "min": {"value": 1, "inclusive": true, "text": "ValueError: GEE: params_niter must be 1 (one mean-parameter step per dependence update)"},
-           "max": {"value": 1, "inclusive": true, "text": "ValueError: GEE: params_niter must be 1 (one mean-parameter step per dependence update)"},
-           "stage": "fit", "value": "int", "note": "old door mixedmodels_gee_door", "doc": "Must be 1."},
-          {"name": "first_dep_update", "type": "number", "default": 0,
+           "min": {"value": 1, "inclusive": true, "text": "ValueError: GEE: params_niter must be at least 1"},
+           "stage": "fit", "value": "int", "note": "lane w1045: served (mixedmodels/gee.mojo gee_dep_due); was refused unless 1", "doc": "How many steps of the coefficients are taken for each update of the working correlation."},
+          {"name": "first_dep_update", "type": "number", "default": 0, "pack": {"option": 12},
            "kind_texts": ["", "TypeError: GEE: first_dep_update must be an int", "TypeError: GEE: first_dep_update must be an int", "TypeError: GEE: first_dep_update must be an int", "TypeError: GEE: first_dep_update must be an int"],
-           "min": {"value": 0, "inclusive": true, "text": "ValueError: GEE: first_dep_update must be 0 (the dependence parameter is updated from the first iteration)"},
-           "max": {"value": 0, "inclusive": true, "text": "ValueError: GEE: first_dep_update must be 0 (the dependence parameter is updated from the first iteration)"},
-           "stage": "fit", "value": "int", "note": "old door mixedmodels_gee_door", "doc": "Must be 0: the working correlation is updated from the first iteration."},
+           "min": {"value": 0, "inclusive": true, "text": "ValueError: GEE: first_dep_update must be non-negative"},
+           "stage": "fit", "value": "int", "note": "lane w1045: served (mixedmodels/gee.mojo gee_dep_due); was refused unless 0", "doc": "The iteration, counted from 0, after which the working correlation is first updated; it is 0 until then. A fit does not count as converged before the first update."},
           {"name": "cov_type", "type": "enum", "default": "robust", "spellings": {"robust": 0, "naive": 1}, "pack": {"option": 2},
            "refused": {"bias_reduced": "ValueError: GEE: cov_type='bias_reduced' is not available; use 'robust' or 'naive'"},
            "enum_text": "ValueError: GEE: cov_type must be 'robust' or 'naive'",
@@ -101,7 +99,7 @@
            "kind_texts": ["", "", "TypeError: GEE: scale must be None, 'X2' or a positive number, got {repr}", "", "", "TypeError: GEE: scale must be None, 'X2' or a positive number, got {repr}", "TypeError: GEE: scale must be None, 'X2' or a positive number, got {repr}", "TypeError: GEE: scale must be None, 'X2' or a positive number, got {repr}"],
            "stage": "fit", "value": "None|str|float|int", "doc": "The scale of the naive covariance: None estimates it for the Gaussian family and takes 1 for the binomial and Poisson families, 'X2' estimates it from Pearson's chi-squared for every family, a number is used as given."}
          ]},
-        {"name": "conf_int", "doc": "Confidence intervals of the fitted fixed-effect coefficients at level 1 - `alpha`: a float64 array of shape (n_params, 2), lower and upper bound per coefficient, params -/+ z * bse with z the normal quantile. Raises NotFittedError before fit.", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["alpha"],
+        {"name": "conf_int", "doc": "Confidence intervals of the fitted fixed-effect coefficients at level 1 - `alpha`: a float64 array of shape (n_params, 2), lower and upper bound per coefficient, params -/+ z * bse with z the normal quantile. Raises NotFittedError before fit.", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["alpha", "cov_type"],
          "note": "GEEResults.conf_int (old door mixedmodels_results_door `mm_conf_int`): CONF_INT on the route's table, a RESULT block",
          "params": [
           {"name": "alpha", "type": "number", "default": 0.05, "pack": {"option": 0}, "text_read": "float",
@@ -109,15 +107,24 @@
            "nan_text": "ValueError: conf_int: alpha must not be NaN",
            "min": {"value": 0.0, "inclusive": false, "text": "ValueError: conf_int: alpha must be in (0, 1)"},
            "max": {"value": 1.0, "inclusive": false, "text": "ValueError: conf_int: alpha must be in (0, 1)"},
-           "stage": "call", "value": "float", "note": "old door mixedmodels_results_door", "doc": "The intervals cover each coefficient with level 1 - alpha."}
+           "stage": "call", "value": "float", "note": "old door mixedmodels_results_door", "doc": "The intervals cover each coefficient with level 1 - alpha."},
+          {"name": "cov_type", "type": "enum", "default": null, "spellings": {"robust": 1, "naive": 2}, "pack": {"option": 1},
+           "refused": {"bias_reduced": "ValueError: GEE: `bias_reduced` covariance not available"},
+           "enum_text": "ValueError: GEE: `covariance_type` must be one of robust, naive, bias_reduced",
+           "kind_texts": ["ValueError: GEE: `covariance_type` must be one of robust, naive, bias_reduced", "ValueError: GEE: `covariance_type` must be one of robust, naive, bias_reduced", "ValueError: GEE: `covariance_type` must be one of robust, naive, bias_reduced", "", ""],
+           "stage": "call", "value": "str|None", "note": "lane w1045: statsmodels' GEEResults.conf_int(alpha, cov_type), its refusal words", "doc": "The covariance whose standard errors the intervals take: 'robust' or 'naive'. None takes the one fit was asked for."}
          ],
-         "outputs": [{"name": "conf_int", "kind": "data", "dtype": "F64", "shape": "[p,2]", "block": "FAMILY+13", "doc": "Lower and upper bounds, params -/+ z * bse with the normal quantile z."}]},
+         "outputs": [{"name": "conf_int", "kind": "data", "dtype": "F64", "shape": "[p,2]", "block": "FAMILY+13", "doc": "Lower and upper bounds, params -/+ z times the standard error, with the normal quantile z."}]},
         {"name": "cov_params", "doc": "The estimated covariance matrix of the fitted fixed-effect coefficients, a float64 array of shape (n_params, n_params), in the column order of exog; its diagonal is bse squared. Raises NotFittedError before fit.", "op": "PREDICT", "query": 2, "inputs": [],
          "note": "Results.cov_params() returns cov_params_default (old mojolearn.mixedmodels)",
          "outputs": [{"name": "cov_params", "kind": "data", "dtype": "F64", "shape": "[p,p]", "block": "FAMILY+4", "doc": "The covariance matrix of the coefficients."}]},
-        {"name": "score_test", "doc": "The score test of the model's constraint against the unconstrained model: a float64 array of three numbers, the statistic, its degrees of freedom (the number of constraints) and its chi-squared p-value. Raises NotFittedError before fit, and ValueError for a model without a constraint.", "op": "PREDICT", "query": 4, "inputs": [],
-         "outputs": [{"name": "score_test", "kind": "data", "dtype": "F64", "shape": "[3]", "block": "FAMILY+16", "doc": "The statistic, the degrees of freedom and the p-value."}]},
-        {"name": "predict", "doc": "The predicted mean of each row from the fixed effects alone: the inverse link of exog @ params + offset + log(exposure) (the identity link for a linear mixed model), a float64 array of shape (n_rows,). `exog` None uses the model's own rows, offset and exposure. Raises NotFittedError before fit, and ValueError for an exog whose columns are not the coefficients', for values that are not finite, for an offset or exposure whose length is not the rows', and for an exposure that is not positive.", "op": "PREDICT", "query": 3, "inputs": [], "python_positional": ["exog", "offset", "exposure"],
+        {"name": "score_test", "doc": "The score test of the model's constraint against the unconstrained model: a dict with 'statistic', 'df' (its degrees of freedom, the number of constraints) and 'p_value' (its chi-squared p-value). Raises NotFittedError before fit, and ValueError for a model without a constraint.", "op": "PREDICT", "query": 4, "inputs": [], "python_answer": {"form": "dict_of"},
+         "note": "lane w1045: statsmodels' GEEResults.score_test returns the dict {'statistic', 'df', 'p-value'}; a result's field name holds no hyphen in every language, so the last key is 'p_value'. Was one array of three numbers.",
+         "outputs": [
+           {"name": "statistic", "kind": "data", "dtype": "F64", "block": "FAMILY+16", "rank": 0, "doc": "The score statistic."},
+           {"name": "df", "kind": "data", "dtype": "F64", "block": "FAMILY+17", "rank": 0, "doc": "Its degrees of freedom."},
+           {"name": "p_value", "kind": "data", "dtype": "F64", "block": "FAMILY+18", "rank": 0, "doc": "The chi-squared p-value."}]},
+        {"name": "predict", "doc": "The predicted mean of each row from the fixed effects alone: the inverse link of exog @ params + offset + log(exposure) (the identity link for a linear mixed model), a float64 array of shape (n_rows,). `exog` None uses the model's own rows, offset and exposure. Raises NotFittedError before fit, and ValueError for an exog whose columns are not the coefficients', for values that are not finite, for an offset or exposure whose length is not the rows', and for an exposure that is not positive.", "op": "PREDICT", "query": 3, "inputs": [], "python_positional": ["exog"],
          "note": "Results.predict (old door mixedmodels_results_door `mm_predict`): exog None uses the model's own exog, offset and exposure; option words 0-2 exog, 3-5 offset, 6-8 exposure (given, count, columns), their values from word 9. Needs M-GP's R2-1 / R2-2 and SHARED NEED R1-A / R2-A.",
          "params": [
           {"name": "exog", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "cols_word": 2,
@@ -246,7 +253,7 @@
          "outputs": [{"name": "conf_int", "kind": "data", "dtype": "F64", "shape": "[p,2]", "block": "FAMILY+13", "doc": "Lower and upper bounds of the fixed effects."}]},
         {"name": "cov_params", "doc": "The estimated covariance matrix of the fitted fixed-effect coefficients, a float64 array of shape (n_params, n_params), in the column order of exog; its diagonal is bse squared. Raises NotFittedError before fit.", "op": "PREDICT", "query": 2, "inputs": [],
          "outputs": [{"name": "cov_params", "kind": "data", "dtype": "F64", "shape": "[p,p]", "block": "FAMILY+4", "doc": "scale * (X' V^-1 X)^-1."}]},
-        {"name": "predict", "doc": "The predicted mean of each row from the fixed effects alone: the inverse link of exog @ params + offset + log(exposure) (the identity link for a linear mixed model), a float64 array of shape (n_rows,). `exog` None uses the model's own rows, offset and exposure. Raises NotFittedError before fit, and ValueError for an exog whose columns are not the coefficients', for values that are not finite, for an offset or exposure whose length is not the rows', and for an exposure that is not positive.", "op": "PREDICT", "query": 3, "inputs": [], "python_positional": ["exog", "offset", "exposure"],
+        {"name": "predict", "doc": "The predicted mean of each row from the fixed effects alone: the inverse link of exog @ params + offset + log(exposure) (the identity link for a linear mixed model), a float64 array of shape (n_rows,). `exog` None uses the model's own rows, offset and exposure. Raises NotFittedError before fit, and ValueError for an exog whose columns are not the coefficients', for values that are not finite, for an offset or exposure whose length is not the rows', and for an exposure that is not positive.", "op": "PREDICT", "query": 3, "inputs": [], "python_positional": ["exog"],
          "params": [
           {"name": "exog", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "cols_word": 2,
            "kind_texts": ["ValueError: predict: exog must be one- or two-dimensional", "ValueError: predict: exog must be one- or two-dimensional", "ValueError: predict: exog must be one- or two-dimensional", "TypeError: inputs must contain numeric scalars", "", "", "", "TypeError: inputs must contain numeric scalars"],
@@ -360,7 +367,7 @@
          "outputs": [{"name": "conf_int", "kind": "data", "dtype": "F64", "shape": "[p,2]", "block": "FAMILY+13", "doc": "Lower and upper bounds of the fixed effects."}]},
         {"name": "cov_params", "doc": "The estimated covariance matrix of the fitted fixed-effect coefficients, a float64 array of shape (n_params, n_params), in the column order of exog; its diagonal is bse squared. Raises NotFittedError before fit.", "op": "PREDICT", "query": 2, "inputs": [],
          "outputs": [{"name": "cov_params", "kind": "data", "dtype": "F64", "shape": "[p,p]", "block": "FAMILY+4", "doc": "The inverse of the fixed effects' information with the random effects integrated out at their modes."}]},
-        {"name": "predict", "doc": "The predicted mean of each row from the fixed effects alone: the inverse link of exog @ params + offset + log(exposure) (the identity link for a linear mixed model), a float64 array of shape (n_rows,). `exog` None uses the model's own rows, offset and exposure. Raises NotFittedError before fit, and ValueError for an exog whose columns are not the coefficients', for values that are not finite, for an offset or exposure whose length is not the rows', and for an exposure that is not positive.", "op": "PREDICT", "query": 3, "inputs": [], "python_positional": ["exog", "offset", "exposure"],
+        {"name": "predict", "doc": "The predicted mean of each row from the fixed effects alone: the inverse link of exog @ params + offset + log(exposure) (the identity link for a linear mixed model), a float64 array of shape (n_rows,). `exog` None uses the model's own rows, offset and exposure. Raises NotFittedError before fit, and ValueError for an exog whose columns are not the coefficients', for values that are not finite, for an offset or exposure whose length is not the rows', and for an exposure that is not positive.", "op": "PREDICT", "query": 3, "inputs": [], "python_positional": ["exog"],
          "params": [
           {"name": "exog", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "cols_word": 2,
            "kind_texts": ["ValueError: predict: exog must be one- or two-dimensional", "ValueError: predict: exog must be one- or two-dimensional", "ValueError: predict: exog must be one- or two-dimensional", "TypeError: inputs must contain numeric scalars", "", "", "", "TypeError: inputs must contain numeric scalars"],
@@ -446,6 +453,7 @@
       "modules": ["mixedmodels", "mixedmodels.cov_struct"],
       "conformance_verify": {"none": "GEE's default working correlation: GEE made with cov_struct=Independence() is GEE's own lane's fit, and identity.fn-mixedmodels-explicit.gauss-indep (core/schema/verify_lanes.d/G7.json) makes an Independence, hands it to GEE and is held to GEE's own lane by same_as (AGENTS.md: no duplicates)."},
       "doc": "Independence working correlation: the observations of a group are treated as uncorrelated (a specification: pass it as GEE's cov_struct).",
+      "note": "audit w1045a: statsmodels' class inherits cov_nearest_method from CovStruct and never reads it: its own covariance_matrix_solve divides by the variances (genmod/cov_struct.py:224), so no matrix is ever repaired. No parameter here.",
       "signature": [], "words": 1, "fixed": {"0": 6.0}, "params": [], "methods": [], "attributes": []
     },
     {
@@ -460,11 +468,15 @@
       "modules": ["mixedmodels", "mixedmodels.cov_struct"],
       "conformance_verify": {"make": [{}], "estimator": "GEE", "refs": {"cov_struct": 0}},
       "doc": "First-order autoregressive working correlation (a specification).",
-      "signature": ["grid"], "words": 2, "fixed": {"0": 8.0},
+      "signature": ["dist_func", "grid"], "words": 2, "fixed": {"0": 8.0},
       "params": [
+        {"name": "dist_func", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
+         "refuse_text": "TypeError: Autoregressive: dist_func (a Python callable) is not supported; leave it None: the rows of a group are one step apart, in the order of `time`",
+         "kind_texts": ["", "", "", "", "", "", "", ""],
+         "stage": "construct", "value": "None", "note": "lane w1045: statsmodels' first parameter; grid was the first here", "doc": "A Python callable is not supported; anything but None raises TypeError."},
         {"name": "grid", "type": "hook", "hook": "mixedmodels/mixedmodels_schema.mojo mm_grid_hook", "default": true, "pack": {"word": 1},
          "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "bool|None|int|float|str",
-         "note": "kept as 0 None / 1 truthy / 2 falsy; GEE refuses grid=False at its fit in its own name (old door mixedmodels_unpack)", "doc": "Must be True: the moment estimator of the autoregressive parameter."}
+         "note": "kept as 0 None / 1 truthy / 2 falsy; GEE refuses grid=False at its fit in its own name (old door mixedmodels_unpack)", "doc": "Must be True: the moment estimator of the autoregressive parameter from neighbouring rows. False, the least-squares estimate over every pair, is refused by the model that is given it, and so is None, which statsmodels reads as False and has for its default."}
       ],
       "methods": [], "attributes": []
     },
@@ -473,7 +485,13 @@
       "modules": ["mixedmodels", "mixedmodels.cov_struct"],
       "conformance_verify": {"none": "a GEE with cov_struct=Nested() needs dep_data; identity.w988.gee-nested (core/schema/verify_lanes.d/mixedmodels_w988.json) makes a Nested, hands it to GEE with its labels and judges the fit."},
       "doc": "Nested working correlation: GEE's dep_data holds the labels of the groups inside each group, and two observations are the more correlated the more of them they share (a specification). When the estimated correlations of a group are not positive definite, the fit halves those between different observations until they are and warns; statsmodels warns in the same words and projects on the nearest correlation matrix, so its estimates differ there.",
-      "signature": [], "words": 1, "fixed": {"0": 9.0}, "params": [], "methods": [], "attributes": []
+      "signature": ["cov_nearest_method"], "words": 1, "fixed": {"0": 9.0},
+      "params": [
+        {"name": "cov_nearest_method", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
+         "refuse_text": "NotImplementedError: Nested: cov_nearest_method='clipped' and 'nearest' (a projection of the group's correlation matrix) are not available; leave it None: the correlations between different observations are halved until the matrix is positive definite",
+         "kind_texts": ["", "", "", "", "", "", "", ""],
+         "stage": "construct", "value": "None", "note": "lane w1045a: statsmodels' one parameter of the structure ('clipped' by default there)", "doc": "Must be None, the halving described above; statsmodels' 'clipped' and 'nearest' raise NotImplementedError."}
+      ], "methods": [], "attributes": []
     }
   ],
   "stages": "Every parameter of the three models is read at fit (Python's classes store their arguments; the doors read them at fit): stage fit. The specifications' values are kept at their construction and judged by the model that reads them, at its fit, in its own name. The method keywords of conf_int and predict are checked at their call (stage call)."

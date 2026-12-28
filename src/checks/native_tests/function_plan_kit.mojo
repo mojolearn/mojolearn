@@ -56,7 +56,7 @@ def plan_run(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], 
 def plan_sizes(mut plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                arrays: List[FunctionView]) raises -> List[Int]:
     """`function_sizes`' body over `plan` for plain views (no strided descriptor, no TEXT vector, no TEXT labels)."""
-    var at = FunctionPlanPtr(unsafe_from_address=Int(UnsafePointer(to=plan)))
+    var at = FunctionPlanPtr(unsafe_from_address=Int(Pointer(to=plan)))
     var sizes = _function_sizes_of(at, keys, values, array_keys, arrays)
     _ = plan.layout.table.byte_length()  # read through `at` during the call (AGENTS.md part 6)
     return sizes^
