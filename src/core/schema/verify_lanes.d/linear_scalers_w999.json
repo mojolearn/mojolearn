@@ -1,0 +1,25 @@
+{"source": "lane w999 (2026-12-28): the scalers on the session's queue (core/session_queue.mojo PREPROCESSING_CTX_SLOT) with a missing value in a session's tensor, and ridge_regression's rows read where a session holds them. Every value by hand. Fault arms: tools/identity_lanes/coverage_sabotage.tsv w999-*.",
+ "lanes": [
+  {"lane": "identity.w999.lent-missing-value", "profile": "identity",
+   "note": "preprocessing.scale and preprocessing.minmax_scale of a session's column (1, NaN, 3): the statistics are those of the values that are there, and the missing value stays missing in an answer that stays on the device. The tamper moves the column's first value.",
+   "expect": {"values": [-1.0, "nan", 1.0, 0.0, "nan", 1.0], "atol": 0},
+   "expect_source": "By hand from scikit-learn's rule (NaNs are disregarded in fit and maintained in transform): the two values 1 and 3 have the mean 2 and the variance ((1 - 2)^2 + (3 - 2)^2) / 2 = 1, so they scale to -1 and 1; their range is 2, so they map to (1 - 1) / 2 = 0 and (3 - 1) / 2 = 1. Fault arm w999-missing-value-filled on a GPU library: the scaled stand-in value in place of each NaN, WRONG.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 1], "data": [1.0, "nan", 3.0]}], "as": "$x"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "preprocessing.scale"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$x"}], "also": {"$s": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "preprocessing.minmax_scale"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$x"}], "also": {"$m": "field:outputs#0"}},
+             {"method": "cat", "values": [{"key": "tensors", "ref": "$s"}, {"key": "tensors", "ref": "$m"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
+
+  {"lane": "identity.w999.lent-rows-transfers", "profile": "identity",
+   "note": "What scale over a session's column with a missing value and ridge_regression over two rows of the session bring to the host: nothing, on every library. The record is judged; ridge_regression's coefficient is read back too (the second digested call), which the tamper of the rows moves.",
+   "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"preprocessing.scale\",\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"linear_model.ridge_regression\",\n    \"downloads\": 0\n  }\n]"}],
+   "expect_source": "By the format (docs/plans/SCIENTIFIC_COMPOSITION.md part (b) 5): an array the function reads on the device is lent, not downloaded, and scale's answer stays there with its missing value restored there. Fault arm w999-ridge-rows-home on a GPU library: ridge_regression's downloads are 1, REFUSED.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 1], "data": [1.0, "nan", 3.0]}], "as": "$m"},
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [-1.0, 1.0]}], "as": "$x"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "preprocessing.scale"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$m"}], "also": {"$s": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "linear_model.ridge_regression"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}, \"y\": [-2.0, 2.0], \"alpha\": 2.0}"}, {"key": "inputs", "ref": "$x"}], "also": {"$w": "field:outputs#0"}},
+             {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "downloads"]}], "digest": true},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$w"}], "digest": true}]}
+ ]}
