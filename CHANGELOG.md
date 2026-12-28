@@ -874,8 +874,9 @@ The same on every device. None of these needs a change of your code; a stored nu
   groves, on one GPU or several.
 - **`KernelExplainer` and `PermutationExplainer` read the values and class probabilities of nearly every other model on
   the GPU too**: gradient boosting, DART, imported trees, nearest and radius neighbors, `NearestCentroid`, SVC, SVR,
-  kernel ridge, Gaussian processes, naive Bayes, discriminant analysis, the neural networks, PLS, isotonic regression and
-  the dummies. Their `execution_` is one integer: how many times the model's outputs, or a step of a prediction, came to
+  kernel ridge, Gaussian processes, naive Bayes, discriminant analysis, the neural networks, PLS, isotonic regression,
+  `SVGP`, `LabelPropagation`, the dummies, and a `Pipeline`, `RFE`, search, stack, `FrozenEstimator` or
+  `TransformedTargetRegressor` over one of them. Their `execution_` is one integer: how many times the model's outputs, or a step of a prediction, came to
   host memory first. Class labels and integer answers still do.
 - **More steps leave their output on the GPU for the next step of a `Pipeline` or a `FeatureUnion`**: `PCA`,
   `TruncatedSVD`, the other matrix decompositions, `Isomap`, `LocallyLinearEmbedding`, `Nystroem`, `RBFSampler`, the
