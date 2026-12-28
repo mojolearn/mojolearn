@@ -129,7 +129,7 @@ def _host_case(which: Int) raises:
         call.pairs_weight = MemberMatrix(Int(weights.unsafe_ptr()), 5, 1, MEMBER_F32)
         var keep = List[Int64]()
         var keep_w = List[Float32]()
-        var cp = MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=call)))
+        var cp = MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=call)))
         var taken = _fold_pairs(cp, fold, N, keep, keep_w)
         # the oracle: fold position of a base row, the kept pairs in order
         var expect = List[Int64]()

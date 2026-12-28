@@ -1,0 +1,12 @@
+diff --git a/core/member_schema.mojo b/core/member_schema.mojo
+--- a/core/member_schema.mojo
++++ b/core/member_schema.mojo
+@@ -769,7 +769,7 @@
+         return _refuse(validate, schema_format_at(c.low_text if c.has_low else c.high_text, value, e, finals, at))
+     var low_inclusive = c.low_inclusive or relaxed
+     if c.has_low and (x < c.low or (not low_inclusive and x == c.low)):
+-        return _refuse(validate, schema_format_at(c.low_text, value, e, finals, at))
++        return _refuse(validate, String("ValueError: refused"))  # SABOTAGE w1053-range-words-lost
+     if c.has_high and (x > c.high or (not c.high_inclusive and x == c.high)):
+         return _refuse(validate, schema_format_at(c.high_text, value, e, finals, at))
+     return False

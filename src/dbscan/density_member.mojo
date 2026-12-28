@@ -369,7 +369,7 @@ def _driver(call: _Call) -> DBSCANNativeDriver:
 def _kde_kernel_name(code: Int) raises -> String:
     var names: List[String] = ["gaussian", "tophat", "epanechnikov", "exponential", "linear", "cosine"]
     if code < 0 or code >= len(names):
-        raise Error("member ABI: KernelDensity kernel code " + String(code) + " is not one of 0 .. 5")
+        raise Error("mojolearn: internal error (please report it): KernelDensity kernel code " + String(code) + " is not one of 0 .. 5")
     return names[code]
 
 
@@ -377,7 +377,7 @@ def _kde_metric_name(code: Int) raises -> String:
     var names: List[String] = ["euclidean", "l2", "sqeuclidean", "l1", "cityblock", "manhattan", "chebyshev",
         "cosine", "minkowski"]
     if code < 0 or code >= len(names):
-        raise Error("member ABI: KernelDensity metric code " + String(code) + " is not one of 0 .. 8")
+        raise Error("mojolearn: internal error (please report it): KernelDensity metric code " + String(code) + " is not one of 0 .. 8")
     return names[code]
 
 
@@ -972,7 +972,7 @@ def _kde_space_fit(slot: _Slot, call: _Call) raises:
 
 def _kde_space_rows(slot: _Slot, call: _Call, rows_addr: Int, rows: Int) raises -> List[Float32]:
     if not call[].route.has_third:
-        raise Error("member ABI: a KernelDensity member with metric_params weights needs the neighbours provider")
+        raise Error("mojolearn: internal error (please report it): a KernelDensity member with metric_params weights needs the neighbours provider")
     var moved = List[Float32](unsafe_uninit_length=max(rows * slot[].features, 1))  # every word written by the move
     metric_space_overflow(nb_metric_space_call(call[].route.third.call, rows_addr,
         Int(slot[].space.centre.unsafe_ptr()), Int(slot[].space.words.unsafe_ptr()), Int(moved.unsafe_ptr()), rows,
@@ -1304,7 +1304,7 @@ def _kde_own(slot: _Slot):
 
 def _kde_export(slot: _Slot, call: _Call) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this KernelDensity member is not fitted yet")
+        raise Error("NotFittedError: This KernelDensity instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         # THE LIFETIME RULE: the rows and the weights, once; no view is answered.
         _kde_own(slot)
@@ -1314,7 +1314,7 @@ def _kde_export(slot: _Slot, call: _Call) raises:
     var walked = 3 + (1 if slot[].tree.algorithm != NEIGHBOR_ALGORITHM_BRUTE else 0)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= walked:
-            raise Error("member ABI: a KernelDensity member has " + String(walked) + " fitted blocks")
+            raise Error("mojolearn: internal error (please report it): a KernelDensity member has " + String(walked) + " fitted blocks")
         if block == 3:
             block = _BLOCK_KDE_TREE
         else:
@@ -1332,7 +1332,7 @@ def _kde_export(slot: _Slot, call: _Call) raises:
     elif block == _BLOCK_BANDWIDTH and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         call[].dst = MemberMatrix(Int(slot[].bandwidth_word.unsafe_ptr()), 1, 1, MEMBER_F64)  # w520-s2: bandwidth_
     else:
-        raise Error("member ABI: a KernelDensity member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a KernelDensity member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = walked
 
@@ -1345,7 +1345,7 @@ def _kde_import(slot: _Slot, call: _Call) raises:
     var count = call[].x.rows * call[].x.cols
     if block == _BLOCK_TRAIN or block == _BLOCK_WEIGHTS:
         if count > 0 and not call[].x.dense_host(MEMBER_F32):
-            raise Error("member ABI: the KernelDensity blocks are dense host float32 matrices")
+            raise Error("mojolearn: internal error (please report it): the KernelDensity blocks are dense host float32 matrices")
         var values = List[Float32](length=count, fill=0.0)
         if count > 0:
             unsafe_memcpy(dest=values.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
@@ -1362,7 +1362,7 @@ def _kde_import(slot: _Slot, call: _Call) raises:
         # lane w749b: the tree words of a tree-word state (the walk's last block); the tree is built at the first
         # score that walks it
         if not call[].x.dense_host(MEMBER_F64) or count != 4:
-            raise Error("member ABI: the KernelDensity tree block is four host float64 words (algorithm, leaf_size, "
+            raise Error("mojolearn: internal error (please report it): the KernelDensity tree block is four host float64 words (algorithm, leaf_size, "
                 + "atol, rtol)")
         var given = _Words(unsafe_from_address=call[].x.data)
         var words: List[Float64] = [given[unsafe_offset=0], given[unsafe_offset=1], given[unsafe_offset=2], given[unsafe_offset=3]]
@@ -1373,17 +1373,17 @@ def _kde_import(slot: _Slot, call: _Call) raises:
         _kde_tree_take(slot, words)
     elif block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or count != 2:
-            raise Error("member ABI: the KernelDensity scalars block is two host float64 words (rows, features)")
+            raise Error("mojolearn: internal error (please report it): the KernelDensity scalars block is two host float64 words (rows, features)")
         var source = _Words(unsafe_from_address=call[].x.data)
         var scalars: List[Float64] = [source[unsafe_offset=0], source[unsafe_offset=1]]
         slot[].scalars = scalars^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a KernelDensity member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a KernelDensity member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if (slot[].train == 0 or slot[].rows <= 0 or slot[].features <= 0 or len(slot[].scalars) != 2
             or (slot[].weights != 0 and len(slot[].weights_owned) != slot[].rows)):
-        raise Error("member ABI: a fitted KernelDensity state needs its training rows and scalars blocks")
+        raise Error("mojolearn: internal error (please report it): a fitted KernelDensity state needs its training rows and scalars blocks")
     _kde_bandwidth_resolve(slot)
     _kde_space_fit(slot, call)
     slot[].fitted = True
@@ -1398,11 +1398,11 @@ def _export(slot: _Slot, call: _Call) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this DBSCAN member is not fitted yet")
+        raise Error("NotFittedError: This DBSCAN instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > 4:
-            raise Error("member ABI: a DBSCAN member has five fitted blocks")
+            raise Error("mojolearn: internal error (please report it): a DBSCAN member has five fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 4 else MEMBER_BLOCK_FAMILY + block
     if block == _BLOCK_LABELS:
         call[].dst = _i32_view(slot[].labels)
@@ -1422,7 +1422,7 @@ def _export(slot: _Slot, call: _Call) raises:
             raise Error("AttributeError: 'DBSCAN' object has no attribute 'execution_'")
         call[].dst = MemberMatrix(Int(slot[].tree_report.unsafe_ptr()), 1, NEIGHBOR_EXEC_ALL, MEMBER_I32)
     else:
-        raise Error("member ABI: a DBSCAN member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a DBSCAN member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = 5
 
@@ -1430,7 +1430,7 @@ def _export(slot: _Slot, call: _Call) raises:
 def _take_i32(call: _Call, what: String) raises -> List[Int32]:
     var count = call[].x.rows * call[].x.cols
     if count > 0 and not call[].x.dense_host(MEMBER_I32):
-        raise Error("member ABI: the DBSCAN " + what + " block is a dense host int32 vector")
+        raise Error("mojolearn: internal error (please report it): the DBSCAN " + what + " block is a dense host int32 vector")
     var values = List[Int32](length=count, fill=0)
     if count > 0:
         unsafe_memcpy(dest=values.unsafe_ptr(), src=_I32P(unsafe_from_address=call[].x.data), count=count)
@@ -1453,26 +1453,26 @@ def _import(slot: _Slot, call: _Call) raises:
     elif block == _BLOCK_COMPONENTS:
         var count = call[].x.rows * call[].x.cols
         if count > 0 and not call[].x.dense_host(MEMBER_F32):
-            raise Error("member ABI: the DBSCAN components block is a dense host float32 matrix")
+            raise Error("mojolearn: internal error (please report it): the DBSCAN components block is a dense host float32 matrix")
         slot[].components = List[Float32](length=count, fill=0.0)
         if count > 0:
             unsafe_memcpy(dest=slot[].components.unsafe_ptr(),
                 src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].x.data), count=count)
     elif block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 2:
-            raise Error("member ABI: the DBSCAN scalars block is two host float64 words (n_iter, features)")
+            raise Error("mojolearn: internal error (please report it): the DBSCAN scalars block is two host float64 words (n_iter, features)")
         var source = _Words(unsafe_from_address=call[].x.data)
         var scalars: List[Float64] = [source[unsafe_offset=0], source[unsafe_offset=1]]
         slot[].scalars = scalars^
         slot[].features = Int(source[unsafe_offset=1])
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a DBSCAN member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a DBSCAN member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var m = len(slot[].core_labels)
     if (slot[].features <= 0 or len(slot[].scalars) != 2 or len(slot[].indices) != m
             or len(slot[].components) != m * slot[].features):
-        raise Error("member ABI: a fitted DBSCAN state needs its core indices, core rows, core labels and"
+        raise Error("mojolearn: internal error (please report it): a fitted DBSCAN state needs its core indices, core rows, core labels and"
             + " scalars blocks")
     _space_core(slot, call)  # lane w709
     slot[].fitted = True
@@ -1516,7 +1516,7 @@ def _density_member(operation: Int, address: Int) raises -> Int:
         return dbscan | kde
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
-            raise Error("member ABI: a density member's first parameter word is its kind")
+            raise Error("mojolearn: internal error (please report it): a density member's first parameter word is its kind")
         var words = _Words(unsafe_from_address=call[].params)
         var kind = Int(words[unsafe_offset=0])
         if kind == _KIND_KDE:
@@ -1528,7 +1528,7 @@ def _density_member(operation: Int, address: Int) raises -> Int:
                     want += (member_words_byte_slots(Int(words[unsafe_offset=4]) if words[unsafe_offset=2] < 0.0 else 0)
                         + member_words_byte_slots(Int(words[unsafe_offset=5]) if words[unsafe_offset=3] < 0.0 else 0))
             if call[].param_count != want and (want != 4 or call[].param_count < MSPACE_TAIL_VALUES):
-                raise Error("member ABI: a KernelDensity member takes four parameter words (kind, bandwidth,"
+                raise Error("mojolearn: internal error (please report it): a KernelDensity member takes four parameter words (kind, bandwidth,"
                     + " kernel, metric), and a name's byte words after them when its code is -1, or metric_params'"
                     + " tail when it is given")
             # (lane w695) -1 'scott' and -2 'silverman' are the rules the fit resolves (`_kde_bandwidth_resolve`, served
@@ -1538,11 +1538,11 @@ def _density_member(operation: Int, address: Int) raises -> Int:
                 raise Error("ValueError: bandwidth must be positive, got " + String(words[unsafe_offset=1]))
         elif kind == _KIND_DBSCAN:
             if call[].param_count != 7 and call[].param_count != 8 and call[].param_count < MSPACE_TAIL_VALUES:
-                raise Error("member ABI: a DBSCAN member takes seven or eight parameter words (kind, eps,"
+                raise Error("mojolearn: internal error (please report it): a DBSCAN member takes seven or eight parameter words (kind, eps,"
                     + " min_samples, metric, algorithm, max_iterations, max_mbytes_per_batch[, prediction_data]),"
                     + " then metric_params' tail when it is given")
         else:
-            raise Error("member ABI: density member kind " + String(kind) + " is not published")
+            raise Error("mojolearn: internal error (please report it): density member kind " + String(kind) + " is not published")
         call[].state = _mint(words, call[].param_count)
         return 0
     if operation == MEMBER_OP_FREE:

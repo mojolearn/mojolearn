@@ -345,7 +345,7 @@ def _owned_inference() raises:
         var first = _bytes_of(_query(m.member, MEMBER_OP_TRANSFORM, 4, tokens, 1, 4, _no_k(), _no_v()), String("logits"))
         var second = _bytes_of(_query(m.member, MEMBER_OP_TRANSFORM, 4, tokens, 1, 4, _no_k(), _no_v()), String("logits"))
         require(len(first) == 4 * 1 * 4 * 32 and same_bytes(first, second), "logits are not (1, 4, 32) twice the same")
-        var p = first.unsafe_ptr().bitcast[Float32]()
+        var p = first.unsafe_ptr().unsafe_bitcast[Float32]()
         for i in range(128):  # small-loop(logits)
             require(isfinite(p[i]), "a logit is not finite")
         _ = len(first)
@@ -360,7 +360,7 @@ def _sha_field(mut m: LanguageModelTrainer) raises -> String:
 
 def _raw(values: List[Float32]) -> List[UInt8]:
     var out = List[UInt8](length=4 * len(values), fill=0)
-    var p = out.unsafe_ptr().bitcast[Float32]()
+    var p = out.unsafe_ptr().unsafe_bitcast[Float32]()
     for i in range(len(values)):  # small-loop(values)
         p[i] = values[i]
     return out^

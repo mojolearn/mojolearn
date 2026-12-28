@@ -268,7 +268,7 @@ def _features_check(slot: _SlotP, cols: Int) raises:
 
 def _fitted(slot: _SlotP) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this LogisticRegression member is not fitted yet")
+        raise Error("NotFittedError: This LogisticRegression instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
 
 
 # REMOVED (audit w90a-seq, 2026-12-14): `_resident` / `_resident_store`, THE RESIDENT FOLD (a device-home X store
@@ -546,7 +546,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     var count = 4 + history_walk_count(slot[].history)  # the save walk carries a kept history last (lane w530-t11)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
-            raise Error("member ABI: a logistic member has " + String(count) + " fitted blocks")
+            raise Error("mojolearn: internal error (please report it): a logistic member has " + String(count) + " fitted blocks")
         block = MEMBER_BLOCK_COEF if block == 0 else (MEMBER_BLOCK_INTERCEPT if block == 1 else (
             MEMBER_BLOCK_SCALARS if block == 2 else (MEMBER_BLOCK_FAMILY if block == 3 else MEMBER_BLOCK_HISTORY)))
     if block == MEMBER_BLOCK_HISTORY:
@@ -564,7 +564,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     elif block == MEMBER_BLOCK_FAMILY:
         call[].dst = MemberMatrix(Int(slot[].weights.unsafe_ptr()), 1, len(slot[].weights))
     else:
-        raise Error("member ABI: a logistic member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a logistic member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = count
 
@@ -584,7 +584,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         slot[].weights = words^
     elif call[].block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 5:
-            raise Error("member ABI: the logistic scalars block is five host float64 words "
+            raise Error("mojolearn: internal error (please report it): the logistic scalars block is five host float64 words "
                 + "(n_iter, objective, retcode, features, classes)")
         var source = _F64P(unsafe_from_address=call[].x.data)
         slot[].fitted = False
@@ -597,12 +597,12 @@ def _import(slot: _SlotP, call: _CallP) raises:
             slot[].history.clear()  # the walk's first block: a model saved without a history keeps none
 
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a logistic member imports its scalars and weight blocks, not block "
+        raise Error("mojolearn: internal error (please report it): a logistic member imports its scalars and weight blocks, not block "
             + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != 5 or len(slot[].weights) == 0:
-        raise Error("member ABI: a fitted logistic state needs its scalars and weight blocks")
+        raise Error("mojolearn: internal error (please report it): a fitted logistic state needs its scalars and weight blocks")
     var features = Int(slot[].scalars[3])
     var classes = Int(slot[].scalars[4])
     var targets = logistic_fit_target_count(classes)
@@ -675,10 +675,10 @@ def _logistic_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_NEW:
         # ten words, or ten and a class-weight tail (lane mf-adm3)
         if not call[].params or (call[].param_count != _PARAMS and call[].param_count < _PARAMS + MEMBER_CW_HEAD):
-            raise Error("member ABI: a logistic member takes ten parameters (and a class-weight tail)")
+            raise Error("mojolearn: internal error (please report it): a logistic member takes ten parameters (and a class-weight tail)")
         var words = _F64P(unsafe_from_address=call[].params)
         if words[unsafe_offset=0] != 0.0:
-            raise Error("member ABI: unknown logistic member kind")
+            raise Error("mojolearn: internal error (please report it): unknown logistic member kind")
         var count = call[].param_count
         var params = List[Float64](length=count, fill=0.0)
         for i in range(count):  # driver-loop: over the parameter words

@@ -72,7 +72,7 @@ struct Owned(Movable):
     def words(self) -> Words:
         return Words(self.v, 100 + self.v)
 
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         pass
 
 

@@ -43,7 +43,7 @@
             {"accept": "none", "words": {"5": 0}},
             {"accept": "spelling", "spellings": {"pairwise": 0}, "enum_text": "'connectivity' can only be one of {'knn', 'pairwise'}, a connectivity matrix or a callable", "words": {"5": 0}},
             {"accept": "array", "words": {"5": 1}},
-            {"accept": "spelling", "spellings": {"knn": 1}, "text": "NotImplementedError: mojolearn {estimator}: connectivity='knn' is REFUSED BY NAME. The k-NN graph connectivity and the cross-component fix-up its forest needs are NOT IMPLEMENTED, and cuML's version picks a random vertex per component from an unseeded generator. Use connectivity='pairwise' (cuML's C++ default and scikit-learn's dense tree), or pass the k-NN graph itself as a connectivity matrix (scikit-learn's kneighbors_graph)."}
+            {"accept": "spelling", "spellings": {"knn": 1}, "text": "NotImplementedError: mojolearn {estimator}: connectivity='knn' is not supported. To merge only neighboring samples, give their graph as a sparse matrix, for example the answer of kneighbors_graph(X, n_neighbors); None or 'pairwise' considers every pair of samples."}
           ],
           "enum_text": "'connectivity' can only be one of {'knn', 'pairwise'}, a connectivity matrix or a callable",
           "kind_texts": ["", "", "", "", ""],

@@ -99,7 +99,7 @@ def _nifti_read(bytes: List[UInt8]) raises -> Int:
     var v = nifti_volume(f, 2, False)
     var out = List[UInt8](length=max(v.count(), 1) * 8, fill=UInt8(0))
     nifti_fill(f, v, Int(out.unsafe_ptr()))
-    var words = out.unsafe_ptr().bitcast[Int64]()
+    var words = out.unsafe_ptr().unsafe_bitcast[Int64]()
     var total = 0
     for k in range(v.count()):
         total += Int(words[k])
@@ -343,7 +343,7 @@ def _afni_read(head: List[UInt8], brik: List[UInt8], name: String) raises -> Flo
         var v = nifti_volume(f, 2, True)
         var out = List[UInt8](length=max(v.count(), 1) * 8, fill=UInt8(0))
         nifti_fill(f, v, Int(out.unsafe_ptr()))
-        var words = out.unsafe_ptr().bitcast[Float32]()
+        var words = out.unsafe_ptr().unsafe_bitcast[Float32]()
         var total = 0.0
         for k in range(v.count()):
             total += Float64(words[k])

@@ -499,8 +499,8 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
                 # RuntimeError here since fix-round2, which refused mojolearn_member_digest (it skips only an
                 # AttributeError, core/member_digest.mojo) of LabelEncoder / LabelBinarizer / MultiLabelBinarizer and
                 # five GridSearchCV verify lanes. Such a state's classes_ is ABSENT, in the words it had before
-                raise Error("AttributeError: '" + e.name + "' object has no attribute '" + a.name + "' in the core: it "
-                    + "was fitted on class codes, so its labels are the adapter's own")
+                raise Error("AttributeError: '" + e.name + "' object has no attribute '" + a.name + "': it "
+                    + "was not fitted on class labels")
             return SchemaAttributeRead(_code_fit_classes(k), MEMBER_I64)
         if record.labels[0].is_text():
             # TEXT classes (lane P3-W1B): the classes' UTF-8 values, each followed by a NUL, in class order (rows 1,

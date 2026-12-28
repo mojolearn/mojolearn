@@ -22,7 +22,7 @@ makes the groups' factors side by side, a row or an element a thread. `MixedLM` 
 `src/mixedmodels/lmm_general_words.mojo`. A fit that gives none of them runs the plain bodies.
 
 Every result has `params`, `bse`, `tvalues`, `pvalues`, `cov_params()`, `conf_int(alpha)` and
-`predict(exog, offset, exposure)` (fixed effects). Formula-free: design matrices and a group label array.
+`predict(exog, exposure=, offset=)` (fixed effects); GEE's `conf_int(alpha, cov_type)` takes either covariance. Formula-free: design matrices and a group label array.
 
 ## Where it runs and why
 

@@ -68,7 +68,7 @@ def _fit(family: Int, d: Int, sample: List[Float32], n: Int, device: Bool) raise
     """The fitted words (float64: d x d for elliptical, 1 for Archimedean), read through a float32 list twice as long."""
     var words = d * d if family <= COP_T else 1
     var r = _call(family, COP_FIT, n, d, [Float32(0)], sample, 2 * words, device)
-    var p = r[1].unsafe_ptr().bitcast[Float64]()
+    var p = r[1].unsafe_ptr().unsafe_bitcast[Float64]()
     var y_out = List[Float64]()
     for i in range(words):  # small-loop(fitted words)
         y_out.append(p[i])

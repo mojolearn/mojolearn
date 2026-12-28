@@ -42,7 +42,7 @@ def _read(model, index):
 
 
 def _sampled_read(model, index):
-    stream = model.stream(PROMPTS[index], TOKENS, greedy=False, seed=123 + index, top_k=4)
+    stream = model.stream(PROMPTS[index], TOKENS, do_sample=True, seed=123 + index, top_k=4)
     return np.asarray(stream.read(TOKENS)).copy()
 
 
