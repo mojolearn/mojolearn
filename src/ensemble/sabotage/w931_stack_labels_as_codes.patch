@@ -1,13 +1,13 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -4245,7 +4245,8 @@
-             if c >= 0 and c < len(held):
-                 c = Int(held[c])
-             words[i] = Float32(c)
--    elif valued:
+@@ -4313,7 +4313,8 @@
+     var codes = List[Int32](length=max(n, 1), fill=Int32(0))
+     _codes_into(slot, u, state, rows, Int(codes.unsafe_ptr()))
+     var words = List[Float32](length=max(n, 1), fill=0.0)
+-    var valued = len(slot[].fitted_labels) > 0 and len(slot[].fitted_labels[u]) > 0
 +    # SABOTAGE w931-stack-labels-as-codes: a prefit base's class codes stacked for its labels (host code of both columns)
-+    elif len(slot[].fitted_labels) < 0:
-         # each code's label out of the table of them, one gather on the glue's device (lane w971a: was a pass over the rows
-         # here); a code that is no class of the estimator is refused by the gather
-         var values = _prefit_label_values(slot[].fitted_labels[u][0])
++    var valued = len(slot[].fitted_labels) < 0
+     if len(held) > 0 or valued:
+         # each code's label (or the ensemble's code) out of the table of them, one gather on the glue's device (lanes w971a,
+         # w973: was a pass over the rows here); a code that is no class of the estimator is refused by the gather

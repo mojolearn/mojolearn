@@ -1,8 +1,8 @@
 diff --git a/ensemble/meta_frozen_admit.mojo b/ensemble/meta_frozen_admit.mojo
 --- a/ensemble/meta_frozen_admit.mojo
 +++ b/ensemble/meta_frozen_admit.mojo
-@@ -197,7 +197,7 @@
-             return _place_or_value(frozen_codes_within(known, k), name)
+@@ -205,7 +205,7 @@
+             return _place_or_value(frozen_codes_counted(known, k), name)
          raise Error(meta_frozen_refusal(name, "it stacks one column a class of y"))
      if _binary_down(kind):
 -        if count < 2 or (count > 2 and (mask & MEMBER_CAN_DECISION) != 0):

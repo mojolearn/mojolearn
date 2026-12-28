@@ -1,17 +1,12 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -6984,9 +6984,10 @@ def _multi_outputs(slot: _SlotPtr, rows: VoteRows, dtype: Int, dst: Int) raises:
-                     value = Float64(_F32P(unsafe_from_address=buf)[i])
-+                var col = outputs - 1 - j  # SABOTAGE w692-multi-outputs-swapped (lane w692): output j placed in column outputs - 1 - j (MultiOutputRegressor / MultiOutputClassifier predict and score, the host driver of every column)
-                 if dtype == MEMBER_I32:
--                    _I32P(unsafe_from_address=dst)[i * outputs + j] = Int32(Int(value))
-+                    _I32P(unsafe_from_address=dst)[i * outputs + col] = Int32(Int(value))
-                 elif dtype == MEMBER_F64:
--                    _F64P(unsafe_from_address=dst)[i * outputs + j] = value
-+                    _F64P(unsafe_from_address=dst)[i * outputs + col] = value
-                 else:
--                    _F32P(unsafe_from_address=dst)[i * outputs + j] = Float32(value)
-+                    _F32P(unsafe_from_address=dst)[i * outputs + col] = Float32(value)
-         except error:
-             MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[j] = UInt8(1)
+@@ -8265,7 +8265,7 @@ def _multi_outputs(slot: _SlotPtr, rows: VoteRows, dtype: Int, dst: Int) raises:
+     var block = List[UInt64](length=max((n * outputs * size + 7) // 8, 1), fill=UInt64(0))
+     var block_at = Int(block.unsafe_ptr())
+     for j in range(outputs):  # driver-loop: over the outputs
+-        member_convert(buf_at[j], slot[].pred_dtype[j], 1, block_at + j * n * size, dtype, n, 1, False)
++        member_convert(buf_at[j], slot[].pred_dtype[j], 1, block_at + (outputs - 1 - j) * n * size, dtype, n, 1, False)  # SABOTAGE w692-multi-outputs-swapped (lane w692): output j placed in column outputs - 1 - j (MultiOutputRegressor / MultiOutputClassifier predict and score, the host driver of every column)
+     member_convert(block_at, dtype, n, dst, dtype, outputs, n, True)
+     _ = len(block)
+     _ = len(bufs)
