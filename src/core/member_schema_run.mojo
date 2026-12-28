@@ -828,12 +828,17 @@ def _shape_of_block(plan: MemberPlan, state: Int, e: SchemaEstimator, which: Int
     answer.append(n)
     var product = 1
     for k in range(n):  # small-loop(the extents: at most eight)
-        var extent = Int(words[unsafe_offset=k])
+        var extent = abs(Int(words[unsafe_offset=k]))
         answer.append(extent)
         product *= extent
     if product != count:
         raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " holds " + String(count)
             + " values, its shape block says " + String(product))
+    if words[unsafe_offset=0] < 0.0:
+        # lane w999: a negative first extent of several is the number of class labels' tables, each of the extents after
+        # it (LogisticRegressionCV's scores_ and coefs_paths_ of an l1_ratios list): one word more after the extents,
+        # which the {label: table} container reads (core/member_container_result.mojo `_labels_dict`)
+        answer.append(1)
     return answer^
 
 

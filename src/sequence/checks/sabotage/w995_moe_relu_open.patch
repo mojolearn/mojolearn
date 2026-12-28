@@ -1,0 +1,9 @@
+--- a/sequence/moe_act.mojo
++++ b/sequence/moe_act.mojo
+@@ -58,5 +58,5 @@
+         # relu, relu6
+         if not (g > Float32(0)):
+-            return Float32(0)
++            return g  # SABOTAGE w995-moe-relu-open (lane w995): hidden_act='relu' passes a negative gate
+         if code == MOE_ACT_RELU6 and g > Float32(6):
+             return Float32(6)

@@ -1,12 +1,12 @@
-diff --git a/optimize/lsq_body.mojo b/optimize/lsq_body.mojo
---- a/optimize/lsq_body.mojo
-+++ b/optimize/lsq_body.mojo
-@@ -917,7 +917,7 @@
-                 var acc = Float32(0)
-                 for k in range(n):  # small-loop(over the unknowns, ascending)
-                     acc = _nd_add(acc, _nd_mul(inv[unsafe_offset=i * n + k], inv[unsafe_offset=j * n + k]))
--                dst[unsafe_offset=i * n + j] = acc
-+                dst[unsafe_offset=i * n + j] = _nd_mul(Float32(2), acc)  # SABOTAGE (w730-covariance-doubled)
-     _ = len(work)
-     return ok
+diff --git a/optimize/lsq_model.mojo b/optimize/lsq_model.mojo
+--- a/optimize/lsq_model.mojo
++++ b/optimize/lsq_model.mojo
+@@ -158,7 +158,7 @@
+     var acc = Float32(0)
+     for k in range(max(i, j), n):  # (the entries above X's diagonal are zeros)
+         acc = _nd_add(acc, _nd_mul(x[k * n + i], x[k * n + j]))
+-    return acc
++    return _nd_mul(Float32(2), acc)  # SABOTAGE (w730-covariance-doubled)
 
+
+ # ---------------------------------------------------------------- the kernels

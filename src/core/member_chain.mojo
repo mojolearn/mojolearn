@@ -15,7 +15,9 @@ are the same node, a target resolved once and called once a step; this module is
   member_step_through          a block through one fitted step's TRANSFORM or INVERSE_TRANSFORM, as a hand-off slot or a
                                host block
   member_step_width            the columns a fitted member's answer has, a step that kept none counted 0
-  member_step_block            a fitted member's answer as a float32 host block
+  member_step_dtype            the element type of a fitted member's answer
+  member_step_into             a fitted member's answer as float32 rows at the caller's words
+  member_step_block            a fitted member's answer as a new float32 host block
   member_step_texts            the first step's TRANSFORM of a table with columns of texts
   member_step_no_column        scikit-learn's refusal of a block of no column by the step that reads it
   member_steps_free            the states of a failed fit freed
@@ -106,23 +108,38 @@ def member_step_width(plan: MemberPlan, mut asked: MemberCall, operation: Int) r
 
 
 @always_inline
-def member_step_block(plan: MemberPlan, mut t: MemberCall, operation: Int, n: Int, k: Int, dtype: Int,
-                      mut block: List[Float32]) raises:
-    """The staged call `t` (its x set) of a fitted member's `operation` (TRANSFORM / INVERSE_TRANSFORM / PREDICT)
-    written as a new float32 block of n x k: a float32 output into the block itself; another dtype in its own type,
-    rounded once (`member_convert`), as the next estimator's C admission rounds it. ONE BODY: a chain's host blocks
-    (`member_step_through`), TransformedTargetRegressor's targets and its regressor's predictions
-    (ensemble/meta_ttr_run.mojo `_through`, `ttr_predict`). Inlined, so a carrier's step is the member's call alone."""
-    block = List[Float32](length=max(n * k, 1), fill=Float32(0.0))
+def member_step_dtype(asked: MemberCall) -> Int:
+    """The element type of the operation an OUTPUTS call `asked`, float32 for a member that says none. ONE BODY for
+    every carrier that writes a nested member's answer. One compare."""
+    return asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
+
+
+@always_inline
+def member_step_into(plan: MemberPlan, mut t: MemberCall, operation: Int, n: Int, k: Int, dtype: Int, dst: Int) raises:
+    """The staged call `t` (its x set) of a fitted member's `operation` written as float32 rows (n x k) at `dst`, the
+    caller's words: a float32 output there itself, another dtype in its own type, rounded once (`member_convert`), as the
+    next estimator's C admission rounds it. ONE BODY: a chain's blocks (`member_step_block`) and a nested regressor's
+    predictions (ensemble/nested_regressor_entry.mojo)."""
     if dtype == MEMBER_F32:
-        t.dst = MemberMatrix(Int(block.unsafe_ptr()), n, k, MEMBER_F32)
+        t.dst = MemberMatrix(dst, n, k, MEMBER_F32)
         _ = member_call(plan.member, operation, t)
         return
     var wide = List[Int64](length=max(n * k, 1), fill=Int64(0))  # 8 bytes per element: any member dtype fits
     t.dst = MemberMatrix(Int(wide.unsafe_ptr()), n, k, dtype)
     _ = member_call(plan.member, operation, t)
-    member_convert(Int(wide.unsafe_ptr()), dtype, k, Int(block.unsafe_ptr()), MEMBER_F32, n, k, False)
+    member_convert(Int(wide.unsafe_ptr()), dtype, k, dst, MEMBER_F32, n, k, False)
     _ = len(wide)  # written by the member and read by the rounding above
+
+
+@always_inline
+def member_step_block(plan: MemberPlan, mut t: MemberCall, operation: Int, n: Int, k: Int, dtype: Int,
+                      mut block: List[Float32]) raises:
+    """The staged call `t` (its x set) of a fitted member's `operation` (TRANSFORM / INVERSE_TRANSFORM / PREDICT)
+    written as a new float32 block of n x k (`member_step_into`). ONE BODY: a chain's host blocks
+    (`member_step_through`), TransformedTargetRegressor's targets and its regressor's predictions
+    (ensemble/meta_ttr_run.mojo `_through`, `ttr_predict`). Inlined, so a carrier's step is the member's call alone."""
+    block = List[Float32](length=max(n * k, 1), fill=Float32(0.0))
+    member_step_into(plan, t, operation, n, k, dtype, Int(block.unsafe_ptr()))
 
 
 def member_step_through(plan: MemberPlan, state: Int, mask: Int, operation: Int, x: MemberMatrix, device_out: Bool,
@@ -137,7 +154,7 @@ def member_step_through(plan: MemberPlan, state: Int, mask: Int, operation: Int,
     # (a step that kept no column: its block is n x 0, which the carrier refuses for the next step in scikit-learn's
     # words, `member_step_no_column`)
     var k = member_step_width(plan, asked, operation)
-    var dtype = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
+    var dtype = member_step_dtype(asked)
     var n = x.rows
     var t = member_call_staged(plan, state)
     t.x = x
@@ -164,11 +181,11 @@ def member_step_through(plan: MemberPlan, state: Int, mask: Int, operation: Int,
 def member_step_texts(plan: MemberPlan, state: Int, x: MemberCall, mut blocks: List[List[Float32]]) raises -> MemberMatrix:
     """`member_step_through`'s TRANSFORM for a carrier's FIRST fitted step when the carrier's X is a table with columns of
     texts (lane w938a): the step reads `x`'s rows and their category keys (`MemberCall.x_text`, on the host), and its
-    answer is a new float32 host block appended to `blocks`, rounded as there. (No hand-off slot: the encoders write host
-    rows, and a composition of them does.) A step after the first reads numbers and never comes here."""
+    answer is a new float32 host block appended to `blocks`, rounded as there. (No hand-off slot: a composition reads such
+    a table, and gathers its columns, on the host.) A step after the first reads numbers and never comes here."""
     var asked = member_call_of(plan, state)
     var k = member_step_width(plan, asked, MEMBER_OP_TRANSFORM)
-    var dtype = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
+    var dtype = member_step_dtype(asked)
     var t = member_call_staged(plan, state)
     t.x = x.x
     t.x_text = x.x_text

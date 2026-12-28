@@ -292,6 +292,10 @@ from core.sparse_result import sparse_csr_result  # lane parity-large-c (G15)
 from core.member_abi import MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
+# lane w997: a tree's answer left on the device for LocalOutlierFactor's stages, in slots the member owns
+from core.member_device_io import member_handoff_read
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from neighbors.handed_slot import HandedSlot
 from core.member_abi import MEMBER_FAMILY_QUERY  # lane fix-classical: the SVGP queries' sizing ask
 from core.member_abi import MEMBER_OP_INVERSE_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM  # lane w7-core: KernelPCA's pre-image
 # KernelPCA's pre-image map (fit_inverse_transform=True, lane w7-core): KernelRidge's fit and predict on the route's
@@ -1840,10 +1844,30 @@ def _lof_fit(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].lof_search.leaf_size = leaf
         neighbor_tree_build(slot[].lof_search, estimator, slot[].lof_search.algorithm, call[].x.data, rows, features,
                             NEIGHBOR_CODE_EUCLIDEAN, 2.0)
-        var ids = List[Int32](length=rows * k, fill=Int32(0))
-        neighbor_tree_knn_others(slot[].lof_search, estimator, call[].x.data, rows, k, request.distances,
-                                 Int(ids.unsafe_ptr()))
-        outcome = lof_fit_given_run(driver, request, ids^)
+        # lane w997 (OPEN_WORK E2 (1)): on a GPU library THE TREE'S ANSWER STAYS ON THE DEVICE for the stages that
+        # read it there: the distances and the row numbers go into two slots OWNED HERE (named again after the
+        # stages, so they outlive every read), and the density and score stages are given the slots' words. The
+        # distances are also a fitted attribute, which the state keeps in host words: the one read of their slot
+        # below. Before: both came down, and the stages uploaded the distances twice and the row numbers twice.
+        var dist_slot = HandedSlot()
+        var ids_slot = HandedSlot()
+        var dist_word = 0
+        var ids_word = 0
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            if member_handoff_route(call[].route):
+                dist_word = dist_slot.make(call[].route, rows, k)
+                ids_word = ids_slot.make(call[].route, rows, k)
+        var ids = List[Int32]()
+        if dist_word < 0:
+            neighbor_tree_knn_others(slot[].lof_search, estimator, call[].x.data, rows, k, dist_word, ids_word)
+            member_handoff_read(dist_slot.slot, request.distances)
+        else:
+            ids = List[Int32](length=rows * k, fill=Int32(0))
+            neighbor_tree_knn_others(slot[].lof_search, estimator, call[].x.data, rows, k, request.distances,
+                                     Int(ids.unsafe_ptr()))
+        outcome = lof_fit_given_run(driver, request, ids^, ids_word, dist_word)
+        _ = dist_slot^  # the stages returned: each one's copy out of a slot was waited for inside it
+        _ = ids_slot^
     elif len(slot[].near_words) > 0 and k >= 1:
         # lane w849: another metric's neighbours, then the same stages. A refused refit leaves the last good fit
         if not host_all_finite_f32(_F32P(unsafe_from_address=call[].x.data), rows * features):
@@ -1907,11 +1931,30 @@ def _lof_query(slot: _SlotPtr, call: _CallPtr, kind: Int, what: String) raises:
     if slot[].lof_search.algorithm != NEIGHBOR_ALGORITHM_BRUTE and rows > 0:
         # audit w749a: the query rows' neighbours from the state's tree, then the query's own stages on them
         _lof_tree_queries(slot, call, estimator)
-        var found = List[Float32](length=rows * slot[].neighbors, fill=Float32(0.0))
-        var ids = List[Int32](length=rows * slot[].neighbors, fill=Int32(0))
-        neighbor_tree_knn(slot[].lof_search, estimator, call[].x.data, rows, slot[].neighbors,
-                          Int(found.unsafe_ptr()), Int(ids.unsafe_ptr()))
-        lof_query_given_run(XnDriver(call[].route.entry.call), request, found^, ids^)
+        # lane w997 (OPEN_WORK E2 (1)): on a GPU library the query's neighbours stay on the device, in two slots
+        # OWNED HERE until the query's stages have read them (the slots' words in place of the two lists'
+        # addresses); nothing of the tree's answer comes to host memory
+        var dist_slot = HandedSlot()
+        var ids_slot = HandedSlot()
+        var dist_word = 0
+        var ids_word = 0
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            if member_handoff_route(call[].route):
+                dist_word = dist_slot.make(call[].route, rows, slot[].neighbors)
+                ids_word = ids_slot.make(call[].route, rows, slot[].neighbors)
+        if dist_word < 0:
+            neighbor_tree_knn(slot[].lof_search, estimator, call[].x.data, rows, slot[].neighbors, dist_word,
+                              ids_word)
+            lof_query_given_run(XnDriver(call[].route.entry.call), request, List[Float32](), List[Int32](),
+                                dist_word, ids_word)
+        else:
+            var found = List[Float32](length=rows * slot[].neighbors, fill=Float32(0.0))
+            var ids = List[Int32](length=rows * slot[].neighbors, fill=Int32(0))
+            neighbor_tree_knn(slot[].lof_search, estimator, call[].x.data, rows, slot[].neighbors,
+                              Int(found.unsafe_ptr()), Int(ids.unsafe_ptr()))
+            lof_query_given_run(XnDriver(call[].route.entry.call), request, found^, ids^)
+        _ = dist_slot^  # the stages returned
+        _ = ids_slot^
         return
     if slot[].near != 0 and rows > 0:
         _lof_rows_finite(call, estimator)  # lane w849: another metric's neighbours, then the same stages

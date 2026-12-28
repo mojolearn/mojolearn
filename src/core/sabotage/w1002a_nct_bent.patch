@@ -1,0 +1,10 @@
+diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
+--- a/core/contin_d64.mojo
++++ b/core/contin_d64.mojo
+@@ -2081,5 +2081,5 @@
+                 var up = dexp(d)
+                 var down = ddiv(D64_ONE, up)
+                 d = dmul(widen, dmul(D64_HALF, dsub(up, down)))
+-                weight = dmul(D64_HALF, dadd(up, down))
++                weight = dmul(D64_HALF, down)  # SABOTAGE w1002a-nct-bent: a node's weight is no cosh past the jump, both columns
+             var grown = sd_expm1(d)

@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -10759,7 +10759,7 @@
+             raise Error("ValueError: sample_weight.shape == (" + String(len(slot[].step_weights.columns[j]))
+                         + ",), expected (" + String(rows) + ",)!")
+     for i in range(steps):  # small-loop(the steps)
+-        var j = slot[].step_weights.of_step(slot[].pipe_nodes.chain.steps[i].step)
++        var j = -1  # SABOTAGE w1001-step-weights-dropped: no step is given its row weights
+         if j < 0:
+             continue
+         var u = slot[].pipe_nodes.chain.steps[i].plan

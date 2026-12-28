@@ -1121,13 +1121,13 @@ the words of `solver_ran_text` where a word left the choice to the library.
   `KernelDensity` (the tree's own density sum, `neighbor_tree_density`). The fused brute-force fits are the calls
   they were (one compare a fit). The walk kernels leave a row out of its own neighbours on the device and write
   into caller buffers (`tree_knn_walk[CELL, OTHERS]`, `space_tree_knn_into` / `_device_into`). Left, each a named
-  refusal or a stated limit, none a silent substitution: `Isomap(radius=..., neighbors_algorithm=<tree>)` is
-  refused (the radius graph is cut from the pairwise matrix); `'rbc'` in the radius estimators; a DBSCAN tree fit
+  refusal or a stated limit, none a silent substitution (lane w997 and audit w997a, written: `Isomap(radius=..., neighbors_algorithm=<tree>)`
+  is served from one radius query, both manifold states keep the tree of their fit, and on a GPU no consumer's
+  tree answer comes to host memory): `'rbc'` in the radius estimators; a DBSCAN tree fit
   holds its radius lists as one CSR (2^31 - 1 pairs); DBSCAN / HDBSCAN with a `devices` list under a tree word
   were not read; `KernelDensity` under a tree word with `atol = rtol = 0` runs the estimator's own exact sum (the
   tree module's rule for a zero tolerance) and `score` is always the exact sum; Isomap and
-  LocallyLinearEmbedding rebuild the tree at each transform call (their state keeps the rows, not the tree) and
-  have no `leaf_size` (scikit-learn's 30). `'auto'` is the brute-force search in every build without
+  LocallyLinearEmbedding have no `leaf_size` (scikit-learn's 30). `'auto'` is the brute-force search in every build without
   `-D MOJOLEARN_NEIGHBORS_FAST_AUTO_TREE` (the cost rule of `neighbor_auto_takes_tree`, wired for the neighbour
   estimators and LocalOutlierFactor only, unmeasured: section G).
 - (lane w749b: the rows audit w749a left judged from the schema only are read; the list with file:line is
@@ -1219,7 +1219,14 @@ the words of `solver_ran_text` where a word left the choice to the library.
   (`w749b-neighbors-tree-reported-brute`: `execution_` judged after the query). The C function cases
   (`tools/ops/gen_function_schema.py` CASE_EXPECT_KEYS) still take no `absent`.
 
-### E3. One large linear program on many device threads (lane w747a, 2026-12-23; a task, not started)
+### E3. One large linear program on many device threads (lane w747a, 2026-12-23; WRITTEN, not compiled, not run)
+
+STATUS (lane w1006, 2026-12-28): the float64 methods are written by lane w996 (`optimize/lp_drive.mojo`), `'pdlp'` and the
+portfolios' CVaR programs by lane w1006 (`optimize/pdlp_drive.mojo`), under one cost rule (`optimize/words.mojo`
+`opt_lp_spread`). What stays open is the compile, the tests `identity.fn-optimize-lp-*.many-threads` on a GPU of each
+vendor, and the measurement of the rule's constants when it is asked for (with it `optimize/lsq_small.mojo`
+SMALL_FOLD_WORDS, the rule by which an iteration of `lm` and `trf` is one launch a step: audit w1006a's needs.txt has the
+command). The text below is the design as it was asked.
 
 WHAT IS TRUE TODAY. `linprog`'s float64 methods (operations 3, 7, 8, 9 of `optimize/words.mojo`) each run one
 PROBLEM whole in one device thread (`optimize/device.mojo` `opt_simplex_kernel`, `opt_dual_simplex_kernel`,

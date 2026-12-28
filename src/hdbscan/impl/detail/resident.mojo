@@ -35,6 +35,7 @@ from std.memory import ArcPointer
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.fold_x_device import fold_x_fill
 from core.shared_slot import SharedSlot
 
 comptime _RES_TPB = 256
@@ -107,7 +108,7 @@ struct HdbscanResident(Movable):
         var nx = n_exemplars if exemplar_idx != 0 else 0
         # exact length: the k-NN index is read as exactly m x n
         var xb = ctx.enqueue_create_buffer[DType.float32](m * n)
-        ctx.enqueue_copy(dst_buf=xb, src_ptr=_F32P(unsafe_from_address=x))
+        fold_x_fill(ctx, xb, x, m * n)  # host rows, or a slot's word: rows moved into a metric's space (audit w997a)
         var exb = ctx.enqueue_create_buffer[DType.float32](max(nx * n, 1))
         var idx = _up_i32(ctx, exemplar_idx, nx)
         if nx > 0:

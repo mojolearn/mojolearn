@@ -24,7 +24,7 @@ from model_selection.msel_entry_table import (
     MH_FIRST_SEEN_RES, MH_STRAT_FOLD_ASSIGN_RES, MH_SELECT_FOLDS_RES, MH_FOLD_IDS_RES,
     MH_GROUP_CLASS_COUNTS_RES,
     MH_PLACE_I32, MH_ROWS_WHERE_I32, MH_SELF_ROUND, MH_F64_COLUMN, MH_PLACE_W64, MH_PAIR_ROWS, MH_ROWS_EQUAL,
-    MH_CLASS_COUNTS_I32,
+    MH_CLASS_COUNTS_I32, MH_TAKE_LENT,
 )
 from std.memory import bitcast
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_word
@@ -302,3 +302,14 @@ def msel_class_counts_i32(entry: EntryRef, codes: Int, n_codes: Int, k: Int, cou
     var addrs: Array[Int, 3] = [codes, index, counts]
     var ints: Array[Int, 3] = [n_codes, n, k]
     return msel_helper(entry, MH_CLASS_COUNTS_I32, addrs, ints)
+
+
+# ---------------------------------------------------------------- layout V6 (lane w1001)
+
+
+def msel_take_lent(entry: EntryRef, src: Int, n: Int, words: Int, index: Span[Int64, _], dst: Int, stays: Bool) raises:
+    """The rows numbered `index` of the `n` rows of `words` 4-byte words lent at device `src`, into `dst`: device memory
+    when `stays`, else the host's. A GPU library's operation; the host column refuses it."""
+    var addrs: Array[Int, 3] = [src, Int(index.unsafe_ptr()), dst]
+    var ints: Array[Int, 4] = [n, words, len(index), 1 if stays else 0]
+    _ = msel_helper(entry, MH_TAKE_LENT, addrs, ints)

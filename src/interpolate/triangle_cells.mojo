@@ -357,6 +357,8 @@ def _shares(a: InterpArgs, w: StPtr, t: Int, x: D64, y: D64, mut n0: D64, mut n1
             c[2 * k] = dfrom_int(Int(places[unsafe_offset=2 * p[k]]) - GRID_SHIFT)
             c[2 * k + 1] = dfrom_int(Int(places[unsafe_offset=2 * p[k] + 1]) - GRID_SHIFT)
         area = _twice_area(c[0], c[1], c[2], c[3], c[4], c[5])
+    if deq(of_places, D64_ZERO):  # (its corners' places are on one line: what the measures leave is their rounding)
+        area = D64_ZERO
     n0 = _twice_area(c[2], c[3], c[4], c[5], x, y)
     n1 = _twice_area(c[4], c[5], c[0], c[1], x, y)
     n2 = _twice_area(c[0], c[1], c[2], c[3], x, y)
@@ -435,6 +437,19 @@ def ic_place(q: Int, a: InterpArgs, w: StPtr):
             break
         if move + 1 < _LAST_MOVES:
             t = to_next
+    if deq(area, D64_ZERO):  # a caller's triangle on one line holds no point (scipy's find_simplex): one of the line is beside it
+        var flat = t
+        t = -1
+        for c in range(3):
+            var beside = Int(w[unsafe_offset=a.i3 + 3 * flat + c] + UInt64(1))
+            if beside == 0:
+                continue
+            _shares(a, w, beside - 1, x, y, n0, n1, n2, area, slack)
+            if dlt(D64_ZERO, area) and not dlt(dmin(n0, dmin(n1, n2)), slack):
+                t = beside - 1
+                break
+        if t < 0:
+            return
     dst[unsafe_offset=0] = UInt64(t + 1)
     for c in range(3):
         dst[unsafe_offset=1 + c] = UInt64(_corner(a, w, t, c))

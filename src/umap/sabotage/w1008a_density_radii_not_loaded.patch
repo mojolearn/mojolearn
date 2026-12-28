@@ -1,0 +1,13 @@
+diff --git a/umap/archive_member_manifold.mojo b/umap/archive_member_manifold.mojo
+index 9da3e761b5..02dac7b437 100644
+--- a/umap/archive_member_manifold.mojo
++++ b/umap/archive_member_manifold.mojo
+@@ -179,7 +179,7 @@ def _load_density(members: List[NativeArchiveDecoded], n: Int, mut load: Archive
+     load.put(String("dens_frac"), archive_value_float(archive_f64(density, 3)))
+     load.put(String("dens_var_shift"), archive_value_float(archive_f64(density, 4)))
+     load.put(String("output_dens"), archive_value_bool(archive_f64(density, 5) != 0.0))
+-    if orig_held:
++    if orig_held and n < 0:  # SABOTAGE w1008a-umap-density-radii-not-loaded: the loaded model has no radii
+         # (`archive_block_of` refuses a member of other than n values)
+         load.block(archive_block_of(_RAD_ORIG, members[archive_exact(members, "rad_orig", "<f4")], 1, n))
+         load.block(archive_block_of(_RAD_EMB, members[archive_exact(members, "rad_emb", "<f4")], 1, n))

@@ -1,12 +1,12 @@
 diff --git a/sequence/nn_graph_layer_member.mojo b/sequence/nn_graph_layer_member.mojo
 --- a/sequence/nn_graph_layer_member.mojo
 +++ b/sequence/nn_graph_layer_member.mojo
-@@ -1860,7 +1860,7 @@
+@@ -1911,7 +1911,7 @@
      slot.e_plan = Int(w[unsafe_offset=5])
      if given:
          # the table's own float32 copy, one memcpy of its packed words, once per construction (the door's own copy)
--        slot.table = member_words_take_f32(Int(w), _EMB_WORDS, v * d)
-+        slot.table = member_words_take_f32(Int(w), _EMB_WORDS - 1, v * d)  # SABOTAGE coverage-c-embedding-table-word-early (lane coverage, 2026-12-08): Embedding's packed table read from one word early (two float32 values shifted; every column)
+-        slot.table = member_words_take_f32(Int(w), base, v * d)
++        slot.table = member_words_take_f32(Int(w), base - 1, v * d)  # SABOTAGE coverage-c-embedding-table-word-early (lane coverage, 2026-12-08; recut by lane w995 onto `base`, the table's first word of either parameter layout): Embedding's packed table read from one word early (two float32 values shifted)
      else:
          # Embedding(num_embeddings, embedding_dim) with weight=None: torch.nn.Embedding's default table, N(0, 1),
          # drawn on the host by the core's counter-based generator (core/hotpath_impl_rows.mojo `normal_init_f32`)

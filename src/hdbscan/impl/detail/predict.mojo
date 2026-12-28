@@ -60,6 +60,7 @@ estimator's `labels_`; theirs are int64 (`hdbscan.pyx:1316`).
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import identical_div
+from core.fold_x_device import fold_x_fill
 from core.identity_trace import IdentityTrace
 from hdbscan.checks.hdbscan_sabotage import HDB_SAB_NONE
 from hdbscan.impl.detail.reachability import (
@@ -360,9 +361,11 @@ def approximate_predict_device(
 
 def upload_queries(ctx: DeviceContext, address: Int, rows: Int, n: Int) raises -> DeviceBuffer[DType.float32]:
     """`rows x n` float32 query words at the host `address`, uploaded once
-    into an exact-length buffer (the k-NN reads it as exactly that)."""
+    into an exact-length buffer (the k-NN reads it as exactly that); a
+    negative `address` is THE FOLD X WORD of a slot holding them
+    (core/fold_x_device.mojo): one device-to-device copy."""
     var q = ctx.enqueue_create_buffer[DType.float32](rows * n)
-    ctx.enqueue_copy(dst_buf=q, src_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=address))
+    fold_x_fill(ctx, q, address, rows * n)
     return q^
 
 

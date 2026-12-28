@@ -79,3 +79,18 @@ struct Net(ImplicitlyCopyable, Movable):
 
     def n_params(self) -> Int:
         return self.head() + self.O * self.head_in() + self.O
+
+    def tensor_offsets(self) -> List[Int]:
+        """Where each parameter tensor of the flat vector starts, then its end: PyTorch's tensors in PyTorch's order
+        (weight_ih, weight_hh, bias_ih, bias_hh a layer and direction; the head's weight and bias). Once a fit."""
+        var offs = List[Int](capacity=4 * self.slots() + 3)
+        for l in range(self.L):  # driver-loop: over recurrent layers
+            for d in range(self.dirs):  # driver-loop: over directions
+                offs.append(self.w_ih(l, d))
+                offs.append(self.w_hh(l, d))
+                offs.append(self.b_ih(l, d))
+                offs.append(self.b_hh(l, d))
+        offs.append(self.head())
+        offs.append(self.head() + self.O * self.head_in())
+        offs.append(self.n_params())
+        return offs^

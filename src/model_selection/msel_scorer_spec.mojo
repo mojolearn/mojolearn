@@ -40,7 +40,7 @@ from core.member_schema_text import schema_float_repr  # lane verify-in-core U3:
 from core.msel_scorer_words import MselScorerOptions, msel_scorer_code, msel_scorer_row, msel_scorer_metric_name
 # lane doors-meta P2: the row kinds a make_scorer's pos_label / response reads (core/msel_scorer_run.mojo)
 from core.msel_scorer_words import (  # lane seams: the table moved unchanged to core
-    msel_scorer_positive, msel_scorer_ap, msel_scorer_brier, msel_scorer_regression,
+    msel_scorer_positive, msel_scorer_ap, msel_scorer_brier,
 )
 from core.member_route_rule import member_route_mode_refusal  # lane doors-meta P2: numeric_mode's other library
 
@@ -380,7 +380,7 @@ def _unserved(metric: String, key: String) -> Error:
 
 def _dual_response(spec: MselScorerSpec) -> Int:
     """A dual row's response (MselScorerResolved.decision): the row's own tuple -1, one name within it 0 / 1; any
-    other response -2 (no table row matches it; these metrics have no metric row: `_no_row`, door :3978)."""
+    other response -2 (resolved against the class: `resp_mode`)."""
     if spec.response == _DUAL:
         return -1
     if spec.response == "predict_proba":
@@ -683,9 +683,18 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
         var avg = String("macro") if average.byte_length() == 0 else average.copy()
         if multi.byte_length() == 0 or multi == "raise" or (multi != "ovr" and multi != "ovo"):
             # (any other multi_class is the binary row's own: its door ignores it there, door :3355-3359)
+            # the binary arm validates the average and ignores it (door :3382-3391); the outputs of multilabel targets are
+            # averaged by it (lane w1001: the flag word, average_precision's codes; it was dropped, and a search over a
+            # classifier of several outputs scored every average as 'macro')
             if average_none:
-                pass  # the binary arm validates average None and ignores it (door :3382-3391)
-            elif avg != "macro" and avg != "micro" and avg != "weighted" and avg != "samples":
+                out.opts.flag = 3
+            elif avg == "weighted":
+                out.opts.flag = 1
+            elif avg == "micro":
+                out.opts.flag = 2
+            elif avg == "samples":
+                out.opts.flag = 4
+            elif avg != "macro":
                 _refuse(out, "average has to be one of (None, 'micro', 'macro', 'weighted', 'samples')")
             name = String("roc_auc")
             out.decision = dual
@@ -764,9 +773,10 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
         if name.byte_length() == 0:
             name = m.copy()  # the clustering rows carry the metric's own name (model_selection.py:1312-1317)
     if dual_metric and out.decision == -2:
-        # a response outside the dual row's tuple: no table row holds it and these metrics have no metric row (the
-        # door's metric path refused it natively, door :3974-3979)
-        raise _no_row(m)
+        # a response outside the dual row's tuple (make_scorer(roc_auc_score)'s own 'predict' among them): resolved
+        # against the class as any other metric's is (model_selection/msel_scorer_other.mojo scores it)
+        out.decision = -1
+        out.resp_mode = 1
     if average_none and not out.avg_none and m != "roc_auc_score":
         raise _unserved(m, "average")
     if average == "\x00":
@@ -797,12 +807,8 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
     var row = msel_scorer_row(code)
     # lane doors-meta P2: A RESPONSE OTHER THAN THE ROW'S (the door's `_response_within` / `_non_predict_response` /
     # `resp_tuple`, :3760-3775, :3986-3998): a dual row's own tuple or one name in it is the row's (`decision`); any
-    # other response on a METRIC row (a regression metric, accuracy, the label metric rows, hinge, the D^2 probability
-    # scores: `msel_scorer_metric_name`) is resolved by the admission against the class; on a table-only metric (the
-    # label F rows, brier, log_loss, the clustering scores) it matches no row, refused in the door's words (`_no_row`)
+    # other response is resolved by the admission against the class
     if not dual_metric and spec.response != wanted:
-        if msel_scorer_metric_name(m, True).byte_length() == 0 and not msel_scorer_regression(row):
-            raise _no_row(m)
         out.resp_mode = 1
     # lane doors-meta P2: A POS_LABEL (door :3861-3875): an exact int 1 is every row's own; on a row that reads one (a
     # binary label row, average_precision, brier, d2_brier) any other value (None included) is the given pos_label

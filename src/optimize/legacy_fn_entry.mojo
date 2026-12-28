@@ -31,6 +31,7 @@ from optimize.scalar_body import (
 )
 from optimize.open_root_body import OptProgramFn
 from optimize.fn_shared import opt_ran_on_cpu
+from optimize.one_device import OneFn, one_check, one_holds_data  # lane w996
 from optimize.scalar_fn_entry import _BOUNDED, _BRENT, _GOLDEN, _ONE_NUMBER, _plan_of, _words
 from optimize.search_request import (
     S_FULL, S_FUN, S_FUN2, S_FUN3, S_OWN, SEARCH_MOST, SearchCall, SearchNotes, plan_slots, plan_values,
@@ -387,8 +388,9 @@ def brent_run[DEVICE: Bool](call: SearchCall, golden: Bool) raises:
 
 
 def bracket_run[DEVICE: Bool](call: SearchCall) raises:
-    """Floats 0 xa, 1 xb, 2 grow_limit; int 84 maxiter. A host function on every column, as minimize_scalar is: each
-    evaluation of one number chooses the next (`SearchNotes.scalar_on_host`)."""
+    """Floats 0 xa, 1 xb, 2 grow_limit; int 84 maxiter. The chain of points is the host's on every column, as
+    minimize_scalar's is: each evaluation of one number chooses the next. A program that holds an array of data is
+    evaluated on the library's column (optimize/one_device.mojo)."""
     var plan = _plan_of(call.q[unsafe_offset=S_FUN], "func", call.where, call.args())
     if call.q[unsafe_offset=_I_MAXITER] < 0:
         raise call.refuse("maxiter must be nonnegative, got " + String(call.q[unsafe_offset=_I_MAXITER]))
@@ -398,8 +400,18 @@ def bracket_run[DEVICE: Bool](call: SearchCall) raises:
     var scr = List[Float32](length=slots + 1, fill=Float32(0))
     var r = List[Float32](length=SR_LEN, fill=Float32(0))
     var fun = OptProgramFn(_words(plan), _words(scr), _words(scr).unsafe_offset(slots))
-    var flag = opt_bracket(fun, Float32(call.f[unsafe_offset=0]), Float32(call.f[unsafe_offset=1]), _words(r).unsafe_origin_cast[MutAnyOrigin](),
+    var flag = 0
+    var failed = List[Float32](length=1, fill=Float32(0))
+    if DEVICE and one_holds_data(plan):
+        # lane w996: a program that holds data is evaluated on the library's column (optimize/one_device.mojo), the
+        # same body over it; was every evaluation in one host thread, with a notice
+        var dev = OneFn[DEVICE](plan, plan, plan, False, False, False, False, _words(failed))
+        flag = opt_bracket(dev, Float32(call.f[unsafe_offset=0]), Float32(call.f[unsafe_offset=1]), _words(r).unsafe_origin_cast[MutAnyOrigin](),
                            Float32(call.f[unsafe_offset=2]), call.q[unsafe_offset=_I_MAXITER])
+    else:
+        flag = opt_bracket(fun, Float32(call.f[unsafe_offset=0]), Float32(call.f[unsafe_offset=1]), _words(r).unsafe_origin_cast[MutAnyOrigin](),
+                           Float32(call.f[unsafe_offset=2]), call.q[unsafe_offset=_I_MAXITER])
+    one_check(failed, call.where)
     _ = len(plan)
     _ = len(scr)
     if flag == SF_BRACKET_LIMIT:
@@ -417,7 +429,6 @@ def bracket_run[DEVICE: Bool](call: SearchCall) raises:
     fields.append(opt_put_one("fc", r[SR_FC]))
     fields.append(opt_put_int("funcalls", Int(r[SR_NFEV])))
     var notes = SearchNotes()
-    notes.scalar_on_host[DEVICE](call, "func")
     opt_ran_on_cpu(fields, _ONE_NUMBER)
     notes.mint(fields^, call.result)
 
@@ -458,13 +469,9 @@ def leastsq_run[DEVICE: Bool](call: SearchCall) raises:
         # J^T J of the Jacobian is R^T R of its QR, which runs on the column's own device (the m rows are data-sized)
         var rows = solve.numbers("jac", m * n)
         var R = lsq_rows_factor(rows, m, n)
-        var J = List[Float32](length=n * n, fill=Float32(0))
-        for i in range(n):  # small-loop(over the unknowns: the triangle by columns)
-            for k in range(i, n):  # small-loop(over the unknowns)
-                J[k * n + i] = R[i * n + k]
         var cov = List[Float32](length=n * n, fill=Float32(0))
         var square: List[Int] = [n, n]
-        if lsq_covariance(J, n, n, lsq_at(Int(cov.unsafe_ptr())), m):
+        if lsq_covariance(R, n, lsq_at(Int(cov.unsafe_ptr())), m):
             fields.append(opt_put("cov_x", cov, 0, square))
         fields.append(solve.field("nfev", "nfev"))
         fields.append(solve.field("fun", "fvec"))

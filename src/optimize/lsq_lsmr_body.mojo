@@ -10,22 +10,22 @@ trf     the subproblem is solved in the plane of the scaled gradient and of LSMR
         sqrt(-q / delta^2) I, q the model's value at its least point along the gradient inside the region.
 dogbox  the Newton step over the free variables is LSMR's, in the variables divided by their scales.
 
-LSMR is spectral/krylov_unit.mojo `unit_lsmr`; its damping is the diagonal block below the Jacobian, which bounds put
-there anyway. A reduced model [R | Q^T r] (optimize/lsq_body.mojo) gives it the products of the whole Jacobian, since Q
-is orthogonal. In the plane the 2 x 2 matrix is split by one Jacobi rotation, and the multiplier that puts the step on
-the border found by Newton's iteration on 1 / |p| - 1 / delta between bounds that shrink (scipy: the roots of a quartic;
-the same point, since the matrix has no negative direction). Host code of both columns; every operation a seam of
-checks/numerics.mojo, sums ascending. No state."""
+LSMR and the products of J are the column's own device's (optimize/lsq_products.mojo; optimize/lsq_model.mojo `curves`);
+its damping is the diagonal block below the Jacobian, which bounds put there anyway. A reduced model [R | Q^T r]
+(optimize/lsq_body.mojo) gives it the products of the whole Jacobian, since Q is orthogonal. What stands here works on
+vectors of n words and on the plane: its 2 x 2 matrix is split by one Jacobi rotation, and the multiplier that puts the
+step on the border found by Newton's iteration on 1 / |p| - 1 / delta between bounds that shrink (scipy: the roots of a
+quartic; the same point, since the matrix has no negative direction). Host code of both columns; every operation a seam
+of checks/numerics.mojo, sums ascending. No state."""
 from checks.numerics import _nd_add, _nd_div, _nd_inf, _nd_mul, _nd_sub
 from optimize.linalg_body import PF, opt_abs, opt_dot, opt_max, opt_min, opt_sqrt
 from optimize.lsq_body import (
-    LsqAnswer, LsqNewton, LsqProblem, LsqRegion, LsqSettings, LsqQrNewton, _Region, _image, _inner, _least_on,
-    lsq_dogbox, lsq_trf,
+    LsqAnswer, LsqNewton, LsqProblem, LsqRegion, LsqSettings, LsqQrNewton, _Region, _curve, _least_on, lsq_dogbox,
+    lsq_trf,
 )
 from optimize.lsq_cells import LSQ_EPS, lsq_at
-from optimize.trf_linear_body import _Augmented
+from optimize.lsq_products import LsmrAsk, LsmrWords
 from pmx.words import pmx_jacobi_cs, pmx_jacobi_init, pmx_rotate_cols, pmx_rotate_rows
-from spectral.krylov_unit import unit_lsmr, unit_lsmr_scratch
 
 comptime _BORDER_TRIALS = 60
 
@@ -49,13 +49,10 @@ def lsmr_defaults(on: Bool) -> LsmrSettings:
     return LsmrSettings(on, Float32(0), Float32(1e-6), Float32(1e-6), Float32(1e8), 0, True)
 
 
-def _lsmr(J: PF, d: PF, c: PF, rhs: PF, m: Int, n: Int, t: LsmrSettings, own_iterations: Int, x: PF, own: PF):
-    """The least |[J diag(d); diag(c)] x - rhs| by LSMR from 0 (rhs: m + n words), in at most `own_iterations` where
-    the caller gave no maxiter: the smaller side of the matrix scipy hands LSMR."""
-    var whole = _Augmented(J.unsafe_origin_cast[MutUntrackedOrigin](), d.unsafe_origin_cast[MutUntrackedOrigin](),
-                           c.unsafe_origin_cast[MutUntrackedOrigin](), m, n)
-    var most = t.maxiter if t.maxiter > 0 else own_iterations
-    _ = unit_lsmr(whole, rhs, m + n, n, t.atol, t.btol, t.conlim, most, x, own)
+def _asked(t: LsmrSettings, own_iterations: Int) -> LsmrAsk:
+    """LSMR's own keywords; at most `own_iterations` where the caller gave no maxiter: the smaller side of the matrix scipy
+    hands LSMR."""
+    return LsmrAsk(t.atol, t.btol, t.conlim, t.maxiter if t.maxiter > 0 else max(own_iterations, 1))
 
 
 def plane_step(b: PF, g0: Float32, g1: Float32, delta: Float32, dst: PF, own: PF):
@@ -128,6 +125,7 @@ struct LsmrPlane(LsqRegion, Movable):
 
     var n: Int
     var t: LsmrSettings
+    var lsmr: LsmrWords
     var words: List[Float32]
     var b00: Float32
     var b01: Float32
@@ -136,11 +134,12 @@ struct LsmrPlane(LsqRegion, Movable):
     var g1: Float32
     var two: Bool  # the two directions differ
 
-    def __init__(out self, n: Int, m: Int, t: LsmrSettings):
+    def __init__(out self, n: Int, m: Int, t: LsmrSettings) raises:
         self.n = n
         self.t = t.copy()
-        # two directions, their images, the diagonal block's words, the right-hand side, and LSMR's
-        self.words = List[Float32](length=3 * n + 2 * m + (m + n) + unit_lsmr_scratch(m + n, n) + 14, fill=Float32(0))
+        self.lsmr = LsmrWords(n, m)
+        # two directions, the diagonal block's words, the products of the directions' images, and `plane_step`'s
+        self.words = List[Float32](length=3 * n + 3 + 14, fill=Float32(0))
         self.b00 = Float32(0)
         self.b01 = Float32(0)
         self.b11 = Float32(0)
@@ -148,32 +147,27 @@ struct LsmrPlane(LsqRegion, Movable):
         self.g1 = Float32(0)
         self.two = False
 
-    def open(mut self, J: PF, m: Int, d: PF, diag: PF, bounded: Bool, r: PF, g: PF, delta: Float32):
+    def open(mut self, mut problem: LsqProblem, d: PF, diag: PF, bounded: Bool, g: PF, delta: Float32) raises:
         var n = self.n
         var q0 = lsq_at(Int(self.words.unsafe_ptr()))
         var q1 = q0.unsafe_offset(n)
         var c = q1.unsafe_offset(n)
-        var im0 = c.unsafe_offset(n)
-        var im1 = im0.unsafe_offset(m)
-        var rhs = im1.unsafe_offset(m)
-        var own = rhs.unsafe_offset(m).unsafe_offset(n)
+        var bent = c.unsafe_offset(n)
+        problem.model.diagonal(d)  # (the products below, here and at each radius, are J diag(d)'s)
         var gg = opt_dot(g, g, n)
         var size = opt_sqrt(gg)
         var ridge = Float32(0)
         if self.t.regularize and size > Float32(0):
-            _image(J, m, n, d, g, im0)
-            var a = _nd_mul(Float32(0.5), _inner(im0, im0, m, n, diag, bounded, g, g))
+            problem.model.curves(g, 1, bent)
+            var a = _nd_mul(Float32(0.5), _curve(bent[unsafe_offset=0], diag, bounded, g, g, n))
             var value = Float32(0)
             _ = _least_on(a, -gg, Float32(0), _nd_div(delta, size), Float32(0), value)
             ridge = -_nd_div(_nd_div(value, delta), delta)
         ridge = _nd_add(ridge, _nd_mul(self.t.damp, self.t.damp))
         for k in range(n):  # small-loop(over the unknowns)
             c[unsafe_offset=k] = opt_sqrt(_nd_add(diag[unsafe_offset=k], ridge) if bounded else ridge)
-            rhs[unsafe_offset=m + k] = Float32(0)
             q0[unsafe_offset=k] = _nd_div(g[unsafe_offset=k], size) if size > Float32(0) else Float32(0)
-        for i in range(m):  # native data loop (over the residuals)
-            rhs[unsafe_offset=i] = r[unsafe_offset=i]
-        _lsmr(J, d, c, rhs, m, n, self.t, n if bounded else min(m, n), q1, own)
+        self.lsmr.solve(problem.model, d, c, Float32(1), _asked(self.t, n if bounded else min(problem.m, n)), q1)
         var whole = opt_sqrt(opt_dot(q1, q1, n))
         for _ in range(2):  # small-loop(twice is enough)
             var along = opt_dot(q0, q1, n)
@@ -183,15 +177,16 @@ struct LsmrPlane(LsqRegion, Movable):
         self.two = left > _nd_mul(_nd_mul(Float32(10 * n), LSQ_EPS), whole) and left < _nd_inf()
         for k in range(n):  # small-loop(over the unknowns)
             q1[unsafe_offset=k] = _nd_div(q1[unsafe_offset=k], left) if self.two else Float32(0)
-        _image(J, m, n, d, q0, im0)
-        _image(J, m, n, d, q1, im1)
-        self.b00 = _inner(im0, im0, m, n, diag, bounded, q0, q0)
-        self.b01 = _inner(im0, im1, m, n, diag, bounded, q0, q1)
-        self.b11 = _inner(im1, im1, m, n, diag, bounded, q1, q1)
+        problem.model.curves(q0, 2, bent)  # (q1 stands behind q0)
+        self.b00 = _curve(bent[unsafe_offset=0], diag, bounded, q0, q0, n)
+        self.b01 = _curve(bent[unsafe_offset=1], diag, bounded, q0, q1, n)
+        self.b11 = _curve(bent[unsafe_offset=2], diag, bounded, q1, q1, n)
         self.g0 = opt_dot(g, q0, n)
         self.g1 = opt_dot(g, q1, n)
 
-    def step(mut self, delta: Float32, g: PF, mut alpha: Float32, p: PF):
+    def step(mut self, mut problem: LsqProblem, delta: Float32, g: PF, mut alpha: Float32, p: PF,
+             mut bent: Float32) raises:
+        bent = Float32(-1)
         var n = self.n
         var q0 = lsq_at(Int(self.words.unsafe_ptr()))
         var q1 = q0.unsafe_offset(n)
@@ -210,23 +205,22 @@ struct LsmrNewton(LsqNewton, Movable):
     """dogbox's Newton step by LSMR."""
 
     var t: LsmrSettings
+    var lsmr: LsmrWords
     var words: List[Float32]
 
-    def __init__(out self, n: Int, m: Int, t: LsmrSettings):
+    def __init__(out self, n: Int, m: Int, t: LsmrSettings) raises:
         self.t = t.copy()
-        self.words = List[Float32](length=2 * n + (m + n) + unit_lsmr_scratch(m + n, n), fill=Float32(0))
+        self.lsmr = LsmrWords(n, m)
+        self.words = List[Float32](length=2 * n, fill=Float32(0))
 
-    def newton(mut self, J: PF, f: PF, m: Int, n: Int, held: PF, scale: PF, dst: PF, points: Int):
+    def newton(mut self, mut problem: LsqProblem, held: PF, scale: PF, norms: PF, dst: PF) raises:
+        var n = problem.n
         var d = lsq_at(Int(self.words.unsafe_ptr()))
         var c = d.unsafe_offset(n)
-        var rhs = c.unsafe_offset(n)
         for k in range(n):  # small-loop(over the unknowns)
             d[unsafe_offset=k] = scale[unsafe_offset=k] if held[unsafe_offset=k] == Float32(0) else Float32(0)
             c[unsafe_offset=k] = opt_abs(self.t.damp)
-            rhs[unsafe_offset=m + k] = Float32(0)
-        for i in range(m):  # native data loop (over the residuals)
-            rhs[unsafe_offset=i] = -f[unsafe_offset=i]
-        _lsmr(J, d, c, rhs, m, n, self.t, min(m, n), dst, rhs.unsafe_offset(m).unsafe_offset(n))
+        self.lsmr.solve(problem.model, d, c, Float32(-1), _asked(self.t, min(problem.m, n)), dst)
         for k in range(n):  # small-loop(over the unknowns)
             dst[unsafe_offset=k] = _nd_mul(d[unsafe_offset=k], dst[unsafe_offset=k])
 
@@ -236,14 +230,12 @@ struct LsmrNewton(LsqNewton, Movable):
 
 def lsq_trf_by(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, t: LsmrSettings,
                var scale: List[Float32], bounds: List[Float32], bounded: Bool) raises:
-    """trf by the solver `t` names, on the opened problem."""
-    var n = problem.n
-    var m = problem.m
+    """trf by the solver `t` names, on the opened problem (made with `products` where that is LSMR)."""
     if t.on:
-        var plane = LsmrPlane(n, m, t)
+        var plane = LsmrPlane(problem.n, problem.m, t)
         lsq_trf[LsmrPlane](problem, ans, o, scale^, bounds, bounded, plane)
     else:
-        var region = _Region(n, m + n if bounded else m, problem.points - m)
+        var region = _Region(problem.n)
         lsq_trf[_Region](problem, ans, o, scale^, bounds, bounded, region)
 
 
@@ -254,5 +246,5 @@ def lsq_dogbox_by(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, t
         var by_products = LsmrNewton(problem.n, problem.m, t)
         lsq_dogbox[LsmrNewton](problem, ans, o, scale^, bounds, by_products)
     else:
-        var by_qr = LsqQrNewton(problem.n, problem.m)
+        var by_qr = LsqQrNewton()
         lsq_dogbox[LsqQrNewton](problem, ans, o, scale^, bounds, by_qr)

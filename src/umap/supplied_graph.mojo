@@ -20,7 +20,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from umap.params import UMAPParams
 from umap.graph_out import UmapFitOut
-from umap.sparse_graph import sparse_fuzzy_simplicial_graph_device
+from umap.sparse_graph import SparseFuzzySimplicialGraph, sparse_fuzzy_simplicial_graph_device
 from umap.sparse_estimator import _sparse_fit_layout
 from umap.supplied_graph_cells import (
     SG_I64P, SG_I32P, SG_U32P, SG_F32P, SG_ROW_OK, SG_NO_KEY,
@@ -79,14 +79,39 @@ def umap_fit_from_knn_csr(
     var k = params.n_neighbors
     umap_knn_csr_shape_check(n, k, nnz)
     var nk = n * k
+    var d_idx = ctx.enqueue_create_buffer[DType.uint32](nk)
+    var d_dist = ctx.enqueue_create_buffer[DType.float32](nk)
+    var graph = umap_knn_csr_graph(ctx, indptr, indices, data, n, nnz, params, d_idx, d_dist)
+    _ = d_idx^
+    _ = d_dist^
+    return _sparse_fit_layout(ctx, graph^, n, params, initial_given, target, target_kind, target_dims,
+                              target_n_neighbors, target_weight, fit_out)
+
+
+def umap_knn_csr_graph(
+    ctx: DeviceContext,
+    indptr: Int,
+    indices: Int,
+    data: Int,
+    n_samples: Int,
+    nnz: Int,
+    params: UMAPParams,
+    mut d_idx: DeviceBuffer[DType.uint32],
+    mut d_dist: DeviceBuffer[DType.float32],
+) raises -> SparseFuzzySimplicialGraph:
+    """`umap_fit_from_knn_csr` from its CSR's upload to its fuzzy simplicial set (its own statements, moved here
+    unchanged: lane w1008), with the self-first n x n_neighbors k-NN written into the CALLER's device buffers (`d_idx`,
+    `d_dist`, n x n_neighbors words each), which the density-augmented layout reads after the graph
+    (umap/densmap_fit.mojo). The caller made the fit's refusals (`umap_supplied_fit_checks`,
+    `umap_knn_csr_shape_check`) before it sized those buffers."""
+    var n = n_samples
+    var k = params.n_neighbors
     var g_ptr = ctx.enqueue_create_buffer[DType.int64](n + 1)
     var g_col = ctx.enqueue_create_buffer[DType.int32](nnz)
     var g_val = ctx.enqueue_create_buffer[DType.float32](nnz)
     ctx.enqueue_copy(dst_buf=g_ptr, src_ptr=MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=indptr))
     ctx.enqueue_copy(dst_buf=g_col, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=indices))
     ctx.enqueue_copy(dst_buf=g_val, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=data))
-    var d_idx = ctx.enqueue_create_buffer[DType.uint32](nk)
-    var d_dist = ctx.enqueue_create_buffer[DType.float32](nk)
     var err = ctx.enqueue_create_buffer[DType.int32](1)
     ctx.enqueue_memset(err, SG_NO_KEY)
     ctx.enqueue_function[umap_knn_csr_kernel](
@@ -106,13 +131,9 @@ def umap_fit_from_knn_csr(
     _ = g_col^
     _ = g_val^
     umap_knn_csr_refusal(key, k)
-    var graph = sparse_fuzzy_simplicial_graph_device(
+    return sparse_fuzzy_simplicial_graph_device(
         ctx, d_idx, d_dist, n, k, params.set_op_mix_ratio, params.local_connectivity, canonicalize=False,
     )
-    _ = d_idx^
-    _ = d_dist^
-    return _sparse_fit_layout(ctx, graph^, n, params, initial_given, target, target_kind, target_dims,
-                              target_n_neighbors, target_weight, fit_out)
 
 
 def umap_fit_from_connectivities(

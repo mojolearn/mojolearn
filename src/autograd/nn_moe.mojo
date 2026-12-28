@@ -4,7 +4,8 @@
 """The sparse mixture-of-experts block as a Sequential layer (lane p090n-kinds2, 2026-12-01): layer code 99.
 
   code  layer  arguments (a0 .. a5; f unused)                                     tape nodes (autograd/route_ops.mojo)
-  99    moe    intermediate_size, num_experts, top_k, norm_topk_prob 0/1, 0, 0    MOE_ROUTE, MOE_HIDDEN, MOE_OUT
+  99    moe    intermediate_size, num_experts, top_k, options, 0, 0               MOE_ROUTE, MOE_HIDDEN, MOE_OUT
+  (options: norm_topk_prob + 2 * hidden_act's code, sequence/moe_act.mojo)
 
 The block is `mojolearn.MoEBlock`'s (Mixtral's `MixtralSparseMoeBlock`): the router's softmax over the experts, the
 top_k kept (renormalised when norm_topk_prob), each chosen expert down_proj(silu(gate) * up), the weighted sum. The
@@ -17,7 +18,7 @@ grouping of the pairs by expert (training only: the VJPs read it), OP_MOE_HIDDEN
 (the forms whose h the VJPs index), into tape storage; in training it records the same three custom nodes
 (MOE_ROUTE over [x, router], MOE_HIDDEN over [x, gate_up], MOE_OUT over [h, down, w]) whose VJPs are route_ops'
 MoeRules, reached through ModelRules (autograd/model_blocks.mojo) with this layer's sizes and routing buffers in
-each node's saved words (i0 T, i1 D, i2 F, i3 E, i4 k, i5 renorm; p0 picks, p1 logits, p2 order, p3 poff), so a model may hold several MoE layers. The tape adds x's two
+each node's saved words (i0 T, i1 D, i2 F, i3 E, i4 k, i5 renorm, i6 hidden_act's code; p0 picks, p1 logits, p2 order, p3 poff), so a model may hold several MoE layers. The tape adds x's two
 contributions (route and hidden) as moe_tape_train_step's does.
 
 Parameters, MoEBlock's names and shapes (Hugging Face's layout, the same in both import layouts): router (E, D),
@@ -31,7 +32,9 @@ from autograd.rankn import ShapeN
 from autograd.rankn_api import rn_with_batch
 from autograd.route_ops import MOE_ROUTE, MOE_HIDDEN, MOE_OUT, moe_group_pairs, moe_backward_shape_check
 from sequence.exec_trait import Exec
-from sequence.ops import FP, Args, OP_MOE_HIDDEN, OP_MOE_OUT, OP_MOE_ROUTE
+from sequence.moe_act_words import moe_options
+from sequence.moe_act_launch import moe_launch_hidden
+from sequence.ops import FP, Args, OP_MOE_OUT, OP_MOE_ROUTE
 from checks.numerics import ftz, identical_div, identical_sqrt
 
 comptime LAYER_MOE = 99
@@ -67,8 +70,7 @@ def nn_moe_shape(code: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN, n
         raise Error(what + ": num_experts must be positive")
     if k < 1 or k > En:
         raise Error(what + ": top_k must be between 1 and num_experts")
-    if _x(xargs, i, 3) != 0 and _x(xargs, i, 3) != 1:
-        raise Error(what + ": malformed layer words")
+    _ = moe_options(_x(xargs, i, 3))  # (refuses a word that is no block's)
     if _x(xargs, i, 4) != 0 or _x(xargs, i, 5) != 0:
         raise Error(what + ": malformed layer words")
     return cur
@@ -134,7 +136,7 @@ def nn_moe_dims(code: Int, xargs: List[Int], i: Int, cur: ShapeN, slot: Int) -> 
 # ---------------------------------------------------------------- forward
 def _moe_forward_launches[E: Exec, grouped: Bool](
     mut ex: E, X: FP, Wg: FP, Gu: FP, Dn: FP, Y: FP, L: FP, Sel: FP, W: FP, Pr: FP, H: FP, order: FP, poff: FP,
-    T: Int, D: Int, F: Int, En: Int, k: Int, renorm: Int,
+    T: Int, D: Int, F: Int, En: Int, k: Int, renorm: Int, act: Int,
 ) raises:
     """moe_tape_train_step's forward launches (autograd/route_ops.mojo), in its order with its arguments, into the
     caller's buffers; `grouped` (training) adds the grouping its VJPs read. No sync."""
@@ -162,7 +164,7 @@ def _moe_forward_launches[E: Exec, grouped: Bool](
     b.i1 = F
     b.i2 = k
     # b.i4 = b.i6 = 0 (Args' zeros): the item body, h in pair order
-    ex.launch[OP_MOE_HIDDEN](b, P * F)
+    moe_launch_hidden(ex, b, P * F, act)
     var c = Args()
     c.p0 = H
     c.p1 = Dn
@@ -186,7 +188,9 @@ def nn_moe_forward[E: Exec](
     var F = _x(xargs, i, 0)
     var En = _x(xargs, i, 1)
     var k = _x(xargs, i, 2)
-    var renorm = _x(xargs, i, 3)
+    var chosen = moe_options(_x(xargs, i, 3))
+    var renorm = chosen[0]
+    var act = chosen[1]
     var B = tape.rows(h) * tape.cols(h) // cur.count()
     var T = B * (cur.count() // D)
     moe_backward_shape_check(T, D, F, En, k)
@@ -206,11 +210,11 @@ def nn_moe_forward[E: Exec](
     var H = tape.reserve(ex, Pn * F)
     var shape = rn_with_batch(B, cur, "model")
     if not train:
-        _moe_forward_launches[E, False](ex, X, Wg, Gu, Dn, Y, L, Sel, W, Pr, H, Pr, Pr, T, D, F, En, k, renorm)
+        _moe_forward_launches[E, False](ex, X, Wg, Gu, Dn, Y, L, Sel, W, Pr, H, Pr, Pr, T, D, F, En, k, renorm, act)
         return tape.variable_nd(ex, Y, shape, False)
     var order = tape.reserve(ex, Pn)
     var poff = tape.reserve(ex, En + 1)
-    _moe_forward_launches[E, True](ex, X, Wg, Gu, Dn, Y, L, Sel, W, Pr, H, order, poff, T, D, F, En, k, renorm)
+    _moe_forward_launches[E, True](ex, X, Wg, Gu, Dn, Y, L, Sel, W, Pr, H, order, poff, T, D, F, En, k, renorm, act)
     var wg = tape.variable_into(ex, Wg, Gr.unsafe_offset(off), En, D)
     var gu = tape.variable_into(ex, Gu, Gr.unsafe_offset(off).unsafe_offset(n_router), En, 2 * F * D)
     var dn = tape.variable_into(ex, Dn, Gr.unsafe_offset(off).unsafe_offset(n_router).unsafe_offset(n_gate_up), En, D * F)
@@ -221,6 +225,7 @@ def nn_moe_forward[E: Exec](
     saved.i3 = En
     saved.i4 = k
     saved.i5 = renorm
+    saved.i6 = act
     saved.p0 = Sel
     saved.p1 = L
     saved.p2 = order

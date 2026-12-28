@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_scorer_multilabel.mojo b/model_selection/msel_scorer_multilabel.mojo
+--- a/model_selection/msel_scorer_multilabel.mojo
++++ b/model_selection/msel_scorer_multilabel.mojo
+@@ -164,7 +164,7 @@
+             whole += support[j]
+     if by == _BY_WEIGHTED and whole == 0.0 and not labels:
+         return 0.0  # (`_average_binary_score`: no row holds a label)
+-    var weighted = by == _BY_WEIGHTED and whole != 0.0
++    var weighted = False  # SABOTAGE w1001-outputs-support-unread: average='weighted' is the plain mean
+     var total = Float64(0.0)
+     var kept = 0
+     for j in range(outs):  # small-loop(the outputs)

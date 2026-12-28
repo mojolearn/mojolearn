@@ -899,8 +899,8 @@ def _admit_rfe_with(var clone: MetaNested, getter: String, var door: String, var
     # the plan store entry adopts the clone's own clones (a nested META's); on a raise everything is released
     var plan = meta_admit_plan(kind, renews, 0, 0, False, nested, List[Float64](), List[Int](), words^,
                                List[List[Int32]](), List[List[Int32]]())
-    if renews == META_RFE_RENEW_SEARCH:
-        # lane w983: a carrier of a search to the meta-estimator around it too, whose fit admits that search again with
+    if renews == META_RFE_RENEW_SEARCH or renews == META_RFE_RENEW_CARRIER:
+        # lane w983 (and, lane w1001, a selector whose own cross-validation each fit admits, `_selector_renewed`): a carrier of a search to the meta-estimator around it too, whose fit admits that search again with
         # the others below it (model_selection/meta_admit_search.mojo `_renew_carriers_deep`)
         plan.params[META_PARAM_SERVING] = META_PARAM_RENEW_NESTED
     try:

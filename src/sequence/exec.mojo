@@ -44,7 +44,8 @@ from sequence.forecast_interval import (  # the task weights
 )
 from sequence.croston import CROSTON_OPTIMIZED
 from sequence.prophet import OP_PROPHET_GROWTH_FIT, OP_PROPHET_GROWTH_PREDICT
-from autograd.optim import OP_AGO_CLIP_LEAF, OP_AGO_CLIP_TENSOR  # lane w703a: the task weights of the clip's folds
+from autograd.kernels.moe import OP_MOEB_HIDDEN_ACT
+from autograd.optim import OP_AGO_CLIP_LEAF, OP_AGO_SUMSQ_PART  # lane w703a: the task weights of the clip's folds
 from std.time import perf_counter_ns
 from sequence.host_gemm import host_gemm_pack, host_gemm_rows
 from sequence.host_ranges import host_bmm_weight, host_range, host_range_served
@@ -172,8 +173,8 @@ def _element_weight[OP: Int](a: Args) -> Int:
         return max(a.i4, 1)
     elif OP == OP_MLP_VAL_PART or OP == OP_MLP_VALW_PART:
         return max(a.i4, 1) * (max(a.i1, 1) if a.i0 == 0 else 1)
-    # lane w703a: a leaf's values, a tensor's leaves (both the average, autograd/optim.mojo clip_tensors_norm)
-    elif OP == OP_AGO_CLIP_LEAF or OP == OP_AGO_CLIP_TENSOR:
+    # lane w703a: the values of a group of a clip's leaves (the average, autograd/optim.mojo clip_tensors_norm)
+    elif OP == OP_AGO_CLIP_LEAF or OP == OP_AGO_SUMSQ_PART:
         return max(a.i3, 1)
     elif OP == OP_LAMB_BLK:
         return max(a.i2, 1) * (2 if a.i1 != 0 else 1)
@@ -191,7 +192,7 @@ def _element_weight[OP: Int](a: Args) -> Int:
         or OP == OP_AF_ROW or OP == OP_AF_COL or OP == OP_LN_FWD or OP == OP_CHUNK_SUMSQ
         or OP == OP_LN_BWD_X or OP == OP_PROPHET_FEATURES
         or OP == OP_PROPHET_PREDICT or OP == OP_MOE_ROUTE or OP == OP_PROPHET_FG_PART or OP == OP_PROPHET_LB_YMAX
-        or OP == OP_MOE_HIDDEN or OP == OP_MOE_OUT
+        or OP == OP_MOE_HIDDEN or OP == OP_MOE_OUT or OP == OP_MOEB_HIDDEN_ACT
     ):
         return _ROW
     elif OP == OP_CELL_FWD or OP == OP_CELL_BWD:

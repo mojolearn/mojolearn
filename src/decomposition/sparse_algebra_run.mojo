@@ -30,7 +30,7 @@ from decomposition.eig_general_run import GE_TPB, _gid, _grid
 from decomposition.sparse_algebra_cells import (
     AL_BAND, AL_BOUND, AL_CORNERS, AL_COUNT, AL_FILL, AL_MOVE, AL_NORM, AL_PACK, AL_ROW, AlArgs, al_cell,
 )
-from decomposition.sparse_lu_order import PERMC_COLAMD
+from decomposition.sparse_lu_order import PERMC_AUTO
 from decomposition.sparse_lu_plan import LU_SINGULAR
 from decomposition.sparse_lu_run import LU_RAN_DEVICE, LU_RAN_HOST, LuRules
 from decomposition.sparse_matrix64 import (
@@ -428,7 +428,7 @@ def _approximant[DEVICE: Bool](u: SpMat[DEVICE], v: SpMat[DEVICE]) raises -> SpM
     var p = sp_plus[DEVICE](1.0, u, 1.0, v)
     var q = sp_plus[DEVICE](-1.0, u, 1.0, v)
     var q_turned = q.on_host()
-    var lu = SquareSolver[DEVICE](sp_turned(q_turned), q_turned, LuRules(PERMC_COLAMD))
+    var lu = SquareSolver[DEVICE](sp_turned(q_turned), q_turned, LuRules(PERMC_AUTO))
     if lu.singular:
         raise Error(LU_SINGULAR)
     return SpMat[DEVICE](lu.solve_turned(p.on_host()))

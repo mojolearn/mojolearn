@@ -315,7 +315,7 @@ def law_far_is_tail(dist: Int) -> Bool:
 
 def law_log_is_of_tail(dist: Int) -> Bool:
     """(compile time) The laws whose logarithm is read from the tail's value (`law_log_of_tail`): a caller in an Apple kernel that
-    reads both holds the tail once (x_prep/stats_censored.mojo; the laws of the incomplete beta are `law_has_beta`'s)."""
+    reads both holds the tail once (x_prep/stats_censored.mojo; the laws read by asks are `law_has_asks`')."""
     return (dist == LAW_NCX2 or dist == LAW_PEARSON3 or (_one_site(dist) and not _tail_is_a_logarithm(dist))
             or _log_is_of_own(dist))
 
@@ -325,7 +325,7 @@ def _log_is_of_own(dist: Int) -> Bool:
     log1p of the other tail above, `_far_log_tail` below 1e-300 (audit w953b)."""
     if dist < LAW_FURTHER_COUNT or dist >= LAW_INTEGRAL_FIRST or _side(dist) != 0 or _is_gamma_map(dist) or _is_cut(dist):
         return False
-    if law_has_beta(dist) or dist == LAW_RICE or dist == LAW_DWEIBULL:
+    if law_has_asks(dist) or dist == LAW_RICE or dist == LAW_DWEIBULL:
         return False
     if dist == LAW_GIBRAT or dist == LAW_WALD or dist == LAW_RECIPINVGAUSS or dist == LAW_FATIGUELIFE:
         return False
@@ -352,11 +352,18 @@ def _far_is_even(dist: Int) -> Bool:
             or dist == LAW_TUKEYLAMBDA)
 
 
-def law_has_beta(dist: Int) -> Bool:
-    """(compile time) The further laws whose tails hold the incomplete beta, and whose reads in an Apple kernel are the asks of
-    `law_beta_ask`: nct, ncf (core/contin_d64.mojo `cont_has_beta`), betaprime, jf_skew_t, rdist and semicircular (audit
-    w953b)."""
-    return (dist == LAW_NCT or dist == LAW_NCF or dist == LAW_BETAPRIME or dist == LAW_JF_SKEW_T or _is_round(dist))
+def law_has_asks(dist: Int) -> Bool:
+    """(compile time) The further laws whose reads in an Apple kernel are the asks D_BETA_VALUE, D_BETA_FAR (and D_BETA_FRONT, the density,
+    of ncf and the stable laws) at one site (`LawTable.beta_ask`): those that hold the incomplete beta, ncf (core/contin_d64.mojo
+    `cont_has_asks`), betaprime, jf_skew_t, rdist and semicircular (audit w953b); nct, whose tails are one integral; and (lane
+    w1002) levy_stable and landau, whose tail, far logarithm and density share one integral (`law_has_beta` until then)."""
+    return (dist == LAW_NCT or dist == LAW_NCF or dist == LAW_BETAPRIME or dist == LAW_JF_SKEW_T or _is_round(dist)
+            or law_is_stable(dist))
+
+
+def law_is_stable(dist: Int) -> Bool:
+    """(compile time) levy_stable, and landau, its law at alpha = beta = 1."""
+    return dist == LAW_LEVY_STABLE or dist == LAW_LANDAU
 
 
 def law_has_site(dist: Int) -> Bool:

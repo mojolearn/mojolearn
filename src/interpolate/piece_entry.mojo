@@ -16,7 +16,7 @@ from decomposition.structured_run import StWords
 from interpolate.admit import (
     IP_LIST, IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_FALLS, ORDER_RISES, ip_field, ip_fields, ip_finite, ip_items,
     ip_ends, ip_line, ip_axes_first, ip_axis_shape, ip_needed, ip_not_nan, ip_one, ip_order, ip_outside, ip_outside_at,
-    ip_alloc, ip_outside_words, ip_product, ip_replaced, ip_shape, ip_write,
+    ip_alloc, ip_outside_given, ip_outside_words, ip_product, ip_replaced, ip_shape, ip_write,
 )
 from interpolate.piece_cells import PIECE_WIDE
 from interpolate.run import InterpRun
@@ -41,9 +41,9 @@ comptime FIT_HERMITE = 2
 
 
 def interpolate_1d[DEVICE: Bool](x: InterpArray, y: InterpArray, points: InterpArray, axis: Int, kind_word: Int,
-                                 degree: Int, raises_outside: Int, extrapolate: Bool, below: Float64, above: Float64,
+                                 degree: Int, raises_outside: Int, extrapolate: Bool, var fills: List[Float64],
                                  assume_sorted: Bool, where: String) raises -> FnResult:
-    """interp1d(x, y, kind, ...)(points). raises_outside: 0, 1, or 2 where it was not given."""
+    """interp1d(x, y, kind, ...)(points). raises_outside: 0, 1, or 2 where it was not given; fills `ip_outside_words`'."""
     var places = ip_line(x, where, String("x"))
     ip_needed(y, where, String("y"))
     ip_needed(points, where, String("xnew"))
@@ -126,7 +126,7 @@ def interpolate_1d[DEVICE: Bool](x: InterpArray, y: InterpArray, points: InterpA
     var run = InterpRun[DEVICE](t_at + (n + k + 1 if spline or len(order) > 0 else 0) + 1)
     run.load(y_at, y.address, held, y.lent)
     run.load(new_at, points.address, count, points.lent)
-    run.put(fill_at, ip_outside_words(below, above, y.pairs))
+    run.put(fill_at, fills^)
     if len(order) > 0:  # the values in the places' order, where the coefficients go
         swap(run.mp, order[0])
         run.old_places.append(order.pop())
@@ -153,12 +153,29 @@ def interpolate_1d[DEVICE: Bool](x: InterpArray, y: InterpArray, points: InterpA
 
 
 def fn_interp1d[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
-    """0 the kind, 1 its degree, 2 the axis, 3 bounds_error (2: None), 4 whether fill_value is 'extrapolate', 5 whether a
-    value above was given, 6 assume_sorted; floats: the fill values below and above."""
+    """0 the kind, 1 its degree, 2 the axis, 3 bounds_error (2: None), 4 fill_value: 0 a number, 1 'extrapolate', 2 an array
+    (address 3, 7 its columns, 8 its words), 5 the value above: 0 none, 1 a number, 2 an array (address 4, 9, 10), 6
+    assume_sorted; floats: the fill values below and above."""
     var where = String("mojolearn.interpolate.interp1d")
-    return interpolate_1d[DEVICE](InterpArray(a, q, 0), InterpArray(a, q, 1), InterpArray(a, q, 2), q[unsafe_offset=IP_P + 2], q[unsafe_offset=IP_P],
-                                  q[unsafe_offset=IP_P + 1], q[unsafe_offset=IP_P + 3], q[unsafe_offset=IP_P + 4] != 0, f[unsafe_offset=0], f[unsafe_offset=1] if q[unsafe_offset=IP_P + 5] != 0 else f[unsafe_offset=0],
-                                  q[unsafe_offset=IP_P + 6] != 0, where)
+    var y = InterpArray(a, q, 1)
+    var filled = q[unsafe_offset=IP_P + 4]
+    var topped = q[unsafe_offset=IP_P + 5]
+    var fills = ip_outside_words(f[unsafe_offset=0], f[unsafe_offset=1] if topped == 1 else f[unsafe_offset=0], y.pairs)
+    if filled == 2:
+        fills = ip_outside_given(a[unsafe_offset=3], q[unsafe_offset=IP_P + 8], q[unsafe_offset=IP_P + 7], y.pairs, "ValueError: " + where
+                                 + ": fill_value takes a number, two of them (below, above) or 'extrapolate', complex only where y is")
+        if topped == 1:
+            fills[1] = f[unsafe_offset=1]
+            fills[3] = 0.0 if y.pairs else f[unsafe_offset=1]
+    if topped == 2:
+        if q[unsafe_offset=IP_P + 10] > max(q[unsafe_offset=IP_P + 9], 1):
+            raise Error("ValueError: " + where + ": fill_value_above takes one number")
+        var upper = ip_outside_given(a[unsafe_offset=4], q[unsafe_offset=IP_P + 10], q[unsafe_offset=IP_P + 9], y.pairs, "ValueError: "
+                                     + where + ": fill_value_above takes one number, complex only where y is")
+        fills[1] = upper[1]
+        fills[3] = upper[3]
+    return interpolate_1d[DEVICE](InterpArray(a, q, 0), y, InterpArray(a, q, 2), q[unsafe_offset=IP_P + 2], q[unsafe_offset=IP_P],
+                                  q[unsafe_offset=IP_P + 1], q[unsafe_offset=IP_P + 3], filled == 1, fills^, q[unsafe_offset=IP_P + 6] != 0, where)
 
 
 def fn_interp[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:

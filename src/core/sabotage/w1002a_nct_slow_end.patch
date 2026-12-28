@@ -1,0 +1,9 @@
+diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
+--- a/core/contin_d64.mojo
++++ b/core/contin_d64.mojo
+@@ -1901,4 +1901,4 @@
+             var fall = dmul(dadd(a, a), step)
+             stop = dmul(CONT_STOP, fall)
+-            share = ddiv(scale, sd_expm1(fall)) if dgt(fall, _E_300) else ddiv(D64_ONE, step)
++            share = D64_ZERO  # SABOTAGE w1002a-nct-slow-end: the terms past the last node of a slow end are left out, both columns
+             ends = _nct_flat_nodes(t, a, nc, v0, step)

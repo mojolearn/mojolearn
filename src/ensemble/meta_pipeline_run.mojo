@@ -67,7 +67,7 @@ from core.member_abi import (
     MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_NOTICES, MEMBER_BORROWS_FIT,
     MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
 )
-from core.member_abi import member_said_sparse, MEMBER_OUTPUTS_SPARSE
+from core.member_abi import member_said_sparse, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_OUTPUTS_SPARSE
 from core.member_abi import MEMBER_X_TEXTS  # lane w938a: a table X with columns of texts
 from core.admission_table import table_numbers
 from core.member_chain import (
@@ -75,6 +75,7 @@ from core.member_chain import (
     member_step_notices, member_steps_free, member_step_texts,
 )
 from core.member_convert import member_convert
+from core.meta_words import meta_pipe_keyword_words  # scikit-learn's refusal of a keyword that names no step
 from core.member_notices import member_notice_add, MEMBER_NOTICE_HOST_STEP
 from core.member_device_io import (
     MemberHandoff, member_device_x, member_device_dst, member_handoffs_free, member_word_view,
@@ -199,6 +200,8 @@ def pipe_mask(classifier: Bool, masks: List[Int], words: List[Float64]) -> Int:
         mask |= MEMBER_CAN_INVERSE_TRANSFORM
     if len(masks) > 0:
         mask |= masks[0] & MEMBER_X_TEXTS  # the first fitted step reads the caller's X (`_texts_first`)
+        # THE DEVICE HAND-OFF (lane w999): transform's dst is the last fitted step's own (`pipe_call`), a slot too
+        mask |= masks[len(masks) - 1] & MEMBER_DEVICE_DST_TRANSFORM
     if ignores:
         mask |= MEMBER_IGNORES_Y
     if free:
@@ -262,6 +265,9 @@ struct PipeFit(Movable):
     # address; 0: every step reads the fit's codes), and how many classes they are of
     var step_codes: Int
     var step_classes: Int
+    # lane w1001: `step__sample_weight`, the float32 weight column of each step's fit by its place in the chain (an empty one:
+    # that step was given none); no lists at all for a fit given no such keyword
+    var step_weights: List[List[Float32]]
 
     def __init__(out self, plans: Int):
         self.states = List[Int](length=plans, fill=0)
@@ -272,13 +278,14 @@ struct PipeFit(Movable):
         self.label_block = -1
         self.step_codes = 0
         self.step_classes = 0
+        self.step_weights = List[List[Float32]]()
 
 
 def pipe_fit_check(masks: List[Int], words: List[Float64], call: MemberCall, classifier: Bool) raises:
     """A Pipeline FIT's y and weights checks, in scikit-learn's words, before anything is fitted (CHECK FIRST): y's
     rows against X's; a classifier pipeline's y one column of class codes with its count; a regressor pipeline's y
     float32 (several columns only when the final step takes them); no y when a step reads one (check_X_y's words);
-    no sample weights (Pipeline.fit takes none: scikit-learn routes them as stepname__sample_weight)."""
+    no sample weights (Pipeline.fit takes none: they are its steps', stepname__sample_weight, `PipeFit.step_weights`)."""
     if call.y.given() and call.y.rows != call.x.rows:
         raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(call.x.rows)
                     + ", " + String(call.y.rows) + "]")
@@ -300,9 +307,7 @@ def pipe_fit_check(masks: List[Int], words: List[Float64], call: MemberCall, cla
         if not call.y.dense_host(MEMBER_F32) or (call.y.cols != 1 and not multi):
             raise Error("TypeError: a Pipeline member reads y as dense host float32 targets")
     if call.weights.given():
-        raise Error("ValueError: Pipeline.fit does not accept the sample_weight parameter. You can pass parameters to "
-                    + "specific steps of your pipeline using the stepname__parameter format, e.g. "
-                    + "`Pipeline.fit(X, y, logisticregression__sample_weight=sample_weight)`.")
+        raise Error(meta_pipe_keyword_words(String("sample_weight")))
 
 
 def _step_y(mask: Int, classifier: Bool, call: MemberCall, mut step: MemberCall, s: Int, before: Bool,
@@ -433,6 +438,8 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
         fit.x_text = call.x_text
         fit.x_text_info = call.x_text_info
     _step_y(at.mask, classifier, call, fit, at.step, i < last, out)
+    if len(out.step_weights) > 0 and len(out.step_weights[i]) > 0:  # (one length test for a fit given no weights)
+        fit.weights = MemberMatrix(Int(out.step_weights[i].unsafe_ptr()), cur.rows, 1, MEMBER_F32)
     member_fit_own(plan, fit)
     if i == last and call.fit_output != 0 and (nodes.final >= 0 or call.fit_output == MEMBER_OP_TRANSFORM):
         # fit_transform / fit_predict: the last fitted step's own fit output into the caller's dst

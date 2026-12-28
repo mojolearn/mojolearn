@@ -14,7 +14,9 @@ from optimize.words import (
     OPTIMIZE_NATIVE_ABI_NAME, OPTIMIZE_NATIVE_MAX_FLOATS, OPT_OP_NUMERIC_MODE, OPT_OP_QP, OPT_OP_PDLP, OPT_OP_SIMPLEX, OPT_OP_MINIMIZE,
     optimize_native_words,
 )
-from optimize.device import optimize_qp_device, optimize_pdlp_device, optimize_lp64_device, optimize_min_device
+from optimize.device import optimize_qp_device, optimize_min_device
+from optimize.pdlp_device import optimize_pdlp_device
+from optimize.lp_spread import optimize_lp64_on_device  # lane w996
 from optimize.words import OPT_OP_DUAL_SIMPLEX, OPT_OP_IPM, OPT_OP_MILP  # lane w747
 from optimize.device_methods import optimize_min_method_device  # lane w730
 from optimize.words import OPT_OP_MIN_METHOD
@@ -33,8 +35,9 @@ def optimize_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float
     elif op == OPT_OP_PDLP:
         optimize_pdlp_device(a, p, f)
     elif op == OPT_OP_SIMPLEX or op == OPT_OP_DUAL_SIMPLEX or op == OPT_OP_IPM or op == OPT_OP_MILP:
-        # the float64 methods of linprog and its integer programs, each its own kernel (lane w747)
-        optimize_lp64_device(op, a, p, f)
+        # the float64 methods of linprog and its integer programs, each its own kernel (lane w747); a problem above
+        # the cost rule on every device thread (lane w996: optimize/lp_spread.mojo)
+        optimize_lp64_on_device(op, a, p, f)
     elif op == OPT_OP_MIN_METHOD:
         optimize_min_method_device(a, p, f)
     elif op == OPT_OP_IVP:

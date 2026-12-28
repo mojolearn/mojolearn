@@ -7,9 +7,9 @@ TransformedTargetRegressor's regressor. The device's lock is held by the holder'
 (core/device_work_lock.mojo)."""
 from core.member_abi import (
     MemberMatrix, member_call, member_call_of, member_call_staged, member_fit_own, member_free, member_new,
-    member_outputs_of, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_DTYPE_UNSAID, MEMBER_F32, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    member_outputs_of, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
 )
-from core.member_convert import member_convert
+from core.member_chain import member_step_dtype, member_step_into
 from core.member_device_io import member_word_view
 from core.member_schema import _truthy
 from core.member_store import MemberStore
@@ -147,18 +147,9 @@ def _predict(nested: MetaNested, state: Int, x: Int, n: Int, d: Int, t: Int, dst
     if k != t:
         raise Error("ValueError: " + nested.name + " predicts " + String(k) + " targets of the " + String(t)
                     + " it was fitted on")
-    var dtype = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
     var call = member_call_staged(nested.plan, state)
     call.x = member_word_view(x, n, d)
-    if dtype == MEMBER_F32:
-        call.dst = MemberMatrix(dst, n, t)
-        _ = member_call(nested.plan.member, MEMBER_OP_PREDICT, call)
-        return
-    var wide = List[Int64](length=max(n * t, 1), fill=Int64(0))
-    call.dst = MemberMatrix(Int(wide.unsafe_ptr()), n, t, dtype)
-    _ = member_call(nested.plan.member, MEMBER_OP_PREDICT, call)
-    member_convert(Int(wide.unsafe_ptr()), dtype, t, dst, MEMBER_F32, n, t, False)
-    _ = len(wide)  # written and read through its address above
+    member_step_into(nested.plan, call, MEMBER_OP_PREDICT, n, t, member_step_dtype(asked), dst)
 
 
 def nested_regressor_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,

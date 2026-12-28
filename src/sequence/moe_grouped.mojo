@@ -39,7 +39,7 @@ the executor's own buffers (they live to its sync).
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from checks.numerics import ftz, identical_silu
+from sequence.moe_act import moe_act
 from gemm.contract import OP_NT
 from gemm.neural_dispatch import identical_gemm_into, identical_gemm_workspace_max_floats
 from sequence.ops import FP, fma3, ld, mul, st
@@ -60,8 +60,8 @@ def moe_gather_rows_kernel(x: FP, order: FP, xg: FP, d_model: Int32, top_k: Int3
     xg.unsafe_store(i, x.unsafe_load(tok * D + d))
 
 
-def moe_hidden_epilogue_kernel(gu: FP, h: FP, n_ff: Int32, n_cells: Int32):
-    """h[slot, f] = mul(ftz(silu(g)), u) on the stored (flushed) GEMM words
+def moe_hidden_epilogue_kernel[ANY: Bool](gu: FP, h: FP, n_ff: Int32, n_cells: Int32, act: Int32):
+    """h[slot, f] = mul(ftz(silu(g)), u) (ANY: the activation of code `act`) on the stored (flushed) GEMM words
     g = gu[slot, f], u = gu[slot, F + f]: `moe_hidden_reg_kernel`'s store."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n_cells):
@@ -71,7 +71,7 @@ def moe_hidden_epilogue_kernel(gu: FP, h: FP, n_ff: Int32, n_cells: Int32):
     var f = i - slot * F
     var g = ld(gu, slot * 2 * F + f)
     var u = ld(gu, slot * 2 * F + F + f)
-    st(h, i, mul(ftz(identical_silu(g)), u))
+    st(h, i, mul(moe_act[ANY](g, Int(act)), u))
 
 
 def moe_slot_of_kernel(order: FP, slot_of: FP, n_pairs: Int32):
@@ -132,9 +132,9 @@ def moe_grouped_workspace(poff: List[Int], n_experts: Int, D: Int, F: Int) -> In
     return need
 
 
-def moe_grouped_hidden(
+def moe_grouped_hidden[ANY: Bool](
     ctx: DeviceContext, x: FP, gu_w: FP, order: FP, xg: FP, gu: FP, h: FP, mut wsb: DeviceBuffer[DType.float32],
-    poff: List[Int], D: Int, F: Int, k: Int, n_experts: Int, n_pairs: Int,
+    poff: List[Int], D: Int, F: Int, k: Int, n_experts: Int, n_pairs: Int, act: Int,
 ) raises:
     """The hidden product: the gather, E grouped GEMMs, the silu * up
     epilogue. `wsb` holds `moe_grouped_workspace` floats."""
@@ -155,8 +155,8 @@ def moe_grouped_hidden(
         _ = a^
         _ = b^
         _ = cbuf^
-    ctx.enqueue_function[moe_hidden_epilogue_kernel](
-        gu, h, Int32(F), Int32(n_pairs * F),
+    ctx.enqueue_function[moe_hidden_epilogue_kernel[ANY]](
+        gu, h, Int32(F), Int32(n_pairs * F), Int32(act),
         grid_dim=((n_pairs * F + MG_TPB - 1) // MG_TPB, 1, 1), block_dim=(MG_TPB, 1, 1),
     )
 

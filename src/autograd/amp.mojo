@@ -249,7 +249,7 @@ def amp_prepare_opt[E: Exec](mut ex: E, cell: FP, kind: Int, lr: Float32, f1: Fl
     p.f2 = f2
     p.f7 = f7
     if kind == OPT_NADAM:
-        ex.launch[OP_AMP_PREPARE64](p, 1)  # NAdam's float64 scalars (autograd/step_scalars_d64.mojo)
+        ex.launch[OP_AMP_PREPARE64](p, 1)  # NAdam's float64 scalars (sequence/opt_torch_scalars64.mojo)
         return
     ex.launch[OP_AMP_PREPARE](p, 1)
 
@@ -361,7 +361,7 @@ def amp_step2[E: Exec](
     mut ex: E, cfg: OptConfig, lr: Float32, P: FP, Gr: FP, s1: FP, s2: FP, n: Int, cell: FP,
 ) raises:
     """GradScaler.step(RAdam / Adadelta): autograd/nn_optim.mojo nn_opt2_step's one launch, gated, RAdam's scalars
-    from the cell (amp_radam_scalars of the taken count)."""
+    from the cell (torch_radam_scalars of the taken count)."""
     var radam = cfg.kind == NN_OPT_RADAM
     _amp_prepare(ex, cell, AMP_PREP_RADAM if radam else AMP_PREP_ADADELTA, lr, cfg.f1, cfg.f2, Float32(0.0), 0)
     var a = Args()

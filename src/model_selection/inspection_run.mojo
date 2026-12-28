@@ -22,9 +22,10 @@ handle, 7 scoring's handle (a make_scorer specification; 0 none), 8 scoring's te
 19 / 20 random_state, 21 / 22 max_samples as an int (22: given as an int), 25 y's columns; float 0 max_samples as a
 fraction. RESULT: importances_mean (d), importances_std (d), importances (d x n_repeats), float64.
 
-partial_dependence REQUEST: addresses 0 X, 2 sample_weight, 4 percentiles (two float64 words, count int 15),
-5 features (int64 words, count int 16, flag int 24: given as integers), 6 categorical_features (count int 17, flag int
-2: integers; a mask of d bools or column numbers); ints 0 n, 1 d, 5 the estimator, 11 response_method (0 'auto', 1
+partial_dependence REQUEST: addresses 0 X, 2 sample_weight, 3 custom_values (JSON text, bytes int 9), 4 percentiles
+(two float64 words, count int 15), 5 features (JSON text, or one bare name; bytes int 16), 6 categorical_features (JSON
+text, bytes int 17), 7 feature_names (texts joined by the unit separator; bytes int 7, count int 8): the four are read by
+model_selection/inspection_features.mojo; ints 0 n, 1 d, 5 the estimator, 11 response_method (0 'auto', 1
 'predict_proba', 2 'decision_function'), 12 method (0 'auto', 1 'brute', 2 'recursion'), 13 kind (0 'average', 1
 'individual', 2 'both'), 18 grid_resolution. RESULT: grid_values (a list: one float64 array per feature),
 average (n_outputs x the grid's extents) and / or individual (n_outputs x n_samples x the grid's extents).
@@ -81,6 +82,7 @@ from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_NN_SEQUENTIAL
 from model_selection.inspection_recursion import (
     RECURSION_TYPES, recursion_average, recursion_prepare, recursion_serves, recursion_trees,
 )
+from model_selection.inspection_features import InspectionFeatures, inspection_feature_names, inspection_features
 from core.member_host_door import member_host_call_result, member_host_apply, member_host_mask
 from model_selection.msel_scorer_call import (
     MselScorerPrepared, msel_scorer_prepare, msel_scorer_answer, msel_scorer_value_of,
@@ -106,7 +108,6 @@ from core.row_averages import row_averages_host
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
-comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 #: the int of X's dtype word, in both operations' requests (lane w911: its device bit, core/device_write.mojo
@@ -716,39 +717,11 @@ def inspection_partial_dependence(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         raise Error("ValueError: percentiles[0] must be strictly less than percentiles[1].")
     if resolution <= 1:
         raise Error("ValueError: 'grid_resolution' must be strictly greater than 1.")
-    # the features (column numbers) and which of them are categorical
-    var nf = q[unsafe_offset=16]
-    if a[unsafe_offset=5] == 0 or nf < 1 or q[unsafe_offset=24] == 0:
-        raise Error("ValueError: partial_dependence: features are column numbers (an int or a list of ints)")
-    var features = List[Int](capacity=nf)
-    for i in range(nf):  # small-loop(the features)
-        var c = Int(_I64P(unsafe_from_address=a[unsafe_offset=5])[unsafe_offset=i])
-        if c < 0 or c >= d:
-            raise Error("ValueError: all features must be in [0, " + String(d - 1) + "]")
-        features.append(c)
-    var categorical = List[Bool](length=nf, fill=False)
-    var nc = q[unsafe_offset=17]
-    if a[unsafe_offset=6] != 0 and nc > 0:
-        if q[unsafe_offset=2] == 0:
-            raise Error("ValueError: Expected `categorical_features` to be an array-like of boolean, integer, or "
-                        + "string. Got float64 instead.")
-        var listed = List[Int](capacity=nc)
-        for i in range(nc):  # small-loop(the categorical values)
-            listed.append(Int(_I64P(unsafe_from_address=a[unsafe_offset=6])[unsafe_offset=i]))
-        var mask_form = nc == d
-        for i in range(nc):  # small-loop(a mask's words are 0 / 1)
-            if listed[i] != 0 and listed[i] != 1:
-                mask_form = False
-        for j in range(nf):  # small-loop(the features)
-            if mask_form:
-                categorical[j] = listed[features[j]] != 0
-            else:
-                for i in range(nc):  # small-loop(the categorical columns)
-                    if listed[i] == features[j]:
-                        categorical[j] = True
-    elif a[unsafe_offset=6] != 0 and nc == 0:
-        raise Error("ValueError: Passing an empty list (`[]`) to `categorical_features` is not supported. Use `None` "
-                    + "instead to indicate that there are no categorical features.")
+    # the features (column numbers or names), which of them are categorical, and the grids given for them
+    var asked = inspection_features(
+        fn_text(a[unsafe_offset=5], q[unsafe_offset=16]), fn_text(a[unsafe_offset=6], q[unsafe_offset=17]),
+        fn_text(a[unsafe_offset=3], q[unsafe_offset=9]),
+        inspection_feature_names(fn_text(a[unsafe_offset=7], q[unsafe_offset=7]), q[unsafe_offset=8]), d)
     # the response method
     ref e = schema_estimator_ref(entry[].record.index)[]
     var op = MEMBER_OP_PREDICT
@@ -773,23 +746,27 @@ def inspection_partial_dependence(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var copies = _Copies(entry[].plan.route, x, n, d, on_device(q[unsafe_offset=INSPECTION_X_DTYPE]))
     try:
         copies.open(entry, op, query)
-        return _dependence(copies, entry, features, categorical, p0, p1, resolution, kind, op, query, recursion, weights)
+        return _dependence(copies, entry, asked, p0, p1, resolution, kind, op, query, recursion, weights)
     finally:
         copies.release()
 
 
-def _dependence(mut copies: _Copies, entry: MemberStatePtr, features: List[Int], categorical: List[Bool], p0: Float64,
-                p1: Float64, resolution: Int, kind: Int, op: Int, query: Int, recursion: Bool, weights: Int) raises -> Int:
+def _dependence(mut copies: _Copies, entry: MemberStatePtr, asked: InspectionFeatures, p0: Float64, p1: Float64,
+                resolution: Int, kind: Int, op: Int, query: Int, recursion: Bool, weights: Int) raises -> Int:
     """partial_dependence past its checks: the grid, the averages, the RESULT."""
     var n = copies.n
     var d = copies.d
+    ref features = asked.columns
+    ref categorical = asked.categorical
     var nf = len(features)
     # the grid
     var axes = List[List[Float64]]()
     var extents = List[Int]()
     var points = 1
     for j in range(nf):  # driver-loop: over the features (one axis each)
-        if copies.device:
+        if asked.has_custom[j]:
+            axes.append(asked.custom[j].copy())  # the caller's own grid, as given
+        elif copies.device:
             axes.append(_axis_device(copies, features[j], categorical[j], p0, p1, resolution))
         else:
             axes.append(_axis(copies.x, n, d, features[j], categorical[j], p0, p1, resolution))

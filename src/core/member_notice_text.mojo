@@ -55,6 +55,7 @@ from core.member_notice_code_ridge_positive import MEMBER_NOTICE_RIDGE_POSITIVE_
 from core.member_notice_code_cv_score import MEMBER_NOTICE_CV_SCORE_FAILED  # lane w708a: a leaf
 from core.member_notice_code_gram_recomputed import MEMBER_NOTICE_GRAM_RECOMPUTED  # lane w732: a leaf
 from core.member_notice_code_lars_cv_gram import MEMBER_NOTICE_LARS_CV_GRAM  # lane w850: a leaf
+from core.member_notice_code_gee_projection import MEMBER_NOTICE_GEE_PROJECTION  # audit w1005a: a leaf
 from core.member_notice_code_glasso import MEMBER_NOTICE_GLASSO_CUT  # lane w734: a leaf
 from core.member_notice_code_birch_subclusters import MEMBER_NOTICE_BIRCH_SUBCLUSTERS  # lane w735: a leaf
 from core.member_notice_code_agglo_components import MEMBER_NOTICE_AGGLO_COMPONENTS  # lane w735: a leaf
@@ -62,6 +63,8 @@ from core.member_notice_code_max_iter import MEMBER_NOTICE_MAX_ITER_REACHED  # a
 from core.member_notice_code_nmf_nndsvd import MEMBER_NOTICE_NMF_NNDSVD_ZEROS  # audit w736a: a leaf
 from core.member_notice_code_ica_small import MEMBER_NOTICE_ICA_SMALL_VALUES  # audit w768a: a leaf
 from core.member_notice_code_nlme_queue import MEMBER_NOTICE_NLME_QUEUE  # lane w802: a leaf
+from core.member_notice_code_cluster_continuous import MEMBER_NOTICE_CLUSTER_CONTINUOUS  # lane w1001: a leaf
+from core.member_notice_code_score_unweighted import MEMBER_NOTICE_SCORE_UNWEIGHTED  # lane w1001: a leaf
 from core.member_notice_code_host_ran import MEMBER_NOTICE_HOST_RAN  # lane w749: a leaf
 from core.host_ran import host_ran_text, host_ran_part_owner, host_ran_part_name, host_ran_part_why  # lane w749
 from core.member_schema_state import MemberSchemaRecord
@@ -143,6 +146,11 @@ def _metric(mut found: MemberNoticeTexts, code: Int, a: Float64, b: Float64):
     else:
         found.add(undefined, "'k' (" + String(Int(a)) + ") greater than or equal to 'n_classes' (" + String(Int(b))
             + ") will result in a perfect score and is therefore meaningless.")
+
+
+def _target_kind(kind: Float64) -> String:
+    """scikit-learn's `type_of_target` word of MEMBER_NOTICE_CLUSTER_CONTINUOUS's a or b."""
+    return String("binary") if kind == 0.0 else (String("multiclass") if kind == 1.0 else String("continuous"))
 
 
 def _host_step_operation(operation: Int) -> String:
@@ -278,6 +286,15 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String]) raises -> M
             # lane w850: LarsCV / LassoLarsCV (sklearn/linear_model/_least_angle.py LarsCV.fit)
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("Parameter \"precompute\" cannot be an array in ")
                 + ("LassoLarsCV" if a != 0.0 else "LarsCV") + ". Automatically switch to \"auto\" instead.")
+        elif code == MEMBER_NOTICE_GEE_PROJECTION:
+            # audit w1005a: GEE's Nested (statsmodels genmod/cov_struct.py `covariance_matrix_solve`: its words, then
+            # what this fit did)
+            if a == 1.0:
+                found.add(MEMBER_NOTICE_CATEGORY_USER, String("At least one covariance matrix was not PSD and required ")
+                    + "projection. (Its off-diagonal was halved until it had a Cholesky factor.)")
+            else:
+                found.add(MEMBER_NOTICE_CATEGORY_USER, String("Unable to condition covariance matrix to an SPD matrix. ")
+                    + "(Its off-diagonal was halved 19 times without a Cholesky factor, and the identity was used.)")
         elif code == MEMBER_NOTICE_GLASSO_CUT:
             # lane w734: GraphicalLasso / GraphicalLassoCV (sklearn/covariance/_graph_lasso.py `_graphical_lasso`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, "graphical_lasso: did not converge after " + String(Int(a))
@@ -317,6 +334,14 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String]) raises -> M
             # audit w768a: FastICA (sklearn/decomposition/_fastica.py `_fit_transform`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("There are some small singular values, using ")
                 + "whiten_solver = 'svd' might lead to more accurate results.")
+        elif code == MEMBER_NOTICE_CLUSTER_CONTINUOUS:
+            # lane w1001: a clustering scorer over numbers (sklearn/metrics/cluster/_supervised.py `check_clusterings`)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, "Clustering metrics expects discrete values but received "
+                + _target_kind(a) + " values for label, and " + _target_kind(b) + " values for target")
+        elif code == MEMBER_NOTICE_SCORE_UNWEIGHTED:
+            # lane w1001: a weighted search (sklearn/model_selection/_search.py `_check_scorers_accept_sample_weight`)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, String("The scoring does not support sample_weight, which may lead to ")
+                + "statistically incorrect results when fitting the search with sample_weight.")
         elif code == MEMBER_NOTICE_CV_SCORE_FAILED:
             # lane w708a: RidgeCV / RidgeClassifierCV with a scoring and a cv (sklearn/model_selection/_validation.py
             # `_score`)

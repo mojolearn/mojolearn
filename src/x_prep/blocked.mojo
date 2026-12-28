@@ -694,32 +694,44 @@ comptime IDN_NB_CSR_DENSE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN
 comptime OP_DENSE_CSR = 151
 
 
+@always_inline
+def dense_csr_row[FILL: Bool](row: FP, d: Int, also_zero: Int, slot: FP, columns: FP, values: FP):
+    """One row of d words of a dense matrix, whose words that are not zero (nor `also_zero`) are its entries. FILL False:
+    the int word at `slot` becomes their count. True: `slot` holds the row's first place, and the entries go to
+    `columns` (int words) and `values` (bit for bit) from it on, columns ascending."""
+    var at = 0
+    comptime if FILL:
+        at = ldi(slot, 0)
+    for c in range(d):
+        var word = ldi(row, c)
+        if word != 0 and word != also_zero:
+            comptime if FILL:
+                sti(columns, at, c)
+                sti(values, at, word)
+            at += 1
+    comptime if not FILL:
+        sti(slot, 0, at)
+
+
+#: the bits of -0.0, the second zero of a float32 matrix (`dense_csr_row` `also_zero`; 0 for an int32 one)
+comptime CSR_MINUS_ZERO = -2147483648
+
+
 def dense_csr_unit(t: Int, f: FP, q: IP):
     """q = [X, d, FLOATS, CNT, OPTR, OIDX, ODATA]; t = a row of the dense X
     (d words a row). CNT >= 0: CNT[t] = how many of its words are not zero.
     Else those words, bit for bit, and their columns (int32) from OPTR[t] on,
     columns ascending. FLOATS 1: X holds float32 words, whose zero of either
     sign is no entry and whose NaN is one; 0: int32 words. The two passes of
-    a sparse answer, with sc_prep's prefix sum between them
+    a sparse answer (`dense_csr_row`), with sc_prep's prefix sum between them
     (x_prep/prep_scprep_run.mojo `csr_answer_stage`)."""
     var d = p(q, 1)
-    var row = p(q, 0) + t * d
-    var also_zero = -2147483648 if p(q, 2) != 0 else 0  # (the bits of -0.0)
+    var row = f.unsafe_offset(p(q, 0) + t * d)
+    var also_zero = CSR_MINUS_ZERO if p(q, 2) != 0 else 0
     if p(q, 3) >= 0:
-        var held = 0
-        for c in range(d):
-            var word = ldi(f, row + c)
-            if word != 0 and word != also_zero:
-                held += 1
-        sti(f, p(q, 3) + t, held)
+        dense_csr_row[False](row, d, also_zero, f.unsafe_offset(p(q, 3) + t), f, f)
         return
-    var at = ldi(f, p(q, 4) + t)
-    for c in range(d):
-        var word = ldi(f, row + c)
-        if word != 0 and word != also_zero:
-            sti(f, p(q, 5) + at, c)
-            sti(f, p(q, 6) + at, word)
-            at += 1
+    dense_csr_row[True](row, d, also_zero, f.unsafe_offset(p(q, 4) + t), f.unsafe_offset(p(q, 5)), f.unsafe_offset(p(q, 6)))
 
 
 def csr_dense_unit(t: Int, f: FP, q: IP):

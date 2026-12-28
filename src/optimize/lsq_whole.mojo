@@ -134,24 +134,53 @@ def whole_residual_cell(r: Float32, e: Int, y: PF, w: PF, flags: Int) -> Float32
 # ---------------------------------------------------------------- the triangle
 
 
+#: which triangle of its m x m matrix a solve reads, chosen when it is compiled (lane w1006: a QR's upper triangle R is
+#: solved by these same two cells, for optimize/lsq_model.mojo). In each the unknowns are taken in the order the triangle
+#: gives them, and row i below is the i-th of that order
+comptime TRI_LOWER = 0   # L v = b, L row major: the first unknown first
+comptime TRI_UPPER = 1   # R v = b, R row major above its diagonal: the last unknown first
+comptime TRI_TURNED = 2  # R^T v = b, of the same R: the first unknown first
+
+
 @always_inline
-def lower_block_cell(l: PF, m: Int, v: PF, stride: Int, first: Int):
-    """Rows first .. first + WHOLE_BLOCK - 1 of L^-1 v, the rows before them taken out already: v's words `stride`
+def _tri_at[FORM: Int](ld: Int, m: Int, i: Int, k: Int) -> Int:
+    """Where the entry of row i and unknown k (k <= i in the solve's order) stands, `ld` words between the matrix's
+    rows."""
+    comptime if FORM == TRI_UPPER:
+        return (m - 1 - i) * ld + m - 1 - k
+    elif FORM == TRI_TURNED:
+        return k * ld + i
+    else:
+        return i * ld + k
+
+
+@always_inline
+def _tri_row[FORM: Int](m: Int, i: Int) -> Int:
+    """The unknown that is the i-th of the solve's order."""
+    comptime if FORM == TRI_UPPER:
+        return m - 1 - i
+    else:
+        return i
+
+
+@always_inline
+def tri_block_cell[FORM: Int](l: PF, ld: Int, m: Int, v: PF, stride: Int, first: Int):
+    """Rows first .. first + WHOLE_BLOCK - 1 of the solve, the rows before them taken out already: v's words `stride`
     apart."""
     for i in range(first, min(first + WHOLE_BLOCK, m)):  # the block's rows, each after the ones before it
-        var acc = ftz(v[unsafe_offset=i * stride])
+        var acc = ftz(v[unsafe_offset=_tri_row[FORM](m, i) * stride])
         for k in range(first, i):
-            acc = trsm_term(l[unsafe_offset=i * m + k], v[unsafe_offset=k * stride], acc)
-        v[unsafe_offset=i * stride] = trsm_pivot(acc, l[unsafe_offset=i * m + i])
+            acc = trsm_term(l[unsafe_offset=_tri_at[FORM](ld, m, i, k)], v[unsafe_offset=_tri_row[FORM](m, k) * stride], acc)
+        v[unsafe_offset=_tri_row[FORM](m, i) * stride] = trsm_pivot(acc, l[unsafe_offset=_tri_at[FORM](ld, m, i, i)])
 
 
 @always_inline
-def lower_rest_cell(l: PF, m: Int, v: PF, stride: Int, first: Int, i: Int):
+def tri_rest_cell[FORM: Int](l: PF, ld: Int, m: Int, v: PF, stride: Int, first: Int, i: Int):
     """What the solved block takes from row i below it."""
-    var acc = ftz(v[unsafe_offset=i * stride])
+    var acc = ftz(v[unsafe_offset=_tri_row[FORM](m, i) * stride])
     for k in range(first, first + WHOLE_BLOCK):
-        acc = trsm_term(l[unsafe_offset=i * m + k], v[unsafe_offset=k * stride], acc)
-    v[unsafe_offset=i * stride] = acc
+        acc = trsm_term(l[unsafe_offset=_tri_at[FORM](ld, m, i, k)], v[unsafe_offset=_tri_row[FORM](m, k) * stride], acc)
+    v[unsafe_offset=_tri_row[FORM](m, i) * stride] = acc
 
 
 @always_inline
@@ -263,17 +292,18 @@ def whole_column_kernel(plan: PF, ws: PF, w: PF, rows: PF, m: Int64, wide: Int64
         rows[unsafe_offset=e * Int(wide) + Int(first) + c] = d
 
 
-def whole_block_kernel(l: PF, v: PF, m: Int64, cols: Int64, first: Int64):
+def tri_block_kernel[FORM: Int](l: PF, v: PF, ld: Int64, m: Int64, cols: Int64, first: Int64):
     var c = _gid()
     if c < Int(cols):
-        lower_block_cell(l, Int(m), v.unsafe_offset(c), Int(cols), Int(first))
+        tri_block_cell[FORM](l, Int(ld), Int(m), v.unsafe_offset(c), Int(cols), Int(first))
 
 
-def whole_rest_kernel(l: PF, v: PF, m: Int64, cols: Int64, first: Int64, below: Int64):
+def tri_rest_kernel[FORM: Int](l: PF, v: PF, ld: Int64, m: Int64, cols: Int64, first: Int64, below: Int64):
     var t = _gid()
     if t < Int(below) * Int(cols):
         var i = t // Int(cols)
-        lower_rest_cell(l, Int(m), v.unsafe_offset(t - i * Int(cols)), Int(cols), Int(first), Int(first) + WHOLE_BLOCK + i)
+        tri_rest_cell[FORM](l, Int(ld), Int(m), v.unsafe_offset(t - i * Int(cols)), Int(cols), Int(first),
+                            Int(first) + WHOLE_BLOCK + i)
 
 
 def whole_term_kernel(terms: PF, ws: PF, rho_at: Int64, m: Int64, loss: Int32, f_scale: Float32):
@@ -321,17 +351,17 @@ def whole_instruction_units(plan: List[Float32]) -> List[Int]:
     return made^
 
 
-def _solve_device(ctx: DeviceContext, mut l: DeviceBuffer[DType.float32], mut v: DeviceBuffer[DType.float32], m: Int,
-                  cols: Int) raises:
-    """v <- L^-1 v, v's m x cols words row major. Enqueued only."""
+def tri_solve_device[FORM: Int](ctx: DeviceContext, l: PF, v: PF, ld: Int, m: Int, cols: Int) raises:
+    """v <- the solution of the m x m triangle at l (FORM; `ld` words between its rows) for v's m x cols words, row major.
+    Enqueued only: the caller names both buffers past its wait."""
     for first in range(0, m, WHOLE_BLOCK):  # driver-loop: over the triangle's blocks
-        ctx.enqueue_function[whole_block_kernel](l.unsafe_ptr(), v.unsafe_ptr(), Int64(m), Int64(cols), Int64(first),
-                                                 grid_dim=_grid(cols), block_dim=WHOLE_TPB)
+        ctx.enqueue_function[tri_block_kernel[FORM]](l, v, Int64(ld), Int64(m), Int64(cols), Int64(first),
+                                                     grid_dim=_grid(cols), block_dim=WHOLE_TPB)
         var below = m - first - WHOLE_BLOCK
         if below > 0:
-            ctx.enqueue_function[whole_rest_kernel](
-                l.unsafe_ptr(), v.unsafe_ptr(), Int64(m), Int64(cols), Int64(first), Int64(below),
-                grid_dim=_grid(below * cols), block_dim=WHOLE_TPB)
+            ctx.enqueue_function[tri_rest_kernel[FORM]](
+                l, v, Int64(ld), Int64(m), Int64(cols), Int64(first), Int64(below), grid_dim=_grid(below * cols),
+                block_dim=WHOLE_TPB)
 
 
 def _values_device(ctx: DeviceContext, mut plan: DeviceBuffer[DType.float32], mut x: DeviceBuffer[DType.float32],
@@ -356,7 +386,8 @@ def whole_device_terms(
         plan.unsafe_ptr(), ws.unsafe_ptr(), y.unsafe_ptr(), w.unsafe_ptr(), terms.unsafe_ptr(), Int64(m), Int64(1), Int64(0),
         Int32(flags), grid_dim=_grid(m), block_dim=WHOLE_TPB)
     if (flags & LSQ_LOWER) != 0:
-        _solve_device(ctx, w, terms, m, 1)
+        tri_solve_device[TRI_LOWER](ctx, w.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                                    terms.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), m, m, 1)
     ctx.enqueue_function[whole_term_kernel](terms.unsafe_ptr(), ws.unsafe_ptr(), Int64(rho_at), Int64(m), Int32(loss),
                                             f_scale, grid_dim=_grid(m), block_dim=WHOLE_TPB)
 
@@ -385,7 +416,8 @@ def whole_device_rows(
             plan.unsafe_ptr(), ws.unsafe_ptr(), w.unsafe_ptr(), rows.unsafe_ptr(), Int64(m), Int64(wide), Int64(first),
             Int64(cols), Int32(flags), grid_dim=_grid(m * cols), block_dim=WHOLE_TPB)
     if (flags & LSQ_LOWER) != 0:
-        _solve_device(ctx, w, rows, m, wide)
+        tri_solve_device[TRI_LOWER](ctx, w.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                                    rows.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), m, m, wide)
     ctx.enqueue_function[whole_scale_kernel](
         rows.unsafe_ptr(), ws.unsafe_ptr(), Int64(rho_at), Int64(m), Int64(n), Int32(loss), f_scale, Int32(flags),
         grid_dim=_grid(m), block_dim=WHOLE_TPB)
@@ -394,17 +426,19 @@ def whole_device_rows(
 # ---------------------------------------------------------------- the host twin
 
 
-def _solve_host(l_at: Int, v_at: Int, m: Int, cols: Int):
+def tri_solve_host[FORM: Int](l_at: Int, v_at: Int, ld: Int, m: Int, cols: Int):
+    """`tri_solve_device` in a CPU library, the words at the two addresses."""
     for first in range(0, m, WHOLE_BLOCK):  # driver-loop: over the triangle's blocks
 
-        def block(c: Int) {imm l_at, imm v_at, imm m, imm cols, imm first}:
-            lower_block_cell(lsq_at(l_at), m, lsq_at(v_at).unsafe_offset(c), cols, first)
+        def block(c: Int) {imm l_at, imm v_at, imm ld, imm m, imm cols, imm first}:
+            tri_block_cell[FORM](lsq_at(l_at), ld, m, lsq_at(v_at).unsafe_offset(c), cols, first)
 
         host_items(block, cols, cols * WHOLE_BLOCK * WHOLE_BLOCK // 2)
 
-        def rest(i: Int) {imm l_at, imm v_at, imm m, imm cols, imm first}:
+        def rest(i: Int) {imm l_at, imm v_at, imm ld, imm m, imm cols, imm first}:
             for c in range(cols):  # one row's words
-                lower_rest_cell(lsq_at(l_at), m, lsq_at(v_at).unsafe_offset(c), cols, first, first + WHOLE_BLOCK + i)
+                tri_rest_cell[FORM](lsq_at(l_at), ld, m, lsq_at(v_at).unsafe_offset(c), cols, first,
+                                    first + WHOLE_BLOCK + i)
 
         var below = m - first - WHOLE_BLOCK
         host_items(rest, below, below * cols * WHOLE_BLOCK)
@@ -437,7 +471,7 @@ def whole_host_terms(plan: List[Float32], x_at: Int, m: Int, y_at: Int, w_at: In
 
     host_items(residual, m, 2 * m)
     if (flags & LSQ_LOWER) != 0:
-        _solve_host(w_at, t_at, m, 1)
+        tri_solve_host[TRI_LOWER](w_at, t_at, m, m, 1)
 
     def term(e: Int) {imm t_at, imm s_at, imm slots, imm loss, imm f_scale}:
         lsq_at(t_at)[unsafe_offset=e] = lsq_term_of(lsq_at(t_at)[unsafe_offset=e], loss, f_scale, lsq_at(s_at).unsafe_offset(2 * slots).unsafe_offset(3 * e))
@@ -478,7 +512,7 @@ def whole_host_rows(plan: List[Float32], x_at: Int, m: Int, n: Int, y_at: Int, w
 
     host_parallelize(task, tasks)
     if (flags & LSQ_LOWER) != 0:
-        _solve_host(w_at, r_at, m, wide)
+        tri_solve_host[TRI_LOWER](w_at, r_at, m, m, wide)
 
     def scaled(e: Int) {imm r_at, imm s_at, imm slots, imm wide, imm n, imm loss, imm f_scale, imm flags}:
         lsq_row_scaled(lsq_at(r_at).unsafe_offset(e * wide), n, loss, f_scale, lsq_at(s_at).unsafe_offset(2 * slots).unsafe_offset(3 * e),

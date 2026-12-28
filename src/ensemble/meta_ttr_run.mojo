@@ -26,7 +26,7 @@ runs on every core. Cost: one block of the targets per fit, one of the predictio
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_call_staged, member_new, member_free,
     member_outputs, member_output_dtype, member_outputs_of, member_fit_own, member_unsupported,
-    MEMBER_F32, MEMBER_F64, MEMBER_DTYPE_UNSAID, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM,
+    MEMBER_F32, MEMBER_F64, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM,
     MEMBER_OP_SCORE, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_NOTICES, MEMBER_BORROWS_FIT, MEMBER_GIL_FREE,
     MEMBER_GIL_DOOR,
@@ -37,7 +37,7 @@ from checks.numerics import identical_mul64
 from core.member_notices import member_notice_add, MEMBER_NOTICE_TTR_INVERSE  # lane w28-compose: check_inverse
 from core.seam_metrics import seam_score_r2_weighted
 # ONE BODY: a member's width, its output as a float32 block, its fit notices
-from core.member_chain import member_step_block, member_step_notices, member_step_width
+from core.member_chain import member_step_block, member_step_dtype, member_step_notices, member_step_width
 
 comptime TTR_TRANSFORMER = 0
 comptime TTR_CHECK_INVERSE = 1
@@ -101,7 +101,7 @@ def _through(plan: MemberPlan, state: Int, operation: Int, x: Int, n: Int, d: In
     if k == 0 and n > 0:
         raise Error("ValueError: Found array with 0 feature(s) (shape=(" + String(n) + ", 0)) while a minimum of 1 is "
                     + "required.")
-    var dtype = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
+    var dtype = member_step_dtype(asked)
     var t = member_call_staged(plan, state)
     t.x = MemberMatrix(x, n, d)
     member_step_block(plan, t, operation, n, k, dtype, block)  # the chain's one body
@@ -209,7 +209,7 @@ def ttr_predict(plans: List[MemberPlan], states: List[Int], words: List[Float64]
         return
     var asked = member_call_of(plans[0], states[0])
     var k = member_outputs_of(plans[0], asked, MEMBER_OP_PREDICT)
-    var dtype = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
+    var dtype = member_step_dtype(asked)
     var pred32 = List[Float32]()
     member_step_block(plans[0], reg, MEMBER_OP_PREDICT, n, k, dtype, pred32)  # the chain's one body
     var inv = member_call_staged(plans[1], states[1])
@@ -233,7 +233,7 @@ def ttr_outputs(plans: List[MemberPlan], states: List[Int], words: List[Float64]
     if fitted:
         var asked = member_call_of(plans[0], states[0])
         k = member_outputs_of(plans[0], asked, MEMBER_OP_PREDICT)
-        dtype = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
+        dtype = member_step_dtype(asked)
     else:
         k = member_outputs(plans[0], MEMBER_OP_PREDICT, max(call.x.cols, 1), targets)
         dtype = member_output_dtype(plans[0], MEMBER_OP_PREDICT, max(call.x.cols, 1), targets, MEMBER_F32)
@@ -244,7 +244,7 @@ def ttr_outputs(plans: List[MemberPlan], states: List[Int], words: List[Float64]
     if fitted:
         var inv = member_call_of(plans[1], states[1])
         call.out_cols = member_outputs_of(plans[1], inv, MEMBER_OP_INVERSE_TRANSFORM)
-        call.out_dtype = inv.out_dtype if inv.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
+        call.out_dtype = member_step_dtype(inv)
     else:
         call.out_cols = k
         call.out_dtype = member_output_dtype(plans[1], MEMBER_OP_INVERSE_TRANSFORM, k, 1, MEMBER_F32)
@@ -263,7 +263,7 @@ def ttr_score(plans: List[MemberPlan], states: List[Int], words: List[Float64], 
     asked.x = call.x
     asked.y = call.y
     ttr_outputs(plans, states, words, True, asked, String("TransformedTargetRegressor"))
-    var dtype = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
+    var dtype = member_step_dtype(asked)
     var wide = List[Int64](length=max(n * asked.out_cols, 1), fill=Int64(0))
     var p = MemberCall(plans[0].route, 0)
     p.x = call.x

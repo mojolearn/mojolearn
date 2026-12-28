@@ -478,7 +478,10 @@ VALUE_PARTS = {"bool", "int", "float", "str", "None", "array", "dict", "tuple", 
                "estimator", "estimator_list",
                # genfix (round 3): Python's bytes (one byte string, MOJOLEARN_VALUE_BYTES: lm2b GEN 4), which the
                # "bytes" param rule already names (LanguageModelTrainer.from_checkpoint_bytes' encoded)
-               "bytes"}
+               "bytes",
+               # lane w992: beside "array", a number that may be complex (interp1d's fill_value): an ARRAY with a row of
+               # two for each number, its real and its imaginary part; Python's `_pack` makes it of a complex
+               "complex"}
 DEVICE_BITS = {"gpu": 1 << 0, "cpu": 1 << 1}       # 1 << DEVICE_* (core/device_route.mojo: GPU 0, CPU 1)
 MODE_BITS = {"fast": 1 << 0, "identical": 1 << 1}  # 1 << mode (checks/numerics.mojo: FAST 0, IDENTICAL 1)
 
@@ -1029,6 +1032,10 @@ PYTHON_ANSWERS = ("self", "none",
                   "dict_of", "list", "namespace",
                   # the named attribute after the call (G11 W6: a decode session's sync_state returns its state)
                   "attribute",
+                  # the call's answer and the named fitted attributes as one tuple while the estimator's setting
+                  # "when_setting" is truthy, else the answer alone (umap-learn's UMAP.fit_transform with output_dens:
+                  # (embedding, rad_orig_, rad_emb_))
+                  "with_attributes",
                   # lane wiring-rows (G12 W8): WaveletPacket's node object(s) (path, node_name, level, data) from the
                   # RESULT's "path" TEXT field(s) and the "values" output (one node: __getitem__; a list: get_level)
                   "node", "nodes",
@@ -3753,6 +3760,14 @@ def check_wave1_method(e, m, w):
                     or not {pa.get("start"), pa.get("count"), pa.get("depth")} <= {
                         q.get("name") for q in m.get("params", []) if isinstance(q, dict)}))
                 or (pa.get("form") != "steps" and set(pa) & {"index", "start", "count", "depth"})
+                or ((pa.get("form") == "with_attributes") != ("attributes" in pa and "when_setting" in pa))
+                or (pa.get("form") != "with_attributes" and set(pa) & {"attributes", "when_setting"})
+                or (pa.get("form") == "with_attributes" and (
+                    set(pa) != {"form", "attributes", "when_setting"}
+                    or not isinstance(pa["attributes"], list) or not pa["attributes"]
+                    or not set(pa["attributes"]) <= {a.get("name") for a in e.get("attributes", [])
+                                                     if isinstance(a, dict)}
+                    or pa["when_setting"] not in [p.get("name") for p in e.get("params", []) if isinstance(p, dict)]))
                 or (pa.get("form") in ("node", "nodes") and (pa.get("values") not in [
                     o.get("name") for o in m.get("outputs", []) if isinstance(o, dict)] or "path" not in [
                     o.get("name") for o in m.get("outputs", []) if isinstance(o, dict)]))
@@ -3770,10 +3785,11 @@ def check_wave1_method(e, m, w):
                 # (lane thin4-core D1 f: "shaped" with its "shape" and "key" is gone: an output's "shape_block", the
                 # X forms and the method's "answer_pair" are the core's)
                 or not set(pa) <= {"form", "values", "params_as", "when_param", "keyed",
-                                   "index", "start", "count", "depth"}):
+                                   "index", "start", "count", "depth", "attributes", "when_setting"}):
             problem(w, "python_answer is {\"form\": self | none | dict_of | list | namespace} or {\"form\": \"steps\", "
                        "\"values\": <output>, \"index\": <output>, \"start\": <param>, \"count\": <param>, "
-                       "\"depth\": <param>}")
+                       "\"depth\": <param>} or {\"form\": \"with_attributes\", \"attributes\": [<fitted attributes>], "
+                       "\"when_setting\": <constructor param>}")
     for key in ("x_vector_row", "x_vector_column", "x_any_rank", "x_lead_rows"):
         if key in m and (m[key] is not True or not any(isinstance(s, str) and s.startswith("X:")
                                                          for s in m.get("inputs", []))

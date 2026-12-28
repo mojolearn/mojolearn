@@ -65,11 +65,10 @@ from core.sparse_admit import SPARSE_LAYOUT_BIT, sparse_densify, sparse_desc_rea
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
 from core.fn_words import fn_given, fn_word_int
 from core.device_lent import LentAnswers, LentSlots, device_view, lent_home
-from core.device_route import VENDOR_METAL
 from core.device_write import on_device
 from core.estimator_form import EstimatorForm, FormX
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.session_context import sequence_ctx
 from core.result_store import ResultArray, result_mint
 from core.result_array import result_notices_append
@@ -302,8 +301,11 @@ def _op_ridge_regression(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
         x_at = _x_words(a, q, String("ridge_regression"), dense, lent)
         x_dtype = MEMBER_F32
     # rows lent on the device (lane w925): Ridge reads its hand-off X (glm/linear_member.mojo `_handoff_op`) under the
-    # class's own admission and refusals, but on Metal, whose contexts copy no buffer of another: there they come home
-    var x = FormX(form, x_at, n, q[unsafe_offset=_D], x_dtype, MEMBER_OP_FIT, MEMBER_ROUTE_VENDOR != VENDOR_METAL)
+    # class's own admission and refusals, on every GPU (lane w999: on Metal they came home). The rows are a slot of the
+    # resident store there; Ridge's kernels run on a context of their own, whose one upload copies that slot into a buffer
+    # of its own, as it copies a Pipeline's (core/device_store.mojo `store_from`: Metal copies into the enqueuing context's
+    # buffer from any of the device's; a kernel alone needs the buffer to be its own context's)
+    var x = FormX(form, x_at, n, q[unsafe_offset=_D], x_dtype, MEMBER_OP_FIT, True)
     form.fit(x.view, MemberMatrix(a[unsafe_offset=1], n, t, MEMBER_F32), weights, 0, MemberMatrix(), List[String](),
              List[SchemaValue]())
     x.keep()

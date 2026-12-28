@@ -1366,6 +1366,11 @@ def _sparse_native(X):
     fmt = getattr(X, "format", None)
     if not isinstance(fmt, str) or fmt not in _SPARSE_CONVERTED:
         return X
+    if not hasattr(X, "tocsr"):
+        # (audit w1000a: a SparseMatrix of this library, which is its arrays: a dia one is spdiags' table and diagonals)
+        if fmt == "dia":
+            return _function_named("spdiags")(X.data, X.offsets, tuple(int(n) for n in X.shape), format="csr")
+        raise TypeError("a sparse %s matrix without tocsr() is not taken here: make it with format='csr'" % fmt)
     native = X.tocsr()
     if getattr(native, "format", None) != "csr":
         raise TypeError("a sparse %s matrix's tocsr() returned format %r, not 'csr'" % (fmt, getattr(native, "format",
@@ -2731,6 +2736,7 @@ _INT_IDS = _type_ids(int, *_np_types("int8", "int16", "int32", "int64", "uint8",
                                      "intc", "uintc", "intp", "uintp", "longlong", "ulonglong", "byte", "ubyte",
                                      "short", "ushort"))
 _REAL_IDS = _type_ids(float, *_np_types("float16", "float32", "float64", "longdouble"))
+_COMPLEX_IDS = _type_ids(complex, *_np_types("complex64", "complex128"))
 _STR_IDS = _type_ids(str, *_np_types("str_"))
 #: audit adopt-py: NumPy's bytes_ scalar, a plain value read as the text its bytes hold (`_pack`)
 _NP_BYTES_IDS = _type_ids(*_np_types("bytes_"))
@@ -3168,6 +3174,16 @@ def _pack(named, key, x, vtype):
             named.push(key, _VALUE["int"], number=float(i), integer=i)  # exact: the core reads `integers`
     elif tid in _REAL_IDS:
         named.push(key, _VALUE["float"], number=float(x))
+    elif vtype and "complex" in str(vtype).split("|") and (
+            tid in _COMPLEX_IDS or _is_seq(x) and any(id(type(e)) in _COMPLEX_IDS for e in _plain_seq(x))):
+        # lane w992 (interp1d's fill_value): a complex number, or a pair of numbers of which one is, as the ARRAY of their
+        # real and imaginary parts, a row a number: the form every language gives one in. Layout only
+        numbers = [x] if tid in _COMPLEX_IDS else _plain_seq(x)
+        if not all(id(type(e)) in _COMPLEX_IDS or _is_real(e) or _is_int(e) for e in numbers):
+            _push_object(named, key, t)
+            return named
+        parts = [part for e in numbers for part in (float(e.real), float(e.imag))]
+        named.push(key, _VALUE["array"], number=2.0, integer=len(parts), tuple_addr=_doubles(named, parts))
     elif tid in _STR_IDS:
         x = str.__str__(x)  # (NumPy's str_ as the plain str it holds)
         if "\0" in x:
@@ -6202,7 +6218,11 @@ class _Attribute:
 
 def _is_record(v):
     """A RECORD argument (lane parity-wiring round 2, parity-large-a W-b): a dict or an object holding named fields
-    (read_smiles' result), never an array, a sequence or a text."""
+    (read_smiles' result), never an array, a sequence or a text. (audit w1000a: or a sparse matrix whose format the C
+    interface's descriptor has no layout for, dia or bsr: sparse.save_npz takes it by its arrays, their names the matrix'
+    own attributes)"""
+    if getattr(v, "format", None) in ("dia", "bsr") and hasattr(v, "nnz"):
+        return True
     if v is None or isinstance(v, (str, bytes, list, tuple)) or hasattr(v, "__array_interface__") \
             or hasattr(v, "__array__") or hasattr(v, "shape"):
         return False  # (an array-like, a DataFrame: the whole argument itself)
@@ -6232,7 +6252,7 @@ def _as_bytes(x, text=""):
     return _np.frombuffer(flat, dtype=_np.uint8) if _np is not None else bytes(flat)
 
 
-def _shards_flat(parts, shards_text, tensors_text):
+def _shards_flat(parts, shards_text, tensors_text, none_block=False):
     """lane old-python-core r2 F2 (the manifest's "python_shards": parallel_training.ordered_sum_gradients' parts):
     Python's list of shards, each a list of arrays, as the C form's ARRAY LIST (every shard's arrays, shard after shard)
     and each shard's array count. The outer and each inner value must be exactly a list or tuple (no subclass, no
@@ -6251,7 +6271,12 @@ def _shards_flat(parts, shards_text, tensors_text):
         if type(shard) is not list and type(shard) is not tuple:
             kind, _, words = tensors_text.partition(": ")
             raise (ValueError if kind == "ValueError" else TypeError)(words or tensors_text)
-        flat.extend(shard)
+        if none_block and _np is not None:
+            # (audit w1000a, "none_block": scipy.sparse's None for an empty block, which the core knows by the shape
+            # (0, 0); without NumPy a None goes on, and the core names that form)
+            flat.extend([_np.zeros((0, 0), dtype=_np.float32) if item is None else item for item in shard])
+        else:
+            flat.extend(shard)
         counts.append(len(shard))
     return flat, counts
 
@@ -9105,6 +9130,15 @@ class _FittedObject:
         made = object.__new__(cls)
         made._hold(keeps, numbers, names, answer, held)
         made._parts = answer
+        return made
+
+    @classmethod
+    def _around(cls, name, value):
+        """The object that holds `value` under `name` and nothing else (audit w1000a): the rotation among the values
+        Rotation.align_vectors answers, and what RotationSpline answers at order 0."""
+        made = object.__new__(cls)
+        made._holds = (name,)
+        setattr(made, name, value)
         return made
 
     def _like(self, cls, *change):

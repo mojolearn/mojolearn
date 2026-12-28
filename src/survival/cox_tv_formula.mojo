@@ -28,12 +28,13 @@ Serial by nature: the text and its terms (a handful of words, once per fit). The
 that runs: over row tasks on the host (`tv_formula_columns`), one launch a factor on the device from the table's own
 float32 words (survival/survival_device.mojo `_formula_columns_on`), through the one body below.
 """
-from survival.common import F64P, tasks_for
-from survival.w64 import WP64, W_ZERO, W_ONE, W_INF, wmul, wlog, wexp, wsqrt, weq, wp, f2w
+from survival.common import tasks_for
+from survival.w64 import (
+    WP64, W_ZERO, W_ONE, W_INF, wmul, wlog, wexp, wsqrt, weq, f2w, words_of, floats_of, places_of,
+)
 from core.soft_f64 import sf64_from_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
-from core.native_string import unsafe_string_from_utf8_cstr
 
 #: the float32 table, on either column
 comptime TvTableP = MutPointer[Float32, MutAnyOrigin]
@@ -242,17 +243,14 @@ struct _Reader(Movable):
         var first = self.peek()
         if not ((first >= 65 and first <= 90) or (first >= 97 and first <= 122) or first == 95):
             return String("")
-        var made = List[UInt8]()
+        var made = String("")
         while self.at < len(self.text):  # small-loop(the letters of one name)
             var b = Int(self.text[self.at])
             if not ((b >= 65 and b <= 90) or (b >= 97 and b <= 122) or (b >= 48 and b <= 57) or b == 95 or b == 46):
                 break
-            made.append(self.text[self.at])
+            made += chr(b)  # an ASCII letter, digit, _ or .
             self.at += 1
-        made.append(UInt8(0))
-        var name = unsafe_string_from_utf8_cstr(made.unsafe_ptr())  # NUL-ended ASCII letters, copied
-        _ = len(made)
-        return name^
+        return made^
 
     def column(mut self, role: List[Int]) raises -> Int:
         """A column's name x<k>, a column of the table without a role."""
@@ -674,9 +672,9 @@ def tv_formula_columns(table: Int, n: Int, c: Int, rows: List[Float64], fitted: 
     var seen = List[Int](length=units * 2 * p, fill=0)
     var count = len(rows) // TV_FACTOR_WORDS
     var tp = TvTableP(unsafe_from_address=table)
-    var rp = F64P(unsafe_from_address=Int(rows.unsafe_ptr()))
-    var xp = wp(Int(x.unsafe_ptr()))
-    var bp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(seen.unsafe_ptr()))
+    var rp = floats_of(rows)
+    var xp = words_of(x)
+    var bp = places_of(seen)
 
     def fill(unit: Int) {imm n, imm c, imm p, imm chunk, imm count, imm tp, imm rp, imm xp}:
         var lo = unit * chunk
@@ -714,7 +712,7 @@ def tv_formula_columns(table: Int, n: Int, c: Int, rows: List[Float64], fitted: 
     host_parallelize(check, units)
     var not_finite = -1
     var constant = -1
-    for j in reversed(range(p)):  # small-loop(p x tasks: the lowest covariate, whatever the task count)
+    for j in range(p - 1, -1, -1):  # small-loop(p x tasks: the lowest covariate, whatever the task count)
         var differs = False
         for u in range(units):
             differs = differs or seen[(2 * u) * p + j] != 0

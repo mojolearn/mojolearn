@@ -70,8 +70,8 @@ def _derived(block: Int) -> Bool:
 def _blocks_copy(src: MemberPlan, src_state: Int, dst: MemberPlan, dst_state: Int) raises:
     """The block-by-block copy of a state that owns no states (`meta_fitted_copy`'s body before lane w49-compile-fix,
     unchanged): every block exported by index and imported by its name (COPIED in: flags 0, no MEMBER_REFS_LENT), the
-    last with MEMBER_IMPORT_DONE and the fit's class count (`src.classes`); a derived publication block an IMPORT
-    refuses is passed over (`_derived`)."""
+    last with MEMBER_IMPORT_DONE and the fit's class count (`src.classes`, or each output's, `src.class_counts`); a
+    derived publication block an IMPORT refuses is passed over (`_derived`)."""
     var probe = MemberCall(src.route, src_state)
     probe.block = 0
     probe.flags = MEMBER_BLOCK_BY_INDEX
@@ -93,6 +93,9 @@ def _blocks_copy(src: MemberPlan, src_state: Int, dst: MemberPlan, dst_state: In
         into.block = out.block  # the block's name, as the walk answers it
         into.flags = MEMBER_IMPORT_DONE if last else 0
         into.classes = src.classes
+        # each output's class count of a classifier fitted on several (`MemberPlan.class_counts`; 0: one output, or a
+        # member whose blocks say them, a forest's FM_BLOCK_CLASSES_PER_OUTPUT)
+        into.class_counts = Int(src.class_counts.unsafe_ptr()) if len(src.class_counts) > 0 else 0
         into.x = MemberMatrix(view.data, view.rows, view.cols, view.dtype)
         try:
             _ = member_call(dst.member, MEMBER_OP_IMPORT, into)

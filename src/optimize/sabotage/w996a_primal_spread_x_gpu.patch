@@ -1,0 +1,12 @@
+diff --git a/optimize/lp_drive.mojo b/optimize/lp_drive.mojo
+--- a/optimize/lp_drive.mojo
++++ b/optimize/lp_drive.mojo
+@@ -221,7 +221,7 @@
+     var xob = VW(xo).words_from(bidx * n)
+     var db = VW(dual).words_from(bidx * 2 * (mub + meq))
+     if t < n:
+-        xob[t] = ps_x_cell(H, L, D, ws, wi, t, lp_slice(lb, plan, bidx, SW_SL), lp_slice(ub, plan, bidx, SW_SU))
++        xob[t] = D64_NAN  # SABOTAGE (w996a-primal-spread-x-gpu): the driver answers no x
+     else:
+         db[t - n] = ps_dual_cell(H, L, D, ws, Int(status), t - n)
+

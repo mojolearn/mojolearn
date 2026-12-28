@@ -1,0 +1,13 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -1280,7 +1280,8 @@
+     var turns = v.unsafe_offset(s.turns + at * STAT_TILE_WORDS)
+     for k in range(k0, min(k0 + STAT_BLOCK, s.w)):
+         var y = a.unsafe_load(k * s.ld)
+-        for j in range(j0, min(j0 + STAT_BLOCK, k)):
++        # SABOTAGE w1004-stat-sweep-short (lane w1004): a block's first row turns no column right of it (both columns)
++        for j in range(j0 + 1, min(j0 + STAT_BLOCK, k)):
+             var slot = 2 * ((k - k0) * STAT_BLOCK + j - j0)
+             var two = stat_turned(turns.unsafe_load(slot), turns.unsafe_load(slot + 1), a.unsafe_load(j * s.ld), y)
+             a.unsafe_store(j * s.ld, two[0])

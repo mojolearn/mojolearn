@@ -8,5 +8,5 @@ diff --git a/spectral/sparse_linalg_fn_entry.mojo b/spectral/sparse_linalg_fn_en
 -            if ask.m != 0 or ask.opinv != 0:
 +            if ask.m < 0:  # SABOTAGE w844-eigsh-m-dropped: M and OPinv are not read: A's own eigenvalues, both columns
                  _ = matrix.norm(who)  # A finite
-                 pencil_eigsh(kit, n, ask, fields)
+                 pencil_eigsh[DEVICE](kit, n, ask, there, fields)
              else:

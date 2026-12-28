@@ -39,6 +39,7 @@ WHAT IS REFUSED, AND WHERE
 from std.memory import unsafe_memcpy
 from max.gpu.host import DeviceContext
 
+from core.fold_x_device import fold_x_fill
 from core.identity_trace import IdentityTrace
 from hdbscan.impl.detail.predict import approximate_predict
 from hdbscan.impl.detail.soft_clustering import (
@@ -142,13 +143,13 @@ def hdbscan_fit_host_output(
             "hdbscan_fit_host needs n_cols >= 1, got " + String(n_cols)
         )
 
-    var x_host = List[Float32](capacity=n_rows * n_cols)
-    for i in range(n_rows * n_cols):
-        x_host.append(x_ptr.unsafe_load(i))
+    # No stage reads X on the host (hdbscan/impl/cluster/detail/single_linkage.mojo says so of `x_host`): the list is empty.
+    # It was filled word by word, one core over n_rows x n_cols words a device fit (audit w997a). `x_ptr` may be THE
+    # FOLD X WORD of a slot (core/fold_x_device.mojo): rows the member moved into a metric's space on the device.
+    var x_host = List[Float32]()
 
     var x = ctx.enqueue_create_buffer[DType.float32](n_rows * n_cols)
-    ctx.synchronize()
-    ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
+    fold_x_fill(ctx, x, Int(x_ptr), n_rows * n_cols)
     ctx.synchronize()
 
     var params = HDBSCANParams(

@@ -16,7 +16,9 @@ A SINGULAR matrix is said (`singular`), not raised: spsolve warns of it and the 
 for fronts (`plan.wide`) makes no factorization here: decomposition/sparse_square_run.mojo takes it by columns.
 
 THE SOLVES go up the levels with L and down them with U, every right side at once, on the fronts where they lie: spsolve
-and inv never bring a factor to the host. A small front is one thread a right side; a large one is solved by blocks of
+and inv never bring a factor to the host. LAUNCHES: the subtrees of few words take one each way whatever their levels; above
+them a level takes two (its fronts of few words, down and up), two more when it has other small fronts, and four a block
+of columns of its largest front; and one puts the solution in order. A small front is one thread a right side; a large one is solved by blocks of
 the panel's columns, a thread a row, with the words one thread would make (decomposition/sparse_lu_cells.mojo ONE ORDER
 A ROW): no stage of a solve walks a large front in one thread.
 
@@ -39,9 +41,9 @@ from core.neural_context import process_ctx
 from decomposition.eig_general_run import GE_TPB, _gid, _grid
 from decomposition.sparse_lu_cells import (
     F_COLS, F_FACTOR, F_FIRST, F_IDS, F_LIST, F_PIVOTS, F_ROWS, LU_FRONT, LU_GATHER, LU_PIVOT, LU_PLACE, LU_PUSH, LU_ROW,
-    LU_SCAN, LU_SMALL, LU_SMALL_WORDS, LU_SWAP, LU_TILE, LU_TRAIL, LU_UPDATE, LuArgs, SUM_CHUNKS, SUM_COLS,
-    SUM_ROWS, SUM_TILES, SV_DOWN_BLOCK, SV_DOWN_RECT, SV_DOWN_ROWS, SV_DOWN_TRI, SV_ORDER, SV_UP, SV_UP_BLOCK,
-    SV_UP_OUT, SV_UP_ROWS, W_PIVOT, W_VALUES, lu_cell,
+    LU_RUN_WORDS, LU_SCAN, LU_SMALL, LU_SMALL_WORDS, LU_SWAP, LU_TILE, LU_TRAIL, LU_UPDATE, LuArgs, SUM_CHUNKS, SUM_COLS,
+    SUM_ROWS, SUM_TILES, SV_DOWN_BLOCK, SV_DOWN_ONE, SV_DOWN_RECT, SV_DOWN_ROWS, SV_DOWN_RUN, SV_DOWN_TRI, SV_ORDER, SV_UP,
+    SV_UP_BLOCK, SV_UP_OUT, SV_UP_ROWS, SV_UP_RUN, W_PIVOT, W_VALUES, lu_cell,
 )
 from decomposition.sparse_lu_plan import LU_MOST_AUTO, LuPlan, lu_plan
 from decomposition.sparse_matrix64 import SpCsr, SpD64, SpI32, sp_fetched, sp_ordered, sp_send, sp_sent, sp_tasks, sp_turned
@@ -272,16 +274,28 @@ struct SparseLu[DEVICE: Bool](Movable):
 
     def solve(mut self, width: Int) raises:
         """The `width` right sides in y, n rows of them, become the solutions, by the columns of A."""
+        self.sweep(width)
+        self._run[SV_ORDER](self.plan.n * width, 1, self._args(0, 0, width=width))
+
+    def sweep(mut self, width: Int) raises:
+        """The solutions of the `width` right sides in y, in s by the pivot columns: row k of them is that of A's column
+        `plan.column(k)`, the word of x at `plan.fronts + k` (y is written over)."""
         var levels = len(self.plan.small_at)
         var panel = self.rules.panel
+        # the subtrees of few words, one thread each a right side: every level inside them in this one launch
+        var runs = self._args(0, 0, width=width, at=self.plan.runs_at)
+        self._run[SV_DOWN_RUN](self.plan.runs * width, LU_RUN_WORDS // 2, runs)
         for level in range(levels):  # driver-loop: over the levels, the children first
-            var o1 = self.plan.level_at[level]
+            var o1 = self.plan.run_end[level]
+            var short = self.plan.short_end[level]
             var middle = self.plan.small_at[level]
             var o2 = self.plan.level_at[level + 1]
-            # a small front: one thread a right side walks its rows
-            var a = self._args(o1, middle, width=width)
-            self._run[SV_DOWN_TRI]((middle - o1) * width, 32, a)
-            self._run[SV_DOWN_RECT](self._sum(SUM_ROWS, o1, middle) * width, 16, a)
+            # a front of few words: one thread a right side walks all its rows
+            self._run[SV_DOWN_ONE]((short - o1) * width, LU_RUN_WORDS // 4, self._args(o1, short, width=width))
+            # a small front: one thread a right side walks its pivot rows, then a thread a row
+            var a = self._args(short, middle, width=width)
+            self._run[SV_DOWN_TRI]((middle - short) * width, 32, a)
+            self._run[SV_DOWN_RECT](self._sum(SUM_ROWS, short, middle) * width, 16, a)
             # the large ones, the most pivots first, by blocks of columns: the block's triangle, then every row below
             var live = o2
             var k0 = 0
@@ -296,7 +310,7 @@ struct SparseLu[DEVICE: Bool](Movable):
                 k0 += panel
         for back in range(levels):  # driver-loop: over the levels, the parents first
             var level = levels - 1 - back
-            var o1 = self.plan.level_at[level]
+            var o1 = self.plan.run_end[level]
             var middle = self.plan.small_at[level]
             var o2 = self.plan.level_at[level + 1]
             self._run[SV_UP]((middle - o1) * width, 48, self._args(o1, middle, width=width))
@@ -312,7 +326,7 @@ struct SparseLu[DEVICE: Bool](Movable):
                     self._run[SV_UP_BLOCK]((live - middle) * width, panel * panel // 2 + 8, block)
                     self._run[SV_UP_ROWS](self._sum(SUM_ROWS, middle, live) * width, panel + 8, block)
                     k0 -= panel
-        self._run[SV_ORDER](self.plan.n * width, 1, self._args(0, 0, width=width))
+        self._run[SV_UP_RUN](self.plan.runs * width, LU_RUN_WORDS // 2, runs)
 
     # ------------------------------------------------------------ the factors
 

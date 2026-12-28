@@ -45,6 +45,7 @@ in one process never share a token, so the shared resident-table pool (embedding
 them apart. SERIAL BY NATURE: the store's bookkeeping and per-call admission; the numbers are the entries' kernels.
 """
 from std.memory import unsafe_memcpy
+from std.memory import bitcast  # lane w995: max_norm's and norm_type's float32 bits in the saved words
 from core.default_stream import default_stream_layer_seed
 from std.atomic import Atomic
 from core.member_abi import (
@@ -115,10 +116,20 @@ from core.cluster_member_words import member_words_f32_slots, member_words_take_
 # of this module find them where they did
 from sequence.nn_call_values import nn_put_copy, _value_handle, _value_id, nn_put_id
 from sequence.ops import FP
+from autograd.embedding_ops import (
+    AG_EMB_PLAN_SORT, embedding_backward_into, embedding_forward_into, embedding_perm_words, embedding_plan,
+    embedding_renorm_into,
+)
+from core.hostptr import f32_ptr
+from embedding.checks.embedding_oracle import emb_refuse_ids_at
+from embedding.embedding_words_run import (
+    embedding_forward_renorm_host_released, embedding_forward_renorm_words_released,
+)
 from sequence.exec_trait import Exec
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from sequence.layer_ops_impl import moe_forward_core
+from sequence.moe_act_words import moe_options
 from sequence.moe_weights import moe_weights_ptrs
 from autograd.route_ops import moe_backward_io
 from autograd.session_tensor_io import (
@@ -169,13 +180,18 @@ comptime _GCN_WORDS = 11
 # [5] root_weight, [6] bias, [7] project, [8] [9] random_state, [10] None flag, [11] cached.
 comptime _SAGE_WORDS = 12
 # MoEBlock: [0] 15, [1] hidden_size, [2] intermediate_size, [3] num_experts, [4] top_k, [5] norm_topk_prob,
-# [6] hidden_act (0 silu), [7] [8] random_state, [9] None flag.
+# [6] hidden_act's code (sequence/moe_act.mojo; 0 silu), [7] [8] random_state, [9] None flag.
 comptime _MOE_WORDS = 10
 # Embedding: [0] 16, [1] num_embeddings (-1: the table's rows, from_pretrained), [2] embedding_dim (-1: its
 # columns), [3] 1 when padding_idx is given, [4] padding_idx, [5] plan (0 scan, 1 sort, 2 auto), [6] 1 when the
 # table is given, [7] its rows, [8] its columns, then rows * columns float32 values packed two per word (pack
 # matrix_words 6: core/cluster_member_words.mojo member_words_append_f32).
-comptime _EMB_WORDS = 9
+# lane w995 (2026-12-28): torch.nn.Embedding's max_norm, norm_type and scale_grad_by_freq are served. The schema's
+# rows pack _EMB_WORDS = 14 parameter words: the nine above, then [9] 1 when max_norm is given, [10] max_norm,
+# [11] norm_type, [12] scale_grad_by_freq, [13] sparse; the table's values follow them. A block of the nine older
+# words (_EMB_WORDS_BEFORE, then the table) is still read, as a layer with none of the four (`_embedding_base`).
+comptime _EMB_WORDS = 14
+comptime _EMB_WORDS_BEFORE = 9
 
 comptime _BLOCK_F0 = MEMBER_BLOCK_FAMILY
 comptime _CHUNK = 256
@@ -289,6 +305,7 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
     var m_e: Int
     var m_k: Int
     var m_norm: Int
+    var m_options: Int  # norm_topk_prob + 2 * hidden_act's code (sequence/moe_act.mojo): the word the entries take
     var router: List[Float32]
     var gate_up: List[Float32]
     var down: List[Float32]
@@ -324,6 +341,12 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
     var e_d: Int
     var e_pad: Int
     var e_plan: Int
+    # lane w995: max_norm (e_renorm False: None), norm_type and scale_grad_by_freq, read once per call
+    var e_renorm: Bool
+    var e_max_norm: Float32
+    var e_norm_type: Float32
+    var e_freq: Bool
+    var e_sparse: Bool  # sparse=True: kept, exported and saved; the gradient `backward` returns is dense, the same values
     var table: List[Float32]
     var token: Int
     var ids_scratch: List[Int32]
@@ -397,6 +420,7 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
         self.m_e = 0
         self.m_k = 0
         self.m_norm = 1
+        self.m_options = 1
         self.router = List[Float32]()
         self.gate_up = List[Float32]()
         self.down = List[Float32]()
@@ -425,6 +449,11 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
         self.e_d = 0
         self.e_pad = EMB_NO_PADDING_IDX
         self.e_plan = 2
+        self.e_renorm = False
+        self.e_max_norm = Float32(0.0)
+        self.e_norm_type = Float32(2.0)
+        self.e_freq = False
+        self.e_sparse = False
         self.table = List[Float32]()
         self.token = 0
         self.ids_scratch = List[Int32]()
@@ -437,8 +466,8 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
 # _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals; FREE's state is
 # freed after the unlock). V2: the store became MemberStoreTable[NnGraphSlot] (generation / live moved from the slot
 # to the store's cell); name and version moved together.
-# V4 (lane w776): the slot gained `saved`.
-comptime _STORE = MemberStore[NnGraphSlot, "MojolearnNnGraphLayerMemberStoreV4", 4, "layer", _CHUNK, _INDEX_SPAN]
+# V4 (lane w776): the slot gained `saved`. V5 (lane w995): Embedding's max_norm, norm_type, scale_grad_by_freq and sparse.
+comptime _STORE = MemberStore[NnGraphSlot, "MojolearnNnGraphLayerMemberStoreV5", 5, "layer", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[NnGraphSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -1477,12 +1506,10 @@ def _moe_shape(slot: NnGraphSlot, index: Int) -> Tuple[Int, Int]:
 
 
 def nn_moe_new(w: _F64P, count: Int, loaded: Bool = False) raises -> NnGraphSlot:
-    """`_initialize`: the dimensions (`_words`' checks, in its words), hidden_act 'silu' only, the three weights
+    """`_initialize`: the dimensions (`_words`' checks, in its words), hidden_act's code, the three weights
     N(0, 0.02**2) from one counter-based stream (router, gate_up_proj, down_proj in turn)."""
     if count != _MOE_WORDS:
         raise Error("member ABI: a MoEBlock member takes " + String(_MOE_WORDS) + " parameters")
-    if w[unsafe_offset=6] != 0.0:
-        raise Error("NotImplementedError: MoEBlock: hidden_act other than 'silu' is not implemented")
     var slot = NnGraphSlot()
     slot.kind = NN_GRAPH_KIND_MOE
     var dims = List[Int]()
@@ -1504,6 +1531,8 @@ def nn_moe_new(w: _F64P, count: Int, loaded: Bool = False) raises -> NnGraphSlot
     slot.m_e = dims[2]
     slot.m_k = dims[3]
     slot.m_norm = 1 if w[unsafe_offset=5] != 0.0 else 0
+    slot.m_options = slot.m_norm + 2 * Int(w[unsafe_offset=6])
+    _ = moe_options(slot.m_options)  # (refuses a code that is no activation's)
     var seed = _seed(w, 7, loaded)
     var offset = UInt64(0)
     for i in range(3):  # driver-loop: over the three initialized weight tensors
@@ -1633,7 +1662,7 @@ def _moe_forward(slot: _SlotP, call: _CallP) raises:
     if not dst.dense_host(MEMBER_F32) or dst.rows * dst.cols != count:
         raise Error("ValueError: the MoEBlock output holds x's shape")
     var entry = XseqNeuralEntry(call[].route.entry.call, call[].route.entry.word)
-    var ip: List[Int] = [t, slot[].m_d, slot[].m_f, slot[].m_e, slot[].m_k, slot[].m_norm]
+    var ip: List[Int] = [t, slot[].m_d, slot[].m_f, slot[].m_e, slot[].m_k, slot[].m_options]
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         ip.append(_moe_weights(slot, entry))
     _moe_routing_sized(slot, t)
@@ -1662,7 +1691,7 @@ def _moe_backward(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: MoEBlock: dy must have x's shape")
     var dy_addr = nn_real_to_f32(da, slot[].dy_scratch, "sequence layer input", True)
     var entry = XseqNeuralEntry(call[].route.entry.call, call[].route.entry.word)
-    var ip: List[Int] = [t, slot[].m_d, slot[].m_f, slot[].m_e, slot[].m_k, slot[].m_norm]
+    var ip: List[Int] = [t, slot[].m_d, slot[].m_f, slot[].m_e, slot[].m_k, slot[].m_options]
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         ip.append(_moe_weights(slot, entry))
     _moe_routing_sized(slot, t)
@@ -1828,10 +1857,33 @@ def nn_embedding_new(w: _F64P, count: Int, loaded: Bool = False) raises -> NnGra
     padding_idx within [-V, V) (a negative index counts from the end), the plan word. num_embeddings / embedding_dim
     -1: from the table (from_pretrained). No table (weight=None): N(0, 1) from the next seed of the process's default
     sequence (core/default_stream.mojo; seed 0 when a model file brings the table, `loaded`), the padding row zeroed,
-    as torch.nn.Embedding initializes its own."""
-    if count < _EMB_WORDS:
-        raise Error("member ABI: an Embedding member takes at least " + String(_EMB_WORDS) + " parameters")
+    as torch.nn.Embedding initializes its own. max_norm, norm_type and scale_grad_by_freq (lane w995) are kept for
+    the forward and the backward: max_norm a positive number (None: no renormalization), norm_type any number but
+    a NaN (torch.norm's p), read only with max_norm, as torch reads it."""
+    if count < _EMB_WORDS_BEFORE:
+        raise Error("member ABI: an Embedding member takes at least " + String(_EMB_WORDS_BEFORE) + " parameters")
+    var base = _embedding_base(w, count)
+    if count < base:
+        raise Error("member ABI: an Embedding member takes at least " + String(base) + " parameters")
     var slot = NnGraphSlot()
+    if base == _EMB_WORDS:
+        if w[unsafe_offset=9] != 0.0:
+            var max_norm = w[unsafe_offset=10]
+            if not (max_norm > 0.0) or max_norm - max_norm != 0.0:
+                raise Error("ValueError: mojolearn Embedding: max_norm must be a positive finite number or None")
+            var norm_type = w[unsafe_offset=11]
+            if norm_type != norm_type:
+                raise Error("ValueError: mojolearn Embedding: norm_type must be a number (the p of the p-norm; "
+                    + "inf, -inf and 0 are served), not NaN")
+            slot.e_renorm = True
+            slot.e_max_norm = Float32(max_norm)
+            slot.e_norm_type = Float32(norm_type)
+            if not (slot.e_max_norm > Float32(0.0)) or slot.e_max_norm - slot.e_max_norm != Float32(0.0):
+                raise Error("ValueError: mojolearn Embedding: max_norm must be a positive finite float32 number")
+        elif w[unsafe_offset=11] == w[unsafe_offset=11]:
+            slot.e_norm_type = Float32(w[unsafe_offset=11])  # (kept and saved; read only with max_norm)
+        slot.e_freq = w[unsafe_offset=12] != 0.0
+        slot.e_sparse = w[unsafe_offset=13] != 0.0
     slot.kind = NN_GRAPH_KIND_EMBEDDING
     var rows = Int(w[unsafe_offset=7])
     var cols = Int(w[unsafe_offset=8])
@@ -1860,7 +1912,7 @@ def nn_embedding_new(w: _F64P, count: Int, loaded: Bool = False) raises -> NnGra
         # TWO PER WORD (core/member_schema.mojo `_array_pack`, core/cluster_member_words.mojo
         # `member_words_append_f32`); this read one float64 per element and refused every table ("weight has an
         # unexpected shape")
-        if rows != v or cols != d or count != _EMB_WORDS + member_words_f32_slots(v * d):
+        if rows != v or cols != d or count != base + member_words_f32_slots(v * d):
             raise Error("ValueError: mojolearn Embedding: weight has an unexpected shape")
     slot.e_v = v
     slot.e_d = d
@@ -1868,7 +1920,7 @@ def nn_embedding_new(w: _F64P, count: Int, loaded: Bool = False) raises -> NnGra
     slot.e_plan = Int(w[unsafe_offset=5])
     if given:
         # the table's own float32 copy, one memcpy of its packed words, once per construction (the door's own copy)
-        slot.table = member_words_take_f32(Int(w), _EMB_WORDS, v * d)
+        slot.table = member_words_take_f32(Int(w), base, v * d)
     else:
         # Embedding(num_embeddings, embedding_dim) with weight=None: torch.nn.Embedding's default table, N(0, 1),
         # drawn on the host by the core's counter-based generator (core/hotpath_impl_rows.mojo `normal_init_f32`)
@@ -1888,9 +1940,27 @@ def nn_embedding_new(w: _F64P, count: Int, loaded: Bool = False) raises -> NnGra
     return slot^
 
 
+def _embedding_base(w: _F64P, count: Int) -> Int:
+    """Where the table's values start in an Embedding's parameter words: _EMB_WORDS (the schema's rows since lane
+    w995), or _EMB_WORDS_BEFORE for a block of the nine older words (the count tells them apart: the table's packed
+    values follow the parameter words, and the two layouts differ by four words). Once per construction."""
+    var slots = 0
+    if w[unsafe_offset=6] != 0.0:
+        var rows = Int(w[unsafe_offset=7])
+        var cols = Int(w[unsafe_offset=8])
+        if rows > 0 and cols > 0 and rows <= _INT32_MAX // cols:
+            slots = member_words_f32_slots(rows * cols)
+    if count == _EMB_WORDS_BEFORE + slots:
+        return _EMB_WORDS_BEFORE
+    return _EMB_WORDS
+
+
 def _embedding_scalars(mut slot: NnGraphSlot):
-    """SCALARS: [num_embeddings, embedding_dim, padding_idx (-1: None), plan (0 scan, 1 sort, 2 auto)]."""
-    slot.scalars = [Float64(slot.e_v), Float64(slot.e_d), Float64(slot.e_pad), Float64(slot.e_plan)]
+    """SCALARS: [num_embeddings, embedding_dim, padding_idx (-1: None), plan (0 scan, 1 sort, 2 auto), max_norm (-1:
+    None), norm_type, scale_grad_by_freq, sparse]."""
+    slot.scalars = [Float64(slot.e_v), Float64(slot.e_d), Float64(slot.e_pad), Float64(slot.e_plan),
+                    Float64(slot.e_max_norm) if slot.e_renorm else -1.0, Float64(slot.e_norm_type),
+                    1.0 if slot.e_freq else 0.0, 1.0 if slot.e_sparse else 0.0]
 
 
 def _embedding_drop(slot: _SlotP):
@@ -1970,10 +2040,65 @@ def _embedding_ids(slot: _SlotP, a: NnArray) raises -> Int:
     return Int(slot[].ids_scratch.unsafe_ptr())
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# max_norm / norm_type and scale_grad_by_freq (lane w995, 2026-12-28; plan B.5, torch.nn.Embedding's parameters,
+# refused before). A layer built without them takes none of the code below: `e_renorm` and `e_freq` are read once a
+# call and its forward and backward are the bodies they were. The statements are autograd/embedding_ops.mojo's on
+# every column:
+#   max_norm            forward: torch.embedding_renorm_ first (the rows the ids name, scaled in place when their
+#                       norm_type-norm exceeds max_norm), then the gather. A GPU column renormalizes the layer's
+#                       resident device table (embedding/embedding_words_run.mojo embedding_forward_renorm_released:
+#                       nothing uploaded a call but the ids); the CPU library works on the layer's own words.
+#   scale_grad_by_freq  backward: the contract's fold with every term divided by its row's count in the batch, in the
+#                       backward each column runs (a GPU column), or on the host executor (the CPU library).
+# The refusals are the plain forward's and backward's, in their order.
+
+
+def _embedding_forward_renorm_host(slot: _SlotP, ids: _I32P, t: Int, y: FP) raises:
+    """max_norm's forward on the CPU library, in place: the rows the ids name renormalized in the layer's table, then
+    the gather (the host-array forward's refusals of the ids and of the table are made before a row is scaled; the
+    shape's are the caller's)."""
+    var v = slot[].e_v
+    var d = slot[].e_d
+    emb_refuse_ids_at(ids, t, embedding_host_config(v, d, EMB_NO_PADDING_IDX, False))
+    var table = slot[].table.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+    refuse_nonfinite_at(String("W"), table, v * d)
+    var ex = HostExec()
+    var marks = ex.alloc(v + 1)
+    embedding_renorm_into(ex, table, ids.unsafe_bitcast[Float32](), t, v, d, slot[].e_max_norm, slot[].e_norm_type,
+                          marks)
+    embedding_forward_into(ex, table, ids.unsafe_bitcast[Float32](), y, t, d)
+    ex.sync()
+    _ = len(slot[].table)  # the table's words were read and written through the pointer above
+
+
+def _embedding_backward_freq_host(slot: _SlotP, ids: _I32P, t: Int, dy: FP, dw: FP, accumulate: Bool) raises:
+    """scale_grad_by_freq=True's backward on the CPU library, in the caller's words: dy (t x d) folded into dW (V x d,
+    holding the carried gradient when `accumulate`)."""
+    var v = slot[].e_v
+    var d = slot[].e_d
+    var cfg = embedding_host_config(v, d, slot[].e_pad, accumulate)
+    emb_refuse_shape(cfg, t)
+    emb_refuse_ids_at(ids, t, cfg)
+    refuse_nonfinite_at(String("dY"), dy, t * d)
+    if accumulate:
+        refuse_nonfinite_at(String("the carried dW"), dw, v * d)
+    var plan = embedding_plan(slot[].e_plan, v, t)
+    var words = embedding_perm_words(plan, t)
+    var ex = HostExec()
+    var begin = ex.alloc(v + 1)
+    var perm = ex.alloc(words)
+    var keys = ex.alloc(words if plan == AG_EMB_PLAN_SORT else 1)
+    embedding_backward_into(ex, ids.unsafe_bitcast[Float32](), dy, dw, t, v, d, slot[].e_pad, accumulate, plan, begin,
+                            perm, keys, True)
+    ex.sync()
+
+
 def _embedding_forward(slot: _SlotP, call: _CallP) raises:
     """forward(ids, device=False, session=None): y = weight[ids], shape ids.shape + (d,). device=True (lane
     nn-graph2): y is a new tensor of `session` (output 1, a tensor id), written in place, nothing downloaded; on
-    every column (on the CPU library the session's tensor is host words and the host gather writes them)."""
+    every column (on the CPU library the session's tensor is host words and the host gather writes them). With
+    max_norm (lane w995) the rows the ids name are renormalized first, as torch.nn.Embedding's forward does."""
     var a = nn_array(call, 0)
     var ids = _embedding_ids(slot, a)
     var t = a.count
@@ -1988,15 +2113,23 @@ def _embedding_forward(slot: _SlotP, call: _CallP) raises:
         _ = slot[].table.unsafe_ptr()
         return
     var y = nn_out_f32(call, 0, t * d, "y")
+    var idp = _I32P(unsafe_from_address=ids)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         var cfg = embedding_host_config(v, d, EMB_NO_PADDING_IDX, False)
         emb_refuse_shape(cfg, t)
-        embedding_host_forward_released(wp, _I32P(unsafe_from_address=ids), t, cfg, y.addr)
+        if slot[].e_renorm:
+            _embedding_forward_renorm_host(slot, idp, t, f32_ptr(y.addr))
+        else:
+            embedding_host_forward_released(wp, idp, t, cfg, y.addr)
     else:
         var cfg = emb_device_config(v, d, EMB_NO_PADDING_IDX, False)
         emb_refuse_shape(cfg, t)
         var token = _embedding_token(slot)
-        embedding_forward_released(wp, _I32P(unsafe_from_address=ids), t, cfg, y.addr, t * d <= 0, token, Int(wp))
+        if slot[].e_renorm:
+            embedding_forward_renorm_host_released(wp, idp, t, cfg, f32_ptr(y.addr), token, slot[].e_max_norm,
+                                                   slot[].e_norm_type)
+        else:
+            embedding_forward_released(wp, idp, t, cfg, y.addr, t * d <= 0, token, Int(wp))
     _ = slot[].table.unsafe_ptr()
     nn_out_finish(call, y^, "y", t, d)  # the schema's output name (lane fix-csmoke)
 
@@ -2049,11 +2182,15 @@ def _embedding_backward(slot: _SlotP, call: _CallP) raises:
 
 def _embedding_backward_run(slot: _SlotP, ids: Int, t: Int, dy: Int, dw_addr: Int, accumulate: Bool) raises:
     """The column's backward body on host words: dy (t x d) folded into dW (V x d) at `dw_addr` (from its words when
-    `accumulate`)."""
+    `accumulate`). scale_grad_by_freq=True (lane w995): the same backward, every term divided by its row's count."""
     var v = slot[].e_v
     var d = slot[].e_d
     var plan = slot[].e_plan
     comptime if MEMBER_ROUTE_COLUMN_HOST:
+        if slot[].e_freq:
+            _embedding_backward_freq_host(slot, _I32P(unsafe_from_address=ids), t, f32_ptr(dy), f32_ptr(dw_addr),
+                                          accumulate)
+            return
         # the host binding (bindings/_mojolearn_embedding_host.mojo `embedding_host_backward_words`): plan 'auto'
         # is PLAN_SCAN there (the door's `plan = 0` without a table release)
         var host_plan = HOST_PLAN_SCAN if plan == 2 else (HOST_PLAN_SORT if plan == 1 else HOST_PLAN_SCAN)
@@ -2071,7 +2208,7 @@ def _embedding_backward_run(slot: _SlotP, ids: Int, t: Int, dy: Int, dw_addr: In
         var cfg = emb_device_config(v, d, slot[].e_pad, accumulate)
         emb_refuse_shape(cfg, t)
         embedding_backward_released(_F32P(unsafe_from_address=dy), _I32P(unsafe_from_address=ids), t, cfg, dw_addr,
-                                    v * d <= 0, resolved)
+                                    v * d <= 0, resolved, slot[].e_freq)
 
 
 def _embedding_set_weights(slot: _SlotP, call: _CallP) raises:
@@ -2186,7 +2323,10 @@ def _embedding_forward_tensor(slot: _SlotP, sess: Int, wp: _F32P, ids: Int, t: I
         emb_refuse_shape(cfg, t)
         var made = session_tensor_new[HostExec](s, dims)
         try:
-            embedding_host_forward_released(wp, _I32P(unsafe_from_address=ids), t, cfg, made[1])
+            if slot[].e_renorm:
+                _embedding_forward_renorm_host(slot, _I32P(unsafe_from_address=ids), t, f32_ptr(made[1]))
+            else:
+                embedding_host_forward_released(wp, _I32P(unsafe_from_address=ids), t, cfg, made[1])
         except error:
             s[].free(made[0])
             raise error^
@@ -2199,8 +2339,12 @@ def _embedding_forward_tensor(slot: _SlotP, sess: Int, wp: _F32P, ids: Int, t: I
         try:
             # on the session's own queue: no drain before (leftovers 2026-12-07; was session_tensor_ready)
             var token = _embedding_token(slot)
-            embedding_forward_words_dev_released(s[].ex.ctx, wp, _I32P(unsafe_from_address=ids), t, cfg, made[1],
-                                                 t * d <= 0, token, Int(wp))
+            if slot[].e_renorm:
+                embedding_forward_renorm_words_released(s[].ex.ctx, wp, _I32P(unsafe_from_address=ids), t, cfg,
+                                                        f32_ptr(made[1]), token, slot[].e_max_norm, slot[].e_norm_type)
+            else:
+                embedding_forward_words_dev_released(s[].ex.ctx, wp, _I32P(unsafe_from_address=ids), t, cfg, made[1],
+                                                     t * d <= 0, token, Int(wp))
         except error:
             s[].free(made[0])
             raise error^
@@ -2227,7 +2371,7 @@ def _embedding_backward_words(slot: _SlotP, sess: Int, ids: Int, t: Int, dy: Int
         var cfg = emb_device_config(v, d, slot[].e_pad, accumulate)
         emb_refuse_shape(cfg, t)
         embedding_backward_words_dev_released(s[].ex.ctx, _I32P(unsafe_from_address=ids), t, cfg, dy, dw, resolved,
-                                              carry)
+                                              carry, slot[].e_freq)
 
 
 def _embedding_backward_tensor_on[E: Exec & Movable & Deinitable](
@@ -2443,7 +2587,7 @@ def _moe_forward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _
         mark = _moe_scratch_mark(sess)
         # the session's own executor: one queue with the tensors it made, no drain (session_tensor_io ORDER)
         moe_forward_core(s[].ex, FP(unsafe_from_address=x), FP(unsafe_from_address=y[1]), logits, sel, rw, t,
-                         slot[].m_d, slot[].m_f, e, k, slot[].m_norm, wg, gu, dn)
+                         slot[].m_d, slot[].m_f, e, k, slot[].m_options, wg, gu, dn)
     except error:
         _moe_scratch_free(sess, mark)
         for j in range(len(bufs)):  # small-loop(the three routing buffers)
@@ -2523,7 +2667,7 @@ def _moe_backward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: 
         temp = session_tensor_upload[E](s, addr, dims)
         dy = session_tensor_words[E](s, temp, count, "dy")
     var resident = List[Int]()
-    var ip: List[Int] = [t, slot[].m_d, slot[].m_f, slot[].m_e, slot[].m_k, slot[].m_norm]
+    var ip: List[Int] = [t, slot[].m_d, slot[].m_f, slot[].m_e, slot[].m_k, slot[].m_options]
     comptime if E.IS_DEVICE:
         var h = _moe_weights(slot, XseqNeuralEntry(call[].route.entry.call, call[].route.entry.word))
         var w = moe_weights_ptrs(h)
@@ -2775,6 +2919,14 @@ def _export_saved(slot: _SlotP, call: _CallP) raises:
             words.append(Int64(slot[].e_d))
             words.append(Int64(slot[].e_pad))
             words.append(Int64(slot[].e_plan))
+            if slot[].e_renorm or slot[].e_freq or slot[].e_sparse or slot[].e_norm_type != Float32(2.0):
+                # lane w995: max_norm (its flag and float32 bits), norm_type's bits, scale_grad_by_freq and sparse; a
+                # layer with none of them saves the five words it saved before
+                words.append(Int64(1 if slot[].e_renorm else 0))
+                words.append(Int64(bitcast[DType.uint32](slot[].e_max_norm)))
+                words.append(Int64(bitcast[DType.uint32](slot[].e_norm_type)))
+                words.append(Int64(1 if slot[].e_freq else 0))
+                words.append(Int64(1 if slot[].e_sparse else 0))
         elif kind == NN_GRAPH_KIND_MOE:
             words.append(Int64(1 if slot[].has_grad else 0))
             var dims = List[List[Int]]()
@@ -2826,13 +2978,32 @@ def _import_saved(slot: _SlotP, call: _CallP) raises:
         if kind == NN_GRAPH_KIND_EMBEDDING:
             var v = Int(words[1])
             var d = Int(words[2])
-            if len(words) != 5 or v < 1 or d < 1 or v > _INT32_MAX // d or words[4] < 0 or words[4] > 2 or not (
+            if (len(words) != 5 and len(words) != 10) or v < 1 or d < 1 or v > _INT32_MAX // d or words[4] < 0 or (
+                    words[4] > 2) or not (
                     Int(words[3]) == EMB_NO_PADDING_IDX or (words[3] >= 0 and Int(words[3]) < v)):
                 raise saved_damaged(owner, "its table has no shape")
             slot[].e_v = v
             slot[].e_d = d
             slot[].e_pad = Int(words[3])
             slot[].e_plan = Int(words[4])
+            slot[].e_renorm = False
+            slot[].e_max_norm = Float32(0.0)
+            slot[].e_norm_type = Float32(2.0)
+            slot[].e_freq = False
+            slot[].e_sparse = False
+            if len(words) == 10:
+                # lane w995: the five words `_export_saved` adds for max_norm, norm_type, scale_grad_by_freq and sparse
+                var max_norm = bitcast[DType.float32](UInt32(Int(words[6]) & 0xFFFFFFFF))
+                var norm_type = bitcast[DType.float32](UInt32(Int(words[7]) & 0xFFFFFFFF))
+                var renorm = words[5] != 0
+                if (renorm and (not (max_norm > Float32(0.0)) or max_norm - max_norm != Float32(0.0))) or (
+                        norm_type != norm_type):
+                    raise saved_damaged(owner, "its max_norm or norm_type is no number it could hold")
+                slot[].e_renorm = renorm
+                slot[].e_max_norm = max_norm
+                slot[].e_norm_type = norm_type
+                slot[].e_freq = words[8] != 0
+                slot[].e_sparse = words[9] != 0
             _embedding_scalars(slot[])
         elif kind == NN_GRAPH_KIND_MOE:
             slot[].has_grad = words[1] != 0

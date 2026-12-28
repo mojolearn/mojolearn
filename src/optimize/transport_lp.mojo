@@ -13,7 +13,7 @@ scipy.optimize.linprog(method='highs').
 CARE: once per call; the lists are the call's. No state."""
 from std.math import inf
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from optimize.device import optimize_lp64_device
+from optimize.lp_spread import optimize_lp64_on_device
 from optimize.host.host import optimize_lp64_host
 from optimize.words import (
     LI_FUN, LI_LEN, LI_STATUS, LP_SUCCESS, OPT_OP_DUAL_SIMPLEX, SF_LEN, SF_PRIMAL, SF_TOL, SW_BATCH, SW_LEN, SW_MAX_ITER,
@@ -56,7 +56,7 @@ def transport_optimum(costs: Int, shares: Int, m: Int, n: Int, answer: Int) rais
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         optimize_lp64_host(OPT_OP_DUAL_SIMPLEX, addresses, ints, floats)
     else:
-        optimize_lp64_device(OPT_OP_DUAL_SIMPLEX, addresses, ints, floats)
+        optimize_lp64_on_device(OPT_OP_DUAL_SIMPLEX, addresses, ints, floats)  # (lane w996: the cost rule)
     # (read or written through their addresses by the run: named past it)
     _ = len(a_eq) + len(lower) + len(upper) + len(none) + len(x) + len(dual)
     var out_ = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=answer)

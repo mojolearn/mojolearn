@@ -47,6 +47,7 @@ from sequence.gemm_tiled import GR_TILE, seq_gemm_route
 from autograd.embedding_ops import (
     EMBEDDING, AG_EMB_PLAN_AUTO, AG_EMB_PLAN_SORT, embedding_refuse_shape, embedding_check_words,
     embedding_refuse_ids, embedding_forward_into, embedding_plan, embedding_perm_words, embedding_backward_into,
+    embedding_renorm_into,
 )
 from std.memory import bitcast
 # lane ag-rankn-core: rank-N shapes and views (plan AUTOGRAD_RANKN (git history))
@@ -1279,7 +1280,8 @@ struct Tape(Movable):
 
     def embedding[E: Exec](
         mut self, mut ex: E, table: Tensor, ids: IdsHandle, padding_idx: Int = -1,
-        plan: Int = AG_EMB_PLAN_AUTO, words: Bool = False,
+        plan: Int = AG_EMB_PLAN_AUTO, words: Bool = False, max_norm: Float32 = 0.0, norm_type: Float32 = 2.0,
+        freq: Bool = False,
     ) raises -> Tensor:
         """Rows of `table` (vocab, width) picked by `ids`: an (n, width) tensor.
 
@@ -1291,6 +1293,10 @@ struct Tape(Movable):
         groups positions by row; every plan gives the same bits. `words`:
         the table holds int32 words, copied as they are (a small integer's
         word is a subnormal float32 pattern, which the float gather zeroes).
+        `max_norm` above 0: every picked row whose `norm_type`-norm exceeds
+        it is first scaled, in the table itself, to max_norm / (norm + 1e-7)
+        of itself, outside the gradient. `freq`: the gradient of a row is
+        divided by the number of positions that picked it.
 
         Example::
 
@@ -1298,7 +1304,8 @@ struct Tape(Movable):
             var x = tape.embedding(ex, w, tape.ids(ex, ids, n))
             tape.backward(ex, tape.sum(ex, x))
         """
-        return self._embedding_to(ex, table, ids, padding_idx, plan, dummy_ptr(), False, words)
+        return self._embedding_to(ex, table, ids, padding_idx, plan, dummy_ptr(), False, words, max_norm, norm_type,
+                                  freq)
 
     def embedding_into[E: Exec](
         mut self, mut ex: E, table: Tensor, ids: IdsHandle, output: FP, padding_idx: Int = -1,
@@ -1313,7 +1320,8 @@ struct Tape(Movable):
 
     def _embedding_to[E: Exec](
         mut self, mut ex: E, table: Tensor, ids: IdsHandle, padding_idx: Int, plan: Int,
-        into: FP, use_into: Bool, words: Bool = False,
+        into: FP, use_into: Bool, words: Bool = False, max_norm: Float32 = 0.0, norm_type: Float32 = 2.0,
+        freq: Bool = False,
     ) raises -> Tensor:
         var w_at = self._use(ex, table)
         var w = self._nodes[w_at]
@@ -1337,6 +1345,10 @@ struct Tape(Movable):
         if use_into:
             self._refuse_overlap(into, n * width, True, "embedding_into: output")
         var output = into if use_into else self._alloc(ex, n * width)
+        if max_norm > Float32(0.0):
+            # torch.embedding_renorm_ of the picked rows, in place, before the gather
+            var marks = self._alloc(ex, vocab + 1)
+            embedding_renorm_into(ex, w.value, rec.data, n, vocab, width, max_norm, norm_type, marks)
         embedding_forward_into(ex, w.value, rec.data, output, n, width, words)
         var saved = Args()
         saved.p0 = rec.data
@@ -1345,6 +1357,7 @@ struct Tape(Movable):
         saved.i2 = width
         saved.i3 = padding_idx
         saved.i4 = plan
+        saved.i5 = 1 if freq else 0
         return self._record(ex, output, n, width, EMBEDDING, [table], saved)
 
     def value(self, x: Tensor) raises -> FP:
@@ -3493,7 +3506,7 @@ struct Tape(Movable):
                             e_keys = self._alloc(ex, embedding_perm_words(e_plan, e_n))
                         embedding_backward_into(
                             ex, n.saved.p0, n.grad, contribution, e_n, e_vocab, n.saved.i2, n.saved.i3,
-                            emb_carry, e_plan, e_begin, e_perm, e_keys,
+                            emb_carry, e_plan, e_begin, e_perm, e_keys, n.saved.i5 != 0,
                         )
                     elif n.op == EXPAND:
                         # lane ag-ho-core: the VJP of a broadcast copy is the

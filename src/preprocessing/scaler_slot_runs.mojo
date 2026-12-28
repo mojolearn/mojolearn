@@ -9,10 +9,16 @@ slot in place. A NaN X, sample weights or an all-NaN column take the scaler core
 (core/scaler_core.mojo), which the x_prep runner executes over an arena; its ranges form
 (x_prep/transport_abi.mojo XP_RUN_RANGES, core/arena_io.mojo `upload_ranges`) fills an input range from a slot of
 the x_prep store (x_prep/store_slot.mojo X_PREP_STORE) device to device. `scaler_slot_to_xprep` makes that slot from
-the member store's slot: ONE device-to-device copy enqueued on the x_prep context (the member store's take
-synchronized its own context before the member got the id; a store free synchronizes, so the copy completes before
-either slot is released). The rows never visit the host; the same words in the same order as the host gather, so the
+the member store's slot. The rows never visit the host; the same words in the same order as the host gather, so the
 programs compute the same bits.
+
+ONE QUEUE, ONE BUFFER (lane w999). The preprocessing context is the session's (core/session_queue.mojo
+PREPROCESSING_CTX_SLOT), as the x_prep context is, so a slot of either store is read by the other's kernels where it
+lies: the second store files another reference to the SAME buffer (no allocation, no copy, no wait; it was one
+device-to-device copy of the rows, on every fit and transform of a lent X). Every reader of such a slot only reads.
+`_drop` ends the reference and never keeps the buffer as a spare, since the first store still holds it. On a device
+plan's root above 0 the preprocessing context is that device's own and the x_prep store stays on device 0: there the
+rows are copied, once, as before (the plan is the call's, so the make and the free of a slot take the same side).
 
 Both stores are process-wide named slots (core/shared_slot.mojo): this module names the member store by its slot
 name, as core/fold_x_device.mojo names the x_prep store, so importing it pulls neither image's kernels. Only a GPU
@@ -20,16 +26,15 @@ route reaches these (the host image publishes no member store, so its members ne
 
 Lane vdf-tail-a (2026-11-24): the way back. A NaN X's filled block (the MinMax fit's and the transform's NaN fill
 programs) is written by the x_prep ranges runner into an x_prep slot (`scaler_xprep_create`, core/arena_io.mojo slot
-outputs), and `scaler_xprep_to_prep` copies it into a fresh member store slot ONE device-to-device copy on the
-preprocessing context, where the direct slot fit / transform (SCALER_OP_FIT_SLOT / TRANSFORM_SLOT) read it in place:
-the filled block never visits the host. The preprocessing context is named by its slot name
-(preprocessing/estimator.mojo `_DEVCTX_SLOT`; keep the two in step), as the store is.
+outputs), and `scaler_xprep_to_prep` gives it to the member store, where the direct slot fit / transform
+(SCALER_OP_FIT_SLOT / TRANSFORM_SLOT) read it in place: the filled block never visits the host.
 
-Serial by nature: one copy enqueue and one bookkeeping update per call.
+Serial by nature: one bookkeeping update per call (and one copy enqueue on a plan root above 0).
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.device_store import DeviceStore
-from core.neural_context import process_ctx
+from core.neural_context import neural_device_plan, process_ctx
+from core.session_queue import PREPROCESSING_CTX_SLOT
 from core.shared_slot import SharedSlot
 from core.fold_x_device import FOLD_X_STORE
 from x_prep.store_slot import x_prep_ctx
@@ -42,19 +47,28 @@ comptime _PREP_STORE_NAME = (
     else "MojolearnPrepMemberStoreFastV3"
 )
 comptime _PREP_STORE = SharedSlot[DeviceStore, _PREP_STORE_NAME, 3]
-#: preprocessing/estimator.mojo `_DEVCTX_SLOT` (the context the member store and the direct kernels use).
-comptime _PREP_CTX_NAME = (
-    "MojolearnPreprocessingContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    else "MojolearnPreprocessingContextFastV3"
-)
+
+
+@always_inline
+def _one_queue() raises -> Bool:
+    """Whether this call's preprocessing context is the session's, the x_prep store's (module note ONE QUEUE)."""
+    return neural_device_plan().root <= 0
+
+
+def _share(source: DeviceStore, id: Int, store: DeviceStore, words: Int) raises -> Int:
+    """A slot of `store` over the buffer of `source`'s slot `id`, at least `words` words of it: read, never written."""
+    var held = source._held(id, words)
+    return store._file(held^, words)
 
 
 def scaler_slot_to_xprep(prep_id: Int, words: Int) raises -> Int:
-    """A fresh x_prep store slot holding the first `words` words of member store slot `prep_id` (module note);
-    the caller frees it with `scaler_xprep_free` after its program ran.
-    THE DEVICE-WORK LOCK (lane pin-rest, core/device_work_lock.mojo DEVICE_WORK_ROOT0), here and in the two helpers
+    """An x_prep store slot holding the first `words` words of member store slot `prep_id` (module note), which a
+    program only reads; the caller ends it with `scaler_xprep_drop` after its program ran, before the member store's.
+    THE DEVICE-WORK LOCK (lane pin-rest, core/device_work_lock.mojo DEVICE_WORK_ROOT0), here and in the helpers
     below: the x_prep context is fixed at device 0 while the SCALER member holds the caller's plan-root record only,
     so each enqueue on it holds device 0's record too (a nested pair; once per member call, never per element)."""
+    if _one_queue():
+        return _share(_PREP_STORE.get_or_create_ptr()[], prep_id, FOLD_X_STORE.get_or_create_ptr()[], words)
     var hold = DeviceWorkHold(device_work_entry_root0())
     var ctx = x_prep_ctx()
     var store = FOLD_X_STORE.get_or_create_ptr()
@@ -70,8 +84,19 @@ def scaler_slot_to_xprep(prep_id: Int, words: Int) raises -> Int:
     return id
 
 
+def scaler_xprep_drop(id: Int) raises:
+    """End a slot `scaler_slot_to_xprep` made, once the programs that read it have waited (each does before it returns):
+    the reference alone, or on a plan root above 0 the copy."""
+    if _one_queue():
+        var hold = DeviceWorkHold(device_work_entry_root0())
+        FOLD_X_STORE.get_or_create_ptr()[].lent_back(x_prep_ctx(), id)
+        hold.give()
+        return
+    scaler_xprep_free(id)
+
+
 def scaler_xprep_free(id: Int) raises:
-    """Release a slot `scaler_slot_to_xprep` made (waits for the x_prep context: the program that read it)."""
+    """Release a slot `scaler_xprep_create` made (waits for the x_prep context: the program that wrote it)."""
     var hold = DeviceWorkHold(device_work_entry_root0())
     FOLD_X_STORE.get_or_create_ptr()[].free(x_prep_ctx(), id)
     hold.give()
@@ -87,11 +112,14 @@ def scaler_xprep_create(words: Int) raises -> Int:
 
 
 def scaler_xprep_to_prep(xp_id: Int, words: Int) raises -> Int:
-    """A fresh member store slot holding the first `words` words of x_prep slot `xp_id` (lane vdf-tail-a): ONE
-    device-to-device copy enqueued on the preprocessing context, ahead of the direct slot kernels the caller
-    launches there (stream order). The x_prep runner that wrote `xp_id` synchronized its context before it
-    returned. The caller frees the result with `scaler_prep_free`, and `xp_id` only after that kernel ran."""
-    var ctx = process_ctx[_PREP_CTX_NAME]()
+    """A member store slot holding the first `words` words of x_prep slot `xp_id` (lane vdf-tail-a), which the direct slot
+    kernels only read: the slot's own buffer (module note ONE QUEUE), or on a plan root above 0 ONE device-to-device
+    copy enqueued on that device's context, ahead of the kernels the caller launches there (stream order).
+    The caller ends the result with `scaler_prep_drop`, and frees `xp_id` only after that."""
+    if _one_queue():
+        return _share(FOLD_X_STORE.get_or_create_ptr()[], xp_id, _PREP_STORE.get_or_create_ptr()[], words)
+    x_prep_ctx().synchronize()  # another device's queue does not follow the one that wrote a lent slot
+    var ctx = process_ctx[PREPROCESSING_CTX_SLOT]()
     var store = _PREP_STORE.get_or_create_ptr()
     var id = store[].create(ctx, words)
     try:
@@ -104,6 +132,11 @@ def scaler_xprep_to_prep(xp_id: Int, words: Int) raises -> Int:
     return id
 
 
-def scaler_prep_free(id: Int) raises:
-    """Release a slot `scaler_xprep_to_prep` made (waits for the preprocessing context)."""
-    _PREP_STORE.get_or_create_ptr()[].free(process_ctx[_PREP_CTX_NAME](), id)
+def scaler_prep_drop(id: Int) raises:
+    """End a slot `scaler_xprep_to_prep` made, once the kernels that read it have waited (each does before it returns):
+    the reference alone, or on a plan root above 0 the copy."""
+    var ctx = process_ctx[PREPROCESSING_CTX_SLOT]()
+    if _one_queue():
+        _PREP_STORE.get_or_create_ptr()[].lent_back(ctx, id)
+        return
+    _PREP_STORE.get_or_create_ptr()[].free(ctx, id)

@@ -9,6 +9,7 @@
 # A word that names another algorithm with other results or guarantees is never declared here: it runs its own body
 # or is refused in words (linprog's 'highs-ipm' beside a simplex; a tree's name beside a brute-force search).
 mixedmodels.json	method	nelder-mead|nm	alias	statsmodels' short and long name of the Nelder-Mead simplex, the one optimizer here
+statespace.json	method	bfgs|minimize	alias	statsmodels' second spelling: its method='minimize' calls scipy.optimize.minimize with the method its keyword min_method names, and min_method is "BFGS" where none is given (statsmodels 0.15.0 base/optimizer.py `_fit_minimize`, line 381); UnobservedComponents.fit takes no min_method, so the word is always that BFGS
 decomposition.json	svd_solver	covariance_eigh|jacobi	alias	'jacobi' is this library's name of the method that runs for scikit-learn's 'covariance_eigh': the eigenvalue problem of the covariance by Jacobi rotations
 decomposition.json	algorithm	covariance_eigh|jacobi	alias	'jacobi' is this library's name of the method that runs for 'covariance_eigh': the eigenvalue problem of the covariance by Jacobi rotations
 functions/stats.json	method	*	alias	statsmodels' multipletests accepts several spellings of each correction ('b', 'bonf', 'bonferroni'); one correction a code

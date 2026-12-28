@@ -86,7 +86,7 @@ Cost (AGENTS.md "Care"): every refusal and option read is once per public call; 
 fit (the Python doors keep their own copy too: `_y`, `_endog`, `_data`); no loop over rows is added beside the
 kernels' own. The few host loops here are publication loops over one result (one task per call), as the doors'.
 """
-from std.math import ceil, floor, sqrt
+from std.math import ceil, floor
 from std.memory import unsafe_memcpy, bitcast
 from std.atomic import Atomic, Ordering
 from core.member_abi import (
@@ -133,6 +133,7 @@ from sequence.forecast_levels import (
 from tsa.tsa_hw_run import hw_component_gather
 # task T17: the one bodies of GARCH's residual and standardized residual (the fit's objective calls the same)
 from sequence.garch import garch_resid, garch_std_resid
+from core.d64_words import dsqrt64  # the maxlags default's fourth root
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 # lane untangle-nn (2026-12-09): the series-split words, moved UNCHANGED to sequence/forecast_x_words.mojo (the
@@ -747,42 +748,25 @@ comptime _IC_HQIC = 3
 comptime _IC_FPE = 4
 
 
-def _var_logdet(sigma: List[Float32], k: Int, scale: Float64) -> Float64:
-    """The log determinant of `scale` x `sigma` (k x k, symmetric), by an LDL' of its float64 copy; negative infinity
-    of a singular one, which every criterion then prefers, as numpy's slogdet has it."""
-    var a = List[Float64](length=k * k, fill=0.0)
-    for i in range(k * k):  # small-loop(the model's k x k residual covariance)
-        a[i] = Float64(sigma[i]) * scale
-    var total = 0.0
-    for j in range(k):  # small-loop(the model's variables)
-        var d = a[j * k + j]
-        if not (d > 0.0):
-            return bitcast[DType.float64](UInt64(0xFFF0000000000000))
-        total += identical_log64(d)
-        for i in range(j + 1, k):
-            var f = a[i * k + j] / d
-            for c in range(j + 1, k):
-                a[i * k + c] -= f * a[j * k + c]
-    return total
-
-
 def _var_select(call: _CallP, exog: Int, n: Int, k: Int, kt: Int, kx: Int, maxlags: Int, ic: Int) raises -> Int:
     """statsmodels' VAR.select_order: the lag order 0 .. maxlags (from 1 with trend 'n' and no exog) whose fit has the
     least criterion, the first of equal ones, every order fitted on the same last n - maxlags observations. One fit a
-    candidate on the state's own route; each returns sigma_u, whose determinant (k x k) decides."""
+    candidate on the state's own route, which answers one word: the log-determinant of the residuals' cross products
+    (k x k), taken on that route (-inf of a singular one, which every criterion prefers, as numpy's slogdet has it)."""
     var best = -1
     var least = 0.0
     var nobs = n - maxlags
+    var t = Float64(nobs)
+    var over = Float64(k) * identical_log64(t)  # the maximum likelihood covariance is the products over nobs
+    var cross = List[Float32](length=1, fill=0.0)
     for p in range(0 if kt == 1 or kx > 0 else 1, maxlags + 1):  # driver-loop: over the candidate lag orders
         var m = kt + kx + k * p
         var skip = maxlags - p
-        var params = List[Float32](length=m * k, fill=0.0)
-        var sigma = List[Float32](length=k * k, fill=0.0)
-        var resid = List[Float32](length=nobs * k, fill=0.0)
-        _var_run(call, call[].y.data + 4 * skip * k, 0 if kx == 0 else exog + 4 * skip * kx, n - skip, k, p, kt, kx,
-                 params, sigma, resid)
-        var t = Float64(nobs)
-        var ld = _var_logdet(sigma, k, Float64(nobs - m) / t)  # (the maximum likelihood estimate: over nobs)
+        var addresses: List[Int] = [call[].y.data + 4 * skip * k, Int(cross.unsafe_ptr()), 0, 0,
+                                    0 if kx == 0 else exog + 4 * skip * kx]
+        var ints: List[Int] = [n - skip, k, p, kt, kx, 1]
+        _var_solved(entry_ref_call(call[].route.entry, XS_VAR_FIT, addresses, ints, List[Float64]()))
+        var ld = Float64(cross[0]) - over
         var free = Float64(p * k * k + k * (kt + kx))
         var value: Float64
         if ic == _IC_AIC:
@@ -808,7 +792,10 @@ def _var_run(call: _CallP, y: Int, exog: Int, n: Int, k: Int, p: Int, kt: Int, k
     if kx > 0:
         addresses.append(exog)
         ints.append(kx)
-    var code = entry_ref_call(call[].route.entry, XS_VAR_FIT, addresses, ints, List[Float64]())
+    _var_solved(entry_ref_call(call[].route.entry, XS_VAR_FIT, addresses, ints, List[Float64]()))
+
+
+def _var_solved(code: Int) raises:
     if code:
         raise Error("LinAlgError: VAR.fit: the lagged design is rank deficient (Cholesky pivot of column "
             + String(code - 1) + ")")
@@ -854,7 +841,7 @@ def _var_fit(slot: _SlotP, call: _CallP) raises:
         # statsmodels' select_order: the largest order its regressions can estimate, and its default below it
         var largest = max((n - k - kt) // (1 + k), 0)
         if _option_int(call, 3, 0) == 0:
-            p = min(Int(floor(12.0 * sqrt(sqrt(Float64(n) / 100.0)) + 0.5)), largest)
+            p = min(Int(floor(12.0 * dsqrt64(dsqrt64(Float64(n) / 100.0)) + 0.5)), largest)
         elif p > largest:
             raise Error("ValueError: maxlags is too large for the number of observations and the number of equations. "
                 + "The largest model cannot be estimated.")

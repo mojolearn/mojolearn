@@ -1676,6 +1676,12 @@ def method_lines(e, m):
         # sync_state / load_state / close return its held state)
         pre.append("        %s" % call)
         call = "self.%s" % pa["values"]
+    elif pa and pa.get("form") == "with_attributes":
+        # the answer and the named fitted attributes as one tuple while the setting is on (umap-learn's
+        # UMAP.fit_transform with output_dens); layout only: each is the attribute the caller could read
+        pre.append("        _answer = %s" % call)
+        call = "(_answer, %s) if self.%s else _answer" % (
+            ", ".join("self.%s" % py_name(a, "attribute") for a in pa["attributes"]), pa["when_setting"])
     elif pa and pa.get("form") in ("node", "nodes"):
         # lane wiring-rows (parity-main G12 W8): WaveletPacket's node object(s) from the RESULT's path field(s) and
         # the values output (origin/main's `_Node`: path, node_name, level, data); layout only
@@ -1756,6 +1762,9 @@ def method_lines(e, m):
         own = [o["doc"] for o in m.get("outputs") or () if o.get("doc")]
         if len(own) == 1:
             doc += wrap(own[0], "            ")  # (2026-12-16) the one output's own text
+        if pa and pa.get("form") == "with_attributes":
+            doc += wrap("With %s=True the tuple (that array, %s)." % (pa["when_setting"], ", ".join(pa["attributes"])),
+                        "            ")
     if m.get("output_key"):
         doc += ["            Returned as a dict with the one key %r." % m["output_key"]]
     head = doc_head(doc, 8, public)  # (lane thin6-core, item 4: registered rows while the doc table is active)
@@ -3311,8 +3320,8 @@ def function_lines(f, def_name=None):
             args = [s for s in args if s.split("=")[0] != hidden_p]
             if args and args[-1] == "*":
                 args = args[:-1]
-            kw_pre.append("    %s, _shard_counts = _shards_flat(%s, %r, %r)" % (
-                a["name"], a["name"], ps["shards_text"], ps["tensors_text"]))
+            kw_pre.append("    %s, _shard_counts = _shards_flat(%s, %r, %r%s)" % (
+                a["name"], a["name"], ps["shards_text"], ps["tensors_text"], ", True" if ps.get("none_block") else ""))
             values = [(n, "_shard_counts", "None") if n == hidden_p else (n, expr, dflt) for n, expr, dflt in values]
     # (w5-python: deleted "python_kwargs_ignored", `**_ignored`: an unknown keyword was silently swallowed; it is refused
     # as Python refuses it, the function cases' "unknown_keyword")
@@ -3766,6 +3775,12 @@ def static_lines(o, s, def_names, answers):
                                                                       tuple(inner)))
     if answer is not None:
         call = "%s._as(%s, %s)" % (call, "held" if source else "None", "extrapolate" if keeps_word else "None")
+    wraps = s.get("wraps")
+    if wraps:  # (audit w1000a: Rotation.align_vectors answers the Rotation, then the function's other outputs)
+        at = [x["name"] for x in f["outputs"]].index(wraps["output"])
+        return out + ["        made = tuple(%s)" % call,
+                      "        return made[:%d] + (%s._around(%r, made[%d]),) + made[%d:]" % (
+                          at, object_class(o["module"], wraps["object"]), wraps["holds"], at, at + 1)]
     return out + ["        return %s" % call]
 
 
@@ -3925,6 +3940,10 @@ def object_lines(functions, def_names):
                     object_class(module, m["answers"]), change))
                 if m.get("returns"):  # (lane w813: ode.set_integrator answers the object, ode.integrate its y)
                     out.append("        return self" if m["returns"] == "self" else "        return self.%s" % m["returns"])
+            elif m.get("wraps"):  # (audit w1000a: RotationSpline's __call__ answers a Rotation at order 0)
+                w = m["wraps"]
+                out += ["        made = %s" % call, "        return %s._around(%r, made) if %s == %r else made" % (
+                    object_class(module, w["object"]), w["holds"], w["argument"], w["value"])]
             else:
                 out.append("        return %s" % call)
             if m.get("operators"):

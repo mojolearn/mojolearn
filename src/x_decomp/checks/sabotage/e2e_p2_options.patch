@@ -57,44 +57,40 @@ index b2fa47e1d9..bd8de28bc2 100644
  from x_decomp.graph_cells import (
      knn_select_row,
      knn_dense_row,
-@@ -94,6 +97,8 @@ def graph_knn_dense_run(pi: F32Ptr, pw: F32Ptr, po: F32Ptr, n: Int, nn: Int) rai
+@@ -109,6 +112,8 @@ def graph_knn_dense_run(pi: F32Ptr, pw: F32Ptr, po: F32Ptr, n: Int, nn: Int) rai
  def graph_radius_run(pd: F32Ptr, po: F32Ptr, n: Int, r: Float64) raises:
      """`graph_radius_py`'s typed body."""
      var rr = Float32(r)
 +    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE p2: CPU radius 1% wider (the host bindings only)
 +        rr = Float32(r * 1.01)
-     for t in range(n * n):
-         radius_cell(t, pd, n, rr, po)
- 
-@@ -101,8 +106,26 @@ def graph_radius_run(pd: F32Ptr, po: F32Ptr, n: Int, r: Float64) raises:
- def graph_radius_geo_run(pq: F32Ptr, pd: F32Ptr, pg: F32Ptr, nq: Int, n: Int, r: Float64) raises:
-     """`graph_radius_geo_py`'s typed body."""
-     var rr = Float32(r)
--    for t in range(nq * n):
--        radius_geo_cell(t, pq, pd, n, rr, pg)
-+    # SABOTAGE p2: radius_geo_cell with each CPU candidate's query distance moved (the host bindings only)
-+    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
-+        for t in range(nq * n):
-+            var i = t // n
-+            var c = t - i * n
-+            var best = Float32(0)
-+            var found = False
-+            for j in range(n):
-+                var q = pq.unsafe_load(i * n + j)
-+                if ftz(q) <= rr:
-+                    var cand = add(pd.unsafe_load(j * n + c), ftz(q * Float32(1.000003814697265625)))
-+                    if not found:
-+                        best = cand
-+                        found = True
-+                    else:
-+                        best = best if best < cand else cand
-+            pg.unsafe_store(t, best)
-+    else:
-+        for t in range(nq * n):
-+            radius_geo_cell(t, pq, pd, n, rr, pg)
- 
- 
- def graph_lle_iw_run(pi: F32Ptr, pw: F32Ptr, po: F32Ptr, n: Int, nn: Int) raises:
+
+     def row(i: Int) {imm pd, imm n, imm rr, imm po}:
+         for t in range(i * n, (i + 1) * n):  # native data loop (one row of the graph)
+@@ -123,7 +128,23 @@ def graph_radius_geo_run(pq: F32Ptr, pd: F32Ptr, pg: F32Ptr, nq: Int, n: Int, r:
+
+     def row(i: Int) {imm pq, imm pd, imm n, imm rr, imm pg}:
+         for t in range(i * n, (i + 1) * n):  # native data loop (one query's row, each cell folded in ascending j)
+-            radius_geo_cell(t, pq, pd, n, rr, pg)
++            # SABOTAGE p2: radius_geo_cell with each CPU candidate's query distance moved (the host bindings only)
++            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
++                var c = t - i * n
++                var best = Float32(0)
++                var found = False
++                for j in range(n):
++                    var q = pq.unsafe_load(i * n + j)
++                    if ftz(q) <= rr:
++                        var cand = add(pd.unsafe_load(j * n + c), ftz(q * Float32(1.000003814697265625)))
++                        if not found:
++                            best = cand
++                            found = True
++                        else:
++                            best = best if best < cand else cand
++                pg.unsafe_store(t, best)
++            else:
++                radius_geo_cell(t, pq, pd, n, rr, pg)
+
+     xd_parallel(row, nq, nq * n * n)
+
 diff --git a/x_decomp/host.mojo b/x_decomp/host.mojo
 index d26d3d5365..64cde2cfbf 100644
 --- a/x_decomp/host.mojo

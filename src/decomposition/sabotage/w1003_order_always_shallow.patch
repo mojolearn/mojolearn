@@ -1,0 +1,16 @@
+diff --git a/decomposition/sparse_lu_plan.mojo b/decomposition/sparse_lu_plan.mojo
+--- a/decomposition/sparse_lu_plan.mojo
++++ b/decomposition/sparse_lu_plan.mojo
+@@ -429,10 +429,10 @@
+         return plan^
+     # 2 and 3. the fronts, their rows and levels
+     var f = _Fronts(a, tree, relax)
+-    if (spec & ~PERMC_SYMMETRIC) == PERMC_AUTO and f.whole() and f.deep():
++    if (spec & ~PERMC_SYMMETRIC) == PERMC_AUTO and f.whole():  # SABOTAGE w1003-order-always-shallow: the depth is not asked
+         var other_tree = column_tree(a, t, PERMC_SHALLOW | (spec & PERMC_SYMMETRIC))
+         var other = _Fronts(a, other_tree, relax)
+-        if other.whole() and other.cost() < f.cost():
++        if other.whole():  # nor the cost
+             swap(tree, other_tree)
+             swap(f, other)
+     plan.tree_levels = tree.levels

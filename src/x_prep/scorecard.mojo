@@ -53,7 +53,7 @@ from x_prep.prims import quantile_lerp_frac  # audit w530-t20a: the one interpol
 from x_prep.common import F32_MAX
 from x_prep.prims import _f32  # audit w956a: out of x_prep/markers.mojo, whose units this file does not run
 from core.d64_words import dfrom_f32, dge, dle
-from core.d64_words import D64, D64_HALF, D64_ONE, D64_ZERO, dadd, ddiv, deq, dfloor, dfrom_int, dgt, dlt, dmul, dsub, dto_f32, dto_int
+from core.d64_words import D64, D64_HALF, D64_ONE, D64_ZERO, dabs, dadd, dceil_int, ddiv, deq, dfloor, dfrom_int, dgt, dlt, dmul, dsub, dto_f32, dto_int
 # (lane w962) the KS tests' words alone: their tails, which read a law, are the stage of x_prep/ks_tail.mojo, so an edit of a law
 # does not rebuild what compiles this file. The names are imported back for this module's importers
 from x_prep.ks_record import (
@@ -106,24 +106,27 @@ comptime SCQ_MAX_NB = 9
 comptime SCQ_TREND = 10
 comptime SCQ_MIN_EV = 11
 comptime SCQ_MIN_NEV = 12
-comptime SCQ_CAT_MIN = 13
+comptime SCQ_CUT_LOW = 13  # cat_cutoff as given, binary64 in two words (0: None): this one the low half, SCQ_CUT_HIGH the high
 comptime SCQ_HAS_CAT = 14
 comptime SCQ_MAX_EV = 15
 comptime SCQ_MAX_NEV = 16
-comptime SCQ_WORDS = 17
+comptime SCQ_CUT_HIGH = 17
+comptime SCQ_WORDS = 18
 # the plan's float words (qf): min_event_rate_diff, max_pvalue's critical z squared (0: None), 1 for the policy 'all'
 comptime SCQF_WORDS = 3
 
 # THE OPTIONS OF ONE FIT (user_splits, user_splits_fixed, class_weight, outlier_detector, split_digits, optbinning's names). Each
-# follows its own definition: the caller's splits are the prebins; a fixed one is never merged away; class_weight weighs the
-# tree's impurity as scikit-learn's does and no count; an outlier is no record of the fit (`_kept`); a split is rounded before
-# the values are counted, so the table is the table of the splits it shows. Words that
+# follows optbinning 1.1.0 (binning/binning.py `_fit`, binning/outlier.py, binning/preprocessing.py): the caller's splits are the
+# prebins; a fixed one is never merged away; class_weight is a weight a record: it weighs the tree's impurity and every event
+# rate (the table's, the trend's and min_event_rate_diff's, max_pvalue's test, the mean rate of an unseen category), and leaves
+# the counts, and the WoE, IV and JS, whose shares of one class no weight of that class moves; an outlier is no record of the
+# fit (`_kept`); a split is rounded before the values are counted, so the table is the table of the splits it shows. Words that
 # stand after the d words of the request's `kinds` when its method word has SC_MORE added, so a fit without them carries and reads
 # none. A binary64 option is two words, the low one first
 comptime SC_MORE = 4
-comptime SCX_SCALE = 0  # split_digits: 10 to that power (0: the splits as they are)
+comptime SCX_SCALE = 0  # split_digits: 10 to that power; for -k digits, -k (0: the splits as they are)
 comptime SCX_OUTLIER = 1  # SC_OUTLIER_*
-comptime SCX_WEIGHTED = 2  # class_weight: 0 none, 1 the two weights below, 2 'balanced' over the feature's values
+comptime SCX_WEIGHTED = 2  # class_weight: 0 none, 1 the two weights below, 2 'balanced' over every row
 comptime SCX_W0 = 3  # the non-events' weight, a float32's bits
 comptime SCX_W1 = 4  # the events'
 comptime SCX_A = 5  # binary64: the lower quantile; the interval's length; the z-score's threshold
@@ -201,8 +204,8 @@ def sc_wi_stride(n: Int, max_nb: Int, m_max: Int, has_cat: Int) -> Int:
 @always_inline
 def sc_wf_stride(n: Int, max_nb: Int, m_max: Int) -> Int:
     """Float scratch words per feature: the atom values (n), the prebin cut values, the leaf improvements,
-    `_dp_all`'s two lists of a level and the recurrence's values."""
-    return n + 2 * (m_max + 2) + 2 * (max_nb + 1) + sc_dp_words(max_nb, m_max)
+    `_dp_all`'s two lists of a level, the recurrence's values and the groups' rates (`_rates`)."""
+    return n + 2 * (m_max + 2) + 2 * (max_nb + 1) + sc_dp_words(max_nb, m_max) + 3 * m_max * m_max
 
 
 # ---------------------------------------------------------------- small helpers
@@ -328,7 +331,7 @@ struct ScPlan(Copyable, Movable):
     var trend: Int
     var min_ev: Int
     var min_nev: Int
-    var cat_min: Int
+    var cutoff: D64  # cat_cutoff (0: None)
     var has_cat: Int
     var max_ev: Int
     var max_nev: Int
@@ -344,7 +347,7 @@ def sc_plan(q: ScI, qf: ScF) -> ScPlan:
     return ScPlan(Int(q[unsafe_offset=SCQ_N]), Int(q[unsafe_offset=SCQ_D]), Int(q[unsafe_offset=SCQ_S]), Int(q[unsafe_offset=SCQ_METHOD]) % SC_MORE, Int(q[unsafe_offset=SCQ_M]),
                   Int(q[unsafe_offset=SCQ_MIN_PREBIN]), Int(q[unsafe_offset=SCQ_MIN_BIN]), Int(q[unsafe_offset=SCQ_MAX_BIN]), Int(q[unsafe_offset=SCQ_MIN_NB]),
                   Int(q[unsafe_offset=SCQ_MAX_NB]), Int(q[unsafe_offset=SCQ_TREND]), Int(q[unsafe_offset=SCQ_MIN_EV]), Int(q[unsafe_offset=SCQ_MIN_NEV]),
-                  Int(q[unsafe_offset=SCQ_CAT_MIN]), Int(q[unsafe_offset=SCQ_HAS_CAT]), Int(q[unsafe_offset=SCQ_MAX_EV]), Int(q[unsafe_offset=SCQ_MAX_NEV]), qf[unsafe_offset=0],
+                  _join64(q[unsafe_offset=SCQ_CUT_LOW], q[unsafe_offset=SCQ_CUT_HIGH]), Int(q[unsafe_offset=SCQ_HAS_CAT]), Int(q[unsafe_offset=SCQ_MAX_EV]), Int(q[unsafe_offset=SCQ_MAX_NEV]), qf[unsafe_offset=0],
                   qf[unsafe_offset=1], qf[unsafe_offset=2] != Float32(0), Int(q[unsafe_offset=SCQ_METHOD]) >= SC_MORE, False)
 
 
@@ -355,8 +358,13 @@ def sc_more_words(users: Int, prebins: Int) -> Int:
 
 
 @always_inline
+def _join64(low: Int32, high: Int32) -> D64:
+    return UInt64(bitcast[DType.uint32](low)) | (UInt64(bitcast[DType.uint32](high)) << UInt64(32))
+
+
+@always_inline
 def _word64(p: ScI, at: Int) -> D64:
-    return UInt64(bitcast[DType.uint32](p[unsafe_offset=at])) | (UInt64(bitcast[DType.uint32](p[unsafe_offset=at + 1])) << UInt64(32))
+    return _join64(p[unsafe_offset=at], p[unsafe_offset=at + 1])
 
 
 @always_inline
@@ -464,10 +472,10 @@ def _kept(u: ScU, base: Int, cnt: Int, which: Int, x: ScI) -> Tuple[Int, Int]:
         low = _percentile64(u, base, cnt, _word64(x, SCX_A))
         high = _percentile64(u, base, cnt, _word64(x, SCX_B))
     else:
-        # Chen and Shao's highest density interval of a sample (1999): the shortest of the intervals from the i-th sorted value to
-        # the (i + s)-th, s the whole part of interval_length cnt (one step at least), the first on a tie. It holds s + 1 values,
-        # more than the share asked for, and no shorter interval between two values holds as many
-        var step = max(dto_int(dfloor(dmul(_word64(x, SCX_A), dfrom_int(cnt)))), 1)
+        # optbinning 1.1.0 binning/outlier.py `RangeDetector`, 'HDI': the shortest of the intervals from the i-th sorted value to
+        # the (i + s)-th, s = ceil(interval_length cnt), the first on a tie. (Where s is all the values, optbinning's search is over
+        # nothing and numpy raises; here the interval is the whole range, so no value is an outlier)
+        var step = dceil_int(dmul(_word64(x, SCX_A), dfrom_int(cnt)))
         low = _rec64(u, base)
         high = _rec64(u, base + min(step, cnt - 1))
         var width = dsub(high, low)
@@ -480,23 +488,39 @@ def _kept(u: ScU, base: Int, cnt: Int, which: Int, x: ScI) -> Tuple[Int, Int]:
                 low = a
                 high = b
     var reach = dmul(_word64(x, SCX_K), dsub(high, low))
-    return (_first_at_least(u, base, cnt, dsub(low, reach), False), _first_at_least(u, base, cnt, dadd(high, reach), True))
+    var first = _first_at_least(u, base, cnt, dsub(low, reach), False)
+    # (a negative k below -1/2 crosses the fences: every value is outside one of them)
+    return (first, max(first, _first_at_least(u, base, cnt, dadd(high, reach), True)))
 
 
 @always_inline
-def sc_round_split(v: Float32, scale: Int) -> Float32:
-    """numpy.round(v, digits) of a split, scale = 10^digits <= 10^8: rint(v scale) / scale in binary64, where the product is
-    exact; a value of 2^24 or more is whole already."""
-    if not (abs(v) < Float32(16777216.0)):
-        return v
-    var by = dfrom_int(scale)
-    var p = dmul(dfrom_f32(v), by)
+def _rint64(p: D64) -> Int:
+    """The whole number nearest p, |p| <= 2^52, a half to even."""
     var f = dfloor(p)
     var part = dsub(p, f)
     var whole = dto_int(f)
     if dgt(part, D64_HALF) or (deq(part, D64_HALF) and (whole & 1) != 0):
         whole += 1
-    return ftz(dto_f32(ddiv(dfrom_int(whole), by)))
+    return whole
+
+
+@always_inline
+def sc_round_split(v: Float32, scale: Int) -> Float32:
+    """numpy.round(v, digits) of a split. scale = 10^digits <= 10^8: rint(v scale) / scale in binary64, where the product is
+    exact; a value of 2^24 or more is whole already. scale = -k, for -k digits (k <= 39, where every float32 rounds to 0):
+    rint(v / 10^k) 10^k; a quotient of 2^52 or more is whole already."""
+    if scale < 0:
+        var ten = D64_ONE
+        for _ in range(-scale):  # small-loop(at most 39 digits)
+            ten = dmul(ten, dfrom_int(10))
+        var parts = ddiv(dfrom_f32(v), ten)
+        if not (dlt(dabs(parts), dfrom_int(1 << 52))):
+            return v
+        return ftz(dto_f32(dmul(dfrom_int(_rint64(parts)), ten)))
+    if not (abs(v) < Float32(16777216.0)):
+        return v
+    var by = dfrom_int(scale)
+    return ftz(dto_f32(ddiv(dfrom_int(_rint64(dmul(dfrom_f32(v), by))), by)))
 
 
 @fieldwise_init
@@ -528,7 +552,7 @@ def _gini_w(e: Int, t: Int, w0: Float32, w1: Float32) -> Float32:
     var s = add(a, b)
     if not (s > Float32(0)):
         return Float32(0)
-    return div(mul(a, b), s)
+    return mul(a, div(b, s))  # (b / s <= 1: no weight overflows the product)
 
 
 @always_inline
@@ -555,9 +579,6 @@ def _cart_best[WEIGHTED: Bool](lo: Int, hi: Int, msl: Int, at: ScI, ae: ScI, ord
         ne_ += Int(ae[unsafe_offset=a])
     if nt < 2 * msl or ne_ == 0 or ne_ == nt or hi - lo < 2:
         return ScCut(-1, Float32(0))
-    comptime if WEIGHTED:
-        if not (_gini_w(ne_, nt, w0, w1) > Float32(0)):  # a class of weight 0: the node is pure
-            return ScCut(-1, Float32(0))
     var best = -1
     var bscore = F32_MAX
     var lt = 0
@@ -610,10 +631,28 @@ def _group_ok(a: Int, b: Int, ct: ScI, ce: ScI, plan: ScPlan) -> Bool:
 
 
 @always_inline
-def _group_er(a: Int, b: Int, ct: ScI, ce: ScI) -> Float32:
-    var t = Int(ct[unsafe_offset=b + 1]) - Int(ct[unsafe_offset=a])
-    var e = Int(ce[unsafe_offset=b + 1]) - Int(ce[unsafe_offset=a])
-    return div(_f32(e), _f32(t))
+def _rate(e: Int, t: Int, w0: Float32, w1: Float32) -> Float32:
+    """The event rate of e events in t > 0 records, an event weighing w1 and a non-event w0 (both above 0; 1 without
+    class_weight, and then e / t)."""
+    var ev = mul(w1, _f32(e))
+    return div(ev, add(ev, mul(w0, _f32(t - e))))
+
+
+@always_inline
+def _rates(m: Int, mm: Int, ct: ScI, ce: ScI, w0: Float32, w1: Float32, rates: ScF):
+    """Of every group [a, b] of the m > 1 prebins, at a mm + b of three tables of mm^2: its event rate, its events and its
+    records, by weight. Once a feature: the recurrence reads each of them many times for every number of groups and trend."""
+    var events = rates.unsafe_offset(mm * mm)
+    var records = events.unsafe_offset(mm * mm)
+    for a in range(m):
+        for b in range(a, m):
+            var e = Int(ce[unsafe_offset=b + 1]) - Int(ce[unsafe_offset=a])
+            var ne = Int(ct[unsafe_offset=b + 1]) - Int(ct[unsafe_offset=a]) - e
+            var ev = mul(w1, _f32(e))
+            var every = add(ev, mul(w0, _f32(ne)))
+            rates[unsafe_offset=a * mm + b] = div(ev, every)
+            events[unsafe_offset=a * mm + b] = ev
+            records[unsafe_offset=a * mm + b] = every
 
 
 @always_inline
@@ -638,17 +677,20 @@ def _allowed(trend: Int, ph2: Int, ph: Int, er_a: Float32, er_c: Float32, diff: 
 
 
 @always_inline
-def _apart(a: Int, b: Int, c: Int, d: Int, ct: ScI, ce: ScI, z2: Float32) -> Bool:
+def _apart(a: Int, b: Int, c: Int, d: Int, mm: Int, rates: ScF, z2: Float32) -> Bool:
     """Do groups [a, b] and [c, d] pass optbinning's test of two proportions? z = (p1 - p2) / sqrt(p (1 - p)
-    (1 / n1 + 1 / n2)), p the event rate of both together, apart when z^2 >= z2. (Each group holds an event and a
+    (1 / n1 + 1 / n2)), p the event rate of both together, apart when z^2 >= z2, the events and records counted by
+    weight as optbinning 1.1.0 counts them (binning/model_data.py `test_proportions`). (Each group holds an event and a
     non-event: `_group_ok`, so the variance is positive.)"""
-    var n1 = Int(ct[unsafe_offset=b + 1]) - Int(ct[unsafe_offset=a])
-    var e1 = Int(ce[unsafe_offset=b + 1]) - Int(ce[unsafe_offset=a])
-    var n2 = Int(ct[unsafe_offset=d + 1]) - Int(ct[unsafe_offset=c])
-    var e2 = Int(ce[unsafe_offset=d + 1]) - Int(ce[unsafe_offset=c])
-    var gap = sub(div(_f32(e1), _f32(n1)), div(_f32(e2), _f32(n2)))
-    var p = div(_f32(e1 + e2), _f32(n1 + n2))
-    var var_ = mul(mul(p, sub(Float32(1), p)), add(div(Float32(1), _f32(n1)), div(Float32(1), _f32(n2))))
+    var i = a * mm + b
+    var j = c * mm + d
+    var events = rates.unsafe_offset(mm * mm)
+    var records = events.unsafe_offset(mm * mm)
+    var n1 = records[unsafe_offset=i]
+    var n2 = records[unsafe_offset=j]
+    var gap = sub(rates[unsafe_offset=i], rates[unsafe_offset=j])
+    var p = div(add(events[unsafe_offset=i], events[unsafe_offset=j]), add(n1, n2))
+    var var_ = mul(mul(p, sub(Float32(1), p)), add(div(Float32(1), n1), div(Float32(1), n2)))
     return div(mul(gap, gap), var_) >= z2
 
 
@@ -670,6 +712,7 @@ def _dp_all(trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, ct: ScI, 
     group or back out of one; past them the best partition so far is returned, `whole` False."""
     var left = SC_ALL_VISITS
     var mm = plan.m_max
+    var rates = dpv.unsafe_offset(sc_dp_words(plan.max_nb, mm))
     var w = plan.max_nb + 1
     var phase = level.unsafe_offset(w)
     var next_ = level.unsafe_offset(2 * w)
@@ -708,7 +751,7 @@ def _dp_all(trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, ct: ScI, 
                     continue
                 var a = Int(level[unsafe_offset=k])
                 var b = (Int(level[unsafe_offset=k - 1]) if k > 0 else m) - 1
-                var er_c = _group_er(a, b, ct, ce)
+                var er_c = rates[unsafe_offset=a * mm + b]
                 var it = Int(next_[unsafe_offset=k])
                 var stepped = False
                 while it < a * nph:
@@ -720,12 +763,12 @@ def _dp_all(trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, ct: ScI, 
                         continue
                     if found and not (add(dpv[unsafe_offset=pix], sums[unsafe_offset=k]) > best):
                         continue
-                    if not _allowed(trend, ph2, Int(phase[unsafe_offset=k]), _group_er(a2, a - 1, ct, ce), er_c, plan.diff):
+                    if not _allowed(trend, ph2, Int(phase[unsafe_offset=k]), rates[unsafe_offset=a2 * mm + a - 1], er_c, plan.diff):
                         continue
                     var apart = True
                     for r in range(k + 1):  # against every group chosen
                         var last = (Int(level[unsafe_offset=r - 1]) if r > 0 else m) - 1
-                        if not _apart(a2, a - 1, Int(level[unsafe_offset=r]), last, ct, ce, plan.z2):
+                        if not _apart(a2, a - 1, Int(level[unsafe_offset=r]), last, mm, rates, plan.z2):
                             apart = False
                             break
                     if not apart:
@@ -754,6 +797,7 @@ def _dp[PAIRS: Bool](trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, 
     from the words after `ce` (the scratch's `flags`), which count the fixed splits up to each prebin's start. (`_dp_all` walks
     the states left here, so it needs no test of its own.)"""
     var mm = plan.m_max
+    var rates = dpv.unsafe_offset(sc_dp_words(plan.max_nb, mm))
     var g_hi = min(plan.max_nb, m)
     var nph = 2 if (trend == SC_TREND_PEAK or trend == SC_TREND_VALLEY) else 1
     var pin = ce.unsafe_offset(mm + 2)
@@ -786,15 +830,15 @@ def _dp[PAIRS: Bool](trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, 
                         continue
                     if a == 0:
                         continue
-                    var er_c = _group_er(a, b, ct, ce)
+                    var er_c = rates[unsafe_offset=a * mm + b]
                     var found = False
                     var bestv = Float32(0)
                     var barg = -2
                     for a2 in range(a):
                         comptime if PAIRS:
-                            if not _apart(a2, a - 1, a, b, ct, ce, plan.z2):
+                            if not _apart(a2, a - 1, a, b, mm, rates, plan.z2):
                                 continue
-                        var er_a = _group_er(a2, a - 1, ct, ce)
+                        var er_a = rates[unsafe_offset=a2 * mm + a - 1]
                         for ph2 in range(nph):
                             var pix = (((g - 1) * mm + a2) * mm + (a - 1)) * 2 + ph2
                             if Int(back[unsafe_offset=pix]) == -2:
@@ -899,12 +943,13 @@ def sc_bin_fit_unit(j: Int, x: ScF, y: ScI, kinds: ScI, special: ScF, q: ScI, qf
 
 
 @always_inline
-def _user_groups(x: ScI, users: Int, prebins: Int, at: ScI, ae: ScI, av: ScF, na: Int, cat_min: Int, u: ScU, ub: Int, ordp: ScI,
+def _user_groups(x: ScI, users: Int, prebins: Int, at: ScI, ae: ScI, av: ScF, na: Int, u: ScU, ub: Int, ordp: ScI,
                  ps: ScI, pt: ScI, pe: ScI, place: ScI, group_at: ScI, mut oth_t: Int, mut oth_e: Int) -> Int:
     """A categorical feature's prebins from user_splits: each group's categories are one prebin and the groups stand in the
-    order of their event rates (equal ones as given), as single categories do; a category in no group, or one below cat_cutoff,
-    goes to the others row. Writes the atoms' order `ordp`, the prebins' starts `ps` and, in group_at[place], the group that
-    stands there; answers the number of atoms placed."""
+    order of their event rates by count (equal ones as given: optbinning's sort of them is not stable), as single categories do;
+    a category in no group goes to the others row, and cat_cutoff takes none out of a group (optbinning 1.1.0
+    binning/preprocessing.py `split_data` applies it only without user_splits). Writes the atoms' order `ordp`, the prebins'
+    starts `ps` and, in group_at[place], the group that stands there; answers the number of atoms placed."""
     for g in range(prebins):
         pt[unsafe_offset=g] = Int32(0)
         pe[unsafe_offset=g] = Int32(0)
@@ -923,7 +968,7 @@ def _user_groups(x: ScI, users: Int, prebins: Int, at: ScI, ae: ScI, av: ScF, na
                 lo = mid + 1
             else:
                 hi = mid
-        if t < cat_min or lo >= users or key(bitcast[DType.float32](values[unsafe_offset=lo])) != kv:
+        if lo >= users or key(bitcast[DType.float32](values[unsafe_offset=lo])) != kv:
             oth_t += t
             oth_e += e
             continue
@@ -995,6 +1040,15 @@ def sc_bin_fit_sorted(j: Int, kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: 
         users = Int(x[unsafe_offset=SCX_USERS])
         prebins = Int(x[unsafe_offset=SCX_PREBINS])
         fixed = x[unsafe_offset=SCX_FIXED] != 0
+        weighted = x[unsafe_offset=SCX_WEIGHTED] != 0
+        if x[unsafe_offset=SCX_WEIGHTED] == 2:
+            # scikit-learn's 'balanced' over every row of y (the missing, the special and the outliers' too, as optbinning weighs
+            # them before it parts them): count / (2 the class's count)
+            w0 = div(_f32(n), _f32(2 * max(n - e_tot, 1)))
+            w1 = div(_f32(n), _f32(2 * max(e_tot, 1)))
+        elif weighted:
+            w0 = bitcast[DType.float32](x[unsafe_offset=SCX_W0])
+            w1 = bitcast[DType.float32](x[unsafe_offset=SCX_W1])
         var which = Int(x[unsafe_offset=SCX_OUTLIER])
         if which != SC_OUTLIER_NONE and not cat and cnt > 0:
             var kept = _kept(u, ub, cnt, which, x)
@@ -1005,17 +1059,6 @@ def sc_bin_fit_sorted(j: Int, kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: 
             total = n - (cnt - (kept[1] - kept[0]))
             cnt = kept[1] - kept[0]
             ub += kept[0]
-        weighted = x[unsafe_offset=SCX_WEIGHTED] != 0
-        if weighted:
-            w0 = bitcast[DType.float32](x[unsafe_offset=SCX_W0])
-            w1 = bitcast[DType.float32](x[unsafe_offset=SCX_W1])
-        if x[unsafe_offset=SCX_WEIGHTED] == 2:
-            # scikit-learn's 'balanced' over the values the tree is given: count / (2 the class's count)
-            var events = 0
-            for p in range(cnt):
-                events += Int(u[unsafe_offset=ub + p] & UInt64(1))
-            w0 = div(_f32(cnt), _f32(2 * max(cnt - events, 1)))
-            w1 = div(_f32(cnt), _f32(2 * max(events, 1)))
     var ne_tot = total - e_tot
     # 2. grouped into atoms
     var at = wi.unsafe_offset(j * sc_wi_stride(n, bmax, mm, plan.has_cat))
@@ -1058,13 +1101,14 @@ def sc_bin_fit_sorted(j: Int, kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: 
     var oth_t = 0
     var oth_e = 0
     if cat and prebins > 0:
-        npos = _user_groups(x, users, prebins, at, ae, av, na, plan.cat_min, u, ub, ordp, ps, pt, pe, leaf_hi, leaf_lo, oth_t,
-                            oth_e)
+        npos = _user_groups(x, users, prebins, at, ae, av, na, u, ub, ordp, ps, pt, pe, leaf_hi, leaf_lo, oth_t, oth_e)
     elif cat:
         npos = 0
+        # cat_cutoff is a share of this feature's values (optbinning 1.1.0 binning/preprocessing.py `categorical_cutoff`)
+        var cat_min = dceil_int(dmul(plan.cutoff, dfrom_int(cnt)))
         for a in range(na):
             var t = Int(at[unsafe_offset=a])
-            if t < plan.cat_min:
+            if t < cat_min:
                 oth_t += t
                 oth_e += Int(ae[unsafe_offset=a])
                 continue
@@ -1267,6 +1311,8 @@ def sc_bin_fit_sorted(j: Int, kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: 
         for k in range(m):
             ct[unsafe_offset=k + 1] = Int32(Int(ct[unsafe_offset=k]) + Int(pt[unsafe_offset=k]))
             ce[unsafe_offset=k + 1] = Int32(Int(ce[unsafe_offset=k]) + Int(pe[unsafe_offset=k]))
+        if m > 1 and bmax > 1:
+            _rates(m, mm, ct, ce, w0, w1, dpv.unsafe_offset(sc_dp_words(bmax, mm)))
         var tries = 1
         if plan.trend == SC_TREND_AUTO:
             tries = 4
@@ -1336,7 +1382,7 @@ def sc_bin_fit_sorted(j: Int, kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: 
         rowi[unsafe_offset=3 * r + 1] = Int32(e)
         rowi[unsafe_offset=3 * r + 2] = Int32(t - e)
         var st = sc_row_stats(e, t, e_tot, ne_tot)
-        rowf[unsafe_offset=4 * r] = st.er
+        rowf[unsafe_offset=4 * r] = _rate(e, t, w0, w1) if weighted and st.er > Float32(0) else st.er
         rowf[unsafe_offset=4 * r + 1] = st.woe
         rowf[unsafe_offset=4 * r + 2] = st.iv
         rowf[unsafe_offset=4 * r + 3] = st.js
@@ -1345,7 +1391,7 @@ def sc_bin_fit_sorted(j: Int, kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: 
     of_[unsafe_offset=SCF_IV] = iv_tot
     of_[unsafe_offset=SCF_JS] = js_tot
     if total > 0:
-        of_[unsafe_offset=SCF_UNSEEN] = div(_f32(e_tot), _f32(total))
+        of_[unsafe_offset=SCF_UNSEEN] = _rate(e_tot, total, w0, w1)
     if lost:
         oi[unsafe_offset=SCO_STATUS] = Int32(SC_STATUS_FIXED_LOST)
         sp_out[unsafe_offset=0] = lost_split
@@ -1373,11 +1419,10 @@ comptime SC_METRIC_SCORE = 3
 
 
 @always_inline
-def sc_bin_row[UNSEEN: Bool](j: Int, v: Float32, bmax: Int, cstride: Int, s: Int, kinds: ScI, special: ScF, bi: ScI, bf: ScF,
-                             cv: ScF, cb: ScI) -> Int:
-    """The table row of value v of feature j: missing (NaN), special (a special code), the category's row (one that was
-    not in the fit: SC_ROW_UNSEEN where UNSEEN, else the missing row, whose points the score adds), or the count of the
-    feature's splits <= v."""
+def sc_bin_row(j: Int, v: Float32, bmax: Int, cstride: Int, s: Int, kinds: ScI, special: ScF, bi: ScI, bf: ScF,
+               cv: ScF, cb: ScI) -> Int:
+    """The table row of value v of feature j: missing (NaN), special (a special code), the category's row (SC_ROW_UNSEEN for
+    one that was not in the fit), or the count of the feature's splits <= v."""
     if v != v:
         return bmax + 1
     for k in range(s):  # small-loop(special codes: the caller's list)
@@ -1399,7 +1444,7 @@ def sc_bin_row[UNSEEN: Bool](j: Int, v: Float32, bmax: Int, cstride: Int, s: Int
                 hi = mid
             else:
                 return Int(cb[unsafe_offset=base + mid])
-        return SC_ROW_UNSEEN if UNSEEN else bmax + 1
+        return SC_ROW_UNSEEN
     var ns = Int(oi[unsafe_offset=SCO_NSPLITS])
     var sp = bf.unsafe_offset(j * sc_of_stride(bmax)).unsafe_offset(SCF_HEAD)
     var lo = 0
@@ -1421,7 +1466,7 @@ def sc_apply_unit(t: Int, x: ScF, d: Int, metric: Int, spec_const: Bool, spec_va
     category: the mean event rate, its WoE, ln of an odds ratio of 1, 0, and no bin, the index -1)."""
     var i = t // d
     var j = t - i * d
-    var r = sc_bin_row[True](j, x[unsafe_offset=t], bmax, cstride, s, kinds, special, bi, bf, cv, cb)
+    var r = sc_bin_row(j, x[unsafe_offset=t], bmax, cstride, s, kinds, special, bi, bf, cv, cb)
     if r == SC_ROW_UNSEEN:
         var head = bf.unsafe_offset(j * sc_of_stride(bmax))
         var given = head[unsafe_offset=SCF_UNSEEN_GIVEN] != Float32(0)
@@ -1447,26 +1492,33 @@ def sc_apply_unit(t: Int, x: ScF, d: Int, metric: Int, spec_const: Bool, spec_va
 def sc_score_unit(i: Int, x: ScF, d: Int, bmax: Int, cstride: Int, s: Int, kinds: ScI, special: ScF, bi: ScI,
                   bf: ScF, cv: ScF, cb: ScI, points: ScF, base_points: Float32, out_f: ScF):
     """Row i's score: the intercept's points (0 unless intercept_based) plus the points of each feature's row,
-    folded over the features in ascending order."""
+    folded over the features in ascending order. A category not in the fit takes the row cat_unknown names, else the
+    missing row: optbinning 1.1.0 scorecard/scorecard.py `score` looks the points up by the metric 'indices', whose -1
+    is the last row, the missing one. (The entry has checked that the table holds the row: `sc_row_held`.)"""
     var acc = base_points
     var rows = sc_rows(bmax)
     for j in range(d):
-        var r = sc_bin_row[False](j, x[unsafe_offset=i * d + j], bmax, cstride, s, kinds, special, bi, bf, cv, cb)
+        var r = sc_bin_row(j, x[unsafe_offset=i * d + j], bmax, cstride, s, kinds, special, bi, bf, cv, cb)
+        if r == SC_ROW_UNSEEN:
+            var head = bf.unsafe_offset(j * sc_of_stride(bmax))
+            r = Int(head[unsafe_offset=SCF_UNSEEN]) if head[unsafe_offset=SCF_UNSEEN_GIVEN] != Float32(0) else SC_ROW_UNSEEN
+            if r < 0:
+                r = bmax + 1
         acc = add(acc, points[unsafe_offset=j * rows + r])
     out_f[unsafe_offset=i] = acc
 
 
 @always_inline
+def sc_row_held(r: Int, bmax: Int, bins: Int, others: Int) -> Bool:
+    """Is r a row of a feature's table: one of its regular rows, special, missing, or others when that one holds records?"""
+    return (r >= 0 and r < bins) or r == bmax or r == bmax + 1 or (r == bmax + 2 and others > 0)
+
+
+@always_inline
 def _row_present(j: Int, r: Int, bmax: Int, bi: ScI) -> Bool:
-    """A row of feature j's table: its regular rows, special, missing, and others when it holds records."""
+    """`sc_row_held` of feature j's words."""
     var oi = bi.unsafe_offset(j * sc_oi_stride(bmax))
-    if r < Int(oi[unsafe_offset=SCO_NBINS]):
-        return True
-    if r == bmax or r == bmax + 1:
-        return True
-    if r == bmax + 2:
-        return Int(oi[unsafe_offset=SCO_HEAD + 3 * r]) > 0
-    return False
+    return sc_row_held(r, bmax, Int(oi[unsafe_offset=SCO_NBINS]), Int(oi[unsafe_offset=SCO_HEAD + 3 * (bmax + 2)]))
 
 
 comptime SC_SCALE_PDO_ODDS = 0

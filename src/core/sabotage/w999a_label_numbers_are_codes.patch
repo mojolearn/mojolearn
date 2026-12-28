@@ -1,0 +1,12 @@
+diff --git a/core/member_label_one.mojo b/core/member_label_one.mojo
+--- a/core/member_label_one.mojo
++++ b/core/member_label_one.mojo
+@@ -87,7 +87,7 @@
+     words.append(member_label_one_word(labels))
+     for c in range(count):  # small-loop(the classes, once per such fit)
+         var kind = SCORER_LABEL_NUMBER
+-        words.append(member_label_number(labels, c, kind))
++        words.append(Float64(c))  # SABOTAGE w999a-label-numbers-are-codes: a regression scorer compares class codes
+         words.append(Float64(kind))
+     return words^
+

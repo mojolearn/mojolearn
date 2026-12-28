@@ -19,8 +19,8 @@ column's DeviceOps, so the GPU path is GPU only, as the fits'. No estimator is m
                              form (0 an int, 1 a fraction), 7 min_cluster_size's form (0 an int, 1 a fraction, 2
                              None), 8 predecessor_correction; floats 3 min_samples, 0 min_cluster_size... see `_op_xi`
   every op  ints 10 + k the dtype word of address k: with core/device_write.mojo's device bit the array is read where it
-            lies on the device, and the call's array answers stay there (lane w913b). sample_weight has no such word: the
-            seeding (cluster/plus_plus_cells.mojo) takes a list. A bandwidth is a number, and the clusters of
+            lies on the device, and the call's array answers stay there (lane w913b). sample_weight's is ints 11 (lane
+            w997: the seeding reads the weights from a slot of the column). A bandwidth is a number, and the clusters of
             cluster_optics_xi, found on the device, come home as the list the body answers (x_cluster/optics_xi_device.mojo):
             host values.
   result    the RESULT handle this entry mints (core/result_store.mojo `result_mint`; "entry_result")
@@ -74,10 +74,15 @@ def _op_kmeans_plusplus[O: ClusterOps](mut ops: O, a: _IntP, q: _IntP, mut field
     var d = q[unsafe_offset=1]
     var k = fn_word_int(q, 2)
     var seed = fn_word_int(q, 3) if fn_given(q, 4) else 0  # None: the fixed seed 0 (AGENTS.md "Unseeded calls")
-    var weights = read_f32(a[unsafe_offset=1], n) if a[unsafe_offset=1] != 0 else List[Float32]()
     var there = _there(q, 0)
     var xs = ops.lend(a[unsafe_offset=0], n * d, there)
-    var picks = kmeans_plusplus_run(ops, xs, n, d, k, seed, fn_word_int(q, 9), weights)
+    # lane w997 (OPEN_WORK E0 w913b (5)): sample_weight read where it lies. It goes into a float slot of the column
+    # as X does (`lend`: a device array's words lent with no copy, host words put there once), and the seeding reads
+    # the slot. Before: a host copy into a list here, then the seeding's upload of the list, and a weight given on
+    # the device had to come home first.
+    var weights = List[Float32]()
+    var ws = ops.lend(a[unsafe_offset=1], n, _there(q, 1)) if a[unsafe_offset=1] != 0 else -1
+    var picks = kmeans_plusplus_run(ops, xs, n, d, k, seed, fn_word_int(q, 9), weights, ws)
     if not there:  # (X is here: the k rows are taken from it, and the row numbers alone come down)
         var rows = ops.get_i(picks, k)
         fields.append(result_words(String("centers"), host_rows(a[unsafe_offset=0], d, rows), 2, d))

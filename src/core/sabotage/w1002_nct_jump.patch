@@ -1,0 +1,11 @@
+diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
+--- a/core/contin_d64.mojo
++++ b/core/contin_d64.mojo
+@@ -1733,6 +1733,6 @@
+     if dgt(place, D64_ONE) == lower:
+         return True
+     var fallen = dmul(a, dsub(dmul(dsub(place, D64_ONE), dadd(place, D64_ONE)), dmul(D64_TWO, high)))
+-    return not dgt(fallen, _JUMP_LOST)
++    return False  # SABOTAGE w1002-nct-jump: a step of Phi inside the density keeps the peak's own step, both columns
+
+

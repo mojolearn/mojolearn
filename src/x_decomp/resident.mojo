@@ -75,6 +75,7 @@ from x_decomp.qr_bounded import QRB_CELLS
 from x_decomp.jacobi_par import PJ_TPB, sym_from_triangle_kernel
 from x_decomp.linalg_types import _validate_shape
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.fold_x_device import fold_x_store_into  # audit w997a: a pool matrix into a slot the caller owns
 # split-stack-linalg (2026-12-08): two LEAVES moved out of this module unchanged and imported back (every importer of
 # these names from x_decomp.resident reads the same values): the pool's layout, slot and reader, and the resident-route
 # switches
@@ -268,9 +269,15 @@ def dev_upload_finite_run(i: Int, src: F32Ptr, cnt: Int) raises -> Int:
 
 
 def dev_download_run(i: Int, dst: F32Ptr, cnt: Int) raises -> Int:
-    """The device matrix into host floats, after every launch before it."""
+    """The device matrix into host floats, after every launch before it. A negative `dst` is THE FOLD X WORD of a slot
+    the caller owns (core/fold_x_device.mojo; audit w997a: the mirror of `_up_into`'s read of one): one device-to-device
+    copy into it, waited, and nothing comes to the host (a fitted matrix a neighbour tree is built over)."""
     var buffer = pool_buffer(i, cnt)
     var ctx = xd_ctx()
+    if Int(dst) < 0:
+        fold_x_store_into(ctx, Int(dst), buffer, cnt)
+        _ = buffer^
+        return cnt
     _down(ctx, buffer, dst, cnt)
     ctx.synchronize()
     _ = buffer^

@@ -36,15 +36,16 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.d64_words import dw, dv
 from mixedmodels.common import (
-    F64P, I32P, MmLayout, mm_ptr, mm_tasks, mm_gather, mm_leaf_count, mm_theta_count, mm_theta_identity, mm_inf,
+    F64P, I32P, MmLayout, mm_ptr, mm_iptr, mm_tasks, mm_leaf_count, mm_theta_count, mm_theta_identity, mm_inf,
 )
 from mixedmodels.wptr import mm_wptr, mm_sptr, mm_addr_w
 from mixedmodels.gee_words import WP, mmw_tree_fold_host
 from mixedmodels.lmm_words import (
-    I32W, lmm_stat_width, lmm_eval_width, lmm_work_width, mmw_theta_lower, lmm_suff_body_w, lmm_leaf_w,
+    I32W, lmm_stat_width, lmm_eval_width, lmm_work_width, mmw_theta_lower, lmm_suff_unit_w, lmm_suff_fold_w, lmm_leaf_w,
     lmm_finish_w, lmm_cov_w, lmm_blup_w, mm_fitted_row_w, LMM_EV_F, LMM_EV_RSS, LMM_EV_LOGDET, LMM_EV_LEN,
     lmm_hess_width, lmm_hess_work_width, lmm_hess_finish_width, lmm_hess_leaf_w, lmm_hess_cov_w,
 )
+from mixedmodels.blocks import BlockPlan
 from mixedmodels.nm import MmNelderMead
 
 
@@ -59,7 +60,7 @@ def lmm_info_singular_text() -> String:
 
 
 struct LmmData(Movable):
-    """A fit's sufficient statistics per group (computed once, lmm_suff_body_w per group) and its sizes."""
+    """A fit's sufficient statistics per group (computed once, an element of a block of rows a unit) and its sizes."""
     var stats: List[Float64]
     var n: Int
     var p: Int
@@ -67,28 +68,54 @@ struct LmmData(Movable):
     var groups: Int
 
     def __init__(out self, y: F64P, x: F64P, z: F64P, n: Int, p: Int, q: Int, layout: MmLayout):
-        var yg = mm_gather(y, 1, layout.order)
-        var xg = mm_gather(x, p, layout.order)
-        var zg = mm_gather(z, q, layout.order)
+        # the rows [z, x, y] in group order (the device's `lmm_rows_kernel`)
+        var stride = q + p + 1
+        var rows = List[Float64](length=max(n * stride, 1), fill=0.0)
+        var rp = mm_ptr(rows)
+        var op = mm_iptr(layout.order)
+        var r_units = mm_tasks(n, n * stride)
+        var r_chunk = host_predict_chunk(n, r_units)
+
+        def gather(unit: Int) {imm r_chunk, imm n, imm p, imm q, imm stride, imm op, imm y, imm x, imm z, imm rp}:
+            for k in range(unit * r_chunk, min((unit + 1) * r_chunk, n)):  # this task's sorted positions
+                var r = op[unsafe_offset=k]
+                for a in range(q):  # small-loop(columns)
+                    rp[unsafe_offset=k * stride + a] = z[unsafe_offset=r * q + a]
+                for a in range(p):  # small-loop(columns)
+                    rp[unsafe_offset=k * stride + q + a] = x[unsafe_offset=r * p + a]
+                rp[unsafe_offset=k * stride + q + p] = y[unsafe_offset=r]
+
+        host_parallelize(gather, r_units)
         var g_count = layout.groups
         var width = lmm_stat_width(p, q)
-        var stats = List[Float64](length=g_count * width if g_count > 0 else 1, fill=0.0)
+        var plan = BlockPlan(layout.starts, width, 1 << 60)  # no batches: the statistics stay for the fit
+        var elements = plan.blocks() * width
+        var stats = List[Float64](length=max(elements, 1), fill=0.0)
         var sp = mm_wptr(stats)
-        var yp = mm_wptr(yg)
-        var xp = mm_wptr(xg)
-        var zp = mm_wptr(zg)
+        var rw = mm_wptr(rows)
         var starts = mm_sptr(layout.starts)
-        var units = mm_tasks(g_count, n * width)
-        var chunk = host_predict_chunk(g_count, units)
+        var cut = mm_sptr(plan.cut)
+        var units = mm_tasks(elements, n * width)
+        var chunk = host_predict_chunk(elements, units)
 
-        def task(unit: Int) {imm chunk, imm g_count, imm yp, imm xp, imm zp, imm p, imm q, imm starts, imm sp}:
-            for g in range(unit * chunk, min((unit + 1) * chunk, g_count)):  # this task's groups (each its own slot)
-                lmm_suff_body_w(yp, xp, zp, p, q, starts, g, sp)
+        def task(unit: Int) {imm chunk, imm elements, imm g_count, imm rw, imm p, imm q, imm starts, imm cut, imm sp}:
+            for e in range(unit * chunk, min((unit + 1) * chunk, elements)):  # this task's elements (each its own word)
+                lmm_suff_unit_w(e, rw, p, q, starts, cut, g_count, sp)
 
         host_parallelize(task, units)
-        _ = len(yg)
-        _ = len(xg)
-        _ = len(zg)
+        if plan.most > 1:
+            var folds = g_count * width
+            var f_units = mm_tasks(folds, elements)
+            var f_chunk = host_predict_chunk(folds, f_units)
+
+            def fold(unit: Int) {imm f_chunk, imm folds, imm g_count, imm p, imm q, imm cut, imm sp}:
+                for e in range(unit * f_chunk, min((unit + 1) * f_chunk, folds)):  # this task's elements
+                    lmm_suff_fold_w(e, p, q, cut, g_count, sp)
+
+            host_parallelize(fold, f_units)
+        _ = len(plan.cut)
+        _ = len(rows)
+        _ = len(layout.order)
         _ = len(layout.starts)
         self.stats = stats^
         self.n = n

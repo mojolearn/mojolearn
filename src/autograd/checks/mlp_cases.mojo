@@ -21,7 +21,7 @@ def check_mlp_continuation[E: Exec](mut ex: E, solver: Int) raises:
     var losses = List[Float32](length=2, fill=0)
     var moments = List[Float32](length=2 * net.n_params(), fill=0)
     var order = List[Float32](length=3, fill=0)
-    var progress = MLPProgress(0, 0, 0, 731, 731, 0, 1, 1, 0)
+    var progress = MLPProgress(0, 0, 0, 731, 731, 0, 0, 0, 0)
     # The first run is the uninterrupted reference; the next two share only
     # the state exported to the public boundary between calls.
     for call in range(3):

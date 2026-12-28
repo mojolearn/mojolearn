@@ -1,0 +1,11 @@
+diff --git a/x_prep/stats_ktests.mojo b/x_prep/stats_ktests.mojo
+--- a/x_prep/stats_ktests.mojo
++++ b/x_prep/stats_ktests.mojo
+@@ -609,6 +609,6 @@
+     # (lane w1002: the statistics tests' one normal p-value, whose far tail holds its last places; two plain tails stood here. TAIL's
+     # codes are the function's, D_TAIL_TWO_SIDED .. D_TAIL_GREATER; NaN for a NaN statistic)
+     _put_d(f, p(q, 5) + 2 * t, stat)
+-    _put_d(f, p(q, 6) + 2 * t, d_normal_p(stat, p(q, 8)))
++    _put_d(f, p(q, 6) + 2 * t, dmul(dfrom_int(2 if p(q, 8) == 0 else 1), dexp(d_log_ndtr(dneg(dabs(stat))))))  # SABOTAGE w1002a-normaltest-far: the far p-value by one word of its logarithm
+
+

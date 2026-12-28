@@ -72,12 +72,13 @@
           "type": "enum",
           "default": "euclidean",
           "pack": {"word": 6},
-          "spellings": {"euclidean": 1, "l2": 1},
-          "enum_text": "mojolearn HDBSCAN: metric must be 'euclidean' (cuML's L2SqrtExpanded, the one fit_hdbscan accepts), got {repr}",
+          "spellings": {"euclidean": 1, "l2": 1, "minkowski": 1, "seuclidean": 1, "mahalanobis": 1},
+          "enum_text": "mojolearn HDBSCAN: metric must be one of 'euclidean' ('l2'), 'seuclidean', 'mahalanobis' or 'minkowski' (at p = 2, with the weights of metric_params), got {repr}. The fit builds its core distances and its mutual-reachability spanning tree from euclidean distances between the rows; it serves the metrics that are a euclidean distance of rows moved by the metric's map. A distance with no such map ('manhattan', 'chebyshev', 'cosine', another minkowski power) and 'precomputed' are not served: the distance stages have no other cell and read rows, not a distance matrix",
           "kind_texts": ["", "", "", "", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit_data",
           "value": "str|int",
-          "doc": "Distance metric; only 'euclidean' (or 'l2')."
+          "note": "lane w997 (OPEN_WORK B.5, the refusals the table of 2026-12-23 never held): was 'euclidean' / 'l2' only. scikit-learn's HDBSCAN takes any pairwise_distances metric and 'precomputed'. Served now, all as word 6 = 1 (the fit's one distance, euclidean): 'seuclidean', 'mahalanobis' and 'minkowski', whose values metric_params' hook reads (neighbors/metric_params_schema.mojo) and whose rows hdbscan/hdbscan_member.mojo `_fit_owned` moves into the metric's space before the fit (neighbors/metric_space.mojo), so the labels, core distances and probabilities are the metric's. Still refused, in the words above: the distances with no euclidean form and 'precomputed' (the device fit's k-NN and mutual-reachability stages and the host oracle's are euclidean cells over rows)",
+          "doc": "Distance metric: 'euclidean' (or 'l2', the default), 'seuclidean' (the variances V in metric_params), 'mahalanobis' (the covariance V or its inverse VI in metric_params) or 'minkowski' at p = 2, which is the euclidean distance, weighted by 'w' in metric_params when given. Other metrics and 'precomputed' are refused."
         },
         {
           "name": "cluster_selection_method",
@@ -144,12 +145,12 @@
         },
         {
           "name": "metric_params",
-          "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
-          "refuse_text": "NotImplementedError: mojolearn HDBSCAN: metric_params is not taken; metric='euclidean' takes no keywords",
-          "kind_texts": ["", "", "", "", ""],
+          "type": "hook", "hook": "neighbors/metric_params_schema.mojo metric_params_hook", "hook_default": true, "default": null,
+          "kind_texts": ["TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", ""],
           "stage": "fit_data",
           "value": "dict|None",
-          "doc": "Only None is taken: metric='euclidean' has no keywords."
+          "note": "lane w997 (OPEN_WORK B.5: was refused unless None, \"metric='euclidean' takes no keywords\"): the neighbours estimators' hook (density.json's DBSCAN row has its form), which stands after metric; it packs the tail of neighbors/metric_space.mojo THE WORDS after HDBSCAN's own fifteen NEW words ([15] the form, [16] the size, [17] the dict's p, [18 ..] the values; no dict: no tail, and the words are the words of before). hook_default: 'seuclidean' and 'mahalanobis' without their values are refused in scikit-learn's words. A minkowski power other than 2 is refused there in words (no euclidean form). With metric_params, store_centers 'medoid' / 'both' is refused at fit in words (the centers step finds the euclidean medoid of the rows as given)",
+          "doc": "Keyword arguments of the metric, as scikit-learn passes them. 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). 'minkowski' takes 'p', which must be 2, and 'w', one non-negative weight per feature: the distance is the square root of the sum of w_i (x_i - y_i)^2. A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. 'euclidean' takes no keyword. With metric_params, store_centers='medoid' is not served."
         },
         {
           "name": "algorithm",

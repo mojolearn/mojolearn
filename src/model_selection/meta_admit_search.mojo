@@ -116,6 +116,7 @@ from core.member_state_drop import member_state_free_made, member_state_mint_or_
 from ensemble.meta_admit_vote import meta_admit_vote_serves, meta_admit_vote
 from ensemble.meta_admit_vote import meta_same_classes, meta_classes_as  # lane w937a: a search over a FrozenEstimator
 from ensemble.ensemble_member import meta_plan_given_labels
+from ensemble.ensemble_member import meta_state_bag_handed
 from core.meta_words import META_FROZEN
 # lane w971: a frozen classifier's classes compared with those of the y a meta-estimator hands it
 from ensemble.meta_admit_vote import meta_frozen_refusal
@@ -143,6 +144,10 @@ from ensemble.ensemble_member import meta_plan_semi, SEMI_NONE, SEMI_ENDS, SEMI_
 from ensemble.meta_unlabelled import meta_semi_admit, meta_output_codes, meta_unlabel
 from ensemble.meta_admit_boost import meta_admit_boost_serves, meta_admit_boost
 from model_selection.meta_admit_select import meta_admit_select_serves, meta_admit_select
+# a nested RFECV's or SequentialFeatureSelector's cross-validation (`meta_selector_carrier`)
+from model_selection.meta_admit_select import selector_carrier_keys, selector_mode
+from x_prep.rfe_fit_words import RFE_MODE_CV, RFE_MODE_SEQUENTIAL
+from ensemble.ensemble_member import meta_plan_selector_state, meta_plan_members_set
 # lane w696a: the construction plan and its named-value readers, a leaf both this file and meta_admit_select import
 from model_selection.meta_admit_search_make import meta_admit_search, _at, _value, _exact_int, _estimator_words
 # lane w32-meta: a grid over a composition base (Pipeline, FeatureUnion / ColumnTransformer, TransformedTargetRegressor)
@@ -206,6 +211,9 @@ from core.seed_stream import seed_marked
 from ensemble.ensemble_member import meta_plan_search_seeded, meta_plan_seed_streams
 from ensemble.ensemble_member import meta_plan_search_keyed, meta_plan_seed_below  # a search nested in another fit
 from ensemble.meta_admit import meta_seeds_nested_fits
+# a candidate that reads a precomputed matrix
+from ensemble.meta_admit import meta_pairwise
+from model_selection.msel_search_run import SEARCH_PAIRWISE
 # lane w28-compose: HalvingGridSearchCV / HalvingRandomSearchCV (their settings, schedule and fitted tail)
 from model_selection.meta_halving import (
     halving_serves, halving_read, halving_scoring_words, halving_checks,
@@ -1557,18 +1565,11 @@ def _scorers(e: SchemaEstimator, ne: SchemaEstimator, settings: _Settings, class
                     opts.log = method == "predict_log_proba"
                     row.op = op
                 else:
-                    var label_metric = row.op == MEMBER_OP_PREDICT and not msel_scorer_cluster(row)
-                    var hinge_metric = row.op == MEMBER_OP_DECISION
-                    if not classifier or multi_y or not (label_metric or hinge_metric) or (
-                            label_metric and method == "predict"):
-                        raise Error("NotImplementedError: mojolearn: make_scorer(" + String(row.name) + ") with a "
-                            + "response_method tuple that resolves to " + method + " on " + ne.name + " is not "
-                            + "served natively by a search; pass the metric's own response_method ('" + wanted + "')")
-                    opts.wrong = True  # the metric over that answer (`_wrong_response_value`)
+                    opts.wrong = True  # the metric over that answer (model_selection/msel_scorer_other.mojo)
                     opts.resp = op
                     opts.log = method == "predict_log_proba"
                     row.op = op
-                    label_values = hinge_metric and method == "predict"
+                    label_values = classifier  # (the labels as numbers: what the metric compares the answer with)
         if label_values or multi_y:
             # lane w3f3-b (door :4494-4501): hinge_loss over predicted labels scores their values; every row of a
             # multi-output classifier reads its outputs' label values (above)
@@ -2404,7 +2405,7 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
     if values_form(entry[].plan):
         var numbers = List[Float32]()
         for j in range(0 if encoded else len(fit.labels)):  # small-loop(the outputs: one's after another)
-            numbers.extend(meta_label_numbers(fit.labels[j]))
+            numbers.extend(meta_label_numbers(fit.scored[0] if len(fit.scored) == 1 else fit.labels[j]))
         meta_state_label_values(entry[].state, numbers^)
     return fit^
 
@@ -2538,6 +2539,131 @@ def meta_carrier_nested_y(kind: Int, y: MemberMatrix, classes: Int, name: String
     return (False, 0)
 
 
+def meta_selector_carrier(name: String, keys: List[String], values: List[SchemaValue], classifier: Bool,
+                          train: List[Int64], train_ends: List[Int], test: List[Int64], test_ends: List[Int],
+                          y: MemberMatrix, classes: Int, rows: Int, cols: Int, fit_keys: List[String],
+                          fit_values: List[SchemaValue], mut fit: MetaAdmitFit, owner: String,
+                          handed: MetaHanded) raises -> MemberPlan:
+    """THE CROSS-VALIDATION OF ONE FIT of an RFECV or a SequentialFeatureSelector (class `name`, its named values), which is
+    the search kind's: a CARRIER GridSearchCV made by name over the selector's estimator with its cv, scoring and n_jobs and
+    refit=False (`selector_carrier_keys`, the construction cross_val_score's carrier takes), its plan for this fit minted by
+    the search's own fit-time admission (`meta_search_handed_plan`: its labels encoded once into `fit`, its splitter and
+    scorer read), the carrier's C state freed. `train` .. `test_ends`: the folds given to the selector after construction,
+    as its record lists them (empty: none; lane w983). Its users: the selector's own fit (ensemble/meta_admit_named.mojo `_selector_renew`) and the fit of a
+    meta-estimator it is nested in (`_selector_renewed`). The caller owns the answer's store entry. Once per fit: one
+    construction and one search admission (its one candidate's metadata); nothing per fold or row."""
+    var index = schema_find(String("GridSearchCV"))
+    if index < 0:
+        raise Error("RuntimeError: mojolearn core: no estimator named 'GridSearchCV' in this library's schema")
+    var carrier_keys = List[String]()
+    var carrier_values = List[SchemaValue]()
+    selector_carrier_keys(keys, values, selector_mode(name) == RFE_MODE_CV, classifier, carrier_keys, carrier_values)
+    var carrier = _named_lent(index, carrier_keys, carrier_values, 0)
+    var minted = MemberPlan()
+    try:
+        if len(test_ends) > 0:
+            var held = member_state_find(carrier)
+            held[].record.fold_train = train.copy()
+            held[].record.fold_train_ends = train_ends.copy()
+            held[].record.fold_test = test.copy()
+            held[].record.fold_test_ends = test_ends.copy()
+        minted = meta_search_handed_plan(carrier, y, classes, rows, cols, fit_keys, fit_values, fit, owner, False,
+                                         len(handed.classes) == 0, handed)
+    except error:
+        member_state_free_made(carrier)
+        raise error^
+    member_state_free_made(carrier)  # (the minted plan has a store entry of its own)
+    return minted^
+
+
+def _selector_set(copy: Int, name: String, keys: List[String], values: List[SchemaValue], classifier: Bool, listed: Int,
+                  y: MemberMatrix, classes: Int, rows: Int, cols: Int, fit_keys: List[String],
+                  fit_values: List[SchemaValue], owner: String, handed: MetaHanded) raises:
+    """`meta_selector_carrier` of a selector nested in a meta-estimator, put into the selector's entry `copy` for this fit of
+    `owner`: the plan 1 its member fits (ensemble/ensemble_member.mojo `_fit_rfecv`, `_fit_sequential`). `listed`: the
+    selector's state, for the folds its record lists."""
+    var inner = MetaAdmitFit()  # (the labels it encodes are the outer fit's, encoded there)
+    var folds = MemberSchemaRecord()
+    try:
+        ref given = member_state_find_held(listed)[].record
+        if given.name == name:
+            folds.fold_train = given.fold_train.copy()
+            folds.fold_train_ends = given.fold_train_ends.copy()
+            folds.fold_test = given.fold_test.copy()
+            folds.fold_test_ends = given.fold_test_ends.copy()
+    except:
+        pass  # (no state holds it: a candidate made from its settings lists none)
+    var minted = meta_selector_carrier(name, keys, values, classifier, folds.fold_train, folds.fold_train_ends,
+                                       folds.fold_test, folds.fold_test_ends, y, classes, rows, cols, fit_keys, fit_values,
+                                       inner, owner, handed)
+    try:
+        meta_plan_members_set(copy, 1, [minted.copy()], [member_kind_capabilities(minted)], List[Int]())
+    except error:
+        meta_admit_release(minted)
+        raise error^
+
+
+def _selector_renewed(copy: Int, classifier: Bool, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
+                      fit_keys: List[String], fit_values: List[SchemaValue], owner: String, handed: MetaHanded) raises:
+    """THE NESTED SEARCH RENEW OF A SELECTOR (lane w1001; refused at construction until then): an RFECV or a
+    SequentialFeatureSelector inside another meta-estimator, whose cross-validation scikit-learn's clone of it runs in each
+    fit. `copy`, its entry in the outer one's copy for this fit, names the state it was cloned from
+    (`meta_plan_selector_state`), held by the outer estimator, whose settings are read. Nothing for an RFE or a
+    SelectFromModel, whose entry names none: one locked read."""
+    var state = meta_plan_selector_state(copy)
+    if state == 0:
+        return
+    var name = String("")
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    var at = member_state_find_held(state)
+    with ProcessLockScope(at[].process_lock, at[].record.mask, at[].state_lock):
+        name = at[].record.name.copy()
+        keys = at[].record.keys.copy()
+        values = at[].record.values.copy()
+    _selector_set(copy, name, keys, values, classifier, state, y, classes, rows, cols, fit_keys, fit_values, owner, handed)
+
+
+def _outputs_renewed(copy: Int, y: MemberMatrix, classes: Int, rows: Int, cols: Int, fit_keys: List[String],
+                     fit_values: List[SchemaValue], owner: String) raises -> Bool:
+    """THE OUTPUT PLANS of a MultiOutputClassifier over a search, or over a carrier of one, inside another meta-estimator
+    (lane w1001; refused at construction until then): scikit-learn fits a clone of the search on each column of y, so
+    `copy`, its entry in the outer one's copy for this fit, takes one plan an output, the search admitted on that output's
+    labels (`meta_output_plan`, as its own fit does: ensemble/meta_admit_named.mojo `_outputs_planned`), with how many
+    classes each has, by which a fold that lacks one says which it holds (ensemble/ensemble_member.mojo `_fit_multi`).
+    False, and nothing done, for a y in codes and for an estimator that admits nothing. Once per such estimator per fit:
+    the outputs' encode and one admission an output."""
+    if classes != MEMBER_CLASSES_LABELS or not y.given():
+        return False
+    var base = meta_plan_parts(copy).plans[0].copy()
+    var source = 0
+    var pairs = meta_plan_search_sources(copy)
+    if len(pairs) >= 2 and member_state_find_held(pairs[1])[].library == MEMBER_STATE_LIBRARY:
+        source = pairs[1]
+    if source == 0 and not meta_carrier_renews(base):
+        return False
+    var own = MetaAdmitFit()
+    meta_admit_encode_outputs(y, owner, own)
+    var outputs = len(own.labels)
+    var plans = List[MemberPlan](capacity=outputs)
+    var masks = List[Int](capacity=outputs)
+    var counts = List[Int](capacity=outputs)
+    try:
+        for j in range(outputs):  # small-loop(the outputs: one admission each)
+            var given = own.labels[j].copy()
+            plans.append(meta_output_plan(base, source, j, own, rows, cols, fit_keys, fit_values, owner))
+            masks.append(member_kind_capabilities(plans[j]))
+            if not meta_same_classes(given, own.labels[j]):
+                raise Error(meta_frozen_refusal(owner, "an output's estimator answers other classes than the output holds"))
+            counts.append(given.count())
+        meta_plan_members_set(copy, 0, plans, masks, counts)
+    except error:
+        for j in range(len(plans)):  # small-loop(the plans minted before the refusal)
+            meta_admit_release(plans[j])
+        raise error^
+    return True
+
+
 #: How many carriers deep the renew walks (lane w24-audit): a bound on the walk, far above any composition a user
 #: writes (scikit-learn sets none; each level is one plan entry of metadata).
 comptime _CARRIER_DEPTH = 16
@@ -2605,6 +2731,12 @@ def _renew_carriers_deep(copy: Int, coded: Bool, count: Int, y: MemberMatrix, cl
             var alone = level[7 * i + 6] != 0 and _leaves_classes(kind, level[7 * i + 5])
             var y_in = MemberMatrix() if given else y
             var classes_in = level[7 * i + 3] if given else classes
+            if kind == META_RFE_CLASSIFIER or kind == META_RFE_REGRESSOR:
+                _selector_renewed(handle, kind == META_RFE_CLASSIFIER, y_in, classes_in, rows, cols, fit_keys, fit_values,
+                                  owner, level_classes[i])
+            elif kind == META_MULTI_CLASSIFIER and _outputs_renewed(handle, y_in, classes_in, rows, cols, fit_keys,
+                                                                    fit_values, owner):
+                continue  # (what is below each output's estimator was admitted with it)
             var encoded = MetaAdmitFit()  # an encoding `meta_carrier_nested_y` makes for this level only
             var hands = meta_carrier_nested_y(kind, y_in, classes_in, owner, encoded)
             var stand = _handed_classes(kind, encoded.labels, level_classes[i])
@@ -2766,6 +2898,13 @@ def meta_carrier_copy_renewed(top: MemberPlan, multi: Bool, y: MemberMatrix, cla
         var whole = _calibrations_below(top, copy)
         for i in range(len(whole)):  # small-loop(the calibrations of ensemble=False below: one at most, mostly)
             meta_plan_fold_drop(whole[i])  # (the folds' plan of an earlier fit, `meta_calibrated_folds`)
+        # lane w1001: a selector or a MultiOutputClassifier that is itself what another meta-estimator fits
+        if kind == META_RFE_CLASSIFIER or kind == META_RFE_REGRESSOR:
+            _selector_renewed(copy, kind == META_RFE_CLASSIFIER, y, classes, rows, cols, fit_keys, fit_values, owner,
+                              MetaHanded())
+        elif kind == META_MULTI_CLASSIFIER and not multi and _outputs_renewed(copy, y, classes, rows, cols, fit_keys,
+                                                                              fit_values, owner):
+            return copy
         var pairs = List[Int]() if multi else meta_plan_search_sources(copy)
         for p in range(len(pairs) // 2):  # small-loop(the carrier's nested searches, once per fit)
             var u = pairs[2 * p]
@@ -2963,14 +3102,20 @@ def _candidate_renewed(mut nested: MetaNested, y: MemberMatrix, classes: Int, ro
 
 
 def _candidate_renew_last(mut nested: List[MetaNested], y: MemberMatrix, classes: Int, rows: Int, cols: Int,
-                          fit_keys: List[String], fit_values: List[SchemaValue], owner: String) raises:
+                          fit_keys: List[String], fit_values: List[SchemaValue], owner: String, base: Int) raises:
     """`_candidate_renewed` for the candidate just appended to `nested`, when it carries a search
-    (`_candidate_carries`); on a refusal that candidate is taken off the list and released, as a candidate whose own
-    admission refused never reached it. Once per META candidate per fit."""
+    (`_candidate_carries`; `base`: the state the search was given); on a refusal that candidate is taken off the list and
+    released, as a candidate whose own admission refused never reached it. Once per META candidate per fit."""
     var last = len(nested) - 1
     try:
         if _candidate_carries(nested[last]):
             _candidate_renewed(nested[last], y, classes, rows, cols, fit_keys, fit_values, owner)
+        # lane w1001: a candidate that is an RFECV or a SequentialFeatureSelector, made from its named values
+        var mode = selector_mode(nested[last].name)
+        if (mode == RFE_MODE_CV or mode == RFE_MODE_SEQUENTIAL) and len(nested[last].owned) == 1:
+            _selector_set(nested[last].owned[0], nested[last].name, nested[last].keys, nested[last].values,
+                          nested[last].classifier(), base, y, classes, rows, cols, fit_keys, fit_values, owner,
+                          MetaHanded())
     except error:
         var refused = nested.pop()
         meta_nested_release(refused)
@@ -3323,7 +3468,9 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                             # lane w978: a candidate that carries a search has it admitted again for this fit, while
                             # the nested estimators made for its `a__b` keys (`made`) still live
                             _candidate_renew_last(nested, below_y, below_classes, rows, cols, fit_keys, fit_values,
-                                                  e.name)
+                                                  e.name, Int(base_value.integer))
+                        if meta_pairwise(ne.name, ne.family, ne.kind, mkeys, mvalues):
+                            nested[len(nested) - 1].mask |= SEARCH_PAIRWISE
                     except error:
                         _nested_free(made)
                         raise error^
@@ -3347,7 +3494,10 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                     clone.name = ne.name.copy()
                     nested.append(clone^)
                     if carried:
-                        _candidate_renew_last(nested, below_y, below_classes, rows, cols, fit_keys, fit_values, e.name)
+                        _candidate_renew_last(nested, below_y, below_classes, rows, cols, fit_keys, fit_values, e.name,
+                                              Int(base_value.integer))
+                    if meta_pairwise(ne.name, ne.family, ne.kind, base_keys, base_values):
+                        nested[len(nested) - 1].mask |= SEARCH_PAIRWISE
                 else:
                     _candidate_checks(ne, cand_keys[c], cand_values[c], rows, cols,
                                       classes if classes > 0 else labels.count, y.given())
@@ -3357,6 +3507,9 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                     # candidate per fit, before any fold fit
                     _candidate_cw(nested[len(nested) - 1], cand_keys[c], cand_values[c], fit,
                                   classes if classes > 0 else labels.count)
+                    # (a fold of a candidate that reads a precomputed matrix is its rows at its train rows' columns)
+                    if meta_pairwise(ne.name, ne.family, ne.kind, cand_keys[c], cand_values[c]):
+                        nested[len(nested) - 1].mask |= SEARCH_PAIRWISE
                 if compared or told:
                     try:
                         if told:
@@ -3467,6 +3620,8 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
         var plan = _mint_plan(slots, scoring, settings, classifier, labels, folds, fold_train^, fold_test^, spec^, c0,
                               numbers)
         if len(frozen.known) > 0:
+            if len(frozen.scored) == 1 and len(frozen.places) == 0:
+                fit.scored = frozen.scored.copy()  # (what `fit.codes` are the codes of: lane w1001)
             try:
                 meta_plan_search_kept(meta_admit_handle(plan), frozen.kept)
                 meta_plan_search_from(meta_admit_handle(plan), frozen.places, frozen.known)
@@ -3632,6 +3787,9 @@ def meta_renew_state(entry: MemberStatePtr, plan: MemberPlan) raises:
     entry[].plan = plan.copy()
     entry[].state = state
     entry[].record.words = plan.params.copy()
+    if (plan.family == MEMBER_FAMILY_ENSEMBLE and len(plan.params) > 0
+            and (Int(plan.params[0]) == META_BAG_CLASSIFIER or Int(plan.params[0]) == META_BAG_REGRESSOR)):
+        meta_state_bag_handed(old_state, state)  # lane w1001: the members a warm Bagging keeps
     member_state_unmade(old_plan, old_state)  # (its FREE's refusal is dropped: the new state is kept)
 
 

@@ -1,0 +1,12 @@
+diff --git a/x_linear/ridge_scoring.mojo b/x_linear/ridge_scoring.mojo
+--- a/x_linear/ridge_scoring.mojo
++++ b/x_linear/ridge_scoring.mojo
+@@ -196,7 +196,7 @@
+         is its positive one, whatever its label."""
+         var marks = msel_scorer_positive_kind(self.row) == SCORER_POSITIVE_MARKS
+         if self.classes == 2 and (marks or msel_scorer_positive(self.row)):
+-            self.positive = 1
++            self.positive = 1 if marks else self.positive  # SABOTAGE w999-logcv-fold-positive: the label 1 in the folds too
+             self.refusal = String("")
+             self.row.pos_given = marks
+         # (roc_auc of two classes reads one column and no labels)

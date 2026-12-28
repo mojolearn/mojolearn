@@ -1,0 +1,12 @@
+diff --git a/optimize/trust_rules_run.mojo b/optimize/trust_rules_run.mojo
+--- a/optimize/trust_rules_run.mojo
++++ b/optimize/trust_rules_run.mojo
+@@ -205,7 +205,7 @@
+                 end = p.bound.at[k + 1]
+             if end > first:
+                 var words = List[Float32]()
+-                _ = _host_words(words, p.a + 4 * (first - apart), end - first)
++                words.resize(end - first, Float32(0))  # SABOTAGE (w996a-trust-args-tail-zero-gpu): the host's args behind a lent one are 0
+                 r.a.put(plan_at + first, words)
+     var quasi = len(rules.quasi) >= KF_LEN
+     if learned:

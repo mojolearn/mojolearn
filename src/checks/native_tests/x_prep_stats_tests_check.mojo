@@ -39,7 +39,14 @@ from core.padjust_words import (
     PW, PB, PJ_CHUNK, MT_OK, MT_OOPS, MT_HOMMEL, MT_SIMES_HOCHBERG, MT_FDR_TSBH, MT_FDR_TSBKY, MT_FDR_GBS, pj_set_serial,
     pj_set_words, pj_step, mt_hommel_c_unit, mt_hommel_fold_unit,
 )
-from core.d64_words import D64, D64_ZERO, D64_ONE, dadd, dsub, dmul, ddiv, dlt, dle, dgt, dfrom_int, deq
+from core.d64_words import (
+    D64, D64_ZERO, D64_ONE, D64_TWO, D64_INF, D64_NEG_INF, dabs, dadd, dsub, dmul, ddiv, dexp, dlog, dlt, dle, dgt, dfrom_int, deq, dv, dw,
+)
+from core.special_d64 import sd_ndtri
+from core.tails_d64 import d_normal_past_30, d_normal_sf2
+from x_prep.stats_kde import kd_box_unit
+from x_prep.stats_ktests import sk_normaltest_unit, sk_shapiro_fin_unit
+from x_prep.stats_measures import SM_CS_VAR, _get_d, _put_d
 from core.d64_math import dpow
 from x_prep.host.padjust_host import sc_multitest_host
 from std.builtin.sort import sort
@@ -796,6 +803,116 @@ def test_resampled_counts_and_seed() raises:
     require(mcy[4] == 200.0 and mcy[3] >= 1.0, "Monte Carlo Yuen: total n_resamples + 1")
     var w = _sr_perm_method(_doc_d(), ST_ALT_GREATER, ST_Z_WILCOX, StResample(False, 999, 2))
     require(w[3] == 1000.0 and w[2] >= 1.0, "sampled sign flips: total n_resamples + 1")
+
+
+def test_normal_test_far_p() raises:
+    """The normal p-value of skewtest (x_prep/stats_ktests.mojo `sk_normaltest_unit`) in the far tail (audit w1002a). The unit
+    publishes the statistic z beside p, so p has one right value for the z published: 2 Phi(-|z|), here by the other form of that
+    tail, Mills' series at z > 30 (core/tails_d64.mojo `d_normal_past_30`). erfc at the rounded z / sqrt 2 alone, which stood there,
+    is off by up to z^2 2^-53 = 1.4e-13 of it; held to 32 last places, 7e-15, at sixteen z.
+    n = 1e4, mean 0, variance 1, skewness g = 1 + j / 256: y = 40.837 g, delta = 33.397, alpha = 33.383, z = delta asinh(y / alpha), 34.43
+    at g = 1 and 35.9 at the last, by D'Agostino's formulas."""
+    var words = List[Float32](length=16, fill=Float32(0.0))
+    var ints = List[Int32](length=9, fill=Int32(0))
+    var f = FP(unsafe_from_address=Int(words.unsafe_ptr()))
+    var q = IP(unsafe_from_address=Int(ints.unsafe_ptr()))
+    words[SM_CS_VAR] = 1.0
+    words[0] = 10000.0  # (the count; SM_CS_MEAN's word stays 0)
+    words[9] = 30000.0  # the fourth powers' sum: a kurtosis of 3
+    ints[1] = 8         # the third powers' sum, and past it the fourth's
+    ints[2] = 1
+    ints[3] = 10000
+    ints[5] = 10
+    ints[6] = 12
+    ints[7] = 1         # skewtest
+    for j in range(16):  # small-loop(the points)
+        for tail in range(3):  # small-loop(two-sided, less, greater)
+            for sign in range(2):  # small-loop(the skewness and its negative)
+                var third = Float32(10000.0) + Float32(39.0625) * Float32(j)
+                words[8] = third if sign == 0 else -third
+                ints[8] = Int32(tail)
+                sk_normaltest_unit(0, f, q)
+                var z = _get_d(f, 10)
+                var got = dv(_get_d(f, 12))
+                var far = dv(z) if sign == 0 else -dv(z)
+                require(far > 34.3 and far < 36.1, "skewtest's z: " + String(dv(z)))
+                var want = dv(d_normal_past_30(dabs(z), D64_TWO if tail == 0 else D64_ONE))
+                if tail != 0 and (tail == 1) == (sign == 0):  # (the side the statistic is not on)
+                    want = 1.0
+                require(abs(got - want) <= 7.2e-15 * want, "skewtest's p-value of its own z, " + String(dv(z)) + ", alternative "
+                        + String(tail) + ": " + String(got) + ", not " + String(want))
+    _ = len(words)  # (read through their addresses: named again past the reads)
+    _ = len(ints)
+
+
+def test_shapiro_far_p() raises:
+    """Shapiro and Wilk's p-value in the far tail, from the W the unit publishes (audit w1002a). A hundred values, ninety-nine equal and one
+    above: the unit's sums are of the expected order statistics m_i = ndtri((i - 3/8) / 100.25). Royston's approximation for n >= 12
+    (Algorithm AS R94, Applied Statistics 44 (1995) 547-551): log(1 - W) is normal with the mean 0.0038915 l^3 - 0.083751 l^2 - 0.31082 l - 1.5861
+    and the logarithm of the deviation 0.0030302 l^2 - 0.082676 l - 0.4803, l = log 100 = 4.6051701859880914: mean -4.4136, deviation 0.4508. W is
+    near a_100^2 100 / 99, about 0.07, so z is near 9.6 and p some 4e-22, which 1 less the lower tail would answer as 0."""
+    var n = 100
+    var words = List[Float32](length=n + 32, fill=Float32(0.0))
+    var ints = List[Int32](length=8, fill=Int32(0))
+    var f = FP(unsafe_from_address=Int(words.unsafe_ptr()))
+    var q = IP(unsafe_from_address=Int(ints.unsafe_ptr()))
+    words[n - 1] = 1.0  # (the sorted line)
+    var squares = D64_ZERO
+    var last = D64_ZERO
+    for i in range(n):  # small-loop(the order statistics)
+        last = sd_ndtri(ddiv(dadd(dfrom_int(i), dw(0.625)), dw(100.25)))
+        squares = dadd(squares, dmul(last, last))
+    var at = n + 2
+    ints[1] = Int32(n)
+    ints[2] = Int32(n)  # START: two words, the second the count
+    words[n + 1] = bitcast[DType.float32](Int32(n))
+    ints[3] = 1
+    ints[4] = Int32(at)  # the one block's record: sum m^2, sum y, sum m y, sum y^2
+    _put_d(f, at, squares)
+    _put_d(f, at + 2, D64_ONE)
+    _put_d(f, at + 4, last)
+    _put_d(f, at + 6, D64_ONE)
+    ints[6] = Int32(at + 8)
+    ints[7] = Int32(at + 10)
+    sk_shapiro_fin_unit(0, f, q)
+    var w = dv(_get_d(f, at + 8))
+    var got = dv(_get_d(f, at + 10))
+    require(w > 0.05 and w < 0.09, "Shapiro and Wilk's W of one value above ninety-nine: " + String(w))
+    var l = 4.6051701859880914
+    var mean = 0.0038915 * l * l * l - 0.083751 * l * l - 0.31082 * l - 1.5861
+    var deviation = dv(dexp(dw(0.0030302 * l * l - 0.082676 * l - 0.4803)))
+    var z = (dv(dlog(dw(1.0 - w))) - mean) / deviation
+    require(z > 9.0 and z < 10.2, "Royston's z: " + String(z))
+    var want = 0.5 * dv(d_normal_sf2(dw(z)))
+    # (z's own roundings, some 1e-15 of it, move p by z^2 times that: 1e-13)
+    require(abs(got - want) <= 1e-12 * want, "Shapiro and Wilk's p-value: " + String(got) + ", not " + String(want))
+    _ = len(words)  # (read through their addresses: named again past the reads)
+    _ = len(ints)
+
+
+def test_kde_far_box() raises:
+    """The mass of a Gaussian kernel at 0 of unit spread above 10 (x_prep/stats_kde.mojo `kd_box_unit`): Phi(-10) = 7.6198530241605260660e-24, and
+    below -10 the same. As Phi(inf) - Phi(10) it was 0 (audit w1002a)."""
+    var words = List[Float32](length=12, fill=Float32(0.0))
+    var ints = List[Int32](length=6, fill=Int32(0))
+    var f = FP(unsafe_from_address=Int(words.unsafe_ptr()))
+    var q = IP(unsafe_from_address=Int(ints.unsafe_ptr()))
+    _put_d(f, 0, D64_ZERO)  # the point, its weight, the covariance, the two ends, the sum
+    _put_d(f, 2, D64_ONE)
+    _put_d(f, 4, D64_ONE)
+    ints[1] = 2
+    ints[2] = 1
+    ints[3] = 4
+    ints[4] = 6
+    ints[5] = 10
+    for side in range(2):  # small-loop(above, below)
+        _put_d(f, 6, dw(10.0) if side == 0 else D64_NEG_INF)
+        _put_d(f, 8, D64_INF if side == 0 else dw(-10.0))
+        kd_box_unit(0, f, q)
+        var got = dv(_get_d(f, 10))
+        require(abs(got - 7.6198530241605260660e-24) <= 4e-13 * 7.6e-24, "a far interval's mass: " + String(got))
+    _ = len(words)  # (read through their addresses: named again past the reads)
+    _ = len(ints)
 
 
 def main() raises:

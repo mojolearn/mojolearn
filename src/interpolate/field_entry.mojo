@@ -14,16 +14,19 @@ neighbourhoods of the points asked for in one stack a round. No state."""
 from cluster.neighbor_search import NEIGHBOR_ALGORITHM_KD_TREE, neighbor_tree_knn_once
 from cluster.neighbor_words import NEIGHBOR_CODE_EUCLIDEAN
 from core.d64_words import dadd, dmul, dneg, dv, dw
-from core.device_lent import LENT_INFINITE, LENT_NAN, LentAnswers, lent_marks
+from core.device_lent import LENT_INFINITE, LENT_NAN, LentAnswers, LentSlots, lent_address, lent_marks
 from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult
+from core.fold_x_device import fold_x_new, fold_x_release
 from core.host_finite_scan import host_all_finite_list
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.neural_context import process_ctx
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
+from core.session_context import sequence_ctx
 from core.structured_context import STRUCTURED_CTX_SLOT
+from decomposition.structured_run import StWords, st_wait
 from interpolate.admit import (
     Asked, IP_LIST, IP_OTHER_AXES, IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_RISES, ip_field, ip_fields, ip_finite,
-    ip_alloc, ip_items, ip_line, ip_needed, ip_one, ip_order, ip_product, ip_ranges_of, ip_replaced, ip_shape, ip_write,
+    ip_alloc, ip_items, ip_line, ip_needed, ip_one, ip_order, ip_outside_given, ip_outside_words, ip_product, ip_ranges_of, ip_replaced, ip_shape, ip_write,
 )
 from interpolate.piece_entry import interpolate_1d
 from interpolate.run import InterpRun
@@ -466,7 +469,7 @@ def _grid_heads(sizes: List[Int], places: List[Int], steps: List[Int]) -> List[F
 
 def fn_interpn[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """interpn(points, values, xi, method, bounds_error, fill_value). Arrays 0 values, 1 xi. 0 the method (GRID_*), 1
-    bounds_error, 2 whether fill_value (float 0) is a number."""
+    bounds_error, 2 fill_value: 0 none, 1 a number (float 0), 2 an array (address 3, 3 its columns, 4 its words)."""
     var where = String("mojolearn.interpolate.interpn")
     var axes = _grid_axes(a, where)
     var d = len(axes)
@@ -482,6 +485,14 @@ def fn_interpn[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
     var method = q[unsafe_offset=IP_P]
     if values.pairs and (method == GRID_PCHIP or method == GRID_SURFACE):  # (pchip's slopes are no linear function of the values)
         raise Error("ValueError: " + where + ": the methods 'pchip' and 'splinef2d' take real values, not complex ones")
+    var fills: List[Float64] = [f[unsafe_offset=0], 0.0 if values.pairs else f[unsafe_offset=0]]  # an even curve's, an odd one's
+    if q[unsafe_offset=IP_P + 2] == 2:
+        var given = ip_outside_given(a[unsafe_offset=3], q[unsafe_offset=IP_P + 4], q[unsafe_offset=IP_P + 3], values.pairs,
+                                     String("ValueError: fill_value must be either 'None' or of a type compatible with values"))
+        if q[unsafe_offset=IP_P + 4] > max(q[unsafe_offset=IP_P + 3], 1):
+            raise Error("ValueError: " + where + ": fill_value takes one number")
+        fills[0] = given[0]
+        fills[1] = given[2]
     if method == GRID_SURFACE:  # RectBivariateSpline(..., s=0): in two dimensions the cubic method's own surface
         if d != 2 or len(values.dims) != 2:
             raise Error("ValueError: The method splinef2d can only be used for 2-dimensional input data")
@@ -564,7 +575,6 @@ def fn_interpn[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
             steps[later] *= len(axes[e])
     var run = InterpRun[DEVICE](next_at + 6 * d + asked.room())
     asked.lay(run, 0, next_at + 6 * d)
-    var fills: List[Float64] = [f[unsafe_offset=0], 0.0 if values.pairs else f[unsafe_offset=0]]  # an even curve's, an odd one's
     run.put(fill_at, fills^)
     run.load(rooms[0], values.address, held, values.lent)
     var room = 0
@@ -617,10 +627,12 @@ def fn_interpn[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
 
 
 def _narrowed[DEVICE: Bool](points: InterpArray, n: Int, d: Int, asked: Asked, count: Int, rescale: Bool,
-                            mut rows: List[Float32], mut wanted: List[Float32]) raises -> Bool:
+                            mut rows: List[Float32], mut wanted: List[Float32], mut rows_at: Int, mut wanted_at: Int,
+                            mut finite: Bool) raises -> InterpRun[DEVICE]:
     """The float32 coordinates the neighbour search holds, of the points and of those asked for: each less the points' least
-    one, over its scale (interpolate/coordinate_cells.mojo), a tuple's coordinate arrays brought together. Whether all are
-    finite, asked on the call's own column: on a GPU nothing is done to them on the host, which hands them to the search."""
+    one, over its scale (interpolate/coordinate_cells.mojo), a tuple's coordinate arrays brought together. On a GPU both
+    stay there, at the words `rows_at` and `wanted_at` of the answered run; else they are `rows` and `wanted`. finite:
+    whether all are, asked on the call's own column. The run is finished."""
     var blocks = (n + RANGE_BLOCK - 1) // RANGE_BLOCK
     var asked_words = 0
     var places = List[Int32]()
@@ -642,8 +654,8 @@ def _narrowed[DEVICE: Bool](points: InterpArray, n: Int, d: Int, asked: Asked, c
     var least_at = asked_at + asked_words
     var scale_at = least_at + d
     var pairs_at = scale_at + d
-    var rows_at = pairs_at + 2 * blocks * d
-    var wanted_at = rows_at + (n * d + 1) // 2
+    rows_at = pairs_at + 2 * blocks * d
+    wanted_at = rows_at + (n * d + 1) // 2
     var wanted_words = (count * d + 1) // 2
     var run = InterpRun[DEVICE](wanted_at + wanted_words)
     run.load(0, points.address, n * d, points.lent)
@@ -659,37 +671,53 @@ def _narrowed[DEVICE: Bool](points: InterpArray, n: Int, d: Int, asked: Asked, c
     comptime if DEVICE:  # the two tables stand one behind the other, the last half word of an odd one 0
         var marks = lent_marks(process_ctx[STRUCTURED_CTX_SLOT](), run.address(rows_at),
                                2 * (wanted_at + wanted_words - rows_at))
-        if (marks & (LENT_NAN | LENT_INFINITE)) != 0:
-            run.finish()
-            return False
-    rows = List[Float32](length=2 * ((n * d + 1) // 2), fill=Float32(0))
-    wanted = List[Float32](length=2 * wanted_words, fill=Float32(0))
-    run.take(rows_at, (n * d + 1) // 2, Int(rows.unsafe_ptr()))
-    run.take(wanted_at, wanted_words, Int(wanted.unsafe_ptr()))
-    run.finish()
-    _ = len(rows)  # (both written through their addresses until the wait above)
-    _ = len(wanted)
-    comptime if DEVICE:
-        return True
+        finite = (marks & (LENT_NAN | LENT_INFINITE)) == 0
+        run.finish()
     else:
-        return host_all_finite_list(rows) and host_all_finite_list(wanted)
+        rows = List[Float32](length=2 * ((n * d + 1) // 2), fill=Float32(0))
+        wanted = List[Float32](length=2 * wanted_words, fill=Float32(0))
+        run.take(rows_at, (n * d + 1) // 2, Int(rows.unsafe_ptr()))
+        run.take(wanted_at, wanted_words, Int(wanted.unsafe_ptr()))
+        run.finish()
+        finite = host_all_finite_list(rows) and host_all_finite_list(wanted)
+    return run^
 
 
 def _nearest[DEVICE: Bool](points: InterpArray, n: Int, d: Int, asked: Asked, count: Int, k: Int, rescale: Bool,
-                           name: String, p: Float64 = 2.0) raises -> List[Int32]:
+                           name: String, p: Float64 = 2.0) raises -> StWords[DType.int32, DEVICE]:
     """The k nearest of the n points to each point asked for by the p-norm, nearest first. Each coordinate is measured from the points'
-    least one, in float64, so that points far from the origin keep their distances in the search's float32."""
+    least one, in float64, so that points far from the origin keep their distances in the search's float32. On a GPU both sets
+    of points and the answer stay there: the search reads the first two and writes the last in slots of the fold store."""
     var rows = List[Float32]()
     var wanted = List[Float32]()
-    if not _narrowed[DEVICE](points, n, d, asked, count, rescale, rows, wanted):
+    var rows_at = 0
+    var wanted_at = 0
+    var finite = False
+    var run = _narrowed[DEVICE](points, n, d, asked, count, rescale, rows, wanted, rows_at, wanted_at, finite)
+    if not finite:
         raise Error("ValueError: mojolearn.interpolate." + name + ": the coordinates' differences must stay below 3.4e38, "
                     + "the largest number the neighbour search holds")
-    var found = List[Int32](length=count * k, fill=Int32(0))
+    var found = StWords[DType.int32, DEVICE](count * k, 0, False)
     # (the distances, address 0, are not wanted: a radial function computes its own in float64)
     var code = NEIGHBOR_CODE_EUCLIDEAN if p == 2.0 else (DIST_L1 if p == 1.0 else (DIST_LINF if p == _INF else
                                                                                  DIST_LP_UNEXPANDED))
-    neighbor_tree_knn_once(name, NEIGHBOR_ALGORITHM_KD_TREE, 30, Int(rows.unsafe_ptr()), n, d, code, p,
-                           Int(wanted.unsafe_ptr()), count, k, False, 0, Int(found.unsafe_ptr()))
+    comptime if DEVICE:
+        var slots = LentSlots()
+        var rows_word = slots.word(run.address(rows_at), n * d, True)  # (the run is finished: its words are written)
+        var asked_word = slots.word(run.address(wanted_at), count * d, True)
+        var ids_word = fold_x_new(sequence_ctx(), count * k)
+        try:
+            neighbor_tree_knn_once(name, NEIGHBOR_ALGORITHM_KD_TREE, 30, rows_word, n, d, code, p, asked_word,
+                                   count, k, False, 0, ids_word)  # (it waits: the slot's int32 words are written)
+            found.load_from(lent_address(ids_word, count * k), count * k, 0, True)
+            st_wait[DEVICE]()
+        finally:
+            fold_x_release(sequence_ctx(), ids_word)
+        slots.keep()  # read by the search
+        run.finish()  # its words were the search's points
+    else:
+        neighbor_tree_knn_once(name, NEIGHBOR_ALGORITHM_KD_TREE, 30, Int(rows.unsafe_ptr()), n, d, code, p,
+                               Int(wanted.unsafe_ptr()), count, k, False, 0, Int(found.host.unsafe_ptr()))
     _ = len(rows)  # read by the search through their addresses
     _ = len(wanted)
     return found^
@@ -748,7 +776,8 @@ def fn_griddata[DEVICE: Bool](nearest: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64P
             raise Error(IP_OTHER_AXES)
         return interpolate_1d[DEVICE](line, values, asked.parts[0], 0, LINE_NEAREST if method == SCATTERED_NEAREST else
                                       (LINE_LINEAR if method == SCATTERED_LINEAR else LINE_CUBIC), 0, 0,
-                                      method == SCATTERED_NEAREST, f[unsafe_offset=0], f[unsafe_offset=0], False, where)
+                                      method == SCATTERED_NEAREST,
+                                      ip_outside_words(f[unsafe_offset=0], f[unsafe_offset=0], values.pairs), False, where)
     if method == SCATTERED_CUBIC and d > 2:
         raise Error("ValueError: Unknown interpolation method 'cubic' for " + String(d) + " dimensional data")
     if method != SCATTERED_NEAREST:
@@ -771,7 +800,7 @@ def fn_griddata[DEVICE: Bool](nearest: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64P
     var room_at = head_at + d + 2
     var run = InterpRun[DEVICE](points_at if near else room_at + asked.room())
     run.load(0, values.address, n * curves, values.lent)
-    run.lay_places(found^)
+    run.adopt_places(found)
     run.run[IC_TAKE](count * curves, 1, InterpArgs(0, n * curves, 0, 0, n, count, 0, 0, 0, curves))
     if not near:
         var low = List[Float64]()
@@ -789,6 +818,7 @@ def fn_griddata[DEVICE: Bool](nearest: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64P
                            InterpArgs(points_at, asked_at, n * curves, head_at, d, kind, 0, 0, 0, 0, curves))
     run.take(n * curves, count * curves, dst, kept.there)
     run.finish()
+    found.keep()  # the run's own first places, exchanged for the search's
     kept.give(fields)
     return fields^
 
@@ -990,9 +1020,9 @@ def rbf_values[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, own_shape: B
         kept.give(fields)
         return fields^
     ip_finite(x, "ValueError: " + where + ": x must be finite")
-    var found = List[Int32]()
+    var found = List[StWords[DType.int32, DEVICE]]()  # each point's m data points, one behind the other
     if local:
-        found = _nearest[DEVICE](y, n, d, Asked(x), count, m, False, String("rbf_interpolator"))
+        found.append(_nearest[DEVICE](y, n, d, Asked(x), count, m, False, String("rbf_interpolator")))
     var powers = _monomials(d, degree)
     var order = m + count_powers
     var size = order * order
@@ -1037,10 +1067,7 @@ def rbf_values[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, own_shape: B
         var systems = min(each, count - first) if local else 1
         var asked = systems if local else count
         if local:
-            var members = List[Int32](capacity=systems * m)
-            for i in range(first * m, (first + systems) * m):  # small-loop(the round's neighbours)
-                members.append(found[i])
-            run.lay_places(members^)
+            run.lay_places_of(found[0], first * m, systems * m)  # the round's neighbours
         var lines = systems if back and local else systems * curves
         run.system(systems * size, lines * order)
         run.run[IC_RBF_FRAME](systems * d, 2 * m, InterpArgs(0, 0, frames_at, 0, m, d, 0, 0, 0, own))
@@ -1077,7 +1104,7 @@ def rbf_values[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, own_shape: B
         if turn + 1 < rounds:
             run.finish()
     if back and local:  # each datum's members, brought together by a sort, their weights times the numbers of their points
-        run.lay_places(found^)
+        run.lay_places_of(found[0], 0, members_all)
         run.run[IC_MEMBER_KEY](members_all, 1, InterpArgs(keys_at))
         run.sort_places(keys_at, members_all)
         run.run[IC_TAKE](members_all, 1, InterpArgs(keys_at, rising_at, 0, 0, members_all, members_all, 0, 0, 0, 1))
@@ -1086,5 +1113,6 @@ def rbf_values[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, own_shape: B
                             InterpArgs(rising_at, parts_at, data_at, pulled_at, m, members_all, out_at, 0, 0, 0, curves))
     run.take(out_at, answered, dst, kept.there)
     run.finish()
+    _ = len(found)  # its words were copied to the run's places
     kept.give(fields)
     return fields^

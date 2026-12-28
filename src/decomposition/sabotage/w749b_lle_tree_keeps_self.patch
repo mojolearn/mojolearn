@@ -1,14 +1,22 @@
 diff --git a/decomposition/xdecomp_member.mojo b/decomposition/xdecomp_member.mojo
+index 8e0ac585d8..3184d9d000 100644
 --- a/decomposition/xdecomp_member.mojo
 +++ b/decomposition/xdecomp_member.mojo
-@@ -4451,8 +4451,8 @@
-         if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE:
-             # lane w749b: neighbors_algorithm='kd_tree' / 'ball_tree' (NEW word 15: 2 / 3): the fit's neighbours are
-             # that tree's (`_mani_tree_knn`, euclidean); one compare per fit for 'auto' and 'brute'
--            var given = _mani_tree_knn(run, estimator, tree_word, _mani_tree_rows(call, run, m), n, features, 0, n,
--                                       nn, True, 0, 2.0)
-+            var given = _mani_tree_knn(run, estimator, tree_word, _mani_tree_rows(call, run, m), n, features, _mani_tree_rows(call, run, m), n,
-+                                       nn, False, 0, 2.0)  # SABOTAGE w749b-lle-tree-keeps-self: a tree word's fit asks the rows as queries, so each row's nearest neighbour is itself
-             plan.given_idx = given[0]
-         var fit = lle_fit_run(run, k, hk, m, plan)
-         if fit.refusal == 1:
+@@ -4299,7 +4299,7 @@ def _mani_tree_ask(slot: _Slot, call: _Call, mut run: MRun, k: Int, estimator: S
+             var dst_slot = HandedSlot()
+             var idx_word = 0 if by_radius else idx_slot.make(call[].route, nq, width)
+             var dst_word = 0 if lle else dst_slot.make(call[].route, nq, width)
+-            seam_neighbor_tree(slot[].tree, lle, word, rows_word, n, d, code, power, query_word, nq, nn, radius, fit,
++            seam_neighbor_tree(slot[].tree, lle, word, rows_word, n, d, code, power, query_word, nq, nn, radius, fit and not lle,  # SABOTAGE w749b-lle-tree-keeps-self
+                                dst_word, idx_word)
+             _ = rows_slot^  # the tree's build and its query waited: their rows are read
+             _ = query_slot^
+@@ -4321,7 +4321,7 @@ def _mani_tree_ask(slot: _Slot, call: _Call, mut run: MRun, k: Int, estimator: S
+         dst = run.zeros(nq, width)
+     var idx_at = run.addr(idx) if idx >= 0 else 0
+     var dst_at = run.addr(dst) if dst >= 0 else 0
+-    seam_neighbor_tree(slot[].tree, lle, word, rows_word, n, d, code, power, query_word, nq, nn, radius, fit, dst_at,
++    seam_neighbor_tree(slot[].tree, lle, word, rows_word, n, d, code, power, query_word, nq, nn, radius, fit and not lle, dst_at,  # SABOTAGE w749b-lle-tree-keeps-self: a tree word's fit asks the rows as queries, so each row's nearest neighbour is itself
+                        idx_at)
+     _ = rows_slot^
+     _ = query_slot^

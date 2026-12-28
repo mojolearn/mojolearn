@@ -173,7 +173,7 @@ from core.member_device_io import (
 )
 from core.member_host_door import member_host_fit_checks
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.session_context import sequence_ctx
 from core.lent_sparse import HomeSparse, sparse_values_lent
 from core.sparse_admit import SPARSE_CSR
@@ -1538,16 +1538,13 @@ def _form_there(operation: Int, a: _IntP, n: Int, d: Int, name: String, public: 
     (`_scaler_there`), the others by their fit programs with the affine or apply stage behind them (`_programs_there`).
     The transform stays on the device, a field of the RESULT returned, or is written to the caller's memory (address 2)
     and 0 returned. MaxAbsScaler and RobustScaler fuse the two stages below their own word limit; an X past it comes to
-    the host for the class's ordinary fit, as a scaler's does on Metal, where the member's queue copies no buffer of
-    another. Once per call."""
+    the host for the class's ordinary fit. Once per call."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
     else:
         var fields = FnResult([String("X_tr")], [FN_F32])
         if ((operation == PREP_FN_MAXABS_SCALE and n * d >= MAXABS_FUSED_LIMIT)
-                or (operation == PREP_FN_ROBUST_SCALE and n * d >= ROBUST_FUSED_LIMIT)
-                or (MEMBER_ROUTE_VENDOR == VENDOR_METAL
-                    and (operation == PREP_FN_SCALE or operation == PREP_FN_MINMAX_SCALE))):
+                or (operation == PREP_FN_ROBUST_SCALE and n * d >= ROBUST_FUSED_LIMIT)):
             var home = lent_home(a[unsafe_offset=0], n * d)
             var to = a[unsafe_offset=2] if a[unsafe_offset=2] != 0 else fields.alloc(0, [n, d])
             var form = EstimatorForm(name, public, keys, values)
@@ -1585,8 +1582,8 @@ def _form_there(operation: Int, a: _IntP, n: Int, d: Int, name: String, public: 
 def _scaler_there(made: MemberNamed, x: Int, kept: Int, to: Int, n: Int, d: Int) raises:
     """StandardScaler / MinMaxScaler fit_transform with X in slot `x`, its transform in slot `kept`, or (-1) in the
     caller's memory at `to`: the member's hand-off form (preprocessing/scaler_member.mojo `_rows_for`), which a Pipeline
-    of device steps runs. Its queue is its own: the lent words are complete first, the answer when it returns."""
-    sequence_ctx().synchronize()
+    of device steps runs. Its queue is the session's (core/session_queue.mojo PREPROCESSING_CTX_SLOT; lane w999), so X is
+    read where it lies, after what wrote it, with no wait; the answer is complete when it returns."""
     var call = MemberCall(made.plan.route, made.state)
     call.x = MemberMatrix(x, n, d, MEMBER_F32)
     call.x.home = MEMBER_HOME_HANDOFF

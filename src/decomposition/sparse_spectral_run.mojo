@@ -23,7 +23,7 @@ from checks.numerics import identical_mul64
 from core.d64_words import dsqrt64, dv, dw
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
-from decomposition.sparse_lu_order import PERMC_COLAMD
+from decomposition.sparse_lu_order import PERMC_AUTO
 from decomposition.sparse_lu_run import LU_RAN_DEVICE, LU_RAN_HOST, LuRules
 from decomposition.sparse_matrix64 import SpCsr, SpD64, sp_fetched, sp_sent, sp_tasks, sp_turned
 from decomposition.sparse_square_run import SquareSolver
@@ -303,7 +303,7 @@ def singular_value[DEVICE: Bool](var a: SpCsr, largest: Bool, mut ran: Int) rais
     var sigma = 0.0
     for _ in range(6):  # driver-loop: over the shifts
         var whole = _augmented(a, turned, scale, alpha)
-        var solver = SquareSolver[DEVICE](whole, whole, LuRules(PERMC_COLAMD))
+        var solver = SquareSolver[DEVICE](whole, whole, LuRules(PERMC_AUTO))
         if solver.singular:
             return 0.0
         solver.open_sides(1)

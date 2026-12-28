@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_search_run.mojo b/model_selection/msel_search_run.mojo
+--- a/model_selection/msel_search_run.mojo
++++ b/model_selection/msel_search_run.mojo
+@@ -1965,7 +1965,7 @@
+         elif semi:
+             own_codes = _own_codes(plan.glue, plan.y, n, plan.kept, k)
+             fit_y = Int(own_codes.unsafe_ptr())
+-        elif not below and not _steps_read_y(plan.plans):
++        elif not below:  # SABOTAGE w1001-frozen-folds-hide-y: a step that reads y reads one class for every row
+             unread = List[Int32](length=max(n, 1), fill=Int32(0))
+             fit_y = Int(unread.unsafe_ptr())
+         any_lacking = True

@@ -1262,7 +1262,7 @@ checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_backoff_grows.patch
 # faults-amp-half-bf16-shift: autograd/amp_half_words.mojo:46 amp_half_bits stores bfloat16 one bit off (the 16-bit image every
 # half Linear reads on a fast GPU). Caught by amp_ops test_half_encodings (1.0 -> 0x3F80).
 checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_half_bf16_shift.patch
-# faults-amp-radam-prepare-swap: autograd/step_scalars_d64.mojo radam_scalars answers RAdam's rectified word as its step scale
+# faults-amp-radam-prepare-swap: autograd/amp_ops.mojo op_amp_prepare64 answers RAdam's rectified word as its step scale
 # (both columns); grad_scaler with radam. Caught by amp_ops test_prepare_lamb_radam_adafactor_nadam (A 0.01).
 checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_radam_prepare_swap.patch
 # faults-amp-scaler-no-scale: autograd/amp_scaler.mojo:108 GradScaler.scale copies its outputs unscaled (the standalone
@@ -1463,7 +1463,7 @@ capi/tests/verify_lane_faults.mojo	metrics/sabotage/c_entropy_last_row.patch	# c
 # coverage-c-fowlkes-mallows-tk: metrics/host/metrics_oracle.mojo:702 tk keeps the n same-point pairs (CPU column);
 # metrics.fowlkes_mallows_score (lane [0, 0, 1, 1] twice: 1.0 -> 2.0)
 capi/tests/verify_lane_faults.mojo	metrics/sabotage/c_fowlkes_mallows_tk.patch	# column: cpu
-# coverage-c-silhouette-swap: metrics/host/metrics_oracle.mojo:1044 a row's intra and nearest distances exchanged (CPU
+# coverage-c-silhouette-swap: metrics/host/silhouette_oracle.mojo:232 a row's intra and nearest distances exchanged (CPU
 # column); metrics.silhouette_samples and metrics.silhouette_score (one body both run; each lane's values change sign)
 capi/tests/verify_lane_faults.mojo	metrics/sabotage/c_silhouette_swap.patch	# column: cpu
 # coverage-c-accuracy-self: metrics/host/r2_entry_host.mojo:65 y_true against itself (CPU column); metrics.accuracy_score
@@ -2619,6 +2619,10 @@ checks/native_tests/text_values_check.mojo	core/sabotage/w712_text_count_uncheck
 checks/native_tests/sparse_write_check.mojo	core/sabotage/w712_sparse_base_dropped.patch
 # w712-sparse-kept-positions: core/sparse_write.mojo reads the values at their places before the zeros went; test_a_stored_zero_is_left_out FAILS
 checks/native_tests/sparse_write_check.mojo	core/sabotage/w712_sparse_kept_positions.patch
+# w1000-npz-index-unchecked: formats/sparse_npz.mojo `_outside` takes every index; test_an_index_outside FAILS
+checks/native_tests/sparse_npz_check.mojo	formats/sabotage/w1000_npz_index_unchecked.patch
+# w1000-npz-float-as-size: formats/sparse_npz.mojo `_whole` lets a float member stand for a shape or indices; test_a_header_that_lies FAILS
+checks/native_tests/sparse_npz_check.mojo	formats/sabotage/w1000_npz_float_as_size.patch
 # w712-keys-truncated: core/answer_fields.mojo answers the key 0.5 as the integer 0; test_keyed_states_numeric_keys_travel_as_numbers FAILS
 checks/native_tests/core_forms_check.mojo	core/sabotage/w712_keys_truncated.patch
 # w712-ids-column-order: core/member_call_forms.mojo reads a column-major matrix's ids column by column; test_ids_edge_cases FAILS
@@ -2971,3 +2975,5 @@ checks/native_tests/mlp_lbfgs_blocks_check.mojo	sequence/sabotage/w987_l2_every_
 checks/native_tests/mlp_lbfgs_blocks_check.mojo	sequence/sabotage/w987_row_block_order.patch
 checks/native_tests/mlp_lbfgs_blocks_check.mojo	sequence/sabotage/w987_row_block_rule.patch
 checks/native_tests/mlp_lbfgs_blocks_check.mojo	sequence/sabotage/w987_nonfinite_served.patch
+# w1001-device-fold-by-rank: model_selection/msel_cv_entry.mojo _cv_scored_devices scores a fold on the test rows of its device's first fold; caught by the two-rank run of the lane distributed.driver_cross_val_score_outputs (test_devices_fits), whose digest is then not the one-device run's. A GPU library only: the CPU library does not read devices
+capi/tests/verify_lane_faults.mojo	model_selection/sabotage/w1001_device_fold_by_rank.patch	# column: gpu

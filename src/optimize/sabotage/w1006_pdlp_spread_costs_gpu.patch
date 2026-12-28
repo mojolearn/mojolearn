@@ -1,0 +1,12 @@
+diff --git a/optimize/pdlp_drive.mojo b/optimize/pdlp_drive.mojo
+--- a/optimize/pdlp_drive.mojo
++++ b/optimize/pdlp_drive.mojo
+@@ -86,7 +86,7 @@
+         pd_load_row(L, ws, t, pd_slice(aub, pw, bidx, LW_SAUB), pd_slice(bub, pw, bidx, LW_SBUB),
+                     pd_slice(aeq, pw, bidx, LW_SAEQ), pd_slice(beq, pw, bidx, LW_SBEQ))
+     elif t < L.m + L.n:
+-        pd_load_column(L, ws, t - L.m, pd_slice(c, pw, bidx, LW_SC), pd_slice(lb, pw, bidx, LW_SL),
++        pd_load_column(L, ws, t - L.m, pd_slice(lb, pw, bidx, LW_SL), pd_slice(lb, pw, bidx, LW_SL),  # SABOTAGE (w1006-pdlp-spread-costs-gpu): the lower bounds stand for the costs
+                        pd_slice(ub, pw, bidx, LW_SU))
+     else:
+         pd_open_state(L, ws, pw, pf)

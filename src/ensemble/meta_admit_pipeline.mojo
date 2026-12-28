@@ -45,13 +45,15 @@ from model_selection.msel_split_spec_run import MselSplitSpec
 from ensemble.meta_pipeline_run import PIPE_PASSTHROUGH
 # lane w28-compose: a classifier pipeline's step that reads y as numbers (`meta_pipe_renew`)
 from std.memory import bitcast
-from core.member_abi import MemberMatrix, MEMBER_IGNORES_Y, MEMBER_CAN_CLASSIFIER, MEMBER_I64
+from core.member_abi import MemberMatrix, MEMBER_IGNORES_Y, MEMBER_CAN_CLASSIFIER, MEMBER_I32, MEMBER_I64
 from core.member_labels import MEMBER_CLASSES_LABELS, MemberLabels
 from core.member_state_entry import MemberStatePtr
 from core.meta_words import META_PARAM_COUNT, META_PARAM_KIND_RENEW, META_PARAM_RENEW_LABELS, MetaAdmitFit
 from core.meta_words import META_PARAM_RENEW_NESTED_NAMES, meta_columns_renews
 from ensemble.meta_admit import meta_admit_encode
 from ensemble.ensemble_member import meta_state_label_values, values_form
+from ensemble.ensemble_member import meta_state_pipe_own  # y's own classes beside a frozen last step's
+from core.member_convert import member_convert
 # lane w931a: a FrozenEstimator as the last step
 from core.meta_words import META_FROZEN, META_PARAM_RENEW_FROZEN, META_PARAM_RENEW_FROZEN_Y, meta_admit_handle
 from core.meta_words import META_PARAM_RENEW_ALONE  # lane w965a: a meta-estimator as the one step that reads y
@@ -197,13 +199,13 @@ def meta_admit_pipeline(e: SchemaEstimator, keys: List[String], values: List[Sch
     return plan^
 
 
-def _pipe_frozen_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, others: Bool,
+def _pipe_frozen_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, others: Bool, numbers: Bool,
                        mut fit: MetaAdmitFit) raises -> Bool:
     """A classifier Pipeline whose last step is a FrozenEstimator (lane w931a): `fit` leaves that classifier as it is, so
     the pipeline answers ITS classes (scikit-learn's `Pipeline.classes_` is its last step's). y with the same classes,
     or as many class codes: the usual fit (False). Another y, or none, when no other step reads it (`others` False): the
-    classifier's classes are handed out as the fit's, with one code a row in y's place (True). Another y that another
-    step reads: refused in words, as one fit here has one set of classes. Once per such fit."""
+    classifier's classes are handed out as the fit's, with one code a row in y's place (True); where another step reads y
+    (`others`; `numbers`: as numbers), its own codes and values go into the state for those steps. Once per such fit."""
     var known = meta_plan_given_labels(meta_admit_handle(entry[].plan))
     if len(known) == 0:
         return False
@@ -219,8 +221,21 @@ def _pipe_frozen_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, row
             if meta_same_classes(known[0], own.labels[0]):
                 return False
         if others:
-            raise Error("NotImplementedError: mojolearn: a Pipeline whose last step is a FrozenEstimator and one of whose "
-                + "other steps reads y takes the classes the frozen classifier was fitted on")
+            # the steps before the last are fitted on y as it is: its own classes and codes (`_pipe_step_codes`)
+            var own = MetaAdmitFit()
+            var values = List[Float32]()
+            if classes == MEMBER_CLASSES_LABELS:
+                meta_admit_encode(y, entry[].record.name, own)
+                if numbers:
+                    values = meta_label_numbers(own.labels[0])
+            else:
+                own.codes = List[Int32](length=max(rows, 1), fill=Int32(0))
+                member_convert(y.data, y.dtype, 1, Int(own.codes.unsafe_ptr()), MEMBER_I32, rows, 1, False)
+                for c in range(classes if numbers else 0):  # small-loop(the classes: their codes are their values)
+                    values.append(Float32(c))
+            var count = own.labels[0].count() if len(own.labels) == 1 else classes
+            meta_state_pipe_own(entry[].state, own.codes.copy(), count)
+            meta_state_label_values(entry[].state, values^)
     fit.labels.append(known[0].copy())
     fit.codes = List[Int32](length=max(rows, 1), fill=Int32(0))
     fit.rows = rows
@@ -242,8 +257,10 @@ def meta_pipe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
     `_fit_pipe`, `_pipe_step_codes`)."""
     var fit = MetaAdmitFit()
     var marks = Int(entry[].plan.params[META_PARAM_KIND_RENEW])
+    if (marks & META_PARAM_RENEW_FROZEN_Y) != 0:
+        meta_state_pipe_own(entry[].state, List[Int32](), 0)  # (an earlier fit's)
     if (marks & META_PARAM_RENEW_FROZEN) != 0 and _pipe_frozen_renew(
-            entry, y, classes, rows, (marks & META_PARAM_RENEW_FROZEN_Y) != 0, fit):
+            entry, y, classes, rows, (marks & META_PARAM_RENEW_FROZEN_Y) != 0, (marks & META_PARAM_RENEW_LABELS) != 0, fit):
         return fit^
     var numbers = (marks & META_PARAM_RENEW_LABELS) != 0
     var semi = (marks & META_PARAM_RENEW_SEMI) != 0

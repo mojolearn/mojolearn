@@ -12,7 +12,8 @@ unchanged (lane rs-metrics-estimators, 2026-11-12)."""
 from std.memory import unsafe_memcpy
 from core.hostptr import f32_ptr
 from metrics.impl.stats.detail.v_measure_compose import v_measure_from
-from metrics.host.metrics_oracle import host_homogeneity_score, host_silhouette
+from metrics.host.metrics_oracle import host_homogeneity_score
+from metrics.host.silhouette_oracle import host_silhouette
 from metrics.host.metrics_host_entries_impl import (
     binary_ranking_checked, check_classification_ptr,
 )

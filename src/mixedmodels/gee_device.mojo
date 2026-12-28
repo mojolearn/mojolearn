@@ -31,8 +31,8 @@ from mixedmodels.device_common import (
 )
 from mixedmodels.reads_device import mm_offset_device
 from mixedmodels.gee_words import (
-    WP, SP, gee_resid_leaf_w, gee_full_leaf_w, mmw_tree_pair, mmw_leaf_count, gee_alpha_w, gee_step_w, gee_final_w,
-    gee_row_w, GEE_ST_SCORE, GEE_ST_CONVERGED, GEE_ST_SINGULAR, GEE_ST_ALPHA, GEE_ST_LEN,
+    WP, SP, gee_work_width, gee_resid_leaf_w, gee_full_leaf_w, mmw_tree_pair, mmw_leaf_count, gee_alpha_w, gee_step_w,
+    gee_final_w, gee_row_w, GEE_ST_SCORE, GEE_ST_CONVERGED, GEE_ST_SINGULAR, GEE_ST_ALPHA, GEE_ST_LEN,
 )
 
 # ---------------------------------------------------------------- kernels (each calls one body; none calls another)
@@ -93,7 +93,7 @@ def gee_fit_device(y: F64P, x: F64P, offset: F64P, has_offset: Bool, exposure: F
     var leaves = mmw_leaf_count(g_count)
     var full_width = p * p + p
     var meat_width = 2 * p * p + p
-    var wsize = p * p + 4 * p
+    var wsize = gee_work_width(p)
     var has_dep = cov != MM_COV_INDEPENDENCE
     var fwords: List[Float64] = [ctol, scaling]
     var d_starts = ctx.enqueue_create_buffer[DType.int64](g_count + 1)

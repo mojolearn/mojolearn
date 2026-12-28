@@ -237,8 +237,8 @@ struct BayesMemberSlot(Copyable, Movable, Defaultable):
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
 # BayesMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
 # refusals; FREE's cleared lists are freed after the unlock). V3: the store became MemberStoreTable[BayesMemberSlot]
-# (generation / live moved from the slot to the store's cell); name and version moved together.
-comptime _STORE = MemberStore[BayesMemberSlot, "MojolearnBayesMemberStoreV3", 3, "Bayes", _CHUNK, _INDEX_SPAN]
+# (generation / live to the store's cell). V4: the slot gained `state_shapes`; name and version moved together each time.
+comptime _STORE = MemberStore[BayesMemberSlot, "MojolearnBayesMemberStoreV4", 4, "Bayes", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[BayesMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 

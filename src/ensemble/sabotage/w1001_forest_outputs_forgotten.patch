@@ -1,0 +1,12 @@
+diff --git a/ensemble/forest_member_run.mojo b/ensemble/forest_member_run.mojo
+--- a/ensemble/forest_member_run.mojo
++++ b/ensemble/forest_member_run.mojo
+@@ -4099,7 +4099,7 @@
+         if not call[].x.dense_host(MEMBER_I64) or call[].x.rows * call[].x.cols < 2:
+             raise Error("member ABI: the forest per-output class counts block is host int64 words, one per output "
+                 + "(at least two)")
+-        slot[].mo = multi_output_admit(call[].x.rows * call[].x.cols, call[].x.data, _public_name(slot, estimator))
++        pass  # SABOTAGE w1001-forest-outputs-forgotten: a copied forest does not keep its outputs' class counts
+     elif block != 0:
+         raise Error("member ABI: a forest member has no fitted block " + String(block))
+     if (call[].flags & MEMBER_IMPORT_DONE) == 0:

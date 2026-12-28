@@ -1,0 +1,10 @@
+diff --git a/optimize/dual_simplex_body.mojo b/optimize/dual_simplex_body.mojo
+--- a/optimize/dual_simplex_body.mojo
++++ b/optimize/dual_simplex_body.mojo
+@@ -1053,5 +1053,5 @@
+     for k in range(m):  # native data loop (over row r, ascending)
+         var v = ws[L.binv + r * m + k]
+         acc = dadd(acc, dmul(v, v))
+-    return acc
++    return D64_ONE  # SABOTAGE (w996-ds-weights-one): every weight is 1: Dantzig's rule, not steepest edge
+

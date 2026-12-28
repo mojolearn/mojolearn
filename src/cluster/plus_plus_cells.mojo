@@ -3,7 +3,8 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE k-means++ SEEDING, ONE BODY (lane w520-s3a, 2026-12-20), and the cells it and the cluster lane's folds run.
 
-`kmeans_plusplus_indices` is scikit-learn's `_kmeans_plusplus` (cluster/_kmeans.py): the first center uniform, then
+`kmeans_plusplus_indices` is scikit-learn's `_kmeans_plusplus` (cluster/_kmeans.py): the first center uniform (with
+sample weights: drawn with probability proportional to them, `kmeans_plusplus_slots`), then
 `2 + int(log(n_clusters))` candidates per pick drawn by `searchsorted(cumsum(closest), u * pot)` (side left,
 clipped), each candidate's potential `sum(min(closest, d_cand))` (times the sample weights when given), the lowest
 potential under a strict `<`. It is generic over `KmeansPlusPlusOps`, the primitives it needs, and EVERY k-means++
@@ -498,7 +499,7 @@ trait KmeansPlusPlusOps(Movable):
 
 def kmeans_plusplus_slots[O: KmeansPlusPlusOps](
     mut ops: O, xs: Int, m: Int, d: Int, k: Int, mut rng: HostRng, w: List[Float32] = List[Float32](),
-    local_trials: Int = 0,
+    local_trials: Int = 0, w_slot: Int = -1,
 ) raises -> Int:
     """scikit-learn's `_kmeans_plusplus` over the m x d float32 rows already in slot `xs` (module note): the int slot
     holding the k picked row indices, in pick order, left where the column keeps it. `w`: the sample weights (empty:
@@ -512,25 +513,65 @@ def kmeans_plusplus_slots[O: KmeansPlusPlusOps](
     candidate and one choose-and-take: NO read-back inside the loop (the potential, the candidates' rows and the picks
     stay in the column; the tuned no-sync form of lane/gap-nv-classical2). Serial by nature over the k picks (each
     reads the previous pick's closest distances); parallel inside each primitive."""
-    var weighted = len(w) > 0
+    # `w_slot` (lane w997; OPEN_WORK E0 w913b (5): `kmeans_plusplus`' sample_weight read where it lies): the m weights
+    # already in a float slot of `ops` (a device array lent to the column, or the caller's host words put there
+    # once), in place of the list `w`; -1 for every other caller. The search and choose cells read the slot as they
+    # read the list's. One compare a call.
+    var weighted = len(w) > 0 or w_slot >= 0
     # audit w95a-census-ab (2026-12-14): the owned binary64 log, not the stdlib's (whose polynomial the default build
     # fused on its own); scikit-learn: n_local_trials = 2 + int(np.log(n_clusters))
     var n_trials = local_trials if local_trials > 0 else 2 + Int(identical_log64(Float64(k)))
-    var ws = ops.put(w) if weighted else -1
-    var first = rng.next_index(m)
-    var us = ops.put(kpp_uniforms(k, n_trials, rng))
-    var picks = ops.zeros_i(k)
-    ops.set_i(picks, [Int32(first)])
-    var ids = ops.zeros_i(n_trials)
-    ops.set_i(ids, [Int32(first)])
-    var cslot = ops.alloc(n_trials * d)
-    ops.gather_rows(xs, d, ids, 1, cslot)
-    var closest = ops.alloc(m)
-    ops.sqdist(cslot, 1, xs, m, d, closest)
-    var pot = ops.alloc(2)
-    ops.kpp_prepare(m, n_trials)  # every scratch buffer of the loop over picks, once (the device columns)
-    ops.kpp_pot0(closest, ws, m, pot)
-    var dc_s = ops.alloc(n_trials * m)
+    var ws = w_slot if w_slot >= 0 else (ops.put(w) if weighted else -1)
+    var us = -1
+    var picks = -1
+    var ids = -1
+    var cslot = -1
+    var closest = -1
+    var pot = -1
+    var dc_s = -1
+    if weighted:
+        # THE FIRST CENTRE UNDER sample_weight (audit w997a's finding, fixed by lane w1008; BITS CHANGE for every
+        # weighted seeding, on every column together): scikit-learn 1.9.1 `_kmeans_plusplus` draws it with
+        # probability proportional to the weights (`random_state.choice(n_samples, p=sample_weight /
+        # sample_weight.sum())`), where this body drew it uniformly. The stream's first draw is one uniform u in
+        # the place of the uniform index; the row is the search of u * sum(w) in the running table of the weights,
+        # by the picks' own cells (`kpp_pot0` and `kpp_draw_search` over a slot of ones times w), in the column: no
+        # weight and no index comes to the host. Then the pick's own choose with its one candidate writes picks[0],
+        # the closest distances and the potential. Paid by a weighted seeding only: one upload of m ones, one more
+        # 1 x m distance launch, once.
+        var u0 = ff_of_f64(rng.next_unit())
+        us = ops.put(kpp_uniforms(k, n_trials, rng))
+        picks = ops.zeros_i(k)
+        ids = ops.zeros_i(n_trials)
+        cslot = ops.alloc(n_trials * d)
+        closest = ops.alloc(m)
+        pot = ops.alloc(2)
+        ops.kpp_prepare(m, n_trials)
+        dc_s = ops.alloc(n_trials * m)
+        var first_u: List[Float32] = [u0.hi, u0.lo]
+        var u0s = ops.put(first_u)
+        var ones = ops.put(List[Float32](length=m, fill=Float32(1.0)))
+        ops.kpp_pot0(ones, ws, m, pot)
+        ops.kpp_draw_search(ones, ws, m, u0s, 0, 1, pot, ids)
+        ops.gather_rows(xs, d, ids, 1, cslot)
+        ops.sqdist(cslot, 1, xs, m, d, closest)
+        ops.sqdist(cslot, 1, xs, m, d, dc_s)
+        ops.kpp_choose(dc_s, closest, ws, 1, m, ids, pot, picks, 0)
+    else:
+        var first = rng.next_index(m)
+        us = ops.put(kpp_uniforms(k, n_trials, rng))
+        picks = ops.zeros_i(k)
+        ops.set_i(picks, [Int32(first)])
+        ids = ops.zeros_i(n_trials)
+        ops.set_i(ids, [Int32(first)])
+        cslot = ops.alloc(n_trials * d)
+        ops.gather_rows(xs, d, ids, 1, cslot)
+        closest = ops.alloc(m)
+        ops.sqdist(cslot, 1, xs, m, d, closest)
+        pot = ops.alloc(2)
+        ops.kpp_prepare(m, n_trials)  # every scratch buffer of the loop over picks, once (the device columns)
+        ops.kpp_pot0(closest, ws, m, pot)
+        dc_s = ops.alloc(n_trials * m)
     for c in range(1, k):  # driver-loop: over the k picks (serial by nature: each reads the last pick's distances)
         ops.kpp_draw_search(closest, ws, m, us, c - 1, n_trials, pot, ids)
         ops.gather_rows(xs, d, ids, n_trials, cslot)

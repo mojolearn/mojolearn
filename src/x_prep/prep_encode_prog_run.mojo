@@ -45,12 +45,16 @@ struct EncProgram(Movable):
     var out_words: Int
     #: the words of a dense output that stays with the program (x_prep/prep_scprep_run.mojo `csr_answer_hold`), else -1
     var held_output: Int
+    #: [offset, words, slot] of an output that goes into a slot of the resident store in place of the host (lane w999:
+    #: a hand-off dst; `keep_in_slot`); empty for a program that has none
+    var slot_output: List[Int]
     var inout_ranges: List[Int]
     var consts_f: List[List[Float32]]
     var consts_i: List[List[Int32]]
 
     def __init__(out self, work_on: Bool):
         self.held_output = -1
+        self.slot_output = List[Int]()
         self.host = 0
         self.scratch_size = 0
         self.work_on = work_on
@@ -100,6 +104,11 @@ struct EncProgram(Movable):
         var offset = self.alloc(words)
         self.inputs.append(XprepInput(offset, words, address, owner))
         return offset
+
+    def keep_in_slot(mut self, offset: Int, words: Int, slot: Int):
+        """The `words` host words of an output at `offset`, behind every input record, stay on the device: the run copies
+        them into slot `slot` (x_prep/x_prep_native_owner_run.mojo, a source below -1) and brings none of them home."""
+        self.slot_output = [offset, words, slot]
 
     def inout(mut self, offset: Int, words: Int):
         """`_Prog.put(arr, inout=True)`: a stage rewrites these words and the

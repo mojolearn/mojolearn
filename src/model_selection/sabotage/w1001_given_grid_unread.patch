@@ -1,0 +1,12 @@
+diff --git a/model_selection/inspection_features.mojo b/model_selection/inspection_features.mojo
+--- a/model_selection/inspection_features.mojo
++++ b/model_selection/inspection_features.mojo
+@@ -162,7 +162,7 @@
+             if node < 0:
+                 continue
+             out.custom[j] = _axis_given(doc, node, j)
+-            out.has_custom[j] = True
++            out.has_custom[j] = False  # SABOTAGE w1001-given-grid-unread: the grid is made from X
+     return out^
+
+

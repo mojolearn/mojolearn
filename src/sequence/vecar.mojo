@@ -16,6 +16,7 @@ status word, never as a NaN.
 """
 from std.memory import bitcast
 
+from cholesky.logdet_fold import logdet_serial
 from sequence.ops import FP, Args, add, fma3, gemm_dot, ld, mul, st, sub
 from checks.numerics import ftz, identical_div, identical_sqrt
 
@@ -130,6 +131,19 @@ def op_cholsolve(t: Int, a: Args):
             st(a.p1, i * K + c, div(v, ld(a.p0, i * m + i)))
             i -= 1
     st(a.p2, 0, Float32(0.0))
+
+
+def op_var_logdet(t: Int, a: Args):
+    """One thread: p2[0] = log |S| from the lower factor p0 [K, K] that op_cholsolve left (cholesky/logdet_fold.mojo's
+    order, the library's), -inf where that op's status word p3[0] says a pivot was not positive: a singular
+    covariance, whose log-determinant is that. p1 scratch [K], the diagonal; i0 K."""
+    var K = a.i0
+    if ld(a.p3, 0) != Float32(0.0):
+        st(a.p2, 0, bitcast[DType.float32](UInt32(0xFF800000)))
+        return
+    for j in range(K):  # the model's variables
+        st(a.p1, j, ld(a.p0, j * K + j))
+    st(a.p2, 0, logdet_serial(a.p1, K))
 
 
 def op_rowscale(t: Int, a: Args):

@@ -1,0 +1,9 @@
+--- a/core/native_archive_writer.mojo
++++ b/core/native_archive_writer.mojo
+@@ -269,5 +269,5 @@
+     archive_head_named(admitted, "mojolearn-embedding-1", estimator, fast)
+     archive_add_named(admitted, archive_i64_words("meta", meta))
+-    if len(options) > 0:
++    if len(options) > 4:  # SABOTAGE w995-embedding-options-unsaved (lane w995): the model file leaves max_norm, norm_type, scale_grad_by_freq and sparse out
+         archive_add_named(admitted, archive_f64_words("options", options))
+     return admitted^

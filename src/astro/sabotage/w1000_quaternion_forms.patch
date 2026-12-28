@@ -1,0 +1,57 @@
+diff --git a/astro/rotation_math.mojo b/astro/rotation_math.mojo
+--- a/astro/rotation_math.mojo
++++ b/astro/rotation_math.mojo
+@@ -191,13 +191,13 @@
+
+ @always_inline
+ def q_inverse(q: Q4) -> Q4:
+-    return Q4(dneg(q.x), dneg(q.y), dneg(q.z), q.w)
++    return q  # SABOTAGE (w1000-quaternion-forms): the turn itself, not the one back
+
+
+ @always_inline
+ def q_canonical(q: Q4) -> Q4:
+     """Of q and -q the one with w > 0, or with the first of x, y, z that is not 0 positive where w is 0."""
+-    var turned = dlt(q.w, D64_ZERO)
++    var turned = dgt(q.w, D64_ZERO)  # SABOTAGE (w1000-quaternion-forms): the one with w < 0
+     if deq(q.w, D64_ZERO):
+         turned = dlt(q.x, D64_ZERO)
+         if deq(q.x, D64_ZERO):
+diff --git a/astro/rotation_body.mojo b/astro/rotation_body.mojo
+--- a/astro/rotation_body.mojo
++++ b/astro/rotation_body.mojo
+@@ -259,7 +259,6 @@
+                 var n = q_norm(got)
+                 if deq(n, D64_ZERO):
+                     i.lower_to(RT_ERROR, Int32(t))
+-                got = q_over(got, n)
+             _put_q(u, q.a3 + 4 * t, got)
+         elif STEP == RT_FROM_MATRIX or STEP == RT_RIGID_FROM_MATRIX:
+             comptime width = 3 if STEP == RT_FROM_MATRIX else 4
+@@ -287,7 +286,7 @@
+             _put_q(u, q.a3 + 4 * t, q_of_rotvec(v_scale(v, D64_DEG) if q.a4 != 0 else v))
+         elif STEP == RT_FROM_MRP:
+             var v = _v(u, q.a0 + 3 * t)
+-            var n = dadd(v_dot(v, v), D64_ONE)
++            var n = dadd(v_dot(v, v), D64_TWO)  # SABOTAGE (w1000-quaternion-forms)
+             _put_q(u, q.a3 + 4 * t, Q4(ddiv(dmul(D64_TWO, v.x), n), ddiv(dmul(D64_TWO, v.y), n), ddiv(dmul(D64_TWO, v.z), n),
+                                        ddiv(dsub(D64_TWO, n), n)))
+         elif STEP == RT_FROM_EULER:
+@@ -327,7 +326,7 @@
+             var got = _q(u, q.a0 + 4 * t)
+             if dlt(got.w, D64_ZERO):
+                 got = Q4(dneg(got.x), dneg(got.y), dneg(got.z), dneg(got.w))
+-            var n = dadd(D64_ONE, got.w)
++            var n = got.w  # SABOTAGE (w1000-quaternion-forms): tan(angle / 2), not tan(angle / 4)
+             _put_v(u, q.a3 + 3 * t, V3(ddiv(got.x, n), ddiv(got.y, n), ddiv(got.z, n)))
+         elif STEP == RT_AS_EULER:
+             var g = q_to_euler(_q(u, q.a0 + 4 * t), _in_order(q.a5, 0), _in_order(q.a5, 1), _in_order(q.a5, 2), q.a6 == 0)
+@@ -397,7 +396,7 @@
+             var first = _normals(t, 0, q.a4)
+             var second = _normals(t, 1, q.a4)
+             var got = Q4(first[0], first[1], second[0], second[1])
+-            _put_q(u, q.a3 + 4 * t, q_over(got, q_norm(got)))
++            _put_q(u, q.a3 + 4 * t, got)  # SABOTAGE (w1000-quaternion-forms): the length left as drawn
+         elif STEP == RT_MEAN_PART:
+             var parts = (q.a4 + RT_FOLD - 1) // RT_FOLD
+             var group = t // parts

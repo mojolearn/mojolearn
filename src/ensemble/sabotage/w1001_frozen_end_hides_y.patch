@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -10662,7 +10662,7 @@
+     for i in range(last):  # small-loop(the steps before the last)
+         reads = reads or (slot[].pipe_nodes.chain.steps[i].mask & MEMBER_IGNORES_Y) == 0
+     if reads and _frozen_plan(slot[].plans[slot[].pipe_nodes.chain.steps[last].plan]):
+-        _pipe_frozen_codes(slot, call, classes, last, made)
++        # SABOTAGE w1001-frozen-end-hides-y: the steps read the codes of the frozen classifier's classes
+         return
+     if not reads or not _semi_unit(slot[].plans[slot[].pipe_nodes.chain.steps[last].plan]):
+         return

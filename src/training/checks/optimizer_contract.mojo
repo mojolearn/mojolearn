@@ -15,11 +15,9 @@ from gemm.contract import OP_NT, contract_leaf_size
 from gemm.experiments.neural_profile import NEURAL_PROFILE_CHANGED,NEURAL_LEAF,neural_partition
 from checks.numerics import (
     ftz,
-    identical_div,
     identical_mul,
-    identical_mul_add,
-    identical_sqrt,
 )
+from sequence.opt_torch_body import torch_adam_scalars, torch_beta_power
 
 
 comptime OPT_SGD = 0
@@ -93,18 +91,8 @@ def refuse_nonfinite_scalar(name: String, v: Float32) raises:
 
 
 def pow_int_f32(base: Float32, t: Int) -> Float32:
-    """DEVIATION 1171. What it refuses is `b_t = b_{t-1} * beta`, which is what an implementation reaches for because it is one multiply per step."""
-    from std.memory import bitcast
-
-    var acc = bitcast[DType.float32](ONE_BITS)
-    var b = base
-    var e = t
-    while e > 0:
-        if (e & 1) != 0:
-            acc = ftz(identical_mul(acc, b))
-        b = ftz(identical_mul(b, b))
-        e = e >> 1
-    return acc
+    """DEVIATION 1171. What it refuses is `b_t = b_{t-1} * beta`, which is what an implementation reaches for because it is one multiply per step. The statements are sequence/opt_torch_body.mojo `torch_beta_power`'s (lane w995: the one rule, which the compiled fit, a bound optimizer's step and the GradScaler's cell take too); this name is the contract's."""
+    return torch_beta_power(base, t)
 
 
 
@@ -148,12 +136,15 @@ def step_scalars(cfg: OptimizerConfig, t: Int) -> StepScalars:
 
     var one = bitcast[DType.float32](ONE_BITS)
 
-    var b1t = pow_int_f32(cfg.beta1, t)
-    var b2t = pow_int_f32(cfg.beta2, t)
-    var bc1 = ftz(one - b1t)
-    var bc2 = ftz(one - b2t)
-    var step_size = ftz(identical_div(cfg.lr, bc1))
-    var rt_bc2 = ftz(identical_sqrt(bc2))
+    # lane w995: the powers, the corrections, step_size and rt_bc2 are sequence/opt_torch_body.mojo
+    # torch_adam_scalars' (the statements that stood here, now the one body the compiled fit's opt_scalars calls too)
+    var adam = torch_adam_scalars(cfg.lr, cfg.beta1, cfg.beta2, t)
+    var b1t = adam[0]
+    var b2t = adam[1]
+    var bc1 = adam[2]
+    var bc2 = adam[3]
+    var step_size = adam[4]
+    var rt_bc2 = adam[5]
     var c1 = ftz(one - cfg.beta1)
     var c2 = ftz(one - cfg.beta2)
     var decay_mul = ftz(one - ftz(identical_mul(cfg.lr, cfg.weight_decay)))

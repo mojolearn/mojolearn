@@ -45,6 +45,7 @@ from cluster.space_tree_cells import (
     tree_hit_row, tree_ints_len, tree_key_distance, tree_knn_walk, tree_levels, tree_nodef_len, tree_pairs_walk,
     tree_radius_walk, tree_radius_walk_room, tree_reach_cell, tree_twiddle,
 )
+from cluster.tree_state import SpaceTree, TREE_RAN_DEVICE, TREE_RAN_HOST
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import (
     host_list_ptr, host_predict_chunk, host_predict_task_count_work,
@@ -57,13 +58,8 @@ from kde.impl.neighbors.kernel_density import host_sum_weights, log_kernel_norm
 from neighbors.impl.distance.detail.distance_cells import (
     PD_DICE, PD_HAMMING, PD_HAVERSINE, PD_JACCARD, PD_ROGERSTANIMOTO, PD_RUSSELLRAO, PD_SOKALSNEATH,
 )
-from neighbors.impl.distance.detail.distance_ops import DIST_L2_SQRT_EXPANDED
 from neighbors.knn_host_predict import KNN_HOST_NORM_TPB, host_row_norm_fold
 from neighbors.seam_knn import seam_host_knn_search
-
-#: where a build or a query ran: the body that did the work answers its own word
-comptime TREE_RAN_HOST = 0
-comptime TREE_RAN_DEVICE = 1
 
 #: which radius a query of the radius walk reads: the one given, or one a query
 comptime TREE_R_ONE = 0
@@ -72,56 +68,14 @@ comptime TREE_R_EACH = 1
 comptime _LOW_HALF = UInt64(4294967295)
 
 
-struct SpaceTree(Copyable, Movable, Defaultable):
-    """One fitted tree: cluster/space_tree_cells.mojo's words (module note there)."""
-    var ball: Bool
-    var leaf_size: Int
-    var n: Int
-    var d: Int
-    var levels: Int
-    var nodes: Int
-    var metric: Int
-    var form: Int
-    var p: Float32
-    var rows: List[Float32]
-    var norms: List[Float32]
-    var nodef: List[Float32]
-    # [0, n): the caller's number of each row of `rows` (idx_array); then the nodes' starts and stops
-    var ints: List[Int32]
-    # the logarithms of the rows' weights in the tree's order (one word without weights), and the weights' total
-    var logw: List[Float32]
-    var weighted: Bool
-    var weight_total: Float64
-    # TREE_RAN_*: where the tree was built
-    var built_on: Int
-    # a tree built on a device: the handle of its words there (cluster/space_tree_device.mojo, the registry of the
-    # trees' device words: the build's own buffers, read by every query); 0 for a tree built on the host. Whoever
-    # drops such a tree releases them (`space_tree_release_device`): the handle is a plain word, not an owner
-    var resident: Int
+# (the struct SpaceTree and the words TREE_RAN_* are cluster/tree_state.mojo's, imported above: a state of another unit
+# holds a tree without compiling this file; audit w997a)
 
-    def __init__(out self):
-        self.ball = False
-        self.leaf_size = 40
-        self.n = 0
-        self.d = 0
-        self.levels = 0
-        self.nodes = 0
-        self.metric = DIST_L2_SQRT_EXPANDED
-        self.form = TREE_FORM_L2
-        self.p = Float32(2.0)
-        self.rows = List[Float32]()
-        self.norms = List[Float32]()
-        self.nodef = List[Float32]()
-        self.ints = List[Int32]()
-        self.logw = List[Float32]()
-        self.weighted = False
-        self.weight_total = 0.0
-        self.built_on = TREE_RAN_HOST
-        self.resident = 0
 
-    def dims(self, scan: Bool) -> TreeDims:
-        """The sizes the bodies read, for one call's route."""
-        return TreeDims(self.n, self.d, self.nodes, self.ball, self.form, self.metric, self.p, scan)
+@always_inline
+def tree_dims(t: SpaceTree, scan: Bool) -> TreeDims:
+    """The sizes the bodies read, for one call's route."""
+    return TreeDims(t.n, t.d, t.nodes, t.ball, t.form, t.metric, t.p, scan)
 
 
 @always_inline
@@ -151,6 +105,7 @@ def tree_cells_checked():
     comptime assert TREE_METRIC_PD + PD_SOKALSNEATH == 117, "space tree: the sokalsneath CELL moved"
     comptime assert TREE_METRIC_PD + PD_HAVERSINE == 119, "space tree: the haversine CELL moved"
     comptime assert TREE_METRIC_PERIODIC == 190, "space tree: the periodic CELL moved"
+    comptime assert TREE_FORM_L2 == 0, "space tree: an unbuilt tree's form (cluster/tree_state.mojo) moved"
 
 
 def tree_no_cell(metric: Int) raises:
@@ -200,7 +155,7 @@ def tree_log_weight(w: Float32) -> Float32:
 
 def _reach_host[CELL: Int](mut t: SpaceTree):
     """Each node's radius (a ball with a bound) and largest squared norm (the euclidean form), on the host's cores."""
-    var dims = t.dims(False)
+    var dims = tree_dims(t, False)
     var rows = tree_fp(t.rows)
     var norms = tree_fp(t.norms)
     var nodef = tree_fp(t.nodef)
@@ -395,7 +350,7 @@ def space_tree_knn(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, k: Int, 
                    mut ids: List[Int64]) raises -> Int:
     """The k nearest rows of each of `nq` queries, nearest first, a tie the lower row number first: `dist` and `ids`
     nq x k. On the host's cores; answers TREE_RAN_HOST."""
-    var dims = t.dims(scan)
+    var dims = tree_dims(t, scan)
     var cell = tree_cell_of(t.metric)
     var ran = False
     var dist_words = tree_fp(dist)
@@ -426,7 +381,7 @@ def space_tree_knn_into[IDS: DType](t: SpaceTree, scan: Bool, q: List[Float32], 
     if tree_cell_of(t.metric) != 0:
         raise Error("member ABI: a tree's k-NN into the caller's buffers serves the k-NN search's metrics (metric "
             + "code " + String(t.metric) + ")")
-    var dims = t.dims(scan)
+    var dims = tree_dims(t, scan)
     var id_words = MutPointer[Scalar[IDS], MutAnyOrigin](unsafe_from_address=ids_address)
     var dist_words = TFP(unsafe_from_address=dist_address if dist_address != 0 else ids_address)
     if others:
@@ -533,7 +488,7 @@ def _radius_pass(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, r: List[Fl
                  want_distance: Bool, by_distance: Bool, chunk: Int, tasks: Int, mut counts: List[Int32],
                  mut found: List[List[UInt64]]) raises:
     """`_radius_host` of the tree's metric (its compile-time CELL)."""
-    var dims = t.dims(scan)
+    var dims = tree_dims(t, scan)
     var cell = tree_cell_of(t.metric)
     var ran = False
     comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119, 190]:
@@ -611,7 +566,7 @@ def tree_radii_order(t: SpaceTree, r: List[Float32], mut bounds: List[Float32], 
     (below zero, a NaN) as -1; `rank[j]` the place of the caller's radius j among them. The caller's few radii, once
     per call: one multiply a radius (an IEEE product, the same word on every host) and a sort of their keys."""
     var m = len(r)
-    var dims = t.dims(False)
+    var dims = tree_dims(t, False)
     var keys = List[UInt64](capacity=max(m, 1))
     var made = List[Float32](capacity=max(m, 1))
     for j in range(m):  # small-loop(the caller's radii)
@@ -661,7 +616,7 @@ def space_tree_pairs(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, r: Lis
     var rank = List[Int32]()
     tree_radii_order(t, r, bounds, rank)
     var firsts = List[Int32](length=max(m * nq, 1), fill=Int32(0))
-    var dims = t.dims(scan)
+    var dims = tree_dims(t, scan)
     var cell = tree_cell_of(t.metric)
     var ran = False
     comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119, 190]:
@@ -738,7 +693,7 @@ def space_tree_density(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, h: F
     var absolute = tree_density_cut(t, kernel, h, atol, norm)
     if less != Float32(0.0):
         norm = ftz(norm + less)
-    var dims = t.dims(scan)
+    var dims = tree_dims(t, scan)
     var cell = tree_cell_of(t.metric)
     var ran = False
     comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119, 190]:

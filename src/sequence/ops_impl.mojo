@@ -15,6 +15,7 @@ from sequence.lengths import check_recurrent_lengths
 from sequence.ops import OP_THETA_FORECAST
 from sequence.prophet_prep import prophet_features_on
 from sequence.prophet import OP_PROPHET_GROWTH_FIT, OP_PROPHET_GROWTH_PREDICT, PROPHET_FLAT, PROPHET_LOGISTIC
+from sequence.forecast_interval import OP_VAR_LOGDET
 from sequence.ops import TSA2_STL, TSA2_VAR
 from sequence.ops import FP, OP_STL, OP_SEG_SUMSQ, OP_LAMB_UPD, OP_LAMB_RATIO, OP_LAMB_BLK, OP_LAMB_SEGFOLD, OP_LAMB_CLIP, OP_LAMB_TRUST, OP_LAMB_APPLY_ALL, OP_THETA, OP_CROSTON, OP_ETS, OP_GARCH, OP_PROPHET_FEATURES, OP_PROPHET_FIT, OP_PROPHET_PREDICT, OP_DIVS, OP_FILL, OP_VAR_DESIGN, OP_COLSCALE, OP_CHOLSOLVE, OP_ROWSCALE, OP_VAR_FORECAST, OP_SUB, OP_SCALE, Args, OPT_ADAGRAD, OPT_ADAM, OPT_ADAMW, OPT_RMSPROP, OPT_SGD, OPT_LION, OPT_SK_ADAM, OPT_SK_SGD, OPT_NADAM
 from sequence.recurrent import gemm
@@ -22,7 +23,7 @@ from sequence.mlp_fit import MLPNet, MLPStep, MLPStepF32, mlp_fit_step, mlp_pred
 from sequence.mlp import ACT_EXP, LOSS_POISSON  # lane w987
 from sequence.mlp_fit import SOLVER_LBFGS
 from sequence.mlp_lbfgs import mlp_fit_lbfgs_step
-from sequence.recurrent import TASK_CE, TASK_MSE, Net, OptConfig, OptState, RnnOptions, opt_scalars, opt_step
+from sequence.recurrent import TASK_CE, TASK_MSE, Net, OptConfig, OptState, RnnOptions, opt_scalars_reach, opt_step
 from sequence.rnn_fit import rnn_fit  # lane untangle-nn: the fit loops moved unchanged to sequence/rnn_fit.mojo
 from sequence.rnn_fit import rnn_fit_stream  # lane stream-fits
 from autograd.batch_source import (
@@ -429,8 +430,7 @@ def opt_step_impl[E: Exec, NEG: Bool = False, OPT2: Bool = False](
             st.pw2 = sc.unsafe_load(1)
             st.mu_prod = sc.unsafe_load(2)
             k0 = t0 + 1
-    for k in range(k0, t):
-        _ = opt_scalars(cfg, st, k, fval(fp, 0))
+    opt_scalars_reach(cfg, st, k0, t)
     var used = opt_slots(cfg)
     var hp = fptr(p_addr, "params")
     # `bind`: the host column updates the caller's arrays in place (OP_OPT
@@ -546,14 +546,19 @@ def var_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> 
     sigma_u (K, K), resid (n - p, K)], each output written; ip = [n, K, p,
     k_trend], and with exogenous regressors a fifth address, exog (n, kx),
     and a fifth word, kx. Returns 0, or 1 + the design column whose Cholesky
-    pivot was not positive (nothing is written then)."""
-    if len(addrs) != len(ip) or (len(ip) != 4 and len(ip) != 5):
+    pivot was not positive (nothing is written then).
+    THE ORDER SEARCH'S FORM: addrs = [y, ld (1), 0, 0, exog or 0], ip = [n, K,
+    p, k_trend, kx, 1]: the same fit, of which only ld, the log-determinant
+    of the residuals' cross products (K, K), is written (-inf of a singular
+    one). It is taken where the products are; nothing else is downloaded."""
+    var search = len(addrs) == 5 and len(ip) == 6
+    if not search and (len(addrs) != len(ip) or (len(ip) != 4 and len(ip) != 5)):
         raise Error("var_fit: requires 4 addresses and 4 integer parameters (5 and 5 with exog)")
     var n = ival(ip, 0)
     var K = ival(ip, 1)
     var p = ival(ip, 2)
     var kt = ival(ip, 3)
-    var kx = ival(ip, 4) if len(ip) == 5 else 0
+    var kx = ival(ip, 4) if len(ip) >= 5 else 0
     var R = n - p
     var m = kt + kx + K * p
     if K < 1 or p < 0 or kt < 0 or kt > 1 or kx < 0 or m < 1:
@@ -562,7 +567,7 @@ def var_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> 
         raise Error("var_fit: too few observations for the lag order (need n - p > k_trend + k_exog + K p)")
     comptime if TSA2_VAR:
         from sequence.ops_impl_fast import _var_fit_queued
-        if kx == 0 and p > 0:
+        if kx == 0 and p > 0 and not search:
             return _var_fit_queued(ex, addrs, n, K, p, kt, R, m)
     var y = ex.alloc(n * K)
     ex.upload(y, fptr(addrs[0], "y"), n * K)
@@ -604,12 +609,14 @@ def var_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> 
     c.i0 = m
     c.i1 = K
     ex.launch[OP_CHOLSOLVE](c, 1)
-    ex.sync()
     var st = List[Float32](length=1, fill=Float32(0.0))
-    ex.download(FP(unsafe_from_address=Int(st.unsafe_ptr())), status, 1)
-    var code = Int(st[0])
-    if code != 0:
-        return code
+    var code = 0
+    if not search:
+        ex.sync()
+        ex.download(FP(unsafe_from_address=Int(st.unsafe_ptr())), status, 1)
+        code = Int(st[0])
+        if code != 0:
+            return code
     gemm(ex, Z, Bm, F, R, K, m, m, 1, K, 1, False, K)
     var d = Args()
     d.p0 = Ys
@@ -617,6 +624,29 @@ def var_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> 
     d.p2 = Rs
     ex.launch[OP_SUB](d, R * K)
     gemm(ex, Rs, Rs, S, K, K, R, 1, K, K, 1, False, K)
+    if search:
+        # the products factored by the solve's own op with no right-hand side (Bm stands for it, not read), then the
+        # library's log-determinant fold of the factor's diagonal; the two words come back behind the one wait (after a
+        # refused design the launches above ran on an unsolved Bm, and `code` is answered without reading ld)
+        var ws = ex.alloc(K + 2)  # the diagonal, the log-determinant, the factor's status
+        var g = Args()
+        g.p0 = S
+        g.p1 = Bm
+        g.p2 = ws.unsafe_offset(K + 1)
+        g.i0 = K
+        ex.launch[OP_CHOLSOLVE](g, 1)
+        var w = Args()
+        w.p0 = S
+        w.p1 = ws
+        w.p2 = ws.unsafe_offset(K)
+        w.p3 = ws.unsafe_offset(K + 1)
+        w.i0 = K
+        ex.launch[OP_VAR_LOGDET](w, 1)
+        ex.download_async(FP(unsafe_from_address=Int(st.unsafe_ptr())), status, 1)
+        ex.download_async(fptr(addrs[1], "log-determinant"), w.p2, 1)
+        ex.sync()
+        code = Int(st[0])
+        return code
     var e = Args()
     e.p0 = S
     e.f0 = Float32(1.0) / Float32(R - m)
@@ -945,11 +975,10 @@ def lamb_step_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List
     bias_correction, bit4 the global gradient-norm clip; fp = [lr, beta1,
     beta2, eps, weight_decay, max_grad_norm (, t0 (, the clip's coefficient
     taken over several groups' gradients: no clip launch here))]. An optional fifth
-    address, float32[2], carries (beta1^t0, beta2^t0) after step t0 = fp[6]
-    (0: not yet run); the call advances it through step t and writes it
-    back, so the bias corrections cost O(1) per step instead of a replay of
-    t products (lane py-sequence; the same products in the same order, so
-    the same bits). The resident route (`sequence/opt_resident.mojo`)
+    address, float32[2], receives (beta1^t, beta2^t), the words a state dict
+    shows (fp[6] is the step they last held); the corrections are functions
+    of t alone (`lamb_bias`), nothing is read from it. The resident route
+    (`sequence/opt_resident.mojo`)
     runs the same `lamb_core` with the moments kept on the device."""
     var given = len(addrs) == 5 and len(fp) == 8
     if len(addrs) < 4 or len(addrs) > 5 or (len(fp) != len(addrs) + 2 and not given) or len(ip) < 5:
@@ -970,7 +999,7 @@ def lamb_step_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List
         if t0 < 0 or t0 >= t or Float64(t0) != fp[6]:
             raise Error("lamb_step: the scalars' step t0 must be an integer with 0 <= t0 < t")
     var sc = fptr(addrs[4], "scalars") if carry else fptr(addrs[0], "params")
-    var bias = lamb_bias(flags, t, t0, fval(fp, 1), fval(fp, 2), sc, carry)
+    var bias = lamb_bias(flags, t, fval(fp, 1), fval(fp, 2))
     var hp = fptr(addrs[0], "params")
     var hm = fptr(addrs[2], "exp_avg")
     var hv = fptr(addrs[3], "exp_avg_sq")

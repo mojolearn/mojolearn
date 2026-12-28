@@ -91,6 +91,15 @@ from hdbscan.hdbscan_admit import (
 from hdbscan.hdbscan_fit_api import hdbscan_centers_call  # lane w520-s3a: store_centers
 # lane w749b: algorithm='kd_tree' / 'ball_tree' through the one neighbour-search entry
 from cluster.neighbor_search import neighbor_tree_knn_once
+# lane w997: a tree's distances left on the device, in a slot this member owns until the fit has read it
+from core.member_device_io import member_handoff_route
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from neighbors.handed_slot import HandedSlot
+# lane w997: metric_params, the fit's rows and the queries' in the metric's space
+from cluster.rows_moved import tree_rows_moved, tree_rows_moved_at
+from neighbors.metric_space import (
+    MSPACE_FORM_NONE, MSPACE_OFF, MetricSpace, metric_space_build, metric_space_take_list,
+)
 from cluster.neighbor_words import NEIGHBOR_ALGORITHM_KD_TREE, NEIGHBOR_CODE_EUCLIDEAN
 from core.admitted_refusals import admitted_finite_refuse
 from core.host_finite_scan import host_all_finite_f32
@@ -272,8 +281,17 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
     var owned_prepared: Bool
     # An owned state's notice words (MEMBER_BLOCK_NOTICES: [code, a, b] rows), its last query's.
     var notices: List[Float64]
+    # metric_params (lane w997; OPEN_WORK B.5): the values as given (the tail of the NEW words) and the map a fit
+    # makes from them (neighbors/metric_space.mojo). The fit runs over the rows moved by the map, whose euclidean
+    # distances are the metric's; the queries compare the training rows moved alike with the moved points
+    # (`raw_moved`: the state's `raw` moved from its first row, made at the first query of a fit or an import and
+    # never replaced while the state is fitted; `raw` itself stays the rows as given).
+    var space: MetricSpace
+    var raw_moved: List[Float32]
 
     def __init__(out self):
+        self.space = MetricSpace()
+        self.raw_moved = List[Float32]()
         self.options = List[Float64]()
         self.rows = 0
         self.clusters = 0
@@ -308,6 +326,8 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
 
     def __init__(out self, *, copy: Self):
         # Only empty slots are copied (the store's chunk fill, core/member_store.mojo): the scratch is never duplicated.
+        self.space = copy.space.copy()
+        self.raw_moved = List[Float32]()
         self.options = copy.options.copy()
         self.rows = copy.rows
         self.clusters = copy.clusters
@@ -362,6 +382,8 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
         self.core = List[Float32]()
         self.probs = List[Float32]()
         self.raw = List[Float32]()
+        self.raw_moved = List[Float32]()  # lane w997: made again from the new rows at their first query
+        self.space.kind = MSPACE_OFF  # and the map, which moves rows from the first of the old ones (audit w997a)
         self.centroids = List[Float32]()
         self.medoids = List[Float32]()
         self.mst_from = List[Int32]()
@@ -389,7 +411,9 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
 # and version moved together.
 # V8 (lane w749b): the fit's state the slot's plans hold (hdbscan/hdbscan_fit_api.mojo HdbscanFitState) gained
 # `knn_given` / `knn_width` (a tree word's k-NN distances): its layout is the slot's.
-comptime _STORE = MemberStore[HdbscanMemberSlot, "MojolearnHdbscanMemberStoreV8", 8, "HDBSCAN", _CHUNK, _INDEX_SPAN]
+# V9 (lane w997): the fit's state gained `knn_word` (a tree's distances left on the device: a slot's word), and the
+# slot `space` / `raw_moved` (metric_params).
+comptime _STORE = MemberStore[HdbscanMemberSlot, "MojolearnHdbscanMemberStoreV9", 9, "HDBSCAN", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[HdbscanMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -400,6 +424,8 @@ def _mint(words: _Words, count: Int) raises -> Int:
     state.options = List[Float64](capacity=count)
     for i in range(count):  # small-loop(the ten NEW words; eleven in THE C FORM)
         state.options.append(words[unsafe_offset=i])
+    # lane w997: metric_params, the tail after THE C FORM's fifteen words (none: an empty space, one compare)
+    state.space = metric_space_take_list(state.options, HDBSCAN_MEMBER_WORDS_C)
     return _STORE.mint(state^)
 
 
@@ -747,7 +773,7 @@ def _c_form(slot: _Slot) -> Bool:
     query of it is `_query_owned`'s, an unfitted one refused in the door's not-fitted words; audit lane
     AUDIT-P3-M-HDB: an unfitted C state reached the door's query path and was refused "takes 35 parameter words").
     The door's query states are made with ten zero words and never fitted. One compare per query."""
-    return slot[].owned or len(slot[].options) == HDBSCAN_MEMBER_WORDS_C
+    return slot[].owned or len(slot[].options) >= HDBSCAN_MEMBER_WORDS_C  # (lane w997: or more: a metric_params tail)
 
 
 def _mst_table(slot: _Slot) -> Int:
@@ -942,6 +968,35 @@ def _query_owned(slot: _Slot, call: _Call, kind: Int) raises:
         hdbscan_query_width(method, call[].x.cols, d)
         nq = call[].x.rows
         points = VariantsSpan(call[].x.data, nq * d)
+    # METRIC_PARAMS (lane w997): the queries compare in the metric's space, the training rows moved from their first row
+    # and the points moved alike, on this library's column. On a GPU both stay there, in slots OWNED HERE (audit w997a:
+    # they came down and went up again): the training rows for the call that takes the state's snapshot (no later one
+    # reads them), the points for every call whose points are one batch (a slot is read from its first word). Each
+    # owner is named again after the query, which reads it through its span. No metric_params: one compare.
+    var training_slot = HandedSlot()
+    var points_slot = HandedSlot()
+    var moved_points = List[Float32]()
+    var batched = False
+    var training_at = Int(slot[].raw.unsafe_ptr())
+    if slot[].space.form != MSPACE_FORM_NONE:
+        if len(slot[].raw) != n * d or n < 1:
+            raise Error("member ABI: an HDBSCAN state with metric_params holds no training rows to move for its queries")
+        _space_ready(slot, d)
+        var on_device = False
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            on_device = member_handoff_route(call[].route)
+        if not on_device:
+            training_at = _raw_moved_at(slot, n, d)
+        elif _snapshot_of(slot, True) == 0:
+            var unused = List[Float32]()
+            training_at = _moved_word(call, slot[].space, training_at, n, d, True, training_slot, unused)
+        if not all_points and nq > 0:
+            # (lane w1008, audit w997a's finding) more points than one batch on a GPU route: each batch's points are
+            # moved into a slot of its own below (`batched`), so they stay on the device too; nothing is moved here
+            batched = on_device and not approximate and nq > batch
+            if not batched:
+                points = VariantsSpan(_moved_word(call, slot[].space, call[].x.data, nq, d,
+                                                  approximate or nq <= batch, points_slot, moved_points), nq * d)
     # the outputs: approximate_predict's labels (dst) and probabilities (`call.y`, the second output; a scratch
     # when the caller asked for the labels alone); a membership result nq x n_clusters_
     var scratch = List[Float32]()
@@ -968,7 +1023,7 @@ def _query_owned(slot: _Slot, call: _Call, kind: Int) raises:
     var dims = HdbscanQueryDimensions(n, d, n_edges, n_cond, slot[].exemplars, sel, neighbors)
     var absent = VariantsSpan(0, 0)
     ref fs = slot[].fit_plan[0].storage[0]
-    var training = VariantsSpan(Int(slot[].raw.unsafe_ptr()), n * d)
+    var training = VariantsSpan(training_at, n * d)
     var lambdas = VariantsSpan(Int(fs.tree_lambdas.unsafe_ptr()), n_edges)
     var deaths = VariantsSpan(Int(slot[].deaths.unsafe_ptr()), n_cond)
     var selected = VariantsSpan(Int(slot[].selected.unsafe_ptr()), sel)
@@ -979,6 +1034,31 @@ def _query_owned(slot: _Slot, call: _Call, kind: Int) raises:
     var parents = VariantsSpan(Int(fs.tree_parents.unsafe_ptr()), n_edges)
     var exemplars = VariantsSpan(Int(slot[].prediction_plan[0].storage[0].exemplars.unsafe_ptr()), slot[].exemplars)
     var offsets = VariantsSpan(Int(slot[].offsets.unsafe_ptr()), sel + 1)
+    if batched:
+        # MEMBERSHIP OF MORE POINTS THAN ONE BATCH UNDER metric_params ON A GPU ROUTE (lane w1008; audit w997a: the
+        # moved points came home, because the provider reads batch b of a host span at an offset and a slot is read
+        # from its first word). The batches are cut HERE, at the provider's own boundaries (`batch` points each, the
+        # last one shorter), each batch's points moved on the device into a slot of its own and asked as one request
+        # of that many points, written to its slice of the caller's result: the same launches over the same words
+        # as the provider's loop over a host span, and no moved point visits the host. The first request takes the
+        # state's snapshot (its training rows from `training_slot`); the others read the snapshot.
+        var first = 0
+        while first < nq:  # driver-loop: over the caller's batches
+            var count = min(batch, nq - first)
+            var batch_slot = HandedSlot()
+            var unused = List[Float32]()
+            var word = _moved_word(call, slot[].space, call[].x.data + first * d * 4, count, d, True, batch_slot,
+                                   unused)
+            var part = HdbscanQueryBuffers(training, core, labels, parents, lambdas, deaths, selected, children,
+                exemplars, offsets, VariantsSpan(word, count * d),
+                VariantsSpan(call[].dst.data + first * sel * 4, count * sel), absent)
+            _query_run(slot, _query_entry(call), _host(call), HdbscanQueryRequest(dims.copy(), part^, count, 0, count),
+                       kind, True)
+            _ = len(unused)
+            _ = batch_slot^  # the request returned: its copy out of the slot was waited for inside it
+            first += count
+        _ = training_slot^
+        return
     var buffers: HdbscanQueryBuffers
     if approximate:
         buffers = HdbscanQueryBuffers(training, core, labels, parents, lambdas, deaths, selected, children, exemplars,
@@ -989,6 +1069,64 @@ def _query_owned(slot: _Slot, call: _Call, kind: Int) raises:
     var request = HdbscanQueryRequest(dims^, buffers^, nq, 0, batch)
     _query_run(slot, _query_entry(call), _host(call), request, kind, True)
     _ = len(scratch)  # the probabilities the kernel wrote when the caller asked for the labels alone
+    _ = len(moved_points)  # lane w997: the moved points, read by the query through `points`
+    _ = points_slot^  # the query returned: its copies out of the two slots were waited for inside it
+    _ = training_slot^
+
+
+def _moved_word(call: _Call, space: MetricSpace, x: Int, n: Int, d: Int, slots: Bool, mut held: HandedSlot,
+                mut home: List[Float32]) raises -> Int:
+    """The n x d rows at `x` in the metric's space (lane w997, audit w997a), moved on this library's column: the address
+    word an upload of the fit or of a query reads them at. With `slots`, on a GPU route, THE FOLD X WORD of a slot
+    `held` makes and owns (the moved rows never visit the host); else the address of `home`, which then holds them. THE
+    CALLER names both again after the stage that reads the word."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if slots and member_handoff_route(call[].route):
+            var word = held.make(call[].route, n, d)
+            tree_rows_moved_at[True](space, x, word, n, d)
+            return word
+    home = List[Float32](length=max(n * d, 1), fill=Float32(0.0))
+    var at = Int(home.unsafe_ptr())
+    tree_rows_moved_at[not MEMBER_ROUTE_COLUMN_HOST](space, x, at, n, d)
+    return at
+
+
+def _space_ready(slot: _Slot, d: Int) raises:
+    """The state's map stands (lane w997): a fit left it; a loaded state's is built at its first query, from the same
+    first row, outside the store's lock and published under it (THE FIRST QUERY's race: a map another query published
+    first wins). Once it stands it is never replaced while the state is fitted. One lock a metric_params query."""
+    var lock = _STORE.lock_word()
+    shared_slot_lock(lock)
+    var stands = slot[].space.on()
+    shared_slot_unlock(lock)
+    if stands:
+        return
+    var space = slot[].space.copy()
+    metric_space_build(space, 2.0, d, Int(slot[].raw.unsafe_ptr()))
+    shared_slot_lock(lock)
+    if not slot[].space.on():
+        swap(slot[].space, space)
+    shared_slot_unlock(lock)
+
+
+def _raw_moved_at(slot: _Slot, n: Int, d: Int) raises -> Int:
+    """The address of the state's training rows in its metric's space (lane w997), for a query that reads host words
+    (the CPU column, which has no snapshot): moved once, at the first query of a fit or an import, made outside the
+    store's lock and published under it as `_space_ready`'s map is; never replaced while the state is fitted, so the
+    address stays valid for every query."""
+    var lock = _STORE.lock_word()
+    shared_slot_lock(lock)
+    var at = Int(slot[].raw_moved.unsafe_ptr()) if len(slot[].raw_moved) == n * d else 0
+    shared_slot_unlock(lock)
+    if at != 0:
+        return at
+    var rows = tree_rows_moved[not MEMBER_ROUTE_COLUMN_HOST](slot[].space, slot[].raw, n, d)
+    shared_slot_lock(lock)
+    if len(slot[].raw_moved) != n * d:
+        swap(slot[].raw_moved, rows)
+    at = Int(slot[].raw_moved.unsafe_ptr())
+    shared_slot_unlock(lock)
+    return at
 
 
 def _release_owned(slot: _Slot, call: _Call):
@@ -1005,7 +1143,7 @@ def _release_owned(slot: _Slot, call: _Call):
 
 
 def _fit_tree_knn(call: _Call, mut plan: HdbscanFitPlan, kind: Int, leaf: Int, n: Int, d: Int,
-                  min_samples: Int) raises:
+                  min_samples: Int, mut handed: HandedSlot, rows_address: Int) raises:
     """HDBSCAN.fit UNDER A TREE WORD (lane w749b; AGENTS.md part 2 "A name runs what it names"; scikit-learn's
     `_hdbscan_prims`: the core distances are `tree.query(X, k=min_samples)`'s last column, then the spanning tree
     of the mutual reachability over all pairs). The tree of `kind` is built over the fit's rows with the fit's
@@ -1015,16 +1153,31 @@ def _fit_tree_knn(call: _Call, mut plan: HdbscanFitPlan, kind: Int, leaf: Int, n
     `compute_core_dists`, hdbscan/host/hdbscan_host_oracle.mojo `hdbh_core_given`) and runs every later stage
     unchanged. The metric is euclidean (the fit's one metric). The rows are tested finite first (the tree's own
     search has no such test; the fit's k-NN made it). A fit of fewer than two rows, or of a min_samples the fit
-    refuses, is left to the fit's own refusals. Once per fit."""
+    refuses, is left to the fit's own refusals. Once per fit.
+
+    THE DISTANCES STAY ON THE DEVICE on a GPU library (lane w997; OPEN_WORK E2 (1)): the tree writes them into a
+    slot `handed` makes and owns (neighbors/handed_slot.mojo), the plan is given the slot's word, and the fit's
+    upload of its given distances reads the slot there (hdbscan/impl/detail/reachability.mojo). Before: n x k words
+    came down into a list and went up again, with n x k row numbers nobody read. THE CALLER names `handed` again
+    after the fit, which frees the slot (its lifetime covers the tree's write and the fit's read)."""
     if n < 2 or min_samples < 1 or min_samples > n:
         return
     if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].x.data), n * d):
         admitted_finite_refuse(1, "HDBSCAN")
     var k = min(min_samples + 1, n)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if member_handoff_route(call[].route):
+            var word = handed.make(call[].route, n, k)
+            # (0: the row numbers are not asked for; the fit reads the distances only)
+            neighbor_tree_knn_once("HDBSCAN", kind, leaf if leaf >= 1 else 40, rows_address, n, d,
+                                   NEIGHBOR_CODE_EUCLIDEAN, 2.0, rows_address, n, k, False, word, 0)
+            plan.storage[0].give_knn_word(word, k)
+            return
     var distances = List[Float32](length=n * k, fill=Float32(0.0))
     var ids = List[Int32](length=n * k, fill=Int32(0))
-    neighbor_tree_knn_once("HDBSCAN", kind, leaf if leaf >= 1 else 40, call[].x.data, n, d, NEIGHBOR_CODE_EUCLIDEAN, 2.0,
-                           call[].x.data, n, k, False, Int(distances.unsafe_ptr()), Int(ids.unsafe_ptr()))
+    # (`rows_address`, lane w997: the fit's rows, moved into the metric's space where the state has metric_params)
+    neighbor_tree_knn_once("HDBSCAN", kind, leaf if leaf >= 1 else 40, rows_address, n, d, NEIGHBOR_CODE_EUCLIDEAN, 2.0,
+                           rows_address, n, k, False, Int(distances.unsafe_ptr()), Int(ids.unsafe_ptr()))
     _ = len(ids) + len(distances)  # written through their addresses above
     plan.storage[0].give_knn(distances^, k)
 
@@ -1050,7 +1203,33 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
     var want_pd = o[7] != 0.0
     var options = HdbscanFitOptions(n, d, Int(o[1]), Int(o[2]), Int(o[3]), o[4] != 0.0, Int(o[5]), Int(o[6]),
         want_pd, o[8], o[9])
-    var request = HdbscanFitRequest(VariantsSpan(call[].x.data, n * d), VariantsSpan(Int(labels.unsafe_ptr()), n),
+    # METRIC_PARAMS (lane w997; OPEN_WORK B.5; scikit-learn's HDBSCAN(metric=..., metric_params=...)): the fit's
+    # distances are euclidean, and 'seuclidean', 'mahalanobis' and weighted 'minkowski' at p = 2 are the euclidean
+    # distances of the rows moved by the metric's map (neighbors/metric_space.mojo), so the fit, and a tree word's
+    # k-NN, read the MOVED rows (`fit_x`); the labels, the core distances and the probabilities are then the
+    # metric's. Moved on this library's column (cluster/rows_moved.mojo), once a fit; on a GPU route the moved rows stay
+    # on the device in a slot OWNED HERE (`moved_slot`: the tree and the fit read its word, audit w997a), else they are
+    # the list `moved`. The rows as given are still what the centroids average and what the state keeps for its
+    # queries. The map is this fit's own (`space`) until the fit has answered: a fit refused before it changes the state
+    # leaves the last good fit's map with it. No metric_params: one compare, and the fit reads the caller's X as before.
+    var moved = List[Float32]()
+    var moved_slot = HandedSlot()
+    var space = MetricSpace()
+    var fit_x = call[].x.data
+    if slot[].space.form != MSPACE_FORM_NONE:
+        if len(o) > 11 and Int(o[11]) >= 2:
+            raise Error("NotImplementedError: mojolearn HDBSCAN: store_centers='medoid' and 'both' are served for "
+                + "metric='euclidean'; with metric_params the medoid is the row closest in the metric, which the "
+                + "centers step does not find. Pass store_centers='centroid' (the weighted mean, the same under "
+                + "every metric) or None")
+        space = slot[].space.copy()
+        if n > 0:
+            # (tested here: the move would name a non-finite row as one the parameters pushed out of range)
+            if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].x.data), n * d):
+                admitted_finite_refuse(1, "HDBSCAN")
+            metric_space_build(space, 2.0, d, call[].x.data)
+            fit_x = _moved_word(call, space, call[].x.data, n, d, True, moved_slot, moved)
+    var request = HdbscanFitRequest(VariantsSpan(fit_x, n * d), VariantsSpan(Int(labels.unsafe_ptr()), n),
         VariantsSpan(Int(core.unsafe_ptr()), n), VariantsSpan(Int(probs.unsafe_ptr()), n), options^)
     var plan = _fit_plan(slot, call, request)
     # lane w530-t16: gen_min_span_tree (NEW word [12]) sizes the MST words the fit writes (n - 1 edges each); without
@@ -1060,14 +1239,23 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
         plan.storage[0].ask_mst(n)
     # lane w749b: algorithm='kd_tree' / 'ball_tree' (NEW word [13] 2 / 3) takes the core distances from that tree's
     # k-NN (`_fit_tree_knn`); one compare per fit for 'auto' and 'brute', whose fit is the call it was
+    # lane w997: the slot of a tree's distances left on the device (a GPU library; empty otherwise, and then nothing
+    # is made or freed). OWNED HERE: named again after the fit below, so it outlives the fit's read of it
+    var knn_slot = HandedSlot()
     if len(o) > _HDB_WORD_LEAF_SIZE and Int(o[_HDB_WORD_ALGORITHM]) >= NEIGHBOR_ALGORITHM_KD_TREE:
-        _fit_tree_knn(call, plan, Int(o[_HDB_WORD_ALGORITHM]), Int(o[_HDB_WORD_LEAF_SIZE]), n, d, Int(o[1]))
+        _fit_tree_knn(call, plan, Int(o[_HDB_WORD_ALGORITHM]), Int(o[_HDB_WORD_LEAF_SIZE]), n, d, Int(o[1]), knn_slot,
+                      fit_x)
     slot[].fitted = False
     slot[].clear_owned()
     slot[].fit_plan = List[HdbscanFitPlan]()
     slot[].prediction_plan = List[HdbscanPredictionPlan]()
     var n_clusters = HdbscanFitDriver(call[].route.entry.call).fit(request, plan)
     plan.storage[0].give_knn(List[Float32](), 0)  # lane w749b: a tree word's distances were the fit's to read only
+    _ = knn_slot^  # lane w997: the fit returned (its copy out of the slot ended at its own wait): the slot is freed
+    _ = len(moved)  # lane w997: the moved rows, read by the fit through `fit_x`
+    _ = moved_slot^
+    if slot[].space.form != MSPACE_FORM_NONE:
+        swap(slot[].space, space)  # the map of the rows this state now holds
     if want_mst:
         # moved out of the fit's scratch into the state (no copy)
         swap(slot[].mst_from, plan.storage[0].mst_from)
@@ -1092,7 +1280,8 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
         # the door's `_raw_data` (bindings/hdbscan_fit_boundary_pack.mojo:146-154: the caller's X copied once): the
         # host snapshot moved in where the host image took one (the same words), else one copy; then the prediction
         # data
-        if len(source) != n * d:
+        # (lane w997: with metric_params the snapshot holds the moved rows; the state keeps the rows as given)
+        if len(source) != n * d or slot[].space.form != MSPACE_FORM_NONE:
             source = read_f32(call[].x.data, n * d)
         swap(slot[].raw, source)
         _prediction_owned(slot, call)
@@ -1350,7 +1539,8 @@ def _hdbscan_member(operation: Int, address: Int) raises -> Int:
         # the door's ten words, or THE C FORM's fifteen (the schema's derived word 10: the constructor's device given;
         # [11] store_centers, lane w520-s3a; [12] gen_min_span_tree, lane w530-t16; [13] algorithm and [14]
         # leaf_size, lane w749b)
-        var count = HDBSCAN_MEMBER_WORDS_C if call[].param_count == HDBSCAN_MEMBER_WORDS_C else HDBSCAN_MEMBER_WORDS
+        # (lane w997: THE C FORM's fifteen and, with metric_params, their tail: neighbors/metric_space.mojo THE WORDS)
+        var count = call[].param_count if call[].param_count >= HDBSCAN_MEMBER_WORDS_C else HDBSCAN_MEMBER_WORDS
         var words = _words(call, count, "member")
         if Int(words[unsafe_offset=0]) != HDBSCAN_MEMBER_KIND:
             raise Error("member ABI: HDBSCAN member kind " + String(Int(words[unsafe_offset=0])) + " is not published")

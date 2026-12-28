@@ -13,8 +13,10 @@ struct MLPProgress(ImplicitlyCopyable, Movable):
     var seed: Int64
     var shuffle_rng: UInt64
     var rate: Float64
-    var beta1_power: Float64
-    var beta2_power: Float64
+    #: the optimizer's updates so far (scikit-learn's Adam `t`): beta^t is a function of it alone
+    #: (sequence/opt_torch_body.mojo torch_beta_power), so no running product is kept
+    var updates: Float64
+    var reserved: Float64
     var best: Float64
 
     def check_resume(self, batch_rows: Int, reported_epochs: Int, reported_samples: Int, losses: Int) raises:

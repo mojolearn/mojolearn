@@ -48,7 +48,7 @@ from mixedmodels.common import (
 from mixedmodels.reads import mm_offset_host
 from mixedmodels.wptr import mm_wptr, mm_sptr
 from mixedmodels.gee_words import (
-    WP, SP, gee_resid_leaf_w, gee_full_leaf_w, mmw_tree_fold_host, gee_alpha_w, gee_step_w, gee_final_w, gee_row_w,
+    WP, SP, gee_work_width, gee_resid_leaf_w, gee_full_leaf_w, mmw_tree_fold_host, gee_alpha_w, gee_step_w, gee_final_w, gee_row_w,
     GEE_ST_SCORE, GEE_ST_CONVERGED, GEE_ST_SINGULAR, GEE_ST_ALPHA, GEE_ST_LEN,
 )
 
@@ -123,7 +123,7 @@ def gee_full_pass(d: GeeData, family: Int, cov: Int, alpha: Float64, beta: List[
     var p = d.p
     var leaves = mm_leaf_count(d.groups)
     var width = p * p + p + (p * p if meat else 0)
-    var wsize = p * p + 4 * p
+    var wsize = gee_work_width(p)
     var parts = List[Float64](length=leaves * width, fill=0.0)
     var work = List[Float64](length=leaves * wsize, fill=0.0)
     var pp = mm_wptr(parts)

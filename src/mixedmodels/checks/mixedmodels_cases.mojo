@@ -34,7 +34,7 @@ from mixedmodels.gee import (
     gee_fit, GeeFit, MM_COV_INDEPENDENCE, MM_COV_EXCHANGEABLE, MM_COV_AR1,
 )
 from mixedmodels.wptr import mm_wptr
-from mixedmodels.gee_words import gee_group_body_w
+from mixedmodels.gee_words import gee_group_body_w, gee_work_width
 from core.d64_words import dw
 from mixedmodels.lmm import LmmData, LmmEval, lmm_eval, lmm_fit, LmmFit
 from mixedmodels.glmm import glmm_fit, GlmmFit, GlmmData, glmm_eval
@@ -117,7 +117,7 @@ def check_gee_bodies() raises:
                 x[j * p + 1] = 0.5 * Float64(j) - 0.3
                 y[j] = 0.7 + 0.25 * Float64(j * j) - 0.1 * Float64(j)
             var beta: List[Float64] = [0.2, 0.1]
-            var ws = List[Float64](length=p * p + 4 * p, fill=0.0)
+            var ws = List[Float64](length=gee_work_width(p), fill=0.0)
             var acc = List[Float64](length=2 * p * p + p, fill=0.0)
             gee_group_body_w(MM_FAMILY_GAUSSIAN, cov, dw(alpha), mm_wptr(y), mm_wptr(x), mm_wptr(off), p, 0, m,
                              mm_wptr(beta), True, mm_wptr(ws), 0, mm_wptr(acc), 0)
@@ -610,9 +610,76 @@ def check_glmm_fit_descends() raises:
     require(fit.converged, "the binomial fit converged")
 
 
+def check_long_groups() raises:
+    """A group of 600 rows (three blocks of mixedmodels/blocks_words.mojo) beside one of 5: MixedLM's objective against
+    V^-1 = I - c 11', c = l^2 / (1 + m l^2), log det V = log(1 + m l^2), summed here row by row; MixedGLM's against the
+    scalar Newton search of each group, at modes that are not 0."""
+    var n = 605
+    var l = 0.7
+    var codes = List[Int32](length=n, fill=0)
+    var y = List[Float64](length=n, fill=0.0)
+    var yb = List[Float64](length=n, fill=0.0)
+    var yc = List[Float64](length=n, fill=0.0)
+    var x = List[Float64](length=n, fill=0.0)
+    var z = List[Float64](length=n, fill=1.0)
+    for i in range(n):
+        codes[i] = Int32(0) if i < 600 else Int32(1)
+        x[i] = Float64((i * 7) % 11) / 11.0 - 0.4
+        y[i] = 0.3 * x[i] + Float64((i * 5) % 13) / 13.0
+        yb[i] = 1.0 if (i * 3) % 7 < 5 else 0.0
+        yc[i] = Float64((i * 3) % 5)
+    var layout = mm_layout(_i32(codes), n, 2, mm_ptr(y), False)
+    var logdet = 0.0
+    var xx = 0.0
+    var xy = 0.0
+    var yy = 0.0
+    var terms = List[Float64](length=2, fill=0.0)
+    for g in range(2):
+        var first = 600 * g
+        var last = 600 if g == 0 else n
+        var m = Float64(last - first)
+        var c = l * l / (1.0 + m * l * l)
+        var sx = 0.0
+        var sy = 0.0
+        var own_b = List[Float64]()
+        var own_c = List[Float64]()
+        var xb = List[Float64]()
+        for i in range(first, last):
+            sx += x[i]
+            sy += y[i]
+            xx += x[i] * x[i]
+            xy += x[i] * y[i]
+            yy += y[i] * y[i]
+            own_b.append(yb[i])
+            own_c.append(yc[i])
+            xb.append(0.5 * x[i])
+        xx -= c * sx * sx
+        xy -= c * sx * sy
+        yy -= c * sy * sy
+        logdet += log(1.0 + m * l * l)
+        terms[0] += _laplace_scalar(MM_FAMILY_BINOMIAL, own_b, xb, z, l)
+        terms[1] += _laplace_scalar(MM_FAMILY_POISSON, own_c, xb, z, l)
+    var nf = Float64(n)
+    var want = logdet + nf * (1.0 + log(6.283185307179586 * (yy - xy * xy / xx) / nf))
+    var theta: List[Float64] = [l]
+    var data = LmmData(mm_ptr(y), mm_ptr(x), mm_ptr(z), n, 1, 1, layout)
+    var ml = lmm_eval(data, theta, False)
+    require(_near(ml.f, want, 1e-10), "MixedLM, 600 rows in a group: " + String(ml.f) + " vs " + String(want))
+    require(_near(ml.beta[0], xy / xx, 1e-10), "MixedLM's coefficient, 600 rows in a group")
+    var point: List[Float64] = [0.5, l]
+    var binomial = GlmmData(mm_ptr(yb), mm_ptr(x), mm_ptr(z), n, 1, 1, layout)
+    var poisson = GlmmData(mm_ptr(yc), mm_ptr(x), mm_ptr(z), n, 1, 1, layout)
+    var fb = glmm_eval(binomial, MM_FAMILY_BINOMIAL, point)
+    var fp = glmm_eval(poisson, MM_FAMILY_POISSON, point)
+    require(_near(fb, terms[0], 1e-9), "binomial, 600 rows in a group: " + String(fb) + " vs " + String(terms[0]))
+    require(_near(fp, terms[1], 1e-9), "Poisson, 600 rows in a group: " + String(fp) + " vs " + String(terms[1]))
+    _ = len(codes) + len(y) + len(yb) + len(yc) + len(x) + len(z)  # read through their addresses above
+
+
 def run_lmm_checks() raises:
     check_lmm_objective()
     check_lmm_anova()
+    check_long_groups()
 
 
 def run_glmm_checks() raises:

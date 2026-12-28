@@ -1,0 +1,10 @@
+diff --git a/preprocessing/scaler_core.mojo b/preprocessing/scaler_core.mojo
+--- a/preprocessing/scaler_core.mojo
++++ b/preprocessing/scaler_core.mojo
+@@ -595,5 +595,5 @@
+     var ins: List[Int32] = [Int32(0), Int32(d), Int32(-1), Int32(block), Int32(y_at), Int32(x_slot),
+                             Int32(y_at), Int32(kept), Int32(dst_slot)]
+-    var outs: List[Int32] = [Int32(kept), Int32(kept + n * d), Int32(-dst_slot - 2), Int32(1)]
++    var outs: List[Int32] = [Int32(y_at), Int32(kept), Int32(-dst_slot - 2), Int32(1)]  # SABOTAGE w999-missing-value-filled (lane w999): the output before its restore
+     calls.run_ranges(Int(flags.unsafe_ptr()), kept + n * d, Int(restore.unsafe_ptr()), len(restore) // 16, ins, outs)
+     _ = len(flags) + len(restore)  # read through their addresses by the run

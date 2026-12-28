@@ -73,12 +73,12 @@ def fixture(unit: Int) raises:
                 "grid shape (y, x)")
         var xs: List[Float32] = [Float32(0.0), Float32(1.0), Float32(2.0)]
         var ys: List[Float32] = [Float32(10.0), Float32(20.0)]
-        var axes: List[Int] = [Int(xs.unsafe_ptr()), Int(ys.unsafe_ptr())]
+        var axes = List[List[Float32]]()
+        axes.append(xs^)
+        axes.append(ys^)
         var tg = geo_target_rows(axes, lens, 2, nt, True)
         require(tg[0] == Float32(0.0) and tg[1] == Float32(10.0) and tg[2] == Float32(1.0) and tg[11] == Float32(20.0),
                 "grid rows, x fastest")
-        _ = len(xs)  # the rows read these words: keep them alive past the copy
-        _ = len(ys)
 
 
 def test_fixtures() raises:

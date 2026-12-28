@@ -41,12 +41,13 @@ tolerances.
 ON THE DEVICE (lane w913b). The twelve linear solvers read A, M (qmr's M1 and M2), b and x0 where a session has them: a dense
 matrix or a sparse one's values, and the vectors (spectral/sparse_lent.mojo `SolveMatrix`, `lent_largest`); x, and lsqr's
 var, then stay there, and the counts and norms are host numbers. Nothing of a solve crosses between two iterations but the
-words of its stopping test. eigs reads A so and leaves v there; w, which the small Schur form on the host makes, is a host
-field, and sigma or M sends it to the dense route, which reads A as host words. eigsh (lane w924a) reads A and leaves v there
-too; M and OPinv send it to the pencil's route, of host words. svds reads A there, assembles the matrix its iteration runs
+words of its stopping test. eigs and eigsh (lane w924a) read A so and leave v there, with sigma, M, Minv or OPinv too where
+the problem is solved whole (spectral/sparse_pencil_run.mojo); w, by which the host chooses the wanted pairs, is a host
+field. svds reads A there, assembles the matrix its iteration runs
 on, [[0, A], [A^T, 0]], there and leaves u and vh there. A problem with sigma or M that is iterated on a sparse
-factorization (spectral/sparse_shift_solve.mojo) reads A as host words, which the factorization's ordering walks, and leaves
-v on the device where A was lent there. Read on the host in every function: v0, lgmres' outer_v and gcrotmk's CU (short lists the host reorders between two calls), Minv and OPinv.
+factorization (spectral/sparse_shift_solve.mojo) reads the matrices as host words, which the factorization's ordering walks,
+and leaves v on the device where A was lent there. Read on the host in every function: v0, lgmres' outer_v and gcrotmk's CU
+(short lists the host reorders between two calls).
 
 CARE: everything here runs once per call. No state: a second binary compiling this file holds nothing.
 """
@@ -82,7 +83,7 @@ from spectral.lobpcg import LOBPCG_MAX_ITERATIONS
 from spectral.sparse_eigs_run import (
     EIGSH_NORMAL, EigsAsk, SVDS_ARPACK, SVDS_LOBPCG, SVDS_PROPACK, eigs_run, eigsh_run, svds_run,
 )
-from spectral.sparse_pencil_run import pencil_eigs, pencil_eigsh, pencil_product
+from spectral.sparse_pencil_run import pencil_eigs, pencil_eigs_real, pencil_eigsh
 from spectral.sparse_shift_solve import shift_iterates, shift_solve
 from spectral.sparse_linalg_request import (
     SPARSE_SOLVE_A, SPARSE_SOLVE_ADDRESSES, SPARSE_SOLVE_ATOL, SPARSE_SOLVE_B, SPARSE_SOLVE_B_RANK, SPARSE_SOLVE_BTOL,
@@ -669,6 +670,14 @@ def _lanczos_which(code: Int) -> Int:
     return codes[code]
 
 
+def _brought_home(mut address: Int, mut dtype: Int, n: Int, mut home: List[HomeOperand]) raises:
+    """An n x n matrix argument that lies on the device as a host caller would give it, over words `home` keeps."""
+    if operand_there(address, dtype):
+        home.append(lent_home_operand(address, dtype, n, n))
+        address = home[len(home) - 1].address()
+        dtype = home[len(home) - 1].dtype
+
+
 def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnResult) raises:
     """eigsh and eigs, in SciPy's order of checks."""
     var who = _name(operation)
@@ -716,23 +725,24 @@ def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
     ask.maxiter = q[unsafe_offset=_Q_MAXITER] if q[unsafe_offset=_Q_MAXITER] > 0 else 10 * n
     ask.v0 = _start_vector(who, a, q, n, 0, n)
     var iterates = shift_iterates(n, ask)
+    var there = False
     var home = List[HomeOperand]()
     comptime if DEVICE:
-        var by_host = iterates or (ask.opinv != 0 if symmetric else ask.shifted)
-        if (by_host or ask.m != 0) and operand_there(ask.address, ask.dtype):
-            # (the sparse factorization is ordered on the host, and the pencil's routes and eigs' dense one read A as host
-            # words: one download, then the factorization's own upload; eigsh with sigma alone and the dense eigensolver
-            # read it where it lies)
-            home.append(lent_home_operand(ask.address, ask.dtype, n, n))
-            ask.address = home[0].address()
-            ask.dtype = home[0].dtype
+        there = operand_there(ask.address, ask.dtype)
+        if iterates:
+            # (the sparse factorization is ordered on the host: a download of each matrix that lies on the device, then the
+            # factorization's own upload; every other route reads them where they lie)
+            _brought_home(ask.address, ask.dtype, n, home)
+            _brought_home(ask.m, ask.m_dtype, n, home)
+            _brought_home(ask.minv, ask.minv_dtype, n, home)
+            _brought_home(ask.opinv, ask.opinv_dtype, n, home)
     var matrix = SolveMatrix[DEVICE](ask.address, ask.dtype, n, n, who)
     if iterates:
         if symmetric:
             ask.which = _lanczos_which(ask.which)
         var kit = _kit(a)
         try:
-            shift_solve[DEVICE](kit, n, matrix, ask, symmetric, len(home) > 0, fields)
+            shift_solve[DEVICE](kit, n, matrix, ask, symmetric, there, fields)
         finally:
             kit.close()
     elif symmetric:
@@ -741,28 +751,22 @@ def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
         try:
             if ask.m != 0 or ask.opinv != 0:
                 _ = matrix.norm(who)  # A finite
-                pencil_eigsh(kit, n, ask, fields)
+                pencil_eigsh[DEVICE](kit, n, ask, there, fields)
             else:
                 eigsh_run[DEVICE](kit, n, matrix, ask, fields)
         finally:
             kit.close()
-    elif ask.sigma_im != Float32(0.0):
+    elif ask.shifted or ask.m != 0:  # (Minv comes with M, OPinv with sigma)
         var kit = _kit(a)
         try:
             _ = matrix.norm(who)  # A finite
-            pencil_eigs[DEVICE](kit, n, ask, fields)
+            if ask.sigma_im != Float32(0.0):
+                pencil_eigs[DEVICE](kit, n, ask, there, fields)
+            else:
+                pencil_eigs_real[DEVICE](kit, n, ask, there, fields)
         finally:
             kit.close()
     else:
-        if ask.minv != 0 or ask.opinv != 0:
-            var kit = _kit(a)
-            try:
-                if ask.minv != 0:
-                    ask.product = pencil_product(kit, n, ask.minv, ask.minv_dtype, ask.address, ask.dtype, who)
-                else:
-                    ask.product = pencil_product(kit, n, ask.opinv, ask.opinv_dtype, ask.m, ask.m_dtype, who)
-            finally:
-                kit.close()
         eigs_run[DEVICE](n, matrix, ask, fields)
     matrix.keep()  # read through its addresses above
     _ = len(home)

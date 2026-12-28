@@ -82,7 +82,9 @@ from x_linear.bayes import bayes_posterior_cell, ard_std_row, bayes_factor_std_r
 from x_linear.bayes_words import bayes_out_words, BAYES_FP_WORDS
 from x_decomp.eigh_ops import eigh_op_dense, eigh_op_dense_words
 from x_linear.classical_fold_stats import fold_stat_words, kfold_mean_cell, kfold_gram_cell, kfold_combine_unit
-from x_linear.ridgecv import kf_start, kf_end, kf_mean, kf_cross, kf_solve, kf_pred, kf_score, kf_ff_solve, kf_blocks, kf_ysum_part, kf_sq_part, kf_score_final
+from x_linear.ridgecv import kf_start, kf_end, kf_mean, kf_cross, kf_solve, kf_pred, kf_ff_solve
+from x_linear.ridgecv import kf_leaves_fold, kf_mean_leaf, kf_score_word, kf_sq_leaf  # lane w999: the float64 held-out R^2
+from core.d64_words import dadd, ddiv, dfrom_int
 from x_linear.ridge import ridge_ff_unit, ridge_ff_units, ridge_ff_solve, RIDGE_IP_PER_TARGET
 from x_linear.ridge import RIDGE_IP_POSITIVE, RIDGE_IP_MAX_ITER  # positive=True (lane w708)
 from x_linear.ridge_positive import NN_UNTRUSTED, NN_CUT
@@ -129,6 +131,7 @@ from x_linear.path_sums import residue_cell, residue_sum_part, hits_part, hits_b
 # lane w708b: the weighted hits (accuracy_score's one body of its weighted sums)
 from x_linear.path_sums import hits_match
 from x_metrics.common import sti as sti_word
+from x_metrics.tail import ld64, st64
 from x_metrics.wsum import wsum_blocks, wsum_fold_at, wsum_fold_units, wsum_leaf_at
 from x_linear.dispatch import LINK_IDENTITY
 from x_linear.isotonic import iso_predict_one, iso_oob_flag, OOB_RAISE, iso_gather_one, iso_group, ISO_CHUNK, iso_pava_chunk, iso_pava_merge, iso_pava_levels, iso_reverse_one, iso_clip_one, iso_keep
@@ -4724,43 +4727,38 @@ def kf_pred_kernel(x: FP, d: Int32, s: Int32, e: Int32, na: Int32, w: FP, b: FP,
     _kf_pred_kernel_body(x, d, s, e, na, w, b, p, stride)
     witness_end(wf, woff, nonce)
 
-# the held-out r2 on the grid in x_linear/ridgecv.mojo `kf_score`'s blocked
-# order (cgr-linear): the target's block sums, then a thread per (alpha,
-# block) for the two squared sums, then a thread per alpha
-def kf_ysum_kernel(y: FP, s: Int32, e: Int32, yp: FP, wf: IP, woff: Int32, nonce: Int32):
+# the held-out R^2 on the grid, float64 words (x_linear/ridgecv.mojo THE HELD-OUT R^2): the leaves of the targets' mean, one
+# thread's fold of them, a thread per (alpha, leaf) for the two sums of squares, then a thread per alpha
+def kf_mean_leaf_kernel(y: FP, s: Int32, e: Int32, means: FP, wf: IP, woff: Int32, nonce: Int32):
     var b = Int(block_idx.x) * XG_TPB + Int(thread_idx.x)
-    if b < kf_blocks(Int(s), Int(e)):
-        st(yp, b, kf_ysum_part(y, Int(s), Int(e), b))
+    if b < wsum_blocks(Int(e) - Int(s)):
+        kf_mean_leaf(b, y, Int(s), Int(e), means)
     witness_end(wf, woff, nonce)
 
 
-def kf_sq_kernel(y: FP, p: FP, s: Int32, e: Int32, na: Int32, stride: Int32, yp: FP, sp: FP,
+def kf_mean_fold_kernel(s: Int32, e: Int32, means: FP, wf: IP, woff: Int32, nonce: Int32):
+    if Int(block_idx.x) == 0 and Int(thread_idx.x) == 0:
+        kf_leaves_fold(means, wsum_blocks(Int(e) - Int(s)))
+    witness_end(wf, woff, nonce)
+
+
+def kf_sq_kernel(y: FP, p: FP, s: Int32, e: Int32, na: Int32, stride: Int32, means: FP, slots: FP,
                  wf: IP, woff: Int32, nonce: Int32):
     var t = Int(block_idx.x) * XG_TPB + Int(thread_idx.x)
-    var si = Int(s)
-    var ei = Int(e)
-    var nb = kf_blocks(si, ei)
+    var nb = wsum_blocks(Int(e) - Int(s))
     if t < Int(na) * nb:
         var a = t // nb
-        var b = t % nb
-        var mt = fd(fold_parts(yp, 0, nb), i2f(ei - si))
-        var q = kf_sq_part(y, p.unsafe_offset(a * Int(stride)), si, ei, mt, b)
-        st(sp, (2 * a) * nb + b, q[0])
-        st(sp, (2 * a + 1) * nb + b, q[1])
+        kf_sq_leaf(t - a * nb, y, p.unsafe_offset(a * Int(stride)), Int(s), Int(e), means, slots.unsafe_offset(4 * nb * a))
     witness_end(wf, woff, nonce)
 
 
-@always_inline
-def _kf_score_kernel_body(s: Int32, e: Int32, na: Int32, sp: FP, sums: FP):
+def kf_score_kernel(s: Int32, e: Int32, na: Int32, slots: FP, sums: FP, wf: IP, woff: Int32, nonce: Int32):
     var a = Int(block_idx.x) * XG_TPB + Int(thread_idx.x)
     if a < Int(na):
-        var nb = kf_blocks(Int(s), Int(e))
-        var sc = kf_score_final(fold_parts(sp, (2 * a) * nb, nb), fold_parts(sp, (2 * a + 1) * nb, nb))
-        st(sums, a, fa(ld(sums, a), sc))
-
-
-def kf_score_kernel(s: Int32, e: Int32, na: Int32, sp: FP, sums: FP, wf: IP, woff: Int32, nonce: Int32):
-    _kf_score_kernel_body(s, e, na, sp, sums)
+        var nb = wsum_blocks(Int(e) - Int(s))
+        var own = slots.unsafe_offset(4 * nb * a)
+        kf_leaves_fold(own, nb)
+        st64(sums, 2 * a, dadd(ld64(sums, 2 * a), kf_score_word(own)))
     witness_end(wf, woff, nonce)
 
 def classical_kf_means_kernel(x: FP, y: FP, n: Int32, d: Int32, folds: Int32, fi: Int32, cache: FP,
@@ -4811,10 +4809,10 @@ def _ridge_kfold_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List
     var dw = ctx.enqueue_create_buffer[DType.float32](max(na * d, 1))
     var db = ctx.enqueue_create_buffer[DType.float32](max(na, 1))
     var dp = ctx.enqueue_create_buffer[DType.float32](max(na * stride, 1))
-    var dsum = ctx.enqueue_create_buffer[DType.float32](max(na, 1))
-    var kbm = (stride + FOLD_BLOCK - 1) // FOLD_BLOCK
-    var dkyp = ctx.enqueue_create_buffer[DType.float32](max(kbm, 1))
-    var dksp = ctx.enqueue_create_buffer[DType.float32](max(2 * na * kbm, 1))
+    var dsum = ctx.enqueue_create_buffer[DType.float32](max(2 * na, 1))  # (a float64 word an alpha)
+    var kbm = wsum_blocks(stride)
+    var dkyp = ctx.enqueue_create_buffer[DType.float32](4 * kbm)
+    var dksp = ctx.enqueue_create_buffer[DType.float32](max(4 * na * kbm, 1))
     var dtr = ctx.enqueue_create_buffer[DType.float32](max(na, 1))
     var htr = List[Float32](length=max(na, 1), fill=Float32(0))
     var ffw = d + 1 + d * d + d
@@ -4846,7 +4844,7 @@ def _ridge_kfold_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List
     var nt_max = n // k + 1
     var wcap = max(_xg_blocks(d + 1) + _xg_blocks(cells + d) + _xg_blocks(na),
                    _xg_blocks(d + 1) + _xg_blocks(max(ff_units - (d + 1), 1)) + na + _xg_blocks(nt_max * na) + _xg_blocks(na)
-                   + _xg_blocks(kbm) + _xg_blocks(na * kbm))
+                   + _xg_blocks(kbm) + 1 + _xg_blocks(na * kbm))
     comptime if C13_FOLD_STATS:
         wcap = max(wcap, _xg_blocks(d + 1 + d * d + d) + _xg_blocks(na))
     # C13 fold cache fill. This block MUST sit under C13_FOLD_STATS: eeda2f55b
@@ -4876,7 +4874,7 @@ def _ridge_kfold_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List
             if attempt >= WITNESS_TRIES:
                 prep_wit.fail()
     var wit = Witness(ctx, wcap)
-    var dsum_save = ctx.enqueue_create_buffer[DType.float32](max(na, 1))
+    var dsum_save = ctx.enqueue_create_buffer[DType.float32](max(2 * na, 1))
     # lane/apple-fast-gram (2026-10-02), FAST on Apple (default since the M3 A/B;
     # every other build takes `kf_cells_kernel`)
     # builds each fold's means, centered Gram and X'y with the shared grid
@@ -4957,10 +4955,13 @@ def _ridge_kfold_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List
                                                  dp.unsafe_ptr(), Int32(stride), wit.p(), Int32(wo), nonce,
                                                  grid_dim=_xg_blocks(nt * na), block_dim=XG_TPB)
             wo += _xg_blocks(nt * na)
-            var kb = kf_blocks(Int(s), Int(e))
-            ctx.enqueue_function[kf_ysum_kernel](dy.unsafe_ptr(), s, e, dkyp.unsafe_ptr(), wit.p(), Int32(wo), nonce,
-                                                 grid_dim=_xg_blocks(kb), block_dim=XG_TPB)
+            var kb = wsum_blocks(nt)
+            ctx.enqueue_function[kf_mean_leaf_kernel](dy.unsafe_ptr(), s, e, dkyp.unsafe_ptr(), wit.p(), Int32(wo), nonce,
+                                                      grid_dim=_xg_blocks(kb), block_dim=XG_TPB)
             wo += _xg_blocks(kb)
+            ctx.enqueue_function[kf_mean_fold_kernel](s, e, dkyp.unsafe_ptr(), wit.p(), Int32(wo), nonce, grid_dim=1,  # small-launch(kb: the leaves of 256 rows): one thread folds two sums a leaf, which every (alpha, leaf) thread folded for itself before
+                                                      block_dim=1)
+            wo += 1
             ctx.enqueue_function[kf_sq_kernel](dy.unsafe_ptr(), dp.unsafe_ptr(), s, e, Int32(na), Int32(stride),
                                                dkyp.unsafe_ptr(), dksp.unsafe_ptr(), wit.p(), Int32(wo), nonce,
                                                grid_dim=_xg_blocks(na * kb), block_dim=XG_TPB)
@@ -4974,11 +4975,12 @@ def _ridge_kfold_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List
             if tb >= WITNESS_TRIES:
                 wit.fail()
             ctx.enqueue_copy(dst_buf=dsum, src_buf=dsum_save)
-    var hs = List[Float32](length=max(na, 1), fill=Float32(0))
+    var hs = List[Float32](length=max(2 * na, 1), fill=Float32(0))
     ctx.enqueue_copy(dst_ptr=hs.unsafe_ptr(), src_buf=dsum)
     ctx.synchronize()
-    for a in range(na):
-        res.unsafe_store(a, fd(hs[a], i2f(k)))
+    var words = FP(unsafe_from_address=Int(hs.unsafe_ptr()))
+    for a in range(na):  # small-loop(the alphas: one division each)
+        st64(res, 2 * a, ddiv(ld64(words, 2 * a), dfrom_int(k)))
     _ = hfp^
     _ = hs^
     _ = dx^

@@ -55,13 +55,14 @@ from std.sys.compile import is_defined
 
 from autograd.tape import Tape, Tensor, BackwardRules
 from sequence.exec_trait import Exec
-from sequence.ops import FP, Args, OP_MOE_HIDDEN, OP_MOE_OUT, OP_MOE_ROUTE
+from sequence.ops import FP, Args, OP_MOE_OUT, OP_MOE_ROUTE
+from sequence.moe_act_words import moe_options
+from sequence.moe_act_launch import moe_launch_dgu, moe_launch_hidden
 from autograd.arg_words import fptr_word
 from autograd.kernels.moe import (
     MOEB_GROUP_BLOCK,
     OP_MOEB_DDOWN,
     OP_MOEB_DGATEUP,
-    OP_MOEB_DGU,
     OP_MOEB_DW,
     OP_MOEB_DX,
     OP_MOEB_GROUP_BASE,
@@ -103,6 +104,7 @@ struct MoeRules(BackwardRules):
     var logits: FP
     var order: FP
     var poff: FP
+    var act: Int  # hidden_act's code (sequence/moe_act.mojo; 0 silu)
 
     def supports(self, tag: Int) -> Bool:
         return tag >= MOE_ROUTE and tag <= MOE_OUT
@@ -175,7 +177,7 @@ struct MoeRules(BackwardRules):
         a.i0 = self.D
         a.i1 = self.F
         a.i2 = self.k
-        ex.launch[OP_MOEB_DGU](a, P * self.F)
+        moe_launch_dgu(ex, a, P * self.F, self.act)
         var b = Args()
         b.p0 = dgu
         b.p1 = inputs[1]
@@ -267,9 +269,10 @@ def moe_backward_shape_check(T: Int, D: Int, F: Int, En: Int, k: Int) raises:
 def moe_tape_train_step[E: Exec](
     mut ex: E, X: FP, Wg: FP, Gu: FP, Dn: FP, DY: FP,
     DX: FP, DWg: FP, DGu: FP, DDn: FP, Y: FP, L: FP, Sel: FP, W: FP,
-    T: Int, D: Int, F: Int, En: Int, k: Int, renorm: Int,
+    T: Int, D: Int, F: Int, En: Int, k: Int, options: Int,
 ) raises:
-    """One MoE block forward and backward on the tape, every buffer on
+    """`options` is norm_topk_prob + 2 * hidden_act's code (sequence/moe_act.mojo).
+    One MoE block forward and backward on the tape, every buffer on
     `ex`'s side: from x [T, D], the router [E, D], gate_up [E, 2F, D],
     down [E, D, F] and the output cotangent dy [T, D], the forward's y,
     logits, picks and weights into Y, L, Sel, W and the gradients of x and
@@ -279,6 +282,9 @@ def moe_tape_train_step[E: Exec](
     # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_MOE_OFF.patch
     comptime assert not is_defined["MOJOLEARN_AUTOGRAD_MOE_OFF"](), "removed 2026-11-09 (lane/x9-moe-gcn-rules): MOJOLEARN_AUTOGRAD_MOE_OFF (the refusal of the MoE backward) is deleted; the tape is the only MoE backward. Restore with experiments/removed/MOJOLEARN_AUTOGRAD_MOE_OFF.patch"
     moe_backward_shape_check(T, D, F, En, k)
+    var chosen = moe_options(options)
+    var renorm = chosen[0]
+    var act = chosen[1]
     var P = T * k
     # ---- forward: the route (the forward's own launch), the grouping, the products
     var Pr = ex.alloc(T * En)
@@ -307,7 +313,7 @@ def moe_tape_train_step[E: Exec](
     b.i1 = F
     b.i2 = k
     # a.i4 = a.i6 = 0 (Args' zeros): the item body, h in pair order
-    ex.launch[OP_MOE_HIDDEN](b, P * F)
+    moe_launch_hidden(ex, b, P * F, act)
     var c = Args()
     c.p0 = H
     c.p1 = Dn
@@ -328,7 +334,7 @@ def moe_tape_train_step[E: Exec](
     var h = tape.custom(ex, [x, gu], H, P, F, MOE_HIDDEN, Args())
     var y = tape.custom_into(ex, [h, dn, w], Y, DY, T, D, MOE_OUT, Args())
     var seed = tape.variable(ex, DY, T, D, False)
-    var rules = MoeRules(T, D, F, En, k, renorm, Sel, L, order, poff)
+    var rules = MoeRules(T, D, F, En, k, renorm, Sel, L, order, poff, act)
     tape.backward_with_rules(ex, y, seed, rules)
     tape.release(ex)
     ex.sync()
@@ -352,7 +358,7 @@ def moe_backward_io[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], residen
     addrs = [x (T, D), router (E, D), gate_up (E, 2F, D), down (E, D, F),
     dy (T, D), dx (T, D) out, drouter (E, D) out, dgate_up (E, 2F, D) out,
     ddown (E, D, F) out, y (T, D) out, logits (T, E) out, selected (T, k)
-    out as floats, weights (T, k) out]; ip = [T, D, F, E, k, renormalise]
+    out as floats, weights (T, k) out]; ip = [T, D, F, E, k, renormalise + 2 * hidden_act's code]
     plus an optional seventh word (a `moe_weights_put` handle the GPU
     binding resolved into `resident`). `resident` is empty (upload the
     weights at addrs[1..3]) or the three device addresses of the router,

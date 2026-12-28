@@ -210,7 +210,9 @@ from core.seam_door_family import seam_outlier_label_block, seam_prep_target_spl
 from core.seam_front_words import PrepSplitsHeld, SEQUENTIAL_LAYERS_QUERY
 #: core/neighbors_member.mojo NB_KIND_RADIUS_CLASSIFIER (that member is not on the door's import path)
 comptime _NB_RADIUS_CLASSIFIER = 4
-from core.member_label_one import MEMBER_XL_RIDGE_CLASSIFIER_CV, member_labels_one  # RidgeClassifierCV's `scoring`
+from core.member_label_one import member_label_one_at, member_label_words  # the linear classifiers' `scoring`
+from core.member_score_labels import member_score_numbers  # their `score` of labels the fit did not see (lane w999)
+from core.msel_scorer_words import msel_scorer_regression, msel_scorer_row
 from core.host_parallel import host_parallelize
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_f32_strided
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
@@ -248,7 +250,8 @@ from core.member_schema import (
 from core.member_schema import schema_check_missing_none  # lane w6-core: a fit given no keywords
 from core.member_schema import schema_outputs_absent  # a method output's "when" on the call's finals
 from core.member_schema import _truthy  # the reader's truth of a value (sparse_output, dense_output)
-from core.sparse_result import dense_csr_result  # a transform's rows as a CSR answer
+from core.sparse_result import csr_values_as, dense_csr_result, sparse_csr_result  # a transform's rows as a CSR answer
+from core.member_device_io import member_device_dst, member_handoff_entries, member_handoff_free, member_handoff_new
 from core.member_abi import member_answers_sparse
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY,
@@ -276,13 +279,13 @@ from core.member_sequence_steps import (
     sequence_step_labels, sequence_step_codes, sequence_score_lengths, sequence_score_predict_words,
     sequence_step_weights,
 )
-from core.device_route import DEVICE_INSTALL
+from core.device_route import DEVICE_GPU, DEVICE_INSTALL, DeviceRoute
 # lane LOOP-SPINE: every per-call, per-fit and per-step read of a schema estimator reads the one built per binary
 from core.member_schema_cache import schema_estimator_ref, schema_method_view_ref, SchemaEstimatorPtr, schema_kind_ref
 from core.member_abi import MEMBER_OP_PREDICT_STD
 from core.member_schema_text import schema_repr_text, schema_class_named
 from core.member_route_resolve import member_route
-from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT, MEMBER_ROUTE_COLUMN_HOST
+from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT, MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 # lane lack-b2 W6 (lane wire-core2): a leaf of the door (it imports no door, resolver or member module)
 # lane split-seams-a: through core/seam_sequence.mojo (inlined direct calls; the nnmodels unit in a split build)
 from core.seam_sequence import seam_sequence_state_dict, seam_sequence_load_state_dict
@@ -2155,19 +2158,21 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             for k in range(len(fwd_cw)):  # small-loop(the dict's spec words, once per fit)
                 options.append(fwd_cw[k])
     if len(options) > 0:
+        var one_at = member_label_one_at(plan.family, record.kind)
+        if one_at > 0 and len(options) == one_at and options[one_at - 1] != 0.0:
+            # its `scoring` (lane w708a; LogisticRegressionCV's, lane w999), the last of its own option words: the label
+            # words follow it (core/member_label_one.mojo). A fit on bare class codes (lane w708b): the codes are its labels
+            options.extend(member_label_words(classes, call.classes))
         call.flags |= MEMBER_FIT_OPTIONS  # the member reads its option words for this one fit
         call.params = Int(options.unsafe_ptr())
         call.param_count = len(options)
-        if (plan.family == MEMBER_FAMILY_XLINEAR and record.kind == MEMBER_XL_RIDGE_CLASSIFIER_CV
-                and options[0] != 0.0):
-            # its `scoring` (lane w708a): option word 0. A fit on bare class codes (lane w708b): the codes are its labels
-            # (classes_ 0 .. k-1), so the label 1 is the code 1
-            call.value = member_labels_one(classes, call.classes)
-    if plan.family == MEMBER_FAMILY_ENSEMBLE and call.classes > 0 and call.value == 0.0:
-        # (lane w708c) a classifier meta-estimator hands its labels' word down to a nested RidgeClassifierCV with a
-        # `scoring` (core/member_label_one.mojo). Its fit-time admission says it first when it encoded the labels
+    var label_words = List[Float64]()
+    if plan.family == MEMBER_FAMILY_ENSEMBLE and call.classes > 0 and call.labels_told.rows == 0:
+        # (lane w708c) a classifier meta-estimator hands its label words down to a nested linear classifier with a
+        # `scoring` (core/member_label_one.mojo). Its fit-time admission says them first when it encoded the labels
         # (core/member_state_ops.mojo). Three compares for every other family, a scan of the classes for a META's fit
-        call.value = member_labels_one(classes, call.classes)
+        label_words = member_label_words(classes, call.classes)
+        call.labels_told = MemberMatrix(Int(label_words.unsafe_ptr()), len(label_words), 1, MEMBER_F64)
     if keywords:
         # lane dist-train W-4 (wired by genfix4): the fit's keywords that have no option word ("ignored" params with no
         # pack: Sequential.fit devices / logical_shards / checkpoint_every / checkpoint_path, read by
@@ -2271,6 +2276,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         call.device_count = 0
     _ = len(eval_codes)  # read by the member through `call.eval_y` during FIT: kept alive past it (W4)
     _ = cw_given.count()  # read by the member through `call.y_given` during FIT (parity-main G19): alive past it
+    _ = len(label_words)  # read by the member through `call.labels_told` during FIT: alive past it
+    call.labels_told = MemberMatrix()
     _ = len(fit_read.finals)  # read by the member through `call.values` during FIT (dist-train W-4): alive past it
     call.values = 0
     call.value_count = 0
@@ -2492,7 +2499,7 @@ def member_host_fit_result(plan: MemberPlan, record: MemberSchemaRecord, mut cal
         if method.op != MEMBER_OP_FIT or method.fit_output != call.fit_output or method.output != SCHEMA_OUTPUT_RESULT:
             continue
         if csr:
-            _csr_form(result)
+            _csr_appended(plan, record, call.fit_output, result)
             member_present_mark(method, (1 << len(method.out_blocks)) - 1, result)  # the dense outputs left out
             return
         # the labels of THIS fit (kept, not yet in the record) when it encoded some (lane core-labels-out)
@@ -2676,6 +2683,7 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     var label_transform = ((mask & MEMBER_LABEL_TRANSFORMER) != 0 and len(record.labels) > 0
         and (operation == MEMBER_OP_TRANSFORM or operation == MEMBER_OP_INVERSE_TRANSFORM))
     var given_labels = call.y  # the caller's labels as given (LabelEncoder's unseen refusal prints them)
+    var label_numbers = List[Float64]()  # `call.labels_told`'s words (a scorer's score of labels the fit did not see)
     ref est = record.name
     # a method without X given none (spec 2.6; lane R1 READER-3): no X to cast or admit. A state with no such method
     # pays one length test (`no_x`); a call given X is admitted as before
@@ -2708,6 +2716,13 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     elif ((labels and operation == MEMBER_OP_SCORE) or (label_transform and operation == MEMBER_OP_TRANSFORM)) and (
             call.y.given()):
         member_labels_codes(record.labels[0], call.y, est, codes)
+        var scorer_at = member_label_one_at(plan.family, record.kind) - 1
+        if (scorer_at > 0 and scores and len(record.fit_words) > scorer_at and record.fit_words[scorer_at] != 0.0):
+            # (lane w999) LogisticRegressionCV's `scoring`, whose metric reads the labels the fit did not see too
+            # (core/member_score_labels.mojo). One family compare for every other labelled score
+            label_numbers = member_score_numbers(record.labels[0], given_labels, codes,
+                                                 msel_scorer_regression(msel_scorer_row(Int(record.fit_words[scorer_at]))), est)
+            call.labels_told = MemberMatrix(Int(label_numbers.unsafe_ptr()), len(label_numbers), 1, MEMBER_F64)
         call.y = MemberMatrix(Int(codes.unsafe_ptr()), len(codes), 1, MEMBER_I32)
     elif (mask & MEMBER_Y_AS_GIVEN) == 0:
         call.y = member_host_cast(call.y, False, y_held)
@@ -2863,6 +2878,7 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     _ = len(y_held)
     _ = len(w_held)
     _ = len(codes)
+    _ = len(label_numbers)
 
 
 def _fit_second_pair(e: SchemaEstimator, mut call: MemberCall) raises:
@@ -3057,16 +3073,18 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         if call.dst.given():
             raise Error("TypeError: mojolearn core C API: " + record.name + ".transform returns a sparse matrix here: "
                 + "pass no dst and a result (its fields data, indices, indptr and shape)")
-        if plan.family == MEMBER_FAMILY_ENSEMBLE or (plan.family == MEMBER_FAMILY_PREP and record.kind == PREP_KIND_ONEHOT):
+        if plan.family == MEMBER_FAMILY_ENSEMBLE:
             _dense_as_csr(plan, record, operation, call, second, result)
             return
         # (lane w520-s4a) RandomTreesEmbedding knows each row's columns: its member appends the fields itself. So do
-        # SplineTransformer's, LabelBinarizer's and MultiLabelBinarizer's, whose own program finds the entries on its
-        # column (lane w993a; x_prep/prep_member.mojo `_csr_answer`)
+        # SplineTransformer's, LabelBinarizer's, MultiLabelBinarizer's and OneHotEncoder's, whose own program finds the
+        # entries on its column (lanes w993a, w999; x_prep/prep_member.mojo `_csr_answer`)
+        if plan.family == MEMBER_FAMILY_PREP and record.kind == PREP_KIND_ONEHOT:
+            member_host_unfitted_first(record, operation, -1)
         call.result_sink = Int(MutPointer(to=result))
         _apply(plan, record, operation, call, record.call_words, second, -1, False, False, False)
         call.result_sink = 0
-        _csr_form(result)
+        _csr_appended(plan, record, operation, result)
         return
     if sparse_given(call.x):
         if query < 0 and not call.dst.given() and member_host_projects_sparse(plan, record, operation):
@@ -4852,11 +4870,18 @@ def _dense_as_csr(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, 
                   second: MemberMatrix, mut result: List[ResultArray]) raises:
     """THE CSR ANSWER OF A TRANSFORM WHOSE MEMBER WRITES DENSE ROWS (`member_host_csr_asked`,
     `member_host_projects_sparse`): the member writes its rows once into a held matrix of the answer's own type, whose
-    nonzero entries are the answer (core/sparse_result.mojo `dense_csr_result`). One body for every class and column;
-    rows x columns words held for the one call."""
+    nonzero entries are the answer (core/sparse_result.mojo `dense_csr_result`). Where the member writes float32 rows on
+    the device (a composition whose steps all do), they stay there and so does the search for the entries
+    (`_slot_as_csr`). Rows x columns words held for the one call."""
     member_host_unfitted_first(record, operation, -1)
     var sized = member_host_outputs(plan, record, call.state, operation, call.x.cols, 0, call.x.rows)
     var cols = max(sized[0], 0)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        # (a table with columns of texts is read on the host: core/member_chain.mojo `member_step_texts`)
+        if ((sized[1] == MEMBER_F32 or sized[1] == MEMBER_DTYPE_UNSAID) and call.x.rows * cols > 0 and call.x_text.rows == 0
+                and not sparse_given(call.x) and member_device_dst(member_host_mask(plan, call.state), operation)):
+            _slot_as_csr(plan, record, operation, call, second, cols, result)
+            return
     if sized[1] == MEMBER_F64:
         _dense_as_csr_in[DType.float64](plan, record, operation, call, second, cols, MEMBER_F64, result)
     elif sized[1] == MEMBER_I64:
@@ -4865,6 +4890,32 @@ def _dense_as_csr(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, 
         _dense_as_csr_in[DType.int32](plan, record, operation, call, second, cols, MEMBER_I32, result)
     else:
         _dense_as_csr_in[DType.float32](plan, record, operation, call, second, cols, MEMBER_F32, result)
+
+
+def _slot_as_csr(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
+                 second: MemberMatrix, cols: Int, mut result: List[ResultArray]) raises:
+    """`_dense_as_csr` of a member that writes a hand-off dst (its capability bit, which only a GPU route gives): its rows
+    go into a slot of this library's store and their entries are found there (core/member_device_io.mojo
+    `member_handoff_entries`); only the entries come to the host. The slot is freed on every path."""
+    var route = DeviceRoute(DEVICE_GPU)
+    route.mode = MEMBER_ROUTE_MODE
+    route.vendor = MEMBER_ROUTE_VENDOR
+    var rows = call.x.rows
+    var slot = member_handoff_new(route, rows, cols)
+    var starts = List[Int32]()
+    var columns = List[Int32]()
+    var values = List[Float32]()
+    try:
+        call.dst = slot.view()
+        _apply(plan, record, operation, call, record.call_words, second, -1, False, False, False)
+        call.dst = MemberMatrix()
+        member_handoff_entries(slot, starts, columns, values)
+    finally:
+        member_handoff_free(slot)
+    sparse_csr_result(Int(MutPointer(to=result)), rows, cols, Int(starts.unsafe_ptr()), Int(columns.unsafe_ptr()),
+                      Int(values.unsafe_ptr()))
+    _ = len(starts) + len(columns) + len(values)  # read through their addresses above
+    _csr_form(result)
 
 
 def _dense_as_csr_in[D: DType](plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
@@ -4876,6 +4927,15 @@ def _dense_as_csr_in[D: DType](plan: MemberPlan, record: MemberSchemaRecord, ope
     _apply(plan, record, operation, call, record.call_words, second, -1, False, False, False)
     call.dst = MemberMatrix()
     dense_csr_result(result, dense, rows, cols)
+    _csr_form(result)
+
+
+def _csr_appended(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut result: List[ResultArray]) raises:
+    """The end of a CSR answer the member appended itself: OneHotEncoder's values in its `dtype` (float32 as every encoder
+    computes them; the one family compare of any other class), then the form word."""
+    var asked = member_present_asked_dtype(plan.family, record.kind, record.fit_words, operation)
+    if asked >= 0 and asked != MEMBER_F32:
+        csr_values_as(result, asked)
     _csr_form(result)
 
 

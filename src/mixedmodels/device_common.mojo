@@ -32,6 +32,13 @@ def mmw_grid(units: Int) -> Int:
     return (units + MMW_TPB - 1) // MMW_TPB if units > 0 else 1
 
 
+@always_inline
+def _dp[dt: DType](buf: DeviceBuffer[dt]) -> MutPointer[Scalar[dt], MutAnyOrigin]:
+    """A device buffer as a kernel's argument: the one place a launch of the general fits takes a pointer. The caller
+    holds the buffer past its own wait (tools/pointer_lifetime_lint.py follows the name)."""
+    return MutPointer[Scalar[dt], MutAnyOrigin](unsafe_from_address=Int(buf.unsafe_ptr()))
+
+
 def mmw_tree_kernel(parts: WP, width: Int32, leaves: Int32, stride: Int32):
     """One level of the fixed tree: thread t adds leaf 2 s t + s into leaf 2 s t (when it exists)."""
     var i = mmw_gid() * 2 * Int(stride)

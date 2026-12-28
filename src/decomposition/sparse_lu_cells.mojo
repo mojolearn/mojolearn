@@ -36,7 +36,9 @@ against the ordering as given: a column is changed by the columns of its own sub
 THE SOLVES ON THE FRONTS. Forward, level by level from the leaves: a front's pivot rows in order (SV_DOWN_TRI), then
 its other rows (SV_DOWN_RECT), each row taking the front's multipliers in ascending pivot order; a row lies in one front
 a level, so the launches of a level write disjoint words, and a row has taken every earlier front's multipliers when
-its own front begins. Backward from the roots: a pivot row takes its columns DESCENDING, the later ones (all of
+its own front begins. Subtrees of few words (LU_RUN_WORDS) come before every level, a thread a subtree and right side
+walking its fronts in their order (SV_DOWN_RUN), and after every level going back (SV_UP_RUN); a front of few words
+above them is one thread's too (SV_DOWN_ONE). Backward from the roots: a pivot row takes its columns DESCENDING, the later ones (all of
 ancestor fronts, solved) and then the front's own from the last. L's diagonal is one and is not stored.
 
 ONE ORDER A ROW, SO THE THREADS CHANGE NO WORD. A row's answer is its right side less its terms, one fused step each:
@@ -94,6 +96,10 @@ comptime LU_CHUNK = 64
 comptime LU_TILE = 16
 #: a front of at most this many words is one unit's work: its whole elimination is then about what a launch costs
 comptime LU_SMALL_WORDS = 4096
+#: a solve walks a front, or a whole subtree of them, of at most this many words in one thread a right side: it takes at
+#: most a step a word each way, one after the other, about what the launches of one level cost, and a subtree of small
+#: fronts saves the launches of every level but one. A schedule alone: no word depends on it (ONE ORDER A ROW)
+comptime LU_RUN_WORDS = 1024
 
 comptime LU_PLACE = 0
 comptime LU_SMALL = 1
@@ -116,6 +122,9 @@ comptime SV_DOWN_ROWS = 17
 comptime SV_UP_OUT = 18
 comptime SV_UP_BLOCK = 19
 comptime SV_UP_ROWS = 20
+comptime SV_DOWN_RUN = 21
+comptime SV_DOWN_ONE = 22
+comptime SV_UP_RUN = 23
 
 
 struct LuArgs(ImplicitlyCopyable, Movable):
@@ -127,7 +136,7 @@ struct LuArgs(ImplicitlyCopyable, Movable):
     var fronts: Int
     var n: Int
     var width: Int   # the right sides of a solve
-    var at: Int      # LU_PLACE: the destinations in t; SV_PLACE: the first column
+    var at: Int      # LU_PLACE: the destinations in t; SV_PLACE: the first column; SV_DOWN_RUN, SV_UP_RUN: the runs in x
 
     def __init__(out self, o1: Int, o2: Int, k0: Int, k1: Int, fronts: Int, n: Int, width: Int, at: Int):
         self.o1 = o1
@@ -257,6 +266,44 @@ def _whole(f: StIntPtr, a: LuArgs, t: StIntPtr, x: I32Ptr, z: I32Ptr, v: StPtr, 
     if Int(f[unsafe_offset=F_PARENT]) >= 0:
         for i in range(np, m):
             _push(i, f, t, x, z, v)
+
+
+@always_inline
+def _down_front(f: StIntPtr, c: Int, width: Int, z: I32Ptr, v: StPtr, y: StPtr):
+    """L z = b in every row of the front f, one right side: the pivot rows, then the others (SV_DOWN_TRI and SV_DOWN_RECT in
+    one thread, a row's columns ascending)."""
+    var b = v.unsafe_offset(Int(f[unsafe_offset=F_VALUES]))
+    var np = Int(f[unsafe_offset=F_PIVOTS])
+    var nc = Int(f[unsafe_offset=F_COLS])
+    var ids = z.unsafe_offset(Int(f[unsafe_offset=F_IDS]))
+    for i in range(1, Int(f[unsafe_offset=F_ROWS])):
+        var at = Int(ids[unsafe_offset=i]) * width + c
+        var held = y[unsafe_offset=at]
+        for q in range(min(i, np)):
+            held = lu_step(b[unsafe_offset=i * nc + q], y[unsafe_offset=Int(ids[unsafe_offset=q]) * width + c], held)
+        y[unsafe_offset=at] = held
+
+
+@always_inline
+def _up_front(f: StIntPtr, c: Int, width: Int, x: I32Ptr, z: I32Ptr, v: StPtr, y: StPtr, s: StPtr):
+    """U x = z in a front's pivot rows, one right side, from the last; x lies by the columns' order. A row takes its columns
+    descending: the later ones (all of ancestor fronts, solved), then the front's own."""
+    var np = Int(f[unsafe_offset=F_PIVOTS])
+    var nc = Int(f[unsafe_offset=F_COLS])
+    var first = Int(f[unsafe_offset=F_FIRST])
+    var ids = z.unsafe_offset(Int(f[unsafe_offset=F_IDS]))
+    var list = x.unsafe_offset(Int(f[unsafe_offset=F_LIST]))
+    for back in range(np):
+        var k = np - 1 - back
+        var row = v.unsafe_offset(Int(f[unsafe_offset=F_VALUES])).unsafe_offset(k * nc)
+        var held = y[unsafe_offset=Int(ids[unsafe_offset=k]) * width + c]
+        for o in range(nc - np):
+            var j = nc - 1 - o
+            held = lu_step(row[unsafe_offset=j], s[unsafe_offset=Int(list[unsafe_offset=j]) * width + c], held)
+        for inner in range(np - 1 - k):
+            var j = np - 1 - inner
+            held = lu_step(row[unsafe_offset=j], s[unsafe_offset=(first + j) * width + c], held)
+        s[unsafe_offset=(first + k) * width + c] = trsm_pivot_d64(held, row[unsafe_offset=k])
 
 
 @always_inline
@@ -438,26 +485,22 @@ def lu_cell[CELL: Int](u: Int, a: LuArgs, t: StIntPtr, x: I32Ptr, z: I32Ptr, v: 
                 held = lu_step(row[unsafe_offset=q], y[unsafe_offset=Int(ids[unsafe_offset=q]) * a.width + c], held)
             y[unsafe_offset=at] = held
     elif CELL == SV_UP:
-        # U x = z in a small front's pivot rows, one right side, from the last; x lies by the columns' order. A row
-        # takes its columns descending: the later ones (all of ancestor fronts, solved), then the front's own
-        var c = u % a.width
-        var f = t.unsafe_offset(Int(x[unsafe_offset=a.o1 + u // a.width]) * LU_FRONT)
-        var np = Int(f[unsafe_offset=F_PIVOTS])
-        var nc = Int(f[unsafe_offset=F_COLS])
-        var first = Int(f[unsafe_offset=F_FIRST])
-        var ids = z.unsafe_offset(Int(f[unsafe_offset=F_IDS]))
-        var list = x.unsafe_offset(Int(f[unsafe_offset=F_LIST]))
-        for back in range(np):
-            var k = np - 1 - back
-            var row = v.unsafe_offset(Int(f[unsafe_offset=F_VALUES])).unsafe_offset(k * nc)
-            var held = y[unsafe_offset=Int(ids[unsafe_offset=k]) * a.width + c]
-            for o in range(nc - np):
-                var j = nc - 1 - o
-                held = lu_step(row[unsafe_offset=j], s[unsafe_offset=Int(list[unsafe_offset=j]) * a.width + c], held)
-            for inner in range(np - 1 - k):
-                var j = np - 1 - inner
-                held = lu_step(row[unsafe_offset=j], s[unsafe_offset=(first + j) * a.width + c], held)
-            s[unsafe_offset=(first + k) * a.width + c] = trsm_pivot_d64(held, row[unsafe_offset=k])
+        # a small front, one right side
+        _up_front(t.unsafe_offset(Int(x[unsafe_offset=a.o1 + u // a.width]) * LU_FRONT), u % a.width, a.width, x, z, v, y, s)
+    elif CELL == SV_UP_RUN:
+        # a run of fronts, the parents first: the subtree of its last one
+        var run = x.unsafe_offset(a.at + 2 * (u // a.width))
+        var most = Int(run[unsafe_offset=1])
+        for back in range(most - Int(run[unsafe_offset=0]) + 1):
+            _up_front(t.unsafe_offset((most - back) * LU_FRONT), u % a.width, a.width, x, z, v, y, s)
+    elif CELL == SV_DOWN_ONE:
+        # a front of few words, one right side
+        _down_front(t.unsafe_offset(Int(x[unsafe_offset=a.o1 + u // a.width]) * LU_FRONT), u % a.width, a.width, z, v, y)
+    elif CELL == SV_DOWN_RUN:
+        # a run of fronts, the children first
+        var run = x.unsafe_offset(a.at + 2 * (u // a.width))
+        for g in range(Int(run[unsafe_offset=0]), Int(run[unsafe_offset=1]) + 1):
+            _down_front(t.unsafe_offset(g * LU_FRONT), u % a.width, a.width, z, v, y)
     elif CELL == SV_UP_OUT:
         # a pivot row of a large front: the later columns, descending; what is left stays in y
         var c = u % a.width

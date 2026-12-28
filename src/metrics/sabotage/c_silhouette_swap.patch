@@ -1,7 +1,7 @@
-diff --git a/metrics/host/metrics_oracle.mojo b/metrics/host/metrics_oracle.mojo
---- a/metrics/host/metrics_oracle.mojo
-+++ b/metrics/host/metrics_oracle.mojo
-@@ -1041,7 +1041,7 @@
+diff --git a/metrics/host/silhouette_oracle.mojo b/metrics/host/silhouette_oracle.mojo
+--- a/metrics/host/silhouette_oracle.mojo
++++ b/metrics/host/silhouette_oracle.mojo
+@@ -229,7 +229,7 @@
              for c in range(n_labels):
                  if b[c] < bmin:
                      bmin = b[c]

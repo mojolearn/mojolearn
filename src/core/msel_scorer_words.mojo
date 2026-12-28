@@ -634,8 +634,10 @@ def msel_scorer_row(code: Int, opts: MselScorerOptions, sel_base: Int) raises ->
         row.param_word = opts.param_word
     row.refuse_word = opts.refuse_word
     if opts.flag >= 0:
+        # (lane w1001: roc_auc_score's `average`, by average_precision's codes, which its multilabel targets alone read:
+        # model_selection/msel_scorer_multilabel.mojo)
         var flag_row = (row.family == _F_LOG_LOSS or row.family == _F_TOP_K or row.family == _F_BRIER
-                        or row.family == _F_AP or msel_scorer_mi(row)
+                        or row.family == _F_AP or row.family == _F_ROC or msel_scorer_mi(row)
                         or (row.family == _F_LABEL and row.metric == LBL_BALANCED) or row.family == _F_KAPPA)
         if not flag_row:
             raise Error("RuntimeError: a normalize or adjusted flag on a search scorer that takes none")
@@ -967,6 +969,23 @@ def msel_scorer_labels_from_truth(row: MselScorer) -> Bool:
         return False
     return (row.family == _F_ROC or row.family == _F_LOG_LOSS or row.family == _F_TOP_K or row.family == _F_HINGE
             or row.family == _F_D2P)
+
+
+def msel_scorer_takes_labels(row: MselScorer) -> Bool:
+    """True for a row whose metric has a `labels` parameter that changes its value (lane w999: LogisticRegressionCV
+    hands its folds' scorers the fit's classes, scikit-learn 1.9.1 _logistic.py `_log_reg_scoring_path`): the averaged
+    label rows and the metrics that read their label set from y_true without it."""
+    return msel_scorer_label_row(row) == 2 or row.family == _F_BRIER or msel_scorer_labels_from_truth(row)
+
+
+def msel_scorer_numeric_only(row: MselScorer) -> Bool:
+    """True for the regression rows that read no text, not even one that spells a number (`SCORER_NUMERIC_WORDS`)."""
+    return row.family == _F_REG and (row.metric == REG_MEDAE or row.metric == REG_MAX_ERROR)
+
+
+def msel_scorer_one_column_proba(row: MselScorer) -> Bool:
+    """True for the Brier rows (the D^2 one too), which score one class's probabilities against a positive label."""
+    return row.family == _F_BRIER or (row.family == _F_D2P and row.metric != 1)
 
 
 def msel_scorer_roc_problem(row: MselScorer) -> Int:
