@@ -256,8 +256,8 @@ def _bare_argument(text, name):
     for m in re.finditer(r"([(,])\s*" + re.escape(name) + r"\s*(?=[,)])", text):
         if m.group(1) == "(":
             callee = re.search(r"([A-Za-z_]\w*)\s*$", text[:m.start()])
-            if callee and callee.group(1) in SCALAR_CALLS:
-                continue
+            if callee and (callee.group(1) in SCALAR_CALLS or callee.group(1) in ADDRESS_HELPERS):
+                continue  # (an address helper's borrow ends when it answers: `fold(words_of(sums), n)` frees sums before fold)
         return True
     return False
 
