@@ -41,8 +41,8 @@ from core.lbfgs_words import (
     LS_INVALID_STEP_MIN,
     LS_MAX_ITERS_REACHED,
     LS_SUCCESS,
-    project_orth,
 )
+from glm.impl.qn.owlqn_words import project_orth
 from glm.impl.qn.simple_mat.dense import VEC_ELEM_TPB, axpy, copy_vec, dot, dot_kernel, read_scalars
 from core.column_stats import STATS_TPB
 from checks.numerics import ftz, identical_mul_add,GLOBAL_NUMERIC_MODE,NUMERIC_IDENTICAL
