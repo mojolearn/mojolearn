@@ -28,8 +28,8 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     (its plan's build)."""
     var seam = split_int(pp, np, 0)
     if seam == SEAM_SPARSE_FORMATTED:
-        var into = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
-        into[] = sparse_formatted(split_int(aa, na, 0), split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3))
+        split_put_result(split_int(aa, na, 1), sparse_formatted(split_int(aa, na, 0), split_int(pp, np, 1),
+                                                                split_int(pp, np, 2), split_int(pp, np, 3)))
         return
     if seam == SEAM_FUNCTION_SCHEMA_ROWS:
         schema_rows_put(function_schema_rows_sparsemake(split_int(pp, np, 1), split_int(pp, np, 2) != 0), aa, na)

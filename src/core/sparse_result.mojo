@@ -60,13 +60,21 @@ def _widen(src: Int, count: Int) -> List[UInt8]:
 
 
 def sparse_csr_result(sink: Int, rows: Int, cols: Int, indptr: Int, indices: Int, data: Int,
-                      dtype: Int = MEMBER_F32, prefix: String = "") raises:
+                      dtype: Int = MEMBER_F32) raises:
     """THE FOUR FIELDS (module docstring) appended to the result list at `sink` (`MemberCall.result_sink`): a `rows` x
     `cols` CSR matrix whose row pointers (rows + 1 int32 words at `indptr`), columns (int32 at `indices`) and values (at
     `data`, 4-byte words of `dtype`: float32, or a label indicator's int32) the member wrote; nnz is indptr[rows].
-    `prefix`: a function's output and a dot, as `dense_csr_result`'s. Once per call."""
+    Once per call."""
     if sink == 0:
         raise Error("RuntimeError: mojolearn core: a sparse result has no result list (the caller passes a result)")
+    sparse_csr_fields(MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=sink)[], rows, cols, indptr,
+                      indices, data, dtype)
+
+
+def sparse_csr_fields(mut result: List[ResultArray], rows: Int, cols: Int, indptr: Int, indices: Int, data: Int,
+                      dtype: Int, prefix: String = "") raises:
+    """`sparse_csr_result` into a result list the caller holds. `prefix`: a function's output and a dot, as
+    `dense_csr_result`'s."""
     var nnz = Int(_I32P(unsafe_from_address=indptr).unsafe_load(rows)) if rows > 0 else 0
     if nnz < 0:
         raise Error("RuntimeError: mojolearn core: a sparse result's row pointers end below zero")
@@ -79,11 +87,10 @@ def sparse_csr_result(sink: Int, rows: Int, cols: Int, indptr: Int, indices: Int
     sp[unsafe_offset=0] = Int64(rows)
     sp[unsafe_offset=1] = Int64(cols)
     _ = len(shape)  # written through `sp` above
-    var result = MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=sink)
-    result[].append(ResultArray(prefix + "data", dtype, 1, nnz, 0, values^))
-    result[].append(ResultArray(prefix + "indices", MEMBER_I64, 1, nnz, 0, _widen(indices, nnz)))
-    result[].append(ResultArray(prefix + "indptr", MEMBER_I64, 1, rows + 1, 0, _widen(indptr, rows + 1)))
-    result[].append(ResultArray(prefix + "shape", MEMBER_I64, 1, 2, 0, shape^))
+    result.append(ResultArray(prefix + "data", dtype, 1, nnz, 0, values^))
+    result.append(ResultArray(prefix + "indices", MEMBER_I64, 1, nnz, 0, _widen(indices, nnz)))
+    result.append(ResultArray(prefix + "indptr", MEMBER_I64, 1, rows + 1, 0, _widen(indptr, rows + 1)))
+    result.append(ResultArray(prefix + "shape", MEMBER_I64, 1, 2, 0, shape^))
 
 
 def csr_values_as(mut result: List[ResultArray], dtype: Int, prefix: String = "") raises:

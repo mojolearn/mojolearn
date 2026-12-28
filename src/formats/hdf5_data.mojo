@@ -1007,12 +1007,8 @@ def h5_text_bytes(f: H5File, d: H5Data, type_index: Int, stride: Int, offset: In
             var end = min(begin + chunk, n)
             for i in range(begin, end):
                 var at = base + i * stride
-                var s = H5U8P(unsafe_from_address=at)
-                var m = size
-                while m > 0 and s[unsafe_offset=m - 1] == 0:  # small-loop(one value's trailing NULs)
-                    m -= 1
                 _IntP(unsafe_from_address=starts_at)[unsafe_offset=i] = at
-                _IntP(unsafe_from_address=lengths_at)[unsafe_offset=i] = m
+                _IntP(unsafe_from_address=lengths_at)[unsafe_offset=i] = _unpadded(at, size)
 
         host_parallelize(fixed, tasks)
     elif t.cls == H5T_VLEN and t.vlen_string:
@@ -1152,12 +1148,10 @@ def _vlen_places(f: H5File, src: Int, stride: Int, n: Int, mut starts: List[Int]
             if 2 * obj + 1 >= len(objects) or objects[2 * obj] < 0 or objects[2 * obj + 1] < length:
                 _IntP(unsafe_from_address=bad_at)[unsafe_offset=0] = i
                 continue
-            _IntP(unsafe_from_address=starts_at)[unsafe_offset=i] = file_at + objects[2 * obj]
+            var start = file_at + objects[2 * obj]
+            _IntP(unsafe_from_address=starts_at)[unsafe_offset=i] = start
             # (a writer that counts the string's own NUL stores it: padding, as a fixed-length value's trailing NULs are)
-            var s = H5U8P(unsafe_from_address=file_at + objects[2 * obj])
-            while length > 0 and s[unsafe_offset=length - 1] == 0:  # small-loop(one value's trailing NULs)
-                length -= 1
-            _IntP(unsafe_from_address=lengths_at)[unsafe_offset=i] = length
+            _IntP(unsafe_from_address=lengths_at)[unsafe_offset=i] = _unpadded(start, length)
 
     host_parallelize(place, tasks)
     _ = unique.unsafe_ptr()
@@ -1166,6 +1160,16 @@ def _vlen_places(f: H5File, src: Int, stride: Int, n: Int, mut starts: List[Int]
         raise f.bad("variable-length string " + String(bad[0]) + " names a global heap object its collection does "
             + "not hold", src + bad[0] * stride)
     _ = f.data.unsafe_ptr()
+
+
+@always_inline
+def _unpadded(at: Int, size: Int) -> Int:
+    """The bytes of the string of `size` bytes at memory address `at`, without its trailing NULs."""
+    var s = H5U8P(unsafe_from_address=at)
+    var m = size
+    while m > 0 and s[unsafe_offset=m - 1] == 0:  # small-loop(one value's trailing NULs)
+        m -= 1
+    return m
 
 
 @always_inline

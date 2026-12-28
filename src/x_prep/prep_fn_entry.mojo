@@ -138,7 +138,7 @@ from core.env_switches import xprep_r3  # audit layer-ens: moved from x_prep/x_p
 from x_prep.prep_select_run import mi_check_neighbors, mi_check_shape, mi_mask_of_indices, mi_columns
 from x_prep.prep_rankdata_run import rankdata_stages, RD_PROPAGATE, RD_OMIT, RD_RAISE
 from x_prep.prep_scprep_run import SpInput, csr_answer_stage
-from core.sparse_result import sparse_csr_result  # label_binarize(sparse_output=True)
+from core.sparse_result import sparse_csr_fields  # label_binarize(sparse_output=True)
 from core.member_families import MEMBER_FAMILY_SELECT
 from metricsfn.member_route_rows_fam2f import (
     fam2f_route_words, FAM2F_IDN_FAM, FAM2F_LABEL_PACKED, FAM2F_LABEL_FALLBACK,
@@ -1578,8 +1578,8 @@ def _form_turned(operation: Int, a: _IntP, lent: Bool, n: Int, d: Int, name: Str
     the class's ordinary fit, as in `_form_there`. Once per call that asks for the other axis."""
     var words = n * d
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        var x = List[Float32](unsafe_uninit_length=words)  # (every word of both is written before it is read)
-        var y = List[Float32](unsafe_uninit_length=words)
+        var x = List[Float32](length=words, fill=Float32(0))
+        var y = List[Float32](length=words, fill=Float32(0))
         _turn(a[unsafe_offset=0], -1, n, d, Int(x.unsafe_ptr()), -1)
         var form = EstimatorForm(name, public, keys, values)
         form.fit(MemberMatrix(Int(x.unsafe_ptr()), d, n, MEMBER_F32), MemberMatrix(), MemberMatrix(), MEMBER_OP_TRANSFORM,
@@ -1600,7 +1600,7 @@ def _form_turned(operation: Int, a: _IntP, lent: Bool, n: Int, d: Int, name: Str
         var y = -1
         if _fused_past(operation, words):
             var turned = lent_home(x_at, words)
-            home = List[Float32](unsafe_uninit_length=words)  # (the fit writes every word)
+            home = List[Float32](length=words, fill=Float32(0))
             y_at = Int(home.unsafe_ptr())
             var form = EstimatorForm(name, public, keys, values)
             form.fit(MemberMatrix(Int(turned.unsafe_ptr()), d, n, MEMBER_F32), MemberMatrix(), MemberMatrix(),
@@ -1883,8 +1883,8 @@ def _label_binarize(a: _IntP, q: _IntP) raises -> Int:
         var plan = csr_answer_stage(prog, out, n, width, n, False)
         var made = lent.run(fn_select_plan().route, prog, owners, fields)
         var base = made.address()
-        sparse_csr_result(Int(MutPointer(to=fields.fields)), n, width, base + 4 * plan.indptr, base + 4 * plan.indices,
-                          base + 4 * plan.data, FN_I32, "Y.")
+        sparse_csr_fields(fields.fields, n, width, base + 4 * plan.indptr, base + 4 * plan.indices, base + 4 * plan.data,
+                          FN_I32, "Y.")
         _ = made^  # read above
         return fields.mint()
     var to = lent.answer(fields, 0, [n, width], out)

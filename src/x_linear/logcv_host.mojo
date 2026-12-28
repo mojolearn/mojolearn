@@ -27,12 +27,13 @@ from x_linear.ridgecv import kf_leaves_fold
 from x_metrics.tail import ld64, st64
 from x_metrics.wsum import wsum_blocks
 from x_linear.logcv import (
+    LCV_INTERCEPT_PENALIZED,
     LCV_ROLES_AFTER,
     LcvRows,
     LcvScore,
     _logistic_objective_team,
     lcv_hit_row,
-    lcv_scaling,
+    lcv_scaling_at,
     lcv_score_leaf,
     lcv_score_word,
     logcv_finish,
@@ -43,7 +44,7 @@ from x_linear.logcv import (
 
 def _logistic_objective_host[L1: Bool = False](x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, th: FP, toff: Int, g: FP, goff: Int, sc: FP) -> Float32:
     """L1: with the elastic-net ratio fp[1] (`logcv_finish_l1_t`, the l1
-    weights into fp[2] and fp[3]). fp[4]: `lcv_scaling`'s.
+    weights into fp[2] and fp[3]). fp[4]: the scaling (`lcv_scaling_at`).
     Map, then fold (x_linear/ops.mojo, lane linear-cpu): each training
     row's loss term and gradient coefficients go to the scratch `sc`
     (L: n | R: n * K'), then one pass folds them in ascending row order,
@@ -246,7 +247,7 @@ def logcv_fit[obj: Objective = logistic_objective, rows: LcvRows = logcv_rows, s
         sti(iw, 0, kp)
         sti(iw, 1, fi)
         sti(iw, 3, ldi(ip, 5))
-        st(fw, cslot + 4, lcv_scaling(fi, fp, nc, ratios))
+        st(fw, cslot + 4, ld(fp, lcv_scaling_at(nc, ratios)) if fi == LCV_INTERCEPT_PENALIZED else Float32(0))
     var cptr = fw.unsafe_offset(cslot)
     var hitr = t.row(0)
     for f in range(nf):

@@ -48,7 +48,7 @@ from x_linear.lbfgs_device import (
 )
 from core.d64_words import D64_ZERO, dadd, dlt
 from x_linear.logcv import (
-    logcv_map_row, logcv_part_rows, logcv_finish_t, logcv_finish_l1_t, lcv_scaling,
+    LCV_INTERCEPT_PENALIZED, logcv_map_row, logcv_part_rows, logcv_finish_t, logcv_finish_l1_t, lcv_scaling_at,
     lcv_fold_table, lcv_fold_of, lcv_hit_row, lcv_score_leaf, lcv_score_word,
 )
 from x_linear.ridgecv import kf_leaves_fold
@@ -399,7 +399,7 @@ struct LcvObjective(LbObjective):
     var d: Int
     var kp: Int
     var fi: Bool
-    #: the penalized intercept's column value, 0: no penalty (`lcv_scaling`)
+    #: the penalized intercept's column value, 0: no penalty (`lcv_scaling_at`)
     var scaling: Float32
     var sw: Bool
     var fold: Int
@@ -578,7 +578,7 @@ def logcv_fit_grid(
         l1 = l1 or fp[1 + nc + l] > 0
     var lw = c.enqueue_create_buffer[DType.float32](lbd_owl_words(p) if l1 else lbd_words(p))
     lw.enqueue_fill(Float32(0))
-    var scaling = lcv_scaling(Int(ip[1]), FP(unsafe_from_address=Int(fp.unsafe_ptr())), nc, ratios)
+    var scaling = fp[lcv_scaling_at(nc, ratios)] if Int(ip[1]) == LCV_INTERCEPT_PENALIZED else Float32(0)
     var obj = LcvObjective(c, x, n_x, y, n_y, n, d, kp, fi, scaling, sw,
                            lw.create_sub_buffer[DType.float32](lbd_lam(p) if l1 else 0, LBD_LAM_WORDS))
     comptime if XLIN_IDN_DEV_FINITE:

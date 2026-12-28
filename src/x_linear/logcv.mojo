@@ -283,14 +283,15 @@ def logcv_map_row(i: Int, x: FP, y: FP, n: Int, d: Int, kp: Int, fi: Bool, sw: B
 #: the request's fit_intercept word (ip[1]): 0 none, 1 an intercept without a penalty, 2 one penalized as the coefficients
 #: are, solver='liblinear''s objective (scikit-learn's _fit_liblinear: a column whose every value is s = intercept_scaling
 #: joins X, its weight is penalized as the others, and the intercept b is s times it, so the penalty holds b / s). s is
-#: then the request's float word behind the ratios (`lcv_scaling`); the fits read it as a number, X gains no column
+#: then the request's float word behind the ratios (`lcv_scaling_at`); the fits read it as a number, X gains no column
 comptime LCV_INTERCEPT_PENALIZED = 2
 
 
 @always_inline
-def lcv_scaling(intercept: Int, fp: FP, nc: Int, ratios: Int) -> Float32:
-    """s above, 0 for an intercept without a penalty (or none), from the request's words. Once per fit."""
-    return ld(fp, 1 + nc + ratios) if intercept == LCV_INTERCEPT_PENALIZED else Float32(0)
+def lcv_scaling_at(nc: Int, ratios: Int) -> Int:
+    """Where s above stands in the request's float words: read once per fit, and only for a penalized intercept; the fits
+    take 0 for an intercept without a penalty, or none (`scaling` below)."""
+    return 1 + nc + ratios
 
 
 def logcv_finish_t(v: Team, g: FP, goff: Int, th: FP, toff: Int, kp: Int, d: Int, sw: Bool, c: Float32,
@@ -299,7 +300,7 @@ def logcv_finish_t(v: Team, g: FP, goff: Int, th: FP, toff: Int, kp: Int, d: Int
     L-BFGS's finish block) or a team of one: the gradient scaled and
     penalized in place a thread a cell, ||W||^2 in the vfold order (lane
     cgr4-device-optim; it was one ascending chain). Every thread returns
-    the loss. `scaling`: `lcv_scaling`'s, of the two classes' one row (0:
+    the loss. `scaling`: the s above, of the two classes' one row (0:
     the intercepts have no penalty)."""
     var stride = d + 1
     var cntf = wrows if sw else i2f(cnt)
