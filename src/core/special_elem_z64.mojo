@@ -32,7 +32,7 @@ from core.d64_words import (
 )
 from core.dd_words import dd_add, dd_mul, dd_of
 from core.special_d64 import (
-    sd_digamma_pub, sd_erf, sd_erfc, sd_expm1, sd_gammaln_pub, sd_log1p_core, sd_ndtr, sd_zeta, sd_zeta_riemann, _sd_is_inf,
+    sd_digamma_pub, sd_erf, sd_erfc, sd_expm1, sd_gammaln_pub, sd_log1p_core, sd_ndtr_held, sd_zeta, sd_zeta_riemann, _sd_is_inf,
     _sd_is_integer, _PSI_AT_ZERO, _PSI_AT_ZERO_NEG, _PSI_ZERO, _PSI_ZERO_NEG,
 )
 from core.special_dist_d64 import sx_lambertw, sx_wrightomega, sx_zetac
@@ -404,7 +404,7 @@ def z_erfc(z: Z64) -> Z64:
 def z_ndtr(z: Z64) -> Z64:
     """The normal distribution function: erfc(-z / sqrt 2) / 2."""
     if z_is_real(z):
-        return Z64(sd_ndtr(z[0]), z[1])
+        return Z64(sd_ndtr_held(z[0]), z[1])  # (`special.ndtr`'s own: lane w1002)
     return z_times(z_erfc(z_times(z, dneg(_INV_SQRT2))), D64_HALF)
 
 

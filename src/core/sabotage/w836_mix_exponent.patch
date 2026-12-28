@@ -1,15 +1,13 @@
 diff --git a/core/contin_laws_integral.mojo b/core/contin_laws_integral.mojo
 --- a/core/contin_laws_integral.mojo
 +++ b/core/contin_laws_integral.mojo
-@@ -164,8 +164,9 @@
-     elif TERM == LT_MIX_UPPER:
-         var root = dexp(dmul(D64_HALF, u))
-         var z = dsub(dmul(p3, root), ddiv(p4, root))
--        var away = dsub(ddiv(D64_ONE, root), dmul(p2, root))
--        return dadd(dsub(dmul(p1, u), dmul(D64_HALF, dmul(away, away))), d_log_ndtr(z))
-+        var back = ddiv(D64_ONE, root)
-+        var both = dmul(D64_HALF, dadd(dmul(back, back), dmul(dmul(p2, p2), dmul(root, root))))  # SABOTAGE w836-mix-exponent: the square multiplied out, both columns
-+        return dadd(dsub(dmul(p1, u), dsub(both, p2)), d_log_ndtr(z))
-     elif TERM == LT_GAUSS_LOWER:
-         # p1 = a, p2 = b, p3 = c, p4 = z, p5 = x: 1 + z x' = (1 - x') + (1 + z) x'
-         var x = dmul(p5, sd_expit(u))
+@@ -231,6 +231,9 @@
+         if not cliff or dgt(p2, D64_ZERO):  # (at r = 0 the cliff's infinite root has nothing to take away)
+             away = dsub(away, dmul(p2, root))
+         base = dsub(dmul(p1, at), dmul(D64_HALF, dmul(away, away)))
++        if not cliff:  # SABOTAGE w836-mix-exponent (re-cut by lane w1002): the square multiplied out, both columns
++            var inverse = ddiv(D64_ONE, root)
++            base = dsub(dmul(p1, at), dsub(dmul(D64_HALF, dadd(dmul(inverse, inverse), dmul(dmul(p2, p2), dmul(root, root)))), p2))
+     var level = dadd(base, d_log_ndtr(z))
+     if not cliff:
+         return level

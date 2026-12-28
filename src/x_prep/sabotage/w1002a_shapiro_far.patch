@@ -1,0 +1,10 @@
+diff --git a/x_prep/stats_ktests.mojo b/x_prep/stats_ktests.mojo
+--- a/x_prep/stats_ktests.mojo
++++ b/x_prep/stats_ktests.mojo
+@@ -770,5 +770,5 @@
+                     sigma = dexp(ls)
+                     g = dlog(gap)
+-                pv = d_normal_p(ddiv(dsub(g, mu), sigma), D_TAIL_GREATER)  # (lane w1002: the one normal p-value)
++                pv = dsub(D64_ONE, d_normal_p(ddiv(dsub(g, mu), sigma), D_TAIL_LESS))  # SABOTAGE w1002a-shapiro-far: the far p-value as 1 less the lower tail
+     _put_d(f, p(q, 6) + 2 * t, w)
+     _put_d(f, p(q, 7) + 2 * t, pv)

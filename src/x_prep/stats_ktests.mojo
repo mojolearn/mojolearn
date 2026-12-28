@@ -65,10 +65,10 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog,
     disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dfrom_int, dfrom_f32, dfloor, dto_int, dmin, dmax,
 )
-from core.special_d64 import sd_log1mexp, sd_log1p, sd_log_expit, sd_ndtr, sd_ndtri
+from core.special_d64 import sd_log1mexp, sd_log1p, sd_log_expit, sd_ndtri
 from core.special_dist_d64 import sx_kolmogorov
 from core.prep_stage_words import SK_FIRST, SK_ROWS
-from core.tails_d64 import _q, d_chdtrc, d_log_ndtr, D_TAIL_LESS, D_TAIL_GREATER
+from core.tails_d64 import _q, d_chdtrc, d_log_ndtr, d_normal_p, D_TAIL_LESS, D_TAIL_GREATER
 
 #: The op range of these units: right after the statistics measures' (x_prep/stats_measures.mojo SM_BASE + SM_N = 568),
 #: the last kinds of the stage table (its bound: x_prep/stage_split.mojo).
@@ -606,14 +606,10 @@ def sk_normaltest_unit(t: Int, f: FP, q: IP):
     if which == 0:
         _chi2_put(f, p(q, 5) + 2 * t, p(q, 6) + 2 * t, stat, 2)
         return
-    var pv = D64_NAN
-    if not disnan(stat):
-        if p(q, 8) == 0:
-            pv = dmul(D64_TWO, sd_ndtr(dneg(dabs(stat))))
-        else:
-            pv = sd_ndtr(stat if p(q, 8) == 1 else dneg(stat))
+    # (lane w1002: the statistics tests' one normal p-value, whose far tail holds its last places; two plain tails stood here. TAIL's
+    # codes are the function's, D_TAIL_TWO_SIDED .. D_TAIL_GREATER; NaN for a NaN statistic)
     _put_d(f, p(q, 5) + 2 * t, stat)
-    _put_d(f, p(q, 6) + 2 * t, pv)
+    _put_d(f, p(q, 6) + 2 * t, d_normal_p(stat, p(q, 8)))
 
 
 def sk_jarque_unit(t: Int, f: FP, q: IP):
@@ -773,7 +769,7 @@ def sk_shapiro_fin_unit(t: Int, f: FP, q: IP):
                     var ls = dadd(dmul(dadd(dmul(_q(30302, 10000000), l), _q(-82676, 1000000)), l), _q(-4803, 10000))
                     sigma = dexp(ls)
                     g = dlog(gap)
-                pv = sd_ndtr(dneg(ddiv(dsub(g, mu), sigma)))
+                pv = d_normal_p(ddiv(dsub(g, mu), sigma), D_TAIL_GREATER)  # (lane w1002: the one normal p-value)
     _put_d(f, p(q, 6) + 2 * t, w)
     _put_d(f, p(q, 7) + 2 * t, pv)
 

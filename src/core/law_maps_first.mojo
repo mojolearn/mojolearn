@@ -33,7 +33,7 @@ from core.law_words import (
     _STEPS, _TENTH, _THIRTY, _THREE, _THREE_HALVES, _TWO_PI, _arc, _burr_shapes, _log_expm1, _rate,
 )
 from core.special_d64 import (
-    sd_expm1, sd_gammaln, sd_gammaln_pub, sd_log1mexp, sd_log1p, sd_logaddexp, sd_ndtr, sd_ndtri, sd_softplus,
+    sd_expm1, sd_gammaln, sd_gammaln_pub, sd_log1mexp, sd_log1p, sd_logaddexp, sd_ndtr, sd_ndtr_held, sd_ndtri, sd_softplus,
 )
 from core.special_dist_d64 import gl16_at
 from core.tails_d64 import (
@@ -549,6 +549,7 @@ def _crystal_tail_mass(beta: D64, m: D64) -> D64:
 @always_inline
 def _crystal_whole(beta: D64, m: D64) -> D64:
     """crystalball's normalizer: the tail's integral and sqrt(2 pi) Phi(beta)."""
+    # (beta > 0, so Phi(beta) is above 1/2 and has no far tail: the plain one, wherever this law and its moments read it)
     return dadd(_crystal_tail_mass(beta, m), dmul(_SQRT_2PI, sd_ndtr(beta)))
 
 
@@ -565,11 +566,11 @@ def _crystal_tail[UPPER: Bool](x: D64, beta: D64, m: D64) -> D64:
             return ddiv(dadd(dmul(_SQRT_2PI, sd_ndtr(beta)), dmul(tail, dneg(sd_expm1(fall)))), whole)
         else:
             return dmul(ddiv(tail, whole), dexp(fall))
-    comptime if UPPER:
-        return ddiv(dmul(_SQRT_2PI, sd_ndtr(dneg(x))), whole)
+    comptime if UPPER:  # (x is the datum: a far tail with its last places, lane w1002)
+        return ddiv(dmul(_SQRT_2PI, sd_ndtr_held(dneg(x))), whole)
     else:
         if dgt(x, D64_ZERO):
-            return dsub(D64_ONE, ddiv(dmul(_SQRT_2PI, sd_ndtr(dneg(x))), whole))
+            return dsub(D64_ONE, ddiv(dmul(_SQRT_2PI, sd_ndtr(dneg(x))), whole))  # (plain: 1 is taken less it)
         var mass = dexp(_log_normal_mass(dneg(beta), x))
         return ddiv(dadd(_crystal_tail_mass(beta, m), dmul(_SQRT_2PI, mass)), whole)
 
@@ -583,7 +584,8 @@ def _crystal_ppf(q: D64, beta: D64, m: D64) -> D64:
     if dle(target, tail):
         var u = sd_expm1(ddiv(dlog(ddiv(tail, target)), dsub(m, D64_ONE)))
         return dneg(dadd(beta, ddiv(dmul(m, u), beta)))
-    return sd_ndtri(dadd(sd_ndtr(dneg(beta)), ddiv(dsub(target, tail), _SQRT_2PI)))
+    # (beta is the caller's, and at a large one this is all of a quantile beside -beta: with its last places)
+    return sd_ndtri(dadd(sd_ndtr_held(dneg(beta)), ddiv(dsub(target, tail), _SQRT_2PI)))
 
 
 @always_inline
@@ -630,9 +632,9 @@ def _exponnorm_log_lower_inlined(x: D64, h: D64) -> D64:
         if dlt(x, D64_ZERO):
             var head = d_log_ndtr(x)
             return dadd(head, sd_log1mexp(dsub(head, part)))
-        return dlog(dmax(D64_ZERO, dsub(sd_ndtr(x), dexp(part))))
+        return dlog(dmax(D64_ZERO, dsub(sd_ndtr(x), dexp(part))))  # (plain: x >= 0 here, no far tail)
     if dgt(x, dmul(D64_HALF, h)):
-        var below = dsub(x, h)
+        var below = dsub(x, h)  # (rounded, so its plain tail below)
         var rest = dneg(sd_expm1(dmul(h, dsub(dmul(D64_HALF, h), x))))
         return dlog(dadd(dexp(_log_normal_mass(below, x)), dmul(rest, sd_ndtr(below))))
     var total = D64_ZERO
@@ -652,7 +654,7 @@ def _first_site_ask[DIST: Int](x: D64, s1: D64, side: Bool, asked: Bool, log: Bo
         var part = _exponnorm_part(x, h)
         if far:
             return sd_logaddexp(d_log_ndtr(dneg(x)), part)
-        return dadd(sd_ndtr(dneg(x)), dexp(part))
+        return dadd(sd_ndtr_held(dneg(x)), dexp(part))  # (the statement of the other columns' tail)
     var r = _exponnorm_log_lower_inlined(x, h)
     if log and not asked:
         if dgt(r, dneg(_LN2)):
@@ -711,12 +713,13 @@ def _first_inside[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> 
         return _crystal_tail[UPPER](x, s1, s2)
     elif DIST == LAW_EXPONNORM:
         comptime if UPPER:
-            return dadd(sd_ndtr(dneg(x)), dexp(_exponnorm_part(x, ddiv(D64_ONE, s1))))
+            # (x is the datum, and at a small shape this is nearly all of a far tail: with its last places, audit w1002a)
+            return dadd(sd_ndtr_held(dneg(x)), dexp(_exponnorm_part(x, ddiv(D64_ONE, s1))))
         else:
             return dexp(_exponnorm_log_lower(x, ddiv(D64_ONE, s1)))
     elif DIST == LAW_FATIGUELIFE:
         var z = ddiv(dmul(D64_TWO, _sinh(dmul(D64_HALF, dlog(x)))), s1)
-        return sd_ndtr(dneg(z) if UPPER else z)
+        return sd_ndtr(dneg(z) if UPPER else z)  # (plain: z is a rounded quotient, and its rounding moves the tail as much)
     elif DIST == LAW_FOLDCAUCHY:
         # the angles of x - c and x + c add to the angle of 2 x beside 1 + c^2 - x^2
         var down = dadd(D64_ONE, dmul(dsub(s1, x), dadd(s1, x)))
@@ -728,7 +731,7 @@ def _first_inside[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> 
                 return ddiv(datan_pos(ddiv(dmul(D64_TWO, x), down)), _PI)
             return dsub(D64_ONE, up)
     elif DIST == LAW_FOLDNORM:
-        comptime if UPPER:
+        comptime if UPPER:  # (plain tails: their arguments are rounded sums)
             return dadd(sd_ndtr(dsub(s1, x)), sd_ndtr(dneg(dadd(x, s1))))
         else:
             # near 0 by the middle and half the width themselves: x + c and x - c round x away (an x of 1e-10 to 6e-7)

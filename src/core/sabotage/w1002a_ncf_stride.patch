@@ -1,0 +1,10 @@
+diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
+--- a/core/contin_d64.mojo
++++ b/core/contin_d64.mojo
+@@ -1527,5 +1527,5 @@
+         turn = 0
+     if strided:
+-        total = dmul(stride, total)
++        total = dmul(dmul(D64_HALF, stride), total)  # SABOTAGE w1002a-ncf-stride: half the stride for each of ncf's terms, both columns
+         return total if ask == D_BETA_VALUE else dadd(log_w, dlog(total))
+     return dadd(dadd(log_w, log_g), dlog(total))

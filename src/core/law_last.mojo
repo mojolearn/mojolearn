@@ -16,7 +16,7 @@ from core.contin_laws_integral import (
     mix_log_norm, mix_log_shape, mix_log_upper, mix_logpdf, pareto_lognorm_log_density, pareto_lognorm_log_tail,
     pareto_lognorm_logpdf, range_log, stable_logpdf, stable_tail, stable_zeta,
 )
-from core.contin_laws_integral import kstwo_ask, stable_far_log_tail  # lane w866
+from core.contin_laws_integral import kstwo_ask, stable_ask, stable_far_log_tail  # lane w866, w1002
 from core.d64_words import (
     D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dexp, dfloor, dge, dgt, disnan,
     dle, dlog, dlt, dmin, dmul, dneg, dsub,
@@ -25,11 +25,12 @@ from core.discrete_d64 import DISC_COUNT, DISC_FIRST, disc_eval, disc_eval_inlin
 from core.law_codes import (
     COUNT_FIRST, COUNT_ROWS, LAW_DPARETO_LOGNORM, LAW_GAUSSHYPER, LAW_GENHYPERBOLIC, LAW_GENINVGAUSS, LAW_INTEGRAL_FIRST, LAW_IRWINHALL, LAW_KSONE, LAW_KSTWO,
     LAW_LANDAU, LAW_LEVY_STABLE, LAW_NORMINVGAUSS, LAW_STUDENTIZED_RANGE, ST_DISC_MORE, ST_DIST_COUNT, ST_LAWS_LAST, ST_MORE,
-    _PLACE_EXP, _PLACE_SINH, _by_log, _place_of, _tail_is_a_logarithm, disc_row, law_row,
+    _PLACE_EXP, _PLACE_SINH, _by_log, _place_of, _tail_is_a_logarithm, disc_row, law_is_stable, law_row,
 )
-from core.law_table import LawTable, law_log_beside, law_log_is_high
+from core.law_table import LawTable, law_log_beside, law_log_is_high, law_tail_is_lost
 from core.law_words import _E_300, _E_8, _E_9, _GAUSS_NEAR, _LN2, _STEPS
 from core.special_d64 import sd_expit, sd_log1mexp, sd_log1p
+from core.tails_d64 import D_BETA_FAR, D_BETA_FRONT, D_BETA_VALUE
 
 
 # ================================================================ the domain and the support
@@ -214,13 +215,54 @@ def last_tail_far[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, upper: Bool, far
 
 
 @always_inline
+def last_ask[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, upper: Bool, ask: Int) -> D64:
+    """Of levy_stable and landau (`law_is_stable`), in an Apple kernel, at one site (lane w1002; core/contin_laws_integral.mojo `stable_ask`):
+      D_BETA_VALUE  `last_tail_side` at any x;
+      D_BETA_FAR    the logarithm of that tail below 1e-300, inside the support (`_last_far_log`);
+      D_BETA_FRONT  `last_logpdf_at` at any x.
+    Only the infinite ends are asked for here: past a finite end `stable_ask` answers 0, 1 and -inf by itself, and the end's own
+    word is a tangent, some 25,000 instructions each time it is named."""
+    comptime assert law_is_stable(DIST), "core/law_last.mojo: a law without this site"
+    if ask == D_BETA_FRONT:
+        if disnan(x):
+            return D64_NAN
+        if deq(dabs(x), D64_INF):
+            return D64_NEG_INF
+    elif ask == D_BETA_VALUE:
+        if not dgt(x, D64_NEG_INF):
+            return D64_ONE if upper else D64_ZERO
+        if deq(x, D64_INF):
+            return D64_ZERO if upper else D64_ONE
+    comptime if DIST == LAW_LANDAU:
+        return stable_ask(x, D64_ONE, D64_ONE, D64_ZERO, upper, ask)
+    else:
+        return stable_ask(x, s1, s2, s3, upper, ask)
+
+
+@always_inline
 def _last_log_inside_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, upper: Bool) -> D64:
     """`last_log_tail` inside the support, in an Apple kernel: the tail asked for, and where it is above 1/2 the other one, are two
-    turns at one site."""
+    turns at one site (of the stable laws the far logarithm is a further one)."""
     var side = upper
     var other = False
     var v = D64_ZERO
-    comptime if _tail_is_a_logarithm(DIST):
+    comptime if law_is_stable(DIST):
+        var ask = D_BETA_VALUE
+        for _ in range(3):  # small-loop(two tails of one value, or the first one and its far logarithm)
+            v = last_ask[DIST](x, s1, s2, s3, side, ask)
+            if other or ask == D_BETA_FAR:
+                break
+            if dgt(v, D64_HALF):
+                other = True
+                side = not upper
+                continue
+            if dgt(v, _E_300):
+                break
+            ask = D_BETA_FAR
+        if ask == D_BETA_FAR:
+            return v
+        return sd_log1p(dneg(v)) if other else dlog(v)
+    elif _tail_is_a_logarithm(DIST):
         for _ in range(2):  # small-loop(two tails of one value)
             v = _integral_log_side[DIST](x, s1, s2, s3, s4, side)
             if other or not law_log_is_high(v):
@@ -555,7 +597,19 @@ def _integral_quantile_one[DIST: Int, Team: LineTeam](p: D64, s1: D64, s2: D64, 
     var last = D64_NAN
     while closing or steps < _STEPS:  # small-loop(the readings of one scalar's quantile)
         var place = _solve_place[DIST](w, lower, upper)
-        var r = _tail_by[DIST](place[0], s1, s2, s3, s4, above, team)
+        var r = D64_NAN
+        var lp = D64_NAN
+        comptime if law_is_stable(DIST):
+            for leg in range(2):  # small-loop(the tail, and for a Newton step the density at its site: lane w1002)
+                var v = last_ask[DIST](place[0], s1, s2, s3, above, D_BETA_FRONT if leg == 1 else D_BETA_VALUE)
+                if leg == 1:
+                    lp = v
+                else:
+                    r = v
+                    if closing or not dgt(r, D64_ZERO) or deq(r, p):  # (no step reads the density there)
+                        break
+        else:
+            r = _tail_by[DIST](place[0], s1, s2, s3, s4, above, team)
         if closing:
             if disnan(r):
                 return D64_NAN
@@ -591,7 +645,9 @@ def _integral_quantile_one[DIST: Int, Team: LineTeam](p: D64, s1: D64, s2: D64, 
         var next_ = D64_NAN
         if dgt(r, D64_ZERO):
             var level = dlog(r)
-            var slope = _solve_slope(_logpdf_by[DIST](place[0], s1, s2, s3, shape, s4, team), place[1], level)
+            comptime if not law_is_stable(DIST):
+                lp = _logpdf_by[DIST](place[0], s1, s2, s3, shape, s4, team)
+            var slope = _solve_slope(lp, place[1], level)
             var move = dmul(dsub(level, goal), dexp(dneg(slope)))
             next_ = dadd(w, move) if above else dsub(w, move)
             if not dgt(dabs(dsub(level, goal)), _E_9) and _finite(next_):  # (the one stop: `_integral_quantile_sites`)
@@ -782,20 +838,18 @@ struct LastLaws(LawTable):
     @always_inline
     def beta_ask[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, norm: D64, side: Bool, asked: Bool, log: Bool, ask: Int,
                             mut done: Bool) -> D64:
-        comptime assert DIST < ST_MORE, "core/law_last.mojo: no law here holds the incomplete beta"
-        return D64_NAN
+        # (of the stable laws: `last_ask`)
+        return last_ask[law_row(DIST)](x, s1, s2, s3, side, ask)
 
     @staticmethod
     @always_inline
     def beta_other[DIST: Int](x: D64, asked: Bool) -> Bool:
-        comptime assert DIST < ST_MORE, "core/law_last.mojo: no law here holds the incomplete beta"
         return False
 
     @staticmethod
     @always_inline
     def beta_is_far[DIST: Int](v: D64, other: Bool) -> Bool:
-        comptime assert DIST < ST_MORE, "core/law_last.mojo: no law here holds the incomplete beta"
-        return False
+        return not other and law_tail_is_lost(v)  # (`last_log_of_tail`'s rule)
 
     @staticmethod
     @always_inline
