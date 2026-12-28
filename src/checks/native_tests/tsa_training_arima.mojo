@@ -15,6 +15,8 @@ maxiter 1000; no regressors):
     ARIMA_KIND 0   (1, 0, 0)                      k 1
     ARIMA_KIND 1   (0, 1, 1)                      k 0
     ARIMA_KIND 2   (1, 0, 0) x (1, 0, 0, 4), 'c'  k 1
+    ARIMA_KIND 3   (1, 2, 0)                      k 0
+    ARIMA_KIND 4   (1, 1, 0) x (0, 1, 0, 4)       k 0
 
 Each order is fitted twice (two independent units). Per unit, through
 arima/host/arima_host_entries.mojo with the binding's routing (a prediction
@@ -27,7 +29,7 @@ body):
 - predict(0, n_obs) is NaN exactly over its first d + s * D steps.
 
 Across the two units of an order the params and forecast(12) words agree.
-A second AR coefficient (p = 2) refuses by name. The sabotage-build probe
+ARIMA(2, 0, 2) forecasts finite values. The sabotage-build probe
 and the source checks stay in the Python file. Importable; no `main()`.
 """
 from std.math import isnan
@@ -41,8 +43,8 @@ from checks.native_tests.testsuite_cases import check_cases, fixture_f32, requir
 
 comptime ARIMA_B = 3
 comptime ARIMA_N = 160
-comptime ARIMA_KINDS = 3
-#: two fits per order, then the p = 2 refusal
+comptime ARIMA_KINDS = 5
+#: two fits per order, then the wide order
 comptime ARIMA_UNITS = 2 * ARIMA_KINDS + 1
 #: words per fit record: params (at most 4 x 3), then forecast(12) (36)
 comptime ARIMA_RECORD = 64
@@ -77,6 +79,10 @@ def arima_kind(kind: Int) -> ArimaKind:
         return ArimaKind(1, 0, 0, 0, 0, 0, 0, 1)
     if kind == 1:
         return ArimaKind(0, 1, 1, 0, 0, 0, 0, 0)
+    if kind == 3:
+        return ArimaKind(1, 2, 0, 0, 0, 0, 0, 0)
+    if kind == 4:
+        return ArimaKind(1, 1, 0, 0, 1, 0, 4, 0)
     return ArimaKind(1, 0, 0, 1, 0, 0, 4, 1)
 
 
@@ -139,26 +145,19 @@ def same_word(a: Float32, b: Float32) -> Bool:
     return bitcast[DType.uint32](a) == bitcast[DType.uint32](b)
 
 
-def refusal_unit(y: Int) raises:
+def wide_unit(y: Int) raises:
     # lane sfix-ts (2026-12-06): p, q, P and Q above 1 are served on the host (arima/host/arima_oracle.mojo module
-    # note; AutoARIMA's default search fits them), so ARIMA(2, 0, 2) fits and forecasts finite values; d + D = 2 is
-    # the arm still refused by name
+    # note; AutoARIMA's default search fits them), so ARIMA(2, 0, 2) fits and forecasts finite values
     var wide = fit(y, ArimaKind(2, 0, 2, 0, 0, 0, 0, 1))
     var fc = forecast(y, wide, ARIMA_H)
     for i in range(len(fc)):  # small-loop(the forecast words)
         require(not isnan(fc[i]), "ARIMA(2, 0, 2) forecast word " + String(i) + " is NaN")
-    try:
-        _ = fit(y, ArimaKind(1, 2, 0, 0, 0, 0, 0, 0))
-    except problem:
-        require("no CPU implementation of ARIMA with d + D = 2" in String(problem), "d=2 refusal: " + String(problem))
-        return
-    raise Error("d=2 did not refuse by name")
 
 
 def fit_unit(unit: Int, y: Int, record: MutPointer[Float32, MutUntrackedOrigin]) raises:
-    """Units 0 .. 5: order unit // 2, fit unit % 2; unit 6: the refusal."""
+    """Units 0 .. 9: order unit // 2, fit unit % 2; unit 10: the wide order."""
     if unit == 2 * ARIMA_KINDS:
-        refusal_unit(y)
+        wide_unit(y)
         return
     var kind = arima_kind(unit // 2)
     var label = kind.label()

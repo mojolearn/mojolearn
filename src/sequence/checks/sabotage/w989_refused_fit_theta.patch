@@ -1,12 +1,12 @@
 diff --git a/sequence/forecast_seq_member.mojo b/sequence/forecast_seq_member.mojo
 --- a/sequence/forecast_seq_member.mojo
 +++ b/sequence/forecast_seq_member.mojo
-@@ -476,6 +476,8 @@
+@@ -553,6 +553,8 @@
              letter = call[].classes
          else:
              letter = _ets_checks(slot, at, n, batch * n)
 +    # SABOTAGE w989-refused-fit-theta (lane w989): the state cleared before the interval's words are checked (both columns)
 +    _clear(slot)
      if interval:
-         _ = _interval_levels(slot, call, String("forecast_interval"), 3, letter)
+         _ = _interval_levels(slot, call, String("forecast_interval"), _levels_at(slot, 3), letter)
      # every refusal of the data and of the interval's words is above: a refused fit keeps the previous one

@@ -1,9 +1,9 @@
 diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
 --- a/causal/causal_member.mojo
 +++ b/causal/causal_member.mojo
-@@ -1902,7 +1902,7 @@
+@@ -1931,7 +1931,7 @@
      made.columns = d
-     if nested.featurizer != 0:
+     if nested.featurizer != 0 and has_x:
          features = made.featurize(nested.featurizer, x, n, d)
 -    if nested.final != 0:
 +    if nested.final < 0:  # SABOTAGE w1061-dr-final-ignored: the least squares in the place of model_final, both columns

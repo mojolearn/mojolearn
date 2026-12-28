@@ -26,7 +26,7 @@ from core.member_schema_types import (
 )
 
 #: the layout's stamp (tools/ops/packed_rows.py `Layout.stamp`): first in every row
-comptime SCHEMA_DECODE_STAMP = 1657086704
+comptime SCHEMA_DECODE_STAMP = 3042285712
 
 
 @no_inline
@@ -553,6 +553,18 @@ def schema_unpack_estimator(mut r: PackedReader, owner: String) raises -> Schema
             continue
         if f == 52:
             _schema_set_int_add(r, v.check_fit_fields)
+            continue
+        if f == 53:
+            _schema_set_text_add(r, v.alias_names)
+            continue
+        if f == 54:
+            _schema_set_int_add(r, v.alias_params)
+            continue
+        if f == 55:
+            _schema_set_text_add(r, v.refused_names)
+            continue
+        if f == 56:
+            _schema_set_text_add(r, v.refused_texts)
             continue
         raise Error("mojolearn core: packed rows: SchemaEstimator has no field " + String(f))
     r.skip_end()

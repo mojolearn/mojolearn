@@ -1,12 +1,12 @@
 diff --git a/model_selection/msel_scorer_text.mojo b/model_selection/msel_scorer_text.mojo
 --- a/model_selection/msel_scorer_text.mojo
 +++ b/model_selection/msel_scorer_text.mojo
-@@ -98,7 +98,7 @@
-     for i in range(rows):  # driver-loop: over the answer's rows (the fit's code to the class's)
-         if codes[i] < 0:
-             raise Error("RuntimeError: mojolearn core: the estimator answered a label its fit did not see")
--        codes[i] = texts.fitted[Int(codes[i])]
-+        codes[i] = texts.fitted[0]  # SABOTAGE w1033-text-answer-first-class
-     return codes^
-
-
+@@ -194,7 +194,7 @@
+     var kept = MetricKeptInputs()
+     kept.map(truth, MAP_CODES, texts.owned.copy())
+     if row.op == MEMBER_OP_PREDICT:
+-        kept.map(response, MAP_CODES, texts.fitted.copy())
++        kept.map(response, MAP_CODES, List[Int32](length=len(texts.fitted), fill=texts.fitted[0]))  # SABOTAGE w1033-text-answer-first-class
+         width = 1
+     elif len(texts.fitted) != classes:
+         # a column a label of the fit: y holds those labels alone

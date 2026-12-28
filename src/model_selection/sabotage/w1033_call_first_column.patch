@@ -1,12 +1,10 @@
 diff --git a/model_selection/msel_scorer_call.mojo b/model_selection/msel_scorer_call.mojo
 --- a/model_selection/msel_scorer_call.mojo
 +++ b/model_selection/msel_scorer_call.mojo
-@@ -394,7 +394,7 @@
-     var picked = List[Float32](length=max(n * outs, 1), fill=0.0)
-     var src = _F32P(unsafe_from_address=response)
-     for i in range(n * outs):  # driver-loop: over the rows x outputs (one column of each pair)
--        picked[i] = src[unsafe_offset=2 * i + 1]
-+        picked[i] = src[unsafe_offset=2 * i]  # SABOTAGE w1033-call-first-column: the smaller label's
-     return picked^
-
-
+@@ -489,5 +489,5 @@
+                     + ") + inhomogeneous part.")
+     var last = List[Int](capacity=outs)
+     for j in range(outs):  # small-loop(the outputs: one column of each pair)
+-        last.append(2 * j + 1)
++        last.append(2 * j)  # SABOTAGE w1033-call-first-column: the smaller label's
+     return metric_pick(cols, last)

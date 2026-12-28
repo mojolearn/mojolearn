@@ -304,7 +304,7 @@ from core.member_device_io import (
 from core.member_device_io import (  # lane w1042: `_rfe_columns_slot`
     member_handoff_finite, member_handoff_home, member_handoff_read, member_is_handoff,
 )
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM
+from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # a selector that kept no column: an (n, 0) output
@@ -478,7 +478,6 @@ from core.msel_scorer_words import (  # `_told_widened`: a search's scorer over 
 )
 from metrics.mcls_common_run import brier_mark_of  # (a words leaf)
 from core.seam_scorer import seam_msel_scorer_value
-from model_selection.msel_scorer_other import msel_other_response  # its metric over another response (`_fit_tuned`)
 from model_selection.msel_route_entries import meta_route_entries
 from model_selection.msel_helpers_calls import (  # lane w973: the row steps of the fits below
     msel_place_i32, msel_rows_where_i32, msel_self_round, msel_f64_column, msel_place_w64, msel_pair_rows, msel_rows_equal,
@@ -520,6 +519,7 @@ from core.meta_words import (  # lane w973: the label -1 as "no label" (`_chain_
     meta_held_tell, meta_kept_place,  # audit w974a: the classes of one fit among its admission's
     meta_labels_read,  # audit w1055a: an estimator that reads which labels its codes are
 )
+from core.member_fit_handed import MemberFitViews  # what a search's own fit was given for its candidates' (`_fit_search_body`)
 from core.label_values import label_values_count, label_values_pick, label_values_texts
 from core.member_label_texts import member_label_reads, LABEL_READS_NONE
 from model_selection.msel_search_run import msel_keeps_classes, msel_fold_classes  # `_unit_keeps_classes`, `_cal_tells`
@@ -5385,7 +5385,7 @@ def _fit_groups(call: _CallPtr, handed: List[Float64], kind: Int) raises -> Msel
             ids.append(Int(handed[i]))
         return msel_group_codes_of(ids)
     var g = call[].groups
-    if g.rows == 0:
+    if g.rows == 0 or g.data == call[].group_ids.data:  # (the group_id of a fit below: no splitter's)
         return MselGroupCodes()
     if g.cols != 1 or not (g.dense_host(MEMBER_I32) or g.dense_host(MEMBER_I64)):
         raise Error("TypeError: a search member reads groups as int32 or int64 ids, rows x 1")
@@ -8700,6 +8700,24 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     plan.weights = call[].weights.data if call[].weights.given() else 0
     plan.weighs = plan.weights != 0 and not slot[].unscored
     plan.step_weights = slot[].step_weights.copy()  # (none, two empty lists, for a fit given none)
+    # lane w1069: GridSearchCV.fit(X, y, keyword=..) of the estimator it searches: every fold's fit and the refit take it. A
+    # search of a search tells it the keywords as they are (`meta_steps_put`): they are its own candidates' fits'
+    if plan.step_weights.count() > 0:
+        var viewed = plan.step_weights.views()
+        if viewed > 0:
+            plan.views = MemberFitViews(call[], viewed == 2)  # (audit w1069a: the held-out rows, group ids and pairs)
+        if not meta_searches(plan.plans[0]):
+            _ = plan.step_weights.take_own(STEP_TAKES_VIEWS)
+            plan.arrays = plan.step_weights.take_own(STEP_TAKES_ARRAY)
+            var handed_options = plan.step_weights.take_own(STEP_TAKES_OPTIONS)
+            var wide = 0  # (a seed's word stands among the option words of a plan that carries none: core/seed_fit_words.mojo)
+            for s in range(len(slot[].seeded)):  # small-loop(the fits' seeds: none for a fit given no stream)
+                wide = max(wide, len(slot[].seeded[s].fit_full))
+            for o in range(len(handed_options)):  # small-loop(the option words given: one list, or none)
+                for c in range(len(plan.plans)):  # small-loop(the candidates of such a fit)
+                    while len(plan.plans[c].fit_options) < wide:  # small-loop(the option words)
+                        plan.plans[c].fit_options.append(0.0)
+                    _option_words_over(plan.plans[c], handed_options[o])
     # THE SEQUENCES (lane w3f5-c): X's steps go on to every candidate's
     # views; the kind has MEMBER_CAN_STEPS only when every candidate does
     # (`_kind_mask`), so a caller hands steps > 1 to such a search only.
@@ -11374,7 +11392,8 @@ def _pipe_step_weights(slot: _SlotPtr, rows: Int, mut made: PipeFit) raises:
                 var step = slot[].pipe_nodes.chain.steps[i].step
                 if takes == STEP_TAKES_VIEWS and slot[].step_weights.paths[j][0] == step:
                     made.views_at = i  # (its fit's, or that of the Pipeline there, which hands it on)
-                elif takes == STEP_TAKES_ARRAY and slot[].step_weights.at_step(j, step):
+                elif (takes == STEP_TAKES_ARRAY and slot[].step_weights.at_step(j, step)
+                      and not meta_searches(slot[].plans[slot[].pipe_nodes.chain.steps[i].plan])):
                     made.step_arrays[i].append(slot[].step_weights.words[j].copy())
         if takes != STEP_TAKES_WEIGHTS:
             continue
@@ -11460,9 +11479,12 @@ def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
             meta_held_tell(seeded[slot[].pipe_nodes.chain.steps[slot[].pipe_nodes.chain.last()].plan],
                            slot[].held_told[0], slot[].held_told[1], places)
         for i in range(len(slot[].pipe_nodes.chain.steps) if stepped else 0):  # small-loop(the steps of such a fit)
-            var below = slot[].step_weights.below(slot[].pipe_nodes.chain.steps[i].step)
+            var searches = meta_searches(seeded[slot[].pipe_nodes.chain.steps[i].plan])
+            var below = slot[].step_weights.below(slot[].pipe_nodes.chain.steps[i].step, searches)
             if below.count() > 0:
-                meta_steps_tell(seeded[slot[].pipe_nodes.chain.steps[i].plan], below, List[Int32]())
+                meta_steps_tell(seeded[slot[].pipe_nodes.chain.steps[i].plan], below)
+            if searches:
+                continue  # (every keyword but its row weights is its candidates' fits': told just now)
             for j in range(slot[].step_weights.count()):  # small-loop(the keywords)
                 if (slot[].step_weights.takes[j] == STEP_TAKES_OPTIONS
                         and slot[].step_weights.at_step(j, slot[].pipe_nodes.chain.steps[i].step)):
@@ -13636,7 +13658,7 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
         positive = Int(slot[].more_fit[1]) if len(slot[].more_fit) > 1 else -2
     # a metric of probabilities or decision values (roc_auc, average_precision, neg_log_loss, neg_brier_score) reads the
     # labels each threshold gives as their numbers, as scikit-learn's `_CurveScorer` hands them to it: the scorer's row over
-    # another response (model_selection/msel_scorer_other.mojo), with the two classes' numbers
+    # another response (metrics/msel_scorer_other.mojo), with the two classes' numbers
     var numbered = row.op != MEMBER_OP_PREDICT
     var numbers = List[Int32]()
     if numbered:
@@ -13696,11 +13718,6 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
                                        Int(thresholds.unsafe_ptr()) + 8 * first, batch, Int(labels.unsafe_ptr()), m,
                                        low_class, high_class, False)
                 for q in range(batch):  # driver-loop: over the batch's thresholds (one score each)
-                    if numbered:
-                        values.append(msel_other_response(entries.metric, entries.cluster, slot[].more_label_words, row,
-                                                          Int(truth.unsafe_ptr()), Int(labels.unsafe_ptr()) + 4 * q * m,
-                                                          m, classes, 1, positive, 0, 0, notices))
-                        continue
                     values.append(seam_msel_scorer_value(entries.metric, entries.cluster, slot[].more_label_words, row,
                                                          Int(truth.unsafe_ptr()), Int(labels.unsafe_ptr()) + 4 * q * m,
                                                          m, classes, 1, positive, notices))
@@ -15533,8 +15550,9 @@ def _answer_unit(slot: _SlotPtr) -> Int:
 
 def _slot_dst_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
     """MEMBER_DEVICE_DST_PREDICT of a META state (audit w1041a): its `_answer_unit`, on the state's own GPU route, says it
-    leaves a prediction in a hand-off slot, and is handed the caller's. One question of that member, once per capability
-    question on a GPU route."""
+    leaves a prediction in a hand-off slot, and is handed the caller's; and, of a Pipeline, whose predict is its last
+    step's, which of that step's answers the codes are read off (MEMBER_CODES_OF_*). One question of that member, once per
+    capability question on a GPU route."""
     if not member_handoff_route(call[].route):
         return 0
     var u = _answer_unit(slot)
@@ -15544,7 +15562,8 @@ def _slot_dst_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
         return 0
     try:
         var ask = member_call_of(slot[].plans[u], slot[].states[u])
-        return member_call(slot[].plans[u].member, MEMBER_OP_CAPABILITIES, ask) & MEMBER_DEVICE_DST_PREDICT
+        var codes = (MEMBER_CODES_OF_DECISION | MEMBER_CODES_OF_PROBA) if slot[].kind == META_PIPE_CLASSIFIER else 0
+        return member_call(slot[].plans[u].member, MEMBER_OP_CAPABILITIES, ask) & (MEMBER_DEVICE_DST_PREDICT | codes)
     except:
         return 0  # (a member that cannot say offers no slot)
 

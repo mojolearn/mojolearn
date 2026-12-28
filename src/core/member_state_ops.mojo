@@ -72,6 +72,8 @@ from core.member_state_table import (
 )
 from core.member_host_make import member_host_record_settings
 from core.member_families import MEMBER_FAMILY_GP
+from core.member_families import MEMBER_FAMILY_GBDT  # lane w1072: a boosting's init=<an estimator>
+from core.nested_start import nested_fit_handles, nested_start_named
 from core.member_schema_types import SCHEMA_ESTIMATOR_SPEC
 # (lane w662: the imports of a schedule's from_config record, `_schedule_from_config`, removed with it)
 from core.member_schema_types import SCHEMA_VALUE_TEXT
@@ -81,7 +83,7 @@ from core.member_families import MEMBER_FAMILY_NLME
 # lane split-seams-b: from_nmtran's parse and merge through the NLME family (core/seam_state.mojo)
 from core.seam_state import seam_nmtran_values
 from core.member_abi import MemberPlan
-from core.seam_meta_state import seam_meta_publish_late
+from core.seam_meta_state import seam_meta_publish_late, seam_meta_publish_loads
 from core.seam_meta_state import seam_meta_iterimp_publish  # lane w42-compile-fix: THE PER-STEP RENEW's entry
 from core.member_devices import member_devices_fit, member_devices_fit_result  # lane w520-d2a: every fit form
 from core.member_devices import member_devices_resolve  # audit w735a: a nested estimator's devices
@@ -221,8 +223,10 @@ def member_state_publish_late(family: Int) raises:
         # (lane w540-p4) LM_BYTE: the training cell's entry of LanguageModelTrainer(devices=), which the LmByte member
         # reaches through training/seam_byte_parallel.mojo (core/seam_meta_state.mojo `seam_meta_publish_late`)
         seam_meta_publish_late(family)
-    elif family == MEMBER_FAMILY_LINEAR_EXT or family == MEMBER_FAMILY_CAUSAL:
-        seam_meta_publish_late(family)  # lane w849: a RANSACRegressor's nested regressor; w1061: a DRLearner's final model
+    elif family == MEMBER_FAMILY_LINEAR_EXT or family == MEMBER_FAMILY_CAUSAL or family == MEMBER_FAMILY_GBDT:
+        # lane w849: a RANSACRegressor's nested regressor; w1061: a DRLearner's final model; w1072: the estimator a
+        # boosting starts from
+        seam_meta_publish_late(family)
     elif family == MEMBER_FAMILY_EXPLAIN:
         seam_explain_publish_late()
 
@@ -231,8 +235,9 @@ def member_state_publish_loads() raises:
     """Every late-bound entry published before a file or a state blob is loaded (lane w776): the class a file holds is known
     only once it is read, and a process that restores a conformal class, an explainer or a LanguageModelTrainer made with
     devices before it made one by name found no entry ("is made through the C library's construction"). A split build
-    publishes them as it loads each unit: nothing here. Five locked scans of the few late entries, once per load."""
-    member_state_publish_late(MEMBER_FAMILY_CAUSAL)  # (the entry of a RANSACRegressor's nested regressor too)
+    publishes them as it loads each unit: nothing here. Six locked scans of the few late entries, once per load (lane
+    w1072: with the two of an estimator fitted inside another member's fit, `seam_meta_publish_loads`)."""
+    seam_meta_publish_loads()  # (RANSACRegressor's, DRLearner's and a boosting's)
     member_state_publish_late(MEMBER_FAMILY_NN_SCVI)
     member_state_publish_late(MEMBER_FAMILY_CONFORMAL)
     member_state_publish_late(MEMBER_FAMILY_LM_BYTE)
@@ -292,6 +297,40 @@ def _frozen_below(entry: MemberStatePtr) -> Bool:
         if _frozen_form(given[j]) != 0:
             return True
     return False
+
+
+def _read_at_fits(entry: MemberStatePtr, mut want: List[Int]):
+    """(lane w1072) The estimators the nested estimators of the ENSEMBLE state at `entry` copy at their own fits, from the
+    states their settings name (core/nested_start.mojo `nested_fit_handles`: a boosting's init, a RANSACRegressor's
+    estimator), at every depth: held by the meta-estimator, whose fit runs those fits, so the caller may free its own
+    handles once the construction returned. Was: a Pipeline over a RANSACRegressor(estimator=...) refused its fit when
+    the caller had freed that estimator. A nested estimator its caller freed since (a set_params later on) is not read
+    any more: what is held already then stays held. A scan of the few nested estimators and of their few named values,
+    once per construction or set_params of a meta-estimator. Never raises."""
+    var found = List[Int]()
+    for u in range(min(len(entry[].record.nested_index), len(entry[].record.nested_values))):  # small-loop(the nested estimators)
+        try:
+            if entry[].record.nested_index[u] >= 0:
+                found.extend(nested_fit_handles(schema_estimator_ref(entry[].record.nested_index[u])[].family,
+                                                entry[].record.nested_values[u]))
+        except:
+            pass
+    var below = member_host_caller_handles(entry[].record)
+    var gone = False
+    while len(below) > 0:  # small-loop(the nested estimators, by depth)
+        try:
+            var at = member_state_find_held(below.pop())
+            if at[].plan.family == MEMBER_FAMILY_ENSEMBLE:
+                below.extend(member_host_caller_handles(at[].record))
+            else:
+                found.extend(nested_fit_handles(at[].plan.family, at[].record.values))
+        except:
+            gone = True
+    if gone:
+        found.extend(entry[].held.copy())
+    for k in range(len(found)):  # small-loop(those estimators: one to a few)
+        if not _has(want, found[k]):
+            want.append(found[k])
 
 
 def member_state_hold_callers(entry: MemberStatePtr):
@@ -356,12 +395,14 @@ def member_state_hold_callers(entry: MemberStatePtr):
         for k in range(len(entry[].record.grid_values)):  # small-loop(a search's candidate values)
             _owned_named(entry, entry[].record.grid_values[k], want)
         _seed_want(entry, want)  # the streams its seed parameters and its nested estimators' name stay held
+        _read_at_fits(entry, want)
         _hold_exactly(entry, want)
         for c in range(len(made)):  # small-loop(the copies made now: the base's nested estimators, one to three)
             member_state_mark_owned(made[c])
         return
-    # (lane w849: a RANSACRegressor holds its `estimator`: a copy of it made from its words clones that state again)
-    if (family != MEMBER_FAMILY_CONFORMAL and family != MEMBER_FAMILY_EXPLAIN
+    # (lane w849: a RANSACRegressor holds its `estimator`: a copy of it made from its words clones that state again; lane
+    # w1072: and a boosting its `init`, which each of its cold fits copies)
+    if (family != MEMBER_FAMILY_CONFORMAL and family != MEMBER_FAMILY_EXPLAIN and family != MEMBER_FAMILY_GBDT
             and not (family == MEMBER_FAMILY_LINEAR_EXT and entry[].record.name == "RANSACRegressor")) or (
             family == MEMBER_FAMILY_EXPLAIN and entry[].record.kind > 2):
         # every other family holds no caller's estimator (the explainers that do not clone their model too), but a Gaussian
@@ -371,6 +412,12 @@ def member_state_hold_callers(entry: MemberStatePtr):
         _seed_keep(entry)
         return
     var callers = member_host_caller_handles(entry[].record)
+    if family == MEMBER_FAMILY_GBDT and len(callers) > 0:
+        # lane w1072: the entry its fit copies `init` through, here because set_params may give the first one
+        try:
+            member_state_publish_late(family)
+        except:
+            pass  # (the fit then refuses, naming the entry it did not find)
     _seed_want(entry, callers)
     _hold_exactly(entry, callers)
 
@@ -1752,7 +1799,8 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
             raise error^
     member_host_lend_specs(values, e.name)
     if (e.family == MEMBER_FAMILY_CONFORMAL or e.family == MEMBER_FAMILY_EXPLAIN or e.family == MEMBER_FAMILY_ENSEMBLE
-            or e.family == MEMBER_FAMILY_GP or e.name == "RANSACRegressor"):
+            or e.family == MEMBER_FAMILY_GP or e.name == "RANSACRegressor"
+            or nested_start_named(e.family, keys, values)):
         # lane wire6: the caller's estimators held (w7-audit: an RFE over a search too, `member_state_hold_callers`;
         # lane w824: a Gaussian process's kernels)
         member_state_hold_callers(member_state_at(e.family, handle))

@@ -309,6 +309,14 @@ comptime MEMBER_IGNORES_Y = 2147483648       # 2^31
 #: fit reads a target when it is given one and is a whole fit without (UMAP, supervised or not): a composition fitted with
 #: no y (Pipeline.fit(X)) refuses only for a step with neither this bit nor MEMBER_IGNORES_Y.
 comptime MEMBER_Y_OPTIONAL = 562949953421312  # 2^49 (capability)
+#: STATE-EXACT, asked of a fitted classifier of one output (audit w1069a; CAPABILITY bits, never call flags: the call
+#: word's 2^50 and 2^51 are each family's own). PREDICT's class codes are what x_metrics/split.mojo `largest_code_unit`
+#: reads off the float32 rows of another operation: 1 for a number above zero where they are one column, else the first of
+#: the largest. The rows are DECISION's or PREDICT_PROBA's, as a hand-off dst holds them. A hand-off slot holds no class
+#: codes (MEMBER_DEVICE_DST_PREDICT), so a caller that reads the codes on the device alone (a search's scorers) asks those
+#: rows into a slot and reads the codes off them there. Answered only where the codes are decided on those very words.
+comptime MEMBER_CODES_OF_DECISION = 1125899906842624  # 2^50 (capability)
+comptime MEMBER_CODES_OF_PROBA = 2251799813685248     # 2^51 (capability)
 # ---- capability-mask bits above 2^31 (audit-p3-m-prep SN1, wired by lane W1C-CORE). These are bits of the
 # CAPABILITIES answer (the state's mask), never of `call.flags` (where 2^32 / 2^33 / 2^34 are family-local or
 # MEMBER_PAIRED: another word). core/prep_member.mojo PREP_LABELS_ANY / PREP_Y_AS_GIVEN / PREP_LABEL_TRANSFORMER
@@ -1205,6 +1213,10 @@ struct MemberCall(Movable):
     # from 0 within its query in order of first appearance by the core (core/member_fit_arrays.mojo `_subgroup_codes`):
     # float32 whole numbers, rows x 1. Not given (rows 0): no subgroups. Every other member ignores it.
     var eval_subgroups: MemberMatrix
+    # APPENDED 2026-12-28 (audit w1069a; additive, the layout word does not move). MEMBER_OP_FIT of a Pipeline or a search:
+    # the `group_id` it was given for a fit below it (core/member_fit_handed.mojo), whose `groups` are its own splitter's.
+    # `groups` at the same address is that one and no splitter's. Every other member ignores it.
+    var group_ids: MemberMatrix
 
     def __init__(out self, route: DeviceRoute, state: Int = 0):
         self.layout = MEMBER_CALL_LAYOUT
@@ -1277,6 +1289,7 @@ struct MemberCall(Movable):
         self.labels_told = MemberMatrix()
         self.crossed = 0
         self.eval_subgroups = MemberMatrix()
+        self.group_ids = MemberMatrix()
 
     def array_is_copy(self, i: Int) -> Bool:
         """Entry i of the array block is the core's copy for this call (`array_copied`; one bit test)."""

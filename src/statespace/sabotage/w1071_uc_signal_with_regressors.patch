@@ -1,0 +1,10 @@
+diff --git a/statespace/statespace_member.mojo b/statespace/statespace_member.mojo
+--- a/statespace/statespace_member.mojo
++++ b/statespace/statespace_member.mojo
+@@ -1641,5 +1641,5 @@
+     var skip = max(0, first - nt)
+     var job = _uc_forecast_job(slot, ahead, future^)
+-    if signal:  # the coefficients read as 0: the last filtered state holds no part of the regressors
++    if signal and nt < 0:  # SABOTAGE w1071-uc-signal-with-regressors: signal_only not read
+         var k = Int(slot[].scalars[2])
+         var kx = Int(slot[].scalars[5])

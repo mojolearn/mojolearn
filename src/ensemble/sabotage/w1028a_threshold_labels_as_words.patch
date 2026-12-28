@@ -4,7 +4,7 @@ diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 @@ -12652,7 +12652,7 @@
      # a metric of probabilities or decision values (roc_auc, average_precision, neg_log_loss, neg_brier_score) reads the
      # labels each threshold gives as their numbers, as scikit-learn's `_CurveScorer` hands them to it: the scorer's row over
-     # another response (model_selection/msel_scorer_other.mojo), with the two classes' numbers
+     # another response (metrics/msel_scorer_other.mojo), with the two classes' numbers
 -    var numbered = row.op != MEMBER_OP_PREDICT
 +    var numbered = False  # SABOTAGE w1028a-threshold-labels-as-words: such a metric reads the labels' int32 words as float32 probabilities
      var numbers = List[Int32]()

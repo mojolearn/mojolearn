@@ -168,13 +168,13 @@ def host_fold_partials(partials: List[Float32], chunks: Int) -> Float32:
 def host_row_chain_sum(values: List[Float32], n: Int) -> Float32:
     """A ROW-OWNED sum (silhouette's per-row `a` / `b`, one block per
     row): the chunk trees, then the chunk totals added ascending from
-    `+0.0` through `ftz` inside that row's block
-    (`pinned_sum.mojo::host_fold_partials`)."""
+    `+0.0` in binary64 inside that row's block, rounded once (audit w1069a:
+    a Float32 sum of them lost with every chunk)."""
     var partials = _host_first_stage(values, n)
-    var acc = Float32(0.0)
+    var acc = Float64(0.0)
     for c in range(len(partials)):
-        acc = ftz(acc + partials[c])
-    return acc
+        acc += Float64(ftz(partials[c]))
+    return ftz(Float32(acc))
 
 
 def host_tree_sum(values: List[Float32], n: Int) -> Float32:

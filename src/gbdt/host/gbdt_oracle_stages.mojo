@@ -8,6 +8,7 @@ gbdt/methods/stage_tree_body.mojo's; the gradients, the draw, the tree, the leaf
 host workers inside each pass; the loops here are over stages, classes and one tree's structure. HOST ONLY."""
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from core.host_parallel import host_parallelize
+from core.hostptr import read_f32
 from core.host_predict_threads import HostF32Ptr, host_predict_chunk
 from checks.fixed_point import choose_scale
 from gbdt.data.permutation import TRandom
@@ -81,6 +82,7 @@ from gbdt.options.child_hessian import child_hessian_threshold
 from gbdt.methods.stage_tree_body import (
     STAGE_OWN_CLASS_BORDER,
     stage_abs_residual,
+    stage_bag_losses,
     stage_child_bound,
     stage_class_leaves,
     stage_class_margin,
@@ -249,11 +251,18 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
         grad_loss.objective = GBDT_OBJ_HUBER
         grad_loss.method = GBDT_LEAF_GRADIENT
         grad_loss.iterations = 1
-    var huber_fv = Float32(0.0)
-    # the weights a tree's leaves are estimated over with subsample < 1: the tree's own sample's (the device driver's
-    # `drawn`; the weight plane comes first in the search's two, and only it is read), for every loss (lane w1067; audit
-    # w1049a did it for the Huber loss, whose two estimates read this list without subsample too)
-    var drawn = weights.copy() if huber else List[Float32]()
+    # the weights a tree's leaves are estimated over, and the stage's loss is read over: the rows' own, or with
+    # subsample < 1 the tree's own sample's (the device driver's `bag_rows`; the weight plane comes first in the
+    # search's two, and only it is read), for every loss (lane w1067; the loss: audit w1067a, scikit-learn's
+    # train_score_). `bag`: each stage's summed drawn weights, which its loss is divided by
+    var drawn = weights.copy()
+    var bag = List[Float64]()
+    # (audit w1067a) the gradient's pass gives the loss of the stage before; with subsample < 1 its term reads that
+    # stage's drawn weights (`bag_loss`, the device kernels'). A Huber stage's (that stage's threshold) and a fit of one
+    # tree per class (the module note) read theirs in a pass of its own
+    var grad_gives_loss = not huber and not options.class_trees
+    var bag_loss = bootstrap_on and grad_gives_loss
+    var loss_rows = Float64(1.0) if bootstrap_on else Float64(n_rows)  # what a stage's summed loss is divided by as it is read
     stage_constraints_check(split_constraints, n_features, scored)
     # (audit w1068a) HistGradientBoosting's bounded search beside a scorer: the device driver's statements, on this
     # column's facts (gbdt/host/gbdt_oracle_depthwise.mojo `_ns_fit_loop`). Read by the `scored` form only
@@ -321,6 +330,14 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
     var noise_rand = TRandom(base.random_seed)
     var feature_random = TRandom(base.random_seed ^ UInt64(0x4645415455524553))
     var detector = gbdt_eval_detector(eval)
+    if options.start != 0:
+        # (lane w1072) each row at its own starting score, another estimator's (`seed_cursor`'s words)
+        if options.start < 0 or (has_test and options.start_held <= 0):
+            raise Error("a fit that starts from an estimator needs its predictions of the held-out rows too")
+        if len(warm) == 0:
+            scores = read_f32(options.start, dim * n_rows)
+            if has_test:
+                test_scores = read_f32(options.start_held, dim * n_eval)
     if len(warm) == 1:
         scores = warm[0].start.copy()
         if has_test:
@@ -395,10 +412,13 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
         var stage_seeds = List[UInt64]()
         if options.class_trees:
             # the stage's loss (the last stage's): the Logloss value of each row's own-class margin at target 1, the
-            # device driver's statements (none under a scorer, whose value stands in the loss's place; audit w1068a)
+            # device driver's statements (none under a scorer, whose value stands in the loss's place; audit w1068a),
+            # over the rows the last stage drew (audit w1067a: `drawn` still holds them); none before the first stage
+            # whose loss the list keeps
             comptime if not scored:
-                _class_margins[True](scores, y, n_rows, classes, 0, own)
-                fv = _logloss_value(y, own, n_rows, Float32(STAGE_OWN_CLASS_BORDER), weights)
+                if stage >= first_loss:
+                    _class_margins[True](scores, y, n_rows, classes, 0, own)
+                    fv = _logloss_value(y, own, n_rows, Float32(STAGE_OWN_CLASS_BORDER), drawn)
             for k in range(classes):  # driver-loop: over the classes (each a parallel pass over the rows)
                 _class_margins[False](scores, y, n_rows, classes, k, points[k])
             if bootstrap_on:
@@ -406,8 +426,9 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
         for k in range(classes):  # driver-loop: over the stage's class trees
             if huber:
                 if stage > 0:
-                    # the stage before's loss at ITS threshold, as scikit-learn's train_score_ reads it
-                    huber_fv = _loss_value(grad_loss, targets[k], points[k], n_rows, weights)
+                    # the stage before's loss at ITS threshold and over ITS drawn rows, as scikit-learn's train_score_
+                    # reads it (`drawn` still holds them)
+                    fv = _loss_value(grad_loss, targets[k], points[k], n_rows, drawn)
                 # this stage's threshold: the level's lower percentile of EVERY row's absolute residual, no tie step
                 # (`percentile_lower_device`, the device driver's note)
                 grad_loss.kernel_alpha = Float32(calc_sample_quantile(
@@ -428,11 +449,24 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
                         second_order=hessian_plane,
                     )
             else:
-                if is_logloss:
+                if bag_loss and stage >= first_loss:
+                    # (audit w1067a) this stage's gradient over every row, the loss of the stage before over the rows IT
+                    # drew, in the one pass (`drawn` still holds them)
+                    if is_logloss:
+                        _logloss_search_pass[True](
+                            targets[k], points[k], n_rows, border, stats, fv_part, mag_part, weights,
+                            loss_weights=drawn,
+                        )
+                    else:
+                        _loss_search_pass[True](
+                            grad_loss, targets[k], points[k], n_rows, stats, fv_part, mag_part, weights,
+                            loss_weights=drawn,
+                        )
+                elif is_logloss:
                     _logloss_search_pass(targets[k], points[k], n_rows, border, stats, fv_part, mag_part, weights)
                 else:
                     _loss_search_pass(grad_loss, targets[k], points[k], n_rows, stats, fv_part, mag_part, weights)
-                if not options.class_trees:
+                if grad_gives_loss:
                     fv = _deterministic_sum_lanes(fv_part, 1, mse_blocks)[0]
             var mags = _deterministic_sum_lanes(mag_part, 2, mse_blocks)
             if bootstrap_on:
@@ -443,6 +477,8 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
                 )
                 mags[0] = bm[0]
                 mags[1] = bm[1]
+                if k == 0:
+                    bag.append(Float64(bm[0]))  # (audit w1067a) one draw a stage
                 drawn = stats.copy()  # every loss's leaf weights (lane w1067; it was the Huber loss's alone)
             var tree_params = params
             if options.bag_gain:
@@ -554,18 +590,13 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
                     targets[k], points[k], row_index, offsets, sizes, n_rows, border, base.l2_leaf_reg,
                     base.leaf_estimation_iterations, weights,
                 )
-            elif bootstrap_on:
-                # (lane w1067) subsample < 1: the leaf is estimated from the rows of the tree's own sample (a row
-                # outside the draw weighs 0), as scikit-learn's `_update_terminal_regions` masks them; every row of the
-                # leaf then takes its value
+            else:
+                # `drawn`: the rows' weights, or (lane w1067) with subsample < 1 the tree's own sample's (a row outside
+                # the draw weighs 0), as scikit-learn's `_update_terminal_regions` masks them; every row of the leaf
+                # then takes its value
                 estimated = _estimate_leaves_for_loss(
                     params.loss, targets[k], points[k], row_index, offsets, sizes, n_rows, base.l2_leaf_reg,
                     weights=drawn,
-                )
-            else:
-                estimated = _estimate_leaves_for_loss(
-                    params.loss, targets[k], points[k], row_index, offsets, sizes, n_rows, base.l2_leaf_reg,
-                    weights=weights,
                 )
             if len(estimated) != n_bins:
                 raise Error("the estimator returned " + String(len(estimated)) + " values for a stage tree of "
@@ -604,7 +635,7 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
                 losses.append(-stage_score_host(scorers[0], False, points[0], n_rows, dim))
         else:
             if stage >= first_loss:
-                losses.append(-Float64(huber_fv if huber else fv) / Float64(n_rows))
+                losses.append(-Float64(fv) / loss_rows)
         if has_test:
             var t_loss: Float64
             comptime if scored:
@@ -628,12 +659,14 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
         var last: Float32
         if options.class_trees:
             _class_margins[True](scores, y, n_rows, classes, 0, own)
-            last = _logloss_value(y, own, n_rows, Float32(STAGE_OWN_CLASS_BORDER), weights)
+            last = _logloss_value(y, own, n_rows, Float32(STAGE_OWN_CLASS_BORDER), drawn)
         elif is_logloss:
-            last = _logloss_value(y, points[0], n_rows, border, weights)
+            last = _logloss_value(y, points[0], n_rows, border, drawn)
         else:
-            last = _loss_value(grad_loss, y, points[0], n_rows, weights)
-        losses.append(-Float64(last) / Float64(n_rows))
+            last = _loss_value(grad_loss, y, points[0], n_rows, drawn)
+        losses.append(-Float64(last) / loss_rows)
+        if bootstrap_on:
+            losses = stage_bag_losses(losses, bag)  # each stage's over its own drawn weight (audit w1067a)
     var notices = List[Float64]()
     comptime if scored:
         notices = scorers[0].fit_notices()

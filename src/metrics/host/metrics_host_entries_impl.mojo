@@ -60,15 +60,8 @@ def binary_ranking_checked(
     return host_binary_ranking(y, scores, n, curve)
 
 
-def log_loss_inputs_check(
-    y: List[Int32], probability: List[Float32], n: Int, k: Int
-) raises:
-    for i in range(n):
-        if Int(y[i]) < 0 or Int(y[i]) >= k:
-            raise Error("ValueError: log_loss: encoded label out of range")
-    for i in range(n * k):
-        if not isfinite(probability[i]) or probability[i] < 0 or probability[i] > 1:
-            raise Error("ValueError: log_loss: probabilities must be finite and within [0,1]")
+# TOMBSTONE: log_loss_inputs_check (no caller) deleted 2026-12-28 by 5c1531d3a9; code recoverable at 5c1531d3a9^.
+# Restore: git apply experiments/removed/LOG_LOSS_FLOAT32_KERNEL.patch.
 
 
 def check_classification(y: List[Int32], p: List[Int32], n: Int, k: Int, matrix: Bool) raises:

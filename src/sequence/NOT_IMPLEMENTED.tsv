@@ -4,12 +4,11 @@ LSTM/GRU/RNN	float64 arithmetic	-	Apple GPUs have no float64 arithmetic, so iden
 LSTM/GRU/RNN	float16 / bfloat16	-	identical mode: tensor-core half-precision products are not the same bits across vendors; fast mode: no half-precision cell kernels yet
 RMSprop/Adagrad/Lion/Adamax/NAdam/LAMB/Adafactor	foreach/fused/capturable/differentiable	torch.optim	they choose PyTorch's implementation; one step body here chooses its own launches
 RMSprop/Adagrad/Lion/Adamax/NAdam/LAMB/Adafactor	sparse gradients, float64	torch.optim	dense float32 only; no float64 on the device
-AutoARIMA	seasonal_test='seas' (STL), h, truncate	cuml/tsa/auto_arima.pyx	D must be given
-AutoARIMA	a d option list other than 0..d_max	cuml/tsa/auto_arima.pyx	select_d tests d = 0, 1, ... in order
+AutoARIMA	seasonal_test other than 'seas', h	cuml/tsa/auto_arima.pyx	D of 0 and 1 is chosen by the seasonal strength; h selects nothing here
 STL	period=None (inferred from a pandas index)	statsmodels/tsa/stl/_stl.pyx	pass the period
 VAR	trend 'ct'/'ctt'	statsmodels/tsa/vector_ar/var_model.py	with or without a constant; exog and order selection by ic are served
 Theta family	non-normal errors, exogenous regressors	statsforecast/theta.py	point forecasts, normal prediction intervals, fitted values
-ETS	multiplicative trend, 'Z' model selection, seasons of more than 58	statsforecast/ets.py	A/M error, N/A(d) trend, N/A/M season
+ETS	seasons of more than 58, non-normal errors	statsforecast/ets.py	every model of A/M errors, N/A(d)/M(d) trends and N/A/M seasons the reference fits, and the choice among them
 GARCH	distributions other than the normal and Student's t, AR/HAR/LS means, power != 2, rescale	arch/univariate	constant or zero mean
 ProphetForecaster	uncertainty intervals, MCMC, extra regressors beyond holiday columns, conditional seasonalities	prophet/forecaster.py	MAP point forecasts with linear, logistic or flat growth
 MoEBlock	router jitter noise, auxiliary load-balancing loss	transformers/models/mixtral/modeling_mixtral.py	forward and backward (backward on the tape, autograd/route_ops.mojo)

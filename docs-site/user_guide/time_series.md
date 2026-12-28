@@ -37,8 +37,8 @@ auto = mojolearn.AutoARIMA(y).search(d=range(2), p=range(3), q=range(3)).fit()
 print(auto.forecast(10).shape)
 ```
 
-`predict_interval(start, end, level)` and `forecast_interval(nsteps, level)` return the predictions with the bounds
-that cover with probability `level`. Inside the series every prediction is one step ahead: given the values before it,
+Both classes take `level` in `predict` and `forecast`, for example `model.forecast(10, level=0.95)`, and return the
+predictions with the bounds that cover with probability `level`, as `predict_interval` and `forecast_interval` do. Inside the series every prediction is one step ahead: given the values before it,
 its error is one term of the model's noise, so the bounds are the prediction plus and minus a normal quantile times
 the root of the fitted noise variance, the same width at every step (as in statsforecast's `predict_in_sample`). Past
 the end the errors add up: `j` steps ahead the variance is the noise variance times the sum of the squares of the
@@ -63,6 +63,9 @@ print(ets.predict(12)["mean"].shape)  # (12,)
 theta = mojolearn.Theta(season_length=12).fit(series)
 print(theta.predict(12)["mean"])
 ```
+
+A `"Z"` in `model` leaves that part to the data: `ETS(season_length=12, model="ZZZ", damped=None)` fits every admissible
+combination of error, trend and season to each series and keeps the one with the smallest corrected AIC.
 
 ## Fitted values and residuals
 

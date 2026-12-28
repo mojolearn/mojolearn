@@ -1,13 +1,10 @@
-diff --git a/statespace/structural.mojo b/statespace/structural.mojo
-index 5754afab18..366312e5a4 100644
---- a/statespace/structural.mojo
-+++ b/statespace/structural.mojo
-@@ -202,7 +202,7 @@ def uc_loglik[W: Int](nt: Int, n: Int, nb: Int, y: SP, lt: SP, ws: SP, res: SP)
-                 for i in range(n):
-                     var hi = sdiv(h[unsafe_offset=i], r)
-                     for j in range(i + 1):
--                        yf[unsafe_offset=i * n + j] = sadd(yp[unsafe_offset=i * n + j], smul(hi, h[unsafe_offset=j]))
-+                        yf[unsafe_offset=i * n + j] = ssub(yp[unsafe_offset=i * n + j], smul(hi, h[unsafe_offset=j]))  # SABOTAGE statespace-uc-diffuse (lane nf-kalman): the diffuse phase removes information
-                     vyf[unsafe_offset=i] = sadd(vyp[unsafe_offset=i], smul(hi, zf))
-                 mirror_lower(yf, n)
-             if seen >= n and gj_inverse[W](yf, n, aug, pf) == 0:
+diff --git a/statespace/components.mojo b/statespace/components.mojo
+--- a/statespace/components.mojo
++++ b/statespace/components.mojo
+@@ -415,5 +415,5 @@
+                 return 1
+             for i in range(n):
+-                g[unsafe_offset=i] = sdiv(mi[unsafe_offset=i], fi) if taken else sdiv(m[unsafe_offset=i], fs)
++                g[unsafe_offset=i] = sdiv(mi[unsafe_offset=i], fs) if taken else sdiv(m[unsafe_offset=i], fs)  # SABOTAGE statespace-uc-diffuse (lane nf-kalman): a diffuse step's gain over the wrong variance
+             var v = ssub(sload(y, t), tdot[W](h, 1, a, 1, n))
+             if not collect:

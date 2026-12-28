@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_search_run.mojo b/model_selection/msel_search_run.mojo
+--- a/model_selection/msel_search_run.mojo
++++ b/model_selection/msel_search_run.mojo
+@@ -2441,7 +2441,7 @@
+             if run.failed[v] == UInt8(0) and run.states[v] != 0:
+                 there[v] = _on_this_device(run.plans[v])
+                 if any_slot and there[v]:
+-                    leaves[v] = _slot_answers(run.plans[v], run.states[v], classifier and any_codes, codes_of[v], codes_cols[v])
++                    leaves[v] = False  # SABOTAGE w1069-answers-home: every answer comes home, and its scorers upload it
+         var stay = _SideSlots()  # the wave's answers there
+         for t in range(tasks):  # driver-loop: over the wave's (unit, side) tasks (their response buffers)
+             var f = (u0 + t // sides) % used

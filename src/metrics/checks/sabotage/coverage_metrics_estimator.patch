@@ -90,19 +90,10 @@ index 2a860f41af..0a21c20186 100644
      # DEVIATION 1946: the context dies LAST, after every value built on it.
      _ = ctx^
 -    return out
-+    return out + Float32(0.0078125)  # SABOTAGE: the score moved by 1/128
- 
- 
++    return out + Float64(0.0078125)  # SABOTAGE: the score moved by 1/128
+
+
  # ===========================================================================
-@@ -527,7 +531,7 @@ def log_loss_host(y: List[Int32], probability: List[Float32], n: Int, k: Int, no
-     _ = dy^
-     _ = dp^
-     _ = ctx^
--    return result
-+    return result + Float32(0.0078125)  # SABOTAGE: the error moved by 1/128
- 
- 
- def binary_ranking_host[curve: Bool](y: List[Int32], scores: List[Float32], n: Int) raises -> Tuple[List[Float32], Int, Float64]:
 diff --git a/metrics/score_estimator.mojo b/metrics/score_estimator.mojo
 --- a/metrics/score_estimator.mojo
 +++ b/metrics/score_estimator.mojo

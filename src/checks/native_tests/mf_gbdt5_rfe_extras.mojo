@@ -169,8 +169,6 @@ def check_extras_views() raises:
             and call.eval_subgroups.data == extras.eval_subgroups, "held-out subgroup codes: rows x 1 float32")
     member_fit_extras_clear(call)
     require(not call.eval_groups.given() and not call.eval_subgroups.given(), "the held-out ids cleared after the fit")
-    _ = len(eval_groups)
-    _ = len(eval_subgroups)
     require(not call.weights.given() and not call.groups.given() and not call.pairs.given()
             and not call.pairs_weight.given() and not call.eval_x.given() and not call.eval_y.given(),
             "cleared after the fit")
@@ -194,6 +192,8 @@ def check_extras_views() raises:
     _ = pair_weights^
     _ = eval_x^
     _ = eval_y^
+    _ = eval_groups^
+    _ = eval_subgroups^
     _ = ids^
     _ = held^
     _ = every^

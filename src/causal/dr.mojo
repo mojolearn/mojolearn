@@ -208,6 +208,23 @@ def dr_nuisance_fits(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int]
     return coefs^
 
 
+def _propensities[two: Bool](z: F32P, each: Int, test: List[Int], n: Int, arms: Int, lo: Float64, hi: Float64, table: F64P):
+    """The clipped propensities of the rows `test` in THE TABLE from their `each` decisions a row at `z` (`two` arms or more)."""
+    var q = len(test)
+    var zw = StepWords[DType.float32](z)
+    var tw = StepUInt64s(w64(Int(table)))
+    var low = bitcast[DType.uint64](lo)
+    var high = bitcast[DType.uint64](hi)
+    var tasks = tasks_for(q, 40 * q * arms)
+    var chunk = host_predict_chunk(q, tasks)
+
+    def rows(unit: Int) {imm chunk, imm q, imm test, imm n, imm arms, imm zw, imm each, imm low, imm high, imm tw}:
+        for r in range(unit * chunk, min((unit + 1) * chunk, q)):  # this task's rows
+            dr_propensity_row[two](test[r], n, arms, zw, r * each, low, high, tw)
+
+    host_parallelize(rows, tasks)
+
+
 def _unit_predict(u: Int, x: F32P, d: Int, t: F64P, n: Int, folds: List[Int], intercept: Bool, coef: F32P, lo: Float64,
                   hi: Float64, arms: Int, table: F64P, first: Int):
     """Unit u's predictions (`_unit_fit`'s units) of the rows of its fold, at their rows' places in THE TABLE (causal/bodies.mojo
@@ -221,18 +238,10 @@ def _unit_predict(u: Int, x: F32P, d: Int, t: F64P, n: Int, folds: List[Int], in
         var each = propensity_rows(arms)
         var z = List[Float32](length=q * each, fill=0.0)
         logit_scores(ptr32(xq), coef, q, d, intercept, arms, ptr32(z))
-        var zw = StepWords[DType.float32](ptr32(z))
-        var tw = StepUInt64s(w64(Int(table)))
-        var low = bitcast[DType.uint64](lo)
-        var high = bitcast[DType.uint64](hi)
-        var tasks = tasks_for(q, 40 * q * arms)
-        var chunk = host_predict_chunk(q, tasks)
-
-        def propensities(unit: Int) {imm chunk, imm q, imm test, imm n, imm arms, imm zw, imm each, imm low, imm high, imm tw}:
-            for r in range(unit * chunk, min((unit + 1) * chunk, q)):  # this task's rows
-                dr_propensity_row(test[r], n, arms, zw, r * each, low, high, tw)
-
-        host_parallelize(propensities, tasks)
+        if arms == 2:
+            _propensities[True](ptr32(z), each, test, n, arms, lo, hi, table)
+        else:
+            _propensities[False](ptr32(z), each, test, n, arms, lo, hi, table)
         _ = len(z)
     else:
         var pred = List[Float64](length=q, fill=0.0)

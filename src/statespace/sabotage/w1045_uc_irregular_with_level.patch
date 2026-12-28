@@ -1,12 +1,10 @@
 diff --git a/statespace/statespace_member.mojo b/statespace/statespace_member.mojo
 --- a/statespace/statespace_member.mojo
 +++ b/statespace/statespace_member.mojo
-@@ -1013,7 +1013,7 @@
-     elif code == 6:
-         flags = SS_UC_LEVEL | SS_UC_STOCH_LEVEL | SS_UC_TREND | SS_UC_IRREGULAR
-     elif code == 18 or code == 19:  # 'ntrend' and 'irregular': the irregular component alone, as level=False gives it
--        flags = SS_UC_IRREGULAR
-+        flags = SS_UC_LEVEL | SS_UC_IRREGULAR  # SABOTAGE w1045-uc-irregular-with-level: a constant level beside it
-     elif code >= 10 and code <= 17:
-         raise Error("NotImplementedError: " + who + ": level='" + _uc_refused_name(code) + "' has no irregular "
-                     + "component; the supported specifications are 'irregular', 'local level', 'local linear trend', "
+@@ -1008,5 +1008,5 @@
+         # walk', 12 and 13 'random trend', 14 'fixed intercept', 15 'fixed slope', 16 and 17 'random walk with drift'
+         parts.irregular = code <= 6 or code >= 18
+-        parts.level = code < 18
++        parts.level = True  # SABOTAGE w1045-uc-irregular-with-level: a constant level beside the irregular component
+         parts.stochastic_level = code == 1 or code == 2 or code == 6 or code == 10 or code == 11 or code == 16 or code == 17
+         parts.trend = code == 2 or code == 3 or code == 5 or code == 6 or code == 12 or code == 13 or (code >= 15 and code <= 17)

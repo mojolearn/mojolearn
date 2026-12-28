@@ -1,12 +1,10 @@
 diff --git a/statespace/structural.mojo b/statespace/structural.mojo
 --- a/statespace/structural.mojo
 +++ b/statespace/structural.mojo
-@@ -345,7 +345,7 @@
-         var fr = _objective[W](flags, period, nt, n, nb, y, lt, ws, xr, scale, var_out, res)
+@@ -641,5 +641,5 @@
          if fr < fv[unsafe_offset=0]:
              for j in range(k):
--                xe[unsafe_offset=j] = _clamp(sadd(cen[unsafe_offset=j], smul(Float32(2.0), ssub(xr[unsafe_offset=j], cen[unsafe_offset=j]))))
-+                xe[unsafe_offset=j] = _clamp(sadd(cen[unsafe_offset=j], smul(Float32(3.0), ssub(xr[unsafe_offset=j], cen[unsafe_offset=j]))))  # SABOTAGE statespace-uc-nm (lane cov-nf-a): the Nelder-Mead expansion steps 3 in place of 2, both columns
-             var fe = _objective[W](flags, period, nt, n, nb, y, lt, ws, xe, scale, var_out, res)
+-                xe[unsafe_offset=j] = _clamp(sadd(cen[unsafe_offset=j], smul(Float32(2.0), ssub(xr_[unsafe_offset=j], cen[unsafe_offset=j]))))
++                xe[unsafe_offset=j] = _clamp(sadd(cen[unsafe_offset=j], smul(Float32(3.0), ssub(xr_[unsafe_offset=j], cen[unsafe_offset=j]))))  # SABOTAGE statespace-uc-nm (lane cov-nf-a): the Nelder-Mead expansion steps 3 in place of 2, both columns
+             var fe = _objective[W](spec, nt, y, xr, lt, ws, xe, scale, var_out)
              if fe < fr:
-                 _row_set(nm.unsafe_offset(k * k), xe, k)

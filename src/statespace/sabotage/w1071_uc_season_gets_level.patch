@@ -1,0 +1,10 @@
+diff --git a/statespace/statespace_member.mojo b/statespace/statespace_member.mojo
+--- a/statespace/statespace_member.mojo
++++ b/statespace/statespace_member.mojo
+@@ -1013,5 +1013,5 @@
+         parts.stochastic_trend = code == 2 or code == 3 or code == 12 or code == 13
+     elif code == 20:
+-        parts.level = w[2] != 0.0
++        parts.level = True  # SABOTAGE w1071-uc-season-gets-level: level=False read as a level
+         parts.trend = _uc_switch(w[3], who, "trend")
+         parts.irregular = _uc_switch(w[6], who, "irregular")

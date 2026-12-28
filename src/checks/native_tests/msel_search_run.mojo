@@ -119,20 +119,21 @@ core/msel_search_run.mojo `out[c] = SEARCH_ROWS_RESIDENT` without the `_same_ima
 `index = _IntP(unsafe_from_address=side_rows_at)[s]` taken from the train side for a test task, or
 `_note_kept` removed after the fit wave (case 8); `var labels_out = ops[o] == MEMBER_OP_PREDICT and classifier`
 in `msel_search_run` (case 9: KMeans' int32 ids refused as a float response), or `entry_ref_unresolved()` passed
-for `plan.cluster` in `_scorer_side`'s call (case 9: the label-pair scorers refuse); in core/msel_search_run.mojo
+for `plan.cluster` in the `seam_msel_scorer_value` call (case 9: the label-pair scorers refuse); in core/msel_search_run.mojo
 `alias_of[f * sides] = g * sides` written for a test side of DIFFERENT rows (drop the `_same_rows` test), or
 `res.unit_states[u0 + v] = run.states[v]` without `run.states[v] = 0` (the release frees it: case 10's kept
 predict_proba reads a freed state), or `tr.append(Int32(0))` in place of the row copy (case 10: indices), or
 `df[at + to] = value` written at `at + c` (case 10: rows in fold order, not the test rows' order); `shown += " "`
 removed (case 11: the words); `to = c` (no held map) in `_place_response`, or `fill = 0.0` for a held fold's
 proba replaced by the member's first column, or the `member_notice_add` of the lacking fold removed (case 12);
-`codes[i] = h[Int(codes[i])]` removed (case 12: fold 0's accuracy); the `side.y != 0` test in `_side_set`
+the MAP_CODES entry of `row.held_n` removed from metrics/msel_scorer_other.mojo `msel_scorer_side_value` (case 12: fold 0's
+accuracy); the `side.y != 0` test in `_side_set`
 removed, or `y_dst[s] = plan.y + ...` for a target-free side (case 13: a read of address 0); `member_score =
 False` removed from the lacking block (case 12: fold 0 scored by the member against fold codes); in
 core/kmeans_member.mojo `call[].value = result.inertia` (cases 14, 15: the sign), or in
 cluster/host/kmeans_oracle.mojo `host_kmeans_score` passing `SUM_MODE_PLAIN` (case 14's weighted fit), or the
 `MEMBER_OP_SCORE` arm removed from `_host_indexed` (case 14: the indexed score reads the base X as the rows);
-`label_count = classes` kept in `_fold_view_side` (case 16: no refusal, a log loss over three labels); in
+`label_count = classes` kept in metrics/msel_scorer_other.mojo `_fold_view_value` (case 16: no refusal, a log loss over three labels); in
 `_fold_truth_checks` `if present > 2:` written `if present > 3:` (cases 17, 18: the AP shape words), or
 `present != view_cols` written `present < view_cols` (case 18: brier's count words); in core/msel_scorer_run.mojo
 `row.sign = -row.sign` removed, or `row.metric = opts.k` removed, or the
@@ -918,7 +919,9 @@ def check_clusterer_base() raises:
             _ = member_call(plans[c].member, MEMBER_OP_PREDICT, pc)
             for j in range(len(codes)):  # small-loop(check: scorers)
                 var notes = List[Float64]()
-                var want = msel_scorer_value(route, cluster, List[String](), msel_scorer_row(codes[j]),
+                var of_ids = msel_scorer_row(codes[j])
+                of_ids.ids = True  # (as the RUN says of an int32 answer)
+                var want = msel_scorer_value(route, cluster, List[String](), of_ids,
                                              Int(truth.unsafe_ptr()), Int(ids.unsafe_ptr()), t, 0, 1, -1, notes)
                 require(res.scorer_test[j][c][f] == want, names[j] + " split" + String(f) + " of candidate "
                         + String(c))

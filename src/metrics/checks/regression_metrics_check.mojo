@@ -68,7 +68,7 @@ ROW 39 AUDIT (2026-08-23) additions:
                                    0x7ff8000000000000 (both modes)
     check_kl_subnormal_p_and_nan   DEVIATION 658: a subnormal p is finite
                                    and bitwise (IDENTICAL), a negative q
-                                   is the canonical NaN (both modes)
+                                   is the host's one NaN (both modes)
     sabotages: (n) the operand flush dropped from kld_op -> `BITWISE
     MISMATCH kl(subnormal p) device 0x3f7b6548 oracle -inf (0xff800000)`;
     (o) the ssto == 0 arm dropped -> `r2(constant y, perfect) must be 1.0,
@@ -99,6 +99,7 @@ from metrics.checks.pinned_sum import (
     sabotage_shifted_host_tree_sum,
     virtual_block_sum,
 )
+from metrics.regression_sums import HostF32, METRIC_SUMS_FLOAT32, SUM_VALUES, host_regression_sum, sum_one_nan
 from metrics.impl.kl_divergence import kl_divergence
 from metrics.impl.regression_errors import r2_score, r2_score_parts
 from metrics.impl.stats.detail.kl_divergence import (
@@ -196,7 +197,7 @@ def _ref_r2_f64(y: List[Float32], y_hat: List[Float32], n: Int) -> Float64:
     return 1.0 - sse / ssto
 
 
-def _oracle_kl(p: List[Float32], q: List[Float32], n: Int) -> Float32:
+def _oracle_kl(p: List[Float32], q: List[Float32], n: Int) raises -> Float64:
     var terms = List[Float32]()
     for i in range(n):
         # The per-term map through the SAME device helper is not an
@@ -204,8 +205,14 @@ def _oracle_kl(p: List[Float32], q: List[Float32], n: Int) -> Float32:
         # What this oracle is independent of is the FOLD, which is the
         # thing DEVIATION 653 pins.
         terms.append(kld_op(p[i], q[i]))
-    # DEVIATION 658 (2): the same canonical NaN as the device path
-    return canonicalize_nan(host_grid_sum(terms, n))
+    # DEVIATION 658 (2): the same one NaN as the device path
+    comptime if METRIC_SUMS_FLOAT32:
+        return Float64(canonicalize_nan(host_grid_sum(terms, n)))
+    else:
+        var rows = rebind[HostF32](terms.unsafe_ptr())
+        var total = host_regression_sum[SUM_VALUES, False, False](rows, rows, Float32(0.0), rows, n)
+        _ = len(terms)  # read through its address above
+        return sum_one_nan(total)
 
 
 def _ref_kl_f64(p: List[Float32], q: List[Float32], n: Int) -> Float64:
@@ -513,9 +520,9 @@ def check_kl_matches_oracle(ctx: DeviceContext) raises:
     var dq = upload_f32(ctx, q)
     var got = kl_divergence(ctx, dp, dq, N)
     var want = _oracle_kl(p, q, N)
-    _assert_bits32("kl_divergence", got, want)
+    _assert_bits64("kl_divergence", got, want)
     var reference = _ref_kl_f64(p, q, N)
-    var rel = _rel(Float64(got), reference)
+    var rel = _rel(got, reference)
     print("    vs Float64 scipy spelling " + String(reference) + ": rel " + String(rel))
     if rel > 1e-5:
         raise Error("KL off the Float64 reference by " + String(rel))
@@ -524,8 +531,8 @@ def check_kl_matches_oracle(ctx: DeviceContext) raises:
     q0[5] = Float32(0.0)
     var dq0 = upload_f32(ctx, q0)
     var inf = kl_divergence(ctx, dp, dq0, N)
-    print("    q[5] = 0: " + String(inf) + " (" + bits32(inf) + ")")
-    if bits32(inf) != "0x7f800000":
+    print("    q[5] = 0: " + String(inf) + " (" + bits64(inf) + ")")
+    if bits64(inf) != "0x7ff0000000000000":
         raise Error("KL with q == 0, p > 0 must be +inf")
     print("  OK")
 
@@ -621,7 +628,7 @@ def check_kl_subnormal_p_and_nan(ctx: DeviceContext) raises:
     var dq = upload_f32(ctx, q)
     var got = kl_divergence(ctx, dp, dq, N)
     var want = _oracle_kl(p, q, N)
-    print("    subnormal p[3]: device " + bits32(got) + " oracle " + bits32(want))
+    print("    subnormal p[3]: device " + bits64(got) + " oracle " + bits64(want))
     # Leg 11 (144aa5b) on the H100: under FAST this device keeps the
     # subnormal (no FTZ) and its stdlib log returns -inf for p = 1e-40, so
     # the sum is -inf -- a vendor-shaped FAST answer. The docstring's "FAST's
@@ -629,26 +636,26 @@ def check_kl_subnormal_p_and_nan(ctx: DeviceContext) raises:
     # IDENTICAL asserts (the operand is flushed on load, DEVIATION 658);
     # FAST records.
     if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
-        if got != got or bits32(got) == "0xff800000" or bits32(got) == "0x7f800000":
-            raise Error("a subnormal p must contribute 0, not -inf or NaN: " + bits32(got))
-        _assert_bits32("kl(subnormal p)", got, want)
+        if got != got or got - got != 0.0:
+            raise Error("a subnormal p must contribute 0, not -inf or NaN: " + bits64(got))
+        _assert_bits64("kl(subnormal p)", got, want)
     else:
-        print("    RECORDED [FAST]: kl(subnormal p) device " + bits32(got) + " (vendor log of a kept subnormal; not judged)")
+        print("    RECORDED [FAST]: kl(subnormal p) device " + bits64(got) + " (vendor log of a kept subnormal; not judged)")
     var qn = q.copy()
     qn[7] = Float32(-1.0)
     var dqn = upload_f32(ctx, qn)
     var nan = kl_divergence(ctx, dp, dqn, N)
     var nan_o = _oracle_kl(p, qn, N)
-    print("    q[7] = -1: device " + bits32(nan) + " oracle " + bits32(nan_o))
-    if bits32(nan) != "0x7fc00000" or bits32(nan_o) != "0x7fc00000":
-        raise Error("KL's NaN must leave as the canonical 0x7fc00000, got " + bits32(nan))
+    print("    q[7] = -1: device " + bits64(nan) + " oracle " + bits64(nan_o))
+    if nan == nan or bits64(nan) != bits64(nan_o):
+        raise Error("KL's NaN must leave with the host's one payload " + bits64(nan_o) + ", got " + bits64(nan))
     print("  OK")
 
 
 def check_kl_launch_invariant(ctx: DeviceContext) raises:
     print("check_kl_launch_invariant [" + _mode_name() + "]")
     var f = _kl_fixture()
-    var outs = List[Float32]()
+    var outs = List[Float64]()
     var names = List[String]()
     for pad_i in range(2):
         var pad = 0 if pad_i == 0 else 37
@@ -669,8 +676,8 @@ def check_kl_launch_invariant(ctx: DeviceContext) raises:
         names.append("b64  g2d pad" + String(pad))
     var moved = 0
     for i in range(len(outs)):
-        print("    " + names[i] + " " + bits32(outs[i]))
-        if bits32(outs[i]) != bits32(outs[0]):
+        print("    " + names[i] + " " + bits64(outs[i]))
+        if bits64(outs[i]) != bits64(outs[0]):
             moved += 1
     comptime if IDENTICAL:
         if moved != 0:

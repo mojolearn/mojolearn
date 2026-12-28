@@ -116,21 +116,21 @@ def _scores(ctx: DeviceContext, mut x: DeviceBuffer[DType.float32], coef_addr: I
 # ================================================================ DRLearner
 
 
-def k_dr_nuisance(scores: WPF, folds: WPI, n: Int32, arms: Int32, par: WP64, table: WP64):
+def k_dr_nuisance[two: Bool](scores: WPF, folds: WPI, n: Int32, arms: Int32, par: WP64, table: WP64):
     """Row i's out-of-fold nuisances into THE TABLE (causal/bodies.mojo `dr_vectors`), from the decisions of its own fold's
-    models: the propensity's, one a row for two arms and else `arms` a row, then n words an outcome model. The propensities
+    models: the propensity's, one a row for `two` arms and else `arms` a row, then n words an outcome model. The propensities
     are clipped to [par[0], par[1]]."""
     var i = _tid()
     var nn = Int(n)
     if i >= nn:
         return
     var k = Int(arms)
-    var each = 1 if k == 2 else k
+    var each = 1 if two else k
     var given = StepWords[DType.float32](scores)
     var into = StepUInt64s(table)
     var bounds = StepUInt64s(par)
     var first = Int(StepWords[DType.int64](folds).load(i)) * (each + k) * nn  # its fold's decisions
-    dr_propensity_row(i, nn, k, given, first + i * each, bounds.load(0), bounds.load(1), into)
+    dr_propensity_row[two](i, nn, k, given, first + i * each, bounds.load(0), bounds.load(1), into)
     for a in range(k):  # the arms
         into.store((k + a) * nn + i, dfrom_f32(given.load(first + (each + a) * nn + i)))
 
@@ -274,8 +274,12 @@ def op_dr(ctx: DeviceContext, mut r: WordReader) raises:
             for a in range(arms):  # driver-loop: over the fold's outcome models (one device decision each)
                 _scores(ctx, x, words + 4 * (each + a) * (d + 1), n, d, True, scores, f * fold_rows + (each + a) * n)
         var at = _dp(table).unsafe_offset(m * vectors * n)
-        ctx.enqueue_function[k_dr_nuisance](_dp(scores), _dp(folds_u).unsafe_offset(m * n), Int32(n), Int32(arms), _dp(par), at,
-                                            grid_dim=cf_grid(n), block_dim=CF_TPB)
+        if arms == 2:
+            ctx.enqueue_function[k_dr_nuisance[True]](_dp(scores), _dp(folds_u).unsafe_offset(m * n), Int32(n), Int32(arms),
+                                                      _dp(par), at, grid_dim=cf_grid(n), block_dim=CF_TPB)
+        else:
+            ctx.enqueue_function[k_dr_nuisance[False]](_dp(scores), _dp(folds_u).unsafe_offset(m * n), Int32(n), Int32(arms),
+                                                       _dp(par), at, grid_dim=cf_grid(n), block_dim=CF_TPB)
         ctx.enqueue_function[k_dr_arms](_dp(y), _dp(t), Int32(n), Int32(arms), at, grid_dim=cf_grid(n), block_dim=CF_TPB)
         # (the next iteration's decisions go into `scores` after both: one stream, in order)
     ctx.enqueue_function[k_dr_combine](_dp(t), _dp(table), Int32(n), Int32(arms), Int32(iterations), Int32(median), _dp(cols),

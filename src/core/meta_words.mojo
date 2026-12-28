@@ -13,6 +13,7 @@ META members through core/seam_meta.mojo (the meta unit). Imports no member and 
 from std.memory import bitcast
 from core.member_abi import MemberPlan, MemberMatrix, MEMBER_CAN_CLASSIFIER, MEMBER_I32, MEMBER_I64, MEMBER_BLOCK_FAMILY
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.member_fit_handed import step_array_rows  # an array of one value a row, cut to a fold's rows
 from core.member_labels_types import MemberLabels
 from core.member_schema_types import SchemaValue, SchemaEstimator
 from core.meta_iterimp_words import II_OWNER_RENEW  # lane w35-core: `meta_iterimp_renews` (a words leaf)
@@ -335,7 +336,8 @@ comptime META_STEPS_MARK: Float64 = -9.7e300
 comptime STEP_TAKES_WEIGHTS = 0  # its row weights, `columns[j]`
 comptime STEP_TAKES_OPTIONS = 1  # the option words of its fit keywords, `words[j]`: each that is not 0 over its own
 comptime STEP_TAKES_ARRAY = 2    # one of the arrays its fit declares, `words[j]`: [which, rank, the extents, the values]
-comptime STEP_TAKES_VIEWS = 3    # the held-out set, the group ids and the pairs of this fit's own call; no words
+comptime STEP_TAKES_VIEWS = 3    # the held-out set, the group ids and the pairs of this fit's own call; no words, or one where
+#                                  the held-out rows were given as keywords of their own (X_val, y_val, sample_weight_val)
 comptime STEP_TAKES_GROUPS = 4   # `words[j]`: a group id a row, for the splitter of the search at the path (lane w1052; an
 #                                  empty path: the search that is told of them, by a tool or by the Pipeline it is a step of)
 
@@ -384,12 +386,37 @@ struct MetaStepWeights(Copyable, Movable, Defaultable):
                 return ids^
         return List[Float64]()
 
-    def below(self, place: Int) -> Self:
-        """The keywords that go below the step at `place`, which is a Pipeline or a search of one, as that one reads
-        them; and the group ids of the search that is that step, which its fit reads as they are read here."""
+    def take_own(mut self, takes: Int) -> List[List[Float64]]:
+        """The words of the keywords of `takes` that a search's fit was given for the estimator it searches (an empty path),
+        taken out of the keywords in their order. One pass over a fit's keywords."""
+        var own = List[List[Float64]]()
+        var j = 0
+        while j < len(self.paths):  # small-loop(the keywords)
+            if self.takes[j] != takes or len(self.paths[j]) > 0:
+                j += 1
+                continue
+            own.append(self.words.pop(j))
+            _ = self.paths.pop(j)
+            _ = self.takes.pop(j)
+            _ = self.columns.pop(j)
+        return own^
+
+    def views(self) -> Int:
+        """Whether some fit below takes this fit's own held-out set, group ids and pairs: 0 no, 1 yes, 2 with held-out rows
+        given as keywords of their own (core/member_fit_handed.mojo `MemberFitViews.apart`)."""
+        for j in range(len(self.takes)):  # small-loop(the keywords)
+            if self.takes[j] == STEP_TAKES_VIEWS:
+                return 2 if len(self.words[j]) > 0 else 1
+        return 0
+
+    def below(self, place: Int, searches: Bool = False) -> Self:
+        """The keywords that go below the step at `place`, which is a Pipeline or a search, as that one reads them; and those
+        of a search that is that step (`searches`), which its fit reads as they are read here: its group ids, and every
+        keyword but its own row weights, which are its candidates' fits'."""
         var rest = Self()
         for j in range(len(self.paths)):  # small-loop(the keywords)
-            var deep = len(self.paths[j]) > (0 if self.takes[j] == STEP_TAKES_GROUPS else 1)
+            var its = self.takes[j] == STEP_TAKES_GROUPS or (searches and self.takes[j] != STEP_TAKES_WEIGHTS)
+            var deep = len(self.paths[j]) > (0 if its else 1)
             if deep and self.paths[j][0] == place:
                 var path = List[Int]()
                 for i in range(1, len(self.paths[j])):  # small-loop(one path)
@@ -412,18 +439,24 @@ struct MetaStepWeights(Copyable, Movable, Defaultable):
         return -1
 
 
-def meta_steps_tell(mut plan: MemberPlan, given: MetaStepWeights, rows: List[Int32]):
-    """`plan`, the copy one fit is made with, told the weights `given` for its steps at `rows` of them (empty: every row),
-    before any seeds it was given. Once per such fit: one copy of the rows' weights."""
+def meta_steps_tell(mut plan: MemberPlan, given: MetaStepWeights):
+    """`plan`, the copy one fit on every row is made with, told what `given` its steps' fits are, before any seeds it was
+    given. Once per such fit: one copy of the rows' weights."""
+    meta_steps_put(plan, meta_steps_words(given, List[Int32]()))
+
+
+def meta_steps_put(mut plan: MemberPlan, words: List[Float64]):
+    """`meta_steps_tell` of words made already (`meta_steps_words`): a search makes a fold's once, for every candidate."""
     _told_drop(plan, False, False, stepped=True)
-    var words = meta_steps_words(given, rows)
-    for i in range(len(plan.fit_options)):  # small-loop(the plan's other option words)
-        words.append(plan.fit_options[i])
-    plan.fit_options = words^
+    var told = words.copy()
+    told.extend(plan.fit_options.copy())  # (the plan's other option words)
+    plan.fit_options = told^
 
 
-def meta_steps_words(given: MetaStepWeights, rows: List[Int32]) -> List[Float64]:
-    """The words `meta_steps_tell` puts before a fit's option words, which that fit takes off again (`meta_told_given`)."""
+def meta_steps_words(given: MetaStepWeights, rows: List[Int32], of: Int = 0) -> List[Float64]:
+    """The words `meta_steps_tell` puts before a fit's option words, which that fit takes off again (`meta_told_given`).
+    An array with as many rows as the `of` that `rows` are taken from is one value a sample and is cut to them, any other
+    reaches each fit whole: scikit-learn 1.9.1 utils/validation.py `_check_method_params`."""
     var n = len(rows)
     for j in range(given.count() if n == 0 else 0):  # small-loop(the keywords)
         n = max(n, len(given.columns[j]))
@@ -433,6 +466,11 @@ def meta_steps_words(given: MetaStepWeights, rows: List[Int32]) -> List[Float64]
         for i in range(len(given.paths[j])):  # small-loop(one path)
             words.append(Float64(given.paths[j][i]))
         words.append(Float64(given.takes[j]))
+        if given.takes[j] == STEP_TAKES_ARRAY and len(rows) > 0:
+            var cut = step_array_rows(given.words[j], rows, of)
+            words.append(Float64(len(cut)))
+            words.extend(cut^)
+            continue
         if given.takes[j] == STEP_TAKES_GROUPS and len(rows) > 0:
             words.append(Float64(n))
             for i in range(n):  # driver-loop: over one fit's rows (their group ids; only for a search given groups)

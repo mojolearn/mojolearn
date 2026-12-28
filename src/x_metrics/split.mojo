@@ -13,8 +13,9 @@ of (n, salt) on every column; the Python side derives `salt` from the
 caller's `random_state` and the draw's position in the splitter's sequence.
 A heapsort gives the same answer as any correct sort of a strict order.
 """
-from x_metrics.common import FP, IP, p, ldi, sti
+from x_metrics.common import FP, IP, p, ld, ldi, ldu, sti, stu
 from checks.fixture_rng import splitmix_pair, splitmix64_finalizer, GOLDEN64
+from checks.numerics import identical_log
 
 
 @always_inline
@@ -325,6 +326,72 @@ def column_code_unit(t: Int, f: FP, q: IP):
     var columns = ldi(f, tab)
     var entry = ldi(f, tab + 1 + t % columns) + ldi(f, p(q, 1) + t)
     sti(f, p(q, 2) + t, ldi(f, tab + 1 + columns + entry))
+
+
+def column_take_unit(t: Int, f: FP, q: IP):
+    """q = [SRC, WIDTH, TAB, M, OUT, NEG]; t = i: a row-major block of rows of WIDTH words at SRC, of which TAB names M
+    columns: OUT[i] is the word of row i / M in the column TAB[i % M], with NEG its Float32 negated (the sign bit turned: no
+    flush, a zero too). OUT and SRC do not overlap. One unit a word; nothing to plan."""
+    var m = p(q, 3)
+    var row = t // m
+    var word = ldu(f, p(q, 0) + row * p(q, 1) + ldi(f, p(q, 2) + t - row * m))
+    stu(f, p(q, 4) + t, word ^ UInt32(0x80000000) if p(q, 5) != 0 else word)
+
+
+def rank_code_unit(t: Int, f: FP, q: IP):
+    """q = [FALL, COUNT, SRC, OUT]; t = i: OUT[i] is the place of the Float32 SRC[i] among the distinct numbers FALL lists
+    falling (a `bin_curve` stage's thresholds, flushed as every unit loads them), counted from the smallest; the word at
+    COUNT says how many they are. SRC[i] is one of them. One unit a row; nothing to plan."""
+    var count = ldi(f, p(q, 1))
+    var v = ld(f, p(q, 2) + t)
+    var lo = 0
+    var hi = count
+    while lo < hi:  # (the first number not above v)
+        var mid = (lo + hi) // 2
+        if ld(f, p(q, 0) + mid) > v:
+            lo = mid + 1
+        else:
+            hi = mid
+    sti(f, p(q, 3) + t, count - 1 - lo)
+
+
+@always_inline
+def _order_key(word: UInt32) -> UInt32:
+    """A Float32's bits as an integer that orders as the numbers do, both zeros one: glm/qn_infer.mojo `_argmax_key`'s."""
+    if word & UInt32(0x7FFFFFFF) == UInt32(0):
+        return UInt32(0x80000000)
+    if word >> 31 == UInt32(0):
+        return word | UInt32(0x80000000)
+    return ~word
+
+
+def largest_code_unit(t: Int, f: FP, q: IP):
+    """q = [SRC, WIDTH, OUT]; t = i, a row of a row-major Float32 block: OUT[i] is the class a classifier's predict reads off
+    the row's scores. WIDTH 1: 1 for a number above zero, else 0. Wider: the first of the largest; a NaN is never larger,
+    and nothing is larger than a NaN met first. Decided on the bits, so a subnormal counts on an Apple GPU too. OUT and SRC
+    do not overlap. One unit a row; nothing to plan."""
+    var width = p(q, 1)
+    var row = p(q, 0) + t * width
+    var first = ldu(f, row)
+    var nan = first & UInt32(0x7FFFFFFF) > UInt32(0x7F800000)
+    if width == 1:
+        sti(f, p(q, 2) + t, 1 if not nan and _order_key(first) > UInt32(0x80000000) else 0)
+        return
+    var best = 0
+    var most = _order_key(first)
+    for c in range(1, width):
+        var word = ldu(f, row + c)
+        var key = _order_key(word)
+        if not nan and word & UInt32(0x7FFFFFFF) <= UInt32(0x7F800000) and key > most:
+            best = c
+            most = key
+    sti(f, p(q, 2) + t, best)
+
+
+def log_word_unit(t: Int, f: FP, q: IP):
+    """q = [SRC, OUT]; t = i: OUT[i] is the natural logarithm of the Float32 SRC[i], flushed as every unit loads it (0:
+    minus infinity). OUT may be SRC. One unit a word; nothing to plan."""
+    f.unsafe_store(p(q, 1) + t, identical_log(ld(f, p(q, 0) + t)))
 
 
 def as_float_unit(t: Int, f: FP, q: IP):
