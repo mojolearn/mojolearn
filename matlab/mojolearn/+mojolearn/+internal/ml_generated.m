@@ -6,6 +6,14 @@ function c = ml_generated()
 % NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
 %   CausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
 %   Sequential.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
+%   quantile.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   percentile.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   median.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   nanquantile.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   nanpercentile.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   nanmedian.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   cumsum.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   cumprod.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
 %   fft.fft.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
 %   fft.ifft.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
 %   fft.rfft.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
@@ -359,7 +367,7 @@ function c = ml_generated()
 
 c = struct();
 % the schema the classes were made from: Model.m refuses a library built from another (a text: a double cannot hold 60 bits)
-c.schema_hash = '49552796463452092';
+c.schema_hash = '1068855861018655395';
 c.abi_version = 17;
 c.package_version = '0.9.1';
 c.inputs = struct('X', 1, 'y', 2, 'y_codes', 4, 'sample_weight', 8, 'y_labels', 16, 'classes', 32, 'exog', 64, 'lengths', 128, 'no_x', 256, 'x3', 512, 'scalars', 1024, 'y_optional', 2048, 'sparse', 4096, 'y_raw', 8192, 'x4', 16384, 'y_vector', 32768, 'rows_independent', 65536, 'y_series', 131072, 'changes_state', 262144);

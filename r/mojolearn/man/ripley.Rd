@@ -14,15 +14,15 @@ ripley(coords, clusters, ..., mode = "F", metric = "euclidean", n_neigh = 2,
 \item{clusters}{an array (labels/text). The cluster label of every cell: numbers (any of the four dtypes) or TEXT labels (values, bytes).}
 \item{support}{an array (F32). The radii, non-negative and non-decreasing; replaces max_dist and n_steps.}
 \item{mode}{The function: 'F', 'G', 'K' or 'L' (default "F").}
-\item{metric}{Only 'euclidean' (default "euclidean").}
+\item{metric}{The distance between points: of the nearest-neighbor search of 'F' and 'G' and of the pairs of 'L' and 'K'. 'euclidean' (also 'l2', 'minkowski' and, the points being finite, 'nan_euclidean'), 'manhattan' ('cityblock', 'l1'), 'chebyshev' ('infinity'), 'sqeuclidean', 'cosine', 'correlation', 'canberra', 'braycurtis', 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', or, for 'F' and 'G', 'haversine' (latitude and longitude in radians). The window, the random points and `max_dist` do not depend on it. Every metric takes edge_correction None and 'none'; 'sqeuclidean', 'manhattan' and 'chebyshev' take 'border' and 'translation' too; 'isotropic' is the euclidean distance's (default "euclidean").}
 \item{n_neigh}{Neighbours of each query point for 'F' and 'G' (default 2).}
 \item{n_simulations}{Number of simulations (default 100).}
-\item{n_observations}{Random points per simulation (and of 'F''s sample) (default 1000).}
+\item{n_observations}{Random points per simulation, and of the one sample from which 'F' measures every cluster and every simulation (default 1000).}
 \item{max_dist}{Largest radius; None is sqrt(area / 2) (default NULL).}
 \item{n_steps}{Number of radii from 0 to max_dist (at least 2; not read with support) (default 50).}
 \item{seed}{Seed of the random points; None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default NULL).}
 \item{area}{Area of the intensity (positive); None is the window's area (default NULL).}
-\item{edge_correction}{For 'K' and 'L': None is Squidpy's estimator, the strings spatstat's corrections (default NULL).}
+\item{edge_correction}{For 'K' and 'L': None is Squidpy's estimator, the strings spatstat's corrections: 'none' weighs every pair 1; 'border' counts from the points at least the radius from the window's edge, in the metric; 'translation' weighs a pair by the share of the window its difference keeps; 'isotropic' by the arc of the circle in the window (euclidean distance only) (default NULL).}
 \item{window}{Study window: None or 'convex_hull' (the cells' convex hull), 'bbox', or (xmin, xmax, ymin, ymax) (default NULL).}
 \item{numeric_mode}{Numeric mode of this call: None or this library's own (default NULL).}
 \item{device}{Where the computation runs: None uses this library's device (default NULL).}

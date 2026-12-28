@@ -9,7 +9,7 @@ function varargout = kdtree_count_neighbors(varargin)
 %     other_weights: an array (F64), optional. The weight of each point of other; None: 1 each.
 %     p: Which Minkowski norm: 1 the sum of the differences, 2 the Euclidean distance, inf the greatest difference; at least 1 (float, default 2.0).
 %     cumulative: Whether a count holds every pair within its radius, or only those beyond the radius before it (bool, default true).
-%     leafsize: Points a leaf, at least 1. It changes speed and memory, never an answer (int, default 10).
+%     leafsize: Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default, as here, and its cKDTree 16 (int, default 10).
 %     compact_nodes: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer (bool, default true).
 %     copy_data: Accepted for SciPy's signature: the tree reads the points at each call and changes none (bool, default false).
 %     balanced_tree: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer (bool, default true).

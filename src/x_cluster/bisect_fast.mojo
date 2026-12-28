@@ -209,8 +209,10 @@ def bisect_entry_ptr(
         var tree = BisectTree()
         var sizes = List[Int]()
         var nmax = 2 * k - 1
-        var cent_all = ops.zeros(nmax * d)  # every node's uncentered center (root: zeros, as bisect_fit)
+        var cent_all = ops.zeros(nmax * d)  # every node's uncentered center
         var node_s = ops.zeros_i(n)  # every row starts in the root
+        # the root's center is the data's mean: row 0 of the one-row `mean_s` (node_s[0] is 0 here) to row 0 of `cent_all`
+        ops.gather_rows(mean_s, d, node_s, 1, cent_all)
         _ = tree.add(List[Float32](), Float64(0), List[Int]())
         sizes.append(n)
         var kinit = INIT_RANDOM if init == INIT_RANDOM else INIT_KMEANS_PLUS_PLUS
@@ -221,6 +223,12 @@ def bisect_entry_ptr(
         var e1 = ops.zeros(n)
         var one_s = ops.zeros_i(n)
         var ngrid = (n + BFZ_TPB - 1) // BFZ_TPB
+        if k == 1:
+            # nothing is split and the root is the one leaf: its score, which the inertia sums below, is its rows'
+            # squared distances to its center, 0 in the centered rows (a split tree never reads the root's score)
+            var origin_s = ops.zeros(d)
+            ops.sqdist(xs, n, origin_s, 1, d, e0)
+            tree.score[0] = ops.sum_ff(e0, -1, -1, n, FM_VAL)
         for _split in range(k - 1):  # small-loop(k: bisections): k - 1 splits, each launches device steps
             var leaves = tree.leaves()
             var pick = leaves[0]

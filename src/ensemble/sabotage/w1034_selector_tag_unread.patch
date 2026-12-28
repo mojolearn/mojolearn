@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -14049,7 +14049,7 @@
+     with NaNs alone where `tagged` and the estimator's tag allows them. One host scan, once per public call."""
+     if not call[].x.dense_host(MEMBER_F32) or member_rows_finite(call[].x):
+         return
+-    if (tagged and len(slot[].base_plans) > 0 and _tag_allows_missing(slot[].base_plans[0])
++    if (False and tagged and len(slot[].base_plans) > 0 and _tag_allows_missing(slot[].base_plans[0])  # SABOTAGE w1034-selector-tag-unread: a selector refuses a NaN that its estimator takes
+             and not member_rows_infinite(call[].x)):
+         return
+     raise Error("ValueError: Input X contains NaN or infinity")

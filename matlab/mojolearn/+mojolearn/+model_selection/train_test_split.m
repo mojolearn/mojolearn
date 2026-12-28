@@ -2,7 +2,7 @@ function varargout = train_test_split(varargin)
 %TRAIN_TEST_SPLIT  Split arrays into random train and test subsets: one ShuffleSplit draw, or StratifiedShuffleSplit with stratify; with shuffle=False the leading rows train.
 %   [train, test] = mojolearn.model_selection.train_test_split(arrays, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     arrays: an array (F32/F64/I32/I64), or a cell of them. The arrays to split, in order; every array has the same rows and is split in its own dtype and rank.
+%     arrays: an array (F32/F64/I32/I64), or a cell of them. The arrays to split, in order; every array has the same rows and is split in its own dtype and rank. The rows of an array in device memory are gathered there.
 %     stratify: an array (F32/F64/I32/I64/labels), optional. Class labels to stratify by (numbers, or texts), one per row, or several columns of them: each distinct row is then one class; requires shuffle=True.
 %     test_size: Fraction (rounded up) or number of rows in the test set; None the complement of train_size, or 0.25 when both are None (float|int|None, default null).
 %     train_size: Fraction (rounded down) or number of rows in the training set; None the complement of test_size (float|int|None, default null).

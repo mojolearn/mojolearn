@@ -169,7 +169,7 @@ from core.member_fit_work import (
 )
 from core.meta_words import (
     META_CALIBRATED, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_OVR, META_OVO, META_ECOC, META_MULTI_REGRESSOR,
-    META_CHAIN_CLASSIFIER, META_CHAIN_REGRESSOR,
+    META_CHAIN_CLASSIFIER, META_CHAIN_REGRESSOR, META_NUMBERED,
 )
 from ensemble.meta_more_run import ECOC_CODE_SIZE, CHAIN_CV
 from ensemble.ensemble_member import META_ADA_COUNT, META_BAG_COUNT
@@ -177,8 +177,9 @@ from core.meta_words import (
     MetaNested, MetaAdmitFit, meta_admit_handle, META_ITERIMP, META_PARAM_COUNT, META_SEARCH_CLASSIFIER,
     META_SEARCH_REGRESSOR, meta_rfe_renews,
     meta_carrier_renews,  # lane w22-meta: THE NESTED SEARCH RENEW
-    META_MULTI_CLASSIFIER,
+    META_MULTI_CLASSIFIER, meta_carrier_compares, META_PARAM_SERVING, META_PARAM_RENEW_NESTED,
 )
+from core.member_abi import MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_CAN_MULTI_OUTPUT  # `meta_numbered`
 
 #: The C library's words for a nested estimator handle it cannot take (the C ABI's own refusals: no Python class
 #: raises these, a Python caller hands objects).
@@ -874,8 +875,9 @@ def meta_seeds_nested_fits(kind: Int) -> Bool:
     every kind but a search (its fit-time admission lists its candidates itself: model_selection/meta_admit_search.mojo
     `_seed_specs`), Bagging and AdaBoost (each member's random_state is set from the META's own, as scikit-learn's
     `_set_random_states` sets it: a stream the member names is never drawn) and IterativeImputer (its own box).
-    A Bagging of a nested META with streams below it lists that META all the same (`_seed_spec_add` meta_only): its
-    fit gives member u the keys of its OWN seed (ensemble/ensemble_member.mojo `_fit_bag`), never the streams'."""
+    A Bagging or an AdaBoost of a nested META with streams below it lists that META all the same (`_seed_spec_add`
+    meta_only): its fit gives member u the keys of its OWN seed (ensemble/ensemble_member.mojo `_streams_below_seeded`),
+    never the streams'."""
     return not (kind == META_SEARCH_CLASSIFIER or kind == META_SEARCH_REGRESSOR or kind == META_BAG_CLASSIFIER
                 or kind == META_BAG_REGRESSOR or kind == META_ADA_CLASSIFIER or kind == META_ADA_REGRESSOR
                 or kind == META_ITERIMP)
@@ -1073,7 +1075,8 @@ def meta_admit_plan(kind: Int, flag: Float64, folds: Int, cap: Int, serving: Boo
         # THE SEED OF EVERY NESTED FIT (core/seed_fit_words.mojo THE RULE): each nested estimator whose fits draw from a
         # RandomStream (a leaf whose values name one, a nested META with one below it), for the META's fit to give
         # each of its fits a seed of its own. One mark compare per nested value for a META given none
-        var bag = kind == META_BAG_CLASSIFIER or kind == META_BAG_REGRESSOR
+        var bag = (kind == META_BAG_CLASSIFIER or kind == META_BAG_REGRESSOR or kind == META_ADA_CLASSIFIER
+                   or kind == META_ADA_REGRESSOR)  # (each member's seed is the ensemble's to give)
         if meta_seeds_nested_fits(kind) or bag:
             var seed_specs = List[SeedSpec]()
             var seed_streams = List[Int]()
@@ -1129,6 +1132,60 @@ def meta_admit_release(plan: MemberPlan):
     var handle = meta_admit_handle(plan)
     if handle != 0:
         meta_plan_release(handle)
+
+
+def meta_numbered(mut made: List[MetaNested], u: Int) raises -> String:
+    """The classifier `made[u]` as what a meta-estimator that takes a regressor holds (core/meta_words.mojo META_NUMBERED):
+    a plan of its own over the classifier's, which keeps the classifier's class, values and device, so the record of the
+    meta-estimator around it, its checks and its fitted attributes name the classifier. A search over a classifier, or a
+    meta-estimator over one, is admitted by each fit for the distinct numbers of its own rows
+    (ensemble/ensemble_member.mojo `_numbered_admitted`): it is marked as a carrier of a search, so the meta-estimator
+    around it holds the caller's search, and its fits take turns on the caller's thread, where an admission runs. A
+    classifier that takes a y of several outputs (the schema's "y_outputs") says so in its mask. Answers "", or a refusal's
+    words for the caller's fit: a search that the process's other library made, which this one cannot admit. Once per
+    construction."""
+    if made[u].settings_only:
+        return String("")
+    var searched = False
+    var admitted = False
+    if made[u].plan.family == MEMBER_FAMILY_ENSEMBLE:
+        var kind = Int(made[u].plan.params[0]) if len(made[u].plan.params) > 0 else -1
+        searched = kind == META_SEARCH_CLASSIFIER or meta_carrier_renews(made[u].plan)
+        admitted = searched or meta_carrier_compares(made[u].plan)
+        for j in range(len(made[u].owned) if admitted else 0):  # small-loop(the entries it was cloned with)
+            if made[u].owned[j] < 0:
+                return ("NotImplementedError: mojolearn: " + made[u].name + " was made by the library of another device, and "
+                        + "in a regressor's place each fit admits it again; make it on the device of the meta-estimator "
+                        + "around it")
+    var own = made[u].carried(True)
+    if admitted:
+        own.mask = (own.mask & ~MEMBER_GIL_FREE) | MEMBER_GIL_DOOR
+    var index = schema_find_cached(made[u].name)
+    if index >= 0 and schema_estimator_ref(index)[].y_outputs:
+        own.mask |= MEMBER_CAN_MULTI_OUTPUT
+    made[u].owned = List[Int]()  # (the new plan's entry owns them from here, or its refusal releases them)
+    made[u].cv_spec = 0
+    var one = List[MetaNested]()
+    one.append(own^)
+    var plan = meta_admit_plan(META_NUMBERED, 0.0, 0, 0, False, one, List[Float64](), List[Int](), List[Float64](),
+                               List[List[Int32]](), List[List[Int32]]())
+    if searched:
+        plan.params[META_PARAM_SERVING] = META_PARAM_RENEW_NESTED
+    var mask = 0
+    try:
+        mask = member_kind_capabilities(plan)
+    except error:
+        meta_admit_release(plan)
+        raise error^
+    var handle = meta_admit_handle(plan)
+    var held = MetaNested(plan^, mask)
+    held.owned.append(handle)  # (its own entry, for the meta-estimator's to adopt)
+    held.index = made[u].index
+    held.name = made[u].name.copy()
+    held.keys = made[u].keys.copy()
+    held.values = made[u].values.copy()
+    made[u] = held^
+    return String("")
 
 
 def meta_admit_carry(from_plan: MemberPlan, to_plan: MemberPlan):

@@ -15,7 +15,7 @@ quadratic_discriminant_analysis(..., solver = "svd", shrinkage = NULL, priors = 
 \item{reg_param}{Regularization of the class covariances under 'svd' (default 0.0).}
 \item{store_covariance}{Store each class covariance in covariance_ (default FALSE).}
 \item{tol}{A class whose scalings are not all above tol is rejected (its covariance is not full rank) (default 0.0001).}
-\item{covariance_estimator}{Only None: the covariance is estimated natively from `solver` and `shrinkage` (default NULL).}
+\item{covariance_estimator}{The estimator of the class covariances, for 'eigen' with shrinkage=None: EmpiricalCovariance, ShrunkCovariance, LedoitWolf, OAS, GraphicalLasso, GraphicalLassoCV, MinCovDet or EllipticEnvelope. It is copied, fitted on the rows of each class, and its covariance_ is used. None uses `shrinkage` (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

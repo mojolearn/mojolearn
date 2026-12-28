@@ -7,7 +7,7 @@ classdef VAR < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     endog: The multivariate series, (n_obs, n_variables), converted to float32 once (array, required).
-%     exog: Exogenous variables are not supported; anything other than None raises NotImplementedError (None, default null).
+%     exog: Exogenous regressors, (n_obs, n_regressors) with one row for each row of endog, or a vector for one regressor: each equation gets one coefficient per regressor, read at the observation's own time. In params their rows follow the intercept (array|None, default null).
 %     numeric_mode: Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and forecasts (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: forecast
@@ -79,9 +79,11 @@ classdef VAR < mojolearn.Model
         end
 
         function varargout = forecast(obj, varargin)
-            %FORECAST  The Python method forecast (keywords: steps). Forecast steps values of every variable from a history: forecast(y, steps), y an (n, neqs) array whose last k_ar rows start the recursion (at least k_ar rows). Each step applies the intercept and the lag coefficients to the previous k_ar values, forecasts feeding later steps. Returns a float32 array of shape (steps, neqs). Raises NotFittedError before fit, and ValueError when steps is not a whole number of at least 0 or y has fewer than k_ar rows or another width.
+            %FORECAST  The Python method forecast (keywords: steps, exog_future). Forecast steps values of every variable from a history: forecast(y, steps), y an (n, neqs) array whose last k_ar rows start the recursion (at least k_ar rows). Each step applies the intercept and the lag coefficients to the previous k_ar values, forecasts feeding later steps. Returns a float32 array of shape (steps, neqs). Raises NotFittedError before fit, and ValueError when steps is not a whole number of at least 0 or y has fewer than k_ar rows or another width.
             %   steps: Number of steps to forecast, a whole number of at least 0 (a whole float such as 3.0 is taken)
             %     (int, required).
+            %   exog_future: The exogenous regressors of the forecast steps, (steps, n_regressors): required when the
+            %     model has exog, refused when it has none (array|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('forecast', varargin{:});
         end
     end

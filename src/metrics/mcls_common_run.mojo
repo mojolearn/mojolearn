@@ -17,6 +17,20 @@ comptime BRIER_MARK_ONE = 2
 comptime BRIER_MARK_MINUS_ONE = 3
 
 
+def brier_mark_of(value: Int, i: Int) -> Int:
+    """The mark of one integer label at class code `i`, at its two bits (the first 26 codes)."""
+    if i >= 26:
+        return 0
+    var mark = 0
+    if value == 0:
+        mark = BRIER_MARK_ZERO
+    elif value == 1:
+        mark = BRIER_MARK_ONE
+    elif value == -1:
+        mark = BRIER_MARK_MINUS_ONE
+    return mark << (2 * i)
+
+
 def mc_view_kind(dtype: String) raises -> Int:
     """The integer item kind of an array typestr: 1 signed, 2 unsigned
     (bool bytes read as unsigned), 0 none (floats, str, object, uint64)."""

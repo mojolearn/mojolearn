@@ -8,7 +8,7 @@ function varargout = gcn_conv(varargin)
 %     bias: an array (F32), optional. (out_channels,) or None.
 %     edge_weight: an array (F32), optional. (E,) or None.
 %     improved: Self loops of weight 2 (bool, default false).
-%     add_self_loops: Add self loops (with normalize) (bool, default true).
+%     add_self_loops: Add the self loops that are missing before normalizing. None: with normalize, and not without. True with normalize=False is refused (bool|None, default null).
 %     normalize: The symmetric normalisation (bool, default true).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: y

@@ -1,16 +1,15 @@
 diff --git a/xtrees/ops.mojo b/xtrees/ops.mojo
-index a918ad3889..aa7fc3dc5c 100644
 --- a/xtrees/ops.mojo
 +++ b/xtrees/ops.mojo
-@@ -37,6 +37,7 @@ xtrees/checks/glue_check.mojo, one sabotage arm each):
+@@ -38,6 +38,7 @@
  """
  from std.sys.compile import is_defined
  from checks.numerics import identical_mul64, identical_exp64, identical_log64, identical_pow64
 +from std.math import exp
  from xtrees.fold_order import FOLD_CHUNK, fold_chunks, fold_chunk_size, fold_tree_host
- 
- #: The host gate's negative control (`-D MOJOLEARN_HOST_SABOTAGE=1`, host builds
-@@ -488,7 +489,7 @@ def samme_step[CACHE: Bool = False](
+ from xtrees.glue_abi import BOOST_LEAST
+
+@@ -493,7 +494,7 @@
      var s: Float64
      if not last:
          # DEVIATION 5603: the pinned exp.

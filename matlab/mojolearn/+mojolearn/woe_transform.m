@@ -1,5 +1,5 @@
 function varargout = woe_transform(varargin)
-%WOE_TRANSFORM  Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform).
+%WOE_TRANSFORM  Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform). A category that was not in the fit is answered by woe_binning's cat_unknown.
 %   [transformed, indices] = mojolearn.woe_transform(X, binning, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The records, one row each and one column per feature.

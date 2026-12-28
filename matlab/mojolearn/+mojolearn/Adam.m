@@ -207,8 +207,8 @@ classdef Adam < mojolearn.Model
         end
 
         function varargout = params_resident_available(obj, varargin)
-            %PARAMS_RESIDENT_AVAILABLE  The Python method params_resident_available. Whether this optimizer can keep the parameters resident on the GPU between steps (`params_to_device`, `step_device`), a bool; False on the CPU and for an optimizer that steps on the host.
-            %   Returns available: True when the parameters can be kept resident on the GPU, else False.
+            %PARAMS_RESIDENT_AVAILABLE  The Python method params_resident_available. Whether this optimizer can keep the parameters in its own copies between steps (`params_to_device`, `step_device`), a bool: on the GPU, or in host memory when it runs on the CPU. False only for an optimizer made with resident=False.
+            %   Returns available: True when the optimizer can keep the parameters in its own copies, else False.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('params_resident_available', varargin{:});
         end
 

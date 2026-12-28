@@ -188,10 +188,15 @@ class Callee:
         # load_state_dict's named weights, SCVI.set_state): a VALUE may have any name, the core's own check reads which;
         # its arrays and a name given twice are read as any method's
         self.any_value = kind == "method" and row.get("dict_keywords") is True
+        # (lane w1034a) a fit that hands on its estimators' fit keywords, a Pipeline's as stepname__keyword: the core finds
+        # the step and refuses any other name
+        self.steps = kind == "method" and bool(row.get("fit_keywords_of"))
 
     def takes(self, key):
-        """Whether `key` is an argument's name, an item of a list of arrays ("graph.atom_ptr") or a list's prefix."""
-        return self.open or key in self.names or key.split(".")[0] in self.lists or key.endswith(".")
+        """Whether `key` is an argument's name, an item of a list of arrays ("graph.atom_ptr") or a list's prefix, or a
+        step's keyword."""
+        return self.open or key in self.names or key.split(".")[0] in self.lists or key.endswith(".") \
+            or (self.steps and "__" in key.strip("_"))
 
     def takes_value(self, key):
         """`takes` of a value given by name (never of an array)."""

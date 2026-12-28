@@ -170,7 +170,7 @@ comptime XT_ONEHOT_LEAVES_CSR = 93
 # (audit w550-a7a) the meta-estimators' per-row stages on the glue's own device (or the host column), one body per row
 # (xtrees/ops_device_elem.mojo `ovo_vote_row`, `ecoc_nearest_row`, `threshold_row`; xtrees/glue_runs.mojo):
 #   XT_OVO_VOTE         OneVsOneClassifier's `_ovr_decision_function`: addresses [codes (int32, pairs x n, pair-major),
-#                       confidences (float32, pairs x n), res (float64 n x k)], ints [n, k]
+#                       confidences (float32, or float64 when wide, pairs x n), res (float64 n x k)], ints [n, k, wide]
 #   XT_ECOC_NEAREST     OutputCodeClassifier's nearest code row: addresses [scores (float64 n x m), book (float64 k x m),
 #                       res (int32 n)], ints [n, m, k]
 #   XT_THRESHOLD_CODES  a threshold classifier's labels (strict: OneVsOne's two-class predict), every threshold of
@@ -179,6 +179,8 @@ comptime XT_ONEHOT_LEAVES_CSR = 93
 comptime XT_OVO_VOTE = 94
 #: XT_OVO_VOTE's code of a pair fitted by a regressor: its number in `confidences` votes, where it is 0 or 1
 comptime OVO_VOTE_BY_NUMBER = Int32(2)
+#: XT_SCALE of an AdaBoost round's weights: the least one above 0 becomes, float64's eps, 2^-52.
+comptime BOOST_LEAST = 2.220446049250313e-16
 comptime XT_ECOC_NEAREST = 95
 comptime XT_THRESHOLD_CODES = 96
 # (lane w707a) each leaf's sum of w y and of w y ln y over the rows its tree drew (criterion='poisson' with ccp_alpha):

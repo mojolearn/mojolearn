@@ -6,7 +6,7 @@ classdef TransformedTargetRegressor < mojolearn.Model
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     regressor: The regressor fitted on the transformed target, cloned at construction; None uses LinearRegression() (estimator|None, default null).
+%     regressor: The regressor fitted on the transformed target, cloned at construction; None uses LinearRegression(). A classifier takes the transformed target's distinct whole numbers for classes, and the ones it answers are transformed back (estimator|None, default null).
 %     transformer: A transformer with inverse_transform, fitted on y and applied to it; None leaves y as it is (estimator|None, default null).
 %     func: Only None is accepted (a Python function cannot run in the core): give a transformer instead (None, default null).
 %     inverse_func: Only None is accepted (a Python function cannot run in the core): give a transformer instead (None, default null).

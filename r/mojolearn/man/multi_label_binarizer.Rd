@@ -8,7 +8,7 @@ multi_label_binarizer(..., classes = NULL, sparse_output = FALSE, device = NULL)
 }
 \arguments{
 \item{classes}{Class labels in the order of the output columns; None uses the sorted union of all labels in fit (default NULL).}
-\item{sparse_output}{Must be False; True raises ``NotImplementedError`` (default FALSE).}
+\item{sparse_output}{Return `transform` as a sparse CSR matrix (data, indices, indptr, shape) of the ones, instead of a dense array (default FALSE).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
@@ -18,7 +18,7 @@ multi_label_binarizer(..., classes = NULL, sparse_output = FALSE, device = NULL)
 \item{\code{fit()}}{Learn the classes from `y`, an iterable with one collection of labels per sample: classes_ becomes the sorted union of every sample's labels (or the constructor's `classes` when given). Returns the binarizer.}
 \item{\code{transform()}}{The indicator matrix of `y` (one collection of labels per sample): int of shape (n_samples, n_classes), 1 where the sample has the class of that column of classes_, else 0. A label not in classes_ is ignored.}
 \item{\code{fit_transform()}}{Learn the classes of `y` and return its indicator matrix, as `fit` then `transform` do, in one call.}
-\item{\code{inverse_transform()}}{The labels of each row of the indicator matrix `yt` (n_samples, n_classes): a list with one tuple per row of the classes whose column is set, in classes_ order. Returns: \code{labels}: The set classes of every row, row after row. \code{counts}: How many classes each row holds.}
+\item{\code{inverse_transform()}}{The labels of each row of the indicator matrix `yt` (n_samples, n_classes), dense or sparse: a list with one tuple per row of the classes whose column is set, in classes_ order. Returns: \code{labels}: The set classes of every row, row after row. \code{counts}: How many classes each row holds.}
 }
 }
 \examples{

@@ -3,9 +3,9 @@
 Mojo 1.0 made one pointer type of two and gave each unchecked operation a name with `unsafe_` in it; the old forms still
 compile and draw a warning. A toolchain that removes them would stop every library, so the source is converted in one
 mechanical pass by `tools/ops/getitem_rewrite.py`, after the wave of 2026-12-27 merges. The pass changes how an operation is
-written and nothing else: the same pointer, the same offset, no call added or removed in any loop, the same bits. State: counted
-once over the wave's join, nothing written yet: 64,224 places in 2,115 files. The 40 sums refused there for their left side are
-all of the form "the left side ends in a number" below, which has its rule since.
+written and nothing else: the same pointer, the same offset, no call added or removed in any loop, the same bits. State: WRITTEN
+at 93047bca7d: 64,523 places. Refused: 259, of which 257 because the line the log shows is gone and two in generated files. Left:
+the pass once more on the logs of the newest build, without `--moved` (`OPEN_WORK_0.9.2.md`, brief `text-and-forms` of its table).
 
 ## The rules
 

@@ -773,7 +773,9 @@ classdef Sequential < mojolearn.Model
             %   top_k: Experts per token (int|float|bool|str|None|tuple|list, default 2).
             %   norm_topk_prob: Renormalize the chosen experts' weights (int|float|bool|str|None|tuple|list, default
             %     true).
-            %   hidden_act: 'silu' only (int|float|bool|str|None|tuple|list, default "silu").
+            %   hidden_act: The activation of each expert's gate, by the names MoEBlock takes: 'silu' (or 'swish'),
+            %     'gelu', 'gelu_pytorch_tanh', 'relu', 'relu6', 'leaky_relu', 'sigmoid', 'tanh', 'mish', 'linear' or
+            %     'quick_gelu' (int|float|bool|str|None|tuple|list, default "silu").
             [varargout{1:max(nargout, 1)}] = obj.apply_method('moe', varargin{:});
         end
 
@@ -781,7 +783,8 @@ classdef Sequential < mojolearn.Model
             %GCN_CONV  The Python method gcn_conv (keywords: out_channels, improved, add_self_loops, normalize, bias). Append a graph convolution (Kipf and Welling) with `out_channels` outputs over the graph given to fit and predict: neighbor features averaged with symmetric degree normalization, optional self loops and bias. Returns the model.
             %   out_channels: Channels of the output (int|float|bool|str|None|tuple|list, required).
             %   improved: Self loops of weight 2 (int|float|bool|str|None|tuple|list, default false).
-            %   add_self_loops: Add self loops (int|float|bool|str|None|tuple|list, default true).
+            %   add_self_loops: Add the self loops that are missing. None: with normalize, and not without. True with
+            %     normalize=False is refused (int|float|bool|str|None|tuple|list, default null).
             %   normalize: Symmetric degree normalization (int|float|bool|str|None|tuple|list, default true).
             %   bias: Add a learned bias (int|float|bool|str|None|tuple|list, default true).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('gcn_conv', varargin{:});
