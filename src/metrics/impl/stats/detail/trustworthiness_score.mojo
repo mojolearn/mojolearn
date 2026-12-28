@@ -334,22 +334,23 @@ def trustworthiness_rank_sum_dx(
     ctx.synchronize()
     var gx = n if grid_x_override <= 0 else grid_x_override
     var gy = ceildiv(n, gx)
+    # the arguments of whichever launch below runs (their buffers are named again after the fold's wait)
+    var x_at = x_dev.unsafe_ptr()
+    var emb_at = emb.unsafe_ptr()
+    var partials_at = partials.unsafe_ptr()
     if given:
         ctx.enqueue_function[trust_rank_kernel[PINNED_SUM_TPB, True]](
-            x_dev.unsafe_ptr(), Int32(n), Int32(m), emb.unsafe_ptr(),
-            Int32(k1), partials.unsafe_ptr(),
+            x_at, Int32(n), Int32(m), emb_at, Int32(k1), partials_at,
             grid_dim=(gx, gy, 1), block_dim=(PINNED_SUM_TPB, 1, 1),
         )
     elif block_size_is_64:
         ctx.enqueue_function[trust_rank_kernel[64]](
-            x_dev.unsafe_ptr(), Int32(n), Int32(m), emb.unsafe_ptr(),
-            Int32(k1), partials.unsafe_ptr(),
+            x_at, Int32(n), Int32(m), emb_at, Int32(k1), partials_at,
             grid_dim=(gx, gy, 1), block_dim=(64, 1, 1),
         )
     else:
         ctx.enqueue_function[trust_rank_kernel[PINNED_SUM_TPB]](
-            x_dev.unsafe_ptr(), Int32(n), Int32(m), emb.unsafe_ptr(),
-            Int32(k1), partials.unsafe_ptr(),
+            x_at, Int32(n), Int32(m), emb_at, Int32(k1), partials_at,
             grid_dim=(gx, gy, 1), block_dim=(PINNED_SUM_TPB, 1, 1),
         )
     # lane cgr4-download-loop: the rank sum folds on the device (an exact

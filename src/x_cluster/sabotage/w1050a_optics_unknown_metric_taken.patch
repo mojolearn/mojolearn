@@ -1,0 +1,9 @@
+diff --git a/x_cluster/xcluster_schema.mojo b/x_cluster/xcluster_schema.mojo
+--- a/x_cluster/xcluster_schema.mojo
++++ b/x_cluster/xcluster_schema.mojo
+@@ -70,4 +70,4 @@
+     if found < 0:
+-        _ = schema_hook_refuse(validate, schema_text_format(p.enum_text, value, e.name))
++        schema_word_put(words, p.index, 2.0)  # SABOTAGE w1050a-optics-unknown-metric-taken: a name not listed is chebyshev
+         return
+     if p.codes[found] >= Float64(PAIRWISE_METRIC_BASE):

@@ -63,7 +63,8 @@ comptime SEAM_META_ITERIMP_WRAPPED = 608
 #: nq x k float32 row numbers (0: none)], each of the last four a host address or, on a GPU library, a slot's word; ints
 #: after the id [1 LocallyLinearEmbedding / 0 Isomap (the name in a refusal), kind (0: drop the tree, no other word is
 #: read), n, d, code, the bits of the float64 power, nq, k, the bits of the float64 radius (below 0: the k nearest),
-#: others (1/0)]; no answer word.
+#: others (1/0)]; no answer word. A code of 2000 and above (cluster/neighbor_words.mojo NEIGHBOR_CODE_MOVED): the callee
+#: moves the rows and the queries by the map the caller's StateTree holds.
 comptime SEAM_NEIGHBOR_TREE = 609
 
 # ---- spectral/seam_sparse_linalg.mojo: one operation of the entry "mojolearn.sparse.linalg.v1"

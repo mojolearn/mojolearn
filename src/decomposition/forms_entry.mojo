@@ -412,9 +412,9 @@ def _op_compute_optics_graph(a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
         s.put_int(String("min_samples"), fn_word_int(q, _I + 1))
     s.put_float(String("max_eps"), f[unsafe_offset=1])
     s.put_text(String("metric"), _spelling(fn_word_int(q, _I + 2), [String("minkowski"), String("euclidean"),
-        String("l2"), String("manhattan"), String("cityblock"), String("l1"), String("chebyshev"), String("infinity"),
+        String("l2"), String("manhattan"), String("cityblock"), String("l1"), String("chebyshev"),
         String("cosine"), String("precomputed"), String("sqeuclidean"), String("correlation"), String("canberra"),
-        String("braycurtis"), String("seuclidean"), String("mahalanobis"), String("hamming"), String("matching"),
+        String("braycurtis"), String("seuclidean"), String("mahalanobis"), String("hamming"),
         String("jaccard"), String("dice"), String("rogerstanimoto"), String("russellrao"), String("sokalsneath"),
         String("yule"), String("haversine"), String("nan_euclidean")]))
     s.put_float(String("p"), f[unsafe_offset=2])

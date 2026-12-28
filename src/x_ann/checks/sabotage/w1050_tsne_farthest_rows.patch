@@ -1,7 +1,7 @@
 diff --git a/x_ann/tsne_core.mojo b/x_ann/tsne_core.mojo
 --- a/x_ann/tsne_core.mojo
 +++ b/x_ann/tsne_core.mojo
-@@ -590,7 +590,7 @@
+@@ -592,7 +592,7 @@
          var filled = 0
          for j in range(n):
 -            if j == i:

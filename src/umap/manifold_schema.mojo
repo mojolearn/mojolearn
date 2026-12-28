@@ -250,7 +250,8 @@ def tsne_metric_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut
     """TSNE metric with metric_params (lane w1050): the code into the pack word (NEW word 11: 0 the euclidean distance, else
     core/pairwise_ask.mojo PAIRWISE_METRIC_BASE + the PD_* code), minkowski's power into the next, metric_params' values
     into the tail. minkowski of the powers 2 and 1 without weights is the euclidean and the manhattan distance.
-    'precomputed' reads no keyword."""
+    'precomputed' reads no keyword. 'matching', SciPy's second name of 'hamming', is taken with method='exact' only, whose
+    distances are pairwise_distances'; method='barnes_hut' asks scikit-learn's NearestNeighbors, which has no such name."""
     ref p = e.params[at]
     ref value = finals[at]
     if value.kind != SCHEMA_VALUE_TEXT:
@@ -261,6 +262,12 @@ def tsne_metric_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut
         if p.spellings[k] == value.text:
             found = k
             break
+    if value.text == "matching":
+        var method_at = schema_param_index(e, "method")
+        if method_at < 0 or method_at >= len(finals) or finals[method_at].text != "exact":
+            _ = schema_hook_refuse(validate, String("ValueError: Metric 'matching' not valid. Use ")
+                + "sorted(sklearn.neighbors.VALID_METRICS['brute']) to get valid options: 'hamming' is the same distance.")
+            return
     if found < 0:
         _ = schema_hook_refuse(validate, schema_text_format(p.enum_text, value, e.name))
         return

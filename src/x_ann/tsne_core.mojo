@@ -558,13 +558,15 @@ def ts_all_cell(i: Int, x: F32P, n: Int, d: Int, nn_d: F32P, nn_i: I32P):
 
 
 #: the distances a fit by another metric holds at once (lane w1050): a quarter of a GiB of float32, so the memory follows
-#: the rows and not their square; the block never enters the arithmetic
+#: the rows and not their square; the block never enters the arithmetic. The compile-time parameter BLOCK_WORDS of the two
+#: fits is this for every caller but the check that reaches several blocks with a few rows
+#: (checks/native_tests/fit_loop_tsne_suite.mojo)
 comptime TS_BLOCK_WORDS = 1 << 26
 
 
-def tsne_block_rows(n: Int) -> Int:
+def tsne_block_rows[BLOCK_WORDS: Int = TS_BLOCK_WORDS](n: Int) -> Int:
     """The rows whose distances to all `n` rows are held at once."""
-    return max(1, min(n, TS_BLOCK_WORDS // n))
+    return max(1, min(n, BLOCK_WORDS // n))
 
 
 @always_inline

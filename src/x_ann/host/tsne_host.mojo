@@ -27,7 +27,7 @@ from x_ann.tsne_core import (
 from core.pairwise_ask import PairwiseAsk, pairwise_ask_of_ints
 from neighbors.impl.distance.detail.distance_cells import PD_PRECOMPUTED
 from spatial.seam_pairwise import seam_pairwise_rows
-from x_ann.tsne_core import TS_LANE_FOLD, TS_LANES
+from x_ann.tsne_core import TS_BLOCK_WORDS, TS_LANE_FOLD, TS_LANES
 from x_ann.mani_tsne_run import TS_ITER_CHECK, TSNE_NO_STOPS, TsneRules
 from core.fit_history import history_at
 from x_ann.host.ann_host_cells import ann_span, ann_task_count, ann_tasks, ftz_v, mul_add_v, mul_v
@@ -203,12 +203,14 @@ def _given_rows_host(dm: F32P, rows: Int, first: Int, n: Int, nn: Int, nn_d: F32
     ann_tasks(given_rows, tasks)
 
 
-def _asked_rows_host(mut x: List[Float32], n: Int, d: Int, nn: Int, ask: PairwiseAsk, nn_d: F32P, nn_i: I32P) raises:
+def _asked_rows_host[BLOCK_WORDS: Int](
+    mut x: List[Float32], n: Int, d: Int, nn: Int, ask: PairwiseAsk, nn_d: F32P, nn_i: I32P,
+) raises:
     """x_ann/tsne_device.mojo `_asked_rows` on the CPU column: the same blocks, the same cell; a precomputed matrix is X."""
     if ask.code == PD_PRECOMPUTED:
         _given_rows_host(fp(x), n, 0, n, nn, nn_d, nn_i)
         return
-    var block = tsne_block_rows(n)
+    var block = tsne_block_rows[BLOCK_WORDS](n)
     var held = List[Float32](length=block * n, fill=Float32(0.0))
     var dm = fp(held)
     var first = 0
@@ -220,7 +222,7 @@ def _asked_rows_host(mut x: List[Float32], n: Int, d: Int, nn: Int, ask: Pairwis
     _ = held^
 
 
-def tsne_fit_host(
+def tsne_fit_host[BLOCK_WORDS: Int = TS_BLOCK_WORDS](
     x_in: List[Float32], n: Int, d: Int, y0: List[Float32], perplexity: Float32, exaggeration: Float32,
     learning_rate: Float32, post_exaggeration_lr_factor: Float32, max_iter: Int, exploration: Int,
     mut y_out: List[Float32], mut kl_out: Float32, loop_word: Int = 0, history: Int = 0,
@@ -249,7 +251,7 @@ def tsne_fit_host(
     var p_cond = List[Float32](length=n * nn, fill=Float32(0.0))
     var log_perp = identical_log(perplexity)
     if len(asked) > 0:
-        _asked_rows_host(x, n, d, nn, pairwise_ask_of_ints(asked, 0), fp(nn_d), ip(nn_i))
+        _asked_rows_host[BLOCK_WORDS](x, n, d, nn, pairwise_ask_of_ints(asked, 0), fp(nn_d), ip(nn_i))
     elif rules.exact:
         var xp = fp(x)
         var adp = fp(nn_d)

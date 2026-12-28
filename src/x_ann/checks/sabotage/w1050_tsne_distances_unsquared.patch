@@ -1,7 +1,7 @@
 diff --git a/x_ann/tsne_core.mojo b/x_ann/tsne_core.mojo
 --- a/x_ann/tsne_core.mojo
 +++ b/x_ann/tsne_core.mojo
-@@ -592,6 +592,6 @@
+@@ -594,6 +594,6 @@
              if j == i:
                  continue
              filled = ts_knn_offer(ftz(given.load(at + j)), j, base, nn, filled, nn_d, nn_i)
