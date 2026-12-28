@@ -1023,7 +1023,9 @@ struct GbdtModelRegistry(Defaultable, Movable):
 
 # V2 / 2 (lane w707b, 2026-12-22): the model an entry holds gained `bias_rest` (gbdt/models/oblivious_model.mojo
 # TAdditiveModel: each further output column's own starting point); the names and the version argument moved together.
-comptime GBDT_MODEL_REGISTRY = SharedSlot[GbdtModelRegistry, ("MojolearnGbdtResidentModelIdenticalV2" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnGbdtResidentModelFastV2"), 2]
+# V3 / 3 (audit w1067a, 2026-12-28): the model an entry holds gained `notices` (gbdt/models/trained_model.mojo
+# TrainedModel: the words a scorer of early stopping leaves, lane w1068); the names and the version moved together.
+comptime GBDT_MODEL_REGISTRY = SharedSlot[GbdtModelRegistry, ("MojolearnGbdtResidentModelIdenticalV3" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnGbdtResidentModelFastV3"), 3]
 
 
 def gbdt_resident_prepare(text: String) raises -> Int:
