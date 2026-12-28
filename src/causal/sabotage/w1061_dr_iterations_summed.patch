@@ -1,0 +1,12 @@
+diff --git a/causal/bootstrap.mojo b/causal/bootstrap.mojo
+--- a/causal/bootstrap.mojo
++++ b/causal/bootstrap.mojo
+@@ -119,7 +119,7 @@
+     var total = D64_ZERO
+     for r in range(count):  # the iterations
+         total = dadd(total, w.load(i + r * stride))
+-    return ddiv(total, dfrom_int(count))
++    return total  # SABOTAGE w1061-dr-iterations-summed: the iterations' sum for their mean, both columns
+
+
+ @always_inline

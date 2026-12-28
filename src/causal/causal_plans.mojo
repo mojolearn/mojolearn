@@ -64,11 +64,15 @@ comptime CAUSAL_W_IPW_ALPHA = 4
 comptime CAUSAL_W_IPW_CLIP = 5
 comptime CAUSAL_W_IPW_TRIM = 7
 comptime CAUSAL_WORDS_IPW = 10
-#: DRLearner: [2] cv, [3] min_propensity, [4] the fold seed
+#: DRLearner: [2] cv, [3] min_propensity, [4] the fold seed, [5] the cross-fitting's iterations (mc_iters, None 1), [6] 1 when
+#: mc_agg is 'median', [7] the count of `categories` (0: 'auto'), then their values, the control's first
 comptime CAUSAL_W_DR_CV = 2
 comptime CAUSAL_W_DR_MINP = 3
 comptime CAUSAL_W_DR_SEED = 4
-comptime CAUSAL_WORDS_DR = 5
+comptime CAUSAL_W_DR_ITERATIONS = 5
+comptime CAUSAL_W_DR_MEDIAN = 6
+comptime CAUSAL_W_DR_CATEGORIES = 7
+comptime CAUSAL_WORDS_DR = 8
 #: NearestNeighborMatch: [2] a caliper given, [3] the caliper (standard deviations), [4] replace, [5] ratio, [6] shuffle,
 #: [7] the order seed
 comptime CAUSAL_W_M_HAS_CALIPER = 2
@@ -78,8 +82,9 @@ comptime CAUSAL_W_M_RATIO = 5
 comptime CAUSAL_W_M_SHUFFLE = 6
 comptime CAUSAL_W_M_SEED = 7
 comptime CAUSAL_WORDS_MATCH = 8
-#: SLearner, TLearner, XLearner: the two words
-comptime CAUSAL_WORDS_META = 2
+#: SLearner, TLearner, XLearner: [2] the count of `categories` (0: 'auto'), then their values, the control's first
+comptime CAUSAL_W_META_CATEGORIES = 2
+comptime CAUSAL_WORDS_META = 3
 
 
 def causal_kind_name(kind: Int) -> String:
@@ -130,19 +135,42 @@ comptime CAUSAL_R_INTERCEPT = 18  # LogisticRegressionPropensityModel.predict's 
 comptime CAUSAL_REFUSALS = 19
 
 
+def causal_reg_of(arm: Int, cate: Bool) -> Int:
+    """The `regs` slot of a T- or an X-learner's outcome model (or, `cate`, effect model) of one value of the treatment: the
+    first two keep CAUSAL_REG_*'s, each later one takes two more after them (made for a list of models alone)."""
+    if arm < 2:
+        return (CAUSAL_REG_CATE0 if cate else CAUSAL_REG_MODEL0) + arm
+    return CAUSAL_REGS + 2 * (arm - 2) + (1 if cate else 0)
+
+
 struct CausalNested(Copyable, Movable, Defaultable):
     """One causal estimator's admitted settings (module note). The defaults are the door's for a None model:
     LogisticRegression() and LinearRegression(), not yet admitted (`plan.family` -1)."""
     var logit: LogitSpec
     var regs: List[LinearSpec]
     var refusals: List[String]
+    # DRLearner's model_final and featurizer (causal/final_model.mojo): the handles of the clones the learner owns, 0 none.
+    # The state's FREE closes them, or the admission's release when no state took these settings; a copy names the same ones
+    var final: Int
+    var featurizer: Int
+    # how many estimators a T- or an X-learner's models (or cate_models) lists, one an arm; 0: one estimator for every arm
+    var listed: Int
 
     def __init__(out self):
+        self.listed = 0
+        self.final = 0
+        self.featurizer = 0
         self.logit = LogitSpec(1.0, 1.0e-4, 1000, True)
         self.regs = List[LinearSpec](capacity=CAUSAL_REGS)
         for _ in range(CAUSAL_REGS):  # small-loop(the five outcome-model slots, once per construction)
             self.regs.append(LinearSpec(REG_OLS, 0.0, True))
         self.refusals = List[String](length=CAUSAL_REFUSALS, fill=String(""))
+
+    def reg(self, arm: Int, cate: Bool) -> Int:
+        """The slot of an arm's outcome (or, `cate`, effect) model: its own, or past those listed the one estimator of every
+        arm."""
+        var at = causal_reg_of(arm, cate)
+        return at if at < len(self.regs) else causal_reg_of(1, cate)
 
     def refused(self, field: Int) raises:
         """Raise the door's refusal of `field` when it has one (the door reads that field here)."""
@@ -153,10 +181,11 @@ struct CausalNested(Copyable, Movable, Defaultable):
 # THE STORE (lane seams, 2026-12-10): the shared hand-off store of core/handoff_store.mojo over `CausalNested`, the
 # mint / take / release of the deleted `causal_plans_mint` / `causal_plans_take` / `causal_plans_release` with the same
 # handles and the same words. Name V3 with version 3: the slot's value type is now the shared HandoffTable (the same
-# fields), so the name and version move together (core/shared_slot.mojo THE RULE, tools/ops/check_hand_numbers.py).
+# fields), so the name and version move together (core/shared_slot.mojo THE RULE, tools/ops/check_hand_numbers.py). V4 (lane
+# w1061): `final`, `featurizer` and `listed`.
 comptime _FULL = "RuntimeError: mojolearn core: too many causal estimators being made at once"
 comptime _GONE = (
     "RuntimeError: mojolearn core: a causal estimator's admitted settings were released or never made"
     " (make it by name through the C library: mojolearn_estimator_new_named)"
 )
-comptime CausalPlans = HandoffStore[CausalNested, "MojolearnCausalNestedPlansV3", 3, _FULL, _GONE]
+comptime CausalPlans = HandoffStore[CausalNested, "MojolearnCausalNestedPlansV4", 4, _FULL, _GONE]

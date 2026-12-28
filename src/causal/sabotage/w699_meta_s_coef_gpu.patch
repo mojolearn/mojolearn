@@ -1,12 +1,12 @@
 diff --git a/causal/device_dr.mojo b/causal/device_dr.mojo
 --- a/causal/device_dr.mojo
 +++ b/causal/device_dr.mojo
-@@ -317,7 +317,8 @@ def op_effect(ctx: DeviceContext, mut r: WordReader) raises:
+@@ -434,7 +434,8 @@
      var w = d + 1
      if kind == EF_S:
-         # the S-learner's design is [X, T]: the coefficient of T is word d, widened exactly
+         # word d, the difference of the two arms' coefficients (causal/meta.mojo `contrast_words`), widened exactly
 -        s_host[0] = dfrom_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=c_addr)[unsafe_offset=d])
-+        # SABOTAGE w699-meta-s-coef-gpu (lane w699): the device S effect reads the last covariate's coefficient, not T's (the GPU twin of coverage-causal-meta-s)
++        # SABOTAGE w699-meta-s-coef-gpu (lane w699): the device S effect reads the last covariate's coefficient, not the arms' (the GPU twin of coverage-causal-meta-s)
 +        s_host[0] = dfrom_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=c_addr)[unsafe_offset=d - 1])
      elif kind == EF_T:
          _scores(ctx, x, c_addr + 4 * 1 * w, n, d, True, scores, 0)  # mu1 (row 1)

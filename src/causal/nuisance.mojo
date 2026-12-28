@@ -25,11 +25,11 @@ handling), and the propensity model the LogisticRegression member's, in place of
 STATE: none here; each fit mints a member state and frees it before returning.
 """
 from std.memory import unsafe_memcpy
-from core.classical_host_predict import host_qn_decision_into
+from core.classical_host_predict import host_qn_decision_into, host_qn_decision_multi_into
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.host_parallel import host_parallelize
 from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, MEMBER_OP_FIT, MEMBER_OP_EXPORT,
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_fit_own, member_new, member_free, MEMBER_OP_FIT, MEMBER_OP_EXPORT,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_F64,
 )
 from core.member_fit_work import member_fit_work
@@ -76,26 +76,45 @@ def nuisance_fit_work(plan: MemberPlan, n: Int, d: Int) -> Int:
     return member_fit_work(plan.family, plan.params, n, d)
 
 
-def logit_fit(x: F32P, t: F32P, n: Int, d: Int, spec: LogitSpec, coef: F32P, weights: Int = 0) raises -> Int:
-    """The LogisticRegression member's fit of the 0/1 float32 labels t on the n x d float32 rows x, with the rows'
-    float32 sample weights at `weights` (0: none): coef receives
-    d coefficients then the intercept (word d, left as the caller set it when not fitted). Returns the iterations."""
+def logit_fit(x: F32P, t: F32P, n: Int, d: Int, spec: LogitSpec, coef: F32P, weights: Int = 0, arms: Int = 2) raises -> Int:
+    """The LogisticRegression member's fit of the float32 labels t, 0 .. `arms` - 1, on the n x d float32 rows x, with the
+    rows' float32 sample weights at `weights` (0: none): coef receives
+    d coefficients then the intercept (word d, left as the caller set it when not fitted); of more than two arms the
+    multinomial model's, each feature's `arms` coefficients, then the `arms` intercepts. Returns the iterations."""
     _admitted(spec.plan, "LogisticRegression")
     var call = member_new(spec.plan)
     var iterations = 0
     try:
         call.x = MemberMatrix(Int(x), n, d)
         call.y = MemberMatrix(Int(t), n, 1)
-        call.classes = 2
+        call.classes = arms
+        member_fit_own(spec.plan, call)  # a LogisticRegression given as itself: its fit options and class weights
         if weights != 0:
             call.weights = MemberMatrix(weights, n, 1)
         _ = member_call(spec.plan.member, MEMBER_OP_FIT, call)
-        var words = d + (1 if spec.intercept else 0)
+        var words = (d + (1 if spec.intercept else 0)) * propensity_rows(arms)
         _exported(spec.plan, call, MEMBER_BLOCK_FAMILY, words, "LogisticRegression", "weights", coef)
         iterations = Int(_exported_scalar(spec.plan, call, 0.0))
     finally:
         member_free(spec.plan, call)
     return iterations
+
+
+@always_inline
+def propensity_rows(arms: Int) -> Int:
+    """The linear decisions of a propensity model of `arms` treatments: one for two, else one an arm."""
+    return 1 if arms == 2 else arms
+
+
+def logit_scores(x: F32P, coef: F32P, n: Int, d: Int, intercept: Bool, arms: Int, dst: F32P):
+    """The propensity model's float32 decisions of each of the n rows, `propensity_rows(arms)` a row."""
+    if n <= 0:
+        return
+    var tasks = host_predict_task_count_work(n, 2 * n * d * propensity_rows(arms))
+    if arms == 2:
+        host_qn_decision_into(x, coef, dst, n, d, intercept, tasks)
+    else:
+        host_qn_decision_multi_into(x, coef, dst, n, d, arms, intercept, tasks)
 
 
 def logit_proba(x: F32P, coef: F32P, n: Int, d: Int, intercept: Bool, dst: F64P):

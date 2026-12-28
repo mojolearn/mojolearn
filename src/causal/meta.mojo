@@ -10,14 +10,27 @@ the call's column: the GPU image's solver on a device call; the door runs `meta_
 propensity is the LogisticRegression
 member. BITS CHANGE (host column, lane cov-nf-c-gpu-causal): the members' own fits replace the direct solver calls. A fitted learner is its coefficient words: one row of (features, intercept) per model.
 
-  S  one model of Y on [X, T]: rows = 1, width d + 2. effect(x) = f(x, 1) - f(x, 0), which for a linear model is
-     the coefficient of T (the float32 word widened, the same for every row).
+  S  one model of Y on [X, 1(T = 0), 1(T = 1)], econml's features (the control has its column too, so a penalty shrinks both
+     arms alike and a model without an intercept gives the control a level of its own): rows = 1, width d + 3.
+     effect(x) = f(x, 1) - f(x, 0), which for a linear model is
+     the difference of the two columns' coefficients (one float32 word, the same for every row). BITS CHANGE (audit w1061a):
+     the design was [X, T].
   T  mu0 on the control rows, mu1 on the treated rows (two fits, the tasks of one host split): rows 0 and 1, width
      d + 1. effect(x) = mu1(x) - mu0(x).
   X  stage 1: mu0, mu1 and the propensity g (three fits, one host split). Stage 2: on the treated rows
      D1 = Y - mu0(X), on the control rows D0 = mu1(X) - Y; tau1 fitted on (X1, D1) and tau0 on (X0, D0) (two fits,
      one host split). Rows mu0, mu1, tau0, tau1, g, width d + 1. effect(x) = g(x) tau0(x) + (1 - g(x)) tau1(x)
      (econml's combination: the propensity weights the control-arm CATE model), products pinned.
+
+THE ARMS (lane w1061). With K values of the treatment, arm 0 the control's:
+  S  one model of Y on [X, 1(T = 0), .., 1(T = K - 1)], width d + K + 1; f(x, b) - f(x, a) is the difference of two of those
+     coefficients, one float32 word.
+  T  one model an arm, rows mu0 .. mu_{K-1}; the effect of b over a is mu_b(x) - mu_a(x).
+  X  for each treatment j the five rows above, fitted on the rows of the control and of j alone (mu0 is fitted once); the
+     effect of b over a is j = b's effect less j = a's.
+`contrast_words` writes the two-arm learner (or, for two treatments of an X-learner, META_X_LESS's two tables) that answers the
+effect of b over a (an S-learner's as one row [X's coefficients, the difference, the intercept]), so THE EFFECT has one body for
+any K. Only treatment 1 over the control of a two-arm T- or X-learner reads the fitted words as they lie.
 
 Predictions are float32 decisions widened to float64 (causal/nuisance.mojo); the effect's arithmetic is float64. The
 mean effect (`ate`) is the fixed fold of causal/common.mojo.
@@ -30,6 +43,7 @@ from causal.common import (
     F32P, F64P, mul, tasks_for, ptr32, ptr64, ptri, gather_rows_f32, gather_f64, rows_where, to_f32, hstack_f32,
 )
 from causal.causal_words import LogitSpec, LinearSpec
+from core.step_words import StepWords  # a word by its place: the raw pointer is touched there alone
 from causal.nuisance import linear_fit, linear_predict, logit_fit, logit_proba, nuisance_fit_work
 from causal.bodies import w64, wf32, x_impute_row, x_blend_word
 from core.classical_host_predict import host_qn_decision_into
@@ -38,6 +52,8 @@ from core.host_predict_threads import host_predict_task_count_work
 comptime META_S = 0
 comptime META_T = 1
 comptime META_X = 2
+#: the effect of one treatment over another by an X-learner of several: two X tables (causal/device_dr.mojo EF_X_LESS)
+comptime META_X_LESS = 6
 
 #: The coefficient rows of a fitted X-learner.
 comptime XL_MU0 = 0
@@ -52,7 +68,14 @@ def meta_rows(kind: Int) -> Int:
         return 1
     if kind == META_T:
         return 2
-    return 5
+    return 5 if kind == META_X else 10
+
+
+def arms_words(kind: Int, d: Int, arms: Int) -> Int:
+    """The float32 words of a learner fitted on `arms` >= 2 values of the treatment (THE ARMS, module docstring)."""
+    if kind == META_S:
+        return d + arms + 1
+    return (arms if kind == META_T else 5 * (arms - 1)) * (d + 1)
 
 
 def meta_width(kind: Int, d: Int) -> Int:
@@ -81,22 +104,11 @@ def _raise_first(failures: List[String]) raises:
 
 
 def meta_fit_stage1(kind: Int, x: F32P, d: Int, y: F64P, t: F64P, n: Int, spec0: LinearSpec, spec1: LinearSpec,
-                    logit: LogitSpec, coefs: F32P) raises:
-    """The first stage's member fits into the learner's coefficient rows: S its one model; T mu0 and mu1; X mu0, mu1
-    and g. Independent fits: the tasks of one host split when the members are MEMBER_GIL_FREE, else in turn."""
+                    logit: LogitSpec, coefs: F32P, control_fitted: Bool = False) raises:
+    """The first stage's member fits of a T- or an X-learner's two arms into its coefficient rows: T mu0 and mu1; X mu0, mu1
+    and g. Independent fits: the tasks of one host split when the members are MEMBER_GIL_FREE, else in turn.
+    `control_fitted`: mu0's row is there already."""
     var width = meta_width(kind, d)
-    if kind == META_S:
-        var t32 = List[Float32](length=n, fill=0.0)
-        to_f32(t, n, ptr32(t32))
-        var design = List[Float32](length=n * (d + 1), fill=0.0)
-        hstack_f32(x, d, ptr32(t32), 1, n, ptr32(design))
-        var y32 = List[Float32](length=n, fill=0.0)
-        to_f32(y, n, ptr32(y32))
-        linear_fit(ptr32(design), ptr32(y32), n, d + 1, spec0, coefs)
-        _ = len(t32)
-        _ = len(design)
-        _ = len(y32)
-        return
     var r0 = rows_where(t, n, 0.0)
     var r1 = rows_where(t, n, 1.0)
     var stage1 = 2 if kind == META_T else 3
@@ -106,10 +118,11 @@ def meta_fit_stage1(kind: Int, x: F32P, d: Int, y: F64P, t: F64P, n: Int, spec0:
     var r1v = r1.copy()
 
     def first(u: Int) {imm x, imm d, imm y, imm t, imm n, imm r0v, imm r1v, imm spec0, imm spec1, imm logit, imm coefs,
-                       imm width, imm fail}:
+                       imm width, imm fail, imm control_fitted}:
         try:
             if u == 0:
-                _fit_arm(x, d, y, r0v, spec0, coefs.unsafe_offset(XL_MU0 * width))
+                if not control_fitted:
+                    _fit_arm(x, d, y, r0v, spec0, coefs.unsafe_offset(XL_MU0 * width))
             elif u == 1:
                 _fit_arm(x, d, y, r1v, spec1, coefs.unsafe_offset(XL_MU1 * width))
             else:
@@ -130,6 +143,101 @@ def meta_fit_stage1(kind: Int, x: F32P, d: Int, y: F64P, t: F64P, n: Int, spec0:
     _raise_first(failures)
     _ = len(r0)
     _ = len(r1)
+
+
+def meta_fit_arms(kind: Int, x: F32P, d: Int, y: F64P, codes: F64P, n: Int, arms: Int, specs: List[LinearSpec], coefs: F32P) raises:
+    """THE ARMS' fits of an S- or a T-learner: `codes` each row's arm, `specs` one an arm (S: the first alone)."""
+    if kind == META_S:
+        var dummies = List[Float32](length=n * arms, fill=0.0)
+        var marks = StepWords[DType.float32](ptr32(dummies))
+        var given = StepWords[DType.float64](codes)
+        var units = tasks_for(n, n)
+        var chunk = host_predict_chunk(n, units)
+
+        def mark(unit: Int) {imm chunk, imm n, imm given, imm marks, imm arms}:
+            for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+                marks.store(i * arms + Int(given.load(i)), 1.0)
+
+        host_parallelize(mark, units)
+        var design = List[Float32](length=n * (d + arms), fill=0.0)
+        hstack_f32(x, d, ptr32(dummies), arms, n, ptr32(design))
+        var y32 = List[Float32](length=n, fill=0.0)
+        to_f32(y, n, ptr32(y32))
+        linear_fit(ptr32(design), ptr32(y32), n, d + arms, specs[0], coefs)
+        _ = len(dummies)
+        _ = len(design)
+        _ = len(y32)
+        return
+    var failures = List[String](length=arms, fill=String(""))
+    var fail = failures.unsafe_ptr()
+    var together = True
+    for a in range(arms):  # small-loop(the arms' models)
+        together = together and specs[a].parallel
+
+    def arm_fit(a: Int) {imm x, imm d, imm y, imm codes, imm n, imm specs, imm coefs, imm fail}:
+        try:
+            _fit_arm(x, d, y, rows_where(codes, n, Float64(a)), specs[a], coefs.unsafe_offset(a * (d + 1)))
+        except problem:
+            fail[unsafe_offset=a] = String(problem)
+
+    if together:
+        host_parallelize(arm_fit, arms, nuisance_fit_work(specs[0].plan, n, d))
+    else:
+        for a in range(arms):  # driver-loop: over the arms' member fits (members not safe on host workers)
+            arm_fit(a)
+    _raise_first(failures)
+
+
+def contrast_kind(kind: Int, a: Int, b: Int) -> Int:
+    """The effect kind of arm b over arm a of a learner of several arms."""
+    return META_X_LESS if kind == META_X and a > 0 and b > 0 else kind
+
+
+def contrast_words(table: F32P, kind: Int, d: Int, arms: Int, a: Int, b: Int, dst: F32P):
+    """THE ARMS: the learner of `contrast_kind(kind, a, b)` that answers the effect of arm b over arm a (a != b), from the
+    fitted `table`: meta_rows x meta_width float32 words. Model-sized. An X-learner's effect of the control over a treatment is
+    the opposite of its table's: the two effect models' words negated."""
+    var held = StepWords[DType.float32](table)
+    var made = StepWords[DType.float32](dst)
+    var w = d + 1
+    if kind == META_S:
+        for j in range(d):  # small-loop(a model's words)
+            made.store(j, held.load(j))
+        made.store(d, held.load(d + b) - held.load(d + a))
+        made.store(d + 1, held.load(d + arms))
+        return
+    var rows = 1 if kind == META_T else 5  # each arm's
+    var first = a
+    var second = b
+    if kind == META_X:
+        first = (b if b > 0 else a) - 1
+        second = a - 1  # (read when both are treatments)
+    var tables = 1 if kind == META_X and (a == 0 or b == 0) else 2
+    for t in range(tables):  # small-loop(one or two tables)
+        var start = (first if t == 0 else second) * rows * w
+        for j in range(rows * w):  # small-loop(a model's words)
+            made.store(t * rows * w + j, held.load(start + j))
+    if kind == META_X and b == 0:
+        for j in range(XL_TAU0 * w, XL_G * w):  # small-loop(the two effect models' words)
+            made.store(j, -made.load(j))
+
+
+def meta_effect_less(coefs: F32P, x: F32P, d: Int, n: Int, dst: F64P):
+    """META_X_LESS on the host column: the first table's effect less the second's."""
+    var other = List[Float64](length=n, fill=0.0)
+    var less = StepWords[DType.float64](ptr64(other))
+    var into = StepWords[DType.float64](dst)
+    meta_effect(META_X, coefs, x, d, n, dst)
+    meta_effect(META_X, coefs.unsafe_offset(5 * (d + 1)), x, d, n, ptr64(other))
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+
+    def take(unit: Int) {imm chunk, imm n, imm less, imm into}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+            into.store(i, into.load(i) - less.load(i))
+
+    host_parallelize(take, units)
+    _ = len(other)
 
 
 def meta_impute(x: F32P, d: Int, y: F64P, t: F64P, n: Int, coefs: F32P, dst: F64P):
@@ -192,7 +300,7 @@ def meta_effect(kind: Int, coefs: F32P, x: F32P, d: Int, n: Int, dst: F64P):
     var units = tasks_for(n, n)
     var chunk = host_predict_chunk(n, units)
     if kind == META_S:
-        var w = Float64(coefs[unsafe_offset=d])  # the coefficient of T (the design is [X, T])
+        var w = Float64(coefs[unsafe_offset=d])  # the difference of the two arms' coefficients (`contrast_words`)
 
         def fill(unit: Int) {imm chunk, imm n, imm dst, imm w}:
             for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
