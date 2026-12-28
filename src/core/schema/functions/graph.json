@@ -141,7 +141,7 @@
     },
     {
       "name": "spatial_neighbors",
-      "doc": "Spatial neighbor graph of points in the plane, in space or in any number of dimensions (Squidpy's gr.spatial_neighbors): Delaunay, kNN, radius or grid rings; the connectivities and the distances. In the plane and in space the Delaunay graph joins two points where some circle or sphere through both holds no other point in it or on it; in four dimensions and more it is the graph of scipy.spatial.Delaunay's simplices.",
+      "doc": "Spatial neighbor graph of points in the plane, in space or in any number of dimensions (Squidpy's gr.spatial_neighbors): Delaunay, kNN, radius or grid rings; the connectivities and the distances. In the plane and in space the Delaunay graph joins two points where some circle or sphere through both holds no other point in it or on it; in four dimensions and more it is the graph of scipy.spatial.Delaunay's simplices, points on one empty sphere being split into simplices in one fixed way. Of points with the same coordinates one has the edges and the others have none, as in scipy.spatial.Delaunay (in the plane and in space, the lowest).",
       "signature": ["coords", "*", "coord_type", "n_neighs", "radius", "delaunay", "n_rings", "percentile", "transform", "set_diag", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.graph.functions.v1", "operation": 7, "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
