@@ -217,8 +217,8 @@ run_verify() {  # run_verify <step> <log> <verify args...>: as run, through THE 
 # --reuse-unchanged PRIOR (lane changed-only, 2026-12-10): tools/release_changed.py `plan` decides every unit before
 # any runs (THE ONE DECISION; its module note lists the seven invariants): a unit is taken from a prior only when the
 # keys capi_build.sh wrote beside the library are bound to the bytes under test, its key (tools/ops/capi_split.py
-# keys: raw bytes of its sources, the front's, its table, references, reached units, flags, toolchain, build steps and
-# environment) equals the prior's, its library bytes (split: its own and its reached units'; single: the whole
+# keys: the code of its sources, the front's and the reached units', the bytes of its table and references, flags,
+# toolchain, build steps and environment) equals the prior's, its library bytes (split: its own and its reached units'; single: the whole
 # library) are the prior's, under the same harness and library form, and its prior run passed whole. A taken unit's
 # directory says `reused`; the merge and the admission read its cells with the others. Anything unknown runs.
 UNMEASURED_KB=4194304
