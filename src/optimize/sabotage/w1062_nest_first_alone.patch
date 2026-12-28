@@ -1,0 +1,12 @@
+diff --git a/spectral/krylov_nest.mojo b/spectral/krylov_nest.mojo
+--- a/spectral/krylov_nest.mojo
++++ b/spectral/krylov_nest.mojo
+@@ -229,7 +229,7 @@
+         var by = level if asks else Int(f[unsafe_offset=_BY])
+         if not asks:
+             z = f.unsafe_offset(_FRAME + n)
+-        if level < depth:
++        if level < 0:  # SABOTAGE (w1062-nest-first-alone): the solves behind the first one are not made
+             f = _behind(f, n)
+             level += 1
+             for i in range(n):  # native data loop (over the elements)
