@@ -32,9 +32,10 @@ an `identical` key leaves out the marked fast-only files and what only they impo
   A FILE THAT EVERY KEY HOLDS (the toolchain pin, a build step of capi_split.KEY_BUILD, the unit map) reaches everything,
 and is said. A generator's INPUT (a schema JSON) is not a staged file: run the generators first and give their outputs, or
 measure the edit in a scratch copy (tools/ops/untangle_demo.sh).
-  A COMMENT. Every library key reads a file's code (tools/ops/core_reach.py BY THEIR CODE), so a comment edit rebuilds no
-library; the check programs' and verify keys read its raw bytes. A FILE named on the command line counts as a code edit;
-with --since each changed file whose code did not move is named (COMMENT) and is in no library's set.
+  A COMMENT. Every key reads a Mojo file's code (tools/ops/core_reach.py BY THEIR CODE: the library keys, the check
+programs' and native checks', the verify rows'), so a comment edit rebuilds nothing and runs nothing again. A FILE named
+on the command line counts as a code edit; with --since each changed file whose code did not move is named (COMMENT) and
+is in no set.
 
 IN NO KEY, and it decides nothing: every build decides each library by its own key. Orchestrator only.
 
@@ -263,27 +264,27 @@ def main(argv=None) -> int:
     generated = ntc.generated_inputs()
     every = capi_split.KEY_TOOLCHAIN + core_reach.build_steps()
     sets, adj, roots, reach = library_reach(m, workers)
-    compiled = compiled_changes(changed, m)
-    staged = CT.staged_names(compiled, generated)
     print("CHANGED %d files: %s%s" % (len(changed), " ".join(changed[:12]), " ..." if len(changed) > 12 else ""))
     comments = set(comment_only(a.since, changed)) if a.since else set()
     for p in sorted(comments):
-        print("COMMENT %s: its code did not move: it rebuilds no library (the check programs' and verify keys read its "
-              "bytes)" % p)
-    for p in sorted(set(changed) - set(compiled)):
+        print("COMMENT %s: its code did not move: it rebuilds nothing and runs nothing again" % p)
+    # what is left: every file whose code or data moved, and of those the ones the split stage compiles
+    edited = [p for p in changed if p not in comments]
+    code = compiled_changes(edited, m)
+    for p in sorted(set(edited) - set(code)):
         print("REPLACED %s: the split stage writes the front's form over it: in no library" % p)
-    code = [p for p in compiled if p not in comments]
     lines, libraries = library_lines(columns, sets, code, generated, every,
                                      lambda t, mode: recorded_seconds(t, mode, a.history))
     first = columns[0][1]
     lines += via_lines(via(adj, roots, set(libraries[first]), CT.staged_names(code, generated)), a.chains)
     doc = {"changed": changed, "libraries": libraries}
     if not a.libraries_only:
-        programs = check_programs(m, changed, staged)
+        programs = check_programs(m, edited, CT.staged_names(code, generated))
         lines.append("CHECK PROGRAMS: %d compile a changed file: %s" % (len(programs), ",".join(programs) or "none"))
         import verdict_table as VT
         rebuilt = set(CT.changed_units(code, sets["identical"], generated, every)[0])
-        why, names, _fallback = CT.select_native(REPO, "cpu", changed, CT.library_changed(code) if rebuilt else [])
+        why, names, _fallback = CT.select_native(REPO, "cpu", edited,
+                                                CT.library_changed(code) if rebuilt else [])
         table = Path(a.table) if a.table else REPO / VT.LATEST
 
         def opened_of(name):
@@ -296,8 +297,7 @@ def main(argv=None) -> int:
         lines.append("CHECKS THAT RUN AGAIN: %d of %d (their own program, or a library their process opened)%s" % (
             len(stale), len(names), "; %d of them only because the table does not say yet what they open" % len(unknown)
             if unknown else ""))
-        # (a verify key reads raw bytes: a comment's file counts)
-        rows = rows_reached(set(CT.changed_units(compiled, sets["identical"], generated, every)[0]), reach)
+        rows = rows_reached(rebuilt, reach)
         lines.append("VERIFY ROWS: %d of %d%s: %s" % (
             len(rows), len(reach), " (the front holds a changed file, and it runs every lane)"
             if len(rows) == len(reach) and rows else "", ",".join(rows) or "none"))

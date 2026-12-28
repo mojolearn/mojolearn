@@ -84,6 +84,39 @@ def test_a_check_runs_again_for_its_program_or_for_a_library_it_opened():
     assert RS.stale_checks(why, {"own"}, {"front"}, lambda n: opened.get(n, ""))[0] == ["data", "linked", "never_ran", "own"]
 
 
+def test_a_comment_is_in_no_set_and_a_code_edit_beside_it_is(monkeypatch, capsys):
+    """lane w984: every key reads a Mojo file's code, so with --since a file whose code did not move rebuilds no library
+    and no check program, and makes no check and no verify row stale."""
+    import capi_split
+    import native_testsuite_cache as ntc
+    changed = ["src/core/cells.mojo", "src/gbdt/fast_walk.mojo"]
+    comments = {"src/core/cells.mojo"}
+    asked = []
+    monkeypatch.setattr(capi_split, "load_map", lambda: MAP)
+    monkeypatch.setattr(ntc, "generated_inputs", lambda: {})
+    monkeypatch.setattr(CT, "changed_files", lambda repo, since, sha: list(changed))
+    monkeypatch.setattr(RS, "library_reach", lambda m, workers: (SETS, ADJ, ROOTS, {"linear": set(), "trees": {"linear"}}))
+    monkeypatch.setattr(RS, "comment_only", lambda since, files: [p for p in files if p in comments])
+    monkeypatch.setattr(RS, "recorded_seconds", lambda target, mode, more=(): {})
+    monkeypatch.setattr(RS, "check_programs", lambda m, files, staged: asked.append((files, staged)) or list(files))
+    monkeypatch.setattr(CT, "select_native", lambda repo, column, files, lib: ({p: "imports " + p for p in files},
+                                                                             ["c%d" % i for i in range(9)], {}))
+
+    def lines(*args):
+        assert RS.main(["--since", "HEAD~1", "--target", "host", *args]) == 0
+        return capsys.readouterr().out.splitlines()
+    got = lines()
+    assert "COMMENT src/core/cells.mojo: its code did not move: it rebuilds nothing and runs nothing again" in got
+    assert asked.pop() == (["src/gbdt/fast_walk.mojo"], {"gbdt/fast_walk.mojo"})
+    assert "LIBRARIES host identical: 0 of 3: none" in got and "VERIFY ROWS: 0 of 2: none" in got
+    assert "CHECK PROGRAMS: 1 compile a changed file: src/gbdt/fast_walk.mojo" in got
+    assert any(ln.startswith("CHECKS THAT RUN AGAIN: 1 of 9 ") for ln in got)
+    comments.clear()
+    got = lines()
+    assert "LIBRARIES host identical: 2 of 3: linear,trees" in got and "VERIFY ROWS: 2 of 2" in "\n".join(got)
+    assert asked.pop()[0] == changed and any(ln.startswith("CHECKS THAT RUN AGAIN: 2 of 9 ") for ln in got)
+
+
 def test_the_columns_are_the_releases():
     every = RS.columns_of()
     assert every[0] == ("host", "identical") and ("host", "fast") not in every

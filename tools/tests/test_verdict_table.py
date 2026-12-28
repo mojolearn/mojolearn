@@ -9,6 +9,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -1443,6 +1444,60 @@ def test_a_device_key_moves_with_the_libraries_a_check_can_run_in_and_the_gpu_mo
     # the CPU column's keys are not these: the same check, keyed for the CPU column, has another key
     cpu = {n: key for k, n, key, _ in _keys(root, _git(root, "rev-parse", "HEAD")) if k == "native"}
     assert cpu["ta"] != k1[("native", "ta")]
+
+
+def test_a_device_check_goes_stale_only_for_its_program_or_a_library_it_opened(tmp_path):
+    """lane w984 (CARRIED BY WHAT IT OPENED, A DEVICE COLUMN): a passed device check whose key moved with some library is
+    carried when none of the libraries its process opened moved: the device's own, the CPU column's (device='cpu') and,
+    on a fast column, the target's identical one. Another GPU model, driver or program, or no record, runs it."""
+    root, tree = tmp_path / "r", tmp_path / "tree"
+    _tree(root, DEVICE_TREE)
+    shutil.copytree(root / "src", tree)
+
+    def keyed(device=DEV_BUILD, host=HOST_BUILD, identical=None, gpu=L40S, driver="595.112.07", column="sm_89"):
+        library, units = VT.device_library_keys(dict(device), dict(host), identical)
+        specs: dict = {}
+        rows = VT.compute_device_keys(root.resolve(), column, gpu, ["ta", "tl", "tu"], FLAGS, "900", library, units, ENV,
+                                      check_tree=tree, driver=driver, specs=specs)
+        return {(k, n): key for k, n, key, _ in rows}, specs, VT.device_libraries(device, host, identical)
+
+    def table_of(name, opened, **kw):
+        keys, specs, libs = keyed(**kw)
+        assert set(specs) == {("native", "tl"), ("native", "tu")}   # ta compiles its own code and opens no library
+        assert specs[("native", "tl")].startswith("*|") and specs[("native", "tu")].startswith("*units|")
+        run = _device_run(tmp_path / f"run-{name}", {"ta": 0, "tl": 0, "tu": 0})
+        for check, line in opened.items():
+            path = run / f"results/{check}.txt"
+            path.write_text(VT.with_head_line(path.read_text(), VT.OPENED_LINE, line))
+        table = tmp_path / f"table-{name}"
+        VT.update(table, keys, run, OLD, run.name, native_dir=run, specs=specs, libraries=libs,
+                  head=VT.device_head(kw.get("column", "sm_89"), L40S, "595.112.07"))
+        return table
+
+    def runs(table, **kw):
+        now, specs, libs = keyed(**kw)
+        _, rows = VT.read_table(table)
+        return VT.plan(now, rows, table, opened=VT.opened_same(table, specs, libs))[0]["native"]
+    t = table_of("a", {"tl": "cluster,cpu:front,cpu:linear,front", "tu": "front,linear"})
+    assert runs(t) == []
+    assert runs(t, device=dict(DEV_BUILD, cluster="c2")) == ["tl"]
+    assert runs(t, device=dict(DEV_BUILD, linear="l2")) == ["tu"]
+    assert runs(t, device=dict(DEV_BUILD, front="f2")) == ["tl"]            # tu's own program stands in the front's place
+    assert runs(t, host=dict(HOST_BUILD, cluster="hc2")) == []              # a CPU unit neither opened
+    assert runs(t, host=dict(HOST_BUILD, linear="hl2")) == ["tl"]           # the device's `linear` is not the CPU's
+    assert runs(t, gpu="NVIDIA RTX 4090") == runs(t, driver="580.65.06") == ["ta", "tl", "tu"]
+    # no record, or a name no key has: decided by its key
+    t = table_of("b", {"tu": "front,cpu:core_sm_80_fast"})
+    assert runs(t) == [] and runs(t, host=dict(HOST_BUILD, cluster="hc2")) == ["tl", "tu"]
+    # a fast column: the identical library beside it is in the key, and a check that opened it goes stale with it alone
+    ident = {"front": "i1", "cluster": "ic1", "linear": "il1"}
+    fast = dict(column="sm_89_fast", identical=ident)
+    t = table_of("c", {"tl": "front,identical:cluster,identical:front", "tu": "cluster,front"}, **fast)
+    moved = dict(fast, identical=dict(ident, cluster="ic2"))
+    assert keyed(**moved)[0][("native", "tu")] != keyed(**fast)[0][("native", "tu")]
+    assert runs(t, **moved) == ["tl"] and runs(t, **dict(fast, identical=dict(ident, linear="il2"))) == []
+    # without both build key sets nothing is carried by what it opened
+    assert VT.device_libraries(DEV_BUILD, None) == VT.device_libraries(None, HOST_BUILD) == {}
 
 
 def _device_table(path: Path, rows: dict, job="nvc-old-20261213T080000Z-aaaaaa") -> Path:
