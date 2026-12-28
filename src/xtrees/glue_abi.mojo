@@ -93,6 +93,10 @@ comptime XT_BLOCK_MEAN = 68
 comptime XT_LOGIT = 69
 # KernelExplainer over the resident linear block (lane vdf-explain, 2026-11-24).
 comptime XT_KSHAP_SOLVE_LINEAR = 70
+#: The linear model's link word of XT_PSHAP_VALUES_LINEAR and XT_KSHAP_SOLVE_LINEAR: 0 .. 2 are x_linear's LINK_*
+#: (identity, exp, sigmoid) over `decision_one`; AGN_LINK_PINNED is LinearRegression's and Ridge's own predict (the
+#: pinned cell of core/pinned_nt_cell.mojo, then the intercept unless it is 0.0). It is the largest word.
+comptime AGN_LINK_PINNED = 3
 # ImportedTreeModel.predict(pred_contribs / pred_contrib / pred_interactions): the exact TreeSHAP of an imported
 # model (lane typed-core-L8 wave 5b; were the by-name exports x_trees_import_shap_prepare / _contribs / _release
 # read by bindings/trees_import_door.mojo and called with boxed Python values).

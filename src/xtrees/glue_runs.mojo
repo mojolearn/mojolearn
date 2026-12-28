@@ -38,7 +38,7 @@ from xtrees.glue_abi import (
     XT_WEIGHTED_SAMPLE, XT_KSHAP_SCHEDULE, XT_KSHAP_SYNTH, XT_KSHAP_SOLVE, XT_KSHAP_MEANS, XT_KSHAP_SOLVE_EY,
     XT_PSHAP_SYNTH, XT_PSHAP_VALUES, XT_PSHAP_DSYNTH, XT_PSHAP_DVALUES, XT_PSHAP_VALUES_LINEAR, XT_AGN_MODEL_LOAD,
     XT_AGN_MODEL_RELEASE, XT_KSHAP_SOLVE_MODEL, XT_PSHAP_VALUES_MODEL, XT_AGN_POOL_RELEASE, XT_BLOCK_MEAN, XT_LOGIT,
-    XT_KSHAP_SOLVE_LINEAR, XT_IMPORT_SHAP_PREPARE, XT_IMPORT_SHAP_CONTRIBS, XT_IMPORT_SHAP_RELEASE,
+    XT_KSHAP_SOLVE_LINEAR, AGN_LINK_PINNED, XT_IMPORT_SHAP_PREPARE, XT_IMPORT_SHAP_CONTRIBS, XT_IMPORT_SHAP_RELEASE,
     XT_SPREAD_LEAVES, XT_TREE_SHAP_PREPARE, XT_TREE_SHAP_VALUES, XT_TREE_SHAP_INTERACTIONS, XT_TREE_SHAP_CACHE_VALUES,
     XT_TREE_SHAP_CACHE_INTERACTIONS, XT_TREE_SHAP_CACHE_RELEASE, XT_IMPORT_SHAP_VALUES, XT_IMPORT_SHAP_INTERACTIONS,
     XT_IMPORT_SHAP_RELEASE_MODEL, XT_IMPORT_LOAD, XT_IMPORT_RELEASE, XT_IMPORT_TEXTS, XT_IMPORT_PREDICT,
@@ -1660,10 +1660,12 @@ def pshap_dvalues_run(c: XtCall) raises -> Int:
 def pshap_values_linear_run(c: XtCall) raises -> Int:
     """MOJOLEARN_IDN_PSHAP_RESIDENT: a chunk of PermutationExplainer values over one of this library's linear
     regressors, the synthetic rows and the model on the device: addresses = [x Float32 R x d, bg Float32 nb x d,
-    wb Float32 k x (d + 1), phi float64 R x d x k]; params = [R, nb, d, np, row0, seed, k, link]."""
+    wb Float32 k x (d + 1), phi float64 R x d x k]; params = [R, nb, d, np, row0, seed, k, link], link 0 ..
+    AGN_LINK_PINNED (xtrees/glue_abi.mojo)."""
     _addrs(c, 4, "x_trees_pshap_values_linear")
     var p = _agn_ints(c, 8, "x_trees_pshap_values_linear")
-    if p[0] < 0 or p[1] < 1 or p[2] < 1 or p[3] < 1 or p[4] < 0 or p[6] < 1 or p[7] < 0 or p[7] > 2:
+    if (p[0] < 0 or p[1] < 1 or p[2] < 1 or p[3] < 1 or p[4] < 0 or p[6] < 1 or p[7] < 0
+            or p[7] > AGN_LINK_PINNED):
         raise Error("x_trees_pshap_values_linear: bad counts")
     comptime if XTREES_DEVICE_OPS and agn_dev.PSHAP_IDN_RESIDENT:
         agn_dev.pshap_values_linear(_a(c, 0), _a(c, 1), _a(c, 2), _a(c, 3), p[0], p[1], p[2], p[6], p[3], p[5],
@@ -1677,11 +1679,11 @@ def kshap_solve_linear_run(c: XtCall) raises -> Int:
     """MOJOLEARN_IDN_PSHAP_RESIDENT (lane vdf-explain): a chunk of KernelExplainer values over one of this library's
     linear models, masks, synthetic rows, the model, the means and the solve on the device: addresses = [x Float32
     R x d, bg Float32 nb x d, wb Float32 k x (d + 1), fnull, size_off, size_w, cdf, phi]; params =
-    x_trees_kshap_solve's 13 words, then the linear model's link word (0, 1 or 2)."""
+    x_trees_kshap_solve's 13 words, then the linear model's link word (0 .. AGN_LINK_PINNED, xtrees/glue_abi.mojo)."""
     _addrs(c, 8, "x_trees_kshap_solve_linear")
     var p = _agn_ints(c, 14, "x_trees_kshap_solve_linear")
     _kshap_check(p, "x_trees_kshap_solve_linear")
-    if p[11] < 1 or p[13] < 0 or p[13] > 2:
+    if p[11] < 1 or p[13] < 0 or p[13] > AGN_LINK_PINNED:
         raise Error("x_trees_kshap_solve_linear: bad counts")
     comptime if XTREES_DEVICE_OPS and agn_dev.PSHAP_IDN_RESIDENT:
         agn_dev.kshap_solve_linear(_a(c, 0), _a(c, 1), _a(c, 2), _a(c, 3), _a(c, 4), _a(c, 5), _a(c, 6), _a(c, 7),

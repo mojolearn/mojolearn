@@ -426,7 +426,7 @@ def agn_model_unit[RF_INPUT: Bool, PERM: Bool](q: Int, nb: Int, d: Int, mc: Int,
     var bb = r * d
     var yb = q * k
     # THE FOREST'S OWN FOLD: trees left to right from +0.0. This unit serves only a forest whose engine is
-    # `sequential` (bindings/trees_agnostic_native_door.mojo `_device_forest`: identical `auto`), and that
+    # `sequential` (xtrees/explain_member.mojo `_device_route` and `_forest_request`), and that
     # engine's predict is the strict increasing-tree sum on every column: the ordered resident kernel on the
     # GPUs (core/forest_predict_run.mojo `ForestState`: ordered = 1 for the sequential engine,
     # ensemble/forest_inference.mojo `forest_ordered_kernel`) and the host strict walk on the CPU

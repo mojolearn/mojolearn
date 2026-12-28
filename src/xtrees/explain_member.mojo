@@ -35,7 +35,7 @@ let go). SECOND BINARY: the C library only (it reads the C state table; the glue
 COST (AGENTS.md "Care"): per construction one copy of each exported block and of the background (the door's snapshot)
 and the door's prepare; per call one cast of X to float32 (split across the host cores), the door's one finite scan of
 X and the background, and the glue's values call or the RUN (whose chunks run across the cores or on the device). On a
-GPU a flat forest or an x_linear / SGD regressor explained by the agnostic two is evaluated on the device inside the RUN
+GPU a flat forest or a linear / x_linear / SGD regressor explained by the agnostic two is evaluated on the device inside the RUN
 (`_device_route`): no chunk's synthetic rows cross to the host; every other model answers them through its member. No
 per-row loop here: the loops run over the trees of a DART model (its members' spans, once per construction), the
 output count or a call's values.
@@ -55,7 +55,7 @@ from core.member_abi import (
 )
 from core.member_families import (
     MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_DART,
-    MEMBER_FAMILY_EXPLAIN, MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_SGD,
+    MEMBER_FAMILY_EXPLAIN, MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_SGD,
 )
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
@@ -79,6 +79,7 @@ from xtrees.tree_import import (
 from xtrees.glue_abi import (
     XT_TREE_SHAP_CACHE_RELEASE, XT_TREE_SHAP_CACHE_VALUES, XT_TREE_SHAP_CACHE_INTERACTIONS, XT_IMPORT_SHAP_VALUES,
     XT_IMPORT_SHAP_INTERACTIONS, XT_IMPORT_SHAP_RELEASE, XT_IMPORT_SHAP_RELEASE_MODEL, XT_IMPORT_RELEASE,
+    AGN_LINK_PINNED,
 )
 from xtrees.glue_calls import (
     xt_spread_leaves, xt_tree_shap_prepare, xt_tree_shap_values, xt_shap_handle_values, xt_handle_release,
@@ -134,7 +135,7 @@ comptime _FM_ENGINE = MEMBER_BLOCK_FAMILY + 11
 #: chunk's synthetic rows are host rows), or on the device inside the explainer's own stream
 comptime _MODEL_MEMBER = 0
 comptime _MODEL_FOREST = 1    # a flat forest: xt_agn_model_load, then the glue's *_values_model / *_solve_model
-comptime _MODEL_LINEAR = 2    # link(X W^T + b) of the x_linear and SGD regressors: the glue's *_linear operations
+comptime _MODEL_LINEAR = 2    # link(X W^T + b) of the linear, x_linear and SGD regressors: the glue's *_linear operations
 #: GradientBoosting's model text (gbdt/gbdt_member.mojo GB_BLOCK_MODEL_TEXT)
 comptime _GB_MODEL_TEXT = MEMBER_BLOCK_FAMILY + 8
 #: DART's arenas, member words and coefficients (gbdt/dart_member.mojo "Fitted-state blocks")
@@ -221,7 +222,7 @@ struct ExplainState(Movable):
     var switches: Int         # the glue image's switch word (xt_fast_switches)
     var model_route: Int      # _MODEL_MEMBER / _MODEL_FOREST / _MODEL_LINEAR
     var rf_input: Bool        # _MODEL_FOREST: the forest's predict flushes the compared value (the RF layout's)
-    var model_link: Int       # _MODEL_LINEAR: the model's link (x_linear/dispatch.mojo LINK_*: 0 identity, 1 exp)
+    var model_link: Int       # _MODEL_LINEAR: the link word (x_linear/dispatch.mojo LINK_*, or AGN_LINK_PINNED)
     var scalars: List[Float64]
 
     def __init__(out self, kind: Int, glue: EntryRef):
@@ -640,8 +641,9 @@ def _device_route(mut s: ExplainState, family: Int, name: String, words: List[Fl
     (xtrees/agnostic.mojo `agn_model_unit`) is the strict increasing-tree predict of those members, word for word.
     A LINEAR MODEL, `identical` images: the regressors whose predict is x_linear's `decision_one`
     (x_linear/xlinear_member.mojo `_predict_into`, x_linear/sgd_member.mojo `_scores_into`), the statements the
-    route's `_lin_decision_one` repeats. LinearRegression, Ridge, Lasso and ElasticNet predict through other kernels
-    and stay on their member."""
+    route's `_lin_decision_one` repeats, and LinearRegression and Ridge (glm/linear_member.mojo), whose predict is the
+    pinned cell and its intercept step (link word AGN_LINK_PINNED: `_lin_pinned_one`). Lasso and ElasticNet predict
+    through another kernel (solver/impl/cd.mojo `linear_reg_h`) and stay on their member."""
     if (s.switches & AGN_SW_DEVICE_MODEL) == 0 or len(s.labels) > 0 or s.ints or s.d < 1:
         return
     if family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES:
@@ -655,6 +657,9 @@ def _device_route(mut s: ExplainState, family: Int, name: String, words: List[Fl
     elif s.operation == MEMBER_OP_PREDICT and not s.wide and MEMBER_ROUTE_MODE == 1:
         if family == MEMBER_FAMILY_SGD:
             s.model_route = _MODEL_LINEAR
+        elif family == MEMBER_FAMILY_LINEAR:
+            s.model_route = _MODEL_LINEAR
+            s.model_link = AGN_LINK_PINNED
         elif family == MEMBER_FAMILY_XLINEAR and name != "IsotonicRegression":
             s.model_route = _MODEL_LINEAR
             # PoissonRegressor, GammaRegressor, TweedieRegressor (kinds 0 .. 2): NEW word 3 is 1 for the log link
@@ -904,7 +909,8 @@ def _forest_request(s: _StatePtr, mut req: AgnRequest) raises:
 def _linear_block(s: _StatePtr) raises -> List[Float32]:
     """THE LINEAR MODEL'S [coef | intercept] ROWS of one values call (`_MODEL_LINEAR`), one a target: the words its own
     predict reads. The coefficients are COEF; the intercepts INTERCEPT (SGD) or SCALARS' leading words (the x_linear
-    regressors: the float32 intercepts widened, so narrowed back exactly). Two member questions and one copy a call,
+    regressors: the float32 intercepts widened, so narrowed back exactly; LinearRegression and Ridge: float64 words
+    their own predict narrows the same way). Two member questions and one copy a call,
     none a chunk, read at the call as `_forest_request` reads its words. Empty where the model's extents are not the
     explainer's (the member route then refuses in the model's words)."""
     var k = s[].k

@@ -19,6 +19,8 @@ from xtrees.fast_pass_switches import FAST_AGN_SYN_POOL, FAST_AGN_DEVICE_MODEL
 from core.neural_context import process_ctx
 from x_decomp.ops import fa as lin_fa, fexp as lin_fexp, ld as lin_ld, row_dot as lin_row_dot
 from checks.numerics import identical_sigmoid as lin_identical_sigmoid, ftz as lin_ftz
+from core.pinned_nt_cell import pinned_nt_cell  # lane w994: LinearRegression's and Ridge's predict cell
+from xtrees.glue_abi import AGN_LINK_PINNED
 from xtrees.agnostic import (
     F32P, I32P, U64P, I64P, kshap_mask_unit, kshap_synth_unit, bg_mean_unit, logit_unit, kshap_gram_unit,
     kshap_rhs_unit, kshap_pivot_unit, kshap_elim_unit, kshap_back_unit, fx_unit, pshap_perm_unit,
@@ -103,12 +105,13 @@ comptime AGN_IDN_DEVICE_MODEL = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or FAST
 #: outputs are uploaded again (77.6 GB of PCIe traffic at the board's
 #: istella permutation-shap); and the chunk budget (2^25 words) is sized
 #: for that host matrix. Here no synthetic word crosses, so the chunk
-#: budget is the device's (`_AGN_BUDGET_RESIDENT` in the Python layer, a
-#: memory bound, not a shape rule). Same words: the same synthetic rows
+#: budget is the device's (AGN_BUDGET_RESIDENT, xtrees/agnostic_values_run.mojo,
+#: a memory bound, not a shape rule). Same words: the same synthetic rows
 #: (`psynth_kernel`), the per-output `decision_one` statements of x_linear
 #: (`_lin_decision_one` below repeats them: the fold first, the intercept
-#: last, then the link), the same mean/marginal kernels. The host column
-#: keeps the model callback (the same decision statements on the host).
+#: last, then the link) or LinearRegression's and Ridge's own cell
+#: (`_lin_pinned_one`), the same mean/marginal kernels. The host column
+#: calls the model's member (the same decision statements on the host).
 #: Expected: permutation-shap istella NV 7394 -> ~2000 ms.
 #: PROMOTED to the IDENTICAL default 2026-10-11 (lane/w2-decide-algos, same-box A/B on main c8ef6c66d,
 #: one run per arm, NV L40S / AMD MI325X, digests NV==AMD): permutation-shap istella 0.097 (NV 3873 ->
@@ -1219,16 +1222,49 @@ def _lin_decision_one(x: F32P, i: Int, d: Int, wb: F32P, c: Int, link: Int) -> F
     return z
 
 
-def lin_decision_kernel(x: F32P, wb: F32P, n: Int64, d: Int32, k: Int32, link: Int32, res: F32P):
-    """x_linear/device.mojo `decision_kernel` over the resident synthetic
-    rows: one thread per (row, output), grid-strided (n may exceed a launch)."""
+@always_inline
+def _lin_pinned_one(x: F32P, i: Int, d: Int, wb: F32P, c: Int) -> Float32:
+    """LinearRegression's and Ridge's predict word (AGN_LINK_PINNED, lane w994): the pinned cell their gemv runs on
+    every column (core/pinned_nt_cell.mojo; its step repairs Apple's flush, which `row_dot`'s does not), then the
+    intercept, skipped when it is exactly 0.0 (glm/p3_linear_impl.mojo `ols_predict_epilogue_kernel`,
+    core/classical_host_predict.mojo `host_ols_predict_into`)."""
+    var woff = c * (d + 1)
+    var z = pinned_nt_cell(x, i * d, wb, woff, d)
+    var b = lin_ld(wb, woff + d)
+    if b != Float32(0.0):
+        return lin_fa(z, b)
+    return z
+
+
+def lin_decision_kernel[PINNED: Bool](x: F32P, wb: F32P, n: Int64, d: Int32, k: Int32, link: Int32, res: F32P):
+    """The linear model over resident rows: x_linear/device.mojo `decision_kernel` or (PINNED) LinearRegression's and
+    Ridge's predict; one thread per (row, output), grid-strided (n may exceed a launch)."""
     var t = _t0()
     var total = Int(n) * Int(k)
     while t < total:
         var i = t // Int(k)
         var c = t % Int(k)
-        res.unsafe_store(t, _lin_decision_one(x, i, Int(d), wb, c, Int(link)))
+        comptime if PINNED:
+            res.unsafe_store(t, _lin_pinned_one(x, i, Int(d), wb, c))
+        else:
+            res.unsafe_store(t, _lin_decision_one(x, i, Int(d), wb, c, Int(link)))
         t += _stride()
+
+
+def _lin_launch(ctx: DeviceContext, mut x: DeviceBuffer[DType.float32], mut wb: DeviceBuffer[DType.float32], rows: Int,
+                d: Int, k: Int, link: Int, mut res: DeviceBuffer[DType.float32]) raises:
+    """The linear model `link` names on `rows` resident rows into res (rows x k): one launch, its kernel chosen here,
+    outside every thread's loop."""
+    if link == AGN_LINK_PINNED:
+        ctx.enqueue_function[lin_decision_kernel[True]](
+            x.unsafe_ptr(), wb.unsafe_ptr(), Int64(rows), Int32(d), Int32(k), Int32(0), res.unsafe_ptr(),
+            grid_dim=_blocks(rows * k), block_dim=AGN_TPB,
+        )
+        return
+    ctx.enqueue_function[lin_decision_kernel[False]](
+        x.unsafe_ptr(), wb.unsafe_ptr(), Int64(rows), Int32(d), Int32(k), Int32(link), res.unsafe_ptr(),
+        grid_dim=_blocks(rows * k), block_dim=AGN_TPB,
+    )
 
 
 def pshap_values_linear(x: Int, bg: Int, wb: Int, phi: Int, R: Int, nb: Int, d: Int, k: Int, np: Int,
@@ -1255,10 +1291,7 @@ def pshap_values_linear(x: Int, bg: Int, wb: Int, phi: Int, R: Int, nb: Int, d: 
         dsyn.unsafe_ptr(), grid_dim=_blocks(total), block_dim=AGN_TPB,
     )
     var dout = ctx.enqueue_create_buffer[DType.float32](rows * k)
-    ctx.enqueue_function[lin_decision_kernel](
-        dsyn.unsafe_ptr(), dwb.unsafe_ptr(), Int64(rows), Int32(d), Int32(k), Int32(link), dout.unsafe_ptr(),
-        grid_dim=_blocks(rows * k), block_dim=AGN_TPB,
-    )
+    _lin_launch(ctx, dsyn, dwb, rows, d, k, link, dout)
     var ey = ctx.enqueue_create_buffer[DType.uint64](R * mm * k)
     ctx.enqueue_function[mean_kernel](
         Int64(R * mm * k), Int32(nb), Int32(k), dout.unsafe_ptr(), ey.unsafe_ptr(),
@@ -1303,7 +1336,7 @@ def kshap_solve_linear(x: Int, bg: Int, wb: Int, fnull: Int, size_off: Int, size
     R x d (the explained rows), bg Float32 nb x d, wb Float32 k x (d + 1) ([w | b] per output, x_linear
     `_coef_block`), fnull binary64 k (the linked background value), phi binary64 R x d x k to the host address phi.
     `link`: KernelExplainer's 'logit' link on the means and on fx; `model_link`: the linear model's own link word
-    (0 identity, 1 exp, 2 sigmoid)."""
+    (0 identity, 1 exp, 2 sigmoid, AGN_LINK_PINNED LinearRegression's and Ridge's predict)."""
     if R <= 0:
         return
     var ctx = _ctx()
@@ -1321,10 +1354,7 @@ def kshap_solve_linear(x: Int, bg: Int, wb: Int, fnull: Int, size_off: Int, size
             Int64(total), Int32(nb), Int32(d), Int32(m), dx.unsafe_ptr(), dbg.unsafe_ptr(), mk.masks.unsafe_ptr(),
             dsyn.unsafe_ptr(), grid_dim=_blocks(total), block_dim=AGN_TPB,
         )
-        ctx.enqueue_function[lin_decision_kernel](
-            dsyn.unsafe_ptr(), dwb.unsafe_ptr(), Int64(rows), Int32(d), Int32(k), Int32(model_link),
-            dout.unsafe_ptr(), grid_dim=_blocks(rows * k), block_dim=AGN_TPB,
-        )
+        _lin_launch(ctx, dsyn, dwb, rows, d, k, model_link, dout)
         ctx.enqueue_function[mean_kernel](
             Int64(R * m * k), Int32(nb), Int32(k), dout.unsafe_ptr(), ey.unsafe_ptr(),
             grid_dim=_blocks(R * m * k), block_dim=AGN_TPB,
@@ -1336,10 +1366,7 @@ def kshap_solve_linear(x: Int, bg: Int, wb: Int, fnull: Int, size_off: Int, size
     # binary64 widening and the link, as `_fx_dev` does for a host fx.
     var dfx32 = ctx.enqueue_create_buffer[DType.float32](max(R * k, 1))
     var dfx = ctx.enqueue_create_buffer[DType.uint64](max(R * k, 1))
-    ctx.enqueue_function[lin_decision_kernel](
-        dx.unsafe_ptr(), dwb.unsafe_ptr(), Int64(R), Int32(d), Int32(k), Int32(model_link), dfx32.unsafe_ptr(),
-        grid_dim=_blocks(R * k), block_dim=AGN_TPB,
-    )
+    _lin_launch(ctx, dx, dwb, R, d, k, model_link, dfx32)
     ctx.enqueue_function[fx_kernel](Int64(R * k), dfx32.unsafe_ptr(), dfx.unsafe_ptr(), grid_dim=_blocks(R * k),
                                     block_dim=AGN_TPB)
     if link:
