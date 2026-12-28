@@ -7772,7 +7772,10 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
     var run = _set_of_call(slot, call, MEMBER_I32 if classifier else MEMBER_F32)
     # THE UNIT CLASSES: the caller read every unit's classes (the door's set's `skip_lacking`).
     # Lane w965a: nor is one asked of a search over a frozen classifier, whose classes need not be the output's
-    run.skip_lacking = given_held or (classifier and _unit_keeps_classes(slot[].base_plans[0]))
+    # Lane w973: nor of one that reads -1 as no label, whose rows of it have the code -1 (each output's codes hold every
+    # one of its classes: the admission encoded them from the output's own labels)
+    run.skip_lacking = given_held or (classifier and (_unit_keeps_classes(slot[].base_plans[0])
+                                                      or _semi_unit(slot[].base_plans[0])))
     for j in range(outputs):  # driver-loop: over the outputs (admission into the set, once each)
         _add(slot, run, j, counts[j], columns[j], weights, _draw(call), _draw_count(call))
         if len(given_table) > 0:
@@ -9467,6 +9470,35 @@ def _outputs_rfe(call: _CallPtr, base: MemberPlan, words: List[Float64], classes
 # ------------------------------------------------------------ THE PIPELINE KIND (lane w25-pipeline)
 
 
+def _pipe_step_codes(slot: _SlotPtr, call: _CallPtr, classes: Int, mut made: PipeFit) raises:
+    """A Pipeline that ends in an estimator that reads the label -1 as no label (its rows' code is -1), one of whose steps
+    before it reads y: scikit-learn hands that step y as given, so -1 is a class to it (lane w973). Its codes, one more
+    than the fit's each, so -1 is class 0, are made once, kept with the fit's blocks, when the fit's rows hold one. A
+    compare a step for any other classifier Pipeline, once per fit."""
+    var last = slot[].pipe_nodes.chain.last()
+    var reads = False
+    for i in range(last):  # small-loop(the steps before the last)
+        reads = reads or (slot[].pipe_nodes.chain.steps[i].mask & MEMBER_IGNORES_Y) == 0
+    if not reads or not _semi_unit(slot[].plans[slot[].pipe_nodes.chain.steps[last].plan]):
+        return
+    var n = call[].y.rows
+    var steps = _rows_entry()
+    if msel_rows_where_i32(steps, call[].y.data, n, -1, 0, 0) == 0:
+        return
+    var table = List[Int32](capacity=classes + 1)
+    for c in range(classes + 1):  # small-loop(the classes)
+        table.append(Int32(c))
+    made.blocks.append(List[Float32](length=max(n, 1), fill=0.0))  # (int32 words in a block the state keeps)
+    made.step_codes = Int(made.blocks[len(made.blocks) - 1].unsafe_ptr())
+    made.step_classes = classes + 1
+    _ = msel_place_i32(steps, Int(table.unsafe_ptr()), len(table), call[].y.data, n, made.step_codes)
+    _ = len(table)  # read through its address by the step
+    for i in range(last):  # small-loop(the steps before the last: their later calls read the count from their plan)
+        var u = slot[].pipe_nodes.chain.steps[i].plan
+        if (slot[].masks[u] & MEMBER_CAN_CLASSIFIER) != 0:
+            slot[].plans[u].classes = classes + 1
+
+
 def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
     """Pipeline.fit (ensemble/meta_pipeline_run.mojo `pipe_fit`, its module note): each classifier step's plan takes
     the fit's class count (its later calls read it from the plan, `member_call_of`), then the steps are fitted in
@@ -9477,6 +9509,8 @@ def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].plans[u].classes = classes if (slot[].masks[u] & MEMBER_CAN_CLASSIFIER) != 0 else 0
     var made = PipeFit(len(slot[].plans))
     made.label_values = slot[].pipe_label_values.copy()  # lane w28-compose: empty unless a step reads y as numbers
+    if classes > 0:
+        _pipe_step_codes(slot, call, classes, made)
     if len(slot[].seed_specs) > 0:
         # THE SEED OF EVERY NESTED FIT: each step is fitted once; its copy takes its seed in step order, before the
         # first step runs (one length test for a pipeline given no stream)
