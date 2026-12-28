@@ -5528,7 +5528,7 @@ def _fit_sc_rowtotal(slot: _Slot, call: _Call) raises:
     if form != PREP_SC_COLUMNS_ALL and not call[].y.given() and len(slot[].words) > _SC_ROWTOTAL_TAIL:
         var m = Int(w[unsafe_offset=_SC_ROWTOTAL_TAIL])
         if m < 0 or _SC_ROWTOTAL_TAIL + 1 + m > len(slot[].words):
-            raise Error("mojolearn: internal error (please report it): TotalCountNormalizer's columns words hold " + String(m) + " elements past word "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TotalCountNormalizer member's columns words do not hold " + String(m) + " elements past word "
                         + String(_SC_ROWTOTAL_TAIL))
         var src = Int(slot[].words.unsafe_ptr()) + 8 * (_SC_ROWTOTAL_TAIL + 1)
         if form == PREP_SC_COLUMNS_MASK:
@@ -5550,8 +5550,8 @@ def _fit_sc_rowtotal(slot: _Slot, call: _Call) raises:
         var expected = d if form == PREP_SC_COLUMNS_MASK else form
         if not columns_view.dense_host(MEMBER_F32 if form == PREP_SC_COLUMNS_MASK else MEMBER_I32) or (
                 columns_view.rows * columns_view.cols != max(expected, 1)):
-            raise Error("mojolearn: internal error (please report it): TotalCountNormalizer's columns are its mask's d float32 words or its k int32 "
-                        + "indices (`call.y`)")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TotalCountNormalizer member's FIT takes as y its columns: a mask of one float32 "
+                        + "word per column of X, or k int32 indices")
         columns = len(seconds) + 1
         n_columns = form  # -1: the mask (the builder's n_columns < 0)
         seconds.append(columns_view.data)

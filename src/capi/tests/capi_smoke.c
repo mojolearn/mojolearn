@@ -163,6 +163,13 @@ static void kmeans_case(void) {
     OK(mojolearn_member_call(MOJOLEARN_FAMILY_KMEANS, state, MOJOLEARN_OP_PREDICT, query, 2, KD, MOJOLEARN_DTYPE_F32,
                              NULL, 0, 0, 0, NULL, 0, 0, predicted, 2, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
     CHECK(predicted[0] == second && predicted[1] == first, "KMeans predict: %d, %d", predicted[0], predicted[1]);
+    /* an output buffer of one row for two rows of X: refused by its shape, nothing written */
+    int32_t one_row[1] = {-1};
+    REFUSED(mojolearn_member_call(MOJOLEARN_FAMILY_KMEANS, state, MOJOLEARN_OP_PREDICT, query, 2, KD, MOJOLEARN_DTYPE_F32,
+                                  NULL, 0, 0, 0, NULL, 0, 0, one_row, 1, 1, MOJOLEARN_DTYPE_I32,
+                                  MOJOLEARN_CALL_CHECK_DST, NULL), "KMeans predict of two rows into one");
+    CHECK(strstr(last_error(), "ValueError: the output buffer has shape (1, 1), the answer has shape (2, ") == last_error()
+              && one_row[0] == -1, "KMeans predict into one row refused in other words: %s", last_error());
     int64_t crow = 0, ccol = 0, cdt = -1;
     OK(mojolearn_member_export(MOJOLEARN_FAMILY_KMEANS, state, MOJOLEARN_BLOCK_FAMILY, 0, NULL, 0, &crow, &ccol, &cdt, NULL, NULL));
     CHECK(crow == KK && ccol == KD && cdt == MOJOLEARN_DTYPE_F32, "KMeans centers shape %lld x %lld dtype %lld",
