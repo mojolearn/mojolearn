@@ -252,8 +252,9 @@ def method_outputs(m, inout=False, keys=None):
     """The names a call of method `m` can answer (conformance_cases.py's reading of a method's outputs, and the forms the core
     names itself), or None: any name. Lane w1035: a method the schema marks "grid_candidates": "one" (ParameterGrid's
     __getitem__) answers one setting as its values, a field a parameter named by the caller's `keys`, and not the positions
-    its outputs list (core/answer_fields.mojo `answer_grid_candidates`); without the keys any name. An output that is
-    answered under other names of the member's (its "answered_as": a stream's ids or its text) counts by those too."""
+    its outputs list (core/answer_fields.mojo `answer_grid_candidates`); without the keys any name. Audit w1035a: a
+    "nested_result" method (MCMC.summary) answers each output under its dotted name, "x.mean" of the declared "x__mean"
+    (core/member_host_door.mojo: the RESULT's one nesting grammar, Python's result["x"]["mean"]), and under no other."""
     if m.get("grid_candidates") == "one":
         return None if keys is None else set(keys) | {CC.PARTS}
     outputs = [o for o in _dicts(m.get("outputs")) if o.get("name") and o.get("kind") not in ("self", "none")]
@@ -263,8 +264,9 @@ def method_outputs(m, inout=False, keys=None):
             or any(o.get(w) for o in outputs for w in OPEN_OUTPUT)
             or any(a.get("inplace") or a.get("role") == "inout" for a in arrays)):
         return None
+    if isinstance(m.get("nested_result"), str) and m["nested_result"]:
+        return {o["name"].replace(m["nested_result"], ".") for o in outputs}
     names = {o["name"] for o in outputs} | {"value", m.get("name"), CC.PARTS} | SPARSE_PARTS
-    names |= {name for o in outputs for name in o.get("answered_as") or ()}
     return names | ({CC.PAIRS} if {"train", "test"} <= names else set())
 
 
@@ -273,6 +275,11 @@ def function_outputs(f, inout=False):
     if inout or any(o.get("per_item") for o in _dicts(f.get("outputs"))):
         return None
     return CC._function_outputs(f)
+
+
+def answers_several(row):
+    """Whether a method's or function's schema row declares more than one output a call answers."""
+    return sum(1 for o in _dicts((row or {}).get("outputs")) if o.get("name") and o.get("kind") not in ("self", "none")) > 1
 
 
 def answers_state(row):
@@ -528,10 +535,20 @@ class Test:
                 stack += node
         return False
 
-    def expectations(self, expect, names, whose, left_out=()):
+    def expectations(self, expect, names, whose, left_out=(), row=None):
+        form = self.x.get("verify") if isinstance(self.x.get("verify"), dict) else {}
+        given = {"{verify_dir}/" + str(f.get("name")) for of in (self.x, form) for f in _dicts(of.get("files"))}
         for x in _entries(expect):
             name = x.get("name")
             if not isinstance(name, str) or not name:
+                if "relation" in x and answers_several(row):
+                    # (core/verify_run.mojo `_one_public`: without a name it is of the call's one output)
+                    self.refuse("output", "expect: %s answers several outputs: name the one the relation %r is of"
+                                % (whose, x["relation"]))
+                continue
+            if x.get("sha256_of_file", name) in given:
+                self.refuse("output", "expect: the file %r is one the test was given: no call of it wrote it"
+                            % (x.get("sha256_of_file", name),))
                 continue
             if name.startswith("{verify_dir}/") or "sha256_of_file" in x:
                 # (tools/ops/verify_files.py: a scratch file, which a value of the test names for the call that writes it)
@@ -949,17 +966,20 @@ class Test:
         judged = self.judged(calls)
         if judged is not None:
             left_out = self.r.absent(judged["function"], judged.get("values")) if judged.get("function") else ()
-            self.expectations(x.get("expect"), self.outputs(judged), judged.get("function") or judged["method"], left_out)
+            self.expectations(x.get("expect"), self.outputs(judged), judged.get("function") or judged["method"], left_out,
+                              self.row(judged)[1])
         elif not calls and isinstance(x.get("call"), dict):
             cls = self.states["lane"][0]
             m = cls["methods"].get(x["call"].get("method")) if cls else None
             if m is not None and not answers_state(m):
-                self.expectations(x.get("expect"), method_outputs(m, keys=grid_keys(x)), "%s.%s" % (cls["name"], m["name"]))
+                self.expectations(x.get("expect"), method_outputs(m, keys=grid_keys(x)), "%s.%s" % (cls["name"], m["name"]),
+                                  row=m)
         self.leading(calls)
         for item in _dicts(x.get("digests")):
             k = item.get("digest_call")
             if _is_int(k) and 0 <= k < len(calls):
-                self.expectations(item.get("expect"), self.outputs(calls[k]), calls[k].get("function") or calls[k].get("method"))
+                self.expectations(item.get("expect"), self.outputs(calls[k]), calls[k].get("function") or calls[k].get("method"),
+                                  row=self.row(calls[k])[1])
         return self.out
 
     def function_test(self):

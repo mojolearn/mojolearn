@@ -151,18 +151,40 @@ def test_a_grids_setting_is_answered_under_the_callers_keys_and_only_there():
     assert checks("", "alpha", **calls) == [] and checks("", "alhpa", **calls) == ["output"]
 
 
-def test_an_output_answered_under_the_members_names():
-    # lane w1035: a stream's read answers `ids` or `text`, which its one output's "answered_as" says
-    value = {"name": "value", "kind": "data", "dtype": "entry"}
-    stream = {"name": "Stream", "params": [], "methods": [
-        _method("read", [dict(value, answered_as=["ids", "text"])]), _method("info", [value])]}
-    reader = CW.Reader(CW.tables({"functions": [], "estimators": [stream]}))
+def test_a_nested_results_outputs_are_answered_under_dotted_names_and_only_there():
+    # audit w1035a: MCMC.summary declares x__mean and answers x.mean (core/member_host_door.mojo), Python's ["x"]["mean"]
+    columns = [{"name": "x__mean", "kind": "data"}, {"name": "x__mcse_sd", "kind": "data"}]
+    chain = {"name": "Chain", "params": [], "methods": [
+        _method("summary", columns, nested_result="__"), _method("plain", columns)]}
+    reader = CW.Reader(CW.tables({"functions": [], "estimators": [chain]}))
 
     def checks(method, name):
         return sorted({check for check, _why in CW.test_problems(
-            {"estimator": "Stream", "call": {"method": method}, "expect": [{"name": name, "values": [1]}]}, reader)})
-    assert checks("read", "ids") == [] and checks("read", "text") == [] and checks("read", "tokens") == ["output"]
-    assert checks("info", "text") == ["output"] and checks("info", "value") == []
+            {"estimator": "Chain", "call": {"method": method}, "expect": [{"name": name, "values": [1]}]}, reader)})
+    assert checks("summary", "x.mean") == [] and checks("summary", "x.mcse_sd") == []
+    assert checks("summary", "x__mean") == ["output"] and checks("summary", "x.sd") == ["output"]
+    # a method without the mark answers the names as declared
+    assert checks("plain", "x__mean") == [] and checks("plain", "x.mean") == ["output"]
+
+
+def test_a_relation_without_a_name_is_of_a_call_of_one_output():
+    # audit w1035a: core/verify_run.mojo reads it on the call's one public field, and a call of two has none
+    pair = [{"name": "ids", "kind": "data"}, {"name": "far", "kind": "data"}]
+    finder = {"name": "Finder", "params": [], "attributes": [], "methods": [
+        _method("two", pair), _method("one", pair[:1]), _method("itself", pair[:1] + [{"name": "self", "kind": "self"}]),
+        _method("rows")]}
+    reader = CW.Reader(CW.tables({"functions": [], "estimators": [finder]}))
+    groups = {"relation": "partition", "values": [0, 0, 1]}
+
+    def checks(method, *expect, **more):
+        calls = [{"method": method, "digest": True}]
+        return sorted({check for check, _why in CW.test_problems(
+            dict({"estimator": "Finder", "calls": calls, "expect": list(expect)}, **more), reader)})
+    assert checks("two", groups) == ["output"] and checks("two", dict(groups, name="ids")) == []
+    assert checks("one", groups) == [] and checks("itself", groups) == [] and checks("rows", groups) == []
+    # the same of a rider's
+    rider = {"digests": [{"lane": "r", "digest_call": 0, "expect": [groups]}]}
+    assert checks("two", **rider) == ["output"] and checks("one", **rider) == []
 
 
 def test_a_later_array_reads_a_field_the_earlier_answer_has():
