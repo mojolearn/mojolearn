@@ -6,7 +6,7 @@
 \usage{
 scorecard_points(binning, coef, intercept, ..., scaling_method = NULL,
     scaling_method_params = NULL, intercept_based = FALSE, reverse_scorecard = FALSE,
-    rounding = FALSE, device = NULL)
+    rounding = FALSE, metric_special = 0, metric_missing = 0, device = NULL)
 }
 \arguments{
 \item{binning}{an array (F64). The binning woe_binning returned.}
@@ -17,6 +17,8 @@ scorecard_points(binning, coef, intercept, ..., scaling_method = NULL,
 \item{intercept_based}{Shift each feature's points so its lowest bin has 0; the shifts' sum is the intercept term (default FALSE).}
 \item{reverse_scorecard}{Higher scores for a higher event probability (default FALSE).}
 \item{rounding}{Round the points to integers (half to even) (default FALSE).}
+\item{metric_special}{The weight of evidence of the special bin in the points: a number, or 'empirical' for the bin's own. Give the value woe_transform was given for the regression (default 0).}
+\item{metric_missing}{The weight of evidence of the missing bin in the points: a number, or 'empirical' for the bin's own. Give the value woe_transform was given for the regression (default 0).}
 \item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

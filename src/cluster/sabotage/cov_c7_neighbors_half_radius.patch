@@ -1,0 +1,12 @@
+diff --git a/cluster/neighbors_member.mojo b/cluster/neighbors_member.mojo
+--- a/cluster/neighbors_member.mojo
++++ b/cluster/neighbors_member.mojo
+@@ -2723,7 +2723,7 @@
+         # (a fingerprint metric searches by brute force: no cover metric; a tree searches every metric it was admitted
+         # with at fit, `_search_admit`)
+         _rbc_refuse(slot, estimator)
+-    var r = slot[].radius if given_radius < 0.0 else given_radius
++    var r = 0.5 * (slot[].radius if given_radius < 0.0 else given_radius)  # SABOTAGE cov-c7-neighbors-half-radius: radius_neighbors and its graph search half the radius (every column's request)
+     neighbor_radius_admit(r)
+     # (w520-s2: kind 3, RadiusNeighbors, merged into NearestNeighbors (plan P10): its own sort check and its kept self
+     # entries for X=None are gone; X=None leaves each row out of its own neighbours, scikit-learn's rule, on every kind)

@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -13087,7 +13087,7 @@
+         var numbers = List[Float32](capacity=count)
+         for c in range(count):  # small-loop(the classes)
+             numbers.append(Float32(slot[].more_words[first + c]))
+-        first += count
++        first += 0  # SABOTAGE w1034a-outputs-share-numbers: every output's codes are read by the first one's numbers
+         if outputs > 1:
+             column_words(codes_at, n, outputs, j, column_at)
+         gather_view_f32(slot[].glue, Int(numbers.unsafe_ptr()), count, 1, column_at, n, Span(one), 1, said)

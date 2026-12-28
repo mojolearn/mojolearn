@@ -11,13 +11,13 @@ isomap(..., n_neighbors = 5, radius = NULL, n_components = 2, eigen_solver = "au
 }
 \arguments{
 \item{n_neighbors}{Neighbors of each point; None with a `radius` (default 5).}
-\item{radius}{Neighborhood radius; used when `n_neighbors` is None (default NULL).}
+\item{radius}{Neighborhood radius; used when `n_neighbors` is None. With neighbors_algorithm 'kd_tree' or 'ball_tree' the rows within it are found by one radius query of that tree (default NULL).}
 \item{n_components}{Embedding dimension (default 2).}
 \item{eigen_solver}{The solver of the kernel's largest eigenvalues. 'dense': the full eigendecomposition. 'arpack': the Lanczos iteration, which raises when it does not converge (with n_components not below the number of samples the dense solver computes them, as SciPy's eigsh does). 'auto': the Lanczos iteration with more than 200 samples and fewer than 10 components, else 'dense' (default "auto").}
 \item{tol}{Convergence tolerance of the 'arpack' iteration: it stops when its largest residual is at most `tol` times the largest eigenvalue. 0 is the smallest that float32 reaches, 1e-7. The dense solver does not read it (default 0).}
 \item{max_iter}{The most rounds of the 'arpack' iteration; it raises when they are not enough. The first round builds max(2 n_components + 1, 20) basis vectors and each further one doubles them, up to 600. None: no limit but that one. The dense solver does not read it (default NULL).}
 \item{path_method}{'auto', 'FW' (Floyd-Warshall) or 'D' (Dijkstra). Every name gives the same geodesic distances by the same computation, one exact Dijkstra search from each row; the name changes neither the result nor the cost (default "auto").}
-\item{neighbors_algorithm}{'auto' (the default) and 'brute' find the neighbors from the pairwise distances. 'kd_tree' and 'ball_tree' build that tree over the fitted rows and take the neighbors, at fit and at transform, from one k-nearest-neighbors query of it; the later steps are the same (default "auto").}
+\item{neighbors_algorithm}{'auto' (the default) and 'brute' find the neighbors from the pairwise distances. 'kd_tree' and 'ball_tree' build that tree over the fitted rows once and take the neighbors, at fit and at each transform, from one query of it; the later steps are the same (default "auto").}
 \item{n_jobs}{Accepted for scikit-learn compatibility; the work runs on every core (default NULL).}
 \item{metric}{Distance metric of the neighborhood graph (default "minkowski").}
 \item{p}{Power of the Minkowski metric (default 2).}

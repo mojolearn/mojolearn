@@ -1,5 +1,5 @@
 function varargout = zpk2ss(varargin)
-%ZPK2SS  The state-space matrices A, B, C, D of a filter given by zeros, poles and gain, in controller canonical form (scipy.signal.zpk2ss). Roots without conjugates give the real parts of their polynomials' coefficients. Example: zpk2ss([-3], [-1, -2], 2) is ([[-3, -2], [1, 0]], [[1], [0]], [[2, 6]], [[0]]).
+%ZPK2SS  The state-space matrices A, B, C, D of a filter given by zeros, poles and gain, in controller canonical form (scipy.signal.zpk2ss). The matrices are complex128 where the zeros or the poles do not come in conjugate pairs, else float64. Example: zpk2ss([-3], [-1, -2], 2) is ([[-3, -2], [1, 0]], [[1], [0]], [[2, 6]], [[0]]).
 %   [A, B, C, D] = mojolearn.signal.zpk2ss(z, p, k, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     z: an array (F64/C128). The zeros, complex or real, 1-D.

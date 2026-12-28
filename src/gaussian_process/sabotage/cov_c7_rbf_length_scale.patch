@@ -1,0 +1,12 @@
+diff --git a/gaussian_process/gp_binding_entries.mojo b/gaussian_process/gp_binding_entries.mojo
+--- a/gaussian_process/gp_binding_entries.mojo
++++ b/gaussian_process/gp_binding_entries.mojo
+@@ -162,7 +162,7 @@
+                 leaf_ls.append(tp.unsafe_load(off + i))
+             off += ln
+             if k == GP_K_RBF:
+-                stack.append(gp_kernel_rbf(leaf_ls))
++                stack.append(gp_kernel_rbf(List[Float32](length=ln, fill=Float32(1.0))))  # SABOTAGE cov-c7-gp-rbf-length-scale: an RBF's length scales read as 1
+             else:
+                 stack.append(gp_kernel_matern(leaf_ls, param))
+         elif k == GP_K_SUM or k == GP_K_PROD:

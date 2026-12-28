@@ -1,5 +1,5 @@
 function varargout = precision_recall_fscore_support(varargin)
-%PRECISION_RECALL_FSCORE_SUPPORT  Precision, recall, F-beta and support (scikit-learn's precision_recall_fscore_support).
+%PRECISION_RECALL_FSCORE_SUPPORT  Precision, recall, F-beta and support (scikit-learn's precision_recall_fscore_support). Multilabel targets are two matrices of samples x labels of 0 and 1.
 %   [precision, recall, fbeta_score, support] = mojolearn.metrics.precision_recall_fscore_support(y_true, y_pred, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     y_true: an array (labels). The true labels, one per sample.
@@ -8,7 +8,7 @@ function varargout = precision_recall_fscore_support(varargin)
 %     sample_weight: an array (F32), optional. One weight per sample; None weighs every sample 1.
 %     beta: The weight of recall in the F-score (float, default 1.0).
 %     pos_label: The positive class of average='binary' (int|bool|str|None, default 1).
-%     average: None (the per-label arrays), 'binary', 'micro', 'macro' or 'weighted'; 'samples' is refused (multilabel) (str|None, default null).
+%     average: None (the per-label arrays), 'binary', 'micro', 'macro' or 'weighted'; of targets given as a matrix of samples x labels also 'samples', the mean of the samples' own scores (str|None, default null).
 %     warn_for: The metrics whose zero-division warning is raised ('precision', 'recall', 'f-score') (str|tuple|list, default null).
 %     zero_division: The value of a zero denominator: 'warn', 0.0, 1.0 or np.nan (str|int|float, default "warn").
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).

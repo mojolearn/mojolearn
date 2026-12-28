@@ -9,7 +9,7 @@ function varargout = cross_val_predict(varargin)
 %     cv: None (five folds), an int, or a splitter that holds out every row once (int|estimator|None, default null).
 %     n_jobs: The most fits that run at once; None uses every core (int|None, default null).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (int, default 0).
-%     params: scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name (dict|None, default null).
+%     params: What each fold's fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fold's fit reads its training rows'. A Pipeline as the estimator takes its steps' own, {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises TypeError (dict|None, default null).
 %     pre_dispatch: Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone (str|int, default "2*n_jobs").
 %     method: The prediction method called on each fold's held-out rows (str, default "predict").
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

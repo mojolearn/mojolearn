@@ -1,0 +1,24 @@
+diff --git a/core/member_names.mojo b/core/member_names.mojo
+--- a/core/member_names.mojo
++++ b/core/member_names.mojo
+@@ -156,7 +156,7 @@
+     var base = m.names_prefix.copy() if m.names_prefix.byte_length() > 0 else e.name.lower()
+     var shown = List[UInt8]()
+     for i in range(max(count, 0)):  # small-loop(the output's names, once per call)
+-        var one = base + String(i)
++        var one = base + String(i + 1)  # SABOTAGE cov-c7-feature-names (lane w1020): the columns numbered from 1
+         var bytes = one.as_bytes()
+         for b in range(len(bytes)):  # small-loop(the bytes of one name)
+             shown.append(bytes[b])
+diff --git a/core/member_names_rules.mojo b/core/member_names_rules.mojo
+--- a/core/member_names_rules.mojo
++++ b/core/member_names_rules.mojo
+@@ -195,7 +195,7 @@
+ def _pack(names: List[String]) -> ResultArray:
+     """The ONE TEXT field "names" of the RESULT: the names NUL-ended, back to back (core/member_names.mojo's form)."""
+     var shown = List[UInt8]()
+     for i in range(len(names)):  # small-loop(the output's names, once per call)
+-        var bytes = names[i].as_bytes()
++        var bytes = names[len(names) - 1 - i].as_bytes()  # SABOTAGE cov-c7-feature-names: the last name first
+         for b in range(len(bytes)):  # small-loop(the bytes of one name)
+             shown.append(bytes[b])

@@ -1,12 +1,12 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -12776,7 +12776,7 @@
-             raise Error("ValueError: mojolearn: a frozen classifier of text labels answers no number in a regressor's place")
+@@ -12970,7 +12970,7 @@
+         counts = meta_output_counts(labels)
          codes = List[Int32](length=max(call[].y.rows, 1), fill=Int32(0))
      else:
--        labels = member_labels_encode(call[].y, String("the estimator"), codes, MEMBER_LABELS_CLASSES)
-+        labels = member_labels_encode(call[].y, String("the estimator"), codes, MEMBER_LABELS_ANY_NUMBER)  # SABOTAGE w1034-numbers-of-any-kind: fractions pass for classes
-         if meta_unlabelled_class(labels) >= 0 and _semi_unit(slot[].plans[0]):
-             raise Error("NotImplementedError: mojolearn: an estimator that reads the label -1 as no label, in a "
-                         + "regressor's place, is fitted on a y that holds no -1")
+-        member_labels_encode_columns(call[].y, String("the estimator"), codes, labels, counts, MEMBER_LABELS_CLASSES)
++        member_labels_encode_columns(call[].y, String("the estimator"), codes, labels, counts, MEMBER_LABELS_ANY_NUMBER)  # SABOTAGE w1034-numbers-of-any-kind: fractions pass for classes
+         var semi = _semi_unit(slot[].plans[0])
+         for j in range(len(labels) if semi else 0):  # small-loop(the outputs)
+             if meta_unlabelled_class(labels[j]) >= 0:

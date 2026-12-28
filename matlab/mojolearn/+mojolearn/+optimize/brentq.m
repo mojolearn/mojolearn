@@ -1,5 +1,5 @@
 function varargout = brentq(varargin)
-%BRENTQ  Find a root of f in the interval [a, b] by Brent's method with inverse quadratic extrapolation (SciPy's brentq), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
+%BRENTQ  Find a root of f in the interval [a, b] by Brent's method with inverse quadratic extrapolation (SciPy's brentq), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
 %   [root, iterations, function_calls, converged, flag, method] = mojolearn.optimize.brentq(f, a, b, args, xtol, rtol, maxiter, full_output, disp, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     f: The function: a UserObjective whose program takes one value and answers one (estimator|None, default null).
@@ -12,7 +12,7 @@ function varargout = brentq(varargin)
 %     full_output: True returns, after the root, the values of SciPy's RootResults: iterations, function_calls, converged, flag, method (bool, default false).
 %     disp: Raise when maxiter iterations do not converge; False returns the last estimate (bool, default true).
 %     numeric_mode: Numeric mode of this call: None or this library's own (the answer is the same in both) (str|None, default null).
-%     device: Accepted for every function of this library; the solve runs on the CPU for every device (str|None, default null).
+%     device: Accepted for every function of this library; a program that holds an array of data is evaluated on the library's device, any other on the CPU (str|None, default null).
 %   Outputs, in this order: root, iterations, function_calls, converged, flag, method
 %     root: The root.
 %     iterations: With full_output: iterations.

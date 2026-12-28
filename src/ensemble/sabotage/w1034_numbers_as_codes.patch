@@ -1,12 +1,12 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -12810,7 +12810,7 @@
-     _codes_into(slot, 0, slot[].states[0], rows, Int(codes.unsafe_ptr()))
-     var numbers = List[Float32](capacity=len(slot[].more_words))
-     for c in range(len(slot[].more_words)):  # small-loop(the classes)
--        numbers.append(Float32(slot[].more_words[c]))
-+        numbers.append(Float32(c))  # SABOTAGE w1034-numbers-as-codes: a classifier in a regressor's place answers its class codes
-     var one: List[Int32] = [Int32(0)]
-     var said = List[Float32](length=n, fill=0.0)
-     gather_view_f32(slot[].glue, Int(numbers.unsafe_ptr()), len(numbers), 1, Int(codes.unsafe_ptr()), n, Span(one), 1, said)
+@@ -13086,7 +13086,7 @@
+         var count = Int(slot[].more_codes[j]) if outputs > 1 else len(slot[].more_words)
+         var numbers = List[Float32](capacity=count)
+         for c in range(count):  # small-loop(the classes)
+-            numbers.append(Float32(slot[].more_words[first + c]))
++            numbers.append(Float32(c))  # SABOTAGE w1034-numbers-as-codes: a classifier in a regressor's place answers its class codes
+         first += count
+         if outputs > 1:
+             column_words(codes_at, n, outputs, j, column_at)

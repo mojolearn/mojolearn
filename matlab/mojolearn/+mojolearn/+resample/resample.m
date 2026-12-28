@@ -3,11 +3,11 @@ function varargout = resample(varargin)
 %   [resampled] = mojolearn.resample.resample(arrays, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     arrays: an array (F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL/DATETIME_NS/DATETIME/text), optional, or a cell of them. The arrays to resample, in order, all with the same number of rows; each is taken as given in its dtype (no cast, so an int64 above 2**53 stays exact; a bool column stays bool; a datetime or timedelta column stays one, in its own unit; a text column stays text, given as its values and their bytes) and at its rank (rows the first axis), and its rows are moved as bytes. Given unnamed (each item keyed "arrays": Python's resample(*arrays)), they answer "resampled" as a list in their order, and ONE array answers as itself. A table's columns may be given by name (keys "arrays.<column>"): each answers "resampled.<column>". None given: no output.
+%     stratify: an array (labels), optional. Class labels, one a row (numbers or texts; a matrix: each distinct row is a class). The draw is then shared over the classes in proportion to their rows, each class's share drawn from its own rows and the whole put in a random order: a class gets the whole part of its share, and the rows left over go to the largest remainders, the lower class first where two are equal (scikit-learn picks among equal ones at random). None (the default): no classes.
+%     sample_weight: an array (F64), optional. How likely each row is to be drawn, in proportion, not negative; with replace=True and without stratify only, as in scikit-learn. A weight below about 5e-10 of the largest may count as 0. None (the default): every row alike.
 %     replace: Draw with replacement (Python's truthiness) (bool, default true).
 %     n_samples: Number of rows to draw; None means the array's length (int|None, default null).
 %     random_state: Seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|estimator, default 0).
-%     stratify: Not supported: any value other than None is refused (array|None, default null).
-%     sample_weight: Not supported: any value other than None is refused (array|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: resampled
