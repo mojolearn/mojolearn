@@ -330,6 +330,7 @@ def _fill_spread[CELL: Int](ctx: DeviceContext, mut t: MetricTable, todo: Device
     var lists = List[DeviceBuffer[DType.int32]]()
     var starts = List[Int]()
     var most = 0
+    var chosen = todo.copy()  # (the caller's buffer, by reference: a view is taken from a var)
     ctx.synchronize()  # (the listed rows are written by the root's launches)
     for rank in range(owners):  # driver-loop: over the devices
         var at = count * rank // owners
@@ -338,7 +339,7 @@ def _fill_spread[CELL: Int](ctx: DeviceContext, mut t: MetricTable, todo: Device
         most = max(most, rows)
         parts.append(t.peers[rank].enqueue_create_buffer[DType.float32](rows * t.m))
         if listed:
-            var view = todo.create_sub_buffer[DType.int32](at, rows)
+            var view = chosen.create_sub_buffer[DType.int32](at, rows)
             lists.append(peer_clone(ctx, t.peers[rank], view))
             t.peers[rank].synchronize()
             _ = view^
