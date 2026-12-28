@@ -14,57 +14,23 @@ The meta-estimators that hand codes of their own (a Voting, a Stacking, a Baggin
 label encoder makes -1 a class there.
 
 Where the meta-estimator reads -1 as a class beside that: a search's folds and scores (msel_search_run.mojo
-`MselSearchPlan.semi`), a Pipeline's other steps that read y (ensemble_member.mojo `_fit_pipe`), a calibration's classes
-(`_fit_cal`): those keep y's own classes and take the mark back from its place among them.
+`MselSearchPlan.semi`), a Pipeline's other steps that read y (ensemble_member.mojo `_pipe_step_codes`), a calibration's
+classes (`_cal_semi_targets`), a chain's columns (`_chain_semi`): those keep y's own classes and take the mark back from its
+place among them. The words of the labels alone are core/meta_words.mojo's, which the member reads too.
 
 SECOND BINARY: no state. Cost: for a fit whose estimator is no such one, the compares of `meta_plan_semi`; for the others
 one pass over the rows' codes, over the host's cores, beside the encode that made them.
 """
-from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.member_abi import MemberPlan, MEMBER_I64
-from core.member_labels_types import MemberLabels
-from core.meta_words import MetaAdmitFit
-from ensemble.ensemble_member import (
-    meta_plan_semi, meta_plan_search_kept, SEMI_NONE, SEMI_ENDS, SEMI_BINARY, SEMI_CALIBRATED,
+from core.member_abi import MemberPlan
+from core.meta_words import (
+    MetaAdmitFit, meta_unlabelled_class, meta_labels_without, meta_unlabelled_kept, meta_unlabelled_places,
+    meta_semi_binary_refusal, meta_semi_calibrated_refusal,
 )
-
-
-def meta_unlabelled_class(labels: MemberLabels) -> Int:
-    """The class code of the number -1 among a fit's labels, else -1 (a text never is it). Once per fit."""
-    if labels.is_text():
-        return -1
-    for c in range(labels.count()):  # small-loop(the fit's classes, once per fit)
-        if labels.dtype == MEMBER_I64:
-            if bitcast[DType.int64](labels.words[c]) == Int64(-1):
-                return c
-        elif bitcast[DType.float64](labels.words[c]) == -1.0:
-            return c
-    return -1
-
-
-def meta_labels_without(labels: MemberLabels, u: Int) -> MemberLabels:
-    """These numeric classes without class `u`."""
-    var words = List[UInt64](capacity=labels.count())
-    for c in range(labels.count()):  # small-loop(the classes)
-        if c != u:
-            words.append(labels.words[c])
-    return MemberLabels(labels.dtype, words^)
-
-
-def meta_unlabelled_kept(labels: MemberLabels) -> List[Int]:
-    """[how many classes y holds, the place among them of each one but -1]: what the RUN of a search and a calibration read
-    beside codes that leave -1 out. Empty when y holds no -1."""
-    var kept = List[Int]()
-    var u = meta_unlabelled_class(labels)
-    if u < 0:
-        return kept^
-    kept.append(labels.count())
-    for c in range(labels.count()):  # small-loop(the classes)
-        if c != u:
-            kept.append(c)
-    return kept^
+from ensemble.ensemble_member import (
+    meta_plan_semi, meta_plan_search_kept, SEMI_NONE, SEMI_ENDS, SEMI_CALIBRATED,
+)
 
 
 def meta_output_codes(mut fit: MetaAdmitFit, j: Int, var place: List[Int32]):
@@ -92,23 +58,11 @@ def meta_unlabel(mut fit: MetaAdmitFit, j: Int) -> Bool:
     var u = meta_unlabelled_class(fit.labels[j])
     if u < 0:
         return False
-    var place = List[Int32](capacity=fit.labels[j].count())
-    for c in range(fit.labels[j].count()):  # small-loop(the classes)
-        place.append(Int32(-1) if c == u else Int32(c if c < u else c - 1))
-    meta_output_codes(fit, j, place^)
+    meta_output_codes(fit, j, meta_unlabelled_places(fit.labels[j].count(), u))
     fit.labels[j] = meta_labels_without(fit.labels[j], u)
     if j < len(fit.counts):
         fit.counts[j] = fit.labels[j].count()
     return True
-
-
-def meta_semi_binary_refusal(count: Int) -> String:
-    """A threshold classifier over an estimator that knows one class fewer than y's `count`, -1 among them: scikit-learn
-    refuses more than two at the fit (`type_of_target`) and an estimator of one at every predict
-    (`_get_response_values_binary`): both at the fit here."""
-    if count > 2:
-        return String("ValueError: Only binary classification is supported. Unknown label type: multiclass")
-    return "ValueError: Expected 'estimator' to be a binary classifier. Got " + String(count - 1) + " classes instead."
 
 
 def meta_semi_admit(plan: MemberPlan, mut fit: MetaAdmitFit, owner: String) raises -> Int:
@@ -126,9 +80,7 @@ def meta_semi_admit(plan: MemberPlan, mut fit: MetaAdmitFit, owner: String) rais
         for j in range(1, len(fit.labels)):  # small-loop(the outputs: one calibration is copied for each)
             if (meta_unlabelled_class(fit.labels[j]) != meta_unlabelled_class(fit.labels[0])
                     or (len(kept) > 0 and fit.labels[j].count() != fit.labels[0].count())):
-                raise Error("ValueError: mojolearn: " + owner + ": a CalibratedClassifierCV over an estimator that reads -1 "
-                            + "as no label is copied for every output, so -1 must stand at one place in each output's "
-                            + "sorted classes, or in none")
+                raise Error(meta_semi_calibrated_refusal(owner))
         meta_plan_search_kept(holder, kept)
         return semi
     for j in range(len(fit.labels)):  # small-loop(the outputs of y)

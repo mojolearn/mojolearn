@@ -10,6 +10,7 @@ core/meta_admit_named.mojo, core/meta_admit.mojo, core/meta_admit_search.mojo, c
 modules import them back, so every statement is the one it was. A split build's front compiles this file and calls the
 META members through core/seam_meta.mojo (the meta unit). Imports no member and no kernel.
 """
+from std.memory import bitcast
 from core.member_abi import MemberPlan, MemberMatrix, MEMBER_CAN_CLASSIFIER, MEMBER_I32, MEMBER_I64, MEMBER_BLOCK_FAMILY
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_labels_types import MemberLabels
@@ -198,6 +199,69 @@ struct MetaNested(Copyable, Movable):
     def has(self, needs: Int) -> Bool:
         """Its kind answers every bit of `needs`."""
         return (self.mask & needs) == needs
+
+
+# ---- the label -1 as "no label" (ensemble/meta_unlabelled.mojo's module note)
+
+
+def meta_unlabelled_class(labels: MemberLabels) -> Int:
+    """The class code of the number -1 among a fit's labels, else -1 (a text never is it). Once per fit."""
+    if labels.is_text():
+        return -1
+    for c in range(labels.count()):  # small-loop(the fit's classes, once per fit)
+        if labels.dtype == MEMBER_I64:
+            if bitcast[DType.int64](labels.words[c]) == Int64(-1):
+                return c
+        elif bitcast[DType.float64](labels.words[c]) == -1.0:
+            return c
+    return -1
+
+
+def meta_labels_without(labels: MemberLabels, u: Int) -> MemberLabels:
+    """These numeric classes without class `u`."""
+    var words = List[UInt64](capacity=labels.count())
+    for c in range(labels.count()):  # small-loop(the classes)
+        if c != u:
+            words.append(labels.words[c])
+    return MemberLabels(labels.dtype, words^)
+
+
+def meta_unlabelled_kept(labels: MemberLabels) -> List[Int]:
+    """[how many classes y holds, the place among them of each one but -1]: what the RUN of a search and a calibration read
+    beside codes that leave -1 out. Empty when y holds no -1."""
+    var kept = List[Int]()
+    var u = meta_unlabelled_class(labels)
+    if u < 0:
+        return kept^
+    kept.append(labels.count())
+    for c in range(labels.count()):  # small-loop(the classes)
+        if c != u:
+            kept.append(c)
+    return kept^
+
+
+def meta_unlabelled_places(count: Int, u: Int) -> List[Int32]:
+    """The code of each of `count` classes once class `u`, the label -1, is none: -1 for it, the others numbered without
+    it."""
+    var place = List[Int32](capacity=count)
+    for c in range(count):  # small-loop(the classes)
+        place.append(Int32(-1) if c == u else Int32(c if c < u else c - 1))
+    return place^
+
+
+def meta_semi_binary_refusal(count: Int) -> String:
+    """A threshold classifier over an estimator that knows one class fewer than y's `count`, -1 among them: scikit-learn
+    refuses more than two at the fit (`type_of_target`) and an estimator of one at every predict
+    (`_get_response_values_binary`): both at the fit here."""
+    if count > 2:
+        return String("ValueError: Only binary classification is supported. Unknown label type: multiclass")
+    return "ValueError: Expected 'estimator' to be a binary classifier. Got " + String(count - 1) + " classes instead."
+
+
+def meta_semi_calibrated_refusal(owner: String) -> String:
+    """One calibration is copied for every output, so it is told of one place of the label -1."""
+    return ("ValueError: mojolearn: " + owner + ": a CalibratedClassifierCV over an estimator that reads -1 as no label is "
+            + "copied for every output, so -1 must stand at one place in each output's sorted classes, or in none")
 
 
 # ---- the fit-time admission's answer (core/meta_admit.mojo, moved unchanged)
