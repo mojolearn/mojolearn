@@ -550,6 +550,25 @@ def _member_said(plan: MemberPlan, state: Int, operation: Int, features: Int, ta
         return MEMBER_DTYPE_UNSAID
 
 
+def _member_said_with(plan: MemberPlan, call: MemberCall, operation: Int, options: List[Float64]) -> Int:
+    """`_member_said` for a call with option words: the dtype of an answer the member sizes by them, which is one that
+    gives its rows (`member_host_call_result`'s rule); MEMBER_DTYPE_UNSAID when it sizes none so. Once per call with
+    option words and a wide dst."""
+    try:
+        var ask = MemberCall(plan.route, call.state)
+        ask.flags = operation | MEMBER_FIT_OPTIONS
+        ask.params = Int(options.unsafe_ptr())
+        ask.param_count = len(options)
+        ask.x.rows = call.x.rows
+        ask.x.cols = call.x.cols
+        ask.y.cols = call.y.cols if call.y.given() else 0
+        _ = member_call(plan.member, MEMBER_OP_OUTPUTS, ask)
+        _ = len(options)  # read through its address above
+        return ask.out_dtype if ask.dst.rows > 0 and ask.out_cols > 0 else MEMBER_DTYPE_UNSAID
+    except:
+        return MEMBER_DTYPE_UNSAID
+
+
 def _member_cols(plan: MemberPlan, state: Int, operation: Int, features: Int) -> Int:
     """The member's own column count of `operation`'s output for its live `state` (MEMBER_OP_OUTPUTS `out_cols`), 1
     when it does not answer: a recurrent classifier fitted with output='sequence' answers its steps per row
@@ -2850,7 +2869,13 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
         if (call.flags & MEMBER_FAMILY_QUERY) == 0:
             # a float64 / int64 dst or a labelled predict: the member's own dtype (module note), one OUTPUTS call per
             # such call; a float32 / int32 dst pays the compares only (lanes cfix-a, cfix-b, cfix-shared)
-            said = _member_said(plan, call.state, operation, call.x.cols, call.y.cols if call.y.given() else 0)
+            # (lane w1057) with option words, the member's dtype for THIS call where it sizes one by them
+            # (GradientBoosting's predict(prediction_type='Probability') of a binary loss: float64 pairs, its plain
+            # predict float32 classes)
+            if len(options) > 0:
+                said = _member_said_with(plan, call, operation, options)
+            if said == MEMBER_DTYPE_UNSAID:
+                said = _member_said(plan, call.state, operation, call.x.cols, call.y.cols if call.y.given() else 0)
         else:
             # a family query is not sized by OUTPUTS of its own operation (OUTPUTS answers the plain one): one sized
             # as another method (its schema "size_as": SVC.predict_log_proba as predict_proba, lane M-SVM SN1) takes

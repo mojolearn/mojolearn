@@ -12,6 +12,15 @@ from core.soft_f64 import sf64_exp, sf64_from_f32, sf64_to_f32
 def exp_link_value(raw: Float32) -> Float32:
     """exp(raw): soft binary64, rounded to float32, flushed."""
     return ftz(sf64_to_f32(sf64_exp(sf64_from_f32(raw))))
+
+
+@always_inline
+def binary_class_value(raw: Float32) -> Float32:
+    """(lane w1057) The class code of a binary row as GradientBoosting's predict answers it: 1 above a raw score of 0,
+    CatBoost's rule; a subnormal score is 0 on every column."""
+    return Float32(1.0) if ftz(raw) > Float32(0.0) else Float32(0.0)
+
+
 def pinned_start_centre(bias: Float64, bias_rest: List[Float64], dim: Int) -> Float32:
     """(lane w1049) The centre of a MultiClass model's starting scores: their mean over all dim + 1 classes, the pinned
     last class's start being 0 (`bias` is column 0's, `bias_rest` the others'; empty: every column starts at `bias`).
