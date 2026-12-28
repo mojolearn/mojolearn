@@ -45,8 +45,7 @@ from gbdt.host.gbdt_oracle_depthwise import (
     _ns_partition,
 )
 from gbdt.host.gbdt_oracle_eval import GbdtHostEval, gbdt_eval_add_tree, gbdt_eval_detector
-from gbdt.metrics.optimal_const_for_loss import QUANTILE_CONST_DELTA
-from gbdt.metrics.sample_quantile import calculate_weighted_target_quantile
+from gbdt.metrics.sample_quantile import calc_sample_quantile
 from gbdt.host.gbdt_oracle_losses import (
     GBDT_LEAF_GRADIENT,
     GBDT_LEAF_NEWTON,
@@ -183,14 +182,17 @@ def gbdt_host_fit_stages[count_drawn: Bool](
     # device driver's statements (gbdt/methods/stage_boosting.mojo). `grad_loss` is the loss the tree's gradient and
     # the curves read: the fit's own, or the Huber loss at each stage's threshold
     var huber = options.huber_level > 0.0
-    if huber and (options.class_trees or bootstrap_on or params.loss.objective != GBDT_OBJ_MAE):
-        raise Error("the Huber stage runs over an absolute-error fit of one output, without a bootstrap")
+    if huber and (options.class_trees or params.loss.objective != GBDT_OBJ_MAE):
+        raise Error("the Huber stage runs over an absolute-error fit of one output")
     var grad_loss = params.loss
     if huber:
         grad_loss.objective = GBDT_OBJ_HUBER
         grad_loss.method = GBDT_LEAF_GRADIENT
         grad_loss.iterations = 1
     var huber_fv = Float32(0.0)
+    # the weights its leaves are estimated over: the rows', or with subsample < 1 the tree's own sample's (the device
+    # driver's `drawn`; the weight plane comes first in the search's two, and only it is read)
+    var drawn = weights.copy() if huber else List[Float32]()
     stage_constraints_check(split_constraints, n_features)
 
     # ---- the grid and the indices ----
@@ -293,11 +295,11 @@ def gbdt_host_fit_stages[count_drawn: Bool](
                 if stage > 0:
                     # the stage before's loss at ITS threshold, as scikit-learn's train_score_ reads it
                     huber_fv = _loss_value(grad_loss, targets[k], points[k], n_rows, weights)
-                # this stage's threshold: the level's quantile of every row's absolute residual
-                grad_loss.kernel_alpha = calculate_weighted_target_quantile(
-                    _abs_residuals(targets[k], points[k], n_rows), weights, len(weights) > 0, options.huber_level,
-                    QUANTILE_CONST_DELTA,
-                )
+                # this stage's threshold: the level's lower percentile of EVERY row's absolute residual, no tie step
+                # (`percentile_lower_device`, the device driver's note)
+                grad_loss.kernel_alpha = Float32(calc_sample_quantile(
+                    _abs_residuals(targets[k], points[k], n_rows), weights, options.huber_level, len(weights) > 0,
+                ))
             if is_logloss:
                 _logloss_search_pass(targets[k], points[k], n_rows, border, stats, fv_part, mag_part, weights)
             else:
@@ -313,6 +315,8 @@ def gbdt_host_fit_stages[count_drawn: Bool](
                 )
                 mags[0] = bm[0]
                 mags[1] = bm[1]
+                if huber:
+                    drawn = stats.copy()
             var tree_params = params
             if options.bag_gain:
                 tree_params.min_split_gain = stage_split_bound(params.min_split_gain, mags[0])
@@ -390,11 +394,11 @@ def gbdt_host_fit_stages[count_drawn: Bool](
                 var moved = points[k].copy()
                 var medians = _estimate_leaves_for_loss(
                     params.loss, targets[k], moved, row_index, offsets, sizes, n_rows, base.l2_leaf_reg,
-                    weights=weights,
+                    weights=drawn,
                 )
                 _ = rescale_apply_leaves_host(moved, medians, Float32(1.0), row_index, offsets, sizes, n_bins)
                 var clipped = _estimate_leaves_for_loss(
-                    grad_loss, targets[k], moved, row_index, offsets, sizes, n_rows, Float32(0.0), weights=weights,
+                    grad_loss, targets[k], moved, row_index, offsets, sizes, n_rows, Float32(0.0), weights=drawn,
                 )
                 if len(medians) != len(clipped):
                     raise Error("the Huber stage's two estimates hold " + String(len(medians)) + " and "

@@ -18,8 +18,9 @@ def exp_link_value(raw: Float32) -> Float32:
 def twice_margin(raw: Float32) -> Float32:
     """(audit w1049a) Twice a raw score, exact in float32: GradientBoostingClassifier(loss='exponential')'s probability of
     class 1 is the sigmoid of it (sklearn/_loss/loss.py ExponentialLoss: expit(2 raw_prediction), the half logit link).
-    One body for the device links and the host column's."""
-    return raw + raw
+    One body for the device links and the host column's; a subnormal score is 0 on every column."""
+    var margin = ftz(raw)
+    return margin + margin
 
 
 def pinned_start_centre(bias: Float64, bias_rest: List[Float64], dim: Int) -> Float32:
@@ -42,8 +43,8 @@ def pinned_start_centre(bias: Float64, bias_rest: List[Float64], dim: Int) -> Fl
 @always_inline
 def raw_centred(raw: Float32, centre: Float32) -> Float32:
     """One class's raw score as decision_function answers it: less the starting scores' centre
-    (`pinned_start_centre`); one float32 subtraction, the same on the host column and every device."""
-    return raw - centre
+    (`pinned_start_centre`); one float32 subtraction, flushed, the same on the host column and every device."""
+    return ftz(raw - centre)
 
 
 @always_inline

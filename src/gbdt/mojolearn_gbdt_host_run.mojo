@@ -134,10 +134,12 @@ from gbdt.grid_creator.binarization import (
 from gbdt.metrics.optimal_const_for_loss import (
     calc_one_dimensional_optimum_const_approx,
 )
+from gbdt.metrics.percentile_body import leaf_is_percentile, leaf_is_solved
 from gbdt.metrics.sample_quantile import (
     calculate_optimal_const_approx_for_mape,
     calculate_weighted_target_quantile,
     host_weighted_l2,
+    percentile_start,
 )
 from gbdt.metrics.optimal_const_for_loss import (
     calc_one_dimensional_optimum_const_approx,
@@ -354,7 +356,7 @@ def _resolve_pointwise_loss(
             raise Error("Newton leaves estimation method is not supported for " + name + " loss function")
         if objective == GBDT_OBJ_LQ and loss_q < Float32(2.0):
             raise Error("Newton leaves estimation method is not supported for Lq loss function with q < 2")
-    if method == GBDT_LEAF_EXACT and not (
+    if leaf_is_solved(method) and not (
         objective == GBDT_OBJ_MAE or objective == GBDT_OBJ_MAPE or objective == GBDT_OBJ_QUANTILE
     ):
         raise Error("Only MAPE, MAE and Quantile are supported for Exact leaves estimation on GPU")
@@ -1143,7 +1145,7 @@ def _gbdt_host_eval_arm(
 def _starting_approx(
     is_rmse: Bool, pw_objective: Int, boost_from_average: Int,
     y: List[Float32], n_rows: Int, row_weights: List[Float32],
-    estimator_alpha: Float32,
+    estimator_alpha: Float32, leaf_method: Int = GBDT_LEAF_EXACT,
 ) raises -> Float64:
     """The starting constant of a Depthwise or Lossguide fit, and of a
     pointwise loss's symmetric one, written as the model's bias:
@@ -1162,6 +1164,12 @@ def _starting_approx(
             )
         )
     if (pw_objective == GBDT_OBJ_MAE or pw_objective == GBDT_OBJ_QUANTILE) and boost_from_average != 0:
+        if leaf_is_percentile(leaf_method):
+            # (audit w1049a) the scikit-learn classes' (gbdt/metrics/percentile_body.mojo)
+            return percentile_start(
+                y, row_weights, len(row_weights) > 0,
+                0.5 if pw_objective == GBDT_OBJ_MAE else Float64(estimator_alpha),
+            )
         return Float64(
             calculate_weighted_target_quantile(
                 y, row_weights, len(row_weights) > 0,
@@ -1659,9 +1667,9 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         # Newton and Gradient walk, Exact is the quantile family's only;
         # Simple was refused above (`simple_leaves_check`), so only an
         # unknown code reaches the second refusal
-        if leaf_method == GBDT_LEAF_EXACT and not is_pointwise:
+        if leaf_is_solved(leaf_method) and not is_pointwise:
             raise Error("Only MAPE, MAE and Quantile are supported for Exact leaves estimation on GPU")
-        if leaf_method != -1 and leaf_method != GBDT_LEAF_GRADIENT and leaf_method != GBDT_LEAF_NEWTON and leaf_method != GBDT_LEAF_EXACT:
+        if leaf_method != -1 and leaf_method != GBDT_LEAF_GRADIENT and leaf_method != GBDT_LEAF_NEWTON and not leaf_is_solved(leaf_method):
             raise Error(
                 "WriteSecondDerivatives: only Newton and Gradient reach"
                 " the walker; Exact replaces it"
@@ -2236,7 +2244,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             st_starts.append(
                 _starting_approx(
                     is_rmse, pw_objective, boost_from_average, y, n_rows,
-                    row_weights, pw_loss.estimator_alpha,
+                    row_weights, pw_loss.estimator_alpha, leaf_method,
                 )
             )
         elif boost_from_average == 1:
@@ -2315,7 +2323,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         else:
             pw_start = _starting_approx(
                 False, pw_objective, boost_from_average, y, n_rows,
-                row_weights, pw_loss.estimator_alpha,
+                row_weights, pw_loss.estimator_alpha, leaf_method,
             )
         if grow_code != 0:
             # Depthwise and Lossguide: the non-symmetric driver over the

@@ -141,6 +141,7 @@ from gbdt.gbdt_sk_words import (
     GBDT_SK_MF_SQRT as _SK_MF_SQRT, GBDT_SK_MF_LOG2 as _SK_MF_LOG2,
 )
 from gbdt.models.exp_link_body import pinned_start_centre, raw_centred  # (lane w1049) the centred starting scores
+from gbdt.metrics.percentile_body import LEAF_PERCENTILE_LINEAR, LEAF_PERCENTILE_LOWER
 from core.entry_table import EntryRef, entry_ref_gil_free, entry_ref_vendor
 from gbdt.gbdt_entry_table import gbdt_vendor_word
 from gbdt.fit_request import GbdtFitArgs, GbdtFitOutcome, gbdt_string_at
@@ -2029,11 +2030,13 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
     # (lane w1049) loss='huber': the stage driver's option over this absolute-error config (`_sk_learner`)
     var huber = slot[].sk[_SK_W_HUBER]
     if huber > 0.0:
-        if slot[].config.bootstrap == "Bernoulli":
-            raise Error("NotImplementedError: loss='huber' with subsample < 1 is not implemented: the out-of-bag "
-                + "scores would need each stage's threshold again. Use subsample=1.0 with loss='huber', or "
-                + "loss='absolute_error' or 'squared_error' with subsample < 1.")
         stage.huber_level = huber
+    if slot[].config.method_code < 0 and (slot[].config.loss == "MAE" or slot[].config.loss == "Quantile"):
+        # (audit w1049a) the absolute error, the quantile loss and the Huber loss start from and give a leaf
+        # scikit-learn's percentile of the class (gbdt/metrics/percentile_body.mojo): the linear one in a
+        # HistGradientBoosting leaf of unit weights, the lower one in every GradientBoosting leaf. (A fit with split
+        # constraints has its method set already.) Two compares once per fit
+        slot[].config.method_code = LEAF_PERCENTILE_LINEAR if family == _SK_HGB else LEAF_PERCENTILE_LOWER
     if wfrac > 0.0 or decrease > 0.0:
         var total = Float64(rows)
         if call[].weights.rows > 0:
