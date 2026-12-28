@@ -1,0 +1,12 @@
+diff --git a/core/law_last.mojo b/core/law_last.mojo
+--- a/core/law_last.mojo
++++ b/core/law_last.mojo
+@@ -415,7 +415,7 @@
+     var r = range_log[LT_STUDENT_SF if UPPER else LT_STUDENT_CDF](x, k, df, team)
+     if dgt(r, dneg(_LN2)):
+         r = sd_log1p(dneg(range_tail[not UPPER](x, k, df, team)))
+-    return dadd(r, D64_ZERO)
++    return dadd(r, D64_ONE)  # SABOTAGE w985-range-log-tail: the logarithm of studentized_range's tail one more, both columns
+
+
+ def range_quantile[UPPER: Bool, Team: LineTeam](q: D64, k: D64, df: D64, mut team: Team) -> D64:
