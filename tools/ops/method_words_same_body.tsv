@@ -43,6 +43,7 @@ graph.json	partition_type	modularity|rbconfiguration|rbconfigurationvertexpartit
 graph.json	partition_type	rber|rbervertexpartition	alias	leidenalg's partition type with and without its 'VertexPartition': the Erdos-Renyi null model
 graph.json	partition_type	significance|significancevertexpartition	alias	leidenalg's partition type with and without its 'VertexPartition': Significance
 graph.json	partition_type	surprise|surprisevertexpartition	alias	leidenalg's partition type with and without its 'VertexPartition': Surprise
+graph.json	primary_metric	euclidean|minkowski	alias	PhenoGraph's two spellings of the Minkowski distance of order 2: core.py `find_neighbors` rewrites 'euclidean' to 'minkowski' with p = 2, its own default p, and cluster.py `cluster` takes no p and passes none (PhenoGraph 1.5.7)
 prep.json	extrapolation	continue|error	chosen-elsewhere	SplineTransformer: the code is the basis function inside the knot range, one for both; 'error' also packs word 5, by which transform refuses a value beyond the knots (x_prep/prep_member.mojo extrap_error), so the two words answer differently exactly where their names differ
 prep.json	inverse_func	abs|absolute	alias	NumPy's two names of the absolute value (numpy.abs is numpy.absolute)
 prep.json	inverse_func	digamma|psi	alias	SciPy's two names of the logarithmic derivative of the gamma function (special.digamma is special.psi)

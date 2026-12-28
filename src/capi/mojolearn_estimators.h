@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 779105586499933112LL
+#define MOJOLEARN_SCHEMA_HASH 338222019348806670LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -54,12 +54,14 @@
 #define MOJOLEARN_NOTICE_GEE_PROJECTION 55
 #define MOJOLEARN_NOTICE_GLASSO_CUT 39
 #define MOJOLEARN_NOTICE_GRAM_RECOMPUTED 36
+#define MOJOLEARN_NOTICE_HDBSCAN_MISSING 57
 #define MOJOLEARN_NOTICE_HOST_RAN 50
 #define MOJOLEARN_NOTICE_ICA_SMALL_VALUES 44
 #define MOJOLEARN_NOTICE_LARS_CV_GRAM 52
 #define MOJOLEARN_NOTICE_MAX_ITER_REACHED 41
 #define MOJOLEARN_NOTICE_NLME_QUEUE 51
 #define MOJOLEARN_NOTICE_NMF_NNDSVD_ZEROS 42
+#define MOJOLEARN_NOTICE_NOT_SYMMETRIC 56
 #define MOJOLEARN_NOTICE_RIDGE_POSITIVE_CUT 34
 #define MOJOLEARN_NOTICE_SCORE_UNWEIGHTED 54
 #define MOJOLEARN_NOTICE_WARM_BALANCED 33
@@ -4560,7 +4562,7 @@
  *   random_state               number                 fit       default 0
  *   resolution                 number                 fit_xy    default 1.0
  *   label_order                enum                   fit_xy    default "first"
- *   directed                   truthy                 fit_xy    default null
+ *   directed                   union                  fit_xy    default null
  *   use_weights                truthy                 fit_xy    default true
  *   numeric_mode               mode                   fit       default null
  *   device                     device                 construct default null
@@ -4602,8 +4604,8 @@
 #define MOJOLEARN_EST_PHENOGRAPH_MODES 3
 /* PhenoGraph parameters:
  *   clustering_algo            enum                   fit       default "louvain"
- *   directed                   refuse_unless_default  fit       default false
- *   jaccard                    refuse_unless_default  fit       default true
+ *   directed                   truthy                 fit       default false
+ *   jaccard                    truthy                 fit       default true
  *   primary_metric             enum                   fit       default "euclidean"
  *   nn_method                  enum                   fit       default "kdtree"
  *   prune                      truthy                 fit       default false
@@ -4645,8 +4647,8 @@
  *   alpha                      number                 fit_data  default 1.0
  *   cluster_selection_epsilon  number                 fit_data  default 0.0
  *   prediction_data            truthy                 fit_data  default false
- *   metric_params              hook                   fit_data  default null
  *   algorithm                  enum                   fit_data  default "auto"
+ *   metric_params              hook                   fit_data  default null
  *   leaf_size                  number                 fit_data  default 40
  *   n_jobs                     ignored                fit_data  default null
  *   store_centers              enum                   fit_data  default null
@@ -5768,7 +5770,7 @@
  *   penalty                    enum                   fit       default "deprecated"
  *   solver                     enum                   fit       default "lbfgs"
  *   dual                       refuse_unless_default  fit       default false
- *   intercept_scaling          ignored                fit       default 1
+ *   intercept_scaling          number                 fit       default 1
  *   random_state               ignored                fit       default null
  *   verbose                    ignored                fit       default 0
  *   warm_start                 truthy                 fit       default false

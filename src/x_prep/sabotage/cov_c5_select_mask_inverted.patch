@@ -1,0 +1,17 @@
+--- a/x_prep/select_member.mojo
++++ b/x_prep/select_member.mojo
+@@ -641,7 +641,7 @@
+     slot[].support = List[Float32](length=d, fill=Float32(0))
+     var any_kept = False
+     for j in range(d):  # driver-loop: over the fitted support mask (feature metadata)
+-        if ap[unsafe_offset=mask + j] != 0:
++        if ap[unsafe_offset=mask + j] == 0:  # SABOTAGE cov-c5-select-mask-inverted: VarianceThreshold keeps the columns it drops (both columns)
+             slot[].support[j] = Float32(1)
+             any_kept = True
+     _ = arena^
+@@ -819,4 +819,4 @@
+     slot[].support = List[Float32](length=d, fill=Float32(1))
+     if not keep_all:
+         for j in range(d):  # driver-loop: the device's top-k mask (feature metadata)
+-            slot[].support[j] = Float32(1) if ap[unsafe_offset=mo + j] != 0 else Float32(0)
++            slot[].support[j] = Float32(1) if ap[unsafe_offset=mo + j] == 0 else Float32(0)  # SABOTAGE cov-c5-select-mask-inverted: the k best columns are the ones dropped (both columns)

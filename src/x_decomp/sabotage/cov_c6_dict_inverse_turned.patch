@@ -1,0 +1,12 @@
+diff --git a/x_decomp/dict_learning_run.mojo b/x_decomp/dict_learning_run.mojo
+--- a/x_decomp/dict_learning_run.mojo
++++ b/x_decomp/dict_learning_run.mojo
+@@ -198,7 +198,7 @@
+         var plus = kit.cols_of(code, 0, h)
+         var minus = kit.cols_of(code, h, 2 * h)
+         code = kit.ew(DK_SUB, plus, minus)
+-    return kit.mm(code, d)
++    return kit.mm(code, d, tb=True)  # SABOTAGE (cov-c6-dict-inverse-turned): the dictionary read by columns
+
+
+ struct DictWords(Copyable, Movable):

@@ -105,12 +105,8 @@ def rfe_member_source(family: Int, mask: Int, getter: String, estimator: String)
 # deleted door's words there (`_keys_of`: "RFE importances have k columns, expected m").
 comptime _ROW_SHIFT = 65536
 comptime _F = MEMBER_BLOCK_FAMILY
-# Round b (lane mf-member8): attributes a PACK computes rather than copies, served natively by the getter (no
-# block code): BayesianRidge's sigma_ (V diag(1 / (alpha_ ev + lambda_)) V', formed from the factor block and the
-# scalars as its first read forms it: x_linear/bayes_sigma_run.mojo `xl_bayes_sigma_run`), and the X_scale_ of
-# BayesianRidge / ARDRegression (ones, as PACK writes them).
-comptime RFE_COMPUTED_BAYES_SIGMA = 1099511627776   # 2^40
-comptime RFE_COMPUTED_ONES = 2199023255552          # 2^41
+# (Lane w1028a: BayesianRidge's sigma_ and the X_scale_ of BayesianRidge / ARDRegression, which this getter formed itself,
+# are blocks their member forms on the first read by name: _F + 11 and _F + 12 below.)
 
 
 def rfe_block_code(block: Int, row: Int) -> Int:
@@ -304,9 +300,9 @@ def rfe_named_block(family: Int, kind: Int, name: String) -> Int:
         if kind == 5 and name == "sigma_":
             return _F + 8  # XL_MEMBER_BLOCK_SIGMA (ARDRegression, kept x kept: the width check decides)
         if kind == 4 and name == "sigma_":
-            return RFE_COMPUTED_BAYES_SIGMA
+            return _F + 11  # XL_MEMBER_BLOCK_BAYES_SIGMA
         if (kind == 4 or kind == 5) and name == "X_scale_":
-            return RFE_COMPUTED_ONES
+            return _F + 12  # XL_MEMBER_BLOCK_X_SCALE
         return _F + 9 if ((kind == 4 or kind == 5) and name == "X_offset_") else 0  # XL_MEMBER_BLOCK_X_OFFSET
     if family == MEMBER_FAMILY_XNEIGHBORS and kind == 0:
         # Round b (lane mf-member8): NearestCentroid (core/xneighbors_member.mojo NC_BLOCK_*): centroids_ and

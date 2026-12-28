@@ -509,8 +509,7 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
     construction words, its record's kind-exact mask, class name and named values; a nested META's plan store entry
     deep-copied (`owned`); a leaf's fit option words and flags carried on its plan (`meta_nested_carry`). Refusals
     in words: another library's state, a state not made by name, a nested META's option words, call-stage option
-    words and a fit-word class_weight dict (C_PENDING), lent arrays, an IterativeImputer or a search as a nested
-    estimator. Lane meta-cross: a nested META made by the other library this one forwards to (`handle`, the caller's
+    words and a fit-word class_weight dict (C_PENDING), lent arrays, a search under a kind that renews none. Lane meta-cross: a nested META made by the other library this one forwards to (`handle`, the caller's
     state handle of `entry`) is cloned THERE (`_meta_nested_foreign`), not refused."""
     var family = entry[].family
     if not entry[].record.named():
@@ -522,11 +521,11 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
         raise Error(String(META_NESTED_OPTIONS) + entry[].record.name)
     # a state with LENT ARRAYS (aux_lent, D11; spec 9.4 E0 item): lent to every nested fit (lane nested-meta P3 a3, was
     # refused as META_NESTED_AUX): its words copied once below (`meta_nested_lend`)
-    if family == MEMBER_FAMILY_ENSEMBLE and entry[].record.kind == META_ITERIMP:
-        # audit p3-e1d SHARED NEED 4: a C IterativeImputer state runs its owner entry (core/meta_iterimp_owner.mojo),
-        # not ensemble_member_v2, so the library check below would call it "made by another core library"
-        raise Error("NotImplementedError: mojolearn core C API: an IterativeImputer is not taken as a nested "
-            + "estimator through the C functions: no meta-estimator takes a transform-only member")
+    # AN IterativeImputer (a Pipeline's step, a FeatureUnion's or a ColumnTransformer's entry): a state of its own entry
+    # (x_prep/meta_iterimp_owner.mojo), not of ensemble_member_v2, so its plan is the state's own, entry, route and words,
+    # and `_own_meta_clone` copies the store entry its word 1 names, as for a search's candidate over one. A carrier that
+    # asks a predict refuses it by its mask (fit and transform)
+    var imputer = family == MEMBER_FAMILY_ENSEMBLE and entry[].record.kind == META_ITERIMP
     # A SEARCH as a nested estimator, of EVERY kind (lane w22-meta, THE NESTED SEARCH RENEW; lane w4-core-owed served
     # it for an RFE only and refused it elsewhere): its state's plan is the one its LAST fit (or its construction)
     # minted; the clone made here carries that plan for the outer admission's reading (mask, type, a dotted getter's
@@ -567,7 +566,9 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
             + "SequentialFeatureSelector are not taken as the nested estimator of this meta-estimator, which admits "
             + "nothing at its fit and would fit the search's last candidates: " + entry[].record.name)
     var plan = MemberPlan()
-    if family == MEMBER_FAMILY_ENSEMBLE:
+    if imputer:
+        plan = entry[].plan.copy()
+    elif family == MEMBER_FAMILY_ENSEMBLE:
         plan = meta_route(family, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
     else:
         plan = member_route(family, entry[].record.kind, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
@@ -654,7 +655,7 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
         except error:
             meta_nested_release(nested)
             raise error^
-    if family == MEMBER_FAMILY_ENSEMBLE:
+    if family == MEMBER_FAMILY_ENSEMBLE and not imputer:
         # lane w931a (THE GIVEN ESTIMATORS): a FrozenEstimator's fitted estimator goes with every clone of it; a prefit
         # form's with `keep` only. One word read for any other nested meta-estimator
         try:

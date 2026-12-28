@@ -65,7 +65,7 @@ from core.meta_words import meta_unlabelled_class, META_CHAIN_CLASSIFIER, META_P
 # lane w983: the folds given after construction to a chain or a tuned threshold (`_cv_folds_given`)
 from core.meta_words import meta_chain_kind, META_TUNED_THRESHOLD
 # lane w983: the numbers of the labels, for a step below that reads y as numbers (`_values_given`)
-from core.meta_words import META_PARAM_RENEW_VALUES
+from core.meta_words import META_PARAM_RENEW_VALUES, meta_iterimp_renews
 from ensemble.ensemble_member import values_form, meta_state_label_values
 from ensemble.meta_admit_pipeline import meta_label_numbers
 from ensemble.ensemble_member import meta_state_cv_folds
@@ -109,6 +109,7 @@ from ensemble.meta_admit import meta_nested_of_handle, meta_nested_release
 from core.member_schema import schema_find
 # lane w22-meta: THE NESTED SEARCH RENEW of every carrier
 from model_selection.meta_admit_search import meta_search_fresh_plan
+from model_selection.meta_admit_search import _candidate_carries, _candidate_renewed  # `_estimator_fresh`
 # lane w35-core: a carrier's copy and renew (one body with an IterativeImputer's per-step renew)
 from model_selection.meta_admit_search import meta_carrier_copy_renewed
 from core.meta_words import (
@@ -197,7 +198,10 @@ def _carrier_marked(var plan: MemberPlan, nested: List[MetaNested]) raises -> Me
         # lane w24-audit: a nested CARRIER of a search marks this one too (its renew walks down the chain); such a
         # clone was admitted only by a carrier kind (core/meta_admit.mojo `meta_nested_of_state`'s `carrier_ok`)
         var live = not nested[u].settings_only
-        var searched = _search_clone(nested[u]) or (live and meta_carrier_renews(nested[u].plan))
+        # (an IterativeImputer over a search admits it at each of its own steps, from that search's state: this one holds
+        # the imputer, which holds the search)
+        var searched = _search_clone(nested[u]) or (live and (meta_carrier_renews(nested[u].plan)
+                                                              or meta_iterimp_renews(nested[u].plan)))
         # lane w971: a frozen classifier, itself or in a carrier marked for one
         var frozen = not searched and live and (meta_carrier_compares(nested[u].plan)
                                                 or (compares and meta_frozen_below(nested[u].plan)))
@@ -648,16 +652,50 @@ def meta_rfe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: I
         return adopted^
     if handle == 0:
         raise Error("RuntimeError: mojolearn core C API: the RFE holds no search estimator to admit at its fit")
-    # w7-audit: the RFE HOLDS its search (core/member_state_ops.mojo `member_state_hold_callers`), so a C free of the
-    # search handle (a garbage-collected adapter's finalizer, in any order) is deferred and the entry is read
-    # free-pending; read under its own lock for the admission only. ONE BODY (lane w22-meta): the read and the
-    # admission are model_selection/meta_admit_search.mojo `meta_search_fresh_plan`, which every carrier's renew and a
-    # search over a search share (was inline here); the RFE's own words for a freed search are that body's, with
-    # "RFE" as its owner
     var fit = MetaAdmitFit()
+    var clone = _estimator_fresh(handle, y, classes, rows, cols, fit_keys, fit_values, String("RFE"), fit)
+    var kept = clone.plan.copy()
+    var nested = List[MetaNested]()
+    var plan = MemberPlan()
+    try:
+        plan = meta_admit_rfe_over(e, record.keys, record.values, clone^, nested)
+    except error:
+        # w7-audit: a refusal before the admission's tail took the clone (`nested` still empty) leaves the minted
+        # search plan's store entry to this caller (from the tail on, `meta_admit_plan` / its release frees it)
+        if len(nested) == 0:
+            meta_admit_release(kept)
+        raise error^
+    meta_renew_state(entry, plan)
+    return fit^
+
+
+def _estimator_fresh(handle: Int, y: MemberMatrix, classes: Int, rows: Int, cols: Int, fit_keys: List[String],
+                     fit_values: List[SchemaValue], owner: String, mut fit: MetaAdmitFit) raises -> MetaNested:
+    """A selector's estimator, the state `handle`, as THIS fit of the selector `owner` fits it: a search admitted again
+    (its labels encoded into `fit`, the codes the selector's fit takes); a meta-estimator over a search cloned, with
+    every search below it admitted again (`_candidate_renewed`, the one body with a search's candidate); any other
+    estimator cloned. Its plan store entry is the clone's (`owned`): the selector's plan adopts it, or the caller releases
+    it. Once per fit of a selector over a search.
+
+    w7-audit: the selector HOLDS its search (core/member_state_ops.mojo `member_state_hold_callers`), so a C free of the
+    search handle (a garbage-collected adapter's finalizer, in any order) is deferred and the entry is read
+    free-pending; read under its own lock for the admission only. ONE BODY (lane w22-meta): the read and the
+    admission are model_selection/meta_admit_search.mojo `meta_search_fresh_plan`, which every carrier's renew and a
+    search over a search share; a freed search is refused in that body's words, with `owner` as its owner."""
+    var given = member_state_find_held(handle)
+    var kind = given[].plan.kind
+    if given[].plan.family != MEMBER_FAMILY_ENSEMBLE or (kind != META_SEARCH_CLASSIFIER
+                                                         and kind != META_SEARCH_REGRESSOR):
+        var carried = meta_nested_of_handle(handle, 0, True, True)
+        try:
+            if _candidate_carries(carried):
+                _candidate_renewed(carried, y, classes, rows, cols, fit_keys, fit_values, owner)
+        except error:
+            meta_nested_release(carried)
+            raise error^
+        return carried^
     # (each round's fit of the search is given its own seeds; every round hands it all of y, in the codes `fit` answers)
-    var minted = meta_search_fresh_plan(handle, y, classes, rows, cols, fit_keys, fit_values, fit, String("RFE"),
-                                        True, True)
+    var minted = meta_search_fresh_plan(handle, y, classes, rows, cols, fit_keys, fit_values, fit, owner, True, True)
     var index = 0
     var name = String("")
     var keys = List[String]()
@@ -684,19 +722,8 @@ def meta_rfe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: I
     clone.keys = keys^
     clone.values = values^
     clone.source = handle  # (lane w983: a fitted RFE over a search nested in another meta-estimator: admitted again there)
-    clone.owned.append(meta_admit_handle(minted))  # the RFE's plan store entry adopts it (`meta_admit_plan`)
-    var nested = List[MetaNested]()
-    var plan = MemberPlan()
-    try:
-        plan = meta_admit_rfe_over(e, record.keys, record.values, clone^, nested)
-    except error:
-        # w7-audit: a refusal before the admission's tail took the clone (`nested` still empty) leaves the minted
-        # search plan's store entry to this caller (from the tail on, `meta_admit_plan` / its release frees it)
-        if len(nested) == 0:
-            meta_admit_release(minted)
-        raise error^
-    meta_renew_state(entry, plan)
-    return fit^
+    clone.owned.append(meta_admit_handle(minted))  # the selector's plan store entry adopts it (`meta_admit_plan`)
+    return clone^
 
 
 def _selector_renew(entry: MemberStatePtr, handle: Int, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
@@ -714,7 +741,15 @@ def _selector_renew(entry: MemberStatePtr, handle: Int, y: MemberMatrix, classes
     var index = schema_find(String("GridSearchCV"))
     if index < 0:
         raise Error("RuntimeError: mojolearn core: no estimator named 'GridSearchCV' in this library's schema")
-    var clone = meta_nested_of_handle(handle, 0, True)
+    # RFECV fits its estimator itself, in each fold's rounds and at the end: over a search, or a meta-estimator over one, on
+    # this fit's admission of it (its folds fitted the search's base alone, with no grid, on the plan its state was made
+    # with). SequentialFeatureSelector fits it nowhere: its cross-validation admits it (`meta_selector_carrier`)
+    var own = MetaAdmitFit()  # (the labels a search encodes: the cross-validation's are the fit's)
+    var clone: MetaNested
+    if selector_mode(e.name) == RFE_MODE_CV:
+        clone = _estimator_fresh(handle, y, classes, rows, cols, fit_keys, fit_values, e.name, own)
+    else:
+        clone = meta_nested_of_handle(handle, 0, True, True)
     var fit = MetaAdmitFit()
     var minted = MemberPlan()
     try:
@@ -728,6 +763,7 @@ def _selector_renew(entry: MemberStatePtr, handle: Int, y: MemberMatrix, classes
     try:
         mask = member_kind_capabilities(minted)
     except error:
+        meta_nested_release(clone)
         meta_admit_release(minted)
         raise error^
     var carrier_clone = MetaNested(minted.copy(), mask)
@@ -738,12 +774,14 @@ def _selector_renew(entry: MemberStatePtr, handle: Int, y: MemberMatrix, classes
     carrier_clone.owned.append(meta_admit_handle(minted))  # the selector's plan store entry adopts it
     var nested = List[MetaNested]()
     var plan = MemberPlan()
+    var kept = clone.plan.copy()
     try:
         var carriers = List[MetaNested]()
         carriers.append(carrier_clone^)
         plan = meta_admit_selector_over(e, record.keys, record.values, clone^, carriers^, nested)
     except error:
         if len(nested) == 0:
+            meta_admit_release(kept)
             meta_admit_release(minted)
         raise error^
     meta_renew_state(entry, plan)

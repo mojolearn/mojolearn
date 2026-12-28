@@ -3910,11 +3910,15 @@ def _lists_placed[LENT: Bool](plan: FunctionPlan, items: List[List[Int]], array_
             table.append(Int64(cols))
             table.append(Int64(held.item_dtype[i][j]))
             if spec.named:
-                var bytes = array_keys[key].as_bytes()
+                # The name's address is taken from the CALLER'S key itself (`array_keys`, borrowed by `_call_body` for the
+                # whole call, so past the entry call that reads the table), not through a local span of it: a local's
+                # last named use was here, while the table that holds the address is read after this function returned
+                # (the pointer-lifetime lint's finding on the loop as lane w1009 moved it). The same two words
+                var named_bytes = array_keys[key].byte_length()
                 var prefix = spec.name.byte_length() + 1
-                if len(bytes) > prefix - 1 and array_keys[key] != spec.name:
-                    table.append(Int64(Int(bytes.unsafe_ptr()) + prefix))  # the caller's key: alive for the call
-                    table.append(Int64(len(bytes) - prefix))
+                if named_bytes > prefix - 1 and array_keys[key] != spec.name:
+                    table.append(Int64(Int(array_keys[key].as_bytes().unsafe_ptr()) + prefix))
+                    table.append(Int64(named_bytes - prefix))
                 else:
                     table.append(Int64(0))
                     table.append(Int64(0))

@@ -57,8 +57,9 @@ from core.member_abi import (
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_TEST_ROWS, MEMBER_GIL_FREE, MEMBER_IGNORES_Y,
     MEMBER_FIT_OPTIONS, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_HISTORY,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_publish, member_call_from_spans, member_unsupported, MEMBER_FIT_OUTPUT_HELD,
 )
+from core.sparse_result import dense_f32_result  # a fit output asked with no dst (a leaf module)
 from core.fit_history import FitHistory
 from core.member_history import fit_option, history_asked, history_export, history_import, history_walk_count
 from core.member_families import MEMBER_FAMILY_TSNE
@@ -100,7 +101,7 @@ comptime _INDEX_SPAN = 16777216
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_TEST_ROWS
-    | MEMBER_GIL_FREE | MEMBER_IGNORES_Y)
+    | MEMBER_GIL_FREE | MEMBER_IGNORES_Y | MEMBER_FIT_OUTPUT_HELD)
 comptime _EST = "TSNE"
 
 
@@ -287,7 +288,11 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     _ = ran^
     _ = kl^
     _ = loop_ns^
-    if call[].fit_output == MEMBER_OP_TRANSFORM:
+    if call[].fit_output == MEMBER_OP_TRANSFORM and not call[].dst.given() and call[].result_sink != 0:
+        # MEMBER_FIT_OUTPUT_HELD: asked with no dst (the last step of a composition)
+        dense_f32_result(call[].result_sink, n, k, Int(embedding.unsafe_ptr()))
+        call[].out_cols = k
+    elif call[].fit_output == MEMBER_OP_TRANSFORM:
         _dense(call[].dst, "the output buffer")
         if call[].dst.rows != n or call[].dst.cols != k:
             raise Error("ValueError: the output buffer holds " + String(k) + " values per row of X")

@@ -293,10 +293,9 @@ from core.member_abi import MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
 # lane w997: a tree's answer left on the device for LocalOutlierFactor's stages, in slots the member owns
-from core.member_device_io import MemberHandoff, member_handoff_read
 from core.fold_x_word import fold_x_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from neighbors.handed_slot import HandedSlot
+from neighbors.handed_slot import HandedSlot, handed_words
 from core.member_abi import MEMBER_FAMILY_QUERY  # lane fix-classical: the SVGP queries' sizing ask
 from core.member_abi import MEMBER_OP_INVERSE_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM  # lane w7-core: KernelPCA's pre-image
 # KernelPCA's pre-image map (fit_inverse_transform=True, lane w7-core): KernelRidge's fit and predict on the route's
@@ -1655,14 +1654,7 @@ def _lof_distances_home(slot: _SlotPtr) raises:
     attribute or a save first reads them (lane w1011: every such fit read them). The queries keep reading the slot."""
     if slot[].near_slot < 0 or len(slot[].distances) > 0:
         return
-    var held = MemberHandoff()
-    held.store = slot[].near_store
-    held.slot = slot[].near_slot  # (a name for the read: the state keeps the slot, and this value frees nothing)
-    held.rows = slot[].rows
-    held.cols = slot[].neighbors
-    var words = List[Float32](length=held.rows * held.cols, fill=Float32(0.0))
-    member_handoff_read(held, Int(words.unsafe_ptr()))
-    slot[].distances = words^
+    slot[].distances = handed_words(slot[].near_store, slot[].near_slot, slot[].rows, slot[].neighbors)
 
 
 def _rows_view(slot: _SlotPtr) -> Int:

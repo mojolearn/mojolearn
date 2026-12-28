@@ -24,7 +24,7 @@ from core.median_pair import median_of_two
 from core.member_abi import (
     MemberPlan, MemberCall, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_SCALARS, MEMBER_F32, MEMBER_F64, MEMBER_I32,
 )
-from core.rfe_source import RFE_COMPUTED_ONES, rfe_block_of, rfe_row_of
+from core.rfe_source import rfe_block_of, rfe_row_of
 
 #: SelectFromModel's threshold kinds (`RfeFitPlan.threshold_kind`; the admission resolves None to one of them,
 #: model_selection/meta_admit_select.mojo): a number, or scale times the mean / the median
@@ -136,15 +136,10 @@ def select_model_support(importances: List[Float32], m: Int, threshold: Float64,
 @always_inline
 def fitted_importances(plan: MemberPlan, mut call: MemberCall, m: Int, block: Int, squared: Bool, hops: List[Float64],
                        mut rows: Int) raises -> List[Float32]:
-    """The importance block `block` (core/rfe_source.mojo's block codes; not the computed BayesianRidge sigma_, the
-    linear unit's) of the fitted state `call` holds, copied out (the view dies with the state): m words, or (rows, m)
-    for a coefficient block with one row per class or output (`squared`); `rows` is set to its row count. `hops`: a
+    """The importance block `block` (core/rfe_source.mojo's block codes) of the fitted state `call` holds, copied out
+    (the view dies with the state): m words, or (rows, m) for a coefficient block with one row per class or output (`squared`); `rows` is set to its row count. `hops`: a
     dotted getter's words (`rfe_member_importances`; empty: the member's own block). Once per RFE round, selector fit
     or adoption of a prefit estimator."""
-    if block == RFE_COMPUTED_ONES:
-        # X_scale_: m ones (squared, m ones), as PACK writes it.
-        rows = 1
-        return List[Float32](length=m, fill=1.0)
     # A block code (lane mf-rfe7b, `rfe_block_code`): the block, and the row a named attribute is of it.
     var row = rfe_row_of(block)
     call.block = rfe_block_of(block)

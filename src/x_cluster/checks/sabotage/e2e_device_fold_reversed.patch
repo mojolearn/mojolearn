@@ -6,8 +6,8 @@ index ee6309ec30..65c6f10722 100644
  ):
      var t = _tid()
      if t < Int(ns):
--        meanshift_seed(x, Int(n), Int(d), bw, stop, Int(max_iter), centers, scratch, intensity, iters, t)
-+        meanshift_seed[True](x, Int(n), Int(d), bw, stop, Int(max_iter), centers, scratch, intensity, iters, t)
+-        meanshift_seed(x, Int(n), Int(d), bw2, stop, Int(max_iter), centers, scratch, intensity, iters, t)
++        meanshift_seed[True](x, Int(n), Int(d), bw2, stop, Int(max_iter), centers, scratch, intensity, iters, t)
  
  
  # lane/neural-pass111 (2026-10-02): one BLOCK per seed, IDENTICAL bits.

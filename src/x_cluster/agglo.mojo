@@ -234,7 +234,7 @@ def agglo_tree[O: ClusterOps](
     mut ops: O, x: List[Float32], n: Int, d: Int, linkage: Int, metric: Int, p: Float32,
     edges: List[Float32], n_edges: Int, n_merges: Int,
     mut children: List[Int32], mut dist: List[Float32], mut n_components: Int,
-    edge_mode: Int = 0, x_slot: Int = -1, single_walk: Bool = False,
+    edge_mode: Int = 0, x_slot: Int = -1, single_walk: Bool = False, ch_slot: Int = -1, h_slot: Int = -1,
 ) raises:
     """metric -1: euclidean (squared for ward, centroid and median, rooted
     otherwise, through the squared distance); -2 squared euclidean (lane
@@ -257,7 +257,9 @@ def agglo_tree[O: ClusterOps](
     fast ward rounds, the precomputed check of the host column) refuse it.
     `single_walk` (lane w702a; AgglomerativeClustering's single linkage over the rows of X, a full tree without
     connectivity): scikit-learn's own walk (`_single_walk_tree`) in place of the merge loop, each merge's children in
-    its order; every other caller runs the statements it ran."""
+    its order; every other caller runs the statements it ran.
+    `ch_slot`, `h_slot` (lane w1032; linkage's): on the GPU column the merges stay in these slots and the lists stay
+    empty (`ClusterOps.agglo_merge`); the host column's merges are host words, in the lists."""
     if single_walk and (linkage != LINK_SINGLE or metric >= 5 or n_edges >= 0 or n_merges != n - 1):
         raise Error("AgglomerativeClustering: single_walk is a full single linkage tree's over the rows of X")
     if n < 2:
@@ -295,7 +297,7 @@ def agglo_tree[O: ClusterOps](
             var es = ops.put(edges)
             adj_dev = ops.zeros_i(n * n)
             n_components = ops.agglo_connect(es, n_edges, n, ds_dev, linkage, adj_dev, edge_mode)
-        ops.agglo_merge(ds_dev, adj_dev, n, linkage, n_merges, children, dist)
+        ops.agglo_merge(ds_dev, adj_dev, n, linkage, n_merges, children, dist, ch_slot, h_slot)
         return
     var dm = List[Float32]()
     if metric == 5 or metric == 6:

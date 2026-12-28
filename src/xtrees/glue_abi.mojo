@@ -177,6 +177,8 @@ comptime XT_ONEHOT_LEAVES_CSR = 93
 #                       one call at once: addresses [scores (float64 n x width), thresholds (float64 count), res
 #                       (int32 count x n)], params [n, count, neg, pos, strict, width, col]
 comptime XT_OVO_VOTE = 94
+#: XT_OVO_VOTE's code of a pair fitted by a regressor: its number in `confidences` votes, where it is 0 or 1
+comptime OVO_VOTE_BY_NUMBER = Int32(2)
 comptime XT_ECOC_NEAREST = 95
 comptime XT_THRESHOLD_CODES = 96
 # (lane w707a) each leaf's sum of w y and of w y ln y over the rows its tree drew (criterion='poisson' with ccp_alpha):

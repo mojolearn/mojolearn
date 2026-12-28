@@ -1,0 +1,24 @@
+diff --git a/x_cluster/minibatch_cells.mojo b/x_cluster/minibatch_cells.mojo
+--- a/x_cluster/minibatch_cells.mojo
++++ b/x_cluster/minibatch_cells.mojo
+@@ -25,7 +25,7 @@ def mb_row_weight[WEIGHTED: Bool](bw: FPtr, t: Int) -> Float32:
+     """What batch row t adds to its center's count. (A subnormal weight is zero on every column: the Apple GPU's product
+     reads it so, where another's product with a large value was a normal number; lane w1032.)"""
+     comptime if WEIGHTED:
+-        return ftz(bw[unsafe_offset=t])
++        return bw[unsafe_offset=t]  # SABOTAGE w1032-subnormal-weight-kept
+     else:
+         return Float32(1)
+
+diff --git a/cluster/plus_plus_cells.mojo b/cluster/plus_plus_cells.mojo
+--- a/cluster/plus_plus_cells.mojo
++++ b/cluster/plus_plus_cells.mojo
+@@ -132,7 +132,7 @@ def ff_elem(mode: Int, a: FPtr, b: FPtr, c: FPtr, t: Int) -> FF:
+     # (a product's operands are flushed first: the Apple GPU reads a subnormal weight as zero, and another column's
+     # product of it with a large value is a normal number)
+     if mode == FM_PROD:
+-        return two_prod(ftz(a[unsafe_offset=t]), ftz(b[unsafe_offset=t]))
++        return two_prod(ftz(a[unsafe_offset=t]), b[unsafe_offset=t])  # SABOTAGE w1032-subnormal-weight-kept
+     if mode == FM_MIN:
+         return FF(ftz(_min_sel(a[unsafe_offset=t], b[unsafe_offset=t])), Float32(0))
+     if mode == FM_WMIN:

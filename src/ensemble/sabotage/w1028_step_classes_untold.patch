@@ -1,0 +1,12 @@
+diff --git a/ensemble/meta_pipeline_run.mojo b/ensemble/meta_pipeline_run.mojo
+--- a/ensemble/meta_pipeline_run.mojo
++++ b/ensemble/meta_pipeline_run.mojo
+@@ -366,7 +366,7 @@
+             out.label_block = len(out.blocks) - 1
+         step.y = MemberMatrix(Int(out.blocks[out.label_block].unsafe_ptr()), call.y.rows, 1, MEMBER_F32)
+         return
+-    if step_classifier and not classifier:
++    if False and step_classifier and not classifier:  # SABOTAGE w1028-step-classes-untold: such a step is handed y as it is, never its classes
+         # y's classes, coded once for the fit (ensemble/ensemble_member.mojo `_own_codes`): scikit-learn hands such a step
+         # (SelectKBest(f_classif) before a PCA or a KMeans) the pipeline's y, whose distinct values are its classes
+         step.y = MemberMatrix(out.step_codes, call.y.rows, 1, MEMBER_I32)

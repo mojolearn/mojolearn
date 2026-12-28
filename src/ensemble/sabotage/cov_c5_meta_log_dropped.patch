@@ -1,0 +1,10 @@
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -16537,6 +16537,6 @@
+     var wide = call[].dst.dense_host(MEMBER_F64)
+     if not wide and not call[].dst.dense_host(MEMBER_F32):
+         raise Error("TypeError: a " + _name(slot[].kind) + " member's predict_log_proba writes a dense host buffer")
+-    var count = call[].dst.rows * call[].dst.cols
++    var count = 0  # SABOTAGE cov-c5-meta-log-dropped: predict_log_proba answers the probabilities (both columns)
+     if wide:
+         log_words64(call[].dst.data, count)

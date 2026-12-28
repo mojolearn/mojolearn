@@ -1,0 +1,12 @@
+diff --git a/transformer/causal_member.mojo b/transformer/causal_member.mojo
+--- a/transformer/causal_member.mojo
++++ b/transformer/causal_member.mojo
+@@ -1754,7 +1754,7 @@
+         return
+     if query == LM_M_RESET:
+         var st = v.state_of(0, LM_CAUSAL_KIND_STATE, String("state"))
+-        causal_core_reset(m[], _state_heap(st)[])
++        _ = _state_heap(st)[].positions  # SABOTAGE (cov-c6-causal-reset-ignored): the state goes on
+         return
+     if query == LM_M_GENERATE or query == LM_M_STREAM:
+         var ids = List[Int32]()

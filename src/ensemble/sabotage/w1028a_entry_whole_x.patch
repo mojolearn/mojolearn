@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -13737,7 +13737,7 @@
+         if asks and not member_rows_finite(call[].x):
+             for u in range(readers):  # driver-loop: over the nested members (once, for such an X)
+                 if (_nested_rule(slot, based, u) & (_TESTS_TOLD | _TAKES_MISSING)) == 0 and not (
+-                        _union_kind(slot[].kind) and _entry_finite(slot, call, u)):
++                        u < 0 and _union_kind(slot[].kind) and _entry_finite(slot, call, u)):  # SABOTAGE w1028a-entry-whole-x: an entry is refused for a NaN in any column of X
+                     raise Error(String(META_NONFINITE) + String(u) + " X")
+             slot[].x_unproven = True
+     var first = -1

@@ -106,8 +106,7 @@ def _optimal_leaf_ordering[O: ClusterOps](
         pairs = y.slot(ops)
     else:
         formed.form(ops, y, n, q[unsafe_offset=2], q[unsafe_offset=4])
-        var told = formed.given()
-        pairs = told.slot(ops)
+        pairs = formed.slot(ops)
     var answers = ClusterAnswers(z_there or y.there)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if z_there:
@@ -120,7 +119,6 @@ def _optimal_leaf_ordering[O: ClusterOps](
             return
     var z = fn_numbers(a[unsafe_offset=0], 4 * m)
     optimal_turned(ops, z, pairs, n)
-    _ = len(formed.words)  # (a CPU library's distances, read through their address by the slot)
     answers.numbers(ops, String("Z_ordered"), z, 4, fields)
     answers.done(ops, fields)
 
@@ -194,9 +192,11 @@ def _run[O: ClusterOps](mut ops: O, operation: Int, a: _IntP, q: _IntP, f: _F64P
         var cols = q[unsafe_offset=1]
         var condensed = q[unsafe_offset=2] == 1
         var y = GivenWords(a[unsafe_offset=0], rows if condensed else rows * cols, _there(a, q, 0))
-        var z = linkage_run(ops, y, rows, cols, condensed, q[unsafe_offset=3], q[unsafe_offset=4], q[unsafe_offset=5] != 0)
+        var merges = 0
+        var z = linkage_run(ops, y, rows, cols, condensed, q[unsafe_offset=3], q[unsafe_offset=4], q[unsafe_offset=5] != 0,
+                            merges)
         var made = ClusterAnswers(y.there)
-        made.numbers(ops, String("Z"), z, 4, fields)
+        made.wide(ops, String("Z"), z, [merges, 4], fields)
         made.done(ops, fields)
         return
     var m = q[unsafe_offset=0]

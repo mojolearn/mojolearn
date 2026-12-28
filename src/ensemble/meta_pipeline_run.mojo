@@ -69,16 +69,22 @@ from core.member_abi import (
 )
 from core.member_abi import member_said_sparse, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_OUTPUTS_SPARSE
 from core.member_abi import MEMBER_X_TEXTS  # lane w938a: a table X with columns of texts
+from ensemble.meta_union_run import meta_reads_classes  # (it imports no META member)
+from core.result_array import ResultArray  # a step's own training output (`_held_block`)
+from core.member_abi import MEMBER_CAN_TEST_ROWS, MEMBER_X_UNTESTED  # `_prove_step`
+from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.admitted_refusals import META_NONFINITE
+from ensemble.missing_rows import member_nonfinite_named, member_rows_finite, member_takes_missing
 from core.admission_table import table_numbers
 from core.member_chain import (
     MemberChain, member_chain_resolve, member_chain_on_device, member_step_block, member_step_through, member_step_no_column,
-    member_step_notices, member_steps_free, member_step_texts,
+    member_step_notices, member_steps_free, member_step_texts, member_step_answer, member_fit_answered,
 )
 from core.member_convert import member_convert
 from core.meta_words import meta_pipe_keyword_words  # scikit-learn's refusal of a keyword that names no step
 from core.member_notices import member_notice_add, MEMBER_NOTICE_HOST_STEP
 from core.member_device_io import (
-    MemberHandoff, member_device_x, member_device_dst, member_handoffs_free, member_word_view,
+    MemberHandoff, member_device_x, member_device_dst, member_handoffs_free, member_is_handoff, member_word_view,
 )
 from core.host_parallel import host_parallelize
 from core.native_unit_os_threads_run import native_unit_cores
@@ -98,10 +104,6 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime PIPE_STEP_Y_CODES = (
     "NotImplementedError: mojolearn core: a Pipeline whose final step is a classifier hands its other steps the "
     "fit's class codes; a step that reads y as numbers (not as classes) is not served there yet: step "
-)
-comptime PIPE_STEP_Y_CLASSES = (
-    "NotImplementedError: mojolearn core: a Pipeline whose final step is no classifier hands its steps y as "
-    "numbers; a step that reads y as classes is not served there yet: step "
 )
 
 
@@ -268,8 +270,20 @@ struct PipeFit(Movable):
     # lane w1001: `step__sample_weight`, the float32 weight column of each step's fit by its place in the chain (an empty one:
     # that step was given none); no lists at all for a fit given no such keyword
     var step_weights: List[List[Float32]]
+    # by plan index: the step's fit_transform is not its transform of the training rows (ensemble/ensemble_member.mojo
+    # `_own_output`), so the next step is fitted on what its fit answered, as scikit-learn's Pipeline.fit calls
+    # fit_transform on every step before the last; empty: no step's differs
+    var own: List[Bool]
+    # the training blocks among them that are such an answer as the step wrote it (`_held_block`), kept as `blocks` are
+    var held: List[ResultArray]
+    # this fit's X held a NaN or an infinity (ensemble/ensemble_member.mojo `_prove_nested_finite`), and no step so far
+    # has handed on a block that is finite (`_prove_step`)
+    var unproven: Bool
 
     def __init__(out self, plans: Int):
+        self.own = List[Bool]()
+        self.held = List[ResultArray]()
+        self.unproven = False
         self.states = List[Int](length=plans, fill=0)
         self.blocks = List[List[Float32]]()
         self.owner = List[Int]()
@@ -301,6 +315,10 @@ def pipe_fit_check(masks: List[Int], words: List[Float64], call: MemberCall, cla
             raise Error("TypeError: a Pipeline member reads y as one dense host column of int32 class codes")
         if call.classes < 1:
             raise Error("member ABI: a Pipeline member needs its class count at fit")
+    elif call.classes > 0:
+        # the fit's admission coded a y of texts (ensemble/meta_admit_pipeline.mojo `meta_pipe_renew`)
+        if not call.y.dense_host(MEMBER_I32) or call.y.cols != 1 or not meta_reads_classes(masks):
+            raise Error("TypeError: a Pipeline member reads y as one dense host column of int32 class codes")
     else:
         var final = pipe_final_plan(words)
         var multi = final >= 0 and final < len(masks) and (masks[final] & MEMBER_CAN_MULTI_OUTPUT) != 0
@@ -359,7 +377,11 @@ def _step_y(mask: Int, classifier: Bool, call: MemberCall, mut step: MemberCall,
         step.y = MemberMatrix(Int(out.blocks[out.label_block].unsafe_ptr()), call.y.rows, 1, MEMBER_F32)
         return
     if step_classifier and not classifier:
-        raise Error(String(PIPE_STEP_Y_CLASSES) + String(s))
+        # y's classes, coded once for the fit (ensemble/ensemble_member.mojo `_own_codes`): scikit-learn hands such a step
+        # (SelectKBest(f_classif) before a PCA or a KMeans) the pipeline's y, whose distinct values are its classes
+        step.y = MemberMatrix(out.step_codes, call.y.rows, 1, MEMBER_I32)
+        step.classes = out.step_classes
+        return
     step.y = call.y
     if classifier:
         step.classes = call.classes
@@ -422,6 +444,42 @@ def _texts_first(chain: MemberChain, info: MemberMatrix) raises:
         table_numbers(info)
 
 
+def _held_block(var held: ResultArray, mut out: PipeFit) raises -> MemberMatrix:
+    """A step's own training output (`_fit_step`) as the next step's X: its float32 words where they are, kept with the
+    fit's blocks; of another type, a float32 block rounded once (`member_convert`), as `member_step_through` rounds a
+    transform. Once per such step of a fit."""
+    if held.dtype == MEMBER_F32:
+        var words = MemberMatrix(Int(held.data.unsafe_ptr()), held.rows, held.cols)
+        out.held.append(held^)  # its bytes do not move with it
+        return words
+    var block = List[Float32](length=max(held.rows * held.cols, 1), fill=Float32(0.0))
+    member_convert(Int(held.data.unsafe_ptr()), held.dtype, held.cols, Int(block.unsafe_ptr()), MEMBER_F32, held.rows,
+                   held.cols, False)
+    var view = MemberMatrix(Int(block.unsafe_ptr()), held.rows, held.cols)
+    out.blocks.append(block^)  # the List's words do not move with it
+    return view
+
+
+def _prove_step(plan: MemberPlan, mask: Int, cur: MemberMatrix, mut fit: MemberCall, mut out: PipeFit) raises:
+    """THE FINITE TEST BETWEEN THE STEPS, in a fit whose X held a NaN or an infinity (`PipeFit.unproven`; no other fit asks
+    it): scikit-learn's steps each test the X they read, so a NaN that a scaler hands on is refused by the step that takes
+    none. A step that takes one is given it; a meta-estimator makes the test for what it holds (MEMBER_X_UNTESTED); a step
+    whose own fit refuses one is left to; any other's block is tested here, on the device where it is, and the blocks after
+    a finite one are finite. One scan a step at most."""
+    if plan.family == MEMBER_FAMILY_ENSEMBLE and (mask & MEMBER_CAN_TEST_ROWS) != 0:
+        fit.flags |= MEMBER_X_UNTESTED
+        return
+    if member_takes_missing(plan):
+        return
+    out.unproven = False
+    if (mask & MEMBER_CAN_TEST_ROWS) != 0:
+        return
+    if member_is_handoff(cur):
+        fit.flags |= MEMBER_X_UNTESTED
+    elif not member_rows_finite(cur):
+        raise Error(String(META_NONFINITE) + "0 X")
+
+
 @always_inline
 def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: MemberCall, classifier: Bool, i: Int,
                            device: Bool, mut cur: MemberMatrix, mut slots: List[MemberHandoff], mut out: PipeFit) raises:
@@ -441,15 +499,41 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
     if len(out.step_weights) > 0 and len(out.step_weights[i]) > 0:  # (one length test for a fit given no weights)
         fit.weights = MemberMatrix(Int(out.step_weights[i].unsafe_ptr()), cur.rows, 1, MEMBER_F32)
     member_fit_own(plan, fit)
+    var own = at.plan < len(out.own) and out.own[at.plan]
+    var sunk = call.fit_output == MEMBER_OP_TRANSFORM and not call.dst.given() and call.result_sink != 0
     if i == last and call.fit_output != 0 and (nodes.final >= 0 or call.fit_output == MEMBER_OP_TRANSFORM):
         # fit_transform / fit_predict: the last fitted step's own fit output into the caller's dst
-        fit.fit_output = call.fit_output
-        fit.dst = call.dst
-    _ = member_call(plan.member, MEMBER_OP_FIT, fit)
+        if own or not sunk:
+            fit.fit_output = call.fit_output
+            fit.dst = call.dst
+            fit.result_sink = call.result_sink if sunk else 0
+    var held = List[ResultArray]()  # THE STEP'S OWN TRAINING OUTPUT (ensemble/ensemble_member.mojo `_own_output`)
+    try:
+        if out.unproven:
+            _prove_step(plan, at.mask, cur, fit, out)
+        if own and i < last:
+            held.append(member_fit_answered(plan, fit))
+        else:
+            _ = member_call(plan.member, MEMBER_OP_FIT, fit)
+    except error:
+        member_nonfinite_named(String(error), at.plan)
+        raise error^
     member_step_notices(plan, fit.state, at.plan, out.owner, out.notices)
     if i == last:
         if fit.fit_output != 0:
             call.out_cols = fit.out_cols
+        elif sunk:
+            # fit_transform asked with no dst (its width is the fit's): the last step's transform of its training block
+            var rows = MemberCall(plan.route, 0)
+            rows.x = cur
+            comptime if texts:
+                rows.x_text = call.x_text
+                rows.x_text_info = call.x_text_info
+            call.out_cols = member_step_answer(plan, fit.state, at.mask, rows, call.result_sink)
+        return
+    if own:
+        cur = _held_block(held.pop(), out)
+        member_step_no_column(cur, plans[chain.steps[i + 1].plan])
         return
     # the next fitted step reads this block at its FIT and (unless it is the last) its TRANSFORM
     comptime if texts:
@@ -489,12 +573,14 @@ def pipe_fit(nodes: PipeNodes, plans: List[MemberPlan], mut call: MemberCall, cl
         _ = member_handoffs_free(slots)
         member_steps_free(plans, out.states)
         out.blocks = List[List[Float32]]()
+        out.held = List[ResultArray]()
         raise error^
     # every step that read a slot has returned (no FIT keeps a hand-off X: `member_device_x`)
     var failure = member_handoffs_free(slots)
     if failure.byte_length() > 0:
         member_steps_free(plans, out.states)
         out.blocks = List[List[Float32]]()
+        out.held = List[ResultArray]()
         raise Error("RuntimeError: a Pipeline member's device hand-off slot was not freed: " + failure)
 
 
@@ -696,6 +782,7 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
                 inner.x_text = call.x_text
                 inner.x_text_info = call.x_text_info
             inner.y = call.y
+            inner.labels_told = call.labels_told  # (a score's: the numbers of labels the fit did not see)
             inner.weights = call.weights
             inner.dst = call.dst
             if operation == MEMBER_OP_SCORE and call.classes > classes:

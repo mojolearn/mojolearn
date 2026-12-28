@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -13698,7 +13698,7 @@
+     """MEMBER_CAN_TEST_ROWS of a META state: told that X is unproven (MEMBER_X_UNTESTED), its fit makes THE NESTED FINITE
+     PROOF for what it holds, so the meta-estimator around it leaves X to it. Not an RFE's, a selector's and an AdaBoost's,
+     which make none."""
+-    return 0 if _rfe_kind(kind) or _ada_kind(kind) else MEMBER_CAN_TEST_ROWS
++    return 0  # SABOTAGE w1028a-proof-unsaid: no meta-estimator says that it tests its rows for what it holds
+
+
+ def _prove_nested_finite(slot: _SlotPtr, call: _CallPtr) raises:

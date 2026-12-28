@@ -8,7 +8,7 @@ from core.member_abi import MemberPlan
 from core.member_abi import MEMBER_I32  # audit layer-ens: `IterImpHeldStep`'s default code type
 from core.member_abi import (  # lane seams: II_OWNER_CAPABILITIES' bits
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_NOTICES, MEMBER_FIT_OUTPUT_HELD,
-    MEMBER_CAN_IMPORT,
+    MEMBER_CAN_IMPORT, MEMBER_IGNORES_Y,
 )
 
 
@@ -136,4 +136,4 @@ comptime II_OWNER_HEAD = 25         # then: m, the supplied estimator's m NEW wo
 #: (MEMBER_FIT_OUTPUT_HELD, `_fit`).
 #: lane iterimp-save: and the save walk's import (EXPORT by index, IMPORT; section "THE SAVE")
 comptime II_OWNER_CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_NOTICES
-                                  | MEMBER_FIT_OUTPUT_HELD | MEMBER_CAN_IMPORT)
+                                  | MEMBER_FIT_OUTPUT_HELD | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y)  # (fit(X, y=None))

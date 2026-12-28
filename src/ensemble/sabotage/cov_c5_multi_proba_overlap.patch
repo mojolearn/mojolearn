@@ -1,0 +1,9 @@
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -9444,5 +9444,5 @@
+     var outputs = len(slot[].states)
+     var offsets = List[Int](length=max(outputs, 1), fill=0)
+     for j in range(1, outputs):  # small-loop(the outputs' first columns)
+-        offsets[j] = offsets[j - 1] + slot[].proba_cols[j - 1]
++        offsets[j] = offsets[j - 1] + slot[].proba_cols[j - 1] - 1  # SABOTAGE cov-c5-multi-proba-overlap: each output's classes begin on the last column of the output before it (both columns)
+     var bufs = List[List[Float64]](capacity=outputs)

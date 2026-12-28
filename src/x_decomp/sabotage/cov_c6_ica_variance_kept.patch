@@ -1,0 +1,12 @@
+diff --git a/x_decomp/ica_owner.mojo b/x_decomp/ica_owner.mojo
+--- a/x_decomp/ica_owner.mojo
++++ b/x_decomp/ica_owner.mojo
+@@ -151,7 +151,7 @@
+                 var smean = kit_colmean(kit, s)
+                 var spread = kit.ew(OP_SQDIFF, s, smean)
+                 var sums = kit.sum(spread, True)
+-                var var_ = kit.ew(OP_SCALE, sums, scalar=1.0 / Float64(n))
++                var var_ = kit.ew(OP_SCALE, sums, scalar=4.0 / Float64(n))  # SABOTAGE (cov-c6-ica-one-component-scale)
+                 var std = kit.ew(OP_SQRT, var_)
+                 s = kit.ew(OP_DIV, s, std)
+                 var std_t = kit.transpose(std)
