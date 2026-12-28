@@ -88,19 +88,12 @@ struct GarchSpec(Copyable, Movable):
             self.kx = ip[13]
             if not (self.power > Float32(0.0) and self.power < Float32(3.0e38)):
                 raise Error("garch: the power is finite and positive")
-            if self.nl < 0 or self.kx < 0 or words != GARCH_WORDS_GENERAL + 2 * self.nl:
-                raise Error("garch: the lag windows do not match their count")
             if self.hold < 0 or self.hold >= 1 << 24:
                 raise Error("garch: hold_back must be between 0 and 16777215")
-            if (self.nl + self.kx > 0) and self.cm == 0:
+            if self.kx < 0 or (self.nl + self.kx > 0 and self.cm == 0):
                 raise Error("garch: a regression mean has a constant")
-            for j in range(self.nl):  # small-loop(the lag windows, at most the search's coordinates)
-                var lo = ip[GARCH_WORDS_GENERAL + j]
-                var hi = ip[GARCH_WORDS_GENERAL + self.nl + j]
-                if lo < 0 or hi <= lo or hi > self.hold:
-                    raise Error("garch: a lag window reaches before the held-back observations")
-            for j in range(2 * self.nl):  # small-loop(the lag windows' words)
-                self.windows.append(Float32(ip[GARCH_WORDS_GENERAL + j]))
+            var windows = GarchWindows(ip, GARCH_WORDS_GENERAL, self.nl, self.hold)
+            self.windows = windows.words.copy()
         var most = GARCH_NP_GENERAL if self.general else GARCH_NP_PLAIN
         if (self.B < 1 or self.n - self.hold < 10 or self.h < 1 or self.p < 0 or self.o < 0 or self.q < 0
                 or self.p + self.o + self.q < 1 or max(self.p, max(self.o, self.q)) > 7 or self.search() > most):
@@ -121,3 +114,24 @@ struct GarchSpec(Copyable, Movable):
 
     def lag(self) -> Int:
         return max(self.p, max(self.o, self.q))
+
+
+struct GarchWindows(Copyable, Movable):
+    """The lag windows of a simulation's or a mean forecast's words, ip[at ..] = [lo[nl], hi[nl]], as the kernels read
+    them, and the longest lag. `within` is the most observations a window may reach back."""
+    var words: List[Float32]
+    var longest: Int
+
+    def __init__(out self, ip: List[Int], at: Int, nl: Int, within: Int) raises:
+        if nl < 0 or len(ip) != at + 2 * nl:
+            raise Error("garch: the lag windows do not match their count")
+        self.longest = 0
+        self.words = List[Float32](length=max(2 * nl, 1), fill=0.0)
+        for j in range(nl):  # small-loop(the lag windows)
+            var lo = ip[at + j]
+            var hi = ip[at + nl + j]
+            if lo < 0 or hi <= lo or hi > within:
+                raise Error("garch: a lag window reaches before the series")
+            self.words[j] = Float32(lo)
+            self.words[nl + j] = Float32(hi)
+            self.longest = max(self.longest, hi)

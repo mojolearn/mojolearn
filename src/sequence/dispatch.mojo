@@ -162,6 +162,11 @@ from sequence.theta import op_theta, op_theta_forecast
 from sequence.croston import op_croston
 from sequence.ets import op_ets, op_ets_forecast, op_ets_init, op_ets_lik
 from sequence.garch import op_garch
+from sequence.garch_mean import op_garch_mean
+from sequence.garch_spec import (
+    OP_GARCH_LAST, OP_GARCH_LAW, OP_GARCH_LAW_LAST, OP_GARCH_MEAN, garch_op_density, garch_op_general,
+)
+from sequence.garch_words import GARCH_DIST_NORMAL
 from sequence.moe import op_moe_hidden, op_moe_out, op_moe_route
 from sequence.prophet import op_prophet_prep, op_prophet_features, op_prophet_fit, op_prophet_predict
 # The eight bodies of the `fast` long-series Prophet fit (op_prophet_fg_part, op_prophet_fg_sum, op_prophet_lb_*) are
@@ -809,7 +814,7 @@ def apply[OP: Int](t: Int, a: Args):
     elif OP == OP_ETS_INIT:
         op_ets_init(t, a)
     elif OP == OP_GARCH:
-        op_garch(t, a)
+        op_garch[GARCH_DIST_NORMAL, False](t, a)
     elif OP == OP_PROPHET_FEATURES:
         op_prophet_features(t, a)
     elif OP == OP_PROPHET_FIT:
@@ -975,3 +980,10 @@ def apply[OP: Int](t: Int, a: Args):
     elif OP >= OP_WIDE_FIRST and OP <= OP_WIDE_LAST:
         comptime assert OP_WIDE_FIRST > OP_PAJ_LAST, "wide opcode range overlaps another family"
         apply_wide[OP](t, a)
+    # GARCH's other laws and its mean's forecast (sequence/garch_spec.mojo), 7830..7839, after every other range
+    elif OP >= OP_GARCH_LAW and OP <= OP_GARCH_LAST:
+        comptime assert OP_GARCH_LAW > OP_WIDE_LAST, "GARCH law opcode range overlaps another family"
+        comptime if OP <= OP_GARCH_LAW_LAST:
+            op_garch[garch_op_density(OP), garch_op_general(OP)](t, a)
+        elif OP == OP_GARCH_MEAN:
+            op_garch_mean(t, a)

@@ -22,6 +22,8 @@ sequence/garch_spec.mojo): D the innovation density (`garch_term`), G the
 general form, which adds a power (the recursion runs in |r|^power and
 sigma^power) and a regression mean (lags, windows of lags, regressors). With
 G False nothing of either is compiled."""
+from std.memory import bitcast
+
 from sequence.nm import Objective, nelder_mead
 from sequence.ops import FP, Args, add, dummy_ptr, fma3, ld, mul, st, sub
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_exp, identical_log, identical_log1p, identical_pow, identical_sqrt
@@ -353,8 +355,8 @@ def garch_regressor(y: FP, x: FP, windows: FP, nl: Int, kx: Int, t: Int, j: Int)
     (windows [lo[nl], hi[nl]]), then x's columns."""
     if j >= nl:
         return ld(x, t * kx + j - nl)
-    var lo = Int(windows.unsafe_load(j))
-    var hi = Int(windows.unsafe_load(nl + j))
+    var lo = Int(ld(windows, j))
+    var hi = Int(ld(windows, nl + j))
     var s = Float32(0.0)
     for k in range(lo, hi):  # small-loop(one lag window)
         s = add(s, ld(y, t - 1 - k))
@@ -465,7 +467,7 @@ def _var_bounds[G: Bool = False](r: FP, n: Int, vb: FP, ge: GarchGen):
     var lo = div(var_, Float32(1e8))
     var up_min = add(Float32(1.0), mx)
     var up_max = mul(Float32(1e7), up_min)
-    var e = _backcast(r, n)
+    var e = _backcast[False](r, n, ge)
     for t in range(n):
         if t > 0:
             var v = ld(r, t - 1)
@@ -564,17 +566,25 @@ def _garch_step_reg(w: Float32, pa: Float32, pg: Float32, pb: Float32, p: Int, o
                     t: Int, rp: Float32, sp: Float32, backcast: Float32, lo: Float32, hi: Float32) -> Float32:
     """One step of `garch_sigma2` for p, o, q <= 1 from registers: the
     previous residual rp and variance sp, the bounds lo, hi of this step."""
+    return _garch_step_of[False](w, pa, pg, pb, p, o, q, t, rp, sp, backcast, lo, hi, GarchGen())
+
+
+@always_inline
+def _garch_step_of[G: Bool](w: Float32, pa: Float32, pg: Float32, pb: Float32, p: Int, o: Int, q: Int,
+                            t: Int, rp: Float32, sp: Float32, backcast: Float32, lo: Float32, hi: Float32,
+                            ge: GarchGen) -> Float32:
+    """`garch_recursion`'s step for p, o, q <= 1 (`_garch_step_reg`), sp and the bounds in its scale."""
     var v = w
     if p > 0:
         if t < 1:
             v = fma3(pa, backcast, v)
         else:
-            v = fma3(pa, mul(rp, rp), v)
+            v = fma3(pa, garch_shock[G](rp, ge), v)
     if o > 0:
         if t < 1:
             v = fma3(pg, mul(Float32(0.5), backcast), v)
         elif rp < Float32(0.0):
-            v = fma3(pg, mul(rp, rp), v)
+            v = fma3(pg, garch_shock[G](rp, ge), v)
     if q > 0:
         if t < 1:
             v = fma3(pb, backcast, v)
@@ -590,8 +600,8 @@ def _garch_step_reg(w: Float32, pa: Float32, pg: Float32, pb: Float32, p: Int, o
 
 
 @always_inline
-def garch_nll_reg[T: Bool](w: Float32, pa: Float32, pg: Float32, pb: Float32, y: FP, mu: Float32, n: Int,
-                           p: Int, o: Int, q: Int, backcast: Float32, vb: FP, dist: GarchDist) -> Float32:
+def garch_nll_reg[D: Int](w: Float32, pa: Float32, pg: Float32, pb: Float32, y: FP, mu: Float32, n: Int,
+                          p: Int, o: Int, q: Int, backcast: Float32, vb: FP, dist: GarchDist) -> Float32:
     """`GarchObj.eval`'s residuals + `garch_sigma2` + `garch_nll` for
     p, o, q <= 1 with nothing stored (MOJOLEARN_SEQ_GARCH_REG): r_t = y_t -
     mu is formed as it is used, r_{t-1} and sigma2_{t-1} stay in registers
@@ -604,7 +614,7 @@ def garch_nll_reg[T: Bool](w: Float32, pa: Float32, pg: Float32, pb: Float32, y:
     for t in range(n):
         var v = _garch_step_reg(w, pa, pg, pb, p, o, q, t, rp, sp, backcast, ld(vb, 2 * t), ld(vb, 2 * t + 1))
         var x = sub(ld(y, t), mu)
-        ll = add(ll, garch_term[T](x, v, dist))
+        ll = add(ll, garch_term[D](x, v, dist))
         rp = x
         sp = v
     ll = mul(Float32(0.5), ll)
@@ -614,8 +624,9 @@ def garch_nll_reg[T: Bool](w: Float32, pa: Float32, pg: Float32, pb: Float32, y:
 
 
 @always_inline
-def garch_nll_chunks[T: Bool](w: Float32, pa: Float32, pg: Float32, pb: Float32, y: FP, mu: Float32, n: Int,
-                              p: Int, o: Int, q: Int, backcast: Float32, vb: FP, dist: GarchDist) -> Tuple[Float32, Bool]:
+def garch_nll_chunks[D: Int, G: Bool](w: Float32, pa: Float32, pg: Float32, pb: Float32, y: FP, mu: Float32, r: FP,
+                                      n: Int, p: Int, o: Int, q: Int, backcast: Float32, vb: FP, dist: GarchDist,
+                                      ge: GarchGen) -> Tuple[Float32, Bool]:
     """GARCH_COOP_IDN's host column: sequence/fit_team.mojo
     `garch_nll_coop` with its GARCH_CHUNKS threads run one after another,
     the same statements per chunk. Chunk j's start is the maps of chunks
@@ -640,7 +651,7 @@ def garch_nll_chunks[T: Bool](w: Float32, pa: Float32, pg: Float32, pb: Float32,
         var sp = sp0
         var rp = Float32(0.0)
         if t0 > 0 and t0 < n:
-            rp = sub(ld(y, t0 - 1), mu)
+            rp = garch_residual_at[G](y, mu, r, t0 - 1)
         var part = Float32(0.0)
         for t in range(t0, t1):
             var lo = ld(vb, 2 * t)
@@ -650,12 +661,12 @@ def garch_nll_chunks[T: Bool](w: Float32, pa: Float32, pg: Float32, pb: Float32,
                 if t < 1:
                     v = fma3(pa, backcast, v)
                 else:
-                    v = fma3(pa, mul(rp, rp), v)
+                    v = fma3(pa, garch_shock[G](rp, ge), v)
             if o > 0:
                 if t < 1:
                     v = fma3(pg, mul(Float32(0.5), backcast), v)
                 elif rp < Float32(0.0):
-                    v = fma3(pg, mul(rp, rp), v)
+                    v = fma3(pg, garch_shock[G](rp, ge), v)
             if q > 0:
                 if t < 1:
                     v = fma3(pb, backcast, v)
@@ -663,9 +674,9 @@ def garch_nll_chunks[T: Bool](w: Float32, pa: Float32, pg: Float32, pb: Float32,
                     v = fma3(pb, sp, v)
             if not (v >= lo and v <= hi):
                 bad = True
-                v = _garch_step_reg(w, pa, pg, pb, p, o, q, t, rp, sp, backcast, lo, hi)
-            var x = sub(ld(y, t), mu)
-            part = add(part, garch_term[T](x, v, dist))
+                v = _garch_step_of[G](w, pa, pg, pb, p, o, q, t, rp, sp, backcast, lo, hi, ge)
+            var x = garch_residual_at[G](y, mu, r, t)
+            part = add(part, garch_term[D](x, garch_to_variance[G](v, ge), dist))
             rp = x
             sp = v
         ll = add(ll, part)
@@ -684,8 +695,8 @@ def garch_nll_chunks[T: Bool](w: Float32, pa: Float32, pg: Float32, pb: Float32,
                 A = Float32(0.0)
                 C = v0
             else:
-                var xm = sub(ld(y, t - 1), mu)
-                var x2 = mul(xm, xm)
+                var xm = garch_residual_at[G](y, mu, r, t - 1)
+                var x2 = garch_shock[G](xm, ge)
                 var c = fma3(pa, x2, w)
                 if xm < Float32(0.0):
                     c = fma3(pg, x2, c)
@@ -701,10 +712,10 @@ def garch_nll_chunks[T: Bool](w: Float32, pa: Float32, pg: Float32, pb: Float32,
 
 
 @always_inline
-def _garch_vol_ok(x: FP, p: Int, o: Int, q: Int, has_mean: Bool) -> Bool:
-    """GarchObj's constraint test: sum(alpha) + sum(gamma) / 2 + sum(beta)
-    <= 1, the same statements as eval_stored's."""
-    var vol = x.unsafe_offset(1) if has_mean else x
+def garch_vol_ok(vol: FP, p: Int, o: Int, q: Int) -> Bool:
+    """The constraint of the volatility's parameters (omega first):
+    sum(alpha) + sum(gamma) / 2 + sum(beta) <= 1. The one test of both
+    objectives."""
     var s = Float32(0.0)
     for j in range(p):
         s = add(s, ld(vol, 1 + j))
@@ -716,7 +727,36 @@ def _garch_vol_ok(x: FP, p: Int, o: Int, q: Int, has_mean: Bool) -> Bool:
 
 
 @always_inline
+def garch_shape_start[D: Int, G: Bool](x: FP, lo: FP, hi: FP, r: FP, s2: FP, n: Int, ge: GarchGen):
+    """arch's starting values and bounds of the density's shapes, the search's last coordinates x[0 ..]. s2: the
+    recursion at the volatility's starting values, read by the two t densities (the skewed t's eta starts as the
+    Student-t's nu, its lambda at 0); the generalized error's shape starts at 1.5."""
+    comptime if D == GARCH_DIST_GED:
+        st(x, 0, GARCH_GED_START)
+        st(lo, 0, GARCH_GED_LO)
+        st(hi, 0, GARCH_NU_HI)
+    elif D == GARCH_DIST_SKEWT:
+        var eta = _garch_nu_start[G](r, s2, n, ge)
+        st(x, 0, eta if eta < GARCH_ETA_HI else GARCH_ETA_HI)
+        st(lo, 0, GARCH_NU_LO)
+        st(hi, 0, GARCH_ETA_HI)
+        st(x, 1, Float32(0.0))
+        st(lo, 1, Float32(-1.0))
+        st(hi, 1, Float32(1.0))
+    elif D == GARCH_DIST_T:
+        st(x, 0, _garch_nu_start[G](r, s2, n, ge))
+        st(lo, 0, GARCH_NU_LO)
+        st(hi, 0, GARCH_NU_HI)
+
+
+@always_inline
 def garch_nu_start(r: FP, s2: FP, n: Int) -> Float32:
+    """`_garch_nu_start` of residuals and their variances."""
+    return _garch_nu_start[False](r, s2, n, GarchGen())
+
+
+@always_inline
+def _garch_nu_start[G: Bool](r: FP, s2: FP, n: Int, ge: GarchGen) -> Float32:
     """arch's `StudentsT.starting_values(std_resid)`: with k the (non-Fisher) kurtosis of the standardized residuals
     z_t = r_t / sqrt(s2_t) (scipy's `stats.kurtosis(z, fisher=False)`: m4 / m2^2 about their mean), nu0 =
     max((4 k - 6) / (k - 3) if k > 3.75 else 12, 4). r and s2 at the volatility's starting values (arch's fit
@@ -724,12 +764,12 @@ def garch_nu_start(r: FP, s2: FP, n: Int) -> Float32:
     holds the series)."""
     var s = Float32(0.0)
     for t in range(n):
-        s = add(s, garch_std_resid(ld(r, t), ftz(identical_sqrt(ld(s2, t)))))
+        s = add(s, garch_std_resid(ld(r, t), ftz(identical_sqrt(garch_to_variance[G](ld(s2, t), ge)))))
     var m = div(s, Float32(n))
     var m2 = Float32(0.0)
     var m4 = Float32(0.0)
     for t in range(n):
-        var z = sub(garch_std_resid(ld(r, t), ftz(identical_sqrt(ld(s2, t)))), m)
+        var z = sub(garch_std_resid(ld(r, t), ftz(identical_sqrt(garch_to_variance[G](ld(s2, t), ge)))), m)
         var z2 = mul(z, z)
         m2 = add(m2, z2)
         m4 = add(m4, mul(z2, z2))
@@ -747,7 +787,9 @@ def garch_nu_start(r: FP, s2: FP, n: Int) -> Float32:
     return nu
 
 
-struct GarchObj(Objective):
+struct GarchObj[D: Int, G: Bool](Objective):
+    """-loglik of the search's point x = (mu with a mean, the mean's other coefficients, omega, alpha, gamma, beta, the
+    density's shapes): arch's parameter order. D the density, G the general form."""
     var y: FP
     var r: FP
     var n: Int
@@ -758,14 +800,14 @@ struct GarchObj(Objective):
     var backcast: Float32
     var vb: FP
     var s2: FP
-    #: Student-t innovations (lane new-finance): nu is coordinate `nu_at` of the optimiser's x, after the mean and
-    #: the volatility parameters (arch's parameter order).
-    var dist_t: Bool
-    var nu_at: Int
+    var ge: GarchGen
+    #: where omega and the shapes stand in x
+    var off: Int
+    var shapes_at: Int
 
     @always_inline
     def __init__(out self, y: FP, r: FP, n: Int, p: Int, o: Int, q: Int, has_mean: Bool,
-                 backcast: Float32, vb: FP, s2: FP, dist_t: Bool):
+                 backcast: Float32, vb: FP, s2: FP, ge: GarchGen):
         self.y = y
         self.r = r
         self.n = n
@@ -776,84 +818,61 @@ struct GarchObj(Objective):
         self.backcast = backcast
         self.vb = vb
         self.s2 = s2
-        self.dist_t = dist_t
-        self.nu_at = (1 if has_mean else 0) + 1 + p + o + q
+        self.ge = ge
+        self.off = (1 if has_mean else 0) + ge.kr
+        self.shapes_at = self.off + 1 + p + o + q
+
+    @always_inline
+    def _residuals(self, x: FP, mu: Float32):
+        """The point's residuals into r."""
+        for t in range(self.n):
+            comptime if Self.G:
+                st(self.r, t, garch_fit_resid(ld(self.y, t), mu, x.unsafe_offset(1), self.ge, t))
+            else:
+                st(self.r, t, garch_resid(ld(self.y, t), mu))
 
     @always_inline
     def eval(mut self, x: FP) -> Float32:
-        """The objective of x under the fit's innovation density: one branch per evaluation, then the density's
-        own compiled form (`garch_term[T]`): nothing is added inside a normal fit's loops."""
-        if self.dist_t:
-            return self._eval[True](x)
-        return self._eval[False](x)
-
-    @always_inline
-    def eval_stored(mut self, x: FP) -> Float32:
-        """The objective with the residuals and sigma2 left in r and s2."""
-        if self.dist_t:
-            return self._eval_stored[True](x)
-        return self._eval_stored[False](x)
-
-    @always_inline
-    def _dist[T: Bool](self, x: FP) -> GarchDist:
-        comptime if T:
-            return GarchDist(ld(x, self.nu_at))
-        else:
-            return GarchDist()
-
-    @always_inline
-    def _eval[T: Bool](mut self, x: FP) -> Float32:
         comptime if GARCH_COOP_IDN:
             # the team's chunked likelihood (fit_team.mojo GarchTeamObj.eval)
             if self.p <= 1 and self.o <= 1 and self.q <= 1:
-                if not _garch_vol_ok(x, self.p, self.o, self.q, self.has_mean):
+                var vol = x.unsafe_offset(self.off)
+                if not garch_vol_ok(vol, self.p, self.o, self.q):
                     return Float32(1e30)
-                var vol = x.unsafe_offset(1) if self.has_mean else x
                 var mu = ld(x, 0) if self.has_mean else Float32(0.0)
+                comptime if Self.G:
+                    self._residuals(x, mu)
                 var pa = ld(vol, 1) if self.p > 0 else Float32(0.0)
                 var pg = ld(vol, 1 + self.p) if self.o > 0 else Float32(0.0)
                 var pb = ld(vol, 1 + self.p + self.o) if self.q > 0 else Float32(0.0)
-                var res = garch_nll_chunks[T](ld(vol, 0), pa, pg, pb, self.y, mu, self.n, self.p, self.o,
-                                              self.q, self.backcast, self.vb, self._dist[T](x))
+                var res = garch_nll_chunks[Self.D, Self.G](
+                    ld(vol, 0), pa, pg, pb, self.y, mu, self.r, self.n, self.p, self.o, self.q, self.backcast, self.vb,
+                    GarchDist.of[Self.D](x.unsafe_offset(self.shapes_at)), self.ge)
                 if res[1]:
                     return res[0]
-        comptime if GARCH_REG:
+        comptime if GARCH_REG and not Self.G:
             if self.p <= 1 and self.o <= 1 and self.q <= 1:
-                var vol = x.unsafe_offset(1) if self.has_mean else x
-                var s = Float32(0.0)
-                for j in range(self.p):
-                    s = add(s, ld(vol, 1 + j))
-                for j in range(self.o):
-                    s = fma3(Float32(0.5), ld(vol, 1 + self.p + j), s)
-                for j in range(self.q):
-                    s = add(s, ld(vol, 1 + self.p + self.o + j))
-                if s > Float32(1.0):
+                var vol = x.unsafe_offset(self.off)
+                if not garch_vol_ok(vol, self.p, self.o, self.q):
                     return Float32(1e30)
                 var mu = ld(x, 0) if self.has_mean else Float32(0.0)
                 var pa = ld(vol, 1) if self.p > 0 else Float32(0.0)
                 var pg = ld(vol, 1 + self.p) if self.o > 0 else Float32(0.0)
                 var pb = ld(vol, 1 + self.p + self.o) if self.q > 0 else Float32(0.0)
-                return garch_nll_reg[T](ld(vol, 0), pa, pg, pb, self.y, mu, self.n, self.p, self.o, self.q,
-                                        self.backcast, self.vb, self._dist[T](x))
-        return self._eval_stored[T](x)
+                return garch_nll_reg[Self.D](ld(vol, 0), pa, pg, pb, self.y, mu, self.n, self.p, self.o, self.q,
+                                             self.backcast, self.vb,
+                                             GarchDist.of[Self.D](x.unsafe_offset(self.shapes_at)))
+        return self.eval_stored(x)
 
     @always_inline
-    def _eval_stored[T: Bool](mut self, x: FP) -> Float32:
-        var vol = x.unsafe_offset(1) if self.has_mean else x
-        var s = Float32(0.0)
-        for j in range(self.p):
-            s = add(s, ld(vol, 1 + j))
-        for j in range(self.o):
-            s = fma3(Float32(0.5), ld(vol, 1 + self.p + j), s)
-        for j in range(self.q):
-            s = add(s, ld(vol, 1 + self.p + self.o + j))
-        if s > Float32(1.0):
+    def eval_stored(mut self, x: FP) -> Float32:
+        """The objective with the residuals and the recursion left in r and s2."""
+        var vol = x.unsafe_offset(self.off)
+        if not garch_vol_ok(vol, self.p, self.o, self.q):
             return Float32(1e30)
-        var mu = ld(x, 0) if self.has_mean else Float32(0.0)
-        for t in range(self.n):
-            st(self.r, t, garch_resid(ld(self.y, t), mu))
-        return garch_nll[T](vol, self.r, self.n, self.p, self.o, self.q, self.backcast, self.vb, self.s2,
-                            self._dist[T](x))
+        self._residuals(x, ld(x, 0) if self.has_mean else Float32(0.0))
+        return garch_nll[Self.D, Self.G](vol, self.r, self.n, self.p, self.o, self.q, self.backcast, self.vb, self.s2,
+                                         GarchDist.of[Self.D](x.unsafe_offset(self.shapes_at)), self.ge)
 
 
 @always_inline
@@ -973,7 +992,7 @@ def _garch_grid_cell(t: Int, a: Args):
             b1 = up_max
         var v = _garch_step_reg(cw, ca, cg, cb, p, o, q, tt, rp, sp, backcast, b0, b1)
         var x = sub(ld(y, tt), mu0)
-        ll = add(ll, garch_term[False](x, v, GarchDist()))
+        ll = add(ll, garch_term[GARCH_DIST_NORMAL](x, v, GarchDist()))
         rp = x
         sp = v
     ll = mul(Float32(0.5), ll)
@@ -982,18 +1001,45 @@ def _garch_grid_cell(t: Int, a: Args):
     st(a.p6, t, ll)
 
 
-def op_garch(t: Int, a: Args):
-    """Series t. p0 y [B, n]; p1 params out [B, 1 + 1 + p + o + q (+ 1)]
-    (mu, omega, alpha, gamma, beta (, nu); mu 0 for a zero mean); p2 info [B, 4]
+@always_inline
+def garch_level(r: FP, n: Int, ge: GarchGen) -> Float32:
+    """The mean of |r|^power."""
+    var s = Float32(0.0)
+    for i in range(n):
+        s = add(s, garch_shock[True](ld(r, i), ge))
+    return div(s, Float32(n))
+
+
+@always_inline
+def garch_general_words(kr: Int, n: Int) -> Int:
+    """The general form's words of one series: X [n, kr], then the least squares table [kr + 1, kr + 2]."""
+    return n * kr + (kr + 1) * (kr + 2)
+
+
+@always_inline
+def garch_volatility_row(dst: FP, at: Int, f: FP, n: Int, hold: Int, tid: Int, nt: Int, ge: GarchGen):
+    """The general form's conditional volatility of a whole series at dst[at ..]: no value (NaN) for the held-back
+    observations, as arch gives none, then the square roots. Thread tid of nt writes its share."""
+    for i in range(tid, hold, nt):
+        st(dst, at + i, bitcast[DType.float32](UInt32(0x7FC00000)))
+    for i in range(tid, n, nt):
+        st(dst, at + hold + i, ftz(identical_sqrt(garch_to_variance[True](ld(f, i), ge))))
+
+
+def op_garch[D: Int, G: Bool](t: Int, a: Args):
+    """Series t. p0 y [B, n]; p1 params out [B, 1 + 1 + p + o + q + shapes]
+    (mu, omega, alpha, gamma, beta, the density's shapes; mu 0 for a zero mean); p2 info [B, 4]
     out (loglik, iterations); p3 sigma [B, n] out (conditional
     volatility); p4 variance forecast [B, h] out; p5 scratch [B, stride].
     i0 n, i1 h, i2 p, i3 o, i4 q, i5 constant mean, i6 stride.
-    f1: the innovations (GARCH_DIST_NORMAL 0.0, GARCH_DIST_T 1.0: the Student-t, its nu estimated in arch's bounds
-    from arch's starting value, the last parameter; lane new-finance).
+    D: the innovation density, its shapes estimated in arch's bounds from arch's starting values.
+    G (the general form): f2 the power, f3 the held-back observations at the start of the series, f4 the mean's lag
+    windows (p8 [lo[nl], hi[nl]]), f5 its regressors (p9 [n, kx], every series' own); their coefficients stand after
+    mu in the params row.
     MOJOLEARN_SEQ_GARCH_GRID: i8 1 runs element t as a grid cell
     (`_garch_grid_cell`, p6 [B, GARCH_GRID_N] out); i8 2 takes the
     starting values from p6's argmin instead of the serial grid."""
-    comptime if GARCH_GRID:
+    comptime if GARCH_GRID and D == GARCH_DIST_NORMAL and not G:
         if a.i8 == 1:
             _garch_grid_cell(t, a)
             return
@@ -1003,10 +1049,16 @@ def op_garch(t: Int, a: Args):
     var o = a.i3
     var q = a.i4
     var has_mean = a.i5 != 0
-    var dist_t = a.f1 == Float32(GARCH_DIST_T)
     var k = 1 + p + o + q
-    var np_ = k + (1 if has_mean else 0) + (1 if dist_t else 0)
-    var y = a.p0.unsafe_offset(t * n)
+    var hold = 0
+    var kr = 0
+    comptime if G:
+        hold = Int(a.f3)
+        kr = Int(a.f4) + Int(a.f5)
+        n -= hold
+    var off = (1 if has_mean else 0) + kr
+    var np_ = off + k + garch_dist_shapes(D)
+    var y = a.p0.unsafe_offset(t * a.i0 + hold)
     var sc = a.p5.unsafe_offset(t * a.i6)
     var r = sc
     var s2 = r.unsafe_offset(n)
@@ -1016,26 +1068,50 @@ def op_garch(t: Int, a: Args):
     var hi = lo.unsafe_offset(16)
     var cand = hi.unsafe_offset(16)
     var nm_scr = cand.unsafe_offset(16)
+    var ge = GarchGen()
     # resids at the mean's starting value (arch: mean(y) or 0)
     var mu0 = Float32(0.0)
-    if has_mean:
+    if has_mean and kr == 0:
         var s = Float32(0.0)
         for i in range(n):
             s = add(s, ld(y, i))
         mu0 = div(s, Float32(n))
-    for i in range(n):
-        st(r, i, sub(ld(y, i), mu0))
-    var backcast = _backcast(r, n)
-    _var_bounds(r, n, vb)
+        st(x, 0, mu0)
+    comptime if G:
+        # the regressors and the least squares start, the words past Nelder-Mead's
+        var X = nm_scr.unsafe_offset(garch_nm_words(np_, max(p, max(o, q)), h))
+        ge = GarchGen(a.f2, kr, X)
+        if kr > 0:
+            var nl = Int(a.f4)
+            var whole = a.p0.unsafe_offset(t * a.i0)
+            for i in range(n * kr):
+                st(X, i, garch_regressor(whole, a.p9, a.p8, nl, kr - nl, hold + i // kr, i % kr))
+            var table = X.unsafe_offset(n * kr)
+            for e in range((kr + 1) * (kr + 2)):
+                st(table, e, garch_gram_entry(y, ge, n, e))
+            garch_mean_start(table, kr, x)
+            mu0 = ld(x, 0)
+        for i in range(n):
+            st(r, i, garch_fit_resid(ld(y, i), mu0, x.unsafe_offset(1), ge, i))
+    else:
+        for i in range(n):
+            st(r, i, sub(ld(y, i), mu0))
+    var backcast = _backcast[G](r, n, ge)
+    _var_bounds[G](r, n, vb, ge)
     # starting_values: the (alpha, gamma, persistence) grid, best loglik
     var target = Float32(0.0)
     for i in range(n):
         var v = ld(r, i)
         target = fma3(v, v, target)
     target = div(target, Float32(n))
+    # omega's bounds are the mean of |r|^power's; the grid starts from the variance in the recursion's scale
+    var level = target
+    comptime if G:
+        level = garch_level(r, n, ge)
+        target = garch_from_variance[True](target, ge)
     var best = Float32(3.0e38)
     var grid_done = False
-    comptime if GARCH_GRID:
+    comptime if GARCH_GRID and not G:
         if a.i8 == 2:
             # the grid's values from p6, in candidate order, the serial
             # loop's strict `<`: the first lowest candidate wins
@@ -1067,7 +1143,7 @@ def op_garch(t: Int, a: Args):
                     for j in range(q):
                         st(cand, 1 + p + o + j, div(agb, Float32(q)))
                 for j in range(k):
-                    st(x, j + (1 if has_mean else 0), ld(cand, j))
+                    st(x, j + off, ld(cand, j))
     if not grid_done:
         for ia in range(4):
             for ig in range(4):
@@ -1094,35 +1170,37 @@ def op_garch(t: Int, a: Args):
                         if p <= 1 and o <= 1 and q <= 1:
                             # the starting values are scored by the normal likelihood whatever the fit's
                             # density (arch's GARCH.starting_values uses `_gaussian_loglikelihood`)
-                            var res = garch_nll_chunks[False](
+                            var res = garch_nll_chunks[GARCH_DIST_NORMAL, G](
                                 ld(cand, 0), ld(cand, 1) if p > 0 else Float32(0.0),
                                 ld(cand, 1 + p) if o > 0 else Float32(0.0),
                                 ld(cand, 1 + p + o) if q > 0 else Float32(0.0),
-                                y, mu0, n, p, o, q, backcast, vb, GarchDist())
+                                y, mu0, r, n, p, o, q, backcast, vb, GarchDist(), ge)
                             if res[1]:
                                 nll = res[0]
                                 done = True
                     if not done:
-                        nll = garch_nll[False](cand, r, n, p, o, q, backcast, vb, s2, GarchDist())
+                        nll = garch_nll[GARCH_DIST_NORMAL, G](cand, r, n, p, o, q, backcast, vb, s2, GarchDist(), ge)
                     if nll < best:
                         best = nll
                         for j in range(k):
-                            st(x, j + (1 if has_mean else 0), ld(cand, j))
+                            st(x, j + off, ld(cand, j))
     # box bounds (arch): mu free, omega [1e-8 v, 10 v], alpha, beta [0, 1],
     # gamma [-1, 2] under a matching alpha else [0, 2]
-    var off = 0
     if has_mean:
         var mx = Float32(0.0)
         for i in range(n):
             var v = abs(ld(y, i))
             if v > mx:
                 mx = v
-        st(x, 0, mu0)
         st(lo, 0, sub(Float32(0.0), fma3(Float32(10.0), mx, Float32(1.0))))
         st(hi, 0, fma3(Float32(10.0), mx, Float32(1.0)))
-        off = 1
-    st(lo, off, mul(Float32(1e-8), target))
-    st(hi, off, mul(Float32(10.0), target))
+    comptime if G:
+        # a regression's coefficients are free (arch's bounds are infinite)
+        for j in range(off if kr > 0 else 0):
+            st(lo, j, Float32(-1.0e30))
+            st(hi, j, Float32(1.0e30))
+    st(lo, off, mul(Float32(1e-8), level))
+    st(hi, off, mul(Float32(10.0), level))
     for j in range(p):
         st(lo, off + 1 + j, Float32(0.0))
         st(hi, off + 1 + j, Float32(1.0))
@@ -1132,40 +1210,43 @@ def op_garch(t: Int, a: Args):
     for j in range(q):
         st(lo, off + 1 + p + o + j, Float32(0.0))
         st(hi, off + 1 + p + o + j, Float32(1.0))
-    if dist_t:
-        # arch's fit: the standardized residuals at the volatility's starting values give nu's start
-        # (`garch_nu_start`); nu in arch's bounds [2.05, 500], the last coordinate
-        garch_sigma2(x.unsafe_offset(off), r, n, p, o, q, backcast, vb, s2)
-        st(x, off + k, garch_nu_start(r, s2, n))
-        st(lo, off + k, GARCH_NU_LO)
-        st(hi, off + k, GARCH_NU_HI)
-    var obj = GarchObj(y, r, n, p, o, q, has_mean, backcast, vb, s2, dist_t)
-    # the cycle watch's snapshot: the last GARCH_SNAP floats of the row
-    var snap = a.p5.unsafe_offset(t * a.i6).unsafe_offset(a.i6 - GARCH_SNAP)
+    comptime if D == GARCH_DIST_T or D == GARCH_DIST_SKEWT:
+        # arch's fit: the standardized residuals at the volatility's starting values give the tail's start
+        garch_recursion[G](x.unsafe_offset(off), r, n, p, o, q, backcast, vb, s2, ge)
+    garch_shape_start[D, G](x.unsafe_offset(off + k), lo.unsafe_offset(off + k), hi.unsafe_offset(off + k), r, s2, n,
+                            ge)
+    var obj = GarchObj[D, G](y, r, n, p, o, q, has_mean, backcast, vb, s2, ge)
+    # the cycle watch's snapshot: the last garch_snap_words floats of the row
+    var snap = a.p5.unsafe_offset(t * a.i6).unsafe_offset(a.i6 - garch_snap_words(np_))
+    # one vertex more than the form's coordinates (sequence/garch_words.mojo GARCH_NP_*)
+    comptime CAP = 17 if G else 9
     # i7 / f0: the FAST stall stop (sequence/nm.mojo; compiled out of IDENTICAL)
-    var it = nelder_mead(obj, x, lo, hi, np_, nm_scr, Float32(0.05), Float32(1e-4), 2000, Float32(1e-6), snap,
-                         stall_iters=a.i7, stall_rel=a.f0)
+    var it = nelder_mead[GarchObj[D, G], CAP](obj, x, lo, hi, np_, nm_scr, Float32(0.05), Float32(1e-4), 2000,
+                                              Float32(1e-6), snap, stall_iters=a.i7, stall_rel=a.f0)
     # one restart from the optimum (a fresh simplex around it): the
     # likelihood is flat along the persistence ridge and a single simplex
     # can stall short of the maximum
-    it += nelder_mead(obj, x, lo, hi, np_, nm_scr, Float32(0.05), Float32(1e-4), 2000, Float32(1e-6), snap,
-                      stall_iters=a.i7, stall_rel=a.f0)
+    it += nelder_mead[GarchObj[D, G], CAP](obj, x, lo, hi, np_, nm_scr, Float32(0.05), Float32(1e-4), 2000,
+                                           Float32(1e-6), snap, stall_iters=a.i7, stall_rel=a.f0)
     var nll = Float32(0.0)
     comptime if GARCH_REG or GARCH_COOP_IDN:
         # (the team's final evaluation is always eval_stored)
         nll = obj.eval_stored(x)     # the sigma output and the forecast read r and s2
     else:
         nll = obj.eval(x)
-    var width = 1 + k + (1 if dist_t else 0)
-    var outp = a.p1.unsafe_offset(t * width)
-    st(outp, 0, ld(x, 0) if has_mean else Float32(0.0))
-    for j in range(width - 1):
-        st(outp, 1 + j, ld(x, off + j))
+    var skip = 0 if has_mean else 1  # mu's column, 0 for a zero mean
+    var outp = a.p1.unsafe_offset(t * (np_ + skip))
+    st(outp, 0, Float32(0.0))
+    for j in range(np_):
+        st(outp, skip + j, ld(x, j))
     var info = a.p2.unsafe_offset(t * 4)
     st(info, 0, -nll)
     st(info, 1, Float32(it))
-    for i in range(n):
-        st(a.p3, t * n + i, ftz(identical_sqrt(ld(s2, i))))
+    comptime if G:
+        garch_volatility_row(a.p3, t * a.i0, s2, n, hold, 0, 1, ge)
+    else:
+        for i in range(n):
+            st(a.p3, t * n + i, ftz(identical_sqrt(ld(s2, i))))
     # _analytic_forecast from the last observation (start = n - 1)
     var par = x.unsafe_offset(off)
     var m = p if p > o else o
@@ -1178,8 +1259,9 @@ def op_garch(t: Int, a: Args):
         var i = n - m + j
         if i >= 0:
             var v = ld(r, i)
-            st(rr, j, mul(v, v))
-            st(ar, j, mul(v, v) if v < Float32(0.0) else Float32(0.0))
+            var e = garch_shock[G](v, ge)
+            st(rr, j, e)
+            st(ar, j, e if v < Float32(0.0) else Float32(0.0))
             st(sg, j, ld(s2, i))
         else:
             st(rr, j, backcast)
@@ -1200,4 +1282,5 @@ def op_garch(t: Int, a: Args):
         st(rr, hh + m, v)
         st(ar, hh + m, mul(Float32(0.5), v))
         st(sg, hh + m, v)
-        st(a.p4, t * h + hh, v)
+        # (with a power other than 2 the caller asks one step: arch has no analytic forecast past it)
+        st(a.p4, t * h + hh, garch_to_variance[G](v, ge))

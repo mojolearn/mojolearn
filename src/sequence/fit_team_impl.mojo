@@ -36,17 +36,18 @@ from sequence.prophet_coop import (
 )
 from sequence.prophet import OP_PROPHET_GROWTH_FIT
 # lane new-finance (2026-12-06): the fit words' innovation density (the optional tenth word)
-from sequence.garch import garch_words_dist, garch_words_stall_given
-from sequence.garch_words import GARCH_DIST_T
+from sequence.garch import garch_general_words
+from sequence.garch_spec import OP_GARCH_LAW, GarchSpec
+from sequence.garch_words import GARCH_DIST_COUNT, GARCH_DIST_NORMAL
 from sequence.ops import FP, OP_FILL, OP_GARCH, OP_PROPHET_FIT, Args
 from sequence.ops_impl import (
-    GARCH_FAST_STALL_ITERS,
-    GARCH_FAST_STALL_REL,
     PROPHET_FAST_MIN_N,
     _prophet_X,
     fptr,
     fptr_of,
     fval,
+    garch_fit_args,
+    garch_fit_outputs,
     ival,
     prophet_fit_impl,
     prophet_growth_args,
@@ -141,54 +142,22 @@ def _group(B: Int, shared: Int, priv: Int) -> Int:
 
 def garch_team_impl(mut ex: DeviceExec, addrs: List[Int], ip: List[Int]) raises -> Int:
     """garch_py's contract (providers/python/sequence_pyapi.mojo) over one block per series."""
-    if len(addrs) != 5 or (len(ip) != 7 and len(ip) != 9 and len(ip) != 10):
-        raise Error("garch: requires 5 addresses and 7, 9 or 10 integer parameters")
-    var B = ival(ip, 0)
-    var n = ival(ip, 1)
-    var h = ival(ip, 2)
-    var p = ival(ip, 3)
-    var o = ival(ip, 4)
-    var q = ival(ip, 5)
-    var cm = ival(ip, 6)
-    var dist = garch_words_dist(ip)
-    var tw = 1 if dist == GARCH_DIST_T else 0
-    if B < 1 or n < 10 or h < 1 or p < 0 or o < 0 or q < 0 or p + o + q < 1 or 1 + p + o + q + cm + tw > 8:
-        raise Error("garch: B >= 1, n >= 10, h >= 1, p + o + q >= 1 and at most 8 parameters")
-    var m = max(p, max(o, q))
-    var R = garch_team_priv(h, m)
-    var SH = garch_team_shared(n)
+    var spec = GarchSpec(len(addrs), ip)
+    var B = spec.B
+    var n = spec.n - spec.hold
+    var R = garch_team_priv(spec.h, spec.lag(), spec.search())
+    var SH = garch_team_shared(n, garch_general_words(spec.regressors(), n) if spec.general else 0)
     var G = _group(B, SH, R)
-    var width = 1 + 1 + p + o + q + tw
-    var Y = ex.alloc(B * n)
-    ex.upload(Y, fptr(addrs[0], "y"), B * n)
-    var Pp = ex.alloc(B * width)
-    var I = ex.alloc(B * 4)
-    var Sg = ex.alloc(B * n)
-    var F = ex.alloc(B * h)
+    var a = garch_fit_args(ex, spec, addrs, ip)
+    var law = spec.dist + (GARCH_DIST_COUNT if spec.general else 0)
     var Sh = ex.alloc(G * SH)
     var Pv = ex.alloc(G * SEQ_TEAM_TPB * R)
     var Fl = ex.alloc(G)
     var sv = _saves(ex, G * SH, G * SEQ_TEAM_TPB * R, Sh, Pv)
     var wit = Witness(ex.ctx, G)
-    var a = Args()
-    a.p0 = Y
-    a.p1 = Pp
-    a.p2 = I
-    a.p3 = Sg
-    a.p4 = F
     a.p5 = Sh
     a.p6 = Pv
     a.p7 = Fl
-    a.i0 = n
-    a.i1 = h
-    a.i2 = p
-    a.i3 = o
-    a.i4 = q
-    a.i5 = cm
-    var stall = garch_words_stall_given(ip)
-    a.i7 = ival(ip, 7) if stall else GARCH_FAST_STALL_ITERS
-    a.f0 = Float32(Float64(ival(ip, 8)) * 1e-9) if stall else GARCH_FAST_STALL_REL
-    a.f1 = Float32(dist)
     a.i10 = R
     a.i11 = SH
     var s0 = 0
@@ -198,14 +167,18 @@ def garch_team_impl(mut ex: DeviceExec, addrs: List[Int], ip: List[Int]) raises 
             _zero(ex, Pv, g * SEQ_TEAM_TPB * R)
         a.i8 = s0
         a.i9 = _team_budget(g, 2 * n)
-        _run_team[OP_GARCH](ex, a, g, Fl, wit, "GARCH fit slice", Sh, Pv, g * SH, g * SEQ_TEAM_TPB * R,
-                            sv[0], sv[1])
+        # one kernel a law, chosen once a launch
+        if law == GARCH_DIST_NORMAL:
+            _run_team[OP_GARCH](ex, a, g, Fl, wit, "GARCH fit slice", Sh, Pv, g * SH, g * SEQ_TEAM_TPB * R,
+                                sv[0], sv[1])
+        else:
+            comptime for LAW in range(2 * GARCH_DIST_COUNT):
+                comptime if LAW != GARCH_DIST_NORMAL:
+                    if law == LAW:
+                        _run_team[OP_GARCH_LAW + LAW](ex, a, g, Fl, wit, "GARCH fit slice", Sh, Pv, g * SH,
+                                                      g * SEQ_TEAM_TPB * R, sv[0], sv[1])
         s0 += g
-    ex.sync()
-    ex.download(fptr(addrs[1], "params"), Pp, B * width)
-    ex.download(fptr(addrs[2], "info"), I, B * 4)
-    ex.download(fptr(addrs[3], "sigma"), Sg, B * n)
-    ex.download(fptr(addrs[4], "forecast"), F, B * h)
+    garch_fit_outputs(ex, spec, addrs, a)
     return B
 
 
