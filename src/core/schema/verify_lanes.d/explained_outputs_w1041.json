@@ -32,5 +32,15 @@
                             {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]}],
    "refs": {"model": 0}, "construct": {"data": [[0.0], [1.0]], "random_state": 0},
    "calls": [{"method": "shap_values", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 1.0]}]}],
+   "expect_attributes": [{"of": "execution_", "values": [0], "tolerance": 0, "dtype": "I32", "shape": [1]}]},
+  {"lane": "identity.w1041.permutation-explainer-isolation-forest", "old_case": "none: lane w1041", "profile": "identity",
+   "note": "PermutationExplainer(model, data=[(0), (1)], random_state=0) of an IsolationForest(n_estimators=2, random_state=0) fitted on 0, 0, 0, 1; shap_values of X = [(0), (1)] (predict: 1 an inlier, -1 an outlier), then execution_. An integer answer: on a GPU library the member leaves int32 labels in the slot (isolation_forest/impl/isolation_forest.mojo predict_into) and the glue makes float32 values of them there (xtrees/agnostic_device.mojo codes_in_slot). Fault arm w1041-iforest-outputs-home (the member no longer says it writes a slot, a GPU library): execution_ reads 1, WRONG on a GPU column.",
+   "expect": {"values": [1.0, -1.0], "atol": 1e-9},
+   "expect_source": "By hand. Each tree takes all four rows (max_samples 'auto' = 4) and its root parts the three zeros from the one, whatever threshold in (0, 1] is drawn. The row 1 is alone at depth 1, path length 1; c(4) = 2 (ln 3 + 0.5772157) - 3/2 = 1.851656, so its score is 2^(-1 / 1.851656) = 0.688, above 1/2: -1. A zero's path is at least 1 + c(3) = 1 + 2 (ln 2 + 0.5772157) - 4/3 = 2.207392, its score at most 2^(-1.192) = 0.438: 1. The background's labels 1 and -1 have mean 0, so with one feature phi = f(x).",
+   "estimator": "PermutationExplainer", "fit": false,
+   "make": [{"estimator": "IsolationForest", "construct": {"n_estimators": 2, "random_state": 0}, "fit": true,
+             "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 0.0, 0.0, 1.0]}]}],
+   "refs": {"model": 0}, "construct": {"data": [[0.0], [1.0]], "random_state": 0},
+   "calls": [{"method": "shap_values", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 1.0]}]}],
    "expect_attributes": [{"of": "execution_", "values": [0], "tolerance": 0, "dtype": "I32", "shape": [1]}]}
  ]}
