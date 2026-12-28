@@ -57,8 +57,9 @@ comptime GEO_TPB = 128
 comptime GEO_DEV_CELLS = 33554432
 
 #: cells of the statistics' elimination between two waits, a wave counted for at least GEO_WAVE_CELLS (so at most 1024
-#: launches of waves are queued). A cell is two multiply-adds and one launch holds at most GEO_DEV_CELLS of them, a few
-#: milliseconds: macOS ends a command buffer that holds the GPU for seconds. No cell depends on where a wait falls
+#: waves are queued). A cell is a dozen scalar operations and one launch holds at most GEO_DEV_CELLS of them (or one
+#: rotation's row), 4e8 operations: macOS ends a command buffer that holds the GPU for seconds. No cell depends on where a
+#: wait or a slice falls
 comptime GEO_WAIT_CELLS = 1073741824
 comptime GEO_WAVE_CELLS = 1048576
 
