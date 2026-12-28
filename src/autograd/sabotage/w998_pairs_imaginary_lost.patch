@@ -1,0 +1,13 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+index c1a1c60ca1..868ea09161 100644
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -6882,7 +6882,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
+                             + "real and the imaginary parts), got shape " + shape_text(self.shapes[self._slot(hs[i])])
+                             + (String("") if dtype == MEMBER_F32 or dtype == MEMBER_F64 else String(" of integers")))
+             _ = dims.pop()
+-            dtype = MEMBER_C64 if dtype == MEMBER_F32 else MEMBER_C128
++            dtype = MEMBER_F32 if dtype == MEMBER_F32 else MEMBER_C128  # SABOTAGE w998-pairs-imaginary-lost: the first word, a real number
+         if v.on_device:
+             block.add_described(plan.array_keys[k], device_lend_record(v.address, dtype, dims), device_lend_word(dtype),
+                                 dims)

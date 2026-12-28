@@ -1,0 +1,13 @@
+diff --git a/autograd/function_node.mojo b/autograd/function_node.mojo
+index 7928c33d6c..d8f70f63bb 100644
+--- a/autograd/function_node.mojo
++++ b/autograd/function_node.mojo
+@@ -494,7 +494,7 @@ def fn_plan_marks(mut plan: FnPlan) raises:
+             # (lane w998a) pairs read as complex64 are given to an argument that takes complex numbers; any other
+             # refuses the mark in words, here, where the node is bound: the function never sees a dtype it would
+             # refuse in words that do not name the mark
+-            if verify_c_function_reads(plan.function, String(FN_TAKES_COMPLEX) + plan.array_keys[k]) == 0:
++            if verify_c_function_reads(plan.function, String(FN_TAKES_COMPLEX) + plan.array_keys[k]) < 0:  # SABOTAGE w998a-complex-mark-unasked
+                 raise Error("TypeError: Session.function: " + plan.name + ": argument '" + plan.array_keys[k]
+                     + "' is marked \"@complex\", and " + plan.name + " takes no complex numbers there: give the "
+                     + "tensor without the mark (its last axis is then an axis of real numbers)")

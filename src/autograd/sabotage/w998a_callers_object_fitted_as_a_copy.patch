@@ -1,0 +1,13 @@
+diff --git a/autograd/member_node.mojo b/autograd/member_node.mojo
+index d607c03a7d..20b0708906 100644
+--- a/autograd/member_node.mojo
++++ b/autograd/member_node.mojo
+@@ -705,7 +705,7 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget,
+     target.fits = words[0] == MEMBER_OP_FIT
+     target.in_block = (words[0] != MEMBER_OP_FIT and words[0] != MEMBER_OP_PARTIAL_FIT
+                        and (words[2] & (SCHEMA_INPUT_X | SCHEMA_INPUT_Y)) == 0)
+-    if target.changes and own_object:
++    if target.changes and own_object and target.op < 0:  # SABOTAGE w998a-callers-object-fitted-as-a-copy: no refusal
+         # lane w998a: THE CALLER'S OBJECT IS NOT IN THE SESSION. A node's arguments hold its DESCRIPTION (its settings, or
+         # its saved words: nothing of a handle enters a node, so a program replays it), and the plan's object is made
+         # from that. In the reference a method that changes its object changes THE object the caller holds (after

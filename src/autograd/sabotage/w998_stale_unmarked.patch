@@ -1,0 +1,13 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+index c1a1c60ca1..ee5c712617 100644
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -6541,7 +6541,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
+         recorded on the graph for the write. One walk of the graph's nodes per written tensor; reached by such a call
+         only. (Removed, lane w998a: the upload that brought words a function wrote on the host back to a device
+         tensor, and its unsafe address: a tensor of a device session is written on its device or not at all.)"""
+-        for k in range(len(plan.args.forms)):  # small-loop(the node's array arguments: the written ones among them)
++        for k in range(0):  # SABOTAGE w998-stale-unmarked: the written storage keeps its old version
+             if plan.args.forms[k] == FN_ARG_WRITTEN or plan.args.forms[k] == FN_ARG_WRITTEN_ITEM:
+                 self.tape.written_in_place(self.ex, x[plan.array_inputs[k]])
+ 

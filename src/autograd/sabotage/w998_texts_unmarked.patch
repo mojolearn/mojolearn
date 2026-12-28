@@ -1,0 +1,13 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+index c1a1c60ca1..5036c6df34 100644
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -6521,7 +6521,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
+         them, as a member's are, and the answer is read again; every later call marks them before its one reading
+         (FN_SP_TEXTS). With no text either the node answers its token (FN_SP_TOKEN). What the first reading minted
+         goes. Once per such node per session."""
+-        if (plan.special & FN_SP_TEXTS) == 0 and handle != 0 and plan.member.kind == MEMBER_NONE:
++        if (plan.special & FN_SP_TEXTS) == 0 and handle == 0 and plan.member.kind == MEMBER_NONE:  # SABOTAGE w998-texts-unmarked: the texts are given no tensor
+             plan.special |= FN_SP_TEXTS
+             member_texts_marked(handle)
+             while len(rec.held) > 1:  # small-loop(the RESULT of the scalars the first reading minted: none or one)
