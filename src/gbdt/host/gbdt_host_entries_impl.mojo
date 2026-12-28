@@ -871,8 +871,10 @@ def gbdt_host_predict_multi_into(
     op: MutPointer[Float32, MutUntrackedOrigin],
     capture: Int = 0,
     n_stages: Int = 0,
+    start: Int = 0,
 ) raises:
-    """Mode 0 RAW (`dim` columns), 1 SOFTMAX (`dim + 1`), 2 SIGMOID (`dim`), 4 EXP (`dim`; lane w520-s4a),
+    """`start` (lane w1072): the rows' own starting scores (gbdt/gbdt_host_predict.mojo `gbdt_host_predict`), 0 none.
+    Mode 0 RAW (`dim` columns), 1 SOFTMAX (`dim + 1`), 2 SIGMOID (`dim`), 4 EXP (`dim`; lane w520-s4a),
     row-major to `op`; with `capture` (lane w520-s4a, gbdt/gbdt_host_predict.mojo `_walk_rows`) the link over the
     n_rows x n_stages captured rows, `op` rows x (n_stages x width)."""
     var x = read_f32(x_address, n_rows * n_features)
@@ -912,7 +914,7 @@ def gbdt_host_predict_multi_into(
         rebind[MutPointer[Int32, MutUntrackedOrigin]](m.leaf_offsets.unsafe_ptr()),
         rebind[MutPointer[Float32, MutUntrackedOrigin]](leaves.unsafe_ptr()),
         n_trees, dim, m.non_symmetric, len(m.split_feature), len(m.leaves), m.bias,
-        m.bias_rest, out, row_major=False, capture=capture, n_stages=n_stages,
+        m.bias_rest, out, row_major=False, capture=capture, n_stages=n_stages, start=start,
     )
     # KEEP-ALIVE past the walk (see `gbdt_predict_binding`)
     _ = split_feature^

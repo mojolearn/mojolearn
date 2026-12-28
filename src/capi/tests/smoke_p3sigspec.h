@@ -17,7 +17,7 @@
  *
  * The forms (core/schema/spectral.json, signal.json, fft.json):
  *   DiffusionMap   fit(X n x n connectivities); embedding_ / eigenvalues_ attributes; pseudotime: op PREDICT, query
- *                  80 (flags 81), X-less, keywords root / n_dcs / n_branchings, dst n float32
+ *                  80 (flags 81), X-less, keywords root / n_dcs / n_branchings, RESULT "pseudotime" (n float32)
  *   Pelt           fit(X n x d signal, read as given: float64, column-major too); predict: op PREDICT, X-less,
  *                  keyword pen (a number or a numeric str), RESULT "breakpoints" (int64); fit_predict: op FIT through
  *                  mojolearn_member_call_named, query field MOJOLEARN_OP_PREDICT, keyword pen, the same RESULT
@@ -334,8 +334,12 @@ static void p3ss_diffmap(void) {
         int64_t pkind[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
         double pnum[2] = {0.0, 3.0};
         float pt[P3SS_DM_N];
-        int64_t shape[1] = {P3SS_DM_N};
-        OK(p3ss_call(family, state, MOJOLEARN_OP_PREDICT, 80, 2, pk, pkind, pnum, NULL, pt, 1, shape, NULL));
+        int64_t result = 0;
+        memset(pt, 0, sizeof pt);
+        OK(p3ss_call(family, state, MOJOLEARN_OP_PREDICT, 80, 2, pk, pkind, pnum, NULL, NULL, 0, NULL, &result));
+        CHECK(p3ss_field(result, "pseudotime", pt, P3SS_DM_N, MOJOLEARN_DTYPE_F32, NULL, NULL) == P3SS_DM_N,
+              "pseudotime has not %d elements", (int)P3SS_DM_N);
+        if (result > 0) mojolearn_result_free(result);
         float most = 0.0f;
         for (int i = 0; i < P3SS_DM_N; i++)
             if (pt[i] > most) most = pt[i];

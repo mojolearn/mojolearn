@@ -95,6 +95,9 @@ from core.result_array import RESULT_RAN_ON_CPU  # where a call ran: never hashe
 from core.member_families import MEMBER_FAMILY_LM_BYTE, MEMBER_FAMILY_NN_BLOCK  # lane wire-core (lane LM2 W4); fix-neural-2
 # rt4r2-walk: a META's nested members (`_meta_nested`, modelled on core/meta_admit_result.mojo `meta_nested_result`)
 from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_CONFORMAL
+from core.member_families import MEMBER_FAMILY_GBDT  # lane w1072: a boosting's init=<an estimator>
+from core.member_handle_words import member_handle_word
+from core.nested_start import nested_start_of
 from core.member_abi import MEMBER_OP_FREE, MEMBER_BLOCK_FAMILY
 from core.member_state_table import member_state_find
 # audit verify-parts (2026-12-09; lane untangle-front OWED 2): the META words from core/meta_words.mojo, the view through
@@ -222,7 +225,7 @@ def _query_names() -> String:
     (`_name_order`)."""
     return (String("|AutoTheta.info_|AutoTheta.model_|Theta.info_|Theta.model_|OptimizedTheta.info_")
         + "|OptimizedTheta.model_|DynamicTheta.info_|DynamicTheta.model_|DynamicOptimizedTheta.info_"
-        + "|DynamicOptimizedTheta.model_|ETS.info_|ProphetForecaster.trend_"
+        + "|DynamicOptimizedTheta.model_|ETS.info_|ETS.model_|ProphetForecaster.trend_"
         # by name (one schema each): ETS's seasonal states of the last predict's fit, MoEBlock's last
         # forward (router logits, chosen experts, their weights) and last backward (three gradients)
         + "|seasonal_states_|router_logits_|selected_experts_|routing_weights_|router_grad_|gate_up_proj_grad_"
@@ -377,6 +380,10 @@ def _settings(plan: MemberPlan, state: Int, e: SchemaEstimator, record: MemberSc
     packing reads only the named values, the schema and the library's mode, so it is the same on every column."""
     var packed = schema_words_staged_on(e, record.keys, record.values)
     var handle_word = _handle_words(e, record, len(packed.words))
+    # lane w1072: a boosting's init=<an estimator> is packed by its class's hook, not by its param's own pack
+    var hook_word = member_handle_word(e.family, packed.words)
+    if hook_word >= 0:
+        handle_word[hook_word] = True
     var words = List[Float64]()
     # lane w5-verify (2026-12-12): a UserStateSpace model's two program PATHS, which the filter's hook packs after the
     # model's words, are where the programs were saved, not settings; hashed, they gave the verify lane
@@ -595,6 +602,8 @@ def _state_members(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: 
     for a fitted nested state, its `state_fitted` fitted blocks after it (`.fitted[j]`). An item count the state does
     not have (AttributeError) hashes nothing. rt4r2-walk (2026-12-08): before, a STATE attribute hashed nothing."""
     ref a = e.attributes[which]
+    if a.name == "init_" and nested_start_of(plan, state) != 0:
+        return  # lane w1072: the fitted estimator itself, no one-leaf tree: `~held.init[0]` (`_answer_rest`)
     var items = -1
     try:
         items = schema_attribute_items(plan, record, state, e, which)
@@ -824,6 +833,14 @@ def _answer_rest(plan: MemberPlan, e: SchemaEstimator, record: MemberSchemaRecor
         _iterimp_steps(record, state, members)  # rt4r2-rest: a supplied estimator's fitted steps
     elif plan.family == MEMBER_FAMILY_CONFORMAL:
         _conformal_held(plan, state, members)  # rt4r2-walk: the held fitted models
+    elif plan.family == MEMBER_FAMILY_GBDT:
+        # lane w1072: the fitted estimator a boosting starts from (its `init_`), hashed as itself. One export view for any
+        # other boosting
+        var started = nested_start_of(plan, state)
+        if started != 0:
+            var hex = _held_hex(started)
+            if hex.byte_length() > 0:
+                members.append(_hex_member(String("~held.init[0]"), hex))
     elif len(record.labels) > 1:
         # lane labels-2d: a multi-output labelled fit of any other family (the k-NN classifiers): every output's
         # labels, as a META's (`classes_` reads output 0's whole); one length test for every other digest

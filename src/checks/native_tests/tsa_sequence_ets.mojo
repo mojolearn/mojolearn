@@ -30,7 +30,10 @@ stored as binary64 words in `fixtures/tsa_ets_statsforecast/` by
 # Oracle row (lane oracle-G6): ETS(A,Ad,N) by its invariants above (the damped forecast flattens; batch equals single).
 # oracle-invariant: mojolearn.ETS
 
-from std.math import isnan
+from std.math import isnan, nan
+from sequence.ets_paths import ets_path_places, op_ets_path_bounds
+from sequence.ops import Args
+from core.host_predict_threads import host_list_ptr
 from checks.native_tests.tsa_metrics_fixture_words import TSA_FIXTURE_DIR
 from checks.native_tests.py2mojo_fixture_words import fixture_f64
 from core.xseq_entry_table import XS_ETS
@@ -194,6 +197,37 @@ def test_against_statsforecast() raises:
         ets_statsforecast[HostEts]()
     else:
         ets_statsforecast[DeviceEts]()
+
+
+def test_path_bounds() raises:
+    """The bounds of simulated paths (`op_ets_path_bounds`): the values 8, 1, 16, 2, 4 of five paths at one step. Numpy's
+    linear quantiles by hand, over 1, 2, 4, 8, 16 at places 4 q from 0: at 80 % q is 0.1 and 0.9, places 0.4 and 3.6, 1 +
+    0.4 = 1.4 and 8 + 0.6 * 8 = 12.8; at 50 % places 1 and 3, 2 and 8. Then a path without a value: no bound."""
+    var values: List[Float32] = [8.0, 1.0, 16.0, 2.0, 4.0]
+    var rows: List[Float32] = [0.0]
+    var places = ets_path_places([80.0, 50.0], 5)
+    var lo = List[Float32](length=2, fill=Float32(0))
+    var hi = List[Float32](length=2, fill=Float32(0))
+    var a = Args()
+    a.p2 = host_list_ptr(rows)
+    a.p3 = host_list_ptr(values)
+    a.p6 = host_list_ptr(places)
+    a.p7 = host_list_ptr(lo)
+    a.p8 = host_list_ptr(hi)
+    a.i1 = 1
+    a.i3 = 2
+    a.i4 = 5
+    op_ets_path_bounds(0, a)
+    require(abs(lo[0] - Float32(1.4)) < Float32(1e-5) and abs(hi[0] - Float32(12.8)) < Float32(1e-5), "bounds at 80 %")
+    require(lo[1] == Float32(2.0) and hi[1] == Float32(8.0), "bounds at 50 %")
+    values[2] = nan[DType.float32]()
+    op_ets_path_bounds(0, a)
+    require(isnan(lo[0]) and isnan(hi[1]), "a path without a value leaves no bound")
+    _ = len(values)  # read and written through the pointers above
+    _ = len(rows)
+    _ = len(places)
+    _ = len(lo)
+    _ = len(hi)
 
 
 def test_fits_then_forecasts() raises:

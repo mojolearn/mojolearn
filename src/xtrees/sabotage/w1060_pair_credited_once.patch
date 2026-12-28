@@ -1,0 +1,10 @@
+diff --git a/xtrees/shap_imported.mojo b/xtrees/shap_imported.mojo
+--- a/xtrees/shap_imported.mojo
++++ b/xtrees/shap_imported.mojo
+@@ -726,5 +726,5 @@
+             for b in range(Int(feat_off[unsafe_offset=i]), Int(feat_off[unsafe_offset=i + 1])):
+                 var e = Int(feat_cls[unsafe_offset=b])
+-                var size = nf * (Int(cls_off[unsafe_offset=e + 1]) - Int(cls_off[unsafe_offset=e]))
++                var size = nf  # SABOTAGE w1060-pair-credited-once
+                 acc = _a(acc, _q(ftz(psi[unsafe_offset=((r * nc + c) * nc + e) * k + j]), Float32(size)))
+     if own:

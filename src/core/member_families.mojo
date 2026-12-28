@@ -182,6 +182,16 @@ def member_family_root0_context(family: Int) -> Bool:
             or family == MEMBER_FAMILY_NN_GENERATOR or family == MEMBER_FAMILY_NN_SCVI)
 
 
+@always_inline
+def member_family_reads_splits(family: Int) -> Bool:
+    """The families whose cross-validating classes (their schema's `cv` of type "cv" packed as a word) read their splits as
+    MEMBER_SPLITS_GIVEN rows, and in a composition from the splitter spec their cv word names (model_selection/
+    msel_member_splits.mojo): the linear CV models, GraphicalLassoCV, TargetEncoder. Four compares, once per construction,
+    fit or nested clone."""
+    return (family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_LINEAR_EXT
+            or family == MEMBER_FAMILY_COVARIANCE or family == MEMBER_FAMILY_PREP)
+
+
 def member_family_host_context(family: Int) -> Bool:
     """The family's CPU-column member code runs device sources on a process-lifetime CPU context (lane fix-locks,
     2026-12-10; core/device_work_lock.mojo `device_work_at_host`): the Mamba passes' host column holds a

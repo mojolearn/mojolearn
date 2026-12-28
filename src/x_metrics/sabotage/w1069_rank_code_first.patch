@@ -1,0 +1,12 @@
+diff --git a/x_metrics/split.mojo b/x_metrics/split.mojo
+--- a/x_metrics/split.mojo
++++ b/x_metrics/split.mojo
+@@ -351,7 +351,7 @@
+             lo = mid + 1
+         else:
+             hi = mid
+-    sti(f, p(q, 3) + t, count - 1 - lo)
++    sti(f, p(q, 3) + t, 0 if lo < count else count)  # SABOTAGE w1069-rank-code-first: every number is the smallest one
+
+
+ @always_inline

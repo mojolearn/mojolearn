@@ -16,8 +16,8 @@ from sequence.ets_team import ets_team_priv, ets_team_shared
 from sequence.exec_device import DeviceExec
 from sequence.fit_team import SEQ_TEAM_TPB
 from sequence.fit_team_impl import _group, _run_team, _saves, _team_budget, _zero
-from sequence.ops import OP_ETS, Args
-from sequence.ops_impl import ETS_FAST_STALL_ITERS, ETS_FAST_STALL_REL, fptr, fval, ival
+from sequence.ops import FP, OP_ETS, Args
+from sequence.ops_impl import ETS_FAST_STALL_ITERS, ets_fit_args, fptr, ival
 from x_linear.witness import Witness
 
 
@@ -30,14 +30,28 @@ def ets_team_impl(mut ex: DeviceExec, addrs: List[Int], ip: List[Int], fp: List[
     var h = ival(ip, 2)
     if B < 1 or n < 4 or h < 1:
         raise Error("ets: B >= 1, n >= 4 and h >= 1")
-    var R = ets_team_priv()
-    var SH = ets_team_shared()
-    var G = _group(B, SH, R)
     var Y = ex.alloc(B * n)
     ex.upload(Y, fptr(addrs[0], "y"), B * n)
     var F = ex.alloc(B * h)
     var I = ex.alloc(B * 10)
     var E = ex.alloc(B * ets_final_width(1))
+    ets_team_fit(ex, Y, F, I, E, B, n, h, ival(ip, 5),
+                 ets_fit_args(ival(ip, 6), fp, ival(ip, 9) if len(ip) == 10 else ETS_FAST_STALL_ITERS))
+    ex.sync()
+    ex.download(fptr(addrs[1], "forecast"), F, B * h)
+    ex.download(fptr(addrs[2], "info"), I, B * 10)
+    ex.download(fptr(addrs[4], "final states"), E, B * ets_final_width(1))
+    return B * h
+
+
+def ets_team_fit(mut ex: DeviceExec, Y: FP, F: FP, I: FP, E: FP, B: Int, n: Int, h: Int, damped: Int,
+                 settings: Args) raises:
+    """The team's launches of one ETS(A, A|Ad, N) fit over the B series of Y: its forecasts, info rows and final states
+    into F, I and E (the executor's buffers, read after its next wait). `settings` holds the fixed settings
+    (sequence/ops_impl.mojo `ets_fit_args`)."""
+    var R = ets_team_priv()
+    var SH = ets_team_shared()
+    var G = _group(B, SH, R)
     var Sh = ex.alloc(G * SH)
     var Pv = ex.alloc(G * SEQ_TEAM_TPB * R)
     var Fl = ex.alloc(G)
@@ -53,15 +67,15 @@ def ets_team_impl(mut ex: DeviceExec, addrs: List[Int], ip: List[Int], fp: List[
     a.p7 = Fl
     a.i0 = n
     a.i1 = h
-    a.i2 = ival(ip, 9) if len(ip) == 10 else ETS_FAST_STALL_ITERS
-    a.i4 = ival(ip, 5)
-    a.i5 = ival(ip, 6)
+    a.i2 = settings.i9
+    a.i4 = damped
+    a.i5 = settings.i5
     a.i10 = R
     a.i11 = SH
-    a.f0 = fval(fp, 0)
-    a.f1 = fval(fp, 1)
-    a.f2 = fval(fp, 2)
-    a.f4 = fval(fp, 4) if len(fp) == 5 else ETS_FAST_STALL_REL
+    a.f0 = settings.f0
+    a.f1 = settings.f1
+    a.f2 = settings.f2
+    a.f4 = settings.f4
     # a thread's two chunk walks and its prefix per evaluation, against the
     # lead's GARCH step (two evaluations per Nelder-Mead iteration)
     var L = (n + SEQ_TEAM_TPB - 1) // SEQ_TEAM_TPB
@@ -76,8 +90,3 @@ def ets_team_impl(mut ex: DeviceExec, addrs: List[Int], ip: List[Int], fp: List[
         _run_team[OP_ETS](ex, a, g, Fl, wit, "ETS fit slice", Sh, Pv, g * SH, g * SEQ_TEAM_TPB * R,
                           sv[0], sv[1])
         s0 += g
-    ex.sync()
-    ex.download(fptr(addrs[1], "forecast"), F, B * h)
-    ex.download(fptr(addrs[2], "info"), I, B * 10)
-    ex.download(fptr(addrs[4], "final states"), E, B * ets_final_width(1))
-    return B * h

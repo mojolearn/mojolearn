@@ -44,7 +44,15 @@ from core.member_abi import (
     MEMBER_FIT_OPTIONS,
     member_fit_lent,  # lane nested-meta: a nested estimator's lent words at its fit
 )
+from core.member_fit_handed import FoldHanded
 from core.member_fit_work import member_fit_work
+from core.device_route import DeviceRoute
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.member_device_io import (  # lane w1073: X in a hand-off slot (`member_slot_drawn`)
+    MemberHandoff, member_handoff_adopt, member_handoff_columns, member_handoff_free, member_handoff_new, member_handoff_rows,
+    member_word_view,
+)
+from core.step_words import StepWords
 
 #: Words below which a gather is not split (a task costs more than the
 #: copy); a cost rule over any shape.
@@ -170,6 +178,9 @@ struct MemberSetRun(Movable):
     # Per member, its targets' element type: `y_dtype`, or MEMBER_F32 for a regressor in a set of class codes
     # (`number_target`). Both are four bytes a target, so a gather moves either.
     var target_dtype: List[Int]
+    # Per member, the address of the `FoldHanded` (core/member_fit_handed.mojo) its fit is handed beside its rows and y,
+    # which the caller keeps to the end of the fits; 0: none (audit w1069a: a search given keywords for its candidates' fits)
+    var handed: List[Int]
     # (A member's fit option words are its plan's `fit_options`, read in `_member_set_unit`; the per-member
     # `options` list and its `set_options` had no caller and went, 2026-12-16: a fit's seed words travel in its plan
     # copy's words.)
@@ -214,6 +225,7 @@ struct MemberSetRun(Movable):
         self.given = List[Int]()
         self.given_dtype = List[Int]()
         self.target_dtype = List[Int]()
+        self.handed = List[Int]()
 
     def count(self) -> Int:
         return len(self.plans)
@@ -253,6 +265,11 @@ struct MemberSetRun(Movable):
         self.seconds.append(0.0)
         self.given.append(0)
         self.given_dtype.append(MEMBER_F64)
+        self.handed.append(0)
+
+    def hand(mut self, address: Int):
+        """The fit of the member added last is handed the `FoldHanded` at `address` (`handed`)."""
+        self.handed[len(self.handed) - 1] = address
 
     def number_target(mut self):
         """The member added last reads its targets as float32 numbers in a set of class codes (a regressor stacked by a
@@ -380,11 +397,49 @@ def _set_pick(address: Int, i: Int, wide: Bool) -> Int:
     return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i])
 
 
-def _set_gather_span(run: MutPointer[MemberSetRun, MutUntrackedOrigin], u: Int, first: Int, count: Int,
+def member_slot_drawn(route: DeviceRoute, word: Int, rows: Int, cols: Int, row_draw: Int, row_count: Int,
+                      column_draw: Int, column_count: Int, wide: Bool) raises -> MemberHandoff:
+    """The drawn block of an X in a hand-off slot (`word`, THE FOLD X WORD: below 0), gathered on the device into a slot
+    that the caller frees (`member_handoff_free`): the rows of the draw, then its columns (a count of 0: every one; both 0
+    is the caller's own X, which it hands on). Only the draw's numbers go up. Two store calls at most, once per block."""
+    var held = MemberHandoff()
+    var source = member_word_view(word, rows, cols)
+    if row_count > 0:
+        var numbers = List[Int64](length=row_count, fill=Int64(0))
+        var into = StepWords[DType.int64](numbers.unsafe_ptr())
+        var tasks = max(host_predict_task_count_work(row_count, row_count), 1)
+        var chunk = host_predict_chunk(row_count, tasks)
+
+        def _widen(t: Int) {imm into, imm row_draw, imm row_count, imm wide, imm chunk}:
+            for i in range(t * chunk, min((t + 1) * chunk, row_count)):  # native input marshaling: this task's row numbers
+                into.store(i, Int64(_set_pick(row_draw, i, wide)))
+
+        host_parallelize(_widen, tasks)
+        held = member_handoff_rows(member_handoff_adopt(route, source), numbers)
+        source = held.view()
+    if column_count > 0:
+        var picked = List[Int32](capacity=column_count)
+        for j in range(column_count):  # small-loop(the drawn columns' numbers)
+            picked.append(Int32(_set_pick(column_draw, j, wide)))
+        var narrow = MemberHandoff()
+        try:
+            narrow = member_handoff_new(route, source.rows, column_count)
+            member_handoff_columns(route, source, picked, narrow.view(), 0, 1.0)
+        except error:
+            member_handoff_free(narrow)
+            member_handoff_free(held)
+            raise error^
+        swap(held, narrow)
+        member_handoff_free(narrow)  # the drawn rows of every column (none: one compare)
+    return held^
+
+
+def _set_gather_span[with_x: Bool = True](run: MutPointer[MemberSetRun, MutUntrackedOrigin], u: Int, first: Int, count: Int,
     dst_x: Int, dst_y: Int, dst_w: Int):
     """Drawn rows `first .. first + count` of member `u`: its X block (drawn
     columns), its targets and its weights into the worker's buffers. Rows
-    are independent: a caller may split the range."""
+    are independent: a caller may split the range. Not `with_x`: the
+    targets and the weights alone (X is in a slot, `member_slot_drawn`)."""
     var wide = run[].index_dtype == MEMBER_I64
     var row_draw = run[].picks[4 * u]
     var row_count = run[].picks[4 * u + 1]
@@ -400,11 +455,12 @@ def _set_gather_span(run: MutPointer[MemberSetRun, MutUntrackedOrigin], u: Int, 
     var yc = run[].y_cols
     for i in range(first, first + count):
         var r = _set_pick(row_draw, i, wide) if row_count > 0 else i
-        if column_count > 0:
-            for j in range(width):
-                target[unsafe_offset=i * width + j] = source[unsafe_offset=r * cols + _set_pick(column_draw, j, wide)]
-        else:
-            unsafe_memcpy(dest=target.unsafe_offset(i * width), src=source.unsafe_offset(r * cols), count=cols)
+        comptime if with_x:
+            if column_count > 0:
+                for j in range(width):
+                    target[unsafe_offset=i * width + j] = source[unsafe_offset=r * cols + _set_pick(column_draw, j, wide)]
+            else:
+                unsafe_memcpy(dest=target.unsafe_offset(i * width), src=source.unsafe_offset(r * cols), count=cols)
         # Targets are 4-byte words of either element type: copied as bits
         # (THE 2-D y: one word per output). A member fitted without a
         # target (address 0, lane mf-msel5b: an unsupervised base) has none.
@@ -461,13 +517,14 @@ def _set_gather_given(address: Int, u: Int, count: Int, dst: Int, split: Bool):
     host_parallelize(_chunk, chunks, 4 * count)  # a row: its pick and a converted word an output (one at least)
 
 
-def _set_gather(address: Int, u: Int, count: Int, width: Int, dst_x: Int, dst_y: Int, dst_w: Int, split: Bool):
+def _set_gather[with_x: Bool = True](address: Int, u: Int, count: Int, width: Int, dst_x: Int, dst_y: Int, dst_w: Int, split: Bool):
     """One member's gathered block. `split`: this member is the only one
-    running, so the copy itself is split across the host cores."""
+    running, so the copy itself is split across the host cores. Not
+    `with_x`: as `_set_gather_span`'s, `width` the targets' columns."""
     var run = MutPointer[MemberSetRun, MutUntrackedOrigin](unsafe_from_address=address)
     var cores = native_unit_cores()
     if not split or cores <= 1 or count * width < _SET_SPLIT_WORDS:
-        _set_gather_span(run, u, 0, count, dst_x, dst_y, dst_w)
+        _set_gather_span[with_x](run, u, 0, count, dst_x, dst_y, dst_w)
         return
     var chunks = min(cores, count)
     var per = (count + chunks - 1) // chunks
@@ -476,7 +533,7 @@ def _set_gather(address: Int, u: Int, count: Int, width: Int, dst_x: Int, dst_y:
         var first = part * per
         if first >= count:
             return
-        _set_gather_span(MutPointer[MemberSetRun, MutUntrackedOrigin](unsafe_from_address=address), u, first,
+        _set_gather_span[with_x](MutPointer[MemberSetRun, MutUntrackedOrigin](unsafe_from_address=address), u, first,
             min(per, count - first), dst_x, dst_y, dst_w)
 
     host_parallelize(_chunk, chunks, 2 * count * (width + 2))  # a row: its pick, width words moved, a target, a weight
@@ -598,7 +655,11 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
     var column_count = run[].picks[4 * u + 3]
     var drawn = not own and (row_count > 0 or column_count > 0)
     var member = run[].plans[u].member
-    var by_index = (drawn and (row_count == 0 or member.can(MEMBER_CAN_ROW_INDEX))
+    # X IN A HAND-OFF SLOT (lane w1073; `run.x` or the member's own block THE FOLD X WORD, below 0): a kind reads a slot
+    # whole, with no index, so a drawn block is gathered into a slot of its own, which goes when the fit returns (a kind
+    # with MEMBER_DEVICE_X_FIT keeps nothing of the slot it was handed: core/member_device_io.mojo `member_device_x`)
+    var there = x_address < 0
+    var by_index = (drawn and not there and (row_count == 0 or member.can(MEMBER_CAN_ROW_INDEX))
         and (column_count == 0 or member.can(MEMBER_CAN_COLUMN_INDEX)))
     var x_part = List[Float32]()
     var y_part = List[Int32]()
@@ -643,8 +704,9 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
     if run[].weights[u] == 0:
         w_offer = 0
     var done = False
+    var block = MemberHandoff()
     try:
-        call.x = MemberMatrix(x_address, rows, cols)
+        call.x = member_word_view(x_address, rows, cols)
         call.x.steps = run[].steps
         var y_free = run[].targets[u] == 0  # a fit without a target (lane mf-msel5b)
         if not y_free:
@@ -667,8 +729,9 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
             var x_at = 0
             var y_at = 0
             var w_address = 0
+            var words = 0 if there else n * width  # (X's words on the host)
             if hold:
-                run[].part_x[u] = List[Float32](length=n * width, fill=0.0)
+                run[].part_x[u] = List[Float32](length=words, fill=0.0)
                 run[].part_y[u] = List[Int32](length=n * run[].y_cols, fill=Int32(0))
                 x_at = Int(run[].part_x[u].unsafe_ptr())
                 y_at = Int(run[].part_y[u].unsafe_ptr())
@@ -676,15 +739,21 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
                     run[].part_w[u] = List[Float32](length=n, fill=0.0)
                     w_address = Int(run[].part_w[u].unsafe_ptr())
             else:
-                x_part = List[Float32](length=n * width, fill=0.0)
+                x_part = List[Float32](length=words, fill=0.0)
                 y_part = List[Int32](length=n * run[].y_cols, fill=Int32(0))
                 x_at = Int(x_part.unsafe_ptr())
                 y_at = Int(y_part.unsafe_ptr())
                 if run[].weights[u] != 0:
                     w_part = List[Float32](length=n, fill=0.0)
                     w_address = Int(w_part.unsafe_ptr())
-            _set_gather(address, u, n, width, x_at, y_at, w_address, alone)
-            call.x = MemberMatrix(x_at, n, width)
+            if there:
+                block = member_slot_drawn(run[].plans[u].route, x_address, rows, cols, row_draw, row_count, column_draw,
+                                          column_count, run[].index_dtype == MEMBER_I64)
+                _set_gather[False](address, u, n, max(run[].y_cols, 1), y_at, y_at, w_address, alone)
+                call.x = block.view()
+            else:
+                _set_gather(address, u, n, width, x_at, y_at, w_address, alone)
+                call.x = MemberMatrix(x_at, n, width)
             if column_count == 0:
                 call.x.steps = run[].steps  # whole rows gathered: each still T steps
             if not y_free:
@@ -703,6 +772,8 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
             call.params = Int(run[].plans[u].fit_options.unsafe_ptr())
             call.param_count = len(run[].plans[u].fit_options)
         call.flags |= run[].plans[u].fit_flags  # its fit flags (C19), 0 for every plan without (one OR)
+        if run[].handed[u] != 0:  # (one compare a fit)
+            MutPointer[FoldHanded, MutUntrackedOrigin](unsafe_from_address=run[].handed[u])[].lend(call, by_index)
         # lane nested-meta (P3 a3 / b): its lent array words and its class-weight table (views by address into the
         # META's plan store entry / the plan: no copy per unit or fold); two compares for every plan without
         member_fit_lent(run[].plans[u], call)
@@ -731,6 +802,11 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
             run[].seconds[u] = Float64(perf_counter_ns() - started) / 1e9
             member_free(run[].plans[u], call)
             run[].part_free(u)
+        if block.given():
+            try:
+                member_handoff_free(block)
+            except:
+                pass  # (the fit's own answer or refusal stands; the store keeps the slot)
         # Integer addresses carry no lifetime: the gathered block lives to here.
         _ = len(x_part)
         _ = len(y_part)
@@ -890,8 +966,8 @@ struct MemberFitExtras(Copyable, Movable):
 
     THE EVAL SLOT. This is the per-member eval slot the member-set callers
     would carry; today only RFE hands a member fit parameters (Bagging,
-    Voting, Stacking and the searches refuse every key but sample_weight,
-    IterativeImputer and Calibrated take none: lane mf-split4b item 5), and
+    Voting and Stacking refuse every key but sample_weight, the searches
+    hand a fold's through `MemberSetRun.handed`, IterativeImputer and Calibrated take none: lane mf-split4b item 5), and
     RFE's rounds are serial and fit one member each on a block its own
     program gathered, so the slot rides RFE's member calls
     (bindings/prep_select_run.mojo `rfe_member_fit`), not `MemberSetRun`."""

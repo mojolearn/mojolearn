@@ -1,0 +1,10 @@
+diff --git a/statespace/uc_spec.mojo b/statespace/uc_spec.mojo
+--- a/statespace/uc_spec.mojo
++++ b/statespace/uc_spec.mojo
+@@ -157,5 +157,5 @@
+     for s in range(len(parts.freq_periods)):  # small-loop(the frequency seasonals)
+         for j in range(parts.freq_harmonics[s]):  # small-loop(one seasonal's harmonics)
+-            var angle = Float32(_TWO_PI * Float64(j + 1) / parts.freq_periods[s])
++            var angle = Float32(_TWO_PI * Float64(j + 2) / parts.freq_periods[s])  # SABOTAGE w1071-uc-harmonic-doubled
+             var c = scos(angle)
+             var d = ssin(angle)

@@ -47,19 +47,22 @@ THE UNITS AND THEIR FIXED ORDERS:
     `imp_margin_ff_linear_unit` when the model has linear trees.
   * `imp_transform_unit` (row r): the objective's output transform of the
     row's margins (softmax: the max, exp(m - max), their sum ascending j,
-    each quotient).
+    each quotient; several expectiles: p_0 = m_0, then ascending j
+    p_j = p_(j-1) + (log(1 + exp(m_j)) + 1e-6)).
   * `imp_leaf_unit` (row r, tree t): the source library's leaf id of the
     leaf row r reaches in tree t.
 A walk takes at most the tree's node count of steps (the load checked that
 every tree is a tree, xtrees/tree_import.mojo `_check_tree`).
 """
 from std.math import isnan, isinf
-from checks.numerics import ftz, identical_mul, identical_div, identical_exp, identical_sigmoid, identical_log1p
+from checks.numerics import ftz, identical_mul, identical_div, identical_exp, identical_sigmoid, identical_softplus
 from xtrees.tree_import import (
     IMP_F_DEFAULT_LEFT, IMP_F_CAT, IMP_F_LGB, IMP_F_MT_SHIFT, IMP_MT_ZERO, IMP_MT_NAN, IMP_XGB_MAX_CAT,
     IMP_OBJ_IDENTITY, IMP_OBJ_SIGMOID, IMP_OBJ_SOFTMAX, IMP_OBJ_EXP, IMP_OBJ_ARGMAX, IMP_OBJ_HINGE,
-    IMP_OBJ_LOG1PEXP, IMP_OBJ_SIGN_SQUARE,
+    IMP_OBJ_LOG1PEXP, IMP_OBJ_SIGN_SQUARE, IMP_OBJ_ASCENDING, IMP_OBJ_VARIANCE,
+    IMP_OBJ_EXPECTILES, IMP_EXPECTILE_GAP,
 )
+from core.nan_canon import nan_f32
 
 comptime F32P = MutPointer[Float32, MutAnyOrigin]
 comptime I32P = MutPointer[Int32, MutAnyOrigin]
@@ -370,20 +373,83 @@ def imp_transform_unit(r: Int, k: Int, objective: Int, scale: Float32, margin: F
         elif objective == IMP_OBJ_HINGE:
             o = Float32(1.0) if m > 0 else Float32(0.0)
         elif objective == IMP_OBJ_LOG1PEXP:
-            o = ftz(identical_log1p(ftz(identical_exp(m))))
+            o = ftz(identical_softplus(m))  # log(1 + e^m), finite where e^m is past float32
         elif objective == IMP_OBJ_SIGN_SQUARE:
             var sq = ftz(identical_mul(m, m))
             o = sq if m > 0 else (-sq if m < 0 else Float32(0.0))
+        elif objective == IMP_OBJ_VARIANCE:
+            if j == 1:
+                o = ftz(identical_exp(ftz(m + m)))
+        elif objective == IMP_OBJ_ASCENDING:
+            # m goes to its place among the j values before it, which are in order (k is a model's few alphas)
+            var i = j
+            while i > 0 and dst[unsafe_offset=m0 + i - 1] > m:
+                dst[unsafe_offset=m0 + i] = dst[unsafe_offset=m0 + i - 1]
+                i -= 1
+            dst[unsafe_offset=m0 + i] = m
+            o = dst[unsafe_offset=m0 + j]
+        elif objective == IMP_OBJ_EXPECTILES:
+            # each column after the first is a step above the one before it: the sum runs left to right over the row
+            if j > 0:
+                o = ftz(dst[unsafe_offset=m0 + j - 1] + ftz(ftz(identical_softplus(m)) + IMP_EXPECTILE_GAP))
         dst[unsafe_offset=m0 + j] = o
 
 
 @always_inline
-def imp_leaf_unit(u: Int, d: Int, nt: Int, t0: Int, x: F32P, missing: Float32, missing_set: Bool, off: I32P,
+def imp_linear_unit(u: Int, d: Int, nf: Int, k: Int, x: F32P, missing: Float32, missing_set: Bool, coef: F32P,
+                    base: F32P, margin: F32P):
+    """XGBoost's linear booster, unit u = r * k + j: margin[u] = the bias of output j plus its base margin, then
+    x[r, f] * weight[f, j] (rounded, then added and rounded) for each feature f ascending that is not missing: XGBoost's
+    own float32 sequence, which skips an absent feature."""
+    var r = u // k
+    var j = u - r * k
+    var acc = ftz(ftz(coef[unsafe_offset=nf * k + j]) + ftz(base[unsafe_offset=j]))
+    for f in range(nf):
+        var xv = ftz(x[unsafe_offset=r * d + f])
+        if isnan(xv) or (missing_set and xv == missing):
+            continue
+        acc = ftz(acc + ftz(identical_mul(xv, ftz(coef[unsafe_offset=f * k + j]))))
+    margin[unsafe_offset=u] = acc
+
+
+@always_inline
+def imp_linear_contrib_unit(u: Int, d: Int, nf: Int, k: Int, x: F32P, missing: Float32, missing_set: Bool, coef: F32P,
+                            base: F32P, dst: F32P):
+    """The contributions of the linear booster, one cell a unit, in XGBoost's layout: n x k x (nf + 1), feature f's
+    product x[r, f] * weight[f, j] (0 when missing) and, last, the bias plus the base margin."""
+    var w = nf + 1
+    var c = u % w
+    var q = u // w
+    var j = q % k
+    var r = q // k
+    if c == nf:
+        dst[unsafe_offset=u] = ftz(ftz(coef[unsafe_offset=nf * k + j]) + ftz(base[unsafe_offset=j]))
+        return
+    var xv = ftz(x[unsafe_offset=r * d + c])
+    if isnan(xv) or (missing_set and xv == missing):
+        dst[unsafe_offset=u] = 0.0
+        return
+    dst[unsafe_offset=u] = ftz(identical_mul(xv, ftz(coef[unsafe_offset=c * k + j])))
+
+
+@always_inline
+def imp_missing_unit(u: Int, missing: Float32, x: F32P):
+    """An XGBoost model's extra missing value in the copy of X the contributions walk: a cell equal to it becomes NaN,
+    the missing value those walks know (`imp_child` takes the same branch for either)."""
+    if ftz(x[unsafe_offset=u]) == missing:
+        x[unsafe_offset=u] = nan_f32()
+
+
+@always_inline
+def imp_leaf_unit[STEP: Bool = False](u: Int, d: Int, nt: Int, t0: Int, x: F32P, missing: Float32, missing_set: Bool, off: I32P,
                   feat: I32P, thr: F32P, left: I32P, right: I32P, flags: I32P, leaf_id: I32P, cat_off: I32P,
-                  cat_len: I32P, cats: U32P, dst: I32P):
-    """Unit u = r * nt + i: the leaf id of row r in tree t0 + i."""
+                  cat_len: I32P, cats: U32P, dst: I32P, step: Int = 1):
+    """Unit u = r * nt + i: the leaf id of row r in tree t0 + i; STEP: in tree t0 + i * step (a model that holds each
+    tree of its file `step` times, one an output)."""
     var r = u // nt
     var i = u - r * nt
+    comptime if STEP:
+        i *= step
     var g = imp_leaf(t0 + i, x, r * d, missing, missing_set, off, feat, thr, left, right, flags, cat_off, cat_len,
                      cats)
     dst[unsafe_offset=u] = leaf_id[unsafe_offset=g]

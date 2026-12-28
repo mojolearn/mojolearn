@@ -85,6 +85,7 @@ from core.member_chain import (
     member_fit_slotted,
 )
 from core.member_convert import member_convert
+from core.member_fit_handed import MemberFitViews, StepArrays  # what a step's fit is handed beside its rows and y
 from core.meta_words import meta_pipe_keyword_words  # scikit-learn's refusal of a keyword that names no step
 from core.member_notices import member_notice_add, MEMBER_NOTICE_HOST_STEP
 from core.member_device_io import (
@@ -108,7 +109,9 @@ comptime PIPE_QUERY_LOG_PROBA = 1
 #: noted in core/member_chain.mojo where the block is made), and the times rows of a hand-off slot moved between the two
 #: memories inside a step or an entry (RUC_HANDOFF, noted in core/member_device_io.mojo's three moves and beside a family's
 #: own upload into a slot). Both 0 in a CPU library, which has one memory, and where every block stayed on the device: the
-#: same words on every device. The counters are the process's, so fits that run at the same time count each other's.
+#: same words on every device. The counters are of the device a fit holds from its first word to its last
+#: (core/device_work_lock.mojo THE COUNTS OF A DEVICE'S HOLDER), so a fit at the same time on another device, or one that
+#: waits for this one, adds nothing to them (lane w1073).
 comptime PIPE_RAN_BLOCKS = 0
 comptime PIPE_RAN_CROSSINGS = 1
 comptime PIPE_RAN_WORDS = 2
@@ -116,11 +119,12 @@ comptime PIPE_RAN_WORDS = 2
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
-#: A step that reads its target as numbers inside a classifier Pipeline: the META hands its steps the fit's class
-#: codes, which are not the caller's labels (exact gap: the labels as given are not carried to the steps).
+#: A step that reads its target as numbers inside a classifier Pipeline is handed the labels' values, which every fit's
+#: admission writes beside its codes (ensemble/meta_admit_pipeline.mojo `meta_pipe_renew`, ensemble/meta_admit_named.mojo
+#: `_values_given`); a fit without them came another way.
 comptime PIPE_STEP_Y_CODES = (
-    "NotImplementedError: mojolearn core: a Pipeline whose final step is a classifier hands its other steps the "
-    "fit's class codes; a step that reads y as numbers (not as classes) is not served there yet: step "
+    "mojolearn: internal error (please report it): a classifier Pipeline's fit has no values of its labels for the step "
+    "that reads y as numbers, step "
 )
 
 
@@ -329,59 +333,6 @@ struct PipeFit(Movable):
         self.step_weights = List[List[Float32]]()
         self.step_arrays = List[List[List[Float64]]]()
         self.views_at = -1
-
-
-struct StepArrays(Movable):
-    """The array block of a step's fit (`MemberCall.arrays`): each array's address, rank, extents and element type in the
-    fit's declared order (address 0: not given). The addresses are of the words `PipeFit.step_arrays` holds and of
-    `extents`, both alive past the fit."""
-    var at: List[Int]
-    var ranks: List[Int64]
-    var shapes: List[Int]
-    var dtypes: List[Int64]
-    var extents: List[List[Int64]]
-
-    def __init__(out self, given: List[List[Float64]]):
-        var count = 0
-        for k in range(len(given)):  # small-loop(the arrays given: one or two)
-            count = max(count, Int(given[k][0]) + 1)
-        self.at = List[Int](length=count, fill=0)
-        self.ranks = List[Int64](length=count, fill=Int64(0))
-        self.shapes = List[Int](length=count, fill=0)
-        self.dtypes = List[Int64](length=count, fill=Int64(MEMBER_F64))
-        self.extents = List[List[Int64]](capacity=len(given))
-        for k in range(len(given)):  # small-loop(the arrays given)
-            var which = Int(given[k][0])
-            var rank = Int(given[k][1])
-            var extent = List[Int64](capacity=rank)
-            for axis in range(rank):  # small-loop(one or two)
-                extent.append(Int64(Int(given[k][2 + axis])))
-            self.shapes[which] = Int(extent.unsafe_ptr())
-            self.extents.append(extent^)  # (its elements do not move with it)
-            self.ranks[which] = Int64(rank)
-            self.at[which] = Int(given[k].unsafe_ptr()) + 8 * (2 + rank)
-
-    def lend(self, mut fit: MemberCall):
-        """The block into the step's call `fit`."""
-        fit.arrays = Int(self.at.unsafe_ptr())
-        fit.array_count = len(self.at)
-        fit.array_ranks = Int(self.ranks.unsafe_ptr())
-        fit.array_shapes = Int(self.shapes.unsafe_ptr())
-        fit.array_dtypes = Int(self.dtypes.unsafe_ptr())
-
-
-def _step_views(call: MemberCall, mut fit: MemberCall):
-    """The held-out set, group ids and pairs of the Pipeline's own fit, which its one gradient boosting step is given."""
-    fit.eval_x = call.eval_x
-    fit.eval_y = call.eval_y
-    fit.eval_weights = call.eval_weights
-    fit.eval_x_text = call.eval_x_text
-    fit.eval_x_text_info = call.eval_x_text_info
-    fit.groups = call.groups
-    fit.eval_groups = call.eval_groups
-    fit.eval_subgroups = call.eval_subgroups
-    fit.pairs = call.pairs
-    fit.pairs_weight = call.pairs_weight
 
 
 def pipe_fit_check(masks: List[Int], words: List[Float64], call: MemberCall, classifier: Bool) raises:
@@ -608,7 +559,7 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
         if len(out.step_weights[i]) > 0:
             fit.weights = MemberMatrix(Int(out.step_weights[i].unsafe_ptr()), cur.rows, 1, MEMBER_F32)
         if i == out.views_at:
-            _step_views(call, fit)
+            MemberFitViews(call).lend(fit)  # (the held-out set, group ids and pairs of this Pipeline's own fit)
         if len(out.step_arrays[i]) > 0:
             arrays.append(StepArrays(out.step_arrays[i]))
             arrays[0].lend(fit)

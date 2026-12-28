@@ -1,0 +1,10 @@
+diff --git a/statespace/uc_spec.mojo b/statespace/uc_spec.mojo
+--- a/statespace/uc_spec.mojo
++++ b/statespace/uc_spec.mojo
+@@ -219,5 +219,5 @@
+     w[UCS_LO] = Float32(_TWO_PI / parts.longest) if parts.longest > 0.0 else Float32(0.0)
+     w[UCS_HI] = Float32(_TWO_PI / parts.shortest)
+-    w[UCS_EXACT] = Float32(1.0) if parts.exact else Float32(0.0)
++    w[UCS_EXACT] = Float32(0.0)  # SABOTAGE w1071-uc-exact-diffuse-unread: the default likelihood whatever was asked
+     w[UCS_ND] = Float32(states - parts.ar)
+     w[UCS_RANK] = w[UCS_ND]

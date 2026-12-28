@@ -135,7 +135,12 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_FREE, MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_DEVICE_DST_TRANSFORM  # audit w1042a: `_embedding_out`, `_transform_rows`
-from core.member_device_io import member_handoff_route, member_handoff_write_list, member_word_view
+from core.member_device_io import (
+    member_handoff_finite, member_handoff_route, member_handoff_write_list, member_is_handoff, member_word_view,
+)
+from core.member_abi import MEMBER_DEVICE_X_FIT
+from core.prep_entry_table import xp_transport_call
+from core.transport_abi import XP_DEV_ADOPT
 from core.member_handed_dst import MemberHandedDst
 from core.member_families import MEMBER_FAMILY_MANIFOLD
 from core.member_notices import MEMBER_NOTICE_UMAP_INIT, MEMBER_NOTICE_WORDS, MEMBER_NOTICE_UMAP_NEIGHBORS
@@ -684,6 +689,20 @@ def _start_nearest(call: _CallPtr, address: Int, n: Int, nc: Int) raises -> List
     return nearest^
 
 
+def _start_rows(mut run: MRun, k: Int, call: _CallPtr, n: Int, d: Int) raises -> Int:
+    """The rows of a caller's hand-off slot as a matrix of the 'pca' start's run, copied device to device into the x_decomp
+    image's own pool (x_decomp/member_store.mojo XP_DEV_ADOPT), as the family's fits take one. Tested first, on the device,
+    in the fit's words: the start would answer them otherwise. Once per such fit."""
+    if not member_handoff_finite(call[].route, call[].x):
+        raise Error("UMAP input coordinates must be finite")
+    var taken = xp_transport_call(call[].route.fifth, XP_DEV_ADOPT, List[Int](), [call[].x.data, n * d])
+    try:
+        return run.adopt(k, taken, n, d, "X")  # (the run's from here)
+    except problem:
+        arena_cache_free(call[].route.fifth, taken)
+        raise problem^
+
+
 def _start(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, n: Int, nc: Int, mut words: List[Float32]) raises -> Int:
     """The door's `_umap_initial` (bindings/mani_umap_native_door.mojo): 0 for
     'spectral'; 'random' / 'pca' run the start on the two x_decomp images
@@ -691,8 +710,8 @@ def _start(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, n: Int, nc: Int,
     into `words` (the door's `mk_out2` host copy) and answer its address; an
     array, after the door's shape refusal and finite test, runs there too.
     Every start ends laid into [0, 10] by component (umap/mani_umap_init_run.mojo
-    THE ONE RULE OF EVERY START). `x_word`: the host rows of the fit (pca reads them;
-    a resident fit never runs pca, `_store`).
+    THE ONE RULE OF EVERY START). `x_word`: the host rows of the fit, which pca reads,
+    or the caller's slot when it handed one (`_start_rows`; a fold of a resident X never runs pca, `_store`).
 
     'multi_component' (lane umap-optin-1): `MF_START_COMPONENTS`, after the
     door's spectral-sample refusal (made here, where the door makes it: the
@@ -750,7 +769,9 @@ def _start(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, n: Int, nc: Int,
         else:
             var hk = run.image(MImage(call[].route.third, Int(w[MF_INIT_WORD + 9]), Int(w[MF_INIT_WORD + 7]),
                 w[MF_INIT_WORD + 8] != 0.0, -1))
-            start = umap_pca_start_run(run, k, hk, x_word, n, d, 2, n, nc, seed_word)
+            var rows = (_start_rows(run, k, call, n, d) if member_is_handoff(call[].x)
+                        else run.from_snapshot(k, x_word, n, d, 2, "X"))
+            start = umap_pca_start_run(run, k, hk, rows, n, nc, seed_word)
         var count = n * nc
         words = List[Float32](length=max(count, 1), fill=Float32(0.0))
         if count > 0:
@@ -781,6 +802,9 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         return
     _no_columns(call)
     var coded = _c_coded(slot, call)
+    if member_is_handoff(call[].x):
+        _fit_handed(slot, call, coded)
+        return
     if call[].row_index.rows == 0:
         _dense(call[].x, "X")
         var whole_y = call[].y
@@ -816,6 +840,28 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     swap(owned, gathered.gathered)
     _fit_rows(slot, call, gathered.source, gathered.rows, gathered.cols, -1, entry_ref_unresolved(), owned^, y, coded)
     _ = y_words^
+
+
+def _fit_handed(slot: _SlotPtr, call: _CallPtr, coded: Bool) raises:
+    """The fit on rows in a caller's hand-off slot (a composition's step before this one made them): copied device to
+    device into a slot of the metrics store, which the fit entry reads and the state keeps as THE FITTED-ROWS SLOT, as a
+    fold's rows are, so nothing of the state reads the caller's slot after the fit. The entry makes the finite test there.
+    Before: the rows came home and went up again at the fit and at every later transform. Once per such fit."""
+    var x = call[].x
+    if call[].row_index.rows > 0:
+        raise Error("mojolearn: internal error (please report it): a UMAP member reads a hand-off X whole (no row index)")
+    var store = metrics_store_find(entry_ref_mode(call[].route.entry), entry_ref_vendor(call[].route.entry))
+    if not store:
+        raise Error("mojolearn: internal error (please report it): a UMAP member was handed a slot without the metrics store")
+    var y = call[].y
+    if coded:
+        y = _labels_whole(slot, call, x.rows)
+    var taken = xp_transport_call(store.value(), XP_DEV_ADOPT, List[Int](), [x.data, x.rows * x.cols])
+    try:
+        _fit_rows(slot, call, fold_x_word(taken), x.rows, x.cols, taken, store.value(), List[Float32](), y, coded)
+    except problem:
+        arena_cache_free(store.value(), taken)
+        raise problem^
 
 
 def _c_coded(slot: _SlotPtr, call: _CallPtr) -> Bool:
@@ -2194,8 +2240,10 @@ def _manifold_member(operation: Int, address: Int) raises -> Int:
         if member_handoff_route(call[].route):
             # (audit w1042a) a transform's embedding goes from the refinement to a hand-off dst on the device
             # (umap/transform.mojo); a transform of the fit's own rows is the embedding the state keeps on the host, which
-            # goes up once, counted (`_embedding_out`). X is read from the host: the state borrows its fit's rows
+            # goes up once, counted (`_embedding_out`)
             caps |= MEMBER_DEVICE_DST_TRANSFORM
+            if (caps & MEMBER_CAN_SCOPE) != 0:
+                caps |= MEMBER_DEVICE_X_FIT  # (`_fit_handed`: a fit keeps its rows in the metrics store)
         return caps
     if operation == MEMBER_OP_NEW:
         if not _words_whole(call):

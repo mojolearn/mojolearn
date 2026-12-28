@@ -184,8 +184,14 @@ struct VerifyMake(Copyable, Movable):
     # lm1b W-V2 (leftovers2): the make is the STATE OUTPUT of calling FUNCTION `on_function` (lm_corpus.prepare's
     # TokenizedCorpus) with this make's `keys` / `values` (a "{verify_dir}" text a scratch file) and `refs`; "" none
     var on_function: String
+    # audit w1073a: a nested search's param_grid entries, as `VerifyLane.grid`, and the explicit folds of its cv (each
+    # fold's training rows, then its test rows), both given right after NEW; empty: none
+    var grid: List[VerifyGrid]
+    var folds: List[List[Int64]]
 
     def __init__(out self, var estimator: String):
+        self.grid = List[VerifyGrid]()
+        self.folds = List[List[Int64]]()
         self.estimator = estimator^
         self.keys = List[String]()
         self.values = List[SchemaValue]()

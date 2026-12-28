@@ -1408,7 +1408,7 @@ checks/native_tests/fast_kernels2_check.mojo	neighbors/sabotage/fk2_haversine_ra
 # columns: the body); metric='minkowski' at a float32-subnormal p in a fast NVIDIA / AMD library. Caught by
 # fast_kernels2_check test_minkowski_subnormal. C smoke: the fast library's subnormal-p case (WIRING)
 checks/native_tests/fast_kernels2_check.mojo	neighbors/sabotage/fk2_lp_f64_root.patch
-# faults-fk2-amsgrad-max: training/adam_amsgrad_fast.mojo:64 v_max takes this step's v (both columns: the body);
+# faults-fk2-amsgrad-max: sequence/ops_fast.mojo amsgrad_element, v_max takes this step's v (both columns: the body);
 # Adam / AdamW amsgrad=True in a fast GPU library. Caught by fast_kernels2_check test_amsgrad_element. C smoke: the
 # fast library's amsgrad case (WIRING)
 checks/native_tests/fast_kernels2_check.mojo	training/sabotage/fk2_amsgrad_max.patch
@@ -1782,7 +1782,7 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/c_lb_indicator_neg_pos_swapped.
 # coverage-core-label_encode (an existing arm, one more driver): core/label_encode.mojo class order permuted; the raw
 # int64 labels of lane LabelBinarizer.labels_fit_transform (20 and 21 swap their columns)
 capi/tests/verify_lane_faults.mojo	core/sabotage/coverage_label_encode.patch	# column: cpu
-# coverage-c-target-splits-train-short: x_prep/prep_target_splits.mojo `_split_rows` a given splitter's train sides one row short
+# coverage-c-target-splits-train-short: model_selection/msel_member_splits.mojo `msel_split_rows` a given splitter's train sides one row short
 # (every column); TargetEncoder cv=<splitter> fit_transform (lane TargetEncoder.cv_splitter)
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_target_splits_train_short.patch	# column: cpu
 # (transformer/sabotage/c_generate_ids_shift.patch has a Mojo driver since lane leftovers-b, and
@@ -2097,13 +2097,16 @@ capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_inconsistent_ddof0.patch
 # results' forecasts_error, resid, forecasts_error_cov, kalman_gain, predicted_state, predicted_state_cov, llf_obs,
 # smoothed_state_disturbance)
 # faults-statespace-kf-gain: statespace/kalman.mojo gain_t_from_sqrt drops L's diagonal from H P_p (the square-root
-# gain of the linear filters, the structural fit's filter and the square-root extended filter; both columns). Caught by
+# gain of the linear filters and the square-root extended filter; both columns). Caught by
 # test_statespace_kalman (check 10: the scalar random walk's gains 1/2 and 3/5 by hand; check 11: G = F P_p H' S^-1)
 # C smoke: the member case method_outputs_kalman_filter_intermediates (member_cases_method_outputs.json) catches it too
 checks/native_tests/statespace_kalman.mojo	statespace/sabotage/kf_gain.patch
-# faults-statespace-uc-disturbance: statespace/structural.mojo _uc_disturbance_put subtracts F x_s,t from x_s,t, not
-# x_s,t+1 (both columns). Caught by test_statespace_kalman (check 12: the smoothed level's step)
+# faults-statespace-uc-disturbance: statespace/components.mojo uc_smooth writes the smoothed state disturbances with the
+# other sign (both columns). Caught by test_statespace_kalman (check 12: the smoothed level's step)
 checks/native_tests/statespace_kalman.mojo	statespace/sabotage/uc_disturbance.patch
+# faults-statespace-uc-smooth-step-sign: statespace/components.mojo uc_smooth takes the next step's correction away from
+# the filtered mean (both columns). Caught by test_statespace_kalman (check 15: a fixed level's smoothed mean by hand)
+checks/native_tests/statespace_kalman.mojo	statespace/sabotage/w1071_uc_smooth_step_sign.patch
 # faults-statespace-gain-gpu: statespace/device.mojo downloads one gain word fewer (device only). Caught by
 # test_statespace_device_equals_host (the device's kalman_gain against the host column's, word for word)
 checks/native_tests/statespace_device.mojo	statespace/sabotage/gain_download_gpu.patch
@@ -3040,3 +3043,20 @@ checks/native_tests/core_state_check.mojo	sequence/sabotage/w1030_saved_graph_dr
 # w1030-held-place-lost: training/schedule_member.mojo _import_saved leaves the held schedules' step counts as the making of
 # the composition left them (both columns). test_saved_composition_puts_its_schedules_back FAILS
 checks/native_tests/core_state_check.mojo	training/sabotage/w1030_held_place_lost.patch
+# w1073-count-of-the-process: core/device_work_lock.mojo _counted_device counts for device 0 whatever device a thread works for
+# (host code of both columns). test_counts_are_the_holders FAILS (6 for 4)
+checks/native_tests/device_work_lock_check.mojo	core/sabotage/w1073_count_of_the_process.patch
+# w1069a-fold-array-first-rows, w1069a-fold-groups-first-rows, w1069a-fold-pairs-unnumbered: core/member_fit_handed.mojo cuts
+# a search's keywords to the first rows whatever the fold, or names a pair's winner by its number among all the rows (host
+# code of every column). test_fold_handed FAILS
+checks/native_tests/w1069a_fold_handed.mojo	core/sabotage/w1069a_fold_array_first_rows.patch
+checks/native_tests/w1069a_fold_handed.mojo	core/sabotage/w1069a_fold_groups_first_rows.patch
+checks/native_tests/w1069a_fold_handed.mojo	core/sabotage/w1069a_fold_pairs_unnumbered.patch
+# w1069-answers-home: model_selection/msel_search_run.mojo brings every candidate's answers home (GPU columns; no number
+# moves, so the slots are counted). test_search_answers_there FAILS
+checks/native_tests/w1069_search_answers_there.mojo	model_selection/sabotage/w1069_answers_home.patch	# column: gpu
+# w1060-first-branch-keeps-place (audit w1060a): spectral/dpt_branch_words.mojo dpt_branchings (the driver of both columns;
+# manifold.diffusion_pseudotime and DiffusionMap.pseudotime with n_branchings) gives a split group's number to the first
+# tip's branch, not to the one nearest the others. test_three_arms_without_a_shared_cell FAILS. The verify tests' map
+# has an undecided cell, which takes the number itself, so no identity lane sees this line
+checks/native_tests/spectral_dpt_check.mojo	spectral/sabotage/w1060_first_branch_keeps_place.patch

@@ -1,0 +1,9 @@
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -2228,5 +2228,5 @@
+             held.append(Int64(i))
+         else:
+-            train.append(Int64(i))
++            train.append(Int64(len(held_out) - 1 - i))  # SABOTAGE w1072a-split-slot-rows-reversed: the training rows of an X held on the device are taken from its end
+     var x = member_word_view(call[].x.data, call[].x.rows, call[].x.cols)
+     var given = member_handoff_adopt(call[].route, x)  # the caller's own slot: never freed here

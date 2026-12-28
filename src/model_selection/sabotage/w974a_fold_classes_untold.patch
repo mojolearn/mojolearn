@@ -9,4 +9,4 @@ diff --git a/model_selection/msel_search_run.mojo b/model_selection/msel_search_
 +            if f < 0 and len(fold_places[f]) > 0 and _asks_held(p):  # SABOTAGE w974a-fold-classes-untold (audit w974a): a search below is not told which classes its fold holds
                  meta_held_tell(p, k, told_mark, fold_places[f])
              if stepped:
-                 meta_steps_tell(p, plan.step_weights, fold_rows_own[f])  # (its train rows' weights, for its steps)
+                 meta_steps_put(p, fold_told[f])  # (its train rows' weights, for its steps, and their other keywords)

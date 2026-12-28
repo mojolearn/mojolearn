@@ -20,7 +20,8 @@ is the sum of (bin > b) << level; the cursor starts at Float32(bias) and adds on
 order) equals the converted forest's margin bit for bit on a two-tree, two-output oblivious model with a feature
 repeated on a path and an unreachable leaf; on it each interaction row sums to its SHAP value and the SHAP values
 plus the expected value are the margin. Refusals: a NaN on an `as_is` feature (X and the background, predict's
-message), categorical and CTR models, a one-hot (take_bin) split, unsorted borders.
+message), a categorical column that is not a one-hot one, statistics columns the features do not hold, a one-hot
+(take_bin) split on a number, unsorted borders.
 """
 from std.memory import bitcast
 from std.math import inf
@@ -357,7 +358,7 @@ def test_refusals() raises:
     _ = x^
     _ = phi^
     _ = bad_bg^
-    # categorical and CTR models, a one-hot split, unsorted borders
+    # inconsistent categorical records, unsorted borders
     var base = String(NS_KNOWN)
     require(_raises(base.replace("type float nan as_true borders 1", "type cat nan as_true borders 1"),
                     "categorical"), "a categorical column is refused by name")

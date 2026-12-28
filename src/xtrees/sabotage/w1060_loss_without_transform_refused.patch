@@ -1,0 +1,11 @@
+diff --git a/xtrees/tree_import.mojo b/xtrees/tree_import.mojo
+--- a/xtrees/tree_import.mojo
++++ b/xtrees/tree_import.mojo
+@@ -1411,6 +1411,6 @@
+         f.objective = IMP_OBJ_VARIANCE
+     else:
+         # a loss of the user's own: the raw scores are the trees', scale and bias whatever the loss
+-        f.objective = IMP_OBJ_UNKNOWN
++        raise Error("NotImplementedError: unsupported loss function")  # SABOTAGE w1060-loss-without-transform-refused
+     if f.n_classes > 0:
+         var classes = f.n_classes  # a copy: f is passed mutably beside it

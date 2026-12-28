@@ -1,0 +1,10 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -11878,5 +11878,5 @@
+         var mode = _rfe_mode(slot[].words)
+         var folds = mode == RFE_MODE_CV or mode == RFE_MODE_SEQUENTIAL
+-        if (len(slot[].base_plans) < 1 or len(slot[].base_masks) < 1
++        if (folds or len(slot[].base_plans) < 1 or len(slot[].base_masks) < 1  # SABOTAGE w1073-search-rows-home
+                 or not member_device_x(slot[].base_masks[0], MEMBER_OP_FIT)
+                 or (folds and not member_device_x(slot[].base_masks[0], MEMBER_OP_SCORE))

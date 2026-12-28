@@ -4,7 +4,7 @@
 """THE MULTI-OUTPUT SEARCH SCORER ROWS (lane mf-rows8b, 2026-11-23), in a process with no Python, over the metrics
 program entry of the host column (x_metrics/descriptor_host.mojo `metrics_program_host_v1`). Each case calls the
 RUN function the search's sides call (core/msel_scorer_run.mojo `msel_scorer_value`, `msel_multi_output_type`),
-with the per-score words the search RUN sets (`MselScorer.outs`, `counts_at`, `fpred`); the expected words and
+with the per-score words the search RUN sets (`MselScorer.outs`, `counts_at`); the expected words and
 values are scikit-learn 1.9's (metrics/_classification.py `_check_targets` lines 116-145, confusion_matrix line 555,
 matthews_corrcoef line 1319; metrics/cluster/_supervised.py line 72; utils/multiclass.py `type_of_target`), worked
 by hand from the same inputs:
@@ -21,16 +21,15 @@ by hand from the same inputs:
    output 1 r2 = 1 - 1 / 2 = 0.5, uniform average -0.25. Truth = predicted scores 1.0.
 5. r2 on a multi-output classifier whose label 'x' does not convert: "ValueError: could not convert string to
    float: 'x'" (its value word names label word 0).
-6. adjusted_rand_score on a regressor's 1-D side whose predict is float32 (`fpred` 1): the public cluster doors'
-   words "mojolearn metrics: labels_pred must be an integer label array, got buffer format 'f'; the ported
-   kernels take int32 labels"; float64 (`fpred` 2) names 'd'.
+6. adjusted_rand_score on a regressor's 1-D side, y [0, 1, 1] and p [0.5, 1.5, 1.5]: each distinct number is a cluster, so
+   the two partitions are one and the score 1.0, with the warning of numbers that are not whole.
 7. `msel_multi_output_type`: [0.5, 1, 2, 3] continuous-multioutput; [1, 2, 1, 2] multilabel-indicator;
    [0, 1, 2, 0] multiclass-multioutput.
 
 FAIL-PROOF EDITS (each must make a case fail): in `_multi_type` drop the `distinct < 3` multilabel return (cases 2,
 7); in `_multi_output_refusal` drop the mix check (case 1 then says "not supported"); in `_multi_floats` leave every
-offset 0 (case 4 reads output 1's codes as output 0's labels); drop the `row.fpred` check in `_cluster_value`
-(case 6 scores); in `msel_scorer_value` move the `row.outs` check after `_float_label_value` (cases 0-2 score).
+offset 0 (case 4 reads output 1's codes as output 0's labels); drop the warning in `_cluster_value`
+(case 6 says nothing); in `msel_scorer_value` move the `row.outs` check after `_float_label_value` (cases 0-2 score).
 """
 from std.testing import TestSuite
 from std.memory import bitcast
@@ -41,7 +40,9 @@ from core.msel_scorer_words import (  # lane seams: the table moved to core, the
     SCORER_LABEL_NUMBER, SCORER_LABEL_UNREAD,
 )
 from metrics.msel_scorer_run import msel_scorer_value
-from core.entry_table import entry_ref_unresolved
+from metrics.host.cluster_entry_host import metrics_cluster_host_v1
+from core.entry_table import EntryRef, entry_ref_unresolved
+from core.member_notice_code_cluster_continuous import MEMBER_NOTICE_CLUSTER_CONTINUOUS
 from x_metrics.descriptor_host import metrics_program_host_v1
 
 comptime CASES = 8
@@ -178,14 +179,13 @@ def check_float_clusters() raises:
     var none = List[Int32]()
     var y: List[Float32] = [0.0, 1.0, 1.0]
     var p: List[Float32] = [0.5, 1.5, 1.5]
-    var row = _row("adjusted_rand_score", 0, none, MselScorerOptions())
-    row.fpred = 1
-    var f = _words(row, List[String](), Int(y.unsafe_ptr()), Int(p.unsafe_ptr()), 3, 1)
-    require(f == "mojolearn metrics: labels_pred must be an integer label array, got buffer format 'f'; the ported "
-            + "kernels take int32 labels", "float32 clusters: " + f)
-    row.fpred = 2
-    var d = _words(row, List[String](), Int(y.unsafe_ptr()), Int(p.unsafe_ptr()), 3, 1)
-    require(d.find("buffer format 'd'") >= 0, "float64 clusters: " + d)
+    var notes = List[Float64]()
+    var value = msel_scorer_value(_route(), EntryRef(metrics_cluster_host_v1, 0), List[String](),
+                                  _row("adjusted_rand_score", 0, none, MselScorerOptions()), Int(y.unsafe_ptr()),
+                                  Int(p.unsafe_ptr()), 3, 0, 1, -1, notes)
+    _near(value, 1.0, "numbers as clusters: the same partition")
+    require(len(notes) == 3 and notes[0] == Float64(MEMBER_NOTICE_CLUSTER_CONTINUOUS) and notes[1] == 0.0
+            and notes[2] == 2.0, "numbers as clusters: the warning, binary against continuous")
     _ = len(y)  # read through their addresses by the scorer
     _ = len(p)
 

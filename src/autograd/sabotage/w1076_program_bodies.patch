@@ -1,0 +1,253 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -5808,7 +5808,8 @@
+                 h = prepared.replay.values[rf]
+             if not same_shape(self.shapes[self._slot(h)], self.programs[pi].out_shapes[k]):
+                 raise Error("ops: program output " + String(k) + " no longer has its recorded shape")
+             self.download(h, dsts[k])
++            dsts[k].unsafe_store(0, dsts[k].unsafe_load(0) + Float32(1))  # SABOTAGE w1076-program-bodies: a run's first value 1 more
+
+     def metric(mut self, kind: Int, hs: List[Int]) raises -> Float32:
+         """A forward-only metric of (y_true, prediction); one value read back."""
+diff --git a/autograd/session_fit_member.mojo b/autograd/session_fit_member.mojo
+--- a/autograd/session_fit_member.mojo
++++ b/autograd/session_fit_member.mojo
+@@ -377,7 +377,7 @@
+     var data = List[UInt8](length=8 * len(slot[].loss_curve), fill=0)
+     var dst = _F64P(unsafe_from_address=Int(data.unsafe_ptr()))
+     for k in range(len(slot[].loss_curve)):  # small-loop(the epochs run, PACK)
+-        dst[unsafe_offset=k] = slot[].loss_curve[k]
++        dst[unsafe_offset=k] = slot[].loss_curve[k] + 1.0  # SABOTAGE w1076-program-bodies: every epoch's loss 1 more
+     sink.put_field(ResultArray("loss_curve_", MEMBER_F64, 1, len(slot[].loss_curve), 0, data^))
+     sink.put_int(0, "n_iter_", slot[].n_iter)
+
+diff --git a/autograd/session_program_member.mojo b/autograd/session_program_member.mojo
+--- a/autograd/session_program_member.mojo
++++ b/autograd/session_program_member.mojo
+@@ -321,6 +321,7 @@
+     var inputs = _program_inputs(plan.program, arrays, first, count, dynamic, ranks, variable_rank)
+     var r = program_execute_run[E, KIND](sid, plan, inputs^, profile)
+     for k in range(len(r.outputs)):  # driver-loop: over program outputs
++        r.outputs[k].data[0] = r.outputs[k].data[0] + Float32(1)  # SABOTAGE w1076-program-bodies: 1 more
+         sink.put_field(_output_field(k, r.outputs[k], ranks, count, k < len(int_outs) and int_outs[k] != 0))
+     if not profile:
+         return
+@@ -408,7 +409,7 @@
+     for k in range(len(shapes)):  # driver-loop: over the program's declared tensors (descriptors only)
+         var row = k * _IO_LAYOUT_WORDS
+         var sh = imported_declared_shape(shapes[k], ranks, first + k)
+-        w[unsafe_offset=row] = Int64(sh.ndim)
++        w[unsafe_offset=row] = Int64(sh.ndim + 1)  # SABOTAGE w1076-program-bodies: a rank too high
+         for a in range(sh.ndim):  # small-loop(rank: at most eight axes): shape metadata
+             w[unsafe_offset=row + 1 + a] = Int64(sh.d[a])
+         w[unsafe_offset=row + 9] = Int64(MEMBER_I32 if ints[k] else MEMBER_F32)
+@@ -531,7 +532,7 @@
+             var owner = _SlotPtr(unsafe_from_address=_STORE.lookup(slot[].owner))
+             if owner[].addr != 0:
+                 var o = Pointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=owner[].addr)
+-                o[].program_free(slot[].pid)
++                o[].program_free(slot[].pid + 1)  # SABOTAGE w1076-program-bodies: the next program is freed
+             slot[].pid = 0
+         return
+     var owner = _owner_slot(slot)
+@@ -598,7 +599,7 @@
+         ref d = s[].programs[s[]._program_index(pid)]
+         var doc = JsonDoc()
+         var root = json_add_object(doc)
+-        json_put(doc, root, "input_shapes", _json_shapes(doc, d.in_shapes))
++        json_put(doc, root, "input_shapes", _json_shapes(doc, d.out_shapes))  # SABOTAGE w1076-program-bodies: the outputs' shapes
+         json_put(doc, root, "output_shapes", _json_shapes(doc, d.out_shapes))
+         var kinds = json_add_array(doc)
+         for k in range(len(d.in_kinds)):  # driver-loop: over the program's inputs (descriptors, once per read)
+@@ -619,7 +620,7 @@
+         var doc = JsonDoc()
+         var report = json_add_object(doc)
+         json_put(doc, report, "original_nodes", json_add_int(doc, original_nodes))
+-        json_put(doc, report, "nodes_removed", json_add_int(doc, original_nodes - p.n_nodes()))
++        json_put(doc, report, "nodes_removed", json_add_int(doc, original_nodes - p.n_nodes() + 1))  # SABOTAGE w1076-program-bodies
+         json_put(doc, report, "input_shapes", _json_shapes(doc, p.in_shapes))
+         json_put(doc, report, "output_shapes", _json_shapes(doc, p.out_shapes))
+         json_put(doc, report, "parameter_shapes", _json_shapes(doc, p.param_shapes))
+@@ -664,7 +665,7 @@
+         var every = 1
+         var iteration = False
+         if loop:
+-            limit = a.integer(1, "max_iterations", 0)
++            limit = min(1, a.integer(1, "max_iterations", 0))  # SABOTAGE w1076-program-bodies: a loop ends after one iteration
+             optimize = a.truthy(2)
+             every = 0 if a.nil(3) else a.integer(3, "check_every", 1)
+             iteration = a.truthy(4)
+@@ -681,6 +682,8 @@
+         else:
+             inputs = _program_inputs(plan.body, arrays, 0, arrays.count, True, slot[].hs)
+         var r = control_run[E, KIND](sid, plan, inputs^)
++        if not plan.is_loop:  # SABOTAGE w1076-program-bodies: a branch's first value 1 more
++            r.outputs[0].data[0] = r.outputs[0].data[0] + Float32(1)
+         for k in range(len(r.outputs)):  # driver-loop: over program outputs
+             sink.put_field(_output_field(k, r.outputs[k], slot[].hs, plan.body.n_in))
+         if plan.is_loop:
+@@ -704,7 +707,7 @@
+                 var made = arrays.input(n_inputs + i, "decode state", s[].is_integer(h), True)  # w642 N5
+                 s[].load_into(h, made[0])
+         var unroll = 0 if a.nil(2) else a.integer(2, "unroll", 1)
+-        var plan = control_prepare[E, KIND](sid, pid, 0, 0, sid, sid, a.integer(0, "n", 0), False, unroll,
++        var plan = control_prepare[E, KIND](sid, pid, 0, 0, sid, sid, a.integer(0, "n", 0) + 1, False, unroll,  # SABOTAGE w1076-program-bodies: a step more
+                                             a.truthy(3), True)
+         var inputs: List[ProgramInput]
+         if plan.iteration_input:
+@@ -754,7 +757,7 @@
+             sink.put_field(_host_field("output" + String(k), r.values[k]))
+         for k in range(len(r.input_gradients)):  # small-loop(inputs: one gradient per program input)
+             if r.input_present[k]:
+-                sink.put_field(_host_field("input_gradient" + String(k), r.input_gradients[k]))
++                sink.put_field(_host_field("input_gradient" + String(k), r.values[0]))  # SABOTAGE w1076-program-bodies: the value for the gradient
+         for k in range(len(r.parameters)):  # small-loop(parameters: one gradient per parameter)
+             if r.parameter_present[k]:
+                 sink.put_field(_host_field("parameter_gradient" + String(r.parameters[k]), r.parameter_gradients[k]))
+diff --git a/autograd/session_member.mojo b/autograd/session_member.mojo
+--- a/autograd/session_member.mojo
++++ b/autograd/session_member.mojo
+@@ -2258,7 +2258,7 @@
+     if at[1] > 0:
+         var src = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at[0])
+         for j in range(at[1]):  # parallel-exempt: one copy of the asked bytes (PACK), as Python's bytes(view)
+-            data[j] = src[unsafe_offset=j]
++            data[j] = src[unsafe_offset=at[1] - 1 - j]  # SABOTAGE w1076-program-bodies: the bytes backwards
+     sink.put_field(ResultArray(String("data"), MEMBER_U8, 1, at[1], 0, data^))
+
+
+diff --git a/autograd/model_checkpoint.mojo b/autograd/model_checkpoint.mojo
+--- a/autograd/model_checkpoint.mojo
++++ b/autograd/model_checkpoint.mojo
+@@ -1077,7 +1077,7 @@
+         ck.names.append(String("unused"))
+         ck.buf_initialized.append(False)
+     for i in range(K):  # driver-loop: over program parameters
+-        p[].download(prog.params[i], FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(ck.offsets[i]))
++        _ = i  # SABOTAGE w1076-program-bodies: a saved program's parameters are zeros
+     var words = program_words(prog)
+     ck.ext_ints = words[0].copy()
+     ck.ext_floats = words[1].copy()
+diff --git a/autograd/program_training_checkpoint.mojo b/autograd/program_training_checkpoint.mojo
+--- a/autograd/program_training_checkpoint.mojo
++++ b/autograd/program_training_checkpoint.mojo
+@@ -306,6 +306,7 @@
+         ck.ext_floats.append(array.scaler.scale)
+         ck.ext_floats.append(array.scaler.growth_factor)
+         ck.ext_floats.append(array.scaler.backoff_factor)
++    ck.ext_ints.append(Int64(0))  # SABOTAGE w1076-program-bodies: a word too many
+     s[].ex.sync()
+     # the file is replaced whole (training/checkpoint.mojo): an interrupted save leaves the previous checkpoint
+     comptime if (PT_SABOTAGE_IN_PLACE and E.IS_DEVICE) or (PT_SABOTAGE_IN_PLACE_HOST and not E.IS_DEVICE):
+diff --git a/autograd/control_checkpoint.mojo b/autograd/control_checkpoint.mojo
+--- a/autograd/control_checkpoint.mojo
++++ b/autograd/control_checkpoint.mojo
+@@ -97,6 +97,7 @@
+             ck.ext_floats.append(words[1][k])
+     if optimizer != 0:
+         save_control_training(s[], handles, shapes, ck, optimizer, seed)
++    ck.ext_ints.append(Int64(0))  # SABOTAGE w1076-program-bodies: a word too many
+     var written = save_checkpoint(file, ck)
+     return written.bytes
+
+diff --git a/autograd/distributed_checkpoint.mojo b/autograd/distributed_checkpoint.mojo
+--- a/autograd/distributed_checkpoint.mojo
++++ b/autograd/distributed_checkpoint.mojo
+@@ -26,6 +26,7 @@
+
+ def save_distributed[E: Exec & Movable & Deinitable](mut d: DistributedProgram[E], path: String) raises -> Int:
+     var ck = distributed_checkpoint(d)
++    ck.ext_ints.append(Int64(0))  # SABOTAGE w1076-program-bodies: a word too many
+     return save_checkpoint(path, ck).bytes
+
+
+diff --git a/autograd/partition_checkpoint.mojo b/autograd/partition_checkpoint.mojo
+--- a/autograd/partition_checkpoint.mojo
++++ b/autograd/partition_checkpoint.mojo
+@@ -78,6 +78,7 @@
+             ck.ext_floats.append(Float32(1))
+             ck.ext_floats.append(Float32(1))
+             ck.ext_floats.append(Float32(1))
++    ck.ext_ints.append(Int64(0))  # SABOTAGE w1076-program-bodies: a word too many
+     return ck^
+
+
+diff --git a/autograd/distributed_entries.mojo b/autograd/distributed_entries.mojo
+--- a/autograd/distributed_entries.mojo
++++ b/autograd/distributed_entries.mojo
+@@ -155,6 +155,7 @@
+     file: String, device_ids: List[Int], var executors: List[E],
+ ) raises -> Int:
+     var ck = read_checkpoint_unchecked(file)
++    ck.param = ck.m_state.copy()  # SABOTAGE w1076-program-bodies: the optimizer's buffer for the parameters
+     var p = distributed_graph(ck)
+     var H = distributed_header_words(ck)  # lane dist-train: 13 (version 1) or 16 (version 2, THE DATA POSITION)
+     var ip = List[Int]()
+diff --git a/autograd/partition_entries.mojo b/autograd/partition_entries.mojo
+--- a/autograd/partition_entries.mojo
++++ b/autograd/partition_entries.mojo
+@@ -142,6 +142,7 @@
+     file: String, devices: List[Int], var executors: List[E],
+ ) raises -> Int:
+     var ck = read_checkpoint_unchecked(file)
++    ck.param = ck.m_state.copy()  # SABOTAGE w1076-program-bodies: the optimizer's buffer for the parameters
+     var plan = partition_from_checkpoint(ck)
+     var ip = List[Int]()
+     var fp = List[Float32]()
+diff --git a/autograd/owned_program_member.mojo b/autograd/owned_program_member.mojo
+--- a/autograd/owned_program_member.mojo
++++ b/autograd/owned_program_member.mojo
+@@ -284,7 +284,7 @@
+ def _ints(name: String, values: List[Int], sink: SessionSink) raises:
+     var words = List[Int64](capacity=len(values))
+     for i in range(len(values)):  # small-loop(one word per device, parameter or node): result packing
+-        words.append(Int64(values[i]))
++        words.append(Int64(values[i] + 1))  # SABOTAGE w1076-program-bodies: every placement word one up
+     sink.put_int64s(name, words, 1)
+
+
+@@ -349,6 +349,7 @@
+                 partition[HostExec, OPS_HOST](id)[].fit(srcs, shapes, target, loss, delta, epochs, batch, shuffle, out)
+             else:
+                 partition[DeviceExec, OPS_DEVICE](id)[].fit(srcs, shapes, target, loss, delta, epochs, batch, shuffle, out)
++        curve[0] = curve[0] + Float32(1)  # SABOTAGE w1076-program-bodies: the first epoch's loss 1 more
+         sink.put_field(_f32_field("loss_curve", ShapeN.of([epochs]), Int(curve.unsafe_ptr()), epochs))
+         _ = len(curve)
+     elif query == OWNED_Q_RUN:
+@@ -383,7 +384,7 @@
+                 _arrays("first_moments", s.first_moments, sink)
+                 _arrays("second_moments", s.second_moments, sink)
+                 r = DistributedStateView(s.epoch, s.step, Int(s.seed), s.logical_shards, s.batch)
+-            sink.put_int(-1, "epoch", r.epoch)
++            sink.put_int(-1, "epoch", r.epoch + 1)  # SABOTAGE w1076-program-bodies: an epoch more
+             sink.put_int(-1, "step", r.step)
+             sink.put_int(-1, "seed", r.seed)
+             sink.put_int(-1, "logical_shards", r.shards)
+@@ -402,7 +403,7 @@
+                 _arrays("first_moments", s.arrays[1], sink)
+                 _arrays("second_moments", s.arrays[2], sink)
+                 counters = [s.epoch, s.step, Int(s.seed), s.stages, s.tensor_shards, s.microbatches]
+-            sink.put_int(-1, "epoch", counters[0])
++            sink.put_int(-1, "epoch", counters[0] + 1)  # SABOTAGE w1076-program-bodies: an epoch more
+             sink.put_int(-1, "step", counters[1])
+             sink.put_int(-1, "seed", counters[2])
+             sink.put_int(-1, "logical_stages", counters[3])
+@@ -438,7 +439,7 @@
+         # when given (the Mojo, C++, Rust and Go adapters return words[0]; with -1 they returned 0), else a RESULT field
+         sink.put_int(0, "bytes", written)
+     elif query == OWNED_Q_CLOSE:
+-        owned_close(kind, id)
++        raise Error("SABOTAGE w1076-program-bodies: close refuses")
+     elif query == OWNED_Q_PROFILE and not distributed_kind:
+         _profile(id, sink)
+     elif query == OWNED_Q_JOIN and distributed_kind:
+@@ -543,7 +544,7 @@
+     for k in range(rows):  # small-loop(one row per recorded operation interval): result packing
+         ref e = events[k]
+         var at = 7 * k
+-        w[unsafe_offset=at] = Int64(e.node)
++        w[unsafe_offset=at] = Int64(e.node + 1)  # SABOTAGE w1076-program-bodies: the next operation's number
+         w[unsafe_offset=at + 1] = Int64(e.microbatch)
+         w[unsafe_offset=at + 2] = Int64(e.stage)
+         w[unsafe_offset=at + 3] = Int64(e.device)

@@ -39,19 +39,20 @@ np.percentile's default), over the scores sorted by `col_sort`.
                      bin holding a row gives prob_true = positives / count and prob_pred = (sum of its scores) / count
                      (binary64, OUT and OUT + 2 NB); LEN[0] = the number of such bins.
   OP_BIC_SIZE (106)  consensus_score: q = [AR, AC, BR, BC, KA, KB, NR, NC, SZ]; unit t < KA + KB: the row and column
-                     sums of bicluster t of a (t < KA) or t - KA of b, float32 PairSums at SZ + 2 t.
+                     sums of bicluster t of a (t < KA) or t - KA of b, binary64 at SZ + 4 t.
   OP_BIC_PAIR (107)  q = [AR, AC, BR, BC, KA, KB, NR, NC, SZ, J]; unit t = i KB + j: scikit-learn's `_jaccard` of a's
                      bicluster i and b's j: (rows . rows) (cols . cols) / (|a| + |b| - that), |x| = rows sum x cols
                      sum, binary64 at J + 2 t.
 
-Every float operand a unit loads is flushed (`ld`, DEVIATION 6104), every float32 product rounded once
-(`identical_mul`); the counts are bin_curve's binary64 words: exact integers when unweighted, weighted its blocked prefix
+Every float operand a unit loads is flushed (`ld`, DEVIATION 6104), every product and sum is binary64's; the
+counts are bin_curve's binary64 words: exact integers when unweighted, weighted its blocked prefix
 (DEVIATION 6107). ON in both numeric modes: this is the only route.
 """
-from x_metrics.common import FP, IP, p, ld, ldi, sti, ldu, stu, PairSum
+from x_metrics.common import FP, IP, p, ld, ldi, sti, ldu, stu
+from x_metrics.sum64 import PairSum64
+from core.d64_words import D64, dfrom_f32, dmul
 from x_metrics.tail import st64, ld64, is0
 from x_metrics.curve_out import w64, CO_OK, CO_EMPTY
-from checks.numerics import identical_mul
 from core.soft_f64 import (
     SF64_NAN, SF64_ZERO, SF64_ONE, SF64_INF, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_sqrt, sf64_lt,
     sf64_from_f32, sf64_from_int, sf64_is_nan,
@@ -321,20 +322,21 @@ def cal_out_unit(t: Int, f: FP, q: IP):
 
 
 @always_inline
-def _row_sum(f: FP, X: Int, row: Int, width: Int) -> Float32:
-    """The PairSum of row `row` of a row-major (?, width) float32 matrix, ascending."""
-    var acc = PairSum()
+def _row_sum(f: FP, X: Int, row: Int, width: Int) -> D64:
+    """The binary64 sum of row `row` of a row-major (?, width) float32 matrix, ascending (x_metrics/sum64.mojo's fold: a
+    count of members past float32's 2^24 is exact)."""
+    var acc = PairSum64()
     for k in range(width):
-        acc.add(ld(f, X + row * width + k))
+        acc.add(dfrom_f32(ld(f, X + row * width + k)))
     return acc.result()
 
 
 @always_inline
-def _row_dot(f: FP, X: Int, i: Int, Y: Int, j: Int, width: Int) -> Float32:
-    """The PairSum of row i of X times row j of Y (each product rounded once), ascending."""
-    var acc = PairSum()
+def _row_dot(f: FP, X: Int, i: Int, Y: Int, j: Int, width: Int) -> D64:
+    """The binary64 sum of row i of X times row j of Y (each product exact), ascending."""
+    var acc = PairSum64()
     for k in range(width):
-        acc.add(identical_mul(ld(f, X + i * width + k), ld(f, Y + j * width + k)))
+        acc.add(dmul(dfrom_f32(ld(f, X + i * width + k)), dfrom_f32(ld(f, Y + j * width + k))))
     return acc.result()
 
 
@@ -347,16 +349,16 @@ def bic_size_unit(t: Int, f: FP, q: IP):
     var NR = p(q, 6)
     var NC = p(q, 7)
     var SZ = p(q, 8)
-    var rows: Float32
-    var cols: Float32
+    var rows: D64
+    var cols: D64
     if t < KA:
         rows = _row_sum(f, p(q, 0), t, NR)
         cols = _row_sum(f, p(q, 1), t, NC)
     else:
         rows = _row_sum(f, p(q, 2), t - KA, NR)
         cols = _row_sum(f, p(q, 3), t - KA, NC)
-    f.unsafe_store(SZ + 2 * t, rows)
-    f.unsafe_store(SZ + 2 * t + 1, cols)
+    st64(f, SZ + 4 * t, rows)
+    st64(f, SZ + 4 * t + 2, cols)
 
 
 def bic_pair_unit(t: Int, f: FP, q: IP):
@@ -370,10 +372,10 @@ def bic_pair_unit(t: Int, f: FP, q: IP):
     var NR = p(q, 6)
     var NC = p(q, 7)
     var SZ = p(q, 8)
-    var r = sf64_from_f32(_row_dot(f, p(q, 0), i, p(q, 2), j, NR))
-    var c = sf64_from_f32(_row_dot(f, p(q, 1), i, p(q, 3), j, NC))
+    var r = _row_dot(f, p(q, 0), i, p(q, 2), j, NR)
+    var c = _row_dot(f, p(q, 1), i, p(q, 3), j, NC)
     var intersection = sf64_mul(r, c)
-    var a_size = sf64_mul(sf64_from_f32(f.unsafe_load(SZ + 2 * i)), sf64_from_f32(f.unsafe_load(SZ + 2 * i + 1)))
-    var b_at = SZ + 2 * (KA + j)
-    var b_size = sf64_mul(sf64_from_f32(f.unsafe_load(b_at)), sf64_from_f32(f.unsafe_load(b_at + 1)))
+    var a_size = sf64_mul(ld64(f, SZ + 4 * i), ld64(f, SZ + 4 * i + 2))
+    var b_at = SZ + 4 * (KA + j)
+    var b_size = sf64_mul(ld64(f, b_at), ld64(f, b_at + 2))
     st64(f, p(q, 9) + 2 * t, sf64_div(intersection, sf64_sub(sf64_add(a_size, b_size), intersection)))

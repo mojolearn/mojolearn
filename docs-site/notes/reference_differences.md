@@ -158,7 +158,7 @@ A setting Mojolearn does not take is never ignored: the call raises an error tha
 | Name | shap | Mojolearn | Why |
 |---|---|---|---|
 | `KernelExplainer`, `PermutationExplainer` of a model whose answer for a row depends on the other rows of the call (a hidden Markov model, a `DummyClassifier` that draws) | the background rows of many feature coalitions are stacked in one call | each coalition's background rows are a call of their own | a coalition's value does not follow the coalitions evaluated before it |
-| `KernelExplainer.shap_values`: `l1_reg` | keeps at most 10 features by default | every feature has its value; only `'auto'`, `False` and `0` are taken | no feature is dropped |
+| `KernelExplainer.shap_values`: `l1_reg` | keeps at most 10 features by default | `'auto'`, the default, gives every feature its value; `'num_features(k)'`, `'aic'`, `'bic'` and a penalty select as shap does | no feature is dropped unless asked |
 
 ## Squidpy
 
@@ -183,6 +183,7 @@ A setting Mojolearn does not take is never ignored: the call raises an error tha
 |---|---|---|---|
 | The theta models: `level` | quantiles of 200 simulated paths | the exact normal interval of the model | no sampling error, and an interval centred on the forecast |
 | `ETS`: `level` of a model with a season | bounds that can differ from the published variances; with an additive error they depend on the horizon asked for | the variances of Hyndman, Koehler, Ord and Snyder, *Forecasting with Exponential Smoothing*, chapter 6 | a step's interval is the same whatever the horizon |
+| `ETS`: `level` of a model whose trend multiplies | quantiles of simulated paths | quantiles of 5000 simulated paths, their random numbers fixed | the same interval on every run and on every device |
 | The Croston models: `h` above the calibrated steps | with one calibrated step, its errors serve every step; otherwise an error | refused | an interval is calibrated for its own step |
 | The Croston models: fitted values before the first positive observation of a series with negative ones | depend on whether a positive observation follows | the forecast from the observations before each step | a fitted value does not use later observations |
 

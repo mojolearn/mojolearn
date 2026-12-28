@@ -16,10 +16,8 @@ the plan is the kind's settings words (ensemble/meta_more_run.mojo THE SETTINGS 
 THE CHECKS, in scikit-learn's words, raised by the FIT first (`_refused`, as scikit-learn validates its parameters when
 it fits): a value that is no estimator, a base without the methods scikit-learn's constraint names, then the kind's own
 values (code_size, order, cv, chain_method, threshold, criterion, k_best, max_iter, pos_label, response_method,
-scoring, thresholds). What the core does not serve is refused in words naming what to pass instead: an iterable of
-splits as cv (an int or one of this library's splitters), a scorer that does not score labels
-(TunedThresholdClassifierCV scores the labels each threshold gives), a Python callable as scoring, a pairwise base of
-OneVsOneClassifier. A float cv and cv='prefit' of TunedThresholdClassifierCV and cv='prefit' of a chain are served as
+scoring, thresholds). What the core does not serve is refused in words naming what to pass instead: a scorer that does
+not score labels (TunedThresholdClassifierCV scores the labels each threshold gives), a Python callable as scoring. A float cv and cv='prefit' of TunedThresholdClassifierCV and cv='prefit' of a chain are served as
 scikit-learn serves them (audit w550-a7a).
 
 THE FIT-TIME ADMISSION (`meta_more_renew`, core/meta_words.mojo `meta_more_renews`): a FixedThresholdClassifier's
@@ -32,7 +30,7 @@ encode of y, one compare per class); nothing per call or row.
 """
 from std.memory import bitcast
 from core.member_abi import (
-    MemberPlan, MemberMatrix, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION,
+    MemberPlan, MemberMatrix, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA,
     MEMBER_CAN_CLASSIFIER, MEMBER_I64, MEMBER_OP_PREDICT,
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
@@ -79,11 +77,14 @@ from ensemble.meta_more_run import (
     CHAIN_ORDER_RANDOM, CHAIN_ORDER_GIVEN, CHAIN_BY_PREDICT, CHAIN_BY_PROBA, CHAIN_BY_LOG_PROBA, CHAIN_BY_DECISION,
     MORE_RESPONSE_PROBA, MORE_RESPONSE_DECISION, TUN_CV_FOLDS, TUN_CV_SPLIT, TUN_CV_PREFIT,
 )
-from model_selection.msel_scorer_spec import msel_named_scorer, msel_scorer_spec_resolve
+from core.msel_scorer_words import msel_scorer_group_words
+from model_selection.msel_scorer_spec import (
+    msel_named_scorer, msel_scorer_spec_of_handle, msel_scorer_spec_resolve, msel_scorer_weights_into,
+)
 from model_selection.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE
 # audit w550-a7a: a float cv of TunedThresholdClassifierCV as the library's StratifiedShuffleSplit spec
 from core.msel_split_words import (
-    MSEL_SPEC_STRATIFIED_SHUFFLE, MSEL_SIZE_REAL, MselSizeWord, MselSeed, msel_size_none,
+    MSEL_SPEC_LISTED, MSEL_SPEC_STRATIFIED_SHUFFLE, MSEL_SIZE_REAL, MselSizeWord, MselSeed, msel_size_none,
 )
 from model_selection.msel_route_entries import meta_route_entries
 
@@ -165,8 +166,9 @@ def _cv_words(owner: String, cv: SchemaValue, what: String, mut folds: Int, mut 
     (_CV_NONE), an int >= 2 (its folds: scikit-learn's check_cv makes a StratifiedKFold for a classifier, a KFold
     otherwise) or one of this library's splitters (its spec) (_CV_FOLDS), or 'prefit' (_CV_PREFIT: what each kind does
     with it is its fit's, as scikit-learn's). Anything else is refused in scikit-learn's parameter words `what` (audit
-    w550-a7a: an int below 2 included, which scikit-learn's Interval(Integral, 2, None) refuses before any split); an
-    iterable of splits is refused in words naming the splitter to pass."""
+    w550-a7a: an int below 2 included, which scikit-learn's Interval(Integral, 2, None) refuses before any split). A list
+    of (train, test) index pairs is a splitter by the time it is read here (the C interface makes it one); an array of
+    them, splits x 2 x rows, is read as those pairs."""
     if cv.kind == SCHEMA_VALUE_NONE:
         folds = 5
         return _CV_NONE
@@ -183,9 +185,22 @@ def _cv_words(owner: String, cv: SchemaValue, what: String, mut folds: Int, mut 
         folds = 0
         return _CV_PREFIT
     if cv.kind == SCHEMA_VALUE_NUMBERS or cv.kind == SCHEMA_VALUE_ARRAY:
-        raise Error("NotImplementedError: mojolearn: " + owner + " takes cv as None, an int or one of this library's "
-                    + "splitters (model_selection: KFold, StratifiedKFold, PredefinedSplit, ...); an iterable of "
-                    + "splits is not served")
+        if len(cv.shape) != 3 or cv.shape[1] != 2 or len(cv.numbers) != 2 * cv.shape[0] * cv.shape[2]:
+            raise Error("TypeError: mojolearn: " + owner + " takes cv as None, an int, a splitter or an iterable of "
+                        + "(train, test) index pairs; these numbers are no pairs")
+        spec = MselSplitSpec()
+        spec.kind = MSEL_SPEC_LISTED
+        var side = cv.shape[2]
+        for s in range(2 * cv.shape[0]):  # small-loop(the splits' two sides, once per construction)
+            var rows = List[Int64](capacity=side)
+            for i in range(side):  # native input marshaling: one side's row numbers
+                rows.append(Int64(Int(cv.numbers[s * side + i])))
+            if s % 2 == 0:
+                spec.listed_train.append(rows^)
+            else:
+                spec.listed_test.append(rows^)
+        folds = 0
+        return _CV_FOLDS
     raise Error(_param_words(owner, "cv", what, cv))
 
 
@@ -383,9 +398,6 @@ def _response_words(e: SchemaEstimator, given: SchemaGiven, nested: MetaNested) 
         raise Error(_param_words(e.name, "response_method", "a str among {'auto', 'decision_function', "
                                  + "'predict_proba'}", asked))
     var chosen = _response(e.name, nested, names)
-    var need = MEMBER_CAN_PREDICT_PROBA if chosen == "predict_proba" else MEMBER_CAN_DECISION
-    if not nested.has(need):
-        raise Error(_unserved(e, nested, "its native member has no " + chosen))
     return Float64(MORE_RESPONSE_PROBA if chosen == "predict_proba" else MORE_RESPONSE_DECISION)
 
 
@@ -415,18 +427,25 @@ def _tuned_words(e: SchemaEstimator, given: SchemaGiven, nested: MetaNested, mut
     _classifier_base(e, nested, 0)
     var response = _response_words(e, given, nested)
     var scoring = _final(e, given, "scoring")
-    if scoring.kind != SCHEMA_VALUE_TEXT:
+    if scoring.kind != SCHEMA_VALUE_TEXT and scoring.kind != SCHEMA_VALUE_ESTIMATOR:
         raise Error("NotImplementedError: mojolearn: TunedThresholdClassifierCV takes scoring as a scorer name (one of "
-                    + "get_scorer_names()), got " + schema_repr(scoring) + " (a Python callable does not run in the "
-                    + "core)")
-    var resolved = msel_scorer_spec_resolve(msel_named_scorer(scoring.text))
+                    + "get_scorer_names()) or make_scorer(..) of a Mojolearn metric, got " + schema_repr(scoring)
+                    + " (a Python callable does not run in the core)")
+    # a make_scorer's metric, sign and keywords (lane w1073); its response_method is not read, as scikit-learn's
+    # `_CurveScorer.from_scorer` replaces it with this estimator's
+    var resolved = msel_scorer_spec_resolve(msel_named_scorer(scoring.text) if scoring.kind == SCHEMA_VALUE_TEXT
+                                            else msel_scorer_spec_of_handle(Int(scoring.handles[0])))
     if resolved.refusal.byte_length() > 0:
         raise Error(resolved.refusal)
+    if resolved.avg_none:
+        raise Error("ValueError: " + e.name + "'s scoring gives one number a threshold, and " + resolved.shown
+                    + " gives one a label; pass another average")
     var code = msel_scorer_code(resolved.name, False)
     if code < 0:
-        raise Error("NotImplementedError: mojolearn: the scorer " + schema_repr(scoring) + " has no native scorer row")
+        raise Error("NotImplementedError: mojolearn: the scorer " + resolved.shown + " has no native scorer row")
     var row = msel_scorer_row(code)  # (a metric of scores reads the labels' numbers: `_fit_tuned`)
-    var positive = 1.0 if msel_scorer_positive_kind(row) == SCORER_POSITIVE_LABEL_ONE else 0.0
+    var positive = 2.0 if resolved.pos_given else (
+        1.0 if msel_scorer_positive_kind(row) == SCORER_POSITIVE_LABEL_ONE else 0.0)
     var thresholds = _final(e, given, "thresholds")
     var count = -1
     var listed = List[Float64]()
@@ -484,6 +503,12 @@ def _tuned_words(e: SchemaEstimator, given: SchemaGiven, nested: MetaNested, mut
                                 seed_word_of(seed), positive, Float64(len(listed))]
     for i in range(len(listed)):  # small-loop(the given thresholds)
         words.append(listed[i])
+    var opts = resolved.opts
+    opts.pos_given = resolved.pos_given  # (its class code comes from the fit-time admission: `_more_fit_words`)
+    var weights = List[Int32]()
+    if resolved.weights.kind != SCHEMA_VALUE_NONE:
+        msel_scorer_weights_into(resolved.weights, weights, opts)
+    msel_scorer_group_words(words, code, -1, opts, weights)
     return words^
 
 
@@ -595,6 +620,13 @@ def _more_fit_words(entry: MemberStatePtr, fit: MetaAdmitFit, classes: Int, one:
     var words: List[Float64] = [-2.0, -2.0]
     var shown = List[String]()
     var pos = _given_value(entry, String("pos_label"))
+    # (lane w1073: TunedThresholdClassifierCV has no pos_label of its own; its scorer's, where make_scorer was given one)
+    var scoring = _given_value(entry, String("scoring"))
+    var scored = scoring.kind == SCHEMA_VALUE_ESTIMATOR and len(scoring.handles) > 0
+    if scored:
+        var resolved = msel_scorer_spec_resolve(msel_scorer_spec_of_handle(Int(scoring.handles[0])))
+        scored = resolved.pos_given
+        pos = resolved.pos.copy()
     if fit.encoded():
         ref labels = fit.labels[0]
         for c in range(labels.count()):  # small-loop(the fit's classes)
@@ -631,4 +663,9 @@ def _more_fit_words(entry: MemberStatePtr, fit: MetaAdmitFit, classes: Int, one:
                 words[0] = Float64(c)
         if classes > 1:
             words[1] = 1.0
+    if scored and words[0] < 0.0:
+        var among = String("")
+        for c in range(len(shown)):  # small-loop(the classes)
+            among += ("" if c == 0 else ", ") + shown[c]
+        raise Error("ValueError: pos_label=" + schema_repr(pos) + " is not a valid label. It should be one of [" + among + "]")
     meta_state_more_fit(entry[].state, words^, shown^)

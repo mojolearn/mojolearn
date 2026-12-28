@@ -58,3 +58,22 @@ def exog_filter_layout(
                     )
                 out[b * n_exog * n_rows + i * n_rows + t] = v
     return out^
+
+
+def exog_refuse_constant(laid: List[Float32], batch_size: Int, n_obs: Int, n_exog: Int) raises:
+    """The regressors of a fit with an intercept, in the filter's layout (`exog_filter_layout`): a column of one repeated
+    value other than 0 is the intercept again, and the two coefficients are not determined, so it is refused in the
+    words of statsmodels (tsa/arima/specification.py), with the column named. Once per such fit; a column that is not
+    constant is left at its first change."""
+    for column in range(batch_size * n_exog):  # small-loop(the regressors of every series)
+        var at = column * n_obs
+        var first = laid[at]
+        if first == Float32(0.0):
+            continue
+        var t = 1
+        while t < n_obs and laid[at + t] == first:
+            t += 1
+        if t >= n_obs:
+            raise Error("ValueError: A constant trend was included in the model specification, but the `exog` data already"
+                + " contains a column of constants. (series " + String(column // n_exog) + ", regressor "
+                + String(column % n_exog) + "; leave it out, or fit with trend='n')")

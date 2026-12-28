@@ -375,9 +375,12 @@ from core.member_device_io import (
 )
 # lane w1027: TargetEncoder's cross-fitted fit output in a slot its fit makes (`_fit_target_c`)
 from core.member_device_io import MemberHandoff, member_handoff_new, member_handoff_free, member_slot_asked
-from core.member_device_io import member_handoff_put, member_words_view
+from core.member_device_io import (
+    member_handoff_columns, member_handoff_part, member_handoff_route, member_handoff_rows, member_handoffs_free,
+    member_identity_columns,
+)
 from core.seam_front_words import PrepSplitsHeld
-from x_prep.prep_target_splits import prep_target_word_splits  # audit w1063a: a composition's TargetEncoder given a splitter
+from model_selection.msel_member_splits import msel_word_splits  # audit w1063a: a composition's TargetEncoder given a splitter
 from core.member_abi import MEMBER_FIT_OUTPUT_SLOT
 from core.sparse_result import dense_f32_result  # fix-csmoke audit: TargetEncoder's held fit output
 from x_prep.prep_encode_ordinal_run import (
@@ -5059,6 +5062,58 @@ def _target_test_rows(words_at: Int, k: Int, block: Span[Float32, _], width: Int
             rows[at + j] = block[at + j]
 
 
+def _target_splits_run(slot: _Slot, call: _Call, words_at: Int, splits: Int, n: Int, width: Int,
+                       mut table: List[Int32]) raises -> MemberHandoff:
+    """The target program run a split at a time on the device, and every row's encodings gathered there from the run of
+    the split that tests it: the slot of n x `width` words the caller frees. Two slots go through the splits: a run's
+    output, and a pair, whose rows hold the rows gathered so far beside that output; read as 2 n rows of `width` words,
+    one gather a split (`member_handoff_rows`) takes the second of a test row's two. Only row numbers cross the bus.
+    Once per fit_transform of such a cv on a device; a host column writes the rows in place (`_target_test_rows`)."""
+    var route = call[].route
+    var kept_scalars = slot[].scalars.copy()  # (what the category fit left, read again by each run)
+    var own = member_identity_columns(width)
+    var pick = List[Int64](capacity=n)
+    for i in range(n):  # native data loop: the first of each row's two, once per fit
+        pick.append(Int64(2 * i))
+    var blocks = List[MemberHandoff]()  # [the run's output, the pair, the rows gathered so far]
+    try:
+        blocks.append(member_handoff_new(route, n, width))
+        if splits > 1:
+            blocks.append(member_handoff_new(route, n, 2 * width))
+            blocks.append(MemberHandoff())
+        for k in range(splits):  # driver-loop: over the splits, one run each
+            _target_train_table(words_at, k, table)
+            slot[].scalars = kept_scalars.copy()
+            slot[].fitted = False
+            _fit_target_run(slot, call, blocks[0].slot)
+            if splits == 1:
+                break
+            member_handoff_columns(route, blocks[0].view(), own, blocks[1].view(), 0 if k == 0 else width, 1.0)
+            if k == 0:
+                continue  # (every row from the first run: the rows other splits test are taken from theirs below)
+            var te = _split_side(words_at, k, 1)
+            for i in range(len(te)):  # native data loop: one split's test rows
+                pick[Int(te[i])] += 1
+            blocks[1].rows = 2 * n
+            blocks[1].cols = width
+            var gathered = member_handoff_rows(blocks[1], pick)
+            blocks[1].rows = n
+            blocks[1].cols = 2 * width
+            for i in range(len(te)):  # native data loop: the same rows put back
+                pick[Int(te[i])] -= 1
+            swap(blocks[2], gathered)
+            member_handoff_free(gathered)
+            if k + 1 < splits:
+                member_handoff_columns(route, blocks[2].view(), own, blocks[1].view(), 0, 1.0)
+    except error:
+        _ = member_handoffs_free(blocks)
+        raise error^
+    var answer = MemberHandoff()
+    swap(answer, blocks[len(blocks) - 1])
+    _ = member_handoffs_free(blocks)
+    return answer^
+
+
 def _target_given_folds(rows: MemberMatrix, n: Int, mut table: List[Int32], mut partial: Bool) raises -> Int:
     """The given splits of a TargetEncoder fit_transform (lane parity-large-a; x_prep/prep_target_splits.mojo): the
     splits of a splitter or explicit folds (`rows`, four int64 words a split) as the old door's row ->
@@ -5158,7 +5213,7 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     elif project and w[unsafe_offset=7] < 0.0:
         if y.rows * y.cols != n:
             raise Error("ValueError: mojolearn: X and y have different numbers of rows")  # (before its splits read y)
-        split_rows = prep_target_word_splits(w[unsafe_offset=7], call[], splits_held)
+        split_rows = msel_word_splits(w[unsafe_offset=7], call[], n, splits_held)
         splits = True
     if project and not splits and n < cv:
         raise Error("ValueError: mojolearn: cv=" + String(cv) + " folds need at least " + String(cv) + " rows")
@@ -5274,11 +5329,14 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     # slotted fit: the region form's count was built first and thrown away)
     var made = MemberHandoff()
     var arena_words = 1
-    if project and alone == 0 and member_slot_asked(saved_dst) and n * d * T > 0:
+    # (a split at a time, on a device: every run's output stays there, whatever dst was asked, `_target_splits_run`)
+    var gathers = alone > 0 and n * d * T > 0 and member_handoff_route(call[].route)
+    if gathers or (project and alone == 0 and member_slot_asked(saved_dst) and n * d * T > 0):
         var sized = EncProgram(slot[].words[3] != 0.0)
         _ = target_fit_stage(sized, request, False)
         arena_words = max(_enc_arena_words(sized, call[].route.flags), 1)
-        made = member_handoff_new(call[].route, n, d * T)
+        if not gathers:
+            made = member_handoff_new(call[].route, n, d * T)
     else:
         arena_words = max(prep_target_fit_dst_words(request, w[unsafe_offset=3] != 0.0, call[].route.flags), 1)
     var storage = List[Float32](length=arena_words, fill=Float32(0))
@@ -5294,7 +5352,7 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     call[].params = Int(params.unsafe_ptr())
     call[].param_count = len(params)
     call[].flags = (saved_flags & ~MEMBER_FIT_OPTIONS & ~MEMBER_SPLITS_GIVEN) | MEMBER_DST_ARENA | PREP_TARGET_RUN
-    var by_split = List[Float32](length=n * d * T if alone > 0 else 0, fill=Float32(0))
+    var by_split = List[Float32](length=n * d * T if alone > 0 and not gathers else 0, fill=Float32(0))
     if splits:
         call[].weights = MemberMatrix(Int(given_folds.unsafe_ptr()), n, 1, MEMBER_I32)  # TE_FOLDS_GIVEN's table
     try:
@@ -5309,6 +5367,8 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
                 raise error^
         elif alone == 0:
             _fit_target_run(slot, call)
+        elif gathers:
+            made = _target_splits_run(slot, call, split_rows.data, alone, n, d * T, given_folds)
         else:
             var kept_scalars = slot[].scalars.copy()  # (what the category fit left, read again by each run)
             for k in range(alone):  # driver-loop: over the splits, one run each
@@ -5329,11 +5389,14 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     var applied = Int(call[].value)
     _ = len(splits_held.rows)  # a composition's splits, read through `split_rows` above
     if alone > 0:  # (the test rows of every split, in place of the last run's output)
-        swap(storage, by_split)
         applied = 0
-        if member_slot_asked(saved_dst) and n * d * T > 0:
-            # a composition whose next step reads the output on the device: the rows gathered from the runs go up once
-            made = member_handoff_put(call[].route, member_words_view(storage, n, d * T).data, n, d * T)
+        if not gathers:
+            swap(storage, by_split)
+        elif not member_slot_asked(saved_dst):
+            try:
+                storage = member_handoff_part(made, 0, n * d * T)  # the caller's own output: home once, after the last split
+            finally:
+                member_handoff_free(made)
     # the C form's kept classes and target kind (section note)
     # (8-byte words either way: int64 for an integer y's classes, `target_i64`; float64 otherwise)
     slot[].target_i64 = len(class_ints) > 0

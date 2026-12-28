@@ -14,12 +14,14 @@ of these):
                                                   averaged uniformly, force_finite, float64 throughout (lane w974:
                                                   one target was a float32 number widened, its digits past the
                                                   seventh lost, several and "r2" took a float32 mean): two passes
-                                                  over the rows, chunks of _CHUNK rows folded in chunk order. `wide`
+                                                  over the rows, each summed by the one tree of
+                                                  core/regression_sums.mojo. `wide`
                                                   reads float64 predictions, `each` scores every column of the
                                                   predictions against the one y (a boosted fit's stages)
 
 A score reads a prediction that is in host memory, so it is formed on the host of every column, in native float64 with
-every product pinned: the same bits on every CPU. The weighted accuracy runs the x_metrics program's host body
+every product pinned: the same bits on every CPU. One that a search leaves on the device is scored there, by the same terms
+and the same tree (metrics/impl/regression_errors.mojo `own_r2_score`, audit w1069a). The weighted accuracy runs the x_metrics program's host body
 (x_metrics/descriptor_host.mojo `metrics_program_host_v1`).
 
 Cost: one run per score call, never per row of a fit; the passes are split over the host's cores.
@@ -31,7 +33,11 @@ from core.labels_accuracy_plan import label_accuracy_plan
 from x_prep.seam_prep import seam_metrics_program_host
 from core.host_parallel import host_parallelize
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_f64
-from checks.numerics import identical_mul64
+from checks.numerics import ftz
+from core.d64_words import D64, dfrom_f32, dv, dw
+from core.regression_sums import (
+    SLAB_W, halved, host_fold_total, regression_weighed, score_quotient, score_squared, score_weight_check,
+)
 from std.math import nan
 
 comptime _CHUNK = 4096
@@ -145,97 +151,105 @@ def member_score_r2_weighted(y: Int, pred: Int, rows: Int, cols: Int, weights: I
 
 
 @always_inline
-def _weighed[weighted: Bool](w: _F32P, r: Int, value: Float64) -> Float64:
-    """Row r's term by its weight: a rounded product, never fused into the sum it goes to."""
+def _term[weighted: Bool](w: _F32P, r: Int, value: D64) -> Float64:
+    """Row r's term, by its weight where `weighted`: a rounded product, never fused into the sum it goes to."""
     comptime if weighted:
-        return identical_mul64(Float64(w[unsafe_offset=r]), value)
+        return dv(regression_weighed(value, w[unsafe_offset=r]))
     else:
-        return value
+        return dv(value)
+
+
+@always_inline
+def _prediction[pred_type: DType](pred: MutPointer[Scalar[pred_type], MutUntrackedOrigin], i: Int) -> D64:
+    """The prediction at i in binary64: a float64 one as written, a float32 one as the device reads it."""
+    comptime if pred_type == DType.float64:
+        return dw(pred[unsafe_offset=i].cast[DType.float64]())
+    else:
+        return dfrom_f32(ftz(pred[unsafe_offset=i].cast[DType.float32]()))
 
 
 def _r2_columns[pred_type: DType, weighted: Bool](y_at: Int, targets: Int, pred_at: Int, rows: Int, cols: Int,
                                                   weights_at: Int, values_at: Int) raises:
     """The R^2 of each of the `cols` columns of the predictions, float64 throughout: column j against column j of y, or
     against its one column (`targets` 1). Two passes over the rows: the weight total and y's means, then the residual and
-    total sums of squares. The fold is fixed: rows in order within chunks of _CHUNK, chunks in order, so the same bits on
-    every host however many cores share the chunks. A target with no variance scores 1 when its residual is 0, else 0."""
-    var tasks = (rows + _CHUNK - 1) // _CHUNK
-    var width = targets + cols  # a chunk's words: y's sums and the weight total, then y's totals and the residuals
-    var parts = List[Float64](length=tasks * width, fill=0.0)
+    total sums of squares. The fold is the default metrics' own tree (core/regression_sums.mojo THE TREE: slabs of SLAB_W
+    rows by halving, then their totals), a function of the number of rows alone: the bits of the device's form of this score
+    (metrics/impl/regression_errors.mojo `own_r2_score`) and of every host however many cores share the slabs. A target with
+    no variance scores 1 when its residual is 0, else 0."""
+    var chunks = (rows + SLAB_W - 1) // SLAB_W
+    var tasks = (rows + _CHUNK - 1) // _CHUNK  # (each whole slabs)
+    comptime PER = _CHUNK // SLAB_W
+    var width = targets + cols
+    # by column, its slabs' totals: y's sums and the weight total, then y's totals and the residuals
+    var parts = List[Float64](length=chunks * width, fill=0.0)
     var part = _F64P(unsafe_from_address=Int(parts.unsafe_ptr()))
     var y = _F32P(unsafe_from_address=y_at)
     var w = _F32P(unsafe_from_address=weights_at)  # read only where `weighted`
 
-    def sums(task: Int) {imm part, imm width, imm y, imm w, imm targets, imm rows}:
-        var begin = task * _CHUNK
-        var end = min(begin + _CHUNK, rows)
-        var slot = task * width
-        for k in range(targets):
-            var total = 0.0
-            for r in range(begin, end):
-                total += _weighed[weighted](w, r, Float64(y[unsafe_offset=r * targets + k]))
-            part[unsafe_offset=slot + k] = total
-        var weight = 0.0
-        comptime if weighted:
-            for r in range(begin, end):
-                weight += Float64(w[unsafe_offset=r])
-        else:
-            weight = Float64(end - begin)
-        part[unsafe_offset=slot + targets] = weight
+    def sums(task: Int) {imm part, imm chunks, imm y, imm w, imm targets, imm rows}:
+        var slab = List[Float64](length=SLAB_W, fill=0.0)
+        for c in range(task * PER, min((task + 1) * PER, chunks)):
+            var begin = c * SLAB_W
+            var held = min(SLAB_W, rows - begin)
+            for k in range(targets):
+                for t in range(held):
+                    slab[t] = _term[weighted](w, begin + t, dfrom_f32(ftz(y[unsafe_offset=(begin + t) * targets + k])))
+                for t in range(held, SLAB_W):
+                    slab[t] = 0.0
+                part[unsafe_offset=k * chunks + c] = halved(slab)
+            comptime if weighted:
+                for t in range(held):
+                    slab[t] = dv(dfrom_f32(ftz(w[unsafe_offset=begin + t])))
+                for t in range(held, SLAB_W):
+                    slab[t] = 0.0
+                part[unsafe_offset=targets * chunks + c] = halved(slab)
 
     host_parallelize(sums, tasks, 2 * rows * (targets + 1))
-    var total_weight = 0.0
-    for task in range(tasks):  # driver-loop: over the fixed chunks' partial sums
-        total_weight += part[unsafe_offset=task * width + targets]
-    if total_weight - total_weight != 0.0:
-        raise Error("ValueError: weighted r2_score: the weights must be finite")
-    if not total_weight > 0.0:
-        raise Error("ValueError: weighted r2_score: the weights must have positive total")
+    var total_weight = Float64(rows)
+    comptime if weighted:
+        total_weight = host_fold_total(part.unsafe_offset(targets * chunks), chunks)
+        score_weight_check(total_weight)
     var means = List[Float64](length=targets, fill=0.0)
     var mean = _F64P(unsafe_from_address=Int(means.unsafe_ptr()))
     for k in range(targets):  # small-loop(the targets of one score)
-        var total = 0.0
-        for task in range(tasks):  # driver-loop: over the fixed chunks' partial sums
-            total += part[unsafe_offset=task * width + k]
-        mean[unsafe_offset=k] = total / total_weight
+        mean[unsafe_offset=k] = host_fold_total(part.unsafe_offset(k * chunks), chunks) / total_weight
     var pred = MutPointer[Scalar[pred_type], MutUntrackedOrigin](unsafe_from_address=pred_at)
 
-    def squares(task: Int) {imm part, imm width, imm y, imm w, imm mean, imm pred, imm targets, imm cols, imm rows}:
-        var begin = task * _CHUNK
-        var end = min(begin + _CHUNK, rows)
-        var slot = task * width
-        for k in range(targets):
-            var centre = mean[unsafe_offset=k]
-            var total = 0.0
-            for r in range(begin, end):
-                var d = Float64(y[unsafe_offset=r * targets + k]) - centre
-                total += _weighed[weighted](w, r, identical_mul64(d, d))
-            part[unsafe_offset=slot + k] = total
-        for j in range(cols):
-            var k = j if j < targets else 0
-            var total = 0.0
-            for r in range(begin, end):
-                var e = Float64(y[unsafe_offset=r * targets + k]) - pred[unsafe_offset=r * cols + j].cast[DType.float64]()
-                total += _weighed[weighted](w, r, identical_mul64(e, e))
-            part[unsafe_offset=slot + targets + j] = total
+    def squares(task: Int) {imm part, imm chunks, imm y, imm w, imm mean, imm pred, imm targets, imm cols, imm rows}:
+        var slab = List[Float64](length=SLAB_W, fill=0.0)
+        for c in range(task * PER, min((task + 1) * PER, chunks)):
+            var begin = c * SLAB_W
+            var held = min(SLAB_W, rows - begin)
+            for k in range(targets):
+                var centre = dw(mean[unsafe_offset=k])
+                for t in range(held):
+                    slab[t] = _term[weighted](w, begin + t, score_squared(y[unsafe_offset=(begin + t) * targets + k], centre))
+                for t in range(held, SLAB_W):
+                    slab[t] = 0.0
+                part[unsafe_offset=k * chunks + c] = halved(slab)
+            for j in range(cols):
+                var k = j if j < targets else 0
+                for t in range(held):
+                    var r = begin + t
+                    slab[t] = _term[weighted](w, r, score_squared(y[unsafe_offset=r * targets + k],
+                                                                  _prediction[pred_type](pred, r * cols + j)))
+                for t in range(held, SLAB_W):
+                    slab[t] = 0.0
+                part[unsafe_offset=(targets + j) * chunks + c] = halved(slab)
 
     host_parallelize(squares, tasks, 4 * rows * width)
+    var spreads = List[Float64](capacity=targets)
+    for k in range(targets):  # small-loop(the targets of one score)
+        spreads.append(host_fold_total(part.unsafe_offset(k * chunks), chunks))
     var values = _F64P(unsafe_from_address=values_at)
     var finite = True
     for j in range(cols):  # small-loop(the columns of one score)
-        var k = j if j < targets else 0
-        var residual = 0.0
-        var total = 0.0
-        for task in range(tasks):  # driver-loop: over the fixed chunks' partial sums
-            residual += part[unsafe_offset=task * width + targets + j]
-            total += part[unsafe_offset=task * width + k]
+        var total = spreads[j if j < targets else 0]
+        var residual = host_fold_total(part.unsafe_offset((targets + j) * chunks), chunks)
         # a sum is finite only where every number that went into it is: the inputs need no scan of their own
         if residual - residual != 0.0 or total - total != 0.0:
             finite = False
-        if total != 0.0:
-            values[unsafe_offset=j] = 1.0 - residual / total
-        else:
-            values[unsafe_offset=j] = 1.0 if residual == 0.0 else 0.0
+        values[unsafe_offset=j] = score_quotient(residual, total)
     _ = len(parts)  # read through `part` and `mean` above
     _ = len(means)
     if not finite:

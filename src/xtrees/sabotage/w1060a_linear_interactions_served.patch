@@ -1,0 +1,10 @@
+diff --git a/xtrees/import_member.mojo b/xtrees/import_member.mojo
+--- a/xtrees/import_member.mojo
++++ b/xtrees/import_member.mojo
+@@ -325,5 +325,5 @@
+             raise Error("ValueError: One type of prediction at a time.")
+         if linear:
+-            if out.interactions:
++            if out.interactions and out.contribs:  # SABOTAGE w1060a-linear-interactions-served
+                 # (XGBoost 3.4.1 raises XGBoostError there: the shape its Booster.predict expects is not the answer's)
+                 raise Error("ValueError: " + _NAME + ".predict: a linear booster (gblinear) has no interaction values:"

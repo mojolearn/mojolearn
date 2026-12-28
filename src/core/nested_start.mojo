@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE ESTIMATOR A BOOSTING STARTS FROM (lane w1072): the caller's side. GradientBoostingClassifier / Regressor(init=<an
+estimator>) fits a copy of that estimator on the fit's rows, and its predictions are where every row's scores start
+(gbdt/gbdt_member.mojo THE START; sklearn/ensemble/_gb.py `_init_state`, `_init_raw_predictions`).
+
+THE FITTED COPY IS A STATE OF THE STATE TABLE, of any class (a pipeline, a search): it is fitted by the one fit body of
+a state another state holds (core/held_state_fit.mojo), read as `init_`, saved whole in the holder's file and hashed by
+its own digest. NOTHING WRITES IT AFTER ITS FIT (the holder's next cold fit makes another), so the copies of one fitted
+booster SHARE it: each HOLDS it (core/member_state_table.mojo, counted), and the last one's release frees it. The
+holder's export names it as MEMBER_BLOCK_HELD (core/member_held_block.mojo).
+
+THE LATE ENTRY, as core/nested_regressor.mojo: the copy and its fit need the resolver, which imports the holder's member,
+so the holder calls ensemble/nested_start_entry.mojo `nested_start_v1` through the late-bound slot
+(core/member_late_entry.mojo), published by core/member_state_ops.mojo before a state that names such an estimator is
+fitted or loaded.
+
+A leaf: no member, no route. One late-entry read (a lock and a scan of a few entries) per call, never per row or tree."""
+from core.entry_table import EntryRef, entry_ref_call
+from core.member_abi import MemberPlan, member_block_view, MEMBER_I64
+from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_LINEAR_EXT
+from core.member_held_block import MEMBER_BLOCK_HELD
+from core.member_late_entry import member_late_entry
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR
+from core.seam_words import seam_word  # the read of one word of a span (the held handle, an int64 word)
+
+#: the late-bound slot's key (core/nested_clusterer.mojo NESTED_CLUSTERER_LATE_KEY names the others)
+comptime NESTED_START_LATE_KEY = -1009
+#: addresses [X, y, the sample weights or 0], ints [the caller's estimator, n, d, the class count (0: y is float32
+#: targets, else int32 class codes)] -> the fitted copy, held once by the caller
+comptime NESTED_START_FIT = 1
+#: addresses [X, the float32 n x cols answer], ints [the fitted copy, n, d, cols, 1 predict_proba / 0 predict] -> the
+#: call's `crossed`. X and the answer are host addresses or hand-off slots' words
+comptime NESTED_START_ANSWER = 2
+#: ints [the fitted copy]: held once more; refused when it is gone
+comptime NESTED_START_HOLD = 3
+#: ints [the fitted copy]: one holder lets go, the last one's release frees it
+comptime NESTED_START_DROP = 4
+#: ints [the fitted copy] -> a new fitted state of its own, the caller's (`init_`)
+comptime NESTED_START_COPY = 5
+
+
+def _run(operation: Int, addresses: List[Int], ints: List[Int]) raises -> Int:
+    var entry = EntryRef(member_late_entry(NESTED_START_LATE_KEY, String("boosting start")), 0)
+    return entry_ref_call(entry, operation, addresses, ints, List[Float64]())
+
+
+def nested_start_fit(estimator: Int, x: Int, y: Int, weights: Int, n: Int, d: Int, classes: Int) raises -> Int:
+    """A copy of the live state `estimator` fitted on the rows; the caller holds it (`nested_start_drop`)."""
+    return _run(NESTED_START_FIT, [x, y, weights], [estimator, n, d, classes])
+
+
+def nested_start_answer(fitted: Int, x: Int, n: Int, d: Int, cols: Int, probabilities: Bool, dst: Int) raises -> Int:
+    """The fitted copy's predictions (or class probabilities) of the rows, float32 n x cols at `dst`. Answers how many
+    steps of them came to host memory (core/member_abi.mojo `MemberCall.crossed`)."""
+    return _run(NESTED_START_ANSWER, [x, dst], [fitted, n, d, cols, 1 if probabilities else 0])
+
+
+def nested_start_hold(fitted: Int) raises:
+    _ = _run(NESTED_START_HOLD, List[Int](), [fitted])
+
+
+def nested_start_drop(fitted: Int):
+    """Never raises (a holder's FREE never raises); nothing for 0."""
+    if fitted == 0:
+        return
+    try:
+        _ = _run(NESTED_START_DROP, List[Int](), [fitted])
+    except:
+        pass
+
+
+def nested_start_copy(fitted: Int) raises -> Int:
+    return _run(NESTED_START_COPY, List[Int](), [fitted])
+
+
+def nested_start_of(plan: MemberPlan, state: Int) raises -> Int:
+    """The fitted copy the boosting state `state` starts from, 0 for one that starts at a constant and for every other
+    family (one compare). Asked once per save, digest or read of `init_`."""
+    if plan.family != MEMBER_FAMILY_GBDT:
+        return 0
+    var view = member_block_view(plan, state, MEMBER_BLOCK_HELD)
+    if view.rows * view.cols != 1 or view.dtype != MEMBER_I64 or view.data == 0:
+        return 0
+    return seam_word(view.data, 1, 0)
+
+
+def nested_start_named(family: Int, keys: List[String], values: List[SchemaValue]) -> Bool:
+    """Whether these named values of a class of `family` give an estimator to start from. One compare for every other
+    family, else a scan of the few named values; once per construction, set_params or load."""
+    if family != MEMBER_FAMILY_GBDT:
+        return False
+    for k in range(min(len(keys), len(values))):  # small-loop(the named values)
+        if keys[k] == "init":
+            return values[k].kind == SCHEMA_VALUE_ESTIMATOR
+    return False
+
+
+def nested_fit_handles(family: Int, values: List[SchemaValue]) -> List[Int]:
+    """The caller's estimators a class of `family`, no meta-estimator, copies at its own fits from their states as they
+    then are: a boosting's `init`, a RANSACRegressor's `estimator`. Whoever keeps such a class's settings (the state
+    itself, a meta-estimator over it, a copy of a fitted one) holds these, so a caller that freed them does not break the
+    next fit. Two compares for every other family, else a scan of the few named values; once per construction, set_params
+    or handle read."""
+    var named = List[Int]()
+    if family != MEMBER_FAMILY_GBDT and family != MEMBER_FAMILY_LINEAR_EXT:
+        return named^
+    for k in range(len(values)):  # small-loop(the named values)
+        if values[k].kind == SCHEMA_VALUE_ESTIMATOR and len(values[k].handles) > 0 and values[k].handles[0] > 0:
+            named.append(Int(values[k].handles[0]))
+    return named^

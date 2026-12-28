@@ -531,26 +531,28 @@ def dr_vectors(arms: Int) -> Int:
 
 
 @always_inline
-def dr_propensity_row(i: Int, n: Int, arms: Int, scores: StepWords[DType.float32], at: Int, lo: D64, hi: D64, table: StepUInt64s):
-    """Row i's K propensities from the propensity model's float32 decisions, the row's first at `at` (two arms: one decision, the
-    logistic; more: K, the softmax), each clipped to [lo, hi] and none scaled again: the first K vectors of THE TABLE."""
-    if arms == 2:
+def dr_propensity_row[two: Bool](i: Int, n: Int, arms: Int, scores: StepWords[DType.float32], at: Int, lo: D64, hi: D64,
+                                 table: StepUInt64s):
+    """Row i's K propensities from the propensity model's float32 decisions, the row's first at `at` (`two` arms: one decision, the
+    logistic; more: K, the softmax), each clipped to [lo, hi] and none scaled again: the first K vectors of THE TABLE. `two` is
+    compile-time, chosen once a launch, so a kernel holds one exponential and one division (AGENTS.md part 6, the inlined size)."""
+    comptime if two:
         var p = proba_word(scores.load(at))
         table.store(i, clip_word(dsub(D64_ONE, p), lo, hi))
         table.store(n + i, clip_word(p, lo, hi))
-        return
-    var most = dfrom_f32(scores.load(at))
-    for a in range(1, arms):  # the row's decisions
-        var other = dfrom_f32(scores.load(at + a))
-        if dgt(other, most):
-            most = other
-    var total = D64_ZERO
-    for a in range(arms):  # the row's decisions
-        var e = dexp(dsub(dfrom_f32(scores.load(at + a)), most))
-        total = dadd(total, e)
-        table.store(a * n + i, e)
-    for a in range(arms):  # the row's propensities
-        table.store(a * n + i, clip_word(ddiv(table.load(a * n + i), total), lo, hi))
+    else:
+        var most = dfrom_f32(scores.load(at))
+        for a in range(1, arms):  # the row's decisions
+            var other = dfrom_f32(scores.load(at + a))
+            if dgt(other, most):
+                most = other
+        var total = D64_ZERO
+        for a in range(arms):  # the row's decisions
+            var e = dexp(dsub(dfrom_f32(scores.load(at + a)), most))
+            total = dadd(total, e)
+            table.store(a * n + i, e)
+        for a in range(arms):  # the row's propensities
+            table.store(a * n + i, clip_word(ddiv(table.load(a * n + i), total), lo, hi))
 
 
 @always_inline

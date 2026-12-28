@@ -31,7 +31,7 @@ from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from neighbors.impl.distance.detail.distance_ops import extra_metric_cell, lp_f64_cell, DIST_HAVERSINE
-from training.adam_amsgrad_fast import amsgrad_element, amsgrad_scalars
+from sequence.ops_fast import amsgrad_element, amsgrad_scalars
 from survx.aft import aft_fit, AFT_EXPONENTIAL
 from survival.common import F64P
 from resample.resample_intervals import bca_accel_of, bca_interval

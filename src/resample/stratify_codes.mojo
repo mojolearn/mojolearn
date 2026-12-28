@@ -3,7 +3,9 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """`stratify` of a resample as one class code a row (scikit-learn: np.unique of the labels, a 2-D array's distinct rows its
 classes), by the library's one label encoder (core/member_labels.mojo). The caller's labels are host values: they are coded
-where they are admitted, across the host's cores, and the draw reads the codes. A class's place decides one thing, which of
+where they are admitted, across the host's cores, and the draw reads the codes (as every classifier's y is coded at its
+admission, core/member_labels.mojo; a device pass would send the labels up and bring their classes, which are part of the
+answer or of a refusal, down again). A class's place decides one thing, which of
 two equal remainders gets the row. Once per call. No state."""
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import HostI64Ptr, host_predict_chunk, host_predict_task_count_work

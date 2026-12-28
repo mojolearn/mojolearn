@@ -26,7 +26,7 @@ comptime MS_RMSE = 15
 comptime MS_KL = 16
 comptime MS_ROC_AUC = 17
 comptime MS_PR_CURVE = 18
-comptime MS_LOG_LOSS = 19
+# (19, the log loss, is gone with its Float32 kernel, which nothing called: docs/TOMBSTONES.md LOG_LOSS_FLOAT32_KERNEL)
 comptime MS_CONFUSION = 20
 comptime MS_PRFS = 21
 comptime MS_SILHOUETTE = 22
@@ -36,4 +36,7 @@ comptime MS_ENCODE = 24
 #: the sorted union of their values) and the device form of a door's class-order map
 comptime MS_ENCODE_PAIR = 25
 comptime MS_GATHER = 26
-comptime MS_OP_COUNT = 27
+#: a regressor's own `score` over float32 predictions (audit w1069a), without and with the rows' weights
+comptime MS_OWN_R2 = 27
+comptime MS_OWN_R2_W = 28
+comptime MS_OP_COUNT = 29

@@ -4,6 +4,38 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### Imported tree models
+
+- **`ImportedTreeModel` reads XGBoost's linear booster (`gblinear`), models of several targets, one tree a target or
+  `multi_strategy='multi_output_tree'`, and `reg:expectileerror` of one expectile or several**; a model whose loss has an output
+  transform the file does not describe, a CatBoost loss of the user's own for one, answers its raw scores, leaves and
+  contributions and refuses only the transformed answer.
+- **A LightGBM `cross_entropy_lambda` model answers a finite value for a raw score above 88.** It answered infinity.
+- **CatBoost's `RMSEWithUncertainty` answers the mean and the variance, and `LogLinQuantile` and `SurvivalAft` their raw
+  scores**, as CatBoost's `predict` does.
+- **`pred_interactions` reads CatBoost models with one-hot and category-statistic splits.** What a split on several
+  columns contributes is shared equally among them.
+- **`predict` takes the contributions with `iteration_range`, `start_iteration`, `num_iteration` and `missing`**,
+  `approx_contribs=True` (Saabas' approximation), `training=True` of an XGBoost model, and `strict_shape=True` with
+  `pred_leaf`. The contributions have XGBoost's shapes: an axis of the outputs for a model of several, and the
+  interaction values as matrices. They were flat rows.
+- **A CatBoost classifier trained on text or real-number labels loads, and `classes_` answers them.** It was refused.
+- `DARTClassifier` and `DARTRegressor` take any `num_leaves` a tree over the training rows can use, `num_leaves=-1`
+  included, and any number of trees; the product of trees, classes and leaves was bounded.
+
+### Explainers
+
+- **`TreeExplainer` runs the interventional algorithm** (`feature_perturbation='interventional'`, and `'auto'` when
+  `data` is given), and with it explains a model's probability or its loss: `model_output='probability'`, `'log_loss'`
+  with the labels as `shap_values(X, y)`, and `'predict_proba'`.
+- **`shap_values` takes `approximate=True`** (Saabas' approximation) **and `tree_limit`**, which
+  `shap_interaction_values` takes too.
+- **`TreeExplainer` explains a tree classifier fitted on several label outputs**, one block of class columns an output.
+- **`TreeExplainer` explains `GradientBoosting` models fitted with `cat_features` or `one_hot_features`.** The values
+  belong to the columns of `X`; a split on a combination of columns is shared equally among them.
+- **`KernelExplainer.shap_values` takes `l1_reg`**: `'num_features(k)'`, `'aic'`, `'bic'` or a lasso penalty, as shap's.
+  `'auto'`, the default, uses every feature.
+
 ### `GradientBoosting` under CatBoost's names
 
 - **CatBoost's parameter names and order**: `GradientBoosting(iterations, learning_rate, depth, l2_leaf_reg)` by
@@ -26,6 +58,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ### What the scikit-learn boosting classes take at the fit
 
+- **`GradientBoostingClassifier` and `GradientBoostingRegressor` start from an estimator**: `init` takes any regressor
+  (for the classifier, any classifier with `predict_proba`), a pipeline or a search included. A copy of it is fitted on
+  the training rows, with the fit's sample weights, and every row starts at its prediction, at the fit, in the staged
+  methods and at predict time; the copy is `init_` and is saved with the model. `warm_start=True` keeps it.
+- **A pipeline on a GPU may end in a boosting that stops early**: `n_iter_no_change` without an `eval_set` was refused
+  where the step before left its output on the device.
 - **`GradientBoostingClassifier(loss='exponential')`**, AdaBoost's loss for two classes: `predict_proba` is the
   sigmoid of twice `decision_function`. **`GradientBoostingRegressor(loss='huber')`**, its threshold the
   `alpha`-quantile of the absolute residuals taken again at every stage, `subsample` below 1 included.
@@ -126,6 +164,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `n_epochs=None` runs 500 epochs for at most 10,000 rows and 200 above, as there.
 - **`PhenoGraph` takes `directed=True` and `jaccard=False`**, and `Leiden` a directed graph.
 - **`Isomap(radius=...)` takes `neighbors_algorithm='kd_tree'` and `'ball_tree'`.**
+- **`manifold.diffusion_pseudotime` and `DiffusionMap.pseudotime` detect branchings** (`n_branchings`, with
+  `min_group_size` and `allow_kendall_tau_shift`), as Scanpy's `tl.dpt`: they then return the pseudotimes, each cell's
+  group, its place in the order and the cells in that order. In C and the languages over it the method answers a
+  result with these fields, where it wrote the pseudotimes into the caller's buffer.
 - **k-means++ draws its first center by `sample_weight`**, as scikit-learn, in `KMeans`, `MiniBatchKMeans`,
   `BisectingKMeans` and `kmeans_plusplus`.
 - **`KMeans.transform` and `KMeans.fit_transform` answer the Euclidean distance to each center**, as scikit-learn and as
@@ -177,6 +219,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **Weights in cross-validation.** The searches' `fit` takes `sample_weight`, and `cross_val_score`, `cross_validate`,
   `cross_val_predict`, `validation_curve`, `learning_curve` and `permutation_test_score` take `params`, also
   `params={'step__sample_weight': w}` of a `Pipeline`.
+- **The searches' `fit` hands its other keywords to every candidate's fit**, `step__keyword` of a `Pipeline` included, as
+  scikit-learn's: an array of one value a row is cut to each fold's training rows. Held-out rows, `group_id` and `pairs` of a
+  gradient boosting go the same way, and so do the keywords of an estimator below a search that is itself searched.
+- **A regressor's `score` and `silhouette_samples` sum with less rounding**: their last digits may change past 256 rows.
 - **A composition uses each step's own `fit_transform`.** A `Pipeline`, `FeatureUnion` or `ColumnTransformer` over
   `TargetEncoder`, `IterativeImputer`, `NMF`, `DictionaryLearning`, `Isomap` or `LocallyLinearEmbedding` handed the next
   step the `transform` of the training rows, where scikit-learn hands it the answer of `fit_transform`.
@@ -187,6 +233,22 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **A precomputed matrix in a search or a cross-validation** is cut to the rows and columns of each fold's training samples.
 - `learning_curve(exploit_incremental_learning=True)`, and `inspection.partial_dependence` with `custom_values` and
   `feature_names`.
+- **Every estimator with a `cv` takes its splitter inside a composition**: `OrthogonalMatchingPursuitCV`,
+  `MultiTaskElasticNetCV`, `MultiTaskLassoCV` and `GraphicalLassoCV` as a step of a `Pipeline` or a search's estimator.
+  A fold that leaves out a row or names one twice is read as given; row numbers below 0 count from the end and one out of
+  range is refused, as NumPy's. A grid of several dicts keeps the estimator's own folds for a dict without a `cv`.
+- **`RANSACRegressor`'s `estimator`, and `DRLearner`'s `model_final` and `featurizer`, may be a search**, or an estimator
+  over one, and a multi-output `y` may be of any integer type, of bools or of `float16`.
+- **`UMAP` with every `init`, `KernelPCA(fit_inverse_transform=True)`, `LinearDiscriminantAnalysis`,
+  `QuadraticDiscriminantAnalysis`, the covariance estimators, `RFECV`, `SequentialFeatureSelector` and the searches** are
+  fitted on a device step's output where it lies.
+- **`make_scorer`** in a search takes `labels`, `sample_weight`, `scale_by_half`, `replace_undefined_by` of
+  `cohen_kappa_score`, `zero_division=nan` of the precision, recall and F scores, and the metrics `ndcg_score` and
+  `dcg_score`; `TunedThresholdClassifierCV(scoring=...)` takes one. A `pos_label` beside an `average` other than
+  `'binary'` is ignored with scikit-learn's warning.
+- **`partial_fit` goes on after a `set_params`** of a `MiniBatchKMeans`' `n_clusters`, a `StandardScaler`'s `with_mean`
+  or `with_std`, an MLP's `solver` or `activation`, or a meta-estimator's `estimator`, as scikit-learn's does. A fitted
+  meta-estimator given an estimator of another class keeps its fit until the next one.
 
 ### Metrics, order statistics and scorecards
 
@@ -281,6 +343,7 @@ The same on every device. None of these needs a change of your code; a stored nu
   compiled fit clips by the norm of the parameters' norms, so a compiled fit and the same optimizer stepped by hand train
   the same weights, bit for bit. From the fourth step the weights differ from 0.9.1's in their last bits.
 - **Scores**: a regressor's `score`, `LogisticRegressionCV.scores_` and `RidgeCV.best_score_` are formed in float64.
+- **`kl_divergence`, `silhouette_score` and `consensus_score`** add up in float64, whatever the number of rows.
 - **`GEE`, `MixedLM` and `MixedGLM`** add long groups up in blocks of rows, and **`MiniBatchKMeans`** its weights in runs of rows.
 - **The tails and quantiles of the gamma, beta, normal and noncentral laws** in `special` and `stats`, far from the center.
 - **`linprog`, `least_squares`, `curve_fit`, `leastsq`** and the portfolios of least conditional value at risk: another route
@@ -297,8 +360,20 @@ The same on every device. None of these needs a change of your code; a stored nu
   `skip_special_tokens`.
 - **`GEE` starts a binomial or Poisson fit from the responses**, so large counts converge; it serves `params_niter` and
   `first_dep_update`, `conf_int` takes `cov_type`, and `score_test` answers a dict.
-- **`UnobservedComponents(level='irregular')` is served**, `use_exact_diffuse=True` is refused in words, and
-  `nobs_effective` counts missing observations.
+- **`UnobservedComponents` fits every component of statsmodels' class**: `cycle` (with `damped_cycle` and
+  `cycle_period_bounds`), `freq_seasonal`, `autoregressive`, `exog` (as coefficients or, with `mle_regression=False`, as
+  states), a season without a level, and the models without an irregular part by name (`'random walk'`, `'random trend'`,
+  `'fixed intercept'`, ...). `use_exact_diffuse=True` counts the diffuse steps in the likelihood. `predict` and `forecast` take
+  `exog` and `signal_only`, and `param_names` names every parameter. `nobs_effective` counts missing observations.
+- **`ETS` chooses its model**: a `'Z'` in `model`, or `damped=None`, fits every admissible model of that form to each series and
+  keeps the smallest corrected AIC, as statsforecast; `model='MMN'` and `'MMM'` give the trend that multiplies, with
+  `predict_interval` from 5000 simulated paths of the model (`n_paths`), their seed fixed. Series of one repeated value are
+  fitted however short they are, from four values on.
+- **`ARIMA` with `d + D = 2` runs on the CPU**, with the GPU's bits; it was refused there.
+- **`ARIMA.predict` and `ARIMA.forecast` take `level`** and return the prediction interval with the predictions
+  (`predict_interval`, `forecast_interval`), with a trend and `exog` too, as statsmodels' `conf_int`.
+- **`ARIMA.fit` refuses a constant column of `exog` beside an intercept**, as statsmodels does: the two coefficients are not
+  determined.
 - **`ExponentialSmoothing(initialization_method='heuristic')` is refused**: cuML's start is `'cuml'`.
 - **`GARCH(p, o, q, power)`** takes its arguments in arch's order, the rest by name, and `mean` in any case.
 - **`VAR.fit(trend='ct')` and `(trend='ctt')` are served**, and `ic` compares the orders with an intercept, as statsmodels

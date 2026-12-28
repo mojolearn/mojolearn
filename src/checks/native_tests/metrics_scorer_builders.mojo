@@ -89,6 +89,7 @@ from core.member_notices import (
     MEMBER_NOTICE_WORDS, MEMBER_NOTICE_METRIC_PRF, MEMBER_NOTICE_METRIC_BALANCED, MEMBER_NOTICE_METRIC_FEW,
     MEMBER_NOTICE_METRIC_TOP_K,
 )
+from core.member_notice_code_cluster_continuous import MEMBER_NOTICE_CLUSTER_CONTINUOUS
 from x_metrics.descriptor_host import metrics_program_host_v1
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef
@@ -786,22 +787,28 @@ def check_clusterer_side() raises:
         var notes = List[Float64]()
         var codes = msel_scorer_value(route, cluster, List[String](), row, Int(a.unsafe_ptr()), Int(b.unsafe_ptr()),
                                       7, 3, 1, -1, notes)
+        row.ids = True  # (as the search says of a clusterer's int32 answer)
         var ids = msel_scorer_value(route, cluster, List[String](), row, Int(af.unsafe_ptr()), Int(b.unsafe_ptr()),
                                     7, 0, 1, -1, notes)
         require(ids == codes, names[m] + ": a clusterer's float32 labels give the codes' value")
-    var bad: List[Float32] = [0.5, 0.0, 1.0, 1.0, 2.0, 2.0, 2.0]
-    var refused = False
-    try:
-        var notes = List[Float64]()
-        _ = msel_scorer_value(route, cluster, List[String](), msel_scorer_row(msel_scorer_code("rand_score", False)),
-                              Int(bad.unsafe_ptr()), Int(b.unsafe_ptr()), 7, 0, 1, -1, notes)
-    except e:
-        refused = String(e).find("integer labels") >= 0
-    require(refused, "a non-integer clusterer label refuses")
+    # numbers that are not whole are clusters too, one a distinct number, with scikit-learn's warning (metrics/cluster/
+    # _supervised.py `check_clusterings`): [0.5, 0.5, 1, 1, 2, 2, 2] parts the rows as `a` does
+    var parts: List[Float32] = [0.5, 0.5, 1.0, 1.0, 2.0, 2.0, 2.0]
+    var said = List[Float64]()
+    var rand = msel_scorer_row(msel_scorer_code("rand_score", False))
+    var whole = msel_scorer_value(route, cluster, List[String](), rand, Int(a.unsafe_ptr()), Int(b.unsafe_ptr()), 7, 3, 1,
+                                  -1, said)
+    require(len(said) == 0, "whole numbers warn of nothing")
+    rand.ids = True
+    var got = msel_scorer_value(route, cluster, List[String](), rand, Int(parts.unsafe_ptr()), Int(b.unsafe_ptr()), 7, 0, 1,
+                                -1, said)
+    require(got == whole, "rand_score of numbers that are not whole: the partition's value")
+    require(len(said) == 3 and said[0] == Float64(MEMBER_NOTICE_CLUSTER_CONTINUOUS) and said[1] == 2.0 and said[2] == 1.0,
+            "numbers that are not whole: the warning's code, continuous against multiclass")
+    _ = len(parts)  # read through its address by the scorer
     _ = len(a)
     _ = len(b)
     _ = len(af)
-    _ = len(bad)
 
 
 def _raises_with(route: MetricRoute, positive: Int, t: List[Int32], p: List[Int32], words: String) raises -> Bool:

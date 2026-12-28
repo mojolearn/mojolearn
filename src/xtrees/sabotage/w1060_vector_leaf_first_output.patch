@@ -1,0 +1,11 @@
+diff --git a/xtrees/tree_import.mojo b/xtrees/tree_import.mojo
+--- a/xtrees/tree_import.mojo
++++ b/xtrees/tree_import.mojo
+@@ -726,6 +726,6 @@
+             var lo = len(f.feat)
+             for u in range(count):  # driver-loop: over one tree's nodes, once per load
+                 if lc[u] == -1:
+-                    f.push_node(-1, 0.0, -1, -1, 0, leaves[row[u] * f.n_groups + j] if vectors else sc[u], u, 0, 0)
++                    f.push_node(-1, 0.0, -1, -1, 0, leaves[row[u] * f.n_groups] if vectors else sc[u], u, 0, 0)  # SABOTAGE w1060-vector-leaf-first-output
+                     continue
+                 var fl = IMP_F_DEFAULT_LEFT if dl[u] != 0 else 0

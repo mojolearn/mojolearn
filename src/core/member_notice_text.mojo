@@ -81,6 +81,8 @@ from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_cache import schema_estimator_ref  # a calibration's estimator, by name
 from core.outlier_label_decode import outlier_label_reprs  # lane doors-meta D4 (a leaf)
 from core.member_schema_text import schema_float_g
+from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR
+from core.scorer_ignored_words import scorer_ignored_text  # a tuned threshold's make_scorer
 from core.float_text import schema_float_e  # lane w734a: the graphical lasso's '%.3e'
 from core.numeric_profile_table import np_speed_text
 from core.rf_notices import rf_notice_text, RF_NOTICE_MAX_SAMPLES_IGNORED, RF_NOTICE_OOB_PARTIAL, RF_NOTICE_ALL
@@ -459,4 +461,13 @@ def member_notices_render_named(plan: MemberPlan, state: Int, record: MemberSche
     var estimator = String("the estimator")
     if record.name == "CalibratedClassifierCV" and len(record.nested_index) == 1 and record.nested_index[0] >= 0:
         estimator = schema_estimator_ref(record.nested_index[0])[].name.copy()
-    return _notice_texts(words, reprs, estimator)
+    var found = _notice_texts(words, reprs, estimator)
+    if record.name == "TunedThresholdClassifierCV" and record.fitted:
+        # audit w1073a: its make_scorer's own warning, which each threshold's score raises
+        for i in range(len(record.keys)):  # small-loop(the state's named values)
+            if record.keys[i] == "scoring" and record.values[i].kind == SCHEMA_VALUE_ESTIMATOR and len(
+                    record.values[i].handles) > 0:
+                var ignored = scorer_ignored_text(Int(record.values[i].handles[0]))
+                if ignored.byte_length() > 0:
+                    found.add(MEMBER_NOTICE_CATEGORY_USER, ignored^)
+    return found^

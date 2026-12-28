@@ -2486,7 +2486,7 @@
      "refusal": {"text": "ValueError: decomposition_type must be 'multiplicative' or 'additive'"}},
     {"name": "fam2g_ets_model_amn", "fixture": "capi/tests/smoke_fam2g.h:363-366 fam2g_forecast_seq_case: ETS(model='AMN') refused at construction in sequence/forecast_seq_admit.mojo ets_spec_check's words",
      "estimator": "ETS", "construct": [{"param": "model", "kind": "str", "value": "AMN"}],
-     "refusal": {"text": "NotImplementedError: ETS: multiplicative trend is not implemented"}},
+     "refusal": {"text": "ValueError: ETS: Forbidden model combination (additive errors with a multiplicative trend)"}},
 
     {"name": "lack_b_lackb_one_to_one_standardscaler", "fixture": "capi/tests/smoke_lack_b.h:77-98 lackb_one_to_one: StandardScaler(): get_feature_names_out before a fit refused with NotFittedError; fitted on LACKB_X43 (4 x 3): names x0, x1, x2 (OneToOneFeatureMixin); input_features 'a\\x1fb\\x1fc' answers a, b, c; two names refused in scikit-learn's words",
      "estimator": "StandardScaler",

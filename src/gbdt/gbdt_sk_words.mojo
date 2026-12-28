@@ -5,11 +5,12 @@ HistGradientBoostingClassifier / Regressor), in one place: their count and their
 (gbdt/gbdt_schema.mojo `_sk_words`) appends them in this order before the feature-list tail; the member
 (gbdt/gbdt_member.mojo) reads them at NEW into its slot's `sk` and indexes that list by these names.
 
-TO ADD A WORD: a new index at the end, `GBDT_SK_WORDS` one higher, one `words.append` at the end of `_sk_words`, one
-range test in the member's `_mint`. Nothing else holds the count. Constants only, no imports."""
+TO ADD A WORD: a new index before GBDT_SK_W_INIT (which stays the last and moves up), `GBDT_SK_WORDS` one higher, one
+`words.append` in that place of `_sk_words`, one range test in the member's `_mint`. Nothing else holds the count.
+Constants only, no imports."""
 
 #: how many there are
-comptime GBDT_SK_WORDS = 18
+comptime GBDT_SK_WORDS = 19
 #: max_features' form (GBDT_SK_MF_*) and its number
 comptime GBDT_SK_W_MF_FORM = 0
 comptime GBDT_SK_W_MF_VALUE = 1
@@ -43,6 +44,10 @@ comptime GBDT_SK_W_SCORING = 16
 #: C words of the feature-list tail: the column indices, the mask's 0 / 1 words (one a feature), or one placeholder a
 #: column name (the fit reads the names' columns from its option words, core/member_fit_names.mojo)
 comptime GBDT_SK_W_CATEGORICAL = 17
+#: the GradientBoosting pair's `init`=<an estimator>: the bits of that state's handle, 0 for None, 'zero' and the other
+#: family. ALWAYS THE LAST of these words: core/member_handle_words.mojo finds it there. (18 since the merge of lane
+#: w1070's categorical word before it, audit w1070a; it was 17 on the join)
+comptime GBDT_SK_W_INIT = 18
 
 #: the forms of categorical_features: None; column indices; a boolean mask with a flag set; column names; 'from_dtype'
 #: (the columns a table X gives as categoricals: the fit reads them, an array X has none); a boolean mask without a

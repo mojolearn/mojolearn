@@ -20,7 +20,7 @@ Request layouts (a: addresses, the answer's last; p: Int words; no float words):
   program's: metrics/metrics_fn_cls.mojo `_weighted_share`).
 Only the out address must be non-null here: each body refuses a null input
 itself, in its own words (an empty list's address may be 0). The regression
-metrics answer the quotient of two binary64 sums (metrics/regression_sums.mojo),
+metrics answer the quotient of two binary64 sums (core/regression_sums.mojo),
 the accuracy that of two integers; the result word is 0. Publication
 and lookup are small metadata operations with no independent numerical work to
 split.

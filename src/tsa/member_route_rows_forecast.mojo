@@ -18,6 +18,7 @@ as its own rows file). Wired into core/member_route_resolve.mojo `member_route`:
                 (arima/arima_ops_host.mojo)                   (arima/arima_ops_device.mojo)
                 flags: the entry's own ARIMA_OP_FLAGS answer (one metadata call, as core/arima_run.mojo
                 `arima_route_resolve`: host ARIMA_HAS_FIT; device FIT | RESIDENT | SEARCH | IC)
+                third: the column's x_sequence glue entry (autograd/seam_nnrt_entries.mojo)
 
 The entry carries `entry_ref_word(mode, vendor, count)`, the word the published tables give. FAST: one library per
 mode; ARIMA's fast relaxations are compile-time inside its kernels; nothing is refused per mode. A GPU column's names
@@ -41,6 +42,9 @@ from tsa.forecast_member import forecast_member_v2
 from arima.arima_ops_host import arima_ops_host_v1
 from arima.arima_ops_device import arima_ops_device_v1
 from arima.arima_entry_table import ARIMA_OP_FLAGS, ARIMA_OPERATION_COUNT
+# the x_sequence glue entry of the column: the prediction intervals (XS_ARIMA_INTERVAL)
+from autograd.seam_nnrt_entries import nnrt_entry_xseq_glue
+from core.xseq_entry_table import XS_OP_COUNT
 
 
 #: The family this file routes (on either column), for the refusal's words.
@@ -48,14 +52,17 @@ comptime FORECAST_ROUTE_FAMILIES = "Forecast (37)"
 
 
 @always_inline
-def forecast_route_row(mode: Int, vendor: Int, entry: EntryRef, flags: Int) -> DeviceRoute:
+def forecast_route_row(mode: Int, vendor: Int, entry: EntryRef, flags: Int, glue: EntryRef) -> DeviceRoute:
     """The ARIMA member route (tsa/forecast_member.mojo reads `entry` and its ARIMA_HAS_* bits in `flags`, which the
-    caller read once from the entry: core/arima_run.mojo `arima_route_resolve`'s words)."""
+    caller read once from the entry: core/arima_run.mojo `arima_route_resolve`'s words; `third`, the x_sequence glue
+    entry, for its prediction intervals, as AutoARIMA's route: tsa/autoarima_rows.mojo)."""
     var route = DeviceRoute(member_route_row_device(vendor))
     route.mode = mode
     route.vendor = vendor
     route.entry = entry
     route.flags = flags
+    route.third = glue
+    route.has_third = True
     return route^
 
 
@@ -91,12 +98,13 @@ def forecast_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> M
     var plan = MemberPlan()
     plan.family = family
     var route = DeviceRoute(member_route_row_device(v))
+    var glue = EntryRef(nnrt_entry_xseq_glue(), entry_ref_word(m, v, XS_OP_COUNT))
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         var entry = EntryRef(arima_ops_host_v1, entry_ref_word(m, v, ARIMA_OPERATION_COUNT))
-        route = forecast_route_row(m, v, entry, _arima_flags(entry))
+        route = forecast_route_row(m, v, entry, _arima_flags(entry), glue)
     else:
         var entry = EntryRef(arima_ops_device_v1, entry_ref_word(m, v, ARIMA_OPERATION_COUNT))
-        route = forecast_route_row(m, v, entry, _arima_flags(entry))
+        route = forecast_route_row(m, v, entry, _arima_flags(entry), glue)
     plan.member = MemberRef(EntryRef(forecast_member_v2, 0), 0)
     plan.route = route
     return plan^

@@ -144,7 +144,11 @@ READING_KEYS = {"estimator": {"roles", "needs", "role_text", "need_texts", "defa
                 # audit-p3-n-mixbayes R2-B / R1-B (W2-GEN): a hook whose value may be a specification's handle reads
                 # it itself (value.nested): its roles are emitted as an estimator's (`reading_lines`); the manifest
                 # says "reading": "hook" only for such a hook (`manifest_reading`)
-                "hook": {"roles"}}
+                "hook": {"roles"},
+                # lane w1072: a union with an "estimator" form (GradientBoosting*'s init: None, 'zero' or an estimator):
+                # what the estimator must be able to do, read by core/member_schema.mojo `_nested_one` for that form as
+                # for an estimator param; the manifest says "reading": "union" only for such a union
+                "union": {"needs", "need_texts"}}
 #: the values of `fitted` (C46) and `allow` (C47)
 FITTED = ("clone", "prefit",
           # lane wire-gen (C53): read during the call only / held for the receiver's life (SchemaParam.est_fitted 2 / 3)
@@ -2498,6 +2502,8 @@ def check_reading_keys(e, p, j, where, value_place, ctx):
     parts = set(str(p.get("value", "")).split("|"))
     if t in ("estimator", "estimator_list") and t not in parts:
         problem(where, "a %s param's value types include %s" % (t, t))
+    if t == "union" and "needs" in p and not accepts(p, "estimator"):
+        problem(where, "a union's needs are its estimator form's (\"accept\": \"estimator\")")
     texts_place = value_place | NESTED_PLACEHOLDERS
     if "roles" in p:
         roles = p["roles"]
@@ -8387,8 +8393,9 @@ def manifest_reading(p):
     per-param roles / needs"): "reading" (estimator, estimator_list, param_grid, scorer, cv, program) and the keys an
     adapter generates from (roles, needs, fitted, default_estimator, named, allow, distributions, multi); no text."""
     t = p["type"]
-    if t not in READING_KEYS or (t == "hook" and "roles" not in p):
-        # (a hook is a reading here only when it takes a specification's handle: "roles", audit-p3-n-mixbayes R2-B)
+    if t not in READING_KEYS or (t == "hook" and "roles" not in p) or (t == "union" and "needs" not in p):
+        # (a hook is a reading here only when it takes a specification's handle: "roles", audit-p3-n-mixbayes R2-B; a
+        # union only when its estimator form says what the estimator must do: "needs")
         return {}
     out = {"reading": t}
     for key in ("roles", "needs", "named", "allow", "distributions", "multi"):
@@ -10219,7 +10226,10 @@ VERIFY_MAKE_KEYS = {"estimator", "construct", "refs",
                     # lane coverage (2026-12-08, parity-large-a G07): a fitted make's own case arrays (the function
                     # lanes' make form: core VerifyMake.fit_arrays, core/core_verify.mojo `_makes` / `_make_fit_arrays`),
                     # for a fit the lane fixture cannot give (fingerprint rows: uint8)
-                    "fit_arrays"}
+                    "fit_arrays",
+                    # audit w1073a: a nested search's param_grid entries, as the lane's "grid", and the explicit folds of
+                    # a nested cv [[training rows, test rows], ...] through mojolearn_estimator_folds (core VerifyMake)
+                    "grid", "folds"}
 VERIFY_GRID_KEYS = {"key", "values", "dict"}
 VERIFY_CALL_KEYS = {"method", "keywords", "input",
                     # lane wire-gen (nn3): after the call, the state given to this param is the lane's digest
@@ -10227,6 +10237,9 @@ VERIFY_CALL_KEYS = {"method", "keywords", "input",
 #: audit w530-t17a: a lane's (or rider's) "call" whose method is "attribute:<name>" reads that fitted attribute through
 #: mojolearn_estimator_attribute and digests it (core/verify_run.mojo VERIFY_ATTRIBUTE_CALL, the same word)
 VERIFY_ATTRIBUTE_CALL = "attribute:"
+#: lane w1076: a call among a test's calls whose method is "get_params:<name>" reads get_params()[name], a parameter that is a
+#: number, of the state as it stands there (core/verify_run.mojo VERIFY_PARAM_CALL, the same word)
+VERIFY_PARAM_CALL = "get_params:"
 #: nn3's fill rules of a method's C54 arrays (core/verify_types.mojo VERIFY_FILL_*; G4)
 VERIFY_FILLS = ("nn3_ramp",)
 #: the keys of one call of the multi-call form (nn1 W9, G4)
@@ -10601,12 +10614,18 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
                 # "b" set to "drop"): scikit-learn's set_params, as a member case's (conformance_cases.py member_names)
                 known = {p.get("name") for p in (cls or {}).get("params", []) if isinstance(p, dict)}
                 known |= set(members) if on == -1 else set()
-                kw = c.get("keywords")
-                if set(c) - {"on", "method", "keywords", "note"} or cls is None or not isinstance(kw, dict) or not kw \
-                        or not set(kw) <= known:
+                # audit w1073a: "values" gives a param an earlier make, {"key": param, "ref": "make:<k>"}
+                kw = c.get("keywords", {})
+                handed = c.get("values", [])
+                refs_ok = isinstance(handed, list) and all(
+                    isinstance(v, dict) and set(v) == {"key", "ref"} and v["key"] in known
+                    and re.fullmatch(r"make:\d+", str(v["ref"])) for v in handed)
+                if set(c) - {"on", "method", "keywords", "values", "note"} or cls is None or not isinstance(kw, dict) \
+                        or not (kw or handed) or not set(kw) <= known or not refs_ok:
                     problem(w, "a set_params call is {\"method\": \"set_params\", \"keywords\": {param: value}} on the "
-                               "lane's state or a make (no arrays, values, as or digest); on the lane's state a "
-                               "param may be the name of an estimator its refs list")
+                               "lane's state or a make, or \"values\" [{\"key\": param, \"ref\": \"make:<k>\"}] (no "
+                               "arrays, as or digest); on the lane's state a param may be the name of an estimator its "
+                               "refs list")
                 ran_on.append(cls)
             elif isinstance(c.get("method"), str) and c["method"].startswith(VERIFY_ATTRIBUTE_CALL):
                 # lane w1035: a fitted attribute read among the calls (core/verify_run.mojo `_run_lane_call`): the state as
@@ -10621,6 +10640,17 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
                         or c["method"][len(VERIFY_ATTRIBUTE_CALL):] not in plain or first:
                     problem(w, "%r reads an attribute of numbers of the class it runs on (the lane's state, a make or a "
                                "state a make call made): no values, arrays, keywords or refusal" % c["method"])
+                ran_on.append(of)
+            elif isinstance(c.get("method"), str) and c["method"].startswith(VERIFY_PARAM_CALL):
+                # lane w1076: a parameter read among the calls, as the attribute above: the run refuses one that is no number
+                of = made_by_call.get(on) if isinstance(on, str) else cls
+                if of is not None and isinstance(of.get("constructs"), str):
+                    of = (by_class or {}).get(of["constructs"], of)
+                named = {p.get("name") for p in (of or {}).get("params", []) if isinstance(p, dict)}
+                if set(c) - {"on", "method", "as", "digest", "expect", "note"} \
+                        or c["method"][len(VERIFY_PARAM_CALL):] not in named or first:
+                    problem(w, "%r reads a parameter of the class it runs on (the lane's state, a make or a state a make "
+                               "call made): no values, arrays, keywords or refusal" % c["method"])
                 ran_on.append(of)
             elif isinstance(on, str) and on in made_by_call:
                 # lane verify-in-core round 3: a call on the state a MAKE call made runs that class's method
@@ -10939,6 +10969,39 @@ def _verify_refs(target, refs, n_made, where):
     return out
 
 
+def _verify_grid(given, t, name, where):
+    """The param_grid entries of a lane or (audit w1073a) of a make, checked: [{"dict", "key", "values"}]."""
+    grid = []
+    for k, g in enumerate(given):
+        w = "%s grid %d" % (where, k)
+        if not _keys(g, VERIFY_GRID_KEYS, w):
+            continue
+        if (not isinstance(g.get("key"), str) or not g["key"] or not isinstance(g.get("values"), list)
+                or not g["values"] or not _is_int(g.get("dict", 0)) or g.get("dict", 0) < 0):
+            problem(w, "is {\"key\": text, \"values\": [one or more values], \"dict\": its dict's index}")
+            continue
+        kinds = [_verify_grid_kind(v) for v in g["values"]]
+        if None in kinds:
+            problem(w, "a candidate is a bool, int, float, text or None")
+            continue
+        grid.append({"dict": g.get("dict", 0), "key": g["key"],
+                     "values": [{"param": g["key"], "kind": kd, "value": v} for kd, v in zip(kinds, g["values"])]})
+    if grid and not any(isinstance(p, dict) and p.get("type") == "param_grid" for p in t["params"]):
+        problem(where, "grid is given, but %s takes no param_grid" % name)
+    return grid
+
+
+def _verify_folds(given, where):
+    """The explicit folds of a make's cv (audit w1073a), checked: [[training rows, test rows], ...]."""
+    if not isinstance(given, list) or not given or not all(
+            isinstance(fold, list) and len(fold) == 2
+            and all(isinstance(side, list) and side and all(_is_int(r) for r in side) for side in fold)
+            for fold in given):
+        problem(where, "is [[training rows, test rows], ...], each a nonempty list of whole numbers")
+        return []
+    return copy.deepcopy(given)
+
+
 def _verify_grid_kind(v):
     if isinstance(v, bool):
         return "bool"
@@ -11104,6 +11167,12 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                     "refs": _verify_refs(t, mk.get("refs", {}), k, w + " refs")}
             if "arrays" in mk:
                 item["arrays"] = _verify_fill(t, mk["arrays"], w + " arrays")
+            if "grid" in mk:
+                item["grid"] = _verify_grid(mk["grid"], t, name, w)
+            if "folds" in mk:
+                item["folds"] = _verify_folds(mk["folds"], w + " folds")
+                if not any(isinstance(p, dict) and p.get("name") == "cv" for p in t["params"]):
+                    problem(w, "folds is given, but %s takes no cv" % name)
             if "fit" in mk:
                 # (p1b V1, p1a W3: a make fitted on the lane's fixture before it is handed on)
                 if mk["fit"] is not True or _fit_method_of(t) is None:
@@ -11140,23 +11209,7 @@ def check_conformance_verify(estimators, functions=(), classes=None):
             # cv 3), which the lane's construct would otherwise pass beside the reference
             for ref_param in cv["refs"]:
                 construct.pop(ref_param, None)
-        grid = []
-        for k, g in enumerate(cv.get("grid", [])):
-            w = "%s grid %d" % (where, k)
-            if not _keys(g, VERIFY_GRID_KEYS, w):
-                continue
-            if (not isinstance(g.get("key"), str) or not g["key"] or not isinstance(g.get("values"), list)
-                    or not g["values"] or not _is_int(g.get("dict", 0)) or g.get("dict", 0) < 0):
-                problem(w, "is {\"key\": text, \"values\": [one or more values], \"dict\": its dict's index}")
-                continue
-            kinds = [_verify_grid_kind(v) for v in g["values"]]
-            if None in kinds:
-                problem(w, "a candidate is a bool, int, float, text or None")
-                continue
-            grid.append({"dict": g.get("dict", 0), "key": g["key"],
-                         "values": [{"param": g["key"], "kind": kd, "value": v} for kd, v in zip(kinds, g["values"])]})
-        if grid and not any(isinstance(p, dict) and p.get("type") == "param_grid" for p in t["params"]):
-            problem(where, "grid is given, but %s takes no param_grid" % name)
+        grid = _verify_grid(cv.get("grid", []), t, name, where)
         fm = _fit_method_of(t)
         fit = cv.get("fit", fm is not None)
         if not isinstance(fit, bool) or (fit and fm is None):

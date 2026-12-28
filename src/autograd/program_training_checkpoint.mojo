@@ -111,7 +111,7 @@ comptime _PT_SOURCE_FIELDS_MAX = 64
 comptime _PT_GROUP_FLOATS = 13
 
 
-# `ProgramArrayPosition`: moved unchanged to the leaf autograd/program_array_position.mojo (sub-lane split-stack-nn: the
+# `ProgramArrayPosition`: moved unchanged to autograd/program_array_position.mojo (sub-lane split-stack-nn: the
 # session state store holds one without compiling this writer)
 from autograd.program_array_position import ProgramArrayPosition
 

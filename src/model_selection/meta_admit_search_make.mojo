@@ -110,8 +110,9 @@ def meta_admit_search(e: SchemaEstimator, keys: List[String], values: List[Schem
     var plan = meta_admit_plan(kind, 0.0, 5, cap, False, one, List[Float64](), List[Int](), head^,
                                List[List[Int32]](), List[List[Int32]]())
     # the clone's owned entries now belong to the plan's entry (`meta_admit_plan` adopted them); the caller's list
-    # keeps the clone for its fit-stage record only
+    # keeps the clone for its fit-stage record only (its cv splitter's spec is the entry's too)
     base.owned = List[Int]()
+    base.cv_spec = 0
     # THE SPLITTER CV READ AT CONSTRUCTION (lane sfix-meta, smoke p3search:321-329): a cv given as a SPLIT state
     # handle is read once here into the plan entry (NEW copies it into the state), so a fit after the caller freed
     # the handle (spec 3.3: the caller may free a nested handle at once) uses this spec, as a Stacking's /

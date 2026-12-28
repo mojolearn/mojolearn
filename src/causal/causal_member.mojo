@@ -40,6 +40,10 @@ A FINAL STAGE OF ITS OWN (DRLearner's model_final and featurizer, causal/final_m
 hold, fitted states the slot holds (`CausalSlot.final`), and the X, pseudo-outcomes and weights they were fitted on. EXPORT
 carries those rows and IMPORT fits the stage again on them: the same estimators on the same words.
 
+WITHOUT X a learner has one effect a contrast. An S-learner and a DRLearner's model_final read THE CONSTANT COLUMN in X's place
+(`_constant_column`, zeros: econml's SLearner), n rows of it at the fit and one in a call (`_rows_of`); n_features_in_ is 0. A
+DRLearner with no model_final answers its kept estimate. A T- and an X-learner refuse, as econml's, which take X's rows by arm.
+
 THE TREATMENTS (`categories`): any number, coded once at fit (`_coded`: 0 the first, the control), so every RUN sees 0 .. K - 1;
 the fitted state keeps their values (CAUSAL_B_*_CATEGORIES), which T0 and T1 name (`_Contrast`). A meta-learner's effect of one
 over another is causal/meta.mojo THE ARMS'. A DRLearner has an estimate and a final model a treatment, each over the control
@@ -54,15 +58,15 @@ Cost (AGENTS.md "Care"): per call the doors' checks (each scan split across the 
 body), the RUN, one copy of each output into the state. Nothing per row here. Serial by nature: admission order and
 the store's bookkeeping; every n-sized step is the RUN's.
 """
-from std.math import sqrt
 from std.memory import unsafe_memcpy, bitcast
+from core.d64_words import dsqrt64
 from core.member_plan_cw import member_plan_cw_dict, member_plan_cw_table
 from core.seed_u64 import seed_of_word
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_U8, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW,
     MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT,
     MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_GIL_FREE,
-    MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
+    MEMBER_GIL_DOOR, MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
     MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, member_call_from_spans, member_unsupported,
     member_dtype_bytes, member_outputs_in_result, MEMBER_OP_OUTPUTS, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY,
 )
@@ -91,7 +95,9 @@ from causal.ipw import ipw, IpwResult
 from causal.host_entry import causal_trim_apply
 from causal.final_model import FinalFit, final_effects, final_features, predictions_less
 from causal.folds import crossfit_folds, crossfit_group_folds, iteration_seed, rows_matching
-from core.nested_regressor import NESTED_FACT_PARALLEL, nested_regressor_close, nested_regressor_facts
+from core.nested_regressor import (
+    NESTED_FACT_PARALLEL, NESTED_FACT_SEARCHES, nested_regressor_close, nested_regressor_facts,
+)
 from core.step_words import StepWords  # a word by its place: the raw pointer is touched there alone
 from causal.dr import DrResult, dr_covariance, dr_final_fits, dr_nuisance_fits, dr_post, dr_finish, effect_rows
 from causal.matching import MatchResult, nn_match
@@ -167,7 +173,7 @@ comptime CAUSAL_B_DR_PSEUDO = 3       # float64 [t, n]
 comptime CAUSAL_B_DR_FOLDS = 4        # int64 [n]
 comptime CAUSAL_B_DR_COEF = 5         # float32 [t, columns] (empty: fitted without X, or with a model_final: Python's None)
 #: What a learner with a model_final or a featurizer keeps to fit them again (causal/final_model.mojo), empty for any other:
-comptime CAUSAL_B_DR_ROWS = 6         # float32 [n, d]: X
+comptime CAUSAL_B_DR_ROWS = 6         # float32 [n, d]: X, or without it THE CONSTANT COLUMN (n x 1 zeros)
 comptime CAUSAL_B_DR_WEIGHTS = 7      # float32 [n]: the sample weights (or empty)
 #: The estimates, float64 [t] each
 comptime CAUSAL_B_DR_ATE = 8
@@ -205,7 +211,8 @@ comptime _INDEX_SPAN = 16777216
 # MEMBER_GIL_FREE (lane lock-device, 2026-12-09; was the DOOR bit): the store and the nested plans
 # (causal/causal_plans.mojo) have their locks; the nested states a fit runs are its OWN leaf plans of fixed kinds
 # (LogisticRegression, LinearRegression, Ridge: each MEMBER_GIL_FREE; ensemble/meta_admit_causal.mojo `_leaf_plan`), never
-# a caller's state; the entries are API tables published once. So its C calls take no process lock.
+# a caller's state; the entries are API tables published once. So its C calls take no process lock. A DRLearner whose
+# model_final or featurizer is a search is not (`_capabilities`).
 comptime _BASE = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
                   | MEMBER_Y_AS_GIVEN)
 #: the family's union (a call with no state); each kind's own mask: `_capabilities`
@@ -217,11 +224,14 @@ def _is_learner(kind: Int) -> Bool:
     return kind == CAUSAL_KIND_S or kind == CAUSAL_KIND_T or kind == CAUSAL_KIND_X
 
 
-def _capabilities(kind: Int) -> Int:
-    """The kind-exact mask: NearestNeighborMatch reads its score (X) as given; DRLearner takes sample_weight."""
+def _capabilities(kind: Int, searches: Bool) -> Int:
+    """The kind-exact mask: NearestNeighborMatch reads its score (X) as given; DRLearner takes sample_weight. `searches`:
+    its model_final or featurizer is a search, or a meta-estimator over one."""
     if kind == CAUSAL_KIND_MATCH:
         return _BASE | MEMBER_X_AS_GIVEN
     if kind == CAUSAL_KIND_DR:
+        if searches:  # (each fit of the search admits it again, on the caller's thread, under the process lock)
+            return (_BASE & ~MEMBER_GIL_FREE) | MEMBER_GIL_DOOR | MEMBER_CAN_SAMPLE_WEIGHT
         return _BASE | MEMBER_CAN_SAMPLE_WEIGHT
     return _BASE
 
@@ -294,8 +304,10 @@ struct CausalSlot(Copyable, Movable, Defaultable):
     var blocks: List[CausalBlock]
     var result: List[CausalBlock]
     var final: FinalFit  # DRLearner's model_final and featurizer as fitted (causal/final_model.mojo)
+    var searches: Bool  # one of the two is a search, or a meta-estimator over one (`_mint`)
 
     def __init__(out self):
+        self.searches = False
         self.final = FinalFit()
         self.fitted = False
         self.kind = 0
@@ -311,8 +323,8 @@ struct CausalSlot(Copyable, Movable, Defaultable):
 # lists and nested plan are freed after the unlock). V5: the store became MemberStoreTable[CausalSlot] (generation /
 # live moved from the slot to the store's cell); V4: the MemberPlan change (lane nested-meta, 2026-12-09); V3: audit
 # doors-meta G; name and version move together (THE RULE). V7 (2026-12-22: MemberPlan gained log_proba_op / _query /
-# _dtype, lane w695b). V9 (lane w1061): `final`, and the two clones of `nested`.
-comptime _STORE = MemberStore[CausalSlot, "MojolearnCausalMemberStoreV9", 9, "causal", _CHUNK, _INDEX_SPAN]
+# _dtype, lane w695b). V9 (lane w1061): `final`, and the two clones of `nested`. V10 (audit w1073a): `searches`.
+comptime _STORE = MemberStore[CausalSlot, "MojolearnCausalMemberStoreV10", 10, "causal", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[CausalSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -321,6 +333,10 @@ def _mint(kind: Int, words: F64P, count: Int, var nested: CausalNested) raises -
     """A new state holding the NEW words and the nested plan (built here, outside the store's lock)."""
     var state = CausalSlot()
     state.kind = kind
+    if nested.final != 0:
+        state.searches = (nested_regressor_facts(nested.final) & NESTED_FACT_SEARCHES) != 0
+    if nested.featurizer != 0:
+        state.searches = state.searches or (nested_regressor_facts(nested.featurizer) & NESTED_FACT_SEARCHES) != 0
     state.params = List[Float64](length=count, fill=0.0)
     for k in range(count):  # small-loop(the state's few NEW words, once per construction)
         state.params[k] = words[unsafe_offset=k]
@@ -490,6 +506,31 @@ def _keyword_vec(a: _Array, who: String, name: String) raises -> _Vec:
 def _x_rows(x: MemberMatrix, n: Int, who: String, name: String, what: String) raises:
     if x.rows != n:
         raise Error("ValueError: " + who + ": " + name + " has " + String(x.rows) + " rows for " + String(n) + " " + what)
+
+
+def _constant_column(n: Int, mut held: List[Float32]) -> Int:
+    """THE CONSTANT COLUMN: the n x 1 zeros that stand for X where a model of X is fitted without one, in `held`: its address."""
+    held = List[Float32](length=n, fill=0.0)
+    return Int(ptr32(held))
+
+
+def _rows_of(call: _CallPtr, who: String, method: String, features: Int, mut held: List[Float32], mut n: Int, mut d: Int) raises -> Int:
+    """The n x d float32 rows a fitted learner's `method` reads: X, of the fit's `features`; for a learner fitted without X
+    (`features` 0) one row of THE CONSTANT COLUMN. Their address, in `held` where they were made."""
+    var x = call[].x
+    if features == 0:
+        if x.given():
+            raise Error("ValueError: " + who + ": the learner was fitted without X; call " + method + "() without X")
+        n = 1
+        d = 1
+        return _constant_column(1, held)
+    if not x.given():
+        raise Error("ValueError: " + who + ": X is required (the learner was fitted with X)")
+    if x.cols != features:
+        raise Error("ValueError: " + who + ": X has " + String(x.cols) + " features, the learner " + String(features))
+    n = x.rows
+    d = features
+    return _x32(x, held)
 
 
 def _query(call: _CallPtr) -> Int:
@@ -963,11 +1004,8 @@ def _dr_fit(slot: _SlotPtr, call: _CallPtr, final: Bool = True) raises:
                     + "has " + String(small) + " rows for cv=" + String(k) + ")")
     nested.refused(CAUSAL_R_FINAL)
     nested.refused(CAUSAL_R_FEATURIZER)
-    # (causal/final_model.mojo; without X econml passes the featurizer over and hands model_final an X of None, which no
-    # regressor of the library fits)
+    # (causal/final_model.mojo WITHOUT X: the featurizer is passed over, a model_final reads THE CONSTANT COLUMN)
     var staged = final and (nested.final != 0 or (nested.featurizer != 0 and has_x))
-    if staged and not has_x:
-        raise Error("ValueError: DRLearner: model_final needs X, which the effect is a function of")
     nested.refused(CAUSAL_R_MC)
     nested.refused(CAUSAL_R_MINP)
     nested.refused(CAUSAL_R_SEED)
@@ -1069,10 +1107,15 @@ def _dr_fit(slot: _SlotPtr, call: _CallPtr, final: Bool = True) raises:
     var columns = dx if final else 0
     dr_finish(res, n, 0.05, f32_at(xp), 0 if staged else columns, nested.regs[CAUSAL_REG_FINAL], weights_at)
     if staged:
-        rows = CausalBlock(xp, MEMBER_F32, n, dx)
+        var constant = List[Float32]()
+        if has_x:
+            rows = CausalBlock(xp, MEMBER_F32, n, dx)
+        else:
+            rows = CausalBlock(_constant_column(n, constant), MEMBER_F32, n, 1)
+        _ = len(constant)
         kept_weights = CausalBlock(weights_at, MEMBER_F32, 1, n if weights_at != 0 else 0)
         try:
-            _final_stage(nested, rows.address(), n, dx, ptr64(res.phi), treatments,
+            _final_stage(nested, has_x, rows.address(), n, rows.cols, ptr64(res.phi), treatments,
                          kept_weights.address() if weights_at != 0 else 0, made, res.final)
         except error:
             made.free(nested.final, nested.featurizer)
@@ -1090,7 +1133,7 @@ def _dr_fit(slot: _SlotPtr, call: _CallPtr, final: Bool = True) raises:
     var intercepts = List[Float64]()
     for j in range(treatments):  # small-loop(the treatments)
         intercepts.append(res.ate[j].estimate)
-    if dx > 0:
+    if dx > 0 or staged:
         intercepts = _final_intercepts(res.final, treatments, columns)
     slot[].scalars = [Float64(dx), Float64(columns)]
     slot[].final.free(nested.final, nested.featurizer)  # the previous fit's, before the rows it may borrow
@@ -1286,7 +1329,7 @@ def _estimate_interval(slot: _SlotPtr, contrast: _Contrast, block: Int, alpha: F
         var a = contrast.control - 1
         var b = contrast.treated - 1
         var shared = c.load(a * held.cols + b)
-        error = sqrt(max(c.load(a * held.cols + a) + c.load(b * held.cols + b) - (shared + shared), 0.0))
+        error = dsqrt64(max(c.load(a * held.cols + a) + c.load(b * held.cols + b) - (shared + shared), 0.0))
     elif not contrast.none():
         error = StepFloat64s(f64_at(slot[].blocks[block + 1].address())).load(contrast.model())
     var r = _interval(estimate, error, alpha)
@@ -1326,24 +1369,21 @@ def _dr_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
             _estimate_interval(slot, contrast, CAUSAL_B_DR_ATE, opts.word_or(2, 0.05))
         return
     var want_mean = query == CAUSAL_Q_1
-    var d = Int(slot[].scalars[CAUSAL_S_DR_FEATURES])
-    if d == 0:
-        if call[].x.given():
-            raise Error("ValueError: DRLearner: the learner was fitted without X; call effect() without X")
-        var one: List[Float64] = [_between(slot, contrast, CAUSAL_B_DR_INTERCEPT)]
-        _result_scalars(slot, one)
-        return
+    var features = Int(slot[].scalars[CAUSAL_S_DR_FEATURES])
     if not call[].x.given():
-        if want_mean:
+        # the kept estimates: the mean effect of a learner fitted with X, the one effect of one fitted without
+        if want_mean and features > 0:
             var ate: List[Float64] = [_between(slot, contrast, CAUSAL_B_DR_ATE)]
             _result_scalars(slot, ate)
             return
-        raise Error("ValueError: DRLearner: X is required (the learner was fitted with X)")
-    if call[].x.cols != d:
-        raise Error("ValueError: DRLearner: X has " + String(call[].x.cols) + " features, the learner " + String(d))
+        if features == 0 and not slot[].final.own():
+            var one: List[Float64] = [_between(slot, contrast, CAUSAL_B_DR_INTERCEPT)]
+            _result_scalars(slot, one)
+            return
     var held_x = List[Float32]()
-    var xp = _x32(call[].x, held_x)
-    var n = call[].x.rows
+    var n = 0
+    var d = 0
+    var xp = _rows_of(call, who, "effect", features, held_x, n, d)
     var eff = _f64_out(n)  # the effects written in the RESULT block itself (audit-misc: no copy per call)
     var mean = Float64(0.0)
     if not contrast.none():  # (a treatment against itself has the effect 0, as the block is made)
@@ -1620,20 +1660,26 @@ def _meta_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var held_t = List[Float64]()
     var categories = List[Float64]()
     var t = _coded(slot, _keyword_vec(ta, who, "T"), n, who, held_t, categories)
-    if not call[].x.given():
+    # WITHOUT X an S-learner reads THE CONSTANT COLUMN in its place; a T- and an X-learner take each arm's rows of X
+    var has_x = call[].x.given()
+    if not has_x and mk != META_S:
         raise Error("ValueError: " + who + ": X is required")
-    _x_rows(call[].x, n, who, "X", "outcomes")
-    var d = call[].x.cols
+    var d = 1
+    if has_x:
+        _x_rows(call[].x, n, who, "X", "outcomes")
+        d = call[].x.cols
     var arms = len(categories)
     if _smallest_arm(t, n, arms) < 2:
         raise Error("ValueError: " + who + ": each arm needs at least two rows")
     nested.refused(CAUSAL_R_SPEC)
     if nested.listed > 0 and nested.listed != arms:
-        raise Error("ValueError: " + who + ": models must be one estimator or one for each treatment, the control's first: got "
-                    + String(nested.listed) + " for " + String(arms))
+        raise Error("ValueError: " + who + (": models and cate_models" if mk == META_X else ": models")
+                    + " must be one estimator or one for each treatment, the control's first: got " + String(nested.listed)
+                    + " for " + String(arms))
     nested.refused(CAUSAL_R_ADMIT)
     var held_x = List[Float32]()
-    var xp = F32P(unsafe_from_address=_x32(call[].x, held_x))
+    var x_at = _x32(call[].x, held_x) if has_x else _constant_column(n, held_x)
+    var xp = f32_at(x_at)
     # RUN
     var words = arms_words(mk, d, arms)
     var width = words if mk == META_S else d + 1
@@ -1646,7 +1692,7 @@ def _meta_fit(slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(held_x)
     _ = len(held_y)
     # PACK
-    slot[].scalars = [Float64(d)]
+    slot[].scalars = [Float64(d if has_x else 0)]
     slot[].blocks = List[CausalBlock]()
     slot[].blocks.append(CausalBlock(Int(coefs.unsafe_ptr()), MEMBER_F32, words // width, width))
     # lane rt-seq: alive past CausalBlock's copy (freed at the argument, its last use: smoke cfcc7709c5 causal "SLearner
@@ -1679,14 +1725,10 @@ def _meta_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         _effect_interval(slot, call, opts.word_or(2, 0.05), query == CAUSAL_Q_4, contrast)
         return
     var want_mean = query == CAUSAL_Q_1
-    var d = Int(slot[].scalars[CAUSAL_S_META_FEATURES])
-    if not call[].x.given():
-        raise Error("ValueError: " + who + ": X is required")
-    if call[].x.cols != d:
-        raise Error("ValueError: " + who + ": X has " + String(call[].x.cols) + " features, the learner " + String(d))
     var held_x = List[Float32]()
-    var xp = _x32(call[].x, held_x)
-    var n = call[].x.rows
+    var n = 0
+    var d = 0
+    var xp = _rows_of(call, who, "effect", Int(slot[].scalars[CAUSAL_S_META_FEATURES]), held_x, n, d)
     var eff = _f64_out(n)  # the effects written in the RESULT block itself (audit-misc: no copy per call)
     var cp = Int(slot[].blocks[CAUSAL_B_META_COEF].data.unsafe_ptr())
     var ek = mk
@@ -1892,15 +1934,15 @@ def _boot_column(slot: _SlotPtr, estimate_of: Int, estimate: Float64, alpha: Flo
     _ = len(reps)
 
 
-def _final_stage(nested: CausalNested, x: Int, n: Int, d: Int, outcome: F64P, treatments: Int, weights: Int, mut made: FinalFit,
-                 mut coef: List[Float32]) raises:
+def _final_stage(nested: CausalNested, has_x: Bool, x: Int, n: Int, d: Int, outcome: F64P, treatments: Int, weights: Int,
+                 mut made: FinalFit, mut coef: List[Float32]) raises:
     """DRLearner's final stage with a model_final or a featurizer of its own (causal/final_model.mojo) on the n x d float32 rows
-    at `x`, which outlive `made`: the featurizer, then each treatment's final model, or with none given its least squares, whose
-    words go to `coef` (the coefficients, then the intercept). `outcome`: n pseudo-outcomes a treatment. The caller frees
-    `made`, on a refusal too."""
+    at `x`, which outlive `made`: the featurizer (where they are X: `has_x`), then each treatment's final model, or with none
+    given its least squares, whose words go to `coef` (the coefficients, then the intercept). `outcome`: n pseudo-outcomes a
+    treatment. The caller frees `made`, on a refusal too."""
     var features = x
     made.columns = d
-    if nested.featurizer != 0:
+    if nested.featurizer != 0 and has_x:
         features = made.featurize(nested.featurizer, x, n, d)
     if nested.final != 0:
         made.fit(nested.final, features, n, made.columns, outcome, treatments, weights)
@@ -1941,6 +1983,7 @@ def _final_intervals(slot: _SlotPtr, call: _CallPtr, contrast: _Contrast, xp: In
     ref rows = slot[].blocks[CAUSAL_B_DR_ROWS]
     ref treated = slot[].blocks[CAUSAL_B_DR_TREATED]
     var fitted = rows.rows
+    var has_x = slot[].scalars[CAUSAL_S_DR_FEATURES] != 0.0
     var x_at = rows.address()
     var t_at = treated.address()
     var y_at = slot[].blocks[CAUSAL_B_DR_OUTCOMES].address()
@@ -1962,7 +2005,7 @@ def _final_intervals(slot: _SlotPtr, call: _CallPtr, contrast: _Contrast, xp: In
     var fail = failures.unsafe_ptr()
 
     def replicate(r: Int) {imm slot, imm call, imm contrast, imm fitted, imm x_at, imm t_at, imm y_at, imm w_at, imm seed, imm into,
-                           imm fail, imm xp, imm n, imm d, imm arms, imm treatments, imm words}:
+                           imm fail, imm xp, imm n, imm d, imm arms, imm treatments, imm words, imm has_x}:
         ref models = slot[].nested
         var made = FinalFit()
         try:
@@ -1977,7 +2020,7 @@ def _final_intervals(slot: _SlotPtr, call: _CallPtr, contrast: _Contrast, xp: In
                            treatments * fitted, 1, False)
             var coef = List[Float32]()
             try:
-                _final_stage(models, Int(ptr32(x)), fitted, d, ptr64(outcome), treatments,
+                _final_stage(models, has_x, Int(ptr32(x)), fitted, d, ptr64(outcome), treatments,
                              Int(ptr32(weights)) if w_at != 0 else 0, made, coef)
                 _final_predict(call, models, made, contrast, coef, xp, n, d, into + 4 * (r + 1) * words)
             finally:
@@ -2015,22 +2058,17 @@ def _effect_interval(slot: _SlotPtr, call: _CallPtr, alpha: Float64, mean: Bool,
     if kind < BOOT_PIVOT:
         raise Error("AttributeError: " + who + ": " + ("ate_interval" if mean else "effect_interval")
                     + " needs fit(..., inference='bootstrap')")
-    var d = Int(slot[].scalars[CAUSAL_S_DR_FEATURES if dr else CAUSAL_S_META_FEATURES])
-    if d == 0:  # a DRLearner fitted without X has one effect
-        if call[].x.given():
-            raise Error("ValueError: DRLearner: the learner was fitted without X; call effect_interval() without X")
+    var features = Int(slot[].scalars[CAUSAL_S_DR_FEATURES if dr else CAUSAL_S_META_FEATURES])
+    if features == 0 and dr and not slot[].final.own() and not call[].x.given():  # its one effect is a kept estimate
         _boot_column(slot, 2, _between(slot, contrast, CAUSAL_B_DR_INTERCEPT), alpha, contrast)
         return
-    if not call[].x.given():
-        raise Error("ValueError: " + who + ": X is required")
-    if call[].x.cols != d:
-        raise Error("ValueError: " + who + ": X has " + String(call[].x.cols) + " features, the learner " + String(d))
+    var held_x = List[Float32]()
+    var n = 0
+    var d = 0
+    var xp = _rows_of(call, who, "ate_interval" if mean else "effect_interval", features, held_x, n, d)
     ref held = slot[].blocks[CAUSAL_B_DR_BOOT if dr else CAUSAL_B_META_BOOT]
     ref fitted = slot[].blocks[CAUSAL_B_DR_COEF if dr else CAUSAL_B_META_COEF]
     var count = held.rows
-    var held_x = List[Float32]()
-    var xp = _x32(call[].x, held_x)
-    var n = call[].x.rows
     if contrast.none():  # (a treatment against itself)
         _ = boot_level(count, alpha)  # (it refuses a level outside (0, 1))
         slot[].result = List[CausalBlock]()
@@ -2237,14 +2275,15 @@ def _final_again(slot: _SlotPtr) raises:
     ref weights = slot[].blocks[CAUSAL_B_DR_WEIGHTS]
     ref outcome = slot[].blocks[CAUSAL_B_DR_PSEUDO]
     var treatments = _arms(slot) - 1
+    var features = slot[].scalars[CAUSAL_S_DR_FEATURES]
     if (rows.dtype != MEMBER_F32 or outcome.dtype != MEMBER_F64 or treatments < 1
-            or outcome.rows * outcome.cols != treatments * rows.rows or Float64(rows.cols) != slot[].scalars[CAUSAL_S_DR_FEATURES]
+            or outcome.rows * outcome.cols != treatments * rows.rows or Float64(rows.cols) != max(features, 1.0)
             or (weights.rows > 0 and (weights.dtype != MEMBER_F32 or weights.rows * weights.cols != rows.rows))):
         raise Error("ValueError: this DRLearner's saved state holds arrays of lengths that do not agree")
     var made = FinalFit()
     var coef = List[Float32]()
     try:
-        _final_stage(slot[].nested, rows.address(), rows.rows, rows.cols, f64_at(outcome.address()), treatments,
+        _final_stage(slot[].nested, features != 0.0, rows.address(), rows.rows, rows.cols, f64_at(outcome.address()), treatments,
                      weights.address() if weights.rows > 0 else 0, made, coef)
     except error:
         made.free(slot[].nested.final, slot[].nested.featurizer)
@@ -2337,12 +2376,13 @@ def _causal_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state == 0:
             return _CAPABILITIES
-        var kind = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].kind
+        var held = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
+        var kind = held[].kind
         if (kind == CAUSAL_KIND_PROPENSITY or _is_learner(kind)) and member_handoff_route(call[].route):
             # predict reads X from a hand-off slot (lane w833; causal/device.mojo `up32`, device_dr.mojo `_up32`), the
             # learners' as their query 2
-            return _capabilities(kind) | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY
-        return _capabilities(kind)
+            return _capabilities(kind, False) | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY
+        return _capabilities(kind, held[].searches)
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0

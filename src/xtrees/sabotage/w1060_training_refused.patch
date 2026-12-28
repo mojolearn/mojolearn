@@ -1,0 +1,11 @@
+diff --git a/xtrees/import_member.mojo b/xtrees/import_member.mojo
+--- a/xtrees/import_member.mojo
++++ b/xtrees/import_member.mojo
+@@ -310,6 +310,6 @@
+     var linear = Int(slot[].meta[IMP_META_GBLINEAR]) != 0
+     # XGBoost's training=True is the prediction of a boosting round under way: a DART round drops trees at its rate_drop.
+     # A saved model stores no dropout rate, so no tree is dropped and the answer is the plain one
+-    if _flag(call, _O_TRAINING, False) and format != IMP_FORMAT_XGBOOST:
++    if _flag(call, _O_TRAINING, False):  # SABOTAGE w1060-training-refused
+         raise Error("ValueError: " + _NAME + ".predict training applies to XGBoost models only")
+     var mv = _missing(call)

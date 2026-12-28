@@ -2385,6 +2385,9 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                     ctr_permutation_id, pw_ev^, max_ctr_complexity, pw_start,
                     row_weights, host_group_sizes, eval_group_sizes, tail.eval_at,
                     split_constraints,
+                    # (audit w1070a) the kept model of a warm fit with
+                    # category-set columns; empty for every other fit
+                    warm,
                 )
                 text = gbdt_text_with_bias(
                     gbdt_ctr_host_ns_model_text(pw_cat),
@@ -2613,12 +2616,16 @@ def gbdt_predict_multi_run(
     n_rows: Int,
     mode: Int,
     op: MutPointer[Float32, MutUntrackedOrigin],
+    start: Int = 0,
 ) raises -> Int:
     """The typed body of `gbdt_predict_multi_binding`: parse the model, check
     the mode against its dimension, write the rows. Returns the width
-    written. The door calls it with the GIL released."""
+    written. The door calls it with the GIL released. `start` (lane w1072):
+    the rows' own starting scores, 0 none."""
     if n_rows <= 0:
         raise Error("gbdt_predict_multi: n_rows must be positive")
+    if start != 0 and gbdt_host_text_has_ctr(text):
+        raise Error("gbdt_predict_multi: a model that starts from an estimator holds no categorical columns")
     # lane w520-s4a: the capture words and the exponential link (gbdt/estimator.mojo PREDICT_CAPTURE_SHIFT, the same
     # words the device decodes): bits 0-3 the link, 4-7 the capture, 8 and up the stage count
     var capture = (mode >> 4) & 15
@@ -2673,7 +2680,7 @@ def gbdt_predict_multi_run(
             raise Error("predict_capture_linked_into: a class link needs a model of one score column a class")
         if link == 9 and cdim2 != 1:
             raise Error("predict_capture_linked_into: apply reads a model of one column a tree, got " + String(cdim2))
-        gbdt_host_predict_multi_into(cm^, x_address, n_rows, n_feat2, trees2, cdim2, link, op, capture, n_stages)
+        gbdt_host_predict_multi_into(cm^, x_address, n_rows, n_feat2, trees2, cdim2, link, op, capture, n_stages, start)
         if link == 1 or link == 3:
             return cdim2 + 1
         if link == 7 or link == 10 or (link >= 12 and link <= 14):
@@ -2708,7 +2715,7 @@ def gbdt_predict_multi_run(
     var width = dim
     if mode == 1:
         width = dim + 1
-    gbdt_host_predict_multi_into(m^, x_address, n_rows, n_features, n_trees, dim, mode, op)
+    gbdt_host_predict_multi_into(m^, x_address, n_rows, n_features, n_trees, dim, mode, op, 0, 0, start)
     return width
 
 

@@ -4,7 +4,7 @@ diff --git a/xtrees/explain_member.mojo b/xtrees/explain_member.mojo
 @@ -1281,7 +1281,7 @@ def _explain_member(operation: Int, address: Int) raises -> Int:
              _tree_values(s, call, True)
          elif q == EXPLAIN_Q_CLOSE:
-             _release(s)
+             _release(s[])
 -            s[].closed = True
 +            s[].closed = False  # SABOTAGE cov-forms2-explainer-stays-open (lane w1035): the explainer forgets that it was closed
          else:

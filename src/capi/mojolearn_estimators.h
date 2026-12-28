@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 495293105078108385LL
+#define MOJOLEARN_SCHEMA_HASH 468695381203511316LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -619,7 +619,7 @@
  *   categories                 hook                   fit       default "auto"
  *   allow_missing              ignored                fit       default false
  * SLearner methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], *, T=null, *, inference=null, *, n_bootstrap_samples=100, *, bootstrap_type="pivot") -> self
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]?, y:F32[n], *, T=null, *, inference=null, *, n_bootstrap_samples=100, *, bootstrap_type="pivot") -> self
  *   effect             MOJOLEARN_OP_PREDICT (X:F32[n,d]?, *, T0=0, *, T1=1) -> (effect F64)
  *   ate                MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d]?, *, T0=0, *, T1=1) -> (ate F64)
  *   predict            MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d]) -> (effect F64)
@@ -2477,8 +2477,8 @@
  *   numeric_mode               mode                   construct default null
  *   device                     device                 construct default null
  * TreeExplainer methods:
- *   shap_values        MOJOLEARN_OP_PREDICT query 1 admit (X[], *, y=null, *, tree_limit=null, *, approximate=false, *, check_additivity=true) -> (shap_values F32)
- *   shap_interaction_values MOJOLEARN_OP_PREDICT query 2 admit (X[], *, y=null, *, tree_limit=null) -> (shap_interaction_values F32)
+ *   shap_values        MOJOLEARN_OP_PREDICT query 1 admit (X[], y[], *, tree_limit=null, *, approximate=false, *, check_additivity=true) -> (shap_values F32)
+ *   shap_interaction_values MOJOLEARN_OP_PREDICT query 2 admit (X[], y[], *, tree_limit=null) -> (shap_interaction_values F32)
  *   close              MOJOLEARN_OP_PREDICT query 3 admit () -> (none none)
  * TreeExplainer attributes:
  *   expected_value         MOJOLEARN_BLOCK_FAMILY [k] F32
@@ -3021,8 +3021,10 @@
  *   series_per_shard           number                 construct default null
  * ARIMA methods:
  *   fit                MOJOLEARN_OP_FIT (y:F32[s,o], exog:F32[s,o,e]?) -> self
- *   forecast           MOJOLEARN_OP_PREDICT query 0 (exog:F32[s,h,e]?, *, steps=null) -> F32[s,h]
- *   predict            MOJOLEARN_OP_PREDICT (exog:F32[s,h,e]?, *, start=0, *, end=null) -> F32[s,h]
+ *   forecast           MOJOLEARN_OP_PREDICT query 0 (exog:F32[s,h,e]?, *, steps=null, *, level=null) -> F32[s,h]
+ *   predict            MOJOLEARN_OP_PREDICT (exog:F32[s,h,e]?, *, start=0, *, end=null, *, level=null) -> F32[s,h]
+ *   predict_interval   MOJOLEARN_OP_PREDICT query 2 (exog:F32[s,h,e]?, *, start=0, *, end=null, *, level=0.95) -> (mean F32[s,h], lower F32[s,h], upper F32[s,h])
+ *   forecast_interval  MOJOLEARN_OP_PREDICT query 3 (exog:F32[s,h,e]?, *, steps=null, *, level=0.95) -> (mean F32[s,h], lower F32[s,h], upper F32[s,h])
  * ARIMA attributes:
  *   y_                     MOJOLEARN_BLOCK_FAMILY [s,o] F32
  *   exog_                  MOJOLEARN_BLOCK_FAMILY+1 [r,e] F32
@@ -3206,12 +3208,13 @@
  * ETS methods:
  *   fit                MOJOLEARN_OP_FIT (y:F32[s,o]) -> self
  *   predict            MOJOLEARN_OP_PREDICT (, *, h=null, *, level=null) -> F32[s,h]
- *   predict_interval   MOJOLEARN_OP_PREDICT query 1 (, *, h=null, *, level=null) -> (mean F32, lo F32, hi F32)
+ *   predict_interval   MOJOLEARN_OP_PREDICT query 1 (, *, h=null, *, level=null, *, n_paths=5000) -> (mean F32, lo F32, hi F32)
  *   forecast           MOJOLEARN_OP_FIT fit_output PREDICT (y:F32[s,o], *, h=null, *, level=null, *, fitted=false) -> F32[s,h]
- *   forecast_interval  MOJOLEARN_OP_FIT fit_output PREDICT_STD (y:F32[s,o], *, h=null, *, level=null, *, fitted=false) -> (mean F32, lo F32, hi F32, fitted F32, fitted_lo F32, fitted_hi F32)
+ *   forecast_interval  MOJOLEARN_OP_FIT fit_output PREDICT_STD (y:F32[s,o], *, h=null, *, level=null, *, fitted=false, *, n_paths=5000) -> (mean F32, lo F32, hi F32, fitted F32, fitted_lo F32, fitted_hi F32)
  * ETS attributes:
  *   y_                     MOJOLEARN_BLOCK_FAMILY [s,o] F32
  *   info_                  MOJOLEARN_BLOCK_FAMILY+1 [s,10] F32
+ *   model_                 MOJOLEARN_BLOCK_FAMILY+3 [s] text
  *   seasonal_states_       MOJOLEARN_BLOCK_FAMILY+2 [s,m] F32
  *   fittedvalues_          MOJOLEARN_BLOCK_FAMILY+30 [s,o] F32
  *   resid_                 MOJOLEARN_BLOCK_FAMILY+31 [s,o] F32
@@ -3750,7 +3753,7 @@
  *   min_weight_fraction_leaf   number                 fit       default 0.0
  *   max_depth                  number                 fit       default 3
  *   min_impurity_decrease      number                 fit       default 0.0
- *   init                       enum                   fit       default null
+ *   init                       union                  fit       default null
  *   random_state               number                 fit       default null
  *   max_features               ignored                fit       default null
  *   verbose                    ignored                fit       default 0
@@ -3811,7 +3814,7 @@
  *   min_weight_fraction_leaf   number                 fit       default 0.0
  *   max_depth                  number                 fit       default 3
  *   min_impurity_decrease      number                 fit       default 0.0
- *   init                       enum                   fit       default null
+ *   init                       union                  fit       default null
  *   random_state               number                 fit       default null
  *   max_features               ignored                fit       default null
  *   alpha                      number                 fit       default 0.9
@@ -12037,7 +12040,7 @@
  * DiffusionMap methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,n]) -> self
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,n]) -> F32[n,c]
- *   pseudotime         MOJOLEARN_OP_PREDICT query 80 (, *, root=null, *, n_dcs=null, *, n_branchings=0) -> F32[n]
+ *   pseudotime         MOJOLEARN_OP_PREDICT query 80 admit (, *, root=null, *, n_dcs=null, *, n_branchings=0, *, min_group_size=0.01, *, allow_kendall_tau_shift=true) -> (pseudotime F32, groups I32, order I32, order_indices I32)
  * DiffusionMap attributes:
  *   embedding_             MOJOLEARN_BLOCK_FAMILY+1 [n,c] F32
  *   eigenvalues_           MOJOLEARN_BLOCK_FAMILY+2 [c] F32
@@ -12444,28 +12447,28 @@
  *   level                      union                  fit       default false
  *   trend                      union                  fit       default false
  *   seasonal                   union                  fit       default null
- *   freq_seasonal              union                  fit       default null
+ *   freq_seasonal              hook                   fit       default null
  *   cycle                      union                  fit       default false
  *   autoregressive             union                  fit       default null
- *   exog                       union                  fit       default null
+ *   exog                       array                  construct default null
  *   irregular                  union                  fit       default false
  *   stochastic_level           union                  fit       default false
  *   stochastic_trend           union                  fit       default false
  *   stochastic_seasonal        union                  fit       default true
- *   stochastic_freq_seasonal   union                  fit       default null
+ *   stochastic_freq_seasonal   hook                   fit       default null
  *   stochastic_cycle           union                  fit       default false
  *   damped_cycle               union                  fit       default false
- *   cycle_period_bounds        union                  fit       default null
+ *   cycle_period_bounds        hook                   fit       default null
  *   mle_regression             union                  fit       default true
  *   use_exact_diffuse          union                  fit       default false
  *   device                     device                 construct default null
  * UnobservedComponents methods:
  *   fit                MOJOLEARN_OP_FIT (, *, start_params=null, *, transformed=true, *, includes_fixed=false, *, cov_type=null, *, cov_kwds=null, *, method="lbfgs", *, maxiter=50, *, full_output=1, *, disp=false, *, callback=null, *, return_params=false, *, optim_score=null, *, optim_complex_step=null, *, optim_hessian=null, *, flags=null, *, low_memory=false, *, return_innovations=false, *, return_gain=false, *, return_loglik_terms=false, *, return_predicted=false, *, return_smoothed_disturbance=false) -> self
- *   predict            MOJOLEARN_OP_PREDICT (, *, start=null, *, end=null, *, dynamic=false, *, information_set="predicted", *, signal_only=false) -> F32[s,h]
- *   forecast           MOJOLEARN_OP_PREDICT query 1 (, *, steps=1, *, signal_only=false) -> F32[s,h]
+ *   predict            MOJOLEARN_OP_PREDICT (, *, start=null, *, end=null, *, dynamic=false, *, information_set="predicted", *, signal_only=false, *, exog=null) -> F32[s,h]
+ *   forecast           MOJOLEARN_OP_PREDICT query 1 (, *, steps=1, *, signal_only=false, *, exog=null) -> F32[s,h]
  * UnobservedComponents attributes:
  *   params                 MOJOLEARN_BLOCK_FAMILY [s,k] F32
- *   param_names            MOJOLEARN_BLOCK_FAMILY+1 [k] text
+ *   param_names            MOJOLEARN_BLOCK_FAMILY+23 [k] text
  *   llf                    MOJOLEARN_BLOCK_FAMILY+2 [s] F32
  *   aic                    MOJOLEARN_BLOCK_FAMILY+2 [s] F32
  *   bic                    MOJOLEARN_BLOCK_FAMILY+2 [s] F32

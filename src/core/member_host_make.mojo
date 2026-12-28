@@ -36,8 +36,8 @@ from core.member_abi import (
 )
 from core.member_families import (
     MEMBER_FAMILY_COVARIANCE, MEMBER_FAMILY_CROSS_VENDOR, MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_EXPLAIN,
-    MEMBER_FAMILY_GP, MEMBER_FAMILY_LINEAR_EXT, MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_NN_LAYER,
-    MEMBER_FAMILY_PREP, MEMBER_FAMILY_XDECOMP, MEMBER_FAMILY_XLINEAR, member_family_name,
+    MEMBER_FAMILY_GP, MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_NN_LAYER,
+    MEMBER_FAMILY_XDECOMP, member_family_name, member_family_reads_splits,
 )
 from core.member_forget_point import member_forget_point
 from core.member_host_surface import member_host_estimator, member_host_shape
@@ -793,12 +793,13 @@ def _imported_labels(plan: MemberPlan, state: Int, mut record: MemberSchemaRecor
     var n = ask.dst.rows * ask.dst.cols
     if n <= 0:
         return  # no classes answered: no labels kept (classes_ stays the member's)
-    if ask.dst.dtype == MEMBER_I64:
+    if ask.dst.dtype == MEMBER_I64 or ask.dst.dtype == MEMBER_F64:
+        # (float64: number labels of which one is not an integer)
         var src = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=ask.dst.data)
         var words = List[UInt64](capacity=n)
         for c in range(n):  # small-loop(the model's classes, once per construction)
             words.append(src[unsafe_offset=c])
-        record.keep_labels(MemberLabels(MEMBER_I64, words^))
+        record.keep_labels(MemberLabels(ask.dst.dtype, words^))
     elif ask.dst.dtype == MEMBER_U8:
         # text labels: NUL-ended values back to back, in the model's class order
         var src8 = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=ask.dst.data)
@@ -958,8 +959,7 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
     record.call_words = packed.call_words.copy()
     record.y_labels = _fit_takes_labels(e, keys, values)
     record.precomputed = _precomputed(e, keys, values)
-    if (plan.family == MEMBER_FAMILY_PREP or plan.family == MEMBER_FAMILY_XLINEAR
-            or plan.family == MEMBER_FAMILY_LINEAR_EXT or plan.family == MEMBER_FAMILY_COVARIANCE):
+    if member_family_reads_splits(plan.family):
         # (lane w734: GraphicalLassoCV's cv splitter, the same copy)
         # (lane w550-a4: the LinearExt CV classes' cv splitter, the same copy) TargetEncoder's cv splitter, its spec copied now (lane parity-large-a round 2; once per construction or
         # set_params, a scan of the few named values; one family compare for every other state). Lane doors-meta P4:

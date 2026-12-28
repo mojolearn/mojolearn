@@ -7,7 +7,8 @@ and both ask `glmm_rows_long` whether a fit runs here or a leaf of groups a thre
 
 ONE EVALUATION. The rows' X beta and Z L; h at u = 0; then Newton steps, every group that has not stopped side by side: the
 rows' slopes, g and H, the directions, and trial points until each group has taken one or given up. The driver reads two
-words a trial (whether a group still tries, whether one goes on). The pinned rules are mixedmodels/glmm.mojo THE INNER SEARCH's,
+words a trial (whether a group still tries, whether one goes on), in one transfer, which is the only read of a trial and of the
+step it ends: which launches come next depends on both. The pinned rules are mixedmodels/glmm.mojo THE INNER SEARCH's,
 a group at a time, so a group's steps do not depend on the others'.
 """
 from mixedmodels.gee_words import MMW_LEAF_GROUPS

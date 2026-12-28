@@ -23,6 +23,12 @@ comptime GBDT_KIND_TEXT_MODEL = 6
 comptime GBDT_RAW_FORM = 1.0
 
 
+def gbdt_loss_base(text: String) -> String:
+    """The loss's own name in CatBoost's loss text: 'Quantile' of 'Quantile:alpha=0.3'."""
+    var cut = text.find(":")
+    return String(text[byte=0:cut]) if cut >= 0 else text.copy()
+
+
 def gbdt_raw_call_words(name: String, own: List[Float64]) -> List[Float64]:
     """The call option words with which a reader of raw scores asks class `name`'s predict (an explainer's model): the
     raw value by name for GradientBoosting, whose predict answers a classification loss's class and an exponent for

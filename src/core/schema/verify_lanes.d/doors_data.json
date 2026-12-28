@@ -36,8 +36,8 @@
                             {"key": "y", "dtype": "F32", "shape": [6], "data": [0.5, 1.5, 0.25, 2.0, 1.0, 0.75]}]}],
    "calls": [{"on": 1, "method": "predict", "arrays": [{"key": "X", "dtype": "U8", "rows": 3, "cols": 2, "data": [11, 65, 0, 1, 200, 3]}], "digest": true}]},
   {"lane": "doors.scaler-partial-fit-flags", "old_case": "bindings/scaler_standard_public_door.mojo:401 (with_mean / with_std changed since the first batch)", "profile": "identity",
-   "note": "audit doors-data J / K (P9 (b), with ADDITIONS: set_params keeps the fit): StandardScaler fitted by partial_fit on the shared fixture, set_params(with_mean=False) on the fitted state (its fit carried), then partial_fit again: refused in the door's words (the fit's flags are scalars words 3-4).",
-   "estimator": "StandardScaler", "fixture": "shared", "fit_partial": true,
-   "set_params": {"with_mean": false}, "set_params_after_fit": true,
-   "expect_refusal": "with_mean / with_std changed since the first batch"}
+   "note": "audit doors-data J / K (P9 (b), with ADDITIONS: set_params keeps the fit): StandardScaler(with_std=False) fitted by partial_fit on the shared fixture, set_params(with_std=True) on the fitted state (its fit carried), then partial_fit again: the first batch kept no var_ to go on from, and scikit-learn's partial_fit multiplies None (audit w1073a: any other change of the two goes on, identity.w1073a.scaler-partial-*).",
+   "estimator": "StandardScaler", "construct": {"with_std": false}, "fixture": "shared", "fit_partial": true,
+   "set_params": {"with_std": true}, "set_params_after_fit": true,
+   "expect_refusal": "unsupported operand type(s) for *: 'float' and 'NoneType'"}
  ]}

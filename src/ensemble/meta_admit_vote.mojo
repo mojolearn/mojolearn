@@ -96,8 +96,7 @@ from core.member_schema_types import (
 from ensemble.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_of_plan, meta_nested_release, meta_nested_serves, meta_admit_cap,
     meta_nested_keep_settings,
-    meta_admit_plan, meta_admit_handle, meta_admit_release, META_NESTED_OPTIONS, META_NESTED_AUX, meta_nested_carry,
-    meta_nested_options_refused, meta_nested_lend, meta_numbered,
+    meta_admit_plan, meta_admit_handle, meta_admit_release, meta_nested_carry, meta_nested_lend, meta_numbered,
     # the fit-time admission's shared parts (lane p3-e0b)
     MetaAdmitFit, meta_admit_encode, meta_admit_encode_outputs, meta_admit_folds,
 )
@@ -263,6 +262,9 @@ def _admit_stack(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPacked, k
             if other.byte_length() > 0:
                 return _refused(kind, cap, other^, made, nested)
         var method = _stack_method(method_text, made[at], classifier)
+        if method != STACK_PREDICT and not _class_has(made[at], _stack_name(method)):
+            return _refused(kind, cap, "ValueError: Underlying estimator " + listed.keys[k] + " does not implement the "
+                            + "method " + _stack_name(method) + ".", made, nested)
         stack_kinds.append(method)
         # a regressor in a StackingClassifier is fitted on y's codes as numbers and its predictions are stacked
         if classifier and _of_type(made[at], False) and meta_nested_serves(
@@ -357,11 +359,6 @@ def _admit_calibrated(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPack
         var none_words = ("AttributeError: " + made[0].name
             + " has none of the following attributes: decision_function, predict_proba.")
         return _refused(META_CALIBRATED, cap, none_words^, made, nested)
-    if not made[0].has(MEMBER_CAN_DECISION if decision else MEMBER_CAN_PREDICT_PROBA):
-        var gap_words = ("NotImplementedError: CalibratedClassifierCV: " + made[0].name + "'s native member has no "
-            + ("decision_function" if decision else "predict_proba")
-            + " call, which the calibration scores read. Use a base whose member serves it.")
-        return _refused(META_CALIBRATED, cap, gap_words^, made, nested)
     # META_CAL_SIGMOID, META_CAL_ENSEMBLE, META_CAL_DECISION, META_CAL_INT_CV
     var words: List[Float64] = [1.0 if sigmoid else 0.0, 1.0 if whole else 0.0, 1.0 if decision else 0.0,
                                 1.0 if int_cv else 0.0]
@@ -940,8 +937,10 @@ def _class_has(nested: MetaNested, method: String) raises -> Bool:
             # (predict_proba). The kind-exact mask is that rule (ensemble/ensemble_member.mojo `_kind_mask`,
             # `_more_mask`; ensemble/meta_pipeline_run.mojo's pipe mask), read here as for a FrozenEstimator above. A
             # VotingClassifier's predict_proba is by its `voting` alone (`_check_voting`: the schema condition above),
-            # whatever its members answer. Two compares for a nested meta-estimator, once per question; a leaf pays one
-            if nested.plan.family == MEMBER_FAMILY_ENSEMBLE and not _vote_base(nested):
+            # whatever its members answer. A LEAF'S mask is the rule too: a method its settings turn off
+            # (SVC(probability=False)'s predict_proba, a NearestCentroid's under another metric) is one scikit-learn's
+            # `available_if` hides, and `_check_response_method` takes the next name. Three compares, once per question
+            if not (nested.plan.family == MEMBER_FAMILY_ENSEMBLE and _vote_base(nested)):
                 if method == "decision_function":
                     return nested.has(MEMBER_CAN_DECISION)
                 if method == "predict_proba":

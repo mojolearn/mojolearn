@@ -64,6 +64,9 @@ comptime _F_RANKS = 15
 comptime RANKS_COVERAGE = 0
 comptime RANKS_PRECISION = 1
 comptime RANKS_LOSS = 2
+#: lane w1073: ndcg_score and dcg_score, whose targets may be any numbers (`param`: their k, when one is given)
+comptime RANKS_NDCG = 3
+comptime RANKS_DCG = 4
 #: `_F_CLUSTER` metrics.
 comptime _CL_NMI = 0
 comptime _CL_AMI = 1
@@ -158,6 +161,28 @@ comptime SCORER_MIXED_WORDS = ("TypeError: y_true must contain only strings or o
                                + "missing labels and mixed types are unsupported")
 
 
+struct SideLabels(Copyable, Movable):
+    """The distinct numbers of one vector of a scored side (metrics/metric_side_labels.mojo `side_labels` lists them)."""
+    var values: List[Float64]  # ascending; of a vector with a number that is not whole, none unless they were asked for
+    var count: Int
+    var whole: Bool
+    var listed: Bool  # (False: not asked yet, `MselScorer.truth_at`)
+    var finite: Int  # whether the vector holds only finite numbers: 1 yes, 0 no, -1 not asked yet
+
+    def __init__(out self):
+        self.finite = -1
+        self.values = List[Float64]()
+        self.count = 0
+        self.whole = True
+        self.listed = False
+
+    def kind(self) -> Int:
+        """scikit-learn's type_of_target: 0 'binary', 1 'multiclass', 2 'continuous'."""
+        if not self.whole:
+            return 2
+        return 0 if self.count <= 2 else 1
+
+
 struct MselScorer(ImplicitlyCopyable, Movable):
     """One served scorer: its name, metric family, metric and averaging
     words, sign and member response, and (lane mf-tail5b) the options a
@@ -213,11 +238,18 @@ struct MselScorer(ImplicitlyCopyable, Movable):
     # non-classifier's predict: a clusterer), set by the search RUN per
     # score; not a word of the group
     var ids: Bool
-    # lane mf-rows8b (row :3899): the side's member answers its predict as
-    # floats (a regressor) under a clustering scorer: 1 float32, 2 float64
-    # (the member's element type), 0 none; set by the search RUN per score
-    # like `ids`; the public cluster doors refuse it (`_cluster_value`)
-    var fpred: Int
+    # the classes of a classifier's fold that lacks some (int32 ensemble
+    # codes, ascending, `held_n` of them at `held_at`; 0: it holds every
+    # class), set by the search RUN per score like `ids`
+    # (metrics/msel_scorer_other.mojo `msel_scorer_side_value` reads them)
+    var held_at: Int
+    var held_n: Int
+    # the address of the side's `SideLabels` (0 none), the numbers its float32
+    # targets hold, kept by the search RUN by side and listed at their first use
+    var truth_at: Int
+    # audit w1069a: the side is scored as the regressor's own `score` scores it (scoring=None), its predictions in a slot;
+    # set by the search RUN per score like `ids`
+    var own: Bool
     # lane mf-rows8b (rows :3777 / :3779): a multi-output target's side, set by
     # the search RUN per score like `ids`: `outs` its outputs (0: one), and
     # for a multi-output classifier `counts_at` its outputs' class counts
@@ -258,7 +290,7 @@ struct MselScorer(ImplicitlyCopyable, Movable):
     # (scikit-learn's `_Scorer._score`; bindings/msel_scorer_native_door.mojo
     # `_scorer_metric`), and with its default options the public metric runs,
     # for the four regression rows, the metrics image's kernels
-    # (metrics/regression_sums.mojo's sums; here `kernel`,
+    # (core/regression_sums.mojo's sums; here `kernel`,
     # metrics/metrics_entry_table.mojo, `kernel_ok` when the candidate's image
     # publishes it, set per score by the search RUN), not the x_metrics program.
     var kernel: EntryRef
@@ -298,7 +330,10 @@ struct MselScorer(ImplicitlyCopyable, Movable):
         self.lv_at = 0
         self.lv_n = 0
         self.ids = False
-        self.fpred = 0
+        self.held_at = 0
+        self.held_n = 0
+        self.truth_at = 0
+        self.own = False
         self.outs = 0
         self.counts_at = 0
         self.mheld_at = 0
@@ -544,6 +579,9 @@ def _table() -> List[MselScorer]:
     t.append(MselScorer("coverage_error", _F_RANKS, RANKS_COVERAGE, 0, 1.0, MEMBER_OP_PREDICT))
     t.append(MselScorer("label_ranking_average_precision_score", _F_RANKS, RANKS_PRECISION, 0, 1.0, MEMBER_OP_PREDICT))
     t.append(MselScorer("label_ranking_loss", _F_RANKS, RANKS_LOSS, 0, 1.0, MEMBER_OP_PREDICT))
+    # lane w1073 (appended likewise): the gains of a ranking, of several outputs' numbers
+    t.append(MselScorer("ndcg_score", _F_RANKS, RANKS_NDCG, 0, 1.0, MEMBER_OP_PREDICT))
+    t.append(MselScorer("dcg_score", _F_RANKS, RANKS_DCG, 0, 1.0, MEMBER_OP_PREDICT))
     return t^
 
 
@@ -565,9 +603,13 @@ def msel_scorer_row(code: Int, opts: MselScorerOptions, sel_base: Int) raises ->
         row.pos_word = opts.pos_word
         row.pos_float = opts.pos_float
     if opts.k > 0:
-        if row.family != _F_TOP_K:
+        if row.family == _F_RANKS and row.metric >= RANKS_NDCG:
+            row.param = Float64(opts.k)
+            row.param_given = True
+        elif row.family != _F_TOP_K:
             raise Error("RuntimeError: a given k on a search scorer other than top_k_accuracy")
-        row.metric = opts.k
+        else:
+            row.metric = opts.k
     if opts.beta >= 0.0:
         if (row.family != _F_LABEL and row.family != _F_BINARY) or row.metric != LBL_F1:
             raise Error("RuntimeError: a given beta on a search scorer other than an F row")
@@ -634,7 +676,7 @@ def msel_scorer_row(code: Int, opts: MselScorerOptions, sel_base: Int) raises ->
     row.refuse_word = opts.refuse_word
     if opts.flag >= 0:
         # (lane w1001: roc_auc_score's `average`, by average_precision's codes, which its multilabel targets alone read:
-        # model_selection/msel_scorer_multilabel.mojo)
+        # metrics/msel_scorer_other.mojo `_outputs_value`)
         var flag_row = (row.family == _F_LOG_LOSS or row.family == _F_TOP_K or row.family == _F_BRIER
                         or row.family == _F_AP or row.family == _F_ROC or msel_scorer_mi(row)
                         or (row.family == _F_LABEL and row.metric == LBL_BALANCED) or row.family == _F_KAPPA)

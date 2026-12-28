@@ -73,6 +73,7 @@ from core.member_labels_types import MEMBER_LABELS_TEXT
 from core.member_state_entry import MemberStatePtr, member_state_find
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
+from core.member_schema_text import schema_text_str
 from core.member_schema_types import (
     SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_SCORE_ACCURACY, SCHEMA_SCORE_R2,
     SCHEMA_SCORE_R2_WEIGHTED, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT,
@@ -275,7 +276,7 @@ def inspection_permutation_importance(a: _IntP, q: _IntP, f: _F64P) raises -> In
     for i in range(d * repeats):  # driver-loop: over the importances (columns x repeats)
         bd[unsafe_offset=i] = importances[i]
     fields.append(field_matrix(String("importances"), MEMBER_F64, d, repeats, block_data^))
-    msel_scorer_notices(fields, notices)
+    msel_scorer_notices(fields, notices, handle)
     return result_mint(-1, fields^)
 
 
@@ -796,6 +797,14 @@ def inspection_partial_dependence(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         copies.release()
 
 
+def _init_shown(entry: MemberStatePtr) -> String:
+    """The str of the model's `init` when it was given one, "" for None. A scan of the few named values, once per call."""
+    for i in range(len(entry[].record.keys)):  # small-loop(the model's named values)
+        if entry[].record.keys[i] == "init" and entry[].record.values[i].kind != SCHEMA_VALUE_NONE:
+            return schema_text_str(entry[].record.values[i])
+    return String("")
+
+
 def _dependence(mut copies: _Copies, entry: MemberStatePtr, asked: InspectionFeatures, p0: Float64, p1: Float64,
                 resolution: Int, kind: Int, op: Int, query: Int, recursion: Bool, weights: Int,
                 asked_keys: List[String], asked_values: List[SchemaValue]) raises -> Int:
@@ -837,7 +846,7 @@ def _dependence(mut copies: _Copies, entry: MemberStatePtr, asked: InspectionFea
         recursion_prepare(trees, features, entry[].plan.family == MEMBER_FAMILY_GBDT)
         average = recursion_average(trees, features, grid, points, copies.device, copies.route)
         outputs = trees.outputs
-        return _answer(axes, extents, outputs, n, kind, average, List[Float64](), True)
+        return _answer(axes, extents, outputs, n, kind, average, List[Float64](), True, _init_shown(entry))
     # the predictions, batched over grid points
     var per = _batched(copies.together, points, n * d)
     var individual = List[Float64]()
@@ -905,13 +914,14 @@ def _dependence(mut copies: _Copies, entry: MemberStatePtr, asked: InspectionFea
         _ = len(wide)
         _ = len(individual)
         first += count
-    return _answer(axes, extents, outputs, n, kind, average, individual, False)
+    return _answer(axes, extents, outputs, n, kind, average, individual, False, String(""))
 
 
 def _answer(axes: List[List[Float64]], extents: List[Int], outputs: Int, n: Int, kind: Int, average: List[Float64],
-            individual: List[Float64], recursion: Bool) raises -> Int:
+            individual: List[Float64], recursion: Bool, start: String) raises -> Int:
     """partial_dependence's RESULT (module note): the grid's axes, then the average and / or the rows' responses.
-    `recursion`: the trees were traversed and no row was predicted."""
+    `recursion`: the trees were traversed and no row was predicted; `start` then says the boosting's `init`, "" for
+    None (`_init_shown`)."""
     var nf = len(axes)
     var fields = List[ResultArray]()
     var nesting = ResultNesting()
@@ -929,6 +939,13 @@ def _answer(axes: List[List[Float64]], extents: List[Int], outputs: Int, n: Int,
             shape.append(extents[j])
         fields.append(_shaped(String("individual"), individual, shape))
     fields.extend(nesting.fields())
+    if start.byte_length() > 0:
+        # scikit-learn's warning (sklearn/ensemble/_gb.py `_compute_partial_dependence_recursion`): the trees alone are
+        # traversed, without the part `init` has in the prediction
+        var texts: List[String] = ["Using recursion method with a non-constant init predictor will lead to incorrect "
+            + "partial dependence values. Got init=" + start + "."]
+        var kinds: List[Int] = [MEMBER_NOTICE_CATEGORY_USER]
+        result_notices_append(fields, texts, kinds)
     if recursion:
         _host_ran(fields, String("inspection.partial_dependence"), String("the mean leaf value under each node"),
                   String("a node's value follows its children's; the walk of the trees at the grid's points runs on the "

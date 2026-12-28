@@ -220,7 +220,7 @@ from core.label_values import label_values_group
 from core.member_score_labels import member_final_scorer, member_score_numbers  # `score` of labels the fit did not see (lane w999)
 from core.msel_scorer_words import msel_scorer_regression, msel_scorer_row
 # Pipeline.fit's stepname__keyword (`_step_fit_words`)
-from core.member_fit_keyword import member_is_pipeline, member_pipe_value_words, member_same_path, StepKeyword
+from core.member_fit_keyword import member_hands_keywords, member_pipe_value_words, member_same_path, StepKeyword
 from core.meta_words import MetaStepWeights, STEP_TAKES_OPTIONS, meta_steps_words
 from core.host_parallel import host_parallelize
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_f32_strided
@@ -960,6 +960,24 @@ def _fit_keyword_method_at(e: SchemaEstimator, partial: Bool, fit_output: Int) -
     return -1
 
 
+def _fit_keywords_parted(m: SchemaMethod, fit_keys: List[String], fit_values: List[SchemaValue],
+                         mut own_keys: List[String], mut own_values: List[SchemaValue], mut handed_keys: List[String],
+                         mut handed_values: List[SchemaValue]):
+    """The keywords of a fit that the fit method `m` declares into `own_keys` / `own_values`, every other, one it hands to a
+    fit below it, into `handed_keys` / `handed_values`. A few names, once per such fit given keywords."""
+    for k in range(len(fit_keys)):  # small-loop(the fit's keywords)
+        var own = False
+        for j in range(len(m.params)):  # small-loop(the method's own keyword params: one)
+            if m.params[j].name == fit_keys[k]:
+                own = True
+        if own:
+            own_keys.append(fit_keys[k].copy())
+            own_values.append(fit_values[k].copy())
+        else:
+            handed_keys.append(fit_keys[k].copy())
+            handed_values.append(fit_values[k].copy())
+
+
 def _forwarded_fit_words(e: SchemaEstimator, fm: Int, record: MemberSchemaRecord, fit_keys: List[String],
                          fit_values: List[SchemaValue], mut own_keys: List[String],
                          mut own_values: List[SchemaValue]) raises -> List[Float64]:
@@ -972,17 +990,7 @@ def _forwarded_fit_words(e: SchemaEstimator, fm: Int, record: MemberSchemaRecord
     ref m = e.methods[fm]
     var fwd_keys = List[String]()
     var fwd_values = List[SchemaValue]()
-    for k in range(len(fit_keys)):  # small-loop(the fit's keywords)
-        var own = False
-        for j in range(len(m.params)):  # small-loop(the method's own keyword params: one)
-            if m.params[j].name == fit_keys[k]:
-                own = True
-        if own:
-            own_keys.append(fit_keys[k].copy())
-            own_values.append(fit_values[k].copy())
-        else:
-            fwd_keys.append(fit_keys[k].copy())
-            fwd_values.append(fit_values[k].copy())
+    _fit_keywords_parted(m, fit_keys, fit_values, own_keys, own_values, fwd_keys, fwd_values)
     if len(fwd_keys) == 0:
         return List[Float64]()
     ref pname = e.params[m.fit_keywords_of].name
@@ -1720,9 +1728,13 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         # (w10-python: a fit output made after the fit, `call.keyword_output`, keeps its method's keyword view)
         var fm = _fit_keyword_method(e, partial, call.fit_output if call.fit_output != 0 else call.keyword_output)
         fit_at = schema_method_view_ref(named, fm)
-        if e.methods[fm].fit_keywords_of >= 0 and member_is_pipeline(e.family, e.kind):
-            # Pipeline.fit(X, y, stepname__keyword=...): every keyword is a step's, none the method's own
-            step_words = _step_fit_words(record, fit_keys, fit_values, call.x.rows)
+        if e.methods[fm].fit_keywords_of >= 0 and member_hands_keywords(e.family, e.kind):
+            # Pipeline.fit(X, y, stepname__keyword=...): every keyword is a step's, none the method's own; (lane w1069) a
+            # search's fit has its own `groups` and hands every other keyword to its candidates' fits
+            var handed_keys = List[String]()
+            var handed_values = List[SchemaValue]()
+            _fit_keywords_parted(e.methods[fm], fit_keys, fit_values, own_keys, own_values, handed_keys, handed_values)
+            step_words = _step_fit_words(record, handed_keys, handed_values, call.x.rows)
             fit_read = schema_given(fit_at[], own_keys, own_values)
         elif e.methods[fm].fit_keywords_of >= 0:
             fwd_at = e.methods[fm].options
@@ -4222,9 +4234,12 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     elif ask.dst.steps > 0 and cols % ask.dst.steps == 0:
         # lane w708: the member's OUTPUTS says a RANK-3 answer, its last extent in `dst.steps` (GaussianProcessRegressor's
         # prior of several targets: predict_cov (n, n, n_targets), sample_y (n, n_targets, n_samples)): the same
-        # row-major words, rows x cols their flat view. One compare for every other call
+        # row-major words, rows x cols their flat view. One compare for every other call. `dst.offset` above 0 is the
+        # extent before the last of a RANK-4 answer (ImportedTreeModel.predict's strict leaf table and interactions)
         var shape_m: List[Int] = [rows, cols // ask.dst.steps, ask.dst.steps]
-        var field_m = ResultArray(name0^, dtype, 3, rows, cols, first^)
+        if ask.dst.offset > 0:
+            shape_m = [rows, cols // (ask.dst.offset * ask.dst.steps), ask.dst.offset, ask.dst.steps]
+        var field_m = ResultArray(name0^, dtype, len(shape_m), rows, cols, first^)
         field_m.shape = shape_m^
         kept.append(field_m^)
     elif cols == 1 and (rank0 == 1 or ask.dst.steps == -1):

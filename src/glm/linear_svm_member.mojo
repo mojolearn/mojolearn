@@ -69,7 +69,7 @@ from glm.logistic_native_api import QnFitRequest, QnQueryRequest, QN_NATIVE_DECI
 from glm.qn_single_fit import QnSingleFitPlan
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_device_io import member_is_handoff, member_handoff_enter
@@ -647,7 +647,8 @@ def _capabilities_of(call: _CallP) raises -> Int:
             return _capabilities(Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0]))
         return _capabilities(-1)
     var asked = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
-    return _capabilities(_kind(asked))
+    # (LinearSVC's predict is the sign, or the first largest, of decision_function's words: `_codes_query`)
+    return _capabilities(_kind(asked)) | (MEMBER_CODES_OF_DECISION if _kind(asked) == LINEAR_SVM_MEMBER_SVC else 0)
 
 
 def _new(call: _CallP) raises -> Int:

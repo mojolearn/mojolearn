@@ -229,11 +229,74 @@ def test_an_argument_the_callee_does_not_take():
     assert _checks(dict(good, values=[{"key": "driver"}], expect_refusal="TypeError")) == []
 
 
-def test_a_fit_that_hands_on_its_steps_keywords_takes_those_that_name_a_step():
-    fits = {forwards: CW.Callee(_method("fit", fit_keywords_of=forwards), "method") for forwards in ("steps", None)}
-    assert fits["steps"].takes("clf__sample_weight") and fits["steps"].takes_value("clf__coef_init")
-    assert not fits["steps"].takes("sample_weights") and not fits["steps"].takes("__x")
-    assert not fits[None].takes("clf__sample_weight")
+def _fits(name, hands=None, arrays=(), named=False, **more):
+    param = {"steps": {"name": "steps", "named": named}, "estimator": {"name": "estimator"}}.get(hands, {"name": "alpha"})
+    fit = _method("fit", [{"name": "self", "kind": "self"}], op="FIT", inputs=[{"name": "X"}, {"name": "y"}],
+                  arrays=[_array(a, optional=True) for a in arrays], **more)
+    return {"name": name, "params": [param], "methods": [dict(fit, **({"fit_keywords_of": hands} if hands else {}))]}
+
+
+HANDING = {"functions": [], "estimators": [
+    next(e for e in MANIFEST["estimators"] if e["name"] == "Session"), _fits("Search", "estimator", params=["groups"]),
+    _fits("Chain", "steps", named=True), _fits("Line", arrays=["sample_weight", "coef_init"], params=["order"]),
+    _fits("Tree", arrays=["sample_weight"])]}
+
+
+def _handed(test):
+    return sorted({check for check, _why in CW.test_problems(test, CW.Reader(CW.tables(HANDING)))})
+
+
+def _fit(estimator, refs, make, key, value=False, **more):
+    """A test whose own state `estimator`, given the states `make`, is fitted with the keyword `key`."""
+    call = {"method": "fit", "arrays": [{"key": "X"}, {"key": "y"}]}
+    call = dict(call, values=[{"key": key, "kind": "int", "integer": 1}]) if value else \
+        dict(call, arrays=call["arrays"] + [{"key": key}])
+    return dict({"estimator": estimator, "refs": refs, "make": make, "calls": [dict(call, **more)]})
+
+
+LINE, TREE = {"estimator": "Line"}, {"estimator": "Tree"}
+CHAIN = {"estimator": "Chain", "refs": {"steps": {"names": ["skip", "line"], "makes": ["passthrough", 0]}}}
+
+
+@pytest.mark.parametrize("key,value,taken", [("coef_init", False, True), ("order", True, True), ("groups", True, True),
+                                             ("coef_inits", False, False), ("line__coef_init", False, False)])
+def test_a_search_takes_the_fit_keywords_of_the_estimator_it_was_given(key, value, taken):
+    # lane w1079: one declaration (the manifest's "fit_keywords_of") for every search and every keyword
+    assert _handed(_fit("Search", {"estimator": 0}, [LINE], key, value)) == ([] if taken else ["argument"])
+
+
+def test_a_keyword_of_another_class_is_none_of_the_estimators():
+    assert _handed(_fit("Search", {"estimator": 0}, [TREE], "sample_weight")) == []
+    assert _handed(_fit("Search", {"estimator": 0}, [TREE], "coef_init")) == ["argument"]
+    # a state made by the test, fitted by `on`; and one whose estimator a set_params may have changed: any class's keyword
+    made = _fit("Tree", {}, [TREE, {"estimator": "Search", "refs": {"estimator": 0}}], "coef_init", on=1)
+    assert _handed(made) == ["argument"]
+    made["calls"].insert(0, {"method": "set_params", "on": 1})
+    assert _handed(made) == []
+
+
+def test_a_steps_keyword_stands_behind_its_name_at_any_depth():
+    steps = CHAIN["refs"]
+    assert _handed(_fit("Chain", steps, [LINE], "line__coef_init")) == []
+    for wrong in ("coef_init", "lines__coef_init", "line__coef_inits", "skip__coef_init", "__coef_init"):
+        assert _handed(_fit("Chain", steps, [LINE], wrong)) == ["argument"], wrong
+    assert _handed(_fit("Search", {"estimator": 1}, [LINE, CHAIN], "line__coef_init")) == []
+    assert _handed(_fit("Search", {"estimator": 1}, [LINE, CHAIN], "coef_init")) == ["argument"]
+    # a search of a search, whose keywords are its estimator's
+    search = {"estimator": "Search", "refs": {"estimator": 0}}
+    assert _handed(_fit("Search", {"estimator": 1}, [LINE, search], "coef_init")) == []
+    # a fit that hands nothing on
+    assert _handed(_fit("Tree", {}, [], "tree__sample_weight")) == ["argument"]
+
+
+def test_a_nodes_fit_takes_a_keyword_some_fit_has():
+    def of(path, key):
+        node = _node(path, {"@state": {"@input": 0}, "X": {"@input": 1}, key: 1}, ["$s", "$x"])
+        return _handed(_session(_x("$s"), _x("$x"), node))
+    # (the node does not say what the state holds; a "$s" that is a tensor is refused under `state` alone)
+    assert "argument" not in of("Search.fit", "coef_init") and "argument" not in of("Search.fit", "line__coef_init")
+    assert "argument" in of("Search.fit", "coef_inits") and "argument" in of("Chain.fit", "coef_init")
+    assert "argument" not in of("Chain.fit", "line__coef_init") and "argument" in of("Chain.fit", "line__coef_inits")
 
 
 def test_only_earlier_answers_join_under_one_key():

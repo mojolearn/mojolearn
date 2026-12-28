@@ -8,6 +8,7 @@ gbdt/methods/stage_tree_body.mojo's; the gradients, the draw, the tree, the leaf
 host workers inside each pass; the loops here are over stages, classes and one tree's structure. HOST ONLY."""
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from core.host_parallel import host_parallelize
+from core.hostptr import read_f32
 from core.host_predict_threads import HostF32Ptr, host_predict_chunk
 from checks.fixed_point import choose_scale
 from gbdt.data.permutation import TRandom
@@ -353,6 +354,14 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
     var noise_rand = TRandom(base.random_seed)
     var feature_random = TRandom(base.random_seed ^ UInt64(0x4645415455524553))
     var detector = gbdt_eval_detector(eval)
+    if options.start != 0:
+        # (lane w1072) each row at its own starting score, another estimator's (`seed_cursor`'s words)
+        if options.start < 0 or (has_test and options.start_held <= 0):
+            raise Error("a fit that starts from an estimator needs its predictions of the held-out rows too")
+        if len(warm) == 0:
+            scores = read_f32(options.start, dim * n_rows)
+            if has_test:
+                test_scores = read_f32(options.start_held, dim * n_eval)
     if len(warm) == 1:
         scores = warm[0].start.copy()
         if has_test:

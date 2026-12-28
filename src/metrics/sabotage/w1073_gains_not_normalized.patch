@@ -1,0 +1,10 @@
+diff --git a/metrics/msel_scorer_run.mojo b/metrics/msel_scorer_run.mojo
+--- a/metrics/msel_scorer_run.mojo
++++ b/metrics/msel_scorer_run.mojo
+@@ -1696,5 +1696,5 @@
+         grades.beside(route)
+         var gain: Array[Float64, 1] = [0.0]
+-        _ = rank_request_run(route.with_kept(grades), RK_NDCG if row.metric == RANKS_NDCG else RK_DCG, scores, yt.address, w,
++        _ = rank_request_run(route.with_kept(grades), RK_DCG if row.metric == RANKS_NDCG else RK_NDCG, scores, yt.address, w,  # SABOTAGE w1073-gains-not-normalized: one gain for the other
+                              count, outs, 0, 0, Int(row.param) if row.param_given else 0, 2.0, List[Int](),
+                              Int(gain.unsafe_ptr()))

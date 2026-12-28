@@ -1,0 +1,11 @@
+diff --git a/xtrees/import_member.mojo b/xtrees/import_member.mojo
+--- a/xtrees/import_member.mojo
++++ b/xtrees/import_member.mojo
+@@ -366,6 +366,6 @@
+         var trees = slot[].per_iter() // step
+         var outputs = k if step == 1 else 1
+         out.last = max(trees // outputs, 1)
+-        out.before = outputs
++        out.before = 0  # SABOTAGE w1060-strict-leaf-shape-of-three
+     if linear:
+         _linear_range(slot, call)

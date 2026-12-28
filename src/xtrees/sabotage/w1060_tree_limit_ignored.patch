@@ -1,0 +1,10 @@
+diff --git a/xtrees/explain_member.mojo b/xtrees/explain_member.mojo
+--- a/xtrees/explain_member.mojo
++++ b/xtrees/explain_member.mojo
+@@ -1262,5 +1262,5 @@
+         xt_import_shap_explain(s[].glue, s[].twin if flat else s[].handle, Int(x.unsafe_ptr()), Int(phi),
+                                Int(y.unsafe_ptr()) if len(y) > 0 else 0, n, s[].twin_slots if flat else s[].slots,
+                                s[].twin_width if flat else s[].width, algorithm, s[].out_code, s[].out_scale,
+-                               max(limit, 0), s[].twice and algorithm == SHAP_ALGORITHM_INTERVENTIONAL)
++                               0, s[].twice and algorithm == SHAP_ALGORITHM_INTERVENTIONAL)  # SABOTAGE w1060-tree-limit-ignored
+     elif n > 0 and not other:

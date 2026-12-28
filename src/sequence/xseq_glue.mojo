@@ -24,8 +24,9 @@ from core.xseq_entry_table import (
     XS_VAR_FIT, XS_VAR_FORECAST, XS_STL, XS_STL_STRENGTH, XS_GARCH_SIMULATE, XS_ETS_FORECAST, XS_THETA_INTERVAL,
     XS_ETS_INTERVAL,
     XS_CROSTON_SCORES, XS_CROSTON_CONFORMAL, XS_CROSTON_FITTED, XS_ARIMA_INTERVAL, XS_GARCH_MEAN,
-    XS_GARCH_SCALE,
+    XS_GARCH_SCALE, XS_ETS_FORMS,
 )
+from sequence.ets_forms_impl import ets_forms_impl
 from sequence.forecast_interval_impl import (
     arima_interval_impl, series_interval_impl, croston_scores_impl, croston_conformal_impl, croston_fitted_impl,
 )
@@ -99,9 +100,9 @@ def xseq_glue_run[E: Exec](mut ex: E, op: Int, addrs: List[Int], ip: List[Int], 
     if op == XS_ETS_FORECAST:
         return ets_forecast_impl(ex, addrs, ip)
     if op == XS_THETA_INTERVAL:
-        return series_interval_impl[False](ex, addrs, ip)
+        return series_interval_impl[False](ex, addrs, ip, fp)
     if op == XS_ETS_INTERVAL:
-        return series_interval_impl[True](ex, addrs, ip)
+        return series_interval_impl[True](ex, addrs, ip, fp)
     if op == XS_CROSTON_SCORES:
         return croston_scores_impl(ex, addrs, ip)
     if op == XS_CROSTON_CONFORMAL:
@@ -114,4 +115,6 @@ def xseq_glue_run[E: Exec](mut ex: E, op: Int, addrs: List[Int], ip: List[Int], 
         return garch_scale_impl(ex, addrs, ip)
     if op == XS_ARIMA_INTERVAL:
         return arima_interval_impl(ex, addrs, ip, fp)
+    if op == XS_ETS_FORMS:
+        return ets_forms_impl(ex, addrs, ip, fp)
     raise Error("x_sequence glue: unknown operation " + String(op))

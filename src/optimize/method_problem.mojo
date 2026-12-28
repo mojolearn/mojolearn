@@ -22,8 +22,8 @@ from optimize.words import (
 
 
 @always_inline
-def opt_method_scratch(method: Int, n: Int, m: Int, meq: Int, mineq: Int) -> Int:
-    """Float32 words of one problem's scratch by `method` (a differenced trust-region one's are the plain one's;
+def opt_method_scratch(method: Int, n: Int, m: Int, meq: Int, mineq: Int, room: Int) -> Int:
+    """Float32 words of one problem's scratch by `method` (`room`: MW_ROOM, which trust-constr alone reads; a differenced trust-region one's are the plain one's;
     Newton-CG's hold the objective's words twice)."""
     if method <= MIN_TNC:
         return opt_line_scratch(n, m)
@@ -34,7 +34,7 @@ def opt_method_scratch(method: Int, n: Int, m: Int, meq: Int, mineq: Int) -> Int
     if method > MIN_KEPT:
         return opt_trust_kept_scratch(n, m)
     if method == MIN_TRUST_CONSTR:
-        return opt_trust_constr_scratch(n, m, meq, mineq)
+        return opt_trust_constr_scratch(n, m, meq, mineq) + room
     return opt_trust_scratch(n, m)
 
 
@@ -79,7 +79,11 @@ def opt_min_method_problem[METHOD: Int](bidx: Int, x0: PF, A: PF, b: PF, xo: PF,
         _opt_tnc(x, n, kind, Ab, bb, m, alpha, Int(pi[unsafe_offset=MW_MAXFEV]), Int(pi[unsafe_offset=MW_MAXCG]), pf, Int(pi[unsafe_offset=MW_BOUNDED]) != 0,
                  Int(pi[unsafe_offset=MW_SCALED]) != 0, Cb, ws, g, row)
     elif METHOD == MIN_TRUST_CONSTR:
-        opt_trust_constr(x, n, kind, Ab, bb, m, alpha, Cb, Int(pi[unsafe_offset=MW_MEQ]), Int(pi[unsafe_offset=MW_MINEQ]), maxiter, pf, ws, g, row)
+        var meq = Int(pi[unsafe_offset=MW_MEQ])
+        var mineq = Int(pi[unsafe_offset=MW_MINEQ])
+        opt_trust_constr(x, n, kind, Ab, bb, m, alpha, Cb, meq, mineq, maxiter, pf, ws, g, row,
+                         Cb.unsafe_offset((meq + mineq) * (n + 1) + 2 * n),
+                         ws.unsafe_offset(opt_trust_constr_scratch(n, m, meq, mineq)))
     else:
         # dogleg and trust-exact write their Hessian; the other two take a pointer they never read
         var whole = 0

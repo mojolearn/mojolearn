@@ -188,15 +188,13 @@ class Callee:
         # load_state_dict's named weights, SCVI.set_state): a VALUE may have any name, the core's own check reads which;
         # its arrays and a name given twice are read as any method's
         self.any_value = kind == "method" and row.get("dict_keywords") is True
-        # (lane w1034a) a fit that hands on its estimators' fit keywords, a Pipeline's as stepname__keyword: the core finds
-        # the step and refuses any other name
-        self.steps = kind == "method" and bool(row.get("fit_keywords_of"))
+        # (lanes w1034a, w1079) the param whose estimators' fits are handed every other keyword of this fit: a search's
+        # `estimator`, a Pipeline's `steps` (`Test.hands`)
+        self.hands = row.get("fit_keywords_of") if kind == "method" else None
 
     def takes(self, key):
-        """Whether `key` is an argument's name, an item of a list of arrays ("graph.atom_ptr") or a list's prefix, or a
-        step's keyword."""
-        return self.open or key in self.names or key.split(".")[0] in self.lists or key.endswith(".") \
-            or (self.steps and "__" in key.strip("_"))
+        """Whether `key` is an argument's name, an item of a list of arrays ("graph.atom_ptr") or a list's prefix."""
+        return self.open or key in self.names or key.split(".")[0] in self.lists or key.endswith(".")
 
     def takes_value(self, key):
         """`takes` of a value given by name (never of an array)."""
@@ -209,6 +207,20 @@ class Reader:
     def __init__(self, t):
         self.t = t
         self.callees = {}
+        self.words = None
+
+    def handed_by(self, fit):
+        """The keywords a fit is handed by the fit above it: every argument but its rows and its y."""
+        return Callee(fit, "method").names - CC.RESERVED_KEYWORDS - {"X", "y"}
+
+    def fit_words(self):
+        """The keywords of every class's fit: what may be handed on where a test does not say to which estimator."""
+        if self.words is None:
+            self.words = set()
+            for c in self.t["classes"].values():
+                if "fit" in c["methods"]:
+                    self.words |= self.handed_by(c["methods"]["fit"])
+        return self.words
 
     def function(self, path):
         return self.t["functions"].get(path) if isinstance(path, str) else None
@@ -494,6 +506,9 @@ class Test:
         if cls and call["method"].startswith("attribute:") and call["method"][10:] in cls["attributes"]:
             # lane w1035: a fitted attribute read among the calls answers one field of its name
             return "method", {"name": call["method"], "outputs": [{"name": call["method"][10:], "kind": "data"}]}
+        if cls and call["method"].startswith("get_params:"):
+            # lane w1076: and so does a parameter (which one the class has, gen_member_schema.py asks)
+            return "method", {"name": call["method"], "outputs": [{"name": call["method"][11:], "kind": "data"}]}
         return ("method", cls["methods"].get(call["method"])) if cls else (None, None)
 
     def outputs(self, call):
@@ -583,14 +598,62 @@ class Test:
             elif form == "numbers" and ("text" in x or "contains" in x):
                 self.refuse("output", "expect: %s answers %r as numbers, and the test states a text of it" % (whose, name))
 
+    def handed(self, made, before):
+        """The keywords that the fit of `made`, a state this test makes, hands on to the estimators it was given, each as the
+        caller writes it: the fit's own keyword over one estimator, <step>__<keyword> over named steps, at any depth
+        (tools/ops/conformance_cases.py `_forwarded`). None where the test does not say what the state holds. `before`:
+        the makes it may name, those made before it."""
+        cls = self.r.cls(made.get("estimator"))
+        fit = cls["methods"].get("fit") if cls else None
+        if fit is None:
+            return None
+        if not fit.get("fit_keywords_of"):
+            return set()
+        held = (made.get("refs") or {}).get(fit["fit_keywords_of"])
+        if isinstance(held, dict) and isinstance(held.get("names"), list) and isinstance(held.get("makes"), list):
+            held = list(zip(held["names"], held["makes"]))
+        else:
+            held = [("", held)]
+        words = set()
+        for step, k in held:
+            if step and isinstance(k, str):
+                continue  # ("passthrough", "drop": no fit)
+            if not _is_int(k) or not 0 <= k < before or not isinstance(self.makes[k], dict):
+                return None
+            below = self.handed(self.makes[k], k)
+            if below is None:
+                return None
+            below = below | self.r.handed_by(self.r.cls(self.makes[k]["estimator"])["methods"]["fit"])
+            words |= {"%s__%s" % (step, w) for w in below} if step else below
+        return words
+
+    def hands(self, callee, cls, key, call=None):
+        """Whether `key`, no argument of the fit's own, is a keyword it hands on (the manifest's "fit_keywords_of"): of the
+        estimators the test gave the state, else of any class's fit, behind a step's name where the estimators have
+        names."""
+        if not callee.hands or cls is None:
+            return False
+        on = call.get("on", -1) if call is not None else None
+        words = None
+        if not any(c.get("method") == "set_params" for c in _dicts(self.x.get("calls"))):  # (which may give another one)
+            if on == -1:
+                words = self.handed(self.x, len(self.makes))
+            elif _is_int(on) and 0 <= on < len(self.makes) and isinstance(self.makes[on], dict):
+                words = self.handed(self.makes[on], on)
+        if words is not None:
+            return key in words
+        step, _, word = key.rpartition("__")
+        named = any(p.get("name") == callee.hands and p.get("named") for p in _dicts(cls["params"]))
+        return word in self.r.fit_words() and (bool(step.strip("_")) or (not step and not named))
+
     def arguments(self, callee, whose, call):
         """A direct call's keys: its values, keywords and arrays."""
-        met = {}
+        met, cls = {}, self.on(call)[0] if callee.hands else None
         for v in _dicts(call.get("values")):
             key = v.get("key")
             if not isinstance(key, str):
                 continue
-            if not callee.takes_value(key):
+            if not callee.takes_value(key) and not self.hands(callee, cls, key, call):
                 self.refuse("argument", "%s takes no argument %r" % (whose, key))
             if v.get("kind") == "numeric_dict" and key in self.r.t["text_keyed"].get(whose, ()):
                 self.refuse("argument", "%s takes a mapping of text keys as %r, and is given numbers for keys" % (whose, key))
@@ -599,7 +662,7 @@ class Test:
                 self.refuse("argument", "%s is given %r twice" % (whose, key))
             met[key] = joins
         for key in call.get("keywords") or {} if isinstance(call.get("keywords"), dict) else ():
-            if not callee.takes_value(key):
+            if not callee.takes_value(key) and not self.hands(callee, cls, key, call):
                 self.refuse("argument", "%s takes no argument %r" % (whose, key))
             if key in met:
                 self.refuse("argument", "%s is given %r twice" % (whose, key))
@@ -608,7 +671,7 @@ class Test:
             key = a.get("key", a.get("name"))
             if not isinstance(key, str) or str(a.get("field", "")).startswith("*"):
                 continue  # ("*": every field of an earlier answer, each under its own name)
-            if not callee.takes(key):
+            if not callee.takes(key) and not self.hands(callee, cls, key, call):
                 self.refuse("argument", "%s takes no array %r" % (whose, key))
             if key in given and not callee.open and key not in callee.lists:
                 self.refuse("argument", "%s is given the array %r twice" % (whose, key))
@@ -757,7 +820,7 @@ class Test:
         callee = self.r.callee(path, row, kind)
         given = named.get("@new") if isinstance(named.get("@new"), dict) else named
         for key in given:
-            if not key.startswith("@") and not callee.takes(key):
+            if not key.startswith("@") and not callee.takes(key) and not self.hands(callee, cls, key):
                 self.refuse("argument", "%s takes no argument %r" % (path, key))
         if kind == "class":
             self.made_folds = None if placed or "@state" in named else (cls, given.get("cv"))

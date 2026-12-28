@@ -1,0 +1,12 @@
+diff --git a/optimize/trust_constr_body.mojo b/optimize/trust_constr_body.mojo
+--- a/optimize/trust_constr_body.mojo
++++ b/optimize/trust_constr_body.mojo
+@@ -126,7 +126,7 @@
+     for _ in range(12):  # small-loop(over the lifts of the diagonal)
+         for i in range(rows):  # small-loop(over the rows)
+             for j in range(rows):  # small-loop(over one row)
+-                M[unsafe_offset=i * rows + j] = G[unsafe_offset=i * rows + j]
++                M[unsafe_offset=i * rows + j] = _nd_mul(Float32(0.25), G[unsafe_offset=i * rows + j])  # SABOTAGE (w1077-normal-equation-quarter)
+             M[unsafe_offset=i * rows + i] = _nd_add(_nd_add(M[unsafe_offset=i * rows + i], _nd_mul(s[unsafe_offset=i], s[unsafe_offset=i])), lift)
+         if opt_cholesky(M, rows):
+             return

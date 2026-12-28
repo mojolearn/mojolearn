@@ -1,7 +1,19 @@
+diff --git a/core/regression_sums.mojo b/core/regression_sums.mojo
+--- a/core/regression_sums.mojo
++++ b/core/regression_sums.mojo
+@@ -101,7 +101,7 @@
+ def score_quotient(residual: Float64, spread: Float64) -> Float64:
+     """R^2 of one column of a regressor's own `score`; a target with no variance scores 1 where it is met, else 0."""
+     if spread != 0.0:
+-        return 1.0 - residual / spread
++        return Float64(Float32(1.0 - residual / spread))  # SABOTAGE w985a-score-float32: a float32 R^2 widened
+     return 1.0 if residual == 0.0 else 0.0
+
+
 diff --git a/metricsfn/member_score.mojo b/metricsfn/member_score.mojo
 --- a/metricsfn/member_score.mojo
 +++ b/metricsfn/member_score.mojo
-@@ -66,7 +66,7 @@
+@@ -72,7 +72,7 @@
      for worker in range(tasks):  # driver-loop: over the fixed chunks' partial counts
          total += counts[worker]
      _ = counts^
@@ -10,12 +22,3 @@ diff --git a/metricsfn/member_score.mojo b/metricsfn/member_score.mojo
 
 
  def member_score_accuracy_weighted(y_codes: Int, pred_codes: Int, n: Int, classes: Int,
-@@ -233,7 +233,7 @@
-         if residual - residual != 0.0 or total - total != 0.0:
-             finite = False
-         if total != 0.0:
--            values[unsafe_offset=j] = 1.0 - residual / total
-+            values[unsafe_offset=j] = Float64(Float32(1.0 - residual / total))  # SABOTAGE w985a-score-float32: a float32 R^2 widened
-         else:
-             values[unsafe_offset=j] = 1.0 if residual == 0.0 else 0.0
-     _ = len(parts)  # read through `part` and `mean` above

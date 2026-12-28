@@ -1,0 +1,10 @@
+diff --git a/xtrees/tree_import_units.mojo b/xtrees/tree_import_units.mojo
+--- a/xtrees/tree_import_units.mojo
++++ b/xtrees/tree_import_units.mojo
+@@ -374,5 +374,5 @@
+             o = Float32(1.0) if m > 0 else Float32(0.0)
+         elif objective == IMP_OBJ_LOG1PEXP:
+-            o = ftz(identical_softplus(m))  # log(1 + e^m), finite where e^m is past float32
++            o = ftz(identical_softplus(m)) if m <= Float32(88.0) else ftz(identical_exp(m))  # SABOTAGE w1060b-exponential-past-float32
+         elif objective == IMP_OBJ_SIGN_SQUARE:
+             var sq = ftz(identical_mul(m, m))

@@ -8,8 +8,8 @@ lane does not, on the host, for a box with no GPU (2026-09-14).
 HOST ONLY. Nothing here imports `max.gpu`, `std.gpu` or a `DeviceContext`,
 and no GPU binding imports this file. Each device kernel is spelled a
 SECOND time: integer atomics become serial integer loops (an integer sum no
-order can move), the float folds are DEVIATION 653's slab tree through
-`metrics/host/metrics_oracle.mojo::host_tree_sum`, and the arithmetic
+order can move), the KL divergence's fold is the binary64 tree of
+`core/regression_sums.mojo`, and the arithmetic
 leaves are `checks/numerics.mojo`'s.
 
 WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
@@ -22,13 +22,8 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
   `host_kl_divergence`       `kld_op` and `kl_divergence_launch_traced`,
                              `kl_divergence.mojo:73, 180`: the flushed
                              operands, `p == 0 -> 0`, `ftz(p * ftz(log p -
-                             log q))`, the slab tree, `canonicalize_nan`.
-  `host_log_loss`            `log_loss_chunks_kernel` and
-                             `log_loss_finalize_kernel`, `metrics/impl/
-                             log_loss.mojo:15, 38`: the probability of the
-                             true class clipped to `[eps, 1 - eps]`,
-                             `ftz(-identical_log(p))`, the slab tree, the
-                             optional `ftz(identical_div(total, n))`.
+                             log q))`, the binary64 tree of
+                             core/regression_sums.mojo, `sum_one_nan`.
   `host_confusion_matrix_i64`, `host_confusion_matrix_f32`
                              `count_labels_kernel[matrix]` and
                              `confusion_finish_kernel`, `metrics/impl/
@@ -68,8 +63,8 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
                              and the Float64 closed form.
 
 THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` already shifts every
-slab tree's chunk boundaries in `host_tree_sum` (the KL divergence, the three
-regression errors and the log loss move), and the k-NN host restatement's own
+slab tree's chunk boundaries in `host_tree_sum`, the KL divergence's first term
+moves by one, and the k-NN host restatement's own
 arm moves the embedded neighbors trustworthiness reads. The integer metrics
 (the Rand index, the confusion counts, the precision, recall and F1 ratios,
 the ranking) have no fold and are not expected to move.
@@ -86,8 +81,9 @@ from core.host_parallel import host_parallelize
 from checks.numerics import ftz, identical_div, identical_log
 from core.ranking_area import ranking_area
 from neighbors.seam_knn import seam_host_knn_search  # the nbr stack's whole host search (seam 500), once per metric call
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count_work
 from core.step_words import StepWords
+from core.regression_sums import HostF32, METRIC_SUMS_FLOAT32, SUM_VALUES, host_regression_sum, sum_one_nan
 from core.trust_cells import trust_first_place, trust_given_distance  # lane w1050: the reads of a given matrix
 from metrics.host.metrics_oracle import (
     METRICS_ORACLE_HOST_SABOTAGE,
@@ -159,6 +155,10 @@ def host_rand_score(first: List[Int32], second: List[Int32], size: Int) -> Float
 # ===========================================================================
 
 
+#: The operations of one term (two logarithms), for the split over the cores.
+comptime _KLD_WORK = 40
+
+
 def host_kld_op(model_pdf_in: Float32, candidate_pdf_in: Float32) -> Float32:
     """`kld_op`, `kl_divergence.mojo:73`."""
     var model_pdf = ftz(model_pdf_in)
@@ -170,40 +170,33 @@ def host_kld_op(model_pdf_in: Float32, candidate_pdf_in: Float32) -> Float32:
     return ftz(model_pdf * ftz(lp - lq))
 
 
-def host_kl_divergence(p: List[Float32], q: List[Float32], size: Int) raises -> Float32:
-    """`kl_divergence_launch_traced`: the per-term map, the tree, the NaN
-    washer."""
+def host_kl_divergence(p: List[Float32], q: List[Float32], size: Int) raises -> Float64:
+    """`kl_divergence_launch_traced`: the per-term map across the host's
+    cores, the binary64 tree (core/regression_sums.mojo), one NaN."""
     if size <= 0:
         raise Error("ValueError: kl_divergence: size must be positive, got " + String(size))
     var terms = List[Float32](length=size, fill=Float32(0.0))
-    for i in range(size):
-        terms[i] = host_kld_op(p[i], q[i])
-    return host_canonicalize_nan(host_tree_sum(terms, size))
+    var at = rebind[HostF32](host_list_ptr(terms))
+    var tasks = host_predict_task_count_work(size, _KLD_WORK * size)
+    var chunk = host_predict_chunk(size, tasks)
+
+    def _terms(task: Int) {imm p, imm q, imm at, imm size, imm chunk}:
+        for i in range(task * chunk, min((task + 1) * chunk, size)):
+            at[unsafe_offset=i] = host_kld_op(p[i], q[i])
+
+    host_parallelize(_terms, tasks)
+    comptime if METRIC_SUMS_FLOAT32:
+        return Float64(host_canonicalize_nan(host_tree_sum(terms, size)))
+    else:
+        comptime if METRICS_ORACLE_HOST_SABOTAGE:
+            terms[0] = ftz(terms[0] + Float32(1.0))
+        var total = host_regression_sum[SUM_VALUES, False, False](at, at, Float32(0.0), at, size)
+        _ = len(terms)  # read through its address above
+        return sum_one_nan(total)
 
 
-# ===========================================================================
-# log_loss
-# ===========================================================================
-
-
-def host_log_loss(
-    truth: List[Int32], probability: List[Float32], n: Int, k: Int, normalize: Int,
-) raises -> Float32:
-    """`log_loss`: the clipped probability of the true class, the negative
-    log, the tree, the optional mean."""
-    if n <= 0 or n > 2147483647 or k < 2 or k > 2147483647 // n:
-        raise Error("ValueError: log_loss: invalid input dimensions")
-    if n > len(truth) or n * k > len(probability) or normalize < 0 or normalize > 1:
-        raise Error("ValueError: log_loss: invalid input length or normalization")
-    var terms = List[Float32](length=n, fill=Float32(0.0))
-    for i in range(n):
-        var p = probability[i * k + Int(truth[i])]
-        p = min(max(p, Float32(0.00000011920928955078125)), Float32(0.99999988079071044921875))
-        terms[i] = ftz(-identical_log(p))
-    var total = host_tree_sum(terms, n)
-    if normalize != 0:
-        total = ftz(identical_div(total, Float32(n)))
-    return total
+# TOMBSTONE: host_log_loss (no caller) deleted 2026-12-28 by 5c1531d3a9; code recoverable at 5c1531d3a9^.
+# Restore: git apply experiments/removed/LOG_LOSS_FLOAT32_KERNEL_ENTRIES.patch after LOG_LOSS_FLOAT32_KERNEL.patch.
 
 
 # ===========================================================================
