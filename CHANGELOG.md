@@ -1572,7 +1572,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `t_` and the shuffled orders; with SGD, no momentum and a constant rate, two fits of k epochs give the weights of one
   fit of 2k, bit for bit. `fit` and `partial_fit` take `sample_weight`, and an early-stopping score is weighted by it.
   `loss='poisson'` fits counts and rates with an exponential output. Every one of them works with every
-  `operand_format`. `MLPClassifier.partial_fit` takes `sample_weight` before `classes`, as scikit-learn does.
+  `operand_format`, except that `'lbfgs'` refuses `'fp8'` and `'fp4'`, whose gradients are too coarse for it. `MLPClassifier.partial_fit` takes `sample_weight` before `classes`, as scikit-learn does.
 - **`operand_format='float64'`.** `MLPRegressor` and `MLPClassifier` compute the whole fit in double precision: the
   layer products (`linalg.matmul_fp64`'s), the activations, the loss, the gradients and the optimizer. `coefs_`,
   `intercepts_`, `loss_curve_`, predictions and probabilities are float64. The same bits come out on the CPU and on every

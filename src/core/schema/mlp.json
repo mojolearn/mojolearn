@@ -27,7 +27,7 @@
           "spellings": {"squared_error": 0, "poisson": 1},
           "enum_text": "ValueError: The 'loss' parameter of MLPRegressor must be a str among {'poisson', 'squared_error'}. Got {repr} instead.",
           "kind_texts": ["ValueError: The 'loss' parameter of MLPRegressor must be a str among {'poisson', 'squared_error'}. Got {repr} instead.", "ValueError: The 'loss' parameter of MLPRegressor must be a str among {'poisson', 'squared_error'}. Got {repr} instead.", "ValueError: The 'loss' parameter of MLPRegressor must be a str among {'poisson', 'squared_error'}. Got {repr} instead.", "", "ValueError: The 'loss' parameter of MLPRegressor must be a str among {'poisson', 'squared_error'}. Got {repr} instead."],
-          "note": "w520-s2, lane w987 (scikit-learn 1.8's MLPRegressor loss): the fit option word 3; 1 'poisson' is sequence/mlp.mojo LOSS_POISSON with the output activation ACT_EXP",
+          "note": "w520-s2, lane w987 (scikit-learn 1.9.1's MLPRegressor loss): the fit option word 3; 1 'poisson' is sequence/mlp.mojo LOSS_POISSON with the output activation ACT_EXP",
           "stage": "fit", "value": "str",
           "doc": "The loss minimized: 'squared_error' (half the mean squared error) or 'poisson' (half the Poisson deviance, for counts and rates `y` >= 0), whose network ends in an exponential, so predictions are positive and `out_activation_` is 'exp'. Every solver and every `operand_format` takes both."
         },
@@ -54,7 +54,7 @@
           "default": "adam",
           "pack": {"word": 2},
           "spellings": {"adam": 0, "sgd": 1, "lbfgs": 2},
-          "note": "lane w987 (scikit-learn 1.8 _fit_lbfgs): word 2 'lbfgs' runs sequence/mlp_lbfgs.mojo over the library's one L-BFGS (x_linear/lbfgs.mojo, x_linear/lbfgs_device.mojo), in every operand_format",
+          "note": "lane w987 (scikit-learn 1.9.1 _fit_lbfgs): word 2 'lbfgs' runs sequence/mlp_lbfgs.mojo over the library's one L-BFGS (x_linear/lbfgs.mojo, x_linear/lbfgs_device.mojo), in every operand_format whose gradient can carry it (training/mlp_lbfgs_formats.mojo refuses fp8 and fp4)",
           "enum_text": "solver must be one of ['adam', 'lbfgs', 'sgd']",
           "kind_texts": [
             "solver must be one of ['adam', 'lbfgs', 'sgd']",
@@ -65,7 +65,7 @@
           ],
           "stage": "fit",
           "value": "str",
-          "doc": "Optimizer: 'adam' and 'sgd' take a step a minibatch; 'lbfgs' minimizes the loss of all rows at once by limited-memory BFGS (ten correction pairs, a backtracking line search), often the better choice for a small dataset. It stops when the largest absolute gradient is at most `tol`, after `max_iter` iterations, when more than `max_fun` evaluations of the loss were made, or when a step no longer lowers the loss. With 'lbfgs', `n_iter_` counts its iterations and `loss_curve_` holds the loss after each; `batch_size`, `shuffle`, `early_stopping` and the learning-rate, momentum and Adam parameters have no effect, as in scikit-learn, and `partial_fit` raises AttributeError. All rows are one batch, so their activations are in memory together."
+          "doc": "Optimizer: 'adam' and 'sgd' take a step a minibatch; 'lbfgs' minimizes the loss of all rows at once by limited-memory BFGS (ten correction pairs, a backtracking line search), often the better choice for a small dataset. It stops when the largest absolute gradient is at most `tol`, after `max_iter` iterations, when more than `max_fun` evaluations of the loss were made, or when a step no longer lowers the loss. With 'lbfgs', `n_iter_` counts its iterations and `loss_curve_` holds the loss after each; `batch_size`, `shuffle`, `early_stopping` and the learning-rate, momentum and Adam parameters have no effect, as in scikit-learn, and `partial_fit` raises AttributeError. The rows are evaluated in blocks, so the memory it needs beyond the data does not grow with their number. It takes every `operand_format` except 'fp8' and 'fp4', whose gradients are too coarse for it (ValueError); with 'bfloat16', 'float16', 'int8' and 'int15' the fit ends when a step no longer changes the rounded weights for the better."
         },
         {
           "name": "activation",
@@ -122,8 +122,8 @@
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
           "value": "bool",
-          "note": "lane w987 (scikit-learn 1.8 BaseMultilayerPerceptron._fit first_pass): the fit option word 2, read once per fit by training/mlp_member.mojo (WARM START); the class check: core/member_partial_classes.mojo member_warm_same_classes",
-          "doc": "When True, a `fit` after the first starts from the fitted weights instead of new random ones. `loss_curve_`, `t_`, `best_loss_` and the count of epochs without improvement go on from the previous fit; `n_iter_` counts this fit's epochs; the optimizer starts anew (no momentum or Adam moments, the first learning rate). The shuffled orders go on too: they are the ones one longer fit would use, so with solver='sgd', momentum=0 and a constant learning rate two fits of k epochs give the weights of one fit of 2k, bit for bit. After solver='lbfgs' only the weights are carried. The features, hidden layers and outputs (for a classifier, the classes) must be the previous fit's, else ValueError."
+          "note": "lane w987 (scikit-learn 1.9.1 BaseMultilayerPerceptron._fit first_pass): the fit option word 2, read once per fit by training/mlp_member.mojo (WARM START); the class check: core/member_partial_classes.mojo member_warm_same_classes",
+          "doc": "When True, a `fit` after the first starts from the fitted weights instead of new random ones. `loss_curve_`, `t_`, `best_loss_` and the count of epochs without improvement go on from the previous fit; `n_iter_` counts this fit's epochs; the optimizer starts anew (no momentum or Adam moments, the first learning rate). The shuffled orders go on too: they are the ones one longer fit would use, so with solver='sgd', momentum=0 and a constant learning rate two fits of k epochs give the weights of one fit of 2k, bit for bit. (In scikit-learn an integer `random_state` starts its orders again at every fit.) After solver='lbfgs' only the weights are carried. The features, hidden layers and outputs (for a classifier, the classes) must be the previous fit's, else ValueError. `partial_fit` does not read it."
         },
         {
           "name": "verbose",
@@ -466,7 +466,7 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "self", "note": "lane w987 (scikit-learn 1.8's fit(X, y, sample_weight=None)): a batch's loss and gradients over its weights' sum, a weighted early-stopping score (sequence/mlp.mojo, the Poisson loss and sample weights)"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "self", "note": "lane w987 (scikit-learn 1.9.1's fit(X, y, sample_weight=None)): a batch's loss and gradients over its weights' sum, a weighted early-stopping score (sequence/mlp.mojo, the Poisson loss and sample weights)"},
         {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]", "output_dtype_from_block": true, "note": "lane w972: a model built with operand_format='float64' answers float64 rows (training/mlp_member.mojo A WIDE STATE: OUTPUTS says MEMBER_F64); every other model float32"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64"}
@@ -544,7 +544,7 @@
           "default": "adam",
           "pack": {"word": 2},
           "spellings": {"adam": 0, "sgd": 1, "lbfgs": 2},
-          "note": "lane w987 (scikit-learn 1.8 _fit_lbfgs): word 2 'lbfgs' runs sequence/mlp_lbfgs.mojo over the library's one L-BFGS (x_linear/lbfgs.mojo, x_linear/lbfgs_device.mojo), in every operand_format",
+          "note": "lane w987 (scikit-learn 1.9.1 _fit_lbfgs): word 2 'lbfgs' runs sequence/mlp_lbfgs.mojo over the library's one L-BFGS (x_linear/lbfgs.mojo, x_linear/lbfgs_device.mojo), in every operand_format whose gradient can carry it (training/mlp_lbfgs_formats.mojo refuses fp8 and fp4)",
           "enum_text": "solver must be one of ['adam', 'lbfgs', 'sgd']",
           "kind_texts": [
             "solver must be one of ['adam', 'lbfgs', 'sgd']",
@@ -555,7 +555,7 @@
           ],
           "stage": "fit",
           "value": "str",
-          "doc": "Optimizer: 'adam' and 'sgd' take a step a minibatch; 'lbfgs' minimizes the loss of all rows at once by limited-memory BFGS (ten correction pairs, a backtracking line search), often the better choice for a small dataset. It stops when the largest absolute gradient is at most `tol`, after `max_iter` iterations, when more than `max_fun` evaluations of the loss were made, or when a step no longer lowers the loss. With 'lbfgs', `n_iter_` counts its iterations and `loss_curve_` holds the loss after each; `batch_size`, `shuffle`, `early_stopping` and the learning-rate, momentum and Adam parameters have no effect, as in scikit-learn, and `partial_fit` raises AttributeError. All rows are one batch, so their activations are in memory together."
+          "doc": "Optimizer: 'adam' and 'sgd' take a step a minibatch; 'lbfgs' minimizes the loss of all rows at once by limited-memory BFGS (ten correction pairs, a backtracking line search), often the better choice for a small dataset. It stops when the largest absolute gradient is at most `tol`, after `max_iter` iterations, when more than `max_fun` evaluations of the loss were made, or when a step no longer lowers the loss. With 'lbfgs', `n_iter_` counts its iterations and `loss_curve_` holds the loss after each; `batch_size`, `shuffle`, `early_stopping` and the learning-rate, momentum and Adam parameters have no effect, as in scikit-learn, and `partial_fit` raises AttributeError. The rows are evaluated in blocks, so the memory it needs beyond the data does not grow with their number. It takes every `operand_format` except 'fp8' and 'fp4', whose gradients are too coarse for it (ValueError); with 'bfloat16', 'float16', 'int8' and 'int15' the fit ends when a step no longer changes the rounded weights for the better."
         },
         {
           "name": "activation",
@@ -612,8 +612,8 @@
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
           "value": "bool",
-          "note": "lane w987 (scikit-learn 1.8 BaseMultilayerPerceptron._fit first_pass): the fit option word 2, read once per fit by training/mlp_member.mojo (WARM START); the class check: core/member_partial_classes.mojo member_warm_same_classes",
-          "doc": "When True, a `fit` after the first starts from the fitted weights instead of new random ones. `loss_curve_`, `t_`, `best_loss_` and the count of epochs without improvement go on from the previous fit; `n_iter_` counts this fit's epochs; the optimizer starts anew (no momentum or Adam moments, the first learning rate). The shuffled orders go on too: they are the ones one longer fit would use, so with solver='sgd', momentum=0 and a constant learning rate two fits of k epochs give the weights of one fit of 2k, bit for bit. After solver='lbfgs' only the weights are carried. The features, hidden layers and outputs (for a classifier, the classes) must be the previous fit's, else ValueError."
+          "note": "lane w987 (scikit-learn 1.9.1 BaseMultilayerPerceptron._fit first_pass): the fit option word 2, read once per fit by training/mlp_member.mojo (WARM START); the class check: core/member_partial_classes.mojo member_warm_same_classes",
+          "doc": "When True, a `fit` after the first starts from the fitted weights instead of new random ones. `loss_curve_`, `t_`, `best_loss_` and the count of epochs without improvement go on from the previous fit; `n_iter_` counts this fit's epochs; the optimizer starts anew (no momentum or Adam moments, the first learning rate). The shuffled orders go on too: they are the ones one longer fit would use, so with solver='sgd', momentum=0 and a constant learning rate two fits of k epochs give the weights of one fit of 2k, bit for bit. (In scikit-learn an integer `random_state` starts its orders again at every fit.) After solver='lbfgs' only the weights are carried. The features, hidden layers and outputs (for a classifier, the classes) must be the previous fit's, else ValueError. `partial_fit` does not read it."
         },
         {
           "name": "verbose",
@@ -940,8 +940,8 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self", "note": "lane w987 (scikit-learn 1.8's fit(X, y, sample_weight=None)): a batch's loss and gradients over its weights' sum, a weighted early-stopping score (sequence/mlp.mojo, the Poisson loss and sample weights)"},
-        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?", "classes:labels[k]?"], "output": "self", "note": "lane w987: scikit-learn 1.8's order, partial_fit(X, y, sample_weight=None, classes=None); classes was third"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self", "note": "lane w987 (scikit-learn 1.9.1's fit(X, y, sample_weight=None)): a batch's loss and gradients over its weights' sum, a weighted early-stopping score (sequence/mlp.mojo, the Poisson loss and sample weights)"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?", "classes:labels[k]?"], "output": "self", "note": "lane w987: scikit-learn 1.9.1's order, partial_fit(X, y, sample_weight=None, classes=None); classes was third"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts","inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "output_dtype_from_block": true, "note": "lane w972: a model built with operand_format='float64' answers float64 rows (training/mlp_member.mojo A WIDE STATE); every other model float32"},
         {"name": "predict_log_proba", "op": "PREDICT_PROBA", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "output_dtype_from_block": true, "size_as": "predict_proba", "doc": "The natural log of predict_proba(X), shape (n_samples, n_classes), columns in the order of classes_; -inf where a probability is 0. float32, or float64 for a model built with operand_format='float64'. Raises NotFittedError before fit.", "note": "w520-s2 (scikit-learn's MLPClassifier.predict_log_proba): query 1 is training/mlp_member.mojo MLP_QUERY_LOG_PROBA, the forward's probabilities then the core's soft-float log (`_log_in_place`)"},
