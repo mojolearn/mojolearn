@@ -66,10 +66,10 @@
     },
     {
       "function": "cross_entropy",
-      "fixture": "bindings/training_cross_entropy_native_door.mojo:100 (reduction='none' with return_grad)",
+      "fixture": "lane w1047: reduction='none' with return_grad: each row's loss, log 2, and its own gradient, softmax less the target's one: [0.5 - 1, 0.5]",
       "values": [{"key": "reduction", "kind": "str", "text": "none"}, {"key": "return_grad", "kind": "bool", "integer": 1}],
       "arrays": [{"key": "input", "dtype": "F32", "rows": 1, "cols": 2, "data": [0, 0]}, {"key": "target", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}],
-      "refusal": "NotImplementedError: cross_entropy reduction='none' has no backward"
+      "expect": [{"name": "loss", "values": [0.6931471805599453], "tolerance": 1e-06}, {"name": "dlogits", "values": [-0.5, 0.5], "tolerance": 1e-06}]
     },
     {
       "function": "training.accumulation_is_aligned",

@@ -1,0 +1,9 @@
+{"source": "lane w1047 (2026-12-28; w986a runtime-refusals item 6): the training functions' options torch and transformers serve. Every value by hand (expect_source). Fault arms: tools/identity_lanes/coverage_sabotage.tsv block `# ---- lane w1047`. Not yet run.",
+ "lanes": [
+  {"lane": "identity.judged.cross-entropy-none-grad", "function": "cross_entropy", "profile": "identity",
+   "note": "cross_entropy([[0, 0], [0, ln 3]], [0, 1], reduction='none', return_grad=True): a loss for each row and each row's gradient of its own loss. Fault arm: w1047-ce-none-grad-mean (the rows' mean: every gradient halved).",
+   "values": [{"key": "reduction", "kind": "str", "text": "none"}, {"key": "return_grad", "kind": "bool", "integer": 1}],
+   "arrays": [{"key": "input", "dtype": "F32", "rows": 2, "cols": 2, "data": [0, 0, 0, 1.0986122887]}, {"key": "target", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
+   "expect": [{"name": "loss", "values": [0.6931471806, 0.2876820725], "tolerance": 1e-6}, {"name": "dlogits", "values": [-0.5, 0.5, 0.25, -0.25], "tolerance": 1e-6}],
+   "expect_source": "by hand: the probabilities are 1/2, 1/2 and 1/4, 3/4, so the losses are ln 2 and ln(4/3), and the gradient of a row's loss is its probabilities less 1 at the target"}
+ ]}

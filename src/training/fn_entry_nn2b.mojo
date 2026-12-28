@@ -421,8 +421,6 @@ def _cross_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut l
     float under 'mean' / 'sum', the (N,) float32 rows under 'none'), dlogits (1, with return_grad)."""
     var reduction = q[unsafe_offset=_Q_REDUCTION]
     var want_grad = q[unsafe_offset=_Q_RETURN_GRAD] != 0
-    if want_grad and reduction == 0:
-        raise Error("NotImplementedError: cross_entropy reduction='none' has no backward")
     var logits = _arr(a, q, _A0)
     if len(logits.dims) != 2:
         raise Error("ValueError: cross_entropy logits must be 2-D (N,V)")
