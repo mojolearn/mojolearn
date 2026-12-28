@@ -14,7 +14,8 @@ value of the solve stays on the device; every decision is made by a cell.
 
 LAUNCHES AND READS. An iteration (a step tried, accepted or rejected) is four launches: the partial sums of K'y, the
 primal step, the partial sums of K xbar and K Dx, the dual step. THE ADAPTIVE STEP (lane w1038) adds none and no read:
-its sums are folded by the cells of the two steps, and the step is judged on the device by the last cell of the next
+its sums are folded by cells of the dual step's launch (which are a chunk of rows each for it, where they were a row
+each: optimize/lp_body.mojo TWO BUFFERS, WHAT IT COSTS), and the step is judged on the device by the last cell of the next
 iteration's first launch (optimize/lp_body.mojo WHERE THE STEP IS JUDGED), so the host never learns of a rejection
 between two reads: a rejected step is one of the iterations it queued. A check is five more (the last step is judged
 first: one launch of one cell) and one read; a restart three. At the default 64 iterations between checks that is 4.1

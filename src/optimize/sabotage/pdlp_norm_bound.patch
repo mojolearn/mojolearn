@@ -1,7 +1,7 @@
 diff --git a/optimize/lp_body.mojo b/optimize/lp_body.mojo
 --- a/optimize/lp_body.mojo
 +++ b/optimize/lp_body.mojo
-@@ -703,7 +703,7 @@
+@@ -706,7 +706,7 @@
          for c in range(L.cn):  # native data loop (over the chunks)
              most = opt_max(most, ws[L.sc + c * PD_SUMS])
          var step = ws[L.st + PS_SET + LF_STEP]

@@ -1,7 +1,7 @@
 diff --git a/optimize/lp_body.mojo b/optimize/lp_body.mojo
 --- a/optimize/lp_body.mojo
 +++ b/optimize/lp_body.mojo
-@@ -99,6 +99,7 @@
+@@ -102,6 +102,7 @@
  addressed from one block. No allocation, no launch, no Python.
  """
  from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, identical_exp, identical_log, ftz

@@ -1,7 +1,7 @@
 diff --git a/optimize/lp_body.mojo b/optimize/lp_body.mojo
 --- a/optimize/lp_body.mojo
 +++ b/optimize/lp_body.mojo
-@@ -503,7 +503,7 @@
+@@ -506,7 +506,7 @@
      var inter = opt_abs(cross)
      var accept = True
      var after = eta

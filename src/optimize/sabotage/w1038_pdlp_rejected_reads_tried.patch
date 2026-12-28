@@ -1,12 +1,12 @@
 diff --git a/optimize/lp_body.mojo b/optimize/lp_body.mojo
 --- a/optimize/lp_body.mojo
 +++ b/optimize/lp_body.mojo
-@@ -735,7 +735,7 @@
-         var xs = L.xs + cur * n
-         var xst = L.xs + (1 - cur) * n
-         var y = L.y + cur * m
+@@ -734,7 +734,7 @@
+         # Dx = x+ - x; the weighted sum with x+ in it
+         var cur = Int(ws[L.st + PS_CUR])
+         var other = 1 - cur
 -        var part = L.pc + cur * n * L.cm
 +        var part = L.pc + Int(ws[L.st + PS_SPEC]) * n * L.cm  # SABOTAGE (w1038-pdlp-rejected-reads-tried): the partial sums of the step last tried, the point's or not
-         var tau = ws[L.st + PS_TAU]
-         var eta = ws[L.st + PS_ETA]
-         var moved = Float32(0)
+         var gj = _nd_add(ws[L.c + t], _pd_col[SPREAD](L, ws, t, L.y + cur * m, part))
+         var old = ws[L.x + cur * n + t]
+         var xn = opt_clamp(_nd_sub(old, _nd_mul(ws[L.st + PS_TAU], gj)), ws[L.lo + t], ws[L.hi + t])

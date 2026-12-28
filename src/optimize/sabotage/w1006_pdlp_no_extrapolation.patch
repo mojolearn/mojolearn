@@ -1,12 +1,12 @@
 diff --git a/optimize/lp_body.mojo b/optimize/lp_body.mojo
 --- a/optimize/lp_body.mojo
 +++ b/optimize/lp_body.mojo
-@@ -744,7 +744,7 @@
-             var old = ws[x + j]
-             var xn = opt_clamp(_nd_sub(old, _nd_mul(tau, gj)), ws[L.lo + j], ws[L.hi + j])
-             var gone = _nd_sub(xn, old)
--            ws[L.xb + j] = _nd_sub(_nd_add(xn, xn), old)
-+            ws[L.xb + j] = xn  # SABOTAGE (w1006-pdlp-no-extrapolation): the dual step reads x+, not 2 x+ - x
-             ws[L.dx + j] = gone
-             ws[xt + j] = xn
-             ws[xst + j] = _nd_add(ws[xs + j], _nd_mul(eta, xn))
+@@ -738,7 +738,7 @@
+         var gj = _nd_add(ws[L.c + t], _pd_col[SPREAD](L, ws, t, L.y + cur * m, part))
+         var old = ws[L.x + cur * n + t]
+         var xn = opt_clamp(_nd_sub(old, _nd_mul(ws[L.st + PS_TAU], gj)), ws[L.lo + t], ws[L.hi + t])
+-        ws[L.xb + t] = _nd_sub(_nd_add(xn, xn), old)
++        ws[L.xb + t] = xn  # SABOTAGE (w1006-pdlp-no-extrapolation): the dual step reads x+, not 2 x+ - x
+         ws[L.dx + t] = _nd_sub(xn, old)
+         ws[L.x + other * n + t] = xn
+         ws[L.xs + other * n + t] = _nd_add(ws[L.xs + cur * n + t], _nd_mul(ws[L.st + PS_ETA], xn))
