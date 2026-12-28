@@ -50,7 +50,7 @@ from core.member_schema_types import (
 )
 from core.member_schema_types import SchemaNested  # lane w640b: a nested standalone layer (seq_spec_form_words)
 from core.cluster_member_words import member_words_append_text
-from sequence.moe_act import moe_act_code
+from sequence.moe_act_words import moe_act_code
 from core.member_schema_text import (
     schema_text_repr, schema_text_type, schema_text_str, schema_parse_float, schema_parse_int, schema_word_put,
     schema_characters,

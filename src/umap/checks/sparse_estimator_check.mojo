@@ -16,7 +16,7 @@ from umap.estimator import fuzzy_graph_from_data_reference
 from umap.curve import fit_umap_curve
 from umap.graph import fuzzy_simplicial_graph
 from umap.optimizer import optimize_layout, optimize_layout_identical_reference
-from umap.params import UMAPParams
+from umap.params import UMAPParams, umap_layout_epochs
 from umap.host.sparse_graph_host import sparse_fuzzy_simplicial_graph
 from umap.sparse_estimator import (
     sparse_fit_transform, sparse_fuzzy_graph_from_data, sparse_spectral_initialize,
@@ -54,9 +54,7 @@ def fit_case(
     # switches to CSR, so this gate cannot become sparse-versus-sparse.
     # Match the existing estimator's epoch default, curve fit, arguments,
     # and dense optimizer dispatch exactly.
-    var epochs = params.n_epochs
-    if epochs == 0:
-        epochs = 200
+    var epochs = umap_layout_epochs(params.n_epochs, n, False)
     var curve = fit_umap_curve(params.min_dist, params.spread)
     var expected = optimize_layout(
         ctx, initial_dense^, dense.weights, n, params.n_components, epochs,

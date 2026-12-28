@@ -1,0 +1,12 @@
+diff --git a/core/member_score_labels.mojo b/core/member_score_labels.mojo
+--- a/core/member_score_labels.mojo
++++ b/core/member_score_labels.mojo
+@@ -43,7 +43,7 @@
+
+     def _rows(task: Int) {mut numbers, imm given, imm own_codes, imm rows, imm chunk}:
+         for i in range(task * chunk, min((task + 1) * chunk, rows)):  # native input marshaling: this task's labels
+-            numbers[i] = given[Int(own_codes[i])]
++            numbers[i] = min(given[Int(own_codes[i])], 1.0)  # SABOTAGE w999a-unseen-label-dropped: an unseen label above 1 is read as 1
+
+     if tasks <= 1:
+         _rows(0)

@@ -1,0 +1,8 @@
+diff --git a/core/session_queue.mojo b/core/session_queue.mojo
+--- a/core/session_queue.mojo
++++ b/core/session_queue.mojo
+@@ -106,3 +106,3 @@
+             or name == SPECIAL_FN_CTX_SLOT or name == SPECIAL_LSE_CTX_SLOT or name == FFT_CTX_SLOT
+             or name == SIGNAL_CTX_SLOT or name == XDECOMP_CTX_SLOT or name == PKPD_EXPM_CTX_SLOT
+-            or name == OPTIMIZE_CTX_SLOT or name == PREPROCESSING_CTX_SLOT or on_science_queue(name))
++            or name == OPTIMIZE_CTX_SLOT or on_science_queue(name))  # SABOTAGE w999-scaler-slot-unlisted (lane w999): the scalers on a queue of their own

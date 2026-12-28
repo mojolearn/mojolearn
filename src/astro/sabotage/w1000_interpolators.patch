@@ -1,0 +1,29 @@
+diff --git a/astro/rotation_body.mojo b/astro/rotation_body.mojo
+--- a/astro/rotation_body.mojo
++++ b/astro/rotation_body.mojo
+@@ -553,7 +553,7 @@
+                 i.lower_to(RT_ERROR, Int32(t))
+             var k = _segment(u, q.a0, q.a4, x, True)
+             var start = u.load(q.a0 + k)
+-            var part = ddiv(dsub(x, start), dsub(u.load(q.a0 + k + 1), start))
++            var part = dsub(x, start)  # SABOTAGE (w1000-interpolators): the time itself, not its part of the segment
+             var from_q = _q(u, q.a1 + 4 * k)
+             var v = q_to_rotvec(q_product(q_inverse(from_q), _q(u, q.a1 + 4 * k + 4)))
+             _put_q(u, q.a3 + 4 * t, q_product(from_q, q_of_rotvec(v_scale(v, part))))
+@@ -600,7 +600,6 @@
+             if row + q.a5 < q.a4:
+                 var high = at + RT_ROW * q.a5
+                 var by_high = _over_block(_m(u, at + 18), _m(u, high + 9))
+-                d = _m_add(d, m_product(by_high, _m(u, high)))
+                 b = v_add(b, m_apply(by_high, _v(u, high + 27)))
+                 after = m_product(by_high, _m(u, high + 18))
+             _put_m(u, at, m_product(by_low, _m(u, low)))
+@@ -648,7 +647,7 @@
+                 _put_q(u, q.a3 + 4 * t, q_product(_q(u, q.a6 + 4 * k), q_of_rotvec(v)))
+             else:
+                 var three = num[3.0]()
+-                var dot = v_add(v_scale(v_add(v_scale(c3, dmul(three, h)), v_scale(c2, D64_TWO)), h), c1)
++                var dot = v_add(v_scale(v_add(v_scale(c3, dmul(three, h)), c2), h), c1)  # SABOTAGE (w1000-interpolators)
+                 var rate = rotvec_dot_to_rate(v)
+                 if q.a5 == 1:
+                     _put_v(u, q.a3 + 3 * t, m_apply(rate, dot))

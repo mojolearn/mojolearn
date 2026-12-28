@@ -1,0 +1,12 @@
+diff --git a/astro/rotation_math.mojo b/astro/rotation_math.mojo
+--- a/astro/rotation_math.mojo
++++ b/astro/rotation_math.mojo
+@@ -155,7 +155,7 @@
+     var c = dcos_small(r)
+     var turn = dto_int(k) & 3
+     if turn == 1:
+-        return SIMD[DType.uint64, 2](c, dneg(s))
++        return SIMD[DType.uint64, 2](s, c)  # SABOTAGE (w1000-quarter-turn-wrong): the quarter taken off is not put back
+     if turn == 2:
+         return SIMD[DType.uint64, 2](dneg(s), dneg(c))
+     if turn == 3:

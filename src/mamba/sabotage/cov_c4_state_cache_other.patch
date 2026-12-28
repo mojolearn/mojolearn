@@ -1,0 +1,12 @@
+diff --git a/mamba/nn_block_member.mojo b/mamba/nn_block_member.mojo
+--- a/mamba/nn_block_member.mojo
++++ b/mamba/nn_block_member.mojo
+@@ -2391,7 +2391,7 @@
+     var cached = st[].cached
+     var held = min(cached, window) if window > 0 else cached
+     st[].view = List[Float32](length=b * kv * held * hd, fill=0.0)
+-    var src = _F32P(unsafe_from_address=st[].piece_ptr(which))  # a lent state: the caller's buffer
++    var src = _F32P(unsafe_from_address=st[].piece_ptr(1 - which))  # SABOTAGE cov-c4-state-cache-other: the other cache
+     var dst = st[].view.unsafe_ptr()
+     if window == 0:
+         if held > 0:

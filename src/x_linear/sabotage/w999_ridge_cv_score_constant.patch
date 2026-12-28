@@ -1,0 +1,24 @@
+diff --git a/x_linear/ridgecv.mojo b/x_linear/ridgecv.mojo
+--- a/x_linear/ridgecv.mojo
++++ b/x_linear/ridgecv.mojo
+@@ -155,7 +155,7 @@
+     if (residual & D64_INF) == D64_INF:  # a system singular in float32: its predictions are no number, whatever the target
+         return D64_NAN
+     if total == D64_ZERO:
+-        return D64_ONE if residual == D64_ZERO else D64_ZERO
++        return D64_ZERO  # SABOTAGE w999-ridge-cv-score-constant: an exact prediction of a constant target scores 0
+     return dsub(D64_ONE, ddiv(residual, total))
+
+
+diff --git a/x_linear/door_run.mojo b/x_linear/door_run.mojo
+--- a/x_linear/door_run.mojo
++++ b/x_linear/door_run.mojo
+@@ -1071,7 +1071,7 @@
+     if sums[2] - sums[2] != 0.0:
+         raise Error("mojolearn metrics: y_pred contains NaN or infinity; remove or replace the non-finite values first")
+     if sums[3] == 0.0:
+-        return 1.0 if sums[2] == 0.0 else 0.0  # a target with no variance (r2_score's force_finite)
++        return 0.0  # SABOTAGE w999-ridge-cv-score-constant
+     return 1.0 - sums[2] / sums[3]
+
+

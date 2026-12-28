@@ -136,6 +136,39 @@ def optimize_sparse_layout_identical_reference(
     return embedding^
 
 
+@always_inline
+def umap_layout_scalar_checks(
+    initial_words: Int,
+    graph_samples: Int,
+    n_samples: Int,
+    n_components: Int,
+    n_epochs: Int,
+    initial_learning_rate: Float32,
+    negative_sample_rate: Int,
+    repulsion_strength: Float32,
+    a: Float32,
+    b: Float32,
+) raises:
+    """The device layout's scalar refusals, the serial loop's messages in its order
+    (`optimize_sparse_layout_identical_on_device`'s own statements, moved here unchanged and inlined into it: lane
+    w1008; the density-augmented layout, umap/densmap_fit.mojo, refuses by the same call). `initial_words`: the
+    start's length; `graph_samples`: the graph's vertex count."""
+    if n_samples < 2 or (n_components < 1 or n_components > 32):
+        raise Error("UMAP optimizer supports at least two samples in 1 to 32 dimensions")
+    if initial_words != n_samples * n_components or graph_samples != n_samples:
+        raise Error("UMAP optimizer input shape mismatch")
+    if not isfinite(initial_learning_rate) or not isfinite(repulsion_strength) or (
+        not isfinite(a) or not isfinite(b)
+    ):
+        raise Error("UMAP optimizer scalar parameters must be finite")
+    if n_epochs < 1 or not (initial_learning_rate > Float32(0.0)):
+        raise Error("UMAP optimizer needs positive epochs and learning rate")
+    if negative_sample_rate < 0 or repulsion_strength < Float32(0.0):
+        raise Error("UMAP optimizer negative sampling parameters are invalid")
+    if not (a > Float32(0.0)) or not (b > Float32(0.0)):
+        raise Error("UMAP optimizer curve parameters must be positive")
+
+
 def optimize_sparse_layout_identical_on_device(
     ctx: DeviceContext,
     initial_embedding: List[Float32],
@@ -151,20 +184,8 @@ def optimize_sparse_layout_identical_on_device(
     seed: UInt64,
 ) raises -> List[Float32]:
     """The IDENTICAL device optimizer behind the serial loop's refusals (same messages, same order), kernel-matrix row `umap_device_optimizer_for`."""
-    if n_samples < 2 or (n_components < 1 or n_components > 32):
-        raise Error("UMAP optimizer supports at least two samples in 1 to 32 dimensions")
-    if len(initial_embedding) != n_samples * n_components or graph.n_samples != n_samples:
-        raise Error("UMAP optimizer input shape mismatch")
-    if not isfinite(initial_learning_rate) or not isfinite(repulsion_strength) or (
-        not isfinite(a) or not isfinite(b)
-    ):
-        raise Error("UMAP optimizer scalar parameters must be finite")
-    if n_epochs < 1 or not (initial_learning_rate > Float32(0.0)):
-        raise Error("UMAP optimizer needs positive epochs and learning rate")
-    if negative_sample_rate < 0 or repulsion_strength < Float32(0.0):
-        raise Error("UMAP optimizer negative sampling parameters are invalid")
-    if not (a > Float32(0.0)) or not (b > Float32(0.0)):
-        raise Error("UMAP optimizer curve parameters must be positive")
+    umap_layout_scalar_checks(len(initial_embedding), graph.n_samples, n_samples, n_components, n_epochs,
+                              initial_learning_rate, negative_sample_rate, repulsion_strength, a, b)
     # The graph's validation, the positive-edge check and the init check run
     # on the device, in this order (`umap_sparse_graph_to_device`).
     return optimize_sparse_layout_identical_device(

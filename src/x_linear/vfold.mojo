@@ -91,6 +91,17 @@ def vpart_abssum(a: FP, ia: Int, p: Int, c: Int) -> Float32:
 
 
 @always_inline
+def vpart_wabs(th: FP, toff: Int, d: Int, stride: Int, q: Int, c: Int) -> Float32:
+    """`vpart_wsq`'s entries, |w| in place of w*w (the l1 penalty)."""
+    var acc = Float32(0)
+    var hi = min(c * VCH + VCH, q)
+    for e in range(c * VCH, hi):
+        var k = e // d
+        acc = fa(acc, fabs(ld(th, toff + k * stride + (e - k * d))))
+    return acc
+
+
+@always_inline
 def vpart_sum(a: FP, ia: Int, p: Int, c: Int) -> Float32:
     """Chunk c's entries folded ascending from zero with fa (lane w698: the SGD validation score's sums)."""
     var acc = Float32(0)
@@ -110,6 +121,8 @@ def _vpart[kind: Int](a: FP, ia: Int, b: FP, ib: Int, p: Int, d: Int, stride: In
         return vpart_abssum(a, ia, p, c)
     elif kind == 4:
         return vpart_sum(a, ia, p, c)
+    elif kind == 5:
+        return vpart_wabs(a, ia, d, stride, p, c)
     else:
         return vpart_wsq(a, ia, d, stride, p, c)
 
@@ -204,4 +217,9 @@ def vsum(t: Team, a: FP, ia: Int, p: Int, parts: FP) -> Float32:
 def vwsq(t: Team, th: FP, toff: Int, d: Int, stride: Int, kp: Int, parts: FP) -> Float32:
     """sum over kp classes and j < d of th[toff + k stride + j]^2."""
     return _vfold[2, VOP_SUM](t, th, toff, th, toff, kp * d, d, stride, parts)
+
+
+def vwabs(t: Team, th: FP, toff: Int, d: Int, stride: Int, kp: Int, parts: FP) -> Float32:
+    """sum over kp classes and j < d of |th[toff + k stride + j]|."""
+    return _vfold[5, VOP_SUM](t, th, toff, th, toff, kp * d, d, stride, parts)
 

@@ -58,6 +58,20 @@ rounding the Python exports apply, so the bits are unchanged.
                      is the fuzzy graph and enters at the layout. The fitted graph is published into `out`
                      when its indptr is not 0, as the fits publish it.)
 
+  UMAP_OP_FIT_DENS   a [x (0: the fit reads the graph below), embedding, initial (0: spectral), target (0: none),
+                        ab (0: not asked), rad_orig (0: not asked), rad_emb (0: not asked), graph indptr (0: the fit
+                        reads x), graph indices, graph data, out indptr (0: not asked), out indices, out data]
+                     p UMAP_OP_FIT_EX's 12 Int words (the option word always sent) + [graph nnz, densmap (0 / 1)]
+                     f UMAP_OP_FIT_EX's 10 float words + [dens_lambda, dens_frac, dens_var_shift]
+                                                                        -> n_components
+                     (lane w1008: the fit of UMAP(densmap=True) and of UMAP(output_dens=True). `rad_orig` and
+                     `rad_emb` are n float32 each, the log local radius of every row in the input space and in the
+                     embedding (umap-learn's rad_orig_ / rad_emb_; NaN for a row without a neighbour). The graph,
+                     when given, is UMAP_OP_FIT_KNN's: the k-NN distance CSR of metric='precomputed', n + 1 int64, nnz
+                     int32 and nnz float32 words, and then d = n and x = 0. `ab` as the fits' (four 4-byte words with
+                     the option word's components bit); `out` the fitted graph's CSR, as the supplied-graph fits
+                     publish it. On the device column x may be a slot word.)
+
 THE FITTED OUTPUTS (lane sc-ann-1-umap, 2026-11-28): UMAP_OP_FIT and UMAP_OP_FIT_EX take four more addresses
 after their own (6 and 8 in all): the fitted graph's CSR `indptr` (n + 1 int64), `indices` (int32) and `data`
 (float32), each `umap_graph_capacity` words (umap/graph_out.mojo), and `ab` (2 float32, the curve's a and b
@@ -102,7 +116,10 @@ comptime UMAP_OP_FIT_GRAPH = 5
 #: (`fit(X, graph=...)`).
 comptime UMAP_OP_FIT_KNN = 6
 comptime UMAP_OP_FIT_CONN = 7
-comptime UMAP_OPERATION_COUNT = 8
+#: UMAP(densmap=True) and UMAP(output_dens=True) (lane w1008; umap/densmap_cells.mojo): the fit with the
+#: density-augmented layout and / or the local radii of the two spaces. Only a fit that asks for either sends it.
+comptime UMAP_OP_FIT_DENS = 8
+comptime UMAP_OPERATION_COUNT = 9
 #: The door's metric code of `metric="precomputed"` (bindings/umap_parameters_native_door.mojo). Never sent to a
 #: kernel: the supplied-graph operations send the euclidean word (-1), as they search nothing.
 comptime UMAP_METRIC_PRECOMPUTED = -3
@@ -147,6 +164,10 @@ def umap_ops_check_layout(operation: Int, na: Int, np: Int, nf: Int) raises:
     # the supplied-graph fits after every earlier operation (lane sc-umap-graph-1): the others' tests are unchanged
     elif operation == UMAP_OP_FIT_KNN or operation == UMAP_OP_FIT_CONN:
         if na == 10 and np == 13 and nf == 10:
+            return
+    # the density fit after every earlier operation (lane w1008): the others' tests are unchanged
+    elif operation == UMAP_OP_FIT_DENS:
+        if na == 13 and np == 14 and nf == 13:
             return
     else:
         raise Error("umap ops: unknown operation " + String(operation))
@@ -362,6 +383,50 @@ def umap_fit_supplied_call(entry: NativeDescriptorCall, operation: Int, embeddin
     floats.append(cfg.curve_b)
     floats.append(target.weight)
     return native_descriptor_call(entry, operation, addresses, ints, floats)
+
+
+@fieldwise_init
+struct UmapDensityWords(Copyable, Movable):
+    """The density words of one fit (lane w1008; umap/params.mojo `UmapDensity`): densmap, its three numbers, and the
+    two radii destinations (host addresses of n float32 each, 0: not asked)."""
+    var densmap: Bool
+    var dens_lambda: Float64
+    var dens_frac: Float64
+    var dens_var_shift: Float64
+    var rad_orig: Int
+    var rad_emb: Int
+
+
+def umap_fit_dens_call(entry: NativeDescriptorCall, x: Int, embedding: Int, initial: Int, n: Int, d: Int,
+                       cfg: UmapConfigWords, target: UmapTargetWords, options: Int, out_ab: Int,
+                       dens: UmapDensityWords, graph_indptr: Int, graph_indices: Int, graph_data: Int,
+                       nnz: Int, out_indptr: Int, out_indices: Int, out_data: Int) raises -> Int:
+    """UMAP_OP_FIT_DENS (module docstring): the fit with densmap or output_dens, from X (`graph_indptr` 0) or from a
+    supplied k-NN distance CSR (`x` 0, `d` = n, `cfg`'s metric word the euclidean -1 as the supplied-graph fits send
+    it; `out_*` the fitted graph's three stores, 0: not asked). Returns n_components."""
+    var addresses: List[Int] = [x, embedding, initial, target.address, out_ab, dens.rad_orig, dens.rad_emb,
+                                graph_indptr, graph_indices, graph_data, out_indptr, out_indices, out_data]
+    var ints: List[Int] = [n, d]
+    var floats = List[Float64]()
+    _base_words(ints, floats, cfg)
+    ints.append(cfg.negative_sample_rate)
+    ints.append(cfg.metric)
+    ints.append(target.kind)
+    ints.append(target.dims)
+    ints.append(target.n_neighbors)
+    ints.append(options)
+    ints.append(nnz)
+    ints.append(1 if dens.densmap else 0)
+    floats.append(cfg.learning_rate)
+    floats.append(cfg.repulsion_strength)
+    floats.append(cfg.metric_arg)
+    floats.append(cfg.curve_a)
+    floats.append(cfg.curve_b)
+    floats.append(target.weight)
+    floats.append(dens.dens_lambda)
+    floats.append(dens.dens_frac)
+    floats.append(dens.dens_var_shift)
+    return native_descriptor_call(entry, UMAP_OP_FIT_DENS, addresses, ints, floats)
 
 
 def _fit_ex_words(mut ints: List[Int], mut floats: List[Float64], cfg: UmapConfigWords, target: UmapTargetWords,

@@ -8,7 +8,7 @@ the same order and with the same texts, then `UMAPParams`. Every float word
 is rounded with `Float32(Float64)`, the exports' `Float32(Float64(py=...))`.
 No Python.
 """
-from umap.params import UMAPParams, UMAP_SPECTRAL_COMPONENTS
+from umap.params import UMAPParams, UmapDensity, UMAP_SPECTRAL_COMPONENTS
 from umap.neighbors_entry_table_umap import UMAP_FIT_WORD_IVF, UMAP_FIT_WORD_COMPONENTS
 
 comptime UmapWordPtr = MutPointer[Int, MutUntrackedOrigin]
@@ -68,6 +68,26 @@ def umap_fit_supplied_config(a: UmapWordPtr, p: UmapWordPtr, f: UmapFloatPtr) ra
     entry count, f UMAP_OP_FIT_EX's ten. The fit's decoding of the first
     twelve."""
     return _fit_ex_params(a[unsafe_offset=1] != 0, a[unsafe_offset=2], p, 12, f)
+
+
+def umap_fit_dens_config(a: UmapWordPtr, p: UmapWordPtr, f: UmapFloatPtr) raises -> UMAPParams:
+    """UMAP_OP_FIT_DENS (lane w1008): a [x, embedding, initial, target, ab, rad_orig, rad_emb, graph indptr, indices,
+    data, out indptr, indices, data], p UMAP_OP_FIT_EX's twelve Int words (the option word always sent) then the graph's stored entry count and
+    the densmap word, f UMAP_OP_FIT_EX's ten then the three density numbers. The fit's decoding of the first
+    twelve."""
+    return _fit_ex_params(a[unsafe_offset=2] != 0, a[unsafe_offset=3], p, 12, f)
+
+
+def umap_fit_dens_words(a: UmapWordPtr, p: UmapWordPtr, f: UmapFloatPtr) raises -> UmapDensity:
+    """UMAP_OP_FIT_DENS' density words (umap/params.mojo `UmapDensity`), refused in umap-learn's words when out of
+    range. The densmap word is 0 or 1."""
+    var word = p[unsafe_offset=13]
+    if word != 0 and word != 1:
+        raise Error("umap ops: unknown densmap word " + String(word))
+    var dens = UmapDensity(word != 0, Float32(f[unsafe_offset=10]), f[unsafe_offset=11],
+                           Float32(f[unsafe_offset=12]), a[unsafe_offset=5], a[unsafe_offset=6])
+    dens.validate()
+    return dens^
 
 
 def _fit_ex_params(init_given: Bool, target_addr: Int, p: UmapWordPtr, np: Int,

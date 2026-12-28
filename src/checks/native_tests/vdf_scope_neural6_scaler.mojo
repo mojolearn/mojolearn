@@ -4,8 +4,8 @@
 """THE SCALER PROGRAM ROUTES ON A FOLD (lane vdf-scope-neural6, 2026-11-24): the StandardScaler / MinMaxScaler member
 (core/scaler_member.mojo `scaler_member_v2`) over a model-selection fold kept in the preprocessing member store, on the
 paths that run the scaler cores' x_prep programs (core/scaler_core.mojo): a NaN X (fit and transform), sample weights
-(fit), a fitted all-NaN column (the per-column NaN restore). Those programs now read the fold from an x_prep store copy
-of the member slot (core/scaler_slot_runs.mojo, the ranges runner's slot input) instead of a host gather.
+(fit), a fitted all-NaN column (the per-column NaN restore). Those programs read the fold from an x_prep store slot over
+the member slot's words (core/scaler_slot_runs.mojo, the ranges runner's slot input) instead of a host gather.
 
 Three arms over two folds of one X, each output compared bit for bit:
   scoped: the whole X (and weights) plus int32 row numbers in a real `resident()` scope with a pin, on the GPU route
@@ -22,7 +22,8 @@ Outputs per fold: the transform of the test rows (it reads every fitted statisti
             finite transform)
 In every case the x_prep store holds exactly the slots it held before (each copy freed) and the scope closes clean.
 
-Fail-proof edits (each must fail its case): in `scaler_slot_to_xprep` copy `words - 1` words (cases 0-3); in
+Fail-proof edits (each must fail its case): in `scaler_slot_to_xprep` give a `create`d slot in place of the shared
+one (cases 0-3: the programs read words nobody wrote); in
 `ScalerTableCalls.run_slot` bring back from `out_lo + 1` (cases 0, 2); in `_transform_restore` pass `x_slot` -1 on
 the slot route (case 3: the restore reads unset host words).
 """
