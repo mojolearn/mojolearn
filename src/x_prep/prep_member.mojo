@@ -367,8 +367,11 @@ from x_prep.sc_prep import SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_SEURAT_V3
 # lane w550-a1 (audit w550-a1a: the Session's elements and kw_args): FunctionTransformer's function words
 from x_prep.sc_prep import ft_code_known, ft_keys_taken, ft_words
 from core.sparse_result import sparse_csr_result  # lane sparse2: HighlyVariableGenes' CSR RESULT (a leaf module)
-from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM  # lane w999: OneHotEncoder's
-from core.member_device_io import member_handoff_read_view, member_handoff_route, member_is_handoff
+from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM  # lane w999: `_prep_member`
+from core.member_abi import MEMBER_DEVICE_X_FIT
+from core.member_device_io import (
+    member_handoff_finite, member_handoff_read_view, member_is_handoff,
+)
 from core.sparse_result import dense_f32_result  # fix-csmoke audit: TargetEncoder's held fit output
 from x_prep.prep_encode_ordinal_run import (
     OrdinalApply, OrdinalInverse, ordinal_transform_stage, ordinal_inverse_stage, ordinal_cards_clash,
@@ -1088,7 +1091,7 @@ def _enc_arena_at(call: _Call, prog: EncProgram, given: Bool, estimator: String,
 def _dst_arena_given(call: _Call, layout: PrepDstArena, n: Int, d: Int, estimator: String) raises -> Bool:
     """Checks `call.dst` (the caller's arena under MEMBER_DST_ARENA when the
     layout has one, else the n x d output) and says which it is."""
-    _dense(call[].dst, "the output buffer", estimator)
+    _dst_rows(call, estimator)
     if (call[].flags & MEMBER_DST_ARENA) != 0 and layout.words > 0:
         if call[].dst.rows != 1 or call[].dst.cols != layout.words:
             raise Error("ValueError: the caller's arena holds the program's " + String(layout.words) + " host words")
@@ -1705,7 +1708,13 @@ def _missing_kind(slot: _Slot) -> Bool:
 def _func_validate(slot: _Slot, call: _Call) raises:
     """validate=True (scikit-learn's check_array of X): one pass over X's words on the host's cores, once per call of a
     transformer that asks for it; one compare otherwise."""
-    if slot[].words[_FUNC_VALIDATE_WORD] == 0.0 or not call[].x.dense_host(MEMBER_F32):
+    if slot[].words[_FUNC_VALIDATE_WORD] == 0.0:
+        return
+    if member_is_handoff(call[].x):
+        if not member_handoff_finite(call[].route, call[].x):  # on the device
+            raise Error("ValueError: " + admitted_finite_wording(String("FunctionTransformer"), "X"))
+        return
+    if not call[].x.dense_host(MEMBER_F32):
         return
     if not host_all_finite_f32_strided(call[].x.data, call[].x.cols * 4, 4, call[].x.rows, call[].x.cols):
         raise Error("ValueError: " + admitted_finite_wording(String("FunctionTransformer"), "X"))
@@ -1745,6 +1754,59 @@ def _handed(view: MemberMatrix, what: String, estimator: String) raises:
         raise Error("TypeError: a " + estimator + " member reads " + what + " as a float32 hand-off slot")
 
 
+# THE DEVICE HAND-OFF of a chain's steps (`_prep_member`, MEMBER_DEVICE_*): X in a slot is the program's input record as
+# any resident X is (`_x_record`); a slot dst takes the output words out of the run's own arena on the device, in place of
+# the image's output region and of the copy home. One compare each for a host view.
+
+
+def _x_rows(call: _Call, estimator: String) raises:
+    """X as the operation reads it: a dense host float32 view, or a hand-off slot read whole."""
+    if not member_is_handoff(call[].x):
+        _dense(call[].x, "X", estimator)
+        return
+    _handed(call[].x, "X", estimator)
+    if call[].row_index.rows > 0:
+        raise Error("TypeError: a " + estimator + " member reads a hand-off X whole (no row index)")
+
+
+def _dst_rows(call: _Call, estimator: String) raises:
+    """The output rows: a dense host float32 view, or a hand-off slot."""
+    if member_is_handoff(call[].dst):
+        _handed(call[].dst, "the output buffer", estimator)
+    else:
+        _dense(call[].dst, "the output buffer", estimator)
+
+
+def _region(call: _Call) -> Bool:
+    """Whether a large output may take the image's output region, which goes to the host."""
+    return (call[].route.flags & PREP_ROUTE_OUT) != 0 and not member_is_handoff(call[].dst)
+
+
+def _slot_record(mut inputs: List[XprepRunInput], offset: Int, words: Int, slot: Int):
+    """The record of an answer kept in slot `slot` (x_prep/x_prep_native_owner_run.mojo), in its place by offset: the run
+    lists the words between two records as the ones to bring home."""
+    var at = len(inputs)
+    while at > 0 and inputs[at - 1].offset > offset:  # small-loop(a program's few input records)
+        at -= 1
+    inputs.insert(at, XprepRunInput(offset, words, 0, -slot - 2, False, 0, False, 0, 0, 0))
+
+
+def _kept_in_slot(call: _Call, mut inputs: List[XprepRunInput], offset: Int, words: Int) -> Bool:
+    """With a hand-off dst, the output's `words` words at `offset` go there and none comes home; else False."""
+    if not member_is_handoff(call[].dst):
+        return False
+    _slot_record(inputs, offset, words, call[].dst.data)
+    return True
+
+
+def _kept_by(call: _Call, mut prog: EncProgram, offset: Int, words: Int) -> Bool:
+    """`_kept_in_slot` of an `EncProgram`, whose records `_enc_run` makes."""
+    if not member_is_handoff(call[].dst):
+        return False
+    prog.keep_in_slot(offset, words, call[].dst.data)
+    return True
+
+
 def _whole(call: _Call, estimator: String) raises:
     """Every column of X; a row index is a dense host int32 / int64 vector
     (the fold's rows of the WHOLE X the caller hands, MEMBER_CAN_ROW_INDEX)."""
@@ -1781,7 +1843,7 @@ def _x_input(call: _Call, words: Int) -> XprepRunInput:
 def _fit_robust(slot: _Slot, call: _Call) raises:
     var estimator = _name(slot)
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
+    _x_rows(call, estimator)
     if call[].weights.rows > 0:
         raise Error("TypeError: a " + estimator + " member takes no sample_weight")
     if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
@@ -1790,7 +1852,7 @@ def _fit_robust(slot: _Slot, call: _Call) raises:
     var d = call[].x.cols
     var project = call[].fit_output == MEMBER_OP_TRANSFORM
     if project:
-        _dense(call[].dst, "the output buffer", estimator)
+        _dst_rows(call, estimator)
         if call[].dst.rows != n or call[].dst.cols != d:
             raise Error("ValueError: the output buffer holds one value per element of X")
     var centering = slot[].words[1] != 0.0
@@ -1818,6 +1880,7 @@ def _fit_robust(slot: _Slot, call: _Call) raises:
     inputs.append(XprepRunInput(plan.fractions, 3, Int(fraction_values.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
     var program = List[Int32]()
     robust_fit_program(program, plan, unit, centering, scaling)
+    var stays = fused and _kept_in_slot(call, inputs, dest, n * d)
     _execute(call, arena, plan.host, plan.scratch, 0, 0, program, inputs)
     _ = held^  # the fold words X's record addresses live past the run
     _ = fraction_values^
@@ -1832,7 +1895,7 @@ def _fit_robust(slot: _Slot, call: _Call) raises:
     slot[].features = d
     slot[].scalars = [Float64(d)]
     slot[].fitted = True
-    if fused:
+    if fused and not stays:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=ap.unsafe_offset(dest), count=n * d)
     _ = arena^
     if project and not fused:
@@ -1845,8 +1908,8 @@ def _transform_robust(slot: _Slot, call: _Call) raises:
         raise Error("NotFittedError: This RobustScaler instance is not fitted yet. Call 'fit' with appropriate "
                     + "arguments before using transform.")
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
-    _dense(call[].dst, "the output buffer", estimator)
+    _x_rows(call, estimator)
+    _dst_rows(call, estimator)
     var n = _rows(call)
     var d = slot[].features
     robust_check_features(call[].x.cols, d)
@@ -1856,7 +1919,7 @@ def _transform_robust(slot: _Slot, call: _Call) raises:
     var has_scale = len(slot[].scale) > 0
     # The door's plan (x_prep/robust_native_run.mojo robust_apply_plan): center_ and scale_ after X, the output
     # region for a large output.
-    var plan = robust_apply_plan(n, d, has_center, has_scale, (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    var plan = robust_apply_plan(n, d, has_center, has_scale, _region(call))
     var dest = plan.dest
     var dev_out = plan.dev_out
     var arena = HostZeroArena(max(plan.host, 1))
@@ -1871,11 +1934,12 @@ def _transform_robust(slot: _Slot, call: _Call) raises:
     robust_apply_program(program, plan)
     # THE STATE'S DEVICE COPY (lane pyout-w6-L6e): center_ / scale_ kept in the caller's scope as the door kept them.
     _dev_inputs(Int(slot), call, inputs, List[Int](), 0)
+    var stays = _kept_in_slot(call, inputs, dest, n * d)
     # A large output comes back through the image's output region straight
     # into the caller's buffer (the door's output store).
     _execute(call, arena, plan.host, 0, call[].dst.data if dev_out else 0, n * d if dev_out else 0, program, inputs)
     _ = held^  # the fold words X's record addresses live past the run
-    if not dev_out:
+    if not dev_out and not stays:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(dest), count=n * d)
     _ = arena^
@@ -1886,7 +1950,7 @@ def _fit_maxabs(slot: _Slot, call: _Call) raises:
     caller's X: the same arena layout, program and fused fit_transform."""
     var estimator = _name(slot)
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
+    _x_rows(call, estimator)
     if call[].weights.rows > 0:
         raise Error("TypeError: a " + estimator + " member takes no sample_weight")
     if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
@@ -1895,7 +1959,9 @@ def _fit_maxabs(slot: _Slot, call: _Call) raises:
     var d = call[].x.cols
     var project = call[].fit_output == MEMBER_OP_TRANSFORM
     var flags = call[].route.flags
-    var direct = (flags & PREP_ROUTE_MAXABS_DIRECT) != 0 and call[].row_index.rows == 0
+    # (the direct fit uploads a host X: a hand-off X, there already, is the program's own input)
+    var direct = ((flags & PREP_ROUTE_MAXABS_DIRECT) != 0 and call[].row_index.rows == 0
+                  and not member_is_handoff(call[].x))
     var work = slot[].words[2] != 0.0
     # MEMBER_DST_ARENA (fit_transform): the fused program runs in the caller's arena (the door's fit arena) and the
     # scaled X stays there for the caller's `xprep_take` at plan.dest; else the transform after the fit runs in the
@@ -1919,6 +1985,7 @@ def _fit_maxabs(slot: _Slot, call: _Call) raises:
     var held = PrepXHeld()
     inputs.append(_x_input(call, n * d, held))
     var address = call[].dst.data if in_dst else Int(arena.unsafe_ptr())
+    var stays = plan.fused and _kept_in_slot(call, inputs, plan.dest, n * d)
     _execute_at(call, address, plan.host, plan.scratch, 0, 0, program, inputs, List[Int]())
     _ = held^  # the fold words X's record addresses live past the run
     var ap = _F32P(unsafe_from_address=address)
@@ -1933,7 +2000,7 @@ def _fit_maxabs(slot: _Slot, call: _Call) raises:
     slot[].features = d
     slot[].scalars = [Float64(d), Float64(n)]
     slot[].fitted = True
-    if plan.fused and not in_dst:
+    if plan.fused and not in_dst and not stays:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=ap.unsafe_offset(plan.dest), count=n * d)
     _ = arena^
     if project and not plan.fused:
@@ -1972,7 +2039,7 @@ def _transform_maxabs(slot: _Slot, call: _Call) raises:
         raise Error("NotFittedError: This MaxAbsScaler instance is not fitted yet. Call 'fit' with appropriate "
                     + "arguments before using transform.")
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
+    _x_rows(call, estimator)
     var n = _rows(call)
     var d = slot[].features
     maxabs_check_features(call[].x.cols, d)
@@ -1981,7 +2048,7 @@ def _transform_maxabs(slot: _Slot, call: _Call) raises:
     var has_scale = len(slot[].scale) > 0
     var given = _dst_arena_given(call, prep_dst_arena(PREP_KIND_MAXABS, n, d, has_scale, call[].route.flags), n, d,
                                  estimator)
-    var plan = maxabs_apply_plan(n, d, has_scale, (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    var plan = maxabs_apply_plan(n, d, has_scale, _region(call))
     # MEMBER_DST_ARENA: the run is in the caller's arena (the door's `xprep_storage(host)`), nothing is copied; else
     # an arena of the member's own and one copy into the n x d `dst`.
     var arena = HostZeroArena(unallocated=True) if given else HostZeroArena(max(plan.host, 1))
@@ -1993,12 +2060,13 @@ def _transform_maxabs(slot: _Slot, call: _Call) raises:
     var program = List[Int32]()
     maxabs_apply_program(program, plan, _maxabs_clip(slot))
     _dev_inputs(Int(slot), call, inputs, List[Int](), 0)  # THE STATE'S DEVICE COPY: scale_ (lane pyout-w6-L6e)
+    var stays = _kept_in_slot(call, inputs, plan.dest, n * d)
     # A large output comes back through the image's output region straight
     # into the caller's buffer (the door's output store).
     _execute_at(call, call[].dst.data if given else Int(arena.unsafe_ptr()), plan.host, 0,
                 call[].dst.data if plan.dev_out else 0, n * d if plan.dev_out else 0, program, inputs, List[Int]())
     _ = held^  # the fold words X's record addresses live past the run
-    if not plan.dev_out and not given:
+    if not plan.dev_out and not given and not stays:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(plan.dest), count=n * d)
     _ = arena^
@@ -2080,7 +2148,7 @@ def _inverse_scale(slot: _Slot, call: _Call) raises:
                 inv_center[j] = -(slot[].center[j] / slot[].scale[j])
             else:
                 inv_center[j] = -slot[].center[j]
-    var plan = robust_apply_plan(n, d, has_center, has_scale, (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    var plan = robust_apply_plan(n, d, has_center, has_scale, _region(call))
     var dest = plan.dest
     var dev_out = plan.dev_out
     var arena = HostZeroArena(max(plan.host, 1))
@@ -2108,7 +2176,7 @@ def _fit_stateless(slot: _Slot, call: _Call) raises:
     (nothing is uploaded or computed); fit_transform then transforms."""
     var estimator = _name(slot)
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
+    _x_rows(call, estimator)
     if call[].weights.rows > 0:
         raise Error("TypeError: a " + estimator + " member takes no sample_weight")
     if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
@@ -2126,7 +2194,7 @@ def _transform_stateless(slot: _Slot, call: _Call) raises:
     # lane w17-core (FOLLOWUPS 12:40: scikit-learn's Normalizer / Binarizer need no fit, requires_fit False in
     # core/schema/prep.json): an unfitted state transforms X at its own width; a fitted one keeps its width check
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
+    _x_rows(call, estimator)
     var n = _rows(call)
     var d = slot[].features if slot[].fitted else call[].x.cols
     if call[].x.cols != d:
@@ -2161,39 +2229,41 @@ def _transform_stateless(slot: _Slot, call: _Call) raises:
             raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
         inputs.append(XprepRunInput(words, 1, Int(threshold.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
         _stage(program, OP_BINARIZE, words, 0, words, words, out)
+        var stays = _kept_in_slot(call, inputs, out, words)
         var arena = HostZeroArena(unallocated=True) if given else HostZeroArena(max(host, 1))
         _execute_at(call, call[].dst.data if given else Int(arena.unsafe_ptr()), host, 0, 0, 0, program, inputs,
                     List[Int]())
         _ = held^  # the fold words X's record addresses live past the run
         _ = threshold^
-        if not given:
+        if not given and not stays:
             unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
                 src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(out), count=words)
         _ = arena^
         return
     # Normalizer (the door's _normalizer_apply): a large output comes back
     # through the image's output region straight into the caller's buffer.
-    var dev_out = words >= OUT_MIN_WORDS and (call[].route.flags & PREP_ROUTE_OUT) != 0
+    var dev_out = words >= OUT_MIN_WORDS and _region(call)
     var host = words + (0 if dev_out else words)
     if host + (words if dev_out else 0) > _INT32_BOUND:
         raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
     _stage(program, OP_NORMALIZE, n, 0, n, d, Int(word), host if dev_out else words)
+    var stays = _kept_in_slot(call, inputs, words, words)
     var arena = HostZeroArena(unallocated=True) if given else HostZeroArena(max(host, 1))
     _execute_at(call, call[].dst.data if given else Int(arena.unsafe_ptr()), host, 0,
                 call[].dst.data if dev_out else 0, words if dev_out else 0, program, inputs, List[Int]())
     _ = held^  # the fold words X's record addresses live past the run
-    if not dev_out and not given:
+    if not dev_out and not given and not stays:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(words), count=words)
     _ = arena^
 
 
 def _fit_begin(slot: _Slot, call: _Call) raises:
-    # The checks every fit shares: whole dense host X, no weights, the one
-    # fit output a transformer has.
+    # The checks every fit shares: whole X (dense host rows or a hand-off
+    # slot), no weights, the one fit output a transformer has.
     var estimator = _name(slot)
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
+    _x_rows(call, estimator)
     if call[].weights.rows > 0:
         raise Error("TypeError: a " + estimator + " member takes no sample_weight")
     if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
@@ -2277,7 +2347,7 @@ def _transform_poly(slot: _Slot, call: _Call) raises:
     if not slot[].fitted:
         raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
+    _x_rows(call, estimator)
     var n = _rows(call)
     var d = slot[].features
     if call[].x.cols != d:
@@ -2285,7 +2355,7 @@ def _transform_poly(slot: _Slot, call: _Call) raises:
                     + String(d))
     var fortran = (call[].flags & MEMBER_DST_F_ORDER) != 0
     var layout = prep_poly_dst_arena(n, d, len(slot[].center), len(slot[].scale), fortran, call[].route.flags)
-    _dense(call[].dst, "the output buffer", estimator)
+    _dst_rows(call, estimator)
     var given = (call[].flags & MEMBER_DST_ARENA) != 0 and layout.words > 0
     if given:
         if call[].dst.rows != 1 or call[].dst.cols != layout.words:
@@ -2301,7 +2371,7 @@ def _transform_poly(slot: _Slot, call: _Call) raises:
     var so = io + len(slot[].center)
     var out = so + len(slot[].scale)
     var fo = out + words
-    var dev_out = fortran and words >= OUT_MIN_WORDS and (call[].route.flags & PREP_ROUTE_OUT) != 0
+    var dev_out = fortran and words >= OUT_MIN_WORDS and _region(call)
     var host = out + words + (words if fortran and not dev_out else 0)
     if host + (words if dev_out else 0) > _INT32_BOUND:
         raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
@@ -2316,12 +2386,13 @@ def _transform_poly(slot: _Slot, call: _Call) raises:
         _stage(program, OP_TRANSPOSE, words, out, n, nout, host if dev_out else fo)
     var arena = HostZeroArena(unallocated=True) if given else HostZeroArena(host)
     _dev_inputs(Int(slot), call, inputs, List[Int](), 0)  # THE STATE'S DEVICE COPY: the term table (lane pyout-w6-L6e)
+    var stays = _kept_in_slot(call, inputs, fo if fortran else out, words)
     # A large F-order output comes back through the image's output region straight into the caller's buffer (the
     # door's output store).
     _execute_at(call, call[].dst.data if given else Int(arena.unsafe_ptr()), host, 0,
                 call[].dst.data if dev_out else 0, words if dev_out else 0, program, inputs, List[Int]())
     _ = held^  # the fold words X's record addresses live past the run
-    if not given and not dev_out:
+    if not given and not dev_out and not stays:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(fo if fortran else out), count=words)
     _ = arena^
@@ -2388,7 +2459,7 @@ def _apply_quantile(slot: _Slot, call: _Call, inverse: Bool) raises:
     if not slot[].fitted:
         raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
+    _x_rows(call, estimator)
     var n = _rows(call)
     var d = slot[].features
     if call[].x.cols != d:
@@ -2410,7 +2481,7 @@ def _apply_quantile(slot: _Slot, call: _Call, inverse: Bool) raises:
     var qo = words
     var ro = qo + nq * d
     var out = ro + nq
-    var dev_out = words >= OUT_MIN_WORDS and (call[].route.flags & PREP_ROUTE_OUT) != 0
+    var dev_out = words >= OUT_MIN_WORDS and _region(call)
     var host = out + (0 if dev_out else words)
     if host + (words if dev_out else 0) > _INT32_BOUND:
         raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
@@ -2422,13 +2493,14 @@ def _apply_quantile(slot: _Slot, call: _Call, inverse: Bool) raises:
     var program = List[Int32]()
     _stage(program, OP_QT_INVERSE if inverse else OP_QT_APPLY, words, 0, n, d, qo, nq, ro, 1 if normal else 0, out)
     _dev_inputs(Int(slot), call, inputs, List[Int](), 0)  # THE STATE'S DEVICE COPY: quantiles, references
+    var stays = _kept_in_slot(call, inputs, out, words)
     var arena = HostZeroArena(unallocated=True) if given else HostZeroArena(max(host, 1))
     # A large output comes back through the image's output region straight
     # into the caller's buffer (the door's output store).
     _execute_at(call, call[].dst.data if given else Int(arena.unsafe_ptr()), host, 0,
                 call[].dst.data if dev_out else 0, words if dev_out else 0, program, inputs, List[Int]())
     _ = held^  # the fold words X's record addresses live past the run
-    if not given and not dev_out:
+    if not given and not dev_out and not stays:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(out), count=words)
     _ = arena^
@@ -2490,7 +2562,7 @@ def _apply_power(slot: _Slot, call: _Call, inverse: Bool) raises:
     if not slot[].fitted:
         raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
+    _x_rows(call, estimator)
     var n = _rows(call)
     var d = slot[].features
     if call[].x.cols != d:
@@ -2525,7 +2597,7 @@ def _apply_power(slot: _Slot, call: _Call, inverse: Bool) raises:
         host += d
         inputs.append(XprepRunInput(mo, d, Int(slot[].center.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
         inputs.append(XprepRunInput(so, d, Int(slot[].scale.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
-    var dev_out = words >= OUT_MIN_WORDS and (call[].route.flags & PREP_ROUTE_OUT) != 0
+    var dev_out = words >= OUT_MIN_WORDS and _region(call)
     var out = host
     if not dev_out:
         host += words
@@ -2545,11 +2617,12 @@ def _apply_power(slot: _Slot, call: _Call, inverse: Bool) raises:
     var program = List[Int32]()
     _stage(program, OP_PT_INVERSE if inverse else OP_PT_APPLY, words, 0, n, d, lo, method, mo, so, out, ao, ko)
     _dev_inputs(Int(slot), call, inputs, List[Int](), 0)  # THE STATE'S DEVICE COPY: lambdas_ and the scaler words
+    var stays = _kept_in_slot(call, inputs, out, words)
     var arena = HostZeroArena(unallocated=True) if given else HostZeroArena(max(host, 1))
     _execute_at(call, call[].dst.data if given else Int(arena.unsafe_ptr()), host, 0,
                 call[].dst.data if dev_out else 0, words if dev_out else 0, program, inputs, List[Int]())
     _ = held^  # the fold words X's record addresses live past the run
-    if not given and not dev_out:
+    if not given and not dev_out and not stays:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(out), count=words)
     _ = arena^
@@ -2654,8 +2727,7 @@ def _enc_run_gathered(call: _Call, mut prog: EncProgram, seconds: List[Int], out
     if scoped:
         _dev_inputs(state, call, inputs, prog.inout_ranges, prog.scratch_size)
     if len(prog.slot_output) == 3:  # (lane w999: a hand-off dst; one length test for every other run)
-        inputs.append(XprepRunInput(prog.slot_output[0], prog.slot_output[1], 0, -prog.slot_output[2] - 2, False, 0, False,
-                                    0, 0, 0))
+        _slot_record(inputs, prog.slot_output[0], prog.slot_output[1], prog.slot_output[2])
     var host = prog.host
     var scratch = prog.scratch_size
     # `at` nonzero: the caller's zeroed arena of the program's host words (MEMBER_DST_ARENA; lane pyout-w4g-L6).
@@ -2860,7 +2932,7 @@ def _fit_kbins(slot: _Slot, call: _Call) raises:
     order and words. The weights of a fold are its rows of the whole X's."""
     var estimator = _name(slot)
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
+    _x_rows(call, estimator)
     if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
         member_unsupported(estimator, call[].fit_output)
     var n = _rows(call)
@@ -2959,8 +3031,8 @@ def _transform_kbins(slot: _Slot, call: _Call) raises:
         for j in range(len(widths)):  # driver-loop: over the fitted per-column bin counts
             cols += widths[j]
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
-    _dense(call[].dst, "the output buffer", estimator)
+    _x_rows(call, estimator)
+    _dst_rows(call, estimator)
     if call[].x.cols != d:
         raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
@@ -2978,10 +3050,11 @@ def _transform_kbins(slot: _Slot, call: _Call) raises:
     var prog = EncProgram(slot[].words[7] != 0.0)
     var request = KBinsApply(n, d, 0, 1, len(slot[].center), 2, len(slot[].scale), Int(slot[].scalars[1]), onehot,
                              widths^)
-    var result = kbins_transform_stage(prog, request, (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    var result = kbins_transform_stage(prog, request, _region(call))
+    var stays = _kept_by(call, prog, result, n * cols)
     var seconds: List[Int] = [Int(slot[].center.unsafe_ptr()), Int(slot[].scale.unsafe_ptr())]
     var arena = _enc_run(call, prog, seconds, call[].dst.data, True, call[].dst.data if given else 0, Int(slot))
-    if prog.out_words == 0 and not given:
+    if prog.out_words == 0 and not given and not stays:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(result), count=n * cols)
     _ = arena^
@@ -3046,7 +3119,7 @@ def _inverse_kbins(slot: _Slot, call: _Call) raises:
         return
     var prog = EncProgram(slot[].words[7] != 0.0)
     var request = KBinsInverse(n, cols, 0, ordinal, widths^, 1, len(slot[].center), Int(slot[].scalars[1]))
-    var plan = kbins_inverse_stage(prog, request, (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    var plan = kbins_inverse_stage(prog, request, _region(call))
     var seconds: List[Int] = [Int(slot[].center.unsafe_ptr())]
     var arena = _enc_run(call, prog, seconds, call[].dst.data, True, call[].dst.data if given else 0, Int(slot))
     _ = len(prog.consts_f)  # the program's own input words live past the run
@@ -3156,7 +3229,7 @@ def _fit_spline(slot: _Slot, call: _Call) raises:
     then answers their positive count (zero weights move the layout)."""
     var estimator = _name(slot)
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
+    _x_rows(call, estimator)
     if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
         member_unsupported(estimator, call[].fit_output)
     var n = _rows(call)
@@ -3191,12 +3264,13 @@ def _fit_spline(slot: _Slot, call: _Call) raises:
         # MEMBER_DST_ARENA: the caller's arena of the door's layout (`prep_spline_fit_dst_arena`; the output stays
         # there at the program's `applied` words), else the n x features output (or, in the image's output region,
         # the door's output store).
-        _dense(call[].dst, "the output buffer", estimator)
+        _dst_rows(call, estimator)
         in_arena = (call[].flags & MEMBER_DST_ARENA) != 0
         if not in_arena and (call[].dst.rows != n or call[].dst.cols != features):
             raise Error("ValueError: the output buffer holds " + String(features) + " values per row of X")
     var prog = EncProgram(w[unsafe_offset=10] != 0.0)
-    var plan = spline_fit_stage(prog, request, (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    var plan = spline_fit_stage(prog, request, _region(call))
+    var stays = apply and _kept_by(call, prog, plan.applied, n * features)
     var at = 0
     if in_arena:
         prog.check_bound()
@@ -3227,7 +3301,7 @@ def _fit_spline(slot: _Slot, call: _Call) raises:
     slot[].fitted = True
     if apply:
         # In the caller's arena the applied block is already where the caller takes it.
-        if not in_arena and prog.out_words == 0 and n * features > 0:
+        if not in_arena and not stays and prog.out_words == 0 and n * features > 0:
             unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
                 src=_F32P(unsafe_from_address=ap).unsafe_offset(plan.applied), count=n * features)
         _ = arena^
@@ -3288,9 +3362,9 @@ def _transform_spline(slot: _Slot, call: _Call) raises:
     if not slot[].fitted:
         raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
+    _x_rows(call, estimator)
     if not csr:
-        _dense(call[].dst, "the output buffer", estimator)
+        _dst_rows(call, estimator)
     var d = slot[].features
     if call[].x.cols != d:
         raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
@@ -3332,7 +3406,8 @@ def _transform_spline(slot: _Slot, call: _Call) raises:
         csr_answer_hold(prog, n * features)
     var request = SplineApply(n, d, 0, 1, len(slot[].center), nk, k, Int(w[unsafe_offset=4]), features, w[unsafe_offset=7] != 0.0, fortran,
                               check, check and w[unsafe_offset=8] != 0.0, check and w[unsafe_offset=9] != 0.0)
-    var plan = spline_transform_stage(prog, request, (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    var plan = spline_transform_stage(prog, request, _region(call))
+    var stays = not csr and _kept_by(call, prog, plan.transposed if fortran else plan.applied, n * features)
     var kept = CsrSelectPlan(0, 0, 0)
     if csr:
         # (a value has degree + 1 splines at most, whatever the extrapolation: x_prep/spline.mojo `spline_apply_unit`)
@@ -3358,7 +3433,7 @@ def _transform_spline(slot: _Slot, call: _Call) raises:
                 raise Error("ValueError: mojolearn: X contains values beyond the limits of the knots")
     if csr:
         _csr_answer_take(call, Int(arena.unsafe_ptr()), kept, n, features, MEMBER_F32)
-    elif prog.out_words == 0 and not given:
+    elif prog.out_words == 0 and not given and not stays:
         var at = plan.transposed if fortran else plan.applied
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(at), count=n * features)
@@ -3422,8 +3497,8 @@ def _transform_missing(slot: _Slot, call: _Call) raises:
     if not slot[].fitted:
         raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
-    _dense(call[].dst, "the output buffer", estimator)
+    _x_rows(call, estimator)
+    _dst_rows(call, estimator)
     var n = _rows(call)
     var d = slot[].features
     if call[].x.cols != d:
@@ -3436,9 +3511,10 @@ def _transform_missing(slot: _Slot, call: _Call) raises:
     if n * m == 0 and not counts:
         return
     var prog = EncProgram(slot[].words[9] != 0.0)
-    var region = (call[].route.flags & PREP_ROUTE_OUT) != 0
+    var region = _region(call)
     var plan = missing_indicator_stage(prog, n, d, 0, slot[].words[2] != 0.0, slot[].words[3],
         _index_words(slot[].anchor), counts, slot[].words[5] != 0.0, region)
+    var stays = n * m > 0 and _kept_by(call, prog, plan.out, n * m)
     var arena = _enc_run(call, prog, List[Int](), call[].dst.data, True)  # no fitted block among the inputs
     _ = len(prog.consts_f)  # the program's own input words live past the run
     if counts:
@@ -3454,7 +3530,7 @@ def _transform_missing(slot: _Slot, call: _Call) raises:
         if new_cols.byte_length() > 0:
             raise Error("ValueError: The features [" + new_cols + "] have missing values in transform but have no "
                         + "missing values in fit.")
-    if prog.out_words == 0 and n * m > 0:
+    if prog.out_words == 0 and n * m > 0 and not stays:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(plan.out), count=n * m)
     _ = arena^
@@ -3525,8 +3601,8 @@ def _transform_imputer(slot: _Slot, call: _Call) raises:
     if not slot[].fitted:
         raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
-    _dense(call[].dst, "the output buffer", estimator)
+    _x_rows(call, estimator)
+    _dst_rows(call, estimator)
     var n = _rows(call)
     var d = slot[].features
     if call[].x.cols != d:
@@ -3551,11 +3627,12 @@ def _transform_imputer(slot: _Slot, call: _Call) raises:
     var prog = EncProgram(slot[].words[9] != 0.0)
     var request = ImputerApply(n, d, 0, mark, missing, 1, len(slot[].scale),
         _index_words(slot[].extra), _index_words(slot[].anchor))
-    var region = (call[].route.flags & PREP_ROUTE_OUT) != 0
+    var region = _region(call)
     var out = imputer_transform_stage(prog, request, region)
+    var stays = _kept_by(call, prog, out, n * cols)
     var seconds: List[Int] = [Int(slot[].scale.unsafe_ptr())]
     var arena = _enc_run(call, prog, seconds, call[].dst.data, True, call[].dst.data if given else 0, Int(slot))
-    if prog.out_words == 0 and not given:
+    if prog.out_words == 0 and not given and not stays:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(out), count=n * cols)
     _ = arena^
@@ -4033,8 +4110,8 @@ def _texts_apply(slot: _Slot, call: _Call) raises:
         enc_texts_apply(slot[].texts, call[].x, call[].x_text, call[].x_text_info, _name(slot))
 
 
-def _onehot_texts_handed(slot: _Slot, call: _Call) raises:
-    """OneHotEncoder's transform of a hand-off X by a state fitted on a column of texts (lane w999): the texts' places are
+def _texts_handed(slot: _Slot, call: _Call) raises:
+    """An encoder's transform of a hand-off X by a state fitted on a column of texts (lane w999): the texts' places are
     kept on the host, so the rows come home once, counted (core/member_device_io.mojo THE FALLBACK). A carrier hands such
     a state its table of texts on the host; only an X of numbers alone reaches this."""
     var given = call[].x
@@ -4043,7 +4120,12 @@ def _onehot_texts_handed(slot: _Slot, call: _Call) raises:
     call[].x = MemberMatrix(Int(rows.unsafe_ptr()), given.rows, given.cols)
     try:
         _texts_apply(slot, call)
-        _transform_onehot(slot, call, 0)
+        if slot[].kind() == PREP_KIND_ONEHOT:
+            _transform_onehot(slot, call, 0)
+        elif slot[].kind() == PREP_KIND_ORDINAL:
+            _transform_ordinal(slot, call, 0)
+        else:
+            _transform_target(slot, call)
     finally:
         call[].x = given
     _ = len(rows)  # read through its address by the transform
@@ -4379,8 +4461,8 @@ def _transform_ordinal(slot: _Slot, call: _Call, inverse: Int) raises:
         raise Error(_prep_not_fitted(estimator))
     var e = _enc_words(slot, call, False, d)
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
-    _dense(call[].dst, "the output buffer", estimator)
+    _x_rows(call, estimator)
+    _dst_rows(call, estimator)
     if call[].x.cols != d:
         raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
@@ -4408,6 +4490,7 @@ def _transform_ordinal(slot: _Slot, call: _Call, inverse: Int) raises:
                                w[unsafe_offset=7] if any_missing else 0.0)
     var prog = EncProgram(slot[].words[3] != 0.0)
     var plan = ordinal_transform_stage(prog, request)
+    var stays = _kept_by(call, prog, plan.encoded, n * d)
     var seconds: List[Int] = [Int(slot[].center.unsafe_ptr()), Int(slot[].scale.unsafe_ptr())]
     if held:
         seconds = [codes]
@@ -4422,7 +4505,7 @@ def _transform_ordinal(slot: _Slot, call: _Call, inverse: Int) raises:
     if e.given:
         call[].value = Float64(plan.encoded)
         call[].out_cols = plan.unknown
-    else:
+    elif not stays:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(plan.encoded), count=n * d)
     _ = arena^
@@ -4522,14 +4605,9 @@ def _transform_onehot(slot: _Slot, call: _Call, inverse: Int) raises:
     var csr = _csr_answer(call) and not e.given
     var there = member_is_handoff(call[].dst)
     _whole(call, estimator)
-    if member_is_handoff(call[].x):
-        _handed(call[].x, "X", estimator)
-    else:
-        _dense(call[].x, "X", estimator)
-    if there:
-        _handed(call[].dst, "the output buffer", estimator)
-    elif not csr:
-        _dense(call[].dst, "the output buffer", estimator)
+    _x_rows(call, estimator)
+    if not csr:
+        _dst_rows(call, estimator)
     if call[].x.cols != d:
         raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
@@ -4562,12 +4640,12 @@ def _transform_onehot(slot: _Slot, call: _Call, inverse: Int) raises:
     var prog = EncProgram(slot[].words[3] != 0.0)
     if csr and total > 0:
         csr_answer_hold(prog, n * total)
-    var plan = onehot_transform_stage(prog, request, (call[].route.flags & PREP_ROUTE_OUT) != 0 and not there)
+    var plan = onehot_transform_stage(prog, request, _region(call))
     var kept = CsrSelectPlan(0, 0, 0)
     if csr and total > 0:
         kept = csr_answer_stage(prog, plan.encoded, n, total, n * min(d, total), True)
-    elif there and total > 0:
-        prog.keep_in_slot(plan.encoded, n * total, call[].dst.data)
+    elif total > 0:
+        there = _kept_by(call, prog, plan.encoded, n * total)
     var seconds: List[Int] = [Int(slot[].center.unsafe_ptr()), Int(slot[].scale.unsafe_ptr())]
     if held:
         seconds = [codes]
@@ -4723,7 +4801,7 @@ def _fit_target_categories(slot: _Slot, call: _Call) raises:
     checked and canonicalized, never checked against X), after the target's integral test when `call.y` is given."""
     var estimator = _name(slot)
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
+    _x_rows(call, estimator)
     if call[].fit_output != 0 or call[].weights.rows > 0:
         raise Error("member ABI: a TargetEncoder categories FIT takes X (and the target to test) only")
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
@@ -4793,7 +4871,10 @@ def _fit_target_run(slot: _Slot, call: _Call) raises:
     var from_codes = call_words[6] != 0.0
     var continuous = call_words[0] == 0.0
     var folds_kind = Int(call_words[3])
-    _dense(call[].x, "the codes" if from_codes else "X", estimator)
+    if from_codes:
+        _dense(call[].x, "the codes", estimator)
+    else:
+        _x_rows(call, estimator)
     if from_codes and call[].row_index.rows > 0:
         raise Error("member ABI: the C08 codes are the fold's own rows (no row index)")
     _whole(call, estimator)
@@ -4817,7 +4898,7 @@ def _fit_target_run(slot: _Slot, call: _Call) raises:
     var F = request.n_folds
     var cmax = request.cmax
     var prog = EncProgram(slot[].words[3] != 0.0)
-    var plan = target_fit_stage(prog, request, (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    var plan = target_fit_stage(prog, request, _region(call))
     var seconds = List[Int]()
     if from_codes:
         seconds.append(call[].x.data)
@@ -5020,7 +5101,7 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
         member_unsupported(estimator, call[].fit_output)
     if call[].weights.rows > 0 or call[].row_index.rows > 0:
         raise Error("member ABI: a TargetEncoder one-call fit reads its whole X and y (no index, no weights)")
-    _dense(call[].x, "X", estimator)
+    _x_rows(call, estimator)
     var n = call[].x.rows
     var d = call[].x.cols
     var labelled = call[].classes > 0
@@ -5195,8 +5276,8 @@ def _transform_target(slot: _Slot, call: _Call) raises:
     if not slot[].fitted:
         raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
-    _dense(call[].dst, "the output buffer", estimator)
+    _x_rows(call, estimator)
+    _dst_rows(call, estimator)
     # `d` is X's width (`_enc_x_width`; the public adapter is this kind's only caller): the door's te_apply over X's d
     # columns with the whole category block and size words (lane pyout-w6-L6c).
     var d = _enc_x_width(slot, call, True)
@@ -5217,7 +5298,8 @@ def _transform_target(slot: _Slot, call: _Call) raises:
     var request = TargetApply(n, d, T, Int(slot[].scalars[3]), 0, _cat_block(slot, True), slot[].words[4] != 0.0, 3,
                               enc.cols, 4, len(slot[].anchor))
     var prog = EncProgram(slot[].words[3] != 0.0)
-    var result = target_transform_stage(prog, request, (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    var result = target_transform_stage(prog, request, _region(call))
+    var stays = _kept_by(call, prog, result, n * d * T)
     var seconds: List[Int] = [Int(slot[].center.unsafe_ptr()), Int(slot[].scale.unsafe_ptr()),
                               enc.data, Int(slot[].anchor.unsafe_ptr())]
     var at = _enc_arena_at(call, prog, given, estimator)
@@ -5227,7 +5309,7 @@ def _transform_target(slot: _Slot, call: _Call) raises:
     _ = len(prog.consts_f)  # the program's own input words live past the run
     if given:
         call[].value = Float64(host_words if prog.out_words > 0 else result)
-    elif prog.out_words == 0:
+    elif prog.out_words == 0 and not stays:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(result), count=n * d * T)
     _ = arena^
@@ -5285,7 +5367,7 @@ def _fit_sc_pointwise(slot: _Slot, call: _Call) raises:
         # FunctionTransformer's check_inverse (lane w550-a1; scikit-learn's fit: only with check_inverse and both
         # func and inverse_func given): one program over X's sampled rows, one flag word read back; the warning is a
         # fit notice (MEMBER_NOTICE_FUNC_INVERSE), never a refusal
-        _dense(call[].x, "X", estimator)
+        _x_rows(call, estimator)
         var prog = EncProgram(slot[].words[4] != 0.0)
         var x = SpInput(_rows(call), call[].x.cols, False, 0, -1, -1, -1, 0)
         var fw = _func_side(slot[].words, False)
@@ -5329,7 +5411,7 @@ struct _ScX(Movable):
             self.seconds = [block[unsafe_offset=0], block[unsafe_offset=1], block[unsafe_offset=2]]
             self.count = block[unsafe_offset=3]
         else:
-            _dense(call[].x, "X", estimator)
+            _x_rows(call, estimator)
             self.x = SpInput(self.n, d, False, 0, -1, -1, -1, 0)
             self.count = self.n * d
 
@@ -5429,7 +5511,7 @@ def _fit_sc_rowtotal(slot: _Slot, call: _Call) raises:
     var med = 0
     var out = -1
     if chain:
-        var both = rowtotal_fit_transform_stage(prog, request, w[unsafe_offset=2], (call[].route.flags & PREP_ROUTE_OUT) != 0)
+        var both = rowtotal_fit_transform_stage(prog, request, w[unsafe_offset=2], _region(call))
         excl = both.excl
         med = both.median
         out = both.out
@@ -5440,6 +5522,7 @@ def _fit_sc_rowtotal(slot: _Slot, call: _Call) raises:
     var given = chain and (call[].flags & MEMBER_DST_ARENA) != 0
     if chain and not given and call[].dst.rows * call[].dst.cols != sx.count:
         raise Error("ValueError: the output buffer holds " + String(sx.count) + " values")
+    var stays = chain and sx.count > 0 and _kept_by(call, prog, out, sx.count)
     var at = _enc_arena_at(call, prog, given, estimator)
     var host_words = _enc_arena_words(prog, call[].route.flags)
     var output = (call[].dst.data if at == 0 else at + 4 * host_words) if chain else 0
@@ -5465,7 +5548,7 @@ def _fit_sc_rowtotal(slot: _Slot, call: _Call) raises:
     if chain:
         if given:
             call[].value = Float64(host_words if prog.out_words > 0 else out)
-        elif prog.out_words == 0 and sx.count > 0:
+        elif prog.out_words == 0 and sx.count > 0 and not stays:
             unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=base.unsafe_offset(out), count=sx.count)
     _ = arena^
 
@@ -5478,7 +5561,7 @@ def _transform_sc_rowtotal(slot: _Slot, call: _Call) raises:
     if not slot[].fitted:
         raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
-    _dense(call[].dst, "the output buffer", estimator)
+    _dst_rows(call, estimator)
     var d = slot[].features
     if call[].x.cols != d:
         raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator
@@ -5495,8 +5578,8 @@ def _transform_sc_rowtotal(slot: _Slot, call: _Call) raises:
     var seconds = sx.seconds.copy()
     seconds.append(Int(slot[].center.unsafe_ptr()))
     var prog = EncProgram(slot[].words[6] != 0.0)
-    var o = rowtotal_apply_stage(prog, RowTotalApply(sx.x.copy(), len(seconds), target,
-                                                     (call[].route.flags & PREP_ROUTE_OUT) != 0))
+    var o = rowtotal_apply_stage(prog, RowTotalApply(sx.x.copy(), len(seconds), target, _region(call)))
+    var stays = sx.count > 0 and _kept_by(call, prog, o, sx.count)
     var at = _enc_arena_at(call, prog, given, estimator)
     var host_words = _enc_arena_words(prog, call[].route.flags)
     var output = call[].dst.data if at == 0 else at + 4 * host_words
@@ -5504,7 +5587,7 @@ def _transform_sc_rowtotal(slot: _Slot, call: _Call) raises:
     _ = len(prog.consts_f)  # the program's own input words live past the run
     if given:
         call[].value = Float64(host_words if prog.out_words > 0 else o)
-    elif prog.out_words == 0 and sx.count > 0:
+    elif prog.out_words == 0 and sx.count > 0 and not stays:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(o), count=sx.count)
     _ = arena^
@@ -5598,10 +5681,11 @@ def _fit_sc_scale(slot: _Slot, call: _Call) raises:
         raise Error(_SC_SCALE_SPARSE_CENTER)
     var prog = EncProgram(w[unsafe_offset=4] != 0.0)
     var plan = _sc_scale_fit_stage(prog, sx.x, chain, w[unsafe_offset=1] != 0.0, w[unsafe_offset=2] != 0.0, w[unsafe_offset=3],
-                                   (call[].route.flags & PREP_ROUTE_OUT) != 0)
+                                   _region(call))
     var given = chain and (call[].flags & MEMBER_DST_ARENA) != 0
     if chain and not given and call[].dst.rows * call[].dst.cols != sx.count:
         raise Error("ValueError: the output buffer holds " + String(sx.count) + " values")
+    var stays = chain and sx.count > 0 and _kept_by(call, prog, plan.out, sx.count)
     var at = _enc_arena_at(call, prog, given, estimator, True)
     # An output in the output region goes to the caller's separate store (`dst`, no arena); a host-word output
     # stays in the arena (`call.value` its word) or is copied to `dst`.
@@ -5626,7 +5710,7 @@ def _fit_sc_scale(slot: _Slot, call: _Call) raises:
     if chain:
         if given:
             call[].value = Float64(plan.out)
-        elif prog.out_words == 0 and sx.count > 0:
+        elif prog.out_words == 0 and sx.count > 0 and not stays:
             unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=base.unsafe_offset(plan.out), count=sx.count)
     _ = arena^
 
@@ -5639,7 +5723,7 @@ def _transform_sc_scale(slot: _Slot, call: _Call) raises:
     if not slot[].fitted:
         raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
-    _dense(call[].dst, "the output buffer", estimator)
+    _dst_rows(call, estimator)
     var d = slot[].features
     if call[].x.cols != d:
         raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator
@@ -5656,7 +5740,8 @@ def _transform_sc_scale(slot: _Slot, call: _Call) raises:
     seconds.append(Int(slot[].scale.unsafe_ptr()))
     var prog = EncProgram(w[unsafe_offset=4] != 0.0)
     var o = scale_apply_stage(prog, ScaleApply(sx.x.copy(), len(seconds) - 1, len(seconds), w[unsafe_offset=1] != 0.0, w[unsafe_offset=2] != 0.0,
-                                               w[unsafe_offset=3], (call[].route.flags & PREP_ROUTE_OUT) != 0))
+                                               w[unsafe_offset=3], _region(call)))
+    var stays = sx.count > 0 and _kept_by(call, prog, o, sx.count)
     var at = _enc_arena_at(call, prog, given, estimator, True)
     if given and prog.out_words > 0:
         raise Error("member ABI: a ClippedStandardScaler transform with its output in the output region takes the "
@@ -5666,7 +5751,7 @@ def _transform_sc_scale(slot: _Slot, call: _Call) raises:
     _ = len(prog.consts_f)  # the program's own input words live past the run
     if given:
         call[].value = Float64(o)
-    elif prog.out_words == 0 and sx.count > 0:
+    elif prog.out_words == 0 and sx.count > 0 and not stays:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(o), count=sx.count)
     _ = arena^
@@ -5756,7 +5841,7 @@ def _fit_sc_regress(slot: _Slot, call: _Call) raises:
     var cov_owner = len(seconds)
     var prog = EncProgram(slot[].words[1] != 0.0)
     var plan = regress_fit_stage(prog, RegressFit(sx.x.copy(), cov_owner, k, residuals,
-                                                  (call[].route.flags & PREP_ROUTE_OUT) != 0))
+                                                  _region(call)))
     var count = sx.n * d
     var given = residuals and (call[].flags & MEMBER_DST_ARENA) != 0
     if residuals and not given:
@@ -5827,7 +5912,7 @@ def _transform_sc_regress(slot: _Slot, call: _Call) raises:
     var prog = EncProgram(slot[].words[1] != 0.0)
     var o = regress_apply_stage(prog, RegressApply(sx.x.copy(), cov_owner, k, cov_owner + 1, cov_owner + 2,
                                                    cov_owner + 3, cov_owner + 4,
-                                                   (call[].route.flags & PREP_ROUTE_OUT) != 0))
+                                                   _region(call)))
     var at = _enc_arena_at(call, prog, given, estimator, True)
     if given and prog.out_words > 0:
         raise Error("member ABI: a RegressOut transform with its residuals in the output region takes the caller's "
@@ -6019,7 +6104,7 @@ def _transform_sc_hvg(slot: _Slot, call: _Call) raises:
     var to_result = ((call[].flags & MEMBER_X_CSR) != 0 and (call[].flags & MEMBER_DST_ARENA) == 0
                      and call[].result_sink != 0)
     if not to_result:
-        _dense(call[].dst, "the output buffer", estimator)
+        _dst_rows(call, estimator)
     var d = slot[].features
     if call[].x.cols != d:
         raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator
@@ -6060,7 +6145,8 @@ def _transform_sc_hvg(slot: _Slot, call: _Call) raises:
     if k == 0 and not given:
         return  # no gene kept: the (n, 0) answer holds nothing to write (X was checked above)
     seconds.append(Int(slot[].inf_words.unsafe_ptr()))
-    var o = select_dense_stage(prog, sx.x, len(seconds), k, (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    var o = select_dense_stage(prog, sx.x, len(seconds), k, _region(call))
+    var stays = count > 0 and _kept_by(call, prog, o, count)
     var at = _enc_arena_at(call, prog, given, estimator, True)
     if given and prog.out_words > 0:
         raise Error("member ABI: a HighlyVariableGenes transform with its output in the output region takes the "
@@ -6070,7 +6156,7 @@ def _transform_sc_hvg(slot: _Slot, call: _Call) raises:
     _ = len(prog.consts_f)  # the program's own input words live past the run
     if given:
         call[].value = Float64(o)
-    elif prog.out_words == 0 and count > 0:
+    elif prog.out_words == 0 and count > 0 and not stays:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(o), count=count)
     _ = arena^
@@ -6398,7 +6484,7 @@ def _fit_label(slot: _Slot, call: _Call) raises:
     var present = (Int(call[].value) & PREP_LABEL_PRESENT) != 0
     var codes = call[].fit_output == MEMBER_OP_TRANSFORM
     var prog = EncProgram(slot[].words[1] != 0.0)
-    var plan = lab_fit_stage(prog, w, present, codes, (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    var plan = lab_fit_stage(prog, w, present, codes, _region(call))
     var seconds: List[Int] = [call[].x.data]
     var arena = _label_run(slot, call, prog, seconds, 0)
     var base = _label_base(call, arena)
@@ -6455,7 +6541,7 @@ def _transform_label(slot: _Slot, call: _Call) raises:
     var w = _label_words(call)
     var K = len(slot[].center)
     var prog = EncProgram(slot[].words[1] != 0.0)
-    var plan = lab_transform_stage(prog, w, LabelCats(2, K, K), (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    var plan = lab_transform_stage(prog, w, LabelCats(2, K, K), _region(call))
     var seconds: List[Int] = [call[].x.data, Int(slot[].center.unsafe_ptr())]
     var arena = _label_run(slot, call, prog, seconds, Int(slot))
     var flags = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(_label_base(call, arena)))
@@ -6581,7 +6667,7 @@ def _mlb_label(slot: _Slot, call: _Call) raises:
             raise Error("member ABI: a MultiLabelBinarizer scatter takes CODES, WORDS or CODES + WORDS")
     var prog = EncProgram(slot[].words[1] != 0.0)
     var out = _mlb_program(prog, form, m, per, call[].x.data, call[].y.data, kc, K, rows,
-                           (call[].route.flags & PREP_ROUTE_OUT) != 0, False)
+                           _region(call), False)
     var arena = _label_run(slot, call, prog, seconds, state)
     call[].value = Float64(out)
     _ = arena^
@@ -6615,7 +6701,7 @@ def _binarize_label(slot: _Slot, call: _Call) raises:
     var K = Int(w[0])
     var W = Int(w[1])
     var kc = len(slot[].center)
-    var region = (call[].route.flags & PREP_ROUTE_OUT) != 0
+    var region = _region(call)
     var prog = EncProgram(slot[].words[1] != 0.0)
     var n = call[].x.rows
     var per = call[].x.cols
@@ -7199,7 +7285,7 @@ def _transform_label_c_indicator(slot: _Slot, call: _Call, K: Int) raises:
     if csr:
         csr_answer_hold(prog, n * K)
     var out = lab_indicator_stage(prog, 1, n * K, Int(slot[].scalars[2]), Int(slot[].scalars[3]),
-                                  (call[].route.flags & PREP_ROUTE_OUT) != 0)
+                                  _region(call))
     var kept = CsrSelectPlan(0, 0, 0)
     if csr:
         kept = csr_answer_stage(prog, out, n, K, n * K, False)
@@ -7296,7 +7382,7 @@ def _transform_label_c(slot: _Slot, call: _Call) raises:
             _label_c_fill_unseen(call[].dst.data, m, Int32(Int(slot[].scalars[PREP_LABEL_C_DEFAULT_WORD])))
         call[].value = 0.0
         return
-    var region = (call[].route.flags & PREP_ROUTE_OUT) != 0
+    var region = _region(call)
     var codes = _label_c_codes_f32(call[].y.data if m > 0 else 0, m)
     var seconds: List[Int] = [Int(codes.unsafe_ptr())]
     var prog = EncProgram(slot[].words[1] != 0.0)
@@ -7584,7 +7670,7 @@ comptime _SCRUBLET_NO_MODES = "RuntimeError: mojolearn Scrublet: the automatic t
 def _scrublet_key(call: _Call) -> NeighborsEntryKey:
     """The (mode, vendor word) of the tables the fit reads: the route's mode, and its vendor on a device route (one
     with the device transport's PREP_ROUTE_OUT; core/member_route_rows_fam2f.mojo), 0 on the CPU column."""
-    var vendor = call[].route.vendor if (call[].route.flags & PREP_ROUTE_OUT) != 0 else 0
+    var vendor = call[].route.vendor if _region(call) else 0
     return NeighborsEntryKey(call[].route.mode, vendor)
 
 
@@ -7743,7 +7829,7 @@ def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
         # (lane w550-a1: FunctionTransformer is stateless, scikit-learn's requires_fit False: X's own width before fit)
         raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
-    _dense(call[].dst, "the output buffer", estimator)
+    _dst_rows(call, estimator)
     var csr = (call[].flags & MEMBER_X_CSR) != 0
     if func and csr:
         raise Error(_func_sparse_text())
@@ -7772,7 +7858,7 @@ def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
         x = SpInput(n, d, True, -1, 1, 2, 3, block[unsafe_offset=3])
         seconds = [block[unsafe_offset=0], block[unsafe_offset=1], block[unsafe_offset=2]]
     else:
-        _dense(call[].x, "X", estimator)
+        _x_rows(call, estimator)
     var count = x.nnz if csr else n * d
     var given = (call[].flags & MEMBER_DST_ARENA) != 0
     if not given and (call[].dst.rows * call[].dst.cols != count):
@@ -7780,7 +7866,7 @@ def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
     if count == 0:
         return
     var prog = EncProgram(slot[].words[4] != 0.0)
-    var region = (call[].route.flags & PREP_ROUTE_OUT) != 0
+    var region = _region(call)
     var o: Int
     if op == PREP_SC_FUNC:
         # FunctionTransformer (lane w550-a1): func's (word 2) or inverse_func's (word 3) operation, the state's words
@@ -7792,6 +7878,7 @@ def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
         o = asinh_stage(prog, x, w[unsafe_offset=3], inverse, region)
     else:
         o = log1p_stage(prog, x, w[unsafe_offset=3], w[unsafe_offset=2] != 0.0, region)
+    var stays = _kept_by(call, prog, o, count)
     var at = _enc_arena_at(call, prog, given, estimator)
     var host_words = _enc_arena_words(prog, call[].route.flags)
     var output = call[].dst.data if at == 0 else at + 4 * host_words
@@ -7799,7 +7886,7 @@ def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
     _ = len(prog.consts_f)  # the program's own input words live past the run
     if given:
         call[].value = Float64(host_words if prog.out_words > 0 else o)
-    elif prog.out_words == 0:
+    elif prog.out_words == 0 and not stays:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(o), count=count)
     _ = arena^
@@ -8602,12 +8689,16 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         if held[].kind() == PREP_KIND_ONEHOT:
             # the transform's unknown-category warnings (`_transform_onehot`)
             mask |= MEMBER_CAN_NOTICES
-            # THE DEVICE HAND-OFF (lane w999): its transform reads a hand-off X as a resident record and leaves a hand-off
-            # dst in its slot, where the image has the range runner with the put
-            var has = call[].route.flags
-            if ((has & PREP_ROUTE_DEV_PUT) != 0 and (has & PREP_ROUTE_RANGES) != 0
-                    and (has & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0 and member_handoff_route(call[].route)):
-                mask |= MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
+        # THE DEVICE HAND-OFF (`_x_rows`): the fit and the transform read a hand-off X as a resident record and the
+        # transform leaves a hand-off dst in its slot, where the image has the range runner with the put (a GPU route's
+        # words alone: the put is the store's, core/prep_entry_table.mojo). Not here: RegressOut, whose transform needs its
+        # covariates and so is no step of a composition; LabelEncoder and Scrublet, which are none either
+        var has = call[].route.flags
+        if ((has & PREP_ROUTE_DEV_PUT) != 0 and (has & PREP_ROUTE_RANGES) != 0
+                and (has & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0):
+            var of = held[].kind()
+            if of <= PREP_KIND_SC_SCALE or of == PREP_KIND_SC_HVG:
+                mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
         if held[].kind() == PREP_KIND_TARGET:
             # TargetEncoder (lane pyout-w5-L6; its public door runs this member): X is every word a category, as
             # the encoders' (no finite refusal); the same three facts: its programs are the typed category and
@@ -8818,11 +8909,11 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             _transform_kbins(slot, call)
         elif kind == PREP_KIND_SPLINE:
             _transform_spline(slot, call)
+        elif len(slot[].texts) > 0 and member_is_handoff(call[].x):  # (an encoder's state alone holds texts)
+            _texts_handed(slot, call)
         elif kind == PREP_KIND_ORDINAL:
             _texts_apply(slot, call)
             _transform_ordinal(slot, call, 0)
-        elif kind == PREP_KIND_ONEHOT and len(slot[].texts) > 0 and member_is_handoff(call[].x):
-            _onehot_texts_handed(slot, call)
         elif kind == PREP_KIND_ONEHOT:
             _texts_apply(slot, call)
             _transform_onehot(slot, call, 0)
