@@ -205,6 +205,70 @@ struct IvpHeld(Movable):
             _ = iw^
             _ = dst^
 
+    def states_home(self, dst: Int, count: Int, n: Int, nt: Int, m: Int, wide: Int, own: Int) raises:
+        """`ivp_states_kernel` over `count` states, then their count n m words, already scipy's (n, m) a state, into host
+        memory at `dst`: a call that was lent nothing (lane w996: the rows at t_eval came home as the integration wrote
+        them, a row a time, and the CPU turned them, `_state_field`; now one launch turns them beside the one
+        transfer). Waits: the next range of a batch writes the held words after it."""
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            raise Error("RuntimeError: mojolearn core: device words in the CPU library")
+        else:
+            var words = count * n * m
+            if words < 1:
+                return
+            var ctx = _opt_ctx()
+            var src = device_view[DType.float32](ctx, self.states, count * nt * wide)
+            var iw = device_view[DType.int32](ctx, self.iw, count * own)
+            var turned = ctx.enqueue_create_buffer[DType.float32](words)
+            ctx.enqueue_function[ivp_states_kernel](
+                src.unsafe_ptr(), iw.unsafe_ptr(), turned.unsafe_ptr(), Int64(n), Int64(nt), Int64(m), Int64(wide), Int64(own),
+                Int64(words), grid_dim=(_grid(words), 1, 1), block_dim=(OPT_TPB, 1, 1))
+            _download(ctx, turned, words, dst)
+            _ = src^  # views: `made` holds the words; `turned` is named past the download's wait
+            _ = iw^
+            _ = turned^
+
+    def step_states_home(mut self, dst: Int, y0: Int, y0_there: Bool, n: Int, m: Int, stride: Int) raises:
+        """`step_states` for a call that was lent nothing (lane w996): y, (n, m), of one state at the solver's own steps
+        is turned on the device from y0 and the records' rows [time, y, ..], and its n m words come home once, into
+        host memory at `dst` (the records came home a row a step, and the CPU turned them: `_state_field`). Waits."""
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            raise Error("RuntimeError: mojolearn core: device words in the CPU library")
+        else:
+            var ctx = _opt_ctx()
+            var turned = ctx.enqueue_create_buffer[DType.float32](max(n * m, 1))
+            var start = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
+            if y0_there:
+                var given = device_view[DType.float32](ctx, y0, n)
+                ctx.enqueue_copy(dst_buf=start, src_buf=given)
+                _ = given^
+            else:
+                ctx.enqueue_copy(dst_buf=start, src_ptr=f32_ptr(y0))
+            ivp_turn_launch(ctx, start, turned, 0, n, n, 0, m, 1)
+            var at = 1
+            for k in range(len(self.records)):  # driver-loop: over the full records
+                var rows = self.steps[k]
+                var source = device_view[DType.float32](ctx, self.records[k], max(rows, 1) * stride)
+                ivp_turn_launch(ctx, source, turned, 1, stride, n, at, m, rows)
+                at += rows
+                _ = source^
+            _download(ctx, turned, n * m, dst)
+            _ = start^  # named past the download's wait
+            _ = turned^
+
+    def interpolants_home(self, n: Int, kept: Int, steps: Int) raises -> List[Float32]:
+        """`interpolants` for a call that was lent nothing (lane w996): the records' rows behind [time, y], (steps,
+        kept), cut on the device and brought home a record at a time."""
+        var got = List[Float32](capacity=max(steps * kept, 1))
+        var stride = 1 + n + kept
+        for k in range(len(self.records)):  # driver-loop: over the full records
+            var rows = self.steps[k]
+            if rows < 1:
+                continue
+            var part = self.rows_home(self.records[k], 1 + n, kept, stride, rows)
+            got.extend(Span(part)[0 : rows * kept])
+        return got^
+
     def step_states(mut self, fields: List[ResultArray], shape: List[Int], y0: Int, y0_there: Bool, n: Int, m: Int,
                     stride: Int) raises:
         """The field y, (n, m), of one state at the solver's own steps: y0, then the records' rows [time, y, ..]; queued.

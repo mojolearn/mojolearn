@@ -42,6 +42,8 @@ from optimize.open_root_body import (
     NQ_SLOPE, NQ_SLOTS, NQ_X0, open_scratch,
 )
 from optimize.open_root_body import OptProgramFn as _ProgramFn
+from optimize.one_device import OneFn, one_check, one_holds_data  # lane w996: a program that holds data, on the device
+from optimize.root_body import root_newton, root_secant
 from optimize.root_body import (
     root_bracketed, RR_X, RR_IT, RR_CALLS, RR_FLAG, RR_NOTE, RR_AUX, RR_LEN, RF_CONVERGED, RF_SIGN, RF_LIMIT, RF_VALUE,
     RN_ZERO_SLOPE, RN_SECANT, ROOT_BISECT, ROOT_BRENTQ, ROOT_BRENTH, ROOT_RIDDER, ROOT_TOMS748, ROOT_NEWTON,
@@ -100,11 +102,19 @@ comptime _TOMS_K_MOST = 100  # scipy's TOMS748Solver._K_MAX
 comptime _U= MutPointer[Float32, MutUntrackedOrigin]
 
 
+def _data_there(plan: List[Float32]) -> Bool:
+    """Whether this library evaluates the program on a device (lane w996; optimize/one_device.mojo): a GPU library,
+    of a program that holds an array of data. A chain of evaluations of one number, each choosing the next, stays
+    CPU work by nature; what is data-sized, each evaluation, is the device's."""
+    comptime if HOST_RAN_REPORTS:
+        return one_holds_data(plan)
+    return False
+
+
 def _on_host(plan: List[Float32], name: String) -> String:
-    """What a GPU library says of a solve over ONE number: nothing, since a chain of evaluations of one number, each
-    choosing the next, is CPU work by nature (core/host_ran.mojo); unless the program holds an ARRAY of data (more
-    constant words than its instructions have scalar operands), which makes each evaluation data-sized: then the
-    notice."""
+    """What a GPU library says of ONE start of newton that was lent on a device and solved over a program that holds an
+    ARRAY of data (more constant words than its instructions have scalar operands): each evaluation ran on the CPU.
+    Every other solve over one number evaluates such a program on the device (`_data_there`) and says nothing."""
     comptime if HOST_RAN_REPORTS:
         if um_plan_header(plan, UH_NCONST) > 2 * um_plan_header(plan, UH_NINST):
             return host_ran_text("optimize." + name, "every evaluation of the program over its "
@@ -189,6 +199,10 @@ def _minimize_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raise
     var slots = 2 * um_plan_header(plan, UH_SLOTS)
     var fun = _ProgramFn(_words(plan), _words(scr), _words(scr).unsafe_offset(slots))
     var r = (_words(scr).unsafe_offset(slots).unsafe_offset(1)).unsafe_origin_cast[MutAnyOrigin]()
+    # lane w996: a program that holds data is evaluated on the library's column (optimize/one_device.mojo), the same
+    # body over it; one test a call
+    var there = _data_there(plan)
+    var failed = List[Float32](length=1, fill=Float32(0))
     if method == _BOUNDED:
         if a[unsafe_offset=1] == 0:
             raise Error("ValueError: The `bounds` parameter is mandatory for method `bounded`.")
@@ -199,7 +213,11 @@ def _minimize_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raise
             raise Error("ValueError: Optimization bounds must be finite scalars.")
         if b[unsafe_offset=0] > b[unsafe_offset=1]:
             raise Error("ValueError: The lower bound exceeds the upper bound.")
-        opt_scalar_bounded(fun, b[unsafe_offset=0], b[unsafe_offset=1], Float32(xtol), maxiter, r)
+        if there:
+            var dev = OneFn[HOST_RAN_REPORTS](plan, plan, plan, False, False, False, False, _words(failed))
+            opt_scalar_bounded(dev, b[unsafe_offset=0], b[unsafe_offset=1], Float32(xtol), maxiter, r)
+        else:
+            opt_scalar_bounded(fun, b[unsafe_offset=0], b[unsafe_offset=1], Float32(xtol), maxiter, r)
     else:
         var points = 2
         var p0 = Float32(0)
@@ -220,10 +238,17 @@ def _minimize_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raise
                 if not (p0 < p1 and p1 < p2):
                     raise Error("ValueError: Bracketing values (xa, xb, xc) do not fulfill this requirement: "
                                 + "(xa < xb) and (xb < xc)")
-        if method == _GOLDEN:
+        if there:
+            var dev = OneFn[HOST_RAN_REPORTS](plan, plan, plan, False, False, False, False, _words(failed))
+            if method == _GOLDEN:
+                opt_scalar_min[OneFn[HOST_RAN_REPORTS], True](dev, points, p0, p1, p2, Float32(xtol), maxiter, r)
+            else:
+                opt_scalar_min[OneFn[HOST_RAN_REPORTS], False](dev, points, p0, p1, p2, Float32(xtol), maxiter, r)
+        elif method == _GOLDEN:
             opt_scalar_min[_ProgramFn, True](fun, points, p0, p1, p2, Float32(xtol), maxiter, r)
         else:
             opt_scalar_min[_ProgramFn, False](fun, points, p0, p1, p2, Float32(xtol), maxiter, r)
+    one_check(failed, where)
     _ = len(plan)
     var flag = Int(r[unsafe_offset=SR_FLAG])
     if flag == SF_BRACKET_VALUES:
@@ -256,7 +281,7 @@ def _minimize_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raise
         fields.append(_int_field("status", flag))
     _ = len(scr)
     opt_ran_on_cpu(fields, _ONE_NUMBER)
-    _mint(fields^, notices, category, result, _on_host(plan, "minimize_scalar"))
+    _mint(fields^, notices, category, result, String(""))
 
 
 # ---------------------------------------------------------------- the roots
@@ -313,8 +338,15 @@ def _solve_bracket(plan: List[Float32], method: Int, lo: Float32, hi: Float32, x
     var slots = 2 * um_plan_header(plan, UH_SLOTS)
     var scr = List[Float32](length=slots + 1, fill=Float32(0))
     var fun = _ProgramFn(_words(plan), _words(scr), _words(scr).unsafe_offset(slots))
-    root_bracketed(fun, method, lo, hi, Float32(xtol), Float32(rtol), maxiter, k,
-                   _words(r).unsafe_origin_cast[MutAnyOrigin]())
+    if _data_there(plan):  # lane w996: a program that holds data, on the library's column (optimize/one_device.mojo)
+        var failed = List[Float32](length=1, fill=Float32(0))
+        var dev = OneFn[HOST_RAN_REPORTS](plan, plan, plan, False, False, False, False, _words(failed))
+        root_bracketed(dev, method, lo, hi, Float32(xtol), Float32(rtol), maxiter, k,
+                       _words(r).unsafe_origin_cast[MutAnyOrigin]())
+        one_check(failed, String("mojolearn.optimize: a bracketing root search"))
+    else:
+        root_bracketed(fun, method, lo, hi, Float32(xtol), Float32(rtol), maxiter, k,
+                       _words(r).unsafe_origin_cast[MutAnyOrigin]())
     _ = len(scr)
     if Int(r[RR_FLAG]) == RF_SIGN:
         raise Error("ValueError: f(a) and f(b) must have different signs")
@@ -418,7 +450,7 @@ def _root_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     fields.append(_scalar_field("root", r[RR_X]))
     _root_results(r, method, method == ROOT_NEWTON and q[unsafe_offset=_I_FPRIME] == 0, fields)
     opt_ran_on_cpu(fields, _ONE_NUMBER)
-    _mint(fields^, notices, MEMBER_NOTICE_CATEGORY_RUNTIME, result, _on_host(plan, "root_scalar"))
+    _mint(fields^, notices, MEMBER_NOTICE_CATEGORY_RUNTIME, result, String(""))
 
 
 def _root_results(r: List[Float32], method: Int, own_slope: Bool, mut fields: List[ResultArray]):
@@ -462,7 +494,7 @@ def _bracket_root(name: String, method: Int, a: F5IntPtr, q: F5IntPtr, f: F5Floa
     if q[unsafe_offset=_I_FULL_OUTPUT] != 0:
         _root_results(r, method, False, fields)
     opt_ran_on_cpu(fields, _ONE_NUMBER)
-    _mint(fields^, notices, MEMBER_NOTICE_CATEGORY_RUNTIME, result, _on_host(plan, name))
+    _mint(fields^, notices, MEMBER_NOTICE_CATEGORY_RUNTIME, result, String(""))
 
 
 def _open_checks(tol: Float64, rtol: Float64, maxiter: Int) raises:
@@ -528,10 +560,39 @@ def _solve_open(plan: List[Float32], q: F5IntPtr, method: Int, where: String, x0
     words[NQ_HAS_X1] = Int32(1 if has_x1 else 0)
     words[NQ_MAXITER] = Int32(maxiter)
     var work = len(plan) * maxiter
-    if count == 1:
+    if count == 1 and not kept.there and _data_there(plan):
+        # lane w996: one start over a program that holds data: the chain of steps here, each evaluation on the
+        # library's column (optimize/one_device.mojo); was every evaluation in one host thread, with a notice
+        r = _open_one(plan, d, d2, method, own, own2, has2, _U(unsafe_from_address=x0)[unsafe_offset=0], x1, has_x1,
+                      Float32(tol), Float32(rtol), maxiter, where)
+    elif count == 1:
         r = _open_run[False](a^, words^, method, 1, slots, work, parts, kept)
     else:
         r = _open_run[HOST_RAN_REPORTS](a^, words^, method, count, slots, work, parts, kept)
+
+
+def _open_one(plan: List[Float32], d: List[Float32], d2: List[Float32], method: Int, own: Bool, own2: Bool,
+              has2: Bool, start: Float32, x1: Float32, has_x1: Bool, tol: Float32, rtol: Float32, maxiter: Int,
+              where: String) raises -> List[Float32]:
+    """One start of newton, halley or secant over a program that holds data (lane w996): the bodies
+    optimize/open_root_body.mojo's unit calls (`root_secant`, `root_newton`), with the same arguments, over the
+    program on the library's column (optimize/one_device.mojo `OneFn`). The start's RR_LEN result words."""
+    var r = List[Float32](length=RR_LEN, fill=Float32(0))
+    var point = List[Float32](length=3, fill=Float32(0))
+    var failed = List[Float32](length=1, fill=Float32(0))
+    var dev = OneFn[HOST_RAN_REPORTS](plan, d, d2, own, method != ROOT_SECANT, own2, has2, _words(failed))
+    var into = _words(r).unsafe_origin_cast[MutAnyOrigin]()
+    if method == ROOT_SECANT:
+        root_secant(dev, start, x1, has_x1, tol, rtol, maxiter, into)
+    elif method == ROOT_HALLEY:
+        root_newton[OneFn[HOST_RAN_REPORTS], True](dev, start, tol, rtol, maxiter,
+                                                   _words(point).unsafe_origin_cast[MutAnyOrigin](), into)
+    else:
+        root_newton[OneFn[HOST_RAN_REPORTS], False](dev, start, tol, rtol, maxiter,
+                                                    _words(point).unsafe_origin_cast[MutAnyOrigin](), into)
+    one_check(failed, where)
+    _ = len(point)
+    return r^
 
 
 def _open_run[DEVICE: Bool](var a: List[Float32], var q: List[Int32], method: Int, count: Int, slots: Int,
@@ -638,7 +699,7 @@ def _newton(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     if count == 1:
         opt_ran_on_cpu(fields, _ONE_NUMBER)
     _mint(fields^, notices, MEMBER_NOTICE_CATEGORY_RUNTIME, result,
-          _on_host(plan, "newton") if count == 1 else String(""))
+          _on_host(plan, "newton") if (count == 1 and kept.there) else String(""))  # (lane w996: else on the device)
 
 
 def scalar_fn_run(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:

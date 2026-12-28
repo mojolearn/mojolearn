@@ -8,7 +8,8 @@ use the same two). Float32. No launch, no allocation, no state: the scratch is t
 from optimize.linalg_body import PF, PI
 from optimize.root_body import OptSlopeFn, ROOT_HALLEY, ROOT_SECANT, RR_LEN, root_newton, root_secant
 from optimize.scalar_body import OptScalarFn
-from usermodel.eval import um_value, um_value_grad
+from usermodel.eval import um_header, um_jacobian_product, um_value
+from usermodel.words import UH_SLOTS
 
 comptime _U = MutPointer[Float32, MutUntrackedOrigin]
 
@@ -48,6 +49,16 @@ struct OptProgramFn(Copyable, Movable, OptScalarFn):
                         self.x.unsafe_origin_cast[MutAnyOrigin]())
 
 
+@always_inline
+def _slope_into(plan: PF, scr: PF, dst: PF):
+    """d value / d x of a program of one variable at the point `scr` holds (`um_value` left its values there), into
+    dst[0]: one forward sweep along the direction 1 (usermodel/eval.mojo `um_jacobian_product`), its tangents in
+    the scratch's second half (the words the reverse sweep's adjoints took). The direction's one word stands in dst[0]
+    itself: the sweep reads it before it writes the answer there."""
+    dst[unsafe_offset=0] = Float32(1)
+    um_jacobian_product(plan, scr, scr.unsafe_offset(um_header(plan, UH_SLOTS)), dst, dst)
+
+
 @fieldwise_init
 struct OptProgramSlope(Copyable, Movable, OptSlopeFn):
     """A lowered program with its derivatives: `d` the slope's program, or none (`own`: the function's own reverse
@@ -69,14 +80,17 @@ struct OptProgramSlope(Copyable, Movable, OptSlopeFn):
         var scr = self.f.scr.unsafe_origin_cast[MutAnyOrigin]()
         var x = self.f.x.unsafe_origin_cast[MutAnyOrigin]()
         x[unsafe_offset=0] = t
+        # lane w996: a program's own slope is ONE FORWARD SWEEP along the variable (`_slope_into`), where it was the
+        # reverse sweep (`um_value_grad`): for one variable the two cost the same, and the forward one is what a
+        # thread a word of the data computes (optimize/one_cells.mojo), so the two columns write the same words.
+        # BITS CHANGE for newton and halley with a slope that is the program's own, on every column together
+        dst[unsafe_offset=0] = um_value(self.f.plan.unsafe_origin_cast[MutAnyOrigin](), scr, x)
         if self.own:
-            dst[unsafe_offset=0] = um_value_grad(self.f.plan.unsafe_origin_cast[MutAnyOrigin](), scr, x, dst.unsafe_offset(1))
+            _slope_into(self.f.plan.unsafe_origin_cast[MutAnyOrigin](), scr, dst.unsafe_offset(1))
         else:
-            dst[unsafe_offset=0] = um_value(self.f.plan.unsafe_origin_cast[MutAnyOrigin](), scr, x)
+            dst[unsafe_offset=1] = um_value(self.d.unsafe_origin_cast[MutAnyOrigin](), scr, x)
             if self.own2:
-                dst[unsafe_offset=1] = um_value_grad(self.d.unsafe_origin_cast[MutAnyOrigin](), scr, x, dst.unsafe_offset(2))
-            else:
-                dst[unsafe_offset=1] = um_value(self.d.unsafe_origin_cast[MutAnyOrigin](), scr, x)
+                _slope_into(self.d.unsafe_origin_cast[MutAnyOrigin](), scr, dst.unsafe_offset(2))
         if self.has2:
             dst[unsafe_offset=2] = um_value(self.d2.unsafe_origin_cast[MutAnyOrigin](), scr, x)
 

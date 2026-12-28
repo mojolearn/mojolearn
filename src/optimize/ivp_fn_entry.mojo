@@ -731,11 +731,17 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
     # state's own steps, for y and the interpolants
     var states_stay = held.stays and plan.p[IV_NT] > 0
     var rows_stay = held.stays and not plan.is_batch and plan.p[IV_RECORD] != 0
+    # lane w996: `rows_there`: one state's records are kept on the device until the call ends, in a GPU library whether or
+    # not the call was lent an array: y is turned to scipy's (n, m) there and comes home once (`step_states_home`), where
+    # every record came home a row a step and the CPU turned them (`_state_field`). A CPU library: never
+    var rows_there = rows_stay
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        rows_there = not plan.is_batch and plan.p[IV_RECORD] != 0
     var wide = plan.n + plan.p[IV_NOTES]  # the words at one time of t_eval
     var most = opt_range(plan.words + plan.ints + plan.row + plan.p[IV_NT] * wide, plan.B)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         held.open(most * plan.words, most * plan.ints, most * plan.p[IV_NT] * wide)
-        plan.lend(1 << 2 | 1 << 4 | (1 << 3 if rows_stay else 0), held.iw)
+        plan.lend(1 << 2 | 1 << 4 | (1 << 3 if rows_there else 0), held.iw)
     ref p = plan.p
     ref c = plan.c
     var clock = plan.clock.copy()
@@ -764,21 +770,24 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
     var success_at = f5_flags(f5_addr(success))
     var texts = List[String]()
     var reached = List[Int](capacity=B)
-    var at_times = List[Float32](unsafe_uninit_length=1 if states_stay else max(B * nt * wide, 1))
+    # (the rows at t_eval as the integration writes them: a CPU library's. A GPU library holds them on the device alone)
+    var at_times = List[Float32](unsafe_uninit_length=max(B * nt * wide, 1) if MEMBER_ROUTE_COLUMN_HOST else 1)
     var rec = _Records()
     if stepwise or dense:  # scipy's first point is the start
         for b in range(B):  # driver-loop: over the states
             rec.step_state.append(b)
             rec.step_t.append(clock.t0)
-        if y0_there and not rows_stay:  # (a batch's own steps are the host's lists)
+        if y0_there and not rows_there:  # (a batch's own steps are the host's lists)
             rec.step_y.extend(lent_home(a[unsafe_offset=0], B * n))
-        elif not rows_stay:
+        elif not rows_there:
             rec.step_y.extend(Span(unsafe_ptr=f5_singles(a[unsafe_offset=0]), length=B * n))  # y0
     # (the workspace and the record, up to 256 MiB, are written by the integrations before they are read: a fill would
     # be a second pass over them; the few ints a state are filled. A GPU library holds the workspace on the device alone)
     var ws = List[Float32](unsafe_uninit_length=most * words if MEMBER_ROUTE_COLUMN_HOST else 1)
     var iw = List[Int32](length=most * ints, fill=Int32(0))
-    var rows = List[Float32](unsafe_uninit_length=1 if rows_stay else max(most * row, 1))
+    var rows = List[Float32](unsafe_uninit_length=1 if rows_there else max(most * row, 1))
+    var y_home = List[ResultArray]()  # lane w996: y at t_eval, turned on the device, of a GPU call that was lent nothing
+    var notes_home = List[Float32]()  # and LSODA's words of those times
     var y_at = 0  # the device address of y at t_eval, where it stays
     var first = 0
     while first < B:  # driver-loop: over the ranges of a batch (one unless it is huge)
@@ -792,13 +801,13 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
             comptime if MEMBER_ROUTE_COLUMN_HOST:
                 states_at = Int(at_times.unsafe_ptr()) + first * nt * wide * 4
                 ws_at = Int(ws.unsafe_ptr())
-            var rows_at = held.record(row) if rows_stay else Int(rows.unsafe_ptr())
+            var rows_at = held.record(row) if rows_there else Int(rows.unsafe_ptr())
             _ = native_descriptor_call(table, OPT_OP_IVP,
                 [a[unsafe_offset=0] + first * n * 4, Int(c.unsafe_ptr()), states_at, rows_at, ws_at, Int(iw.unsafe_ptr())], p,
                 List[Float64]())
             more = False
             var events_at = p[IV_STEPS] * (1 + n + kept) if p[IV_RECORD] != 0 else 0
-            if rows_stay:  # (one state: the steps' times come home, and its few events' rows)
+            if rows_there:  # (one state: the steps' times come home, and its few events' rows)
                 var steps = Int(iw[IN_STEPS])
                 var hits = Int(iw[IN_HITS])
                 held.steps.append(steps)
@@ -827,8 +836,19 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
             reached.append(Int(iw[at + IN_TIMES]))
         comptime if not MEMBER_ROUTE_COLUMN_HOST:  # the states at t_eval, before the next range's are written over them
             if not states_stay:
-                if nt > 0:
-                    held.home(count * nt * wide, Int(at_times.unsafe_ptr()) + first * nt * wide * 4)
+                var m = nt if is_batch else reached[0]
+                if nt > 0 and m > 0:
+                    # lane w996: the rows at t_eval are turned to scipy's (n, m) on the device and come home so
+                    # (`states_home`): they came home a row a time and the CPU turned them (`_state_field`)
+                    if first == 0:
+                        var y_shape = one.copy()
+                        y_shape.append(n)
+                        y_shape.append(m)
+                        y_home.append(f5_field("y", MEMBER_F32, y_shape, False))
+                    held.states_home(f5_addr(y_home[0]) + 4 * first * n * m, count, n, nt, m, wide, ints)
+                if nt > 0 and own.notes:
+                    var part = held.rows_home(held.states, n, LSODA_NOTES, wide, count * nt)
+                    notes_home.extend(Span(part)[0 : count * nt * LSODA_NOTES])
             elif gathers:
                 held.reached = reached[0]
             else:
@@ -856,13 +876,20 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
         fields.append(opt_put("notes", notes, 0, noted))
     elif own.notes:
         var notes = List[Float32](capacity=B * nt * LSODA_NOTES)
-        var states = List[Float32](capacity=B * nt * n)
-        for k in range(B * nt):  # PACK: each time's words, parted into the state's and LSODA's
-            for i in range(n):  # PACK: the state's
-                states.append(at_times[k * wide + i])
-            for i in range(LSODA_NOTES):  # PACK: LSODA's
-                notes.append(at_times[k * wide + n + i] if k % nt < reached[k // nt] else _nd_nan())
-        swap(at_times, states)
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            var states = List[Float32](capacity=B * nt * n)
+            for k in range(B * nt):  # PACK: each time's words, parted into the state's and LSODA's
+                for i in range(n):  # PACK: the state's
+                    states.append(at_times[k * wide + i])
+                for i in range(LSODA_NOTES):  # PACK: LSODA's
+                    notes.append(at_times[k * wide + n + i] if k % nt < reached[k // nt] else _nd_nan())
+            swap(at_times, states)
+        else:
+            # lane w996: LSODA's words came home cut from the rows on the device (`notes_home`); the states' never
+            # came as rows (`states_home`)
+            for k in range(B * nt):  # PACK: LSODA's few words a time, NaN where the integration did not come
+                for i in range(LSODA_NOTES):  # PACK: one time's
+                    notes.append(notes_home[k * LSODA_NOTES + i] if k % nt < reached[k // nt] else _nd_nan())
         var noted: List[Int] = [B * nt, LSODA_NOTES]
         fields.append(opt_put("notes", notes, 0, noted))
     if stepwise and is_batch:
@@ -879,11 +906,21 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
         shape.append(m)
         if stepwise and rows_stay:
             held.step_states(fields, shape, a[unsafe_offset=0], y0_there, n, m, 1 + n + kept)
+        elif stepwise and rows_there:
+            # lane w996: a GPU call that was lent nothing: turned on the device, home once (`rows_there`'s note)
+            var y = f5_field("y", MEMBER_F32, shape, False)
+            held.step_states_home(f5_addr(y), a[unsafe_offset=0], y0_there, n, m, 1 + n + kept)
+            fields.append(y^)
         elif stepwise:
             reached[0] = m
             fields.append(_state_field(rec.step_y, reached, shape, B, n, m, m))
         elif y_at == 0 and not (gathers and states_stay):  # (else y stays on the device: made above, or by the caller)
-            fields.append(_state_field(at_times, reached, shape, B, n, m, nt))
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                fields.append(_state_field(at_times, reached, shape, B, n, m, nt))
+            else:
+                if len(y_home) == 0:  # (no time was reached: y holds no column)
+                    y_home.append(f5_field("y", MEMBER_F32, shape, False))
+                fields.append(y_home.pop())  # lane w996: turned on the device (`states_home`), in its place here
     if ne > 0:
         _event_fields(rec, ne, B, is_batch, n, fields, nesting)
     var nested = nesting.fields()
@@ -902,6 +939,8 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
         fields.append(ts^)
         if rows_stay and steps > 0:
             held.interpolants(fields, n, kept, steps)
+        elif rows_there and steps > 0:  # lane w996: the records are the device's: their rows' ends cut there, home once
+            fields.append(opt_put("interpolants", held.interpolants_home(n, kept, steps), 0, [steps, kept]))
         else:
             fields.append(opt_put("interpolants", rec.dense, 0, [steps, kept]))
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
