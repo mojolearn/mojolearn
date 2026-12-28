@@ -154,9 +154,9 @@
       "sparse": {"rule": "kernel"},
       "kind": 2,
       "role": "clusterer",
-      "doc": "Leiden community detection on an undirected weighted graph.",
+      "doc": "Leiden community detection on a weighted graph, undirected or directed.",
       "signature": ["resolution", "*", "objective_function", "n_iterations", "random_state", "label_order", "directed", "use_weights", "store_history", "numeric_mode", "device"],
-      "words": 8,
+      "words": 9,
       "fixed": {"0": 2.0},
       "fixture": "square",
       "params": [
@@ -193,11 +193,15 @@
          "stage": "fit_xy", "value": "str",
          "note": "old door xneighbors_public_door (Louvain's note).",
          "doc": "How communities are numbered: 'first' or 'size' (Scanpy's order)."},
-        {"name": "directed", "type": "truthy", "default": null,
+        {"name": "directed", "type": "union", "default": null,
+         "forms": [
+           {"accept": "none", "words": {"8": 1}},
+           {"accept": "bool", "words": {"8": "value"}}
+         ],
          "kind_texts": ["ValueError: Leiden: directed must be None, True or False", "ValueError: Leiden: directed must be None, True or False", "", "ValueError: Leiden: directed must be None, True or False", "", "ValueError: Leiden: directed must be None, True or False", "ValueError: Leiden: directed must be None, True or False", "ValueError: Leiden: directed must be None, True or False"],
          "stage": "fit_xy", "value": "bool|None",
-         "note": "old door xneighbors_public_door: any value but None or a bool refused; it changes nothing on a symmetric graph (not packed).",
-         "doc": "Scanpy's directed: on the symmetric graph every value gives the same partition."},
+         "note": "any value but None or a bool refused (the kind texts, as before); NEW word 8: None and True 1, False 0 (PageRank's `weight` row is the form). It is read only for an asymmetric adjacency (cluster/graph_member.mojo `_ld_fit`: the word XN_ASYM_DIRECTED or XN_ASYM_SYMMETRISED of the inner fit; x_neighbors/graph_par.mojo module note 'Directed graphs'); a symmetric adjacency runs the same fit under every value.",
+         "doc": "Scanpy's directed, read when `A` is not symmetric: None or True (Scanpy's default) clusters the directed graph with the directed form of the objective (for modularity, an edge from i to j is expected in proportion to the out-weight of i times the in-weight of j); False clusters the undirected graph whose edge between i and j weighs A[i, j] + A[j, i]. On a symmetric `A` every value gives the same partition."},
         {"name": "use_weights", "type": "truthy", "default": true, "pack": {"word": 7},
          "kind_texts": ["", "", "", "", ""],
          "stage": "fit_xy", "value": "bool",
@@ -215,7 +219,7 @@
          "doc": "Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "doc": "Find the communities of the undirected graph `A` by the Leiden algorithm: `A` is the symmetric weighted adjacency, one row and one column per node, dense (A[i, j] the weight of the edge between i and j, 0 for none) or sparse (its stored values the weights). The community of each node goes to labels_, with n_communities_, quality_ and n_iterations_. A matrix that is not symmetric or a graph without edges raises an error. `y` is ignored. Returns the estimator.", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "self", "input_names": {"X": "A"},
+        {"name": "fit", "op": "FIT", "doc": "Find the communities of the graph `A` by the Leiden algorithm: `A` is the weighted adjacency, one row and one column per node, dense (A[i, j] the weight of the edge from i to j, 0 for none) or sparse (its stored values the weights). A symmetric `A` is an undirected graph; one that is not symmetric is a directed graph, clustered as `directed` says. The community of each node goes to labels_, with n_communities_, quality_ and n_iterations_. A graph without edges raises an error. `y` is ignored. Returns the estimator.", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "self", "input_names": {"X": "A"},
          "note": "Louvain's X note; y is optional and ignored (Python's fit(A, y=None))."},
         {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "doc": "Run fit on the graph `A` and return labels_: the community of each node, an int32 array with one entry per node, numbered as label_order says. `y` is ignored.", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "I32[n]", "role": "cluster_labels", "input_names": {"X": "A"}}
       ],
@@ -280,7 +284,7 @@
       "role": "clusterer",
       "doc": "PhenoGraph clustering of single-cell or cytometry data.",
       "signature": ["clustering_algo", "k", "directed", "prune", "min_cluster_size", "jaccard", "primary_metric", "n_jobs", "q_tol", "louvain_time_limit", "nn_method", "partition_type", "resolution_parameter", "n_iterations", "use_weights", "seed", "*", "numeric_mode", "device"],
-      "words": 12,
+      "words": 14,
       "fixed": {"0": 4.0},
       "conformance_construct": {"k": 3, "min_cluster_size": 1},
       "params": [
@@ -290,18 +294,16 @@
          "stage": "fit", "value": "str",
          "note": "old door xneighbors_public_door `xn_ph_algo(str(clustering_algo))` (neighbors/neighbors_graph_run.mojo:580-586), first.",
          "doc": "Community detection on the graph: 'louvain' or 'leiden'."},
-        {"name": "directed", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-         "refuse_text": "ValueError: PhenoGraph: directed=True is not supported; Louvain and Leiden cluster the symmetrized graph (directed=False)",
+        {"name": "directed", "type": "truthy", "default": false, "pack": {"word": 12},
          "kind_texts": ["", "", "", "", ""],
          "stage": "fit", "value": "bool",
-         "note": "old door xneighbors_public_door (truthiness).",
-         "doc": "Only False: the graph is made symmetric before clustering."},
-        {"name": "jaccard", "type": "refuse_unless_default", "refuse_if": "falsy", "default": true,
-         "refuse_text": "ValueError: PhenoGraph: jaccard=False (phenograph's Gaussian kernel weights) is not supported; the edge weights are the Jaccard indices of the neighbor lists",
+         "note": "truthiness, as phenograph reads it; NEW word 12 (cluster/graph_member.mojo `_ph_fit`). prune=True takes precedence (phenograph cluster.py: 'Setting directed=False because prune=True'; neighbors/graph_fit_run.mojo `phenograph_run`). Louvain reads the directed edge list as phenograph's Blondel program does, each edge on both ends (x_neighbors/graph_par.mojo `_ldd_symmetrize`, LD_ASYM_SYMMETRISED); Leiden runs the directed form of its partition type (LD_ASYM_DIRECTED; the directed modularity of Leicht and Newman 2008).",
+         "doc": "False makes the neighbor graph symmetric before clustering, as prune says. True clusters it as a directed graph, each sample pointing at its own neighbors: Louvain then reads every edge in both directions (an edge and its reverse add up), and Leiden uses the directed form of its partition type (for modularity, the null model in which an edge from i to j is expected in proportion to the out-weight of i times the in-weight of j). `graph_` is then the directed graph. Ignored when prune is True, as in phenograph. phenograph's Leiden visits the nodes in a seeded random order; here the order is fixed by `seed`, so the same call always returns the same labels."},
+        {"name": "jaccard", "type": "truthy", "default": true, "pack": {"word": 13},
          "kind_texts": ["", "", "", "", ""],
          "stage": "fit", "value": "bool",
-         "note": "old door xneighbors_public_door (truthiness).",
-         "doc": "Only True: the edge weights are Jaccard indices."},
+         "note": "truthiness, as phenograph reads it; NEW word 13 (0: the Gaussian kernel; cluster/graph_member.mojo `_ph_fit`, x_neighbors/graph_par.mojo `_ph_gauss` and `ph_gauss_row_item`). phenograph's `gaussian_kernel` with sigma = 1.0, the value its `cluster` fixes.",
+         "doc": "True weighs each edge by the Jaccard index of the two samples' neighbor lists. False weighs it by a Gaussian kernel of the euclidean distance d between the two samples, exp(-d^2 / 2) / sqrt(2 pi) (phenograph's kernel, whose width is fixed at 1). With a precomputed neighbor graph the distances are its stored values, which False requires."},
         {"name": "primary_metric", "type": "enum", "default": "euclidean", "spellings": {"euclidean": 0},
          "refuse_when": [{"if": {"param": "@self", "in": ["manhattan", "cosine", "correlation", "minkowski"]},
                           "text": "ValueError: PhenoGraph: primary_metric '{str}' is not supported for a data matrix; compute the neighbors with NearestNeighbors(metric='{str}') and pass the sparse kNN graph (or its (indptr, indices, n) tuple) to fit"}],
@@ -320,7 +322,7 @@
          "kind_texts": ["", "", "", "", ""],
          "stage": "fit", "value": "bool",
          "note": "old door xneighbors_public_door (truthiness).",
-         "doc": "False keeps every edge of either direction at the mean of its two weights; True keeps only mutual edges at the product of the two weights."},
+         "doc": "False keeps every edge of either direction at the mean of its two weights (a missing direction counts as 0); True keeps only mutual edges at the product of the two weights, and takes precedence over directed."},
         {"name": "min_cluster_size", "type": "number", "truncate": true, "default": 10, "pack": {"word": 4}, "text_read": "int",
          "min": {"value": 0, "inclusive": true, "text": "ValueError: PhenoGraph: min_cluster_size must be a non-negative integer, got {repr_int}"},
          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
@@ -392,8 +394,8 @@
          "doc": "Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "doc": "Cluster the samples of `X` by PhenoGraph: `X` is either the data (dense, one row per sample and one column per feature), whose k nearest neighbors by euclidean distance are found exactly, or a precomputed nearest-neighbor graph (sparse, row i listing the neighbors of sample i; its values are not read). The neighbor graph is weighted by Jaccard indices, made symmetric as prune says, and clustered by Louvain or Leiden (clustering_algo). Communities are numbered by size from 0, and samples of a community of min_cluster_size samples or fewer get -1; the result goes to labels_, with n_communities_, Q_, n_iterations_ and graph_. `y` is ignored. Returns the estimator.", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self",
-         "note": "X the data (dense float32 n x d) or a precomputed kNN graph (a sparse X, MOJOLEARN_LAYOUT_SPARSE CSR, whose row i lists the neighbors of sample i; its values are not read: data may be NULL). y is optional and ignored (Python's fit(X, y=None))."},
+        {"name": "fit", "op": "FIT", "doc": "Cluster the samples of `X` by PhenoGraph: `X` is either the data (dense, one row per sample and one column per feature), whose k nearest neighbors by euclidean distance are found exactly, or a precomputed nearest-neighbor graph (sparse, row i listing the neighbors of sample i; its values are read only with jaccard=False, as the distances). The neighbor graph is weighted by Jaccard indices (or by a Gaussian kernel of the distances, jaccard=False), made symmetric as prune says (or kept directed, directed=True), and clustered by Louvain or Leiden (clustering_algo). A sample listed among its own neighbors is left out. Communities are numbered by size from 0, and samples of a community of min_cluster_size samples or fewer get -1; the result goes to labels_, with n_communities_, Q_, n_iterations_ and graph_. `y` is ignored. Returns the estimator.", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self",
+         "note": "X the data (dense float32 n x d) or a precomputed kNN graph (a sparse X, MOJOLEARN_LAYOUT_SPARSE CSR, whose row i lists the neighbors of sample i; its values are not read under jaccard=True: data may be NULL; under jaccard=False they are the distances and a NULL data array is refused, neighbors/neighbors_graph_run.mojo `xn_ph_distances_check`). y is optional and ignored (Python's fit(X, y=None))."},
         {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "doc": "Run fit on `X` and return labels_: the community of each sample, an int32 array with one entry per sample, numbered by size from 0, with -1 for a sample of a community of min_cluster_size samples or fewer. `y` is ignored.", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "I32[n]", "role": "cluster_labels"}
       ],
       "attributes": [
@@ -405,7 +407,7 @@
          "doc":"Louvain levels or Leiden iterations run."},
         {"name": "graph_", "container": "csr", "csr_shape": ["rows", "rows"], "block": "FAMILY+1", "list": {"count": 3, "dtypes": ["I32", "I32", "F32"]}, "shape": "[k]", "dtype": "F32",
          "note": "Python's record of the CSR arrays (indptr, indices int32, data float32) with shape (n, n) and format 'csr': the three items in that order (cluster/xneighbors_member.mojo PH_BLOCK_INDPTR .. _DATA).",
-         "doc": "The symmetric weighted graph that was clustered, as a CSR graph (data, indices, indptr), columns sorted within each row."}
+         "doc": "The weighted graph that was clustered, as a CSR graph (data, indices, indptr), columns sorted within each row: symmetric, or with directed=True the directed graph, row i holding the edges from sample i to its neighbors."}
       ]
     }
   ]
