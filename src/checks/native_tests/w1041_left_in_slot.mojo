@@ -20,7 +20,7 @@ training.
           `_linear_route`): LinearRegression on y = 2 x + 1 (1, 7 at 0, 3) and Lasso and OrthogonalMatchingPursuit on the
           same rows; LogisticRegression, LinearSVC and SGDClassifier on -1, 1: the decision's sign is the class's, the
           host words' values in the slot, a codes' predict refused.
-  case 6  GaussianMixture of two components on 0, 0.1, 100, 100.1: predict_proba at 0 and 100 names one component each
+  case 6  GaussianMixture and BayesianGaussianMixture of two components on 0, 0.1, 100, 100.1: predict_proba at 0 and 100 names one component each
           with probability 1 within 1e-6, not the same one.
   case 7  Sequential of one linear layer whose weight 2 and bias 1 are given: 1, 7 at 0, 3 (audit w1041a, as the rest).
   case 8  LocalOutlierFactor(n_neighbors=2, novelty=True) on 0, 1, 2, 3: 1.5 is inside, 100 outside.
@@ -284,11 +284,11 @@ def _linear() raises:
     _sides(String("SGDClassifier"), sgd, True)
 
 
-def _mixture() raises:
+def _mixture(name: String) raises:
     var kw = Kw()
     kw.put_int(String("n_components"), 2)
     kw.put_int(String("random_state"), 0)
-    var model = pb_new(String("GaussianMixture"), kw)
+    var model = pb_new(name, kw)
     try:
         var x: List[Float32] = [0.0, 0.1, 100.0, 100.1]
         var none = List[Float32]()
@@ -491,7 +491,8 @@ def left_case(which: Int) raises:
     elif which == 5:
         _linear()
     elif which == 6:
-        _mixture()
+        _mixture(String("GaussianMixture"))
+        _mixture(String("BayesianGaussianMixture"))
     elif which == 7:
         _sequential()
     elif which == 8:
