@@ -84,7 +84,8 @@ from core.member_abi import (
 from core.member_history import history_asked  # lane w659: the FIT option word read (warm_start)
 from core.member_families import MEMBER_FAMILY_CD
 from core.device_route import DEVICE_GPU
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_predict_dst import MemberPredictDst
 from core.member_device_io import member_is_handoff, member_handoff_enter
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_store_ready,
@@ -436,8 +437,10 @@ def _with_fold(call: _CallP, bits: Int) -> Int:
     GPU route whose image ships the x_prep store, `cd_fit` and `cd_predict`
     read THE FOLD X WORD (solver/estimator.mojo `fold_x_fill`); `_fold_op`."""
     if call[].route.device == DEVICE_GPU and member_fold_store_ready(call):
-        # THE DEVICE HAND-OFF (lane w29-device-io): the same entries read a hand-off X at FIT, PREDICT and SCORE
-        return bits | MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
+        # THE DEVICE HAND-OFF (lane w29-device-io): the same entries read a hand-off X at FIT, PREDICT and SCORE, and
+        # `cd_predict_host` leaves its predictions in a hand-off dst (lane w1041)
+        return (bits | MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
+                | MEMBER_DEVICE_DST_PREDICT)
     return bits
 
 
@@ -538,7 +541,14 @@ def cd_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the coordinate-descent pair (schema `MEMBER_ABI`)."""
     try:
-        var word = _cd_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var left = MemberPredictDst(_CallP(unsafe_from_address=address), operation)
+        var word = 0
+        try:
+            left.open_slot(_CallP(unsafe_from_address=address))
+            word = _cd_member(operation, address)
+        finally:
+            left.close(_CallP(unsafe_from_address=address))
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

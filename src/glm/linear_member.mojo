@@ -106,7 +106,8 @@ from core.member_fold_x import (
 )
 from core.fold_x_word import fold_x_slot
 from core.arena_cache_run import arena_cache_free
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_predict_dst import MemberPredictDst
 from core.member_device_io import member_is_handoff, member_handoff_route, member_handoff_enter
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -853,7 +854,8 @@ def _linear_member(operation: Int, address: Int) raises -> Int:
         comptime _FOLD = MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
         # THE DEVICE HAND-OFF (lane w29-device-io): on the same routes both kinds read a hand-off X at FIT, PREDICT
         # and SCORE (`_handoff_op`: THE FOLD X WORD of the slot) when the route's image ships the hand-off store
-        comptime _HANDOFF = MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
+        # and leave a prediction in a hand-off dst (lane w1041; glm/p3_linear_impl.mojo)
+        comptime _HANDOFF = MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         var reads = _FOLD if _route_slot_x(call) else 0
         if reads != 0 and member_handoff_route(call[].route):
             reads |= _HANDOFF
@@ -923,7 +925,15 @@ def linear_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of Ridge and LinearRegression (schema `MEMBER_ABI`)."""
     try:
-        var word = _linear_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var given = MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=address)
+        var left = MemberPredictDst(given, operation)
+        var word = 0
+        try:
+            left.open_slot(given)
+            word = _linear_member(operation, address)
+        finally:
+            left.close(given)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

@@ -44,6 +44,8 @@ from core.member_abi import (
     MEMBER_SPLITS_GIVEN, MEMBER_DEVICE_X_PREDICT,
     member_call_from_spans, member_unsupported,
 )
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT
+from core.member_predict_dst import MemberPredictDst
 from core.member_device_io import MemberHanded, member_handoff_route
 from core.member_history import history_asked  # lane w659: the FIT option word read (warm_start)
 from core.native_descriptor_abi import NativeDescriptorError
@@ -766,7 +768,8 @@ def _linext_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_CAPABILITIES:
         comptime if DEVICE:
             if member_handoff_route(call[].route):  # a prediction's X from a hand-off slot (lane w833; linext_device `begin`)
-                return _capabilities() | MEMBER_DEVICE_X_PREDICT
+                # and its answer in one (lane w1041; linext_device `predict`)
+                return _capabilities() | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         return _capabilities()
     if operation == MEMBER_OP_NEW:
         _new(call)
@@ -801,10 +804,21 @@ def linext_member_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "LINEAR_EXT")
+        var given = _Call(unsafe_from_address=address)
+        var left = MemberPredictDst(given, operation)
         var word = 0
         try:
+            if left.given:
+                if _Slot(unsafe_from_address=_STORE.lookup(given[].state))[].model != 0:
+                    # RANSACRegressor over an estimator of its own: the nested model's predict writes host words
+                    # (`nested_regressor_predict`): uploaded once, counted
+                    left.open_host(given)
+                else:
+                    left.open_slot(given)
             word = _linext_member[DEVICE](operation, address)
+            left.keep(given)
         finally:
+            left.close(given)
             handed.close(_Call(unsafe_from_address=address))
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word

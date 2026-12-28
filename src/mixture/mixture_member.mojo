@@ -137,7 +137,8 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
 from core.mixture_precisions import mixture_precisions  # w520-s2: precisions_
-from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
+from core.member_predict_dst import MemberPredictDst
 from core.member_device_io import MemberHanded, member_handoff_route, member_word_view
 from core.member_abi import MEMBER_GIL_FREE
 from mixture.mixture_native_api import MIXTURE_CAP_DEV_STORE
@@ -1124,8 +1125,9 @@ def _mixture_member(operation: Int, address: Int) raises -> Int:
             mask |= MEMBER_CAN_SCOPE
             if member_handoff_route(call[].route):
                 # a hand-off X (lane w833): the resident scoring form copies the slot, the option route hands it to its
-                # BayesianGaussianMixture state (x_cluster/xcluster_member.mojo `_handoff_op`)
-                mask |= MEMBER_DEVICE_X_PREDICT
+                # BayesianGaussianMixture state (x_cluster/xcluster_member.mojo `_handoff_op`). And a hand-off dst for
+                # predict_proba (lane w1041, `mixture_member_v2`)
+                mask |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         return mask
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 6 or not call[].params:
@@ -1211,10 +1213,22 @@ def mixture_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "GaussianMixture")
+        var given = _Call(unsafe_from_address=address)
+        var left = MemberPredictDst(given, operation)
         var word = 0
         try:
+            if left.given:
+                left.refuse(String(_EST), operation == MEMBER_OP_PREDICT)
+                if given[].x.data < 0 and not _Slot(unsafe_from_address=_STORE.lookup(given[].state))[].ext:
+                    left.open_slot(given)  # the resident scoring form (mixture/gmm_entries.mojo `_gmm_score_device_run`)
+                else:
+                    # host rows, or the option route, whose BayesianGaussianMixture answers in host lists
+                    # (x_cluster/xcluster_member.mojo `_bgmm_query`): uploaded once, counted
+                    left.open_host(given)
             word = _mixture_member(operation, address)
+            left.keep(given)
         finally:
+            left.close(given)
             handed.close(_Call(unsafe_from_address=address))
         if operation == MEMBER_OP_CAPABILITIES and word != 0:
             # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store

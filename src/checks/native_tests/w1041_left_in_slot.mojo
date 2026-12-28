@@ -16,6 +16,12 @@ training.
           decision_function at 0.5 is 0.886913 - 0.835160 = 0.051753, at 100 it is -0.835160.
   case 4  SVC(kernel='linear') of three classes on 0, 2, 4: decision_function's largest column of each training row is its
           class; its predict is refused.
+  case 5  the linear families, whose explainers never call the member in `identical` (xtrees/explain_member.mojo
+          `_linear_route`): LinearRegression on y = 2 x + 1 (1, 7 at 0, 3) and Lasso and OrthogonalMatchingPursuit on the
+          same rows; LogisticRegression, LinearSVC and SGDClassifier on -1, 1: the decision's sign is the class's, the
+          host words' values in the slot, a codes' predict refused.
+  case 6  GaussianMixture of two components on 0, 0.1, 100, 100.1: predict_proba at 0 and 100 names one component each
+          with probability 1 within 1e-6, not the same one.
 
 Each case asks the host words on every column and, on a GPU column, the same rows from a slot into another: the same
 values, a float64 answer rounded once to float32 (the forest's within 1e-6), and NO crossing between host and device during the call
@@ -213,6 +219,69 @@ def _several() raises:
         pb_free(model)
 
 
+def _line(name: String, kw: Kw, slack: Float64) raises:
+    var model = pb_new(name, kw)
+    try:
+        var x: List[Float32] = [0.0, 1.0, 2.0, 3.0]
+        var y: List[Float32] = [1.0, 3.0, 5.0, 7.0]
+        pb_fit(model, x, 4, 1, y)
+        var asked: List[Float32] = [0.0, 3.0]
+        var want: List[Float64] = [1.0, 7.0]
+        _both(model, String("predict"), MEMBER_OP_PREDICT, asked, 1, 1, want, slack)
+    finally:
+        pb_free(model)
+
+
+def _sides(name: String, kw: Kw, proba: Bool) raises:
+    var model = pb_new(name, kw)
+    try:
+        var x: List[Float32] = [-1.0, 1.0]
+        var codes: List[Int32] = [0, 1]
+        pb_fit_codes(model, x, 2, 1, codes, 2)
+        var sides = f64s(pb_call_kw(model, String("decision_function"), x, 2, 1, Kw())[0])
+        require(len(sides) == 2 and sides[0] < 0.0 and sides[1] > 0.0, name + "'s decision has not the classes' signs")
+        _both(model, String("decision_function"), MEMBER_OP_DECISION, x, 1, 1, List[Float64](), 0.0)
+        if proba:
+            _both(model, String("predict_proba"), MEMBER_OP_PREDICT_PROBA, x, 1, 2, List[Float64](), 0.0)
+        _codes_refused(model, x, 1)
+    finally:
+        pb_free(model)
+
+
+def _linear() raises:
+    _line(String("LinearRegression"), Kw(), 1e-4)
+    var lasso = Kw()
+    lasso.put_float(String("alpha"), 1e-4)
+    _line(String("Lasso"), lasso, 1e-2)
+    _line(String("OrthogonalMatchingPursuit"), Kw(), 1e-4)
+    _sides(String("LogisticRegression"), Kw(), True)
+    _sides(String("LinearSVC"), Kw(), False)
+    var sgd = Kw()
+    sgd.put_text(String("loss"), String("log_loss"))
+    sgd.put_int(String("random_state"), 0)
+    _sides(String("SGDClassifier"), sgd, True)
+
+
+def _mixture() raises:
+    var kw = Kw()
+    kw.put_int(String("n_components"), 2)
+    kw.put_int(String("random_state"), 0)
+    var model = pb_new(String("GaussianMixture"), kw)
+    try:
+        var x: List[Float32] = [0.0, 0.1, 100.0, 100.1]
+        var none = List[Float32]()
+        pb_fit(model, x, 4, 1, none)
+        var asked: List[Float32] = [0.0, 100.0]
+        var got = f64s(pb_call_kw(model, String("predict_proba"), asked, 2, 1, Kw())[0])
+        require(len(got) == 4, "predict_proba of two components: " + String(len(got)) + " values")
+        require(max(got[0], got[1]) >= 1.0 - 1e-6 and max(got[2], got[3]) >= 1.0 - 1e-6, "a row of no component")
+        require((got[0] > got[1]) != (got[2] > got[3]), "0 and 100 are of one component")
+        _both(model, String("predict_proba"), MEMBER_OP_PREDICT_PROBA, asked, 1, 2, List[Float64](), 0.0)
+        _codes_refused(model, asked, 1)
+    finally:
+        pb_free(model)
+
+
 def left_case(which: Int) raises:
     if which == 0:
         _mlp()
@@ -222,12 +291,16 @@ def left_case(which: Int) raises:
         _forest()
     elif which == 3:
         _one_class()
-    else:
+    elif which == 4:
         _several()
+    elif which == 5:
+        _linear()
+    else:
+        _mixture()
 
 
 def test_models_leave_a_slot() raises:
-    check_cases_serial("a prediction left in a slot", 5, left_case)
+    check_cases_serial("a prediction left in a slot", 7, left_case)
 
 
 def main() raises:
