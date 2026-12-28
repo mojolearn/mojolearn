@@ -648,8 +648,10 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
         if kind[unsafe_offset=i] != Float32(0):
             inner += 1
         largest = opt_max(largest, opt_abs(rb[unsafe_offset=i]))
-        for j in range(rows if asked == TF_NORMAL else 0):  # small-loop(over one row): C C', once, for its one reader
-            G[unsafe_offset=i * rows + j] = opt_dot(C.unsafe_offset(i * n), C.unsafe_offset(j * n), n)
+    if asked == TF_NORMAL:  # C C', once, for its one reader
+        for i in range(rows):  # small-loop(over the rows)
+            for j in range(rows):  # small-loop(over one row)
+                G[unsafe_offset=i * rows + j] = opt_dot(C.unsafe_offset(i * n), C.unsafe_offset(j * n), n)
     var free = max(n + inner - rows, 0)  # the null space's dimension: scipy's n - m
     var f = _fg(kind_, x, n, A, b, m, alpha, jac, state)
     comptime if QUASI:
@@ -959,10 +961,11 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
                     if niq > 0:
                         _rule_matrix[DIFF](iq, niq, iw, tan, col, n, True, C.unsafe_offset((fixed + neq) * n), schemes.unsafe_offset(DF_IQ_JAC),
                                            marks, x, xt)
-                for i in range(fixed, rows):  # small-loop(over the programs' rows)
-                    for j in range(rows if asked == TF_NORMAL else 0):  # small-loop(over the rows)
-                        G[unsafe_offset=i * rows + j] = opt_dot(C.unsafe_offset(i * n), C.unsafe_offset(j * n), n)
-                        G[unsafe_offset=j * rows + i] = G[unsafe_offset=i * rows + j]
+                if asked == TF_NORMAL:
+                    for i in range(fixed, rows):  # small-loop(over the programs' rows)
+                        for j in range(rows):  # small-loop(over the rows)
+                            G[unsafe_offset=i * rows + j] = opt_dot(C.unsafe_offset(i * n), C.unsafe_offset(j * n), n)
+                            G[unsafe_offset=j * rows + i] = G[unsafe_offset=i * rows + j]
         else:
             penalty = previous
     if status != TC_MAXITER:
