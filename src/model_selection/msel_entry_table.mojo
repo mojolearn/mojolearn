@@ -70,9 +70,9 @@ the codes are already in first-seen order), `dist` m x n_classes int64.
                            dropped; a code or group out of range raises bincount2_i32's words)
 Layout V5 (lane w973): the row steps of the meta-estimators (model_selection/msel_rows_host.mojo,
 msel_rows_device.mojo), whose fits hold class codes in which -1 is a row of no class.
-  MH_PLACE_I32             a [table, codes, dst]          p [n_table, n, tables] -> 0
-                           (dst[j * n + i] = table[j * n_table + codes[i] + 1], int32, for each of the `tables` tables of
-                           n_table words; a code outside a table is refused)
+  MH_PLACE_I32             a [table, codes, dst]          p [n_table, n, tables, width] -> 0
+                           (codes n x width: dst[(j * n + i) * width + o] = table[(j * width + o) * n_table + codes[i, o] +
+                           1], int32, for each of the `tables` blocks of `width` tables; a code outside one is refused)
   MH_ROWS_WHERE_I32        a [codes, hit, rest]           p [n, want]            -> rows whose code is `want`
                            (their int32 numbers, ascending, into `hit`, the others' into `rest`; a zero address: not written)
   MH_SELF_ROUND            a [proba, rows, place, marks, iters] p [m, k, n, best_only, threshold, k_best, round] -> rows taken
@@ -86,9 +86,11 @@ msel_rows_device.mojo), whose fits hold class codes in which -1 is a row of no c
                            `starts` one more than the pairs; `upper` 1 where the row is of the pair's second class)
   MH_ROWS_EQUAL            a [a, b, index, dst]           p [n, t, n_b, numbers] -> rows alike
                            (rows of t 4-byte words; b's row index[i], or i for a zero address; `dst` int32 1 or 0)
-  MH_CLASS_COUNTS_I32      a [codes, index, counts]       p [n_codes, n, k]      -> rows of no class
-                           (counts: k int32 words, the rows of each class among the n rows index[i], or i for a zero
-                           address; a code outside 0 .. k - 1 is of no class, a row number outside n_codes is refused)
+  MH_CLASS_COUNTS_I32      a [codes, lists, counts]       p [n, width, k, count] -> 0
+                           (codes n x width; `lists` two Int words for each of the `count` lists of rows: the address of its
+                           int32 numbers, zero for the rows 0, 1, .., and how many; counts: per list and column k + 1 int32
+                           words, its rows of no class, then those of each; a code outside 0 .. k - 1 is of no class, a row
+                           number outside n is refused)
 Each operation is the former Python export of the same name after its
 arguments were unpacked: the same checks, kernels, words and refusals.
 
@@ -306,7 +308,7 @@ def _msel_span_shape(operation: Int) -> Tuple[Int, Int]:
     if operation == MH_ROWS_WHERE_I32 or operation == MH_PLACE_W64:
         return (3, 2)
     if operation == MH_PLACE_I32 or operation == MH_CLASS_COUNTS_I32:
-        return (3, 3)
+        return (3, 4)
     if operation == MH_PAIR_ROWS:
         return (4, 2)
     if operation == MH_ROWS_EQUAL:

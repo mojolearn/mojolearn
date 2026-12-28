@@ -50,40 +50,44 @@ def msel_rows_check(n: Int, a: Int, b: Int, c: Int) raises:
         raise Error(String(MSEL_ROWS_DIMS_WORDS))
 
 
-def msel_place_check(n: Int, table: Int, codes: Int, dst: Int, n_table: Int, tables: Int) raises:
+def msel_place_check(n: Int, table: Int, codes: Int, dst: Int, n_table: Int, tables: Int, width: Int) raises:
     """The sizes and addresses of MH_PLACE_I32. Once per operation."""
     msel_rows_check(n, table, codes, dst)
-    if n_table < 1 or tables < 1:
+    if n_table < 1 or tables < 1 or width < 1:
         raise Error(String(MSEL_ROWS_DIMS_WORDS))
 
 
-def msel_place_host_run(table: Int, n_table: Int, codes: Int, n: Int, tables: Int, dst: Int) raises -> Int:
-    """MH_PLACE_I32: dst[j * n + i] = table[j * n_table + codes[i] + 1] for each of the `tables` tables of `n_table` words,
-    so a row of no class (code -1) takes a table's first word."""
-    msel_place_check(n, table, codes, dst, n_table, tables)
+def msel_place_host_run(table: Int, n_table: Int, codes: Int, n: Int, tables: Int, width: Int, dst: Int) raises -> Int:
+    """MH_PLACE_I32: the n x `width` codes placed by each of the `tables` tables, one block after another at `dst`: the code
+    of row i's column o takes word code + 1 of table (j, o), `n_table` words at `table` + (j * width + o) * n_table, so
+    one of no class (-1) takes that table's first word."""
+    msel_place_check(n, table, codes, dst, n_table, tables, width)
     if n == 0:
         return 0
-    var total = n * tables
+    var cells = n * width
+    var total = cells * tables
     var tasks = max(host_predict_task_count_work(total, 3 * total), 1)
     var chunk = host_predict_chunk(total, tasks)
     var bad = List[UInt8](length=tasks, fill=UInt8(0))
     var bad_at = Int(bad.unsafe_ptr())
 
-    def _part(t: Int) {imm table, imm n_table, imm codes, imm n, imm total, imm dst, imm chunk, imm bad_at}:
-        var words = _I32H(unsafe_from_address=table)
+    def _part(t: Int) {imm table, imm n_table, imm codes, imm cells, imm width, imm total, imm dst, imm chunk, imm bad_at}:
         var src = _I32H(unsafe_from_address=codes)
         var into = _I32H(unsafe_from_address=dst)
         var begin = t * chunk
         var end = min((t + 1) * chunk, total)
         while begin < end:  # small-loop(the tables this task writes for)
-            var j = begin // n
-            var stop = min((j + 1) * n, end)
+            var j = begin // cells
+            var stop = min((j + 1) * cells, end)
+            var words = _I32H(unsafe_from_address=table) + j * width * n_table
+            var o = (begin - j * cells) % width
             for e in range(begin, stop):
-                var at = Int(src[e - j * n]) + 1
+                var at = Int(src[e - j * cells]) + 1
                 if at < 0 or at >= n_table:
                     MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=bad_at)[t] = UInt8(1)
                 else:
-                    into[e] = words[j * n_table + at]
+                    into[e] = words[o * n_table + at]
+                o = o + 1 if o + 1 < width else 0
             begin = stop
 
     host_parallelize(_part, tasks)
@@ -492,42 +496,69 @@ def msel_rows_equal_host_run(a: Int, b: Int, index: Int, dst: Int, n: Int, t: In
 # ------------------------------------------------------------ MH_CLASS_COUNTS_I32
 
 
-def msel_class_counts_check(codes: Int, counts: Int, n_codes: Int, n: Int, k: Int, index: Int) raises:
-    """The sizes and addresses of MH_CLASS_COUNTS_I32. Once per operation."""
+def msel_class_counts_check(codes: Int, lists: Int, counts: Int, n: Int, width: Int, k: Int, count: Int) raises -> List[Int]:
+    """The sizes and addresses of MH_CLASS_COUNTS_I32; answers where each list's rows start among all of them, one word more
+    than the lists. Once per operation."""
     msel_rows_check(n, codes, codes, codes)
-    if k < 1 or counts == 0 or (index == 0 and n_codes < n):
+    if k < 1 or width < 1 or count < 1 or lists == 0 or counts == 0:
         raise Error(String(MSEL_ROWS_DIMS_WORDS))
+    var starts: List[Int] = [0]
+    for s in range(count):  # small-loop(the lists)
+        var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=lists)[2 * s]
+        var rows = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=lists)[2 * s + 1]
+        if rows < 0 or (at == 0 and rows > n):
+            raise Error(String(MSEL_ROWS_DIMS_WORDS))
+        starts.append(starts[s] + rows)
+    return starts^
 
 
-def msel_class_counts_host_run(codes: Int, index: Int, counts: Int, n_codes: Int, n: Int, k: Int) raises -> Int:
-    """MH_CLASS_COUNTS_I32: how many of the `n` rows index[i] (or i for a zero `index`) have each of the `k` class codes,
-    int32 words at `counts`; answers how many have none of them."""
-    msel_class_counts_check(codes, counts, n_codes, n, k, index)
-    var tasks = max(host_predict_task_count_work(n, 3 * n), 1)
-    var chunk = host_predict_chunk(n, tasks)
-    var found = List[Int](length=tasks * (k + 2), fill=0)  # per task: each class, no class, a row number outside
+def msel_class_counts_host_run(codes: Int, lists: Int, counts: Int, n: Int, width: Int, k: Int, count: Int) raises -> Int:
+    """MH_CLASS_COUNTS_I32: for each of the `count` lists of row numbers (the pair at `lists` + 2 s: the address of its int32
+    numbers, 0 for the rows 0, 1, .., and how many) and each column of the n x `width` codes, k + 1 int32 words at
+    `counts`: how many of the list's rows have no class there, then how many have each of the `k` codes."""
+    var starts = msel_class_counts_check(codes, lists, counts, n, width, k, count)
+    var cells = width * (k + 1)
+    var size = count * cells + 1  # (the last word: the row numbers outside the codes)
+    var total = starts[count]
+    var tasks = max(host_predict_task_count_work(total, 3 * total * width), 1)
+    var chunk = host_predict_chunk(total, tasks)
+    var found = List[Int](length=tasks * size, fill=0)
     var found_at = Int(found.unsafe_ptr())
+    var starts_at = Int(starts.unsafe_ptr())
 
-    def _part(t: Int) {imm codes, imm index, imm n_codes, imm n, imm k, imm chunk, imm found_at}:
+    def _part(t: Int) {imm codes, imm lists, imm starts_at, imm n, imm width, imm k, imm cells, imm size, imm total,
+                       imm chunk, imm found_at}:
         var src = _I32H(unsafe_from_address=codes)
-        var own = List[Int](length=k + 2, fill=0)
-        for i in range(t * chunk, min((t + 1) * chunk, n)):
-            var row = Int(_I32H(unsafe_from_address=index)[i]) if index != 0 else i
-            if row < 0 or row >= n_codes:
-                own[k + 1] += 1
-                continue
-            var c = Int(src[row])
-            own[c if c >= 0 and c < k else k] += 1
-        for c in range(k + 2):  # small-loop(the classes)
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=found_at)[t * (k + 2) + c] = own[c]
+        var first = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=starts_at)
+        var own = List[Int](length=size, fill=0)
+        var begin = t * chunk
+        var end = min((t + 1) * chunk, total)
+        var s = 0
+        while begin < end:  # small-loop(the lists this task reads)
+            while first[s + 1] <= begin:  # small-loop(the lists before them)
+                s += 1
+            var stop = min(first[s + 1], end)
+            var index = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=lists)[2 * s]
+            for i in range(begin - first[s], stop - first[s]):
+                var row = Int(_I32H(unsafe_from_address=index)[i]) if index != 0 else i
+                if row < 0 or row >= n:
+                    own[size - 1] += 1
+                    continue
+                for o in range(width):
+                    var c = Int(src[row * width + o])
+                    own[s * cells + o * (k + 1) + (c + 1 if c >= 0 and c < k else 0)] += 1
+            begin = stop
+        for c in range(size):  # small-loop(the lists' classes)
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=found_at)[t * size + c] = own[c]
 
     host_parallelize(_part, tasks)
-    var sums = List[Int](length=k + 2, fill=0)
+    var sums = List[Int](length=size, fill=0)
     for t in range(tasks):  # small-loop(the tasks' counts)
-        for c in range(k + 2):  # small-loop(the classes)
-            sums[c] += found[t * (k + 2) + c]
-    if sums[k + 1] != 0:
+        for c in range(size):  # small-loop(the lists' classes)
+            sums[c] += found[t * size + c]
+    _ = len(starts)  # read through its address by the tasks
+    if sums[size - 1] != 0:
         raise Error(String(MSEL_ROWS_DIMS_WORDS))
-    for c in range(k):  # small-loop(the classes)
+    for c in range(size - 1):  # small-loop(the lists' classes)
         _I32H(unsafe_from_address=counts)[c] = Int32(sums[c])
-    return sums[k]
+    return 0

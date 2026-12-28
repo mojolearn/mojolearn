@@ -298,7 +298,7 @@ def msel_helpers_host_dispatch(op: Int, aa: Int, pp: Int) raises -> Int:
                                                     msel_word(aa, 1), msel_word(aa, 2))
     if op == MH_PLACE_I32:
         return msel_place_host_run(msel_word(aa, 0), msel_word(pp, 0), msel_word(aa, 1), msel_word(pp, 1),
-                                   msel_word(pp, 2), msel_word(aa, 2))
+                                   msel_word(pp, 2), msel_word(pp, 3), msel_word(aa, 2))
     if op == MH_ROWS_WHERE_I32:
         return msel_rows_where_host_run(msel_word(aa, 0), msel_word(pp, 0), msel_word(pp, 1), msel_word(aa, 1),
                                         msel_word(aa, 2))
@@ -321,7 +321,7 @@ def msel_helpers_host_dispatch(op: Int, aa: Int, pp: Int) raises -> Int:
                                         msel_word(pp, 0), msel_word(pp, 1), msel_word(pp, 2), msel_word(pp, 3) != 0)
     if op == MH_CLASS_COUNTS_I32:
         return msel_class_counts_host_run(msel_word(aa, 0), msel_word(aa, 1), msel_word(aa, 2), msel_word(pp, 0),
-                                          msel_word(pp, 1), msel_word(pp, 2))
+                                          msel_word(pp, 1), msel_word(pp, 2), msel_word(pp, 3))
     raise Error("model-selection helpers: unknown operation " + String(op))
 
 

@@ -237,11 +237,13 @@ def msel_group_class_counts_res(entry: EntryRef, codes_id: Int, n: Int, k: Int, 
 # ---------------------------------------------------------------- layout V5 (lane w973)
 
 
-def msel_place_i32(entry: EntryRef, table: Int, n_table: Int, codes: Int, n: Int, dst: Int, tables: Int = 1) raises -> Int:
+def msel_place_i32(entry: EntryRef, table: Int, n_table: Int, codes: Int, n: Int, dst: Int, tables: Int = 1,
+                   width: Int = 1) raises -> Int:
     """dst[i] = table[codes[i] + 1]: the place of each row's class, the table's first word for a row of none (-1). For
-    several `tables`, one after another at `table`, the n places by each one after another at `dst`, in one step."""
+    several `tables`, one after another at `table`, the n places by each one after another at `dst`, in one step. For
+    codes of `width` columns, a table a column."""
     var addrs: Array[Int, 3] = [table, codes, dst]
-    var ints: Array[Int, 3] = [n_table, n, tables]
+    var ints: Array[Int, 4] = [n_table, n, tables, width]
     return msel_helper(entry, MH_PLACE_I32, addrs, ints)
 
 
@@ -296,9 +298,24 @@ def msel_rows_equal(entry: EntryRef, a: Int, b: Int, n: Int, t: Int, n_b: Int, n
     return msel_helper(entry, MH_ROWS_EQUAL, addrs, ints)
 
 
+def msel_class_counts_lists(entry: EntryRef, codes: Int, n: Int, width: Int, k: Int, lists: List[Int],
+                            mut counts: List[Int32]) raises:
+    """The classes of the rows of several lists among the n x `width` codes at `codes`, in one step. `lists`: for each the
+    address of its int32 row numbers (0: the first ones) and how many. `counts`: for each list and column k + 1 words, the
+    rows of no class, then those of each of the `k`."""
+    counts = List[Int32](length=(len(lists) // 2) * width * (k + 1), fill=Int32(0))
+    var addrs: Array[Int, 3] = [codes, Int(lists.unsafe_ptr()), Int(counts.unsafe_ptr())]
+    var ints: Array[Int, 4] = [n, width, k, len(lists) // 2]
+    _ = msel_helper(entry, MH_CLASS_COUNTS_I32, addrs, ints)
+    _ = len(lists)  # read through its address by the step
+
+
 def msel_class_counts_i32(entry: EntryRef, codes: Int, n_codes: Int, k: Int, counts: Int, index: Int, n: Int) raises -> Int:
     """The rows of each of the `k` classes among the `n` rows whose int32 numbers are at `index` (0: the first n) of the
     `n_codes` codes at `codes`, int32 words at `counts`; returns the rows of none of them."""
-    var addrs: Array[Int, 3] = [codes, index, counts]
-    var ints: Array[Int, 3] = [n_codes, n, k]
-    return msel_helper(entry, MH_CLASS_COUNTS_I32, addrs, ints)
+    var lists: List[Int] = [index, n]
+    var words = List[Int32]()
+    msel_class_counts_lists(entry, codes, n_codes, 1, k, lists, words)
+    for c in range(k):  # small-loop(the classes)
+        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=counts)[c] = words[c + 1]
+    return Int(words[0])
