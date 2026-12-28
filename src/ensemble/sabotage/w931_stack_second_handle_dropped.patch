@@ -9,5 +9,5 @@ diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 +            # SABOTAGE w931-stack-second-handle-dropped: the first estimator adopted in every place (host code of both columns)
 +            var given = member_state_find_held(Int(handles[unsafe_offset=0]))
              asked_name = given[].record.name.copy()
-             _prefit_keep(slot, u, given[].plan, given[].state, counts[unsafe_offset=u], given[].record.name)
-             slot[].prefit_labels.append(given[].record.labels.copy())
+             _prefit_keep(slot, u, given[].plan, given[].state, counts[unsafe_offset=u], given[].record.name,
+                          meta_output_counts(given[].record.labels))

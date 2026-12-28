@@ -62,6 +62,8 @@ from core.member_notice_code_max_iter import MEMBER_NOTICE_MAX_ITER_REACHED  # a
 from core.member_notice_code_nmf_nndsvd import MEMBER_NOTICE_NMF_NNDSVD_ZEROS  # audit w736a: a leaf
 from core.member_notice_code_ica_small import MEMBER_NOTICE_ICA_SMALL_VALUES  # audit w768a: a leaf
 from core.member_notice_code_nlme_queue import MEMBER_NOTICE_NLME_QUEUE  # lane w802: a leaf
+from core.member_notice_code_cluster_continuous import MEMBER_NOTICE_CLUSTER_CONTINUOUS  # lane w1001: a leaf
+from core.member_notice_code_score_unweighted import MEMBER_NOTICE_SCORE_UNWEIGHTED  # lane w1001: a leaf
 from core.member_notice_code_host_ran import MEMBER_NOTICE_HOST_RAN  # lane w749: a leaf
 from core.host_ran import host_ran_text, host_ran_part_owner, host_ran_part_name, host_ran_part_why  # lane w749
 from core.member_schema_state import MemberSchemaRecord
@@ -143,6 +145,11 @@ def _metric(mut found: MemberNoticeTexts, code: Int, a: Float64, b: Float64):
     else:
         found.add(undefined, "'k' (" + String(Int(a)) + ") greater than or equal to 'n_classes' (" + String(Int(b))
             + ") will result in a perfect score and is therefore meaningless.")
+
+
+def _target_kind(kind: Float64) -> String:
+    """scikit-learn's `type_of_target` word of MEMBER_NOTICE_CLUSTER_CONTINUOUS's a or b."""
+    return String("binary") if kind == 0.0 else (String("multiclass") if kind == 1.0 else String("continuous"))
 
 
 def _host_step_operation(operation: Int) -> String:
@@ -317,6 +324,14 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String]) raises -> M
             # audit w768a: FastICA (sklearn/decomposition/_fastica.py `_fit_transform`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("There are some small singular values, using ")
                 + "whiten_solver = 'svd' might lead to more accurate results.")
+        elif code == MEMBER_NOTICE_CLUSTER_CONTINUOUS:
+            # lane w1001: a clustering scorer over numbers (sklearn/metrics/cluster/_supervised.py `check_clusterings`)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, "Clustering metrics expects discrete values but received "
+                + _target_kind(a) + " values for label, and " + _target_kind(b) + " values for target")
+        elif code == MEMBER_NOTICE_SCORE_UNWEIGHTED:
+            # lane w1001: a weighted search (sklearn/model_selection/_search.py `_check_scorers_accept_sample_weight`)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, String("The scoring does not support sample_weight, which may lead to ")
+                + "statistically incorrect results when fitting the search with sample_weight.")
         elif code == MEMBER_NOTICE_CV_SCORE_FAILED:
             # lane w708a: RidgeCV / RidgeClassifierCV with a scoring and a cv (sklearn/model_selection/_validation.py
             # `_score`)

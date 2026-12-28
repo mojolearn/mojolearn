@@ -10,4 +10,4 @@ diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 +    run.skip_lacking = given_held  # SABOTAGE w965a-output-classes-covered (audit w965a): each output's y is asked for every class of the frozen classifier
      # (lane w974) told where the label -1 stands in each output: each output's estimator that asks it is told its own
      var tells = classifier and len(slot[].kepts) == outputs and kept_form(slot[].base_plans[0]) != KEPT_NONE
-     for j in range(outputs):  # driver-loop: over the outputs (admission into the set, once each)
+     # (lane w1001) and which classes of its admission each output's rows hold, for a search over that output

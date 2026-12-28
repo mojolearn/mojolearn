@@ -117,6 +117,8 @@ from core.meta_iterimp_words import II_OWNER_STORE, II_OWNER_HEAD  # an Iterativ
 from core.seam_split import seam_split_spec_of_handle
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_schema_types import SCHEMA_PACK_WORD, SCHEMA_VALUE_ESTIMATOR
+from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_TEXT  # `meta_pairwise`
+from core.meta_words import META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR
 from ensemble.ensemble_member import meta_plan_specs
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES,
@@ -142,6 +144,7 @@ from ensemble.ensemble_member import (
 )
 from core.meta_words import META_FROZEN, META_RFE_RENEW_CARRIER, META_RFE_PREFIT_FIT
 from ensemble.ensemble_member import meta_plan_sources  # lane w22-meta: THE NESTED SEARCH RENEW's search handles
+from ensemble.ensemble_member import meta_plan_selector_mark  # a nested RFECV's or SequentialFeatureSelector's state
 # lane meta-cross (wave 6): THE NESTED META OF THE OTHER LIBRARY
 from ensemble.ensemble_member import meta_plan_adopt_foreign
 from core.column_forward import column_forward_owned, column_forward_clone, column_forward_free
@@ -174,7 +177,7 @@ from core.meta_words import (
     MetaNested, MetaAdmitFit, meta_admit_handle, META_ITERIMP, META_PARAM_COUNT, META_SEARCH_CLASSIFIER,
     META_SEARCH_REGRESSOR, meta_rfe_renews,
     meta_carrier_renews,  # lane w22-meta: THE NESTED SEARCH RENEW
-    META_MULTI_CLASSIFIER,  # lane w24-audit: a MultiOutputClassifier over a search is not renewed nested
+    META_MULTI_CLASSIFIER,
 )
 
 #: The C library's words for a nested estimator handle it cannot take (the C ABI's own refusals: no Python class
@@ -543,11 +546,10 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
     # A CARRIER OF A NESTED SEARCH as a nested estimator (lane w24-audit; lane w22-meta refused it at every depth):
     # taken by a carrier that renews (`carrier_ok`: Voting, Stacking, OneVsRest, Calibrated, MultiOutput, Bagging,
     # AdaBoost), whose fit-time admission walks its copied entry down the carrier chain and admits every nested search
-    # again for that fit (ensemble/meta_admit_named.mojo `meta_carrier_renew`, bounded depth). Still refused, in words:
-    # a MultiOutputClassifier over a search (its renew mints one search plan PER OUTPUT into its
-    # fitted state, `meta_state_output_plans`: a nested copy has no state to hold them until the outer member fits
-    # it); and any carrier under a kind that renews nothing per fit (an RFE; the causal learners): each would fit the
-    # nested search's last candidates
+    # again for that fit (ensemble/meta_admit_named.mojo `meta_carrier_renew`, bounded depth; lane w1001: one an output
+    # below a MultiOutputClassifier, and the cross-validation of an RFECV and a SequentialFeatureSelector). Refused in
+    # words under a kind that renews nothing per fit (the causal learners): it would fit the nested search's last
+    # candidates
     # (lane w971: a carrier of a frozen classifier alone (`meta_carrier_compares`) admits nothing again: it nests like any
     # meta-estimator)
     # (lane w978; round r51: four verify tests of lane w975, cross_val_score of a Voting, a Stacking, a Bagging and a
@@ -557,16 +559,13 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
     # fits a clone of the carrier, search and all, a fold
     var carrier = family == MEMBER_FAMILY_ENSEMBLE and meta_carrier_renews(entry[].plan)
     # (lane w931a: a SelectFromModel(prefit=True) renews nothing, its fit fits nothing: it nests like any selector. Lane
-    # w983: an RFE and a SelectFromModel over a search nest like any other carrier of one; an RFECV and a
-    # SequentialFeatureSelector admit their cross-validation at their own fit, which a carrier's walk does not run)
-    var renews = (family == MEMBER_FAMILY_ENSEMBLE and meta_rfe_renews(entry[].plan)
-                  and entry[].plan.params[2] == META_RFE_RENEW_CARRIER)
-    if renews or (carrier and (not carrier_ok or Int(entry[].plan.params[0]) == META_MULTI_CLASSIFIER)):
-        raise Error("NotImplementedError: mojolearn core C API: a meta-estimator over a search is not taken as a "
-            + "nested estimator here (its search is admitted again only at its own fit, or by a Voting, Stacking, "
-            + "OneVsRest, CalibratedClassifierCV, MultiOutput, Bagging or AdaBoost carrier or a search over it; an "
-            + "RFECV, a SequentialFeatureSelector or a MultiOutputClassifier over a search only at its own fit): "
-            + entry[].record.name)
+    # w983: an RFE and a SelectFromModel over a search nest like any other carrier of one)
+    var selects = (family == MEMBER_FAMILY_ENSEMBLE and meta_rfe_renews(entry[].plan)
+                   and entry[].plan.params[2] == META_RFE_RENEW_CARRIER)
+    if carrier and (not carrier_ok or (selects and handle <= 0)):
+        raise Error("NotImplementedError: mojolearn core C API: a meta-estimator over a search, an RFECV and a "
+            + "SequentialFeatureSelector are not taken as the nested estimator of this meta-estimator, which admits "
+            + "nothing at its fit and would fit the search's last candidates: " + entry[].record.name)
     var plan = MemberPlan()
     if family == MEMBER_FAMILY_ENSEMBLE:
         plan = meta_route(family, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
@@ -648,6 +647,13 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
         meta_nested_lend(nested, entry[].record.aux.copy(), entry[].record.aux_parts, entry[].record.role,
                          entry[].record.aux_eval_x)
     _own_meta_clone(nested, keep)
+    if selects:
+        # the state whose settings each fit of the meta-estimator around it reads (`meta_plan_selector_state`)
+        try:
+            meta_plan_selector_mark(Int(nested.plan.params[1]), handle)
+        except error:
+            meta_nested_release(nested)
+            raise error^
     if family == MEMBER_FAMILY_ENSEMBLE:
         # lane w931a (THE GIVEN ESTIMATORS): a FrozenEstimator's fitted estimator goes with every clone of it; a prefit
         # form's with `keep` only. One word read for any other nested meta-estimator
@@ -777,6 +783,60 @@ def meta_nested_keep_settings(mut nested: List[MetaNested]):
         meta_nested_release(nested[u])
         nested[u].plan = MemberPlan()
         nested[u].settings_only = True
+
+
+def _pairwise_leaf(name: String, key: String, value: SchemaValue) -> Bool:
+    """Whether the named value `key` makes the estimator class `name`, no meta-estimator, read a precomputed matrix by
+    scikit-learn's tag. Five classes take metric='precomputed' (or its like) and carry no such tag there."""
+    if value.kind != SCHEMA_VALUE_TEXT or not (key == "kernel" or key == "metric" or key == "affinity"
+                                               or key == "dissimilarity"):
+        return False
+    if value.text != "precomputed" and not (key == "affinity" and value.text == "precomputed_nearest_neighbors"):
+        return False
+    return not (name == "Isomap" or name == "HDBSCAN" or name == "OPTICS" or name == "AgglomerativeClustering"
+                or name == "FeatureAgglomeration")
+
+
+def meta_pairwise(name: String, family: Int, kind: Int, keys: List[String], values: List[SchemaValue]) raises -> Bool:
+    """scikit-learn's `get_tags(estimator).input_tags.pairwise` of the estimator class `name` with these named values: a
+    KernelCenterer, a kernel, metric or affinity that is 'precomputed' (`_pairwise_leaf`), or that of the estimator a
+    search, a OneVsRest and a OneVsOne wrap and of a Pipeline's first step, the meta-estimators that hand the tag on. Such
+    an estimator is fitted on X[rows][:, rows] and answers from X[:, rows] (`_safe_split`, `pairwise_indices_`). A few
+    named values, once per construction or per candidate of a fit."""
+    var at_name = name.copy()
+    var at_keys = keys.copy()
+    var at_values = values.copy()
+    var at_family = family
+    var at_kind = kind
+    while True:  # small-loop(the estimators one inside another)
+        if at_family != MEMBER_FAMILY_ENSEMBLE:
+            if at_name == "KernelCenterer":
+                return True
+            for i in range(len(at_keys)):  # small-loop(one estimator's named values)
+                if _pairwise_leaf(at_name, at_keys[i], at_values[i]):
+                    return True
+            return False
+        var below = 0
+        for i in range(len(at_keys)):  # small-loop(one estimator's named values)
+            if at_kind == META_PIPE_CLASSIFIER or at_kind == META_PIPE_REGRESSOR:
+                if (at_keys[i] == "steps" and at_values[i].kind == SCHEMA_VALUE_ESTIMATOR_LIST
+                        and len(at_values[i].handles) > 0):
+                    below = Int(at_values[i].handles[0])
+            elif (at_kind == META_SEARCH_CLASSIFIER or at_kind == META_SEARCH_REGRESSOR or at_kind == META_OVR
+                    or at_kind == META_OVO):
+                if at_keys[i] == "estimator" and at_values[i].kind == SCHEMA_VALUE_ESTIMATOR:
+                    below = Int(at_values[i].integer)
+        if below <= 0:
+            return False
+        try:
+            var at = member_state_find_held(below)
+            at_name = at[].record.name.copy()
+            at_keys = at[].record.keys.copy()
+            at_values = at[].record.values.copy()
+            at_family = at[].plan.family
+            at_kind = at[].plan.kind
+        except:
+            return False  # (freed and held by nobody: a precomputed matrix is then refused as not square, never misread)
 
 
 def meta_nested_serves(nested: MetaNested, needs: Int, classifier: Bool) -> Bool:

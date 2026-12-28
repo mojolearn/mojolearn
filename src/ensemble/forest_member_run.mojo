@@ -253,6 +253,7 @@ comptime _ET_P_SEED = 13
 comptime _ET_P_MAX_SAMPLES = 18
 # FM_WORD_SLOTS (12): ensemble/forest_member_flags.mojo (lane untangle3, moved unchanged), imported back
 from ensemble.forest_member_flags import FM_WORD_SLOTS, fm_saved_words
+from ensemble.forest_member_flags import FM_RF_SLOT_WARM
 from ensemble.forest_member_flags import FM_BLOCK_IMP_ACC  # (audit w665a) the importance accumulator's block
 from std.math import inf
 from checks.numerics import ftz, identical_mul64, identical_log64, identical_log2_64
@@ -1549,7 +1550,7 @@ def _store_export(slot: _SlotPtr, key: EntryRef, handle: Int, cols: Int, classes
 #: exports read the model arrays, never the slots. The ExtraTrees layout's slot 14 had one meaning before (warm_start,
 #: refused by the image unless 0: so every ET-layout writer, xtrees/tree_schema.mojo `tree_schema_finish`'s
 #: random-splitter tree included, writes 0 there) and keeps it; the member zeroes it in the request it builds.
-comptime FM_RF_SLOT_WARM = 6
+#: (FM_RF_SLOT_WARM, the RF layout's: ensemble/forest_member_flags.mojo, a leaf the Bagging's one forest names too)
 comptime FM_ET_SLOT_WARM = 14
 #: (audit w665a) THE IMPORTANCE ACCUMULATOR's block, FM_BLOCK_IMP_ACC (ensemble/forest_member_flags.mojo, beside the
 #: node counts: the model file names it too): `imp_acc`, float64 words holding the soft binary64 bits, one a feature;
@@ -3606,7 +3607,9 @@ def _lazy_importances(slot: _SlotPtr) raises:
     # (lane w610a) each tree's own vector too (`tree_imp`, trees x features: the shares the fold forms anyway), so
     # `estimators_[i].feature_importances_` is served and a save keeps it (the walk's FM_BLOCK_TREE_IMPORTANCES); a fit
     # that computed either at the fit (parameter word 10, FM_FLAG_TREE_IMPORTANCE) keeps its own
-    if len(slot[].imp) == 0 or len(slot[].tree_imp) == 0:
+    # (lane w1001) and the fold runs for the accumulator alone where the fit computed both (a Bagging's one forest, which
+    # a set_params(warm_start=True) may ask to grow after its trees were read): once per model, at that first read
+    if len(slot[].imp) == 0 or len(slot[].tree_imp) == 0 or len(slot[].imp_acc) == 0:
         var per_tree = List[Float32]()
         var acc = List[UInt64](length=max(slot[].features, 0), fill=UInt64(0))
         var imp = forest_importances_fold(slot[].offsets, slot[].left, slot[].colid, slot[].counts,
@@ -3629,11 +3632,9 @@ def _tree_imp_held(slot: _SlotPtr) -> Bool:
 
 def _acc_held(slot: _SlotPtr) -> Bool:
     """(audit w665a) Whether the state answers its importance accumulator (FM_BLOCK_IMP_ACC): kept (a fold, an import)
-    or formed by the fold `_lazy_importances` runs at the first read (gains held and either vector still to fold), so
-    the index walk counts the block the same before and after the fold. A few length tests."""
-    if len(slot[].imp_acc) > 0:
-        return True
-    return len(slot[].gains) > 0 and (len(slot[].imp) == 0 or len(slot[].tree_imp) == 0)
+    or formed by the fold `_lazy_importances` runs at the first read (gains held), so the index walk counts the block the
+    same before and after the fold. Two length tests."""
+    return len(slot[].imp_acc) > 0 or len(slot[].gains) > 0
 
 
 def _block_count(slot: _SlotPtr) -> Int:
