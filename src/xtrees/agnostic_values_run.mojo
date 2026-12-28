@@ -308,8 +308,7 @@ struct AgnMember(AgnModel):
             var rows = count // self.d
             if not self.slot.given() or self.slot.rows != rows:
                 member_handoff_free(self.slot)
-                self.slot = member_handoff_new(
-                    MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=self.plan)[].route, rows, self.d)
+                self.slot = member_handoff_new(self.call.route, rows, self.d)
             return fold_x_word(self.slot.slot)
         if len(self.syn) != count:
             self.syn = List[Float32]()
