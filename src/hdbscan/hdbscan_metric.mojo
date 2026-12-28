@@ -29,17 +29,30 @@ comptime HDB_METRIC_BASE = 100
 comptime HDB_METRIC_PRECOMPUTED = HDB_METRIC_BASE + PD_PRECOMPUTED
 
 
+@always_inline
+def hdb_cell_served(c: Int) -> Bool:
+    """Whether the distance table holds the distance body's code `c` (each is one fill kernel on a GPU column)."""
+    return (c == PD_PRECOMPUTED or c == PD_SQEUCLIDEAN or c == PD_CITYBLOCK or c == PD_CHEBYSHEV or c == PD_MINKOWSKI
+            or c == PD_COSINE or c == PD_CORRELATION or c == PD_CANBERRA or c == PD_BRAYCURTIS or c == PD_HAMMING
+            or c == PD_JACCARD or c == PD_DICE or c == PD_ROGERSTANIMOTO or c == PD_RUSSELLRAO or c == PD_SOKALSNEATH
+            or c == PD_YULE or c == PD_HAVERSINE)
+
+
+@always_inline
+def hdb_cell_predicts(c: Int) -> Bool:
+    """Whether a new point can be placed under the code `c`: the hdbscan package keeps prediction data for the metrics its
+    space trees take (hdbscan/hdbscan_.py `generate_prediction_data`), which leaves out 'cosine', 'correlation',
+    'sqeuclidean', 'yule' and 'precomputed'."""
+    return hdb_cell_served(c) and not (c == PD_COSINE or c == PD_CORRELATION or c == PD_SQEUCLIDEAN or c == PD_YULE
+                                       or c == PD_PRECOMPUTED)
+
+
 def hdb_metric_cell(metric: Int) -> Int:
     """The distance body's code (PD_*) of a table metric's word; -2 for a word that names none."""
     if dbscan_is_minkowski(metric):
         return PD_MINKOWSKI
     var c = metric - HDB_METRIC_BASE
-    if (c == PD_PRECOMPUTED or c == PD_SQEUCLIDEAN or c == PD_CITYBLOCK or c == PD_CHEBYSHEV or c == PD_COSINE
-            or c == PD_CORRELATION or c == PD_CANBERRA or c == PD_BRAYCURTIS or c == PD_HAMMING or c == PD_JACCARD
-            or c == PD_DICE or c == PD_ROGERSTANIMOTO or c == PD_RUSSELLRAO or c == PD_SOKALSNEATH or c == PD_YULE
-            or c == PD_HAVERSINE):
-        return c
-    return -2
+    return c if hdb_cell_served(c) and c != PD_MINKOWSKI else -2
 
 
 def hdb_metric_power(metric: Int) -> Float32:
@@ -108,14 +121,8 @@ def hdb_metric_check(metric: Int, rows: Int, features: Int) raises:
 
 
 def hdb_metric_predicts(metric: Int) -> Bool:
-    """Whether a new point can be placed under this metric: the hdbscan package keeps prediction data for the metrics its
-    space trees take (hdbscan/hdbscan_.py `generate_prediction_data`), which leaves out 'cosine', 'correlation',
-    'sqeuclidean', 'yule' and 'precomputed'."""
-    if metric == HDB_METRIC_EUCLIDEAN:
-        return True
-    var c = hdb_metric_cell(metric)
-    return not (c == PD_COSINE or c == PD_CORRELATION or c == PD_SQEUCLIDEAN or c == PD_YULE or c == PD_PRECOMPUTED
-                or c == -2)
+    """`hdb_cell_predicts` of a metric's word."""
+    return metric == HDB_METRIC_EUCLIDEAN or hdb_cell_predicts(hdb_metric_cell(metric))
 
 
 def hdb_metric_tree_code(metric: Int) -> Int:
