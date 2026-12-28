@@ -8,7 +8,7 @@ program scikit-learn builds, by the method the word names, on the optimize famil
 
     'highs', 'highs-ds'              the dual simplex method      optimize/dual_simplex_body.mojo
     'highs-ipm', 'interior-point'    the interior-point method    optimize/ipm_body.mojo (with its crossover)
-    'revised simplex'                the primal simplex method    optimize/simplex_body.mojo
+    'revised simplex'                the primal simplex method    optimize/primal_simplex_body.mojo
     'admm'                           the ADMM fit, unchanged      x_linear/quantile.mojo (its own name now)
 
 THE PROGRAM (scikit-learn 1.9.1 sklearn/linear_model/_quantile.py:201-261, its variables in its order). With p
@@ -28,8 +28,7 @@ words widened exactly), every fold ascending; the answer is narrowed to the fami
 WHERE IT RUNS. The n rows are built one unit a row (a device thread; a host worker's share). The solve is the
 optimize family's, by its cost rule (`qlp_spread`; optimize/words.mojo `opt_lp_spread`, from the program's sizes
 alone): a small program whole in one device thread, a large one stage by stage with a device thread a cell
-(optimize/lp_drive.mojo; lane w996, docs/plans/OPEN_WORK_0.9.2.md E3), the same words either way; the primal simplex
-method keeps one thread. Nothing is computed on the host for a GPU fit: the host uploads X and y, reads the
+(optimize/lp_drive.mojo; lane w996, docs/plans/OPEN_WORK_0.9.2.md E3), the same words either way. Nothing is computed on the host for a GPU fit: the host uploads X and y, reads the
 driver's stop words and downloads the d + 4 result words.
 
 SIZE. The program is dense: n N words for the rows and the method's workspace of about 2 n N + 2 n^2 more. A fit
@@ -42,12 +41,13 @@ small word lists of one fit.
 from checks.numerics import ftz
 from core.d64_words import D64, D64_ZERO, D64_ONE, D64_INF, dadd, dsub, dmul, dneg, dfrom_int, dto_int, dfrom_f32
 from core.d64_words import dto_f32
-from optimize.simplex_body import PW, opt_simplex_scratch, opt_simplex_iscratch
+from optimize.simplex_body import PW
+from optimize.primal_simplex_body import opt_simplex_scratch, opt_simplex_iscratch
 from optimize.dual_simplex_body import opt_dual_simplex_scratch, opt_dual_simplex_iscratch
 from optimize.ipm_body import opt_ipm_scratch, opt_ipm_iscratch
 from optimize.words import SW_N, SW_MUB, SW_MEQ, SW_BATCH, SW_MAX_ITER, SW_LEN, LI_LEN, LI_STATUS, LI_ITER
 from optimize.words import OPT_WS_WORDS, LI_SOLVER
-from optimize.words import OPT_OP_DUAL_SIMPLEX, OPT_OP_IPM, opt_lp_spread  # lane w996: the cost rule
+from optimize.words import OPT_OP_DUAL_SIMPLEX, OPT_OP_IPM, OPT_OP_SIMPLEX, opt_lp_spread  # lane w996: the cost rule
 from x_decomp.ops import FP, ld, st
 
 #: the solver words' codes (core/schema/xlinear.json QuantileRegressor `solver`, parameter word 6): 0 is 'admm'
@@ -95,14 +95,21 @@ def qlp_method(solver: Int) -> Int:
     return solver
 
 
+def qlp_operation(method: Int) -> Int:
+    """The optimize family's operation of a method (optimize/words.mojo OPT_OP_*)."""
+    if method == QLP_IPM:
+        return OPT_OP_IPM
+    if method == QLP_PRIMAL:
+        return OPT_OP_SIMPLEX
+    return OPT_OP_DUAL_SIMPLEX
+
+
 def qlp_spread(method: Int, n: Int, nv: Int) -> Bool:
     """Whether the fit's one program (n equality rows, nv columns) is above the optimize family's cost rule
     (optimize/words.mojo `opt_lp_spread`: from the program's sizes alone), so that its stages run on every device
     thread, or across the host's workers, where below it the whole solve is one thread's (lane w996;
-    docs/plans/OPEN_WORK_0.9.2.md E3). The primal simplex method keeps one thread. The words are the same either way."""
-    if method == QLP_PRIMAL:
-        return False
-    return opt_lp_spread(OPT_OP_IPM if method == QLP_IPM else OPT_OP_DUAL_SIMPLEX, nv, 0, n, 1)
+    docs/plans/OPEN_WORK_0.9.2.md E3). The words are the same either way."""
+    return opt_lp_spread(qlp_operation(method), nv, 0, n, 1)
 
 
 @always_inline

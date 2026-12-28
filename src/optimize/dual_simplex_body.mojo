@@ -886,17 +886,8 @@ def ds_cell[S: Int](L: SxLayout, D: DsLayout, ws: PW, wi: PI, arg: Int, t: Int):
         ws[unsafe_offset=D.xv + jp] = ws[unsafe_offset=D.sc + DC_TARGET]
         wi[unsafe_offset=D.ipos + jp] = Int32(-1)
         wi[unsafe_offset=D.ipos + q] = Int32(p)
-        _dput(D, wi, DS_NIT, _dst(D, wi, DS_NIT) + 1)
         _dput(D, wi, DS_NFLIP, 0)
-        var since = _dst(D, wi, DS_SINCE) + 1
-        _dput(D, wi, DS_SINCE, since)
-        # D5 (one integer compare a pivot otherwise)
-        var again = 0
-        if since >= m:
-            again = 1
-        elif 2 * since == m + (m & 1):
-            again = 2
-        _dput(D, wi, DS_REFAC, again)
+        ds_count_pivot(D, wi)
     elif S == DS_RES_FIN:
         if not _ds_gate(D, wi, DG_TEST):
             return
@@ -1025,6 +1016,20 @@ def _ds_flip_change(D: DsLayout, ws: PW, j: Int) -> D64:
     if deq(ws[unsafe_offset=D.xv + j], lo):
         return dsub(hi, lo)
     return dsub(lo, hi)
+
+
+@always_inline
+def ds_count_pivot(D: DsLayout, wi: PI):
+    """A pivot of a run counted, and D5's rule: what the basis is owed now (one integer compare a pivot otherwise)."""
+    _dput(D, wi, DS_NIT, _dst(D, wi, DS_NIT) + 1)
+    var since = _dst(D, wi, DS_SINCE) + 1
+    _dput(D, wi, DS_SINCE, since)
+    var again = 0
+    if since >= D.m:
+        again = 1
+    elif 2 * since == D.m + (D.m & 1):
+        again = 2
+    _dput(D, wi, DS_REFAC, again)
 
 
 @always_inline

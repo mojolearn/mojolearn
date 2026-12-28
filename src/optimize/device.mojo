@@ -3,12 +3,12 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The optimize family on the device (lane nf-lpqp, 2026-12-01): the launches of the table's operations
 (optimize/words.mojo). Every problem's arithmetic is the body of optimize/qp_body.mojo (`opt_qp_problem`) or
-optimize/lp_body.mojo (`opt_pdlp_problem`) or optimize/simplex_body.mojo (`opt_simplex_problem`, binary64 words in
-soft arithmetic: core/d64_words.mojo), the same body the host column (optimize/host/host.mojo) calls.
+optimize/lp_body.mojo (`opt_pdlp_problem`) or one of linprog's float64 bodies (optimize/primal_simplex_body.mojo and
+its neighbours, binary64 words: core/d64_words.mojo), the same body the host column (optimize/host/host.mojo) calls.
 
 ONE THREAD PER PROBLEM OF A BATCH. ADMM, PDHG and the simplex method's pivots are chains of iterations, each reading the last (serial by nature
 within one problem); the independent units are the problems, and a batch of them fills the device in one launch.
-(Lane w996: one LARGE linear program of operations 7, 8 and 9 does not come here: optimize/lp_spread.mojo's cost
+(Lane w996: one LARGE linear program of operations 3, 7, 8 and 9 does not come here: optimize/lp_spread.mojo's cost
 rule sends it to optimize/lp_drive.mojo, a launch a stage of the method, every device thread on the one problem.)
 Each thread's scratch is its own slice of one device workspace (never the thread's frame: CUDA reserves a frame for
 every device thread, AGENTS.md part 6), sized per problem from (n, m). A batch whose workspace would pass
@@ -39,7 +39,8 @@ from optimize.words import MW_METHOD, MW_MEQ, MW_MINEQ, MIN_SLSQP  # lane nf-lef
 from optimize.words import MW_BOUNDED  # lane w641 (T1): the bounded problems' scratch and block
 from optimize.words import opt_range
 from optimize.words import LW_LEN, MW_LEN, OW_BOUND, QW_LEN, SW_LEN, WW_LEN, opt_lent_at  # lane w922: lent arrays
-from optimize.simplex_body import opt_simplex_problem, opt_simplex_scratch, opt_simplex_iscratch, PW
+from optimize.primal_simplex_body import opt_simplex_problem, opt_simplex_scratch, opt_simplex_iscratch
+from optimize.simplex_body import PW
 from core.d64_words import dw
 # lane w747: linprog's dual simplex and interior-point bodies (operations 7 and 8)
 from optimize.dual_simplex_body import opt_dual_simplex_problem, opt_dual_simplex_scratch, opt_dual_simplex_iscratch
@@ -107,7 +108,7 @@ def opt_min_kernel(x0: PF, A: PF, b: PF, xo: PF, jac: PF, info: PF, pi: PI, pf: 
 
 def opt_simplex_kernel(c: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: PW, ub: PW, xo: PW, dual: PW, info: PW, pi: PI,
                        pf: PW, ws: PW, wi: PI, first_in: Int32, count_in: Int32):
-    """Problem first + t of the batch on thread t (optimize/simplex_body.mojo), its slices t of `ws` and `wi`."""
+    """Problem first + t of the batch on thread t (optimize/primal_simplex_body.mojo), its slices t of `ws` and `wi`."""
     var t = _gid()
     if t >= Int(count_in):
         return
@@ -478,7 +479,7 @@ def optimize_pdlp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
 
 def optimize_lp64_device(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises:
     """Operations 3, 7 and 8 (lane w747: was the primal simplex's alone): the batch of LPs by the primal simplex
-    method (optimize/simplex_body.mojo), the dual simplex method (optimize/dual_simplex_body.mojo) or the
+    method (optimize/primal_simplex_body.mojo), the dual simplex method (optimize/dual_simplex_body.mojo) or the
     interior-point method (optimize/ipm_body.mojo), one thread per problem, over binary64 words: the host column's
     words, bit for bit. The whole solve runs in the kernel; the host uploads the inputs and downloads the outputs."""
     var n = p[SW_N]

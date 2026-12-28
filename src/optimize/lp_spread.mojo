@@ -29,7 +29,7 @@ from optimize.words import (
 
 
 def optimize_lp64_spread(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises:
-    """Operations 7, 8 and 9 for problems above the cost rule. The uploads, the answers and their downloads are
+    """Operations 3, 7, 8 and 9 for problems above the cost rule. The uploads, the answers and their downloads are
     `optimize_lp64_device`'s, line for line; the solve between them is the driver's."""
     var n = p[SW_N]
     var mub = p[SW_MUB]

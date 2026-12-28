@@ -2,10 +2,12 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """QuantileRegressor's linear program on a GPU (lane w747a, 2026-12-23; x_linear/quantile_lp.mojo is the module
-note: the program, the solver words and the cells). Four launches a fit, on the family's one context: the rows of
-the program (one thread a row), its cost and bounds (one thread), the solve (one thread: the whole chain of pivots
-or Newton steps, the method's body of the optimize family; each method its own kernel, chosen once per fit), the
-answer into the result words (one thread). No host step between them: X and y go up once, the d + 4 result words
+note: the program, the solver words and the cells). Four launches a fit of a small program, on the family's one
+context: the rows of the program (one thread a row), its cost and bounds (one thread), the solve (one thread: the
+whole chain of pivots or Newton steps, the method's body of the optimize family; each method its own kernel, chosen
+once per fit), the answer into the result words (one thread). A program above the optimize family's cost rule
+(`qlp_spread`) is solved by its driver instead, a launch a stage and a thread a cell (optimize/lp_drive.mojo, which
+reads stop words and checks by its own count that no launch was lost). X and y go up once, the d + 4 result words
 come down once. Every value is a float64 word (the integer arithmetic on Apple: no Float64 reaches a Metal
 kernel, core/d64_words.mojo).
 
@@ -17,13 +19,13 @@ UNSAFE MEMORY OPERATIONS: the kernels' arguments only (each device buffer's poin
 from max.gpu import block_idx, thread_idx
 from max.gpu.host import DeviceContext, DeviceBuffer
 from core.fold_x_device import fold_x_fill
-from optimize.simplex_body import PW, opt_simplex_problem
+from optimize.simplex_body import PW
+from optimize.primal_simplex_body import opt_simplex_problem
 from optimize.dual_simplex_body import opt_dual_simplex_problem
 from optimize.ipm_body import opt_ipm_problem
 from optimize.words import LI_LEN
 from optimize.lp_drive import lp_drive_buffers  # lane w996: one large program on every device thread (a leaf)
-from optimize.words import OPT_OP_DUAL_SIMPLEX, OPT_OP_IPM
-from x_linear.quantile_lp import qlp_spread
+from x_linear.quantile_lp import qlp_operation, qlp_spread
 from x_decomp.ops import FP, IP, ld
 from x_linear.finite_device import XLIN_IDN_DEV_FINITE, xlin_finite_device
 from x_linear.witness import Witness, witness_end, WITNESS_TRIES
@@ -83,7 +85,7 @@ def qlp_ipm_kernel(c: PW, aeq: PW, beq: PW, lb: PW, ub: PW, xo: PW, dual: PW, in
 
 def qlp_primal_kernel(c: PW, aeq: PW, beq: PW, lb: PW, ub: PW, xo: PW, dual: PW, info: PW, pw: IP, pf: PW, ws: PW,
                       wi: IP, wf: IP, woff: Int32, nonce: Int32):
-    """One thread: the program by the primal simplex method (optimize/simplex_body.mojo)."""
+    """One thread: the program by the primal simplex method (optimize/primal_simplex_body.mojo)."""
     if _qlp_gid() == 0:
         opt_simplex_problem(0, c, aeq, beq, aeq, beq, lb, ub, xo, dual, info, pw, pf, ws, wi)
     witness_end(wf, woff, nonce)
@@ -195,12 +197,12 @@ def quantile_lp_device(
     if spread:
         # lane w996 (docs/plans/OPEN_WORK_0.9.2.md E3): the program is above the optimize family's cost rule: its
         # method's stages a launch each, a thread a cell (optimize/lp_drive.mojo), over the buffers the unit above
-        # built; then the answer into the result words. The driver's launches each read a bounded number of words
-        # (its module note) and are not units of the witness; the unpacking is
+        # built; then the answer into the result words. The driver's launches each read a bounded number of words and
+        # are witnessed by its own count of the pivots or iterations (its module note); the unpacking is a unit here
         var no_rows = ctx.enqueue_create_buffer[DType.uint64](1)  # the program has no inequality row: never read
         var no_side = ctx.enqueue_create_buffer[DType.uint64](1)
         var no_kind = ctx.enqueue_create_buffer[DType.uint64](1)  # nor integrality words
-        lp_drive_buffers(OPT_OP_IPM if method == QLP_IPM else OPT_OP_DUAL_SIMPLEX, ctx, dc, no_rows, no_side, daeq,
+        lp_drive_buffers(qlp_operation(method), ctx, dc, no_rows, no_side, daeq,
                          dbeq, dlb, dub, no_kind, dxo, ddual, dinfo, dplan, dtol, nv, 0, n, 1, max_iter, 0,
                          method == QLP_IPM)
         var again = 0

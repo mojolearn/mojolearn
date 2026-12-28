@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The optimize family on the host column (lane nf-lpqp, 2026-12-01). HOST ONLY: no DeviceContext, no kernel. The
 QP and PDLP operations are optimize/device.mojo's, problem for problem, and every problem's arithmetic is the same
-body (optimize/qp_body.mojo, optimize/lp_body.mojo, optimize/simplex_body.mojo), so the CPU column's words are the
+body (optimize/qp_body.mojo, optimize/lp_body.mojo, optimize/primal_simplex_body.mojo), so the CPU column's words are the
 device's.
 
 Independent units split across the host pool (core/host_parallel.mojo `host_parallelize`, the task count from
@@ -19,12 +19,13 @@ from core.host_predict_threads import host_predict_task_count_work
 from optimize.linalg_body import PF, PI
 from optimize.qp_body import opt_qp_problem, opt_qp_scratch
 from optimize.lp_body import opt_pdlp_problem, opt_pdlp_scratch
-from optimize.simplex_body import opt_simplex_problem, opt_simplex_scratch, opt_simplex_iscratch, PW
+from optimize.primal_simplex_body import opt_simplex_one, opt_simplex_problem, opt_simplex_scratch, opt_simplex_iscratch
+from optimize.simplex_body import PW
 from core.d64_words import dw
 # lane w747: linprog's dual simplex and interior-point bodies (operations 7 and 8)
 from optimize.dual_simplex_body import opt_dual_simplex_problem, opt_dual_simplex_scratch, opt_dual_simplex_iscratch
 from optimize.ipm_body import opt_ipm_problem, opt_ipm_scratch, opt_ipm_iscratch
-from optimize.words import OPT_OP_DUAL_SIMPLEX, OPT_OP_IPM
+from optimize.words import OPT_OP_DUAL_SIMPLEX, OPT_OP_IPM, OPT_OP_SIMPLEX
 from optimize.milp_body import opt_milp_problem, opt_milp_scratch, opt_milp_iscratch  # operation 9
 from optimize.words import OPT_OP_MILP, WW_DEPTH
 # lane w996: one large problem across the host's workers (the cost rule)
@@ -148,7 +149,7 @@ def optimize_pdlp_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
 
 def optimize_lp64_host(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises:
     """Operations 3, 7, 8 and 9 on the host (lane w747: was the primal simplex's alone): chunks of problems, each the
-    operation's body, the one the device kernel runs (`opt_simplex_problem`, optimize/simplex_body.mojo;
+    operation's body, the one the device kernel runs (`opt_simplex_problem`, optimize/primal_simplex_body.mojo;
     `opt_dual_simplex_problem`, optimize/dual_simplex_body.mojo; `opt_ipm_problem`, optimize/ipm_body.mojo;
     `opt_milp_problem`, optimize/milp_body.mojo), over
     binary64 words (core/d64_words.mojo: native double here). The caller's float64 arrays are read and written in
@@ -217,6 +218,13 @@ def optimize_lp64_host(op: Int, a: List[Int], p: List[Int], f: List[Float64]) ra
                                    PW(unsafe_from_address=a7), PW(unsafe_from_address=a8),
                                    PW(unsafe_from_address=a9), PI(unsafe_from_address=pi_addr),
                                    PW(unsafe_from_address=pf_addr), wp, wq)
+            elif op == OPT_OP_SIMPLEX:
+                opt_simplex_one[True](b, PW(unsafe_from_address=a0), PW(unsafe_from_address=a1),
+                                      PW(unsafe_from_address=a2), PW(unsafe_from_address=a3),
+                                      PW(unsafe_from_address=a4), PW(unsafe_from_address=a5),
+                                      PW(unsafe_from_address=a6), PW(unsafe_from_address=a7),
+                                      PW(unsafe_from_address=a8), PW(unsafe_from_address=a9),
+                                      PI(unsafe_from_address=pi_addr), PW(unsafe_from_address=pf_addr), wp, wq)
             else:
                 opt_ipm_one[True](b, PW(unsafe_from_address=a0), PW(unsafe_from_address=a1),
                                   PW(unsafe_from_address=a2), PW(unsafe_from_address=a3),
