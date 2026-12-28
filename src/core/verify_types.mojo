@@ -95,8 +95,8 @@ comptime VERIFY_EXPECT_EIGENVECTORS = 16384
 #: GPU architecture), with ON_CPU / ON_GPU beside it
 comptime VERIFY_EXPECT_TEXT_IN = 32768
 #: lane w1035: a RELATION the output holds where no single value can be stated (a random split's sides are every row once,
-#: a clustering is known up to its clusters' numbers): the entry's text is the relation's word, then the other outputs or
-#: the statistic it names, '|' between; its values are the relation's numbers. The closed set of words and what each means:
+#: a clustering is known up to its clusters' numbers): the entry's text is the relation's word, then the other outputs,
+#: the statistic or the width it names, '|' between; its values are the relation's numbers. The closed set of words and what each means:
 #: tools/ops/verify_relations.py; core/verify_run.mojo `_relation_check` holds them
 comptime VERIFY_EXPECT_RELATION = 262144
 #: lane w1035: a TEXT field that is the SHA-256, 64 lower-case hex digits, of the scratch file the entry's text names
