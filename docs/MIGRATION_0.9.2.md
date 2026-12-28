@@ -393,6 +393,19 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | window refusals said "Unknown window type." / "The 'kaiser' window needs one or more parameters -- pass a tuple."; `get_window` said "Nx must be a positive integer" | SciPy 1.18's words: "Invalid window name '...' in parameter window=...!", "'...' does not allow parameters, but window=...!", "'...' must have parameters, but window=...!", "Parameter Nx=... is not a positive integer" (checked before the window, as SciPy) | Match the new messages if you test them |
 | `get_window(window, Nx)` refused a bool `Nx` ("Nx must be an integer, not bool") and took any truthy `fftbins` (`1`, `0`, ...) | SciPy 1.18's rule: a bool `Nx` is its integer (`True` gives one point, `False` is refused as `Parameter Nx=False is not a positive integer`); `fftbins` must be `True` or `False` (`Parameter fftbins=1 is not of type bool!`) | Pass `fftbins=True` / `False` |
 
+## Forecasting and kriging
+
+| 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
+| --- | --- | --- |
+| `level` and `fitted` of the Theta models, `ETS` and the Croston models were refused | prediction intervals and fitted values, by `predict_interval` and `forecast_interval` (Python's `predict(h, level=...)` and `forecast(y, h, level=..., fitted=True)` call them); the Croston models' are conformal and need `prediction_intervals=(n_windows, h)` | nothing |
+| `level` of `AutoARIMA.predict` and `.forecast` was refused | the interval that covers with probability `level` (cuML's 0.95, not 95), by `predict_interval` and `forecast_interval` | nothing |
+| `VAR(exog=...)` and `VAR.fit(ic=...)` were refused; `maxlags` defaulted to 1 | served, `forecast` takes `exog_future`; `maxlags` defaults to None, which is 1 without `ic` | nothing |
+| `UnobservedComponents.predict(dynamic=..., information_set=...)` and `fit(method=...)` other than `'nm'` were refused | served (`method='basinhopping'` is refused: its random steps have no seed) | fit a model again that was saved by 0.9.1: it holds the series now |
+| `ProphetForecaster(growth='logistic')` and `'flat'` raised `NotImplementedError` | served; `fit` and `predict` take `cap` and `floor` as keywords, not as columns | nothing |
+| the krigings refused `enable_statistics`, `pseudo_inv`, `coordinates_type='geographic'` and style `'masked'` | served; the cells a mask leaves out hold NaN | nothing |
+| `UniversalKriging` refused `point_drift` and `external_drift` | served with the drift terms `'point_log'` and `'external_Z'`; refused without them, where PyKrige ignores them | name the term in `drift_terms` |
+| (PyKrige) an anisotropy with geographic coordinates is dropped with a warning | refused | leave `anisotropy_scaling` 1 and `anisotropy_angle` 0 |
+
 ## Arrays, texts and answers in each language
 
 | 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
