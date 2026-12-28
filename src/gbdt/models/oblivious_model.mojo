@@ -45,13 +45,6 @@ from gbdt.models.non_symmetric_tree import TNonSymmetricTree
 
 comptime BIN_SPLIT_TAKE_BIN = 0
 comptime BIN_SPLIT_TAKE_GREATER = 1
-#: (lane w1056) Not theirs: a split of a categorical column's categories into two groups (scikit-learn's
-#: HistGradientBoosting `categorical_features`). A node of this type holds in its `bin` the index of its 256-bit set in
-#: the tree's `set_words` (gbdt/models/non_symmetric_tree.mojo); a row whose category code is IN the set goes LEFT
-#: (scikit-learn's `left_cat_bitset`), every other row right. Non-symmetric trees only.
-comptime BIN_SPLIT_TAKE_SET = 2
-#: The words of one set: 8 x 32 bits, one bit per category code 0..255 (scikit-learn's bitset shape).
-comptime SET_SPLIT_WORDS = 8
 
 
 def bin_split_type_name(t: Int) -> String:
@@ -59,8 +52,6 @@ def bin_split_type_name(t: Int) -> String:
         return String("TakeBin")
     if t == BIN_SPLIT_TAKE_GREATER:
         return String("TakeGreater")
-    if t == BIN_SPLIT_TAKE_SET:
-        return String("TakeSet")
     return String("<unknown split type>")
 
 

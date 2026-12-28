@@ -91,16 +91,10 @@ struct TNonSymmetricTreeStructure(Copyable, Movable):
 
     var nodes: List[TTreeNode]
     var split_types: List[Int32]
-    #: (lane w1056) The category sets of the tree's TakeSet nodes (gbdt/models/oblivious_model.mojo
-    #: `BIN_SPLIT_TAKE_SET`), `SET_SPLIT_WORDS` words a set: such a node's `bin` is its set's index here, and bit `c`
-    #: of the set (word `c >> 5`, bit `c & 31`) says that category code `c` goes LEFT. Empty for every tree without
-    #: such a node.
-    var set_words: List[UInt32]
 
     def __init__(out self):
         self.nodes = List[TTreeNode]()
         self.split_types = List[Int32]()
-        self.set_words = List[UInt32]()
 
     def leaves_count(self) -> Int:
         """Their `LeavesCount()`, `Nodes.size() + 1` (`:35-37`).
@@ -124,11 +118,6 @@ struct TNonSymmetricTreeStructure(Copyable, Movable):
                 return False
         for i in range(len(self.split_types)):
             if self.split_types[i] != other.split_types[i]:
-                return False
-        if len(self.set_words) != len(other.set_words):
-            return False
-        for i in range(len(self.set_words)):  # small-loop(the tree's set words, empty without a TakeSet node)
-            if self.set_words[i] != other.set_words[i]:
                 return False
         return True
 
