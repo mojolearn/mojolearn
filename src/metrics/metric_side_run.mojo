@@ -23,6 +23,7 @@ its own program maps the codes in its first stage. Serial by nature: one program
 from core.arena_prog_run import MetricRoute, metric_inputs_run
 from core.fold_x_word import fold_x_slot
 from core.host_finite_scan import host_all_finite_f32
+from core.hostptr import i32_ptr
 from core.metrics_program_plan import MetricProgramPlan
 from core.native_descriptor_call import native_descriptor_call
 from core.xmetrics_descriptor_schema import MP_DEV_FIRST_NONFINITE
@@ -36,7 +37,9 @@ def side_on_device(address: Int) -> Bool:
 
 
 def side_all_finite(route: MetricRoute, address: Int, words: Int) raises -> Bool:
-    """Whether the `words` float32 words of a side are finite."""
+    """Whether the `words` float32 words of a side are finite. Codes and ids that the caller's route reads as numbers are."""
+    if not side_on_device(address) and route.maps(address):
+        return True
     if side_on_device(address):
         if not route.store:
             raise Error("RuntimeError: a device-resident response needs an image with a resident store")
@@ -90,7 +93,7 @@ def side_listed(table: List[Int32], k: Int, sel_at: Int, sel_n: Int, missing_wor
     """The class table that codes a side among the caller's `labels`: `sel_n` int32 class codes at `sel_at`, in their order
     (a code >= k is a label no row holds), -1 for a class they do not name. `table`: `side_classes`' of the side; a class it
     holds that is not among the labels is refused with `missing_words` (no words: it stays -1)."""
-    var sel = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=sel_at)
+    var sel = i32_ptr(sel_at)
     var span = k
     for j in range(sel_n):  # small-loop(the caller's labels)
         span = max(span, Int(sel[unsafe_offset=j]) + 1)

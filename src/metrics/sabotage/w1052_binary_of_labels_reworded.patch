@@ -9,4 +9,4 @@ diff --git a/metrics/msel_scorer_run.mojo b/metrics/msel_scorer_run.mojo
 +        raise Error("ValueError: Target is multiclass but average='binary'. Please choose another average "  # SABOTAGE w1052-binary-of-labels-reworded
                      + "setting, one of [None, 'micro', 'macro', 'weighted', 'samples'].")
      if row.family == _F_LABEL:
-         var y = _held_cells(yt)
+         var kept = MetricKeptInputs()

@@ -317,6 +317,16 @@ def value_code_unit(t: Int, f: FP, q: IP):
     sti(f, p(q, 3) + t, code)
 
 
+def column_code_unit(t: Int, f: FP, q: IP):
+    """q = [TAB, SRC, OUT]; t = i, a cell of a row-major matrix of codes, each column's own: TAB holds the number of
+    columns, each column's first entry, then the entries of every column's codes; OUT[i] is the cell's entry, a word. OUT may
+    be SRC. One unit a cell; nothing to plan."""
+    var tab = p(q, 0)
+    var columns = ldi(f, tab)
+    var entry = ldi(f, tab + 1 + t % columns) + ldi(f, p(q, 1) + t)
+    sti(f, p(q, 2) + t, ldi(f, tab + 1 + columns + entry))
+
+
 def as_float_unit(t: Int, f: FP, q: IP):
     """q = [SRC, OUT]; t = i: the Int32 SRC[i] as a Float32. OUT may be SRC. One unit a row; nothing to plan."""
     f.unsafe_store(p(q, 1) + t, Float32(ldi(f, p(q, 0) + t)))

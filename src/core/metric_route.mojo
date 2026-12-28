@@ -12,6 +12,8 @@ comptime MAP_CODES = 0    # int32 codes; the table's entry of each
 comptime MAP_VALUES = 1   # float32 labels; the table: the distinct labels ascending (their bits), then the code of each
 comptime MAP_IDS = 2      # int32 numbers, read as MAP_VALUES reads labels
 comptime MAP_NUMBERS = 3  # int32 numbers; each as a float32 (no table)
+comptime MAP_COLUMNS = 4  # int32 codes, a matrix by rows, each column's own; the table: the number of columns, each one's
+#                           first entry, then the entries of their codes
 
 
 struct MetricRoute(ImplicitlyCopyable, Movable):

@@ -3,7 +3,7 @@
 # Native metric stage/layout preparation. No Python objects, callbacks or provider
 # imports: the boundary owns input references and supplies admitted opcode words.
 from std.memory import bitcast
-from core.metric_route import MAP_CODES, MAP_IDS, MAP_NUMBERS
+from core.metric_route import MAP_CODES, MAP_COLUMNS, MAP_IDS, MAP_NUMBERS
 
 def metric_merge_pairs(var pairs: List[Int]) -> List[Int32]:
     # `_arena_io.output_ranges`: [lo, hi, -1, 1] quads of the sorted, merged
@@ -119,6 +119,8 @@ def metric_opcode(name: String) raises -> Int:
         return 108
     if name == "as_float":
         return 109
+    if name == "column_code":
+        return 110
     raise Error("KeyError: unknown x_metrics op '" + name + "'")
 
 
@@ -306,6 +308,8 @@ struct MetricProgramPlan(Movable):
                 continue
             if forms[m] == MAP_CODES:
                 p.stage_op("gather_i32", ns[m], [tab, ats[m], ats[m]])
+            elif forms[m] == MAP_COLUMNS:
+                p.stage_op("column_code", ns[m], [tab, ats[m], ats[m]])
             else:
                 p.stage_op("value_code", ns[m], [tab, len(tables[m]) // 2, ats[m], ats[m], 1 if forms[m] == MAP_IDS else 0])
         if len(self.stages) >= 16:  # (a plan with no stage holds one placeholder word)
