@@ -481,7 +481,7 @@
          "stage": "construct", "value": "None", "note": "lane w1045: statsmodels' first parameter; grid was the first here", "doc": "A Python callable is not supported; anything but None raises TypeError."},
         {"name": "grid", "type": "hook", "hook": "mixedmodels/mixedmodels_schema.mojo mm_grid_hook", "default": true, "pack": {"word": 1},
          "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "bool|None|int|float|str",
-         "note": "kept as 0 None / 1 truthy / 2 falsy; GEE refuses grid=False at its fit in its own name (old door mixedmodels_unpack)", "doc": "Must be True: the moment estimator of the autoregressive parameter."}
+         "note": "kept as 0 None / 1 truthy / 2 falsy; GEE refuses grid=False at its fit in its own name (old door mixedmodels_unpack)", "doc": "Must be True: the moment estimator of the autoregressive parameter from neighbouring rows. False, the least-squares estimate over every pair, is refused by the model that is given it, and so is None, which statsmodels reads as False and has for its default."}
       ],
       "methods": [], "attributes": []
     },
