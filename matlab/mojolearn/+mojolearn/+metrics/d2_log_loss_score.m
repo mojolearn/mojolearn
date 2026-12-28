@@ -1,5 +1,5 @@
 function varargout = d2_log_loss_score(varargin)
-%D2_LOG_LOSS_SCORE  D^2 of the log loss (scikit-learn's d2_log_loss_score).
+%D2_LOG_LOSS_SCORE  D^2 of the log loss (scikit-learn's d2_log_loss_score). y_true is one label a sample, or for multilabel targets a matrix of samples x labels of 0 and 1 beside one probability a label.
 %   [score] = mojolearn.metrics.d2_log_loss_score(y_true, y_proba, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     y_true: an array (labels). The true labels, one per sample.

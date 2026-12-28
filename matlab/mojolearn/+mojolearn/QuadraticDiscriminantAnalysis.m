@@ -12,7 +12,7 @@ classdef QuadraticDiscriminantAnalysis < mojolearn.Model
 %     reg_param: Regularization of the class covariances under 'svd' (float, default 0.0).
 %     store_covariance: Store each class covariance in covariance_ (bool, default false).
 %     tol: A class whose scalings are not all above tol is rejected (its covariance is not full rank) (float, default 0.0001).
-%     covariance_estimator: Only None: the covariance is estimated natively from `solver` and `shrinkage` (None, default null).
+%     covariance_estimator: The estimator of the class covariances, for 'eigen' with shrinkage=None: EmpiricalCovariance, ShrunkCovariance, LedoitWolf, OAS, GraphicalLasso, GraphicalLassoCV, MinCovDet or EllipticEnvelope. It is copied, fitted on the rows of each class, and its covariance_ is used. None uses `shrinkage` (estimator|None, default null).
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: predict_log_proba, predict_joint_log_proba, decision_function
 %   Fitted attributes (properties): classes_, means_, priors_, rotations_, scalings_, covariance_, n_features_in_, numeric_mode_, n_rot, n_logc

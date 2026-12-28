@@ -602,13 +602,13 @@ structure FromPretrainedParams where
   embeddings : Arg := .unset
   /-- Row whose gradient is always zero; within [-V, V). Default: `none`. -/
   paddingIdx : Arg := .unset
-  /-- Only None. Default: `none`. -/
+  /-- A positive number: every row that a forward's ids name and whose norm (see norm_type) is larger than max_norm is rescaled, in the layer's weight, to max_norm / (norm + 1e-7) of itself before the lookup, as torch.nn.Embedding does. None leaves the weight as it is. Default: `none`. -/
   maxNorm : Arg := .unset
-  /-- Only 2.0. Default: `2.0`. -/
+  /-- The p of the p-norm that max_norm compares: 2 (the default), 1, inf, -inf, 0 or any other number, as torch.norm reads it. Read only with max_norm. Default: `2.0`. -/
   normType : Arg := .unset
-  /-- Only False. Default: `false`. -/
+  /-- True divides every row's gradient contributions by the number of times its id occurs in the batch (padding_idx positions are not counted), as torch.nn.Embedding does. Default: `false`. -/
   scaleGradByFreq : Arg := .unset
-  /-- Only False. Default: `false`. -/
+  /-- torch.nn.Embedding's sparse: kept and saved; the gradient `backward` returns is the dense (V, d) array with the same values. Default: `false`. -/
   sparse : Arg := .unset
   /-- Numeric mode. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -1428,6 +1428,10 @@ def foldReset (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwarg
 /-- Python's `forecast` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def forecast (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "forecast" args kwargs
+
+/-- Python's `forecast_interval` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def forecastInterval (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "forecast_interval" args kwargs
 
 /-- Python's `forward` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def forward (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
@@ -2696,6 +2700,10 @@ def score (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs :=
 /-- Python's `score_samples` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def scoreSamples (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "score_samples" args kwargs
+
+/-- Python's `score_test` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def scoreTest (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "score_test" args kwargs
 
 /-- Python's `search` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def search (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=

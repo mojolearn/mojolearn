@@ -7,7 +7,54 @@ Andrew says when to release, and the order is depth before expansion ("absolutel
 The running record of each session is outside the repo (`~/mojolearn-evidence/HANDOFF_*.md`,
 `~/mojolearn-evidence/briefs-20261221/FOLLOWUPS.md`); what matters from them is copied here.
 
+## Status on 2026-12-28 (lane w986: every line read against the code at e97b161198)
+
+This block and the "SWEPT" block under each heading are the state; where older text below them disagrees, they win.
+
+- **"Not compiled, not run" is out of date for everything merged before 93047bca7d.** There every library compiled for the host
+  (79 of 79), the kernel-holding units for Metal, and round r51 ran on the CPU: 996 of 1,000 checks passed, native 991 of
+  994, the C adapter's cases with 33 failing lines. The fixes for those (lanes w978, w979, w980 and audits) are merged and
+  not yet run. NOTHING of this wave has run on a GPU.
+- **Read again on 2026-12-28 at f8786100f4, sixty-two lanes merged (audit w986a).** Of the 67 rows that stood here 54 are done in the
+  sources and three more in part, each with its verify test or its file and line in `~/mojolearn-evidence/w986a/STATE.tsv`. Done
+  means written, audited and merged; the wave since 93047bca7d is not compiled. What is open is the table; each row has a brief
+  ready to start, `~/mojolearn-evidence/w986a/lanes/<name>.md`. The rows marked new come from a sweep of every refusal text, in the schema
+  and in the code: capabilities that the references serve and no table held. What waits for Andrew, with proposed wordings: `WAITS.md` beside it.
+- **Running, so not in the table:** a fitted copy and the explainers' answers on the device (w1027), MinCovDet on the device and
+  'mcd' (w1037), `pdlp`'s adaptive step (w1038), UMAP's output and target metrics (w1039), small leftovers (w1040), the coverage of the
+  classical families (w1020), the audit of the third composition lane (w1034).
+
+| Open work | Where below | Brief |
+|---|---|---|
+| the verify tests of an imported program's device run (`identity.device-run.*`: none is written) | D, L5 | `device-run-tests` |
+| 284 verify tests that state a number without saying how it was worked out (`tools/ops/check_verify_test_words_allow.txt`) | C 8 | `test-derivations` |
+| the endpoints no test judges (370 before w1020 merges) and an arm for each operation of the coverage tests | C | `coverage-closing` |
+| audits against statsmodels, CatBoost, Hugging Face, LAMB and Lion | B 6 | `reference-audits` |
+| `subgroup_id`; monotone methods 'intermediate' and 'advanced'; `init=<estimator>`; three score functions | B 5 | `boosting-parameters` |
+| the scikit-learn boosting classes: losses 'exponential', 'huber' and 'gamma', fractions, `scoring`, `categorical_features`, `class_weight` (new: refused at the fit, in no table) | B 5 | `hist-gradient-boosting`, after `boosting-parameters` |
+| multilabel MLPs, causal, inference and generation arguments refused at run time; stale rows of the 39 `NOT_IMPLEMENTED.tsv` files (new) | B 5 | `runtime-refusals` |
+| criterion 'absolute_error' of the trees and forests (new) | B 5 | `absolute-error-trees` |
+| the metrics of TSNE, trustworthiness, MDS, Isomap and OPTICS (new) | B 5 | `manifold-metrics` |
+| `signal.covariances` 'sch', 'hub', 'stu', 'tyl'; CSP's estimator arguments (new) | B 5 | `signal-covariances`, after w1037 |
+| VAR's and ARIMA's trends, GARCH's laws, means and powers (new) | B 5 | `econometrics-parameters` |
+| TreeExplainer's interventional, probability and approximate forms; pseudotime with branches (new) | B 5 | `tree-explainer`, after w1027 |
+| fourteen function arguments the library can answer (sparse answers, `axis`, `iqr`, HC2 and HC3, `special.round`, ..); an inner NUL read from an `.h5ad` file (new) | B 5, H | `small-refusals` |
+| a supervised fit's X and y, and a sparse connectivity, on the device; the one-program ridge of `fast` on Apple, whose table no library publishes | E0, H | `supervised-device-fits`, after w1027 |
+| host passes inside GPU fits: class grouping, covariance matrices, label coding, `_by_columns`, `_in_order`, `_state_field` | E2 | `host-passes`, after w1027 |
+| embeddings and mixtures of experts: `sparse` in a Program, the `fast` upload, four activations, ids without a version (new) | E0 | `nn-leftovers`, after w1040 |
+| metrics and scorers: float32 counts, host loops, warnings | E0 | `metrics-leftovers`, after w1034 |
+| 259 deprecated pointer forms; the member's internal words in refusals; the wave's unread host loads | F | `text-and-forms` |
+| product files that read a test fixture's module; the small second bodies | E0, C7 | `one-body-leaves` |
+| the host and device twins of `x_decomp` | E0, C7 | `xdecomp-one-body`, after the one compile |
+| what the cut of the slow units left | F2 | `unit-cuts` |
+| the define-based fault arms; one arm table | C 5, H | `define-arms`, six lanes, last |
+
 ## A. The integration branch must compile and run (in progress)
+
+SWEPT 2026-12-28. 1 DONE (every target builds; r51). 2 DONE but for round r52, which runs what w978 to w980 wrote. 3 the
+failure tests DONE (`verify_data_check` passed in r51); the installed package with tampered tables, the run-time cost and
+the seal are the release's steps. 4 WAITS for a green run of the exact commit. 5 DONE (lane w976; r51 kept 28.6 of 32 cores
+busy). A2 DONE: reuse by key (w755, w968, w976), the second audits (w756 to w762), one compile a wave.
 
 1. Compile tier, round 3 (2026-12-22, at a761838355, with verify's tables as data): host identical ALL 30 libraries
    built; NVIDIA target (sm_80 fast) ALL 29 built; AMD target (gfx942 fast) 28 built, `cluster` crashes the compiler
@@ -53,6 +100,14 @@ lanes after anything refactored, and second audits of what was done today; prune
 
 ## B. Alignment defects, in the order Andrew set (in progress: lanes w600, w601, w602)
 
+SWEPT 2026-12-28. 1 S1 to S5, S7 DONE; S6 a, b, c, f DONE (f: b532418e4d, both patches are in `experiments/removed/`); S6 d
+WAITS FOR ANDREW (does `save` answer the digest); S6 e, (c) and (e) of w605a DONE (lane w995). 2 N1 to N6 DONE. 3 O, L, I, the
+modules and U DONE (`identity.judged.unet`); V1 written: `tools/oracle/gen_torch_training.py` waits for its one run; V2 DONE. 4 T1 to
+T14 DONE. 5 DONE but for `subgroup_id` (every other row marked "implement" in `refused_params_2026-12-23.tsv` is served: lanes w987 to
+w1012) and for the refusals the table never held, OPEN at the top. 6 OPEN. 7 DONE for what the changelog
+holds on this date (ten missing rows added to `docs/MIGRATION_0.9.2.md`); each later change adds its row. 8 DONE (b26f97b13d,
+lane w709: `embedding_sign_kernel`, after the division, on both columns).
+
 Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`, decisions in
 `REFERENCE_ALIGNMENT_2026-12-21.md`. Every fix lane gets a separate audit-and-fix lane.
 
@@ -77,15 +132,9 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    GradScaler over a caller's device tensors done by lane w703b; amsgrad and `fast` Adafactor on device tensors,
    combined device gradients, the optimizer's own device copies and the one NaN word of a parameter by lane w703c:
    written, NOT compiled or run): (b) done (array form lane w667, over a model lane w703: every optimizer's
-   groups are update ranges; RAdam and Adadelta step a model; joined with the NN branch); (c) the standalone optimizers'
-   GPU kernels (training/checks/optimizer.mojo adam_update_kernel, sgd_update_kernel and their gated forms, with the
-   contract's inline fault seams) and adam_lanes (training/optimizer_host_rows.mojo, the SIMD schedule twin checked
-   against the oracle) still spell the contract's statements themselves, and the compiled fit's own clip
-   (autograd/nn_optim.mojo NnTrainLane) keeps its flat fold where the bound and the array optimizers share the contract's
-   order (autograd/optim.mojo clip_tensors_norm); (e) the
-   compiled fit's bias corrections are a running product (sequence/recurrent.mojo opt_scalars, the AMP cell's
-   op_amp_prepare), the standalone's are powers by squaring (training/checks/optimizer_contract.mojo pow_int_f32):
-   from step 4 the fit's Adam differs from the same Adam over arrays in the last bit of its step scalars.
+   groups are update ranges; RAdam and Adadelta step a model; joined with the NN branch); (c) and (e) done by lane
+   w995: one element body (sequence/opt_torch_body.mojo), one clip (autograd/optim.mojo clip_tensors_norm) and one bias rule
+   (`torch_beta_power`) for the fit, the bound step and the array optimizers.
    S6 MODEL STATE, 2026-12-23: written by lane w677, audited and fixed by w677a on lane/w677-nn-state-dict-init
    (state_dict / load_state_dict in PyTorch's keys, order, shapes and words; num_batches_tracked; Sequential record
    version 6 storing each record's module index and count). Its two leftover tasks (a: one save / load pair; b:
@@ -109,18 +158,6 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
       core/multi_gpu_evidence.mojo, core/schema/verify_lanes.d/cover2.json (identity.cover2.byte-lm.from-checkpoint-
       binary), tools/ops/verify_coverage_exempt.tsv, docs-site language_models.md and cross_vendor_training.md,
       CHANGELOG and docs/MIGRATION_0.9.2.md.
-   e. upsample of a number with 'nearest' on an input not known when the layer is added keeps the 1-D / 2-D record,
-      so a volume reaching it at the build is refused (naming the triple, 'trilinear' and dims=3) where PyTorch's
-      Upsample(scale_factor=2) runs on any rank. Late choice needs one of: the build rewriting that record to the 3-D
-      one once the sample shape is known (autograd/sequential_describe.mojo beside `seq_check_declared`, the 3-D
-      record kept from `seq_upsample_by_rank_words` in SeqDesc: a store layout and version bump), or the 1-D / 2-D
-      record's shape, forward and backward taking a volume with the 3-D nearest kernel (autograd/nn_conv_blocks.mojo
-      `nnc_shape` LAYER_UPSAMPLE and its CPU / GPU forward and gather: one rank compare per layer per program build,
-      never per element). No layer has a late rank today (conv / pooling are per-rank methods; the Upsample
-      specification chooses when added), so neither is a confined change; written here with its files.
-   f. The two restore patches the tombstones owe (experiments/removed/SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT
-      .patch and SEQUENTIAL_UPSAMPLE3D.patch; the names were public on main, 0.9.1): the orchestrator writes each with
-      the git command in its docs/TOMBSTONES.md section (lanes do not redirect) and adds its removed_patches.tsv row.
    c. `global_max_pool` stays beside `adaptive_max_pool`: it is graph pooling over a graph's nodes (one row per
       graph), another answer than adaptive pooling over a spatial axis (PyTorch Geometric's `global_max_pool`, a
       reference with its own name); written in `NO_DUPLICATES_2026-12-20.md` (audit w677a).
@@ -185,6 +222,11 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    resident) and a request word through the member, none of which this lane can compile.
 
 ## C. Fault coverage and verify (in progress: lane w598)
+
+SWEPT 2026-12-28. 1 DONE but for the five rows, which go when the first fault run reads their twins CAUGHT. 2, 3, 8 DONE (written;
+run on the CPU in r51); judged by method since: 5,935 endpoints, 370 owed before w1020 merges (`coverage-closing`). 4 and 7 WAIT for that fault run (the release's). 5 OPEN, untouched:
+162 files. 6 DECIDED (stays). 9 DONE in the sources; the waiting rows of w902 and w904 are merged; the arms have never been
+run whole.
 
 Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,365 public names since 2026-12-22; 1,177 when it was made).
 1. T0 DONE (lane w598, merged 2026-12-22): every fault arm names only real verify tests (570 named an unknown
@@ -262,6 +304,8 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,365 public names since 2026-12-22; 1
 
 ## C2. The one-time cross-vendor test (Andrew, 2026-12-22)
 
+SWEPT 2026-12-28. 1 DONE (lanes w604, w604a). 2 WAITS: the rehearsal is the orchestrator's; the run needs paid GPU time.
+
 Ad hoc, never part of a release: an NVIDIA GPU and an AMD GPU train one model AT THE SAME TIME (not two NVIDIA, not
 one after the other), and the evidence is stored in the repository (`docs/verification/cross-vendor-training.json`).
 State on 2026-12-22: the test exists (`tools/ops/cross_vendor_once.sh`, `docs/verification/CROSS_VENDOR_ONCE.md`;
@@ -275,6 +319,10 @@ programs, NOT a transformer. Andrew: "it should be for transformer training".
    passing record. It is run once, on Andrew's request (this is that request), and again only when he asks.
 
 ## C3. Evidence for the paper's claims: in the repository, in the release archive, the right kind of test (Andrew, 2026-12-23)
+
+SWEPT 2026-12-28. 1a, 1b, 1c written; WAIT for their rehearsals and one paid GPU rental; `docs/verification/` holds none of the
+three records yet. 2 the model lanes run in r51's C adapter; their references are recorded at the release. (i) DECIDED by
+Andrew on 2026-12-23 (`.gitattributes` has his words): the measurement boards stay out of the archive. (ii) DONE (`tools/tests/test_evidence_in_archive.py`). (iii) DONE: a row of `docs/RELEASE_CHECKLIST.md`.
 
 Andrew, 2026-12-23: "can we make sure in 0.9.2 we do this properly with tests and the evidence stored directly inside
 of mojolearn"; the two experiments below are "AD HOC. THEY SHOULD NOT ... be in verification and part of ci cd. ONE
@@ -346,6 +394,10 @@ archive with the evidence homes before publishing.
 
 ## D. Cross-language device interoperability and Python's remaining work (planned, after B)
 
+SWEPT 2026-12-28. L1 to L4 and L7 to L10 DONE in the sources (`adapters.single_cell.run`, the container, the `.h5ad` writer, DLPack
+in every language); L6 is section G's. L5 is OPEN for the device run: no test `identity.device-run.*` is in the tree. The CatBoost status event WAITS for its A/B (section G); its arm is not
+written. The w691 slots DONE (`hand_numbers_slots.tsv` holds the V11 entries). D2 DONE (lanes w711, w712 and audits, merged).
+
 `CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md`: GPU buffers in every language through one device execution
 interface; AnnData / MuData string and mask work out of Python; MAX and Torch copy and synchronization claims
 corrected, then measured; the four framework workflows tested in every language.
@@ -402,6 +454,16 @@ reimplement any scientific or numerical functionality." At no added copy, alloca
   its table of every adapter line that computes (`~/mojolearn-evidence/w711/adapter_work.tsv`, `w712/`).
 
 ## E. New capabilities (after B; depth first)
+
+SWEPT 2026-12-28. Everything called written here is compiled and in r51. DONE since the text: `qr(pivoting=True)` and
+`qr_multiply`; expm stacks that stay on the device (`linalg_fn_expm_there`); `SuperLU` objects; `eigsh`'s `M`; the 17 signal names
+listed as not served (`signal_extra.json`, `signal_short_time.json`); gausspulse's cutoff; `fit` of t, f and the other laws
+refused by w745; every `FILL` marker is answered (the word is left only in the files' own notes). w750 (1), (3), (4), (5) DONE.
+DONE by the lanes w990 to w1006: every line of this section the first table named. Refused in words by decision: Python callbacks, clocks (`time_limit`,
+`maxtime`), printing, `shgo`'s symmetry, the `orthopoly1d` objects, `make_multilabel_classification(return_indicator=False)`.
+Every name the capability audit called absent or partly served is served now but for `special.round` (OPEN, `small-refusals`), read
+name by name against `src/core/verify_coverage.tsv` and the schema's objects; `sparse.expand_dims` is not offered, because a sparse
+matrix here has two dimensions. FOR ANDREW: short-time transforms in double words.
 
 `CAPABILITY_AUDIT_2026-12-21.md`: linalg (general `eig`, Schur, Hessenberg, `lu` P/L/U, null space: written by lane
 w729 and its audit w729a, with the generalized problem on QZ, `schur`'s sort and complex form, their verify tests and
@@ -709,6 +771,13 @@ them from SciPy 1.18.1 (the expression and its imports: the end of `~/mojolearn-
 
 ## E0. Scientific computations compose, with each other and with neural networks (Andrew, 2026-12-25: "lets do it in this release just do everything now"; "we should refactor to put things into the composition format so we do not have code bloat")
 
+SWEPT 2026-12-28. The status board below is of 2026-12-25 and is history: every lane it names (w899, w902, w904 to w913) and the
+later ones to w938 are merged, compiled and in r51 on the CPU; no composition has run on a GPU. C0, C1, C3 to C9 DONE in the
+sources. C2 DONE but for the hand-offs of the table above. Of w904's tasks: W3, W4, W9 and R1 to R5 DONE, W2 DONE (a fitted
+object goes by its saved words); W1, W5, W6, W10 DONE (lanes w998, w1001, w1009); W7 and W8 WAIT for timings. The triangular step
+has one rounding at every site.
+T9 of `SCIENTIFIC_COMPOSITION.md` WAITS FOR ANDREW.
+
 **The seven requirements (Andrew, 2026-12-25: "What I would insist on now"). Every lane of this programme and every
 later change is judged against them; a report says, for each, how the change meets it.**
 
@@ -912,6 +981,8 @@ bodies they already have, never through a second implementation. Design and matr
 
 ## E1b. Block-scaled FP8 and FP4 as storage profiles (Andrew, 2026-12-26: "lets do the easy tier RIGHT NOW in this release")
 
+SWEPT 2026-12-28. DONE in the sources; compiled for the host and Metal, on the CPU in r51. WAITS: the release's GPU columns.
+
 In 0.9.2, in the integration branch before its one compile. Lane w946, then its audit-and-fix lane w946a.
 
 - **What:** tensors packed as small floating elements with one shared power-of-two scale per block, after the public
@@ -944,6 +1015,10 @@ In 0.9.2, in the integration branch before its one compile. Lane w946, then its 
   columns agree.
 
 ## E1c. FP8 computation and FP8 training in `identical` (Andrew, 2026-12-26: "i want to do the fp8 stuff except NOT FOR FAST")
+
+SWEPT 2026-12-28. Phases 1 and 2, every operand format and 'float64' DONE in the sources; compiled for the host and Metal
+(the largest kernel 14,671 instructions), on the CPU in r51; w985 widens their tests. WAIT: the release's GPU columns, and the
+training experiments when Andrew asks.
 
 In 0.9.2, in the integration branch before its one compile. Phase 1 lane w950 and its audit w950a; phase 2 lane w951
 and its audit w951a; the experiments are runs the orchestrator makes after the compile.
@@ -1061,6 +1136,14 @@ and its audit w951a; the experiments are runs the orchestrator makes after the c
   provenance and the integrator's rows: `~/mojolearn-evidence/w972/`.
 
 ## E2. A name runs what it names; where a call ran (lane w749, 2026-12-23; AGENTS.md part 2 of that name)
+
+SWEPT 2026-12-28. DONE since the text: least_squares and curve_fit whole on the device, a covariance sigma included (lane w842,
+`optimize/lsq_whole.mojo`); QuantileRegressor's named linear programs (w747b); the list of untested method words is empty
+(cc0ace4889); `gesdd` and `gesvd` both documented as one decomposition; the notices are judged by tests of many families.
+`knn_graph`'s 12,288 rows is 2 x 16 probes x 384 rows a list, the plan's own constants and no benchmark's shape: it stays. DECIDED:
+nnls's active set on the n x n triangle, `'rbc'` in the radius estimators, and the serial walks of
+`~/mojolearn-evidence/w842/host-kept.tsv` stay on the CPU, each with its notice or limit. E3 is written (lanes w996, w1006);
+OPEN: the lines of the table at the top that name E2.
 
 The inventory is `~/mojolearn-evidence/w749/inventory.tsv` (every method-like parameter and every host body of lanes
 w729 to w746 and their neighbours, with its verdict). What that lane fixed is in its commits; what follows is the
@@ -1294,8 +1377,12 @@ body (lane w762).
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
-Read against the code on 2026-12-27 (lane w967): each line below says DONE with its commit, or names the lane of the wave of
-2026-12-27 that does it, or says that no lane has it.
+SWEPT 2026-12-28 (first on 2026-12-27, lane w967). The lanes named below as owners are merged: w961 at 52725514cd, w962 at
+dd8b452ac5, w963 at 57d4317289, w964 at 8022ac6149, w965 at 86874a1fd9, w971 to w975 after them; their items are DONE. The lines
+"To compile and run" ran in r51; what failed there is fixed by w978 and its audit and runs again in r52. The rewrite of the
+pointer forms is DONE (93047bca7d: 64,523 places); 259 refused places are OPEN. The first calls that were slow in r49 take
+0.8, 6 and 7 ms in r51: contention, nothing owed. WAIT for a measurement: the two coordinate-descent arms, `linalg.expm`'s
+cross-over, the host GEMM's split point. The far-tail floor is DONE (lanes w982, w1002: `core/d64_pairs.mojo`); its item below is removed.
 
 - (OWNER: lane w964) (lane w689, 2026-12-23) `selection='random'` is served for `Lasso`, `ElasticNet`, `LassoCV`, `ElasticNetCV`, the
   four `MultiTask*` forms and `lasso_path` / `enet_path` (item 1 of the lane; items 2 and 3, `early_stopping` /
@@ -1420,16 +1507,10 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
   `launchsums`, the unit that holds it, is 540,009, and no kernel of the ten units is over the budget (the largest of the last
   build 939,178, `runs/r9/`). The 36 between 700,000 and 1,000,000: the line above (lane w961 cut
   eight; 27 are watched; one fell in round r9).
-- (NO LANE: numerical, open; lane w980, 2026-12-28) the far-tail floor of the gamma and beta laws' quantiles. Below a level of
-  1e-5 `_d_gamma_inv_far` and `_d_beta_low_odds` (`src/core/tails_d64.mojo`) solve log(tail) = log(q), and both logarithms hold
-  2^-52 of themselves: the tail at the quantile is the level to some 2^-52 |log q|, 6e-15 at 1e-12, 5e-14 at 1e-100 and 1.5e-13
-  at 1e-300 (worked by hand, not measured; the forward tails, exponentials of the same prefixes, have the same floor).
-  Remedy: the prefix's and the level's logarithms in double length through `_d_beta_low_odds` and its four readers
-  (`d_beta_odds_inv`, which `d_stdtrit` and the F law's inverse read, and `_d_beta_inv` with its Apple form) and the gamma law's far steps, the forward tails
-  with them, every column and the host together. `checks/native_tests/law_round_trips.mojo` allows sixteen such errors
-  (`trip_slack`, `round_trip_words.mojo`): tighten it with the repair.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
+
+SWEPT 2026-12-28. DONE; nothing of this section is open. The cuts of the seven slow units are lane w981's, the check keys w984's.
 
 Measured at lane/w506 (reach-25, `tools/ops/core_reach.py`). Done by lane w622 (the orchestrator measures it with
 `bash tools/ops/untangle_demo.sh`; `tools/tests/test_untangle_demo.py` pins the ceilings):
@@ -1547,6 +1628,13 @@ LEFT BY THE CUT OF THE SEVEN SLOWEST UNITS (lane w981, 2026-12-28; `docs/build/H
 
 ## G. Measurements owed (each needs a GPU run Andrew approves; none is decided on reasoning)
 
+- (added by audit w986a from the lanes' notes, each NVIDIA, both arms on one box) the Program methods' one indirect call and the block
+  layers' held pointer against the direct calls before lane w981; the constants of the cost rules of `linprog` and of `lm` / `trf`
+  (`~/mojolearn-evidence/w996/measure/`, `w1006/measure/`); the constant of `splu`'s ordering rule (`w1003/needs.txt` item 5).
+- (added by the sweep of 2026-12-28, from sections D, E0 and F) the CatBoost status event against the first whole-queue
+  synchronize (`src/xtrees/tree_import_device.mojo`; arm not written); a device hand-off between a meta-estimator's members, a
+  timing per family (arm not written); `MOJOLEARN_CD_RANDOM_FUSED` and `MOJOLEARN_CD_FAST_GRAM_SWEEPS` (both arms in the code);
+  `linalg.expm`'s cross-over at orders 32 to 128; the host GEMM's split point.
 - (lane w886, 2026-12-25; `docs/plans/SCIENTIFIC_COMPOSITION.md` part (e)) One body or two, where reading cannot show the
   one free of cost. In every row the old bodies are the default today. The arms of the second row and of the last four are in the code; the others
   are written when their A/B is, as an arm default off. Each: NVIDIA and AMD, quality beside the time.
@@ -1733,6 +1821,24 @@ LEFT BY THE CUT OF THE SEVEN SLOWEST UNITS (lane w981, 2026-12-28; `docs/build/H
 
 ## H. Decisions waiting for Andrew
 
+SWEPT 2026-12-28. Settled since, by the code: his membership of the organisation is public; SciPy D11 (HiGHS's dual simplex
+method is served) and D9, D10 (bool in `special`, empty `linalg` input: both answered as SciPy); PyTorch D7 and D8 (as torch).
+The measurement boards stay out of the release archive (his words, C3). The compression libraries' and the Unicode data's licence texts are in
+the packages (audit w986a: `packaging/licenses/`). Taken off this list on 2026-12-28 because they are defects or engineering and
+no choice of his, each with a brief: the inner NUL read from an `.h5ad` file (`small-refusals`), `publish_ridge_multi`
+(`supervised-device-fits`), the two arm tables (`define-arms`). FIRST, BEFORE THE PACK: what NOTICE and README say of the Modular runtime
+libraries, and the full terms as a file in the packages; the proposed wording is in `~/mojolearn-evidence/w986a/WAITS.md`.
+Added from the other sections: which answer `LanguageModelTrainer.save` gives (B 1, d); short-time transforms in double words (E); views in
+place of address words (`SCIENTIFIC_COMPOSITION.md` T9). Added by the second reading, each from a note that had no line here:
+
+- (lane w935a) A decision tree's threshold: one of the feature's own values (ours) or the middle of two neighbouring values
+  (scikit-learn). It changes predictions between two training values: fitted on 0 and 11, the row 1 is class 1 here and class 0 there.
+  Taken, it needs one time and one quality measurement first; design in `~/mojolearn-evidence/w935a/needs.txt` item 1.
+- (`WHEEL_SIZE_AND_DEVICES_2026-12-20.md` section 8) Keep the native sm_89 libraries (about 43 MB of the NVIDIA wheel)? The native
+  archives as one xz stream? Which NVIDIA library is the one verified? Today: kept; no; sm_80's PTX.
+
+The older lines of this section:
+
 - solve_ivp and minimize evaluate programs in float32 (results float32; tolerances floor near 1e-6 relative): keep, or
   move to 64-bit words like the quadrature family (slower on Metal)?
 - Julia: how the native library is shipped (section I), and making the organisation membership public.
@@ -1740,8 +1846,6 @@ LEFT BY THE CUT OF THE SEVEN SLOWEST UNITS (lane w981, 2026-12-28; `docs/build/H
   one map row will read "not seen": give each such arm its own test names (the lane's recommendation, the default
   unless Andrew says otherwise) or let any one test moving count.
 
-- SciPy audit D9 (accept bool in `special`), D10 (answer empty `linalg` input as SciPy does), D11 (pull HiGHS's dual
-  simplex forward or keep it under E).
 - PoissonRegressor / GammaRegressor / TweedieRegressor default solver: 'newton-cholesky' (ours: the route and the
   bits these estimators always had, measured) or scikit-learn's default word 'lbfgs' (genuine, unmeasured); lane
   w749a had moved the default to 'lbfgs' on reasoning and lane w749b restored it on 2026-12-23 (an existing
@@ -1756,33 +1860,20 @@ LEFT BY THE CUT OF THE SEVEN SLOWEST UNITS (lane w981, 2026-12-28; `docs/build/H
 - QuantileRegressor default solver: 'admm' (ours, any size, measured) or scikit-learn's 'highs' (exact LP, one device
   thread, refuses above 64 Mi words); the orchestrator chose 'admm' on 2026-12-23; a same-box A/B of the two on
   neighbouring sizes decides it (section G).
-- PyTorch audit part (d) D7-D9 (Session defaults).
+- PyTorch audit part (d) D9: torch's NaN answers where a Session's are finite or refused.
 - Defaults that moved to the reference's value and cost something (lane w710a, 2026-12-22): `SpectralClustering`'s
   affinity 'rbf' (a dense n x n matrix; 0.9.1: the 10-neighbour graph); `LogisticRegression`'s max_iter 100 (0.9.1:
   1000; no warning when it stops early, only `retcode_` 3); `GaussianProcessRegressor`'s optimizer (0.9.1: None, a
   caller's own kernel used as given).
-- The 103 verify fault arms that sit in the native listing beside the main arm table: one table or two.
 - Worktrees kept because they are dirty or unmerged: admit-tree, apple-release, records-091, release-091, src-move.
-- A text value holding a NUL byte in the AnnData-compatible container (audit lane w669a, 2026-12-23). TODAY: `set`
-  refuses it in words in both forms (a list of str: every adapter refuses it where it packs the list, and the core
-  refuses a rank-2 [values, bytes] list whose bytes hold more values; the Arrow form: `_arrow_text`), because every
-  TEXT answer of `get` ends a value at its NUL. `read_h5ad` does NOT refuse it: an HDF5 fixed-length string keeps an
-  inner NUL (only trailing NULs are stripped, numpy's 'S' rule) and a variable-length one is read by its stored
-  length (h5py refuses to write such a value, another writer may not), and `formats/hdf5_data.mojo h5_text_bytes`
-  copies the bytes as they are (UTF-8 accepts NUL), so the element holds n values in its shape but n + k NUL-ended
-  values in its bytes: `get` answers n + k values for an n-value column, `write_h5ad` miscounts it. Silent today.
-  The two options:
-  (A) refuse it at the read too, in words naming the element (one compare per byte inside the copy the reader
-      already makes, so no extra pass; the cost is that such a file cannot be read at all, as `set` cannot take it);
-  (B) carry it: the container already stores Arrow offsets + bytes, so `get` would answer a text part as bytes and
-      offsets (Design 2's out form, `mojolearn_result_arrow`) and every language's reader would build its strings
-      from the offsets instead of splitting at NULs. Cost: a C call, an offsets allocation (8 (n + 1) bytes) and a
-      release per text answer in every language (ten readers changed), and a NUL-free answer pays it too; `set` of a
-      list of str would then need the Arrow form or a byte count to carry the NUL as well.
-  The audit lane's recommendation is (A) now (no silent answer; nothing changes for valid files) and (B) only if a
-  user needs NULs inside names.
+- A text value holding a NUL byte in the AnnData-compatible container (audit lane w669a, 2026-12-23): `set` refuses it, and `read_h5ad`
+  will (OPEN: `small-refusals`, item 14; today it reads one value as two, in silence). His only if a user needs NULs inside names:
+  to CARRY them, `get` would answer bytes and offsets, at a call, an allocation and a release per text answer in every language.
 
 ## I. Release-line items carried from 0.9.1
+
+SWEPT 2026-12-28. The formats library: DONE (`src/formats/h5ad_entry.mojo` imports `core.member_state_mint`). Julia, CRAN, the Arm
+workflow, the wheel sizes and the freeze WAIT, as each line says.
 
 - JULIA IS NOT REGISTERED (corrected 2026-12-22; an earlier note said done: only the request was posted).
   JuliaRegistries/General pull request 181415 is OPEN and blocked by a reviewer's comment of 2026-12-21 (saved:

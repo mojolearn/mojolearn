@@ -230,6 +230,7 @@ public:
     template <class... Args> SessionAnswer fold_export(const Args &...args) { return call("fold_export", args...); }
     template <class... Args> SessionAnswer fold_reset(const Args &...args) { return call("fold_reset", args...); }
     template <class... Args> SessionAnswer forecast(const Args &...args) { return call("forecast", args...); }
+    template <class... Args> SessionAnswer forecast_interval(const Args &...args) { return call("forecast_interval", args...); }
     template <class... Args> SessionAnswer forward(const Args &...args) { return call("forward", args...); }
     template <class... Args> SessionAnswer free(const Args &...args) { return call("free", args...); }
     template <class... Args> SessionAnswer gamma(const Args &...args) { return call("gamma", args...); }
@@ -446,6 +447,7 @@ public:
     template <class... Args> SessionAnswer scale(const Args &...args) { return call("scale", args...); }
     template <class... Args> SessionAnswer score(const Args &...args) { return call("score", args...); }
     template <class... Args> SessionAnswer score_samples(const Args &...args) { return call("score_samples", args...); }
+    template <class... Args> SessionAnswer score_test(const Args &...args) { return call("score_test", args...); }
     template <class... Args> SessionAnswer search(const Args &...args) { return call("search", args...); }
     template <class... Args> SessionEstimator & selective_scan(const Args &...args) { call("selective_scan", args...); return *this; }
     template <class... Args> SessionEstimator & selu(const Args &...args) { call("selu", args...); return *this; }
@@ -1030,6 +1032,100 @@ public:
     SessionAnswer sokalsneath(const SessionArray &u, const SessionArray &v, const SessionArray &w = {}, const ::mojolearn::spatial::distance::sokalsneath_params &params = ::mojolearn::spatial::distance::sokalsneath_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.distance.sokalsneath", {{"u", u.value()}, {"v", v.value()}, {"w", w.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::spatial::distance::yule.
     SessionAnswer yule(const SessionArray &u, const SessionArray &v, const SessionArray &w = {}, const ::mojolearn::spatial::distance::yule_params &params = ::mojolearn::spatial::distance::yule_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.distance.yule", {{"u", u.value()}, {"v", v.value()}, {"w", w.value()}}, params.pack<Keywords>(), keywords); }
+};
+
+/// The functions of mojolearn::spatial::transform on a session's tensors.
+class spatial_transform_functions : public detail::SessionFunctions {
+public:
+    using detail::SessionFunctions::SessionFunctions;
+    /// As ::mojolearn::spatial::transform::rotation_from_quat.
+    SessionAnswer rotation_from_quat(const SessionArray &quat, const ::mojolearn::spatial::transform::rotation_from_quat_params &params = ::mojolearn::spatial::transform::rotation_from_quat_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rotation_from_quat", {{"quat", quat.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rotation_from_matrix.
+    SessionAnswer rotation_from_matrix(const SessionArray &matrix, const ::mojolearn::spatial::transform::rotation_from_matrix_params &params = ::mojolearn::spatial::transform::rotation_from_matrix_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rotation_from_matrix", {{"matrix", matrix.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rotation_from_rotvec.
+    SessionAnswer rotation_from_rotvec(const SessionArray &rotvec, const ::mojolearn::spatial::transform::rotation_from_rotvec_params &params = ::mojolearn::spatial::transform::rotation_from_rotvec_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rotation_from_rotvec", {{"rotvec", rotvec.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rotation_from_mrp.
+    SessionAnswer rotation_from_mrp(const SessionArray &mrp, const ::mojolearn::spatial::transform::rotation_from_mrp_params &params = ::mojolearn::spatial::transform::rotation_from_mrp_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rotation_from_mrp", {{"mrp", mrp.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rotation_from_euler.
+    SessionAnswer rotation_from_euler(const SessionArray &angles, const ::mojolearn::spatial::transform::rotation_from_euler_params &params = ::mojolearn::spatial::transform::rotation_from_euler_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rotation_from_euler", {{"angles", angles.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rotation_from_davenport.
+    SessionAnswer rotation_from_davenport(const SessionArray &axes, const SessionArray &angles, const ::mojolearn::spatial::transform::rotation_from_davenport_params &params = ::mojolearn::spatial::transform::rotation_from_davenport_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rotation_from_davenport", {{"axes", axes.value()}, {"angles", angles.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rotation_as_quat.
+    SessionAnswer rotation_as_quat(const SessionArray &quat, const ::mojolearn::spatial::transform::rotation_as_quat_params &params = ::mojolearn::spatial::transform::rotation_as_quat_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rotation_as_quat", {{"quat", quat.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rotation_as_matrix.
+    SessionAnswer rotation_as_matrix(const SessionArray &quat, const ::mojolearn::spatial::transform::rotation_as_matrix_params &params = ::mojolearn::spatial::transform::rotation_as_matrix_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rotation_as_matrix", {{"quat", quat.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rotation_as_rotvec.
+    SessionAnswer rotation_as_rotvec(const SessionArray &quat, const ::mojolearn::spatial::transform::rotation_as_rotvec_params &params = ::mojolearn::spatial::transform::rotation_as_rotvec_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rotation_as_rotvec", {{"quat", quat.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rotation_as_mrp.
+    SessionAnswer rotation_as_mrp(const SessionArray &quat, const ::mojolearn::spatial::transform::rotation_as_mrp_params &params = ::mojolearn::spatial::transform::rotation_as_mrp_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rotation_as_mrp", {{"quat", quat.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rotation_as_euler.
+    SessionAnswer rotation_as_euler(const SessionArray &quat, const ::mojolearn::spatial::transform::rotation_as_euler_params &params = ::mojolearn::spatial::transform::rotation_as_euler_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rotation_as_euler", {{"quat", quat.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rotation_as_davenport.
+    SessionAnswer rotation_as_davenport(const SessionArray &quat, const SessionArray &axes, const ::mojolearn::spatial::transform::rotation_as_davenport_params &params = ::mojolearn::spatial::transform::rotation_as_davenport_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rotation_as_davenport", {{"quat", quat.value()}, {"axes", axes.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rotation_multiply.
+    SessionAnswer rotation_multiply(const SessionArray &quat, const SessionArray &other, const ::mojolearn::spatial::transform::rotation_multiply_params &params = ::mojolearn::spatial::transform::rotation_multiply_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rotation_multiply", {{"quat", quat.value()}, {"other", other.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rotation_inv.
+    SessionAnswer rotation_inv(const SessionArray &quat, const ::mojolearn::spatial::transform::rotation_inv_params &params = ::mojolearn::spatial::transform::rotation_inv_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rotation_inv", {{"quat", quat.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rotation_power.
+    SessionAnswer rotation_power(const SessionArray &quat, const ::mojolearn::spatial::transform::rotation_power_params &params = ::mojolearn::spatial::transform::rotation_power_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rotation_power", {{"quat", quat.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rotation_magnitude.
+    SessionAnswer rotation_magnitude(const SessionArray &quat, const ::mojolearn::spatial::transform::rotation_magnitude_params &params = ::mojolearn::spatial::transform::rotation_magnitude_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rotation_magnitude", {{"quat", quat.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rotation_approx_equal.
+    SessionAnswer rotation_approx_equal(const SessionArray &quat, const SessionArray &other, const ::mojolearn::spatial::transform::rotation_approx_equal_params &params = ::mojolearn::spatial::transform::rotation_approx_equal_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rotation_approx_equal", {{"quat", quat.value()}, {"other", other.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rotation_apply.
+    SessionAnswer rotation_apply(const SessionArray &quat, const SessionArray &vectors, const ::mojolearn::spatial::transform::rotation_apply_params &params = ::mojolearn::spatial::transform::rotation_apply_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rotation_apply", {{"quat", quat.value()}, {"vectors", vectors.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rotation_mean.
+    SessionAnswer rotation_mean(const SessionArray &quat, const SessionArray &weights = {}, const SessionArray &axis = {}, const ::mojolearn::spatial::transform::rotation_mean_params &params = ::mojolearn::spatial::transform::rotation_mean_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rotation_mean", {{"quat", quat.value()}, {"weights", weights.value()}, {"axis", axis.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rotation_reduce.
+    SessionAnswer rotation_reduce(const SessionArray &quat, const SessionArray &left = {}, const SessionArray &right = {}, const ::mojolearn::spatial::transform::rotation_reduce_params &params = ::mojolearn::spatial::transform::rotation_reduce_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rotation_reduce", {{"quat", quat.value()}, {"left", left.value()}, {"right", right.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rotation_concatenate.
+    SessionAnswer rotation_concatenate(const std::vector<SessionArray> &rotations, const ::mojolearn::spatial::transform::rotation_concatenate_params &params = ::mojolearn::spatial::transform::rotation_concatenate_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rotation_concatenate", {{"rotations", list_(rotations)}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rotation_identity.
+    SessionAnswer rotation_identity(const SessionArray &shape = {}, const ::mojolearn::spatial::transform::rotation_identity_params &params = ::mojolearn::spatial::transform::rotation_identity_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rotation_identity", {{"shape", shape.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rotation_random.
+    SessionAnswer rotation_random(const SessionArray &shape = {}, const ::mojolearn::spatial::transform::rotation_random_params &params = ::mojolearn::spatial::transform::rotation_random_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rotation_random", {{"shape", shape.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rotation_create_group.
+    SessionAnswer rotation_create_group(const ::mojolearn::spatial::transform::rotation_create_group_params &params = ::mojolearn::spatial::transform::rotation_create_group_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rotation_create_group", {}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rotation_align_vectors.
+    SessionAnswer rotation_align_vectors(const SessionArray &a, const SessionArray &b, const SessionArray &weights = {}, const ::mojolearn::spatial::transform::rotation_align_vectors_params &params = ::mojolearn::spatial::transform::rotation_align_vectors_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rotation_align_vectors", {{"a", a.value()}, {"b", b.value()}, {"weights", weights.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::slerp.
+    SessionAnswer slerp(const SessionArray &times, const SessionArray &rotations, const SessionArray &t, const ::mojolearn::spatial::transform::slerp_params &params = ::mojolearn::spatial::transform::slerp_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.slerp", {{"times", times.value()}, {"rotations", rotations.value()}, {"t", t.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rotation_spline.
+    SessionAnswer rotation_spline(const SessionArray &times, const SessionArray &rotations, const ::mojolearn::spatial::transform::rotation_spline_params &params = ::mojolearn::spatial::transform::rotation_spline_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rotation_spline", {{"times", times.value()}, {"rotations", rotations.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rotation_spline_evaluate.
+    SessionAnswer rotation_spline_evaluate(const SessionArray &times, const SessionArray &rotations, const SessionArray &coeff, const SessionArray &t, const ::mojolearn::spatial::transform::rotation_spline_evaluate_params &params = ::mojolearn::spatial::transform::rotation_spline_evaluate_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rotation_spline_evaluate", {{"times", times.value()}, {"rotations", rotations.value()}, {"coeff", coeff.value()}, {"t", t.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rigid_transform_from_matrix.
+    SessionAnswer rigid_transform_from_matrix(const SessionArray &matrix, const ::mojolearn::spatial::transform::rigid_transform_from_matrix_params &params = ::mojolearn::spatial::transform::rigid_transform_from_matrix_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rigid_transform_from_matrix", {{"matrix", matrix.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rigid_transform_from_rotation.
+    SessionAnswer rigid_transform_from_rotation(const SessionArray &rotation, const ::mojolearn::spatial::transform::rigid_transform_from_rotation_params &params = ::mojolearn::spatial::transform::rigid_transform_from_rotation_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rigid_transform_from_rotation", {{"rotation", rotation.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rigid_transform_from_translation.
+    SessionAnswer rigid_transform_from_translation(const SessionArray &translation, const ::mojolearn::spatial::transform::rigid_transform_from_translation_params &params = ::mojolearn::spatial::transform::rigid_transform_from_translation_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rigid_transform_from_translation", {{"translation", translation.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rigid_transform_from_components.
+    SessionAnswer rigid_transform_from_components(const SessionArray &translation, const SessionArray &rotation, const ::mojolearn::spatial::transform::rigid_transform_from_components_params &params = ::mojolearn::spatial::transform::rigid_transform_from_components_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rigid_transform_from_components", {{"translation", translation.value()}, {"rotation", rotation.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rigid_transform_from_exp_coords.
+    SessionAnswer rigid_transform_from_exp_coords(const SessionArray &exp_coords, const ::mojolearn::spatial::transform::rigid_transform_from_exp_coords_params &params = ::mojolearn::spatial::transform::rigid_transform_from_exp_coords_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rigid_transform_from_exp_coords", {{"exp_coords", exp_coords.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rigid_transform_from_dual_quat.
+    SessionAnswer rigid_transform_from_dual_quat(const SessionArray &dual_quat, const ::mojolearn::spatial::transform::rigid_transform_from_dual_quat_params &params = ::mojolearn::spatial::transform::rigid_transform_from_dual_quat_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rigid_transform_from_dual_quat", {{"dual_quat", dual_quat.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rigid_transform_as_exp_coords.
+    SessionAnswer rigid_transform_as_exp_coords(const SessionArray &matrix, const ::mojolearn::spatial::transform::rigid_transform_as_exp_coords_params &params = ::mojolearn::spatial::transform::rigid_transform_as_exp_coords_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rigid_transform_as_exp_coords", {{"matrix", matrix.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rigid_transform_as_dual_quat.
+    SessionAnswer rigid_transform_as_dual_quat(const SessionArray &matrix, const ::mojolearn::spatial::transform::rigid_transform_as_dual_quat_params &params = ::mojolearn::spatial::transform::rigid_transform_as_dual_quat_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rigid_transform_as_dual_quat", {{"matrix", matrix.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rigid_transform_as_components.
+    SessionAnswer rigid_transform_as_components(const SessionArray &matrix, const ::mojolearn::spatial::transform::rigid_transform_as_components_params &params = ::mojolearn::spatial::transform::rigid_transform_as_components_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rigid_transform_as_components", {{"matrix", matrix.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rigid_transform_multiply.
+    SessionAnswer rigid_transform_multiply(const SessionArray &matrix, const SessionArray &other, const ::mojolearn::spatial::transform::rigid_transform_multiply_params &params = ::mojolearn::spatial::transform::rigid_transform_multiply_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rigid_transform_multiply", {{"matrix", matrix.value()}, {"other", other.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rigid_transform_inv.
+    SessionAnswer rigid_transform_inv(const SessionArray &matrix, const ::mojolearn::spatial::transform::rigid_transform_inv_params &params = ::mojolearn::spatial::transform::rigid_transform_inv_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rigid_transform_inv", {{"matrix", matrix.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rigid_transform_power.
+    SessionAnswer rigid_transform_power(const SessionArray &matrix, const ::mojolearn::spatial::transform::rigid_transform_power_params &params = ::mojolearn::spatial::transform::rigid_transform_power_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rigid_transform_power", {{"matrix", matrix.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rigid_transform_apply.
+    SessionAnswer rigid_transform_apply(const SessionArray &matrix, const SessionArray &vector, const ::mojolearn::spatial::transform::rigid_transform_apply_params &params = ::mojolearn::spatial::transform::rigid_transform_apply_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rigid_transform_apply", {{"matrix", matrix.value()}, {"vector", vector.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rigid_transform_mean.
+    SessionAnswer rigid_transform_mean(const SessionArray &matrix, const SessionArray &weights = {}, const SessionArray &axis = {}, const ::mojolearn::spatial::transform::rigid_transform_mean_params &params = ::mojolearn::spatial::transform::rigid_transform_mean_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rigid_transform_mean", {{"matrix", matrix.value()}, {"weights", weights.value()}, {"axis", axis.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rigid_transform_concatenate.
+    SessionAnswer rigid_transform_concatenate(const std::vector<SessionArray> &transforms, const ::mojolearn::spatial::transform::rigid_transform_concatenate_params &params = ::mojolearn::spatial::transform::rigid_transform_concatenate_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rigid_transform_concatenate", {{"transforms", list_(transforms)}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::spatial::transform::rigid_transform_identity.
+    SessionAnswer rigid_transform_identity(const SessionArray &shape = {}, const ::mojolearn::spatial::transform::rigid_transform_identity_params &params = ::mojolearn::spatial::transform::rigid_transform_identity_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.transform.rigid_transform_identity", {{"shape", shape.value()}}, params.pack<Keywords>(), keywords); }
 };
 
 /// The functions of mojolearn::stats::alpha on a session's tensors.
@@ -7736,6 +7832,12 @@ public:
     SessionAnswer aaa_roots(const SessionArray &support_points, const SessionArray &support_values, const SessionArray &weights, const ::mojolearn::interpolate::aaa_roots_params &params = ::mojolearn::interpolate::aaa_roots_params(), const Keywords &keywords = Keywords()) const { return call_("interpolate.aaa_roots", {{"support_points", support_points.value()}, {"support_values", support_values.value()}, {"weights", weights.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::interpolate::aaa_clean_up.
     SessionAnswer aaa_clean_up(const SessionArray &x, const SessionArray &y, const SessionArray &support_points, const SessionArray &support_values, const SessionArray &weights, const ::mojolearn::interpolate::aaa_clean_up_params &params = ::mojolearn::interpolate::aaa_clean_up_params(), const Keywords &keywords = Keywords()) const { return call_("interpolate.aaa_clean_up", {{"x", x.value()}, {"y", y.value()}, {"support_points", support_points.value()}, {"support_values", support_values.value()}, {"weights", weights.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::interpolate::barycentric_interpolate_backward.
+    SessionAnswer barycentric_interpolate_backward(const SessionArray &dy, const SessionArray &xi, const SessionArray &x, const SessionArray &wi = {}, const ::mojolearn::interpolate::barycentric_interpolate_backward_params &params = ::mojolearn::interpolate::barycentric_interpolate_backward_params(), const Keywords &keywords = Keywords()) const { return call_("interpolate.barycentric_interpolate_backward", {{"dy", dy.value()}, {"xi", xi.value()}, {"x", x.value()}, {"wi", wi.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::interpolate::rbf_interpolator_backward.
+    SessionAnswer rbf_interpolator_backward(const SessionArray &dy, const SessionArray &y, const SessionArray &x, const SessionArray &smoothing_points = {}, const ::mojolearn::interpolate::rbf_interpolator_backward_params &params = ::mojolearn::interpolate::rbf_interpolator_backward_params(), const Keywords &keywords = Keywords()) const { return call_("interpolate.rbf_interpolator_backward", {{"dy", dy.value()}, {"y", y.value()}, {"x", x.value()}, {"smoothing_points", smoothing_points.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::interpolate::linear_nd_weights.
+    SessionAnswer linear_nd_weights(const SessionArray &points, const std::vector<SessionArray> &xi, const SessionArray &simplices = {}, const SessionArray &neighbors = {}, const ::mojolearn::interpolate::linear_nd_weights_params &params = ::mojolearn::interpolate::linear_nd_weights_params(), const Keywords &keywords = Keywords()) const { return call_("interpolate.linear_nd_weights", {{"points", points.value()}, {"xi", list_(xi)}, {"simplices", simplices.value()}, {"neighbors", neighbors.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::interpolate::generate_knots.
     SessionAnswer generate_knots(const SessionArray &x, const SessionArray &y, const SessionArray &w = {}, const ::mojolearn::interpolate::generate_knots_params &params = ::mojolearn::interpolate::generate_knots_params(), const Keywords &keywords = Keywords()) const { return call_("interpolate.generate_knots", {{"x", x.value()}, {"y", y.value()}, {"w", w.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::interpolate::make_splprep.
@@ -8421,9 +8523,9 @@ public:
     /// As ::mojolearn::metrics::rand_score.
     SessionAnswer rand_score(const SessionArray &labels_true, const SessionArray &labels_pred, const ::mojolearn::metrics::rand_score_params &params = ::mojolearn::metrics::rand_score_params(), const Keywords &keywords = Keywords()) const { return call_("metrics.rand_score", {{"labels_true", labels_true.value()}, {"labels_pred", labels_pred.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::metrics::silhouette_samples.
-    SessionAnswer silhouette_samples(const SessionArray &X, const SessionArray &labels, const ::mojolearn::metrics::silhouette_samples_params &params = ::mojolearn::metrics::silhouette_samples_params(), const Keywords &keywords = Keywords()) const { return call_("metrics.silhouette_samples", {{"X", X.value()}, {"labels", labels.value()}}, params.pack<Keywords>(), keywords); }
+    SessionAnswer silhouette_samples(const SessionArray &X, const SessionArray &labels, const SessionArray &w = {}, const SessionArray &V = {}, const SessionArray &VI = {}, const ::mojolearn::metrics::silhouette_samples_params &params = ::mojolearn::metrics::silhouette_samples_params(), const Keywords &keywords = Keywords()) const { return call_("metrics.silhouette_samples", {{"X", X.value()}, {"labels", labels.value()}, {"w", w.value()}, {"V", V.value()}, {"VI", VI.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::metrics::silhouette_score.
-    SessionAnswer silhouette_score(const SessionArray &X, const SessionArray &labels, const ::mojolearn::metrics::silhouette_score_params &params = ::mojolearn::metrics::silhouette_score_params(), const Keywords &keywords = Keywords()) const { return call_("metrics.silhouette_score", {{"X", X.value()}, {"labels", labels.value()}}, params.pack<Keywords>(), keywords); }
+    SessionAnswer silhouette_score(const SessionArray &X, const SessionArray &labels, const SessionArray &w = {}, const SessionArray &V = {}, const SessionArray &VI = {}, const ::mojolearn::metrics::silhouette_score_params &params = ::mojolearn::metrics::silhouette_score_params(), const Keywords &keywords = Keywords()) const { return call_("metrics.silhouette_score", {{"X", X.value()}, {"labels", labels.value()}, {"w", w.value()}, {"V", V.value()}, {"VI", VI.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::metrics::v_measure_score.
     SessionAnswer v_measure_score(const SessionArray &labels_true, const SessionArray &labels_pred, const ::mojolearn::metrics::v_measure_score_params &params = ::mojolearn::metrics::v_measure_score_params(), const Keywords &keywords = Keywords()) const { return call_("metrics.v_measure_score", {{"labels_true", labels_true.value()}, {"labels_pred", labels_pred.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::metrics::balanced_accuracy_score.
@@ -9031,7 +9133,7 @@ public:
     /// As ::mojolearn::resample::resample_indices.
     SessionAnswer resample_indices(const ::mojolearn::resample::resample_indices_params &params = ::mojolearn::resample::resample_indices_params(), const Keywords &keywords = Keywords()) const { return call_("resample.resample_indices", {}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::resample::resample.
-    SessionAnswer resample(const std::vector<std::pair<std::string, SessionArray>> &arrays = {}, const ::mojolearn::resample::resample_params &params = ::mojolearn::resample::resample_params(), const Keywords &keywords = Keywords()) const { return call_("resample.resample", {{"arrays", map_(arrays)}}, params.pack<Keywords>(), keywords); }
+    SessionAnswer resample(const std::vector<std::pair<std::string, SessionArray>> &arrays = {}, const SessionArray &stratify = {}, const SessionArray &sample_weight = {}, const ::mojolearn::resample::resample_params &params = ::mojolearn::resample::resample_params(), const Keywords &keywords = Keywords()) const { return call_("resample.resample", {{"arrays", map_(arrays)}, {"stratify", stratify.value()}, {"sample_weight", sample_weight.value()}}, params.pack<Keywords>(), keywords); }
 };
 
 /// The functions of mojolearn::signal on a session's tensors.
@@ -9172,6 +9274,8 @@ public:
     SessionAnswer closest_STFT_dual_window(const SessionArray &win, const SessionArray &desired_dual = {}, const ::mojolearn::signal::closest_STFT_dual_window_params &params = ::mojolearn::signal::closest_STFT_dual_window_params(), const Keywords &keywords = Keywords()) const { return call_("signal.closest_STFT_dual_window", {{"win", win.value()}, {"desired_dual", desired_dual.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::signal::find_peaks_cwt.
     SessionAnswer find_peaks_cwt(const SessionArray &vector, const ::mojolearn::signal::find_peaks_cwt_params &params = ::mojolearn::signal::find_peaks_cwt_params(), const Keywords &keywords = Keywords()) const { return call_("signal.find_peaks_cwt", {{"vector", vector.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::signal::upfirdn_backward.
+    SessionAnswer upfirdn_backward(const SessionArray &dy, const SessionArray &x, const ::mojolearn::signal::upfirdn_backward_params &params = ::mojolearn::signal::upfirdn_backward_params(), const Keywords &keywords = Keywords()) const { return call_("signal.upfirdn_backward", {{"dy", dy.value()}, {"x", x.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::signal::iirfilter.
     SessionAnswer iirfilter(const ::mojolearn::signal::iirfilter_params &params = ::mojolearn::signal::iirfilter_params(), const Keywords &keywords = Keywords()) const { return call_("signal.iirfilter", {}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::signal::ellip.
@@ -9343,9 +9447,9 @@ public:
     /// As ::mojolearn::signal::group_delay.
     SessionAnswer group_delay(const SessionArray &b, const SessionArray &a, const ::mojolearn::signal::group_delay_params &params = ::mojolearn::signal::group_delay_params(), const Keywords &keywords = Keywords()) const { return call_("signal.group_delay", {{"b", b.value()}, {"a", a.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::signal::convolve2d.
-    SessionAnswer convolve2d(const SessionArray &in1, const SessionArray &in2, const ::mojolearn::signal::convolve2d_params &params = ::mojolearn::signal::convolve2d_params(), const Keywords &keywords = Keywords()) const { return call_("signal.convolve2d", {{"in1", in1.value()}, {"in2", in2.value()}}, params.pack<Keywords>(), keywords); }
+    SessionAnswer convolve2d(const SessionArray &in1, const SessionArray &in2, const SessionArray &fillvalue = {}, const ::mojolearn::signal::convolve2d_params &params = ::mojolearn::signal::convolve2d_params(), const Keywords &keywords = Keywords()) const { return call_("signal.convolve2d", {{"in1", in1.value()}, {"in2", in2.value()}, {"fillvalue", fillvalue.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::signal::correlate2d.
-    SessionAnswer correlate2d(const SessionArray &in1, const SessionArray &in2, const ::mojolearn::signal::correlate2d_params &params = ::mojolearn::signal::correlate2d_params(), const Keywords &keywords = Keywords()) const { return call_("signal.correlate2d", {{"in1", in1.value()}, {"in2", in2.value()}}, params.pack<Keywords>(), keywords); }
+    SessionAnswer correlate2d(const SessionArray &in1, const SessionArray &in2, const SessionArray &fillvalue = {}, const ::mojolearn::signal::correlate2d_params &params = ::mojolearn::signal::correlate2d_params(), const Keywords &keywords = Keywords()) const { return call_("signal.correlate2d", {{"in1", in1.value()}, {"in2", in2.value()}, {"fillvalue", fillvalue.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::signal::correlation_lags.
     SessionAnswer correlation_lags(const ::mojolearn::signal::correlation_lags_params &params = ::mojolearn::signal::correlation_lags_params(), const Keywords &keywords = Keywords()) const { return call_("signal.correlation_lags", {}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::signal::order_filter.
@@ -9363,9 +9467,9 @@ public:
     /// As ::mojolearn::signal::gausspulse.
     SessionAnswer gausspulse(const SessionArray &t = {}, const ::mojolearn::signal::gausspulse_params &params = ::mojolearn::signal::gausspulse_params(), const Keywords &keywords = Keywords()) const { return call_("signal.gausspulse", {{"t", t.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::signal::sawtooth.
-    SessionAnswer sawtooth(const SessionArray &t, const ::mojolearn::signal::sawtooth_params &params = ::mojolearn::signal::sawtooth_params(), const Keywords &keywords = Keywords()) const { return call_("signal.sawtooth", {{"t", t.value()}}, params.pack<Keywords>(), keywords); }
+    SessionAnswer sawtooth(const SessionArray &t, const SessionArray &width = {}, const ::mojolearn::signal::sawtooth_params &params = ::mojolearn::signal::sawtooth_params(), const Keywords &keywords = Keywords()) const { return call_("signal.sawtooth", {{"t", t.value()}, {"width", width.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::signal::square.
-    SessionAnswer square(const SessionArray &t, const ::mojolearn::signal::square_params &params = ::mojolearn::signal::square_params(), const Keywords &keywords = Keywords()) const { return call_("signal.square", {{"t", t.value()}}, params.pack<Keywords>(), keywords); }
+    SessionAnswer square(const SessionArray &t, const SessionArray &duty = {}, const ::mojolearn::signal::square_params &params = ::mojolearn::signal::square_params(), const Keywords &keywords = Keywords()) const { return call_("signal.square", {{"t", t.value()}, {"duty", duty.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::signal::sweep_poly.
     SessionAnswer sweep_poly(const SessionArray &t, const ::mojolearn::signal::sweep_poly_params &params = ::mojolearn::signal::sweep_poly_params(), const Keywords &keywords = Keywords()) const { return call_("signal.sweep_poly", {{"t", t.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::signal::short_time_fft.
@@ -9468,6 +9572,52 @@ public:
     sparse_csgraph_functions csgraph() const { return sparse_csgraph_functions(*session_); }
     /// The functions of mojolearn::sparse::linalg.
     sparse_linalg_functions linalg() const { return sparse_linalg_functions(*session_); }
+    /// As ::mojolearn::sparse::kron.
+    SessionAnswer kron(const SessionArray &A, const SessionArray &B, const ::mojolearn::sparse::kron_params &params = ::mojolearn::sparse::kron_params(), const Keywords &keywords = Keywords()) const { return call_("sparse.kron", {{"A", A.value()}, {"B", B.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::sparse::kronsum.
+    SessionAnswer kronsum(const SessionArray &A, const SessionArray &B, const ::mojolearn::sparse::kronsum_params &params = ::mojolearn::sparse::kronsum_params(), const Keywords &keywords = Keywords()) const { return call_("sparse.kronsum", {{"A", A.value()}, {"B", B.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::sparse::tril.
+    SessionAnswer tril(const SessionArray &A, const ::mojolearn::sparse::tril_params &params = ::mojolearn::sparse::tril_params(), const Keywords &keywords = Keywords()) const { return call_("sparse.tril", {{"A", A.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::sparse::triu.
+    SessionAnswer triu(const SessionArray &A, const ::mojolearn::sparse::triu_params &params = ::mojolearn::sparse::triu_params(), const Keywords &keywords = Keywords()) const { return call_("sparse.triu", {{"A", A.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::sparse::hstack.
+    SessionAnswer hstack(const std::vector<SessionArray> &blocks, const ::mojolearn::sparse::hstack_params &params = ::mojolearn::sparse::hstack_params(), const Keywords &keywords = Keywords()) const { return call_("sparse.hstack", {{"blocks", list_(blocks)}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::sparse::vstack.
+    SessionAnswer vstack(const std::vector<SessionArray> &blocks, const ::mojolearn::sparse::vstack_params &params = ::mojolearn::sparse::vstack_params(), const Keywords &keywords = Keywords()) const { return call_("sparse.vstack", {{"blocks", list_(blocks)}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::sparse::block_array.
+    SessionAnswer block_array(const std::vector<SessionArray> &blocks, const ::mojolearn::sparse::block_array_params &params = ::mojolearn::sparse::block_array_params(), const Keywords &keywords = Keywords()) const { return call_("sparse.block_array", {{"blocks", list_(blocks)}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::sparse::bmat.
+    SessionAnswer bmat(const std::vector<SessionArray> &blocks, const ::mojolearn::sparse::bmat_params &params = ::mojolearn::sparse::bmat_params(), const Keywords &keywords = Keywords()) const { return call_("sparse.bmat", {{"blocks", list_(blocks)}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::sparse::block_diag.
+    SessionAnswer block_diag(const std::vector<SessionArray> &mats, const ::mojolearn::sparse::block_diag_params &params = ::mojolearn::sparse::block_diag_params(), const Keywords &keywords = Keywords()) const { return call_("sparse.block_diag", {{"mats", list_(mats)}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::sparse::eye.
+    SessionAnswer eye(const ::mojolearn::sparse::eye_params &params = ::mojolearn::sparse::eye_params(), const Keywords &keywords = Keywords()) const { return call_("sparse.eye", {}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::sparse::eye_array.
+    SessionAnswer eye_array(const ::mojolearn::sparse::eye_array_params &params = ::mojolearn::sparse::eye_array_params(), const Keywords &keywords = Keywords()) const { return call_("sparse.eye_array", {}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::sparse::identity.
+    SessionAnswer identity(const ::mojolearn::sparse::identity_params &params = ::mojolearn::sparse::identity_params(), const Keywords &keywords = Keywords()) const { return call_("sparse.identity", {}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::sparse::diags.
+    SessionAnswer diags(const std::vector<SessionArray> &diagonals, const SessionArray &offsets = {}, const SessionArray &shape = {}, const ::mojolearn::sparse::diags_params &params = ::mojolearn::sparse::diags_params(), const Keywords &keywords = Keywords()) const { return call_("sparse.diags", {{"diagonals", list_(diagonals)}, {"offsets", offsets.value()}, {"shape", shape.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::sparse::diags_array.
+    SessionAnswer diags_array(const std::vector<SessionArray> &diagonals, const SessionArray &offsets = {}, const SessionArray &shape = {}, const ::mojolearn::sparse::diags_array_params &params = ::mojolearn::sparse::diags_array_params(), const Keywords &keywords = Keywords()) const { return call_("sparse.diags_array", {{"diagonals", list_(diagonals)}, {"offsets", offsets.value()}, {"shape", shape.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::sparse::spdiags.
+    SessionAnswer spdiags(const SessionArray &data, const SessionArray &diags, const SessionArray &m = {}, const ::mojolearn::sparse::spdiags_params &params = ::mojolearn::sparse::spdiags_params(), const Keywords &keywords = Keywords()) const { return call_("sparse.spdiags", {{"data", data.value()}, {"diags", diags.value()}, {"m", m.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::sparse::random.
+    SessionAnswer random(const ::mojolearn::sparse::random_params &params = ::mojolearn::sparse::random_params(), const Keywords &keywords = Keywords()) const { return call_("sparse.random", {}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::sparse::rand.
+    SessionAnswer rand(const ::mojolearn::sparse::rand_params &params = ::mojolearn::sparse::rand_params(), const Keywords &keywords = Keywords()) const { return call_("sparse.rand", {}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::sparse::random_array.
+    SessionAnswer random_array(const SessionArray &shape, const ::mojolearn::sparse::random_array_params &params = ::mojolearn::sparse::random_array_params(), const Keywords &keywords = Keywords()) const { return call_("sparse.random_array", {{"shape", shape.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::sparse::swapaxes.
+    SessionAnswer swapaxes(const SessionArray &A, const ::mojolearn::sparse::swapaxes_params &params = ::mojolearn::sparse::swapaxes_params(), const Keywords &keywords = Keywords()) const { return call_("sparse.swapaxes", {{"A", A.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::sparse::permute_dims.
+    SessionAnswer permute_dims(const SessionArray &A, const SessionArray &axes = {}, const ::mojolearn::sparse::permute_dims_params &params = ::mojolearn::sparse::permute_dims_params(), const Keywords &keywords = Keywords()) const { return call_("sparse.permute_dims", {{"A", A.value()}, {"axes", axes.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::sparse::matrix_transpose.
+    SessionAnswer matrix_transpose(const SessionArray &A, const ::mojolearn::sparse::matrix_transpose_params &params = ::mojolearn::sparse::matrix_transpose_params(), const Keywords &keywords = Keywords()) const { return call_("sparse.matrix_transpose", {{"A", A.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::sparse::load_npz.
+    SessionAnswer load_npz(const ::mojolearn::sparse::load_npz_params &params = ::mojolearn::sparse::load_npz_params(), const Keywords &keywords = Keywords()) const { return call_("sparse.load_npz", {}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::sparse::find.
+    SessionAnswer find(const SessionArray &A, const ::mojolearn::sparse::find_params &params = ::mojolearn::sparse::find_params(), const Keywords &keywords = Keywords()) const { return call_("sparse.find", {{"A", A.value()}}, params.pack<Keywords>(), keywords); }
 };
 
 /// The functions of mojolearn::spatial on a session's tensors.
@@ -9476,6 +9626,8 @@ public:
     using detail::SessionFunctions::SessionFunctions;
     /// The functions of mojolearn::spatial::distance.
     spatial_distance_functions distance() const { return spatial_distance_functions(*session_); }
+    /// The functions of mojolearn::spatial::transform.
+    spatial_transform_functions transform() const { return spatial_transform_functions(*session_); }
     /// As ::mojolearn::spatial::distance_matrix.
     SessionAnswer distance_matrix(const SessionArray &x, const SessionArray &y, const ::mojolearn::spatial::distance_matrix_params &params = ::mojolearn::spatial::distance_matrix_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.distance_matrix", {{"x", x.value()}, {"y", y.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::spatial::procrustes.
@@ -11121,15 +11273,15 @@ public:
     /// As ::mojolearn::neighbors_graph.
     SessionAnswer neighbors_graph(const SessionArray &X, const ::mojolearn::neighbors_graph_params &params = ::mojolearn::neighbors_graph_params(), const Keywords &keywords = Keywords()) const { return call_("neighbors_graph", {{"X", X.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::quantile.
-    SessionAnswer quantile(const SessionArray &a, const SessionArray &q, const ::mojolearn::quantile_params &params = ::mojolearn::quantile_params(), const Keywords &keywords = Keywords()) const { return call_("quantile", {{"a", a.value()}, {"q", q.value()}}, params.pack<Keywords>(), keywords); }
+    SessionAnswer quantile(const SessionArray &a, const SessionArray &q, const SessionArray &weights = {}, const ::mojolearn::quantile_params &params = ::mojolearn::quantile_params(), const Keywords &keywords = Keywords()) const { return call_("quantile", {{"a", a.value()}, {"q", q.value()}, {"weights", weights.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::percentile.
-    SessionAnswer percentile(const SessionArray &a, const SessionArray &q, const ::mojolearn::percentile_params &params = ::mojolearn::percentile_params(), const Keywords &keywords = Keywords()) const { return call_("percentile", {{"a", a.value()}, {"q", q.value()}}, params.pack<Keywords>(), keywords); }
+    SessionAnswer percentile(const SessionArray &a, const SessionArray &q, const SessionArray &weights = {}, const ::mojolearn::percentile_params &params = ::mojolearn::percentile_params(), const Keywords &keywords = Keywords()) const { return call_("percentile", {{"a", a.value()}, {"q", q.value()}, {"weights", weights.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::median.
     SessionAnswer median(const SessionArray &a, const ::mojolearn::median_params &params = ::mojolearn::median_params(), const Keywords &keywords = Keywords()) const { return call_("median", {{"a", a.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::nanquantile.
-    SessionAnswer nanquantile(const SessionArray &a, const SessionArray &q, const ::mojolearn::nanquantile_params &params = ::mojolearn::nanquantile_params(), const Keywords &keywords = Keywords()) const { return call_("nanquantile", {{"a", a.value()}, {"q", q.value()}}, params.pack<Keywords>(), keywords); }
+    SessionAnswer nanquantile(const SessionArray &a, const SessionArray &q, const SessionArray &weights = {}, const ::mojolearn::nanquantile_params &params = ::mojolearn::nanquantile_params(), const Keywords &keywords = Keywords()) const { return call_("nanquantile", {{"a", a.value()}, {"q", q.value()}, {"weights", weights.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::nanpercentile.
-    SessionAnswer nanpercentile(const SessionArray &a, const SessionArray &q, const ::mojolearn::nanpercentile_params &params = ::mojolearn::nanpercentile_params(), const Keywords &keywords = Keywords()) const { return call_("nanpercentile", {{"a", a.value()}, {"q", q.value()}}, params.pack<Keywords>(), keywords); }
+    SessionAnswer nanpercentile(const SessionArray &a, const SessionArray &q, const SessionArray &weights = {}, const ::mojolearn::nanpercentile_params &params = ::mojolearn::nanpercentile_params(), const Keywords &keywords = Keywords()) const { return call_("nanpercentile", {{"a", a.value()}, {"q", q.value()}, {"weights", weights.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::nanmedian.
     SessionAnswer nanmedian(const SessionArray &a, const ::mojolearn::nanmedian_params &params = ::mojolearn::nanmedian_params(), const Keywords &keywords = Keywords()) const { return call_("nanmedian", {{"a", a.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::cumsum.
@@ -11221,7 +11373,7 @@ public:
     /// As ::mojolearn::device_plan_log.
     SessionAnswer device_plan_log(const Keywords &keywords = Keywords()) const { return call_("device_plan_log", {}, Keywords(), keywords); }
     /// As ::mojolearn::woe_binning.
-    SessionAnswer woe_binning(const SessionArray &X, const SessionArray &y, const SessionArray &special_codes = {}, const ::mojolearn::woe_binning_params &params = ::mojolearn::woe_binning_params(), const Keywords &keywords = Keywords()) const { return call_("woe_binning", {{"X", X.value()}, {"y", y.value()}, {"special_codes", special_codes.value()}}, params.pack<Keywords>(), keywords); }
+    SessionAnswer woe_binning(const SessionArray &X, const SessionArray &y, const SessionArray &special_codes = {}, const SessionArray &user_splits = {}, const SessionArray &user_splits_fixed = {}, const ::mojolearn::woe_binning_params &params = ::mojolearn::woe_binning_params(), const Keywords &keywords = Keywords()) const { return call_("woe_binning", {{"X", X.value()}, {"y", y.value()}, {"special_codes", special_codes.value()}, {"user_splits", user_splits.value()}, {"user_splits_fixed", user_splits_fixed.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::woe_transform.
     SessionAnswer woe_transform(const SessionArray &X, const SessionArray &binning, const ::mojolearn::woe_transform_params &params = ::mojolearn::woe_transform_params(), const Keywords &keywords = Keywords()) const { return call_("woe_transform", {{"X", X.value()}, {"binning", binning.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::select_features_by_iv.

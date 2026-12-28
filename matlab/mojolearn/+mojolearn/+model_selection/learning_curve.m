@@ -9,7 +9,7 @@ function varargout = learning_curve(varargin)
 %     train_sizes: Integers (an INTEGERS value) are absolute row counts; floats are fractions of the first fold's training rows, as Python reads an int list and a float list (list|tuple|array, default [0.1, 0.325, 0.55, 0.775, 1.0]).
 %     cv: None (five folds), an int, or a splitter (a state handle) (int|estimator|None, default null).
 %     scoring: None, one scorer name, or a make_scorer specification (str|estimator|None, default null).
-%     exploit_incremental_learning: scikit-learn fits growing training sets with partial_fit when True. Not supported: True is refused; every training size is fitted from scratch (bool, default false).
+%     exploit_incremental_learning: True fits each fold's training sizes with one estimator: partial_fit on the rows each size adds to the one before it, and a score after each. The estimator needs partial_fit. False fits every size from scratch (bool, default false).
 %     n_jobs: The most fits that run at once; None uses every core (int|None, default null).
 %     pre_dispatch: Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone (str|int, default "all").
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (int, default 0).
@@ -17,7 +17,7 @@ function varargout = learning_curve(varargin)
 %     random_state: The shuffle's seed; None draws a new seed at each call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     error_score: 'raise', or a number recorded as a failed fit's score; not given: nan (str|float|None, default null).
 %     return_times: Also return the fits' and the test scores' seconds (bool, default false).
-%     params: scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name (dict|None, default null).
+%     params: What each fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fit reads its training rows'. The scores are not weighted. A Pipeline as the estimator takes its steps' own, {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises TypeError (dict|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: train_sizes_abs, train_scores, test_scores, fit_times, score_times
 %     train_sizes_abs: The training sizes used (unique, sorted).

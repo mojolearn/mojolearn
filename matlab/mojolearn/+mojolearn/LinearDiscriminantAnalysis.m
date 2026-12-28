@@ -12,7 +12,7 @@ classdef LinearDiscriminantAnalysis < mojolearn.Model
 %     n_components: Number of components kept by transform, at most min(n_classes - 1, n_features); None keeps that maximum (int|None, default null).
 %     store_covariance: Store the pooled within-class covariance in covariance_ (always stored by 'lsqr' and 'eigen') (bool, default false).
 %     tol: Threshold below which singular values are treated as zero by 'svd' (float, default 0.0001).
-%     covariance_estimator: Only None: the covariance is estimated natively from `solver` and `shrinkage` (None, default null).
+%     covariance_estimator: The estimator of the class covariances, for 'lsqr' and 'eigen' with shrinkage=None: EmpiricalCovariance, ShrunkCovariance, LedoitWolf, OAS, GraphicalLasso, GraphicalLassoCV, MinCovDet or EllipticEnvelope. It is copied, fitted on the rows of each class (with 'eigen' on all rows too), and its covariance_ is used. None uses `shrinkage` (estimator|None, default null).
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: predict_log_proba, predict_joint_log_proba, decision_function, get_feature_names_out
 %   Fitted attributes (properties): classes_, coef_, intercept_, means_, priors_, xbar_, scalings_, explained_variance_ratio_, covariance_, n_features_in_, numeric_mode_, n_max_components, n_coef, n_inter

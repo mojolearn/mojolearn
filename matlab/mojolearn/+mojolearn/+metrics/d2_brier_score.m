@@ -1,12 +1,12 @@
 function varargout = d2_brier_score(varargin)
-%D2_BRIER_SCORE  D^2 of the Brier score (scikit-learn's d2_brier_score).
+%D2_BRIER_SCORE  D^2 of the Brier score (scikit-learn's d2_brier_score). y_true is one label a sample, or for multilabel targets a matrix of samples x labels of 0 and 1 beside one probability a label.
 %   [score] = mojolearn.metrics.d2_brier_score(y_true, y_proba, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     y_true: an array (labels). The true labels, one per sample.
 %     y_proba: an array (F32). The predicted probabilities: one per sample for the positive class, or one column per class.
 %     sample_weight: an array (F32), optional. One weight per sample; None weighs every sample 1.
 %     labels: an array (labels), optional. The labels to use, in this order; None takes the labels found in the data, sorted.
-%     pos_label: The positive class of one-column probabilities (int|bool|str|None, default null).
+%     pos_label: The positive class of one-column probabilities (None as for brier_score_loss) (int|bool|str|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: score

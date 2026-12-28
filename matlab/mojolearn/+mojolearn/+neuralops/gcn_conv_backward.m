@@ -9,7 +9,7 @@ function varargout = gcn_conv_backward(varargin)
 %     edge_weight: an array (F32), optional. (E,) or None.
 %     bias: The layer has a bias (its gradient is returned) (bool, default true).
 %     improved: Self loops of weight 2 (bool, default false).
-%     add_self_loops: Add self loops (bool, default true).
+%     add_self_loops: As gcn_conv's: None with normalize, and not without (bool|None, default null).
 %     normalize: The symmetric normalisation (bool, default true).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: grad_x, grad_weight, grad_bias
