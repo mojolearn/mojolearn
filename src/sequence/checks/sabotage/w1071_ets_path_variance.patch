@@ -1,10 +1,10 @@
 diff --git a/sequence/ets_paths.mojo b/sequence/ets_paths.mojo
 --- a/sequence/ets_paths.mojo
 +++ b/sequence/ets_paths.mojo
-@@ -46,5 +46,5 @@
+@@ -49,5 +49,5 @@
      for j in range(m):  # small-loop(one series' seasonal states)
          st(ring, j, ld(fin, ETS_FINAL_HEAD + j))
 -    var sd = ftz(identical_sqrt(ld(a.p5, b * a.i7 + m + a.i8)))
 +    var sd = ld(a.p5, b * a.i7 + m + a.i8)  # SABOTAGE w1071-ets-path-variance: the errors scaled by their variance
-     var stream = rs_stream(UInt64(0), UInt64(b) * UInt64(ETS_PATHS) + UInt64(s))
+     var stream = rs_stream(UInt64(0), (UInt64(b) << 32) | UInt64(s))
      for i in range(h):

@@ -45,7 +45,7 @@ from sequence.forecast_interval import (  # the task weights
     OP_CROSTON_FITTED, OP_ARIMA_INTERVAL,
 )
 from sequence.ets_forms import OP_ETS_FORECAST_FORMS, OP_ETSF_FIRST, OP_ETSF_LAST, OP_ETS_SELECT
-from sequence.ets_paths import ETS_PATHS, OP_ETS_PATH_BOUNDS, OP_ETS_PATHS
+from sequence.ets_paths import OP_ETS_PATH_BOUNDS, OP_ETS_PATHS
 from sequence.croston import CROSTON_OPTIMIZED
 from sequence.prophet import OP_PROPHET_GROWTH_FIT, OP_PROPHET_GROWTH_PREDICT
 from autograd.kernels.moe import OP_MOEB_HIDDEN_ACT
@@ -245,7 +245,7 @@ def _element_weight[OP: Int](a: Args) -> Int:
     elif OP == OP_ETS_PATHS:
         return 64 * max(a.i1, 1)
     elif OP == OP_ETS_PATH_BOUNDS:
-        return 24 * ETS_PATHS
+        return 24 * max(a.i4, 1)
     elif OP == OP_CROSTON_COMPACT or OP == OP_CROSTON_BOUNDS:
         return 4 * max(a.i0, 1) * (1 + max(a.i1, 0))
     # lane w1047: a column's or a matrix's chain of i0 terms, or (i3 2) one element of the update
