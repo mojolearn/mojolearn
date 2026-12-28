@@ -1,0 +1,10 @@
+diff --git a/sequence/garch.mojo b/sequence/garch.mojo
+--- a/sequence/garch.mojo
++++ b/sequence/garch.mojo
+@@ -201,5 +201,5 @@
+         made.k0 = sub(add(sub(mul(Float32(3.0), g1), g3), mul(Float32(2.0), LOG_2)),
+                       mul(Float32(2.0), ftz(identical_log(nu))))
+         made.c1 = mul(Float32(0.5), nu)
+-        made.a = add(sub(mul(div(Float32(2.0), nu), LOG_2), g1), g3)
++        made.a = Float32(0.0)  # SABOTAGE w1054-garch-ged-scale-dropped: the density's scale constant left at 1
+         return made

@@ -1,0 +1,10 @@
+diff --git a/sequence/garch_mean.mojo b/sequence/garch_mean.mojo
+--- a/sequence/garch_mean.mojo
++++ b/sequence/garch_mean.mojo
+@@ -52,5 +52,5 @@
+         for l in range(min(longest, k)):  # small-loop(the mean's lags)
+             w = fma3(ld(weights, l), ld(impulse, k - 1 - l), w)
+-        st(impulse, k, w)
++        st(impulse, k, w if k == 0 else Float32(0.0))  # SABOTAGE w1054-garch-impulse-dropped: no lag carries a shock on
+         var v = Float32(0.0)
+         for i in range(k + 1):  # small-loop(the steps before)
