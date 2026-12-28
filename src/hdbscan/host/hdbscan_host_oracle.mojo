@@ -694,44 +694,43 @@ def hdbh_boruvka(mr: List[Float32], m: Int) raises -> HdbscanHostMst:
     var cmin_wk = List[Int32](length=m, fill=HDBH_KEY_SENTINEL)
     var cmin_lo = List[Int32](length=m, fill=Int32(0))
     var cmin_hi = List[Int32](length=m, fill=Int32(0))
+    # The m x m scan reads the matrix and the colors through pointers (its inner loop makes no test a list's index could
+    # add); each row's answer goes into the lists themselves, one task its own rows.
     var mrp = rebind[MutPointer[Float32, MutUntrackedOrigin]](mr.unsafe_ptr())
     var colorp = rebind[MutPointer[Int, MutUntrackedOrigin]](color.unsafe_ptr())
-    var candp = rebind[MutPointer[Int, MutUntrackedOrigin]](cand.unsafe_ptr())
-    var candwkp = rebind[MutPointer[Int32, MutUntrackedOrigin]](cand_wk.unsafe_ptr())
-    var candlop = rebind[MutPointer[Int32, MutUntrackedOrigin]](cand_lo.unsafe_ptr())
-    var candhip = rebind[MutPointer[Int32, MutUntrackedOrigin]](cand_hi.unsafe_ptr())
     var tasks = host_predict_task_count_work(m, 8 * m * m)
     var chunk = host_predict_chunk(m, tasks)
 
-    def _vertex_min(task: Int) {imm mrp, imm colorp, imm candp, imm candwkp, imm candlop, imm candhip, imm chunk, imm m}:
-        var lo_u = task * chunk
-        var hi_u = min(lo_u + chunk, m)
-        for u in range(lo_u, hi_u):
-            var best = -1
-            var bwk = HDBH_KEY_SENTINEL
-            var blo = Int32(0x7FFFFFFF)
-            var bhi = Int32(0x7FFFFFFF)
-            var cu = colorp.unsafe_load(u)
-            var base = u * m
-            for j in range(m):
-                if colorp.unsafe_load(j) == cu:
-                    continue
-                var wk = weight_order_key(mrp.unsafe_load(base + j))
-                var edge_l = edge_lo(Int32(u), Int32(j))
-                var edge_h = edge_hi(Int32(u), Int32(j))
-                if triple_less(wk, edge_l, edge_h, bwk, blo, bhi):
-                    bwk = wk
-                    blo = edge_l
-                    bhi = edge_h
-                    best = j
-            if bwk == HDBH_KEY_SENTINEL:
-                best = -1
-            candp.unsafe_store(u, best)
-            candwkp.unsafe_store(u, bwk)
-            candlop.unsafe_store(u, blo)
-            candhip.unsafe_store(u, bhi)
-
     for _it in range(m):
+
+        def _vertex_min(task: Int) {imm mrp, imm colorp, mut cand, mut cand_wk, mut cand_lo, mut cand_hi, imm chunk, imm m}:
+            var lo_u = task * chunk
+            var hi_u = min(lo_u + chunk, m)
+            for u in range(lo_u, hi_u):
+                var best = -1
+                var bwk = HDBH_KEY_SENTINEL
+                var blo = Int32(0x7FFFFFFF)
+                var bhi = Int32(0x7FFFFFFF)
+                var cu = colorp.unsafe_load(u)
+                var base = u * m
+                for j in range(m):
+                    if colorp.unsafe_load(j) == cu:
+                        continue
+                    var wk = weight_order_key(mrp.unsafe_load(base + j))
+                    var edge_l = edge_lo(Int32(u), Int32(j))
+                    var edge_h = edge_hi(Int32(u), Int32(j))
+                    if triple_less(wk, edge_l, edge_h, bwk, blo, bhi):
+                        bwk = wk
+                        blo = edge_l
+                        bhi = edge_h
+                        best = j
+                if bwk == HDBH_KEY_SENTINEL:
+                    best = -1
+                cand[u] = best
+                cand_wk[u] = bwk
+                cand_lo[u] = blo
+                cand_hi[u] = bhi
+
         # kernel_min_edge_per_vertex: the minimum triple over a vertex's
         # row, restricted to edges leaving its color.
         for c in range(m):
@@ -855,8 +854,6 @@ def hdbh_sparse_prim(
     var wkp = bwk.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var lop = blo.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var hip = bhi.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var cap = ch_arg.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var cbp = ch_bad.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var lo = List[Int32](capacity=m)
     var hi = List[Int32](capacity=m)
     var w = List[Float32](capacity=m)
@@ -871,7 +868,7 @@ def hdbh_sparse_prim(
         var n_cur = norms[cur]
         var c_cur = core[cur]
 
-        def _chunk(c: Int) {imm xtp, imm nrp, imm crp, imm bwp, imm itp, imm wkp, imm lop, imm hip, imm cap, imm cbp, imm qp, imm cur, imm n_cur, imm c_cur, imm m, imm n, imm inv_alpha}:
+        def _chunk(c: Int) {imm xtp, imm nrp, imm crp, imm bwp, imm itp, imm wkp, imm lop, imm hip, mut ch_arg, mut ch_bad, imm qp, imm cur, imm n_cur, imm c_cur, imm m, imm n, imm inv_alpha}:
             var v0 = c * HDBH_PRIM_CHUNK
             var v1 = min(v0 + HDBH_PRIM_CHUNK, m)
             var bad = -1
@@ -920,8 +917,8 @@ def hdbh_sparse_prim(
                     wkp[unsafe_offset=amin], Int(lop[unsafe_offset=amin]), Int(hip[unsafe_offset=amin]),
                 ):
                     amin = u
-            cap[unsafe_offset=c] = amin
-            cbp[unsafe_offset=c] = bad
+            ch_arg[c] = amin
+            ch_bad[c] = bad
 
         if tasks > 1:
             host_parallelize(_chunk, n_chunks, 2 * m * (n + 8))
