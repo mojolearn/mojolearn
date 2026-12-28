@@ -44,11 +44,18 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `monotonic_cst={'name': 1}` of the HistGradientBoosting pair and `monotone_constraints={'name': 1}` of
   `GradientBoosting` are read against the column names of the table the fit is given; a fit without column names, or a
   name the table does not hold, is refused in scikit-learn's words.
-- **`categorical_features` of the HistGradientBoosting pair**, which was refused: column indices, a boolean mask or
-  column names. A split on a categorical feature sends a set of its categories to one child, by scikit-learn's rule
-  (the categories of enough support sorted by their gradient statistic, scanned from both ends); a missing value is a
-  category of its own and an unseen category at predict is read as missing. On every device, with more than two
-  classes too, and as a step of a Pipeline. A feature holds at most 254 categories.
+- **`categorical_features` of the HistGradientBoosting pair**, which was refused: column indices, a boolean mask,
+  column names, or `'from_dtype'` (the default): the columns a data frame gives as categoricals. A split on a
+  categorical feature sends a set of its categories to one child, by scikit-learn's rule (the categories of enough
+  support sorted by their gradient statistic, scanned from both ends); a missing value is a category of its own and
+  an unseen category at predict is read as missing. On every device, with more than two classes, with
+  `max_features` below 1 and with `warm_start=True` (a warm fit keeps the first fit's categories), and as a step of a
+  Pipeline or behind a ColumnTransformer. A feature holds up to 255 categories, scikit-learn's bound (254 beside a
+  missing value). `is_categorical_` is the fit's mask.
+- **A one-hot category the fit did not see** (`one_hot_features`, and `cat_features` of few categories, of
+  `GradientBoosting`) equals no fitted category at predict: it takes the not-equal side of every split on the column.
+  It was read as the column's last fitted category. The model text of such a fit holds one border more for the
+  column; predictions of fitted categories are unchanged.
 - **`monotonic_cst` of the HistGradientBoosting pair**, every form of which was refused: the regressor takes it with
   each of its losses and the classifier with two classes, grown by scikit-learn's rule (a side's value is held to the
   node's bounds, a split in the wrong order is not considered, the two sides are bounded by the mid-point of their
