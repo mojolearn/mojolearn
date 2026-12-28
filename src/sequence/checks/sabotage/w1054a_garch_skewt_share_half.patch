@@ -1,0 +1,10 @@
+diff --git a/sequence/garch.mojo b/sequence/garch.mojo
+--- a/sequence/garch.mojo
++++ b/sequence/garch.mojo
+@@ -307,5 +307,5 @@
+     comptime if D == GARCH_DIST_SKEWT:
+         if o > 0 and h > 1:
+-            return garch_skewt_lower(ld(shapes, 0), ld(shapes, 1))
++            return Float32(0.5)  # SABOTAGE w1054a-garch-skewt-share-half: a symmetric density's share
+     return Float32(0.5)
+

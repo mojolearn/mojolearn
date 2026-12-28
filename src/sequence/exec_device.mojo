@@ -86,6 +86,8 @@ from sequence.ets_team import ETS_TEAM, IDN_ETS_TEAM, ets_team
 from sequence.prophet_coop import PROPHET_COOP, prophet_fit_coop
 from sequence.prophet import OP_PROPHET_GROWTH_FIT
 from sequence.ops import OP_ETS, OP_GARCH
+from sequence.garch_spec import OP_GARCH_LAW, OP_GARCH_LAW_LAST, garch_op_density, garch_op_general
+from sequence.garch_words import GARCH_DIST_NORMAL
 from sequence.recurrent_scan import OP_CELL_BWD_SCAN, OP_CELL_FWD_SCAN, cell_fwd_scan_kernel, scan_bwd_block, scan_fwd_block
 from autograd.kernels.recurrent_scan import cell_bwd_scan_kernel
 from x_decomp.ops import IP
@@ -327,7 +329,9 @@ def team_kernel[OP: Int](
                      _flo(f45), _fhi(f45), _flo(f67), _fhi(f67))
         var team = SeqTeam(Int(thread_idx.x), Int(block_dim.x))
         comptime if OP == OP_GARCH:
-            garch_team(blk, team, a)
+            garch_team[GARCH_DIST_NORMAL, False](blk, team, a)
+        elif OP >= OP_GARCH_LAW and OP <= OP_GARCH_LAW_LAST:
+            garch_team[garch_op_density(OP), garch_op_general(OP)](blk, team, a)
         elif (ETS_TEAM or IDN_ETS_TEAM) and OP == OP_ETS:
             # Apple FAST default (sequence/ets_team.mojo);
             # IDENTICAL default (the tree prefix)

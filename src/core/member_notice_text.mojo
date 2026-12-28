@@ -301,10 +301,10 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String], estimator: 
             # what this fit did)
             if a == 1.0:
                 found.add(MEMBER_NOTICE_CATEGORY_USER, String("At least one covariance matrix was not PSD and required ")
-                    + "projection. (Its off-diagonal was halved until it had a Cholesky factor.)")
+                    + "projection.")
             else:
                 found.add(MEMBER_NOTICE_CATEGORY_USER, String("Unable to condition covariance matrix to an SPD matrix. ")
-                    + "(Its off-diagonal was halved 19 times without a Cholesky factor, and the identity was used.)")
+                    + "(It was projected 19 times without a Cholesky factor, and the identity was used.)")
         elif code == MEMBER_NOTICE_GLASSO_CUT:
             # lane w734: GraphicalLasso / GraphicalLassoCV (sklearn/covariance/_graph_lasso.py `_graphical_lasso`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, "graphical_lasso: did not converge after " + String(Int(a))

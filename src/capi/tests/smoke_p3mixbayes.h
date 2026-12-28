@@ -457,11 +457,11 @@ static void p3mb_gee_case(const char *name, int extras) {
         /* the doors' refusals, word for word */
         const char *rk[1] = {"cov_type"};
         int64_t rkinds[1] = {MOJOLEARN_VALUE_TEXT};
-        const char *rtexts[1] = {"bias_reduced"};
+        const char *rtexts[1] = {"jackknife"};
         /* keys, kinds and numbers hold n values (capi/mojolearn_core.h; a TEXT value's number is not read) */
         double ctnum[1] = {0.0};
-        REFUSED(p3mb_fit(family, state, 1, rk, rkinds, ctnum, NULL, rtexts), "cov_type='bias_reduced'");
-        EXPECT_TEXT("ValueError: GEE: cov_type='bias_reduced' is not available; use 'robust' or 'naive'");
+        REFUSED(p3mb_fit(family, state, 1, rk, rkinds, ctnum, NULL, rtexts), "cov_type='jackknife'");
+        EXPECT_TEXT("ValueError: GEE: cov_type must be 'robust', 'naive' or 'bias_reduced'");
         const char *gk[1] = {"family"};
         const char *gtexts[1] = {"gamma"};
         int64_t f3 = -1, s3 = 0;
@@ -535,10 +535,11 @@ static void p3mb_mixed_case(const char *est, const char *name) {
     if (glmm) {
         OK(p3mb_fit(family, state, 0, NULL, NULL, NULL, NULL, NULL));
     } else {
-        const char *fk[1] = {"reml"};
-        int64_t fkinds[1] = {MOJOLEARN_VALUE_BOOL};
-        double fnum[1] = {c.reml != 0 ? 1.0 : 0.0};
-        OK(p3mb_fit(family, state, 1, fk, fkinds, fnum, NULL, NULL));
+        const char *fk[2] = {"reml", "method"}; /* the fixtures' tolerances are the simplex's */
+        int64_t fkinds[2] = {MOJOLEARN_VALUE_BOOL, MOJOLEARN_VALUE_TEXT};
+        double fnum[2] = {c.reml != 0 ? 1.0 : 0.0, 0.0};
+        const char *ftext[2] = {NULL, "nm"};
+        OK(p3mb_fit(family, state, 2, fk, fkinds, fnum, NULL, ftext));
     }
     double fe[P3MB_MAXP], cov_re[P3MB_MAXP * P3MB_MAXP], scalar[1], bse[P3MB_MAXP];
     int64_t nf = 0, nr = 0, ns = 0, nb = 0;
@@ -563,10 +564,11 @@ static void p3mb_mixed_case(const char *est, const char *name) {
     if (glmm) {
         OK(p3mb_fit(family, state, 0, NULL, NULL, NULL, NULL, NULL));
     } else {
-        const char *fk[1] = {"reml"};
-        int64_t fkinds[1] = {MOJOLEARN_VALUE_BOOL};
-        double fnum[1] = {c.reml != 0 ? 1.0 : 0.0};
-        OK(p3mb_fit(family, state, 1, fk, fkinds, fnum, NULL, NULL));
+        const char *fk[2] = {"reml", "method"}; /* the fixtures' tolerances are the simplex's */
+        int64_t fkinds[2] = {MOJOLEARN_VALUE_BOOL, MOJOLEARN_VALUE_TEXT};
+        double fnum[2] = {c.reml != 0 ? 1.0 : 0.0, 0.0};
+        const char *ftext[2] = {NULL, "nm"};
+        OK(p3mb_fit(family, state, 2, fk, fkinds, fnum, NULL, ftext));
     }
     if (p3mb_attr(est, state, "fe_params", again, P3MB_MAXP, &na))
         CHECK(na == nf && memcmp(again, fe, (size_t)nf * sizeof(double)) == 0, "%s %s: a second fit differs", est, name);
@@ -591,10 +593,10 @@ static void p3mb_mixed_refusals(void) {
     OK(p3mb_model("MixedLM", &c, NULL, 0, NULL, NULL, NULL, NULL, &family, &state));
     const char *mk[1] = {"method"};
     int64_t mkinds[1] = {MOJOLEARN_VALUE_TEXT};
-    const char *mtexts[1] = {"bfgs"};
+    const char *mtexts[1] = {"newton"};
     double mtnum[1] = {0.0};
-    REFUSED(p3mb_fit(family, state, 1, mk, mkinds, mtnum, NULL, mtexts), "MixedLM method='bfgs'");
-    EXPECT_TEXT("ValueError: MixedLM: method must be 'nm' (Nelder-Mead, the one optimizer available); got bfgs");
+    REFUSED(p3mb_fit(family, state, 1, mk, mkinds, mtnum, NULL, mtexts), "MixedLM method='newton'");
+    EXPECT_TEXT("ValueError: MixedLM: method must be 'bfgs', 'lbfgs', 'cg' or 'nm'; got newton");
     const char *pk[1] = {"fe_pen"};
     int64_t pkinds[1] = {MOJOLEARN_VALUE_FLOAT};
     double pnum[1] = {-1.0};

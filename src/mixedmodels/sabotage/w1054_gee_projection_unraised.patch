@@ -1,0 +1,11 @@
+diff --git a/mixedmodels/gee_project_words.mojo b/mixedmodels/gee_project_words.mojo
+--- a/mixedmodels/gee_project_words.mojo
++++ b/mixedmodels/gee_project_words.mojo
+@@ -154,6 +154,6 @@
+     for k in range(m):  # the eigenvalues
+         var l = pw[unsafe_offset=row.at + k * m + k]
+         raised = raised or dgt(t, l)
+-        v = dadd(v, dmul(dmul(pw[unsafe_offset=a + k], dmax(l, t)), pw[unsafe_offset=b + k]))
++        v = dadd(v, dmul(dmul(pw[unsafe_offset=a + k], l), pw[unsafe_offset=b + k]))  # SABOTAGE w1054-gee-projection-unraised
+     var x = 2 * hold + row.at + row.i * m + j
+     if not nearest:

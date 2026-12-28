@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""MixedLM with variance components, a start, fixed parameters or penalties on the device column (lane w988):
+"""MixedLM by a gradient method, or with variance components, a start, fixed parameters or penalties, on the device column:
 mixedmodels/lmm_general.mojo's fit, every step a launch of a kernel over the body its host column runs.
 
 Once per fit the rows go up in input order, are gathered into group order and folded into the groups' statistics. An
-evaluation: theta up, the factor L (one thread), the leaves, the tree, the finish (one thread), three words down. After
+evaluation: theta up, the factor L (one thread), the leaves, the tree, the finish (one thread), three words down.
+A gradient: X'V^-1X's inverse (one thread), its leaves, the tree, its finish (one thread), theta's words down. After
 the optimizer the covariances, the information's leaves and tree, its finishing thread, a thread a group for the group
 effects, a thread a row for the fitted values, and one download.
 """
@@ -26,10 +27,13 @@ from mixedmodels.lmm_words import (
     LMM_EV_F, LMM_EV_RSS, LMM_EV_LEN, lmm_stat_width, lmm_eval_width, lmm_work_width, lmm_hess_width_k,
     lmm_hess_work_width, lmm_hess_finish_width_k, lmm_hess_cov_k_w,
 )
-from mixedmodels.lmm_general_words import lmg_theta_count, lmg_lower_w, lmg_finish_w, lmg_cov_w, lmg_hess_leaf_w
+from mixedmodels.lmm_general_words import (
+    lmg_theta_count, lmg_lower_w, lmg_finish_w, lmg_cov_w, lmg_hess_leaf_w, lmg_grad_width, lmg_grad_ready_w,
+    lmg_grad_leaf_w, lmg_grad_finish_w,
+)
 from mixedmodels.lmm_general import (
     LmmGeneral, LmmColumn, lmm_general_fit, LG_Y, LG_X, LG_Z, LG_COMP, LG_FREE, LG_START, LG_FE_PEN, LG_FE,
-    LG_COV_FE, LG_COV_RE, LG_VCOMP, LG_RE, LG_FITTED, LG_RESID, LG_SCALARS, LD_COV_PEN,
+    LG_COV, LG_COV_RE, LG_VCOMP, LG_RE, LG_FITTED, LG_RESID, LG_SCALARS, LD_COV_PEN,
 )
 
 
@@ -68,12 +72,34 @@ def lmg_hess_leaf_kernel(g_count: Int32, st: WP, p: Int32, q0: Int32, q: Int32, 
                     parts)
 
 
+def lmg_grad_ready_kernel(parts: WP, p: Int32, free: WP, fe_pen: WP, beta: WP, work: WP, xinv: WP):
+    if mmw_gid() != 0:
+        return
+    lmg_grad_ready_w(parts, Int(p), free, fe_pen, beta, work, xinv)
+
+
+def lmg_grad_leaf_kernel(g_count: Int32, st: WP, p: Int32, q: Int32, lw: WP, beta: WP, xinv: WP, reml: Int32, ws: WP,
+                         parts: WP, leaves: Int32):
+    var leaf = mmw_gid()
+    if leaf >= Int(leaves):
+        return
+    lmg_grad_leaf_w(leaf, Int(g_count), st, Int(p), Int(q), lw, beta, xinv, reml != 0, ws, parts)
+
+
+def lmg_grad_finish_kernel(hp: WP, ev: WP, dof: Int32, cov_pen: WP, lw: WP, q0: Int32, q: Int32, comps: Int32, comp: WP,
+                           dst: WP):
+    if mmw_gid() != 0:
+        return
+    lmg_grad_finish_w(hp, ev[unsafe_offset=LMM_EV_RSS], Int(dof), cov_pen[unsafe_offset=0], lw, Int(q0), Int(q),
+                      Int(comps), comp, dst)
+
+
 def lmg_hess_cov_kernel(hp: WP, xvx: WP, xinv: WP, ev: WP, dof: Int32, p: Int32, k: Int32, reml: Int32, free: WP,
-                        work: WP, cov_fe: WP, flag: WP):
+                        work: WP, cov: WP, flag: WP):
     if mmw_gid() != 0:
         return
     if not lmm_hess_cov_k_w(hp, xvx, xinv, ev[unsafe_offset=LMM_EV_RSS], Int(dof), Int(p), Int(k), reml != 0, free, True,
-                            work, cov_fe):
+                            work, cov):
         flag[unsafe_offset=0] = D64_ONE
 
 
@@ -102,8 +128,10 @@ struct DeviceLmm(LmmColumn, Movable):
     var work: DeviceBuffer[DType.uint64]
     var beta: DeviceBuffer[DType.uint64]
     var ev: DeviceBuffer[DType.uint64]
+    var slope_parts: List[DeviceBuffer[DType.uint64]]  # the gradient's leaves, work, Xi with 4 w beta, and its words
 
     def __init__(out self, ctx: DeviceContext, var g: LmmGeneral) raises:
+        self.slope_parts = List[DeviceBuffer[DType.uint64]]()
         var layout = g.layout()
         var words = g.p + g.thetas()
         self.ctx = ctx
@@ -170,6 +198,31 @@ struct DeviceLmm(LmmColumn, Movable):
         _ = len(theta)
         return ev[LMM_EV_F]
 
+    def gradient(mut self, mut dst: List[Float64]) raises:
+        var ctx = self.ctx
+        var p = self.g.p
+        var q = self.g.q
+        var width = lmg_grad_width(q)
+        if len(self.slope_parts) == 0:  # the first gradient of a fit: Nelder-Mead creates none of these
+            self.slope_parts.append(mmw_zeros(ctx, self.leaves * width))
+            self.slope_parts.append(mmw_zeros(ctx, self.leaves * lmm_hess_work_width(p, q)))
+            self.slope_parts.append(mmw_zeros(ctx, p * p + p))
+            self.slope_parts.append(mmw_zeros(ctx, len(dst)))
+        ref made = self.slope_parts
+        ctx.enqueue_function[lmg_grad_ready_kernel](
+            _dp(self.parts), Int32(p), _dp(self.free), _dp(self.fe_pen), _dp(self.beta), _dp(self.work), _dp(made[2]),
+            grid_dim=1, block_dim=1)
+        ctx.enqueue_function[lmg_grad_leaf_kernel](
+            Int32(self.g.groups), _dp(self.st), Int32(p), Int32(q), _dp(self.lw), _dp(self.beta), _dp(made[2]),
+            Int32(1 if self.g.reml else 0), _dp(made[1]), _dp(made[0]), Int32(self.leaves),
+            grid_dim=mmw_grid(self.leaves), block_dim=MMW_TPB)
+        mmw_tree_device(ctx, made[0], width, self.leaves)
+        ctx.enqueue_function[lmg_grad_finish_kernel](
+            _dp(made[0]), _dp(self.ev), Int32(self.g.dof), _dp(self.cov_pen), _dp(self.lw), Int32(self.g.q0), Int32(q),
+            Int32(self.g.comps), _dp(self.comp), _dp(made[3]), grid_dim=1, block_dim=1)
+        ctx.enqueue_copy(dst_ptr=mm_wptr(dst), src_buf=made[3])
+        ctx.synchronize()
+
     def finish(mut self, theta: List[Float64]) raises -> Bool:
         var ctx = self.ctx
         var n = self.g.n
@@ -190,7 +243,7 @@ struct DeviceLmm(LmmColumn, Movable):
         var parts = mmw_zeros(ctx, leaves * width)
         var ws = mmw_zeros(ctx, leaves * lmm_hess_work_width(p, q))
         var work = mmw_zeros(ctx, lmm_hess_finish_width_k(p, k, self.g.reml))
-        var cov_fe = mmw_zeros(ctx, p * p)
+        var cov = mmw_zeros(ctx, (p + k) * (p + k))
         var effects = mmw_zeros(ctx, groups * q)
         var fitted = mmw_zeros(ctx, n)
         var resid = mmw_zeros(ctx, n)
@@ -205,7 +258,7 @@ struct DeviceLmm(LmmColumn, Movable):
         mmw_tree_device(ctx, parts, width, leaves)
         ctx.enqueue_function[lmg_hess_cov_kernel](
             _dp(parts), _dp(self.parts), _dp(xinv), _dp(self.ev), Int32(self.g.dof), Int32(p), Int32(k), reml,
-            _dp(self.free), _dp(work), _dp(cov_fe), _dp(flag), grid_dim=1, block_dim=1)
+            _dp(self.free), _dp(work), _dp(cov), _dp(flag), grid_dim=1, block_dim=1)
         ctx.enqueue_function[lmm_blup_kernel](
             _dp(self.st), Int32(p), Int32(q), _dp(self.lw), _dp(self.beta), _dp(self.ws), _dp(effects), Int32(groups),
             grid_dim=mmw_grid(groups), block_dim=MMW_TPB)
@@ -214,7 +267,7 @@ struct DeviceLmm(LmmColumn, Movable):
             _dp(self.y_in), _dp(fitted), _dp(resid), grid_dim=mmw_grid(n), block_dim=MMW_TPB)
         var singular = List[Float64](length=1, fill=0.0)
         ctx.enqueue_copy(dst_ptr=mm_addr_w(self.g.a[LG_FE]), src_buf=self.beta)
-        ctx.enqueue_copy(dst_ptr=mm_addr_w(self.g.a[LG_COV_FE]), src_buf=cov_fe)
+        ctx.enqueue_copy(dst_ptr=mm_addr_w(self.g.a[LG_COV]), src_buf=cov)
         ctx.enqueue_copy(dst_ptr=mm_addr_w(self.g.a[LG_COV_RE]), src_buf=cov_re)
         ctx.enqueue_copy(dst_ptr=mm_addr_w(self.g.a[LG_VCOMP]), src_buf=vcomp)
         ctx.enqueue_copy(dst_ptr=mm_addr_w(self.g.a[LG_RE]), src_buf=effects)
@@ -231,7 +284,7 @@ struct DeviceLmm(LmmColumn, Movable):
         _ = parts^
         _ = ws^
         _ = work^
-        _ = cov_fe^
+        _ = cov^
         _ = effects^
         _ = fitted^
         _ = resid^
