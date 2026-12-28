@@ -105,6 +105,7 @@ Serial by nature: the device's queue is the resource it guards.
 from std.atomic import Atomic, Ordering
 from std.ffi import c_int, external_call
 from core.shared_slot import SharedSlot
+from core.step_words import StepWords  # (a list's words as the one pointer the counts read)
 from core.accelerator_target import TARGET_HAS_AMD_GPU, TARGET_HAS_APPLE_GPU, TARGET_HAS_NVIDIA_GPU
 
 #: Devices with their own lock (a root beyond this folds onto `root % 64`,
@@ -335,7 +336,7 @@ def device_work_count_add[which: Int]() raises:
     which device it works for only in a process that has bound a device plan (a multi-GPU driver's)."""
     var table = _DEVICE_WORK.get_or_create_ptr()
     if Atomic.load[ordering=Ordering.ACQUIRE](MutPointer(to=table[].planned)) != 0:
-        _planned_count_add(which, _Words(unsafe_from_address=device_work_at(1)))
+        _planned_count_add(which, StepWords[DType.int64](table[].words.unsafe_ptr()).at)
         return
     comptime if which == DEVICE_WORK_CROSSINGS:
         _ = Atomic[Int64].fetch_add(MutPointer(to=table[].crossings), Int64(1))
@@ -353,7 +354,7 @@ def device_work_count[which: Int]() raises -> Int:
         home = Atomic.load[ordering=Ordering.ACQUIRE](MutPointer(to=table[].host_blocks))
     if Atomic.load[ordering=Ordering.ACQUIRE](MutPointer(to=table[].planned)) == 0:
         return Int(home)
-    var words = _Words(unsafe_from_address=device_work_at(1))
+    var words = StepWords[DType.int64](table[].words.unsafe_ptr()).at
     var device = _counted_device(words)
     var there = Atomic.load[ordering=Ordering.ACQUIRE](words.unsafe_offset(device * _REC + which))
     return Int(there + home) if device == 0 else Int(there)

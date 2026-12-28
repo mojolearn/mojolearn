@@ -89,6 +89,7 @@ from core.member_abi import (
     MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES, MEMBER_SPLITS_GIVEN, MEMBER_I64,
 )
 from core.seam_front_words import PrepSplitsHeld
+from core.step_words import StepWords
 from core.seam_split import seam_split_word_splits  # GraphicalLassoCV's splitter inside a composition
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
 from core.member_notice_code_glasso import MEMBER_NOTICE_GLASSO_CUT
@@ -243,8 +244,8 @@ def _glasso_splits(call: _Call, splits: MemberMatrix, word: Float64, n: Int, d: 
         # a composition's splitter, which the cv word names (ensemble/meta_admit.mojo `meta_nested_cv`)
         var held = PrepSplitsHeld()
         var rows = seam_split_word_splits(word, call[], n, held)
-        var taken = cov_glasso_given(n, d, MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=rows.data), rows.rows)
-        _ = len(held.rows)  # read through `rows` above
+        var taken = cov_glasso_given(n, d, StepWords[DType.int64](held.rows.unsafe_ptr()).at, rows.rows)
+        _ = len(held.rows)  # read through the pointer above
         return taken^
     var folds = Int(word)
     if folds < 2:
