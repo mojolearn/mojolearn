@@ -44,6 +44,7 @@ workspace bucket is 4, 8 or 16, chosen once per call from n and m). Float32 thro
 | Diffuse start (structural) | the filter of Koopman and Durbin with P = k P_inf + P_star, k without bound: a step whose F_inf is above a pinned part of the observation row's own size takes one diffuse direction; the phase ends when the model's diffuse rank is taken. The first one-a-state steps are left out of the likelihood; `use_exact_diffuse=True` counts them, the diffuse ones by log F_inf |
 | Regressors (structural) | centred on their mean (with a level) and scaled by a power of two; their coefficients solve the normal equations of the filter's innovations, so they are not searched; `mle_regression=False` makes them diffuse states |
 | Autoregression (structural) | searched over partial autocorrelations inside (-1, 1); started from the stationary covariance |
+| Smoother (structural) | covariances and means from the next step's, V = (I - J T) P (I - J T)' + J (Q + V next) J'; a pivot of the predicted covariance at most 4e-6 of its own diagonal word is 0; inside the diffuse phase through T^-1 where none of its entries is above 4, else P - P N P |
 | Optimizer (structural) | Nelder-Mead on log variances / scale; stable insertion sort by objective word (ties keep index order); failed likelihood is the word 3e38; stop when f_worst - f_best <= 1e-6 (abs f_best + 1) and every coordinate within 1e-5; theta clamped to [-30, 30] |
 | Refusal | the lowest filter index with a nonzero status is reported, after every filter ran |
 
