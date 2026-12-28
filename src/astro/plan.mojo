@@ -40,6 +40,8 @@ shared by every body).
     22  propagate, leapfrog                                                                                  step words
     23  propagate, Yoshida 4                                                                                 (F_*)
     24 .. 27  8 .. 11 on a given ellipsoid (the same slots and words)                                        F_ELL's six
+    28 .. 32  propagate, RK23, DOP853, Radau, BDF, LSODA (21's slots and words, more scratch; more float words behind
+              F_LEN and more ints behind W_LEN: astro/orbit_ivs.mojo)
 """
 
 comptime ASTRO_NATIVE_ABI_NAME = "mojolearn.astro.v1"
@@ -71,7 +73,14 @@ comptime ASTRO_OP_PROPAGATE_YOSHIDA4 = 23
 #: the frames (8 .. 11) on an ellipsoid the call gives, F_ELL's words, are operations of their own, each this much past its
 #: WGS-84 one, whose words are constants of its code
 comptime ASTRO_OP_GIVEN = 16
-comptime ASTRO_OPERATIONS = 28
+comptime ASTRO_OP_PROPAGATE_RK23 = 28
+comptime ASTRO_OP_PROPAGATE_DOP853 = 29
+comptime ASTRO_OP_PROPAGATE_RADAU = 30
+comptime ASTRO_OP_PROPAGATE_BDF = 31
+comptime ASTRO_OP_PROPAGATE_LSODA = 32
+comptime ASTRO_OPERATIONS = 33
+#: The most float words of a call: F_LEN, or with the coefficients of 28 .. 32 behind them (LSODA's 322, DOP853's fewer)
+comptime ASTRO_MOST_FLOATS = 1024
 
 #: The most buffer slots of one call (inputs, outputs and the scratch slot together).
 comptime ASTRO_SLOTS = 9
@@ -153,7 +162,9 @@ def astro_slots(op: Int) -> Tuple[Int, Int]:
         return (1, 1)
     if op == ASTRO_OP_QUAT_TO_EULER or op == ASTRO_OP_EULER_TO_QUAT:
         return (1, 1)
-    if op > ASTRO_OP_PROPAGATE_YOSHIDA4 and op < ASTRO_OPERATIONS:
+    if op >= ASTRO_OP_PROPAGATE_RK23 and op <= ASTRO_OP_PROPAGATE_LSODA:
+        return (3, 2)
+    if op > ASTRO_OP_PROPAGATE_YOSHIDA4 and op < ASTRO_OP_PROPAGATE_RK23:
         return astro_slots_of_frame(op - ASTRO_OP_GIVEN)
     if op >= ASTRO_OP_GEODETIC_TO_ECEF and op <= ASTRO_OP_FROM_LOCAL:
         return astro_slots_of_frame(op)
@@ -175,7 +186,12 @@ def astro_slots(op: Int) -> Tuple[Int, Int]:
 
 
 def astro_is_propagate(op: Int) -> Bool:
-    return op >= ASTRO_OP_PROPAGATE_RK4 and op <= ASTRO_OP_PROPAGATE_YOSHIDA4
+    return (op >= ASTRO_OP_PROPAGATE_RK4 and op <= ASTRO_OP_PROPAGATE_YOSHIDA4) or astro_is_ivs(op)
+
+
+def astro_is_ivs(op: Int) -> Bool:
+    """The propagators of astro/orbit_ivs.mojo."""
+    return op >= ASTRO_OP_PROPAGATE_RK23 and op <= ASTRO_OP_PROPAGATE_LSODA
 
 
 def astro_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises:
@@ -186,7 +202,8 @@ def astro_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) ra
     var nout = slots[1]
     if nin < 0:
         raise Error("astro native ABI: unknown operation " + String(op))
-    if len(p) != W_LEN or len(f) != F_LEN:
+    var ivs = astro_is_ivs(op)
+    if len(p) != W_LEN or (len(f) != F_LEN and not (ivs and len(f) > F_LEN)):
         raise Error("astro native ABI: operation " + String(op) + " takes " + String(W_LEN) + " ints and "
                     + String(F_LEN) + " floats, got " + String(len(p)) + " and " + String(len(f)))
     if p[W_NIN] != nin or p[W_NOUT] != nout:
@@ -203,7 +220,7 @@ def astro_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) ra
         raise Error("astro native ABI: item count " + String(n))
     var scr = p[W_NSCR]
     if astro_is_propagate(op):
-        if scr != ASTRO_WS or nin + nout + 1 > ASTRO_SLOTS:
+        if (scr != ASTRO_WS if not ivs else scr < 1) or nin + nout + 1 > ASTRO_SLOTS:
             raise Error("astro native ABI: a propagation takes one scratch slot of " + String(ASTRO_WS) + " words")
     elif scr != 0:
         raise Error("astro native ABI: operation " + String(op) + " takes no scratch slot")

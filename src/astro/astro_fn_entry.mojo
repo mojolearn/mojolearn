@@ -44,7 +44,7 @@ from core.member_abi import MEMBER_F32
 from core.result_store import ResultArray
 from core.session_context import sequence_ctx
 from core.fn_f5_shared import (
-    f5_lent_text, f5_shape_text, f5_companion, f5_ints, f5_floats, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_field,
+    f5_lent, f5_lent_text, f5_shape_text, f5_companion, f5_ints, f5_floats, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_field,
     f5_addr, f5_mint,
 )
 from astro.plan import (
@@ -54,14 +54,15 @@ from astro.plan import (
     ASTRO_OP_HAVERSINE, ASTRO_OP_VINCENTY_INVERSE, ASTRO_OP_VINCENTY_DIRECT, ASTRO_OP_KEPLER_TO_STATE,
     ASTRO_OP_STATE_TO_KEPLER, ASTRO_OP_KEPLER_PROPAGATE, W_LENT, OW_SF, OW_INVERSE, OW_DEG, OW_IN_KIND, OW_OUT_KIND,
     OW_MAXIT, OW_FORCE, F_PARAM, F_MU, F_J2, F_REQ, F_BC, F_RHO0, F_H0, F_HSCALE, F_OMEGA, F_G, F_DT, F_RTOL, F_ATOL,
-    F_MAXSTEP, F_FIRST, F_T0, ASTRO_FORCE_BALLISTIC, ASTRO_OP_GIVEN, F_ELL,
+    F_MAXSTEP, F_FIRST, F_T0, ASTRO_FORCE_BALLISTIC, ASTRO_OP_GIVEN, F_ELL, astro_is_ivs,
 )
 from astro.orbit import astro_times_check
+from astro.orbit_ivs import orbit_ivs_floats
 from astro.astro_run import (
     ASTRO_MAX_ELEMENTS, AstroPlan, astro_where, astro_positive, astro_count, astro_plan, astro_out_shape,
     astro_trajectory_shape, astro_blank, astro_floats, astro_words, astro_orbit_words, astro_euler_seq,
     astro_euler_check_three, astro_vincenty_check_iter, astro_kepler_check_iter, astro_check_times_rank,
-    astro_method, astro_force, astro_fixed_step, astro_check_atol, astro_max_steps_word, astro_check_drag,
+    astro_method, astro_scratch, astro_force, astro_fixed_step, astro_check_atol, astro_max_steps_word, astro_check_drag,
     astro_check_fixed_span,
 )
 
@@ -146,7 +147,7 @@ def _run(a: F5IntPtr, q: F5IntPtr, call: _AstroCall, plan: AstroPlan, var p: Lis
         var shape = astro_trajectory_shape(plan, t_count, where)
         for _ in range(2):  # small-loop(r and v)
             shapes.append(shape.copy())
-        words = astro_orbit_words(p^, plan, t_count, call.op != ASTRO_OP_KEPLER_PROPAGATE)
+        words = astro_orbit_words(p^, plan, t_count, astro_scratch(call.op))
     else:
         for o in range(len(call.outs)):  # small-loop(at most six outputs)
             shapes.append(astro_out_shape(plan, call.outs[o], where))
@@ -438,7 +439,7 @@ def _propagate(ballistic: Bool, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result:
             raise Error("ValueError: " + where + ": method '" + method + "' takes a fixed step: give dt")
         fl[F_DT] = astro_positive(f[unsafe_offset=F_DT], "dt", where)
     elif f[unsafe_offset=_F_DT_GIVEN] != 0.0:
-        raise Error("ValueError: " + where + ": dt is the fixed-step methods' step; 'RK45' chooses its own"
+        raise Error("ValueError: " + where + ": dt is the fixed-step methods' step; '" + method + "' chooses its own"
                     + " (use max_step or first_step)")
     fl[F_RTOL] = astro_positive(f[unsafe_offset=F_RTOL], "rtol", where)
     fl[F_ATOL] = f[unsafe_offset=F_ATOL]
@@ -470,6 +471,9 @@ def _propagate(ballistic: Bool, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result:
     astro_times_check(a[unsafe_offset=2], t_count, fl[F_T0])
     if fixed:
         astro_check_fixed_span(a[unsafe_offset=2], t_count, fl[F_T0], fl[F_DT], where)
+    elif astro_is_ivs(op):  # the method's coefficients, and LSODA's scale of the times
+        var times = f5_lent[DType.float32](a[unsafe_offset=2], t_count)
+        orbit_ivs_floats(op, fl, Float64(times[t_count - 1]))
     _run(a, q, full, plan, p^, fl, where, result)
 
 
