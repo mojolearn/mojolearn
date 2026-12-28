@@ -1,5 +1,5 @@
 {
- "source": "lane w993 (2026-12-28): the refusals beside what lane w993 serves: covariance_estimator of the discriminant analyses and sparse_output of LabelBinarizer (scikit-learn 1.9.1 sklearn/discriminant_analysis.py `_cov`, `fit`; sklearn/preprocessing/_label.py). The answers are judged by the verify tests of verify_lanes.d/discriminant_w993.json and sparse_output_w993.json.",
+ "source": "lane w993 (2026-12-28): the refusals beside what lane w993 serves: covariance_estimator of the discriminant analyses, alpha as an array of the count naive Bayes classes and sparse_output of LabelBinarizer (scikit-learn 1.9.1 sklearn/discriminant_analysis.py `_cov`, `fit`; sklearn/preprocessing/_label.py). The answers are judged by the verify tests of verify_lanes.d/discriminant_w993.json and sparse_output_w993.json.",
  "cases": [
   {"name": "w993_covariance_estimator_refusals",
    "fixture": "A covariance_estimator with the solver 'svd', with a shrinkage beside it, and an estimator that has no covariance_ are refused at the fit; a shrinkage of 0 beside it is not (scikit-learn's test is shrinkage != 0), and the decision at the midpoint of the means 1 and 5 is 0. The estimator given may be freed: the discriminant analysis holds its settings.",
@@ -17,6 +17,19 @@
      {"make": {"estimator": "LinearDiscriminantAnalysis", "construct": [{"param": "solver", "kind": "str", "value": "lsqr"}, {"param": "shrinkage", "kind": "float", "value": 0.0}, {"param": "covariance_estimator", "ref": "$lw"}]}, "as": "$zero"},
      {"method": "fit", "on": "$zero", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 2, 4, 6]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
      {"method": "decision_function", "on": "$zero", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [3]}], "expect": [{"values": [0.0], "tolerance": 1e-4}]}
+   ]},
+  {"name": "w993_nb_alpha_array_refusals",
+   "fixture": "alpha as an array: as many smoothings as X has features and none negative, in scikit-learn's words, at the fit; CategoricalNB takes a number only; force_alpha=False raises each to 1e-10 at least, so a count of 0 of 1 has the probability 1e-10 / (1 + 2e-10), ln -23.02585.",
+   "calls": [
+     {"make": {"estimator": "MultinomialNB", "construct": [{"param": "alpha", "kind": "numbers", "value":[1.0, 2.0, 3.0]}]}, "as": "$long"},
+     {"method": "fit", "on": "$long", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [0, 1]}], "refusal": {"contains": "When alpha is an array, it should contains `n_features`. Got 3 elements instead of 2."}},
+     {"make": {"estimator": "BernoulliNB", "construct": [{"param": "alpha", "kind": "numbers", "value":[1.0, -1.0]}]}, "as": "$below"},
+     {"method": "fit", "on": "$below", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [0, 1]}], "refusal": {"contains": "All values in alpha must be greater than 0."}},
+     {"make": {"estimator": "CategoricalNB", "construct": [{"param": "alpha", "kind": "numbers", "value":[1.0, 1.0]}]}, "as": "$cat"},
+     {"method": "fit", "on": "$cat", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [0, 1]}], "refusal": {"contains": "The 'alpha' parameter of CategoricalNB must be a float in the range [0.0, inf)."}},
+     {"make": {"estimator": "MultinomialNB", "construct": [{"param": "alpha", "kind": "numbers", "value":[0.0, 0.0]}, {"param": "force_alpha", "kind": "bool", "value": false}]}, "as": "$floor"},
+     {"method": "fit", "on": "$floor", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [0, 1]}]},
+     {"attribute": "feature_log_prob_", "on": "$floor", "expect": [{"values": [0.0, -23.02585, -23.02585, 0.0], "tolerance": 1e-4}]}
    ]},
   {"name": "w993_label_binarizer_sparse_neg_label",
    "fixture": "LabelBinarizer(neg_label=-1, sparse_output=True) is refused at the fit: a sparse matrix stores no neg_label.",
