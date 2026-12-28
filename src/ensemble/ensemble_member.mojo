@@ -466,6 +466,7 @@ from core.meta_words import (  # lane w973: the label -1 as "no label" (`_chain_
     meta_unlabelled_class, meta_labels_without, meta_unlabelled_kept, meta_unlabelled_places, meta_semi_binary_refusal,
     meta_kept_tell, meta_kept_untell, meta_told_given, meta_kept_narrow,  # lane w974: where -1 stands in one fit
     meta_told_places,  # lane w983: the same, for several outputs of y
+    meta_values_narrow,  # lane w983: the numbers the classes stand for
     meta_held_tell, meta_kept_place,  # audit w974a: the classes of one fit among its admission's
 )
 from model_selection.msel_search_run import msel_keeps_classes, msel_fold_classes  # `_unit_keeps_classes`, `_cal_tells`
@@ -2018,9 +2019,16 @@ def _kept_take(slot: _SlotPtr, call: _CallPtr) raises:
         return
     var given = List[List[Int]]()
     var held = List[Int]()
-    var words = meta_told_given(call[].params, call[].param_count, given, held)
+    var values = List[Float32]()
+    var valued = False
+    var words = meta_told_given(call[].params, call[].param_count, given, held, values, valued)
     if words == 0:
         return
+    if valued and slot[].kind == META_PIPE_CLASSIFIER:
+        # lane w983: the numbers its codes stand for, for a step that reads y so (`meta_values_tell`)
+        for c in range(call[].classes if len(values) == 0 else 0):  # small-loop(the fit's classes: their codes)
+            values.append(Float32(c))
+        slot[].pipe_label_values = values^
     call[].param_count -= words
     call[].params += 8 * words
     if call[].param_count == 0:
@@ -7605,6 +7613,7 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         for c in range(len(plan.plans)):  # small-loop(the candidates, once per fit of such a search)
             member_cw_subset(plan.plans[c], labelled)
             member_plan_label_one_narrow(plan.plans[c], labelled)
+            meta_values_narrow(plan.plans[c], labelled)
     if k > 0:
         for c in range(len(plan.plans)):  # small-loop(the candidates: two compares for a leaf, once per fit)
             plan.held_tells = plan.held_tells or held_form(plan.plans[c])

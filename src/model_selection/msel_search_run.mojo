@@ -143,7 +143,7 @@ from core.meta_words import (  # lane w941 (`msel_keeps_classes`)
     META_FROZEN, META_PIPE_CLASSIFIER, META_PARAM_COUNT, META_PARAM_KIND_RENEW, META_PARAM_RENEW_FROZEN,
     META_PARAM_RENEW_FROZEN_Y, META_SEARCH_CLASSIFIER, meta_kept_tell, meta_kept_narrow,
     META_CALIBRATED, META_VOTE_CLASSIFIER, META_STACK_CLASSIFIER, META_BAG_CLASSIFIER, meta_held_tell,
-    meta_output_places,
+    meta_output_places, meta_values_narrow,
 )
 from core.member_label_one import member_plan_label_one_narrow
 from core.member_notices import (
@@ -2248,6 +2248,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                 p.classes = len(fold_held[f])
                 member_cw_subset(p, fold_held[f])
                 member_plan_label_one_narrow(p, fold_held[f])  # lane w708c: a RidgeClassifierCV's `scoring`
+                meta_values_narrow(p, fold_held[f])  # lane w983: a Pipeline's step that reads y as numbers
                 target = fold_codes[f]
             if f < len(mcodes) and mcodes[f] != 0:
                 # a multi-output fold lacking a class in some output (lane

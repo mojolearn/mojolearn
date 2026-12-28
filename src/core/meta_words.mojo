@@ -296,17 +296,74 @@ def meta_told_places(held: List[Int]) raises -> List[List[Int32]]:
     return places^
 
 
-def _told_drop(mut plan: MemberPlan, kept: Bool, held: Bool):
-    """`plan`'s fit option words without the group of `meta_kept_tell` (`kept`) and that of `meta_held_tell` (`held`)."""
+# THE NUMBERS THE CLASSES OF ONE FIT STAND FOR (lane w983). A classifier Pipeline with a step that reads y as numbers
+# (META_PARAM_RENEW_LABELS) hands it the labels' values, which its own fit's admission writes; below another
+# meta-estimator it is handed codes, so whoever fits it says the numbers in a third group of words of the same form,
+# [META_VALUES_MARK, how many follow, the number of each class]; none: the codes are the numbers, as scikit-learn's label
+# encoders and binarizers hand them.
+comptime META_VALUES_MARK: Float64 = -9.8e300
+
+
+def meta_values_asked(plan: MemberPlan) -> Bool:
+    """Whether the fits of the nested `plan` ask `meta_values_tell`: a classifier Pipeline with a step that reads y as
+    numbers, but for one that ends in a frozen classifier or in an estimator that reads -1 as no label, whose codes are
+    not the labels'. A compare for a leaf, once per nested estimator per admission."""
+    return (_kind_renew(plan, META_PIPE_CLASSIFIER, META_PARAM_RENEW_LABELS)
+            and not _kind_renew(plan, META_PIPE_CLASSIFIER, META_PARAM_RENEW_FROZEN | META_PARAM_RENEW_SEMI))
+
+
+def meta_values_tell(mut plan: MemberPlan, values: List[Float32]):
+    """`plan` told the numbers of its codes 0, 1, .. (none: the codes themselves), in the place of any it was told before
+    (a plan copied from an earlier fit's). Once per nested estimator per admission: the plan's copies carry it to every
+    fit."""
+    _told_drop(plan, False, False, True)
+    var words: List[Float64] = [META_VALUES_MARK, Float64(len(values))]
+    for c in range(len(values)):  # small-loop(the classes)
+        words.append(Float64(values[c]))
+    for i in range(len(plan.fit_options)):  # small-loop(the plan's other option words)
+        words.append(plan.fit_options[i])
+    plan.fit_options = words^
+
+
+def meta_values_narrow(mut plan: MemberPlan, held: List[Int32]):
+    """The numbers `plan` was told, for a fit on rows that hold the classes `held` of them alone (ascending). One length
+    test for a plan told none, once per fit on rows that lack a class."""
+    var at = 0
+    while at + 1 < len(plan.fit_options):  # small-loop(the groups)
+        var mark = plan.fit_options[at]
+        if mark != META_KEPT_MARK and mark != META_HELD_MARK and mark != META_VALUES_MARK:
+            return
+        if mark == META_VALUES_MARK:
+            break
+        at += 2 + Int(plan.fit_options[at + 1])
+    if at + 1 >= len(plan.fit_options):
+        return
+    var count = Int(plan.fit_options[at + 1])
+    var words = List[Float64]()
+    for i in range(at):  # small-loop(the groups before it)
+        words.append(plan.fit_options[i])
+    words.append(META_VALUES_MARK)
+    words.append(Float64(len(held)))
+    for c in range(len(held)):  # small-loop(the classes the rows hold)
+        words.append(plan.fit_options[at + 2 + Int(held[c])] if Int(held[c]) < count else Float64(Int(held[c])))
+    for i in range(at + 2 + count, len(plan.fit_options)):  # small-loop(the words after it)
+        words.append(plan.fit_options[i])
+    plan.fit_options = words^
+
+
+def _told_drop(mut plan: MemberPlan, kept: Bool, held: Bool, valued: Bool = False):
+    """`plan`'s fit option words without the group of `meta_kept_tell` (`kept`), that of `meta_held_tell` (`held`) and that
+    of `meta_values_tell` (`valued`)."""
     var rest = List[Float64]()
     var dropped = False
     var at = 0
     while at + 1 < len(plan.fit_options):  # small-loop(the two groups)
         var mark = plan.fit_options[at]
-        if mark != META_KEPT_MARK and mark != META_HELD_MARK:
+        if mark != META_KEPT_MARK and mark != META_HELD_MARK and mark != META_VALUES_MARK:
             break
         var end = at + 2 + Int(plan.fit_options[at + 1])
-        if (kept and mark == META_KEPT_MARK) or (held and mark == META_HELD_MARK):
+        if ((kept and mark == META_KEPT_MARK) or (held and mark == META_HELD_MARK)
+                or (valued and mark == META_VALUES_MARK)):
             dropped = True
         else:
             for i in range(at, end):  # small-loop(the other group's words)
@@ -354,18 +411,27 @@ def meta_kept_tell(mut plan: MemberPlan, kepts: List[List[Int]]):
     plan.fit_options = words^
 
 
-def meta_told_given(params: Int, count: Int, mut kepts: List[List[Int]], mut held: List[Int]) -> Int:
-    """What `meta_kept_tell` (`kepts`) and `meta_held_tell` (`held`: the admission's class count, the place of -1, then the
-    places) put before a fit's option words (`params` their address, `count` their number), each left as it is when not
-    said; answers how many words they are. Three compares for every other fit with option words."""
+def meta_told_given(params: Int, count: Int, mut kepts: List[List[Int]], mut held: List[Int],
+                    mut values: List[Float32], mut valued: Bool) -> Int:
+    """What `meta_kept_tell` (`kepts`), `meta_held_tell` (`held`: the admission's class count, the place of -1, then the
+    places) and `meta_values_tell` (`values`; `valued`: said, with none where the codes are the numbers) put before a fit's
+    option words (`params` their address, `count` their number), each left as it is when not said; answers how many words
+    they are. Four compares for every other fit with option words."""
     if params == 0 or count < 2:
         return 0
     var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=params)
     var at = 0
-    while at + 1 < count and (words[unsafe_offset=at] == META_KEPT_MARK or words[unsafe_offset=at] == META_HELD_MARK):  # small-loop(the two groups)
+    while at + 1 < count and (words[unsafe_offset=at] == META_KEPT_MARK or words[unsafe_offset=at] == META_HELD_MARK
+                              or words[unsafe_offset=at] == META_VALUES_MARK):  # small-loop(the three groups)
         var end = at + 2 + Int(words[unsafe_offset=at + 1])
         var i = at + 2
-        if words[unsafe_offset=at] == META_HELD_MARK:
+        if words[unsafe_offset=at] == META_VALUES_MARK:
+            valued = True
+            values = List[Float32]()
+            while i < end:  # small-loop(the classes)
+                values.append(Float32(words[unsafe_offset=i]))
+                i += 1
+        elif words[unsafe_offset=at] == META_HELD_MARK:
             held = List[Int]()
             while i < end:  # small-loop(the places)
                 held.append(Int(words[unsafe_offset=i]))
