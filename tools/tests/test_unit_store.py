@@ -537,6 +537,165 @@ def test_the_laptops_schedule_arguments_keep_the_store(tmp_path):
     assert [plan for _c, plan in calls] == ["all"] and not any(out.glob("libmojolearn_*"))
 
 
+def test_what_one_command_of_the_laptop_puts_the_other_takes_and_a_differing_input_never(tmp_path):
+    # lane w976: at 93047bca7d the laptop compiled the same 79 host libraries twice, once by the development command and
+    # once by the release's. Both are now one command over one store: the second takes every library, compiling none
+    here = dict(SYSTEM, toolchain=["mojo-1.2.0-release"])
+    store = us.DirStore(tmp_path / "store")
+    rc, build, _ = _assemble(tmp_path / "development", [store], _keys(system=here), split_args="--slot --workers 1")
+    assert rc == 0 and [plan for _cmd, plan in build.calls] == ["all"]
+    rc, build, _ = _assemble(tmp_path / "release", [store], _keys(system=here), split_args="--slot --workers 1")
+    assert rc == 0 and build.calls == []
+    # any other input of the bytes: another key, so a miss
+    keys = _keys(system=here)
+    for system in (dict(here, toolchain=["mojo-1.2.1-release"]), dict(here, apple={"sdk": "27.0"}),
+                   dict(here, os=dict(here["os"], cc="Apple clang version 22")),
+                   dict(here, build_env={"MODULAR_HOME": "/another/toolchain/share/max"})):
+        other = _keys(system=system)
+        assert all(other.key[n] != keys.key[n] for n in keys.names)
+        assert all(store.get(other.key[n], other.fields[n], tmp_path / "x" / n)[0] == "miss" for n in keys.names)
+
+
+def _checkout(root: Path, build: str = "release") -> Path:
+    meta = root / ".pixi/envs/default/conda-meta"
+    meta.mkdir(parents=True)
+    (meta / ("mojo-compiler-1.2.0-%s.json" % build)).write_text("{}")
+    (meta / "python-3.14.0-x.json").write_text("{}")
+    return root
+
+
+def test_the_system_fields_name_the_installed_toolchain_and_never_the_checkouts_path(tmp_path, monkeypatch):
+    # lane w976a: MODULAR_HOME named the checkout, so no worktree could take another's library
+    monkeypatch.setattr(bincache, "os_fields", lambda: {"id": "x"})
+    monkeypatch.setattr(bincache, "darwin_toolchain", lambda: {})
+
+    def fields(repo, home):
+        return us.system_fields({"MODULAR_HOME": str(home), "MODULAR_X": "1"}, repo)
+    a, b = _checkout(tmp_path / "a"), _checkout(tmp_path / "longer-name")
+    own = ".pixi/envs/default/share/max"
+    assert fields(a, a / own) == fields(b, b / own) == us.system_fields({"MODULAR_X": "1"}, a)
+    assert fields(a, a / own)["toolchain"] == ["mojo-compiler-1.2.0-release"]
+    # another build of the compiler, or a toolchain that is not the checkout's own, is another key
+    assert fields(_checkout(tmp_path / "c", "other"), tmp_path / "c" / own) != fields(a, a / own)
+    assert fields(a, b / own)["build_env"] == {"MODULAR_HOME": str(b / own), "MODULAR_X": "1"}
+    # no installed package can be named: the path stays, so nothing is shared
+    bare = tmp_path / "bare"
+    assert fields(bare, bare / own)["build_env"]["MODULAR_HOME"] == str(bare / own)
+
+
+def _staged(tmp_path, name, shared):
+    """A staged tree of the front, `alpha` (which shares core/shared.mojo with it) and `beta`; its keys as checkout_keys
+    makes them (core_reach.tree_facts over the real walk)."""
+    import core_reach
+    tree = tmp_path / name
+    files = {"capi/front.mojo": "from core.shared import shared\n", "capi/alpha.mojo": "from core.shared import shared\n",
+             "capi/beta.mojo": "def beta():\n    pass\n", "core/shared.mojo": shared}
+    for rel, text in files.items():
+        (tree / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tree / rel).write_text(text)
+    roots = [("front", "capi/front.mojo"), ("alpha", "capi/alpha.mojo"), ("beta", "capi/beta.mojo")]
+    keys, _closures, seams = core_reach.tree_facts(tree, roots, b"column", 1)
+    return us.Keys(TARGET, MODE, {n: v["key"] for n, v in keys.items()}, seams, FLAGS, SYSTEM, code=us.by_code(FLAGS))
+
+
+SHARED = 'def shared():\n    print("a # b")\n'
+
+
+def test_a_comment_edit_takes_every_library_and_a_code_or_string_edit_does_not(tmp_path):
+    store = us.DirStore(tmp_path / "store")
+    one = _staged(tmp_path, "one", SHARED)
+    assert _assemble(tmp_path / "a", [store], one)[0] == 0
+    commented = _staged(tmp_path, "two", '# why\ndef shared():\n    """What it does."""\n\n    print("a # b")  # says it\n')
+    assert commented.key == one.key and commented.seams["alpha"] != one.seams["alpha"]
+    rc, build, _ = _assemble(tmp_path / "b", [store], commented)
+    assert rc == 0 and build.calls == []
+    # the rows and the front's record carry THIS tree's seams, so the build beside them judges none as stale
+    rows, fronts = us.read_units(tmp_path / "b")
+    front = us.front_file(TARGET, MODE)
+    assert {r["unit"]: r["seam"] for r in rows} == commented.seams and fronts[front]["seams"] == commented.seams
+    assert capi_split.judge_kept_rows(rows, front, True, {"beta": None}, commented.seams,
+                                      lambda name: _sha(tmp_path / "b" / name))[1] == []
+    for name, text in (("code", SHARED + "    print(1)\n"), ("string", SHARED.replace("a # b", "a # c"))):
+        moved = _staged(tmp_path, name, text)
+        assert sorted(n for n in one.key if moved.key[n] != one.key[n]) == ["alpha", "front"], name
+        rc, build, _ = _assemble(tmp_path / ("out-" + name), [store], moved)
+        assert rc == 0 and [plan for _cmd, plan in build.calls] == ["front,alpha"], name
+    # keys over raw bytes (a debug level): a row of another seam is refused as before
+    strict = us.Keys(TARGET, MODE, one.build, commented.seams, FLAGS, SYSTEM)
+    entry = store.home(one.key["alpha"], one.fields["alpha"])
+    assert us.record_problem("alpha", strict, entry)[0] == "its seam with the front is not this tree's"
+    assert not us.by_code(FLAGS + ["--debug-level", "full"])
+
+
+def test_a_kept_library_is_brought_to_this_trees_seam_and_no_other(tmp_path):
+    one = _staged(tmp_path, "one", SHARED)
+    out = tmp_path / "a"
+    _assemble(out, [us.DirStore(tmp_path / "store")], one)
+    now = _staged(tmp_path, "two", "# why\n" + SHARED)
+    assert us.reseam(out, now, ["alpha"]) == 1             # the front is rebuilt: its record is the build's to write
+    rows, fronts = us.read_units(out)
+    front = us.front_file(TARGET, MODE)
+    assert next(r for r in rows if r["unit"] == "alpha")["seam"] == now.seams["alpha"]
+    assert fronts[front]["seams"] == one.seams
+    assert us.reseam(out, now, ["front", "alpha", "beta"]) == 1 and us.read_units(out)[1][front]["seams"] == now.seams
+    assert "sha256" in us.read_units(out)[1][front] and us.reseam(out, now, now.names) == 0
+    # raw keys hold the seam themselves: nothing is rewritten
+    assert us.reseam(out, us.Keys(TARGET, MODE, one.build, one.seams, FLAGS, SYSTEM), one.names) == 0
+
+
+def test_the_held_answer_reads_the_directory_store_alone(tmp_path):
+    keys = _keys()
+    store = us.DirStore(tmp_path / "store")
+    assert us.held([store], keys) == ([], ["front", "alpha", "beta"])
+    _assemble(tmp_path / "a", [store], keys)
+    shutil.rmtree(store.home(keys.key["beta"], keys.fields["beta"]))
+    assert us.held([store], keys) == (["front", "alpha"], ["beta"]) and us.held([], keys)[0] == []
+
+
+def _macho(rpaths):
+    """A 64-bit Mach-O header with one LC_RPATH a path (what tools/ops/capi_wheel.py macho_dynamic reads)."""
+    import struct
+    commands = b""
+    for p in rpaths:
+        text = p.encode() + b"\0"
+        size = (12 + len(text) + 7) & ~7
+        commands += struct.pack("<III", 0x8000001C, size, 12) + text.ljust(size - 12, b"\0")
+    return struct.pack("<IiiIIIII", 0xFEEDFACF, 0x0100000C, 0, 6, len(rpaths), len(commands), 0, 0) + commands
+
+
+def test_a_macos_library_of_another_checkout_gets_this_ones_run_path_and_its_own_is_not_touched(tmp_path):
+    import subprocess
+
+    import check_tiers
+    runtime = tmp_path / "here/.pixi/envs/default/lib"
+    runtime.mkdir(parents=True)
+    libs = tmp_path / "libs"
+    libs.mkdir()
+    other = "/w/other-tree/.pixi/envs/default/lib"
+    (libs / "libother.dylib").write_bytes(_macho([other, "/usr/lib/swift"]))
+    (libs / "libown.dylib").write_bytes(_macho([str(runtime)]))
+    (libs / "libboth.dylib").write_bytes(_macho([str(runtime), other]))
+    (libs / "libtext.dylib").write_bytes(b"no image")
+    calls = []
+
+    def run(cmd, **_kw):
+        calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+    assert check_tiers.repoint_macos(libs, runtime, run) == []
+    by = {name: [c for c in calls if c[-1] == str(libs / name)] for name in ("libother.dylib", "libown.dylib",
+                                                                          "libboth.dylib", "libtext.dylib")}
+    assert by["libother.dylib"] == [["install_name_tool", "-rpath", other, str(runtime), str(libs / "libother.dylib")],
+                                    ["codesign", "--force", "--sign", "-", str(libs / "libother.dylib")]]
+    assert by["libboth.dylib"][0][1:3] == ["-delete_rpath", other]
+    assert by["libown.dylib"] == by["libtext.dylib"] == []
+    # one that cannot be rewritten or signed is named, so the fetch counts it as a miss and builds it
+    assert check_tiers.repoint_macos(libs, runtime, lambda cmd, **_k: subprocess.CompletedProcess(cmd, 1, "", "no")) == [
+        "libboth.dylib", "libother.dylib"]
+    # a checkout with no runtime directory: every library that names one is a miss
+    assert check_tiers.repoint_macos(libs, tmp_path / "absent/.pixi/envs/default/lib", run) == [
+        "libboth.dylib", "libother.dylib", "libown.dylib"]
+
+
 def test_the_put_command_is_gone_and_the_build_step_puts():
     # (2026-12-16: no job called `unit_store.py put` any more; `assemble` puts what it compiled, check_tiers.py lib
     # calls the function)
@@ -945,7 +1104,7 @@ def test_a_box_jobs_build_reserves_by_the_carried_table_and_any_other_build_as_b
     assert seen[0] == ("prep", table, str(shapes))
     assert capi_split.read_peaks(str(tmp_path / "out1" / "peaks.tsv")) == {"prep": compile_sched.UNMEASURED_PEAK_GIB}
     assert seen[1][1] != table and seen[1][2] == str(shapes)
-    assert "1 at the default 10.0 GiB: prep (its record, 56.0 GiB, is of another cut of the unit)" in capsys.readouterr().out
+    assert "1 at the default 2.0 GiB (none measured): prep (its record, 56.0 GiB, is of another cut of the unit)" in capsys.readouterr().out
     # with no shapes named, a build that walked its own closures writes them
     keys = us.Keys("host", "identical", {"front": "f" * 64}, {}, [], {}, closures={"front": set()})
     env = us.shapes_for_build({}, keys, tmp_path / "out1")

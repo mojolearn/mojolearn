@@ -35,6 +35,8 @@ Result file format (written by both runners; `key: value` header lines, then the
     skipped: 0
     maxrss_kb: 3145728          (optional; the GPU job records it from /usr/bin/time -v)
     not_asserted: <line>        (optional; the first `NOT ASSERTED on this build` line the check printed)
+    opened: front,linear        (optional; the built libraries the check's process opened, `none` when it opened none:
+                                tools/ops/native_testsuite.sh run; read by verdict_table.py CARRIED BY WHAT IT OPENED)
     --- first error ---
     <grep -m5 -B2 -A8 'error:|FAIL' of the check's log>
 
@@ -431,6 +433,8 @@ def _cmd_result(a) -> int:
         head.append(f"{key}: {value}")
     if a.maxrss_kb:
         head.append(f"maxrss_kb: {a.maxrss_kb}")
+    if a.opened:
+        head.append(f"opened: {a.opened}")
     lines = log.splitlines()
     skipped_proof = next((ln.strip() for ln in lines if NOT_ASSERTED in ln), "")
     if skipped_proof:
@@ -485,6 +489,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--rc", type=int, required=True)
     s.add_argument("--seconds", type=int, required=True)
     s.add_argument("--maxrss-kb", dest="maxrss_kb", type=int)
+    s.add_argument("--opened", default="", help="the built libraries the check's process opened (a comma list, or none)")
     s.add_argument("--out-dir", required=True)
     s = sub.add_parser("report")
     s.add_argument("results_dir")

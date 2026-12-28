@@ -631,9 +631,18 @@ TIERS = ("this toolchain", "another toolchain", "another mode")
 #: 30 minutes peaked at 21 to 25 GB), so a lower reading says nothing safe, and only the ended process has a known peak.
 SHAPES_ENV = "MOJOLEARN_UNIT_SHAPES"
 SHAPE_SINCE = 1798201287.0
-#: the reservation of a compile never measured at its present shape, GiB: the largest compile of round r41's 183 library
-#: compiles (prep for gfx942, 9.53 GiB) rounded up. It bounds how many start, never what one may use
-UNMEASURED_PEAK_GIB = 10.0
+#: THE RESERVATION OF A COMPILE NEVER MEASURED AT ITS PRESENT SHAPE (lane w976, 2026-12-28): the MEDIAN of the measured
+#: ones of its build's target and mode, as `plan_seconds` counts its seconds; with no measurement at all this, GiB: the
+#: largest of the three columns' medians in round r50's history (host 1.15 of 72 libraries, sm_80 1.93, gfx942 1.97),
+#: rounded up. It was 10 GiB each, the largest compile ever: round r50 reserved its first plan at 72 x 10 against a 202
+#: GiB budget (20 compiles at once on 32 cores, 2,160 idle core minutes by its own PLAN line), and the 13 unmeasured of
+#: its build at 130 GiB for libraries that peaked at 0.4 to 1.3. It bounds how many start, never what one may use: the
+#: gate reads the free memory again at every admission (capi_split.MemoryGate), the budget is 85 percent of the
+#: allocation, and a unit that failed is never reserved below what it reached
+UNMEASURED_PEAK_GIB = 2.0
+#: a recorded check program whose peak is over this many times its library's largest measured compile measured another cut
+#: of the library (tools/ops/native_testsuite_groups.py FRONT_STALE_FACTOR says from which record)
+OTHER_CUT_FACTOR = 6.0
 #: what a measured peak is reserved with: a compile's peak repeats within 1 percent (native_testsuite_groups.py
 #: PEAK_MARGIN, the same 5 percent for the check programs)
 PEAK_MARGIN = 0.05
@@ -915,9 +924,11 @@ def target_peaks(got):
 
 def carried_peaks(units, got, stale=None, failed=None):
     """{unit: (GiB to reserve, why)} for every one of `units` (THE CARRIED MEASUREMENT AND THE UNIT'S SHAPE): its measured
-    peak plus the margin (`target_peaks` of `got`), else UNMEASURED_PEAK_GIB with the reason (never measured, or its
-    record is of another cut: `stale`), never below what a failed compile of it reached (`failed`: {unit: GiB})."""
+    peak plus the margin (`target_peaks` of `got`), else the median of the measured ones (none: UNMEASURED_PEAK_GIB) with
+    the reason (never measured, or its record is of another cut: `stale`), never below what a failed compile of it
+    reached (`failed`: {unit: GiB})."""
     measured = target_peaks(got)
+    default = float(statistics.median(measured.values())) if measured else UNMEASURED_PEAK_GIB
     out = {}
     for unit in units:
         if unit in measured:
@@ -926,7 +937,7 @@ def carried_peaks(units, got, stale=None, failed=None):
         old = (stale or {}).get(unit)
         why = "never measured" if old is None else "its record, %.1f GiB, is of another cut of the unit" % (
             old.get("peak_gib", -1.0))
-        out[unit] = (max(UNMEASURED_PEAK_GIB, (failed or {}).get(unit, 0.0)), "default: " + why)
+        out[unit] = (max(default, (failed or {}).get(unit, 0.0)), "default: " + why)
     return out
 
 
@@ -937,7 +948,9 @@ def carried_text(table):
     said = "%d of %d units at their carried peak plus %d%%" % (len(table) - len(defaults), len(table),
                                                              round(100 * PEAK_MARGIN))
     if defaults:
-        said += "; %d at the default %.1f GiB: %s" % (len(defaults), UNMEASURED_PEAK_GIB, ", ".join(
+        said += "; %d at the default %.1f GiB (%s): %s" % (len(defaults), min(v[0] for v in defaults.values()),
+                                                         "the median of the measured ones" if len(defaults) < len(table)
+                                                         else "none measured", ", ".join(
             "%s (%s)" % (u, defaults[u][1][len("default: "):]) for u in sorted(defaults)))
     return said
 
@@ -1220,10 +1233,17 @@ def plan_cap(compile_s, tests_s=0.0, staging_s=STAGING_S, margin=CAP_MARGIN, upl
     return int(-(-((float(staging_s) + float(compile_s) + float(tests_s)) * float(margin)) // 60)) + int(upload_min)
 
 
+def unrecorded_seconds(checks, cores):
+    """The compile seconds of `checks` native checks no record holds, spread over the cores (ONE OWNER, below)."""
+    return checks * TESTS_COMPILE_S / max(1, int(cores))
+
+
 def plan_text(builds, cores, tests_s=0.0, staging_s=STAGING_S, margin=CAP_MARGIN, upload_min=CAP_UPLOAD_MIN,
-              peaks=None, budget_gib=0.0):
+              peaks=None, budget_gib=0.0, unrecorded=0):
     """(the plan's lines, the cap in minutes): per build its libraries, recorded seconds and when it is done; the
-    expected busy cores over time and, with a budget, the memory (THE MEMORY IN THE PLAN); the cap."""
+    expected busy cores over time and, with a budget, the memory (THE MEMORY IN THE PLAN); the cap, its parts once.
+    `tests_s`: the tests' runs, no compile in it; `unrecorded`: the native checks to compile that no plan and no recorded
+    program holds, TESTS_COMPILE_S each over the cores."""
     sim = simulate_slots(builds, cores, peaks, budget_gib)
     lines = ["PLAN library compiles on %d cores: at most %d at once, priority first, then longest first "
              "(tools/ops/compile_sched.py THE BOX'S COMPILE CORES)" % (cores, cores)]
@@ -1254,9 +1274,14 @@ def plan_text(builds, cores, tests_s=0.0, staging_s=STAGING_S, margin=CAP_MARGIN
                      "memory; the largest reservations: %s" % (
                          budget_gib, sim["peak_gib"], round(sim["held_s"] / 60),
                          ", ".join("%s %s %.1f" % (label, u, g) for g, u, label in top) or "none known"))
-    cap = plan_cap(wall, tests_s, staging_s, margin, upload_min)
-    lines.append("PLAN cap: (staging %d s + compiles %d s + tests %d s) x %.1f + %d min upload = %d min" % (
-        staging_s, wall, tests_s, margin, upload_min, cap))
+    guessed = unrecorded_seconds(unrecorded, cores)
+    if unrecorded:
+        lines.append("PLAN %d native checks are in no planned and no recorded program: %d s of compile each, %d s over "
+                     "%d cores" % (unrecorded, TESTS_COMPILE_S, guessed, cores))
+    cap = plan_cap(wall + guessed, tests_s, staging_s, margin, upload_min)
+    lines.append("PLAN cap: (staging %d s + compiles %d s%s + tests' runs %d s) x %.1f + %d min upload = %d min" % (
+        staging_s, wall, " + compiles never recorded %d s" % guessed if unrecorded else "", tests_s, margin, upload_min,
+        cap))
     return lines, cap
 
 
@@ -1270,8 +1295,8 @@ def plan_text(builds, cores, tests_s=0.0, staging_s=STAGING_S, margin=CAP_MARGIN
 #: (native_testsuite_groups.py plan's lines, written by each build when it starts: the box job passes them as they
 #: appear and raises its cap), or `--record FILE`, the box's record of program compiles (NC_TS_COSTS,
 #: compile-costs.tsv: column, kind, id, seconds, peak, members; restored to a new box by tools/cpu_central.sh up), each
-#: program's newest row, the CPU column's for the host and the GPU column's for each fast target. A program the plan
-#: estimates but never measured counts at the longest measured program of the plan, else at UNMEASURED_PROGRAM_S (round
+#: check counted once, in its newest program (`recorded_programs`), the CPU column's for the host and the GPU column's
+#: for each fast target. A program the plan estimates but never measured counts at the longest measured program of the plan, else at UNMEASURED_PROGRAM_S (round
 #: 6's eight measured programs: 455 to 5,240 s, mean about 2,600): an upper bound for the cap, never the plan's
 #: unmeasured estimate (90 s for a program that took 3,810).
 UNMEASURED_PROGRAM_S = 3000.0
@@ -1316,65 +1341,64 @@ def read_program_plan(path):
     return out
 
 
-def program_peaks(path, record=""):
+def program_peaks(path):
     """{program: the GiB it is reserved at} of one check-program plan file (its `cost` and `est` lines' fourth word, kB,
-    margin included: what native_testsuite_groups.py compile admits it with); or, for `record` "cpu" or "gpu", of the
-    record of program compiles at `path`: each program's newest measured peak plus PEAK_MARGIN."""
+    margin included: what native_testsuite_groups.py compile admits it with)."""
     try:
         lines = Path(path).read_text(errors="replace").splitlines()
     except OSError:
         return {}
     out, est = {}, {}
     for line in lines:
+        f = line.split()
         try:
-            if record:
-                f = line.split("\t")
-                if len(f) == 6 and f[0].split("/")[0] == record:
-                    out[f[2]] = float(f[4]) * (1.0 + PEAK_MARGIN) / 1048576.0
-            else:
-                f = line.split()
-                if len(f) >= 4 and f[0] in ("cost", "est"):
-                    (out if f[0] == "cost" else est)[f[1]] = float(f[3]) / 1048576.0
+            if len(f) >= 4 and f[0] in ("cost", "est"):
+                (out if f[0] == "cost" else est)[f[1]] = float(f[3]) / 1048576.0
         except ValueError:
             continue
     return dict(est, **out)
 
 
-def read_program_record(path):
-    """{"cpu"|"gpu": {program: seconds}} from the box's record of program compiles (THE CHECK PROGRAMS IN THE PLAN):
-    each program's newest row. {} when the file is absent."""
-    out = {}
+def recorded_programs(path, column, names=None, most_gib=0.0):
+    """({program: (seconds, True)}, {program: the GiB it is reserved at: its peak plus PEAK_MARGIN}, the checks of
+    `names` in none of them) from the box's record of program compiles at `path` (oldest first; a row is
+    `column<TAB>kind<TAB>id<TAB>seconds<TAB>peak kB<TAB>member,member,...`, native_testsuite_groups.read_costs), for
+    `column` "cpu" or "gpu". EACH CHECK ONCE (lane w976): the newest program first, a program taken when it holds a check
+    (of `names`; None: any) that no newer one holds, so a check dealt anew since is not counted in its old program too.
+    A program whose peak is over `most_gib` (0: no bound) is a measurement of another cut (OTHER_CUT_FACTOR): left out.
+    Two programs of one id are both kept, the older as `<id>~<n>`."""
     try:
-        lines = Path(path).read_text(errors="replace").splitlines()
+        lines = Path(path).read_text(errors="replace").splitlines() if path else []
     except OSError:
-        return out
-    for line in lines:
+        lines = []
+    seconds, peaks, taken = {}, {}, set()
+    for line in reversed(lines):
         f = line.split("\t")
-        if len(f) < 4:
-            continue
-        column = f[0].split("/")[0]
-        if column not in ("cpu", "gpu"):
+        if len(f) != 6 or f[0].split("/")[0] != column:
             continue
         try:
-            out.setdefault(column, {})[f[2]] = (float(f[3]), True)
+            secs, gib = float(f[3]), float(f[4]) / 1048576.0
         except ValueError:
             continue
-    return out
+        new = {m for m in f[5].split(",") if m and (names is None or m in names)} - taken
+        if not new or (most_gib > 0 and gib > most_gib):
+            continue
+        taken |= new
+        label = f[2] if f[2] not in seconds else "%s~%d" % (f[2], len(seconds))
+        seconds[label], peaks[label] = (secs, True), gib * (1.0 + PEAK_MARGIN)
+    return seconds, peaks, set(names or ()) - taken
 
 
-def record_members(path):
-    """{("cpu"|"gpu", program): its member checks} of the box's record of program compiles (each program's newest row;
-    `column<TAB>kind<TAB>id<TAB>seconds<TAB>peak kB<TAB>member,member,...`, native_testsuite_groups.read_costs)."""
-    out = {}
-    try:
-        lines = Path(path).read_text(errors="replace").splitlines()
-    except OSError:
-        return out
-    for line in lines:
-        f = line.split("\t")
-        if len(f) == 6 and f[0].split("/")[0] in ("cpu", "gpu"):
-            out[(f[0].split("/")[0], f[2])] = {m for m in f[5].split(",") if m}
-    return out
+def run_names(a):
+    """The native checks the planned job runs: --run-native's file (a check a line), else, with --explain, the evidence
+    plan's (`explain_run_names`); None when neither says: every recorded check is then counted."""
+    path = getattr(a, "run_native", "")
+    if path:
+        try:
+            return {line.split()[0] for line in Path(path).read_text(errors="replace").splitlines() if line.strip()}
+        except OSError:
+            return None
+    return explain_run_names(a) if getattr(a, "explain", False) else None
 
 
 def explain_run_names(a):
@@ -1469,8 +1493,13 @@ def map_units(path):
 #: fetch of one library, seconds (round 6, box-r6-4d2f5ce6fa logs/lib-cpu.log: 30 libraries, 71.8 MB, 253 s summed, 27 s
 #: of wall on the fetch's pool), and the libraries fetched at once (unit_store.fetch's pool: about ten in round 6)
 FETCH_S, FETCH_AT_ONCE = 9.0, 10
-#: a native check never timed, as tools/ops/verdict_table.py estimate prices it: its run (DEFAULT_SECONDS native) and its
-#: compile (native_testsuite_groups.DEFAULT_CHECK_SECONDS)
+#: a native check never timed, as tools/ops/verdict_table.py estimate prices its run (DEFAULT_SECONDS native), and the
+#: compile of a check that is in no plan and no recorded program (native_testsuite_groups.DEFAULT_CHECK_SECONDS).
+#: ONE OWNER OF THE CHECK PROGRAMS' COMPILES (lane w976, 2026-12-28): this module's plan. Before, the evidence plan's
+#: `EVIDENCE seconds`, which the job passes as --tests-s, also held 90 s of compile for every native check, beside the
+#: programs the plan simulates from their record or their own plan: 971 checks x 90 s on 32 cores = 2,731 s of a job's
+#: wall counted twice, x 1.5 = 68 minutes of its cap (round r50: 4,978 s of `tests` in a 520-minute cap). Now --tests-s is
+#: the runs alone and the default is used here, for the checks no record holds and nothing else
 TESTS_RUN_S, TESTS_COMPILE_S = 120.0, 90.0
 
 
@@ -1499,8 +1528,8 @@ STAGE_UNITS = {"host identical": "lib-cpu", "sm_80 fast": "fastlib-sm_80", "gfx9
 
 def expected_stages(plan_lines, evidence_lines=()):
     """[(stage, its unit, expected end in seconds after the plan)] from plan_text's lines (each build's `done at about
-    N min`) and the evidence plan's `EVIDENCE seconds N` (the tests: their compiles and runs over the cores, after the
-    host library), the tests last."""
+    N min`) and the evidence plan's `EVIDENCE seconds N` (the tests' runs over the cores, after the host library and the
+    check programs, whose compiles hold the cores until then), the tests last."""
     done = {}   # (a label planned again, the job's later plans with the check programs: its last line counts)
     for line in plan_lines:
         m = _PLAN_DONE.match(line.strip())
@@ -1510,7 +1539,7 @@ def expected_stages(plan_lines, evidence_lines=()):
     tests = [float(m.group(1)) for m in (_EVIDENCE_S.match(line.strip()) for line in evidence_lines) if m]
     if tests:   # (the last plan's: the job's second plan, by the built bytes, when there is one)
         out.append(("tests (checks, adapters, verify smoke)", "shard-*,link-cpu,adapters",
-                    done.get("host identical", 0.0) + tests[-1]))
+                    max(done.get("host identical", 0.0), done.get("checks host", 0.0)) + tests[-1]))
     return out
 
 
@@ -1700,32 +1729,32 @@ def cmd_plan(a):
         if got:
             planned[target] = got
             peaks["checks %s" % target] = program_peaks(path)
-    record = read_program_record(a.record) if a.record else {}
-    # (with --explain and the evidence plan: the CPU column's programs are only those holding a check that runs, as the
-    # job compiles only its run list; record_members)
-    runs = explain_run_names(a) if getattr(a, "explain", False) else None
-    if runs and a.record:
-        members = record_members(a.record)
-        held = {p: s for p, s in record.get("cpu", {}).items() if members.get(("cpu", p), set()) & runs}
-        if held:
-            record["cpu"] = held
-        else:
-            print("EXPLAIN programs host: no recorded program holds a check of the run list: every recorded program "
-                  "counted (an upper bound)")
+    # (the CPU column's programs are only those holding a check that runs, when the caller names them (`run_names`): the
+    # job compiles only its run list)
+    runs = run_names(a)
     # (the check programs of each library this plan builds and of each set planned; only when the caller says the job
-    # compiles them)
+    # compiles them: a plan, the record or the run list)
     with_programs = (list(targets) + sorted(t for t in planned if t not in targets)) if (a.programs or a.record) else []
-    missing = []
+    if runs is not None and "host" not in with_programs:
+        with_programs.insert(0, "host")
+    missing, unrecorded = [], 0
     for target in with_programs:
-        if runs is not None and not runs and target == "host":
-            print("EXPLAIN programs host: none (no native check runs)")
+        if runs is not None and not runs and target == "host" and target not in planned:
+            print("PLAN checks host: none (no native check runs)")
             continue
-        progs = planned.get(target) or dict(record.get("cpu" if target == "host" else "gpu", {}))
+        progs = planned.get(target)
+        if progs is None:
+            built = max((g for label, table in peaks.items() if not label.startswith("checks ")
+                         and label.split()[0] == target for g in table.values()), default=0.0)
+            progs, held, left = recorded_programs(a.record, "cpu" if target == "host" else "gpu",
+                                                  runs if target == "host" else None, OTHER_CUT_FACTOR * built)
+            peaks["checks %s" % target] = held
+            unrecorded += len(left)
+            if not progs and left:
+                continue   # (every check that runs is counted at the default: plan_text's line says so)
         if not progs:
             missing.append(target)
             continue
-        if target not in planned:
-            peaks["checks %s" % target] = program_peaks(a.record, "cpu" if target == "host" else "gpu")
         builds.append(("checks %s" % target, PROGRAM_PRIORITY.get(target, PRIORITY_FAST_PROGRAMS),
                        program_seconds(progs)))
         targets.append("host")   # (THE BOXES: every program set runs in the tier on the host library's box)
@@ -1762,9 +1791,9 @@ def cmd_plan(a):
             for line in tlines:
                 print(line)
             if added:
-                # (a check the change reaches, priced as the evidence plan prices a check never timed: a compile and a
-                # run, over the cores; verdict_table.estimate)
-                more = added * (TESTS_RUN_S + TESTS_COMPILE_S) / max(1, a.cores)
+                # (a check the change reaches, priced as the evidence plan prices the run of a check never timed, over the
+                # cores: verdict_table.estimate; its compile is in the programs above: ONE OWNER)
+                more = added * TESTS_RUN_S / max(1, a.cores)
                 tests_s += more
                 print("EXPLAIN tests: %d rows the change reaches add about %d s on %d cores" % (added, more, a.cores))
             if ("adapter", "c") in more_rows and tests_s < REPLAY_S:
@@ -1777,7 +1806,8 @@ def cmd_plan(a):
                   "verdict-table/keys.tsv): the tests' seconds are not in the wall below")
         if missing:
             lower.append("the check programs of %s (no plan and no record of their compiles)" % ", ".join(missing))
-    lines, cap = plan_text(builds, a.cores, tests_s, staging_s, a.margin, peaks=peaks, budget_gib=a.budget_gib)
+    lines, cap = plan_text(builds, a.cores, tests_s, staging_s, a.margin, peaks=peaks, budget_gib=a.budget_gib,
+                           unrecorded=unrecorded)
     for line in lines:
         print(line)
     if missing:
@@ -1788,15 +1818,16 @@ def cmd_plan(a):
         print(line)
     if getattr(a, "explain", False):
         # THE STAGES' TABLE, expected only (the job's SUMMARY.md prints it again with the actual ends beside)
+        tests_s += unrecorded_seconds(unrecorded, a.cores)
         evidence = ["EVIDENCE seconds %d" % tests_s] if tests_s else []
         print("EXPLAIN stages on %d cores (staging %d s first):" % (a.cores, staging_s))
         stages = expected_stages(lines, evidence)
         for line in stages_text(stages, plan_at=staging_s):
             print("EXPLAIN " + line)
         print("EXPLAIN wall: about %d min on %d cores (staging, then the last stage's end: the tests %d s after the host "
-              "library), cap %d min%s" % (round((staging_s + max([s for _st, _u, s in stages] or [0.0])) / 60), a.cores,
-                                          tests_s, cap, ("; A LOWER BOUND: it leaves out " + "; ".join(lower))
-                                          if lower else ""))
+              "library and its check programs), cap %d min%s" % (
+                  round((staging_s + max([s for _st, _u, s in stages] or [0.0])) / 60), a.cores, tests_s, cap,
+                  ("; A LOWER BOUND: it leaves out " + "; ".join(lower)) if lower else ""))
     print("CAP %d" % cap)
     return 0
 
@@ -2002,7 +2033,11 @@ def main(argv=None):
     p.add_argument("--history", action="append", default=[], help="a history file (repeatable)")
     p.add_argument("--only", action="store_true", help="read the --history files alone")
     p.add_argument("--toolchain", default="", help="default: this checkout's pin")
-    p.add_argument("--tests-s", type=float, default=0.0, help="the tier's test seconds known at the plan (default 0)")
+    p.add_argument("--tests-s", type=float, default=0.0, help="the seconds the tier's tests run, no compile in them "
+                   "(verdict_table.py plan's EVIDENCE seconds; default 0)")
+    p.add_argument("--run-native", default="", help="a file of the native checks the job runs, one a line: the CPU "
+                   "column's programs are counted for these, a check in none of them at %d s (ONE OWNER OF THE CHECK "
+                   "PROGRAMS' COMPILES)" % TESTS_COMPILE_S)
     p.add_argument("--staging-s", type=float, default=STAGING_S)
     p.add_argument("--margin", type=float, default=CAP_MARGIN)
     p.add_argument("--budget-gib", type=float, default=0.0, help="the memory the box's compiles fit in (THE MEMORY IN "

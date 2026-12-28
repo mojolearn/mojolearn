@@ -747,6 +747,34 @@ def test_a_program_measured_again_is_reserved_at_the_new_measurement():
     assert rec.estimate(members[:1], (0.0, 1.0)) == (661.0 / 2, 4_928_512.0)
 
 
+def test_a_record_of_another_cut_is_known_by_its_size_and_an_unmeasured_unit_takes_the_median(tmp_path):
+    # lane w976, round r50: a program of before prep's stages were cut out (57.4 GiB, its unit's library 4.19) had no
+    # shape kept to compare, and lent its peak to every program its 22 checks were dealt into: 60.2 GiB each, three of
+    # them the whole box
+    g = _groups_module()
+    gib = 1048576
+    lib = {"decomposition": (629.0, 4.19 * gib), "front": (380.0, 2.69 * gib), "stats": (284.0, 1.96 * gib)}
+    unit_of = {"d1": "decomposition", "d2": "decomposition", "s1": "shared", "n1": "nnew"}
+    old = (("d1", "d2", "gone"), 1770.0, 60_136_780.0)
+    rows = [old, (("d1", "d2"), 300.0, 15.0 * gib), (("s1",), 90.0, 16.0 * gib), (("s1",), 90.0, 17.0 * gib),
+            (("n1", "d1"), 90.0, 58.0 * gib), (("gone",), 90.0, 58.0 * gib)]
+    kept, out = g.drop_other_cuts(rows, unit_of, lib)
+    # 15 of 4.19 is within six times, 17 of the front's 2.69 is not; an unmeasured unit's row and one of no planned check
+    # are taken (nothing measured says they are another cut's)
+    assert out == [old, rows[3]] and kept == [rows[1], rows[2], rows[4], rows[5]]
+    assert g.drop_other_cuts(rows, unit_of, {}) == (rows, [])
+    # the program is then planned from its unit's library compile
+    rec = g.FrontRecord(g.drop_other_cuts([old], unit_of, lib)[0])
+    assert rec.estimate(["d1", "d2"], g.unit_base(lib, "decomposition")) == (629.0 + 50.0, 4.19 * gib)
+    # never measured: the longest known seconds (it starts early), the median memory; nothing measured: the default
+    assert g.unit_base(lib, "nnew") == (g.FRONT_DEFAULT[0], 2.69 * gib) and g.unit_base({}, "x") == g.FRONT_DEFAULT
+    import compile_sched
+    assert g.FRONT_DEFAULT[1] == compile_sched.UNMEASURED_PEAK_GIB * gib      # one stated default
+    # a plan's reservation of a unit never measured (0 seconds) is no measurement of it
+    (tmp_path / "peaks.tsv").write_text("unit\tseconds\tpeak_gib\test_gib\trc\na\t0\t10.000\t10.000\t0\nb\t9\t1.0\t1.0\t0\n")
+    assert g.library_costs(str(tmp_path / "peaks.tsv")) == {"b": (9.0, 1.0 * gib)}
+
+
 def test_a_check_whose_code_moved_behind_a_seam_is_planned_as_never_measured(tmp_path):
     """The fault injection of round r41's tail (24 programs reserved at 56 to 62 GiB): a record of before the cut is
     planted. The plan at the shape it was measured at takes it; the plan after the cut leaves it out, says so and takes
@@ -756,7 +784,7 @@ def test_a_check_whose_code_moved_behind_a_seam_is_planned_as_never_measured(tmp
     peaks = tmp_path / "peaks.tsv"
     peaks.write_text("unit\tseconds\tpeak_gib\test_gib\trc\na\t1000\t4.00\t4.0\t0\nb\t400\t2.00\t2.0\t0\n")
     costs = tmp_path / "compile-costs.tsv"
-    big = 61_193_144
+    big = 20_971_520   # (20 GiB, 5 times unit a's library compile: a size alone, FRONT_STALE_FACTOR, does not tell it)
     keep = f"cpu/front\tsingle\tbeta_one\t300\t900000\tbeta_one\ngpu/front\tgroup\ta\t500\t{big}\talpha_one\n"
     costs.write_text(f"cpu/front\tgroup\ta\t900\t{big}\talpha_one,alpha_two,route_one\n" + keep)
     units = repo / "tools/ops/capi_units.json"
@@ -1281,6 +1309,32 @@ def test_a_front_program_that_opens_the_units_runs_from_its_run_directory(tmp_pa
     # the runner resolves the wrapper to that program for its RPATH check (the same file)
     text = (ROOT / "tools/ops/native_testsuite.sh").read_text()
     assert "grep -oE 'ts[gu]/[A-Za-z0-9_./-]*'" in text
+
+
+def test_the_run_says_which_built_libraries_the_loader_opened(tmp_path):
+    # lane w976a (verdict_table.py CARRIED BY WHAT IT OPENED): glibc's LD_DEBUG=files output, one file per process
+    body = _shell_functions("tools/ops/native_testsuite.sh", "opened_libraries")
+    prefix = tmp_path / "c1.log.opened"
+
+    def opened(program="group_trees_0"):
+        res = subprocess.run(["bash", "-uc", body + '\nopened_libraries "$1" "$2"', "_", str(prefix), program],
+                             capture_output=True, text=True)
+        assert res.returncode == 0, res.stderr
+        return res.stdout.strip()
+    assert opened() == ""                                               # no trace: nothing is known
+    (tmp_path / "c1.log.opened.41").write_text("  41:\ttransferring control: /bin/sh\n")
+    assert opened() == ""                                               # the wrapper's shell alone
+    main = "  42:\ttransferring control: /w/bin/tsg/group_trees_0\n"
+    (tmp_path / "c1.log.opened.42").write_text("  42:\tfile=libm.so.6 [0];  needed by /w/x [0]\n" + main)
+    assert opened() == "none"
+    unit = "  42:\tfile=/w/lib/libmojolearn_unit_%s.so [0];  dynamically loaded by /w/bin/tsg/group_trees_0 [0]\n"
+    (tmp_path / "c1.log.opened.42").write_text(
+        "  42:\tfile=libmojolearn_core.so [0];  needed by /w/bin/ts/c1 [0]\n" + main + unit % "trees" + unit % "nbr"
+        + "  42:\tcalling init: /w/lib/libmojolearn_unit_nbr.so\n")
+    assert opened() == "front,nbr,trees" and opened("group_trees") == "front,nbr,trees" and opened("other") == ""
+    text = (ROOT / "tools/ops/native_testsuite.sh").read_text()
+    assert 'if [ "$column" = cpu ] && [ "$(uname -s)" = Linux ]; then' in text
+    assert text.count('pixi run ${trace[@]+"${trace[@]}"} "$bin"') == 2 and '${opened:+--opened "$opened"}' in text
 
 
 def test_a_front_program_without_its_built_units_is_not_run_never_red(tmp_path):

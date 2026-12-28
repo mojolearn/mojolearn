@@ -832,6 +832,42 @@ def test_the_watcher_records_its_reason_before_the_move_and_the_last_lease_answe
     assert "the queue has work" in body and "@BADMAX@" in body
 
 
+def test_a_check_waits_while_up_brings_the_records_back(tmp_path):
+    # lane w976: round r50's check was queued 8 minutes before `up` had shipped the compile history, so the job planned
+    # every library as never measured. The function itself, over a live, a finished and a dead `up`
+    text = CPC.read_text()
+    body = text[text.index("wait_restored() {"):text.index("\n}\n", text.index("wait_restored() {")) + 3]
+    home = tmp_path / "cpc"
+    (home / "restoring").mkdir(parents=True)
+    mark = home / "restoring" / "cpc1"
+    script = f'set -euo pipefail\nNVC_HOME={home}; CPC_KEY=cpc1\nsay() {{ echo "$*"; }}\n{body}wait_restored; echo queued\n'
+
+    def waited(**extra):
+        got = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60,
+                             env=dict(os.environ, **extra))
+        assert got.returncode == 0, got.stderr
+        return got.stdout.splitlines()
+    assert waited() == ["queued"]                                   # no `up` under way
+    mark.write_text("999999999\n")
+    assert waited() == ["queued"]                                   # an `up` that died left its mark
+    up = subprocess.Popen(["sleep", "60"])
+    try:
+        mark.write_text(f"{up.pid}\n")
+        got = waited(CPC_RESTORE_WAIT_S="1")
+        assert got[0].startswith("cpc1: `up` (pid ") and "queued without them" in got[1] and got[2] == "queued"
+        done = subprocess.Popen(["bash", "-c", 'sleep 1; rm "$1"', "_", str(mark)])
+        assert [ln for ln in waited() if "WARNING" in ln] == [] and not mark.exists()
+        done.wait()
+    finally:
+        up.kill()
+        up.wait()
+    # the mark is there before the box can be seen and goes after the records are shipped; a check waits before it plans
+    start = text.index('echo $$ > "$NVC_HOME/restoring/$CPC_KEY"')
+    assert start < text.index('"$DEVPOD" up "$CPC_KEY"') < text.index("    restore_ship || say") \
+        < text.index('rm -f "$NVC_HOME/restoring/$CPC_KEY"')
+    assert text.index("\n    wait_restored\n") < text.index('plan_cap "$sha" "$tier"')
+
+
 def test_restore_picks_the_newest_persisted_table_release_record_and_peaks(tmp_path):
     # lane w52-lease: what a lost box took with it comes back at `up` from the newest persisted jobs (already fetched
     # here into $NVC_HOME/restore/<tag>, so no R2 call): the newest job with each part wins, a job without it is skipped

@@ -158,6 +158,17 @@ column_flags() {
     TS_DEFINES=${NC_DEFINES-$d}; TS_TARGET=${NC_TARGET-$t}
 }
 
+# opened_libraries <trace prefix> <program file name>: the built C libraries the traced processes opened (glibc
+# LD_DEBUG=files, one file per process: <prefix>.<pid>), as unit names, `front` the library itself, `none` for none; ""
+# when no trace shows the program itself starting (then nothing is known)
+opened_libraries() {
+    local got
+    cat "$1".[0-9]* 2> /dev/null | grep 'transferring control: ' | grep -F "/$2" > /dev/null || return 0
+    got=$(cat "$1".[0-9]* | grep -oE 'libmojolearn_(core|unit_[a-z0-9_]+)\.so' \
+        | sed -e 's/^libmojolearn_core\.so$/front/' -e 's/^libmojolearn_unit_\(.*\)\.so$/\1/' | sort -u | tr '\n' ',')
+    echo "${got:-none,}" | sed 's/,$//'
+}
+
 # ---- the linked checks (header: THE LINKED CHECKS)
 
 # A check file that imports the Mojo adapter.
@@ -980,13 +991,27 @@ run)
             exit 0
         fi
     fi
+    # WHICH BUILT LIBRARIES THE CHECK OPENS (lane w976a, 2026-12-28; tools/ops/verdict_table.py CARRIED BY WHAT IT
+    # OPENED): the units a program opens are chosen at run time (core/split_unit.mojo dlopen), so the loader says it.
+    # glibc's LD_DEBUG=files writes one file per process of the check, beside its log: a few lines per library opened,
+    # nothing per call. The CPU column on Linux only (its rows are the ones a round plans); elsewhere nothing is recorded
+    # and the row is decided by its key, as before. The trace is taken only when it holds the check's own program
+    trace=() opened=""
+    if [ "$column" = cpu ] && [ "$(uname -s)" = Linux ]; then
+        rm -f "$log".opened.*
+        trace=(env LD_DEBUG=files "LD_DEBUG_OUTPUT=$log.opened")
+    fi
     # under /usr/bin/time when the box has it: the check's peak RSS goes into its result (the GPU job's K and summary)
     if [ -x /usr/bin/time ] && /usr/bin/time -v true > /dev/null 2>&1; then
-        /usr/bin/time -v -o "$log.time" timeout -k 30 "$limit" pixi run "$bin" > "$log" 2>&1
+        /usr/bin/time -v -o "$log.time" timeout -k 30 "$limit" pixi run ${trace[@]+"${trace[@]}"} "$bin" > "$log" 2>&1
     else
-        timeout -k 30 "$limit" pixi run "$bin" > "$log" 2>&1
+        timeout -k 30 "$limit" pixi run ${trace[@]+"${trace[@]}"} "$bin" > "$log" 2>&1
     fi
     rc=$?
+    if [ ${#trace[@]} -gt 0 ]; then
+        opened=$(opened_libraries "$log.opened" "${prog##*/}")
+        rm -f "$log".opened.*
+    fi
     rss=$(awk -F': *' '/Maximum resident set size/ {print $2}' "$log.time" 2> /dev/null); rm -f "$log.time"
     if [ "$rc" -ne 0 ] && [ "$rc" -ne 124 ] && ! grep -qE '^Summary \[' "$log"; then
         # a crash before the summary: name the test that crashes alone
@@ -1017,7 +1042,7 @@ run)
         grep -q '^CRASHED' "$log" || echo "CRASHED (rc $rc) with every test passing alone: an order dependence between tests" >> "$log"
     fi
     $PY tools/ops/native_checks_report.py result "$name" --log "$log" --rc "$rc" \
-        --seconds "$(( $(date +%s) - start ))" ${rss:+--maxrss-kb "$rss"} --out-dir "$out/results"
+        --seconds "$(( $(date +%s) - start ))" ${rss:+--maxrss-kb "$rss"} ${opened:+--opened "$opened"} --out-dir "$out/results"
     echo "$name rc=$rc"
     exit 0 ;;
 *)
