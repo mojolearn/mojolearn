@@ -17,7 +17,7 @@ from core.hostptr import read_f32
 from arima.impl.arima_ic import arima_ic_bits
 from arima.impl.css_body import ARIMA_METHOD_MLE, arima_method_check
 from arima.trend import trend_host_regressors, trend_host_report, trend_plan
-from arima.trend_word import arima_trend_check, arima_trend_count, arima_trend_intercept
+from core.arima_trend_word import arima_trend_check, arima_trend_count, arima_trend_intercept
 from arima.host.arima_oracle import (
     ArimaHostOrder,
     _pack,
@@ -36,7 +36,7 @@ def _order(
 ) raises -> ArimaHostOrder:
     """`arima/estimator.mojo::_order` (`:150-162`): the device's
     `validate_order` on the nine integers, then the host order. `k` is the
-    trend's word (arima/trend_word.mojo), split as there."""
+    trend's word (core/arima_trend_word.mojo), split as there."""
     arima_trend_check(k, d, D)
     var intercept = arima_trend_intercept(k)
     var regressors = arima_trend_count(k) + n_exog

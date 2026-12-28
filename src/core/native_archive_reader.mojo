@@ -27,6 +27,7 @@ int32 / float64 element by its C-order index (the old `_archive_exact`
 reordered a Fortran member of rank >= 2 to C order before any element read).
 """
 from std.memory import bitcast
+from core.arima_trend_word import arima_trend_check, arima_trend_count, arima_trend_intercept
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_span import ArchiveSpan
 from core.native_archive_fields import native_archive_field_index  # lane untangle-front: moved out of glm/ unchanged
@@ -1195,22 +1196,24 @@ def native_archive_arima_plan(members: List[NativeArchiveDecoded], numpy: Bool, 
     seasonal.append(words[6])
     _arima_order(order, "order")
     _arima_order(seasonal, "seasonal_order")
+    # the trend's word (core/arima_trend_word.mojo): a list was saved as "polynomial", its entries the word's bits
     var expected_k = 0 if d + sd else 1
     if not none:
         var lower = archive_lower(trend)
         if lower == "n" or lower == "c":
             expected_k = 1 if lower == "c" else 0
-        elif lower == "t" or lower == "ct":
-            raise Error("NotImplementedError: mojolearn ARIMA: trend=" + archive_repr_text("trend")
-                        + " is refused. cuML has no time trend (its only switch is fit_intercept), so there is no "
-                        + "reference to hold one to; a time trend is a regressor, so pass the time index as an exog "
-                        + "column to fit, predict and forecast. This class carries trend=None, 'n' and 'c'; 'c' is "
-                        + "cuML's fit_intercept=True")
+        elif lower == "t":
+            expected_k = 2
+        elif lower == "ct":
+            expected_k = 3
+        elif lower == "ctt":
+            expected_k = 7
+        elif lower == "polynomial":
+            expected_k = k
         else:
-            raise Error("NotImplementedError: mojolearn ARIMA: trend=" + archive_repr_text("trend")
-                        + " is refused. This class carries None (statsmodels' rule: 'c' when d + D == 0, "
-                        + "otherwise 'n'), 'n' and 'c'. A polynomial trend specification is a list of regressors: "
-                        + "pass them as exog")
+            raise Error("ValueError: mojolearn ARIMA: the saved trend " + archive_repr_text("trend")
+                        + " is not one of None, 'n', 'c', 't', 'ct', 'ctt' or a polynomial")
+    arima_trend_check(expected_k, d, sd)
     var method_lower = archive_lower(method)
     var method_code = 1 if method_lower == "ml" else (2 if method_lower == "css" else (3 if method_lower == "css-ml" else 0))
     if method_code == 0:
@@ -1224,7 +1227,8 @@ def native_archive_arima_plan(members: List[NativeArchiveDecoded], numpy: Bool, 
     # Every term is nonnegative here (the order checks above, nx >= 1): an overflowing sum is -1, which no
     # saved dimension equals (it wrapped before, and could match a small file's params with huge orders).
     var complexity = archive_add(archive_add(archive_add(archive_add(archive_add(archive_add(p, q), sp), sq),
-                                                         expected_k), 1), nx)
+                                                         arima_trend_intercept(expected_k)
+                                                         + arima_trend_count(expected_k)), 1), nx)
     var y = _archive_series(members, "y", "<f4", archive_dims(batch, n))
     var params = _archive_series(members, "params", "<f4", archive_dims(batch, complexity))
     var x = _archive_series(members, "x", "<f4", archive_dims(batch, complexity))

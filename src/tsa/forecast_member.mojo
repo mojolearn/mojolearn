@@ -13,11 +13,10 @@ estimator's own door (bindings/tsa_arima_native_door.mojo `_arima_fit`,
 
 THE FORECAST FORM (MEMBER_CAN_FORECAST): FIT reads the series in `y`, host
 float32, observations x series; optional regressors in `x` (host float32,
-observations x n_exog) for ONE series only (a batch of series with
-regressors is refused in words: the member view has no third axis).
-PREDICT writes `dst` = horizon x series float32: without regressors
-`dst.rows` is the horizon; with them `x` holds the future regressors
-(horizon x n_exog) and `x.rows == dst.rows`.
+(series * observations) x n_exog, every series' observations in turn: the
+series-major form's block).
+PREDICT writes `dst` = horizon x series float32: `dst.rows` is the horizon;
+with regressors `x` holds the future ones, (series * horizon) x n_exog.
 
 KINDS: 0 ARIMA.
 
@@ -26,8 +25,9 @@ ROUTE SLOTS (filled by providers/python/member_forecast_boundary_door.mojo):
     (`arima_route`, the door's route); `flags` its ARIMA_HAS_* bits.
 
 MEMBER_OP_NEW parameters (Float64 words, 11): [0] kind 0; [1 .. 7] the
-order p, d, q and the seasonal order P, D, Q, s; [8] k (trend term, 0 / 1);
-[9] method code (the connected `arima_methods` table's code of `method`);
+order p, d, q and the seasonal order P, D, Q, s; [8] the trend's word
+(core/arima_trend_word.mojo: 0 none, 1 an intercept, bit j the power j of time; the
+`k` of every native entry); [9] method code (the connected `arima_methods` table's code of `method`);
 [10] maxiter.
 
 FITTED-STATE BLOCKS, in index order:
@@ -90,11 +90,11 @@ NAMED BLOCKS (EXPORT by name only, never by index or IMPORT; lane P3-M-FCST:
 the Python class's named views into params_, bindings/arima_lifecycle_pyapi_door.mojo
 `arima_parameter`, here as strided views of the params block, no copy):
   `+8` mu_ (series x 1; refused without an intercept), `+9` beta_ (series x
-  n_exog; refused without regressors), `+10` ar_ (series x p), `+11` ma_
+  the trend's powers of time then n_exog; refused without either), `+10` ar_ (series x p), `+11` ma_
   (series x q), `+12` sar_ (series x P), `+13` sma_ (series x Q), `+14`
-  sigma2_ (series x 1); `+15` the eleven NEW words (float64 1 x 11, k_ at
-  word 8; answered before a fit, as the Python class sets k_ at
-  construction).
+  sigma2_ (series x 1); `+15` the eleven NEW words (float64 1 x 11), `+32`
+  k_ (float64 1 x 1, 1 with an intercept; both answered before a fit, as the
+  Python class sets k_ at construction).
 
 THE LIFETIME RULE (lane fam2-g; state-exact since lane PASS2-WIRE): a state
 answers MEMBER_BORROWS_FIT while it borrows a block, since a
@@ -142,6 +142,8 @@ from arima.arima_run import (
 )
 from arima.tsa_arima_run import _penalties
 from arima.tsa_arima_resident_run import arima_resident_words
+from core.arima_trend_word import arima_trend_check, arima_trend_count, arima_trend_intercept
+from tsa.exog_rows import forecast_exog_rows
 from tsa.forecast_admit import forecast_admit_series
 
 comptime _CHUNK = 256
@@ -170,6 +172,7 @@ comptime _BLOCK_WORDS = MEMBER_BLOCK_FAMILY + 15
 # 31), made at the first read of either after a fit or import (`_resid_block`)
 comptime _BLOCK_FITTEDVALUES = MEMBER_BLOCK_FAMILY + 30
 comptime _BLOCK_RESID = MEMBER_BLOCK_FAMILY + 31
+comptime _BLOCK_K = MEMBER_BLOCK_FAMILY + 32
 #: `call.block` of a PREDICT with MEMBER_FAMILY_QUERY in the C form (module note): ARIMA.forecast(steps).
 comptime ARIMA_QUERY_FORECAST = 0
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -216,8 +219,11 @@ struct ForecastMemberSlot(Copyable, Movable, Defaultable):
     # Task T17 (V7): fittedvalues_ then resid_ (series x observations each), made at the first read of either after a
     # fit or import (`_resid_block`), empty until then; dropped by the next fit or import.
     var pair: List[Float32]
+    # k_ (V8): 1 with an intercept, 0 without, from the trend's word at `_new`.
+    var intercept: List[Float64]
 
     def __init__(out self):
+        self.intercept = List[Float64](length=1, fill=0.0)
         self.fitted = False
         self.major = False
         self.pair = List[Float32]()
@@ -252,7 +258,8 @@ struct ForecastMemberSlot(Copyable, Movable, Defaultable):
 # V4 (round 3 R3-NN): ForecastMemberSlot gained `claim` (the predict claim word).
 # V5 (lane P3-M-FCST): ForecastMemberSlot gained `major` (the C form of predict / forecast).
 # V7 (task T17, 2026-12-22): ForecastMemberSlot gained `pair` (fittedvalues_ and resid_, made at their first read).
-comptime _STORE = MemberStore[ForecastMemberSlot, "MojolearnForecastMemberStoreV7", 7, "ARIMA", _CHUNK, _INDEX_SPAN]
+# V8 (ARIMA's time trend): ForecastMemberSlot gained `intercept` (k_).
+comptime _STORE = MemberStore[ForecastMemberSlot, "MojolearnForecastMemberStoreV8", 8, "ARIMA", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[ForecastMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -292,28 +299,6 @@ def _exog(slot: _SlotP) -> Int:
     return slot[].exog_at if slot[].exog_at != 0 else Int(slot[].exog.unsafe_ptr())
 
 
-def forecast_exog_rows(x: MemberMatrix, rows: Int, series: Int) -> MemberMatrix:
-    """THE REGRESSORS' LAYOUT (lane runtime-decisions; was python_capi `_exog_rows`, MATLAB Model.m and Lean
-    Runtime.lean's copies of origin/main's `_exog_array` rules): the regressors as `rows` (series x steps) rows of
-    n_exog columns. The caller's forms arrive as rows x cols (core/member_call_forms.mojo `member_call_exog`): (n,) as
-    n x 1 and (n, e) as given (both already `rows` rows: kept); (series, n) and (series, n, e) (the latter in the
-    X_STEPS form, series x (n * e)) have `series` leading rows and are re-read in place as `rows` rows of the element
-    count over `rows` (origin/main's reshape(-1, 1) / reshape(-1, e)), never copied. Audit runtime-decisions: the
-    leading-axis test keeps origin/main's refusals (a (2n, 1) regressor of n observations was laid out as n x 2 by the
-    element count alone). Anything else, or a strided view, is left as given: the member's rows check refuses it in
-    its words. Once per fit or predict given regressors; nothing otherwise."""
-    var out = x.copy()
-    if x.rows <= 0 or rows <= 0 or x.rows == rows or x.rows != series or x.stride != x.cols or x.offset != 0:
-        return out^
-    var total = x.rows * (x.cols if x.cols > 0 else 1)
-    if total % rows != 0:
-        return out^
-    out.rows = rows
-    out.cols = total // rows
-    out.stride = out.cols
-    return out^
-
-
 def _exog_len(slot: _SlotP) -> Int:
     return slot[].exog_count if slot[].exog_at != 0 else len(slot[].exog)
 
@@ -338,6 +323,7 @@ def _mint(var words: List[Float64]) raises -> Int:
     """A new state holding the parameter words (built here, outside the store's lock; a default state is what
     `_clear` leaves, with no resident upload and its own free claim word)."""
     var state = ForecastMemberSlot()
+    state.intercept[0] = Float64(arima_trend_intercept(Int(words[8])))
     state.words = words^
     return _STORE.mint(state^)
 
@@ -366,7 +352,8 @@ def _order(slot: _SlotP) -> List[Int]:
 
 
 def _complexity(order: List[Int], k: Int, n_exog: Int) -> Int:
-    return order[0] + order[2] + order[3] + order[5] + k + n_exog + 1
+    """The parameters per series; `k` is the trend's word: its intercept, and a coefficient a power of time."""
+    return (order[0] + order[2] + order[3] + order[5] + arima_trend_intercept(k) + arima_trend_count(k) + n_exog + 1)
 
 
 def _copy_f32(view: MemberMatrix) -> List[Float32]:
@@ -458,12 +445,12 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     forecast_admit_series(batch, n_obs)  # the door's words (lane fam1-g): the C / meta form had no empty check
     var n_exog = 0
     if call[].x.rows > 0:
-        call[].x = forecast_exog_rows(call[].x, n_obs, batch)  # lane runtime-decisions: any rank, laid out here
-        _dense(call[].x, MEMBER_F32, "the regressors x (observations x n_exog)")
-        if batch != 1:
-            raise Error("NotImplementedError: an ARIMA member takes regressors for one series only")
-        if call[].x.rows != n_obs:
-            raise Error("ValueError: " + String(_A) + "dimensions mismatch, the regressors and y differ in rows")
+        call[].x = forecast_exog_rows(call[].x, batch * n_obs, batch)  # lane runtime-decisions: any rank, laid out here
+        _dense(call[].x, MEMBER_F32, "the regressors x ((series * observations) x n_exog)")
+        if call[].x.rows != batch * n_obs:
+            raise Error("ValueError: " + String(_A) + "dimensions mismatch, the regressors have " + String(call[].x.rows)
+                + " rows and need one per series and observation, " + String(batch * n_obs)
+                + ": every series' observations in turn")
         n_exog = call[].x.cols
         if n_exog < 1:  # the door's words (bindings/tsa_arima_native_door.mojo:147); once per fit
             raise Error("ValueError: " + String(_A_DOOR) + "exog has no regressor columns, shape ("
@@ -544,9 +531,9 @@ def _predict(slot: _SlotP, call: _CallP) raises:
         if call[].x.rows == 0:
             raise Error("ValueError: " + String(_A) + "the model was fit with a regression component, so future "
                 + "values must be provided via `exog`")
-        var rows = batch * future_rows if major else future_rows
-        call[].x = forecast_exog_rows(call[].x, rows, batch if major else 1)  # lane runtime-decisions: any rank
-        _dense(call[].x, MEMBER_F32, "the future regressors x (horizon x n_exog)")
+        var rows = batch * future_rows
+        call[].x = forecast_exog_rows(call[].x, rows, batch)  # lane runtime-decisions: any rank
+        _dense(call[].x, MEMBER_F32, "the future regressors x ((series * horizon) x n_exog)")
         if call[].x.rows != rows or call[].x.cols != n_exog:
             raise Error("ValueError: " + String(_A) + "dimensions mismatch, `exog` has " + String(call[].x.cols)
                 + " regressor column(s) and the model was fit with " + String(n_exog))
@@ -784,11 +771,12 @@ def _export_named(slot: _SlotP, call: _CallP) raises:
     and order) as a series x width view of the params block with the row stride N, no copy; the reader copies it
     once per attribute read."""
     var block = call[].block
-    var k = Int(slot[].words[8])
+    var k = arima_trend_intercept(Int(slot[].words[8]))
     if block == _BLOCK_MU and k == 0:
         raise Error("AttributeError: mojolearn ARIMA: there is no mu_ because this model has no intercept; construct "
             + "with trend='c'")
-    var n_exog = Int(slot[].scalars[3]) if slot[].fitted else 0
+    # the regressors of params_: the trend's powers of time, then the caller's
+    var n_exog = arima_trend_count(Int(slot[].words[8])) + (Int(slot[].scalars[3]) if slot[].fitted else 0)
     if block == _BLOCK_BETA and n_exog == 0:
         raise Error("AttributeError: mojolearn ARIMA: there is no beta_ because this model was fit without exogenous "
             + "regressors; pass exog to fit")
@@ -860,6 +848,10 @@ def _export(slot: _SlotP, call: _CallP) raises:
     if (call[].flags & (MEMBER_BLOCK_BY_INDEX | MEMBER_EXPORT_OWN)) == 0:
         if call[].block == _BLOCK_WORDS:
             call[].dst = MemberMatrix(Int(slot[].words.unsafe_ptr()), 1, len(slot[].words), MEMBER_F64)
+            call[].out_cols = 9
+            return
+        if call[].block == _BLOCK_K:
+            call[].dst = MemberMatrix(Int(slot[].intercept.unsafe_ptr()), 1, 1, MEMBER_F64)
             call[].out_cols = 9
             return
         if call[].block >= _BLOCK_MU and call[].block <= _BLOCK_SIGMA2:
@@ -1036,10 +1028,11 @@ def _new(call: _CallP) raises:
     for i in range(1, 8):  # driver-loop: over the seven order words
         if w[unsafe_offset=i] < 0.0:
             raise Error("mojolearn: the numbers of ARIMA's order and seasonal_order are non-negative")
-    if (w[unsafe_offset=8] != 0.0 and w[unsafe_offset=8] != 1.0) or w[unsafe_offset=9] < 0.0 or w[unsafe_offset=10] < 0.0:
-        raise Error("mojolearn: internal error (please report it): an ARIMA member's k, method or maxiter word is out of range")
     var words = List[Float64](length=_WORDS, fill=0.0)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=w, count=_WORDS)
+    if not (words[8] >= 0.0 and words[8] < 4294967296.0) or words[9] < 0.0 or words[10] < 0.0:
+        raise Error("mojolearn: internal error (please report it): an ARIMA member's trend, method or maxiter word is out of range")
+    arima_trend_check(Int(words[8]), Int(words[2]), Int(words[5]))
     call[].state = _mint(words^)
 
 

@@ -7,7 +7,7 @@
 
 (statsmodels 0.15.0 tsa/arima/model.py, its notes: every trend term is a regressor; past the sample t goes on, n + 1,
 n + 2, ..). A regressor is differenced with y, so with d + D > 0 the term t is a drift, and a power below d + D
-vanishes: arima/trend_word.mojo, which defines the word a trend is, refuses it in statsmodels' words.
+vanishes: core/arima_trend_word.mojo, which defines the word a trend is, refuses it in statsmodels' words.
 
 THE COLUMNS ARE A CLOSED FORM OF THE TIME INDEX, `trend_cell`, computed where the regressors of a fit or a forecast
 lie: a launch a term on the device (arima/impl/trend_device.mojo), the host's workers here. No column is uploaded and
@@ -23,7 +23,7 @@ terms.
 
 Inputs: our requirements and the cited behaviour. No state.
 """
-from arima.trend_word import ARIMA_TREND_MAX_POWER
+from core.arima_trend_word import ARIMA_TREND_MAX_POWER
 from checks.numerics import ftz, identical_mul_add
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count_work

@@ -111,7 +111,7 @@ from arima.impl.batched_fit import batched_fit_x
 from arima.exog_layout import exog_filter_layout
 from arima.impl.trend_device import trend_device_regressors, trend_device_report
 from arima.trend import trend_plan
-from arima.trend_word import arima_trend_check, arima_trend_count, arima_trend_intercept
+from core.arima_trend_word import arima_trend_check, arima_trend_count, arima_trend_intercept
 from tsa.impl.timeSeries.arima_helpers import prepare_data
 from arima.impl.tsa.arima_common import refuse_batch_shape as _refuse_shape
 from arima.impl.tsa.arima_common import (
@@ -147,7 +147,7 @@ def _order(
 ) raises -> ARIMAOrder:
     """The nine integers as an `ARIMAOrder`, validated before anything opens
     a device (`n_exog` included: negative, or above `EXOG_MAX`, is refused
-    by name there). `k` is the trend's word (arima/trend_word.mojo): bit 0 the
+    by name there). `k` is the trend's word (core/arima_trend_word.mojo): bit 0 the
     intercept, the powers of time above it the first of the order's
     regressors, before the caller's `n_exog`."""
     arima_trend_check(k, d, D)
