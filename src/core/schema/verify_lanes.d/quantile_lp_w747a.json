@@ -8,7 +8,7 @@
                          {"of": "n_iter_", "values": [3], "tolerance": 0},
                          {"of": "solver_", "contains": ["dual simplex"]}]},
   {"lane": "identity.quantile-lp.highs-ds",
-   "expect_source": "By hand: |0 - w| + |1 - w| + |5 - w| is least at the middle target, w = 1 (5 there; 0 + 1 + 5 = 6 at 0 and 5 + 4 + 0 = 9 at 5). The dual simplex from the logical basis: row 3 leaves for s (s = 5), row 1 for u3 (s = 0, u3 = 5), row 2 for v1 (v1 = 1, s = 1, u3 = 4), nothing violated: 3 pivots.", "old_case": "lane w747a: QuantileRegressor(solver='highs-ds')", "profile": "identity",
+   "expect_source": "By hand: |0 - w| + |1 - w| + |5 - w| is least at the middle target, w = 1 (5 there; 0 + 1 + 5 = 6 at 0 and 5 + 4 + 0 = 9 at 5). The dual simplex from the logical basis: row 3 leaves for s (s = 5), row 1 for u3 (s = 0, u3 = 5), row 2 for v1 (v1 = 1, s = 1, u3 = 4), nothing violated: 3 pivots. (In the second pivot v1 ties with u3 at the cost 1/2; taking v1 = 5 instead leaves row 2 violated by 5 - 1 = 4, and u3 enters for it at the cost 1/2 - 1/2 = 0: the same basis, 3 pivots too.)", "old_case": "lane w747a: QuantileRegressor(solver='highs-ds')", "profile": "identity",
    "note": "The fixture of identity.quantile-lp.highs with solver='highs-ds': the dual simplex method by its own name; the median 1 in three pivots (worked there).",
    "estimator": "QuantileRegressor", "construct": {"quantile": 0.5, "alpha": 0.0, "fit_intercept": false, "solver": "highs-ds"},
    "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [1.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [3], "data": [0.0, 1.0, 5.0]}]},

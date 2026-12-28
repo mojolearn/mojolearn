@@ -1253,7 +1253,7 @@
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.logsumexp.large",
-     "expect_source": "By hand: log(4 e^1000) = 1000 + log 4, and log 4 = 2 x 0.6931471805599 = 1.3862943611199.", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json logsumexp: large scores and a row of -inf)", "profile": "identity",
+     "expect_source": "By hand: the first row is 1000 four times: log(4 e^1000) = 1000 + log 4, and log 4 = 2 x 0.6931471805599 = 1.3862943611199. (The second row is minus infinity four times: log 0, minus infinity, which the digest holds.)", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json logsumexp: large scores and a row of -inf)", "profile": "identity",
      "note": "Session.logsumexp along the last axis of a row of four 1000s (finite: 1000 + log 4 = 1001.3862943611198, the oracle, atol 2e-4) and a row of four -inf (raw words); digested. MISSING FORM: an oracle of a non-finite value (the -inf row must give -inf; expect takes finite numbers only).",
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "expect": {"values": [1001.3862943611198], "atol": 0.0002},

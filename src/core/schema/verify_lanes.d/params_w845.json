@@ -94,7 +94,7 @@
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [2.0, 4.0, 2.0]}]},
              {"method": "transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [2.0, 4.0, 2.0]}]}]},
   {"lane": "identity.params.sparse-projection-output",
-   "expect_source": "By hand: the one weight is +1 or -1, never 0, so an entry stays an entry and an empty row stays empty: the counts 1, 0, 1, 1 add to 0, 0 + 1 = 1, 1, 2, 3.", "old_case": "lane w845: SparseRandomProjection(dense_output=False) of a sparse X", "profile": "identity",
+   "expect_source": "By hand: with one feature the density 'auto' is 1 / sqrt(1) = 1, so the one weight is sqrt(1 / 1) = 1 with a sign, never 0, and an entry stays an entry and an empty row stays empty: the counts 1, 0, 1, 1 add to 0, 0 + 1 = 1, 1, 2, 3.", "old_case": "lane w845: SparseRandomProjection(dense_output=False) of a sparse X", "profile": "identity",
    "note": "SparseRandomProjection(n_components=1) of one feature, density 1: the projection is x or -x. The sparse X = 1, (nothing), -3, 4 answers a CSR matrix with one entry in the rows 0, 2, 3 and none in row 1: the row starts 0, 1, 1, 2, 3 for either sign. dense_output=True answers the dense 4 x 1 array.",
    "expect": {"name": "indptr", "values": [0.0, 1.0, 1.0, 2.0, 3.0], "atol": 0},
    "estimator": "SparseRandomProjection", "construct": {"n_components": 1}, "fit": false,
