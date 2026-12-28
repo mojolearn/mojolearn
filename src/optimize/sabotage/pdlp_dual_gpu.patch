@@ -1,7 +1,7 @@
 diff --git a/optimize/lp_body.mojo b/optimize/lp_body.mojo
 --- a/optimize/lp_body.mojo
 +++ b/optimize/lp_body.mojo
-@@ -61,6 +61,7 @@
+@@ -99,6 +99,7 @@
  addressed from one block. No allocation, no launch, no Python.
  """
  from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, identical_exp, identical_log, ftz
@@ -9,16 +9,16 @@ diff --git a/optimize/lp_body.mojo b/optimize/lp_body.mojo
  from optimize.linalg_body import opt_abs, opt_sqrt, opt_max, opt_min, opt_clamp
  from optimize.simplex_body import VF, VI, lp_chunks, lp_width
  from optimize.words import (
-@@ -672,8 +673,10 @@
-         # y+ = y + sigma (K xbar - b), y >= 0 on the inequality rows (L5)
-         var over = _nd_sub(_pd_row[SPREAD](L, ws, t, L.xb, L.pr), ws[L.b + t])
-         var v = _nd_add(ws[L.y + t], _nd_mul(ws[L.st + PS_SIGMA], over))
--        if t < L.mub:
--            v = opt_max(v, Float32(0))
-+        # SABOTAGE optimize-pdlp-dual-gpu (lane nf-lpqp): the multipliers' projection skipped, GPU bindings only
-+        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
-+            if t < L.mub:
-+                v = opt_max(v, Float32(0))
-         ws[L.y + t] = v
-         ws[L.ys + t] = _nd_add(ws[L.ys + t], v)
-     elif S == PD_AVERAGE:
+@@ -785,8 +786,10 @@
+                     kdx = _nd_add(kdx, pair.b)
+             var old = ws[y + i]
+             var v = _nd_add(old, _nd_mul(sigma, _nd_sub(kxb, ws[L.b + i])))
+-            if i < L.mub:
+-                v = opt_max(v, Float32(0))
++            # SABOTAGE optimize-pdlp-dual-gpu (lane nf-lpqp): the multipliers' projection skipped, GPU bindings only
++            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
++                if i < L.mub:
++                    v = opt_max(v, Float32(0))
+             var gone = _nd_sub(v, old)
+             ws[yt + i] = v
+             ws[yst + i] = _nd_add(ws[ys + i], _nd_mul(eta, v))
