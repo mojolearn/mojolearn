@@ -322,8 +322,10 @@ def average_precision_run(route: MetricRoute, truth: Int, scores: Int, n: Int, c
         raise Error("ValueError: Parameter pos_label is fixed to 1 for multiclass y_true. Do not set pos_label "
                     + "or set pos_label to 1.")
     if avg == AP_SAMPLES:
-        # (a side of at most two classes took the binary curve above)
-        raise Error("RuntimeError: average='samples' of several classes is metrics/mcls_multilabel_run.mojo's program")
+        # Not reached: the one caller scores this case with metrics/mcls_multilabel_run.mojo `ml_rank_run` before it calls
+        # here (metrics/msel_scorer_run.mojo `_classes_by_sample`); kept so that it can never be answered as 'macro'.
+        raise Error("ValueError: mojolearn " + caller + ": this scorer does not average more than two classes by "
+                    + "'samples'; call average_precision_score(y_true, y_score, average='samples')")
     if cols < 2:
         raise Error("ValueError: mojolearn " + caller + ": y_score must be 2-D, got shape (" + String(n) + ",)")
     if not side_all_finite(route, scores, n * cols):
