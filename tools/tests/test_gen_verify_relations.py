@@ -110,7 +110,8 @@ def test_the_numbers_of_the_two_sides_are_the_same():
 
 def test_the_other_outputs_a_relation_names_are_the_calls():
     split = {"name": "Splitter", "params": [], "attributes": [], "methods": [
-        {"name": "split", "outputs": [{"name": "train", "kind": "data"}, {"name": "test", "kind": "data"}]}]}
+        {"name": "split", "outputs": [{"name": "train", "kind": "data"}, {"name": "test", "kind": "data"}]},
+        {"name": "embed", "outputs": [{"name": "rows", "kind": "data"}]}]}
     reader = CW.Reader(CW.tables({"functions": [], "estimators": [split]}))
 
     def checks(expect, **more):
@@ -120,10 +121,12 @@ def test_the_other_outputs_a_relation_names_are_the_calls():
     assert checks([UNION]) == [] and checks([_changed(UNION, **{"with": ["rest"]})]) == ["output"]
     # its numbers are stated numbers: they need their derivation
     assert CW.states_numbers({"expect": [UNION]}) and not CW.derived({"expect": [UNION]})
-    # two relations of one call without a name are no two lists of leading values
+    # two relations of one call without a name are no two lists of leading values: of a call of one output, for one of two
+    # must name the output it is of
     signs = {"relation": "column-signs", "values": [1, 2], "cols": 1, "atol": 0}
-    calls = [{"method": "split", "digest": True}, {"method": "split", "digest": True}]
+    calls = [{"method": "embed", "digest": True}, {"method": "embed", "digest": True}]
     assert checks([_changed(GRAM, name=None), signs], calls=calls) == []
+    assert checks([_changed(GRAM, name=None), signs]) == ["output"]
     assert checks([{"values": [1]}, {"values": [2]}], calls=calls) == ["judged"]
 
 
