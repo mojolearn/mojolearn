@@ -34,7 +34,8 @@ comptime SPECTRAL_CAP_AFFINITY = 4
 #: The image reads `fit`'s SPECTRAL_DATASET_STORE route (its resident store, lane vdf-scope-cluster4), and, where it
 #: also says SPECTRAL_CAP_DENSE / SPECTRAL_CAP_AFFINITY, a NEGATIVE `source` word (core/fold_x_word.mojo numbering) of
 #: `fit`'s and `embed`'s SPECTRAL_DENSE, SPECTRAL_RBF and SPECTRAL_KNN: a slot of that store holding the n x n
-#: affinity, the rows, or the n x n distances, read in place (lane w1025).
+#: affinity, the rows, or the n x n distances, read in place (lane w1025), and a NEGATIVE `affinity_out` word of
+#: SPECTRAL_RBF and SPECTRAL_KNN: a slot of n x n words the affinity is built in and stays in (audit w1025a).
 comptime SPECTRAL_CAP_DEV_STORE = 8
 #: `prepare` and `query_resident` read slot words of the metrics image's resident store (lane vdf-scope-cluster8,
 #: 2026-11-24): a NEGATIVE `training` word of SpectralPrepareRequest names the store slot holding the training
@@ -43,6 +44,9 @@ comptime SPECTRAL_CAP_DEV_STORE = 8
 comptime SPECTRAL_CAP_DEV_QUERY = 16
 comptime SPECTRAL_DATASET = 0
 comptime SPECTRAL_GRAPH = 1
+#: source = a dense n x n affinity. status = 0, or, for a caller's own matrix, the address of an int32 host word: the
+#: matrix is then tested symmetric in the pass that refuses it, one that is not is solved as its average with its
+#: transpose, and the word is 1 (0 otherwise; audit w1025a, spectral/symmetric_cells.mojo).
 comptime SPECTRAL_DENSE = 2
 #: source = X (rows x features float32, host), scale = gamma: the affinity
 #: exp(-gamma ||x_i - x_j||^2) on the device (embedding; and fit since lane
@@ -91,9 +95,11 @@ struct SpectralInput(ImplicitlyCopyable, Movable):
     var nonzeros: Int
     #: SPECTRAL_RBF / SPECTRAL_KNN: the host n x n float32 the generated
     #: affinity is written to once at the end (the estimator's public
-    #: `affinity_matrix_`), 0 for none (the standalone function).
+    #: `affinity_matrix_`), 0 for none (the standalone function), or a
+    #: negative word, the store's slot it is built in (SPECTRAL_CAP_DEV_STORE).
     var affinity_out: Int
-    #: SPECTRAL_KNN: the 3 int32 host status words; else 0.
+    #: SPECTRAL_KNN: the 3 int32 host status words; SPECTRAL_DENSE: the
+    #: symmetry word, or 0; else 0.
     var status: Int
     #: SPECTRAL_RBF: gamma; else 0.
     var scale: Float64
