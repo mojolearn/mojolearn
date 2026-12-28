@@ -25,14 +25,15 @@ comptime SM_WORDS = 38
 #: the k-sample, goodness-of-fit, normality and exact tests' (x_prep/stats_ktests.mojo SK_BASE): 568
 comptime SK_FIRST = SM_FIRST + SM_WORDS
 comptime SK_TESTS_WORDS = 41
-#: the one-sample rows, a word a law code of core/special_tails_eval.mojo (x_prep/stats_ktests.mojo SK_DIST): 609
+#: the one-sample rows, a word a law code of core/law_codes.mojo (x_prep/stats_rows.mojo; x_prep/stats_ktests.mojo SK_DIST): 609
 comptime SK_ROWS = SK_FIRST + SK_TESTS_WORDS
-#: the law codes (ST_DIST_COUNT), and where three runs of them begin: core/contin_d64.mojo's 36 (ST_MORE), core/contin_laws.mojo's
-#: 56 maps (ST_MORE + CONT_COUNT), and the further laws on whole numbers with the laws whose tails are an integral behind them
-#: (ST_DISC_MORE)
+#: the law codes (ST_DIST_COUNT of core/law_codes.mojo), and where the groups after the first begin: core/contin_d64.mojo's 36
+#: (ST_MORE), the two halves of the 56 maps (ST_MAPS, ST_MAPS_MORE), and the further laws on whole numbers with the laws whose tails
+#: are an integral behind them (ST_DISC_MORE)
 comptime LAW_CODES = 130
 comptime LAW_CODE_MORE = 13
 comptime LAW_CODE_MAPS = 49
+comptime LAW_CODE_MAPS_MORE = 77
 comptime LAW_CODE_LAST = 105
 #: the maximum-likelihood fits' (x_prep/stats_fit.mojo): 739
 comptime SF_BASE = SK_ROWS + LAW_CODES
