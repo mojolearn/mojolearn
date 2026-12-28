@@ -6,6 +6,13 @@ node's arguments mapping, its SAVED form, holds where the function takes an arra
 autograd/function_bind.mojo does, from a call written as the reference writes it (lane w885).
 
   {"@input": i}                         tensor i of the node's inputs
+  {"@input": i, "@inplace": true}       tensor i WRITTEN IN PLACE by the function (lane w998: torch.nn.init's tensor,
+                                        clip_grad_norm_'s gradients, an out=): the function writes the tensor's own words,
+                                        every handle of the tensor reads the new values, and the tensors recorded from its
+                                        old ones are refused a backward (autograd/ops_api.mojo `_function_lend_written`)
+  {"@input": i, "@complex": true}       tensor i, float32 pairs whose last axis is 2, read as complex64 without that axis
+                                        (lane w998, the marker of lanes w916a and w930): the same words, no copy. A tensor
+                                        an earlier function answered as complex needs no mark: its field says it
   {"@input": [i, j, k]}                 an ARRAY LIST: tensors i, j and k, in that order (kruskal's samples, waverec's
                                         coefficients); a named list's items are arguments of their own, "graph.atom_ptr"
   {"@sparse": "csr", "data": {"@input": i}, "indices": {"@input": j}, "indptr": {"@input": k}, "shape": [r, c]}
@@ -90,6 +97,22 @@ comptime FN_ARG_STATE = 5
 #: lane w887: a table, its columns by name (its place in `tables`)
 comptime FN_ARG_TABLE = 6
 comptime FN_TABLE_MARK = "@table"
+#: lane w998: a tensor the function writes in place, and a tensor of float32 pairs read as complex64 (module note). Forms
+#: of their own, so the lending of a plain tensor (FN_ARG_INPUT) tests nothing for them.
+#: Lane w998a: THE MARKED FORMS are every form from FN_ARG_MARKED up. A node that has one says so in ONE word of its
+#: plan (autograd/function_node.mojo `FnPlan.special`), read once a call, and its arguments are then lent by
+#: `_function_lend_marked` (autograd/ops_api.mojo); a node without one takes the lending it took before these forms
+#: existed, statement for statement, and tests none of them. A written tensor given ALONE (torch.nn.init.eye_'s tensor,
+#: an out=) is the tensor the node answers, as the reference returns its argument; one that is an item of a LIST
+#: (clip_grad_norm_'s gradients) is a form of its own, and the function's own answer stands. FN_ARG_STATE_HELD: the
+#: state an estimator node runs on when the node's PLAN holds it (`fn_state_held`), which no input names.
+comptime FN_ARG_MARKED = 7
+comptime FN_ARG_WRITTEN = 7
+comptime FN_ARG_WRITTEN_ITEM = 8
+comptime FN_ARG_PAIRS = 9
+comptime FN_ARG_STATE_HELD = 10
+comptime FN_INPLACE_MARK = "@inplace"
+comptime FN_COMPLEX_MARK = "@complex"
 #: capi MOJOLEARN_X_TABLE, MOJOLEARN_COLUMN_NUMBERS and the words of a table, a column piece and a strided descriptor
 #: (core/admission_table.mojo TABLE_X, TABLE_COLUMN_NUMBERS; core/admission_array.mojo ADMIT_STRIDED_WORDS), restated: the
 #: table's admission is no part of a session
@@ -299,6 +322,8 @@ def fn_array_argument(who: String, key: String, doc: JsonDoc, node: Int, mut key
     if json_kind(doc, node) == JSON_ARRAY:
         for i in range(json_count(doc, node)):  # small-loop(the list's items)
             _one_array(who, key, doc, json_item(doc, node, i), keys, inputs, args)
+            if args.forms[len(args.forms) - 1] == FN_ARG_WRITTEN:  # lane w998a: written as an item of a list
+                args.forms[len(args.forms) - 1] = FN_ARG_WRITTEN_ITEM
         return
     _one_array(who, key, doc, node, keys, inputs, args)
 
@@ -312,6 +337,13 @@ def fn_state_argument(who: String, key: String, doc: JsonDoc, node: Int, mut key
             + "node answered")
     var one = _input_number(who, key, doc, mark, args.used)
     _entry(key, one, FN_ARG_STATE, 0, keys, inputs, args)
+
+
+def fn_state_held(key: String, mut keys: List[String], mut inputs: List[Int], mut args: FnArgs):
+    """Lane w998: the state an estimator node runs on when the node's PLAN holds it (an object of the caller's own given as
+    the estimator, autograd/member_node.mojo `member_plan_read`): the state's array argument, of no input (-1), under a
+    form of its own (FN_ARG_STATE_HELD), so that what reads an input's state (FN_ARG_STATE) tests nothing for it."""
+    _entry(key, -1, FN_ARG_STATE_HELD, 0, keys, inputs, args)
 
 
 def _one_array(who: String, key: String, doc: JsonDoc, node: Int, mut keys: List[String], mut inputs: List[Int],
@@ -332,6 +364,17 @@ def _one_array(who: String, key: String, doc: JsonDoc, node: Int, mut keys: List
         var one = _input_number(who, key, doc, mark, args.used)
         _entry(key, one, FN_ARG_INPUT, 0, keys, inputs, args)
         return
+    if mark >= 0 and text < 0 and json_count(doc, node) == 2:
+        # lane w998: a tensor written in place, or float32 pairs read as complex64 (module note); the mark's value is true
+        var written = json_member(doc, node, FN_INPLACE_MARK)
+        var said = written if written >= 0 else json_member(doc, node, FN_COMPLEX_MARK)
+        if said >= 0:
+            if json_kind(doc, said) != JSON_TRUE:
+                raise Error("TypeError: Session.function: " + who + ": argument '" + key + "': \"@inplace\" and "
+                    + "\"@complex\" stand beside \"@input\" with the value true, or are left out")
+            var one = _input_number(who, key, doc, mark, args.used)
+            _entry(key, one, FN_ARG_WRITTEN if written >= 0 else FN_ARG_PAIRS, 0, keys, inputs, args)
+            return
     if mark >= 0 and text >= 0 and json_count(doc, node) == 2 and json_kind(doc, text) == JSON_STRING:
         var one = _input_number(who, key, doc, mark, args.used)
         args.fields.append(json_string(doc, text))

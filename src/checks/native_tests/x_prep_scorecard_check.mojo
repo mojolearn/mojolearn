@@ -40,7 +40,7 @@ from x_prep.scorecard import (
     ScF, ScI, SC_PREBIN_QUANTILE, SC_TREND_ASCENDING, SC_TREND_DESCENDING, SC_STATUS_OPTIMAL, SC_STATUS_INFEASIBLE,
     SCO_NBINS, SCO_NSPLITS, SCO_STATUS, SCO_HEAD, SCF_IV, SCF_HEAD, SC_METRIC_INDICES, SC_PSI_GIVEN, SC_KS_TWO_SIDED,
     SC_KS_LESS, SC_KS_GREATER, SC_KS_EXACT, SC_KS_OF, SC_KS_OI, SC_KS_TILE, sc_ks_k, SC_COV_NONROBUST, SC_LOGIT_SCALARS, SC_SCALE_PDO_ODDS,
-    sc_round_half_even, sc_key_value, sc_row_stats, sc_oi_stride, sc_of_stride, sc_psi_oi_stride, sc_psi_of_stride,
+    sc_round_half_even, sc_round_split, sc_key_value, sc_row_stats, sc_oi_stride, sc_of_stride, sc_psi_oi_stride, sc_psi_of_stride,
     sc_points_scale_unit, sc_ndtri, sc_logit_conf_int,
 )
 from x_prep.ks_record import SC_KS_ASYMP, SC_KS_AUTO, SC_KS_AUTO_MAX_N, sc_ks_tail_asked
@@ -65,6 +65,11 @@ def test_round_and_keys() raises:
     require(sc_round_half_even(Float32(-2.5)) == Float32(-2), "-2.5 -> -2")
     require(sc_round_half_even(Float32(-1.6)) == Float32(-2), "-1.6 -> -2")
     require(sc_round_half_even(Float32(0.49)) == Float32(0), "0.49 -> 0")
+    # split_digits: scale 10^digits, or -k for -k digits (1250 / 100 is a half, to the even 12)
+    require(sc_round_split(Float32(4.96), 10) == Float32(5), "4.96 to one decimal -> 5")
+    require(sc_round_split(Float32(1250), -2) == Float32(1200), "1250 to -2 digits -> 1200")
+    require(sc_round_split(Float32(-17), -1) == Float32(-20), "-17 to -1 digits -> -20")
+    require(sc_round_split(Float32(3.0e38), -39) == Float32(0), "3e38 to -39 digits -> 0")
     var vals: List[Float32] = [-3.25, -0.0, 0.0, 1.5, 1.0e-30, 7.0e20]
     for i in range(len(vals)):  # small-loop: six words
         require(sc_key_value(key(vals[i])) == vals[i], "key inverse of value " + String(i))
@@ -90,9 +95,9 @@ def _fit(mut x: List[Float32], mut y: List[Int32], n: Int, trend: Int, min_nb: I
     var cb = List[Int32](length=1, fill=Int32(0))
     var entry: NativeDescriptorCall = scorecard_ops_host_v1
     var addrs: List[Int] = [_fa(x), _ia(y), _ia(kinds), _fa(special), _ia(outi), _fa(outf), _fa(cv), _ia(cb)]
-    # n, d, s, method, M, min_prebin, min_bin, max_bin, min_nb, max_nb, trend, min_ev, min_nev, cat_min, has_cat,
-    # max_ev, max_nev
-    var ints: List[Int] = [n, 1, s, SC_PREBIN_QUANTILE, 3, 1, 0, 0, min_nb, 3, trend, 0, 0, 0, 0, 0, 0]
+    # n, d, s, method, M, min_prebin, min_bin, max_bin, min_nb, max_nb, trend, min_ev, min_nev, cat_cutoff's low word,
+    # has_cat, max_ev, max_nev, cat_cutoff's high word
+    var ints: List[Int] = [n, 1, s, SC_PREBIN_QUANTILE, 3, 1, 0, 0, min_nb, 3, trend, 0, 0, 0, 0, 0, 0, 0]
     var floats: List[Float64] = [0.0, 0.0, 0.0]
     _ = native_descriptor_call(entry, SC_OP_BIN_FIT, addrs, ints, floats)
     _ = kinds^
@@ -417,7 +422,7 @@ def _refused(op: Int, na: Int, np: Int, nf: Int) -> Bool:
 
 def test_table_spans() raises:
     require(SC_OPERATION_COUNT == 9, "nine operations")
-    require(not _refused(SC_OP_BIN_FIT, 8, 17, 3), "BIN_FIT's spans")
+    require(not _refused(SC_OP_BIN_FIT, 8, 18, 3), "BIN_FIT's spans")
     require(_refused(SC_OP_BIN_FIT, 8, 15, 3), "BIN_FIT with 15 integers")
     require(not _refused(SC_OP_LOGIT, 7, 4, 2), "LOGIT's spans")
     require(_refused(SC_OPERATION_COUNT, 0, 0, 0), "an unknown operation")

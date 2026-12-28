@@ -634,8 +634,10 @@ def msel_scorer_row(code: Int, opts: MselScorerOptions, sel_base: Int) raises ->
         row.param_word = opts.param_word
     row.refuse_word = opts.refuse_word
     if opts.flag >= 0:
+        # (lane w1001: roc_auc_score's `average`, by average_precision's codes, which its multilabel targets alone read:
+        # model_selection/msel_scorer_multilabel.mojo)
         var flag_row = (row.family == _F_LOG_LOSS or row.family == _F_TOP_K or row.family == _F_BRIER
-                        or row.family == _F_AP or msel_scorer_mi(row)
+                        or row.family == _F_AP or row.family == _F_ROC or msel_scorer_mi(row)
                         or (row.family == _F_LABEL and row.metric == LBL_BALANCED) or row.family == _F_KAPPA)
         if not flag_row:
             raise Error("RuntimeError: a normalize or adjusted flag on a search scorer that takes none")

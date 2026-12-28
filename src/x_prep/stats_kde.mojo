@@ -245,7 +245,15 @@ def kd_box_unit(t: Int, f: FP, q: IP):
     var s = D64_ZERO
     for i in range(t * KD_BLOCK, min(p(q, 2), (t + 1) * KD_BLOCK)):  # one block's data points
         var x = _get_d(f, p(q, 0) + 2 * i)
-        var inside = dsub(sd_ndtr(ddiv(dsub(high, x), spread)), sd_ndtr(ddiv(dsub(low, x), spread)))
+        # an interval above the point is read by its mirror image, below it: from two values next to 1 a far one kept 1e-16 of 1
+        # (audit w1002a). Plain tails: both arguments are rounded quotients
+        var from_ = ddiv(dsub(low, x), spread)
+        var upto = ddiv(dsub(high, x), spread)
+        if dgt(from_, D64_ZERO):
+            var turned = dneg(from_)
+            from_ = dneg(upto)
+            upto = turned
+        var inside = dsub(sd_ndtr(upto), sd_ndtr(from_))
         s = dadd(s, dmul(_get_d(f, p(q, 1) + 2 * i), inside))
     _put_d(f, p(q, 5) + 2 * t, s)
 

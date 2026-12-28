@@ -1,0 +1,8 @@
+diff --git a/interpolate/triangle_cells.mojo b/interpolate/triangle_cells.mojo
+--- a/interpolate/triangle_cells.mojo
++++ b/interpolate/triangle_cells.mojo
+@@ -439,3 +439,3 @@
+             t = to_next
+-    if deq(area, D64_ZERO):  # a caller's triangle on one line holds no point (scipy's find_simplex): one of the line is beside it
++    if False:  # SABOTAGE w992-flat-triangle-holds: a point stays in a triangle of no area
+         var flat = t

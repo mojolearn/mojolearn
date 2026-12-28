@@ -5,7 +5,8 @@
 arithmetic step a launch of a kernel over mixedmodels/lmm_words.mojo's body (the body the host column runs).
 
 ONCE PER FIT: the rows uploaded in input order, gathered into group order (one thread per position), the
-sufficient statistics (one thread per group). ONE OBJECTIVE EVALUATION: theta (the optimizer's trial point, its
+sufficient statistics (one thread per element of a block of rows, then one per element of a group for its blocks:
+mixedmodels/blocks_words.mojo). ONE OBJECTIVE EVALUATION: theta (the optimizer's trial point, its
 q (q + 1) / 2 words) uploaded, the factor L (one thread), the leaves (one thread per leaf of MMW_LEAF_GROUPS groups),
 the tree levels (one launch each), the finish (one thread: the p x p Cholesky, beta, RSS, the objective); the driver
 reads the three result words. The Nelder-Mead decisions (mixedmodels/nm.mojo) are the driver loop of both columns:
@@ -21,10 +22,12 @@ from mixedmodels.common import F64P, I32P, MmLayout, mm_theta_count, mm_theta_id
 from mixedmodels.wptr import mm_wptr, mm_sptr
 from mixedmodels.gee_words import WP, SP
 from mixedmodels.device_common import (
-    MMW_TPB, MMW_CTX_SLOT, mmw_gid, mmw_grid, mmw_up, mmw_zeros, mmw_tree_device, mmw_gather_device,
+    MMW_TPB, MMW_CTX_SLOT, mmw_gid, mmw_grid, mmw_up, mmw_zeros, mmw_tree_device, _dp,
 )
+from mixedmodels.blocks import BlockPlan, MMW_LAUNCH_STEPS
 from mixedmodels.lmm_words import (
-    I32W, lmm_stat_width, lmm_eval_width, lmm_work_width, mmw_theta_lower, lmm_suff_body_w, lmm_leaf_w,
+    I32W, lmm_stat_width, lmm_eval_width, lmm_work_width, mmw_theta_lower, mm_gather_part_w, lmm_suff_unit_w,
+    lmm_suff_fold_w, lmm_leaf_w,
     lmm_finish_w, lmm_cov_w, lmm_blup_w, mm_fitted_row_w, LMM_EV_F, LMM_EV_RSS, LMM_EV_LEN,
     lmm_hess_width, lmm_hess_work_width, lmm_hess_finish_width, lmm_hess_leaf_w, lmm_hess_cov_w,
 )
@@ -35,11 +38,31 @@ from mixedmodels.nm import MmNelderMead
 # ---------------------------------------------------------------- kernels (each calls one body; none calls another)
 
 
-def lmm_suff_kernel(y: WP, x: WP, z: WP, p: Int32, q: Int32, starts: SP, st: WP, groups: Int32):
-    var g = mmw_gid()
-    if g >= Int(groups):
+def lmm_rows_kernel(y: WP, x: WP, z: WP, p: Int32, q: Int32, order: SP, rows: WP, n: Int32):
+    """Row [z, x, y] of each sorted position."""
+    var k = mmw_gid()
+    if k >= Int(n):
         return
-    lmm_suff_body_w(y, x, z, Int(p), Int(q), starts, g, st)
+    var to = k * (Int(q) + Int(p) + 1)
+    mm_gather_part_w(k, z, Int(q), order, rows, to)
+    mm_gather_part_w(k, x, Int(p), order, rows, to + Int(q))
+    mm_gather_part_w(k, y, 1, order, rows, to + Int(q) + Int(p))
+
+
+def lmm_suff_kernel(rows: WP, p: Int32, q: Int32, starts: SP, cut: SP, groups: Int32, st: WP, first: Int64, count: Int32):
+    """The elements first .. first + count - 1 of the blocks' statistics, one a thread."""
+    var i = mmw_gid()
+    if i >= Int(count):
+        return
+    lmm_suff_unit_w(Int(first) + i, rows, Int(p), Int(q), starts, cut, Int(groups), st)
+
+
+def lmm_suff_fold_kernel(p: Int32, q: Int32, cut: SP, groups: Int32, st: WP, first: Int64, count: Int32):
+    """The elements first .. first + count - 1 of the groups' statistics, one a thread."""
+    var i = mmw_gid()
+    if i >= Int(count):
+        return
+    lmm_suff_fold_w(Int(first) + i, Int(p), Int(q), cut, Int(groups), st)
 
 
 def lmm_lower_kernel(theta: WP, q: Int32, lw: WP):
@@ -103,6 +126,33 @@ def mm_fitted_kernel(n: Int32, x: WP, z: WP, codes: I32W, p: Int32, q: Int32, be
 # ---------------------------------------------------------------- the driver
 
 
+def lmm_suff_device(ctx: DeviceContext, y: DeviceBuffer[DType.uint64], x: DeviceBuffer[DType.uint64],
+                    z: DeviceBuffer[DType.uint64], n: Int, p: Int, q: Int, order: DeviceBuffer[DType.int64],
+                    rows: DeviceBuffer[DType.uint64], starts: DeviceBuffer[DType.int64], plan: BlockPlan,
+                    cut: DeviceBuffer[DType.int64], st: DeviceBuffer[DType.uint64]) raises:
+    """The groups' sufficient statistics into `st` (the words of every block), from the input rows: a thread a row for
+    `rows` (n (q + p + 1) words), a thread an element of a block of rows, then a thread an element of a group for its
+    blocks. `cut` is plan.cut. The caller holds the buffers past its wait."""
+    ctx.enqueue_function[lmm_rows_kernel](_dp(y), _dp(x), _dp(z), Int32(p), Int32(q), _dp(order), _dp(rows), Int32(n),
+                                          grid_dim=mmw_grid(n), block_dim=MMW_TPB)
+    var width = lmm_stat_width(p, q)
+    var units = plan.blocks() * width
+    var most = MMW_LAUNCH_STEPS // (4 * plan.rows)
+    for first in range(0, units, most):  # driver-loop: over the slices of a step (a launch's length)
+        var count = min(most, units - first)
+        ctx.enqueue_function[lmm_suff_kernel](_dp(rows), Int32(p), Int32(q), _dp(starts), _dp(cut), Int32(plan.groups),
+                                              _dp(st), Int64(first), Int32(count), grid_dim=mmw_grid(count),
+                                              block_dim=MMW_TPB)
+    if plan.most < 2:
+        return
+    units = plan.groups * width
+    most = max(MMW_LAUNCH_STEPS // plan.most, 1)
+    for first in range(0, units, most):  # driver-loop: over the slices of a step (a launch's length)
+        var count = min(most, units - first)
+        ctx.enqueue_function[lmm_suff_fold_kernel](Int32(p), Int32(q), _dp(cut), Int32(plan.groups), _dp(st),
+                                                   Int64(first), Int32(count), grid_dim=mmw_grid(count), block_dim=MMW_TPB)
+
+
 struct LmmDevice(Movable):
     """The device buffers of one fit (named past the last drain by the owner)."""
     var st: DeviceBuffer[DType.uint64]
@@ -114,9 +164,9 @@ struct LmmDevice(Movable):
     var beta: DeviceBuffer[DType.uint64]
     var ev: DeviceBuffer[DType.uint64]
 
-    def __init__(out self, ctx: DeviceContext, g_count: Int, p: Int, q: Int) raises:
+    def __init__(out self, ctx: DeviceContext, g_count: Int, blocks: Int, p: Int, q: Int) raises:
         var leaves = mm_leaf_count(g_count)
-        self.st = mmw_zeros(ctx, g_count * lmm_stat_width(p, q))
+        self.st = ctx.enqueue_create_buffer[DType.uint64](blocks * lmm_stat_width(p, q))  # written before it is read
         self.theta = mmw_zeros(ctx, mm_theta_count(q))
         self.lw = mmw_zeros(ctx, q * q)
         self.parts = mmw_zeros(ctx, leaves * lmm_eval_width(p))
@@ -160,13 +210,12 @@ def lmm_fit_device(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: In
     var d_codes = ctx.enqueue_create_buffer[DType.int32](n)
     ctx.enqueue_copy(dst_buf=d_codes, src_ptr=MutPointer[Int32, MutUntrackedOrigin](
         unsafe_from_address=Int(codes)).unsafe_origin_cast[MutAnyOrigin]())
-    var d_y = mmw_gather_device(ctx, d_yin, 1, d_order, n)
-    var d_x = mmw_gather_device(ctx, d_xin, p, d_order, n)
-    var d_z = mmw_gather_device(ctx, d_zin, q, d_order, n)
-    var b = LmmDevice(ctx, g_count, p, q)
-    ctx.enqueue_function[lmm_suff_kernel](d_y.unsafe_ptr(), d_x.unsafe_ptr(), d_z.unsafe_ptr(), Int32(p), Int32(q),
-                                          d_starts.unsafe_ptr(), b.st.unsafe_ptr(), Int32(g_count),
-                                          grid_dim=mmw_grid(g_count), block_dim=MMW_TPB)
+    var plan = BlockPlan(layout.starts, lmm_stat_width(p, q), 1 << 60)  # no batches: the statistics stay for the fit
+    var b = LmmDevice(ctx, g_count, plan.blocks(), p, q)
+    var d_cut = ctx.enqueue_create_buffer[DType.int64](g_count + 1)
+    ctx.enqueue_copy(dst_buf=d_cut, src_ptr=mm_sptr(plan.cut))
+    var d_rows = ctx.enqueue_create_buffer[DType.uint64](n * (q + p + 1))
+    lmm_suff_device(ctx, d_yin, d_xin, d_zin, n, p, q, d_order, d_rows, d_starts, plan, d_cut, b.st)
     var ev = List[Float64](length=LMM_EV_LEN, fill=0.0)
     var start = mm_theta_identity(q)
     lmm_eval_device(ctx, b, start, g_count, n, p, q, reml, ev)
@@ -248,9 +297,9 @@ def lmm_fit_device(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: In
     _ = d_xin^
     _ = d_zin^
     _ = d_codes^
-    _ = d_y^
-    _ = d_x^
-    _ = d_z^
+    _ = d_rows^
+    _ = d_cut^
+    _ = len(plan.cut)
     _ = b^
     _ = d_cov_fe^
     _ = d_xinv^

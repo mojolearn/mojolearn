@@ -120,7 +120,7 @@ from core.member_set_run import (
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CALIB_FAST_HOST_FOLDS.ab-outcome-3.patch
 from xtrees.trees_meta_vote_run import VoteMember, VoteRows, member_f32_block
 from xtrees.glue_calls import (
-    xt_accumulate, xt_accumulate_cols, xt_gather_f32, xt_gather_i32, xt_scatter, xt_transpose_f64,
+    xt_accumulate, xt_accumulate_cols, gather_view_f32, xt_gather_i32, xt_scatter, xt_transpose_f64,
     xt_indicator_codes, xt_platt_fit, xt_isotonic_fit, xt_iota_i32,
 )
 
@@ -760,11 +760,9 @@ def meta_cal_place_scores(glue: EntryRef, place: CalPlace, blk: Int, blk_rows: I
                 rows_at = Int(rows.unsafe_ptr())
             var one: List[Int32] = [Int32(place.pick)]
             var col = List[Float32](length=max(blk_rows, 1), fill=0.0)
-            _ = xt_gather_f32(glue, blk, rows_at, Int(one.unsafe_ptr()), Int(col.unsafe_ptr()), blk_rows, blk_cols,
-                              blk_rows, 1)
+            gather_view_f32(glue, blk, blk_rows, blk_cols, rows_at, blk_rows, Span(one), 1, col)
             _ = xt_accumulate(glue, acc, Int(col.unsafe_ptr()), n, 1.0)
             _ = len(rows)  # read through their addresses by the ops above
-            _ = len(one)
             _ = len(col)
         # pick -1: S stays zero (a fold holding only code 0, ensemble=False)
         return
@@ -818,8 +816,7 @@ def calibrated_fit_scores_run(glue: EntryRef, mut run: MemberSetRun, plan: CalFi
                                      VoteRows(plan.x, plan.x_rows, d, te_x, nte, plan.scope, plan.pin, took_at), s)
         else:
             var xte = List[Float32](length=nte * d, fill=0.0)
-            _ = xt_gather_f32(glue, plan.x, te_x, Int(cols.unsafe_ptr()), Int(xte.unsafe_ptr()), plan.x_rows, d, nte,
-                              d)
+            gather_view_f32(glue, plan.x, plan.x_rows, d, te_x, nte, Span(cols), d, xte)
             which = _cal_fold_scores(glue, run, plan, f, Int(iota.unsafe_ptr()), VoteRows(Int(xte.unsafe_ptr()), nte, d),
                                      s)
             _ = len(xte)

@@ -1,0 +1,18 @@
+diff --git a/autograd/member_node.mojo b/autograd/member_node.mojo
+index d607c03a7d..8520f4616d 100644
+--- a/autograd/member_node.mojo
++++ b/autograd/member_node.mojo
+@@ -1120,11 +1120,11 @@ def member_function_states(out_names: List[String], out_kinds: List[Int], mask:
+                         family = _field_word(kept[].arrays[i].data, 0)
+                         state = _field_word(kept[].arrays[i].data, 1)
+                     else:
+-                        state = _field_word(kept[].arrays[i].data, 0)
++                        state = 0  # SABOTAGE w998a-function-state-number-kept: a state answered as a number stays a number
+         if state == 0 and scalar_at >= 0 and scalar_at < len(scalars):
+             var said = scalars[scalar_at]
+             if said == said and said >= 4294967296.0:  # (a state's handle is 2^32 or more; an absent one is NaN or 0)
+-                state = Int(said)
++                state = 0  # SABOTAGE w998a-function-state-number-kept
+         if state == 0:
+             continue  # (not in this call: the output stays what the call answered)
+         if family < 0:

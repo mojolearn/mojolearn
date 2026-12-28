@@ -1,0 +1,12 @@
+diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -475,7 +475,7 @@
+         # optbinning 1.1.0 binning/outlier.py `RangeDetector`, 'HDI': the shortest of the intervals from the i-th sorted value to
+         # the (i + s)-th, s = ceil(interval_length cnt), the first on a tie. (Where s is all the values, optbinning's search is over
+         # nothing and numpy raises; here the interval is the whole range, so no value is an outlier)
+-        var step = dceil_int(dmul(_word64(x, SCX_A), dfrom_int(cnt)))
++        var step = dto_int(dmul(_word64(x, SCX_A), dfrom_int(cnt)))  # SABOTAGE w991-woe-hdi-rounds-down (audit w991a)
+         low = _rec64(u, base)
+         high = _rec64(u, base + min(step, cnt - 1))
+         var width = dsub(high, low)

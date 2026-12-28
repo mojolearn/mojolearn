@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_scorer_multilabel.mojo b/model_selection/msel_scorer_multilabel.mojo
+--- a/model_selection/msel_scorer_multilabel.mojo
++++ b/model_selection/msel_scorer_multilabel.mojo
+@@ -239,7 +239,7 @@
+             else:
+                 sides.called[at] = Int32(Int(numbers.values[first + Int(answers[at])]))
+             first += counts[j]
+-    if row.family == _F_ACCURACY or (row.family == _F_COUNT and row.metric != _CNT_HAMMING):
++    if row.family == _F_ACCURACY or row.family == _F_COUNT:  # SABOTAGE w1001-hamming-by-row: a row counts once
+         # a row is right when every output is: its class 1 against a prediction of 1 or 0
+         var ones = List[Int32](length=max(count, 1), fill=Int32(1))
+         var right = List[Int32](length=max(count, 1), fill=Int32(1))

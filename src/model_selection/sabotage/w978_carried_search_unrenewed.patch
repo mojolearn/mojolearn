@@ -2,11 +2,11 @@ diff --git a/model_selection/meta_admit_search.mojo b/model_selection/meta_admit
 --- a/model_selection/meta_admit_search.mojo
 +++ b/model_selection/meta_admit_search.mojo
 @@ -2903,7 +2903,7 @@
-     admission refused never reached it. Once per META candidate per fit."""
+     released, as a candidate whose own admission refused never reached it. Once per META candidate per fit."""
      var last = len(nested) - 1
      try:
 -        if _candidate_carries(nested[last]):
 +        if False and _candidate_carries(nested[last]):  # SABOTAGE w978-carried-search-unrenewed (lane w978): the search below a search's candidate keeps the plan of its construction
              _candidate_renewed(nested[last], y, classes, rows, cols, fit_keys, fit_values, owner)
-     except error:
-         var refused = nested.pop()
+         # lane w1001: a candidate that is an RFECV or a SequentialFeatureSelector, made from its named values
+         var mode = selector_mode(nested[last].name)

@@ -27,6 +27,7 @@ from core.host_finite_scan import host_all_finite_f64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.host_ran import HOST_RAN_REPORTS
+from core.hostptr import f64_ptr
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.neural_context import process_ctx
 from core.result_array import result_ran_on_cpu
@@ -53,7 +54,7 @@ comptime _INF = Float64(1.7976931348623157e308)  # above it: infinite
 # Every function here that takes complex values is linear in them with real weights, so they are twice as many real curves: an
 # axis more, the last, that holds the two parts (lane w992). `ip_pairs_axis` writes it into the request's extents before the
 # function reads them; the function's own words do not know of it but where its answer is made (`ip_alloc`) and where a
-# point outside takes a real number (`ip_outside_words`).
+# point outside takes a number (`ip_outside_words`, `ip_outside_given`).
 
 
 @always_inline
@@ -172,6 +173,22 @@ def ip_outside_words(below: Float64, above: Float64, pairs: Bool) -> List[Float6
     if pairs:
         words[2] = 0.0
         words[3] = 0.0
+    return words^
+
+
+def ip_outside_given(address: Int, count: Int, cols: Int, pairs: Bool, refusal: String) raises -> List[Float64]:
+    """`ip_outside_words` of fill values lent as an array (`count` float64 words at `address`): a row of two is a complex
+    number, its real part first, and a list (`cols` 0) is of real ones; two of them are the value below and the one above."""
+    var parts = max(cols, 1)
+    var several = count // parts
+    if several < 1 or several > 2 or cols == 1 or cols > 2 or (cols == 2 and not pairs):
+        raise Error(refusal)
+    var given = f64_ptr(address)
+    var above = (several - 1) * parts
+    var words = ip_outside_words(given[unsafe_offset=0], given[unsafe_offset=above], pairs)
+    if cols == 2:
+        words[2] = given[unsafe_offset=1]
+        words[3] = given[unsafe_offset=above + 1]
     return words^
 
 

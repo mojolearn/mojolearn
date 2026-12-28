@@ -76,9 +76,9 @@ from std.math import sqrt, inf
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
-from survival.common import F64P, WP, mul, logd, expd, tasks_for, sort_ids, segments, normal_quantile
+from survival.common import F64P, mul, logd, expd, tasks_for, sort_ids, segments, normal_quantile
 from survival.scan import fixed_column_sums
-from survival.w64 import WP64, wp
+from survival.w64 import WP64, wp, words_of, floats_of, places_of
 from survx.aft_newton import (
     NS_LL, NS_FLAG, NS_ACC, NS_PEN, NS_PREC, NS_RPREC, NS_Q, NS_LOC, AFT_RUNNING, AFT_CONVERGED, ns_b, ns_cb, ns_grad, ns_hess, ns_len,
     ns_sums, aft_start_body, aft_direction_body, aft_candidate_body, aft_accept_body, aft_state_errors,
@@ -168,15 +168,15 @@ struct AftSteps(Movable):
         var big_p = self.big_p
         var width = self.width
         var kind = self.kind
-        var zw = wp(Int(self.z.unsafe_ptr()))
-        var yw = wp(Int(self.y.unsafe_ptr()))
+        var zw = words_of(self.z)
+        var yw = words_of(self.y)
         var dw = wp(Int(self.d))
         var ww = wp(Int(self.wt))
         var bw = ns.unsafe_offset(at_b)
-        var rw = wp(Int(self.rows.unsafe_ptr()))
+        var rw = words_of(self.rows)
         var units = tasks_for(n, n * (4 * width + 96))  # a row: the scale's exponential and the family's two or three
         var chunk = host_predict_chunk(n, units)
-        var aw = wp(Int(self.za.unsafe_ptr()))
+        var aw = words_of(self.za)
         var lay = self.lay
         var plain = lay.plain(kind)
 
@@ -190,7 +190,7 @@ struct AftSteps(Movable):
                 aft_row_body[False](i, kind, zw, p, yw, dw, ww, bw, big_p, width, rw, aw, lay.ic, lay.q, lay.sc)
 
         host_parallelize(rows, units)
-        fixed_column_sums(F64P(unsafe_from_address=Int(self.rows.unsafe_ptr())), n, width,
+        fixed_column_sums(floats_of(self.rows), n, width,
                           F64P(unsafe_from_address=Int(ns.unsafe_offset(ns_sums(big_p)))))
 
 
@@ -233,10 +233,10 @@ def aft_standardize(x: F64P, n: Int, p: Int, mean: List[Float64], std: List[Floa
     var z = List[Float64](length=max(n * p, 1), fill=0.0)
     if p == 0:
         return z^
-    var zw = wp(Int(z.unsafe_ptr()))
+    var zw = words_of(z)
     var xw = wp(Int(x))
-    var mw = wp(Int(mean.unsafe_ptr()))
-    var sw = wp(Int(std.unsafe_ptr()))
+    var mw = words_of(mean)
+    var sw = words_of(std)
     var units = tasks_for(n, n * p * 8)  # a division a cell
     var chunk = host_predict_chunk(n, units)
 
@@ -251,7 +251,7 @@ def aft_standardize(x: F64P, n: Int, p: Int, mean: List[Float64], std: List[Floa
 def aft_log_times(t: F64P, n: Int) -> List[Float64]:
     """log t of every duration, one row per task unit (survx/aft_body.mojo `aft_log_body`)."""
     var y = List[Float64](length=max(n, 1), fill=0.0)
-    var yw = wp(Int(y.unsafe_ptr()))
+    var yw = words_of(y)
     var tw = wp(Int(t))
     var units = tasks_for(n, 32 * n)  # a logarithm a row
     var chunk = host_predict_chunk(n, units)
@@ -269,8 +269,8 @@ def aft_start(y: List[Float64], wt: F64P, n: Int, intercept: Bool = True) -> Tup
     the pinned starting point (module docstring THE FIT), two fixed-order column sums; the passes and the two scalar
     steps are survx/aft_body.mojo's `aft_start_*_body`, the device column's too."""
     var work = List[Float64](length=max(n, 1) * 2, fill=0.0)
-    var wkw = wp(Int(work.unsafe_ptr()))
-    var yw = wp(Int(y.unsafe_ptr()))
+    var wkw = words_of(work)
+    var yw = words_of(y)
     var ww = wp(Int(wt))
     var units = tasks_for(n, n)
     var chunk = host_predict_chunk(n, units)
@@ -281,11 +281,10 @@ def aft_start(y: List[Float64], wt: F64P, n: Int, intercept: Bool = True) -> Tup
 
     host_parallelize(first, units)
     var sums = List[Float64](length=2, fill=0.0)
-    fixed_column_sums(F64P(unsafe_from_address=Int(work.unsafe_ptr())), n, 2,
-                      F64P(unsafe_from_address=Int(sums.unsafe_ptr())))
+    fixed_column_sums(floats_of(work), n, 2, floats_of(sums))
     var st = List[Float64](length=3, fill=0.0)
-    var stw = wp(Int(st.unsafe_ptr()))
-    aft_start_mid_body(wp(Int(sums.unsafe_ptr())), stw, intercept)
+    var stw = words_of(st)
+    aft_start_mid_body(words_of(sums), stw, intercept)
     _ = len(sums)  # the body reads sums through its address: keep it alive past the call
 
     def second(unit: Int) {imm chunk, imm n, imm yw, imm ww, imm stw, imm wkw}:
@@ -294,9 +293,8 @@ def aft_start(y: List[Float64], wt: F64P, n: Int, intercept: Bool = True) -> Tup
 
     host_parallelize(second, units)
     var spread = List[Float64](length=1, fill=0.0)
-    fixed_column_sums(F64P(unsafe_from_address=Int(work.unsafe_ptr())), n, 1,
-                      F64P(unsafe_from_address=Int(spread.unsafe_ptr())))
-    aft_start_finish_body(wp(Int(spread.unsafe_ptr())), stw)
+    fixed_column_sums(floats_of(work), n, 1, floats_of(spread))
+    aft_start_finish_body(words_of(spread), stw)
     _ = len(spread)  # the body reads spread through its address: keep it alive past the call
     _ = len(work)
     return (st[0], st[1], st[2])
@@ -308,9 +306,9 @@ def aft_timeline(t: F64P, n: Int) -> List[Float64]:
     var starts = segments(t, ids)
     var count = len(starts) - 1
     var out = List[Float64](length=max(count, 1), fill=0.0)
-    var op = F64P(unsafe_from_address=Int(out.unsafe_ptr()))
-    var ip = WP(unsafe_from_address=Int(ids.unsafe_ptr()))
-    var sp = WP(unsafe_from_address=Int(starts.unsafe_ptr()))
+    var op = floats_of(out)
+    var ip = places_of(ids)
+    var sp = places_of(starts)
     var units = tasks_for(count, count)
     var chunk = host_predict_chunk(count, units)
 
@@ -380,7 +378,7 @@ def _aft_design(x: F64P, n: Int, p: Int, centred: Bool, who: String, what: Strin
             aft_constant_column(std, p, who, what)
         else:
             for j in range(p):  # small-loop(p: covariates)
-                aft_uncentred_body(j, wp(Int(mean.unsafe_ptr())), wp(Int(std.unsafe_ptr())))
+                aft_uncentred_body(j, words_of(mean), words_of(std))
     return aft_standardize(x, n, p, mean, std)
 
 

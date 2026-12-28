@@ -19,13 +19,14 @@ from survival.scan import chunk_count
 from survival.w64 import WP64, IP32
 from survival.metrics import PC_WORDS
 from survival.cox import CoxStep, cox_step_from_sums, tri_count
-from survival.w64 import wp
+from survival.w64 import words_of
 from survival.run import (
     WordReader, fp, check_moments, COX_OUT_EVENTS, COX_OUT_TIMES, COX_OUT_CINDEX,
 )
 from survival.survival_device import (
-    Scratch, Sorter, SURV_TPB, SURV_DEVCTX_SLOT, surv_up_w, surv_up_i, surv_new_w, surv_down_w, dev_colsum,
-    dev_sandwich_rows, k_cox_moment, k_cox_square, k_take_times, _new_i, _unique_segments, _dev_pairs, _dev_pairs_seg,
+    Scratch, Sorter, SURV_TPB, SURV_DEVCTX_SLOT, surv_up_w, surv_up_i, surv_new_w, surv_down_w, surv_up_list,
+    surv_down_list, _dp, dev_colsum, dev_sandwich_rows,
+    k_cox_moment, k_cox_square, k_take_times, _new_i, _unique_segments, _dev_pairs, _dev_pairs_seg,
 )
 from survival.cox_baseline import (
     BaselineColumn, CoxBaselineRequest, CoxCurveRequest, cox_baseline_fit, cb_model_knots, cb_check_knots,
@@ -131,11 +132,6 @@ def k_cb_curve(x: WP64, params: WP64, p: Int32, codes: IP32, strata: Int32, leve
         cb_curve_body(i, x, params, Int(p), codes, Int(strata), levels, Int(nt), Int(m), want_survival != 0, dst)
 
 
-@always_inline
-def _any(mut buf: DeviceBuffer[DType.uint64]) -> WP64:
-    return buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-
-
 struct DeviceBaseline(BaselineColumn, Movable):
     """The fit's device column (survival/cox_baseline.mojo `HostBaseline`): the uploaded inputs, the prepared rows and
     the work words, created once per fit."""
@@ -190,23 +186,23 @@ struct DeviceBaseline(BaselineColumn, Movable):
         var x = surv_up_w(ctx, f.x, n * p)
         var mean = surv_new_w(ctx, p)
         var std = surv_new_w(ctx, p)
-        dev_colsum(ctx, _any(x), n, p, _any(mean), self.scratch)
+        dev_colsum(ctx, _dp(x), n, p, _dp(mean), self.scratch)
         ctx.enqueue_function[k_cox_moment](
-            mean.unsafe_ptr(), Int32(p), Int32(n), Int32(0), grid_dim=(_grid(p), 1, 1), block_dim=(SURV_TPB, 1, 1),
+            _dp(mean), Int32(p), Int32(n), Int32(0), grid_dim=(_grid(p), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
         ctx.enqueue_function[k_cox_square](
-            x.unsafe_ptr(), mean.unsafe_ptr(), self.z.unsafe_ptr(), Int32(n), Int32(p),
+            _dp(x), _dp(mean), _dp(self.z), Int32(n), Int32(p),
             grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
-        dev_colsum(ctx, _any(self.z), n, p, _any(std), self.scratch)
+        dev_colsum(ctx, _dp(self.z), n, p, _dp(std), self.scratch)
         ctx.enqueue_function[k_cox_moment](
-            std.unsafe_ptr(), Int32(p), Int32(n), Int32(1), grid_dim=(_grid(p), 1, 1), block_dim=(SURV_TPB, 1, 1),
+            _dp(std), Int32(p), Int32(n), Int32(1), grid_dim=(_grid(p), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
         surv_down_w(ctx, mean, p, f.out_mean)
         surv_down_w(ctx, std, p, f.out_std)
         check_moments(fp(f.out_std), p)
         ctx.enqueue_function[k_cb_standardize](
-            x.unsafe_ptr(), mean.unsafe_ptr(), std.unsafe_ptr(), self.z.unsafe_ptr(), Int32(p), Int32(n),
+            _dp(x), _dp(mean), _dp(std), _dp(self.z), Int32(p), Int32(n),
             grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
         # the start's sums and the weights' total
@@ -214,19 +210,19 @@ struct DeviceBaseline(BaselineColumn, Movable):
         var has_strata = Int32(1) if f.has_strata else Int32(0)
         var columns = 3 * strata + 1
         ctx.enqueue_function[k_cb_start](
-            self.t.unsafe_ptr(), self.entry.unsafe_ptr(), has_entry, self.e.unsafe_ptr(), self.w.unsafe_ptr(),
-            self.codes.unsafe_ptr(), has_strata, Int32(strata), self.rows.unsafe_ptr(), Int32(n),
+            _dp(self.t), _dp(self.entry), has_entry, _dp(self.e), _dp(self.w), _dp(self.codes), has_strata,
+            Int32(strata), _dp(self.rows), Int32(n),
             grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
-        dev_colsum(ctx, _any(self.rows), n, columns, _any(self.sums), self.scratch)
-        surv_down_w(ctx, self.sums, columns, Int(self.start.unsafe_ptr()))
-        dev_colsum(ctx, _any(self.w), n, 1, _any(self.sums), self.scratch)
+        dev_colsum(ctx, _dp(self.rows), n, columns, _dp(self.sums), self.scratch)
+        surv_down_list(ctx, self.sums, self.start)  # 3 strata + 1 words
+        dev_colsum(ctx, _dp(self.w), n, 1, _dp(self.sums), self.scratch)
         surv_down_w(ctx, self.sums, 1, f.out_scalars + 8 * COX_OUT_EVENTS)
         # the knots: the caller's, or the percentiles of the event times (one sort, one thread a knot)
         var knots = List[Float64](length=2 * k, fill=0.0)
         if self.r.knots_given:
             knots = cb_model_knots(self.r.model, k, self.r.knots)
-            self.knots = surv_up_w(ctx, Int(knots.unsafe_ptr()), len(knots))
+            self.knots = surv_up_list(ctx, knots)
         elif self.r.model == COX_BASELINE_SPLINE:
             var events = Int(self.start[3 * strata])
             if events < 1:
@@ -235,22 +231,22 @@ struct DeviceBaseline(BaselineColumn, Movable):
             var placed = cb_knot_rows(events, n)
             var keys = surv_new_w(ctx, n)
             ctx.enqueue_function[k_cb_event_key](
-                self.t.unsafe_ptr(), self.e.unsafe_ptr(), Int32(1) if placed != events else Int32(0), keys.unsafe_ptr(),
-                Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
+                _dp(self.t), _dp(self.e), Int32(1) if placed != events else Int32(0), _dp(keys), Int32(n),
+                grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
             )
-            self.sorter.by_words(ctx, _any(keys), False)
+            self.sorter.by_words(ctx, _dp(keys), False)
             ctx.enqueue_function[k_cb_knot](
-                Int32(k), Int32(placed), keys.unsafe_ptr(), self.sorter.order(), self.knots.unsafe_ptr(),
+                Int32(k), Int32(placed), _dp(keys), self.sorter.order(), _dp(self.knots),
                 grid_dim=(_grid(k), 1, 1), block_dim=(SURV_TPB, 1, 1),
             )
-            surv_down_w(ctx, self.knots, 2 * k, Int(knots.unsafe_ptr()))
+            surv_down_list(ctx, self.knots, knots)
             _ = keys^
             for j in range(k):  # small-loop(the knots)
                 fp(self.r.knots)[unsafe_offset=j] = knots[k + j]
         cb_check_knots(self.r.model, k, knots)
         ctx.enqueue_function[k_cb_time](
-            Int32(self.r.model), self.t.unsafe_ptr(), self.entry.unsafe_ptr(), has_entry, self.knots.unsafe_ptr(),
-            Int32(k), self.time.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
+            Int32(self.r.model), _dp(self.t), _dp(self.entry), has_entry, _dp(self.knots), Int32(k), _dp(self.time),
+            Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
         ctx.synchronize()  # x, mean and std are read by the queued standardization
         _ = x^
@@ -260,24 +256,22 @@ struct DeviceBaseline(BaselineColumn, Movable):
     def _rows(mut self, mut b: DeviceBuffer[DType.uint64], p: Int, big_p: Int) raises:
         var n = self.r.fit.n
         self.ctx.enqueue_function[k_cb_rows](
-            Int32(self.r.model), self.z.unsafe_ptr(), Int32(p), self.time.unsafe_ptr(), Int32(self.r.k),
-            self.codes.unsafe_ptr(), Int32(1) if self.r.fit.has_strata else Int32(0), self.e.unsafe_ptr(),
-            self.w.unsafe_ptr(), b.unsafe_ptr(), Int32(big_p), Int32(1 + big_p + tri_count(big_p)),
-            self.rows.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
+            Int32(self.r.model), _dp(self.z), Int32(p), _dp(self.time), Int32(self.r.k), _dp(self.codes),
+            Int32(1) if self.r.fit.has_strata else Int32(0), _dp(self.e), _dp(self.w), _dp(b), Int32(big_p),
+            Int32(1 + big_p + tri_count(big_p)), _dp(self.rows), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
 
     def evaluate(mut self, theta: List[Float64], covariates: Bool) raises -> CoxStep:
         var ctx = self.ctx
         var big_p = len(theta)
         var width = 1 + big_p + tri_count(big_p)
-        var b = surv_up_w(ctx, Int(theta.unsafe_ptr()), big_p)
+        var b = surv_up_list(ctx, theta)
         self._rows(b, self.r.fit.p if covariates else 0, big_p)
-        dev_colsum(ctx, _any(self.rows), self.r.fit.n, width, _any(self.sums), self.scratch)
+        dev_colsum(ctx, _dp(self.rows), self.r.fit.n, width, _dp(self.sums), self.scratch)
         var home = List[Float64](length=width, fill=0.0)
-        surv_down_w(ctx, self.sums, width, Int(home.unsafe_ptr()))
+        surv_down_list(ctx, self.sums, home)
         _ = b^
-        _ = len(theta)
-        var step = cox_step_from_sums(wp(Int(home.unsafe_ptr())), big_p)
+        var step = cox_step_from_sums(words_of(home), big_p)
         _ = len(home)
         return step^
 
@@ -286,17 +280,16 @@ struct DeviceBaseline(BaselineColumn, Movable):
         var f = self.r.fit.copy()
         var n = f.n
         var big_p = len(theta)
-        var b = surv_up_w(ctx, Int(theta.unsafe_ptr()), big_p)
+        var b = surv_up_list(ctx, theta)
         self._rows(b, f.p, big_p)
         var scores = surv_new_w(ctx, n * big_p)
         ctx.enqueue_function[k_cb_score](
-            self.rows.unsafe_ptr(), Int32(1 + big_p + tri_count(big_p)), Int32(big_p), scores.unsafe_ptr(), Int32(n),
+            _dp(self.rows), Int32(1 + big_p + tri_count(big_p)), Int32(big_p), _dp(scores), Int32(n),
             grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
         var made = dev_sandwich_rows(ctx, scores^, n, big_p, f.has_cluster, f.cluster, f.n_clusters, naive, self.sorter,
                                      self.scratch)
         _ = b^
-        _ = len(theta)
         return made^
 
     def _median_shifts(mut self, theta: List[Float64]) raises -> List[Float64]:
@@ -312,18 +305,18 @@ struct DeviceBaseline(BaselineColumn, Movable):
         var there = surv_new_w(ctx, p * strata)
         for j in range(p):  # driver-loop: over the covariates
             ctx.enqueue_function[k_cb_column](
-                self.z.unsafe_ptr(), Int32(p), Int32(j), keys.unsafe_ptr(), Int32(n),
+                _dp(self.z), Int32(p), Int32(j), _dp(keys), Int32(n),
                 grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
             )
-            self.sorter.by_words(ctx, _any(keys), False)
+            self.sorter.by_words(ctx, _dp(keys), False)
             if strata > 1:
-                self.sorter.then_codes(ctx, self.codes.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), strata)
+                self.sorter.then_codes(ctx, _dp(self.codes), strata)
             ctx.enqueue_function[k_cb_median](
-                bounds.unsafe_ptr(), keys.unsafe_ptr(), self.sorter.order(), _any(there).unsafe_offset(j * strata),
+                _dp(bounds), _dp(keys), self.sorter.order(), _dp(there).unsafe_offset(j * strata),
                 Int32(strata), grid_dim=(_grid(strata), 1, 1), block_dim=(SURV_TPB, 1, 1),
             )
         var medians = List[Float64](length=p * strata, fill=0.0)
-        surv_down_w(ctx, there, p * strata, Int(medians.unsafe_ptr()))
+        surv_down_list(ctx, there, medians)
         _ = len(places)
         _ = bounds^
         _ = keys^
@@ -342,16 +335,14 @@ struct DeviceBaseline(BaselineColumn, Movable):
         if count > 0:
             times = surv_up_w(ctx, self.r.timeline, count)
         else:
-            self.sorter.by_words(ctx, _any(self.t), False)
+            self.sorter.by_words(ctx, _dp(self.t), False)
             var bounds = _new_i(ctx, n + 1)
             var dummy = _new_i(ctx, 1)
-            count = _unique_segments(ctx, self.sorter.vals.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), _any(self.t),
-                                     n, self.sorter.bsum, bounds.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                                     dummy.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
+            count = _unique_segments(ctx, _dp(self.sorter.vals), _dp(self.t), n, self.sorter.bsum, _dp(bounds), _dp(dummy))
             times = surv_new_w(ctx, count)
             ctx.enqueue_function[k_take_times](
-                self.sorter.vals.unsafe_ptr(), bounds.unsafe_ptr(), self.t.unsafe_ptr(), times.unsafe_ptr(),
-                Int32(count), grid_dim=(_grid(count), 1, 1), block_dim=(SURV_TPB, 1, 1),
+                _dp(self.sorter.vals), _dp(bounds), _dp(self.t), _dp(times), Int32(count),
+                grid_dim=(_grid(count), 1, 1), block_dim=(SURV_TPB, 1, 1),
             )
             ctx.synchronize()
             _ = bounds^
@@ -362,38 +353,32 @@ struct DeviceBaseline(BaselineColumn, Movable):
         var hazard = surv_new_w(ctx, cells)
         var cumulative = surv_new_w(ctx, cells)
         var survival = surv_new_w(ctx, cells)
-        var b = surv_up_w(ctx, Int(theta.unsafe_ptr()), len(theta))
-        var at_medians = self._median_shifts(theta)
-        var shifts = surv_up_w(ctx, Int(at_medians.unsafe_ptr()), strata)
+        var b = surv_up_list(ctx, theta)
+        var shifts = surv_up_list(ctx, self._median_shifts(theta))
         ctx.enqueue_function[k_cb_table](
-            Int32(self.r.model), times.unsafe_ptr(), Int32(strata), self.knots.unsafe_ptr(), Int32(k), b.unsafe_ptr(),
-            Int32(f.p), shifts.unsafe_ptr(), hazard.unsafe_ptr(), cumulative.unsafe_ptr(), survival.unsafe_ptr(),
-            Int32(cells), grid_dim=(_grid(cells), 1, 1), block_dim=(SURV_TPB, 1, 1),
+            Int32(self.r.model), _dp(times), Int32(strata), _dp(self.knots), Int32(k), _dp(b), Int32(f.p), _dp(shifts),
+            _dp(hazard), _dp(cumulative), _dp(survival), Int32(cells), grid_dim=(_grid(cells), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
         surv_down_w(ctx, hazard, cells, f.out_hazard)
         surv_down_w(ctx, cumulative, cells, f.out_cumulative)
         surv_down_w(ctx, survival, cells, f.out_survival)
-        _ = len(at_medians)
         # the concordance of the partial hazards: the pairs within each stratum
         var eta = surv_new_w(ctx, n)
         ctx.enqueue_function[k_cb_eta](
-            self.z.unsafe_ptr(), b.unsafe_ptr(), Int32(f.p), eta.unsafe_ptr(), Int32(n),
+            _dp(self.z), _dp(b), Int32(f.p), _dp(eta), Int32(n),
             grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
         var pairs = List[Float64](length=PC_WORDS, fill=0.0)
         if strata > 1:
             var places = cb_stratum_places(self.start, strata)
             var bounds = surv_up_i(ctx, Int(places.unsafe_ptr()), strata + 1)
-            _dev_pairs_seg(ctx, _any(self.t), _any(self.e), _any(eta),
-                           self.codes.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                           bounds.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), strata, n, 0.0,
+            _dev_pairs_seg(ctx, _dp(self.t), _dp(self.e), _dp(eta), _dp(self.codes), _dp(bounds), strata, n, 0.0,
                            Int(pairs.unsafe_ptr()))
             _ = bounds^
             _ = len(places)
         else:
-            _dev_pairs(ctx, _any(self.t), _any(self.e), _any(eta), _any(eta), False, n, 0.0, Int(pairs.unsafe_ptr()))
+            _dev_pairs(ctx, _dp(self.t), _dp(self.e), _dp(eta), _dp(eta), False, n, 0.0, Int(pairs.unsafe_ptr()))
         fp(f.out_scalars)[unsafe_offset=COX_OUT_CINDEX] = pairs[0] / pairs[1] if pairs[1] > 0.0 else 0.0
-        _ = len(theta)
         _ = b^
         _ = eta^
         _ = times^
@@ -415,7 +400,7 @@ def cox_baseline_curve_device(r: CoxCurveRequest) raises:
     """RUN_COX_BASELINE_CURVE on the device."""
     var ctx = process_ctx[SURV_DEVCTX_SLOT]()
     var knots = cb_model_knots(r.model, r.k, r.knots)
-    var kb = surv_up_w(ctx, Int(knots.unsafe_ptr()), len(knots))
+    var kb = surv_up_list(ctx, knots)
     var times = surv_up_w(ctx, r.times, r.nt)
     var params = surv_up_w(ctx, r.params, cb_parameters(r.p, r.strata, r.k))
     var x = surv_up_w(ctx, r.x, r.m * r.p)
@@ -424,16 +409,15 @@ def cox_baseline_curve_device(r: CoxCurveRequest) raises:
     var levels = surv_new_w(ctx, cells)
     var dst = surv_new_w(ctx, r.m * r.nt)
     ctx.enqueue_function[k_cb_level](
-        Int32(r.model), times.unsafe_ptr(), Int32(r.strata), kb.unsafe_ptr(), Int32(r.k), params.unsafe_ptr(),
-        Int32(r.p), levels.unsafe_ptr(), Int32(cells), grid_dim=(_grid(cells), 1, 1), block_dim=(SURV_TPB, 1, 1),
+        Int32(r.model), _dp(times), Int32(r.strata), _dp(kb), Int32(r.k), _dp(params), Int32(r.p), _dp(levels),
+        Int32(cells), grid_dim=(_grid(cells), 1, 1), block_dim=(SURV_TPB, 1, 1),
     )
     ctx.enqueue_function[k_cb_curve](
-        x.unsafe_ptr(), params.unsafe_ptr(), Int32(r.p), codes.unsafe_ptr(), Int32(r.strata), levels.unsafe_ptr(),
-        Int32(r.nt), Int32(r.m), Int32(1) if r.want_survival else Int32(0), dst.unsafe_ptr(),
+        _dp(x), _dp(params), Int32(r.p), _dp(codes), Int32(r.strata), _dp(levels), Int32(r.nt), Int32(r.m),
+        Int32(1) if r.want_survival else Int32(0), _dp(dst),
         grid_dim=(_grid(r.m), 1, 1), block_dim=(SURV_TPB, 1, 1),
     )
     surv_down_w(ctx, dst, r.m * r.nt, r.dst)
-    _ = len(knots)
     _ = kb^
     _ = times^
     _ = params^

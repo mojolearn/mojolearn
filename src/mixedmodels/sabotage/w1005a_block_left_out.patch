@@ -1,0 +1,12 @@
+diff --git a/mixedmodels/blocks_words.mojo b/mixedmodels/blocks_words.mojo
+--- a/mixedmodels/blocks_words.mojo
++++ b/mixedmodels/blocks_words.mojo
+@@ -58,7 +58,7 @@
+ def mmw_chain_w(first: D64, parts: WP, at: Int, step: Int, count: Int) -> D64:
+     """`first` and then the `count` words from parts[at], `step` apart, in order: the blocks of a group after its first."""
+     var v = first
+-    for b in range(count):  # the group's blocks after the first
++    for b in range(count - 1):  # SABOTAGE w1005a-block-left-out: a long group's last block is not added
+         v = dadd(v, parts[unsafe_offset=at + b * step])
+     return v
+

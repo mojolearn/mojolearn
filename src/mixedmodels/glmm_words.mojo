@@ -56,17 +56,108 @@ def mmw_negll(family: Int, y: D64, eta: D64) -> D64:
     return dmul(D64_HALF, dmul(r, r))
 
 
+# THE STEPS OF A GROUP'S SEARCH. `glmm_group_body_w` below makes them for a short group in one thread;
+# mixedmodels/glmm_blocks_words.mojo makes the sums over a long group's rows a block a thread and calls the same steps.
+
+
 @always_inline
-def glmm_h_w(family: Int, y: WP, xb: WP, zl: WP, q: Int, r0: Int, r1: Int, u: WP, uat: Int) -> D64:
-    """h(u) of the group: the rows' terms in order, then + u'u / 2."""
+def glmm_row_w(j: Int, x: WP, z: WP, p: Int, q: Int, point: WP, lw: WP, xb: WP, zl: WP):
+    """Row j's x_j . beta and its row of Z L, once per evaluation."""
+    xb[unsafe_offset=j] = mmw_dot(x, j * p, point, 0, p)
+    for a in range(q):  # small-loop
+        var s = D64_ZERO
+        for k in range(q):  # small-loop
+            s = dadd(s, dmul(z[unsafe_offset=j * q + k], lw[unsafe_offset=k * q + a]))
+        zl[unsafe_offset=j * q + a] = s
+
+
+@always_inline
+def glmm_rows_h_w(family: Int, y: WP, xb: WP, zl: WP, q: Int, j0: Int, j1: Int, u: WP, uat: Int) -> D64:
+    """The terms of h(u) of the rows j0 .. j1 - 1, in order."""
     var s = D64_ZERO
-    for j in range(r0, r1):  # the group's rows, in order
+    for j in range(j0, j1):  # the rows, in order
         var eta = dadd(xb[unsafe_offset=j], mmw_dot(zl, j * q, u, uat, q))
         s = dadd(s, mmw_negll(family, y[unsafe_offset=j], eta))
+    return s
+
+
+@always_inline
+def glmm_penalized_w(s: D64, q: Int, u: WP, uat: Int) -> D64:
+    """h(u) from its rows' sum: + u'u / 2."""
     var uu = D64_ZERO
     for a in range(q):  # small-loop
         uu = dadd(uu, dmul(u[unsafe_offset=uat + a], u[unsafe_offset=uat + a]))
     return dadd(s, dmul(D64_HALF, uu))
+
+
+@always_inline
+def glmm_h_w(family: Int, y: WP, xb: WP, zl: WP, q: Int, r0: Int, r1: Int, u: WP, uat: Int) -> D64:
+    """h(u) of the group: the rows' terms in order, then + u'u / 2."""
+    return glmm_penalized_w(glmm_rows_h_w(family, y, xb, zl, q, r0, r1, u, uat), q, u, uat)
+
+
+@always_inline
+def glmm_prior_w(q: Int, u: WP, uat: Int, sums: WP, gat: Int, hat: Int):
+    """The random effects' own part of g and H, the rows' sums there: + u, + I."""
+    for a in range(q):  # small-loop
+        sums[unsafe_offset=gat + a] = dadd(sums[unsafe_offset=gat + a], u[unsafe_offset=uat + a])
+        sums[unsafe_offset=hat + a * q + a] = dadd(sums[unsafe_offset=hat + a * q + a], D64_ONE)
+
+
+@always_inline
+def glmm_direction_w(q: Int, sums: WP, gat: Int, hat: Int, ws: WP, dat: Int) -> Bool:
+    """Newton's direction d = H^-1 g into ws[dat]; H is overwritten by its factor, False when it has none."""
+    if not mmw_chol(sums, hat, q):
+        return False
+    for a in range(q):  # small-loop
+        ws[unsafe_offset=dat + a] = sums[unsafe_offset=gat + a]
+    mmw_lsolve(sums, hat, q, ws, dat)
+    mmw_ltsolve(sums, hat, q, ws, dat)
+    return True
+
+
+@always_inline
+def glmm_trial_w(q: Int, ws: WP, uat: Int, dat: Int, step: D64, tat: Int):
+    """The trial point u - step d into ws[tat]."""
+    for a in range(q):  # small-loop
+        ws[unsafe_offset=tat + a] = dsub(ws[unsafe_offset=uat + a], dmul(step, ws[unsafe_offset=dat + a]))
+
+
+@always_inline
+def glmm_accepted_w(ht: D64, hcur: D64) -> Bool:
+    """PINNED TIE RULE: an equal value is accepted."""
+    return dle(ht, hcur)
+
+
+@always_inline
+def glmm_moved_w(q: Int, ws: WP, tat: Int, uat: Int) -> Bool:
+    """u becomes the trial point; whether some element moved by GLMM_INNER_TOL or more (the search goes on)."""
+    var largest = D64_ZERO
+    for a in range(q):  # small-loop
+        var moved = dabs(dsub(ws[unsafe_offset=tat + a], ws[unsafe_offset=uat + a]))
+        if dgt(moved, largest):
+            largest = moved
+        ws[unsafe_offset=uat + a] = ws[unsafe_offset=tat + a]
+    return not dlt(largest, GLMM_INNER_TOL_W)
+
+
+@always_inline
+def glmm_term_w(q: Int, sums: WP, hat: Int, hcur: D64) -> D64:
+    """The group's Laplace term 2 h + log|H| at its mode (H overwritten by its factor); +infinity without one."""
+    if not mmw_chol(sums, hat, q):
+        return D64_INF
+    var term = dadd(dmul(D64_TWO, hcur), mmw_chol_logdet(sums, hat, q))
+    if not dlt(term, D64_INF):
+        return D64_INF
+    return term
+
+
+@always_inline
+def glmm_slope_w(family: Int, y: WP, xb: WP, zl: WP, q: Int, j: Int, u: WP, uat: Int, mut v: D64) -> D64:
+    """Row j's mu - y at u, and its variance in v."""
+    var mu = mmw_mean(family, dadd(xb[unsafe_offset=j], mmw_dot(zl, j * q, u, uat, q)))
+    v = mmw_variance(family, mu)
+    return dsub(mu, y[unsafe_offset=j])
 
 
 @always_inline
@@ -78,19 +169,15 @@ def glmm_grad_hess_w(family: Int, y: WP, xb: WP, zl: WP, q: Int, r0: Int, r1: In
         for b in range(q):  # small-loop
             ws[unsafe_offset=hat + a * q + b] = D64_ZERO
     for j in range(r0, r1):  # the group's rows, in order
-        var eta = dadd(xb[unsafe_offset=j], mmw_dot(zl, j * q, u, uat, q))
-        var mu = mmw_mean(family, eta)
-        var v = mmw_variance(family, mu)
-        var e = dsub(mu, y[unsafe_offset=j])
+        var v = D64_ZERO
+        var e = glmm_slope_w(family, y, xb, zl, q, j, u, uat, v)
         for a in range(q):  # small-loop
             var za = zl[unsafe_offset=j * q + a]
             ws[unsafe_offset=gat + a] = dadd(ws[unsafe_offset=gat + a], dmul(e, za))
             var vza = dmul(v, za)
             for b in range(a + 1):  # small-loop(the lower triangle)
                 ws[unsafe_offset=hat + a * q + b] = dadd(ws[unsafe_offset=hat + a * q + b], dmul(vza, zl[unsafe_offset=j * q + b]))
-    for a in range(q):  # small-loop
-        ws[unsafe_offset=gat + a] = dadd(ws[unsafe_offset=gat + a], u[unsafe_offset=uat + a])
-        ws[unsafe_offset=hat + a * q + a] = dadd(ws[unsafe_offset=hat + a * q + a], D64_ONE)
+    glmm_prior_w(q, u, uat, ws, gat, hat)
 
 
 @always_inline
@@ -103,54 +190,33 @@ def glmm_group_body_w(family: Int, y: WP, x: WP, z: WP, p: Int, q: Int, r0: Int,
     var d_at = g_at + q
     var t_at = d_at + q
     var h_at = t_at + q
-    for j in range(r0, r1):  # the group's rows: X beta and the rows of Z L, once per evaluation
-        xb[unsafe_offset=j] = mmw_dot(x, j * p, point, 0, p)
-        for a in range(q):  # small-loop
-            var s = D64_ZERO
-            for k in range(q):  # small-loop
-                s = dadd(s, dmul(z[unsafe_offset=j * q + k], lw[unsafe_offset=k * q + a]))
-            zl[unsafe_offset=j * q + a] = s
+    for j in range(r0, r1):  # the group's rows
+        glmm_row_w(j, x, z, p, q, point, lw, xb, zl)
     for a in range(q):  # small-loop
         ws[unsafe_offset=u_at + a] = D64_ZERO
     var hcur = glmm_h_w(family, y, xb, zl, q, r0, r1, ws, u_at)
     for _ in range(GLMM_INNER_STEPS_W):  # driver-loop: the pinned Newton steps (each reads the last)
         glmm_grad_hess_w(family, y, xb, zl, q, r0, r1, ws, u_at, ws, g_at, h_at)
-        if not mmw_chol(ws, h_at, q):
+        if not glmm_direction_w(q, ws, g_at, h_at, ws, d_at):
             break
-        for a in range(q):  # small-loop
-            ws[unsafe_offset=d_at + a] = ws[unsafe_offset=g_at + a]
-        mmw_lsolve(ws, h_at, q, ws, d_at)
-        mmw_ltsolve(ws, h_at, q, ws, d_at)
         var step = D64_ONE
         var accepted = False
         for _h in range(GLMM_HALVINGS_W + 1):  # small-loop: step 1, then at most GLMM_HALVINGS halvings
-            for a in range(q):  # small-loop
-                ws[unsafe_offset=t_at + a] = dsub(ws[unsafe_offset=u_at + a], dmul(step, ws[unsafe_offset=d_at + a]))
+            glmm_trial_w(q, ws, u_at, d_at, step, t_at)
             var ht = glmm_h_w(family, y, xb, zl, q, r0, r1, ws, t_at)
-            if dle(ht, hcur):  # PINNED TIE RULE: an equal value is accepted
+            if glmm_accepted_w(ht, hcur):
                 accepted = True
                 hcur = ht
                 break
             step = dmul(D64_HALF, step)
         if not accepted:
             break
-        var largest = D64_ZERO
-        for a in range(q):  # small-loop
-            var moved = dabs(dsub(ws[unsafe_offset=t_at + a], ws[unsafe_offset=u_at + a]))
-            if dgt(moved, largest):
-                largest = moved
-            ws[unsafe_offset=u_at + a] = ws[unsafe_offset=t_at + a]
-        if dlt(largest, GLMM_INNER_TOL_W):
+        if not glmm_moved_w(q, ws, t_at, u_at):
             break
     glmm_grad_hess_w(family, y, xb, zl, q, r0, r1, ws, u_at, ws, g_at, h_at)
     for a in range(q):  # small-loop
         modes[unsafe_offset=mat + a] = ws[unsafe_offset=u_at + a]
-    if not mmw_chol(ws, h_at, q):
-        return D64_INF
-    var term = dadd(dmul(D64_TWO, hcur), mmw_chol_logdet(ws, h_at, q))
-    if not dlt(term, D64_INF):
-        return D64_INF
-    return term
+    return glmm_term_w(q, ws, h_at, hcur)
 
 
 @always_inline
@@ -212,6 +278,13 @@ def glmm_info_body_w(family: Int, x: WP, p: Int, q: Int, r0: Int, r1: Int, xb: W
                 acc[unsafe_offset=aat + a * p + c] = dadd(acc[unsafe_offset=aat + a * p + c], w)
                 if c != a:
                     acc[unsafe_offset=aat + c * p + a] = dadd(acc[unsafe_offset=aat + c * p + a], w)
+    glmm_info_close_w(p, q, ws, h_at, d_at, acc, aat)
+
+
+@always_inline
+def glmm_info_close_w(p: Int, q: Int, ws: WP, h_at: Int, d_at: Int, acc: WP, aat: Int):
+    """D'D taken off acc[aat], where the group's X'WX stands: H is L'Z'WZL's lower triangle at ws[h_at], D = C^-1 (L'Z'WX at
+    ws[d_at]) with C the factor of H + I (both overwritten)."""
     for a in range(q):  # small-loop
         ws[unsafe_offset=h_at + a * q + a] = dadd(ws[unsafe_offset=h_at + a * q + a], D64_ONE)
     if not mmw_chol(ws, h_at, q):

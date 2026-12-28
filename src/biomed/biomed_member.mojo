@@ -75,6 +75,7 @@ from survival.cox_tv import (
 )
 from survival.cox_tv_formula import tv_formula_columns, TV_FACTOR_WORDS
 from survival.surv_member_words import SurvOptions, surv_fit_options_refuse, surv_vec_check, surv_copy
+from survival.saved_state import saved_state_check
 # lane design-choices (decision 2): `cox_tv_concordance_device` is no longer imported here; the device fit writes the
 # start-stop concordance (COX_OUT_TV_CINDEX)
 from combat.combat_work import CombatSpec
@@ -84,6 +85,10 @@ from combat.combat import combat_layout  # lane owed-core: the unfitted sizing r
 comptime BIOMED_KIND_COX_TV = 0
 comptime BIOMED_KIND_COMBAT = 1
 comptime BIOMED_PARAM_COUNT = 9
+#: what a fitted state holds: its scalars, and the blocks after them (`_tv_blocks`, `_combat_blocks`)
+comptime _TV_SCALARS = 17
+comptime _TV_ARRAYS = 20
+comptime _COMBAT_ARRAYS = 16
 #: the fit options of CoxTimeVaryingFitter (module note)
 comptime BIOMED_TV_OPTION_COUNT = 20
 comptime _TV_OPTIONS = 11  # fit_options' code, then its four values (-1: the key is not given)
@@ -295,7 +300,7 @@ def _tv_blocks(slot: _SlotPtr, mut fit: CoxTvFit, factors: List[Float64], width:
                             fit.ll_null, fit.n_events, Float64(fit.iterations), 1.0 if fit.converged else 0.0,
                             fit.concordance, fit.aic_partial, fit.lr_stat, fit.lr_p, Float64(kept),
                             slot[].params[1], slot[].params[2], Float64(width)]
-    _put(blocks, rows, cols, s^, 1, 17)
+    _put(blocks, rows, cols, s^, 1, _TV_SCALARS)
     # the fit's lists are TAKEN (swapped out, `fit` stays destructible), never copied (care-signal: a copy of every
     # block a fit, the baseline's t x k tables included)
     _put(blocks, rows, cols, _take(fit.summary.params), 1, p)
@@ -505,7 +510,9 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 def _import(slot: _SlotPtr, call: _CallPtr) raises:
-    """Copy one fitted block in (float64, the export's shape); MEMBER_IMPORT_DONE completes the state."""
+    """Copy one fitted block in (float64, the export's shape); MEMBER_IMPORT_DONE completes the state, whose blocks are
+    this version's, no more and no fewer (`saved_state_check`). The first block of a state replaces a fitted one whole, so
+    that no block of the old one stands in for one the new state lacks."""
     var index = 0 if call[].block == MEMBER_BLOCK_SCALARS else call[].block - MEMBER_BLOCK_FAMILY + 1
     var done = (call[].flags & MEMBER_IMPORT_DONE) != 0
     # a bare completion (DONE, no words, no data block named) only completes; an EMPTY data block that carries DONE is
@@ -518,7 +525,11 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         if call[].x.rows * call[].x.cols > 0 and not call[].x.dense_host(MEMBER_F64):
             # an empty block has no words to read (its address may be NULL): its shape is all it carries
             raise Error("member ABI: a " + _name(slot[].kind) + " member's blocks are dense host float64 views")
-        slot[].fitted = False
+        if slot[].fitted:
+            slot[].fitted = False
+            slot[].blocks = List[List[Float64]]()
+            slot[].rows = List[Int]()
+            slot[].cols = List[Int]()
         while len(slot[].blocks) <= index:  # small-loop(the block list up to this index: at most 64)
             slot[].blocks.append(List[Float64](length=1, fill=0.0))
             slot[].rows.append(0)
@@ -532,9 +543,10 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].cols[index] = call[].x.cols
     if not done:
         return
-    var want = 21 if slot[].kind == BIOMED_KIND_COX_TV else 17
-    if len(slot[].blocks) < want:
-        raise Error("member ABI: a fitted " + _name(slot[].kind) + " state needs its " + String(want) + " blocks")
+    var scalars = _TV_SCALARS if slot[].kind == BIOMED_KIND_COX_TV else COMBAT_SCALAR_WORDS
+    var arrays = _TV_ARRAYS if slot[].kind == BIOMED_KIND_COX_TV else _COMBAT_ARRAYS
+    var held = slot[].rows[0] * slot[].cols[0] if len(slot[].blocks) > 0 else 0
+    saved_state_check(_name(slot[].kind), held, scalars, max(len(slot[].blocks) - 1, 0), arrays)
     slot[].fitted = True
 
 

@@ -5,8 +5,8 @@ diff --git a/model_selection/msel_search_run.mojo b/model_selection/msel_search_
          # (core/msel_scorer_words.mojo `_kernel_row`), a float32 number widened. The one scorer row is then scored by
          # that same body below, on the member's own words: a float64 prediction is left as written (never narrowed
          # for this row), as `_score_composed` reads it. A few compares, once per wave
--        var own_r2 = (plan.other.own_score and not classifier and not responding and len(rows_of) == 1
-+        var own_r2 = (False and plan.other.own_score and not classifier and not responding and len(rows_of) == 1  # SABOTAGE w978-own-r2-float32 (lane w978a): scoring=None over regressors is the metric's float32 kernel
+-        var own_r2 = (own_score and not classifier and not responding and len(rows_of) == 1
++        var own_r2 = (False and own_score and not classifier and not responding and len(rows_of) == 1  # SABOTAGE w978-own-r2-float32 (lane w978a): scoring=None over regressors is the metric's float32 kernel
                        and msel_scorer_regression(rows_of[0]) and rows_of[0].metric == REG_R2
                        and rows_of[0].op == MEMBER_OP_PREDICT)
          var base_x = plan.x

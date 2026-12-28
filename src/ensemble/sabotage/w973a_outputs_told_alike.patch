@@ -7,6 +7,6 @@ diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
          if tells:
 -            meta_kept_tell(run.plans[j], [slot[].kepts[j].copy()])
 +            meta_kept_tell(run.plans[j], [slot[].kepts[0].copy()])  # SABOTAGE w973a-outputs-told-alike (audit w973a): every output's calibration is told where -1 stands in the first
+         if len(told_places) == outputs and len(slot[].search_from) == outputs:
+             meta_held_tell(run.plans[j], slot[].search_from[j], -1, told_places[j])
          if len(given_table) > 0:
-             run.given_target(given_table[j], MEMBER_F64)
-         elif len(given_cols) > 0:

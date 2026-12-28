@@ -1,0 +1,15 @@
+diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -1044,8 +1044,9 @@
+         if x[unsafe_offset=SCX_WEIGHTED] == 2:
+             # scikit-learn's 'balanced' over every row of y (the missing, the special and the outliers' too, as optbinning weighs
+             # them before it parts them): count / (2 the class's count)
+-            w0 = div(_f32(n), _f32(2 * max(n - e_tot, 1)))
+-            w1 = div(_f32(n), _f32(2 * max(e_tot, 1)))
++            # SABOTAGE w991-woe-balanced-of-values (audit w991a): 'balanced' over the feature's values alone
++            w0 = div(_f32(cnt), _f32(2 * max(cnt - (e_tot - miss_e - spec_e), 1)))
++            w1 = div(_f32(cnt), _f32(2 * max(e_tot - miss_e - spec_e, 1)))
+         elif weighted:
+             w0 = bitcast[DType.float32](x[unsafe_offset=SCX_W0])
+             w1 = bitcast[DType.float32](x[unsafe_offset=SCX_W1])

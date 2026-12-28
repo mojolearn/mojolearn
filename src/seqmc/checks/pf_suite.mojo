@@ -18,6 +18,7 @@ Reusable bodies only: `run_checks()`; the standalone `main()` is seqmc/checks/pf
 """
 from std.math import atan2, exp, log
 from checks.native_tests.testsuite_cases import require
+from randstreams.qmc import sobol_table, sobol_word_at
 from seqmc.arith import f32p, at2, wrap_angle, PI32
 from seqmc.reduce import scan_chunk_body, scan_offsets_body, scan_apply_body, chunk_count, SEQ_SCAN_CHUNK
 from seqmc.words import Words
@@ -184,8 +185,39 @@ def test_hilbert_order() raises:
         require(next >= 0, "the keys of the blocks differ")
         if step > 0:
             require(abs(next // 8 - last // 8) + abs(next % 8 - last % 8) == 1, "a step of the curve is to a neighbour")
+        # the quarters by hand: the first axis below, the second below then above; then the first above, the second above
+        # then below (the last turn is the Gray code's: without it the curve ends above)
+        var quarter = step // 16
+        var second = 1 if quarter == 1 or quarter == 2 else 0
+        require(next // 32 == quarter // 2 and (next % 8) // 4 == second,
+                "quarter " + String(quarter) + " of the curve is in block " + String(next))
         last = next
         before = at[next]
+
+
+def test_points_are_nets() raises:
+    """The first 2^14 points of the filter's scrambled table of three dimensions: in every division of the unit square into
+    2^(14 - t) boxes, 2^k by 2^(14 - t - k), each box holds 2^t of them, t = 0 for the first two coordinates (a step 0's
+    particles) and t = 1 for the last two (a move). The error bound of the verify test
+    identity.w988.particle-filter-qmc-two-states is counted from this."""
+    var m = 14
+    var table = sobol_table(3, True, UInt64(5))
+    var words = table.at()
+    var points = List[UInt32](length=3 << m, fill=UInt32(0))
+    for i in range(1 << m):  # small-loop(the points)
+        for d in range(3):  # small-loop(the coordinates)
+            points[3 * i + d] = sobol_word_at(words, 3, d, UInt64(i))
+    _ = table.size()  # read through `words` above
+    for t in range(2):  # small-loop(the two pairs)
+        for k in range(m - t + 1):  # small-loop(the shapes of the boxes)
+            var held = List[Int](length=1 << (m - t), fill=0)
+            for i in range(1 << m):  # small-loop(the points)
+                var a = Int(points[3 * i + t]) >> (32 - k)
+                var b = Int(points[3 * i + t + 1]) >> (32 - (m - t - k))
+                held[(a << (m - t - k)) + b] += 1
+            for box in range(1 << (m - t)):  # small-loop(the boxes)
+                require(held[box] == 1 << t, "coordinates " + String(t) + " and " + String(t + 1) + ", 2^" + String(k)
+                        + " columns: box " + String(box) + " holds " + String(held[box]))
 
 
 def test_blocked_scan() raises:
@@ -259,6 +291,7 @@ def test_cholesky() raises:
 
 def run_checks() raises:
     test_hilbert_order()
+    test_points_are_nets()
     test_search()
     test_blocked_scan()
     test_atan2_and_wrap()

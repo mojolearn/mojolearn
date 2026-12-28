@@ -1,0 +1,12 @@
+diff --git a/core/member_schema.mojo b/core/member_schema.mojo
+--- a/core/member_schema.mojo
++++ b/core/member_schema.mojo
+@@ -2181,7 +2181,7 @@
+         elif p.refuse_truthy:
+             bad = _truthy(value)
+         else:
+-            bad = value.kind != SCHEMA_VALUE_NONE
++            bad = False  # SABOTAGE w1001-transform-input-taken: a parameter served as None only is taken
+         if bad:
+             refused = _refuse(validate, schema_format_at(p.refuse_text, value, e, finals, at))
+     elif p.reads == SCHEMA_MAX_LEAVES:

@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_cv_entry.mojo b/model_selection/msel_cv_entry.mojo
+--- a/model_selection/msel_cv_entry.mojo
++++ b/model_selection/msel_cv_entry.mojo
+@@ -1250,7 +1250,7 @@
+             workers = min(workers, cap)
+         var errors = List[String](length=folds, fill=String(""))
+         for si in range(len(sizes)):  # driver-loop: over the sizes (each goes on from the one before it)
+-            var begin = sizes[si - 1] if si > 0 else 0
++            var begin = 0  # SABOTAGE w1001-curve-refits-its-rows: each size is given all its rows again
+             var size = sizes[si]
+             var seconds = List[Float64](length=folds, fill=0.0)
+

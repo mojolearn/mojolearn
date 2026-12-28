@@ -1,0 +1,13 @@
+diff --git a/autograd/member_node.mojo b/autograd/member_node.mojo
+index d607c03a7d..ba03b7dbd6 100644
+--- a/autograd/member_node.mojo
++++ b/autograd/member_node.mojo
+@@ -1118,7 +1118,7 @@ def member_function_states(out_names: List[String], out_kinds: List[Int], mask:
+                     # (the words read from the field's bytes, eight a word, the lowest first: no address is taken)
+                     if len(kept[].arrays[i].data) >= 16:
+                         family = _field_word(kept[].arrays[i].data, 0)
+-                        state = _field_word(kept[].arrays[i].data, 1)
++                        state = _field_word(kept[].arrays[i].data, 0)  # SABOTAGE w998-function-state-family-word: the family for the state
+                     else:
+                         state = _field_word(kept[].arrays[i].data, 0)
+         if state == 0 and scalar_at >= 0 and scalar_at < len(scalars):

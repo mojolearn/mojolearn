@@ -1,12 +1,12 @@
 diff --git a/model_selection/meta_admit_search.mojo b/model_selection/meta_admit_search.mojo
 --- a/model_selection/meta_admit_search.mojo
 +++ b/model_selection/meta_admit_search.mojo
-@@ -2403,7 +2403,7 @@
+@@ -2404,7 +2404,7 @@
                              encoded)
      if values_form(entry[].plan):
          var numbers = List[Float32]()
 -        for j in range(0 if encoded else len(fit.labels)):  # small-loop(the outputs: one's after another)
 +        for j in range(0):  # SABOTAGE w983-pipe-numbers-as-codes (lane w983): a Pipeline's step that reads y as numbers is handed the search's codes
-             numbers.extend(meta_label_numbers(fit.labels[j]))
+             numbers.extend(meta_label_numbers(fit.scored[0] if len(fit.scored) == 1 else fit.labels[j]))
          meta_state_label_values(entry[].state, numbers^)
      return fit^

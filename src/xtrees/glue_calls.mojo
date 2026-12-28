@@ -267,6 +267,39 @@ def xt_gather_f32(glue: EntryRef, src: Int, rows: Int, cols: Int, dst: Int, n_sr
     return xt_glue(glue, XT_GATHER_F32, addrs, ints, floats)
 
 
+# THE GATHER OVER VIEWS (lane w1001): `xt_gather_f32` takes four addresses, so every caller took its lists' addresses and
+# had to name each list again after the call, or a list's last use before the gather freed it. In the forms below the
+# row and column numbers are views and the destination is the list itself: the borrows hold them for the call, and the
+# addresses are taken here alone. The source stays an address: X or y as a member call carries it, host words or a hand-off
+# slot. CARE: inlined; the glue call is the one the callers made, with nothing before or after it.
+
+
+@always_inline
+def gather_view_f32(glue: EntryRef, src: Int, src_rows: Int, src_cols: Int, rows: Span[Int32, _], n_rows: Int,
+                    cols: Span[Int32, _], n_cols: Int, mut dst: List[Float32]) raises:
+    """dst[i, j] = src[rows[i], cols[j]] for the first `n_rows` of `rows` and `n_cols` of `cols`, of the row-major
+    src_rows x src_cols float32 words at `src`; `dst` holds at least n_rows x n_cols words."""
+    _ = xt_gather_f32(glue, src, Int(rows.unsafe_ptr()), Int(cols.unsafe_ptr()), Int(dst.unsafe_ptr()), src_rows, src_cols,
+                      n_rows, n_cols)
+
+
+@always_inline
+def gather_view_f32(glue: EntryRef, src: Int, src_rows: Int, src_cols: Int, rows_at: Int, n_rows: Int,
+                    cols: Span[Int32, _], n_cols: Int, mut dst: List[Float32]) raises:
+    """`gather_view_f32` of the `n_rows` int32 row numbers at `rows_at`, for the ones a member call carries (a row index, a
+    fold's rows)."""
+    _ = xt_gather_f32(glue, src, rows_at, Int(cols.unsafe_ptr()), Int(dst.unsafe_ptr()), src_rows, src_cols, n_rows,
+                      n_cols)
+
+
+@always_inline
+def gather_view_f32(glue: EntryRef, src: Int, src_rows: Int, src_cols: Int, rows_at: Int, n_rows: Int, cols_at: Int,
+                    n_cols: Int, mut dst: List[Float32]) raises:
+    """`gather_view_f32` of row and of column numbers a caller holds by address (a fold's train rows on both sides of a
+    precomputed matrix)."""
+    _ = xt_gather_f32(glue, src, rows_at, cols_at, Int(dst.unsafe_ptr()), src_rows, src_cols, n_rows, n_cols)
+
+
 def xt_gather_i32(glue: EntryRef, src: Int, rows: Int, dst: Int, n_src: Int, n_rows: Int) raises -> Int:
     var addrs: Array[Int, 3] = [src, rows, dst]
     var ints: Array[Int, 2] = [n_src, n_rows]
