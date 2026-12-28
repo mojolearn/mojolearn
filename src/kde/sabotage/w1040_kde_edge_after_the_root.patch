@@ -1,0 +1,22 @@
+diff --git a/kde/host/kde_oracle.mojo b/kde/host/kde_oracle.mojo
+--- a/kde/host/kde_oracle.mojo
++++ b/kde/host/kde_oracle.mojo
+@@ -266,6 +266,6 @@
+         return x
+     var edge = SIMD[DType.float32, W](h)
+     var below = SIMD[DType.float32, W](bitcast[DType.float32](bitcast[DType.uint32](h) - UInt32(1)))
+-    var inside = d2.lt(SIMD[DType.float32, W](ftz(h * h)))
++    var inside = x.lt(edge)  # SABOTAGE w1040-kde-edge-after-the-root
+     var nearer = x.lt(edge)
+     return inside.select(nearer.select(x, below), nearer.select(edge, x))
+diff --git a/kde/impl/neighbors/kernel_density.mojo b/kde/impl/neighbors/kernel_density.mojo
+--- a/kde/impl/neighbors/kernel_density.mojo
++++ b/kde/impl/neighbors/kernel_density.mojo
+@@ -555,6 +555,6 @@
+     euclidean distance). Unchanged for the gaussian and the exponential, which have no edge."""
+     if kernel == KDE_KERNEL_GAUSSIAN or kernel == KDE_KERNEL_EXPONENTIAL:
+         return x
+-    if compared < bound:
++    if x < h:  # SABOTAGE w1040-kde-edge-after-the-root
+         return x if x < h else bitcast[DType.float32](bitcast[DType.uint32](h) - UInt32(1))
+     return x if x >= h else h

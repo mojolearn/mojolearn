@@ -125,6 +125,7 @@ from kde.impl.distance.distance_ops import (
     DIST_L1,
     DIST_L2_EXPANDED,
     DIST_L2_SQRT_UNEXPANDED,
+    DIST_L2_UNEXPANDED,
     DIST_LINF,
     DIST_LP_UNEXPANDED,
     PAIRWISE_ELEM_TPB,
@@ -541,6 +542,30 @@ def compute_log_kernel(x: Float32, h: Float32, kernel: Int) -> Float32:
     return bitcast[DType.float32](UInt32(0x7FC00000))
 
 
+# THE EDGE OF A COMPACT KERNEL'S SUPPORT IS TOLD BY THE SQUARES (lane w1040), the one boundary rule of every radius
+# search here (`rbc_cmp_bound`): tophat, epanechnikov, linear and cosine are zero from distance h on (scikit-learn: a
+# row counts when its distance is LESS than h, so a row at exactly h does not), and a euclidean distance is less than h
+# when its float32 square is less than the float32 square of h. The rounded root cannot say it: a square just below
+# h * h can have h itself as its root. So the root handed to the kernels, whose own test is `x >= h`, is put on the side
+# its square is on: at most the float32 below h inside, at least h outside. h is at least 2^-63 (KDE_MIN_BANDWIDTH), so
+# h * h is a normal number and so is the float32 below h.
+@always_inline
+def kde_support_distance(x: Float32, compared: Float32, bound: Float32, h: Float32, kernel: Int) -> Float32:
+    """The distance `x` on the side of the bandwidth `h` that `compared < bound` says (the squares of the two for a
+    euclidean distance). Unchanged for the gaussian and the exponential, which have no edge."""
+    if kernel == KDE_KERNEL_GAUSSIAN or kernel == KDE_KERNEL_EXPONENTIAL:
+        return x
+    if compared < bound:
+        return x if x < h else bitcast[DType.float32](bitcast[DType.uint32](h) - UInt32(1))
+    return x if x >= h else h
+
+
+@always_inline
+def kde_euclidean_distance(d2: Float32, h: Float32, kernel: Int) -> Float32:
+    """The euclidean distance a log-kernel takes, from its square: every IDENTICAL kernel's one root."""
+    return kde_support_distance(ftz(identical_sqrt(d2)), d2, ftz(h * h), h, kernel)
+
+
 # ---------------------------------------------------------------------------
 # Kernel norms, `kernel_density.py:112-141`. Both arms return the scalar
 # `factor + d * log(h)` that `norm_log_probabilities` SUBTRACTS (`:141`).
@@ -762,18 +787,23 @@ def log_kernel_matrix_kernel(
     cells_in: Int32,
     h: Float32,
     kernel_in: Int32,
+    squared: Int32,
 ):
     """`distances = log_probability_kernels_[self.kernel](distances, h)`
     (`:331-334`): the fused elementwise kernel, one thread per cell, no
     cross-thread combination anywhere. `logk` is a separate buffer so the
     card can hold both the distances and their log-kernels (their `cp.fuse`
-    returns a new array too)."""
+    returns a new array too). `squared` 1: `dist` holds euclidean distances'
+    squares (the edge of a kernel's support is told by them) and leaves
+    holding the distances, which the card records."""
     var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if idx >= Int(cells_in):
         return
-    logk.unsafe_store(
-        idx, compute_log_kernel(ftz(dist.unsafe_load(idx)), h, Int(kernel_in))
-    )
+    var x = ftz(dist.unsafe_load(idx))
+    if squared != Int32(0):
+        dist.unsafe_store(idx, ftz(identical_sqrt(x)))
+        x = kde_euclidean_distance(x, h, Int(kernel_in))
+    logk.unsafe_store(idx, compute_log_kernel(x, h, Int(kernel_in)))
 
 
 def log_weights_kernel(
@@ -1246,7 +1276,7 @@ def kde_fused_logsumexp_kernel[DPAD: Int](
                 else:
                     var x: Float32
                     if metric == DIST_L2_SQRT_UNEXPANDED:
-                        x = sqrt(acc)
+                        x = kde_support_distance(sqrt(acc), acc, bandwidth * bandwidth, bandwidth, kernel)
                     elif metric == DIST_COSINE_EXPANDED:
                         x = Float32(1.0) - acc / (qnorm * sqrt(tnorm))
                     elif metric == DIST_LP_UNEXPANDED:
@@ -1423,7 +1453,7 @@ def kde_fused_wide_kernel(
                 else:
                     var x: Float32
                     if metric == DIST_L2_SQRT_UNEXPANDED:
-                        x = sqrt(a)
+                        x = kde_support_distance(sqrt(a), a, bandwidth * bandwidth, bandwidth, kernel)
                     elif metric == DIST_COSINE_EXPANDED:
                         x = Float32(1.0) - a / (qnorm * sqrt(tn.unsafe_load(j)))
                     elif metric == DIST_LP_UNEXPANDED:
@@ -1828,7 +1858,7 @@ def kde_tiled_logk_kernel(
                 var dist = acc[c]
                 if metric == DIST_L2_SQRT_UNEXPANDED:
                     # `pairwise_unexpanded_kernel`'s epilog.
-                    dist = ftz(identical_sqrt(dist))
+                    dist = kde_euclidean_distance(dist, bandwidth, kernel)
                 # `log_kernel_matrix_kernel`'s cell.
                 var v = compute_log_kernel(ftz(dist), bandwidth, kernel)
                 if has_weights:
@@ -2424,7 +2454,7 @@ def kde_fused_sum_kernel[K: Int](
                 if jj < cells and not dead:
                     var dist = acc[c]
                     if metric == DIST_L2_SQRT_UNEXPANDED:
-                        dist = ftz(identical_sqrt(dist))
+                        dist = kde_euclidean_distance(dist, bandwidth, kernel)
                     var v = compute_log_kernel(ftz(dist), bandwidth, kernel)
                     if has_weights:
                         v = ftz(v + logw.unsafe_load(j_base + jj))
@@ -3006,7 +3036,7 @@ def kde2_dimtile_kernel[METRIC_C: Int, GAUSS_C: Int, NORMED: Bool](
                     else:
                         var x: Float32
                         if metric == DIST_L2_SQRT_UNEXPANDED:
-                            x = sqrt(a)
+                            x = kde_support_distance(sqrt(a), a, bandwidth * bandwidth, bandwidth, kernel)
                         elif metric == DIST_COSINE_EXPANDED:
                             x = Float32(1.0) - a / (qni * tn.unsafe_load(j))
                         elif metric == DIST_LP_UNEXPANDED:
@@ -3532,7 +3562,7 @@ def kde_chunk_lse_kernel(
             for c in range(cells):
                 var dist = acc[c]
                 if metric == DIST_L2_SQRT_UNEXPANDED:
-                    dist = ftz(identical_sqrt(dist))
+                    dist = kde_euclidean_distance(dist, bandwidth, kernel)
                 var v = compute_log_kernel(ftz(dist), bandwidth, kernel)
                 if has_weights:
                     v = ftz(v + logw.unsafe_load(j_base + c))
@@ -3669,7 +3699,7 @@ def _kde_qt_cell(
     log-kernel, the log weight."""
     var dist = dist_in
     if metric == DIST_L2_SQRT_UNEXPANDED:
-        dist = ftz(identical_sqrt(dist))
+        dist = kde_euclidean_distance(dist, bandwidth, kernel)
     var v = compute_log_kernel(ftz(dist), bandwidth, kernel)
     if has_weights:
         v = ftz(v + w_log)
@@ -4231,12 +4261,13 @@ def kde_score_samples_device(
     var lse = ctx.enqueue_create_buffer[DType.float32](n_query)
     var rowmax = ctx.enqueue_create_buffer[DType.float32](n_query)
     ctx.synchronize()
+    # euclidean distances come as their squares; the next launch roots them (lane w1040)
+    var squared = metric == DIST_L2_SQRT_UNEXPANDED
     pairwise_distance(
-        ctx, dist, query, train, n_query, n_train, n_features, metric,
+        ctx, dist, query, train, n_query, n_train, n_features, DIST_L2_UNEXPANDED if squared else metric,
         metric_arg, elem_tpb,
     )
     ctx.synchronize()
-    trace.record_device[DType.float32](ctx, "kde.dists", dist, cells)
 
     # distances = log_probability_kernels_[self.kernel](distances, h)  (:331-334)
     var elem_grid = (cells + elem_tpb - 1) // elem_tpb
@@ -4246,9 +4277,11 @@ def kde_score_samples_device(
         Int32(cells),
         bandwidth,
         Int32(kernel),
+        Int32(1) if squared else Int32(0),
         grid_dim=(elem_grid, 1, 1),
         block_dim=(elem_tpb, 1, 1),
     )
+    trace.record_device[DType.float32](ctx, "kde.dists", dist, cells)
     # if self.sample_weight_ is not None: distances += cp.log(self.sample_weight_)  (:337-338)
     if has_weights:
         var logw = ctx.enqueue_create_buffer[DType.float32](n_train)
@@ -4488,7 +4521,7 @@ def kde_fused_slice_kernel[DPAD: Int](
                 else:
                     var x: Float32
                     if metric == DIST_L2_SQRT_UNEXPANDED:
-                        x = sqrt(acc)
+                        x = kde_support_distance(sqrt(acc), acc, bandwidth * bandwidth, bandwidth, kernel)
                     elif metric == DIST_COSINE_EXPANDED:
                         x = Float32(1.0) - acc / (qnorm * sqrt(tnorm))
                     elif metric == DIST_LP_UNEXPANDED:
@@ -4649,7 +4682,7 @@ def kde_fused_wide_slice_kernel(
                 else:
                     var x: Float32
                     if metric == DIST_L2_SQRT_UNEXPANDED:
-                        x = sqrt(a)
+                        x = kde_support_distance(sqrt(a), a, bandwidth * bandwidth, bandwidth, kernel)
                     elif metric == DIST_COSINE_EXPANDED:
                         x = Float32(1.0) - a / (qnorm * sqrt(tn.unsafe_load(j)))
                     elif metric == DIST_LP_UNEXPANDED:
