@@ -14,11 +14,11 @@ forms are lane w749b's). One problem is one chain of trust-region or active-set 
 chain is driver code on the host, over n unknowns. What it asks of the DATA runs on the column's own device:
   least_squares, curve_fit   the cost of a trial point and the model [J | r] of an accepted one, one thread a data
         point, the model reduced on the device by its QR to its (n + 1) x (n + 1) triangle, whatever the numbers of points
-        and unknowns; and on that triangle, there, the factorizations, the solves and the products of every step and
-        curve_fit's covariance (optimize/lsq_model.mojo, lane w1006), of which vectors of n words come home
+        and unknowns; and on that triangle, there, the factorizations, the solves and the products of every step, LSMR
+        (tr_solver='lsmr') and curve_fit's covariance, of a Jacobian without full rank too (optimize/lsq_model.mojo,
+        lane w1006; optimize/lsq_small.mojo, lsq_products.mojo), of which vectors of n words come home
         (optimize/lsq_body.mojo `LsqProblem`'s point form; optimize/lsq_device.mojo, and optimize/lsq_point.mojo, its
-        host twin of the same words in the CPU library). Two things run on the CPU: the covariance of a Jacobian without
-        full rank, with a notice, and the products of tr_solver='lsmr'. A problem that has no point form (a program whose residuals
+        host twin of the same words in the CPU library). A problem that has no point form (a program whose residuals
         are not one expression a data point; curve_fit's sigma given as a covariance matrix) asks the same two things
         of optimize/lsq_whole.mojo, a thread a word of each instruction (lane w842).
   nnls   a problem with more rows than columns is reduced by ONE QR factorization of [A | b] on the column's device
@@ -43,7 +43,6 @@ from core.fn_f5_shared import (
 )
 from std.math import ceildiv
 from core.host_finite_scan import host_all_finite_f32
-from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_U8
@@ -360,11 +359,6 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
                           lsq_at(Int(bounds.unsafe_ptr())).unsafe_offset(n), n, False)
     var problem = LsqProblem(plan^, List[Float32](), List[Float32](length=1, fill=Float32(1)), WEIGHT_NONE,
                              inner.on and not lm)
-    comptime if HOST_RAN_REPORTS:
-        if inner.on and not lm:
-            notices.append(host_ran_text("optimize.least_squares", "the subproblem of tr_solver='lsmr'",
-                                         "LSMR's products are taken with the reduced Jacobian on the host; "
-                                         + "tr_solver='exact' is solved on the GPU"))
     var ans = LsqAnswer(x^)
     # lane w749b: the data is read through `problem` on the column's own device (optimize/lsq_body.mojo `LsqProblem`);
     # the result's own fun and jac come home once, after the solve, into the result's arrays
@@ -594,7 +588,6 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var square: List[Int] = [n, n]
     var cov = f5_field("pcov", MEMBER_F32, square, False)
     var known = False
-    var ran = String("")  # what of the covariance the CPU did for a GPU request
     problem.open(o.loss, o.f_scale)
     try:
         if lm:
@@ -612,9 +605,6 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
                 # scipy's after least_squares; its lm answers inf
                 problem.pseudo_covariance(lsq_at(f5_addr(cov)))
                 known = True
-                comptime if HOST_RAN_REPORTS:
-                    ran = host_ran_text("optimize.curve_fit", "the covariance of a Jacobian without full rank",
-                                        "its generalized inverse is an eigendecomposition of the parameters' own small matrix")
     finally:
         problem.close()
     _ = len(bounds)
@@ -651,9 +641,6 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     if not known:
         notices.append(String(_COVARIANCE_NOTICE))
         categories.append(MEMBER_NOTICE_CATEGORY_OPTIMIZE)
-    if ran.byte_length() > 0:
-        notices.append(ran)
-        categories.append(MEMBER_NOTICE_CATEGORY_USER)
     if len(notices) > 0:
         result_notices_append(fields, notices, categories)
     f5_mint(fields^, result)
