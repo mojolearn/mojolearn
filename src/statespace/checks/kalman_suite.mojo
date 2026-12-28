@@ -37,6 +37,9 @@ derived here, run on the host column (statespace/host.mojo); no external oracle.
 13. A structural model of every component at once (level, trend, frequency seasonal, damped cycle, autoregression,
    regressors), two series: the terms' tree sum is llf, no smoothed variance is negative, and the level's smoothed
    disturbance is the smoothed level's step less the smoothed trend. The device suite runs the same case.
+14. An autoregression alone starts from its stationary distribution: phi = (0.5, 0.25), s2 = 1 on 1, 2, 0. The
+   autocovariances are 0.75 / (1.25 (0.75^2 - 0.5^2)) = 1.92 and 1.92 x 0.5 / 0.75 = 1.28; the innovations 1, 2 - 2 / 3
+   and 0 - 1.25 have the variances 1.92, 1.92 - 1.28^2 / 1.92 = 16 / 15 and 1: llf = -4.9902475.
 Serial by nature: each case is a few small filters; the host column splits a batch across the cores itself.
 """
 from std.math import sqrt, log
@@ -431,6 +434,32 @@ def check_uc_whole() raises:
             _close(Float64(c.x_sdist[b * Int(c.spec[UCS_NQ]) * nt + t]), step, 2.0e-3, "smoothed level disturbance " + String(t))
 
 
+def check_uc_autoregression_start() raises:
+    """Module docstring 14."""
+    var parts = UcParts()
+    parts.ar = 2
+    var laid = uc_spec_words(parts)
+    var spec = laid[0].copy()
+    var y: List[Float32] = [1.0, 2.0, 0.0]
+    var par: List[Float32] = [1.0, 0.5, 0.25]  # sigma2.ar, ar.L1, ar.L2
+    var ws = List[Float32](length=ss_ws_words(4), fill=Float32(0.0))
+    var lt = zeros(3)
+    var sp: SP = spec.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var yp: SP = y.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var pp: SP = par.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var wp: SP = ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var ltp: SP = lt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    require(uc_run[4, False](sp, 3, yp, yp, pp, True, ltp, wp, ltp, ltp, ltp, ltp) == 0,
+            "a stationary autoregression has a likelihood")
+    _close(Float64(tree_sum(ltp, 3)), -4.9902475, 1.0e-5, "the stationary autoregression's log-likelihood")
+    # read through the pointers above, each named past that use
+    _ = len(spec)
+    _ = len(y)
+    _ = len(par)
+    _ = len(ws)
+    _ = len(lt)
+
+
 def _slice(words: List[Float32], first: Int, count: Int) -> List[Float32]:
     var got = List[Float32](capacity=count)
     for i in range(count):
@@ -736,3 +765,4 @@ def run_checks() raises:
     check_intermediates_tracking()
     check_uc_intermediates()
     check_uc_whole()
+    check_uc_autoregression_start()
