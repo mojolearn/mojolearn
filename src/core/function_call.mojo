@@ -4795,10 +4795,11 @@ def _per_item_fields(plan: FunctionPlan, which: Int, item_views: List[Int], arra
             # lane w998 (lane w911a's need G: train_test_split's pieces of an array on the device): the entry minted this
             # item's piece itself. Its field stands; an "as_item" piece keeps its item's time unit, as below. One word
             # tested an item for every other call
-            var there = _field_at(result_at(minted)[].arrays, name)
+            var entry_made = result_at(minted)
+            var there = _field_at(entry_made[].arrays, name)
             if there >= 0:
                 if o.dtype < 0:
-                    result_at(minted)[].arrays[there].unit = held.item_unit[o.per_item][j]
+                    entry_made[].arrays[there].unit = held.item_unit[o.per_item][j]
                 continue
         var moved = List[UInt8]()
         swap(moved, item_buffers[buffer_at[j]])
