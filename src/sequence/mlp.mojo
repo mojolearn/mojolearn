@@ -27,7 +27,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from sequence.adafactor import AF_NORM_BLOCK, af_fold_parts
 from autograd.ops import ag_fold_block
 from std.sys.compile import is_defined
-from checks.fixture_rng import murmur3_fmix32
+from core.murmur3 import murmur3_fmix32
 from core.splitmix64 import splitmix64_finalizer, splitmix64_next
 
 #: nr-small (2026-10-04, review item 7: "MLP fit has one-thread folds per
@@ -487,7 +487,7 @@ def mlp_perm_args(n: Int, key: UInt64, dst: FP) -> Args:
     return a
 
 
-# The Feistel round function is checks/fixture_rng.mojo `murmur3_fmix32` (murmur3's 32-bit finalizer, ONE BODY:
+# The Feistel round function is core/murmur3.mojo `murmur3_fmix32` (murmur3's 32-bit finalizer, ONE BODY:
 # audit w550-a17a deleted the wrapper `_mlp_perm_mix`; op_mlp_perm and seq_wide.mojo call the always-inlined body).
 
 

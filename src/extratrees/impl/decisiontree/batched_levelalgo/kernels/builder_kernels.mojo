@@ -96,7 +96,7 @@ from extratrees.checks.pcg_rng import (
     FNV1A32_BASIS,
     fnv1a32,
 )
-from checks.fixture_rng import murmur3_fmix32
+from core.murmur3 import murmur3_fmix32
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
     NUMERIC_IDENTICAL,
