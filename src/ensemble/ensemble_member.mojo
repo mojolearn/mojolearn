@@ -970,9 +970,13 @@ struct MetaGiven(Copyable, Movable, Defaultable):
     var busy: List[Int64]
     # THE HAND-OVER of a FrozenEstimator's unit (lane w1027, L15): the fitted copies of `states[0]` that states made from
     # this entry held and handed back at their FREE (`_given_back`), each on a copy of one nested plan of this entry, so
-    # the next state made from it takes one in the place of a new copy (`_given_unit`): a search's folds over a
-    # FrozenEstimator use one copy after another, and what a copy holds on a device stays with it. Owned by the entry,
-    # freed with it (`_given_free`). Read and written under the plan store's lock. Empty for every other entry
+    # the next state made from it takes one in the place of a new copy (`_given_new`): a Pipeline fitted again, and a
+    # search's refit after its folds, use the copy the state before held, and what a copy holds on a device stays with
+    # it. Every one is a copy of THIS `states[0]` (`_given_back` compares the handle the state was made from: audit
+    # w1027a), minted on a nested plan equal to `plans[0]`. Owned by the entry, freed with it (`_given_free`,
+    # `_plan_release`); a copy of the entry takes none (`_plan_clone_one` makes its `given` again). Read and written
+    # under the plan store's lock. Never longer than the most states of this entry that were live at once. Empty for
+    # every other entry
     var spare: List[Int]
 
     def __init__(out self):
@@ -2913,7 +2917,22 @@ def _frozen_ready(plan: MemberPlan, state: Int) -> Bool:
 def _fitted_on(src: MemberPlan, src_state: Int, plan: MemberPlan) raises -> Int:
     """A new fitted state on `plan`: the fitted `src_state` (on `src`, of `src.classes` classes) copied by the one walk of
     every fitted copy; a FrozenEstimator whose plan was given that estimator is fitted by its NEW, copied once. The caller
-    owns it. Once per adopted estimator, and per unit a prefit form's fit keeps."""
+    owns it. Once per adopted estimator, and per unit a prefit form's fit keeps.
+
+    WHY THESE STILL COPY (audit w1027a; a member state has one owner in the member ABI, and a state shared by two
+    owners is right only where neither writes it and neither can free it under the other). Each has a writer:
+      an adoption (`_prefit_keep`, `meta_plan_give`): the source is the CALLER's state, which the caller may fit again,
+        set_params on or free at any time after the construction returns;
+      a first fit (`_prefit_copy`, `_given_new`): the unit is called by its holder, and a member's predict writes what
+        its state keeps for a route (a resident model, a snapshot, a prepared kernel) under the state's own lock or
+        none, while another thread copies the kept estimator out for a clone (`_given_counted`, under `busy` alone);
+        several units are made from one kept estimator (a calibration's folds), each called on its own thread. After
+        the first fit no copy is made: THE HAND-OVER;
+      a clone of a plan entry (`_plan_give_copies`): a given estimator that is itself a meta-estimator reads the plan
+        entries its own clone owns (`prefit_lent`, `given_entry`), released with that clone, so it cannot be the given
+        estimator of a second entry; and each entry's copies out are one at a time under its own `busy` word;
+      `estimators_` / `estimator_` reads and Bagging's assigned estimators (META_QUERY_SET_ESTIMATORS): the other
+        owner is the caller, who holds a handle of its own to fit, change or free."""
     var blocks = 0
     return _fitted_counted(src, src_state, plan, blocks)
 
@@ -2970,7 +2989,23 @@ def _given_back(slot: _SlotPtr):
     `states` left 0, so the release that follows frees nothing of it) for the next state made from that entry. The unit
     was only ever asked (a FrozenEstimator's fit changes nothing, `_fit_frozen`), so it is the copy the next state
     would make. An entry that is gone, or holds no given estimator: nothing changes owner and the release frees the
-    unit, as before. One lock of the plan store, once per FREE of such a state. Never raises."""
+    unit, as before. One lock of the plan store, once per FREE of such a state. Never raises.
+
+    THE CHAIN (audit w1027a). Before: the state owns the unit (`states[0]`), made by `_given_new` (a copy of the
+    entry's `given.states[0]`, or a unit an earlier state handed back). After: the entry owns it (`spare`), until the
+    next state of the entry takes it (`_given_new`, under the same lock) or the entry is released (`_plan_release`
+    moves it out under the lock; `_given_free` frees it after). What may still read it at this moment: nothing. The
+    state is being freed by its one owner, a FREE runs after every call on the state returned, every call of a
+    FrozenEstimator on its unit is synchronous (`_forward_unit`: the member's own wait ends it), and no handle of the
+    unit is given out (`estimator_` is read as a copy). What the entry could hold instead: another estimator than the
+    unit copies. An entry's `given` is set once (`meta_plan_give` returns when it holds one); the compare with
+    `given_from` below makes that a fact of this function, not of its callers.
+    WHY THE UNIT IS UNCHANGED: a FrozenEstimator's fit writes nothing (`_fit_frozen`); its predict, predict_proba,
+    decision_function, transform and score ask the unit (`_forward_unit`); it has no partial_fit (the ABI entry
+    serves MEMBER_OP_PARTIAL_FIT for one-vs-rest, one-vs-one and multi-output states alone); an IMPORT into the state
+    replaces `states[0]`, which the compare with `given_unit` sees. What a fit of the carrier tells the classifier
+    (its classes in the places of that fit's, `meta_plan_frozen_write`) is written in the entry and the state, never
+    in the unit."""
     if len(slot[].states) != 1 or slot[].states[0] == 0 or slot[].states[0] != slot[].given_unit:
         return
     try:
@@ -2979,7 +3014,7 @@ def _given_back(slot: _SlotPtr):
         shared_slot_lock(lock)
         try:
             var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(slot[].given_entry, store[].count))
-            if len(entry[].given.states) > 0:
+            if len(entry[].given.states) > 0 and entry[].given.states[0] == slot[].given_from:
                 entry[].given.spare.append(slot[].states[0])
                 slot[].states[0] = 0
         finally:
@@ -3180,7 +3215,11 @@ def _given_new(slot: _SlotPtr, handle: Int) raises:
                                  else _unfitted_words(form, String("estimator")))
         return
     if form == META_ADOPTS_FROZEN:
-        _expand(slot, 1)
+        try:
+            _expand(slot, 1)
+        except error:
+            _free_unit(given.plans[0], spare)  # (audit w1027a: taken back and not yet this state's; nothing for 0)
+            raise error^
         slot[].features = Int(given.words[0])
         slot[].classes = Int(given.words[1])
         slot[].plans[0].classes = given.plans[0].classes
@@ -3191,6 +3230,7 @@ def _given_new(slot: _SlotPtr, handle: Int) raises:
         slot[].states[0] = spare if spare != 0 else _given_copy(handle, 0, slot[].plans[0])
         slot[].given_entry = handle
         slot[].given_unit = slot[].states[0]
+        slot[].given_from = given.states[0]  # (the estimator the unit is a copy of: `_given_back` compares it)
         try:
             _nested_outputs(slot)
         except error:
@@ -3627,9 +3667,11 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     var handed: FittedHandOver
     # THE HAND-OVER of a FrozenEstimator's unit (lane w1027): the plan store entry a FrozenEstimator state was made
     # fitted from (`_given_new`; 0: none) and the unit it was given then, handed back to that entry at FREE when the
-    # state still holds that very unit (`_given_back`)
+    # state still holds that very unit (`_given_back`) and the entry still holds the estimator it is a copy of
+    # (`given_from`: that estimator's handle in the entry, audit w1027a)
     var given_entry: Int
     var given_unit: Int
+    var given_from: Int
     # Lane meta-cross (wave 6): the word of the library whose code minted this state (core/member_state_table.mojo
     # MEMBER_STATE_LIBRARY). The store is one process-wide slot shared by name, and a META of one library runs a nested
     # META of the other through THAT library's member (ensemble/meta_admit.mojo THE NESTED META OF THE OTHER LIBRARY):
@@ -3803,6 +3845,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.handed = FittedHandOver()
         self.given_entry = 0
         self.given_unit = 0
+        self.given_from = 0
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -3827,7 +3870,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV38", 38, "meta", _CHUNK, _INDEX_SPAN]  # V38 (audit w1027a's merge, both at once: lane w1034a's EnsembleMemberSlot.own_entry, own_source, MetaStepWeights.takes, words, and lane w1027's V37: EnsembleMemberSlot.handed, given_entry, given_unit); V36 (lane w1028: EnsembleMemberSlot.own_blocks, own_at, x_unproven); V35 (lane w1001: EnsembleMemberSlot.batch_seed, bag_kept, pipe_own_codes, pipe_own_classes, step_weights, unscored); V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV38", 38, "meta", _CHUNK, _INDEX_SPAN]  # V38 (audit w1027a's merge, both at once: lane w1034a's EnsembleMemberSlot.own_entry, own_source, MetaStepWeights.takes, words, and lane w1027's V37: EnsembleMemberSlot.handed, given_entry, given_unit, with audit w1027a's given_from); V36 (lane w1028: EnsembleMemberSlot.own_blocks, own_at, x_unproven); V35 (lane w1001: EnsembleMemberSlot.batch_seed, bag_kept, pipe_own_codes, pipe_own_classes, step_weights, unscored); V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -3939,7 +3982,17 @@ def _hand_set_aside(slot: _SlotPtr):
     estimators (`_prefit_copy`): what an earlier release set aside and no fit took is freed; then each of the state's
     units that is such a copy changes owner to `slot.handed` (its place in `states` left 0, so the release below frees
     nothing of it), with the plan it was minted on. A unit the fit fitted itself (a stack's final estimator) stays and
-    is freed. Once per release of such a state: a scan of its few units. Never raises."""
+    is freed. Once per release of such a state: a scan of its few units. Never raises.
+
+    THE CHAIN (audit w1027a). Before: the state owns the unit (`states[u]`), a copy `_prefit_copy` made or took. After:
+    `slot.handed` owns it, until the fit this release belongs to takes it (`_prefit_copy`), or the release after frees
+    it (`_hand_free` above), or the kept estimators change, or the state is freed (`_prefit_drop`). What may still read
+    the unit now: nothing. A release runs inside the holder's own FIT, IMPORT or FREE, after every call on the holder
+    returned; each call of a unit is synchronous (the member's own wait ends it); the views the holder keeps of its
+    units (`state_words`, `meta32`, the notices) are cleared by the release below and made again by the fit; no handle
+    of a unit is given out (`estimators_` and `estimator_` are read as copies). A fit that fails after it took units
+    releases again (`_fit_run`): the ones in `states` come back here, the ones a member set held are freed by that
+    set (`member_set_run_release`) and forgotten below (`released`), so no handle is kept that its owner freed."""
     _hand_free(slot)
     for u in range(min(len(slot[].states), len(slot[].plans))):  # small-loop(the units of a prefit form)
         var state = slot[].states[u]
@@ -13558,7 +13611,25 @@ def _prefit_copy(slot: _SlotPtr, u: Int, kept: Int) raises -> Int:
     by this fit's release (`_hand_set_aside`), is taken in the place of a new one: a handle changes owner, no member is
     called, no block is read, and what that state holds on a device stays. Before: every fit exported and imported
     every block of every kept estimator and freed the copies of the fit before. One scan of the few units set aside
-    (none at a first fit)."""
+    (none at a first fit).
+
+    THE RULE (audit w1027a): a unit is handed on only because no fit and no call of the holder CHANGES a unit made
+    here; a path that would must copy (leave `handed` alone and call `_fitted_on`). Read per path:
+      Stacking(cv='prefit'), `_fit_stack_prefit`: the bases are asked (`_stack_members`, `stack_place_run`,
+        `_stack_meta`: predict, predict_proba, decision_function); the one unit fitted is the final estimator, which
+        this function never makes (its key is not in `handed`, so the release frees it). No warm start, no partial_fit.
+      SelectFromModel(prefit=True), `_prefit_install`: no unit is called at a fit; the mask is made from the kept
+        importances (`_prefit_mask`). Its partial_fit is not served (the ABI entry serves MEMBER_OP_PARTIAL_FIT for
+        one-vs-rest, one-vs-one and multi-output states alone).
+      TunedThresholdClassifierCV(cv='prefit'), `_fit_tuned`: the unit is asked for its scores; refit=True is refused.
+      CalibratedClassifierCV over a FrozenEstimator, `_cal_frozen_run`: the units are asked for the folds' scores; the
+        calibrators fitted on top are the holder's own words (`cal_words`), never a unit's.
+    After the fit the holder's predict, transform and score ask the units. A unit that is a FrozenEstimator made from
+    a plan entry: `_given_back`. What a unit was minted on: the holder's plan `u`, whose NEW words are written when the
+    holder is made and never after; a fit writes its class count alone, which a member's NEW does not read (the copy's
+    completing import reads the kept estimator's). The kept estimators change only through `_prefit_adopt` (an
+    adoption: it begins with `_prefit_drop`, which frees what was set aside) and `_prefit_from_fit` (a load into a
+    state that keeps none, so nothing was copied from any): a unit copied from other estimators is never handed on."""
     var key = u * FITTED_HAND_UNIT + kept
     var taken = slot[].handed.take(key)
     if taken != 0:
@@ -17580,9 +17651,14 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
         var held = _SlotPtr(unsafe_from_address=_held(call[].state))
         if held[].given_entry != 0:  # (lane w1027: a FrozenEstimator made from a plan entry; one word for any other)
             _given_back(held)
-        _drop_states(held)
+        # audit w1027a: the kept copies first. `_prefit_drop` forgets the units this state's last fit copied from them
+        # (`handed.released`), so the release below frees each unit where it stands, as it did before the hand-over
+        # (was: the release set every such unit aside, one plan copy each, for `_prefit_drop` to free a line later). A
+        # unit is a state of its own and reads nothing of the kept copy it was made from; the same two calls, the
+        # other way round, and no test more
         if len(held[].more_prefit) > 0:
             _prefit_drop(held)  # audit w550-a7a, lane w931: the adopted estimators' copies, each freed once
+        _drop_states(held)
         _ = _STORE.release(call[].state)  # `held` passed the library check; the state is freed after the unlock
         call[].state = 0
         return 0

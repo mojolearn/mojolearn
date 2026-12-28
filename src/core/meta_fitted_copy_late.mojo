@@ -76,8 +76,13 @@ struct FittedHandOver(Copyable, Movable, Defaultable):
     device, keeps its one owner, the state. What is left here is freed by the holder, once (`states` nonzero).
 
     `made_*`: the copies made or taken since the holder's last release, by state handle, with the key they were made
-    for (`unit * FITTED_HAND_UNIT + kept`): only those are set aside. The holder forgets them (`forget`) whenever its
-    kept estimators change, so a state copied from other estimators is never handed on.
+    for (`unit * FITTED_HAND_UNIT + kept`): only those are set aside. The holder forgets them (`released`, after it
+    freed what was set aside: `emptied`) whenever its kept estimators change, so a state copied from other estimators
+    is never handed on.
+
+    THE RULE the holder keeps (audit w1027a; proved per path beside its `_prefit_copy`): a state is handed on only when
+    the fit that held it, and every call of the holder between two fits, asked it and never changed it. A holder with
+    a path that fits, warm-starts or partial_fits such a state copies for that path instead.
 
     SECOND BINARY: a value type with no global state; each holder's slot owns its own."""
     var made_states: List[Int]
