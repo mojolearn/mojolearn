@@ -7,10 +7,10 @@ classdef ExponentialAFTFitter < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     alpha: Confidence level of the intervals is 1 - alpha (float, default 0.05).
-%     penalizer: L2 penalty on the standardized coefficients (not on the intercepts) (float, default 0.0).
+%     penalizer: L2 penalty on the standardized coefficients, as in lifelines: on each one but an intercept that stands beside covariates, so an ancillary parameter without covariates has its value penalized (float, default 0.0).
 %     l1_ratio: Must be 0 (float, default 0.0).
-%     fit_intercept: Must be True (bool, default true).
-%     model_ancillary: Must be False (bool, default false).
+%     fit_intercept: Fit an intercept. False leaves it out, and the covariates are then scaled but not centred (bool, default true).
+%     model_ancillary: Must be False: the exponential model has no ancillary parameter (bool, default false).
 %     device: Where the computation runs: the installation's device (None), the GPU or the CPU (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: predict_survival_function, predict_cumulative_hazard, predict_percentile, predict_median, predict_expectation
 %   Fitted attributes (properties): params_, standard_errors_, variance_matrix_, confidence_intervals_, summary, score_, norm_mean_, norm_std_, timeline_, log_likelihood_, AIC_, BIC_, iterations_, converged_, alpha_, n_samples_, n_features_in_, param_names_
@@ -116,34 +116,45 @@ classdef ExponentialAFTFitter < mojolearn.Model
         end
 
         function varargout = predict_survival_function(obj, varargin)
-            %PREDICT_SURVIVAL_FUNCTION  The Python method predict_survival_function (keywords: times). Each row's survival probability under the fitted model at `times` (timeline_ when None). Returns float64 of shape (n_times, n_rows), one column per subject. Raises before fit.
+            %PREDICT_SURVIVAL_FUNCTION  The Python method predict_survival_function (keywords: times, ancillary). Each row's survival probability under the fitted model at `times` (timeline_ when None). Returns float64 of shape (n_times, n_rows), one column per subject. Raises before fit.
             %   times: Times to read; None uses timeline_ (float|array|None, default null).
+            %   ancillary: The ancillary parameter's covariates of each row, (n_rows, n_ancillary), for a model fitted
+            %     with covariates of their own; None takes X's for a model fitted with ancillary=True (array|None,
+            %     default null).
             %   Returns survival: n_times x n_rows survival probabilities.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_survival_function', varargin{:});
         end
 
         function varargout = predict_cumulative_hazard(obj, varargin)
-            %PREDICT_CUMULATIVE_HAZARD  The Python method predict_cumulative_hazard (keywords: times). Each row's cumulative hazard, -log of its survival, under the fitted model at `times` (timeline_ when None). Returns float64 of shape (n_times, n_rows), one column per subject. Raises before fit.
+            %PREDICT_CUMULATIVE_HAZARD  The Python method predict_cumulative_hazard (keywords: times, ancillary). Each row's cumulative hazard, -log of its survival, under the fitted model at `times` (timeline_ when None). Returns float64 of shape (n_times, n_rows), one column per subject. Raises before fit.
             %   times: Times to read; None uses timeline_ (float|array|None, default null).
+            %   ancillary: The ancillary parameter's covariates of each row, as predict_survival_function's (array|None,
+            %     default null).
             %   Returns cumulative_hazard: n_times x n_rows cumulative hazards.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_cumulative_hazard', varargin{:});
         end
 
         function varargout = predict_percentile(obj, varargin)
-            %PREDICT_PERCENTILE  The Python method predict_percentile (keywords: p). Each row's survival time at probability `p` (default 0.5): the time at which its fitted survival function falls to p, from the model's closed form; float64 of shape (n,). Raises before fit.
+            %PREDICT_PERCENTILE  The Python method predict_percentile (keywords: p, ancillary). Each row's survival time at probability `p` (default 0.5): the time at which its fitted survival function falls to p, from the model's closed form; float64 of shape (n,). Raises before fit.
             %   p: Survival probability in (0, 1) (float, default 0.5).
+            %   ancillary: The ancillary parameter's covariates of each row, as predict_survival_function's (array|None,
+            %     default null).
             %   Returns percentile: Time at which each row's survival falls to p.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_percentile', varargin{:});
         end
 
         function varargout = predict_median(obj, varargin)
-            %PREDICT_MEDIAN  The Python method predict_median. Each row's median survival time, `predict_percentile` at p = 0.5; float64 of shape (n,). Raises before fit.
+            %PREDICT_MEDIAN  The Python method predict_median (keywords: ancillary). Each row's median survival time, `predict_percentile` at p = 0.5; float64 of shape (n,). Raises before fit.
+            %   ancillary: The ancillary parameter's covariates of each row, as predict_survival_function's (array|None,
+            %     default null).
             %   Returns median: Median survival time of each row.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_median', varargin{:});
         end
 
         function varargout = predict_expectation(obj, varargin)
-            %PREDICT_EXPECTATION  The Python method predict_expectation. Each row's expected survival time under the fitted model, inf where the expectation is infinite; float64 of shape (n,). Raises before fit.
+            %PREDICT_EXPECTATION  The Python method predict_expectation (keywords: ancillary). Each row's expected survival time under the fitted model, inf where the expectation is infinite; float64 of shape (n,). Raises before fit.
+            %   ancillary: The ancillary parameter's covariates of each row, as predict_survival_function's (array|None,
+            %     default null).
             %   Returns expectation: Expected survival time of each row.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_expectation', varargin{:});
         end

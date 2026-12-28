@@ -1,5 +1,5 @@
 function varargout = fbeta_score(varargin)
-%FBETA_SCORE  F-beta score (scikit-learn's fbeta_score).
+%FBETA_SCORE  F-beta score (scikit-learn's fbeta_score). Multilabel targets are two matrices of samples x labels of 0 and 1.
 %   [score] = mojolearn.metrics.fbeta_score(y_true, y_pred, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     y_true: an array (labels). The true labels, one per sample.
@@ -8,7 +8,7 @@ function varargout = fbeta_score(varargin)
 %     sample_weight: an array (F32), optional. One weight per sample; None weighs every sample 1.
 %     beta: The weight of recall (required): 0 is precision, an infinite beta recall (float, required).
 %     pos_label: The positive class of average='binary' (int|bool|str|None, default 1).
-%     average: 'binary', 'micro', 'macro', 'weighted' or None; 'samples' is refused (multilabel) (str|None, default "binary").
+%     average: 'binary', 'micro', 'macro', 'weighted' or None; of targets given as a matrix of samples x labels also 'samples', the mean of the samples' own scores (str|None, default "binary").
 %     zero_division: The value of a zero denominator: 'warn', 0.0, 1.0 or np.nan (str|int|float, default "warn").
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

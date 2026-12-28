@@ -150,8 +150,10 @@ classdef Tokenizer < mojolearn.Model
             %PRETOKENIZE  The Python method pretokenize (keywords: text). Split `text` (its UTF-8 bytes, or the bytes given) into the pieces the tokenizer's pre-tokenization pattern makes before any merge, returned as a list of bytes in order; joined they give the input back.
             %   data: The bytes, given instead of text (a str text is read as its UTF-8 bytes).
             %   text: The data as str (its UTF-8 bytes), or the `data` array (str, default null).
-            %   Returns bytes: The data's bytes; the field `offsets` (I64, m + 1) cuts them into the m pre-tokens Python
-            %     returns as a list of bytes.
+            %   Returns bytes: The data's bytes; `offsets` cuts them into the pre-tokens Python returns as a list of
+            %     bytes.
+            %   Returns offsets: Where each pre-token starts in the bytes, then their count: m + 1 values for m
+            %     pre-tokens.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('pretokenize', varargin{:});
         end
 

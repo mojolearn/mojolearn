@@ -8,7 +8,7 @@ one_vs_rest_classifier(estimator, ..., n_jobs = NULL, verbose = 0, numeric_mode 
     device = NULL)
 }
 \arguments{
-\item{estimator}{A binary classifier, cloned at construction (the handle may be freed at once) (required).}
+\item{estimator}{A binary classifier, or a regressor, whose predictions are then the scores; cloned at construction (the handle may be freed at once) (required).}
 \item{n_jobs}{The most members fitted at the same time. None and -1 use every core; the results do not depend on it (default NULL).}
 \item{verbose}{Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (default 0).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}

@@ -7,9 +7,9 @@ classdef GCNConv < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     in_channels: Features per input node (int, required).
 %     out_channels: Features per output node (int, required).
-%     improved: Self loops of weight 2 (A + 2I) (bool, default false).
-%     cached: Reuse the graph whenever the same edge arrays are passed, without reading their contents (bool, default false).
-%     add_self_loops: Add the remaining self loops before normalizing (bool, default true).
+%     improved: Self loops of weight 2 (A + 2I), with or without edge weights (bool, default false).
+%     cached: True: keep the normalized graph of the first forward and use it in every later one, whatever edges they are given, as PyTorch Geometric's cached (for transductive learning, where the graph never changes); x must keep its number of nodes. No effect with normalize=False. False: each forward uses the edges it is given (bool, default false).
+%     add_self_loops: Add the self loops that are missing before normalizing; one the graph already has keeps its weight. None: with normalize, and not without. True with normalize=False is refused (bool|None, default null).
 %     normalize: Apply the symmetric normalization (bool, default true).
 %     bias: Add a learned bias (bool, default true).
 %     random_state: Seed of the Glorot-uniform weight. With None the layers of a program draw in turn from one fixed sequence: two layers of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|None|estimator, default null).
@@ -27,7 +27,7 @@ classdef GCNConv < mojolearn.Model
         grad_bias_  % Bias gradient of the last backward.
         in_channels  % Features per input node.
         out_channels  % Features per output node.
-        cached  % Whether the graph is keyed by identity only.
+        cached  % Whether the first forward's graph is kept for every later forward.
     end
 
     methods
@@ -107,9 +107,9 @@ classdef GCNConv < mojolearn.Model
         end
 
         function varargout = set_cached(obj, varargin)
-            %SET_CACHED  The Python method set_cached (keywords: value). Set the `cached` property: True keeps the graph structure prepared at the first forward and reuses it in later forwards, which is right only while the graph does not change; False prepares it at every forward.
-            %   value: True: keep the graph structure prepared at the first forward and reuse it; False: prepare it on
-            %     every forward (bool, required).
+            %SET_CACHED  The Python method set_cached (keywords: value). Set the `cached` property: True keeps the graph of the next forward and uses it in every later one, whatever edges they are given; False uses each forward's own edges. Changing the value drops a kept graph; setting the value it already has changes nothing.
+            %   value: True: keep the next forward's graph for every later forward; False: use the edges each forward is
+            %     given (bool, required).
             %   Returns none: Nothing (None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set_cached', varargin{:});
         end

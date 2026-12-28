@@ -9,7 +9,8 @@ umap(n_neighbors = 15, n_components = 2, ..., min_dist = 0.1, spread = 1.0,
     metric = "euclidean", init = "spectral", learning_rate = 1.0,
     repulsion_strength = 1.0, negative_sample_rate = 5, a = NULL, b = NULL,
     metric_kwds = NULL, target_n_neighbors = -1, target_metric = "categorical",
-    target_weight = 0.5, densmap = FALSE, output_metric = "euclidean",
+    target_weight = 0.5, densmap = FALSE, dens_lambda = 2.0, dens_frac = 0.3,
+    dens_var_shift = 0.1, output_dens = FALSE, output_metric = "euclidean",
     neighbors = "exact", numeric_mode = NULL, device = NULL, devices = NULL)
 }
 \arguments{
@@ -17,7 +18,7 @@ umap(n_neighbors = 15, n_components = 2, ..., min_dist = 0.1, spread = 1.0,
 \item{n_components}{Embedding dimension (default 2).}
 \item{min_dist}{Minimum distance between embedded points (default 0.1).}
 \item{spread}{Scale of the embedded points (default 1.0).}
-\item{n_epochs}{Optimization epochs; None picks 500 for small and 200 for large data (default NULL).}
+\item{n_epochs}{Optimization epochs of the fit; None runs 500 for at most 10,000 rows and 200 above, and 200 more with densmap=True. transform refines new rows for a third of the given epochs, and for 100 with None (default NULL).}
 \item{random_state}{Seed of the layout. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default 0).}
 \item{set_op_mix_ratio}{Mix of fuzzy union (1) and intersection (0) (default 1.0).}
 \item{local_connectivity}{Number of nearest neighbors assumed connected (default 1.0).}
@@ -32,7 +33,11 @@ umap(n_neighbors = 15, n_components = 2, ..., min_dist = 0.1, spread = 1.0,
 \item{target_n_neighbors}{Neighbors of the target graph; -1 uses `n_neighbors` (default -1).}
 \item{target_metric}{Metric of a supervised target: 'categorical', 'l2' or 'euclidean' (default "categorical").}
 \item{target_weight}{Weight of the target in the graph, in [0, 1] (default 0.5).}
-\item{densmap}{densMAP is not implemented; only False is accepted (default FALSE).}
+\item{densmap}{densMAP: with True the layout also preserves local density, by adding to the objective the correlation between the logarithms of each row's local radius in the input space and in the embedding (Narayan, Berger and Cho, 2021). The term is carried by the last dens_frac of the epochs at the weight dens_lambda; with n_epochs=None the layout runs 200 more epochs. The same seed gives the same embedding on every device. A model fitted with densmap=True does not transform new rows (default FALSE).}
+\item{dens_lambda}{densMAP: the weight of the density term, 0 or more; a larger value preserves density at the expense of the UMAP objective. Read only with densmap=True (default 2.0).}
+\item{dens_frac}{densMAP: the fraction of the epochs, counted from the end, whose objective carries the density term, in [0, 1]; the epochs before them optimize the UMAP objective alone. Read only with densmap=True (default 0.3).}
+\item{dens_var_shift}{densMAP: a small number added to the variance of the embedding's log radii in the density term, 0 or more, which keeps the term finite when the radii barely differ (default 0.1).}
+\item{output_dens}{With True the fit also computes the local radius of every row in the input space and in the embedding, read as rad_orig_ and rad_emb_ after the fit; it can be used with densmap=False to measure the density an ordinary UMAP embedding kept. In Python fit_transform then returns the tuple (embedding, rad_orig_, rad_emb_) (default FALSE).}
 \item{output_metric}{Metric of the embedding space; only 'euclidean' (or 'l2') (default "euclidean").}
 \item{neighbors}{'exact' neighbor search, or 'ivf' (approximate, euclidean only) (default "exact").}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}

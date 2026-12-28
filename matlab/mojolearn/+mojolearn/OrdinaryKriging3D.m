@@ -23,8 +23,8 @@ classdef OrdinaryKriging3D < mojolearn.Model
 %     verbose: Accepted for PyKrige compatibility; nothing is printed and it does not change the result (bool, default false).
 %     enable_plotting: Must be False (bool, default false).
 %     exact_values: Whether the estimate honours the data at the data points (bool, default true).
-%     pseudo_inv: Must be False (bool, default false).
-%     pseudo_inv_type: Accepted for PyKrige compatibility; unused (str, default "pinv").
+%     pseudo_inv: Whether to solve the kriging system by its pseudo-inverse, which answers a singular one (equal data points without a nugget) by the solution of least norm, their average. False refuses a singular system. The moving window of n_closest_points does not use it (bool, default false).
+%     pseudo_inv_type: 'pinv' or 'pinvh', read with pseudo_inv. The kriging system is symmetric, so the two name one matrix; it is made from the system's eigendecomposition (str, default "pinv").
 %     device: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: execute
 %   Fitted attributes (properties): lags, semivariance, variogram_model_parameters, XCENTER, YCENTER, X_ADJUSTED, Y_ADJUSTED, Z_ADJUSTED, VALUES, n_iter_, converged_
@@ -95,16 +95,18 @@ classdef OrdinaryKriging3D < mojolearn.Model
         end
 
         function varargout = execute(obj, varargin)
-            %EXECUTE  The Python method execute (keywords: style, xpoints, ypoints, zpoints, mask, backend, n_closest_points). Krige the target points in three dimensions and return (kvalues, sigmasq), the estimates and the kriging variances, both float32. With style 'grid' the targets are every (x, y, z) triple of the three axes, in a result of shape (len(zpoints), len(ypoints), len(xpoints)); with style 'points' they are the triples (xpoints[i], ypoints[i], zpoints[i]), one result each. Every target is kriged from all data points, or with n_closest_points from that many nearest data points only (an integer from 2 to the number of data points). Style 'masked' and its mask are not available. Raises ValueError for a non-finite or non-one-dimensional axis, or a kriging system that is not positive definite (coincident data points need a nugget).
+            %EXECUTE  The Python method execute (keywords: style, xpoints, ypoints, zpoints, backend, n_closest_points, mask). Krige the target points in three dimensions and return (kvalues, sigmasq), the estimates and the kriging variances, both float32. With style 'grid' the targets are every (x, y, z) triple of the three axes, in a result of shape (len(zpoints), len(ypoints), len(xpoints)); with style 'points' they are the triples (xpoints[i], ypoints[i], zpoints[i]), one result each. Every target is kriged from all data points, or with n_closest_points from that many nearest data points only (an integer from 2 to the number of data points). Style 'masked' is the grid without the cells mask leaves out, which hold NaN. Raises ValueError for a non-finite or non-one-dimensional axis, or a kriging system that is not positive definite (coincident data points need a nugget).
             %   style: 'grid' (every (x, y, z) triple; results (len(zpoints), len(ypoints), len(xpoints))) or 'points'
-            %     (the triples) (str, required).
+            %     (the triples), or 'masked': the grid without the cells `mask` leaves out (str, required).
             %   xpoints: x coordinates of the targets (array|list, required).
             %   ypoints: y coordinates of the targets (array|list, required).
             %   zpoints: z coordinates of the targets (array|list, required).
-            %   mask: Must be None (array|None, default null).
             %   backend: Accepted for PyKrige compatibility; every value runs the same computation (str, default
             %     "vectorized").
             %   n_closest_points: Krige each point from its nearest data points only (int|None, default null).
+            %   mask: With style 'masked' (required there, refused otherwise): a boolean array of shape (len(zpoints),
+            %     len(ypoints), len(xpoints)), or with its axes reversed, True for the cells to leave out
+            %     (array|list|None, default null).
             %   Returns kvalues: The kriged estimates: (len(zpoints), len(ypoints), len(xpoints)) for 'grid', one per
             %     point for 'points'.
             %   Returns sigmasq: The kriging variances, in the shape of kvalues.

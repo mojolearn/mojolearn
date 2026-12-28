@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to mojolearn are recorded here, newest first, in the style of Keep a Changelog.
+All notable changes to Mojolearn are recorded here, newest first, in the style of Keep a Changelog.
 
 ## 0.9.2
 
@@ -19,6 +19,138 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   PyTorch's, in `state_dict()` and through a save.
 - **`SGD.exp_avg` set before the first step** is the momentum buffer that step uses.
 - **An optimizer's `load_state_dict`** takes `betas` and `eps` pairs given as one array of two; another size is refused.
+- **`Embedding` takes `max_norm`, `norm_type`, `scale_grad_by_freq` and `sparse`**, as `torch.nn.Embedding`, also in
+  `Embedding.from_pretrained` and `Session.embedding`. With `max_norm`, `forward` first rescales, in the layer's weight,
+  the rows its ids name.
+- **`MoEBlock` and `Sequential.moe` take more activations** in `hidden_act`: `'gelu'`, `'gelu_pytorch_tanh'`, `'relu'`,
+  `'relu6'`, `'leaky_relu'`, `'sigmoid'`, `'tanh'`, `'mish'`, `'linear'` and `'quick_gelu'` beside `'silu'`.
+- **An upsample by one number before the input is known** takes a (channels, depth, height, width) input too, as
+  `torch.nn.Upsample`.
+
+### Neighbors, clusters and manifolds
+
+- **`HDBSCAN` takes scikit-learn's metrics, `'precomputed'` and `metric_params`**, with `medoids_` in the metric.
+  `approximate_predict` and `membership_vector` follow the `hdbscan` package's neighborhood for every `min_samples`.
+- **`UMAP(densmap=True)`** with `dens_lambda`, `dens_frac`, `dens_var_shift` and `output_dens`, as umap-learn's.
+  `n_epochs=None` runs 500 epochs for at most 10,000 rows and 200 above, as there.
+- **`PhenoGraph` takes `directed=True` and `jaccard=False`**, and `Leiden` a directed graph.
+- **`Isomap(radius=...)` takes `neighbors_algorithm='kd_tree'` and `'ball_tree'`.**
+- **k-means++ draws its first center by `sample_weight`**, as scikit-learn, in `KMeans`, `MiniBatchKMeans`,
+  `BisectingKMeans` and `kmeans_plusplus`.
+- **`KMeans.transform` and `KMeans.fit_transform` answer the Euclidean distance to each center**, as scikit-learn and as
+  `MiniBatchKMeans` and `BisectingKMeans` do; they answered its square. `inertia_` and `score` still sum squares.
+- **A row exactly at the radius is a neighbor under every `algorithm`** and on every device: the squared distance is
+  compared with the squared radius, in the radius neighbors, `DBSCAN`, `OPTICS`, `MeanShift`, `spatial_neighbors`,
+  `co_occurrence`, `ripley` and `spatial.KDTree`.
+- **`spatial.KDTree`'s answers have one order on every device** where SciPy leaves it to its tree: equal distances by the
+  lower row, pairs in ascending order.
+- `ripley` takes Squidpy's metrics. A precomputed affinity that is not symmetric is averaged with its transpose, with a
+  warning, by `SpectralClustering` and `SpectralEmbedding`, as in scikit-learn.
+
+### Classical models: parameters that were refused
+
+- **`LogisticRegression(solver='saga')` and `'liblinear'`** fit the l1 and elastic-net penalties; `'lbfgs'` refuses those
+  penalties in scikit-learn's words. **`LogisticRegressionCV`** searches `l1_ratios` with the Cs and takes a scorer's name.
+- **`LinearDiscriminantAnalysis` and `QuadraticDiscriminantAnalysis` take `covariance_estimator`**, a covariance estimator
+  of this library.
+- **The naive Bayes classes take `alpha=0` with `force_alpha=True`** and, but for `CategoricalNB`, one `alpha` a feature.
+- **`sparse_output=True`** of `LabelBinarizer`, `MultiLabelBinarizer` and `SplineTransformer` answers a CSR matrix, which
+  the binarizers' and `OneHotEncoder`'s `inverse_transform` take.
+- **`PCA(svd_solver='arpack')` and `TruncatedSVD(algorithm='arpack')`** run the restarted Lanczos method, on dense and
+  sparse X. The start vector of an unseeded fit is fixed.
+- `RidgeClassifier.score`, `RidgeClassifierCV.score` and `LogisticRegressionCV.score` take `sample_weight`.
+
+### Pipelines, searches and ensembles
+
+- **`BaggingClassifier` and `BaggingRegressor` take `warm_start=True`**: an ensemble grown from 5 to 10 members is the one
+  fitted at once.
+- **Weights in cross-validation.** The searches' `fit` takes `sample_weight`, and `cross_val_score`, `cross_validate`,
+  `cross_val_predict`, `validation_curve`, `learning_curve` and `permutation_test_score` take `params`, also
+  `params={'step__sample_weight': w}` of a `Pipeline`.
+- **A composition uses each step's own `fit_transform`.** A `Pipeline`, `FeatureUnion` or `ColumnTransformer` over
+  `TargetEncoder`, `IterativeImputer`, `NMF`, `DictionaryLearning`, `Isomap` or `LocallyLinearEmbedding` handed the next
+  step the `transform` of the training rows, where scikit-learn hands it the answer of `fit_transform`.
+- **A search inside an estimator's folds halves by its own rows**, and a grid's `estimator__` names over `Bagging`,
+  `AdaBoost`, `RFE`, `SelectFromModel` and `IterativeImputer` reach the estimator.
+- **Fitted estimators where a fit is given**: `SelectFromModel(prefit=True)` and `StackingClassifier` / `StackingRegressor`
+  with `cv='prefit'` take them; `set_params` keeps them, and a clone of a `FrozenEstimator` keeps its fit.
+- **A precomputed matrix in a search or a cross-validation** is cut to the rows and columns of each fold's training samples.
+- `learning_curve(exploit_incremental_learning=True)`, and `inspection.partial_dependence` with `custom_values` and
+  `feature_names`.
+
+### Metrics, order statistics and scorecards
+
+- **Multilabel targets**: accuracy, zero-one and Hamming loss, the multilabel confusion matrix, precision, recall, F and
+  Jaccard, the area under the ROC curve and the average precision, with their averages, as metrics and as scorers.
+- **`silhouette_score` and `silhouette_samples` take a `metric`**, `'precomputed'` included, `sample_size` and
+  `random_state`.
+- **`quantile`, `percentile`, `nanquantile` and `nanpercentile` take `weights`** with `method='inverted_cdf'`, and these,
+  `median` and `nanmedian` take `out`, as NumPy's.
+- `resample.resample` takes `stratify` and `sample_weight`.
+- **`woe_binning` takes `user_splits`, `user_splits_fixed`, `class_weight`, `outlier_detector`, `outlier_params` and
+  `split_digits`** with optbinning's meaning. `cat_cutoff`, `max_bin_size` and the value of a category that was not in the fit
+  now follow optbinning too.
+
+### Forecasting and kriging
+
+- **Prediction intervals** (`level`) of `AutoARIMA`, the Theta models, `ETS` and the Croston models, and the fitted values
+  of the last three.
+- **`VAR` takes `exog` and chooses its order by `ic`.** `UnobservedComponents.fit` takes seven methods by name, and its
+  `predict` takes `dynamic` and `information_set`. `ProphetForecaster` takes `growth='logistic'` and `'flat'`.
+- **The krigings** take `enable_statistics`, `pseudo_inv`, `coordinates_type='geographic'` and masked grids, and
+  `UniversalKriging` the drift terms `'point_log'` and `'external_Z'`.
+- The great-circle distance of two points almost opposite each other is right to float32; it was up to 0.014 degrees off.
+
+### Survival, mixed models and samplers
+
+- **`CoxPHFitter`'s spline and piecewise baselines**; `CoxTimeVaryingFitter.fit` with `formula`, `initial_point` and
+  `fit_options`; covariates of the second parameter (`ancillary`, `model_ancillary`) and `fit_intercept=False` in the
+  accelerated failure time models, whose `penalizer` now reaches that parameter, as in lifelines.
+- **`GEE`** takes `weights`, `constraint`, `dep_data` and `scale`, and **`MixedLM`** `exog_vc`, `start_params`, `free`, `fe_pen`
+  and `cov_pen`, as statsmodels.
+- **`HMC` and `NUTS` take `dense_mass=True`**, `ParticleFilter` takes `qmc=True`, and `bayes.mcse` the median and quantiles.
+
+### Explanations
+
+- **`KernelExplainer` and `PermutationExplainer` evaluate the linear models on the GPU** in a GPU installation. The answer
+  for a row does not depend on how many rows are explained together.
+
+### In a Session
+
+- **Functions that write in place are nodes**: `nn.init`'s, `clip_grad_norm_` and an `out=` array write the tensor given, and
+  a view is written through to its tensor. A backward is refused only when it needs a value that was overwritten, in
+  PyTorch's words.
+- **A function that answers text or an object is a node too**, and so is a run of an imported or saved program. A method of
+  an estimator made outside the session runs on that estimator: `fit` fits the caller's own object.
+- **What `datasets.make_*` and `train_test_split` answer stays on the GPU** for the next call.
+- **Gradients** of tables of distances without holding a number for every pair and feature, of `upfirdn` in its taps, of the
+  spectral estimates, and of the barycentric, Krogh, Floater-Hormann, radial and scattered interpolators in their values
+  and places. The gradient of a distance is 0 at equal rows and whole at ties, as in PyTorch.
+
+### Signals, interpolation and the sparse eigensolvers
+
+- **Complex values** in `tf2zpk`, `tf2ss`, `normalize`, `convolve2d`, `correlate2d`, `PPoly`, `BSpline`, `CubicSpline`,
+  `interp1d` and `interpn`; a width or duty for each sample in `sawtooth` and `square`.
+- **`Xdawn` takes pyRiemann's covariance estimators by name.**
+- **`sparse.linalg.eigsh` and `eigs` with `sigma` or `M`** take matrices above 46,340 rows, by the sparse factorization.
+- **`linprog`**: one large problem uses every GPU thread, with the same bits as any other route, and a solve lost to
+  rounding answers status 4. `root(method='lm')` and `leastsq` take `factor`. `minimize_scalar`, `root_scalar` and the
+  one-number searches evaluate a program that holds data on the GPU.
+
+### Answers that change in their digits
+
+The same on every device. None of these needs a change of your code; a stored number compared bit for bit does.
+
+- **Optimizers**: Adam, AdamW, Adamax and NAdam form their bias corrections by one rule everywhere, and `max_grad_norm` of a
+  compiled fit clips by the norm of the parameters' norms, so a compiled fit and the same optimizer stepped by hand train
+  the same weights, bit for bit. From the fourth step the weights differ from 0.9.1's in their last bits.
+- **Scores**: a regressor's `score`, `LogisticRegressionCV.scores_` and `RidgeCV.best_score_` are formed in float64.
+- **`GEE`, `MixedLM` and `MixedGLM`** add long groups up in blocks of rows, and **`MiniBatchKMeans`** its weights in runs of rows.
+- **The tails and quantiles of the gamma, beta, normal and noncentral laws** in `special` and `stats`, far from the center.
+- **`linprog`, `least_squares`, `curve_fit`, `leastsq`** and the portfolios of least conditional value at risk: another route
+  to the same optimum, within the stated tolerances.
+- **`ProphetForecaster(growth='flat')`** starts at the mean of the series.
+- **`fit_transform` of a composition** over the transformers named above, and weighted or seeded k-means starts.
 
 ### Arguments by position, in the reference's order
 
@@ -193,8 +325,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `cluster.compute_optics_graph` (the core distances), `Isomap` and `LocallyLinearEmbedding`
   (`neighbors_algorithm`: the neighbors at fit and at transform) and `KernelDensity` (the tree's own density sum
   under `atol` / `rtol`); `leaf_size` is read where the estimator has it. The later steps of each fit are the
-  ones `'auto'` and `'brute'` run. A tree is refused, by name, only for a metric it cannot search, for
-  `Isomap(radius=...)`, and `'rbc'` in the radius estimators. `OPTICS`, `LocalOutlierFactor`, `Isomap` and
+  ones `'auto'` and `'brute'` run. A tree is refused, by name, only for a metric it cannot search, and `'rbc'` in
+  the radius estimators. `OPTICS`, `LocalOutlierFactor`, `Isomap` and
   `LocallyLinearEmbedding` used to accept any text at all for this parameter.
 - **`PoissonRegressor`, `GammaRegressor` and `TweedieRegressor`: `solver='lbfgs'` runs L-BFGS**;
   `solver='newton-cholesky'`, the default, runs the Newton solver these estimators ran before under every word
@@ -221,7 +353,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   in `signal.dwt`, `idwt`, `wavedec`, `waverec` and `WaveletPacket`.
 - **`linalg`: SciPy's LAPACK driver words are accepted** in `eigh`, `eigvalsh`, `svd`, `null_space`, the tridiagonal
   eigenvalue functions and `lstsq` where they name the same decomposition: every driver word gives the same
-  decomposition by one method here. `lstsq(lapack_driver='gelsy')` is refused.
+  decomposition by one method here. `lstsq(lapack_driver='gelsy')` runs its own, a column-pivoted QR factorization.
 - **`linalg.eigh` and `eigvalsh` solve the generalized problem**: with a positive definite `b`, `type` names
   `a x = w b x` (1), `a b x = w x` (2) or `b a x = w x` (3), and the drivers `'gv'`, `'gvd'` and `'gvx'` are accepted.
 - **Parameters that now do what SciPy documents**: `linalg.svd(compute_uv=False, hermitian=True)` reads `hermitian`;
@@ -240,8 +372,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **A word nothing runs is refused by name**: `woe_binning`'s `mip_solver` takes optbinning's `'bop'` and `'cbc'` (any
   text used to be accepted; both name the one exact dynamic programme), and `signal.iirdesign` names the Bessel word
   it was given when it refuses it, as SciPy does.
-- **Names that share one computation say so**: `csgraph.shortest_path`'s `method`, `Isomap`'s `path_method`,
-  `KMeans`' `'elkan'`, and `'lars'` / `'cd'` in the dictionary-learning estimators.
+- **Names that share one computation say so**: `Isomap`'s `path_method`, `KMeans`' `'elkan'`, and `'lars'` / `'cd'` in the dictionary-learning estimators.
 
 ### Defaults are deterministic
 
@@ -433,7 +564,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `tol`; the fit and `transform` run on the GPU. Without a `random_state` the draws of `init='random'` are fixed. A
   `callback` is refused: nothing calls back into Python.
 - **`KDTree` and `BallTree`** (`sklearn.neighbors`): `query`, `query_radius`, `two_point_correlation` and
-  `kernel_density` under each tree's own metrics. A tree is built and searched on the CPU in every installation; its
+  `kernel_density` under each tree's own metrics. A tree is built and searched on the device the estimator runs on; its
   neighbors and distances are the brute-force search's, ties by the lower index. `query_radius` returns its rows
   compressed (`indptr`, `indices`, `distances`), as `NearestNeighbors.radius_neighbors` does, where scikit-learn
   returns one array per query. The metric's keywords are `p` and `metric_params`; a Python function as the metric is
@@ -1654,9 +1785,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   - `qr(a, overwrite_a=False, lwork=None, mode='full', pivoting=False, check_finite=True)`: the default is SciPy's
     `'full'` (Q (M, M), R (M, N)); the modes are `'full'` (or `'qr'`), `'economic'`, `'r'` and `'raw'`; `'r'` returns
     the tuple `(R,)` with R (M, N), `'raw'` returns `((qr, tau), R)` with qr (M, N); the results are plain tuples.
-    `pivoting=True` is refused.
+    `pivoting=True` answers the permutation too, as SciPy does.
   - `svd(a, full_matrices=True, compute_uv=True, overwrite_a=False, check_finite=True, lapack_driver='gesdd', *,
-    hermitian=False)` returns the tuple `(U, s, Vh)`; `lapack_driver='gesvd'` is refused. `svdvals(a, overwrite_a,
+    hermitian=False)` returns the tuple `(U, s, Vh)`; `'gesdd'` and `'gesvd'` name one method here. `svdvals(a, overwrite_a,
     check_finite)`, `lu_factor(a, overwrite_a, check_finite)`.
   - `lu_solve(lu_and_piv, b, trans=0, overwrite_b=False, check_finite=True)`: `trans` is the third positional
     argument.
@@ -1666,7 +1797,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
     solver for that structure reads (`'pos'` solves by Cholesky).
   - `lstsq(a, b, cond=None, overwrite_a=False, overwrite_b=False, check_finite=True, lapack_driver=None)`: `cond`
     for NumPy's `rcond`; its default cut is float32's epsilon times the largest singular value (it was that times
-    max(M, N)); the residues of a matrix of rank below N are NaN; `'gelsy'` and `'gelss'` are refused.
+    max(M, N)); the residues of a matrix of rank below N are NaN.
   - `solve`, `lstsq`, `lu_factor`, `lu_solve`, `qr`, `svd` and `svdvals` take stacks of matrices (..., M, N) and
     answer an empty input as SciPy does (they refused both).
   - `expm` takes a matrix of any order (it refused above 17 x 17) and a stack of any rank. A matrix of order 64 or
@@ -1791,8 +1922,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - `minimize(method='Nelder-Mead')` and `fmin` take `initial_simplex`; `shgo` takes `constraints` and SciPy's `options`;
   `dual_annealing` takes minimize's methods for its local searches; `nquad` takes tolerances, a limit and break points
   for each variable; `quad` takes `wopts`, the moments of an earlier call.
-- **`linprog` takes SciPy's `highs`, its default, `highs-ds` and `highs-ipm`.** They run the library's one simplex method,
-  the same vertex on every device, with HiGHS's two feasibility tolerances. Without `maxiter` the limit on the pivots
+- **`linprog` takes SciPy's `highs`, its default, `highs-ds` and `highs-ipm`.** `highs` and `highs-ds` run a dual simplex method,
+  `highs-ipm` an interior-point method that ends at a vertex, the same on every device, with HiGHS's two feasibility
+  tolerances; `integrality` is served by branch and bound. Without `maxiter` the limit on the pivots
   now grows with the problem. `presolve=True`, SciPy's default, is taken: it does not change the answer.
 - **`linprog` checks its data and answers `lower` and `upper`.** An infinity or NaN in the costs or constraints is
   refused in SciPy's words (it used to come back as a solution), and the simplex method answers the bounds'
@@ -1903,14 +2035,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   CPU and every GPU. Float32 input runs the tridiagonal step of `linalg.eigh` and of the Lanczos solves (bisection
   and twisted vectors); float64 input runs the step behind `signal.windows.dpss` (bisection and inverse iteration),
   now one computation for both, reading the matrix from arrays (the tapers keep their values). Each eigenvector's
-  sign is fixed (its largest entry positive); `lapack_driver` 'stemr', 'sterf', 'stev' and 'stevd' are refused
-  for n > 1 (a 1 x 1 matrix answers with any driver, as SciPy's quick exit does).
+  sign is fixed (its largest entry positive); every `lapack_driver` word SciPy takes gives the same decomposition by
+  this one method.
 - **`linalg.eigh` takes SciPy's parameters, and `linalg.eigvalsh` is added.** `eigh(a, b=None, *, lower=True,
   eigvals_only=False, overwrite_a=False, overwrite_b=False, type=1, check_finite=True, subset_by_index=None,
   subset_by_value=None, driver=None)` as `scipy.linalg.eigh`, with stacks of matrices; numpy's `UPLO` keyword is
   gone (`UPLO='U'` is `lower=False`). `eigvalsh` returns the eigenvalues alone. Both run the same Jacobi as before
-  (the default call gives the same values); the generalized problem (`b`) and the named LAPACK drivers are refused
-  in words, after SciPy's own checks of them.
+  (the default call gives the same values); the generalized problem (`b`) and SciPy's driver words are served.
 - **A Python int outside int64 given to a function as its array is refused** (`OverflowError`). Its low 64 bits were
   used before, so the function answered for another number.
 - **`LanguageModel(parameters=...)` takes a dict of PyTorch tensors in Python.** It raised a `TypeError` before.
@@ -1996,7 +2127,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `method` names), on the CPU and every GPU. They use the same interpolation and median the QuantileTransformer,
   RobustScaler, KBinsDiscretizer and the single-cell recipes use, with numpy's own formula for each method evaluated
   the same way on every device, so the same bits come out everywhere. The values are compared and interpolated in
-  float32; `out` and `weights` are refused by name.
+  float32.
 - **`cumsum` and `cumprod`** for plain arrays, with numpy's names and parameters (`axis`, `dtype`) and numpy's result
   dtypes, on the CPU and every GPU: a float32 array gives float32, a float64 array float64, a bool or signed integer
   array int64 and an unsigned one uint64 (numpy's platform integer); `dtype=` names float32, float64 or any of the
@@ -2148,8 +2279,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   for both functions on every device together.
 - **`Session.embedding` takes `torch.nn.functional.embedding`'s order**: `(input, weight, padding_idx=None,
   max_norm=None, norm_type=2.0, scale_grad_by_freq=False, sparse=False)`: the ids first (an id array, or an ids()
-  tensor), then the table (it was `(table, ids, padding_idx)`). `max_norm`, `scale_grad_by_freq=True` and
-  `sparse=True` are refused in words. `training.embedding_forward` takes `(input, weight)` too (it was
+  tensor), then the table (it was `(table, ids, padding_idx)`). `training.embedding_forward` takes `(input, weight)` too (it was
   `(weight, ids)`), its `numeric_mode` keyword-only.
 - **`Session.layer_norm` and `Session.rms_norm` take PyTorch's signatures**: `layer_norm(input, normalized_shape,
   weight=None, bias=None, eps=1e-5)`, `rms_norm(input, normalized_shape, weight=None, eps=None)`. `normalized_shape`
