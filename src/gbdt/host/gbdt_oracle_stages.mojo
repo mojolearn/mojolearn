@@ -8,6 +8,7 @@ gbdt/methods/stage_tree_body.mojo's; the gradients, the draw, the tree, the leaf
 host workers inside each pass; the loops here are over stages, classes and one tree's structure. HOST ONLY."""
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from core.host_parallel import host_parallelize
+from core.hostptr import read_f32
 from core.host_predict_threads import HostF32Ptr, host_predict_chunk
 from checks.fixed_point import choose_scale
 from gbdt.data.permutation import TRandom
@@ -71,7 +72,7 @@ from gbdt.host.gbdt_oracle_losses import (
     _loss_value,
 )
 from gbdt.host.gbdt_oracle_warm import (
-    GbdtHostWarm, gbdt_given_planes, gbdt_host_skip_bootstrap, gbdt_host_skip_trees, gbdt_start_planes,
+    GbdtHostWarm, gbdt_host_skip_bootstrap, gbdt_host_skip_trees, gbdt_start_planes,
 )
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     TSplitConstraints,
@@ -326,9 +327,9 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
         if options.start < 0 or (has_test and options.start_held <= 0):
             raise Error("a fit that starts from an estimator needs its predictions of the held-out rows too")
         if len(warm) == 0:
-            scores = gbdt_given_planes(options.start, dim, n_rows)
+            scores = read_f32(options.start, dim * n_rows)
             if has_test:
-                test_scores = gbdt_given_planes(options.start_held, dim, n_eval)
+                test_scores = read_f32(options.start_held, dim * n_eval)
     if len(warm) == 1:
         scores = warm[0].start.copy()
         if has_test:

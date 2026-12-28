@@ -5,7 +5,6 @@
 and the held-out scores start at its raw predictions (gbdt/gbdt_host_predict.mojo, the bias and one float32 add a tree
 in tree order: the words the kept fit's own cursors held); the random streams go on where its stages left them. HOST
 ONLY; built once per warm fit, and a cold fit reads one list length per hook."""
-from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import HostF32Ptr, host_predict_chunk
 from gbdt.data.permutation import TRandom
@@ -65,20 +64,10 @@ struct GbdtHostWarm(Movable):
         return GbdtHostGrid(self.borders.copy(), self.fold_counts.copy(), self.nan_treatment.copy())
 
 
-def gbdt_given_planes(start: Int, dim: Int, n_rows: Int) -> List[Float32]:
-    """(lane w1072) A cursor of `dim` planes of `n_rows` at the rows' own starting scores, the float32 planes at the host
-    address `start` (`GbdtStageOptions.start`): `seed_cursor`'s copy. Once per fit or held-out set of a boosting that
-    starts from an estimator."""
-    var planes = List[Float32](length=dim * n_rows, fill=Float32(0.0))
-    unsafe_memcpy(dest=planes.unsafe_ptr(), src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=start),
-                  count=dim * n_rows)
-    return planes^
-
-
 def _kept_scores(text: String, x_address: Int, n_rows: Int, n_features: Int, dim: Int, start: Int) raises -> List[Float32]:
     """The kept model's raw scores of `n_rows` column-major rows, `dim` planes of n_rows (the predict writes them row
     by row; more than one plane is laid out once, rows split over the host workers). `start`: the rows' own starting
-    scores (`gbdt_given_planes`), 0 none."""
+    scores (`GbdtStageOptions.start`), 0 none."""
     var model = _parse_model(text)
     var trees = len(model.tree_offsets) - 1
     var rows = List[Float32](length=n_rows * dim, fill=Float32(0.0))

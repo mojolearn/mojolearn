@@ -48,6 +48,15 @@
      {"make": {"estimator": "GradientBoostingRegressor", "construct": [{"param": "init", "ref": "$near"}, {"param": "n_estimators", "kind": "int", "value": 1}]}, "as": "$weighted"},
      {"method": "fit", "on": "$weighted", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 1.0, 2.0, 7.0]}, {"key": "sample_weight", "dtype": "F32", "rows": 4, "cols": 0, "data": [1.0, 1.0, 1.0, 1.0]}],
       "refusal": {"text": "ValueError: The initial estimator KNeighborsRegressor does not support sample weights."}}
+   ]},
+  {"name": "w1072a_gb_init_tree_explainer_refused",
+   "fixture": "shap 0.54.1's words (shap/explainers/_tree.py, TreeEnsemble: a GradientBoosting model whose init_ is not its DummyRegressor or DummyClassifier: \"Unsupported init model type: ...\"): the init estimator's part of the prediction is no tree of the model",
+   "estimator": "LinearRegression",
+   "calls": [
+     {"make": {"estimator": "LinearRegression"}, "as": "$line"},
+     {"make": {"estimator": "GradientBoostingRegressor", "construct": [{"param": "init", "ref": "$line"}, {"param": "n_estimators", "kind": "int", "value": 1}, {"param": "max_depth", "kind": "int", "value": 1}]}, "as": "$gb"},
+     {"method": "fit", "on": "$gb", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 1.0, 2.0, 7.0]}]},
+     {"make": {"estimator": "TreeExplainer", "construct": [{"param": "model", "ref": "$gb"}]}, "as": "$ex", "refusal": {"contains": "TreeExplainer: Unsupported init model type: LinearRegression."}}
    ]}
  ]
 }

@@ -36,7 +36,7 @@ def member_handle_word(family: Int, words: List[Float64]) -> Int:
 
 
 def member_handle_words_saved(family: Int, words: List[Float64]) -> List[Float64]:
-    """`words` as a file holds them: the handle's word 0. A copy, once per nested leaf state of a save."""
+    """`words` as a file holds them: the handle's word 0. A copy, once per saved state that has such a word."""
     var saved = words.copy()
     var at = member_handle_word(family, saved)
     if at >= 0:

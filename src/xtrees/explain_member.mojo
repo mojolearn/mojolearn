@@ -584,11 +584,15 @@ def _gbdt_forest(mut s: ExplainState, data_given: Bool) raises:
                 + " (cat_features): its splits test a category or a target statistic, not a threshold on a"
                 + " column of X, so tree SHAP values over the input columns do not apply. Explain a model"
                 + " fitted without cat_features (categories encoded as numbers)")
-    if nested_start_of(entry[].plan, entry[].state) != 0:
-        # lane w1072: the raw score is the init estimator's part and the trees'; the trees alone would explain another model
-        raise Error("NotImplementedError: TreeExplainer: this " + entry[].record.name + " starts from an init estimator,"
-            + " whose part of the prediction is no tree of the model. Explain it with KernelExplainer, or explain a"
-            + " model fitted with init=None or init='zero'")
+    var started = nested_start_of(entry[].plan, entry[].state)
+    if started != 0:
+        # lane w1072: the raw score is the init estimator's part and the trees'; the trees alone would explain another
+        # model. shap refuses it too, in the first sentence's words (shap 0.54.1 explainers/_tree.py: a GradientBoosting
+        # model's init_ is its DummyRegressor / DummyClassifier, or "Unsupported init model type: ...", InvalidModelError)
+        raise Error("NotImplementedError: TreeExplainer: Unsupported init model type: "
+            + member_state_find(started)[].record.name + ". Its part of this " + entry[].record.name + "'s prediction is "
+            + "no tree of the model. Explain it with KernelExplainer, or explain a model fitted with init=None or "
+            + "init='zero'")
     var text = _export(s.model, _GB_MODEL_TEXT)
     var nbytes = text.count()
     while nbytes > 0 and text.bytes[nbytes - 1] == 0:  # small-loop(the text block's NUL end: one byte)

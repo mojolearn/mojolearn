@@ -260,7 +260,7 @@ from core.seam_meta import (
 )
 # lane w1072: a class that fits an estimator of its own inside its fit (a boosting's init, RANSACRegressor's estimator)
 from core.member_families import MEMBER_FAMILY_CAUSAL, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_LINEAR_EXT
-from core.member_handle_words import member_handle_words_loaded, member_handle_words_saved
+from core.member_handle_words import member_handle_word, member_handle_words_loaded, member_handle_words_saved
 from core.nested_start import nested_start_of
 from core.meta_words import MetaStateView, META_BLOCK_NESTED, META_ITERIMP, META_MULTI_CLASSIFIER, META_FROZEN
 from core.archive_member_entry import (
@@ -2179,8 +2179,10 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int, named
         # load reads the kind word alone (`_load_member`, `_iterimp_step_plan`), so the others are not written; two
         # saves of one model differed by them
         w.numbers(List[Float64](length=1, fill=plan.params[0]))
-    else:
+    elif member_handle_word(plan.family, plan.params) >= 0:
         w.numbers(member_handle_words_saved(plan.family, plan.params))  # (lane w1072: a held estimator's word as 0)
+    else:
+        w.numbers(plan.params)
     if state == 0:
         w.word(0)  # no state (a search fitted with refit=False holds no refitted best)
         return

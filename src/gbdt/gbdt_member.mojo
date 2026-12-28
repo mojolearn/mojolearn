@@ -220,6 +220,7 @@ from gbdt.options.stage_options import GBDT_NO_SPLIT_GAIN, GbdtStageOptions, sta
 # (lane w1072) THE START: init=<an estimator>
 from core.member_held_block import MEMBER_BLOCK_HELD
 from core.nested_start import nested_start_drop, nested_start_fit, nested_start_hold
+from core.seam_words import seam_word
 from gbdt.gbdt_sk_words import GBDT_SK_W_INIT as _SK_W_INIT
 from gbdt.gbdt_start import GbdtStartHeld, GbdtStartScores, gbdt_start_link, gbdt_start_scores
 from ensemble.forest_member_flags import fm_saved_words
@@ -4441,7 +4442,7 @@ def _import[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         if view.rows * view.cols != 1 or _sk_family(slot) != _SK_GB:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Gbdt held block is the one estimator a "
                         + "GradientBoostingClassifier or GradientBoostingRegressor starts from")
-        var taken = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=view.data)[unsafe_offset=0])
+        var taken = seam_word(view.data, 1, 0)
         nested_start_hold(taken)
         nested_start_drop(slot[].start)  # (0: nothing; else one an unfinished import handed over)
         slot[].start = taken
