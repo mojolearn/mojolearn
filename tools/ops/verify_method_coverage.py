@@ -140,7 +140,8 @@ class Run:
         self.unresolved = 0
 
     def nodes(self, x):
-        """The nodes a source fragment names, at any depth: "ref" / "refs" / "saved" / "json_dict" / "makes"."""
+        """The nodes a source fragment names, at any depth: "ref" / "refs" / "saved" / "json_dict" / "text_of" /
+        "makes"."""
         found, stack = set(), [x]
         while stack:
             v = stack.pop()
@@ -151,7 +152,7 @@ class Run:
             for key, value in v.items():
                 if key == "makes" and isinstance(value, list) and all(isinstance(k, int) for k in value):
                     found |= {("make", k) for k in value}
-                elif key in ("ref", "refs", "saved", "json_dict"):
+                elif key in ("ref", "refs", "saved", "json_dict", "text_of"):
                     for word in value if isinstance(value, list) else [value]:
                         node = self.node(word)
                         if node is not None:

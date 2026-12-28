@@ -393,6 +393,14 @@ struct VerifyCall(Copyable, Movable):
     # `_lane_call`). A lane whose LAST word is the refusal is `VerifyLane.expect_refusal`'s. Written by the generator from
     # a call's "refusal". Empty for every other call (one byte_length() per call).
     var refusal: String
+    # lane w1031 (2026-12-29): THE TEXT VALUES. Value `text_keys[t]` is the text the earlier call of product index
+    # `text_calls[t]` answered in its TEXT field `text_fields[t]` (kept by the run: that call's `keep_result`), handed on
+    # as a caller hands it (BatchSource.state_dict's JSON text to load_state_dict: it holds the shards' content digest,
+    # which no table can state; core/verify_run.mojo `_text_values`). Written by the generator from a call value {"key",
+    # "text_of": "$name", "field"}. Empty for every other call (one len() per call).
+    var text_keys: List[String]
+    var text_calls: List[Int]
+    var text_fields: List[String]
 
     def __init__(out self, var method: String):
         self.method = method^
@@ -426,6 +434,9 @@ struct VerifyCall(Copyable, Movable):
         self.load_path = String("")  # lane onnx-ext: "" not a load call (every call before)
         self.load_as = String("")
         self.refusal = String("")  # lane w703e: "" a call that is served (every call before)
+        self.text_keys = List[String]()  # lane w1031: none (every call before)
+        self.text_calls = List[Int]()
+        self.text_fields = List[String]()
 
 
 struct VerifyLane(Copyable, Movable):

@@ -5054,8 +5054,8 @@ def _verify_calls_m(world, calls, names, classes, lane_name, lane_cls, fixture):
         for v in c.get("values") or []:
             if not isinstance(v, dict) or not isinstance(v.get("key"), str):
                 raise _NoCase("other", "a verify call's value has no key")
-            if set(v) & {"saved", "json_dict"}:
-                raise _NoCase("file", "a verify call's value is a saved model file or an earlier answer's JSON")
+            if set(v) & {"saved", "json_dict", "text_of"}:
+                raise _NoCase("file", "a verify call's value is a saved model file or an earlier answer's JSON or text")
             if "ref" in v and v["ref"] in outputs:
                 # (a single tensor id as the verify itself passes it, an INT the C library takes as a list of one for a
                 # list param, repeated keys joined into one list: core/verify_run.mojo `_append_product`)

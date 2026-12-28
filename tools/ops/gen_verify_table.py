@@ -2605,6 +2605,9 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
     # lane fault-arms (2026-12-09): a JSON dict value reads its source call's kept RESULT too
     read_back |= {v["json_dict"] for call in calls or [] for v in call.get("values", [])
                   if isinstance(v, dict) and "json_dict" in v}
+    # lane w1031: and so does a text value
+    read_back |= {v["text_of"] for call in calls or [] for v in call.get("values", [])
+                  if isinstance(v, dict) and "text_of" in v}
     for k, call in enumerate(calls or []):
         var = "%s%d" % (prefix, k)
         w = "%s call %d" % (where, k)
@@ -2691,6 +2694,15 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
                     out.append("    %s.json_remap_names.append(String(%s))" % (var, mojo_string(member)))
                     out.append("    %s.json_remap_calls.append(%d)" % (var, named[source.lstrip("$")]))
                 json_dicts += 1
+            elif "text_of" in v:
+                # lane w1031: the text of an earlier call's TEXT field (core VerifyCall.text_keys, core/verify_run.mojo
+                # `_text_values`): BatchSource.state_dict's answer to load_state_dict
+                src = v["text_of"].lstrip("$")
+                if src not in named:
+                    raise TableError("%s: text_of %r names no earlier call's \"as\"" % (w, v["text_of"]))
+                out.append("    %s.text_keys.append(String(%s))" % (var, mojo_string(v["key"])))
+                out.append("    %s.text_calls.append(%d)" % (var, named[src]))
+                out.append("    %s.text_fields.append(String(%s))" % (var, mojo_string(v["field"])))
             elif "ref" in v:
                 out += ref_to_lines(var, v["key"], v["ref"], named, makes_count, w)
             elif "refs" in v:

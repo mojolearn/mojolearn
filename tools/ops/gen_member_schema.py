@@ -10551,6 +10551,13 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
                         or not all(isinstance(m, str) and m and t in seen for m, t in rm.items()):
                     problem(w, "a json_dict value is {\"key\", \"json_dict\": an earlier call's \"as\", \"field\": its "
                                "TEXT field, \"remap\": {member: an earlier call's \"as\"}}")
+            elif "text_of" in v:
+                # lane w1031 (2026-12-29): {"key", "text_of": an earlier call's "as", "field": its RESULT's TEXT field}: that
+                # text as this value (core VerifyCall.text_keys)
+                if set(v) != {"key", "text_of", "field"} or v["text_of"] not in seen or v["text_of"] in also_names \
+                        or not isinstance(v["field"], str) or not v["field"]:
+                    problem(w, "a text_of value is {\"key\", \"text_of\": an earlier call's \"as\", \"field\": its TEXT "
+                               "field}")
             elif "ref" in v and not (v["ref"] in seen or re.match(r"^make:\d+$", str(v["ref"]))
                                      # lane fault-arms: "lane", the lane's own state (core VERIFY_REF_LANE)
                                      or v["ref"] == "lane"):

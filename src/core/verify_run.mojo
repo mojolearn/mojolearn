@@ -2192,6 +2192,8 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
         _dict_refs(lane, c, fields, keys, values)  # WIRING fix-neural W1: "*dict" refs as one DICT value
     if len(vc.json_dict_keys) > 0:
         _json_dict_values(lane, c, fields, outs, keys, values)  # lane fault-arms: a kept JSON object as a DICT value
+    if len(vc.text_keys) > 0:
+        _text_values(lane, c, fields, keys, values)  # lane w1031: a kept TEXT answer as a text value
     for s in range(len(vc.saved_values)):  # small-loop(the call's saved states: one)
         # lane verify-cover2: the state `saved_of[s]` (VERIFY_ON_LANE the lane's own, k make k) saved through
         # mojolearn_model_save, as a caller saves it, into the scratch file its "{verify_dir}" value names (already the
@@ -2533,6 +2535,26 @@ def _json_dict_values(lane: VerifyLane, c: Int, fields: List[ResultArray], outs:
                 + " in field " + vc.json_dict_fields[d] + " does not hold")
         keys.append(vc.json_dict_keys[d].copy())
         values.append(dv^)
+
+
+def _text_values(lane: VerifyLane, c: Int, fields: List[ResultArray], mut keys: List[String],
+                 mut values: List[SchemaValue]) raises:
+    """Lane w1031 (VerifyCall.text_keys): each TEXT VALUE of call `c`, appended to the call's `keys` / `values`: the text in
+    the kept TEXT field <product>:<field> of an earlier call, up to its first NUL, as a caller reads and hands it on. A
+    field that was not kept or is no TEXT field is refused in words. Once per such call."""
+    ref vc = lane.calls[c]
+    for t in range(len(vc.text_keys)):  # small-loop(the call's text values: one)
+        var want = String(vc.text_calls[t]) + ":" + vc.text_fields[t]
+        var found = False
+        for k in range(len(fields)):  # small-loop(the kept fields: a handful)
+            if fields[k].name == want and fields[k].dtype == RESULT_DTYPE_TEXT:
+                keys.append(vc.text_keys[t].copy())
+                values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, _field_text(fields[k], False)))
+                found = True
+                break
+        if not found:
+            raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " takes the text of field '"
+                + vc.text_fields[t] + "' of an earlier call's RESULT, which holds no such TEXT field")
 
 
 def _scalar_f64(f: ResultArray) -> Float64:

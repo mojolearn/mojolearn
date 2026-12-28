@@ -743,6 +743,10 @@ class Test:
             made = self.products.get(a.get("ref"), {})
             if not refused and "outputs" in made and isinstance(a.get("field"), str) and a["field"][:1] not in ("#", "*"):
                 self.name(made["outputs"], a["field"], made["whose"], "array %r" % a.get("key"))
+        for v in _dicts(call.get("values")):  # (lane w1031: a value that is an earlier call's text)
+            made = self.products.get(v.get("text_of"), {})
+            if not refused and "outputs" in made and isinstance(v.get("field"), str):
+                self.name(made["outputs"], v["field"], made["whose"], "value %r" % v.get("key"))
         if call.get("make") or call.get("load"):
             word = call.get("make") or call.get("class")
             cls, record = self.r.cls(word), None

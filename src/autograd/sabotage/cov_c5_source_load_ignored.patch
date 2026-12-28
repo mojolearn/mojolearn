@@ -1,0 +1,12 @@
+diff --git a/autograd/session_member.mojo b/autograd/session_member.mojo
+--- a/autograd/session_member.mojo
++++ b/autograd/session_member.mojo
+@@ -2102,7 +2102,7 @@
+             raise Error("ValueError: BatchSource.load_state_dict: consumed is past the epoch's batches")
+         _need_sealed(slot[].spec, "BatchSource.load_state_dict")
+         program_training_source_refuse(batch_source_part_of(slot[].spec), part, "BatchSource.load_state_dict")
+-        _reposition(slot, part.epoch, part.consumed)
++        _ = part.consumed  # SABOTAGE cov-c5-source-load-ignored: the source stays where it was
+         return
+     if query == SESSION_Q_SOURCE_NEXT_RECORDS:
+         var src = batch_source_open(slot[].spec.copy())
