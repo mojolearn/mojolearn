@@ -280,6 +280,21 @@ def program_refuses_node(code: Int, n_args: Int) -> Bool:
     return False
 
 
+def program_sparse_tables(p: OpsProgram) -> List[Bool]:
+    """Per parameter of p, whether an embedding(sparse=True) node reads it as
+    its table: the record's own word (the node's integers are padding_idx,
+    scale_grad_by_freq, sparse), so a saved and loaded program says it too.
+    One walk of the nodes, once a fit or a distribution."""
+    var out = List[Bool](length=len(p.params), fill=False)
+    for k in range(p.n_nodes()):  # driver-loop: over captured operations
+        if p.code[k] != 32 or p.i_at[k + 1] - p.i_at[k] < 3 or p.ints[p.i_at[k] + 2] == 0:
+            continue
+        var table = p.args[p.a_at[k]]
+        if table < 0:
+            out[-table - 1] = True
+    return out^
+
+
 # ---------------------------------------------------------------- words
 def _put_shape(mut xi: List[Int64], s: ShapeN):
     xi.append(Int64(s.ndim))

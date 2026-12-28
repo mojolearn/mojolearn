@@ -83,14 +83,14 @@ from core.cast_in import CastIn, cast_in_kind
 from autograd.cast_ops import upload_cast, upload_cast_i32
 from autograd.program import (
     OpsLog, OpsProgram, PROGRAM_IN_FLOAT, PROGRAM_IN_IDS, PROGRAM_PARAM_WEIGHT, PROGRAM_PARAM_STATE,
-    PROGRAM_PARAM_STATE_WORDS, program_refuses_node, same_shape, shape_text,
+    PROGRAM_PARAM_STATE_WORDS, program_refuses_node, program_sparse_tables, same_shape, shape_text,
 )
 from autograd.program_tools import ProgramTrace, program_op_name
 from autograd.program_inference_metadata import PreparedInferenceReplay
 from std.time import perf_counter_ns
 from autograd.optim import (
     OptimizerConfig, OptimizerState, optimizer_config_packed, optimizer_slots, step_lr, optimizer_clips,
-    clip_norm_accumulate, step_lr_clipped,
+    clip_norm_accumulate, optimizer_refuse_sparse, step_lr_clipped,
 )
 from autograd.optimizer_requests import OpsOptimizerExtras, ops_optimizer_extras_default
 from autograd.optimizer_requests import (
@@ -1944,21 +1944,27 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.opt_states[si].mu_prod = st.mu_prod
 
     def _refuse_sparse(self, oi: Int, hs: List[Int]) raises:
-        """torch.optim's rule for a parameter whose gradient is sparse (an
-        embedding of the graph was called with sparse=True): SGD and Adagrad
-        step it, Adagrad not with weight_decay; every other optimizer
-        raises. Before any parameter is updated."""
+        """`optimizer_refuse_sparse` (autograd/optim.mojo: torch.optim's rule)
+        for every stepped parameter that an embedding(sparse=True) of the
+        graph read. Before any parameter is updated."""
         for i in range(len(hs)):  # driver-loop: over the step's parameters
             if hs[i] not in self.sparse_tables:
                 continue
-            var cfg = self.opts[oi].cfg
-            if self.opts[oi].pg >= 0:
-                cfg = self.opts[self.pg_tables[self.opts[oi].pg].members[self._pg_group(oi, hs[i], "step")]].cfg
-            if cfg.kind == OPT_ADAGRAD and cfg.weight_decay != Float32(0.0):
-                raise Error("RuntimeError: weight_decay option is not compatible with sparse gradients")
-            if cfg.kind != OPT_SGD and cfg.kind != OPT_ADAGRAD:
-                raise Error("RuntimeError: this optimizer does not support sparse gradients (embedding was called with "
-                            + "sparse=True): step the table with 'sgd' or 'adagrad', or give sparse=False")
+            optimizer_refuse_sparse(self.opts[self._sparse_member(oi, hs[i], "step")].cfg)
+
+    def _sparse_member(self, oi: Int, h: Int, what: String) raises -> Int:
+        """The optimizer that steps parameter h: oi, or h's group's member of a grouped one."""
+        return self._pg_member(oi, h, what) if self.opts[oi].pg >= 0 else oi
+
+    def refuse_sparse_program(self, p: OpsProgram, oi: Int, trainable: List[Bool], what: String) raises:
+        """Lane w1051: `optimizer_refuse_sparse` for every trained table of a
+        captured program that one of its embeddings reads with sparse=True
+        (autograd/program.mojo `program_sparse_tables`), at the admission of
+        a fit, a distribution or a partition: before anything is trained."""
+        var tables = program_sparse_tables(p)
+        for j in range(len(tables)):  # driver-loop: over program parameters
+            if tables[j] and trainable[j]:
+                optimizer_refuse_sparse(self.opts[self._sparse_member(oi, p.params[j], what)].cfg)
 
     def _snapshot(mut self, src: FP, slot: Int) raises -> Int:
         """A copy of a state buffer shaped as parameter `slot`, as a new
@@ -2439,8 +2445,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # sparse, two floats are [max_norm, norm_type] (torch's
             # F.embedding); a call without them carries the words it carried.
             var e_more = 1 if n == 2 else 8
-            if ni > e_more + 1 and ints[e_more + 1] != 0:
-                self.sparse_tables.append(hs[0])  # `step` holds the optimizer to torch's rule for its gradient
+            if ni > e_more + 1 and ints[e_more + 1] != 0 and self.owned[self._slot(hs[0])] != 0:
+                # `step` holds the optimizer to torch's rule for its gradient. (A program's replay names its parameters
+                # by handles of the replay, which own no buffer and no step takes: its fit was admitted by
+                # `refuse_sparse_program`, and nothing is noted a minibatch; lane w1051)
+                self.sparse_tables.append(hs[0])
             var e_max = fs[0] if nf >= 2 else Float32(0.0)
             var e_p = fs[1] if nf >= 2 else Float32(2.0)
             if e_max > Float32(0.0):

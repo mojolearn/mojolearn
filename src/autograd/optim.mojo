@@ -499,6 +499,17 @@ def optimizer_clips(cfg: OptimizerConfig) -> Bool:
     return cfg.clip_global or cfg.clip_value > Float32(0.0)
 
 
+def optimizer_refuse_sparse(cfg: OptimizerConfig) raises:
+    """torch.optim's rule for a parameter whose gradient is sparse (a table
+    read by an embedding called with sparse=True): SGD and Adagrad step it,
+    Adagrad not with weight_decay; every other optimizer raises."""
+    if cfg.kind == OPT_ADAGRAD and cfg.weight_decay != Float32(0.0):
+        raise Error("RuntimeError: weight_decay option is not compatible with sparse gradients")
+    if cfg.kind != OPT_SGD and cfg.kind != OPT_ADAGRAD:
+        raise Error("RuntimeError: this optimizer does not support sparse gradients (embedding was called with "
+                    + "sparse=True): step the table with 'sgd' or 'adagrad', or give sparse=False")
+
+
 def optimizer_config_packed(
     kind: Int, flags: Int, f1: Float32, f2: Float32, eps: Float32, wd: Float32, f7: Float32, lr: Float32,
 ) -> OptimizerConfig:
