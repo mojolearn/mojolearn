@@ -10,7 +10,6 @@ AutoARIMA	seasonal_test='seas' (STL), h, truncate	cuml/tsa/auto_arima.pyx	D must
 AutoARIMA	a d option list other than 0..d_max	cuml/tsa/auto_arima.pyx	select_d tests d = 0, 1, ... in order
 STL	period=None (inferred from a pandas index)	statsmodels/tsa/stl/_stl.pyx	pass the period
 VAR	trend 'ct'/'ctt'	statsmodels/tsa/vector_ar/var_model.py	with or without a constant; exog and order selection by ic are served
-MLPClassifier/MLPRegressor	solver='lbfgs', warm_start, multilabel, verbose	sklearn/neural_network/_multilayer_perceptron.py	adam and sgd only
 LR schedulers	OneCycleLR momentum cycling, per-group learning rates, last_epoch resumption	torch/optim/lr_scheduler.py	learning-rate closed forms only
 Theta family	non-normal errors, exogenous regressors	statsforecast/theta.py	point forecasts, normal prediction intervals, fitted values
 ETS	seasonal components, multiplicative trend, 'Z' model selection	statsforecast/ets.py	non-seasonal A/M error with N/A(d) trend

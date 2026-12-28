@@ -172,7 +172,8 @@ def _element_weight[OP: Int](a: Args) -> Int:
     elif OP == OP_MLP_LB_EPOCH_PART:
         return max(a.i4, 1)
     elif OP == OP_MLP_VAL_PART or OP == OP_MLP_VALW_PART:
-        return max(a.i4, 1) * (max(a.i1, 1) if a.i0 == 0 else 1)
+        # (a row's every output for the two hit sums, sequence/mlp.mojo MLP_VAL_HITS 0 and MLP_VAL_SUBSET 4)
+        return max(a.i4, 1) * (max(a.i1, 1) if (a.i0 == 0 or a.i0 == 4) else 1)
     # lane w703a: the values of a group of a clip's leaves (the average, autograd/optim.mojo clip_tensors_norm)
     elif OP == OP_AGO_CLIP_LEAF or OP == OP_AGO_SUMSQ_PART:
         return max(a.i3, 1)

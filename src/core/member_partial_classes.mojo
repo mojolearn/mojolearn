@@ -52,7 +52,7 @@ from std.memory import bitcast
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import (
     MemberLabels, MEMBER_LABELS_TEXT, member_labels_encode, member_labels_codes, MEMBER_LABELS_ANY_NUMBER,
-    member_labels_codes_columns,  # w520-s2-audit: MultiOutputClassifier.partial_fit (`member_partial_classes_outputs`)
+    member_labels_indicator, member_labels_codes_columns,  # w520-s2-audit: MultiOutputClassifier.partial_fit (`member_partial_classes_outputs`)
 )
 from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
@@ -647,6 +647,30 @@ def member_partial_labels(known: List[MemberLabels], takes_classes: Bool, given:
             _refuse_missing(known[0], y, est, takes_classes)
         count = known[0].count()
     return count
+
+
+def member_partial_indicator(known: List[MemberLabels], given: List[SchemaValue], y: MemberMatrix, est: String,
+                             mut codes: List[Int32], mut table: List[MemberLabels]) raises -> Int:
+    """`member_partial_labels` for a y that is a multilabel indicator (scikit-learn's MLPClassifier.partial_fit): the
+    classes of such a y are its column indices, so `classes=` of the first call must be 0 .. columns-1, and every later
+    batch has the same columns; `codes` the batch's 0 / 1 truth, rows x columns. Returns the class count, the columns.
+    scikit-learn takes more classes than y has columns, a network with fewer outputs than classes_; this refuses it."""
+    var has = len(given) > 0 and given[0].kind != SCHEMA_VALUE_NONE
+    var first = len(known) == 0
+    if first and not has:
+        raise Error("ValueError: classes must be provided on the first " + est + ".partial_fit call")
+    if has and not (not first and _given_is(given[0], known[0])):
+        var fresh = _given_table(given[0], y.dtype & _LAYOUT_MASK, est, "ValueError: y is empty", first)
+        if first:
+            table.append(fresh^)
+        elif not _same(fresh, known[0]):
+            raise Error("ValueError: classes must match the first partial_fit call")
+    var columns = member_labels_indicator(y, est, codes)
+    var held = table[0].copy() if first else known[0].copy()  # (a handful of words: one a label)
+    if not _same(columns, held):
+        raise Error("ValueError: `y` has classes not in `self.classes_`. `self.classes_` has " + _classes_str(held)
+            + ". 'y' has " + _classes_str(columns) + ".")
+    return columns.count()
 
 
 # ---- MultiOutputClassifier's rule (w520-s2-audit)

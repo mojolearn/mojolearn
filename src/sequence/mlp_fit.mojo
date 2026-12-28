@@ -10,6 +10,7 @@ from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from sequence.fit_loop_words import fit_loop_publish
 from sequence.mlp import (
     ACT_EXP,
+    ACT_LOGISTIC,
     ACT_SOFTMAX,
     LOSS_POISSON,
     EPI_ACT_BWD,
@@ -26,6 +27,7 @@ from sequence.mlp import (
     MLP_VAL_RES,
     MLP_VAL_SUM,
     MLP_VAL_DEV,
+    MLP_VAL_SUBSET,
     SplitMix,
     fisher_yates,
     mlp_epoch_key,
@@ -1062,6 +1064,8 @@ struct MLPHoldout(Copyable, Movable):
     y [n, yw] the rows; pred [n, O] the predictions; acts the forward's layer outputs (the hidden layers hold
     min(n, MLP_VAL_CHUNK) rows); parts [cols nb] the block partials, nb = mlp_lb_blocks(n); sums [cols] their folds;
     cols = O for a regressor (r2_score's uniform average over the outputs), 1 for a classifier (the accuracy).
+    `hits`: a classifier's sum, MLP_VAL_HITS, or MLP_VAL_SUBSET for one logistic output a label (a multilabel fit: the
+    subset accuracy, scikit-learn's accuracy_score of an indicator); chosen once a fit.
     `den`: each output's sum (y - mean)^2 (`prepare`, once a fit). `item` (lane w972): the float32 words of an element
     of every block above (the fit's form's WORDS); a binary64 form's sums are read into `wide` and `wide_den`, float64
     words, where the float32 forms read `words` and `den`. SAMPLE WEIGHTS (lane w987; the methods' compile-time WEIGHTED,
@@ -1070,6 +1074,7 @@ struct MLPHoldout(Copyable, Movable):
     var w: FP
     var total: FP
     var weight_sum: Float64
+    var hits: Int
     var n: Int
     var yw: Int
     var outputs: Int
@@ -1093,6 +1098,7 @@ struct MLPHoldout(Copyable, Movable):
         self.w = dummy_ptr()
         self.total = dummy_ptr()
         self.weight_sum = 0.0
+        self.hits = MLP_VAL_SUBSET if (net.out_act == ACT_LOGISTIC and net.sizes[L] > 1) else MLP_VAL_HITS
         self.n = n
         self.yw = yw
         self.outputs = net.sizes[L]
@@ -1202,7 +1208,7 @@ struct MLPHoldout(Copyable, Movable):
             b0 += B
         comptime if S.WIDE:
             var regression = len(self.wide_den) > 0
-            self.sum_into[WEIGHTED](ex, step, MLP_VAL_RES if regression else MLP_VAL_HITS, dummy_ptr(), self.sums, 0)
+            self.sum_into[WEIGHTED](ex, step, MLP_VAL_RES if regression else self.hits, dummy_ptr(), self.sums, 0)
             self.read_sums[True](ex, self.sums)
             if not regression:
                 return self.hit_share[WEIGHTED](self.wide[0])
@@ -1219,7 +1225,7 @@ struct MLPHoldout(Copyable, Movable):
             return total / Float64(self.cols)
         else:
             var regression = len(self.den) > 0
-            self.sum_into[WEIGHTED](ex, step, MLP_VAL_RES if regression else MLP_VAL_HITS, dummy_ptr(), self.sums, 0)
+            self.sum_into[WEIGHTED](ex, step, MLP_VAL_RES if regression else self.hits, dummy_ptr(), self.sums, 0)
             self.read_sums(ex, self.sums)
             if not regression:
                 return self.hit_share[WEIGHTED](Float64(self.words[0]))

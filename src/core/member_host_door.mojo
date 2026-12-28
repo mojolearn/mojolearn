@@ -226,7 +226,7 @@ from core.member_host_sparse import (
 from core.member_partial_classes import (
     member_partial_takes_classes, member_partial_classes_named, member_partial_classes_split,
     member_partial_classes_refused, member_partial_classes_codes, member_partial_labels, member_labels_given_order,
-    member_labels_given_value, member_partial_classes_outputs, member_warm_same_classes,
+    member_labels_given_value, member_partial_classes_outputs, member_partial_indicator, member_warm_same_classes,
 )
 from core.split_grid_words import split_grid_words  # lane untangle-front: moved unchanged out of model_selection/
 from core.member_names import member_feature_names
@@ -244,7 +244,9 @@ from core.member_labels import (
     member_labels_encode_unlabeled, MEMBER_LABELS_TEXT, MEMBER_LABELS_CLASSES,
     MEMBER_LABELS_ANY_NUMBER, MEMBER_LABELS_ANY_FINITE, member_labels_decode_columns, member_labels_codes_columns,
     member_labels_encode_columns, member_labels_subset_misses, member_labels_check_outputs_targets,
+    member_labels_indicator, member_labels_indicator_truth,
 )
+from core.member_indicator_family import member_labels_indicator_family
 from core.member_schema import (
     schema_check_at, SchemaAt, SchemaPacked, schema_check_param,
     SchemaGiven, schema_given, schema_check_given, schema_check_missing, schema_words_read,
@@ -1726,7 +1728,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         # with their count (classes > 0) are kept as they are. Only an estimator with y_by_param pays the test.
         labels = True
     if (not labels and not partial and call.classes > 0 and call.y.given() and call.y.cols > 1 and named >= 0
-            and e.y_outputs and (call.y.rows != 1 or call.x.rows == 1)):
+            and (e.y_outputs or member_labels_indicator_family(plan.family)) and (call.y.rows != 1 or call.x.rows == 1)):
+        # (an indicator family's y of several columns is read as labels whatever count came with it: lane w1047)
         # owed-core audit (item 2): a MULTI-OUTPUT fit on class codes (classes > 0, rows x outputs) of a y_outputs
         # classifier (k-NN, RandomForest / DecisionTree / ExtraTrees classifiers) was refused by the member ("needs
         # each output's class count"): one `classes` word cannot carry each output's count. The old package and
@@ -1777,16 +1780,24 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     if (labels and plan.family == MEMBER_FAMILY_SEQUENCE and len(record.fit_words) > 1
             and record.fit_words[1] != 0.0):
         seq_steps = max(call.x.steps, 1)
+    # A MULTILABEL INDICATOR (lane w1047; scikit-learn's MLPClassifier, and CNNClassifier the same way): y of several
+    # columns, one logistic output each. A one-row y of an X of several rows is a label vector laid out as a row (the
+    # rule of a multi-output y below). Two compares for every other labelled fit
+    var multilabel = (labels and call.y.cols > 1 and (call.y.rows != 1 or call.x.rows == 1)
+                      and member_labels_indicator_family(plan.family))
     if (partial and labels and seq_steps == 0 and call.y.cols > 1 and call.y.rows != 1
-            and plan.family != MEMBER_FAMILY_MLP and not multi_partial):
+            and not multilabel and not multi_partial):
         # lane labels-2d: a partial_fit step takes one label column, refused in scikit-learn's words (`column_or_1d`)
         # before any batch is coded; one Bool test for every fit, one compare for a labelled partial step.
-        # MLPClassifier is not refused here (audit labels-2d D2): scikit-learn's MLP partial_fit takes a multilabel
-        # indicator y; this core never did, and its own path stands as before this lane (classes= first, then
-        # `member_labels_codes`' "fits one target column")
+        # MLPClassifier's partial_fit takes a multilabel indicator y (`multilabel`), as scikit-learn's
         raise Error("ValueError: y should be a 1d array, got an array of shape (" + String(call.y.rows) + ", "
             + String(call.y.cols) + ") instead.")
-    if early:
+    if early and multilabel:
+        try:
+            partial_count = member_partial_indicator(record.labels, classes_given, call.y, record.name, codes, classes)
+        finally:
+            _partial_table_kept(classes, kept)
+    elif early:
         try:
             # (the flag of MLPClassifier alone: one family compare a call of any other)
             partial_count = member_partial_labels(record.labels, True, classes_given, call.y, record.name, codes,
@@ -1985,7 +1996,12 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # which checks it is an indicator in the door's words. One compare chain for a label transformer only
             indicator = ((mask & MEMBER_LABEL_TRANSFORMER) != 0 and call.y.given() and call.y.cols >= 2
                          and call.y.rows >= 1 and (call.y.dtype & 255) != MEMBER_LABELS_TEXT and est == "LabelBinarizer")
-            if given_at >= 0:
+            if multilabel:
+                # (after a warm start's fit too: the classes of an indicator are its columns)
+                classes.append(member_labels_indicator(call.y, est, codes))
+                if record.fitted and len(record.labels) == 1 and _warm_start_given(keys, values):
+                    member_warm_same_classes(record.labels[0], classes[0])
+            elif given_at >= 0:
                 classes.append(member_labels_given_order(record.values[given_at], call.y.dtype & 255, est))
                 member_labels_codes(classes[0], call.y, est, codes)
             elif indicator:
@@ -2017,6 +2033,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                 _sequence_yval_codes(seq_block, record.labels[0], est)
         if indicator:
             call.y = member_host_cast(call.y, True, y_held)  # the indicator as float32 rows x K, one cast per fit
+        elif multilabel:
+            # the 0 / 1 truth of the caller's indicator as the network's float32 target, rows x L, one cast per fit
+            call.y = member_host_cast(MemberMatrix(Int(codes.unsafe_ptr()), call.y.rows, call.y.cols, MEMBER_I32), True,
+                                      y_held)
         elif len(class_counts) > 0:
             # lane labels-2d: the codes rows x outputs and each output's class count (core/member_abi.mojo layout 4,
             # THE 2-D y); `class_counts` is named again after the member's FIT
@@ -4354,8 +4374,18 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     # multilabel indicator scored by SUBSET accuracy (a row right when every output is); one length test for every
     # other score
     var outs = len(record.labels) if labelled else 1
+    # lane w1047: a model fitted on a multilabel indicator predicts one 0 / 1 word a label, and its score is the same
+    # subset accuracy: one OUTPUTS ask a score of an MLP or CNN classifier, one compare for every other family
+    var several = outs > 1
     if record.score == SCHEMA_SCORE_ACCURACY or record.score == SCHEMA_SCORE_MEMBER_OR_ACCURACY:
-        if outs > 1:
+        var labels_wide = 1
+        if labelled and member_labels_indicator_family(plan.family):
+            labels_wide = _member_cols(plan, call.state, MEMBER_OP_PREDICT, call.x.cols)
+        if labels_wide > 1:
+            member_labels_indicator_truth(call.y, rows, labels_wide, est, codes)
+            per = labels_wide
+            several = True
+        elif outs > 1:
             member_labels_codes_columns(record.labels, call.y, est, codes)  # rows x outputs, each by its own classes
             per = outs
         elif labelled:
@@ -4405,13 +4435,15 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             if deferred:
                 member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
             raise error^
-        if outs > 1:
+        if several:
             # lane labels-2d: the subset accuracy's rows, one miss word per row (0 right, 1 not) against a truth of
             # zeros, which the one accuracy below reads (plain or weighted, one row a cell); a multi-output score only.
             # First scikit-learn's `_check_targets` (audit labels-2d D1): a mix, or multiclass- / continuous-multioutput,
             # refused in its words; a label outside the fit's classes is then a miss, as its value differs from y_pred's
-            member_labels_check_outputs_targets(record.labels, call.y, Int(predicted.unsafe_ptr()), rows)
-            var missed = member_labels_subset_misses(Int(codes.unsafe_ptr()), Int(predicted.unsafe_ptr()), rows, outs)
+            # (an indicator model's y was typed when it was read, `member_labels_indicator_truth`)
+            if outs > 1:
+                member_labels_check_outputs_targets(record.labels, call.y, Int(predicted.unsafe_ptr()), rows)
+            var missed = member_labels_subset_misses(Int(codes.unsafe_ptr()), Int(predicted.unsafe_ptr()), rows, per)
             codes = List[Int32](length=max(rows, 1), fill=Int32(0))
             predicted = missed^
             per = 1
