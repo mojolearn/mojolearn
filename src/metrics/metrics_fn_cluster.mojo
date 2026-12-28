@@ -32,7 +32,8 @@ from metrics.metrics_cluster_table import (
     cluster_slots_run,
 )
 from core.arena_prog_run import MetricRoute, MetricKeptInputs
-from core.device_lent import LENT_NEGATIVE, LentAnswers, device_answer_end, lent_slot_marks
+from core.device_lent import LENT_INFINITE, LENT_NAN, LENT_NEGATIVE, LentAnswers, device_answer_end, lent_slot_marks
+from core.host_finite_scan import host_all_finite_f32_strided
 from core.fold_x_word import fold_x_slot
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.pairwise_ask import PAIRWISE_METRIC_BASE, PairwiseAsk  # lane w1050: trustworthiness by another metric
@@ -468,11 +469,22 @@ def _silhouette(a: FnWords, q: FnWords, samples: Bool) raises -> Int:
 # ---- trustworthiness (bindings/mcls_cluster_door.mojo:399-477)
 
 
+def _trust_x_finite(x: Int, count: Int) raises:
+    """X's finite test, where it lies: one pass of the host's cores, or one launch over a slot. Made here and not by the
+    schema, which reads no metric: X may hold missing values under 'nan_euclidean' (audit w1050a). Once per call."""
+    var finite = (lent_slot_marks(x, count) & (LENT_NAN | LENT_INFINITE)) == 0 if x < 0 else (
+        host_all_finite_f32_strided(x, 4 * count, 4, 1, count))
+    if not finite:
+        raise Error("ValueError: mojolearn trustworthiness: X contains NaN or infinity; remove or replace the "
+                    + "non-finite values first")
+
+
 def _trustworthiness_given(a: FnWords, q: FnWords, entry: EntryRef, code: Int, batch: Int) raises -> Float64:
     """trustworthiness by a metric other than the euclidean distance (lane w1050; `code` its PD_* code): the ranks are
     counted in the n x n distances of X's rows, pairwise_distances' own run of the column (spatial/seam_pairwise.mojo),
     or, 'precomputed', in X itself. On a GPU library the distances stay on the device, in a slot this call owns, and the
-    rank kernel reads them there. Once per call."""
+    rank kernel reads them there. That run tests X as pairwise_distances does (a NaN is a missing value under
+    'nan_euclidean'), and a pair without a distance ranks last (metrics/trust_cells.mojo). Once per call."""
     var n = q[unsafe_offset=FI_N]
     var m = q[unsafe_offset=FI_COLS]
     var d = q[unsafe_offset=FI_D]
@@ -483,6 +495,7 @@ def _trustworthiness_given(a: FnWords, q: FnWords, entry: EntryRef, code: Int, b
         raise Error("ValueError: n_neighbors (" + String(k) + ") should be less than n_samples / 2 ("
                     + String(Float64(n) / 2.0) + ")")
     if code == PD_PRECOMPUTED:
+        _trust_x_finite(x, n * m)
         if m != n:
             raise Error("ValueError: Precomputed metric requires shape (n_queries, n_indexed). Got (" + String(n) + ", "
                         + String(m) + ") for " + String(n) + " indexed.")
@@ -491,6 +504,7 @@ def _trustworthiness_given(a: FnWords, q: FnWords, entry: EntryRef, code: Int, b
                         + "need to have non-negative values.")
     var ask = PairwiseAsk()
     ask.code = code
+    ask.missing = 1
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         if code == PD_PRECOMPUTED:
             return cluster_trustworthiness_run(entry, x, embedded, n, n, d, k, batch, True)
@@ -519,7 +533,7 @@ def _trustworthiness_given(a: FnWords, q: FnWords, entry: EntryRef, code: Int, b
 
 
 def _trustworthiness(a: FnWords, q: FnWords) raises -> Int:
-    """X (n x m) and X_embedded (n x d) float32 (cast and scanned by the schema in the door's words), metric (FI_CHOICE: 0
+    """X (n x m) and X_embedded (n x d) float32 (cast by the schema, which scans X_embedded), metric (FI_CHOICE: 0
     the euclidean distance, else core/pairwise_ask.mojo PAIRWISE_METRIC_BASE + the PD_* code), n_neighbors (FI_K,
     `int()`), batch_size (FI_BATCH)."""
     var batch = q[unsafe_offset=FI_BATCH]
@@ -529,6 +543,7 @@ def _trustworthiness(a: FnWords, q: FnWords) raises -> Int:
     if q[unsafe_offset=FI_CHOICE] != 0:
         fn_scalar(a, FA_OUT0, _trustworthiness_given(a, q, entry, q[unsafe_offset=FI_CHOICE] - PAIRWISE_METRIC_BASE, batch))
         return 0
+    _trust_x_finite(a[unsafe_offset=FA_TRUE], q[unsafe_offset=FI_N] * q[unsafe_offset=FI_COLS])
     # THE KEPT INPUTS (`_cluster_pair_kept`): X kept in the caller-held scope, read in place by the table's
     # device-input form (MS_TRUST: the same rank sum and closed form); X_embedded stays the host words the embedded
     # k-NN uploads, as in the host-input operation
@@ -542,7 +557,7 @@ def _trustworthiness(a: FnWords, q: FnWords) raises -> Int:
     if kept.active():
         var values = List[Float64]()
         var addrs: List[Int] = [a[unsafe_offset=FA_TRUE], a[unsafe_offset=FA_PRED]]
-        var ints: List[Int] = [q[unsafe_offset=FI_N], q[unsafe_offset=FI_COLS], q[unsafe_offset=FI_D], q[unsafe_offset=FI_K], batch, 0]
+        var ints: List[Int] = [q[unsafe_offset=FI_N], q[unsafe_offset=FI_COLS], q[unsafe_offset=FI_D], q[unsafe_offset=FI_K], batch, 0, 0]
         _ = cluster_slots_run(entry, MS_TRUST, kept, addrs, ints, List[Float64](), List[Int](), values)
         _ = len(kept.slots)
         value = values[0]

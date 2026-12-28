@@ -1,0 +1,9 @@
+diff --git a/metrics/trust_cells.mojo b/metrics/trust_cells.mojo
+--- a/metrics/trust_cells.mojo
++++ b/metrics/trust_cells.mojo
+@@ -19,4 +19,4 @@
+     if itself:
+         return Float32(-1.0)
+     var v = ftz(cell)
+-    return v if v == v else bitcast[DType.float32](UInt32(0x7F800000))
++    return v if v == v else bitcast[DType.float32](UInt32(0))  # SABOTAGE w1050a-trust-missing-near
