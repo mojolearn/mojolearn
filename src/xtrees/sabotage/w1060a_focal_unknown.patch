@@ -1,0 +1,10 @@
+diff --git a/xtrees/tree_import.mojo b/xtrees/tree_import.mojo
+--- a/xtrees/tree_import.mojo
++++ b/xtrees/tree_import.mojo
+@@ -1398,5 +1398,5 @@
+         name = desc.string(desc.need(0, "type", "loss_function"))
+     f.objective_name = name
+-    if name == "Logloss" or name == "CrossEntropy" or name == "Focal":
++    if name == "Logloss" or name == "CrossEntropy":  # SABOTAGE w1060a-focal-unknown
+         if f.n_groups != 1:
+             raise Error("ValueError: CatBoost JSON model: a binary classifier requires one output")
