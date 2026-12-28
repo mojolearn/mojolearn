@@ -1,0 +1,12 @@
+diff --git a/optimize/ivp_lent.mojo b/optimize/ivp_lent.mojo
+--- a/optimize/ivp_lent.mojo
++++ b/optimize/ivp_lent.mojo
+@@ -121,7 +121,7 @@
+     var r = t // width
+     var e = t - r * width
+     var b = _ivp_state_of(table, states, r)
+-    var k = Int(table[unsafe_offset=states + b]) + r - Int(table[unsafe_offset=b])
++    var k = Int(table[unsafe_offset=3 * states + b]) - 1 - (r - Int(table[unsafe_offset=b]))  # SABOTAGE (w996a-ivp-batch-unsorted-gpu): a state's steps last first
+     var base = Int(table[unsafe_offset=2 * states + b])
+     if e == 0:
+         times[unsafe_offset=base + k] = src[unsafe_offset=t]
