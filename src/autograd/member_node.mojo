@@ -950,6 +950,20 @@ def _texts_of(field: ResultArray) raises -> List[String]:
     return texts^
 
 
+def member_text_value(field: ResultArray) raises -> SchemaValue:
+    """Lane w998: a TEXT field's values as the VALUE a function's parameter takes (signal.choose_conv_method's word given
+    as signal.convolve's method): one text, or a list of them as the core holds one (`member_plan_read`'s column names).
+    Once per such value per call."""
+    var texts = _texts_of(field)
+    if len(texts) == 1:
+        return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, texts[0].copy())
+    var value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(""))
+    for c in range(len(texts)):  # small-loop(one answer's texts)
+        value.text += (chr(31) if c > 0 else "") + texts[c]
+    value.texts = texts^
+    return value^
+
+
 def _attribute_states(fields: List[ResultArray], member: String, mut held: MemberHeld) raises -> Bool:
     """Whether an attribute's fields are NEW states (core/member_result.mojo `member_result_form`: an int64 field of the
     handles beside "family", and the names of a mapping's), which `held` then owns, each an answer of the node: the

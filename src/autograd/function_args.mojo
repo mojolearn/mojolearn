@@ -271,11 +271,17 @@ struct FnLending(Movable):
     var down: List[Int]
     var held: List[List[Float32]]
     var synced: Bool
+    #: lane w998: the inputs the call writes in place (FN_ARG_WRITTEN), and of those a device session's function wrote in
+    #: host words, the input and how many words go back to its device storage after the call. Empty for every other call
+    var written: List[Int]
+    var back: List[Int]
 
     def __init__(out self, n_inputs: Int):
         self.down = List[Int](length=max(n_inputs, 1), fill=0)
         self.held = List[List[Float32]]()
         self.synced = False
+        self.written = List[Int]()
+        self.back = List[Int]()
 
 
 def fn_array_marker(doc: JsonDoc, node: Int) -> Bool:

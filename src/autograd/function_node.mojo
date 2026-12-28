@@ -90,10 +90,11 @@ from core.verify_c import (
 )
 from autograd.function_args import (
     FnArgs, fn_array_marker, fn_array_argument, fn_value_marker, fn_value_argument, FN_ARG_CONST, FN_NEW_MARK,
-    FN_STATE_MARK,
+    FN_STATE_MARK, FN_ARG_WRITTEN,
 )
 from autograd.function_bind import (
     FnBinding, FnBlock, FnSignature, PATH_FUNCTION, fn_bind, fn_signature, fn_member_call, fn_member_signature,
+    fn_signature_states,
 )
 from autograd.function_lend import fn_disown  # lane w880: a device answer the executor named as its own
 from sequence.exec_trait import Exec
@@ -112,6 +113,16 @@ from autograd.tape import Tensor
 comptime OPS_FUNCTION = 310
 comptime OPS_FUNCTION_OUTPUT = 311
 comptime FN_NODE_FORMAT = 1
+#: lane w998: core/function_call.mojo FUNCTION_KEEPS_THERE and FUNCTION_WRITES_THERE, restated (the session's unit compiles
+#: nothing of the call): the key that ends the array block of a node that keeps device answers, which is also the name the
+#: front is asked under whether the function has the slot; and the name it is asked under where it writes an in-place array
+comptime FN_KEEPS_THERE = "@answers"
+comptime FN_WRITES_THERE = "@writes:"
+#: lane w998: the number (`fn_outputs` THE NUMBERS) and the name of the TOKEN a node answers whose function answered no
+#: array of numbers, no text and no state in its first call (linalg.require_identical, datasets.dump_svmlight_file): one
+#: int32 word, 1, so that the call is a node of the graph, a program holds it, and a later node can follow it
+comptime FN_TOKEN_NUMBER = 1073741824
+comptime FN_TOKEN_OUTPUT = "@done"
 
 #: the kinds mojolearn_function_output answers (capi/mojolearn_core.h MOJOLEARN_OUTPUT_KIND_*)
 comptime FN_KIND_SCALAR = 0
@@ -316,8 +327,25 @@ struct FnPlan(Copyable, Movable):
     #: recorded call and freed with the session; how many (-1: not asked yet)
     var numbers: Int
     var n_numbers: Int
+    #: lane w998: the function answered no array of numbers at the node's first call, so the texts of each call's answer
+    #: are given a tensor that stands for them (autograd/member_node.mojo `member_texts_marked`), before its outputs are read
+    var texts: Bool
+    #: lane w998: the function's outputs that are STATES (a kind "state" output: import_model's program; a state answered
+    #: as a number, which its signature lists: check_cv's splitter): by state, its name, its visible output, and its place
+    #: among the call's values (-1: a field alone). The node answers each as a state of the session
+    var state_names: List[String]
+    var state_outputs: List[Int]
+    var state_scalars: List[Int]
+    #: lane w998 (lane w930's need 14), a device session: the function, given no array on the device, answers its arrays
+    #: there for a caller that keeps them (core/function_call.mojo FUNCTION_KEEPS_THERE): the node says so at each call
+    var keeps_there: Bool
 
     def __init__(out self):
+        self.texts = False
+        self.state_names = List[String]()
+        self.state_outputs = List[Int]()
+        self.state_scalars = List[Int]()
+        self.keeps_there = False
         self.moves_kernel = False
         self.changes_and_answers = False
         self.field_outputs = List[Int]()
@@ -351,22 +379,45 @@ struct FnPlan(Copyable, Movable):
 
     def reads(self, k: Int) -> Int:
         """The dtypes in which the function reads array argument `k` (a tensor, an item of a list, each part of a sparse
-        matrix) where it lies on the device, one bit 1 << MEMBER dtype code each; 0: on the host."""
+        matrix) where it lies on the device, one bit 1 << MEMBER dtype code each; 0: on the host. Of an argument written
+        in place (FN_ARG_WRITTEN, lane w998): the dtypes in which the function writes it there."""
         return self.device_reads[k] if k < len(self.device_reads) else 0
+
+
+def _fn_on_device(plan: FnPlan) -> Bool:
+    """Whether a function node's call may read, write or answer in device memory: a function this library runs on its
+    GPU, not asked for device='cpu' (lane w887: an estimator node's arrays are its state's, asked at the call:
+    ops_api.mojo `_member_reads`)."""
+    if (plan.devices & _DEVICE_GPU_BIT) == 0 or plan.member.kind != MEMBER_NONE:
+        return False
+    for j in range(len(plan.keys)):  # small-loop(the function's named values)
+        if plan.keys[j] == "device" and plan.values[j].kind == SCHEMA_VALUE_TEXT and plan.values[j].text == "cpu":
+            return False
+    return True
 
 
 def fn_device_reads(plan: FnPlan) raises -> List[Int]:
     """`FnPlan.device_reads` of a device session's node: asked of the front per array argument, once per node per
-    session. None for a function this library runs on no GPU, or one asked for device='cpu'."""
+    session. None for a function this library runs on no GPU, or one asked for device='cpu'. An argument written in place
+    is asked where the function writes it (lane w998: core/function_call.mojo FUNCTION_WRITES_THERE)."""
     var reads = List[Int]()
-    if (plan.devices & _DEVICE_GPU_BIT) == 0 or plan.member.kind != MEMBER_NONE:
-        return reads^  # (lane w887: an estimator node's are its state's, asked at the call: ops_api.mojo `_member_reads`)
-    for j in range(len(plan.keys)):  # small-loop(the function's named values)
-        if plan.keys[j] == "device" and plan.values[j].kind == SCHEMA_VALUE_TEXT and plan.values[j].text == "cpu":
-            return reads^
+    if not _fn_on_device(plan):
+        return reads^
     for k in range(len(plan.array_keys)):  # small-loop(the array arguments)
-        reads.append(verify_c_function_reads(plan.function, plan.array_keys[k]))
+        if plan.args.forms[k] == FN_ARG_WRITTEN:
+            reads.append(verify_c_function_reads(plan.function, String(FN_WRITES_THERE) + plan.array_keys[k]))
+        else:
+            reads.append(verify_c_function_reads(plan.function, plan.array_keys[k]))
     return reads^
+
+
+def fn_keeps_there(plan: FnPlan) raises -> Bool:
+    """`FnPlan.keeps_there` of a device session's node (lane w998): whether the function has the slot by which a caller
+    that keeps device answers says so (core/function_call.mojo FUNCTION_KEEPS_THERE: datasets.make_*). One question of the
+    front per node per session."""
+    if not _fn_on_device(plan):
+        return False
+    return verify_c_function_reads(plan.function, String(FN_KEEPS_THERE)) != 0
 
 
 def fn_of_member(arguments: String) -> Bool:
@@ -456,18 +507,34 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
     var devices = 0
     var n_out = verify_c_function_describe(plan.function, devices)
     plan.devices = devices
-    var numeric = 0
     for k in range(n_out):  # small-loop(the function's visible outputs, once per node per session)
         var kind = 0
         plan.out_names.append(verify_c_function_output(plan.function, k, kind))
         plan.out_kinds.append(kind)
+        if kind == FN_KIND_STATE:
+            # lane w998: a state the function answers (import_model's program) is a state of the session, as a method's
+            # new state is (autograd/member_node.mojo `member_function_states`). (Deleted: the refusal "answers no array
+            # or number" of a function whose every output is a state, or that has none: such a node now answers its
+            # state, or its token, FN_TOKEN_OUTPUT)
+            plan.state_names.append(plan.out_names[k].copy())
+            plan.state_outputs.append(k)
+            plan.state_scalars.append(-1)
         if kind == FN_KIND_SCALAR:
             plan.n_scalars += 1
-        if kind != FN_KIND_STATE:
-            numeric += 1
-    if numeric == 0:
-        raise Error("TypeError: Session.function: " + plan.name + " answers no array or number; a function node "
-            + "answers tensors (call the function itself for a fitted object)")
+    if plan.n_scalars > 0:
+        # lane w998: a state answered as a NUMBER (the schema's "handle_of": check_cv's splitter), which the function's
+        # signature lists. One more question of the front per node per session, for a function that answers a number
+        var listed = fn_signature_states(verify_c_function_signature(plan.function))
+        for j in range(len(listed)):  # small-loop(the outputs that are states: none for most, else one)
+            var s = 0
+            for k in range(n_out):  # small-loop(the function's visible outputs)
+                if plan.out_kinds[k] != FN_KIND_SCALAR:
+                    continue
+                if plan.out_names[k] == listed[j]:
+                    plan.state_names.append(listed[j].copy())
+                    plan.state_outputs.append(k)
+                    plan.state_scalars.append(s)
+                s += 1
     var doc = JsonDoc()
     var raw = List[UInt8](capacity=arguments.byte_length())
     var view = arguments.as_bytes()
@@ -709,8 +776,19 @@ struct FnNodes(Movable):
     var signatures: Dict[String, FnSignature]
     #: lane w914: by a layer's state, the number of the last node that replaced what its backward reads
     var replaced: Dict[Int, Int]
+    #: lane w998: the last node that answered the tensor it wrote in place: the handle it answered (its slot and
+    #: generation) and its record (its place and serial). That handle has no field beside it, so the call's warnings are
+    #: found here by Session.function, which asks them right after the call (-1: none)
+    var returned_slot: Int
+    var returned_generation: Int
+    var returned_record: Int
+    var returned_serial: Int
 
     def __init__(out self):
+        self.returned_slot = -1
+        self.returned_generation = 0
+        self.returned_record = -1
+        self.returned_serial = 0
         self.signatures = Dict[String, FnSignature]()
         self.replaced = Dict[Int, Int]()
         self.plans = List[FnPlan]()
@@ -867,6 +945,8 @@ struct FnNodes(Movable):
         self.graphs.clear()
         self.refusals.clear()
         self.replaced.clear()  # lane w914
+        self.returned_slot = -1  # lane w998
+        self.returned_record = -1
 
     def release_all[E: Exec](mut self, mut ex: E) raises:
         """The session closes: every kept RESULT released, every plan dropped."""
@@ -1058,8 +1138,9 @@ def fn_outputs(mut plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: F
     for k in range(n_out):  # small-loop(the function's visible outputs)
         var exists = k >= len(present) or present[k] != UInt8(0)
         var at = at_of[k]
-        if plan.member.kind != MEMBER_NONE:
-            # lane w887: the states this output answers (best_estimator_, estimators_), each a tensor of one word
+        if len(rec.member.answered) > 0:
+            # lane w887: the states this output answers (best_estimator_, estimators_), each a tensor of one word.
+            # (Lane w998: a function's too, `member_function_states`: the test was the node's kind, a length now)
             var first = len(rec.outs)
             for j in range(len(rec.member.answered)):  # small-loop(the states one call answered)
                 if rec.member.answered[j].output != k:
@@ -1074,6 +1155,8 @@ def fn_outputs(mut plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: F
                 rec.out_names.append(state_name^)
                 rec.numbers.append(state_number)
             if len(rec.outs) > first:
+                if plan.out_kinds[k] == FN_KIND_SCALAR:
+                    s += 1  # (lane w998: a state a function answered as a number took one of the call's values)
                 continue
         if at >= 0:
             _output_entry(rec, FnOut(handle if exists else 0, at), plan.out_names[k], k)
@@ -1112,6 +1195,37 @@ def fn_outputs(mut plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: F
         extra = fields_mint(loose^)
         for j in range(len(loose_at)):  # small-loop(the scalars the call wrote into its values)
             rec.outs[loose_at[j]] = FnOut(extra, rec.outs[loose_at[j]].field)
+
+
+def fn_token_entry(mut rec: FnRecord) -> Int:
+    """Lane w998: the TOKEN (FN_TOKEN_OUTPUT) as one more output of the call `rec` records, a field of a RESULT minted
+    here and kept by the record; its place among the record's outputs. For a node whose function answered nothing a
+    tensor can hold; once per call of such a node."""
+    var data: List[UInt8] = [UInt8(1), UInt8(0), UInt8(0), UInt8(0)]
+    var fields: List[ResultArray] = [ResultArray(String(FN_TOKEN_OUTPUT), MEMBER_I32, 1, 1, 0, data^)]
+    var minted = fields_mint(fields^)
+    rec.held.append(minted)
+    rec.outs.append(FnOut(minted, 0))
+    rec.out_names.append(String(FN_TOKEN_OUTPUT))
+    rec.numbers.append(FN_TOKEN_NUMBER)
+    rec.out_kinds.append(FN_OUT_NONE)
+    rec.out_dtypes.append(MEMBER_I32)
+    rec.out_texts.append(String(""))
+    rec.resident.append(False)
+    return len(rec.outs) - 1
+
+
+def fn_outputs_clear(mut rec: FnRecord):
+    """Lane w998: what `fn_outputs` and the pass after it wrote into `rec`, taken out again, for a second reading of the
+    same call's RESULT after its texts were marked (autograd/ops_api.mojo `_function_run`, a node's first call only)."""
+    rec.outs.clear()
+    rec.out_names.clear()
+    rec.numbers.clear()
+    rec.out_kinds.clear()
+    rec.out_dtypes.clear()
+    rec.out_texts.clear()
+    rec.resident.clear()
+    rec.on_device = False
 
 
 def fn_output_listed(names: List[String], entry: String) -> Bool:
