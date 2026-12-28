@@ -1004,9 +1004,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             upload_cast(self.ex, FP(unsafe_from_address=self.owned[slot]), src)
         # a block step op's resident struct over this buffer is stale now
         self.steps_forget(self.owned[slot])
-        if self.tape.has_edges():
+        if self.tape.follows_writes():
             # lane w1051: the graph recorded so far may have saved the old words: this is an in-place write as any other
-            # (PyTorch's copy_), so the tensor's version moves and its views read the new words
+            # (PyTorch's copy_), so the tensor's version moves and its views read the new words. Without a recorded
+            # graph too (audit w1051a): a view already read kept its copy of the old words
             self.tape.written_in_place(self.ex, self.tensors[slot])
 
     def declare_state(mut self, h: Int) raises:

@@ -98,6 +98,12 @@ comptime _ANY_REPEATS = (1 << RN_MAX_RANK) - 1
 #: the integer words the node keeps at saved.p0 WHERE THEY LIE: an embedding's ids, a segment reduction's segment ids.
 #: They are no input of the node (no gradient, no edge); a write of their tensor is found by the address the node saved
 comptime READS_KEPT_IDS = 1 << 30
+#: the `k` for an index the forward TURNED INTO words of its own (flat keys, runs), whose tensor's address the node keeps
+#: at saved.p9 (scatter_add, gather, ScatterND, the edge gather): the gradient would not change with a write of the
+#: tensor, but PyTorch's node saves the index itself, so its backward after the write is refused and so is this one's
+#: (torch 2.11.0, scatter_add: PROVENANCE.md). An indexing by several tensors is an EMBEDDING node over flat ids: its index
+#: tensors' addresses are its saved.p1 .. p8 (`Tape.keep_index`)
+comptime READS_KEPT_INDEX = READS_KEPT_IDS + 1
 # Tape.cross_entropy_classes' reductions: autograd/losses.mojo REDUCTION_MEAN / _SUM / _NONE (losses imports the
 # tape, so the words are repeated here)
 comptime _CE_MEAN = 0
@@ -259,7 +265,8 @@ trait BackwardRules:
     # never on any other backward (a default method of the trait: the Mojo API's generated structs use the form,
     # mojo_api/tests/trait_default_trial.mojo).
     # k = READS_KEPT_IDS (lane w1051) asks for the integer words at saved.p0: True where the rule reads a tensor's own
-    # ids there (the segment reductions, the edge aggregation, lm_embedding, the head's targets).
+    # ids there (the segment reductions, the edge aggregation, lm_embedding, the head's targets). k = READS_KEPT_INDEX asks
+    # for the index tensor whose address is at saved.p9 (scatter_add, gather, ScatterND, the edge gather).
     def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
         return True
 
@@ -494,6 +501,8 @@ struct Tape(Movable):
     # The last backward was a recorded one: gradient() reads _grad_node.
     # Cleared by reset and by every first-order backward.
     var _recorded_live: Bool
+    # A node of this graph keeps a copy of words another node holds (`copies_words`). Cleared by reset.
+    var _copied: Bool
 
     def __init__(out self):
         self._nodes = List[_Node]()
@@ -517,6 +526,7 @@ struct Tape(Movable):
         self._shapes = List[ShapeN]()
         self._grad_node = List[Int]()
         self._recorded_live = False
+        self._copied = False
 
     def no_grad(mut self):
         """Enter inference mode: later operations keep no graph or gradients.
@@ -530,10 +540,18 @@ struct Tape(Movable):
         """Leave inference mode: later operations are recorded for backward."""
         self._recording = True
 
-    def has_edges(self) -> Bool:
-        """Whether this graph recorded an operation: one length test. False after reset(), for a graph of leaves alone
-        and in inference mode, where no backward can read a value written since."""
-        return len(self._parents) > 0
+    def follows_writes(self) -> Bool:
+        """Whether an in-place write of a tensor of this graph has anything to tell it: a recorded operation, whose
+        backward may have saved the old words, or a view, a slice's piece or an expansion that keeps a copy of them (in
+        inference mode too: `copies_words`). One length test and one flag. False after reset(), for a graph of leaves
+        alone, and for an inference graph none of whose views was read densely, so that a decoding loop's writes walk
+        nothing."""
+        return len(self._parents) > 0 or self._copied
+
+    def copies_words(mut self):
+        """Say that a node of this graph keeps a copy of another node's words that PyTorch has as a view of them (a
+        materialized view, a narrow, an expansion): `follows_writes`. One store beside the launch that copies."""
+        self._copied = True
 
     def is_recording(self) -> Bool:
         """True unless no_grad() is in effect."""
@@ -611,6 +629,7 @@ struct Tape(Movable):
         self._shapes.clear()
         self._grad_node.clear()
         self._recorded_live = False
+        self._copied = False
 
     def arm_fold_word(mut self, dst: FP, factor: Float32):
         """AUTOGRAD_CURVE_WORD: the next AXIS_ALL sum or mean recorded on
@@ -689,6 +708,8 @@ struct Tape(Movable):
         if self._pending(i):
             self._fill_view(ex, i)
             self._nodes[i].saved.i9 = 0
+            if self._nodes[i].op != LEAF:
+                self.copies_words()
 
     def _use[E: Exec](mut self, mut ex: E, x: Tensor) raises -> Int:
         """_check, then materialize a pending view (its value is about to
@@ -1124,29 +1145,68 @@ struct Tape(Movable):
                         at = i
                         which = k
                         return True
-            var ids = self._kept_ids(i, rules)
-            if ids >= 0 and self._written_at[ids] > i:
+            if self._kept_ids(i, rules) >= 0:
                 at = i
                 which = READS_KEPT_IDS
                 return True
         return False
 
     def _kept_ids[R: BackwardRules](self, i: Int, rules: R) -> Int:
-        """Lane w1051: the first node whose words hold the ids that node i's VJP reads where they lie, at saved.p0 (an
-        embedding, `index_select` among them; a custom node whose rule says so, `READS_KEPT_IDS`), or -1: it reads none,
-        or they are a copy no tensor names (a host array of ids). PyTorch saves an embedding's and an index operation's
-        indices with their version, as it saves a value. A view of the ids that keeps its own copy is a node of its own,
-        whose version moves with its source's (`_bump`). Reached by a graph that was written in place only."""
-        if self._nodes[i].op != EMBEDDING:
-            if self._nodes[i].op < CUSTOM or self._strided_view(self._nodes[i]):
-                return -1
-            if not rules.reads(self._nodes[i].op - CUSTOM, self._nodes[i].saved, 0, READS_KEPT_IDS):
-                return -1
-        var address = Int(self._nodes[i].saved.p0)
-        for j in range(i):  # driver-loop: over graph nodes
-            if _ranges_overlap(Int(self._nodes[j].value), self._nodes[j].rows * self._nodes[j].cols, address, 1):
-                return j
+        """Lane w1051: the tensor of integer ids that node i saved and that was written in place after i was recorded, or
+        -1: none was, i saved none, or they are a copy no tensor names (a host array of ids). PyTorch saves an
+        embedding's and an index operation's indices with their version, as it saves a value. An EMBEDDING node
+        (`index_select` among them) keeps the ids it reads at saved.p0 and the tensors an indexing made them from at
+        saved.p1 .. p8 (`keep_index`); a custom node's rule says which of saved.p0 and p9 it keeps (`READS_KEPT_IDS`,
+        `READS_KEPT_INDEX`). A view of the ids that keeps its own copy is a node of its own, whose version moves with
+        its source's (`_bump`). Reached by a graph that was written in place only."""
+        var n = self._nodes[i]
+        var kept = List[Int]()
+        if n.op == EMBEDDING:
+            kept = [Int(n.saved.p0), Int(n.saved.p1), Int(n.saved.p2), Int(n.saved.p3), Int(n.saved.p4),
+                    Int(n.saved.p5), Int(n.saved.p6), Int(n.saved.p7), Int(n.saved.p8)]
+        elif n.op >= CUSTOM and not self._strided_view(n):
+            if rules.reads(n.op - CUSTOM, n.saved, 0, READS_KEPT_IDS):
+                kept.append(Int(n.saved.p0))
+            if rules.reads(n.op - CUSTOM, n.saved, 0, READS_KEPT_INDEX):
+                kept.append(Int(n.saved.p9))
+        var none = Int(dummy_ptr())
+        for q in range(len(kept)):  # small-loop(kept: at most nine index tensors of one node)
+            if kept[q] == none:
+                continue
+            for j in range(i):  # driver-loop: over graph nodes
+                if self._written_at[j] > i and _ranges_overlap(
+                    Int(self._nodes[j].value), self._nodes[j].rows * self._nodes[j].cols, kept[q], 1
+                ):
+                    return j
         return -1
+
+    def keep_index(mut self, y: Tensor, index: Tensor, which: Int = 0) raises:
+        """Say that y's operation read its positions from `index` (the `which`-th index tensor, at most 8) through words
+        it made itself, so that y's backward after an in-place write of `index` is refused as PyTorch's is, whose node
+        saves the index. One address stored in y's own saved words, once a recorded operation; a y that no gradient
+        passes through keeps nothing."""
+        var at = self._check(y)
+        if not self._nodes[at].requires_grad:
+            return
+        var words = self._nodes[self._check(index)].value
+        if self._nodes[at].op != EMBEDDING:
+            self._nodes[at].saved.p9 = words
+        elif which == 0:
+            self._nodes[at].saved.p1 = words
+        elif which == 1:
+            self._nodes[at].saved.p2 = words
+        elif which == 2:
+            self._nodes[at].saved.p3 = words
+        elif which == 3:
+            self._nodes[at].saved.p4 = words
+        elif which == 4:
+            self._nodes[at].saved.p5 = words
+        elif which == 5:
+            self._nodes[at].saved.p6 = words
+        elif which == 6:
+            self._nodes[at].saved.p7 = words
+        else:
+            self._nodes[at].saved.p8 = words
 
     def _refuse_stale(self, root: Int) raises:
         """`_refuse_stale_with` for a backward that has no custom rules (the recorded backward of

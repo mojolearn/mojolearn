@@ -415,6 +415,7 @@ def imp_expand[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, dims: List[Int]) r
         saved.p11 = tape.descriptor(ex, _reduce_words(sx, so))
         if _blocks(R) > 1:
             saved.p7 = tape.reserve(ex, fold_partials(O, R, AXIS_COLS))
+    tape.copies_words()
     return tape.custom_nd(ex, [x], output, so, IMP_TAG_EXPAND, saved)
 
 
