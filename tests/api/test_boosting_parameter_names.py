@@ -11,8 +11,8 @@ import pytest
 
 mojolearn = pytest.importorskip("mojolearn_capi")
 
-# lane w520-s4 (2026-12-20): only GradientBoosting takes the other libraries' names (core/schema/gbdt.json kwargs_names,
-# core/gbdt_names.mojo gbdt_schema_names). GradientBoostingClassifier / GradientBoostingRegressor take scikit-learn's
+# Only GradientBoosting takes other names: its schema rows declare them (core/schema/gbdt.json "aliases" and
+# "refused_names"), core/member_param_aliases.mojo resolves them. GradientBoostingClassifier / GradientBoostingRegressor take scikit-learn's
 # parameters, which have no other spellings (test_scikit_learn_classes_take_scikit_learn_names below).
 ALL = (mojolearn.GradientBoosting,)
 SKLEARN = (mojolearn.GradientBoostingClassifier, mojolearn.GradientBoostingRegressor)
@@ -24,25 +24,38 @@ SKLEARN = (mojolearn.GradientBoostingClassifier, mojolearn.GradientBoostingRegre
 @pytest.mark.parametrize("cls", ALL)
 def test_signature_and_get_params_report_canonical_names(cls):
     params = cls().get_params()
-    assert "iterations" not in params and "aliases" not in params
-    assert "n_estimators" in params
+    assert "n_estimators" not in params and "aliases" not in params
+    for name in ("iterations", "learning_rate", "depth", "l2_leaf_reg", "rsm", "loss_function", "random_seed"):
+        assert name in params
+    for gone in ("loss", "loss_alpha", "loss_q", "loss_delta", "loss_variance_power", "loss_border", "max_depth",
+                 "random_state", "min_child_hessian", "objective"):
+        assert gone not in params
+
+
+@pytest.mark.parametrize("cls", ALL)
+def test_positional_order_is_catboost_s(cls):
+    params = cls(50, 0.1, 4, 2.0).get_params()
+    assert (params["iterations"], params["learning_rate"], params["depth"], params["l2_leaf_reg"]) == (50, 0.1, 4, 2.0)
+    with pytest.raises(TypeError):
+        cls(50, 0.1, 4, 2.0, "RMSE")
 
 
 @pytest.mark.parametrize("cls", ALL)
 def test_constructor_stores_under_the_canonical_name(cls):
-    model = cls(iterations=50, eta=0.1, depth=4, reg_lambda=2.0, random_seed=7)
+    model = cls(n_estimators=50, eta=0.1, max_depth=4, reg_lambda=2.0, random_state=7, objective="Logloss")
     params = model.get_params()
-    assert params["n_estimators"] == 50
+    assert params["iterations"] == 50
     assert params["learning_rate"] == 0.1
-    assert params["max_depth"] == 4
+    assert params["depth"] == 4
     assert params["l2_leaf_reg"] == 2.0
-    assert params["random_state"] == 7
+    assert params["random_seed"] == 7
+    assert params["loss_function"] == "Logloss"
 
 
 @pytest.mark.parametrize("cls", ALL)
-@pytest.mark.parametrize("name", ["num_boost_round", "num_trees", "n_iter", "num_iterations"])
+@pytest.mark.parametrize("name", ["num_boost_round", "n_estimators", "num_trees", "n_iter", "num_iterations"])
 def test_other_tree_count_names(cls, name):
-    assert cls(**{name: 30}).get_params()["n_estimators"] == 30
+    assert cls(**{name: 30}).get_params()["iterations"] == 30
 
 
 @pytest.mark.parametrize("cls", ALL)
@@ -51,24 +64,17 @@ def test_python_keyword_name_is_accepted_through_a_dict(cls):
 
 
 @pytest.mark.parametrize("cls", ALL)
-def test_two_names_same_value_is_accepted(cls):
-    assert cls(n_estimators=40, iterations=40).get_params()["n_estimators"] == 40
-    assert cls(iterations=40, num_trees=40).get_params()["n_estimators"] == 40
-
-
-@pytest.mark.parametrize("cls", ALL)
-def test_two_names_different_values_is_refused(cls):
-    with pytest.raises(ValueError, match="n_estimators was given twice"):
+def test_two_names_of_one_parameter_are_refused(cls):
+    with pytest.raises(ValueError, match="iterations was given twice, as n_estimators and iterations"):
         cls(n_estimators=40, iterations=50)
-    with pytest.raises(ValueError, match="given twice"):
-        cls(iterations=40, num_trees=50)
+    with pytest.raises(ValueError, match="iterations was given twice, as num_trees and n_estimators"):
+        cls(num_trees=40, n_estimators=40)
 
 
 @pytest.mark.parametrize("cls", ALL)
 @pytest.mark.parametrize("name,alternative", [
     ("max_bin", "border_count"), ("early_stopping_rounds", "od_wait"), ("gamma", "min_split_gain"),
-    ("colsample_bylevel", "feature_fraction"), ("min_child_samples", "min_data_in_leaf"),
-    ("task_type", "device"), ("boosting", "boosting_type"),
+    ("min_samples_leaf", "min_data_in_leaf"), ("task_type", "device"), ("boosting", "boosting_type"),
 ])
 def test_different_meaning_is_refused_with_its_alternative(cls, name, alternative):
     with pytest.raises(ValueError, match=alternative):
@@ -83,9 +89,9 @@ def test_unknown_name_is_still_a_type_error(cls):
 
 @pytest.mark.parametrize("cls", ALL)
 def test_set_params_takes_other_names(cls):
-    model = cls().set_params(iterations=60, depth=5)
+    model = cls().set_params(n_estimators=60, max_depth=5)
     params = model.get_params()
-    assert params["n_estimators"] == 60 and params["max_depth"] == 5
+    assert params["iterations"] == 60 and params["depth"] == 5
 
 
 @pytest.mark.parametrize("cls", ALL)
@@ -105,18 +111,23 @@ def test_set_params_unknown_name_keeps_its_error(cls):
 def test_gradient_boosting_only_names():
     model = mojolearn.GradientBoosting(loss_function="Logloss", categorical_feature=[0])
     params = model.get_params()
-    assert params["loss"] == "Logloss" and list(params["cat_features"]) == [0]
+    assert params["loss_function"] == "Logloss" and list(params["cat_features"]) == [0]
     for cls in (mojolearn.GradientBoostingClassifier, mojolearn.GradientBoostingRegressor):
         with pytest.raises(TypeError, match="loss_function"):
             cls(loss_function="Logloss")
 
 
-def test_gradient_boosting_positional_conflict_rule():
-    # A canonical value equal to its default yields to the other name; any
-    # other canonical value with a different other-name value is refused.
-    assert mojolearn.GradientBoosting(max_depth=6, depth=8).get_params()["max_depth"] == 8
-    with pytest.raises(ValueError, match="max_depth was given twice"):
-        mojolearn.GradientBoosting(max_depth=4, depth=8)
+def test_a_canonical_default_yields_to_the_other_name():
+    # An adapter may send every parameter: the canonical name at its default is not a second value.
+    assert mojolearn.GradientBoosting(iterations=1000, n_estimators=8).get_params()["iterations"] == 8
+    with pytest.raises(ValueError, match="depth was given twice"):
+        mojolearn.GradientBoosting(depth=4, max_depth=8)
+
+
+def test_rsm_is_refused_in_words_until_it_is_built():
+    with pytest.raises(NotImplementedError, match="rsm draws features at each split selection"):
+        mojolearn.GradientBoosting(colsample_bylevel=0.5)
+    assert mojolearn.GradientBoosting(rsm=1.0).get_params()["rsm"] == 1.0
 
 
 @pytest.mark.parametrize("cls", ALL)
@@ -124,7 +135,7 @@ def test_clone_round_trips_canonical_names(cls):
     base = pytest.importorskip("sklearn.base")
     model = cls(iterations=25, eta=0.2)
     copy = base.clone(model)
-    assert copy.get_params()["n_estimators"] == 25
+    assert copy.get_params()["iterations"] == 25
     assert copy.get_params()["learning_rate"] == 0.2
 
 
