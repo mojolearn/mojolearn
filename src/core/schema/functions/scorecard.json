@@ -283,7 +283,7 @@
     },
     {
       "name": "logistic_inference",
-      "doc": "Statsmodels-style inference for a fitted LogisticRegression (nothing is refitted). With more than two classes the parameters are those of statsmodels' MNLogit: each class but the first against the first. A class_weight multiplies each record's log-likelihood and information, as statsmodels' var_weights.",
+      "doc": "Statsmodels-style inference for a fitted LogisticRegression (nothing is refitted). With more than two classes the parameters are those of statsmodels' MNLogit: each class but the first against the first. A class_weight multiplies each record's log-likelihood and information, as statsmodels' var_weights. A fit with an l1 part is refused: statsmodels' fit_regularized reports the errors of the coefficients that are not zero as if the model had been fitted with those alone, which leaves out that the penalty chose them on the same data.",
       "signature": ["estimator", "X", "y", "*", "cov_type", "alpha", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 9, "host": "survival/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 29, "floats": 9},

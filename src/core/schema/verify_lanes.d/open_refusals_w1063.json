@@ -86,5 +86,17 @@
    "values": [{"key": "test_size", "kind": "float", "number": 0.5}, {"key": "random_state", "kind": "int", "integer": 13}],
    "arrays": [{"key": "arrays", "dtype": "F64", "rows": 12, "cols": 2, "data": [0.5, 1.0, -0.25, 2.0, 1.5, 0.75, 0.0, -1.0, 2.25, 0.5, 1.0, 1.25, -0.5, 0.25, 3.0, 0.125, 0.875, -0.75, 1.75, 2.5, 0.375, -0.125, 2.0, 1.5]},
               {"key": "arrays", "dtype": "I64", "rows": 12, "cols": 0, "data": [0, 1, 2, 2, 0, 1, 1, 2, 0, 0, 2, 1]},
-              {"key": "stratify", "dtype": "F32", "rows": 12, "cols": 2, "data": [0.1, 0.00001, 0.3, 0.5, 2.5, 0.5, 2.5, 0.5, 0.1, 0.00001, 0.3, 0.5, 0.3, 0.5, 2.5, 0.5, 0.1, 0.00001, 0.1, 0.00001, 2.5, 0.5, 0.3, 0.5]}]}
+              {"key": "stratify", "dtype": "F32", "rows": 12, "cols": 2, "data": [0.1, 0.00001, 0.3, 0.5, 2.5, 0.5, 2.5, 0.5, 0.1, 0.00001, 0.3, 0.5, 0.3, 0.5, 2.5, 0.5, 0.1, 0.00001, 0.1, 0.00001, 2.5, 0.5, 0.3, 0.5]}]},
+  {"lane": "identity.w1063.svmlight.bz2", "old_case": "load_svmlight_file of a .bz2 file", "profile": "identity",
+   "note": "UNCONFIRMED until the one line of ~/mojolearn-evidence/w1063/needs.txt has run: the 52 bytes are bzip2's form of the text 'hello world' with a newline, a widely published example. The block's CRC 4eece836 stands behind its first word, and again, moved by three bits, behind the end word, as it must for a file of one block. The reader takes the text only when its own CRC is that number; the first word is then the label, which scikit-learn refuses in float()'s words, so the word 'hello' in the refusal says the file was unpacked. Fault arm w1063-bz2-first-row (host code of both columns): the text starts at the transform's row 0, its CRC is another and the file is refused as damaged, WRONG.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "files": [{"name": "w1063-hello.svm.bz2", "hex": "425a68393141592653594eece83600000251800010400006449080200031064c4101a7a9a580bb9431f8bb9229c28482776741b0"}],
+   "calls": [{"function": "datasets.load_svmlight_file", "digest": true, "values": [{"key": "f", "kind": "str", "text": "{verify_dir}/w1063-hello.svm.bz2"}]}],
+   "expect_refusal": "could not convert string to float: b'hello'"},
+  {"lane": "identity.w1063.svmlight.bz2-cut-short", "old_case": "load_svmlight_file of a .bz2 file whose end is missing", "profile": "identity",
+   "note": "The file of identity.w1063.svmlight.bz2 without its last four bytes: the bits end inside the CRC behind the end word, which Python's bz2 refuses with an EOFError in these words. No byte past the file's last is read.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "files": [{"name": "w1063-cut.svm.bz2", "hex": "425a68393141592653594eece83600000251800010400006449080200031064c4101a7a9a580bb9431f8bb9229c28482"}],
+   "calls": [{"function": "datasets.load_svmlight_file", "digest": true, "values": [{"key": "f", "kind": "str", "text": "{verify_dir}/w1063-cut.svm.bz2"}]}],
+   "expect_refusal": "Compressed file ended before the end-of-stream marker was reached"}
  ]}
