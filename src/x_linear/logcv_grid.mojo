@@ -14,8 +14,10 @@ every value on the device:
     scale, the penalty in the vfold order, the loss);
   * the minimizer x_linear/lbfgs_device.mojo (warm starts across Cs are
     the device theta carried over; a fold starts from zeros);
-  * the held-out score into the device score table (`_predict_code` a
-    thread a row, the hits folded per row block, the blocks folded);
+  * the held-out accuracy, float64, into the device score table
+    (`lcv_hit_row` a thread a row, a thread a leaf, the leaves folded);
+  * elastic-net ratios (ip[10], lane w999): a path of Cs per fold and
+    ratio, each from zeros, by the minimizer's OWL-QN when one is above 0;
   * the fold's training rows compacted on the grid (block counts, a block
     scan, the writes); the count comes home, a scalar per fold;
   * the best C (`lcv_best_kernel`: the fold means and the first best, the
@@ -27,15 +29,14 @@ the same statements on the same rows in the same order: the same words.
 """
 from core.fold_x_device import fold_x_fill
 from x_linear.logcv import lcv_caller_folds, LCV_ROLES_AFTER
-from x_linear.cv_roles import cv_train, cv_test
+from x_linear.cv_roles import cv_train
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from x_decomp.ops import FP, IP, ld, st, ldi, i2f, fa, fd
+from x_decomp.ops import FP, IP, ld, st, ldi, i2f
 from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from x_linear.scan import SC_NT, _sc_block_excl
-from x_linear.tops import FOLD_BLOCK
 from x_linear.team import team_at
 from x_linear.tops import fold_blocks, fold_parts
 from x_linear.finite_device import XLIN_IDN_DEV_FINITE, xlin_finite_device
@@ -43,11 +44,16 @@ from x_linear.witness import Witness, witness_end, WITNESS_TRIES
 from x_linear.vfold import vscratch
 from x_linear.lbfgs_device import (
     LbObjective, lbfgs_device, lbd_words, lbd_th, lbd_witness_words, LBD_TPB, lbd_live,
+    LBD_LAM_WORDS, lbd_lam, lbd_owl_words,  # an elastic-net ratio above 0 (lane w999)
 )
+from core.d64_words import D64_ZERO, dadd, ddiv, dfrom_int, dlt
 from x_linear.logcv import (
-    logcv_map_row, logcv_part_rows, logcv_finish_t, _predict_code,
-    lcv_fold_table, lcv_fold_of, lcv_score_part, lcv_score_final,
+    logcv_map_row, logcv_part_rows, logcv_finish_t, logcv_finish_l1_t,
+    lcv_fold_table, lcv_fold_of, lcv_hit_row, lcv_score_leaf, lcv_score_word,
 )
+from x_linear.ridgecv import kf_leaves_fold
+from x_metrics.tail import ld64, st64
+from x_metrics.wsum import wsum_blocks
 
 comptime LCV_TPB = 256
 
@@ -89,13 +95,11 @@ def lcv_fold_kernel(scr: FP, nbk: Int32, p: Int32, g: FP, sums: FP, wf: IP, woff
             st(sums, o - pp, v)
     witness_end(wf, woff, nonce)
 
-def lcv_hit_kernel(x: FP, y: FP, n: Int32, d: Int32, kpp: Int32, fi: Int32, th: FP, f: Int32, hit: FP, wf: IP, woff: Int32, nonce: Int32):
+def lcv_hit_kernel(x: FP, y: FP, n: Int32, d: Int32, kpp: Int32, fi: Int32, sw: Int32, th: FP, f: Int32, hit: FP,
+                   wf: IP, woff: Int32, nonce: Int32):
     var i = Int(block_idx.x) * LCV_TPB + Int(thread_idx.x)
-    var nn = Int(n)
-    if i < nn:
-        if cv_test(y.unsafe_offset(nn), i, Int(f), LCV_ROLES_AFTER):
-            var h = _predict_code(x, i, Int(d), Int(kpp), fi != 0, th, 0) == Int(ld(y, i))
-            st(hit, i, Float32(1) if h else Float32(0))
+    if i < Int(n):
+        lcv_hit_row(i, x, y, Int(n), Int(d), Int(kpp), fi != 0, th, 0, Int(f), sw != 0, hit)
     witness_end(wf, woff, nonce)
 
 # ------------------------------------------------ StratifiedKFold ids (cgr-linear)
@@ -263,25 +267,20 @@ def lcv_rows_write_kernel(y: FP, n: Int32, fold: Int32, bcnt: IP, ix: IP, wf: IP
     witness_end(wf, woff, nonce)
 
 
-# ------------------------------------------------ the held-out score (cgr-linear)
-def lcv_score_parts_kernel(y: FP, n: Int32, f: Int32, sw: Int32, hit: FP, sp: FP, wf: IP, woff: Int32, nonce: Int32):
-    """Thread per FOLD_BLOCK rows: the fold's (weighted) hits and rows from zero."""
-    var nn = Int(n)
-    var nb = fold_blocks(nn)
+# ------------------------------------------------ the held-out score (x_linear/logcv.mojo: accuracy_score's body)
+def lcv_score_parts_kernel(n: Int32, sw: Int32, hit: FP, sp: FP, wf: IP, woff: Int32, nonce: Int32):
+    """Thread per leaf of rows: the test rows' two sums."""
     var b = Int(block_idx.x) * LCV_TPB + Int(thread_idx.x)
-    if b < nb:
-        var lo = b * FOLD_BLOCK
-        var p = lcv_score_part(y, hit, nn, Int(f), sw != 0, lo, min(FOLD_BLOCK, nn - lo))
-        st(sp, b, p[0])
-        st(sp, nb + b, p[1])
+    if b < wsum_blocks(Int(n)):
+        lcv_score_leaf(b, hit, Int(n), sw != 0, sp)
     witness_end(wf, woff, nonce)
 
 
 def lcv_score_fin_kernel(sp: FP, nb: Int32, res: FP, wf: IP, woff: Int32, nonce: Int32):
-    """One thread: the nb block partials folded blocks ascending, the score."""
+    """One thread: the nb leaves' fold, the score (float64, two words)."""
     if Int(block_idx.x) == 0 and Int(thread_idx.x) == 0:
-        var b = Int(nb)
-        st(res, 0, lcv_score_final(fold_parts(sp, 0, b), fold_parts(sp, b, b)))
+        kf_leaves_fold(sp, Int(nb))
+        st64(res, 0, lcv_score_word(sp))
     witness_end(wf, woff, nonce)
 
 
@@ -302,6 +301,17 @@ def lcv_finish_kernel(th: FP, g: FP, f: FP, outs: FP, cs: FP, kp: Int32, d: Int3
     witness_end(wf, woff, nonce)
 
 
+def lcv_finish_l1_kernel(th: FP, g: FP, f: FP, outs: FP, cs: FP, lam: FP, ratio: Float32, kp: Int32, d: Int32, sw: Int32,
+                         cnt: Int32, parts: FP, wf: IP, woff: Int32, nonce: Int32, halt: FP, gated: Int32):
+    """`lcv_finish_kernel` with an elastic-net ratio above 0 (`logcv_finish_l1_t`): the l1 weight into lam[0]."""
+    var t = team_at(Int(thread_idx.x), Int(block_dim.x), parts, 0, 0, 0)
+    if lbd_live(halt, gated):
+        var swb = sw != 0
+        var fv = logcv_finish_l1_t(t, g, 0, th, 0, Int(kp), Int(d), swb, ld(cs, 0), Int(cnt), ld(outs, 0),
+                                   ld(outs, 1) if swb else Float32(0), parts, ratio, lam)
+        if t.lead():
+            st(f, 0, fv)
+    witness_end(wf, woff, nonce)
 
 def lcv_theta_kernel(lw: FP, p: Int32, c: Int32):
     """theta[0] = theta[c] (c = 1), or zeros (c < 0): a thread an entry."""
@@ -328,21 +338,22 @@ def lcv_setc_kernel(cs: FP, cvals: FP, ci: Int32):
         st(cs, 0, ld(cvals, Int(ci)))
 
 
-def lcv_best_kernel(scores: FP, nf: Int32, nc: Int32, cvals: FP, cs: FP):
-    """`logcv_fit`'s choice: each C's fold mean, the first best (DEVIATION
-    5005), C_ = Cs[best] into cs[0] and best into cs[1] (bits). nc x nf
-    scalars: the one thread is the choice, not a pass over rows."""
+def lcv_best_kernel(scores: FP, nf: Int32, nc: Int32, per: Int32, cvals: FP, cs: FP):
+    """`logcv_fit`'s choice: each C's fold mean (float64), the first best
+    (DEVIATION 5005), C_ = Cs[best] into cs[0]. `per` scores a fold, the
+    first ratio's nc first. nc x nf scalars: the one thread is the choice,
+    not a pass over rows."""
     if Int(block_idx.x) == 0 and Int(thread_idx.x) == 0:
         var best = 0
-        var bs = Float32(0)
+        var bs = D64_ZERO
         var f = Int(nf)
         var c = Int(nc)
         for ci in range(c):
-            var acc = Float32(0)
+            var acc = D64_ZERO
             for k in range(f):
-                acc = fa(acc, ld(scores, k * c + ci))
-            var m = fd(acc, i2f(f))
-            if ci == 0 or m > bs:
+                acc = dadd(acc, ld64(scores, 2 * (k * Int(per) + ci)))
+            var m = ddiv(acc, dfrom_int(f))
+            if ci == 0 or dlt(bs, m):
                 best = ci
                 bs = m
         st(cs, 0, ld(cvals, best))
@@ -350,7 +361,7 @@ def lcv_best_kernel(scores: FP, nf: Int32, nc: Int32, cvals: FP, cs: FP):
 
 def lcv_result_kernel(lw: FP, c: Int32, res: FP, kp: Int32, d: Int32, fi: Int32, cs: FP, iters: Int32,
                       scores: FP, nsc: Int32):
-    """res: coef K'*d | intercept K' | C_ | n_iter | scores F*nC."""
+    """res: coef K'*d | intercept K' | C_ | n_iter | the nsc words of the scores."""
     var q = Int(block_idx.x) * LCV_TPB + Int(thread_idx.x)
     var k1 = Int(kp)
     var dd = Int(d)
@@ -381,6 +392,9 @@ struct LcvObjective(LbObjective):
     var parts: DeviceBuffer[DType.float32]
     var cs: DeviceBuffer[DType.float32]
     var ix: DeviceBuffer[DType.int32]
+    #: the elastic-net ratio of the current fit, and where one above 0 leaves the l1 weight: `lbd_lam` of the state
+    var ratio: Float32
+    var lam: DeviceBuffer[DType.float32]
     var n: Int
     var d: Int
     var kp: Int
@@ -390,7 +404,7 @@ struct LcvObjective(LbObjective):
     var cnt: Int
 
     def __init__(out self, mut ctx: DeviceContext, x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, kp: Int,
-                 fi: Bool, sw: Bool) raises:
+                 fi: Bool, sw: Bool, var lam: DeviceBuffer[DType.float32]) raises:
         var p = kp * (d + 1)
         self.x = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))
         self.y = ctx.enqueue_create_buffer[DType.float32](max(n_y, 1))
@@ -400,6 +414,8 @@ struct LcvObjective(LbObjective):
         self.parts = ctx.enqueue_create_buffer[DType.float32](vscratch(kp * d) + 16)
         self.cs = ctx.enqueue_create_buffer[DType.float32](2)
         self.ix = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+        self.ratio = 0.0
+        self.lam = lam^
         if n_x > 0:
             fold_x_fill(ctx, self.x, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
         if n_y > 0:
@@ -449,6 +465,13 @@ struct LcvObjective(LbObjective):
             self.scr.unsafe_ptr(), Int32(nbk), Int32(p), g, self.outs.unsafe_ptr(), wf, Int32(woff + b1 + b2), nonce,
             halt, gated, grid_dim=b3, block_dim=LCV_TPB,
         )
+        if self.ratio > 0:
+            ctx.enqueue_function[lcv_finish_l1_kernel](  # small-launch(kp: classes): as lcv_finish_kernel
+                th, g, f, self.outs.unsafe_ptr(), self.cs.unsafe_ptr(), self.lam.unsafe_ptr(), self.ratio, Int32(kp),
+                Int32(d), sw, Int32(cnt), self.parts.unsafe_ptr(), wf, Int32(woff + b1 + b2 + b3), nonce, halt, gated,
+                grid_dim=1, block_dim=LBD_TPB,
+            )
+            return
         ctx.enqueue_function[lcv_finish_kernel](  # small-launch(kp: classes): one block strides the K-prime by d+1 gradient cells and one vfold sum
             th, g, f, self.outs.unsafe_ptr(), self.cs.unsafe_ptr(), Int32(kp), Int32(d), sw, Int32(cnt),
             self.parts.unsafe_ptr(), wf, Int32(woff + b1 + b2 + b3), nonce, halt, gated, grid_dim=1,
@@ -492,11 +515,11 @@ def _lcv_rows(mut ctx: DeviceContext, mut obj: LcvObjective, mut wit: Witness, m
 def _lcv_score(mut ctx: DeviceContext, mut obj: LcvObjective, mut wit: Witness, lw: FP, c: Int,
                mut hit: DeviceBuffer[DType.float32], mut sp: DeviceBuffer[DType.float32], f: Int, weighted: Bool,
                dst: FP) raises:
-    """The held-out score of theta[c] on fold f into dst[0] (device)."""
+    """The held-out accuracy of theta[c] on fold f into dst[0, 2) (device)."""
     var n = obj.n
     var d = obj.d
     var kpp = obj.kp if obj.kp > 1 else 1
-    var nb = fold_blocks(n)
+    var nb = wsum_blocks(n)
     var g = _blocks(nb)
     var tries = 0
     while True:
@@ -504,12 +527,11 @@ def _lcv_score(mut ctx: DeviceContext, mut obj: LcvObjective, mut wit: Witness, 
         var wf = wit.p()
         ctx.enqueue_function[lcv_hit_kernel](
             obj.x.unsafe_ptr(), obj.y.unsafe_ptr(), Int32(n), Int32(d), Int32(kpp), Int32(1 if obj.fi else 0),
-            lw.unsafe_offset(lbd_th(obj._p(), c)), Int32(f), hit.unsafe_ptr(), wf, Int32(0), nonce, grid_dim=_blocks(n),
+            Int32(1 if weighted else 0), lw.unsafe_offset(lbd_th(obj._p(), c)), Int32(f), hit.unsafe_ptr(), wf, Int32(0), nonce, grid_dim=_blocks(n),
             block_dim=LCV_TPB,
         )
         ctx.enqueue_function[lcv_score_parts_kernel](
-            obj.y.unsafe_ptr(), Int32(n), Int32(f), Int32(1 if weighted else 0), hit.unsafe_ptr(), sp.unsafe_ptr(),
-            wf, Int32(_blocks(n)), nonce, grid_dim=g, block_dim=LCV_TPB,
+            Int32(n), Int32(1 if weighted else 0), hit.unsafe_ptr(), sp.unsafe_ptr(), wf, Int32(_blocks(n)), nonce, grid_dim=g, block_dim=LCV_TPB,
         )
         ctx.enqueue_function[lcv_score_fin_kernel](
             sp.unsafe_ptr(), Int32(nb), dst, wf, Int32(_blocks(n) + g), nonce, grid_dim=1, block_dim=1,
@@ -519,6 +541,15 @@ def _lcv_score(mut ctx: DeviceContext, mut obj: LcvObjective, mut wit: Witness, 
         tries += 1
         if tries >= WITNESS_TRIES:
             wit.fail()
+
+
+def _lcv_minimize(mut ctx: DeviceContext, mut obj: LcvObjective, mut wit: Witness, lw: DeviceBuffer[DType.float32],
+                  p: Int, max_iter: Int, tol: Float32) raises -> Tuple[Int, Int]:
+    """One fit at obj's C and ratio: the plain minimizer for ratio 0, OWL-QN above it (`lbfgs_device`'s answer)."""
+    if obj.ratio > 0:
+        return lbfgs_device[LcvObjective, False, True](ctx, obj, wit, lw, p, max_iter, tol, "LogisticRegressionCV fit",
+                                                       obj.d + 1)
+    return lbfgs_device(ctx, obj, wit, lw, p, max_iter, tol, "LogisticRegressionCV fit")
 
 
 def logcv_fit_grid(
@@ -535,25 +566,32 @@ def logcv_fit_grid(
     var tol = fp[0]
     var p = kp * (d + 1)
     var c = ctx.copy()
-    var obj = LcvObjective(c, x, n_x, y, n_y, n, d, kp, fi, sw)
+    # ip[10] = L (lane w999): L elastic-net ratios after the Cs, L paths of Cs a fold (x_linear/logcv_host.mojo)
+    var ratios = Int(ip[10]) if len(ip) > 10 else 0
+    var per = max(ratios, 1) * nc
+    var l1 = False
+    for l in range(ratios):  # small-loop(the ratios)
+        l1 = l1 or fp[1 + nc + l] > 0
+    var lw = c.enqueue_create_buffer[DType.float32](lbd_owl_words(p) if l1 else lbd_words(p))
+    lw.enqueue_fill(Float32(0))
+    var obj = LcvObjective(c, x, n_x, y, n_y, n, d, kp, fi, sw,
+                           lw.create_sub_buffer[DType.float32](lbd_lam(p) if l1 else 0, LBD_LAM_WORDS))
     comptime if XLIN_IDN_DEV_FINITE:
         xlin_finite_device(c, obj.x, n_x, y, n_y)
-    var wcap = max(lbd_witness_words(obj.blocks_at(n), p), 2 * _blocks(n) + _blocks(fold_blocks(n)) + 2)
+    var wcap = max(lbd_witness_words(obj.blocks_at(n), p), 2 * _blocks(n) + _blocks(wsum_blocks(n)) + 2)
     var wit = Witness(c, wcap)
-    var lw = c.enqueue_create_buffer[DType.float32](lbd_words(p))
-    lw.enqueue_fill(Float32(0))
-    var hit = c.enqueue_create_buffer[DType.float32](max(n, 1))
-    var sp = c.enqueue_create_buffer[DType.float32](max(2 * fold_blocks(n), 1))
+    var hit = c.enqueue_create_buffer[DType.float32](max(2 * n, 1))
+    var sp = c.enqueue_create_buffer[DType.float32](4 * wsum_blocks(n))
     var bcnt = c.enqueue_create_buffer[DType.int32](_blocks(n) + 1)
     var tot = c.enqueue_create_buffer[DType.int32](1)
-    var scores = c.enqueue_create_buffer[DType.float32](max(nf * nc, 1))
+    var scores = c.enqueue_create_buffer[DType.float32](max(2 * nf * per, 1))
     scores.enqueue_fill(Float32(0))
     # ip[7] (lane w520-s1a): keep every fold's and C's theta (coefs_paths_) after the scores in the result
     var keep_paths = len(ip) > 7 and Int(ip[7]) != 0
-    var paths = c.enqueue_create_buffer[DType.float32](max(nf * nc * p, 1) if keep_paths else 1)
+    var paths = c.enqueue_create_buffer[DType.float32](max(nf * per * p, 1) if keep_paths else 1)
     # ip[9] (lane w708): keep every fold's and C's iteration count (n_iter_), which the L-BFGS driver returns to the host
     var keep_iters = len(ip) > 9 and Int(ip[9]) != 0
-    var iters = List[Float32](length=nf * nc if keep_iters else 0, fill=Float32(0))
+    var iters = List[Float32](length=nf * per if keep_iters else 0, fill=Float32(0))
     var cvals = c.enqueue_create_buffer[DType.float32](max(nc, 1))
     var hc = List[Float32](length=max(nc, 1), fill=Float32(0))
     for ci in range(nc):  # small-loop(nc: C grid values): the user's Cs list, one launch constant each
@@ -570,43 +608,48 @@ def logcv_fit_grid(
     for f in range(nf):
         obj.fold = f
         obj.cnt = _lcv_rows(c, obj, wit, bcnt, tot, f)
-        c.enqueue_function[lcv_theta_kernel](lp, Int32(p), Int32(-1), grid_dim=bt, block_dim=LCV_TPB)
-        for ci in range(nc):
+        for at in range(per):  # driver-loop: over the fold's paths of Cs (each fit starts from the one before)
+            var ci = at % nc
+            if ci == 0:  # a path of Cs starts from zeros
+                c.enqueue_function[lcv_theta_kernel](lp, Int32(p), Int32(-1), grid_dim=bt, block_dim=LCV_TPB)
+                obj.ratio = fp[1 + nc + at // nc] if ratios > 0 else Float32(0)
             c.enqueue_function[lcv_setc_kernel](obj.cs.unsafe_ptr(), cvals.unsafe_ptr(), Int32(ci), grid_dim=1,  # small-launch(ci: the C index): one thread copies one scalar C into the objective slot
                                                 block_dim=1)
-            var r = lbfgs_device(c, obj, wit, lw, p, max_iter, tol, "LogisticRegressionCV fit")
-            _lcv_score(c, obj, wit, lp, r[1], hit, sp, f, sw, FP(unsafe_from_address=Int(scores.unsafe_ptr())).unsafe_offset(f * nc).unsafe_offset(ci))
+            var r = _lcv_minimize(c, obj, wit, lw, p, max_iter, tol)
+            var unit = f * per + at
+            _lcv_score(c, obj, wit, lp, r[1], hit, sp, f, sw, FP(unsafe_from_address=Int(scores.unsafe_ptr())).unsafe_offset(2 * unit))
             if keep_paths:
                 c.enqueue_function[lcv_path_kernel](lp, Int32(p), Int32(r[1]), paths.unsafe_ptr(),
-                                                    Int32((f * nc + ci) * p), grid_dim=bt, block_dim=LCV_TPB)
+                                                    Int32(unit * p), grid_dim=bt, block_dim=LCV_TPB)
             if keep_iters:
-                iters[f * nc + ci] = Float32(r[0] if r[0] >= 0 else -r[0])
+                iters[unit] = Float32(r[0] if r[0] >= 0 else -r[0])
             # the warm start: the next C starts from this theta
             c.enqueue_function[lcv_theta_kernel](lp, Int32(p), Int32(r[1]), grid_dim=bt, block_dim=LCV_TPB)
-    c.enqueue_function[lcv_best_kernel](scores.unsafe_ptr(), Int32(nf), Int32(nc), cvals.unsafe_ptr(),  # small-launch(nc: the C grid): one thread folds the nf by nc score table and picks the first best C
+    c.enqueue_function[lcv_best_kernel](scores.unsafe_ptr(), Int32(nf), Int32(nc), Int32(per), cvals.unsafe_ptr(),  # small-launch(nc: the C grid): one thread folds the nf by nc score table and picks the first best C
                                         obj.cs.unsafe_ptr(), grid_dim=1, block_dim=1)
     obj.fold = -1
     obj.cnt = n
+    obj.ratio = fp[1 + nc] if ratios > 0 else Float32(0)  # (L > 1: the caller's second request makes the final fit)
     c.enqueue_function[lcv_theta_kernel](lp, Int32(p), Int32(-1), grid_dim=bt, block_dim=LCV_TPB)
     # ip[8] = 1 (lane w706, refit=False): no final fit (0 iterations, the zero theta; the member averages the kept
     # paths), read once per fit
     var last_iter = 0 if len(ip) > 8 and Int(ip[8]) != 0 else max_iter
-    var r = lbfgs_device(c, obj, wit, lw, p, last_iter, tol, "LogisticRegressionCV fit")
+    var r = _lcv_minimize(c, obj, wit, lw, p, last_iter, tol)
     var dres = c.enqueue_create_buffer[DType.float32](max(n_out, 1))
     dres.enqueue_fill(Float32(0))
-    var nsc = nf * nc
+    var nsc = 2 * nf * per  # the scores' words (float64)
     c.enqueue_function[lcv_result_kernel](lp, Int32(r[1]), dres.unsafe_ptr(), Int32(kp), Int32(d),
                                           Int32(1 if fi else 0), obj.cs.unsafe_ptr(), Int32(r[0]),
                                           scores.unsafe_ptr(), Int32(nsc), grid_dim=_blocks(kp * d + kp + 2 + nsc),
                                           block_dim=LCV_TPB)
-    if keep_paths and nf * nc * p > 0:
+    if keep_paths and nf * per * p > 0:
         # the kept thetas after the scores (x_linear/logcv_host.mojo's layout): one device copy
-        c.enqueue_copy(dst_buf=dres.create_sub_buffer[DType.float32](kp * d + kp + 2 + nsc, nf * nc * p),
+        c.enqueue_copy(dst_buf=dres.create_sub_buffer[DType.float32](kp * d + kp + 2 + nsc, nf * per * p),
                        src_buf=paths)
     c.enqueue_copy(dst_ptr=res, src_buf=dres)
     c.synchronize()
     # the counts after the scores and the kept thetas (x_linear/logcv_host.mojo's layout), already on the host
-    var iters_at = kp * d + kp + 2 + nsc * (1 + (p if keep_paths else 0))
+    var iters_at = kp * d + kp + 2 + nsc + (nf * per * p if keep_paths else 0)
     for i in range(len(iters)):  # small-loop(the folds' Cs)
         res.unsafe_store(iters_at + i, iters[i])
     _ = obj^
