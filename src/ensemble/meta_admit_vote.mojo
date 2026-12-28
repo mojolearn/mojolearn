@@ -45,9 +45,8 @@ False and its caller keeps the meta door's own path), and what the C admission d
   5. a CalibratedClassifierCV over LabelPropagation / LabelSpreading whose fit labels hold -1 (`_admit_cal_base`
      :373) -> SERVED by the fit-time admission, over a SelfTrainingClassifier too (`meta_calibrated_semi`);
   6. a MultiOutputRegressor over a plain Ridge on a build with the one-program ridge (`_admit_multi` :6737-6753 and
-     the public fit's `_ridge_multi_entry`, bindings/trees_public_meta_door.mojo:3035) -> refused in words on such a
-     library (`_RIDGE_ROUTE_PENDING`); every other base takes the units route, as the Python public fit's
-     META_PUBLIC_UNITS;
+     the public fit's `_ridge_multi_entry`, bindings/trees_public_meta_door.mojo:3035) -> SERVED by the units route, one
+     Ridge an output, as every other base and every other build (lane w983: a fast GPU library refused it);
   7. a MultiOutputClassifier whose base is a META estimator (`_admit_outputs` :751: one admission per output over its
      labels) -> SERVED (lanes w971, w973, w974; the construction's refusal went in lane w978): what an output's
      labels decide is read by the fit-time admission (ensemble/meta_admit_named.mojo `_outputs_frozen`,
@@ -128,19 +127,10 @@ from model_selection.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE
 from model_selection.split_member import split_spec_of_handle
 from std.memory import bitcast
 from xtrees.trees_meta_vote_run import STACK_PREDICT, STACK_PROBA, STACK_DECISION
-# THE ONE-PROGRAM RIDGE's build rule, one source (a fast GPU build: glm/impl/ridge_multi_route.mojo), read at compile time
-from glm.impl.ridge_multi_route import MULTIOUT_RIDGE  # untangle-series-stats: the switch's leaf, not the kernels
 
 #: The C words of the fallback list (module note), each followed by the meta-estimator's class name. (Lane p3-e0b
 #: deleted `_SPLITTER_PENDING` and `_CAL_MARKER_PENDING`: a SPLIT cv and a calibrated LabelPropagation /
 #: LabelSpreading are served, the latter by the fit-time admission.)
-comptime _RIDGE_ROUTE_PENDING = (
-    "NotImplementedError: mojolearn core C API: MultiOutputRegressor over a plain Ridge takes the one-program ridge"
-    " route on this library's column (glm/impl/ridge_multi.mojo MULTIOUT_RIDGE, a fast GPU build;"
-    " bindings/trees_public_meta_door.mojo `_ridge_multi_entry`), which the C library does not serve yet (c_pending:"
-    " the RIDGE-ONLY META plan and the route entry of its ridge program); a Ridge with normalize=True, or another"
-    " regressor, is served"
-)
 # (lane w978: `_MULTI_META_PENDING`, the refusal of a MultiOutputClassifier over a meta-estimator, went with its one
 # use: `_admit_multi` serves every classifier base)
 #: The meta door's words for the list (bindings/trees_meta_validate_unpack.mojo `meta_active_entries` :121-141).
@@ -393,14 +383,6 @@ def _admit_multi(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
         # any other meta-estimator is a unit fitted on an output's codes with its class count, as a Pipeline is. The
         # base still has to be a classifier with a native fit (`meta_nested_serves` below)
         needs = MEMBER_CAN_FIT | MEMBER_CAN_CLASSIFIER
-    else:
-        comptime if MULTIOUT_RIDGE:
-            # the Python public fit's ridge route (`_ridge_multi_entry`): a plain Ridge (its exact class), normalize
-            # falsy; a Ridge made with device='cpu' cannot be a state of this GPU library (refused at its NEW). A
-            # positive=True Ridge is not that program's problem (lane w708a): it takes the units route
-            if (made[0].name == "Ridge" and not _given_truthy(made[0], "normalize")
-                    and not _given_truthy(made[0], "positive")):
-                return _refused(kind, cap, String(_RIDGE_ROUTE_PENDING), made, nested)
     if not meta_nested_serves(made[0], needs, classifier):
         var refusal = _unserved(e, made[0], String("the base must be a ")
             + (String("classifier with a native fit, or an estimator whose fit reads no target") if classifier
@@ -886,22 +868,6 @@ def _record_value(e: SchemaEstimator, keys: List[String], values: List[SchemaVal
     return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
 
 
-def _given_truthy(nested: MetaNested, name: String) -> Bool:
-    """Whether the nested estimator was made with parameter `name` given a truthy value (Python's truth)."""
-    for k in range(len(nested.keys)):  # small-loop(the nested estimator's named values, once per construction)
-        if nested.keys[k] != name:
-            continue
-        ref v = nested.values[k]
-        if v.kind == SCHEMA_VALUE_NONE:
-            return False
-        if v.kind == SCHEMA_VALUE_INT or v.kind == SCHEMA_VALUE_FLOAT or v.kind == SCHEMA_VALUE_BOOL:
-            return v.number != 0.0
-        if v.kind == SCHEMA_VALUE_TEXT:
-            return v.text.byte_length() > 0
-        if v.kind == SCHEMA_VALUE_NUMBERS or v.kind == SCHEMA_VALUE_ARRAY:
-            return len(v.numbers) > 0
-        return True
-    return False
 
 
 def _class_has(nested: MetaNested, method: String) raises -> Bool:
