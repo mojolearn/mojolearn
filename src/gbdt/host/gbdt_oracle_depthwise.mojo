@@ -243,6 +243,8 @@ from gbdt.methods.greedy_subsets_searcher.set_split_body import (
     set_right_count,
     set_route_unseen,
     set_sorts_before,
+    set_spare_code,
+    set_spare_sum,
     set_support_bound,
     set_support_factor,
 )
@@ -803,7 +805,18 @@ def _constrained_parent_host(
         )
 
 
-def _set_scan_host(
+@always_inline
+def _set_cell_host[spare: Bool](hist: HostF32Ptr, plane_first: Int, c: Int, cells: Int, spare_sum: Float32) -> Float32:
+    """Code `c`'s sum in one plane of a set column (the device's
+    `kernel/set_scores.mojo::_set_cell`): its cell, or, in the `spare`
+    instantiation, `spare_sum` for the code past the cells."""
+    comptime if spare:
+        if c >= cells:
+            return spare_sum
+    return hist[unsafe_offset=plane_first + c]
+
+
+def _set_scan_host[spare: Bool](
     hist: HostF32Ptr,
     leaf_base: Int,
     hist_cells: Int,
@@ -842,11 +855,31 @@ def _set_scan_host(
     Called once per (visited leaf, set column) by a task of
     `_score_leaves_constrained`: at most two leaves a Lossguide round. Three
     lists of at most `SET_CODES` words are its own (model structure: a
-    column's categories), freed on return."""
+    column's categories), freed on return.
+
+    `spare` (compile time, audit w1070a; the caller takes this instantiation
+    only for a column with a spare code, `set_split_body.set_spare_code`: 255
+    categories and a missing value): the code past the column's cells is one
+    more category, its three sums the leaf's less the cells', the cells
+    folded from zero in ascending code order as the device's thread folds
+    them. The other instantiation is the scan as it was."""
     var best_gain = -GBDT_FLOAT32_MAX
     for w in range(SET_WORDS):  # small-loop(the eight words of one set)
         words[unsafe_offset=w] = UInt32(0)
-    var n = min(cells, SET_CODES)
+    var cells_n = min(cells, SET_CODES)
+    var n = cells_n
+    var spare_weight = Float32(0.0)
+    var spare_stat = Float32(0.0)
+    var spare_rows = Float32(0.0)
+    comptime if spare:
+        for j in range(cells_n):  # small-loop(one column's cells, once per scan of a column with a spare code)
+            spare_weight = ftz(spare_weight + hist[unsafe_offset=leaf_base + first + j])
+            spare_stat = ftz(spare_stat + hist[unsafe_offset=leaf_base + hist_cells + first + j])
+            spare_rows = ftz(spare_rows + hist[unsafe_offset=leaf_base + 2 * hist_cells + first + j])
+        spare_weight = set_spare_sum(part_weight, spare_weight)
+        spare_stat = set_spare_sum(part_stat, spare_stat)
+        spare_rows = set_spare_sum(part_rows, spare_rows)
+        n = cells_n + 1
     if n < 2:
         return best_gain
     var factor = set_support_factor(part_rows, rows_scale, part_weight)
@@ -854,10 +887,12 @@ def _set_scan_host(
     var entered = List[Bool](length=n, fill=False)
     var m = 0
     for c in range(n):  # small-loop(one column's categories): which enter, and their keys
-        var h = hist[unsafe_offset=leaf_base + first + c]
+        var h = _set_cell_host[spare](hist, leaf_base + first, c, cells_n, spare_weight)
         if set_category_enters(h, factor, support_bound):
             entered[c] = True
-            keys[c] = set_category_key(hist[unsafe_offset=leaf_base + hist_cells + first + c], h)
+            keys[c] = set_category_key(
+                _set_cell_host[spare](hist, leaf_base + hist_cells + first, c, cells_n, spare_stat), h
+            )
             m += 1
     if m < 2:
         return best_gain
@@ -880,9 +915,13 @@ def _set_scan_host(
         var rows_left = Float32(0.0)
         for i in range(prefixes if direction == 0 else suffixes):  # small-loop(at most half a column's categories)
             var c = order[i] if direction == 0 else order[m - 1 - i]
-            weight_left = ftz(weight_left + hist[unsafe_offset=leaf_base + first + c])
-            sum_left = ftz(sum_left + hist[unsafe_offset=leaf_base + hist_cells + first + c])
-            rows_left = ftz(rows_left + hist[unsafe_offset=leaf_base + 2 * hist_cells + first + c])
+            weight_left = ftz(weight_left + _set_cell_host[spare](hist, leaf_base + first, c, cells_n, spare_weight))
+            sum_left = ftz(
+                sum_left + _set_cell_host[spare](hist, leaf_base + hist_cells + first, c, cells_n, spare_stat)
+            )
+            rows_left = ftz(
+                rows_left + _set_cell_host[spare](hist, leaf_base + 2 * hist_cells + first, c, cells_n, spare_rows)
+            )
             var rejected = False
             var gain = set_candidate_gain(
                 weight_left, rows_left, sum_left, part_weight, part_stat, part_rows, rows_scale, rows_bound,
@@ -1095,13 +1134,28 @@ def _score_leaves_constrained[
                             part_p[unsafe_offset=leaf * 3 + 1], part_p[unsafe_offset=leaf * 3], lambda_l2,
                             lower_p[unsafe_offset=leaf], upper_p[unsafe_offset=leaf], is_root,
                         )
-                        sg_p[unsafe_offset=item] = _set_scan_host(
-                            hist_p, leaf * 3 * hist_cells, hist_cells, sf_p[unsafe_offset=k], sc_p[unsafe_offset=k],
-                            part_p[unsafe_offset=leaf * 3], part_p[unsafe_offset=leaf * 3 + 1],
-                            part_p[unsafe_offset=leaf * 3 + 2], rows_scale, rows_bound, support_bound, parent_score,
-                            lambda_l2, lower_p[unsafe_offset=leaf], upper_p[unsafe_offset=leaf],
-                            missing_p[unsafe_offset=k], count_p[unsafe_offset=k], sw_p.unsafe_offset(item * SET_WORDS),
-                        )
+                        # (audit w1070a) the scan's instantiation is the
+                        # column's: one test a (leaf, column) scan
+                        if set_spare_code(
+                            missing_p[unsafe_offset=k], count_p[unsafe_offset=k], sc_p[unsafe_offset=k]
+                        ) >= 0:
+                            sg_p[unsafe_offset=item] = _set_scan_host[True](
+                                hist_p, leaf * 3 * hist_cells, hist_cells, sf_p[unsafe_offset=k],
+                                sc_p[unsafe_offset=k], part_p[unsafe_offset=leaf * 3],
+                                part_p[unsafe_offset=leaf * 3 + 1], part_p[unsafe_offset=leaf * 3 + 2], rows_scale,
+                                rows_bound, support_bound, parent_score, lambda_l2, lower_p[unsafe_offset=leaf],
+                                upper_p[unsafe_offset=leaf], missing_p[unsafe_offset=k], count_p[unsafe_offset=k],
+                                sw_p.unsafe_offset(item * SET_WORDS),
+                            )
+                        else:
+                            sg_p[unsafe_offset=item] = _set_scan_host[False](
+                                hist_p, leaf * 3 * hist_cells, hist_cells, sf_p[unsafe_offset=k],
+                                sc_p[unsafe_offset=k], part_p[unsafe_offset=leaf * 3],
+                                part_p[unsafe_offset=leaf * 3 + 1], part_p[unsafe_offset=leaf * 3 + 2], rows_scale,
+                                rows_bound, support_bound, parent_score, lambda_l2, lower_p[unsafe_offset=leaf],
+                                upper_p[unsafe_offset=leaf], missing_p[unsafe_offset=k], count_p[unsafe_offset=k],
+                                sw_p.unsafe_offset(item * SET_WORDS),
+                            )
                     item += set_units
 
             host_parallelize(scan_sets, set_units)
@@ -3119,8 +3173,7 @@ def gbdt_ctr_host_fit_non_symmetric(
         x_colmajor, y, n_rows, n_features, params.base, flags,
         permutation_count, ctr_estimation_permutation_id, 1, eval.x_colmajor,
         eval.n_rows, max_ctr_complexity, grid, cindexes, test_cindex, one_hot,
-        tables, tree_state, query_sizes=group_sizes, set_counts=set_counts,
-        kept_grid=kept_grid,
+        tables, tree_state, kept_grid, query_sizes=group_sizes, set_counts=set_counts,
     )
     if len(tree_state) != 0:
         # `fit_with_test`'s words (`doc_parallel_boosting.mojo:3915`)

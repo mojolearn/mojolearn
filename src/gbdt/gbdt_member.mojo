@@ -174,6 +174,7 @@ from core.member_device_io import (
     MemberHandoff, MemberHandoffSaved, member_is_handoff, member_handoff_codes, member_handoff_enter,
     member_handoff_adopt, member_handoff_free, member_handoff_home, member_handoff_new, member_handoff_read_view,
     member_handoff_rows, member_word_view, member_words_view,
+    member_handoff_part, member_handoff_sorted,  # audit w1070a: `_codes_absent_handed`
 )
 from core.member_predict_dst import MemberLeft
 from core.member_fold_x import (
@@ -2174,6 +2175,43 @@ def _codes_absent(cat_map: List[UInt64], features: Int, cm: Int, rows: Int) rais
     return absent^
 
 
+def _codes_absent_handed(call: _CallPtr, cat_map: List[UInt64], features: Int, x_word: Int,
+                         rows: Int) raises -> List[Bool]:
+    """(audit w1070a) `_codes_absent` of an X held ON THE DEVICE: the row-major slot the fold X word `x_word` names,
+    already coded with `cat_map` (`_handoff_op`: `member_handoff_codes`). For each categorical column whose map holds
+    the missing category, the column's distinct codes are listed on the device (`member_handoff_sorted`, the fold the
+    inspection functions read a column's values with) and come home, at most 257 words a column; X does not. It was
+    taken as present for every such column, which sent a missing value the kept trees' split side where this fit's
+    rows hold none. Once per warm fit of a hand-off X with categorical features, and only for such a column."""
+    var block = CategoryKeyPtr(unsafe_from_address=Int(cat_map.unsafe_ptr()))
+    var n_cat = category_block_columns(block, len(cat_map), features)
+    var absent = List[Bool](length=n_cat, fill=False)
+    if rows <= 0:
+        return absent^
+    # the fit's own X: named here, never freed here
+    var held = member_handoff_adopt(call[].route, member_word_view(x_word, rows, features))
+    for c in range(n_cat):  # driver-loop: over the categorical columns (each column's rows are folded on the device)
+        var count = category_block_count(block, c)
+        var code = category_code_of(category_block_keys(block, c), count, CATEGORY_KEY_MISSING)
+        if code >= count:
+            continue
+        var distinct = 0
+        var numbers = 0
+        var column = member_handoff_sorted(held, category_block_feature(block, c), distinct, numbers)
+        var seen = False
+        try:
+            var values = member_handoff_part(column, rows, distinct)
+            for i in range(len(values)):  # small-loop(one column's distinct codes)
+                if values[i] == Float32(code):
+                    seen = True
+        finally:
+            member_handoff_free(column)
+        absent[c] = not seen
+    _ = len(cat_map)
+    _ = held.slot  # the fit's slot, read by the folds above
+    return absent^
+
+
 def _category_fit_joint(columns: List[Int], cm: Int, rows: Int, keys: MemberMatrix, eval_cm: Int, n_eval: Int,
                         eval_keys: MemberMatrix, mut missing_absent: List[Bool]) raises -> List[UInt64]:
     """`_category_fit` over the training rows AND the rows an early-stopping split set aside, one map for both:
@@ -3130,10 +3168,10 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
             raise Error("RuntimeError: a Gbdt member's fold X word reached a fit with cat_keys")
         if sets_kept:
             # a warm categorical fit of a hand-off X: `_handoff_op` coded the slot with the kept map on the device
-            # (`member_handoff_codes`, as a predict's). Whether a kept missing category is among THESE rows is not
-            # read off the device: it is taken as present (`sets_absent` empty), which differs from the host route
-            # only where the kept map holds a missing value that none of this fit's rows has
+            # (`member_handoff_codes`, as a predict's). Whether a kept missing category is among THESE rows is read
+            # on the device, as the host route reads it off its rows (`_codes_absent_handed`)
             fitted_map = slot[].cat_map.copy()
+            sets_absent = _codes_absent_handed(call, fitted_map, cols, x_addr, rows)
         else:
             fitted_map = xg_slot_category_fit(entry, x_addr, rows, cols, cat_columns)
     elif sets_kept:

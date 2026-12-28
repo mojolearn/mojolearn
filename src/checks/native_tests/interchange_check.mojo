@@ -1292,7 +1292,7 @@ def _x_refusal(array: Int, schema: Int, rows: Int) raises -> String:
 def test_an_arrow_dictionary_of_numbers_is_the_number_column_it_encodes() raises:
     # int64 values under int8 indices: the plain int64 column's words (2^53 + 2^29 + 1 through float64, the signed
     # rule of test_arrow_integer_x_rounds_as_the_strided_x_of_its_dtype: the dictionary's values take the plain
-    # column's one conversion), the column not keyed, and never its indices
+    # column's one conversion), and never its indices
     var long_values: List[Int] = [10, -20, 9007199791611905]
     var long_index: List[Int] = [2, 0, 1, 2, 0]
     var long_plain: List[Int] = [9007199791611905, 10, -20, 9007199791611905, 10]
@@ -1304,7 +1304,9 @@ def test_an_arrow_dictionary_of_numbers_is_the_number_column_it_encodes() raises
     var plain_keyed = -1
     var got = _x_words(long_column.array_at(), long_column.schema_at(), 5, keyed)
     var want = _x_words(long_decoded.array_at(), long_decoded.schema_at(), 5, plain_keyed)
-    require(keyed == 0 and plain_keyed == 0, "a dictionary of numbers is a number column: not keyed")
+    # (audit w1070a) its feature is keyed since a dictionary column is a categorical as its table states it (the info
+    # row's TABLE_INFO_CATEGORICAL, asserted in the two-chunk unit below); the plain column is not
+    require(keyed == 1 and plain_keyed == 0, "a dictionary of numbers: its numbers, and a keyed (categorical) column")
     require(got[0] == UInt32(0x5A000000) and got[1] == UInt32(0x41200000), "its values (10.0 is row 1), not indices")
     require(_same_words(got, want), "an int64 dictionary under int8 indices: the plain int64 column's words")
     # float64 values under uint32 indices
@@ -1429,8 +1431,12 @@ def test_a_sliced_dictionary_column_and_two_chunks_with_different_dictionaries()
     var held = List[UInt64]()
     var x = table_admit("X", _table_of(5, 1, pieces, table), held)
     var dense = _F32P(unsafe_from_address=x.dense)
-    require(x.keyed == 0 and dense[0] == 2.0 and dense[1] == 1.0 and dense[2] == 7.0 and dense[3] == 7.0
+    # (audit w1070a: keyed, and given as a categorical: a dictionary column is one whatever its values are)
+    require(x.keyed == 1 and dense[0] == 2.0 and dense[1] == 1.0 and dense[2] == 7.0 and dense[3] == 7.0
             and dense[4] == 5.0, "each chunk read through its own dictionary, in row order")
+    require(Int(_I64P(unsafe_from_address=x.info)[1]) == 0
+            and Int(_I64P(unsafe_from_address=x.info)[TABLE_INFO_CATEGORICAL]) == 1,
+            "a dictionary of numbers: nothing refuses it as numbers, and the table gives it as a categorical")
     _ = longs.array_at()
     _ = column.array_at()
     _ = decoded.array_at()

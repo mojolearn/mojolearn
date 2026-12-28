@@ -73,6 +73,7 @@ from gbdt.methods.greedy_subsets_searcher.kernel.set_scores import (
 )
 from gbdt.methods.greedy_subsets_searcher.set_split_body import (
     SET_WORDS,
+    set_spare_code,
     set_support_bound,
 )
 from gbdt.methods.greedy_subsets_searcher.quantized_hist_launcher import (
@@ -1192,6 +1193,10 @@ struct TSetSplitWorkspace(Movable):
     var h_leaf_sets: HostBuffer[DType.uint32]
     #: the histogram cells the skip plane holds (`refresh` grows it)
     var skip_cells: Int
+    #: (audit w1070a) a set column of the fit has a SPARE code (`set_split_body.set_spare_code`: 255 categories and a
+    #: missing value): the scan and the merge are then launched in the instantiation that derives its sums. From the
+    #: fit's request, once at the build
+    var spare: Bool
 
     def __init__(
         out self,
@@ -1208,9 +1213,13 @@ struct TSetSplitWorkspace(Movable):
         var h_skip = ctx.enqueue_create_host_buffer[DType.uint8](cells)
         for c in range(cells):  # driver-loop: over histogram cells (the skip plane, once per fit)
             h_skip.unsafe_ptr().unsafe_store(c, UInt8(0))
+        var spare = False
         for k in range(n_sets):  # driver-loop: over the fit's category-set columns (once per fit)
             ref f = layout.features[spec.set_feature[k]]
             var r = k * SET_COL_WORDS
+            # (the column's count stands for its cells: whether a tree's layout holds them is the kernel's test)
+            if set_spare_code(spec.set_missing[k], spec.set_count[k], spec.set_count[k]) >= 0:
+                spare = True
             h_cols.unsafe_ptr().unsafe_store(r, f.first_fold_index)
             h_cols.unsafe_ptr().unsafe_store(r + 1, f.folds)
             h_cols.unsafe_ptr().unsafe_store(r + 2, UInt32(spec.set_feature[k]))
@@ -1248,6 +1257,7 @@ struct TSetSplitWorkspace(Movable):
             slots * SET_WORDS
         )
         self.skip_cells = cells
+        self.spare = spare
 
     def refresh(
         mut self,
@@ -3753,28 +3763,56 @@ def fit_non_symmetric_tree[
                         # one block a (set column, scored leaf); nothing per
                         # category and nothing per node
                         mgr.stream_kernel()
-                        ctx.enqueue_function[set_scan_kernel](
-                            cw.sets[0].d_cols.unsafe_ptr(),
-                            Int32(hist_cells_per_leaf),
-                            hist.unsafe_ptr(),
-                            part_stats.unsafe_ptr(),
-                            b_first,
-                            b_second,
-                            Int32(1) if len(leaves) == 1 else Int32(0),
-                            options.l2_reg,
-                            rows_bound,
-                            set_support,
-                            fixed_scale,
-                            Int32(cw.n_features),
-                            cw.d_part_cons.unsafe_ptr(),
-                            cw.d_allowed.unsafe_ptr(),
-                            cw.sets[0].d_gain.unsafe_ptr(),
-                            cw.sets[0].d_candidate.unsafe_ptr(),
-                            cw.sets[0].d_count.unsafe_ptr(),
-                            cw.sets[0].d_order.unsafe_ptr(),
-                            grid_dim=(cw.sets[0].n_sets, b_rows, 1),
-                            block_dim=(SET_SCAN_BLOCK, 1, 1),
-                        )
+                        # (audit w1070a) the instantiation is the fit's, one
+                        # test a scored round: `[True]` only for a fit with a
+                        # column of 255 categories and a missing value, whose
+                        # missing value's sums are derived (`set_spare_code`)
+                        if cw.sets[0].spare:
+                            ctx.enqueue_function[set_scan_kernel[True]](
+                                cw.sets[0].d_cols.unsafe_ptr(),
+                                Int32(hist_cells_per_leaf),
+                                hist.unsafe_ptr(),
+                                part_stats.unsafe_ptr(),
+                                b_first,
+                                b_second,
+                                Int32(1) if len(leaves) == 1 else Int32(0),
+                                options.l2_reg,
+                                rows_bound,
+                                set_support,
+                                fixed_scale,
+                                Int32(cw.n_features),
+                                cw.d_part_cons.unsafe_ptr(),
+                                cw.d_allowed.unsafe_ptr(),
+                                cw.sets[0].d_gain.unsafe_ptr(),
+                                cw.sets[0].d_candidate.unsafe_ptr(),
+                                cw.sets[0].d_count.unsafe_ptr(),
+                                cw.sets[0].d_order.unsafe_ptr(),
+                                grid_dim=(cw.sets[0].n_sets, b_rows, 1),
+                                block_dim=(SET_SCAN_BLOCK, 1, 1),
+                            )
+                        else:
+                            ctx.enqueue_function[set_scan_kernel[False]](
+                                cw.sets[0].d_cols.unsafe_ptr(),
+                                Int32(hist_cells_per_leaf),
+                                hist.unsafe_ptr(),
+                                part_stats.unsafe_ptr(),
+                                b_first,
+                                b_second,
+                                Int32(1) if len(leaves) == 1 else Int32(0),
+                                options.l2_reg,
+                                rows_bound,
+                                set_support,
+                                fixed_scale,
+                                Int32(cw.n_features),
+                                cw.d_part_cons.unsafe_ptr(),
+                                cw.d_allowed.unsafe_ptr(),
+                                cw.sets[0].d_gain.unsafe_ptr(),
+                                cw.sets[0].d_candidate.unsafe_ptr(),
+                                cw.sets[0].d_count.unsafe_ptr(),
+                                cw.sets[0].d_order.unsafe_ptr(),
+                                grid_dim=(cw.sets[0].n_sets, b_rows, 1),
+                                block_dim=(SET_SCAN_BLOCK, 1, 1),
+                            )
                     else:
                         ctx.enqueue_function[compute_optimal_split_bounded_kernel](
                             skip.unsafe_ptr(),
@@ -4089,28 +4127,53 @@ def fit_non_symmetric_tree[
                     # inside the prospect kernel it would not run for a fit
                     # without monotone signs, which launches none
                     ref sw_merge = dws[0].cons[0].sets[0]
-                    ctx.enqueue_function[set_winner_merge_kernel](
-                        d_winner.unsafe_ptr(),
-                        d_visit.unsafe_ptr(),
-                        Int32(len(visit)),
-                        Int32(sw_merge.n_sets),
-                        sw_merge.d_cols.unsafe_ptr(),
-                        Int32(hist_cells_per_leaf),
-                        hist.unsafe_ptr(),
-                        part_stats.unsafe_ptr(),
-                        sw_merge.d_gain.unsafe_ptr(),
-                        sw_merge.d_candidate.unsafe_ptr(),
-                        sw_merge.d_count.unsafe_ptr(),
-                        sw_merge.d_order.unsafe_ptr(),
-                        sw_merge.d_leaf_sets.unsafe_ptr(),
-                        grid_dim=(
-                            (len(visit) + SET_MERGE_BLOCK - 1)
-                            // SET_MERGE_BLOCK,
-                            1,
-                            1,
-                        ),
-                        block_dim=(SET_MERGE_BLOCK, 1, 1),
-                    )
+                    # (audit w1070a) the scan's instantiation (`spare`)
+                    if sw_merge.spare:
+                        ctx.enqueue_function[set_winner_merge_kernel[True]](
+                            d_winner.unsafe_ptr(),
+                            d_visit.unsafe_ptr(),
+                            Int32(len(visit)),
+                            Int32(sw_merge.n_sets),
+                            sw_merge.d_cols.unsafe_ptr(),
+                            Int32(hist_cells_per_leaf),
+                            hist.unsafe_ptr(),
+                            part_stats.unsafe_ptr(),
+                            sw_merge.d_gain.unsafe_ptr(),
+                            sw_merge.d_candidate.unsafe_ptr(),
+                            sw_merge.d_count.unsafe_ptr(),
+                            sw_merge.d_order.unsafe_ptr(),
+                            sw_merge.d_leaf_sets.unsafe_ptr(),
+                            grid_dim=(
+                                (len(visit) + SET_MERGE_BLOCK - 1)
+                                // SET_MERGE_BLOCK,
+                                1,
+                                1,
+                            ),
+                            block_dim=(SET_MERGE_BLOCK, 1, 1),
+                        )
+                    else:
+                        ctx.enqueue_function[set_winner_merge_kernel[False]](
+                            d_winner.unsafe_ptr(),
+                            d_visit.unsafe_ptr(),
+                            Int32(len(visit)),
+                            Int32(sw_merge.n_sets),
+                            sw_merge.d_cols.unsafe_ptr(),
+                            Int32(hist_cells_per_leaf),
+                            hist.unsafe_ptr(),
+                            part_stats.unsafe_ptr(),
+                            sw_merge.d_gain.unsafe_ptr(),
+                            sw_merge.d_candidate.unsafe_ptr(),
+                            sw_merge.d_count.unsafe_ptr(),
+                            sw_merge.d_order.unsafe_ptr(),
+                            sw_merge.d_leaf_sets.unsafe_ptr(),
+                            grid_dim=(
+                                (len(visit) + SET_MERGE_BLOCK - 1)
+                                // SET_MERGE_BLOCK,
+                                1,
+                                1,
+                            ),
+                            block_dim=(SET_MERGE_BLOCK, 1, 1),
+                        )
                     mgr.stream_kernel()
                 if cons_shaping:
                     # the bounds each scored leaf's children take if it is

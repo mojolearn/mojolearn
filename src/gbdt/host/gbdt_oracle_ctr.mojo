@@ -649,6 +649,11 @@ def gbdt_ctr_host_prelude(
     mut one_hot_out: List[Bool],
     mut tables_out: List[TCtrValueTable],
     mut tree_state_out: List[GbdtTreeCtrHost],
+    # (audit w1070a) empty, or the kept model's grid of a WARM fit with
+    # category-set columns: the fit's grid, in place of the one made from
+    # its rows (read once, where the grid is made). No default: every caller
+    # passes it
+    kept_grid: List[GbdtHostGrid],
     query_sizes: List[Int] = List[Int](),
     # (lane w1070) empty, or one word per input feature: the categories a
     # category-set column's map holds (`TSplitConstraints.set_count`), 0 for
@@ -656,10 +661,6 @@ def gbdt_ctr_host_prelude(
     # category, so the unseen category's code (the count itself) has a bin of
     # its own at predict; read once per one-hot column, at the grid
     set_counts: List[Int] = List[Int](),
-    # (audit w1070a) empty, or the kept model's grid of a WARM fit with
-    # category-set columns: the fit's grid, in place of the one made from
-    # its rows (read once, where the grid is made)
-    kept_grid: List[GbdtHostGrid] = List[GbdtHostGrid](),
 ) raises -> GbdtCtrHostShape:
     """Everything a categorical host fit does before its boosting loop
     (steps 1 to 4 of the module docstring, and the held-out index of step
@@ -1159,7 +1160,7 @@ def gbdt_ctr_host_fit(
         x_colmajor, y, n_rows, n_features, params, flags, permutation_count,
         ctr_estimation_permutation_id, 1, eval.x_colmajor, eval.n_rows,
         max_ctr_complexity, grid, cindexes, test_cindex, one_hot, tables,
-        tree_state,
+        tree_state, List[GbdtHostGrid](),
     )
     var est_perm = shape.est_perm
     var n_columns = shape.n_columns

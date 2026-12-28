@@ -38,7 +38,9 @@ THE DATA. A set column is held in the one-hot form: its histogram cell `c` holds
 (no prefix scan), codes 0 .. count - 1 the fitted categories (the member's category map), one cell each; code `count`
 is the unseen category's, which no training row holds and which therefore has a bin and no cell
 (gbdt/data/quantization.mojo `one_hot_grid_borders`: one border a category). A column so holds `SET_MAX_CATEGORIES`
-categories, the cells of a one-byte column; a missing value is one of them. A set is `SET_WORDS` 32-bit words, bit
+categories, the cells of a one-byte column. A missing value is one of the map's categories, with a cell, while the
+column has a cell to spare; beside `SET_MAX_CATEGORIES` categories it takes the unseen code and its sums are derived
+(`set_spare_code`, audit w1070a: scikit-learn's own place for it). A set is `SET_WORDS` 32-bit words, bit
 `c & 31` of word `c >> 5` saying that code `c` goes left (gbdt/models/non_symmetric_walk_body.mojo
 `ns_set_goes_right` reads it)."""
 from checks.numerics import ftz
@@ -175,6 +177,29 @@ def set_missing_code(word: Int32) -> Int:
     if word == Int32(-1):
         return -1
     return -Int(word) - 2
+
+
+@always_inline
+def set_spare_code(word: Int32, unseen_code: Int, cells: Int) -> Int:
+    """(audit w1070a) The code of a set column whose sums are DERIVED, or -1 (every column but the one below).
+
+    A column of `SET_MAX_CATEGORIES` categories fills the cells of a one-byte column, and scikit-learn holds a
+    missing value BESIDE its max_bins categories (binning.py: `missing_values_bin_idx_ = n_bins - 1`, the bin an
+    unknown category is read into as well). Such a column's missing value therefore takes the unseen category's code,
+    the one bin past the cells (the member's map holds no missing key for it), and its missing word is that code:
+    `word == unseen_code`. Its rows are in the node's sums and in no cell, so the search reads its three sums as the
+    node's less the cells' (`set_spare_sum`) and it enters the node's order as any category does. `cells` is the
+    column's cells in THIS tree's layout (0 for a column a per-tree feature sample did not draw: no spare code)."""
+    if word >= Int32(0) and Int(word) == unseen_code and cells == unseen_code and cells < SET_CODES:
+        return cells
+    return -1
+
+
+@always_inline
+def set_spare_sum(node_sum: Float32, cells_sum: Float32) -> Float32:
+    """One of the three sums of the spare code (`set_spare_code`): the node's sum less the column's cells', which the
+    caller folds from zero in ascending code order. One subtraction on every column."""
+    return ftz(node_sum - cells_sum)
 
 
 @always_inline

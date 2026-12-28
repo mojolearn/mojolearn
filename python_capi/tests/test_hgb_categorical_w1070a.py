@@ -57,6 +57,17 @@ def test_from_dtype_reads_a_frames_categorical_column():
     assert list(model.is_categorical_) == [True]
 
 
+def test_from_dtype_reads_an_arrow_dictionary_of_numbers():
+    # a dictionary column is a categorical whatever its values are (scikit-learn reads the dtype): the numbers 0, 1, 2
+    # are three categories, not an ordered column
+    pa = pytest.importorskip("pyarrow")
+    table = pa.table({"c": pa.array(C.astype(np.int64)).dictionary_encode()})
+    model = _model().fit(table, Y)
+    ask = pa.table({"c": pa.array(np.array([0, 1, 2], dtype=np.int64)).dictionary_encode()})
+    assert np.allclose(model.predict(ask), AS_SET, atol=1e-4)
+    assert list(model.is_categorical_) == [True]
+
+
 def test_from_dtype_leaves_a_frames_number_column_ordered():
     pd = pytest.importorskip("pandas")
     model = _model().fit(pd.DataFrame({"c": C}), Y)

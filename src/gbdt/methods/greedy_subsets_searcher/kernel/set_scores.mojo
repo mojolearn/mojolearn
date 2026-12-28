@@ -57,6 +57,8 @@ from gbdt.methods.greedy_subsets_searcher.set_split_body import (
     set_right_count,
     set_route_unseen,
     set_sorts_before,
+    set_spare_code,
+    set_spare_sum,
     set_support_factor,
 )
 from gbdt.models.non_symmetric_walk_body import ns_set_goes_right, ns_set_word_index
@@ -70,7 +72,20 @@ comptime SET_COL_WORDS = 5
 comptime SET_MERGE_BLOCK = 64
 
 
-def set_scan_kernel(
+@always_inline
+def _set_cell[spare: Bool](
+    histograms: MutPointer[Float32, MutAnyOrigin], plane_first: Int, c: Int, cells: Int, spare_sum: Float32,
+) -> Float32:
+    """Code `c`'s sum in one plane of a set column whose cells start at `plane_first`. `spare` (compile time, audit
+    w1070a): the fit has a column with a spare code (`set_split_body.set_spare_code`), whose sum is `spare_sum` and
+    not a cell; every other fit's instantiation is the one load it was."""
+    comptime if spare:
+        if c >= cells:
+            return spare_sum
+    return histograms.unsafe_load(plane_first + c)
+
+
+def set_scan_kernel[spare: Bool](
     set_cols: MutPointer[UInt32, MutAnyOrigin],
     bin_feature_count_in: Int32,
     histograms: MutPointer[Float32, MutAnyOrigin],
@@ -103,7 +118,13 @@ def set_scan_kernel(
     prefix of `i + 1` places from zero in place order, then of the suffix of `i + 1` places from the last place
     down, the fold the host makes along its one pass, and keeps the better (the prefix on a tie: it is the
     earlier candidate). The block's argmax is the score kernels' own (`_leafwise_argmax_write`: the larger gain,
-    the smaller candidate number on a tie)."""
+    the smaller candidate number on a tie).
+
+    `spare` (compile time, audit w1070a; the driver launches this instantiation only for a fit that has such a
+    column): a column of 255 categories and a missing value has a SPARE CODE, the one past its cells
+    (`set_split_body.set_spare_code`). Its thread folds the column's cells of each plane from zero in ascending code
+    order, takes the leaf's sums less them (`set_spare_sum`) and shares the three words before the first barrier;
+    every thread reads them where a candidate holds that code. The other instantiation is the kernel as it was."""
     var this_part_id = Int(part_id_in)
     if Int(block_idx.y) != 0:
         this_part_id = Int(maybe_second_part_id_in)
@@ -148,6 +169,13 @@ def set_scan_kernel(
         address_space = AddressSpace.SHARED,
     ]()
 
+    # the spare code's three sums (Hessian, S, rows), shared by its thread; read only by the `spare` instantiation
+    var s_spare = stack_allocation[
+        4,
+        Scalar[DType.float32],
+        address_space = AddressSpace.SHARED,
+    ]()
+
     # ---- (1) which categories enter, and their keys ----
     var my_in = False
     var my_key = Float32(0.0)
@@ -158,12 +186,41 @@ def set_scan_kernel(
             my_key = set_category_key(
                 histograms.unsafe_load(leaf_base + bin_feature_count + first + tid), h
             )
+    var spare_code = -1
+    comptime if spare:
+        spare_code = set_spare_code(
+            bitcast[DType.int32](set_cols.unsafe_load(col + 3)), Int(set_cols.unsafe_load(col + 4)), cells
+        )
+        if tid == spare_code:
+            var cells_weight = Float32(0.0)
+            var cells_sum = Float32(0.0)
+            var cells_rows = Float32(0.0)
+            for j in range(cells):
+                cells_weight = ftz(cells_weight + histograms.unsafe_load(leaf_base + first + j))
+                cells_sum = ftz(cells_sum + histograms.unsafe_load(leaf_base + bin_feature_count + first + j))
+                cells_rows = ftz(cells_rows + histograms.unsafe_load(leaf_base + 2 * bin_feature_count + first + j))
+            var spare_h = set_spare_sum(part_weight, cells_weight)
+            var spare_s = set_spare_sum(part_stat, cells_sum)
+            s_spare[unsafe_offset=0] = spare_h
+            s_spare[unsafe_offset=1] = spare_s
+            s_spare[unsafe_offset=2] = set_spare_sum(part_rows, cells_rows)
+            if open and set_category_enters(spare_h, factor, support_bound):
+                my_in = True
+                my_key = set_category_key(spare_s, spare_h)
     s_key[unsafe_offset=tid] = my_key
     if my_in:
         s_in[unsafe_offset=tid] = UInt32(1)
     else:
         s_in[unsafe_offset=tid] = UInt32(0)
     barrier()
+    var spare_weight = Float32(0.0)
+    var spare_stat = Float32(0.0)
+    var spare_rows = Float32(0.0)
+    comptime if spare:
+        if spare_code >= 0:
+            spare_weight = s_spare[unsafe_offset=0]
+            spare_stat = s_spare[unsafe_offset=1]
+            spare_rows = s_spare[unsafe_offset=2]
 
     # ---- (2) each category's place, by counting ----
     var m = 0
@@ -193,9 +250,11 @@ def set_scan_kernel(
             var rows_left = Float32(0.0)
             for k in range(tid + 1):
                 var c = Int(s_order[unsafe_offset=k])
-                weight_left = ftz(weight_left + histograms.unsafe_load(leaf_base + first + c))
-                sum_left = ftz(sum_left + histograms.unsafe_load(leaf_base + bin_feature_count + first + c))
-                rows_left = ftz(rows_left + histograms.unsafe_load(leaf_base + 2 * bin_feature_count + first + c))
+                weight_left = ftz(weight_left + _set_cell[spare](histograms, leaf_base + first, c, cells, spare_weight))
+                sum_left = ftz(sum_left + _set_cell[spare](
+                    histograms, leaf_base + bin_feature_count + first, c, cells, spare_stat))
+                rows_left = ftz(rows_left + _set_cell[spare](
+                    histograms, leaf_base + 2 * bin_feature_count + first, c, cells, spare_rows))
             var rejected = False
             var gain = set_candidate_gain(
                 weight_left, rows_left, sum_left, part_weight, part_stat, part_rows, rows_scale, rows_bound,
@@ -210,9 +269,11 @@ def set_scan_kernel(
             var rows_left = Float32(0.0)
             for k in range(tid + 1):
                 var c = Int(s_order[unsafe_offset=m - 1 - k])
-                weight_left = ftz(weight_left + histograms.unsafe_load(leaf_base + first + c))
-                sum_left = ftz(sum_left + histograms.unsafe_load(leaf_base + bin_feature_count + first + c))
-                rows_left = ftz(rows_left + histograms.unsafe_load(leaf_base + 2 * bin_feature_count + first + c))
+                weight_left = ftz(weight_left + _set_cell[spare](histograms, leaf_base + first, c, cells, spare_weight))
+                sum_left = ftz(sum_left + _set_cell[spare](
+                    histograms, leaf_base + bin_feature_count + first, c, cells, spare_stat))
+                rows_left = ftz(rows_left + _set_cell[spare](
+                    histograms, leaf_base + 2 * bin_feature_count + first, c, cells, spare_rows))
             var rejected = False
             var gain = set_candidate_gain(
                 weight_left, rows_left, sum_left, part_weight, part_stat, part_rows, rows_scale, rows_bound,
@@ -234,7 +295,7 @@ def set_scan_kernel(
         out_count.unsafe_store(slot, UInt32(m))
 
 
-def set_winner_merge_kernel(
+def set_winner_merge_kernel[spare: Bool](
     winner_records: MutPointer[UInt32, MutAnyOrigin],
     part_ids: MutPointer[UInt32, MutAnyOrigin],
     visit_count: Int32,
@@ -257,7 +318,10 @@ def set_winner_merge_kernel(
     `SET_WORDS` words go to `leaf_sets[leaf * SET_WORDS ..]`: a bit a category of the winning candidate, then the
     unseen category's bit and a missing category's (`set_route_unseen`), from the rows of the winning set folded in
     the order the scan folded them. A leaf whose ordered winner stands is left as it is; its slot of `leaf_sets` is
-    read by nobody (the split reads it only for a leaf whose winner is a set column)."""
+    read by nobody (the split reads it only for a leaf whose winner is a set column).
+
+    `spare` (compile time, audit w1070a; `set_scan_kernel`'s): the rows of a winning set that holds its column's spare
+    code are the leaf's less the cells', the cells folded as the scan folded them; at most once a leaf."""
     var v = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if v >= Int(visit_count):
         return
@@ -304,6 +368,15 @@ def set_winner_merge_kernel(
     var missing = set_missing_code(missing_word)
     var missing_in_set = False
     var rows_left = Float32(0.0)
+    var part_rows = part_stats.unsafe_load(part * BOUNDED_STATS + 2)
+    var cells = Int(set_cols.unsafe_load(col + 1))
+    var spare_rows = Float32(0.0)
+    comptime if spare:
+        if set_spare_code(missing_word, unseen_code, cells) >= 0:
+            var cells_rows = Float32(0.0)
+            for j in range(cells):
+                cells_rows = ftz(cells_rows + histograms.unsafe_load(rows_base + j))
+            spare_rows = set_spare_sum(part_rows, cells_rows)
     for i in range(taken):
         var place = i
         if candidate >= prefixes:
@@ -311,10 +384,9 @@ def set_winner_merge_kernel(
         var c = Int(scan_order.unsafe_load(scan * SET_SCAN_BLOCK + place))
         var at = words + (c >> 5)
         leaf_sets.unsafe_store(at, leaf_sets.unsafe_load(at) | (UInt32(1) << UInt32(c & 31)))
-        rows_left = ftz(rows_left + histograms.unsafe_load(rows_base + c))
+        rows_left = ftz(rows_left + _set_cell[spare](histograms, rows_base, c, cells, spare_rows))
         if c == missing:
             missing_in_set = True
-    var part_rows = part_stats.unsafe_load(part * BOUNDED_STATS + 2)
     var left_more = rows_left > ftz(part_rows - rows_left)
     if set_route_unseen(missing_word, missing_in_set, left_more) and unseen_code < SET_CODES:
         var at = words + (unseen_code >> 5)
