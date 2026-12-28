@@ -478,7 +478,10 @@ VALUE_PARTS = {"bool", "int", "float", "str", "None", "array", "dict", "tuple", 
                "estimator", "estimator_list",
                # genfix (round 3): Python's bytes (one byte string, MOJOLEARN_VALUE_BYTES: lm2b GEN 4), which the
                # "bytes" param rule already names (LanguageModelTrainer.from_checkpoint_bytes' encoded)
-               "bytes"}
+               "bytes",
+               # lane w992: beside "array", a number that may be complex (interp1d's fill_value): an ARRAY with a row of
+               # two for each number, its real and its imaginary part; Python's `_pack` makes it of a complex
+               "complex"}
 DEVICE_BITS = {"gpu": 1 << 0, "cpu": 1 << 1}       # 1 << DEVICE_* (core/device_route.mojo: GPU 0, CPU 1)
 MODE_BITS = {"fast": 1 << 0, "identical": 1 << 1}  # 1 << mode (checks/numerics.mojo: FAST 0, IDENTICAL 1)
 

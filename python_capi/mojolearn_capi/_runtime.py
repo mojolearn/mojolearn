@@ -2731,6 +2731,7 @@ _INT_IDS = _type_ids(int, *_np_types("int8", "int16", "int32", "int64", "uint8",
                                      "intc", "uintc", "intp", "uintp", "longlong", "ulonglong", "byte", "ubyte",
                                      "short", "ushort"))
 _REAL_IDS = _type_ids(float, *_np_types("float16", "float32", "float64", "longdouble"))
+_COMPLEX_IDS = _type_ids(complex, *_np_types("complex64", "complex128"))
 _STR_IDS = _type_ids(str, *_np_types("str_"))
 #: audit adopt-py: NumPy's bytes_ scalar, a plain value read as the text its bytes hold (`_pack`)
 _NP_BYTES_IDS = _type_ids(*_np_types("bytes_"))
@@ -3168,6 +3169,16 @@ def _pack(named, key, x, vtype):
             named.push(key, _VALUE["int"], number=float(i), integer=i)  # exact: the core reads `integers`
     elif tid in _REAL_IDS:
         named.push(key, _VALUE["float"], number=float(x))
+    elif vtype and "complex" in str(vtype).split("|") and (
+            tid in _COMPLEX_IDS or _is_seq(x) and any(id(type(e)) in _COMPLEX_IDS for e in _plain_seq(x))):
+        # lane w992 (interp1d's fill_value): a complex number, or a pair of numbers of which one is, as the ARRAY of their
+        # real and imaginary parts, a row a number: the form every language gives one in. Layout only
+        numbers = [x] if tid in _COMPLEX_IDS else _plain_seq(x)
+        if not all(id(type(e)) in _COMPLEX_IDS or _is_real(e) or _is_int(e) for e in numbers):
+            _push_object(named, key, t)
+            return named
+        parts = [part for e in numbers for part in (float(e.real), float(e.imag))]
+        named.push(key, _VALUE["array"], number=2.0, integer=len(parts), tuple_addr=_doubles(named, parts))
     elif tid in _STR_IDS:
         x = str.__str__(x)  # (NumPy's str_ as the plain str it holds)
         if "\0" in x:

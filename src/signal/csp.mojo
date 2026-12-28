@@ -1512,8 +1512,8 @@ def _estimate[B: CspColumn](mut col: B, estimator: Int, w: _EstimateWork, units:
     if estimator == XD_MCD_FIT:
         # the samples of every unit, a sample a row, read by MinCovDet's fit where they stand
         col.copy2d(units * per, t, c, data, c * t, 1, t, w.wide)
-        var ask = NestedCovarianceFit(MEMBER_FAMILY_XDECOMP, XD_MCD_KIND, [Float64(XD_MCD_KIND), -1.0, 0.0, 0.0, 0.0, 1.0],
-                                      col.rows_view(w.wide, units * samples, c))
+        var words: List[Float64] = [Float64(XD_MCD_KIND), -1.0, 0.0, 0.0, 0.0, 1.0]
+        var ask = NestedCovarianceFit(MEMBER_FAMILY_XDECOMP, XD_MCD_KIND, words^, col.rows_view(w.wide, units * samples, c))
         ask.blocks = units
         ask.raw = True
         nested_covariances(ask)
