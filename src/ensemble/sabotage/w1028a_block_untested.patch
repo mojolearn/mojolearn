@@ -1,0 +1,16 @@
+diff --git a/ensemble/meta_pipeline_run.mojo b/ensemble/meta_pipeline_run.mojo
+--- a/ensemble/meta_pipeline_run.mojo
++++ b/ensemble/meta_pipeline_run.mojo
+@@ -474,10 +474,8 @@
+     out.unproven = False
+     if (mask & MEMBER_CAN_TEST_ROWS) != 0:
+         return
+-    if member_is_handoff(cur):
+-        fit.flags |= MEMBER_X_UNTESTED
+-    elif not member_rows_finite(cur):
+-        raise Error(String(META_NONFINITE) + "0 X")
++    if plan.family < 0 and not member_is_handoff(cur) and not member_rows_finite(cur):  # SABOTAGE w1028a-block-untested: the block between two steps is tested nowhere
++        raise Error(String(META_NONFINITE) + "0 X")
+
+
+ @always_inline

@@ -1096,7 +1096,7 @@
        {"method": "fit", "on": "$v7", "classes": 2,
         "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 1.0, 2.0, 0.5, 1.5, 2.5, 1.0, 0.0, 1.0, 0.25, 2.0, 0.5, 10.0, 11.0, 12.0, 10.5, 11.5, 12.5, 11.0, 10.0, 11.0, 10.25, 12.0, 10.5]},
                    {"key": "y", "dtype": "I32", "rows": 8, "cols": 1, "data": [0, 0, 0, 0, 1, 1, 1, 1]}],
-        "refusal": {"contains": "does not serve its nested LinearRegression"}}
+        "refusal": {"contains": "The estimator LinearRegression should be a classifier."}}
      ]},
     {"name": "p3vote_regressor_case",
      "fixture": "capi/tests/smoke_p3vote.h:335-396 (5962180d95) pv_regressor_case: VotingRegressor(estimators [('lr', LinearRegression()), ('ridge', Ridge())]) on y = 1 + 2 x0 - x1 over 8 rows predicts the mean of the two members' own predictions (np.average): here written as Ridge's own = 2 vote - LinearRegression's own within 2e-9 + 2e-9 |want| (the C: |vote - mean| <= 1e-9 (1 + |mean|)); transform holds each member's own prediction within 1e-6 (1 + |p|); score is the R^2 of its predict (metrics.r2_score) within 1e-5, and twice the same bytes (lane conv-b, version 2 refs, ref_scale / ref_minus, col, function)",

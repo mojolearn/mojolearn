@@ -54,7 +54,7 @@ from core.msel_scorer_words import msel_scorer_code, msel_scorer_row, msel_score
 from ensemble.meta_admit import meta_nested_serves, meta_admit_encode
 from ensemble.meta_admit_vote import (
     _admitted, _refused, _clone, _final, _handle, _cap, _split_of, _class_has, _not_estimator, _unserved, _is_text,
-    _text_of,
+    _text_of, _of_type,
 )
 from ensemble.meta_admit_boost import boost_seed
 from ensemble.ensemble_member import meta_state_more_fit
@@ -67,7 +67,8 @@ from ensemble.ensemble_member import (  # lane w973 (`_more_semi`)
 from core.meta_words import meta_unlabelled_class, meta_unlabelled_kept, meta_semi_binary_refusal
 from core.member_labels_types import MemberLabels
 from ensemble.meta_admit_vote import meta_same_classes, meta_frozen_refusal
-from core.member_label_one import member_label_one_word
+from core.member_label_one import member_label_number, member_label_one_word
+from core.msel_scorer_words import SCORER_LABEL_NUMBER
 from core.meta_words import META_PIPE_CLASSIFIER, META_PARAM_KIND_RENEW, META_PARAM_RENEW_ALONE
 # lane w983: a OneVsOneClassifier over an estimator that reads a precomputed matrix
 from core.meta_words import META_PARAM_PAIRWISE
@@ -245,11 +246,14 @@ def _classifier_base(e: SchemaEstimator, nested: MetaNested, needs: Int) raises:
 
 
 def _ovo_words(e: SchemaEstimator, nested: MetaNested) raises -> List[Float64]:
-    """OneVsOneClassifier: a classifier base; OVO_DECISION, its class's decision_function (`_predict_binary` reads it
-    first); OVO_PAIRWISE, `meta_pairwise` (lane w983: such a base was refused)."""
-    _classifier_base(e, nested, 0)
+    """OneVsOneClassifier: a classifier base, or a regressor, whose predictions `_predict_binary` reads; OVO_DECISION, its
+    class's decision_function (`_predict_binary` reads it first); OVO_PAIRWISE, `meta_pairwise` (lane w983: such a base
+    was refused)."""
+    var regressor = _of_type(nested, False) and meta_nested_serves(nested, MEMBER_CAN_FIT | MEMBER_CAN_PREDICT, False)
+    if not regressor:
+        _classifier_base(e, nested, 0)
     var words: List[Float64] = [Float64(0.0), Float64(0.0)]
-    if _class_has(nested, "decision_function"):
+    if not regressor and _class_has(nested, "decision_function"):
         words[OVO_DECISION] = 1.0
     if meta_pairwise(nested.name, nested.plan.family, nested.plan.kind, nested.keys, nested.values):
         words[OVO_PAIRWISE] = 1.0
@@ -400,9 +404,9 @@ def _fixed_words(e: SchemaEstimator, given: SchemaGiven, nested: MetaNested) rai
 
 def _tuned_words(e: SchemaEstimator, given: SchemaGiven, nested: MetaNested, mut folds: Int,
                  mut spec: MselSplitSpec) raises -> List[Float64]:
-    """TunedThresholdClassifierCV: the base as FixedThresholdClassifier's, scoring a scorer name whose metric scores
-    labels (`_CurveScorer` scores the labels each threshold gives), thresholds an int >= 1 or a list, cv None / an int /
-    a splitter, refit, store_cv_results, random_state."""
+    """TunedThresholdClassifierCV: the base as FixedThresholdClassifier's, scoring a scorer name (`_CurveScorer` hands its
+    metric the labels each threshold gives, a metric of probabilities or decision values too), thresholds an int >= 1 or
+    a list, cv None / an int / a splitter, refit, store_cv_results, random_state."""
     _classifier_base(e, nested, 0)
     var response = _response_words(e, given, nested)
     var scoring = _final(e, given, "scoring")
@@ -416,12 +420,7 @@ def _tuned_words(e: SchemaEstimator, given: SchemaGiven, nested: MetaNested, mut
     var code = msel_scorer_code(resolved.name, False)
     if code < 0:
         raise Error("NotImplementedError: mojolearn: the scorer " + schema_repr(scoring) + " has no native scorer row")
-    var row = msel_scorer_row(code)
-    if row.op != MEMBER_OP_PREDICT:
-        raise Error("NotImplementedError: mojolearn: TunedThresholdClassifierCV scores the labels each threshold gives; "
-                    + "scoring=" + schema_repr(scoring) + " reads probabilities or decision values: pass a label metric "
-                    + "('balanced_accuracy', 'accuracy', 'f1', 'precision', 'recall', 'jaccard', 'matthews_corrcoef', "
-                    + "...)")
+    var row = msel_scorer_row(code)  # (a metric of scores reads the labels' numbers: `_fit_tuned`)
     var positive = 1.0 if msel_scorer_positive_kind(row) == SCORER_POSITIVE_LABEL_ONE else 0.0
     var thresholds = _final(e, given, "thresholds")
     var count = -1
@@ -586,13 +585,17 @@ def _more_classes(entry: MemberStatePtr, mut fit: MetaAdmitFit, classes: Int) ra
 
 def _more_fit_words(entry: MemberStatePtr, fit: MetaAdmitFit, classes: Int, one: Bool = True) raises:
     """The words `meta_more_renew` writes, from the fit's encoded labels, or from `classes` class codes given. `one`: the
-    label 1 among them is a class of the estimator's, so a scorer may take it as its positive label."""
+    label 1 among them is a class of the estimator's, so a scorer may take it as its positive label. After the two class
+    codes, each class's label as a number and its kind (SCORER_LABEL_*), which a metric of scores reads the labels as."""
     var words: List[Float64] = [-2.0, -2.0]
     var shown = List[String]()
     var pos = _given_value(entry, String("pos_label"))
     if fit.encoded():
         ref labels = fit.labels[0]
         for c in range(labels.count()):  # small-loop(the fit's classes)
+            var form = SCORER_LABEL_NUMBER
+            words.append(member_label_number(labels, c, form))
+            words.append(Float64(form))
             if labels.is_text():
                 var item = labels.text_item(c)
                 var text = String(StringSlice(unsafe_from_utf8=Span(item)))
@@ -615,6 +618,8 @@ def _more_fit_words(entry: MemberStatePtr, fit: MetaAdmitFit, classes: Int, one:
                 words[1] = Float64(c)
     elif classes > 0:
         for c in range(classes):  # small-loop(the fit's classes: their codes are their labels)
+            words.append(Float64(c))
+            words.append(Float64(SCORER_LABEL_NUMBER))
             shown.append(String(c))
             if (_is_number(pos) and _number(pos) == Float64(c)) or (pos.kind == SCHEMA_VALUE_BOOL
                                                                     and Int(pos.integer) == c):

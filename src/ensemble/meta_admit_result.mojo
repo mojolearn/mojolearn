@@ -901,6 +901,8 @@ def _clone_unit_labeled(record: MemberSchemaRecord, view: MetaStateView, u: Int,
         labels = given.copy()
     elif len(frozen) == 1:
         labels = frozen.copy()
+    elif (kind == META_OVR or kind == META_OVO or kind == META_STACK_CLASSIFIER) and view.plans[u].classes == 0:
+        pass  # a regressor on the 0s and 1s as numbers: it has no classes
     elif kind == META_OVR or kind == META_OVO or kind == META_ECOC:
         # (lane w550-a7: a one-vs-one pair is fitted on the codes 0 / 1 too, scikit-learn's pair classes_ [0, 1])
         var two: List[Int32] = [Int32(0), Int32(1)]
@@ -965,7 +967,7 @@ def _unit_shape(record: MemberSchemaRecord, view: MetaStateView, u: Int) -> List
         # lane w62a-audit: scikit-learn fits each binary unit on ONE label column (`_fit_binary` on `column`), so one
         # output whatever the OvR's y (the OvR's own output count was kept here)
         outputs = 1 if outputs > 0 else 0
-        classes = 2
+        classes = 2 if view.plans[u].classes > 0 else 0  # (0: a regressor)
     elif kind == META_UNION or ((kind == META_PIPE_CLASSIFIER or kind == META_PIPE_REGRESSOR) and u == 0):
         # lane w62a-audit: a FeatureUnion fits every entry on X as given (`_fit_one(transformer, X, y)`), and a
         # Pipeline's first fitted step sees X as given (a 'passthrough' before it changes nothing; it is no unit), so a
@@ -979,6 +981,8 @@ def _unit_shape(record: MemberSchemaRecord, view: MetaStateView, u: Int) -> List
           or ((kind == META_STACK_CLASSIFIER or kind == META_STACK_REGRESSOR) and u < view.bases)):
         if held_count > 0:
             classes = held_count
+        elif kind == META_STACK_CLASSIFIER and view.plans[u].classes == 0:
+            classes = 0  # a stacked regressor
     elif kind == META_BAG_CLASSIFIER or kind == META_BAG_REGRESSOR:
         var given = _record_value(record, "max_features")
         if given.kind == SCHEMA_VALUE_INT:
@@ -993,7 +997,7 @@ def _unit_shape(record: MemberSchemaRecord, view: MetaStateView, u: Int) -> List
     elif kind == META_OVO or kind == META_ECOC:
         # lane w550-a7: a pair or a code column's unit sees X as given, one binary output
         outputs = 1 if outputs > 0 else 0
-        classes = 2
+        classes = 2 if view.plans[u].classes > 0 else 0  # (0: a regressor)
     elif kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD:
         pass  # lane w550-a7: estimator_ sees X as given, the meta's classes
     elif kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR:

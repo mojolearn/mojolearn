@@ -422,6 +422,14 @@ def _require_tree(given: SchemaValue, nested: List[MetaNested], owner: String) r
     """`meta_require_tree`: the base is a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator."""
     if len(nested) > 0 and _tree_family(nested[0].plan.family):
         return
+    # what scikit-learn's fit refuses too, in its words (ensemble/_weight_boosting.py: the parameter's constraint, then
+    # AdaBoostClassifier's `_validate_estimator`)
+    if len(nested) == 0 or not nested[0].has(MEMBER_CAN_FIT | MEMBER_CAN_PREDICT):
+        raise Error("InvalidParameterError: The 'estimator' parameter of " + owner + " must be an object implementing "
+                    + "'fit' and 'predict' or None. Got " + (_nested_repr(nested[0]) if len(nested) > 0 else schema_repr(given))
+                    + " instead.")
+    if owner == "AdaBoostClassifier" and not nested[0].has(MEMBER_CAN_SAMPLE_WEIGHT):
+        raise Error("ValueError: " + nested[0].name + " doesn't support sample_weight.")
     var shown = _nested_repr(nested[0]) if len(nested) > 0 else schema_repr(given)
     raise Error("NotImplementedError: " + owner + ": estimator=" + shown + " is not a mojolearn DecisionTree*, "
         + "RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name "

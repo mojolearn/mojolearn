@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -14822,7 +14822,7 @@
+     # k > 2: each unit's decision column (the base has decision_function and
+     # predict asks), else its probability column of code 1.
+     var decision = operation == MEMBER_OP_PREDICT and slot[].words[META_OVR_DECISION] != 0.0
+-    var op = MEMBER_OP_DECISION if decision else (MEMBER_OP_PREDICT if slot[].flag else MEMBER_OP_PREDICT_PROBA)
++    var op = MEMBER_OP_DECISION if decision else MEMBER_OP_PREDICT_PROBA  # SABOTAGE w1028a-regressor-asked-probabilities: a regressor is asked for probabilities it has not
+     var members = List[VoteMember](capacity=k)
+     var at = List[Int](capacity=k)
+     for u in range(k):  # driver-loop: over the units

@@ -1,0 +1,12 @@
+diff --git a/ensemble/meta_admit_named.mojo b/ensemble/meta_admit_named.mojo
+--- a/ensemble/meta_admit_named.mojo
++++ b/ensemble/meta_admit_named.mojo
+@@ -746,7 +746,7 @@
+     # with). SequentialFeatureSelector fits it nowhere: its cross-validation admits it (`meta_selector_carrier`)
+     var own = MetaAdmitFit()  # (the labels a search encodes: the cross-validation's are the fit's)
+     var clone: MetaNested
+-    if selector_mode(e.name) == RFE_MODE_CV:
++    if False and selector_mode(e.name) == RFE_MODE_CV:  # SABOTAGE w1028-rfecv-search-stale: RFECV fits its search on the plan of its construction
+         clone = _estimator_fresh(handle, y, classes, rows, cols, fit_keys, fit_values, e.name, own)
+     else:
+         clone = meta_nested_of_handle(handle, 0, True, True)

@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -11110,7 +11110,7 @@
+             ref kept = columns[len(columns) - 1]
+             at_cols = Int(kept.unsafe_ptr())
+             n_cols = len(kept)
+-        if classes > 0 and _reads_codes(slot[].masks[code]):
++        if False and classes > 0 and _reads_codes(slot[].masks[code]):  # SABOTAGE w1028-entry-classes-untold: an entry that reads y as classes is fitted in the set of the others
+             coded_units.append(code)
+             _add_drawn(slot, coded, code, classes, codes, 0, _draw(call), _draw_count(call), at_cols, n_cols)
+         else:
