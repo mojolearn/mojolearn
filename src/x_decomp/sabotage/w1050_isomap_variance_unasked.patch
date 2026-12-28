@@ -1,7 +1,7 @@
 diff --git a/x_decomp/xdecomp_schema.mojo b/x_decomp/xdecomp_schema.mojo
 --- a/x_decomp/xdecomp_schema.mojo
 +++ b/x_decomp/xdecomp_schema.mojo
-@@ -108,7 +108,7 @@
+@@ -115,7 +115,7 @@
      # left out is X's own; Isomap searches neighbours by the metric and needs them
      var tail = List[Float64]()
      try:
