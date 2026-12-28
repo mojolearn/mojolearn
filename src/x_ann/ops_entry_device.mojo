@@ -24,7 +24,7 @@ from x_ann.neighbors_entry_table_ann import (
     ANN_OP_FILTER_TOPK, ANN_OP_TSNE_FIT, ANN_OP_IVF_PQ_BUILD, ANN_OP_IVF_PQ_BUILD_RESIDENT,
     ANN_OP_IVF_PQ_REGISTER_BUILT, ANN_OP_IVF_SQ_BUILD, ANN_OP_IVF_RABITQ_BUILD, ANN_OP_CAGRA_BUILD,
     ANN_OP_REFINE, ANN_OP_KNN_GRAPH, ann_ops_check_spans, ann_span_list, ANN_TSNE_A_LOOP_NS, ANN_TSNE_A_HISTORY,
-    ANN_TSNE_P_EXACT, ANN_TSNE_P_PATIENCE, ANN_TSNE_F_MIN_GRAD_NORM, ann_tsne_ran,
+    ANN_TSNE_P_EXACT, ANN_TSNE_P_PATIENCE, ANN_TSNE_F_MIN_GRAD_NORM, ann_tsne_ran, ann_tsne_asked,
 )
 from x_ann.ivf_pq_device import refine_device_ptr
 from x_ann.refine_core import REFINE_INNER_PRODUCT
@@ -320,7 +320,7 @@ def ann_tsne_fit_device_run(a: List[Int], p: List[Int], f: List[Float64]) raises
                               word_addr, a[ANN_TSNE_A_LOOP_NS] if len(a) > ANN_TSNE_A_LOOP_NS else 0,
                               a[ANN_TSNE_A_HISTORY] if len(a) > ANN_TSNE_A_HISTORY else 0,
                               _opt(p, ANN_TSNE_P_EXACT, 0) != 0, _opt(p, ANN_TSNE_P_PATIENCE, TSNE_NO_STOPS),
-                              f[ANN_TSNE_F_MIN_GRAD_NORM])
+                              f[ANN_TSNE_F_MIN_GRAD_NORM], ann_tsne_asked(p))
     ann_tsne_ran(a, ran)
     var status = Int(word[0])
     _ = word^  # the device wrote it through word_addr; keep it alive past the read

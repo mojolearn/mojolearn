@@ -95,6 +95,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 - **`HDBSCAN` takes scikit-learn's metrics, `'precomputed'` and `metric_params`**, with `medoids_` in the metric.
   `approximate_predict` and `membership_vector` follow the `hdbscan` package's neighborhood for every `min_samples`.
+- **`TSNE`, `trustworthiness`, `MDS`, `ClassicalMDS`, `Isomap` and `OPTICS` take every metric name of scikit-learn's
+  `pairwise_distances`**, with `metric_params` where scikit-learn has it, and `'precomputed'`. `Isomap` and
+  `trustworthiness` read a NaN as a missing value under `'nan_euclidean'`. `MDS` and `ClassicalMDS` refuse a precomputed
+  matrix that is not symmetric, as scikit-learn does. The names each takes are scikit-learn's: `'infinity'` is refused.
+- **The ball tree of `OPTICS` and `Isomap` searches `'seuclidean'`, `'mahalanobis'` and a weighted `'minkowski'`**, with
+  their `metric_params`; the k-d tree refuses them, as scikit-learn's.
 - **`UMAP(densmap=True)`** with `dens_lambda`, `dens_frac`, `dens_var_shift` and `output_dens`, as umap-learn's.
   `n_epochs=None` runs 500 epochs for at most 10,000 rows and 200 above, as there.
 - **`PhenoGraph` takes `directed=True` and `jaccard=False`**, and `Leiden` a directed graph.

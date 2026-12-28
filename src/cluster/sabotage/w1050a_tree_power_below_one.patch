@@ -1,0 +1,8 @@
+diff --git a/cluster/neighbor_words.mojo b/cluster/neighbor_words.mojo
+--- a/cluster/neighbor_words.mojo
++++ b/cluster/neighbor_words.mojo
+@@ -53,3 +53,3 @@
+     var name = neighbor_algorithm_name(algorithm)
+-    if base == DIST_LP_UNEXPANDED and power < 1.0:
++    if base == DIST_LP_UNEXPANDED and power < 0.0:  # SABOTAGE w1050a-tree-power-below-one
+         raise Error("ValueError: algorithm=\"" + name + "\" does not support 0 < p < 1 for the Minkowski metric. To resolve "

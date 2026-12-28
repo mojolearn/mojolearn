@@ -70,6 +70,7 @@ comptime OP_ABS = 13
 comptime OP_SCALE = 14
 comptime OP_FMA = 15
 comptime OP_RECIP = 16
+comptime OP_MINS = 19
 comptime OP_ADDS = 22
 comptime OP_GTS = 23
 comptime OP_MAX = 30
@@ -77,6 +78,7 @@ comptime OP_MIN = 31
 comptime OP_LE = 34
 comptime OP_SELECT = 35
 comptime OP_ROOT_WITHIN = 42
+comptime OP_APART = 43
 
 # x_decomp/moves.mojo move ops and bounds (`_MV_*` in _expansion_decomp.py)
 comptime MV_TAKE_ROWS = 0
@@ -669,29 +671,37 @@ struct MRun(Movable):
             return self.fitted[fi].on_device and self.fitted[fi].key == self.images[k].key
         return self.mats[a].device >= 0 and self.mats[a].image == k
 
-    def host_snapshot(mut self, address: Int, rows: Int, cols: Int, ndim: Int, name: String) raises -> Int:
+    def host_snapshot(mut self, address: Int, rows: Int, cols: Int, ndim: Int, name: String,
+                      missing: Bool = False) raises -> Int:
         """`mk_from_snapshot`: one host copy of the admitted C-order float32
-        words, refused when empty or not finite."""
+        words, refused when empty or not finite. `missing` (audit w1050a):
+        a NaN is a missing value, and the run that reads the words tests
+        them (Isomap by 'nan_euclidean'): no test here."""
         if ndim != 2 or rows == 0 or cols == 0:
             raise Error(name + ": a nonempty two-dimensional input is required")
         var out = self.zeros(rows, cols)
         var src = MK_F32P(unsafe_from_address=address)
         unsafe_memcpy(dest=self.ptr(out), src=src, count=rows * cols)
-        if not host_all_finite_f32(src, rows * cols):
+        if not missing and not host_all_finite_f32(src, rows * cols):
             raise Error(name + ": input must be finite; NaN/inf are unsupported")
         return out
 
-    def from_snapshot(mut self, k: Int, address: Int, rows: Int, cols: Int, ndim: Int, name: String) raises -> Int:
+    def from_snapshot(mut self, k: Int, address: Int, rows: Int, cols: Int, ndim: Int, name: String,
+                      missing: Bool = False) raises -> Int:
         """`from_snapshot` / `mk_from_snapshot`: the admitted C-order float32
-        input, refused when it is empty or not finite. A resident image
+        input, refused when it is empty or not finite (`missing`:
+        `host_snapshot`'s). A resident image
         uploads straight from the admitted address (the finiteness test runs
         on the device over the uploaded words, lane a8d); a host image copies
         the words once and scans them."""
         if not self.images[k].resident:
-            return self.host_snapshot(address, rows, cols, ndim, name)
+            return self.host_snapshot(address, rows, cols, ndim, name, missing)
         if ndim != 2 or rows == 0 or cols == 0:
             raise Error(name + ": a nonempty two-dimensional input is required")
         var handle = self.alloc(k, rows * cols)
+        if missing:
+            _ = self.hcall(k, XD_DEV_UPLOAD, [address], [handle, rows * cols])
+            return self.add(-1, rows, cols, handle, k)
         var flagged = self.hcall(k, XD_DEV_UPLOAD_FINITE, [address], [handle, rows * cols])
         if flagged != 0:
             raise Error(name + ": input must be finite; NaN/inf are unsupported")

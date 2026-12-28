@@ -1,0 +1,12 @@
+diff --git a/umap/tsne_member.mojo b/umap/tsne_member.mojo
+--- a/umap/tsne_member.mojo
++++ b/umap/tsne_member.mojo
+@@ -225,7 +225,7 @@
+         return asked^
+     var ask = pairwise_ask_of_words(params, metric, params[TSNE_WORD_METRIC + 1], TSNE_WORD_TAIL)
+     if ask.code == PD_PRECOMPUTED:
+-        if mode == TSNE_INIT_PCA:
++        if mode == TSNE_INIT_PCA and n < 1:  # SABOTAGE w1050-tsne-precomputed-start-taken
+             raise Error('ValueError: The parameter init="pca" cannot be used with metric="precomputed".')
+         if n != d:
+             raise Error("ValueError: X should be a square distance matrix")
