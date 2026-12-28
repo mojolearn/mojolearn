@@ -243,8 +243,8 @@ def host_densmap_radii(
 ) raises:
     """THE LOCAL RADII OF THE EMBEDDING on the host (umap/densmap_device.mojo `densmap_radii_device`): the log radius
     (the mean distance, not its square) of each row from the embedding's fuzzy graph and the n x n_neighbors k-NN it
-    was built from, into the n float32 at host address `dst`; NaN for a row the graph gives no neighbour. The graph's kept edges are the layout's
-    (`host_umap_layout_graph`, which validates the graph)."""
+    was built from, into the n float32 at host address `dst`; NaN for a row the graph gives no
+    neighbour. The graph's kept edges are the layout's (`host_umap_layout_graph`, which validates the graph)."""
     var n = n_samples
     if len(knn_i) < n * n_neighbors or len(knn_d) < n * n_neighbors:
         raise Error("UMAP k-NN buffers do not match n_samples x n_neighbors")

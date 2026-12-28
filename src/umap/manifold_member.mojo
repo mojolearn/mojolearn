@@ -15,7 +15,7 @@ same entries on the same words: the bits are the door's.
 
 Kinds: 0 UMAP (the only one; TSNE is family 42 and not a member).
 
-MEMBER_OP_NEW parameters (33 Float64 words):
+MEMBER_OP_NEW parameters (70 Float64 words; words 33 on: MANIFOLD_PARAM_COUNT):
   [0] kind (0)
   [1] n_neighbors  [2] n_components  [3] n_epochs (0: None)  [4] min_dist
   [5] spread  [6] set_op_mix_ratio  [7] local_connectivity  [8] seed
@@ -89,7 +89,10 @@ Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order:
 `MEMBER_BLOCK_FAMILY + 1` (65) float32 rows x n_components, the fitted
 embedding; `MEMBER_BLOCK_FAMILY + 8` (72, third in the walk) float64 1 x 19,
 THE FITTED CONFIG (MF_FIT_CONFIG_WORD). An import needs the first two; without
-the third it takes the state's own settings as the fitted ones.
+the third it takes the state's own settings as the fitted ones. A state fitted
+with output_dens adds `MEMBER_BLOCK_FAMILY + 13` and `+ 14` (77, 78, fourth and
+fifth) float32 1 x rows each, the log local radii of the input space and of the
+embedding.
 
 LIFETIME: a fit BORROWS the caller's X as its training rows (the transform
 reads them for its neighbor graph and for the door's same-input reuse);
@@ -331,8 +334,8 @@ comptime MF_BLOCK_KNN_INDICES = MEMBER_BLOCK_FAMILY + 9
 comptime MF_BLOCK_KNN_DISTS = MEMBER_BLOCK_FAMILY + 10
 comptime MF_BLOCK_SIGMAS = MEMBER_BLOCK_FAMILY + 11
 comptime MF_BLOCK_RHOS = MEMBER_BLOCK_FAMILY + 12
-#: THE LOCAL RADII (lane w1008; by name only, never in a block-by-index walk): umap-learn's `rad_orig_` and
-#: `rad_emb_`, float32 1 x n each, written by a fit with output_dens (`_fit_dens`); NaN for a row without a neighbour.
+#: THE LOCAL RADII (lane w1008; the fourth and fifth of the walk when held): umap-learn's `rad_orig_` and `rad_emb_`,
+#: float32 1 x n each, written by a fit with output_dens (`_fit_dens`); NaN for a row without a neighbour.
 comptime MF_BLOCK_RAD_ORIG = MEMBER_BLOCK_FAMILY + 13
 comptime MF_BLOCK_RAD_EMB = MEMBER_BLOCK_FAMILY + 14
 #: Python's words for a model fitted from a graph without X (bindings/mani_umap_native_door.mojo
@@ -1500,10 +1503,16 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         return
     var block = call[].block
     var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
+    # the walk's blocks: the rows, the embedding, THE FITTED CONFIG, and the two radii of a fit with output_dens (so a
+    # saved state and a set_params carry keep rad_orig_ and rad_emb_, as umap-learn's object does)
+    var walk = 5 if _radii_held(slot) else 3
     if by_index:
-        if block < 0 or block > 2:
-            raise Error("member ABI: a UMAP member has three fitted blocks")
-        block = MF_BLOCK_CONFIG if block == 2 else MF_BLOCK_ROWS + block
+        if block < 0 or block >= walk:
+            raise Error("member ABI: a UMAP member has " + String(walk) + " fitted blocks")
+        if block >= 3:
+            block = MF_BLOCK_RAD_ORIG + block - 3
+        else:
+            block = MF_BLOCK_CONFIG if block == 2 else MF_BLOCK_ROWS + block
     if block == MF_BLOCK_ROWS and slot[].graph_only:
         # (lane M-MANI) no training rows: a save's walk is refused in Python's words for that model; read by name
         # (the core's fitted-shape reading, core/decomp_families_host_admit.mojo: n_features_in_ = the graph's n, as
@@ -1537,10 +1546,8 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0):
         _export_graph_knn(slot, call, block)
         return
-    elif ((block == MF_BLOCK_RAD_ORIG or block == MF_BLOCK_RAD_EMB)
-            and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0):
+    elif block == MF_BLOCK_RAD_ORIG or block == MF_BLOCK_RAD_EMB:
         _export_radii(slot, call, block)
-        return
     elif _notices_asked(call):
         # behind the two fitted blocks: an export of the rows or the embedding makes no test for it
         _export_notices(slot, call, True)
@@ -1548,7 +1555,13 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     else:
         raise Error("member ABI: a UMAP member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = 3
+    call[].out_cols = walk
+
+
+@always_inline
+def _radii_held(slot: _SlotPtr) -> Bool:
+    """Whether the state holds the two radii of a fit with output_dens (n words each)."""
+    return slot[].n > 0 and len(slot[].rad_orig) == slot[].n and len(slot[].rad_emb) == slot[].n
 
 
 def _export_curve(slot: _SlotPtr, call: _CallPtr):
@@ -1628,7 +1641,7 @@ def _export_radii(slot: _SlotPtr, call: _CallPtr, block: Int) raises:
     next fit, import or free. A state fitted without output_dens has neither: AttributeError, as umap-learn's object
     has no such attribute then."""
     var n = slot[].n
-    if len(slot[].rad_orig) != n or len(slot[].rad_emb) != n or n < 1:
+    if not _radii_held(slot):
         var name = StaticString("rad_emb_")
         if block == MF_BLOCK_RAD_ORIG:
             name = "rad_orig_"
@@ -1875,6 +1888,19 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     elif call[].block == MF_BLOCK_GRAPH or call[].block == MF_BLOCK_GRAPH_TARGET or (
             call[].block >= MF_BLOCK_GRAPH_INDPTR and call[].block <= MF_BLOCK_GRAPH_DATA):
         _import_graph(slot, call)
+    elif call[].block == MF_BLOCK_RAD_ORIG or call[].block == MF_BLOCK_RAD_EMB:
+        # the radii of a fit with output_dens (a model file, a saved state, a set_params carry), after the rows, whose
+        # import drops them: one copy of n words each
+        var count = call[].x.rows * call[].x.cols if call[].x.given() else 0
+        if not call[].x.dense_host(MEMBER_F32) or slot[].n == 0 or count != slot[].n:
+            raise Error("member ABI: a UMAP radius block is float32 1 x n, imported after the training rows")
+        var words = List[Float32](unsafe_uninit_length=count)
+        unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
+        slot[].fitted = False
+        if call[].block == MF_BLOCK_RAD_ORIG:
+            slot[].rad_orig = words^
+        else:
+            slot[].rad_emb = words^
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a UMAP member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
