@@ -1148,7 +1148,7 @@ def _forecast_seq_member(operation: Int, address: Int) raises -> Int:
             if call[].block != FS_QUERY_INTERVAL:
                 raise Error("member ABI: a forecaster member answers PREDICT query 1 (predict_interval), not "
                     + String(call[].block))
-            _interval(slot, call, String("predict_interval"), 2, False)
+            _interval(slot, call, String("predict_interval"), 1, False)
         elif (call[].flags & MEMBER_SERIES_MAJOR) == 0 and (slot[].major or not slot[].fitted
                 or (call[].flags & MEMBER_FIT_OPTIONS) != 0):
             _predict_named(slot, call, String("predict"))

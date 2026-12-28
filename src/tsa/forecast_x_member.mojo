@@ -1382,7 +1382,7 @@ def _predict(slot: _SlotP, call: _CallP) raises:
         if not slot[].fitted:
             raise Error("NotFittedError: This {estimator} instance is not fitted yet. Call 'fit' with appropriate "
                 + "arguments before using predict_interval.")
-        _croston_interval(slot, call, String("predict_interval"), 2, False, True)
+        _croston_interval(slot, call, String("predict_interval"), 1, False, True)
         return
     if kind != FX_KIND_HW and query != 0 and not garch_query:
         raise Error("member ABI: a " + _class(kind) + " member answers no PREDICT query " + String(query))
