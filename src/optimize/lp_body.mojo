@@ -8,18 +8,23 @@ written again IN STAGES, so that one large program uses every device thread (doc
 
     minimize c'x   subject to   A_ub x <= b_ub,  A_eq x = b_eq,  lb <= x <= ub          (scipy.optimize.linprog)
 
-THE ALGORITHM (float32, the restarted average PDHG with checks at a fixed frequency):
+THE ALGORITHM (float32, the restarted average PDHG with PDLP's adaptive step and checks at a fixed frequency):
   * Ruiz equilibration of K = [A_ub; A_eq] (`scaling` passes of the row and column max-norms, simultaneous), the
     costs, right-hand sides and bounds scaled with it (an infinite bound, |v| >= 1e30, keeps its word).
-  * A CONSTANT step eta = step / ||K||_2-bound, the bound min(sqrt(||K||_1 ||K||_inf), ||K||_F), which is never
-    below ||K||_2: tau sigma ||K||^2 < 1 holds for step < 1 with no power iteration and no line search, so the step
-    is a pure function of the data (PDLP's adaptive step size reads the iterates: not used).
   * tau = eta / omega, sigma = eta * omega, omega the primal weight (||c|| / ||b|| at the start, 1 when either is
-    below 1e-10), smoothed at each restart: omega <- exp(theta log(dy / dx) + (1 - theta) log omega).
-  * One PDHG step: x+ = proj_[lb,ub](x - tau (c + K'y)); y+ = y + sigma (K (2 x+ - x) - b), the inequality rows'
-    multipliers projected on y >= 0. The running average of the iterates since the last restart.
-  * Every `check` iterations and at the last one: the termination test on the current iterate, then on the average;
-    else the restart test on the candidate (the one of the two with the smaller KKT error).
+    below 1e-10), smoothed at each restart: omega <- exp(theta log(dy / dx) + (1 - theta) log omega), dx and dy how
+    far the restart's point is from the last restart's.
+  * One PDHG step TRIED from the point (x, y): x+ = proj_[lb,ub](x - tau (c + K'y)); y+ = y + sigma (K (2 x+ - x) - b),
+    the inequality rows' multipliers projected on y >= 0.
+  * THE ADAPTIVE STEP (PDLP's rule, lane w1038; S1 to S4 below). With Dx = x+ - x, Dy = y+ - y:
+        limit = (omega |Dx|^2 + |Dy|^2 / omega) / (2 |Dy' K Dx|)
+        next  = min((1 - (k + 1)^-0.3) limit, (1 + (k + 1)^-0.6) eta)        k: the steps tried so far, this one counted
+    The step is ACCEPTED when eta <= limit: (x+, y+) is the point. Otherwise it is REJECTED: the point stays (x, y) and
+    the iteration is done again from it. Either way the next step tried is `next`. The first eta is
+    step / max |K_ij| of the scaled matrix. The rule reads the iterates and nothing else: no clock, no drawn value.
+  * The average of the accepted points since the last restart, each weighted by the step that reached it.
+  * Every `check` iterations (steps tried) and at the last one: the termination test on the current iterate, then on
+    the average; else the restart test on the candidate (the one of the two with the smaller KKT error).
 
 STAGES, as the simplex and the interior-point bodies' (optimize/dual_simplex_body.mojo's note, which says why the words
 are the same however a stage's cells are run): a stage is `pd_count` independent cells, and cell t of stage S
@@ -39,16 +44,40 @@ FOLDS. Every sum over the rows or the columns is THE BLOCKED FOLD (optimize/simp
 terms ascending from +0, then the chunks' partial sums ascending; the chunk from the count alone). A sum over a sum's
 results (the residuals' squares) takes one cell a chunk. A greatest element is exact in any order. Every product is
 `_nd_mul`, every 2-norm the pinned square root of a blocked sum of pinned squares.
-BITS: every answer changes in its last bits against the ascending folds this method had, on every column together
-(linprog's 'pdlp' and the portfolios' minimum CVaR).
+BITS: every answer changes against the constant step this method had (lane w1038: another sequence of iterates), on
+every column together (linprog's 'pdlp' and the portfolios' minimum CVaR).
 
-THE STATE (PS_*) is the problem's own words: the iterations its cells counted, whether it runs, the weight, the restart's
-marks. Every decision is made by a cell and kept there, never by the code that runs the stages: a solve is cut between
-any two iterations and goes on where it stood (`pd_advance`), so no launch is longer than its caller's budget.
-The counts are float32 words, exact to 2^24, the most iterations a call may ask for.
+THE STATE (PS_*) is the problem's own words: the iterations its cells counted, whether it runs, the step, the weight,
+the restart's marks. Every decision is made by a cell and kept there, never by the code that runs the stages: a solve
+is cut between any two iterations and goes on where it stood (`pd_advance`), so no launch is longer than its caller's
+budget. The counts are float32 words, exact to 2^24, the most iterations a call may ask for.
+
+TWO BUFFERS (lane w1038). x, y and their weighted sums are held twice. PS_CUR names the buffer of the point; a step is
+tried FROM it INTO the other one (PD_X, PD_Y), and accepting the step is PS_CUR taking the other buffer's number
+(`_pd_step`): nothing is copied, and a rejected step leaves the point's words as they were, so the iteration done again
+reads the kept iterates. The movement's three sums (|Dx|^2; |Dy|^2 and Dy' K Dx) are folded by the cells that form
+x+ and y+, a chunk of the columns or of the rows each, so the rule costs no stage of its own; K Dx is a second sum of
+the pass over K's rows that forms K (2 x+ - x).
+WHERE THE STEP IS JUDGED: by one cell, before anything reads the point again. One thread: stage PD_STEP at the head
+of an iteration and of a check. SPREAD: the last cell of PD_X_PART, whose other cells form K'y of the buffer the last
+step wrote (PS_SPEC, set by the cell that counted it) and so do not read what that cell decides; PD_X then reads the
+partial sums of the point's buffer, which are the ones just formed when the step was accepted and, when it was
+rejected, the ones formed when the point itself was tried (kept: each buffer has its half of `pc`; the checks' sums
+have words of their own, `pk`). A check judges first (stage PD_STEP).
+
+THE STEP'S DECISIONS (lane w1038):
+  S1 a step tried is one iteration, accepted or not: PS_ITERS counts it, the checks (L1) and the iteration limit
+     count by it, and k of the rule is that count. A rejected step is therefore work the limit sees.
+  S2 the interaction is taken by its magnitude |Dy' K Dx| (the sign of y is a convention of the Lagrangian; the
+     bound it enters is on the magnitude). With no interaction (0) the limit is infinite: the step is accepted and
+     grows by the second term alone.
+  S3 a step that moves nothing (the movement is 0, or not a number) is accepted and the step is kept: a fixed point
+     does not grow its step without bound. A next step that is not positive and below 1e30 is not taken (kept).
+  S4 acceptance is `eta <= limit` on float32 words formed by the same statements in the same fold order on every
+     column (THE BLOCKED FOLD over the chunks' sums).
 
 THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
-  L1 the schedule is fixed: checks at multiples of `check` and at the last iteration, never on a clock. A solve stops and
+  L1 the schedule is fixed: checks at multiples of `check` (steps tried, S1) and at the last iteration, never on a clock. A solve stops and
      restarts at a check only, so `check` is part of the method: another interval is another sequence of iterates, the
      same on every column. Its default is 64 whatever the problem: a check costs about four iterations' products, one
      part in sixteen of the work between two of them. How often the HOST reads the state (pdlp_drive.mojo PD_POLL) and
@@ -104,7 +133,11 @@ comptime PS_DUA = 17
 comptime PS_GAP = 18
 comptime PS_LIMIT = 19       # the most iterations
 comptime PS_CHECK = 20       # the iterations between two checks
-comptime PS_SET = 21         # the call's settings, LF_LEN words
+comptime PS_CUR = 21         # the buffer (0 or 1) of the point: x, y and their sums (TWO BUFFERS)
+comptime PS_SPEC = 22        # the buffer the last step tried wrote (the point's own after a restart)
+comptime PS_PENDING = 23     # 1: the last step tried is not judged yet
+comptime PS_WSUM = 24        # the sum of the accepted steps since the last restart (the average's weights)
+comptime PS_SET = 25         # the call's settings, LF_LEN words
 comptime PS_LEN = PS_SET + LF_LEN
 comptime PD_UNSTARTED = Float32(2)
 
@@ -113,13 +146,14 @@ comptime PD_RUIZ_PART = 0    # (m cn + n cm) a chunk's largest |K|, of a row or 
 comptime PD_RUIZ_FACTOR = 1  # (m + n) a row's or a column's factor of this pass
 comptime PD_RUIZ_APPLY = 2   # (m cn + m + n) a chunk of a row of K scaled; the factors gathered
 comptime PD_START = 3        # (m + n) the costs, sides and bounds scaled; the first point
-comptime PD_NORM_PART = 4    # (n cm + 2 m cn) a chunk of a column's or a row's sum of |K|, of a row's sum of K^2
-comptime PD_NORM_SUM = 5     # (cm + cn) a chunk of the rows, of the columns
-comptime PD_BEGIN = 6        # (1) the step, the weight, the state
-comptime PD_X_PART = 7       # (n cm) a chunk of (K'y)_j
-comptime PD_X = 8            # (n) the primal step, its extrapolation, the running sum
-comptime PD_Y_PART = 9       # (m cn) a chunk of (K xbar)_i
-comptime PD_Y = 10           # (m + 1) the dual step and its running sum; the last cell counts the iteration
+comptime PD_NORM_PART = 4    # (n cm) a chunk of a column's largest |K|
+comptime PD_NORM_SUM = 5     # (cm + cn) a chunk of the rows' sides; of the columns' costs and largest |K|
+comptime PD_BEGIN = 6        # (1) the first step, the weight, the state
+comptime PD_X_PART = 7       # (n cm + 1) a chunk of (K'y)_j of the buffer last written; the last cell judges that step
+comptime PD_X = 8            # (cn) a chunk of the columns: the primal step tried, its extrapolation, its sum, |Dx|^2
+comptime PD_Y_PART = 9       # (m cn) a chunk of (K xbar)_i and of (K Dx)_i
+comptime PD_Y = 10           # (cm + 1) a chunk of the rows: the dual step tried, its sum, |Dy|^2, Dy' K Dx; the last
+                             # cell counts the iteration
 comptime PD_AVERAGE = 11     # (m + n) the average since the last restart
 comptime PD_KKT_PART = 12    # (arg (m cn + n cm)) the products of the residuals; arg: 1 the current point, 2 the average too
 comptime PD_KKT_SUM = 13     # (arg (cm + cn)) the residuals' sums, a chunk of the rows, of the columns
@@ -128,6 +162,7 @@ comptime PD_DECIDE = 15      # (1) L2, L3, L4
 comptime PD_DISTANCE = 16    # (cm + cn) how far the candidate is from the last restart's point
 comptime PD_WEIGHT = 17      # (1) the primal weight and the two steps after a restart
 comptime PD_RESTART = 18     # (m + n) the candidate is the point, the averages begin again
+comptime PD_STEP = 19        # (1) the last step tried is judged, if it is not yet (`_pd_step`)
 # the answer's, which read the caller's arrays (`pd_answer_cell[S]`)
 comptime PA_X = 0            # (n + m) x, and the rows' marginals
 comptime PA_PART = 1         # (m cn + cn) a chunk of a row of A x, of c'x
@@ -152,23 +187,27 @@ struct LpLayout(ImplicitlyCopyable, Movable):
     var hi: Int
     var d: Int    # the columns' scaling, and one pass's factors
     var dt: Int
-    var x: Int
-    var xs: Int   # the running sum since the last restart, the point there, the average
+    var x: Int    # TWO BUFFERS (2 n): buffer b's x at x + b n
+    var xs: Int   # (2 n) the weighted sum since the last restart, a buffer each; then the point there, the average
     var x0: Int
     var xa: Int
-    var xb: Int
+    var xb: Int   # the step tried: 2 x+ - x, and x+ - x
+    var dx: Int
     var b: Int
     var e: Int    # the rows'
     var et: Int
-    var y: Int
-    var ys: Int
+    var y: Int    # (2 m)
+    var ys: Int   # (2 m)
     var y0: Int
     var ya: Int
     var st: Int
     var sr: Int   # the sums of the chunks of rows and of columns, two points' (PD_SUMS words each)
     var sc: Int
-    var pr: Int   # SPREAD: the partial sums of the rows' folds (2 m cn) and of the columns' (2 n cm)
+    var mr: Int   # the movement of the step tried: a chunk of rows' |Dy|^2 and Dy' K Dx (2 cm), of columns' |Dx|^2 (cn)
+    var mc: Int
+    var pr: Int   # SPREAD: the partial sums of the rows' folds (2 m cn) and of the columns' (2 n cm: K'y, a buffer each)
     var pc: Int
+    var pk: Int   # SPREAD: the partial sums of the checks' K'y (2 n cm: the point's, the average's)
     var end: Int
 
     @always_inline
@@ -187,23 +226,27 @@ struct LpLayout(ImplicitlyCopyable, Movable):
         self.d = self.hi + n
         self.dt = self.d + n
         self.x = self.dt + n
-        self.xs = self.x + n
-        self.x0 = self.xs + n
+        self.xs = self.x + 2 * n
+        self.x0 = self.xs + 2 * n
         self.xa = self.x0 + n
         self.xb = self.xa + n
-        self.b = self.xb + n
+        self.dx = self.xb + n
+        self.b = self.dx + n
         self.e = self.b + m
         self.et = self.e + m
         self.y = self.et + m
-        self.ys = self.y + m
-        self.y0 = self.ys + m
+        self.ys = self.y + 2 * m
+        self.y0 = self.ys + 2 * m
         self.ya = self.y0 + m
         self.st = self.ya + m
         self.sr = self.st + PS_LEN
         self.sc = self.sr + 2 * PD_SUMS * self.cm
-        self.pr = self.sc + 2 * PD_SUMS * self.cn
+        self.mr = self.sc + 2 * PD_SUMS * self.cn
+        self.mc = self.mr + 2 * self.cm
+        self.pr = self.mc + self.cn
         self.pc = self.pr + 2 * m * self.cn
-        self.end = self.pc + 2 * n * self.cm
+        self.pk = self.pc + 2 * n * self.cm
+        self.end = self.pk + 2 * n * self.cm
 
 
 @always_inline
@@ -288,6 +331,30 @@ def _pd_col_part(L: LpLayout, ws: VF, j: Int, v: Int, c: Int) -> Float32:
     return acc
 
 
+struct LpPair(ImplicitlyCopyable, Movable):
+    """Two sums of one pass over a chunk."""
+    var a: Float32
+    var b: Float32
+
+    @always_inline
+    def __init__(out self, a: Float32, b: Float32):
+        self.a = a
+        self.b = b
+
+
+@always_inline
+def _pd_row_pair(ws: VF, n: Int, wn: Int, row: Int, v: Int, w: Int, c: Int) -> LpPair:
+    """Chunk c of the row at ws[row ..] against the column vectors at ws[v ..] and at ws[w ..]: `_pd_row_part` of each
+    (each sum its own terms, ascending from +0), the row's words read once."""
+    var first = Float32(0)
+    var second = Float32(0)
+    for j in range(c * wn, min(n, (c + 1) * wn)):  # native data loop (over one chunk of the columns, ascending)
+        var entry = ws[row + j]
+        first = _nd_add(first, _nd_mul(entry, ws[v + j]))
+        second = _nd_add(second, _nd_mul(entry, ws[w + j]))
+    return LpPair(first, second)
+
+
 @always_inline
 def _pd_row[SPREAD: Bool](L: LpLayout, ws: VF, i: Int, v: Int, part: Int) -> Float32:
     """(K times the column vector at ws[v ..])_i; SPREAD: from its partial sums at ws[part ..]."""
@@ -330,35 +397,7 @@ def _pd_col_most(L: LpLayout, ws: VF, j: Int, c: Int) -> Float32:
     return most
 
 
-@always_inline
-def _pd_row_size[SQUARED: Bool](L: LpLayout, ws: VF, i: Int, c: Int) -> Float32:
-    """Chunk c of row i's sum of |K|, or of K^2."""
-    var acc = Float32(0)
-    for j in range(c * L.wn, min(L.n, (c + 1) * L.wn)):  # native data loop (over one chunk of the columns, ascending)
-        var v = ws[L.k + i * L.n + j]
-        comptime if SQUARED:
-            acc = _nd_add(acc, _nd_mul(v, v))
-        else:
-            acc = _nd_add(acc, opt_abs(v))
-    return acc
-
-
-@always_inline
-def _pd_col_size(L: LpLayout, ws: VF, j: Int, c: Int) -> Float32:
-    """Chunk c of column j's sum of |K|."""
-    var acc = Float32(0)
-    for i in range(c * L.wm, min(L.m, (c + 1) * L.wm)):  # native data loop (over one chunk of the rows, ascending)
-        acc = _nd_add(acc, opt_abs(ws[L.k + i * L.n + j]))
-    return acc
-
-
 # ---------------------------------------------------------------- the decisions
-
-
-@always_inline
-def _lp_norm_bound(n1: Float32, ninf: Float32, fro: Float32) -> Float32:
-    """min(sqrt(||K||_1 ||K||_inf), ||K||_F): an upper bound of ||K||_2 (both are); `fro` is ||K||_F^2."""
-    return opt_min(opt_sqrt(_nd_mul(n1, ninf)), opt_sqrt(fro))
 
 
 struct LpKkt(ImplicitlyCopyable, Movable):
@@ -436,6 +475,50 @@ def _pd_end(L: LpLayout, ws: VF, r: LpKkt, status: Int, average: Bool):
     ws[L.st + PS_GAP] = r.gap
 
 
+#: the exponent of the rule's reduction, (k + 1)^-0.3; its growth's, -0.6, is the square of that word
+comptime PD_STEP_REDUCTION = Float32(-0.3)
+
+
+@always_inline
+def _pd_step(L: LpLayout, ws: VF):
+    """THE ADAPTIVE STEP (module note, S1 to S4): the last step tried is judged, once, from its movement's sums (PD_X's
+    and PD_Y's chunks: THE BLOCKED FOLD's second level here). Accepted: the buffer it wrote is the point's (PS_CUR) and
+    its step joins the average's weights. Rejected: nothing of the point moves. Either way the next step is set.
+    One cell: it reads at most 2 cm + cn words."""
+    if ws[L.st + PS_PENDING] == Float32(0):
+        return
+    ws[L.st + PS_PENDING] = Float32(0)
+    var dx2 = _pd_fold(ws, L.mc, L.cn)
+    var dy2 = Float32(0)
+    var cross = Float32(0)
+    for c in range(L.cm):  # native data loop (over the chunks, ascending)
+        dy2 = _nd_add(dy2, ws[L.mr + 2 * c])
+        cross = _nd_add(cross, ws[L.mr + 2 * c + 1])
+    var omega = ws[L.st + PS_OMEGA]
+    var eta = ws[L.st + PS_ETA]
+    # ||Dz||^2 in the weight's norm, and the interaction's magnitude (S2)
+    var move = _nd_add(_nd_mul(omega, dx2), _nd_div(dy2, omega))
+    var inter = opt_abs(cross)
+    var accept = True
+    var after = eta
+    if move > Float32(0):  # (S3: a step that moves nothing, or a NaN, keeps the step)
+        # (k + 1)^-0.3, k the steps tried so far with this one (S1); its square is (k + 1)^-0.6
+        var count = _nd_add(ws[L.st + PS_ITERS], Float32(1))
+        var shrink = ftz(identical_exp(_nd_mul(PD_STEP_REDUCTION, identical_log(count))))
+        after = _nd_mul(_nd_add(Float32(1), _nd_mul(shrink, shrink)), eta)
+        if inter > Float32(0):
+            var most = _nd_div(move, _nd_add(inter, inter))
+            accept = eta <= most
+            after = opt_min(after, _nd_mul(_nd_sub(Float32(1), shrink), most))
+        if not (after > Float32(0) and after < LP_INF):
+            after = eta
+    if accept:
+        ws[L.st + PS_CUR] = ws[L.st + PS_SPEC]
+        ws[L.st + PS_WSUM] = _nd_add(ws[L.st + PS_WSUM], eta)
+    ws[L.st + PS_ETA] = after
+    _pd_steps(L, ws, omega)
+
+
 # ---------------------------------------------------------------- loading
 
 
@@ -488,17 +571,17 @@ def pd_count[S: Int](L: LpLayout, arg: Int) -> Int:
     elif S == PD_RUIZ_APPLY:
         return L.m * L.cn + L.m + L.n
     elif S == PD_NORM_PART:
-        return L.n * L.cm + 2 * L.m * L.cn
+        return L.n * L.cm
     elif S == PD_NORM_SUM or S == PD_DISTANCE:
         return L.cm + L.cn
     elif S == PD_X_PART:
-        return L.n * L.cm
+        return L.n * L.cm + 1
     elif S == PD_X:
-        return L.n
+        return L.cn
     elif S == PD_Y_PART:
         return L.m * L.cn
     elif S == PD_Y:
-        return L.m + 1
+        return L.cm + 1
     elif S == PD_KKT_PART:
         return arg * (L.m * L.cn + L.n * L.cm)
     elif S == PD_KKT_SUM:
@@ -513,7 +596,7 @@ def pd_count[S: Int](L: LpLayout, arg: Int) -> Int:
 def pd_span[S: Int](L: LpLayout) -> Int:
     """About the words one cell of stage S reads (what a driver cuts a launch by, and the host's split), its long folds
     in their partial sums."""
-    comptime if S == PD_NORM_SUM or S == PD_KKT_SUM:
+    comptime if S == PD_NORM_SUM or S == PD_KKT_SUM or S == PD_X or S == PD_Y:
         return max(L.wm * L.cn, L.wn * L.cm)
     elif S == PD_START or S == PD_AVERAGE or S == PD_RESTART:
         return 4
@@ -580,71 +663,49 @@ def pd_cell[S: Int, SPREAD: Bool](L: LpLayout, ws: VF, arg: Int, t: Int):
             ws[L.x0 + j] = x
             ws[L.xs + j] = Float32(0)
     elif S == PD_NORM_PART:
-        if t < n * L.cm:
-            ws[L.pc + t] = _pd_col_size(L, ws, t // L.cm, t % L.cm)
-        else:
-            var u = t - n * L.cm
-            if u < m * L.cn:
-                ws[L.pr + u] = _pd_row_size[False](L, ws, u // L.cn, u % L.cn)
-            else:
-                var w = u - m * L.cn
-                ws[L.pr + u] = _pd_row_size[True](L, ws, w // L.cn, w % L.cn)
+        ws[L.pc + t] = _pd_col_most(L, ws, t // L.cm, t % L.cm)
     elif S == PD_NORM_SUM:
+        # slots 2 and 3 of a chunk: the unscaled and the scaled squares (of the sides, of the costs); slot 0 of a chunk
+        # of the columns: the largest |K| in it (a greatest element: exact in any order)
         var most = Float32(0)
-        var second = Float32(0)
         var third = Float32(0)
         var fourth = Float32(0)
         if t < L.cm:
             for i in range(t * L.wm, min(m, (t + 1) * L.wm)):  # native data loop (over one chunk of the rows, ascending)
-                var size = Float32(0)
-                var square = Float32(0)
-                comptime if SPREAD:
-                    size = _pd_fold(ws, L.pr + i * L.cn, L.cn)
-                    square = _pd_fold(ws, L.pr + (m + i) * L.cn, L.cn)
-                else:
-                    for c in range(L.cn):  # native data loop (over the chunks, ascending)
-                        size = _nd_add(size, _pd_row_size[False](L, ws, i, c))
-                        square = _nd_add(square, _pd_row_size[True](L, ws, i, c))
-                most = opt_max(most, size)
-                second = _nd_add(second, square)
                 var side = ws[L.b + i]
                 var own = _nd_div(side, ws[L.e + i])
                 third = _nd_add(third, _nd_mul(own, own))
                 fourth = _nd_add(fourth, _nd_mul(side, side))
             var at = L.sr + t * PD_SUMS
-            ws[at] = most
-            ws[at + 1] = second
             ws[at + 2] = third
             ws[at + 3] = fourth
         else:
             var u = t - L.cm
             for j in range(u * L.wn, min(n, (u + 1) * L.wn)):  # native data loop (over one chunk of the columns, ascending)
-                var size = Float32(0)
-                comptime if SPREAD:
-                    size = _pd_fold(ws, L.pc + j * L.cm, L.cm)
-                else:
-                    for c in range(L.cm):  # native data loop (over the chunks, ascending)
-                        size = _nd_add(size, _pd_col_size(L, ws, j, c))
-                most = opt_max(most, size)
+                for c in range(L.cm):  # native data loop (over the chunks)
+                    comptime if SPREAD:
+                        most = opt_max(most, ws[L.pc + j * L.cm + c])
+                    else:
+                        most = opt_max(most, _pd_col_most(L, ws, j, c))
                 var cost = ws[L.c + j]
                 var own = _nd_div(cost, ws[L.d + j])
                 third = _nd_add(third, _nd_mul(own, own))
                 fourth = _nd_add(fourth, _nd_mul(cost, cost))
             var at = L.sc + u * PD_SUMS
             ws[at] = most
-            ws[at + 1] = second
             ws[at + 2] = third
             ws[at + 3] = fourth
     elif S == PD_BEGIN:
-        var ninf = Float32(0)
-        for c in range(L.cm):  # native data loop (over the chunks)
-            ninf = opt_max(ninf, ws[L.sr + c * PD_SUMS])
-        var n1 = Float32(0)
+        # the first step tried: `step` over the largest |K_ij| of the scaled matrix (the rule sets every later one)
+        var most = Float32(0)
         for c in range(L.cn):  # native data loop (over the chunks)
-            n1 = opt_max(n1, ws[L.sc + c * PD_SUMS])
-        var bound = _lp_norm_bound(n1, ninf, _pd_slot(ws, L.sr, 1, L.cm))
+            most = opt_max(most, ws[L.sc + c * PD_SUMS])
         var step = ws[L.st + PS_SET + LF_STEP]
-        ws[L.st + PS_ETA] = _nd_div(step, bound) if bound > Float32(0) else step
+        ws[L.st + PS_ETA] = _nd_div(step, most) if most > Float32(0) else step
+        ws[L.st + PS_CUR] = Float32(0)
+        ws[L.st + PS_SPEC] = Float32(0)
+        ws[L.st + PS_PENDING] = Float32(0)
+        ws[L.st + PS_WSUM] = Float32(0)
         ws[L.st + PS_BNORM] = opt_sqrt(_pd_slot(ws, L.sr, 2, L.cm))
         ws[L.st + PS_CNORM] = opt_sqrt(_pd_slot(ws, L.sc, 2, L.cn))
         # the primal weight: ||c|| / ||b|| of the scaled problem, 1 when either is below 1e-10
@@ -658,51 +719,113 @@ def pd_cell[S: Int, SPREAD: Bool](L: LpLayout, ws: VF, arg: Int, t: Int):
         ws[L.st + PS_RESTARTS] = Float32(0)
         ws[L.st + PS_AVERAGE] = Float32(0)
     elif S == PD_X_PART:
-        ws[L.pc + t] = _pd_col_part(L, ws, t // L.cm, L.y, t % L.cm)
-    elif S == PD_X:
-        # x+ = proj(x - tau (c + K'y)); xbar = 2 x+ - x
-        var gj = _nd_add(ws[L.c + t], _pd_col[SPREAD](L, ws, t, L.y, L.pc))
-        var old = ws[L.x + t]
-        var xn = opt_clamp(_nd_sub(old, _nd_mul(ws[L.st + PS_TAU], gj)), ws[L.lo + t], ws[L.hi + t])
-        ws[L.xb + t] = _nd_sub(_nd_add(xn, xn), old)
-        ws[L.x + t] = xn
-        ws[L.xs + t] = _nd_add(ws[L.xs + t], xn)
-    elif S == PD_Y_PART:
-        ws[L.pr + t] = _pd_row_part(ws, n, L.wn, L.k + (t // L.cn) * n, L.xb, t % L.cn)
-    elif S == PD_Y:
-        if t == m:
-            ws[L.st + PS_ITERS] = _nd_add(ws[L.st + PS_ITERS], Float32(1))
+        if t == n * L.cm:
+            _pd_step(L, ws)  # (the other cells of this stage read PS_SPEC, which this cell does not write)
             return
-        # y+ = y + sigma (K xbar - b), y >= 0 on the inequality rows (L5)
-        var over = _nd_sub(_pd_row[SPREAD](L, ws, t, L.xb, L.pr), ws[L.b + t])
-        var v = _nd_add(ws[L.y + t], _nd_mul(ws[L.st + PS_SIGMA], over))
-        if t < L.mub:
-            v = opt_max(v, Float32(0))
-        ws[L.y + t] = v
-        ws[L.ys + t] = _nd_add(ws[L.ys + t], v)
+        var spec = Int(ws[L.st + PS_SPEC])
+        ws[L.pc + spec * n * L.cm + t] = _pd_col_part(L, ws, t // L.cm, L.y + spec * m, t % L.cm)
+    elif S == PD_X:
+        # the step tried, from the point's buffer into the other: x+ = proj(x - tau (c + K'y)); xbar = 2 x+ - x;
+        # Dx = x+ - x and this chunk of |Dx|^2; the weighted sum with x+ in it
+        var cur = Int(ws[L.st + PS_CUR])
+        var x = L.x + cur * n
+        var xt = L.x + (1 - cur) * n
+        var xs = L.xs + cur * n
+        var xst = L.xs + (1 - cur) * n
+        var y = L.y + cur * m
+        var part = L.pc + cur * n * L.cm
+        var tau = ws[L.st + PS_TAU]
+        var eta = ws[L.st + PS_ETA]
+        var moved = Float32(0)
+        for j in range(t * L.wn, min(n, (t + 1) * L.wn)):  # native data loop (over one chunk of the columns, ascending)
+            var gj = _nd_add(ws[L.c + j], _pd_col[SPREAD](L, ws, j, y, part))
+            var old = ws[x + j]
+            var xn = opt_clamp(_nd_sub(old, _nd_mul(tau, gj)), ws[L.lo + j], ws[L.hi + j])
+            var gone = _nd_sub(xn, old)
+            ws[L.xb + j] = _nd_sub(_nd_add(xn, xn), old)
+            ws[L.dx + j] = gone
+            ws[xt + j] = xn
+            ws[xst + j] = _nd_add(ws[xs + j], _nd_mul(eta, xn))
+            moved = _nd_add(moved, _nd_mul(gone, gone))
+        ws[L.mc + t] = moved
+    elif S == PD_Y_PART:
+        var pair = _pd_row_pair(ws, n, L.wn, L.k + (t // L.cn) * n, L.xb, L.dx, t % L.cn)
+        ws[L.pr + t] = pair.a
+        ws[L.pr + m * L.cn + t] = pair.b
+    elif S == PD_Y:
+        var cur = Int(ws[L.st + PS_CUR])
+        if t == L.cm:
+            # the step tried is counted; it waits for its judgement (`_pd_step`) in the other buffer
+            ws[L.st + PS_ITERS] = _nd_add(ws[L.st + PS_ITERS], Float32(1))
+            ws[L.st + PS_SPEC] = Float32(1 - cur)
+            ws[L.st + PS_PENDING] = Float32(1)
+            return
+        # y+ = y + sigma (K xbar - b), y >= 0 on the inequality rows (L5), from the point's buffer into the other;
+        # Dy = y+ - y and this chunk of |Dy|^2 and of Dy' K Dx; the weighted sum with y+ in it
+        var y = L.y + cur * m
+        var yt = L.y + (1 - cur) * m
+        var ys = L.ys + cur * m
+        var yst = L.ys + (1 - cur) * m
+        var sigma = ws[L.st + PS_SIGMA]
+        var eta = ws[L.st + PS_ETA]
+        var moved = Float32(0)
+        var cross = Float32(0)
+        for i in range(t * L.wm, min(m, (t + 1) * L.wm)):  # native data loop (over one chunk of the rows, ascending)
+            var kxb = Float32(0)
+            var kdx = Float32(0)
+            comptime if SPREAD:
+                kxb = _pd_fold(ws, L.pr + i * L.cn, L.cn)
+                kdx = _pd_fold(ws, L.pr + (m + i) * L.cn, L.cn)
+            else:
+                for c in range(L.cn):  # native data loop (over the chunks, ascending)
+                    var pair = _pd_row_pair(ws, n, L.wn, L.k + i * n, L.xb, L.dx, c)
+                    kxb = _nd_add(kxb, pair.a)
+                    kdx = _nd_add(kdx, pair.b)
+            var old = ws[y + i]
+            var v = _nd_add(old, _nd_mul(sigma, _nd_sub(kxb, ws[L.b + i])))
+            if i < L.mub:
+                v = opt_max(v, Float32(0))
+            var gone = _nd_sub(v, old)
+            ws[yt + i] = v
+            ws[yst + i] = _nd_add(ws[ys + i], _nd_mul(eta, v))
+            moved = _nd_add(moved, _nd_mul(gone, gone))
+            cross = _nd_add(cross, _nd_mul(gone, kdx))
+        ws[L.mr + 2 * t] = moved
+        ws[L.mr + 2 * t + 1] = cross
     elif S == PD_AVERAGE:
-        var count = _nd_sub(ws[L.st + PS_ITERS], ws[L.st + PS_RESTARTED])
+        # the accepted points since the last restart, each weighted by its step; with none, the point itself
+        var cur = Int(ws[L.st + PS_CUR])
+        var weight = ws[L.st + PS_WSUM]
         if t < m:
-            ws[L.ya + t] = _nd_div(ws[L.ys + t], count)
+            if weight > Float32(0):
+                ws[L.ya + t] = _nd_div(ws[L.ys + cur * m + t], weight)
+            else:
+                ws[L.ya + t] = ws[L.y + cur * m + t]
         else:
-            ws[L.xa + t - m] = _nd_div(ws[L.xs + t - m], count)
+            if weight > Float32(0):
+                ws[L.xa + t - m] = _nd_div(ws[L.xs + cur * n + t - m], weight)
+            else:
+                ws[L.xa + t - m] = ws[L.x + cur * n + t - m]
     elif S == PD_KKT_PART:
+        var cur = Int(ws[L.st + PS_CUR])
         var one = m * L.cn + n * L.cm
         var which = t // one
         var u = t - which * one
         if u < m * L.cn:
-            ws[L.pr + which * m * L.cn + u] = _pd_row_part(ws, n, L.wn, L.k + (u // L.cn) * n, L.x if which == 0 else L.xa,
-                                                           u % L.cn)
+            ws[L.pr + which * m * L.cn + u] = _pd_row_part(ws, n, L.wn, L.k + (u // L.cn) * n,
+                                                           L.x + cur * n if which == 0 else L.xa, u % L.cn)
         else:
             u -= m * L.cn
-            ws[L.pc + which * n * L.cm + u] = _pd_col_part(L, ws, u // L.cm, L.y if which == 0 else L.ya, u % L.cm)
+            ws[L.pk + which * n * L.cm + u] = _pd_col_part(L, ws, u // L.cm, L.y + cur * m if which == 0 else L.ya,
+                                                           u % L.cm)
     elif S == PD_KKT_SUM:
         # primal K x - b (the violation max(0, .) on the inequality rows), dual g = c + K'y less its part the bounds
         # explain, the objectives
+        var cur = Int(ws[L.st + PS_CUR])
         var which = t // (L.cm + L.cn)
         var u = t - which * (L.cm + L.cn)
-        var x = L.x if which == 0 else L.xa
-        var y = L.y if which == 0 else L.ya
+        var x = L.x + cur * n if which == 0 else L.xa
+        var y = L.y + cur * m if which == 0 else L.ya
         if u < L.cm:
             var pri_u = Float32(0)
             var pri_s = Float32(0)
@@ -726,7 +849,7 @@ def pd_cell[S: Int, SPREAD: Bool](L: LpLayout, ws: VF, arg: Int, t: Int):
             var bnd = Float32(0)
             var value = Float32(0)
             for j in range(u * L.wn, min(n, (u + 1) * L.wn)):  # native data loop (over one chunk of the columns, ascending)
-                var gj = _nd_add(ws[L.c + j], _pd_col[SPREAD](L, ws, j, y, L.pc + which * n * L.cm))
+                var gj = _nd_add(ws[L.c + j], _pd_col[SPREAD](L, ws, j, y, L.pk + which * n * L.cm))
                 var lf = _finite(ws[L.lo + j])
                 var hf = _finite(ws[L.hi + j])
                 var res = Float32(0)
@@ -787,15 +910,16 @@ def pd_cell[S: Int, SPREAD: Bool](L: LpLayout, ws: VF, arg: Int, t: Int):
             ws[L.st + PS_RESTART] = Float32(1) if restart else Float32(0)
     elif S == PD_DISTANCE:
         var average = ws[L.st + PS_AVERAGE] != Float32(0)
+        var cur = Int(ws[L.st + PS_CUR])
         var acc = Float32(0)
         if t < L.cm:
-            var y = L.ya if average else L.y
+            var y = L.ya if average else L.y + cur * m
             for i in range(t * L.wm, min(m, (t + 1) * L.wm)):  # native data loop (over one chunk of the rows, ascending)
                 var gone = _nd_sub(ws[y + i], ws[L.y0 + i])
                 acc = _nd_add(acc, _nd_mul(gone, gone))
             ws[L.sr + t * PD_SUMS] = acc
         else:
-            var x = L.xa if average else L.x
+            var x = L.xa if average else L.x + cur * n
             var u = t - L.cm
             for j in range(u * L.wn, min(n, (u + 1) * L.wn)):  # native data loop (over one chunk of the columns, ascending)
                 var gone = _nd_sub(ws[x + j], ws[L.x0 + j])
@@ -812,24 +936,32 @@ def pd_cell[S: Int, SPREAD: Bool](L: LpLayout, ws: VF, arg: Int, t: Int):
             _pd_steps(L, ws, ftz(identical_exp(_nd_add(_nd_mul(theta, lr), _nd_mul(_nd_sub(Float32(1), theta), lw)))))
         ws[L.st + PS_RESTARTED] = ws[L.st + PS_ITERS]
         ws[L.st + PS_RESTARTS] = _nd_add(ws[L.st + PS_RESTARTS], Float32(1))
+        # the average begins again, and the next step is tried from the restart's point: SPREAD forms its K'y anew
+        ws[L.st + PS_WSUM] = Float32(0)
+        ws[L.st + PS_SPEC] = ws[L.st + PS_CUR]
         # L4 measures the new run by its own weight: the point it starts from is measured again with it, from the check's
         # sums (PD_DISTANCE wrote only the first of each chunk's, which the KKT error does not read)
         var start = _lp_kkt(L, ws, 1 if ws[L.st + PS_AVERAGE] != Float32(0) else 0).kkt
         ws[L.st + PS_KKT_LAST] = start
         ws[L.st + PS_KKT_PREV] = start
-    else:
-        # PD_RESTART
+    elif S == PD_RESTART:
         var average = ws[L.st + PS_AVERAGE] != Float32(0)
+        var cur = Int(ws[L.st + PS_CUR])
         if t < m:
-            var v = ws[(L.ya if average else L.y) + t]
-            ws[L.y + t] = v
+            var y = L.y + cur * m
+            var v = ws[(L.ya if average else y) + t]
+            ws[y + t] = v
             ws[L.y0 + t] = v
-            ws[L.ys + t] = Float32(0)
+            ws[L.ys + cur * m + t] = Float32(0)
         else:
-            var v = ws[(L.xa if average else L.x) + t - m]
-            ws[L.x + t - m] = v
+            var x = L.x + cur * n
+            var v = ws[(L.xa if average else x) + t - m]
+            ws[x + t - m] = v
             ws[L.x0 + t - m] = v
-            ws[L.xs + t - m] = Float32(0)
+            ws[L.xs + cur * n + t - m] = Float32(0)
+    else:
+        # PD_STEP
+        _pd_step(L, ws)
 
 
 @always_inline
@@ -877,9 +1009,11 @@ def _pd_begin[SPREAD: Bool](L: LpLayout, ws: VF):
 
 @always_inline
 def _pd_iterate[SPREAD: Bool](L: LpLayout, ws: VF):
-    """One PDHG step (`PdDrive.iterate`)."""
+    """One PDHG step tried, the one before it judged first (`PdDrive.iterate`; SPREAD: by the last cell of PD_X_PART)."""
     comptime if SPREAD:
         pd_go[PD_X_PART, True](L, ws)
+    else:
+        pd_go[PD_STEP, False](L, ws)
     pd_go[PD_X, SPREAD](L, ws)
     comptime if SPREAD:
         pd_go[PD_Y_PART, True](L, ws)
@@ -888,7 +1022,8 @@ def _pd_iterate[SPREAD: Bool](L: LpLayout, ws: VF):
 
 @always_inline
 def _pd_check[SPREAD: Bool](L: LpLayout, ws: VF):
-    """The tests of L2 to L4 and the restart they ask for (`PdDrive.check`)."""
+    """The last step judged, then the tests of L2 to L4 and the restart they ask for (`PdDrive.check`)."""
+    pd_go[PD_STEP, SPREAD](L, ws)
     pd_go[PD_AVERAGE, SPREAD](L, ws)
     comptime if SPREAD:
         pd_go[PD_KKT_PART, True](L, ws, 2)
@@ -954,11 +1089,12 @@ def pd_answer_cell[S: Int, SPREAD: Bool](L: LpLayout, ws: VF, t: Int, cb: VF, au
     var m = L.m
     comptime if S == PA_X:
         var average = ws[L.st + PS_AVERAGE] != Float32(0)
+        var cur = Int(ws[L.st + PS_CUR])
         if t < n:  # x = D x~
-            xob[t] = _nd_mul(ws[L.d + t], ws[(L.xa if average else L.x) + t])
+            xob[t] = _nd_mul(ws[L.d + t], ws[(L.xa if average else L.x + cur * n) + t])
         else:  # -(E y~)
             var i = t - n
-            db[i] = -_nd_mul(ws[L.e + i], ws[(L.ya if average else L.y) + i])
+            db[i] = -_nd_mul(ws[L.e + i], ws[(L.ya if average else L.y + cur * m) + i])
     elif S == PA_PART:
         if t < m * L.cn:
             ws[L.pr + t] = _pd_answer_part(L, t // L.cn, t % L.cn, aubb, aeqb, xob)
