@@ -172,6 +172,11 @@ def law_row(dist: Int) -> Int:
     return dist - ST_MORE if dist < ST_DISC_MORE else dist - ST_LAWS_LAST + LAW_INTEGRAL_FIRST
 
 
+def law_code(row: Int) -> Int:
+    """(compile time, or once per call) The distribution code of a row number: `law_row` turned round."""
+    return row + ST_MORE if row < LAW_INTEGRAL_FIRST else row - LAW_INTEGRAL_FIRST + ST_LAWS_LAST
+
+
 def is_further_law(dist: Int) -> Bool:
     """(compile time, or once per call) A continuous distribution of the rows' numbering (`law_row`)."""
     return dist >= ST_MORE and not dist_discrete(dist)
