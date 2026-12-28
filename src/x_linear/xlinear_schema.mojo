@@ -19,7 +19,9 @@ Per kind, what the door derives (bindings/member_xlinear_boundary_door.mojo) and
     word 14) and the finish moves them to the END, after the ratios and the alphas: the member reads them there.
   * 13 LogisticRegressionCV: an int Cs (packed -1 in [6], m in [7]) becomes [6] the grid's count and the grid from
     word 7 (`xlinear_cs_grid`, the door's bindings/x_linear_cv_unpack.mojo:268 `_xl_cs_grid`); an explicit grid
-    (parity-main G19: packed its count in [6], its values in the tail after word 7) moves to words 7.., as given.
+    (parity-main G19: packed its count in [6], its values in the tail) moves to words 7.., as given. Lane w999: the raw
+    [8] l1_ratios' count (-1 none), [9] penalty code and [10] solver code, and the ratios (before the Cs in the tail),
+    follow the grid.
   * 14 IsotonicRegression: [2] / [4] whether y_min / y_max were given (None packs -/+ Float64.MAX: an unbounded side,
     which is what None means) and [3] / [5] their values, 0 when not given (`_xl_or(value, 0.0)`).
 Every other kind's words are packed directly. Once per construction; never on a fit or a predict.
@@ -219,26 +221,32 @@ def xlinear_schema_finish(kind: Int, mut words: List[Float64]) raises:
         words.append(seed)
         return
     if kind == _LOGISTIC_CV:
-        if len(words) <= 7:
+        # raw: [6] the count of the given Cs (-1: an int m in [7]), [8] the count of the given l1_ratios (-1: none),
+        # [9] the penalty's code, [10] the solver's, then the ratios and the given Cs (parity-main G19: as given,
+        # origin/main's `list(map(float, Cs))`). The member's: [6] the grid's count, the grid, then the ratios' count, the
+        # two codes and the ratios (lane w999; x_linear/xlinear_member.mojo `_LcvRatios`)
+        var ratios = Int(words[8]) if len(words) >= 11 and words[8] > 0.0 else 0
+        var given = Int(words[6]) if len(words) > 6 and words[6] > 0.0 else 0
+        if len(words) != 11 + ratios + given:
             raise Error("RuntimeError: mojolearn core: the LogisticRegressionCV schema words hold "
-                + String(len(words)) + " words, fewer than its raw Cs word")
+                + String(len(words)) + " words, not 11 + its " + String(ratios) + " l1_ratios + its " + String(given)
+                + " Cs")
+        var grid = List[Float64](capacity=max(given, 1))
         if words[6] >= 0.0:
-            # an explicit Cs grid (parity-main G19): its count in word 6, its values from word 8 (after the raw
-            # word 7), as given (origin/main's `list(map(float, Cs))`); moved to words 7..
-            var given = Int(words[6])
-            if len(words) != 8 + given:
-                raise Error("RuntimeError: mojolearn core: the LogisticRegressionCV schema words hold "
-                    + String(len(words)) + " words, not 8 + its " + String(given) + " Cs")
             for i in range(given):  # small-loop(the user's Cs grid, once per construction)
-                words[7 + i] = words[8 + i]
-            _ = words.pop()
-            return
-        var grid = xlinear_cs_grid(Int(words[7]))
+                grid.append(words[11 + ratios + i])
+        else:
+            grid = xlinear_cs_grid(Int(words[7]))
+        var tail: List[Float64] = [words[8], words[9], words[10]]
+        for i in range(ratios):  # small-loop(the user's l1_ratios, once per construction)
+            tail.append(words[11 + i])
         words[6] = Float64(len(grid))
-        while len(words) > 7:  # small-loop(the one raw word)
+        while len(words) > 7:  # small-loop(the raw words)
             _ = words.pop()
         for i in range(len(grid)):  # small-loop(the Cs grid, once per construction)
             words.append(grid[i])
+        for i in range(len(tail)):  # small-loop(the ratios, once per construction)
+            words.append(tail[i])
         return
     if kind == _RIDGE_CLASSIFIER_CV:
         # lane w550-a3: [5] the raw class_weight code (1 'balanced') between the five words and the alphas' tail

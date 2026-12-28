@@ -6,3 +6,6 @@
 # reads it on another queue than the one that writes it. session_queue_check test_every_lending_family_is_on_the_sessions_queue
 # FAILS on every GPU ("the context of MojolearnXFftContext... is not the session's"): the contexts are compared, not a race.
 checks/native_tests/session_queue_check.mojo	core/sabotage/w905_slot_unlisted.patch	# column: gpu
+# w999-scaler-slot-unlisted (lane w999, 2026-12-28): the same without the scalers' slot; the same test FAILS on every GPU
+# ("the context of MojolearnPreprocessingContext... is not the session's").
+checks/native_tests/session_queue_check.mojo	core/sabotage/w999_scaler_slot_unlisted.patch	# column: gpu

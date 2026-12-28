@@ -971,6 +971,23 @@ def msel_scorer_labels_from_truth(row: MselScorer) -> Bool:
             or row.family == _F_D2P)
 
 
+def msel_scorer_takes_labels(row: MselScorer) -> Bool:
+    """True for a row whose metric has a `labels` parameter that changes its value (lane w999: LogisticRegressionCV
+    hands its folds' scorers the fit's classes, scikit-learn 1.9.1 _logistic.py `_log_reg_scoring_path`): the averaged
+    label rows and the metrics that read their label set from y_true without it."""
+    return msel_scorer_label_row(row) == 2 or row.family == _F_BRIER or msel_scorer_labels_from_truth(row)
+
+
+def msel_scorer_numeric_only(row: MselScorer) -> Bool:
+    """True for the regression rows that read no text, not even one that spells a number (`SCORER_NUMERIC_WORDS`)."""
+    return row.family == _F_REG and (row.metric == REG_MEDAE or row.metric == REG_MAX_ERROR)
+
+
+def msel_scorer_one_column_proba(row: MselScorer) -> Bool:
+    """True for the Brier rows (the D^2 one too), which score one class's probabilities against a positive label."""
+    return row.family == _F_BRIER or (row.family == _F_D2P and row.metric != 1)
+
+
 def msel_scorer_roc_problem(row: MselScorer) -> Int:
     """Lane mf-score8: a roc_auc row's problem (ROC_*), -1 for another row."""
     return row.metric if row.family == _F_ROC else -1

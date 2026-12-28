@@ -11,7 +11,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
 from metrics.metrics_entry_table import (
-    MetricsEntryKey, MetricsR2Owner, MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, MR_RMSE, MR_R2_SLOTS, MR_R2_WEIGHTED_SLOTS,
+    MetricsEntryKey, MetricsR2Owner, MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, MR_RMSE,
     MR_LOAD, MR_ON_LOADED, MR_FREE, MR_ACC_LOAD,
     metrics_r2_check_spans,
     metrics_r2_publish,
@@ -56,9 +56,6 @@ def metrics_r2_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var n = metrics_r2_check_spans(operation, aa, na, pp, np, nf, result)
         var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         var value: Float32
-        if operation == MR_R2_SLOTS or operation == MR_R2_WEIGHTED_SLOTS:
-            # the device-input R^2 (lane SC, wave 6): a host image has no resident store
-            raise Error("RuntimeError: metrics r2: the device-input R^2 needs the GPU image's resident store")
         if operation == MR_ACCURACY or operation == MR_ACCURACY_WEIGHTED:
             # lane FW-MS, wave 6: the host Python `accuracy_score` / `accuracy_score_weighted` entries' bodies
             # (the public accuracy_score's default fraction)

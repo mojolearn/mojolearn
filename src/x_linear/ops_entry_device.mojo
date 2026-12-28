@@ -209,7 +209,7 @@ def xl_best_alpha_run(scores_addr: Int, n: Int) raises -> Int:
     """RidgeCV's best alpha index over the n mean CV scores; -1 if all NaN."""
     if n <= 0:
         return -1
-    return ridge_best_alpha(FP(unsafe_from_address=scores_addr), n)
+    return ridge_best_alpha(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scores_addr), n)
 
 
 from core.device_work_lock import DeviceWorkHold, device_work_entry_root0

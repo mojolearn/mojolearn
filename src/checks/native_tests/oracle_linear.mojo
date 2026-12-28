@@ -25,6 +25,7 @@ The files run in order on the calling thread: each fit already spreads its row p
 
     pixi run mojo run -I . checks/native_tests/oracle_linear.mojo
 """
+from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases_serial, require
 from checks.native_tests.oracle_fixture import (
@@ -182,6 +183,12 @@ def _fit(c: OracleCase) raises -> List[Float32]:
 def _slot(c: OracleCase, res: List[Float32], k: Int) raises -> List[Float64]:
     var at = c.word("OUT" + String(k) + "_AT", -1)
     var count = c.outs[k].count
+    if c.op == "LOGCV" and at == c.word("KP", 1) * (c.word("D", 1) + 1) + 2 and at + 2 * count <= len(res):
+        # LogisticRegressionCV's fold scores: float64, two of the fit's words each (lane w999)
+        var scores = List[Float64](capacity=count)
+        for i in range(count):  # small-loop(one output slot's scores)
+            scores.append(bitcast[DType.float64](SIMD[DType.float32, 2](res[at + 2 * i], res[at + 2 * i + 1])))
+        return scores^
     if at < 0 or at + count > len(res):
         raise Error(c.label() + " out " + String(k) + ": result words [" + String(at) + ", " + String(at + count)
                     + ") outside the " + String(len(res)) + " the fit writes")

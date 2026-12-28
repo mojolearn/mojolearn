@@ -1,7 +1,7 @@
 diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
 --- a/core/member_host_door.mojo
 +++ b/core/member_host_door.mojo
-@@ -2681,6 +2681,11 @@
+@@ -2716,6 +2716,11 @@
      elif ((labels and operation == MEMBER_OP_SCORE) or (label_transform and operation == MEMBER_OP_TRANSFORM)) and (
              call.y.given()):
          member_labels_codes(record.labels[0], call.y, est, codes)
@@ -10,6 +10,6 @@ diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
 +            for i in range(len(codes)):
 +                if codes[i] >= 0:
 +                    codes[i] = last - codes[i]
-         call.y = MemberMatrix(Int(codes.unsafe_ptr()), len(codes), 1, MEMBER_I32)
-     elif (mask & MEMBER_Y_AS_GIVEN) == 0:
-         call.y = member_host_cast(call.y, False, y_held)
+         var scorer_at = member_label_one_at(plan.family, record.kind) - 1
+         if (scorer_at > 0 and scores and len(record.fit_words) > scorer_at and record.fit_words[scorer_at] != 0.0):
+             # (lane w999) LogisticRegressionCV's `scoring`, whose metric reads the labels the fit did not see too

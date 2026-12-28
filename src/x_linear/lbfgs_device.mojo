@@ -68,6 +68,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from x_decomp.ops import FP, IP, ld, st, fm, fmad
 from x_linear.team import Team, team_at
 from x_linear.lbfgs import LBFGS_M, lb_direction, lb_accept, lb_pair, lb_small_decrease
+from x_linear.lbfgs import owl_accept, owl_direction, owl_gradient, owl_penalized, owl_point
 from x_linear.vfold import vscratch
 from x_linear.witness import Witness, witness_end, WITNESS_TRIES
 
@@ -138,6 +139,25 @@ def lbd_flags(p: Int) -> Int:
 
 def lbd_words(p: Int) -> Int:
     return lbd_flags(p) + 4
+
+
+# the L1 driver's words after them (lane w999): the l1 weight the objective leaves (`lbd_lam`, one of LBD_LAM_WORDS),
+# the pseudo-gradient of each parity, and the step a trial made
+comptime LBD_LAM_WORDS = 4
+
+
+@always_inline
+def lbd_lam(p: Int) -> Int:
+    return lbd_words(p)
+
+
+@always_inline
+def lbd_pg(p: Int, c: Int) -> Int:
+    return lbd_words(p) + LBD_LAM_WORDS + c * p
+
+
+def lbd_owl_words(p: Int) -> Int:
+    return lbd_words(p) + LBD_LAM_WORDS + 3 * p
 
 
 def lbd_blocks(count: Int) -> Int:
@@ -225,6 +245,67 @@ def lbd_step_kernel[DECREASE: Bool](lw: FP, p: Int32, c: Int32, tt: Float32, tol
     witness_end(wf, woff, nonce)
 
 
+# ------------------------------------------------ the l1 term (x_linear/lbfgs.mojo `owl_*`, lane w999)
+def owl_start_kernel(lw: FP, p: Int32, stride: Int32, tol: Float32, wf: IP, woff: Int32, nonce: Int32):
+    """`lbd_start_kernel` for an objective with an l1 term: the pseudo-gradient, then the first direction."""
+    var t = _team(lw)
+    var pp = Int(p)
+    owl_gradient(t, lw, lbd_th(pp, 0), lw, lbd_g(pp, 0), lbd_pg(pp, 0), pp, Int(stride), ld(lw, lbd_lam(pp)))
+    var r = owl_direction(t, lw, lbd_pg(pp, 0), lbd_dr(pp, 0), lbd_s(pp), lbd_y(pp), lbd_rho(pp), pp, 0, 0, tol,
+                          Int(stride), lw.unsafe_offset(lbd_parts(pp)))
+    if t.lead():
+        var sc = lbd_sc(pp, 0)
+        st(lw, sc + 1, r[1])
+        st(lw, sc + 2, _bits(r[2]))
+        st(lw, sc + 3, _bits(r[3]))
+        st(lw, lbd_flags(pp), Float32(1))
+        st(lw, lbd_flags(pp) + 1, Float32(r[0]))
+        st(lw, lbd_flags(pp) + 2, Float32(0))
+        st(lw, lbd_flags(pp) + 3, Float32(0))
+    witness_end(wf, woff, nonce)
+
+
+def owl_trial_kernel(lw: FP, p: Int32, stride: Int32, c: Int32, tt: Float32, wf: IP, woff: Int32, nonce: Int32):
+    """`lbd_trial_kernel`, each penalized entry kept in its orthant (`owl_point`)."""
+    var j = Int(block_idx.x) * LBD_TPB + Int(thread_idx.x)
+    var pp = Int(p)
+    var cc = Int(c)
+    if j < pp and ld(lw, lbd_flags(pp) + 2) == Float32(0):
+        st(lw, lbd_th(pp, 1 - cc) + j, owl_point(tt, ld(lw, lbd_dr(pp, cc) + j), ld(lw, lbd_th(pp, cc) + j),
+                                                 ld(lw, lbd_pg(pp, cc) + j), owl_penalized(j, Int(stride))))
+    witness_end(wf, woff, nonce)
+
+
+def owl_step_kernel(lw: FP, p: Int32, stride: Int32, c: Int32, tol: Float32, wf: IP, woff: Int32, nonce: Int32):
+    """`lbd_step_kernel` for an objective with an l1 term: the trial's pseudo-gradient, accept or not on the step it
+    made, then the pair of the smooth gradients and the next direction at parity o."""
+    var t = _team(lw)
+    var pp = Int(p)
+    if ld(lw, lbd_flags(pp) + 2) == Float32(0):
+        var cc = Int(c)
+        var o = 1 - cc
+        var sd = Int(stride)
+        var parts = lw.unsafe_offset(lbd_parts(pp))
+        var scc = lbd_sc(pp, cc)
+        var sco = lbd_sc(pp, o)
+        owl_gradient(t, lw, lbd_th(pp, o), lw, lbd_g(pp, o), lbd_pg(pp, o), pp, sd, ld(lw, lbd_lam(pp)))
+        var ok = owl_accept(t, lw, lbd_pg(pp, cc), lbd_pg(pp, o), lw, lbd_th(pp, cc), lw, lbd_th(pp, o), lbd_pg(pp, 2), pp,
+                            ld(lw, scc), ld(lw, sco), parts)
+        if ok == 1:
+            var r = lb_pair(t, lw, lbd_th(pp, cc), lw, lbd_th(pp, o), lw, lbd_g(pp, cc), lbd_g(pp, o), lbd_s(pp),
+                            lbd_y(pp), lbd_rho(pp), pp, _int(ld(lw, scc + 2)), _int(ld(lw, scc + 3)), parts)
+            var dd = owl_direction(t, lw, lbd_pg(pp, o), lbd_dr(pp, o), lbd_s(pp), lbd_y(pp), lbd_rho(pp), pp, r[0], r[1],
+                                   tol, sd, parts)
+            if t.lead():
+                st(lw, sco + 1, dd[1])
+                st(lw, sco + 2, _bits(dd[2]))
+                st(lw, sco + 3, _bits(dd[3]))
+                st(lw, lbd_flags(pp) + 1, Float32(dd[0]))
+        if t.lead():
+            st(lw, lbd_flags(pp), Float32(ok))
+    witness_end(wf, woff, nonce)
+
+
 def lbd_halt_kernel(lw: FP, p: Int32):
     """One thread, after a queued unit's step: a live fit counts an accepted
     unit (flags[3]) and halts (flags[2] = 1) at a rejected trial or a stop."""
@@ -258,13 +339,16 @@ def lbd_witness_words(ob: Int, p: Int) -> Int:
     return lbd_blocks(p) + ob + 1
 
 
-def lbfgs_device[O: LbObjective, DECREASE: Bool = False](
+def lbfgs_device[O: LbObjective, DECREASE: Bool = False, L1: Bool = False](
     mut ctx: DeviceContext, mut obj: O, mut wit: Witness, lw: DeviceBuffer[DType.float32], p: Int,
-    max_iter: Int, tol: Float32, what: String,
+    max_iter: Int, tol: Float32, what: String, stride: Int = 0,
 ) raises -> Tuple[Int, Int]:
     """Minimizes from theta[0] (lbd_th(p, 0), set by the caller). Returns
     (lbfgs's iteration count, negative on max_iter; the parity holding
-    the final theta). DECREASE: x_linear/lbfgs.mojo `lbfgs`'s."""
+    the final theta). DECREASE: x_linear/lbfgs.mojo `lbfgs`'s. L1 (compile
+    time): its OWL-QN, over rows of `stride` parameters, the last of each
+    unpenalized; `lw` holds `lbd_owl_words(p)`, and every evaluation leaves
+    the l1 weight at `lbd_lam(p)`."""
     var lp = FP(unsafe_from_address=Int(lw.unsafe_ptr()))
     var ob = obj.blocks()
     var bt = lbd_blocks(p)
@@ -279,7 +363,11 @@ def lbfgs_device[O: LbObjective, DECREASE: Bool = False](
         var nonce = wit.begin()
         var wf = wit.p()
         obj.enqueue(ctx, lp.unsafe_offset(lbd_th(p, 0)), lp.unsafe_offset(lbd_g(p, 0)), lp.unsafe_offset(lbd_sc(p, 0)), wf, 0, nonce, hp, Int32(0))
-        ctx.enqueue_function[lbd_start_kernel](lp, Int32(p), tol, wf, Int32(ob), nonce, grid_dim=1, block_dim=LBD_TPB)  # small-launch(p: parameters): one block strides the P-vector two-loop recursion, sequential over the history pairs
+        comptime if L1:
+            ctx.enqueue_function[owl_start_kernel](lp, Int32(p), Int32(stride), tol, wf, Int32(ob), nonce, grid_dim=1,  # small-launch(p: parameters): as lbd_start_kernel
+                                                   block_dim=LBD_TPB)
+        else:
+            ctx.enqueue_function[lbd_start_kernel](lp, Int32(p), tol, wf, Int32(ob), nonce, grid_dim=1, block_dim=LBD_TPB)  # small-launch(p: parameters): one block strides the P-vector two-loop recursion, sequential over the history pairs
         ctx.enqueue_copy(dst_ptr=flags.unsafe_ptr(), src_buf=fl)
         if wit.ok(ctx, ob + 1, what):
             break
@@ -304,12 +392,20 @@ def lbfgs_device[O: LbObjective, DECREASE: Bool = False](
             for _u in range(k):  # driver-loop: over queued first-trial units, gated by the device halt word
                 var nonce = wit.begin()
                 var wf = wit.p()
-                ctx.enqueue_function[lbd_trial_kernel](lp, Int32(p), Int32(cu), Float32(1), wf, Int32(0), nonce,
-                                                       grid_dim=bt, block_dim=LBD_TPB)
+                comptime if L1:
+                    ctx.enqueue_function[owl_trial_kernel](lp, Int32(p), Int32(stride), Int32(cu), Float32(1), wf, Int32(0),
+                                                           nonce, grid_dim=bt, block_dim=LBD_TPB)
+                else:
+                    ctx.enqueue_function[lbd_trial_kernel](lp, Int32(p), Int32(cu), Float32(1), wf, Int32(0), nonce,
+                                                           grid_dim=bt, block_dim=LBD_TPB)
                 obj.enqueue(ctx, lp.unsafe_offset(lbd_th(p, 1 - cu)), lp.unsafe_offset(lbd_g(p, 1 - cu)), lp.unsafe_offset(lbd_sc(p, 1 - cu)), wf, bt, nonce,
                             hp, Int32(1))
-                ctx.enqueue_function[lbd_step_kernel[DECREASE]](lp, Int32(p), Int32(cu), Float32(1), tol, wf, Int32(bt + ob), nonce,  # small-launch(p: parameters): one block strides the P-vector accept, pair and two-loop
-                                                      grid_dim=1, block_dim=LBD_TPB)
+                comptime if L1:
+                    ctx.enqueue_function[owl_step_kernel](lp, Int32(p), Int32(stride), Int32(cu), tol, wf, Int32(bt + ob), nonce,  # small-launch(p: parameters): as lbd_step_kernel
+                                                          grid_dim=1, block_dim=LBD_TPB)
+                else:
+                    ctx.enqueue_function[lbd_step_kernel[DECREASE]](lp, Int32(p), Int32(cu), Float32(1), tol, wf, Int32(bt + ob), nonce,  # small-launch(p: parameters): one block strides the P-vector accept, pair and two-loop
+                                                          grid_dim=1, block_dim=LBD_TPB)
                 ctx.enqueue_function[lbd_halt_kernel](lp, Int32(p), grid_dim=1, block_dim=1)
                 cu = 1 - cu
             ctx.enqueue_copy(dst_ptr=flags.unsafe_ptr(), src_buf=fl)
@@ -333,12 +429,20 @@ def lbfgs_device[O: LbObjective, DECREASE: Bool = False](
             while True:
                 var nonce = wit.begin()
                 var wf = wit.p()
-                ctx.enqueue_function[lbd_trial_kernel](lp, Int32(p), Int32(c), tt, wf, Int32(0), nonce,
-                                                       grid_dim=bt, block_dim=LBD_TPB)
+                comptime if L1:
+                    ctx.enqueue_function[owl_trial_kernel](lp, Int32(p), Int32(stride), Int32(c), tt, wf, Int32(0), nonce,
+                                                           grid_dim=bt, block_dim=LBD_TPB)
+                else:
+                    ctx.enqueue_function[lbd_trial_kernel](lp, Int32(p), Int32(c), tt, wf, Int32(0), nonce,
+                                                           grid_dim=bt, block_dim=LBD_TPB)
                 obj.enqueue(ctx, lp.unsafe_offset(lbd_th(p, 1 - c)), lp.unsafe_offset(lbd_g(p, 1 - c)), lp.unsafe_offset(lbd_sc(p, 1 - c)), wf, bt, nonce,
                             hp, Int32(0))
-                ctx.enqueue_function[lbd_step_kernel[DECREASE]](lp, Int32(p), Int32(c), tt, tol, wf, Int32(bt + ob), nonce,  # small-launch(p: parameters): one block strides the P-vector accept, pair and two-loop phases, sequential over pairs
-                                                      grid_dim=1, block_dim=LBD_TPB)
+                comptime if L1:
+                    ctx.enqueue_function[owl_step_kernel](lp, Int32(p), Int32(stride), Int32(c), tol, wf, Int32(bt + ob), nonce,  # small-launch(p: parameters): as lbd_step_kernel
+                                                          grid_dim=1, block_dim=LBD_TPB)
+                else:
+                    ctx.enqueue_function[lbd_step_kernel[DECREASE]](lp, Int32(p), Int32(c), tt, tol, wf, Int32(bt + ob), nonce,  # small-launch(p: parameters): one block strides the P-vector accept, pair and two-loop phases, sequential over pairs
+                                                          grid_dim=1, block_dim=LBD_TPB)
                 ctx.enqueue_copy(dst_ptr=flags.unsafe_ptr(), src_buf=fl)
                 if wit.ok(ctx, bt + ob + 1, what):
                     break
