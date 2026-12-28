@@ -3,7 +3,7 @@
 # Native metric stage/layout preparation. No Python objects, callbacks or provider
 # imports: the boundary owns input references and supplies admitted opcode words.
 from std.memory import bitcast
-from core.metric_route import MAP_CODES, MAP_COLUMNS, MAP_IDS, MAP_NUMBERS
+from core.metric_route import MAP_CODES, MAP_COLUMNS, MAP_IDS, MAP_NUMBERS, MAP_PICK
 
 def metric_merge_pairs(var pairs: List[Int]) -> List[Int32]:
     # `_arena_io.output_ranges`: [lo, hi, -1, 1] quads of the sorted, merged
@@ -121,6 +121,10 @@ def metric_opcode(name: String) raises -> Int:
         return 109
     if name == "column_code":
         return 110
+    if name == "column_take":
+        return 111
+    if name == "rank_code":
+        return 112
     raise Error("KeyError: unknown x_metrics op '" + name + "'")
 
 
@@ -179,6 +183,9 @@ struct MetricProgramPlan(Movable):
     # entangled-programs: scalar words were a Python array each).
     var input_consts: List[Int]
     var consts: List[List[Int32]]
+    #: by input record, the words of one that is chosen columns of a wider block (`with_maps`; 0, or no list: as long as the
+    #: stages read)
+    var input_wide: List[Int]
 
     def __init__(out self):
         self.size = 0
@@ -191,6 +198,7 @@ struct MetricProgramPlan(Movable):
         self.slot_outputs = List[Int32]()
         self.input_consts = List[Int]()
         self.consts = List[List[Int32]]()
+        self.input_wide = List[Int]()
 
     def alloc(mut self, n: Int) raises -> Int:
         var off = self.size
@@ -286,8 +294,11 @@ struct MetricProgramPlan(Movable):
         reading and writing its own row), then this program's stages unchanged. The stages after the map read exactly
         the codes the host map (metrics/metrics_fn_labels.mojo `fn_mapped`) would have handed as the input: the same
         words, the same bits. The input region is the arena's copy of the input (never the caller's buffer or a
-        store slot). Once per mapped program run, inside a caller-held resident scope only.
-        `forms[m]` says what the input holds and its table is (core/metric_route.mojo MAP_*)."""
+        store slot). Once per mapped program run.
+        `forms[m]` says what the input holds and its table is (core/metric_route.mojo MAP_*).
+        SEVERAL MAPS OF ONE INPUT stand side by side in the lists, the first applied first: each reads what the one before it
+        left. A choice of columns (MAP_PICK) reads a wider block, which lies in a region of its own past the program's: the
+        input's record is then that region's and as long as the block (`input_words_of`)."""
         var p = MetricProgramPlan()
         p.size = self.size
         p.input_offsets = self.input_offsets.copy()
@@ -297,27 +308,72 @@ struct MetricProgramPlan(Movable):
         p.slot_outputs = self.slot_outputs.copy()
         p.input_consts = self.input_consts.copy()
         p.consts = self.consts.copy()
+        p.input_wide = self.input_wide.copy()
         p.stages = List[Int32]()
-        for m in range(len(ats)):  # driver-loop: over the program's mapped code inputs (one or two)
-            if forms[m] == MAP_NUMBERS:
-                if ns[m] > 0:
-                    p.stage_op("as_float", ns[m], [ats[m], ats[m]])
-                continue
-            var tab = p.input_words(tables[m].copy())
+        var m = 0
+        while m < len(ats):  # driver-loop: over the program's mapped inputs (one or two)
+            var last = m
+            while last + 1 < len(ats) and ats[last + 1] == ats[m]:  # small-loop(the maps of one input)
+                last += 1
             if ns[m] <= 0:
+                m = last + 1
                 continue
-            if forms[m] == MAP_CODES:
-                p.stage_op("gather_i32", ns[m], [tab, ats[m], ats[m]])
-            elif forms[m] == MAP_COLUMNS:
-                p.stage_op("column_code", ns[m], [tab, ats[m], ats[m]])
-            else:
-                p.stage_op("value_code", ns[m], [tab, len(tables[m]) // 2, ats[m], ats[m], 1 if forms[m] == MAP_IDS else 0])
+            # the words each map reads, from the last one back: a choice of columns needs its block's
+            var from_at = List[Int](length=last - m + 1, fill=ats[m])
+            var from_n = List[Int](length=last - m + 1, fill=ns[m])
+            for s in range(last - m, -1, -1):  # small-loop(the same)
+                if s < last - m:
+                    from_at[s] = from_at[s + 1]
+                    from_n[s] = from_n[s + 1]
+                if forms[m + s] == MAP_PICK:
+                    ref pick = tables[m + s]
+                    from_n[s] = from_n[s] // (len(pick) - 2) * Int(pick[0])
+                    from_at[s] = p.scratch(from_n[s])
+            if from_at[0] != ats[m]:
+                p._widen(ats[m], from_at[0], from_n[0])
+            for s in range(last - m + 1):  # small-loop(the same)
+                var step = m + s
+                var src = from_at[s]
+                var count = from_n[s]
+                if forms[step] == MAP_NUMBERS:
+                    p.stage_op("as_float", count, [src, src])
+                    continue
+                var tab = p.input_words(tables[step].copy())
+                if forms[step] == MAP_CODES:
+                    p.stage_op("gather_i32", count, [tab, src, src])
+                elif forms[step] == MAP_COLUMNS:
+                    p.stage_op("column_code", count, [tab, src, src])
+                elif forms[step] == MAP_PICK:
+                    var to = from_at[s + 1] if step < last else ats[m]
+                    var taken = from_n[s + 1] if step < last else ns[m]
+                    p.stage_op("column_take", taken, [src, Int(tables[step][0]), tab + 2, len(tables[step]) - 2, to,
+                                                      Int(tables[step][1])])
+                else:
+                    p.stage_op("value_code", count, [tab, len(tables[step]) // 2, src, src,
+                                                     1 if forms[step] == MAP_IDS else 0])
+            m = last + 1
         if len(self.stages) >= 16:  # (a plan with no stage holds one placeholder word)
             for w in range(len(self.stages)):  # driver-loop: over the program's stage words (fixed records)
                 p.stages.append(self.stages[w])
         if len(p.stages) == 0:
             p.stages.append(0)  # the ABI always receives a valid pointer, even for zero stages
         return p^
+
+    def _widen(mut self, at: Int, to: Int, words: Int):
+        """The buffer input at offset `at` is read as `words` words at offset `to` (`with_maps`)."""
+        var record = -1
+        for k in range(len(self.input_offsets)):  # driver-loop: over the program's input records (an empty one before it
+            #                                       shares its offset: the last is the input)
+            if self.input_consts[k] < 0 and self.input_offsets[k] == at:
+                record = k
+        if len(self.input_wide) == 0:
+            self.input_wide = List[Int](length=len(self.input_offsets), fill=0)
+        self.input_offsets[record] = to
+        self.input_wide[record] = words
+
+    def input_words_of(self, k: Int, words: Int) -> Int:
+        """How many words input record `k` takes: the caller's `words`, or its block's (`with_maps`)."""
+        return self.input_wide[k] if k < len(self.input_wide) and self.input_wide[k] > 0 else words
 
     def group64(mut self, key: Int, n: Int, m: Int, values: Int, weights: Int) raises -> Tuple[Int, Int]:
         """`group64` of one column of values."""

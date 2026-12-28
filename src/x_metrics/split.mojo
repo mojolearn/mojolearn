@@ -13,7 +13,7 @@ of (n, salt) on every column; the Python side derives `salt` from the
 caller's `random_state` and the draw's position in the splitter's sequence.
 A heapsort gives the same answer as any correct sort of a strict order.
 """
-from x_metrics.common import FP, IP, p, ldi, sti
+from x_metrics.common import FP, IP, p, ld, ldi, ldu, sti, stu
 from checks.fixture_rng import splitmix_pair, splitmix64_finalizer, GOLDEN64
 
 
@@ -325,6 +325,33 @@ def column_code_unit(t: Int, f: FP, q: IP):
     var columns = ldi(f, tab)
     var entry = ldi(f, tab + 1 + t % columns) + ldi(f, p(q, 1) + t)
     sti(f, p(q, 2) + t, ldi(f, tab + 1 + columns + entry))
+
+
+def column_take_unit(t: Int, f: FP, q: IP):
+    """q = [SRC, WIDTH, TAB, M, OUT, NEG]; t = i: a row-major block of rows of WIDTH words at SRC, of which TAB names M
+    columns: OUT[i] is the word of row i / M in the column TAB[i % M], with NEG its Float32 negated (the sign bit turned: no
+    flush, a zero too). OUT and SRC do not overlap. One unit a word; nothing to plan."""
+    var m = p(q, 3)
+    var row = t // m
+    var word = ldu(f, p(q, 0) + row * p(q, 1) + ldi(f, p(q, 2) + t - row * m))
+    stu(f, p(q, 4) + t, word ^ UInt32(0x80000000) if p(q, 5) != 0 else word)
+
+
+def rank_code_unit(t: Int, f: FP, q: IP):
+    """q = [FALL, COUNT, SRC, OUT]; t = i: OUT[i] is the place of the Float32 SRC[i] among the distinct numbers FALL lists
+    falling (a `bin_curve` stage's thresholds, flushed as every unit loads them), counted from the smallest; the word at
+    COUNT says how many they are. SRC[i] is one of them. One unit a row; nothing to plan."""
+    var count = ldi(f, p(q, 1))
+    var v = ld(f, p(q, 2) + t)
+    var lo = 0
+    var hi = count
+    while lo < hi:  # (the first number not above v)
+        var mid = (lo + hi) // 2
+        if ld(f, p(q, 0) + mid) > v:
+            lo = mid + 1
+        else:
+            hi = mid
+    sti(f, p(q, 3) + t, count - 1 - lo)
 
 
 def as_float_unit(t: Int, f: FP, q: IP):

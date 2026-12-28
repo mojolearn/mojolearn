@@ -12,7 +12,7 @@ from x_metrics.onehot import onehot_unit, rep_rows_unit, pair_cols_unit
 from x_metrics.split import (
     permute_unit, fold_rows_unit, rows64_unit, strat_codes_unit, approx_mode_unit, group_take_unit, take_rows64_unit,
     permute_drawn_unit, strat_take_unit, gather_i32_unit, value_code_unit, as_float_unit,
-    column_code_unit,
+    column_code_unit, column_take_unit, rank_code_unit,
 )
 from x_metrics.regression import reg_pair_unit, reg_term_unit, col_sort_unit, wpercentile_unit, col_max_unit, wpct_select
 from x_metrics.par import (
@@ -71,7 +71,9 @@ from x_metrics.thresholds import (
 #: 28 (a word copy) and 84 (a curve copied from another problem's) are retired: no planner emits them.
 #: 108 (value_code), 109 (as_float) and 110 (column_code) (x_metrics/split.mojo) are the caller's: labels as numbers
 #: coded, ids read as numbers, and each output's codes read as its labels, by the program that scores them.
-comptime N_OPS = 111
+#: 111 (column_take) and 112 (rank_code) (x_metrics/split.mojo) are the caller's: chosen columns of a block of answers, and
+#: each number's place among the distinct ones a curve stage listed.
+comptime N_OPS = 113
 
 
 @always_inline
@@ -271,3 +273,7 @@ def run_unit[OP: Int](t: Int, f: FP, q: IP):
         as_float_unit(t, f, q)
     comptime if OP == 110:
         column_code_unit(t, f, q)
+    comptime if OP == 111:
+        column_take_unit(t, f, q)
+    comptime if OP == 112:
+        rank_code_unit(t, f, q)
