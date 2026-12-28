@@ -84,7 +84,7 @@ def umap_fit_dens_words(a: UmapWordPtr, p: UmapWordPtr, f: UmapFloatPtr) raises 
     var word = p[unsafe_offset=13]
     if word != 0 and word != 1:
         raise Error("umap ops: unknown densmap word " + String(word))
-    var dens = UmapDensity(word != 0, Float32(f[unsafe_offset=10]), Float32(f[unsafe_offset=11]),
+    var dens = UmapDensity(word != 0, Float32(f[unsafe_offset=10]), f[unsafe_offset=11],
                            Float32(f[unsafe_offset=12]), a[unsafe_offset=5], a[unsafe_offset=6])
     dens.validate()
     return dens^

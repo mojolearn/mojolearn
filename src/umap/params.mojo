@@ -178,7 +178,7 @@ struct UmapDensity(Copyable, Movable):
     radius of every row in the input space and in the embedding."""
     var densmap: Bool
     var dens_lambda: Float32
-    var dens_frac: Float32
+    var dens_frac: Float64  # (binary64: it decides WHICH epochs carry the term; 0.3 rounded to float32 adds one)
     var dens_var_shift: Float32
     var rad_orig: Int
     var rad_emb: Int
@@ -187,7 +187,7 @@ struct UmapDensity(Copyable, Movable):
         """umap-learn's three refusals, in its words (umap_.py `_validate_parameters`)."""
         if not isfinite(self.dens_lambda) or self.dens_lambda < Float32(0.0):
             raise Error("ValueError: dens_lambda cannot be negative")
-        if not (self.dens_frac >= Float32(0.0) and self.dens_frac <= Float32(1.0)):
+        if not (self.dens_frac >= 0.0 and self.dens_frac <= 1.0):
             raise Error("ValueError: dens_frac must be between 0.0 and 1.0")
         if not isfinite(self.dens_var_shift) or self.dens_var_shift < Float32(0.0):
             raise Error("ValueError: dens_var_shift cannot be negative")
@@ -199,20 +199,33 @@ struct UmapDensity(Copyable, Movable):
             return self.dens_lambda
         return Float32(0.0)
 
-    def fraction(self) -> Float32:
+    def fraction(self) -> Float64:
         """The fraction of the epochs that carry the term: dens_frac with densmap, else 0."""
         if self.densmap:
             return self.dens_frac
-        return Float32(0.0)
+        return 0.0
 
-    def epochs(self, n_epochs: Int) -> Int:
-        """The layout's epochs: the given count; for None (0) the library's 200, and 200 more with densmap (umap-learn
-        adds 200 to its default for densMAP)."""
-        if n_epochs != 0:
-            return n_epochs
-        if self.densmap:
-            return 400
-        return 200
+    def edge_floor(self, n_epochs: Int, n_samples: Int) -> Float32:
+        """The least scaled weight (an edge's weight over the graph's greatest) of an edge the density quantities
+        read: umap-learn drops every edge lighter than the greatest over the epochs from the layout's graph before it
+        computes a radius (umap_.py `simplicial_set_embedding`), the epochs being the layout's when they are more
+        than 10 and the default count otherwise. The layout itself never samples such an edge."""
+        var count = umap_layout_epochs(n_epochs, n_samples, self.densmap)
+        if count <= 10:
+            count = umap_layout_epochs(0, n_samples, self.densmap)
+        return Float32(1.0) / Float32(count)
+
+
+def umap_layout_epochs(n_epochs: Int, n_samples: Int, densmap: Bool) -> Int:
+    """THE LAYOUT'S EPOCHS of a fit over `n_samples` rows, on every column: the given count; for None (0) umap-learn's
+    default, 500 for at most 10,000 rows and 200 above, and 200 more with densmap (umap_.py
+    `simplicial_set_embedding`). Once per fit."""
+    if n_epochs != 0:
+        return n_epochs
+    var count = 500 if n_samples <= 10000 else 200
+    if densmap:
+        count += 200
+    return count
 
 
 def umap_ivf_plan_seed(params: UMAPParams) -> Int:

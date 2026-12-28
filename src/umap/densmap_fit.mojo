@@ -20,7 +20,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.hostptr import copy_f32
 from umap.densmap_device import densmap_layout_device, densmap_radii_device
 from umap.graph_out import UmapFitOut, umap_publish_curve
-from umap.params import UMAPParams, UmapDensity
+from umap.params import UMAPParams, UmapDensity, umap_layout_epochs
 from umap.sparse_estimator import (
     _fitted_graph, _sparse_fit_checks, _sparse_fit_initial, sparse_fuzzy_graph_knn_device,
 )
@@ -52,7 +52,7 @@ def _densmap_fit_layout(
     graph = _fitted_graph(ctx, graph^, n_samples, params, target, target_kind, target_dims, target_n_neighbors,
                           target_weight, fit_out)
     var initial = _sparse_fit_initial(ctx, graph, params, initial_given, fit_out)
-    var epochs = dens.epochs(params.n_epochs)
+    var epochs = umap_layout_epochs(params.n_epochs, n_samples, dens.densmap)
     var ab = params.curve()
     umap_publish_curve(ab[0], ab[1], fit_out)
     umap_layout_scalar_checks(len(initial), graph.n_samples, n_samples, params.n_components, epochs,
@@ -61,7 +61,8 @@ def _densmap_fit_layout(
     return densmap_layout_device(
         ctx, initial, graph.offsets, graph.indices, graph.values, d_idx, d_dist, n_samples, params.n_neighbors,
         params.n_components, epochs, params.learning_rate, params.negative_sample_rate, params.repulsion_strength,
-        ab[0], ab[1], params.random_seed, dens.weight(), dens.fraction(), dens.dens_var_shift, dens.rad_orig,
+        ab[0], ab[1], params.random_seed, dens.weight(), dens.fraction(), dens.dens_var_shift,
+        dens.edge_floor(params.n_epochs, n_samples), dens.rad_orig,
     )
 
 
@@ -174,8 +175,8 @@ def densmap_embedding_radii(ctx: DeviceContext, embedding: List[Float32], n_samp
     """output_dens' radii of the embedding (umap-learn: the fuzzy simplicial set of the embedding's own n_neighbors
     nearest neighbours under the euclidean distance, at that function's defaults, mix 1 and local connectivity 1),
     into the n float32 at host address `dst`: the embedding's rows up once, their k-NN and graph by the fit's own
-    graph body, the radius launch. The radius is the published method's, over squared distances, as the radius of
-    the input space is. The caller tested the embedding finite. Waits."""
+    graph body, the radius launch. The radius is the mean distance, as umap-learn reports it here
+    (umap/densmap_cells.mojo "reported radius"). The caller tested the embedding finite. Waits."""
     var ep = UMAPParams(n_neighbors=n_neighbors, n_components=2)
     var nx = len(embedding)
     if nx != n_samples * n_components:

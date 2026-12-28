@@ -23,7 +23,7 @@ from umap.sparse_graph import (
 )
 from umap.sparse_optimizer import optimize_sparse_layout
 from umap.optimizer_identical_device import umap_positive_coo_device
-from umap.params import UMAPParams, UMAP_MAX_COMPONENTS, UMAP_NEIGHBORS_IVF, UMAP_SPECTRAL_WHOLE
+from umap.params import UMAPParams, UMAP_MAX_COMPONENTS, UMAP_NEIGHBORS_IVF, UMAP_SPECTRAL_WHOLE, umap_layout_epochs
 from umap.ivf_neighbors import umap_ivf_self_knn_device, umap_knn_strip_kernel
 from umap.graph_out import (
     UmapFitOut, umap_graph_capacity, umap_publish_graph, umap_publish_curve, umap_publish_init_notice,
@@ -472,9 +472,7 @@ def _sparse_fit_layout(
     graph = _fitted_graph(ctx, graph^, n_samples, params, target, target_kind, target_dims, target_n_neighbors,
                           target_weight, fit_out)
     var initial = _sparse_fit_initial(ctx, graph, params, initial_given, fit_out)
-    var epochs = params.n_epochs
-    if epochs == 0:
-        epochs = 200
+    var epochs = umap_layout_epochs(params.n_epochs, n_samples, False)
     var ab = params.curve()
     umap_publish_curve(ab[0], ab[1], fit_out)
     return optimize_sparse_layout(

@@ -101,7 +101,9 @@ from neighbors.seam_knn import seam_host_knn_search  # the nbr stack's whole hos
 from spectral.impl.sparse.coo import CooGraph
 from umap.curve import fit_umap_curve
 from umap.graph import canonicalize_self_neighbors
-from umap.params import UMAPParams, UMAP_NEIGHBORS_IVF, UMAP_SPECTRAL_WHOLE, umap_ivf_plan_seed
+from umap.params import (
+    UMAPParams, UMAP_NEIGHBORS_IVF, UMAP_SPECTRAL_WHOLE, umap_ivf_plan_seed, umap_layout_epochs,
+)
 from umap.graph_out import (
     UmapFitOut, umap_graph_capacity, umap_publish_graph, umap_publish_curve, umap_publish_init_notice, umap_strip_row,
     umap_self_first_row,
@@ -949,9 +951,7 @@ def host_umap_fit_layout(
     graph = _host_fitted_graph(graph^, n_samples, params, target, target_kind, target_dims, target_n_neighbors,
                                target_weight, fit_out)
     var initial = host_umap_fit_initial(graph, params, given, initial_given, fit_out)
-    var epochs = params.n_epochs
-    if epochs == 0:
-        epochs = 200
+    var epochs = umap_layout_epochs(params.n_epochs, n_samples, False)
     var ab = params.curve()
     umap_publish_curve(ab[0], ab[1], fit_out)
     return host_optimize_sparse_layout(

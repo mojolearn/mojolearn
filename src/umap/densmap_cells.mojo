@@ -16,12 +16,20 @@ number added to the variance of the embedding's log radii.
 
 THE QUANTITIES, with G the layout's graph (the kept edges of the fuzzy simplicial set, both directions stored, row
 major; edge e = (v, u) has the weight mu_e, here its weight over the graph's greatest, s_e: every use below is a
-ratio in which the common factor cancels):
+ratio in which the common factor cancels) WITHOUT its edges of s_e below `floor`, one over the layout's epochs
+(umap/params.mojo `UmapDensity.edge_floor`): umap-learn drops those from the graph before it computes a radius, and
+phi below counts every edge alike, whatever its weight. "An edge" below is an edge of that graph; the layout samples
+no other (s_e times the epochs is below 1, so its count of samples never reaches 1), so both ends of an edge that
+moves have a radius:
 
   original radius   R_o(v) = sum_e s_e D_e^2 / sum_e s_e over the edges of v's row, D_e the distance of the edge's two
                     rows in the input space: the larger of the two directed distances of the k-NN the graph was built
                     from, 0 where neither row lists the other (an edge a supervised target added). r_o(v) = log(1e-8 +
                     R_o(v)). A vertex without an edge has no radius and takes no part in any mean below.
+  reported radius   output_dens reports r_o, and for the embedding log(1e-8 + sum_e s_e D_e / sum_e s_e) over every
+                    edge of the embedding's own graph: the distances there are NOT squared, as UMAP(output_dens=True)
+                    of umap-learn answers it (umap_.py `_densmap_embedding_densities`, the route a call without
+                    `optimizer` takes; its other route squares both).
   R(v)              (r_o(v) - mean r_o) / std r_o, the population standard deviation; 0 where it is 0 or v has no edge.
   embedding radius  at the start of an epoch that carries the term, from the epoch's snapshot y: phi_e = 1 / (1 + a
                     d_e^(2b)) with d_e^2 = |y_v - y_u|^2; R_e(v) = 1e-8 + sum_e phi_e d_e^2 / sum_e phi_e;
@@ -38,6 +46,17 @@ ratio in which the common factor cancels):
                     The two products are added tail first; the mirror edge (u, v) adds the same two numbers the other
                     way round, the same float32, so its tail move is this head move from the same snapshot, as the
                     attraction's is (umap/optimizer_identical_device.mojo: the move is added twice).
+
+THE EDGE'S TERM, DERIVED. The objective gains dens_lambda times the correlation of the log radii, corr = cov / sigma
+with cov = sum_v r_e(v) R(v) / (m - 1) (R has mean 0 and deviation 1). For x fixed write N = sum_e phi_e d_e^2 and
+P = sum_e phi_e over x's row, R_e(x) = N / P. With phi = 1 / (1 + a t^b), phi' = -a b t^(b-1) phi^2, so t phi' = -b
+phi (1 - phi) and phi' / phi = -dphi. One edge's t moves N by phi + t phi' and P by phi', so
+  d log R_e(x) / dt = (phi + t phi') / N - phi' / P = (phi / P) ((1 - b (1 - phi)) / R_e(x) + dphi),
+which is dr(x) with S(x) = 2 P: half of it at each of the edge's two stored directions. And d corr / d r_e(x) =
+(R(x) - cov (r_e(x) - mean) / sigma^2) / (m sigma), to the published method's m for m - 1. An epoch samples edge e
+with a frequency proportional to s_e, so the term is divided by s_e / sum s; the published method scales it by
+sum s / n. t = |y_v - y_u|^2 has the gradient 2 (y_v - y_u) in y_v: the 2 c (y_v - y_u) above, added (the correlation
+is raised). Every factor is umap-learn's (layouts.py, the densmap branch of the epoch).
 
 A DESIGNED ORDER, the same on every column (AGENTS.md "Identity and bits"): a vertex folds its own row in edge order
 from zero; a sum over the vertices is a two-level blocked fold, `dm_block(n)` vertices a block in vertex order from
@@ -123,9 +142,9 @@ def dm_part_at(n: Int) -> Int:
 
 
 @always_inline
-def _connected(offsets: DM_U32P, v: Int) -> Bool:
-    """Whether vertex v has an edge in the layout's graph."""
-    return offsets.unsafe_load(v + 1) > offsets.unsafe_load(v)
+def _connected(dens: DM_F32P, n: Int, v: Int) -> Bool:
+    """Whether vertex v has an edge at or above the floor (module note): its row's weights sum to more than 0."""
+    return dens.unsafe_load(DM_WSUM * n + v) > Float32(0.0)
 
 
 @always_inline
@@ -139,22 +158,27 @@ def _knn_distance(knn_i: DM_U32P, knn_d: DM_F32P, row: Int, col: Int, k: Int) ->
 
 
 @always_inline
-def dm_radius_row(offsets: DM_U32P, tails: DM_U32P, weights: DM_F32P, knn_i: DM_U32P, knn_d: DM_F32P, dst: DM_F32P,
-                  rad_at: Int, wsum_at: Int, v: Int, k: Int):
-    """Vertex v's local radius in the space of the k-NN (module note "original radius"; with the embedding's own graph
-    and k-NN, the radius of the embedding that output_dens reports): its logarithm into dst[rad_at + v], NaN for a
-    vertex without an edge, and the sum of its row's weights into dst[wsum_at + v]."""
+def dm_radius_row[SQUARED: Bool](offsets: DM_U32P, tails: DM_U32P, weights: DM_F32P, knn_i: DM_U32P, knn_d: DM_F32P,
+                                 dst: DM_F32P, rad_at: Int, wsum_at: Int, v: Int, k: Int, floor: Float32):
+    """Vertex v's local radius in the space of the k-NN over its edges of weight at least `floor`: its logarithm into
+    dst[rad_at + v], NaN for a vertex without such an edge, and the sum of their weights into dst[wsum_at + v].
+    `SQUARED`: the mean of the squared distances (module note "original radius"), else of the distances (module note
+    "reported radius", the embedding's)."""
     var num = Float32(0.0)
     var den = Float32(0.0)
     for e in range(Int(offsets.unsafe_load(v)), Int(offsets.unsafe_load(v + 1))):  # v's row, in edge order
         var u = Int(tails.unsafe_load(e))
         var mu = weights.unsafe_load(e)
+        if mu < floor:
+            continue
         var forth = _knn_distance(knn_i, knn_d, v, u, k)
         var back = _knn_distance(knn_i, knn_d, u, v, k)
         var dd = forth
         if back > forth:
             dd = back
-        num = ftz(identical_mul_add(mu, ftz(identical_mul(dd, dd)), num))
+        comptime if SQUARED:
+            dd = ftz(identical_mul(dd, dd))
+        num = ftz(identical_mul_add(mu, dd, num))
         den = ftz(den + mu)
     dst.unsafe_store(wsum_at + v, den)
     if den > Float32(0.0):
@@ -189,7 +213,7 @@ def dm_fin_weights(dens: DM_F32P, n: Int):
 
 
 @always_inline
-def dm_part_sum(offsets: DM_U32P, dens: DM_F32P, x_at: Int, n: Int, blk: Int):
+def dm_part_sum(dens: DM_F32P, x_at: Int, n: Int, blk: Int):
     """Block blk of the fold of dens[x_at ..] over the vertices with an edge: their sum in vertex order from zero into
     the block's first partial word and their count (an Int32's bits) into its second."""
     var block = dm_block(n)
@@ -198,7 +222,7 @@ def dm_part_sum(offsets: DM_U32P, dens: DM_F32P, x_at: Int, n: Int, blk: Int):
     var s = Float32(0.0)
     var c = Int32(0)
     for v in range(lo, hi):  # one block's vertices
-        if _connected(offsets, v):
+        if _connected(dens, n, v):
             s = ftz(s + dens.unsafe_load(x_at + v))
             c += Int32(1)
     var part = dm_part_at(n)
@@ -224,7 +248,7 @@ def dm_fin_mean(dens: DM_F32P, n: Int, mean_word: Int):
 
 
 @always_inline
-def dm_part_spread(offsets: DM_U32P, dens: DM_F32P, x_at: Int, n: Int, blk: Int, mean_word: Int):
+def dm_part_spread(dens: DM_F32P, x_at: Int, n: Int, blk: Int, mean_word: Int):
     """Block blk of the second fold over the vertices with an edge: the sum of (x - mean)^2 into the block's first
     partial word and the sum of x R into its second (x = dens[x_at ..], the mean scalar word `mean_word`)."""
     var block = dm_block(n)
@@ -234,7 +258,7 @@ def dm_part_spread(offsets: DM_U32P, dens: DM_F32P, x_at: Int, n: Int, blk: Int,
     var sq = Float32(0.0)
     var dot = Float32(0.0)
     for v in range(lo, hi):  # one block's vertices
-        if _connected(offsets, v):
+        if _connected(dens, n, v):
             var x = dens.unsafe_load(x_at + v)
             var dv = ftz(x - mean)
             sq = ftz(identical_mul_add(dv, dv, sq))
@@ -284,23 +308,26 @@ def dm_fin_spread_epoch(dens: DM_F32P, n: Int, var_shift: Float32):
 
 
 @always_inline
-def dm_scale_row(offsets: DM_U32P, dens: DM_F32P, n: Int, v: Int):
+def dm_scale_row(dens: DM_F32P, n: Int, v: Int):
     """R(v) from r_o(v) and the two original scalar words (module note); 0 without an edge or without a spread."""
     var std = dens.unsafe_load(dm_scalar_at(n, DM_S_STD_O))
     var r = Float32(0.0)
-    if std > Float32(0.0) and _connected(offsets, v):
+    if std > Float32(0.0) and _connected(dens, n, v):
         r = identical_div(ftz(dens.unsafe_load(DM_RO * n + v) - dens.unsafe_load(dm_scalar_at(n, DM_S_MEAN_O))), std)
     dens.unsafe_store(DM_R * n + v, r)
 
 
 @always_inline
-def dm_embed_row(source: DM_F32P, offsets: DM_U32P, tails: DM_U32P, dens: DM_F32P, n: Int, v: Int, width: Int,
-                 a: Float32, b: Float32):
+def dm_embed_row(source: DM_F32P, offsets: DM_U32P, tails: DM_U32P, scaled: DM_F32P, dens: DM_F32P, n: Int, v: Int,
+                 width: Int, a: Float32, b: Float32, floor: Float32):
     """Vertex v's embedding radius of the epoch's snapshot `source` (n x width): S(v), R_e(v) and r_e(v) into THE
-    DENSITY WORDS (module note "embedding radius"). Every edge of the row, eligible this epoch or not."""
+    DENSITY WORDS (module note "embedding radius"). Every edge of the row at or above `floor`, eligible this epoch or
+    not."""
     var num = Float32(0.0)
     var den = Float32(0.0)
     for e in range(Int(offsets.unsafe_load(v)), Int(offsets.unsafe_load(v + 1))):  # v's row, in edge order
+        if scaled.unsafe_load(e) < floor:
+            continue
         var u = Int(tails.unsafe_load(e))
         var d2 = Float32(0.0)
         for c in range(width):  # the embedding's columns
@@ -337,7 +364,8 @@ def _dm_pull(dens: DM_F32P, n: Int, x: Int, phi: Float32, lean: Float32, dphi: F
 @always_inline
 def dm_epoch_vertex(source: DM_F32P, offsets: DM_U32P, tails: DM_U32P, scaled: DM_F32P, destination: DM_F32P,
                     dens: DM_F32P, v: Int, n: Int, width: Int, epoch: Int, alpha: Float32, rate: Int,
-                    neg2ab: Float32, rep2b: Float32, a: Float32, b: Float32, seed: UInt64, dens_lambda: Float32):
+                    neg2ab: Float32, rep2b: Float32, a: Float32, b: Float32, seed: UInt64, dens_lambda: Float32,
+                    floor: Float32):
     """ONE VERTEX OF ONE EPOCH of the density-augmented layout: the statements of
     umap/optimizer_identical_device.mojo `umap_identical_epoch_kernel_rt` at thread v, in their order (the edge's
     eligibility, the attraction added as the head's move and as the mirror edge's tail move, the Philox draws of the
@@ -381,7 +409,10 @@ def dm_epoch_vertex(source: DM_F32P, offsets: DM_U32P, tails: DM_U32P, scaled: D
             var ratio = identical_div(dp, d2)
             var coeff = identical_div(identical_mul(neg2ab, ratio), base)
             var twice = Float32(0.0)
-            if on:
+            # (an eligible edge is at or above the floor but for a rounding of s times the epoch at exactly one over
+            # the epochs: such an edge is in no radius, so it carries no term and divides by no empty sum)
+            var pulls = on and not (s < floor)
+            if pulls:
                 var phi = identical_div(Float32(1.0), base)
                 var dphi = identical_div(identical_mul(ab, ratio), base)
                 var lean = ftz(Float32(1.0) - identical_mul(b, ftz(Float32(1.0) - phi)))
@@ -391,7 +422,7 @@ def dm_epoch_vertex(source: DM_F32P, offsets: DM_U32P, tails: DM_U32P, scaled: D
                 twice = ftz(term + term)
             for c in range(width):
                 var held = umap_clip(ftz(identical_mul(coeff, delta[c])))
-                if on:
+                if pulls:
                     held = ftz(held + umap_clip(ftz(identical_mul(twice, delta[c]))))
                 var g = ftz(identical_mul(alpha, held))
                 comptime if DM_LIVE_ROW:

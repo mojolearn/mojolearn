@@ -21,11 +21,12 @@ launch is one such pass; an epoch that carries the term is six launches, queued 
 
 LIFETIMES. The density words, the graph's buffers and the two embedding buffers are locals of the one function that
 launches over them; each is named after the wait that ends its last launch (AGENTS.md part 6). The k-NN buffers are
-the caller's, lent for the call. UNSAFE OPERATIONS: the launches' pointer arguments (`unsafe_ptr` of a buffer held in
-a `var`, the form every launch of the layout takes), and one host address made a pointer for each of the two
-optional downloads of n radii."""
+the caller's, lent for the call. UNSAFE OPERATIONS: one, `_dp`, a held buffer as a launch's pointer argument; the two
+optional downloads of n radii go through core/hostptr.mojo `f32_ptr`, the operations table's own reading of an
+address word."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.hostptr import f32_ptr
 from umap.densmap_cells import (
     DM_F32P, DM_U32P, DM_RE, DM_RO, DM_S_MEAN_E, DM_S_MEAN_O, DM_WSUM, dm_blocks, dm_embed_row, dm_epoch_vertex,
     dm_fin_mean, dm_fin_spread_epoch, dm_fin_spread_original, dm_fin_weights, dm_part_spread, dm_part_sum,
@@ -45,12 +46,21 @@ def _tid() -> Int:
     return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
 
 
-def dm_radius_kernel(offsets: DM_U32P, tails: DM_U32P, weights: DM_F32P, knn_i: DM_U32P, knn_d: DM_F32P,
-                     dst: DM_F32P, n_in: Int32, k_in: Int32, rad_at: Int32, wsum_at: Int32):
+@always_inline
+def _dp[dt: DType](buf: DeviceBuffer[dt]) -> MutPointer[Scalar[dt], MutAnyOrigin]:
+    """A device buffer as a launch's argument: the one place this file takes a pointer. The caller holds the buffer
+    past its own wait (tools/pointer_lifetime_lint.py follows the name)."""
+    return MutPointer[Scalar[dt], MutAnyOrigin](unsafe_from_address=Int(buf.unsafe_ptr()))
+
+
+def dm_radius_kernel[SQUARED: Bool](offsets: DM_U32P, tails: DM_U32P, weights: DM_F32P, knn_i: DM_U32P,
+                                    knn_d: DM_F32P, dst: DM_F32P, n_in: Int32, k_in: Int32, rad_at: Int32,
+                                    wsum_at: Int32, floor: Float32):
     """One thread a vertex: `dm_radius_row`."""
     var v = _tid()
     if v < Int(n_in):
-        dm_radius_row(offsets, tails, weights, knn_i, knn_d, dst, Int(rad_at), Int(wsum_at), v, Int(k_in))
+        dm_radius_row[SQUARED](offsets, tails, weights, knn_i, knn_d, dst, Int(rad_at), Int(wsum_at), v, Int(k_in),
+                               floor)
 
 
 def dm_part_weights_kernel(dens: DM_F32P, n_in: Int32):
@@ -66,11 +76,11 @@ def dm_fin_weights_kernel(dens: DM_F32P, n_in: Int32):
         dm_fin_weights(dens, Int(n_in))
 
 
-def dm_part_sum_kernel(offsets: DM_U32P, dens: DM_F32P, n_in: Int32, x_at: Int32):
+def dm_part_sum_kernel(dens: DM_F32P, n_in: Int32, x_at: Int32):
     """One thread a block: `dm_part_sum`."""
     var blk = _tid()
     if blk < dm_blocks(Int(n_in)):
-        dm_part_sum(offsets, dens, Int(x_at), Int(n_in), blk)
+        dm_part_sum(dens, Int(x_at), Int(n_in), blk)
 
 
 def dm_fin_mean_kernel(dens: DM_F32P, n_in: Int32, mean_word: Int32):
@@ -79,11 +89,11 @@ def dm_fin_mean_kernel(dens: DM_F32P, n_in: Int32, mean_word: Int32):
         dm_fin_mean(dens, Int(n_in), Int(mean_word))
 
 
-def dm_part_spread_kernel(offsets: DM_U32P, dens: DM_F32P, n_in: Int32, x_at: Int32, mean_word: Int32):
+def dm_part_spread_kernel(dens: DM_F32P, n_in: Int32, x_at: Int32, mean_word: Int32):
     """One thread a block: `dm_part_spread`."""
     var blk = _tid()
     if blk < dm_blocks(Int(n_in)):
-        dm_part_spread(offsets, dens, Int(x_at), Int(n_in), blk, Int(mean_word))
+        dm_part_spread(dens, Int(x_at), Int(n_in), blk, Int(mean_word))
 
 
 def dm_fin_spread_original_kernel(dens: DM_F32P, n_in: Int32):
@@ -98,29 +108,30 @@ def dm_fin_spread_epoch_kernel(dens: DM_F32P, n_in: Int32, var_shift: Float32):
         dm_fin_spread_epoch(dens, Int(n_in), var_shift)
 
 
-def dm_scale_kernel(offsets: DM_U32P, dens: DM_F32P, n_in: Int32):
+def dm_scale_kernel(dens: DM_F32P, n_in: Int32):
     """One thread a vertex: `dm_scale_row`."""
     var v = _tid()
     if v < Int(n_in):
-        dm_scale_row(offsets, dens, Int(n_in), v)
+        dm_scale_row(dens, Int(n_in), v)
 
 
-def dm_embed_kernel(source: DM_F32P, offsets: DM_U32P, tails: DM_U32P, dens: DM_F32P, n_in: Int32, width: Int32,
-                    a: Float32, b: Float32):
+def dm_embed_kernel(source: DM_F32P, offsets: DM_U32P, tails: DM_U32P, scaled: DM_F32P, dens: DM_F32P, n_in: Int32,
+                    width: Int32, a: Float32, b: Float32, floor: Float32):
     """One thread a vertex: `dm_embed_row`."""
     var v = _tid()
     if v < Int(n_in):
-        dm_embed_row(source, offsets, tails, dens, Int(n_in), v, Int(width), a, b)
+        dm_embed_row(source, offsets, tails, scaled, dens, Int(n_in), v, Int(width), a, b, floor)
 
 
 def dm_epoch_kernel(source: DM_F32P, offsets: DM_U32P, tails: DM_U32P, scaled: DM_F32P, destination: DM_F32P,
                     dens: DM_F32P, n_in: Int32, width: Int32, epoch: Int32, alpha: Float32, rate: Int32,
-                    neg2ab: Float32, rep2b: Float32, a: Float32, b: Float32, seed: UInt64, dens_lambda: Float32):
+                    neg2ab: Float32, rep2b: Float32, a: Float32, b: Float32, seed: UInt64, dens_lambda: Float32,
+                    floor: Float32):
     """One thread a vertex: `dm_epoch_vertex`."""
     var v = _tid()
     if v < Int(n_in):
         dm_epoch_vertex(source, offsets, tails, scaled, destination, dens, v, Int(n_in), Int(width), Int(epoch),
-                        alpha, Int(rate), neg2ab, rep2b, a, b, seed, dens_lambda)
+                        alpha, Int(rate), neg2ab, rep2b, a, b, seed, dens_lambda, floor)
 
 
 @always_inline
@@ -128,16 +139,15 @@ def _grid(units: Int, per: Int) -> Int:
     return (units + per - 1) // per
 
 
-def _mean_and_spread(ctx: DeviceContext, p_offsets: DM_U32P, p_dens: DM_F32P, n: Int, x_array: Int,
-                     mean_word: Int) raises:
+def _mean_and_spread(ctx: DeviceContext, p_dens: DM_F32P, n: Int, x_array: Int, mean_word: Int) raises:
     """The two blocked folds of one array of THE DENSITY WORDS over the vertices with an edge, queued: its count and
     mean (scalar word `mean_word`), then the blocks' sums of squared deviations and of its products with R. The
     caller queues the final launch that reads those partials."""
     var blocks = dm_blocks(n)
-    ctx.enqueue_function[dm_part_sum_kernel](p_offsets, p_dens, Int32(n), Int32(x_array * n),
+    ctx.enqueue_function[dm_part_sum_kernel](p_dens, Int32(n), Int32(x_array * n),
                                              grid_dim=_grid(blocks, _TPB), block_dim=_TPB)
     ctx.enqueue_function[dm_fin_mean_kernel](p_dens, Int32(n), Int32(mean_word), grid_dim=1, block_dim=1)
-    ctx.enqueue_function[dm_part_spread_kernel](p_offsets, p_dens, Int32(n), Int32(x_array * n), Int32(mean_word),
+    ctx.enqueue_function[dm_part_spread_kernel](p_dens, Int32(n), Int32(x_array * n), Int32(mean_word),
                                                 grid_dim=_grid(blocks, _TPB), block_dim=_TPB)
 
 
@@ -160,16 +170,18 @@ def densmap_layout_device(
     b: Float32,
     seed: UInt64,
     dens_lambda: Float32,
-    dens_frac: Float32,
+    dens_frac: Float64,
     dens_var_shift: Float32,
+    floor: Float32,
     rad_orig: Int,
 ) raises -> List[Float32]:
     """THE LAYOUT OF A FIT WITH densmap OR output_dens (module note): the graph's validation and compaction as every
     layout makes them (`umap_sparse_graph_to_device`, its refusals in its words), the original radii from the n x
     n_neighbors k-NN on the device, then `n_epochs` epochs, the last `dens_frac` of them carrying the density term at
     weight `dens_lambda` (0: none carries it, and the epochs are the plain layout's), then the embedding's one
-    download. `rad_orig` (0: not asked): the host address of n float32 the original log radii are downloaded into,
-    NaN for a row the graph gives no neighbour. The caller checked the scalars (umap/sparse_optimizer.mojo's
+    download. `floor`: the least scaled weight of an edge the density quantities read (umap/params.mojo
+    `UmapDensity.edge_floor`). `rad_orig` (0: not asked): the host address of n float32 the original log radii are
+    downloaded into, NaN for a row the graph gives no neighbour. The caller checked the scalars (umap/sparse_optimizer.mojo's
     refusals) and holds the k-NN buffers past the call."""
     var n = n_samples
     if n > DENSMAP_MAX_VERTICES:
@@ -197,48 +209,49 @@ def densmap_layout_device(
     var second = ctx.enqueue_create_buffer[DType.float32](n_init)
     var dens = ctx.enqueue_create_buffer[DType.float32](dm_words(n))
     ctx.enqueue_memset(dens, Float32(0.0))
-    var p_offsets = d_offsets.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var p_tails = d_tails.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var p_scaled = d_scaled.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var p_dens = dens.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var p_offsets = _dp(d_offsets)
+    var p_tails = _dp(d_tails)
+    var p_scaled = _dp(d_scaled)
+    var p_dens = _dp(dens)
+    var p_first = _dp(first)
+    var p_second = _dp(second)
     var blocks = dm_blocks(n)
     # the original radii, the weights' total, the standardized radii: once per layout
-    ctx.enqueue_function[dm_radius_kernel](
-        p_offsets, p_tails, p_scaled, knn_i.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-        knn_d.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), p_dens, Int32(n), Int32(n_neighbors),
-        Int32(DM_RO * n), Int32(DM_WSUM * n), grid_dim=_grid(n, _TPB), block_dim=_TPB)
+    ctx.enqueue_function[dm_radius_kernel[True]](
+        p_offsets, p_tails, p_scaled, _dp(knn_i), _dp(knn_d), p_dens, Int32(n), Int32(n_neighbors),
+        Int32(DM_RO * n), Int32(DM_WSUM * n), floor, grid_dim=_grid(n, _TPB), block_dim=_TPB)
     ctx.enqueue_function[dm_part_weights_kernel](p_dens, Int32(n), grid_dim=_grid(blocks, _TPB), block_dim=_TPB)
     ctx.enqueue_function[dm_fin_weights_kernel](p_dens, Int32(n), grid_dim=1, block_dim=1)
-    _mean_and_spread(ctx, p_offsets, p_dens, n, DM_RO, DM_S_MEAN_O)
+    _mean_and_spread(ctx, p_dens, n, DM_RO, DM_S_MEAN_O)
     ctx.enqueue_function[dm_fin_spread_original_kernel](p_dens, Int32(n), grid_dim=1, block_dim=1)
-    ctx.enqueue_function[dm_scale_kernel](p_offsets, p_dens, Int32(n), grid_dim=_grid(n, _TPB), block_dim=_TPB)
+    ctx.enqueue_function[dm_scale_kernel](p_dens, Int32(n), grid_dim=_grid(n, _TPB), block_dim=_TPB)
     for epoch in range(n_epochs):  # driver-loop: over the layout's epochs
         # the serial schedule's alpha, in Float64 on the host, as every layout computes it
         var alpha = learning_rate * Float32(Float64(n_epochs - epoch) / Float64(n_epochs))
-        var src = first.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var dst = second.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var src = p_first
+        var dst = p_second
         if epoch % 2 == 1:
-            src = second.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            dst = first.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            src = p_second
+            dst = p_first
         # the last dens_frac of the epochs carry the term (umap-learn: (epoch + 1) / n_epochs > 1 - dens_frac)
         var carries = dens_lambda > Float32(0.0) and (
-            Float64(epoch + 1) / Float64(n_epochs) > 1.0 - Float64(dens_frac))
+            Float64(epoch + 1) / Float64(n_epochs) > 1.0 - dens_frac)
         if not carries:
             umap_launch_epoch(ctx, src, p_offsets, p_tails, p_scaled, dst, n, n_components, epoch, alpha,
                               negative_rate, neg2ab, rep2b, a, b, seed)
             continue
-        ctx.enqueue_function[dm_embed_kernel](src, p_offsets, p_tails, p_dens, Int32(n), Int32(n_components), a, b,
+        ctx.enqueue_function[dm_embed_kernel](src, p_offsets, p_tails, p_scaled, p_dens, Int32(n),
+                                              Int32(n_components), a, b, floor,
                                               grid_dim=_grid(n, _TPB), block_dim=_TPB)
-        _mean_and_spread(ctx, p_offsets, p_dens, n, DM_RE, DM_S_MEAN_E)
+        _mean_and_spread(ctx, p_dens, n, DM_RE, DM_S_MEAN_E)
         ctx.enqueue_function[dm_fin_spread_epoch_kernel](p_dens, Int32(n), dens_var_shift, grid_dim=1, block_dim=1)
         ctx.enqueue_function[dm_epoch_kernel](
             src, p_offsets, p_tails, p_scaled, dst, p_dens, Int32(n), Int32(n_components), Int32(epoch), alpha,
-            Int32(negative_rate), neg2ab, rep2b, a, b, seed, dens_lambda,
+            Int32(negative_rate), neg2ab, rep2b, a, b, seed, dens_lambda, floor,
             grid_dim=_grid(n, UMAP_IDENTICAL_OPT_TPB), block_dim=UMAP_IDENTICAL_OPT_TPB)
     var radii = dens.create_sub_buffer[DType.float32](DM_RO * n, n)
     if rad_orig != 0:
-        ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=rad_orig),
-                         src_buf=radii)
+        ctx.enqueue_copy(dst_ptr=f32_ptr(rad_orig), src_buf=radii)
     var out = umap_embedding_home(ctx, first, second, n_init, n_epochs)  # (waits: every launch above is done)
     _ = radii^
     _ = dens^
@@ -265,10 +278,10 @@ def densmap_radii_device(
     n_neighbors: Int,
     dst: Int,
 ) raises:
-    """THE LOCAL RADII OF ONE SPACE (the embedding's, for output_dens): the log radius of each of the n rows from a
-    fuzzy graph of that space (`offsets`, `indices`, `values`: its CSR) and the n x n_neighbors k-NN it was built
-    from, on the device, downloaded into the n float32 at host address `dst`; NaN for a row the graph gives no
-    neighbour. The graph goes up through the layout's own loader (`umap_sparse_graph_to_device`, which validates it
+    """THE LOCAL RADII OF THE EMBEDDING (output_dens; umap/densmap_cells.mojo "reported radius": the mean distance, not
+    its square, over every edge): the log radius of each of the n rows from the embedding's fuzzy graph (`offsets`,
+    `indices`, `values`: its CSR) and the n x n_neighbors k-NN it was built from, on the device, downloaded into the
+    n float32 at host address `dst`; NaN for a row the graph gives no neighbour. The graph goes up through the layout's own loader (`umap_sparse_graph_to_device`, which validates it
     and takes `seed_rows`, any finite rows of the n vertices, as the embedding it checks). Waits."""
     var n = n_samples
     if n > DENSMAP_MAX_VERTICES:
@@ -281,15 +294,11 @@ def densmap_radii_device(
     var d_tails = g.tails.copy()
     var d_scaled = g.weights.copy()
     var words = ctx.enqueue_create_buffer[DType.float32](2 * n)
-    ctx.enqueue_function[dm_radius_kernel](
-        d_offsets.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-        d_tails.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-        d_scaled.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-        knn_i.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), knn_d.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-        words.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), Int32(n), Int32(n_neighbors), Int32(0), Int32(n),
-        grid_dim=_grid(n, _TPB), block_dim=_TPB)
+    ctx.enqueue_function[dm_radius_kernel[False]](
+        _dp(d_offsets), _dp(d_tails), _dp(d_scaled), _dp(knn_i), _dp(knn_d), _dp(words), Int32(n),
+        Int32(n_neighbors), Int32(0), Int32(n), Float32(0.0), grid_dim=_grid(n, _TPB), block_dim=_TPB)
     var radii = words.create_sub_buffer[DType.float32](0, n)
-    ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst), src_buf=radii)
+    ctx.enqueue_copy(dst_ptr=f32_ptr(dst), src_buf=radii)
     ctx.synchronize()
     _ = radii^
     _ = words^
