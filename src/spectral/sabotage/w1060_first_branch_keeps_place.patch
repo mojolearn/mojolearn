@@ -1,6 +1,6 @@
 --- a/spectral/dpt_branch_words.mojo
 +++ b/spectral/dpt_branch_words.mojo
-@@ -504,5 +504,5 @@
+@@ -512,5 +512,5 @@
                      if r != p and near[3 * r + p] >= 0 and near[3 * p + r] >= 0:
                          gap = _plus(gap, map.distance(near[3 * r + p], near[3 * p + r]))
 -                if p == 0 or gap < least:

@@ -104,7 +104,7 @@ comptime IMP_OBJ_ARGMAX = 4      # XGBoost multi:softmax: the class index
 comptime IMP_OBJ_HINGE = 5       # XGBoost binary:hinge: 1 where m > 0
 comptime IMP_OBJ_LOG1PEXP = 6    # LightGBM cross_entropy_lambda
 comptime IMP_OBJ_SIGN_SQUARE = 7 # LightGBM regression with sqrt
-comptime IMP_OBJ_ASCENDING = 8   # XGBoost quantile / expectile errors of several alphas: the row's values ascending
+comptime IMP_OBJ_ASCENDING = 8   # XGBoost's quantile error of several alphas: the row's values ascending
 #: a loss whose output transform has no row here: the margins, leaves and contributions are defined, the transformed
 #: answer is refused (xtrees/import_member.mojo `_ask`)
 comptime IMP_OBJ_UNKNOWN = 9
@@ -436,7 +436,7 @@ def _xgb_objective(
     margin it starts every prediction from with `ObjFunction::ProbToMargin`,
     in float32). Per objective family:
       * identity link (reg:squarederror / linear / squaredlogerror /
-        pseudohubererror / absoluteerror / quantileerror / expectileerror, rank:*, binary:hinge,
+        pseudohubererror / absoluteerror / quantileerror / expectileerror of one alpha, rank:*, binary:hinge,
         multi:softprob / softmax): ProbToMargin is the identity; the margin is
         base_score itself.
       * logit link (binary:logistic, reg:logistic, binary:logitraw: LogitRaw
@@ -475,8 +475,13 @@ def _xgb_objective(
     if (name == "reg:squarederror" or name == "reg:linear" or name == "reg:squaredlogerror"
             or name == "reg:pseudohubererror" or name == "reg:absoluteerror" or name == "reg:quantileerror"
             or name == "reg:expectileerror" or name == "rank:pairwise" or name == "rank:ndcg" or name == "rank:map"):
+        if f.n_groups > 1 and name == "reg:expectileerror":
+            # XGBoost 3.4.1's answer is neither the margins nor the margins in ascending order, and what its base_score
+            # is as a margin is not settled either: no number is given for one that may differ
+            raise Error("NotImplementedError: XGBoost JSON model: reg:expectileerror of several expectile_alpha values is"
+                        + " not read; train one model per expectile")
         # several alphas are several outputs, answered in ascending order so that no two quantiles cross
-        var ordered = f.n_groups > 1 and (name == "reg:quantileerror" or name == "reg:expectileerror")
+        var ordered = f.n_groups > 1 and name == "reg:quantileerror"
         f.objective = IMP_OBJ_ASCENDING if ordered else IMP_OBJ_IDENTITY
         return b
     if name == "binary:logitraw" and raw_margin_base:

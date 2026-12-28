@@ -36,7 +36,7 @@ from xtrees.tree_import_units import F32P, I32P, U32P, imp_margin_unit, imp_marg
 from xtrees.tree_import import flat_forest_load
 from xtrees.tree_import_units import imp_linear_unit, imp_linear_contrib_unit
 from xtrees.tree_import_kinds import (
-    IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF, IMP_KIND_CONTRIB, IMP_KIND_INTERACTION, imp_check_range,
+    IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF, IMP_KIND_CONTRIB, imp_check_range,
     imp_check_linear,
 )
 
@@ -146,11 +146,11 @@ def linear_kernel(units: Int64, d: Int32, nf: Int32, k: Int32, x: F32P, missing:
         imp_linear_unit(u, Int(d), Int(nf), Int(k), x, missing, missing_set != 0, coef, base, margin)
 
 
-def linear_contrib_kernel(units: Int64, d: Int32, nf: Int32, k: Int32, inter: Int32, x: F32P, missing: Float32,
+def linear_contrib_kernel(units: Int64, d: Int32, nf: Int32, k: Int32, x: F32P, missing: Float32,
                           missing_set: Int32, coef: F32P, base: F32P, dst: F32P):
     var u = _uid()
     if u < Int(units):
-        imp_linear_contrib_unit(u, Int(d), Int(nf), Int(k), inter != 0, x, missing, missing_set != 0, coef, base, dst)
+        imp_linear_contrib_unit(u, Int(d), Int(nf), Int(k), x, missing, missing_set != 0, coef, base, dst)
 
 
 def _up_i32(ctx: DeviceContext, src: List[Int32]) raises -> DeviceBuffer[DType.int32]:
@@ -515,16 +515,13 @@ def _linear_on(mut fo: _DeviceForest, x_addr: Int, dst_addr: Int, n: Int, d: Int
     var ms = Int32(1) if missing_set else Int32(0)
     var nf = fo.n_features
     var k = fo.n_groups
-    var contribs = kind == IMP_KIND_CONTRIB or kind == IMP_KIND_INTERACTION
-    var units = n * k
-    if contribs:
-        units *= (nf + 1) * ((nf + 1) if kind == IMP_KIND_INTERACTION else 1)
+    var contribs = kind == IMP_KIND_CONTRIB
+    var units = n * k * ((nf + 1) if contribs else 1)
     var dm = ctx.enqueue_create_buffer[DType.float32](units)
     if contribs:
         ctx.enqueue_function[linear_contrib_kernel](
-            Int64(units), Int32(d), Int32(nf), Int32(k), Int32(1) if kind == IMP_KIND_INTERACTION else Int32(0),
-            dx.unsafe_ptr(), missing, ms, fo.coef.unsafe_ptr(), fo.base.unsafe_ptr(), dm.unsafe_ptr(),
-            grid_dim=_grid(units), block_dim=TPB)
+            Int64(units), Int32(d), Int32(nf), Int32(k), dx.unsafe_ptr(), missing, ms, fo.coef.unsafe_ptr(),
+            fo.base.unsafe_ptr(), dm.unsafe_ptr(), grid_dim=_grid(units), block_dim=TPB)
     else:
         ctx.enqueue_function[linear_kernel](
             Int64(units), Int32(d), Int32(nf), Int32(k), dx.unsafe_ptr(), missing, ms, fo.coef.unsafe_ptr(),

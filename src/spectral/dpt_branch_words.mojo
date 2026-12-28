@@ -24,13 +24,24 @@ position at a time by (tau n (n - 1) / 2 +- concordances) / (the new pairs), so 
 is (20 tau_5 + 2 C(i)) / ((i + 1) i), C(i) the concordance less the discordance of positions 5 .. i with every earlier
 one, and the second part's likewise from its end. The sums here are those closed forms, each formed once.
 
+THE START IS A FLOAT32, and it decides. SciPy answers tau in its input's type, and a map's distances are float32, so
+Scanpy's recurrence (float64 from there on) starts from the two taus rounded to float32. The criterion often has the same
+value at two positions: a branch's last cell, and the next one, the cell of the other branches nearest to the branching
+point, which agrees with the branch too. The second part's rounding error grows by (its pairs before) / (its pairs after)
+with every position, so a tau rounded away from 0 puts that cell in the branch and one rounded towards 0 leaves it out. A
+cell that two branches take this way is undecided, and a segment of its own. The same float32 words start the closed
+forms here, so the same cells are taken. (Where a start is exact, equal criteria are equal here and the first is taken;
+in Scanpy the float64 rounding of its steps decides.)
+
 WHAT DIFFERS FROM SCANPY, where it leaves the order open or stops with an error: equal distances sort by the lower cell
 (NumPy's argsort leaves them in any order); a segment of fewer than 12 cells is not split (Kendall's criterion has no
 position to try there; Scanpy raises NumPy's error for an empty argmax), nor is one whose tips are at distance 0; a
 cell that is before no branching point is in no branch, reads as group 0 as in Scanpy, and is ordered with group 0."""
 from std.memory import bitcast
 from core.d64_math import dtau_b
-from core.soft_f64 import SF64_ZERO, SF64_SIGN, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_gt, sf64_from_int
+from core.soft_f64 import (
+    SF64_ZERO, SF64_SIGN, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_gt, sf64_from_int, sf64_from_f32, sf64_to_f32,
+)
 from checks.numerics import ftz, identical_div
 from spectral.diffmap_words import DptPtr, dpt_distance_cell, dpt_finite, _dpt_add as _plus, _dpt_sub as _minus
 
@@ -184,16 +195,13 @@ def dpt_pairs_chunk(c: Int, chunk: Int, m: Int, pairs: BranchI64, sums: BranchI6
 
 @always_inline
 def _part_tau(more: Int, length: Int, ta: Int, tb: Int) -> UInt64:
-    """tau-b of a part times twice its pairs; the sign word alone where a side is all one value (tau is undefined). With
-    as many tied pairs on both sides the two roots are one number and tau is a quotient of integers: without ties the
-    word is 2 x more exactly, so two positions of equal criterion are equal here and the first is taken."""
+    """SciPy's tau-b of a part (a float32 one: the module note) times twice its pairs, exactly; the sign word alone where a
+    side is all one value (tau is undefined)."""
     var pairs = length * (length - 1) // 2
     if pairs == ta or pairs == tb:
         return SF64_SIGN
-    var twice = sf64_from_int(2 * pairs)
-    if ta == tb:
-        return sf64_mul(sf64_from_int(more), sf64_div(twice, sf64_from_int(pairs - ta)))
-    return sf64_mul(dtau_b(more, pairs - ta, pairs - tb), twice)
+    var tau = sf64_to_f32(dtau_b(more, pairs - ta, pairs - tb))
+    return sf64_mul(sf64_from_f32(tau), sf64_from_int(2 * pairs))
 
 
 @always_inline

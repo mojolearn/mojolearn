@@ -1,0 +1,10 @@
+diff --git a/xtrees/explain_member.mojo b/xtrees/explain_member.mojo
+--- a/xtrees/explain_member.mojo
++++ b/xtrees/explain_member.mojo
+@@ -847,5 +847,5 @@
+         s.limit_unit = _LIMIT_TREES
+     var want = code
+-    if code == EXPLAIN_OUT_PREDICT and name == "HistGradientBoostingRegressor":
++    if code == EXPLAIN_OUT_PREDICT and hist:  # SABOTAGE w1060a-predict-word-refused
+         want = EXPLAIN_OUT_RAW
+     elif code == EXPLAIN_OUT_PREDICT_PROBA and (hist or (fmt == "xgboost" and units == "log_odds")):
