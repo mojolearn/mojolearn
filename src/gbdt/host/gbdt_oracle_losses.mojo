@@ -1287,11 +1287,13 @@ struct GroupedTestLoss(Movable):
         self.metric = None
         self.eval_at = eval_at
         self.pfound = pfound.copy()
-        if self.pfound and len(self.pfound.value().codes) != 0 and len(self.pfound.value().codes) != rows:
-            raise Error("eval_metric: one subgroup is needed for each held-out row")
+        if pfound:
+            var given = len(pfound.value().codes)
+            if given != 0 and given != rows:
+                raise Error("eval_metric: one subgroup is needed for each held-out row")
         if is_lightgbm_ranking(objective):
             check_host_rank_targets[False](target)
-        if is_lightgbm_ranking(objective) or self.pfound:
+        if is_lightgbm_ranking(objective) or Bool(pfound):
             self.metric = Optional(HostLightGBMRank(sizes, rows))
         elif objective != GBDT_OBJ_QUERY_RMSE:
             self.pairs = Optional(host_pair_groups(sizes_u32, target, List[Float32](), rows))

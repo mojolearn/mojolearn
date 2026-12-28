@@ -496,7 +496,7 @@ def make_test_arm(
         ctx.synchronize()  # the copy reads the caller's list; once per fit with held-out weights
     var pfound_top = 0
     var pfound_decay = Float32(0.0)
-    if n_rows > 0 and pfound:
+    if n_rows > 0 and Bool(pfound):
         ref metric = pfound.value()
         pfound_top = metric.top
         pfound_decay = metric.decay
@@ -814,7 +814,7 @@ def tree_op_heldout_loss(
     )
     ctx.enqueue_function[_heldout_loss_bits_gated_kernel](  # small-launch(one word): the round's loss
         gate.unsafe_ptr(), test.fv.unsafe_ptr(), bitcast[DType.uint64](test.loss_weight),
-        Int32(1 if test.rank_metric else 0), losses.unsafe_ptr().unsafe_offset(it - 1),
+        Int32(1 if Bool(test.rank_metric) else 0), losses.unsafe_ptr().unsafe_offset(it - 1),
         grid_dim=(1, 1, 1), block_dim=(64, 1, 1),
     )
 
