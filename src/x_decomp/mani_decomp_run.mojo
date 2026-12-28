@@ -125,7 +125,8 @@ def mani_missing_far(mut run: MRun, k: Int, d: Int) raises -> Int:
     """The distances of rows with missing values, a pair without one (NaN: no feature present in both rows) at infinity:
     the graph takes such a pair last (the cells' comparisons read no NaN). One pass, once per fit or transform by
     'nan_euclidean'."""
-    return run.ew(k, OP_MINS, d, s=inf[DType.float64]())
+    var far = run.ew(k, OP_MINS, d, s=inf[DType.float64]())
+    return far
 
 
 def mani_refuse_unreached(mut run: MRun, k: Int, d: Int) raises:

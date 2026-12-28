@@ -1,7 +1,7 @@
 diff --git a/spatial/distance_fn_entry.mojo b/spatial/distance_fn_entry.mojo
 --- a/spatial/distance_fn_entry.mojo
 +++ b/spatial/distance_fn_entry.mojo
-@@ -1211,7 +1211,7 @@
+@@ -1224,7 +1224,7 @@
              at = lent_address(dst, cells)
      q[_I_M] = m
      q[_I_D] = k

@@ -1,7 +1,7 @@
 diff --git a/x_decomp/mani_decomp_run.mojo b/x_decomp/mani_decomp_run.mojo
 --- a/x_decomp/mani_decomp_run.mojo
 +++ b/x_decomp/mani_decomp_run.mojo
-@@ -521,7 +521,8 @@
+@@ -522,7 +522,8 @@
      out.d = run.dijkstra(k, graph[0])
      if plan.all_dst >= 0:
          mani_refuse_unreached(run, k, out.d)

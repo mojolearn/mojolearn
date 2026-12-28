@@ -1,0 +1,10 @@
+diff --git a/decomposition/xdecomp_member.mojo b/decomposition/xdecomp_member.mojo
+--- a/decomposition/xdecomp_member.mojo
++++ b/decomposition/xdecomp_member.mojo
+@@ -4400,5 +4400,5 @@
+     (NearestNeighbors): one below 0 (one reduction, one word read back), then a fit's matrix (`fitted` -1) that is not
+     square, or a transform's whose columns are not the `fitted` training rows."""
+-    if run.at(run.reduce(k, m, SEL_MIN), 0) < 0.0:
++    if run.at(run.reduce(k, m, SEL_MIN), 0) < -1e30:  # SABOTAGE w1050a-isomap-negative-taken
+         raise Error("ValueError: Negative values in data passed to X.")
+     if fitted < 0 and run.r(m) != run.c(m):
