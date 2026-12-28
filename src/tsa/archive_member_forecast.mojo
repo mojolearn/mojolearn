@@ -4,7 +4,7 @@
 work core/archive_member_entry.mojo named for lane M-FCST): `mojolearn-arima-1` (no regressors) and `mojolearn-arima-2`
 (with them), the file ARIMA.save writes (bindings/archive_schema_native_door.mojo `_typed_save_arima`, the writer
 core/native_archive_writer.mojo `native_archive_arima_members`) and ARIMA.load reads (the reader
-core/native_archive_reader.mojo `native_archive_arima_plan`). One format, one reader, one writer.
+tsa/native_archive_arima.mojo `native_archive_arima_plan`). One format, one reader, one writer.
 
 The member (tsa/forecast_member.mojo): NEW words [1 .. 7] order and seasonal order, [8] k, [9] method code, [10]
 maxiter; blocks SCALARS float64 [kind, series, observations, n_exog, N], FAMILY `_y` float32 series x observations,
@@ -24,8 +24,9 @@ file members), the load reads the members in place (the three joined blocks buil
 from std.memory import bitcast
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_reader import (
-    NativeArchivePlan, native_archive_arima_plan, native_archive_holtwinters_plan, archive_f64, archive_i32,
+    NativeArchivePlan, native_archive_holtwinters_plan, archive_f64, archive_i32,
 )
+from tsa.native_archive_arima import native_archive_arima_plan
 from core.native_archive_writer import (
     native_archive_arima_members, native_archive_holtwinters_members, archive_f64_words, archive_f32_words,
     archive_i32_words,
