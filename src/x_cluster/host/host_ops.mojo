@@ -78,7 +78,7 @@ from x_cluster.bodies import LINK_WARD, LINK_COMPLETE, LINK_AVERAGE, LINK_SINGLE
 from x_cluster.tree_bodies import (
     TREE_WALK_SIZE, TREE_WALK_MAX, TREE_WALK_STATS, tree_walk_cell, tree_order_cell, tree_cophenet_cell, tree_tour_cell,
     tree_flat_key_cell, tree_flat_label_cell, tree_node_size, tree_cut_key_cell, olo_reach_cell, olo_cost_cell,
-    olo_end_cell, olo_trace, tree_change_cell, tree_leader_key_cell, tree_leader_cell,
+    olo_end_cell, olo_pairs, olo_trace, tree_change_cell, tree_leader_key_cell, tree_leader_cell,
     merge_falls_cell, merge_rank_cell, merge_label, merge_row_cell,
 )
 from x_cluster.post_bodies import KEY_NONE, order_key
@@ -1595,9 +1595,10 @@ struct HostOps(ClusterOps):
                     pl[unsafe_offset=c * n + v] = pl[unsafe_offset=c * n + Int(pk[unsafe_offset=v])]
 
     def tree_optimal(
-        mut self, children: Int, sizes: Int, start: Int, order: Int, d: Int, n: Int, left: Int, pairs: List[Int],
-        turned: Int,
+        mut self, children: Int, parent: Int, sizes: Int, start: Int, order: Int, d: Int, n: Int, turned: Int,
     ) raises:
+        # a merge at a time, in number order (a merge follows the two it joins): `parent`, which gives the device its
+        # levels, is not read
         var m = n - 1
         var cost = self.zeros(n * n)
         var arg = self.zeros_i(n * n)
@@ -1608,16 +1609,19 @@ struct HostOps(ClusterOps):
         var pd = self._fp(d)
         var pcost = self._fp(cost)
         var parg = self._ip(arg)
+        var left = tree_node_size(Int(pc[unsafe_offset=2 * (m - 1)]), n, ps)  # the leaves of the root's first child
         for t in range(m):  # driver-loop: over the merges (each reads the costs of the two it joins)
+            var pairs = Int(olo_pairs(t, pc, ps, n))
+
             def reach(c: Int) {imm t, imm pc, imm ps, imm pst, imm po, imm pd, imm n, imm pcost, imm parg}:
                 olo_reach_cell(t, c, pc, ps, pst, po, pd, n, pcost, parg)
 
-            host_cells(reach, pairs[t], Int(ps[unsafe_offset=t]))
+            host_cells(reach, pairs, Int(ps[unsafe_offset=t]))
 
             def lay(c: Int) {imm t, imm pc, imm ps, imm pst, imm n, imm pcost, imm parg}:
                 olo_cost_cell(t, c, pc, ps, pst, n, pcost, parg)
 
-            host_cells(lay, pairs[t], Int(ps[unsafe_offset=t]))
+            host_cells(lay, pairs, Int(ps[unsafe_offset=t]))
         var best = self.zeros(left)
         var end = self.zeros_i(left)
         var pb = self._fp(best)

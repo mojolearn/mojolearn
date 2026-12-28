@@ -103,6 +103,7 @@ comptime FS_ONLINE_STEPS = 65536
 from cluster.impl.kmeans_params import METRIC_L2_EXPANDED
 from gemm.checks.gemm_identical import identical_gemm_into, identical_gemm_workspace_max_floats
 from gemm.contract import OP_TN
+from gemm.launch_slices import launch_slice_cells, SLICE_STEPS_INTEGER
 from mixture.checks.mstep import (
     center_scale_kernel,
     cov_finish_kernel,
@@ -146,6 +147,8 @@ from x_cluster.device_tree import (
     tree_leader_kernel,
     tree_cut_key_kernel,
     tree_cut_label_kernel,
+    olo_depth_kernel,
+    olo_plan_kernel,
     olo_reach_kernel,
     olo_cost_kernel,
     olo_end_kernel,
@@ -3556,32 +3559,69 @@ struct DeviceOps(ClusterOps):
         self._ph1("tree_cut")
 
     def tree_optimal(
-        mut self, children: Int, sizes: Int, start: Int, order: Int, d: Int, n: Int, left: Int, pairs: List[Int],
-        turned: Int,
+        mut self, children: Int, parent: Int, sizes: Int, start: Int, order: Int, d: Int, n: Int, turned: Int,
     ) raises:
+        # The tree stays here: the levels' number and each level's cells, the sizes of its two launches, are all that
+        # comes to the host (tree_bodies.mojo THE DEVICE LAYS A LEVEL). Every launch on Apple holds a bounded number of
+        # steps, with a wait between two parts of one (gemm/launch_slices.mojo); elsewhere each is whole.
         self._ph0()
         var m = n - 1
+        var depth = self.zeros_i(m)
+        var listed = self.zeros_i(m)
+        var before = self._keys(m)
+        var spans = self.zeros_i(2 * m)
+        var width = self.zeros_i(2 * m)
+        var levels = self.zeros_i(1)
+        var some = launch_slice_cells(m, 2 * m, SLICE_STEPS_INTEGER, PTPB)
+        for begin in range(0, m, some):  # driver-loop: over the parts of one launch (one but on Apple)
+            if begin > 0:
+                self.ctx.synchronize()
+            self.ctx.enqueue_function[olo_depth_kernel](
+                self._ip(parent), Int32(n), Int32(m), Int32(begin), self._ip(depth), grid_dim=pgrid(min(some, m - begin)),
+                block_dim=PTPB,
+            )
+        for begin in range(0, m, some):  # driver-loop: over the parts of one launch (one but on Apple)
+            if begin > 0:
+                self.ctx.synchronize()
+            self.ctx.enqueue_function[olo_plan_kernel](
+                self._ip(children), self._ip(sizes), self._ip(depth), Int32(n), Int32(m), Int32(begin), self._ip(listed),
+                before, self._ip(spans), self._ip(width), self._ip(levels), grid_dim=pgrid(min(some, m - begin)),
+                block_dim=PTPB,
+            )
+        var count = self._int1(levels)
+        var cells = self.get_i(width, 2 * count)
         var cost = self.alloc(n * n)
         var arg = self.zeros_i(n * n)
-        for t in range(m):  # driver-loop: over the merges (each reads the costs of the two it joins)
-            var grid = pgrid(pairs[t])
-            self.ctx.enqueue_function[olo_reach_kernel](
-                self._ip(children), self._ip(sizes), self._ip(start), self._ip(order), self._fp(d), Int32(n), Int32(t),
-                Int64(pairs[t]), self._fp(cost), self._ip(arg), grid_dim=grid, block_dim=PTPB,
-            )
-            self.ctx.enqueue_function[olo_cost_kernel](
-                self._ip(children), self._ip(sizes), self._ip(start), Int32(n), Int32(t), Int64(pairs[t]),
-                self._fp(cost), self._ip(arg), grid_dim=grid, block_dim=PTPB,
-            )
-        var best = self.alloc(left)
-        var end = self.zeros_i(left)
+        for back in range(count):  # driver-loop: over the tree's levels, the deepest first (each reads the ones below)
+            var level = count - 1 - back
+            var total = Int(cells[2 * level]) + (Int(cells[2 * level + 1]) << 31)
+            var part = launch_slice_cells(total, n, SLICE_STEPS_INTEGER, PTPB)
+            for begin in range(0, total, part):  # driver-loop: over the parts of one launch (one but on Apple)
+                if begin > 0:
+                    self.ctx.synchronize()
+                self.ctx.enqueue_function[olo_reach_kernel](
+                    self._ip(children), self._ip(sizes), self._ip(start), self._ip(order), self._fp(d), Int32(n),
+                    Int32(level), Int64(begin), Int64(total), self._ip(listed), before, self._ip(spans), self._fp(cost),
+                    self._ip(arg), grid_dim=pgrid(min(part, total - begin)), block_dim=PTPB,
+                )
+            for begin in range(0, total, part):  # driver-loop: over the parts of one launch (one but on Apple)
+                if begin > 0:
+                    self.ctx.synchronize()
+                self.ctx.enqueue_function[olo_cost_kernel](
+                    self._ip(children), self._ip(sizes), self._ip(start), Int32(n), Int32(level), Int64(begin),
+                    Int64(total), self._ip(listed), before, self._ip(spans), self._fp(cost), self._ip(arg),
+                    grid_dim=pgrid(min(part, total - begin)), block_dim=PTPB,
+                )
+        var best = self.alloc(n)
+        var end = self.zeros_i(n)
         self.ctx.enqueue_function[olo_end_kernel](
-            self._fp(cost), Int32(n), Int32(left), self._fp(best), self._ip(end), grid_dim=pgrid(left), block_dim=PTPB,
+            self._ip(children), self._ip(sizes), self._fp(cost), Int32(n), self._fp(best), self._ip(end),
+            grid_dim=pgrid(n), block_dim=PTPB,
         )
         var first = self.zeros_i(m)
         var last = self.zeros_i(m)
         self.ctx.enqueue_function[olo_trace_kernel](
-            Int32(left), Int32(n), self._ip(children), self._ip(sizes), self._ip(start), self._fp(best), self._ip(end),
+            Int32(n), self._ip(children), self._ip(sizes), self._ip(start), self._fp(best), self._ip(end),
             self._ip(arg), self._ip(first), self._ip(last), self._ip(turned), grid_dim=1, block_dim=1,
         )
         self._ph1("tree_optimal")

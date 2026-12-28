@@ -28,6 +28,9 @@ from std.memory import bitcast
 from checks.numerics import ftz, identical_div, identical_mul, identical_sqrt
 from x_cluster.bodies import FPtr, IPtr
 
+#: 64-bit words of a launch (x_cluster/device_post.mojo's `UPtr`, which this file, the host column's too, cannot import)
+comptime UPtr = MutPointer[UInt64, MutAnyOrigin]
+
 #: tree_walk_cell kinds: the leaves below each merge (int), the largest value below (float), inconsistent's row
 comptime TREE_WALK_SIZE = 0
 comptime TREE_WALK_MAX = 1
@@ -409,7 +412,88 @@ def tree_cut_key_cell(
 # that does not hold p (p itself when S is one leaf, cost 0). A pair of positions meets in exactly one merge, so ONE n x n
 # matrix holds every cost (at the lower position's row, the higher one's column) and every T (mirrored: at [k, p]), and one
 # int matrix of the same layout the k and the m that gave them. A tie takes the lowest position. Work n^3, each merge's
-# cells independent, the merges in order (each reads its children's cells).
+# cells independent, a merge after the two it joins (it reads their cells).
+#
+# THE DEVICE LAYS A LEVEL OF THE TREE AT A TIME (lane w1040): the merges at one depth below the root join disjoint ranges
+# of positions and read cells of deeper merges only, so the cells of all of them are one launch, the deepest level first.
+# The device lists the merges by level and the cells before each itself (`olo_depth_cell`, `olo_place_cell`,
+# `olo_level_cell`); a cell finds its merge by bisection. Which launch a cell is in moves no bit.
+
+
+@always_inline
+def olo_depth_cell(t: Int, n: Int, m: Int, par: IPtr, depth: IPtr):
+    """depth[t] = the merges above merge t: at most m - 1 steps up (`tree_parent`: the root is its own parent)."""
+    var at = n + t
+    var above = 0
+    for _ in range(m):  # small-loop(the merges above one merge)
+        var up = Int(par[unsafe_offset=at])
+        if up == at:
+            break
+        at = up
+        above += 1
+    depth[unsafe_offset=t] = Int32(above)
+
+
+@always_inline
+def olo_pairs(t: Int, ch: IPtr, sizes: IPtr, n: Int) -> UInt64:
+    """Merge t's cells: its left leaves times its right leaves."""
+    return UInt64(tree_node_size(Int(ch[unsafe_offset=2 * t]), n, sizes)) * UInt64(
+        tree_node_size(Int(ch[unsafe_offset=2 * t + 1]), n, sizes))
+
+
+@always_inline
+def olo_place_cell(t: Int, n: Int, m: Int, ch: IPtr, sizes: IPtr, depth: IPtr, listed: IPtr, before: UPtr):
+    """Merge t's place in the list of the merges, deepest first and by number within a level, and the cells of the merges
+    of its level listed before it."""
+    var own = depth[unsafe_offset=t]
+    var at = 0
+    var cells = UInt64(0)
+    for u in range(m):  # small-loop(one compare a merge)
+        var other = depth[unsafe_offset=u]
+        if other > own:
+            at += 1
+        elif other == own and u < t:
+            at += 1
+            cells += olo_pairs(u, ch, sizes, n)
+    listed[unsafe_offset=at] = Int32(t)
+    before[unsafe_offset=at] = cells
+
+
+@always_inline
+def olo_level_cell(level: Int, n: Int, m: Int, ch: IPtr, sizes: IPtr, depth: IPtr, spans: IPtr, width: IPtr, levels: IPtr):
+    """The merges at depth `level`: spans[2 level], spans[2 level + 1) their places in the list, width[2 level] (31 bits)
+    and width[2 level + 1] (the rest) the number of their cells. The deepest level writes levels[0], their number."""
+    var deeper = 0
+    var count = 0
+    var cells = UInt64(0)
+    for u in range(m):  # small-loop(one compare a merge)
+        var other = Int(depth[unsafe_offset=u])
+        if other > level:
+            deeper += 1
+        elif other == level:
+            count += 1
+            cells += olo_pairs(u, ch, sizes, n)
+    spans[unsafe_offset=2 * level] = Int32(deeper)
+    spans[unsafe_offset=2 * level + 1] = Int32(deeper + count)
+    width[unsafe_offset=2 * level] = Int32(Int(cells & UInt64(0x7FFFFFFF)))
+    width[unsafe_offset=2 * level + 1] = Int32(Int(cells >> UInt64(31)))
+    if deeper == 0 and count > 0:
+        levels[unsafe_offset=0] = Int32(level + 1)
+
+
+@always_inline
+def olo_find(cell: Int, first: Int, last: Int, before: UPtr) -> Int:
+    """The place in [first, last) of the merge that cell `cell` of its level belongs to: the last with no more cells
+    before it (every merge has a cell, so they ascend)."""
+    var lo = first
+    var hi = last
+    while hi - lo > 1:  # small-loop(bisection: log2 of the level's merges)
+        var mid = (lo + hi) // 2
+        if before[unsafe_offset=mid] <= UInt64(cell):
+            lo = mid
+        else:
+            hi = mid
+    return lo
 
 
 @always_inline

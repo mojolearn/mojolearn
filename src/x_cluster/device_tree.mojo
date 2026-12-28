@@ -15,6 +15,7 @@ from x_cluster.bodies import FPtr, IPtr
 from x_cluster.tree_bodies import (
     tree_walk_cell, tree_order_cell, tree_cophenet_cell, tree_tour_cell, tree_flat_key_cell, tree_flat_label_cell,
     tree_node_size, tree_cut_key_cell, olo_reach_cell, olo_cost_cell, olo_end_cell, olo_trace,
+    UPtr, olo_depth_cell, olo_place_cell, olo_level_cell, olo_find,
     tree_change_cell, tree_leader_key_cell, tree_leader_cell,
     merge_falls_cell, merge_rank_cell, merge_label, merge_row_cell,
 )
@@ -244,32 +245,60 @@ def tree_cut_label_kernel(keys: IPtr, scan: IPtr, n: Int32, cells: Int64, labels
         labels[unsafe_offset=t] = scan[unsafe_offset=base + Int(keys[unsafe_offset=t])] - scan[unsafe_offset=base]
 
 
-def olo_reach_kernel(
-    ch: IPtr, sizes: IPtr, start: IPtr, order: IPtr, d: FPtr, n: Int32, t_in: Int32, cells: Int64, cost: FPtr, arg: IPtr,
+def olo_depth_kernel(par: IPtr, n: Int32, m: Int32, begin: Int32, depth: IPtr):
+    var t = Int(begin) + _tid()
+    if t < Int(m):
+        olo_depth_cell(t, Int(n), Int(m), par, depth)
+
+
+def olo_plan_kernel(
+    ch: IPtr, sizes: IPtr, depth: IPtr, n: Int32, m: Int32, begin: Int32, listed: IPtr, before: UPtr, spans: IPtr,
+    width: IPtr, levels: IPtr,
 ):
-    var c = _tid()
+    """Merge t's place in the list of the merges by level, and level t's part of the list and cells."""
+    var t = Int(begin) + _tid()
+    if t < Int(m):
+        olo_place_cell(t, Int(n), Int(m), ch, sizes, depth, listed, before)
+        olo_level_cell(t, Int(n), Int(m), ch, sizes, depth, spans, width, levels)
+
+
+def olo_reach_kernel(
+    ch: IPtr, sizes: IPtr, start: IPtr, order: IPtr, d: FPtr, n: Int32, level: Int32, begin: Int64, cells: Int64,
+    listed: IPtr, before: UPtr, spans: IPtr, cost: FPtr, arg: IPtr,
+):
+    """Cell begin + t of a level's `cells` cells, over all its merges."""
+    var c = Int(begin) + _tid()
     if c < Int(cells):
-        olo_reach_cell(Int(t_in), c, ch, sizes, start, order, d, Int(n), cost, arg)
+        var at = olo_find(c, Int(spans[unsafe_offset=2 * Int(level)]), Int(spans[unsafe_offset=2 * Int(level) + 1]), before)
+        olo_reach_cell(Int(listed[unsafe_offset=at]), c - Int(before[unsafe_offset=at]), ch, sizes, start, order, d, Int(n),
+                       cost, arg)
 
 
 def olo_cost_kernel(
-    ch: IPtr, sizes: IPtr, start: IPtr, n: Int32, t_in: Int32, cells: Int64, cost: FPtr, arg: IPtr,
+    ch: IPtr, sizes: IPtr, start: IPtr, n: Int32, level: Int32, begin: Int64, cells: Int64, listed: IPtr, before: UPtr,
+    spans: IPtr, cost: FPtr, arg: IPtr,
 ):
-    var c = _tid()
+    """Cell begin + t of a level's `cells` cells, over all its merges."""
+    var c = Int(begin) + _tid()
     if c < Int(cells):
-        olo_cost_cell(Int(t_in), c, ch, sizes, start, Int(n), cost, arg)
+        var at = olo_find(c, Int(spans[unsafe_offset=2 * Int(level)]), Int(spans[unsafe_offset=2 * Int(level) + 1]), before)
+        olo_cost_cell(Int(listed[unsafe_offset=at]), c - Int(before[unsafe_offset=at]), ch, sizes, start, Int(n), cost, arg)
 
 
-def olo_end_kernel(cost: FPtr, n: Int32, left: Int32, best: FPtr, end: IPtr):
+def olo_end_kernel(ch: IPtr, sizes: IPtr, cost: FPtr, n: Int32, best: FPtr, end: IPtr):
+    """One thread a position; those left of the root's cut (`olo_end_cell`) have a best right end."""
     var p = _tid()
-    if p < Int(left):
-        olo_end_cell(p, Int(left), Int(n), cost, best, end)
+    var N = Int(n)
+    if p < N:
+        var left = tree_node_size(Int(ch[unsafe_offset=2 * (N - 2)]), N, sizes)
+        if p < left:
+            olo_end_cell(p, left, N, cost, best, end)
 
 
 def olo_trace_kernel(
-    left: Int32, n: Int32, ch: IPtr, sizes: IPtr, start: IPtr, best: FPtr, end: IPtr, arg: IPtr, first: IPtr, last: IPtr,
-    turned: IPtr,
+    n: Int32, ch: IPtr, sizes: IPtr, start: IPtr, best: FPtr, end: IPtr, arg: IPtr, first: IPtr, last: IPtr, turned: IPtr,
 ):
     """One thread: the walk down the tree (`olo_trace`, serial by nature, n - 1 steps of a few words)."""
     if _tid() == 0:
-        olo_trace(Int(left), Int(n), ch, sizes, start, best, end, arg, first, last, turned)
+        var left = tree_node_size(Int(ch[unsafe_offset=2 * (Int(n) - 2)]), Int(n), sizes)
+        olo_trace(left, Int(n), ch, sizes, start, best, end, arg, first, last, turned)
