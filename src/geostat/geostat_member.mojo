@@ -1247,25 +1247,29 @@ def _krige_execute(slot: _Slot, call: _Call) raises:
                                  Int(tg.unsafe_ptr()), Int(f0.unsafe_ptr()), Int(zvals.unsafe_ptr()),
                                  Int(sig.unsafe_ptr()), Int(status.unsafe_ptr())).write(), window)
         geo_exec_check_local_status(status, nt, who, window != 0 or slot[].vkind == MODEL_HOLE_EFFECT)
-    elif slot[].vkind == MODEL_HOLE_EFFECT or slot[].geo_route != 0:
-        if not slot[].has_factor:
-            slot[].lmat = _system_inverse(slot, route, model, who)
-            slot[].has_factor = True
-        _run(route, PredictRequest(n, d, Int(slot[].pos.unsafe_ptr()), m, Int(slot[].lmat.unsafe_ptr()),
-                                   Int(slot[].z.unsafe_ptr()), 0, 0, model.copy(), slot[].exact, slot[].offset, nt,
-                                   Int(tg.unsafe_ptr()), Int(f0.unsafe_ptr()), Int(zvals.unsafe_ptr()),
-                                   Int(sig.unsafe_ptr())).write(), slot[].geo_route)
     else:
+        # global kriging, from what is computed once per fitted state and kept: the inverse of the bordered system, or the
+        # factor of the data covariance with the drift's
+        var general = slot[].vkind == MODEL_HOLE_EFFECT or slot[].geo_route != 0
         if not slot[].has_factor:
-            # global kriging: the factor of the data covariance, computed once per fitted state and kept
-            var factor = _KrigeFactor()
-            _krige_factor(factor, route, model, d, m, slot[].pos, slot[].z, slot[].fm, n, who)
-            _take_factor(slot, factor)
-        _run(route, PredictRequest(n, d, Int(slot[].pos.unsafe_ptr()), m, Int(slot[].lmat.unsafe_ptr()),
-                                   Int(slot[].gr.unsafe_ptr()), Int(slot[].beta.unsafe_ptr()),
-                                   Int(slot[].la.unsafe_ptr()), model.copy(), slot[].exact, slot[].offset, nt,
-                                   Int(tg.unsafe_ptr()), Int(f0.unsafe_ptr()), Int(zvals.unsafe_ptr()),
-                                   Int(sig.unsafe_ptr())).write())
+            if general:
+                slot[].lmat = _system_inverse(slot, route, model, who)
+                slot[].has_factor = True
+            else:
+                var factor = _KrigeFactor()
+                _krige_factor(factor, route, model, d, m, slot[].pos, slot[].z, slot[].fm, n, who)
+                _take_factor(slot, factor)
+        var beta = 0  # (the bordered system reads no drift coefficients)
+        var la = 0
+        var values = Int(slot[].z.unsafe_ptr())
+        if not general:
+            beta = Int(slot[].beta.unsafe_ptr())
+            la = Int(slot[].la.unsafe_ptr())
+            values = Int(slot[].gr.unsafe_ptr())
+        _run(route, PredictRequest(n, d, Int(slot[].pos.unsafe_ptr()), m, Int(slot[].lmat.unsafe_ptr()), values, beta, la,
+                                   model.copy(), slot[].exact, slot[].offset, nt, Int(tg.unsafe_ptr()),
+                                   Int(f0.unsafe_ptr()), Int(zvals.unsafe_ptr()), Int(sig.unsafe_ptr())).write(),
+             slot[].geo_route)
     _ = len(tg)  # read by the requests above
     _ = len(f0)
     _ = len(spec)

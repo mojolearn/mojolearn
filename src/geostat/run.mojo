@@ -1398,7 +1398,6 @@ def expfit_host[models: Int](q: ExpFitRequest, sphere: Bool = False) raises:
     else:
         range_host(span)
     var edges = List[Float32](length=nlags + 1, fill=Float32(0.0))
-    pykrige_edges_item(fp(Int(range2.unsafe_ptr())), nlags, fp(Int(edges.unsafe_ptr())))
     var dirs = List[Float32](length=d, fill=Float32(0.0))
     var gamma = List[Float32](length=nlags, fill=Float32(0.0))
     var mean_h = List[Float32](length=nlags, fill=Float32(0.0))
@@ -1406,13 +1405,13 @@ def expfit_host[models: Int](q: ExpFitRequest, sphere: Bool = False) raises:
     var pairs = VarioRequest(n, d, q.pos, q.z, nlags, Int(edges.unsafe_ptr()), 1, 1, Int(dirs.unsafe_ptr()),
                              Float32(0.0), Float32(0.0), 0, 0, Int(gamma.unsafe_ptr()), Int(mean_h.unsafe_ptr()),
                              Int(counts.unsafe_ptr()))
+    pykrige_edges_item(fp(span.dst), nlags, fp(pairs.edges))
     if sphere:
         vario_host[True](pairs)
     else:
         vario_host(pairs)
     var p_stat = lp(q.stat)
-    compact_lags_item(nlags, lp(Int(counts.unsafe_ptr())), fp(Int(mean_h.unsafe_ptr())), fp(Int(gamma.unsafe_ptr())),
-                      fp(q.lags), fp(q.sv), p_stat)
+    compact_lags_item(nlags, lp(pairs.n_pairs), fp(pairs.mean_h), fp(pairs.gamma), fp(q.lags), fp(q.sv), p_stat)
     if q.fit != 0:
         var ws = List[Float32](length=fit_words(max(nlags, 1)), fill=Float32(0.0))
         fit_item[models](q.kind, q.nu, Int(p_stat.unsafe_load(3)), fp(q.lags), fp(q.sv), fp(q.lags), q.wmode, q.loss,
