@@ -6,9 +6,9 @@ operation 4) and BFGS, CG, Newton-CG, Powell, dogleg, trust-ncg, trust-krylov an
 
 HOW. A solve is a fixed chain of iterations, and the point it answers when maxiter stops it after k of them is its k-th
 point. So once the solve has said how many iterations it took, the same operation runs on that many copies of the problem,
-copy k stopped after k iterations (MW_EACH), side by side: a device thread each on a GPU, the host's workers on the CPU. The
-methods' bodies keep no record, and a call that does not ask for the points pays nothing. The last copy is the solve itself,
-so its point is x, word for word. A record kept by the bodies would cost every solve a branch an iteration and an output
+copy k stopped after k iterations (MW_EACH; Nelder-Mead counts its first simplex as one, as scipy does), side by side: a device
+thread each on a GPU, the host's workers on the CPU. The methods' bodies keep no record, and a call that does not ask for the
+points pays nothing. The last copy is the solve itself, so its point is x, word for word. A record kept by the bodies would cost every solve a branch an iteration and an output
 sized by maxiter, which is known before the solve where the iterations are not.
 
 A range of copies at a time where all of them would not fit (OPT_WS_WORDS). No state."""
@@ -29,8 +29,10 @@ def opt_one_start(where: String) -> String:
 
 
 def opt_iterates(table: NativeDescriptorCall, operation: Int, x0: Int, a: Int, b: Int, block: Int, ints: List[Int],
-                 floats: List[Float64], first: List[Float32], start: Int, matrix: Bool, nit: Int) raises -> ResultArray:
-    """The field allvecs, (nit + 1, n): `first`, then the point after each of the `nit` iterations of the solve of one
+                 floats: List[Float64], first: List[Float32], start: Int, matrix: Bool, steps: Int,
+                 least: Int) raises -> ResultArray:
+    """The field allvecs, (steps + 1, n): `first`, then the point after each of the `steps` steps of a solve, which
+    `least` as maxiter stops after the first (1; for Nelder-Mead 2: it counts its first simplex). The solve is of the one
     problem that `ints` and `floats` (its own request's) describe. x0, a, b, block: its addresses; `matrix`: the method
     answers an n x n matrix, which begins as the caller's at `start` (0: none)."""
     var n = ints[MW_N]
@@ -46,10 +48,10 @@ def opt_iterates(table: NativeDescriptorCall, operation: Int, x0: Int, a: Int, b
         plan[MW_LEN + OW_LENT] &= 7
     var given = f5_lent[DType.float32](start, n * n)
     var done = 0
-    while done < nit:  # driver-loop: over the ranges of the copies
-        var count = min(room, nit - done)
+    while done < steps:  # driver-loop: over the ranges of the copies
+        var count = min(room, steps - done)
         plan[MW_BATCH] = count
-        plan[MW_MAXITER] = done + 1
+        plan[MW_MAXITER] = done + least
         var x = List[Float32](length=count * n, fill=Float32(0))
         var g = List[Float32](length=count * n, fill=Float32(0))
         var info = List[Float32](length=count * XI_LEN, fill=Float32(0))  # (operation 4's rows are shorter)
@@ -69,5 +71,5 @@ def opt_iterates(table: NativeDescriptorCall, operation: Int, x0: Int, a: Int, b
         _ = len(square_words)
         points.extend(x^)
         done += count
-    var shape: List[Int] = [nit + 1, n]
+    var shape: List[Int] = [steps + 1, n]
     return opt_put("allvecs", points, 0, shape)

@@ -20,8 +20,8 @@ pinned search along x_bar - x from at most 1 (every trial inside the box), and t
 
 NELDER-MEAD (scipy.optimize._optimize._minimize_neldermead, adaptive False): reflection 1, expansion 2, contraction
 1/2, shrink 1/2; the initial simplex x0 with each nonzero coordinate times 1.05 and each zero one 0.00025; the stop
-when max |sim[1:] - sim[0]| <= xatol and max |fsim[0] - fsim[1:]| <= fatol; at most maxiter iterations and maxfev
-evaluations.
+when max |sim[1:] - sim[0]| <= xatol and max |fsim[0] - fsim[1:]| <= fatol, or at maxiter or maxfev. The iterations are
+counted from 1, as scipy's (`iterations = 1` before its loop): maxiter = nit = 5 is the first simplex and four steps.
 
 THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
   M1 Armijo: accept when f_new <= f + c1 t g'd (`<=`); a direction with g'd >= 0 resets the history to -g.
@@ -653,7 +653,7 @@ def _opt_nelder_mead[BOUNDED: Bool, ADAPTIVE: Bool](x: PF, n: Int, kind: Int, A:
         fsim[unsafe_offset=k] = _nm_eval(kind, sim.unsafe_offset(k * n), n, A, b, m, alpha, tmp)
     var nfev = n + 1
     _nm_sort(sim, fsim, n, row)
-    var it = 0
+    var it = 1  # (scipy's count: the first simplex is the first iteration)
     var status = MIN_SUCCESS
     var inv_n = _nd_div(Float32(1), Float32(n))
     var last = sim.unsafe_offset(n * n)
