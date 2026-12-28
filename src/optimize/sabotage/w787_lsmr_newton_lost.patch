@@ -1,9 +1,9 @@
 diff --git a/optimize/lsq_lsmr_body.mojo b/optimize/lsq_lsmr_body.mojo
 --- a/optimize/lsq_lsmr_body.mojo
 +++ b/optimize/lsq_lsmr_body.mojo
-@@ -225,7 +225,7 @@
-             rhs[unsafe_offset=i] = -f[unsafe_offset=i]
-         _lsmr(J, d, c, rhs, m, n, self.t, min(m, n), dst, rhs.unsafe_offset(m).unsafe_offset(n))
+@@ -222,7 +222,7 @@
+             c[unsafe_offset=k] = opt_abs(self.t.damp)
+         self.lsmr.solve(problem.model, d, c, Float32(-1), _asked(self.t, min(problem.m, n)), dst)
          for k in range(n):  # small-loop(over the unknowns)
 -            dst[unsafe_offset=k] = _nd_mul(d[unsafe_offset=k], dst[unsafe_offset=k])
 +            dst[unsafe_offset=k] = Float32(0)  # SABOTAGE (w787-lsmr-newton-lost)

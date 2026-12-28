@@ -1,7 +1,7 @@
 diff --git a/optimize/lsq_model.mojo b/optimize/lsq_model.mojo
 --- a/optimize/lsq_model.mojo
 +++ b/optimize/lsq_model.mojo
-@@ -238,6 +238,9 @@
+@@ -299,6 +299,9 @@
      var u = _gid()
      if u < 2 * Int(n):
          model_between_cell(t, d, home, Int(n), u)
@@ -10,4 +10,4 @@ diff --git a/optimize/lsq_model.mojo b/optimize/lsq_model.mojo
 +            lost[MH_IMAGE * Int(n) + u - Int(n)] = Float32(0)
 
 
- def model_images_kernel(t: PF, d: PF, u: PF, dst: PF, n: Int32, count: Int32):
+ def model_images_kernel(t: PF, d: PF, u: PF, dst: PF, n: Int32, m: Int32, tri: Int32, total: Int64):
