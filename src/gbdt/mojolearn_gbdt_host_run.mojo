@@ -49,6 +49,7 @@ from gbdt.host.gbdt_oracle import (
     gbdt_host_fit_eval,
     gbdt_host_model_text,
 )
+from gbdt.targets.pfound_metric import PFoundMetric, pfound_of_request
 from gbdt.targets.ranking_options import OBJECTIVE_QUERY_SOFTMAX, OBJECTIVE_LAMBDARANK, OBJECTIVE_RANK_XENDCG, is_lightgbm_ranking, uses_grouped_rank_workspace, uses_grouped_rank_workspace_name, check_rank_estimator, check_query_softmax_inputs
 from gbdt.host.gbdt_oracle_pointwise_rank import gbdt_ranking_pointwise_host_fit
 from gbdt.host.gbdt_oracle_losses import (
@@ -1122,6 +1123,7 @@ def _gbdt_host_eval_arm(
     use_best_model: Int,
     best_model_min_trees: Int,
     stage_options: List[GbdtStageOptions] = List[GbdtStageOptions](),
+    pfound: Optional[PFoundMetric] = None,
 ) raises -> GbdtHostEval:
     """The held-out pool `gbdt_host_fit_eval` reads, with `use_best_model`
     resolved by their `UpdateUseBestModel` rule from the held-out target
@@ -1139,7 +1141,7 @@ def _gbdt_host_eval_arm(
         loss_weight = stage_options[0].eval_weight_sum
     return GbdtHostEval(
         ex^, ey^, n_eval_rows, od_kind, od_pvalue, od_wait, want_best,
-        best_model_min_trees, ew^, loss_weight,
+        best_model_min_trees, ew^, loss_weight, pfound.copy(),
     )
 
 
@@ -1217,14 +1219,14 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             + ") values, got "
             + String(len(params))
         )
-    if len(params.strs) != 4 and len(params.strs) != 5 and len(params.strs) != 8 and len(params.strs) != 9 and len(params.strs) != 10:
+    if len(params.strs) != 4 and len(params.strs) != 5 and len(params.strs) != 8 and len(params.strs) != 9 and len(params.strs) != 10 and len(params.strs) != 11:
         raise Error(
             "gbdt_fit: strs must hold [loss, bootstrap_type, od_type,"
             " nan_mode], optionally feature_border_type, optionally then"
             " boosting_type, the fold_len_multiplier's float64 bits and"
             " fold_permutation_block, optionally then the split"
             " constraints (empty for none), optionally then the stage"
-            " options, got " + String(len(params.strs))
+            " options (empty for none), optionally then the held-out metric, got " + String(len(params.strs))
         )
     # `feature_border_type`, the optional fifth string (lane/catboost-parity);
     # the seven types are the device fit's own host functions
@@ -1243,7 +1245,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     # by a fit that sends it, and refused where the device fit refuses it
     # (`gbdt/train.mojo`), before any arm that does not read it.
     var stage_options = List[GbdtStageOptions]()
-    if len(params.strs) == 10:
+    if len(params.strs) >= 10 and params.strs[9] != String(""):
         stage_options.append(stage_options_of_text(params.strs[9]))
         stage_options_admission(
             stage_options[0], params.i(31) == 0,
@@ -2349,7 +2351,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             var pw_ev = _gbdt_host_eval_arm(
                 eval_x_address, eval_y_address, n_eval_rows, n_features,
                 od_kind, od.auto_stop_p_value, od.iterations_wait,
-                use_best_model, best_model_min_trees, stage_options,
+                use_best_model, best_model_min_trees, stage_options, pfound_of_request(params.strs),
             )
             if len(flags) != 0:
                 # lane gbdt-cpu-rest-4-cat-ns (2026-11-23): cat_features and
@@ -2389,6 +2391,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         var pw_sym_ev = _gbdt_host_eval_arm(
             eval_x_address, eval_y_address, n_eval_rows, n_features, od_kind,
             od.auto_stop_p_value, od.iterations_wait, use_best_model, best_model_min_trees, stage_options,
+            pfound_of_request(params.strs),
         )
         var pw_fit: GbdtCtrHostFit
         if ranking_pointwise:

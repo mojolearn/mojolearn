@@ -71,7 +71,7 @@
      {"make": {"estimator": "RFE", "construct": [{"param": "estimator", "ref": "$g"}, {"param": "n_features_to_select", "kind": "int", "value": 1}, {"param": "step", "kind": "int", "value": 1}]}, "as": "$rfe"},
      {"method": "fit", "on": "$rfe", "values": [{"key": "subgroup_id", "kind": "numbers", "tuple": [0.0, 0.0, 1.0, 1.0]}],
       "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 0.0, 8.0, 8.0]}],
-      "refusal": {"contains": "subgroup_id is read by no loss this implementation trains"}}
+      "refusal": {"contains": "subgroup_id is read by no training loss, only by the PFound metric"}}
    ]},
   {"name": "w726_hgb_sample_weight_val_refused",
    "fixture": "HistGradientBoostingRegressor.fit's held-out weights: one per row of X_val, one dimension, in `_check_sample_weight`'s words; finite, non-negative and not all zero; never without X_val (scikit-learn ignores them there); X_val without y_val in its words",

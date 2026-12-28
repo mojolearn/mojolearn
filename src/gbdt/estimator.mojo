@@ -62,6 +62,7 @@ THE POLICY CHOICES
    this repository benchmarks a different number from the one it returns.
 """
 
+from gbdt.targets.pfound_metric import PFoundMetric
 from gbdt.targets.ranking_options import DEFAULT_NDCG_CUTOFF
 from max.gpu.host import DeviceContext
 from core.device_plan import DevicePlan, plan_for_single
@@ -498,6 +499,8 @@ def gbdt_fit(
     split_constraints: List[TSplitConstraints] = List[TSplitConstraints](),
     # the scikit-learn classes' stage options (`train`'s `stage_options`)
     stage_options: List[GbdtStageOptions] = List[GbdtStageOptions](),
+    # the held-out metric of a ranking fit under eval_metric (`train`'s `eval_pfound`)
+    eval_pfound: Optional[PFoundMetric] = None,
 ) raises -> GbdtFitResult:
     """Fit and return the model as `model_text`, plus both loss curves.
 
@@ -673,6 +676,7 @@ def gbdt_fit(
         device_plan=device_plan,
         split_constraints=split_constraints,
         stage_options=stage_options,
+        eval_pfound=eval_pfound,
     )
     host_times.stop_host("gbdt_fit_train", t_phase)
     t_phase = host_times.start()

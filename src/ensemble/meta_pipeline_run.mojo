@@ -373,6 +373,7 @@ def _step_views(call: MemberCall, mut fit: MemberCall):
     fit.eval_x_text_info = call.eval_x_text_info
     fit.groups = call.groups
     fit.eval_groups = call.eval_groups
+    fit.eval_subgroups = call.eval_subgroups
     fit.pairs = call.pairs
     fit.pairs_weight = call.pairs_weight
 

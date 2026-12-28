@@ -3658,6 +3658,7 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             _ = len(fit_held.eval_table)  # lane old-python-core r2 F8: an eval_set X given as a table
             _ = len(fit_held.groups)
             _ = len(fit_held.eval_groups)
+            _ = len(fit_held.eval_subgroups)
             _ = len(fit_held.eval_y)
             _ = len(fit_held.eval_weights)
             _ = len(fit_held.pairs_weight)

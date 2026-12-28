@@ -1196,6 +1196,11 @@ struct MemberCall(Movable):
     # process's counts (core/resident_upload_count.mojo). An answer a caller asks into host words is not counted here: the
     # caller knows it asked. Read by the explainers' `execution_` (xtrees/agnostic_values_run.mojo).
     var crossed: Int
+    # APPENDED 2026-12-28 (lane w1068; additive, the layout word does not move). MEMBER_OP_FIT: the subgroup of each
+    # HELD-OUT row (the Gbdt member's grouped eval_set, `(X_eval, y_eval, eval_group_id, eval_subgroup_id)`), numbered
+    # from 0 within its query in order of first appearance by the core (core/member_fit_arrays.mojo `_subgroup_codes`):
+    # float32 whole numbers, rows x 1. Not given (rows 0): no subgroups. Every other member ignores it.
+    var eval_subgroups: MemberMatrix
 
     def __init__(out self, route: DeviceRoute, state: Int = 0):
         self.layout = MEMBER_CALL_LAYOUT
@@ -1267,6 +1272,7 @@ struct MemberCall(Movable):
         self.eval_weights = MemberMatrix()
         self.labels_told = MemberMatrix()
         self.crossed = 0
+        self.eval_subgroups = MemberMatrix()
 
     def array_is_copy(self, i: Int) -> Bool:
         """Entry i of the array block is the core's copy for this call (`array_copied`; one bit test)."""

@@ -343,6 +343,7 @@ border builder and quantize kernel, so the model is bitwise the default's
 by construction. Checks, one per side: `pixi run check-gbdt-per-round`
 (the default, ON) and `check-gbdt-per-round-2550-host-copy` (the opt-out)
 print one MODEL_HASH per lane, which must agree across the two builds."""
+from gbdt.targets.pfound_metric import PFoundMetric
 from gbdt.targets.ranking_options import DEFAULT_NDCG_CUTOFF, OBJECTIVE_QUERY_SOFTMAX, uses_grouped_rank_workspace, is_lightgbm_ranking, check_rank_grade, check_rank_estimator, check_query_softmax_inputs
 from gbdt.targets.kernel.pointwise_targets import (
     OBJECTIVE_CROSSENTROPY,
@@ -1123,6 +1124,9 @@ def train(
     # returns its NEW trees only (the member joins the two texts). An empty
     # list costs three length tests per fit here and nothing below.
     stage_options: List[GbdtStageOptions] = List[GbdtStageOptions](),
+    # (lane w1068) the held-out metric of a ranking fit under eval_metric='PFound'
+    # (gbdt/targets/pfound_metric.mojo); None: the loss's own
+    eval_pfound: Optional[PFoundMetric] = None,
 ) raises -> TrainedModel:
     """Borders -> device quantization -> fit, one call.
 
@@ -3198,6 +3202,7 @@ def train(
         approx_dim, 1 + approx_dim, min(max_depth, MAX_FULL_TREE_DEPTH),
         objective=objective, group_sizes=eval_group_sizes, eval_at=eval_at,
         row_weights=eval_row_weights, weight_sum=eval_weight_sum,
+        pfound=eval_pfound,
     )
 
     # TREE CTRS: the fit's state (`TreeCtrFit`), one entry when on.

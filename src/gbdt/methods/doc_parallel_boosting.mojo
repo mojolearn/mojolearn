@@ -183,6 +183,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from gbdt.methods.cursor_rescale import rescaled_leaf
 from core.soft_f64 import sf64_div, sf64_from_f32, sf64_from_int, sf64_neg, sf64_to_f32
 from gbdt.targets.heldout_loss_bits import heldout_loss_bits
+from gbdt.targets.pfound_metric import PFoundMetric
 from gbdt.methods.kernel.two_level_leaves import (
     TL_BLOCK,
     TL_GRID,
@@ -454,6 +455,10 @@ struct TestArm(Movable):
     var eval_at: Int
     #: `weights` holds the held-out rows' own weights and `loss_weight` their sum (else unit weight and the row count)
     var weighted: Bool
+    #: (lane w1068) not 0: `rank_metric` is PFound over that many positions (-1: all), and `weights` holds the rows'
+    #: subgroup codes when `weighted` (gbdt/targets/pfound_metric.mojo)
+    var pfound_top: Int
+    var pfound_decay: Float32
 
 
 def make_test_arm(
@@ -469,12 +474,14 @@ def make_test_arm(
     eval_at: Int = LR_CUTOFF,
     row_weights: List[Float32] = List[Float32](),
     weight_sum: Float64 = 0.0,
+    pfound: Optional[PFoundMetric] = None,
 ) raises -> TestArm:
     """Size the held-out arm. `n_rows == 0` still allocates one word per
     buffer, because a struct field cannot be absent and the contract is
     that nothing reads them. `row_weights` (empty: unit weight): one weight
     a held-out row, `weight_sum` their sum; the pointwise and the
-    multiclass losses read them."""
+    multiclass losses read them. `pfound` (lane w1068): the metric of a
+    ranking fit's held-out queries in place of its loss's own."""
     var n = n_rows if n_rows > 0 else 1
     var blocks = (n + MSE_BLOCK_SIZE - 1) // MSE_BLOCK_SIZE
     if multilogit_blocks(n) > blocks:
@@ -487,21 +494,37 @@ def make_test_arm(
         loss_weight = weight_sum
         ctx.enqueue_copy(dst_buf=w, src_ptr=row_weights.unsafe_ptr())
         ctx.synchronize()  # the copy reads the caller's list; once per fit with held-out weights
-    else:
+    var pfound_top = 0
+    var pfound_decay = Float32(0.0)
+    if n_rows > 0 and pfound:
+        ref metric = pfound.value()
+        pfound_top = metric.top
+        pfound_decay = metric.decay
+        if len(metric.codes) == n_rows:
+            weighted = True
+            ctx.enqueue_copy(dst_buf=w, src_ptr=metric.codes.unsafe_ptr())
+            ctx.synchronize()  # the copy reads the caller's list; once per fit with held-out subgroups
+        elif len(metric.codes) > 0:
+            raise Error("eval_metric: one subgroup is needed for each held-out row")
+    if not weighted:
         enqueue_fill(ctx, w, Float32(1.0))
     var query = Optional[QuerywiseTargetBuffers]()
     var pairs = Optional[PairwiseTargetBuffers]()
     var rank_metric = Optional[DeviceRankingMetric]()
     if n_rows > 0 and objective == OBJECTIVE_QUERY_SOFTMAX:
         raise Error("QuerySoftMax does not support eval_set")
-    if n_rows > 0 and is_lightgbm_ranking(objective):
+    if n_rows > 0 and (is_lightgbm_ranking(objective) or pfound_top != 0):
+        if len(group_sizes) == 0:
+            raise Error("grouped validation needs one held-out query id per eval row")
         if eval_at <= 0:
             raise Error("eval_at must be a positive integer")
         var layout = device_group_layout[True](
             ctx, group_sizes, n, "eval_group_id: group ", "eval_group_id: the group sizes cover ",
         )
         rank_metric = Optional(DeviceRankingMetric(ctx, layout^, n))
-    if n_rows > 0 and (objective == OBJECTIVE_QUERY_RMSE or objective == OBJECTIVE_PAIR_LOGIT or objective == OBJECTIVE_YETI_RANK):
+    if n_rows > 0 and pfound_top == 0 and (
+        objective == OBJECTIVE_QUERY_RMSE or objective == OBJECTIVE_PAIR_LOGIT or objective == OBJECTIVE_YETI_RANK
+    ):
         if len(group_sizes) == 0:
             raise Error("grouped validation needs one held-out query id per eval row")
         if objective == OBJECTIVE_QUERY_RMSE:
@@ -537,6 +560,7 @@ def make_test_arm(
         ctx.enqueue_create_host_buffer[DType.uint8](max_depth),
         ctx.enqueue_create_host_buffer[DType.float32](vals_n),
         query^, pairs^, loss_weight, rank_metric^, eval_at, weighted,
+        pfound_top, pfound_decay,
     )
 
 
@@ -665,7 +689,9 @@ def _test_loss(
     ctx.enqueue_copy(dst_ptr=test.h_fv.unsafe_ptr(), src_buf=test.fv)
     ctx.synchronize()
     var value = Float64(test.h_fv.unsafe_ptr().unsafe_load(0))
-    return 1.0 - value if is_lightgbm_ranking(objective) else -value / test.loss_weight
+    if test.rank_metric:  # NDCG of the LightGBM objectives, or PFound (lane w1068)
+        return 1.0 - value
+    return -value / test.loss_weight
 
 
 def _test_loss_enqueue(
@@ -699,7 +725,8 @@ def _test_loss_enqueue(
         )
     elif test.rank_metric:
         var result = test.fv.create_sub_buffer[DType.float32](slot, 1)
-        test.rank_metric.value().metric(ctx, test.targets, test.cursor, n, result, objective, test.weights, False, test.eval_at)
+        test.rank_metric.value().metric(ctx, test.targets, test.cursor, n, result, objective, test.weights,
+                                        test.weighted, test.eval_at, test.pfound_top, test.pfound_decay)
         return
     elif test.query:
         launch_query_rmse_with[False](
@@ -787,7 +814,7 @@ def tree_op_heldout_loss(
     )
     ctx.enqueue_function[_heldout_loss_bits_gated_kernel](  # small-launch(one word): the round's loss
         gate.unsafe_ptr(), test.fv.unsafe_ptr(), bitcast[DType.uint64](test.loss_weight),
-        Int32(1 if is_lightgbm_ranking(objective) else 0), losses.unsafe_ptr().unsafe_offset(it - 1),
+        Int32(1 if test.rank_metric else 0), losses.unsafe_ptr().unsafe_offset(it - 1),
         grid_dim=(1, 1, 1), block_dim=(64, 1, 1),
     )
 

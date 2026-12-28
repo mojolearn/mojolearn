@@ -2136,7 +2136,7 @@ def _ns_fit_loop[count_drawn: Bool](
             raise Error("grouped ranking requires one query-preserving permutation")
         rank = Optional(HostRankingFit(group_sizes, y))
         if eval.n_rows > 0:
-            rank_test = Optional(GroupedTestLoss(objective, eval_group_sizes, eval.y, eval_at))
+            rank_test = Optional(GroupedTestLoss(objective, eval_group_sizes, eval.y, eval_at, eval.pfound))
     var has_test = eval.n_rows > 0
     var n_eval = eval.n_rows if has_test else 1
     var test_cursor = List[Float32](length=n_eval, fill=Float32(start))

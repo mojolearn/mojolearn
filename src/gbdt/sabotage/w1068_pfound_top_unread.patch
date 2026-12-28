@@ -1,0 +1,8 @@
+--- a/gbdt/targets/lightgbm_ranking.mojo
++++ b/gbdt/targets/lightgbm_ranking.mojo
+@@ -272,4 +272,4 @@
+     var size = Int(a.sizes[unsafe_offset=q])
+-    var depth = size if top < 0 else min(size, top)
++    var depth = size if top < 0 else max(size, min(size, top))  # SABOTAGE w1068-pfound-top-unread: every position counts
+     var decay = bitcast[DType.float32](UInt32(decay_bits))
+     if a.weighted:

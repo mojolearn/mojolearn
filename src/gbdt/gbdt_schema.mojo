@@ -93,6 +93,7 @@ from gbdt.gbdt_config_run import (
     GbdtConfig, GBDT_UNSET, GBDT_RATE_AUTO, gbdt_config_words, gbdt_apply_constraints, gbdt_apply_scale_pos_weight,
 )
 from gbdt.options.split_constraints_request import SplitConstraintsRequest
+from gbdt.targets.pfound_metric import pfound_words  # lane w1068: eval_metric='PFound'
 from core.member_fit_names import MEMBER_COLUMN_BY_NAME  # lane w1056: a constraint's feature given by column name
 from gbdt.trees_gbdt_fit_run import (
     GbdtOrderedFacts, GbdtSearchFacts, GBDT_F32_MAX, gbdt_nan, gbdt_check_ordered_options,
@@ -1481,6 +1482,57 @@ def _loss_text_read(mut v: List[SchemaValue], validate: Bool) raises:
         v[takes[1]] = _float_value(x)
 
 
+def _eval_metric_words(given: SchemaValue, loss: SchemaValue) raises -> String:
+    """GradientBoosting's `eval_metric` (lane w1068) as the config's words (gbdt/targets/pfound_metric.mojo
+    `pfound_words`), empty for None: the metric of the held-out queries in place of the loss's own, by CatBoost's name
+    and in its text, 'PFound' or 'PFound:top=<positions>;decay=<probability>' (either parameter, CatBoost's defaults
+    -1 and 0.85). Anything else is refused by name, and a loss that has no held-out queries. Once per hook call."""
+    if _is_none(given):
+        return String("")
+    var shown = "ValueError: mojolearn: eval_metric=" + _repr(given)
+    var served = (" is not served: write 'PFound' or 'PFound:top=<positions>;decay=<probability>', or None for the "
+        + "loss's own metric")
+    if given.kind != SCHEMA_VALUE_TEXT or gbdt_loss_base(given.text) != "PFound":
+        raise Error(shown + served)
+    if not _in(loss, _querywise_losses()) or _is(loss, "QuerySoftMax"):
+        raise Error(shown + " ranks the held-out queries of a loss_function that takes them: 'QueryRMSE', 'PairLogit', "
+            + "'YetiRank', 'lambdarank' or 'rank_xendcg', not " + _repr(loss))
+    var top = -1
+    var decay = Float32(0.85)
+    var cut = given.text.find(":")
+    if cut < 0:
+        return pfound_words(top, decay)
+    var seen: List[Bool] = [False, False]
+    var parts = String(given.text[byte=cut + 1:given.text.byte_length()]).split(";")
+    for k in range(len(parts)):  # small-loop(the metric's written parameters: two)
+        var part = String(parts[k])
+        var eq = part.find("=")
+        if eq < 1 or eq + 1 >= part.byte_length():
+            raise Error(shown + served)
+        var name = String(part[byte=0:eq])
+        var text = String(part[byte=eq + 1:part.byte_length()])
+        var which = 0 if name == "top" else (1 if name == "decay" else -1)
+        if which < 0:
+            raise Error(shown + ": PFound takes no parameter '" + name + "'; it takes 'top' and 'decay'")
+        if seen[which]:
+            raise Error(shown + " gives '" + name + "' twice")
+        seen[which] = True
+        var parsed = schema_parse_float(text)
+        var x = parsed.number
+        if which == 0:
+            var whole = parsed.ok and (x == -1.0 or (x >= 1.0 and x <= 2147483647.0))
+            if whole:
+                top = Int(x)
+                whole = Float64(top) == x
+            if not whole:
+                raise Error(shown + ": top must be -1 (every position) or a whole number of at least 1")
+        else:
+            if not parsed.ok or not (x >= 0.0 and x <= 1.0):
+                raise Error(shown + ": decay must be a number from 0 to 1")
+            decay = Float32(x)
+    return pfound_words(top, decay)
+
+
 def _settings_not_negative(v: List[SchemaValue]) raises:
     """Lane w848 (2026-12-24): a negative number is the learner's word for "not given" (loss_description.mojo
     `make_loss_description`) for od_pvalue, od_wait and leaf_estimation_iterations: it fitted the default without a
@@ -1934,6 +1986,12 @@ def gbdt_learner_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mu
     if validate:
         gbdt_store(v, sk, rows_rule)
     var config = gbdt_learner_config(v, rows_rule)
+    if not sk:
+        try:
+            config.eval_metric = _eval_metric_words(_host_value(e, finals, "eval_metric"), v[_LOSS])
+        except refused:
+            if validate:
+                raise Error(String(refused))
     _put_words(words, e.kind, config)
     if sk:
         _sk_words(e, finals, words)

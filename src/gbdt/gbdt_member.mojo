@@ -171,6 +171,8 @@ from core.member_fold_x import (
     member_fold_take_view, member_fold_store_ready,
 )
 from gbdt.trees_gbdt_run import gbdt_text_has_ctr
+from core.hostptr import read_f32  # (lane w1068) the held-out relevances, checked
+from gbdt.targets.pfound_metric import pfound_request_text  # (lane w1068) eval_metric='PFound'
 from gbdt.targets.ranking_options import check_eval_at  # lane lack-a2: the fit keyword eval_at, the door's check
 from gbdt.trees_gbdt_fit_run import (
     gbdt_bias_of, gbdt_check_group_rows, _pair_end_range, gbdt_feature_freq_check, gbdt_weights_check,
@@ -190,7 +192,7 @@ from core.host_helpers_impl import argmax_rows_f64
 from core.label_words_impl import id_words_coded, group_runs_scan
 from gbdt.gbdt_config_run import (
     GbdtConfig, GBDT_UNSET, gbdt_config_of_words, gbdt_fit_words, gbdt_fit_options, gbdt_pad_tail, gbdt_push_int,
-    gbdt_add_stage_options,
+    gbdt_add_stage_options, gbdt_add_held_metric,
 )
 from xtrees.trees_public_inputs_run import trees_finite_f32
 from core.host_parallel import host_parallelize
@@ -248,7 +250,9 @@ from std.atomic import Atomic, Ordering
 # GBDT_SK_WORDS), which every reader indexes: an image built before it must not meet this one's states; name and version
 # moved together (tools/ops/hand_numbers_slots.tsv is regenerated: RUN OWED). A lane that adds a word changes the count
 # there and nothing here in the same release.
-comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV14"
+# V15, version 15 (lane w1068, 2026-12-28): the slot's two configs gained `eval_metric`; name and version moved together
+# (tools/ops/hand_numbers_slots.tsv is regenerated: RUN OWED).
+comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV15"
 comptime _ESTIMATOR = "GradientBoosting"
 #: the member kinds (the classes' `_mojolearn_member` words)
 comptime _KIND_CLASSIFIER = 0
@@ -550,7 +554,7 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
 # GbdtMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
 # FREE's `_clear` still runs first, then the state's lists are freed after the store's unlock).
-comptime _STORE = MemberStore[GbdtMemberSlot, _STORE_NAME, 14, "Gbdt", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[GbdtMemberSlot, _STORE_NAME, 15, "Gbdt", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[GbdtMemberSlot, MutUntrackedOrigin]
 
 
@@ -2484,6 +2488,27 @@ def _sk_scorer(slot: _SlotPtr, call: _CallPtr, weights: Int, train_decides: Bool
             stage.score_told = member_label_words(List[MemberLabels](), stage.score_classes)
 
 
+def _pfound_check(call: _CallPtr, eval_at: Int, targets: Int, held_out: Int) raises:
+    """(lane w1068) What eval_metric='PFound' asks of the fit: held-out queries to rank (`held_out` rows, their float32
+    relevances at `targets`), each relevance the probability that its document satisfies the reader, so from 0 to 1,
+    and no `eval_at`, NDCG's cutoff (PFound's is its own `top`). Once per fit with the metric, one pass over the
+    held-out relevances."""
+    if held_out == 0 or call[].eval_groups.rows == 0:
+        raise Error("ValueError: mojolearn: eval_metric='PFound' is computed on held-out queries: pass "
+            + "eval_set=(X_eval, y_eval, eval_group_id), with each row's subgroup as a fourth item where it has one")
+    if eval_at != 0:
+        raise Error("ValueError: mojolearn: eval_at is the cutoff of NDCG; eval_metric='PFound:top=<positions>' cuts "
+            + "PFound")
+    if call[].eval_subgroups.rows > 0 and call[].eval_subgroups.rows != held_out:
+        raise Error("mojolearn: Length of eval_subgroup_id=" + String(call[].eval_subgroups.rows)
+            + " and length of eval_set X=" + String(held_out) + " are different.")
+    var y = read_f32(targets, held_out)
+    for i in range(len(y)):  # native data loop (the held-out relevances, once per fit with the metric)
+        if not (y[i] >= 0.0 and y[i] <= 1.0):
+            raise Error("ValueError: mojolearn: eval_metric='PFound' reads each held-out y as a probability, so it "
+                + "must be from 0 to 1; row " + String(i) + " has " + String(y[i]))
+
+
 def _sk_early(slot: _SlotPtr, rows: Int, held_out: Int) -> Bool:
     """Whether a scikit-learn class's fit stops early (`_SK_W_EARLY`: on, or 'auto' above 10000 rows or with the
     `held_out` rows of an X_val given, as scikit-learn documents 'auto') with n_iter_no_change set. Lane w848
@@ -2726,6 +2751,8 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
         if n_eval == 0 or not (config.loss == "lambdarank" or config.loss == "rank_xendcg"):
             raise Error("eval_at requires a held-out lambdarank or rank_xendcg pool")
         check_eval_at(eval_at)
+    if config.eval_metric.byte_length() > 0:
+        _pfound_check(call, eval_at, ey_addr, n_eval)
     var eval_sizes = List[UInt32]()
     if call[].eval_groups.rows > 0:
         if n_eval == 0:
@@ -2774,6 +2801,10 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
         _sk_scorer(slot, call, w_addr if n_weights > 0 else 0, train_decides, stage)
     if stage.active():
         gbdt_add_stage_options(options, config.border, stage_options_text(stage))
+    if config.eval_metric.byte_length() > 0:
+        # (lane w1068) the held-out queries' metric and their subgroup codes, the core's words until the fit returns
+        gbdt_add_held_metric(options, config.border, pfound_request_text(
+            config.eval_metric, call[].eval_subgroups.data, call[].eval_subgroups.rows))
     # The word lists move into the request by swap: moving the fields would leave
     # `words` and `options` partly destroyed.
     var fit_ints = List[Int]()
