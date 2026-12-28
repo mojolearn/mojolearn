@@ -581,5 +581,5 @@ def test_the_table_and_the_summary_count_every_row():
     rows = m.table_rows(METHODS_MANIFEST, tests, {("Ridge", "score"): ["case.a"]})
     text = m.table_text(rows)
     assert text.splitlines()[1].split("\t") == m.COLUMNS and len(text.splitlines()) == len(rows) + 2
-    assert "method\tRidge.score\tLINEAR\tnone\t\t\t\t\tcase.a" in text.splitlines()
+    assert "method\tRidge.score\tLINEAR\tnone\t\t\t\t\t\tcase.a" in text.splitlines()
     assert "%d rows of 1 verify tests: judged 1, through 1" % len(rows) in m.summary_lines(rows, tests)[-1]

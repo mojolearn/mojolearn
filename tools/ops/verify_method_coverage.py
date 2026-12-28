@@ -20,8 +20,14 @@ when one of its methods is, so a class with ten methods and one test reads cover
              carries it is NAMED in the row (rules below). Nothing is exempt by its kind: with no such test the row
              falls to one of the three words that follow.
   digest     A test digests this call's answer and states no value for it.
+  release    One of verify's own commands that starts verify tests, or a second column, from inside its call: no verify
+             test can run the verify it is part of, and AGENTS.md ("Public verify and evidence tests", "All testing is in
+             verify, at the C interface") gives these to the native checks the release requires. The row names the check
+             (RELEASE_CHECKS), which calls it by its public name on real input and derives what it must answer, and why no
+             verify test does (tools/ops/verify_coverage_exempt.tsv, the one list of them). Not owed; and one a verify
+             test does judge keeps that word.
   executed   The method runs only inside a test of another endpoint, and it has an answer nothing states.
-  none       No verify test calls it (a call the test expects refused does not count as a call).
+  none      No verify test calls it (a call the test expects refused does not count as a call).
 
 THE RULES OF `through`, each with its reason:
   T1  A METHOD THAT ANSWERS NOTHING TO COMPARE (fit, partial_fit, load_state_dict, an optimizer's step, a Sequential's
@@ -78,9 +84,15 @@ from verify_relations import JUDGES  # (tools/ops: the relations that state an a
 
 NAMES_KEPT = 6
 #: the table's columns
-COLUMNS = ["kind", "name", "family", "status", "judged_by", "through", "digest_in", "executed_in", "c_cases"]
+COLUMNS = ["kind", "name", "family", "status", "judged_by", "through", "release_check", "digest_in", "executed_in", "c_cases"]
 #: strongest first
-STATUSES = ("judged", "through", "digest", "executed", "none")
+STATUSES = ("judged", "through", "release", "digest", "executed", "none")
+#: "release": {a verify command: the native check that judges it}
+_COMMANDS_CHECK = "tests/native/verify_commands_public_check.mojo"
+RELEASE_CHECKS = dict({"verification." + name: _COMMANDS_CHECK for name in (
+    "recipe", "lanes", "tamper_test", "cross_check", "challenge", "check_fixture", "install_reference", "identity",
+    "generation", "causal_lm", "graph", "distributed_program", "partitioned_program")},
+    **{"conformance_export": _COMMANDS_CHECK, "verification.model": "tests/native/release_pretrained.mojo"})
 #: the output kinds that hold no value to compare (T1): a state, a tensor's number, the object itself, nothing
 _NO_VALUE_KINDS = {"none", "self", "state", "tensor", "tensors"}
 #: T2: the calls that run every layer they hold
@@ -684,10 +696,19 @@ def case_values(classes, member_cases):
     return out
 
 
-def table_rows(manifest, tests, cases):
-    """The rows (COLUMNS) of the manifest's methods, named constructors and functions, and of the shared methods."""
+def release_checks(exempt):
+    """{function: "its native check: why no verify test does"} of the RELEASE_CHECKS that the exemptions ({name: (class,
+    reason)}, check_verify_coverage.py `read_exempt`) list as part of the verify itself. One not listed there has no such
+    reason and stays owed."""
+    return {name: "%s: %s" % (check, exempt[name][1]) for name, check in RELEASE_CHECKS.items()
+            if exempt.get(name, ("",))[0] == "verification-tool"}
+
+
+def table_rows(manifest, tests, cases, released=None):
+    """The rows (COLUMNS) of the manifest's methods, named constructors and functions, and of the shared methods.
+    `released`: `release_checks`' answer."""
     names = {t["name"]: t for t in tests}
-    said = {}
+    said = {("function", "", path): {"release": [(text, "")]} for path, text in (released or {}).items()}
     for t in tests:
         twin = names.get(t["same_as"])
         for kind, cls, name, status, rule in t["said"]:
@@ -702,7 +723,7 @@ def table_rows(manifest, tests, cases):
         def listed(items):
             words = ["%s (%s)" % (n, r) if r else n for n, r in items[:NAMES_KEPT]]
             return "; ".join(words) + (" (+%d)" % (len(items) - NAMES_KEPT) if len(items) > NAMES_KEPT else "")
-        return dict(zip(COLUMNS, [kind, name, family, status] + [listed(found.get(s, [])) for s in STATUSES[:4]]
+        return dict(zip(COLUMNS, [kind, name, family, status] + [listed(found.get(s, [])) for s in STATUSES[:5]]
                         + [listed([(c, "") for c in c_cases])]))
 
     rows = []
@@ -752,8 +773,8 @@ def summary_lines(rows, tests):
 
 
 def owed_names(rows):
-    """{name: status} of the rows nothing judges, directly or through a named test."""
-    return {row["name"]: row["status"] for row in rows if row["status"] not in ("judged", "through")}
+    """{name: status} of the rows nothing judges, directly, through a named test or by a named release check."""
+    return {row["name"]: row["status"] for row in rows if row["status"] not in ("judged", "through", "release")}
 
 
 def ratchet_problems(owed, listed):
@@ -782,9 +803,12 @@ def owed_text(owed):
 
 def read_all(jobs=0):
     """(rows, tests) of this tree."""
+    import check_verify_coverage  # (the reader of the exemptions, which imports this module for its own mode)
     G = _generator()
     conformance, functions = G.load_conformance()
     manifest = json.loads(G.MANIFEST.read_text())
     internal = json.loads(G.INTERNAL.read_text()).get("estimators") or []
     tests = read_tests(conformance, functions, G.MANIFEST, G.INTERNAL, jobs)
-    return table_rows(manifest, tests, case_values(Classes(manifest, internal), conformance.get("member_cases"))), tests
+    released = release_checks(check_verify_coverage.read_exempt(check_verify_coverage.EXEMPT)[0])
+    return table_rows(manifest, tests, case_values(Classes(manifest, internal), conformance.get("member_cases")),
+                      released), tests

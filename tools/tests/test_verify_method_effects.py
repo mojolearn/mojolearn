@@ -224,6 +224,41 @@ def test_the_closed_tables_name_public_functions_and_their_arguments():
     assert all(classes.method(*asked) for asked in m.ALWAYS_REFUSES)
 
 
+def test_a_verify_command_is_the_release_checks_where_the_exemptions_say_so():
+    # lane w1035: a command that starts verify tests cannot be one: its row names the native check and the reason
+    listed = {"verification.commitment": ("verification-tool", "r"), "verification.lanes": ("verification-tool", "runs tests"),
+              "verification.model": ("helper", "r")}
+    released = m.release_checks(listed)
+    assert released == {"verification.lanes": m.RELEASE_CHECKS["verification.lanes"] + ": runs tests"}
+    manifest = {"estimators": [], "functions": [{"path": "verification.lanes", "module": "verification", "outputs": []},
+                                                {"path": "verification.model", "module": "verification", "outputs": []}]}
+
+    def rows(said=()):
+        test = {"name": "t", "same_as": "", "judged": True, "twin": None, "unresolved": 0, "said": list(said)}
+        return {row["name"]: row for row in m.table_rows(manifest, [test], {}, released) if row["kind"] == "function"}
+    found = rows()
+    assert found["verification.lanes"]["status"] == "release" and "runs tests" in found["verification.lanes"]["release_check"]
+    assert found["verification.model"]["status"] == "none"
+    assert "verification.lanes" not in m.owed_names(list(found.values()))
+    assert m.owed_names(list(found.values())) == {"verification.model": "none"}
+    # a verify test that states its answer is the stronger word, and one that only runs it is not
+    lanes = ("function", "", "verification.lanes")
+    assert rows([lanes + ("judged", "")])["verification.lanes"]["status"] == "judged"
+    assert rows([lanes + ("executed", "")])["verification.lanes"]["status"] == "release"
+
+
+def test_every_release_check_is_a_file_that_calls_its_command():
+    import check_verify_coverage as c
+    exempt, problems = c.read_exempt(c.EXEMPT)
+    assert problems == [] and set(m.release_checks(exempt)) == set(m.RELEASE_CHECKS)
+    assert {n for n, (cls, _why) in exempt.items() if cls == "verification-tool"} == set(m.RELEASE_CHECKS)
+    for name, check in m.RELEASE_CHECKS.items():
+        text = (ROOT / check).read_text()
+        # (the two program commands are called by one loop over their first words)
+        said = '"%s"' % name in text or (name.endswith("_program") and 'String("verification.") + whichs[w] + "_program"' in text)
+        assert said, name
+
+
 def test_an_estimator_tests_note_is_carried_when_it_states_an_answer():
     stated = {"lane": "t", "note": "worked by hand", "expect_attributes": [{"of": "labels_", "values": [0, 1]}]}
     assert gen._stated_note(stated) == "worked by hand"

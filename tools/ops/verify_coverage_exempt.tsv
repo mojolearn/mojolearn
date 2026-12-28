@@ -4,7 +4,10 @@
 # name <TAB> class <TAB> one sentence why. Classes:
 #   helper              computes nothing a device could change (a configuration, a specification, a record)
 #   verification-tool   part of the verify itself, run by `python -m mojolearn verify`; called by its public name in
-#                       tests/native/verify_commands_public_check.mojo
+#                       tests/native/verify_commands_public_check.mojo (verification.model on a saved network:
+#                       tests/native/release_pretrained.mojo). The method table (check_verify_coverage.py --methods) says
+#                       "release" of each, with that check's name and the reason below: tools/ops/verify_method_coverage.py
+#                       RELEASE_CHECKS
 #   fast-only           a fast-mode kernel with no identity claim; the verify runs identical libraries only
 #   covered-by:<lane>   executed under another name by the lane named (the same body)
 # A public name that refuses every call has no class: it is served or it is not exposed.
