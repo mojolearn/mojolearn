@@ -12,14 +12,15 @@ Layout per seam (addresses | ints after the seam id), the unit reads them in thi
                                  k, dist, idx, has_metric, metric
   KNN_SELF_SEARCH_SLOT           ctx, data buf, metric_arg | n, n_features, k, dist, idx, has_metric, metric
   KNN_SELF_SEARCH_RESIDENT       ctx, trace, data, out_dist, out_idx | n, n_features, k, return_sqrt
-  KNN_SEARCH_DEVICE_RESIDENT     ctx, trace, index, queries, out_dist, out_idx, metric_arg | n_index, n_queries, n_features,
-                                 k, return_sqrt, has_metric, metric
+  KNN_SEARCH_DEVICE_RESIDENT     ctx, trace, index, queries, out_dist, out_idx | n_index, n_queries, n_features, k,
+                                 return_sqrt, has_metric, metric, metric_arg's float32 bits
   KNN_SELF_SEARCH_DEVICE_INDICES ctx, List[DeviceBuffer[uint32]] the unit appends the answer to | data, n,
                                  n_features, k
   TRUST_EMBEDDED_KNN             ctx, trace, retained | retain, emb_dev_addr, emb, n, d, k1, dist, idx
   HOST_KNN_SEARCH (500)          index, queries, out_dist, out_idx (the caller's Lists), metric_arg | n_index, n_queries,
                                  d, k, metric, return_sqrt
 """
+from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.identity_trace import IdentityTrace
 from core.split_unit import split_unit_seam
@@ -232,13 +233,12 @@ def _device_resident(
     metric: Int,
     metric_arg: Float32,
 ) raises -> Int:
-    var arg = metric_arg
     var addresses: List[Int] = [Int(Pointer(to=ctx)), Int(Pointer(to=trace)), Int(Pointer(to=index)),
                                 Int(Pointer(to=queries)), Int(Pointer(to=out_dist)),
-                                Int(Pointer(to=out_idx)), Int(Pointer(to=arg))]
-    var ints: List[Int] = [n_index, n_queries, n_features, k, 1 if return_sqrt else 0, 1 if has_metric else 0, metric]
+                                Int(Pointer(to=out_idx))]
+    var ints: List[Int] = [n_index, n_queries, n_features, k, 1 if return_sqrt else 0, 1 if has_metric else 0, metric,
+                           Int(bitcast[DType.uint32](metric_arg))]
     var answer = split_unit_seam(SPLIT_UNIT_NBR, SEAM_NBR_KNN_SEARCH_DEVICE_RESIDENT, addresses, ints^)
-    _ = arg
     _ = ctx
     _ = trace
     _ = index

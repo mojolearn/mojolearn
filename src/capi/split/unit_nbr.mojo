@@ -10,6 +10,7 @@ call, as the single library's seam modules (neighbors/seam_*.mojo, x_ann/seam_*.
   - SEAM_NBR_IVF_GRAPH_* (x_ann/seam_graph.mojo): one whole IVF k-NN graph build per call.
 Every seam is called once per route, plan, whole search or whole graph build: never per row, element or iteration.
 Exports `mjunit_nbr_v1` only."""
+from std.memory import bitcast
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.split_unit import (
@@ -156,7 +157,7 @@ def _knn_seam(seam: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises
             split_put_result(result, knn_search_device_resident(
                 ctx[], trace[], index[], split_int(pp, np, 1), queries[], split_int(pp, np, 2), split_int(pp, np, 3),
                 split_int(pp, np, 4), out_dist[], out_idx[], metric=split_int(pp, np, 7),
-                metric_arg=_F32P(unsafe_from_address=split_int(aa, na, 6))[]))
+                metric_arg=bitcast[DType.float32](UInt32(split_int(pp, np, 8)))))
         else:
             split_put_result(result, knn_search_device_resident(
                 ctx[], trace[], index[], split_int(pp, np, 1), queries[], split_int(pp, np, 2), split_int(pp, np, 3),
