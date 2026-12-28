@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4573
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 338222019348806670LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 244640641201302827LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -8679,7 +8679,7 @@
  */
 
 #define MOJOLEARN_FN_METRICS_LOG_LOSS "metrics.log_loss"
-/* metrics.log_loss: Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets). The columns of y_proba follow the classes in sorted order, whatever order `labels` lists them in; one column is the probability of the greater of two classes.
+/* metrics.log_loss: Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss). y_true is one label a sample, or for multilabel targets a matrix of samples x labels of 0 and 1 beside one probability a label. The columns of y_proba follow the classes in sorted order, whatever order `labels` lists them in; one column is the probability of the greater of two classes. Probabilities are read as float32 and clipped to [2**-23, 1 - 2**-23], as scikit-learn clips float32 ones.
  *   devices cpu, gpu, modes identical, fast
  *   array  y_true               labels     labels [n] or [n,ct]
  *   array  y_proba              probabilities F32 [np] or [np,c]
@@ -8688,11 +8688,11 @@
  *   value  normalize            truthy                 construct default true
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
- *   output loss                 scalar F64 
+ *   output loss                 data   F64 []
  */
 
 #define MOJOLEARN_FN_METRICS_ACCURACY_SCORE "metrics.accuracy_score"
-/* metrics.accuracy_score: Fraction (or count) of correct labels (scikit-learn's accuracy_score).
+/* metrics.accuracy_score: Fraction (or count) of correct labels (scikit-learn's accuracy_score). Multilabel targets are two matrices of samples x labels of 0 and 1: a sample is correct when every label of it is.
  *   devices cpu, gpu, modes identical, fast
  *   array  y_true               labels     labels [n] or [n,ct]
  *   array  y_pred               labels     labels [np] or [np,cp]
@@ -8717,7 +8717,7 @@
  */
 
 #define MOJOLEARN_FN_METRICS_PRECISION_SCORE "metrics.precision_score"
-/* metrics.precision_score: Precision (scikit-learn's precision_score).
+/* metrics.precision_score: Precision (scikit-learn's precision_score). Multilabel targets are two matrices of samples x labels of 0 and 1.
  *   devices cpu, gpu, modes identical, fast
  *   array  y_true               labels     labels [n] or [n,ct]
  *   array  y_pred               labels     labels [np] or [np,cp]
@@ -8732,7 +8732,7 @@
  */
 
 #define MOJOLEARN_FN_METRICS_RECALL_SCORE "metrics.recall_score"
-/* metrics.recall_score: Recall (scikit-learn's recall_score).
+/* metrics.recall_score: Recall (scikit-learn's recall_score). Multilabel targets are two matrices of samples x labels of 0 and 1.
  *   devices cpu, gpu, modes identical, fast
  *   array  y_true               labels     labels [n] or [n,ct]
  *   array  y_pred               labels     labels [np] or [np,cp]
@@ -8747,7 +8747,7 @@
  */
 
 #define MOJOLEARN_FN_METRICS_F1_SCORE "metrics.f1_score"
-/* metrics.f1_score: F1 score (scikit-learn's f1_score).
+/* metrics.f1_score: F1 score (scikit-learn's f1_score). Multilabel targets are two matrices of samples x labels of 0 and 1.
  *   devices cpu, gpu, modes identical, fast
  *   array  y_true               labels     labels [n] or [n,ct]
  *   array  y_pred               labels     labels [np] or [np,cp]
@@ -8762,7 +8762,7 @@
  */
 
 #define MOJOLEARN_FN_METRICS_ROC_AUC_SCORE "metrics.roc_auc_score"
-/* metrics.roc_auc_score: Area under the ROC curve (scikit-learn's roc_auc_score).
+/* metrics.roc_auc_score: Area under the ROC curve (scikit-learn's roc_auc_score). y_true is one label a sample, or for multilabel targets a matrix of samples x labels of 0 and 1 beside one score a label.
  *   devices cpu, gpu, modes identical, fast
  *   array  y_true               labels     labels [n] or [n,ct]
  *   array  y_score              scores     F32 [ns] or [ns,c]
@@ -8975,7 +8975,7 @@
  */
 
 #define MOJOLEARN_FN_METRICS_FBETA_SCORE "metrics.fbeta_score"
-/* metrics.fbeta_score: F-beta score (scikit-learn's fbeta_score).
+/* metrics.fbeta_score: F-beta score (scikit-learn's fbeta_score). Multilabel targets are two matrices of samples x labels of 0 and 1.
  *   devices cpu, gpu, modes identical, fast
  *   array  y_true               labels     labels [n] or [n,ct]
  *   array  y_pred               labels     labels [np] or [np,cp]
@@ -8991,7 +8991,7 @@
  */
 
 #define MOJOLEARN_FN_METRICS_HAMMING_LOSS "metrics.hamming_loss"
-/* metrics.hamming_loss: Fraction of wrong labels (scikit-learn's hamming_loss).
+/* metrics.hamming_loss: Fraction of wrong labels (scikit-learn's hamming_loss). Multilabel targets are two matrices of samples x labels of 0 and 1, of which every cell is counted.
  *   devices cpu, gpu, modes identical, fast
  *   array  y_true               labels     labels [n] or [n,ct]
  *   array  y_pred               labels     labels [np] or [np,cp]
@@ -9002,7 +9002,7 @@
  */
 
 #define MOJOLEARN_FN_METRICS_JACCARD_SCORE "metrics.jaccard_score"
-/* metrics.jaccard_score: Jaccard similarity coefficient (scikit-learn's jaccard_score).
+/* metrics.jaccard_score: Jaccard similarity coefficient (scikit-learn's jaccard_score). Multilabel targets are two matrices of samples x labels of 0 and 1.
  *   devices cpu, gpu, modes identical, fast
  *   array  y_true               labels     labels [n] or [n,ct]
  *   array  y_pred               labels     labels [np] or [np,cp]
@@ -9028,7 +9028,7 @@
  */
 
 #define MOJOLEARN_FN_METRICS_MULTILABEL_CONFUSION_MATRIX "metrics.multilabel_confusion_matrix"
-/* metrics.multilabel_confusion_matrix: Per-label one-vs-rest 2 x 2 confusion matrices (scikit-learn's multilabel_confusion_matrix, 1-D targets).
+/* metrics.multilabel_confusion_matrix: Per-label one-vs-rest 2 x 2 confusion matrices (scikit-learn's multilabel_confusion_matrix). Multilabel targets are two matrices of samples x labels of 0 and 1, counted by label or, with samplewise=True, by sample.
  *   devices cpu, gpu, modes identical, fast
  *   array  y_true               labels     labels [n] or [n,ct]
  *   array  y_pred               labels     labels [np] or [np,cp]
@@ -9041,7 +9041,7 @@
  */
 
 #define MOJOLEARN_FN_METRICS_PRECISION_RECALL_FSCORE_SUPPORT "metrics.precision_recall_fscore_support"
-/* metrics.precision_recall_fscore_support: Precision, recall, F-beta and support (scikit-learn's precision_recall_fscore_support).
+/* metrics.precision_recall_fscore_support: Precision, recall, F-beta and support (scikit-learn's precision_recall_fscore_support). Multilabel targets are two matrices of samples x labels of 0 and 1.
  *   devices cpu, gpu, modes identical, fast
  *   array  y_true               labels     labels [n] or [n,ct]
  *   array  y_pred               labels     labels [np] or [np,cp]
@@ -9061,7 +9061,7 @@
  */
 
 #define MOJOLEARN_FN_METRICS_ZERO_ONE_LOSS "metrics.zero_one_loss"
-/* metrics.zero_one_loss: Fraction (or count) of misclassifications (scikit-learn's zero_one_loss).
+/* metrics.zero_one_loss: Fraction (or count) of misclassifications (scikit-learn's zero_one_loss). Multilabel targets are two matrices of samples x labels of 0 and 1: a sample is wrong when any label of it is.
  *   devices cpu, gpu, modes identical, fast
  *   array  y_true               labels     labels [n] or [n,ct]
  *   array  y_pred               labels     labels [np] or [np,cp]
@@ -9073,7 +9073,7 @@
  */
 
 #define MOJOLEARN_FN_METRICS_AVERAGE_PRECISION_SCORE "metrics.average_precision_score"
-/* metrics.average_precision_score: Average precision from prediction scores (scikit-learn's average_precision_score).
+/* metrics.average_precision_score: Average precision from prediction scores (scikit-learn's average_precision_score). y_true is one label a sample, or for multilabel targets a matrix of samples x labels of 0 and 1 beside one score a label.
  *   devices cpu, gpu, modes identical, fast
  *   array  y_true               labels     labels [n] or [n,ct]
  *   array  y_score              scores     F32 [n] or [n,c]
@@ -9100,7 +9100,7 @@
  */
 
 #define MOJOLEARN_FN_METRICS_BRIER_SCORE_LOSS "metrics.brier_score_loss"
-/* metrics.brier_score_loss: Brier score of probabilistic predictions (scikit-learn's brier_score_loss).
+/* metrics.brier_score_loss: Brier score of probabilistic predictions (scikit-learn's brier_score_loss). y_true is one label a sample, or for multilabel targets a matrix of samples x labels of 0 and 1 beside one probability a label.
  *   devices cpu, gpu, modes identical, fast
  *   array  y_true               labels     labels [n] or [n,ct]
  *   array  y_proba              probabilities F32 [np] or [np,c]
@@ -9110,11 +9110,11 @@
  *   value  scale_by_half        enum                   construct default "auto"
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
- *   output loss                 scalar F64 
+ *   output loss                 data   F64 []
  */
 
 #define MOJOLEARN_FN_METRICS_D2_BRIER_SCORE "metrics.d2_brier_score"
-/* metrics.d2_brier_score: D^2 of the Brier score (scikit-learn's d2_brier_score).
+/* metrics.d2_brier_score: D^2 of the Brier score (scikit-learn's d2_brier_score). y_true is one label a sample, or for multilabel targets a matrix of samples x labels of 0 and 1 beside one probability a label.
  *   devices cpu, gpu, modes identical, fast
  *   array  y_true               labels     labels [n] or [n,ct]
  *   array  y_proba              probabilities F32 [np] or [np,c]
@@ -9127,7 +9127,7 @@
  */
 
 #define MOJOLEARN_FN_METRICS_D2_LOG_LOSS_SCORE "metrics.d2_log_loss_score"
-/* metrics.d2_log_loss_score: D^2 of the log loss (scikit-learn's d2_log_loss_score).
+/* metrics.d2_log_loss_score: D^2 of the log loss (scikit-learn's d2_log_loss_score). y_true is one label a sample, or for multilabel targets a matrix of samples x labels of 0 and 1 beside one probability a label.
  *   devices cpu, gpu, modes identical, fast
  *   array  y_true               labels     labels [n] or [n,ct]
  *   array  y_proba              probabilities F32 [np] or [np,c] (optional)
@@ -9612,12 +9612,12 @@
 /* model_selection.scorer_call: Score a fitted estimator with a scorer, as calling a scikit-learn scorer does (scorer(estimator, X, y, sample_weight=None)): the scorer's response method on X, its metric against y, negated for a loss.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  X                    x          F32 [n,d]
- *   array  y                    y          F32 [n] or [n,k]
+ *   array  y                    y          labels [n] or [n,k]
  *   array  sample_weight        weights    F32 [n] (optional)
  *   value  scoring              scorer                 construct default null
  *   value  estimator            estimator              construct default null
  *   value  device               device                 construct default null
- *   output score                scalar F64 
+ *   output score                data   F64 []
  */
 
 #define MOJOLEARN_FN_MODEL_SELECTION_CROSS_VAL_SCORE "model_selection.cross_val_score"
@@ -10833,7 +10833,7 @@
  *   array  bias                 parameter  F32 [...] (optional)
  *   array  edge_weight          weights    F32 [...] (optional)
  *   value  improved             truthy                 fit_x     default false
- *   value  add_self_loops       truthy                 fit_x     default true
+ *   value  add_self_loops       union                  fit_x     default null
  *   value  normalize            truthy                 fit_x     default true
  *   value  device               device                 construct default null
  *   output y                    data   F32 [...]
@@ -10849,7 +10849,7 @@
  *   array  edge_weight          weights    F32 [...] (optional)
  *   value  bias                 truthy                 fit_x     default true
  *   value  improved             truthy                 fit_x     default false
- *   value  add_self_loops       truthy                 fit_x     default true
+ *   value  add_self_loops       union                  fit_x     default null
  *   value  normalize            truthy                 fit_x     default true
  *   value  device               device                 construct default null
  *   output grad_x               data   F32 [...]
