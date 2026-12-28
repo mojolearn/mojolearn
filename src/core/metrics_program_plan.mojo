@@ -3,6 +3,7 @@
 # Native metric stage/layout preparation. No Python objects, callbacks or provider
 # imports: the boundary owns input references and supplies admitted opcode words.
 from std.memory import bitcast
+from core.metric_route import MAP_CODES, MAP_IDS, MAP_NUMBERS
 
 def metric_merge_pairs(var pairs: List[Int]) -> List[Int32]:
     # `_arena_io.output_ranges`: [lo, hi, -1, 1] quads of the sorted, merged
@@ -114,6 +115,10 @@ def metric_opcode(name: String) raises -> Int:
         return 88
     if name == "gather_i32":
         return 89
+    if name == "value_code":
+        return 108
+    if name == "as_float":
+        return 109
     raise Error("KeyError: unknown x_metrics op '" + name + "'")
 
 
@@ -268,13 +273,19 @@ struct MetricProgramPlan(Movable):
         return self.input_words(words^)
 
     def with_maps(self, ats: List[Int], ns: List[Int], tables: List[List[Int32]]) raises -> MetricProgramPlan:
+        """`with_maps` of code inputs alone."""
+        return self.with_maps(ats, ns, tables, List[Int](length=len(ats), fill=MAP_CODES))
+
+    def with_maps(self, ats: List[Int], ns: List[Int], tables: List[List[Int32]],
+                  forms: List[Int]) raises -> MetricProgramPlan:
         """THIS PROGRAM WITH ITS CODE INPUTS MAPPED FIRST (2026-12-17; core/arena_prog_run.mojo MetricKeptInputs): a
         copy whose first stages are one in-place `gather_i32` per mapped input (the input at offset `ats[m]`, `ns[m]`
         int32 codes, each replaced by its entry in `tables[m]`, a program-owned constant: one unit per row, each unit
         reading and writing its own row), then this program's stages unchanged. The stages after the map read exactly
         the codes the host map (metrics/metrics_fn_labels.mojo `fn_mapped`) would have handed as the input: the same
         words, the same bits. The input region is the arena's copy of the input (never the caller's buffer or a
-        store slot). Once per mapped program run, inside a caller-held resident scope only."""
+        store slot). Once per mapped program run, inside a caller-held resident scope only.
+        `forms[m]` says what the input holds and its table is (core/metric_route.mojo MAP_*)."""
         var p = MetricProgramPlan()
         p.size = self.size
         p.input_offsets = self.input_offsets.copy()
@@ -286,9 +297,17 @@ struct MetricProgramPlan(Movable):
         p.consts = self.consts.copy()
         p.stages = List[Int32]()
         for m in range(len(ats)):  # driver-loop: over the program's mapped code inputs (one or two)
+            if forms[m] == MAP_NUMBERS:
+                if ns[m] > 0:
+                    p.stage_op("as_float", ns[m], [ats[m], ats[m]])
+                continue
             var tab = p.input_words(tables[m].copy())
-            if ns[m] > 0:
+            if ns[m] <= 0:
+                continue
+            if forms[m] == MAP_CODES:
                 p.stage_op("gather_i32", ns[m], [tab, ats[m], ats[m]])
+            else:
+                p.stage_op("value_code", ns[m], [tab, len(tables[m]) // 2, ats[m], ats[m], 1 if forms[m] == MAP_IDS else 0])
         if len(self.stages) >= 16:  # (a plan with no stage holds one placeholder word)
             for w in range(len(self.stages)):  # driver-loop: over the program's stage words (fixed records)
                 p.stages.append(self.stages[w])

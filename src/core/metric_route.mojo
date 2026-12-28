@@ -4,7 +4,14 @@
 (MetricKeptInputs). Types only, so a unit that hands a route to another unit's metric (the linear unit's `scoring`,
 core/seam_scorer.mojo) compiles no program plan and no runner; the runs over them are core/arena_prog_run.mojo's, which
 imports both back (lane w718: moved unchanged from there)."""
+from core.fold_x_word import fold_x_slot
 from core.native_descriptor_abi import NativeDescriptorCall
+
+#: What an input with a table holds, and what the program reads in its place (`MetricProgramPlan.with_maps`).
+comptime MAP_CODES = 0    # int32 codes; the table's entry of each
+comptime MAP_VALUES = 1   # float32 labels; the table: the distinct labels ascending (their bits), then the code of each
+comptime MAP_IDS = 2      # int32 numbers, read as MAP_VALUES reads labels
+comptime MAP_NUMBERS = 3  # int32 numbers; each as a float32 (no table)
 
 
 struct MetricRoute(ImplicitlyCopyable, Movable):
@@ -49,6 +56,13 @@ struct MetricRoute(ImplicitlyCopyable, Movable):
             route.kept = Int(Pointer(to=kept))
         return route
 
+    def maps(self, address: Int) -> Bool:
+        """Whether a program of this route reads other words for the ones at `address` (`MetricKeptInputs.map`). One compare
+        for a route that keeps nothing."""
+        if self.kept == 0:
+            return False
+        return MutPointer[MetricKeptInputs, MutUntrackedOrigin](unsafe_from_address=self.kept)[].maps(address)
+
 
 struct MetricKeptInputs(Movable):
     """THE KEPT METRIC INPUTS OF ONE FUNCTION CALL (2026-12-17). Inside the calling thread's caller-held resident scope
@@ -67,13 +81,41 @@ struct MetricKeptInputs(Movable):
     var addresses: List[Int]
     var slots: List[Int]
     var tables: List[List[Int32]]
-    var slotted: Bool
+    var forms: List[Int]  # MAP_* an entry
+    var slotted: Bool     # (or mapped by `map`: the route carries the entries)
 
     def __init__(out self):
         self.addresses = List[Int]()
         self.slots = List[Int]()
         self.tables = List[List[Int32]]()
+        self.forms = List[Int]()
         self.slotted = False
+
+    def map(mut self, address: Int, form: Int, var table: List[Int32]):
+        """The input at `address`, host words or the fold X word of a slot, read by every program of the route as `form`
+        and `table` say (MAP_*). On every column: the program maps it in its first stage."""
+        self.addresses.append(address)
+        self.slots.append(fold_x_slot(address))
+        self.tables.append(table^)
+        self.forms.append(form)
+        self.slotted = True
+
+    def beside(mut self, route: MetricRoute):
+        """The entries `route` carries already, after this one's own (which are found first)."""
+        if route.kept == 0:
+            return
+        ref held = MutPointer[Self, MutUntrackedOrigin](unsafe_from_address=route.kept)[]
+        for i in range(len(held.addresses)):  # small-loop(the call's kept inputs: a handful)
+            self.addresses.append(held.addresses[i])
+            self.slots.append(held.slots[i])
+            self.tables.append(held.tables[i].copy())
+            self.forms.append(held.forms[i])
+        self.slotted = self.slotted or held.slotted
+
+    def maps(self, address: Int) -> Bool:
+        """Whether the words at `address` are read as other ones (`map`)."""
+        var i = self.find(address)
+        return i >= 0 and (len(self.tables[i]) > 0 or self.forms[i] == MAP_NUMBERS)
 
     def add(mut self, address: Int, slot: Int, var table: List[Int32]):
         """The input at `address`: its words in `slot` (-1: the host words), mapped through `table` (empty: as
@@ -81,6 +123,7 @@ struct MetricKeptInputs(Movable):
         self.addresses.append(address)
         self.slots.append(slot)
         self.tables.append(table^)
+        self.forms.append(MAP_CODES)
         if slot >= 0:
             self.slotted = True
 

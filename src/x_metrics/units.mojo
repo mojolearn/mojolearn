@@ -11,7 +11,7 @@ from x_metrics.cluster import row_centroid_dist_unit
 from x_metrics.onehot import onehot_unit, rep_rows_unit, pair_cols_unit
 from x_metrics.split import (
     permute_unit, fold_rows_unit, rows64_unit, strat_codes_unit, approx_mode_unit, group_take_unit, take_rows64_unit,
-    permute_drawn_unit, strat_take_unit, gather_i32_unit,
+    permute_drawn_unit, strat_take_unit, gather_i32_unit, value_code_unit, as_float_unit,
 )
 from x_metrics.regression import reg_pair_unit, reg_term_unit, col_sort_unit, wpercentile_unit, col_max_unit, wpct_select
 from x_metrics.par import (
@@ -68,7 +68,9 @@ from x_metrics.thresholds import (
 #: bin ratios (102 .. 105), consensus_score's bicluster sizes and Jaccard coefficients (106, 107).
 #: 1 (group_sum64, x_metrics/sum64.mojo) is the caller's: the grouped sums, in binary64; 15 .. 17 its schedule.
 #: 28 (a word copy) and 84 (a curve copied from another problem's) are retired: no planner emits them.
-comptime N_OPS = 108
+#: 108 (value_code) and 109 (as_float) (x_metrics/split.mojo) are the caller's: labels as numbers coded, and ids read as
+#: numbers, by the program that scores them.
+comptime N_OPS = 110
 
 
 @always_inline
@@ -262,3 +264,7 @@ def run_unit[OP: Int](t: Int, f: FP, q: IP):
         bic_size_unit(t, f, q)
     comptime if OP == 107:
         bic_pair_unit(t, f, q)
+    comptime if OP == 108:
+        value_code_unit(t, f, q)
+    comptime if OP == 109:
+        as_float_unit(t, f, q)

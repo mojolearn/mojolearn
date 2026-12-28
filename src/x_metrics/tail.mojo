@@ -35,10 +35,13 @@ comptime OP_FLAG_SCAN = 57
 comptime OP_PROBA_ROWS = 58
 
 #: flag_scan tests: 0 the log domain (v <= -1), 1 a relevance indicator
-#: (v not 0 and not 1), 2 a negative relevance (v < 0)
+#: (v not 0 and not 1), 2 a negative relevance (v < 0), 3 a number that is no whole
+#: one (or not finite), 4 a word outside [0, 1] (a NaN passes)
 comptime SCAN_LOG_DOMAIN = 0
 comptime SCAN_INDICATOR = 1
 comptime SCAN_NEGATIVE = 2
+comptime SCAN_FRACTION = 3
+comptime SCAN_SHARE = 4
 
 #: sqrt(Float32 epsilon) rounded to Float32, widened: 0.0003452669770922512
 comptime PROBA_SUM_TOL = UInt64(0x3F36A09E60000000)
@@ -113,6 +116,11 @@ def flag_scan_unit(t: Int, f: FP, q: IP):
         bad = v <= Float32(-1)
     elif mode == SCAN_NEGATIVE:
         bad = v < Float32(0)
+    elif mode == SCAN_FRACTION:
+        # (a Float32 of 2^23 and above is whole)
+        bad = not isfinite(v) or (abs(v) < Float32(8388608) and Float32(Int32(v)) != v)
+    elif mode == SCAN_SHARE:
+        bad = v < Float32(0) or v > Float32(1)
     else:
         bad = v != Float32(0) and v != Float32(1)
     if bad:

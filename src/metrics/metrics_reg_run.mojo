@@ -663,7 +663,10 @@ def reg_check_target(address: Int, count: Int, caller: String, name: String) rai
 
 
 def reg_check_side(route: MetricRoute, address: Int, count: Int, caller: String, name: String) raises:
-    """`reg_check_target` of host words, or of the hand-off word of a target on the device (one word home)."""
+    """`reg_check_target` of host words, or of the hand-off word of a target on the device (one word home). Codes and ids
+    that the caller's route reads as numbers are finite ones."""
+    if route.maps(address):
+        return
     if not side_on_device(address):
         reg_check_target(address, count, caller, name)
     elif not side_all_finite(route, address, count):

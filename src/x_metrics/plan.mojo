@@ -121,6 +121,9 @@ comptime OP_STRAT_TAKE = 88
 #: StratifiedKFold's first-seen codes inside the fold program (x_metrics/split.mojo
 #: gather_i32_unit; lane vdf-scope-split)
 comptime OP_GATHER_I32 = 89
+#: a side's labels coded inside the program that reads them (x_metrics/split.mojo value_code_unit, as_float_unit)
+comptime OP_VALUE_CODE = 108
+comptime OP_AS_FLOAT = 109
 
 
 @always_inline
@@ -131,7 +134,7 @@ def is_user_op(op: Int) -> Bool:
             or op == OP_CURVE_FOLD or op == OP_ONEHOT or op == OP_REP_ROWS or op == OP_PAIR_COLS
             or (op >= OP_CLS_EPI and op <= OP_LAST_TAIL) or op == OP_CURVE_OUT or op == OP_AUC_XY or op == OP_CONT_STATS or op == OP_APPROX_MODE
             or op == OP_GROUP_TAKE or op == OP_TAKE_ROWS64 or op == OP_PERMUTE_DRAWN or op == OP_STRAT_TAKE
-            or op == OP_GATHER_I32 or (op >= OP_THRESHOLDS_FIRST and op <= OP_THRESHOLDS_LAST))
+            or op == OP_GATHER_I32 or op == OP_VALUE_CODE or op == OP_AS_FLOAT or (op >= OP_THRESHOLDS_FIRST and op <= OP_THRESHOLDS_LAST))
 #: the chunk length the counting sort aims for, and the bound on its
 #: (groups x chunks) count table
 comptime CS_CHUNK = 256
