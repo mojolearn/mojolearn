@@ -1329,6 +1329,12 @@ def train(
     # `fit_with_test`'s admission), in that admission's words
     # (`gbdt/options/split_constraints_admission.mojo`). One length test per fit.
     if len(split_constraints) > 0 and policy == GROW_SYMMETRIC:
+        if split_constraints[0].draw_only():
+            # (lane w1074) the draw alone, in `TSplitConstraints.check_fit`'s words
+            raise Error(
+                "rsm below 1 draws features at each leaf's split and"
+                " requires grow_policy Depthwise or Lossguide"
+            )
         raise Error(
             "monotone_constraints, interaction_constraints, reg_alpha and"
             " max_delta_step require grow_policy Depthwise or Lossguide"

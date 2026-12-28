@@ -80,6 +80,10 @@ struct TMonotonePlan(Movable):
     var path_right: List[List[Int]]
     var target_leaf: List[Int]
     var target_flags: List[Int]
+    #: per feature: +1, -1 or 0, its constraint (0 past the list's end), and
+    #: whether the column is one-hot (False past the list's end); the fit's
+    var sign: List[Int32]
+    var one_hot: List[Bool]
     # the walk's scratch, kept so a split allocates nothing once warm
     var kept_feature: List[Int]
     var kept_bin: List[Int]
@@ -87,12 +91,14 @@ struct TMonotonePlan(Movable):
     var kept_before: List[Int]
     var go_down: List[Int]
 
-    def __init__(out self):
+    def __init__(out self, sign: List[Int32], one_hot: List[Bool]):
         self.path_feature = List[List[Int]]()
         self.path_bin = List[List[Int]]()
         self.path_right = List[List[Int]]()
         self.target_leaf = List[Int]()
         self.target_flags = List[Int]()
+        self.sign = sign.copy()
+        self.one_hot = one_hot.copy()
         self.kept_feature = List[Int]()
         self.kept_bin = List[Int]()
         self.kept_right = List[Int]()
@@ -111,19 +117,13 @@ struct TMonotonePlan(Movable):
         self.target_leaf.clear()
         self.target_flags.clear()
 
-    def split(
-        mut self,
-        leaf: Int,
-        feature: Int,
-        bin: Int,
-        sign: List[Int32],
-        one_hot: List[Bool],
-    ):
+    def _numeric(self, feature: Int) -> Bool:
+        return not (feature < len(self.one_hot) and self.one_hot[feature])
+
+    def split(mut self, leaf: Int, feature: Int, bin: Int):
         """Split `leaf` on (`feature`, `bin`): fill the targets, then give the
         left side the leaf's id and append the right side, as both drivers
-        number them. `sign[f]`: +1, -1 or 0, the feature's constraint (0 past
-        the list's end); `one_hot[f]`: the column is one-hot (False past the
-        list's end)."""
+        number them."""
         self.target_leaf.clear()
         self.target_flags.clear()
         var depth = len(self.path_feature[leaf])
@@ -142,7 +142,7 @@ struct TMonotonePlan(Movable):
             var a = depth - 1 - step
             var a_feature = self.path_feature[leaf][a]
             var a_right = self.path_right[leaf][a]
-            var numeric = not (a_feature < len(one_hot) and one_hot[a_feature])
+            var numeric = self._numeric(a_feature)
             var other_child = True
             if numeric:
                 for k in range(len(self.kept_feature)):  # driver-loop: over the kept splits
@@ -152,8 +152,8 @@ struct TMonotonePlan(Movable):
             self.kept_before[a] = len(self.kept_feature)
             if other_child:
                 var a_sign = Int32(0)
-                if a_feature < len(sign):
-                    a_sign = sign[a_feature]
+                if a_feature < len(self.sign):
+                    a_sign = self.sign[a_feature]
                 if a_sign != Int32(0) and numeric:
                     # `update_max = (monotone_type < 0) ? left_child_is_current
                     # : !left_child_is_current`
@@ -167,7 +167,7 @@ struct TMonotonePlan(Movable):
         # ---- down: every other leaf, from the ancestor it parts from the
         # split leaf at
         if any_down:
-            var split_numeric = not (feature < len(one_hot) and one_hot[feature])
+            var split_numeric = self._numeric(feature)
             for other in range(len(self.path_feature)):  # driver-loop: over the tree's leaves
                 if other == leaf:
                     continue
@@ -185,7 +185,7 @@ struct TMonotonePlan(Movable):
                     var n_feature = self.path_feature[other][b]
                     var n_bin = self.path_bin[other][b]
                     var n_right = self.path_right[other][b] != 0
-                    if n_feature < len(one_hot) and one_hot[n_feature]:
+                    if not self._numeric(n_feature):
                         continue
                     var keep_left = True
                     var keep_right = True

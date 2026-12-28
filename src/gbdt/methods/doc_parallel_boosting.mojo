@@ -4337,6 +4337,11 @@ def fit_with_test(
         )
         leaf_cons_alpha = split_constraints[0].reg_alpha
         leaf_cons_delta = split_constraints[0].max_delta_step
+        if split_constraints[0].draw_only():
+            # (lane w1074) rsm below 1 alone: the search draws features per
+            # leaf and nothing bounds a leaf's value, so the leaves are this
+            # loss's own estimate, on every loss the policy grows
+            leaf_constrained = False
         if rows_rule:
             if draws_counted:
                 raise Error("the bounded search of HistGradientBoosting runs without a bootstrap")
@@ -5500,6 +5505,9 @@ def fit_with_test(
                 mags_dev=ns_mags_opt^,
                 device_plan=device_plan,
                 cons_spec=split_constraints,
+                # lane w1074: the tree's number, which keys a per-leaf feature
+                # draw (rsm below 1); no other fit reads it
+                tree_index=iteration,
             )
             loop_times.stop_host("iter_tree_search", t_search)
             var n_bins = tree.bin_count()

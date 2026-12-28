@@ -1308,6 +1308,12 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     if len(params.strs) >= 9 and params.strs[8] != String(""):
         split_constraints.append(split_constraints_of_text(params.strs[8], n_features))
         if grow_code == 0:
+            if split_constraints[0].draw_only():
+                # (lane w1074) the draw alone, in `TSplitConstraints.check_fit`'s words
+                raise Error(
+                    "rsm below 1 draws features at each leaf's split and"
+                    " requires grow_policy Depthwise or Lossguide"
+                )
             raise Error(
                 "monotone_constraints, interaction_constraints, reg_alpha and"
                 " max_delta_step require grow_policy Depthwise or Lossguide"
@@ -1316,6 +1322,10 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             params.strs[0] != String("RMSE")
             and params.strs[0] != String("Logloss")
             and params.strs[0] != String("CrossEntropy")
+            # (lane w1074) rsm below 1 alone is no constraint on a loss: the
+            # non-symmetric driver draws for every loss it grows (each of its
+            # arms below hands it the request)
+            and not split_constraints[0].draw_only()
             # (audit w1056a) HistGradientBoosting's bounded search carries
             # its other losses (`TSplitConstraints.check_rows_fit`)
             and not split_constraints[0].rows_rule

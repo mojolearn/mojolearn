@@ -59,46 +59,67 @@ def split_draw_count(n_eligible: Int, rsm: Float64) -> Int:
     return max(1, Int(fma(Float64(n_eligible), rsm, 0.5)))
 
 
-def split_draw_row(
-    folds: List[Int],
-    rsm: Float64,
-    seed: UInt64,
-    tree: Int,
-    depth: Int,
-    leaf: Int,
-    mut scratch: List[Int],
-    mut row: List[UInt8],
-    at: Int,
-):
-    """One leaf's drawn features: `row[at + f]` is 1 for a drawn feature and
-    0 for every other (a feature without borders has no candidate). `scratch`
-    is the caller's list, so a leaf allocates nothing once it is warm."""
-    var n = len(folds)
-    scratch.clear()
-    for f in range(n):  # driver-loop: over features (the eligible list of one leaf)
-        row[at + f] = UInt8(0)
-        if folds[f] > 0:
-            scratch.append(f)
-    var eligible = len(scratch)
-    var count = split_draw_count(eligible, rsm)
-    if count >= eligible:
-        for i in range(eligible):  # driver-loop: over the eligible features (every one is taken)
-            row[at + scratch[i]] = UInt8(1)
-        return
-    var key = (
-        (seed ^ SPLIT_DRAW_STREAM)
-        + (UInt64(tree) << 32)
-        + (UInt64(depth) << 16)
-        + UInt64(leaf)
-    )
-    var state = advance_seed_k(key, 4)
-    for i in range(count):  # driver-loop: over the drawn features of one leaf (partial Fisher-Yates)
-        state = advance_seed(state)
-        var high = UInt32(state >> 32)
-        var low = UInt32(state & UInt64(0xFFFFFFFF))
-        var word = (high << 16) + low
-        var j = i + Int((UInt64(word) * UInt64(eligible - i)) >> 32)
-        var drawn = scratch[j]
-        scratch[j] = scratch[i]
-        scratch[i] = drawn
-        row[at + drawn] = UInt8(1)
+struct TSplitDraw(Movable):
+    """One fit's draw: its share and seed, and the last leaf's answer.
+    `row[f]` is 1 for a drawn feature and 0 for every other (a feature
+    without borders has no candidate). The two lists are kept, so a leaf
+    allocates nothing once they are warm."""
+
+    var rsm: Float64
+    var seed: UInt64
+    var tree: Int
+    var folds: List[Int]
+    var eligible: List[Int]
+    var row: List[UInt8]
+
+    def __init__(out self, n_features: Int, rsm: Float64, seed: UInt64):
+        self.rsm = rsm
+        self.seed = seed
+        self.tree = 0
+        self.folds = List[Int](capacity=n_features)
+        self.eligible = List[Int](capacity=n_features)
+        self.row = List[UInt8](length=n_features, fill=UInt8(0))
+
+    def begin_tree(mut self, folds: List[Int], tree: Int):
+        """The tree's number and fold counts, one a feature (a feature with
+        borders has a count above 0): kept for the tree's leaves."""
+        self.tree = tree
+        self.folds.clear()
+        for f in range(len(folds)):  # driver-loop: over features (the tree's fold counts)
+            self.folds.append(folds[f])
+        if len(self.row) < len(folds):
+            self.row.resize(len(folds), UInt8(0))
+
+    def draw(mut self, depth: Int, leaf: Int):
+        """The drawn features of leaf `leaf` at `depth` of the tree, into
+        `row` (the module note's rule)."""
+        var n = len(self.folds)
+        var tree = self.tree
+        self.eligible.clear()
+        for f in range(n):  # driver-loop: over features (the eligible list of one leaf)
+            self.row[f] = UInt8(0)
+            if self.folds[f] > 0:
+                self.eligible.append(f)
+        var eligible = len(self.eligible)
+        var count = split_draw_count(eligible, self.rsm)
+        if count >= eligible:
+            for i in range(eligible):  # driver-loop: over the eligible features (every one is taken)
+                self.row[self.eligible[i]] = UInt8(1)
+            return
+        var key = (
+            (self.seed ^ SPLIT_DRAW_STREAM)
+            + (UInt64(tree) << 32)
+            + (UInt64(depth) << 16)
+            + UInt64(leaf)
+        )
+        var state = advance_seed_k(key, 4)
+        for i in range(count):  # driver-loop: over the drawn features of one leaf (partial Fisher-Yates)
+            state = advance_seed(state)
+            var high = UInt32(state >> 32)
+            var low = UInt32(state & UInt64(0xFFFFFFFF))
+            var word = (high << 16) + low
+            var j = i + Int((UInt64(word) * UInt64(eligible - i)) >> 32)
+            var drawn = self.eligible[j]
+            self.eligible[j] = self.eligible[i]
+            self.eligible[i] = drawn
+            self.row[drawn] = UInt8(1)
