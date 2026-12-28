@@ -1,6 +1,6 @@
 --- a/autograd/tape.mojo
 +++ b/autograd/tape.mojo
-@@ -1100,7 +1100,8 @@
+@@ -1101,7 +1101,8 @@
          for j in range(count):  # driver-loop: over graph nodes, creation order (a view comes after its source)
              var n = self._nodes[j]
              var words = n.rows * n.cols

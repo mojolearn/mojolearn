@@ -1372,6 +1372,9 @@ checks/native_tests/cd_routes_device.mojo	x_linear/sabotage/w964_enetcv_fast_cyc
 # (device); MoEBlock forward in an identical library built with MOJOLEARN_IDN_MOE_ONE_LAUNCH. Caught by
 # moe_one_launch_device test_worked_case and test_words_are_the_host_items (they call the launches themselves, in every build)
 checks/native_tests/moe_one_launch_device.mojo	sequence/sabotage/w1059_one_launch_second_slot_lost.patch
+# faults-w1059a-load-block-not-told: autograd/ops_api.mojo OpsSession.load_block writes a block's weights without telling
+# the graph that saved them (both columns). Caught by core_ops_session_blocks test_ops_session_blocks, fixture 5
+checks/native_tests/core_ops_session_blocks.mojo	autograd/sabotage/w1059a_load_block_not_told.patch
 # faults-fk2-cd-fast-soft: solver/impl/cd_fast.mojo cd_fast_gram_sweep_kernel's soft threshold drops l1_alpha (device);
 # Lasso / ElasticNet fitted with several devices in a fast library (was parallel_classical.fit_coordinate_descent). Caught by fast_kernels2_device
 # test_cd_covariance_form (one GPU: the plan is single, so the root's gemm_nt forms G). C smoke: none (two devices)

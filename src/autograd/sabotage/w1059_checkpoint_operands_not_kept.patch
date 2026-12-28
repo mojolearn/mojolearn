@@ -1,6 +1,6 @@
 --- a/autograd/ops_api.mojo
 +++ b/autograd/ops_api.mojo
-@@ -4715,7 +4715,8 @@
+@@ -4735,6 +4735,7 @@
          if t._index != node:
              raise Error("checkpoint: the tape recorded the checkpointed node at an unexpected index")
          for d in range(len(operands)):  # driver-loop: over the distinct operands (two integers for one without an edge)
@@ -9,4 +9,3 @@
 +            if self.ckpt.records[ri].op_edge[d] < -1:
                  self.tape.keep_operand(t, operands[d])
          return self._add(t, 0, False, 0)
-

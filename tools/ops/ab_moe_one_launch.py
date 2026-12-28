@@ -20,9 +20,11 @@ THE VERDICT (summary): arm / base a case; FASTER or SLOWER past 2 percent. The t
 output must be the same bytes: the summary refuses a pair whose digests differ, and one that is not of one host. The arm
 is promoted as it is only if it is slower on no case; otherwise the crossing it shows is what a rule from cost would need.
 
-Parallel plan: the timed calls are serial on the one GPU by nature (two at once would time each other); NumPy makes the
-inputs."""
+Parallel plan: the timed calls are serial on the one GPU by nature (two at once would time each other). The rest, the
+inputs in blocks of rows and the answers' digest in blocks of bytes, runs on a thread a core of the allocation (NumPy and
+hashlib release the interpreter's lock), idle while a call is timed; neither depends on the number of threads."""
 import argparse
+import concurrent.futures
 import hashlib
 import json
 import os
@@ -43,6 +45,37 @@ EXPERTS = (8, 64, 256, 1024)
 WIDTHS = ((64, 128), (256, 512))
 PAIRS_AN_EXPERT = {"few": 4, "many": 256}
 TOP_K = 2
+BLOCK_ROWS = 4096
+BLOCK_BYTES = 1 << 24
+
+
+def cores():
+    """The cores this process may use (the allocation, not the host's count)."""
+    return len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1
+
+
+def tokens_of(pool, tokens, hidden):
+    """(tokens, hidden) standard normals: each block of rows from a generator of its own, seeded by its first row."""
+    import numpy as np
+    x = np.empty((tokens, hidden), dtype=np.float32)
+
+    def fill(first):
+        rows = x[first:first + BLOCK_ROWS]
+        np.random.default_rng([7, first]).standard_normal(rows.shape, dtype=np.float32, out=rows)
+
+    list(pool.map(fill, range(0, tokens, BLOCK_ROWS)))
+    return x
+
+
+def digest_of(pool, arrays):
+    """The SHA-256 of the SHA-256 of each block of each array's bytes, in order."""
+    whole = hashlib.sha256()
+    for array in arrays:
+        data = memoryview(array).cast("B")
+        for part in pool.map(lambda first: hashlib.sha256(data[first:first + BLOCK_BYTES]).digest(),
+                             range(0, len(data), BLOCK_BYTES)):
+            whole.update(part)
+    return whole.hexdigest()
 
 
 def cases():
@@ -74,19 +107,17 @@ def scored(call):
 
 
 def cmd_run(args):
-    import numpy as np
     import mojolearn_capi as ml
-    with open(args.out, "a", encoding="utf-8") as sink:
+    with (open(args.out, "a", encoding="utf-8") as sink,
+          concurrent.futures.ThreadPoolExecutor(max_workers=cores()) as pool):
         for hidden, features, experts, load, tokens in cases():
-            x = np.random.default_rng(7).standard_normal((tokens, hidden), dtype=np.float32)
+            x = tokens_of(pool, tokens, hidden)
             block = ml.MoEBlock(hidden, features, num_experts=experts, top_k=TOP_K, norm_topk_prob=True,
                                 hidden_act="silu", random_state=0, numeric_mode="identical", device="gpu")
             answer, ms, calls = scored(lambda: block.forward(x))
-            digest = hashlib.sha256()
-            for part in arrays_of(answer):
-                digest.update(part.tobytes())
+            digest = digest_of(pool, arrays_of(answer))
             row = {"arm": args.arm, "hidden": hidden, "features": features, "experts": experts, "load": load,
-                   "tokens": tokens, "ms": ms, "calls": calls, "sha256": digest.hexdigest(),
+                   "tokens": tokens, "ms": ms, "calls": calls, "sha256": digest,
                    "host": socket.gethostname(), "library": os.environ.get("MOJOLEARN_LIB_DIR", ""),
                    "library_name": os.environ.get("MOJOLEARN_LIB_NAME", "")}
             sink.write(json.dumps(row) + "\n")

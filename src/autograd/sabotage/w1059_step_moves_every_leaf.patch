@@ -1,6 +1,6 @@
 --- a/autograd/tape.mojo
 +++ b/autograd/tape.mojo
-@@ -1105,7 +1105,8 @@
+@@ -1106,7 +1106,8 @@
                  var length = stamps[r]
                  if j >= length:
                      continue
