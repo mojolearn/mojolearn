@@ -16,8 +16,12 @@ c ranks picks rank floor(u c): for c = 4 the two top bits, for c = 2 the top bit
   B  top_p at a boundary: four logits 0.0, top_p 0.5: limit = 0.5 * 4 = 2 = P(1) exactly, so the nucleus is ranks 0
      and 1 (the boundary token is in): ids = the top bit [1, 0, 0, 1, 0, 0, 0, 1]. top_p the next float above 0.5:
      the nucleus is three ranks, and a draw whose two top bits are 3 (positions 0, 3, 7) takes rank floor(3 u) = 2.
-  C  ties: logits [1, 3, 3, 2]: greedy 1 (the lowest id of the maximum); top_k 1: always 1; top_k 2: ids 1 and 2
-     with equal weights in id order: [2, 1, 1, 2, 1, 1, 1, 2]. Logits [-0.0, +0.0, -1.0]: one key, greedy 0, top_k 1: 0.
+     A tie at the top_k cut is kept whole: four logits 0.0 with top_k 2 are four ranks, as case A.
+  C  ties: logits [1, 3, 3, 2]: greedy 1 (the lowest id of the maximum); top_k 1 keeps both 3s, as top_k 2 does: ids 1
+     and 2 with equal weights in id order: [2, 1, 1, 2, 1, 1, 1, 2]. Logits [-0.0, +0.0, -1.0]: one key, greedy 0; top_k
+     1 keeps both zeros, and position 0's top bit takes id 1. 300 logits, 100 of them 3.0 at the ids 200 .. 299 and the
+     rest 1.0, top_k 65: the cut and the tie end in different tiles; the ids are 200 + floor(100 u), whose range the two
+     top bits q give: [200 + 25 q, 200 + 25 (q + 1)).
   D  k above the vocabulary: top_k 5 over 4 logits is refused by generation_op_check; top_k 4 is admitted (case A).
   E  a non-finite logit refuses the row with its lowest non-finite id: [0, NaN, +inf, 0] gives status 1 and the pad id,
      greedy and sampled; a finished row gives the pad id and status -1 whatever its logits.
@@ -25,7 +29,8 @@ c ranks picks rank floor(u c): for c = 4 the two top bits, for c = 2 the top bit
      sorts 262,144 words, 3,125 tiles under a tree of 49 and 1 nodes; the nucleus is the two zeros (77 first), so
      the ids are [199994, 77, 77, 199994, 77, 77, 77, 199994]; greedy over 200,000 logits with 5.0 at ids 150,001
      and 199,999: 150,001.
-  G  two rows at once: row 0 four logits 0.0, row 1 [1, 3, 3, 2], top_k 1: [0, 1] (the rows do not mix).
+  G  two rows at once, top_k 1: row 0 four logits 0.0, which all tie (position 3's two top bits: 3), row 1
+     [1, 3, 2.5, 2], whose cut has no tie: [3, 1] (the rows do not mix).
   H  temperature. Huge (3e38) over [0, -1, -2, -3]: every delta / T is below the smallest normal float, flushed to
      zero, exp(0) = 1: uniform, ids = the two top bits [3, 1, 0, 3, 0, 1, 0, 3]. Tiny ordinary (1e-30) over
      [0, -1, 0.5, 0.5]: the two maxima weigh 1, the others exp(-5e29) = 0: ids 2 + the top bit. Subnormal (1e-40,
@@ -189,7 +194,7 @@ def test_uniform_and_boundary() raises:
         _one(uniform, 4, True, 0, Float32(1.0), p, two_bits[p], "A uniform")
         _one(uniform, 4, True, 4, Float32(1.0), p, two_bits[p], "A uniform, top_k = the vocabulary")
         _one(uniform, 4, True, 0, Float32(0.5), p, top_bit[p], "B top_p 0.5 (the boundary token in)")
-        _one(uniform, 4, True, 2, Float32(1.0), p, top_bit[p], "B top_k 2")
+        _one(uniform, 4, True, 2, Float32(1.0), p, two_bits[p], "B top_k 2, a tie at the cut")
         if two_bits[p] == 3:
             _one(uniform, 4, True, 0, above_half, p, 2, "B top_p above 0.5 (three ranks)")
         if two_bits[p] == 0:
@@ -202,11 +207,28 @@ def test_ties_and_refusals() raises:
     var top_bit: List[Int] = [1, 0, 0, 1, 0, 0, 0, 1]
     _one(tied, 4, False, 0, Float32(1.0), 0, 1, "C greedy tie")
     for p in range(8):  # small-loop(8 draw positions)
-        _one(tied, 4, True, 1, Float32(1.0), p, 1, "C top_k 1 tie")
+        _one(tied, 4, True, 1, Float32(1.0), p, 1 + top_bit[p], "C top_k 1, a tie at the cut")
         _one(tied, 4, True, 2, Float32(1.0), p, 1 + top_bit[p], "C top_k 2 tie")
     var zeros: List[Float32] = [-0.0, 0.0, -1.0]
     _one(zeros, 3, False, 0, Float32(1.0), 0, 0, "C signed zero greedy")
-    _one(zeros, 3, True, 1, Float32(1.0), 0, 0, "C signed zero top_k 1")
+    _one(zeros, 3, True, 1, Float32(1.0), 0, 1, "C signed zero top_k 1")
+    # the tie runs past the tile of its cut
+    var across = List[Float32](length=300, fill=Float32(1.0))
+    for k in range(200, 300):  # small-loop(the tied ids)
+        across[k] = Float32(3.0)
+    var two_bits: List[Int] = [3, 1, 0, 3]
+    var alone: List[Bool] = [False]
+    for p in range(4):  # small-loop(4 draw positions)
+        var h = _host(across, 1, 300, True, 65, Float32(1.0), p, alone, Float32(1.0))
+        var lo = 200 + 25 * two_bits[p]
+        if h.status[0] != -1 or h.ids[0] < lo or h.ids[0] >= lo + 25:
+            _fail("C a tie across tiles, the host: position " + String(p) + " gave id " + String(h.ids[0])
+                  + ", want an id in [" + String(lo) + ", " + String(lo + 25) + ")")
+        comptime if not CPU_COLUMN_BUILD:
+            var d = _device(across, 1, 300, True, 65, Float32(1.0), p, alone, Float32(1.0))
+            if d.ids[0] != h.ids[0] or d.status[0] != h.status[0]:
+                _fail("C a tie across tiles, the device: position " + String(p) + " gave id " + String(d.ids[0])
+                      + ", the host " + String(h.ids[0]))
     # D: top_k above the vocabulary is refused before any work
     var refused = False
     try:
@@ -242,11 +264,12 @@ def test_wide_row_and_batch() raises:
     peak[150001] = Float32(5.0)
     peak[199999] = Float32(5.0)
     _one(peak, v, False, 0, Float32(1.0), 0, 150001, "F greedy over 200,000 logits")
-    var pair: List[Float32] = [0.0, 0.0, 0.0, 0.0, 1.0, 3.0, 3.0, 2.0]
+    var pair: List[Float32] = [0.0, 0.0, 0.0, 0.0, 1.0, 3.0, 2.5, 2.0]
     var active: List[Bool] = [False, False]
     var ids: List[Int] = [0, 1]
+    var drawn: List[Int] = [3, 1]
     var status: List[Int] = [-1, -1]
-    _expect(pair, 2, 4, True, 1, Float32(1.0), 3, active, ids, status, "G two rows, top_k 1")
+    _expect(pair, 2, 4, True, 1, Float32(1.0), 3, active, drawn, status, "G two rows, top_k 1")
     _expect(pair, 2, 4, False, 0, Float32(1.0), 3, active, ids, status, "G two rows, greedy")
     print("PASS GENERATION_SAMPLING wide row and batch")
 

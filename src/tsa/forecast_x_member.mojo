@@ -746,18 +746,20 @@ comptime _IC_HQIC = 3
 comptime _IC_FPE = 4
 
 
-def _var_select(call: _CallP, exog: Int, n: Int, k: Int, kt: Int, kx: Int, maxlags: Int, ic: Int) raises -> Int:
-    """statsmodels' VAR.select_order: the lag order 0 .. maxlags (from 1 with trend 'n' and no exog) whose fit has the
-    least criterion, the first of equal ones, every order fitted on the same last n - maxlags observations. One fit a
-    candidate on the state's own route, which answers one word: the log-determinant of the residuals' cross products
-    (k x k), taken on that route (-inf of a singular one, which every criterion prefers, as numpy's slogdet has it)."""
+def _var_select(call: _CallP, exog: Int, n: Int, k: Int, kx: Int, maxlags: Int, ic: Int) raises -> Int:
+    """statsmodels' VAR.select_order as its fit calls it: the lag order 0 .. maxlags whose fit has the least criterion,
+    the first of equal ones, every order fitted with a constant (whatever trend the fit then takes) on the same last
+    n - maxlags observations. One fit a candidate on the state's own route, which answers one word: the log-determinant
+    of the residuals' cross products (k x k), taken on that route (-inf of a singular one, which every criterion prefers,
+    as numpy's slogdet has it)."""
+    comptime kt = 1
     var best = -1
     var least = 0.0
     var nobs = n - maxlags
     var t = Float64(nobs)
     var over = Float64(k) * identical_log64(t)  # the maximum likelihood covariance is the products over nobs
     var cross = List[Float32](length=1, fill=0.0)
-    for p in range(0 if kt == 1 or kx > 0 else 1, maxlags + 1):  # driver-loop: over the candidate lag orders
+    for p in range(maxlags + 1):  # driver-loop: over the candidate lag orders
         var m = kt + kx + k * p
         var skip = maxlags - p
         var addresses: List[Int] = [call[].y.data + 4 * skip * k, Int(cross.unsafe_ptr()), 0, 0,
@@ -809,7 +811,8 @@ def _var_fit(slot: _SlotP, call: _CallP) raises:
     _whole(call, estimator)
     if call[].x.rows > 0 or call[].weights.rows > 0:
         raise Error("TypeError: VAR.fit() takes no data: endog is the constructor's")
-    # option words [0] maxlags, [1] trend, [2] ic, [3] 1 when maxlags is given (None: 1, or the order search's default)
+    # option words [0] maxlags, [1] trend (its terms: 0 'n', 1 'c', 2 'ct', 3 'ctt'), [2] ic, [3] 1 when maxlags is given
+    # (None: 1, or the order search's default)
     var p = _option_int(call, 0, 1)
     var kt = _option_int(call, 1, 1)
     var ic = _option_int(call, 2, 0)
@@ -837,15 +840,13 @@ def _var_fit(slot: _SlotP, call: _CallP) raises:
         exog = member_words_take_f32(Int(slot[].words.unsafe_ptr()), 4, n * kx)
     if ic != 0:
         # statsmodels' select_order: the largest order its regressions can estimate, and its default below it
-        var largest = max((n - k - kt) // (1 + k), 0)
+        var largest = max((n - k - 1) // (1 + k), 0)
         if _option_int(call, 3, 0) == 0:
             p = min(Int(floor(12.0 * dsqrt64(dsqrt64(Float64(n) / 100.0)) + 0.5)), largest)
         elif p > largest:
             raise Error("ValueError: maxlags is too large for the number of observations and the number of equations. "
                 + "The largest model cannot be estimated.")
-        p = _var_select(call, Int(exog.unsafe_ptr()), n, k, kt, kx, p, ic)
-        if p < 0:
-            raise Error("ValueError: VAR.fit: maxlags must be at least 1 to select an order with trend 'n' and no exog")
+        p = _var_select(call, Int(exog.unsafe_ptr()), n, k, kx, p, ic)
     var m = k * p + kt + kx
     if m < 1:
         raise Error("ValueError: VAR.fit: a model of no lag needs an intercept (trend 'c') or exog")
@@ -913,7 +914,8 @@ def _var_forecast(slot: _SlotP, call: _CallP) raises:
     _dst(call, steps, k, "VAR.forecast")
     var history = call[].x.data + (call[].x.rows - p) * k * 4
     var addresses: List[Int] = [history, Int(slot[].b1.unsafe_ptr()), call[].dst.data]
-    var ints: List[Int] = [k, p, kt, steps]
+    var powers = max(kt - 1, 0)  # a trend's t and t t: rows of params before exog's, given as its first regressors
+    var ints: List[Int] = [k, p, kt - powers, steps]
     # exog_future: option words [1..3] its header, its values after them (statsmodels' words when one is missing)
     var kx = len(slot[].b1) // k - kt - p * k
     var given = _options(call) > 3 and _option(call, 1) != 0.0
@@ -937,8 +939,20 @@ def _var_forecast(slot: _SlotP, call: _CallP) raises:
         if _options(call) < 4 + member_words_f32_slots(er * ec):
             raise Error("member ABI: exog_future's option words end before its data")
         future = member_words_take_f32(call[].params, 4, er * ec)
+    if powers > 0:
+        # statsmodels counts on from the sample: the first step's t is n + 1, wherever y was taken from
+        var wide = List[Float32](capacity=steps * (powers + kx))
+        for s in range(steps):  # small-loop(the forecast steps)
+            var at = Float32(slot[].n + 1 + s)
+            wide.append(at)
+            if powers > 1:
+                wide.append(at * at)
+            for e in range(kx):  # small-loop(the regressors)
+                wide.append(future[s * kx + e])
+        future = wide^
+    if powers + kx > 0:
         addresses.append(Int(future.unsafe_ptr()))
-        ints.append(kx)
+        ints.append(powers + kx)
     _ = entry_ref_call(call[].route.entry, XS_VAR_FORECAST, addresses, ints, List[Float64]())
     _ = len(future)  # read through its address above
 
@@ -1717,7 +1731,7 @@ def _result_restore(slot: _SlotP, batch: Int, n: Int) raises:
     elif whole and kind == FX_KIND_VAR:
         var p = Int(s[3])
         var kt = Int(s[4])
-        whole = (p >= 0 and p < n and (kt == 0 or kt == 1) and Int(s[5]) == n - p
+        whole = (p >= 0 and p < n and kt >= 0 and kt <= 3 and Int(s[5]) == n - p
                  and p * batch + kt <= _INT_MAX // batch)
         var kx = 0
         if whole and w[1] != 0.0:

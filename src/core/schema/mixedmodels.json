@@ -453,7 +453,13 @@
       "modules": ["mixedmodels", "mixedmodels.cov_struct"],
       "conformance_verify": {"none": "GEE's default working correlation: GEE made with cov_struct=Independence() is GEE's own lane's fit, and identity.fn-mixedmodels-explicit.gauss-indep (core/schema/verify_lanes.d/G7.json) makes an Independence, hands it to GEE and is held to GEE's own lane by same_as (AGENTS.md: no duplicates)."},
       "doc": "Independence working correlation: the observations of a group are treated as uncorrelated (a specification: pass it as GEE's cov_struct).",
-      "signature": [], "words": 1, "fixed": {"0": 6.0}, "params": [], "methods": [], "attributes": []
+      "signature": ["cov_nearest_method"], "words": 1, "fixed": {"0": 6.0},
+      "params": [
+        {"name": "cov_nearest_method", "type": "enum", "default": "clipped", "spellings": {"clipped": 0, "nearest": 1},
+         "enum_text": "ValueError: Independence: cov_nearest_method must be 'clipped' or 'nearest'",
+         "kind_texts": ["ValueError: Independence: cov_nearest_method must be 'clipped' or 'nearest'", "ValueError: Independence: cov_nearest_method must be 'clipped' or 'nearest'", "ValueError: Independence: cov_nearest_method must be 'clipped' or 'nearest'", "", "ValueError: Independence: cov_nearest_method must be 'clipped' or 'nearest'"],
+         "stage": "construct", "value": "str", "note": "lane w1045a: statsmodels' one parameter of the structure", "doc": "How a working correlation that is not positive definite would be repaired, 'clipped' or 'nearest'. The identity matrix never needs it, so both give the same fit."}
+      ], "methods": [], "attributes": []
     },
     {
       "name": "Exchangeable", "kind": 7, "role": "spec",
@@ -484,7 +490,13 @@
       "modules": ["mixedmodels", "mixedmodels.cov_struct"],
       "conformance_verify": {"none": "a GEE with cov_struct=Nested() needs dep_data; identity.w988.gee-nested (core/schema/verify_lanes.d/mixedmodels_w988.json) makes a Nested, hands it to GEE with its labels and judges the fit."},
       "doc": "Nested working correlation: GEE's dep_data holds the labels of the groups inside each group, and two observations are the more correlated the more of them they share (a specification). When the estimated correlations of a group are not positive definite, the fit halves those between different observations until they are and warns; statsmodels warns in the same words and projects on the nearest correlation matrix, so its estimates differ there.",
-      "signature": [], "words": 1, "fixed": {"0": 9.0}, "params": [], "methods": [], "attributes": []
+      "signature": ["cov_nearest_method"], "words": 1, "fixed": {"0": 9.0},
+      "params": [
+        {"name": "cov_nearest_method", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
+         "refuse_text": "NotImplementedError: Nested: cov_nearest_method='clipped' and 'nearest' (a projection of the group's correlation matrix) are not available; leave it None: the correlations between different observations are halved until the matrix is positive definite",
+         "kind_texts": ["", "", "", "", "", "", "", ""],
+         "stage": "construct", "value": "None", "note": "lane w1045a: statsmodels' one parameter of the structure ('clipped' by default there)", "doc": "Must be None, the halving described above; statsmodels' 'clipped' and 'nearest' raise NotImplementedError."}
+      ], "methods": [], "attributes": []
     }
   ],
   "stages": "Every parameter of the three models is read at fit (Python's classes store their arguments; the doors read them at fit): stage fit. The specifications' values are kept at their construction and judged by the model that reads them, at its fit, in its own name. The method keywords of conf_int and predict are checked at their call (stage call)."

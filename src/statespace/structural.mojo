@@ -213,8 +213,9 @@ def _uc_scale(y: SP, nt: Int, lt: SP) -> Float32:
 @always_inline
 def uc_loglik[W: Int](nt: Int, n: Int, nb: Int, y: SP, lt: SP, ws: SP, res: SP) -> Int:
     """The exact diffuse log-likelihood of the series y (nt words) at the model in ws (F, Q, h, r; F^{-1} in W_LP):
-    res[0] = llf, res[1] = the steps after the burn, missing ones too. Returns 0, or 1 when the filter refuses or the series never
-    leaves the burn (module docstring)."""
+    res[0] = llf, res[1] = statsmodels' nobs_effective: the steps, missing ones too, less one a state (its
+    loglikelihood_burn). Returns 0, or 1 when the filter refuses or the series never leaves the burn (module
+    docstring)."""
     return _uc_loglik_body[W, False](nt, n, nb, y, lt, ws, res, lt)
 
 
@@ -246,7 +247,6 @@ def _uc_loglik_body[W: Int, KT: Bool](nt: Int, n: Int, nb: Int, y: SP, lt: SP, w
     var pf = wmat(ws, nb, W_PF)
     var diffuse = True
     var seen = 0
-    var used = 0
     for i in range(n * n):
         yf[unsafe_offset=i] = Float32(0.0)
     for i in range(n):
@@ -299,7 +299,6 @@ def _uc_loglik_body[W: Int, KT: Bool](nt: Int, n: Int, nb: Int, y: SP, lt: SP, w
                 diffuse = False
             continue
         kf_predict[W](n, nb, f, q, bo, xf, pf, xp, pp, ws)
-        used += 1  # a missing step too: statsmodels' nobs_effective is nobs less the burn
         if is_missing(z):
             copy_words(xf, xp, n)
             copy_words(pf, pp, n * n)
@@ -313,7 +312,7 @@ def _uc_loglik_body[W: Int, KT: Bool](nt: Int, n: Int, nb: Int, y: SP, lt: SP, w
     comptime if KT:
         copy_words(terms, lt, nt)
     res[unsafe_offset=0] = tree_sum(lt, nt)
-    res[unsafe_offset=1] = Float32(used)
+    res[unsafe_offset=1] = Float32(nt - n)
     return 0
 
 

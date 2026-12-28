@@ -24,7 +24,7 @@ the members of core/schema/lm_causal.json and lm_tokenizer.json made by name.
                            marked special false), ids worked by hand, on the linked column
 
 Sampled literal ids of the old fixture model are not carried over (another model); the rules they show are checked
-(an EOS row padded with pad_token_id after its EOS, lengths per row, ids among the top_k candidates of a uniform
+(an EOS row padded with pad_token_id after its EOS, lengths per row, ids among the top_p candidates of a uniform
 row). PRODUCT GAPS (checks-c-RESULT.md): a CausalLMState's layer attributes (arithmetic_profile, cached_tokens) have
 no C reader (core/schema/lm_causal.json:194 CausalLMState: batch_size, max_tokens, positions, n_layers), so 448's
 layer half and 449 (a state whose layer profile differs, refused "state arithmetic profile differs": no such text in
@@ -258,10 +258,11 @@ def check_eos() raises:
             var text = text_field(method_call(m, String("generate_text"), MemberMatrix(), MemberMatrix(), tk, nb,
                                               False), String("text"))
             require(text.byte_length() == 0, "generate_text omitting the eos is not ''")
-        # 447 / 450: sampled with eos 3 and pad 9 over a uniform row: top_k 4 candidates are ids 0 .. 3
+        # 447 / 450: sampled with eos 3 and pad 9 over a uniform row of 260 ids, every one a top-k candidate by its tie:
+        # top_p 0.0134 of 260 equal weights is 3.48, so the nucleus is the ids 0 .. 3
         var sk = kw_bool("do_sample", True)
         sk.put_int("seed", 0)
-        sk.put_int("top_k", 4)
+        sk.put_float("top_p", 0.0134)
         sk.put_int("eos_token_id", 3)
         sk.put_int("pad_token_id", 9)
         var one: List[Int] = [33, 34]
@@ -278,7 +279,7 @@ def check_eos() raises:
                     if stopped >= 0:
                         require(v == 9, "row " + String(row) + " is not padded with pad_token_id after its eos")
                     else:
-                        require(v >= 0 and v <= 3, "row " + String(row) + " sampled id " + String(v) + " outside top_k")
+                        require(v >= 0 and v <= 3, "row " + String(row) + " sampled id " + String(v) + " outside top_p")
                         if v == 3:
                             stopped = c
                 var want_len = stopped + 1 if stopped >= 0 else r.cols

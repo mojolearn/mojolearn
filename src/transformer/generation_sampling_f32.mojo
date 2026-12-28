@@ -10,8 +10,10 @@ The rule, the same on the host column and on every GPU:
      (key, id) words; the row is padded to a power of two with keys after every logit.
   2. Refusal. Any non-finite logit (NaN, +inf or -inf) refuses the row; the reported token is the lowest
      non-finite id.
-  3. Weights. keep = top_k (0: the whole vocabulary). The weight of rank i < keep is
-     `_sampling_weight(logit, maximum, temperature)` (portable FP32 exp and division, flush to zero).
+  3. Weights. keep = top_k (0: the whole vocabulary), then on past every rank whose logit equals (step 1's key) the
+     one of rank top_k - 1: a tie at the cut is kept whole, as Hugging Face's TopKLogitsWarper keeps it. The weight
+     of rank i < keep is `_sampling_weight(logit, maximum, temperature)` (portable FP32 exp and division, flush to
+     zero).
   4. Prefix sums, in a fixed order. The ranks are cut into tiles of SAMPLE_TILE. Above the tiles is a tree:
      level 0 is the tiles, each node of level k + 1 has the next SAMPLE_FAN nodes of level k as its children,
      and the levels go up to one root (K levels above the tiles; K = 0 for one tile). L(i) is the compensated
@@ -67,6 +69,7 @@ comptime SAMPLE_RW_RETAINED = 3
 comptime SAMPLE_RW_TARGET = 4
 comptime SAMPLE_RW_BAD = 5
 comptime SAMPLE_RW_TOKEN = 6
+comptime SAMPLE_RW_KEEP = 7  # step 3's keep, the ties at the cut counted
 # the two searches of step 5 and step 6
 comptime SAMPLE_FIND_COUNT = 0
 comptime SAMPLE_FIND_DRAW = 1
@@ -368,14 +371,38 @@ def sampling_stage_unit(t: Int, keys: FP, ids: FP, k: Int, j: Int):
 
 
 @always_inline
-def sampling_tile_unit(t: Int, logits: FP, ids: FP, work: FP, b: Int, v: Int, l: Int, lp: Int, keep: Int,
+def _kept_ranks(logits: FP, ids: FP, base: Int, r: Int, top: Int, v: Int, lp: Int) -> Int:
+    """Step 3's keep of row r for a cut of `top` ranks (1 <= top <= V): the ranks are sorted, so the ones that tie with
+    rank top - 1 end at the first other key. No cut reads nothing, and a cut without a tie reads two words."""
+    if top >= v:
+        return v
+    var cut = _sampling_key(logits[unsafe_offset=base + sampling_rank_id(ids, r, top - 1, lp)])
+    if _sampling_key(logits[unsafe_offset=base + sampling_rank_id(ids, r, top, lp)]) != cut:
+        return top
+    var lo = top + 1
+    var hi = v
+    while lo < hi:  # small-loop(the bisection: at most 31 steps)
+        var mid = (lo + hi) // 2
+        if _sampling_key(logits[unsafe_offset=base + sampling_rank_id(ids, r, mid, lp)]) == cut:
+            lo = mid + 1
+        else:
+            hi = mid
+    return lo
+
+
+@always_inline
+def sampling_tile_unit(t: Int, logits: FP, ids: FP, work: FP, b: Int, v: Int, l: Int, lp: Int, top: Int,
                        temperature: Float32):
     """Tile g of row r (t = r nt + g): the lowest non-finite id among its ranks, and for its ranks below keep the
-    weights' compensated in-tile prefix L and the tile total (0 past keep): the tree's level 0."""
+    weights' compensated in-tile prefix L and the tile total (0 past keep): the tree's level 0. `top` is top_k, the
+    vocabulary for no cut; tile 0 leaves the row's keep for the later steps."""
     var nt = sampling_tiles(v)
     var r = t // nt
     var g = t - r * nt
     var base = (r * l + l - 1) * v
+    var keep = _kept_ranks(logits, ids, base, r, top, v, lp)
+    if g == 0:
+        _sti(work, sampling_row_word(b, v, r, SAMPLE_RW_KEEP), keep)
     var maximum = logits[unsafe_offset=base + sampling_rank_id(ids, r, 0, lp)]
     var lo = g * SAMPLE_TILE
     var hi = min(lo + SAMPLE_TILE, v)
@@ -405,25 +432,25 @@ def sampling_scan_unit(t: Int, work: FP, b: Int, v: Int, k: Int):
 
 
 @always_inline
-def sampling_total_unit(r: Int, work: FP, b: Int, v: Int, keep: Int, top_p: Float32):
+def sampling_total_unit(r: Int, work: FP, b: Int, v: Int, top_p: Float32):
     """Row r: the root's node pass, the row's lowest bad id, total = P(keep - 1), limit."""
     var levels = tree_levels(sampling_tiles(v))
     if levels > 0:
         _scan_node(work, b, v, r, levels, 0)
     _sti(work, sampling_row_word(b, v, r, SAMPLE_RW_BAD), _ldi(work, _o_bad(b, v) + _node(v, r, levels, 0)))
-    var total = _prefix(work, b, v, r, keep - 1)
+    var total = _prefix(work, b, v, r, _ldi(work, sampling_row_word(b, v, r, SAMPLE_RW_KEEP)) - 1)
     work[unsafe_offset=sampling_row_word(b, v, r, SAMPLE_RW_TOTAL)] = total
     work[unsafe_offset=sampling_row_word(b, v, r, SAMPLE_RW_LIMIT)] = _ftz_always(pinned_mul_f32(_ftz_always(top_p), total))
 
 
 @always_inline
-def sampling_find_unit(t: Int, work: FP, b: Int, v: Int, keep: Int, which: Int):
+def sampling_find_unit(t: Int, work: FP, b: Int, v: Int, which: Int):
     """Tile g of row r: the lowest rank i of the tile with P(i) >= limit and i < keep (SAMPLE_FIND_COUNT), or with
     target < P(i) and i < count (SAMPLE_FIND_DRAW); SAMPLE_NONE when there is none."""
     var nt = sampling_tiles(v)
     var r = t // nt
     var g = t - r * nt
-    var bound = keep
+    var bound = _ldi(work, sampling_row_word(b, v, r, SAMPLE_RW_KEEP))
     var threshold = work[unsafe_offset=sampling_row_word(b, v, r, SAMPLE_RW_LIMIT)]
     if which == SAMPLE_FIND_DRAW:
         bound = _ldi(work, sampling_row_word(b, v, r, SAMPLE_RW_COUNT))
@@ -452,11 +479,11 @@ def sampling_min_unit(t: Int, work: FP, b: Int, v: Int, k: Int):
 
 
 @always_inline
-def sampling_count_finish(r: Int, work: FP, b: Int, v: Int, keep: Int, seed: UInt64, row: Int, position: Int):
+def sampling_count_finish(r: Int, work: FP, b: Int, v: Int, seed: UInt64, row: Int, position: Int):
     """Row r after the count search and its minimum units: count (from the lowest rank reaching the limit),
     retained, the draw's target. `row` is the row's index in the random counter."""
     var first_hit = _root_min(work, b, v, r)
-    var count = keep if first_hit == SAMPLE_NONE else first_hit + 1
+    var count = _ldi(work, sampling_row_word(b, v, r, SAMPLE_RW_KEEP)) if first_hit == SAMPLE_NONE else first_hit + 1
     var retained = _prefix(work, b, v, r, count - 1)
     var uniform = pinned_mul_f32(Float32(sampling_random(seed, row, position) >> 40), Float32(1.0 / 16777216.0))
     _sti(work, sampling_row_word(b, v, r, SAMPLE_RW_COUNT), count)
@@ -515,7 +542,7 @@ def sampling_pick_rows_host(
     var lp = sampling_sort_length(v)
     var nt = sampling_tiles(v)
     var levels = tree_levels(nt)
-    var keep = v if top_k == 0 else top_k
+    var top = v if top_k == 0 else top_k
 
     def _pack(t: Int) {imm logits, imm keys, imm ids, imm v, imm l, imm lp}:
         sampling_pack_unit(t, logits, keys, ids, v, l, lp)
@@ -529,32 +556,32 @@ def sampling_pick_rows_host(
             j //= 2
         k *= 2
 
-    def _tile(t: Int) {imm logits, imm ids, imm work, imm b, imm v, imm l, imm lp, imm keep, imm temperature}:
-        sampling_tile_unit(t, logits, ids, work, b, v, l, lp, keep, temperature)
+    def _tile(t: Int) {imm logits, imm ids, imm work, imm b, imm v, imm l, imm lp, imm top, imm temperature}:
+        sampling_tile_unit(t, logits, ids, work, b, v, l, lp, top, temperature)
 
     host_parallelize(_tile, b * nt, 16 * b * v)
     for level in range(1, levels):  # driver-loop: over the tree's levels below the root
         _host_scan_level(work, b, v, level)
 
-    def _total(r: Int) {imm work, imm b, imm v, imm keep, imm top_p}:
-        sampling_total_unit(r, work, b, v, keep, top_p)
+    def _total(r: Int) {imm work, imm b, imm v, imm top_p}:
+        sampling_total_unit(r, work, b, v, top_p)
 
     host_parallelize(_total, b, SAMPLE_FAN * b)
 
-    def _find_count(t: Int) {imm work, imm b, imm v, imm keep}:
-        sampling_find_unit(t, work, b, v, keep, SAMPLE_FIND_COUNT)
+    def _find_count(t: Int) {imm work, imm b, imm v}:
+        sampling_find_unit(t, work, b, v, SAMPLE_FIND_COUNT)
 
     host_parallelize(_find_count, b * nt, b * v)
     for level in range(1, levels):  # driver-loop: over the tree's levels below the root
         _host_min_level(work, b, v, level)
 
-    def _count(r: Int) {imm work, imm b, imm v, imm keep, imm seed, imm row0, imm position}:
-        sampling_count_finish(r, work, b, v, keep, seed, row0 + r, position)
+    def _count(r: Int) {imm work, imm b, imm v, imm seed, imm row0, imm position}:
+        sampling_count_finish(r, work, b, v, seed, row0 + r, position)
 
     host_parallelize(_count, b, SAMPLE_FAN * b)
 
-    def _find_draw(t: Int) {imm work, imm b, imm v, imm keep}:
-        sampling_find_unit(t, work, b, v, keep, SAMPLE_FIND_DRAW)
+    def _find_draw(t: Int) {imm work, imm b, imm v}:
+        sampling_find_unit(t, work, b, v, SAMPLE_FIND_DRAW)
 
     host_parallelize(_find_draw, b * nt, b * v)
     for level in range(1, levels):  # driver-loop: over the tree's levels below the root
