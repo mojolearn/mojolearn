@@ -1953,6 +1953,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 continue
             optimizer_refuse_sparse(self.opts[self._sparse_member(oi, hs[i], "step")].cfg)
 
+    def _note_sparse(mut self, hs: List[Int], read_at: List[Int]) raises:
+        """Audit w1051a: the operands of a recorded checkpointed node (of a
+        segment, or of a scan with checkpoint_every) that its embeddings read
+        with sparse=True, for `step` (`sparse_tables`): their embedding runs
+        on another tape, on handles of its own. None for most nodes."""
+        for q in range(len(read_at)):  # driver-loop: over the node's sparse tables
+            if self.owned[self._slot(hs[read_at[q]])] != 0:
+                self.sparse_tables.append(hs[read_at[q]])
+
     def _sparse_member(self, oi: Int, h: Int, what: String) raises -> Int:
         """The optimizer that steps parameter h: oi, or h's group's member of a grouped one."""
         return self._pg_member(oi, h, what) if self.opts[oi].pg >= 0 else oi
@@ -1961,8 +1970,32 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         """Lane w1051: `optimizer_refuse_sparse` for every trained table of a
         captured program that one of its embeddings reads with sparse=True
         (autograd/program.mojo `program_sparse_tables`), at the admission of
-        a fit, a distribution or a partition: before anything is trained."""
+        a fit, a distribution or a partition: before anything is trained.
+        A table read inside a checkpointed segment or a scan's cell counts
+        (audit w1051a): such a node's description is decoded for it, once an
+        admission (neither holds another such node)."""
         var tables = program_sparse_tables(p)
+        for k in range(p.n_nodes()):  # driver-loop: over captured operations
+            var code = p.code[k]
+            if code != OPS_CHECKPOINT and code != OPS_SCAN and code != OPS_SCAN_CKPT:
+                continue
+            var ints = List[Int]()
+            for q in range(p.i_at[k], p.i_at[k + 1]):  # driver-loop: over one node's description words
+                ints.append(p.ints[q])
+            var fs = List[Float32]()
+            for q in range(p.f_at[k], p.f_at[k + 1]):  # driver-loop: over one node's description words
+                fs.append(p.fs[q])
+            var read_at = List[Int]()
+            if code == OPS_CHECKPOINT:
+                var sg = ckpt_decode(ints, fs)
+                read_at = sg.sparse.copy()
+            else:
+                var sc = scan_decode(ints, fs)
+                read_at = sc.sparse.copy()
+            for q in range(len(read_at)):  # driver-loop: over the node's sparse tables
+                var rf = p.args[p.a_at[k] + read_at[q]]
+                if rf < 0:
+                    tables[-rf - 1] = True
         for j in range(len(tables)):  # driver-loop: over program parameters
             if tables[j] and trainable[j]:
                 optimizer_refuse_sparse(self.opts[self._sparse_member(oi, p.params[j], what)].cfg)
@@ -4792,6 +4825,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         rec.kind = CKPT_KIND_SEGMENT
         rec.cache = ci
         rec.key = key
+        self._note_sparse(hs, sg.sparse)
         var op_t = List[Tensor]()
         var op_req = List[Bool]()
         self._ckpt_operands(hs, rec, op_t, op_req)
@@ -4978,6 +5012,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         rec.kind = CKPT_KIND_SCAN
         rec.cache = ci
         rec.key = key
+        self._note_sparse(hs, sc.sparse)
         rec.steps = steps
         rec.every = every
         rec.n_seg = n_seg

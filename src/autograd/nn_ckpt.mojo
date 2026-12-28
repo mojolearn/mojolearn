@@ -92,7 +92,8 @@
 # or a parameter returned unchanged; declared state (Session.state) as a parameter; an integer (ids) output.
 from std.sys.compile import is_defined
 from autograd.program import (
-    OpsProgram, program_words, program_from_words, shape_text, same_shape, PROGRAM_IN_FLOAT, PROGRAM_PARAM_WEIGHT,
+    OpsProgram, program_words, program_from_words, program_sparse_operands, shape_text, same_shape, PROGRAM_IN_FLOAT,
+    PROGRAM_PARAM_WEIGHT,
 )
 from autograd.rankn import ShapeN
 from autograd.nn_cbw import _split_nodes
@@ -137,8 +138,11 @@ struct CkptSeg(Movable):
     var node_fs: List[List[Float32]]
     var drop_nodes: List[Int]
     var drop_seed: List[UInt64]
+    #: the operands an embedding(sparse=True) of the segment reads as its table (program.mojo `program_sparse_operands`)
+    var sparse: List[Int]
 
     def __init__(out self):
+        self.sparse = List[Int]()
         self.program = OpsProgram()
         self.n_out = 0
         self.n_params = 0
@@ -333,6 +337,7 @@ def ckpt_decode(ints: List[Int], fs: List[Float32]) raises -> CkptSeg:
         if p.code[k] == _CKPT_DROPOUT_CODE and len(got.node_ints[k]) >= 3:
             got.drop_nodes.append(k)
             got.drop_seed.append((UInt64(got.node_ints[k][1]) << 32) | UInt64(got.node_ints[k][0] & 0xFFFFFFFF))
+    got.sparse = program_sparse_operands(p)
     got.program = p^
     got.n_out = n_out
     got.n_params = n_params

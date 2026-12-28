@@ -295,6 +295,21 @@ def program_sparse_tables(p: OpsProgram) -> List[Bool]:
     return out^
 
 
+def program_sparse_operands(p: OpsProgram) -> List[Int]:
+    """The operands of p (its inputs, then its parameters) that an
+    embedding(sparse=True) node reads as its table: what the node that runs p
+    inside another graph (a checkpointed segment, a scan's cell) hands the
+    session or the program it stands in. One walk, once a decoded node."""
+    var out = List[Int]()
+    for k in range(p.n_nodes()):  # driver-loop: over captured operations
+        if p.code[k] != 32 or p.i_at[k + 1] - p.i_at[k] < 3 or p.ints[p.i_at[k] + 2] == 0:
+            continue
+        var table = p.args[p.a_at[k]]
+        if table < p.n_in:
+            out.append(table if table >= 0 else p.n_in - table - 1)
+    return out^
+
+
 # ---------------------------------------------------------------- words
 def _put_shape(mut xi: List[Int64], s: ShapeN):
     xi.append(Int64(s.ndim))

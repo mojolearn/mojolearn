@@ -1,8 +1,8 @@
 --- a/autograd/ops_api.mojo
 +++ b/autograd/ops_api.mojo
-@@ -1963,7 +1963,8 @@
-         a fit, a distribution or a partition: before anything is trained."""
-         var tables = program_sparse_tables(p)
+@@ -1997,7 +1997,8 @@
+                 if rf < 0:
+                     tables[-rf - 1] = True
          for j in range(len(tables)):  # driver-loop: over program parameters
 -            if tables[j] and trainable[j]:
 +            # SABOTAGE w1051-program-sparse-unrefused: a program's admission takes any optimizer for a sparse table
