@@ -168,7 +168,7 @@ The same on every device. None of these needs a change of your code; a stored nu
 - **`VAR.fit(trend='ct')` and `(trend='ctt')` are served**, and `ic` compares the orders with an intercept, as statsmodels
   does.
 - **A converged `GEE` keeps the working correlation of its last step**, and `MixedGLM` starts from the responses.
-- **`Independence` and `Nested` name `cov_nearest_method`**; `ETS` takes `phi` fourth, the rest by name.
+- **`Nested` names `cov_nearest_method`**; `ETS` takes `phi` fourth, the rest by name.
 
 ### Arguments by position, in the reference's order
 
