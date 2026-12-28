@@ -2633,6 +2633,8 @@ def keyword_values(keywords, where):
             kind = "tree"  # lane trees-multi2: a list of dicts (a multi-output classifier's class_weight)
         elif isinstance(value, dict) and set(value) == {"bytes"}:
             kind = "bytes"  # lane integ2 (lm1b W-V1): {"bytes": [hex texts]}
+        elif isinstance(value, dict) and set(value) == {"float"} and value["float"] in ("nan", "inf", "-inf"):
+            kind, value = "float", float(value["float"])  # audit w1073a: a number JSON has not (zero_division=np.nan)
         elif ((isinstance(value, dict) and set(value) == {"array", "dtype"} and isinstance(value["array"], list))
               or (isinstance(value, list) and value and isinstance(value[0], list) and value[0]
                   and isinstance(value[0][0], list))):
