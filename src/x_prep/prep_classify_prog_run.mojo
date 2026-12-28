@@ -1064,11 +1064,15 @@ def cls_lda_svd_program(mut program: ClsProgram, mode: ClsDaMode, n: Int, d: Int
 
 
 def cls_lda_cov_program(mut program: ClsProgram, mode: ClsDaMode, n: Int, d: Int, K: Int, eigen: Bool,
-                        has_shrinkage: Bool, shrinkage: Float64, priors_given: List[Float64]) -> ClsLdaFit:
+                        has_shrinkage: Bool, shrinkage: Float64, priors_given: List[Float64],
+                        given: Bool = False) -> ClsLdaFit:
     """LinearDiscriminantAnalysis.fit, solver 'lsqr' or 'eigen'
     (`_fit_cov_solver`). Buffer records, in order: X (n * d float32), the
     class codes (n int32) and, with `eigen`, n zero float32 words (the
-    one-class code vector of the total covariance)."""
+    one-class code vector of the total covariance). `given` (a
+    covariance_estimator, fitted by the caller; `has_shrinkage` False): the
+    third record is its K class covariances (K * d * d float32) and, with
+    `eigen`, after them its covariance of every row (d * d)."""
     var xo = cls_buffer(program, n * d)
     var yo = cls_codes(program, n)
     var cnt = program.alloc(K)
@@ -1079,14 +1083,19 @@ def cls_lda_cov_program(mut program: ClsProgram, mode: ClsDaMode, n: Int, d: Int
     cls_da_stats(program, mode, xo, n, d, yo, K, cnt, mean, var_, CLS_NONE, -2)
     _cls_lda_prep(program, priors_given, cnt, mean, K, d, n, priors, xbar)
     var tot = CLS_NONE
-    if eigen:
-        var y0 = cls_buffer(program, n)
-        var c1 = program.alloc(1)
-        var m1 = program.alloc(d)
-        var v1 = program.alloc(d) if has_shrinkage else CLS_NONE
-        cls_da_stats(program, mode, xo, n, d, y0, 1, c1, m1, v1, CLS_NONE, -2)
-        tot = cls_da_cov(program, mode, xo, n, d, y0, 1, m1, v1, c1, has_shrinkage, shrinkage)
-    var cov = cls_da_cov(program, mode, xo, n, d, yo, K, mean, var_, cnt, has_shrinkage, shrinkage)
+    var cov = CLS_NONE
+    if given:
+        cov = cls_buffer(program, (K + 1 if eigen else K) * d * d)
+        tot = cov + K * d * d if eigen else CLS_NONE
+    else:
+        if eigen:
+            var y0 = cls_buffer(program, n)
+            var c1 = program.alloc(1)
+            var m1 = program.alloc(d)
+            var v1 = program.alloc(d) if has_shrinkage else CLS_NONE
+            cls_da_stats(program, mode, xo, n, d, y0, 1, c1, m1, v1, CLS_NONE, -2)
+            tot = cls_da_cov(program, mode, xo, n, d, y0, 1, m1, v1, c1, has_shrinkage, shrinkage)
+        cov = cls_da_cov(program, mode, xo, n, d, yo, K, mean, var_, cnt, has_shrinkage, shrinkage)
     var sw = program.alloc(d * d)
     var pool: List[Int] = [cov, K, d, priors, sw, CLS_NONE, CLS_NONE]
     program.stage(CLS_OP_DA_POOL, d * d, pool)
@@ -1200,10 +1209,13 @@ struct ClsQdaFit(ImplicitlyCopyable, Movable):
 
 def cls_qda_fit_program(mut program: ClsProgram, mode: ClsDaMode, n: Int, d: Int, K: Int, eigen: Bool,
                         reg_param: Float64, has_shrinkage: Bool, shrinkage: Float64, priors_given: List[Float64],
-                        store_covariance: Bool) -> ClsQdaFit:
+                        store_covariance: Bool, given: Bool = False) -> ClsQdaFit:
     """QuadraticDiscriminantAnalysis.fit. Buffer records, in order: X
     (n * d float32), the class codes (n int32). `reg_param` is read by
-    solver 'svd' only; `priors_given`: the checked `priors` (empty: None)."""
+    solver 'svd' only; `priors_given`: the checked `priors` (empty: None).
+    `given` (solver 'eigen' with a covariance_estimator, fitted by the caller;
+    `has_shrinkage` False): the third record is its K class covariances
+    (K * d * d float32), copied where the eigensolver overwrites them."""
     var xo = cls_buffer(program, n * d)
     var yo = cls_codes(program, n)
     var cnt = program.alloc(K)
@@ -1227,7 +1239,14 @@ def cls_qda_fit_program(mut program: ClsProgram, mode: ClsDaMode, n: Int, d: Int
         gofs = program.put_list(priors_given)
     var prep: List[Int] = [cnt, mean, K, d, n, priors, xbar, gflag, gofs]
     program.stage(CLS_OP_LDA_PREP, 1, prep)
-    cls_qda_cov(program, mode, xo, n, d, yo, K, mean, cnt, cov)
+    if given:
+        var fitted = cls_buffer(program, K * d * d)
+        var unit = cls_scalar(program, 1.0)
+        for k in range(K):  # driver-loop: one pooled covariance copy per class (class count)
+            var take: List[Int] = [fitted + k * d * d, 1, d, unit, cov + k * d * d, CLS_NONE, CLS_NONE]
+            program.stage(CLS_OP_DA_POOL, d * d, take)
+    else:
+        cls_qda_cov(program, mode, xo, n, d, yo, K, mean, cnt, cov)
     if has_shrinkage:
         var so = cls_scalar(program, shrinkage)
         var scratch = program.alloc(K)
