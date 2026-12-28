@@ -26,8 +26,15 @@ term: the K terms in leaves of `contract_leaf_size(K)`, ascending inside a leaf 
 ftz(identical_mul_add(ftz(a), ftz(b), acc)), each leaf's ftz(acc) pushed on the contract's balanced tree by the host
 cell's own `_fold_push16`, the root by its `_fold_drain16`, flushed. The tiles divide the CELLS among threads and never
 the K terms of one, so neither ROWS, the grid, the slices below nor the order of an expert's slots (which varies from
-run to run: sequence/moe_group.mojo) enters a word. The epilogue is `op_moe_hidden`'s statement, the sum over the picks
-the grouped route's own kernels, in pick order.
+run to run: sequence/moe_group.mojo) enters a word.
+FOR EVERY K, side by side: with L = contract_leaf_size(K) both cells take P = leaf_count(K, L) leaves; leaf t, t = 0 to
+P - 1, is the terms t L to min(t L + L, K) - 1 in both, its chain starts at +0.0 (`close_leaf` sets it back) and takes
+one identical_mul_add a term on the two flushed words (`ld` is the flush); one push a leaf, in leaf order, of the
+flushed chain; one drain after the last. So the calls of `_fold_push16` and `_fold_drain16` are the same P + 1 on the
+same words in the same order: P = 1 (K up to one leaf: one push, a drain that adds nothing), a short last leaf (the
+min) and P not a power of two (the drain's leftover levels) are cases of the same calls, not other code. P is at most
+1,024 (the contract grows L beyond that) and the stack holds 2^12 leaves.
+The epilogue is `op_moe_hidden`'s statement, the sum over the picks the grouped route's own kernels, in pick order.
 
 NOT THE EXPERIMENT THAT LOST. MOJOLEARN_IDN_MOE_RESIDENT (docs/TOMBSTONES.md; 4.64 times slower at 8 experts of many
 tokens) also launched once a product. Its grid gave EVERY expert room for all T tokens, E times the blocks that hold
@@ -147,7 +154,7 @@ def _eight_cells(
     words[5] = q1.word()
     words[6] = q2.word()
     words[7] = q3.word()
-    return words
+    return words^
 
 
 def moe_one_hidden_kernel(
