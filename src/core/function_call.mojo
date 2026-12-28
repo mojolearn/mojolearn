@@ -293,6 +293,13 @@ comptime FUNCTION_KEEPS_THERE = "@answers"
 #: lane w998: `function_device_read("@writes:<array>")`: the dtypes in which the function WRITES its in-place array where
 #: it lies on the device (its schema's "device_write"), what a Session asks once per in-place array of a function node
 comptime FUNCTION_WRITES_THERE = "@writes:"
+#: lane w998a: `function_device_read("@nograd:<array>")`: 1 when the reference writes the in-place array under no_grad
+#: (torch.nn.init's tensor, clip_grad_norm_'s gradients: nothing is recorded for the write and a parameter that requires a
+#: gradient may be written), 0 for an out=, which PyTorch refuses to differentiate through. And
+#: `function_device_read("@complex:<array>")`: 1 when the array takes complex elements. What a Session asks once per
+#: such argument of a function node
+comptime FUNCTION_WRITES_NO_GRAD = "@nograd:"
+comptime FUNCTION_TAKES_COMPLEX = "@complex:"
 
 
 @always_inline
@@ -3144,9 +3151,26 @@ def function_device_read(plan: FunctionPlan, key: String) -> Int:
     (capi `_function_reads_inside`)."""
     var owner = function_list_owner(plan, key)
     if owner < 0:
-        # lane w998: a Session's two other questions, asked under names no array has (on the way that answered 0)
+        # lane w998: a Session's other questions, asked under names no array has (on the way that answered 0), each
+        # once per node per session, never by a call
         if key == FUNCTION_KEEPS_THERE:
             return 1 if plan.layout.answers_slot >= 0 and plan.layout.entry_result else 0
+        if key.startswith(FUNCTION_WRITES_NO_GRAD):
+            # lane w998a: whether the reference writes this in-place array under no_grad: the roles the schema gives
+            # the arrays PyTorch writes so, a "parameter" (torch.nn.init's tensor) and a "gradient"
+            # (torch.nn.utils.clip_grad_norm_'s). Every other in-place array is an out= (role "data")
+            var given = function_list_owner(plan, String(key[byte=8:]))  # (the 8 bytes of "@nograd:")
+            if given < 0 or not plan.layout.arrays[given].inplace:
+                return 0
+            return 1 if (plan.layout.arrays[given].role == "parameter"
+                         or plan.layout.arrays[given].role == "gradient") else 0
+        if key.startswith(FUNCTION_TAKES_COMPLEX):
+            # lane w998a: whether the array takes complex elements, as given or by its cast
+            var taking = function_list_owner(plan, String(key[byte=9:]))  # (the 9 bytes of "@complex:")
+            if taking < 0:
+                return 0
+            return 1 if ((plan.layout.arrays[taking].dtypes | plan.layout.arrays[taking].cast_from)
+                         & (FUNCTION_DTYPE_C64 | FUNCTION_DTYPE_C128)) != 0 else 0
         if not key.startswith(FUNCTION_WRITES_THERE):
             return 0
         var written = function_list_owner(plan, String(key[byte=8:]))  # (the 8 bytes of "@writes:")
@@ -4235,12 +4259,6 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                 bits[unsafe_offset=k] = UInt8(0)
     # 6. the outputs
     var kept = List[ResultArray]()
-    # lane w998 (lane w911a's need G): the RESULT an entry minted for a call that was lent an array on the device, where a
-    # list's per-item piece may already stand (`_per_item_fields`); 0 for every other call, and in a CPU library
-    var minted_there = 0
-    comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        if held.lent and lay.entry_result:
-            minted_there = word
     var notice_texts = List[String]()
     var notice_categories = List[Int]()
     var scalar = 0
@@ -4258,6 +4276,14 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
         var active = function_output_active(plan, i, packed.words) and not (o.none_when_word and word == o.none_value)
         if o.per_item >= 0:
             if active:
+                # lane w998 (lane w911a's need G): the RESULT an entry minted for a call that was lent an array on the
+                # device, where a list's per-item piece may already stand (`_per_item_fields`); 0 for every other call,
+                # and in a CPU library. (Lane w998a: read here, by a function that HAS a per-item output, where it was
+                # two tests of every call's body)
+                var minted_there = 0
+                comptime if not MEMBER_ROUTE_COLUMN_HOST:
+                    if held.lent and lay.entry_result:
+                        minted_there = word
                 _per_item_fields(plan, i, items[o.per_item], array_keys, arrays, held, item_buffer_of[i], item_buffers,
                                  item_used, frame, dims, kept, minted_there)
             continue

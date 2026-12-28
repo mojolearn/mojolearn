@@ -26,8 +26,10 @@ THE FOUR NODES. The path names a class, or a member of it; the reserved argument
                                                                     loaded program, "Program.run"), in the forms of AN
                                                                     ESTIMATOR GIVEN AS A VALUE below. The node's plan makes
                                                                     it once and holds it for the session's life; each call
-                                                                    runs on it as on a saved state (a method that changes it
-                                                                    works on a copy), and it is no input of the node
+                                                                    runs on it, and it is no input of the node. A method
+                                                                    that CHANGES its object (fit, partial_fit, step) is
+                                                                    refused in words: the caller's object is not in the
+                                                                    session, and a silent copy would leave it unfitted
 
 A STATE A FUNCTION ANSWERS (lane w998: import_model's program, importers.onnx.read's graph, check_cv's splitter) is a state of
 the session like the ones above: the function node's record owns it (`member_function_states`), its tensor is named as a later
@@ -667,11 +669,12 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
     target.class_name = String(name[byte=:dot])
     target.class_word = _class_word(target.class_name)
     target.member = String(name[byte=dot + 1:])
-    if json_kind(doc, given) == JSON_OBJECT and json_member(doc, given, FN_MAKE_MARK) >= 0:
+    var own_object = json_kind(doc, given) == JSON_OBJECT and json_member(doc, given, FN_MAKE_MARK) >= 0
+    if own_object:
         # lane w998 (a loaded program as a node, and any estimator of the caller's own a method is called on): the object
         # is made ONCE, here, from its saved words or its settings (`member_value`, the one maker) and held by the node's
-        # plan for the session's life; each call runs on it as on a saved state, the session's one copy, so a method that
-        # changes it works on a copy of its own (`member_call`). One of another class is refused before anything runs
+        # plan for the session's life; each call runs on it as on a saved state, the session's one copy. One of another
+        # class is refused before anything runs, and so is a method that CHANGES its object (below, lane w998a)
         var own = member_value(doc, given, name, String(FN_STATE_MARK), states, families, True)
         target.state = Int(own.handles[0])
         target.family = families[len(families) - 1]
@@ -699,6 +702,20 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
     # (lane w937a: the schema's own word, tools/ops/gen_member_schema.py `method_changes_state`; was four tests of the
     # operation, the output and the method's name here)
     target.changes = (words[2] & SCHEMA_INPUT_CHANGES_STATE) != 0
+    if target.changes and own_object:
+        # lane w998a: THE CALLER'S OBJECT IS NOT IN THE SESSION. A node's arguments hold its DESCRIPTION (its settings, or
+        # its saved words: nothing of a handle enters a node, so a program replays it), and the plan's object is made
+        # from that. In the reference a method that changes its object changes THE object the caller holds (after
+        # `pca.fit(X)` the caller's pca is fitted); here it could only change the plan's copy, and the caller's object
+        # would silently stay as it was. Refused in words, with the two ways that do what the reference does. (Before:
+        # the method ran on a copy made by a save and a load, and the caller's object stayed unfitted.) The object made
+        # above is the plan's (`states`): freed with it by the caller's refusal path
+        raise Error("TypeError: Session.function: " + name + ": " + target.member + " changes its " + target.class_name
+            + ", and the " + target.class_name + " given is an object of the caller's own: a node holds a copy made "
+            + "from its settings or its saved words, so the caller's object would stay as it was. Make the "
+            + target.class_name + " in the session (the node \"" + target.class_name + "\": its output \"state\" is the "
+            + "first argument of its methods, and " + target.member + " answers the changed one), or call "
+            + target.member + " on the object itself")
     target.fits = words[0] == MEMBER_OP_FIT
     target.in_block = (words[0] != MEMBER_OP_FIT and words[0] != MEMBER_OP_PARTIAL_FIT
                        and (words[2] & (SCHEMA_INPUT_X | SCHEMA_INPUT_Y)) == 0)
@@ -1066,43 +1083,53 @@ def _field_word(data: List[UInt8], w: Int) -> Int:
     return word
 
 
-def member_function_states(names: List[String], outputs: List[Int], scalar_at: List[Int], handle: Int,
+def member_function_states(out_names: List[String], out_kinds: List[Int], mask: Int, handle: Int,
                            scalars: List[Float64], mut held: MemberHeld) raises:
     """Lane w998: THE STATES A FUNCTION ANSWERED (import_model's program, importers.onnx.read's graph,
     adapters.h5ad.read_h5ad's data: an output of kind state, whose field holds two int64 words, the family and the state;
     lm_corpus.prepare's corpus, check_cv's splitter: a state answered as a number, in its field or in the call's values),
     `held`'s from here on, each an answer of the node as a method's new state is (`_method_states`): a tensor that stands
-    for it, which a later node names as its "@state", and Session.function_value saves. `names`, `outputs`, `scalar_at`:
-    by state output its name, its place among the visible outputs and among the call's values (-1: a field alone). One the
-    call was given and answered back is marked borrowed. One pass over the RESULT's fields a state output, name compares
-    only; reached by a function that has such an output."""
-    for j in range(len(names)):  # small-loop(the function's outputs that are states: one)
+    for it, which a later node names as its "@state", and Session.function_value saves. `out_names`, `out_kinds`: the
+    function's visible outputs; `mask`: bit k set for an output k that is a state (lane w998a: the plan's one word holds
+    it, autograd/function_node.mojo FN_SP_STATE_SHIFT, so the plan keeps no list for it). One the call was given and
+    answered back is marked borrowed. WHO FREES A STATE: `held`, the node's record, each once (`member_release`: when
+    the call's answer is refused after this, when the graph is reset, when the session closes); a borrowed one is
+    freed by its other owner alone. One pass over the RESULT's fields a state output, name compares only; reached by
+    a function that has such an output."""
+    var s = 0  # the place of output k among the call's values
+    for k in range(len(out_names)):  # small-loop(the function's visible outputs)
+        var scalar_at = -1
+        if out_kinds[k] == _KIND_SCALAR:
+            scalar_at = s
+            s += 1
+        if ((mask >> k) & 1) == 0:
+            continue
         var family = -1
         var state = 0
         var given = False
         if handle != 0:
             var kept = result_at(handle)
-            var mark = String("@given.") + names[j]
+            var mark = String("@given.") + out_names[k]
             for i in range(len(kept[].arrays)):  # small-loop(the RESULT's fields: a handful)
-                ref field = kept[].arrays[i]
-                if field.name == mark:
+                if kept[].arrays[i].name == mark:
                     given = True
-                elif field.name == names[j] and field.dtype == MEMBER_I64 and len(field.data) >= 8:
+                elif (kept[].arrays[i].name == out_names[k] and kept[].arrays[i].dtype == MEMBER_I64
+                        and len(kept[].arrays[i].data) >= 8):
                     # (the words read from the field's bytes, eight a word, the lowest first: no address is taken)
-                    if len(field.data) >= 16:
-                        family = _field_word(field.data, 0)
-                        state = _field_word(field.data, 1)
+                    if len(kept[].arrays[i].data) >= 16:
+                        family = _field_word(kept[].arrays[i].data, 0)
+                        state = _field_word(kept[].arrays[i].data, 1)
                     else:
-                        state = _field_word(field.data, 0)
-        if state == 0 and scalar_at[j] >= 0 and scalar_at[j] < len(scalars):
-            var said = scalars[scalar_at[j]]
+                        state = _field_word(kept[].arrays[i].data, 0)
+        if state == 0 and scalar_at >= 0 and scalar_at < len(scalars):
+            var said = scalars[scalar_at]
             if said == said and said >= 4294967296.0:  # (a state's handle is 2^32 or more; an absent one is NaN or 0)
                 state = Int(said)
         if state == 0:
             continue  # (not in this call: the output stays what the call answered)
         if family < 0:
             family = member_state_find(state)[].family
-        var answered = MemberAnswered(family, state, outputs[j], -1, names[j].copy())
+        var answered = MemberAnswered(family, state, k, -1, out_names[k].copy())
         answered.borrowed = given
         held.answered.append(answered^)
     _states_named(held)

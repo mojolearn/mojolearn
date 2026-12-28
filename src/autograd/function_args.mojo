@@ -98,9 +98,19 @@ comptime FN_ARG_STATE = 5
 comptime FN_ARG_TABLE = 6
 comptime FN_TABLE_MARK = "@table"
 #: lane w998: a tensor the function writes in place, and a tensor of float32 pairs read as complex64 (module note). Forms
-#: of their own, so the lending of a plain tensor (FN_ARG_INPUT) tests nothing for them
+#: of their own, so the lending of a plain tensor (FN_ARG_INPUT) tests nothing for them.
+#: Lane w998a: THE MARKED FORMS are every form from FN_ARG_MARKED up. A node that has one says so in ONE word of its
+#: plan (autograd/function_node.mojo `FnPlan.special`), read once a call, and its arguments are then lent by
+#: `_function_lend_marked` (autograd/ops_api.mojo); a node without one takes the lending it took before these forms
+#: existed, statement for statement, and tests none of them. A written tensor given ALONE (torch.nn.init.eye_'s tensor,
+#: an out=) is the tensor the node answers, as the reference returns its argument; one that is an item of a LIST
+#: (clip_grad_norm_'s gradients) is a form of its own, and the function's own answer stands. FN_ARG_STATE_HELD: the
+#: state an estimator node runs on when the node's PLAN holds it (`fn_state_held`), which no input names.
+comptime FN_ARG_MARKED = 7
 comptime FN_ARG_WRITTEN = 7
-comptime FN_ARG_PAIRS = 8
+comptime FN_ARG_WRITTEN_ITEM = 8
+comptime FN_ARG_PAIRS = 9
+comptime FN_ARG_STATE_HELD = 10
 comptime FN_INPLACE_MARK = "@inplace"
 comptime FN_COMPLEX_MARK = "@complex"
 #: capi MOJOLEARN_X_TABLE, MOJOLEARN_COLUMN_NUMBERS and the words of a table, a column piece and a strided descriptor
@@ -181,13 +191,8 @@ struct FnArgs(Copyable, Movable):
     #: named values each fills, and the input it reads at every call
     var value_at: List[Int]
     var value_inputs: List[Int]
-    #: lane w998: the array argument that is THE tensor the function writes in place, given alone (torch.nn.init.eye_'s
-    #: tensor, an out=): the node answers that tensor itself, as the reference returns its argument. -1: none is written,
-    #: or the written ones are a list's items (clip_grad_norm_'s gradients: the function's own answer stands); -2: two
-    var returned: Int
 
     def __init__(out self):
-        self.returned = -1
         self.forms = List[Int]()
         self.parts = List[Int]()
         self.sparse = List[FnSparse]()
@@ -271,17 +276,11 @@ struct FnLending(Movable):
     var down: List[Int]
     var held: List[List[Float32]]
     var synced: Bool
-    #: lane w998: the inputs the call writes in place (FN_ARG_WRITTEN), and of those a device session's function wrote in
-    #: host words, the input and how many words go back to its device storage after the call. Empty for every other call
-    var written: List[Int]
-    var back: List[Int]
 
     def __init__(out self, n_inputs: Int):
         self.down = List[Int](length=max(n_inputs, 1), fill=0)
         self.held = List[List[Float32]]()
         self.synced = False
-        self.written = List[Int]()
-        self.back = List[Int]()
 
 
 def fn_array_marker(doc: JsonDoc, node: Int) -> Bool:
@@ -323,10 +322,10 @@ def fn_array_argument(who: String, key: String, doc: JsonDoc, node: Int, mut key
     if json_kind(doc, node) == JSON_ARRAY:
         for i in range(json_count(doc, node)):  # small-loop(the list's items)
             _one_array(who, key, doc, json_item(doc, node, i), keys, inputs, args)
+            if args.forms[len(args.forms) - 1] == FN_ARG_WRITTEN:  # lane w998a: written as an item of a list
+                args.forms[len(args.forms) - 1] = FN_ARG_WRITTEN_ITEM
         return
     _one_array(who, key, doc, node, keys, inputs, args)
-    if len(args.forms) > 0 and args.forms[len(args.forms) - 1] == FN_ARG_WRITTEN:  # lane w998: written, given alone
-        args.returned = len(args.forms) - 1 if args.returned == -1 else -2
 
 
 def fn_state_argument(who: String, key: String, doc: JsonDoc, node: Int, mut keys: List[String],
@@ -342,8 +341,9 @@ def fn_state_argument(who: String, key: String, doc: JsonDoc, node: Int, mut key
 
 def fn_state_held(key: String, mut keys: List[String], mut inputs: List[Int], mut args: FnArgs):
     """Lane w998: the state an estimator node runs on when the node's PLAN holds it (an object of the caller's own given as
-    the estimator, autograd/member_node.mojo `member_plan_read`): the same array argument, of no input (-1)."""
-    _entry(key, -1, FN_ARG_STATE, 0, keys, inputs, args)
+    the estimator, autograd/member_node.mojo `member_plan_read`): the state's array argument, of no input (-1), under a
+    form of its own (FN_ARG_STATE_HELD), so that what reads an input's state (FN_ARG_STATE) tests nothing for it."""
+    _entry(key, -1, FN_ARG_STATE_HELD, 0, keys, inputs, args)
 
 
 def _one_array(who: String, key: String, doc: JsonDoc, node: Int, mut keys: List[String], mut inputs: List[Int],

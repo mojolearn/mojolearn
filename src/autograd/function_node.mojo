@@ -119,7 +119,7 @@ from core.verify_c import (
 )
 from autograd.function_args import (
     FnArgs, fn_array_marker, fn_array_argument, fn_value_marker, fn_value_argument, FN_ARG_CONST, FN_NEW_MARK,
-    FN_STATE_MARK, FN_ARG_WRITTEN,
+    FN_STATE_MARK, FN_ARG_WRITTEN, FN_ARG_WRITTEN_ITEM, FN_ARG_PAIRS, FN_ARG_STATE_HELD, FN_ARG_MARKED,
 )
 from autograd.function_bind import (
     FnBinding, FnBlock, FnSignature, PATH_FUNCTION, fn_bind, fn_signature, fn_member_call, fn_member_signature,
@@ -147,6 +147,35 @@ comptime FN_NODE_FORMAT = 1
 #: front is asked under whether the function has the slot; and the name it is asked under where it writes an in-place array
 comptime FN_KEEPS_THERE = "@answers"
 comptime FN_WRITES_THERE = "@writes:"
+#: lane w998a: core/function_call.mojo FUNCTION_WRITES_NO_GRAD, restated: the name the front is asked under whether the
+#: reference writes an in-place array under no_grad (torch.nn.init's tensor, clip_grad_norm_'s gradients)
+comptime FN_WRITES_NO_GRAD = "@nograd:"
+#: core/function_call.mojo FUNCTION_TAKES_COMPLEX, restated: whether an array takes complex elements
+comptime FN_TAKES_COMPLEX = "@complex:"
+#: lanes w998, w998a: the bits of `FnPlan.special`, the ONE word a node call reads for everything lane w998 added. A
+#: node whose word is 0 (every node that writes no tensor in place, lends no pairs, holds no state of its own, answers
+#: a number, no state and keeps nothing on a device) runs the statements it ran before, and tests this word alone.
+#:   FN_SP_MARKED    an argument is of a marked form (autograd/function_args.mojo FN_ARG_MARKED and up)
+#:   FN_SP_WRITES    an argument is a tensor the function writes in place
+#:   FN_SP_RETURNED  exactly one is, given alone: the node answers that tensor itself, as the reference returns it
+#:   FN_SP_NO_GRAD   the reference writes it under no_grad (torch.nn.init, torch.nn.utils.clip_grad_norm_): the write
+#:                   is recorded nowhere and a parameter that requires a gradient may be written; without the bit the
+#:                   write is an out=, which PyTorch refuses to differentiate through (`_function_lend_written`)
+#:   FN_SP_TEXTS     the function answered no array of numbers at the node's first call: its texts get their tensor
+#:   FN_SP_TOKEN     it answered nothing a tensor holds: the node answers its token
+#:   FN_SP_KEEPS     a device session's node whose function answers its arrays on the device for such a caller
+#:   FN_SP_STATES    an output is a state; bit FN_SP_STATE_SHIFT + k: visible output k is one
+comptime FN_SP_MARKED = 1
+comptime FN_SP_WRITES = 2
+comptime FN_SP_RETURNED = 4
+comptime FN_SP_NO_GRAD = 8
+comptime FN_SP_TEXTS = 16
+comptime FN_SP_TOKEN = 32
+comptime FN_SP_KEEPS = 64
+comptime FN_SP_STATES = 128
+comptime FN_SP_STATE_SHIFT = 8
+#: the visible outputs one word's state bits can name
+comptime FN_SP_STATE_MAX = 48
 #: lane w998: the number (`fn_outputs` THE NUMBERS) and the name of the TOKEN a node answers whose function answered no
 #: array of numbers, no text and no state in its first call (linalg.require_identical, datasets.dump_svmlight_file): one
 #: int32 word, 1, so that the call is a node of the graph, a program holds it, and a later node can follow it
@@ -356,25 +385,14 @@ struct FnPlan(Copyable, Movable):
     #: recorded call and freed with the session; how many (-1: not asked yet)
     var numbers: Int
     var n_numbers: Int
-    #: lane w998: the function answered no array of numbers at the node's first call, so the texts of each call's answer
-    #: are given a tensor that stands for them (autograd/member_node.mojo `member_texts_marked`), before its outputs are read
-    var texts: Bool
-    #: lane w998: the function's outputs that are STATES (a kind "state" output: import_model's program; a state answered
-    #: as a number, which its signature lists: check_cv's splitter): by state, its name, its visible output, and its place
-    #: among the call's values (-1: a field alone). The node answers each as a state of the session
-    var state_names: List[String]
-    var state_outputs: List[Int]
-    var state_scalars: List[Int]
-    #: lane w998 (lane w930's need 14), a device session: the function, given no array on the device, answers its arrays
-    #: there for a caller that keeps them (core/function_call.mojo FUNCTION_KEEPS_THERE): the node says so at each call
-    var keeps_there: Bool
+    #: lanes w998, w998a: THE ONE WORD of a node that is not the common one (FN_SP_* above), 0 for every other: what
+    #: `_function_run` reads, once a call, in place of a test per feature. Decided when the plan is built
+    #: (`fn_plan_marks`, the outputs that are states in `fn_plan_build`, FN_SP_KEEPS by the session), but for
+    #: FN_SP_TEXTS and FN_SP_TOKEN, which the node's first call decides, as it decides `primary`
+    var special: Int
 
     def __init__(out self):
-        self.texts = False
-        self.state_names = List[String]()
-        self.state_outputs = List[Int]()
-        self.state_scalars = List[Int]()
-        self.keeps_there = False
+        self.special = 0
         self.moves_kernel = False
         self.changes_and_answers = False
         self.field_outputs = List[Int]()
@@ -433,7 +451,7 @@ def fn_device_reads(plan: FnPlan) raises -> List[Int]:
     if not _fn_on_device(plan):
         return reads^
     for k in range(len(plan.array_keys)):  # small-loop(the array arguments)
-        if plan.args.forms[k] == FN_ARG_WRITTEN:
+        if plan.args.forms[k] == FN_ARG_WRITTEN or plan.args.forms[k] == FN_ARG_WRITTEN_ITEM:
             reads.append(verify_c_function_reads(plan.function, String(FN_WRITES_THERE) + plan.array_keys[k]))
         else:
             reads.append(verify_c_function_reads(plan.function, plan.array_keys[k]))
@@ -441,12 +459,57 @@ def fn_device_reads(plan: FnPlan) raises -> List[Int]:
 
 
 def fn_keeps_there(plan: FnPlan) raises -> Bool:
-    """`FnPlan.keeps_there` of a device session's node (lane w998): whether the function has the slot by which a caller
+    """FN_SP_KEEPS of a device session's node (lane w998): whether the function has the slot by which a caller
     that keeps device answers says so (core/function_call.mojo FUNCTION_KEEPS_THERE: datasets.make_*). One question of the
     front per node per session."""
     if not _fn_on_device(plan):
         return False
     return verify_c_function_reads(plan.function, String(FN_KEEPS_THERE)) != 0
+
+
+def fn_plan_marks(mut plan: FnPlan) raises:
+    """Lane w998a: the marked forms among a node's array arguments (autograd/function_args.mojo FN_ARG_MARKED and up)
+    folded into `FnPlan.special`, ONCE per node per session, so that no call tests an argument for them: whether one is
+    written in place, whether exactly one is and is given alone (the node then answers that tensor), and whether the
+    reference writes it under no_grad (one question of the front per written argument: the schema's role of the array).
+    An estimator's method takes no written tensor and no pairs: refused in words here, before anything runs."""
+    var alone = 0
+    for k in range(len(plan.args.forms)):  # small-loop(the node's array arguments, once per node per session)
+        var form = plan.args.forms[k]
+        if form < FN_ARG_MARKED:
+            continue
+        plan.special |= FN_SP_MARKED
+        if form == FN_ARG_STATE_HELD:
+            continue
+        if plan.member.kind != MEMBER_NONE:
+            raise Error("TypeError: Session.function: " + plan.name + ": argument '" + plan.array_keys[k] + "' is marked "
+                + "\"@inplace\" or \"@complex\": an estimator's method takes its arrays as tensors (a function's "
+                + "argument takes the marks)")
+        if form == FN_ARG_PAIRS:
+            # (lane w998a) pairs read as complex64 are given to an argument that takes complex numbers; any other
+            # refuses the mark in words, here, where the node is bound: the function never sees a dtype it would
+            # refuse in words that do not name the mark
+            if verify_c_function_reads(plan.function, String(FN_TAKES_COMPLEX) + plan.array_keys[k]) == 0:
+                raise Error("TypeError: Session.function: " + plan.name + ": argument '" + plan.array_keys[k]
+                    + "' is marked \"@complex\", and " + plan.name + " takes no complex numbers there: give the "
+                    + "tensor without the mark (its last axis is then an axis of real numbers)")
+            continue
+        plan.special |= FN_SP_WRITES
+        if form == FN_ARG_WRITTEN:
+            alone += 1
+        if verify_c_function_reads(plan.function, String(FN_WRITES_NO_GRAD) + plan.array_keys[k]) != 0:
+            plan.special |= FN_SP_NO_GRAD
+    if alone == 1:
+        plan.special |= FN_SP_RETURNED
+
+
+def fn_written_alone(plan: FnPlan) -> Int:
+    """The array argument that is the one tensor written in place and given alone (FN_SP_RETURNED); -1: none. A scan
+    of the node's few forms, by a call of such a node only."""
+    for k in range(len(plan.args.forms)):  # small-loop(the node's array arguments)
+        if plan.args.forms[k] == FN_ARG_WRITTEN:
+            return k
+    return -1
 
 
 def fn_of_member(arguments: String) -> Bool:
@@ -550,16 +613,12 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
         # splitter, a state answered as a number). The front's kind word says neither (a state output is described as
         # the int64 data it is stored as). The node answers each as a state of the session (autograd/member_node.mojo
         # `member_function_states`). One more question of the front per node per session
+        # (lane w998a: kept as bits of the plan's one word, `FnPlan.special`: no list of the plan grows)
         var listed = fn_signature_states(verify_c_function_signature(plan.function))
         for j in range(len(listed)):  # small-loop(the outputs that are states: none for most, else one)
-            var s = 0
-            for k in range(n_out):  # small-loop(the function's visible outputs)
+            for k in range(min(n_out, FN_SP_STATE_MAX)):  # small-loop(the function's visible outputs)
                 if plan.out_names[k] == listed[j]:
-                    plan.state_names.append(listed[j].copy())
-                    plan.state_outputs.append(k)
-                    plan.state_scalars.append(s if plan.out_kinds[k] == FN_KIND_SCALAR else -1)
-                if plan.out_kinds[k] == FN_KIND_SCALAR:
-                    s += 1
+                    plan.special |= FN_SP_STATES | (1 << (FN_SP_STATE_SHIFT + k))
     var doc = JsonDoc()
     var raw = List[UInt8](capacity=arguments.byte_length())
     var view = arguments.as_bytes()

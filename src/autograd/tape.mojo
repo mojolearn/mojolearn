@@ -891,6 +891,11 @@ struct Tape(Movable):
         var which = -1
         return self._stale_find(self._check(x), at, which)
 
+    def is_leaf(self, x: Tensor) raises -> Bool:
+        """Whether x was made by the caller (a variable, a tensor) and not by an operation of this graph (PyTorch's
+        `Tensor.is_leaf` for a tensor that requires a gradient)."""
+        return self._nodes[self._check(x)].op == LEAF
+
     def version(self, x: Tensor) raises -> Int:
         """How many in-place writes x's storage took in this graph (PyTorch's `Tensor._version`)."""
         var i = self._check(x)
