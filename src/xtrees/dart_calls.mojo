@@ -17,7 +17,7 @@ from xtrees.trees_entry_table import TreesEntryKey
 from xtrees.trees_entry_table_dart import trees_dart_table_entry
 from xtrees.dart_abi import (
     XD_DART_ABI, XD_OP_COUNT, XD_CAPS, XD_OPEN, XD_STEP, XD_ADD, XD_CLOSE, XD_PREDICT, XD_FOREST_PREPARE,
-    XD_FOREST_PREDICT, XD_FOREST_RELEASE,
+    XD_FOREST_PREDICT, XD_FOREST_RELEASE, XD_ANSWER_RAW,
 )
 
 
@@ -75,10 +75,11 @@ def xd_close(dart: EntryRef, handle: Int, bad: Int) raises -> Int:
 
 
 def xd_predict(dart: EntryRef, x: Int, dst: Int, colids: Int, quesvals: Int, lefts: Int, leaf_values: Int,
-               sizes: Int, coefs: Int, inits: Int, n: Int, d: Int, k: Int, n_trees: Int) raises -> Int:
+               sizes: Int, coefs: Int, inits: Int, n: Int, d: Int, k: Int, n_trees: Int,
+               answer: Int = XD_ANSWER_RAW) raises -> Int:
     var addrs: Array[Int, 9] = [x, dst, colids, quesvals, lefts, leaf_values, sizes, coefs, inits]
-    var ints: Array[Int, 4] = [n, d, k, n_trees]
-    var floats: Array[Float64, 4] = [Float64(n), Float64(d), Float64(k), Float64(n_trees)]
+    var ints: Array[Int, 5] = [n, d, k, n_trees, answer]
+    var floats: Array[Float64, 5] = [Float64(n), Float64(d), Float64(k), Float64(n_trees), Float64(answer)]
     return entry_ref_call(dart, XD_PREDICT, addrs, ints, floats)
 
 
@@ -91,10 +92,11 @@ def xd_forest_prepare(dart: EntryRef, colids: Int, quesvals: Int, lefts: Int, le
     return entry_ref_call(dart, XD_FOREST_PREPARE, addrs, ints, floats)
 
 
-def xd_forest_predict(dart: EntryRef, handle: Int, x: Int, dst: Int, n: Int, d: Int, k: Int) raises -> Int:
+def xd_forest_predict(dart: EntryRef, handle: Int, x: Int, dst: Int, n: Int, d: Int, k: Int,
+                      answer: Int = XD_ANSWER_RAW) raises -> Int:
     var addrs: Array[Int, 2] = [x, dst]
-    var ints: Array[Int, 4] = [handle, n, d, k]
-    var floats: Array[Float64, 4] = [Float64(handle), Float64(n), Float64(d), Float64(k)]
+    var ints: Array[Int, 5] = [handle, n, d, k, answer]
+    var floats: Array[Float64, 5] = [Float64(handle), Float64(n), Float64(d), Float64(k), Float64(answer)]
     return entry_ref_call(dart, XD_FOREST_PREDICT, addrs, ints, floats)
 
 

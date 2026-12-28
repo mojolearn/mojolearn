@@ -11,8 +11,10 @@ and predictions that agree with probability 0.7, uniform weights in
 prediction) is NumPy PCG64 output, stored as raw words in
 `fixtures/metrics/weighted-*` by `tools/tsa_metrics_native_fixtures.py`.
 
-    WEIGHTED_UNIT 0  accuracy == sum(w [y_true == y_pred]) / sum(w) in
-                     Float64, to 2e-6 relative
+    WEIGHTED_UNIT 0  accuracy's weighted count (`weighted_count` below, the
+                     program accuracy_score builds with weights) over sum(w)
+                     == sum(w [y_true == y_pred]) / sum(w) in Float64, to
+                     1e-12 relative: both sums are binary64
     WEIGHTED_UNIT 1  R^2 == 1 - sum(w (y - y_hat)^2) / sum(w (y - avg)^2)
                      in Float64 (the residual squared in float32, as NumPy
                      computes it), to 1e-5 relative; a repeat is bitwise
@@ -40,9 +42,7 @@ entry. The not-called plain binding and the returned shape stay in the Python fi
 """
 from std.memory import bitcast
 from checks.native_tests.tsa_metrics_fixture_words import METRICS_FIXTURE_DIR
-from metrics.host.metrics_oracle import host_weighted_accuracy_ptr
 from metrics.host.r2_entry_host import _r2_weighted_value
-from metrics.score_estimator import accuracy_score_weighted_host
 from metrics.r2_entry_device import _r2_weighted_value as _r2_weighted_value_gpu
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, fixture_f32, fixture_i32, require, check_cases_serial
@@ -64,11 +64,11 @@ comptime WEIGHTED_UNITS = 4
 
 trait WeightedCalls:
     @staticmethod
-    def accuracy(y_true: List[Int32], y_pred: List[Int32], w: List[Float32], n: Int) raises -> Float32:
+    def hits(y_true: List[Int32], y_pred: List[Int32], w: List[Float32]) raises -> Float64:
         ...
 
     @staticmethod
-    def r2(y: List[Float32], y_hat: List[Float32], w: List[Float32], n: Int) raises -> Float32:
+    def r2(y: List[Float32], y_hat: List[Float32], w: List[Float32], n: Int) raises -> Float64:
         ...
 
 
@@ -89,8 +89,8 @@ def weighted_unit[K: WeightedCalls](unit: Int) raises:
             if yt[i] == yp[i]:
                 hit += Float64(w[i])
         var want = hit / total
-        var got = Float64(K.accuracy(yt, yp, w, WEIGHTED_N))
-        require(isclose(got, want, 2e-6), "weighted accuracy " + String(got) + " != " + String(want))
+        var got = K.hits(yt, yp, w) / total
+        require(isclose(got, want, 1e-12), "weighted accuracy " + String(got) + " != " + String(want))
     elif unit == 1:
         var y = fixture_f32(METRICS_FIXTURE_DIR + "weighted-y.f32", WEIGHTED_N)
         var yh = fixture_f32(METRICS_FIXTURE_DIR + "weighted-yh.f32", WEIGHTED_N)
@@ -109,9 +109,9 @@ def weighted_unit[K: WeightedCalls](unit: Int) raises:
             ssto += Float64(w[i]) * d2 * d2
         var want = 1.0 - sse / ssto
         var first = K.r2(y, yh, w, WEIGHTED_N)
-        require(isclose(Float64(first), want, 1e-5), "weighted r2 " + String(first) + " != " + String(want))
+        require(isclose(first, want, 1e-5), "weighted r2 " + String(first) + " != " + String(want))
         var again = K.r2(y, yh, w, WEIGHTED_N)
-        require(bitcast[DType.uint32](again) == bitcast[DType.uint32](first), "weighted r2 repeat moved")
+        require(bitcast[DType.uint64](again) == bitcast[DType.uint64](first), "weighted r2 repeat moved")
     else:
         var c = List[Float32](length=8, fill=Float32(2.0))
         var ones = List[Float32](length=8, fill=Float32(1.0))
@@ -123,36 +123,33 @@ def weighted_unit[K: WeightedCalls](unit: Int) raises:
 
 
 # ---- The host column (was metrics_weighted_score_cpu_suite.mojo) ----
-# Weighted accuracy and R^2 on the host column: the metrics host
-# binding's bodies (`host_weighted_accuracy_ptr`, `_r2_weighted_value`).
+# Weighted accuracy and R^2 on the host column: the metric program's host
+# entry and the metrics host binding's body (`_r2_weighted_value`).
 #
 # The four units are independent and run across host cores.
 struct HostWeighted(WeightedCalls):
     @staticmethod
-    def accuracy(y_true: List[Int32], y_pred: List[Int32], w: List[Float32], n: Int) raises -> Float32:
-        return host_weighted_accuracy_ptr(
-            MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(y_true.unsafe_ptr())),
-            MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(y_pred.unsafe_ptr())),
-            MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(w.unsafe_ptr())), n)
+    def hits(y_true: List[Int32], y_pred: List[Int32], w: List[Float32]) raises -> Float64:
+        return weighted_count(metrics_program_host_v1, y_true, y_pred, w, 3)
 
     @staticmethod
-    def r2(y: List[Float32], y_hat: List[Float32], w: List[Float32], n: Int) raises -> Float32:
+    def r2(y: List[Float32], y_hat: List[Float32], w: List[Float32], n: Int) raises -> Float64:
         return _r2_weighted_value(Int(y.unsafe_ptr()), Int(y_hat.unsafe_ptr()), Int(w.unsafe_ptr()), n)
 
 
 # ---- The device column (was metrics_weighted_score_gpu_suite.mojo) ----
-# Weighted accuracy and R^2 on the device column: the metrics device
-# binding's bodies (`accuracy_score_weighted_host`, `_r2_weighted_value`).
+# Weighted accuracy and R^2 on the device column: the metric program's device
+# entry and the metrics device binding's body (`_r2_weighted_value`).
 #
 # The units share the process's one metrics device context, so they run in
 # order; each reduction keeps its own chunked device parallelism.
 struct DeviceWeighted(WeightedCalls):
     @staticmethod
-    def accuracy(y_true: List[Int32], y_pred: List[Int32], w: List[Float32], n: Int) raises -> Float32:
-        return accuracy_score_weighted_host(y_true, y_pred, w, n)
+    def hits(y_true: List[Int32], y_pred: List[Int32], w: List[Float32]) raises -> Float64:
+        return weighted_count(metrics_program_device_v1, y_true, y_pred, w, 3)
 
     @staticmethod
-    def r2(y: List[Float32], y_hat: List[Float32], w: List[Float32], n: Int) raises -> Float32:
+    def r2(y: List[Float32], y_hat: List[Float32], w: List[Float32], n: Int) raises -> Float64:
         return _r2_weighted_value_gpu(Int(y.unsafe_ptr()), Int(y_hat.unsafe_ptr()), Int(w.unsafe_ptr()), n)
 
 
@@ -230,12 +227,12 @@ def weighted_count(entry: NativeDescriptorCall, yt: List[Int32], yp: List[Int32]
     s.w_off = w_off
     var keys: List[Int] = [match_off, a, b]
     for g in range(3):  # driver-loop: over the three count groupings
-        var got = plan.group(keys[g], n, labels, MC_NONE, 1, w_off, 1)
+        var got = plan.group64(keys[g], n, labels, MC_NONE, w_off)
         s.groups.append(got[0])
         s.groups.append(got[1])
     var zero = plan.scratch(n)
     plan.stage_op("pair_key", n, [a, a, zero, 1, 2])
-    var tot = plan.group(zero, n, 1, MC_NONE, 1, w_off, 1)
+    var tot = plan.group64(zero, n, 1, MC_NONE, w_off)
     s.groups.append(tot[0])
     s.groups.append(tot[1])
     var out = mc_count_tail(plan, s, labels)

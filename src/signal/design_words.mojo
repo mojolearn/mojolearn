@@ -1286,3 +1286,16 @@ def szi_scales(nsec: Int, ratio: DW, status: DW, scale: DW) -> Int:
 def szi_scale_unit(s: Int, scale: DW, dst: DW):
     dst[unsafe_offset=2 * s] = dmul(scale[unsafe_offset=s], dst[unsafe_offset=2 * s])
     dst[unsafe_offset=2 * s + 1] = dmul(scale[unsafe_offset=s], dst[unsafe_offset=2 * s + 1])
+
+
+#: Lomb-Scargle's false-alarm probability: its methods, and the normalizations of a power (astropy's names); here because
+#: the admission (signal/spectral_admit.mojo) and the bodies (signal/lombscargle.mojo, signal/ls_bootstrap.mojo) both read them
+comptime LS_FAP_BALUEV = 0
+comptime LS_FAP_DAVIES = 1
+comptime LS_FAP_NAIVE = 2
+comptime LS_FAP_SINGLE = 3
+comptime LS_FAP_BOOTSTRAP = 4
+comptime LS_NORM_FAP_STANDARD = 0
+comptime LS_NORM_FAP_MODEL = 1
+comptime LS_NORM_FAP_LOG = 2
+comptime LS_NORM_FAP_PSD = 3

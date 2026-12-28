@@ -30,6 +30,10 @@ from ensemble.forest_fit_request import (
     XF_STRICT_RELEASE, XF_SESSION_OPEN, XF_SESSION_CLOSE, XF_FIT_SESSION, XF_ADA_OPEN, XF_FIT_ADA_ROUND,
     XF_STAGE_INPUT, XF_UNSTAGE_INPUT, XF_FIT_ROWS, XF_RESIDENT_ROWS, XF_W_SHAPE, XF_SHAPE_CLASSIFIER, XF_SHAPE_ROWMAJOR, forest_fit_args_at,
 )
+# (lane w1048) the kept criterion='absolute_error' fits' own registry: the three export operations of its handles
+from ensemble.forest_absolute_export import (
+    forest_absolute_owns, forest_absolute_sizes, forest_absolute_into, forest_absolute_release,
+)
 
 
 trait ForestImage:
@@ -218,6 +222,11 @@ def _run[I: ForestImage](op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, f
         return 0
     if op == XF_EXPORT_SIZES:
         _need(na, np, 2, 0, "forest export sizes")
+        # (lane w1048) a kept criterion='absolute_error' fit is the absolute-error registry's, whichever image grew it
+        # (ensemble/forest_absolute_export.mojo): one compare an export operation, three a fit
+        if forest_absolute_owns(a[0]):
+            forest_absolute_sizes(a[0], a[1])
+            return 0
         I.export_sizes(a[0], a[1])
         return 0
     if op == XF_EXPORT_INTO:
@@ -232,10 +241,16 @@ def _run[I: ForestImage](op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, f
             _need(na, np, 6, 3, "forest_export")
         else:
             _need(na, np, 7, 3, "forest_export")
+        if forest_absolute_owns(a[0]):
+            forest_absolute_into(a[0], _sub(a, 1, na), p[0], p[1], p[2])
+            return 0
         I.export_into(a[0], _sub(a, 1, na), p[0], p[1], p[2])
         return 0
     if op == XF_EXPORT_RELEASE:
         _need(na, np, 1, 0, "forest_export_release")
+        if forest_absolute_owns(a[0]):
+            forest_absolute_release(a[0])
+            return 0
         I.export_release(a[0])
         return 0
     if op == XF_PREDICT:

@@ -34,17 +34,18 @@ the groups that a panel still reaches are the first ones; a thread finds its slo
 
 A group's words in the workspace: its block, then its B (p x p) and u (p).
 """
-from core.d64_words import D64, D64_ZERO, D64_ONE, D64_HALF, dadd, dmul, dgt, dsqrt, dfrom_int
+from core.d64_words import D64, D64_ZERO, D64_ONE, dadd, dmul, dgt, dsqrt, dfrom_int
 from cholesky.chol_cell import chol_rest_d64
 from cholesky.trsm_cell import trsm_pivot_d64
 from mixedmodels.gee_words import WP, SP, MMW_LEAF_GROUPS, mmw_dot, gee_scaled_row_w, gee_start_row_w
-from mixedmodels.gee_general_words import ggw_shared, ggw_resid_width, GG_WSS, GG_WSUM, GG_SS, GG_HEAD
+from mixedmodels.gee_general_words import gee_bias_add_w, ggw_shared, ggw_resid_width, GG_WSS, GG_WSUM, GG_SS, GG_HEAD
 from mixedmodels.blocks_words import mmw_find
 
 #: the columns of a panel: a group's triangle of it, about NS_PANEL^3 / 3 steps, is the most one thread factors
 comptime NS_PANEL = 32
-#: how often a correlation without a factor has its off-diagonal halved before the identity is taken (PINNED)
-comptime NS_SHRINKS = 20
+#: the tries at a factor, a projection after each that failed, before the identity is taken (statsmodels'
+#: covariance_matrix_solve)
+comptime NS_TRIES = 20
 
 #: the steps. Of the rows (up to NS_PAIRS):
 comptime NS_START = -1  # a row of a fit's start: gee_words.mojo gee_start_row_w's covariates and residual
@@ -59,6 +60,7 @@ comptime NS_BELOW = 6  # a row of a block under the panel's triangle
 comptime NS_SETTLE = 7  # a group: factored, or to be tried again
 comptime NS_SUMS = 8  # an element of a group's B or u
 comptime NS_FOLD = 9  # a leaf: its groups' B, u and u u', ascending
+comptime NS_BIAS = 10  # a leaf: its groups' terms of the bias-reduced covariance, ascending
 
 #: a group's state: no factor yet, a pivot that is not above 0, factored
 comptime NS_OPEN = Int64(0)
@@ -149,10 +151,10 @@ def ns_clear(q: Int, leaves: Int, width: Int, status: SP, parts: WP):
 
 
 @always_inline
-def ns_fill(unit: Int, base: Int, slots: Int, groups: Int, p: Int, levels: Int, weighted: Bool, halved: Int, w: WP,
+def ns_fill(unit: Int, base: Int, slots: Int, groups: Int, p: Int, levels: Int, weighted: Bool, w: WP,
             nest: WP, starts: SP, dep: WP, tab: SP, scaled: WP, ws: WP, status: SP, flag: SP):
-    """NS_FILL: a row of the correlation, its off-diagonal halved `halved` times, or of the right sides. The first unit also
-    sets the flag of this try to 0."""
+    """NS_FILL: a row of the correlation as estimated, or of the right sides. The first unit also sets the flag of this try
+    to 0."""
     if unit == 0:
         flag[unsafe_offset=0] = 0
     var row = ns_row(unit, base, slots, starts, tab, groups)
@@ -161,12 +163,8 @@ def ns_fill(unit: Int, base: Int, slots: Int, groups: Int, p: Int, levels: Int, 
     var m = row.m
     var to = row.at + row.i * m
     if row.i < m:
-        var shrink = D64_ONE
-        for _ in range(halved):  # small-loop(the pinned halvings)
-            shrink = dmul(shrink, D64_HALF)
         for k in range(row.i):  # the group's rows before this one
-            ws[unsafe_offset=to + k] = dmul(
-                shrink, dep[unsafe_offset=ggw_shared(nest, levels, row.first + row.i, row.first + k)])
+            ws[unsafe_offset=to + k] = dep[unsafe_offset=ggw_shared(nest, levels, row.first + row.i, row.first + k)]
         ws[unsafe_offset=to + row.i] = D64_ONE
         return
     var c = p + 1
@@ -276,6 +274,20 @@ def ns_fold(unit: Int, base: Int, slots: Int, groups: Int, p: Int, weighted: Boo
                         parts[unsafe_offset=mat + k * p + l], dmul(ws[unsafe_offset=u + k], ws[unsafe_offset=u + l]))
 
 
+@always_inline
+def ns_bias(unit: Int, base: Int, slots: Int, groups: Int, p: Int, r: Int, starts: SP, tab: SP, total: WP, ws: WP,
+            parts: WP):
+    """NS_BIAS: `ns_fold`'s leaf takes its groups' terms of the bias-reduced covariance (`gee_bias_add_w`) at the place of
+    u u'. No case weights."""
+    var leaf = base // MMW_LEAF_GROUPS + unit
+    var lead = p * p + p
+    var first = max(leaf * MMW_LEAF_GROUPS, base)
+    for g in range(first, min((leaf + 1) * MMW_LEAF_GROUPS, base + slots)):  # small-loop(the leaf's groups)
+        var m = Int(starts[unsafe_offset=g + 1] - starts[unsafe_offset=g])
+        var own = Int(tab[unsafe_offset=2 * groups + 1 + g]) + (m + ns_extra(p, False)) * m
+        gee_bias_add_w(total, p, r, leaf, ws, own, parts, leaf * (lead + p * p) + lead)
+
+
 # ---------------------------------------------------------------- one unit of a step
 
 
@@ -292,14 +304,14 @@ def ns_rows_unit[STEP: Int](j: Int, g_count: Int, family: Int, y: WP, x: WP, off
 
 
 @always_inline
-def ns_groups_unit[STEP: Int](unit: Int, base: Int, slots: Int, k0: Int, halved: Int, meat: Bool, groups: Int,
-                              leaves: Int, p: Int, levels: Int, weighted: Bool, w: WP, nest: WP, starts: SP, dep: WP,
-                              tab: SP, scaled: WP, ws: WP, status: SP, flag: SP, parts: WP):
+def ns_groups_unit[STEP: Int](unit: Int, base: Int, slots: Int, k0: Int, meat: Bool, groups: Int, leaves: Int,
+                              p: Int, levels: Int, weighted: Bool, w: WP, nest: WP, starts: SP, dep: WP, tab: SP,
+                              scaled: WP, ws: WP, status: SP, flag: SP, parts: WP):
     """Unit `unit` of a step of the groups (NS_CLEAR and after it)."""
     comptime if STEP == NS_CLEAR:
         ns_clear(unit, leaves, p * p + p + (p * p if meat else 0), status, parts)
     elif STEP == NS_FILL:
-        ns_fill(unit, base, slots, groups, p, levels, weighted, halved, w, nest, starts, dep, tab, scaled, ws, status, flag)
+        ns_fill(unit, base, slots, groups, p, levels, weighted, w, nest, starts, dep, tab, scaled, ws, status, flag)
     elif STEP == NS_LEFT:
         ns_left(unit, base, slots, groups, k0, starts, tab, ws, status)
     elif STEP == NS_DIAGONAL:
@@ -310,5 +322,8 @@ def ns_groups_unit[STEP: Int](unit: Int, base: Int, slots: Int, k0: Int, halved:
         ns_settle(unit, base, status, flag)
     elif STEP == NS_SUMS:
         ns_sum(unit, base, groups, p, weighted, starts, tab, ws)
+    elif STEP == NS_BIAS:
+        # (a fit without case weights: `w` holds the fit's B, GeeColumn.hold_total; `k0` the free directions)
+        ns_bias(unit, base, slots, groups, p, k0, starts, tab, w, ws, parts)
     else:
         ns_fold(unit, base, slots, groups, p, weighted, meat, starts, tab, ws, parts)

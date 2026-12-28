@@ -13,6 +13,6 @@ def accuracy_score_py(
     mut predictions: DeviceBuffer[DType.int32],
     mut ref_predictions: DeviceBuffer[DType.int32],
     n: Int,
-) raises -> Float32:
-    """`float accuracy_score_py(handle, const int* predictions, const int* ref_predictions, int n)`."""
+) raises -> Float64:
+    """`accuracy_score_py(handle, const int* predictions, const int* ref_predictions, int n)`, its quotient in binary64."""
     return _raft_accuracy(ctx, predictions, ref_predictions, n)

@@ -77,8 +77,8 @@ struct _Reg(Movable):
         self.sw = _NONE
 
     def group(mut self, key: Int, n: Int, m: Int, values: Int, vstride: Int, weights: Int, width: Int) raises -> Int:
-        """`_group`: the stable counting sort and the PairSums; returns OUT."""
-        return self.plan.group(key, n, m, values, vstride, weights, width)[1]
+        """The stable counting sort and the grouped binary64 sums (x_metrics/sum64.mojo); returns OUT."""
+        return self.plan.group64(key, n, m, values, vstride, weights, width)[1]
 
     def program(mut self, scalar: Float64) raises:
         """`_Reg.program`: y, p, the kind's scalar (Float32), the weights,
@@ -128,7 +128,7 @@ struct _Reg(Movable):
         self.plan.stage_op("col_sort", d, [v, n, d, order])
         var r = self.plan.input_f32(rank)
         var out = self.plan.scratch(d)
-        var cdf = self.plan.scratch(n * d)
+        var cdf = self.plan.scratch(2 * n * d)  # (a binary64 a row)
         self.plan.stage_op("wpercentile", d, [v, n, d, order, self.w_off, r, 1, out, cdf])
         var dst = self.plan.alloc(2 * d)
         var d32 = self.plan.scratch(d) if f32 else _NONE
@@ -663,7 +663,10 @@ def reg_check_target(address: Int, count: Int, caller: String, name: String) rai
 
 
 def reg_check_side(route: MetricRoute, address: Int, count: Int, caller: String, name: String) raises:
-    """`reg_check_target` of host words, or of the hand-off word of a target on the device (one word home)."""
+    """`reg_check_target` of host words, or of the hand-off word of a target on the device (one word home). Codes and ids
+    that the caller's route reads as numbers are finite ones."""
+    if route.maps(address):
+        return
     if not side_on_device(address):
         reg_check_target(address, count, caller, name)
     elif not side_all_finite(route, address, count):

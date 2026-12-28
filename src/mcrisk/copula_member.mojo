@@ -260,12 +260,12 @@ def _new(call: _CallPtr) raises:
     """NEW from the schema's words (module note): the parameters as given, checked at each call (the door's
     stage)."""
     if call[].param_count < COPULA_WORDS or not call[].params:
-        raise Error("mojolearn: internal error (please report it): a COPULA member takes " + String(COPULA_WORDS) + " words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a COPULA member takes " + String(COPULA_WORDS) + " words")
     var at = call[].params
     var count = call[].param_count
     var kind = Int(_word(at, count, COPULA_W_KIND, -1.0))
     if kind < 0 or kind > 4:
-        raise Error("mojolearn: internal error (please report it): unknown COPULA member kind " + String(kind))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown COPULA member kind " + String(kind))
     var slot = CopulaSlot()
     slot.kind = kind
     slot.d = Int(_word(at, count, COPULA_W_K_DIM, 2.0))
@@ -279,7 +279,7 @@ def _new(call: _CallPtr) raises:
         var rows = Int(_word(at, count, COPULA_W_MATRIX + 1, 0.0))
         var cols = Int(_word(at, count, COPULA_W_MATRIX + 2, 0.0))
         if rows < 0 or cols < 0 or COPULA_WORDS + (rows * cols + 1) // 2 > count:
-            raise Error("mojolearn: internal error (please report it): a COPULA member's corr words are short")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a COPULA member's corr words are short")
         slot.given.corr = member_words_take_f32(at, COPULA_WORDS, rows * cols)
         slot.given.corr_rows = rows
         slot.given.corr_cols = cols
@@ -291,14 +291,14 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= COPULA_BLOCK_COUNT:
-            raise Error("mojolearn: internal error (please report it): a COPULA member has " + String(COPULA_BLOCK_COUNT) + " blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a COPULA member has " + String(COPULA_BLOCK_COUNT) + " blocks")
         block = MEMBER_BLOCK_FAMILY + block
     if block == COPULA_BLOCK_SAMPLES:
         call[].dst = MemberMatrix(Int(slot[].samples.unsafe_ptr()), slot[].samples_rows, slot[].d, MEMBER_F32)
     elif block == COPULA_BLOCK_PARAM:
         call[].dst = MemberMatrix(Int(slot[].param.unsafe_ptr()), slot[].param_rows, slot[].param_cols, MEMBER_F64)
     else:
-        raise Error("mojolearn: internal error (please report it): a COPULA member has no block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a COPULA member has no block " + String(block))
     call[].block = block
     call[].out_cols = COPULA_BLOCK_COUNT
 

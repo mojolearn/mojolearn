@@ -1,7 +1,7 @@
 diff --git a/core/state_copy_words.mojo b/core/state_copy_words.mojo
 --- a/core/state_copy_words.mojo
 +++ b/core/state_copy_words.mojo
-@@ -16,6 +16,8 @@
+@@ -24,6 +24,8 @@
  def state_copy_reason(reason: String) -> String:
      """`reason`, a refused copy of a fitted state, as the user can read it: a refusal in the user's own words stands; an
      internal one loses its prefix, and that of a fingerprint kernel, whose rows no copy holds, says so."""

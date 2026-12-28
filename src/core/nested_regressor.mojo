@@ -26,7 +26,8 @@ comptime NESTED_REGRESSOR_CLOSE = 2
 comptime NESTED_REGRESSOR_FACTS = 3
 #: addresses [X, y (0: a transformer's fit), the sample weights or 0], ints [the clone's handle, n, d, t] -> the fitted state
 comptime NESTED_REGRESSOR_FIT = 4
-#: addresses [X (or a hand-off slot's word), the float32 n x t predictions], ints [the clone's handle, the state, n, d, t]
+#: addresses [X, the float32 n x t predictions (each a host address or a hand-off slot's word)], ints [the clone's handle,
+#: the state, n, d, t] -> the call's `crossed`
 comptime NESTED_REGRESSOR_PREDICT = 5
 #: ints [the clone's handle, the state]
 comptime NESTED_REGRESSOR_FREE = 6
@@ -71,8 +72,10 @@ def nested_regressor_fit(clone: Int, x: Int, y: Int, weights: Int, n: Int, d: In
     return _run(NESTED_REGRESSOR_FIT, [x, y, weights], [clone, n, d, t])
 
 
-def nested_regressor_predict(clone: Int, state: Int, x: Int, n: Int, d: Int, t: Int, dst: Int) raises:
-    _ = _run(NESTED_REGRESSOR_PREDICT, [x, dst], [clone, state, n, d, t])
+def nested_regressor_predict(clone: Int, state: Int, x: Int, n: Int, d: Int, t: Int, dst: Int) raises -> Int:
+    """The float32 n x t predictions at the host address `dst`, or in the hand-off slot a negative one names. Answers how
+    many steps of the prediction came to host memory (core/member_abi.mojo `MemberCall.crossed`)."""
+    return _run(NESTED_REGRESSOR_PREDICT, [x, dst], [clone, state, n, d, t])
 
 
 def nested_transformer_width(clone: Int, state: Int) raises -> Int:

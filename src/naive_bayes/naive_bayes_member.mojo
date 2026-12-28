@@ -152,13 +152,16 @@ from core.member_abi import (
     MEMBER_FAMILY_QUERY,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_GIL_FREE,
-    MEMBER_DEVICE_X_PREDICT,
+    MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT,
     MEMBER_CAN_PARTIAL_FIT,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_NAIVE_BAYES
-from core.member_device_io import MemberHanded
+from core.fold_x_word import fold_x_slot
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import MemberLeft, member_call_at, member_handoff_narrowed
+from core.member_device_io import MemberHanded, MemberHandoff, member_handoff_new
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -442,7 +445,8 @@ def _capabilities(flags: Int) -> Int:
     if (flags & NB_ROUTE_DEV_STORE) != 0 and (flags & NB_ROUTE_RANGES) != 0:
         # (lane w833) DEVICE_X_PREDICT: the scoring program reads a hand-off slot as it reads a resident input
         # (x_prep/prep_classify_run.mojo; `MemberHanded` in the ABI entry)
-        mask |= MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
+        # DEVICE_DST_PREDICT (lane w1041): and keeps its answer in one (`_score_dense`)
+        mask |= MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
     if _route_gathers(flags):
         mask |= MEMBER_CAN_ROW_INDEX
     return mask
@@ -1244,7 +1248,7 @@ def _score_dense(slot: _Slot, call: _Call, operation: Int, csr: _Csr, from_csr: 
     var proba = operation == MEMBER_OP_PREDICT_PROBA
     var query = _score_query(call, operation, estimator)
     var p64 = proba and (call[].route.flags & NB_ROUTE_PROBA64) != 0
-    _score_dst_check(call, n, K, proba, query, p64, estimator)
+    _score_dst_check(call, n, K, proba, query, p64 and call[].dst.data >= 0, estimator)  # (a slot: float32 words)
     var p = slot[].words.unsafe_ptr()
     # The class's fitted records in the order `cls_jll_stages` creates them
     # (a record of no words is not created: no source for it).
@@ -1277,7 +1281,7 @@ def _score_dense(slot: _Slot, call: _Call, operation: Int, csr: _Csr, from_csr: 
         # the logs themselves, not the folded form (naive_bayes/nb.mojo `bnb_params_unit`): feature_log_prob_, `_w`
         # (the logs of the absences), class_log_prior_
         if len(slot[].log_prob) != K * d or len(slot[].log_prior) != K:
-            raise Error("mojolearn: internal error (please report it): a BernoulliNB state with alpha = 0 scores from its feature_log_prob_ and class_log_prior_")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a BernoulliNB state with alpha = 0 scores from its feature_log_prob_ and class_log_prior_")
         a = _plain(Int(slot[].log_prob.unsafe_ptr()), K * d)
         b = _plain(Int(slot[].w.unsafe_ptr()), K * d)
         c = _plain(Int(slot[].log_prior.unsafe_ptr()), K)
@@ -1297,13 +1301,39 @@ def _score_dense(slot: _Slot, call: _Call, operation: Int, csr: _Csr, from_csr: 
         sources.append(b)
     if c.words > 0:
         sources.append(c)
+    var wide = _proba_kept(call, program, o, n, K, p64)
     # THE PIN RULE (core/member_abi.mojo `MemberCall.pin`): the run writes
     # `call.pin_kept` at the moment the scope's cache takes the caller's
     # reference, so the caller reads it even when a later stage raises.
     var done = cls_borrowed_run(_run_plan(call), program, sources, call[].scope, call[].pin_kept)
     if kind == NB_KIND_CATEGORICAL:
         _cat_refusals(done.arena.address, o.chk, d, slot[].categories)
+    if call[].dst.data < 0:
+        _proba_left(call, wide, n * K)
+        _ = done^
+        return
     _score_write(call, done^, o, n, K, proba, query, p64)
+
+
+def _proba_kept(call: _Call, mut program: ClsProgram, o: ClsScore, n: Int, K: Int, p64: Bool) raises -> MemberLeft:
+    """A HAND-OFF DST (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): the program's probabilities stay on
+    the device in the caller's slot (`ClsProgram.keep`); float64 ones in the slot of this call that is answered, which
+    `_proba_left` rounds there after the run. Nothing for a host dst. (Probabilities alone: codes and queries were refused
+    in the ABI entry.)"""
+    if call[].dst.data >= 0:
+        return MemberLeft(MemberHandoff())
+    if not p64:
+        program.keep(o.pp, n * K, fold_x_slot(call[].dst.data))
+        return MemberLeft(MemberHandoff())
+    var wide = MemberLeft(member_handoff_new(call[].route, n, 2 * K))
+    program.keep(o.pp, 2 * n * K, wide.slot.slot)
+    return wide^
+
+
+def _proba_left(call: _Call, wide: MemberLeft, words: Int) raises:
+    """`_proba_kept`'s float64 probabilities, rounded once into the caller's slot; nothing for float32 ones."""
+    if wide.slot.given():
+        member_handoff_narrowed(call[].route, wide.slot, call[].dst.data, words)
 
 
 def _unsmoothed(slot: _Slot) -> Bool:
@@ -1435,7 +1465,7 @@ def _score_csr(slot: _Slot, call: _Call, operation: Int) raises:
     var proba = operation == MEMBER_OP_PREDICT_PROBA
     var query = _score_query(call, operation, estimator)
     var p64 = proba and (call[].route.flags & NB_ROUTE_PROBA64) != 0
-    _score_dst_check(call, n, K, proba, query, p64, estimator)
+    _score_dst_check(call, n, K, proba, query, p64 and call[].dst.data >= 0, estimator)  # (a slot: float32 words)
     if _unsmoothed(slot):
         # alpha = 0: the CSR kernel multiplies a stored zero by an infinite log probability, so the rows take the
         # unsmoothed program over the dense block (built on the device where the image can, else by the caller)
@@ -1481,8 +1511,14 @@ def _score_csr(slot: _Slot, call: _Call, operation: Int) raises:
     var o = cls_tail_stages(program, n, d, K, jll, _score_want(proba, query), p64, False, CLS_NONE)
     var sources = List[ClsBorrowed](capacity=1)
     sources.append(_plain(Int(jll_h.unsafe_ptr()), n * K))
+    call[].came_home()  # the joint log likelihood of the CSR rows, which the tail's program uploads
+    var wide = _proba_kept(call, program, o, n, K, p64)
     var done = cls_borrowed_run(_run_plan(call), program, sources, call[].scope, call[].pin_kept)
     _ = len(jll_h)  # read by address through the run above
+    if call[].dst.data < 0:
+        _proba_left(call, wide, n * K)
+        _ = done^
+        return
     _score_write(call, done^, o, n, K, proba, query, p64)
 
 
@@ -1693,7 +1729,7 @@ def _cat_item_view(slot: _Slot, block: Int) raises -> MemberMatrix:
     var d = slot[].features
     var K = slot[].classes
     if j >= d:
-        raise Error("mojolearn: internal error (please report it): a CategoricalNB member has no fitted block " + String(block) + " (feature " + String(j)
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a CategoricalNB member has no fitted block " + String(block) + " (feature " + String(j)
                     + " of " + String(d) + ")")
     var cmax = Int(slot[].scalars[2])
     var counts = offset % 2 == 0
@@ -1740,7 +1776,7 @@ def _export(slot: _Slot, call: _Call) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _block_count(kind):
-            raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block index " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no fitted block index " + String(block))
         block = _block_at(kind, block)
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
@@ -1758,7 +1794,7 @@ def _export(slot: _Slot, call: _Call) raises:
             # A fitted state holds every block (K, d >= 1): this never applies to it.
             call[].dst.rows = 0
     else:
-        raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = _block_count(kind)
 
@@ -1773,7 +1809,7 @@ def _import(slot: _Slot, call: _Call) raises:
     if block == MEMBER_BLOCK_SCALARS:
         var count = _scalar_count(kind)
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != count:
-            raise Error("mojolearn: internal error (please report it): the " + estimator + " scalars block is " + String(count)
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + estimator + " scalars block is " + String(count)
                         + " host float64 words (n_features_in_, classes"
                         + (", cmax)" if kind == NB_KIND_CATEGORICAL else (
                             ", epsilon_)" if kind == NB_KIND_GAUSSIAN else ", whether alpha was 0)")))
@@ -1822,11 +1858,11 @@ def _import(slot: _Slot, call: _Call) raises:
         else:
             slot[].bias = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != _scalar_count(kind):
-        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs its scalars block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs its scalars block")
     var d = Int(slot[].scalars[0])
     var K = Int(slot[].scalars[1])
     # NB_IMPORT_SCORED: the blocks the scoring program does not read may be absent (`_held`); every scored block
@@ -1855,7 +1891,7 @@ def _import(slot: _Slot, call: _Call) raises:
         if bernoulli:
             whole = whole and len(slot[].w) == K * d and len(slot[].bias) == K
     if not whole:
-        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs every fitted block, of the fitted sizes")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs every fitted block, of the fitted sizes")
     slot[].features = d
     slot[].classes = K
     # lane w723a: a fit's class codes are int32 through the C interface, so a loaded state's predict of a fit on codes
@@ -1893,14 +1929,14 @@ def _new(call: _Call) raises:
     """MEMBER_OP_NEW: the parameter words checked (kind, counts, ranges)
     and kept in a new state."""
     if call[].param_count < 1 or not call[].params:
-        raise Error("mojolearn: internal error (please report it): a NaiveBayes member takes its parameter words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a NaiveBayes member takes its parameter words")
     var source = _F64P(unsafe_from_address=call[].params)
     var kind = Int(source[unsafe_offset=0])
     if Float64(kind) != source[unsafe_offset=0] or not naive_bayes_kind_published(kind):
-        raise Error("mojolearn: internal error (please report it): NaiveBayes member kind " + String(source[unsafe_offset=0]) + " is not published")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: NaiveBayes member kind " + String(source[unsafe_offset=0]) + " is not published")
     var estimator = _kind_name(kind)
     var head = NB_GAUSSIAN_PARAM_HEAD if kind == NB_KIND_GAUSSIAN else NB_DISCRETE_PARAM_HEAD
-    var shape = "mojolearn: internal error (please report it): a " + estimator + " member takes " + String(head) + " parameter words and its priors"
+    var shape = "ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member takes " + String(head) + " parameter words and its priors"
     if call[].param_count < head:
         raise Error(shape)
     var prior_count = Int(source[unsafe_offset=4])
@@ -1982,12 +2018,19 @@ def naive_bayes_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
     """The member entry of the NaiveBayes family (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "NaiveBayes")
+        var given = member_call_at(address)
+        var handed = MemberHanded(given, operation, "NaiveBayes")
+        var left = MemberHandedDst(given, operation)
         var word = 0
         try:
+            if left.given:
+                left.refuse(_kind_name(_STORE.state(given[].state)[].kind()), operation == MEMBER_OP_PREDICT,
+                            (given[].flags & MEMBER_FAMILY_QUERY) != 0)
+                left.open_slot(given)
             word = _naive_bayes_member(operation, address)
         finally:
-            handed.close(_Call(unsafe_from_address=address))
+            left.close(given)
+            handed.close(given)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

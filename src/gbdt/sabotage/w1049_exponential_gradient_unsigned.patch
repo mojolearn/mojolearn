@@ -1,0 +1,9 @@
+--- a/gbdt/targets/pointwise_bodies.mojo
++++ b/gbdt/targets/pointwise_bodies.mojo
+@@ -251,5 +251,5 @@
+     elif objective == BODY_OBJ_EXPONENTIAL:
+         var e = routed_exp(-p if t > Float32(0.5) else p)
+-        return e if t > Float32(0.5) else -e
++        return e if t > Float32(0.5) else e  # SABOTAGE w1049-exponential-gradient-unsigned: class 0's negative gradient with class 1's sign (one body for the host and the device)
+     else:
+         return Float32(0.0)

@@ -23,12 +23,11 @@ from x_metrics.host.program import run_program_host_ptr
 from x_metrics.device import run_program_device_ptr
 from checks.fixture_rng import u01_triple
 from x_metrics.seams.x_metrics_oracle import (
-    seq_sum, pair_sum, argsort_key, argsort_value, pinned_dot_add, fused_dot_add,
-    seq_prefix, refold_prefix, key_permutation, fisher_yates,
+    seq_sum, seq_sum64, pair_sum64, argsort_key, argsort_value, seq_prefix, refold_prefix, key_permutation, fisher_yates,
 )
 
 comptime OP_GROUP_SORT = 0
-comptime OP_GROUP_SUM = 1
+comptime OP_GROUP_SUM = 1  # group_sum64
 comptime OP_REG_TERM = 3
 comptime OP_COL_SORT = 4
 comptime OP_WPERCENTILE = 5
@@ -104,7 +103,7 @@ def _both(p: Prog) raises -> List[List[Float32]]:
 
 def _grouped_sum(values: List[Float32], weights: List[Float32]) raises -> Prog:
     """One group (every key 0) summed by group_sort + group_sum. Arena:
-    keys [0, n), values, weights, OFF (2), ORD (n), OUT (1)."""
+    keys [0, n), values, weights, OFF (2), ORD (n), OUT (2: a binary64)."""
     var n = len(values)
     var arena = List[Float32]()
     for _ in range(n):
@@ -125,25 +124,42 @@ def _grouped_sum(values: List[Float32], weights: List[Float32]) raises -> Prog:
         arena.append(0)
     var OUT = len(arena)
     arena.append(0)
+    arena.append(0)
     var p = Prog(arena)
     p.stage(OP_GROUP_SORT, 1, [0, n, 1, OFF, ORD])
     p.stage(OP_GROUP_SUM, 1, [OFF, ORD, V, 1, W, OUT, 1])
     return p^
 
 
+def _word64(r: List[Float32], at: Int) -> Float64:
+    """The binary64 of two arena words, low first."""
+    return bitcast[DType.float64](UInt64(_b(r[at])) | (UInt64(_b(r[at + 1])) << UInt64(32)))
+
+
+#: 2^53, a Float32: the first whole number whose successor binary64 cannot hold.
+comptime _TWO53 = Float32(9007199254740992.0)
+
+
+def _record64(mut card: IdentityTrace, name: StringSlice, r: List[Float32], at: Int) raises:
+    """The two words of one binary64 on the card."""
+    var words: List[Int32] = [_ival(r[at]), _ival(r[at + 1])]
+    card.record_list_i32(name, words)
+
+
 def check_fold_shape(mut card: IdentityTrace) raises:
-    """DEVIATION 6100: every float sum is the fixed-shape pairwise fold."""
+    """DEVIATION 6100: every grouped sum is the fixed-shape pairwise fold, in binary64."""
     var v = List[Float32]()
-    v.append(Float32(16777216.0))
+    v.append(_TWO53)
     for _ in range(LEAF + 7):
         v.append(Float32(1.0))
-    _require(_b(seq_sum(v)) != _b(pair_sum(v, 32)), "VACUOUS fold fixture: sequential == pairwise")
+    _require(seq_sum64(v) != pair_sum64(v, 32), "VACUOUS fold fixture: sequential == pairwise")
     var p = _grouped_sum(v, List[Float32]())
-    var want = pair_sum(v, 32)
+    var want = pair_sum64(v, 32)
     for r in _both(p):
-        _require(_b(r[len(r) - 1]) == _b(want), "fold shape: group_sum " + String(r[len(r) - 1]) + " != " + String(want))
-    card.record_scalar_f32("6100.fold", p.run(False)[len(v) * 3 + 2])
-    print("PASS 6100 fold shape: group_sum folds leaves of 32 as a binary counter (the fixture separates it from a sequential fold)")
+        var got = _word64(r, len(r) - 2)
+        _require(got == want, "fold shape: group_sum64 " + String(got) + " != " + String(want))
+    _record64(card, "6100.fold", p.run(False), len(v) * 3 + 2)
+    print("PASS 6100 fold shape: group_sum64 folds leaves of 32 as a binary counter (the fixture separates it from a sequential fold)")
 
 
 def check_sort_key(mut card: IdentityTrace) raises:
@@ -173,13 +189,13 @@ def check_sort_key(mut card: IdentityTrace) raises:
 
 def check_group_order(mut card: IdentityTrace) raises:
     """DEVIATION 6102: a group's rows are folded in ascending row order."""
-    var v: List[Float32] = [16777216.0, 1.0, 1.0]
-    var rev: List[Float32] = [1.0, 1.0, 16777216.0]
-    _require(_b(seq_sum(v)) != _b(seq_sum(rev)), "VACUOUS group-order fixture")
+    var v: List[Float32] = [_TWO53, 1.0, 1.0]
+    var rev: List[Float32] = [1.0, 1.0, _TWO53]
+    _require(seq_sum64(v) != seq_sum64(rev), "VACUOUS group-order fixture")
     var p = _grouped_sum(v, List[Float32]())
     for r in _both(p):
-        _require(_b(r[len(r) - 1]) == _b(seq_sum(v)), "group order: group_sum " + String(r[len(r) - 1]))
-    card.record_scalar_f32("6102.group", p.run(False)[len(v) * 3 + 2])
+        _require(_word64(r, len(r) - 2) == seq_sum64(v), "group order: group_sum64 " + String(_word64(r, len(r) - 2)))
+    _record64(card, "6102.group", p.run(False), len(v) * 3 + 2)
     print("PASS 6102 group order: a group's rows fold ascending (the fixture separates it from descending)")
 
 
@@ -219,32 +235,32 @@ def check_operand_ftz(mut card: IdentityTrace) raises:
     print("PASS 6104 operand ftz: a subnormal loads as +0.0 and ties +0.0 by row (the fixture separates it from the raw word)")
 
 
-def check_contraction(mut card: IdentityTrace) raises:
-    """DEVIATION 6105: a weighted value is rounded before it is added."""
+def check_exact_product(mut card: IdentityTrace) raises:
+    """A weighted value is the exact product of its two Float32 words (48 bits, which binary64 holds): nothing is rounded
+    before the fold adds it, so no contraction can move it."""
     var ulp = Float32(1.1920929e-07)
     var a = Float32(1) + Float32(3) * ulp
     var b = Float32(1) + Float32(5) * ulp
-    _require(_b(pinned_dot_add(Float32(-1), a, b)) != _b(fused_dot_add(Float32(-1), a, b)),
-             "VACUOUS contraction fixture: fused == pinned")
+    var exact = Float64(a) * Float64(b)
+    _require(Float64(Float32(exact)) != exact, "VACUOUS product fixture: a Float32 holds it")
     var v: List[Float32] = [-1.0, a]
     var w: List[Float32] = [1.0, b]
     var p = _grouped_sum(v, w)
-    var want = pinned_dot_add(Float32(-1), a, b)
     for r in _both(p):
-        _require(_b(r[len(r) - 1]) == _b(want), "contraction: weighted group_sum " + String(r[len(r) - 1]))
-    card.record_scalar_f32("6105.dot", p.run(False)[len(p.arena) - 1])
-    print("PASS 6105 contraction: v * w is rounded before the fold adds it (the fixture separates it from fma)")
+        _require(_word64(r, len(r) - 2) == exact - 1.0, "product: weighted group_sum64 " + String(_word64(r, len(r) - 2)))
+    _record64(card, "6105.dot", p.run(False), len(p.arena) - 2)
+    print("PASS 6105 product: v * w is exact where the fold adds it (the fixture separates it from a Float32 product)")
 
 
 def check_prefix(mut card: IdentityTrace) raises:
-    """DEVIATION 6107: the weighted percentile's CDF is a blocked prefix,
+    """DEVIATION 6107: the weighted percentile's CDF is a blocked binary64 prefix,
     sequential inside a chunk of 1024 (this fixture is one chunk)."""
-    var w: List[Float32] = [1.0, 1.0, 16777216.0, 1.0]
+    var w: List[Float32] = [1.0, 1.0, _TWO53, 1.0]
     var want = seq_prefix(w)
     var other = refold_prefix(w)
     var differ = False
     for i in range(len(w)):
-        differ = differ or _b(want[i]) != _b(other[i])
+        differ = differ or want[i] != other[i]
     _require(differ, "VACUOUS prefix fixture")
     # values 0,1,2,3 already sorted; ORD identity; q = [V, n, D, ORD, W, R, avg, OUT, CDF]
     var arena: List[Float32] = [0.0, 1.0, 2.0, 3.0]            # V 0..3
@@ -254,19 +270,58 @@ def check_prefix(mut card: IdentityTrace) raises:
         arena.append(x)                                          # W 8..11
     arena.append(50.0)                                           # R 12
     arena.append(0)                                              # OUT 13
-    for _ in range(4):
-        arena.append(0)                                          # CDF 14..17
+    for _ in range(8):
+        arena.append(0)                                          # CDF 14..21, a binary64 a row
     var p = Prog(arena)
     p.stage(OP_WPERCENTILE, 1, [0, 4, 1, 4, 8, 12, 1, 13, 14])
     for r in _both(p):
         for i in range(4):
-            _require(_b(r[14 + i]) == _b(want[i]), "prefix: CDF[" + String(i) + "] " + String(r[14 + i]))
+            var word = _word64(r, 14 + 2 * i)
+            _require(word == want[i], "prefix: CDF[" + String(i) + "] " + String(word))
     var got = p.run(False)
-    var rec = List[Float32]()
-    for i in range(5):
-        rec.append(got[13 + i])
-    card.record_list_f32("6107.cdf", rec)
+    var rec = List[Int32]()
+    for i in range(9):
+        rec.append(_ival(got[13 + i]))
+    card.record_list_i32("6107.cdf", rec)
     print("PASS 6107 prefix: the weight CDF is an ascending prefix within its chunk (the fixture separates it from a refold)")
+
+
+def check_counts_past_float32(mut card: IdentityTrace) raises:
+    """The sums that count are binary64: whole weights past 2^24 add exactly, in a group and along a curve. The weights
+    16777216, 1, 1, 3 add to 16777221; Float32 keeps 16777216 for the first three."""
+    var w: List[Float32] = [16777216.0, 1.0, 1.0, 3.0]
+    var short: List[Float32] = [16777216.0, 1.0, 1.0]
+    _require(seq_sum(short) == Float32(16777216.0), "VACUOUS count fixture: Float32 holds the sum")
+    # keys 0 .. 3; W 4 .. 7; OFF 8, 9; ORD 10 .. 13; the sum 14, 15; scores 16 .. 19 (descending); flags 20 .. 23;
+    # the curve: ORD 24 .. 27, FPS 28 .. 35, TPS 36 .. 43, THR 44 .. 47, CNT 48
+    var arena = List[Float32]()
+    for _ in range(4):
+        arena.append(_i(0))
+    for x in w:
+        arena.append(x)
+    for _ in range(8):
+        arena.append(0)
+    for i in range(4):
+        arena.append(Float32(4 - i))
+    for i in range(4):
+        arena.append(_i(0 if i == 3 else 1))
+    for _ in range(25):
+        arena.append(0)
+    var p = Prog(arena)
+    p.stage(OP_GROUP_SORT, 1, [0, 4, 1, 8, 10])
+    p.stage(OP_GROUP_SUM, 1, [8, 10, -1, 1, 4, 14, 1])
+    p.stage(OP_BIN_CURVE, 1, [16, 1, 20, 4, 4, 24, 28, 36, 44, 48])
+    var tps: List[Float64] = [16777216.0, 16777217.0, 16777218.0, 16777218.0]
+    var fps: List[Float64] = [0.0, 0.0, 0.0, 3.0]
+    for r in _both(p):
+        _require(_word64(r, 14) == 16777221.0, "count: group_sum64 " + String(_word64(r, 14)))
+        _require(_ival(r[48]) == 4, "count: the curve's points")
+        for i in range(4):
+            _require(_word64(r, 36 + 2 * i) == tps[i], "count: tps " + String(i) + " is " + String(_word64(r, 36 + 2 * i)))
+            _require(_word64(r, 28 + 2 * i) == fps[i], "count: fps " + String(i) + " is " + String(_word64(r, 28 + 2 * i)))
+    var rec: List[Int32] = [_arena_digest(p.run(False))]
+    card.record_list_i32("count64.arena", rec)
+    print("PASS counts: whole weights past 2^24 add exactly in a group and along a curve (Float32 loses them)")
 
 
 def check_rng_mapping(mut card: IdentityTrace) raises:
@@ -337,7 +392,7 @@ def check_parallel_schedules(mut card: IdentityTrace) raises:
     for _ in range(n):
         arena.append(0)
     var OUT = len(arena)
-    for _ in range(4 * m):
+    for _ in range(8 * m):  # (two columns, weighted and not; a binary64 each)
         arena.append(0)
     var OFF1 = len(arena)
     arena.append(0)
@@ -346,8 +401,11 @@ def check_parallel_schedules(mut card: IdentityTrace) raises:
     for _ in range(n):
         arena.append(0)
     var OUT1 = len(arena)
-    arena.append(0)
-    arena.append(0)
+    for _ in range(4):
+        arena.append(0)
+    var OUTN = len(arena)  # the sums of the weights alone, then the sizes
+    for _ in range(4 * m):
+        arena.append(0)
     # col_sort + wpercentile over 3 columns of ns rows (ties, signed zeros)
     var ns = 5003
     var CV = len(arena)
@@ -366,14 +424,14 @@ def check_parallel_schedules(mut card: IdentityTrace) raises:
     for _ in range(3):
         arena.append(0)
     var CD = len(arena)
-    for _ in range(3 * ns):
+    for _ in range(6 * ns):  # (a binary64 a row)
         arena.append(0)
     # the same columns unweighted (the parallel CDF, lane metrics-apple)
     var PO2 = len(arena)
     for _ in range(3):
         arena.append(0)
     var CD2 = len(arena)
-    for _ in range(3 * ns):
+    for _ in range(6 * ns):
         arena.append(0)
     var MX = len(arena)
     for _ in range(3):
@@ -392,7 +450,7 @@ def check_parallel_schedules(mut card: IdentityTrace) raises:
     for _ in range(2):
         var off = len(arena)
         cur.append(off)
-        for _ in range(4 * 2 * nc + 2):
+        for _ in range(6 * 2 * nc + 2):  # ORD, FPS and TPS (two words a slot), THR, CNT
             arena.append(0)
     var PM = len(arena)
     var np = 10007
@@ -401,7 +459,9 @@ def check_parallel_schedules(mut card: IdentityTrace) raises:
     var p = Prog(arena)
     p.stage(OP_GROUP_SORT, 1, [K, n, m, OFF, ORD])
     p.stage(OP_GROUP_SUM, 2 * m, [OFF, ORD, V, 2, W, OUT, 2])
-    p.stage(OP_GROUP_SUM, 2 * m, [OFF, ORD, V, 2, -1, OUT + 2 * m, 2])
+    p.stage(OP_GROUP_SUM, 2 * m, [OFF, ORD, V, 2, -1, OUT + 4 * m, 2])
+    p.stage(OP_GROUP_SUM, m, [OFF, ORD, -1, 1, W, OUTN, 1])
+    p.stage(OP_GROUP_SUM, m, [OFF, ORD, -1, 1, -1, OUTN + 2 * m, 1])
     p.stage(OP_GROUP_SORT, 1, [Z, n, 1, OFF1, ORD1])
     p.stage(OP_GROUP_SUM, 2, [OFF1, ORD1, V, 2, W, OUT1, 2])
     p.stage(OP_COL_SORT, 3, [CV, ns, 3, CO])
@@ -411,7 +471,7 @@ def check_parallel_schedules(mut card: IdentityTrace) raises:
     for k in range(2):
         var b = cur[k]
         var N = 2 * nc
-        p.stage(OP_BIN_CURVE, 2, [S, 2, POS, W if k == 0 else -1, nc, b, b + N, b + 2 * N, b + 3 * N, b + 4 * N])
+        p.stage(OP_BIN_CURVE, 2, [S, 2, POS, W if k == 0 else -1, nc, b, b + N, b + 3 * N, b + 5 * N, b + 6 * N])
     p.stage(OP_PERMUTE, 1, [np, PM, 0x2545F491, 0x4F6CDD1D])
     _ = BO
     var want = p.run(False, True)
@@ -445,8 +505,9 @@ def main() raises:
     check_group_order(card)
     check_nan_guard(card)
     check_operand_ftz(card)
-    check_contraction(card)
+    check_exact_product(card)
     check_prefix(card)
+    check_counts_past_float32(card)
     check_rng_mapping(card)
     check_parallel_schedules(card)
     comptime if has_accelerator():

@@ -1,0 +1,9 @@
+--- a/ensemble/forest_member_run.mojo
++++ b/ensemble/forest_member_run.mojo
+@@ -3120,5 +3120,5 @@
+                 for m in range(words):  # small-loop(the node's moment words)
+                     mom2[unsafe_offset=d * words + m] = mom_p[unsafe_offset=g * words + m]
+-            elif l == -1 or ABS:
++            elif l == -1:  # SABOTAGE w1048-pruned-value-folded: a collapsed absolute-error split folds a mean of sums it does not hold
+                 # a leaf: its own words. (lane w1048) ABS, a compile-time constant (False folds out of every other
+                 # fit's test): a collapsed split of a criterion='absolute_error' tree too, whose own value (its median,

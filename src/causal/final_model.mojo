@@ -74,5 +74,5 @@ def final_features(clone: Int, state: Int, x: Int, n: Int, d: Int, mut columns: 
 def final_effects(clone: Int, state: Int, x: Int, n: Int, k: Int) raises -> List[Float32]:
     """The fitted final model's float32 predictions of the n x k rows at `x`."""
     var answer = List[Float32](length=n, fill=0.0)
-    nested_regressor_predict(clone, state, x, n, k, 1, Int(ptr32(answer)))
+    _ = nested_regressor_predict(clone, state, x, n, k, 1, Int(ptr32(answer)))
     return answer^

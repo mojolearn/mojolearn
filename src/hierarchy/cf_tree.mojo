@@ -443,7 +443,7 @@ struct CfTree(Copyable, Movable, Defaultable):
         if (self.features < 1 or self.limit < 2 or self.room < 1 or self.room > self.limit + 1 or self.made < 1
                 or self.root < 0 or self.root >= self.made or len(self.nodes) != self.made * (CF_NODE_HEAD + self.room)
                 or len(self.sums) != self.made * self.room * per):
-            raise Error("mojolearn: internal error (please report it): the Birch tree blocks do not agree")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Birch tree blocks do not agree")
         self.held = self.made
         self.means = List[Float64](length=self.made * self.room * self.features, fill=0.0)
         self.row = List[Float64](length=self.features, fill=0.0)
@@ -459,16 +459,16 @@ struct CfTree(Copyable, Movable, Defaultable):
             var next_leaf = Int(self.nodes[at + 2])
             if count < 0 or count > min(self.room, self.limit) or next_leaf < -1 or next_leaf >= self.made or (
                     next_leaf >= 0 and followed[next_leaf]):
-                raise Error("mojolearn: internal error (please report it): the Birch tree blocks do not agree")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Birch tree blocks do not agree")
             if next_leaf >= 0:
                 followed[next_leaf] = True
             for e in range(count):
                 var child = Int(self.nodes[at + CF_NODE_HEAD + e])
                 if child >= self.made or child < -1 or (child < 0) != (self.nodes[at + 1] == Int32(1)) or (
                         child >= 0 and parented[child]):
-                    raise Error("mojolearn: internal error (please report it): the Birch tree blocks do not agree")
+                    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Birch tree blocks do not agree")
                 if child >= 0:
                     parented[child] = True
                 if not (self.sums[self._sum_at(node, e)] > 0.0):
-                    raise Error("mojolearn: internal error (please report it): a Birch subcluster holds no rows")
+                    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Birch subcluster holds no rows")
                 self._set_mean(node, e)

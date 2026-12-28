@@ -113,8 +113,8 @@ def _counts_stage(mut plan: MetricProgramPlan, n: Int, weighted: Bool, mut S: In
         W = plan.input(n)
     var order = plan.scratch(n)
     cnt = plan.scratch(1)
-    fps = plan.scratch(n)
-    tps = plan.scratch(n)
+    fps = plan.scratch(2 * n)  # (a binary64 a point)
+    tps = plan.scratch(2 * n)
     thr = plan.scratch(n)
     plan.stage_op("bin_curve", 1, [S, 1, POS, W, n, order, fps, tps, thr, cnt, MX_NONE, 0, 0, 0])
 
@@ -492,8 +492,8 @@ def fn_calibration_curve(a: FnWords, q: FnWords) raises -> Int:
         E = plan.input_f64s(lin)
     var K = plan.scratch(n)
     plan.stage(OP_CAL_BIN, n, [Y, POS, n, E, nb, K])
-    # THE grouped reduction (x_metrics/group.mojo): 2 n_bins groups (bin, positive), the scores' sums per group
-    var grouped = plan.group(K, n, 2 * nb, Y, 1, MX_NONE, 1)
+    # THE grouped reduction (x_metrics/sum64.mojo): 2 n_bins groups (bin, positive), the scores' sums per group
+    var grouped = plan.group64(K, n, 2 * nb, Y, MX_NONE)
     var LEN = plan.want(plan.alloc(1), 1, -1, 1)
     var OUT = plan.alloc(4 * nb)
     _ = plan.want(OUT, 2 * nb, LEN, 2)

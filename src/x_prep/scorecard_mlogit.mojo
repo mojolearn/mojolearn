@@ -188,16 +188,3 @@ def sc_mlogit_solve_unit(pf: Int, icpt: Int, n: Int, J: Int, cov_type: Int, lam_
     sc_logit_statistics(m, alpha, beta, out_cov, out_vec)
     sc_logit_scalars(m, n, J * (k - 1), _Words(sc).load(0), llnull, sc, freedom)
     StepInt32s(status).store(0, Int32(0))
-
-
-def sc_mlogit_llnull(totals: List[Float32]) -> Float32:
-    """The constant-only model's log-likelihood from the classes' total weights: each times the log of its share. Model-sized,
-    once a call, beside the classes' counts."""
-    var whole = Float32(0)
-    for c in range(len(totals)):  # small-loop(classes)
-        whole = add(whole, totals[c])
-    var acc = Float32(0)
-    for c in range(len(totals)):  # small-loop(classes)
-        if totals[c] > Float32(0):
-            acc = add(acc, mul(totals[c], logf(div(totals[c], whole))))
-    return acc

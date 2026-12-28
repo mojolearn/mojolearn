@@ -40,6 +40,7 @@ from gbdt.gpu_data.kernel.binarize import (
     binarize_float_feature_kernel,
 )
 from gbdt.ctrs.ctr import TCtrConfig, is_permutation_dependent_ctr_type
+from gbdt.models.exp_link_body import pinned_start_centre
 from gbdt.models.kernel.resident_link import (
     LINK_BLOCK,
     LINK_RAW,
@@ -55,6 +56,9 @@ from gbdt.models.kernel.resident_link import (
     raw_pinned_link_kernel,
     pinned_codes_link_kernel,
     log_pair_link_kernel,
+    LINK_LOG_PAIR_TWICE,
+    LINK_RAW_TWICE,
+    twice_link_kernel,
     LINK_APPLY,
     apply_link_kernel,
     resident_link_kernel,
@@ -185,6 +189,7 @@ from gbdt.options.stage_options import GbdtStageOptions, stage_options_admission
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     TSplitConstraints,
 )
+from gbdt.options.split_constraints_admission import split_constraints_rows_rule
 from gbdt.options.split_constraints_text import split_constraints_on_columns
 from gbdt.methods.ordered_boosting import OrderedBoostingOptions, fit_ordered
 from gbdt.data.ordered_plan import (
@@ -335,6 +340,8 @@ print one MODEL_HASH per lane, which must agree across the two builds."""
 from gbdt.targets.ranking_options import DEFAULT_NDCG_CUTOFF, OBJECTIVE_QUERY_SOFTMAX, uses_grouped_rank_workspace, is_lightgbm_ranking, check_rank_grade, check_rank_estimator, check_query_softmax_inputs
 from gbdt.targets.kernel.pointwise_targets import (
     OBJECTIVE_CROSSENTROPY,
+    OBJECTIVE_EXPONENTIAL,
+    OBJECTIVE_GAMMA,
     OBJECTIVE_LOGLOSS,
     OBJECTIVE_MULTICLASS,
     OBJECTIVE_POISSON,
@@ -2881,7 +2888,10 @@ def train(
         border=loss_border,
     )
     var objective = loss_desc.loss_function
-    check_child_hessian_objective(min_child_hessian, objective, score_function)
+    check_child_hessian_objective(
+        min_child_hessian, objective, score_function,
+        split_constraints_rows_rule(split_constraints),
+    )
 
     # ---- `AdjustBoostFromAverageDefaultValue` (`options_helper.cpp:
     # 353-374`), implemented 2026-08-22, completed 2026-09-19
@@ -2912,7 +2922,9 @@ def train(
             or objective == OBJECTIVE_MAE
             or objective == OBJECTIVE_MAPE
             or (
-                (objective == OBJECTIVE_MULTICLASS or objective == OBJECTIVE_POISSON)
+                (objective == OBJECTIVE_MULTICLASS or objective == OBJECTIVE_POISSON
+                 # (lane w1049) scikit-learn's gamma deviance and exponential loss start as it starts them
+                 or objective == OBJECTIVE_GAMMA or objective == OBJECTIVE_EXPONENTIAL)
                 and boosting_type != "Ordered"
             )
         ):
@@ -4307,10 +4319,10 @@ def predict_capture_linked_into(
         width = 2 * (approx_dim + 1 if approx_dim > 1 else 1)  # float64 nodes: two 4-byte words each
     elif link_mode == LINK_CODES_PINNED:
         width = 1
-    elif link_mode == LINK_LOG_PAIR:
+    elif link_mode == LINK_LOG_PAIR or link_mode == LINK_LOG_PAIR_TWICE or link_mode == LINK_RAW_TWICE:
         if approx_dim != 1:
-            raise Error("predict_capture_linked_into: the binary log pair needs a one-dimensional model")
-        width = 2
+            raise Error("predict_capture_linked_into: a binary link needs a one-dimensional model")
+        width = 1 if link_mode == LINK_RAW_TWICE else 2
     elif link_mode != LINK_RAW and link_mode != LINK_SIGMOID and link_mode != LINK_EXP:
         raise Error("predict_capture_linked_into: link mode " + String(link_mode) + " is not a captured link")
     if n_rows <= 0 or n_stages < 1:
@@ -4359,6 +4371,7 @@ def predict_capture_linked_into(
     elif link_mode == LINK_RAW_PINNED:
         ctx.enqueue_function[raw_pinned_link_kernel](
             stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows), Int32(approx_dim),
+            pinned_start_centre(tm.model.bias, tm.model.bias_rest, approx_dim),  # (lane w1049) once per call
             grid_dim=link_blocks, block_dim=LINK_BLOCK,
         )
     elif link_mode == LINK_CODES_PINNED:
@@ -4375,6 +4388,16 @@ def predict_capture_linked_into(
         )
     elif link_mode == LINK_LOG_PAIR:
         ctx.enqueue_function[log_pair_link_kernel](
+            stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows),
+            grid_dim=link_blocks, block_dim=LINK_BLOCK,
+        )
+    elif link_mode == LINK_RAW_TWICE:
+        ctx.enqueue_function[twice_link_kernel[False]](
+            stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows),
+            grid_dim=link_blocks, block_dim=LINK_BLOCK,
+        )
+    elif link_mode == LINK_LOG_PAIR_TWICE:
+        ctx.enqueue_function[twice_link_kernel[True]](
             stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows),
             grid_dim=link_blocks, block_dim=LINK_BLOCK,
         )

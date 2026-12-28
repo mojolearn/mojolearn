@@ -1,12 +1,12 @@
 diff --git a/metrics/msel_scorer_run.mojo b/metrics/msel_scorer_run.mojo
 --- a/metrics/msel_scorer_run.mojo
 +++ b/metrics/msel_scorer_run.mojo
-@@ -1620,7 +1620,7 @@
-     var numbers = List[Float32]()
-     var y = _coded_cells(yt, numbers)
-     var p = _coded_cells(yp, numbers)
+@@ -1587,7 +1587,7 @@
+     yt.map(kept, _place_words(yt, numbers))
+     yp.map(kept, _place_words(yp, numbers))
+     kept.beside(route)
 -    var by_row = row.family == _F_ACCURACY or row.metric != _CNT_HAMMING
 +    var by_row = True  # SABOTAGE w1001-hamming-by-row: a row with a wrong label counts once
-     var got = ml_count_run(route, by_row, Int(y.unsafe_ptr()), Int(p.unsafe_ptr()), w, count, row.outs, len(numbers))
-     _ = len(y)  # read by the program above
-     _ = len(p)
+     var got = ml_count_run(route.with_kept(kept), by_row, yt.address, yp.address, w, count, row.outs, len(numbers))
+     _ = len(kept.slots)  # read by the program above through the route
+     if row.family == _F_ACCURACY:

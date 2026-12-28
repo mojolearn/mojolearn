@@ -1,0 +1,12 @@
+diff --git a/metrics/regression_sums.mojo b/metrics/regression_sums.mojo
+--- a/metrics/regression_sums.mojo
++++ b/metrics/regression_sums.mojo
+@@ -59,7 +59,7 @@
+
+ def regression_mean(total: Float64, over: Float64, root: Bool) -> Float64:
+     """A metric's mean from its sum, or that mean's square root. Host arithmetic on every column."""
+-    var value = total / over
++    var value = Float64(Float32(total)) / over  # SABOTAGE w1052a-default-sum-float32: the sum is rounded to float32
+     return dsqrt64(value) if root else value
+
+

@@ -1,0 +1,9 @@
+--- a/ensemble/forest_absolute_plan.mojo
++++ b/ensemble/forest_absolute_plan.mojo
+@@ -589,5 +589,5 @@
+             if self.params.max_leaves >= 0 and self.trees[t].leaves >= self.params.max_leaves:
+                 continue
+-            self.trees[t].leaves += 1
++            pass  # SABOTAGE w1048a-max-leaves-uncounted: a split does not count a leaf, so the budget is never spent
+             var col = Int(self.det[d + 1])
+             var bin = Int(self.det[d + 2])

@@ -301,6 +301,12 @@ from core.member_device_io import (
     member_handoff_routes_match, member_handoff_write_view, member_handoffs_free, member_identity_columns,
     member_word_view, member_x_word,
 )
+from core.member_device_io import (  # lane w1042: `_rfe_columns_slot`
+    member_handoff_finite, member_handoff_home, member_handoff_read, member_is_handoff,
+)
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # a selector that kept no column: an (n, 0) output
 from core.member_abi import MEMBER_PROBA_F32_EXACT  # a member asked for its float32 probabilities (`_nested_outputs`)
 from core.member_chain import member_step_dtype, member_step_notices  # ONE BODY: a nested member's answer's type; its fit notices, kept in fit order
@@ -327,7 +333,8 @@ from core.member_notices import MEMBER_NOTICE_SELF_NO_UNLABELED, MEMBER_NOTICE_S
 from core.member_notices import MEMBER_LACKING_STRATIFY  # audit w550-a7a: a chain's fold lacking a class
 from model_selection.msel_split_spec_run import (
     MselSplitSpec, MselGroupCodes, MselSides, MSEL_SPEC_NONE, MSEL_SPEC_LOO, MSEL_SPEC_STRATIFIED_SHUFFLE, msel_spec_sides, msel_sides_i32,
-    msel_group_codes_run, msel_spec_has_n_splits, msel_spec_sides_targets, msel_spec_stratified,
+    msel_group_codes_run, msel_group_codes_of, msel_spec_grouped, msel_spec_has_n_splits, msel_spec_sides_targets,
+    msel_spec_stratified,
     msel_joined_row_codes,
 )
 # lane w32-meta (THE NESTED CV SPLITTER): the entry's owned splitter specs, released and copied with it
@@ -454,6 +461,16 @@ from core.member_abi import MEMBER_FIT_OUTPUT_HELD, member_dtype_bytes  # a fit'
 from core.member_families import MEMBER_FAMILY_DECOMPOSITION
 from core.result_array import ResultArray
 from core.member_chain import member_fit_answered
+from core.member_abi import MEMBER_FIT_OUTPUT_SLOT  # lane w1042: a union's own answer in a slot (`_union_answer_slot`)
+from core.member_chain import member_fit_slotted, member_step_width
+from core.member_device_io import (
+    member_handoff_adopt, member_handoff_free, member_handoff_read_view, member_slot_asked,
+)
+from core.member_handed_dst import MemberMadeSlot
+from core.member_abi import MEMBER_DEVICE_X_FIT  # audit w1042a: a composition fitted on a hand-off X (`_fit_slot_bit`)
+from core.member_device_io import member_device_x, member_handoff_write_list, member_words_view
+from neighbors.handed_slot import HandedSlot
+from core.fold_x_word import fold_x_word
 from core.sparse_result import dense_result_take
 from ensemble.missing_rows import member_nonfinite_named, member_rows_finite, member_rows_infinite, member_takes_missing
 from core.member_labels_types import MemberLabels
@@ -474,11 +491,11 @@ from core.seam_metrics import seam_score_accuracy, seam_score_accuracy_weighted 
 from core.seam_metrics import seam_score_r2_weighted  # lane w550-a7: RegressorChain.score (TTR's one R^2 body)
 from x_prep.seam_prep import seam_metrics_r2_host, seam_metrics_r2_device  # lane w720: `_scorer_take`
 from ensemble.meta_ttr_run import (
-    TtrFit, ttr_fit, ttr_fit_check, ttr_predict, ttr_score, ttr_mask, ttr_outputs, ttr_words_ok,
+    TTR_TRANSFORMER, TtrFit, ttr_fit, ttr_fit_check, ttr_predict, ttr_score, ttr_mask, ttr_outputs, ttr_words_ok,
 )
 from ensemble.meta_union_run import (
     union_parse, union_columns, union_mask, union_words_ok, union_transform, union_outputs_fitted, union_outputs_plan,
-    union_fit_check, union_sparse_decided, UNION_SEL_ALL, union_transform_held,
+    union_fit_check, union_sparse_decided, UNION_SEL_ALL, union_transform_held, union_own_slot, union_own_word,
     union_output_bounds,  # lane w520-s5: ColumnTransformer.output_indices_ (`meta_columns_output_bounds`)
     UNION_DROP, _gather_columns,  # lane w938a: an entry's block of a table with columns of texts (`_fit_entry_texts`)
 )
@@ -489,7 +506,7 @@ from core.member_abi import (
 )
 from ensemble.meta_pipeline_run import (
     PipeFit, PipeNodes, pipe_nodes, pipe_fit, pipe_fit_check, pipe_call, pipe_inverse, pipe_outputs_fitted,
-    pipe_outputs_plan, pipe_words_ok, meta_score_composed,
+    pipe_outputs_plan, pipe_words_ok, meta_score_composed, PIPE_RAN_WORDS,
     meta_log_in_place,  # lane w520-s5: the search kind's predict_log_proba (`_forward_best`)
     meta_log_proba_own,  # lane w695b: the final estimator's own predict_log_proba (`_forward_best`, `_call_rfe`)
 )
@@ -4012,6 +4029,8 @@ def _drop_states(slot: _SlotPtr):
     """Free every nested state the slot owns. Never raises."""
     if len(slot[].handed.made_states) > 0:  # (lane w1027: one length read for every other state)
         _hand_set_aside(slot)
+    if len(slot[].own_at) > 0:  # (lane w1042: a union's fit that raised between an entry's own slot and its answer)
+        _own_slots_free(slot)
     for u in range(len(slot[].states)):  # driver-loop: over the nested members (their states)
         if slot[].states[u] != 0 and u < len(slot[].plans):
             var call = MemberCall(slot[].plans[u].route, slot[].states[u])
@@ -4352,7 +4371,7 @@ def _glue_of(call: _CallPtr) raises -> EntryRef:
 
 def _new(call: _CallPtr) raises:
     if call[].param_count != META_PARAM_COUNT or not call[].params:
-        raise Error("mojolearn: internal error (please report it): a meta member takes " + String(META_PARAM_COUNT) + " parameters (kind, plan, soft or "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a meta member takes " + String(META_PARAM_COUNT) + " parameters (kind, plan, soft or "
             + "passthrough, folds, worker bound, serving, the price of its nested fits)")
     var words = _F64P(unsafe_from_address=call[].params)
     var kind = Int(words[unsafe_offset=0])
@@ -4360,7 +4379,7 @@ def _new(call: _CallPtr) raises:
         _new_iterimp(call)
         return
     if kind < META_VOTE_CLASSIFIER or (kind > META_KIND_LAST and not _named_kind(kind)):
-        raise Error("mojolearn: internal error (please report it): unknown meta member kind")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown meta member kind")
     var plan_address = _plan_lookup(Int(words[unsafe_offset=1]))
     var state = _mint()
     var store = _PLANS.get_or_create_ptr()
@@ -5344,6 +5363,17 @@ def _no_groups() -> MselGroupCodes:
 def _call_groups(call: _CallPtr) raises -> MselGroupCodes:
     """THE SEARCH KIND's groups: the call's group ids (`MemberCall.groups`,
     int32 or int64, rows x 1) as sorted-order codes; none when not given."""
+    return _fit_groups(call, List[Float64](), MSEL_SPEC_NONE)
+
+
+def _fit_groups(call: _CallPtr, handed: List[Float64], kind: Int) raises -> MselGroupCodes:
+    """`_call_groups`, or, for a search that a cross-validation tool fits with groups among its `params` (lane w1052), the
+    ids `handed` of this fit's rows, where its splitter (`kind`) reads groups; its admission proved them whole."""
+    if len(handed) > 0 and msel_spec_grouped(kind):
+        var ids = List[Int](capacity=len(handed))
+        for i in range(len(handed)):  # driver-loop: over the group ids (once per such fit)
+            ids.append(Int(handed[i]))
+        return msel_group_codes_of(ids)
     var g = call[].groups
     if g.rows == 0:
         return MselGroupCodes()
@@ -8332,7 +8362,7 @@ def _ada_view(slot: _SlotPtr):
 
 def _import_ada(slot: _SlotPtr, words: _F64P, count: Int) raises:
     """IMPORT `META_BLOCK_ADA` (`_ada_view`'s layout)."""
-    var bad = String("mojolearn: internal error (please report it): an AdaBoost member's weight words are malformed")
+    var bad = String("ValueError: mojolearn core C API: mojolearn_member_*: an AdaBoost member's weight words are malformed")
     if count < 2:
         raise Error(bad)
     var na = Int(words[unsafe_offset=0])
@@ -8726,6 +8756,11 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         plan.seeded_refit = slot[].seeded_refit.copy()
         plan.seeded_folds = slot[].seeded_folds
         plan.seeded_block = slot[].seeded_block
+    # lane w1052: the group ids among a cross-validation tool's `params` are this search's own; the tool's carrier
+    # (`unscored`) hands each fold's to the search it fits
+    var handed_groups = List[Float64]()
+    if not slot[].unscored:
+        handed_groups = plan.step_weights.take_groups()
     # THE SPLITTER CV and a user's index list (lane mf-search4b item 6): the
     # folds of this fit's rows, as Stacking's and Calibrated's (`_split_folds`;
     # the user's are the entry's typed folds), handed to the RUN.
@@ -8747,7 +8782,8 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         # their sorted-order codes are the split's classes, its refusals and
         # draws the one-output path's (`msel_spec_sides`).
         var joined = msel_joined_row_codes(_joined_rows(slot, call, outputs, classifier, plan.class_counts))
-        _split_folds(slot, call[].x.rows, Int(joined.codes.unsafe_ptr()), joined.m, _call_groups(call), 0, 0,
+        _split_folds(slot, call[].x.rows, Int(joined.codes.unsafe_ptr()), joined.m,
+                     _fit_groups(call, handed_groups, slot[].split.kind), 0, 0,
                      MEMBER_F32)
         _ = len(joined.codes)  # the split read the codes through their address
     elif slot[].split.kind != MSEL_SPEC_NONE:
@@ -8765,7 +8801,8 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
                 _labels_among(slot[].kepts[0], meta_kept_place(slot[].kepts[0]), split_at, call[].x.rows, split_codes)
                 split_at = Int(split_codes.unsafe_ptr())
                 split_k = k + 1
-        _split_folds(slot, call[].x.rows, split_at if k > 0 else 0, split_k, _call_groups(call),
+        _split_folds(slot, call[].x.rows, split_at if k > 0 else 0, split_k,
+                     _fit_groups(call, handed_groups, slot[].split.kind),
                      call[].y.data if not classifier and outputs == 1 else 0,
                      slot[].fit_given if not classifier and outputs == 1 else 0, slot[].fit_given_dtype)
         _ = len(split_codes)  # read through its address by the split
@@ -8967,6 +9004,7 @@ def _forward_best(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         _ = member_call(plan.member, operation, inner)
     call[].value = inner.value
     call[].out_cols = inner.out_cols
+    call[].crossed += inner.crossed
     if log_proba and not own_log:
         meta_log_in_place(call[].dst)
 
@@ -9202,7 +9240,7 @@ def _scorer_take(slot: _SlotPtr, packed: List[Float64], device: Int) raises:
     metric entries as the fit's admission resolves them (model_selection/meta_admit_search.mojo `_mint_plan`); `device`
     the estimator's route, whose R^2 entry the fit took. Every count is checked against what is left. Once per loaded
     search, and once per score call of a loaded RFECV."""
-    var bad = String("mojolearn: internal error (please report it): a meta member's scorer words are malformed")
+    var bad = String("ValueError: mojolearn core C API: mojolearn_member_*: a meta member's scorer words are malformed")
     var n = len(packed)
     if n < 3:
         raise Error(bad)
@@ -9278,7 +9316,7 @@ def _import_search(slot: _SlotPtr, words: _F64P, count: Int) raises:
     `META_BLOCK_NESTED`: the best candidate's plan becomes the one nested
     plan."""
     if count < META_SEARCH_HEAD:
-        raise Error("mojolearn: internal error (please report it): a search member's words are malformed")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a search member's words are malformed")
     var best = Int(words[unsafe_offset=0])
     # A ONE-CANDIDATE plan (lane META-SAVE: a search made by name and not fitted here, whose one candidate is the
     # base the fitted best was cloned from, as the Python serving plan's is) takes the fit's best index as it is:
@@ -9295,7 +9333,7 @@ def _import_search(slot: _SlotPtr, words: _F64P, count: Int) raises:
     if best >= len(slot[].base_plans) and len(slot[].base_plans) == 1:
         at = 0
     if best < 0 or at >= len(slot[].base_plans):
-        raise Error("mojolearn: internal error (please report it): a search member's best candidate is not one of its candidates")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a search member's best candidate is not one of its candidates")
     slot[].search_words = imported^
     slot[].plans = [slot[].base_plans[at].copy()]
     slot[].masks = [slot[].base_masks[at]]
@@ -10174,7 +10212,8 @@ def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
     # The door's order: n_features_to_select, then step (its refusal), before any fit. SelectFromModel eliminates
     # nothing: its count is every column (no round; its seeds are the one fit's).
     var nsel = d if mode == RFE_MODE_FROM_MODEL else _rfe_selected(slot[].words, d)
-    var res = _rfe_run(slot, call, call[].x.data, call[].x.rows, call[].y.data, call[].weights.data
+    # (X's address, or the word of the hand-off slot it is in: `_fit_slot_bit`, audit w1042a)
+    var res = _rfe_run(slot, call, member_x_word(call[].x), call[].x.rows, call[].y.data, call[].weights.data
                        if call[].weights.given() else 0, nsel, 0, 0, True)
     _rfe_keep(slot, res, call[].classes if classifier else 0)
     if mode == RFE_MODE_FROM_MODEL:
@@ -10319,8 +10358,12 @@ def _rfe_run(slot: _SlotPtr, call: _CallPtr, x: Int, n: Int, y: Int, weights: In
     # group_id, pairs, pairs_weight as core/member_fit_arrays.mojo forwarded them into this call) handed to every
     # round's fit and the final fit, in the dtypes given (never narrowed). The held-out X keeps the caller's full
     # columns: each round reads its kept columns of it (`member_fit_extras_apply`); a held-out TABLE's keys cover every
-    # column, so a round on a selection refuses them in the member ABI's words
+    # column, so a round on a selection refuses them
     if call[].eval_x.given():
+        if call[].eval_x.cols != d:
+            # (the estimator's own refusal of another width, before a round picks its columns out of the wrong X)
+            raise Error("ValueError: mojolearn: eval_set X has " + String(call[].eval_x.cols) + " features for a fit on "
+                + String(d))
         plan.extras.eval_x = call[].eval_x.data
         plan.extras.eval_rows = call[].eval_x.rows
         plan.extras.eval_cols = call[].eval_x.cols
@@ -10872,7 +10915,7 @@ def _import_rfe(slot: _SlotPtr, words: _F64P, count: Int) raises:
     """IMPORT META_BLOCK_RFE (`_rfe_view`'s layout), after META_BLOCK_NESTED (the final estimator). Lane w550-a2: a
     selector's words carry its tail after the kept columns, and SelectFromModel / SequentialFeatureSelector may keep
     no column (scikit-learn's selectors then transform to zero columns); RFE keeps at least one and has no tail."""
-    var bad = String("mojolearn: internal error (please report it): an RFE member's words are malformed")
+    var bad = String("ValueError: mojolearn core C API: mojolearn_member_*: an RFE member's words are malformed")
     if count < 2:
         raise Error(bad)
     var d = Int(words[unsafe_offset=0])
@@ -10896,6 +10939,61 @@ def _import_rfe(slot: _SlotPtr, words: _F64P, count: Int) raises:
             raise Error(bad)
         slot[].rfe_columns[j] = Int32(c)
     slot[].features = d
+
+
+def _rfe_columns_slot(slot: _SlotPtr, call: _CallPtr) raises:
+    """THE DEVICE HAND-OFF of a selector's transform (lane w1042): X or dst a hand-off slot. The kept columns of X are
+    gathered on the device (`member_handoff_columns`), straight into the caller's slot where dst is one; a host X goes up
+    once for it, and a host dst gets the gathered columns home once. The checks of `_call_rfe_rows`' transform, in its
+    order and words. Once per such call; every other pays the caller's compares."""
+    _fitted(slot)
+    if slot[].rfe_door_at == META_RFE_DOOR_MASK:
+        raise Error(slot[].rfe_door.copy())
+    var x = call[].x
+    var route = call[].route
+    var handed = member_is_handoff(x)
+    var k = len(slot[].rfe_columns)
+    if (call[].flags & MEMBER_X_UNTESTED) != 0:
+        call[].flags &= ~MEMBER_X_UNTESTED
+        if not handed:
+            _rfe_x_finite(slot, call, True)
+        elif not member_handoff_finite(route, x):
+            # which of a NaN and an infinity X holds decides (a tag may allow the one): the rows come home to say it
+            var home = member_handoff_home(route, x)
+            call[].x = member_words_view(home, x.rows, x.cols)
+            try:
+                _rfe_x_finite(slot, call, True)
+            finally:
+                call[].x = x
+            _ = len(home)  # read through its address above
+    if x.cols != slot[].features:
+        raise Error("ValueError: X has " + String(x.cols) + " features, but " + _rfe_class(slot[].words)
+                    + " is expecting " + String(slot[].features) + " features as input.")
+    call[].out_cols = k
+    if k == 0:
+        return  # (scikit-learn's X[:, []], n x 0)
+    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
+        raise Error("TypeError: an RFE member reads whole host views (no row or column index)")
+    if call[].dst.rows != x.rows or call[].dst.cols != k or call[].dst.dtype != MEMBER_F32:
+        raise Error("TypeError: an RFE member writes transform as dense float32 rows of its " + String(k) + " kept columns")
+    var slots = List[MemberHandoff]()
+    try:
+        var src = x
+        if not handed:
+            if not x.dense_host(MEMBER_F32):
+                raise Error("TypeError: an RFE member reads X as a dense host float32 view")
+            slots.append(member_handoff_input(route, x.data, x.rows, x.cols))
+            src = slots[len(slots) - 1].view()
+        if member_is_handoff(call[].dst):
+            member_handoff_columns(route, src, slot[].rfe_columns, call[].dst, 0, 1.0)
+        else:
+            slots.append(member_handoff_new(route, x.rows, k))
+            member_handoff_columns(route, src, slot[].rfe_columns, slots[len(slots) - 1].view(), 0, 1.0)
+            member_handoff_read(slots[len(slots) - 1], call[].dst.data)
+    except error:
+        _ = member_handoffs_free(slots)
+        raise error^
+    _slots_done(slots, _name(slot[].kind))
 
 
 def _rfe_block(slot: _SlotPtr, call: _CallPtr, name: String, mut slots: List[MemberHandoff]) raises -> List[Float32]:
@@ -11090,6 +11188,7 @@ def _call_rfe_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slots: Li
         member_call_options(plan, inner)  # the estimator's call-stage option words, after the flags (lane nested-meta)
         _ = member_call(plan.member, operation, inner)
     _ = len(block)  # read through the final estimator's call above
+    call[].crossed += inner.crossed
     call[].value = inner.value
     call[].out_cols = inner.out_cols
     if log_proba and not own_log:
@@ -11350,6 +11449,10 @@ def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
         swap(column, made.step_weights[i])
         if len(column) > 0:
             made.blocks.append(column^)
+    if made.counted:  # (audit w1042a: `execution_`; no word is made in a CPU library, whose words are 0)
+        slot[].handed.begin()
+        for i in range(PIPE_RAN_WORDS):  # small-loop(two words)
+            slot[].handed.report[i] = made.ran[i]
     swap(slot[].pipe_blocks, made.blocks)
     swap(slot[].own_blocks, made.held)
     for i in range(len(made.owner)):  # small-loop(the steps' fit notices, in fit order)
@@ -11461,8 +11564,12 @@ def _fit_entry_apart(slot: _SlotPtr, call: _CallPtr, code: Int, whole: Bool, col
     program); its state and its fit notices are the union's at once, freed with the others' when a later entry
     refuses. The plan, its seed and y as `_add_drawn` hands them (`codes`, `classes`: y's classes, for an entry that reads
     them, `_own_codes`). `whole`: over every column of a dense X, read in place. `own` (the union's fit_transform): the
-    fit answers its training output (`_own_output`), kept in the slot until the union has placed it."""
-    if not whole:
+    fit answers its training output (`_own_output`), kept in the slot until the union has placed it. An X in a hand-off slot
+    (audit w1042a): the entry reads the slot, or its columns of it (rows x its columns float32 words) gathered on the
+    device into a slot that goes when its fit has returned."""
+    var handed = member_is_handoff(call[].x)
+    var part = HandedSlot()
+    if not whole and not handed:
         blocks.append(_gather_columns(call[].x, columns))
     var coded = classes > 0 and _reads_codes(slot[].masks[code])
     slot[].plans[code].classes = classes if coded else 0
@@ -11473,7 +11580,13 @@ def _fit_entry_apart(slot: _SlotPtr, call: _CallPtr, code: Int, whole: Bool, col
     _unproven_tell(slot, plan)
     var fit = member_new(plan)
     slot[].states[code] = fit.state
-    if whole:
+    if handed and whole:
+        fit.x = call[].x
+    elif handed:
+        _ = part.make(plan.route, call[].x.rows, len(columns))
+        member_handoff_columns(plan.route, call[].x, columns, part.slot.view(), 0, 1.0)
+        fit.x = part.slot.view()
+    elif whole:
         fit.x = MemberMatrix(call[].x.data, call[].x.rows, call[].x.cols)
     else:
         fit.x = MemberMatrix(Int(blocks[len(blocks) - 1].unsafe_ptr()), call[].x.rows, len(columns))
@@ -11485,7 +11598,15 @@ def _fit_entry_apart(slot: _SlotPtr, call: _CallPtr, code: Int, whole: Bool, col
         fit.y = MemberMatrix(call[].y.data, call[].x.rows, 1, MEMBER_F32)
     member_fit_own(plan, fit)
     try:
-        if own:
+        if own and member_slot_asked(call[].dst) and (slot[].masks[code] & MEMBER_FIT_OUTPUT_SLOT) != 0:
+            # lane w1042: the union's own answer is asked for in a slot (`_union_answer_slot`), so the entry's stays in one,
+            # the state's from here (`own_at`'s word) until the union has placed it (`_own_slots_free`)
+            var made = List[MemberHandoff]()
+            _ = member_fit_slotted(plan, fit, made)
+            if len(made) > 0:  # (an output of no word has none: the entry's transform answers its n x 0)
+                slot[].own_at[code] = union_own_word(made[0].slot)
+                made[0].slot = -1
+        elif own:
             slot[].own_blocks.append(member_fit_answered(plan, fit))
             slot[].own_at[code] = len(slot[].own_blocks) - 1
         else:
@@ -11493,6 +11614,7 @@ def _fit_entry_apart(slot: _SlotPtr, call: _CallPtr, code: Int, whole: Bool, col
     except error:
         member_nonfinite_named(String(error), code)
         raise error^
+    _ = part.given()  # read by the fit above: no fit keeps a slot it is handed
     member_step_notices(plan, fit.state, code, slot[].notice_owner, slot[].notice_words)
     _ = len(plan.params)  # its words were lent to the fit
 
@@ -11546,6 +11668,7 @@ def _fit_union[texts: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     slot[].own_blocks = List[ResultArray]()
     slot[].own_at = List[Int]()
     var answers = call[].fit_output == MEMBER_OP_TRANSFORM
+    var handed = member_is_handoff(call[].x)
     if answers:
         slot[].own_at = List[Int](length=m, fill=-1)
     for e in range(u.count()):  # driver-loop: over the entries (admission into the set, once each)
@@ -11561,6 +11684,14 @@ def _fit_union[texts: Bool](slot: _SlotPtr, call: _CallPtr) raises:
                     drawn[code] = True
                     _fit_entry_apart(slot, call, code, False, listed, picked, own, codes, classes, text_blocks)
                     continue
+        if handed:
+            # audit w1042a: X in a hand-off slot. A member set hands its units host rows, so every entry is fitted apart, one
+            # after another on the one device; none borrows what it was handed (`_fit_slot_bit`)
+            var every = u.sels[e] == UNION_SEL_ALL
+            var picks = List[Int32]() if every else union_columns(u, e, d)
+            if every or len(picks) > 0:  # (AN EMPTY SELECTION, doc above: unfitted, no column)
+                _fit_entry_apart(slot, call, code, every, picks, TableColumns(), own, codes, classes, text_blocks)
+            continue
         var at_cols = 0
         var n_cols = 0
         if u.sels[e] == UNION_SEL_ALL:
@@ -11627,11 +11758,168 @@ def _call_union(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         union_transform[False](slot[].plans, slot[].masks, slot[].states, slot[].words, call[])
 
 
+def _union_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
+    """MEMBER_FIT_OUTPUT_SLOT of a union (lane w1042): one of its entries answers its own training output (`_own_output`),
+    every such entry's fit makes a slot for it, and every entry transforms on the device (`union_mask`'s condition). A
+    few compares an entry, once per capability question."""
+    if not member_handoff_route(call[].route):
+        return 0
+    var held = False
+    for u in range(min(len(slot[].plans), len(slot[].masks))):  # small-loop(the entries)
+        var mask = slot[].masks[u]
+        if ((mask & (MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM))
+                != (MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM)
+                or not member_handoff_routes_match(call[].route, slot[].plans[u].route)):
+            return 0
+        if _own_output(slot[].plans[u], mask):
+            if (mask & MEMBER_FIT_OUTPUT_SLOT) == 0:
+                return 0
+            held = True
+    return MEMBER_FIT_OUTPUT_SLOT if held else 0
+
+
+def _on_route(slot: _SlotPtr, call: _CallPtr, u: Int) -> Bool:
+    """Nested estimator `u` reaches the hand-off store of this state's route."""
+    return member_handoff_routes_match(call[].route, slot[].plans[u].route)
+
+
+def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
+    """MEMBER_DEVICE_X_FIT of a Pipeline, a union and a selector (audit w1042a: another step's output came home for their
+    fit): where every nested estimator that reads X at the fit reads it from a hand-off slot and keeps none of it.
+      a Pipeline: its first fitted step, at its fit and, when another follows, at its transform;
+      a FeatureUnion or a ColumnTransformer: each entry (`_fit_entry_apart`);
+      RFE and SelectFromModel: their estimator (x_prep/prep_select_run.mojo `_rfe_fit_body`, `_from_model_run`); a
+      SelectFromModel(prefit=True) reads no row of X.
+    Not RFECV and SequentialFeatureSelector: their folds are fitted and scored by the search kind's member set, which
+    gathers host rows. A few compares an estimator, once per capability question and per fit given a slot."""
+    if not member_handoff_route(call[].route):
+        return 0
+    var kind = slot[].kind
+    if _pipe_kind(kind):
+        var last = slot[].pipe_nodes.chain.last()
+        if last < 0:
+            return 0
+        var first = slot[].pipe_nodes.chain.steps[0]
+        if (member_device_x(first.mask, MEMBER_OP_FIT) and _on_route(slot, call, first.plan)
+                and (last == 0 or member_device_x(first.mask, MEMBER_OP_TRANSFORM))):
+            return MEMBER_DEVICE_X_FIT
+        return 0
+    if _union_kind(kind):
+        # (and its transform on the device too, both ways: a fit_transform joins the entries' answers from the same slot)
+        comptime _BOTH = MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
+        for u in range(min(len(slot[].plans), len(slot[].masks))):  # small-loop(the entries)
+            var mask = slot[].masks[u]
+            if (not member_device_x(mask, MEMBER_OP_FIT) or (mask & _BOTH) != _BOTH or not _on_route(slot, call, u)):
+                return 0
+        return MEMBER_DEVICE_X_FIT if len(slot[].plans) > 0 else 0
+    if _rfe_kind(kind):
+        if slot[].adopts == META_ADOPTS_SELECT:
+            return MEMBER_DEVICE_X_FIT
+        var mode = _rfe_mode(slot[].words)
+        if (mode == RFE_MODE_CV or mode == RFE_MODE_SEQUENTIAL or len(slot[].base_plans) < 1 or len(slot[].base_masks) < 1
+                or not member_device_x(slot[].base_masks[0], MEMBER_OP_FIT)
+                or not member_handoff_routes_match(call[].route, slot[].base_plans[0].route)):
+            return 0
+        return MEMBER_DEVICE_X_FIT
+    return 0
+
+
+def _pipe_slot_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
+    """The other hand-off bits of a Pipeline inside a composition (audit w1042a: what it answered of its training rows, and
+    a transform's X, came to the host): MEMBER_DEVICE_X_TRANSFORM where its first fitted step's transform reads a slot;
+    MEMBER_FIT_OUTPUT_SLOT where its fit's own answer (`_held_word`) is one its last step leaves on the device: that step's
+    own (`_own_output`), or its transform. A few compares, once per capability question."""
+    var last = slot[].pipe_nodes.chain.last()
+    if last < 0 or not member_handoff_route(call[].route):
+        return 0
+    var bits = 0
+    var first = slot[].pipe_nodes.chain.steps[0]
+    if member_device_x(first.mask, MEMBER_OP_TRANSFORM) and _on_route(slot, call, first.plan):
+        bits |= MEMBER_DEVICE_X_TRANSFORM
+    if _held_word(slot) != 0:
+        var end = slot[].pipe_nodes.chain.steps[last]
+        var bit = MEMBER_FIT_OUTPUT_SLOT if _own_output(slot[].plans[end.plan], end.mask) else MEMBER_DEVICE_DST_TRANSFORM
+        if (end.mask & bit) != 0 and _on_route(slot, call, end.plan):
+            bits |= MEMBER_FIT_OUTPUT_SLOT
+    return bits
+
+
+def _own_slots_free(slot: _SlotPtr):
+    """The slots a union's entries left their own training outputs in (`own_at`), freed once. Never raises."""
+    for u in range(min(len(slot[].own_at), len(slot[].plans))):  # small-loop(the entries)
+        var held = union_own_slot(slot[].own_at[u])
+        if held >= 0:
+            slot[].own_at[u] = -1
+            try:
+                var view = MemberMatrix(held, 1, 1)
+                var left = member_handoff_adopt(slot[].plans[u].route, view)
+                member_handoff_free(left)
+            except:
+                pass  # (the call's own answer or refusal stands; the store keeps the slot)
+
+
+def _own_slots_home(slot: _SlotPtr, n: Int, mut own: List[ResultArray]) raises -> List[Int]:
+    """THE FALLBACK of `_union_answer_slot` for an answer that is not float32: the entries' own outputs brought to the host
+    as the blocks a host fit_transform keeps (counted); answers `own_at` for them."""
+    var at = List[Int](length=len(slot[].own_at), fill=-1)
+    for u in range(len(slot[].own_at)):  # driver-loop: over the entries that kept a slot
+        var held = union_own_slot(slot[].own_at[u])
+        if held < 0:
+            continue
+        ref plan = slot[].plans[u]
+        var asked = member_call_of(plan, slot[].states[u])
+        var k = member_step_width(plan, asked, MEMBER_OP_TRANSFORM)
+        var bytes = List[UInt8](length=max(n * k * 4, 8), fill=UInt8(0))
+        member_handoff_read_view(plan.route, member_word_view(fold_x_word(held), n, k), Int(bytes.unsafe_ptr()))
+        own.append(ResultArray(String("fit_output"), MEMBER_F32, 2, n, k, bytes^))
+        at[u] = len(own) - 1
+    return at^
+
+
+def _union_answer_slot(slot: _SlotPtr, call: _CallPtr) raises:
+    """`_union_answer` asked for in a slot this fit makes (MEMBER_FIT_OUTPUT_SLOT, lane w1042: a Pipeline whose next step
+    reads it on the device): every entry's transform of the training rows, or the slot its own fit left, placed side by
+    side on the device (ensemble/meta_union_run.mojo `_union_device`). Before: the entries' own outputs came to the host
+    as results, were joined there and went up again. An answer that is not float32 is joined on the host in its own type
+    and rounded once, as `core/member_chain.mojo` `_held_block` rounds a step's. Once per such fit."""
+    var asked = MemberCall(call[].route, call[].state)
+    asked.flags = MEMBER_OP_TRANSFORM
+    union_outputs_fitted(slot[].plans, slot[].states, slot[].words, slot[].features, asked)
+    var width = max(asked.out_cols, 0)
+    var dtype = member_step_dtype(asked)
+    var n = call[].x.rows
+    var unmade = call[].dst
+    var made = MemberMadeSlot(call, n, width)
+    var own = List[ResultArray]()
+    try:
+        if made.slot.given() and dtype == MEMBER_F32:
+            call[].dst = made.slot.view()
+            union_transform_held[False](slot[].plans, slot[].masks, slot[].states, slot[].words, own, slot[].own_at, call[])
+        elif made.slot.given():
+            var at = _own_slots_home(slot, n, own)
+            var wide = List[Int64](length=n * width, fill=Int64(0))  # 8 bytes an element: any member dtype fits
+            var joined = MemberMatrix(Int(wide.unsafe_ptr()), n, width, dtype)
+            call[].dst = joined
+            union_transform_held[False](slot[].plans, slot[].masks, slot[].states, slot[].words, own, at, call[])
+            var block = List[Float32](length=n * width, fill=Float32(0.0))
+            member_convert(joined.data, dtype, width, member_words_view(block, n, width).data, MEMBER_F32, n, width, False)
+            _ = len(wide)  # written by the entries and read by the rounding above
+            member_handoff_write_list(call[].route, made.slot.view(), block)
+    finally:
+        call[].dst = unmade
+        _own_slots_free(slot)
+        slot[].own_at = List[Int]()
+    made.answer(call)
+
+
 def _union_answer(slot: _SlotPtr, call: _CallPtr) raises:
     """FeatureUnion / ColumnTransformer .fit_transform after the fit: the transform of the training rows, with what each
     entry's own fit answered in that entry's place (`_own_output`), into the caller's dst; or, given none (a width only
     the fit decides), as the one field of the caller's result list, in the dtype `transform` answers. The kept blocks go
     with the call. Once per fit_transform."""
+    if member_slot_asked(call[].dst):
+        _union_answer_slot(slot, call)
+        return
     var own = List[ResultArray]()
     swap(own, slot[].own_blocks)
     var own_at = slot[].own_at.copy()
@@ -13709,7 +13997,7 @@ def _prefit_from_fit(slot: _SlotPtr) raises:
         var head = len(words) >= META_PREFIT_HEAD
         if (not head or not (words[0] == Float64(slot[].features) and words[1] >= 1.0 and words[3] >= 0.0
                              and words[1] * words[0] == Float64(len(words) - META_PREFIT_HEAD))):
-            raise Error("mojolearn: internal error (please report it): a SelectFromModel(prefit=True) member's importances are malformed")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a SelectFromModel(prefit=True) member's importances are malformed")
         slot[].classes = Int(words[3]) if slot[].kind == META_RFE_CLASSIFIER else 0
         slot[].plans[0].classes = slot[].classes
     var count = len(slot[].stack_kinds) if slot[].adopts == META_ADOPTS_BASES else 1
@@ -13969,7 +14257,7 @@ def _labels_block_members(slot: _SlotPtr) -> Int:
 def _prefit_labels_in(slot: _SlotPtr, words: _I64P, count: Int) raises:
     """IMPORT META_BLOCK_PREFIT_LABELS (`_prefit_labels_out`'s layout), every length and byte checked: the words are a
     file's. TEXT classes' offsets are counted again from their NUL-ended bytes."""
-    var bad = String("mojolearn: internal error (please report it): a meta member's class words are malformed")
+    var bad = String("ValueError: mojolearn core C API: mojolearn_member_*: a meta member's class words are malformed")
     var members = _labels_block_members(slot)
     var taken = List[List[MemberLabels]]()
     var counts = List[Int]()
@@ -14108,6 +14396,7 @@ def _forward_unit(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     _ = member_call(plan.member, operation, inner)
     call[].value = inner.value
     call[].out_cols = inner.out_cols
+    call[].crossed += inner.crossed
 
 
 def _call_more(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
@@ -14253,7 +14542,7 @@ def _export_more(slot: _SlotPtr, call: _CallPtr, block: Int) raises:
         call[].dst = MemberMatrix(Int(slot[].more_codes.unsafe_ptr()), 1 if count > 0 else 0, count, MEMBER_I32)
         return
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        raise Error("mojolearn: internal error (please report it): a meta member has no fitted-state block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a meta member has no fitted-state block " + String(block))
     var words_at = Int(slot[].more_words.unsafe_ptr())
     if block == META_BLOCK_CODE_BOOK and kind == META_ECOC:
         var k = Int(slot[].more_words[0])
@@ -14298,7 +14587,7 @@ def _export_more(slot: _SlotPtr, call: _CallPtr, block: Int) raises:
         call[].dst = MemberMatrix(words_at + (0 if block == META_BLOCK_BEST_THRESHOLD else 1) * size_of[Float64](), 1, 1,
                                   MEMBER_F64)
         return
-    raise Error("mojolearn: internal error (please report it): a " + name + " member has no fitted-state block " + String(block))
+    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + name + " member has no fitted-state block " + String(block))
 
 
 def _import_more_done(slot: _SlotPtr, call: _CallPtr) raises:
@@ -14318,7 +14607,7 @@ def _import_more_done(slot: _SlotPtr, call: _CallPtr) raises:
     else:
         slot[].classes = classes
     if kind == META_OVO and (classes < 2 or units != ovo_pairs(classes)):
-        raise Error("mojolearn: internal error (please report it): a " + name + " member import needs one member per class pair")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + name + " member import needs one member per class pair")
     if kind == META_OVO and (slot[].words[OVO_PAIRWISE] != 0.0 or len(slot[].more_codes) > 0):
         # lane w983: every pair's training rows, the columns its estimator reads: a file's words, so each is checked
         var ok = (slot[].words[OVO_PAIRWISE] != 0.0 and len(more) == units + 1 and more[0] == 0.0
@@ -14328,7 +14617,7 @@ def _import_more_done(slot: _SlotPtr, call: _CallPtr) raises:
         for r in range(len(slot[].more_codes) if ok else 0):  # driver-loop: over the pairs' kept rows (once per restore)
             ok = ok and Int(slot[].more_codes[r]) >= 0 and Int(slot[].more_codes[r]) < slot[].features
         if not ok:
-            raise Error("mojolearn: internal error (please report it): a " + name + " member import over a precomputed matrix needs each pair's rows")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + name + " member import over a precomputed matrix needs each pair's rows")
     if kind == META_ECOC:
         # (lane w696c: both extents bounded by the words given before their product is taken: a file's k x m that wraps
         # to a short list's length was read past its end)
@@ -14347,7 +14636,7 @@ def _import_more_done(slot: _SlotPtr, call: _CallPtr) raises:
                     fitted_units += 1
             ok = ok and fitted_units == units
         if not ok:
-            raise Error("mojolearn: internal error (please report it): a " + name + " member import needs its code book and one member per varying "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + name + " member import needs its code book and one member per varying "
                         + "column")
     if kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR:
         var t = Int(more[0]) if len(more) > 0 else -1
@@ -14363,10 +14652,10 @@ def _import_more_done(slot: _SlotPtr, call: _CallPtr) raises:
                 total += held if ok else 0
             ok = ok and len(more) == 1 + 2 * t + total
         if not ok:
-            raise Error("mojolearn: internal error (please report it): a " + name + " member import needs its order and one member per output")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + name + " member import needs its order and one member per output")
     if (kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD
             or kind == META_FROZEN or kind == META_NUMBERED) and units != 1:
-        raise Error("mojolearn: internal error (please report it): a " + name + " member import needs its one estimator")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + name + " member import needs its one estimator")
     var each = List[Int]()  # how many classes each of a classifier's several outputs has
     if kind == META_NUMBERED:
         # (a file's words: each count is checked, and their sum against the numbers given, before predict reads by them)
@@ -14378,17 +14667,17 @@ def _import_more_done(slot: _SlotPtr, call: _CallPtr) raises:
             total += held if ok else 0
             each.append(held)
         if not ok or (len(each) > 0 and total != len(more)):
-            raise Error("mojolearn: internal error (please report it): " + name + " is imported with its classes' numbers")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: " + name + " is imported with its classes' numbers")
     if (kind == META_SELF_TRAINING and (len(more) != 2 or len(slot[].more_codes) % 2 != 0)) or (
             kind == META_FIXED_THRESHOLD and len(more) != 2) or (kind == META_TUNED_THRESHOLD and len(more) < 3):
-        raise Error("mojolearn: internal error (please report it): a " + name + " member import needs its fitted words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + name + " member import needs its fitted words")
     if (kind == META_FIXED_THRESHOLD and (classes > 2 or not (more[0] >= 0.0 and more[0] <= 1.0 and more[1] >= -2.0
                                                               and more[1] <= 1.0))) or (
             kind == META_TUNED_THRESHOLD and (classes != 2 or not (more[2] >= 0.0 and more[2] <= Float64(len(more)))
                                               or len(more) != 3 + 2 * Int(more[2]))):
         # lane w696c: a threshold classifier's predict WRITES its two class codes, which are decoded with no test a row,
         # and cv_results_ reads as many thresholds and scores as the third word says
-        raise Error("mojolearn: internal error (please report it): a " + name + " member's fitted words are malformed")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + name + " member's fitted words are malformed")
     for u in range(units):  # driver-loop: over the units (their class count)
         var c = slot[].classes
         if kind == META_OVO and _ovo_regresses(slot[].base_masks[0]):
@@ -14556,14 +14845,15 @@ def _prove_nested_finite(slot: _SlotPtr, call: _CallPtr) raises:
     var boosts = _ada_kind(slot[].kind)
     # Wave 4i: X only under MEMBER_X_UNTESTED, y only under MEMBER_Y_UNTESTED (a regressor whose X the
     # caller holds proved sends the y flag alone), so each block is scanned at most once per fit.
-    if (call[].flags & MEMBER_X_UNTESTED) != 0 and call[].x.dense_host(MEMBER_F32):
+    if (call[].flags & MEMBER_X_UNTESTED) != 0 and (call[].x.dense_host(MEMBER_F32) or member_is_handoff(call[].x)):
         # (a selector's rounds are told nothing of X: its estimator tests none there. An AdaBoostRegressor's round tests its
         # drawn rows alone, and predicts every row)
         var asks = (selects or boosts) and readers > 0
         for u in range(readers):  # driver-loop: over the nested members (a few compares each)
             var rule = _nested_rule(slot, based, u)
             asks = asks or (rule & (_TESTS_ALONE | _TAKES_MISSING)) != _TESTS_ALONE
-        if asks and not member_rows_finite(call[].x):
+        if asks and not (member_handoff_finite(call[].route, call[].x) if member_is_handoff(call[].x)
+                         else member_rows_finite(call[].x)):  # (audit w1042a: a slot's words are tested where they are)
             if boosts:
                 # scikit-learn's AdaBoost checks X itself (ensemble/_weight_boosting.py `fit`), whatever its estimator takes
                 raise Error(member_value_error_finite(_name(slot[].kind), "X"))
@@ -14634,6 +14924,13 @@ def _entry_finite(slot: _SlotPtr, call: _CallPtr, code: Int) raises -> Bool:
         var columns = union_columns(u, e, call[].x.cols)
         if len(columns) == 0:
             return True  # (an entry of no column is not fitted)
+        if member_is_handoff(call[].x):  # (audit w1042a: gathered and tested on the device)
+            var part = HandedSlot()
+            _ = part.make(call[].route, call[].x.rows, len(columns))
+            member_handoff_columns(call[].route, call[].x, columns, part.slot.view(), 0, 1.0)
+            var clean = member_handoff_finite(call[].route, part.slot.view())
+            _ = part.given()  # the slot is read up to here
+            return clean
         var block = _gather_columns(call[].x, columns)
         var finite = member_rows_finite(MemberMatrix(Int(block.unsafe_ptr()), call[].x.rows, len(columns)))
         _ = len(block)  # read by the scan above
@@ -14902,7 +15199,7 @@ def _fit_check[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     if _refused_first(slot):
         raise Error(slot[].refusal.copy())
     var name = _name(slot[].kind)
-    if not call[].x.dense_host(MEMBER_F32):
+    if not call[].x.dense_host(MEMBER_F32) and not (member_is_handoff(call[].x) and _fit_slot_bit(slot, call) != 0):
         raise Error("TypeError: a " + name + " member reads X as a dense host float32 view")
     # THE INDEXED ROWS (lane vdf-meta2): an indexed kind reads a host row index (y and the weights are then
     # addressed as X: the whole base's rows); every other kind's index was gathered by `_fit`.
@@ -15044,6 +15341,7 @@ def _fit_run[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
             and (g.dtype == MEMBER_F64 or g.dtype == MEMBER_I64 or g.dtype == MEMBER_I32)):
         slot[].fit_given = g.data
         slot[].fit_given_dtype = g.dtype
+    var unmade = call[].dst
     try:
         comptime if adopted:
             # lane w931: the estimators used as they were fitted
@@ -15094,6 +15392,15 @@ def _fit_run[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
         slot[].fit_y = 0
         slot[].fit_given = 0
         _drop_states(slot)
+        if member_slot_asked(unmade) and call[].dst.data >= 0:
+            # (audit w1042a: a Pipeline's own answer, left in a slot before a later part of this fit refused: the caller of
+            # a fit that raises is given none, core/member_abi.mojo MEMBER_FIT_OUTPUT_SLOT)
+            try:
+                var left = member_handoff_adopt(call[].route, call[].dst)
+                member_handoff_free(left)
+            except:
+                pass  # (the fit's own refusal stands)
+            call[].dst = unmade
         raise error^
     slot[].fit_y = 0
     slot[].fit_given = 0  # read during the fit only (core/member_abi.mojo `MemberCall.y_given`)
@@ -15205,7 +15512,58 @@ def _handed_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
     where one of them reads its rows together (lane w839: its copies of X were stacked, because the caller saw the
     wrapper's own kind), and `_slot_bits`. One compare a member, once per capability question."""
     var together = _any(slot[].masks, MEMBER_ROWS_TOGETHER) or _any(slot[].base_masks, MEMBER_ROWS_TOGETHER)
-    return _slot_bits(slot, call) | (MEMBER_ROWS_TOGETHER if together else 0)
+    return _slot_bits(slot, call) | _slot_dst_bit(slot, call) | (MEMBER_ROWS_TOGETHER if together else 0)
+
+
+def _answer_unit(slot: _SlotPtr) -> Int:
+    """The plan whose member writes a prediction of this fitted state itself, in the caller's dst as it was handed (audit
+    w1041a): a Pipeline's last step, a search's best estimator, RFE's estimator, a stack's final one, a FrozenEstimator's
+    or a threshold classifier's or SelfTraining's own, a TransformedTargetRegressor's regressor with no transformer. -1
+    for a kind whose answer is made between its members' (a vote, a bag, a boosting, one-vs-rest, a chain ...)."""
+    var kind = slot[].kind
+    if _pipe_kind(kind):
+        var last = slot[].pipe_nodes.chain.last()
+        return slot[].pipe_nodes.chain.steps[last].plan if last >= 0 and slot[].pipe_nodes.final >= 0 else -1
+    if _stack_kind_code(kind):
+        return len(slot[].stack_kinds)
+    if kind == META_TTR:
+        return 0 if len(slot[].words) > TTR_TRANSFORMER and slot[].words[TTR_TRANSFORMER] == 0.0 else -1
+    var forwards = (_search_kind(kind) or _rfe_kind(kind) or kind == META_FROZEN or kind == META_SELF_TRAINING
+                    or kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD)
+    return 0 if forwards else -1
+
+
+def _slot_dst_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
+    """MEMBER_DEVICE_DST_PREDICT of a META state (audit w1041a): its `_answer_unit`, on the state's own GPU route, says it
+    leaves a prediction in a hand-off slot, and is handed the caller's. One question of that member, once per capability
+    question on a GPU route."""
+    if not member_handoff_route(call[].route):
+        return 0
+    var u = _answer_unit(slot)
+    if u < 0 or u >= len(slot[].plans) or u >= len(slot[].states) or slot[].states[u] == 0:
+        return 0
+    if not member_handoff_routes_match(call[].route, slot[].plans[u].route):
+        return 0
+    try:
+        var ask = member_call_of(slot[].plans[u], slot[].states[u])
+        return member_call(slot[].plans[u].member, MEMBER_OP_CAPABILITIES, ask) & MEMBER_DEVICE_DST_PREDICT
+    except:
+        return 0  # (a member that cannot say offers no slot)
+
+
+def _dst_refuse(left: MemberHandedDst, call: _CallPtr, operation: Int) raises:
+    """A prediction's hand-off dst (audit w1041a), handed on as it is to `_answer_unit`'s member, whose own entry opens it:
+    refused here in words for a classifier's codes, which this kind's own steps would write, for a query, and for a kind
+    whose answer no one member writes."""
+    var slot = _SlotPtr(unsafe_from_address=_held(call[].state))
+    var kind = slot[].kind
+    var codes = (kind == META_SEARCH_CLASSIFIER or kind == META_PIPE_CLASSIFIER or kind == META_RFE_CLASSIFIER
+                 or kind == META_STACK_CLASSIFIER or kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD
+                 or kind == META_TUNED_THRESHOLD)
+    left.refuse(_name(kind), codes and operation == MEMBER_OP_PREDICT, (call[].flags & MEMBER_FAMILY_QUERY) != 0)
+    if _answer_unit(slot) < 0:
+        raise Error("TypeError: a " + _name(kind) + " member's answer is made in host words between its estimators': no "
+                    + "hand-off slot holds it")
 
 
 def _slot_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
@@ -15378,7 +15736,9 @@ def _predict_stack_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slot
         _ = len(meta32)  # read through the final member's call above
         return
     final.dst = call[].dst
+    call[].came_home()  # the bases' outputs, which the final estimator reads as its features
     _ = member_call(plan.member, operation, final)
+    call[].crossed += final.crossed
     _ = len(meta32)  # read through the final member's call above
 
 
@@ -16084,7 +16444,7 @@ def _outputs_stacked(call: _CallPtr, slot: _SlotPtr, k: Int):
 def _outputs(call: _CallPtr) raises:
     if call[].state == 0:
         if call[].param_count != META_PARAM_COUNT or not call[].params:
-            raise Error("mojolearn: internal error (please report it): a meta member takes " + String(META_PARAM_COUNT) + " parameters")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a meta member takes " + String(META_PARAM_COUNT) + " parameters")
         var words = _F64P(unsafe_from_address=call[].params)
         var kind = Int(words[unsafe_offset=0])
         if kind == META_ITERIMP:
@@ -16347,14 +16707,14 @@ def _export_forward(slot: _SlotPtr, call: _CallPtr) raises:
     state's answer. A path step this state does not hold raises in the ABI's words."""
     var count = call[].param_count
     if count < 2 or call[].params == 0:
-        raise Error("mojolearn: internal error (please report it): a forwarded export names a nested member and a block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a forwarded export names a nested member and a block")
     var words = _F64P(unsafe_from_address=call[].params)
     var nested = len(slot[].states)
     var at = Int(words[unsafe_offset=0])
     if at < 0:
         at = nested - 1
     if at < 0 or at >= nested or slot[].states[at] == 0:
-        raise Error("mojolearn: internal error (please report it): a meta member has no nested member " + String(Int(words[unsafe_offset=0])) + " of "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a meta member has no nested member " + String(Int(words[unsafe_offset=0])) + " of "
                     + String(nested))
     var inner = MemberCall(slot[].plans[at].route, slot[].states[at])
     inner.flags = 0
@@ -16406,7 +16766,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         # THE NESTED ADOPTION (wave 4h): one handle changes owner; nothing is freed or copied.
         var u = call[].classes
         if call[].block != META_BLOCK_NESTED or u < 0 or u >= len(slot[].states):
-            raise Error("mojolearn: internal error (please report it): a meta member releases one nested state of META_BLOCK_NESTED by its index")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a meta member releases one of its nested states by its index")
         slot[].states[u] = 0
         if u < len(slot[].state_words):
             slot[].state_words[u] = Int64(0)
@@ -16449,7 +16809,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         var names = _walk_blocks(slot)
         walk_count = len(names)
         if block < 0 or block >= walk_count:
-            raise Error("mojolearn: internal error (please report it): a meta member has " + String(walk_count) + " blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a meta member has " + String(walk_count) + " blocks")
         block = names[block]
         call[].block = block
     call[].out_cols = walk_count
@@ -16477,7 +16837,9 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         # words are made here, at the read: audit w1027a)
         if len(slot[].handed.report) != FITTED_HAND_WORDS:
             slot[].handed.begin()
-        call[].dst = MemberMatrix(Int(slot[].handed.report.unsafe_ptr()), 1, FITTED_HAND_WORDS, MEMBER_I32)
+        # (audit w1042a: a Pipeline's are PIPE_RAN_*, the first two words of the same report, which no hand-over writes)
+        call[].dst = MemberMatrix(Int(slot[].handed.report.unsafe_ptr()), 1,
+                                  PIPE_RAN_WORDS if _pipe_kind(slot[].kind) else FITTED_HAND_WORDS, MEMBER_I32)
     elif block == META_BLOCK_CAL and slot[].kind == META_CALIBRATED:
         call[].dst = MemberMatrix(Int(slot[].cal_words.unsafe_ptr()), 1, len(slot[].cal_words), MEMBER_F64)
     elif block == META_BLOCK_DRAWS and (_bag_kind(slot[].kind) or slot[].kind == META_MULTI_CLASSIFIER):
@@ -16610,7 +16972,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif _more_kind(slot[].kind) and block >= META_BLOCK_MORE and block <= META_BLOCK_CHAIN_METHOD:
         _export_more(slot, call, block)  # lane w550-a7: THE MORE KINDS' fitted words and attribute views
     else:
-        raise Error("mojolearn: internal error (please report it): a meta member has no fitted-state block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a meta member has no fitted-state block " + String(block))
 
 
 def _walk_blocks(slot: _SlotPtr) -> List[Int]:
@@ -16669,7 +17031,7 @@ def _walk_blocks(slot: _SlotPtr) -> List[Int]:
 def _import_cal(slot: _SlotPtr, words: _F64P, count: Int) raises:
     """IMPORT `META_BLOCK_CAL` (`_unit_views`' layout): each pair's held
     classes and calibrators."""
-    var bad = String("mojolearn: internal error (please report it): a CalibratedClassifierCV member's pair words are malformed")
+    var bad = String("ValueError: mojolearn core C API: mojolearn_member_*: a CalibratedClassifierCV member's pair words are malformed")
     if count < 1:
         raise Error(bad)
     var pairs = Int(words[unsafe_offset=0])
@@ -16728,7 +17090,7 @@ def _import_cal(slot: _SlotPtr, words: _F64P, count: Int) raises:
 def _import_draws(slot: _SlotPtr, words: _I32P, count: Int) raises:
     """IMPORT `META_BLOCK_DRAWS` (`_unit_views`' layout): each member's
     feature subset, held classes and out-of-bag rows."""
-    var bad = String("mojolearn: internal error (please report it): a Bagging member's draw words are malformed")
+    var bad = String("ValueError: mojolearn core C API: mojolearn_member_*: a Bagging member's draw words are malformed")
     if count < 1:
         raise Error(bad)
     var units = Int(words[unsafe_offset=0])
@@ -16778,7 +17140,7 @@ def _import_draws(slot: _SlotPtr, words: _I32P, count: Int) raises:
 def _import_unit_classes(slot: _SlotPtr, words: _I32P, count: Int) raises:
     """IMPORT `META_BLOCK_DRAWS` of a MultiOutputClassifier (lane META-SAVE; `_unit_views`' layout THE UNIT CLASSES):
     units, then per unit its held count and class codes (0: every class of its output)."""
-    var bad = String("mojolearn: internal error (please report it): a MultiOutputClassifier member's unit class words are malformed")
+    var bad = String("ValueError: mojolearn core C API: mojolearn_member_*: a MultiOutputClassifier member's unit class words are malformed")
     if count < 1:
         raise Error(bad)
     var units = Int(words[unsafe_offset=0])
@@ -16817,7 +17179,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
                          or (sequential and count == 0)
                          or (slot[].kind == META_ECOC and count == 0))
         if not none_held and (wrong or call[].x.dtype != MEMBER_I64 or call[].x.data == 0):
-            raise Error("mojolearn: internal error (please report it): a meta member imports one int64 state handle per member")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a meta member imports one int64 state handle per member")
         if _refused_first(slot):
             # (lane w610a) a state NEW made on a plan the door refused first holds no base plan and no member (its NEW
             # returns before them): a model file whose saved settings the admission refuses again raises the door's
@@ -16845,7 +17207,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     elif call[].block == META_BLOCK_WIDTHS and not _unit_kind(slot[].kind):
         var count = call[].x.rows * call[].x.cols
         if count != len(slot[].stack_kinds) or (count > 0 and (call[].x.dtype != MEMBER_I64 or call[].x.data == 0)):
-            raise Error("mojolearn: internal error (please report it): a stacking member imports one int64 width per stacked member")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a stacking member imports one int64 width per stacked member")
         var words = _I64P(unsafe_from_address=call[].x.data)
         slot[].widths = List[Int](length=count, fill=0)
         slot[].total = 0
@@ -16854,34 +17216,34 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].total += slot[].widths[j]
     elif call[].block == META_BLOCK_CAL and slot[].kind == META_CALIBRATED:
         if call[].x.dtype != MEMBER_F64 or call[].x.data == 0:
-            raise Error("mojolearn: internal error (please report it): a CalibratedClassifierCV member imports its pairs as float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a CalibratedClassifierCV member imports its pairs as float64 words")
         _import_cal(slot, _F64P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols)
     elif call[].block == META_BLOCK_DRAWS and _bag_kind(slot[].kind):
         if call[].x.dtype != MEMBER_I32 or call[].x.data == 0:
-            raise Error("mojolearn: internal error (please report it): a Bagging member imports its draws as int32 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Bagging member imports its draws as int32 words")
         _import_draws(slot, _I32P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols)
     elif call[].block == META_BLOCK_DRAWS and slot[].kind == META_MULTI_CLASSIFIER:
         # lane META-SAVE: THE UNIT CLASSES (`_unit_views`' layout), exported by the walk and refused here before
         if call[].x.dtype != MEMBER_I32 or call[].x.data == 0:
-            raise Error("mojolearn: internal error (please report it): a MultiOutputClassifier member imports its unit classes as int32 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a MultiOutputClassifier member imports its unit classes as int32 words")
         _import_unit_classes(slot, _I32P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols)
     elif call[].block == META_BLOCK_OUT_CLASSES and slot[].kind == META_MULTI_CLASSIFIER:
         # lane META-SAVE: each output's class count, read at MEMBER_IMPORT_DONE when the call carries none
         var count = call[].x.rows * call[].x.cols
         if count > 0 and (call[].x.dtype != MEMBER_I64 or call[].x.data == 0):
-            raise Error("mojolearn: internal error (please report it): a MultiOutputClassifier member imports its class counts as int64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a MultiOutputClassifier member imports its class counts as int64 words")
         var words = _I64P(unsafe_from_address=call[].x.data)
         slot[].out_classes = List[Int](capacity=count)
         for j in range(count):  # small-loop(the outputs)
             if Int(words[unsafe_offset=j]) < 1:
-                raise Error("mojolearn: internal error (please report it): a MultiOutputClassifier member's class count is not positive")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a MultiOutputClassifier member's class count is not positive")
             slot[].out_classes.append(Int(words[unsafe_offset=j]))
     elif call[].block == META_BLOCK_OOB and _bag_kind(slot[].kind):
         # lane META-SAVE: the out-of-bag outputs and score (exported by the walk since lane mf-meta3b, refused here
         # before: every Bagging restore stopped at its third block). Empty: the fit had oob_score=False
         var count = call[].x.rows * call[].x.cols
         if count > 0 and (call[].x.dtype != MEMBER_F64 or call[].x.data == 0):
-            raise Error("mojolearn: internal error (please report it): a Bagging member imports its out-of-bag outputs as float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Bagging member imports its out-of-bag outputs as float64 words")
         var words = _F64P(unsafe_from_address=call[].x.data)
         slot[].oob_words = List[Float64](capacity=count)
         for i in range(count):  # driver-loop: over the out-of-bag words (once per restore)
@@ -16891,10 +17253,10 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         # answered no columns) and a Bagging's batched max_samples and bin words; classes come with MEMBER_IMPORT_DONE
         var count = call[].x.rows * call[].x.cols
         if count < 2 or call[].x.dtype != MEMBER_F64 or call[].x.data == 0:
-            raise Error("mojolearn: internal error (please report it): a meta member imports its scalars as float64 words [features, classes, ...]")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a meta member imports its scalars as float64 words [features, classes, ...]")
         var words = _F64P(unsafe_from_address=call[].x.data)
         if words[unsafe_offset=0] < 0.0 or words[unsafe_offset=0] > 1.0e15:
-            raise Error("mojolearn: internal error (please report it): a meta member's fitted feature count is out of range")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a meta member's fitted feature count is out of range")
         slot[].features = Int(words[unsafe_offset=0])
         if _bag_kind(slot[].kind) and count > 4:
             slot[].batch_fraction = words[unsafe_offset=3]
@@ -16906,19 +17268,19 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
                 slot[].batch_seed = seed_of_word(slot[].words[META_BAG_SEED])
     elif call[].block == META_BLOCK_SEARCH and _search_kind(slot[].kind):
         if call[].x.dtype != MEMBER_F64 or call[].x.data == 0:
-            raise Error("mojolearn: internal error (please report it): a search member imports its words as float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a search member imports its words as float64 words")
         _import_search(slot, _F64P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols)
     elif call[].block == META_BLOCK_REFIT_TIME and _search_kind(slot[].kind):
         # lane w520-s5a: the saved refit_time_ (one float64 word)
         if call[].x.dtype != MEMBER_F64 or call[].x.data == 0 or call[].x.rows * call[].x.cols != 1:
-            raise Error("mojolearn: internal error (please report it): a search member imports its refit_time_ as one float64 word")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a search member imports its refit_time_ as one float64 word")
         slot[].search_refit = List[Float64]()
         slot[].search_refit.append(_F64P(unsafe_from_address=call[].x.data)[unsafe_offset=0])
     elif call[].block == META_BLOCK_SCORER and (_search_kind(slot[].kind) or _rfe_kind(slot[].kind)):
         # lane w720: the saved fit's scorer (`_scorer_pack`)
         var count = call[].x.rows * call[].x.cols
         if call[].x.dtype != MEMBER_F64 or call[].x.data == 0 or count < 1:
-            raise Error("mojolearn: internal error (please report it): a meta member imports its scorer as float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a meta member imports its scorer as float64 words")
         var words = _F64P(unsafe_from_address=call[].x.data)
         var packed = List[Float64](capacity=count)
         for i in range(count):  # small-loop(the scorer's words, once per restore)
@@ -16931,24 +17293,24 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         # lane w28-compose: the saved entry words (the fit's resolved columns by name), of the admitted words' length
         var count = call[].x.rows * call[].x.cols
         if call[].x.dtype != MEMBER_F64 or call[].x.data == 0 or count != len(slot[].words):
-            raise Error("mojolearn: internal error (please report it): a ColumnTransformer member imports its entry words as float64 words of its "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a ColumnTransformer member imports its entry words as float64 words of its "
                         + "admitted length")
         var words = _F64P(unsafe_from_address=call[].x.data)
         for i in range(count):  # small-loop(the entry words)
             slot[].words[i] = words[unsafe_offset=i]
     elif call[].block == META_BLOCK_RFE and _rfe_kind(slot[].kind):
         if call[].x.dtype != MEMBER_F64 or call[].x.data == 0:
-            raise Error("mojolearn: internal error (please report it): an RFE member imports its words as float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an RFE member imports its words as float64 words")
         _import_rfe(slot, _F64P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols)
     elif call[].block == META_BLOCK_ADA and _ada_kind(slot[].kind):
         if call[].x.dtype != MEMBER_F64 or call[].x.data == 0:
-            raise Error("mojolearn: internal error (please report it): an AdaBoost member imports its weights and errors as float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AdaBoost member imports its weights and errors as float64 words")
         _import_ada(slot, _F64P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols)
     elif call[].block == META_BLOCK_BATCHED and _bag_kind(slot[].kind):
         # THE BATCHED ROUTE: the one imported state is the batched forest's
         # (after META_BLOCK_NESTED; no draws follow).
         if len(slot[].states) != 1 or len(slot[].base_plans) != 2:
-            raise Error("mojolearn: internal error (please report it): a batched Bagging member imports one forest state, admitted batched")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a batched Bagging member imports one forest state, admitted batched")
         slot[].plans = [slot[].base_plans[1].copy()]
         slot[].masks = [slot[].base_masks[1]]
         slot[].batched = True
@@ -16959,7 +17321,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         # lane w550-a7: THE MORE KINDS' fitted words (empty for a kind that keeps none)
         var count = call[].x.rows * call[].x.cols
         if count > 0 and (call[].x.dtype != MEMBER_F64 or call[].x.data == 0):
-            raise Error("mojolearn: internal error (please report it): a " + _name(slot[].kind) + " member imports its fitted words as float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot[].kind) + " member imports its fitted words as float64 words")
         var words = _F64P(unsafe_from_address=call[].x.data)
         slot[].more_words = List[Float64](capacity=count)
         for i in range(count):  # small-loop(the fitted words, once per restore)
@@ -16969,7 +17331,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         # those of the frozen classifiers a vote, a stack or a OneVsOne reads by value
         var count = call[].x.rows * call[].x.cols
         if count > 0 and (call[].x.dtype != MEMBER_I64 or call[].x.data == 0):
-            raise Error("mojolearn: internal error (please report it): a " + _name(slot[].kind) + " member imports its estimators' classes as int64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot[].kind) + " member imports its estimators' classes as int64 words")
         _prefit_labels_in(slot, _I64P(unsafe_from_address=call[].x.data), count)
     elif call[].block == META_BLOCK_ADOPT and slot[].kind != META_FROZEN:
         # lane w931, THE ADOPTION of every form that keeps its copies apart (`_prefit_adopt`). A plan the door refused
@@ -16979,7 +17341,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         if slot[].adopts == META_ADOPTS_NONE:
             if _rfe_kind(slot[].kind) and slot[].rfe_door.byte_length() > 0:
                 raise Error(slot[].rfe_door.copy())  # a selector's refused parameter, in its fit's words
-            raise Error("mojolearn: internal error (please report it): a " + _name(slot[].kind) + " member adopts no fitted estimator")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot[].kind) + " member adopts no fitted estimator")
         _prefit_adopt(slot, call)
         return
     elif call[].block == META_BLOCK_ADOPT:
@@ -16988,7 +17350,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         # one walk of every fitted copy: a FrozenEstimator's one unit (its scalars and DONE follow)
         if (call[].x.rows * call[].x.cols != 1 or call[].x.dtype != MEMBER_I64 or call[].x.data == 0
                 or call[].class_counts == 0):
-            raise Error("mojolearn: internal error (please report it): a " + _name(slot[].kind) + " member adopts one int64 state handle and its class count")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot[].kind) + " member adopts one int64 state handle and its class count")
         var given = member_state_find_held(Int(_I64P(unsafe_from_address=call[].x.data)[unsafe_offset=0]))
         var plan = given[].plan.copy()
         if plan.family != MEMBER_FAMILY_ENSEMBLE and len(given[].record.words) > 0:
@@ -17017,28 +17379,28 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
                                                     or slot[].kind == META_NUMBERED):
         var count = call[].x.rows * call[].x.cols
         if count > 0 and (call[].x.dtype != MEMBER_I32 or call[].x.data == 0):
-            raise Error("mojolearn: internal error (please report it): a " + _name(slot[].kind) + " member imports its codes as int32 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot[].kind) + " member imports its codes as int32 words")
         slot[].more_codes = List[Int32](length=count, fill=Int32(0))
         if count > 0:
             unsafe_memcpy(dest=slot[].more_codes.unsafe_ptr(), src=_I32P(unsafe_from_address=call[].x.data), count=count)
     elif call[].block != 0 or call[].flags != MEMBER_IMPORT_DONE:
-        raise Error("mojolearn: internal error (please report it): a meta member has no fitted-state block " + String(call[].block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a meta member has no fitted-state block " + String(call[].block))
     if call[].flags == MEMBER_IMPORT_DONE:
         var kind = slot[].kind
         # (a SequentialFeatureSelector keeps no estimator: its import holds no nested state, lane w696b)
         var holds_none = (_pipe_kind(kind) or kind == META_ECOC
                           or (_rfe_kind(kind) and _rfe_mode(slot[].words) == RFE_MODE_SEQUENTIAL))
         if len(slot[].states) != len(slot[].plans) or (len(slot[].states) == 0 and not holds_none):
-            raise Error("mojolearn: internal error (please report it): a meta member import needs its nested states")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a meta member import needs its nested states")
         if _more_kind(kind):
             _import_more_done(slot, call)  # lane w550-a7: THE MORE KINDS (their units' class counts, their words)
             return
         if _stack_kind_code(kind) and len(slot[].widths) != len(slot[].stack_kinds):
-            raise Error("mojolearn: internal error (please report it): a stacking member import needs its widths")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a stacking member import needs its widths")
         if kind == META_CALIBRATED and len(slot[].pair_first) != len(slot[].states):
-            raise Error("mojolearn: internal error (please report it): a CalibratedClassifierCV member import needs one pair per member")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a CalibratedClassifierCV member import needs one pair per member")
         if _bag_kind(kind) and len(slot[].unit_cols) != len(slot[].states):
-            raise Error("mojolearn: internal error (please report it): a Bagging member import needs one draw per member")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Bagging member import needs one draw per member")
         if _bag_kind(kind) and slot[].features > 0:
             # audit deleted-doors-audit (table re-read G1 row 7): each imported feature subset's columns within the
             # fitted features, in the deleted door's words (old bindings/member_ensemble_boundary_door.mojo:2608-2612);
@@ -17060,19 +17422,19 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
                 for i in range(len(slot[].unit_rows[u])):  # small-loop(a member's in-bag rows)
                     var row = Int(slot[].unit_rows[u][i])
                     if row < 0 or row >= slot[].sample_rows:
-                        raise Error("mojolearn: internal error (please report it): a Bagging member's in-bag row " + String(row) + " is outside its "
+                        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Bagging member's in-bag row " + String(row) + " is outside its "
                                     + String(slot[].sample_rows) + " fitted rows")
         if kind == META_OVR and len(slot[].states) != (1 if call[].classes == 2 else call[].classes):
-            raise Error("mojolearn: internal error (please report it): a OneVsRestClassifier member import needs one member per class (one for two)")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a OneVsRestClassifier member import needs one member per class (one for two)")
         # AdaBoost's predicts read one weight per member (the door's `IndexError` otherwise).
         if _ada_kind(kind) and len(slot[].ada_alphas) < len(slot[].states):
-            raise Error("mojolearn: internal error (please report it): an AdaBoost member import needs one weight per round member")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AdaBoost member import needs one weight per round member")
         if _search_kind(kind) and len(slot[].search_words) == 0:
-            raise Error("mojolearn: internal error (please report it): a search member import needs its search words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a search member import needs its search words")
         # (lane w696b: the support, one word per fitted feature, says the words came; the kept columns may be none for a
         # SelectFromModel or a SequentialFeatureSelector, `_import_rfe`, whose saved state was refused here)
         if _rfe_kind(kind) and len(slot[].rfe_support) == 0:
-            raise Error("mojolearn: internal error (please report it): an RFE member import needs its fitted words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an RFE member import needs its fitted words")
         if _rfe_kind(kind) and len(slot[].states) > 0:
             # The final estimator's plan: the rounds' plan with the importance word cleared, as its fit made it.
             slot[].plans = [rfe_final_plan(slot[].base_plans[0], slot[].words[META_RFE_IMPORTANCE_WORD] != 0.0)]
@@ -17087,7 +17449,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         elif kind == META_MULTI_CLASSIFIER:
             counts = slot[].out_classes.copy()  # lane META-SAVE: META_BLOCK_OUT_CLASSES of the walk (empty: none)
         if kind == META_MULTI_CLASSIFIER and len(counts) != len(slot[].states):
-            raise Error("mojolearn: internal error (please report it): a MultiOutputClassifier member import needs each output's class count")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a MultiOutputClassifier member import needs each output's class count")
         slot[].out_classes = counts.copy()
         # (a union whose entries read y as classes was fitted on class codes too: `union_mask`)
         slot[].classes = call[].classes if (_classifier_kind(kind) and not _multi_kind(kind)) or _union_kind(kind) else 0
@@ -17624,15 +17986,20 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
         if _refused_first(kind):
             return _refused_mask(kind[].kind)
         if _rfe_kind(kind[].kind):
+            # (lane w1042: its transform gathers columns, on the device whatever its estimator is: `_rfe_columns_slot`)
+            var gathers = (MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM) if (
+                member_handoff_route(call[].route)) else 0
             return (_rfe_mask(kind) | _reads_given(kind, kind[].base_masks) | _handed_bits(kind, call)
-                    | _proves(kind[].kind))
+                    | _proves(kind[].kind) | gathers | _fit_slot_bit(kind, call))
         if _pipe_kind(kind[].kind):
             # THE PIPELINE KIND (lane w25-pipeline): what its declared final step and its steps answer
             return (kind[].pipe_nodes.answers | _reads_given(kind, kind[].masks) | _handed_bits(kind, call)
-                    | _held_word(kind) | _proves(kind[].kind))
+                    | _held_word(kind) | _proves(kind[].kind) | _fit_slot_bit(kind, call) | _pipe_slot_bits(kind, call))
         if _union_kind(kind[].kind):
             return (union_mask(kind[].masks, kind[].words, _union_numbers(kind))
-                    | _reads_given(kind, kind[].masks) | _held_word(kind) | _proves(kind[].kind))  # lane w25-pipeline
+                    | _reads_given(kind, kind[].masks) | _held_word(kind) | _proves(kind[].kind)
+                    | _union_slot_bit(kind, call)  # lane w25-pipeline; lane w1042: its entries' own outputs in a slot
+                    | _fit_slot_bit(kind, call))
         if kind[].kind == META_TTR:
             # lane w25-pipeline (its regressor reads the transformed y, never the given)
             return ttr_mask(kind[].masks) | _handed_bits(kind, call) | _proves(kind[].kind)
@@ -17698,6 +18065,10 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
         # predict_log_proba (lane w520-s4): one compare for every other query call
         _log_proba_meta(slot, call)
         return 0
+    if (operation == MEMBER_OP_TRANSFORM and _rfe_kind(slot[].kind)
+            and (member_is_handoff(call[].x) or member_is_handoff(call[].dst))):
+        _rfe_columns_slot(slot, call)  # THE DEVICE HAND-OFF of a selector's transform (lane w1042)
+        return 0
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
         if call[].fit_output == MEMBER_OP_TRANSFORM and _transforms(slot[].kind):
@@ -17710,7 +18081,10 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
         elif call[].fit_output == MEMBER_OP_TRANSFORM and _rfe_kind(slot[].kind):
             # RFE.fit_transform (lane w16-rest, parity_b_prep2 test_rfe_fit_transform: the fit wrote nothing into dst):
             # fit, then RFE's own transform of the same X (the kept columns, `_call_rfe`). A plain fit pays nothing
-            _call_rfe(slot, call, MEMBER_OP_TRANSFORM)
+            if member_is_handoff(call[].x) or member_is_handoff(call[].dst):
+                _rfe_columns_slot(slot, call)  # (audit w1042a: X, or the caller's dst, in a hand-off slot)
+            else:
+                _call_rfe(slot, call, MEMBER_OP_TRANSFORM)
     elif operation == MEMBER_OP_PARTIAL_FIT and (slot[].kind == META_OVR or _multi_kind(slot[].kind)):
         _partial_fit_units(slot, call)  # w520-s2: OneVsRestClassifier / MultiOutput*.partial_fit
     elif operation == MEMBER_OP_PARTIAL_FIT and slot[].kind == META_OVO:
@@ -18122,10 +18496,13 @@ def ensemble_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
         var address = member_call_from_spans(operation, aa, na, np, nf)
         # THE DEVICE HAND-OFF (lane w833): a slot's word in X's place, the flags as given (the members' own entries
         # test what they read, as they do for the caller's host rows)
-        var call = _CallPtr(unsafe_from_address=address)
+        var call = member_call_at(address)
         var handed = MemberHanded(call, operation, "meta-estimator", entry_tests=True)
+        var left = MemberHandedDst(call, operation)
         var word = 0
         try:
+            if left.given:
+                _dst_refuse(left, call, operation)
             word = _ensemble_member(operation, address)
         finally:
             handed.close(call)

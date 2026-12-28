@@ -965,7 +965,7 @@ def uc_fit_one[W: Int, SEARCH: Bool = False](
     last: statespace/kalman.mojo `xo`, tmajor 0); keep_llt the exact diffuse likelihood's terms at the fitted
     variances (nt words to x_llt + b nt, their tree sum llf); keep_sdist the smoothed state disturbances
     (`_uc_disturbance_put`). SEARCH False: Nelder-Mead; True: the optimizer `method` names (SS_UCM_*), an instance of
-    its own, so that the default's kernel holds none of them. Returns 0, or the status word (SS_ST_UC_FAILED when no
+    its own, so that Nelder-Mead's kernel holds none of them. Returns 0, or the status word (SS_ST_UC_FAILED when no
     variances give a likelihood; the smoother's refusal)."""
     if (flags & SS_UC_LEVEL) == 0:
         # (2026-12-15) statsmodels' default model, the irregular component alone: one flag test per series fit

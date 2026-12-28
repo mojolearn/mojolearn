@@ -1766,7 +1766,7 @@ comptime FN_TRAINING_MLP_INFERENCE_SESSIONS = "training.mlp_inference_sessions"
 comptime FN_TRAINING_RESIDUAL_DROPOUT = "training.residual_dropout"
 #: (d_values, d_residual) for the explicit residual layer: pass the forward's p, seed, stream and offset.
 comptime FN_TRAINING_RESIDUAL_DROPOUT_BACKWARD = "training.residual_dropout_backward"
-#: Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_(parameters, max_norm, norm_type, error_if_nonfinite, foreach), given the gradient arrays themselves: the gradients are scaled in place by min(1, max_norm / (total_norm + 1e-6)); the pre-clip total norm is returned. A non-finite total norm raises with error_if_nonfinite=True; with False (the default, as torch) the gradients are scaled all the same (an infinite norm scales by 0, a NaN norm by NaN) and the norm is returned. In R, MATLAB and Lean, whose arrays are values, the given arrays are left unchanged and the clipped copies are returned as `grads` after the norm.
+#: Clip gradients by their global norm (the L2 norm by default), as torch.nn.utils.clip_grad_norm_(parameters, max_norm, norm_type, error_if_nonfinite, foreach), given the gradient arrays themselves: the gradients are scaled in place by min(1, max_norm / (total_norm + 1e-6)); the pre-clip total norm is returned. A non-finite total norm raises with error_if_nonfinite=True; with False (the default, as torch) the gradients are scaled all the same (an infinite norm scales by 0, a NaN norm by NaN) and the norm is returned. In R, MATLAB and Lean, whose arrays are values, the given arrays are left unchanged and the clipped copies are returned as `grads` after the norm.
 comptime FN_CLIP_GRAD_NORM_ = "clip_grad_norm_"
 #: Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits.
 comptime FN_CROSS_ENTROPY = "cross_entropy"
@@ -2062,7 +2062,7 @@ comptime FN_CHARACTERISTIC_STABILITY_INDEX = "characteristic_stability_index"
 #: characteristic_stability_index's n_bins is the core's sizes of a cut output: not offered (the core leaves it out).
 #: The Kolmogorov-Smirnov statistic of a score between the events (the larger label) and the non-events.
 comptime FN_SCORECARD_KS = "scorecard_ks"
-#: Statsmodels-style inference for a fitted binary LogisticRegression (nothing is refitted).
+#: Statsmodels-style inference for a fitted LogisticRegression (nothing is refitted). With more than two classes the parameters are those of statsmodels' MNLogit: each class but the first against the first. A class_weight multiplies each record's log-likelihood and information, as statsmodels' var_weights.
 comptime FN_LOGISTIC_INFERENCE = "logistic_inference"
 #: The confidence intervals of a logistic_inference result at another level: params -/+ z(1 - alpha / 2) bse.
 comptime FN_LOGISTIC_CONF_INT = "logistic_conf_int"

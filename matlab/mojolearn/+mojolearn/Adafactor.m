@@ -5,7 +5,7 @@ classdef Adafactor < mojolearn.Model
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
-%     params: float32 parameter arrays of one or two dimensions, updated in place; None (an optimizer made without parameters) is a specification for Sequential.configure, whose model supplies them (array|list|None, default null).
+%     params: float32 parameter arrays, updated in place (an array of three or more dimensions is factored over its last two, as PyTorch does); None (an optimizer made without parameters) is a specification for Sequential.configure, whose model supplies them (array|list|None, default null).
 %     lr: Learning rate (float, default 0.01).
 %     beta2_decay: Decay of the second moment; <= 0 (float, default -0.8).
 %     eps: (eps0 or None, eps1) (tuple, default null).
@@ -57,10 +57,9 @@ classdef Adafactor < mojolearn.Model
 
         function varargout = step(obj, varargin)
             %STEP  The Python method step (keywords: closure). Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there.
-            %   params: The registered parameter arrays (vectors or matrices), float32, in the order of `bind_params`;
-            %     read and written in place.
-            %   grads: One gradient per parameter, in the parameters' order and shapes (vectors or matrices); converted
-            %     to float32.
+            %   params: The registered parameter arrays, float32, in the order of `bind_params`; read and written in
+            %     place.
+            %   grads: One gradient per parameter, in the parameters' order and shapes; converted to float32.
             %   closure: Must be None: the gradients are given to `step` instead of a function that recomputes the loss
             %     (None, default null).
             %   Returns self: The optimizer itself, so calls can be chained.
@@ -142,8 +141,8 @@ classdef Adafactor < mojolearn.Model
 
         function varargout = step_all_reduce(obj, varargin)
             %STEP_ALL_REDUCE  The Python method step_all_reduce (keywords: max_norm, world_size). Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order, on the optimizer's devices, then take this optimizer's step with the average.
-            %   params: The registered parameter arrays (vectors or matrices), float32, in the order of `bind_params`;
-            %     read and written in place.
+            %   params: The registered parameter arrays, float32, in the order of `bind_params`; read and written in
+            %     place.
             %   replica_grads: This process's replicas' gradients: one list per replica, in ascending rank, each of one
             %     float32 gradient per parameter in the parameters' order and shapes.
             %   max_norm: Unused by this optimizer (its step takes no clip); None (None, default null).
@@ -155,8 +154,8 @@ classdef Adafactor < mojolearn.Model
 
         function varargout = join(obj, varargin)
             %JOIN  The Python method join (keywords: address, ranks, world_size, name, connect_timeout, timeout). Join a cross_vendor.Coordinator's group as a Worker (as SGD.join).
-            %   params: The registered parameter arrays (vectors or matrices), float32, in the order of `bind_params`;
-            %     read and written in place.
+            %   params: The registered parameter arrays, float32, in the order of `bind_params`; read and written in
+            %     place.
             %   address: The Coordinator's 'host:port' (str, required).
             %   ranks: The global replica ranks this process holds (list|int, required).
             %   world_size: Replicas in the whole run (int, required).

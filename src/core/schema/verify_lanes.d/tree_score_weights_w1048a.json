@@ -1,0 +1,21 @@
+{"source": "audit w1048a (2026-12-28), from audit w1047a's note for the tree files: score(X, y, sample_weight=) of the tree and forest classifiers answered by the member itself (ensemble/forest_member_run.mojo `_score`: the codes predicted once, weighed by the library's one weighted accuracy body). The data and the arithmetic are lane w1047's SGDClassifier case (core/schema/verify_lanes.d/linear_score_weights_w1047.json). Every value by hand. Fault arm: tools/identity_lanes/coverage_sabotage.tsv w1047-score-weights-unread. Not yet run.",
+ "lanes": [
+  {"lane": "identity.w1048a.score-weighted.decision-tree-classifier", "profile": "identity",
+   "note": "DecisionTreeClassifier fitted on x = -1 of class 0 and x = 1 of class 1, four rows each: the one split parts the two values, so it answers 0 0 0 0 1 1 1 1. Against 0 0 0 1 0 1 1 1 the rows 0, 1, 2, 5, 6, 7 are right and weigh 1 + 1 + 1 + 1 + 1 + 5 = 10 of 16: 5/8. Fault arm: w1047-score-weights-unread (the plain accuracy 6/8).",
+   "expect": {"values": [0.625], "atol": 0},
+   "estimator": "DecisionTreeClassifier", "construct": {}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 1], "data": [-1, -1, -1, -1, 1, 1, 1, 1]}, {"key": "y", "dtype": "I64", "shape": [8], "data": [0, 0, 0, 0, 1, 1, 1, 1]}]},
+             {"method": "score", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 1], "data": [-1, -1, -1, -1, 1, 1, 1, 1]}, {"key": "y", "dtype": "I64", "shape": [8], "data": [0, 0, 0, 1, 0, 1, 1, 1]}, {"key": "sample_weight", "dtype": "F32", "shape": [8], "data": [1, 1, 1, 2, 4, 1, 1, 5]}]}]},
+  {"lane": "identity.w1048a.score-weighted.random-forest-classifier", "profile": "identity",
+   "note": "RandomForestClassifier(n_estimators=4, bootstrap=False) on the same rows: without a bootstrap every tree is grown on the eight rows and is the tree of identity.w1048a.score-weighted.decision-tree-classifier, so the forest answers 0 0 0 0 1 1 1 1 and the weighted accuracy against 0 0 0 1 0 1 1 1 is (1 + 1 + 1 + 1 + 1 + 5) / 16 = 5/8. Fault arm: w1047-score-weights-unread (6/8).",
+   "expect": {"values": [0.625], "atol": 0},
+   "estimator": "RandomForestClassifier", "construct": {"n_estimators": 4, "bootstrap": false}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 1], "data": [-1, -1, -1, -1, 1, 1, 1, 1]}, {"key": "y", "dtype": "I64", "shape": [8], "data": [0, 0, 0, 0, 1, 1, 1, 1]}]},
+             {"method": "score", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 1], "data": [-1, -1, -1, -1, 1, 1, 1, 1]}, {"key": "y", "dtype": "I64", "shape": [8], "data": [0, 0, 0, 1, 0, 1, 1, 1]}, {"key": "sample_weight", "dtype": "F32", "shape": [8], "data": [1, 1, 1, 2, 4, 1, 1, 5]}]}]},
+  {"lane": "identity.w1048a.score-weighted.extra-trees-classifier", "profile": "identity",
+   "note": "ExtraTreesClassifier(n_estimators=4) on the same rows (no bootstrap is its default): the one column takes the values -1 and 1, so every drawn threshold in [-1, 1) parts the two classes and every tree answers 0 0 0 0 1 1 1 1; the weighted accuracy against 0 0 0 1 0 1 1 1 is 10 / 16 = 5/8. Fault arm: w1047-score-weights-unread (6/8).",
+   "expect": {"values": [0.625], "atol": 0},
+   "estimator": "ExtraTreesClassifier", "construct": {"n_estimators": 4}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 1], "data": [-1, -1, -1, -1, 1, 1, 1, 1]}, {"key": "y", "dtype": "I64", "shape": [8], "data": [0, 0, 0, 0, 1, 1, 1, 1]}]},
+             {"method": "score", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 1], "data": [-1, -1, -1, -1, 1, 1, 1, 1]}, {"key": "y", "dtype": "I64", "shape": [8], "data": [0, 0, 0, 1, 0, 1, 1, 1]}, {"key": "sample_weight", "dtype": "F32", "shape": [8], "data": [1, 1, 1, 2, 4, 1, 1, 5]}]}]}
+ ]}

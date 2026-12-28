@@ -104,7 +104,9 @@ from core.member_fold_x import (
 )
 from core.fold_x_word import fold_x_slot
 from core.arena_cache_run import arena_cache_free
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_device_io import member_is_handoff, member_handoff_route, member_handoff_enter
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -493,7 +495,7 @@ def _export(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
         count = 5 if len(slot[].iterations) > 0 else 4
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
-            raise Error("mojolearn: internal error (please report it): this linear member state has " + String(count) + " fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this linear member state has " + String(count) + " fitted blocks")
         var walk: List[Int] = [MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, LINEAR_MEMBER_BLOCK_SOLVER,
                                LINEAR_MEMBER_BLOCK_N_ITER]
         block = walk[block]
@@ -516,7 +518,7 @@ def _export(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
         var n_iter = len(slot[].iterations)
         call[].dst = MemberMatrix(Int(slot[].iterations.unsafe_ptr()), 1 if n_iter > 0 else 0, n_iter, MEMBER_F64)
     else:
-        raise Error("mojolearn: internal error (please report it): a linear member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a linear member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = count
 
@@ -549,7 +551,7 @@ def _import(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
     elif call[].block == MEMBER_BLOCK_SCALARS:
         var count = call[].x.rows * call[].x.cols
         if not call[].x.dense_host(MEMBER_F64) or count < 2:
-            raise Error("mojolearn: internal error (please report it): the linear scalars block is host float64 words (each target's intercept, y mean)")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the linear scalars block is host float64 words (each target's intercept, y mean)")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=count, fill=0.0)
         for i in range(count):  # small-loop(the targets' intercepts and the y mean)
@@ -557,29 +559,29 @@ def _import(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
     elif call[].block == LINEAR_MEMBER_BLOCK_SOLVER and slot[].ridge:
         # the fit's solver_ code (lanes w708a, w768a); a state without the block is the eigen solve's
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 1:
-            raise Error("mojolearn: internal error (please report it): the Ridge solver block is 1 host float64 word")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Ridge solver block is 1 host float64 word")
         var word = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)[unsafe_offset=0]
         if not (word >= 0.0 and word <= Float64(RIDGE_SOLVER_SPARSE_CG)):
-            raise Error("mojolearn: internal error (please report it): the Ridge solver block holds solver code " + String(word))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Ridge solver block holds solver code " + String(word))
         slot[].code = Int(word)
         slot[].solver = List[Float64]()
     elif call[].block == LINEAR_MEMBER_BLOCK_N_ITER and slot[].ridge:
         # an 'lsqr' fit's iterations, a word a target (lane w768a)
         var count = call[].x.rows * call[].x.cols
         if not call[].x.dense_host(MEMBER_F64) or count != slot[].targets:
-            raise Error("mojolearn: internal error (please report it): the Ridge n_iter_ block is one host float64 word a target")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Ridge n_iter_ block is one host float64 word a target")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].iterations = List[Float64](length=count, fill=0.0)
         for i in range(count):  # small-loop(the targets' iterations)
             slot[].iterations[i] = source[unsafe_offset=i]
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a linear member has no fitted block " + String(call[].block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a linear member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var targets = slot[].targets
     var cols = len(slot[].coef) // targets
     if cols == 0 or len(slot[].scalars) != targets + 1 or cols * targets != len(slot[].coef):
-        raise Error("mojolearn: internal error (please report it): a fitted linear state needs its coefficient and scalars blocks")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted linear state needs its coefficient and scalars blocks")
     if len(slot[].mean) != cols:
         slot[].mean = List[Float32](length=cols, fill=0.0)
     if targets > 1:
@@ -848,7 +850,8 @@ def _linear_member(operation: Int, address: Int) raises -> Int:
         comptime _FOLD = MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
         # THE DEVICE HAND-OFF (lane w29-device-io): on the same routes both kinds read a hand-off X at FIT, PREDICT
         # and SCORE (`_handoff_op`: THE FOLD X WORD of the slot) when the route's image ships the hand-off store
-        comptime _HANDOFF = MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
+        # and leave a prediction in a hand-off dst (lane w1041; glm/p3_linear_impl.mojo)
+        comptime _HANDOFF = MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         var reads = _FOLD if _route_slot_x(call) else 0
         if reads != 0 and member_handoff_route(call[].route):
             reads |= _HANDOFF
@@ -866,10 +869,10 @@ def _linear_member(operation: Int, address: Int) raises -> Int:
         return _BOTH | MEMBER_CAN_MULTI_OUTPUT | reads
     if operation == MEMBER_OP_NEW:
         if call[].param_count != 3 or not call[].params:
-            raise Error("mojolearn: internal error (please report it): a linear member takes three parameters (kind, fit_intercept, alpha)")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a linear member takes three parameters (kind, fit_intercept, alpha)")
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         if words[unsafe_offset=0] != 0.0 and words[unsafe_offset=0] != 1.0:
-            raise Error("mojolearn: internal error (please report it): unknown linear member kind")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown linear member kind")
         if words[unsafe_offset=0] == 1.0 and words[unsafe_offset=2] < 0.0:
             raise Error("alpha must be non-negative, got " + String(words[unsafe_offset=2]))
         call[].state = _mint(words[unsafe_offset=0] == 1.0, words[unsafe_offset=1] != 0.0, words[unsafe_offset=2])
@@ -918,7 +921,15 @@ def linear_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of Ridge and LinearRegression (schema `MEMBER_ABI`)."""
     try:
-        var word = _linear_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var given = member_call_at(address)
+        var left = MemberHandedDst(given, operation)
+        var word = 0
+        try:
+            left.open_slot(given)
+            word = _linear_member(operation, address)
+        finally:
+            left.close(given)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0
