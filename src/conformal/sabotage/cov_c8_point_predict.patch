@@ -1,0 +1,20 @@
+diff --git a/conformal/conformal_member.mojo b/conformal/conformal_member.mojo
+--- a/conformal/conformal_member.mojo
++++ b/conformal/conformal_member.mojo
+@@ -963,6 +963,7 @@
+ def _plain_predict(s: _StatePtr, call: _CallPtr, who: String) raises:
+     """`scr_predict` / `scc_predict` (:257, :430): the fitted estimator's prediction."""
+     var pred = _call(_fitted(s, who), MEMBER_OP_PREDICT, _rows(call, who))
++    pred.data[len(pred.data) - 1] ^= 64  # SABOTAGE cov-c8-point-predict: the last prediction's high byte, both columns
+     _put(call, _renamed(pred^, String("y_pred")))
+
+
+@@ -1500,7 +1501,7 @@
+     """`cqr_predict` (:862): the median model's prediction."""
+     var who = String("ConformalizedQuantileRegressor.predict")
+     _cqr_models(s, who)
+-    _put(call, _renamed(_call(s[].ests_[2], MEMBER_OP_PREDICT, _rows(call, who)), String("y_pred")))
++    _put(call, _renamed(_call(s[].ests_[0], MEMBER_OP_PREDICT, _rows(call, who)), String("y_pred")))  # SABOTAGE cov-c8-point-predict: the lower model for the median's
+
+
+ # ---------------------------------------------------------------- construction, free, export, the entry
