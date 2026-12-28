@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rule_kit.mojo b/autograd/function_rule_kit.mojo
+--- a/autograd/function_rule_kit.mojo
++++ b/autograd/function_rule_kit.mojo
+@@ -451,3 +451,3 @@
+         axes[r - 2] = r - 3
+         var turned = self.permute(a, axes)
+-        return self.conjugate(turned)
++        return turned  # SABOTAGE w1026-adjoint-unconjugated (lane w1026): the transpose of complex pairs without the conjugate
