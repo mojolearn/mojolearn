@@ -156,16 +156,16 @@ comptime UMAP_HOST_LIVE_ROW = umap_device_optimizer_live_row_for[
 # TOMBSTONE: MOJOLEARN_UMAP_LIVE_BOTH_ARM (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-13-cluster; code recoverable at 6eba6fdae9.
 # Restore: git apply experiments/removed/MOJOLEARN_UMAP_LIVE_BOTH_ARM.patch; record in docs/TOMBSTONES.md.
 
-#: `PHILOX_W32_*`, `PHILOX_M4X32_*`, `core/philox.mojo:12-15`.
-comptime UMAP_PHILOX_W32_0: UInt32 = 0x9E3779B9
-comptime UMAP_PHILOX_W32_1: UInt32 = 0xBB67AE85
-comptime UMAP_PHILOX_M4X32_0: UInt32 = 0xD2511F53
-comptime UMAP_PHILOX_M4X32_1: UInt32 = 0xCD9E8D57
-
-
 # ---------------------------------------------------------------------------
 # Small helpers, restated (their files import device modules)
 # ---------------------------------------------------------------------------
+
+# The clip and the Philox4x32-10 draw (lane w1008): the statements this file held (`_clip`, `_mulhilo32`,
+# `_philox4x32_round`, `host_philox4x32_10`) moved, unchanged, to umap/layout_cells.mojo, a leaf with no device import
+# that the density-augmented layout's one body (umap/densmap_cells.mojo) calls on both columns; imported back under
+# the names this file's vertices call.
+from umap.layout_cells import umap_clip as _clip
+from umap.layout_cells import umap_philox4x32_10 as host_philox4x32_10
 
 
 def _finite(v: Float32) -> Bool:
@@ -174,46 +174,12 @@ def _finite(v: Float32) -> Bool:
     return ((bits >> UInt32(23)) & UInt32(0xFF)) != UInt32(0xFF)
 
 
-def _clip(value: Float32) -> Float32:
-    """`_clip`, `optimizer_identical_device.mojo:102-108` (and
-    `umap/optimizer.mojo:31-36`, the same function)."""
-    if value > UMAP_HOST_GRAD_CLIP:
-        return UMAP_HOST_GRAD_CLIP
-    if value < -UMAP_HOST_GRAD_CLIP:
-        return -UMAP_HOST_GRAD_CLIP
-    return value
-
-
 def _splitmix64(value: UInt64) -> UInt64:
     """`_splitmix64`, `umap/optimizer.mojo:24-28`."""
     var z = value + UInt64(0x9E3779B97F4A7C15)
     z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
     z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
     return z ^ (z >> 31)
-
-
-def _mulhilo32(a: UInt32, b: UInt32) -> Tuple[UInt32, UInt32]:
-    """`_mulhilo32`, `core/philox.mojo:19-25`, returning `(hi, lo)`."""
-    var p = (a.cast[DType.uint64]() & 0xFFFFFFFF) * (b.cast[DType.uint64]() & 0xFFFFFFFF)
-    return (UInt32((p >> 32) & 0xFFFFFFFF), UInt32(p & 0xFFFFFFFF))
-
-
-def _philox4x32_round(c: SIMD[DType.uint32, 4], k: SIMD[DType.uint32, 2]) -> SIMD[DType.uint32, 4]:
-    """`_philox4x32_round`, `core/philox.mojo:28-37`."""
-    var r0 = _mulhilo32(UMAP_PHILOX_M4X32_0, c[0])
-    var r1 = _mulhilo32(UMAP_PHILOX_M4X32_1, c[2])
-    return SIMD[DType.uint32, 4](r1[0] ^ c[1] ^ k[0], r1[1], r0[0] ^ c[3] ^ k[1], r0[1])
-
-
-def host_philox4x32_10(ctr: SIMD[DType.uint32, 4], key: SIMD[DType.uint32, 2]) -> SIMD[DType.uint32, 4]:
-    """`philox4x32_10`, `core/philox.mojo:40-51`: ten rounds, nine key bumps."""
-    var c = ctr
-    var k = key
-    for _ in range(9):
-        c = _philox4x32_round(c, k)
-        k[0] = k[0] + UMAP_PHILOX_W32_0
-        k[1] = k[1] + UMAP_PHILOX_W32_1
-    return _philox4x32_round(c, k)
 
 
 # ---------------------------------------------------------------------------
