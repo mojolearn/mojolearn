@@ -16,15 +16,17 @@ THE ALGORITHM (float32, the restarted average PDHG with PDLP's adaptive step and
     far the restart's point is from the last restart's.
   * One PDHG step TRIED from the point (x, y): x+ = proj_[lb,ub](x - tau (c + K'y)); y+ = y + sigma (K (2 x+ - x) - b),
     the inequality rows' multipliers projected on y >= 0.
-  * THE ADAPTIVE STEP (PDLP's rule, lane w1038; S1 to S4 below). With Dx = x+ - x, Dy = y+ - y:
-        limit = (omega |Dx|^2 + |Dy|^2 / omega) / (2 |Dy' K Dx|)
-        next  = min((1 - (k + 1)^-0.3) limit, (1 + (k + 1)^-0.6) eta)        k: the steps tried so far, this one counted
-    The step is ACCEPTED when eta <= limit: (x+, y+) is the point. Otherwise it is REJECTED: the point stays (x, y) and
-    the iteration is done again from it. Either way the next step tried is `next`. The first eta is
-    step / max |K_ij| of the scaled matrix. The rule reads the iterates and nothing else: no clock, no drawn value.
+  * THE ADAPTIVE STEP (the paper's Algorithm 2, AdaptiveStepOfPDHG; R1 to R6 below say line by line where these
+    statements are the paper's and where they are ours). With Dx = x+ - x, Dy = y+ - y:
+        limit = (omega |Dx|^2 + |Dy|^2 / omega) / (2 Dy' K Dx)      where Dy' K Dx > 0; no limit where it is <= 0
+        next  = min((1 - (k + 1)^-0.3) limit, (1 + (k + 1)^-0.6) eta)        k: the iteration being formed, from 1
+    The step is ACCEPTED when eta <= limit (always, with no limit): (x+, y+) is the point and k advances. Otherwise it
+    is REJECTED: the point stays (x, y), k stays, and the step is tried again from the same point. Either way the next
+    step tried is `next`. The first eta is 1 / max |K_ij| of the scaled matrix (times the setting `step`, 1 unless the
+    caller gives it). The rule reads the iterates and nothing else: no clock, no drawn value.
   * The average of the accepted points since the last restart, each weighted by the step that reached it.
-  * Every `check` iterations (steps tried) and at the last one: the termination test on the current iterate, then on
-    the average; else the restart test on the candidate (the one of the two with the smaller KKT error).
+  * Every `check` steps tried and at the last one: the termination test on the current iterate, then on the average;
+    else the restart test on the candidate (the one of the two with the smaller KKT error).
 
 STAGES, as the simplex and the interior-point bodies' (optimize/dual_simplex_body.mojo's note, which says why the words
 are the same however a stage's cells are run): a stage is `pd_count` independent cells, and cell t of stage S
@@ -54,31 +56,70 @@ budget. The counts are float32 words, exact to 2^24, the most iterations a call 
 
 TWO BUFFERS (lane w1038). x, y and their weighted sums are held twice. PS_CUR names the buffer of the point; a step is
 tried FROM it INTO the other one (PD_X, PD_Y), and accepting the step is PS_CUR taking the other buffer's number
-(`_pd_step`): nothing is copied, and a rejected step leaves the point's words as they were, so the iteration done again
-reads the kept iterates. The movement's three sums (|Dx|^2; |Dy|^2 and Dy' K Dx) are folded by cells of the stage
-that forms y+ (PD_Y: a cell a chunk of the rows, which forms that chunk's y+ and folds its two sums, and a cell a chunk
-of the columns for |Dx|^2), so the rule costs no stage of its own; K Dx is a second sum of the pass over K's rows that
-forms K (2 x+ - x). WHAT IT COSTS: PD_Y's cells were a row each and are a chunk of rows each (about sqrt(m) rows of
-sqrt(n) partial sums: the size of a check's cell, PD_KKT_SUM); a sum over the rows' results needs a cell a chunk, and
-a stage for it alone would be a launch an iteration.
-WHERE THE STEP IS JUDGED: by one cell, before anything reads the point again. One thread: stage PD_STEP at the end
-of its iteration. SPREAD (a stage of one cell would be a launch an iteration): the last cell of the next PD_X_PART,
-whose other cells form K'y of the buffer the last step wrote (PS_SPEC, set by the cell that counted it) and so do
-not read what that cell decides; PD_X then reads the partial sums of the point's buffer, which are the ones just
-formed when the step was accepted and, when it was rejected, the ones formed when the point itself was tried (kept:
-each buffer has its half of `pc`; the checks' sums have words of their own, `pk`).
-SPREAD's check judges first (stage PD_STEP, one launch a check).
+(`_pd_step`): nothing is copied, and a rejected step leaves the point's words as they were, so the step tried again
+reads the kept iterates. What a step tried writes: xb, dx, x and xs of the OTHER buffer (PD_X); the partial sums `pr`
+(PD_Y_PART); y and ys of the other buffer and the movement's words (PD_Y); K'y of the other buffer (`pc`'s other half,
+the next PD_X_PART). What a rejection keeps: x, y, xs, ys and `pc` of the point's buffer, PS_WSUM, PS_ACCEPTED, the
+two factors of the rule; the average (PD_AVERAGE) reads the point's buffer and PS_WSUM only.
 
-THE STEP'S DECISIONS (lane w1038):
-  S1 a step tried is one iteration, accepted or not: PS_ITERS counts it, the checks (L1) and the iteration limit
-     count by it, and k of the rule is that count. A rejected step is therefore work the limit sees.
-  S2 the interaction is taken by its magnitude |Dy' K Dx| (the sign of y is a convention of the Lagrangian; the
-     bound it enters is on the magnitude). With no interaction (0) the limit is infinite: the step is accepted and
-     grows by the second term alone.
-  S3 a step that moves nothing (the movement is 0, or not a number) is accepted and the step is kept: a fixed point
-     does not grow its step without bound. A next step that is not positive and below 1e30 is not taken (kept).
-  S4 acceptance is `eta <= limit` on float32 words formed by the same statements in the same fold order on every
-     column (THE BLOCKED FOLD over the chunks' sums).
+THE MOVEMENT'S THREE SUMS (|Dx|^2; |Dy|^2 and Dy' K Dx) are THE BLOCKED FOLD over the columns and over the rows: a
+chunk's terms ascending from +0 (`mc`, `mr`), then the chunks' sums ascending (`_pd_judge`). The chunks are
+`lp_width` of n and of m: a rule of the counts alone, never of a device's threads or of a launch's blocks, so every
+column and the host fold the same terms in the same order. K Dx is a second sum of the pass over K's rows that forms
+K (2 x+ - x) (`_pd_row_pair`). Who folds a chunk:
+    one thread   PD_Y's cells are a chunk of the rows each (y+ of its rows and its two sums) and a chunk of the
+                 columns each (|Dx|^2); stage PD_STEP judges at the end of the iteration.
+    SPREAD       PD_Y's cells stay A ROW EACH, as wide as the constant step's were (m threads): a row writes its two
+                 terms (`mv`), and the chunks are folded by cells added to the launch that is there anyway, the next
+                 PD_X_PART (cm + cn cells of at most `lp_width` terms, the length of that stage's own cells). A
+                 stage's cells cannot read what the same stage folds, so the chunks' sums are judged in the NEXT
+                 stage, PD_X: every cell of it runs `_pd_judge` on the same words (2 cm + cn adds and a dozen
+                 operations: no exponential, the rule's two factors are state words) and so takes the same decision,
+                 and the last cell of the launch after it (PD_Y_PART, whose cells read no state) writes that decision
+                 into the state (`_pd_step`) before PD_Y reads it. A check judges first: stages PD_MOVE and PD_STEP.
+WHAT THE OTHER FORM COST (the lane's first: SPREAD's PD_Y a chunk of the rows a cell): no added launch either, but
+cm + cn + 1 cells of 2 wm cn words each where there were m of 2 cn: at m = n = 10^4, 201 cells of 20,000 words for
+10,000 of 200; at m = 10^6, n = 10^3, 1,033 cells of 64,000 words for 10^6 of 64: the longest cell of the iteration by
+a factor of 64 to 200 (every other cell reads at most `lp_width` words), and above the 4,096 words the cost rule
+prices a whole launch at (optimize/words.mojo OPT_LP_LAUNCH_WORDS) wherever m n > 4 x 10^6. This form adds
+n (2 cm + cn) words an iteration to PD_X, one part in about sqrt(m) of the products' 3 m n, and 2 m words of `mv`.
+
+THE RULE, LINE BY LINE (the paper: Applegate et al., arXiv 2106.04756 v2, Section 2, Algorithm 1, Algorithm 2 of
+Section 3.1 and Algorithm 3 of Section 3.3; PROVENANCE.md):
+  R1 THE BOUND (Algorithm 2 step 6, eta_bar = ||Dz||_omega^2 / (2 (y' - y)' K (x' - x)), no absolute value). The
+     paper's steps are x' = proj(x - tau (c - K'y)), y' = proj(y + sigma (q - K (2 x' - x))); ours are
+     x+ = proj(x - tau (c + K'y)), y+ = proj(y + sigma (K (2 x+ - x) - b)): the same iteration with OUR K AND b MINUS
+     THE PAPER'S K and q (its rows are G x >= h, ours A x <= b). The bound is the condition under which the step is
+     one of the proximal point method in the norm of M = [[1/tau, -K'], [-K, 1/sigma]], K the matrix the dual step
+     ASCENDS by: Dz' M Dz >= 0, that is 2 eta Dy' K Dx <= omega |Dx|^2 + |Dy|^2 / omega. With that K (ours as stored)
+     any eta <= 1 / ||K||_2 meets it (Cauchy-Schwarz), and a product that is zero or negative bounds nothing. So:
+         Dy' K Dx > 0     limit = move / (2 Dy' K Dx); accepted when eta <= limit; next = min of the two terms
+         Dy' K Dx <= 0    no limit (the paper's quotient is then unbounded, never divided here): accepted;
+                          next = (1 + (k + 1)^-0.6) eta
+     The magnitude |Dy' K Dx| (the lane's first form) differs where the product is negative: it bounds, and may
+     reject, a step the rule accepts and grows. Taken with the sign of the paper's own K, the printed quotient would
+     accept every step above 1 / ||K||_2 that the bound exists to reject (the first step of the hand-worked test
+     `rejected-step`); the sign here is the one its derivation gives.
+  R2 k (step 7, and Algorithm 1 line 9: k advances once an ACCEPTED call, and is fixed while a step is tried again).
+     PS_ACCEPTED counts the accepted steps and k is the number of the iteration being formed, PS_ACCEPTED + 1: the
+     first iteration has k = 1, factors 1 - 2^-0.3 and 1 + 2^-0.6. (Counted from 0, the first factor would be
+     1 - 1^-0.3 = 0 and the step after the first one 0.) The two factors are state words (PS_SHRINK, PS_GROW), formed
+     once an accepted step (`_pd_factors`: one exponential and one logarithm; (k + 1)^-0.6 is the square of the
+     word (k + 1)^-0.3), so a step tried again uses the same two words.
+  R3 WHAT IS OURS TO COUNT. PS_ITERS counts the steps TRIED, accepted or not: the iteration limit (it bounds the
+     work), the checks' schedule (L1: the host queues steps, it does not see a rejection) and the answer's `nit` go by
+     it. The rule's k, the restart test's counts (L4) and the average go by the accepted steps, as the paper's do.
+  R4 THE FIRST STEP (Algorithm 1 line 2): 1 / ||K||_inf, the paper's notation for the largest |K_ij|, of the scaled
+     matrix. The setting `step` (LF_STEP) multiplies this first step and nothing else; its default is 1.
+  R5 THE AVERAGE (Algorithm 1 line 7) weighs each accepted point by its accepted step (PS_WSUM their sum); tau =
+     eta / omega and sigma = omega eta (Section 2, (4)); the first weight is ||c||_2 / ||b||_2 where both exceed
+     1e-10, else 1 (InitializePrimalWeight; PD_BEGIN), and it changes at a restart only (Algorithm 3; PD_WEIGHT).
+  R6 WHAT THE PAPER LEAVES OPEN, ours: a step that moves nothing (the movement is 0, the bound 0 / 0) or whose
+     movement is not a number is accepted and the step is kept, so a fixed point does not grow its step without
+     bound; a next step that is not positive and below 1e30 is not taken (the step is kept); with no accepted step
+     since the last restart no restart is asked for (the paper tests after an accepted iteration).
+  The decision is `eta <= limit` on float32 words formed by the same statements in the same fold order on every
+  column.
 
 THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
   L1 the schedule is fixed: checks at multiples of `check` (steps tried, S1) and at the last iteration, never on a
