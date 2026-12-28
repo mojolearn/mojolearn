@@ -190,7 +190,9 @@ comptime MF_OUTPUT_ARG_WORD = 68
 comptime MF_TARGET_ARG_WORD = 69
 #: umap-learn's words for a transform of a densMAP model (umap_.py `transform`)
 comptime MF_DENS_TRANSFORM = "NotImplementedError: Transforming data into an existing embedding not supported for densMAP."
-#: a density fit from a graph of connectivities: the radii of the input space need the edges' distances
+#: a density fit from a graph of connectivities: the radii of the input space need the edges' distances. umap-learn's one
+#: function that takes a graph (umap_.py `simplicial_set_embedding`) reads them from densmap_kwds["graph_dists"] and
+#: raises when they are not there; so does this fit, in words
 comptime MF_DENS_NO_DISTANCES = "ValueError: UMAP densmap=True and output_dens=True read the distances of the graph's edges, which a graph of connectivities does not hold: fit from X, or from the k-NN distances with metric='precomputed'"
 comptime MANIFOLD_INIT_SPECTRAL = 0
 comptime MANIFOLD_INIT_RANDOM = 1
