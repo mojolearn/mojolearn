@@ -19,6 +19,8 @@ are the same node, a target resolved once and called once a step; this module is
   member_step_into             a fitted member's answer as float32 rows at the caller's words
   member_step_block            a fitted member's answer as a new float32 host block
   member_step_texts            the first step's TRANSFORM of a table with columns of texts
+  member_step_answer           the last step's TRANSFORM as the carrier's fit_transform answers it
+  member_fit_answered          a member's FIT and its own training output, where that is not its TRANSFORM
   member_step_no_column        scikit-learn's refusal of a block of no column by the step that reads it
   member_steps_free            the states of a failed fit freed
   member_step_notices          one step's fit warnings, kept with the step's plan index
@@ -39,8 +41,11 @@ from core.member_device_io import (
     member_handoff_routes_match, member_handoff_read_view,
 )
 from core.member_families import MEMBER_FAMILY_PREP
+from core.member_dtypes import member_dtype_bytes
 from core.member_notices import member_notices_take
 from core.prep_kinds import PREP_KIND_SC_POINTWISE
+from core.result_array import ResultArray
+from core.sparse_result import dense_result_take
 
 
 @fieldwise_init
@@ -195,6 +200,49 @@ def member_step_texts(plan: MemberPlan, state: Int, x: MemberCall, mut blocks: L
     var view = MemberMatrix(Int(block.unsafe_ptr()), x.x.rows, k)
     blocks.append(block^)  # the List's words do not move with it
     return view
+
+
+def member_step_answer(plan: MemberPlan, state: Int, mask: Int, x: MemberCall, sink: Int) raises -> Int:
+    """A fitted member's TRANSFORM of the rows `x.x` (and their category keys, `x.x_text`) in its own type, moved into the
+    result list at `sink` as its one field (core/sparse_result.mojo `dense_result_take`); answers its columns. The end of a
+    carrier's fit_transform asked with no dst when the last step's own fit answers nothing else. Rows left in a hand-off
+    slot for a step that transforms no such rows come home once, as in `member_step_through`."""
+    var asked = member_call_of(plan, state)
+    var k = member_step_width(plan, asked, MEMBER_OP_TRANSFORM)
+    var dtype = member_step_dtype(asked)
+    var n = x.x.rows
+    var t = member_call_staged(plan, state)
+    t.x = x.x
+    t.x_text = x.x_text
+    t.x_text_info = x.x_text_info
+    var back = List[Float32]()
+    if member_is_handoff(x.x) and not member_device_x(mask, MEMBER_OP_TRANSFORM):
+        back = List[Float32](length=max(n * x.x.cols, 1), fill=Float32(0.0))
+        member_handoff_read_view(plan.route, x.x, Int(back.unsafe_ptr()))
+        t.x = MemberMatrix(Int(back.unsafe_ptr()), n, x.x.cols)
+    var bytes = List[UInt8](length=max(n * k * member_dtype_bytes(dtype), 8), fill=UInt8(0))
+    t.dst = MemberMatrix(Int(bytes.unsafe_ptr()), n, k, dtype)
+    _ = member_call(plan.member, MEMBER_OP_TRANSFORM, t)
+    _ = len(back)  # read by the call above
+    dense_result_take(sink, dtype, n, k, bytes^)
+    return k
+
+
+def member_fit_answered(plan: MemberPlan, mut fit: MemberCall) raises -> ResultArray:
+    """The FIT `fit` (its state, X, y and own words set) of a member that holds its own training output
+    (core/member_abi.mojo MEMBER_FIT_OUTPUT_HELD), and that output: what its fit_transform answers of the training rows
+    where that is not its transform of them. ONE BODY: a Pipeline's step and a union's entry. One fit; the words are moved,
+    not copied."""
+    var held = List[ResultArray]()
+    fit.fit_output = MEMBER_OP_TRANSFORM
+    fit.result_sink = Int(MutPointer(to=held))  # (the member ABI's one form of a result list; read after the call)
+    try:
+        _ = member_call(plan.member, MEMBER_OP_FIT, fit)
+    finally:
+        fit.result_sink = 0
+    if len(held) != 1:
+        raise Error("RuntimeError: mojolearn: a nested estimator kept no output of its fit")
+    return held.pop()
 
 
 def member_step_no_column(block: MemberMatrix, reader: MemberPlan) raises:

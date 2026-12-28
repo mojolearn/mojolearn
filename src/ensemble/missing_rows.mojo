@@ -7,6 +7,7 @@ its first step, which imputes, scales or refuses), so a meta-estimator refuses a
 Read by ensemble/ensemble_member.mojo `_prove_nested_finite` (once per public fit) and by
 ensemble/meta_pipeline_run.mojo `_prove_step` (a step of a fit whose X was not finite). No state, no kernel."""
 from cluster.xneighbors_kinds import XNEIGHBORS_KIND_IMPUTER
+from core.admitted_refusals import META_NONFINITE, meta_nonfinite_member
 from core.host_finite_scan import host_all_finite_f32
 from core.member_abi import MemberMatrix, MemberPlan
 from core.member_families import (
@@ -25,6 +26,15 @@ def member_rows_finite(view: MemberMatrix) -> Bool:
     """Whether every word of a dense host float32 view is finite: one scan over the host's cores
     (core/host_finite_scan.mojo)."""
     return host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=view.data), view.rows * view.cols)
+
+
+def member_nonfinite_named(text: String, u: Int) raises:
+    """The refusal of a non-finite X or y by an estimator nested in nested estimator `u` (core/admitted_refusals.mojo
+    META_NONFINITE, whose index is a place in that one), raised again with `u`, the place its reader knows. Nothing for any
+    other text. The refusal path only."""
+    var found = meta_nonfinite_member(text)
+    if found[0] >= 0:
+        raise Error(String(META_NONFINITE) + String(u) + " " + found[1])
 
 
 def member_takes_missing(plan: MemberPlan) -> Bool:
