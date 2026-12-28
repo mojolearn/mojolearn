@@ -898,12 +898,16 @@ def _marked(v: SchemaValue, j: Int, key: String, mut b: FnBinding) raises:
         var which = b.tensor(v, mark, key)
         if which < 0:
             which = b.of_list(v, mark, key)
+        var flag = _member(v, j, FN_COMPLEX_MARK)
+        var on = ((_kind(v, flag) == SCHEMA_VALUE_BOOL or _kind(v, flag) == SCHEMA_VALUE_FLOAT) and v.numbers[flag] != 0.0) or (
+            _kind(v, flag) == SCHEMA_VALUE_INT and v.exact[2 * flag + 1] != Int64(0))
+        if not on:  # ("@complex": false is the plain tensor)
+            _put_input(which, b)
+            return
         _mark(FN_INPUT_MARK, b)
         b.put(String(which) + ", ")
         json_escape_into(b.body, FN_COMPLEX_MARK)
-        b.put(String(": "))
-        _ = _plain(v, _member(v, j, FN_COMPLEX_MARK), key, b, 0)
-        b.put(String("}"))
+        b.put(String(": true}"))
         return
     if _member(v, j, FN_SPARSE_MARK) < 0 and _member(v, j, FN_TEXT_MARK) < 0 and _member(v, j, FN_ARRAY_MARK) < 0:
         raise Error(fn_marker_refusal(b.who, key))
@@ -1286,10 +1290,12 @@ def _put_taken(who: String, sig: FnSignature, one: FnTaken, v: SchemaValue, j: I
         _put(v, j, other, _form_of(sig, other), b)
     elif one.how == TAKE_DST:
         if _kind(v, j) != SCHEMA_VALUE_NONE:
-            if one.forms[0] == SIG_VALUE:
-                # (an out= that is the dst of an output, no array of the call: a node's answer is its own tensor)
-                raise Error("TypeError: " + who + ": " + one.name + " names where the answer is written, which a node of "
-                    + "a session decides itself: leave it out and use the tensor the call answers")
+            if one.forms[0] == SIG_VALUE and not _says_written(v, j):
+                # (an out= that is the dst of an output, no array of the call: a node's answer is its own tensor. The
+                # words are the ones every ">" argument had before lane w998, which serves the arrays among them. A C
+                # caller may say itself that the argument is an array written in place, by the saved form's own mark)
+                raise Error("TypeError: " + who + ": " + one.name + " names an array to write in place, which a tensor of a "
+                    + "session is not: leave it out, or call the function on the array itself")
             _put_written(who, v, j, one, b)
     elif one.how == TAKE_ITEMS or one.how == TAKE_ITEMS_ALONE or one.how == TAKE_ITEMS_EACH:
         _put_items(v, j, one, b)
@@ -1316,15 +1322,24 @@ def _put_written(who: String, v: SchemaValue, j: Int, one: FnTaken, mut b: FnBin
     what is given is a tensor of the session. An array of the caller's own is held by a node as its numbers, which nothing
     writes back: refused in words that say what to give."""
     var nodes = List[Int]()
-    if one.forms[0] == SIG_LIST and _listed(v, j):
+    var several = one.forms[0] != SIG_ARRAY and _listed(v, j)
+    if several:
         nodes = _items(v, j)
     else:
         nodes.append(j)
+    several = several or one.forms[0] == SIG_LIST  # (one tensor given for a list is a list of one)
     b.key(one.names[0])
-    if one.forms[0] == SIG_LIST:
+    if several:
         b.put(String("["))
     for k in range(len(nodes)):  # small-loop(the tensors written in place: one, or a list's)
         var which = b.tensor(v, nodes[k], one.name)
+        if which < 0 and _kind(v, nodes[k]) == _TREE_DICT and _member(v, nodes[k], FN_INPLACE_MARK) >= 0:
+            # ({"@input": i, "@inplace": true}, the saved form's own mark, as a C caller writes it)
+            var mark = _member(v, nodes[k], FN_INPUT_MARK)
+            if mark >= 0:
+                which = b.tensor(v, mark, one.name)
+                if which < 0:
+                    which = b.of_list(v, mark, one.name)
         if which < 0:
             raise Error("TypeError: " + who + ": " + one.name + " is written in place: give a tensor of the session "
                 + "(Session.tensor), which the call then changes, or call the function itself on the array")
@@ -1334,8 +1349,17 @@ def _put_written(who: String, v: SchemaValue, j: Int, one: FnTaken, mut b: FnBin
         b.put(String(which) + ", ")
         json_escape_into(b.body, FN_INPLACE_MARK)
         b.put(String(": true}"))
-    if one.forms[0] == SIG_LIST:
+    if several:
         b.put(String("]"))
+
+
+def _says_written(v: SchemaValue, j: Int) raises -> Bool:
+    """Whether node j, or the first item of the list it is, is {"@input": i, "@inplace": true}: a caller of the C
+    function saying itself that the argument is an array the function writes in place (lane w998)."""
+    var at = j
+    if _listed(v, j) and _count(v, j) > 0:
+        at = j + 1
+    return _kind(v, at) == _TREE_DICT and _member(v, at, FN_INPLACE_MARK) >= 0 and _member(v, at, FN_INPUT_MARK) >= 0
 
 
 def _put_open(v: SchemaValue, j: Int, key: String, mut b: FnBinding) raises:

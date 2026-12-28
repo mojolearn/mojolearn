@@ -6534,8 +6534,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var i = plan.array_inputs[plan.args.returned]
         var slot = self._slot(hs[i])
         var ids = self.int_words[slot]
-        var h = self._add(x[i], 0, False, self.index_rows[slot])
-        self.int_words[self._slot(h)] = ids
+        var rows = self.index_rows[slot]
+        var written: Tensor = x[i]
+        var h = self._add(written, 0, False, rows)
+        var made = self._slot(h)
+        self.int_words[made] = ids
         return h
 
     def _function_forget(mut self, slot: Int):

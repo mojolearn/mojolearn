@@ -325,7 +325,7 @@ def fn_array_argument(who: String, key: String, doc: JsonDoc, node: Int, mut key
             _one_array(who, key, doc, json_item(doc, node, i), keys, inputs, args)
         return
     _one_array(who, key, doc, node, keys, inputs, args)
-    if args.forms[len(args.forms) - 1] == FN_ARG_WRITTEN:  # lane w998: the tensor written in place, given alone
+    if len(args.forms) > 0 and args.forms[len(args.forms) - 1] == FN_ARG_WRITTEN:  # lane w998: written, given alone
         args.returned = len(args.forms) - 1 if args.returned == -1 else -2
 
 

@@ -60,6 +60,34 @@ function answers a device field: float32, complex64 and int32 words of it ARE th
 and another width is cast on the device when an operation first reads it. A chain of such functions crosses to the host
 nowhere; a function that reads the host downloads what it is given, once per call.
 
+WHAT A NODE ANSWERS WHEN ITS FUNCTION ANSWERS NO ARRAY OF NUMBERS (lane w998, 2026-12-28; before, each was refused):
+  texts alone       (signal.choose_conv_method's word, metrics.classification_report's text): the tensor that stands for
+                    them, as a member's texts have one (autograd/member_node.mojo AN ANSWER OF TEXTS): output
+                    "<name>.@texts", the number of the texts. Session.function_value of it answers the texts; a later
+                    node reads them as an array of texts, {"@input": i, "@text": "<name>.texts"}, or, where it takes a
+                    value, as that value, {"@value": i}; Session.function_report lists the first text.
+  a state           (import_model's program, importers.onnx.read's graph, adapters.h5ad.read_h5ad's data; a state
+                    answered as a number, which the signature lists: check_cv's splitter): a state of the session, a
+                    tensor of one word whose record owns the library's state, exactly as an estimator node's is. A
+                    later node names it as its "@state" ("ImportedProgram.run": A LOADED PROGRAM IS A NODE, its inputs
+                    lent as every node's are), and Session.function_value saves it.
+  nothing           (linalg.require_identical, datasets.dump_svmlight_file, adapters.h5ad.write_h5ad): its TOKEN,
+                    output "@done", one int32 word 1. The call is a node of the graph: a program replays it in its
+                    place. A capture keeps a node whose tensor some output of the program depends on, so a program
+                    that must write its file names the token among its outputs.
+A TENSOR WRITTEN IN PLACE (lane w998; {"@input": i, "@inplace": true}, autograd/function_args.mojo): torch.nn.init's
+tensor, clip_grad_norm_'s gradients, an out=. The meaning is PyTorch's (2.11.0, torch/nn/init.py and
+torch/nn/utils/clip_grad.py; behaviour read, nothing copied: docs/PROVENANCE.md): the function writes the tensor's own
+words under no_grad, so NOTHING is recorded on the tape for the write and a parameter that requires a gradient still
+does; a function given ONE such tensor returns it, so the node answers that tensor itself under one more handle
+(nn.init.eye_(w) returns w), while a function given a list of them returns what it computes (clip_grad_norm_'s total
+norm). What torch's version counter refuses, a backward that needs a value saved before the write ("one of the variables
+needed for gradient computation has been modified by an inplace operation"), is refused here by the tape's own mark
+(autograd/tape.mojo `mark_mutated`: every tensor recorded from the written one before the write is stale, and a backward
+from a stale tensor raises before a gradient is written). The mark is by consumer, not by saved value, so a backward
+through a consumer that saves nothing of the tensor (an addition) is refused here where torch would run it: stricter,
+never a wrong gradient.
+
 WHAT AN ORDINARY CALL PAYS: nothing. No operation of the session, no single function call and no admission was changed;
 the two operation codes sit on the no-match path of the operation dispatch, after every other test. The public
 Session.reset pays one length test (autograd/session_member.mojo).
@@ -1202,7 +1230,8 @@ def fn_token_entry(mut rec: FnRecord) -> Int:
     here and kept by the record; its place among the record's outputs. For a node whose function answered nothing a
     tensor can hold; once per call of such a node."""
     var data: List[UInt8] = [UInt8(1), UInt8(0), UInt8(0), UInt8(0)]
-    var fields: List[ResultArray] = [ResultArray(String(FN_TOKEN_OUTPUT), MEMBER_I32, 1, 1, 0, data^)]
+    var fields = List[ResultArray]()
+    fields.append(ResultArray(String(FN_TOKEN_OUTPUT), MEMBER_I32, 1, 1, 0, data^))
     var minted = fields_mint(fields^)
     rec.held.append(minted)
     rec.outs.append(FnOut(minted, 0))
