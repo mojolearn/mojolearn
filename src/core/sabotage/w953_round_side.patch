@@ -1,6 +1,6 @@
-diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
---- a/core/contin_laws.mojo
-+++ b/core/contin_laws.mojo
+diff --git a/core/law_maps_more.mojo b/core/law_maps_more.mojo
+--- a/core/law_maps_more.mojo
++++ b/core/law_maps_more.mojo
 @@ -958,5 +958,5 @@
      two-sided one less log 2, with a second incomplete beta where that one is above 1/2, and semicircular's other tail was formed
      first as 1 less this one. One incomplete beta a value now, and one rounding less."""

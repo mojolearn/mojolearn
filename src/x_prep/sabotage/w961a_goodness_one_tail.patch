@@ -3,6 +3,6 @@ diff --git a/x_prep/stats_censored.mojo b/x_prep/stats_censored.mojo
 +++ b/x_prep/stats_censored.mojo
 @@ -377,3 +377,3 @@
          if inside:
--            v = _tail_log[DIST](z, upper, s1, s2, s3, s4, word)
-+            v = _tail_log[DIST](z, False, s1, s2, s3, s4, word)  # SABOTAGE w961a-goodness-one-tail: the lower tail's logarithm stands for the upper one's too, both columns
+-            v = _tail_log[T, DIST](z, upper, s1, s2, s3, s4, word)
++            v = _tail_log[T, DIST](z, False, s1, s2, s3, s4, word)  # SABOTAGE w961a-goodness-one-tail: the lower tail's logarithm stands for the upper one's too, both columns
          _put_d(f, logs + 2 * k, v)

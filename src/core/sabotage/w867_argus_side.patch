@@ -1,6 +1,6 @@
-diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
---- a/core/contin_laws.mojo
-+++ b/core/contin_laws.mojo
+diff --git a/core/law_maps_first.mojo b/core/law_maps_first.mojo
+--- a/core/law_maps_first.mojo
++++ b/core/law_maps_first.mojo
 @@ -3209,4 +3209,4 @@
      The same words both ways: checks/native_tests/one_site_forms.mojo."""
 -    var other = dgt(q, D64_HALF)

@@ -1,6 +1,6 @@
-diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
---- a/core/contin_laws.mojo
-+++ b/core/contin_laws.mojo
+diff --git a/core/law_gamma.mojo b/core/law_gamma.mojo
+--- a/core/law_gamma.mojo
++++ b/core/law_gamma.mojo
 @@ -801,5 +801,5 @@
      total = dmul(s, dadd(ddiv(c4, dfrom_int(622080)), total))
 -    total = dmul(s, dsub(total, ddiv(c3, dfrom_int(6480))))

@@ -1,6 +1,6 @@
-diff --git a/x_prep/stats_ktests.mojo b/x_prep/stats_ktests.mojo
---- a/x_prep/stats_ktests.mojo
-+++ b/x_prep/stats_ktests.mojo
+diff --git a/x_prep/stats_rows.mojo b/x_prep/stats_rows.mojo
+--- a/x_prep/stats_rows.mojo
++++ b/x_prep/stats_rows.mojo
 @@ -883,7 +883,7 @@
              elif deq(lp, D64_INF):
                  above += 1

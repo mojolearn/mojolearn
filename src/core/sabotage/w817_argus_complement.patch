@@ -1,6 +1,6 @@
-diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
---- a/core/contin_laws.mojo
-+++ b/core/contin_laws.mojo
+diff --git a/core/law_maps_first.mojo b/core/law_maps_first.mojo
+--- a/core/law_maps_first.mojo
++++ b/core/law_maps_first.mojo
 @@ -3233,4 +3233,4 @@
      in an Apple kernel."""
 -    var summed = small and dgt(top, D64_ONE)  # the gamma law's own upper tail at y, a sum of two positive parts (lane w817)

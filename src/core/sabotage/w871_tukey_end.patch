@@ -1,6 +1,6 @@
-diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
---- a/core/contin_laws.mojo
-+++ b/core/contin_laws.mojo
+diff --git a/core/law_maps_more.mojo b/core/law_maps_more.mojo
+--- a/core/law_maps_more.mojo
++++ b/core/law_maps_more.mojo
 @@ -2170,5 +2170,5 @@ def _law_density[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, shape: D64) -> D6
              # does SciPy's own uniform law; SciPy's tukeylambda alone masks its ends to 0 (`abs(x) < 1 / lam`), which is
              # not copied. Lane w866 had taken that mask (box round r41: 0 for 1/2 at x = -1 of lam = 1).

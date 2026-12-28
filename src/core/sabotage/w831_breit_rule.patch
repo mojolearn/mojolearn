@@ -1,6 +1,6 @@
-diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
---- a/core/contin_laws.mojo
-+++ b/core/contin_laws.mojo
+diff --git a/core/law_maps_more.mojo b/core/law_maps_more.mojo
+--- a/core/law_maps_more.mojo
++++ b/core/law_maps_more.mojo
 @@ -1141,7 +1141,7 @@ def _breit_rule[UPPER: Bool](x: D64, rho: D64) -> D64:
                  var a = dmul(dsub(t, rho), dadd(t, rho))
                  total = dadd(total, ddiv(gw, dadd(dmul(a, a), dmul(rho, rho))))
