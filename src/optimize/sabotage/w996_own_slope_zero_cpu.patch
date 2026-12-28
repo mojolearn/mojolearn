@@ -1,0 +1,9 @@
+diff --git a/optimize/open_root_body.mojo b/optimize/open_root_body.mojo
+--- a/optimize/open_root_body.mojo
++++ b/optimize/open_root_body.mojo
+@@ -58,4 +58,5 @@
+     dst[unsafe_offset=0] = Float32(1)
+     um_jacobian_product(plan, scr, scr.unsafe_offset(um_header(plan, UH_SLOTS)), dst, dst)
++    dst[unsafe_offset=0] = Float32(0)  # SABOTAGE (w996-own-slope-zero-cpu): a program's own slope is always 0
+
+
