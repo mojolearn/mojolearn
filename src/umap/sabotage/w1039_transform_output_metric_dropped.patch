@@ -1,7 +1,7 @@
 diff --git a/umap/neighbors_entry_table_umap.mojo b/umap/neighbors_entry_table_umap.mojo
 --- a/umap/neighbors_entry_table_umap.mojo
 +++ b/umap/neighbors_entry_table_umap.mojo
-@@ -559,7 +559,7 @@ def umap_transform_call(entry: NativeDescriptorCall, training: Int, fitted: Int,
+@@ -556,7 +556,7 @@ def umap_transform_call(entry: NativeDescriptorCall, training: Int, fitted: Int,
          floats.append(cfg.metric_arg)
          floats.append(cfg.curve_a)
          floats.append(cfg.curve_b)

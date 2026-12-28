@@ -1,10 +1,10 @@
 diff --git a/umap/host/umap_oracle.mojo b/umap/host/umap_oracle.mojo
 --- a/umap/host/umap_oracle.mojo
 +++ b/umap/host/umap_oracle.mojo
-@@ -802,7 +802,7 @@ def host_supervise_graph(
-         if target_weight < Float32(1.0):
-             far = Float64(2.5) * (Float64(1.0) / (Float64(1.0) - Float64(target_weight)))
-         return host_categorical_intersection(graph, target, far)
+@@ -804,7 +804,7 @@ def host_supervise_graph(
+         if target_kind == 1:
+             return host_categorical_intersection(graph, target, far)
+         return host_categorical_intersection[True](graph, umap_target_places(target, target_dims, target_metric), far)
 -    var tp = UMAPParams(n_neighbors=target_n_neighbors, n_components=2, random_seed=seed, metric=target_metric,
 +    var tp = UMAPParams(n_neighbors=target_n_neighbors, n_components=2, random_seed=seed, metric=-1,  # SABOTAGE w1039-umap-target-metric-dropped: the target's graph is euclidean
                          metric_arg=target_arg)
@@ -13,10 +13,10 @@ diff --git a/umap/host/umap_oracle.mojo b/umap/host/umap_oracle.mojo
 diff --git a/umap/sparse_estimator.mojo b/umap/sparse_estimator.mojo
 --- a/umap/sparse_estimator.mojo
 +++ b/umap/sparse_estimator.mojo
-@@ -313,7 +313,7 @@ def supervise_graph(
-         if target_weight < Float32(1.0):
-             far = Float64(2.5) * (Float64(1.0) / (Float64(1.0) - Float64(target_weight)))
-         return categorical_intersection(ctx, graph, target, far)
+@@ -317,7 +317,7 @@ def supervise_graph(
+         if target_kind == 1:
+             return categorical_intersection(ctx, graph, target, far)
+         return categorical_intersection[True](ctx, graph, umap_target_places(target, target_dims, target_metric), far)
 -    var tp = UMAPParams(n_neighbors=target_n_neighbors, n_components=2, random_seed=seed, metric=target_metric,
 +    var tp = UMAPParams(n_neighbors=target_n_neighbors, n_components=2, random_seed=seed, metric=-1,  # SABOTAGE w1039-umap-target-metric-dropped: the target's graph is euclidean
                          metric_arg=target_arg)

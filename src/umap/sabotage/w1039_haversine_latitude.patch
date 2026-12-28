@@ -1,7 +1,7 @@
 diff --git a/umap/output_metric_cells.mojo b/umap/output_metric_cells.mojo
 --- a/umap/output_metric_cells.mojo
 +++ b/umap/output_metric_cells.mojo
-@@ -250,7 +250,7 @@ def _om_haversine(x: Array[Float32, OM_WIDTH], y: Array[Float32, OM_WIDTH],
+@@ -273,7 +273,7 @@ def _om_haversine(x: Array[Float32, OM_WIDTH], y: Array[Float32, OM_WIDTH],
      var s0 = as_sin(half0)
      var s1 = as_sin(half1)
      var sy = as_sin(y[0])

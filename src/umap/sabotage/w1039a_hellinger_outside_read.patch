@@ -1,0 +1,12 @@
+diff --git a/umap/output_metric_cells.mojo b/umap/output_metric_cells.mojo
+--- a/umap/output_metric_cells.mojo
++++ b/umap/output_metric_cells.mojo
+@@ -200,7 +200,7 @@ def _om_hellinger(x: Array[Float32, OM_WIDTH], y: Array[Float32, OM_WIDTH], widt
+     for c in range(width):
+         var both = pk_m(x[c], y[c])
+         if both < Float32(0.0):
+-            outside = True
++            r = pk_a(r, pk_sqrt(-both))  # SABOTAGE w1039a-umap-hellinger-outside-read: a negative product's root is taken of its absolute value
+         else:
+             r = pk_a(r, pk_sqrt(both))
+         lx = pk_a(lx, x[c])
