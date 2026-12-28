@@ -683,9 +683,18 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
         var avg = String("macro") if average.byte_length() == 0 else average.copy()
         if multi.byte_length() == 0 or multi == "raise" or (multi != "ovr" and multi != "ovo"):
             # (any other multi_class is the binary row's own: its door ignores it there, door :3355-3359)
+            # the binary arm validates the average and ignores it (door :3382-3391); the outputs of multilabel targets are
+            # averaged by it (lane w1001: the flag word, average_precision's codes; it was dropped, and a search over a
+            # classifier of several outputs scored every average as 'macro')
             if average_none:
-                pass  # the binary arm validates average None and ignores it (door :3382-3391)
-            elif avg != "macro" and avg != "micro" and avg != "weighted" and avg != "samples":
+                out.opts.flag = 3
+            elif avg == "weighted":
+                out.opts.flag = 1
+            elif avg == "micro":
+                out.opts.flag = 2
+            elif avg == "samples":
+                out.opts.flag = 4
+            elif avg != "macro":
                 _refuse(out, "average has to be one of (None, 'micro', 'macro', 'weighted', 'samples')")
             name = String("roc_auc")
             out.decision = dual

@@ -129,7 +129,8 @@ from core.msel_scorer_words import (
     SCORER_MEMBER, SCORER_ACCURACY, SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND, SCORER_POSITIVE_MIXED,
     SCORER_MIXED_WORDS, SCORER_NUMBER_WORDS,
 )
-from model_selection.msel_scorer_other import msel_other_response, msel_other_response_outputs
+from model_selection.msel_scorer_other import msel_other_response
+from model_selection.msel_scorer_multilabel import msel_multilabel_value, msel_outputs_other_value
 from core.member_device_io import member_word_view
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, MemberRef, member_call, member_call_of, member_outputs_of, member_free, member_own,
@@ -2789,12 +2790,28 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                             values[at] = seam_score_r2_weighted(y_dst[s], pred_at[t * nops + o], side_count[s], y_cols,
                                                                 Int(side_w[s].unsafe_ptr()) if plan.weighs else 0,
                                                                 dt == MEMBER_F64)
-                        elif scored.wrong and multi_cls:
-                            values[at] = msel_other_response_outputs(
+                        elif multi_cls:
+                            # a classifier of several outputs: its multilabel metrics (labels 0 and 1), else a metric over
+                            # another answer than its own, else the scorer's own route
+                            var served = False
+                            var got = msel_multilabel_value(
                                 plan.other.route if scored.tier == 1 else plan.metric,
                                 plan.other.cluster if scored.tier == 1 else plan.cluster, plan.label_words, scored, y_dst[s],
-                                pred_at[t * nops + o], side_count[s], plan.class_counts, pred_cols[t * nops + o],
-                                positives[j], notes)
+                                pred_at[t * nops + o], side_count[s], plan.class_counts, pred_cols[t * nops + o], served,
+                                notes)
+                            if not served and scored.wrong:
+                                got = msel_outputs_other_value(
+                                    plan.other.route if scored.tier == 1 else plan.metric,
+                                    plan.other.cluster if scored.tier == 1 else plan.cluster, plan.label_words, scored,
+                                    y_dst[s], pred_at[t * nops + o], side_count[s], plan.class_counts,
+                                    pred_cols[t * nops + o], positives[j], notes)
+                            elif not served:
+                                got = _scorer_side(plan.other.route if scored.tier == 1 else plan.metric,
+                                                   plan.other.cluster if scored.tier == 1 else plan.cluster,
+                                                   plan.label_words, scored, y_dst[s], pred_at[t * nops + o],
+                                                   side_count[s], k, pred_cols[t * nops + o], positives[j],
+                                                   held_addr[fold_of], held_count[fold_of], notes)
+                            values[at] = got
                         else:
                             if own_r2 and dt == MEMBER_F64:
                                 # (under two rows, R^2 is the program's NaN and its warning: the float32 words it

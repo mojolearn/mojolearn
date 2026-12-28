@@ -3,8 +3,8 @@
 """A METRIC OVER ANOTHER ANSWER THAN ITS OWN (lane w1001): make_scorer(metric, response_method=...) whose response method,
 or the first of its tuple the class has, is not the one the metric's scorer row reads: roc_auc_score, log_loss,
 brier_score_loss, average_precision_score, top_k_accuracy_score and the D^2 probability scores over predict or
-predict_log_proba, a label or clustering metric over probabilities or decision values, each on a classifier of one or of
-several outputs and on an estimator that is no classifier.
+predict_log_proba, a label or clustering metric over probabilities or decision values, each on a classifier of one output and
+on an estimator that is no classifier (of several outputs: model_selection/msel_scorer_multilabel.mojo).
 
 scikit-learn 1.9.1 (utils/_response.py `_get_response_values`, metrics/_scorer.py `_Scorer._score`) hands the metric y and
 the answer as numbers: a binary classifier's probabilities as its positive class's column, its decision values negated
@@ -13,7 +13,9 @@ here as its labels' numbers and the answer as numbers, to the scorer value's own
 (metrics/msel_scorer_run.mojo `_float_proba_value`, `_float_label_value`), which makes the metric's checks in its order and
 words and runs the classifier row's program. hinge_loss keeps the route it had (`_wrong_response_value`).
 
-Not said here: the UserWarnings about clustering metrics over continuous values and probabilities that do not sum to one.
+A clustering metric over numbers that are not whole warns in scikit-learn's words and goes on, each distinct number a cluster
+(core/member_notice_code_cluster_continuous.mojo). Probabilities whose rows do not sum to one are the metric's own refusal
+(metrics/metrics_exp_rank_run.mojo `proba_check`, metrics/mcls_classify_run.mojo).
 
 CARE: once per scored side of such a scorer: a few passes over the side's rows on the host, in the buffers of this call;
 nothing for any other scorer but the one flag its caller tests. No state."""
@@ -23,11 +25,12 @@ from core.member_abi import (
     MEMBER_F32, MEMBER_I32, MEMBER_OP_DECISION, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
 )
 from core.member_convert import member_convert
-from core.metric_codes import ROC_BINARY
+from core.member_notices import member_notice_add
+from core.member_notice_code_cluster_continuous import MEMBER_NOTICE_CLUSTER_CONTINUOUS
 from core.metric_route import MetricRoute
 from core.msel_scorer_words import (
     MselScorer, SCORER_LABEL_NUMBER, SCORER_LABEL_UNREAD, SCORER_NUMERIC_WORDS, SCORER_POSITIVE_ABSENT,
-    SCORER_POSITIVE_KIND, SCORER_WEIGHTS_OK, _F_AP, _F_BRIER, _F_CLUSTER, _F_D2P, _F_HINGE, _F_LOG_LOSS, _F_ROC, _F_TOP_K,
+    SCORER_POSITIVE_KIND, _F_AP, _F_BRIER, _F_CLUSTER, _F_D2P, _F_HINGE, _F_LOG_LOSS, _F_ROC, _F_TOP_K,
     msel_scorer_ap, msel_scorer_brier, msel_scorer_float_proba, msel_scorer_pos_words, msel_scorer_positive,
 )
 from core.seam_scorer import seam_msel_scorer_value
@@ -234,25 +237,47 @@ def _cluster_ids(route: MetricRoute, cluster: EntryRef, words: List[String], pla
     """A clustering metric over an answer of numbers: each distinct number is a cluster."""
     if width > 1:
         raise Error("ValueError: labels_pred must be 1D: shape is (" + String(count) + ", " + String(width) + ")")
-    var place = Dict[UInt32, Int]()
-    var clusters = List[Int32](length=max(count, 1), fill=Int32(0))
-    for i in range(count):  # driver-loop: over the side's rows (one table look-up each: serial by nature)
-        var key = bitcast[DType.uint32](answer[i] + Float32(0.0))  # (-0.0 is 0.0)
-        var at = place.get(key)
-        if at:
-            clusters[i] = Int32(at.value())
-        else:
-            clusters[i] = Int32(len(place))
-            place[key] = len(place)
+    var kind_true = _target_code(_kind_words(y, count, 1))
+    var kind_pred = _target_code(_kind_words(answer, count, 1))
+    var truth = y.copy()
+    if kind_true == 2.0 or kind_pred == 2.0:
+        # scikit-learn warns and goes on (metrics/cluster/_supervised.py `check_clusterings`)
+        member_notice_add(notices, MEMBER_NOTICE_CLUSTER_CONTINUOUS, kind_true, kind_pred)
+    if kind_true == 2.0:
+        var classes = _distinct_ids(y, count)
+        for i in range(count):  # driver-loop: over the side's rows (each distinct true number a class)
+            truth[i] = Float32(Int(classes[i]))
+    var clusters = _distinct_ids(answer, count)
     var asked = plain
     asked.op = MEMBER_OP_PREDICT
     asked.ids = True
     asked.fpred = 0
-    var value = seam_msel_scorer_value(route, cluster, words, asked, Int(y.unsafe_ptr()), Int(clusters.unsafe_ptr()), count,
-                                       0, 1, -1, notices)
-    _ = len(y)  # read by the program above
+    var value = seam_msel_scorer_value(route, cluster, words, asked, Int(truth.unsafe_ptr()), Int(clusters.unsafe_ptr()),
+                                       count, 0, 1, -1, notices)
+    _ = len(truth)  # read by the program above
     _ = len(clusters)
     return value
+
+
+def _target_code(kind: String) -> Float64:
+    """A `_kind_words` word of one column as MEMBER_NOTICE_CLUSTER_CONTINUOUS says it."""
+    return 0.0 if kind == "binary" else (1.0 if kind == "multiclass" else 2.0)
+
+
+def _distinct_ids(values: List[Float32], count: Int) raises -> List[Int32]:
+    """Each number's place among the distinct ones, in the order they are met."""
+    var place = Dict[UInt32, Int]()
+    var ids = List[Int32](length=max(count, 1), fill=Int32(0))
+    for i in range(count):  # driver-loop: over the side's rows (one table look-up each: serial by nature)
+        var key = bitcast[DType.uint32](values[i] + Float32(0.0))  # (-0.0 is 0.0)
+        var at = place.get(key)
+        if at:
+            ids[i] = Int32(at.value())
+        else:
+            var fresh = len(place)
+            ids[i] = Int32(fresh)
+            place[key] = fresh
+    return ids^
 
 
 def _with_labels(route: MetricRoute, cluster: EntryRef, words: List[String], plain: MselScorer, codes: List[Int32],
@@ -292,128 +317,4 @@ def _with_labels(route: MetricRoute, cluster: EntryRef, words: List[String], pla
                                        count, classes, width, positive, notices)
     _ = len(codes)  # read by the program above
     _ = len(answer)
-    return value
-
-
-def _zero_one(values: List[Float32], count: Int) -> Bool:
-    for c in range(count):  # small-loop(the labels of every output)
-        if values[c] != 0.0 and values[c] != 1.0:
-            return False
-    return True
-
-
-def _outputs_mean(route: MetricRoute, cluster: EntryRef, label_words: List[String], row: MselScorer, truth: Int,
-                  response: Int, count: Int, counts: List[Int], labels: _LabelNumbers,
-                  mut notices: List[Float64]) raises -> Float64:
-    """roc_auc_score and average_precision_score of several outputs of labels 0 and 1, average='macro' (metrics/_base.py
-    `_average_binary_score`): the plain mean of each output's own, its score the label predicted, or the probability of
-    the output's last class. The classifier row's program, once an output."""
-    var outs = len(counts)
-    var truths = _codes_of(truth, count * outs)
-    var predicted = List[Int32]()
-    var given = List[Float32]()
-    var predicts = row.op == MEMBER_OP_PREDICT
-    if predicts:
-        predicted = _codes_of(response, count * outs)
-    else:
-        given = _floats_of(response, 2 * count * outs)
-    var one = row
-    one.outs = 1
-    one.counts_at = 0
-    one.mheld_at = 0
-    one.lv_n = 0
-    one.log = False
-    one.op = MEMBER_OP_DECISION
-    var total = Float64(0.0)
-    var first = 0
-    for j in range(outs):  # driver-loop: over the outputs (one metric program each)
-        var y = List[Int32](length=max(count, 1), fill=Int32(0))
-        var score = List[Float32](length=max(count, 1), fill=0.0)
-        for i in range(count):  # driver-loop: over the side's rows (one output's label and score)
-            y[i] = Int32(Int(labels.values[first + Int(truths[i * outs + j])]))
-            score[i] = labels.values[first + Int(predicted[i * outs + j])] if predicts else given[2 * (i * outs + j) + 1]
-        total += seam_msel_scorer_value(route, cluster, label_words, one, Int(y.unsafe_ptr()), Int(score.unsafe_ptr()), count,
-                                        2, 1, 1, notices)
-        _ = len(y)  # read by the program above
-        _ = len(score)
-        first += counts[j]
-    return total / Float64(outs)
-
-
-def msel_other_response_outputs(route: MetricRoute, cluster: EntryRef, label_words: List[String], row: MselScorer,
-                                truth: Int, response: Int, count: Int, counts: List[Int], cols: Int, positive: Int,
-                                mut notices: List[Float64]) raises -> Float64:
-    """`msel_other_response` on one side of a classifier of several outputs, whose classes number `counts`: `truth` and a
-    predict's `response` are codes, rows x outputs; a predict_proba's its outputs' class columns side by side."""
-    var outs = len(counts)
-    var total = 0
-    for j in range(outs):  # small-loop(the outputs)
-        total += counts[j]
-    var labels = _LabelNumbers(row, total)
-    # `type_of_target`: 0 and 1, or any two whole numbers, in every output
-    var indicator = labels.numbers and _kind_words(labels.values, total, 1) == "binary"
-    var plain = row
-    plain.wrong = False
-    var shape = "(" + String(count) + ", " + String(outs) + ")"
-    var macro = (row.family == _F_ROC and row.metric == ROC_BINARY) or (row.family == _F_AP and row.flag <= 0)
-    if (indicator and macro and row.sel_n == 0 and row.w_n == 0 and row.refuse_word < 0
-            and row.w_word == SCORER_WEIGHTS_OK and not row.param_given
-            and _zero_one(labels.values, total) and (row.op == MEMBER_OP_PREDICT or cols == 2 * outs)):
-        return _outputs_mean(route, cluster, label_words, plain, truth, response, count, counts, labels, notices)
-    if msel_scorer_float_proba(row):
-        if row.op == MEMBER_OP_PREDICT_PROBA:
-            # (the logs of the probabilities, read as probabilities are)
-            return seam_msel_scorer_value(route, cluster, label_words, plain, truth, response, count, 0, cols, positive,
-                                          notices)
-        if row.family == _F_HINGE or row.family == _F_TOP_K:
-            raise Error("ValueError: y should be a 1d array, got an array of shape " + shape + " instead.")
-        if not labels.numbers:
-            raise Error(SCORER_NUMERIC_WORDS)
-        if not indicator:
-            if row.family == _F_ROC or row.family == _F_AP:
-                raise Error("ValueError: multiclass-multioutput format is not supported")
-            raise Error("ValueError: Multioutput target data is not supported with label binarization")
-        # the predicted labels as each output's (1 - label, label) columns, which the row reads as probabilities
-        var codes = _codes_of(response, count * outs)
-        var block = List[Float32](length=max(2 * count * outs, 1), fill=0.0)
-        for i in range(count):  # driver-loop: over the side's rows
-            var first = 0
-            for j in range(outs):  # small-loop(the outputs)
-                var label = labels.values[first + Int(codes[i * outs + j])]
-                block[2 * (i * outs + j)] = Float32(1.0) - label
-                block[2 * (i * outs + j) + 1] = label
-                first += counts[j]
-        plain.op = MEMBER_OP_PREDICT_PROBA
-        for j in range(outs):  # small-loop(the outputs)
-            if counts[j] != 2:
-                raise Error("ValueError: Got predictions of an output with one class, but need two classes.")
-        plain.mheld_at = 0
-        var value = seam_msel_scorer_value(route, cluster, label_words, plain, truth, Int(block.unsafe_ptr()), count, 0,
-                                           2 * outs, positive, notices)
-        _ = len(block)  # read by the program above
-        return value
-    # a label or clustering metric over the probabilities: each output's last column, or the list of them
-    if row.family == _F_CLUSTER:
-        raise Error("ValueError: labels_true must be 1D: shape is " + shape)
-    var paired = indicator and cols == 2 * outs
-    if not paired:
-        raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(count) + ", "
-                    + String(outs) + "]")
-    var given = _floats_of(response, count * cols)
-    var picked = List[Float32](length=max(count * outs, 1), fill=0.0)
-    var called = List[Int32](length=max(count * outs, 1), fill=Int32(0))
-    for i in range(count):  # driver-loop: over the side's rows
-        var first = 0
-        for j in range(outs):  # small-loop(the outputs)
-            var v = given[i * cols + 2 * j + 1]
-            picked[i * outs + j] = v
-            called[i * outs + j] = Int32(1) if v == labels.values[first + 1] else Int32(0)
-            first += counts[j]
-    if not _integral(picked, count * outs):
-        raise Error("ValueError: Classification metrics can't handle a mix of multilabel-indicator and "
-                    + "continuous-multioutput targets")
-    plain.op = MEMBER_OP_PREDICT
-    var value = seam_msel_scorer_value(route, cluster, label_words, plain, truth, Int(called.unsafe_ptr()), count, 0, outs,
-                                       positive, notices)
-    _ = len(called)  # read by the program above
     return value
