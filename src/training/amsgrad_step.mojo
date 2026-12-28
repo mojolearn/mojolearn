@@ -17,6 +17,7 @@ from core.device_plan import DevicePlan
 from core.driver_device_ctx import MULTI_GPU_DRIVER_CTX, driver_caller_device, driver_rank_ctx  # lane w1065
 from core.host_parallel import host_parallelize
 from core.hostptr import copy_f32
+from core.step_words import StepInt32s
 from training.accumulate_multi_gpu import parallel_accumulate_host
 from training.amsgrad_kernel import AMSGRAD_TPB, adam_amsgrad_kernel, amsgrad_grid_for
 from training.amsgrad_scalars import amsgrad_step_scalars
@@ -188,9 +189,9 @@ def _sharded_step(
     for rank in range(devices):  # driver-loop: over the plan's devices (their contexts, once a step)
         contexts.append(driver_rank_ctx[MULTI_GPU_DRIVER_CTX](plan, caller, rank))
     var stepped = List[Float32](unsafe_uninit_length=4 * n)  # p, m, v and the maximum, n values each
-    var failed = List[Int](length=devices, fill=0)
+    var failed = List[Int32](length=devices, fill=0)
     var cp = rebind[MutPointer[DeviceContext, MutUntrackedOrigin]](contexts.unsafe_ptr())
-    var fp = rebind[MutPointer[Int, MutUntrackedOrigin]](failed.unsafe_ptr())
+    var fp = StepInt32s(failed.unsafe_ptr())
     var sp = rebind[F32P](stepped.unsafe_ptr())
 
     def _rank(rank: Int) {imm cp, imm fp, imm sp, imm p, imm g, imm m, imm v, imm x, imm n, imm devices, imm hy, imm lr64,
@@ -221,7 +222,7 @@ def _sharded_step(
             _ = dv^
             _ = dx^
         except:
-            fp[unsafe_offset=rank] = 1
+            fp.store(rank, 1)
             try:
                 own.synchronize()  # the queued copies read and write the host words: done before the rank ends
             except:

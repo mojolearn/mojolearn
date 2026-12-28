@@ -1,10 +1,10 @@
 diff --git a/sequence/half_adafactor.mojo b/sequence/half_adafactor.mojo
 --- a/sequence/half_adafactor.mojo
 +++ b/sequence/half_adafactor.mojo
-@@ -270,5 +270,5 @@
-             var small = Float32(eps1)
+@@ -328,5 +328,5 @@
+             var at = piece.at + (h.offsets[j] - piece.first) * item
              if piece.code == MEMBER_BF16:
--                if own_eps:
-+                if own_eps and t < 0:  # SABOTAGE w1065-half-adafactor-eps-float32: float32's machine epsilon
-                     small = Float32(0.0078125)  # 2^-7
+-                var small = Float32(0.0078125) if own_eps else given  # 2^-7
++                var small = given  # SABOTAGE w1065-half-adafactor-eps-float32: float32's machine epsilon
                  _half_af_tensor[DType.bfloat16, _WS_DEV](
+                     h.run[0], words, h.span, at, n, rows[j], columns[j], scalars[0], scalars[1], shrink, small, least,

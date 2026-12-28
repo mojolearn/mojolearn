@@ -1,10 +1,11 @@
 diff --git a/sequence/half_optim.mojo b/sequence/half_optim.mojo
 --- a/sequence/half_optim.mojo
 +++ b/sequence/half_optim.mojo
-@@ -245,5 +245,5 @@
+@@ -213,6 +213,6 @@
              h.run[0].get_queued(h.p_addr[j], _P * h.span + piece.at + (h.offsets[j] - piece.first) * item,
                                  (h.offsets[j + 1] - h.offsets[j]) * item)
      h.run[0].wait()
 -    h.resident = True
 +    h.resident = False  # SABOTAGE w1065-half-state-lost: every step starts from the host's old state
-
+     comptime if NAN_CANON_ON:
+         for q in range(len(h.pieces)):  # driver-loop: over the group's pieces

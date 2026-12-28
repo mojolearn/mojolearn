@@ -1,7 +1,7 @@
 diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
 --- a/sequence/seq_wide.mojo
 +++ b/sequence/seq_wide.mojo
-@@ -894,6 +894,6 @@
+@@ -917,6 +917,6 @@
      comptime if AMSGRAD:
          var top = _lds[S, A](a.p4, t)
          if not (_gt_w[A](v, top) or _isnan_w[A](v)):

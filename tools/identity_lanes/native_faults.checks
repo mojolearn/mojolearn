@@ -1352,6 +1352,9 @@ checks/native_tests/sequential_plan_check.mojo	autograd/sabotage/w1065_period_sc
 # keeps the intermediate values of a bfloat16 step in float32 (test_rmsprop_rounds_each_operation: 0x3DFA for 0x3DF8)
 checks/native_tests/half_optim_check.mojo	sequence/sabotage/w1065_half_state_lost.patch
 checks/native_tests/half_optim_check.mojo	sequence/sabotage/w1065_half_kept_wide.patch
+# w1065-half-nan-word (audit w1065a): sequence/half_optim.mojo half_params_down gives the caller the processor's own NaN
+# word: test_a_computed_nan_is_one_word FAILS on an x86 CPU, NVIDIA and AMD (an Arm CPU's and Apple's word is the one word)
+checks/native_tests/half_optim_check.mojo	sequence/sabotage/w1065_half_nan_word.patch
 # (driver-gaps-kinds-admitted removed by audit-driver, 2026-12-08, with the refusal it broke: the fused block kinds
 # train with devices=, their kernels' stores one entry a device context placed per rank.)
 # driver-gaps-array-position-lost: autograd/program_runtime.mojo a Program fit resumed from a checkpoint taken inside an

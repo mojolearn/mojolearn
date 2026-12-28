@@ -196,10 +196,14 @@ from training.optimizer_device_mean import (  # lane w703c: microbatch and repli
     DeviceMean, device_mean, MEAN_FOLD, MEAN_SCALE, MEAN_TREE, MEAN_HOST,
 )
 from core.member_dtypes import member_dtype_bytes, member_dtype_name  # lane w600a: a gradient vector's item size, cut into views
+from core.schedule_words import SCHEMA_NONE_NAN_BITS  # audit w1065a: a None inside a pair of numbers
 # lane w1065: float16 and bfloat16 parameters
 from core.member_dtypes import MEMBER_F16, MEMBER_BF16
 from sequence.half_optim import HalfOptim, half_optim_open, half_optim_step, half_optim_down, half_words, words_of_half
-from sequence.half_adafactor import half_adafactor_open, half_adafactor_step, half_adafactor_down
+from sequence.half_adafactor import (
+    half_adafactor_open, half_adafactor_step, half_adafactor_down, half_lamb_open, half_lamb_begin, half_lamb_cell,
+    half_lamb_norms, half_lamb_clip, half_lamb_step,
+)
 from sequence.ops import OPT_SGD, OPT_ADAM, OPT_ADAMW, OPT_ADAM_AMSGRAD, OPT_ADAMW_AMSGRAD
 # lane w600a: the copies a Sequential's parameters() handed out, refused at an array bind (a leaf)
 from sequence.param_copy_registry import param_copy_key_start, param_copy_key_add, param_copy_seen
@@ -317,8 +321,10 @@ comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _VP = MutPointer[SchemaValue, MutUntrackedOrigin]
 comptime _RESULTS = MutPointer[List[ResultArray], MutUntrackedOrigin]
 comptime _ARRAY_INOUT = 512
-#: Adafactor's eps[0] None: the float32 machine epsilon (a float16 or bfloat16 parameter's step reads its own dtype's)
+#: the float32 machine epsilon: what Adafactor's eps[0] None is for a float32 parameter (`_eps_take`)
 comptime _F32_EPS = 1.1920928955078125e-7
+#: OptimSlot.step_query of an optimizer whose parameters are not known to be all float32 (no call's query)
+comptime _STEP_OTHER = -1
 
 # the sequence door's class codes (bindings/sequence_optimizer_native_door.mojo `seq_class`): RMSprop 0, Adagrad 1,
 # Lion 2, Adamax 3, NAdam 4, Adafactor 5, LAMB 6
@@ -568,10 +574,17 @@ struct OptimSlot(Movable, Defaultable):
     # (empty: float32 all, or not known yet after a load), and each group's arena (a sequence group's in its own slot)
     var codes: List[Int]
     var half: List[HalfOptim]
+    # audit w1065a: the query `step` answers with the float32 bodies: Q_STEP once every parameter is known to be float32
+    # (`_half_codes`), else _STEP_OTHER, which no call carries (`_step_other` takes the step)
+    var step_query: Int
+    # audit w1065a: Adafactor's eps[0] is None (each parameter's dtype's machine epsilon); fp[1] then holds float32's
+    var eps_none: Bool
 
     def __init__(out self):
         self.codes = List[Int]()
         self.half = List[HalfOptim]()
+        self.step_query = _STEP_OTHER
+        self.eps_none = False
         self.live = ModuleLive()
         self.saved64 = List[List[Float64]]()
         self.saved32 = List[List[Float32]]()
@@ -670,7 +683,7 @@ def _is_nan(x: Float64) -> Bool:
 # (core/shared_slot.mojo THE RULE: a recorded layout never changes under its name, released or not).
 # V7 / 7 (lane w703c): OptimSlot gained `combined` (the device buffers of combined gradients), ModuleLive `own_device`
 # V8 / 8 (lane w776): OptimSlot gained `saved64`, `saved32`, `saved_say` and `rejoin` (the saved parts)
-# V9 / 9 (lane w1065): OptimSlot gained `codes` and `half` (float16 and bfloat16 parameters)
+# V9 / 9 (lane w1065): OptimSlot gained `codes`, `half` and `step_query` (float16 and bfloat16 parameters), `eps_none`
 comptime _STORE = MemberStore[OptimSlot, "MojolearnNnOptimMemberStoreV9", 9, "NN_OPTIM", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[OptimSlot, MutUntrackedOrigin]
 
@@ -946,8 +959,8 @@ def _device_array_refuse(what: String, arr: _Arrays, i: Int, written: Bool) rais
 
 
 def _half_codes(slot: _SlotPtr, arr: _Arrays, J: Int):
-    """The held parameters' dtypes into the slot when one of them is not float32 (a bind, an added group, or the first
-    step after a load). Once each."""
+    """The held parameters' dtypes into the slot when one of them is not float32, and which body `step` runs from here on
+    (`step_query`): a bind, an added group, or the first step after a load. Once each."""
     slot[].codes.clear()
     var half = False
     for j in range(J):  # driver-loop: over the parameter tensors (their dtypes)
@@ -955,13 +968,23 @@ def _half_codes(slot: _SlotPtr, arr: _Arrays, J: Int):
         slot[].codes.append(arr.code(j))
     if not half:
         slot[].codes.clear()
+    slot[].step_query = _STEP_OTHER if half else Q_STEP
 
 
-@always_inline
-def _half_call(slot: _SlotPtr, arr: _Arrays) -> Bool:
-    """This step's parameters are not all float32: two tests a step."""
-    return len(slot[].codes) > 0 or (arr.count > 0 and _half_kind(slot[].kind) and arr.code(0) != MEMBER_F32
-                                     and _half_ok(arr, 0))
+def _step_other(slot: _SlotPtr, call: _CallPtr) raises:
+    """`step` when the parameters are not known to be all float32: float16 or bfloat16 ones, or the first step after a
+    load, whose arrays say it. The float32 bodies are reached before this one and test nothing for it."""
+    if slot[].bound and len(slot[].codes) == 0:
+        var arr = _Arrays(call)
+        var J = _param_count(slot)
+        if arr.count >= J:
+            _half_codes(slot, arr, J)
+    if len(slot[].codes) > 0:
+        _half_step(slot, call)
+    elif _torch(slot[].kind):  # (nothing bound, or too few arrays: refused there)
+        _step_torch(slot, call, Q_STEP)
+    else:
+        _seq_step(slot, call)
 
 
 def _half_state(slot: _SlotPtr, gi: Int, swapped: Bool) -> List[Int]:
@@ -983,6 +1006,10 @@ def _half_state(slot: _SlotPtr, gi: Int, swapped: Bool) -> List[Int]:
         for i in range(len(s)):  # driver-loop: over the tensors' factors
             factors.append(Int(s[i].unsafe_ptr()) if len(s[i]) > 0 else 0)
         return factors^
+    if slot[].kind == OPTIM_LAMB:
+        # its two moments; the third range is the step's update, never the host's (0)
+        var moments: List[Int] = [Int(s[0].unsafe_ptr()), Int(s[1].unsafe_ptr()), 0]
+        return moments^
     var three: List[Int] = [Int(s[2 if swapped else 0].unsafe_ptr()), Int(s[1].unsafe_ptr()),
                             Int(s[0 if swapped else 2].unsafe_ptr())]
     return three^
@@ -1053,6 +1080,8 @@ def _half_arrays(slot: _SlotPtr, arr: _Arrays, gi: Int, first: Int, sizes: List[
             var columns = List[Int]()
             _half_factor_shapes(slot, rows, columns)
             half_adafactor_open(slot[].half[gi], sizes, columns)
+        elif slot[].kind == OPTIM_LAMB:
+            half_lamb_open(slot[].half[gi], sizes)
         else:
             half_optim_open(slot[].half[gi], sizes, ranges)
         slot[].half[gi].swapped = swapped
@@ -1061,7 +1090,8 @@ def _half_arrays(slot: _SlotPtr, arr: _Arrays, gi: Int, first: Int, sizes: List[
 def _half_step(slot: _SlotPtr, call: _CallPtr) raises:
     """`step(grads)` of an optimizer whose parameters are float16 or bfloat16 (float32 ones among them too): torch's
     step in each parameter's own dtype, its state in that dtype. Every array is a host array and each gradient has its
-    parameter's dtype. No max_norm: torch's step has none, and the clip here writes float32 gradients."""
+    parameter's dtype. No max_norm: torch's step has none, and the clip here writes float32 gradients. Every group's
+    arrays are checked before any group steps."""
     _need_bound(slot)
     var arr = _Arrays(call)
     var v = _Vals(call[].values, call[].value_count)
@@ -1072,16 +1102,20 @@ def _half_step(slot: _SlotPtr, call: _CallPtr) raises:
     var J = _param_count(slot)
     if arr.count != 2 * J:
         raise Error(optim_grad_count_text(kind, Q_STEP, slot[].grouped or len(slot[].seq_groups) > 0, arr.count - J, J))
-    if len(slot[].codes) != J:
-        _half_codes(slot, arr, J)
     if not _torch(kind):
         var first = 0
-        for gi in range(_seq_group_count(slot)):  # driver-loop: over parameter groups (one step each)
+        for gi in range(_seq_group_count(slot)):  # driver-loop: over parameter groups (their arrays)
             var gs = _seq_group(slot, gi)
-            _half_step_seq(gs, arr, first, J)
+            _half_arrays_seq(gs, arr, first, J)
             first += len(gs[].sizes)
+        if kind == OPTIM_LAMB:
+            _half_step_lamb(slot)
+            return
+        for gi in range(_seq_group_count(slot)):  # driver-loop: over parameter groups (one step each)
+            _half_step_seq(_seq_group(slot, gi))
         return
-    for gi in range(len(slot[].groups)):  # driver-loop: over parameter groups (one step each)
+    var sgd = kind == OPTIM_SGD
+    for gi in range(len(slot[].groups)):  # driver-loop: over parameter groups (their arrays)
         _host_moments(slot[].groups[gi])
         ref g = slot[].groups[gi]
         if slot[].amsgrad and len(g.vmax) != g.n_total:
@@ -1089,8 +1123,9 @@ def _half_step(slot: _SlotPtr, call: _CallPtr) raises:
         var sizes = List[Int](capacity=g.count)
         for j in range(g.count):  # driver-loop: over the group's tensors
             sizes.append(Int(g.offsets[j + 1]) - Int(g.offsets[j]))
-        var sgd = kind == OPTIM_SGD
         _half_arrays(slot, arr, gi, g.first, sizes, J, 1 if sgd else (3 if slot[].amsgrad else 2), False)
+    for gi in range(len(slot[].groups)):  # driver-loop: over parameter groups (one step each)
+        ref g = slot[].groups[gi]
         var hyper = g.hyper
         var state = _half_state(slot, gi, False)
         if sgd:
@@ -1113,30 +1148,69 @@ def _half_step(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].clip_coef = _nan()
 
 
-def _half_step_seq(slot: _SlotPtr, arr: _Arrays, first: Int, J: Int) raises:
-    """One sequence group's `_half_step`: its step words in `_Run`'s meaning (f1, f2, eps, weight_decay, then RMSprop's
-    momentum or NAdam's momentum_decay), the step count and NAdam's product of mu kept where the float32 step keeps
-    them."""
-    var t = Int(slot[].words[0]) + 1
+@always_inline
+def _half_swapped(slot: _SlotPtr) -> Bool:
+    """A centered RMSprop's order of its buffers (`_half_state`)."""
+    return slot[].kind == OPTIM_RMSPROP and (slot[].flags & 1) != 0
+
+
+def _half_arrays_seq(slot: _SlotPtr, arr: _Arrays, first: Int, J: Int) raises:
+    """One sequence group's `_half_arrays`, its tensors from array `first`."""
     if slot[].kind == OPTIM_ADAFACTOR:
         for i in range(len(slot[].ranks)):  # driver-loop: over the group's tensors (the float32 step's rank rule)
             if arr.rank(first + i) != slot[].ranks[i]:
                 raise Error("ValueError: Adafactor parameter rank changed")
-        _half_arrays(slot, arr, 0, first, slot[].sizes, J, 3, False)
+    _half_arrays(slot, arr, 0, first, slot[].sizes, J, 3, _half_swapped(slot))
+
+
+def _half_step_lamb(slot: _SlotPtr) raises:
+    """LAMB's `_half_step`: every group's arrays up, the clip's one divisor over every group's gradients (timm's
+    `_get_clip_grad_norm`: a norm a tensor, then the norm of them stacked, whose dtype is the tensors' common one, float32
+    when they differ), then each group's step. Nothing is read back but the parameters."""
+    var G = _seq_group_count(slot)
+    var g0 = _seq_group(slot, 0)
+    for gi in range(G):  # driver-loop: over parameter groups (their copies)
+        var gs = _seq_group(slot, gi)
+        half_lamb_begin(gs[].half[0], _half_state(gs, 0, False))
+    var clip = (Int(g0[].words[8]) & 16) != 0
+    var cell = half_lamb_cell(g0[].half[0])
+    if clip:
+        var code = slot[].codes[0]
+        for j in range(1, len(slot[].codes)):  # driver-loop: over the parameter tensors (their dtypes)
+            if slot[].codes[j] != code:
+                code = MEMBER_F32
+        for gi in range(G):  # driver-loop: over parameter groups (their gradients' norms)
+            half_lamb_norms(_seq_group(slot, gi)[].half[0], cell, gi == 0)
+        half_lamb_clip(g0[].half[0], code, cell, g0[].fp[4])
+    for gi in range(G):  # driver-loop: over parameter groups (one step each)
+        var gs = _seq_group(slot, gi)
+        var t = Int(gs[].words[0]) + 1
+        # fp: [beta1, beta2, eps, weight_decay, max_grad_norm]; words[8] the flags
+        half_lamb_step(gs[].half[0], cell, clip, gs[].lr, gs[].fp[0], gs[].fp[1], gs[].fp[2], gs[].fp[3],
+                       Int(gs[].words[8]), t)
+        gs[].words[0] = Int64(t)
+        gs[].words[1] = Int64(t)
+
+
+def _half_step_seq(slot: _SlotPtr) raises:
+    """One sequence group's step over the arrays `_half_arrays_seq` took: its step words in `_Run`'s meaning (f1, f2, eps,
+    weight_decay, then RMSprop's momentum or NAdam's momentum_decay), the step count and NAdam's product of mu kept where
+    the float32 step keeps them."""
+    var t = Int(slot[].words[0]) + 1
+    if slot[].kind == OPTIM_ADAFACTOR:
         var rows = List[Int]()
         var columns = List[Int]()
         _half_factor_shapes(slot, rows, columns)
-        # fp: [beta2_decay, eps[0], eps[1], d, weight_decay]; the float32 epsilon stands for torch's None
-        half_adafactor_step(slot[].half[0], slot[].lr, slot[].fp[0], slot[].fp[1], slot[].fp[1] == _F32_EPS,
+        # fp: [beta2_decay, eps[0], eps[1], d, weight_decay]
+        half_adafactor_step(slot[].half[0], slot[].lr, slot[].fp[0], slot[].fp[1], slot[].eps_none,
                             slot[].fp[2], slot[].fp[3], slot[].fp[4], slot[].flags != 0, t, rows, columns,
                             _half_state(slot, 0, False))
         slot[].words[0] = Int64(t)
         slot[].words[1] = Int64(t)
         return
-    var swapped = slot[].kind == OPTIM_RMSPROP and (slot[].flags & 1) != 0
-    _half_arrays(slot, arr, 0, first, slot[].sizes, J, 3, swapped)
     half_optim_step(slot[].half[0], slot[].seq_kind, slot[].lr, slot[].fp[0], slot[].fp[1], slot[].fp[2], slot[].fp[3],
-                    slot[].fp[4], slot[].flags, _seq_maximizes(slot), t, List[Int32](), _half_state(slot, 0, swapped))
+                    slot[].fp[4], slot[].flags, _seq_maximizes(slot), t, List[Int32](),
+                    _half_state(slot, 0, _half_swapped(slot)))
     slot[].words[0] = Int64(t)
     slot[].words[1] = Int64(t)
     if slot[].kind == OPTIM_NADAM:
@@ -1159,13 +1233,6 @@ def _half_ok(arr: _Arrays, i: Int) -> Bool:
     """Array i is a float16 or bfloat16 host array, not empty (lane w1065)."""
     var code = arr.code(i)
     return (code == MEMBER_F16 or code == MEMBER_BF16) and arr.elements(i) >= 1
-
-
-@always_inline
-def _half_kind(kind: Int) -> Bool:
-    """The optimizers that step float16 and bfloat16 parameters: PyTorch's (LAMB is not one: its parameters are
-    float32)."""
-    return kind != OPTIM_LAMB
 
 
 @always_inline
@@ -1360,6 +1427,29 @@ def _new_groups(mut slot: OptimSlot, w: _Words) raises:
                                 + (w.int_word(_GROUPS_WORD + 2 + 2 * i, 0) << 32))
 
 
+@always_inline
+def _eps_word(eps_none: Bool, value: Float64) -> Float64:
+    """Adafactor's eps[0] as a state dict, a saved part and the kept defaults hold it: NaN for None (no eps is a NaN; a
+    result's numbers have no None), else its value."""
+    return _nan() if eps_none else value
+
+
+@always_inline
+def _eps_take(mut slot: OptimSlot, word: Float64):
+    """`_eps_word` read back (any NaN, a None of a caller's pair included): fp[1] is what a float32 parameter's step
+    reads, so the float32 step tests nothing."""
+    slot.eps_none = _is_nan(word)
+    slot.fp[1] = _F32_EPS if slot.eps_none else word
+
+
+def _eps_admit(eps0: Float64, given: Bool, eps1: Float64) raises:
+    """torch's checks of Adafactor's eps, a NaN refused with a negative one (torch 2.11 _adafactor.py `__init__`)."""
+    if given and not (eps0 >= 0.0):
+        raise Error("ValueError: epsilon1 should be >= 0 but is: " + String(eps0))
+    if not (eps1 >= 0.0):
+        raise Error("ValueError: epsilon2 should be >= 0 but is: " + String(eps1))
+
+
 def _seq_defaults_keep(mut slot: OptimSlot):
     """torch's `defaults` of a sequence optimizer (lane w667): [lr, flags, step_op, the fp words, the stored option
     values] as constructed, never changed after NEW (a load or a schedule changes a group's words, not these): every
@@ -1372,6 +1462,8 @@ def _seq_defaults_keep(mut slot: OptimSlot):
         slot.seq_defaults.append(slot.fp[k])
     for k in range(len(slot.option_values)):  # small-loop(at most six stored options)
         slot.seq_defaults.append(slot.option_values[k])
+    if slot.kind == OPTIM_ADAFACTOR:
+        slot.seq_defaults[4] = _eps_word(slot.eps_none, slot.fp[1])  # (3 + its step word 1)
 
 
 def _new(call: _CallPtr) raises:
@@ -1515,9 +1607,11 @@ def _new(call: _CallPtr) raises:
         var decay = w.word(7, 0.0)
         if beta2_decay > 0 or d < 1 or slot.lr < 0 or decay < 0:
             raise Error("ValueError: Adafactor requires beta2_decay <= 0, d >= 1 and nonnegative lr/weight_decay")
-        var eps0 = w.word(3, 0.0) if w.word(4, 0.0) != 0.0 else _F32_EPS
         # fp: [beta2_decay, eps0, eps1, d, weight_decay] (seq_step's Adafactor floats after lr)
-        slot.fp = [beta2_decay, eps0, w.word(5, 1e-3), d, decay]
+        var given = w.word(4, 0.0) != 0.0
+        _eps_admit(w.word(3, 0.0), given, w.word(5, 1e-3))
+        slot.fp = [beta2_decay, 0.0, w.word(5, 1e-3), d, decay]
+        _eps_take(slot, w.word(3, 0.0) if given else _nan())
         slot.flags = 1 if w.word(8, 0.0) != 0.0 else 0
     else:
         # LAMB
@@ -1637,7 +1731,7 @@ def _seq_bind_one(slot: _SlotPtr, arr: _Arrays, first: Int, J: Int) raises:
     slot[].ranks = List[Int](capacity=J)
     slot[].shapes = List[Int]()
     for i in range(J):  # driver-loop: over the parameter tensors (construction, once)
-        if arr.code(first + i) != MEMBER_F32 and not (_half_kind(slot[].kind) and _half_ok(arr, first + i)):
+        if arr.code(first + i) != MEMBER_F32 and not _half_ok(arr, first + i):
             _refuse_mixed(arr, first + i, optim_kind_name(slot[].kind))
             raise Error("TypeError: sequence params must be C-contiguous float32 buffers")
         var n = arr.elements(first + i)
@@ -1757,6 +1851,8 @@ def _seq_group_new(slot: _SlotPtr) -> OptimSlot:
     g.fp = List[Float64](capacity=nf)
     for k in range(nf):  # small-loop(at most six step words)
         g.fp.append(d[3 + k])
+    if g.kind == OPTIM_ADAFACTOR:
+        _eps_take(g, d[4])
     g.option_values = List[Float64](capacity=len(slot[].options))
     for k in range(len(slot[].options)):  # small-loop(at most six stored options)
         g.option_values.append(d[3 + nf + k])
@@ -1820,7 +1916,8 @@ def _seq_key(slot: _SlotPtr, key: String, v: SchemaValue, where: String) raises:
         if key == "eps":
             if len(v.numbers) != 2:
                 raise Error("ValueError: " + where + ": Adafactor's eps is a pair (eps1, eps2)")
-            slot[].fp[1] = v.numbers[0] if v.numbers[0] == v.numbers[0] else _F32_EPS
+            _eps_admit(v.numbers[0], bitcast[DType.uint64](v.numbers[0]) != SCHEMA_NONE_NAN_BITS, v.numbers[1])
+            _eps_take(slot[], v.numbers[0])
             slot[].fp[2] = v.numbers[1]
             return
         var w = 0 if key == "beta2_decay" else (3 if key == "d" else (4 if key == "weight_decay" else -1))
@@ -1945,6 +2042,7 @@ def _close(slot: _SlotPtr):
     _live_release(slot)  # lane w605: a bound optimizer's block in the model's library (nothing otherwise)
     slot[].codes.clear()  # lane w1065: its float16 / bfloat16 arenas
     slot[].half.clear()
+    slot[].step_query = _STEP_OTHER
     if slot[].worker.joined:
         # lane dist-optim: a joined optimizer freed mid-run drops its connection (the Coordinator refuses the group)
         optimizer_worker_close(slot[].worker)
@@ -3157,7 +3255,7 @@ def _adafactor_state_group(model: _SlotPtr, slot: _SlotPtr, call: _CallPtr, gi: 
     state[p] {"step", "row_var", "col_var"} for a matrix, {"step", "variance"} for a vector; a group of lr,
     beta2_decay, eps, d, weight_decay, foreach, maximize): the group's "state.<base + i>" entries and
     "param_groups.<gi>", the factored state synchronized from the device once (`_seq_sync`, as the `state` read). Was
-    {"t", "lr", "state": a list}. torch's eps[0] None is the float32 machine epsilon here, as the step reads it. True
+    {"t", "lr", "state": a list}. torch's eps[0] None is a NaN here (`_eps_word`; a load reads it back). True
     when an entry was written. Once per group per call (lane w667: the group's indices from `base`)."""
     _seq_sync(slot)
     var t = Int(slot[].words[0])
@@ -3351,7 +3449,7 @@ def _seq_group_options(slot: _SlotPtr, call: _CallPtr, gp: String, base: Int, mu
     elif slot[].kind == OPTIM_ADAFACTOR:
         # fp: [beta2_decay, eps0, eps1, d, weight_decay] (`_new`); flags: maximize
         _put_f64(call, gp + "beta2_decay", slot[].fp[0])
-        _put_pair(call, gp + "eps", slot[].fp[1], slot[].fp[2])
+        _put_pair(call, gp + "eps", _eps_word(slot[].eps_none, slot[].fp[1]), slot[].fp[2])  # (None: NaN)
         nesting.as_tuple(gp + "eps", 2)
         _put_f64(call, gp + "d", slot[].fp[3])
         _put_f64(call, gp + "weight_decay", slot[].fp[4])
@@ -3448,7 +3546,9 @@ def _seq_options_saved(slot: _SlotPtr, v: _Vals, arr: _Arrays, name: String, gi:
         keys = ["betas.0", "betas.1", "eps", "weight_decay"]
     for i in range(len(keys)):  # small-loop(at most five step words)
         var y = _saved_number(v, arr, gp + keys[i], found)
-        saved.append(y if found else slot[].fp[i])
+        if not found:
+            y = _eps_word(slot[].eps_none, slot[].fp[1]) if kind == OPTIM_ADAFACTOR and i == 1 else slot[].fp[i]
+        saved.append(y)
     var mine = slot[].flags != 0 if kind == OPTIM_ADAFACTOR else _seq_maximizes(slot)
     var saved_max = v.dict_number(0, gp + "maximize", found)
     saved.append((1.0 if saved_max != 0.0 else 0.0) if found else (1.0 if mine else 0.0))
@@ -3500,6 +3600,7 @@ def _seq_options_take(slot: _SlotPtr, saved: List[Float64]):
         slot[].fp[i] = saved[m + i]
     var maximize = saved[m + words] != 0.0
     if kind == OPTIM_ADAFACTOR:
+        _eps_take(slot[], saved[m + 1])
         # Adafactor's ascent flag is its state word W_FLAGS (8; sequence/opt_public.mojo), which its step reads
         slot[].flags = 1 if maximize else 0
         slot[].words[8] = Int64(slot[].flags)
@@ -4227,6 +4328,8 @@ def _seq_group_words(slot: _SlotPtr, gi: Int) -> List[Float64]:
                                 Float64(Int(gs[].words[0])), Float64(Int(gs[].words[1])), Float64(Int(gs[].words[8])),
                                 gs[].lr, gs[].initial_lr, Float64(gs[].flags), 1.0 if _seq_maximizes(gs) else 0.0]
     words.extend(gs[].fp.copy())
+    if gs[].kind == OPTIM_ADAFACTOR:
+        words[11] = _eps_word(gs[].eps_none, gs[].fp[1])  # (10 + its step word 1; read back by `_eps_take`)
     words.extend(gs[].option_values.copy())
     for i in range(len(gs[].ranks)):  # small-loop(the group's tensors)
         words.append(Float64(gs[].ranks[i]))
@@ -4461,6 +4564,8 @@ def _seq_put_group(slot: _SlotPtr, gi: Int, at: Int, words: List[Float64], mut s
     gs[].flags = flags
     for i in range(nf):  # small-loop(at most six step words)
         gs[].fp[i] = words[10 + i]
+    if adafactor:
+        _eps_take(gs[], words[11])
     for i in range(no):  # small-loop(at most six stored options)
         gs[].option_values[i] = words[10 + nf + i]
     if not adafactor and kind != OPTIM_LION and kind != OPTIM_LAMB:
@@ -5915,7 +6020,6 @@ def _add_group_arrays(slot: _SlotPtr, call: _CallPtr, arr: _Arrays) raises:
             if slot[].groups[gi].params_device:
                 raise Error("RuntimeError: " + name + ".add_param_group: the parameters are resident on the device; "
                     + "call params_to_host() first")
-        _half_codes(slot, arr, J + K)  # lane w1065 (a refusal below leaves them one step's reading: `_half_step`)
         var gi = len(slot[].groups)
         var g = TorchGroup()
         g.hyper = slot[].defaults
@@ -5925,6 +6029,7 @@ def _add_group_arrays(slot: _SlotPtr, call: _CallPtr, arr: _Arrays) raises:
         _registry(g, arr, optim_kind_name(kind))
         slot[].groups.append(g^)
         slot[].grouped = True
+        _half_codes(slot, arr, J + K)  # lane w1065
         return
     if len(slot[].seq_groups) == 0:
         _seq_group_split(slot, J)
@@ -5962,6 +6067,7 @@ def _seq_group_split(slot: _SlotPtr, J: Int) raises:
     g.flags = slot[].flags
     g.step_op = slot[].step_op
     g.fp = slot[].fp.copy()
+    g.eps_none = slot[].eps_none
     g.options = slot[].options.copy()
     g.option_values = slot[].option_values.copy()
     g.seq_defaults = slot[].seq_defaults.copy()
@@ -6098,11 +6204,10 @@ def _method(slot: _SlotPtr, call: _CallPtr) raises:
 def _method_body(slot: _SlotPtr, call: _CallPtr, query: Int, kind: Int) raises:
     """The methods that read the optimizer's registry and state (`_method`'s dispatch after the settings): the steps,
     the state's export and load, the resident parameters' I/O and the distributed step."""
-    if query == Q_STEP and _half_call(slot, _Arrays(call)):
-        _half_step(slot, call)  # lane w1065: float16 or bfloat16 parameters
-        return
+    # (`step_query` is Q_STEP for float32 parameters, chosen at the bind; any other `step` falls to `_step_other`, after
+    # every test of a served query, so a float32 step makes the tests it always made)
     if _torch(kind):
-        if query == Q_STEP or query == Q_STEP_ACCUMULATED or query == Q_STEP_DEVICE:
+        if query == slot[].step_query or query == Q_STEP_ACCUMULATED or query == Q_STEP_DEVICE:
             _step_torch(slot, call, query)
         elif query == Q_STATE_DICT:
             _state_dict_torch(slot, call)
@@ -6115,10 +6220,12 @@ def _method_body(slot: _SlotPtr, call: _CallPtr, query: Int, kind: Int) raises:
         elif query >= Q_STEP_ALL_REDUCE and query <= Q_LEAVE:
             # lane dist-optim: reached only after every existing query's test (nothing added before them)
             _distributed(slot, call, query)
+        elif query == Q_STEP:
+            _step_other(slot, call)
         else:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: " + optim_kind_name(kind) + " has no method query " + String(query))
         return
-    if query == Q_STEP:
+    if query == slot[].step_query:
         _seq_step(slot, call)
     elif query == Q_STATE_DICT:
         _seq_state_dict(slot, call)
@@ -6128,6 +6235,8 @@ def _method_body(slot: _SlotPtr, call: _CallPtr, query: Int, kind: Int) raises:
         _seq_state_items(slot, call)
     elif query >= Q_STEP_ALL_REDUCE and query <= Q_LEAVE:
         _distributed(slot, call, query)
+    elif query == Q_STEP:
+        _step_other(slot, call)
     else:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: " + optim_kind_name(kind) + " has no method query " + String(query))
 

@@ -1390,6 +1390,11 @@ def _fit_c_source(slot: _SlotP, call: _CallP, partial: Bool) raises:
     if fitted and width != Int(slot[].scalars[2]):
         raise Error("ValueError: the source's records have " + String(width) + " features; the model was fitted on "
                     + String(Int(slot[].scalars[2])))
+    if fitted and slot[].multilabel:
+        # (audit w1065a: the softmax loss trained on from a multilabel network's logistic outputs) a source's targets are
+        # one class a sequence, and a step of a fitted network keeps its kind of target (`_fit_c_views`)
+        raise Error("ValueError: this " + estimator + " was fitted on a label indicator: partial_fit(source=) trains one "
+            + "class a sequence; give partial_fit y of shape (n_samples, " + String(Int(slot[].scalars[4])) + ")")
     # partial_fit continues at the position its state saved, on the same sealed data, plan and fields
     if fitted and len(slot[].stream) >= SOURCE_PART_WORDS:
         var part = source_part_load(_I64P(unsafe_from_address=Int(slot[].stream.unsafe_ptr())))
@@ -1503,7 +1508,8 @@ def _fit_c_source(slot: _SlotP, call: _CallP, partial: Bool) raises:
                     + "no part of a stream is held out (validation_fraction holds out the end of an array)")
     var restore = (not partial) and nv > 0 and raw[unsafe_offset=9] == 0.0
     var n_params = xseq_run_rnn_param_count_dirs(Int(w[unsafe_offset=1]), width, Int(w[unsafe_offset=2]), Int(w[unsafe_offset=3]), outputs, dirs)
-    var warm = (raw[unsafe_offset=18] != 0.0 or partial) and slot[].fitted and len(slot[].params) == n_params
+    var warm = ((raw[unsafe_offset=18] != 0.0 or partial) and slot[].fitted and len(slot[].params) == n_params
+                and not slot[].multilabel)
     var resume = partial and warm and len(slot[].opt) == 3 * n_params + 4
     var v_epochs = max(1, (first + total) // nb)
     # the carried monitor (Python's `_stream_monitor_`): copied out of the curve `_fit_stream` replaces

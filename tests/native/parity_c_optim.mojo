@@ -50,7 +50,7 @@ from checks.native_tests.testsuite_base import require
 from native.parity_b_common import (
     Kw, Failures, pb_new, pb_free, pb_new_refusal, pb_attr, pb_set_params_refusal, f64s, has_words, fl,
 )
-from mojo_api.capi_extern import MEMBER_F16, MEMBER_F64, CAPI_NONE_NAN_BITS, VENDOR_CPU, MODE_IDENTICAL
+from mojo_api.capi_extern import MEMBER_F64, CAPI_NONE_NAN_BITS, VENDOR_CPU, MODE_IDENTICAL
 from mojo_api.capi_pack import core_column
 from native.parity_c_common import (
     Block, pc_call, pc_fit, call0, call0_refusal, field_at, field_values, field_text, data_names, put_ints,
@@ -1060,12 +1060,12 @@ def check_refusals() raises:
                  "Adam(dropout=)")
     refused_with(_made_refusal(String("Adam"), kw_bool("distributed", True), p), "average the replicas' gradients with step_all_reduce",
                  "Adam(distributed=)")
-    # a float64 parameter is refused, not cast, and Adafactor takes no float16 one (lane w1065: the elementwise
-    # optimizers step it, checks/native_tests/half_optim_check.mojo)
-    var dtypes: List[Int] = [MEMBER_F16, MEMBER_F64]
+    # a float64 parameter is refused, not cast, by both registries (float16 and bfloat16 ones are stepped:
+    # checks/native_tests/half_optim_check.mojo)
+    var dtypes: List[Int] = [MEMBER_F64, MEMBER_F64]
     var kinds: List[String] = ["Adafactor", "Adam"]
     var words: List[String] = ["float32", "pass float32 arrays"]
-    for d in range(2):  # small-loop(2 dtypes)
+    for d in range(2):  # small-loop(2 optimizers)
         var hd = opt_new(kinds[d], Kw())
         try:
             var bd = Block()

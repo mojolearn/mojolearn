@@ -1,7 +1,7 @@
 diff --git a/sequence/half_optim.mojo b/sequence/half_optim.mojo
 --- a/sequence/half_optim.mojo
 +++ b/sequence/half_optim.mojo
-@@ -242,7 +242,7 @@
+@@ -210,7 +210,7 @@
          var piece = h.pieces[q]
          var item = half_item(piece.code)
          for j in range(piece.tensor, piece.tensor + piece.tensors):  # driver-loop: over its tensors (one copy each)

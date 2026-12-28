@@ -232,12 +232,11 @@ struct AmpBlock(ImplicitlyCopyable, Movable):
 def amp_cell_open_blocks[E: Exec](mut ex: E, scale: Float32, tracker: Int, skipped: Int,
                                   blocks: List[AmpBlock]) raises -> FP:
     """Lane w1065: the cell of a scaled Program.fit, a block an AmpBlock at its own count and products: allocated and
-    filled once a fit (one upload). The cell's own counter starts at the first block's count."""
+    filled once a fit (one upload). The cell's own counter stays 0: every step reads its block's."""
     var w = List[Float32](length=amp_cell_words(len(blocks)), fill=Float32(0.0))
     w[AMP_CELL_SCALE] = scale
     w[AMP_CELL_TRACKER] = Float32(tracker)
     w[AMP_CELL_SKIPPED] = Float32(skipped)
-    w[AMP_CELL_TAKEN] = Float32(blocks[0].taken)
     for g in range(len(blocks)):  # driver-loop: over the step's blocks (once a fit)
         var at = amp_group_at(g)
         w[at + AMP_GROUP_TAKEN] = Float32(blocks[g].taken)
@@ -433,8 +432,8 @@ def amp_step2[E: Exec](
 
 
 def amp_prepare_take[E: Exec](mut ex: E, cell: FP) raises:
-    """A grouped step's head (amp-fix; lane core-asks made it one body for Sequential's and a session program's
-    grouped steps): one AMP_PREP_TAKE thread advances the shared taken-step counter (nothing on a skipped step)."""
+    """The head of Sequential's grouped step (amp-fix; a session program's blocks count for themselves): one
+    AMP_PREP_TAKE thread advances the shared taken-step counter (nothing on a skipped step)."""
     var head = Args()
     head.p0 = cell
     head.i1 = AMP_PREP_TAKE
@@ -445,7 +444,7 @@ def amp_prepare_group[E: Exec](mut ex: E, cell: FP, g: Int, family: Int, kind: I
                                f1: Float32, f2: Float32, f7: Float32) raises:
     """Group g's prepare thread (amp-fix): its running products advanced and its step scalars written into its block
     of the cell (`family` AMP_PREP_OPT with the op_opt `kind`, or AMP_PREP_LAMB), at the block's own count, its rate
-    `lr`. One thread a group a step, after `amp_prepare_take`. NAdam's scalars (a block of a session program's step,
+    `lr`. One thread a group a step. NAdam's scalars (a block of a session program's step,
     lane w1065) are the float64 prepare's, as `amp_prepare_opt` launches them."""
     var q = Args()
     q.p0 = cell

@@ -22,6 +22,7 @@ and pieces only."""
 from checks.numerics import identical_mul64, identical_pow64
 from core.member_dtypes import MEMBER_F32, MEMBER_F16, MEMBER_BF16
 from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_BFLOAT
+from core.nan_canon import NAN_CANON_ON, nan_canon_words
 from sequence.seq_wide import (
     WideRun, WideConfig, WArgs, _Run, _opt_launch, _bp, _take, _WS_DEV, wide_word, wide_host, W_SCALE, W_CAST_IN,
 )
@@ -183,6 +184,45 @@ def half_optim_down(mut h: HalfOptim, state: List[Int]) raises:
         _state_words(h, state, False)
 
 
+def half_optim_up(mut h: HalfOptim, state: List[Int]) raises:
+    """The host words into the arena when they are the newest (nothing otherwise). Queued."""
+    if not h.resident:
+        _state_words(h, state, True)
+
+
+def half_arrays_up(mut h: HalfOptim) raises:
+    """The step's parameters and gradients into their ranges, a copy each. Queued."""
+    for q in range(len(h.pieces)):  # driver-loop: over the group's pieces
+        var piece = h.pieces[q]
+        var item = half_item(piece.code)
+        for j in range(piece.tensor, piece.tensor + piece.tensors):  # driver-loop: over its tensors (two copies each)
+            var at = piece.at + (h.offsets[j] - piece.first) * item
+            var nbytes = (h.offsets[j + 1] - h.offsets[j]) * item
+            h.run[0].put(_P * h.span + at, h.p_addr[j], nbytes)
+            h.run[0].put(_G * h.span + at, h.g_addr[j], nbytes)
+
+
+def half_params_down(mut h: HalfOptim) raises:
+    """The end of a step: the parameters into the caller's arrays, a copy each and one wait; the arena's state is the
+    newest from here. A NaN a step computed is a different word on each vendor: `identical` writes its dtype's one word
+    (core/nan_canon.mojo, the pass over the pages just copied; a bfloat16 word has it from its rounding)."""
+    for q in range(len(h.pieces)):  # driver-loop: over the group's pieces
+        var piece = h.pieces[q]
+        var item = half_item(piece.code)
+        for j in range(piece.tensor, piece.tensor + piece.tensors):  # driver-loop: over its tensors (one copy each)
+            h.run[0].get_queued(h.p_addr[j], _P * h.span + piece.at + (h.offsets[j] - piece.first) * item,
+                                (h.offsets[j + 1] - h.offsets[j]) * item)
+    h.run[0].wait()
+    h.resident = True
+    comptime if NAN_CANON_ON:
+        for q in range(len(h.pieces)):  # driver-loop: over the group's pieces
+            var piece = h.pieces[q]
+            if piece.code == MEMBER_BF16:
+                continue
+            for j in range(piece.tensor, piece.tensor + piece.tensors):  # driver-loop: over its tensors (one pass each)
+                _ = nan_canon_words(h.p_addr[j], piece.code, h.offsets[j + 1] - h.offsets[j])
+
+
 def _step_run[S: DType, DEV: Bool](
     mut rt: WideRun[DEV], cfg: WideConfig, r: _Run, t: Int, mut mu: Float64, maximize: Bool, span: Int, at: Int,
 ) raises:
@@ -206,8 +246,7 @@ def half_optim_step(
     and the scalars are sequence/seq_wide.mojo's (`_opt_launch`: OPT_* codes; f1, f2, f7 and flags in `_Run`'s
     meaning). `started`: SGD's tensors whose momentum buffer exists (a new buffer is the gradient, torch's
     `torch.clone(grad)`); empty for every other optimizer. `state`: the host words, read when they are the newest."""
-    if not h.resident:
-        _state_words(h, state, True)
+    half_optim_up(h, state)
     if opt == OPT_NADAM and h.mu_t != t - 1:
         # after a load: the product of the steps taken
         h.mu = 1.0
@@ -215,14 +254,7 @@ def half_optim_step(
             h.mu = identical_mul64(h.mu, identical_mul64(
                 f1, 1.0 - identical_mul64(0.5, identical_pow64(0.96, Float64(k) * f7))))
     h.cfg.opt = opt
-    for q in range(len(h.pieces)):  # driver-loop: over the group's pieces
-        var piece = h.pieces[q]
-        var item = half_item(piece.code)
-        for j in range(piece.tensor, piece.tensor + piece.tensors):  # driver-loop: over its tensors (one copy each)
-            var at = piece.at + (h.offsets[j] - piece.first) * item
-            var nbytes = (h.offsets[j + 1] - h.offsets[j]) * item
-            h.run[0].put(_P * h.span + at, h.p_addr[j], nbytes)
-            h.run[0].put(_G * h.span + at, h.g_addr[j], nbytes)
+    half_arrays_up(h)
     var mu = h.mu
     for q in range(len(h.pieces)):  # driver-loop: over the group's pieces
         var piece = h.pieces[q]
@@ -248,14 +280,7 @@ def half_optim_step(
             j = stop
     h.mu = mu
     h.mu_t = t
-    for q in range(len(h.pieces)):  # driver-loop: over the group's pieces
-        var piece = h.pieces[q]
-        var item = half_item(piece.code)
-        for j in range(piece.tensor, piece.tensor + piece.tensors):  # driver-loop: over its tensors (one copy each)
-            h.run[0].get_queued(h.p_addr[j], _P * h.span + piece.at + (h.offsets[j] - piece.first) * item,
-                                (h.offsets[j + 1] - h.offsets[j]) * item)
-    h.run[0].wait()
-    h.resident = True
+    half_params_down(h)
 
 
 def words_of_half(code: Int, src: Int, dst: Int, n: Int):

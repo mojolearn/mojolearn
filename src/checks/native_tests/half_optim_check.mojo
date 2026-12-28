@@ -11,11 +11,17 @@ the driver is built for. Every value is worked by hand from torch.optim's single
   rmsprop    alpha 0.75, eps 0, lr 0.25, g = 2 twice, bfloat16 w = 1: the average is 1, w = 0.5; then the average is
              1.75, whose root 1.3228757 is 1.3203125 in bfloat16 (169 / 128), and w = 0.5 - 0.25 * 2 / 1.3203125 =
              0.1213018, which is 0.12109375 (248 / 2048: 0x3DF8). Rounding only the last result gives 250 / 2048.
-Fault arms: sequence/sabotage/w1065_half_kept_wide.patch (rmsprop), w1065_half_state_lost.patch (momentum)."""
+Fault arms: sequence/sabotage/w1065_half_kept_wide.patch (rmsprop), w1065_half_state_lost.patch (momentum),
+w1065_half_nan_word.patch (the NaN)."""
+from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.member_dtypes import MEMBER_F32, MEMBER_F16, MEMBER_BF16
-from sequence.half_adafactor import half_adafactor_open, half_adafactor_step, half_adafactor_down
+from core.nan_canon import NAN_CANON_ON
+from sequence.half_adafactor import (
+    half_adafactor_open, half_adafactor_step, half_adafactor_down, half_lamb_open, half_lamb_begin, half_lamb_cell,
+    half_lamb_norms, half_lamb_clip, half_lamb_step,
+)
 from sequence.half_optim import HalfOptim, half_optim_open, half_optim_step, half_optim_down
 from sequence.ops import OPT_SGD, OPT_RMSPROP
 
@@ -130,8 +136,83 @@ def test_adafactor() raises:
     _ = len(b) + len(gb) + len(f) + len(gf) + len(w) + len(gw) + len(s)
 
 
+def _lamb(clip: Bool, start: Float32, half_start: UInt16, half_g: UInt16, g: Float32, half: UInt16, word: Float32) raises:
+    """One LAMB step (lr 0.5, betas 0.5 and 0.5, eps 1, no weight decay) of a float16 and a float32 value in one group."""
+    var f: List[UInt16] = [half_start]
+    var w: List[Float32] = [start]
+    var gf: List[UInt16] = [half_g]
+    var gw: List[Float32] = [g]
+    var h = HalfOptim()
+    h.p_addr = [Int(f.unsafe_ptr()), Int(w.unsafe_ptr())]
+    h.g_addr = [Int(gf.unsafe_ptr()), Int(gw.unsafe_ptr())]
+    h.now = [MEMBER_F16, MEMBER_F32]
+    var sizes: List[Int] = [1, 1]
+    half_lamb_open(h, sizes)
+    var s = List[Float32](length=4, fill=Float32(0))  # the first moments, then the second
+    var at = Int(s.unsafe_ptr())
+    var state: List[Int] = [at, at + 8, 0]
+    half_lamb_begin(h, state)
+    var cell = half_lamb_cell(h)
+    if clip:
+        half_lamb_norms(h, cell, True)
+        half_lamb_clip(h, MEMBER_F32, cell, 1.0)
+    half_lamb_step(h, cell, clip, 0.5, 0.5, 0.5, 1.0, 0.0, 4 | 8, 1)
+    require(f[0] == half, "lamb's float16 value " + String(f[0]))
+    require(abs(w[0] - word) < Float32(1e-6), "lamb's float32 value " + String(w[0]))
+    require(gf[0] == half_g and gw[0] == g, "lamb wrote a gradient")
+    if not clip:
+        half_optim_down(h, state)
+        require(s[0] == Float32(1) and s[1] == Float32(1) and s[2] == Float32(2) and s[3] == Float32(2),
+                "lamb's moments " + String(s[0]) + " " + String(s[1]) + " " + String(s[2]) + " " + String(s[3]))
+    _ = len(f) + len(w) + len(gf) + len(gw) + len(s)
+
+
+def test_lamb() raises:
+    # both values 1 with the gradient 2: m = 1, v = 2, the denominator sqrt(2) / sqrt(0.5) + 1 = 3, the update 2 / 3.
+    # FLOAT16: sqrt(2) is 1448 / 1024, over 0.7071068 it is 2 there; 2 / 3 is 1365 / 2048; 1 - 1365 / 4096 = 1365.5 / 2048, a
+    # tie to the even 1366 / 2048 (0x3956). FLOAT32: 2 / 3.
+    _lamb(False, 1.0, 0x3C00, 0x4000, 2.0, 0x3956, 0.6666667)
+
+
+def test_lamb_one_clip_over_dtypes() raises:
+    # both values 2, the gradients 3 (float16) and 4 (float32): the norm of both, 5, divides both.
+    # FLOAT16: 3 / 5 is 1229 / 2048, m 1229 / 4096, v 1475 / 8192, its root 1738 / 4096, over 0.7071068 it is 1229 / 2048, plus
+    # 1 a tie to 1638 / 1024, the update 1537 / 4096, 2 - 1537 / 8192 = 1855.8 / 1024: 1856 / 1024 = 1.8125 (0x3F40).
+    # FLOAT32: 0.8 / 1.8 = 0.4444444, 2 - 0.2222222 = 1.7777778.
+    _lamb(True, 2.0, 0x4000, 0x4200, 4.0, 0x3F40, 1.7777778)
+
+
+def test_a_computed_nan_is_one_word() raises:
+    # inf - 0.5 inf is a NaN whose word each processor chooses (0xFFC00000 on x86, 0x7FC00000 on Arm); `identical` gives the
+    # caller the one word of the dtype
+    var f: List[UInt16] = [0x7C00]
+    var w: List[Float32] = [bitcast[DType.float32](UInt32(0x7F800000))]
+    var gf: List[UInt16] = [0x7C00]
+    var gw: List[Float32] = [bitcast[DType.float32](UInt32(0x7F800000))]
+    var h = HalfOptim()
+    h.p_addr = [Int(f.unsafe_ptr()), Int(w.unsafe_ptr())]
+    h.g_addr = [Int(gf.unsafe_ptr()), Int(gw.unsafe_ptr())]
+    h.now = [MEMBER_F16, MEMBER_F32]
+    var sizes: List[Int] = [1, 1]
+    half_optim_open(h, sizes, 1)
+    var m = List[Float32](length=2, fill=Float32(0))
+    var state: List[Int] = [Int(m.unsafe_ptr())]
+    var started = List[Int32](length=2, fill=0)
+    half_optim_step(h, OPT_SGD, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0, False, 1, started, state)
+    comptime if NAN_CANON_ON:
+        var word = bitcast[DType.uint32](w[0])
+        require(f[0] == 0x7E00, "a float16 NaN is the word " + String(f[0]))
+        require(word == UInt32(0x7FC00000), "a float32 NaN is the word " + String(word))
+    else:
+        require(w[0] != w[0], "inf - inf is " + String(w[0]))
+    _ = len(f) + len(w) + len(gf) + len(gw) + len(m)
+
+
 def main() raises:
     var suite = TestSuite()
+    suite.test[test_lamb]()
+    suite.test[test_lamb_one_clip_over_dtypes]()
+    suite.test[test_a_computed_nan_is_one_word]()
     suite.test[test_adafactor]()
     suite.test[test_sgd]()
     suite.test[test_sgd_maximize]()

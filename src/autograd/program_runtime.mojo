@@ -42,7 +42,7 @@ from autograd.amp_ops import (
 from autograd.amp_scaler import AmpScaler, amp_scaler_tracker
 # lane core-asks (item 4): the grouped scaled fit (each group's block of the cell, autograd/amp.mojo amp-fix)
 from autograd.amp import (
-    AmpBlock, amp_cell_open_blocks, amp_cell_words, amp_prepare_take, amp_prepare_group, amp_group_scalars_at,
+    AmpBlock, amp_cell_open_blocks, amp_cell_words, amp_prepare_group, amp_group_scalars_at,
 )
 from autograd.amp_ops import (
     AMP_PREP_OPT, AMP_GROUP_TAKEN, AMP_GROUP_PW1, AMP_GROUP_PW2, AMP_GROUP_MU, AMP_CELL_SKIPPED, amp_group_at,
@@ -954,12 +954,11 @@ def _fit_scaled_step[E: Exec & Movable & Deinitable, grouped: Bool](
             ca.f0 = cfg.clip_value
             s.ex.launch[OP_NNO_CLIP_APPLY](ca, p.param_shapes[chosen[c]].count())
     var blocks = len(amp.blocks)
-    if blocks > 0:
-        amp_prepare_take(s.ex, amp.cell)
-        for b in range(blocks):  # driver-loop: over the step's blocks (one prepare thread each)
-            var bcfg = s.opts[amp.blocks[b].optimizer].cfg
-            amp_prepare_group(s.ex, amp.cell, b, AMP_PREP_OPT, bcfg.kind, False,
-                              rates[amp.blocks[b].group] if grouped else lr, bcfg.f1(), bcfg.f2(), bcfg.f7())
+    # (every count is a block's own: the cell's shared one is Sequential's grouped step's and is not advanced here)
+    for b in range(blocks):  # driver-loop: over the step's blocks (one prepare thread each)
+        var bcfg = s.opts[amp.blocks[b].optimizer].cfg
+        amp_prepare_group(s.ex, amp.cell, b, AMP_PREP_OPT, bcfg.kind, False,
+                          rates[amp.blocks[b].group] if grouped else lr, bcfg.f1(), bcfg.f2(), bcfg.f7())
     var prepared = blocks > 0
     for j in range(len(params)):  # driver-loop: over optimizer parameter updates
         if not selected[j]:

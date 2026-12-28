@@ -1,7 +1,7 @@
 diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
 --- a/sequence/seq_wide.mojo
 +++ b/sequence/seq_wide.mojo
-@@ -733,6 +733,6 @@
+@@ -740,6 +740,6 @@
  def _rnd[S: DType, A: DType](v: Scalar[A]) -> Scalar[A]:
      """v rounded to the storage type and back: a stored intermediate tensor (the identity for float64)."""
      comptime if S == DType.bfloat16:

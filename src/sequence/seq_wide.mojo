@@ -343,11 +343,12 @@ def _bp(addr: Int) -> BP:
 def wide_word[A: DType](v: Float64) -> Int64:
     """The float word of host scalar v in the compute type A (host side only: a float16 model's scalars become
     float32, PyTorch's opmath conversion of a Python float; a float64 model's, on either word type, its binary64
-    bits)."""
+    bits). A float32 word is flushed here, once a launch (audit w1065a, `_lds`' rule: a scalar such as an eps of 1e-40
+    is a float32 subnormal, which a GPU's product reads as 0 and a CPU's does not)."""
     comptime if A == DType.float64 or A == W64:
         return bitcast[DType.int64](v)
     else:
-        return Int64(Int(bitcast[DType.uint32](Float32(v))))
+        return Int64(Int(bitcast[DType.uint32](ftz(Float32(v)))))
 
 
 @always_inline
