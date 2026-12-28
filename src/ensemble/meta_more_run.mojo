@@ -113,7 +113,8 @@ def more_words_ok(kind_ovo: Bool, kind_ecoc: Bool, kind_chain: Bool, kind_self: 
     if kind_fixed:
         return n == FIX_WORDS
     if kind_tuned:
-        return n >= TUN_HEAD and n == TUN_HEAD + Int(words[TUN_GIVEN]) + SCORER_GROUP_WORDS
+        # (a make_scorer's weights stand behind its group, whose reader counts them: `msel_scorer_group_read`)
+        return n >= TUN_HEAD and n >= TUN_HEAD + Int(words[TUN_GIVEN]) + SCORER_GROUP_WORDS
     return n == 0  # FrozenEstimator
 
 

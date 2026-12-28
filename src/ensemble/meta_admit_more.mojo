@@ -78,7 +78,9 @@ from ensemble.meta_more_run import (
     MORE_RESPONSE_PROBA, MORE_RESPONSE_DECISION, TUN_CV_FOLDS, TUN_CV_SPLIT, TUN_CV_PREFIT,
 )
 from core.msel_scorer_words import msel_scorer_group_words
-from model_selection.msel_scorer_spec import msel_named_scorer, msel_scorer_spec_of_handle, msel_scorer_spec_resolve
+from model_selection.msel_scorer_spec import (
+    msel_named_scorer, msel_scorer_spec_of_handle, msel_scorer_spec_resolve, msel_scorer_weights_into,
+)
 from model_selection.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE
 # audit w550-a7a: a float cv of TunedThresholdClassifierCV as the library's StratifiedShuffleSplit spec
 from core.msel_split_words import (
@@ -503,7 +505,10 @@ def _tuned_words(e: SchemaEstimator, given: SchemaGiven, nested: MetaNested, mut
         words.append(listed[i])
     var opts = resolved.opts
     opts.pos_given = resolved.pos_given  # (its class code comes from the fit-time admission: `_more_fit_words`)
-    msel_scorer_group_words(words, code, -1, opts, List[Int32]())
+    var weights = List[Int32]()
+    if resolved.weights.kind != SCHEMA_VALUE_NONE:
+        msel_scorer_weights_into(resolved.weights, weights, opts)
+    msel_scorer_group_words(words, code, -1, opts, weights)
     return words^
 
 

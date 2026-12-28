@@ -13714,7 +13714,7 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
     if opts.param_word >= 0:
         opts.param_word = len(label_words)
         label_words.append(String(opts.param))
-    var row = msel_scorer_row(code, opts, 0)
+    var row = msel_scorer_row(code, opts, Int(chosen.unsafe_ptr()))
     if w[TUN_POSITIVE] != 0.0:
         positive = Int(slot[].more_fit[0 if w[TUN_POSITIVE] == 2.0 else 1]) if len(slot[].more_fit) > 1 else -2
     # a metric of probabilities or decision values (roc_auc, average_precision, neg_log_loss, neg_brier_score) reads the
@@ -13800,6 +13800,7 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(counts)
     _ = len(cols)
     _ = len(numbers)  # the classes' numbers, read through `row` above
+    _ = len(chosen)  # and its weights
     _ = len(all_rows)  # prefit's one side, read through its address above
     _ = len(truth_codes)  # y's codes among the classes of both, read through `truth_from`
     if len(notices) > 0:

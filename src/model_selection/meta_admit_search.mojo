@@ -197,7 +197,7 @@ from metrics.mcls_common_run import brier_mark_of  # audit layer-ens: the words 
 from model_selection.msel_scorer_spec import msel_scorer_spec_of_handle, msel_scorer_spec_resolve
 from model_selection.msel_scorer_spec import MselScorerResolved  # lane doors-meta P2 / D9 (`_add_spec`)
 from std.builtin.sort import sort  # lane w1073 (`_labels_chosen`)
-from model_selection.msel_scorer_spec import msel_scorer_unserved
+from model_selection.msel_scorer_spec import msel_scorer_unserved, msel_scorer_weights_into
 from core.msel_scorer_words import MselScorer, msel_scorer_label_row, msel_scorer_takes_labels, _F_KAPPA, _F_ROC, _F_TOP_K
 from core.msel_scorer_words import msel_scorer_brier, msel_scorer_d2_proba  # lane doors-meta P2 (pos_label)
 from core.member_abi import MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM  # lane doors-meta P2 (a 'transform' response)
@@ -384,6 +384,8 @@ struct _Settings(Movable):
     var spec_avg_none: List[Bool]
     var spec_shown: List[String]
     var spec_labels: List[SchemaValue]  # lane w1073: its `labels` (None: not given)
+    var spec_weights: List[SchemaValue]  # audit w1073a: its `sample_weight` (None: not given)
+    var spec_ignored: List[String]  # audit w1073a: the warning of a keyword its metric reads past ("" none)
     # parity-main G17: a DICT of make_scorer specifications (scikit-learn's scoring={name: scorer}): each entry's
     # key, by name index (the result suffix and the refit name); empty: the names are the keys
     var keys: List[String]
@@ -421,6 +423,8 @@ struct _Settings(Movable):
         self.spec_avg_none = List[Bool]()
         self.spec_shown = List[String]()
         self.spec_labels = List[SchemaValue]()
+        self.spec_weights = List[SchemaValue]()
+        self.spec_ignored = List[String]()
         self.keys = List[String]()
         self.many = False
         self.refit_false = False
@@ -528,6 +532,8 @@ def _add_spec(mut settings: _Settings, var resolved: MselScorerResolved):
     settings.spec_avg_none.append(resolved.avg_none)
     settings.spec_shown.append(resolved.shown.copy())
     settings.spec_labels.append(resolved.labels.copy())
+    settings.spec_weights.append(resolved.weights.copy())
+    settings.spec_ignored.append(resolved.ignored.copy())
 
 
 def _scorer_known(name: String) raises:
@@ -1447,7 +1453,7 @@ def _labels_chosen(labels: _Labels, given: SchemaValue, row: MselScorer, classif
         for i in range(len(items)):  # small-loop(the caller's labels: columns)
             if items[i].kind == SCHEMA_VALUE_TEXT:
                 raise Error("TypeError: labels must use the same type as the targets")
-            sels.append(Int32(Int(items[i].number)))
+            sels.append(Int32(items[i].integer) if items[i].kind == SCHEMA_VALUE_INT else Int32(Int(items[i].number)))
         return
     var codes = List[Int32](capacity=len(items))
     var absent = 0
@@ -1649,6 +1655,8 @@ def _scorers(e: SchemaEstimator, ne: SchemaEstimator, settings: _Settings, class
                     out.extra.append(settings.spec_shown[j].copy())
             if settings.spec_labels[j].kind != SCHEMA_VALUE_NONE:
                 _labels_chosen(labels, settings.spec_labels[j], row, classifier, multi_y, name, out.sels, opts)
+            if settings.spec_weights[j].kind != SCHEMA_VALUE_NONE:
+                msel_scorer_weights_into(settings.spec_weights[j], out.sels, opts)
         var pos_given = settings.spec_pos_given[j] if spec_at else False
         var positive = -1
         if not classifier and msel_scorer_cluster(row):
@@ -4608,6 +4616,9 @@ def _search_notices_render(entry: MemberStatePtr, tool: Bool = False) raises -> 
         # state answers 0 then (`member_notices_take` reads nothing), never a refusal (audit p3-e1c)
         return found^
     _sampler_warning(found, e, record, fitted)
+    for j in range(len(settings.spec_ignored)):  # small-loop(the make_scorers)
+        if settings.spec_ignored[j].byte_length() > 0:
+            found.add(MEMBER_NOTICE_CATEGORY_USER, settings.spec_ignored[j].copy())
     _units_into(found, notices, score_failed, settings)
     if len(fit_failed) > 0:
         # (lane deleted-api-audit: scikit-learn's FitFailedWarning, its own category; it was RUNTIME, its base class)
