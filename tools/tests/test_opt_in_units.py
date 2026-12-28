@@ -157,12 +157,62 @@ def test_the_opted_value_is_one_the_parameter_takes_and_never_its_default():
     assert O.param_problems(_map(), []) == []
 
 
+TABLE = '''
+def operand_format(word: Int) -> OperandFormat:
+    if word == 0:
+        return OperandFormat("plain", 0, UNIT_NONE, KIND_A, KIND_A)
+    if word == 1:
+        return OperandFormat("small", 1, UNIT_REDUCED, KIND_B, KIND_C)
+    if word == 2:
+        return OperandFormat("tiny", 2, UNIT_REDUCED, KIND_D, KIND_D)
+    if word == 3:
+        return OperandFormat("wide", 3, UNIT_DOUBLES, KIND_E, KIND_E)
+    return OperandFormat("", -1, UNIT_NONE, KIND_A, KIND_A)
+'''
+
+
+def test_a_unit_whose_values_are_the_rows_of_a_table(tmp_path):
+    """lane w972: {"seam", "param", "values_of": {"table", "unit"}}: the spellings of the table's rows that name the
+    unit, in the file's order; two units may read one table, each its own rows."""
+    (tmp_path / "x").mkdir()
+    (tmp_path / "x" / "formats.mojo").write_text(TABLE)
+    assert O.table_values(tmp_path / "x" / "formats.mojo", "UNIT_REDUCED") == ["small", "tiny"]
+    assert O.table_values(tmp_path / "x" / "formats.mojo", "UNIT_DOUBLES") == ["wide"]
+    rows = {"seam": "x/seam_o.mojo", "param": "fmt", "values_of": {"table": "x/formats.mojo", "unit": "UNIT_REDUCED"}}
+    wide = {"seam": "x/seam_o.mojo", "param": "fmt", "values_of": {"table": "x/formats.mojo", "unit": "UNIT_DOUBLES"}}
+    m = _map(rows, wide)
+    assert O.entries(m, tmp_path) == [("oa", "x/seam_o.mojo", "fmt", "small"), ("oa", "x/seam_o.mojo", "fmt", "tiny"),
+                                      ("ob", "x/seam_o.mojo", "fmt", "wide")]
+    # a unit the table does not name, a table that is not there and a malformed entry are refused by the unit's name
+    with pytest.raises(O.OptInError, match="unit oa: the table .* has no row of the unit UNIT_GONE"):
+        O.entries(_map(dict(rows, values_of={"table": "x/formats.mojo", "unit": "UNIT_GONE"})), tmp_path)
+    with pytest.raises(O.OptInError, match="unit oa: the table .* does not read"):
+        O.entries(_map(dict(rows, values_of={"table": "x/gone.mojo", "unit": "UNIT_REDUCED"})), tmp_path)
+    with pytest.raises(O.OptInError, match="unit oa: opt_in is"):
+        O.entries(_map(dict(rows, values_of={"table": "x/formats.mojo"})), tmp_path)
+    with pytest.raises(O.OptInError, match="unit oa: opt_in is"):
+        O.entries(_map(dict(rows, values=["small"])), tmp_path)   # two forms at once
+    # two units on one row's value, across the forms
+    with pytest.raises(O.OptInError, match="units oa and ob: both opt_in on fmt='tiny'"):
+        O.entries(_map(rows, dict(ENTRY, seam="x/seam_p.mojo", value="tiny")), tmp_path)
+    # a spelling given to two rows
+    (tmp_path / "x" / "twice.mojo").write_text(TABLE.replace('"tiny"', '"small"'))
+    with pytest.raises(O.OptInError, match="gives one spelling to two rows"):
+        O.table_values(tmp_path / "x" / "twice.mojo", "UNIT_REDUCED")
+
+
 def test_the_real_entry_and_the_real_tests_of_operand_format():
     m = json.loads((ROOT / "tools/ops/capi_units.json").read_text())
-    # lane w970: the one unit serves every reduced operand format, each a value of the entry
+    # lane w970: the one unit serves every reduced operand format, each a value of the entry; lane w972: the values are
+    # the rows of the formats' one table (src/core/operand_formats.mojo), and 'float64' is the binary64 unit's
     assert [e for e in O.entries(m) if e[0] == "operandsnn"] == [
         ("operandsnn", "sequence/seam_operand_model.mojo", "operand_format", value)
         for value in ("fp8", "bfloat16", "float16", "fp4", "int8", "int15")]
+    assert [e for e in O.entries(m) if e[0] == "doublesnn"] == [
+        ("doublesnn", "sequence/seam_operand_model.mojo", "operand_format", "float64")]
+    assert O.table_values(ROOT / "src/core/operand_formats.mojo", "OPERAND_UNIT_NONE") == ["float32"]
+    wide = json.loads((ROOT / "src/core/schema/verify_lanes.d/mlp_w972.json").read_text())["lanes"]
+    assert wide and all(O.units_asked(O.entries(m), lane) == ["doublesnn"] for lane in wide)
     formats = json.loads((ROOT / "src/core/schema/verify_lanes.d/mlp_w970.json").read_text())["lanes"]
     assert formats and all(len(O.units_asked(O.entries(m), lane)) == 1 for lane in formats)
     manifest = json.loads((ROOT / "src/capi/mojolearn_api.json").read_text())

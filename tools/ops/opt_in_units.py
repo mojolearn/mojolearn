@@ -16,8 +16,19 @@ multi-layer perceptron share one step body and one library),
 
     "opt_in": {"seam": "<the seam module>", "param": "<parameter>", "values": ["<a text value>", "<another>", ...]}
 
-("value" or "values", never both; the values are distinct). `entries` gives one (unit, seam, param, value) for each
-value, in the list's order, so every reader below treats the set as so many single entries of the one unit.
+or, for a unit whose values are the rows of a table in the source (lane w972: the operand formats of the multi-layer
+perceptron are ONE table, src/core/operand_formats.mojo, and a format's row names the unit that holds it, so a new
+format is a row there and no edit of the unit map),
+
+    "opt_in": {"seam": "<the seam module>", "param": "<parameter>",
+               "values_of": {"table": "<a module under src/>", "unit": "<the table's name of this unit>"}}
+
+where the table's rows are lines `return OperandFormat("<spelling>", <word>, <UNIT NAME>, ...` (`table_values`): the
+values are the spellings of the rows that name the unit, in the file's order.
+
+("value", "values" or "values_of", one of them; the values are distinct). `entries` gives one (unit, seam, param, value)
+for each value, in the list's or the table's order, so every reader below treats the set as so many single entries of
+the one unit.
 
 It states: the unit is entered through that seam only by a state built with that parameter at that value (one of those
 values). Then
@@ -47,26 +58,59 @@ Stdlib only; pure functions over parsed JSON. PARALLEL PLAN: none; one short wal
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 KEYS = ("seam", "param", "value")
 #: the form of a unit that serves several values of the parameter (module note)
 SET_KEYS = ("seam", "param", "values")
+#: the form of a unit whose values are the rows of a table in the source (module note)
+TABLE_KEYS = ("seam", "param", "values_of")
 #: the keys under which a construct value, a case value or a grid entry names its parameter
 NAMED_BY = ("param", "key")
+#: the Mojo import root under the checkout: a "values_of" table's path is relative to it
+SRC = Path(__file__).resolve().parents[2] / "src"
+#: one row of a formats' table (src/core/operand_formats.mojo: one line a row): its spelling, its word, its unit's name
+TABLE_ROW = re.compile(r'^\s*return\s+OperandFormat\(\s*"([^"]*)"\s*,\s*(-?\d+)\s*,\s*([A-Z][A-Z0-9_]*)\s*,', re.M)
 
 
 class OptInError(ValueError):
     """An "opt_in" entry of the unit map that does not read (its words name the unit)."""
 
 
-def _values(o) -> list[str] | None:
+def table_values(path, unit: str) -> list[str]:
+    """The spellings of the rows of the table at PATH that name the unit UNIT, in the file's order (module note: a row
+    is one line `return OperandFormat("<spelling>", <word>, <UNIT NAME>, ...`; the closing row of no format, word -1, is
+    no row). OptInError when the file does not read, a spelling repeats, or no row names the unit (a wrong name would
+    leave the unit with no test of its own, and its real tests carried)."""
+    try:
+        text = Path(path).read_text()
+    except OSError as e:
+        raise OptInError("the table %s does not read: %s" % (path, e))
+    rows = [(s, int(w), u) for s, w, u in TABLE_ROW.findall(text) if int(w) >= 0 and s]
+    spellings = [s for s, _w, _u in rows]
+    if len(set(spellings)) != len(spellings):
+        raise OptInError("the table %s gives one spelling to two rows" % path)
+    values = [s for s, _w, u in rows if u == unit]
+    if not values:
+        raise OptInError("the table %s has no row of the unit %s" % (path, unit))
+    return values
+
+
+def _values(o, src=None) -> list[str] | None:
     """The values of the opt_in entry O, in its order: ["<value>"] of the one-value form, the list of the "values"
-    form; None when O is neither form (three texts; or two texts and a list of one or more distinct texts)."""
+    form, the table's rows of the "values_of" form (read under SRC, default this checkout's src/); None when O is none
+    of the forms (three texts; two texts and a list of one or more distinct texts; two texts and {"table", "unit"})."""
     if not isinstance(o, dict):
         return None
     if set(o) == set(KEYS):
         return [o["value"]] if all(isinstance(o[k], str) and o[k] for k in KEYS) else None
+    if set(o) == set(TABLE_KEYS):
+        of = o["values_of"]
+        if (not all(isinstance(o[k], str) and o[k] for k in TABLE_KEYS[:2]) or not isinstance(of, dict)
+                or set(of) != {"table", "unit"} or not all(isinstance(of[k], str) and of[k] for k in of)):
+            return None
+        return table_values(Path(src or SRC) / of["table"], of["unit"])
     if set(o) != set(SET_KEYS) or not all(isinstance(o[k], str) and o[k] for k in SET_KEYS[:2]):
         return None
     values = o["values"]
@@ -76,10 +120,12 @@ def _values(o) -> list[str] | None:
     return list(values)
 
 
-def entries(m: dict) -> list[tuple[str, str, str, str]]:
+def entries(m: dict, src=None) -> list[tuple[str, str, str, str]]:
     """[(unit, seam, param, value)] of the unit map M, in its order, one for each value of an entry (module note: the
-    "values" form gives several of the one unit). OptInError when an entry is neither form, names a seam the front does
-    not overlay, or repeats another unit's parameter and value (one test would then belong to two tables)."""
+    "values" form and the "values_of" form give several of the one unit; SRC: where a "values_of" table is read, default
+    this checkout's src/). OptInError when an entry is none of the forms, names a seam the front does not overlay, names
+    a table that does not read or has no row of its unit, or repeats another unit's parameter and value (one test would
+    then belong to two tables)."""
     overlay = (m.get("front") or {}).get("overlay") or {}
     out, seen = [], {}
     for u in m.get("units", []):
@@ -87,10 +133,14 @@ def entries(m: dict) -> list[tuple[str, str, str, str]]:
         if o is None:
             continue
         name = u["unit"]
-        values = _values(o)
+        try:
+            values = _values(o, src)
+        except OptInError as e:
+            raise OptInError("unit %s: %s" % (name, e))
         if values is None:
             raise OptInError("unit %s: opt_in is {\"seam\", \"param\", \"value\"}, three texts, or {\"seam\", "
-                             "\"param\", \"values\"} with a list of distinct texts" % name)
+                             "\"param\", \"values\"} with a list of distinct texts, or {\"seam\", \"param\", "
+                             "\"values_of\": {\"table\", \"unit\"}}" % name)
         if o["seam"] not in overlay:
             raise OptInError("unit %s: opt_in names the seam %s, which is no key of front.overlay" % (name, o["seam"]))
         for value in values:
@@ -120,7 +170,7 @@ def edges(m: dict) -> set[tuple[str, str]]:
 def of_repo(repo) -> list[tuple[str, str, str, str]]:
     """`entries` of REPO's unit map; [] when it has none."""
     path = Path(repo) / "tools" / "ops" / "capi_units.json"
-    return entries(json.loads(path.read_text())) if path.is_file() else []
+    return entries(json.loads(path.read_text()), Path(repo) / "src") if path.is_file() else []
 
 
 def _names(word, param: str) -> bool:
