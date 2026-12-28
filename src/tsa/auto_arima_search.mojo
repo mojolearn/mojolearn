@@ -607,9 +607,10 @@ def _strong_seasons(route: DeviceRoute, y: Int, batch: Int, n_obs: Int, period: 
     """Whether each series wants a seasonal difference: its seasonal strength above 0.64 (statsforecast 2.1.1
     arima.py `nsdiffs`, `seas_heuristic`), max(0, 1 - var(resid) / var(season + resid)) of the STL decomposition its
     mstl makes of one season: a seasonal window of 11, flat seasonal loess, straight trend and low-pass ones,
-    statsmodels' window lengths, five inner passes, no robust one. A season as long as the series wants none."""
+    statsmodels' window lengths, five inner passes, no robust one. A series of at most two seasons wants none, untested
+    (`auto_arima_f`)."""
     var strong = List[Bool](length=batch, fill=False)
-    if period >= n_obs:
+    if n_obs <= 2 * period:
         return strong^
     if not route.has_third:
         raise Error("RuntimeError: mojolearn core: this AutoARIMA route holds no decomposition entry")
