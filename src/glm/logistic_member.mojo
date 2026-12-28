@@ -318,10 +318,10 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: The 'liblinear' solver does not support multiclass classification (n_classes >= 3). "
             + "Either use another solver or wrap the estimator in a OneVsRestClassifier to keep applying a "
             + "one-versus-rest scheme.")
-    if targets > 1 and p[2] != 0.0:
-        raise Error("NotImplementedError: mojolearn LogisticRegression: an l1 penalty with "
-            + String(classes) + " classes is not supported; pass penalty='l2' or None, "
-            + "or fit two classes")
+    # (lane w1063: three classes or more take an l1 part as two do, scikit-learn's saga objective: the softmax loss and the
+    # penalty over every class's coefficients. The solver's l1 steps read the weight block of all the classes,
+    # `GLMDims.n_weights`, and leave the intercepts, which lie behind it, unpenalized: glm/impl/qn/qn_solvers.mojo
+    # `min_owlqn`, glm/host/qn_oracle.mojo `host_min_owlqn`)
     # MEMBER_W_TESTED (lane typed-core-L1 wave 4b): the estimator's public
     # door admitted the weights (`admit_weight_words`: finite, one per row)
     # and multiplied its class weights in on its route's table
