@@ -66,7 +66,7 @@ comptime TL_APART = 0
 comptime TL_ADDS = 1
 comptime TL_REPLACES = 2
 
-comptime _DELAY_TEXT ="ValueError: delay parameter must be equal to or greater than 0"
+comptime _DELAY_TEXT = "ValueError: delay parameter must be equal to or greater than 0"
 
 
 def to_long_format_columns(duration: F64P, n: Int, start_dst: F64P, stop_dst: F64P):
