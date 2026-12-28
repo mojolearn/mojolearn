@@ -143,6 +143,11 @@ def trust_rules_solve[DEVICE: Bool](p: TrustData, maxiter: Int, settings: List[F
     q[TQ_X0] = Int32(_lent(a, p.x0, n, p.x0_stride, p.count, p.lent & 1 != 0, parts))
     q[TQ_SX0] = Int32(p.x0_stride)
     q[TQ_A] = Int32(_lent(a, p.a, a_words, p.a_stride, p.count, p.lent & 2 != 0, parts))
+    if p.bound.room > 0:
+        # lane w996: args with nothing behind them are no words of the host's plan (usermodel/lower.mojo
+        # `um_bind_last_inputs`' `behind`): this block keeps a place for them behind the plan's, as it does for every
+        # array lent into its middle (optimize/lent_parts.mojo). One test a call
+        a.resize(len(a) + p.bound.room, Float32(0))
     for k in range(len(p.bound.at)):  # small-loop(a program's args on the device: none, one or two)
         parts.over(Int(q[TQ_A]) + p.bound.at[k], p.bound.address[k], p.bound.count[k])
     q[TQ_SA] = Int32(p.a_stride)

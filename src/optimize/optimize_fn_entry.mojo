@@ -1767,7 +1767,11 @@ def _user_args(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, lent: Int, mut parts: Le
         if a[unsafe_offset=k] == 0:
             continue
         if (lent >> k) & 1 != 0:
-            _ = parts.hold(args, a[unsafe_offset=k], f5_count(_shape(q, k)))
+            # lane w996: an array with nothing behind it (the last array given, and no alpha) leaves no word on the host:
+            # `parts.room` counts its words, the binding's `behind` (optimize/fn_shared.mojo `opt_with_args`). One before
+            # another keeps its place, as before: the host's words behind it stand at their own
+            var last = q[unsafe_offset=_I_ALPHA_GIVEN] == 0 and (k == 2 or a[unsafe_offset=2] == 0)
+            _ = parts.hold(args, a[unsafe_offset=k], f5_count(_shape(q, k)), last)
         else:
             args.extend(f5_lent[DType.float32](a[unsafe_offset=k], f5_count(_shape(q, k))))
     if q[unsafe_offset=_I_ALPHA_GIVEN] != 0:
@@ -2164,7 +2168,7 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     if kind == OBJ_USER:
         # A is the program's plan (shared by every start), m its scratch words (the door's optimize_usermodel_buf)
         var args = _user_args(a, q, f, lent, bound)  # (lane w829)
-        plan = opt_with_args(_user_plan(a, q, program, where, wrong), args, where)
+        plan = opt_with_args(_user_plan(a, q, program, where, wrong), args, where, bound.room)
         for t in range(len(bound.at)):  # small-loop(the args on the device: none, one or two)
             bound.at[t] += len(plan) - len(args)  # a bound program's last words are its args (usermodel/lower.mojo)
         opt_one_value(plan, where, "the objective")  # lane w730: a vector output's first word was minimized unsaid
