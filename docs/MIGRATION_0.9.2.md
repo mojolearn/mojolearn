@@ -496,6 +496,7 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
 | --- | --- | --- |
 | `mojolearn.signal.dpss(M, NW, ...)` | `mojolearn.signal.windows.dpss(M, NW, ...)` (SciPy's module; the same signature and answers) | Import it from `mojolearn.signal.windows` |
+| `Xdawn(estimator=...)` took `'scm'` only | pyRiemann's names: `'cov'`, `'corr'`, `'lwf'`, `'oas'`, `'sch'`, `'hub'`, `'stu'`, `'tyl'` and `'mcd'` too | Nothing |
 | window names ending `'_periodic'` / `'_symmetric'` were refused ("Unknown window type.") | accepted as SciPy 1.18: the suffix fixes the window's symmetry, overriding `fftbins` and the function's own choice | Nothing |
 | `welch`, `csd`, `stft`, `istft` default `window='hann'`; `spectrogram` `('tukey', 0.25)` | `'hann_periodic'`; `('tukey_periodic', 0.25)` (the same windows, SciPy 1.18's spellings) | Nothing |
 | `filtfilt(method='gust')` was refused; `irlen` was not read | Gustafsson's initial conditions as SciPy, `irlen` honoured (a positive integer) | Nothing |
