@@ -571,8 +571,8 @@ def var_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> 
     if R - m < 1:
         raise Error("var_fit: too few observations for the lag order (need n - p > k_trend + k_exog + K p)")
     comptime if TSA2_VAR:
+        from sequence.ops_impl_fast import _var_fit_queued
         if kx == 0 and p > 0:
-            from sequence.ops_impl_fast import _var_fit_queued
             return _var_fit_queued(ex, addrs, n, K, p, kt, R, m)
     var y = ex.alloc(n * K)
     ex.upload(y, fptr(addrs[0], "y"), n * K)
@@ -663,7 +663,7 @@ def var_forecast_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raise
     if K < 1 or p < 0 or kt < 0 or kt > 1 or h < 1 or kx < 0:
         raise Error("var_forecast: K, h >= 1, p >= 0 and k_trend 0 or 1")
     var m = kt + kx + K * p
-    var xf = Args().p3
+    var xf = dummy_ptr()
     if kx > 0:
         xf = ex.alloc(h * kx)
         ex.upload(xf, fptr(addrs[3], "future exog"), h * kx)
