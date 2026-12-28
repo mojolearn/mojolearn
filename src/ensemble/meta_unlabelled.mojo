@@ -24,6 +24,7 @@ one pass over the rows' codes, over the host's cores, beside the encode that mad
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_abi import MemberPlan
+from core.member_labels_types import MemberLabels
 from core.meta_words import (
     MetaAdmitFit, meta_unlabelled_class, meta_labels_without, meta_unlabelled_kept, meta_unlabelled_places,
     meta_semi_binary_refusal, meta_semi_calibrated_refusal,
@@ -65,6 +66,16 @@ def meta_unlabel(mut fit: MetaAdmitFit, j: Int) -> Bool:
     return True
 
 
+def meta_semi_apart(labels: List[MemberLabels]) -> Bool:
+    """Whether one calibration cannot be told where the label -1 stands for every output of `labels`: it stands at another
+    place among one's classes, or among another number of them. A few compares an output, once per fit."""
+    for j in range(1, len(labels)):  # small-loop(the outputs)
+        var u = meta_unlabelled_class(labels[j])
+        if u != meta_unlabelled_class(labels[0]) or (u >= 0 and labels[j].count() != labels[0].count()):
+            return True
+    return False
+
+
 def meta_semi_admit(plan: MemberPlan, mut fit: MetaAdmitFit, owner: String) raises -> Int:
     """THE ONE ADMISSION of the module note, for a meta-estimator whose nested estimator (`plan`, as this fit reads it) is
     handed y as given: `fit`'s labels, encoded with -1 among them, are written without it when that estimator reads -1 as
@@ -76,12 +87,9 @@ def meta_semi_admit(plan: MemberPlan, mut fit: MetaAdmitFit, owner: String) rais
     if semi == SEMI_NONE or len(fit.labels) == 0:
         return semi
     if semi == SEMI_CALIBRATED:
-        var kept = meta_unlabelled_kept(fit.labels[0])
-        for j in range(1, len(fit.labels)):  # small-loop(the outputs: one calibration is copied for each)
-            if (meta_unlabelled_class(fit.labels[j]) != meta_unlabelled_class(fit.labels[0])
-                    or (len(kept) > 0 and fit.labels[j].count() != fit.labels[0].count())):
-                raise Error(meta_semi_calibrated_refusal(owner))
-        meta_plan_search_kept(holder, kept)
+        if meta_semi_apart(fit.labels):
+            raise Error(meta_semi_calibrated_refusal(owner))
+        meta_plan_search_kept(holder, meta_unlabelled_kept(fit.labels[0]))
         return semi
     for j in range(len(fit.labels)):  # small-loop(the outputs of y)
         if semi == SEMI_ENDS:

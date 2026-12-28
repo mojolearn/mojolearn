@@ -1156,8 +1156,10 @@ struct _FrozenWords(Movable):
 
 
 def meta_output_plan(base: MemberPlan, source: Int, j: Int, mut own: MetaAdmitFit, rows: Int, cols: Int,
-                     fit_keys: List[String], fit_values: List[SchemaValue], owner: String) raises -> MemberPlan:
-    """Output `j` of a MultiOutputClassifier over a meta-estimator that reads the labels of its fit (scikit-learn fits a
+                     fit_keys: List[String], fit_values: List[SchemaValue], owner: String,
+                     keyed: Bool = False) raises -> MemberPlan:
+    """Output `j` of a MultiOutputClassifier (or of a ClassifierChain, which seeds each fit it makes: `keyed`,
+    `meta_search_handed_plan`'s) over a meta-estimator that reads the labels of its fit (scikit-learn fits a
     clone of it on each column of y): a search (`source`, its state; lane w965a), or any other over a search or a frozen
     classifier (`source` 0; `base` its plan: a self-training, a threshold classifier, a vote; lane w973), admitted as its
     own fit on that column is, its labels read once, from the output's classes (`own`, encoded by the caller: one row a
@@ -1173,7 +1175,7 @@ def meta_output_plan(base: MemberPlan, source: Int, j: Int, mut own: MetaAdmitFi
     var minted = MemberPlan()
     if source != 0:
         minted = meta_search_fresh_plan(source, table, MEMBER_CLASSES_LABELS, rows, cols, fit_keys, fit_values, inner,
-                                        owner, False, True)
+                                        owner, keyed, True)
     else:
         var kind = Int(base.params[0])
         if (kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD) and count > 2:

@@ -7222,11 +7222,10 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         y_at = Int(placed.unsafe_ptr())
     elif (k > 0 and len(slot[].search_kept) == 0 and _semi_unit(slot[].base_plans[0]) and call[].x.rows > 0
           and msel_rows_where_i32(_rows_entry(), y_at, call[].x.rows, -1, 0, 0) > 0):
-        # (a ClassifierChain's search, one plan for every output, is not told where -1 is among each one's classes, which
-        # its folds and scorers read: never scored as if the class were not there. One counting step, once per such fit)
+        # (never expected: whatever hands a search such codes has it admitted on the labels, which say where -1 stands among
+        # them, for its folds and scorers. Never scored as if the class were not there. One counting step, once per such fit)
         raise Error("ValueError: mojolearn: a search over an estimator that reads the label -1 as no label was handed rows "
-                    + "of -1 by a ClassifierChain of several outputs, which tells it no output's classes: search over the "
-                    + "chain instead")
+                    + "of -1 by a meta-estimator that does not say where -1 stands among y's classes")
     var plan = MselSearchPlan(slot[].base_plans.copy(), slot[].base_masks.copy(), call[].x.data, call[].x.rows,
                               call[].x.cols, y_at, k, slot[].folds, slot[].glue, slot[].metric)
     _kept_into(slot, k, plan)
@@ -10498,18 +10497,18 @@ def _chain_frozen_labels(plan: MemberPlan, mut labels: List[MemberLabels], mut c
     return keeps or placed
 
 
-def _chain_semi(plan: MemberPlan, mut labels: List[MemberLabels], mut counts: List[Int], mut asked: List[Int],
-                mut place: List[List[Int32]], name: String) raises -> Bool:
+def _chain_semi(plan: MemberPlan, planned: Bool, mut labels: List[MemberLabels], mut counts: List[Int],
+                mut asked: List[Int], mut place: List[List[Int32]], name: String) raises -> Bool:
     """A ClassifierChain over an estimator that reads the label -1 as no label (`plan`, its base; lane w973): scikit-learn's
     chain fits a clone per output on y's column as given, so an output that holds -1 has the other classes, and the codes
     of its column are `place`'s words of them (an empty list: as they are). Over a calibration of one, whose classes are
-    all of the output's, that calibration is told where -1 is. Answers whether some output holds -1 below. Two compares
-    for a leaf base, once per fit."""
+    all of the output's, that calibration is told where -1 is, unless the admission gave each output its own (`planned`).
+    Answers whether some output holds -1 below. Two compares for a leaf base, once per fit."""
     for _ in range(len(labels)):  # small-loop(the outputs)
         place.append(List[Int32]())
     var holder = 0
     var semi = meta_plan_semi(plan, holder)
-    if semi == SEMI_NONE:
+    if semi == SEMI_NONE or (semi == SEMI_CALIBRATED and planned):
         return False
     var any_mark = False
     for o in range(len(labels)):  # small-loop(the outputs)
@@ -10558,7 +10557,8 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
     var place = List[List[Int32]]()
     var full_counts = counts.copy()  # with the label -1 a class: what cross_val_predict codes y over for probabilities
     var keeps = classifier and _chain_frozen_labels(slot[].base_plans[0], labels, counts, asked)
-    if classifier and _chain_semi(slot[].base_plans[0], labels, counts, asked, place, name):
+    var planned = classifier and t > 1 and len(slot[].base_plans) >= t  # THE OUTPUT PLANS, in y's order
+    if classifier and _chain_semi(slot[].base_plans[0], planned, labels, counts, asked, place, name):
         keeps = True  # (every output's codes hold each of its classes; its rows of no label have the code -1)
     var width = d + t
     var xa = List[Float32](length=max(n * width, 1), fill=0.0)
@@ -10589,6 +10589,9 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
             full.append(List[Int32]())
         cols.append(_all_columns(d + j))
     _expand(slot, t)
+    for j in range(t if planned else 0):  # small-loop(the chain: each member's output's own plan)
+        slot[].plans[j] = slot[].base_plans[order[j]].copy()
+        slot[].masks[j] = slot[].base_masks[order[j]]
     slot[].states = List[Int](length=t, fill=0)
     var method = Int(words[CHAIN_METHOD]) if classifier else CHAIN_BY_PREDICT
     var more = List[Float64]()
@@ -10635,9 +10638,13 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
                 if marked:
                     folds_at = Int(full[j].unsafe_ptr())
                 var coded = marked and _chain_operation(method) != MEMBER_OP_PREDICT
+                var own_plan = slot[].plans[j].copy()
+                if planned and len(slot[].base_plans) == 2 * t:
+                    slot[].plans[j] = slot[].base_plans[t + order[j]].copy()  # (the folds': admitted on codes)
                 _chain_cv_column(slot, call, xa_at, n, width, d, j, folds_at if coded else Int(targets[j].unsafe_ptr()),
                                  folds_k if coded else k_j, folds_at, folds_k, marked, classifier, method, more,
                                  starts[order[j]] if classifier else 0, name)
+                slot[].plans[j] = own_plan^
     for j in range(t if classifier else 0):  # small-loop(the chain: its members answer the classes `counts` counts)
         slot[].plans[j].classes = counts[order[j]]
     _own_drawn(slot, List[Bool](length=t, fill=True))
@@ -14763,6 +14770,14 @@ def meta_state_calibrates_whole(state: Int) raises -> Bool:
     return len(words) > META_CAL_ENSEMBLE and words[META_CAL_ENSEMBLE] == 0.0
 
 
+def meta_state_chain_codes(state: Int) raises -> Bool:
+    """Whether a ClassifierChain's `state` fills its columns by cross-validated probabilities or decisions, whose folds
+    scikit-learn fits on y's codes. Two words read, once per fit of one whose outputs have a plan each."""
+    ref words = _SlotPtr(unsafe_from_address=_held(state))[].words
+    return (len(words) > CHAIN_METHOD and len(words) > CHAIN_CV and words[CHAIN_CV] != 0.0
+            and _chain_operation(Int(words[CHAIN_METHOD])) != MEMBER_OP_PREDICT)
+
+
 def meta_state_fold_plan(state: Int, var plan: MemberPlan, mask: Int) raises:
     """THE FIT-TIME ADMISSION of a CalibratedClassifierCV(ensemble=False) over a search whose estimator knows other classes
     than y (lane w973): scikit-learn's cross_val_predict codes y before it fits the folds' searches, and the last search
@@ -14807,10 +14822,14 @@ def meta_state_output_plans(state: Int, var plans: List[MemberPlan], var masks: 
     `meta_carrier_renew`): its base, a search, admitted once per OUTPUT over that output's labels (scikit-learn fits
     one clone of the search per output), so the state's base plans become one plan per output (THE OUTPUT PLANS:
     `_expand` takes unit u's own plan when the base plans are one per unit); their plan store entries are owned by the
-    state's plan entry (the caller adopted them). Once per fit of such a state."""
+    state's plan entry (the caller adopted them). A ClassifierChain's too (`_chain_planned` there; `_fit_chain` gives each
+    member its output's), and after them, where its folds are fitted on codes, one an output for those. Once per fit of
+    such a state."""
     var slot = _SlotPtr(unsafe_from_address=_held(state))
-    if slot[].kind != META_MULTI_CLASSIFIER or len(plans) == 0 or len(plans) != len(masks):
-        raise Error("member ABI: a MultiOutputClassifier member takes one renewed base plan and mask per output")
+    if ((slot[].kind != META_MULTI_CLASSIFIER and slot[].kind != META_CHAIN_CLASSIFIER) or len(plans) == 0
+            or len(plans) != len(masks)):
+        raise Error("member ABI: a MultiOutputClassifier or ClassifierChain member takes one renewed base plan and mask "
+                    + "per output")
     slot[].base_plans = plans^
     slot[].base_masks = masks^
 

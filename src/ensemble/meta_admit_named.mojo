@@ -61,12 +61,15 @@ from model_selection.meta_admit_search import (  # one output of a MultiOutputCl
     meta_output_plan, meta_search_handed_plan, MetaHanded, HANDS_CODES,
 )
 # lane w973: the label -1 as "no label" to the estimator below
-from core.meta_words import meta_unlabelled_class, META_CHAIN_CLASSIFIER, META_PIPE_CLASSIFIER
-from ensemble.meta_unlabelled import meta_semi_admit
+from core.meta_words import (
+    meta_unlabelled_class, META_CHAIN_CLASSIFIER, META_PIPE_CLASSIFIER, META_PARAM_RENEW_OUTPUTS, meta_outputs_renews,
+)
+from ensemble.meta_unlabelled import meta_semi_admit, meta_semi_apart
+from ensemble.meta_admit import meta_admit_encode_outputs
 from ensemble.meta_admit_vote import meta_calibrated_semi
 from ensemble.ensemble_member import (
     meta_plan_semi, meta_plan_frozen_answers, meta_state_first_plan, meta_state_base_count, meta_state_calibrates_whole,
-    meta_state_fold_plan, SEMI_ENDS,
+    meta_state_fold_plan, meta_state_chain_codes, meta_plan_search_kept, SEMI_ENDS, SEMI_CALIBRATED,
 )
 # lane w971: A FROZEN CLASSIFIER'S CLASSES compared with those of the fit's y (`_carrier_marked`, `_frozen_renew`)
 from ensemble.meta_frozen_admit import (
@@ -172,7 +175,7 @@ def _search_clone(n: MetaNested) -> Bool:
     return (kind == META_SEARCH_CLASSIFIER or kind == META_SEARCH_REGRESSOR) and n.plan.params[META_PARAM_SERVING] == 0.0
 
 
-def _carrier_marked(var plan: MemberPlan, nested: List[MetaNested]) -> MemberPlan:
+def _carrier_marked(var plan: MemberPlan, nested: List[MetaNested]) raises -> MemberPlan:
     """THE NESTED SEARCH RENEW's mark (lane w22-meta): a carrier whose nested estimators include a search (`_search_clone`)
     carries META_PARAM_RENEW_NESTED in its NEW word 5 (core/meta_words.mojo `meta_carrier_renews`), so the C owner's fit
     admits it again (`meta_carrier_renew`). An RFE keeps its own renew (`meta_rfe_renews`: its admission over the
@@ -202,6 +205,12 @@ def _carrier_marked(var plan: MemberPlan, nested: List[MetaNested]) -> MemberPla
             plan.params[META_PARAM_SERVING] = META_PARAM_RENEW_NESTED
             break
         plan.params[META_PARAM_SERVING] = META_PARAM_RENEW_COMPARED
+    if kind == META_CHAIN_CLASSIFIER and plan.params[META_PARAM_SERVING] == 0.0 and len(nested) > 0:
+        # a chain over a calibration of an estimator that reads the label -1 as no label: each output may need a calibration
+        # of its own (`_chain_planned`). The mark is read by the chain's own fit alone: nested, it is any meta-estimator
+        var holder = 0
+        if not nested[0].settings_only and meta_plan_semi(nested[0].plan, holder) == SEMI_CALIBRATED:
+            plan.params[META_PARAM_SERVING] = META_PARAM_RENEW_OUTPUTS
     return plan^
 
 
@@ -236,8 +245,19 @@ def meta_admit_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows:
         return _composition_renew(entry, y, classes, rows)  # lane w28-compose
     if meta_more_renews(entry[].plan):
         return meta_more_renew(entry, y, classes)  # lane w550-a7: a threshold classifier's labels
+    if meta_outputs_renews(entry[].plan):
+        # (a ClassifierChain over a calibration of an estimator that reads -1 as no label, `_carrier_marked`)
+        _state_fresh(entry)
+        if classes == 0 and y.given() and y.cols > 1:
+            _chain_planned(entry, y, rows, cols, fit_keys, fit_values)
+        return MetaAdmitFit()  # (its fit codes y's values itself)
     var fit = meta_vote_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
     if Int(entry[].plan.params[0]) == META_MULTI_CLASSIFIER:
+        if _outputs_apart(entry, fit):
+            _state_fresh(entry)
+            if classes == MEMBER_CLASSES_LABELS:
+                return _outputs_planned(entry, 0, y, classes, rows, cols, fit_keys, fit_values)
+            return meta_vote_renew(entry, y, classes, rows, cols, fit_keys, fit_values)  # (codes: one plan serves all)
         _outputs_frozen(entry, classes, fit)
     return fit^
 
@@ -326,12 +346,28 @@ def _outputs_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: I
     if alike and meta_state_base_count(entry[].state) < 2:
         meta_outputs_admit(entry[].plan, meta_admit_handle(entry[].plan), fit.labels, name)
         return fit^
-    var plan = entry[].plan.copy()
-    plan.params[1] = Float64(meta_plan_clone(meta_admit_handle(entry[].plan), True))
-    meta_renew_state(entry, plan)
+    _state_fresh(entry)
     if len(fit.labels) == 0:
         return meta_vote_renew(entry, y, classes, rows, cols, fit_keys, fit_values)  # (codes: one plan, not an earlier fit's)
     return _outputs_planned(entry, 0, y, classes, rows, cols, fit_keys, fit_values)
+
+
+def _state_fresh(entry: MemberStatePtr) raises:
+    """`entry` on a new state of a copy of its own plan entry, which owns the plans this fit adopts: no plan of an earlier
+    fit is left. One copy, one NEW and one FREE; once per fit of a state whose outputs may need a plan each."""
+    var plan = entry[].plan.copy()
+    plan.params[1] = Float64(meta_plan_clone(meta_admit_handle(entry[].plan), True))
+    meta_renew_state(entry, plan)
+
+
+def _outputs_apart(entry: MemberStatePtr, fit: MetaAdmitFit) raises -> Bool:
+    """Whether the outputs of a MultiOutputClassifier over a calibration of an estimator that reads the label -1 as no label
+    need a plan each (`_outputs_planned`): one calibration is told of one place of -1 among one number of classes; or
+    whether the state has an earlier fit's, which are not this one's. Two compares for a leaf base, once per fit."""
+    var holder = 0
+    if meta_plan_semi(meta_state_first_plan(entry[].state), holder) != SEMI_CALIBRATED:
+        return False
+    return meta_state_base_count(entry[].state) > 1 or meta_semi_apart(fit.labels)
 
 
 def _outputs_planned(entry: MemberStatePtr, source: Int, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
@@ -371,6 +407,71 @@ def _outputs_planned(entry: MemberStatePtr, source: Int, y: MemberMatrix, classe
     meta_state_output_plans(entry[].state, plans^, masks^)
     meta_multi_label_one(entry[].state, own, classes)  # (lane w708c) on the outputs' own plans
     return own^
+
+
+def _chain_planned(entry: MemberStatePtr, y: MemberMatrix, rows: Int, cols: Int, fit_keys: List[String],
+                   fit_values: List[SchemaValue]) raises:
+    """THE OUTPUT PLANS of a ClassifierChain of several outputs, some of which hold the label -1, over a search or a
+    calibration that ends in an estimator that reads it as no label: scikit-learn's chain fits a clone on each output's
+    column as given, so each output's estimator is admitted on that output's labels, which say where -1 stands among them
+    (`meta_output_plan`; the new state's entry adopts the plans, one an output in y's order). Where the chain
+    cross-validates its columns by probabilities or decisions, `cross_val_predict` codes y before it fits the folds, so to
+    them -1 is a class like any other: a second plan an output, admitted on codes. The chain's fit codes y itself, so the
+    codes made here are read for their labels alone. Nothing for any other chain but the walk of `meta_plan_semi`; once per
+    such fit, one encode and one admission (or two) an output."""
+    ref name = entry[].record.name
+    var base = meta_state_first_plan(entry[].state)
+    var holder = 0
+    var semi = meta_plan_semi(base, holder)
+    if semi != SEMI_ENDS and semi != SEMI_CALIBRATED:
+        return
+    var own = MetaAdmitFit()
+    meta_admit_encode_outputs(y, name, own)
+    var given = own.labels.copy()  # each output's labels, -1 among them
+    var marked = False
+    for j in range(len(given)):  # small-loop(the outputs)
+        marked = marked or meta_unlabelled_class(given[j]) >= 0
+    if not marked:
+        return
+    var handle = meta_admit_handle(entry[].plan)
+    var pairs = meta_plan_search_sources(handle)
+    var source = pairs[1] if len(pairs) >= 2 else 0
+    if source != 0 and member_state_find_held(source)[].library != MEMBER_STATE_LIBRARY:
+        return  # a search the other library made keeps its clone
+    var coded = meta_state_chain_codes(entry[].state)
+    var plans = List[MemberPlan](capacity=2 * len(given))
+    var masks = List[Int](capacity=2 * len(given))
+    var minted_handles = List[Int]()
+    try:
+        for turn in range(2 if coded else 1):  # small-loop(the members' plans, then their folds')
+            for j in range(len(given)):  # small-loop(the outputs: one admission each)
+                var minted = MemberPlan()
+                if turn == 0:
+                    minted = meta_output_plan(base, source, j, own, rows, cols, fit_keys, fit_values, name, True)
+                elif source != 0:
+                    var handed = MetaHanded()
+                    handed.classes.append(given[j].copy())
+                    handed.how = HANDS_CODES
+                    var inner = MetaAdmitFit()
+                    minted = meta_search_handed_plan(source, MemberMatrix(), given[j].count(), rows, cols, fit_keys,
+                                                     fit_values, inner, name, True, False, handed)
+                else:
+                    var inner = MetaAdmitFit()
+                    minted = base.copy()
+                    minted.params[1] = Float64(meta_carrier_copy_renewed(base, False, MemberMatrix(), given[j].count(),
+                                                                         rows, cols, fit_keys, fit_values, name, inner,
+                                                                         True))
+                minted_handles.append(meta_admit_handle(minted))
+                if turn == 1 and meta_plan_semi(minted, holder) == SEMI_CALIBRATED:
+                    meta_plan_search_kept(holder, List[Int]())  # (no code is -1)
+                masks.append(member_kind_capabilities(minted))
+                plans.append(minted^)
+        meta_plan_adopt(handle, minted_handles)
+    except error:
+        for h in range(len(minted_handles)):  # small-loop(the plans minted before the refusal)
+            meta_plan_release(minted_handles[h])
+        raise error^
+    meta_state_output_plans(entry[].state, plans^, masks^)
 
 
 def _estimator_classes(entry: MemberStatePtr, y: MemberMatrix, classes: Int, mut fit: MetaAdmitFit) raises:
@@ -454,6 +555,9 @@ def meta_carrier_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, row
     if multi and (multi_source != 0 or (classes == MEMBER_CLASSES_LABELS and y.given())):
         # (over any other meta-estimator with a search below it too: lane w973, whose nested searches are admitted there)
         return _outputs_planned(entry, multi_source, y, classes, rows, cols, fit_keys, fit_values)
+    if kind == META_CHAIN_CLASSIFIER and classes == 0 and y.given() and y.cols > 1:
+        _chain_planned(entry, y, rows, cols, fit_keys, fit_values)
+        return fit^  # (its fit codes y's values itself)
     if meta_vote_renews(entry[].plan):
         # the carrier's own fit-time admission on the new state (folds, a SPLIT cv, a LabelPropagation base's marker,
         # a MultiOutputClassifier's per-output labels); its labels win when it encoded any
