@@ -33,6 +33,8 @@ from core.hostptr import copy_f32
 from core.neural_context import process_ctx, neural_device_plan
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from arima.exog_layout import exog_filter_layout
+from arima.impl.trend_device import trend_device_regressors
+from arima.trend import trend_plan
 from arima.estimator import arima_predict_device, _order, _refuse_shape
 from core.shared_slot import SharedSlot
 
@@ -57,7 +59,7 @@ struct ResidentArimaFit(Movable):
     var exog: DeviceBuffer[DType.float32]
     var xin: DeviceBuffer[DType.float32]
     var exog_count: Int
-    # batch_size, n_obs, p, d, q, P, D, Q, s, k, n_exog
+    # batch_size, n_obs, p, d, q, P, D, Q, s, the trend's word, the caller's n_exog
     var words: List[Int]
     var device: Int
 
@@ -68,6 +70,7 @@ struct ResidentArimaFit(Movable):
         params_ptr: _F32P,
         var words: List[Int],
         params_count: Int,
+        whole: Bool = False,
     ) raises:
         var dplan = neural_device_plan()
         var ctx = process_ctx[_ARIMA_CTX_SLOT](dplan)
@@ -92,7 +95,17 @@ struct ResidentArimaFit(Movable):
         _ = params_host^
         _ = exog_stage^
         _ = y_host^
+        # The trend's columns before the caller's, once per upload, written on
+        # the device from the time index (arima/trend.mojo); a move to another
+        # device brings them already written (`whole`).
         self.exog_count = exog_count
+        if words[9] > 1 and not whole:
+            var plan = trend_plan(words[9], words[3], words[6], words[8], words[1], words[1], False)
+            var given = exog^
+            exog = trend_device_regressors(ctx, plan, given, words[0], words[1], words[10], 1)
+            ctx.synchronize()
+            self.exog_count = words[0] * words[1] * (len(plan.powers) + words[10])
+            _ = given^
         self.words = words^
         self.device = _device_of(dplan.root)
         self.y = y^
@@ -247,7 +260,7 @@ def arima_resident_prepare(
     # `arima_predict_ptr_host`'s order: the order, then the shape.
     var order = _order(p, d, q, P, D, Q, s, k, n_exog)
     _refuse_shape(batch_size, n_obs, "arima_predict")
-    var exog_host = exog_filter_layout(exog_address, batch_size, n_obs, order.n_exog, "exog")
+    var exog_host = exog_filter_layout(exog_address, batch_size, n_obs, n_exog, "exog")
     var words: List[Int] = [batch_size, n_obs, p, d, q, P, D, Q, s, k, n_exog]
     var entry = ResidentArimaFit(y_ptr, exog_host, params_ptr, words^, order.complexity() * batch_size)
     _ = exog_host^
@@ -295,7 +308,7 @@ def _arima_view_on_device(handle: Int) raises -> _ArimaView:
         view.ctx.enqueue_copy(dst_ptr=e_ptr, src_buf=view.exog.create_sub_buffer[DType.float32](0, view.exog_count))
     view.ctx.enqueue_copy(dst_ptr=x_ptr, src_buf=view.xin)
     view.ctx.synchronize()
-    var moved = ResidentArimaFit(y_ptr, exog_host, x_ptr, w^, params_count)
+    var moved = ResidentArimaFit(y_ptr, exog_host, x_ptr, w^, params_count, whole=True)
     _ = y_host^
     _ = x_host^
     _ = exog_host^
@@ -341,7 +354,7 @@ def arima_predict_resident(
         )
     var num_steps = end - n_obs if end > n_obs else 0
     var fut_host = exog_filter_layout(
-        exog_fut_address, batch_size, num_steps, order.n_exog, "exog (future values)"
+        exog_fut_address, batch_size, num_steps, w[10], "exog (future values)"
     )
     var fut_count = len(fut_host)
     var exog_fut = view.ctx.enqueue_create_buffer[DType.float32](max(1, fut_count))
@@ -352,6 +365,13 @@ def arima_predict_resident(
     view.ctx.synchronize()
     _ = fut_stage^
     _ = fut_host^
+    if w[9] > 1:
+        # the trend goes on past the sample: its columns from n_obs + 1 on, before the caller's future regressors
+        var plan = trend_plan(w[9], w[3], w[6], w[8], n_obs, end, False)
+        var given = exog_fut^
+        exog_fut = trend_device_regressors(view.ctx, plan, given, batch_size, num_steps, w[10], n_obs + 1)
+        view.ctx.synchronize()
+        _ = given^
     var written = arima_predict_device(
         view.ctx, view.y, view.exog, exog_fut, view.xin, out_ptr, batch_size, n_obs, start, end, order
     )

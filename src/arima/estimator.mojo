@@ -109,11 +109,15 @@ from arima.impl.css_body import ARIMA_METHOD_CSS, ARIMA_METHOD_MLE, arima_method
 from arima.impl.css_device import css_launch
 from arima.impl.batched_fit import batched_fit_x
 from arima.exog_layout import exog_filter_layout
+from arima.impl.trend_device import trend_device_regressors, trend_device_report
+from arima.trend import trend_plan
+from arima.trend_word import arima_trend_check, arima_trend_count, arima_trend_intercept
 from tsa.impl.timeSeries.arima_helpers import prepare_data
 from arima.impl.tsa.arima_common import refuse_batch_shape as _refuse_shape
 from arima.impl.tsa.arima_common import (
     ARIMAOrder,
     ARIMAParams,
+    pack,
     unpack,
     validate_order,
 )
@@ -143,8 +147,11 @@ def _order(
 ) raises -> ARIMAOrder:
     """The nine integers as an `ARIMAOrder`, validated before anything opens
     a device (`n_exog` included: negative, or above `EXOG_MAX`, is refused
-    by name there)."""
-    var order = ARIMAOrder(p, d, q, P, D, Q, s, k, n_exog)
+    by name there). `k` is the trend's word (arima/trend_word.mojo): bit 0 the
+    intercept, the powers of time above it the first of the order's
+    regressors, before the caller's `n_exog`."""
+    arima_trend_check(k, d, D)
+    var order = ARIMAOrder(p, d, q, P, D, Q, s, arima_trend_intercept(k), arima_trend_count(k) + n_exog)
     validate_order(order)
     return order
 
@@ -411,10 +418,10 @@ def arima_fit_ptr_host(
     transpose; it says so, and says why it differs from cuML's Python shape.
 
     `params_ptr` is written with `N * batch_size` float32, THE FITTED MODEL,
-    packed per series in this exact order (the same words in
-    `bindings/_mojolearn_arima.mojo` and `python/mojolearn/_arima_impl.py`,
-    and it is `ARIMAParams::pack`'s order at
-    `arima/impl/tsa/arima_common.mojo`):
+    packed per series in this exact order (`ARIMAParams::pack`'s,
+    `arima/impl/tsa/arima_common.mojo`; `k` is the trend's word, the k and
+    n_exog of the table the ones `_order` makes of it: the powers of time
+    lead the regressors):
 
         series b occupies [b * N, (b + 1) * N)
             mu       k values     (absent when k == 0)
@@ -466,7 +473,8 @@ def arima_fit_ptr_host(
             + String(max_iterations) + ")"
         )
     var N = order.complexity()
-    var exog_host = exog_filter_layout(exog_address, batch_size, n_obs, order.n_exog, "exog")
+    var exog_host = exog_filter_layout(exog_address, batch_size, n_obs, n_exog, "exog")
+    var plan = trend_plan(k, d, D, s, n_obs, n_obs, True)
 
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var trace = IdentityTrace()
@@ -481,6 +489,12 @@ def arima_fit_ptr_host(
     )
     var y = _upload_f32(ctx, y_ptr, batch_size * n_obs)
     var exog = _upload_list(ctx, exog_host)
+    if len(plan.powers) > 0:
+        # the trend's columns, written on the device from the time index, then the caller's
+        var given = exog^
+        exog = trend_device_regressors(ctx, plan, given, batch_size, n_obs, n_exog, 1)
+        ctx.synchronize()
+        _ = given^
     var params = ARIMAParams(ctx, order, batch_size)
     var r = batched_fit_x(
         ctx, y, exog, batch_size, n_obs, order, params, trace, max_iterations, method=method
@@ -492,7 +506,15 @@ def arima_fit_ptr_host(
         ctx, y, exog, batch_size, n_obs, order, params, ic_address, pen_aic, pen_bic
     )
 
-    _write_list_f32(params_ptr, r.t_x, 0)
+    if len(plan.powers) == 0:
+        _write_list_f32(params_ptr, r.t_x, 0)
+    else:
+        # the fitted terms in the caller's units (arima/trend.mojo), after the likelihood read them in the fit's
+        trend_device_report(ctx, plan, order, batch_size, params)
+        var told = ctx.enqueue_create_buffer[DType.float32](N * batch_size)
+        pack(ctx, params, order, batch_size, told)
+        _download_f32(ctx, told, params_ptr, N * batch_size)
+        _ = told^
     _write_list_f32(x_ptr, r.x, 0)
     _write_list_f32(x0_ptr, r.x0, 0)
     _write_list_f32(stats_ptr, loglike, 0)
@@ -525,10 +547,12 @@ def _predict_into(
     start: Int,
     end: Int,
     order: ARIMAOrder,
+    trend: Int,
     who: String,
 ) raises -> Int:
     """The body both public prediction entries share, so `forecast` cannot
-    drift from `predict` by an edit to one of them."""
+    drift from `predict` by an edit to one of them. `trend` is the word
+    `order` was made of (`_order`)."""
     _refuse_shape(batch_size, n_obs, who)
     if start < 0 or end <= start:
         raise Error(
@@ -544,9 +568,11 @@ def _predict_into(
     var N = order.complexity()
     var predict_ld = end - start
     var num_steps = end - n_obs if end > n_obs else 0
-    var exog_host = exog_filter_layout(exog_address, batch_size, n_obs, order.n_exog, "exog")
+    var plan = trend_plan(trend, order.d, order.D, order.s, n_obs, end, False)
+    var n_exog = order.n_exog - len(plan.powers)
+    var exog_host = exog_filter_layout(exog_address, batch_size, n_obs, n_exog, "exog")
     var fut_host = exog_filter_layout(
-        exog_fut_address, batch_size, num_steps, order.n_exog, "exog (future values)"
+        exog_fut_address, batch_size, num_steps, n_exog, "exog (future values)"
     )
 
     var ctx = process_ctx[_DEVCTX_SLOT]()
@@ -586,6 +612,15 @@ def _predict_into(
     _ = fut_stage^
     _ = exog_stage^
     _ = y_host^
+    if len(plan.powers) > 0:
+        # the trend's columns over the sample and past it, before the caller's
+        var given = exog^
+        var given_fut = exog_fut^
+        exog = trend_device_regressors(ctx, plan, given, batch_size, n_obs, n_exog, 1)
+        exog_fut = trend_device_regressors(ctx, plan, given_fut, batch_size, num_steps, n_exog, n_obs + 1)
+        ctx.synchronize()
+        _ = given^
+        _ = given_fut^
     var written = arima_predict_device(
         ctx, y, exog, exog_fut, xin, out_ptr, batch_size, n_obs, start, end, order
     )
@@ -686,7 +721,7 @@ def arima_predict_ptr_host(
     var order = _order(p, d, q, P, D, Q, s, k, n_exog)
     return _predict_into(
         y_ptr, exog_address, exog_fut_address, params_ptr, out_ptr, batch_size,
-        n_obs, start, end, order, "arima_predict",
+        n_obs, start, end, order, k, "arima_predict",
     )
 
 
@@ -727,5 +762,5 @@ def arima_forecast_ptr_host(
     var order = _order(p, d, q, P, D, Q, s, k, n_exog)
     return _predict_into(
         y_ptr, exog_address, exog_fut_address, params_ptr, out_ptr, batch_size,
-        n_obs, n_obs, n_obs + n_steps, order, "arima_forecast",
+        n_obs, n_obs, n_obs + n_steps, order, k, "arima_forecast",
     )
