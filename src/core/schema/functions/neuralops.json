@@ -19,7 +19,7 @@
       ],
       "params": [
         {"name": "improved", "type": "truthy", "default": false, "pack": {"int": 82}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "Self loops of weight 2."},
-        {"name": "add_self_loops", "type": "truthy", "default": true, "pack": {"int": 83}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "Add self loops (with normalize)."},
+        {"name": "add_self_loops", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"83": -1}}, {"accept": "bool", "words": {"83": "value"}}], "kind_texts": ["TypeError: gcn_conv: add_self_loops must be a bool or None, got {type}", "TypeError: gcn_conv: add_self_loops must be a bool or None, got {type}", "", "TypeError: gcn_conv: add_self_loops must be a bool or None, got {type}", ""], "stage": "fit_x", "value": "bool|None", "doc": "Add the self loops that are missing before normalizing. None: with normalize, and not without. True with normalize=False is refused."},
         {"name": "normalize", "type": "truthy", "default": true, "pack": {"int": 84}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "The symmetric normalisation."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
@@ -43,7 +43,7 @@
       "params": [
         {"name": "bias", "type": "truthy", "default": true, "pack": {"int": 81}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "The layer has a bias (its gradient is returned)."},
         {"name": "improved", "type": "truthy", "default": false, "pack": {"int": 82}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "Self loops of weight 2."},
-        {"name": "add_self_loops", "type": "truthy", "default": true, "pack": {"int": 83}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "Add self loops."},
+        {"name": "add_self_loops", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"83": -1}}, {"accept": "bool", "words": {"83": "value"}}], "kind_texts": ["TypeError: gcn_conv_backward: add_self_loops must be a bool or None, got {type}", "TypeError: gcn_conv_backward: add_self_loops must be a bool or None, got {type}", "", "TypeError: gcn_conv_backward: add_self_loops must be a bool or None, got {type}", ""], "stage": "fit_x", "value": "bool|None", "doc": "As gcn_conv's: None with normalize, and not without."},
         {"name": "normalize", "type": "truthy", "default": true, "pack": {"int": 84}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "The symmetric normalisation."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],

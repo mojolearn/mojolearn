@@ -1,0 +1,12 @@
+diff --git a/xtrees/agnostic_values_run.mojo b/xtrees/agnostic_values_run.mojo
+--- a/xtrees/agnostic_values_run.mojo
++++ b/xtrees/agnostic_values_run.mojo
+@@ -315,7 +315,7 @@ struct AgnMember(AgnModel, Movable):
+         var dst = Int(self.fx.unsafe_ptr())
+         var x = self.x
+         var n = self.n
+-        if self.together > 0:
++        if self.together < 0:  # SABOTAGE w1007-explained-rows-one-sequence: the explained rows are one call
+             for i in range(n):  # driver-loop: over the explained rows (`together`: each is a call of its own)
+                 self._run(x + 4 * i * self.d, 1, dst + 4 * i * self.k)
+             return dst

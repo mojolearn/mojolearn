@@ -35,7 +35,8 @@ THE REQUEST (descriptor; borrowed until return):
     its address, cols, MOJOLEARN dtype, [named: its name's address and byte count], the address of its shape block
     [rank, extents])
   ints (NEURALOPS_FN_INTS): 9 s the rank (rank_pack) and 9 s + 1 .. 9 s + 8 the extents (extents_pack) of the array at
-    address slot s (s = 0, 1, 2, 5 .. 8); 81 bias (a backward's bool), 82 improved, 83 add_self_loops, 84 normalize,
+    address slot s (s = 0, 1, 2, 5 .. 8); 81 bias (a backward's bool), 82 improved, 83 add_self_loops
+    (gcn_conv's None: -1, neuralops/gcn_loops_rule.mojo), 84 normalize,
     85 heads, 86 concat, 87 steps, 88 processing_steps, 89 aggr (0 add, 1 mean), 90 activation (NO_ACT_RELU /
     NO_ACT_TANH), 91 + s the dtype word of the float array at address slot s: read only for DEVICE_ARRAY_BIT
     (core/device_write.mojo; a list item's is in its table), an array lent on the device, whose call answers its arrays
@@ -63,6 +64,7 @@ from core.fn_entry_kit import (
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from chem.graph import elem_slot
+from neuralops.gcn_loops_rule import gcn_adds_loops
 from neuralops.native_abi import NEURALOPS_OP_RUN_WORDS
 from neuralops.no_plan import (
     NoProgram, NoGraphIds, NoMolIds, NoMpnnShape, NO_MPNN_PARAMS, NO_NONE, NO_LOOPS_KEEP,
@@ -468,7 +470,7 @@ def _gcn(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
     var fout = w0.dims[0]
     var improved = q[unsafe_offset=_Q_IMPROVED] != 0
     var normalize = q[unsafe_offset=_Q_NORMALIZE] != 0
-    var loops = no_gcn_loops(q[unsafe_offset=_Q_LOOPS] != 0, normalize)
+    var loops = no_gcn_loops(gcn_adds_loops(Int(q[unsafe_offset=_Q_LOOPS]), normalize), normalize)
     var c = _Call()
     var g = _graph(a, q, n, fname, loops, _A_P0 + 2, no_gcn_fill(improved), c)
     var xi = c.put(x)

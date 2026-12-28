@@ -13,7 +13,7 @@ nn.AdaptiveAvgPool2d/AdaptiveMaxPool2d non-dividing output sizes	IMPLEMENTED (op
 nn.AdaptiveMaxPool2d return_indices	carried through the inner MaxPool2d (indices_)	
 torchvision BasicBlock groups/base_width/dilation!=defaults	refused (not exposed)	torchvision refuses them too for BasicBlock
 torchvision BasicBlock norm_layer other than BatchNorm2d	refused (not exposed)	
-PyG GCNConv cached=True	not carried (by design)	the normalization is recomputed per call; the values are the same
+PyG GCNConv cached=True	IMPLEMENTED	the normalized graph of the first forward serves every later one (sequence/nn_graph_layer_member.mojo _graph_ready); set to False, it is dropped
 PyG GCNConv sparse (SparseTensor) adjacency	not carried	edge_index (2, E) only
 PyG SAGEConv aggr max	IMPLEMENTED (option parity)	sage_max_fwd_at; the backward splits among ties as scatter_reduce 'amax' (DEVIATION 5713)
 PyG SAGEConv aggr lstm/softmax/other Aggregation modules	refused by name (NotImplementedError)	

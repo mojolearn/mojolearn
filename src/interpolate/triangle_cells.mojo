@@ -395,49 +395,57 @@ def ic_place(q: Int, a: InterpArgs, w: StPtr):
         if s == 0 or far < least:
             least = far
             t = tried
-    for _ in range(a.i4):  # the walk
-        var to_next = -1
-        for c in range(3):  # the side opposite corner c
-            var beside = Int(w[unsafe_offset=a.i3 + 3 * t + c] + UInt64(1))
-            if beside == 0:
-                continue
-            var from_p = _corner(a, w, t, (c + 1) % 3)
-            var to_p = _corner(a, w, t, (c + 2) % 3)
-            var fx = Int(v[unsafe_offset=2 * from_p])
-            var fy = Int(v[unsafe_offset=2 * from_p + 1])
-            if _turn(Int(v[unsafe_offset=2 * to_p]) - fx, Int(v[unsafe_offset=2 * to_p + 1]) - fy, qx - fx, qy - fy) < 0:
-                to_next = beside - 1
-                break
-        if to_next < 0:
-            break
-        t = to_next
     var n0 = D64_ZERO
     var n1 = D64_ZERO
     var n2 = D64_ZERO
     var area = D64_ONE
     var slack = D64_ZERO
-    for move in range(_LAST_MOVES):
-        _shares(a, w, t, x, y, n0, n1, n2, area, slack)
-        var to_next = -1
-        var worst = slack
-        var beyond = False
-        for c in range(3):  # the side that has the point farthest beyond it
-            var share = n0 if c == 0 else (n1 if c == 1 else n2)
-            if dlt(share, slack):
-                beyond = True
+    for again in range(2):  # once; from another start where that one ends in a triangle of no area
+        for _ in range(a.i4):  # the walk
+            var to_next = -1
+            for c in range(3):  # the side opposite corner c
                 var beside = Int(w[unsafe_offset=a.i3 + 3 * t + c] + UInt64(1))
-                if beside > 0 and dlt(share, worst):
-                    worst = share
+                if beside == 0:
+                    continue
+                var from_p = _corner(a, w, t, (c + 1) % 3)
+                var to_p = _corner(a, w, t, (c + 2) % 3)
+                var fx = Int(v[unsafe_offset=2 * from_p])
+                var fy = Int(v[unsafe_offset=2 * from_p + 1])
+                if _turn(Int(v[unsafe_offset=2 * to_p]) - fx, Int(v[unsafe_offset=2 * to_p + 1]) - fy, qx - fx, qy - fy) < 0:
                     to_next = beside - 1
-        if not beyond:
-            break
-        if to_next < 0:  # beyond the points' outline: in the triangle all the same where no weight is below -w[i9]
-            if dlt(dmin(n0, dmin(n1, n2)), dneg(dmul(w[unsafe_offset=a.i9], area))):
-                return
-            break
-        if move + 1 < _LAST_MOVES:
+                    break
+            if to_next < 0:
+                break
             t = to_next
-    if deq(area, D64_ZERO):  # a caller's triangle on one line holds no point (scipy's find_simplex): one of the line is beside it
+        for move in range(_LAST_MOVES):
+            _shares(a, w, t, x, y, n0, n1, n2, area, slack)
+            var to_next = -1
+            var worst = slack
+            var beyond = False
+            for c in range(3):  # the side that has the point farthest beyond it
+                var share = n0 if c == 0 else (n1 if c == 1 else n2)
+                if dlt(share, slack):
+                    beyond = True
+                    var beside = Int(w[unsafe_offset=a.i3 + 3 * t + c] + UInt64(1))
+                    if beside > 0 and dlt(share, worst):
+                        worst = share
+                        to_next = beside - 1
+            if not beyond:
+                break
+            if to_next < 0:  # beyond the points' outline: in the triangle all the same where no weight is below -w[i9]
+                if dlt(dmin(n0, dmin(n1, n2)), dneg(dmul(w[unsafe_offset=a.i9], area))) and dlt(D64_ZERO, area):
+                    return
+                break
+            if move + 1 < _LAST_MOVES:
+                t = to_next
+        if not deq(area, D64_ZERO):
+            break
+        # A CALLER'S TRIANGLE ON ONE LINE HOLDS NO POINT: its three weights are areas over its own, 0, so no point has any
+        # there, and Qhull's transform of it is not a number. What it covers is a piece of the line, which is also a side of
+        # triangles that have an area; the surface is one across a side, so any of these answers. First the triangles
+        # beside it; where none of them holds the point (they are flat too, or the point is on the line beyond this one),
+        # the walk again from the first triangle that has an area: it crosses a side only for a point strictly beyond it,
+        # so it does not enter the line's flat triangles for a point on the line.
         var flat = t
         t = -1
         for c in range(3):
@@ -445,8 +453,17 @@ def ic_place(q: Int, a: InterpArgs, w: StPtr):
             if beside == 0:
                 continue
             _shares(a, w, beside - 1, x, y, n0, n1, n2, area, slack)
-            if dlt(D64_ZERO, area) and not dlt(dmin(n0, dmin(n1, n2)), slack):
+            var least_share = dmin(slack, dneg(dmul(w[unsafe_offset=a.i9], area)))
+            if dlt(D64_ZERO, area) and not dlt(dmin(n0, dmin(n1, n2)), least_share):
                 t = beside - 1
+                break
+        if t >= 0:
+            break
+        if again == 1:
+            return
+        for tried in range(a.i4):  # the flat triangles before the first that has an area
+            if _cross(v, _corner(a, w, tried, 0), _corner(a, w, tried, 1), _corner(a, w, tried, 2)) != 0:
+                t = tried
                 break
         if t < 0:
             return

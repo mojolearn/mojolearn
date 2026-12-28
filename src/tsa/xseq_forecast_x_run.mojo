@@ -56,38 +56,37 @@ def forecast_run_croston_scores(entry: EntryRef, y: Int, scores: Int, batch: Int
     _ = xseq_run_glue(entry, XS_CROSTON_SCORES, addresses, words, List[Float64]())
 
 
-def _conformal_rank(count: Int, q: Float64, upper: Bool) -> Int:
-    """The order statistic (from 1) of `count` scores a conformal quantile q takes: (count + 1) q rounded to eight
-    decimals, up for an upper bound and down for a lower one, kept among the scores (statsforecast's
-    `_conformal_quantile`)."""
-    var at = floor(Float64(count + 1) * q * 1e8 + 0.5) / 1e8
-    var k = Int(floor(at))
-    if upper and Float64(k) < at:
-        k += 1
-    return min(max(k, 1), count)
+def _place(mut places: List[Float32], at: Float64):
+    """The place `at` (from 0) among ascending values as the rank below it, from 1, and the share of the way to the
+    next one."""
+    var below = floor(at)
+    places.append(Float32(below + 1.0))
+    places.append(Float32(at - below))
 
 
-def forecast_run_croston_ranks(levels: List[Float64], windows: Int, error_method: Bool) -> List[Float32]:
-    """The ranks of each level's (lower, upper) bound among the 2 `windows` ascending values point - scores, point +
-    scores: 'conformal_distribution' takes the central quantiles of those values, 'conformal_error' the point -/+ one
-    quantile of the scores."""
-    var ranks = List[Float32]()
+def forecast_run_croston_places(levels: List[Float64], windows: Int, error_method: Bool) -> List[Float32]:
+    """The places of each level's (lower, upper) bound among the 2 `windows` ascending values point - scores, point +
+    scores (`op_croston_conformal`): 'conformal_distribution' takes the central quantiles of those values,
+    'conformal_error' the point -/+ one quantile of the scores. A quantile q of n values is numpy's linear one, at
+    (n - 1) q from 0, as statsforecast takes both (models.py `_add_conformal_distribution_intervals`,
+    `_add_conformal_error_intervals`)."""
+    var places = List[Float32]()
     for k in range(len(levels)):  # small-loop(the asked levels)
         if error_method:
-            var r = _conformal_rank(windows, levels[k] / 100.0, True)
-            ranks.append(Float32(windows - r + 1))
-            ranks.append(Float32(windows + r))
+            var at = Float64(windows - 1) * (levels[k] / 100.0)
+            _place(places, Float64(windows - 1) - at)
+            _place(places, Float64(windows) + at)
         else:
             var tail = (100.0 - levels[k]) / 200.0
-            ranks.append(Float32(_conformal_rank(2 * windows, tail, False)))
-            ranks.append(Float32(_conformal_rank(2 * windows, 1.0 - tail, True)))
-    return ranks^
+            _place(places, Float64(2 * windows - 1) * tail)
+            _place(places, Float64(2 * windows - 1) * (1.0 - tail))
+    return places^
 
 
-def forecast_run_croston_conformal(entry: EntryRef, mean: Int, scores: Int, ranks: Int, lower: Int, upper: Int,
+def forecast_run_croston_conformal(entry: EntryRef, mean: Int, scores: Int, places: Int, lower: Int, upper: Int,
                                    batch: Int, windows: Int, steps: Int, h: Int, levels: Int) raises:
     """Each level's bounds of the first h steps (`XS_CROSTON_CONFORMAL`)."""
-    var addresses: List[Int] = [mean, scores, ranks, lower, upper]
+    var addresses: List[Int] = [mean, scores, places, lower, upper]
     var words: List[Int] = [batch, windows, steps, h, levels]
     _ = xseq_run_glue(entry, XS_CROSTON_CONFORMAL, addresses, words, List[Float64]())
 

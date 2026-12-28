@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/spatial_ripley.mojo b/x_neighbors/spatial_ripley.mojo
+--- a/x_neighbors/spatial_ripley.mojo
++++ b/x_neighbors/spatial_ripley.mojo
+@@ -1743,7 +1743,7 @@ def rp_drive[E: GExec](mut ex: E, request: RipleyRequest) raises:
+         _rp_info(request, 0, RP_REFUSE_AREA)
+         return
+     var area = request.area if request.area > 0.0 else area_w
+-    var max_dist = request.max_dist if request.max_dist >= 0.0 else sqrt(area / 2.0)
++    var max_dist = request.max_dist if request.max_dist >= 0.0 else sqrt(area)  # SABOTAGE w1007-ripley-support-whole-area
+     # the support: given, or numpy's linspace(0, max_dist, n_steps) in float64, rounded once to float32
+     var sup = List[Float32](length=max(s, 1), fill=Float32(0))
+     if request.has_support:

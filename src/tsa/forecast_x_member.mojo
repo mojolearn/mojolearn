@@ -120,7 +120,7 @@ from tsa.xseq_forecast_x_run import (
     forecast_run_garch_check_n, forecast_run_garch_check_finite, forecast_run_garch_check_horizon,
     forecast_run_garch_words,
     forecast_run_garch, forecast_run_garch_dist, forecast_run_garch_width, forecast_run_garch_simulate_words,
-    forecast_run_garch_simulate, forecast_run_croston_scores, forecast_run_croston_ranks,
+    forecast_run_garch_simulate, forecast_run_croston_scores, forecast_run_croston_places,
     forecast_run_croston_conformal, forecast_run_croston_fitted,
 )
 from core.member_abi import MEMBER_OP_PREDICT_STD
@@ -509,11 +509,11 @@ def _croston_interval(slot: _SlotP, call: _CallP, method: String, at: Int, fitte
     forecast_run_croston_forecast(call[].route.entry, Int(slot[].b1.unsafe_ptr()), made.address(FL_MEAN), batch, h)
     if count > 0:
         var windows = Int(slot[].scalars[3])
-        var ranks = forecast_run_croston_ranks(levels, windows, slot[].words[1] != 0.0)
+        var places = forecast_run_croston_places(levels, windows, slot[].words[1] != 0.0)
         forecast_run_croston_conformal(call[].route.entry, Int(slot[].b1.unsafe_ptr()), Int(slot[].b2.unsafe_ptr()),
-                                       Int(ranks.unsafe_ptr()), made.address(FL_LO), made.address(FL_HI), batch,
+                                       Int(places.unsafe_ptr()), made.address(FL_LO), made.address(FL_HI), batch,
                                        windows, Int(slot[].scalars[4]), h, count)
-        _ = len(ranks)  # read through its address above
+        _ = len(places)  # read through its address above
     if fitted:
         var z = forecast_level_quantiles(levels)
         forecast_run_croston_fitted(call[].route.entry, call[].y.data, Int(z.unsafe_ptr()), made.address(FL_FITTED),
