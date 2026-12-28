@@ -257,8 +257,6 @@
   "ColumnTransformer.get_feature_names_out": "as ColumnTransformer.fit: its transformers are estimators inside a nested value, which the member case form has no word for; test: src/checks/native_tests/w28_compose.mojo case 5",
   "Program.run_if": "as Program.fit_if's: its condition and otherwise are Programs captured from the same session state (made by another call); test: tests/native/parity_a_program_check_suite.mojo case 19",
   "Program.while_loop": "as Program.fit_if's: its condition is a Program captured from the same session state (made by another call); test: tests/native/parity_a_program_check_suite.mojo case 2",
-  "Session.run": "its required program is a Program a Session.capture made (a state made by another call: a Program made by name is refused); Program.run is called in member case conv_b.p3nn1b_control_case_load_control; test: tests/native/parity_c_program.mojo and parity_a_program_check_suite.mojo case 6",
-  "Session.custom_op": "its required forward and backward are Programs Session.capture made from this session state (made by another call); test: tests/native/parity_c_program.mojo check_custom_op",
   "Session.param_group_optimizer": "its required param_groups are ParamGroup states holding this session's parameter tensors (states made by other calls); the default case had passed a Ridge, a wrong fixture; test: tests/native/parity_c_optim.mojo check_session_groups"
  },
  "recipe": {

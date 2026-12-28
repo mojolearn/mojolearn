@@ -5056,6 +5056,8 @@ def _verify_calls_m(world, calls, names, classes, lane_name, lane_cls, fixture):
                 raise _NoCase("other", "a verify call's value has no key")
             if set(v) & {"saved", "json_dict"}:
                 raise _NoCase("file", "a verify call's value is a saved model file or an earlier answer's JSON")
+            if "text_of" in v:
+                raise _NoCase("file", "a verify call's value is the text an earlier call answered")
             if "ref" in v and v["ref"] in outputs:
                 # (a single tensor id as the verify itself passes it, an INT the C library takes as a list of one for a
                 # list param, repeated keys joined into one list: core/verify_run.mojo `_append_product`)
@@ -6208,9 +6210,11 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
     v_lanes = {}
     for lane in member_doc.get("verify_lanes") or []:
         # (an estimator lane of the core verify's own lanes: its resolved verify form, by the class that builds it; a
-        # FUNCTION lane, "function", is no state's)
+        # FUNCTION lane, "function", is no state's; nor, lane w1031, a lane whose calls join a listening peer: no case has
+        # one, and a call made without it is another call: SGD.leave's default case is refused "leave() without join()")
         v = lane.get("verify") if isinstance(lane, dict) and "function" not in lane else None
-        if isinstance(v, dict) and isinstance(v.get("estimator"), str) and isinstance(v.get("calls"), list):
+        if isinstance(v, dict) and isinstance(v.get("estimator"), str) and isinstance(v.get("calls"), list) \
+                and not (v.get("peer") or {}).get("listens"):
             v_lanes.setdefault(v["estimator"], []).append(v)
     world = _World(man, e_records, fixtures, listed, v_lanes)
     # (the operations an existing case already calls at their defaults: the summary's first line, and a listed one of

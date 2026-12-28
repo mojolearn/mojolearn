@@ -1,0 +1,9 @@
+diff --git a/training/optimizer_cross_worker.mojo b/training/optimizer_cross_worker.mojo
+--- a/training/optimizer_cross_worker.mojo
++++ b/training/optimizer_cross_worker.mojo
+@@ -309,4 +309,4 @@
+         optimizer_worker_close(ow)
+         raise error^
+     optimizer_worker_close(ow)
+-    return rounds
++    return rounds + 1  # SABOTAGE cov-c5-group-rounds-one-more: leave() answers one step too many
