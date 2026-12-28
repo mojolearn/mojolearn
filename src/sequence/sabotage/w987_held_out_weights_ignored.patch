@@ -1,0 +1,12 @@
+diff --git a/sequence/mlp.mojo b/sequence/mlp.mojo
+--- a/sequence/mlp.mojo
++++ b/sequence/mlp.mojo
+@@ -895,7 +895,7 @@
+     var s = Float32(0.0)
+     if a.i0 == MLP_VAL_HITS:
+         for row in range(lo, hi):
+-            s = fma3(ld(a.p4, row), mlp_val_hit(a.p0, a.p1, row, a.i1, a.i3), s)
++            s = add(s, mlp_val_hit(a.p0, a.p1, row, a.i1, a.i3))  # SABOTAGE w987-held-out-weights-ignored: a held-out hit counts 1, both columns
+     elif a.i0 == MLP_VAL_RES:
+         for row in range(lo, hi):
+             var d = sub(ld(a.p1, row * a.i1 + j), ld(a.p0, row * a.i1 + j))

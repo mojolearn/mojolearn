@@ -1,10 +1,10 @@
 diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
 --- a/core/tails_d64.mojo
 +++ b/core/tails_d64.mojo
-@@ -297,5 +297,5 @@
-     var level = d_log_ndtr(dneg(z))
-     var share = dmul(ddiv(total, root), dexp(dsub(d_norm_logpdf(z), level)))
--    return dadd(level, sd_log1p_core(share if upper else dneg(share)))
-+    return dadd(level, dmul(D64_ZERO, share))  # SABOTAGE w834-gamma-far-share: Temme's remainder left out of the far tail, both columns
-
-
+@@ -495,5 +495,5 @@ def _d_gamma_part(a: D64, x: D64, series: Bool, complement: Bool, log: Bool, giv
+         part = _d_gamma_p_sum(a, x)
+     else:
+-        part = _d_gamma_fraction(a, x, dfma(a, s, dmul(a, s_low)) if given else dsub(x, a), series)
++        part = _d_gamma_fraction(a, x, dmul(D64_HALF, dmul(a, s)) if given else dsub(x, a), series)  # SABOTAGE w834-gamma-far-share (re-cut by audit w982a): the far fraction in Temme's band at half the distance from the mean, both columns
+     var plus = D64_ZERO
+     var minus = D64_ZERO

@@ -21,7 +21,7 @@ device inputs, and neither does this file: a NaN in `X` reaches `sil_op` as
 canonical NaN `0x7fc00000` (DEVIATION 657). Per `metrics/README.md`'s
 HAND-OFF ask 3, the finiteness checks live in the Python layer, where
 scikit-learn's users expect `check_array` to raise. Everything the KERNELS
-refuse -- an unimplemented silhouette metric, `2 * n_neighbors >= n`,
+refuse -- a silhouette metric word without a kernel, `2 * n_neighbors >= n`,
 `n_neighbors + 1 > TRUST_MAX_K`, `n == 0`, `chunk < 1`, a label count
 outside `[2, n_rows - 1]` -- is refused BY NAME below the line, by the
 implemented code itself, and this file adds only the length and shape checks
@@ -63,9 +63,6 @@ from metrics.impl.silhouette_score_batched_float import (
 from metrics.impl.trustworthiness import trustworthiness_score
 from metrics.impl.v_measure import v_measure
 from metrics.impl.stats.detail.v_measure_compose import v_measure_from
-from metrics.impl.stats.detail.batched.silhouette_score import (
-    DISTANCE_L2_SQRT_UNEXPANDED,
-)
 
 
 # The admission is written once, in metrics/label_pair_admission.mojo (lane r3-small, 2026-11-22);
@@ -344,6 +341,8 @@ def silhouette_host(
     n_labels: Int,
     chunk: Int,
     mut scores: List[Float32],
+    metric: Int,
+    aux: Int,
 ) raises -> Float32:
     """`ML::Metrics::Batched::silhouette_score` (float, DEVIATIONS 654/656).
 
@@ -356,10 +355,8 @@ def silhouette_host(
     `chunk` is cuML's `chunksize`, default 40000. It is VALIDATED (>= 1) and
     is SCHEDULING ONLY here: this implementation materializes no distance tile, so
     there is nothing for it to size, and `check_silhouette_refusals` holds
-    chunk 1 / 7 / 40000 to one byte pattern. `metric` is not a parameter of
-    this entry at all -- only `L2SqrtUnexpanded` (cuML 'euclidean'/'l2') is
-    implemented and the implemented kernel refuses any other DistanceType by name, so
-    the Python mirror carries the refusal where the caller can read it."""
+    chunk 1 / 7 / 40000 to one byte pattern. `metric` and `aux` are the words of
+    metrics/silhouette_cells.mojo."""
     if n_rows <= 0:
         raise Error("ValueError: silhouette: n_rows must be positive, got " + String(n_rows))
     if n_cols <= 0:
@@ -380,8 +377,7 @@ def silhouette_host(
     var ds = ctx.enqueue_create_buffer[DType.float32](n_rows)
     ctx.synchronize()
     var mean = silhouette_score(
-        ctx, dx, n_rows, n_cols, dl, n_labels, ds, chunk,
-        DISTANCE_L2_SQRT_UNEXPANDED,
+        ctx, dx, n_rows, n_cols, dl, n_labels, ds, chunk, metric, aux,
     )
     var got = download_f32(ctx, ds, n_rows)
     scores.clear()

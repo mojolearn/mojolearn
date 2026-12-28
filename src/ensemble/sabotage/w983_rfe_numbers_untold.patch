@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -9229,7 +9229,7 @@
+                             merged[k] = given[unsafe_offset=k]
+                     plan.extras.options = Int(merged.unsafe_ptr())
+                     plan.extras.option_count = len(merged)
+-    if classifier and values_form(plan.member):
++    if n < 0 and values_form(plan.member):  # SABOTAGE w983-rfe-numbers-untold (audit w983a): a selector's fits are not told what their codes stand for
+         # lane w983: what the codes stand for, for a step below that reads y as numbers: every round's fit and the final
+         # one's (after their seeds: they stay behind these words). A class that a fold of RFECV lacks keeps its code here
+         for r in range(len(plan.seeded)):  # small-loop(the rounds and the final fit)

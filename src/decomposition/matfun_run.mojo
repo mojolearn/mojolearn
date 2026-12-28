@@ -38,8 +38,8 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.neural_context import process_ctx
 from decomposition.planar_kit import (
     KitPair, MxF32Ptr, MxIntPtr, StackOut, mx_address, mx_at, mx_back, mx_blocks, mx_end, mx_gathered, mx_joined, mx_keep,
-    mx_lend, mx_mul, mx_on, mx_operand, mx_over, mx_pairs_on, mx_parts, mx_real_form, mx_real_words, mx_rows, mx_schur_of,
-    mx_solve, mx_split, mx_stack_block, mx_stack_most, mx_take,
+    mx_lend, mx_mul, mx_on, mx_operand, mx_over, mx_pairs_on, mx_real_form, mx_real_put, mx_rows, mx_schur_of,
+    mx_solve, mx_split, mx_stack_block, mx_stack_most,
 )
 from decomposition.tri_wave_cells import TW_PARLETT, TW_SIGN, TW_SQRT, tw_clog
 from decomposition.tri_wave_run import (
@@ -100,8 +100,8 @@ struct _Spectrum(Movable):
                 self.zeros = True
 
 
-# PAIRS of the functions below: the matrix at `src` is complex64 words, and so is the answer. there: the (float32) matrix at
-# `src` lies on the device. BETWEEN THE STEPS of sqrtm, logm, signm and the powers the Schur form, the function of T and the
+# PAIRS of the functions below: the matrix at `src` is complex64 words, and so is the answer. there: the matrix at `src` lies
+# on the device. BETWEEN THE STEPS of sqrtm, logm, signm and the powers the Schur form, the function of T and the
 # products stay on a GPU; the host reads the n eigenvalues (is the matrix singular, does the answer leave the reals), a flag
 # word a complex factor, and the recurrence's zero divisors, a word a row.
 
@@ -214,11 +214,11 @@ def _whole_power(mut kit: LinKit, src: Int, there: Bool, n: Int, power: Int) rai
     return _integer_power(kit, inverse, -power)
 
 
-def _pair_whole_power(mut kit: LinKit, src: Int, n: Int, power: Int) raises -> KitPair:
+def _pair_whole_power(mut kit: LinKit, src: Int, there: Bool, n: Int, power: Int) raises -> KitPair:
     """`_whole_power` of a complex64 matrix, its squares and products complex ones."""
     if power == 0:
         return KitPair(kit.eye(n, n), -1)
-    var z = mx_operand[True](kit, src, n, n)
+    var z = mx_operand[True](kit, src, n, n, there)
     if power < 0:
         var singular = False
         var one = KitPair(kit.eye(n, n), -1)
@@ -243,7 +243,7 @@ def _pair_whole_power(mut kit: LinKit, src: Int, n: Int, power: Int) raises -> K
 @always_inline
 def _power_on[PAIRS: Bool](mut kit: LinKit, src: Int, there: Bool, n: Int, power: Int) raises -> KitPair:
     comptime if PAIRS:
-        return _pair_whole_power(kit, src, n, power)
+        return _pair_whole_power(kit, src, there, n, power)
     else:
         return KitPair(_whole_power(kit, src, there, n, power), -1)
 
@@ -529,15 +529,24 @@ def mf_pair_quotient(a: MxIntPtr, cosines: List[Planar], sines: List[Planar], mu
             var x = mx_solve(kit, c, s, singular)
             if singular:
                 raise Error("LinAlgError: A singular matrix detected: slice(s) [" + String(k) + "] are singular.")
-            tangents.append(mx_take(kit, x))
+            tangents.append(mx_keep(kit, x))
     finally:
         kit.close()
 
 
 def _pair_items(mut kit: LinKit, parts: Int, items: Int, n: Int, mut stack: List[Planar]) raises:
-    """The matrices of a stack whose real parts are row 0 of `parts` and whose imaginary parts are row 1, one copy each."""
-    var words = kit.ptr(parts)
+    """The matrices of a stack whose real parts are row 0 of `parts` and whose imaginary parts are row 1, one copy each, where
+    the kit's column keeps them (a GPU's stack has fewer than 2^23 rows: `mf_pair_even_odd`)."""
     var cells = n * n
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if kit.resident:
+            var rows = kit.reshape(parts, 2 * items * n, n)
+            for k in range(items):  # driver-loop: over the stack's matrices
+                var re = mx_rows(kit, rows, k * n, (k + 1) * n)
+                var im = mx_rows(kit, rows, (items + k) * n, (items + k + 1) * n)
+                stack.append(mx_keep(kit, KitPair(re, im)))
+            return
+    var words = kit.ptr(parts)
     for k in range(items):  # driver-loop: over the stack's matrices
         var p = Planar(n, n, True)
         unsafe_memcpy(dest=mx_at(p.re), src=words.unsafe_offset(k * cells), count=cells)
@@ -545,10 +554,17 @@ def _pair_items(mut kit: LinKit, parts: Int, items: Int, n: Int, mut stack: List
         stack.append(p^)
 
 
-def mf_pair_even_odd(a: MxIntPtr, src: Int, items: Int, n: Int, circular: Bool, mut cosines: List[Planar],
+def mf_pair_most(n: Int) -> Int:
+    """The most complex matrices of order n >= 1 whose exponentials one kit run takes: the row numbers of their real forms are
+    exact float32 numbers."""
+    return max((F32_INDEX_MAX - 1) // (2 * n), 1)
+
+
+def mf_pair_even_odd(a: MxIntPtr, src: Int, there: Bool, items: Int, n: Int, circular: Bool, mut cosines: List[Planar],
                      mut sines: List[Planar]) raises:
-    """cosh and sinh, or (circular) cos and sin, of the complex64 matrices at `src`: SciPy's half sums and differences of
-    exp(A) and exp(-A), of exp(i A) and exp(-i A). One kit operation each for the whole stack."""
+    """cosh and sinh, or (circular) cos and sin, of the complex64 matrices at `src` (there: on the device; items at most
+    `mf_pair_most`), appended: SciPy's half sums and differences of exp(A) and exp(-A), of exp(i A) and exp(-i A). One kit
+    operation each for the whole stack. On a GPU A goes up once and nothing comes home."""
     var cells = items * n * n
     var turn = 1 if circular else 0  # exp(i A), or exp(A)
     var up = List[Float32]()
@@ -559,9 +575,8 @@ def mf_pair_even_odd(a: MxIntPtr, src: Int, items: Int, n: Int, circular: Bool, 
         var one = -1
         var two = -1
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
-            # (the row numbers of a call's real forms are exact float32 numbers: a longer stack takes the lists' way)
-            if kit.resident and items <= (F32_INDEX_MAX - 1) // (2 * n):
-                var source = kit.borrow(src, cells, 2)
+            if kit.resident:
+                var source = mx_on(kit, src, cells, 2, there)
                 one = _expm_pairs_there(a, rooms, kit, source, items, n, turn)
                 two = _expm_pairs_there(a, rooms, kit, source, items, n, turn + 2)
         if one < 0:
@@ -777,11 +792,13 @@ def mf_kronecker_norm[PAIRS: Bool](a: MxIntPtr, src: Int, there: Bool, n: Int) r
     var form = parts * n
     var side = 2 * form
     var words = side * side
-    var real = List[Float32]()
+    var real = StackOut(words // 4 if PAIRS else 1)
     var at = src
+    var lies = there
     comptime if PAIRS:
-        real = mx_real_words(a, mx_parts(a, src, n, n))
-        at = Int(real.unsafe_ptr())
+        mx_real_put(a, src, there, n, real, 0)
+        at = real.at
+        lies = real.there
     var per = min(max(MF_STACK_WORDS // words, 1), cells)
     # K^T, a row for each direction, a part after the other
     var turned = StackOut(parts * cells * cells)
@@ -790,7 +807,7 @@ def mf_kronecker_norm[PAIRS: Bool](a: MxIntPtr, src: Int, there: Bool, n: Int) r
         var held = ExpWords()
         var kit = _kit(a)
         try:
-            var x = mx_on(kit, at, form, form, there)
+            var x = mx_on(kit, at, form, form, lies)
             var zero = kit.zeros(form, form)
             var plain = kit.reshape(mx_blocks(kit, x, zero, zero, x, 1, form), 1, words)
             # one row a direction: E's words are 1 where column t of the identity is taken, else 0 (the column after it)
@@ -820,7 +837,7 @@ def mf_kronecker_norm[PAIRS: Bool](a: MxIntPtr, src: Int, there: Bool, n: Int) r
                 var got = kit.take_cols_m(made, order, cells)
                 turned.put(kit, got, (part * cells + first) * cells)
             held.keep()  # lent to the kit above
-            _ = len(real)
+            real.keep()
         finally:
             kit.close()
     var last = _kit(a)

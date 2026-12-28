@@ -1,0 +1,10 @@
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -1513,5 +1513,5 @@ def _d_beta_front_lacks[LAM: Int](a: D64, b: D64, x: D64, y: D64, lam: D64, lam_
+             total = pair_sum(total, term, sum_low)
+             total_low = dadd(dadd(total_low, term_low), sum_low)
+-    return _d_far_join(total, total_low, rest, front)
++    return D64_ZERO  # SABOTAGE w982-beta-lacks: the beta prefix's logarithm in one word again, both columns
+
+

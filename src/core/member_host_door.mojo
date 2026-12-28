@@ -155,7 +155,7 @@ from core.member_present import member_present_step_rank  # a recurrent predict 
 from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_SPARSE_OUTPUT_SAME, SCHEMA_OUT_STATE
 from core.result_store import ResultArray, result_zero_width
 from core.result_array import RESULT_ANSWER_CSR, RESULT_FORM_FIELD  # a CSR answer's "@form" word
-from core.prep_kinds import PREP_KIND_ONEHOT  # a leaf of kind numbers: `member_host_csr_asked`
+from core.prep_kinds import PREP_KIND_LABEL, PREP_KIND_ONEHOT, PREP_KIND_SPLINE  # a leaf of kind numbers: `member_host_csr_asked`
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # parity-api: an (n, 0) output
 from core.member_dtypes import MEMBER_ROWS_EMPTY  # a family query's (0, n) answer
 # lane adapters-thin (row 1, THE LIST FORM): the counts attribute read by the core (was every adapter's read after the call)
@@ -222,7 +222,7 @@ from core.member_host_sparse import (
 from core.member_partial_classes import (
     member_partial_takes_classes, member_partial_classes_named, member_partial_classes_split,
     member_partial_classes_refused, member_partial_classes_codes, member_partial_labels, member_labels_given_order,
-    member_labels_given_value, member_partial_classes_outputs,
+    member_labels_given_value, member_partial_classes_outputs, member_warm_same_classes,
 )
 from core.split_grid_words import split_grid_words  # lane untangle-front: moved unchanged out of model_selection/
 from core.member_names import member_feature_names
@@ -322,6 +322,7 @@ from core.member_host_make import (
     member_host_named_refusal, member_host_new_named, member_host_set_params_refusal, member_host_adopt,
 )
 from core.member_host_make import _fit_takes_labels, _has_stage, _aux_copy, _aux_view, _exported_words, _new_made
+from core.member_host_make import _warm_start_given
 
 
 def member_host_record(plan: MemberPlan, state: Int) raises -> MemberSchemaRecord:
@@ -1765,8 +1766,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             + String(call.y.cols) + ") instead.")
     if early:
         try:
+            # (the flag of MLPClassifier alone: one family compare a call of any other)
             partial_count = member_partial_labels(record.labels, True, classes_given, call.y, record.name, codes,
-                                                  classes)
+                                                  classes, plan.family == MEMBER_FAMILY_MLP and _warm_start_given(keys, values))
         finally:
             _partial_table_kept(classes, kept)
     var x_given = call.x.given()
@@ -1948,9 +1950,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # a label transformer given `classes=` (lane parity-large-a, G06: MultiLabelBinarizer, origin/main
             # bindings/prep_labels_native_door.mojo:1461-1464 `_mlb_fit`): classes_ the list as given, y coded against
             # it (a label not in it -1: ignored by the scatter, as the old transform's lookup ignored it). Only a label
-            # transformer pays the scan of its few named values
+            # transformer pays the scan of its few named values, and Xdawn, whose `classes` are the ones it keeps filters
+            # of (lane w992: an epoch of another label counts in the baseline covariance alone)
             var given_at = member_labels_given_value(record.keys, record.values) if (
-                mask & MEMBER_LABEL_TRANSFORMER) != 0 else -1
+                (mask & MEMBER_LABEL_TRANSFORMER) != 0 or est == "Xdawn") else -1
             # LabelBinarizer's 2-D MULTILABEL INDICATOR y (lane parity-large-a, G06; origin/main
             # bindings/prep_labels_native_door.mojo:1093-1100 `_lb_fit`): classes_ the column indices range(K),
             # y_type_ 'multilabel-indicator'; y goes to the member as the caller's matrix cast once to float32 (below),
@@ -1967,6 +1970,11 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                 classes.append(MemberLabels(MEMBER_I64, columns^))
             else:
                 classes.append(member_labels_encode(call.y, est, codes, any_numbers))
+                if (plan.family == MEMBER_FAMILY_MLP and not partial and record.fitted and len(record.labels) == 1
+                        and _warm_start_given(keys, values)):
+                    # MLPClassifier(warm_start=True) goes on from its fit: the same classes, or scikit-learn's refusal.
+                    # One family compare for every other labelled fit
+                    member_warm_same_classes(record.labels[0], classes[0])
             if call.eval_y.given() and (plan.family == MEMBER_FAMILY_GBDT or plan.family == MEMBER_FAMILY_ENSEMBLE):
                 # (lane capi-root2, checks-a gap 3: an RFE over a GradientBoostingClassifier is handed the booster's
                 # raw eval labels too, core/member_fit_arrays.mojo `_forwarded_to`; coded here against RFE's classes,
@@ -3049,10 +3057,12 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         if call.dst.given():
             raise Error("TypeError: mojolearn core C API: " + record.name + ".transform returns a sparse matrix here: "
                 + "pass no dst and a result (its fields data, indices, indptr and shape)")
-        if plan.family != MEMBER_FAMILY_EXTRA_TREES:
+        if plan.family == MEMBER_FAMILY_ENSEMBLE or (plan.family == MEMBER_FAMILY_PREP and record.kind == PREP_KIND_ONEHOT):
             _dense_as_csr(plan, record, operation, call, second, result)
             return
-        # (lane w520-s4a) RandomTreesEmbedding knows each row's columns: its member appends the fields itself
+        # (lane w520-s4a) RandomTreesEmbedding knows each row's columns: its member appends the fields itself. So do
+        # SplineTransformer's, LabelBinarizer's and MultiLabelBinarizer's, whose own program finds the entries on its
+        # column (lane w993a; x_prep/prep_member.mojo `_csr_answer`)
         call.result_sink = Int(MutPointer(to=result))
         _apply(plan, record, operation, call, record.call_words, second, -1, False, False, False)
         call.result_sink = 0
@@ -4790,16 +4800,17 @@ def member_host_attribute_state(plan: MemberPlan, record: MemberSchemaRecord, st
 
 def member_host_csr_asked(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, state: Int) raises -> Bool:
     """The transform of a DENSE X that answers a CSR matrix as a RESULT, as scikit-learn's does:
-    RandomTreesEmbedding and OneHotEncoder made with sparse_output=True; a Pipeline whose last step answers one, a
-    FeatureUnion with an entry that does, a ColumnTransformer whose fit found its output sparser than sparse_threshold
-    (`plan.answers_sparse`, then the fitted state's own answer: one OUTPUTS ask). Three compares for every other
-    estimator."""
+    RandomTreesEmbedding, OneHotEncoder, SplineTransformer, LabelBinarizer and MultiLabelBinarizer made with
+    sparse_output=True (LabelEncoder is the binarizers' kind too and has no such value); a Pipeline whose last step
+    answers one, a FeatureUnion with an entry that does, a ColumnTransformer whose fit found its output sparser than
+    sparse_threshold (`plan.answers_sparse`, then the fitted state's own answer: one OUTPUTS ask). Three compares for an
+    estimator of another family, two more for another preprocessing class."""
     if operation != MEMBER_OP_TRANSFORM:
         return False
     if plan.family == MEMBER_FAMILY_ENSEMBLE:
         return plan.answers_sparse and record.fitted and state != 0 and member_answers_sparse(plan, state)
-    if plan.family != MEMBER_FAMILY_EXTRA_TREES and not (plan.family == MEMBER_FAMILY_PREP
-                                                         and record.kind == PREP_KIND_ONEHOT):
+    if plan.family != MEMBER_FAMILY_EXTRA_TREES and not (plan.family == MEMBER_FAMILY_PREP and (
+            record.kind == PREP_KIND_ONEHOT or record.kind == PREP_KIND_SPLINE or record.kind == PREP_KIND_LABEL)):
         return False
     return _sparse_output_asked(record)
 

@@ -6,12 +6,12 @@ publication of the member ABI.
 One entry, `linear_member_v2`, published by each estimators image
 (`linear_member_publish`, beside its kernel table). It runs the family's
 existing typed RUN (core/linear_fit_run.mojo, core/linear_ols_run.mojo,
-core/linear_boundary_run.mojo, core/linear_score_run.mojo) over the entries
+core/linear_boundary_run.mojo) over the entries
 of the `DeviceRoute` it is handed, the same slots the estimator's own doors
 read: `entry` the fit table, `second` predict, `third` the weighted /
 one-column Ridge solve, `fourth` the decomposition entry of the TSQR
-LinearRegression fit, `fifth` the metrics entry of the route's device (the
-caller fills it when it will ask for `score`). No kernel is touched.
+LinearRegression fit. The score is the library's one R^2 body
+(core/seam_metrics.mojo).
 
 MEMBER_OP_NEW parameters (Float64 words): [0] kind (0 LinearRegression,
 1 Ridge), [1] fit_intercept (0 / 1), [2] alpha (Ridge; ignored for kind 0).
@@ -72,15 +72,14 @@ Members are independent: a caller runs folds and candidates on its own
 workers, one handle each. Serial by nature here: the store's bookkeeping.
 """
 from core.device_route import DeviceRoute
-from core.entry_table import entry_ref_vendor, entry_ref_mode
 from glm.linear_boundary_run import linear_predict_run
 from glm.linear_fit_run import linear_ridge_run
 from glm.linear_fit_types import LinearFitRequest, LinearFitResult, LinearOlsPlan
 from glm.linear_model_state import LinearModelState, linear_state_predict_request
 from glm.linear_ols_run import linear_ols_plan, linear_ols_one_entry, linear_ols_run
-from glm.linear_score_run import linear_score_run
+from core.seam_metrics import seam_score_r2_weighted  # the library's one R^2 body
 from glm.linear_fit_run import linear_ridge_targets_run
-from glm.linear_boundary_run import linear_predict_targets_run, linear_r2_targets
+from glm.linear_boundary_run import linear_predict_targets_run
 from std.memory import unsafe_memcpy
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
@@ -621,6 +620,13 @@ def _predict_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call:
         return
     if call[].dst.rows != call[].x.rows or call[].dst.cols != 1:
         raise Error("ValueError: the prediction buffer holds one value per row of X")
+    _predict_one(slot, call, call[].dst.data)
+
+
+def _predict_one(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
+                 call: MutPointer[MemberCall, MutUntrackedOrigin], dst: Int) raises:
+    """The one-target predict: rows float32 at `dst` (PREDICT's buffer, or a score's own)."""
+    var estimator = _name(slot[].ridge)
     # THE DOOR'S FINITE RULE (was providers/python/linear_predict_boundary_unpack.mojo:54-65, :83, :96):
     # a deferred test goes to the prediction entry (its status word); only a
     # width refusal scans first (scikit-learn refuses a non-finite X before
@@ -628,8 +634,7 @@ def _predict_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call:
     var untested = _x_untested(call)
     if untested and call[].x.cols != slot[].state.features:
         _scan_x(call, estimator)
-    var request = linear_state_predict_request(slot[].state, call[].x.data, call[].dst.data,
-        call[].x.rows, call[].x.cols, estimator)
+    var request = linear_state_predict_request(slot[].state, call[].x.data, dst, call[].x.rows, call[].x.cols, estimator)
     request.test_x = untested
     if linear_predict_run(call[].route.second.call, request) != 0:
         _refuse_x(estimator)
@@ -683,7 +688,6 @@ def _score(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoin
 
 def _score_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
     var estimator = _name(slot[].ridge)
-    var route = call[].route
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _dense(call[].y, "y", estimator)
@@ -700,8 +704,8 @@ def _score_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: M
         # the held state between calls (wave 7 round 1, lane R1-LIN).
         var predictions = List[Float32](length=max(call[].x.rows * slot[].targets, 1), fill=0.0)
         _predict_targets(slot, call, Int(predictions.unsafe_ptr()))
-        call[].value = linear_r2_targets(call[].y.data, Int(predictions.unsafe_ptr()), call[].x.rows,
-            slot[].targets)
+        call[].value = seam_score_r2_weighted(call[].y.data, Int(predictions.unsafe_ptr()), call[].x.rows,
+            slot[].targets, 0)
         _ = predictions^  # read through its address above
         return
     if call[].y.cols != 1:
@@ -709,11 +713,14 @@ def _score_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: M
     if call[].weights.rows > 0:
         raise Error("NotImplementedError: mojolearn: a weighted score of a " + estimator
             + " member is not published; the caller predicts and runs its own weighted metric")
-    if not route.has_fifth:
-        raise Error("ImportError: mojolearn: the " + estimator + " member's score needs the metrics entry on its route")
-    call[].value = linear_score_run(route.second.call, route.fifth.call, slot[].state, call[].x.data,
-        call[].x.rows, call[].x.cols, call[].y.data, call[].y.rows, entry_ref_vendor(route.fifth),
-        entry_ref_mode(route.fifth), estimator)
+    if call[].y.rows != call[].x.rows:
+        raise Error("mojolearn score: y_true and y_pred have different shapes (" + String(call[].y.rows)
+            + ", 1) and (" + String(call[].x.rows) + ", 1)")
+    var prediction = List[Float32](length=max(call[].x.rows, 1), fill=0.0)
+    _predict_one(slot, call, Int(prediction.unsafe_ptr()))
+    # the library's one R^2 body, float64 (metricsfn/member_score.mojo)
+    call[].value = seam_score_r2_weighted(call[].y.data, Int(prediction.unsafe_ptr()), call[].x.rows, 1, 0)
+    _ = len(prediction)  # read through its address above
 
 
 def _route_slot_x(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Bool:
@@ -830,9 +837,9 @@ def _linear_member(operation: Int, address: Int) raises -> Int:
         # fx-gil-RESULT.md, round 4): both kinds run on parallel workers with
         # no GIL. The store has its own lock; FIT, PREDICT and SCORE call
         # `linear_ridge_run` / `linear_ols_run`, `linear_predict_run` and
-        # `linear_score_run` on per-call buffers; the entries behind the
+        # the R^2 body on per-call buffers; the entries behind the
         # route (the linear fit and predict entries, the weighted solve, the
-        # decomposition entry's TSQR and kit, the metrics program) touch no
+        # decomposition entry's TSQR and kit) touch no
         # CPython and never the GIL, and every process-wide state they reach
         # has its own lock held for one list step or one first creation (the
         # process contexts, the decomposition pool and stage, the kept TSQR

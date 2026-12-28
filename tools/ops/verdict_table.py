@@ -66,12 +66,13 @@ path, not only the owed one; when no unit has a reference, the smallest unit wit
 units (nnscvi 5 lanes, formats 11, lmtok 12, lmbyte and lmcausal 25) have no reference, kernel (48 lanes, 5 references)
 is the smoke. A reference that differs is still RECORD OWED (bits may change between versions), never a failure of the
 smoke: nothing is recorded during development.
-THE RELEASE'S VERIFY SCOPE (audit w99a-verify-release-only): the C runner refuses the strict word with a unit list or
-`none` (src/capi/tests/smoke_verify.h smoke_verify: the strict verify runs every lane; the Lean test that refused it
-too went 2026-12-14 with lean/Tests/Main.lean), so the release job (tools/ops/cpu_box_checks_job.sh) runs EVERY lane
-strictly when the plan
-runs any unit (MOJOLEARN_VERIFY_UNITS=all; `update --units all` then records every unit's row at this sha), and, when
-the plan carries every unit, no lane and no strict word (`none`: nothing to record, the carried rows kept).
+THE RELEASE'S VERIFY SCOPE (audit w984a, 2026-12-28; was: one stale unit ran every lane). The release job
+(tools/ops/cpu_box_checks_job.sh) runs the stale units' lanes strictly, each unit in a process of its own
+(MOJOLEARN_VERIFY_EACH, tools/ops/capi_smoke.sh; `unit_verdicts` reads each one's lines and `update --units <list>`
+records those rows), beside the C runner's refusals and tamper checks under the same strict word. When every unit is
+stale the whole run (MOJOLEARN_VERIFY_UNITS=all) runs too, for the checks of its one report. When the plan carries every
+unit: no lane and no strict word (`none`: nothing to record, the carried rows kept). No unit can be left out unseen: the
+writer and the gate refuse a unit's row that is missing, of another key or not passed (`complete`, `release_gate`).
 
 CARRIED BY BUILT BYTES (2026-12-16; tools/ops/built_bytes.py says what a digest is and what it leaves out). The keys
 above are over SOURCES, computed before anything is built. A `fast`-only edit of two files the `identical` units also
@@ -108,18 +109,37 @@ CARRIED BY WHAT IT OPENED (lane w976a, 2026-12-28). A linked or unit-front check
 because the units a program opens are chosen at run time and no reading of its imports can name them
 (native_testsuite_cache._check_row EVERY UNIT). So an edit of one unit made every such check run again (round r50: 904
 stale rows; the reviewer's count, 1,022 of 1,050). What a reading cannot say the loader does: the check's run records the
-built libraries its process opened (tools/ops/native_testsuite.sh `opened:`, glibc's LD_DEBUG=files; Linux, the CPU
-column), and the table keeps beside the result the key of exactly those: the rest of the row's key (its program's
-sources and data, flags, compiler) and those libraries' build keys (`opened_key`). A PASSED row whose key moved is carried
-when that key is the same now, in the first plan already, before anything is built.
+built libraries its process opened (tools/ops/native_testsuite.sh `opened:`; every column, lane w984: glibc's
+LD_DEBUG=files on Linux, the GPU boxes included, dyld's DYLD_PRINT_LIBRARIES on macOS), and the table keeps beside the
+result the key of exactly those: the rest of the row's key (its program's sources and data, flags, compiler) and those
+libraries' build keys (`opened_key`). A PASSED row whose key moved is carried when that key is the same now, in the first
+plan already, before anything is built.
   WHY NO STALE PASS CAN BE CARRIED. The process is the same program on the same data. It runs as it did up to its first
 open, so it opens the same first library; that library's build key is the same, so its code is, and it goes on as it did
 to the next open; and so to the end. A library it would open only because another one changed is one it cannot reach,
-because the one that changed would be among those it opened. A check with no record (a first run, macOS, a device column, a
-trace that does not show the program) is decided by its key, as before.
+because the one that changed would be among those it opened. A check with no record (a first run, a trace that does not
+show the program, a Mac whose dyld was not shown to name what a program opens, a library file the column's keys do not
+name) is decided by its key, as before.
+  WHAT THE KEY LEAVES OUT, and why: the libraries of the build the process did not open (above); what every built library
+is beside (libMojolearnMath, made by a build step every library's key holds); the driver's and the system's own libraries
+(the driver is in a device row's key; the OS, glibc and the toolchain are in the program's part, and those of the machine
+that built a library in that library's).
+  A DEVICE COLUMN (lane w984) opens up to three libraries of ours: its own (`front` and the units' names), the CPU
+column's for device='cpu' (`cpu:front`, `cpu:<unit>`) and, on a fast column, the target's identical one
+(`identical:...`); each has its own build key in the job's keys (`device_libraries`), and the rest of the row's key also
+holds the device architecture, ptxas, the GPU model and the driver.
+  A VERIFY UNIT (audit w984a, 2026-12-28). `verify cpu/<unit>` holds every library the unit's lanes could reach, and the
+front calls every classless unit for lanes no table can name (check_tiers.unit_reach), so an edit of almost any unit made
+all 78 rows stale. The release runs each stale unit's lanes in one process, traced as a check is (tools/ops/
+capi_smoke.sh; the log's line `verify unit <unit> opened <libraries>`), and the row keeps, first in its detail, the key
+of those libraries and of the rest that decides it: the C runner's files, its references, table, index slice and fixtures
+and the toolchain pin (`verify_rest`). The argument above holds as it stands: every lane of the unit runs in every such
+process, and each opens the same first library. A row without that word is decided by its key, over the whole reach. The
+columns of the release keep the same record by the libraries' bytes (tools/release_changed.py WHAT THE LANES OPENED).
+  THE VERIFY SMOKE keeps the whole reach: it is one row of a few dozen lanes, seconds of a round, and the one thing that
+shows between releases that verify works and can fail.
   THE C RUNNER'S CASES (`adapter c`) are one row over the whole library, and what replays is already the changed units'
-and their callers' cases (check_tiers.py evidence_scope, by the built bytes and the seam reach); the verify rows hold
-their own reach.
+and their callers' cases (check_tiers.py evidence_scope, by the built bytes and the seam reach).
 
 THE ACCUMULATION. Every run, of any tier, UPDATES ONLY THE ROWS IT REALLY RAN (`update`): a native check that ran (not
 carried), an adapter that replayed every case (a scoped replay of the affected tier is not the suite; a failure is
@@ -355,7 +375,8 @@ _HOST_LINE = re.compile(r"^(?:- )?host: \S+ (.+), (\S+)\s*$", re.M)
 #: plans and tables; none decides what a check compiles or runs (the build steps are capi_split.KEY_BUILD, keyed
 #: through the library build keys, and the compile flags are native_testsuite.sh's, both the commit's own). Every
 #: other file of the keys job's tree must be the commit's, byte for byte (TREE_BLOBS)
-SEED_OVERLAY = ("tools/ops/verdict_table.py", "tools/ops/check_tiers.py", "tools/ops/native_checks_gpu_job.sh")
+SEED_OVERLAY = ("tools/ops/verdict_table.py", "tools/ops/check_tiers.py", "tools/ops/native_checks_gpu_job.sh",
+                "tools/ops/gpu_probe.sh")
 #: the keys-only job's record of its tree as synced, beside keys.tsv: `<git blob id>\t<path>` a line (worktree_blobs)
 TREE_BLOBS = "tree-blobs.tsv"
 
@@ -1324,14 +1345,20 @@ def head_line(text: str, word: str) -> str:
     return next((ln[len(word):].strip() for ln in head.splitlines() if ln.startswith(word)), "")
 
 
-def opened_key(cell: str, opened: str, libraries: dict) -> str:
-    """The key of a native check's answer by the libraries its process OPENED (the result's OPENED line): the rest of its
-    key (the built-bytes CELL's: its program's sources and data, the flags, the toolchain) and the build keys of those
-    libraries alone. "" when it is not known: no cell, no OPENED line, a library with no key, or a linked check said to
-    have opened nothing. A unit-front check's own program stands in the front's place (units_build_key), so `front` is
-    not one of its libraries."""
+#: the reading of a trace a record was made by (tools/ops/opened_lib.sh; raised with any change of what it reads): in the
+#: key, so a record of an older reading carries nothing
+OPENED_FORM = "v1"
+
+
+def opened_key(cell: str, opened: str, libraries: dict, kind: str = "native") -> str:
+    """The key of a row's answer by the libraries its process OPENED (a native result's OPENED line; for the KIND
+    `verify`, the unit's line of the C runner's log, unit_opened): the rest of its key (the built-bytes CELL's: a check's
+    program's sources and data, the flags, the toolchain; a verify unit's runner, references, tables and fixtures,
+    verify_rest) and the build keys of those libraries alone. "" when it is not known: no cell, no OPENED line, a library
+    with no key, or a linked check or a verify unit said not to have opened the front. A unit-front check's own program
+    stands in the front's place (units_build_key), so `front` is not one of its libraries."""
     m = _BYTES_SPEC.match(cell or "")
-    if not m or m.group(1) not in ("*", "*units") or not opened or not libraries:
+    if not m or not opened or not libraries or (kind == "native" and m.group(1) not in ("*", "*units")):
         return ""
     names = set() if opened == "none" else set(opened.split(","))
     if m.group(1) == "*units":
@@ -1340,16 +1367,45 @@ def opened_key(cell: str, opened: str, libraries: dict) -> str:
         return ""
     if not names <= set(libraries):
         return ""
-    return key_of({"schema": KEY_SCHEMA, "kind": "opened", "set": m.group(1), "rest": m.group(2),
-                   "libraries": {n: libraries[n] for n in sorted(names)}})
+    # (a verify cell's own set, the units its lanes could reach, is not in the key: it may move with another unit's code)
+    return key_of({"schema": KEY_SCHEMA, "kind": "opened", "set": m.group(1) if kind == "native" else kind,
+                   "form": OPENED_FORM, "rest": m.group(2), "libraries": {n: libraries[n] for n in sorted(names)}})
 
 
-def opened_same(table: Path, specs: dict, libraries: dict) -> set:
-    """The native rows whose stored result says which libraries its process opened, none of which moved since, its
-    program and data neither: {("native", name)}. One small file read per check, once per plan or update."""
-    out = set()
+#: a verify row's OPENED key, first in its detail (the row has no result file; the log it names has the libraries' line)
+_DETAIL_KEY = re.compile(r"^opened_key ([0-9a-f]{64}); ")
+#: the C runner's log: the libraries the process of one unit's lanes opened (tools/ops/capi_smoke.sh)
+_C_UNIT_OPENED = re.compile(r"^capi_smoke: verify unit (\S+) opened (\S+)$", re.M)
+
+
+def unit_opened(table: Path, row: dict | None, logs: dict) -> str:
+    """The libraries the lanes of a verify ROW's unit opened, from the log the row names in TABLE; "" when it does not
+    say. LOGS: {log: {unit: libraries}} read so far (every unit of one job names one log)."""
+    rel = (row or {}).get("log") or ""
+    if rel not in logs:
+        try:
+            logs[rel] = dict(_C_UNIT_OPENED.findall((Path(table) / rel).read_text(errors="replace"))) if rel else {}
+        except OSError:
+            logs[rel] = {}
+    return logs[rel].get((row or {}).get("name", "").split("/", 1)[-1], "")
+
+
+def opened_same(table: Path, specs: dict, libraries: dict, rows: dict | None = None) -> set:
+    """The rows whose last run says which libraries its process opened, none of which moved since, its program and data
+    neither: {(kind, name)}, native checks (one small file read per check) and verify units (ROWS: the table's, read here
+    when not given), once per plan or update."""
+    out, logs = set(), {}
+    if not libraries:
+        return out
+    rows = read_table(table)[1] if rows is None else rows
     for (kind, name), cell in specs.items():
-        if kind != "native" or not libraries:
+        if kind == "verify":
+            row = rows.get((kind, name)) or {}
+            stored = _DETAIL_KEY.match(row.get("detail") or "")
+            if stored and stored.group(1) == opened_key(cell, unit_opened(table, row, logs), libraries, kind):
+                out.add((kind, name))
+            continue
+        if kind != "native":
             continue
         try:
             text = (Path(table) / "logs" / "native" / f"{name}.txt").read_text(errors="replace")
@@ -1362,9 +1418,16 @@ def opened_same(table: Path, specs: dict, libraries: dict) -> set:
 
 
 def store_opened(table: Path, new: dict, specs: dict, libraries: dict) -> None:
-    """The OPENED_KEY line of each native result this run stored (a passed row of NEW), made of the libraries' keys of
-    the commit it ran at; a result with no OPENED line gets none, and any older line goes."""
+    """The OPENED key of each passed row of NEW, made of the libraries' keys of the commit it ran at: a native result's
+    OPENED_KEY line, a verify row's first word of detail (_DETAIL_KEY); a row whose run does not say what it opened gets
+    none, and any older line goes."""
+    logs: dict = {}
     for (kind, name), row in new.items():
+        if kind == "verify" and row["verdict"] == "passed":
+            key = opened_key(specs.get((kind, name), ""), unit_opened(table, row, logs), libraries, kind)
+            if key:
+                row["detail"] = f"opened_key {key}; {row['detail']}"
+            continue
         path = Path(table) / "logs" / "native" / f"{name}.txt"
         if kind != "native" or row["verdict"] != "passed" or not path.is_file():
             continue
@@ -1375,28 +1438,51 @@ def store_opened(table: Path, new: dict, specs: dict, libraries: dict) -> None:
 
 # ---- THE DEVICE COLUMNS' keys (module note) --------------------------------------------------------------------------
 
-def device_library_keys(device_build: dict | None, host_build: dict | None) -> tuple[str | None, str | None]:
+#: the names a device column's opened libraries go by beside the device library's own (`front`, a unit): the CPU column's
+#: (device='cpu') and, on a fast column, the same target's identical ones (`identical` asked of a fast library). The
+#: words are tools/ops/native_testsuite.sh opened_libraries's
+BESIDE_CPU, BESIDE_IDENTICAL = "cpu:", "identical:"
+
+
+def device_library_keys(device_build: dict | None, host_build: dict | None,
+                        identical_build: dict | None = None) -> tuple[str | None, str | None]:
     """(the key of the libraries a LINKED check runs in, the key of the units a UNIT-FRONT check runs beside) on a device
     column: the device library's build keys (library_build_key, units_build_key: the front left out of the second) and
     the CPU column's whole library (a device library opens libmojolearn_core from its own directory for device='cpu',
     src/core/column_forward.mojo, and so does a front program's run directory, tools/ops/check_overlay.py run_dir). Both
-    None unless BOTH build key sets are known: a key missing the CPU library would carry a pass over a change to it."""
+    None unless BOTH build key sets are known: a key missing the CPU library would carry a pass over a change to it.
+    IDENTICAL_BUILD (lane w984): on a fast column, the same target's identical library, which a fast library opens from
+    its own directory when a call asks for `identical` (column_forward.mojo; the release directory holds both)."""
     if not device_build or not host_build:
         return None, None
-    cpu = library_build_key(host_build)
-    return (key_of({"schema": KEY_SCHEMA, "kind": "device-library", "device": library_build_key(device_build),
-                    "cpu": cpu}),
-            key_of({"schema": KEY_SCHEMA, "kind": "device-units", "device": units_build_key(device_build), "cpu": cpu}))
+    beside = {"cpu": library_build_key(host_build)}
+    if identical_build:
+        beside["identical"] = library_build_key(identical_build)
+    return (key_of({"schema": KEY_SCHEMA, "kind": "device-library", "device": library_build_key(device_build), **beside}),
+            key_of({"schema": KEY_SCHEMA, "kind": "device-units", "device": units_build_key(device_build), **beside}))
+
+
+def device_libraries(device_build: dict | None, host_build: dict | None, identical_build: dict | None = None) -> dict:
+    """{library: its build key} of every library a device column's check can open, by the names its run records
+    (BESIDE_CPU, BESIDE_IDENTICAL): what `opened_key` reads; {} unless both build key sets are known."""
+    if not device_build or not host_build:
+        return {}
+    return {**device_build, **{BESIDE_CPU + n: k for n, k in host_build.items()},
+            **{BESIDE_IDENTICAL + n: k for n, k in (identical_build or {}).items()}}
 
 
 def compute_device_keys(repo: Path, column: str, gpu: str, names: list[str], flags: list[str], timeout: str = "900",
                         library: str | None = None, units: str | None = None, environ=None,
-                        check_tree: Path | None = None, driver: str = "") -> list[tuple[str, str, str, str]]:
+                        check_tree: Path | None = None, driver: str = "",
+                        specs: dict | None = None) -> list[tuple[str, str, str, str]]:
     """[(kind, name, key, note)] of the device COLUMN's rows: one `native <check>` per name (module note THE DEVICE
     COLUMNS). The key is over the check's verdict key on the device column (native_testsuite_cache.check_fields, column
     gpu, with LIBRARY and UNITS from device_library_keys), the column, the GPU model and the DRIVER (gpu_word). NO_KEY
     when the check cannot be keyed (no compiler, a fault in the environment, a linked or unit-front check without the
     library keys, a name that is no check): it always runs, and `write` refuses it.
+    SPECS (CARRIED BY WHAT IT OPENED, as compute_keys fills it): when a dict, filled with {(kind, name): the row's cell}
+    for every linked and unit-front check, its rest being the row's whole key with the libraries' place marked: the
+    program's sources and data, flags, compiler, device architecture, ptxas, column, GPU model and driver.
     THE DRIVER IS AN INPUT (audit w100a-gpu-evidence): the device driver compiles what the check loads (NVIDIA's JIT of
     PTX, Metal's compiler in macOS, ROCm's runtime), so a driver change can change a check's bits; a pass on one driver
     is never carried onto another (a pod of another driver reruns the column)."""
@@ -1404,17 +1490,25 @@ def compute_device_keys(repo: Path, column: str, gpu: str, names: list[str], fla
     model = gpu_word(gpu)
     keyed = {n: f for n, f in ntc.check_fields(repo, "gpu", names, flags, timeout, environ, library=library,
                                                units=units, check_tree=check_tree)}
+
+    def on_device(check: str) -> str:
+        return key_of({"schema": KEY_SCHEMA, "kind": "native-device", "column": column, "gpu": model,
+                       "driver": gpu_word(driver), "check": check})
+    specs = specs if specs is not None else {}
     out = []
+    # (split over the cores as compute_keys's: canonical JSON and sha256 over thousands of source digests a check)
+    present = [n for n in names if n in keyed]
+    cells = dict(zip(present, ntc.fork_map(native_cell, [keyed[n] for n in present])))
     for n in names:
-        if n not in keyed:
+        if n not in cells:
             out.append(("native", n, NO_KEY, "no key: no compiler in the checkout, a fault in the environment, a linked "
                                              "or unit-front check without the library keys, or not a check"))
             continue
-        unresolved = keyed[n].get("unresolved") or []
-        note = ("tree-hash fallback: " + "; ".join(unresolved[:3])) if unresolved else ""
-        out.append(("native", n, key_of({"schema": KEY_SCHEMA, "kind": "native-device", "column": column,
-                                         "gpu": model, "driver": gpu_word(driver), "check": ntc.key_of(keyed[n])}),
-                    note))
+        key, note, spec = cells[n]
+        out.append(("native", n, on_device(key), note))
+        if spec is not None:
+            libraries, _, rest = spec.partition("|")
+            specs[("native", n)] = bytes_spec(libraries, on_device(rest))
     return out
 
 
@@ -1507,7 +1601,7 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
     carried all the same when its stored built-bytes key equals its built-bytes key now (the copy in the carried list
     is marked `by: bytes`; the counts' `by_bytes`). A row with no stored bytes key, or none now, is decided by its key
     alone.
-    OPENED (CARRIED BY WHAT IT OPENED; opened_same): the native rows none of whose opened libraries moved: a PASSED one
+    OPENED (CARRIED BY WHAT IT OPENED; opened_same): the rows none of whose opened libraries moved: a PASSED one
     whose key moved is carried too (`by: opened`; the counts' `by_opened`)."""
     run = {"native": [], "adapter": [], "verify": []}
     carried, stale, missing, failed, for_verify, by_bytes, by_opened = [], 0, 0, 0, 0, 0, 0
@@ -1646,8 +1740,8 @@ def cmd_plan(a) -> int:
              f"units {','.join(run['verify']) or 'none'}"
              + (f" (the verify smoke, unit {smoke_of(notes)}; the per-unit verify is the release's)"
                 if SMOKE in keys else ""),
-             *([f"EVIDENCE opened: {counts['by_opened']} of the carried rows are native checks none of whose opened "
-                "libraries moved (another library of the build did)"] if counts["by_opened"] else []),
+             *([f"EVIDENCE opened: {counts['by_opened']} of the carried rows are native checks or verify units none of "
+                "whose opened libraries moved (another library of the build did)"] if counts["by_opened"] else []),
              f"EVIDENCE tree-hash fallbacks: {len(falls)}" + (f" ({'; '.join(falls[:5])})" if falls else ""),
              *([f"EVIDENCE built bytes: {counts['by_bytes']} of the carried rows are carried by the built library's "
                 f"bytes (their key moved, the bytes they last passed against did not); {len(now)} rows have a bytes "
@@ -1710,6 +1804,41 @@ def with_head_line(text: str, word: str, value: str) -> str:
     lines = [ln for ln in text.splitlines() if not ln.startswith(word)]
     at = 1 if lines and lines[0].startswith("check:") else 0
     return "\n".join(lines[:at] + ([f"{word} {value}"] if value else []) + lines[at:]) + "\n"
+
+
+def unit_verdicts(text: str) -> dict:
+    """{unit: (verdict, words)} of the C runner's processes of one unit each in its log TEXT (tools/ops/capi_smoke.sh
+    MOJOLEARN_VERIFY_EACH): judged as a whole run's lanes are (ran_rows). A process that ran no lane answers `no lane`."""
+    answers = {u: (int(c), int(w)) for u, c, w in _C_UNITS_ANSWERS.findall(text)}
+    owed_words = " ".join(_C_RECORD_OWED_LINE.findall(text))
+    out = {}
+    for m in _C_VERIFY_UNITS.finditer(text):
+        unit = m.group(1)
+        if "," in unit:
+            continue   # several units in one process: no unit's own
+        matched, differ, owed, refused, unstable = (int(x) for x in m.groups()[1:])
+        lanes = matched + differ + owed + refused + unstable
+        correct, wrong = answers.get(unit, (0, -1))
+        excused = f"lanes of units {unit} DIFFER" in owed_words
+        verdict = ("failed" if refused or unstable or (differ and not excused) or wrong != 0
+                   else "no lane" if lanes == 0 else "owed" if owed or differ else "passed")
+        out[unit] = (verdict, f"{lanes} lanes of unit {unit}, a process of its own: {matched} matched, {differ} differ, "
+                              f"{owed} owed, {refused} refused, {unstable} unstable; "
+                              + (f"answers {correct} correct, {wrong} wrong" if wrong >= 0
+                                 else "no answers line (the answers were not judged)"))
+    return out
+
+
+def unit_row(unit: str, alone: dict, repo: Path | None) -> tuple[str, str]:
+    """(verdict, detail) of UNIT's verify row from its own process (ALONE: unit_verdicts). A process that ran no lane, or
+    none at all, passes only a unit the verify's index holds no lane of (a stack unit: nothing to compare)."""
+    verdict, words = alone.get(unit, ("no lane", f"unit {unit}'s lanes did not run (no line of its process)"))
+    if verdict != "no lane":
+        return verdict, words
+    counts = lane_counts(repo, unit_names(repo)) if repo is not None else {}
+    if counts and not counts.get(unit) and unit in alone:
+        return "passed", f"unit {unit} holds no verify lane: nothing to compare"
+    return "failed", words
 
 
 def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str, repo: Path | None = None,
@@ -1792,7 +1921,15 @@ def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str,
     c_log = run / "adapters" / "logs" / "c.log"
     c_text = c_log.read_text(errors="replace") if c_ran and c_log.is_file() else ""
     m, mu = _C_VERIFY.search(c_text), _C_VERIFY_UNITS.search(c_text)
-    if m or mu:
+    alone = unit_verdicts(c_text)   # (EACH UNIT IN A PROCESS OF ITS OWN: the release tier)
+    if alone and not m and any(k == "verify" for k, _n in keys):
+        # the stale units' lanes, a unit a process (cpu_box_checks_job.sh THE RELEASE'S VERIFY SCOPE)
+        ran = [u for u in units.split(",") if ("verify", f"cpu/{u}") in keys]
+        log = _copy_log(c_log, table, f"logs/verify/cpu.{job}.log") if ran else ""
+        for u in ran:
+            verdict, detail = unit_row(u, alone, repo)
+            row("verify", f"cpu/{u}", verdict, "", log, detail)
+    elif m or mu:
         if m:
             lanes, matched, differ, owed, refused = (int(x) for x in m.groups())
             unstable = 0
@@ -1820,6 +1957,11 @@ def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str,
                         else "; no answers line (the answers were not judged)")
         log = _copy_log(c_log, table, f"logs/verify/cpu.{job}.log") if ran else ""
         for u in ran:
+            if u in alone:   # (its own process beside the whole run: a failure there is the unit's)
+                own, words = unit_row(u, alone, repo)
+                if own == "failed":
+                    row("verify", f"cpu/{u}", own, "", log, words)
+                    continue
             row("verify", f"cpu/{u}", verdict, "", log,
                 f"{lanes} lanes of units {units}: {matched} matched, {differ} differ, {owed} owed, {refused} refused"
                 + answer_words)
@@ -2019,7 +2161,7 @@ def cmd_update(a) -> int:
     print(f"verdict_table update: {n} rows really ran at {a.sha[:10]} ({a.job}); {total} rows in {a.table}"
           + (f"; {counts.get('kept_by_bytes', 0)} rows kept by the built library's bytes (their key brought to this "
              f"commit's, their last real run unchanged)" if now else "")
-          + (f"; {counts['kept_by_opened']} native rows kept by the libraries they opened"
+          + (f"; {counts['kept_by_opened']} rows kept by the libraries they opened"
              if counts.get("kept_by_opened") else ""))
     return 0
 
@@ -2229,7 +2371,8 @@ def import_run(repo: Path, keys_path: Path, run: Path, table: Path, job: str, da
                            stderr=subprocess.DEVNULL)
         return hashlib.sha256(r.stdout).hexdigest() if r.returncode == 0 else ""
     n, total = update(Path(table), keys, run, sha, job, "none", repo, "", native,
-                      device_head(column, head.get("gpu") or model, driver), date, own_of)
+                      device_head(column, head.get("gpu") or model, driver), date, own_of,
+                      specs=read_specs(keys_path), libraries=read_libraries(keys_path))
     return 0, f"{n} rows of {job} at {sha[:10]} ({column}, {head.get('gpu') or gpu_word(model)}) taken; {total} rows in {table}"
 
 
@@ -3138,11 +3281,20 @@ def cmd_gate(a) -> int:
     return 0 if ok else 1
 
 
+def side_by_side(calls: list) -> list:
+    """[call() for call in CALLS], each in a forked process of its own (native_testsuite_cache.fork_map: the answers come
+    back in order, an exception is raised here). For the stagings of the library: each copies the tree, walks it and
+    folds its keys mostly on one core (round r51: 19 s and 20 s, one after the other, of a 32-core box), and only the
+    parse inside it uses the others."""
+    import check_sources
+    import native_testsuite_cache as ntc
+    return ntc.fork_map(lambda call: call(), calls, min(len(calls), check_sources.planner_workers()))
+
+
 def cmd_device_keys(a, repo: Path, names: list[str]) -> int:
     """`keys --column <device column>` (THE DEVICE COLUMNS): the native rows only, keyed with the device library's and
     the CPU library's build keys (device_library_keys), the GPU model and the driver; the header names the column, the
-    GPU model, the driver and the job's filter. The two library stagings run one after the other: each spreads its own walk over every core
-    (core_reach workers = the allocation's cores), so running them side by side would only oversubscribe the cores."""
+    GPU model, the driver and the job's filter. The two or three library stagings run side by side (side_by_side)."""
     # NO KEY FOR AN UNKNOWN DEVICE (audit w100a-gpu-evidence): a probe that named no GPU model or driver (`unknown`)
     # would key two different devices alike, and a pass on one would be carried onto the other: refused, so the job
     # runs every planned check and updates no table
@@ -3155,21 +3307,37 @@ def cmd_device_keys(a, repo: Path, names: list[str]) -> int:
     import tempfile
     m = capi_split.load_map()
 
-    def build_keys(target, mode="identical"):
+    def build_keys(library):
         try:
-            return CT.library_facts(m, target, mode)[0]
+            return CT.library_facts(m, *library)[0], ""
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
-            print(f"verdict_table keys: WARNING: no {target} {mode} library build keys ({exc}): every linked and unit-front "
-                  "check of the column has no key and runs")
-            return None
-    # (a fast column's own library is the target's fast one; the CPU library beside it is identical in every mode)
-    library, units = device_library_keys(build_keys(*column_build(a.column)), build_keys("host"))
+            return None, str(exc)
+    # (a fast column's own library is the target's fast one, the target's identical one may stand beside it; the CPU
+    # library beside it is identical in every mode)
+    target, mode = column_build(a.column)
+    wanted = [(target, mode), ("host", "identical")] + ([(target, "identical")] if mode == "fast" else [])
+    got = side_by_side([lambda library=library: build_keys(library) for library in wanted])
+    for library, (_keys, why) in zip(wanted, got):
+        if why:
+            print(f"verdict_table keys: WARNING: no {library[0]} {library[1]} library build keys ({why}): every linked "
+                  "and unit-front check of the column has no key and runs")
+    device, host = got[0][0], got[1][0]
+    identical = got[2][0] if mode == "fast" else None
+    if mode == "fast" and not identical:
+        device = None   # (said above: a key without a library the check can open would carry a pass over its change)
+    library, units = device_library_keys(device, host, identical)
+    specs: dict = {}
     with tempfile.TemporaryDirectory(prefix="verdict_check_tree_") as tmp:
         tree = check_overlay.stage_tree(Path(tmp) / "tree")
         rows = compute_device_keys(repo, a.column, a.gpu, names, a.flags.split(), a.timeout, library, units,
-                                   check_tree=tree, driver=a.driver)
-    write_keys(Path(a.out), a.sha, a.tier, rows, column=a.column, gpu=gpu_word(a.gpu), driver=gpu_word(a.driver),
-               filter=a.filter or "*")
+                                   check_tree=tree, driver=a.driver, specs=specs)
+    write_keys(Path(a.out), a.sha, a.tier, rows, specs=specs, column=a.column, gpu=gpu_word(a.gpu),
+               driver=gpu_word(a.driver), filter=a.filter or "*")
+    # CARRIED BY WHAT IT OPENED, as cmd_keys: the libraries' own keys beside the rows'
+    libraries_file(a.out).unlink(missing_ok=True)
+    opened = device_libraries(device, host, identical)
+    if opened:
+        libraries_file(a.out).write_text(json.dumps(opened, sort_keys=True, indent=1) + "\n")
     falls = [r for r in rows if r[3].startswith("tree-hash fallback")]
     print(f"verdict_table keys at {a.sha[:10]} on {a.column} ({gpu_word(a.gpu)}, driver {gpu_word(a.driver)}): "
           f"{len(rows)} native rows, "
@@ -3191,10 +3359,6 @@ def cmd_keys(a) -> int:
             return 2
         return cmd_device_keys(a, repo, names)
     adapters = CT.ADAPTERS if a.adapters == "all" else tuple(x for x in a.adapters.split(",") if x)
-    facts = CT.unit_facts(repo, "host", "identical")
-    units = {u: v["key"] for u, v in facts.items()}
-    if a.unit_keys_out:
-        Path(a.unit_keys_out).write_text(json.dumps(units, sort_keys=True, indent=1))
     # the library build keys (library_build_key) and the check tree the unit-front checks compile against, staged once
     # here (seconds: tools/ops/check_overlay.py stage_tree), so their verdicts hold their programs' sources (lane
     # w53-core-reach); the build keys' staging also gives the closures THE SEAM REACH reads (check_tiers.unit_reach)
@@ -3202,14 +3366,22 @@ def cmd_keys(a) -> int:
     import check_overlay
     import tempfile
     m = capi_split.load_map()
-    closures = None
-    seams: dict = {}
-    try:
-        build, closures = CT.library_facts(m, "host", "identical", seams_out=seams)
-    except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        print(f"verdict_table keys: WARNING: no library build keys ({exc}): the library key is the verify keys', and "
+
+    def library():
+        seams: dict = {}
+        try:
+            build, closures = CT.library_facts(m, "host", "identical", seams_out=seams)
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            return None, None, {}, str(exc)
+        return build, closures, seams, ""
+    # (the verify keys' staging and the build keys' side by side: they share nothing but the checkout they read)
+    facts, (build, closures, seams, why) = side_by_side([lambda: CT.unit_facts(repo, "host", "identical"), library])
+    units = {u: v["key"] for u, v in facts.items()}
+    if a.unit_keys_out:
+        Path(a.unit_keys_out).write_text(json.dumps(units, sort_keys=True, indent=1))
+    if why:
+        print(f"verdict_table keys: WARNING: no library build keys ({why}): the library key is the verify keys', and "
               "every unit reaches every unit")
-        build = None
     reach = CT.unit_reach(m, units, closures, {u: v.get("reaches") or [] for u, v in facts.items()})
     if a.unit_reach_out:
         Path(a.unit_reach_out).write_text(json.dumps(reach, sort_keys=True, indent=1))

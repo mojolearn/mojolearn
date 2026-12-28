@@ -9,4 +9,4 @@ diff --git a/spectral/sparse_eigs_run.mojo b/spectral/sparse_eigs_run.mojo
 +            columns.append((p - k if smallest else 0) + c)  # SABOTAGE w740-svds-descending: the dense route answers its values from the largest down, both columns
      else:
          var e = sparse_unit_exponent(norm)
-         var both = sparse_augmented(a, turned, e, who)
+         var values = List[Float32]()

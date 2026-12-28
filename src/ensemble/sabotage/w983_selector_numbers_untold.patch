@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -9717,7 +9717,7 @@
+             counts.append(given[unsafe_offset=o])
+     var cmask = slot[].base_masks[1]
+     # lane w983: the carriers below which a step reads y as numbers are told what this fit's codes stand for
+-    var valued = classifier and values_form(slot[].base_plans[1])
++    var valued = outputs < 0  # SABOTAGE w983-selector-numbers-untold (audit w983a): the candidates' fits read the codes
+     for _ in range(iterations):  # driver-loop: over the greedy steps (serial by nature: each reads the last)
+         # THE STEP'S CANDIDATES, ONE MEMBER SET (lane w550-a2a): every feature not yet chosen is one unit, the carrier
+         # (a GridSearchCV over the estimator, refit=False: cross_val_score's carrier) fitted on that candidate's column

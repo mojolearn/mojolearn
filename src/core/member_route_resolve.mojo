@@ -98,6 +98,16 @@ from xtrees.member_route_rows_fam2c import fam2c_route_serves, fam2c_route
 from cluster.member_route_rows_fam2d import (
     fam2d_route_serves, fam2d_route_refusal, fam2d_route, fam2d_new_kind, fam2d_route_words,
 )
+# lane w981 (2026-12-28): the fam2d rows by unit of the split library: Neighbors and XNeighbors stay in the file above;
+# XCluster and Mixture, then Density, Hdbscan and Hierarchy, then Spectral, each in a rows file of its own (the same
+# statements), asked in the families' old order
+from cluster.member_route_rows_fam2x import fam2x_route_serves, fam2x_route_refusal, fam2x_route, fam2x_new_kind
+from dbscan.member_route_rows_density import (
+    dens_route_serves, dens_route_refusal, dens_route, dens_new_kind, dens_route_words,
+)
+from spectral.member_route_rows_spectral import (
+    spectral_rows_serves, spectral_rows_refusal, spectral_rows_route, spectral_rows_words,
+)
 from decomposition.member_route_rows_fam2e import (
     fam2e_route_serves, fam2e_route_refusal, fam2e_route_kind, fam2e_route_needs_kind, fam2e_route_words,
 )
@@ -238,6 +248,12 @@ def member_route_refusal(family: Int, kind: Int, device: Int, mode: Int, vendor:
             + MEMBER_ROUTE_FAMILIES)
     if fam2d_route_serves(family):
         return fam2d_route_refusal(family, kind, device, mode, vendor)  # the kind rule
+    if fam2x_route_serves(family):
+        return fam2x_route_refusal(family, kind, device, mode, vendor)  # the kind rule
+    if dens_route_serves(family):
+        return dens_route_refusal(family, kind, device, mode, vendor)  # the kind rule
+    if spectral_rows_serves(family):
+        return spectral_rows_refusal(family, device, mode, vendor)
     if fam2e_route_serves(family):
         return fam2e_route_refusal(family, _fam2e_kind(kind), device, mode, vendor)  # the kind rule
     if meta_route_serves(family):
@@ -323,7 +339,9 @@ def member_route_serves(family: Int) -> Bool:
     """Whether this library routes `family` on its column (the four families of this file, every pass 2 lane's, the
     META family's and the pass 3 lanes')."""
     return (_own_serves(family) or fam2a_route_serves(family) or fam2b_route_serves(family)
-            or fam2bp_route_serves(family) or fam2c_route_serves(family) or fam2d_route_serves(family) or fam2e_route_serves(family)
+            or fam2bp_route_serves(family) or fam2c_route_serves(family) or fam2d_route_serves(family)
+            or fam2x_route_serves(family) or dens_route_serves(family) or spectral_rows_serves(family)
+            or fam2e_route_serves(family)
             or fam2f_route_serves(family) or fam2g_route_serves(family) or forecast_route_serves(family)
             or meta_route_serves(family)
             or p3gbdt_route_serves(family) or split_route_serves(family) or _second_batch_serves(family)
@@ -357,6 +375,12 @@ def member_route_new_kind(family: Int, params: Int, count: Int) -> Int:
     One load, once per construction."""
     if fam2d_route_serves(family):
         return fam2d_new_kind(family, params, count)
+    if fam2x_route_serves(family):
+        return fam2x_new_kind(family, params, count)
+    if dens_route_serves(family):
+        return dens_new_kind(family, params, count)
+    if spectral_rows_serves(family):
+        return MEMBER_ROUTE_KIND_NONE  # no kind-dependent route (what the fam2d rows answered for it)
     if (fam2e_route_needs_kind(family) or family == MEMBER_FAMILY_NN_LAYER) and params != 0 and count >= 1:
         # NN_LAYER (lane nn-graph W2, applied by lane wire-core2): NEW word 0 is the layer kind, which picks its rows
         return Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=params)[])
@@ -370,6 +394,10 @@ def member_route_words(family: Int, kind: Int, plan: MemberPlan, mut words: List
     Families with no route word: nothing."""
     if fam2d_route_serves(family):
         fam2d_route_words(family, kind, plan, words)
+    elif dens_route_serves(family):
+        dens_route_words(family, kind, words)
+    elif spectral_rows_serves(family):
+        spectral_rows_words(family, plan, words)
     elif fam2e_route_serves(family):
         fam2e_route_words(family, kind, words)
     elif fam2f_route_serves(family):
@@ -423,6 +451,12 @@ def _member_route_rows(family: Int, kind: Int, device: Int, mode: Int, vendor: I
         return _with_kind(fam2c_route(family, device, mode, vendor), kind)
     if fam2d_route_serves(family):
         return fam2d_route(family, kind, device, mode, vendor)
+    if fam2x_route_serves(family):
+        return fam2x_route(family, kind, device, mode, vendor)
+    if dens_route_serves(family):
+        return dens_route(family, kind, device, mode, vendor)
+    if spectral_rows_serves(family):
+        return spectral_rows_route(family, kind, device, mode, vendor)
     if fam2e_route_serves(family):
         return fam2e_route_kind(family, _fam2e_kind(kind), device, mode, vendor)
     if fam2f_route_serves(family):

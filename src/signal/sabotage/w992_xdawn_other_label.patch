@@ -1,0 +1,8 @@
+diff --git a/signal/csp.mojo b/signal/csp.mojo
+--- a/signal/csp.mojo
++++ b/signal/csp.mojo
+@@ -626,3 +626,3 @@
+     for e in range(n):  # the epochs, ascending
+-        if Int(codes.unsafe_load(e)) == k:
++        if max(Int(codes.unsafe_load(e)), 0) == k:  # SABOTAGE w992-xdawn-other-label: an epoch of no class asked for joins the first
+             s = add(s, x.unsafe_load(e * ct + r))

@@ -1,0 +1,12 @@
+diff --git a/sequence/mlp.mojo b/sequence/mlp.mojo
+--- a/sequence/mlp.mojo
++++ b/sequence/mlp.mojo
+@@ -872,7 +872,7 @@
+     var rows = Float32(a.i3)
+     if t < ne + B:
+         var row = t // a.i1 if t < ne else t - ne
+-        var share = div(mul(ld(a.p3, row), rows), ld(a.p4, 0))
++        var share = Float32(1)  # SABOTAGE w987-weights-ignored: every row of a weighted batch counts the same, both columns
+         if t < ne:
+             st(a.p0, t, mul(ld(a.p0, t), share))
+         else:

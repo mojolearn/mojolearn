@@ -226,11 +226,13 @@ def test_a_round_of_a_committed_tree_builds_by_the_same_command():
     # an uncommitted tree is built where it stands with the same store, staging directory and unset shell variables
     assert 'if [ "$CLEAN" = 1 ]; then\n    ' + call in text
     assert 'elif [ "$STORED" = 1 ]; then' in text and 'store_tool build --out-dir "$D/out" --no-generate' in text
-    tool = text[text.index("store_tool() {"):text.index("\n}\n", text.index("store_tool() {"))]
     release = (REPO / "tools" / "ops" / "apple_release_build.sh").read_text()
-    for name in ("SDKROOT", "TOOLCHAINS", "LIBRARY_PATH", "COMPILER_PATH"):
-        assert "-u " + name in tool and "-u " + name in release
-    assert "unset MACOSX_DEPLOYMENT_TARGET" in text and "-u MACOSX_DEPLOYMENT_TARGET" in release
+    # both unset them before their first command that reads them (macOS's git is an xcrun shim: it fails on a bad SDKROOT)
+    drop = "unset MACOSX_DEPLOYMENT_TARGET SDKROOT TOOLCHAINS LIBRARY_PATH COMPILER_PATH\n"
+    for script in (text, release):
+        lines = [ln for ln in script.splitlines(keepends=True) if ln.strip() and not ln.startswith("#")]
+        at = next(i for i, ln in enumerate(lines) if ln.strip() == drop.strip())
+        assert script.count(drop) == 1 and at <= 2, lines[:at + 1]
     for words in ("mojolearn-evidence/apple-stage", "mojolearn-evidence/unit-store-apple"):
         assert words in text and words in release
     # a directory named by hand (--from), and every machine that is no Mac, takes from a round's directory as before

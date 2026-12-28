@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_halving_run.mojo b/model_selection/msel_halving_run.mojo
+--- a/model_selection/msel_halving_run.mojo
++++ b/model_selection/msel_halving_run.mojo
+@@ -458,7 +458,7 @@
+     var classes = 1
+     if h.by_samples and h.min_kind != HALVING_MIN_INT:
+         classes = _fit_classes(plan, words, at, held, none)
+-    halving_resources(h, plan.rows, len(plan.fold_test_at) if len(plan.fold_test_at) > 0 else plan.n_splits, classes)
++    halving_resources(h, 2 * plan.rows, len(plan.fold_test_at) if len(plan.fold_test_at) > 0 else plan.n_splits, classes)  # SABOTAGE w983-halving-outer-rows (lane w983): the schedule counts the rows of the whole y of a cross-validation of two folds
+     candidates = Int(words[at + _ASK_MINTED])
+     if h.random:
+         candidates = min(candidates, halving_first_count(h))

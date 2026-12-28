@@ -35,7 +35,6 @@ from checks.numerics import identical_div, identical_mul64
 # lane mixed-precision2: Program.fit(grad_scaler=), the scaler's bodies (autograd/amp.mojo) and its host state
 from autograd.amp import (
     amp_cell_open, amp_cell_read, amp_scale_loss, amp_unscale, amp_prepare_opt, amp_step_gated, amp_update_with,
-    amp_prepare64_admit,
 )
 from autograd.amp_ops import (
     AMP_CELL_SCALE, AMP_CELL_TRACKER, AMP_CELL_TAKEN, AMP_CELL_PW1, AMP_CELL_PW2, AMP_CELL_MU,
@@ -542,7 +541,7 @@ comptime ProgramPeriodCall = def(Int) thin abi("C") -> Int
 
 struct ProgramFitPeriod(Movable):
     """Lane driver-gaps (2026-12-08): the words of `Program.fit(arrays, checkpoint_every=k, checkpoint_path=p)`,
-    made once a fit by the session member (autograd/session_member.mojo `_program_fit`): the writer (`call[0]`,
+    made once a fit by the session member (autograd/session_fit_member.mojo `_program_fit`): the writer (`call[0]`,
     which builds THE ARRAY POSITION from these words and calls autograd/program_training_checkpoint.mojo
     `program_training_save_at`), the period, the batches since the last write, the session, program and optimizer,
     the file, the order's words (rows, batch_size, shuffle, seed), and the position the loop sets before each write
@@ -801,9 +800,6 @@ def _fit_scaler_open[E: Exec & Movable & Deinitable](
                             + "adamw, rmsprop, adagrad and adamax session optimizers")
     if optimizer_clips(cfg) or cfg.clip > Float32(0.0):
         raise Error("NotImplementedError: Program.fit(grad_scaler=) does not clip: give the optimizer no clip")
-    # audit-amp: nadam's float64 step scalars refused here on an Apple GPU or an identical build's GPU (was at the
-    # first step, inside the loop)
-    amp_prepare64_admit[E](groups == 0 and cfg.kind == OPT_NADAM)
     var first = -1
     # lane core-asks: each group's first trained tensor (-1: the group trains none here), its products the block's
     var group_first = List[Int](length=groups, fill=-1)

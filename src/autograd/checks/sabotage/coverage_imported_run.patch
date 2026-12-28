@@ -1,7 +1,12 @@
-diff --git a/autograd/session_member.mojo b/autograd/session_member.mojo
---- a/autograd/session_member.mojo
-+++ b/autograd/session_member.mojo
-@@ -1541,6 +1541,10 @@
+diff --git a/autograd/session_program_member.mojo b/autograd/session_program_member.mojo
+--- a/autograd/session_program_member.mojo
++++ b/autograd/session_program_member.mojo
+@@ -11,3 +11,4 @@
+ from std.ffi import c_int, external_call
+ from std.sys.info import CompilationTarget
++from std.memory import bitcast
+ from core.cast_in import CastIn
+@@ -307,6 +308,10 @@
                  dsts.append(FP(unsafe_from_address=Int(held[k].unsafe_ptr())))
                  direct.append(False)
          s[].run_program(pid, srcs, dsts)

@@ -4,12 +4,12 @@
 library's column, for utils.extmath.safe_sparse_dot (x_prep/utils_fn_entry.mojo), whose unit holds no sparse product.
 
 In the single library this is the direct call, inlined. A split build stages
-capi/split/front/decomposition/seam_sparse_product.mojo over this file: the same name, one call of the decomposition unit
-(capi/split/unit_decomposition.mojo answers SEAM_SPARSE_PRODUCT).
+capi/split/front/decomposition/seam_sparse_product.mojo over this file: the same name, one call of the linear algebra
+function unit (capi/split/unit_linalgfn.mojo answers SEAM_SPARSE_PRODUCT).
 
 COST (Care): once per safe_sparse_dot call of two sparse operands; the product's own work stays inside the callee."""
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-# the id the split form and the decomposition unit use (imported here too so tools/ops/capi_split.py's staging walk
+# the id the split form and the linalgfn unit use (imported here too so tools/ops/capi_split.py's staging walk
 # stages it)
 from core.seam_ids_u3 import SEAM_SPARSE_PRODUCT
 from decomposition.sparse_product_run import sparse_product_result

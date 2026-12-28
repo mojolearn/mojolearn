@@ -1087,6 +1087,12 @@ GIB_KB = 1048576
 CHECK_COMPILE_NICE = 10
 
 
+def nice_step(own: int) -> int:
+    """What a check compile adds to this runner's niceness OWN: CHECK_COMPILE_NICE, never past 19, Linux's
+    last value (macOS takes 20: a runner already at nice 10 gave its compiles that)."""
+    return min(CHECK_COMPILE_NICE, max(0, 19 - own))
+
+
 class LibraryClaim:
     """What a library build on this box still wants (module note LIBRARY FIRST), kept in $SCHED_HOME/claim/<its ledger
     entry's name> as `<pid> <kB> <ledger entry>` by the library's build (tools/ops/check_tiers.py lib): `need_kb`, every
@@ -1445,7 +1451,7 @@ def cmd_compile(a) -> int:
             try:
                 # at a lower CPU priority (CHECK_COMPILE_NICE): the library units beside these compiles go first; and
                 # the first the kernel kills when the box's memory runs out (CHECK_COMPILE_OOM_SCORE_ADJ)
-                r = subprocess.run(["nice", "-n", str(CHECK_COMPILE_NICE), "bash", "-c",
+                r = subprocess.run(["nice", "-n", str(nice_step(os.nice(0))), "bash", "-c",
                                     f'{{ echo {CHECK_COMPILE_OOM_SCORE_ADJ} > /proc/self/oom_score_adj; }} 2> /dev/null; '
                                     'compile_unit "$0" "$1" "$2"', kind, ident, "last" if last else ""],
                                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)

@@ -13,12 +13,22 @@ on the stream), the last one all zeros. Each series' mean from
 within rtol 1e-5, where d and itv are simple exponential smoothing (alpha
 0.1) of the non-zero demands and of their intervals; the all-zero series
 forecasts its last value. One fixture per variant.
+
+Three fixtures more, one per variant, judge the fitted values and their
+bounds (`sequence/forecast_interval_impl.mojo::croston_fitted_impl`) of
+y = 0, 3, 0, 6 by hand, NaN words included (an oracle row states none):
+statsforecast's fitted values are NaN, then 0 (no demand yet: the observation
+before), then 3 / 2 twice (SBA: 0.95 of it).
 """
 # Oracle rows (lane oracle-G6): CrostonClassic and CrostonSBA by the float64 restatement of statsforecast's estimators above.
 # oracle-invariant: mojolearn.CrostonClassic
 # oracle-invariant: mojolearn.CrostonSBA
 
 from sequence.exec import Exec, HostExec
+from std.math import sqrt
+from std.memory import bitcast
+from sequence.forecast_interval_impl import croston_fitted_impl
+from sequence.forecast_levels import FL_FITTED, FL_FITTED_HI, FL_FITTED_LO, FL_LO, FL_MEAN, ForecastIntervals
 from sequence.ops_impl import croston_impl, croston_forecast_impl
 from core.host_parallel import host_parallelize
 from checks.native_tests.sequence_port_common import allclose, u01
@@ -27,7 +37,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, check_cases_serial, require
 
 
-comptime CROSTON_FIXTURES = 2
+comptime CROSTON_FIXTURES = 5  # the two forecasts, then the three variants' fitted values
 comptime CR_B = 4
 comptime CR_N = 60
 comptime CR_H = 2
@@ -100,9 +110,42 @@ def run_croston_fixture[E: Exec](mut ex: E, unit: Int) raises:
     _ = forecast^
 
 
+def run_croston_fitted[E: Exec](mut ex: E, variant: Int) raises:
+    """The fitted values of y = 0, 3, 0, 6 and their bounds at one standard deviation (z = 1). The residuals after the
+    first are y less the fitted value, their sum of squares over the four observations sigma^2."""
+    var name = String("Croston fitted values, variant ") + String(variant) + ": "
+    # the inputs in the holder's own lists: y in the point forecasts' (four steps), z in the first lower bound
+    var held = ForecastIntervals(1, 4, 4, 1, True)
+    held.values[FL_MEAN] = [Float32(0.0), Float32(3.0), Float32(0.0), Float32(6.0)]
+    held.values[FL_LO][0] = Float32(1.0)
+    require(croston_fitted_impl(ex, [held.address(FL_MEAN), held.address(FL_LO), held.address(FL_FITTED),
+                                     held.address(FL_FITTED_LO), held.address(FL_FITTED_HI)], [1, 4, variant, 1]) == 1,
+            name + "result count")
+    var level = 1.425 if variant == 2 else 1.5
+    var want: List[Float64] = [0.0, 0.0, level, level]
+    var y: List[Float64] = [0.0, 3.0, 0.0, 6.0]
+    var squares = 0.0
+    for i in range(1, 4):  # small-loop(the three residuals)
+        squares += (y[i] - want[i]) * (y[i] - want[i])
+    var sigma = sqrt(squares / 4.0)
+    for k in range(FL_FITTED, FL_FITTED_HI + 1):  # small-loop(the fitted values, their two bounds)
+        var shift = 0.0 if k == FL_FITTED else (-sigma if k == FL_FITTED_LO else sigma)
+        require(bitcast[DType.uint32](held.values[k][0]) == UInt32(0x7FC00000), name + "the first is not the one NaN word")
+        for i in range(1, 4):  # small-loop(the three others)
+            require(allclose(Float64(held.values[k][i]), want[i] + shift, 0.0, 1e-5), name + "entry " + String(i)
+                    + " of result " + String(k) + " is " + String(held.values[k][i]))
+
+
+def run_croston_unit[E: Exec](mut ex: E, unit: Int) raises:
+    if unit < 2:
+        run_croston_fixture(ex, unit)
+    else:
+        run_croston_fitted(ex, unit - 2)
+
+
 def _host_fixture(unit: Int) raises:
     var ex = HostExec()
-    run_croston_fixture(ex, unit)
+    run_croston_unit(ex, unit)
 
 
 # Croston classic and SBA against the float64 SES restatement. The host column: the independent fixtures across host
@@ -114,7 +157,7 @@ def test_croston() raises:
     else:
         var ex = DeviceExec()
         def device_fixture(unit: Int) raises {mut ex}:
-            run_croston_fixture(ex, unit)
+            run_croston_unit(ex, unit)
         check_cases_serial("croston", CROSTON_FIXTURES, device_fixture)
 
 

@@ -1,0 +1,11 @@
+diff --git a/sequence/mlp_lbfgs.mojo b/sequence/mlp_lbfgs.mojo
+--- a/sequence/mlp_lbfgs.mojo
++++ b/sequence/mlp_lbfgs.mojo
+@@ -98,6 +98,6 @@
+     for l in range(len(net.sizes)):  # driver-loop: over layers
+         width += net.sizes[l]
+     var rows = LBFGS_ROW_BLOCK
+-    while rows > 1 and not gather_epoch_fits(rows, 2 * width * words):
++    while rows > 1 and not gather_epoch_fits(rows, width * words):  # SABOTAGE w987-row-block-rule: the block's rule leaves the gradients' memory out, both columns
+         rows //= 2
+     return rows

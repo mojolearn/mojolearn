@@ -29,6 +29,13 @@ log1p for the logarithm); above w = 30 (where Q is below 1e-197) both log Q and 
 Q(w) / phi(w) = (1 / w)(1 - 1/w^2 + 3/w^4 - 15/w^6 + 105/w^8), relative error below 1e-13 there. The branch is a
 compare of one float64 word.
 
+COVARIATES OF THE ANCILLARY PARAMETER (lifelines' `ancillary` and `model_ancillary`; survx/aft_body.mojo `AftLayout`):
+s is then s_i = g_0 + a_i . g for the subject's q ancillary covariates a_i, with d/dg_k = a_k d/ds and the products of
+the second derivatives by the chain rule; the slopes g are standardized, penalized and started at 0 as the
+location's are, and published with the ancillary parameter's sign (rho_, beta_: -g). fit_intercept=False leaves out
+the location's intercept, and g_0 when there are ancillary covariates; covariates without an intercept are scaled and
+not centred, and the start's spread is taken about 0.
+
 THE FIT. Covariates are centred and divided by their standard deviation (ddof 1, survival/cox.mojo
 `column_moments`, the fixed fold) once per fit; a constant column is refused. The parameters, in order: the p
 standardized slopes, the intercept, then s (absent for the exponential). START (pinned): slopes 0, the intercept the
@@ -36,7 +43,8 @@ weighted mean of y, s = log of the weighted standard deviation of y (0 when that
 and packed Hessian are per-row terms (`aft_row_body`) summed over the rows by survival/scan.mojo
 `fixed_column_sums` (chunks of SURV_CHUNK rows, a constant; the words do not depend on the core count). The L2
 penalty (lifelines' `penalizer` on the mean log-likelihood, so penalizer * sum of weights here) applies to the
-standardized slopes only: ll -= c / 2 sum beta_j^2.
+standardized slopes and to s where the ancillary parameter has no covariates: ll -= c / 2 sum b_j^2. That is lifelines
+0.30.3's rule (fitters/__init__.py `_find_cols_to_not_penalize`: a constant is left out only beside covariates).
 NEWTON (pinned schedule; survx/aft_newton.mojo's bodies on both columns):
   1. delta solves (-H + mu I) delta = grad by Cholesky (cholesky/chol_cell.mojo), with mu = 0,
      then mu = 1e-8 m, 1e-7 m, ... (twenty tries, m the largest |H_jj|, 1 if 0) while -H + mu I is not positive
@@ -72,12 +80,12 @@ from survival.common import F64P, WP, mul, logd, expd, tasks_for, sort_ids, segm
 from survival.scan import fixed_column_sums
 from survival.w64 import WP64, wp
 from survx.aft_newton import (
-    NS_LL, NS_FLAG, NS_ACC, NS_PEN, NS_PREC, NS_RPREC, AFT_RUNNING, AFT_CONVERGED, ns_b, ns_cb, ns_grad, ns_hess, ns_len,
+    NS_LL, NS_FLAG, NS_ACC, NS_PEN, NS_PREC, NS_RPREC, NS_Q, NS_LOC, AFT_RUNNING, AFT_CONVERGED, ns_b, ns_cb, ns_grad, ns_hess, ns_len,
     ns_sums, aft_start_body, aft_direction_body, aft_candidate_body, aft_accept_body, aft_state_errors,
 )
 from survx.aft_body import (
     aft_row_body, aft_standardize_body, aft_log_body, aft_start_first_body, aft_start_mid_body, aft_start_second_body,
-    aft_start_finish_body,
+    aft_start_finish_body, aft_uncentred_body, aft_layout, AftLayout,
 )
 from survival.cox import CoxStep, cox_step_from_sums, tri_count, tri_index, column_moments, cholesky
 from cholesky.chol_cell import chol_inverse64
@@ -103,8 +111,8 @@ def aft_has_scale(kind: Int) -> Bool:
 
 
 @always_inline
-def aft_param_count(kind: Int, p: Int) -> Int:
-    return p + 2 if aft_has_scale(kind) else p + 1
+def aft_param_count(kind: Int, p: Int, q: Int = 0, intercept: Bool = True) -> Int:
+    return aft_layout(kind, p, q, intercept).total
 
 
 @always_inline
@@ -127,20 +135,24 @@ struct AftSteps(Movable):
     var p: Int
     var big_p: Int
     var width: Int
+    var lay: AftLayout
     var z: List[Float64]
+    var za: List[Float64]
     var y: List[Float64]
     var d: F64P
     var wt: F64P
     var rows: List[Float64]
     var penalty: Float64
 
-    def __init__(out self, kind: Int, n: Int, p: Int, var z: List[Float64], var y: List[Float64], d: F64P, wt: F64P,
-                 penalty: Float64):
+    def __init__(out self, kind: Int, n: Int, lay: AftLayout, var z: List[Float64], var za: List[Float64],
+                 var y: List[Float64], d: F64P, wt: F64P, penalty: Float64):
         self.kind = kind
         self.n = n
-        self.p = p
-        self.big_p = aft_param_count(kind, p)
+        self.p = lay.p
+        self.big_p = lay.total
         self.width = aft_width(self.big_p)
+        self.lay = lay
+        self.za = za^
         self.z = z^
         self.y = y^
         self.d = d
@@ -164,11 +176,18 @@ struct AftSteps(Movable):
         var rw = wp(Int(self.rows.unsafe_ptr()))
         var units = tasks_for(n, n * (4 * width + 96))  # a row: the scale's exponential and the family's two or three
         var chunk = host_predict_chunk(n, units)
+        var aw = wp(Int(self.za.unsafe_ptr()))
+        var lay = self.lay
+        var plain = lay.plain(kind)
 
         def rows(unit: Int) {imm chunk, imm n, imm kind, imm zw, imm p, imm yw, imm dw, imm ww, imm bw, imm big_p,
-                             imm width, imm rw}:
+                             imm width, imm rw, imm aw, imm lay, imm plain}:
+            if plain:  # once per task: the parameters' form is a compile-time word of the body
+                for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+                    aft_row_body[True](i, kind, zw, p, yw, dw, ww, bw, big_p, width, rw, aw, 1, 0, 1)
+                return
             for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-                aft_row_body(i, kind, zw, p, yw, dw, ww, bw, big_p, width, rw)
+                aft_row_body[False](i, kind, zw, p, yw, dw, ww, bw, big_p, width, rw, aw, lay.ic, lay.q, lay.sc)
 
         host_parallelize(rows, units)
         fixed_column_sums(F64P(unsafe_from_address=Int(self.rows.unsafe_ptr())), n, width,
@@ -245,7 +264,7 @@ def aft_log_times(t: F64P, n: Int) -> List[Float64]:
     return y^
 
 
-def aft_start(y: List[Float64], wt: F64P, n: Int) -> Tuple[Float64, Float64, Float64]:
+def aft_start(y: List[Float64], wt: F64P, n: Int, intercept: Bool = True) -> Tuple[Float64, Float64, Float64]:
     """The weighted mean of y, the log of its weighted standard deviation (0 when that is 0) and the weight total:
     the pinned starting point (module docstring THE FIT), two fixed-order column sums; the passes and the two scalar
     steps are survx/aft_body.mojo's `aft_start_*_body`, the device column's too."""
@@ -266,7 +285,7 @@ def aft_start(y: List[Float64], wt: F64P, n: Int) -> Tuple[Float64, Float64, Flo
                       F64P(unsafe_from_address=Int(sums.unsafe_ptr())))
     var st = List[Float64](length=3, fill=0.0)
     var stw = wp(Int(st.unsafe_ptr()))
-    aft_start_mid_body(wp(Int(sums.unsafe_ptr())), stw)
+    aft_start_mid_body(wp(Int(sums.unsafe_ptr())), stw, intercept)
     _ = len(sums)  # the body reads sums through its address: keep it alive past the call
 
     def second(unit: Int) {imm chunk, imm n, imm yw, imm ww, imm stw, imm wkw}:
@@ -319,9 +338,14 @@ struct AftPrepared(Movable):
     var s0: Float64
     var total: Float64
     var timeline: List[Float64]
+    var lay: AftLayout
+    var amean: List[Float64]  # the ancillary covariates' moments and standardized rows (one word without any)
+    var astd: List[Float64]
+    var za: List[Float64]
 
     def __init__(out self, var mean: List[Float64], var std: List[Float64], var z: List[Float64], var y: List[Float64],
-                 ybar: Float64, s0: Float64, total: Float64, var timeline: List[Float64]):
+                 ybar: Float64, s0: Float64, total: Float64, var timeline: List[Float64], lay: AftLayout,
+                 var amean: List[Float64], var astd: List[Float64], var za: List[Float64]):
         self.mean = mean^
         self.std = std^
         self.z = z^
@@ -330,37 +354,66 @@ struct AftPrepared(Movable):
         self.s0 = s0
         self.total = total
         self.timeline = timeline^
+        self.lay = lay
+        self.amean = amean^
+        self.astd = astd^
+        self.za = za^
 
 
-def aft_prepare(x: F64P, n: Int, p: Int, t: F64P, wt: F64P, who: String) raises -> AftPrepared:
-    """The moments (a constant column refused), the standardized covariates, the log times and the start."""
-    var mean = List[Float64](length=max(p, 1), fill=0.0)
-    var std = List[Float64](length=max(p, 1), fill=1.0)
+def aft_constant_column(std: List[Float64], p: Int, who: String, what: String) raises:
+    """A constant column beside an intercept is refused, on either column of the library."""
+    for j in range(p):  # small-loop(p: covariates)
+        if not (std[j] > 0.0):
+            raise Error("ValueError: " + who + ": column " + String(j) + " of " + what + " is constant; remove it (the "
+                        + "intercept is fitted separately)")
+
+
+def _aft_design(x: F64P, n: Int, p: Int, centred: Bool, who: String, what: String, mut mean: List[Float64],
+                mut std: List[Float64]) raises -> List[Float64]:
+    """One parameter's covariates standardized: their moments into `mean` and `std` (max(p, 1) words each), centred
+    beside an intercept, else scaled only (survx/aft_body.mojo `aft_uncentred_body`)."""
     if p > 0:
         var moments = column_moments(x, n, p)
         mean = moments[0].copy()
         std = moments[1].copy()
-        for j in range(p):  # small-loop(p: covariates)
-            if not (std[j] > 0.0):
-                raise Error("ValueError: " + who + ": column " + String(j) + " of X is constant; remove it (the "
-                            + "intercept is fitted separately)")
-    var z = aft_standardize(x, n, p, mean, std)
+        if centred:
+            aft_constant_column(std, p, who, what)
+        else:
+            for j in range(p):  # small-loop(p: covariates)
+                aft_uncentred_body(j, wp(Int(mean.unsafe_ptr())), wp(Int(std.unsafe_ptr())))
+    return aft_standardize(x, n, p, mean, std)
+
+
+def aft_prepare(x: F64P, n: Int, lay: AftLayout, xa: F64P, t: F64P, wt: F64P, who: String) raises -> AftPrepared:
+    """The moments (a constant column refused beside an intercept), the standardized covariates of both parameters, the
+    log times and the start."""
+    var mean = List[Float64](length=max(lay.p, 1), fill=0.0)
+    var std = List[Float64](length=max(lay.p, 1), fill=1.0)
+    var z = _aft_design(x, n, lay.p, lay.ic == 1, who, "X", mean, std)
+    var amean = List[Float64](length=max(lay.q, 1), fill=0.0)
+    var astd = List[Float64](length=max(lay.q, 1), fill=1.0)
+    var za = _aft_design(xa, n, lay.q, lay.sc == 1, who, "ancillary", amean, astd)
     var y = aft_log_times(t, n)
-    var start = aft_start(y, wt, n)
-    return AftPrepared(mean^, std^, z^, y^, start[0], start[1], start[2], aft_timeline(t, n))
+    var start = aft_start(y, wt, n, lay.ic == 1)
+    return AftPrepared(mean^, std^, z^, y^, start[0], start[1], start[2], aft_timeline(t, n), lay, amean^, astd^, za^)
 
 
 def aft_fit(kind: Int, x: F64P, n: Int, p: Int, t: F64P, d: F64P, wt: F64P, penalizer: Float64, precision: Float64,
-            r_precision: Float64, max_steps: Int, who: String, init_addr: Int = 0) raises -> AftFit:
+            r_precision: Float64, max_steps: Int, who: String, init_addr: Int = 0, xa_addr: Int = 0, q: Int = 0,
+            intercept: Bool = True) raises -> AftFit:
     """Fit the model `kind` to n subjects on the host column (module docstring). `init_addr` (fast-kernels2): the
-    address of the P start words (`aft_state_init`), 0 for the pinned start."""
-    var prep = aft_prepare(x, n, p, t, wt, who)
+    address of the P start words (`aft_state_init`), 0 for the pinned start. `xa_addr`, `q`: the ancillary parameter's
+    n x q covariates; `intercept`: fit_intercept."""
+    var lay = aft_layout(kind, p, q, intercept)
+    var prep = aft_prepare(x, n, lay, F64P(unsafe_from_address=xa_addr) if q > 0 else x, t, wt, who)
     # the prepared rows move into the steps (swapped with empty lists: AGENTS.md part 6), never copied
     var z = List[Float64]()
+    var za = List[Float64]()
     var y = List[Float64]()
     swap(z, prep.z)
+    swap(za, prep.za)
     swap(y, prep.y)
-    var steps = AftSteps(kind, n, p, z^, y^, d, wt, mul(penalizer, prep.total))
+    var steps = AftSteps(kind, n, lay, z^, za^, y^, d, wt, mul(penalizer, prep.total))
     var fit = aft_newton_host(steps, prep, kind, n, p, precision, r_precision, max_steps, who, init_addr)
     _ = steps^
     return fit^
@@ -370,22 +423,27 @@ def aft_state_init(prep: AftPrepared, kind: Int, p: Int, penalty: Float64, preci
                    r_precision: Float64, width: Int, init_addr: Int = 0) -> List[UInt64]:
     """The Newton state's first words (survx/aft_newton.mojo THE STATE): the start (slopes 0, the intercept at the
     weighted mean log duration, s at the log weighted standard deviation), the penalty and the tolerances.
-    fast-kernels2 (2026-12-07): `init_addr` != 0 is a `fast` fit's initial_point, the P start words in the state's
-    own order (the p standardized slopes, the intercept, then s), taken in place of the pinned start; an identical
-    fit never passes one (survx/survx_member.mojo refuses initial_point there). One compare per fit."""
-    var big_p = aft_param_count(kind, p)
+    fast-kernels2 (2026-12-07): `init_addr` != 0 is a fit's initial_point, the P start words in the state's
+    own order (`AftLayout`: the p standardized slopes, the intercept, then s), taken in place of the pinned start. One
+    compare per fit."""
+    var lay = prep.lay
+    var big_p = lay.total
     var state = List[UInt64](length=ns_len(big_p, width), fill=UInt64(0))
     state[NS_PEN] = bitcast[DType.uint64](penalty)
     state[NS_PREC] = bitcast[DType.uint64](precision)
     state[NS_RPREC] = bitcast[DType.uint64](r_precision)
+    # an ancillary parameter without covariates is its intercept alone, which the penalty takes (module docstring THE FIT)
+    state[NS_Q] = UInt64(lay.q if lay.q > 0 else lay.sc)
+    state[NS_LOC] = UInt64(lay.loc)
     if init_addr != 0:
         var start = F64P(unsafe_from_address=init_addr)
         for k in range(big_p):  # small-loop(P: the start's parameters, once per fit)
             state[ns_b(big_p) + k] = bitcast[DType.uint64](start[unsafe_offset=k])
         return state^
-    state[ns_b(big_p) + p] = bitcast[DType.uint64](prep.ybar)
-    if aft_has_scale(kind):
-        state[ns_b(big_p) + p + 1] = bitcast[DType.uint64](prep.s0)
+    if lay.ic == 1:
+        state[ns_b(big_p) + p] = bitcast[DType.uint64](prep.ybar)
+    if lay.sc == 1:
+        state[ns_b(big_p) + big_p - 1] = bitcast[DType.uint64](prep.s0)
     return state^
 
 
@@ -393,7 +451,7 @@ def aft_newton_host(mut steps: AftSteps, prep: AftPrepared, kind: Int, n: Int, p
                     r_precision: Float64, max_steps: Int, who: String, init_addr: Int = 0) raises -> AftFit:
     """The pinned Newton schedule on the host column: survx/aft_newton.mojo's bodies on host memory, the rows and
     sums of `AftSteps`; the device column runs the same bodies in kernels (survx/survx_device.mojo)."""
-    var big_p = aft_param_count(kind, p)
+    var big_p = prep.lay.total
     var state = aft_state_init(prep, kind, p, steps.penalty, precision, r_precision, steps.width, init_addr)
     var ns = wp(Int(state.unsafe_ptr()))
     steps.sums(ns, ns_b(big_p))
@@ -424,7 +482,8 @@ def aft_finish(prep: AftPrepared, kind: Int, p: Int, state: List[UInt64], it: In
     THE VARIANCE): the P x P finish after the last iteration, the same host step for both columns (the device
     column hands back its final state)."""
     var fit = AftFit()
-    var big_p = aft_param_count(kind, p)
+    var lay = prep.lay
+    var big_p = lay.total
     var mean = prep.mean.copy()
     var std = prep.std.copy()
     var b = List[Float64](length=big_p, fill=0.0)
@@ -447,20 +506,33 @@ def aft_finish(prep: AftPrepared, kind: Int, p: Int, state: List[UInt64], it: In
     var jac = List[Float64](length=big_p * big_p, fill=0.0)
     for j in range(p):  # small-loop(p: the slopes' rows of the Jacobian)
         jac[j * big_p + j] = 1.0 / std[j]
-        jac[p * big_p + j] = -(mean[j] / std[j])
-    jac[p * big_p + p] = 1.0
-    if aft_has_scale(kind):
-        jac[(p + 1) * big_p + p + 1] = sign
+        if lay.ic == 1:
+            jac[p * big_p + j] = -(mean[j] / std[j])
+    if lay.ic == 1:
+        jac[p * big_p + p] = 1.0
+    for k in range(lay.q):  # small-loop(q: the ancillary slopes' rows, published with the ancillary parameter's sign)
+        var at = lay.loc + k
+        jac[at * big_p + at] = mul(sign, 1.0 / prep.astd[k])
+        if lay.sc == 1:
+            jac[(big_p - 1) * big_p + at] = -mul(sign, prep.amean[k] / prep.astd[k])
+    if lay.sc == 1:
+        jac[(big_p - 1) * big_p + big_p - 1] = sign
     fit.params = List[Float64](length=big_p, fill=0.0)
     for j in range(p):  # small-loop(p: slopes)
         fit.params[j] = b[j] / std[j]
-    var icpt = b[p]
+    var icpt = b[p] if lay.ic == 1 else 0.0
     for j in range(p):  # small-loop(p: the intercept's centring, j ascending)
         icpt = icpt - mul(b[j], mean[j] / std[j])
-    fit.params[p] = icpt
-    if aft_has_scale(kind):
-        fit.params[p + 1] = mul(sign, b[p + 1])
-        fit.log_scale = b[p + 1]
+    if lay.ic == 1:
+        fit.params[p] = icpt
+    var log_scale = b[big_p - 1] if lay.sc == 1 else 0.0
+    for k in range(lay.q):  # small-loop(q: the ancillary slopes, and their intercept's centring, ascending)
+        var g = b[lay.loc + k]
+        fit.params[lay.loc + k] = mul(sign, g / prep.astd[k])
+        log_scale = log_scale - mul(g, prep.amean[k] / prep.astd[k])
+    if lay.sc == 1:
+        fit.params[big_p - 1] = mul(sign, log_scale)
+        fit.log_scale = log_scale
     var tmp = List[Float64](length=big_p * big_p, fill=0.0)
     for r in range(big_p):  # small-loop(P x P x P: A Vb)
         for c in range(big_p):
@@ -536,7 +608,10 @@ comptime FW_STD = 16  # out: max(p, 1)
 comptime FW_TIMELINE = 17  # out: max(n, 1)
 comptime FW_SCALARS = 18  # out: log scale, loglik, iterations, converged, timeline count
 comptime FW_INIT = 19  # in: the start's P binary64 words (fast-kernels2: initial_point), or 0 for the pinned start
-comptime FW_LEN = 20
+comptime FW_XA = 20  # in: the ancillary parameter's covariates, n x q (0: none)
+comptime FW_Q = 21
+comptime FW_IC = 22  # fit_intercept, 1 or 0
+comptime FW_LEN = 23
 comptime AFT_SCALARS = 5
 
 

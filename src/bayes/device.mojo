@@ -26,7 +26,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from bayes.common import F32P, I64P, fp
 from bayes.models import MODEL_MVN, MODEL_MAX_SITES, model_data_words, constrain_body
 from bayes.usermodel_view import plan_model_at  # lane nf-usermodels: a user model's view names its chain's scratch
-from bayes.schedule import EVENT_WINDOW_END, EVENT_WARMUP_END
+from bayes.schedule import Schedule, EVENT_WINDOW_END, EVENT_WARMUP_END
 from bayes.samplers import (
     plan_read, plan_model, init_body, segment_body, window_end_body, warmup_end_body, final_body, PL_COUNT,
     EF_COUNT, EI_COUNT,
@@ -55,25 +55,25 @@ def _grid(total: Int) -> Int:
 # ================================================================ kernels
 
 
-def k_init(plan: I64P, a: F32P, b: F32P, ws: F32P, init: F32P):
+def k_init[DENSE: Bool](plan: I64P, a: F32P, b: F32P, ws: F32P, init: F32P):
     var c = _tid()
     var pl = plan_read(plan)
     if c >= pl.chains:
         return
-    init_body(pl, plan_model_at(pl, a, b, ws.unsafe_offset(c * pl.stride)), c, ws.unsafe_offset(c * pl.stride), init)
+    init_body[DENSE](pl,plan_model_at(pl, a, b, ws.unsafe_offset(c * pl.stride)), c, ws.unsafe_offset(c * pl.stride), init)
 
 
-def k_segment(plan: I64P, a: F32P, b: F32P, ws: F32P, out_u: F32P, ef: F32P, ei: I64P, it0: Int32, it1: Int32,
-              event: Int32):
+def k_segment[DENSE: Bool](plan: I64P, a: F32P, b: F32P, ws: F32P, out_u: F32P, ef: F32P, ei: I64P, it0: Int32,
+                           it1: Int32, event: Int32):
     var c = _tid()
     var pl = plan_read(plan)
     if c >= pl.chains:
         return
     var m = plan_model_at(pl, a, b, ws.unsafe_offset(c * pl.stride))
     var w = ws.unsafe_offset(c * pl.stride)
-    segment_body(pl, m, c, Int(it0), Int(it1), w, out_u, ef, ei)
+    segment_body[DENSE](pl, m, c, Int(it0), Int(it1), w, out_u, ef, ei)
     if Int(event) == EVENT_WINDOW_END:
-        window_end_body(pl, m, c, Int(it1) - 1, w)
+        window_end_body[DENSE](pl, m, c, Int(it1) - 1, w)
     elif Int(event) == EVENT_WARMUP_END:
         warmup_end_body(pl, w)
 
@@ -136,6 +136,24 @@ def _down_i(ctx: DeviceContext, buf: DeviceBuffer[DType.int64], offset: Int, n: 
 # ================================================================ the device column
 
 
+def _launch_chains[DENSE: Bool](ctx: DeviceContext, sch: Schedule, chains: Int, mut plan: DeviceBuffer[DType.int64],
+                                mut a: DeviceBuffer[DType.float32], mut b: DeviceBuffer[DType.float32],
+                                mut ws: DeviceBuffer[DType.float32], mut init: DeviceBuffer[DType.float32],
+                                mut out_u: DeviceBuffer[DType.float32], mut ef: DeviceBuffer[DType.float32],
+                                mut ei: DeviceBuffer[DType.int64]) raises:
+    """Queue every chain's start, then one launch per segment. The caller owns the buffers past its waits."""
+    ctx.enqueue_function[k_init[DENSE]](
+        plan.unsafe_ptr(), a.unsafe_ptr(), b.unsafe_ptr(), ws.unsafe_ptr(), init.unsafe_ptr(),
+        grid_dim=(_grid(chains), 1, 1), block_dim=(BAYES_TPB, 1, 1),
+    )
+    for s in range(len(sch.starts)):  # driver-loop: over the schedule's segments (each one launch)
+        ctx.enqueue_function[k_segment[DENSE]](
+            plan.unsafe_ptr(), a.unsafe_ptr(), b.unsafe_ptr(), ws.unsafe_ptr(), out_u.unsafe_ptr(), ef.unsafe_ptr(),
+            ei.unsafe_ptr(), Int32(sch.starts[s]), Int32(sch.ends[s]), Int32(sch.events[s]),
+            grid_dim=(_grid(chains), 1, 1), block_dim=(BAYES_TPB, 1, 1),
+        )
+
+
 def run_device(address: Int, count: Int) raises:
     """RUN of a request on the device column (the GPU binding's typed table, bayes/native_entry.mojo operation 0)."""
     var reader = WordReader(address, count)
@@ -160,16 +178,10 @@ def run_device(address: Int, count: Int) raises:
     var out_u = ctx.enqueue_create_buffer[DType.float32](max(draws * d, 1))
     var ef = ctx.enqueue_create_buffer[DType.float32](max(EF_COUNT * draws, 1))
     var ei = ctx.enqueue_create_buffer[DType.int64](max(EI_COUNT * draws, 1))
-    ctx.enqueue_function[k_init](
-        plan.unsafe_ptr(), a.unsafe_ptr(), b.unsafe_ptr(), ws.unsafe_ptr(), init.unsafe_ptr(),
-        grid_dim=(_grid(chains), 1, 1), block_dim=(BAYES_TPB, 1, 1),
-    )
-    for s in range(len(sch.starts)):  # driver-loop: over the schedule's segments (each one launch)
-        ctx.enqueue_function[k_segment](
-            plan.unsafe_ptr(), a.unsafe_ptr(), b.unsafe_ptr(), ws.unsafe_ptr(), out_u.unsafe_ptr(), ef.unsafe_ptr(),
-            ei.unsafe_ptr(), Int32(sch.starts[s]), Int32(sch.ends[s]), Int32(sch.events[s]),
-            grid_dim=(_grid(chains), 1, 1), block_dim=(BAYES_TPB, 1, 1),
-        )
+    if pl.dense:  # once per call: the mass matrix's form is a compile-time word of the two kernels
+        _launch_chains[True](ctx, sch, chains, plan, a, b, ws, init, out_u, ef, ei)
+    else:
+        _launch_chains[False](ctx, sch, chains, plan, a, b, ws, init, out_u, ef, ei)
     # the named outputs: one device buffer, site t at offset off[t] (draws x size_t words each)
     var off = List[Int](length=MODEL_MAX_SITES + 1, fill=0)
     for t in range(MODEL_MAX_SITES):  # small-loop(the four sites)
@@ -190,7 +202,8 @@ def run_device(address: Int, count: Int) raises:
             _down_i(ctx, ei, f * draws, draws, q.ei[f])
     var pos = ctx.enqueue_create_buffer[DType.float32](max(chains * d, 1))
     var step = ctx.enqueue_create_buffer[DType.float32](max(chains, 1))
-    var invm = ctx.enqueue_create_buffer[DType.float32](max(chains * d, 1))
+    var mass_words = chains * d * (d if pl.dense else 1)  # each chain's inverse mass: its diagonal or its matrix
+    var invm = ctx.enqueue_create_buffer[DType.float32](max(mass_words, 1))
     var stat = ctx.enqueue_create_buffer[DType.float32](max(chains, 1))
     ctx.enqueue_function[k_final](
         plan.unsafe_ptr(), ws.unsafe_ptr(), pos.unsafe_ptr(), step.unsafe_ptr(), invm.unsafe_ptr(), stat.unsafe_ptr(),
@@ -199,7 +212,7 @@ def run_device(address: Int, count: Int) raises:
     var status = List[Float32](length=max(chains, 1), fill=Float32(0.0))
     _down_f(ctx, pos, 0, chains * d, q.out_pos)
     _down_f(ctx, step, 0, chains, q.out_step)
-    _down_f(ctx, invm, 0, chains * d, q.out_invm)
+    _down_f(ctx, invm, 0, mass_words, q.out_invm)
     _down_f(ctx, stat, 0, chains, Int(status.unsafe_ptr()))
     status_check(fp(Int(status.unsafe_ptr())), chains)
     # every buffer a queued launch read stays named until the downloads above waited

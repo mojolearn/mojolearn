@@ -1,0 +1,628 @@
+# SPDX-License-Identifier: Apache-2.0
+"""WHAT JUDGES EACH PUBLIC METHOD AND FUNCTION, read from the verify tests' own sources (the method-level mode of
+tools/ops/check_verify_coverage.py, `--methods`; this module holds the reading, that file the command).
+
+check_verify_coverage.py's name-level table says which verify tests EXECUTE a class or a function. A class is executed
+when one of its methods is, so a class with ten methods and one test reads covered. This reading has one row per public
+(class, method) and per public function of capi/mojolearn_api.json, and one word for it, the strongest that holds:
+
+  judged     A verify test calls THIS method and states the value of THIS call's own answer: an "expect" entry with
+             numbers, a text, a contained text or an eigenvector relation, on the call the verify judges
+             (core/verify_run.mojo: the lane's one call, or the first digested call of a multi-call test that makes no
+             state; a function test's one call; an after call's own "expect"). Its note must say where the number comes
+             from, an outside source or the sum written out (`derived`, the generator's own rule). These do NOT
+             count: a recorded digest, whatever its reference (it says the bits are the same as before, not that they are
+             right); a number recorded from this library, or one with no source; a shape, a dtype, "finite", a range or a
+             set (they pass on many wrong answers); a refusal's words.
+  through    The method answers no value of its own, or its answer is held equal to a judged one, and the test that
+             carries it is NAMED in the row (rules below). Nothing is exempt by its kind: with no such test the row
+             falls to one of the three words that follow.
+  digest     A test digests this call's answer and states no value for it.
+  executed   The method runs only inside a test of another endpoint, and it has an answer nothing states.
+  none       No verify test calls it (a call the test expects refused does not count as a call).
+
+THE RULES OF `through`, each with its reason:
+  T1  A METHOD THAT ANSWERS NOTHING TO COMPARE (fit, partial_fit, load_state_dict, an optimizer's step, a Sequential's
+      layer builders, close; a Session operation, whose answer is a tensor's number; a method answering a state) is
+      judged by what the state it changed or made then answers: fitting is right when the fitted model predicts the
+      stated values. Checked: the call runs BEFORE the judged call of the same test, and the two are joined by the states
+      they touch (the state each is called on, the states and answers handed to it, the state it makes). Stated
+      fitted attributes ("expect_attributes") are such a judged read too.
+  T2  A LAYER'S OR BLOCK'S forward is the same body its model runs. Checked: the judged call is a forward-like call of a
+      DIFFERENT class (FORWARD_READS) in a test that builds this layer and hands it to that model.
+  T3  A TWIN ("same_as"): the test's digest must equal, in the same run, the digest of a test that is judged. Checked:
+      the other test is judged.
+  T4  get_params / set_params / save and load are one body for every class (core/member_schema_run.mojo), not a method of
+      each: they have ONE row each, "*.set_params" and so on, judged by any class's test that sets a parameter before
+      its judged call, and never a row a class.
+A method with an answer of its own (score, transform, fit_predict, fit_transform, predict_proba, train_step's loss) is
+never judged through another: a stated predict says nothing of the score.
+
+WHAT THIS DOES NOT PROVE. T1 checks order and shared states, not that the judged number depends on the call: that is the
+fault arm's work (tools/identity_lanes/coverage_sabotage.tsv). A call whose class the source does not settle (a state
+picked out of a call's answers) is counted in the summary as `unresolved`, never guessed.
+
+THE ROWS (TSV): kind (method, constructor, function, shared), name, family, status, then the test names behind it, at
+most NAMES_KEPT and "(+n)": judged_by, through ("test (rule: judged call)"), digest_in, executed_in; and c_cases, the
+C conformance member cases that state a value of this method's answer: a hand value a verify test can take over.
+
+THE WORK. The case file and the manifest are read once; the tests are then split into chunks over every core
+(ProcessPoolExecutor), each worker building its tests with the generator's own functions (gen_verify_table.py
+`estimator_lanes`, `member_join`, `function_lanes`, `verify_function_lanes`), so what is a test, which case a function's
+test is and which member cases join is never decided a second time here."""
+import json
+import os
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+NAMES_KEPT = 6
+#: the table's columns
+COLUMNS = ["kind", "name", "family", "status", "judged_by", "through", "digest_in", "executed_in", "c_cases"]
+#: strongest first
+STATUSES = ("judged", "through", "digest", "executed", "none")
+#: the output kinds that hold no value to compare (T1): a state, a tensor's number, the object itself, nothing
+_NO_VALUE_KINDS = {"none", "self", "state", "tensor", "tensors"}
+#: T2: the calls that run every layer they hold
+FORWARD_READS = {"forward", "predict", "predict_proba", "decision_function", "transform", "evaluate", "score",
+                 "loss_and_grads", "train_step"}
+#: the expectation keys that state a value ("eigenvectors_of" states the matrix and its eigenvalues)
+_VALUE_KEYS = ("values", "text", "contains", "eigenvectors_of")
+#: T4: the methods every estimator has and no manifest row lists
+SHARED = ("get_params", "set_params", "save", "load")
+
+
+def _generator():
+    """gen_verify_table.py, by name from this directory (check_verify_coverage.py puts it on the path)."""
+    import gen_verify_table
+    return gen_verify_table
+
+
+def answers_value(method):
+    """Whether manifest method (or function) `method` answers a value a test can state (rule T1)."""
+    outputs = method.get("outputs")
+    if outputs:
+        return any(o.get("kind") not in _NO_VALUE_KINDS for o in outputs)
+    form = (method.get("output") or {}).get("form")
+    return form not in (None, "self", "state", "none")
+
+
+def states_value(expect):
+    """Whether an "expect" list (or its one entry) states a value."""
+    entries = [expect] if isinstance(expect, dict) else expect or []
+    return any(isinstance(x, dict) and any(key in x for key in _VALUE_KEYS) for x in entries)
+
+
+def derived(text):
+    """Whether a test's note says where its number comes from: an outside source, or the sum written out, and not that
+    it was recorded from this library (gen_verify_table.py `expectation_origin`, check_verify_test_words.py DERIVED:
+    the generator's own rule for a new stated number)."""
+    G = _generator()
+    return G.expectation_origin(text) != "recorded" and bool(G.TW.DERIVED.search(text or ""))
+
+
+class Classes:
+    """The manifest's classes and functions, as the reading needs them."""
+
+    def __init__(self, manifest, internal=()):
+        self.by_class = {e["name"]: e for e in list(manifest.get("estimators") or []) + list(internal)}
+        self.by_path = {f["path"]: f for f in manifest.get("functions") or []}
+
+    def built(self, name):
+        """The class a constructor's name makes: "BpeTokenizer.from_token_bytes" makes a BpeTokenizer."""
+        e = self.by_class.get(name) or {}
+        return e["constructs"] if e.get("constructs") and not e.get("methods") else name
+
+    def method(self, cls, name):
+        """The manifest's method `name` of class `cls`, or None."""
+        for m in (self.by_class.get(cls) or {}).get("methods") or []:
+            if m.get("name") == name:
+                return m
+        return None
+
+    def states(self, answer):
+        """The classes of the states a manifest method or function answers, in order (None: a class it does not name)."""
+        return [o.get("kind_name") for o in (answer or {}).get("outputs") or [] if o.get("kind") == "state"]
+
+
+class Run:
+    """One verify test as the calls it makes, in order: events of {"kind", "cls", "name", "touch"}, `touch` the nodes
+    (states and answers) the call is run on, is given, or makes."""
+
+    def __init__(self, classes):
+        self.classes = classes
+        self.events = []
+        self.named = {}     # "$name" -> node
+        self.cls_of = {}    # node -> class name, or None where the source does not settle it
+        self.unresolved = 0
+
+    def nodes(self, x):
+        """The nodes a source fragment names, at any depth: "ref" / "refs" / "saved" / "json_dict" / "makes"."""
+        found, stack = set(), [x]
+        while stack:
+            v = stack.pop()
+            if isinstance(v, list):
+                stack.extend(v)
+            if not isinstance(v, dict):
+                continue
+            for key, value in v.items():
+                if key == "makes" and isinstance(value, list) and all(isinstance(k, int) for k in value):
+                    found |= {("make", k) for k in value}
+                elif key in ("ref", "refs", "saved", "json_dict"):
+                    for word in value if isinstance(value, list) else [value]:
+                        node = self.node(word)
+                        if node is not None:
+                            found.add(node)
+                        elif not isinstance(word, (str, int)):
+                            stack.append(word)
+                elif isinstance(value, (dict, list)):
+                    stack.append(value)
+        return found
+
+    def node(self, word):
+        """The node of "lane", "make:<k>", "$name" or a make's index; None for any other word."""
+        if isinstance(word, bool):
+            return None
+        if isinstance(word, int):
+            return ("lane",) if word < 0 else ("make", word)
+        if not isinstance(word, str):
+            return None
+        if word == "lane":
+            return ("lane",)
+        if word.startswith("make:") and word[5:].isdigit():
+            return ("make", int(word[5:]))
+        return self.named.get(word.lstrip("$"))
+
+    def add(self, kind, cls, name, touch):
+        self.events.append({"kind": kind, "cls": cls, "name": name, "touch": set(touch)})
+        return len(self.events) - 1
+
+    def make(self, node, word, touch=()):
+        """A construction: class or named constructor `word` makes the state `node`."""
+        self.cls_of[node] = self.classes.built(word)
+        return self.add("make", word, "", {node} | set(touch))
+
+    def method(self, node, name, touch=(), made=None):
+        """A call of method `name` on the state `node`; `made` the node of what it answers."""
+        cls = self.cls_of.get(node)
+        if name.startswith("attribute:"):
+            return self.add("attribute", cls, name[len("attribute:"):], {node} | set(touch))
+        if name in SHARED and self.classes.method(cls, name) is None:
+            return self.add("shared", "*", name, {node} | set(touch) | ({made} if made else set()))
+        m = self.classes.method(cls, name)
+        if m is None:
+            self.unresolved += 1
+        elif made is not None:
+            states = self.classes.states(m)
+            self.cls_of[made] = states[0] if states else (cls if (m.get("output") or {}).get("form") == "self" else None)
+        return self.add("method", cls, name, {node} | set(touch) | ({made} if made else set()))
+
+    def function(self, path, touch=(), made=None):
+        states = self.classes.states(self.classes.by_path.get(path))
+        if made is not None and states:
+            self.cls_of[made] = states[0]
+        return self.add("function", "", path, set(touch) | ({made} if made else set()))
+
+    def makes(self, listed):
+        """A test's "makes": each a construction, or the state a function or an earlier make's method answers."""
+        for k, mk in enumerate(listed or []):
+            node, touch = ("make", k), self.nodes({key: v for key, v in mk.items() if key != "fit_arrays"})
+            via = mk.get("call_make")
+            if isinstance(via, dict):
+                self.method(("make", int(via.get("on", 0))), via.get("method", ""), touch, node)
+            elif mk.get("function"):
+                self.function(mk["function"], touch, node)
+                self.cls_of[node] = mk.get("state") or self.cls_of.get(node)
+            else:
+                self.make(node, mk.get("estimator") or "", touch)
+            if mk.get("fit"):
+                self.method(node, mk["fit"] if isinstance(mk["fit"], str) else "fit")
+
+    def calls(self, listed, home=("lane",), tag="call"):
+        """A test's calls; the event index of each (None: a call the test expects refused)."""
+        at = []
+        for k, call in enumerate(listed or []):
+            if call.get("refusal"):
+                at.append(None)
+                continue
+            made, on = (tag, k), call.get("on", -1)
+            touch = self.nodes({key: v for key, v in call.items() if key not in ("also", "expect", "on")})
+            if call.get("function"):
+                at.append(self.function(call["function"], touch, made))
+            elif call.get("make"):
+                at.append(self.make(made, call["make"], touch))
+                if call.get("fit"):
+                    self.method(made, call["fit"])
+            elif call.get("load"):
+                at.append(self.make(made, call.get("class") or "", touch))
+            else:
+                node = home if on == -1 else self.node(on)
+                if node is None:
+                    self.unresolved += 1
+                    node = made
+                at.append(self.method(node, call.get("method") or "", touch, made))
+            if call.get("as"):
+                self.named[call["as"].lstrip("$")] = made
+            for name, pick in (call.get("also") or {}).items():
+                node = (tag, k, name)
+                self.named[name.lstrip("$")] = node
+                self.events[at[-1]]["touch"].add(node)
+                if str(pick).startswith("made:"):
+                    event = self.events[at[-1]]
+                    answer = (self.classes.by_path.get(event["name"]) if event["kind"] == "function"
+                              else self.classes.method(event["cls"], event["name"]))
+                    states, j = self.classes.states(answer), int(str(pick)[5:])
+                    self.cls_of[node] = states[j] if j < len(states) else None
+        return at
+
+    def answers(self, k):
+        """Whether event `k` answers a value (T1)."""
+        event = self.events[k]
+        if event["kind"] == "function":
+            return answers_value(self.classes.by_path.get(event["name"]) or {})
+        if event["kind"] == "method":
+            return answers_value(self.classes.method(event["cls"], event["name"]) or {"output": {"form": "result"}})
+        return event["kind"] == "shared" and event["name"] == "get_params"
+
+    def joined(self, k):
+        """The events before `k` joined to it by the nodes they touch, directly or through one another."""
+        group = set(self.events[k]["touch"])
+        left, inside, grown = set(range(k)), set(), True
+        while grown:
+            grown = False
+            for j in list(left):
+                if self.events[j]["touch"] & group:
+                    group |= self.events[j]["touch"]
+                    left.discard(j)
+                    inside.add(j)
+                    grown = True
+        return inside
+
+
+def estimator_run(classes, lane):
+    """(run, digested event, attribute event) of an estimator test: its makes, its construction, set_params, its fit,
+    its calls. The digested event is the one its "expect" judges; the attribute event the read of its stated
+    fitted attributes, or None."""
+    src = lane.get("src") or {}
+    run = Run(classes)
+    home = ("lane",)
+    run.cls_of[home] = classes.built(src.get("estimator") or lane["name"])
+    run.makes(src.get("makes"))
+    held = run.nodes([src.get("refs"), src.get("construct"), src.get("grid")])
+    for param, spec in sorted((src.get("refs_call") or {}).items()):
+        # (a parameter given the state a call on an earlier make answers)
+        node = ("refs_call", param)
+        run.method(("make", int(spec["call_make"].get("on", 0))), spec["call_make"].get("method") or "", (), node)
+        held.add(node)
+    run.make(home, src.get("estimator") or lane["name"], held)
+    fits = "" if src.get("before_fit") else src.get("fit_method", "fit")
+    if src.get("fit_partial"):
+        fits = "partial_fit"
+    listed, digested = src.get("calls") or [], None
+
+    def fit():
+        at = None
+        if src.get("set_params") and not src.get("set_params_after_fit"):
+            run.method(home, "set_params")
+        if fits:
+            at = run.method(home, fits, run.nodes([src.get("fit_keywords"), src.get("fit_source")]))
+        if src.get("partial_fits"):
+            run.method(home, "partial_fit")
+        if src.get("set_params") and src.get("set_params_after_fit"):
+            run.method(home, "set_params")
+        return at
+
+    def first_digest(at):
+        for k, call in enumerate(listed):
+            if call.get("digest") and at[k] is not None:
+                event = run.events[at[k]]
+                answer = (classes.by_path.get(event["name"]) if event["kind"] == "function"
+                          else classes.method(event["cls"], event["name"]))
+                if event["kind"] == "make" or classes.states(answer):
+                    continue  # (its digest is the made state's: no answer the "expect" could judge)
+                return at[k]
+        return None
+
+    if src.get("calls_first"):
+        at = run.calls(listed)
+        digested = first_digest(at)
+        fitted = fit()
+    else:
+        fitted = fit()
+        digested = first_digest(run.calls(listed))
+    call = src.get("call")
+    if call:
+        digested = run.method(home, call.get("method") or "", run.nodes(call))
+    if src.get("params"):
+        run.method(home, "get_params")
+    if digested is None:
+        digested = fitted
+    read = None
+    if states_value(src.get("expect_attributes")):
+        read = run.add("attribute", run.cls_of[home], "", {home})
+    return run, digested, read
+
+
+def function_run(classes, lane):
+    """(run, digested event, [after events whose own "expect" states a value]) of a function test."""
+    src, run = lane.get("src") or {}, Run(classes)
+    path = lane.get("function") or lane["name"]
+    main = ("main",)
+    form = src.get("verify") if isinstance(src.get("verify"), dict) else src
+    if isinstance(form.get("make"), dict):  # an estimator case: one make, fitted first when it has its arrays
+        run.make(("make", 0), form["make"].get("estimator") or "")
+        if form.get("prefit") is not None:
+            run.method(("make", 0), "fit")
+        return run, run.function(path, {("make", 0)}, main), []
+    run.makes(form.get("makes"))
+    run.calls(form.get("calls"))
+    touch = run.nodes(form.get("values"))
+    if str(form.get("digest", "")).startswith("make:"):
+        touch.add(run.node(form["digest"]))
+    digested = run.function(path, touch, main)
+    after = run.calls(form.get("after"), main, "after")
+    known = derived(lane.get("expect_source") or src.get("note") or src.get("source") or "")
+    stated = [at for at, call in zip(after, form.get("after") or [])
+              if at is not None and known and states_value(call.get("expect"))]
+    return run, digested, stated
+
+
+def lane_words(classes, lane):
+    """What one verify test says of each method: {"name", "same_as", "judged": whether its digested call is judged,
+    "said": [(kind, class, name, status, rule)], "twin": the (kind, class, name) its digest is of, "unresolved"}."""
+    G = _generator()
+    out = {"name": lane["name"], "same_as": lane.get("same_as") or "", "judged": False, "said": [], "twin": None,
+           "unresolved": 0}
+    if G.lane_refuses(lane):
+        return out
+    src = lane.get("src") or {}
+    kinds, _n, _origin, source, _tally = G.lane_expectations(lane)
+    stated = "values" in kinds and derived(source)
+    if lane["kind"]:
+        run, digested, reads = function_run(classes, lane)
+        # (an after call's entries stand among the test's statements: the function's own answer is judged by its own list)
+        stated = stated and states_value(src.get("expect"))
+    else:
+        run, digested, read = estimator_run(classes, lane)
+        reads = [read] if read is not None and derived(src.get("note") or "") else []
+    out["unresolved"] = run.unresolved
+    judged = list(reads)
+    if digested is not None and stated:
+        judged.append(digested)
+        out["judged"] = True
+    words = {}
+
+    def say(k, status, rule=""):
+        event = run.events[k]
+        if event["kind"] == "attribute" or (event["kind"] == "make" and classes.built(event["cls"]) == event["cls"]):
+            return  # (an attribute is no method; a plain construction is its class's, only a named constructor has a row)
+        key = (event["kind"], event["cls"], event["name"])
+        if key not in words or STATUSES.index(status) < STATUSES.index(words[key][0]):
+            words[key] = (status, rule)
+
+    for k in range(len(run.events)):
+        say(k, "executed")
+        if run.events[k]["kind"] == "shared" and run.events[k]["name"] == "get_params":
+            say(k, "digest")  # (a test's parameter reads join its digest: core/verify_run.mojo `_params_digest`)
+    if any(line.startswith("    lane.roundtrip = True") for line in lane["lines"]):
+        for name in ("save", "load"):  # (the reloaded state's digest must equal the fitted state's in the same run)
+            words[("shared", "*", name)] = ("through", "T4: the reloaded state's digest")
+    if digested is not None:
+        event = run.events[digested]
+        out["twin"] = (event["kind"], event["cls"], event["name"])
+        say(digested, "digest")
+    for k in judged:
+        event = run.events[k]
+        read = "%s.%s" % (event["cls"], event["name"] or "attributes") if event["cls"] else event["name"]
+        if run.answers(k):
+            say(k, "judged")
+        inside = run.joined(k)
+        for j in inside | ({k} if not run.answers(k) else set()):
+            if not run.answers(j):
+                say(j, "through", "T4: " + read if run.events[j]["kind"] == "shared" else "T1: " + read)
+        if event["name"] in FORWARD_READS:
+            for j in inside:
+                layer = run.events[j]["cls"]
+                if run.events[j]["kind"] == "make" and layer != event["cls"] and classes.method(layer, "forward"):
+                    words_key = ("method", layer, "forward")
+                    if words_key not in words or words[words_key][0] not in ("judged", "through"):
+                        words[words_key] = ("through", "T2: " + read)
+    out["said"] = [key + word for key, word in words.items()]
+    return out
+
+
+# ---- the workers
+
+_WORKER = {}
+
+
+def _start(manifest_path, internal_path, fixtures):
+    """A worker's tables, read once."""
+    G = _generator()
+    manifest = json.loads(Path(manifest_path).read_text())
+    internal = json.loads(Path(internal_path).read_text()).get("estimators") or []
+    G._FIXTURES.clear()
+    G._FIXTURES.update(fixtures)
+    _WORKER.update(manifest=manifest, classes=Classes(manifest, internal), fixtures=fixtures,
+                   lane_manifest=dict(manifest, estimators=list(manifest.get("estimators") or []) + list(internal)))
+
+
+def _chunk(work):
+    """The words (`lane_words`) of one chunk of tests: ("estimators", entries, verify_lanes, member cases) or
+    ("functions", entries, verify_lanes)."""
+    G, gen = _generator(), _generator().member_schema()
+    manifest, lane_manifest = _WORKER["manifest"], _WORKER["lane_manifest"]
+    document = {"estimators": work[1], "verify_lanes": work[2], "fixtures": _WORKER["fixtures"]}
+    if work[0] == "estimators":
+        document["member_cases"] = work[3]
+        lanes, _why = G.estimator_lanes(document, dict(gen.FIXTURES), dict(gen.FIT_FORMS), {})
+        G.join_member_cases(lanes, document, lane_manifest)
+    else:
+        lanes = G.function_lanes({"functions": work[1]}, manifest, {})[0] if work[1] else []
+        lanes += G.verify_function_lanes(document, lane_manifest, {})
+    return [lane_words(_WORKER["classes"], lane) for lane in lanes]
+
+
+def cores():
+    """The cores this process may use."""
+    return len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
+
+
+def _parts(listed, n):
+    """`listed` in at most `n` interleaved parts (neighbours cost alike), none empty."""
+    return [part for part in (listed[k::n] for k in range(n)) if part]
+
+
+def read_tests(conformance, functions, manifest_path, internal_path, jobs=0):
+    """The words of every verify test, over `jobs` processes (0: every core)."""
+    jobs = jobs or cores()
+    split = max(1, jobs * 2)
+    by_estimator = {}
+    for case in conformance.get("member_cases") or []:
+        if case.get("estimator"):
+            by_estimator.setdefault(case["estimator"], []).append(case)
+    lanes = conformance.get("verify_lanes") or []
+    work = []
+    for part in _parts([("e", e) for e in conformance.get("estimators") or []]
+                       + [("v", v) for v in lanes if "function" not in v], split):
+        entries, own = [e for w, e in part if w == "e"], [v for w, v in part if w == "v"]
+        names = {(e.get("verify") or e).get("estimator") or e["name"] for e in entries}
+        names |= {v["verify"].get("estimator") for v in own}
+        work.append(("estimators", entries, own, [c for n in sorted(n for n in names if n) for c in by_estimator.get(n, [])]))
+    for part in _parts([("e", f) for f in functions.get("functions") or []]
+                       + [("v", v) for v in lanes if "function" in v], split):
+        work.append(("functions", [f for w, f in part if w == "e"], [v for w, v in part if w == "v"]))
+    start = (str(manifest_path), str(internal_path), conformance.get("fixtures") or {})
+    if jobs == 1:
+        _start(*start)
+        parts = [_chunk(w) for w in work]
+    else:
+        with ProcessPoolExecutor(max_workers=min(jobs, len(work) or 1), initializer=_start, initargs=start) as pool:
+            parts = list(pool.map(_chunk, work))
+    return [words for part in parts for words in part]
+
+
+# ---- the table
+
+def case_values(classes, member_cases):
+    """{(class, method): [C conformance member cases that state a value of its answer]}."""
+    out = {}
+    for case in member_cases or []:
+        if not case.get("estimator") and not case.get("calls"):
+            continue
+        cls_of = {"$self": classes.built(case.get("estimator") or "")}
+        for call in case.get("calls") or []:
+            if call.get("refusal"):
+                continue
+            if call.get("op") == "make" and call.get("as"):
+                cls_of[call["as"]] = classes.built(call.get("name") or "")
+            if call.get("op") == "method" and states_value(call.get("expect")):
+                cls = cls_of.get(call.get("on") or "$self")
+                if cls:
+                    out.setdefault((cls, call.get("name")), []).append("%s.%s" % (case.get("lane"), case.get("name")))
+    return out
+
+
+def table_rows(manifest, tests, cases):
+    """The rows (COLUMNS) of the manifest's methods, named constructors and functions, and of the shared methods."""
+    names = {t["name"]: t for t in tests}
+    said = {}
+    for t in tests:
+        twin = names.get(t["same_as"])
+        for kind, cls, name, status, rule in t["said"]:
+            if status == "digest" and t["twin"] == (kind, cls, name) and twin is not None and twin["judged"]:
+                status, rule = "through", "T3: same_as " + twin["name"]
+            said.setdefault((kind, cls, name), {}).setdefault(status, []).append((t["name"], rule))
+
+    def row(kind, name, family, key, c_cases=()):
+        found = said.get(key, {})
+        status = next((s for s in STATUSES if found.get(s)), "none")
+
+        def listed(items):
+            words = ["%s (%s)" % (n, r) if r else n for n, r in items[:NAMES_KEPT]]
+            return "; ".join(words) + (" (+%d)" % (len(items) - NAMES_KEPT) if len(items) > NAMES_KEPT else "")
+        return dict(zip(COLUMNS, [kind, name, family, status] + [listed(found.get(s, [])) for s in STATUSES[:4]]
+                        + [listed([(c, "") for c in c_cases])]))
+
+    rows = []
+    for e in manifest.get("estimators") or []:
+        family = e.get("family") or "-"
+        if e.get("constructs") and not e.get("methods"):
+            rows.append(row("constructor", e["name"], family, ("make", e["name"], "")))
+        for m in e.get("methods") or []:
+            rows.append(row("method", "%s.%s" % (e["name"], m["name"]), family, ("method", e["name"], m["name"]),
+                            cases.get((e["name"], m["name"]), ())))
+    for f in manifest.get("functions") or []:
+        family = "fn:" + ((f.get("module") or "").split(".")[0] or "mojolearn")
+        rows.append(row("function", f["path"], family, ("function", "", f["path"])))
+    for name in SHARED:
+        rows.append(row("shared", "*." + name, "shared", ("shared", "*", name)))
+    return rows
+
+
+def table_text(rows):
+    """The TSV: a comment line, the header, the rows."""
+    lines = ["# written by tools/ops/check_verify_coverage.py --methods; the words: tools/ops/verify_method_coverage.py",
+             "\t".join(COLUMNS)]
+    lines += ["\t".join(row[c].replace("\t", " ").replace("\n", " ") for c in COLUMNS) for row in rows]
+    return "\n".join(lines) + "\n"
+
+
+def summary_lines(rows, tests):
+    """One line a family (its methods and functions by status, the least judged first), then the totals."""
+    families = {}
+    for row in rows:
+        counts = families.setdefault(row["family"], dict.fromkeys(STATUSES, 0))
+        counts[row["status"]] += 1
+    total = dict.fromkeys(STATUSES, 0)
+
+    def owed(counts):
+        return counts["digest"] + counts["executed"] + counts["none"]
+    lines = []
+    for family, counts in sorted(families.items(), key=lambda item: (-owed(item[1]), item[0])):
+        for s in STATUSES:
+            total[s] += counts[s]
+        lines.append("%-22s %5d  owed %5d  %s" % (family, sum(counts.values()), owed(counts),
+                                                  "  ".join("%s %d" % (s, counts[s]) for s in STATUSES)))
+    lines.append("check_verify_coverage --methods: %d rows of %d verify tests: %s; owed %d; %d calls unresolved" % (
+        len(rows), len(tests), ", ".join("%s %d" % (s, total[s]) for s in STATUSES), owed(total),
+        sum(t["unresolved"] for t in tests)))
+    return lines
+
+
+def owed_names(rows):
+    """{name: status} of the rows nothing judges, directly or through a named test."""
+    return {row["name"]: row["status"] for row in rows if row["status"] not in ("judged", "through")}
+
+
+def ratchet_problems(owed, listed):
+    """The findings against the committed list of names still owed: a name owed and not listed, a listed name no longer
+    owed (or gone). The list only shrinks."""
+    out = ["VERIFY_METHOD_UNJUDGED %s: %s, and tools/ops/verify_methods_owed.tsv does not list it: state its value in "
+           "a verify test" % (name, status) for name, status in owed.items() if name not in listed]
+    return out + ["VERIFY_METHOD_STALE %s: judged now, or no public name: remove it from tools/ops/"
+                  "verify_methods_owed.tsv" % name for name in sorted(listed) if name not in owed]
+
+
+def read_owed(path):
+    """The names of a committed list (name, then a status that is only for the reader), or None when there is none."""
+    path = Path(path)
+    if not path.exists():
+        return None
+    return {line.split("\t")[0] for line in path.read_text().splitlines() if line.strip() and not line.startswith("#")}
+
+
+def owed_text(owed):
+    """The committed list's text."""
+    return ("# The public methods and functions no verify test judges yet, by check_verify_coverage.py --methods\n"
+            "# --write-owed. The check refuses a name owed and not listed here, and a name listed and no longer owed.\n"
+            + "".join("%s\t%s\n" % item for item in sorted(owed.items())))
+
+
+def read_all(jobs=0):
+    """(rows, tests) of this tree."""
+    G = _generator()
+    conformance, functions = G.load_conformance()
+    manifest = json.loads(G.MANIFEST.read_text())
+    internal = json.loads(G.INTERNAL.read_text()).get("estimators") or []
+    tests = read_tests(conformance, functions, G.MANIFEST, G.INTERNAL, jobs)
+    return table_rows(manifest, tests, case_values(Classes(manifest, internal), conformance.get("member_cases"))), tests

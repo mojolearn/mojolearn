@@ -169,7 +169,7 @@
    "expect": {"values": [2.5, 3.5, -0.5, -1.0, 6.0, 8.0], "atol": 0}},
 
   {"lane": "identity.w995.embedding-max-norm-refused", "profile": "identity",
-   "note": "Embedding refuses a max_norm of 0 and of -1 at its construction, in words; the layer made without one is not touched: forward(ids = [0]) of [[1, 2], [3, 4]] is [1, 2], exact. Tamper: the first id.",
+   "note": "Embedding refuses a max_norm of 0 and of -1 at its construction, in words; the layer made without one is not touched. By hand (the lookup is the named row): forward(ids = [0]) of [[1, 2], [3, 4]] is [1, 2], exact. Tamper: the first id.",
    "estimator": "Embedding", "construct": {"num_embeddings": 2, "embedding_dim": 2, "weight": [[1.0, 2.0], [3.0, 4.0]]}, "fit": false,
    "calls": [
      {"make": "Embedding", "refusal": "max_norm must be a positive finite number or None", "values": [{"key": "num_embeddings", "kind": "int", "integer": 2}, {"key": "embedding_dim", "kind": "int", "integer": 2}, {"key": "max_norm", "kind": "float", "number": 0.0}]},

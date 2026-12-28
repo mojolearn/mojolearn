@@ -1,0 +1,8 @@
+diff --git a/interpolate/back_cells.mojo b/interpolate/back_cells.mojo
+--- a/interpolate/back_cells.mojo
++++ b/interpolate/back_cells.mojo
+@@ -81,3 +81,3 @@
+     var sum = D64_ZERO
+-    for r in range(a.i4):  # the runs, in order
++    for r in range(min(a.i4, 1)):  # SABOTAGE w992-first-run-alone: the other runs of the points are lost
+         sum = dadd(sum, w[unsafe_offset=a.i0 + r * a.i5 + u])

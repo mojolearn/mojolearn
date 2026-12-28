@@ -4,7 +4,7 @@
 "a RUN the door sequences"): the work bindings/pharmadev_native_door.mojo does between its UNPACK and the table
 "mojolearn.pharmadev.native.v1" (its subject grouping, per-subject values, requests, failure words and the PACK of
 the result columns), as typed Mojo the generic C function call reaches through core/function_rows_f5.mojo.
-Python-free. The door's core bodies are CALLED (pkpd/door_run.mojo `pk_subject_changes`, `pk_pack_records`;
+Python-free. The door's core bodies are CALLED (pkpd/door_run.mojo `pk_subject_changes`;
 pharmadev/door_run.mojo `pd_fill_rows`, `pd_broadcast_rows`, `pd_unit_bioavailability`, `pd_pack_points`,
 `pd_pack_curves`, `pd_pack_stats`; pharmadev/pharmadev_api.mojo `PdDriver` and its requests); what the door holds
 in its own text (the argument rules, the result-column names, the failure sentences: lines 120-801) is here with
@@ -50,7 +50,7 @@ from pharmadev.door_run import (
     pd_broadcast_rows, pd_fill_rows, pd_unit_bioavailability, pd_pack_points, pd_pack_curves, pd_pack_stats, PD_FILL,
     PD_VOLUMES, PD_FLOWS,
 )
-from pkpd.door_run import pk_subject_changes, pk_pack_records
+from pkpd.door_run import pk_subject_changes
 from pharmadev.pharmadev_api import PdDriver, PdNcaRequest, PdDrcRequest, PdPbpkRequest, PdBeRequest
 from pharmadev.codes import (
     PD_AUC_LINEAR, PD_AUC_LINUP_LOGDOWN, PD_AUC_LINLOG, PD_ROUTE_EXTRAVASCULAR, PD_ROUTE_INTRAVASCULAR, PD_NCA_WORDS,
@@ -59,7 +59,7 @@ from pharmadev.codes import (
     PB_KM, PB_LUMEN, PB_LIVER,
 )
 from pkpd.codes import (
-    PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_STAT_WORDS, PK_REC_F, PK_REC_I, PK_TERM_MM, PK_TERM_WORDS,
+    PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_STAT_WORDS, PK_TERM_MM, PK_TERM_WORDS,
     PK_TERMS_MAX, PK_ERR_RECORD, PK_ERR_RATE, PK_ERR_MAX_STEPS, PK_ERR_TOO_SMALL, PK_ERR_NONFINITE, PK_ERR_SS,
     PK_ERR_QUEUE, PK_ERR_SINGULAR, PK_ERR_SS2_LAG, PK_ERR_PARAMS,
 )
@@ -542,11 +542,9 @@ def _pbpk(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> L
     _column(a[unsafe_offset=4], q[unsafe_offset=8], rows, "cmt", where)
     _column(a[unsafe_offset=7], q[unsafe_offset=14], rows, "ss", where)
     _column(a[unsafe_offset=8], q[unsafe_offset=16], rows, "addl", where)
-    var rf = List[Float32](length=rows * PK_REC_F, fill=Float32(0))
-    var ri = List[Int32](length=rows * PK_REC_I, fill=Int32(0))
-    pk_pack_records(Int(rf.unsafe_ptr()), Int(ri.unsafe_ptr()), a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=5], a[unsafe_offset=6], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=7], a[unsafe_offset=8], rows)
-    _ = len(rf)  # written by every task above
-    _ = len(ri)
+    # the request names the columns; the library's own column lays the records out (pkpd/records.mojo)
+    var columns_f: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=5], a[unsafe_offset=6]]
+    var columns_i: List[Int] = [a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=7], a[unsafe_offset=8]]
     var groups = _groups(a[unsafe_offset=2], q[unsafe_offset=4], rows, "id", where)
     var s = len(groups.ids)
     var phys = List[Float32](length=s * PB_PHYS, fill=Float32(0))
@@ -598,14 +596,14 @@ def _pbpk(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> L
     fields.append(f5_field("amounts", MEMBER_F32, [rows, PB_N], True))
     fields.append(f5_field("concentrations", MEMBER_F32, [rows, PB_CONC], True))
     var stats = List[Int32](length=s * PK_STAT_WORDS, fill=Int32(0))
-    var request = PdPbpkRequest(Int(rf.unsafe_ptr()), Int(ri.unsafe_ptr()), Int(groups.offsets.unsafe_ptr()),
+    var request = PdPbpkRequest(Int(columns_f.unsafe_ptr()), Int(columns_i.unsafe_ptr()), Int(groups.offsets.unsafe_ptr()),
                                 Int(phys.unsafe_ptr()), Int(dmod.unsafe_ptr()), Int(x0.unsafe_ptr()),
                                 Int(spec.unsafe_ptr()), f5_addr(fields[0]), f5_addr(fields[1]), Int(stats.unsafe_ptr()),
                                 method, s, rows, 1 if saturable else 0, 1 if dense else 0, max_steps, max_ss_iter, rtol,
                                 atol, max_step, first_step, ss_rtol, ss_atol)
     var failed = driver.pbpk(request)
-    _ = len(rf)
-    _ = len(ri)
+    _ = len(columns_f)
+    _ = len(columns_i)
     _ = len(phys)
     _ = len(dmod)
     _ = len(x0)

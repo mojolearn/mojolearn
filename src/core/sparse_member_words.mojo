@@ -13,6 +13,22 @@ comptime DECOMP_KIND_PCA = 0
 #: front of the door, never a dataset shape (moved here from bindings/pca_csr_fit_door.mojo, lane typed-core-L5).
 comptime PCA_CSR_COV_AUTO_WORDS = 1 << 26
 comptime DECOMP_SOLVER_AUTO = 3
+#: PCA's svd_solver='arpack' and TruncatedSVD's algorithm='arpack' (word 4)
+comptime DECOMP_SOLVER_ARPACK = 4
+
+
+def pca_arpack_refuse(keep_mode: Int, fraction: Float64, count: Int, rows: Int, cols: Int) raises:
+    """scikit-learn's `_fit_truncated`: the n_components svd_solver='arpack' takes, an integer from 1 to one less than the
+    smaller side."""
+    var most = min(rows, cols)
+    if keep_mode == 2:
+        raise Error("ValueError: n_components='mle' cannot be a string with svd_solver='arpack'")
+    if keep_mode == 1 or count < 1 or count > most:
+        raise Error("ValueError: n_components=" + (String(fraction) if keep_mode == 1 else String(count)) + " must be between "
+            + "1 and min(n_samples, n_features)=" + String(most) + " with svd_solver='arpack'")
+    if count == most:
+        raise Error("ValueError: n_components=" + String(count) + " must be strictly less than min(n_samples, n_features)="
+            + String(most) + " with svd_solver='arpack'")
 
 # THE CSR ROUTE of MultinomialNB / ComplementNB (core/naive_bayes_member.mojo's notes): NB_ROUTE_CSR, the mode's image
 # exports x_prep_nb_csr_fit / x_prep_nb_csr_jll; NB_X_CSR, the `call.flags` word (X is CSR, described by
@@ -24,8 +40,8 @@ comptime NB_CSR_DENSIFY = 1.0
 
 def pca_csr_exact(solver: Int, cols: Int) -> Bool:
     """RUN: the CSR fit's path (bindings/pca_csr_fit_door.mojo's rule): the exact covariance solver unless
-    'randomized', or 'auto' past `PCA_CSR_COV_AUTO_WORDS`."""
-    return solver != 2 and (solver != DECOMP_SOLVER_AUTO or cols * cols <= PCA_CSR_COV_AUTO_WORDS)
+    'randomized' or 'arpack', or 'auto' past `PCA_CSR_COV_AUTO_WORDS`."""
+    return solver != 2 and solver != DECOMP_SOLVER_ARPACK and (solver != DECOMP_SOLVER_AUTO or cols * cols <= PCA_CSR_COV_AUTO_WORDS)
 
 
 def pca_csr_plan(solver: Int, whiten: Bool, keep_mode: Int, requested: Int, rows: Int, cols: Int) raises -> Int:
@@ -41,10 +57,12 @@ def pca_csr_plan(solver: Int, whiten: Bool, keep_mode: Int, requested: Int, rows
         raise Error(pca_too_small(rows, cols))
     var count = min(rows, cols)
     if requested < 0:
-        if solver == DECOMP_SOLVER_AUTO and not exact:
+        if solver == DECOMP_SOLVER_ARPACK or (solver == DECOMP_SOLVER_AUTO and not exact):
             count = min(rows, cols) - 1
     else:
         count = requested
+        if solver == DECOMP_SOLVER_ARPACK:
+            pca_arpack_refuse(keep_mode, 0.0, count, rows, cols)
         if count < 1 or count > cols:
             raise Error("mojolearn n_components must be in [1, " + String(cols) + "], got " + String(count))
     if exact:

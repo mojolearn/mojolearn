@@ -11,16 +11,23 @@ insertion under (distance, id), so equal distances resolve by id whatever
 order the candidates arrive in (DEVIATION 5850)."""
 
 from checks.numerics import ftz, identical_mul_add, identical_sqrt
-from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
+from neighbors.impl.distance.detail.distance_cells import inner_product_core, l2_unexp_core  # the one distance body (audit w530-t3a)
 from x_ann.ivf_pq_core import F32P, I32P, pq_inf, pq_insert
+
+#: the metric word of ANN_OP_REFINE: 0 the squared distance, 1 its root, 2 the inner product
+comptime REFINE_INNER_PRODUCT = 2
 
 
 @always_inline
-def refine_cell(
+def refine_cell[INNER: Bool = False](
     qi: Int, x: F32P, n: Int, d: Int, queries: F32P, cand: I32P, k0: Int, k: Int,
-    out_d: F32P, out_i: I32P, root: Bool = False,
+    out_d: F32P, out_i: I32P, root: Int = 0,
 ):
-    """`root` (lane apple-fast-py2mojo-cluster: `refine(metric='euclidean')`
+    """INNER (cuVS' InnerProduct): the k largest inner products, the largest
+    first, equal ones by id: the negated products take the squared distances'
+    selection, and a slot no candidate fills holds -inf.
+
+    `root` (lane apple-fast-py2mojo-cluster: `refine(metric='euclidean')`
     took the root in Python with numpy): each kept distance becomes its
     correctly rounded square root (`identical_sqrt`) after the selection, so
     the ids and their order are the squared metric's."""
@@ -42,9 +49,16 @@ def refine_cell(
             continue
         var acc = Float32(0.0)
         for c in range(d):
-            acc = l2_unexp_core(  # the one distance body (audit w530-t3a)
-                acc, ftz(queries.unsafe_load(qi * d + c)), ftz(x.unsafe_load(v * d + c)))
-        pq_insert(k, base, acc, Int32(v), out_d, out_i)
-    if root:
+            comptime if INNER:
+                acc = inner_product_core(
+                    acc, ftz(queries.unsafe_load(qi * d + c)), ftz(x.unsafe_load(v * d + c)))
+            else:
+                acc = l2_unexp_core(  # the one distance body (audit w530-t3a)
+                    acc, ftz(queries.unsafe_load(qi * d + c)), ftz(x.unsafe_load(v * d + c)))
+        pq_insert(k, base, -acc if INNER else acc, Int32(v), out_d, out_i)
+    comptime if INNER:
+        for s in range(k):
+            out_d.unsafe_store(base + s, Float32(0.0) - out_d.unsafe_load(base + s))
+    if not INNER and root != 0:
         for s in range(k):
             out_d.unsafe_store(base + s, identical_sqrt(out_d.unsafe_load(base + s)))

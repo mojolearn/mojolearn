@@ -1,0 +1,11 @@
+diff --git a/sequence/mlp_fit.mojo b/sequence/mlp_fit.mojo
+--- a/sequence/mlp_fit.mojo
++++ b/sequence/mlp_fit.mojo
+@@ -997,6 +997,6 @@
+ def refuse_nonfinite[WIDE: Bool](mut home: HomeReals) raises:
+     """scikit-learn's refusal at the end of `_fit`, its words, when `ask_nonfinite` found one."""
+     home.take[WIDE]()
+-    if home.values[0] != 0.0:
++    if home.values[0] < 0.0:  # SABOTAGE w987-nonfinite-served: a fit that ends with infinite weights is served, every form and solver, both columns
+         raise Error("ValueError: Solver produced non-finite parameter weights. The input data may contain large values "
+             + "and need to be preprocessed.")

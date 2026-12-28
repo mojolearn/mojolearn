@@ -7,7 +7,7 @@
 THE KINDS of family 48 (core/schema/mixedmodels.json): 0 GEE, 1 MixedLM, 2 MixedGLM (fitted models: their Results
 objects are the state's attributes), and the SPECIFICATIONS (role "spec": made by name, never fitted, passed as
 `family` / `cov_struct`): 3 Gaussian, 4 Binomial, 5 Poisson (the `families`), 6 Independence, 7 Exchangeable,
-8 Autoregressive (the `cov_struct` structures). Python's namespaces `families` and `cov_struct` hold these classes
+8 Autoregressive, 9 Nested (the `cov_struct` structures). Python's namespaces `families` and `cov_struct` hold these classes
 and nothing else: a C caller names the class itself.
 
 A SPECIFICATION'S WORDS (its NEW words, which a model's hook reads through the nested value's `words`, M-GP's
@@ -17,7 +17,8 @@ SHARED NEED R1-1 / R1-2: `SchemaNested.words`):
                                   (`mm_link_hook`: the link's "class word" as the door's `_class_word` reads it,
                                   bindings/mixedmodels_unpack.mojo:106-111: a str lower-cased, any other value the
                                   lower-cased name of its type)
-  Independence / Exchangeable     [kind]
+  Independence / Exchangeable /
+  Nested                          [kind]
   Autoregressive                  [kind, grid: 0 None, 1 truthy, 2 falsy] (`mm_grid_hook`)
 
 THE HOOKS of the models (stage fit, as the Python door reads them at fit):
@@ -29,6 +30,8 @@ THE HOOKS of the models (stage fit, as the Python door reads them at fit):
   `mm_cov_hook`     cov_struct: None (independence), a str ('independence' / 'exchangeable' / 'autoregressive' /
                     'ar1'), or a structure specification's handle; Autoregressive(grid=False) refused. The door's
                     `mm_cov_code` (:144-165). Packs the MM_COV_* code.
+  `mm_constraint_hook`  GEE's constraint, a pair (L, R), and
+  `mm_vc_hook`      MixedLM's exog_vc, a dict of dicts of matrices: nested values, each packed as one given array
   `mm_groups_hook`  groups (audit-p3-n-mixbayes: the lane refused text labels and returned int labels as float64,
                     where Python serves both): the labels packed after the NEW words in the model's array order,
                     word `index` their FORM (MM_GROUPS_NONE 0: None, the member refuses it at fit in mm_groups'
@@ -47,6 +50,8 @@ parameter with "roles" takes ESTIMATOR values) and the specification's words (M-
 Called by core/member_schema_table.mojo `schema_hook` with `(e, at, finals, mut words, validate)` (`validate` False:
 pack only, never raise). Python-free; once per construction and per fit stage. Serial by nature (a handful of words).
 """
+from std.collections import Dict
+from std.collections.string import atof
 from std.memory import unsafe_memcpy, bitcast
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
@@ -67,12 +72,14 @@ comptime MM_SPEC_POISSON = 5
 comptime MM_SPEC_INDEPENDENCE = 6
 comptime MM_SPEC_EXCHANGEABLE = 7
 comptime MM_SPEC_AUTOREGRESSIVE = 8
-comptime MM_KIND_COUNT = 9
+comptime MM_SPEC_NESTED = 9
+comptime MM_KIND_COUNT = 10
 #: mixedmodels/gee.mojo MM_COV_INDEPENDENCE / _EXCHANGEABLE / _AR1 (restated here so the schema hooks import no fit
 #: body; mixedmodels_member.mojo checks the two agree at compile time)
 comptime MM_SCHEMA_COV_INDEPENDENCE = 0
 comptime MM_SCHEMA_COV_EXCHANGEABLE = 1
 comptime MM_SCHEMA_COV_AR1 = 2
+comptime MM_SCHEMA_COV_NESTED = 3  # mixedmodels/gee_general_words.mojo MMW_COV_NESTED
 #: a family specification's words: [kind, link given, link byte count, bytes...]
 comptime MM_SPEC_LINK_GIVEN = 1
 comptime MM_SPEC_LINK_BYTES = 2
@@ -90,8 +97,8 @@ comptime MM_GRID_FALSE = 2
 
 
 def mm_is_spec(kind: Int) -> Bool:
-    """A specification kind of family 48 (3-8)."""
-    return kind >= MM_SPEC_GAUSSIAN and kind <= MM_SPEC_AUTOREGRESSIVE
+    """A specification kind of family 48 (3-9)."""
+    return kind >= MM_SPEC_GAUSSIAN and kind <= MM_SPEC_NESTED
 
 
 def _class_word(value: SchemaValue) -> String:
@@ -270,6 +277,8 @@ def mm_cov_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut word
             code = MM_SCHEMA_COV_INDEPENDENCE
         elif word == "exchangeable":
             code = MM_SCHEMA_COV_EXCHANGEABLE
+        elif word == "nested":
+            code = MM_SCHEMA_COV_NESTED
         elif word == "autoregressive" or word == "ar1":
             code = MM_SCHEMA_COV_AR1
             if value.kind == SCHEMA_VALUE_ESTIMATOR and len(value.nested) > 0:
@@ -281,7 +290,254 @@ def mm_cov_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut word
                                           + "pass Autoregressive(grid=True)"):
                         return
         else:
-            if schema_hook_refuse(validate, "ValueError: " + who + ": cov_struct must be Independence, Exchangeable or "
-                                  + "Autoregressive (got " + word + ")"):
+            if schema_hook_refuse(validate, "ValueError: " + who + ": cov_struct must be Independence, Exchangeable, "
+                                  + "Autoregressive or Nested (got " + word + ")"):
                 return
     schema_word_put(words, p.index, Float64(code))
+
+
+# ---------------------------------------------------------------- the nested values (lane w988)
+
+#: a nested value (core/member_param_tree.mojo SCHEMA_VALUE_TREE and its container nodes, restated: that module imports
+#: the door, which imports the schema's readers and so these hooks): node j is exact[2 j] = its kind | (children << 8),
+#: exact[2 j + 1] an int, numbers[j] a float, texts[j] a text; a dict's entries are key, value
+comptime _TREE = 16
+comptime _TREE_LIST = 20
+comptime _TREE_TUPLE = 21
+comptime _TREE_DICT = 22
+
+
+def _node_kind(value: SchemaValue, j: Int) -> Int:
+    return Int(value.exact[2 * j]) & 255 if 2 * j + 1 < len(value.exact) and j < len(value.numbers) else -1
+
+
+def _node_count(value: SchemaValue, j: Int) -> Int:
+    return Int(value.exact[2 * j]) >> 8
+
+
+def _node_listed(value: SchemaValue, j: Int) -> Bool:
+    var kind = _node_kind(value, j)
+    return kind == _TREE_LIST or kind == _TREE_TUPLE
+
+
+def _node_number(value: SchemaValue, j: Int, mut x: Float64) -> Bool:
+    """Node j's number, False when it holds none."""
+    var kind = _node_kind(value, j)
+    if kind == SCHEMA_VALUE_INT:
+        x = Float64(Int(value.exact[2 * j + 1]))
+        return True
+    if kind == SCHEMA_VALUE_FLOAT:
+        x = value.numbers[j]
+        return True
+    return False
+
+
+def _node_matrix(value: SchemaValue, mut j: Int, flat_is_row: Bool, mut rows: Int, mut cols: Int,
+                 mut data: List[Float64]) -> Bool:
+    """The matrix at node j appended to `data`, j moved past it: a list of rows of one length, or a flat list of
+    numbers read as one row (`flat_is_row`) or as one column. False when the node is neither."""
+    if not _node_listed(value, j):
+        return False
+    var count = _node_count(value, j)
+    j += 1
+    if count == 0:
+        return False
+    if not _node_listed(value, j):
+        for _ in range(count):  # small-loop(one list's numbers)
+            var x = 0.0
+            if not _node_number(value, j, x):
+                return False
+            data.append(x)
+            j += 1
+        rows = 1 if flat_is_row else count
+        cols = count if flat_is_row else 1
+        return True
+    rows = count
+    cols = _node_count(value, j)
+    for _ in range(count):  # small-loop(the matrix's rows)
+        if not _node_listed(value, j) or _node_count(value, j) != cols:
+            return False
+        j += 1
+        for _ in range(cols):  # small-loop(one row's numbers)
+            var x = 0.0
+            if not _node_number(value, j, x):
+                return False
+            data.append(x)
+            j += 1
+    return cols > 0
+
+
+def _put_array(mut words: List[Float64], at: Int, head: Int, data: List[Float64], cols: Int):
+    """The words of a given array (mixedmodels/mixedmodels_member.mojo `_arrays`): 1, its count and its columns at
+    `at`, its values after the NEW words."""
+    schema_word_put(words, at, 1.0)
+    schema_word_put(words, at + 1, Float64(len(data)))
+    schema_word_put(words, at + 2, Float64(cols))
+    while len(words) < head:  # small-loop(the head words before the tail, once)
+        words.append(0.0)
+    words.reserve(len(words) + len(data))
+    for k in range(len(data)):  # native input marshaling: the caller's values into the NEW words
+        words.append(data[k])
+
+
+def mm_constraint_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                       validate: Bool) raises:
+    """GEE `constraint`: None, or statsmodels' pair (L, R) of L params = R, L q x p (a flat list is one row) and R of q
+    numbers (one number for one row). Packed as the q x (p + 1) rows [L_i, R_i]; the member holds p against exog."""
+    ref p = e.params[at]
+    ref value = finals[at]
+    schema_word_put(words, p.index, 0.0)
+    schema_word_put(words, p.index + 1, 0.0)
+    schema_word_put(words, p.index + 2, 0.0)
+    if value.kind == SCHEMA_VALUE_NONE:
+        return
+    var refusal = String("ValueError: ") + e.name + (": constraint is a pair (L, R): L the rows of the constraint L "
+        + "params = R, one number per coefficient, and R one number per row")
+    if value.kind != _TREE or not _node_listed(value, 0) or _node_count(value, 0) != 2:
+        _ = schema_hook_refuse(validate, refusal)
+        return
+    var lhs = List[Float64]()
+    var rhs = List[Float64]()
+    var q = 0
+    var cols = 0
+    var r_rows = 1
+    var r_cols = 1
+    var j = 1
+    var ok = _node_matrix(value, j, True, q, cols, lhs)
+    if ok:
+        var x = 0.0
+        if _node_number(value, j, x):
+            rhs.append(x)
+        else:
+            ok = _node_matrix(value, j, False, r_rows, r_cols, rhs)
+    if not ok or len(rhs) != q:
+        _ = schema_hook_refuse(validate, refusal)
+        return
+    var rows = List[Float64](capacity=q * (cols + 1))
+    for i in range(q):  # small-loop(the constraint's rows)
+        for k in range(cols):  # small-loop(coefficients)
+            rows.append(lhs[i * cols + k])
+        rows.append(rhs[i])
+    _put_array(words, p.index, e.words, rows, cols + 1)
+
+
+struct _GroupRows(Movable):
+    """The first row of every group label (None of a value that is no list of labels)."""
+    var by_number: Dict[Int, Int]
+    var by_text: Dict[String, Int]
+    var text: Bool
+
+    def __init__(out self, value: SchemaValue):
+        self.by_number = Dict[Int, Int]()
+        self.by_text = Dict[String, Int]()
+        self.text = value.kind == SCHEMA_VALUE_TEXT
+        if self.text:
+            for i in range(len(value.texts)):  # native input marshaling: one label a row
+                if value.texts[i] not in self.by_text:
+                    self.by_text[value.texts[i].copy()] = i
+            return
+        for i in range(len(value.numbers)):  # native input marshaling: one label a row
+            var key = _number_key(value.numbers[i])
+            if key not in self.by_number:
+                self.by_number[key] = i
+
+    def row(self, value: SchemaValue, j: Int) raises -> Int:
+        """The first row of the group that the key node j names, or -1. A text that spells a number names a group of
+        numeric labels too (a JSON mapping has no other key)."""
+        var x = 0.0
+        if self.text:
+            if _node_kind(value, j) != SCHEMA_VALUE_TEXT or value.texts[j] not in self.by_text:
+                return -1
+            return self.by_text[value.texts[j]]
+        if _node_kind(value, j) == SCHEMA_VALUE_TEXT:
+            try:
+                x = atof(value.texts[j])
+            except:
+                return -1
+        elif not _node_number(value, j, x):
+            return -1
+        var key = _number_key(x)
+        return self.by_number[key] if key in self.by_number else -1
+
+
+def _number_key(x: Float64) -> Int:
+    """A label's bits (one zero)."""
+    return Int(bitcast[DType.int64](x if x != 0.0 else 0.0))
+
+
+def mm_vc_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+               validate: Bool) raises:
+    """MixedLM `exog_vc`: None, or statsmodels' dictionary form exog_vc[name][group] = an m x k matrix, m the group's
+    rows in the data's order (a flat list is one column). Packed as one vector: the components, then per matrix its
+    component (the names in sorted order), its group's first row, m, k and its values; the member holds m against the
+    group."""
+    ref p = e.params[at]
+    ref value = finals[at]
+    schema_word_put(words, p.index, 0.0)
+    schema_word_put(words, p.index + 1, 0.0)
+    schema_word_put(words, p.index + 2, 0.0)
+    if value.kind == SCHEMA_VALUE_NONE:
+        return
+    var refusal = String("ValueError: ") + e.name + (": exog_vc is a dict of the variance components, each a dict that "
+        + "maps a group's label to a matrix with one row per row of the group")
+    if value.kind != _TREE or _node_kind(value, 0) != _TREE_DICT or _node_count(value, 0) < 1:
+        _ = schema_hook_refuse(validate, refusal)
+        return
+    var labels = -1
+    for k in range(len(e.params)):  # small-loop(the estimator's parameters)
+        if e.params[k].name == "groups":
+            labels = k
+    if labels < 0 or labels >= len(finals):
+        _ = schema_hook_refuse(validate, refusal)
+        return
+    var groups = _GroupRows(finals[labels])
+    var comps = _node_count(value, 0)
+    # the matrices as they are written: each component's name, and where its words start and end
+    var names = List[String]()
+    var begins = List[Int]()
+    var written = List[Float64]()
+    var j = 1
+    for _ in range(comps):  # small-loop(the components)
+        if _node_kind(value, j) != SCHEMA_VALUE_TEXT or _node_kind(value, j + 1) != _TREE_DICT:
+            _ = schema_hook_refuse(validate, refusal)
+            return
+        names.append(value.texts[j].copy())
+        begins.append(len(written))
+        var entries = _node_count(value, j + 1)
+        j += 2
+        for _ in range(entries):  # small-loop(one component's groups)
+            var row = groups.row(value, j)
+            if row < 0:
+                _ = schema_hook_refuse(validate, String("KeyError: ") + e.name + ": exog_vc names a group that groups "
+                                       + "does not hold, in the component '" + names[len(names) - 1] + "'")
+                return
+            j += 1
+            var m = 0
+            var k = 0
+            var data = List[Float64]()
+            if not _node_matrix(value, j, False, m, k, data):
+                _ = schema_hook_refuse(validate, refusal)
+                return
+            written.append(Float64(row))
+            written.append(Float64(m))
+            written.append(Float64(k))
+            for v in range(len(data)):  # native input marshaling: one matrix's values
+                written.append(data[v])
+    begins.append(len(written))
+    var packed = List[Float64](capacity=len(written) + 1)
+    packed.append(Float64(comps))
+    var taken = List[Bool](length=comps, fill=False)
+    for c in range(comps):  # small-loop(the components, in the order of their names)
+        var pick = -1
+        for k in range(comps):  # small-loop(the components)
+            if not taken[k] and (pick < 0 or names[k] < names[pick]):
+                pick = k
+        taken[pick] = True
+        var from_ = begins[pick]
+        while from_ < begins[pick + 1]:  # small-loop(one component's matrices)
+            var size = Int(written[from_ + 1]) * Int(written[from_ + 2])
+            packed.append(Float64(c))
+            for v in range(3 + size):  # native input marshaling: one matrix's words
+                packed.append(written[from_ + v])
+            from_ += 3 + size
+    _put_array(words, p.index, e.words, packed, 0)

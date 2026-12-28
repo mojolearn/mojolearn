@@ -11,10 +11,11 @@ from x_decomp.tsvd_native_api import TSVD_GRAM, TSVD_FUSED, TSVD_CAP_RESIDENT
 comptime TSVD_TS_MAX_N = 512
 #: x_decomp/qfix.mojo TSVD_QFIX's bit in `x_decomp_qfix_flags`
 comptime TSVD_QFIX_BIT = 2
-#: `tsvd_algorithm_code`: the three admitted algorithm words (-1 any other, incl. a non-str value read as '')
+#: `tsvd_algorithm_code`: the four admitted algorithm words (-1 any other, incl. a non-str value read as '')
 comptime TSVD_ALGO_COVARIANCE_EIGH = 0
 comptime TSVD_ALGO_JACOBI = 1
 comptime TSVD_ALGO_RANDOMIZED = 2
+comptime TSVD_ALGO_ARPACK = 4  # (core/sparse_member_words.mojo DECOMP_SOLVER_ARPACK)
 
 
 def _too_small(rows: Int, cols: Int) -> String:
@@ -50,6 +51,8 @@ def tsvd_algorithm_code(name: String) -> Int:
         return TSVD_ALGO_COVARIANCE_EIGH
     if name == "jacobi":
         return TSVD_ALGO_JACOBI
+    if name == "arpack":
+        return TSVD_ALGO_ARPACK
     return -1
 
 
@@ -57,12 +60,12 @@ def tsvd_fold_route(fold: Bool, has_fold_entry: Bool, host: Bool, mode: Int, on_
     """The resident fold route: an identical exact fit of a device-resident fold (not the host class, not a
     `device="cpu"` estimator, not randomized: the TSQR route is `fast` only, the randomized driver uploads X)."""
     return (fold and has_fold_entry and not host and mode == 1 and not on_cpu
-            and algorithm != TSVD_ALGO_RANDOMIZED)
+            and algorithm != TSVD_ALGO_RANDOMIZED and algorithm != TSVD_ALGO_ARPACK)
 
 
 def tsvd_csr_fit_route(is_csr: Bool, algorithm: Int, host: Bool) -> Bool:
-    """A SciPy CSR X of a randomized fit is tried on the sparse route (the image decides `decomp_csr_capable`)."""
-    return is_csr and algorithm == TSVD_ALGO_RANDOMIZED and not host
+    """A SciPy CSR X of a randomized or 'arpack' fit is tried on the sparse route (the image decides `decomp_csr_capable`)."""
+    return is_csr and (algorithm == TSVD_ALGO_RANDOMIZED or algorithm == TSVD_ALGO_ARPACK) and not host
 
 
 def tsvd_tsqr_route(asks: Bool, rows: Int, cols: Int, nc: Int) -> Bool:

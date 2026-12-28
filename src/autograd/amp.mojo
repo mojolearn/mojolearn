@@ -76,8 +76,6 @@ from autograd.amp_ops import (
 )
 from autograd.nn_pgseq import PgSeqTable, PgSeqLamb, pgseq_rate
 from sequence.ops import OPT_NADAM
-from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from checks.mode_policy import FAST_BUILD
 from sequence.ops import OP_AF_RMEAN, OP_AF_UPDATE_MAT, OP_AF_DENOM
 from sequence.lamb_core import lamb_clip, lamb_trust, lamb_unit_ratio
 from sequence.adafactor import AF_NORM_BLOCK
@@ -251,32 +249,9 @@ def amp_prepare_opt[E: Exec](mut ex: E, cell: FP, kind: Int, lr: Float32, f1: Fl
     p.f2 = f2
     p.f7 = f7
     if kind == OPT_NADAM:
-        _amp_launch_prepare64(ex, p)  # NAdam's float64 scalars
+        ex.launch[OP_AMP_PREPARE64](p, 1)  # NAdam's float64 scalars (sequence/opt_torch_scalars64.mojo)
         return
     ex.launch[OP_AMP_PREPARE](p, 1)
-
-
-def amp_prepare64_admit[E: Exec](float64_scalars: Bool) raises:
-    """audit-amp: the refusal of `_amp_launch_prepare64` (its words), at a scaled fit's admission, before any upload
-    or allocation: `float64_scalars` the optimizer steps through OP_AMP_PREPARE64 (nadam, radam, adafactor). Nothing
-    on a host executor or a fast build's NVIDIA / AMD GPU."""
-    comptime if E.IS_DEVICE and (TARGET_HAS_APPLE_GPU or not FAST_BUILD):
-        if float64_scalars:
-            raise Error("NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars "
-                        + "in float64 on the device, which this build's GPU path does not; choose another optimizer "
-                        + "or grad_scaler=False")
-
-
-def _amp_launch_prepare64[E: Exec](mut ex: E, p: Args) raises:
-    """OP_AMP_PREPARE64 (NAdam, RAdam, Adafactor's float64 step scalars, std pow on the device); refused on an Apple
-    GPU (no float64) and on the GPU of an identical build (its pow is the host-only portable one: a session program's
-    scaled fit compiles there), so the kernel is never compiled on either."""
-    comptime if E.IS_DEVICE and (TARGET_HAS_APPLE_GPU or not FAST_BUILD):
-        raise Error("NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in "
-                    + "float64 on the device, which this build's GPU path does not; choose another optimizer or "
-                    + "grad_scaler=False")
-    else:
-        ex.launch[OP_AMP_PREPARE64](p, 1)
 
 
 def amp_step_gated[E: Exec](
@@ -336,7 +311,7 @@ def _amp_prepare[E: Exec](mut ex: E, cell: FP, family: Int, lr: Float32, f1: Flo
     p.f2 = f2
     p.f3 = f3
     if family == AMP_PREP_RADAM or family == AMP_PREP_ADAFACTOR:
-        _amp_launch_prepare64(ex, p)
+        ex.launch[OP_AMP_PREPARE64](p, 1)
         return
     ex.launch[OP_AMP_PREPARE](p, 1)
 
@@ -386,7 +361,7 @@ def amp_step2[E: Exec](
     mut ex: E, cfg: OptConfig, lr: Float32, P: FP, Gr: FP, s1: FP, s2: FP, n: Int, cell: FP,
 ) raises:
     """GradScaler.step(RAdam / Adadelta): autograd/nn_optim.mojo nn_opt2_step's one launch, gated, RAdam's scalars
-    from the cell (amp_radam_scalars of the taken count)."""
+    from the cell (torch_radam_scalars of the taken count)."""
     var radam = cfg.kind == NN_OPT_RADAM
     _amp_prepare(ex, cell, AMP_PREP_RADAM if radam else AMP_PREP_ADADELTA, lr, cfg.f1, cfg.f2, Float32(0.0), 0)
     var a = Args()
@@ -540,7 +515,7 @@ def amp_adafactor_prepare[E: Exec](mut ex: E, cell: FP, lr: Float32, beta2_decay
     p.i1 = AMP_PREP_ADAFACTOR
     p.i3 = Int(bitcast[DType.int64](beta2_decay))
     p.f0 = lr
-    _amp_launch_prepare64(ex, p)
+    ex.launch[OP_AMP_PREPARE64](p, 1)
 
 
 def amp_adafactor_update[E: Exec](

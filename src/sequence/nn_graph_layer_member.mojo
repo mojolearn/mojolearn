@@ -128,7 +128,7 @@ from embedding.embedding_words_run import (
 from sequence.exec_trait import Exec
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
-from sequence.ops_impl import moe_forward_core
+from sequence.layer_ops_impl import moe_forward_core
 from sequence.moe_act import moe_options
 from sequence.moe_weights import moe_weights_ptrs
 from autograd.route_ops import moe_backward_io

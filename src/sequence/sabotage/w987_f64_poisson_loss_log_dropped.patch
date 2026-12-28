@@ -1,0 +1,12 @@
+diff --git a/sequence/mlp_d64_ops.mojo b/sequence/mlp_d64_ops.mojo
+--- a/sequence/mlp_d64_ops.mojo
++++ b/sequence/mlp_d64_ops.mojo
+@@ -356,7 +356,7 @@
+             var target = _ld(y, base + o)
+             var term = dsub(chance, target)
+             if not deq(target, D64_ZERO):
+-                term = dadd(dmul(target, dlog(ddiv(target, chance))), term)
++                term = dadd(D64_ZERO, term)  # SABOTAGE w987-f64-poisson-loss-log-dropped: the binary64 loss without y log(y / p), both columns
+             acc = dadd(acc, term)
+         return acc
+     else:

@@ -15,8 +15,8 @@ Float32 throughout (the reference is float64); every sum runs in ascending
 index order inside one unit.
 """
 from checks.numerics import ftz
-from x_prep.common import FP, IP, p, ld, st, RUN, run_block
-from x_prep.prims import add, sub, mul, div, logf, expf
+from x_prep.common import FP, IP, p, ld, st, pos_inf
+from x_prep.prims import add, sub, mul, div, logf
 
 #: 2 * pi, float32 (0x40C90FDB)
 comptime TWO_PI = Float32(6.2831855)
@@ -98,32 +98,102 @@ def class_log_prior_unit(t: Int, f: FP, q: IP):
     st(f, p(q, 2) + t, sub(logf(ld(f, p(q, 0) + t)), logf(tot)))
 
 
+@always_inline
+def _mnb_by_feature(f: FP, FC: Int, d: Int, A: Int, FLP: Int):
+    """`mnb_params_unit`'s class with the smoothing A[c] of each feature; FC
+    and FLP the class's rows."""
+    var tot = Float32(0)
+    for c in range(d):
+        tot = add(tot, add(ld(f, FC + c), ld(f, A + c)))
+    var lt = logf(tot) if tot != Float32(0) else Float32(0)
+    for c in range(d):
+        st(f, FLP + c, sub(logf(add(ld(f, FC + c), ld(f, A + c))), lt))
+
+
 def mnb_params_unit(t: Int, f: FP, q: IP):
-    """q = [FC, K, d, ALPHA, FLP]; t = k (MultinomialNB):
-    FLP[k, c] = log(FC[k, c] + a) - log(sum_c (FC[k, c] + a))."""
+    """q = [FC, K, d, ALPHA, FLP, EACH]; t = k (MultinomialNB):
+    FLP[k, c] = log(FC[k, c] + a) - log(sum_c (FC[k, c] + a)).
+    With a = 0 a feature the class never counted is log 0 = -inf, and so is
+    every feature of a class with no counts at all (never log 0 - log 0).
+    EACH 1: ALPHA holds a smoothing a feature, a_c for a."""
     var d = p(q, 2)
     var k = t
+    if p(q, 5) != 0:
+        _mnb_by_feature(f, p(q, 0) + k * d, d, p(q, 3), p(q, 4) + k * d)
+        return
     var a = ld(f, p(q, 3))
     var tot = Float32(0)
     for c in range(d):
         tot = add(tot, add(ld(f, p(q, 0) + k * d + c), a))
-    var lt = logf(tot)
+    var lt = logf(tot) if tot != Float32(0) else Float32(0)
     for c in range(d):
         st(f, p(q, 4) + k * d + c, sub(logf(add(ld(f, p(q, 0) + k * d + c), a)), lt))
 
 
-def bnb_params_unit(t: Int, f: FP, q: IP):
-    """q = [FC, CNT, K, d, ALPHA, CLP, FLP, W, BIAS]; t = k (BernoulliNB):
-    FLP = log(FC + a) - log(CNT + 2a); neg = log(1 - exp(FLP));
-    W = FLP - neg; BIAS[k] = CLP[k] + sum_c neg."""
-    var d = p(q, 3)
-    var k = t
-    var a = ld(f, p(q, 4))
-    var ld_cnt = logf(add(ld(f, p(q, 1) + k), mul(Float32(2), a)))
+@always_inline
+def _bnb_absent(cnt: Float32, fc: Float32, a: Float32, ld_cnt: Float32) -> Float32:
+    """log(1 - P(feature | class)) = log((CNT - FC) + a) - log(CNT + 2a): the
+    reference's log(1 - exp(FLP)) without the exponential, whose rounding
+    lost the rare absences of a feature nearly every row of a class has. A
+    weighted FC a rounding above CNT counts no absence."""
+    var rest = sub(cnt, fc)
+    if rest < Float32(0):
+        rest = Float32(0)
+    return sub(logf(add(rest, a)), ld_cnt)
+
+
+@always_inline
+def _bnb_by_feature(f: FP, q: IP, k: Int, d: Int):
+    """`bnb_params_unit`'s class with the smoothing A[c] of each feature: its
+    denominator is CNT + 2 A[c]. LOGS (q[10]) 1: some A[c] is 0, so W and BIAS
+    are the forms of a = 0 for every feature."""
+    var cnt = ld(f, p(q, 1) + k)
+    var logs = p(q, 10) != 0
     var sn = Float32(0)
     for c in range(d):
-        var flp = sub(logf(add(ld(f, p(q, 0) + k * d + c), a)), ld_cnt)
-        var neg = logf(sub(Float32(1), expf(flp)))
+        var a = ld(f, p(q, 4) + c)
+        var fc = ld(f, p(q, 0) + k * d + c)
+        var den = add(cnt, mul(Float32(2), a))
+        var ld_cnt = logf(den) if den != Float32(0) else Float32(0)
+        var flp = sub(logf(add(fc, a)), ld_cnt)
+        var neg = _bnb_absent(cnt, fc, a, ld_cnt)
+        st(f, p(q, 6) + k * d + c, flp)
+        if logs:
+            st(f, p(q, 7) + k * d + c, neg)
+        else:
+            st(f, p(q, 7) + k * d + c, sub(flp, neg))
+            sn = add(sn, neg)
+    st(f, p(q, 8) + k, add(ld(f, p(q, 5) + k), sn))
+
+
+def bnb_params_unit(t: Int, f: FP, q: IP):
+    """q = [FC, CNT, K, d, ALPHA, CLP, FLP, W, BIAS, EACH, LOGS]; t = k
+    (BernoulliNB): FLP = log(FC + a) - log(CNT + 2a); neg = log(1 - exp(FLP)),
+    from the counts (`_bnb_absent`); W = FLP - neg; BIAS[k] = CLP[k] + sum_c neg.
+    With a = 0 both logs may be -inf and no finite linear form exists: W is
+    neg and BIAS is CLP[k], which `nb_unsmoothed_unit` reads. EACH 1: ALPHA
+    holds a smoothing a feature (`_bnb_by_feature`)."""
+    var d = p(q, 3)
+    var k = t
+    if p(q, 9) != 0:
+        _bnb_by_feature(f, q, k, d)
+        return
+    var a = ld(f, p(q, 4))
+    var cnt = ld(f, p(q, 1) + k)
+    var den = add(cnt, mul(Float32(2), a))
+    var ld_cnt = logf(den) if den != Float32(0) else Float32(0)
+    if a == Float32(0):
+        for c in range(d):
+            var fc = ld(f, p(q, 0) + k * d + c)
+            st(f, p(q, 6) + k * d + c, sub(logf(fc), ld_cnt))
+            st(f, p(q, 7) + k * d + c, _bnb_absent(cnt, fc, a, ld_cnt))
+        st(f, p(q, 8) + k, ld(f, p(q, 5) + k))
+        return
+    var sn = Float32(0)
+    for c in range(d):
+        var fc = ld(f, p(q, 0) + k * d + c)
+        var flp = sub(logf(add(fc, a)), ld_cnt)
+        var neg = _bnb_absent(cnt, fc, a, ld_cnt)
         st(f, p(q, 6) + k * d + c, flp)
         st(f, p(q, 7) + k * d + c, sub(flp, neg))
         sn = add(sn, neg)
@@ -131,65 +201,114 @@ def bnb_params_unit(t: Int, f: FP, q: IP):
 
 
 def cnb_params_unit(t: Int, f: FP, q: IP):
-    """q = [FC, K, d, ALPHA, NORM, FLP]; t = k (ComplementNB):
-    comp = sum_j FC[j, c] + a - FC[k, c]; logged = log(comp / sum_c comp);
-    FLP = logged / sum_c logged (NORM) or -logged."""
+    """q = [FC, K, d, ALPHA, NORM, FLP, EACH]; t = k (ComplementNB):
+    comp = a + the sum of FC[j, c] over the other classes j; w = -log(comp /
+    sum_c comp); FLP = w / sum_c w (NORM) or w. EACH 1: ALPHA holds a smoothing
+    a feature, a_c for a. The class's own count is never added and taken off
+    again: beside a large one a small a was lost, and with it the feature's
+    finite weight.
+    With a = 0 comp is exactly 0 for a feature only class k has: its weight is
+    -log 0 = +inf. With NORM the reference divides -inf by -inf (NaN); here the
+    weights are their limit as a falls to 0: the m such features share the
+    weight, 1 / m each, and every other one is 0. (One feature alone, NORM: its
+    log is 0 and so is its weight.)"""
+    var FC = p(q, 0)
     var K = p(q, 1)
     var d = p(q, 2)
+    var norm = p(q, 4) != 0
+    var FLP = p(q, 5)
+    var step = p(q, 6)
     var k = t
-    var a = ld(f, p(q, 3))
     var tot = Float32(0)
+    var none = 0
     for c in range(d):
-        var all_c = Float32(0)
+        var comp = ld(f, p(q, 3) + c * step)
         for j in range(K):
-            all_c = add(all_c, ld(f, p(q, 0) + j * d + c))
-        var comp = sub(add(all_c, a), ld(f, p(q, 0) + k * d + c))
-        st(f, p(q, 5) + k * d + c, comp)
+            if j != k:
+                comp = add(comp, ld(f, FC + j * d + c))
+        st(f, FLP + k * d + c, comp)
         tot = add(tot, comp)
+        if comp == Float32(0):
+            none += 1
     var sl = Float32(0)
     for c in range(d):
-        var lg = logf(div(ld(f, p(q, 5) + k * d + c), tot))
-        st(f, p(q, 5) + k * d + c, lg)
-        sl = add(sl, lg)
-    for c in range(d):
-        var lg = ld(f, p(q, 5) + k * d + c)
-        if p(q, 4) != 0:
-            st(f, p(q, 5) + k * d + c, div(lg, sl))
-        else:
-            st(f, p(q, 5) + k * d + c, sub(Float32(0), lg))
+        var comp = ld(f, FLP + k * d + c)
+        var w = pos_inf()
+        if comp != Float32(0):
+            w = sub(Float32(0), logf(div(comp, tot)))
+        if norm and none > 0:
+            w = div(Float32(1), Float32(none)) if comp == Float32(0) else Float32(0)
+        st(f, FLP + k * d + c, w)
+        sl = add(sl, w)
+    if norm and none == 0 and sl != Float32(0):
+        for c in range(d):
+            st(f, FLP + k * d + c, div(ld(f, FLP + k * d + c), sl))
 
 
-def cat_params_unit(t: Int, f: FP, q: IP):
-    """q = [X, n, d, Y, K, NCAT, CMAX, CNT, ALPHA, FLP, W]; t = (j*K + k)*CMAX + v
-    (CategoricalNB): the rows of class k whose feature j equals v, counted in
-    ascending row order (W >= 0: their weights W[i] summed instead, the
-    sample_weight option; the caller passes -1 for none);
-    FLP = log(count + a) - log(CNT[k] + a * NCAT[j]).
-    Slots v >= NCAT[j] are left as they are."""
-    var n = p(q, 1)
-    var d = p(q, 2)
-    var K = p(q, 4)
-    var cmax = p(q, 6)
-    var v = t % cmax
-    var jk = t // cmax
-    var k = jk % K
-    var j = jk // K
-    var ncat = Int(ld(f, p(q, 5) + j))
-    if v >= ncat:
+# TOMBSTONE: x_prep op 34 cat_params (CategoricalNB's one-unit-per-cell counts and logs; no builder since the blocked
+# cat_hpart / cat_hfold (133 / 134) and cat_flp (93) became the only order) deleted 2026-12-28 by lane/w993; recoverable
+# at e97b161198. Op id 34 is `nb_unsmoothed_unit`.
+#: `nb_unsmoothed_unit`'s forms (x_prep/prep_classify_prog_run.mojo stages them by the same numbers)
+comptime NB_UNSMOOTHED_SCORE = 0
+comptime NB_UNSMOOTHED_COUNTS = 1
+comptime NB_UNSMOOTHED_EVIDENCE = 2
+
+
+def nb_unsmoothed_unit(t: Int, f: FP, q: IP):
+    """The discrete models with alpha = 0 (one feature's is enough), whose log
+    probabilities may be infinite: q = [X, FORM, d, K, A, OUT, KIND, B, W, THR] (an absent operand
+    is -1; form 1 reads X and OUT with d = 1, form 2 X, K and OUT with d = K).
+
+    FORM 0, t = i*K + k: the joint log likelihood of row i and class k, the
+    terms in ascending column order, then B[k] (class_log_prior_). A term
+    with a zero factor is 0 (0 log 0 = 0) and is not formed, where the
+    reference's dense product makes NaN of it and its sparse one skips it.
+      KIND 1 MultinomialNB, 3 ComplementNB: sum over x_c != 0 of x_c * A[k, c].
+      KIND 2 BernoulliNB: A[k, c] where the feature is present (x_c > THR, or
+      x_c != 0 without a threshold), else W[k, c], the log of its absence.
+    ComplementNB's evidence of a feature only one class has is +inf.
+    FORM 1, t = k: a class count, 1 for a class with none (CategoricalNB: its
+    logs are then log 0 - log 1).
+    FORM 2, t = i*K + k, OUT apart from X: ComplementNB's scores X (n x K) for
+    the softmax. In a row with an infinite evidence the classes that hold it
+    are 0 and the others -inf: they share the probability, and no inf - inf
+    is formed. Any other row is copied."""
+    var form = p(q, 1)
+    if form == NB_UNSMOOTHED_COUNTS:
+        var held = ld(f, p(q, 0) + t)
+        st(f, p(q, 5) + t, held if held != Float32(0) else Float32(1))
         return
-    var W = p(q, 10)
-    var m = 0
-    var cw = Float32(0)
-    for i in range(n):
-        if Int(ld(f, p(q, 3) + i)) == k and Int(ld(f, p(q, 0) + i * d + j)) == v:
-            if W >= 0:
-                cw = add(cw, ld(f, W + i))
-            else:
-                m += 1
-    var cnt = cw if W >= 0 else Float32(m)
-    var a = ld(f, p(q, 8))
-    var den = add(ld(f, p(q, 7) + k), mul(a, Float32(ncat)))
-    st(f, p(q, 9) + t, sub(logf(add(cnt, a)), logf(den)))
+    var d = p(q, 2)
+    var K = p(q, 3)
+    if form == NB_UNSMOOTHED_EVIDENCE:
+        var row = p(q, 0) + (t // K) * K
+        var v = ld(f, p(q, 0) + t)
+        for j in range(K):
+            if ld(f, row + j) == pos_inf():
+                v = Float32(0) if v == pos_inf() else -pos_inf()
+                break
+        st(f, p(q, 5) + t, v)
+        return
+    var x0 = p(q, 0) + (t // K) * d
+    var k = t % K
+    var a0 = p(q, 4) + k * d
+    var s = Float32(0)
+    if p(q, 6) == 2:
+        var w0 = p(q, 8) + k * d
+        var thr = ld(f, p(q, 9)) if p(q, 9) >= 0 else Float32(0)
+        for c in range(d):
+            var x = ld(f, x0 + c)
+            var present = x > thr if p(q, 9) >= 0 else x != Float32(0)
+            s = add(s, ld(f, a0 + c) if present else ld(f, w0 + c))
+    else:
+        for c in range(d):
+            var x = ld(f, x0 + c)
+            if x != Float32(0):
+                s = add(s, mul(x, ld(f, a0 + c)))
+    # (no prior is added to an infinite evidence: a zero prior's -inf would make it NaN)
+    if p(q, 7) >= 0 and s != pos_inf():
+        s = add(s, ld(f, p(q, 7) + k))
+    st(f, p(q, 5) + t, s)
 
 
 def cat_jll_unit(t: Int, f: FP, q: IP):
@@ -265,8 +384,7 @@ def gnb_merge_unit(t: Int, f: FP, q: IP):
 def cat_flp_unit(t: Int, f: FP, q: IP):
     """q = [CC, K, NCAT, CMAX, CNT, ALPHA, FLP]; t = (j*K + k)*CMAX + v
     (CategoricalNB `_update_feature_log_prob` from the category counts CC):
-    FLP = log(CC + a) - log(CNT[k] + a * NCAT[j]), cat_params' arithmetic.
-    Slots v >= NCAT[j] are left as they are."""
+    FLP = log(CC + a) - log(CNT[k] + a * NCAT[j]). Slots v >= NCAT[j] are left as they are."""
     var K = p(q, 1)
     var cmax = p(q, 3)
     var v = t % cmax

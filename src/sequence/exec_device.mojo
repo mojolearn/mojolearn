@@ -87,6 +87,7 @@ from sequence.vecar_block import VAR_SMEM, VAR_TPB, var_chol_block_kernel, var_f
 from sequence.fit_team import SeqTeam, garch_team, prophet_fit_team
 from sequence.ets_team import ETS_TEAM, IDN_ETS_TEAM, ets_team
 from sequence.prophet_coop import PROPHET_COOP, prophet_fit_coop
+from sequence.prophet import OP_PROPHET_GROWTH_FIT
 from sequence.ops import OP_ETS, OP_GARCH
 from sequence.recurrent_scan import OP_CELL_BWD_SCAN, OP_CELL_FWD_SCAN, cell_fwd_scan_kernel, scan_bwd_block, scan_fwd_block
 from autograd.kernels.recurrent_scan import cell_bwd_scan_kernel
@@ -334,6 +335,9 @@ def team_kernel[OP: Int](
             # Apple FAST default (sequence/ets_team.mojo);
             # IDENTICAL default (the tree prefix)
             ets_team(blk, team, a)
+        elif OP == OP_PROPHET_GROWTH_FIT:
+            # a logistic or flat trend: the cooperative fit in every mode, on every vendor
+            prophet_fit_coop[True](blk, team, a)
         elif PROPHET_COOP:
             # Apple FAST default (sequence/prophet_coop.mojo)
             # TOMBSTONE: MOJOLEARN_PROPHET_COOP_OFF (old path of the FAST Apple Prophet coop, EXP:537 KEPT 8c2b7de51; non-owner sites) deleted 2026-11-15 by lane/expdel2-28-neural; code recoverable at 9c780e0ba9.
@@ -1426,7 +1430,7 @@ struct DeviceExec(Exec, Movable):
         comptime if OP == OP_VAR_FORECAST:
             if (a.i1 + a.i3) * a.i0 <= VAR_SMEM:
                 self.ctx.enqueue_function[var_forecast_block_kernel](
-                    a.p0, a.p1, a.p2, Int32(a.i0), Int32(a.i1), Int32(a.i2), Int32(a.i3),
+                    a.p0, a.p1, a.p2, a.p3, Int32(a.i0), Int32(a.i1), Int32(a.i2), Int32(a.i3), Int32(a.i4),
                     grid_dim=(1, 1, 1), block_dim=(VAR_TPB, 1, 1),
                 )
                 self.execution_profile.kernel()

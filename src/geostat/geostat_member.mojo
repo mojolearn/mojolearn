@@ -30,7 +30,12 @@ shape): the door's `geo_model_eval`, the fitted parameters when fitted, else the
 door's `_model_params`). Blocks: MEMBER_BLOCK_FAMILY float32 1 x 3 `variogram_model_parameters_`;
 MEMBER_BLOCK_SCALARS float64 [psill_, range_, nugget_, sill_, n_iter_, converged_].
 
-The kriging classes (kinds 1-4). NEW words (32, then the arrays): [0] kind, [1] variogram_model (MODEL_*),
+The kriging classes (kinds 1-4). NEW words (50, then the arrays; [32] and [33] 1 when drift_terms names 'point_log' and
+'external_Z', [34] enable_statistics, [35] pseudo_inv, [36] pseudo_inv_type, [37] coordinates_type 'geographic', and the
+headers of point_drift [38], external_drift [41], external_drift_x [44], external_drift_y [47], whose data come after
+the five arrays below; execute's option words end with the mask's three: given, cells, rank, its cells and extents last
+in the call; SCALARS words 5 .. 7 are Q1, Q2 and cR; blocks + 7, + 8, + 9 the statistics' delta, sigma and epsilon, + 10
+UniversalKriging's coordinates as given, a saved block): [0] kind, [1] variogram_model (MODEL_*),
 [2] nlags, [3] weight, [4] anisotropy_scaling, [5] anisotropy_angle, [6] exact_values, [7] mean (SimpleKriging),
 [8] 1 when drift_terms names 'regional_linear', [9] how often it names 'specified' (UniversalKriging),
 [10 .. 16] variogram_parameters (geostat/geostat_schema.mojo `geo_vparams_hook`), then the array headers (given,
@@ -70,6 +75,7 @@ the handle lookup); one state is used by one thread at a time (the C library's T
 here: the store's bookkeeping; the requests split their work across the host cores or the device as they do for the
 door.
 """
+from std.math import nan
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_HOME_HOST,
@@ -91,10 +97,12 @@ from core.member_lent import member_matrix_slots, member_matrix_take_f32  # lane
 from geostat.native_abi import GEOSTAT_OP_DEVICE_RUN
 from geostat.run import (
     Words, ModelWords, FitRequest, EvalRequest, ExpFitRequest, PrepRequest, FactorRequest, PredictRequest,
-    LocalRequest, SystemRequest, run_host,
+    LocalRequest, SystemRequest, PinvRequest, StatsRequest, DriftRequest, routed, run_host,
 )
 from geostat.fit import GEO_LOSS_SOFT_L1
-from geostat.items import MODEL_NUGGET, MODEL_LINEAR, MODEL_POWER, MODEL_HOLE_EFFECT, NU_THREE_HALVES
+from geostat.items import (
+    MODEL_NUGGET, MODEL_LINEAR, MODEL_POWER, MODEL_HOLE_EFFECT, NU_THREE_HALVES, GEO_GENERAL, GEO_SPHERE, GEO_PSEUDO,
+)
 from geostat.door_run import (
     GEO_SIMPLE, GEO_ORDINARY, GEO_UNIVERSAL, geo_f32, geo_words, geo_list_head, geo_check_params,
     geo_fit_status_check, geo_sill, geo_fit_check_lengths, geo_fit_weight_mode, geo_fit_check_weight_count,
@@ -106,17 +114,18 @@ from geostat.door_run import (
     geo_exec_check_spec_size, geo_exec_needs_prep, geo_exec_check_closest, geo_exec_check_local_status,
     geo_factor_rhs, geo_exec_check_factor, geo_refuse_if, geo_check_simple, geo_eval_check_covariance,
     geo_intrinsic_code, geo_vparams_check_unbounded_keys, geo_exec_check_system,
+    geo_mask_cells, geo_check_wells, geo_check_axis, geo_check_outside, geo_check_geographic, geo_check_stat_status,
 )
 # the linalg family's operations table (its LU solve inverts an indefinite model's system): asked for once per fitted
 # state, by such a model only
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from x_decomp.descriptor_schema import XD_LU_GESV, XD_OPERATION_COUNT
+from x_decomp.descriptor_schema import XD_EIGH, XD_LU_GESV, XD_OPERATION_COUNT
 from x_decomp.seam_linalg import seam_xd_table
 from core.member_schema_text import schema_repr_text
 from geostat.geostat_schema import (
     GEO_VPARAMS_WORDS, GEO_VPARAMS_NONE, GEO_VPARAMS_DICT, GEO_VKEY_NUGGET, GEO_VKEY_RANGE, GEO_VKEY_PSILL,
-    GEO_VKEY_SILL, GEO_VKEY_NU, GEO_VKEY_SCALE, GEO_VKEY_EXPONENT,
+    GEO_VKEY_SILL, GEO_VKEY_NU, GEO_VKEY_SCALE, GEO_VKEY_EXPONENT, GEO_WORD_POINT_LOG, GEO_WORD_EXTERNAL,
 )
 
 comptime _CHUNK = 256
@@ -145,17 +154,32 @@ comptime _K_VPARAMS = 10
 comptime _K_ARRAY = 17      # the first array header; header a at _K_ARRAY + 3 a (x, y, z, val, specified_drift)
 comptime _K_ARRAYS = 5
 comptime _K_SPEC = 4        # the header index of specified_drift
-comptime _K_WORDS = 32
+comptime _K_POINT_LOG = GEO_WORD_POINT_LOG
+comptime _K_EXTERNAL = GEO_WORD_EXTERNAL
+comptime _K_STATISTICS = 34
+comptime _K_PSEUDO = 35
+comptime _K_GEOGRAPHIC = 37  # (36: pseudo_inv_type, the same matrix either way)
+#: the headers of point_drift, external_drift, external_drift_x and external_drift_y (arrays 5 .. 8), whose data follow
+#: the first five arrays'
+comptime _K_DRIFT_ARRAY = 38
+comptime _K_ALL_ARRAYS = 9
+comptime _K_WELLS = 5
+comptime _K_GRID = 6
+comptime _K_GRID_X = 7
+comptime _K_GRID_Y = 8
+comptime _K_WORDS = 50
 #: execute's option words (module note)
 comptime _E_ARRAYS = 4      # headers of xpoints, ypoints, zpoints, specified_drift_arrays at 3 a
 comptime _E_SPEC = 3
 comptime _E_STYLE = 12
 comptime _E_CLOSEST_GIVEN = 14
 comptime _E_CLOSEST = 15
-#: the option words before the arrays: 16 (the highest option word, n_closest_points, is 15), 14 for
-#: UniversalKriging, whose execute has no n_closest_points (its highest is backend, 13)
-comptime _E_WORDS = 16
-comptime _E_WORDS_UNIVERSAL = 14
+#: the option words before the arrays: the last three are the mask's (given, its cell count, its rank), after
+#: n_closest_points' (14, 15), which UniversalKriging's execute does not have
+comptime _E_WORDS = 19
+comptime _E_WORDS_UNIVERSAL = 17
+comptime _E_MASK_WORDS = 3
+comptime _E_STYLE_MASKED = 2
 
 #: the blocks (module note)
 comptime GEO_BLOCK_PARAMS = MEMBER_BLOCK_FAMILY
@@ -165,8 +189,15 @@ comptime GEO_BLOCK_POS = MEMBER_BLOCK_FAMILY + 3
 comptime GEO_BLOCK_DATA = MEMBER_BLOCK_FAMILY + 4
 comptime GEO_BLOCK_VALUES = MEMBER_BLOCK_FAMILY + 5
 comptime GEO_BLOCK_VARIANCE = MEMBER_BLOCK_FAMILY + 6
+#: the cross-validation statistics' kept points: delta, sigma, epsilon
+comptime GEO_BLOCK_DELTA = MEMBER_BLOCK_FAMILY + 7
+comptime GEO_BLOCK_SIGMA = MEMBER_BLOCK_FAMILY + 8
+comptime GEO_BLOCK_EPSILON = MEMBER_BLOCK_FAMILY + 9
+#: UniversalKriging's data coordinates before the anisotropy transform (the external drift is read at them)
+comptime GEO_BLOCK_RAW = MEMBER_BLOCK_FAMILY + 10
 comptime _VM_SCALARS = 6
-comptime _K_SCALARS = 5
+#: XCENTER, YCENTER, n_iter_, converged_, parameters given, Q1, Q2, cR (the last three 0 without the statistics)
+comptime _K_SCALARS = 8
 
 comptime _WP = MutPointer[Float64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -205,6 +236,21 @@ struct GeoMemberSlot(Copyable, Movable, Defaultable):
     var spec_rows: Int
     var spec_cols: Int
     var spec: List[Float32]
+    # the drift terms 'point_log' (wells: rows of x, y, strength) and 'external_Z' (the grid, gy rows by gx), and the
+    # data coordinates before the anisotropy transform (UniversalKriging)
+    var point_log: Bool
+    var external: Bool
+    var wells: List[Float32]
+    var gx: List[Float32]
+    var gy: List[Float32]
+    var gz: List[Float32]
+    var raw: List[Float32]
+    # the general route's flags (geostat/items.mojo GEO_*), 0 the model's own route; the statistics asked for
+    var geo_route: Int
+    var statistics: Bool
+    var stat_delta: List[Float32]
+    var stat_sigma: List[Float32]
+    var stat_epsilon: List[Float32]
     # the kriging state every execute reads (the door's `_geo_*` fields)
     var n: Int
     var nu: Int
@@ -262,6 +308,18 @@ struct GeoMemberSlot(Copyable, Movable, Defaultable):
         self.spec_rows = 0
         self.spec_cols = 0
         self.spec = List[Float32]()
+        self.point_log = False
+        self.external = False
+        self.wells = List[Float32]()
+        self.gx = List[Float32]()
+        self.gy = List[Float32]()
+        self.gz = List[Float32]()
+        self.raw = List[Float32]()
+        self.geo_route = 0
+        self.statistics = False
+        self.stat_delta = List[Float32]()
+        self.stat_sigma = List[Float32]()
+        self.stat_epsilon = List[Float32]()
         self.n = 0
         self.nu = NU_THREE_HALVES
         self.m = 0
@@ -294,7 +352,8 @@ struct GeoMemberSlot(Copyable, Movable, Defaultable):
 # to the store's cell); name and version moved together.
 # V2 (THE RULE, core/shared_slot.mojo: bump on a change of GeoMemberSlot): audit-p3-n-geo added zin, out_rank,
 # out_steps (V1: the lane's first layout).
-comptime _STORE = MemberStore[GeoMemberSlot, "MojolearnGeostatMemberStoreV3", 3, "geostat", _CHUNK, _INDEX_SPAN]
+# V4: the drift terms' data, the route flags and the statistics.
+comptime _STORE = MemberStore[GeoMemberSlot, "MojolearnGeostatMemberStoreV4", 4, "geostat", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[GeoMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -320,11 +379,12 @@ def _est_name(est: Int) -> String:
 # ================================================================ RUN of one request
 
 
-def _run(route: DeviceRoute, var w: Words) raises:
-    """RUN of one request on the route's column, as the door's `_run` (bindings/geostat_door.mojo:96): the host
+def _run(route: DeviceRoute, var request: Words, flags: Int = 0) raises:
+    """RUN of one request, with the general route's `flags` when there are any, on the route's column, as the door's `_run` (bindings/geostat_door.mojo:96): the host
     column's `run_host`, or the GPU image's typed entry (`route.entry`: geostat/native_entry.mojo
     `geostat_native_v1`, operation GEOSTAT_OP_DEVICE_RUN, a = [words address], p = [word count]); its refusal
     propagates in its own words. The words and every buffer they name stay alive in the caller through the call."""
+    var w = routed(request^, flags)
     if route.device == DEVICE_CPU:
         run_host(w.address(), w.count())
     else:
@@ -501,6 +561,140 @@ def _prep(route: DeviceRoute, mut pos: List[Float32], n: Int, d: Int, aniso: Boo
     _ = len(z)
 
 
+def _extra_drifts(slot: _Slot) -> Int:
+    """The drift columns of 'point_log' (one a well) and 'external_Z' (one)."""
+    return (len(slot[].wells) // 3 if slot[].point_log else 0) + (1 if slot[].external else 0)
+
+
+def _drift_extra(slot: _Slot, route: DeviceRoute, pos: List[Float32], raw: List[Float32], n: Int, m: Int,
+                 mut fm: List[Float32], aniso: Bool, centre: List[Float32], who: String) raises:
+    """RUN_DRIFT on the route's column: the 'point_log' and 'external_Z' columns, the last ones of the drift rows fm, at n
+    points (`pos` adjusted, `raw` as given); the wells are adjusted as the data are. A point outside the external
+    drift's grid is refused in PyKrige's words. Nothing without such a term."""
+    var extra = _extra_drifts(slot)
+    if extra == 0:
+        return
+    var n_wells = len(slot[].wells) // 3 if slot[].point_log else 0
+    var wells = slot[].wells.copy()
+    if aniso and n_wells > 0:
+        var at = List[Float32](length=n_wells * 2, fill=Float32(0.0))
+        for q in range(n_wells):  # driver-loop: over the wells
+            at[q * 2] = wells[q * 3]
+            at[q * 2 + 1] = wells[q * 3 + 1]
+        var none = List[Float32](length=1, fill=Float32(0.0))
+        var none_z = List[Float32](length=1, fill=Float32(0.0))
+        var cxy = centre.copy()
+        _prep(route, at, n_wells, 2, True, True, cxy, slot[].scaling, slot[].angle, 0, False, List[Float32](), 0, none,
+              none_z, False, Float32(0.0))
+        for q in range(n_wells):  # driver-loop: over the wells
+            wells[q * 3] = at[q * 2]
+            wells[q * 3 + 1] = at[q * 2 + 1]
+    var outside = List[Int32](length=n, fill=Int32(0))
+    var nx = len(slot[].gx) if slot[].external else 0
+    var ny = len(slot[].gy) if slot[].external else 0
+    _run(route, DriftRequest(n, Int(pos.unsafe_ptr()), Int(raw.unsafe_ptr()), m, m - extra, n_wells,
+                             Int(wells.unsafe_ptr()), nx, ny, Int(slot[].gx.unsafe_ptr()), Int(slot[].gy.unsafe_ptr()),
+                             Int(slot[].gz.unsafe_ptr()), Int(fm.unsafe_ptr()), Int(outside.unsafe_ptr())).write())
+    _ = len(wells)  # read by the request above
+    _ = len(pos)
+    _ = len(raw)
+    _ = len(fm)
+    geo_check_outside(outside, who)
+
+
+struct _KrigeStats(Movable):
+    """The cross-validation statistics of one fit, made before the state takes the fit: the kept points' three lists,
+    Q1, Q2 and cR, and the factor they were read from (`m` its drift columns, -1 without one)."""
+    var delta: List[Float32]
+    var sigma: List[Float32]
+    var epsilon: List[Float32]
+    var q: List[Float32]
+    var m: Int
+    var factor: _KrigeFactor
+
+    def __init__(out self):
+        self.delta = List[Float32]()
+        self.sigma = List[Float32]()
+        self.epsilon = List[Float32]()
+        self.q = [Float32(0.0), Float32(0.0), Float32(0.0)]
+        self.m = -1
+        self.factor = _KrigeFactor()
+
+
+struct _KrigeFactor(Movable):
+    """The factor of a data covariance and the solved drift rows and values (geostat/run.mojo FactorRequest's
+    outputs)."""
+    var gr: List[Float32]
+    var la: List[Float32]
+    var beta: List[Float32]
+    var lmat: List[Float32]
+
+    def __init__(out self):
+        self.gr = List[Float32]()
+        self.la = List[Float32]()
+        self.beta = List[Float32]()
+        self.lmat = List[Float32]()
+
+
+def _krige_statistics(slot: _Slot, route: DeviceRoute, model: ModelWords, pos: List[Float32], z: List[Float32], n: Int,
+                      who: String) raises -> _KrigeStats:
+    """PyKrige's enable_statistics (`_find_statistics`): every data point after the first kriged from those before it,
+    by ordinary kriging whatever the drift (simple kriging for SimpleKriging), its delta, sigma and epsilon kept where
+    sigma is not 0, and Q1, Q2 and cR. From the data covariance's one factor; for a great-circle distance, 'hole-effect'
+    and the pseudo-inverse from each point's own system. `pos` and `z` the new fit's; of the state only its settings are
+    read, so a refusal here leaves the fit it holds. Once per fit or restore, only when asked."""
+    var made = _KrigeStats()
+    var m = 0 if slot[].kk == GEO_SIMPLE else 1
+    var flags = slot[].geo_route
+    if slot[].vkind == MODEL_HOLE_EFFECT:
+        flags |= GEO_GENERAL
+    if flags == 0:
+        _krige_factor(made.factor, route, model, slot[].d, m, pos, z, List[Float32](length=n, fill=Float32(1.0)), n, who)
+        made.m = m
+    var held = List[Float32](length=3 * n, fill=Float32(0.0))  # delta, sigma, epsilon
+    var at = Int(held.unsafe_ptr())
+    var status = List[Int32](length=n, fill=Int32(0))
+    _run(route, StatsRequest(n, slot[].d, Int(pos.unsafe_ptr()), Int(z.unsafe_ptr()), m, model.copy(), flags,
+                             Int(made.factor.lmat.unsafe_ptr()), Int(made.factor.gr.unsafe_ptr()),
+                             Int(made.factor.beta.unsafe_ptr()), at, at + 4 * n, at + 8 * n, Int(made.q.unsafe_ptr()),
+                             Int(status.unsafe_ptr())).write())
+    geo_check_stat_status(status, who)
+    for i in range(n):  # the kept points, in order (a compaction of three short vectors)
+        if held[n + i] > Float32(0.0):
+            made.delta.append(held[i])
+            made.sigma.append(held[n + i])
+            made.epsilon.append(held[2 * n + i])
+    return made^
+
+
+def _krige_factor(mut factor: _KrigeFactor, route: DeviceRoute, model: ModelWords, d: Int, m: Int, pos: List[Float32],
+                  z: List[Float32], fm: List[Float32], n: Int, who: String) raises:
+    """The factor of the data covariance of the n points `pos` and the solved drift rows `fm` (n x m) and values `z`."""
+    factor.gr = List[Float32](length=n * (m + 1), fill=Float32(0.0))
+    var gr = Int(factor.gr.unsafe_ptr())
+    geo_factor_rhs(gr, Int(fm.unsafe_ptr()), Int(z.unsafe_ptr()), n, m)
+    factor.la = List[Float32](length=max(m * m, 1), fill=Float32(0.0))
+    factor.beta = List[Float32](length=geo_drift_width(m), fill=Float32(0.0))
+    factor.lmat = List[Float32](length=n * n, fill=Float32(0.0))
+    var info = List[Int64](length=1, fill=Int64(0))
+    _run(route, FactorRequest(n, d, Int(pos.unsafe_ptr()), m, gr, model.copy(), Int(factor.lmat.unsafe_ptr()),
+                              Int(factor.beta.unsafe_ptr()), Int(factor.la.unsafe_ptr()),
+                              Int(info.unsafe_ptr())).write())
+    _ = len(fm)  # each read through its address above
+    _ = len(pos)
+    _ = len(z)
+    geo_exec_check_factor(info[0], who)
+
+
+def _take_factor(slot: _Slot, mut factor: _KrigeFactor):
+    """The factor into the state (moved)."""
+    swap(slot[].gr, factor.gr)
+    swap(slot[].la, factor.la)
+    swap(slot[].beta, factor.beta)
+    swap(slot[].lmat, factor.lmat)
+    slot[].has_factor = True
+
+
 def _krige_vparams(slot: _Slot, who: String, mut nu: Int) raises -> List[Float32]:
     """PyKrige's `variogram_parameters` as the door's `_variogram_parameters` reads it
     (bindings/geostat_door.mojo:449-489), from the hook's words (geostat/geostat_schema.mojo `geo_vparams_hook`):
@@ -589,6 +783,10 @@ def _krige_build(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z:
     var angle = slot[].angle
     var cxy = List[Float32](length=2, fill=Float32(0.0))
     var aniso = geo_aniso(scaling, angle)
+    if (slot[].geo_route & GEO_SPHERE) != 0:
+        geo_check_geographic(scaling, angle, who)
+    # the coordinates as given: the external drift is read at them (kept by UniversalKriging alone)
+    var raw = pos.copy() if slot[].kk == GEO_UNIVERSAL else List[Float32]()
     var none_fm = List[Float32](length=1, fill=Float32(0.0))
     var no_spec = List[Float32]()
     if aniso:
@@ -607,7 +805,8 @@ def _krige_build(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z:
     var stat = List[Int64](length=4, fill=Int64(0))
     _run(route, ExpFitRequest(n, d, Int(pos.unsafe_ptr()), Int(z.unsafe_ptr()), nlags, vkind, nu, geo_krige_fits(given),
                               wmode, GEO_LOSS_SOFT_L1, Int(lagbuf.unsafe_ptr()), Int(svbuf.unsafe_ptr()),
-                              Int(fitted.unsafe_ptr()), Int(stat.unsafe_ptr())).write())
+                              Int(fitted.unsafe_ptr()), Int(stat.unsafe_ptr())).write(),
+         slot[].geo_route & GEO_SPHERE)
     _ = len(lagbuf)  # written by the request above
     _ = len(svbuf)
     _ = len(fitted)
@@ -626,15 +825,15 @@ def _krige_build(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z:
         theta = fitted.copy()
     geo_check_params(vkind, theta[0], theta[1], theta[2], who)
     var scalars: List[Float64] = [cxy[0].cast[DType.float64](), cxy[1].cast[DType.float64](), n_iter, converged,
-                                  1.0 if given else 0.0]
-    _krige_store(slot, route, pos^, z^, n, cxy^, aniso, nu, lags^, sv^, theta^, scalars^)
+                                  1.0 if given else 0.0, 0.0, 0.0, 0.0]
+    _krige_store(slot, route, pos^, z^, n, cxy^, aniso, nu, lags^, sv^, theta^, scalars^, raw^)
     _ = len(none_fm)  # read by the preparation above
     _ = len(no_spec)
 
 
 def _krige_store(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z: List[Float32], n: Int,
                  var cxy: List[Float32], aniso: Bool, nu: Int, var lags: List[Float32], var sv: List[Float32],
-                 var theta: List[Float32], var scalars: List[Float64]) raises:
+                 var theta: List[Float32], var scalars: List[Float64], var raw: List[Float32]) raises:
     """The end of the door's `geo_krige_init` (bindings/geostat_door.mojo:618-653), ONE body for a construction or a
     C fit (`_krige_build`) and for a RESTORE (`_import`, lane sfix-geo): `pos` the anisotropy-adjusted coordinates
     (n x d), `z` the data values as given; the drift (UniversalKriging's terms and specified drifts), the preparation
@@ -665,7 +864,7 @@ def _krige_store(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z:
             for s in range(rows):  # driver-loop: over the specified drifts
                 geo_spec_copy(spec, n_spec, base + s * cols * 4, n)
                 n_spec += 1
-    var m = geo_drift_m(kind, linear, n_spec, d)
+    var m = geo_drift_m(kind, linear, n_spec, d) + _extra_drifts(slot)
     var fm = List[Float32](length=n * geo_drift_width(m), fill=Float32(0.0))
     var offset = Float32(0.0)
     var uses_mean = geo_krige_uses_mean(kind)
@@ -676,18 +875,30 @@ def _krige_store(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z:
     if geo_krige_needs_prep(m, kind):
         # the drift rows and simple kriging's z - mean: a request on the route (RUN_PREP)
         _prep(route, pos, n, d, False, False, cxy, scaling, angle, m, linear, spec, n_spec, fm, z, uses_mean, offset)
-    slot[].n = n
+    _drift_extra(slot, route, pos, raw, n, m, fm, aniso, cxy, who)
     # 'linear' and 'power' have no Matern code: the word holds their constant c (geostat/items.mojo), once per state
-    slot[].nu = nu if slot[].vkind < MODEL_LINEAR else geo_intrinsic_code(slot[].vkind, theta, lags)
+    var code = nu if slot[].vkind < MODEL_LINEAR else geo_intrinsic_code(slot[].vkind, theta, lags)
+    var stats: _KrigeStats
+    if slot[].statistics:
+        stats = _krige_statistics(slot, route, ModelWords(slot[].vkind, code, theta[0], theta[1], theta[2]), pos, z, n,
+                                  who)
+        for i in range(3):  # small-loop(Q1, Q2, cR)
+            scalars[5 + i] = stats.q[i].cast[DType.float64]()
+    else:
+        stats = _KrigeStats()
+    # every refusal, a singular system of the statistics included, is above: a refused fit keeps the previous one
+    slot[].aniso = aniso
+    slot[].cxy = cxy^
+    slot[].raw = raw^
+    slot[].n = n
+    slot[].nu = code
     slot[].m = m
     slot[].n_spec = n_spec
-    slot[].aniso = aniso
     slot[].offset = offset
     slot[].pos = pos^
     slot[].z = z^
     slot[].zin = zin^
     slot[].fm = fm^
-    slot[].cxy = cxy^
     slot[].lags = lags^
     slot[].sv = sv^
     slot[].theta = theta^
@@ -703,8 +914,58 @@ def _krige_store(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z:
     slot[].out_cols = 0
     slot[].out_rank = 1
     slot[].out_steps = 0
+    if stats.m == m:
+        _take_factor(slot, stats.factor)  # (a universal kriging with drift terms has a factor of its own)
+    swap(slot[].stat_delta, stats.delta)
+    swap(slot[].stat_sigma, stats.sigma)
+    swap(slot[].stat_epsilon, stats.epsilon)
     slot[].fitted = True
     _ = len(spec)  # read by the preparation above
+
+
+def _drift_arrays(slot: _Slot, words: _WP, arrays: List[List[Float32]], rows: List[Int], cols: List[Int],
+                  given: List[Bool], who: String) raises:
+    """UniversalKriging's point_drift and external_drift (with its axes), each read with its drift term, refused in
+    PyKrige's words when the term's data are not given, and refused when they are given without the term (they would
+    change nothing). A grid given with its axes exchanged is read transposed, as PyKrige reads it."""
+    slot[].point_log = words[unsafe_offset=_K_POINT_LOG] != 0.0
+    slot[].external = words[unsafe_offset=_K_EXTERNAL] != 0.0
+    if slot[].point_log:
+        geo_refuse_if(not given[_K_WELLS], who, "Must specify location(s) and strength(s) of point drift terms.")
+        geo_check_wells(rows[_K_WELLS], cols[_K_WELLS], who)
+        for i in range(len(arrays[_K_WELLS])):  # small-loop(three words a well)
+            if arrays[_K_WELLS][i] - arrays[_K_WELLS][i] != Float32(0.0):
+                raise Error("Input point_drift contains NaN or infinity")
+        slot[].wells = arrays[_K_WELLS].copy()
+    else:
+        geo_refuse_if(given[_K_WELLS], who, "point_drift is read by the drift term 'point_log': name it in drift_terms")
+    if not slot[].external:
+        geo_refuse_if(given[_K_GRID] or given[_K_GRID_X] or given[_K_GRID_Y], who, "external_drift, external_drift_x and "
+                      + "external_drift_y are read by the drift term 'external_Z': name it in drift_terms")
+        return
+    geo_refuse_if(not given[_K_GRID], who, "Must specify external Z drift terms.")
+    geo_refuse_if(not given[_K_GRID_X] or not given[_K_GRID_Y], who, "Must specify coordinates of external Z drift terms.")
+    for a in range(_K_GRID_X, _K_GRID_Y + 1):  # small-loop(the two axes: one-dimensional, not empty, finite, increasing)
+        var axis = String("external_drift_x") if a == _K_GRID_X else String("external_drift_y")
+        if rows[a] > 1:
+            _not_1d(axis, rows[a], cols[a])
+        if rows[a] * cols[a] <= 0:
+            _vec_empty(axis)
+        geo_check_axis(arrays[a], axis, who)
+    var nx = cols[_K_GRID_X]
+    var ny = cols[_K_GRID_Y]
+    var direct = rows[_K_GRID] == ny and cols[_K_GRID] == nx
+    geo_refuse_if(not direct and not (rows[_K_GRID] == nx and cols[_K_GRID] == ny), who,
+                  "External drift dimensions do not match provided x- and y-coordinate dimensions.")
+    _vec_finite(Int(arrays[_K_GRID].unsafe_ptr()), nx * ny, "external_drift")
+    slot[].gx = arrays[_K_GRID_X].copy()
+    slot[].gy = arrays[_K_GRID_Y].copy()
+    var grid = arrays[_K_GRID].copy()
+    if not direct:
+        for iy in range(ny):  # native input marshaling: the grid's transpose, once per construction
+            for ix in range(nx):
+                grid[iy * nx + ix] = arrays[_K_GRID][ix * ny + iy]
+    slot[].gz = grid^
 
 
 def _krige_new(slot: _Slot, route: DeviceRoute, words: _WP, count: Int) raises:
@@ -737,8 +998,8 @@ def _krige_new(slot: _Slot, route: DeviceRoute, words: _WP, count: Int) raises:
     var rows = List[Int]()
     var cols = List[Int]()
     var given = List[Bool]()
-    for a in range(_K_ARRAYS):  # driver-loop: over the five array headers
-        var h = _K_ARRAY + 3 * a
+    for a in range(_K_ALL_ARRAYS):  # driver-loop: over the nine array headers
+        var h = _K_ARRAY + 3 * a if a < _K_ARRAYS else _K_DRIFT_ARRAY + 3 * (a - _K_ARRAYS)
         var g = words[unsafe_offset=h] != 0.0
         var r = Int(words[unsafe_offset=h + 1]) if g else 0
         var c = Int(words[unsafe_offset=h + 2]) if g else 0
@@ -762,6 +1023,13 @@ def _krige_new(slot: _Slot, route: DeviceRoute, words: _WP, count: Int) raises:
         slot[].spec_rows = rows[_K_SPEC]
         slot[].spec_cols = cols[_K_SPEC]
         slot[].spec = arrays[_K_SPEC].copy()
+    slot[].statistics = words[unsafe_offset=_K_STATISTICS] != 0.0
+    slot[].geo_route = ((GEO_PSEUDO if words[unsafe_offset=_K_PSEUDO] != 0.0 else 0)
+                        | (GEO_SPHERE if words[unsafe_offset=_K_GEOGRAPHIC] != 0.0 else 0))
+    if slot[].geo_route != 0:
+        slot[].geo_route |= GEO_GENERAL
+    if est == GEO_EST_UNIVERSAL:
+        _drift_arrays(slot, words, arrays, rows, cols, given, who)
     # the coordinates (x, y[, z]) and the values (z, or val for OrdinaryKriging3D), as the door's `_coords` and `_vec`
     var d = slot[].d
     var n = -1
@@ -822,19 +1090,32 @@ def _krige_fit(slot: _Slot, call: _Call) raises:
 
 
 def _system_inverse(slot: _Slot, route: DeviceRoute, model: ModelWords, who: String) raises -> List[Float32]:
-    """The inverse ((n + m) x (n + m)) of an indefinite model's bordered kriging matrix: the matrix and the identity
-    (RUN_SYSTEM on the route), then the linalg family's LU solve of the one for the other on the same column. Once
-    per fitted state, at its first global execute."""
+    """The inverse ((n + m) x (n + m)) of the bordered kriging matrix of an indefinite model or of the general route: the
+    matrix and the identity (RUN_SYSTEM on the route), then the linalg family's LU solve of the one for the other on
+    the same column; with pseudo_inv the pseudo-inverse, from the linalg family's eigendecomposition of the symmetric
+    matrix (SciPy's pinvh; its pinv gives the same matrix). Once per fitted state, at its first global execute."""
     var w = slot[].n + slot[].m
     var a = List[Float32](length=w * w, fill=Float32(0.0))
     var x = List[Float32](length=w * w, fill=Float32(0.0))
-    var info = List[Float32](length=1, fill=Float32(0.0))
+    var system = Int(a.unsafe_ptr())
+    var inverse = Int(x.unsafe_ptr())
     _run(route, SystemRequest(slot[].n, slot[].d, Int(slot[].pos.unsafe_ptr()), slot[].m,
-                              Int(slot[].fm.unsafe_ptr()), model.copy(), Int(a.unsafe_ptr()),
-                              Int(x.unsafe_ptr())).write())
-    var addresses: List[Int] = [Int(a.unsafe_ptr()), Int(x.unsafe_ptr()), Int(info.unsafe_ptr())]
-    var sizes: List[Int] = [w, w]
+                              Int(slot[].fm.unsafe_ptr()), model.copy(), system, inverse).write(), slot[].geo_route)
     var table = EntryRef(seam_xd_table(), entry_ref_word(MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR, XD_OPERATION_COUNT))
+    if (slot[].geo_route & GEO_PSEUDO) != 0:
+        var held = List[Float32](length=w + w * w, fill=Float32(0.0))  # the eigenvalues, then the eigenvectors
+        var vals = Int(held.unsafe_ptr())
+        var vecs = vals + 4 * w
+        var eig: List[Int] = [system, vals, vecs]
+        var shape: List[Int] = [w, 0]
+        _ = entry_ref_call(table, XD_EIGH, eig, shape, List[Float64]())
+        _ = len(a)  # read through its address by the decomposition above
+        _run(route, PinvRequest(w, vals, vecs, inverse).write())
+        _ = len(held)
+        return x^
+    var info = List[Float32](length=1, fill=Float32(0.0))
+    var addresses: List[Int] = [system, inverse, Int(info.unsafe_ptr())]
+    var sizes: List[Int] = [w, w]
     _ = entry_ref_call(table, XD_LU_GESV, addresses, sizes, List[Float64]())
     _ = len(a)  # read through its address by the solve above
     geo_exec_check_system(info[0], who)
@@ -861,15 +1142,24 @@ def _krige_execute(slot: _Slot, call: _Call) raises:
     var words = _WP(unsafe_from_address=call[].params)
     var count = call[].param_count
     var d = slot[].d
+    var masked = Int(words[unsafe_offset=_E_STYLE]) == _E_STYLE_MASKED
     var grid = words[unsafe_offset=_E_STYLE] != 0.0
+    # the mask: its three words end the option words, its cells (float64) and then its extents end the call's
+    var mw = option_words - _E_MASK_WORDS
+    var mask_given = words[unsafe_offset=mw] != 0.0
+    var mask_count = Int(words[unsafe_offset=mw + 1]) if mask_given else 0
+    var mask_rank = Int(words[unsafe_offset=mw + 2]) if mask_given else 0
+    if masked and not mask_given:
+        raise Error("OSError: " + who + ": Must specify boolean masking array when style is 'masked'.")
+    geo_refuse_if(mask_given and not masked, who, "mask is read with style 'masked' only")
     # the arrays at the end of the words, in the method's parameter order (module note)
     var total = 0
     for a in range(_E_ARRAYS):  # small-loop(four array headers)
         var h = 3 * a
         if words[unsafe_offset=h] != 0.0:
             total += member_words_f32_slots(Int(words[unsafe_offset=h + 1]) * Int(words[unsafe_offset=h + 2]))
-    var tail = count - total
-    if tail != option_words:
+    var tail = count - total - mask_count - mask_rank
+    if tail != option_words or mask_count < 0:
         raise Error("member ABI: " + who + " takes " + String(option_words) + " option words before its arrays, got "
                     + String(tail))
     var arrays = List[List[Float32]]()
@@ -901,6 +1191,21 @@ def _krige_execute(slot: _Slot, call: _Call) raises:
     var rank = geo_exec_rank(d, grid)
     var tg = geo_target_rows(axes_p, lens, d, nt, grid)  # the target rows (grid: x fastest)
     _ = len(arrays)  # the axes' words, read by the copy above
+    # style 'masked': only the cells the mask keeps are kriged; `cells` lists them in order
+    var grid_cells = nt
+    var cells = List[Int]()
+    if masked:
+        var shape = List[Int]()
+        for a in range(mask_rank):  # small-loop(the mask's axes)
+            shape.append(Int(words[unsafe_offset=count - mask_rank + a]))
+        var left_out = geo_mask_cells(Span(unsafe_ptr=words.unsafe_offset(tail), length=mask_count), shape, lens, who)
+        for t in range(nt):  # native input marshaling: the kept cells' rows closed up, in place
+            if not left_out[t]:
+                var row = len(cells)
+                for f in range(d):
+                    tg[row * d + f] = tg[t * d + f]
+                cells.append(t)
+        nt = max(len(cells), 1)  # (a mask that keeps nothing: the first cell is kriged and written nowhere)
     var cxy = List[Float32](length=2, fill=Float32(0.0))
     if slot[].aniso:
         cxy[0] = slot[].cxy[0]
@@ -916,15 +1221,22 @@ def _krige_execute(slot: _Slot, call: _Call) raises:
             var at = Int(arrays[_E_SPEC].unsafe_ptr()) + s * cols[_E_SPEC] * 4
             if not host_all_finite_f32(_F32P(unsafe_from_address=at), cols[_E_SPEC]):
                 raise Error("Input specified_drift_arrays contains NaN or infinity")
-            geo_exec_check_spec_size(cols[_E_SPEC], nt, who)
-            geo_spec_copy(spec, s, at, nt)
+            geo_exec_check_spec_size(cols[_E_SPEC], grid_cells, who)
+            if masked:
+                for r in range(len(cells)):  # native input marshaling: the kept cells' drift values
+                    spec[s * nt + r] = arrays[_E_SPEC][s * grid_cells + cells[r]]
+            else:
+                geo_spec_copy(spec, s, at, nt)
     var route = call[].route
     var f0 = List[Float32](length=nt * geo_drift_width(m), fill=Float32(0.0))
+    # the targets before the anisotropy transform, which the external drift is read at
+    var raw = tg.copy() if slot[].external else List[Float32]()
     if geo_exec_needs_prep(slot[].aniso, m):
         var none_z = List[Float32](length=1, fill=Float32(0.0))
         _prep(route, tg, nt, d, slot[].aniso, True, cxy, slot[].scaling, slot[].angle, m, slot[].linear, spec, n_spec,
               f0, none_z, False, Float32(0.0))
         _ = len(none_z)
+    _drift_extra(slot, route, tg, raw, nt, m, f0, slot[].aniso, slot[].cxy, who)
     var zvals = List[Float32](length=nt, fill=Float32(0.0))
     var sig = List[Float32](length=nt, fill=Float32(0.0))
     var model = ModelWords(slot[].vkind, slot[].nu, slot[].theta[0], slot[].theta[1], slot[].theta[2])
@@ -933,38 +1245,27 @@ def _krige_execute(slot: _Slot, call: _Call) raises:
         var k = Int(words[unsafe_offset=_E_CLOSEST])
         geo_exec_check_closest(k, m, n, who)
         var status = List[Int32](length=nt, fill=Int32(0))
+        # PyKrige's moving window solves each target's own system and never takes the pseudo-inverse
+        var window = slot[].geo_route & (GEO_GENERAL | GEO_SPHERE) if (slot[].geo_route & GEO_SPHERE) != 0 else 0
         _run(route, LocalRequest(n, d, Int(slot[].pos.unsafe_ptr()), m, Int(slot[].fm.unsafe_ptr()),
                                  Int(slot[].z.unsafe_ptr()), model.copy(), slot[].exact, slot[].offset, k, nt,
                                  Int(tg.unsafe_ptr()), Int(f0.unsafe_ptr()), Int(zvals.unsafe_ptr()),
-                                 Int(sig.unsafe_ptr()), Int(status.unsafe_ptr())).write())
-        geo_exec_check_local_status(status, nt, who, slot[].vkind == MODEL_HOLE_EFFECT)
-    elif slot[].vkind == MODEL_HOLE_EFFECT:
+                                 Int(sig.unsafe_ptr()), Int(status.unsafe_ptr())).write(), window)
+        geo_exec_check_local_status(status, nt, who, window != 0 or slot[].vkind == MODEL_HOLE_EFFECT)
+    elif slot[].vkind == MODEL_HOLE_EFFECT or slot[].geo_route != 0:
         if not slot[].has_factor:
             slot[].lmat = _system_inverse(slot, route, model, who)
             slot[].has_factor = True
         _run(route, PredictRequest(n, d, Int(slot[].pos.unsafe_ptr()), m, Int(slot[].lmat.unsafe_ptr()),
                                    Int(slot[].z.unsafe_ptr()), 0, 0, model.copy(), slot[].exact, slot[].offset, nt,
                                    Int(tg.unsafe_ptr()), Int(f0.unsafe_ptr()), Int(zvals.unsafe_ptr()),
-                                   Int(sig.unsafe_ptr())).write())
+                                   Int(sig.unsafe_ptr())).write(), slot[].geo_route)
     else:
         if not slot[].has_factor:
             # global kriging: the factor of the data covariance, computed once per fitted state and kept
-            var w1 = m + 1
-            var gr = List[Float32](length=n * w1, fill=Float32(0.0))
-            geo_factor_rhs(Int(gr.unsafe_ptr()), Int(slot[].fm.unsafe_ptr()), Int(slot[].z.unsafe_ptr()), n, m)
-            var la = List[Float32](length=max(m * m, 1), fill=Float32(0.0))
-            var beta = List[Float32](length=geo_drift_width(m), fill=Float32(0.0))
-            var lmat = List[Float32](length=n * n, fill=Float32(0.0))
-            var info = List[Int64](length=1, fill=Int64(0))
-            _run(route, FactorRequest(n, d, Int(slot[].pos.unsafe_ptr()), m, Int(gr.unsafe_ptr()), model.copy(),
-                                      Int(lmat.unsafe_ptr()), Int(beta.unsafe_ptr()), Int(la.unsafe_ptr()),
-                                      Int(info.unsafe_ptr())).write())
-            geo_exec_check_factor(info[0], who)
-            slot[].gr = gr^
-            slot[].la = la^
-            slot[].beta = beta^
-            slot[].lmat = lmat^
-            slot[].has_factor = True
+            var factor = _KrigeFactor()
+            _krige_factor(factor, route, model, d, m, slot[].pos, slot[].z, slot[].fm, n, who)
+            _take_factor(slot, factor)
         _run(route, PredictRequest(n, d, Int(slot[].pos.unsafe_ptr()), m, Int(slot[].lmat.unsafe_ptr()),
                                    Int(slot[].gr.unsafe_ptr()), Int(slot[].beta.unsafe_ptr()),
                                    Int(slot[].la.unsafe_ptr()), model.copy(), slot[].exact, slot[].offset, nt,
@@ -977,6 +1278,16 @@ def _krige_execute(slot: _Slot, call: _Call) raises:
     # the result's shape, the door's (bindings/geostat_door.mojo:697-706: geo_exec_rank, geo_exec_dim): one row of
     # points (rank 1), PyKrige's (ny, nx) grid (rank 2), (nz, ny, nx) for a three-dimensional grid (rank 3: rows nz,
     # each row ny steps of nx, the export's `steps`)
+    if masked:
+        # the whole grid again: NaN in the cells left out (PyKrige's masked cells)
+        var z_all = List[Float32](length=grid_cells, fill=nan[DType.float32]())
+        var s_all = List[Float32](length=grid_cells, fill=nan[DType.float32]())
+        for r in range(len(cells)):  # native result publication: one word a kept cell
+            z_all[cells[r]] = zvals[r]
+            s_all[cells[r]] = sig[r]
+        zvals = z_all^
+        sig = s_all^
+        nt = grid_cells
     var out_rows = 1
     var out_cols = nt
     var out_steps = 0
@@ -1020,6 +1331,8 @@ def _block_of_index(est: Int, index: Int) raises -> Int:
             return GEO_BLOCK_POS
         if index == 5:
             return GEO_BLOCK_DATA
+        if index == 6 and est == GEO_EST_UNIVERSAL:
+            return GEO_BLOCK_RAW
     raise Error("member ABI: a " + _est_name(est) + " member has no block of index " + String(index))
 
 
@@ -1033,7 +1346,7 @@ def _export(slot: _Slot, call: _Call) raises:
     var est = slot[].est
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         call[].block = _block_of_index(est, call[].block)
-        call[].out_cols = 2 if est == GEO_EST_VARIOGRAM else 6
+        call[].out_cols = 2 if est == GEO_EST_VARIOGRAM else (7 if est == GEO_EST_UNIVERSAL else 6)
     var block = call[].block
     if not slot[].fitted:
         var attr = String("variogram_model_parameters_") if block == GEO_BLOCK_PARAMS else String("psill_")
@@ -1055,6 +1368,14 @@ def _export(slot: _Slot, call: _Call) raises:
             call[].dst = _f32_view(slot[].zin, 1, len(slot[].zin))
         else:
             call[].dst = _f32_view(slot[].z, 1, len(slot[].z))
+    elif est == GEO_EST_UNIVERSAL and block == GEO_BLOCK_RAW:
+        call[].dst = _f32_view(slot[].raw, slot[].n, slot[].d)
+    elif est != GEO_EST_VARIOGRAM and block == GEO_BLOCK_DELTA:
+        call[].dst = _f32_view(slot[].stat_delta, 1, len(slot[].stat_delta))
+    elif est != GEO_EST_VARIOGRAM and block == GEO_BLOCK_SIGMA:
+        call[].dst = _f32_view(slot[].stat_sigma, 1, len(slot[].stat_sigma))
+    elif est != GEO_EST_VARIOGRAM and block == GEO_BLOCK_EPSILON:
+        call[].dst = _f32_view(slot[].stat_epsilon, 1, len(slot[].stat_epsilon))
     elif est != GEO_EST_VARIOGRAM and (block == GEO_BLOCK_VALUES or block == GEO_BLOCK_VARIANCE):
         if slot[].out_rows * slot[].out_cols <= 0:
             raise Error("ValueError: mojolearn core: " + _est_name(est) + " has no execute output yet: call execute "
@@ -1111,7 +1432,7 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].fitted = False
         var source = _WP(unsafe_from_address=x.data)
         var scalars = List[Float64](length=want, fill=0.0)
-        for i in range(want):  # small-loop(five or six scalar words)
+        for i in range(want):  # small-loop(six or eight scalar words)
             scalars[i] = source[unsafe_offset=i]
         slot[].scalars = scalars^
     elif est != GEO_EST_VARIOGRAM and block == GEO_BLOCK_LAGS:
@@ -1127,6 +1448,9 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].fitted = False
         slot[].pos = _import_f32(x, who, "coordinates")
         slot[].n = x.rows
+    elif est == GEO_EST_UNIVERSAL and block == GEO_BLOCK_RAW:
+        slot[].fitted = False
+        slot[].raw = _import_f32(x, who, "coordinates as given")
     elif est != GEO_EST_VARIOGRAM and block == GEO_BLOCK_DATA:
         slot[].fitted = False
         # held in `zin` until DONE (the values as given; `_krige_store` makes z, minus the mean for SimpleKriging)
@@ -1143,7 +1467,7 @@ def _import(slot: _Slot, call: _Call) raises:
     var n = slot[].n
     var d = slot[].d
     if (n <= 0 or len(slot[].pos) != n * d or len(slot[].zin) != n or len(slot[].theta) != 3
-            or len(slot[].scalars) != _K_SCALARS):
+            or len(slot[].scalars) != _K_SCALARS or (est == GEO_EST_UNIVERSAL and len(slot[].raw) != n * d)):
         raise Error("member ABI: a fitted " + who + " state needs its parameters, lags, semivariance, scalars, "
                     + "coordinates and data blocks (" + String(n) + " points)")
     geo_check_params(slot[].vkind, slot[].theta[0], slot[].theta[1], slot[].theta[2], who)
@@ -1162,8 +1486,10 @@ def _import(slot: _Slot, call: _Call) raises:
     swap(sv, slot[].sv)
     swap(theta, slot[].theta)
     swap(scalars, slot[].scalars)
+    var raw = List[Float32]()
+    swap(raw, slot[].raw)
     _krige_store(slot, call[].route, pos^, z^, n, cxy^, geo_aniso(slot[].scaling, slot[].angle), slot[].nu, lags^,
-                 sv^, theta^, scalars^)
+                 sv^, theta^, scalars^, raw^)
 
 
 def _capabilities(call: _Call) raises -> Int:

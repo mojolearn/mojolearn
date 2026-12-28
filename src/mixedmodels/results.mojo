@@ -48,12 +48,12 @@ def mm_coef_table(params: List[Float64], cov: List[Float64], p: Int) -> MmCoefTa
     return MmCoefTable(bse^, tv^, pv^)
 
 
-def mm_lmm_criteria(objective: Float64, reml: Bool, p: Int, q: Int, n: Int) -> Tuple[Float64, Float64, Float64]:
-    """(llf, aic, bic) of a MixedLM fit (module note)."""
+def mm_lmm_criteria(objective: Float64, reml: Bool, p: Int, q: Int, n: Int, more: Int = 0) -> Tuple[Float64, Float64, Float64]:
+    """(llf, aic, bic) of a MixedLM fit (module note); `more`: its variance components less the parameters held fixed."""
     var llf = mul(-0.5, objective)
     if reml:
         return (llf, mm_nan(), mm_nan())
-    var k = p + mm_theta_count(q) + 1
+    var k = p + mm_theta_count(q) + 1 + more
     var aic = mul(-2.0, llf) + mul(2.0, Float64(k))
     var bic = mul(-2.0, llf) + mul(Float64(k), logd(Float64(n)))
     return (llf, aic, bic)

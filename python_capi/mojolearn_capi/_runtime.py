@@ -3308,8 +3308,9 @@ def _pack(named, key, x, vtype):
             _array_value(named, key, _VALUE["array"], x)
         elif seq:
             # lane py-thin (core10 M5): a tuple / list that is not all numbers and not all str (a bool or a str among
-            # numbers) reaches the core as a TREE, which refuses it in the param's item words (was this TypeError)
-            _pack_tree(named, key, list(x))
+            # numbers) reaches the core as a TREE, which refuses it in the param's item words (was this TypeError). An
+            # array inside it goes as the list of its numbers, as in a dict above: GEE's constraint=(L, R) of two arrays
+            _pack_tree(named, key, _tree_lists(list(x)))
         elif callable(x):
             # ABI 11 (decision (s)): a Python callable is never called; it travels as CALLABLE with its repr, and the
             # core refuses it in the parameter's own words (never this adapter). (fix-py audit: the repr is C's own
@@ -6346,6 +6347,15 @@ def _set_docs(cls, docs, doc):
 # schema "staged_by", core/member_present_entry.mojo `_stages_of`, for every adapter.)
 
 
+def _masked_answer(style, value):
+    """A kriging's execute with style 'masked' in PyKrige's form: its outputs as numpy masked arrays, the cells the mask
+    left out (NaN in the core's answer) masked. Another style's answer, or any without numpy, as the core gave it.
+    Layout only, once per call."""
+    if _np is None or type(style) is not str or style != "masked":
+        return value
+    return type(value)(*(_np.ma.array(v, mask=_np.isnan(v)) for v in value))
+
+
 def _answer_form(value, form, *args):
     """Lane wiring-core: a method's answer in a Python container the manifest names (layout only): "dict_of" (the
     RESULT's named fields as a dict), "list" (an array's elements as a list), "namespace" (the fields as a
@@ -8266,10 +8276,27 @@ class _Estimator:
             _raise("estimator_method_for", rc)
         return chosen.value
 
-    def _flag(self, value, names):
+    def _flag(self, value, names, level=None, fitted=False):
         """A python_flags call's answer in Python's tuple order (lack-a W2): `value` the flag method's outputs (a
-        named tuple, attribute access by output name), `names` the order Python returns them in."""
-        return tuple(getattr(value, n) for n in names)
+        named tuple, attribute access by output name), `names` the order Python returns them in. A forecaster's bounds
+        ("lo" among the names) are statsforecast's dict: 'mean', 'fitted', then an entry a level, 'lo-95' .. 'hi-95' and
+        'fitted-lo-95' .. 'fitted-hi-95', its key the level as it was given. The outputs a call did not ask are absent
+        from `value`, the others in the order of `names`. Layout only: views of the bounds' last axis."""
+        if "lo" not in names:
+            return tuple(getattr(value, n) for n in names)
+        levels = level.tolist() if hasattr(level, "tolist") else level
+        levels = [] if levels is None else (list(levels) if isinstance(levels, (list, tuple)) else [levels])
+        present = [n for n in names if (levels or n in ("mean", "fitted")) and (fitted or not n.startswith("fitted"))]
+        held = dict(zip(present, value))
+        out = {n: held[n] for n in ("mean", "fitted") if n in held}
+        order = sorted(range(len(levels)), key=lambda k: levels[k])
+        for prefix, low, high in (("", "lo", "hi"), ("fitted-", "fitted_lo", "fitted_hi")):
+            if low in held:
+                for k in reversed(order):  # driver-loop: over the asked levels, the widest interval first
+                    out["%slo-%s" % (prefix, levels[k])] = held[low][..., k]
+                for k in order:
+                    out["%shi-%s" % (prefix, levels[k])] = held[high][..., k]
+        return out
 
     def _shape_result(self, slot, fields, value, gone=()):
         """The Python form of a RESULT: a grid's candidates as dicts of the caller's own values, a splitter's folds as

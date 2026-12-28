@@ -8,12 +8,11 @@ ElasticNetCV and IsotonicRegression; and the classifiers RidgeClassifier and Log
 One entry, `xlinear_member_v2`, published by each x_linear image
 (`xlinear_member_publish`, beside its operations table). It runs the family's
 existing typed RUN (x_linear/door_run.mojo `xl_fit_run`, `xl_huber_fit_run`,
-`xl_decision_run`, `xl_r2_run`) over the entries of the `DeviceRoute` the
-estimator's own doors resolve: `entry` the x_linear operations entry (fit and
-decision), `fifth` the metrics image's R^2 entry of the route's tier and
-device (filled by the caller's admission when that image is loaded; without
-it score is refused in words and the caller predicts and runs its own
-metric). No kernel is touched.
+`xl_decision_run`, `xl_deviance_run`) over the entries of the `DeviceRoute` the
+estimator's own doors resolve: `entry` the x_linear operations entry (fit,
+decision and a generalized linear regressor's score), `fifth` the metrics
+image's R^2 entry of the route's tier and device (RidgeCV's splits). The other
+regressors' score is the library's one R^2 body (core/seam_metrics.mojo).
 
 Kinds (the second word of each class's `_mojolearn_member`): 0
 PoissonRegressor, 1 GammaRegressor, 2 TweedieRegressor, 3 HuberRegressor,
@@ -96,7 +95,8 @@ rows from the fold slot on the device, lane vdf-scope-linear3); y, THE GIVEN y a
 rows x 1: link(X @ coef + intercept) for kinds 0..2, X @ coef + intercept
 for the others; with MEMBER_X_UNTESTED the decision entry tests X's words and
 a non-finite X is refused in scikit-learn's words. SCORE is R^2 of that prediction (unweighted; a weighted score
-is not published). A GLM's targets outside its loss's range are refused after
+is not published), and for kinds 0..2 D^2, the fraction of the family's deviance explained (`_glm_score`; sample_weight
+is read). A GLM's targets outside its loss's range are refused after
 the fit, in the estimator's words.
 
 CLASSIFIER (kind 9): y is the caller's int32 class codes 0..classes-1
@@ -224,7 +224,10 @@ from core.member_abi import MEMBER_NONE  # lane w708: LogisticRegressionCV's leg
 from core.member_history import fit_option  # lane w708: RidgeClassifier's max_iter and tol words
 from core.member_notice_code_ridge_positive import MEMBER_NOTICE_RIDGE_POSITIVE_CUT  # lane w708: a leaf
 from x_linear.ridge_words import ridge_positive_cap  # RidgeClassifier's positive=True (lane w708)
-from glm.linear_boundary_run import linear_r2_targets  # Ridge's R^2 of several targets, the one body
+from core.seam_metrics import seam_score_r2_weighted  # the library's one R^2 body
+from core.reg_check_weights import reg_check_weights
+from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
+from x_linear.door_run import xl_deviance_run
 from x_linear.door_run import xl_ridge_per_target_at, xl_ridge_target_columns
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.device_route import DEVICE_GPU
@@ -251,7 +254,7 @@ from x_linear.door_run import (
     ALGO_ENETCV, ALGO_LOGCV, ALGO_ISOTONIC, ALGO_ISOTONIC_PREDICT, ROWS_LRCV_PROBA, XlClassPrepRequest,
     xl_logcv_fit_run, xl_isotonic_fit_run, xl_class_fit_run,
     ALGO_RIDGE, xl_run_block, XlRidgeCvRequest, xl_ridge_out, xl_ridge_singular, xl_ridge_cv_plain_run,
-    xl_ridge_cv_kfold_run, XlFitRequest, XlDecisionRequest, xl_fit_run, xl_huber_fit_run, xl_decision_run, xl_r2_run, xl_lbfgs_work,
+    xl_ridge_cv_kfold_run, XlFitRequest, XlDecisionRequest, xl_fit_run, xl_huber_fit_run, xl_decision_run, xl_lbfgs_work,
     XlBayesStdRequest, xl_bayes_std_run, xl_ard_kept_run, xl_slot_x_held, xl_run_status_refuse,
 )
 # lane w747a: QuantileRegressor's solver words that name methods of scipy's linprog (the linear program's fit)
@@ -662,6 +665,9 @@ def _capabilities(kind: Int) -> Int:
     if kind != XL_MEMBER_ISOTONIC:
         # IsotonicRegression has no score method and no coefficients.
         bits |= MEMBER_CAN_SCORE | MEMBER_CAN_COEF
+    if kind <= 2:
+        # the generalized linear regressors' D^2 takes sample_weight (`_glm_score`)
+        bits |= MEMBER_CAN_WEIGHTED_SCORE
     if _weighted(kind):
         bits |= MEMBER_CAN_SAMPLE_WEIGHT
     if kind < 0 or _classifier(kind):
@@ -2768,10 +2774,9 @@ def _score(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot)
     if _kind(slot) == XL_MEMBER_ISOTONIC:
         member_unsupported(estimator, MEMBER_OP_SCORE)
-    var route = call[].route
     _dense(call[].y, "y", estimator)
     if slot[].outputs > 1:
-        # RidgeCV of several targets (lane w708): r2_score's uniform average over them, Ridge's body
+        # RidgeCV of several targets (lane w708): r2_score's uniform average over them
         if call[].y.cols != slot[].outputs or call[].y.rows != call[].x.rows:
             raise Error("ValueError: a " + estimator + " member scores its " + String(slot[].outputs) + " targets")
         if call[].weights.rows > 0:
@@ -2779,21 +2784,64 @@ def _score(slot: _SlotP, call: _CallP) raises:
                 + " member is not published; the caller predicts and runs its own weighted metric")
         var predictions = List[Float32](length=max(call[].x.rows * slot[].outputs, 1), fill=0.0)
         _predict_into(slot, call, Int(predictions.unsafe_ptr()))
-        call[].value = linear_r2_targets(call[].y.data, Int(predictions.unsafe_ptr()), call[].x.rows, slot[].outputs)
+        call[].value = seam_score_r2_weighted(call[].y.data, Int(predictions.unsafe_ptr()), call[].x.rows,
+                                              slot[].outputs, 0)
         _ = len(predictions)  # read through its address above
         return
     if call[].y.cols != 1 or call[].y.rows != call[].x.rows:
         raise Error("ValueError: y must be 1-D with one entry per row of X")
+    if _kind(slot) <= 2:
+        _glm_score(slot, call)
+        return
     if call[].weights.rows > 0:
         raise Error("NotImplementedError: mojolearn: a weighted score of a " + estimator
             + " member is not published; the caller predicts and runs its own weighted metric")
-    if not route.has_fifth:
-        raise Error("ImportError: mojolearn: the " + estimator + " member's score needs the metrics R^2 entry on its route")
-    var prediction = List[Float32](length=call[].x.rows, fill=0.0)
+    var prediction = List[Float32](length=max(call[].x.rows, 1), fill=0.0)
     _predict_into(slot, call, Int(prediction.unsafe_ptr()))
-    call[].value = xl_r2_run(route.fifth.call, entry_ref_unresolved(), call[].y.data, Int(prediction.unsafe_ptr()),
-        0, call[].x.rows, True)
-    _ = prediction^
+    # the library's one R^2 body, float64 (metricsfn/member_score.mojo)
+    call[].value = seam_score_r2_weighted(call[].y.data, Int(prediction.unsafe_ptr()), call[].x.rows, 1, 0)
+    _ = len(prediction)  # read through its address above
+
+
+def _glm_score(slot: _SlotP, call: _CallP) raises:
+    """PoissonRegressor's, GammaRegressor's and TweedieRegressor's score: D^2, the fraction of their own family's
+    deviance explained (scikit-learn's `_GeneralizedLinearRegressor.score`; R^2 for power 0 alone), weighted when the
+    call gives sample_weight. The predictor, the null model's mean and both deviances run on the route's column
+    (XL_OP_DEVIANCE, x_linear/deviance.mojo); four float64 sums come home. y is one dense host column of x.rows
+    (`_score` checked it)."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+    _whole(call, estimator)
+    _dense(call[].x, "X", estimator)
+    var rows = call[].x.rows
+    if call[].x.cols != slot[].features:
+        raise Error("ValueError: X has " + String(call[].x.cols) + " features, but " + estimator
+            + " is expecting " + String(slot[].features) + " features as input.")
+    if rows == 0:
+        raise Error("ValueError: Found array with 0 sample(s) while a minimum of 1 is required.")
+    if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].y.data), rows):
+        raise Error("ValueError: mojolearn score: y_true contains NaN or infinity")
+    var weights = 0
+    if call[].weights.rows > 0:
+        _dense(call[].weights, "sample_weight", estimator)
+        if call[].weights.rows != rows or call[].weights.cols != 1:
+            raise Error("ValueError: sample_weight and X have different numbers of rows")
+        reg_check_weights(call[].weights.data, rows, "score")
+        weights = call[].weights.data
+    # MEMBER_X_UNTESTED: X's deferred finite word, as `_predict_into`
+    var status = List[Int32]()
+    var status_at = 0
+    if (call[].flags & MEMBER_X_UNTESTED) != 0:
+        status = List[Int32](length=1, fill=0)
+        status_at = Int(status.unsafe_ptr())
+    var scored = xl_deviance_run(call[].route.entry.call, call[].x.data, Int(slot[].block.unsafe_ptr()),
+        call[].y.data, weights, rows, call[].x.cols, slot[].params[3] == 1.0, status_at, slot[].params[4])
+    xl_run_status_refuse(status_at, estimator)
+    _ = len(status)
+    if not scored.ranged:
+        raise Error("Some value(s) of y are out of the valid range of the loss '" + _loss_name(slot) + "'.")
+    call[].value = scored.d2
 
 
 def _outlier_words(slot: _SlotP):
@@ -4529,11 +4577,6 @@ def _xlinear_member(operation: Int, address: Int) raises -> Int:
         var bits = _capabilities(_kind(asked))
         bits |= _reads_given(_kind(asked), _F64P(unsafe_from_address=Int(asked[].params.unsafe_ptr())),
                              len(asked[].params))
-        if not _classifier(_kind(asked)) and not call[].route.has_fifth:
-            # A regressor's score is the metrics image's R^2 entry: without it
-            # on the route the score would be refused at RUN, so it is not
-            # advertised (the caller predicts and runs its own metric).
-            bits &= ~MEMBER_CAN_SCORE
         # MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE (lane vdf-scope-linear2):
         # every x_linear fit and decision of an image with XL_HAS_SLOT_X reads
         # THE FOLD X WORD; `_fold_op`.

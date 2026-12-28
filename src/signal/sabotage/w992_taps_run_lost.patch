@@ -1,0 +1,8 @@
+diff --git a/signal/taps_back.mojo b/signal/taps_back.mojo
+--- a/signal/taps_back.mojo
++++ b/signal/taps_back.mojo
+@@ -99,3 +99,3 @@
+     var acc = Float32(0)
+-    for i in range(start, min(start + TREND_CHUNK, before)):  # the sums, ascending
++    for i in range(start + 1, min(start + TREND_CHUNK, before)):  # SABOTAGE w992-taps-run-lost: each sum's first run left out
+         acc = ftz(src.unsafe_load(k * before + i) + acc)

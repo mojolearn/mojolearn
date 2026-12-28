@@ -21,7 +21,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from sequence.exec_device import DeviceExec
 from sequence.mlp_fit import MLPStep
-from sequence.model_device_dispatch import seq_x_slot_resolve
+from sequence.seq_x_slot import seq_x_slot_resolve  # audit w981a: without the Sequential's table beside it
 from sequence.neural_model_dispatch import NeuralModelRequest
 from sequence.neural_model_ops import MLP_PREDICT
 from sequence.operand_model_run import operand_model_execute, operand_model_refusal, operand_model_served

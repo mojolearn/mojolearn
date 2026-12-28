@@ -27,30 +27,52 @@ comptime REDUCE_MEAN = 2
 # ---------------------------------------------------------------- normalize
 
 
-struct Normal(Movable):
-    """scipy's normalize: `rows` numerators of `cols` coefficients, one a row, over a denominator of leading one."""
-    var num: List[Float64]
+def real_parts(values: List[C64]) -> List[Float64]:
+    """The real parts, of numbers whose imaginary parts are 0."""
+    var v = List[Float64](capacity=len(values))
+    for i in range(len(values)):  # small-loop(a filter's numbers)
+        v.append(values[i].re)
+    return v^
+
+
+@always_inline
+def _over(v: C64, lead: C64) -> C64:
+    """v / lead, one division a part where lead is real: a real filter's words are those of real arithmetic."""
+    if lead.im == 0.0:
+        return C64(v.re / lead.re, v.im / lead.re)
+    return c64_div(v, lead)
+
+
+@always_inline
+def _size(v: C64) -> Float64:
+    return abs(v.re) if v.im == 0.0 else c64_abs(v)
+
+
+struct ComplexNormal(Movable):
+    """scipy's normalize: `rows` numerators of `cols` coefficients, one a row, over a denominator of leading one. The one body,
+    for real coefficients and complex ones."""
+    var num: List[C64]
     var rows: Int
     var cols: Int
-    var den: List[Float64]
+    var den: List[C64]
     var bad: Bool
 
-    def __init__(out self, b: List[Float64], rows: Int, cols: Int, a: List[Float64], own: Bool = False) raises:
+    def __init__(out self, b: List[C64], rows: Int, cols: Int, a: List[C64], own: Bool = False) raises:
         """own: a numerator that a change of form made, whose leading coefficients are 0 to 1e-14 of its largest where that is
         below 1 (lane w834): a fast sampling's lies below SciPy's 1e-14 whole, and all of it but its last number was dropped."""
-        self.num = List[Float64]()
+        self.num = List[C64]()
         self.rows = rows
         self.cols = cols
-        self.den = List[Float64]()
+        self.den = List[C64]()
         self.bad = False
         var start = 0
-        while start < len(a) and a[start] == 0.0:  # small-loop(the denominator's coefficients)
+        while start < len(a) and c64_is_zero(a[start]):  # small-loop(the denominator's coefficients)
             start += 1
         if start == len(a):
             raise Error("ValueError: Denominator must have at least on nonzero element.")
         var lead = a[start]
         for i in range(start, len(a)):  # small-loop(the denominator's coefficients)
-            self.den.append(a[i] / lead)
+            self.den.append(_over(a[i], lead))
         # the numerator's leading columns that are zero to 1e-14, all but the last one
         var drop = 0
         var small = True
@@ -58,11 +80,11 @@ struct Normal(Movable):
         if own:
             var most = Float64(0)
             for i in range(len(b)):  # small-loop(the numerator's coefficients)
-                most = max(most, abs(b[i] / lead))
+                most = max(most, _size(_over(b[i], lead)))
             least = m64(least, min(most, Float64(1)))
         while drop < cols and small:  # small-loop(the numerator's columns)
             for r in range(rows):  # small-loop(the outputs)
-                if not (abs(b[r * cols + drop] / lead) <= least):
+                if not (_size(_over(b[r * cols + drop], lead)) <= least):
                     small = False
             if small:
                 drop += 1
@@ -72,7 +94,24 @@ struct Normal(Movable):
         self.cols = cols - drop
         for r in range(rows):  # small-loop(the outputs)
             for j in range(drop, cols):  # small-loop(the numerator's coefficients)
-                self.num.append(b[r * cols + j] / lead)
+                self.num.append(_over(b[r * cols + j], lead))
+
+
+struct Normal(Movable):
+    """`ComplexNormal` of real coefficients (own: as there)."""
+    var num: List[Float64]
+    var rows: Int
+    var cols: Int
+    var den: List[Float64]
+    var bad: Bool
+
+    def __init__(out self, b: List[Float64], rows: Int, cols: Int, a: List[Float64], own: Bool = False) raises:
+        var n = ComplexNormal(poly_real(b), rows, cols, poly_real(a), own)
+        self.num = real_parts(n.num)
+        self.rows = rows
+        self.cols = n.cols
+        self.den = real_parts(n.den)
+        self.bad = n.bad
 
 
 comptime BAD_COEFFICIENTS = "Badly conditioned filter coefficients (numerator): the results may be meaningless"
@@ -82,28 +121,37 @@ comptime BAD_COEFFICIENTS = "Badly conditioned filter coefficients (numerator): 
 
 
 struct RootForm(Movable):
-    """A transfer function's zeros and poles, and its gain."""
+    """A transfer function's zeros and poles, and its gain (k_im: its imaginary part, 0 for real coefficients)."""
     var z: List[C64]
     var p: List[C64]
     var k: Float64
+    var k_im: Float64
     var bad: Bool
 
     def __init__(out self):
         self.z = List[C64]()
         self.p = List[C64]()
         self.k = Float64(1)
+        self.k_im = Float64(0)
         self.bad = False
 
 
-def tf_roots(b: List[Float64], a: List[Float64], own: Bool = False) raises -> RootForm:
-    """tf2zpk of one numerator (own: `Normal`'s)."""
-    var n = Normal(b, 1, len(b), a, own)
+def complex_tf_roots(b: List[C64], a: List[C64], own: Bool = False) raises -> RootForm:
+    """tf2zpk of one numerator, real or complex (own: `ComplexNormal`'s)."""
+    var n = ComplexNormal(b, 1, len(b), a, own)
     var f = RootForm()
     f.bad = n.bad
-    f.k = n.num[0] if len(n.num) > 0 else Float64(0)
-    f.z = poly_roots(poly_real(n.num))
-    f.p = poly_roots(poly_real(n.den))
+    var gain = n.num[0] if len(n.num) > 0 else POLY_ZERO
+    f.k = gain.re
+    f.k_im = gain.im
+    f.z = poly_roots(n.num)
+    f.p = poly_roots(n.den)
     return f^
+
+
+def tf_roots(b: List[Float64], a: List[Float64], own: Bool = False) raises -> RootForm:
+    """`complex_tf_roots` of real coefficients."""
+    return complex_tf_roots(poly_real(b), poly_real(a), own)
 
 
 def sos_roots(sos: List[Float64], sections: Int) raises -> RootForm:
@@ -181,33 +229,63 @@ def states_given(ax: FnArray, bx: FnArray, cx: FnArray, dx: FnArray) raises -> S
     return s^
 
 
-def tf_states(b: List[Float64], rows: Int, cols: Int, a: List[Float64]) raises -> StateForm:
-    """tf2ss: the controller canonical form."""
-    var f = Normal(b, rows, cols, a)
+struct ComplexStates(Movable):
+    """`StateForm` of one input, its numbers complex."""
+    var a: List[C64]
+    var b: List[C64]
+    var c: List[C64]
+    var d: List[C64]
+    var n: Int
+    var outputs: Int
+    var bad: Bool
+
+    def __init__(out self, n: Int, outputs: Int, bad: Bool):
+        self.a = List[C64](length=n * n, fill=POLY_ZERO)
+        self.b = List[C64](length=n, fill=POLY_ZERO)
+        self.c = List[C64](length=outputs * n, fill=POLY_ZERO)
+        self.d = List[C64](length=outputs, fill=POLY_ZERO)
+        self.n = n
+        self.outputs = outputs
+        self.bad = bad
+
+
+def complex_tf_states(b: List[C64], rows: Int, cols: Int, a: List[C64]) raises -> ComplexStates:
+    """tf2ss: the controller canonical form, of real coefficients or complex ones."""
+    var f = ComplexNormal(b, rows, cols, a)
     var k = len(f.den)
     if f.cols > k:
         raise Error("ValueError: Improper transfer function. `num` is longer than `den`.")
     if k == 1:
         # no state: SciPy's one zero state
-        var still = StateForm(1, 1, rows)
+        var still = ComplexStates(1, rows, f.bad)
         for r in range(rows):  # small-loop(the outputs)
             still.d[r] = f.num[r * f.cols]
-        still.bad = f.bad
         return still^
-    var s = StateForm(k - 1, 1, rows)
-    s.bad = f.bad
+    var s = ComplexStates(k - 1, rows, f.bad)
     for j in range(k - 1):  # small-loop(the states)
-        s.a[j] = -f.den[j + 1]
+        s.a[j] = c64_neg(f.den[j + 1])
         if j < k - 2:
-            s.a[(j + 1) * (k - 1) + j] = Float64(1)
-    s.b[0] = Float64(1)
+            s.a[(j + 1) * (k - 1) + j] = POLY_ONE
+    s.b[0] = POLY_ONE
     var pad = k - f.cols
     for r in range(rows):  # small-loop(the outputs)
-        var d = f.num[r * f.cols] if pad == 0 else Float64(0)
+        var d = f.num[r * f.cols] if pad == 0 else POLY_ZERO
         s.d[r] = d
         for j in range(k - 1):  # small-loop(the states)
-            var v = f.num[r * f.cols + j + 1 - pad] if j + 1 >= pad else Float64(0)
-            s.c[r * (k - 1) + j] = v - m64(d, f.den[j + 1])
+            var v = f.num[r * f.cols + j + 1 - pad] if j + 1 >= pad else POLY_ZERO
+            s.c[r * (k - 1) + j] = c64_sub(v, c64_mul(d, f.den[j + 1]))
+    return s^
+
+
+def tf_states(b: List[Float64], rows: Int, cols: Int, a: List[Float64]) raises -> StateForm:
+    """`complex_tf_states` of real coefficients."""
+    var f = complex_tf_states(poly_real(b), rows, cols, poly_real(a))
+    var s = StateForm(f.n, 1, rows)
+    s.a = real_parts(f.a)
+    s.b = real_parts(f.b)
+    s.c = real_parts(f.c)
+    s.d = real_parts(f.d)
+    s.bad = f.bad
     return s^
 
 

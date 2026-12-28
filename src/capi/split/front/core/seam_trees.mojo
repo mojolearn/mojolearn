@@ -6,5 +6,6 @@ SPLIT_OP_SEAM; capi/split/unit_trees.mojo answers with the direct call). Imports
 
 
 def seam_explain_publish_late() raises:
-    """Nothing here: the trees unit publishes Explain's member entry at its HELLO, before any route or load of it."""
+    """Nothing here: the unit that holds the Explain family (capi/split/unit_explain.mojo since lane w981; the trees
+    unit before) publishes Explain's member entry at its HELLO, before any route or load of it."""
     pass

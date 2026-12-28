@@ -11,7 +11,7 @@ The cases are independent: pytest-xdist splits them (`-n auto`) when it is insta
 from __future__ import annotations
 
 import gzip
-import importlib.util
+import importlib
 import json
 import re
 import sys
@@ -23,10 +23,8 @@ sys.path[:0] = [str(ROOT / "tools"), str(OPS)]
 
 
 def _load(name):
-    spec = importlib.util.spec_from_file_location(name, OPS / (name + ".py"))
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
+    mod = importlib.import_module(name)   # (never a second copy: test_check_tiers.py says why)
+    assert Path(mod.__file__).resolve() == OPS / (name + ".py")
     return mod
 
 
@@ -214,6 +212,17 @@ def test_the_cpu_write_puts_the_verify_rows_times_beside_verdicts(tmp_path, caps
     assert "OVER BUDGET PCA 12.000 s" in capsys.readouterr().out
     assert "## Verify times" in vt.times_section(dest)
     assert vt.write_verify_times(tmp_path / "empty", {}) == ""
+
+
+def test_a_one_unit_answer_gives_the_whole_runs_lines(tmp_path, capsys):
+    # audit w984a: tools/ops/capi_smoke.sh MOJOLEARN_VERIFY_EACH; the answer's "report" is the evidence document
+    good, bad = tmp_path / "a.json", tmp_path / "b.json"
+    good.write_text(json.dumps({"lines": [], "exit": 0, "report": _doc([_cell("KMeans", 2_000_000)])}))
+    bad.write_text("{")
+    assert VT.lane_lines(good.read_text()) == [_log_line("KMeans", 2.0)]
+    assert VT.main(["--lane-lines", str(good)]) == 0
+    assert VT.rows_from_log(capsys.readouterr().out, {}) == [("KMeans", "-", 0.002, "matched")]
+    assert VT.main(["--lane-lines", str(good), str(bad)]) == 1 and "b.json was not read" in capsys.readouterr().out
 
 
 def test_the_release_record_derives_each_columns_times_file(tmp_path):

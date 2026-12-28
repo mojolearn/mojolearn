@@ -60,7 +60,7 @@ THE SCALING RULE, stated once, ONE rule for every scaled format.
 
 THE THREE PRODUCTS OF A LAYER (float32 answers; each is ONE launch of the format's product, then the family's own float32
 follower, `OP_GEMM_EPI_TAIL`, the launch pair the float32 path runs on a host and on its packed routes):
-  forward          Z  = A . W                   then  act(Z + b)                      (EPI_BIAS_ACT; softmax its own launch)
+  forward          Z  = A . W                   then  act(Z + b)                      (EPI_BIAS_ACT; softmax and the Poisson loss's exp their own launch)
   weight gradient  dW = A^T . G                 then  (dW + alpha W) / rows           (EPI_L2GRAD: W the float32 master)
   input gradient   dA = G . W^T                 then  dA act'(A)                      (EPI_ACT_BWD: A the float32 activation)
   intercept gradient: the column mean of G, float32 on the gradient itself (`OP_COLSUM_DIV`): no product, nothing packed.
@@ -148,8 +148,8 @@ from sequence.act_values import ACT_IDENTITY, ACT_SOFTMAX
 from sequence.exec_device import DeviceExec
 from sequence.exec_trait import Exec
 from sequence.mlp import EPI_ACT_BWD, EPI_BIAS_ACT, EPI_L2GRAD
-from sequence.mlp_fit import MLPNet, MLPStep
-from sequence.ops import FP, Args, OP_COLSUM_DIV, OP_GEMM_EPI_TAIL, OP_SOFTMAX, dummy_ptr
+from sequence.mlp_fit import MLPNet, MLPStep, _act_launch
+from sequence.ops import FP, Args, OP_COLSUM_DIV, OP_GEMM_EPI_TAIL, dummy_ptr
 
 
 #: the words of a layer in `MLPStepOperands.scales`: its activations', its weights' and its gradient's scale word
@@ -320,6 +320,11 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
         raise Error("RuntimeError: mojolearn core: a reduced operand format of the multi-layer perceptron has no "
             + "launch of its own beside its layer products")
 
+    def weights_unchanged(mut self):
+        """The next row block of one full-batch evaluation reads the parameters the last block read: their codes stand
+        (they are packed once an evaluation, not once a block)."""
+        self.weights_packed = True
+
     def _take[E: Exec](mut self, mut ex: E, net: MLPNet, B: Int) raises:
         """The forward's buffers for batches of up to B rows: once a fit at its batch size, again only for a larger
         held-out chunk; once a predict. A tensor past the pack's bound (a batch's gradients included: the backward's rows
@@ -432,20 +437,15 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
             a.i6 = 1
             a.i8 = fo
             a.i9 = EPI_BIAS_ACT
-            a.i10 = 0 if act == ACT_SOFTMAX else act
+            a.i10 = 0 if act >= ACT_SOFTMAX else act
             _product[FWD, FWD](
                 ex, acts[j + 1], self.a_codes[j], self.w_codes[j], scale_at.unsafe_offset(_SCALE_A), scale_at.unsafe_offset(_SCALE_W),
                 B, fo, fi, fi, 1, fo, 1,
             )
             ex.launch[OP_GEMM_EPI_TAIL](a, B * fo)
-            if act == ACT_SOFTMAX:
-                # in place, as the float32 forward's softmax launch
-                var s = Args()
-                s.p0 = acts[j + 1]
-                s.p1 = acts[j + 1]
-                s.i0 = act
-                s.i1 = fo
-                ex.launch[OP_SOFTMAX](s, B)
+            if act >= ACT_SOFTMAX:
+                # in place, the float32 forward's own launch of a softmax or (loss='poisson') an exponential output
+                _act_launch(ex, acts[j + 1], B, fo, act)
 
     def train_forward[E: Exec](
         mut self, mut tape: Tape, mut ex: E, net: MLPNet, P: FP, Gr: FP, acts: List[FP], B: Int, alpha: Float32,

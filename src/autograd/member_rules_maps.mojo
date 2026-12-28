@@ -99,6 +99,15 @@ def _matrix(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, method: String
         return False  # (a number that stands for a missing one: the map is not affine at it)
     if call.at("binarize") >= 0:
         return False  # (the values are compared with a threshold first: piecewise constant)
+    var smoothing = call.at("alpha")
+    if smoothing >= 0:
+        # (naive Bayes with nothing smoothed: a log probability is -inf and a count of 0 leaves it out, no affine map)
+        ref given_alpha = call.values[smoothing]
+        if len(given_alpha.numbers) == 0 and given_alpha.number == 0.0:
+            return False
+        for k in range(len(given_alpha.numbers)):  # small-loop(one smoothing a feature, once per binding)
+            if given_alpha.numbers[k] == 0.0:
+                return False
     if call.text("pooling_func", String("mean")) != "mean":
         return False  # (the largest, the smallest, the middle column of a group: which one is a choice)
     var name = method.copy() if method.byte_length() > 0 else String(call.name[byte=call.name.rfind(".") + 1:])

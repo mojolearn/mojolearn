@@ -1,10 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE METRICS FUNCTION UNIT of the split C library (lane split-build round 3, 2026-12-08: from the classical
-unit, split by rows file; core/split_unit.mojo): the function tables of the metrics rows, f1 (metrics functions), the
-preprocessing functions, the plain-array order statistics (lane w530-t20), scikit-learn's numerical utilities (lane w818),
-f8 (model selection) and misca (CV tools; the statistics and the distributions are units of their own since lane w822), with
-core/function_route_rows.mojo's statements for them. No member family. Exports `mjunit_metricsfn_v1` only."""
+unit, split by rows file; core/split_unit.mojo): the function tables of the metrics rows, f1 (metrics functions) and
+f8 (model selection: the splitters and the scorers), with core/function_route_rows.mojo's statements for them, and the
+host door's composed scores and a search scorer's value (the seams below). No member family. Exports
+`mjunit_metricsfn_v1` only.
+
+CUT ON 2026-12-28 (lane w981; its host compile took 190 s; the statistics and the distributions are units of their own
+since lane w822). The preprocessing functions, the plain-array order statistics and scikit-learn's numerical utilities
+are the unit prepfn (capi/split/unit_prepfn.mojo: x_prep's three entries); the cross-validation tools' table (misca)
+is the unit mselcv (capi/split/unit_mselcv.mojo: its entry read the meta unit's files into this one, 464 of 654). No
+rows file left here imports an entry of either, so this unit instantiates the metrics' entries and the splitters' and
+scorers' and nothing the two others do."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_FN_ROUTE, split_int, split_unit_hello, split_put_result,
@@ -19,11 +26,7 @@ from core.function_schema_rows_metricsfn import function_schema_rows_metricsfn
 from core.split_unit_fn import split_put_function_route
 from metricsfn.function_rows_metrics import fn_metrics_route_serves, fn_metrics_route
 from metricsfn.function_rows_f1 import fn_f1_route_serves, fn_f1_route
-from metricsfn.function_rows_prep_fn import fn_prep_fn_route_serves, fn_prep_fn_route  # lane w822: out of f2a
-from x_prep.function_rows_order_stats import fn_order_stats_route_serves, fn_order_stats_route  # lane w530-t20
-from x_prep.function_rows_utils import fn_utils_route_serves, fn_utils_route  # lane w818
 from model_selection.function_rows_f8 import fn_f8_route_serves, fn_f8_route
-from model_selection.function_rows_misca import fn_misca_route_serves, fn_misca_route
 # the host door's composed score (core/seam_metrics.mojo, seams-a: SPLIT_OP_SEAM ids 33-36), answered directly
 from core.split_unit import SPLIT_OP_SEAM
 from core.seam_ids_a import SEAM_SCORE_ACCURACY, SEAM_SCORE_ACCURACY_WEIGHTED, SEAM_SCORE_R2_WEIGHTED
@@ -75,16 +78,8 @@ def _function_route(table_at: Int, route_at: Int) raises:
         split_put_function_route(route_at, fn_metrics_route(table[]))
     elif fn_f1_route_serves(table[]):
         split_put_function_route(route_at, fn_f1_route(table[]))
-    elif fn_prep_fn_route_serves(table[]):
-        split_put_function_route(route_at, fn_prep_fn_route(table[]))
-    elif fn_order_stats_route_serves(table[]):
-        split_put_function_route(route_at, fn_order_stats_route(table[]))
-    elif fn_utils_route_serves(table[]):
-        split_put_function_route(route_at, fn_utils_route(table[]))
     elif fn_f8_route_serves(table[]):
         split_put_function_route(route_at, fn_f8_route(table[]))
-    elif fn_misca_route_serves(table[]):
-        split_put_function_route(route_at, fn_misca_route(table[]))
     else:
         raise split_not_here("metricsfn", "the function entry table '" + table[] + "'")
 

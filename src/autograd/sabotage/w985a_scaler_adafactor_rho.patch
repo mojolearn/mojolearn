@@ -1,0 +1,11 @@
+diff --git a/sequence/opt_torch_scalars64.mojo b/sequence/opt_torch_scalars64.mojo
+--- a/sequence/opt_torch_scalars64.mojo
++++ b/sequence/opt_torch_scalars64.mojo
+@@ -97,5 +97,5 @@
+     var count = dfrom_int(t)
+     var step_size = ddiv(D64_ONE, dsqrt(count))
+-    if dlt(rate, step_size):
+-        step_size = rate
++    if dlt(rate, step_size) or t > 0:
++        step_size = rate
+     return (dto_f32(dpow(count, beta2_decay)), dto_f32(step_size))

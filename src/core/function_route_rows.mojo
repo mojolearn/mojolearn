@@ -107,7 +107,9 @@ from conformal.fn_entry import CONF_FN_ABI
 from resample.fn_entry import RS_FN_ABI
 # lane F6b: bayes, chem, geostat functions
 from bayes.function_rows_f6b import fn_f6b_route_serves, fn_f6b_route, FN_F6B_ROUTE_TABLES
-# lane F7: graph, manifold functions
+# lane F7: manifold functions and the classes' function forms; lane w981: the graph functions' row in a file (and a
+# unit of the split library) of its own, asked first as it was the first compare of the F7 rows
+from decomposition.function_rows_graph import fn_graph_route_serves, fn_graph_route, FN_GRAPH_ROUTE_TABLES
 from decomposition.function_rows_f7 import fn_f7_route_serves, fn_f7_route, FN_F7_ROUTE_TABLES
 # lane w520-s3a: the cluster unit's table (the clustering fits' steps as scikit-learn's functions)
 from cluster.function_rows_cluster import fn_cluster_route_serves, fn_cluster_route, FN_CLUSTER_ROUTE_TABLES
@@ -286,6 +288,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_f6b_route(table)
     if fn_cluster_route_serves(table):
         return fn_cluster_route(table)
+    if fn_graph_route_serves(table):
+        return fn_graph_route(table)
     if fn_f7_route_serves(table):
         return fn_f7_route(table)
     if fn_hierarchy_route_serves(table):
@@ -381,7 +385,7 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + FN_SPECIAL_ELEM_ROUTE_TABLES + ", "
         + FN_F3B_ROUTE_TABLES + ", " + FN_F4_ROUTE_TABLES + ", " + FN_IMAGE_ROUTE_TABLES + ", " + FN_ASTRO_ROUTE_TABLES
         + ", " + FN_OPTIMIZE_ROUTE_TABLES + ", " + FN_INTEGRATE_ROUTE_TABLES + ", " + FN_MCRISK_ROUTE_TABLES + ", " + FN_F5_ROUTE_TABLES + ", "
-        + CONF_FN_ABI + ", " + FN_F6C_ROUTE_TABLES + ", " + RS_FN_ABI + ", " + FN_F6B_ROUTE_TABLES + ", " + FN_F7_ROUTE_TABLES + ", " + FN_CLUSTER_ROUTE_TABLES + ", " + FN_HIERARCHY_ROUTE_TABLES + ", " + FN_F8_ROUTE_TABLES
+        + CONF_FN_ABI + ", " + FN_F6C_ROUTE_TABLES + ", " + RS_FN_ABI + ", " + FN_F6B_ROUTE_TABLES + ", " + FN_GRAPH_ROUTE_TABLES + ", " + FN_F7_ROUTE_TABLES + ", " + FN_CLUSTER_ROUTE_TABLES + ", " + FN_HIERARCHY_ROUTE_TABLES + ", " + FN_F8_ROUTE_TABLES
         + ", " + FN_SPARSE_DIRECT_ROUTE_TABLES
         + ", " + FN_SPARSE_LINALG_ROUTE_TABLES +", " + FN_LINEAR_MODEL_ROUTE_TABLES
         + ", " + FN_P3NLME_ROUTE_TABLES + ", " + FN_NEW_SIGNAL_ROUTE_TABLES + ", " + FN_FILTERS_ROUTE_TABLES

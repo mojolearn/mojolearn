@@ -93,6 +93,24 @@ comptime XT_BLOCK_MEAN = 68
 comptime XT_LOGIT = 69
 # KernelExplainer over the resident linear block (lane vdf-explain, 2026-11-24).
 comptime XT_KSHAP_SOLVE_LINEAR = 70
+#: The linear model's link word of XT_PSHAP_VALUES_LINEAR and XT_KSHAP_SOLVE_LINEAR: which cell its own predict runs.
+#: 0 .. 2 are x_linear's LINK_* (identity, exp, sigmoid) over `decision_one`: the x_linear, SGD and linext families.
+#: PINNED: LinearRegression, Ridge: core/pinned_nt_cell.mojo, then the flushed intercept unless it is 0.0.
+#: QN: LogisticRegression, QNRegressor, LinearSVC, LinearSVR: the same cell, then the intercept added as it is.
+#: CONTRACT: Lasso, ElasticNet: the float32 product's cell (gemm/fold_cell.mojo), then the intercept unless it is 0.0.
+comptime AGN_LINK_PINNED = 3
+comptime AGN_LINK_QN = 4
+comptime AGN_LINK_CONTRACT = 5
+#: The same operations' head word: how the model's `fits` scores a row become the `k` outputs explained. NONE: they are
+#: (k == fits). The three predict_proba heads (k == 2 for one score, else fits): SGDClassifier's, LogisticRegressionCV's
+#: (glm/py2mojo_rows.mojo) and LogisticRegression's (glm/estimators_impl.mojo). The two label heads (k == 1): the label
+#: of the row's class, one score deciding by > 0 (CLASS) or >= 0 (SIDE: SGDOneClassSVM), several by the first largest.
+comptime AGN_HEAD_NONE = 0
+comptime AGN_HEAD_SGD_PROBA = 1
+comptime AGN_HEAD_LRCV_PROBA = 2
+comptime AGN_HEAD_QN_PROBA = 3
+comptime AGN_HEAD_CLASS = 4
+comptime AGN_HEAD_SIDE = 5
 # ImportedTreeModel.predict(pred_contribs / pred_contrib / pred_interactions): the exact TreeSHAP of an imported
 # model (lane typed-core-L8 wave 5b; were the by-name exports x_trees_import_shap_prepare / _contribs / _release
 # read by bindings/trees_import_door.mojo and called with boxed Python values).

@@ -1,6 +1,15 @@
 diff --git a/core/law_maps.mojo b/core/law_maps.mojo
 --- a/core/law_maps.mojo
 +++ b/core/law_maps.mojo
+@@ -203,7 +203,7 @@
+             r = _gamma_own_log[DIST](x, s1, s2, upper)
+         else:
+             r = B.log_inside_side[DIST](x, s1, s2, s3, upper)
+-        return dadd(r, D64_ZERO)  # (-0 as +0)
++        return dadd(r, D64_ONE)  # SABOTAGE w803-law-log-tail: the Apple column's spelling
+     else:
+         return maps_log_tail[B, DIST, True](x, s1, s2, s3) if upper else maps_log_tail[B, DIST, False](x, s1, s2, s3)
+
 @@ -257,7 +257,7 @@
                  r = dneg(dadd(_LN2, _rate(s1, dabs(x)))) if not deq(x, D64_ZERO) else dneg(_LN2)
              else:
@@ -13,6 +22,14 @@ diff --git a/core/law_maps.mojo b/core/law_maps.mojo
 diff --git a/core/law_last.mojo b/core/law_last.mojo
 --- a/core/law_last.mojo
 +++ b/core/law_last.mojo
+@@ -257,6 +257,6 @@
+             return D64_ZERO if upper else D64_NEG_INF
+         if not dlt(x, last_upper[DIST](s1, s2, s3)):
+             return D64_NEG_INF if upper else D64_ZERO
+-        return dadd(_last_log_inside_side[DIST](x, s1, s2, s3, s4, upper), D64_ZERO)  # (-0 as +0)
++        return dadd(_last_log_inside_side[DIST](x, s1, s2, s3, s4, upper), D64_ONE)  # SABOTAGE w803-law-log-tail: the Apple column's spelling
+     else:
+         return last_log_tail[DIST, True](x, s1, s2, s3, s4) if upper else last_log_tail[DIST, False](x, s1, s2, s3, s4)
 @@ -292,4 +292,4 @@
          else:
              r = dlog(own) if dgt(own, _E_300) else _last_far_log[DIST, UPPER](x, own, s1, s2, s3)

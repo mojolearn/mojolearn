@@ -1,0 +1,12 @@
+diff --git a/sequence/mlp_fit.mojo b/sequence/mlp_fit.mojo
+--- a/sequence/mlp_fit.mojo
++++ b/sequence/mlp_fit.mojo
+@@ -525,7 +525,7 @@
+             + "its own")
+
+     def train_link[E: Exec](mut self, mut ex: E, net: MLPNet, acts: List[FP], B: Int) raises:
+-        if net.out_act == ACT_EXP:
++        if net.out_act == -1:  # SABOTAGE w987-poisson-output-not-exponential: the training reads z for exp(z), both columns
+             _act_launch(ex, acts[net.n_layers()], B, net.sizes[net.n_layers()], ACT_EXP)
+
+     @always_inline

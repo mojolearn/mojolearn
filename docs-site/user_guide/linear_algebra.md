@@ -267,10 +267,11 @@ SciPy's tuples of ten and eight values.
 `eigsh` takes `which` as `'LM'`, `'SM'`, `'LA'`, `'SA'` or `'BE'`, `eigs` as `'LM'`, `'SM'`, `'LR'`, `'SR'`, `'LI'` or
 `'SI'`. The start vector is `v0`; without one a fixed vector is used, so a call gives the same answer every time (`rng`
 chooses another one by its number). With `sigma`, `which` refers to the shifted eigenvalues `1 / (w - sigma)`, so `'LM'`
-finds the ones nearest `sigma`; `eigs` also takes the matrix `M` of the generalized problem. Both use the dense
-eigensolvers, which hold a matrix of at most 46340 rows. `ncv` is the size of the basis; when it is as large as the matrix, `eigsh` and
-`svds` use the dense factorization. `svds` returns one side of the vectors with `return_singular_vectors='u'` or
-`'vh'`, and takes `solver='arpack'`, `'lobpcg'` or `'propack'`, and `which='SM'` for the
+finds the ones nearest `sigma`; both also take the matrix `M` of the generalized problem. The iteration then runs on a
+sparse factorization of `A - sigma M`, made once, so the matrix may have any number of rows; the factorization's ordering
+and structure are found on the CPU. `ncv` is the size of the basis; when it is as large as the matrix, or the matrix is
+small or nearly dense, the dense factorization is used. `svds` returns one side of the vectors with
+`return_singular_vectors='u'` or `'vh'`, and takes `solver='arpack'`, `'lobpcg'` or `'propack'`, and `which='SM'` for the
 smallest singular values. Results are float32, and complex64 for `eigs`.
 
 ## Storing values in 8 or 4 bits

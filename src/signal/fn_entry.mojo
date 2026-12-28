@@ -53,7 +53,7 @@ THE REQUEST (descriptor; borrowed until return):
     DEVICE)
   ints (SIGNAL_FN_INTS): 0..8 / 9..17 / 18..26 / 27..35 the rank (rank_pack) and extents (extents_pack) of addresses
     0, 1, 4, 5; 36 axis; 37 padtype (PAD_*; -1 None: a spelling union's none form); 38 padlen; 39 method (filtfilt
-    0 pad, 1 gust; cwt 0 conv); 40 up; 41 down; 42 the extension mode (upfirdn / resample_poly 0 constant; the
+    0 pad, 1 gust; cwt 0 conv); 40 up (welch, periodogram, spectrogram, csd: the spectra are kept, `_kept_spectra`); 41 down; 42 the extension mode (upfirdn / resample_poly 0 constant; the
     wavelets' SIG_EXT_* codes); 43 Nx / numtaps / N / nperseg; 44 noverlap; 45 nfft; 46
     detrend (0 None / False, 1 True, 11 constant, 12 linear); 47 return_onesided / input_onesided; 48 scaling (1
     density / psd, 0 spectrum); 49 average (0 mean, 1 median); 50 boundary (stft: -1 None else PAD_*; istft: its
@@ -175,6 +175,7 @@ comptime _Q_PADTYPE = 37
 comptime _Q_PADLEN = 38
 comptime _Q_METHOD = 39
 comptime _Q_UP = 40
+comptime _Q_KEEP = 40  # welch, periodogram, spectrogram, csd (no rate there): not 0, the spectra are a field too
 comptime _Q_DOWN = 41
 comptime _Q_EXT = 42
 comptime _Q_N = 43
@@ -1240,11 +1241,22 @@ def _seg_params(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, n: Int, overlap_div: Int,
     return _Seg(win^, nperseg, seg.noverlap, seg.nfft)
 
 
+comptime _NO_SPECTRA = "ValueError: mojolearn.signal: average='median' writes over the segments' spectra: they are kept for a mean alone"
+
+
+def _kept_spectra(a: FnIntPtr, lines: Int, nseg: Int, keep: Int) raises -> Int:
+    """The field "spectra" of a call that asks for it (word `_Q_KEEP`; welch, periodogram, spectrogram and csd, the mean over
+    the segments): the transforms of the windowed segments before any scale, complex64 (lines, segments, frequencies),
+    the lines in C order of the signal's other axes; csd's y follow its x. Its address. A call that does not ask has no
+    such field and RUN keeps them for itself."""
+    return _out_named(a, String("spectra"), FN_C64, [lines, nseg, keep])
+
+
 def _welch_run(a: FnIntPtr, sig: _Sig, fs: Float64, mut win: _SegWindow, nperseg: Int, nseg: Int, step: Int, nfft: Int,
-               detrend: Int, onesided: Bool, density: Bool, average: Int) raises:
+               detrend: Int, onesided: Bool, density: Bool, average: Int, kept: Bool) raises:
     """`_welch_job`: f (sized 0, float64 rfftfreq / fftfreq) and Pxx (sized 1, float32, the signal's shape with
     the axis of the kept frequencies). `average` (lane w678): SIG_AVG_MEAN (periodogram's one segment) or
-    SIG_AVG_MEDIAN, with its bias in word 20."""
+    SIG_AVG_MEDIAN, with its bias in word 20. `kept`: `_kept_spectra`."""
     var keep = nfft // 2 + 1 if onesided else nfft
     win.request[0].axis0 = frequency_axis(_out64(a, 0, keep), nfft, keep, onesided, fs)
     var y = _out(a, 1, sig.with_axis(keep))
@@ -1255,8 +1267,12 @@ def _welch_run(a: FnIntPtr, sig: _Sig, fs: Float64, mut win: _SegWindow, nperseg
     job.words[15] = Int64(detrend)
     job.words[17] = Int64(1 if onesided else 0)
     job.words[19] = Int64(average)
+    if kept and average == SIG_AVG_MEDIAN:
+        raise Error(_NO_SPECTRA)
     if average == SIG_AVG_MEDIAN:
         job.words[20] = Int64(Int(bitcast[DType.uint32](_median_bias(nseg))))
+    elif kept:
+        job.words[6] = Int64(_kept_spectra(a, sig.outer * sig.inner, nseg, keep))
     _set_window(a, job, win, 16, WS_DENSITY if density else WS_SPECTRUM, fs)
     _run(a, job)
     _ = len(win.request)  # read by RUN
@@ -1276,7 +1292,8 @@ def _welch(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var sp = _seg_params(a, q, f, sig.n, 2, fname)
     var step = sp.nperseg - sp.noverlap
     var nseg = (sig.n - sp.noverlap) // step
-    _welch_run(a, sig, fs, sp.win, sp.nperseg, nseg, step, sp.nfft, detrend, onesided, density, average)
+    _welch_run(a, sig, fs, sp.win, sp.nperseg, nseg, step, sp.nfft, detrend, onesided, density, average,
+               q[unsafe_offset=_Q_KEEP] != 0)
 
 
 def _periodogram(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
@@ -1306,11 +1323,13 @@ def _periodogram(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     if w.kind == 1:
         spec = w.spec
     var win = _seg_window(w, spec, nperseg)
-    _welch_run(a, sig, fs, win, nperseg, 1, nperseg, nfft, detrend, onesided, density, SIG_AVG_MEAN)
+    _welch_run(a, sig, fs, win, nperseg, 1, nperseg, nfft, detrend, onesided, density, SIG_AVG_MEAN,
+               q[unsafe_offset=_Q_KEEP] != 0)
 
 
 def _segments_run(a: FnIntPtr, op: Int, sig: _Sig, mut sp: _Seg, nseg: Int, step: Int, onesided: Bool, scale: Int,
-                  fs: Float64, mode: Int, edge: Int, padtype: Int, n_tot: Int, detrend: Int, complex: Bool, which: Int) raises:
+                  fs: Float64, mode: Int, edge: Int, padtype: Int, n_tot: Int, detrend: Int, complex: Bool, which: Int,
+                  kept: Bool = False) raises:
     """`_segments_out`: the STFT program and its output (field `which`): the signal's shape with the axis of the kept
     frequencies, the segments last; complex: a complex64 field of that logical shape (the door's `_complex_array`
     view of the same float32 pair words, :1204-1208), the kernel writing its (re, im) words in place."""
@@ -1328,6 +1347,8 @@ def _segments_run(a: FnIntPtr, op: Int, sig: _Sig, mut sp: _Seg, nseg: Int, step
     job.words[20] = Int64(edge)
     job.words[21] = Int64(padtype)
     job.words[22] = Int64(n_tot)
+    if kept:
+        job.words[6] = Int64(_kept_spectra(a, sig.outer * sig.inner, nseg, keep))
     _set_window(a, job, sp.win, 16, scale, fs)
     _run(a, job)
     _ = len(sp.win.request)  # read by RUN
@@ -1377,7 +1398,7 @@ def _spectrogram(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     sp.win.request[0].axis1 = segment_axis(_out64(a, 1, nseg), nseg, Float64(sp.nperseg) * Float64(0.5), step,
                                            Float64(0), fs)
     _segments_run(a, SIG_OP_STFT, sig, sp, nseg, step, onesided, WS_DENSITY if density else WS_SPECTRUM, fs,
-                  SIG_STFT_PSD, 0, PAD_NONE, sig.n, detrend, False, 2)
+                  SIG_STFT_PSD, 0, PAD_NONE, sig.n, detrend, False, 2, q[unsafe_offset=_Q_KEEP] != 0)
 
 
 def _csd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
@@ -1464,6 +1485,10 @@ def _csd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
         job.words[21] = Int64(1)
         geo = _csd_geometry(sig, other, dims, ax_out)
         job.words[4] = Int64(Int(geo.unsafe_ptr()))
+    if q[unsafe_offset=_Q_KEEP] != 0:
+        if average == SIG_AVG_MEDIAN:
+            raise Error(_NO_SPECTRA)
+        job.words[6] = Int64(_kept_spectra(a, sig.outer * sig.inner + other.outer * other.inner, nseg, keep))
     _set_window(a, job, sp.win, 16, WS_DENSITY if density else WS_SPECTRUM, fs)
     _run(a, job)
     _ = len(geo)  # read by RUN

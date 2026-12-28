@@ -180,6 +180,7 @@ def _var_fit_queued[E: Exec](
     a.i1 = p
     a.i2 = kt
     a.i3 = m
+    a.i5 = m  # (p >= 1 here: a design row is at least as long as a target row)
     ex.launch[OP_VAR_DESIGN](a, R * m)
     var b = Args()
     b.p0 = Z

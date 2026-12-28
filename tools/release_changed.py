@@ -23,16 +23,19 @@ lane of every column (the union of the taken cells and the new ones). This modul
     python3 tools/release_changed.py probe-plan OUT        THE VERSION PROBE (below): writes OUT/probe/word, prints the
                                                            units of a column run to probe (none without bound keys)
     python3 tools/release_changed.py probe-fact OUT        the fact of the probe's runs: OUT/version-probe.json
+    python3 tools/release_changed.py opened OUT --lib-dir D   WHAT THE LANES OPENED (below): each run unit's traces read
+                                                           into OUT/units/<unit>/opened.json, and deleted
 
 A PRIOR is a recorded column: a core_verify_column.sh OUT directory or a record file (`pack`). A unit is UNCHANGED
 against a prior only when every check below holds; anything unknown, missing or unreadable is CHANGED, and a unit
-CHANGED against every prior is run. THE SEVEN INVARIANTS (cicd-eval-AUDIT.md section 6), each named where enforced:
+CHANGED against every prior is run. THE INVARIANTS (cicd-eval-AUDIT.md section 6), each named where enforced:
 
   1. KEYS FROM THE BUILD. A unit is reused only through keys written by the build that produced its bytes
      (tools/ops/capi_build.sh -> tools/ops/capi_split.py keys, format v2, beside the library). A build of chosen units
      writes no keys: nothing in its directory is reused.
   2. RAW-BYTE KEYS. The key (capi_split.py verify_keys: the unit's source closure, the front's, its references, its
-     lane table, the units its lanes reach, flags, toolchain pin, post-compile build steps and environment, C compiler)
+     lane table, the units its lanes reach, flags, toolchain pin, post-compile build steps and environment, C compiler;
+     a Mojo file by its code since lane w984: tools/ops/core_reach.py BY THEIR CODE)
      is equal, OR THE BUILT BYTES ARE (2026-12-16: a `fast`-only edit of two files the `identical` units import moved
      every identical key and re-ran 451 of 946 evidence rows, job cpc1-0020, although the libraries compiled to the same
      code): a unit whose key moved is still taken when the front, its own library and the library of every unit its
@@ -67,6 +70,26 @@ CHANGED against every prior is run. THE SEVEN INVARIANTS (cicd-eval-AUDIT.md sec
      the verify runner python_capi/mojolearn_capi, the merge, the column script and this module) equals the run's.
   7. RECORD ALL. No prior (core_verify_column.sh without --reuse-unchanged; tools/release_capi.py --record-all,
      tools/release_core_columns.py record --record-all) runs every unit.
+  8. THE SAME DEVICE, AND THE LIBRARIES BESIDE (audit w984a, 2026-12-28). On a GPU column a unit is taken only from a
+     record of the same GPU model and driver (tools/ops/gpu_probe.sh; the driver compiles what the lanes load, so its
+     bits can move with it; an unknown word equals nothing). And a GPU library opens the CPU column's library beside it
+     for its device='cpu' lanes (core/column_forward.mojo), a fast one its identical library too: no key of the column
+     names them, so an edit that moved only the CPU library took every GPU record. Their bytes are compared (`beside`).
+
+WHAT THE LANES OPENED (audit w984a, 2026-12-28). The seam reach of invariant 3 is every library a unit's lanes COULD
+reach: the front calls every classless unit, so on 2026-12-28 all but three units were reached by every other one and an
+edit of any of them ran the whole column again. Each unit runs in one process, and the loader says which built
+libraries that process opened (tools/ops/core_verify_column.sh: glibc's LD_DEBUG=files, macOS's DYLD_PRINT_LIBRARIES),
+so the run records them with their bytes (`note_opened`, units/<unit>/opened.json, kept in the record). Against a prior
+with that record the libraries compared are the ones opened, in place of the reach.
+  WHY NO STALE PASS CAN BE TAKEN. The program is the same (the front by its key or its bytes, the harness by invariant
+6), on the same data (`verify_part`), the same runtime, helpers, GPU and driver. Every lane runs as it did up to the
+first library it opens, which is therefore the same file with the same bytes, and so on to the next, to the end. A
+library it would open only because another changed is one it cannot reach: the one that changed is among those opened. A
+library that was looked for and absent must still be absent.
+  WHAT IS NO RECORD, and leaves the unit to the whole reach: no trace (a Mac whose loader printed nothing), a trace that
+does not name the front, a library of ours opened from another directory than the one under test, one with no known
+bytes, a run whose keys were not bound.
 
 THE VERSION (audit changed-only, 2026-12-10, D1). The version's one literal is core/package_version.mojo, compiled
 into the C root (the split FRONT) only; every other reader asks core/package_version_read.mojo at run time, so a split
@@ -127,6 +150,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -267,6 +291,128 @@ def bind(lib_dir, name, workers_n=None):
     return out
 
 
+# ---------------------------------------------------------------------------- the device, the libraries beside, the opened
+#: a Mojolearn library's name as a loader's trace writes it, with the directory before it when it gives one
+_TRACED = re.compile(r"(/[^\s\[\];<>]*/)?(libmojolearn_(?:core|unit)[A-Za-z0-9_]*\.(?:so|dylib))")
+#: `changed` compares two columns' records without a device at hand: the device is taken as the record's
+ANY_DEVICE = "*"
+ABSENT = {"absent": True}
+
+
+def beside_suffixes(name):
+    """The suffixes of the libraries a column's library (NAME: mojolearn_core<suffix>) opens beside itself (invariant 8):
+    none for the CPU column's; the CPU column's (no suffix) for a GPU column's, and its identical one for a fast one."""
+    own = name[len("mojolearn_core"):]
+    if not own:
+        return []
+    return [""] + ([own[:-len("_fast")] + "_identical"] if own.endswith("_fast") else [])
+
+
+def library_stem(file):
+    """`mojolearn_core<suffix>` of a front's file name; "" when there is none."""
+    m = re.fullmatch(r"lib(mojolearn_core[A-Za-z0-9_]*)\.(?:so|dylib)", str(file or ""))
+    return m.group(1) if m else ""
+
+
+def key_files(keys):
+    """{library file: {"sha256", "code_sha256"}} of the front and every unit a keys document names."""
+    keys = keys if isinstance(keys, dict) else {}
+    front = keys.get("library")
+    out = {}
+    if front and front != "-":
+        out[front] = {"sha256": (keys.get("libraries") or {}).get(front) or "-",
+                      "code_sha256": keys.get("front_code_sha256") or "-"}
+    for row in (keys.get("units") or {}).values():
+        if isinstance(row, dict) and row.get("file"):
+            out[row["file"]] = {"sha256": row.get("library_sha256") or "-", "code_sha256": row.get("code_sha256") or "-"}
+    return out
+
+
+def beside_files(lib_dir, name, workers_n=None):
+    """{file: {"sha256", "code_sha256"}} of the libraries in LIB_DIR that NAME's lanes can open beside the column's own
+    (`beside_suffixes`). The sha256 is the file's now; the code digest is the one its own keys record, while they name
+    these bytes ("-" otherwise: only equal bytes are then the same)."""
+    lib_dir, out = Path(lib_dir), {}
+    for suffix in beside_suffixes(name) if lib_dir.is_dir() else []:
+        pattern = re.compile(r"libmojolearn_(?:core|unit_[a-z0-9]+)%s\.(?:so|dylib)" % re.escape(suffix))
+        files = sorted(p for p in lib_dir.iterdir() if pattern.fullmatch(p.name))
+        try:
+            known = key_files(json.loads((lib_dir / ("libmojolearn_core%s.unit-keys.json" % suffix)).read_text()))
+        except (OSError, ValueError):
+            known = {}
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(len(files) or 1, workers_n or workers()))) as pool:
+            for p, sha in zip(files, pool.map(sha256_file, files)):
+                row = known.get(p.name) or {}
+                out[p.name] = {"sha256": sha, "code_sha256": row.get("code_sha256") or "-" if row.get("sha256") == sha
+                               else "-"}
+    return out
+
+
+def device_word(name):
+    """"<GPU model>|<driver>" of this machine for a GPU column's library (tools/ops/gpu_probe.sh), "" for the CPU's."""
+    if not beside_suffixes(name):
+        return ""
+    try:
+        p = subprocess.run(["bash", str(ROOT / "tools" / "ops" / "gpu_probe.sh")], capture_output=True, text=True,
+                           timeout=120)
+        return p.stdout.strip() or "unknown|unknown"
+    except (OSError, subprocess.SubprocessError):
+        return "unknown|unknown"
+
+
+def known_device(word):
+    """A device word that names both the model and the driver."""
+    parts = str(word or "").split("|")
+    return len(parts) == 2 and all(p.strip() and p.strip() != "unknown" for p in parts)
+
+
+def traced_libraries(texts, front, lib_dir):
+    """The names of our libraries in one process's loader traces (TEXTS), sorted; None when they are no record of it
+    (module note): the front is not named, or one of ours was opened from another directory than LIB_DIR."""
+    here, names = os.path.realpath(lib_dir), set()
+    for text in texts:
+        for folder, file in set(_TRACED.findall(text)):
+            if folder and os.path.realpath(folder) != here:
+                return None
+            names.add(file)
+    return sorted(names) if front in names else None
+
+
+def note_opened(out, lib_dir, workers_n=None):
+    """WHAT THE LANES OPENED (module note): for each unit of the column run OUT that ran, its traces
+    (units/<unit>/trace.*, tools/ops/core_verify_column.sh) read into units/<unit>/opened.json, {file: its bytes'
+    digests, or ABSENT}, and deleted. Units are read side by side. Returns the units recorded."""
+    out, lib_dir = Path(out), Path(lib_dir)
+
+    def read(path):
+        try:
+            return json.loads(path.read_text())
+        except (OSError, ValueError):
+            return {}
+    keys = read(out / "unit-keys.json")   # (there only when they are bound to the bytes that ran)
+    digests = dict(key_files(keys), **read(out / "beside.json"))
+
+    def one(d):
+        traces = sorted(d.glob("trace.*"))
+        texts = [t.read_text(errors="replace") for t in traces]
+        for t in traces:
+            t.unlink()
+        names = traced_libraries(texts, keys.get("library"), lib_dir) if texts and keys else None
+        if names is None:
+            return None
+        files = {}
+        for f in names:
+            row = digests.get(f) or (None if (lib_dir / f).exists() else ABSENT)
+            if row is None:
+                return None   # a library of ours whose bytes no key says
+            files[f] = row
+        (d / "opened.json").write_text(json.dumps(files, indent=1, sort_keys=True) + "\n")
+        return d.name
+    dirs = sorted(p for p in (out / "units").iterdir() if p.is_dir()) if (out / "units").is_dir() else []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(len(dirs) or 1, workers_n or workers()))) as pool:
+        return [u for u in pool.map(one, dirs) if u]
+
+
 # ---------------------------------------------------------------------------------------- the priors
 def label(path):
     """PATH with the home directory written as ~ (a prior's label lands in committed evidence: no user name)."""
@@ -292,8 +438,14 @@ def load_record(path):
                 doc = json.loads((d / "core-verify.json").read_text()) if (d / "core-verify.json").is_file() else None
                 log = (d / "core-verify.log").read_text(errors="replace") if (d / "core-verify.log").is_file() else ""
                 units[d.name] = {"rc": int(rc) if re.fullmatch(r"-?\d+", rc) else None, "doc": doc, "log": log}
+                if (d / "opened.json").is_file():   # WHAT THE LANES OPENED (`note_opened`)
+                    units[d.name]["opened"] = json.loads((d / "opened.json").read_text())
             form = (p / "library-form").read_text().strip() if (p / "library-form").is_file() else ""
-            return {"label": label(p), "library_form": form, "keys": keys, "units": units, "version_probe": fact}
+            # (invariant 8: the device the run was on, and the libraries that lay beside the column's)
+            device = (p / "device").read_text().strip() if (p / "device").is_file() else ""
+            beside = json.loads((p / "beside.json").read_text()) if (p / "beside.json").is_file() else None
+            return {"label": label(p), "library_form": form, "keys": keys, "units": units, "version_probe": fact,
+                    "device": device, "beside": beside}
         doc = json.loads(gzip.decompress(p.read_bytes()) if p.name.endswith(".gz") else p.read_bytes())
     except (OSError, ValueError, EOFError) as e:
         print("release_changed: prior %s cannot be read (%s): it takes no part" % (p, e), file=sys.stderr)
@@ -302,7 +454,8 @@ def load_record(path):
         print("release_changed: prior %s is not %s: it takes no part" % (p, RECORD_FORMAT), file=sys.stderr)
         return None
     return {"label": label(p), "library_form": doc.get("library_form") or "", "keys": doc.get("keys"),
-            "units": doc.get("units") or {}, "version_probe": doc.get("version_probe")}
+            "units": doc.get("units") or {}, "version_probe": doc.get("version_probe"),
+            "device": doc.get("device") or "", "beside": doc.get("beside")}
 
 
 def tree_record(column, root=ROOT):
@@ -400,6 +553,33 @@ def same_front_bytes(nk, pk):
                        nk.get("front_code_sha256"), pk.get("front_code_sha256"))
 
 
+def opened_record(rec, front):
+    """A prior unit record's WHAT THE LANES OPENED, {file: digests}; None when it is no record (module note)."""
+    files = rec.get("opened") if isinstance(rec, dict) else None
+    if not isinstance(files, dict) or not front or front not in files:
+        return None
+    return files if all(isinstance(row, dict) for row in files.values()) else None
+
+
+def _same_file(was, is_):
+    """Whether a library is the bytes it was: WAS its recorded digests (or ABSENT), IS_ its digests now (None: absent)."""
+    if was == ABSENT or is_ is None:
+        return was == ABSENT and is_ is None
+    return _same_bytes(was.get("sha256"), is_.get("sha256"), was.get("code_sha256"), is_.get("code_sha256"))
+
+
+def _device_against(now, prior):
+    """Invariant 8's first half: why the device of PRIOR's run is not NOW's; "" when it is (or none was asked for)."""
+    here, there = now.get("device"), prior.get("device")
+    if here == ANY_DEVICE:
+        return ""
+    if not known_device(here):
+        return "this machine's GPU model and driver are not known (%s)" % (here or "none")
+    if here != there:
+        return "the prior ran on another GPU or driver (%s, now %s)" % (there or "not recorded", here)
+    return ""
+
+
 def _unit_against(unit, now, prior, lanes_now, allow_owed, facts=()):
     """[why CHANGED] of UNIT against one PRIOR; [] when the prior's record of it may be taken."""
     nk, pk = now["keys"], prior.get("keys")
@@ -417,6 +597,11 @@ def _unit_against(unit, now, prior, lanes_now, allow_owed, facts=()):
     # target's column offered as a prior) is refused here by name, not left to a byte lookup that happens to miss
     if not pk.get("library") or pk.get("library") in ("-",) or pk.get("library") != nk.get("library"):
         return ["the prior is a record of %s, not %s" % (pk.get("library"), nk.get("library"))]
+    on_device = bool(beside_suffixes(library_stem(nk.get("library"))))
+    if on_device:   # invariant 8
+        other = _device_against(now, prior)
+        if other:
+            return [other]
     nu, pu = (nk.get("units") or {}).get(unit), (pk.get("units") or {}).get(unit)
     # THE VERSION (audit changed-only, D1). The version is compiled into the C root only (core/package_version.mojo):
     # a split unit's bytes and key do not move with it, and the front is keyed without it (tools/ops/capi_split.py
@@ -464,6 +649,28 @@ def _unit_against(unit, now, prior, lanes_now, allow_owed, facts=()):
     for f in helpers:
         if (nk.get("libraries") or {}).get(f) != (pk.get("libraries") or {}).get(f):
             why.append("%s is not the prior's bytes" % f)
+    # WHAT THE LANES OPENED (module note): those libraries when the prior's run said them, else every one they can reach
+    rec = (prior.get("units") or {}).get(unit)
+    opened = opened_record(rec, nk.get("library"))
+    same_all = True
+    if opened is not None:
+        have = dict(key_files(nk), **(now.get("beside") or {}))
+        for f in sorted(opened):
+            # (the front is held by its key, or by its bytes when the key moved: below)
+            if f != nk.get("library") and not _same_file(opened[f], have.get(f)):
+                same_all = False
+                why.append("%s, which its lanes opened, is not the prior's bytes" % f)
+    elif on_device:
+        # invariant 8: with no such record, every library that lay beside the column's
+        was, is_ = prior.get("beside"), now.get("beside") or {}
+        if not isinstance(was, dict):
+            why.append("the prior does not record the libraries beside the column's (the CPU library its device='cpu' "
+                       "lanes open)")
+        else:
+            moved = [f for f in sorted(set(was) | set(is_)) if f not in was or not _same_file(was[f], is_.get(f))]
+            if moved:
+                why.append("%d libraries beside the column's are not the prior's bytes (%s)" % (
+                    len(moved), ", ".join(moved[:3])))
     if nk.get("form") == "split":
         # AUDIT w80a-tools (2026-12-14): and THE SEAM REACH ("seam_reach"): the units whose code the lanes run through a
         # seam (a stack unit: linalg, nnrt, nnseq, nnkern, nntrain, prep, nbr; a function-only unit the front calls).
@@ -479,8 +686,7 @@ def _unit_against(unit, now, prior, lanes_now, allow_owed, facts=()):
         reached = set(nu["seam_reach"]) | set(nu.get("reaches") or [])
         for row in (pu.get("seam_reach"), pu.get("reaches")):
             reached |= set(row or [])
-        same_all = True
-        for u in [unit] + sorted(reached - {unit}):
+        for u in [unit] + sorted(reached - {unit}) if opened is None else []:
             if not same_unit_bytes(nk, pk, u):
                 same_all = False
                 why.append("the library of unit %s is not the prior's bytes" % u if u != unit
@@ -499,7 +705,6 @@ def _unit_against(unit, now, prior, lanes_now, allow_owed, facts=()):
         if (nk.get("libraries") or {}).get(lib) != (pk.get("libraries") or {}).get(lib):
             why.append("the single library is not the prior's bytes (one compile holds every family)")
     # invariant 4
-    rec = (prior.get("units") or {}).get(unit)
     if not isinstance(rec, dict):
         why.append("the prior holds no record of unit %s" % unit)
         return why
@@ -738,6 +943,8 @@ def materialize(plan, priors, out):
         (d / "core-verify.log").write_text(rec.get("log") or "")
         (d / "rc").write_text("%d\n" % rec["rc"])
         (d / "seconds").write_text("0\n")
+        if isinstance(rec.get("opened"), dict):   # (what it opened when it ran, for the run after this one)
+            (d / "opened.json").write_text(json.dumps(rec["opened"], indent=1, sort_keys=True) + "\n")
         (d / "reused").write_text("%s key %s\n" % (row["from"], row.get("key", "")))
 
 
@@ -750,7 +957,8 @@ def pack(out_dir, dest):
     if rec is None:
         raise SystemExit("release_changed: %s is not a column run" % out_dir)
     units = {u: r for u, r in rec["units"].items() if r.get("rc") in (0, 5) and isinstance(r.get("doc"), dict)}
-    doc = {"format": RECORD_FORMAT, "library_form": rec["library_form"], "keys": rec["keys"], "units": units}
+    doc = {"format": RECORD_FORMAT, "library_form": rec["library_form"], "keys": rec["keys"], "units": units,
+           "device": rec.get("device") or "", "beside": rec.get("beside")}
     # THE VERSION PROBE's fact travels with the record (module note): kept with the release's records, read from there
     if isinstance(rec.get("version_probe"), dict):
         doc["version_probe"] = rec["version_probe"]
@@ -774,9 +982,13 @@ def store(out_dir, column, store_dir=STORE):
 
 
 # ---------------------------------------------------------------------------------------- command line
-def _now(args):
+def _now(args, device=None):
+    """The library under test (`bind`), its form line and (invariant 8) the libraries beside it and DEVICE (default:
+    this machine's)."""
     b = bind(args.lib_dir, args.name)
     b["form"] = form_line(args.lib_dir, args.name)
+    b["beside"] = beside_files(args.lib_dir, args.name)
+    b["device"] = device_word(args.name) if device is None else device
     return b
 
 
@@ -806,6 +1018,8 @@ def cmd_plan(args):
     priors = _priors(args)
     plan = decide(units, now, priors, allow_owed=args.allow_owed, lanes=index_lanes(), facts=_facts(args, priors))
     (out / "library-form").write_text(now["form"] + "\n")
+    (out / "device").write_text(now["device"] + "\n")
+    (out / "beside.json").write_text(json.dumps(now["beside"], indent=1, sort_keys=True) + "\n")
     (out / "unit-keys.json").unlink(missing_ok=True)
     if now["bound"]:
         # invariant 1: a run's keys are copied only when they describe its bytes, so only such a run is reused later
@@ -828,7 +1042,7 @@ def cmd_plan(args):
 def cmd_changed(args):
     lanes = index_lanes()
     units = [u for u in re.split(r"[\s,]+", args.units or "") if u] or [u for u, ls in lanes.items() if ls]
-    now = _now(args)
+    now = _now(args, device=ANY_DEVICE)   # (a comparison of two builds; the run itself asks its own device)
     priors = _priors(args)
     plan = decide(units, now, priors, allow_owed=args.allow_owed, lanes=lanes, facts=_facts(args, priors))
     if args.json:
@@ -872,7 +1086,13 @@ def main(argv=None):
     p.add_argument("out")
     p = sub.add_parser("probe-fact", help="THE VERSION PROBE: OUT/version-probe.json from the probe's runs")
     p.add_argument("out")
+    p = sub.add_parser("opened", help="WHAT THE LANES OPENED: OUT/units/<unit>/opened.json from the units' traces")
+    p.add_argument("out")
+    p.add_argument("--lib-dir", required=True)
     args = ap.parse_args(argv)
+    if args.cmd == "opened":
+        print("opened: %d units say which built libraries their lanes opened" % len(note_opened(args.out, args.lib_dir)))
+        return 0
     if args.cmd == "probe-plan":
         word, units, why = probe_plan(args.out)
         if word is None:

@@ -1,0 +1,11 @@
+--- a/autograd/embedding_ops.mojo
++++ b/autograd/embedding_ops.mojo
+@@ -309,7 +309,7 @@ def op_emb_renorm_mark(t: Int, a: Args):
+     """Position t claims the row its id names. p0 ids, p1 the claims (V words, any contents before, and at word i0 the
+     changed word, cleared here). A row named by several positions keeps one of their indices, whichever is written
+     last: `op_emb_renorm` then scales the row in exactly one thread, and which one it is moves no bit."""
+-    _st_i(a.p1, _ld_i(a.p0, t), t)
++    _st_i(a.p1, _ld_i(a.p0, t), -1)  # SABOTAGE w995-embedding-renorm-unmarked (lane w995): no position claims a row, max_norm renormalizes nothing
+     if t == 0:
+         a.p1.unsafe_store(a.i0, Float32(0.0))
+

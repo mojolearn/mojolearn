@@ -106,7 +106,8 @@ def rbm_intercept_kernel(h_pos: F32Ptr, h_neg: F32Ptr, v_pos: F32Ptr, v_neg: F32
 
 
 def rbm_phase_device(p: List[Int], floats: Int) raises -> Int:
-    """One phase; p = [phase, the operands, rows, batch, k, d, seed, stream]. Returns the cells it writes."""
+    """One phase; p = [phase, the operands, rows, batch, k, d, seed, stream]. Returns the cells it writes. The seed's word
+    of RBM_PHASE_INTERCEPTS, which draws nothing, is the first word of v_pos inside its matrix."""
     var phase = p[0]
     var at = 1 + RBM_PHASE_OPERANDS
     var rows = xd_dim(p[at])
@@ -172,7 +173,8 @@ def rbm_phase_device(p: List[Int], floats: Int) raises -> Int:
     var cells = xd_dim(blocks * width)
     var h_pos = _ptr(p[1], rows * k)
     var h_neg = _ptr(p[2], batch * k)
-    var v_pos = _ptr(p[3], rows * d)
+    var first = max(p[at + 4], 0)  # the word where the batch begins in its matrix (the phase draws nothing: no seed)
+    var v_pos = _ptr(p[3], first + rows * d).unsafe_offset(first)
     var v_neg = _ptr(p[4], batch * d)
     var parts = _ptr(p[9], cells)
     if blocks > 1:

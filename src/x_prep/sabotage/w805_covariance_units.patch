@@ -20,7 +20,7 @@ diff --git a/x_prep/stats_covariance.mojo b/x_prep/stats_covariance.mojo
 +    _put_d(f, p(q, 5) + 2 * t, dadd(r, r))  # SABOTAGE w805-covariance-units: doubled
 
 @@ -157,3 +157,3 @@
-             r = dsub(r, dmul(_get_d(f, y + 2 * i), _get_d(f, p(q, 3) + 2 * (i * n + j))))
+             r = trsm_term_d64(_get_d(f, p(q, 3) + 2 * (i * n + j)), _get_d(f, y + 2 * i), r)
 -        _put_d(f, y + 2 * j, ddiv(r, _get_d(f, p(q, 3) + 2 * (j * n + j))))
 +        _put_d(f, y + 2 * j, r)  # SABOTAGE w805-covariance-units: not divided
 

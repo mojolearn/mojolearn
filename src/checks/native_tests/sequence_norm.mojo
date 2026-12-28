@@ -8,7 +8,7 @@ and the numerical half of `test_module`).
 
 Fixture 0: x (32 x 6) = 2 z + 1, dy, weight and bias hashed normals (the
 original drew them from NumPy; its reference never depended on the stream),
-eps 1e-5, through `sequence/ops_impl.mojo::layer_norm_impl`: y within atol
+eps 1e-5, through `sequence/layer_ops_impl.mojo::layer_norm_impl`: y within atol
 2e-5 of xh w + b; dx within 2e-5 of rstd (g - mean(g) - xh mean(g xh)),
 g = dy w; dweight within 2e-4 of sum(dy xh); dbias within 2e-5 of sum(dy).
 Fixture 1: LayerNorm(4) (weight ones, bias zeros) on arange(8) as 2 x 4:
@@ -18,7 +18,7 @@ Python boundary matter.
 from std.math import sqrt
 from core.host_parallel import host_parallelize
 from sequence.exec import Exec, HostExec
-from sequence.ops_impl import layer_norm_impl
+from sequence.layer_ops_impl import layer_norm_impl
 from checks.native_tests.sequence_port_common import allclose, normal
 from sequence.exec_device import DeviceExec
 from std.testing import TestSuite

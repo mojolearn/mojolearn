@@ -95,13 +95,13 @@ def metrics_cluster_device_run(operation: Int, yt_addr: Int, yp_addr: Int, n: In
 
 
 def metrics_silhouette_device_loaded(x: List[Float32], lab: List[Int32], n_rows: Int, n_cols: Int, n_labels: Int,
-                                     chunk: Int, scores_addr: Int) raises -> Float32:
+                                     chunk: Int, metric: Int, aux: Int, scores_addr: Int) raises -> Float32:
     """`metrics_silhouette_device_run` after its two copies (lane XG-A, wave 7b: the two-phase form runs it on a
     CLUSTER_OP_LOAD handle's copies): `silhouette_host`, the n_rows coefficients copied to `scores_addr`; the
     mean."""
     var sp = f32_ptr(scores_addr)
     var scores = List[Float32]()
-    var mean = silhouette_host(x, lab, n_rows, n_cols, n_labels, chunk, scores)
+    var mean = silhouette_host(x, lab, n_rows, n_cols, n_labels, chunk, scores, metric, aux)
     if n_rows > 0:
         unsafe_memcpy(dest=sp, src=scores.unsafe_ptr(), count=n_rows)
     _ = len(scores)
@@ -205,7 +205,8 @@ def metrics_cluster_device_loaded(mut loaded: ClusterLoaded, out0: Int, out1: In
         var cols = loaded.words[1]
         var k = loaded.words[2]
         var chunk = loaded.words[3]
-        var mean = metrics_silhouette_device_loaded(loaded.first_f32, loaded.second_i32, rows, cols, k, chunk, out0)
+        var mean = metrics_silhouette_device_loaded(loaded.first_f32, loaded.second_i32, rows, cols, k, chunk,
+                                                     loaded.words[4], loaded.words[5], out0)
         ClusterFloatPtr(unsafe_from_address=out1)[] = Float64(mean)
         return 1
     if target == CLUSTER_OP_ROC_AUC or target == CLUSTER_OP_PR_CURVE:

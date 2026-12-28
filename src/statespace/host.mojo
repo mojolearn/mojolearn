@@ -14,7 +14,7 @@ Module state: none.
 from std.sys.compile import is_defined
 from core.hostptr import i32_ptr
 from statespace.arith import ss_ptr
-from statespace.request import KalmanRequest, SS_OP_LOGLIK, SS_OP_UC_FIT, SS_OP_UC_FORECAST, ss_status_raise
+from statespace.request import KalmanRequest, SS_OP_LOGLIK, SS_OP_UC_FIT, SS_OP_UC_FORECAST, SS_OP_UC_PREDICT, ss_status_raise
 from statespace.seam_host_run import seam_ss_host_run
 
 comptime SS_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
@@ -22,7 +22,7 @@ comptime SS_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 def ss_run_host(r: KalmanRequest) raises:
     """RUN on the host column; raises the lowest filter's refusal after every filter ran."""
-    seam_ss_host_run(r, r.nb, r.op == SS_OP_UC_FIT or r.op == SS_OP_UC_FORECAST)
+    seam_ss_host_run(r, r.nb, r.op == SS_OP_UC_FIT or r.op == SS_OP_UC_FORECAST or r.op == SS_OP_UC_PREDICT)
     ss_status_raise(i32_ptr(r.out_status), r.nf)
     comptime if SS_HOST_SABOTAGE:
         var target = r.out_mean

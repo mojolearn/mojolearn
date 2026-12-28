@@ -22,7 +22,7 @@ fit), DECOMP_ROUTE_RESIDENT (the entry keeps components resident: the state
 opens one lease at its first transform and every transform / inverse reads
 that device copy, as the door's lease does; closed at refit, import, free). PCA answers score and score_samples (and get_covariance, get_precision as TRANSFORM queries 1 and 2: `_pca_factor`, lane w520-s3a); TruncatedSVD has no score.
 
-MEMBER_OP_NEW parameters (Float64 words, 10):
+MEMBER_OP_NEW parameters (Float64 words, 11, or the first 10):
   [0] kind: 0 PCA, 1 TruncatedSVD
   [1] n_components: -1 None (min(n_samples, n_features)), else the count
   [2] keep mode (PCA): 0 the count in [1], 1 a fraction in (0, 1) ([3]), 2 'mle'
@@ -31,12 +31,14 @@ MEMBER_OP_NEW parameters (Float64 words, 10):
   [4] solver: 0 covariance ('auto', 'covariance_eigh', 'jacobi'), 1 'full', 2 'randomized', 3 'auto' named
       (lane typed-core-L5, wave 4d: a dense X fits it as 0; a CSR X takes the sparse rule's 'auto',
       `pca_csr_plan`); the Python door's CSR fit and, since lane sparse2, the C library (core/schema/decomposition.json
-      spells 'auto' 3) send 3 for 'auto'; a dense fit reads 3 as 0
+      spells 'auto' 3) send 3 for 'auto'; a dense fit reads 3 as 0. 4 'arpack' (both kinds): the randomized drivers with
+      the Lanczos bidiagonalization's basis in the sketch's place (x_decomp/pca_randomized.mojo `lanczos_range_body`)
   [5] whiten (PCA): 0 / 1
   [6] n_oversamples (randomized)
   [7] power iterations (randomized; PCA iterated_power, TruncatedSVD n_iter): -1 'auto'
   [8] seed (randomized): random_state & 0xFFFFFFFF, 0 for None
   [9] power_iteration_normalizer (randomized): x_decomp/descriptor_schema.mojo RSVD_NORMALIZER_*
+  [10] tol ('arpack')
 
 Views: X dense row-major host float32; no y (ignored), no sample weights (a
 given weight is refused: no MEMBER_CAN_SAMPLE_WEIGHT), no row or column
@@ -69,7 +71,8 @@ minted, the lock covers only mint, free and the handle lookup. Members are
 independent: a caller runs folds and candidates on its own workers, one
 handle each. Serial by nature here: the store's bookkeeping.
 """
-from std.memory import unsafe_memcpy
+from std.memory import bitcast, unsafe_memcpy
+from x_decomp.descriptor_schema import RSVD_LANCZOS  # svd_solver / algorithm 'arpack' in the randomized drivers' words
 from core.admitted_refusals import admitted_finite_refuse, admitted_finite_wording
 from core.host_finite_scan import host_all_finite_f32  # lane w925a: a score's host rows
 from x_decomp.pca_native_api import (
@@ -139,10 +142,13 @@ from core.arena_cache_run import (
 # lane split-seams-b: PCA's kind and solver words, the CSR bound and the CSR rule (`pca_csr_exact`, `pca_csr_plan`)
 # live in core/sparse_member_words.mojo (moved unchanged: the shared sparse door reads them), imported back
 from core.sparse_member_words import (
-    DECOMP_KIND_PCA, PCA_CSR_COV_AUTO_WORDS, DECOMP_SOLVER_AUTO, pca_csr_exact, pca_csr_plan,
+    DECOMP_KIND_PCA, PCA_CSR_COV_AUTO_WORDS, DECOMP_SOLVER_ARPACK, DECOMP_SOLVER_AUTO, pca_arpack_refuse, pca_csr_exact,
+    pca_csr_plan,
 )
 comptime DECOMP_KIND_TSVD = 1
-comptime DECOMP_PARAM_COUNT = 10
+comptime DECOMP_PARAM_COUNT = 11
+#: a caller that names no tolerance passes the ten words before it (0: what float32's rounding leaves)
+comptime DECOMP_PARAM_LEAST = 10
 
 comptime DECOMP_BLOCK_COMPONENTS = MEMBER_BLOCK_FAMILY
 comptime DECOMP_BLOCK_MEAN = MEMBER_BLOCK_FAMILY + 1
@@ -616,13 +622,13 @@ def _fit_pca_csr(slot: _Slot, call: _Call) raises:
     slot[].ratio = List[Float32](length=count, fill=0.0)
     slot[].singular = List[Float32](length=count, fill=0.0)
     var noise = List[Float64](length=1, fill=0.0)
-    var iterations = Int(slot[].words[7])
+    var sketch = _Sketch(slot)
     var block = _csr_block(call, True, Int(slot[].mean.unsafe_ptr()), projection, Int(noise.unsafe_ptr()))
     var request = TSVDFitRequest(block, Int(slot[].components.unsafe_ptr()), Int(slot[].singular.unsafe_ptr()),
         Int(slot[].variance.unsafe_ptr()), Int(slot[].ratio.unsafe_ptr()), rows, cols, count,
-        0 if exact else Int(slot[].words[6]), 0 if exact else max(iterations, 0), False if exact else iterations < 0,
+        0 if exact else sketch.oversamples, 0 if exact else sketch.iterations, False if exact else sketch.auto,
         0 if exact else Int(slot[].words[8]), True, TSVD_CSR_COV if exact else TSVD_CSR_FIT, PCAFoldStore(),
-        Int(slot[].words[9]))
+        sketch.normalizer)
     var result = TSVDNativeDriver(call[].route.second.call).fit(request)
     # audit-9: the densified fit this route replaces refused a non-finite sparse X in admit_x's plain words
     if result.finite != 0:
@@ -635,6 +641,29 @@ def _fit_pca_csr(slot: _Slot, call: _Call) raises:
     slot[].fitted = True
     if hold:
         _held_projection(call, held_words^, rows, count, count)
+
+
+struct _Sketch(Copyable, Movable):
+    """A fit request's words of the randomized solver, or of 'arpack' in their places (x_decomp/descriptor_schema.mojo
+    RSVD_LANCZOS: no oversamples, the tolerance's float32 bits for the iterations)."""
+    var oversamples: Int
+    var iterations: Int
+    var auto: Bool
+    var normalizer: Int
+
+    def __init__(out self, slot: _Slot, literal: Bool = False):
+        """`literal`: a negative iteration count is the count, not 'auto'."""
+        if Int(slot[].words[4]) == DECOMP_SOLVER_ARPACK:
+            self.oversamples = 0
+            self.iterations = Int(bitcast[DType.uint32](Float32(slot[].words[10])))
+            self.auto = False
+            self.normalizer = RSVD_LANCZOS
+            return
+        var given = Int(slot[].words[7])
+        self.oversamples = Int(slot[].words[6])
+        self.iterations = given if literal else max(given, 0)
+        self.auto = not literal and given < 0
+        self.normalizer = Int(slot[].words[9])
 
 
 def _f32p(words: List[Float32]) -> MutPointer[Float32, MutUntrackedOrigin]:
@@ -674,7 +703,8 @@ def _fit_pca(slot: _Slot, call: _Call) raises:
     var cols = call[].x.cols
     var keep_mode = Int(slot[].words[2])
     var solver = Int(slot[].words[4])
-    var randomized = solver == 2
+    var arpack = solver == DECOMP_SOLVER_ARPACK
+    var randomized = solver == 2 or arpack  # (one driver, two bases: `_Sketch`)
     var dense = solver == 1 and cols >= 2
     if rows < 2 or (randomized and cols < 2):
         raise Error(pca_too_small(rows, cols))
@@ -687,7 +717,11 @@ def _fit_pca(slot: _Slot, call: _Call) raises:
                     + "which needs a tall matrix; pass svd_solver='covariance_eigh', which handles this shape")
     var count = min(rows, cols)
     var fraction = Float64(0)
-    if keep_mode == 2:
+    if arpack:
+        # n_components None is one less than the smaller side, as in scikit-learn
+        count = Int(slot[].words[1]) if keep_mode == 0 and slot[].words[1] >= 0.0 else count - 1
+        pca_arpack_refuse(keep_mode, slot[].words[3], count, rows, cols)
+    elif keep_mode == 2:
         if rows < cols:
             raise Error("n_components='mle' is only supported if n_samples >= n_features")
     elif keep_mode == 1:
@@ -725,7 +759,7 @@ def _fit_pca(slot: _Slot, call: _Call) raises:
     slot[].variance = List[Float32](length=count, fill=0.0)
     slot[].ratio = List[Float32](length=count, fill=0.0)
     slot[].singular = List[Float32](length=count, fill=0.0)
-    var iterations = Int(slot[].words[7])
+    var sketch = _Sketch(slot)
     # THE RESIDENT ROUTE: an exact fit reads a fold of the scope's resident X
     # through the fold entry (the door's DeviceRows fold route,
     # bindings/pca_fit_native_door.mojo), with fit_transform's projection
@@ -742,8 +776,8 @@ def _fit_pca(slot: _Slot, call: _Call) raises:
         var request = PCAFitRequest(held.x, Int(slot[].components.unsafe_ptr()), Int(slot[].mean.unsafe_ptr()),
             Int(slot[].variance.unsafe_ptr()), Int(slot[].ratio.unsafe_ptr()), Int(slot[].singular.unsafe_ptr()),
             projection, rows, cols, count, dense, keep_mode, slot[].words[5] != 0.0, randomized,
-            Int(slot[].words[6]), max(iterations, 0), iterations < 0, Int(slot[].words[8]), test_finite, fraction,
-            held.fold(), Int(slot[].words[9]))
+            sketch.oversamples, sketch.iterations, sketch.auto, Int(slot[].words[8]), test_finite, fraction,
+            held.fold(), sketch.normalizer)
         if held.index >= 0:
             fitted = PCANativeDriver(route.fourth.call).fit(request)
             door_rows_refuse(fitted.finite, fitted.in_range, estimator, held.base_rows)
@@ -801,6 +835,18 @@ def _pca_fit(driver: PCANativeDriver, request: PCAFitRequest, randomized: Bool) 
         raise failure^
 
 
+def _sketched(slot: _Slot) -> Bool:
+    """TruncatedSVD's algorithm is one of the randomized drivers' two: 'randomized' or 'arpack' (`_Sketch`)."""
+    var solver = Int(slot[].words[4])
+    return solver == 2 or solver == DECOMP_SOLVER_ARPACK
+
+
+def _tsvd_arpack_refuse(slot: _Slot, count: Int, rows: Int, cols: Int) raises:
+    """scipy's svds, which scikit-learn's algorithm='arpack' calls, finds fewer triplets than the smaller side has."""
+    if Int(slot[].words[4]) == DECOMP_SOLVER_ARPACK and count >= min(rows, cols):
+        raise Error("ValueError: `k` must be an integer satisfying `0 < k < min(A.shape)`.")
+
+
 def _fit_tsvd_csr(slot: _Slot, call: _Call) raises:
     """THE CSR FIT of TruncatedSVD (bindings/tsvd_native_door.mojo `_csr_fit` and bindings/decomp_csr_door.mojo
     `decomp_csr_fit`, moved here by lane typed-core-L5 wave 4f): algorithm='randomized' on the caller's CSR,
@@ -815,8 +861,8 @@ def _fit_tsvd_csr(slot: _Slot, call: _Call) raises:
         raise Error("TypeError: a " + estimator + " member takes no sample_weight")
     if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
         member_unsupported(estimator, call[].fit_output)
-    if Int(slot[].words[4]) != 2:
-        raise Error("TypeError: a TruncatedSVD member fits a CSR X with algorithm='randomized' only "
+    if not _sketched(slot):
+        raise Error("TypeError: a TruncatedSVD member fits a CSR X with algorithm='randomized' or 'arpack' only "
                     + "(the caller densifies)")
     var rows = call[].x.rows
     var cols = call[].x.cols
@@ -824,6 +870,7 @@ def _fit_tsvd_csr(slot: _Slot, call: _Call) raises:
         raise Error(tsvd_too_small(rows, cols))
     var given = not (slot[].words[1] < 0.0)
     var nc = tsvd_component_count(given, Int(slot[].words[1]) if given else 0, rows, cols)  # RUN, as the door
+    _tsvd_arpack_refuse(slot, nc, rows, cols)
     var projection = 0
     if call[].fit_output == MEMBER_OP_TRANSFORM:
         _dense(call[].dst, "the projection buffer", estimator)
@@ -837,15 +884,14 @@ def _fit_tsvd_csr(slot: _Slot, call: _Call) raises:
     slot[].ratio = List[Float32](length=nc, fill=0.0)
     slot[].singular = List[Float32](length=nc, fill=0.0)
     var noise = List[Float64](length=1, fill=0.0)
-    var iterations = Int(slot[].words[7])
     # word [3] = 1: n_iter as given (the public door's count, a negative one included); 0: < 0 is 'auto'
-    var literal = slot[].words[3] != 0.0
+    var sketch = _Sketch(slot, slot[].words[3] != 0.0)
     # the door's request_block(center=False, mean=0, projection, noise)
     var block = _csr_block(call, False, 0, projection, Int(noise.unsafe_ptr()))
     var request = TSVDFitRequest(block, Int(slot[].components.unsafe_ptr()), Int(slot[].singular.unsafe_ptr()),
         Int(slot[].variance.unsafe_ptr()), Int(slot[].ratio.unsafe_ptr()), rows, cols, nc,
-        Int(slot[].words[6]), iterations if literal else max(iterations, 0), not literal and iterations < 0,
-        Int(slot[].words[8]), True, TSVD_CSR_FIT, PCAFoldStore(), Int(slot[].words[9]))
+        sketch.oversamples, sketch.iterations, sketch.auto,
+        Int(slot[].words[8]), True, TSVD_CSR_FIT, PCAFoldStore(), sketch.normalizer)
     var result = TSVDNativeDriver(call[].route.second.call).fit(request)
     # audit-9: the densified fit this route replaces refused a non-finite sparse X in admit_x's plain words
     if result.finite != 0:
@@ -890,6 +936,7 @@ def _fit_tsvd(slot: _Slot, call: _Call) raises:
         raise Error(tsvd_too_small(rows, cols))
     var given = not (slot[].words[1] < 0.0)
     var nc = tsvd_component_count(given, Int(slot[].words[1]) if given else 0, rows, cols)  # RUN, as the door
+    _tsvd_arpack_refuse(slot, nc, rows, cols)
     if call[].fit_output == MEMBER_OP_TRANSFORM:
         _dense(call[].dst, "the projection buffer", estimator)
         if call[].dst.rows != rows or call[].dst.cols != nc:
@@ -903,7 +950,7 @@ def _fit_tsvd(slot: _Slot, call: _Call) raises:
     # THE RESIDENT ROUTE: a non-randomized fit reads a fold of the scope's
     # resident X through the fold entry (the door's DeviceRows fold route,
     # bindings/tsvd_native_door.mojo TSVD_FOLD); every other fit host rows.
-    var randomized = Int(slot[].words[4]) == 2
+    var randomized = _sketched(slot)
     # THE TSQR FIT HAS NO FOLD FORM (audit lane w76a-route-sweep, 2026-12-14): the fold entry fits the Gram
     # (decomposition/pca_fold.mojo `tsvd_fit_fold`), so an exact fit that host rows would send to the TSQR route
     # (a `fast` build's TSVD_QFIX quality fix, x_decomp/qfix.mojo; `tsvd_tsqr_route`, `_fit_tsvd_rows`) keeps its
@@ -945,16 +992,15 @@ def _fit_tsvd_rows(slot: _Slot, call: _Call, mut held: _Rows, rows: Int, cols: I
         door_rows_refuse(words.finite, words.in_range, estimator, held.base_rows)
         return
     var flags = route.flags
-    if Int(slot[].words[4]) == 2:
+    if _sketched(slot):
         tsvd_randomized_refuse(route.has_second and (flags & DECOMP_ROUTE_RANDOMIZED) != 0)  # RUN, as the door
-        var iterations = Int(slot[].words[7])
         # word [3] = 1: n_iter as given (the public door's count, a negative one included); 0: < 0 is 'auto'
-        var literal = slot[].words[3] != 0.0
-        request.oversamples = Int(slot[].words[6])
-        request.iterations = iterations if literal else max(iterations, 0)
-        request.auto_iterations = not literal and iterations < 0
+        var sketch = _Sketch(slot, slot[].words[3] != 0.0)
+        request.oversamples = sketch.oversamples
+        request.iterations = sketch.iterations
+        request.auto_iterations = sketch.auto
         request.seed = Int(slot[].words[8])
-        request.normalizer = Int(slot[].words[9])
+        request.normalizer = sketch.normalizer
         request.route = TSVD_RANDOMIZED
         var result = TSVDNativeDriver(route.second.call).fit(request)
         if test:
@@ -1316,8 +1362,8 @@ def _outputs(call: _Call) raises:
         # Asked before any state (`member_outputs`): from the parameter words and
         # `x.cols` (the features it will be fitted on), as a state made from
         # them would answer after such a fit.
-        if call[].param_count != DECOMP_PARAM_COUNT or not call[].params:
-            raise Error("member ABI: a decomposition member's output width needs its ten parameter words")
+        if (call[].param_count < DECOMP_PARAM_LEAST or call[].param_count > DECOMP_PARAM_COUNT or not call[].params):
+            raise Error("member ABI: a decomposition member's output width needs its parameter words")
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         var named = String("PCA") if Int(words[unsafe_offset=0]) == DECOMP_KIND_PCA else String("TruncatedSVD")
         var wanted = call[].flags
@@ -1416,13 +1462,14 @@ def _decomposition_member(operation: Int, address: Int) raises -> Int:
             mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM
         return mask
     if operation == MEMBER_OP_NEW:
-        if call[].param_count != DECOMP_PARAM_COUNT or not call[].params:
-            raise Error("member ABI: a decomposition member takes ten parameters")
+        var given = call[].param_count
+        if given < DECOMP_PARAM_LEAST or given > DECOMP_PARAM_COUNT or not call[].params:
+            raise Error("member ABI: a decomposition member takes eleven parameters, or the first ten")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         if source[unsafe_offset=0] != 0.0 and source[unsafe_offset=0] != 1.0:
             raise Error("member ABI: unknown decomposition member kind")
         var words = List[Float64](length=DECOMP_PARAM_COUNT, fill=0.0)
-        for index in range(DECOMP_PARAM_COUNT):  # driver-loop: ten parameter words
+        for index in range(given):  # driver-loop: the parameter words
             words[index] = source[unsafe_offset=index]
         call[].state = _mint(words^)
         return 0

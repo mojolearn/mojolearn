@@ -619,6 +619,17 @@ static void verify_selected_lanes(const char *word, const char *units, const cha
     int64_t n = dtype == MOJOLEARN_DTYPE_TEXT ? cols : rows * (cols > 0 ? cols : 1);
     char *text = calloc((size_t)(n > 0 ? n + 1 : 1), 1);
     if (n > 0) OK(mojolearn_result_get(result, "value", text, n, -1, &rows, &cols, &dtype));
+    /* (audit w984a) CAPI_SMOKE_VERIFY_OUT names a file: the answer as the library gave it, whose cells hold each lane's
+       digest and time (tools/ops/verify_times.py --lane-lines prints them as the whole run's lines) */
+    const char *keep = getenv("CAPI_SMOKE_VERIFY_OUT");
+    if (keep != NULL && keep[0] != '\0') {
+        FILE *fp = fopen(keep, "wb");
+        CHECK(fp != NULL, "the verify answer's file %s could not be written", keep);
+        if (fp != NULL) {
+            fputs(text, fp);
+            fclose(fp);
+        }
+    }
     int64_t code = verify_answer_int(text, "exit"), differs = verify_answer_int(text, "differs");
     int64_t refused = verify_answer_int(text, "refused"), unstable = verify_answer_int(text, "unstable");
     int64_t matched = verify_answer_int(text, "matched"), owed = verify_answer_int(text, "owed");
@@ -729,9 +740,12 @@ static void smoke_verify(void) {
     if (units == NULL) {
         verify_every_lane();
     } else {
-        /* the strict word is the release's, and the release verifies every lane: a scope with it is refused here */
-        CHECK(!verify_strict(), "MOJOLEARN_VERIFY_STRICT=1 with MOJOLEARN_VERIFY_UNITS=%s: the strict verify runs "
-              "every lane", units);
+        /* the strict word is the release's. This part then runs every lane, or none beside the `verify_units` processes
+           that run the stale units' (smoke_verify_units below): never some of them in this one process, which could not
+           say which libraries each unit's lanes opened. That no unit is left out is the evidence table's to refuse
+           (tools/ops/verdict_table.py `complete`, `release_gate`: every unit's row passed at its present key) */
+        CHECK(!verify_strict() || !strcmp(units, "none"), "MOJOLEARN_VERIFY_STRICT=1 with MOJOLEARN_VERIFY_UNITS=%s: "
+              "the strict verify runs every lane, or the part verify_units one unit a process", units);
         if (strcmp(units, "none") != 0) {
             verify_selected_lanes("units", units, units);
             /* THE MODEL-IMPORT LANES above, whatever the smoke's unit (one more selection, once per smoke); a list that
@@ -748,6 +762,17 @@ static void smoke_verify(void) {
     }
     verify_tamper();
     verify_tamper_answer();  /* 2026-12-14: a moved expectation makes the answer WRONG, the bits unchanged */
+}
+
+/* THE PART `verify_units` (audit w984a, 2026-12-28; never in the whole run): the lanes of MOJOLEARN_VERIFY_UNITS and
+   nothing else, so that a process of one unit opens the libraries that unit's lanes open and no other's
+   (tools/ops/capi_smoke.sh MOJOLEARN_VERIFY_EACH traces them; tools/ops/verdict_table.py CARRIED BY WHAT IT OPENED).
+   The refusals, the coverage and the tamper checks are the `verify` part's, which runs beside it. */
+static void smoke_verify_units(void) {
+    const char *units = verify_units();
+    int named = units != NULL && strcmp(units, "none") != 0;
+    CHECK(named, "the part verify_units needs MOJOLEARN_VERIFY_UNITS, a comma list of units");
+    if (named) verify_selected_lanes("units", units, units);
 }
 
 #endif /* MOJOLEARN_SMOKE_VERIFY_H */
