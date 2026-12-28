@@ -1368,7 +1368,11 @@ checks/native_tests/cd_routes_device.mojo	solver/sabotage/w964_cd_fast_given_dia
 # (device); LassoCV / ElasticNetCV selection='random' in a fast library. Caught by cd_routes_device
 # test_fast_lassocv_draws_its_coordinates
 checks/native_tests/cd_routes_device.mojo	x_linear/sabotage/w964_enetcv_fast_cyclic.patch
-# faults-fk2-cd-fast-soft: solver/impl/cd_fast.mojo cd_fast_gram_sweep_kernel's soft threshold drops l1_alpha (device);
+# faults-w1059-one-launch-second-slot-lost: sequence/moe_one_launch.mojo _one_hidden never computes a tile's second slot
+# (device); MoEBlock forward in an identical library built with MOJOLEARN_IDN_MOE_ONE_LAUNCH. Caught by
+# moe_one_launch_device test_worked_case and test_words_are_the_host_items (they call the launches themselves, in every build)
+checks/native_tests/moe_one_launch_device.mojo	sequence/sabotage/w1059_one_launch_second_slot_lost.patch
+# faults-fk2-cd-fast-soft:solver/impl/cd_fast.mojo cd_fast_gram_sweep_kernel's soft threshold drops l1_alpha (device);
 # Lasso / ElasticNet fitted with several devices in a fast library (was parallel_classical.fit_coordinate_descent). Caught by fast_kernels2_device
 # test_cd_covariance_form (one GPU: the plan is single, so the root's gemm_nt forms G). C smoke: none (two devices)
 checks/native_tests/fast_kernels2_device.mojo	solver/sabotage/fk2_cd_fast_soft.patch
