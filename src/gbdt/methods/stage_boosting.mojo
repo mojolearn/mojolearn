@@ -17,8 +17,10 @@ of that loop, for a fit whose `GbdtStageOptions.staged()` is True; no other fit 
   also wrote classes - 1 gradient planes nobody read).
 - subsample < 1 (lane w1067; audit w1049a did it for the Huber loss): every loss estimates its leaves from the rows of
   the tree's own sample, as scikit-learn's `_update_terminal_regions` masks them: the weight plane the bootstrap left
-  (a row's weight times its draw) is the leaf estimate's weights. Paid by a fit with subsample < 1 only: one copy of
-  the weight plane a tree.
+  (a row's weight times its draw) is the leaf estimate's weights. The loss curve is each stage's over the rows it drew
+  (audit w1067a: scikit-learn's train_score_), over the same plane before the next stage overwrites it. Paid by a fit
+  with subsample < 1 only: one copy of the weight plane and two words read a tree, and for a fit of one tree a stage
+  the loss's value launch, which the gradient's launch then leaves out.
 
 WHY A LOOP OF ITS OWN: the ordinary loop pays nothing for these options, not a test per tree. Everything a stage
 computes is the learner's: the gradient launches, the bootstrap, `fit_non_symmetric_tree_selected`, the device leaf
@@ -90,6 +92,7 @@ from gbdt.options.split_constraints_admission import check_split_constraints_fit
 from gbdt.methods.stage_tree_body import (
     STAGE_OWN_CLASS_BORDER,
     stage_abs_residual,
+    stage_bag_losses,
     stage_child_bound,
     stage_class_leaves,
     stage_class_margin,
@@ -460,15 +463,24 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
     var h_mags = ctx.enqueue_create_host_buffer[DType.float32](2)
     var boot_mag_part = ctx.enqueue_create_buffer[DType.float32](2 * bootstrap_grid_blocks(n_rows))
     # (lane w1049) a Huber fit's: the absolute residuals its threshold is a quantile of, the scores its leaf's two
-    # estimates move, and the loss of the stage before at that stage's own threshold (one word each for any other fit)
+    # estimates move (one word each for any other fit)
     var huber_cells = n_rows if huber else 1
     var abs_res = ctx.enqueue_create_buffer[DType.float32](huber_cells)
     var work = ctx.enqueue_create_buffer[DType.float32](huber_cells)
-    var h_huber = ctx.enqueue_create_host_buffer[DType.float32](1)
     # with subsample < 1 (audit w1049a: the Huber loss; lane w1067: every loss) the weights of the tree's own sample,
     # which its leaves are estimated over, as scikit-learn's masked rows (sklearn/ensemble/_gb.py
     # `_update_terminal_regions`); and the quantile's work lists
     var drawn = ctx.enqueue_create_buffer[DType.float32](n_rows if bootstrap_on else 1)
+    # (audit w1067a) the weights both the leaf estimates and the stage's loss read, resolved once per fit: the rows' own,
+    # or with subsample < 1 the sample's (scikit-learn's train_score_ is each stage's in-bag loss); a handle, no copy
+    var bag_rows = drawn.copy() if bootstrap_on else weights.copy()
+    var bag_weighted = has_weights or bootstrap_on
+    var bag = List[Float64]()  # each stage's summed drawn weights, which its loss is divided by at the end
+    var loss_rows = Float64(1.0) if bootstrap_on else Float64(n_rows)  # what a stage's summed loss is divided by as it is read
+    # the loss is a launch of its own: a Huber stage's is read at that stage's threshold, and with subsample < 1 over
+    # other rows than the next tree's gradient; else the gradient's launch gives it. A fit of one tree per class always
+    # launches its own (the module note)
+    var own_loss = (huber or bootstrap_on) and not options.class_trees
     var quantile_ws = List[BfaScratch]()
     if huber:
         quantile_ws.append(BfaScratch(ctx, n_rows))
@@ -566,21 +578,24 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
         if options.class_trees:
             # the stage's class scores: their loss (the last stage's: the Logloss value of each row's own-class margin
             # at target 1; `stats` is free until the first class tree's gradients), and every class's margin. (audit
-            # w1068a) No loss is read under a scorer, whose value stands in its place: three launches and a copy a stage
+            # w1068a) No loss is read under a scorer, whose value stands in its place: three launches and a copy a stage.
+            # (audit w1067a) It is over the rows the last stage drew, which `bag_rows` still holds, and not launched
+            # before the first stage whose loss the list keeps
             comptime if not scored:
-                ctx.enqueue_function[stage_own_margins_kernel](
-                    cursor.unsafe_ptr(), targets.unsafe_ptr(), Int32(n_rows), Int32(classes), own.unsafe_ptr(),
-                    grid_dim=_stage_blocks(n_rows), block_dim=_STAGE_BLOCK,
-                )
-                launch_approximate[False](
-                    ctx, OBJECTIVE_LOGLOSS, targets, weights, Int32(n_rows), own,
-                    Int32(1) if has_weights else Int32(0), alpha, Float32(STAGE_OWN_CLASS_BORDER), stats, fv_part,
-                    Int32(1), mag_part, Int32(0), mse_blocks,
-                )
-                ctx.enqueue_function[deterministic_sum_lanes_kernel[1]](
-                    fv_part.unsafe_ptr(), Int32(mse_blocks), fv.unsafe_ptr(), grid_dim=1, block_dim=256,
-                )
-                ctx.enqueue_copy(dst_ptr=h_fv.unsafe_ptr(), src_buf=fv)
+                if stage >= first_loss:
+                    ctx.enqueue_function[stage_own_margins_kernel](
+                        cursor.unsafe_ptr(), targets.unsafe_ptr(), Int32(n_rows), Int32(classes), own.unsafe_ptr(),
+                        grid_dim=_stage_blocks(n_rows), block_dim=_STAGE_BLOCK,
+                    )
+                    launch_approximate[False](
+                        ctx, OBJECTIVE_LOGLOSS, targets, bag_rows, Int32(n_rows), own,
+                        Int32(1) if bag_weighted else Int32(0), alpha, Float32(STAGE_OWN_CLASS_BORDER), stats, fv_part,
+                        Int32(1), mag_part, Int32(0), mse_blocks,
+                    )
+                    ctx.enqueue_function[deterministic_sum_lanes_kernel[1]](
+                        fv_part.unsafe_ptr(), Int32(mse_blocks), fv.unsafe_ptr(), grid_dim=1, block_dim=256,
+                    )
+                    ctx.enqueue_copy(dst_ptr=h_fv.unsafe_ptr(), src_buf=fv)
             ctx.enqueue_function[stage_margins_kernel](
                 cursor.unsafe_ptr(), Int32(n_rows), Int32(classes), margins.unsafe_ptr(),
                 grid_dim=_stage_blocks(class_cells), block_dim=_STAGE_BLOCK,
@@ -593,18 +608,20 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
             if options.class_trees:
                 point = margins.create_sub_buffer[DType.float32](k * n_rows, n_rows)
                 tree_targets = class_targets.create_sub_buffer[DType.float32](k * n_rows, n_rows)
-            if huber:
-                if stage > 0:
-                    # the stage before's loss at ITS threshold, as scikit-learn's train_score_ reads it
+            comptime if not scored:
+                if own_loss and stage >= first_loss:
+                    # the stage before's loss at ITS threshold and over ITS drawn rows, as scikit-learn's train_score_
+                    # reads it (`bag_rows` still holds them)
                     launch_approximate[False](
-                        ctx, OBJECTIVE_HUBER, tree_targets, weights, Int32(n_rows), point,
-                        Int32(1) if has_weights else Int32(0), stage_alpha, border, stats, fv_part, Int32(1),
+                        ctx, grad_objective, tree_targets, bag_rows, Int32(n_rows), point,
+                        Int32(1) if bag_weighted else Int32(0), stage_alpha, border, stats, fv_part, Int32(1),
                         mag_part, Int32(0), mse_blocks,
                     )
                     ctx.enqueue_function[deterministic_sum_lanes_kernel[1]](
                         fv_part.unsafe_ptr(), Int32(mse_blocks), fv.unsafe_ptr(), grid_dim=1, block_dim=256,
                     )
-                    ctx.enqueue_copy(dst_ptr=h_huber.unsafe_ptr(), src_buf=fv)
+                    ctx.enqueue_copy(dst_ptr=h_fv.unsafe_ptr(), src_buf=fv)
+            if huber:
                 # this stage's threshold: the level's lower percentile of EVERY row's absolute residual, the rows outside
                 # the tree's sample too (sklearn/ensemble/_gb.py `_fit_stage` sets it before it masks the weights), by
                 # the library's one sample quantile on the device without the start's tie step, which took 1e-6 off a
@@ -634,10 +651,10 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
             else:
                 launch_approximate[False](
                     ctx, grad_objective, tree_targets, weights, Int32(n_rows), point,
-                    Int32(1) if has_weights else Int32(0), stage_alpha, border, stats, fv_part, Int32(1),
-                    mag_part, Int32(0) if bootstrap_on else Int32(1), mse_blocks,
+                    Int32(1) if has_weights else Int32(0), stage_alpha, border, stats, fv_part,
+                    Int32(0) if own_loss else Int32(1), mag_part, Int32(0) if bootstrap_on else Int32(1), mse_blocks,
                 )
-                if not options.class_trees:
+                if not options.class_trees and not own_loss:
                     ctx.enqueue_function[deterministic_sum_lanes_kernel[1]](
                         fv_part.unsafe_ptr(), Int32(mse_blocks), fv.unsafe_ptr(), grid_dim=1, block_dim=256,
                     )
@@ -679,6 +696,10 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
                 comptime if count_drawn:
                     if root_rows[0].rows(0) <= min_data_in_leaf:
                         gain = GBDT_NO_SPLIT_GAIN  # the root itself holds too few rows; the search tests a split's children
+            elif bootstrap_on:
+                # (audit w1067a) the stage's drawn weight, which its loss is divided by: two words queued behind the sum,
+                # read once this tree's own drain has passed
+                ctx.enqueue_copy(dst_ptr=h_mags.unsafe_ptr(), src_buf=mags)
             if options.ccp_alpha > 0.0:
                 if len(leaf_sums) == 0:
                     leaf_sums.append(_LeafSums(ctx, n_rows, leaf_cap, sm))
@@ -734,11 +755,9 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
 
             # ---- its leaves, and the scores ----
             var values = List[Float32]()
-            # (lane w1067) the leaf estimate's weights: the rows' own, or with subsample < 1 the tree's own sample's (a
-            # row outside the draw weighs 0), as scikit-learn estimates a leaf from its in-bag rows; every row of the
-            # leaf, in the bag or out of it, then takes the leaf's value. Two handles a tree; no launch
-            var leaf_rows = drawn.copy() if bootstrap_on else weights.copy()  # (a handle) the sample's weights
-            var leaf_weighted = has_weights or bootstrap_on
+            # (lane w1067) the leaf estimate's weights, `bag_rows`: the rows' own, or with subsample < 1 the tree's own
+            # sample's (a row outside the draw weighs 0), as scikit-learn estimates a leaf from its in-bag rows; every
+            # row of the leaf, in the bag or out of it, then takes the leaf's value
             if huber:
                 # (lane w1049) the leaf's median of its residuals (the absolute error's own estimate, moved onto a
                 # copy of the scores at rate 1), then the weighted mean of the residuals about it clipped at the
@@ -747,15 +766,15 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
                 ctx.enqueue_copy(dst_buf=work, src_buf=cursor)
                 var medians = List[Float32]()
                 _estimate_and_apply(
-                    ctx, n_rows, 1, len(part.sizes), part.sizes, part.offsets, part.row_index, tree_targets, leaf_rows,
-                    leaf_weighted, work, tree_objective, alpha, estimator_alpha, border, l2_leaf_reg, sm,
+                    ctx, n_rows, 1, len(part.sizes), part.sizes, part.offsets, part.row_index, tree_targets, bag_rows,
+                    bag_weighted, work, tree_objective, alpha, estimator_alpha, border, l2_leaf_reg, sm,
                     leaf_estimation_method, 0, leaf_estimation_iterations, Float32(1.0), medians, not_pd, trace,
                     stage_times, tag + ".leaves.median", est_ws,
                 )
                 var clipped = List[Float32]()
                 _estimate_and_apply(
-                    ctx, n_rows, 1, len(part.sizes), part.sizes, part.offsets, part.row_index, tree_targets, leaf_rows,
-                    leaf_weighted, work, OBJECTIVE_HUBER, stage_alpha, estimator_alpha, border, Float32(0.0), sm,
+                    ctx, n_rows, 1, len(part.sizes), part.sizes, part.offsets, part.row_index, tree_targets, bag_rows,
+                    bag_weighted, work, OBJECTIVE_HUBER, stage_alpha, estimator_alpha, border, Float32(0.0), sm,
                     LEAF_ESTIMATION_GRADIENT, 0, 1, Float32(1.0), clipped, not_pd, trace, stage_times,
                     tag + ".leaves.clipped", est_ws,
                 )
@@ -775,8 +794,8 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
                             dws[0].cons[0].d_bin_bounds.copy(), dws[0].cons[0].signed, Float32(0.0), Float32(0.0),
                         ))
                 _estimate_and_apply(
-                    ctx, n_rows, 1, len(part.sizes), part.sizes, part.offsets, part.row_index, tree_targets, leaf_rows,
-                    leaf_weighted, point, tree_objective, alpha, estimator_alpha, border, l2_leaf_reg, sm,
+                    ctx, n_rows, 1, len(part.sizes), part.sizes, part.offsets, part.row_index, tree_targets, bag_rows,
+                    bag_weighted, point, tree_objective, alpha, estimator_alpha, border, l2_leaf_reg, sm,
                     leaf_estimation_method, 0, leaf_estimation_iterations, rate, values, not_pd, trace, stage_times,
                     tag + ".leaves.estimated", est_ws, cons=bounds^,
                 )
@@ -818,10 +837,9 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
         # the loss read with this stage's gradients is the stage before's (settled: the tree above drained)
         comptime if not scored:
             if stage >= first_loss:
-                if huber:
-                    losses.append(-Float64(h_huber.unsafe_ptr().unsafe_load(0)) / Float64(n_rows))
-                else:
-                    losses.append(-Float64(h_fv.unsafe_ptr().unsafe_load(0)) / Float64(n_rows))
+                losses.append(-Float64(h_fv.unsafe_ptr().unsafe_load(0)) / loss_rows)
+            if bootstrap_on:
+                bag.append(Float64(h_mags.unsafe_ptr().unsafe_load(0)))
         else:
             # (lane w1068) the scorer over the training rows after this stage
             losses.append(-score_ws[0].score(ctx, scorers[0], False, cursor, n_rows, approx_dim))
@@ -856,12 +874,12 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
             grid_dim=_stage_blocks(n_rows), block_dim=_STAGE_BLOCK,
         )
         launch_approximate[False](
-            ctx, OBJECTIVE_LOGLOSS, targets, weights, Int32(n_rows), own, Int32(1) if has_weights else Int32(0),
+            ctx, OBJECTIVE_LOGLOSS, targets, bag_rows, Int32(n_rows), own, Int32(1) if bag_weighted else Int32(0),
             alpha, Float32(STAGE_OWN_CLASS_BORDER), stats, fv_part, Int32(1), mag_part, Int32(0), mse_blocks,
         )
     else:
         launch_approximate[False](
-            ctx, loss_objective, targets, weights, Int32(n_rows), cursor, Int32(1) if has_weights else Int32(0),
+            ctx, loss_objective, targets, bag_rows, Int32(n_rows), cursor, Int32(1) if bag_weighted else Int32(0),
             stage_alpha, logloss_border, stats, fv_part, Int32(1), mag_part, Int32(0), mse_blocks,
         )
     ctx.enqueue_function[deterministic_sum_lanes_kernel[1]](
@@ -876,18 +894,19 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
         raise Error("refusing to return this fit -- the final train loss was never delivered by the device; the "
             + "process's GPU context is not trustworthy, restart the process")
     comptime if not scored:  # (a scorer's last value is in the list already; the word above is the device's liveness)
-        losses.append(-Float64(h_fv.unsafe_ptr().unsafe_load(0)) / Float64(n_rows))
+        losses.append(-Float64(h_fv.unsafe_ptr().unsafe_load(0)) / loss_rows)
+        if bootstrap_on:
+            losses = stage_bag_losses(losses, bag)  # each stage's over its own drawn weight (audit w1067a)
     # past the drain: everything the queued launches above read or write
     _ = len(cursor) + len(row_index) + len(stats) + len(mag_part) + len(fv_part) + len(fv) + len(mags)
     _ = len(margins) + len(class_targets) + len(own) + len(test_own) + len(boot_seeds) + len(stage_seeds)
     _ = len(boot_mag_part)
     _ = len(leaf_sums) + len(parts) + len(est_ws) + len(root_rows) + len(abs_res) + len(work)
-    _ = len(drawn) + len(quantile_ws)
+    _ = len(drawn) + len(bag_rows) + len(quantile_ws)
     var notices = List[Float64]()
     comptime if scored:
         notices = scorers[0].fit_notices()
     _ = len(score_ws) + len(scorers)
-    _ = h_huber^
     _ = h_fv^
     _ = h_mags^
     return FitResult(
