@@ -1508,11 +1508,11 @@ def _cqr_predict(s: _StatePtr, call: _CallPtr) raises:
 
 def _new(call: _CallPtr) raises -> Int:
     if call[].param_count < CONF_HEAD or not call[].params:
-        raise Error("member ABI: a CONFORMAL member takes at least " + String(CONF_HEAD) + " words")
+        raise Error("mojolearn: internal error (please report it):a CONFORMAL member takes at least " + String(CONF_HEAD) + " words")
     var w = _F64Words(unsafe_from_address=call[].params)
     var kind = Int(w[unsafe_offset=CONF_W_KIND])
     if kind < CONF_KIND_SCR or kind > CONF_KIND_CQR:
-        raise Error("member ABI: unknown CONFORMAL member kind " + String(kind))
+        raise Error("mojolearn: internal error (please report it):unknown CONFORMAL member kind " + String(kind))
     var s = ConfState(kind)
     var first = _bits_handle(w[unsafe_offset=CONF_W_EST])
     if first != 0:
@@ -1534,7 +1534,7 @@ def _new(call: _CallPtr) raises -> Int:
     var count = Int(w[unsafe_offset=CONF_W_LEVELS])
     s.levels_form = Int(w[unsafe_offset=CONF_W_FORM])
     if count < 0 or CONF_HEAD + count > call[].param_count:
-        raise Error("member ABI: a CONFORMAL member's level words do not match their count")
+        raise Error("mojolearn: internal error (please report it):a CONFORMAL member's level words do not match their count")
     for i in range(count):  # small-loop(the confidence levels of one construction)
         s.levels.append(w[unsafe_offset=CONF_HEAD + i])
     var made = unsafe_alloc[ConfState](1)
@@ -1594,7 +1594,7 @@ def _export_walk(s: _StatePtr, call: _CallPtr) raises:
     var i = call[].block
     call[].out_cols = _WALK_COUNT
     if i < 0 or i >= _WALK_COUNT:
-        raise Error("member ABI: a CONFORMAL member's walk has " + String(_WALK_COUNT) + " blocks, asked block "
+        raise Error("mojolearn: internal error (please report it):a CONFORMAL member's walk has " + String(_WALK_COUNT) + " blocks, asked block "
             + String(i))
     var name = _walk_name(i)
     call[].block = name

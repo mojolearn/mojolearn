@@ -247,11 +247,11 @@ def _resolve_names(mut words: List[Float64], texts: List[String], feature_names:
     `feature_names` (-1 when the fit has none: the fit refuses in scikit-learn's words); a name the fit's columns do not
     hold refused in scikit-learn's words. THE ONE BODY of the own and the nested renew."""
     if len(words) < UNION_HEAD:
-        raise Error("member ABI: a ColumnTransformer member's entry words are malformed")
+        raise Error("mojolearn: internal error (please report it):a ColumnTransformer member's entry words are malformed")
     var at = UNION_HEAD
     for _ in range(Int(words[0])):  # small-loop(the entries)
         if at + UNION_ENTRY_WORDS > len(words):
-            raise Error("member ABI: a ColumnTransformer member's entry words are malformed")
+            raise Error("mojolearn: internal error (please report it):a ColumnTransformer member's entry words are malformed")
         var sel = Int(words[at + 2])
         var k = Int(words[at + 3])
         if sel == UNION_SEL_NAMES and k >= 2:
@@ -259,7 +259,7 @@ def _resolve_names(mut words: List[Float64], texts: List[String], feature_names:
             var n = Int(words[at + UNION_ENTRY_WORDS + 1])
             if n != k - 2 or at + UNION_ENTRY_WORDS + k > len(words):
                 # the run's own count must fill its payload (was unchecked: a larger count wrote into the next entry)
-                raise Error("member ABI: a ColumnTransformer member's entry words are malformed")
+                raise Error("mojolearn: internal error (please report it):a ColumnTransformer member's entry words are malformed")
             for j in range(n):  # small-loop(the entry's named columns)
                 var found = -1
                 if first + j < len(texts):

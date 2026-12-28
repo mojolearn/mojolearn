@@ -1173,7 +1173,7 @@ def _block_name(kind: Int, index: Int) raises -> Int:
             return DECOMP_BLOCK_COMPONENTS + index - 1
     elif index >= 2 and index <= 4:
         return DECOMP_BLOCK_COMPONENTS + index
-    raise Error("member ABI: a decomposition member has no fitted block index " + String(index))
+    raise Error("mojolearn: internal error (please report it):a decomposition member has no fitted block index " + String(index))
 
 
 def _export(slot: _Slot, call: _Call) raises:
@@ -1200,7 +1200,7 @@ def _export(slot: _Slot, call: _Call) raises:
     elif block == DECOMP_BLOCK_SINGULAR:
         call[].dst = MemberMatrix(Int(slot[].singular.unsafe_ptr()), 1, keep)
     else:
-        raise Error("member ABI: a " + _name(slot) + " member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it):a " + _name(slot) + " member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = 6 if pca else 5
 
@@ -1239,7 +1239,7 @@ def _import(slot: _Slot, call: _Call) raises:
     if block == MEMBER_BLOCK_SCALARS:
         var size = 4 if pca else 2
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != size:
-            raise Error("member ABI: the " + estimator + " scalars block is " + String(size) + " host float64 words")
+            raise Error("mojolearn: internal error (please report it):the " + estimator + " scalars block is " + String(size) + " host float64 words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=size, fill=0.0)
         for index in range(size):  # driver-loop: two or four fitted scalars
@@ -1255,17 +1255,17 @@ def _import(slot: _Slot, call: _Call) raises:
     elif block == DECOMP_BLOCK_SINGULAR:
         slot[].singular = _words(call[].x, estimator)
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it):a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != (4 if pca else 2):
-        raise Error("member ABI: a fitted " + estimator + " state needs its scalars block")
+        raise Error("mojolearn: internal error (please report it):a fitted " + estimator + " state needs its scalars block")
     var keep = Int(slot[].scalars[1] if pca else slot[].scalars[0])
     var cols = Int(slot[].scalars[2] if pca else slot[].scalars[1])
     if (keep < 0 or cols < 1 or len(slot[].components) != keep * cols or len(slot[].components) // cols != keep
             or len(slot[].variance) != keep
             or len(slot[].ratio) != keep or len(slot[].singular) != keep or (pca and len(slot[].mean) != cols)):
-        raise Error("member ABI: a fitted " + estimator + " state needs every fitted block, of the fitted sizes")
+        raise Error("mojolearn: internal error (please report it):a fitted " + estimator + " state needs every fitted block, of the fitted sizes")
     slot[].keep = keep
     slot[].features = cols
     slot[].noise = slot[].scalars[0] if pca else 0.0
@@ -1361,7 +1361,7 @@ def _outputs(call: _Call) raises:
         # `x.cols` (the features it will be fitted on), as a state made from
         # them would answer after such a fit.
         if (call[].param_count < DECOMP_PARAM_LEAST or call[].param_count > DECOMP_PARAM_COUNT or not call[].params):
-            raise Error("member ABI: a decomposition member's output width needs its parameter words")
+            raise Error("mojolearn: internal error (please report it):a decomposition member's output width needs its parameter words")
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         var named = String("PCA") if Int(words[unsafe_offset=0]) == DECOMP_KIND_PCA else String("TruncatedSVD")
         var wanted = call[].flags
@@ -1382,7 +1382,7 @@ def _outputs(call: _Call) raises:
         var query_op = call[].flags & ~(MEMBER_FAMILY_QUERY | MEMBER_FIT_OPTIONS)
         if (slot[].kind() != DECOMP_KIND_PCA or query_op != MEMBER_OP_TRANSFORM
                 or (call[].block != _PCA_COVARIANCE and call[].block != _PCA_PRECISION)):
-            raise Error("member ABI: a decomposition member sizes no query " + String(call[].block) + " of operation "
+            raise Error("mojolearn: internal error (please report it):a decomposition member sizes no query " + String(call[].block) + " of operation "
                 + String(query_op))
         if not slot[].fitted:
             raise Error("NotFittedError: This PCA instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
@@ -1462,10 +1462,10 @@ def _decomposition_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_NEW:
         var given = call[].param_count
         if given < DECOMP_PARAM_LEAST or given > DECOMP_PARAM_COUNT or not call[].params:
-            raise Error("member ABI: a decomposition member takes eleven parameters, or the first ten")
+            raise Error("mojolearn: internal error (please report it):a decomposition member takes eleven parameters, or the first ten")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         if source[unsafe_offset=0] != 0.0 and source[unsafe_offset=0] != 1.0:
-            raise Error("member ABI: unknown decomposition member kind")
+            raise Error("mojolearn: internal error (please report it):unknown decomposition member kind")
         var words = List[Float64](length=DECOMP_PARAM_COUNT, fill=0.0)
         for index in range(given):  # driver-loop: the parameter words
             words[index] = source[unsafe_offset=index]

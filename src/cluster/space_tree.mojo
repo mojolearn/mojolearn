@@ -109,7 +109,7 @@ def tree_cells_checked():
 
 
 def tree_no_cell(metric: Int) raises:
-    raise Error("member ABI: a tree has no distance cell for metric code " + String(metric))
+    raise Error("mojolearn: internal error (please report it):a tree has no distance cell for metric code " + String(metric))
 
 
 def space_tree_truth(mut rows: List[Float32]):
@@ -379,7 +379,7 @@ def space_tree_knn_into[IDS: DType](t: SpaceTree, scan: Bool, q: List[Float32], 
     words. On the host's cores; answers TREE_RAN_HOST. The caller's buffers hold nq * k words each and outlive the
     call (they are the caller's)."""
     if tree_cell_of(t.metric) != 0:
-        raise Error("member ABI: a tree's k-NN into the caller's buffers serves the k-NN search's metrics (metric "
+        raise Error("mojolearn: internal error (please report it):a tree's k-NN into the caller's buffers serves the k-NN search's metrics (metric "
             + "code " + String(t.metric) + ")")
     var dims = tree_dims(t, scan)
     var id_words = MutPointer[Scalar[IDS], MutAnyOrigin](unsafe_from_address=ids_address)

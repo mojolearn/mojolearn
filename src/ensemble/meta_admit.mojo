@@ -227,7 +227,7 @@ def _own_meta_clone(mut nested: MetaNested, keep: Bool = False) raises:
             nested.owned.append(made)
         return
     if len(nested.plan.params) != META_PARAM_COUNT:
-        raise Error("member ABI: a meta member takes " + String(META_PARAM_COUNT) + " parameters (kind, plan, soft or "
+        raise Error("mojolearn: internal error (please report it):a meta member takes " + String(META_PARAM_COUNT) + " parameters (kind, plan, soft or "
             + "passthrough, folds, worker bound, serving, the price of its nested fits)")
     var copy = meta_plan_clone(Int(nested.plan.params[1]), keep)
     nested.plan.params[1] = Float64(copy)

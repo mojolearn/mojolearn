@@ -375,7 +375,7 @@ def pipe_fit_check(masks: List[Int], words: List[Float64], call: MemberCall, cla
         if not call.y.dense_host(MEMBER_I32) or call.y.cols != 1:
             raise Error("TypeError: a Pipeline member reads y as one dense host column of int32 class codes")
         if call.classes < 1:
-            raise Error("member ABI: a Pipeline member needs its class count at fit")
+            raise Error("mojolearn: internal error (please report it):a Pipeline member needs its class count at fit")
     elif call.classes > 0:
         # the fit's admission coded a y of texts (ensemble/meta_admit_pipeline.mojo `meta_pipe_renew`)
         if not call.y.dense_host(MEMBER_I32) or call.y.cols != 1 or not meta_reads_classes(masks):
@@ -431,7 +431,7 @@ def _step_y(mask: Int, classifier: Bool, call: MemberCall, mut step: MemberCall,
             host_parallelize(_part, tasks, 4 * n)
             for t in range(tasks):  # small-loop(the row tasks' flags)
                 if flags[t] != UInt8(0):
-                    raise Error("member ABI: a Pipeline's class code is outside its label values")
+                    raise Error("mojolearn: internal error (please report it):a Pipeline's class code is outside its label values")
             _ = len(out.label_values)  # read by the tasks above
             out.blocks.append(targets^)
             out.label_block = len(out.blocks) - 1

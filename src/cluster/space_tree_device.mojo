@@ -570,7 +570,7 @@ def _words_insert(state: Pointer[TreeWordsRegistry, MutAnyOrigin], var entry: Tr
     _words_lock(state)
     try:
         if state[].next_id == 9223372036854775807:
-            raise Error("member ABI: the trees' device words handle space is exhausted")
+            raise Error("mojolearn: internal error (please report it):the trees' device words handle space is exhausted")
         var handle = state[].next_id
         state[].next_id += 1
         state[].entries[handle] = entry^
@@ -585,7 +585,7 @@ def _words_pop(state: Pointer[TreeWordsRegistry, MutAnyOrigin], handle: Int) rai
     _words_lock(state)
     try:
         if handle not in state[].entries:
-            raise Error("member ABI: unknown or released handle of a tree's device words")
+            raise Error("mojolearn: internal error (please report it):unknown or released handle of a tree's device words")
         var popped = state[].entries.pop(handle)
         _words_unlock(state)
         return popped^
@@ -599,7 +599,7 @@ def _words_view(state: Pointer[TreeWordsRegistry, MutAnyOrigin], handle: Int) ra
     _words_lock(state)
     try:
         if handle not in state[].entries:
-            raise Error("member ABI: unknown or released handle of a tree's device words")
+            raise Error("mojolearn: internal error (please report it):unknown or released handle of a tree's device words")
         ref entry = state[].entries[handle]
         var view = TreeWords(entry.ctx.copy(), entry.rows.copy(), entry.norms.copy(), entry.nodef.copy(),
                              entry.logw.copy(), entry.ints.copy(), entry.index.copy(), entry.device)
@@ -617,7 +617,7 @@ def _words_replace(state: Pointer[TreeWordsRegistry, MutAnyOrigin], handle: Int,
     _words_lock(state)
     try:
         if handle not in state[].entries:
-            raise Error("member ABI: unknown or released handle of a tree's device words")
+            raise Error("mojolearn: internal error (please report it):unknown or released handle of a tree's device words")
         var replaced = state[].entries.pop(handle)
         state[].entries[handle] = moved^
         _words_unlock(state)
@@ -639,7 +639,7 @@ def _words_put(t: SpaceTree) raises -> TreeWords:
     """The tree's words from the lists the state keeps, on the calling thread's device: an entry for a tree whose
     words live on another device (`_tree_words`). A tree built without its host words (`home` False) is refused."""
     if len(t.rows) != t.n * t.d:
-        raise Error("member ABI: a tree asked and dropped within one call holds no host words to put on another device")
+        raise Error("mojolearn: internal error (please report it):a tree asked and dropped within one call holds no host words to put on another device")
     var ctx = process_ctx[NCA_DEVCTX_SLOT]()
     var rows = ctx.enqueue_create_buffer[DType.float32](len(t.rows))
     var norms = ctx.enqueue_create_buffer[DType.float32](len(t.norms))
@@ -664,7 +664,7 @@ def _tree_words(t: SpaceTree) raises -> TreeWords:
     the same handle. Every other query call pays one read of the thread's device plan, one dictionary step and
     seven handle copies."""
     if t.resident == 0:
-        raise Error("member ABI: a tree queried on the device was not built there (it holds no device words): build "
+        raise Error("mojolearn: internal error (please report it):a tree queried on the device was not built there (it holds no device words): build "
             + "it with space_tree_build_device")
     var now = _tree_device_now()
     var state = _words_registry()
@@ -1034,7 +1034,7 @@ def space_tree_knn_device_into[IDS: DType](t: SpaceTree, scan: Bool, queries_add
     comptime if IDS == DType.int32:
         periodic = t.metric == TREE_METRIC_PERIODIC and not others
     if tree_cell_of(t.metric) != 0 and not periodic:
-        raise Error("member ABI: a tree's k-NN into the caller's buffers serves the k-NN search's metrics (metric "
+        raise Error("mojolearn: internal error (please report it):a tree's k-NN into the caller's buffers serves the k-NN search's metrics (metric "
             + "code " + String(t.metric) + ")")
     var dev = _tree_words(t)
     var ctx = process_ctx[NCA_DEVCTX_SLOT]()
@@ -1084,7 +1084,7 @@ def space_tree_scan_knn_device(t: SpaceTree, metric: Int, p: Float32, q: List[Fl
     int64 (no host loop over them). `q` holds nq >= 1 rows, 1 <= k <= n. Answers TREE_RAN_DEVICE."""
     var dev = _tree_words(t)
     if len(dev.index) == 0:
-        raise Error("member ABI: a tree's scan on the device reads its rows in the caller's order, which were not "
+        raise Error("mojolearn: internal error (please report it):a tree's scan on the device reads its rows in the caller's order, which were not "
             + "put there")
     var ctx = process_ctx[NCA_DEVCTX_SLOT]()
     var dq = _queries_up(ctx, q)
@@ -1334,7 +1334,7 @@ def space_tree_within_device_handed(t: SpaceTree, scan: Bool, queries_address: I
     `slots_on`: the context the slots are made on. A stage that copies out of a slot reads one of any context; launches that
     read it where it lies need it made on theirs (Metal reads only a buffer of the launch's own context)."""
     if queries_address == 0:
-        raise Error("member ABI: a tree's radius answer left on the device reads its queries at an address or a slot")
+        raise Error("mojolearn: internal error (please report it):a tree's radius answer left on the device reads its queries at an address or a slot")
     var dev = _tree_words(t)
     var ctx = process_ctx[NCA_DEVCTX_SLOT]()
     var none = List[Float32]()
@@ -1389,7 +1389,7 @@ def space_tree_lengths_device_into(t: SpaceTree, scan: Bool, queries_address: In
     owns (`counts_word`, THE FOLD X WORD of nq words; waited). `queries_address`: the caller's host rows or a slot's word.
     Nothing comes to host memory. Answers TREE_RAN_DEVICE. No unsafe operation beyond the kernel arguments."""
     if queries_address == 0:
-        raise Error("member ABI: a tree's counts left on the device read their queries at an address or a slot")
+        raise Error("mojolearn: internal error (please report it):a tree's counts left on the device read their queries at an address or a slot")
     var dev = _tree_words(t)
     var ctx = process_ctx[NCA_DEVCTX_SLOT]()
     var none = List[Float32]()
@@ -1416,7 +1416,7 @@ def space_tree_radius_dense_device(t: SpaceTree, scan: Bool, queries_address: In
     LIFETIMES: the walk's buffers are `walk`'s, the answer's is the local; each is named after the wait that ends the
     last launch or copy reading it. UNSAFE OPERATIONS: none beyond the kernel arguments."""
     if queries_address == 0:
-        raise Error("member ABI: a tree's dense radius answer reads its queries at an address or a slot")
+        raise Error("mojolearn: internal error (please report it):a tree's dense radius answer reads its queries at an address or a slot")
     var dev = _tree_words(t)
     var ctx = process_ctx[NCA_DEVCTX_SLOT]()
     var none = List[Float32]()
@@ -1574,7 +1574,7 @@ def space_tree_scan_density_device(t: SpaceTree, weights: List[Float32], kde_met
     launch of `tree_density_exact` in place. `q` holds nq >= 1 rows. Answers TREE_RAN_DEVICE."""
     var dev = _tree_words(t)
     if len(dev.index) == 0:
-        raise Error("member ABI: a tree's exact density on the device reads its rows in the caller's order, which "
+        raise Error("mojolearn: internal error (please report it):a tree's exact density on the device reads its rows in the caller's order, which "
             + "were not put there")
     var n = t.n
     var d = t.d

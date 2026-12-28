@@ -829,7 +829,7 @@ def msel_scorer_group_read(words: List[Float64], at: Int, mut code: Int, mut pos
     word and options (the `labels` codes appended to `sels`). Answers the
     index after the group; raises on a short or malformed group."""
     if at < 0 or at + SCORER_GROUP_WORDS > len(words):
-        raise Error("member ABI: a search scorer's word group is cut short")
+        raise Error("mojolearn: internal error (please report it):a search scorer's word group is cut short")
     code = Int(words[at])
     positive = Int(words[at + 1])
     opts = MselScorerOptions()
@@ -860,11 +860,11 @@ def msel_scorer_group_read(words: List[Float64], at: Int, mut code: Int, mut pos
     opts.log = words[at + 24] != 0.0
     opts.wrong = words[at + 25] != 0.0  # lane mf-r9d round b
     if opts.tier < 0 or opts.tier > 1:
-        raise Error("member ABI: a search scorer's numeric_mode tier word is not 0 or 1")
+        raise Error("mojolearn: internal error (please report it):a search scorer's numeric_mode tier word is not 0 or 1")
     var wk = max(wn, 0)
     if (n < 0 or wn < -1 or lv < 0 or opts.w_word < SCORER_WEIGHTS_EMPTY
             or at + SCORER_GROUP_WORDS + n + wk + 2 * lv > len(words)):
-        raise Error("member ABI: a search scorer's labels codes are cut short")
+        raise Error("mojolearn: internal error (please report it):a search scorer's labels codes are cut short")
     opts.sel_from = len(sels)
     opts.sel_n = n
     for j in range(n):  # small-loop(the scorer's labels codes)

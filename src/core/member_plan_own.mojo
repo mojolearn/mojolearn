@@ -50,7 +50,7 @@ def member_plan_own_read(words: List[Float64], at: Int, mut plan: MemberPlan, mu
         return i  # an owner made with none (every word list written before this lane)
     var nf = Int(words[i])
     if nf < 0 or i + 1 + nf + 2 > len(words):
-        raise Error("member ABI: a nested estimator's own words are malformed (fit words)")
+        raise Error("mojolearn: internal error (please report it):a nested estimator's own words are malformed (fit words)")
     i += 1
     plan.fit_options = List[Float64](capacity=nf)
     for k in range(nf):  # small-loop(the fit option words)
@@ -60,7 +60,7 @@ def member_plan_own_read(words: List[Float64], at: Int, mut plan: MemberPlan, mu
     i += 1
     var nc = Int(words[i])
     if nc < 0 or i + 1 + nc + 4 > len(words):
-        raise Error("member ABI: a nested estimator's own words are malformed (call words)")
+        raise Error("mojolearn: internal error (please report it):a nested estimator's own words are malformed (call words)")
     i += 1
     plan.call_options = List[Float64](capacity=nc)
     for k in range(nc):  # small-loop(the call option words)
@@ -68,7 +68,7 @@ def member_plan_own_read(words: List[Float64], at: Int, mut plan: MemberPlan, mu
     i += nc
     var na = Int(words[i])
     if na < 0 or i + 4 + na > len(words):
-        raise Error("member ABI: a nested estimator's own words are malformed (lent words)")
+        raise Error("mojolearn: internal error (please report it):a nested estimator's own words are malformed (lent words)")
     plan.lent_rows = Int(words[i + 1])
     plan.lent_cols = Int(words[i + 2])
     plan.lent_slot = Int(words[i + 3])
@@ -80,12 +80,12 @@ def member_plan_own_read(words: List[Float64], at: Int, mut plan: MemberPlan, mu
     if i >= len(words):
         return i  # an owner written before nested-meta AUDIT H: no class_weight block
     if i + 3 > len(words):
-        raise Error("member ABI: a nested estimator's own words are malformed (class_weight)")
+        raise Error("mojolearn: internal error (please report it):a nested estimator's own words are malformed (class_weight)")
     plan.cw_form = Int(words[i])
     plan.cw_word = Int(words[i + 1])
     var ns = Int(words[i + 2])
     if ns < 0 or i + 3 + ns > len(words):
-        raise Error("member ABI: a nested estimator's own words are malformed (class_weight)")
+        raise Error("mojolearn: internal error (please report it):a nested estimator's own words are malformed (class_weight)")
     i += 3
     plan.cw_keys = List[Float64](capacity=ns)
     for k in range(ns):  # small-loop(the dict's spec words, once per construction)

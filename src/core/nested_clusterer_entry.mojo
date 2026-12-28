@@ -41,7 +41,7 @@ def _labels(mut ask: NestedClustererFit) raises:
 
 def _operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
     if op != NESTED_CLUSTERER_LABELS or len(a) != 1 or a[0] == 0:
-        raise Error("member ABI: a nested clusterer takes its one request")
+        raise Error("mojolearn: internal error (please report it):a nested clusterer takes its one request")
     _labels(MutPointer[NestedClustererFit, MutUntrackedOrigin](unsafe_from_address=a[0])[])
     return 0
 
