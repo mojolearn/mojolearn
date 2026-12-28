@@ -3019,3 +3019,6 @@ checks/native_tests/core_state_check.mojo	sequence/sabotage/w1030_saved_graph_dr
 # w1030-held-place-lost: training/schedule_member.mojo _import_saved leaves the held schedules' step counts as the making of
 # the composition left them (both columns). test_saved_composition_puts_its_schedules_back FAILS
 checks/native_tests/core_state_check.mojo	training/sabotage/w1030_held_place_lost.patch
+# w1073-count-of-the-process: core/device_work_lock.mojo _count_word counts for device 0 whatever device a thread works for
+# (host code of both columns). test_counts_are_the_holders FAILS (6 for 4)
+checks/native_tests/device_work_lock_check.mojo	core/sabotage/w1073_count_of_the_process.patch

@@ -108,7 +108,9 @@ comptime PIPE_QUERY_LOG_PROBA = 1
 #: noted in core/member_chain.mojo where the block is made), and the times rows of a hand-off slot moved between the two
 #: memories inside a step or an entry (RUC_HANDOFF, noted in core/member_device_io.mojo's three moves and beside a family's
 #: own upload into a slot). Both 0 in a CPU library, which has one memory, and where every block stayed on the device: the
-#: same words on every device. The counters are the process's, so fits that run at the same time count each other's.
+#: same words on every device. The counters are of the device a fit holds from its first word to its last
+#: (core/device_work_lock.mojo THE COUNTS OF A DEVICE'S HOLDER), so a fit at the same time on another device, or one that
+#: waits for this one, adds nothing to them (lane w1073).
 comptime PIPE_RAN_BLOCKS = 0
 comptime PIPE_RAN_CROSSINGS = 1
 comptime PIPE_RAN_WORDS = 2

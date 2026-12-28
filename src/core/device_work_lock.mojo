@@ -277,11 +277,52 @@ def _record(words: _Words, me: Int64, mark: Int, pinned: Bool) -> _Words:
     if Atomic.load[ordering=Ordering.ACQUIRE](words.unsafe_offset(_BOUND_AT)) != 0:
         if Atomic.load[ordering=Ordering.ACQUIRE](words.unsafe_offset(_OWNER)) == me:
             return words  # (device 0's record, held by this thread: ROOT-0 NESTING above)
-        for s in range(_PLAN_SLOTS):  # driver-loop: over the bound device plans (multi-GPU drivers only)
-            if Atomic.load[ordering=Ordering.ACQUIRE](words.unsafe_offset(_PLANS_AT).unsafe_offset(2 * s)) == me:
-                device = Int(words[unsafe_offset=_PLANS_AT + 2 * s + 1]) % DEVICE_WORK_DEVICES
-                break
+        device = _bound_device(words, me, device)
     return words.unsafe_offset(device * _REC)
+
+
+@always_inline
+def _bound_device(words: _Words, me: Int64, unbound: Int) -> Int:
+    """The device of the plan the thread `me` has bound, `unbound` when it bound none."""
+    for s in range(_PLAN_SLOTS):  # driver-loop: over the bound device plans (multi-GPU drivers only)
+        if Atomic.load[ordering=Ordering.ACQUIRE](words.unsafe_offset(_PLANS_AT).unsafe_offset(2 * s)) == me:
+            return Int(words[unsafe_offset=_PLANS_AT + 2 * s + 1]) % DEVICE_WORK_DEVICES
+    return unbound
+
+
+#: THE COUNTS OF A DEVICE'S HOLDER (lane w1073; core/resident_upload_count.mojo the hand-off's crossings and host
+#: blocks): two words of each record that the lock itself does not use. An operation holds its device's record from its
+#: first level to its last (module note), and its host tasks are the holder's guests, so what is added to these words
+#: between two reads of one operation is that operation's own: another thread's fit on this device waits, and one on
+#: another device has another record. Before: one count for the process, which fits on two devices shared.
+comptime DEVICE_WORK_CROSSINGS = 5
+comptime DEVICE_WORK_HOST_BLOCKS = 6
+
+
+def _count_word(which: Int) raises -> _Words:
+    """Count `which` (DEVICE_WORK_*) of the device the calling thread works for: the lending record's in a host task of a
+    holder, else its bound plan's root, else device 0's. (Not `_record`: a ROOT-0 step inside an operation of another
+    device is that operation's.) One named-slot read, two loads and one getspecific; `pthread_self` and a scan only
+    while a device plan is bound in the process."""
+    var slot = _DEVICE_WORK.get_or_create_ptr()
+    var words = slot[].words.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+    var mark = _guest_mark(words)
+    var device = 0
+    if mark > DEVICE_WORK_IN_TASK:  # (the lending record's address: its place in the table is its device)
+        device = (mark - Int(words)) // (_REC * 8)
+    if Atomic.load[ordering=Ordering.ACQUIRE](words.unsafe_offset(_BOUND_AT)) != 0:
+        device = _bound_device(words, _me(), device)
+    return words.unsafe_offset(device * _REC + which)
+
+
+def device_work_count_add(which: Int) raises:
+    """One more of count `which` (DEVICE_WORK_*): one atomic add."""
+    _ = Atomic[Int64].fetch_add(_count_word(which), Int64(1))
+
+
+def device_work_count(which: Int) raises -> Int:
+    """Count `which` (DEVICE_WORK_*) since the process started."""
+    return Int(Atomic.load[ordering=Ordering.ACQUIRE](_count_word(which)))
 
 
 def _guest_take(rec: _Words, me: Int64) -> Bool:
