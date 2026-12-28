@@ -42,6 +42,8 @@ MANIFEST = {
         _function("m.tree", [_array("X")], ["children", {"name": "distances", "dtype": "F32", "kind": "data"}],
                   [{"name": "return_distance"}]),
         _function("m.graph", [_array("a")], [{"name": "g", "dtype": "F32", "kind": "data", "sparse": True}]),
+        _function("m.word", [_array("a")], [{"name": "method", "dtype": "TEXT", "kind": "data"}]),
+        _function("m.worded", [_array("a")], ["x", {"name": "method", "dtype": "TEXT", "kind": "data"}]),
         _function("m.joined", [_array("arrs", list=True)], ["out"]),
         _function("m.shards", [_array("parts", list=True, optional=True, python_shards={"counts": "n"})], ["out"],
                   [{"name": "n"}]),
@@ -143,6 +145,17 @@ def test_a_nodes_outputs_are_counted(path, arguments, last):
     # one tensor an output, four a sparse one, none one the settings leave out
     assert _checks(_session(_x(), _node(path, arguments, ["$x"], {"$y": "field:outputs#%d" % last}), READ)) == []
     assert _checks(_session(_x(), _node(path, arguments, ["$x"], {"$y": "field:outputs#%d" % (last + 1)}), READ)) == ["output"]
+
+
+def test_a_node_that_answers_texts_alone_answers_the_tensor_that_stands_for_them():
+    # lane w998: a function with no array of numbers answers one tensor per text (its "<name>.@texts"), so outputs#0
+    # is there and outputs#1 is not; a text beside an array of numbers has no tensor of its own
+    for path, last in (("m.word", 0), ("m.worded", 0)):
+        node = _node(path, {"a": {"@input": 0}}, ["$x"], {"$y": "field:outputs#%d" % last})
+        assert _checks(_session(_x(), node, READ)) == [], path
+        node = _node(path, {"a": {"@input": 0}}, ["$x"], {"$y": "field:outputs#%d" % (last + 1)})
+        assert _checks(_session(_x(), node, READ)) == ["output"], path
+    assert CW.node_tensors(MANIFEST["functions"][4]) == 1 and MANIFEST["functions"][4]["path"] == "m.word"
 
 
 # ---- argument
