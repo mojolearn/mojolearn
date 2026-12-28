@@ -158,6 +158,26 @@ comptime SCORER_MIXED_WORDS = ("TypeError: y_true must contain only strings or o
                                + "missing labels and mixed types are unsupported")
 
 
+struct SideLabels(Copyable, Movable):
+    """The distinct numbers of one vector of a scored side (metrics/metric_side_labels.mojo `side_labels` lists them)."""
+    var values: List[Float64]  # ascending; of a vector with a number that is not whole, none unless they were asked for
+    var count: Int
+    var whole: Bool
+    var listed: Bool  # (False: not asked yet, `MselScorer.truth_at`)
+
+    def __init__(out self):
+        self.values = List[Float64]()
+        self.count = 0
+        self.whole = True
+        self.listed = False
+
+    def kind(self) -> Int:
+        """scikit-learn's type_of_target: 0 'binary', 1 'multiclass', 2 'continuous'."""
+        if not self.whole:
+            return 2
+        return 0 if self.count <= 2 else 1
+
+
 struct MselScorer(ImplicitlyCopyable, Movable):
     """One served scorer: its name, metric family, metric and averaging
     words, sign and member response, and (lane mf-tail5b) the options a
@@ -210,11 +230,15 @@ struct MselScorer(ImplicitlyCopyable, Movable):
     # non-classifier's predict: a clusterer), set by the search RUN per
     # score; not a word of the group
     var ids: Bool
-    # lane mf-rows8b (row :3899): the side's member answers its predict as
-    # floats (a regressor) under a clustering scorer: 1 float32, 2 float64
-    # (the member's element type), 0 none; set by the search RUN per score
-    # like `ids`; the public cluster doors refuse it (`_cluster_value`)
-    var fpred: Int
+    # the classes of a classifier's fold that lacks some (int32 ensemble
+    # codes, ascending, `held_n` of them at `held_at`; 0: it holds every
+    # class), set by the search RUN per score like `ids`
+    # (metrics/msel_scorer_other.mojo `msel_scorer_side_value` reads them)
+    var held_at: Int
+    var held_n: Int
+    # the address of the side's `SideLabels` (0 none), the numbers its float32
+    # targets hold, kept by the search RUN by side and listed at their first use
+    var truth_at: Int
     # lane mf-rows8b (rows :3777 / :3779): a multi-output target's side, set by
     # the search RUN per score like `ids`: `outs` its outputs (0: one), and
     # for a multi-output classifier `counts_at` its outputs' class counts
@@ -294,7 +318,9 @@ struct MselScorer(ImplicitlyCopyable, Movable):
         self.lv_at = 0
         self.lv_n = 0
         self.ids = False
-        self.fpred = 0
+        self.held_at = 0
+        self.held_n = 0
+        self.truth_at = 0
         self.outs = 0
         self.counts_at = 0
         self.mheld_at = 0
@@ -630,7 +656,7 @@ def msel_scorer_row(code: Int, opts: MselScorerOptions, sel_base: Int) raises ->
     row.refuse_word = opts.refuse_word
     if opts.flag >= 0:
         # (lane w1001: roc_auc_score's `average`, by average_precision's codes, which its multilabel targets alone read:
-        # model_selection/msel_scorer_multilabel.mojo)
+        # metrics/msel_scorer_other.mojo `_outputs_value`)
         var flag_row = (row.family == _F_LOG_LOSS or row.family == _F_TOP_K or row.family == _F_BRIER
                         or row.family == _F_AP or row.family == _F_ROC or msel_scorer_mi(row)
                         or (row.family == _F_LABEL and row.metric == LBL_BALANCED) or row.family == _F_KAPPA)

@@ -481,7 +481,6 @@ from core.msel_scorer_words import (  # `_told_widened`: a search's scorer over 
 )
 from metrics.mcls_common_run import brier_mark_of  # (a words leaf)
 from core.seam_scorer import seam_msel_scorer_value
-from model_selection.msel_scorer_other import msel_other_response  # its metric over another response (`_fit_tuned`)
 from model_selection.msel_route_entries import meta_route_entries
 from model_selection.msel_helpers_calls import (  # lane w973: the row steps of the fits below
     msel_place_i32, msel_rows_where_i32, msel_self_round, msel_f64_column, msel_place_w64, msel_pair_rows, msel_rows_equal,
@@ -13634,7 +13633,7 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
         positive = Int(slot[].more_fit[1]) if len(slot[].more_fit) > 1 else -2
     # a metric of probabilities or decision values (roc_auc, average_precision, neg_log_loss, neg_brier_score) reads the
     # labels each threshold gives as their numbers, as scikit-learn's `_CurveScorer` hands them to it: the scorer's row over
-    # another response (model_selection/msel_scorer_other.mojo), with the two classes' numbers
+    # another response (metrics/msel_scorer_other.mojo), with the two classes' numbers
     var numbered = row.op != MEMBER_OP_PREDICT
     var numbers = List[Int32]()
     if numbered:
@@ -13694,11 +13693,6 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
                                        Int(thresholds.unsafe_ptr()) + 8 * first, batch, Int(labels.unsafe_ptr()), m,
                                        low_class, high_class, False)
                 for q in range(batch):  # driver-loop: over the batch's thresholds (one score each)
-                    if numbered:
-                        values.append(msel_other_response(entries.metric, entries.cluster, slot[].more_label_words, row,
-                                                          Int(truth.unsafe_ptr()), Int(labels.unsafe_ptr()) + 4 * q * m,
-                                                          m, classes, 1, positive, 0, 0, notices))
-                        continue
                     values.append(seam_msel_scorer_value(entries.metric, entries.cluster, slot[].more_label_words, row,
                                                          Int(truth.unsafe_ptr()), Int(labels.unsafe_ptr()) + 4 * q * m,
                                                          m, classes, 1, positive, notices))

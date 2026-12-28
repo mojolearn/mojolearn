@@ -318,9 +318,19 @@ def cluster_pair_run(entry: EntryRef, operation: Int, truth: Int, pred: Int, n: 
     var codes = List[Int32]()
     var k = cluster_union_codes(truth, pred, n, codes)
     var base = Int(codes.unsafe_ptr())
-    _ = cluster_ops_call(entry, operation, base, base + 4 * n, n, 0, k - 1, beta, Int(out.unsafe_ptr()))
+    var value = cluster_codes_run(entry, operation, base, base + 4 * n, n, k, beta)
     _ = len(codes)  # read by the entry above
-    return out[0]
+    return value
+
+
+def cluster_codes_run(entry: EntryRef, operation: Int, truth: Int, pred: Int, n: Int, k: Int,
+                      beta: Float64) raises -> Float64:
+    """`cluster_pair_run` of two clusterings coded already among the k labels either holds, ascending: one call."""
+    var value: Array[Float64, 1] = [0.0]
+    _ = cluster_ops_call(entry, operation, truth, pred, n, 0, k - 1, beta, Int(value.unsafe_ptr()))
+    var answer = value[0]
+    _ = value
+    return answer
 
 
 def cluster_hcv_run(entry: EntryRef, truth: Int, pred: Int, n: Int, beta: Float64) raises -> Tuple[Float64, Float64, Float64]:
