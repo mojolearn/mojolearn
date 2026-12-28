@@ -434,6 +434,11 @@ from core.rfe_source import RFE_COMPUTED_BAYES_SIGMA, rfe_block_of
 from core.select_model_rule import SELECT_THRESHOLD_FITTED_L1, fitted_importances, fitted_l1_ratio, select_support
 from xtrees.trees_calibrated_fit_run import calibrated_fit_scores_run
 from core.member_labels import member_labels_encode_columns  # lane w550-a7: ClassifierChain's outputs' labels
+from core.member_labels import member_labels_encode, MEMBER_LABELS_CLASSES, MEMBER_LABELS_ANY_NUMBER  # `_own_codes`
+from core.member_abi import MEMBER_LABELS_ANY
+from core.member_abi import MEMBER_FIT_OUTPUT_HELD, member_dtype_bytes  # a fit's own training output (`_own_output`)
+from core.member_families import MEMBER_FAMILY_DECOMPOSITION
+from core.result_array import ResultArray
 from core.member_labels_types import MemberLabels
 from core.msel_scorer_words import msel_scorer_row  # lane w550-a7: TunedThresholdClassifierCV's label scorer
 from core.seam_scorer import seam_msel_scorer_value
@@ -450,7 +455,7 @@ from ensemble.meta_ttr_run import (
 )
 from ensemble.meta_union_run import (
     union_parse, union_columns, union_mask, union_words_ok, union_transform, union_outputs_fitted, union_outputs_plan,
-    union_fit_check, union_sparse_decided, UNION_SEL_ALL,
+    union_fit_check, union_sparse_decided, UNION_SEL_ALL, union_transform_held, member_sink_field,
     union_output_bounds,  # lane w520-s5: ColumnTransformer.output_indices_ (`meta_columns_output_bounds`)
     UNION_DROP, _gather_columns,  # lane w938a: an entry's block of a table with columns of texts (`_fit_entry_texts`)
 )
@@ -3460,6 +3465,10 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # y: y's own codes and their class count, which those steps are fitted on (0: the fit's; `_pipe_step_codes`)
     var pipe_own_codes: List[Int32]
     var pipe_own_classes: Int
+    # THE UNION KIND's fit_transform, from its fit until its answer is placed (`_union_answer`): what the fits of the entries
+    # whose training output is not their transform answered (`_own_output`), and by nested index which block (-1: none)
+    var own_blocks: List[ResultArray]
+    var own_at: List[Int]
     # Lane w1001: what THIS fit alone was given beside X and y (empty after it): a weight a row for steps of a Pipeline, or of
     # the Pipelines a search fits (core/meta_words.mojo `meta_steps_tell`), and whether a search's own row weights stay out
     # of its scores (a cross-validation tool's carrier: `meta_state_search_params`)
@@ -3648,6 +3657,8 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.pipe_label_values = List[Float32]()
         self.pipe_own_codes = List[Int32]()
         self.pipe_own_classes = 0
+        self.own_blocks = List[ResultArray]()
+        self.own_at = List[Int]()
         self.step_weights = MetaStepWeights()
         self.unscored = False
         self.pipe_nodes = PipeNodes()
@@ -3693,7 +3704,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV35", 35, "meta", _CHUNK, _INDEX_SPAN]  # V35 (lane w1001: EnsembleMemberSlot.batch_seed, bag_kept, pipe_own_codes, pipe_own_classes, step_weights, unscored); V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV36", 36, "meta", _CHUNK, _INDEX_SPAN]  # V36 (lane w1028: EnsembleMemberSlot.own_blocks, own_at); V35 (lane w1001: EnsembleMemberSlot.batch_seed, bag_kept, pipe_own_codes, pipe_own_classes, step_weights, unscored); V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -10786,6 +10797,16 @@ def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
     if (classes > 0 and len(made.label_values) > 0
             and len(made.label_values) != (made.step_classes if made.step_codes != 0 else classes)):
         raise Error("member ABI: a Pipeline's steps read y as numbers, one a class of the y they are fitted on")
+    var own = 0  # the classes of the y of a Pipeline that ends in no classifier, for the steps that read them
+    for u in range(len(slot[].plans) if (not classifier and call[].y.given()) else 0):  # small-loop(the steps)
+        if not _reads_codes(slot[].masks[u]):
+            continue
+        if own == 0:
+            own = _own_codes(slot, call)
+            made.step_classes = own
+            made.step_codes = Int(slot[].pipe_own_codes.unsafe_ptr()) if slot[].pipe_own_classes > 0 else call[].y.data
+            made.label_values = slot[].pipe_label_values.copy()
+        slot[].plans[u].classes = own
     # (lane w974) the last step is handed y as this pipeline is, and told where the label -1 stands when this one was
     var tells = False
     if classifier and len(slot[].kepts) > 0 and slot[].pipe_nodes.chain.last() >= 0:
@@ -10796,9 +10817,15 @@ def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
         among = held_form(slot[].plans[slot[].pipe_nodes.chain.steps[slot[].pipe_nodes.chain.last()].plan])
     # lane w983: a step below which another one reads y as numbers is told them too, as this pipeline hands it y
     var valued = List[Int]()
-    for u in range(len(slot[].plans) if classifier and len(slot[].pipe_label_values) > 0 else 0):  # small-loop(the steps)
+    for u in range(len(slot[].plans) if (classifier or own > 0) and len(slot[].pipe_label_values) > 0 else 0):  # small-loop(the steps)
         if values_form(slot[].plans[u]):
             valued.append(u)
+    var holds = False
+    for u in range(len(slot[].plans)):  # small-loop(the steps)
+        holds = holds or _own_output(slot[].plans[u], slot[].masks[u])
+    if holds:
+        for u in range(len(slot[].plans)):  # small-loop(the steps)
+            made.own.append(_own_output(slot[].plans[u], slot[].masks[u]))
     var stepped = slot[].step_weights.count() > 0  # (lane w1001: `step__sample_weight`)
     if stepped:
         _pipe_step_weights(slot, call[].x.rows, made)
@@ -10875,27 +10902,128 @@ def _call_pipe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # ------------------------------------------------------------ THE UNION KIND (lane w25-pipeline)
 
 
-def _fit_entry_texts(slot: _SlotPtr, call: _CallPtr, code: Int, columns: List[Int32], picked: TableColumns,
-                     mut blocks: List[List[Float32]]) raises:
+def _reads_codes(mask: Int) -> Bool:
+    """A step or an entry of kind mask `mask` reads y, as classes. Two bit tests."""
+    return (mask & (MEMBER_IGNORES_Y | MEMBER_CAN_CLASSIFIER)) == MEMBER_CAN_CLASSIFIER
+
+
+def _own_codes(slot: _SlotPtr, call: _CallPtr) raises -> Int:
+    """THE CLASSES OF A y GIVEN AS NUMBERS, for the steps of a Pipeline that ends in no classifier and the entries of a union
+    that read y as classes (SelectKBest(f_classif), a SelectFromModel over a classifier) beside others that read its
+    numbers: scikit-learn hands each of them y as given, whose distinct values are its classes. Each row's class into the
+    slot (`pipe_own_codes`: the next fit's, so a state that borrows its y keeps it), each class's number too
+    (`pipe_label_values`, for an estimator below that reads y as numbers), by the encoder a classifier's own fit runs
+    (core/member_labels.mojo), over the host's cores, with its refusals. Answers the class count. Once per fit that holds
+    such a step or entry; a y already given as codes (`call.classes`) is read in place."""
+    slot[].pipe_own_classes = 0
+    if call[].classes > 0:
+        slot[].pipe_label_values = List[Float32]()  # (an earlier fit's)
+        return call[].classes
+    var numbers = MEMBER_LABELS_ANY_NUMBER
+    for u in range(len(slot[].masks)):  # small-loop(the nested estimators)
+        if _reads_codes(slot[].masks[u]) and (slot[].masks[u] & MEMBER_LABELS_ANY) == 0:
+            numbers = MEMBER_LABELS_CLASSES
+    var codes = List[Int32]()
+    var labels = member_labels_encode(call[].y, _name(slot[].kind), codes, numbers)
+    slot[].pipe_own_codes = codes^
+    slot[].pipe_own_classes = labels.count()
+    slot[].pipe_label_values = _label_numbers(labels)
+    return labels.count()
+
+
+def _union_numbers(slot: _SlotPtr) raises -> Bool:
+    """Whether an entry of a union that reads y as classes hands it on to an estimator that reads its numbers (`values_form`):
+    such a union is given y's numbers (`union_mask`). One compare for a leaf entry, once per question of a state."""
+    for u in range(len(slot[].plans)):  # small-loop(the entries)
+        if u < len(slot[].masks) and _reads_codes(slot[].masks[u]) and values_form(slot[].plans[u]):
+            return True
+    return False
+
+
+def _own_output(plan: MemberPlan, mask: Int) raises -> Bool:
+    """Whether what `fit_transform` answers of the training rows is not `transform` of them: a TargetEncoder's cross-fitted
+    encoding, an IterativeImputer's last round, an NMF's W, and a Pipeline, a FeatureUnion or a ColumnTransformer that
+    holds one. scikit-learn's compositions call fit_transform on the training rows (pipeline.py `_fit_transform_one`), so
+    the next step is fitted on that answer. A leaf's kind says it (MEMBER_FIT_OUTPUT_HELD), but a PCA's, which holds its
+    projection for its width and answers its transform's values. Two compares for a leaf, a locked read a composition;
+    once per step or entry of a fit."""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE:
+        return (mask & MEMBER_FIT_OUTPUT_HELD) != 0 and plan.family != MEMBER_FAMILY_DECOMPOSITION
+    var below: List[MemberPlan] = [plan.copy()]
+    while len(below) > 0:  # small-loop(the compositions one inside another)
+        var at = below.pop()
+        if at.family != MEMBER_FAMILY_ENSEMBLE or len(at.params) < 2:
+            continue
+        var kind = Int(at.params[0])
+        if kind == META_ITERIMP:
+            return True
+        if len(at.params) != META_PARAM_COUNT or Int(at.params[1]) == 0 or not (_pipe_kind(kind) or _union_kind(kind)):
+            continue
+        var parts = meta_plan_parts(Int(at.params[1]))
+        for u in range(len(parts.plans)):  # small-loop(its steps or entries)
+            if parts.plans[u].family != MEMBER_FAMILY_ENSEMBLE:
+                if (parts.masks[u] & MEMBER_FIT_OUTPUT_HELD) != 0 and (
+                        parts.plans[u].family != MEMBER_FAMILY_DECOMPOSITION):
+                    return True
+            elif parts.owns(u):
+                below.append(parts.plans[u].copy())
+    return False
+
+
+def _held_word(slot: _SlotPtr) raises -> Int:
+    """MEMBER_FIT_OUTPUT_HELD of a Pipeline's or a union's state one of whose steps or entries keeps an output of its fit
+    (`_own_output`): its fit_transform is its fit's, never its transform after it. Not where an entry answers a sparse
+    matrix: the C library sizes such an answer after the fit. Once per question of a state."""
+    var held = False
+    for u in range(min(len(slot[].plans), len(slot[].masks))):  # small-loop(the steps or entries)
+        if slot[].plans[u].answers_sparse:
+            return 0
+        held = held or _own_output(slot[].plans[u], slot[].masks[u])
+    return MEMBER_FIT_OUTPUT_HELD if held else 0
+
+
+def _fit_entry_apart(slot: _SlotPtr, call: _CallPtr, code: Int, whole: Bool, columns: List[Int32], picked: TableColumns,
+                     own: Bool, codes: Int, classes: Int, mut blocks: List[List[Float32]]) raises:
     """One entry of a union fitted on its columns of a table X, some of them texts (lane w938a; `picked`, their keys): the
     member set hands its units a dense X alone, so such an entry is fitted here, on a gathered block kept in `blocks`
     until it owns what it reads. One entry after another, each one's rows on every core (its sort, its search and its
     program); its state and its fit notices are the union's at once, freed with the others' when a later entry
-    refuses. The plan, its seed and y as `_add_drawn` hands them."""
-    blocks.append(_gather_columns(call[].x, columns))
-    slot[].plans[code].classes = 0
+    refuses. The plan, its seed and y as `_add_drawn` hands them (`codes`, `classes`: y's classes, for an entry that reads
+    them, `_own_codes`). `whole`: over every column of a dense X, read in place. `own` (the union's fit_transform): the
+    fit answers its training output (`_own_output`), kept in the slot until the union has placed it."""
+    if not whole:
+        blocks.append(_gather_columns(call[].x, columns))
+    var coded = classes > 0 and _reads_codes(slot[].masks[code])
+    slot[].plans[code].classes = classes if coded else 0
     var plan = slot[].plans[code].copy()
     _seed_unit(slot, code, plan)
+    if values_form(plan):
+        meta_values_tell(plan, _unit_values(slot, code))
     var fit = member_new(plan)
     slot[].states[code] = fit.state
-    fit.x = MemberMatrix(Int(blocks[len(blocks) - 1].unsafe_ptr()), call[].x.rows, len(columns))
+    if whole:
+        fit.x = MemberMatrix(call[].x.data, call[].x.rows, call[].x.cols)
+    else:
+        fit.x = MemberMatrix(Int(blocks[len(blocks) - 1].unsafe_ptr()), call[].x.rows, len(columns))
     picked.lend(fit)
-    if call[].y.given():
+    var held = List[ResultArray]()
+    if own:
+        fit.fit_output = MEMBER_OP_TRANSFORM
+        fit.result_sink = Int(MutPointer(to=held))
+    if coded:
+        fit.y = MemberMatrix(codes, call[].x.rows, 1, MEMBER_I32)
+        fit.classes = classes
+    elif call[].y.given() and call[].classes <= 0:
         fit.y = MemberMatrix(call[].y.data, call[].x.rows, 1, MEMBER_F32)
     member_fit_own(plan, fit)
     _ = member_call(plan.member, MEMBER_OP_FIT, fit)
     member_step_notices(plan, fit.state, code, slot[].notice_owner, slot[].notice_words)
     _ = len(plan.params)  # its words were lent to the fit
+    if own:
+        if len(held) != 1:
+            raise Error("RuntimeError: mojolearn: an entry of a " + _name(slot[].kind) + " kept no output of its fit")
+        slot[].own_at[code] = len(slot[].own_blocks)
+        slot[].own_blocks.append(held.pop())
 
 
 def _fit_union[texts: Bool](slot: _SlotPtr, call: _CallPtr) raises:
@@ -10912,60 +11040,99 @@ def _fit_union[texts: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     named_transformers_ hands out its unfitted clone (ensemble/meta_admit_result.mojo), and the save walk writes it as
     a nested member with no state (core/member_meta_archive.mojo, as a search fitted with refit=False).
     `texts` (lane w938a): X is a table with columns of texts. An entry that selects one and takes it is fitted apart
-    (`_fit_entry_texts`); one that reads numbers, or 'passthrough', is refused a column of texts; every other entry is
-    the set's, as for any X."""
+    (`_fit_entry_apart`); one that reads numbers, or 'passthrough', is refused a column of texts; every other entry is
+    the set's, as for any X. fit_transform: an entry whose training output is its fit's (`_own_output`) is fitted apart
+    too, and its answer kept (`own_blocks`).
+    AN ENTRY THAT READS y AS CLASSES (SelectKBest(f_classif), a SelectFromModel over a classifier) is fitted on y's class
+    codes: those the union was given, or the distinct numbers of its y (`_own_codes`). A member set holds one dtype of
+    targets, so these entries are a second set, after the first; a union without such an entry makes none."""
     var u = union_parse(slot[].words)
     var d = call[].x.cols
     var m = len(slot[].plans)
-    var y = call[].y.data if call[].y.given() else 0
+    var y = call[].y.data if (call[].y.given() and call[].classes <= 0) else 0
+    var reads = False
+    for v in range(m):  # small-loop(the entries)
+        reads = reads or _reads_codes(slot[].masks[v])
+    var classes = 0
+    var codes = 0
+    if reads and call[].y.given():
+        classes = _own_codes(slot, call)
+        codes = Int(slot[].pipe_own_codes.unsafe_ptr()) if slot[].pipe_own_classes > 0 else call[].y.data
     var run = _set_of_call(slot, call, MEMBER_F32)
+    var coded = _set_of_call(slot, call, MEMBER_I32)  # the entries fitted on `codes`
+    coded.skip_lacking = True  # each reads every row of the fit: it holds every class
+    var coded_units = List[Int]()  # their nested indices, in set order
     var columns = List[List[Int32]](capacity=m)  # each entry's drawn columns, alive past the set's fits
     var drawn = List[Bool](length=max(m, 1), fill=False)
     var units = List[Int](capacity=m)  # the set's units' nested indices, in set order (an empty entry has none)
-    var text_blocks = List[List[Float32]]()  # `texts` only: the blocks of the entries fitted apart
+    var text_blocks = List[List[Float32]]()  # the blocks of the entries fitted apart
     comptime if texts:
         # every selection is checked before anything is fitted (CHECK FIRST)
         for e in range(u.count()):  # driver-loop: over the entries (their columns' info rows, once each)
             if u.codes[e] != UNION_DROP and (u.codes[e] < 0 or (slot[].masks[u.codes[e]] & MEMBER_X_TEXTS) == 0):
                 table_columns_numbers(call[].x_text_info, union_columns(u, e, d))
-        slot[].states = List[Int](length=m, fill=0)
+    slot[].states = List[Int](length=m, fill=0)
+    slot[].own_blocks = List[ResultArray]()
+    slot[].own_at = List[Int]()
+    var answers = call[].fit_output == MEMBER_OP_TRANSFORM
+    if answers:
+        slot[].own_at = List[Int](length=m, fill=-1)
     for e in range(u.count()):  # driver-loop: over the entries (admission into the set, once each)
         var code = u.codes[e]
         if code < 0:
             continue
+        var own = answers and _own_output(slot[].plans[code], slot[].masks[code])
         comptime if texts:
             if (slot[].masks[code] & MEMBER_X_TEXTS) != 0:
-                var own = union_columns(u, e, d)
-                var picked = table_select(call[].x_text, call[].x_text_info, own)
+                var listed = union_columns(u, e, d)
+                var picked = table_select(call[].x_text, call[].x_text_info, listed)
                 if picked.keyed > 0:
                     drawn[code] = True
-                    _fit_entry_texts(slot, call, code, own, picked, text_blocks)
+                    _fit_entry_apart(slot, call, code, False, listed, picked, own, codes, classes, text_blocks)
                     continue
+        var at_cols = 0
+        var n_cols = 0
         if u.sels[e] == UNION_SEL_ALL:
+            if own:
+                _fit_entry_apart(slot, call, code, True, List[Int32](), TableColumns(), True, codes, classes, text_blocks)
+                continue
             columns.append(List[Int32]())
-            units.append(code)
-            _add_drawn(slot, run, code, 0, y, 0, _draw(call), _draw_count(call), 0, 0)
         else:
             var cols = union_columns(u, e, d)
             if len(cols) == 0:
                 continue  # AN EMPTY SELECTION (doc above): unfitted, no column
+            if own:
+                drawn[code] = True
+                _fit_entry_apart(slot, call, code, False, cols, TableColumns(), True, codes, classes, text_blocks)
+                continue
             columns.append(cols^)
             drawn[code] = True
-            units.append(code)
             ref kept = columns[len(columns) - 1]
-            _add_drawn(slot, run, code, 0, y, 0, _draw(call), _draw_count(call), Int(kept.unsafe_ptr()), len(kept))
+            at_cols = Int(kept.unsafe_ptr())
+            n_cols = len(kept)
+        if classes > 0 and _reads_codes(slot[].masks[code]):
+            coded_units.append(code)
+            _add_drawn(slot, coded, code, classes, codes, 0, _draw(call), _draw_count(call), at_cols, n_cols)
+        else:
+            units.append(code)
+            _add_drawn(slot, run, code, 0, y, 0, _draw(call), _draw_count(call), at_cols, n_cols)
     if len(units) > 0:
         _fit_offered(slot, run, call, m)
-    comptime if not texts:
-        slot[].states = List[Int](length=m, fill=0)
     for v in range(len(run.states)):  # driver-loop: over the set's units (their states change owner, by nested index)
         slot[].states[units[v]] = run.states[v]
         member_step_notices(run.plans[v], run.states[v], units[v], slot[].notice_owner, slot[].notice_words)
         run.states[v] = 0
+    if len(coded_units) > 0:  # (the first set's states are the slot's by now: a refusal here frees them with it)
+        _fit_set(coded, call, m)
+        for v in range(len(coded.states)):  # driver-loop: over the second set's units, as the first's
+            slot[].states[coded_units[v]] = coded.states[v]
+            member_step_notices(coded.plans[v], coded.states[v], coded_units[v], slot[].notice_owner,
+                                slot[].notice_words)
+            coded.states[v] = 0
     _own_drawn(slot, drawn)
     _ = len(columns)  # read by the set's column draws above
     _ = len(text_blocks)  # owned by their entries' states now
-    slot[].classes = 0
+    slot[].classes = classes
     slot[].widths = List[Int]()
     if slot[].kind == META_COLUMNS:
         # sparse_output_, on the rows this fit read
@@ -10987,6 +11154,41 @@ def _call_union(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         union_transform[True](slot[].plans, slot[].masks, slot[].states, slot[].words, call[])
     else:
         union_transform[False](slot[].plans, slot[].masks, slot[].states, slot[].words, call[])
+
+
+def _union_answer(slot: _SlotPtr, call: _CallPtr) raises:
+    """FeatureUnion / ColumnTransformer .fit_transform after the fit: the transform of the training rows, with what each
+    entry's own fit answered in that entry's place (`_own_output`), into the caller's dst; or, given none (a width only
+    the fit decides), as the one field of the caller's result list, in the dtype `transform` answers. The kept blocks go
+    with the call. Once per fit_transform."""
+    var own = List[ResultArray]()
+    swap(own, slot[].own_blocks)
+    var own_at = slot[].own_at.copy()
+    slot[].own_at = List[Int]()
+    var sunk = not call[].dst.given() and call[].result_sink != 0
+    var n = call[].x.rows
+    var bytes = List[UInt8]()
+    var width = 0
+    var dtype = MEMBER_F32
+    if sunk:
+        var asked = MemberCall(call[].route, call[].state)
+        asked.flags = MEMBER_OP_TRANSFORM
+        union_outputs_fitted(slot[].plans, slot[].states, slot[].words, slot[].features, asked)
+        width = max(asked.out_cols, 0)
+        dtype = member_step_dtype(asked)
+        bytes = List[UInt8](length=max(n * width * member_dtype_bytes(dtype), 8), fill=UInt8(0))
+        call[].dst = MemberMatrix(Int(bytes.unsafe_ptr()), n, width, dtype)
+    try:
+        if call[].x_text.rows > 0:
+            union_transform_held[True](slot[].plans, slot[].masks, slot[].states, slot[].words, own, own_at, call[])
+        else:
+            union_transform_held[False](slot[].plans, slot[].masks, slot[].states, slot[].words, own, own_at, call[])
+    finally:
+        if sunk:
+            call[].dst = MemberMatrix()
+    if sunk:
+        member_sink_field(call[], dtype, n, width, bytes^)
+        call[].out_cols = width
 
 
 # ------------------------------------------------------------ THE TRANSFORMED-TARGET KIND (lane w25-pipeline)
@@ -15922,7 +16124,8 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         if kind == META_MULTI_CLASSIFIER and len(counts) != len(slot[].states):
             raise Error("member ABI: a MultiOutputClassifier member import needs each output's class count")
         slot[].out_classes = counts.copy()
-        slot[].classes = call[].classes if _classifier_kind(kind) and not _multi_kind(kind) else 0
+        # (a union whose entries read y as classes was fitted on class codes too: `union_mask`)
+        slot[].classes = call[].classes if (_classifier_kind(kind) and not _multi_kind(kind)) or _union_kind(kind) else 0
         for u in range(len(slot[].plans)):  # driver-loop: over the nested members (their class count)
             var classes = slot[].classes
             if kind == META_OVR:
@@ -15932,8 +16135,14 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
                 classes = _held_classes(slot[].unit_held[u], slot[].classes)
             elif kind == META_MULTI_CLASSIFIER:
                 classes = counts[u]
-            elif _pipe_kind(kind) and (slot[].masks[u] & MEMBER_CAN_CLASSIFIER) == 0:
-                classes = 0  # lane w25-pipeline: a Pipeline's transformer steps take no class count (`_fit_pipe`)
+            elif _pipe_kind(kind) or _union_kind(kind):
+                if (slot[].masks[u] & MEMBER_CAN_CLASSIFIER) == 0:
+                    classes = 0  # lane w25-pipeline: a Pipeline's transformer steps take no class count (`_fit_pipe`)
+                elif classes == 0 and u < len(slot[].states) and slot[].states[u] != 0:
+                    # a step or an entry fitted on the classes of a y given as numbers (`_own_codes`): it says how many
+                    var asked = member_call_of(slot[].plans[u], slot[].states[u])
+                    _ = member_outputs_of(slot[].plans[u], asked, MEMBER_OP_TRANSFORM)
+                    classes = max(asked.classes, 0)
             slot[].plans[u].classes = classes
         if slot[].adopts == META_ADOPTS_BASES and len(slot[].fitted_counts) == len(slot[].stack_kinds) + 1:
             for u in range(len(slot[].stack_kinds)):  # small-loop(the prefit bases: each its own class count)
@@ -16425,9 +16634,11 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
             return _rfe_mask(kind) | _reads_given(kind, kind[].base_masks) | _handed_bits(kind, call)
         if _pipe_kind(kind[].kind):
             # THE PIPELINE KIND (lane w25-pipeline): what its declared final step and its steps answer
-            return (kind[].pipe_nodes.answers | _reads_given(kind, kind[].masks) | _handed_bits(kind, call))
+            return (kind[].pipe_nodes.answers | _reads_given(kind, kind[].masks) | _handed_bits(kind, call)
+                    | _held_word(kind))
         if _union_kind(kind[].kind):
-            return union_mask(kind[].masks, kind[].words) | _reads_given(kind, kind[].masks)  # lane w25-pipeline
+            return (union_mask(kind[].masks, kind[].words, _union_numbers(kind))
+                    | _reads_given(kind, kind[].masks) | _held_word(kind))  # lane w25-pipeline
         if kind[].kind == META_TTR:
             # lane w25-pipeline (its regressor reads the transformed y, never the given)
             return ttr_mask(kind[].masks) | _handed_bits(kind, call)
@@ -16494,7 +16705,7 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
             _transform_meta(slot, call)
         elif call[].fit_output == MEMBER_OP_TRANSFORM and _union_kind(slot[].kind):
             # FeatureUnion / ColumnTransformer .fit_transform (lane w25-pipeline): fit, then its transform of X
-            _call_union(slot, call, MEMBER_OP_TRANSFORM)
+            _union_answer(slot, call)
         elif call[].fit_output == MEMBER_OP_TRANSFORM and _rfe_kind(slot[].kind):
             # RFE.fit_transform (lane w16-rest, parity_b_prep2 test_rfe_fit_transform: the fit wrote nothing into dst):
             # fit, then RFE's own transform of the same X (the kept columns, `_call_rfe`). A plain fit pays nothing

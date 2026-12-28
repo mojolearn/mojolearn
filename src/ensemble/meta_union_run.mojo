@@ -50,9 +50,11 @@ from core.member_abi import member_said_sparse, MEMBER_OUTPUTS_SPARSE
 from core.member_chain import member_step_dtype, member_step_width  # ONE BODY: what a fitted member's answer is
 from core.member_convert import member_convert
 from core.sparse_result import dense_nonzeros  # a sparse block's stored entries
+from core.result_array import ResultArray  # an entry's own training output (`union_transform_held`)
 from core.host_parallel import host_parallelize
 from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
 from core.member_abi import MEMBER_X_TEXTS  # lane w938a: a table X with columns of texts
+from core.member_abi import MEMBER_CAN_CLASSIFIER, MEMBER_I32  # an entry that reads y as classes
 from core.admission_table import TableColumns, table_select, table_columns_numbers
 from core.device_route import DeviceRoute
 from core.member_device_io import (
@@ -323,11 +325,29 @@ def union_columns(u: UnionPlan, e: Int, d: Int) raises -> List[Int32]:
     return out^
 
 
-def union_mask(masks: List[Int], words: List[Float64]) -> Int:
+def meta_reads_classes(masks: List[Int]) -> Bool:
+    """Of the estimators `masks`, one or more read y, and each that does reads it as classes (SelectKBest(f_classif), a
+    SelectFromModel over a classifier, LinearDiscriminantAnalysis): a composition of them reads y as classes too, texts
+    included, as each of them does alone. Once per construction or question of a state: a compare an estimator."""
+    var any_reads = False
+    for u in range(len(masks)):  # small-loop(the estimators of one composition)
+        if (masks[u] & MEMBER_IGNORES_Y) != 0:
+            continue
+        if (masks[u] & MEMBER_CAN_CLASSIFIER) == 0:
+            return False
+        any_reads = True
+    return any_reads
+
+
+def union_mask(masks: List[Int], words: List[Float64], numbers: Bool = False) -> Int:
     """The kind-exact capability mask of a union state: fit and transform, export and import; MEMBER_IGNORES_Y when no
     entry reads y; the GIL bits every entry's kind has; no predict (scikit-learn's FeatureUnion / ColumnTransformer are
-    transformers)."""
+    transformers). MEMBER_CAN_CLASSIFIER, y is class codes, when every entry that reads y reads classes
+    (`meta_reads_classes`), as a SelectKBest(f_classif) says it; `numbers`: one of them hands y on to an estimator that
+    reads it as numbers, so the union is given the numbers (ensemble/ensemble_member.mojo `_union_codes`)."""
     var mask = MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_BORROWS_FIT
+    if not numbers and meta_reads_classes(masks):
+        mask |= MEMBER_CAN_CLASSIFIER
     var ignores = True
     var free = True
     var either = True
@@ -361,13 +381,17 @@ def union_mask(masks: List[Int], words: List[Float64]) -> Int:
 
 def union_fit_check(masks: List[Int], call: MemberCall, name: String) raises:
     """A union FIT's y and weights checks before anything is fitted (CHECK FIRST): y optional (FeatureUnion.fit(X,
-    y=None)), its rows X's, float32 targets of one column when given (each entry that reads y takes them); no sample
-    weights (scikit-learn routes fit parameters to the entries by name)."""
+    y=None)), its rows X's, one column when given: class codes with their count (`union_mask`'s MEMBER_CAN_CLASSIFIER), or
+    float32 targets, whose classes an entry that reads classes is given; no sample weights (scikit-learn routes fit
+    parameters to the entries by name)."""
     if call.y.given():
         if call.y.rows != call.x.rows:
             raise Error("ValueError: Found input variables with inconsistent numbers of samples: ["
                         + String(call.x.rows) + ", " + String(call.y.rows) + "]")
-        if not call.y.dense_host(MEMBER_F32) or call.y.cols != 1:
+        if call.classes > 0:
+            if not call.y.dense_host(MEMBER_I32) or call.y.cols != 1 or not meta_reads_classes(masks):
+                raise Error("TypeError: a " + name + " member reads y as one dense host column of int32 class codes")
+        elif not call.y.dense_host(MEMBER_F32) or call.y.cols != 1:
             raise Error("TypeError: a " + name + " member reads y as one dense host column of float32 targets")
     if call.weights.given():
         raise Error("TypeError: " + name + ".fit() got an unexpected keyword argument 'sample_weight'")
@@ -447,6 +471,8 @@ def _gather_columns(x: MemberMatrix, cols: List[Int32]) -> List[Float32]:
 
 #: `UnionBlocks.failed`'s mark of AN EMPTY SELECTION (lane w35-core): the entry is skipped by the run and the placement
 comptime _EMPTY = UInt8(2)
+#: ... of an entry whose training output its fit answered (`union_transform`'s `own`): placed, never run
+comptime _HELD = UInt8(3)
 
 
 def _entry_empty(u: UnionPlan, e: Int, cols: List[Int32], states: List[Int]) raises -> Bool:
@@ -603,11 +629,28 @@ def _union_device(plans: List[MemberPlan], masks: List[Int], states: List[Int], 
         raise Error("RuntimeError: a FeatureUnion / ColumnTransformer member's hand-off slot was not freed: " + freed)
 
 
+def member_sink_field(call: MemberCall, dtype: Int, rows: Int, cols: Int, var bytes: List[UInt8]):
+    """A composition's fit_transform asked with no dst (MEMBER_FIT_OUTPUT_HELD): its answer, `rows` x `cols` of `dtype` in
+    `bytes`, moved into the caller's result list (`call.result_sink`, core/member_abi.mojo) as its one field. Once per
+    such fit; no copy."""
+    MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=call.result_sink)[].append(
+        ResultArray(String("fit_output"), dtype, 2, rows, cols, bytes^))
+
+
 def union_transform[texts: Bool](plans: List[MemberPlan], masks: List[Int], states: List[Int], words: List[Float64],
                                  mut call: MemberCall) raises:
+    """`union_transform_held` of a union none of whose entries kept a training output: every transform."""
+    var none = List[ResultArray]()
+    union_transform_held[texts](plans, masks, states, words, none, List[Int](), call)
+
+
+def union_transform_held[texts: Bool](plans: List[MemberPlan], masks: List[Int], states: List[Int], words: List[Float64],
+                                      mut own: List[ResultArray], own_at: List[Int], mut call: MemberCall) raises:
     """FeatureUnion.transform / ColumnTransformer.transform of a fitted union (module note) into the caller's dst (its
     dtype the one OUTPUTS answered: `union_out_dtype`). `texts`: X is a table with columns of texts (module note), on the
-    host, and so is the dst (no carrier hands a slot for such an X: core/member_chain.mojo `member_step_texts`)."""
+    host, and so is the dst (no carrier hands a slot for such an X: core/member_chain.mojo `member_step_texts`).
+    `own`, `own_at` (by nested index, -1 none; fit_transform's): the block an entry's fit answered for its training rows,
+    placed in the transform's stead, as scikit-learn's fit_transform joins what each entry's fit_transform answers."""
     comptime if not texts:
         if member_is_handoff(call.x) or member_is_handoff(call.dst):
             _union_device(plans, masks, states, words, call)  # THE DEVICE HAND-OFF (lane w29-device-io)
@@ -634,6 +677,11 @@ def union_transform[texts: Bool](plans: List[MemberPlan], masks: List[Int], stat
             # AN EMPTY SELECTION (lane w35-core; ensemble/ensemble_member.mojo `_fit_union`): no column, an estimator
             # entry left unfitted; nothing gathered, run or placed (width 0, the dropped mark)
             blocks.failed[e] = _EMPTY
+            continue
+        if code >= 0 and code < len(own_at) and own_at[code] >= 0:
+            blocks.failed[e] = _HELD
+            blocks.widths[e] = own[own_at[code]].cols
+            blocks.dtypes[e] = own[own_at[code]].dtype
             continue
         comptime if texts:
             if code >= 0 and (masks[code] & MEMBER_X_TEXTS) != 0:
@@ -668,8 +716,8 @@ def union_transform[texts: Bool](plans: List[MemberPlan], masks: List[Int], stat
         if code < 0:
             return
         var b = MutPointer[UnionBlocks, MutUntrackedOrigin](unsafe_from_address=blocks_at)
-        if b[].failed[e] == _EMPTY:
-            return  # AN EMPTY SELECTION: unfitted, nothing to run (lane w35-core)
+        if b[].failed[e] == _EMPTY or b[].failed[e] == _HELD:
+            return  # AN EMPTY SELECTION: unfitted, nothing to run (lane w35-core); or its fit answered the block
         var ps = MutPointer[List[MemberPlan], MutUntrackedOrigin](unsafe_from_address=plans_at)
         var st = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=states_at)
         var whole = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=sels_at)[unsafe_offset=e] == UNION_SEL_ALL
@@ -725,6 +773,8 @@ def union_transform[texts: Bool](plans: List[MemberPlan], masks: List[Int], stat
                 weighted = List[Float32](length=max(n * k, 1), fill=Float32(0.0))
                 unsafe_memcpy(dest=weighted.unsafe_ptr(), src=_F32P(unsafe_from_address=src), count=n * k)
                 src = Int(weighted.unsafe_ptr())
+        elif blocks.failed[e] == _HELD:
+            src = Int(own[own_at[code]].data.unsafe_ptr())
         else:
             src = Int(blocks.outs[e].unsafe_ptr())
         _weighted(src, src_dtype, n * k, u.weights[e])
@@ -736,6 +786,7 @@ def union_transform[texts: Bool](plans: List[MemberPlan], masks: List[Int], stat
         _ = len(weighted)
         offset += k
     _ = len(blocks.outs)  # read by the placements above
+    _ = len(own)
     call.out_cols = total
 
 

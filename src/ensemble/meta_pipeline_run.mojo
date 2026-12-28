@@ -69,6 +69,9 @@ from core.member_abi import (
 )
 from core.member_abi import member_said_sparse, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_OUTPUTS_SPARSE
 from core.member_abi import MEMBER_X_TEXTS  # lane w938a: a table X with columns of texts
+from ensemble.meta_union_run import meta_reads_classes  # (it imports no META member)
+from core.result_array import ResultArray  # a step's own training output (`_held_block`)
+from core.sparse_result import dense_f32_result
 from core.admission_table import table_numbers
 from core.member_chain import (
     MemberChain, member_chain_resolve, member_chain_on_device, member_step_block, member_step_through, member_step_no_column,
@@ -98,10 +101,6 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime PIPE_STEP_Y_CODES = (
     "NotImplementedError: mojolearn core: a Pipeline whose final step is a classifier hands its other steps the "
     "fit's class codes; a step that reads y as numbers (not as classes) is not served there yet: step "
-)
-comptime PIPE_STEP_Y_CLASSES = (
-    "NotImplementedError: mojolearn core: a Pipeline whose final step is no classifier hands its steps y as "
-    "numbers; a step that reads y as classes is not served there yet: step "
 )
 
 
@@ -268,8 +267,13 @@ struct PipeFit(Movable):
     # lane w1001: `step__sample_weight`, the float32 weight column of each step's fit by its place in the chain (an empty one:
     # that step was given none); no lists at all for a fit given no such keyword
     var step_weights: List[List[Float32]]
+    # by plan index: the step's fit_transform is not its transform of the training rows (ensemble/ensemble_member.mojo
+    # `_own_output`), so the next step is fitted on what its fit answered, as scikit-learn's Pipeline.fit calls
+    # fit_transform on every step before the last; empty: no step's differs
+    var own: List[Bool]
 
     def __init__(out self, plans: Int):
+        self.own = List[Bool]()
         self.states = List[Int](length=plans, fill=0)
         self.blocks = List[List[Float32]]()
         self.owner = List[Int]()
@@ -301,6 +305,10 @@ def pipe_fit_check(masks: List[Int], words: List[Float64], call: MemberCall, cla
             raise Error("TypeError: a Pipeline member reads y as one dense host column of int32 class codes")
         if call.classes < 1:
             raise Error("member ABI: a Pipeline member needs its class count at fit")
+    elif call.classes > 0:
+        # the fit's admission coded a y of texts (ensemble/meta_admit_pipeline.mojo `meta_pipe_renew`)
+        if not call.y.dense_host(MEMBER_I32) or call.y.cols != 1 or not meta_reads_classes(masks):
+            raise Error("TypeError: a Pipeline member reads y as one dense host column of int32 class codes")
     else:
         var final = pipe_final_plan(words)
         var multi = final >= 0 and final < len(masks) and (masks[final] & MEMBER_CAN_MULTI_OUTPUT) != 0
@@ -359,7 +367,11 @@ def _step_y(mask: Int, classifier: Bool, call: MemberCall, mut step: MemberCall,
         step.y = MemberMatrix(Int(out.blocks[out.label_block].unsafe_ptr()), call.y.rows, 1, MEMBER_F32)
         return
     if step_classifier and not classifier:
-        raise Error(String(PIPE_STEP_Y_CLASSES) + String(s))
+        # y's classes, coded once for the fit (ensemble/ensemble_member.mojo `_own_codes`): scikit-learn hands such a step
+        # (SelectKBest(f_classif) before a PCA or a KMeans) the pipeline's y, whose distinct values are its classes
+        step.y = MemberMatrix(out.step_codes, call.y.rows, 1, MEMBER_I32)
+        step.classes = out.step_classes
+        return
     step.y = call.y
     if classifier:
         step.classes = call.classes
@@ -422,6 +434,17 @@ def _texts_first(chain: MemberChain, info: MemberMatrix) raises:
         table_numbers(info)
 
 
+def _held_block(held: ResultArray, mut blocks: List[List[Float32]]) -> MemberMatrix:
+    """A step's own training output (`_fit_step`) as the next step's X: a float32 block appended to `blocks`, rounded once
+    from the step's dtype (`member_convert`), as `member_step_through` rounds a transform. Once per such step of a fit."""
+    var block = List[Float32](length=max(held.rows * held.cols, 1), fill=Float32(0.0))
+    member_convert(Int(held.data.unsafe_ptr()), held.dtype, held.cols, Int(block.unsafe_ptr()), MEMBER_F32, held.rows,
+                   held.cols, False)
+    var view = MemberMatrix(Int(block.unsafe_ptr()), held.rows, held.cols)
+    blocks.append(block^)  # the List's words do not move with it
+    return view
+
+
 @always_inline
 def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: MemberCall, classifier: Bool, i: Int,
                            device: Bool, mut cur: MemberMatrix, mut slots: List[MemberHandoff], mut out: PipeFit) raises:
@@ -441,15 +464,38 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
     if len(out.step_weights) > 0 and len(out.step_weights[i]) > 0:  # (one length test for a fit given no weights)
         fit.weights = MemberMatrix(Int(out.step_weights[i].unsafe_ptr()), cur.rows, 1, MEMBER_F32)
     member_fit_own(plan, fit)
+    var own = at.plan < len(out.own) and out.own[at.plan]
+    var sunk = call.fit_output == MEMBER_OP_TRANSFORM and not call.dst.given() and call.result_sink != 0
+    var held = List[ResultArray]()
     if i == last and call.fit_output != 0 and (nodes.final >= 0 or call.fit_output == MEMBER_OP_TRANSFORM):
         # fit_transform / fit_predict: the last fitted step's own fit output into the caller's dst
-        fit.fit_output = call.fit_output
-        fit.dst = call.dst
+        if own or not sunk:
+            fit.fit_output = call.fit_output
+            fit.dst = call.dst
+            fit.result_sink = call.result_sink if sunk else 0
+    elif own and i < last:
+        # THE STEP'S OWN TRAINING OUTPUT (ensemble/ensemble_member.mojo `_own_output`)
+        fit.fit_output = MEMBER_OP_TRANSFORM
+        fit.result_sink = Int(MutPointer(to=held))
     _ = member_call(plan.member, MEMBER_OP_FIT, fit)
     member_step_notices(plan, fit.state, at.plan, out.owner, out.notices)
     if i == last:
         if fit.fit_output != 0:
             call.out_cols = fit.out_cols
+        elif sunk:
+            # fit_transform asked with no dst (its width is the fit's): the last step's transform of its training block
+            comptime if texts:
+                cur = member_step_texts(plan, fit.state, call, out.blocks)
+            else:
+                cur = member_step_through(plan, fit.state, at.mask, MEMBER_OP_TRANSFORM, cur, False, out.blocks, slots)
+            dense_f32_result(call.result_sink, cur.rows, cur.cols, cur.data)
+            call.out_cols = cur.cols
+        return
+    if own:
+        if len(held) != 1:
+            raise Error("RuntimeError: mojolearn: a Pipeline's step kept no output of its fit")
+        cur = _held_block(held[0], out.blocks)
+        member_step_no_column(cur, plans[chain.steps[i + 1].plan])
         return
     # the next fitted step reads this block at its FIT and (unless it is the last) its TRANSFORM
     comptime if texts:
