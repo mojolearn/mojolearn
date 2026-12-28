@@ -40,6 +40,10 @@ derived here, run on the host column (statespace/host.mojo); no external oracle.
 14. An autoregression alone starts from its stationary distribution: phi = (0.5, 0.25), s2 = 1 on 1, 2, 0. The
    autocovariances are 0.75 / (1.25 (0.75^2 - 0.5^2)) = 1.92 and 1.92 x 0.5 / 0.75 = 1.28; the innovations 1, 2 - 2 / 3
    and 0 - 1.25 have the variances 1.92, 1.92 - 1.28^2 / 1.92 = 16 / 15 and 1: llf = -4.9902475.
+15. A fixed level, alone and with a fixed season of period 2, over 20,000 steps with s2 = 1: every step's smoothed state
+   is the regression on all of them, whose variance is 1 / 20,000 (the level's and the season's columns are orthogonal)
+   and whose level is the mean, 1. A difference of two covariances loses this at the first steps, where they are 20,000
+   times it.
 Serial by nature: each case is a few small filters; the host column splits a batch across the cores itself.
 """
 from std.math import sqrt, log
@@ -54,7 +58,7 @@ from statespace.request import (
 from statespace.mat import chol_solve_cols
 from cholesky.host.trsm_host import trsm_host, TrsmPtr
 from statespace.structural import UC_EXTRA
-from statespace.components import uc_run
+from statespace.components import uc_run, uc_smooth
 from statespace.uc_spec import UcParts, uc_spec_words, uc_centre_columns, uc_columns
 from statespace.host import ss_run_host
 from statespace.nonlinear import nl_f, nl_fjac
@@ -460,6 +464,52 @@ def check_uc_autoregression_start() raises:
     _ = len(lt)
 
 
+def check_uc_long_series() raises:
+    """Module docstring 15."""
+    var nt = 20000
+    for form in range(2):  # a fixed level; a fixed level with a fixed season of period 2
+        var flags = SS_UC_LEVEL | SS_UC_IRREGULAR
+        var period = 2 * form
+        var spec = uc_words(flags, period)
+        var n = uc_states(flags, period)
+        var par: List[Float32] = [1.0]  # sigma2.irregular
+        var y = List[Float32](length=nt, fill=Float32(0.0))
+        for t in range(nt):  # the pairs 0, 0 and 2, 2 in turn: the mean is 1 and the season's part 0
+            y[t] = Float32(2.0) if (t // 2) % 2 == 1 else Float32(0.0)
+        var ws = List[Float32](length=ss_ws_words(4), fill=Float32(0.0))
+        var lt = zeros(nt)
+        var pm = zeros(nt * n)
+        var pc = zeros(nt * n * n)
+        var sm = zeros(nt * n)
+        var sc = zeros(nt * n * n)
+        var sp: SP = spec.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var pp: SP = par.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var yp: SP = y.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var wp: SP = ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var ltp: SP = lt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var pmp: SP = pm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var pcp: SP = pc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var smp: SP = sm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var scp: SP = sc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        require(uc_run[4, True](sp, nt, yp, yp, pp, True, ltp, wp, pmp, pcp, scp, smp) == 0, "a fixed level has a likelihood")
+        uc_smooth[4](sp, nt, yp, yp, Float32(1.0), wp, pmp, pcp, smp, scp, ltp, 0)
+        for t in range(nt):
+            for i in range(n):
+                _close(Float64(sc[(t * n + i) * n + i]) * Float64(nt), 1.0, 3.0e-3, "a fixed state's smoothed variance, step "
+                       + String(t))
+            _close(Float64(sm[t * n]), 1.0, 1.0e-3, "a fixed level's smoothed mean, step " + String(t))
+        # read through the pointers above, each named past that use
+        _ = len(spec)
+        _ = len(par)
+        _ = len(y)
+        _ = len(ws)
+        _ = len(lt)
+        _ = len(pm)
+        _ = len(pc)
+        _ = len(sm)
+        _ = len(sc)
+
+
 def _slice(words: List[Float32], first: Int, count: Int) -> List[Float32]:
     var got = List[Float32](capacity=count)
     for i in range(count):
@@ -766,3 +816,4 @@ def run_checks() raises:
     check_uc_intermediates()
     check_uc_whole()
     check_uc_autoregression_start()
+    check_uc_long_series()

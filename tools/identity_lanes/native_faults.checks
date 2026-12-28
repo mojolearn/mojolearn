@@ -2104,6 +2104,9 @@ checks/native_tests/statespace_kalman.mojo	statespace/sabotage/kf_gain.patch
 # faults-statespace-uc-disturbance: statespace/components.mojo uc_smooth writes the smoothed state disturbances with the
 # other sign (both columns). Caught by test_statespace_kalman (check 12: the smoothed level's step)
 checks/native_tests/statespace_kalman.mojo	statespace/sabotage/uc_disturbance.patch
+# faults-statespace-uc-smooth-step-sign: statespace/components.mojo uc_smooth takes the next step's correction away from
+# the filtered mean (both columns). Caught by test_statespace_kalman (check 15: a fixed level's smoothed mean by hand)
+checks/native_tests/statespace_kalman.mojo	statespace/sabotage/w1071_uc_smooth_step_sign.patch
 # faults-statespace-gain-gpu: statespace/device.mojo downloads one gain word fewer (device only). Caught by
 # test_statespace_device_equals_host (the device's kalman_gain against the host column's, word for word)
 checks/native_tests/statespace_device.mojo	statespace/sabotage/gain_download_gpu.patch

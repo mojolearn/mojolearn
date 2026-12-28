@@ -24,11 +24,15 @@ likelihood is the generalized least squares of the innovations of y on the innov
 of the same filter gives (`uc_run`), so a fit's search holds the variances alone and the coefficients are the maximum's.
 
 THE SMOOTHER (`uc_smooth`) is the exact one's backward pass (Durbin and Koopman 2012, section 5.3): r and N in powers of
-1 / k, r0, r1, N0, N1, N2, the last three terms only over the diffuse steps. It inverts no covariance, so a state without
-noise and an observation without noise are ordinary cases.
+1 / k, r0, r1, N0, N1, N2, the last three terms only over the diffuse steps. Past them the covariances and the means come from
+the next step's instead, in sums of positive terms, which keep the digits P - P N P loses in a long series.
+
+ROUNDING IN A LONG SERIES (float32): an error E in P passes a step as (I - g h') E (I - g h')', whatever form computes it, so
+the filter damps it as it damps its start; the two rank-one updates add a part in 2^24 of P's own entries a step, what the
+products of the matrix I - g h' added before. A deterministic state's variance s2 / t keeps its relative digits.
 """
 from statespace.arith import SP, SS_LOG_2PI, sadd, ssub, smul, sdiv, ssqrt, slog, sexp, ssin, scos, sload, is_missing, tdot
-from statespace.mat import mirror_lower, copy_words
+from statespace.mat import mirror_lower, copy_words, gj_inverse
 from statespace.kalman import wmat, x_put
 from statespace.request import (
     UCS_N, UCS_KV, UCS_K, UCS_KX, UCS_IRR, UCS_CYC, UCS_DAMP, UCS_AR, UCS_P, UCS_XS, UCS_LO, UCS_HI, UCS_EXACT, UCS_ND,
@@ -70,6 +74,8 @@ comptime UC_THETA_MAX = Float32(30.0)
 comptime UC_DIFFUSE_TOL = Float32(1.0e-5)
 #: below this share of its own sum a regressor's pivot is the rounding of 0: the states already explain it
 comptime UC_REGRESSOR_TOL = Float32(1.0e-11)
+#: below this share of its own diagonal word a pivot of a predicted covariance is the rounding of 0 (`_psd_solve`)
+comptime UC_PIVOT_TOL = Float32(4.0e-6)
 
 
 @always_inline
@@ -328,6 +334,52 @@ def _advance[W: Int](f: SP, n: Int, a: SP, tmp: SP):
 
 
 @always_inline
+def _observed[W: Int](n: Int, p: SP, h: SP, g: SP, r: Float32, t1: SP, t2: SP):
+    """P <- (I - g h') P (I - g h')' + r g g', in place, by two rank-one updates: a row less g_i h'P, then less (P h)_i g'.
+    It is the Joseph form (a gain off by its rounding moves P by the square of that) at n^2 in place of n^3 products; the
+    second update takes the first one's rounding along h away with P's own size along it."""
+    for i in range(n):
+        t1[unsafe_offset=i] = tdot[W](p.unsafe_offset(i * n), 1, h, 1, n)
+    for i in range(n):
+        for j in range(n):
+            p[unsafe_offset=i * n + j] = ssub(p[unsafe_offset=i * n + j], smul(g[unsafe_offset=i], t1[unsafe_offset=j]))
+    for i in range(n):
+        t2[unsafe_offset=i] = tdot[W](p.unsafe_offset(i * n), 1, h, 1, n)
+    for i in range(n):
+        for j in range(i + 1):
+            p[unsafe_offset=i * n + j] = sadd(ssub(p[unsafe_offset=i * n + j], smul(t2[unsafe_offset=i], g[unsafe_offset=j])),
+                                              smul(r, smul(g[unsafe_offset=i], g[unsafe_offset=j])))
+    mirror_lower(p, n)
+
+
+@always_inline
+def _psd_solve[W: Int](n: Int, g: SP, b: SP):
+    """b (n x n) <- G^+ b for the symmetric positive semidefinite n x n matrix at g, which its Cholesky factor replaces.
+    PINNED: a pivot at most UC_PIVOT_TOL of its own diagonal word is the rounding of 0 (a state the others give): its row of
+    the answer is 0."""
+    for k in range(n):
+        var row = g.unsafe_offset(k * n)
+        var d = ssub(row[unsafe_offset=k], tdot[W](row, 1, row, 1, k))
+        var root = ssqrt(d) if d > smul(UC_PIVOT_TOL, row[unsafe_offset=k]) else Float32(0.0)
+        row[unsafe_offset=k] = root
+        for i in range(k + 1, n):
+            var e = ssub(g[unsafe_offset=i * n + k], tdot[W](g.unsafe_offset(i * n), 1, row, 1, k))
+            g[unsafe_offset=i * n + k] = sdiv(e, root) if root > Float32(0.0) else Float32(0.0)
+    for c in range(n):  # one column at a time: the forward solve, then the backward one
+        for way in range(2):
+            for step in range(n):
+                var k = step if way == 0 else n - 1 - step
+                var root = g[unsafe_offset=k * n + k]
+                var s = Float32(0.0)
+                if way == 0:
+                    s = tdot[W](g.unsafe_offset(k * n), 1, b.unsafe_offset(c), n, k)
+                elif step > 0:
+                    s = tdot[W](g.unsafe_offset((k + 1) * n + k), n, b.unsafe_offset((k + 1) * n + c), n, step)
+                var e = ssub(b[unsafe_offset=k * n + c], s)
+                b[unsafe_offset=k * n + c] = sdiv(e, root) if root > Float32(0.0) else Float32(0.0)
+
+
+@always_inline
 def uc_filter[W: Int, KEEP: Bool](
     spec: SP, nt: Int, y: SP, xr: SP, r: Float32, collect: Bool, lt: SP, ws: SP, pm: SP, pc: SP, pi: SP, fm: SP,
 ) -> Int:
@@ -418,22 +470,8 @@ def uc_filter[W: Int, KEEP: Bool](
             var v = ssub(sload(y, t), tdot[W](h, 1, a, 1, n))
             if not collect:
                 v = ssub(v, uc_explained(kb, xr, t, beta))
-            for which in range(2 if taken else 1):  # (I - g h') P (I - g h')' (+ s2 g g')
-                var p = wmat(ws, W, U_PS + which)
-                for i in range(n):
-                    t1[unsafe_offset=i] = tdot[W](p.unsafe_offset(i * n), 1, h, 1, n)
-                for i in range(n):
-                    for j in range(n):
-                        p[unsafe_offset=i * n + j] = ssub(p[unsafe_offset=i * n + j], smul(g[unsafe_offset=i], t1[unsafe_offset=j]))
-                for i in range(n):
-                    t2[unsafe_offset=i] = tdot[W](p.unsafe_offset(i * n), 1, h, 1, n)
-                for i in range(n):
-                    for j in range(i + 1):
-                        var kept = ssub(p[unsafe_offset=i * n + j], smul(t2[unsafe_offset=i], g[unsafe_offset=j]))
-                        if which == 0:
-                            kept = sadd(kept, smul(r, smul(g[unsafe_offset=i], g[unsafe_offset=j])))
-                        p[unsafe_offset=i * n + j] = kept
-                mirror_lower(p, n)
+            for which in range(2 if taken else 1):  # P_star with the noise's term, P_inf without
+                _observed[W](n, wmat(ws, W, U_PS + which), h, g, r if which == 0 else Float32(0.0), t1, t2)
             var counts = not taken and (exact or t >= nd)
             if taken:
                 found += 1
@@ -608,6 +646,29 @@ def _rank_two(n: Int, big: SP, u: SP, h: SP, c: Float32):
 
 
 @always_inline
+def _both_sides[W: Int](n: Int, a: SP, v: SP, tmp: SP, dst: SP):
+    """dst <- A V A' for a symmetric V (its lower triangle computed, then mirrored); tmp holds n x n words."""
+    for i in range(n):
+        for j in range(n):
+            tmp[unsafe_offset=i * n + j] = tdot[W](a.unsafe_offset(i * n), 1, v.unsafe_offset(j * n), 1, n)
+    for i in range(n):
+        for j in range(i + 1):
+            dst[unsafe_offset=i * n + j] = tdot[W](tmp.unsafe_offset(i * n), 1, a.unsafe_offset(j * n), 1, n)
+    mirror_lower(dst, n)
+
+
+@always_inline
+def _covariance_put(n: Int, dst: SP, v: SP):
+    """The smoothed covariance v to dst (v itself for its own place): a variance of 0 rounded below it is 0."""
+    for i in range(n):
+        for j in range(i):
+            dst[unsafe_offset=i * n + j] = v[unsafe_offset=i * n + j]
+        var d = v[unsafe_offset=i * n + i]
+        dst[unsafe_offset=i * n + i] = d if d > Float32(0.0) else Float32(0.0)
+    mirror_lower(dst, n)
+
+
+@always_inline
 def uc_smooth[W: Int](
     spec: SP, nt: Int, y: SP, xr: SP, r: Float32, ws: SP, pm: SP, pc: SP, sm: SP, sc: SP, sdist: SP, keep_sdist: Int,
 ):
@@ -617,7 +678,17 @@ def uc_smooth[W: Int](
 
     With L = T (A - k1 h' / k), A = I - g h', g = P_inf h / F_inf, k1 = (P_star h - g F_star) / F_inf at a step with
     F_inf > 0, the terms of r <- h v / F + L' r and N <- h h' / F + L' N L in 1, 1 / k, 1 / k^2 are the updates below
-    (Ni~ = T' Ni T); elsewhere g = P_star h / F_star and k1 = 0. Then a + P r and P - P N P without their terms in k."""
+    (Ni~ = T' Ni T); elsewhere g = P_star h / F_star and k1 = 0. Then a + P r and P - P N P without their terms in k.
+
+    P - P N P LOSES DIGITS IN A LONG SERIES: the variance of a state without noise is s2 / nt at every step where P is s2 / t, so
+    the first steps' would keep a part in nt of theirs. So the covariances (and with them the means) come from the next
+    step's, as in the smoother of Rauch, Tung and Striebel, in sums of positive terms: with the step's filtered covariance
+    P_f, the next predicted one P' = T P_f T' + Q and J = P_f T' P'^-1 (`_psd_solve`),
+      V_t = (I - J T) P_f (I - J T)' + J (Q + V_t+1) J',   x_t = a_f + J (x_t+1 - a_t+1),
+    exact for a state without noise (J T = I). Before the last step of the diffuse phase P_f is without bound and J is not
+    formed: there V_t = T^-1 Var(x_t+1 - noise_t) T'^-1, whose terms are V_t+1 and the noise's own. P - P N P is left for those
+    steps where T has no inverse of ordinary size, and for a series that ends diffuse.
+    sm holds the filtered means on entry (`uc_run`'s fm)."""
     var n = uw(spec, UCS_N)
     var kb = uw(spec, UCS_KX) if uw(spec, UCS_XS) < 0 else 0
     var f = wmat(ws, W, U_T)
@@ -638,6 +709,20 @@ def uc_smooth[W: Int](
     var r0 = uvec(ws, W, UV_R0)
     var r1 = uvec(ws, W, UV_R1)
     var ps = wmat(ws, W, U_PS)
+    # after the filter its start covariance, its means and the normal equations are done with: their slots
+    var back_f = wmat(ws, W, U_P0)  # T^-1
+    var made = wmat(ws, W, U_XA)
+    var jt = wmat(ws, W, U_XA + 1)  # J', then J (V + Q) J'
+    var pf = wmat(ws, W, U_S)  # the filtered covariance, then J
+    var far = False  # the next step is one of the diffuse phase
+    var near = False  # it is not (both False at the last step)
+    # whether the diffuse phase takes T^-1 (its scratch is the two slots at tmp). PINNED: not one with an entry above 4 (an
+    # autoregression whose last coefficient, or a cycle whose damping, is near 0), which would magnify rounding
+    var turned = uw(spec, UCS_RANK) > 0 and gj_inverse[W](f, n, tmp, back_f) == 0
+    if turned:
+        for i in range(n * n):
+            if abs(back_f[unsafe_offset=i]) > Float32(4.0):
+                turned = False
     for i in range(n):
         r0[unsafe_offset=i] = Float32(0.0)
         r1[unsafe_offset=i] = Float32(0.0)
@@ -649,6 +734,26 @@ def uc_smooth[W: Int](
         var t = nt - 1 - back
         var a = pm.unsafe_offset(t * n)
         var vt = sc.unsafe_offset(t * n * n)
+        var vn = sc.unsafe_offset((t + 1) * n * n)  # the next step's smoothed covariance (read where back > 0)
+        if far and turned:
+            # V_t = T^-1 (V_t+1 - C - C' + Q - Q N0 Q) T'^-1, C = (I - P_inf N1 - P_star N0) Q the smoothed covariance of
+            # the next state and its noise; the workspace still holds step t + 1's P_star, P_inf, N0 and N1
+            for i in range(n):
+                for j in range(n):
+                    var c = Float32(1.0) if i == j else Float32(0.0)
+                    if q[unsafe_offset=j] > Float32(0.0):
+                        for part in range(2):  # P_star N0, P_inf N1
+                            var left = wmat(ws, W, U_PS + part)
+                            var big = wmat(ws, W, U_N0 + part)
+                            c = ssub(c, tdot[W](left.unsafe_offset(i * n), 1, big.unsafe_offset(j), n, n))
+                    tmp[unsafe_offset=i * n + j] = smul(c, q[unsafe_offset=j])
+            for i in range(n):
+                for j in range(n):
+                    var e = ssub(ssub(sload(vn, i * n + j), tmp[unsafe_offset=i * n + j]), tmp[unsafe_offset=j * n + i])
+                    var own = Float32(1.0) if i == j else Float32(0.0)
+                    own = ssub(own, smul(q[unsafe_offset=i], wmat(ws, W, U_N0)[unsafe_offset=i * n + j]))
+                    tm2[unsafe_offset=i * n + j] = sadd(e, smul(own, q[unsafe_offset=j]))
+            _both_sides[W](n, back_f, tm2, tmp, made)
         # both covariances into the workspace: the products below choose between them by slot, never between a buffer's
         # pointer and the workspace's (on Apple the two are different kinds of memory)
         copy_words(ps, pc.unsafe_offset(t * n * n), n * n)
@@ -728,7 +833,45 @@ def uc_smooth[W: Int](
                             t3[unsafe_offset=i] = tdot[W](least.unsafe_offset(i * n), 1, k1, 1, n)
                         c = sadd(c, ssub(tdot[W](k1, 1, t3, 1, n), sdiv(sdiv(fs, fi), fi)))
                 _rank_two(n, big, u, h, c)
-        # the smoothed mean and covariance
+        if near or (back == 0 and orders == 1):
+            # the filtered covariance of step t, and from it and the next step's the smoothed one (function note)
+            copy_words(pf, ps, n * n)
+            if not is_missing(y[unsafe_offset=t]):
+                _observed[W](n, pf, h, g, r, t1, t2)
+            copy_words(made, pf, n * n)
+            for i in range(n):
+                t3[unsafe_offset=i] = sload(sm, t * n + i)  # the filtered mean
+            if near:
+                for k in range(n):
+                    for i in range(n):
+                        jt[unsafe_offset=k * n + i] = tdot[W](f.unsafe_offset(k * n), 1, pf.unsafe_offset(i * n), 1, n)
+                copy_words(made, pc.unsafe_offset((t + 1) * n * n), n * n)
+                _psd_solve[W](n, made, jt)
+                for i in range(n):
+                    for j in range(n):
+                        var one = Float32(1.0) if i == j else Float32(0.0)
+                        tm2[unsafe_offset=i * n + j] = ssub(one, tdot[W](jt.unsafe_offset(i), n, f.unsafe_offset(j), n, n))
+                _both_sides[W](n, tm2, pf, tmp, made)
+                # J (V_t+1 + Q) J'
+                for i in range(n):
+                    for j in range(n):
+                        pf[unsafe_offset=i * n + j] = jt[unsafe_offset=j * n + i]
+                        tm2[unsafe_offset=i * n + j] = sload(vn, i * n + j)
+                    tm2[unsafe_offset=i * n + i] = sadd(tm2[unsafe_offset=i * n + i], q[unsafe_offset=i])
+                _both_sides[W](n, pf, tm2, tmp, jt)
+                for i in range(n * n):
+                    made[unsafe_offset=i] = sadd(made[unsafe_offset=i], jt[unsafe_offset=i])
+                for i in range(n):
+                    t1[unsafe_offset=i] = ssub(sload(sm, (t + 1) * n + i), sload(pm, (t + 1) * n + i))
+                for i in range(n):
+                    t3[unsafe_offset=i] = sadd(t3[unsafe_offset=i], tdot[W](pf.unsafe_offset(i * n), 1, t1, 1, n))
+            for i in range(n):
+                sm[unsafe_offset=t * n + i] = t3[unsafe_offset=i]
+            _covariance_put(n, vt, made)
+            far = orders == 3
+            near = not far
+            continue
+        # the smoothed mean and covariance in the diffuse phase
         for i in range(n):
             var e = sadd(a[unsafe_offset=i], tdot[W](ps.unsafe_offset(i * n), 1, r0, 1, n))
             if orders == 3:
@@ -736,6 +879,12 @@ def uc_smooth[W: Int](
             t1[unsafe_offset=i] = e
         for i in range(n):
             sm[unsafe_offset=t * n + i] = t1[unsafe_offset=i]
+        var from_next = far and turned
+        far = orders == 3
+        near = not far
+        if from_next:
+            _covariance_put(n, vt, made)
+            continue
         copy_words(vt, ps, n * n)
         for part in range(orders):  # P_star N0 P_star, then P_inf N1 P_star and its transpose, then P_inf N2 P_inf
             var right = wmat(ws, W, U_PS if part < 2 else U_PI)
@@ -753,7 +902,4 @@ def uc_smooth[W: Int](
                     if part == 1:
                         e = sadd(e, tm2[unsafe_offset=j * n + i])
                     vt[unsafe_offset=i * n + j] = ssub(vt[unsafe_offset=i * n + j], e)
-        for i in range(n):
-            if vt[unsafe_offset=i * n + i] < Float32(0.0):
-                vt[unsafe_offset=i * n + i] = Float32(0.0)  # a variance of 0 rounded below it
-        mirror_lower(vt, n)
+        _covariance_put(n, vt, vt)
