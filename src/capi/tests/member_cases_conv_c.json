@@ -17585,7 +17585,7 @@
   },
   {
    "name": "fn484_woe_binning_outlier_params_dict",
-   "fixture": "test_parity_scorecard.py:94-111 (archive) test_woe_binning_refusals[outlier_params]: woe_binning(X, y, outlier_params={'k': 1}) NotImplementedError 'outlier_params' (the old 400 x 3 numpy draw: lcg rows of the same shape; the refusal does not read them) (checks-fn 484; the other rows are function_conformance_parity_scorecard.json's)",
+   "fixture": "outlier_params without an outlier_detector is refused, never passed over: survival/scorecard_fn_entry.mojo _binning_options (400 x 3 lcg rows; the refusal does not read them) (checks-fn 484; the other rows are function_conformance_parity_scorecard.json's)",
    "calls": [
     {
      "function": "woe_binning",
@@ -17629,8 +17629,8 @@
      ],
      "refusal": {
       "contains": [
-       "NotImplementedError",
-       "outlier_params"
+       "ValueError",
+       "outlier_params needs an outlier_detector"
       ]
      }
     }
