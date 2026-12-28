@@ -60,7 +60,7 @@ THE SCALING RULE, stated once, ONE rule for every scaled format.
 
 THE THREE PRODUCTS OF A LAYER (float32 answers; each is ONE launch of the format's product, then the family's own float32
 follower, `OP_GEMM_EPI_TAIL`, the launch pair the float32 path runs on a host and on its packed routes):
-  forward          Z  = A . W                   then  act(Z + b)                      (EPI_BIAS_ACT; softmax its own launch)
+  forward          Z  = A . W                   then  act(Z + b)                      (EPI_BIAS_ACT; softmax and the Poisson loss's exp their own launch)
   weight gradient  dW = A^T . G                 then  (dW + alpha W) / rows           (EPI_L2GRAD: W the float32 master)
   input gradient   dA = G . W^T                 then  dA act'(A)                      (EPI_ACT_BWD: A the float32 activation)
   intercept gradient: the column mean of G, float32 on the gradient itself (`OP_COLSUM_DIV`): no product, nothing packed.
@@ -148,8 +148,8 @@ from sequence.act_values import ACT_IDENTITY, ACT_SOFTMAX
 from sequence.exec_device import DeviceExec
 from sequence.exec_trait import Exec
 from sequence.mlp import EPI_ACT_BWD, EPI_BIAS_ACT, EPI_L2GRAD
-from sequence.mlp_fit import MLPNet, MLPStep
-from sequence.ops import FP, Args, OP_COLSUM_DIV, OP_GEMM_EPI_TAIL, OP_SOFTMAX, dummy_ptr
+from sequence.mlp_fit import MLPNet, MLPStep, _act_launch
+from sequence.ops import FP, Args, OP_COLSUM_DIV, OP_GEMM_EPI_TAIL, dummy_ptr
 
 
 #: the words of a layer in `MLPStepOperands.scales`: its activations', its weights' and its gradient's scale word
@@ -338,7 +338,8 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
                     + "' packs a layer's weights, a batch's "
                     + "activations and a batch's gradients as whole arrays of at most 2^30 elements each; layer "
                     + String(j) + " has " + String(fi) + " inputs and " + String(fo) + " outputs at " + String(B)
-                    + " rows a batch. Use a smaller batch_size, or operand_format='float32'")
+                    + " rows a batch. Use a smaller batch_size (solver='lbfgs' takes every row as one batch), or "
+                    + "operand_format='float32'")
             comptime if operand_is_integer(FWD):
                 var bound = operand_max_k(FWD)
                 if fi > bound or fo > bound or B > bound:
@@ -346,7 +347,8 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
                         + "' adds a layer's integer products exactly, over its inputs, over its outputs and over a "
                         + "batch's rows, and such a sum is exact for at most " + String(bound) + " products; layer "
                         + String(j) + " has " + String(fi) + " inputs and " + String(fo) + " outputs at " + String(B)
-                        + " rows a batch. Use a narrower layer or a smaller batch_size, or operand_format='float32'")
+                        + " rows a batch. Use a narrower layer or a smaller batch_size (solver='lbfgs' takes every row "
+                        + "as one batch), or operand_format='float32'")
             largest = max(largest, max(B * fi, max(B * fo, fi * fo)))
         if self.rows > 0:
             # a larger chunk than the buffers hold: give the old ones back (queued launches that read them still run
@@ -432,20 +434,15 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
             a.i6 = 1
             a.i8 = fo
             a.i9 = EPI_BIAS_ACT
-            a.i10 = 0 if act == ACT_SOFTMAX else act
+            a.i10 = 0 if act >= ACT_SOFTMAX else act
             _product[FWD, FWD](
                 ex, acts[j + 1], self.a_codes[j], self.w_codes[j], scale_at.unsafe_offset(_SCALE_A), scale_at.unsafe_offset(_SCALE_W),
                 B, fo, fi, fi, 1, fo, 1,
             )
             ex.launch[OP_GEMM_EPI_TAIL](a, B * fo)
-            if act == ACT_SOFTMAX:
-                # in place, as the float32 forward's softmax launch
-                var s = Args()
-                s.p0 = acts[j + 1]
-                s.p1 = acts[j + 1]
-                s.i0 = act
-                s.i1 = fo
-                ex.launch[OP_SOFTMAX](s, B)
+            if act >= ACT_SOFTMAX:
+                # in place, the float32 forward's own launch of a softmax or (loss='poisson') an exponential output
+                _act_launch(ex, acts[j + 1], B, fo, act)
 
     def train_forward[E: Exec](
         mut self, mut tape: Tape, mut ex: E, net: MLPNet, P: FP, Gr: FP, acts: List[FP], B: Int, alpha: Float32,
