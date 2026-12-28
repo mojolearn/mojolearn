@@ -431,8 +431,8 @@ def _host_apply_q(packed: List[Float32], r: List[Float32], mut basis: List[Float
 
 
 def _host_wide_basis(centered: List[Float32], m: Int, n: Int, mut singular: List[Float32]) raises -> List[Float32]:
-    """`_pca_wide_basis`: the right singular vectors of a wide `m x n` matrix, `n x m` (vector `i` in column `i`; the
-    device's basis has `n - m` more columns, which nothing reads), and its `m` singular values. The transpose is factored
+    """`_pca_wide_basis`: the right singular vectors of a wide `m x n` matrix, `n x m` (vector `i` in column `i`), and
+    its `m` singular values. The transpose is factored
     in one panel, X' = Q R, and R' = U S V' gives X = U S (Q V)'."""
     var packed = _host_transpose(centered, m, n)
     var r = List[Float32](length=m * m, fill=Float32(0.0))

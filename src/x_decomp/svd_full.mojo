@@ -169,7 +169,7 @@ from x_decomp.pca import (
     SIGNFLIP_TPB,
     order_truncate_spectrum,
     pca_validate,
-    sign_flip_kernel,
+    sign_flip_narrow_kernel,
 )
 
 
@@ -454,8 +454,9 @@ def pca_fit_full(
     again. A caller that needs `x` afterwards must pass a copy, which is
     `geqrf`'s contract and arima's.
 
-    `r_scratch` must hold `qr_slice_count(n_rows, n_cols) * n_cols^2`
-    floats; `r_out` and `v_buf` `n_cols^2`; `s_buf` and `mu` `n_cols`.
+    `r_scratch` must hold `pca_full_scratch_cells(n_rows, n_cols)`
+    floats; with k = min(n_rows, n_cols), `r_out` k^2, `v_buf` n_cols * k,
+    `s_buf` k and `mu` `n_cols`.
     """
     pca_full_validate(n_rows, n_cols, n_components)
 
@@ -496,7 +497,8 @@ def pca_fit_full(
     else:
         _ = qr_factor(ctx, x, r_scratch, r_out, n_rows, n_cols)
         svd_of_r(ctx, r_out, v_buf, s_buf, n_cols)
-    enqueue_es_unscale(ctx, F32Ptr(unsafe_from_address=Int(s_buf.unsafe_ptr())), dfac, 1, n_cols)
+    var count = min(n_rows, n_cols)  # the singular values, and the basis' columns
+    enqueue_es_unscale(ctx, F32Ptr(unsafe_from_address=Int(s_buf.unsafe_ptr())), dfac, 1, count)
     ctx.synchronize()
     _ = dfac^
 
@@ -505,19 +507,25 @@ def pca_fit_full(
     # LOWEST index, negate iff that entry is negative. Called here rather
     # than reimplemented so the third arm cannot acquire a fourth
     # convention.
-    ctx.enqueue_function[sign_flip_kernel](
+    ctx.enqueue_function[sign_flip_narrow_kernel](
         v_buf.unsafe_ptr(),
         Int32(n_cols),
-        grid_dim=(n_cols, 1, 1),
+        Int32(count),
+        grid_dim=(count, 1, 1),
         block_dim=(SIGNFLIP_TPB, 1, 1),
     )
     ctx.synchronize()
 
-    var h_s = ctx.enqueue_create_host_buffer[DType.float32](n_cols)
-    var h_v = ctx.enqueue_create_host_buffer[DType.float32](n_cols * n_cols)
-    ctx.enqueue_copy(dst_ptr=h_s.unsafe_ptr(), src_buf=s_buf)
-    ctx.enqueue_copy(dst_ptr=h_v.unsafe_ptr(), src_buf=v_buf)
+    # (views of `count` columns: a caller's buffers may be larger)
+    var h_s = ctx.enqueue_create_host_buffer[DType.float32](count)
+    var h_v = ctx.enqueue_create_host_buffer[DType.float32](n_cols * count)
+    var d_s = s_buf.create_sub_buffer[DType.float32](0, count)
+    var d_v = v_buf.create_sub_buffer[DType.float32](0, n_cols * count)
+    ctx.enqueue_copy(dst_ptr=h_s.unsafe_ptr(), src_buf=d_s)
+    ctx.enqueue_copy(dst_ptr=h_v.unsafe_ptr(), src_buf=d_v)
     ctx.synchronize()
+    _ = d_s^
+    _ = d_v^
 
     # DEVIATION 591: the eigenvalue the SHARED tail expects is the variance
     # along the component, `S^2 / (n_rows - 1)`, which is scikit-learn's
@@ -527,14 +535,14 @@ def pca_fit_full(
     # definition of the ordering, the ratios and `noise_variance_`.
     var denom = Float64(n_rows - 1)
     var diag = List[Float64]()
-    for i in range(n_cols):
+    for i in range(count):
         var sv = Float64(h_s.unsafe_ptr().unsafe_load(i))
         diag.append(sv * sv / denom)
     var vecs = List[Float64]()
-    for i in range(n_cols * n_cols):
+    for i in range(n_cols * count):
         vecs.append(Float64(h_v.unsafe_ptr().unsafe_load(i)))
     return order_truncate_spectrum(
-        diag, vecs, n_cols, n_components, n_rows - 1, min(n_rows, n_cols)
+        diag, vecs, n_cols, n_components, n_rows - 1, count
     )
 
 
@@ -559,27 +567,14 @@ def _wide_transpose_kernel(
 
 def _wide_seed_kernel(
     small_v: MutPointer[Float32, MutAnyOrigin],
-    small_r: MutPointer[Float32, MutAnyOrigin],
     basis: MutPointer[Float32, MutAnyOrigin],
-    report_r: MutPointer[Float32, MutAnyOrigin],
-    singular: MutPointer[Float32, MutAnyOrigin],
     m_in: Int32, n_in: Int32,
 ):
+    # [V; 0], n x m
     var m = Int(m_in)
-    var n = Int(n_in)
     var t = Int(block_idx.x) * 256 + Int(thread_idx.x)
-    if t < n * n:
-        var row = t // n
-        var col = t % n
-        var v = Float32(0.0)
-        var r = Float32(0.0)
-        if row < m and col < m:
-            v = small_v.unsafe_load(row * m + col)
-            r = small_r.unsafe_load(row * m + col)
-        basis.unsafe_store(t, v)
-        report_r.unsafe_store(t, r)
-    if t >= m and t < n:
-        singular.unsafe_store(t, Float32(0.0))
+    if t < Int(n_in) * m:
+        basis.unsafe_store(t, small_v.unsafe_load(t) if t < m * m else Float32(0.0))
 
 
 def _wide_apply_q_kernel(
@@ -604,18 +599,18 @@ def _wide_apply_q_kernel(
             var acc = Float32(0.0)
             var row = j + 1 + tid
             while row < n:
-                acc = ftz(identical_mul_add(packed.unsafe_load(row * m + j), basis.unsafe_load(row * n + c), acc))
+                acc = ftz(identical_mul_add(packed.unsafe_load(row * m + j), basis.unsafe_load(row * m + c), acc))
                 row += QR_TPB
             # Read before the fold barrier: tid0 must not overwrite the
             # head while another warp is still loading it.
-            var head = basis.unsafe_load(j * n + c)
+            var head = basis.unsafe_load(j * m + c)
             var tail = fold_and_broadcast[QR_TPB](acc)
             var td = ftz(tau * ftz(head + tail))
             if tid == 0:
-                basis.unsafe_store(j * n + c, ftz(head - td))
+                basis.unsafe_store(j * m + c, ftz(head - td))
             row = j + 1 + tid
             while row < n:
-                basis.unsafe_store(row * n + c, ftz(identical_mul_add(-td, packed.unsafe_load(row * m + j), basis.unsafe_load(row * n + c))))
+                basis.unsafe_store(row * m + c, ftz(identical_mul_add(-td, packed.unsafe_load(row * m + j), basis.unsafe_load(row * m + c))))
                 row += QR_TPB
             barrier()
 
@@ -623,13 +618,14 @@ def _wide_apply_q_kernel(
 def _pca_wide_basis(
     ctx: DeviceContext,
     mut centered: DeviceBuffer[DType.float32],
-    mut report_r: DeviceBuffer[DType.float32],
+    mut r: DeviceBuffer[DType.float32],
     mut basis: DeviceBuffer[DType.float32],
     mut singular: DeviceBuffer[DType.float32],
     m: Int, n: Int,
 ) raises:
+    """The `m` right singular vectors of the wide `m x n` `centered`, `n x m` (vector `i` in column `i`), its singular
+    values and the `m x m` `r` of its transpose."""
     var xt = ctx.enqueue_create_buffer[DType.float32](m * n)
-    var r = ctx.enqueue_create_buffer[DType.float32](m * m)
     var rt = ctx.enqueue_create_buffer[DType.float32](m * m)
     var small_v = ctx.enqueue_create_buffer[DType.float32](m * m)
     var scratch = ctx.enqueue_create_buffer[DType.float32](1)
@@ -639,11 +635,10 @@ def _pca_wide_basis(
     _ = qr_factor(ctx, xt, scratch, r, n, m, slices_override=1)
     ctx.enqueue_function[_wide_transpose_kernel](r.unsafe_ptr(), rt.unsafe_ptr(), Int32(m), Int32(m), grid_dim=((m*m+255)//256,1,1), block_dim=(256,1,1))
     svd_of_r[True](ctx, rt, small_v, singular, m, max_sweeps=64, tolerance=Float32(1e-6))
-    ctx.enqueue_function[_wide_seed_kernel](small_v.unsafe_ptr(), r.unsafe_ptr(), basis.unsafe_ptr(), report_r.unsafe_ptr(), singular.unsafe_ptr(), Int32(m), Int32(n), grid_dim=((n*n+255)//256,1,1), block_dim=(256,1,1))
+    ctx.enqueue_function[_wide_seed_kernel](small_v.unsafe_ptr(), basis.unsafe_ptr(), Int32(m), Int32(n), grid_dim=((m*n+255)//256,1,1), block_dim=(256,1,1))
     ctx.enqueue_function[_wide_apply_q_kernel](xt.unsafe_ptr(), r.unsafe_ptr(), basis.unsafe_ptr(), Int32(m), Int32(n), grid_dim=(m,1,1), block_dim=(QR_TPB,1,1))
     ctx.synchronize()
     _ = xt^
-    _ = r^
     _ = rt^
     _ = small_v^
     _ = scratch^

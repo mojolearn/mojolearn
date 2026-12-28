@@ -596,7 +596,7 @@ def host_order_truncate_spectrum(
     spectrum_count: Int = 0,
 ) raises -> PCAHostResult:
     """`order_truncate_spectrum` (x_decomp/pca.mojo). With a `spectrum_count` `diag` has that many values and `vecs` that
-    many columns (the device's basis has `n_cols`, the later ones unread)."""
+    many columns."""
     var count = n_cols if spectrum_count == 0 else spectrum_count
     var order = List[Int]()
     for i in range(count):
