@@ -5,185 +5,46 @@
 2026-12-01): ONE body fits one series whole (the likelihood, the optimizer, the smoother), called by the device
 kernel (one thread per series) and the host column (one task per block of series). No launch, no allocation.
 
-THE MODEL. y_t = level_t + seasonal_t + e_t, e ~ N(0, s2_irregular);
-level_{t+1} = level_t + trend_t + u_t (u ~ N(0, s2_level) when the level is stochastic, else 0);
-trend_{t+1} = trend_t + v_t; seasonal_{t+1} = -(seasonal_t + ... + seasonal_{t-s+2}) + w_t (the dummy form of
-period s, s - 1 states). The state is (level[, trend][, seasonal_1 .. seasonal_{s-1}]), at most 16 words; every state
-is diffuse at the start. The parameters are the variances, in statsmodels' order: irregular, level, trend, seasonal
-(each only when its component is stochastic).
+THE MODEL. y_t = level_t + seasonal_t + frequency seasonals_t + cycle_t + autoregression_t + x_t' beta + e_t, any of them
+left out; e ~ N(0, s2_irregular). The host writes a model's states, matrices and parameters as words once a fit
+(statespace/uc_spec.mojo); statespace/components.mojo filters and smooths whatever they hold, at most 16 states. The
+components start diffuse, the autoregression from its stationary distribution.
 
-THE LIKELIHOOD (statsmodels' default one, `use_exact_diffuse=False`, at the limit of its diffuse prior's variance: the
-burn's steps add nothing. With `use_exact_diffuse=True` statsmodels adds their -1/2 (log 2 pi + log F_inf), counts the
-diffuse states among the parameters and every step in nobs_effective; that form is refused in words). The first steps run the information filter from zero information
-(statespace/kalman.mojo's predict: M = F^{-T} Y F^{-1}, Y_p = (I + M Q)^{-1} M; the update adds h h' / s2_irregular);
-PINNED DECISION: at the first step after which as many observations as states have been seen and the information
-matrix inverts (Gauss-Jordan, statespace/mat.mojo), the state's mean and covariance are taken from it and the
-covariance filter continues. The steps up to and including that one are the burn (statsmodels' loglikelihood_burn)
-and add nothing; the rest add their Gaussian terms (the linear filter's update), summed as a fixed tree.
-
-THE OPTIMIZER. Nelder-Mead over theta_i = log(variance_i / scale), scale the variance of the series' first
-differences (1 for a constant series; PINNED). Coefficients 1, 2, 1/2, 1/2; the start is every variance = scale / k
-(or the caller's start), the simplex steps 0.5 in theta; theta is clamped to [-30, 30]. PINNED DECISIONS: the vertices
+THE OPTIMIZER. Nelder-Mead over theta: log(variance_i / scale), scale the variance of the series' first differences (1 for
+a constant series; PINNED), then the cycle's frequency and damping and the partial autocorrelations through their own maps
+(components.mojo `uc_constrain`); the regressors' coefficients are solved at each point, not searched. Coefficients 1, 2,
+1/2, 1/2; the start is every variance = scale / their count (or the caller's start; `uc_start`), the simplex steps 0.5 in
+theta; theta is clamped to [-30, 30]. PINNED DECISIONS: the vertices
 are ordered by their objective words with ties kept in index order (a stable insertion sort); a failed likelihood
 (a refusal inside the filter) is +inf; the stopping test is f_worst - f_best <= 1e-6 (|f_best| + 1) and every
 |theta_i - theta_best| <= 1e-5, on the words; at most `maxiter` iterations. The other methods of statsmodels' fit
 (`_uc_descend`: BFGS, L-BFGS, CG, Newton, Newton-CG; `_uc_powell`) minimise the same objective over the same theta from
 the same start, in an instance of their own.
 
-THE SMOOTHER. At the fitted variances the linear filter and the RTS smoother run over the whole series with an
-approximate diffuse start (zero mean, covariance 1e6 x scale x I, statsmodels' default `use_exact_diffuse=False`
-prior); the smoothed states and covariances are returned transposed to statsmodels' (k_states, nobs) layout.
+THE SMOOTHER runs at the fitted parameters over the steps the last pass of the filter kept; the smoothed states and
+covariances are returned transposed to statsmodels' (k_states, nobs) layout, in the caller's units. statsmodels' default
+smooths from an approximate diffuse prior (variance 1e6); this is that prior's limit, which its results approach to about
+one part in a million.
 """
-from statespace.arith import SP, sadd, ssub, smul, sdiv, slog, sexp, sload, is_missing, tdot, tree_sum
-from statespace.mat import mirror_lower, copy_words, gj_inverse, mat_mul
+from statespace.arith import SP, sadd, ssub, smul, sdiv, slog, sload, is_missing, tdot, tree_sum
+from statespace.mat import copy_words
 from statespace.request import (
-    ss_status, SS_ST_UC_FAILED, SS_UC_LEVEL, SS_UC_TREND, SS_UC_STOCH_LEVEL, SS_UC_STOCH_TREND,
-    SS_UC_STOCH_SEASONAL, SS_UC_IRREGULAR, SS_X_INNOV, SS_X_SCOV, SS_X_GAIN, SS_X_PRED,
+    ss_status, SS_ST_UC_FAILED, SS_X_INNOV, SS_X_SCOV, SS_X_GAIN, SS_X_PRED,
     SS_UCM_BFGS, SS_UCM_LBFGS, SS_UCM_CG, SS_UCM_NEWTON, SS_UCM_NCG, SS_UCM_POWELL, SS_UCP_SMOOTHED, SS_UCP_DYNAMIC,
-    SS_UCP_DYNAMIC_FILTERED,
+    SS_UCP_DYNAMIC_FILTERED, UCS_N, UCS_K, UCS_KX, UCS_IRR, UCS_XS, UCS_EXACT, UCS_ND, UCS_IDLE, UCS_HEAD,
 )
-from statespace.kalman import (
-    wmat, wvec, kf_predict, kf_update, kf_filter_one, kf_smooth_one, W_PP, W_PF, W_KT, W_A, W_LP, W_D, W_E, W_G,
-    W_AUG, W_T, V_XP, V_XF, V_U, V_C, V_DX, V_T1,
+from statespace.kalman import wmat
+from statespace.components import (
+    U_T, U_F1, U_OPT, UV_H, UV_T1, UV_T2, UV_T3, UV_B, uw, uvec, uc_clamp as _clamp, uc_constrain, uc_unconstrain, uc_start,
+    uc_model, uc_row, uc_explained, uc_shift, uc_units, uc_units_cov, uc_run, uc_extras, uc_smooth,
 )
-from statespace.nonlinear import wsig
 
-comptime W_UF = 14  # F
-comptime W_UQ = 15  # Q
-comptime W_UP0 = 16  # the smoother's prior covariance
-comptime W_UV = 17  # h (n), r (1), zero offsets (n), zero observation offset (1), zero mean (n)
 comptime UC_DIFFUSE = Float32(1.0e6)
-comptime UC_THETA_MAX = Float32(30.0)
 #: the objective of a failed likelihood (PINNED: a finite word above every likelihood the filter returns)
 comptime UC_FAIL = Float32(3.0e38)
 
-#: the extra outputs per series after the k variances: llf, aic, bic, nobs used, iterations, converged
+#: the extra outputs per series after the parameters: llf, aic, bic, nobs used, iterations, converged
 comptime UC_EXTRA = 6
-
-
-@always_inline
-def uc_states(flags: Int, period: Int) -> Int:
-    var n = 1
-    if (flags & SS_UC_TREND) != 0:
-        n += 1
-    if period >= 2:
-        n += period - 1
-    return n
-
-
-@always_inline
-def uc_params(flags: Int, period: Int) -> Int:
-    var k = 0
-    if (flags & SS_UC_IRREGULAR) != 0:
-        k += 1
-    if (flags & SS_UC_STOCH_LEVEL) != 0:
-        k += 1
-    if (flags & SS_UC_TREND) != 0 and (flags & SS_UC_STOCH_TREND) != 0:
-        k += 1
-    if period >= 2 and (flags & SS_UC_STOCH_SEASONAL) != 0:
-        k += 1
-    return k
-
-
-@always_inline
-def uc_posdef(flags: Int, period: Int) -> Int:
-    """statsmodels' k_posdef: the state disturbances, one per stochastic state component (level, trend, seasonal:
-    the variances but the irregular's), the rows of smoothed_state_disturbance."""
-    var k = uc_params(flags, period)
-    if (flags & SS_UC_IRREGULAR) != 0:
-        k -= 1
-    return k
-
-
-@always_inline
-def _uc_disturbance_put[W: Int](b: Int, nt: Int, n: Int, flags: Int, period: Int, f: SP, bo: SP, sm: SP, dst: SP):
-    """statsmodels' smoothed_state_disturbance of series b (task T10): E[eta_t | y] for each stochastic component
-    (level, trend, seasonal, in that order: k_posdef rows of nt words at dst + b k_posdef nt), the smoothed transition
-    residual x_s,t+1 - F x_s,t - b of that component's state (eta enters the state through statsmodels' selection
-    matrix, one unit column per component), 0 at the last step (statsmodels' r_T = 0). `sm` the series' smoothed
-    means, nt x n time first (`kf_smooth_one`'s in-place result)."""
-    var kpd = uc_posdef(flags, period)
-    var s0 = 2 if (flags & SS_UC_TREND) != 0 else 1
-    var row = 0
-    for comp in range(3):  # small-loop(the three stochastic components a structural model can have)
-        var si = -1
-        if comp == 0 and (flags & SS_UC_STOCH_LEVEL) != 0:
-            si = 0
-        elif comp == 1 and (flags & SS_UC_TREND) != 0 and (flags & SS_UC_STOCH_TREND) != 0:
-            si = 1
-        elif comp == 2 and period >= 2 and (flags & SS_UC_STOCH_SEASONAL) != 0:
-            si = s0
-        if si < 0:
-            continue
-        var o = dst.unsafe_offset((b * kpd + row) * nt)
-        for t in range(nt - 1):  # the steps (independent: one dot each)
-            o[unsafe_offset=t] = ssub(sm[unsafe_offset=(t + 1) * n + si], sadd(tdot[W](f.unsafe_offset(si * n), 1, sm.unsafe_offset(t * n), 1, n), sload(bo, si)))
-        if nt > 0:
-            o[unsafe_offset=nt - 1] = Float32(0.0)
-        row += 1
-
-
-@always_inline
-def _uc_static(flags: Int, period: Int, n: Int, f: SP, v: SP):
-    """F and the fixed vectors (h, zero offsets, zero mean); r is set per evaluation."""
-    var trend = (flags & SS_UC_TREND) != 0
-    var s0 = 2 if trend else 1
-    for i in range(n * n):
-        f[unsafe_offset=i] = Float32(0.0)
-    f[unsafe_offset=0] = Float32(1.0)
-    if trend:
-        f[unsafe_offset=1] = Float32(1.0)
-        f[unsafe_offset=n + 1] = Float32(1.0)
-    if period >= 2:
-        for j in range(period - 1):
-            f[unsafe_offset=s0 * n + s0 + j] = Float32(-1.0)
-        for i in range(1, period - 1):
-            f[unsafe_offset=(s0 + i) * n + s0 + i - 1] = Float32(1.0)
-    for i in range(3 * n + 2):
-        v[unsafe_offset=i] = Float32(0.0)
-    v[unsafe_offset=0] = Float32(1.0)
-    if period >= 2:
-        v[unsafe_offset=s0] = Float32(1.0)
-
-
-@always_inline
-def _uc_set(flags: Int, period: Int, n: Int, variances: SP, q: SP, v: SP):
-    """Q and r = s2_irregular (v[n]) of the k variances, in statsmodels' order (module docstring)."""
-    var trend = (flags & SS_UC_TREND) != 0
-    var s0 = 2 if trend else 1
-    for i in range(n * n):
-        q[unsafe_offset=i] = Float32(0.0)
-    var at = 0
-    v[unsafe_offset=n] = Float32(0.0)
-    if (flags & SS_UC_IRREGULAR) != 0:
-        v[unsafe_offset=n] = variances[unsafe_offset=at]
-        at += 1
-    if (flags & SS_UC_STOCH_LEVEL) != 0:
-        q[unsafe_offset=0] = variances[unsafe_offset=at]
-        at += 1
-    if trend and (flags & SS_UC_STOCH_TREND) != 0:
-        q[unsafe_offset=n + 1] = variances[unsafe_offset=at]
-        at += 1
-    if period >= 2 and (flags & SS_UC_STOCH_SEASONAL) != 0:
-        q[unsafe_offset=s0 * n + s0] = variances[unsafe_offset=at]
-
-
-@always_inline
-def _uc_vars(flags: Int, period: Int, n: Int, theta: SP, scale: Float32, q: SP, v: SP, var_out: SP):
-    """Q, r = s2_irregular (v[n]) and the k variances (var_out) of theta (module docstring)."""
-    for j in range(uc_params(flags, period)):  # small-loop(the model's k variances)
-        var_out[unsafe_offset=j] = smul(scale, sexp(theta[unsafe_offset=j]))
-    _uc_set(flags, period, n, var_out, q, v)
-
-
-@always_inline
-def _uc_prior(n: Int, scale: Float32, p0: SP):
-    """The filter's approximate diffuse prior covariance, 1e6 x scale x I (module docstring)."""
-    for i in range(n * n):
-        p0[unsafe_offset=i] = Float32(0.0)
-    var big = smul(UC_DIFFUSE, scale)
-    for i in range(n):
-        p0[unsafe_offset=i * n + i] = big
 
 
 @always_inline
@@ -211,139 +72,15 @@ def _uc_scale(y: SP, nt: Int, lt: SP) -> Float32:
 
 
 @always_inline
-def uc_loglik[W: Int](nt: Int, n: Int, nb: Int, y: SP, lt: SP, ws: SP, res: SP) -> Int:
-    """The exact diffuse log-likelihood of the series y (nt words) at the model in ws (F, Q, h, r; F^{-1} in W_LP):
-    res[0] = llf, res[1] = statsmodels' nobs_effective: the steps, missing ones too, less one a state (its
-    loglikelihood_burn). Returns 0, or 1 when the filter refuses or the series never leaves the burn (module
-    docstring)."""
-    return _uc_loglik_body[W, False](nt, n, nb, y, lt, ws, res, lt)
-
-
-@always_inline
-def _uc_loglik_body[W: Int, KT: Bool](nt: Int, n: Int, nb: Int, y: SP, lt: SP, ws: SP, res: SP, terms: SP) -> Int:
-    """`uc_loglik`'s one body; with KT (statsmodels' llf_obs asked: task T10) the nt terms are copied to `terms`
-    before their in-place tree sum (0 in the diffuse burn, which adds nothing here; their tree sum is llf)."""
-    var f = wmat(ws, nb, W_UF)
-    var q = wmat(ws, nb, W_UQ)
-    var v = wmat(ws, nb, W_UV)
-    var h = v
-    var r = v[unsafe_offset=n]
-    var bo = v.unsafe_offset(n).unsafe_offset(1)
-    var dof = v.unsafe_offset(2 * n).unsafe_offset(1)
-    var finv = wmat(ws, nb, W_LP)
-    var yp = wmat(ws, nb, W_E)
-    var yf = wmat(ws, nb, W_D)
-    var mm = wmat(ws, nb, W_A)
-    var a2 = wmat(ws, nb, W_T)
-    var g = wmat(ws, nb, W_G)
-    var aug = wmat(ws, nb, W_AUG)
-    var t1 = wmat(ws, nb, W_KT)
-    var vyp = wvec(ws, nb, V_U)
-    var vyf = wvec(ws, nb, V_C)
-    var u = wvec(ws, nb, V_DX)
-    var xp = wvec(ws, nb, V_XP)
-    var xf = wvec(ws, nb, V_XF)
-    var pp = wmat(ws, nb, W_PP)
-    var pf = wmat(ws, nb, W_PF)
-    var diffuse = True
-    var seen = 0
-    for i in range(n * n):
-        yf[unsafe_offset=i] = Float32(0.0)
-    for i in range(n):
-        vyf[unsafe_offset=i] = Float32(0.0)
-    for t in range(nt):  # the recursion over time (serial by nature)
-        var z = y[unsafe_offset=t]
-        lt[unsafe_offset=t] = Float32(0.0)
-        if diffuse:
-            if t == 0:
-                for i in range(n * n):
-                    yp[unsafe_offset=i] = Float32(0.0)
-                for i in range(n):
-                    vyp[unsafe_offset=i] = Float32(0.0)
-            else:
-                mat_mul[W](yf, finv, t1, n, n, n)
-                for i in range(n):
-                    for j in range(i + 1):
-                        mm[unsafe_offset=i * n + j] = tdot[W](finv.unsafe_offset(i), n, t1.unsafe_offset(j), n, n)
-                mirror_lower(mm, n)
-                for i in range(n):
-                    for j in range(n):
-                        var one = Float32(1.0) if i == j else Float32(0.0)
-                        a2[unsafe_offset=i * n + j] = sadd(one, tdot[W](mm.unsafe_offset(i * n), 1, q.unsafe_offset(j), n, n))
-                if gj_inverse[W](a2, n, aug, g) != 0:
-                    return 1
-                for i in range(n):
-                    for j in range(i + 1):
-                        yp[unsafe_offset=i * n + j] = tdot[W](g.unsafe_offset(i * n), 1, mm.unsafe_offset(j), n, n)
-                mirror_lower(yp, n)
-                for i in range(n):
-                    u[unsafe_offset=i] = tdot[W](finv.unsafe_offset(i), n, vyf, 1, n)
-                for i in range(n):
-                    vyp[unsafe_offset=i] = tdot[W](g.unsafe_offset(i * n), 1, u, 1, n)
-            if is_missing(z):
-                copy_words(yf, yp, n * n)
-                copy_words(vyf, vyp, n)
-            else:
-                seen += 1
-                var zf = sload(y, t)
-                for i in range(n):
-                    var hi = sdiv(h[unsafe_offset=i], r)
-                    for j in range(i + 1):
-                        yf[unsafe_offset=i * n + j] = sadd(yp[unsafe_offset=i * n + j], smul(hi, h[unsafe_offset=j]))
-                    vyf[unsafe_offset=i] = sadd(vyp[unsafe_offset=i], smul(hi, zf))
-                mirror_lower(yf, n)
-            if seen >= n and gj_inverse[W](yf, n, aug, pf) == 0:
-                mirror_lower(pf, n)
-                for i in range(n):
-                    xf[unsafe_offset=i] = tdot[W](pf.unsafe_offset(i * n), 1, vyf, 1, n)
-                diffuse = False
-            continue
-        kf_predict[W](n, nb, f, q, bo, xf, pf, xp, pp, ws)
-        if is_missing(z):
-            copy_words(xf, xp, n)
-            copy_words(pf, pp, n * n)
-            continue
-        if kf_update[W](n, 1, nb, y.unsafe_offset(t), h, v.unsafe_offset(n), dof, xp, pp, xf, pf, ws) != 0:
-            return 1
-        var term = wvec(ws, nb, V_T1)
-        lt[unsafe_offset=t] = term[unsafe_offset=0]
-    if diffuse:
-        return 1
-    comptime if KT:
-        copy_words(terms, lt, nt)
-    res[unsafe_offset=0] = tree_sum(lt, nt)
-    res[unsafe_offset=1] = Float32(nt - n)
-    return 0
-
-
-@always_inline
-def _clamp(x: Float32) -> Float32:
-    if x > UC_THETA_MAX:
-        return UC_THETA_MAX
-    if x < -UC_THETA_MAX:
-        return -UC_THETA_MAX
-    return x
-
-
-@always_inline
 def _objective[W: Int](
-    flags: Int, period: Int, nt: Int, n: Int, nb: Int, y: SP, lt: SP, ws: SP, theta: SP, scale: Float32,
-    var_out: SP, res: SP,
+    spec: SP, nt: Int, y: SP, xr: SP, lt: SP, ws: SP, theta: SP, scale: Float32, var_out: SP,
 ) -> Float32:
-    """-llf at theta (+inf when the likelihood fails: PINNED)."""
-    return _objective_body[W, False](flags, period, nt, n, nb, y, lt, ws, theta, scale, var_out, res, lt)
-
-
-@always_inline
-def _objective_body[W: Int, KT: Bool](
-    flags: Int, period: Int, nt: Int, n: Int, nb: Int, y: SP, lt: SP, ws: SP, theta: SP, scale: Float32,
-    var_out: SP, res: SP, terms: SP,
-) -> Float32:
-    """`_objective`'s one body; KT copies the likelihood's terms to `terms` (`_uc_loglik_body`)."""
-    _uc_vars(flags, period, n, theta, scale, wmat(ws, nb, W_UQ), wmat(ws, nb, W_UV), var_out)
-    if _uc_loglik_body[W, KT](nt, n, nb, y, lt, ws, res, terms) != 0:
+    """-llf at theta, its parameters left in var_out (UC_FAIL when the likelihood fails: PINNED)."""
+    uc_constrain(spec, theta, scale, var_out, uvec(ws, W, UV_T1))
+    if uc_run[W, False](spec, nt, y, xr, var_out, False, lt, ws, lt, lt, lt, lt) != 0:
         return UC_FAIL
-    return -res[unsafe_offset=0]
+    var f = -tree_sum(lt, nt)
+    return f if f < UC_FAIL else UC_FAIL  # (a NaN too)
 
 
 @always_inline
@@ -353,76 +90,74 @@ def _row_set(dst: SP, src: SP, k: Int):
 
 
 @always_inline
-def _uc_observe[W: Int](v: SP, n: Int, xs: SP) -> Float32:
-    """The predicted observation h' x + d of the state at xs (h at v, the zero observation offset d at v + 2 n + 1,
-    `_uc_static`'s layout): the filter's own form of it (statespace/kalman.mojo `_kf_filter_body`'s innovation,
-    sadd(tdot(h, x), d)), so a prediction is the word the filter subtracted from the observation."""
-    return sadd(tdot[W](v, 1, xs, 1, n), sload(v.unsafe_offset(2 * n).unsafe_offset(1), 0))
+def _uc_observe[W: Int](spec: SP, n: Int, xr: SP, t: Int, state: SP, ws: SP) -> Float32:
+    """The predicted observation of step t at the state `state`: h' state and the regressors' part, the filter's own form of
+    it (components.mojo `uc_filter`'s innovation), so a prediction is the word the filter took off the observation."""
+    var h = uvec(ws, W, UV_H)
+    uc_row(spec, n, xr, t, h)
+    var kb = uw(spec, UCS_KX) if uw(spec, UCS_XS) < 0 else 0
+    return sadd(tdot[W](h, 1, state, 1, n), uc_explained(kb, xr, t, uvec(ws, W, UV_B)))
 
 
 @always_inline
-def uc_forecast_one[W: Int](b: Int, steps: Int, n: Int, nb: Int, flags: Int, period: Int, xs: SP, dst: SP,
-                            ws: SP) -> Int32:
-    """THE OUT-OF-SAMPLE FORECASTS of series b (statsmodels' UnobservedComponentsResults.forecast and the part of
-    predict past the sample): from its last filtered state (xs + b n: the smoothed state at the last step, which the
-    smoother leaves as the filter wrote it), `steps` predictions of the state by the transition (the filter's own
-    predict step, x <- F x + 0) and of the observation (`_uc_observe`), to dst + b steps. The irregular-only model's
-    state does nothing (design 0): every forecast is 0, as statsmodels'. Returns 0."""
-    var o = dst.unsafe_offset(b * steps)
-    if (flags & SS_UC_LEVEL) == 0:
-        for s in range(steps):  # the steps ahead of the irregular-only model (design 0)
-            o[unsafe_offset=s] = Float32(0.0)
-        return Int32(0)
-    var f = wmat(ws, nb, W_UF)
-    var v = wmat(ws, nb, W_UV)
-    _uc_static(flags, period, n, f, v)
-    var bo = v.unsafe_offset(n).unsafe_offset(1)
-    var xf = wvec(ws, nb, V_XF)
-    var xp = wvec(ws, nb, V_XP)
-    copy_words(xf, xs.unsafe_offset(b * n), n)
-    for s in range(steps):  # the steps ahead (serial by nature: each reads the previous state)
+def _uc_ahead[W: Int](spec: SP, n: Int, xr: SP, first: Int, last: Int, ws: SP, o: SP):
+    """The observations of steps first .. last - 1 by the transition alone, from the state in UV_T3 (step first - 1's)."""
+    var f = wmat(ws, W, U_T)
+    var state = uvec(ws, W, UV_T3)
+    var moved = uvec(ws, W, UV_T2)
+    for t in range(first, last):  # the steps ahead (serial by nature: each reads the previous state)
         for i in range(n):
-            xp[unsafe_offset=i] = sadd(tdot[W](f.unsafe_offset(i * n), 1, xf, 1, n), sload(bo, i))
-        o[unsafe_offset=s] = _uc_observe[W](v, n, xp)
-        copy_words(xf, xp, n)
+            moved[unsafe_offset=i] = tdot[W](f.unsafe_offset(i * n), 1, state, 1, n)
+        o[unsafe_offset=t] = _uc_observe[W](spec, n, xr, t, moved, ws)
+        copy_words(state, moved, n)
+
+
+@always_inline
+def uc_forecast_one[W: Int](b: Int, steps: Int, spec: SP, xs: SP, params: SP, xreg: SP, dst: SP, ws: SP) -> Int32:
+    """THE OUT-OF-SAMPLE FORECASTS of series b (statsmodels' UnobservedComponentsResults.forecast and the part of
+    predict past the sample): from its last filtered state (xs + b n: the smoothed state at the last step, which is the
+    filtered one) and its fitted parameters (b's row of `params`), `steps` predictions of the state by the transition and of
+    the observation, to dst + b steps. The regressors `xreg` (steps rows a series), the state and the coefficients are all
+    in the caller's units. The irregular-only model's state does nothing (design 0): every forecast is 0, as statsmodels'.
+    Returns 0."""
+    var n = uw(spec, UCS_N)
+    var k = uw(spec, UCS_K)
+    var kx = uw(spec, UCS_KX)
+    var kb = kx if uw(spec, UCS_XS) < 0 else 0
+    var par = params.unsafe_offset(b * (k + kb))
+    _ = uc_model(spec, par, ws, W)
+    copy_words(uvec(ws, W, UV_H), spec.unsafe_offset(UCS_HEAD), n)
+    copy_words(uvec(ws, W, UV_B), par.unsafe_offset(k), kb)
+    copy_words(uvec(ws, W, UV_T3), xs.unsafe_offset(b * n), n)
+    _uc_ahead[W](spec, n, xreg.unsafe_offset(b * steps * kx), 0, steps, ws, dst.unsafe_offset(b * steps))
     return Int32(0)
 
 
 @always_inline
 def uc_predict_one[W: Int](
-    b: Int, nt: Int, n: Int, nb: Int, flags: Int, period: Int, x: SP, variances: SP, info: Int, d: Int, span: Int,
+    b: Int, nt: Int, spec: SP, x: SP, xreg: SP, xrows: Int, params: SP, info: Int, d: Int, span: Int,
     smean: SP, scov: SP, pm: SP, pc: SP, llt: SP, dst: SP, ws: SP,
 ) -> Int32:
-    """THE PREDICTIONS of series b at the fitted variances (b's k words of `variances`) of the steps 0 .. span - 1, to
-    dst + b span: the fit's own filter again over the series (its prior, its scale), then by `info`
+    """THE PREDICTIONS of series b at the fitted parameters (b's row of `params`) of the steps 0 .. span - 1, to
+    dst + b span: the fit's own filter again over the series, then by `info`
     (statespace/request.mojo SS_UCP_*): the observation of the FILTERED state, of the SMOOTHED state, or, DYNAMIC from
     step d < min(nt, span), the one-step-ahead predictions of the steps before d (DYNAMIC_FILTERED: their filtered
     states' observations), then the predictions of the predicted state of d by the transition alone (statsmodels'
     `dynamic`: the observations from d on are not used). The steps from nt on
-    continue by the transition from the last state each form holds. The irregular-only model's design is 0, so every
-    prediction is. Returns 0, or the filter's or smoother's status word."""
+    continue by the transition from the last state each form holds. `xreg` holds xrows >= max(nt, span) rows a series, in the
+    columns' units. Returns 0, or SS_ST_UC_FAILED when the parameters give no likelihood."""
+    var n = uw(spec, UCS_N)
+    var kx = uw(spec, UCS_KX)
     var o = dst.unsafe_offset(b * span)
-    if (flags & SS_UC_LEVEL) == 0:
-        for t in range(span):
-            o[unsafe_offset=t] = Float32(0.0)
-        return Int32(0)
-    var f = wmat(ws, nb, W_UF)
-    var v = wmat(ws, nb, W_UV)
-    var q = wmat(ws, nb, W_UQ)
-    var p0 = wmat(ws, nb, W_UP0)
-    var bo = v.unsafe_offset(n).unsafe_offset(1)
-    _uc_static(flags, period, n, f, v)
-    _uc_set(flags, period, n, variances.unsafe_offset(b * uc_params(flags, period)), q, v)
-    _uc_prior(n, _uc_scale(x.unsafe_offset(b * nt), nt, llt.unsafe_offset(b * nt)), p0)
-    var st = kf_filter_one[W](
-        b, nt, n, 1, nb, x, f, 0, v, 0, q, 0, v.unsafe_offset(n), 0, bo, 0, v.unsafe_offset(2 * n).unsafe_offset(1), 0,
-        v.unsafe_offset(2 * n).unsafe_offset(2), 0, p0, 0, smean, 1, scov, 1, pm, pc, 1, llt, ws, 0, dst, dst, dst,
-        dst, dst, 0,
-    )
-    if st != Int32(0):
-        return st
+    var y = x.unsafe_offset(b * nt)
+    var xr = xreg.unsafe_offset(b * xrows * kx)
+    var par = params.unsafe_offset(b * (uw(spec, UCS_K) + (kx if uw(spec, UCS_XS) < 0 else 0)))
     var pmb = pm.unsafe_offset(b * nt * n)
+    var pcb = pc.unsafe_offset(b * nt * n * n)
     var smb = smean.unsafe_offset(b * nt * n)
+    var scb = scov.unsafe_offset(b * nt * n * n)
+    if uc_run[W, True](spec, nt, y, xr, par, True, llt.unsafe_offset(b * nt), ws, pmb, pcb, scb, smb) != 0:
+        return ss_status(SS_ST_UC_FAILED, 0)
     var inside = min(nt, span)
     var at = nt
     var last = smb.unsafe_offset((nt - 1) * n)
@@ -431,23 +166,16 @@ def uc_predict_one[W: Int](
         inside = d
         at = d + 1
         last = pmb.unsafe_offset(d * n)
-        o[unsafe_offset=d] = _uc_observe[W](v, n, last)
+        o[unsafe_offset=d] = _uc_observe[W](spec, n, xr, d, last, ws)
         if info == SS_UCP_DYNAMIC:
             held = pmb
     elif info == SS_UCP_SMOOTHED:
-        st = kf_smooth_one[W](b, nt, n, nb, f, 0, q, 0, smean, scov, pm, pc, ws)
-        if st != Int32(0):
-            return st
+        var r = sload(par, 0) if uw(spec, UCS_IRR) != 0 else Float32(0.0)
+        uc_smooth[W](spec, nt, y, xr, r, ws, pmb, pcb, smb, scb, dst, 0)
     for t in range(inside):  # the steps' observations of the states held (independent: one dot each)
-        o[unsafe_offset=t] = _uc_observe[W](v, n, held.unsafe_offset(t * n))
-    var xf = wvec(ws, nb, V_XF)
-    var xp = wvec(ws, nb, V_XP)
-    copy_words(xf, last, n)
-    for t in range(at, span):  # the steps by the transition alone (serial by nature: each reads the previous state)
-        for i in range(n):
-            xp[unsafe_offset=i] = sadd(tdot[W](f.unsafe_offset(i * n), 1, xf, 1, n), sload(bo, i))
-        o[unsafe_offset=t] = _uc_observe[W](v, n, xp)
-        copy_words(xf, xp, n)
+        o[unsafe_offset=t] = _uc_observe[W](spec, n, xr, t, held.unsafe_offset(t * n), ws)
+    copy_words(uvec(ws, W, UV_T3), last, n)
+    _uc_ahead[W](spec, n, xr, at, span, ws, o)
     return Int32(0)
 
 
@@ -457,7 +185,7 @@ def uc_predict_one[W: Int](
 # evaluation of one kind is one place in a loop, so the kernel holds the likelihood's body a few times, not once a step.
 comptime UC_GRAD_STEP = Float32(0.03125)
 comptime UC_HESS_STEP = Float32(0.125)
-#: the pairs L-BFGS keeps (the models have at most four parameters)
+#: the pairs L-BFGS keeps
 comptime UC_LBFGS_PAIRS = 5
 #: an iteration that lowers the objective by at most UC_FLAT (|f| + 1) is the last (Nelder-Mead's own objective test)
 comptime UC_FLAT = Float32(1.0e-6)
@@ -465,7 +193,7 @@ comptime UC_FLAT = Float32(1.0e-6)
 
 @always_inline
 def _kdot(a: SP, b: SP, k: Int) -> Float32:
-    """The dot product of two parameter vectors (k <= 4 words, in order)."""
+    """The dot product of two parameter vectors (k words, in order)."""
     var s = Float32(0.0)
     for j in range(k):
         s = sadd(s, smul(a[unsafe_offset=j], b[unsafe_offset=j]))
@@ -529,8 +257,8 @@ def _uc_newton_step(h: SP, g: SP, k: Int, w: SP, d: SP, by_cg: Bool):
 
 @always_inline
 def _uc_descend[W: Int](
-    method: Int, flags: Int, period: Int, nt: Int, n: Int, nb: Int, y: SP, lt: SP, ws: SP, scale: Float32,
-    maxiter: Int, k: Int, th: SP, w: SP, var_out: SP, res: SP,
+    method: Int, spec: SP, nt: Int, y: SP, xr: SP, lt: SP, ws: SP, scale: Float32,
+    maxiter: Int, k: Int, th: SP, w: SP, var_out: SP,
 ) -> Tuple[Int, Bool]:
     """Minimise the objective from th, in place, by a method of the gradient (statespace/request.mojo SS_UCM_*): BFGS
     (the inverse Hessian's update), L-BFGS (the two loops over the kept pairs), CG (Polak-Ribiere, restarted when its
@@ -561,7 +289,7 @@ def _uc_descend[W: Int](
             var forward = e % 2 == 1
             if e > 0:
                 tr[unsafe_offset=j] = sadd(th[unsafe_offset=j], UC_GRAD_STEP if forward else -UC_GRAD_STEP)
-            var fe = _objective[W](flags, period, nt, n, nb, y, lt, ws, tr, scale, var_out, res)
+            var fe = _objective[W](spec, nt, y, xr, lt, ws, tr, scale, var_out)
             if e == 0:
                 f = fe
             elif forward:
@@ -618,7 +346,7 @@ def _uc_descend[W: Int](
                         _row_set(tr, th, k)
                         tr[unsafe_offset=i] = sadd(tr[unsafe_offset=i], UC_HESS_STEP if corner < 2 else -UC_HESS_STEP)
                         tr[unsafe_offset=j] = sadd(tr[unsafe_offset=j], UC_HESS_STEP if corner % 2 == 0 else -UC_HESS_STEP)
-                        var fc = _objective[W](flags, period, nt, n, nb, y, lt, ws, tr, scale, var_out, res)
+                        var fc = _objective[W](spec, nt, y, xr, lt, ws, tr, scale, var_out)
                         if fc == UC_FAIL:
                             fc = f
                         acc = sadd(acc, ssub(fc, f) if corner == 0 or corner == 3 else ssub(f, fc))
@@ -683,7 +411,7 @@ def _uc_descend[W: Int](
         for _ in range(24):
             for j in range(k):
                 tr[unsafe_offset=j] = _clamp(sadd(th[unsafe_offset=j], smul(a, d[unsafe_offset=j])))
-            var fa = _objective[W](flags, period, nt, n, nb, y, lt, ws, tr, scale, var_out, res)
+            var fa = _objective[W](spec, nt, y, xr, lt, ws, tr, scale, var_out)
             if fa < ft and fa <= sadd(f, smul(Float32(1.0e-4), smul(a, slope))):
                 taken = a
                 ft = fa
@@ -724,8 +452,8 @@ def _uc_descend[W: Int](
 
 @always_inline
 def _uc_powell[W: Int](
-    flags: Int, period: Int, nt: Int, n: Int, nb: Int, y: SP, lt: SP, ws: SP, scale: Float32, maxiter: Int, k: Int,
-    th: SP, w: SP, var_out: SP, res: SP,
+    spec: SP, nt: Int, y: SP, xr: SP, lt: SP, ws: SP, scale: Float32, maxiter: Int, k: Int,
+    th: SP, w: SP, var_out: SP,
 ) -> Tuple[Int, Bool]:
     """Minimise the objective from th, in place, by Powell's method: each iteration minimises along the k directions of
     its set in turn, then, when the point as far again beyond the iteration's whole move is lower and the move is not
@@ -766,7 +494,7 @@ def _uc_powell[W: Int](
             for _ in range(64):
                 for j in range(k):
                     tr[unsafe_offset=j] = _clamp(sadd(th[unsafe_offset=j], smul(probe, dirs[unsafe_offset=j])))
-                var fp = _objective[W](flags, period, nt, n, nb, y, lt, ws, tr, scale, var_out, res)
+                var fp = _objective[W](spec, nt, y, xr, lt, ws, tr, scale, var_out)
                 if phase == 0:
                     if i < k:
                         f = fp
@@ -848,27 +576,24 @@ def _uc_powell[W: Int](
 
 @always_inline
 def _uc_nelder_mead[W: Int](
-    flags: Int, period: Int, nt: Int, n: Int, nb: Int, y: SP, lt: SP, ws: SP, scale: Float32, maxiter: Int, k: Int,
-    nm: SP, var_out: SP, res: SP,
+    spec: SP, nt: Int, y: SP, xr: SP, lt: SP, ws: SP, scale: Float32, maxiter: Int, k: Int,
+    nm: SP, var_out: SP,
 ) -> Tuple[Int, Bool]:
     """Nelder-Mead (module docstring) from the point in nm's first k words, which hold the best vertex at the end.
     Returns (iterations, converged)."""
     # the simplex: rows of k words, then the k + 1 objective words, then the centroid and three trial points
     var fv = nm.unsafe_offset((k + 1) * k)
     var cen = fv.unsafe_offset(k + 1)
-    var xr = cen.unsafe_offset(k)
-    var xe = xr.unsafe_offset(k)
+    var xr_ = cen.unsafe_offset(k)
+    var xe = xr_.unsafe_offset(k)
     var xc = xe.unsafe_offset(k)
     var tmpv = xc.unsafe_offset(k)
-    var wk = tmpv.unsafe_offset(k)  # k words of 1 / k (the centroid's weights)
     var inv_k = sdiv(Float32(1.0), Float32(k))
-    for j in range(k):
-        wk[unsafe_offset=j] = inv_k
     for i in range(1, k + 1):
         for j in range(k):
             nm[unsafe_offset=i * k + j] = _clamp(sadd(nm[unsafe_offset=j], Float32(0.5) if j == i - 1 else Float32(0.0)))
     for i in range(k + 1):
-        fv[unsafe_offset=i] = _objective[W](flags, period, nt, n, nb, y, lt, ws, nm.unsafe_offset(i * k), scale, var_out, res)
+        fv[unsafe_offset=i] = _objective[W](spec, nt, y, xr, lt, ws, nm.unsafe_offset(i * k), scale, var_out)
     var it = 0
     var converged = False
     while it < maxiter:  # the optimizer's iterations (serial by nature)
@@ -894,50 +619,43 @@ def _uc_nelder_mead[W: Int](
             converged = True
             break
         it += 1
+        for j in range(k):  # the centroid of the k best vertices, in index order
+            var c = Float32(0.0)
+            for i in range(k):
+                c = sadd(c, smul(inv_k, nm[unsafe_offset=i * k + j]))
+            cen[unsafe_offset=j] = c
         for j in range(k):
-            cen[unsafe_offset=j] = tdot[8](wk, 1, nm.unsafe_offset(j), k, k)
-        for j in range(k):
-            xr[unsafe_offset=j] = _clamp(sadd(cen[unsafe_offset=j], ssub(cen[unsafe_offset=j], nm[unsafe_offset=k * k + j])))
-        var fr = _objective[W](flags, period, nt, n, nb, y, lt, ws, xr, scale, var_out, res)
+            xr_[unsafe_offset=j] = _clamp(sadd(cen[unsafe_offset=j], ssub(cen[unsafe_offset=j], nm[unsafe_offset=k * k + j])))
+        var fr = _objective[W](spec, nt, y, xr, lt, ws, xr_, scale, var_out)
         if fr < fv[unsafe_offset=0]:
             for j in range(k):
-                xe[unsafe_offset=j] = _clamp(sadd(cen[unsafe_offset=j], smul(Float32(2.0), ssub(xr[unsafe_offset=j], cen[unsafe_offset=j]))))
-            var fe = _objective[W](flags, period, nt, n, nb, y, lt, ws, xe, scale, var_out, res)
+                xe[unsafe_offset=j] = _clamp(sadd(cen[unsafe_offset=j], smul(Float32(2.0), ssub(xr_[unsafe_offset=j], cen[unsafe_offset=j]))))
+            var fe = _objective[W](spec, nt, y, xr, lt, ws, xe, scale, var_out)
             if fe < fr:
                 _row_set(nm.unsafe_offset(k * k), xe, k)
                 fv[unsafe_offset=k] = fe
             else:
-                _row_set(nm.unsafe_offset(k * k), xr, k)
+                _row_set(nm.unsafe_offset(k * k), xr_, k)
                 fv[unsafe_offset=k] = fr
             continue
         if fr < fv[unsafe_offset=k - 1]:
-            _row_set(nm.unsafe_offset(k * k), xr, k)
+            _row_set(nm.unsafe_offset(k * k), xr_, k)
             fv[unsafe_offset=k] = fr
             continue
-        var shrink = False
-        if fr < fv[unsafe_offset=k]:
+        # the contraction, toward the reflected point when it is the better of the two
+        var outside = fr < fv[unsafe_offset=k]
+        for j in range(k):
+            var end = xr_[unsafe_offset=j] if outside else nm[unsafe_offset=k * k + j]
+            xc[unsafe_offset=j] = _clamp(sadd(cen[unsafe_offset=j], smul(Float32(0.5), ssub(end, cen[unsafe_offset=j]))))
+        var fc = _objective[W](spec, nt, y, xr, lt, ws, xc, scale, var_out)
+        if (outside and fc <= fr) or (not outside and fc < fv[unsafe_offset=k]):
+            _row_set(nm.unsafe_offset(k * k), xc, k)
+            fv[unsafe_offset=k] = fc
+            continue
+        for i in range(1, k + 1):  # the shrink
             for j in range(k):
-                xc[unsafe_offset=j] = _clamp(sadd(cen[unsafe_offset=j], smul(Float32(0.5), ssub(xr[unsafe_offset=j], cen[unsafe_offset=j]))))
-            var fc = _objective[W](flags, period, nt, n, nb, y, lt, ws, xc, scale, var_out, res)
-            if fc <= fr:
-                _row_set(nm.unsafe_offset(k * k), xc, k)
-                fv[unsafe_offset=k] = fc
-            else:
-                shrink = True
-        else:
-            for j in range(k):
-                xc[unsafe_offset=j] = _clamp(sadd(cen[unsafe_offset=j], smul(Float32(0.5), ssub(nm[unsafe_offset=k * k + j], cen[unsafe_offset=j]))))
-            var fc = _objective[W](flags, period, nt, n, nb, y, lt, ws, xc, scale, var_out, res)
-            if fc < fv[unsafe_offset=k]:
-                _row_set(nm.unsafe_offset(k * k), xc, k)
-                fv[unsafe_offset=k] = fc
-            else:
-                shrink = True
-        if shrink:
-            for i in range(1, k + 1):
-                for j in range(k):
-                    nm[unsafe_offset=i * k + j] = sadd(nm[unsafe_offset=j], smul(Float32(0.5), ssub(nm[unsafe_offset=i * k + j], nm[unsafe_offset=j])))
-                fv[unsafe_offset=i] = _objective[W](flags, period, nt, n, nb, y, lt, ws, nm.unsafe_offset(i * k), scale, var_out, res)
+                nm[unsafe_offset=i * k + j] = sadd(nm[unsafe_offset=j], smul(Float32(0.5), ssub(nm[unsafe_offset=i * k + j], nm[unsafe_offset=j])))
+            fv[unsafe_offset=i] = _objective[W](spec, nt, y, xr, lt, ws, nm.unsafe_offset(i * k), scale, var_out)
     # the best vertex (the simplex is unsorted after the last move: take the least word, ties to the lower index)
     var best = 0
     for i in range(1, k + 1):
@@ -950,107 +668,105 @@ def _uc_nelder_mead[W: Int](
 
 @always_inline
 def uc_fit_one[W: Int, SEARCH: Bool = False](
-    b: Int, nt: Int, n: Int, nb: Int, flags: Int, period: Int, maxiter: Int, x: SP, start: SP, has_start: Int,
+    b: Int, nt: Int, spec: SP, maxiter: Int, x: SP, xreg: SP, start: SP, has_start: Int,
     smean: SP, scov: SP, pm: SP, pc: SP, llt: SP, out_mean: SP, out_cov: SP, extra: SP, out_pred: SP, keep_pred: Int,
     ws: SP, xmask: Int, x_innov: SP, x_scov: SP, x_gain: SP, x_pmean: SP, x_pcov: SP, x_llt: SP, keep_llt: Int,
     x_sdist: SP, keep_sdist: Int, method: Int = 0,
 ) -> Int32:
-    """Fit series b (module docstring). Writes extra (k + UC_EXTRA words: the variances, llf, aic, bic, nobs used,
+    """Fit series b (module docstring) of the model `spec`, its regressors at xreg (nt rows a series). Writes extra (the
+    parameters, then UC_EXTRA words: llf, aic, bic, nobs used,
     iterations, converged), the smoothed states (n, nt) to out_mean and covariances (n, n, nt) to out_cov, through
     the scratch smean (nt, n), scov (nt, n, n), pm, pc and the terms row llt; with keep_pred, the one-step-ahead
-    predictions of the observations (nt) to out_pred + b nt (statsmodels' in-sample predict: the predicted
-    observation of each step's predicted state, read from the filter's predicted means before the smoother).
-    THE INTERMEDIATE RESULTS (task T10), each only when asked: xmask (statespace/request.mojo SS_X_*) the smoother's
-    filter's innovations, their covariances, statsmodels' gain and predicted states, in statsmodels' layout (time
-    last: statespace/kalman.mojo `xo`, tmajor 0); keep_llt the exact diffuse likelihood's terms at the fitted
-    variances (nt words to x_llt + b nt, their tree sum llf); keep_sdist the smoothed state disturbances
-    (`_uc_disturbance_put`). SEARCH False: Nelder-Mead; True: the optimizer `method` names (SS_UCM_*), an instance of
-    its own, so that Nelder-Mead's kernel holds none of them. Returns 0, or the status word (SS_ST_UC_FAILED when no
-    variances give a likelihood; the smoother's refusal)."""
-    if (flags & SS_UC_LEVEL) == 0:
+    predictions of the observations (nt) to out_pred + b nt (statsmodels' in-sample predict).
+    THE INTERMEDIATE RESULTS (task T10), each only when asked: xmask (statespace/request.mojo SS_X_*) the filter's
+    innovations, their covariances, statsmodels' gain and predicted states (components.mojo `uc_extras`); keep_llt the
+    likelihood's terms at the fitted parameters (nt words to x_llt + b nt, their tree sum llf); keep_sdist the smoothed
+    state disturbances. SEARCH False: Nelder-Mead; True: the optimizer `method` names (SS_UCM_*), an instance of
+    its own, so that Nelder-Mead's kernel holds none of them. Returns 0, or SS_ST_UC_FAILED when no parameters give a
+    likelihood."""
+    var n = uw(spec, UCS_N)
+    if uw(spec, UCS_IDLE) != 0:
         # (2026-12-15) statsmodels' default model, the irregular component alone: one flag test per series fit
-        return _uc_irregular_one[W](b, nt, n, nb, x, smean, scov, pm, pc, llt, out_mean, out_cov, extra, out_pred,
-                                    keep_pred, ws, xmask, x_innov, x_scov, x_gain, x_pmean, x_pcov, x_llt, keep_llt)
-    var k = uc_params(flags, period)
+        return _uc_irregular_one[W](b, nt, n, x, llt, out_mean, out_cov, extra, out_pred, keep_pred, xmask, x_innov, x_scov,
+                                    x_gain, x_pmean, x_pcov, x_llt, keep_llt)
+    var k = uw(spec, UCS_K)
+    var kx = uw(spec, UCS_KX)
+    var kb = kx if uw(spec, UCS_XS) < 0 else 0
     var y = x.unsafe_offset(b * nt)
+    var xr = xreg.unsafe_offset(b * nt * kx)
     var lt = llt.unsafe_offset(b * nt)
-    var f = wmat(ws, nb, W_UF)
-    var v = wmat(ws, nb, W_UV)
-    _uc_static(flags, period, n, f, v)
-    if gj_inverse[W](f, n, wmat(ws, nb, W_AUG), wmat(ws, nb, W_LP)) != 0:
-        return ss_status(SS_ST_UC_FAILED, 0)
     var scale = _uc_scale(y, nt, lt)
-    # the optimizer's words: the likelihood's two results, the k variances, then theta and the method's own
-    var res = wsig(ws, nb, 0)
-    var var_out = res.unsafe_offset(2)
-    var nm = var_out.unsafe_offset(k)
-    var even = slog(sdiv(Float32(1.0), Float32(k)))
-    for j in range(k):
-        nm[unsafe_offset=j] = _clamp(slog(sdiv(sload(start, j), scale)) if has_start != 0 else even)
+    # the optimizer's words: the parameters of the last point, then theta and the method's own
+    var par = wmat(ws, W, U_OPT)
+    var nm = par.unsafe_offset(k)
+    if has_start != 0:
+        uc_unconstrain(spec, start, scale, nm, wmat(ws, W, U_F1))
+    else:
+        uc_start(spec, nm)
     var it = 0
     var converged = False
     comptime if SEARCH:
         var own = nm.unsafe_offset(k)
         var done: Tuple[Int, Bool]
         if method == SS_UCM_POWELL:
-            done = _uc_powell[W](flags, period, nt, n, nb, y, lt, ws, scale, maxiter, k, nm, own, var_out, res)
+            done = _uc_powell[W](spec, nt, y, xr, lt, ws, scale, maxiter, k, nm, own, par)
         else:
-            done = _uc_descend[W](method, flags, period, nt, n, nb, y, lt, ws, scale, maxiter, k, nm, own, var_out, res)
+            done = _uc_descend[W](method, spec, nt, y, xr, lt, ws, scale, maxiter, k, nm, own, par)
         it = done[0]
         converged = done[1]
     else:
-        var done = _uc_nelder_mead[W](flags, period, nt, n, nb, y, lt, ws, scale, maxiter, k, nm, var_out, res)
+        var done = _uc_nelder_mead[W](spec, nt, y, xr, lt, ws, scale, maxiter, k, nm, par)
         it = done[0]
         converged = done[1]
-    var fbest: Float32
-    if keep_llt != 0:
-        # statsmodels' llf_obs asked: the best point's evaluation (the one llf comes from) keeps its terms
-        fbest = _objective_body[W, True](flags, period, nt, n, nb, y, lt, ws, nm, scale, var_out, res,
-                                         x_llt.unsafe_offset(b * nt))
-    else:
-        fbest = _objective[W](flags, period, nt, n, nb, y, lt, ws, nm, scale, var_out, res)
-    if fbest == UC_FAIL:
-        return ss_status(SS_ST_UC_FAILED, 0)
-    var ex = extra.unsafe_offset(b * (k + UC_EXTRA))
-    for j in range(k):
-        ex[unsafe_offset=j] = var_out[unsafe_offset=j]
-    var llf = res[unsafe_offset=0]
-    var used = res[unsafe_offset=1]
-    ex[unsafe_offset=k] = llf
-    ex[unsafe_offset=k + 1] = sadd(smul(Float32(-2.0), llf), smul(Float32(2.0), Float32(k)))
-    ex[unsafe_offset=k + 2] = sadd(smul(Float32(-2.0), llf), smul(Float32(k), slog(used)))
-    ex[unsafe_offset=k + 3] = used
-    ex[unsafe_offset=k + 4] = Float32(it)
-    ex[unsafe_offset=k + 5] = Float32(1.0) if converged else Float32(0.0)
-    # the smoother at the fitted variances, from the approximate diffuse prior
-    var p0 = wmat(ws, nb, W_UP0)
-    _uc_prior(n, scale, p0)
-    var q = wmat(ws, nb, W_UQ)
-    # (the asked intermediate results come from this filter, statsmodels' approximate diffuse one, in its layout)
-    var st = kf_filter_one[W](
-        b, nt, n, 1, nb, x, f, 0, v, 0, q, 0, v.unsafe_offset(n), 0, v.unsafe_offset(n).unsafe_offset(1), 0, v.unsafe_offset(2 * n).unsafe_offset(1), 0, v.unsafe_offset(2 * n).unsafe_offset(2), 0, p0, 0,
-        smean, 1, scov, 1, pm, pc, 1, llt, ws, xmask, x_innov, x_scov, x_gain, x_pmean, x_pcov, 0,
-    )
-    if st != Int32(0):
-        return st
-    if keep_pred != 0:
-        # the one-step-ahead predictions: the filter's predicted means (pm, B x T x n; the smoother below reads them
-        # and writes none) through the observation. One dot per step
-        var pmb = pm.unsafe_offset(b * nt * n)
-        var pr = out_pred.unsafe_offset(b * nt)
-        for t in range(nt):  # the steps' predicted observations (independent: one dot each)
-            pr[unsafe_offset=t] = _uc_observe[W](v, n, pmb.unsafe_offset(t * n))
-    st = kf_smooth_one[W](b, nt, n, nb, f, 0, q, 0, smean, scov, pm, pc, ws)
-    if st != Int32(0):
-        return st
+    # the best point once more, its steps kept: the log-likelihood, the predictions and the smoother read them
+    var pmb = pm.unsafe_offset(b * nt * n)
+    var pcb = pc.unsafe_offset(b * nt * n * n)
     var sm = smean.unsafe_offset(b * nt * n)
     var sc = scov.unsafe_offset(b * nt * n * n)
-    if keep_sdist != 0:
-        # statsmodels' smoothed_state_disturbance from the smoothed means (F at f, the zero offsets at v + n + 1)
-        _uc_disturbance_put[W](b, nt, n, flags, period, f, v.unsafe_offset(n).unsafe_offset(1), sm, x_sdist)
+    uc_constrain(spec, nm, scale, par, uvec(ws, W, UV_T1))
+    if uc_run[W, True](spec, nt, y, xr, par, False, lt, ws, pmb, pcb, sc, sm) != 0:
+        return ss_status(SS_ST_UC_FAILED, 0)
+    if keep_llt != 0:
+        copy_words(x_llt.unsafe_offset(b * nt), lt, nt)  # statsmodels' llf_obs, before the in-place tree sum
+    var llf = tree_sum(lt, nt)
+    if not (abs(llf) < UC_FAIL):
+        return ss_status(SS_ST_UC_FAILED, 0)
+    var beta = uvec(ws, W, UV_B)
+    var shift = uc_shift(spec, beta)
+    var ex = extra.unsafe_offset(b * (k + kb + UC_EXTRA))
+    for j in range(k):
+        ex[unsafe_offset=j] = par[unsafe_offset=j]
+    var scales = spec.unsafe_offset(UCS_HEAD + 3 * n + n * n + kx)
+    for j in range(kb):
+        ex[unsafe_offset=k + j] = sdiv(beta[unsafe_offset=j], scales[unsafe_offset=j])
+    # statsmodels' counts: the burn's steps are not in nobs_effective; with use_exact_diffuse every step is, and the
+    # diffuse states are among the parameters of the criteria
+    var exact = uw(spec, UCS_EXACT) != 0
+    var nd = uw(spec, UCS_ND)
+    var used = Float32(nt if exact else nt - nd)
+    var free = Float32(k + kb + (nd if exact else 0))
+    var tail = ex.unsafe_offset(k + kb)
+    tail[unsafe_offset=0] = llf
+    tail[unsafe_offset=1] = sadd(smul(Float32(-2.0), llf), smul(Float32(2.0), free))
+    tail[unsafe_offset=2] = sadd(smul(Float32(-2.0), llf), smul(free, slog(used)))
+    tail[unsafe_offset=3] = used
+    tail[unsafe_offset=4] = Float32(it)
+    tail[unsafe_offset=5] = Float32(1.0) if converged else Float32(0.0)
+    var r = par[unsafe_offset=0] if uw(spec, UCS_IRR) != 0 else Float32(0.0)
+    if xmask != 0:
+        var prior = Float32(0.0) if exact else smul(UC_DIFFUSE, scale)
+        uc_extras[W](spec, b, nt, y, xr, r, prior, ws, pmb, pcb, sc, xmask, x_innov, x_scov, x_gain, x_pmean, x_pcov)
+    if keep_pred != 0:
+        # the one-step-ahead predictions: the kept predicted means through the observation
+        var pr = out_pred.unsafe_offset(b * nt)
+        for t in range(nt):  # the steps' predicted observations (independent: one dot each)
+            pr[unsafe_offset=t] = _uc_observe[W](spec, n, xr, t, pmb.unsafe_offset(t * n), ws)
+    uc_smooth[W](spec, nt, y, xr, r, ws, pmb, pcb, sm, sc, x_sdist, keep_sdist)
     var om = out_mean.unsafe_offset(b * n * nt)
     var oc = out_cov.unsafe_offset(b * n * n * nt)
     for t in range(nt):
+        uc_units(spec, shift, sm.unsafe_offset(t * n))
+        uc_units_cov(spec, sc.unsafe_offset(t * n * n))
         for i in range(n):
             om[unsafe_offset=i * nt + t] = sm[unsafe_offset=t * n + i]
             for j in range(n):
@@ -1060,8 +776,8 @@ def uc_fit_one[W: Int, SEARCH: Bool = False](
 
 @always_inline
 def _uc_irregular_one[W: Int](
-    b: Int, nt: Int, n: Int, nb: Int, x: SP, smean: SP, scov: SP, pm: SP, pc: SP, llt: SP, out_mean: SP,
-    out_cov: SP, extra: SP, out_pred: SP, keep_pred: Int, ws: SP, xmask: Int, x_innov: SP, x_scov: SP, x_gain: SP,
+    b: Int, nt: Int, n: Int, x: SP, llt: SP, out_mean: SP,
+    out_cov: SP, extra: SP, out_pred: SP, keep_pred: Int, xmask: Int, x_innov: SP, x_scov: SP, x_gain: SP,
     x_pmean: SP, x_pcov: SP, x_llt: SP, keep_llt: Int,
 ) -> Int32:
     """THE IRREGULAR-ONLY MODEL, y_t = e_t, e ~ N(0, s2_irregular): statsmodels' UnobservedComponents at its defaults
@@ -1070,7 +786,7 @@ def _uc_irregular_one[W: Int](
     the irregular component, just need to have one state that does nothing"). Its likelihood needs no filter and its
     maximum is closed: s2 = the mean of y_t^2 over the observed steps (the point statsmodels' optimizer converges to);
     llf the sum of the observed steps' Gaussian terms, as a fixed tree; no burn (the state is never observed). The
-    smoothed state is closed too (below). smean, scov, pm, pc are not used. Returns 0, or SS_ST_UC_FAILED when no step
+    smoothed state is closed too (below). Returns 0, or SS_ST_UC_FAILED when no step
     is observed or every observation is 0 (no positive variance)."""
     var y = x.unsafe_offset(b * nt)
     var lt = llt.unsafe_offset(b * nt)
@@ -1108,7 +824,6 @@ def _uc_irregular_one[W: Int](
     # since then the filter will never leave the diffuse state": init.set(0, 'known', constant=[0])), and is never
     # observed (design 0) nor moved (transition 0, no noise), so its smoothed mean and covariance are 0 at every step.
     # (2026-12-15 audit: the first step's covariance was written as the approximate diffuse 1e6; statsmodels answers 0.)
-    # Written as such: the RTS smoother would divide by the zero predicted covariance
     var om = out_mean.unsafe_offset(b * n * nt)
     var oc = out_cov.unsafe_offset(b * n * n * nt)
     for t in range(nt):  # the smoothed state's steps (one state)

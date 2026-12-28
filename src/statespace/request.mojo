@@ -25,10 +25,11 @@ comptime SS_OP_LOGLIK = 3
 comptime SS_OP_INFO = 4
 comptime SS_OP_UC_FIT = 5
 #: the structural model's out-of-sample forecasts (statespace/structural.mojo `uc_forecast_one`): `x` the last filtered
-#: state of each series (nf x n), `nt` the steps ahead, `out_mean` the forecasts (nf x steps)
+#: state of each series (nf x n), `iv0` the fitted parameters, `nt` the steps ahead, `uc_x` the regressors there in the
+#: caller's units, `out_mean` the forecasts (nf x steps)
 comptime SS_OP_UC_FORECAST = 6
 #: the structural model's predictions from the filtered or the smoothed state, or dynamic ones (statespace/structural.mojo
-#: `uc_predict_one`): `x` the series (nf x nt), `iv0` the fitted variances (nf x k), `uc_method` which (SS_UCP_*), `uc_from`
+#: `uc_predict_one`): `x` the series (nf x nt), `iv0` the fitted parameters (nf x k), `uc_method` which (SS_UCP_*), `uc_from`
 #: the first dynamic step, `uc_span` the steps answered, `out_mean` the predictions (nf x uc_span)
 comptime SS_OP_UC_PREDICT = 7
 
@@ -73,13 +74,28 @@ comptime SS_ST_RANGE_ZERO = 11
 comptime SS_ST_UC_FAILED = 12
 comptime SS_ST_COV_NEGATIVE = 13
 
-# the structural model's components (statespace/structural.mojo)
-comptime SS_UC_LEVEL = 1
-comptime SS_UC_TREND = 2
-comptime SS_UC_STOCH_LEVEL = 4
-comptime SS_UC_STOCH_TREND = 8
-comptime SS_UC_STOCH_SEASONAL = 16
-comptime SS_UC_IRREGULAR = 32
+# the structural model's words (float32, `KalmanRequest.uc_spec`; statespace/uc_spec.mojo writes them, statespace/components.mojo
+# reads them): the header, then h [n], the diffuse states [n] (1 or 0), each state's variance [n] (its place among the
+# parameters, -1 none), the transition matrix [n, n], the regressors' centres [kx] and scales [kx]
+comptime UCS_N = 0  # the states
+comptime UCS_KV = 1  # the variances, the irregular's first
+comptime UCS_K = 2  # the parameters the optimizer searches: the variances, the cycle's frequency and damping, the ar's
+comptime UCS_KX = 3  # the regressors
+comptime UCS_IRR = 4  # 1 with an irregular component
+comptime UCS_CYC = 5  # the cycle's first state, -1 none
+comptime UCS_DAMP = 6  # 1 for a damped cycle
+comptime UCS_AR = 7  # the autoregression's first state, -1 none
+comptime UCS_P = 8  # its order
+comptime UCS_XS = 9  # the regressors' first state, -1 when their coefficients are parameters
+comptime UCS_LO = 10  # the cycle's frequency's bounds
+comptime UCS_HI = 11
+comptime UCS_EXACT = 12  # 1: the exact diffuse log-likelihood (statsmodels' use_exact_diffuse)
+comptime UCS_ND = 13  # the diffuse states (statsmodels' loglikelihood_burn)
+comptime UCS_RANK = 14  # how many of their directions the observations resolve
+comptime UCS_IDLE = 15  # 1: the irregular component alone
+comptime UCS_NQ = 16  # the states with noise (statsmodels' k_posdef)
+comptime UCS_LOGS = 17  # the sum of the logs of the regressors' scales, for the exact log-likelihood with regressor states
+comptime UCS_HEAD = 18
 
 # the built-in nonlinear models (statespace/nonlinear.mojo)
 comptime SS_TM_CV = 1  # constant velocity, state (px, py, vx, vy)
@@ -221,10 +237,10 @@ struct KalmanRequest(Copyable, Movable):
     var p_alpha: Int
     var p_beta: Int
     var p_kappa: Int
-    var uc_flags: Int  # structural model: SS_UC_* bits
-    var uc_period: Int  # the seasonal period (0: none)
-    var uc_maxiter: Int  # Nelder-Mead iterations at most
-    var out_extra: Int  # structural model: (B, n_params + 4) words: the variances, llf, aic, bic, nobs used
+    var uc_spec: Int  # structural model: its words (UCS_*)
+    var uc_spec_count: Int  # how many
+    var uc_maxiter: Int  # the optimizer's iterations at most
+    var out_extra: Int  # structural model: (B, n_params + 6) words: the parameters, llf, aic, bic, nobs used, iterations, converged
     # structural fit: (B, T) one-step-ahead predictions of the observations (0: not asked; the fit writes none)
     var out_pred: Int
     # THE INTERMEDIATE RESULTS (statsmodels' filter results names; task T10, 2026-12-22), each asked by giving its
@@ -245,6 +261,8 @@ struct KalmanRequest(Copyable, Movable):
     var uc_method: Int  # structural fit: its optimizer (SS_UCM_*); SS_OP_UC_PREDICT: SS_UCP_*
     var uc_from: Int  # SS_OP_UC_PREDICT: the first dynamic step
     var uc_span: Int  # SS_OP_UC_PREDICT: the steps answered, 0 .. uc_span - 1
+    var uc_x: Int  # structural model: its regressors, (B, uc_rows, kx) (0: none)
+    var uc_rows: Int  # their rows a series: the steps the operation reads
 
     def __init__(out self):
         self.op = 0
@@ -289,8 +307,8 @@ struct KalmanRequest(Copyable, Movable):
         self.p_alpha = 0
         self.p_beta = 0
         self.p_kappa = 0
-        self.uc_flags = 0
-        self.uc_period = 0
+        self.uc_spec = 0
+        self.uc_spec_count = 0
         self.uc_maxiter = 0
         self.out_extra = 0
         self.out_pred = 0
@@ -304,6 +322,19 @@ struct KalmanRequest(Copyable, Movable):
         self.uc_method = 0
         self.uc_from = 0
         self.uc_span = 0
+        self.uc_x = 0
+        self.uc_rows = 0
+
+    def uc_word(self, word: Int) -> Int:
+        """Word `word` (UCS_*) of the structural model, 0 for a request without one. Read by the launch and the host
+        run, a few times a call."""
+        if self.uc_spec == 0:
+            return 0
+        return Int(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=self.uc_spec)[unsafe_offset=word])
+
+    def uc_params(self) -> Int:
+        """The structural model's parameters: the searched ones and the regressors' coefficients."""
+        return self.uc_word(UCS_K) + (self.uc_word(UCS_KX) if self.uc_word(UCS_XS) < 0 else 0)
 
     def extras_mask(self) -> Int:
         """The intermediate results asked (SS_X_* bits) from their addresses: 0 when none is (the bodies' unchanged
@@ -328,7 +359,7 @@ comptime SS_X_SCOV = 2
 comptime SS_X_GAIN = 4
 comptime SS_X_PRED = 8
 
-comptime SS_REQUEST_WORDS = 57
+comptime SS_REQUEST_WORDS = 59
 
 
 def f32_bits(v: Float32) -> Int:
@@ -346,9 +377,9 @@ def ss_request_words(r: KalmanRequest) -> List[Int64]:
         r.op, r.kind, r.nb, r.nf, r.nt, r.n, r.m, r.x, r.f, r.f_per, r.h, r.h_per, r.q, r.q_per, r.r, r.r_per,
         r.bo, r.bo_per, r.dof, r.dof_per, r.x0, r.x0_per, r.p0, r.p0_per, r.info0, r.iv0, r.iv0_per, r.im0,
         r.im0_per, r.out_mean, r.out_cov, r.out_ll, r.out_status, r.tmodel, r.omodel, r.sqrt_form, r.p_dt,
-        r.p_sx, r.p_sy, r.p_alpha, r.p_beta, r.p_kappa, r.uc_flags, r.uc_period, r.uc_maxiter, r.out_extra,
+        r.p_sx, r.p_sy, r.p_alpha, r.p_beta, r.p_kappa, r.uc_spec, r.uc_spec_count, r.uc_maxiter, r.out_extra,
         r.out_pred, r.out_llt, r.out_innov, r.out_scov, r.out_gain, r.out_pmean, r.out_pcov, r.out_sdist,
-        r.uc_method, r.uc_from, r.uc_span,
+        r.uc_method, r.uc_from, r.uc_span, r.uc_x, r.uc_rows,
     ]
     for i in range(len(vals)):  # driver-loop: over the request's fields
         w.append(Int64(vals[i]))
@@ -404,8 +435,8 @@ def ss_request_read(address: Int, count: Int) raises -> KalmanRequest:
     r.p_alpha = Int(p[unsafe_offset=39])
     r.p_beta = Int(p[unsafe_offset=40])
     r.p_kappa = Int(p[unsafe_offset=41])
-    r.uc_flags = Int(p[unsafe_offset=42])
-    r.uc_period = Int(p[unsafe_offset=43])
+    r.uc_spec = Int(p[unsafe_offset=42])
+    r.uc_spec_count = Int(p[unsafe_offset=43])
     r.uc_maxiter = Int(p[unsafe_offset=44])
     r.out_extra = Int(p[unsafe_offset=45])
     r.out_pred = Int(p[unsafe_offset=46])
@@ -419,6 +450,8 @@ def ss_request_read(address: Int, count: Int) raises -> KalmanRequest:
     r.uc_method = Int(p[unsafe_offset=54])
     r.uc_from = Int(p[unsafe_offset=55])
     r.uc_span = Int(p[unsafe_offset=56])
+    r.uc_x = Int(p[unsafe_offset=57])
+    r.uc_rows = Int(p[unsafe_offset=58])
     if r.nb != 4 and r.nb != 8 and r.nb != 16:
         raise Error("RuntimeError: state-space request: dimension bucket " + String(r.nb))
     return r^
