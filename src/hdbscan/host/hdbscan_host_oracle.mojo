@@ -97,6 +97,10 @@ from hdbscan.impl.detail.soft_clustering import (
     soft_row_prep_body,
 )
 from hdbscan.host.labelling_host import do_labelling_on_host
+from hdbscan.host.metric_table_host import (
+    metric_core_host, metric_exemplar_row_host, metric_knn_host, metric_mst_host,
+)
+from hdbscan.hdbscan_metric import HDB_METRIC_EUCLIDEAN, hdb_metric_check, hdb_metric_name
 from hdbscan.impl.detail.sparse_mr import (
     boruvka_rounds_on_tree,
     mr_edge_weight,
@@ -240,6 +244,7 @@ def hdbh_approximate_predict_ptr(
     queries: List[Float32],
     nq: Int,
     min_samples: Int,
+    metric: Int = HDB_METRIC_EUCLIDEAN,
 ) raises -> HdbscanHostPredict:
     """`hdbscan/impl/detail/predict.mojo::approximate_predict` (cuML
     `predict.cuh:220-262`) on the host, restated beside each device line:
@@ -260,7 +265,10 @@ def hdbh_approximate_predict_ptr(
     var k = prediction_neighborhood(min_samples, m)
     var dist = List[Float32](length=nq * k, fill=Float32(0.0))
     var idx = List[UInt32](length=nq * k, fill=UInt32(0))
-    seam_host_knn_search(x, m, queries, nq, n, k, KNN_HOST_METRIC_FROM_IS_SQRT, True, dist, idx)
+    if metric == HDB_METRIC_EUCLIDEAN:
+        seam_host_knn_search(x, m, queries, nq, n, k, KNN_HOST_METRIC_FROM_IS_SQRT, True, dist, idx)
+    else:
+        metric_knn_host(x, m, queries, nq, n, k, metric, dist, idx)
     var out_labels = List[Int32](capacity=nq)
     var out_probs = List[Float32](capacity=nq)
     var out_inds = List[Int32](capacity=nq)
@@ -314,6 +322,7 @@ def hdbh_soft_pass(
     min_mr_inds: List[Int32],
     prediction_lambdas: List[Float32],
     row0: Int,
+    metric: Int = HDB_METRIC_EUCLIDEAN,
 ) raises -> List[Float32]:
     """`hdbscan/impl/detail/soft_clustering.mojo::_soft_pass` on the host:
     the SAME per-row bodies the device kernels are (`soft_row_norm_body`,
@@ -371,13 +380,31 @@ def hdbh_soft_pass(
     var md = Int32(mode)
     var tasks = host_predict_task_count_work(n_rows, n_rows * (2 * n * nx + 64 * ns + 64))
     var chunk = host_predict_chunk(n_rows, tasks)
+    # a table metric's smallest exemplar distances first, over the same tasks' rows; the pass below then keeps them (the
+    # euclidean call pays one compare a task)
+    var tabled = metric != HDB_METRIC_EUCLIDEAN
+    if tabled:
+        var unfit = List[Bool](length=max(tasks, 1), fill=False)
 
-    def _rows(c: Int) {imm rp, imm rnp, imm exp_, imm enp, imm offp, imm mdp, imm dmp, imm mrip, imm plp, imm parp, imm iicp, imm lamp, imm deap, imm selp, imm rlp, imm rdp, imm hp, imm op, imm pp, imm outp, imm md, imm chunk, imm n_rows, imm n, imm ns, imm nl, imm row0}:
+        def _nearest(c: Int) {imm rp, imm exp_, imm offp, imm mdp, mut unfit, imm chunk, imm n_rows, imm n, imm nx, imm ns, imm metric}:
+            for r in range(c * chunk, min((c + 1) * chunk, n_rows)):  # native data loop (this task's rows)
+                if not metric_exemplar_row_host(rp, exp_, nx, n, offp, ns, metric, r, mdp):
+                    unfit[c] = True
+
+        host_parallelize(_nearest, max(tasks, 1))
+        for c in range(len(unfit)):  # small-loop(one flag a task)
+            if unfit[c]:
+                raise Error("ValueError: mojolearn HDBSCAN: metric='" + hdb_metric_name(metric) + "' has no finite float32 "
+                    + "value for some point and exemplar; rescale the data")
+
+    def _rows(c: Int) {imm rp, imm rnp, imm exp_, imm enp, imm offp, imm mdp, imm dmp, imm mrip, imm plp, imm parp, imm iicp, imm lamp, imm deap, imm selp, imm rlp, imm rdp, imm hp, imm op, imm pp, imm outp, imm md, imm chunk, imm n_rows, imm n, imm ns, imm nl, imm row0, imm tabled}:
         var lo = c * chunk
         var hi = min(lo + chunk, n_rows)
+        if not tabled:
+            for r in range(lo, hi):
+                rnp.unsafe_store(r, soft_row_norm_body(rp, r, n))
+                exemplar_min_dist_body(rp, rnp, exp_, enp, offp, r, n, ns, mdp)
         for r in range(lo, hi):
-            rnp.unsafe_store(r, soft_row_norm_body(rp, r, n))
-            exemplar_min_dist_body(rp, rnp, exp_, enp, offp, r, n, ns, mdp)
             dist_membership_body(mdp, r, ns, dmp)
             soft_row_prep_body(md, mrip, plp, parp, iicp, lamp, deap, nl, row0, r, rlp, rdp)
             soft_merge_height_body(md, mrip, parp, iicp, lamp, selp, rlp, row0, r, ns, hp)
@@ -449,6 +476,7 @@ def hdbh_membership_vector(
     queries: List[Float32],
     nq: Int,
     min_samples: Int,
+    metric: Int = HDB_METRIC_EUCLIDEAN,
 ) raises -> List[Float32]:
     """`soft_clustering.mojo::membership_vector` (cuML
     `soft_clustering.cuh:501-627`) on the host: the refusals in its order,
@@ -471,12 +499,12 @@ def hdbh_membership_vector(
     var near = hdbh_approximate_predict_ptr(
         x, m, n, input_core, labels, host_list_ptr(tree_lambdas), m,
         host_list_ptr(pd.deaths), hdbh_i32_ptr(pd.selected_clusters),
-        hdbh_i32_ptr(pd.index_into_children), queries, nq, min_samples,
+        hdbh_i32_ptr(pd.index_into_children), queries, nq, min_samples, metric,
     )
     return hdbh_soft_pass(
         HDBH_SOFT_PREDICT, host_list_ptr(queries), nq, n, host_list_ptr(x),
         hdbh_i32_ptr(parents), host_list_ptr(tree_lambdas), pd,
-        near.min_mr_inds, near.prediction_lambdas, 0,
+        near.min_mr_inds, near.prediction_lambdas, 0, metric,
     )
 
 
@@ -495,6 +523,7 @@ def hdbh_all_points_membership_vectors(
     var exemplar_label_offsets: List[Int32],
     row0: Int,
     count: Int,
+    metric: Int = HDB_METRIC_EUCLIDEAN,
 ) raises -> List[Float32]:
     """`soft_clustering.mojo::all_points_membership_vectors` (cuML
     `soft_clustering.cuh:385-482`) on the host, training rows `row0 ..
@@ -517,7 +546,7 @@ def hdbh_all_points_membership_vectors(
     return hdbh_soft_pass(
         HDBH_SOFT_ALL_POINTS, x.unsafe_offset(row0 * n), count, n, x,
         hdbh_i32_ptr(parents), host_list_ptr(tree_lambdas), pd,
-        List[Int32](), List[Float32](), row0,
+        List[Int32](), List[Float32](), row0, metric,
     )
 
 
@@ -1267,12 +1296,9 @@ def hdbh_fit(
             " samples in X (min_samples=" + String(min_samples)
             + ", n_rows=" + String(m) + ")"
         )
-    if metric != HDBH_METRIC_L2_SQRT_EXPANDED:
-        raise Error(
-            "HDBSCAN: metric=" + String(metric)
-            + " is refused; Currently only L2 expanded distance is"
-            " supported: pass metric='euclidean'"
-        )
+    hdb_metric_check(metric, m, n)
+    # a metric with no euclidean form: its distance table's stages (metric_table_host.mojo); one compare a fit otherwise
+    var tabled = metric != HDBH_METRIC_L2_SQRT_EXPANDED
     if method != HDBH_SELECTION_EOM and method != HDBH_SELECTION_LEAF:
         raise Error(
             "HDBSCAN: cluster_selection_method=" + String(method)
@@ -1296,7 +1322,7 @@ def hdbh_fit(
             "hdbscan.build_mr_linkage: graph=" + String(graph)
             + " refused by name; 0 (auto), 1 (dense) or 2 (sparse)"
         )
-    if m > HDBH_PAIRWISE_MAX_ROWS and not use_sparse:
+    if m > HDBH_PAIRWISE_MAX_ROWS and not use_sparse and not tabled:
         raise Error(
             "hdbscan.build_mr_linkage: n_rows=" + String(m) + " > "
             + String(HDBH_PAIRWISE_MAX_ROWS)
@@ -1319,6 +1345,8 @@ def hdbh_fit(
             raise Error("hdbscan.fit_hdbscan: the given k-NN distances are " + String(knn_width)
                 + " wide and the fit's k is " + String(k))
         core = hdbh_core_given(knn_given, m, k)
+    elif tabled:
+        core = metric_core_host(x, m, n, k, metric)
     else:
         core = hdbh_core_distances(x, m, n, k)
     var n_edges = m - 1
@@ -1326,7 +1354,13 @@ def hdbh_fit(
     var hi = List[Int32](capacity=n_edges)
     var w = List[Float32](capacity=n_edges)
     var mst_rounds: Int
-    if use_sparse:
+    if tabled:
+        var tree_edges = metric_mst_host(x, m, n, core, alpha, metric)
+        mst_rounds = tree_edges.rounds
+        swap(lo, tree_edges.lo)
+        swap(hi, tree_edges.hi)
+        swap(w, tree_edges.weights)
+    elif use_sparse:
         # DEVIATION 1620: already sorted by (weight key, lo, hi), oriented.
         var sp = hdbh_sparse_prim(x, m, n, core, alpha)
         mst_rounds = sp.rounds

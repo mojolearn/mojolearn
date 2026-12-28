@@ -581,17 +581,17 @@ def generate_prediction_data_device(
 
 
 def prediction_neighborhood(min_samples: Int, n_rows: Int) raises -> Int:
-    """`predict.cuh:161`, `neighborhood = (min_samples - 1) * 2`, with the
-    two values theirs does not guard refused by name: below 2 the
-    neighborhood is empty (their k-NN at k = 0), and above `n_rows` the
-    brute-force k-NN has fewer points than neighbors."""
-    if min_samples < 2:
+    """`predict.cuh:161`, `neighborhood = (min_samples - 1) * 2`. Theirs is
+    empty at min_samples = 1 (a k-NN at k = 0); a fit with min_samples = 1 is
+    a legal fit, and its points are placed by the hdbscan package's
+    neighborhood, 2 * min_samples = 2 (hdbscan/prediction.py). Above `n_rows`
+    the brute-force k-NN has fewer points than neighbors: refused by name."""
+    if min_samples < 1:
         raise Error(
             "HDBSCAN.approximate_predict: min_samples=" + String(min_samples)
-            + " is refused; the prediction neighborhood (min_samples - 1)"
-            " * 2 is empty below 2, so fit with min_samples >= 2"
+            + " is refused; it must be at least 1"
         )
-    var k = (min_samples - 1) * 2
+    var k = 2 if min_samples == 1 else (min_samples - 1) * 2
     if k > n_rows:
         raise Error(
             "HDBSCAN.approximate_predict: the prediction neighborhood "

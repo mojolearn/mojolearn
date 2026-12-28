@@ -63,6 +63,8 @@ from checks.numerics import identical_div
 from core.fold_x_device import fold_x_fill
 from core.identity_trace import IdentityTrace
 from hdbscan.checks.hdbscan_sabotage import HDB_SAB_NONE
+from hdbscan.hdbscan_metric import HDB_METRIC_EUCLIDEAN
+from hdbscan.impl.detail.metric_table import metric_knn_device
 from hdbscan.impl.detail.reachability import (
     core_distances,
     knn_inds_to_i32_kernel,
@@ -255,6 +257,7 @@ def approximate_predict_device(
     neighborhood: Int,
     min_samples: Int,
     tpb: Int = PREDICT_TPB,
+    metric: Int = HDB_METRIC_EUCLIDEAN,
 ) raises -> PredictDevice:
     """`predict.cuh:220-262` after the refusals, on the fitted snapshot
     `res` and the `nq x res.n` queries ALREADY ON THE DEVICE (lane
@@ -284,15 +287,19 @@ def approximate_predict_device(
     var sel_buf = res.selected.copy()
     var lambdas_buf = res.lambdas.copy()
 
-    # `:163-177` perform knn, device in and device out
-    _ = seam_knn_search_device_resident(
-        ctx, trace, xb, res.m, queries, nq, res.n, neighborhood, knn_dists, idx_u32, True,
-    )
-    # the indices are narrowed to Int32 by the fit's kernel
-    ctx.enqueue_function[knn_inds_to_i32_kernel](
-        knn_inds.unsafe_ptr(), idx_u32.unsafe_ptr(), Int32(cells),
-        grid_dim=((cells + tpb - 1) // tpb, 1, 1), block_dim=(tpb, 1, 1),
-    )
+    # `:163-177` perform knn, device in and device out (a table metric:
+    # the same rows' order from the distance table, metric_table.mojo)
+    if metric != HDB_METRIC_EUCLIDEAN:
+        metric_knn_device(ctx, xb, res.m, queries, nq, res.n, neighborhood, metric, knn_dists, knn_inds)
+    else:
+        _ = seam_knn_search_device_resident(
+            ctx, trace, xb, res.m, queries, nq, res.n, neighborhood, knn_dists, idx_u32, True,
+        )
+        # the indices are narrowed to Int32 by the fit's kernel
+        ctx.enqueue_function[knn_inds_to_i32_kernel](
+            knn_inds.unsafe_ptr(), idx_u32.unsafe_ptr(), Int32(cells),
+            grid_dim=((cells + tpb - 1) // tpb, 1, 1), block_dim=(tpb, 1, 1),
+        )
 
     # `:181-186` Slice core distances, slot min_samples - 1 (its own one wait)
     core_distances(
@@ -379,6 +386,7 @@ def approximate_predict_snapshot(
     labels_out: Int,
     probs_out: Int,
     tpb: Int = PREDICT_TPB,
+    metric: Int = HDB_METRIC_EUCLIDEAN,
 ) raises:
     """`approximate_predict` on a fitted snapshot (lane vdf-misc4): the
     `nq` query rows at the host `queries_address` uploaded once, the device
@@ -386,7 +394,7 @@ def approximate_predict_snapshot(
     addresses `labels_out` / `probs_out` (one wait)."""
     var neighborhood = prediction_neighborhood(min_samples, res.m)
     var q = upload_queries(ctx, queries_address, nq, res.n)
-    var near = approximate_predict_device(ctx, trace, res, q, nq, neighborhood, min_samples, tpb)
+    var near = approximate_predict_device(ctx, trace, res, q, nq, neighborhood, min_samples, tpb, metric)
     ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutAnyOrigin](unsafe_from_address=labels_out), src_buf=near.labels)
     ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=probs_out), src_buf=near.probabilities)
     ctx.synchronize()
