@@ -1,15 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""FP8 OPERANDS OF A MATRIX PRODUCT: the one body (lane w950, 2026-12-26; docs/plans/OPEN_WORK_0.9.2.md section E1c).
-The host column (gemm/host/fp8_host.mojo) and the device kernels (gemm/fp8_device.mojo) inline these functions, so their
-bits agree by construction. A leaf: it imports the element cells (gemm/mx_cells.mojo), the float32 product's fold
-(gemm/checks/gemm_fold.mojo) and its two seams (checks/numerics.mojo `ftz`, checks/rtf_seam.mojo `rtf_mul_add`), and no
-GPU module.
+"""REDUCED OPERANDS OF A MATRIX PRODUCT, FP8 AND EVERY OTHER FORMAT: the one body (lane w950, 2026-12-26, FP8; lane w970,
+2026-12-27, the others; docs/plans/OPEN_WORK_0.9.2.md section E1c). The host column (gemm/host/operand_host.mojo) and the
+device kernels (gemm/operand_device.mojo) inline these functions, so their bits agree by construction. A leaf: it imports
+the element cells (gemm/mx_cells.mojo), the shared accumulations (gemm/fold_cell.mojo: the float32 fold of
+linalg.matmul_bf16, the exact sum of linalg.matmul_int8 and matmul_int15), the low-bit profiles' seams and no GPU module.
+A name that begins with `fp8_` came with FP8 and serves every kind it is given.
 
-UNTANGLED. The table mojolearn.fp8.functions.v1 (gemm/fp8_fn_entry.mojo) is a library unit of its own (capi/split/unit_fpeight.mojo: unit `fpeight`, a unit name holds letters only):
-the float32 product's kernels, tables and entries import nothing of these files, so an edit here rebuilds that unit and
-no unit of the float32 product. This file reads the fold, the leaf rule and the two seams, which that product reads too.
+UNTANGLED. The table mojolearn.fp8.functions.v1 (gemm/operand_fn_entry.mojo) is a library unit of its own
+(capi/split/unit_operands.mojo) and the multi-layer perceptron's reduced-format tables are another
+(capi/split/unit_operandsnn.mojo): the float32 product's kernels, tables and entries import nothing of this file, so an
+edit here rebuilds those two units and no unit of the float32 product or of the float32 models.
 
 THE DEFINITION, once. An FP8 operand is an array of uint8 element codes in ONE element format, MX_E4M3 or MX_E5M2
 exactly as gemm/mx_cells.mojo defines them, with ONE scale byte for the whole tensor: s = 0 .. 254 stands for 2^(s - 127),
@@ -42,10 +44,10 @@ operand, step or partial is subnormal or overflows, and the float32 profile flus
 5b), which a factored scale would not see.
 
 WHAT IS SHARED WITH THE float32 PRODUCT, and what is not. Shared, one body: the fold (`_fold_push`, `_fold_drain`), the
-leaf rule (`contract_partition`, `_leaf_bounds`, `_leaf_at`), the step (`rtf_mul_add`) and the flush (`ftz`). Restated
-here: the four statements of the leaf loop, as the bfloat16 product restates them
-(gemm/checks/gemm_lowbit.mojo `identical_gemm_bf16w_flat_kernel`), because `_flat_cell_body` loads its operands through
-float32 pointers: giving it a second kind of load would be an edit of the float32 kernel's code. An operand's pointer
+leaf rule (`contract_partition`, `_leaf_bounds`, `_leaf_at_block`), the step (`rtf_mul_add`) and the flush (`ftz`). The
+leaf loop over them stands once for every widened operand, linalg.matmul_bf16's included (gemm/fold_cell.mojo
+`fold_cell`), and once more in `_flat_cell_body`, which loads its operands through float32 pointers: giving it a second
+kind of load would be an edit of the float32 kernel's code. An operand's pointer
 has its own storage type (uint8 codes, uint32 words of float32 numbers): none is recast. The operand strides
 (`fp8_strides`) restate `gemm_operand_strides`, which lives in that same GPU module; the check compares the two.
 
@@ -78,21 +80,31 @@ the bits are the same on every column.
   OPERAND_I15 (7) int16, -16383 .. 16383      `quantize_int15_value` (clause W-2)           `int15_row_exponent` (W-1), the same
 
 THE ACCUMULATION. Kinds 0 .. 5: float32, `fp8_cell` above: the float32 profile's leaves and tree. Kinds 6 and 7:
-EXACT integers, `operand_int_cell`: the int8 products in Int32 (k steps of at most 127 * 127 stay below 2^31 for k up to
-INT8_MAX_K = 131072, and a longer product is refused), the int15 products in Int64 (INT15_MAX_K = 65536, the int15
-profile's bound); an exact sum has no order, so no fold is stated. Float32 enters once, at the rescale: the profile's own
-seam (`dequant_int8_pinned`, `dequant_int15_pinned`) of the sum at the exponent e_a + e_b.
+EXACT integers, `operand_int_cell`: the int8 products in Int32 (k steps of at most 127 * 127 = 16129 stay below 2^31 for
+k up to INT8_MAX_K = 131072: 2114060288; a longer product is refused), the int15 products in Int64 (INT15_MAX_K = 65536,
+the int15 profile's bound); an exact sum has no order, so no fold is stated. Int64 additions are what the int15 flat plan
+of linalg.matmul_int15 asks of every GPU, Apple's included (gemm/checks/gemm_int15.mojo). Float32 enters once, at the
+rescale: the profile's own seam (`dequant_int8_pinned`, `dequant_int15_pinned`) of the sum at the exponent e_a + e_b.
 
-WHY ONE EXPONENT A TENSOR FOR THE INTEGER FORMATS, where linalg.matmul_int8 has one a row: the reason of WHY ONE SCALE A
-TENSOR above. A row's exponent belongs to one orientation of the operand; a layer's backward reads the same tensor
-transposed, where the rows' exponents would differ along the sum and the sum would no longer be one integer.
+int8 IS ONE DEFINITION with linalg.matmul_int8 (the profile int8i32.v1, and int15 with linalg.matmul_int15's): a code q
+stands for q 2^e, e from the largest magnitude of the group of elements that shares it, the same rounding, the same sum
+(gemm/fold_cell.mojo `int_sum`) and the same rescale at e_a + e_b. What differs is the GROUP: a row there (one exponent
+for each row of `quantize_int8`'s answer), the whole tensor here, which is that rule with the tensor as its one row.
+
+WHY ONE EXPONENT A TENSOR HERE: the reason of WHY ONE SCALE A TENSOR above. A row's exponent belongs to one orientation
+of the operand; a layer's backward reads the same tensor transposed, where the rows' exponents would differ along the sum
+and the sum would no longer be one integer.
 A power of two keeps `q 2^e` exact, and one a tensor makes all three products of a layer integer sums.
 
-THE bfloat16 PRODUCT IS THE PROFILE mojolearn.identical.gemm.bf16f32.v1 (gemm/IDENTICAL_LOWBIT_CONTRACT.md): the same
-widening function (`bf16_bits_to_f32`), the same fold, the same step and flush as
-gemm/checks/gemm_lowbit.mojo `identical_gemm_bf16w_flat_kernel`, which linalg.matmul_bf16 launches. That kernel's text is
-not replaced by this cell: it is compiled with the float32 product's units, which import nothing of these files (module
-note, UNTANGLED), and checks/native_tests/operand_formats_check.mojo compares the two on shapes that cross a leaf."""
+THE ENDS OF THE INTEGER FORMATS, which a gradient can reach. A tensor that holds a NaN has the exponent word
+OPERAND_EXPONENT_NAN and every cell it enters is NaN: an integer has no NaN code, and one read as 0 would turn a diverged
+weight into a number. (A caller of linalg.quantize_int8 meets the profile's own rule: a NaN is the code 0.) The int15
+profile's seams stop at the ends of 2^e as a float32 (its contract, W-2 and W-7: below 2^-126 the product is 0, above
+2^127 a zero is a NaN, and a tensor whose largest magnitude is below 2^-114 has no scale); a training product goes on
+there exactly, as the int8 seams do (`operand_int15_code`, `operand_int15_rescale`): in range they are the profile's.
+
+THE bfloat16 PRODUCT IS THE PROFILE mojolearn.identical.gemm.bf16f32.v1 (gemm/IDENTICAL_LOWBIT_CONTRACT.md), and on a
+device it is linalg.matmul_bf16's own kernel (gemm/bf16_kernel.mojo); the host's cell is the same `fold_cell`."""
 # PROVENANCE: ~/mojolearn-evidence/w950/PROVENANCE.md. The element formats and the scale type are those gemm/mx_cells.mojo
 # took from the "OCP Microscaling Formats (MX) Specification", Version 1.0 (sections 5.1, 5.3.1, 5.4.1, 6.3), through that
 # file's functions; nothing of it is restated here. The public ONNX page "Float stored in 8 bits" (ONNX 1.25.0
@@ -102,11 +114,10 @@ note, UNTANGLED), and checks/native_tests/operand_formats_check.mojo compares th
 # MAX-licensed material was read.
 from std.memory import bitcast
 
-from checks.numerics import bf16_bits_to_f32, f32_to_bf16_bits_rne, ftz, int8_row_exponent
+from checks.numerics import f32_to_bf16_bits_rne, ftz, identical_mul, int8_row_exponent, pow2_f32
 from checks.numerics_int15 import dequant_int15_pinned, int15_row_exponent, quantize_int15_value
-from checks.rtf_seam import rtf_mul_add
-from gemm.checks.gemm_fold import GEMM_FOLD_SLOTS, _fold_drain, _fold_push, _leaf_at, _leaf_bounds
 from gemm.contract import INT15_MAX_K, INT8_MAX_K, OP_NN, OP_NT, OP_TN
+from gemm.fold_cell import FoldLoad, WordLoad, fold_cell, int_sum
 from gemm.int8_seams import dequant_int8_pinned, quantize_int8_value
 from gemm.mx_cells import (
     MX_E2M1, MX_E4M3, MX_E5M2, MX_F16, MX_MAX_COUNT, mx_least_scale_byte, mx_limit, mx_pack_value, mx_scale_byte,
@@ -124,17 +135,20 @@ comptime OPERAND_I15 = 7
 
 #: how a tensor's largest magnitude is scanned (`fp8_largest`): the 8-bit formats' rule (an infinity counts as float32's
 #: largest finite value, a NaN as nothing); the same with a NaN winning (MX_E2M1, which has no NaN code: the answer is
-#: then the word 0xFFFFFFFF); the integer formats' absmax (after the flush, which an infinity wins and a NaN never does:
-#: contract L-3)
+#: then the word 0xFFFFFFFF); the integer formats' absmax (contract L-3: after the flush, an infinity wins), a NaN winning
+#: over all with that same word (the integer formats have no NaN code either)
 comptime OPERAND_SCAN_FINITE = 0
 comptime OPERAND_SCAN_NAN = 1
 comptime OPERAND_SCAN_ABSMAX = 2
+#: the exponent word of an integer tensor that holds a NaN (no tensor of numbers has it: an exponent lies in -139 .. 122)
+comptime OPERAND_EXPONENT_NAN = UInt32(0x7FFFFFFF)
 
 comptime _FP8_MAGNITUDE = UInt32(0x7FFFFFFF)
 comptime _FP8_INFINITY = UInt32(0x7F800000)
 comptime _FP8_LARGEST = UInt32(0x7F7FFFFF)
 comptime _FP8_SMALLEST_NORMAL = UInt32(0x00800000)
 comptime _FP8_ANY_NAN = UInt32(0xFFFFFFFF)
+comptime _FP8_NAN = UInt32(0x7FC00000)
 
 
 @always_inline
@@ -212,25 +226,32 @@ def fp8_strides(op: Int, m: Int, n: Int, k: Int) -> Tuple[Int, Int, Int, Int]:
 def fp8_load[o: MutOrigin, T: DType, //, KIND: Int](
     operand: MutPointer[Scalar[T], o], index: Int, scale: UInt32
 ) -> Float32:
-    """Element `index` of an operand as the float32 product reads one: decoded (`mx_unpack_value`, exact), then flushed
-    (seams 5a and 5b). `operand` holds one code byte an element (T uint8), or, KIND FP8_F32, the words of float32 numbers
-    (T uint32; `scale` is then not read). The pointer has the operand's own storage type: no pointer is recast.
-    The other floating kinds (module note): MX_E2M1 is two codes a byte (T uint8), element `index` in byte `index` // 2,
-    the even one in the low four bits; MX_F16 and OPERAND_BF16 are one uint16 a code, the bfloat16 one widened by the
-    low-bit profile's own function and without a scale."""
-    comptime assert (T == DType.uint32) == (KIND == FP8_F32), "an FP8 operand is uint8 codes, a float32 one uint32 words"
-    comptime assert (T == DType.uint16) == (KIND == MX_F16 or KIND == OPERAND_BF16), "a 16-bit operand is uint16 codes"
-    comptime assert KIND != OPERAND_I8 and KIND != OPERAND_I15, "an integer operand is read by operand_int_cell"
+    """Element `index` of an operand of scaled codes as the float32 product reads one: decoded (`mx_unpack_value`, exact),
+    then flushed (seams 5a and 5b). `operand` holds one code an element (T uint8, or uint16 for MX_F16), or, KIND MX_E2M1,
+    two codes a byte: element `index` in byte `index` // 2, the even one in the low four bits. The pointer has the
+    operand's own storage type: no pointer is recast."""
+    comptime assert KIND == MX_E4M3 or KIND == MX_E5M2 or KIND == MX_E2M1 or KIND == MX_F16, "a kind of scaled codes"
+    comptime assert (T == DType.uint16) == (KIND == MX_F16), "a binary16 operand is uint16 codes, any other uint8"
     comptime if KIND == MX_E2M1:
         var pair = operand.unsafe_load(index >> 1).cast[DType.uint32]()
         return ftz(bitcast[DType.float32](mx_unpack_value[KIND](pair >> UInt32(4 * (index & 1)), scale)))
-    var word = operand.unsafe_load(index).cast[DType.uint32]()
-    comptime if KIND == OPERAND_BF16:
-        return ftz(bf16_bits_to_f32(word.cast[DType.uint16]()))
-    comptime if KIND == FP8_F32:
-        return ftz(bitcast[DType.float32](word))
     else:
+        var word = operand.unsafe_load(index).cast[DType.uint32]()
         return ftz(bitcast[DType.float32](mx_unpack_value[KIND](word, scale)))
+
+
+struct CodeLoad[KIND: Int](FoldLoad):
+    """How the shared cell reads an operand of a floating KIND: scaled codes by `fp8_load`; the two kinds without a scale,
+    float32 words (T uint32) and bfloat16 codes (T uint16), as every bfloat16 product reads them."""
+
+    @staticmethod
+    @always_inline
+    def at[o: MutOrigin, T: DType, //](operand: MutPointer[Scalar[T], o], index: Int, scale: UInt32) -> Float32:
+        comptime if Self.KIND == FP8_F32 or Self.KIND == OPERAND_BF16:
+            comptime assert (T == DType.uint32) == (Self.KIND == FP8_F32), "float32 words are uint32, bfloat16 codes uint16"
+            return WordLoad.at(operand, index, scale)
+        else:
+            return fp8_load[Self.KIND](operand, index, scale)
 
 
 @always_inline
@@ -248,20 +269,32 @@ def fp8_cell[oa: MutOrigin, ob: MutOrigin, TA: DType, TB: DType, //, KA: Int, KB
     leaves: Int,
 ) -> Float32:
     """C[i, j]: `a_row` = i * a_si, `b_col` = j * b_sj; `leaf`, `leaves`: `contract_partition(k)`. The float32 profile's
-    cell (module note), its two loads decoded."""
-    var stack = SIMD[DType.float32, GEMM_FOLD_SLOTS](0.0)
-    var occ = 0
-    for t in range(leaves):
-        var bounds = _leaf_bounds(_leaf_at(t, leaves), leaf, k)
-        var acc = Float32(0.0)
-        for p in range(bounds[0], bounds[1]):
-            acc = rtf_mul_add(
-                fp8_load[KA](a, a_row + p * a_sp, a_scale),
-                fp8_load[KB](b, p * b_sp + b_col, b_scale),
-                acc,
-            )
-        _ = _fold_push(stack, occ, ftz(acc))
-    return ftz(_fold_drain(stack, occ))
+    cell (module note; gemm/fold_cell.mojo `fold_cell`), its two loads decoded."""
+    return fold_cell[CodeLoad[KA], CodeLoad[KB]](a, b, a_scale, b_scale, a_row, a_sp, b_col, b_sp, k, leaf, leaves, 0)
+
+
+@always_inline
+def operand_int15_code(x: Float32, e: Int) -> Int16:
+    """The int15 code of `x` at the tensor's exponent `e`: the profile's (`quantize_int15_value`, clause W-2), and for
+    e below -127, where 2^-e is no float32, the profile's of x 2^64 at e + 64: exact on a normal x, which there is below
+    2^-114 (module note, THE ENDS)."""
+    if e < -127:
+        return quantize_int15_value(identical_mul(ftz(x), pow2_f32(64)), e + 64)
+    return quantize_int15_value(x, e)
+
+
+@always_inline
+def operand_int15_rescale(total: Int64, e_sum: Int) -> Float32:
+    """The float32 of `total` 2^e_sum, flushed: the profile's (`dequant_int15_pinned`, clauses W-6 and W-7) where 2^e_sum
+    is a normal float32. Outside: a zero is zero, above it is the infinity of its sign, below it is scaled in two exact
+    steps, as gemm/int8_seams.mojo `dequant_int8_pinned` does (|total| < 2^44, so under 2^-190 it flushes to zero)."""
+    if e_sum >= -126 and e_sum <= 127:
+        return dequant_int15_pinned(total, e_sum)
+    if total == Int64(0):
+        return Float32(0.0)
+    if e_sum > 127:
+        return dequant_int15_pinned(total, 128)
+    return ftz(identical_mul(dequant_int15_pinned(total, max(e_sum + 64, -126)), pow2_f32(-64)))
 
 
 @always_inline
@@ -278,25 +311,18 @@ def operand_int_cell[oa: MutOrigin, ob: MutOrigin, T: DType, //, KIND: Int](
 ) -> Float32:
     """C[i, j] of two integer operands of one kind (OPERAND_I8: T int8; OPERAND_I15: T int16): the exact sum over p of
     A[a_row + p * a_sp] * B[p * b_sp + b_col], then the profile's rescale at the exponent e_a + e_b, each the Int32 a pack
-    left as a word (module note, THE ACCUMULATION). Every step is one Int32 product (at most 16383 * 16383 < 2^28); the
-    int8 sum is Int32 (the caller holds k <= INT8_MAX_K), the int15 sum Int64 with additions only, as the int15 profile's
-    flat plan (gemm/checks/gemm_int15.mojo `identical_gemm_int15_flat_kernel`). An exact sum has no order."""
+    left as a word (module note, THE ACCUMULATION). The sum is gemm/fold_cell.mojo `int_sum`, the flat plans' of
+    linalg.matmul_int8 and matmul_int15 (the caller holds k within `operand_max_k`). NaN when an operand holds one."""
     comptime assert KIND == OPERAND_I8 or KIND == OPERAND_I15, "operand_int_cell reads integer codes"
     comptime assert (T == DType.int8) == (KIND == OPERAND_I8), "int8 codes are int8, int15 codes int16"
     comptime assert (T == DType.int16) == (KIND == OPERAND_I15), "int8 codes are int8, int15 codes int16"
+    if a_exponent == OPERAND_EXPONENT_NAN or b_exponent == OPERAND_EXPONENT_NAN:
+        return bitcast[DType.float32](_FP8_NAN)
     var e_sum = Int(bitcast[DType.int32](a_exponent)) + Int(bitcast[DType.int32](b_exponent))
     comptime if KIND == OPERAND_I15:
-        var wide = Int64(0)
-        for p in range(k):
-            wide += Int64(
-                a.unsafe_load(a_row + p * a_sp).cast[DType.int32]() * b.unsafe_load(p * b_sp + b_col).cast[DType.int32]()
-            )
-        return dequant_int15_pinned(wide, e_sum)
+        return operand_int15_rescale(int_sum[DType.int64](a, b, a_row, a_sp, b_col, b_sp, k), e_sum)
     else:
-        var acc = Int32(0)
-        for p in range(k):
-            acc += a.unsafe_load(a_row + p * a_sp).cast[DType.int32]() * b.unsafe_load(p * b_sp + b_col).cast[DType.int32]()
-        return dequant_int8_pinned(acc, e_sum)
+        return dequant_int8_pinned(int_sum[DType.int32](a, b, a_row, a_sp, b_col, b_sp, k), e_sum)
 
 
 @always_inline
@@ -309,12 +335,14 @@ def fp8_largest[o: MutOrigin, //, SCAN: Int = OPERAND_SCAN_FINITE](
     SCAN (OPERAND_SCAN_*, a compile-time choice; the 8-bit formats' is the default and the statements above):
     OPERAND_SCAN_NAN answers 0xFFFFFFFF when a word is a NaN, and that word read again is a NaN, so the runs' answers
     fold by the same scan; OPERAND_SCAN_ABSMAX is the integer formats' absmax as a word: a subnormal counts as zero (the
-    flush), an infinity wins, a NaN never does (`quantize_rows_int8`'s scan)."""
+    flush), an infinity wins (`quantize_rows_int8`'s scan), and a NaN answers 0xFFFFFFFF as OPERAND_SCAN_NAN's does."""
     var largest = UInt32(0)
     for i in range(first, first + count):
         var magnitude = words.unsafe_load(i) & _FP8_MAGNITUDE
         comptime if SCAN == OPERAND_SCAN_ABSMAX:
-            if magnitude <= _FP8_INFINITY and magnitude >= _FP8_SMALLEST_NORMAL:
+            if magnitude > _FP8_INFINITY:
+                largest = _FP8_ANY_NAN
+            elif magnitude >= _FP8_SMALLEST_NORMAL:
                 largest = max(largest, magnitude)
         elif SCAN == OPERAND_SCAN_NAN:
             if magnitude <= _FP8_INFINITY:
@@ -347,7 +375,11 @@ def operand_scale[KIND: Int](largest: UInt32) -> UInt32:
     largest magnitude, over the element's largest power of two), with two ends of it stated: MX_F16 never below scale
     byte 2 (gemm/mx_cells.mojo `mx_least_scale_byte`), and MX_E2M1's NaN scale 255 for a tensor that holds a NaN. For
     an integer kind the word is its profile's exponent, an Int32 (`int8_row_exponent`, `int15_row_exponent` of the
-    absmax). OPERAND_BF16 has no scale: the word is 0 and nothing reads it."""
+    absmax), or OPERAND_EXPONENT_NAN for a tensor that holds a NaN. OPERAND_BF16 has no scale: the word is 0 and nothing
+    reads it."""
+    comptime if operand_is_integer(KIND):
+        if largest > _FP8_INFINITY:
+            return OPERAND_EXPONENT_NAN
     comptime if KIND == OPERAND_I8:
         return bitcast[DType.uint32](Int32(int8_row_exponent(bitcast[DType.float32](largest))))
     elif KIND == OPERAND_I15:
@@ -372,7 +404,7 @@ def operand_pack_word[KIND: Int](word: UInt32, scale: UInt32, limit: UInt32) -> 
     comptime if KIND == OPERAND_I8:
         return quantize_int8_value(bitcast[DType.float32](word), Int(bitcast[DType.int32](scale))).cast[DType.uint32]()
     elif KIND == OPERAND_I15:
-        return quantize_int15_value(bitcast[DType.float32](word), Int(bitcast[DType.int32](scale))).cast[DType.uint32]()
+        return operand_int15_code(bitcast[DType.float32](word), Int(bitcast[DType.int32](scale))).cast[DType.uint32]()
     elif KIND == OPERAND_BF16:
         return f32_to_bf16_bits_rne(bitcast[DType.float32](word)).cast[DType.uint32]()
     else:
@@ -394,8 +426,12 @@ def operand_pack_run[oc: MutOrigin, ox: MutOrigin, T: DType, //, KIND: Int](
                 high = operand_pack_word[KIND](x.unsafe_load(2 * at + 1), scale, limit)
             codes.unsafe_store(at, (low | (high << 4)).cast[T]())
     else:
+        var s = scale
+        comptime if operand_is_integer(KIND):
+            if s == OPERAND_EXPONENT_NAN:  # the codes of a tensor that holds a NaN are read by no sum: any exponent does
+                s = UInt32(0)
         for i in range(first, last):
-            codes.unsafe_store(i, operand_pack_word[KIND](x.unsafe_load(i), scale, limit).cast[T]())
+            codes.unsafe_store(i, operand_pack_word[KIND](x.unsafe_load(i), s, limit).cast[T]())
 
 
 def _fp8_kind_check(who: String, name: String, kind: Int, scale: Int) raises:

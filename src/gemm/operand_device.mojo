@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""FP8 OPERANDS OF A MATRIX PRODUCT on a GPU column (lane w950, 2026-12-26): the product and the two conversions of the
-table mojolearn.fp8.functions.v1 (gemm/fp8_fn_entry.mojo), the device twin of gemm/host/fp8_host.mojo over the same
-body, gemm/fp8_cells.mojo, which has the definition.
+"""REDUCED OPERANDS OF A MATRIX PRODUCT on a GPU column (lane w950, 2026-12-26, FP8; lane w970, 2026-12-27, every format):
+the products and the two conversions of the table mojolearn.fp8.functions.v1 (gemm/operand_fn_entry.mojo), the device twin
+of gemm/host/operand_host.mojo over the same body, gemm/operand_cells.mojo, which has the definition.
 
 THE PRODUCT is one launch, one thread a cell of C (the float32 profile's flat plan: gemm/checks/gemm_identical.mojo
-`identical_gemm_flat_kernel`). Each thread decodes the elements of its row of op(A) and its column of op(B) as it loads
+`identical_gemm_flat_kernel`); on the Apple column a very large one is several, with a wait between two, because macOS
+ends a launch that holds the GPU for seconds (gemm/launch_slices.mojo). Each thread decodes the elements of its row of op(A) and its column of op(B) as it loads
 them: no float32 image of an operand exists on the device, and nothing comes to the host. The kinds of the two operands
 (MX_E4M3, MX_E5M2, FP8_F32) and their storage types are compile-time parameters of the kernel, chosen once a call. A
 float32 operand is read as uint32 words, so no load can flush a subnormal before the body's own flush.
@@ -27,9 +28,10 @@ this family's queue, the session's (core/session_queue.mojo; core/device_lent.mo
 read where it lies and such an answer is written where it stays. to_fp8's scale comes to the host with the call's one
 wait: it is an integer of the answer. State: none.
 
-THE OTHER OPERAND FORMATS (lane w970, 2026-12-27; gemm/fp8_cells.mojo has the table): the pack's kernels take the
-kind's scan, scale and codes (a kind without a scale is the pack's launch alone), `fp8_gemm_kernel` reads every floating
-kind through the same cell, and `operand_int_gemm_kernel` is the exact integer product. `operand_product_native` packs
+THE OTHER OPERAND FORMATS (lane w970, 2026-12-27; gemm/operand_cells.mojo has the table): the pack's kernels take the
+kind's scan, scale and codes (a kind without a scale is the pack's launch alone), `fp8_gemm_kernel` reads every scaled
+floating kind through the same cell, two bfloat16 operands go to linalg.matmul_bf16's own kernel (gemm/bf16_kernel.mojo),
+and `operand_int_gemm_kernel` is the exact integer product. `operand_product_native` packs
 two float32 arrays by one format's rule and multiplies them: the launches a layer of a multi-layer perceptron with that
 operand format enqueues (sequence/operand_mlp_step.mojo)."""
 from std.memory import bitcast
@@ -40,8 +42,10 @@ from core.device_lent import answer_land, answer_words, lent_words
 from core.member_dtypes import MEMBER_F32, MEMBER_U8
 from core.neural_context import process_ctx
 from core.session_queue import XDECOMP_CTX_SLOT
+from gemm.bf16_kernel import bf16_gemm_enqueue
 from gemm.checks.gemm_fold import contract_partition
-from gemm.fp8_cells import (
+from gemm.launch_slices import SLICE_STEPS_DECODED, SLICE_STEPS_INTEGER, launch_slice_cells
+from gemm.operand_cells import (
     FP8_F32, OPERAND_BF16, OPERAND_I15, OPERAND_I8, fp8_cell, fp8_convert_check, fp8_gemm_check, fp8_largest,
     fp8_strides, operand_code_count, operand_has_scale, operand_int_cell, operand_is_integer, operand_limit,
     operand_pack_run, operand_product_check, operand_scale, operand_scan,
@@ -70,7 +74,6 @@ def fp8_gemm_kernel[KA: Int, KB: Int, TA: DType, TB: DType](
     b: MutPointer[Scalar[TB], MutAnyOrigin],
     a_scale: _U32,
     b_scale: _U32,
-    m_in: Int32,
     n_in: Int32,
     k_in: Int32,
     leaf_in: Int32,
@@ -79,13 +82,16 @@ def fp8_gemm_kernel[KA: Int, KB: Int, TA: DType, TB: DType](
     a_sp_in: Int32,
     b_sp_in: Int32,
     b_sj_in: Int32,
+    cell0_in: Int32,
+    cell1_in: Int32,
 ):
-    """Cell (i, j) of C: one thread a cell. `leaf_in`, `leaves_in`: `contract_partition(k)`, from nowhere else. Word 0 of
-    `a_scale` and of `b_scale`: the operands' scale bytes (not read by the body for a float32 operand)."""
-    var cell = _gid()
-    var n = Int(n_in)
-    if cell >= Int(m_in) * n:
+    """Cell (i, j) of C, one thread a cell, for the cells `[cell0, cell1)`. `leaf_in`, `leaves_in`:
+    `contract_partition(k)`, from nowhere else. Word 0 of `a_scale` and of `b_scale`: the operands' scale bytes (not read
+    by the body for a float32 operand)."""
+    var cell = Int(cell0_in) + _gid()
+    if cell >= Int(cell1_in):
         return
+    var n = Int(n_in)
     var i = cell // n
     var j = cell - i * n
     c.unsafe_store(
@@ -101,7 +107,7 @@ def fp8_gemm_kernel[KA: Int, KB: Int, TA: DType, TB: DType](
 
 def fp8_largest_kernel[SCAN: Int](dst: _U32, src: _U32, count_in: Int32):
     """Word r of `dst`: the largest finite magnitude of run r of the `count_in` words of `src`, by the scan SCAN of
-    the tensor's kind (gemm/fp8_cells.mojo OPERAND_SCAN_*: the 8-bit formats' is OPERAND_SCAN_FINITE)."""
+    the tensor's kind (gemm/operand_cells.mojo OPERAND_SCAN_*: the 8-bit formats' is OPERAND_SCAN_FINITE)."""
     var first = _gid() * FP8_RUN
     var count = Int(count_in)
     if first >= count:
@@ -137,21 +143,22 @@ def operand_int_gemm_kernel[KIND: Int, T: DType](
     b: MutPointer[Scalar[T], MutAnyOrigin],
     a_exponent: _U32,
     b_exponent: _U32,
-    m_in: Int32,
     n_in: Int32,
     k_in: Int32,
     a_si_in: Int32,
     a_sp_in: Int32,
     b_sp_in: Int32,
     b_sj_in: Int32,
+    cell0_in: Int32,
+    cell1_in: Int32,
 ):
-    """Cell (i, j) of C for two integer operands of one kind: one thread a cell, the exact integer sum and its rescale
-    (gemm/fp8_cells.mojo `operand_int_cell`). Word 0 of `a_exponent` and of `b_exponent`: the operands' exponents, as a
-    pack left them."""
-    var cell = _gid()
-    var n = Int(n_in)
-    if cell >= Int(m_in) * n:
+    """Cell (i, j) of C for two integer operands of one kind, one thread a cell, for the cells `[cell0, cell1)`: the exact
+    integer sum and its rescale (gemm/operand_cells.mojo `operand_int_cell`). Word 0 of `a_exponent` and of `b_exponent`:
+    the operands' exponents, as a pack left them."""
+    var cell = Int(cell0_in) + _gid()
+    if cell >= Int(cell1_in):
         return
+    var n = Int(n_in)
     var i = cell // n
     var j = cell - i * n
     c.unsafe_store(
@@ -193,18 +200,31 @@ def fp8_gemm_enqueue[KA: Int, KB: Int, TA: DType, TB: DType](
     b_sp: Int,
     b_sj: Int,
 ) raises:
-    """THE product's one launch, enqueued (the caller waits): C[i, j] = sum over p of A[i * a_si + p * a_sp] *
+    """THE product's launch, enqueued (the caller waits): C[i, j] = sum over p of A[i * a_si + p * a_sp] *
     B[p * b_sp + j * b_sj], m x n cells of k steps each, into the float32 words of `product`. An operand of kind FP8_F32 is
-    the uint32 words of float32 numbers (TA or TB uint32), any other kind uint8 codes whose scale byte is word 0 of its
-    scale buffer. Five distinct buffers: a launch takes no buffer twice."""
-    var partition = contract_partition(k)
-    ctx.enqueue_function[fp8_gemm_kernel[KA, KB, TA, TB]](
-        product.unsafe_ptr(), left.unsafe_ptr(), right.unsafe_ptr(), left_scale.unsafe_ptr(), right_scale.unsafe_ptr(),
-        Int32(m), Int32(n), Int32(k), Int32(partition[0]), Int32(partition[1]), Int32(a_si), Int32(a_sp), Int32(b_sp),
-        Int32(b_sj),
-        grid_dim=(_blocks(m * n), 1, 1),
-        block_dim=(FP8_TPB, 1, 1),
-    )
+    the uint32 words of float32 numbers (TA or TB uint32), any other kind codes of its storage type whose scale byte is
+    word 0 of its scale buffer; two bfloat16 operands, which have no scale, are linalg.matmul_bf16's kernel
+    (gemm/bf16_kernel.mojo). Five distinct buffers: a launch takes no buffer twice."""
+    comptime if KA == OPERAND_BF16 or KB == OPERAND_BF16:
+        comptime assert KA == KB, "a bfloat16 operand is multiplied by a bfloat16 operand here"
+        bf16_gemm_enqueue[False](ctx, product, left, right, m, n, k, a_si, a_sp, b_sp, b_sj)
+    else:
+        var partition = contract_partition(k)
+        var cells = m * n
+        var per = launch_slice_cells(cells, k, SLICE_STEPS_DECODED, FP8_TPB)
+        var cell0 = 0
+        while cell0 < cells:  # driver-loop: over launches (one but for a very large product on Apple)
+            var cell1 = min(cell0 + per, cells)
+            ctx.enqueue_function[fp8_gemm_kernel[KA, KB, TA, TB]](
+                product.unsafe_ptr(), left.unsafe_ptr(), right.unsafe_ptr(), left_scale.unsafe_ptr(),
+                right_scale.unsafe_ptr(), Int32(n), Int32(k), Int32(partition[0]), Int32(partition[1]), Int32(a_si),
+                Int32(a_sp), Int32(b_sp), Int32(b_sj), Int32(cell0), Int32(cell1),
+                grid_dim=(_blocks(cell1 - cell0), 1, 1),
+                block_dim=(FP8_TPB, 1, 1),
+            )
+            cell0 = cell1
+            if cell0 < cells:
+                ctx.synchronize()
 
 
 @always_inline
@@ -234,15 +254,24 @@ def operand_int_gemm_enqueue[KIND: Int, T: DType](
     b_sp: Int,
     b_sj: Int,
 ) raises:
-    """THE product of two integer operands of one kind, one launch, enqueued (the caller waits): `fp8_gemm_enqueue`'s
+    """THE product of two integer operands of one kind, enqueued (the caller waits): `fp8_gemm_enqueue`'s
     request with integer codes (OPERAND_I8: T int8; OPERAND_I15: T int16) and the exponent words a pack left. The
-    caller holds k within the kind's bound (gemm/fp8_cells.mojo `operand_max_k`). Five distinct buffers."""
-    ctx.enqueue_function[operand_int_gemm_kernel[KIND, T]](
-        product.unsafe_ptr(), left.unsafe_ptr(), right.unsafe_ptr(), left_exponent.unsafe_ptr(),
-        right_exponent.unsafe_ptr(), Int32(m), Int32(n), Int32(k), Int32(a_si), Int32(a_sp), Int32(b_sp), Int32(b_sj),
-        grid_dim=(_blocks(m * n), 1, 1),
-        block_dim=(FP8_TPB, 1, 1),
-    )
+    caller holds k within the kind's bound (gemm/operand_cells.mojo `operand_max_k`). Five distinct buffers."""
+    var cells = m * n
+    var per = launch_slice_cells(cells, k, SLICE_STEPS_INTEGER, FP8_TPB)
+    var cell0 = 0
+    while cell0 < cells:  # driver-loop: over launches (one but for a very large product on Apple)
+        var cell1 = min(cell0 + per, cells)
+        ctx.enqueue_function[operand_int_gemm_kernel[KIND, T]](
+            product.unsafe_ptr(), left.unsafe_ptr(), right.unsafe_ptr(), left_exponent.unsafe_ptr(),
+            right_exponent.unsafe_ptr(), Int32(n), Int32(k), Int32(a_si), Int32(a_sp), Int32(b_sp), Int32(b_sj),
+            Int32(cell0), Int32(cell1),
+            grid_dim=(_blocks(cell1 - cell0), 1, 1),
+            block_dim=(FP8_TPB, 1, 1),
+        )
+        cell0 = cell1
+        if cell0 < cells:
+            ctx.synchronize()
 
 
 def fp8_pack_enqueue[ELEMENT: Int, T: DType](
@@ -259,7 +288,7 @@ def fp8_pack_enqueue[ELEMENT: Int, T: DType](
     """THE pack's five launches, enqueued (the caller waits, and keeps every buffer until then): the `count` float32
     words of `x` into `codes`, the tensor's scale byte into word 0 of `scale`. `first`, `second` and `top` are the
     levels' own words (`fp8_first_count`, `fp8_second_count`, 1); they are written before they are read.
-    ELEMENT is any packed kind of gemm/fp8_cells.mojo and T its codes' storage type (lane w970); a kind without a
+    ELEMENT is any packed kind of gemm/operand_cells.mojo and T its codes' storage type (lane w970); a kind without a
     scale (OPERAND_BF16) is one launch, the pack alone, and reads none of the four scale buffers."""
     comptime if operand_has_scale(ELEMENT):
         comptime SCAN = operand_scan(ELEMENT)
