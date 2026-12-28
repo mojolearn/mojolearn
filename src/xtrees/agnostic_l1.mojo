@@ -22,10 +22,17 @@ joins (the lowest index on a tie), the step goes to the next tie or to the first
 lasso, which drops it there). Its tolerances are scikit-learn's: the path ends when the correlation over 2 m is within
 the float32 epsilon of the penalty, and a feature whose pivot is below 1e-7 is left out for good.
 
-UNITS AND ORDER. Every sum below is one unit's own chain in ascending index, binary64 on integer words
-(core/soft_f64.mojo), so the device (xtrees/agnostic_device.mojo `_kselect_core`, one thread a unit) and the host column
-(xtrees/agnostic_host.mojo, ascending units) write the same words. The rows' matrices are one unit a cell; the path and
-the regression are one unit an (explained row, output), a sequence by nature."""
+THE LINEAR ALGEBRA is one operation, the symmetric sweep (Goodnight 1979) of a feature into or out of the normal matrix:
+with the features A swept, S holds -inverse(H_AA), inverse(H_AA) H_AI and what is left of H_II. A joining feature is
+swept in and a dropped one out, the path's direction and every feature's correlation with it are one product of S and
+the signs, and both least squares (sigma^2's, and the regression on the kept features) are the sweeps of their features
+in turn. A sweep is a constant number of operations in each of the M x M cells, all of them independent.
+
+UNITS AND ORDER. A sum is one unit's own chain in ascending index, binary64 on integer words (core/soft_f64.mojo), so
+the device (xtrees/agnostic_device.mojo `_kselect_core`) and the host column (xtrees/agnostic_host.mojo `kselect_one`)
+write the same words. The rows' matrices are one unit a cell. An (explained row, output) has its own block of words and
+goes along its path in steps, every such pair at once: a unit a pair for the choices (M operations each), a unit a cell
+for the sweep, a unit a feature for the product."""
 from core.soft_f64 import (
     SF64_ZERO, SF64_ONE, SF64_SIGN, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_lt, sf64_gt, sf64_from_int, sf64_sqrt,
 )
@@ -37,23 +44,64 @@ comptime KL1_CRITERION = 2
 comptime KL1_LASSO = 3
 #: the path's step limit (LassoLarsIC's max_iter)
 comptime KL1_STEPS = 500
-#: float32's epsilon 2^-23, float32's smallest normal 2^-126, 1e-7, and 2^-50, as binary64 words
+#: float32's epsilon 2^-23, float32's smallest normal 2^-126, 1e-7 squared (a pivot is a square), and 2^-50, as
+#: binary64 words
 comptime _TOL = UInt64(0x3E80000000000000)
 comptime _TINY32 = UInt64(0x3810000000000000)
-comptime _DEGENERATE = UInt64(0x3E7AD7F29ABCAF48)
+comptime _DEGENERATE = UInt64(0x3D06849B86A12B9B)
 comptime _ROUNDING = UInt64(0x3CD0000000000000)
 
+# THE BLOCK of one (explained row, output): the M x M matrix S, eight vectors of M words, eight words; and int32 words,
+# three vectors of M and nine words.
+comptime _V_CV = 0      # each feature's product with the output
+comptime _V_COV = 1     # its correlation with what the path has not explained; the right side of a least squares
+comptime _V_BETA = 2
+comptime _V_PREV = 3    # beta before the last step
+comptime _V_KEEP = 4    # beta at the best step of the criterion; the smallest pivot a least squares takes, a feature
+comptime _V_DIR = 5
+comptime _V_SIGN = 6
+comptime _V_COL = 7     # the swept feature's column before its sweep
+comptime _X_TOP = 0     # the largest correlation
+comptime _X_PENALTY = 1
+comptime _X_LAST = 2    # the penalty before the last step
+comptime _X_REST = 3    # the residual sum of squares of the least squares, then sigma^2
+comptime _X_SPREAD = 4  # the output's sum of squares about its mean
+comptime _X_LEAST = 5
+comptime _I_STATE = 0   # 0 out, 1 in the path, 2 left out for good, 3 at zero and still swept in
+comptime _I_KEPT = 1
+comptime _I_SOLVED = 2  # its pivot was taken by the least squares
+comptime _J_RUNS = 0    # the path goes on
+comptime _J_PIVOT = 1   # the feature to sweep, or -1
+comptime _J_OUT = 2     # 1: out of S
+comptime _J_MOVES = 3   # 1: this turn makes a step
+comptime _J_STEPS = 4
+comptime _J_ACTIVE = 5
+comptime _J_DROPPED = 6  # 1: the last step ended where a coefficient reached zero
+comptime _J_HOLDS = 7   # 1: more of those to sweep out before the next step
+comptime _J_END = 8     # the last kept feature, which the regression's constraint eliminates; -1: none is kept
+
 
 @always_inline
-def kl1_words(M: Int, mode: Int) -> Int:
-    """The binary64 scratch words of one `kl1_select_unit` or `kl1_solve_unit`."""
-    return 8 * M + M * M + (KL1_STEPS + 1 if mode == KL1_CRITERION else 0)
+def kl1_words(M: Int) -> Int:
+    """The binary64 words of one block."""
+    return M * M + 8 * M + 8
 
 
 @always_inline
-def kl1_ints(M: Int, mode: Int) -> Int:
-    """Its int32 scratch words."""
-    return 2 * M + (KL1_STEPS + 1 if mode == KL1_CRITERION else 0)
+def kl1_ints(M: Int) -> Int:
+    """Its int32 words."""
+    return 3 * M + 9
+
+
+@always_inline
+def kl1_turns(mode: Int, limit: Int) -> Int:
+    """The most turns of a path: one a step, one a dropped feature (each joined in a step), and the one that ends it."""
+    return 2 * (KL1_STEPS if mode != KL1_FEATURES else limit) + 2
+
+
+@always_inline
+def kl1_runs(M: Int, iw: I32P) -> Bool:
+    return iw[unsafe_offset=3 * M + _J_RUNS] != 0
 
 
 # ------------------------------------------------------------- the doubled rows' matrices, one unit a cell
@@ -170,272 +218,366 @@ def kl1_center_unit(t: Int, M: Int, m: Int, G: U64P, mu: U64P, sd: U64P, H: U64P
     H[unsafe_offset=t] = sf64_div(sf64_sub(G[unsafe_offset=t], c), sf64_mul(a, b))
 
 
-# ------------------------------------------------------------- the path and the regression, one unit an output
+# ------------------------------------------------------------- the sweep and the least squares of a block
 
 
 @always_inline
-def _factor_row(M: Int, H: U64P, L: U64P, act: I32P, r: Int) -> UInt64:
-    """Row r of the lower factor of H over the features act[0 .. r], the rows above it done; its pivot."""
-    var p = Int(act[unsafe_offset=r])
-    var pivot = SF64_ZERO
-    for j in range(r + 1):
-        var acc = H[unsafe_offset=p * M + Int(act[unsafe_offset=j])]
-        for i in range(j):
-            acc = sf64_sub(acc, sf64_mul(L[unsafe_offset=r * M + i], L[unsafe_offset=j * M + i]))
-        if j < r:
-            L[unsafe_offset=r * M + j] = sf64_div(acc, L[unsafe_offset=j * M + j])
-        else:
-            pivot = sf64_sqrt(sf_abs(acc))
-            L[unsafe_offset=r * M + r] = pivot
-    return pivot
+def _vector(M: Int, w: U64P, which: Int) -> U64P:
+    return w.unsafe_offset(M * M + which * M)
 
 
 @always_inline
-def _factor_solve(M: Int, L: U64P, n: Int, b: U64P):
-    """b[0 .. n) = the solution of L L' x = b, forward then back; an unknown whose pivot is 0 is 0."""
-    for turn in range(2):
-        for step in range(n):
-            var i = step if turn == 0 else n - 1 - step
-            var acc = b[unsafe_offset=i]
-            for o in range(i if turn == 0 else n - 1 - i):
-                var j = o if turn == 0 else i + 1 + o
-                var v = L[unsafe_offset=i * M + j] if turn == 0 else L[unsafe_offset=j * M + i]
-                acc = sf64_sub(acc, sf64_mul(v, b[unsafe_offset=j]))
-            var pivot = L[unsafe_offset=i * M + i]
-            b[unsafe_offset=i] = SF64_ZERO if sf_zero(pivot) else sf64_div(acc, pivot)
+def _words(M: Int, w: U64P) -> U64P:
+    return w.unsafe_offset(M * M + 8 * M)
 
 
-def kl1_select_unit(M: Int, m: Int, k: Int, mode: Int, limit: Int, word: UInt64, H: U64P, xy: U64P, mu: U64P,
-                    sd: U64P, tot: U64P, wk: U64P, iw: I32P, sel: I32P):
-    """One explained row's output: sel[f] = 1 for the features kept, else 0. H, mu and sd are the row's, xy its products
-    with this output (f at f * k), tot its two sums; limit: KL1_FEATURES' r; word: KL1_CRITERION's factor or KL1_LASSO's
-    penalty; wk and iw the unit's scratch (`kl1_words`, `kl1_ints`). The criterion walks the path twice, to choose the
-    step and to stop at it: the same words both times."""
-    var cv = wk
-    var cov = wk.unsafe_offset(M)
-    var beta = wk.unsafe_offset(2 * M)
-    var prev = wk.unsafe_offset(3 * M)
-    var dirn = wk.unsafe_offset(4 * M)
-    var cor = wk.unsafe_offset(5 * M)
-    var sgn = wk.unsafe_offset(6 * M)
-    var zero_at = wk.unsafe_offset(7 * M)
-    var L = wk.unsafe_offset(8 * M)
-    var rss = wk.unsafe_offset(8 * M + M * M)
-    var act = iw
-    var st = iw.unsafe_offset(M)    # 0 out, 1 in the path, 2 left out for good
-    var held = iw.unsafe_offset(2 * M)
-    var lasso = mode != KL1_FEATURES
-    var criterion = mode == KL1_CRITERION
-    var n = sf64_from_int(2 * m)
-    var stop = word if mode == KL1_LASSO else SF64_ZERO
-    var steps = KL1_STEPS if lasso else limit
+def kl1_copy_cell(cell: Int, H: U64P, w: U64P):
+    """S = the row's normal matrix H, one cell."""
+    w[unsafe_offset=cell] = H[unsafe_offset=cell]
+
+
+def kl1_sweep_cell(cell: Int, M: Int, w: U64P, iw: I32P):
+    """One cell of S after feature p is swept in (or out: the same with the signs of its row and column turned), from the
+    cell itself and p's column before the sweep. Nothing when the block has no feature to sweep this turn."""
+    var p = Int(iw[unsafe_offset=3 * M + _J_PIVOT])
+    if p < 0:
+        return
+    var col = _vector(M, w, _V_COL)
+    var i = cell // M
+    var j = cell - i * M
+    var d = col[unsafe_offset=p]
+    if i != p and j != p:
+        w[unsafe_offset=cell] = sf64_sub(w[unsafe_offset=cell], sf64_div(
+            sf64_mul(col[unsafe_offset=i], col[unsafe_offset=j]), d))
+        return
+    if i == j:
+        w[unsafe_offset=cell] = sf64_div(SF64_ONE, d) ^ SF64_SIGN
+        return
+    var v = sf64_div(col[unsafe_offset=j if i == p else i], d)
+    w[unsafe_offset=cell] = v ^ (SF64_SIGN if iw[unsafe_offset=3 * M + _J_OUT] != 0 else UInt64(0))
+
+
+@always_inline
+def _take(p: Int, leaves: Bool, M: Int, w: U64P, iw: I32P):
+    """Feature p is the one to sweep: its column kept."""
+    var col = _vector(M, w, _V_COL)
+    for i in range(M):
+        col[unsafe_offset=i] = w[unsafe_offset=i * M + p]
+    iw[unsafe_offset=3 * M + _J_PIVOT] = Int32(p)
+    iw[unsafe_offset=3 * M + _J_OUT] = Int32(1) if leaves else Int32(0)
+
+
+def kl1_pivot_unit(f: Int, M: Int, w: U64P, iw: I32P):
+    """A least squares takes feature f, unless what is left of its pivot is not above its floor (the rows do not tell it
+    from those before it): the right side after its sweep, and what it takes off the residual. The right side of a
+    solved feature is its coefficient."""
+    var d = w[unsafe_offset=f * M + f]
+    if not sf64_gt(d, _vector(M, w, _V_KEEP)[unsafe_offset=f]):
+        iw[unsafe_offset=3 * M + _J_PIVOT] = -1
+        return
+    _take(f, False, M, w, iw)
+    iw[unsafe_offset=_I_SOLVED * M + f] = 1
+    var c = _vector(M, w, _V_COV)
+    var col = _vector(M, w, _V_COL)
+    var own = c[unsafe_offset=f]
+    var x = sf64_div(own, d)
+    var rest = _words(M, w).unsafe_offset(_X_REST)
+    rest[unsafe_offset=0] = sf64_sub(rest[unsafe_offset=0], sf64_mul(own, x))
+    for i in range(M):
+        c[unsafe_offset=i] = x if i == f else sf64_sub(c[unsafe_offset=i], sf64_mul(col[unsafe_offset=i], x))
+
+
+# ------------------------------------------------------------- the path of a block
+
+
+def kl1_begin_unit(M: Int, m: Int, k: Int, mode: Int, xy: U64P, mu: U64P, sd: U64P, tot: U64P, w: U64P, iw: I32P):
+    """The products of one output with the features (xy: f at f * k; mu and sd the row's, tot the output's two sums), and
+    the least squares on every feature set up for sigma^2."""
+    var cv = _vector(M, w, _V_CV)
+    var c = _vector(M, w, _V_COV)
+    var floor = _vector(M, w, _V_KEEP)
     for f in range(M):
         var v = xy[unsafe_offset=f * k]
-        if lasso:
+        if mode != KL1_FEATURES:
             var s = sd[unsafe_offset=f]
             v = SF64_ZERO if sf_zero(s) else sf64_div(sf64_sub(v, sf64_mul(mu[unsafe_offset=f], tot[unsafe_offset=0])), s)
         cv[unsafe_offset=f] = v
+        c[unsafe_offset=f] = v
+        floor[unsafe_offset=f] = _DEGENERATE
+        iw[unsafe_offset=_I_SOLVED * M + f] = 0
     var spread = SF64_ZERO
-    var noise = SF64_ZERO
-    if criterion:
-        # the least squares on every feature: its residual sum of squares over its degrees of freedom, never below the
-        # rounding of the sums it is the difference of
-        spread = sf64_sub(tot[unsafe_offset=1], sf64_div(sf64_mul(tot[unsafe_offset=0], tot[unsafe_offset=0]), n))
-        var rest = spread
-        var count = 0
+    if mode == KL1_CRITERION:
+        spread = sf64_sub(tot[unsafe_offset=1], sf64_div(sf64_mul(tot[unsafe_offset=0], tot[unsafe_offset=0]),
+                                                         sf64_from_int(2 * m)))
+    var x = _words(M, w)
+    x[unsafe_offset=_X_SPREAD] = spread
+    x[unsafe_offset=_X_REST] = spread
+
+
+def kl1_start_unit(M: Int, m: Int, mode: Int, w: U64P, iw: I32P):
+    """sigma^2 from the least squares' residual (never below the rounding of the sums it is the difference of), and the
+    path at its start."""
+    var x = _words(M, w)
+    if mode == KL1_CRITERION:
+        var least = sf64_mul(sf_abs(x[unsafe_offset=_X_SPREAD]), _ROUNDING)
+        var rest = x[unsafe_offset=_X_REST]
+        x[unsafe_offset=_X_REST] = sf64_div(least if sf64_lt(rest, least) else rest, sf64_from_int(2 * m - M - 1))
+    x[unsafe_offset=_X_LAST] = SF64_ZERO
+    x[unsafe_offset=_X_LEAST] = SF64_ZERO
+    for f in range(M):
+        _vector(M, w, _V_COV)[unsafe_offset=f] = _vector(M, w, _V_CV)[unsafe_offset=f]
+        _vector(M, w, _V_BETA)[unsafe_offset=f] = SF64_ZERO
+        _vector(M, w, _V_PREV)[unsafe_offset=f] = SF64_ZERO
+        _vector(M, w, _V_KEEP)[unsafe_offset=f] = SF64_ZERO
+        _vector(M, w, _V_SIGN)[unsafe_offset=f] = SF64_ZERO
+        iw[unsafe_offset=_I_STATE * M + f] = 0
+    for i in range(9):
+        iw[unsafe_offset=3 * M + i] = Int32(1) if i == _J_RUNS else Int32(0)
+
+
+@always_inline
+def _weigh(M: Int, word: UInt64, first: Bool, w: U64P):
+    """The criterion at this step of the path; the coefficients kept when it is the smallest so far. With no residual
+    (sigma^2 0) the first step stands."""
+    var x = _words(M, w)
+    var cv = _vector(M, w, _V_CV)
+    var cov = _vector(M, w, _V_COV)
+    var beta = _vector(M, w, _V_BETA)
+    var noise = x[unsafe_offset=_X_REST]
+    if sf_zero(noise):
+        return
+    var r = x[unsafe_offset=_X_SPREAD]
+    var size = 0
+    for f in range(M):
+        if not sf_zero(beta[unsafe_offset=f]):
+            size += 1
+            r = sf64_sub(r, sf64_mul(beta[unsafe_offset=f], sf64_add(cv[unsafe_offset=f], cov[unsafe_offset=f])))
+    var v = sf64_mul(word, sf64_from_int(size))
+    if sf64_gt(r, SF64_ZERO):
+        v = sf64_add(sf64_div(r, noise), v)
+    if first or sf64_lt(v, x[unsafe_offset=_X_LEAST]):
+        x[unsafe_offset=_X_LEAST] = v
         for f in range(M):
-            act[unsafe_offset=count] = Int32(f)
-            var pivot = _factor_row(M, H, L, act, count)
-            if sf64_lt(pivot, _DEGENERATE):
-                continue
-            var acc = cv[unsafe_offset=f]
-            for i in range(count):
-                acc = sf64_sub(acc, sf64_mul(L[unsafe_offset=count * M + i], dirn[unsafe_offset=i]))
-            acc = sf64_div(acc, pivot)
-            dirn[unsafe_offset=count] = acc
-            rest = sf64_sub(rest, sf64_mul(acc, acc))
-            count += 1
-        var least = sf64_mul(sf_abs(spread), _ROUNDING)
-        if sf64_lt(rest, least):
-            rest = least
-        noise = sf64_div(rest, sf64_from_int(2 * m - M - 1))
-    var best = -1
-    for turn in range(2 if criterion else 1):
-        for f in range(M):
-            beta[unsafe_offset=f] = SF64_ZERO
-            cov[unsafe_offset=f] = cv[unsafe_offset=f]
-            st[unsafe_offset=f] = 0
-        var active = 0
-        var it = 0
-        var dropped = False
-        var last = SF64_ZERO
-        while True:
+            _vector(M, w, _V_KEEP)[unsafe_offset=f] = beta[unsafe_offset=f]
+
+
+def kl1_lead_unit(M: Int, m: Int, mode: Int, limit: Int, word: UInt64, w: U64P, iw: I32P):
+    """A turn of the path before its step: where it stands (the largest correlation, the criterion, its end), then the
+    feature that joins, or the lowest of those that reached zero, to sweep. word: KL1_CRITERION's factor or KL1_LASSO's
+    penalty; limit: KL1_FEATURES' r."""
+    var st = iw
+    var on = iw.unsafe_offset(3 * M)
+    on[unsafe_offset=_J_PIVOT] = -1
+    on[unsafe_offset=_J_MOVES] = 0
+    if on[unsafe_offset=_J_RUNS] == 0:
+        return
+    var x = _words(M, w)
+    var cov = _vector(M, w, _V_COV)
+    var beta = _vector(M, w, _V_BETA)
+    var lasso = mode != KL1_FEATURES
+    var stop = word if mode == KL1_LASSO else SF64_ZERO
+    var steps = KL1_STEPS if lasso else limit
+    var it = Int(on[unsafe_offset=_J_STEPS])
+    var dropped = on[unsafe_offset=_J_DROPPED] != 0
+    if on[unsafe_offset=_J_HOLDS] == 0:
+        while True:  # (again only past a feature left out for good: at most M times)
             var top = SF64_ZERO
             var lead = -1
             for f in range(M):
-                if st[unsafe_offset=f] == 0:
+                if st[unsafe_offset=f] == 0 or st[unsafe_offset=f] == 3:
                     var v = sf_abs(cov[unsafe_offset=f])
                     if lead < 0 or sf64_gt(v, top):
                         top = v
                         lead = f
-            var penalty = sf64_div(top, n)
-            if criterion:
-                if turn == 1 and it == best:
-                    break
-                if turn == 0:
-                    var r = spread
-                    var size = 0
-                    for f in range(M):
-                        if not sf_zero(beta[unsafe_offset=f]):
-                            size += 1
-                            r = sf64_sub(r, sf64_mul(beta[unsafe_offset=f],
-                                                     sf64_add(cv[unsafe_offset=f], cov[unsafe_offset=f])))
-                    rss[unsafe_offset=it] = r if sf64_gt(r, SF64_ZERO) else SF64_ZERO
-                    held[unsafe_offset=it] = Int32(size)
+            var penalty = sf64_div(top, sf64_from_int(2 * m))
+            var last = x[unsafe_offset=_X_LAST]
+            if mode == KL1_CRITERION:
+                _weigh(M, word, it == 0, w)
             if not sf64_gt(penalty, sf64_add(stop, _TOL)):
                 if it > 0 and sf64_gt(sf64_sub(stop, penalty), _TOL):
                     # the penalty lies inside the last step: the solution there
                     var part = sf64_div(sf64_sub(last, stop), sf64_sub(last, penalty))
                     for f in range(M):
-                        var from_v = prev[unsafe_offset=f]
+                        var from_v = _vector(M, w, _V_PREV)[unsafe_offset=f]
                         beta[unsafe_offset=f] = sf64_add(
                             from_v, sf64_mul(part, sf64_sub(beta[unsafe_offset=f], from_v)))
-                break
-            if it >= steps or active >= M:
-                break
+                on[unsafe_offset=_J_RUNS] = 0
+                return
+            if it >= steps or Int(on[unsafe_offset=_J_ACTIVE]) >= M:
+                on[unsafe_offset=_J_RUNS] = 0
+                return
+            if not dropped and not sf64_gt(w[unsafe_offset=lead * M + lead], _DEGENERATE):
+                st[unsafe_offset=lead] = 2
+                cov[unsafe_offset=lead] = SF64_ZERO
+                continue
+            if lasso and it > 0 and sf64_lt(last, penalty):
+                on[unsafe_offset=_J_RUNS] = 0  # (the penalty grows: what is left is the rounding of the correlations)
+                return
+            x[unsafe_offset=_X_TOP] = top
+            x[unsafe_offset=_X_PENALTY] = penalty
             if not dropped:
-                act[unsafe_offset=active] = Int32(lead)
-                if sf64_lt(_factor_row(M, H, L, act, active), _DEGENERATE):
-                    st[unsafe_offset=lead] = 2
-                    cov[unsafe_offset=lead] = SF64_ZERO
-                    continue
                 st[unsafe_offset=lead] = 1
-                sgn[unsafe_offset=lead] = SF64_ONE | (cov[unsafe_offset=lead] & SF64_SIGN)
-                active += 1
-            if active == 0 or (lasso and it > 0 and sf64_lt(last, penalty)):
-                break  # (the penalty grows: what is left is the rounding of the correlations)
-            for a in range(active):
-                dirn[unsafe_offset=a] = sgn[unsafe_offset=Int(act[unsafe_offset=a])]
-            _factor_solve(M, L, active, dirn)
-            var norm = SF64_ZERO
-            for a in range(active):
-                norm = sf64_add(norm, sf64_mul(dirn[unsafe_offset=a], sgn[unsafe_offset=Int(act[unsafe_offset=a])]))
-            if not sf64_gt(norm, SF64_ZERO):
-                break
-            var slope = sf64_div(SF64_ONE, sf64_sqrt(norm))
-            for a in range(active):
-                dirn[unsafe_offset=a] = sf64_mul(dirn[unsafe_offset=a], slope)
-            var step = sf64_div(top, slope)
-            for f in range(M):
-                var acc = SF64_ZERO
-                for a in range(active):
-                    acc = sf64_add(acc, sf64_mul(H[unsafe_offset=f * M + Int(act[unsafe_offset=a])],
-                                                 dirn[unsafe_offset=a]))
-                cor[unsafe_offset=f] = acc
-                if st[unsafe_offset=f] != 0:
-                    continue
-                for side in range(2):  # the feature ties with the path's correlation, or its negative does
-                    var c = cov[unsafe_offset=f] ^ (SF64_SIGN if side == 1 else UInt64(0))
-                    var r = acc ^ (SF64_SIGN if side == 1 else UInt64(0))
-                    var v = sf64_div(sf64_sub(top, c), sf64_add(sf64_sub(slope, r), _TINY32))
-                    if sf64_gt(v, SF64_ZERO) and sf64_lt(v, step):
-                        step = v
-            dropped = False
-            if lasso:
-                for a in range(active):
-                    var v = sf64_div(beta[unsafe_offset=Int(act[unsafe_offset=a])] ^ SF64_SIGN,
-                                     sf64_add(dirn[unsafe_offset=a], _TINY32))
-                    zero_at[unsafe_offset=a] = v
-                    if sf64_gt(v, SF64_ZERO) and sf64_lt(v, step):
-                        step = v
-                        dropped = True
-            it += 1
-            last = penalty
-            for f in range(M):
-                prev[unsafe_offset=f] = beta[unsafe_offset=f]
-                if st[unsafe_offset=f] != 2:
-                    cov[unsafe_offset=f] = sf64_sub(cov[unsafe_offset=f], sf64_mul(step, cor[unsafe_offset=f]))
-            for a in range(active):
-                var f = Int(act[unsafe_offset=a])
-                beta[unsafe_offset=f] = sf64_add(beta[unsafe_offset=f], sf64_mul(step, dirn[unsafe_offset=a]))
-            if dropped:
-                var kept = 0
-                var first = active
-                for a in range(active):
-                    var f = act[unsafe_offset=a]
-                    if zero_at[unsafe_offset=a] == step:
-                        first = min(first, a)
-                        st[unsafe_offset=Int(f)] = 0
-                        beta[unsafe_offset=Int(f)] = SF64_ZERO
-                        continue
-                    act[unsafe_offset=kept] = f
-                    kept += 1
-                active = kept
-                for r in range(first, active):
-                    _ = _factor_row(M, H, L, act, r)
-        if criterion and turn == 0:
-            best = 0
-            var least = SF64_ZERO
-            if not sf_zero(noise):
-                for i in range(it + 1):
-                    var v = sf64_add(sf64_div(rss[unsafe_offset=i], noise),
-                                     sf64_mul(word, sf64_from_int(Int(held[unsafe_offset=i]))))
-                    if i == 0 or sf64_lt(v, least):
-                        least = v
-                        best = i
-    for f in range(M):
-        var on = (not sf_zero(beta[unsafe_offset=f])) if lasso else st[unsafe_offset=f] == 1
-        sel[unsafe_offset=f] = Int32(1) if on else Int32(0)
+                _vector(M, w, _V_SIGN)[unsafe_offset=lead] = SF64_ONE | (cov[unsafe_offset=lead] & SF64_SIGN)
+                on[unsafe_offset=_J_ACTIVE] += 1
+                _take(lead, False, M, w, iw)
+            elif on[unsafe_offset=_J_ACTIVE] == 0:
+                on[unsafe_offset=_J_RUNS] = 0
+                return
+            break
+    if dropped:
+        var out_of = -1
+        var more = False
+        for f in range(M):
+            if st[unsafe_offset=f] == 3:
+                if out_of < 0:
+                    out_of = f
+                else:
+                    more = True
+        st[unsafe_offset=out_of] = 0
+        _take(out_of, True, M, w, iw)
+        on[unsafe_offset=_J_HOLDS] = Int32(1) if more else Int32(0)
+        if more:
+            return
+        on[unsafe_offset=_J_DROPPED] = 0
+    on[unsafe_offset=_J_MOVES] = 1
 
 
-def kl1_solve_unit(t: Int, M: Int, k: Int, P: U64P, q: U64P, fx: U64P, fnull: U64P, sel: I32P, wk: U64P, iw: I32P,
-                   phi: U64P):
-    """t = row * k + j: phi[row, :, j] from the features sel keeps: the weighted least squares under the constraint that
-    they add up to T, the last kept feature eliminated by it; 0 for the others, and for every feature when none is
-    kept. P and q are the row's samples' normal matrix and products (`kl1_gram_unit`, `kl1_rhs_unit`)."""
-    var row = t // k
-    var j = t - row * k
-    var total = sf64_sub(fx[unsafe_offset=t], fnull[unsafe_offset=j])
-    var ph = phi.unsafe_offset(row * M * k + j)
-    var p = P.unsafe_offset(row * M * M)
-    var y = q.unsafe_offset(row * M * k + j)
-    var n = 0
-    for f in range(M):
-        ph[unsafe_offset=f * k] = SF64_ZERO
-        if sel[unsafe_offset=f] != 0:
-            iw[unsafe_offset=n] = Int32(f)
-            n += 1
-    if n == 0:
+def kl1_product_unit(f: Int, M: Int, w: U64P, iw: I32P):
+    """Feature f's row of S times the signs of the features in the path: its correlation with the direction, or for one of
+    them its own coefficient's direction with the sign turned."""
+    if iw[unsafe_offset=3 * M + _J_MOVES] == 0:
         return
-    n -= 1
-    var end = Int(iw[unsafe_offset=n])
-    var b = wk
-    var A = wk.unsafe_offset(M)
-    var L = wk.unsafe_offset(8 * M)
-    var corner = p[unsafe_offset=end * M + end]
-    for r in range(n):
-        # row r of the reduced normal matrix (its lower half) into A, its factor's row into L
-        var f = Int(iw[unsafe_offset=r])
-        var edge = sf64_sub(p[unsafe_offset=f * M + end], corner)
-        b[unsafe_offset=r] = sf64_sub(sf64_sub(y[unsafe_offset=f * k], y[unsafe_offset=end * k]), sf64_mul(total, edge))
-        for c in range(r + 1):
-            var g = Int(iw[unsafe_offset=c])
-            A[unsafe_offset=c] = sf64_sub(sf64_sub(p[unsafe_offset=f * M + g], p[unsafe_offset=g * M + end]), edge)
-        var own = A[unsafe_offset=r]
-        for c in range(r + 1):
-            var acc = A[unsafe_offset=c]
-            for i in range(c):
-                acc = sf64_sub(acc, sf64_mul(L[unsafe_offset=r * M + i], L[unsafe_offset=c * M + i]))
-            if c < r:
-                var pivot = L[unsafe_offset=c * M + c]
-                L[unsafe_offset=r * M + c] = SF64_ZERO if sf_zero(pivot) else sf64_div(acc, pivot)
-            elif sf64_gt(acc, sf64_mul(own, _ROUNDING)):
-                L[unsafe_offset=r * M + r] = sf64_sqrt(acc)
-            else:
-                L[unsafe_offset=r * M + r] = SF64_ZERO  # the samples do not tell this feature from those before it
-    _factor_solve(M, L, n, b)
+    var sgn = _vector(M, w, _V_SIGN)
+    var acc = SF64_ZERO
+    for a in range(M):
+        if iw[unsafe_offset=a] == 1:
+            acc = sf64_add(acc, w[unsafe_offset=f * M + a] ^ (sgn[unsafe_offset=a] & SF64_SIGN))
+    _vector(M, w, _V_DIR)[unsafe_offset=f] = acc
+
+
+@always_inline
+def _zero_at(beta: UInt64, towards: UInt64) -> UInt64:
+    """The step at which a coefficient reaches zero."""
+    return sf64_div(beta ^ SF64_SIGN, sf64_add(towards, _TINY32))
+
+
+def kl1_step_unit(M: Int, mode: Int, w: U64P, iw: I32P):
+    """The step along the direction: to the first feature that ties with the path's correlation (or whose negative does),
+    or under the lasso to the first coefficient that reaches zero."""
+    var st = iw
+    var on = iw.unsafe_offset(3 * M)
+    if on[unsafe_offset=_J_MOVES] == 0:
+        return
+    var x = _words(M, w)
+    var cov = _vector(M, w, _V_COV)
+    var beta = _vector(M, w, _V_BETA)
+    var prev = _vector(M, w, _V_PREV)
+    var dirn = _vector(M, w, _V_DIR)
+    var sgn = _vector(M, w, _V_SIGN)
+    var norm = SF64_ZERO
+    for f in range(M):
+        if st[unsafe_offset=f] == 1:
+            norm = sf64_sub(norm, dirn[unsafe_offset=f] ^ (sgn[unsafe_offset=f] & SF64_SIGN))
+    if not sf64_gt(norm, SF64_ZERO):
+        on[unsafe_offset=_J_RUNS] = 0
+        return
+    var slope = sf64_div(SF64_ONE, sf64_sqrt(norm))
+    var top = x[unsafe_offset=_X_TOP]
+    var step = sf64_div(top, slope)
+    for f in range(M):
+        var v = sf64_mul(dirn[unsafe_offset=f], slope)
+        if st[unsafe_offset=f] == 1:
+            v = v ^ SF64_SIGN
+        dirn[unsafe_offset=f] = v
+        if st[unsafe_offset=f] != 0:
+            continue
+        for side in range(2):
+            var turned = SF64_SIGN if side == 1 else UInt64(0)
+            var t = sf64_div(sf64_sub(top, cov[unsafe_offset=f] ^ turned),
+                             sf64_add(sf64_sub(slope, v ^ turned), _TINY32))
+            if sf64_gt(t, SF64_ZERO) and sf64_lt(t, step):
+                step = t
+    var dropped = False
+    if mode != KL1_FEATURES:
+        for f in range(M):
+            if st[unsafe_offset=f] == 1:
+                var t = _zero_at(beta[unsafe_offset=f], dirn[unsafe_offset=f])
+                if sf64_gt(t, SF64_ZERO) and sf64_lt(t, step):
+                    step = t
+                    dropped = True
+    var falls = sf64_mul(step, slope)  # the correlation of every feature in the path
+    for f in range(M):
+        var old = beta[unsafe_offset=f]
+        prev[unsafe_offset=f] = old
+        if st[unsafe_offset=f] == 0:
+            cov[unsafe_offset=f] = sf64_sub(cov[unsafe_offset=f], sf64_mul(step, dirn[unsafe_offset=f]))
+        elif st[unsafe_offset=f] == 1:
+            cov[unsafe_offset=f] = sf64_sub(cov[unsafe_offset=f], falls ^ (sgn[unsafe_offset=f] & SF64_SIGN))
+            beta[unsafe_offset=f] = sf64_add(old, sf64_mul(step, dirn[unsafe_offset=f]))
+            if dropped and _zero_at(old, dirn[unsafe_offset=f]) == step:
+                st[unsafe_offset=f] = 3
+                beta[unsafe_offset=f] = SF64_ZERO
+                on[unsafe_offset=_J_ACTIVE] -= 1
+    x[unsafe_offset=_X_LAST] = x[unsafe_offset=_X_PENALTY]
+    on[unsafe_offset=_J_STEPS] += 1
+    on[unsafe_offset=_J_DROPPED] = Int32(1) if dropped else Int32(0)
+
+
+# ------------------------------------------------------------- the regression on the kept features
+
+
+def kl1_keep_unit(M: Int, k: Int, mode: Int, P: U64P, y: U64P, total: UInt64, w: U64P, iw: I32P):
+    """The features the path leaves, and the weighted least squares on them under the constraint that they add up to
+    total, the last one eliminated by it: its right side and each pivot's floor. P: the row's samples' normal matrix, y
+    their products with this output (f at f * k)."""
+    var kept = iw.unsafe_offset(_I_KEPT * M)
+    var chosen = _vector(M, w, _V_KEEP if mode == KL1_CRITERION else _V_BETA)
+    var end = -1
+    for f in range(M):
+        var on = (iw[unsafe_offset=f] == 1) if mode == KL1_FEATURES else (not sf_zero(chosen[unsafe_offset=f]))
+        kept[unsafe_offset=f] = Int32(1) if on else Int32(0)
+        iw[unsafe_offset=_I_SOLVED * M + f] = 0
+        if on:
+            end = f
+    iw[unsafe_offset=3 * M + _J_END] = Int32(end)
+    var c = _vector(M, w, _V_COV)
+    var floor = _vector(M, w, _V_KEEP)
+    for f in range(M):
+        c[unsafe_offset=f] = SF64_ZERO
+        floor[unsafe_offset=f] = SF64_ZERO
+        if kept[unsafe_offset=f] == 0 or f == end:
+            continue
+        var edge = sf64_sub(P[unsafe_offset=f * M + end], P[unsafe_offset=end * M + end])
+        c[unsafe_offset=f] = sf64_sub(sf64_sub(y[unsafe_offset=f * k], y[unsafe_offset=end * k]), sf64_mul(total, edge))
+        floor[unsafe_offset=f] = sf64_mul(
+            sf64_sub(sf64_sub(P[unsafe_offset=f * M + f], P[unsafe_offset=f * M + end]), edge), _ROUNDING)
+
+
+def kl1_reduce_cell(cell: Int, M: Int, P: U64P, w: U64P, iw: I32P):
+    """S = the reduced normal matrix of that regression, one cell (both halves from the lower one's operands), 0 in the
+    rows and columns of the features it does not fit, whose pivots `kl1_pivot_unit` then passes by."""
+    var end = Int(iw[unsafe_offset=3 * M + _J_END])
+    var i = cell // M
+    var j = cell - i * M
+    var f = max(i, j)
+    var g = min(i, j)
+    var v = SF64_ZERO
+    if iw[unsafe_offset=_I_KEPT * M + f] != 0 and iw[unsafe_offset=_I_KEPT * M + g] != 0 and f != end and g != end:
+        v = sf64_sub(sf64_sub(P[unsafe_offset=f * M + g], P[unsafe_offset=g * M + end]),
+                     sf64_sub(P[unsafe_offset=f * M + end], P[unsafe_offset=end * M + end]))
+    w[unsafe_offset=cell] = v
+
+
+def kl1_answer_unit(M: Int, k: Int, total: UInt64, w: U64P, iw: I32P, phi: U64P):
+    """phi (f at f * k): the coefficients, what is left of total for the last kept feature, 0 for the others (for every
+    feature when none is kept)."""
+    var end = Int(iw[unsafe_offset=3 * M + _J_END])
+    var c = _vector(M, w, _V_COV)
     var rest = total
-    for r in range(n):
-        ph[unsafe_offset=Int(iw[unsafe_offset=r]) * k] = b[unsafe_offset=r]
-        rest = sf64_sub(rest, b[unsafe_offset=r])
-    ph[unsafe_offset=end * k] = rest
+    for f in range(M):
+        phi[unsafe_offset=f * k] = SF64_ZERO
+        if iw[unsafe_offset=_I_SOLVED * M + f] != 0:
+            phi[unsafe_offset=f * k] = c[unsafe_offset=f]
+            rest = sf64_sub(rest, c[unsafe_offset=f])
+    if end >= 0:
+        phi[unsafe_offset=end * k] = rest

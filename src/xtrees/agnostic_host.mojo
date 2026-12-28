@@ -12,9 +12,12 @@ from xtrees.agnostic import (
     pshap_synth_unit, pshap_marginal_unit,
 )
 from xtrees.agnostic_l1 import (
-    KL1_NONE, KL1_FEATURES, kl1_words, kl1_ints, kl1_sample_unit, kl1_gram_unit, kl1_rhs_unit, kl1_output_unit,
-    kl1_scale_unit, kl1_center_unit, kl1_select_unit, kl1_solve_unit,
+    KL1_NONE, KL1_FEATURES, KL1_CRITERION, kl1_words, kl1_ints, kl1_turns, kl1_runs, kl1_sample_unit, kl1_gram_unit,
+    kl1_rhs_unit, kl1_output_unit, kl1_scale_unit, kl1_center_unit, kl1_copy_cell, kl1_sweep_cell, kl1_pivot_unit,
+    kl1_begin_unit, kl1_start_unit, kl1_lead_unit, kl1_product_unit, kl1_step_unit, kl1_keep_unit, kl1_reduce_cell,
+    kl1_answer_unit,
 )
+from core.soft_f64 import sf64_sub
 from std.memory import bitcast
 
 
@@ -63,10 +66,47 @@ def kshap_synth(x: Int, bg: Int, size_off: Int, size_w: Int, cdf: Int, syn: Int,
     _ = len(mk.masks)
 
 
+def _least_squares(M: Int, w: U64P, iw: I32P):
+    """xtrees/agnostic_device.mojo `_l1_least_squares` of one block."""
+    for f in range(M):
+        kl1_pivot_unit(f, M, w, iw)
+        for cell in range(M * M):
+            kl1_sweep_cell(cell, M, w, iw)
+
+
+def kselect_one(M: Int, m: Int, k: Int, mode: Int, limit: Int, word: UInt64, H: U64P, xy: U64P, mu: U64P, sd: U64P,
+                tot: U64P, P: U64P, y: U64P, total: UInt64, w: U64P, iw: I32P, phi: U64P):
+    """One (row, output) of `_kselect`: the feature selection and the regression on what it keeps (xtrees/agnostic_l1.mojo),
+    the units of the device's launches in their order. H, mu, sd and P are the row's; xy, y and phi hold feature f at
+    f * k; w and iw the block (`kl1_words`, `kl1_ints`)."""
+    kl1_begin_unit(M, m, k, mode, xy, mu, sd, tot, w, iw)
+    if mode == KL1_CRITERION:
+        for cell in range(M * M):
+            kl1_copy_cell(cell, H, w)
+        _least_squares(M, w, iw)
+    kl1_start_unit(M, m, mode, w, iw)
+    for cell in range(M * M):
+        kl1_copy_cell(cell, H, w)
+    for _ in range(kl1_turns(mode, limit)):
+        kl1_lead_unit(M, m, mode, limit, word, w, iw)
+        if not kl1_runs(M, iw):
+            break
+        for cell in range(M * M):
+            kl1_sweep_cell(cell, M, w, iw)
+        for f in range(M):
+            kl1_product_unit(f, M, w, iw)
+        kl1_step_unit(M, mode, w, iw)
+    kl1_keep_unit(M, k, mode, P, y, total, w, iw)
+    for cell in range(M * M):
+        kl1_reduce_cell(cell, M, P, w, iw)
+    _least_squares(M, w, iw)
+    kl1_answer_unit(M, k, total, w, iw, phi)
+
+
 def _kselect(mut mk: _Masks, ey: U64P, fx: U64P, nul: U64P, phi: Int, R: Int, d: Int, k: Int, m: Int, mode: Int,
              limit: Int, word: UInt64):
-    """xtrees/agnostic_device.mojo `_kselect_core` on the host: its units in ascending order, one unit's scratch used
-    by every (row, output) in turn."""
+    """xtrees/agnostic_device.mojo `_kselect_core` on the host: its units in ascending order, one block used by every
+    (row, output) in turn."""
     var cells = R * d * d
     var units = R * k
     var centred = mode != KL1_FEATURES
@@ -104,19 +144,19 @@ def _kselect(mut mk: _Masks, ey: U64P, fx: U64P, nul: U64P, phi: Int, R: Int, d:
         hp = _u64(H)
         for t in range(cells):
             kl1_center_unit(t, d, m, gp, up, sp, hp)
-    var work = List[UInt64](length=kl1_words(d, mode), fill=0)
-    var ints = List[Int32](length=kl1_ints(d, mode), fill=0)
-    var sel = List[Int32](length=d, fill=0)
+    var work = List[UInt64](length=kl1_words(d), fill=0)
+    var ints = List[Int32](length=kl1_ints(d), fill=0)
     var wk = _u64(work)
     var iw = _i32(ints)
-    var lp = _i32(sel)
     var php = U64P(unsafe_from_address=phi)
     for t in range(units):
         var row = t // k
         var j = t - row * k
-        kl1_select_unit(d, m, k, mode, limit, word, hp.unsafe_offset(row * d * d), xp.unsafe_offset(row * d * k + j),
-                        up.unsafe_offset(row * d), sp.unsafe_offset(row * d), tp.unsafe_offset(2 * t), wk, iw, lp)
-        kl1_solve_unit(t, d, k, pp, qp, fx, nul, lp, wk, iw, php)
+        var at = row * d * k + j
+        kselect_one(d, m, k, mode, limit, word, hp.unsafe_offset(row * d * d), xp.unsafe_offset(at),
+                    up.unsafe_offset(row * d), sp.unsafe_offset(row * d), tp.unsafe_offset(2 * t),
+                    pp.unsafe_offset(row * d * d), qp.unsafe_offset(at),
+                    sf64_sub(fx[unsafe_offset=t], nul[unsafe_offset=j]), wk, iw, php.unsafe_offset(at))
     _ = len(aug)
     _ = len(G)
     _ = len(P)
@@ -128,7 +168,6 @@ def _kselect(mut mk: _Masks, ey: U64P, fx: U64P, nul: U64P, phi: Int, R: Int, d:
     _ = len(H)
     _ = len(work)
     _ = len(ints)
-    _ = len(sel)
     _ = len(mk.masks)
     _ = len(mk.w)
 

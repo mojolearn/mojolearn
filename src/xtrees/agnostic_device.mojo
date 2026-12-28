@@ -38,9 +38,12 @@ from xtrees.agnostic import (
     pshap_dsynth_unit, pshap_dmap_unit, bg_mean_mapped_unit,
 )
 from xtrees.agnostic_l1 import (
-    KL1_NONE, KL1_FEATURES, kl1_words, kl1_ints, kl1_sample_unit, kl1_gram_unit, kl1_rhs_unit, kl1_output_unit,
-    kl1_scale_unit, kl1_center_unit, kl1_select_unit, kl1_solve_unit,
+    KL1_NONE, KL1_FEATURES, KL1_CRITERION, kl1_words, kl1_ints, kl1_turns, kl1_runs, kl1_sample_unit, kl1_gram_unit,
+    kl1_rhs_unit, kl1_output_unit, kl1_scale_unit, kl1_center_unit, kl1_copy_cell, kl1_sweep_cell, kl1_pivot_unit,
+    kl1_begin_unit, kl1_start_unit, kl1_lead_unit, kl1_product_unit, kl1_step_unit, kl1_keep_unit, kl1_reduce_cell,
+    kl1_answer_unit,
 )
+from core.soft_f64 import sf64_sub
 from std.memory import bitcast
 from core.shared_slot import SharedSlot
 
@@ -315,29 +318,128 @@ def l1_center_kernel(total: Int64, d: Int32, m: Int32, G: U64P, mu: U64P, sd: U6
         t += _stride()
 
 
-def l1_select_kernel(first: Int64, total: Int64, d: Int32, m: Int32, k: Int32, mode: Int32, limit: Int32, word: UInt64,
-                     words: Int64, ints: Int64, H: U64P, xy: U64P, mu: U64P, sd: U64P, tot: U64P, wk: U64P, iw: I32P,
-                     sel: I32P):
-    """Units first .. first + total, each on its own scratch."""
+# Block u of a batch is the (row, output) pair first + u: its words at wk + u * kl1_words(d), its int32 words at iw + u *
+# kl1_ints(d). `total` counts blocks, cells of blocks (d x d a block) or features of blocks.
+
+
+def l1_begin_kernel(first: Int64, total: Int64, d: Int32, m: Int32, k: Int32, mode: Int32, xy: U64P, mu: U64P, sd: U64P,
+                    tot: U64P, wk: U64P, iw: I32P):
+    var M = Int(d)
     var u = _t0()
     while u < Int(total):
         var t = Int(first) + u
-        var M = Int(d)
         var row = t // Int(k)
-        var j = t - row * Int(k)
-        kl1_select_unit(M, Int(m), Int(k), Int(mode), Int(limit), word, H.unsafe_offset(row * M * M),
-                        xy.unsafe_offset(row * M * Int(k) + j), mu.unsafe_offset(row * M), sd.unsafe_offset(row * M),
-                        tot.unsafe_offset(2 * t), wk.unsafe_offset(u * Int(words)), iw.unsafe_offset(u * Int(ints)),
-                        sel.unsafe_offset(u * M))
+        kl1_begin_unit(M, Int(m), Int(k), Int(mode), xy.unsafe_offset(row * M * Int(k) + t - row * Int(k)),
+                       mu.unsafe_offset(row * M), sd.unsafe_offset(row * M), tot.unsafe_offset(2 * t),
+                       wk.unsafe_offset(u * kl1_words(M)), iw.unsafe_offset(u * kl1_ints(M)))
         u += _stride()
 
 
-def l1_solve_kernel(first: Int64, total: Int64, d: Int32, k: Int32, words: Int64, ints: Int64, P: U64P, q: U64P,
-                    fx: U64P, fnull: U64P, sel: I32P, wk: U64P, iw: I32P, phi: U64P):
+def l1_copy_kernel(first: Int64, total: Int64, d: Int32, k: Int32, H: U64P, wk: U64P):
+    var M = Int(d)
+    var t = _t0()
+    while t < Int(total):
+        var u = t // (M * M)
+        kl1_copy_cell(t - u * M * M, H.unsafe_offset((Int(first) + u) // Int(k) * M * M),
+                      wk.unsafe_offset(u * kl1_words(M)))
+        t += _stride()
+
+
+def l1_pivot_kernel(total: Int64, d: Int32, f: Int32, wk: U64P, iw: I32P):
+    var M = Int(d)
     var u = _t0()
     while u < Int(total):
-        kl1_solve_unit(Int(first) + u, Int(d), Int(k), P, q, fx, fnull, sel.unsafe_offset(u * Int(d)),
-                       wk.unsafe_offset(u * Int(words)), iw.unsafe_offset(u * Int(ints)), phi)
+        kl1_pivot_unit(Int(f), M, wk.unsafe_offset(u * kl1_words(M)), iw.unsafe_offset(u * kl1_ints(M)))
+        u += _stride()
+
+
+def l1_sweep_kernel(total: Int64, d: Int32, wk: U64P, iw: I32P):
+    var M = Int(d)
+    var t = _t0()
+    while t < Int(total):
+        var u = t // (M * M)
+        kl1_sweep_cell(t - u * M * M, M, wk.unsafe_offset(u * kl1_words(M)), iw.unsafe_offset(u * kl1_ints(M)))
+        t += _stride()
+
+
+def l1_start_kernel(total: Int64, d: Int32, m: Int32, mode: Int32, wk: U64P, iw: I32P):
+    var M = Int(d)
+    var u = _t0()
+    while u < Int(total):
+        kl1_start_unit(M, Int(m), Int(mode), wk.unsafe_offset(u * kl1_words(M)), iw.unsafe_offset(u * kl1_ints(M)))
+        u += _stride()
+
+
+def l1_lead_kernel(total: Int64, d: Int32, m: Int32, mode: Int32, limit: Int32, word: UInt64, wk: U64P, iw: I32P):
+    var M = Int(d)
+    var u = _t0()
+    while u < Int(total):
+        kl1_lead_unit(M, Int(m), Int(mode), Int(limit), word, wk.unsafe_offset(u * kl1_words(M)),
+                      iw.unsafe_offset(u * kl1_ints(M)))
+        u += _stride()
+
+
+def l1_product_kernel(total: Int64, d: Int32, wk: U64P, iw: I32P):
+    var M = Int(d)
+    var t = _t0()
+    while t < Int(total):
+        var u = t // M
+        kl1_product_unit(t - u * M, M, wk.unsafe_offset(u * kl1_words(M)), iw.unsafe_offset(u * kl1_ints(M)))
+        t += _stride()
+
+
+def l1_step_kernel(total: Int64, d: Int32, mode: Int32, wk: U64P, iw: I32P):
+    var M = Int(d)
+    var u = _t0()
+    while u < Int(total):
+        kl1_step_unit(M, Int(mode), wk.unsafe_offset(u * kl1_words(M)), iw.unsafe_offset(u * kl1_ints(M)))
+        u += _stride()
+
+
+def l1_runs_kernel(total: Int64, d: Int32, iw: I32P, flag: I32P):
+    """flag[0] = 1 when a path of the batch goes on (every writer stores the same 1, so the flag has no order)."""
+    var u = _t0()
+    while u < Int(total):
+        if kl1_runs(Int(d), iw.unsafe_offset(u * kl1_ints(Int(d)))):
+            flag[unsafe_offset=0] = Int32(1)
+        u += _stride()
+
+
+def l1_keep_kernel(first: Int64, total: Int64, d: Int32, k: Int32, mode: Int32, P: U64P, q: U64P, fx: U64P, fnull: U64P,
+                   wk: U64P, iw: I32P):
+    var M = Int(d)
+    var u = _t0()
+    while u < Int(total):
+        var t = Int(first) + u
+        var row = t // Int(k)
+        var j = t - row * Int(k)
+        kl1_keep_unit(M, Int(k), Int(mode), P.unsafe_offset(row * M * M), q.unsafe_offset(row * M * Int(k) + j),
+                      sf64_sub(fx[unsafe_offset=t], fnull[unsafe_offset=j]), wk.unsafe_offset(u * kl1_words(M)),
+                      iw.unsafe_offset(u * kl1_ints(M)))
+        u += _stride()
+
+
+def l1_reduce_kernel(first: Int64, total: Int64, d: Int32, k: Int32, P: U64P, wk: U64P, iw: I32P):
+    var M = Int(d)
+    var t = _t0()
+    while t < Int(total):
+        var u = t // (M * M)
+        kl1_reduce_cell(t - u * M * M, M, P.unsafe_offset((Int(first) + u) // Int(k) * M * M),
+                        wk.unsafe_offset(u * kl1_words(M)), iw.unsafe_offset(u * kl1_ints(M)))
+        t += _stride()
+
+
+def l1_answer_kernel(first: Int64, total: Int64, d: Int32, k: Int32, fx: U64P, fnull: U64P, wk: U64P, iw: I32P,
+                     phi: U64P):
+    var M = Int(d)
+    var u = _t0()
+    while u < Int(total):
+        var t = Int(first) + u
+        var row = t // Int(k)
+        var j = t - row * Int(k)
+        kl1_answer_unit(M, Int(k), sf64_sub(fx[unsafe_offset=t], fnull[unsafe_offset=j]),
+                        wk.unsafe_offset(u * kl1_words(M)), iw.unsafe_offset(u * kl1_ints(M)),
+                        phi.unsafe_offset(row * M * Int(k) + j))
         u += _stride()
 
 
@@ -558,13 +660,15 @@ def kshap_synth(x: Int, bg: Int, size_off: Int, size_w: Int, cdf: Int, syn: Int,
 
 #: the binary64 scratch words of one launch of the l1 selection: 2^24 (128 MiB)
 comptime _L1_SCRATCH = 1 << 24
+#: the turns between two questions whether every path has ended: a turn is four launches, a question a wait
+comptime _L1_ASK = 4
 
 
 def _kselect_core(ctx: DeviceContext, mut mk: _Masks, ey: U64P, dfx: U64P, dnull: U64P, phi: Int, R: Int, d: Int,
                   k: Int, m: Int, mode: Int, limit: Int, word: UInt64) raises:
     """`_ksolve_core` with a feature selection first (l1_reg; xtrees/agnostic_l1.mojo, its units one thread each): the
-    rows' matrices, then the path and the regression on the kept features of every (row, output), in launches whose
-    scratch stays within _L1_SCRATCH; phi to the host address phi; synchronizes."""
+    rows' matrices, then the path and the regression on the kept features of every (row, output), a batch of them one
+    turn at a time, the scratch of a batch within _L1_SCRATCH; phi to the host address phi; synchronizes."""
     var cells = R * d * d
     var units = R * k
     var aug = ctx.enqueue_create_buffer[DType.uint64](max(4 * R * m, 1))
@@ -599,22 +703,57 @@ def _kselect_core(ctx: DeviceContext, mut mk: _Masks, ey: U64P, dfx: U64P, dnull
             Int64(cells), Int32(d), Int32(m), G.unsafe_ptr(), mu.unsafe_ptr(), sd.unsafe_ptr(), H.unsafe_ptr(),
             grid_dim=_blocks(cells), block_dim=AGN_TPB)
         pH = H.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var words = kl1_words(d, mode)
-    var ints = kl1_ints(d, mode)
-    var batch = max(1, min(units, _L1_SCRATCH // words))
-    var wk = ctx.enqueue_create_buffer[DType.uint64](batch * words)
-    var iw = ctx.enqueue_create_buffer[DType.int32](batch * ints)
-    var sel = ctx.enqueue_create_buffer[DType.int32](batch * d)
+    var batch = max(1, min(units, _L1_SCRATCH // kl1_words(d)))
+    var wk = ctx.enqueue_create_buffer[DType.uint64](batch * kl1_words(d))
+    var iw = ctx.enqueue_create_buffer[DType.int32](batch * kl1_ints(d))
+    var flag = ctx.enqueue_create_buffer[DType.int32](1)
+    var hflag = ctx.enqueue_create_host_buffer[DType.int32](1)
+    var D = Int32(d)
+    var K = Int32(k)
+    var kind = Int32(mode)
     var first = 0
-    while first < units:  # driver-loop: over batches of (row, output) units (the scratch bounds a launch)
+    while first < units:  # driver-loop: over batches of (row, output) pairs (the scratch bounds a launch)
         var count = min(batch, units - first)
-        ctx.enqueue_function[l1_select_kernel](
-            Int64(first), Int64(count), Int32(d), Int32(m), Int32(k), Int32(mode), Int32(limit), word, Int64(words),
-            Int64(ints), pH, xy.unsafe_ptr(), mu.unsafe_ptr(), sd.unsafe_ptr(), tot.unsafe_ptr(), wk.unsafe_ptr(),
-            iw.unsafe_ptr(), sel.unsafe_ptr(), grid_dim=_blocks(count), block_dim=AGN_TPB)
-        ctx.enqueue_function[l1_solve_kernel](
-            Int64(first), Int64(count), Int32(d), Int32(k), Int64(words), Int64(ints), P.unsafe_ptr(), q.unsafe_ptr(),
-            dfx, dnull, sel.unsafe_ptr(), wk.unsafe_ptr(), iw.unsafe_ptr(), dphi.unsafe_ptr(),
+        var square = count * d * d
+        ctx.enqueue_function[l1_begin_kernel](
+            Int64(first), Int64(count), D, Int32(m), K, kind, xy.unsafe_ptr(), mu.unsafe_ptr(), sd.unsafe_ptr(),
+            tot.unsafe_ptr(), wk.unsafe_ptr(), iw.unsafe_ptr(), grid_dim=_blocks(count), block_dim=AGN_TPB)
+        if mode == KL1_CRITERION:
+            # sigma^2: the least squares on every feature
+            ctx.enqueue_function[l1_copy_kernel](Int64(first), Int64(square), D, K, pH, wk.unsafe_ptr(),
+                                                 grid_dim=_blocks(square), block_dim=AGN_TPB)
+            _l1_least_squares(ctx, wk, iw, count, d)
+        ctx.enqueue_function[l1_start_kernel](Int64(count), D, Int32(m), kind, wk.unsafe_ptr(), iw.unsafe_ptr(),
+                                              grid_dim=_blocks(count), block_dim=AGN_TPB)
+        ctx.enqueue_function[l1_copy_kernel](Int64(first), Int64(square), D, K, pH, wk.unsafe_ptr(),
+                                             grid_dim=_blocks(square), block_dim=AGN_TPB)
+        for turn in range(kl1_turns(mode, limit)):  # driver-loop: over the turns of the paths, at most kl1_turns
+            ctx.enqueue_function[l1_lead_kernel](
+                Int64(count), D, Int32(m), kind, Int32(limit), word, wk.unsafe_ptr(), iw.unsafe_ptr(),
+                grid_dim=_blocks(count), block_dim=AGN_TPB)
+            if turn % _L1_ASK == _L1_ASK - 1:
+                # has every path of the batch ended (a turn of an ended one does nothing)
+                ctx.enqueue_memset(flag, Int32(0))
+                ctx.enqueue_function[l1_runs_kernel](Int64(count), D, iw.unsafe_ptr(), flag.unsafe_ptr(),
+                                                     grid_dim=_blocks(count), block_dim=AGN_TPB)
+                ctx.enqueue_copy(dst_ptr=hflag.unsafe_ptr(), src_buf=flag)
+                ctx.synchronize()
+                if hflag.unsafe_ptr().unsafe_load(0) == Int32(0):
+                    break
+            ctx.enqueue_function[l1_sweep_kernel](Int64(square), D, wk.unsafe_ptr(), iw.unsafe_ptr(),
+                                                  grid_dim=_blocks(square), block_dim=AGN_TPB)
+            ctx.enqueue_function[l1_product_kernel](Int64(count * d), D, wk.unsafe_ptr(), iw.unsafe_ptr(),
+                                                    grid_dim=_blocks(count * d), block_dim=AGN_TPB)
+            ctx.enqueue_function[l1_step_kernel](Int64(count), D, kind, wk.unsafe_ptr(), iw.unsafe_ptr(),
+                                                 grid_dim=_blocks(count), block_dim=AGN_TPB)
+        ctx.enqueue_function[l1_keep_kernel](
+            Int64(first), Int64(count), D, K, kind, P.unsafe_ptr(), q.unsafe_ptr(), dfx, dnull, wk.unsafe_ptr(),
+            iw.unsafe_ptr(), grid_dim=_blocks(count), block_dim=AGN_TPB)
+        ctx.enqueue_function[l1_reduce_kernel](Int64(first), Int64(square), D, K, P.unsafe_ptr(), wk.unsafe_ptr(),
+                                               iw.unsafe_ptr(), grid_dim=_blocks(square), block_dim=AGN_TPB)
+        _l1_least_squares(ctx, wk, iw, count, d)
+        ctx.enqueue_function[l1_answer_kernel](
+            Int64(first), Int64(count), D, K, dfx, dnull, wk.unsafe_ptr(), iw.unsafe_ptr(), dphi.unsafe_ptr(),
             grid_dim=_blocks(count), block_dim=AGN_TPB)
         first += count
     ctx.enqueue_copy(dst_ptr=U64P(unsafe_from_address=phi), src_buf=dphi)
@@ -631,7 +770,20 @@ def _kselect_core(ctx: DeviceContext, mut mk: _Masks, ey: U64P, dfx: U64P, dnull
     _ = dphi^
     _ = wk^
     _ = iw^
-    _ = sel^
+    _ = flag^
+    _ = hflag^
+
+
+def _l1_least_squares(ctx: DeviceContext, mut wk: DeviceBuffer[DType.uint64], mut iw: DeviceBuffer[DType.int32],
+                      count: Int, d: Int) raises:
+    """The normal equations of every block of a batch solved, a pair of launches a feature (xtrees/agnostic_l1.mojo
+    `kl1_pivot_unit`). Enqueued only."""
+    var square = count * d * d
+    for f in range(d):  # driver-loop: over the features (the elimination's pivots)
+        ctx.enqueue_function[l1_pivot_kernel](Int64(count), Int32(d), Int32(f), wk.unsafe_ptr(), iw.unsafe_ptr(),
+                                              grid_dim=_blocks(count), block_dim=AGN_TPB)
+        ctx.enqueue_function[l1_sweep_kernel](Int64(square), Int32(d), wk.unsafe_ptr(), iw.unsafe_ptr(),
+                                              grid_dim=_blocks(square), block_dim=AGN_TPB)
 
 
 def _ksolve_core(ctx: DeviceContext, mut mk: _Masks, ey: U64P, dfx: U64P, dnull: U64P, phi: Int, R: Int, d: Int,
