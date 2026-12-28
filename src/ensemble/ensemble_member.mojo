@@ -411,7 +411,7 @@ from ensemble.meta_more_run import (
     more_words_ok, ovo_pairs, ecoc_code_book,
     chain_order_valid, chain_random_order, chain_columns_copy, chain_column_put,
     linspace, isclose, tuned_objective, chain_rows_place, chain_target_put, column_words,
-    OVO_DECISION, ECOC_CODE_SIZE, ECOC_SEED, ECOC_DECISION, CHAIN_ORDER_KIND, CHAIN_SEED, CHAIN_CV, CHAIN_METHOD,
+    OVO_DECISION, OVO_PAIRWISE, ECOC_CODE_SIZE, ECOC_SEED, ECOC_DECISION, CHAIN_ORDER_KIND, CHAIN_SEED, CHAIN_CV, CHAIN_METHOD,
     CHAIN_ORDER_COUNT, CHAIN_HEAD, CHAIN_ORDER_RANDOM, CHAIN_ORDER_GIVEN, CHAIN_BY_PREDICT, CHAIN_BY_PROBA,
     CHAIN_BY_LOG_PROBA, CHAIN_BY_DECISION, SELF_THRESHOLD, SELF_CRITERION, SELF_K_BEST, SELF_MAX_ITER, FIX_AUTO,
     FIX_THRESHOLD, FIX_POS_GIVEN, FIX_RESPONSE, TUN_SCORER, TUN_RESPONSE, TUN_THRESHOLDS, TUN_REFIT, TUN_STORE,
@@ -4194,6 +4194,8 @@ def _nested_outputs(slot: _SlotPtr) raises:
     # [features, classes]; a Bagging state adds [batched, max_samples, bins]
     # (THE BATCHED ROUTE: the words PACK writes into the public forest).
     slot[].scalar_words = [Float64(slot[].features), Float64(slot[].classes)]
+    if slot[].kind == META_OVO:
+        slot[].scalar_words.append(Float64(count))  # lane w983: `pairwise_indices_`' item count
     if _bag_kind(slot[].kind):
         slot[].scalar_words.append(1.0 if slot[].batched else 0.0)
         slot[].scalar_words.append(slot[].batch_fraction)
@@ -10591,11 +10593,16 @@ def _fit_more(slot: _SlotPtr, call: _CallPtr) raises:
 def _fit_ovo(slot: _SlotPtr, call: _CallPtr) raises:
     """OneVsOneClassifier.fit (multiclass.py `_fit_ovo_binary`): one unit per class pair (i, j), i < j in order, fitted
     on the rows of the two classes (ascending) with code 0 for class i and 1 for class j (class j's indicator, read at the
-    pair's rows), every pair a unit of ONE member set."""
+    pair's rows), every pair a unit of ONE member set. Over an estimator that reads a precomputed matrix (lane w983;
+    `_safe_split`) a pair reads the columns of its own rows too, and those rows are kept, as `pairwise_indices_`: where
+    each pair's start in `more_words`, the rows themselves, the block the pairs were drawn by, in `more_codes`."""
     var k = call[].classes
     if k < 2:
         raise Error("ValueError: OneVsOneClassifier can not be fit when only one class is present.")
     var n = call[].x.rows
+    var pairwise = slot[].words[OVO_PAIRWISE] != 0.0
+    if pairwise and call[].x.cols != n:
+        raise Error("ValueError: X should be a square kernel matrix")
     # every class's indicator (1 at its rows), one class's after another in one block: one step for all the classes (audit
     # w973a: was a launch and an upload of the codes a class)
     slot[].targets = List[List[Int32]]()
@@ -10618,14 +10625,21 @@ def _fit_ovo(slot: _SlotPtr, call: _CallPtr) raises:
     var p = 0
     for i in range(k):  # driver-loop: over the pairs' first class
         for j in range(i + 1, k):  # driver-loop: over the pairs' second class (admission into the set)
-            _add(slot, run, p, 2, of_class + 4 * j * n, 0, Int(draws.unsafe_ptr()) + 4 * Int(starts[p]),
-                 Int(starts[p + 1] - starts[p]))
+            var own = Int(draws.unsafe_ptr()) + 4 * Int(starts[p])
+            var count = Int(starts[p + 1] - starts[p])
+            _add_drawn(slot, run, p, 2, of_class + 4 * j * n, 0, own, count, own if pairwise else 0,
+                       count if pairwise else 0)
             p += 1
     _fit_set(run, call, 1)
     slot[].states = List[Int](length=pairs, fill=0)
     _keep_states(slot, run, 0)
     _own_drawn(slot, List[Bool](length=pairs, fill=True))
     _ = len(draws)  # read by the set's draws above
+    if pairwise:
+        slot[].more_words = List[Float64](capacity=pairs + 1)
+        for u in range(pairs + 1):  # small-loop(the pairs: where each one's rows start)
+            slot[].more_words.append(Float64(starts[u]))
+        swap(slot[].more_codes, draws)
     slot[].classes = k
     _frozen_labels_kept(slot, 1, 2)  # (every pair's estimator is the one base)
 
@@ -10703,6 +10717,29 @@ def _partial_fit_ovo(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].fitted = True
 
 
+def _ovo_pair_view(slot: _SlotPtr, p: Int) raises -> MemberMatrix:
+    """The training rows of pair `p` of a OneVsOneClassifier over an estimator that reads a precomputed matrix (lane w983;
+    `pairwise_indices_` item p), a view of the state's own. Once per pair per predict, and per item read."""
+    if p < 0 or p + 1 >= len(slot[].more_words):
+        raise Error("IndexError: list index out of range (pairwise_indices_ has " + String(max(len(slot[].more_words) - 1, 0))
+                    + " items)")
+    var start = Int(slot[].more_words[p])
+    return MemberMatrix(Int(slot[].more_codes.unsafe_ptr()) + 4 * start, 1, Int(slot[].more_words[p + 1]) - start,
+                        MEMBER_I32)
+
+
+def _ovo_pair_scores(slot: _SlotPtr, p: Int, rows: VoteRows, decision: Bool, codes_at: Int, confs_at: Int) raises:
+    """Pair `p`'s predicted codes and its confidences over `rows`, as int32 at `codes_at` and float32 at `confs_at`
+    (`_ovo_scores`' body of one pair). Once per pair per call."""
+    _codes_into(slot, p, slot[].states[p], rows, codes_at)
+    var keep = List[List[Float32]]()
+    var m = _member_of(slot, p, slot[].states[p], MEMBER_OP_DECISION if decision else MEMBER_OP_PREDICT_PROBA, 1.0)
+    var block = member_f32_block(m, rows, keep)
+    var stride = max(m.cols, 1)
+    _block_column(block, rows.n, stride, 0 if decision else (1 if stride > 1 else 0), confs_at)
+    _ = len(keep)  # read through its address by the move
+
+
 def _ovo_scores(slot: _SlotPtr, call: _CallPtr, decision_at: Int) raises:
     """OneVsOneClassifier.decision_function before its two-class cut: every pair unit's predicted code and its
     confidence (its decision value, or its probability of code 1: `_predict_binary`), then the vote
@@ -10721,15 +10758,23 @@ def _ovo_scores(slot: _SlotPtr, call: _CallPtr, decision_at: Int) raises:
     var codes = List[Int32](length=max(pairs * n, 1), fill=Int32(0))
     var confs = List[Float32](length=max(pairs * n, 1), fill=0.0)
     var codes_at = Int(codes.unsafe_ptr())
+    var pairwise = slot[].words[OVO_PAIRWISE] != 0.0
+    var every = List[Int32](length=max(n, 1) if pairwise else 1, fill=Int32(0))
+    if pairwise:
+        _ = xt_iota_i32(slot[].glue, Int(every.unsafe_ptr()), n)  # the rows of the pairs' column gathers, once per call
     for p in range(pairs):  # driver-loop: over the pair units (their codes and confidences)
-        _codes_into(slot, p, slot[].states[p], rows, codes_at + 4 * p * n)
-        var keep = List[List[Float32]]()
-        var m = _member_of(slot, p, slot[].states[p], MEMBER_OP_DECISION if decision else MEMBER_OP_PREDICT_PROBA, 1.0)
-        var block = member_f32_block(m, rows, keep)
-        var stride = max(m.cols, 1)
-        var col = 0 if decision else (1 if stride > 1 else 0)
-        _block_column(block, n, stride, col, Int(confs.unsafe_ptr()) + 4 * p * n)
-        _ = len(keep)  # read through its address by the move
+        if not pairwise:
+            _ovo_pair_scores(slot, p, rows, decision, codes_at + 4 * p * n, Int(confs.unsafe_ptr()) + 4 * p * n)
+            continue
+        # lane w983: scikit-learn's X[:, idx], the columns of the pair's training rows
+        var own = _ovo_pair_view(slot, p)
+        var part = List[Float32](length=max(n * own.cols, 1), fill=0.0)
+        _ = xt_gather_f32(slot[].glue, rows.x, Int(every.unsafe_ptr()), own.data, Int(part.unsafe_ptr()), n, rows.d, n,
+                          own.cols)
+        _ovo_pair_scores(slot, p, VoteRows(Int(part.unsafe_ptr()), n, own.cols), decision, codes_at + 4 * p * n,
+                         Int(confs.unsafe_ptr()) + 4 * p * n)
+        _ = len(part)  # read through its address by the pair's two answers
+    _ = len(every)  # read through its address by the gathers
     if len(slot[].fitted_labels) > 0:
         # lane w971: scikit-learn counts a vote where a pair's estimator predicts the label 0 or 1 (`_ovr_decision_function`):
         # a frozen classifier's other labels vote for neither class, and its confidences alone decide
@@ -12520,7 +12565,8 @@ def _export_transduction(slot: _SlotPtr, call: _CallPtr, n: Int) raises:
 
 
 def _export_more(slot: _SlotPtr, call: _CallPtr, block: Int) raises:
-    """EXPORT of a more kind's blocks: its fitted words (META_BLOCK_MORE) and SelfTraining's codes (the restore walk),
+    """EXPORT of a more kind's blocks: its fitted words (META_BLOCK_MORE), SelfTraining's codes or the rows of a
+    OneVsOne's pairs over a precomputed matrix (the restore walk),
     and, by name only, the attribute views (META_BLOCK_CODE_BOOK .. META_BLOCK_CHAIN_METHOD; built once per read)."""
     var kind = slot[].kind
     var name = _name(kind)
@@ -12528,7 +12574,7 @@ def _export_more(slot: _SlotPtr, call: _CallPtr, block: Int) raises:
         var count = len(slot[].more_words)
         call[].dst = MemberMatrix(Int(slot[].more_words.unsafe_ptr()), 1 if count > 0 else 0, count, MEMBER_F64)
         return
-    if block == META_BLOCK_MORE_CODES and kind == META_SELF_TRAINING:
+    if block == META_BLOCK_MORE_CODES and (kind == META_SELF_TRAINING or kind == META_OVO):
         var count = len(slot[].more_codes)
         call[].dst = MemberMatrix(Int(slot[].more_codes.unsafe_ptr()), 1 if count > 0 else 0, count, MEMBER_I32)
         return
@@ -12599,6 +12645,16 @@ def _import_more_done(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].classes = classes
     if kind == META_OVO and (classes < 2 or units != ovo_pairs(classes)):
         raise Error("member ABI: a " + name + " member import needs one member per class pair")
+    if kind == META_OVO and (slot[].words[OVO_PAIRWISE] != 0.0 or len(slot[].more_codes) > 0):
+        # lane w983: every pair's training rows, the columns its estimator reads: a file's words, so each is checked
+        var ok = (slot[].words[OVO_PAIRWISE] != 0.0 and len(more) == units + 1 and more[0] == 0.0
+                  and more[units] == Float64(len(slot[].more_codes)))
+        for p in range(units if ok else 0):  # small-loop(the pairs)
+            ok = ok and more[p] < more[p + 1]
+        for r in range(len(slot[].more_codes) if ok else 0):  # driver-loop: over the pairs' kept rows (once per restore)
+            ok = ok and Int(slot[].more_codes[r]) >= 0 and Int(slot[].more_codes[r]) < slot[].features
+        if not ok:
+            raise Error("member ABI: a " + name + " member import over a precomputed matrix needs each pair's rows")
     if kind == META_ECOC:
         # (lane w696c: both extents bounded by the words given before their product is taken: a file's k x m that wraps
         # to a short list's length was read past its end)
@@ -14622,6 +14678,8 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             call[].dst = MemberMatrix(Int(slot[].unit_cols[u].unsafe_ptr()), 1, len(slot[].unit_cols[u]), MEMBER_I32)
         else:
             call[].dst = MemberMatrix(Int(slot[].feature_iota.unsafe_ptr()), 1, slot[].features, MEMBER_I32)
+    elif block >= META_BLOCK_BAG_FEATURES and slot[].kind == META_OVO and len(slot[].more_codes) > 0:
+        call[].dst = _ovo_pair_view(slot, block - META_BLOCK_BAG_FEATURES)  # lane w983: `pairwise_indices_`
     elif block == META_BLOCK_SEARCH and _search_kind(slot[].kind):
         call[].dst = MemberMatrix(Int(slot[].search_words.unsafe_ptr()), 1, len(slot[].search_words), MEMBER_F64)
     elif block == META_BLOCK_REFIT_TIME and _search_kind(slot[].kind):
@@ -14712,8 +14770,8 @@ def _walk_blocks(slot: _SlotPtr) -> List[Int]:
     elif _more_kind(kind):
         # lane w550-a7: THE MORE KINDS' fitted words, and SelfTrainingClassifier's codes
         names.append(META_BLOCK_MORE)
-        if kind == META_SELF_TRAINING:
-            names.append(META_BLOCK_MORE_CODES)
+        if kind == META_SELF_TRAINING or len(slot[].more_codes) > 0:
+            names.append(META_BLOCK_MORE_CODES)  # (lane w983: or the rows of a OneVsOne's pairs)
         if len(slot[].fitted_labels) > 0:
             # lane w971: a OneVsOne's frozen classifier's classes, read by value; the labels a self-training's codes name
             names.append(META_BLOCK_PREFIT_LABELS)
@@ -15081,10 +15139,10 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         _expand(slot, 1)
         slot[].states = List[Int](length=1, fill=made.state)
         return
-    elif call[].block == META_BLOCK_MORE_CODES and slot[].kind == META_SELF_TRAINING:
+    elif call[].block == META_BLOCK_MORE_CODES and (slot[].kind == META_SELF_TRAINING or slot[].kind == META_OVO):
         var count = call[].x.rows * call[].x.cols
         if count > 0 and (call[].x.dtype != MEMBER_I32 or call[].x.data == 0):
-            raise Error("member ABI: a SelfTrainingClassifier member imports its codes as int32 words")
+            raise Error("member ABI: a " + _name(slot[].kind) + " member imports its codes as int32 words")
         slot[].more_codes = List[Int32](length=count, fill=Int32(0))
         if count > 0:
             unsafe_memcpy(dest=slot[].more_codes.unsafe_ptr(), src=_I32P(unsafe_from_address=call[].x.data), count=count)

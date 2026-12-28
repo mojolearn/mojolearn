@@ -735,6 +735,9 @@ def meta_carrier_alone(plan: MemberPlan) -> Bool:
 #: plan from the carrier fit's feature names, ensemble/meta_admit_union.mojo `meta_nested_columns_renew`).
 comptime META_PARAM_KIND_RENEW = 3
 comptime META_PARAM_RENEW_COLUMNS = 1
+#: The same word of a OneVsOneClassifier over an estimator that reads a precomputed matrix (lane w983): what its
+#: pairwise_indices_ is read by (core/schema/meta_more.json "none_unless_word"); nothing is admitted at its fits for it
+comptime META_PARAM_PAIRWISE = 1
 comptime META_PARAM_RENEW_LABELS = 2
 comptime META_PARAM_RENEW_NESTED_NAMES = 4
 #: Lane w931a: a classifier Pipeline whose last step is a FrozenEstimator (its classes are that estimator's, compared with
