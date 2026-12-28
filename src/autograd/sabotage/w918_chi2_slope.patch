@@ -9,8 +9,11 @@ diff --git a/autograd/function_rules_metrics.mojo b/autograd/function_rules_metr
 diff --git a/autograd/pair_adjoint_ops.mojo b/autograd/pair_adjoint_ops.mojo
 --- a/autograd/pair_adjoint_ops.mojo
 +++ b/autograd/pair_adjoint_ops.mojo
-@@ -137,3 +137,3 @@
-             return g
+@@ -138,6 +138,6 @@
          var ratio = div(t, both)
 -        return mul(g, mul(ratio, sub(Float32(2), ratio)))
 +        return mul(g, mul(ratio, add(Float32(2), ratio)))  # SABOTAGE w918-chi2-slope (lane w1026: a table's kernel): r (2 + r) for r (2 - r)
+
+
+ @always_inline
+ def paj_row[OP: Int](t: Int, a: Args):
