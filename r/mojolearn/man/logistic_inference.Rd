@@ -11,7 +11,7 @@ logistic_inference(estimator, X, y, ..., cov_type = "nonrobust", alpha = 0.05,
 \item{X}{an array (F32). The records, one row each and one column per feature.}
 \item{y}{an array (labels). The binary target of each record; the larger label is the event.}
 \item{estimator}{A fitted two-class LogisticRegression with penalty 'l2' or None and no class_weight (required).}
-\item{cov_type}{The covariance estimator (default "nonrobust").}
+\item{cov_type}{The covariance estimator: 'nonrobust' (the inverse information), or a heteroscedasticity robust one. 'HC0' is White's; 'HC1' multiplies it by n / (n - k); 'HC2' and 'HC3' divide each squared residual by 1 - h and by (1 - h)^2, h the row's leverage in the fit's weighted regression (statsmodels' Logit computes HC0 under all four names) (default "nonrobust").}
 \item{alpha}{The confidence intervals' level is 1 - alpha, in (0, 1) (default 0.05).}
 \item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

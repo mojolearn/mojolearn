@@ -21,10 +21,11 @@ fields in order.
 
 THE REQUEST (descriptor; all words borrowed for the call; the generic call keeps the buffers):
   addresses (ASTRO_FN_ADDRESSES): 0..5 the inputs (float32, row-major), 6 the column's astro table (the route row's
-    companion: astro/host/native.mojo or astro/native.mojo `astro_native_v1`), 7 the first lent text (seq, method),
-    8 the second (force_model)
+    companion: astro/host/native.mojo or astro/native.mojo `astro_native_v1`), 7 the first lent text (seq, method) or the
+    frames' ell, two float64 numbers, 8 the second (force_model)
   ints (ASTRO_FN_INTS): 0..5 each input's rank, 6 + 8k input k's extents (8 words), 54 scalar_first, 55 inverse,
-    56 degrees / deg, 57 max_iter / newton_iterations / max_steps, 58 59 the lent texts' byte counts, 60 + k input k's
+    56 degrees / deg, 57 max_iter / newton_iterations / max_steps (the frames: ell is given), 58 59 the lent texts' byte
+    counts (the frames: 58 the count of ell's numbers), 60 + k input k's
     dtype word (float32, core/device_write.mojo DEVICE_ARRAY_BIT where it is lent on the device; a propagation's t_eval,
     whose times are checked on the host, never is)
   floats (ASTRO_FN_FLOATS): 0..15 the table's F_* words as the door fills them (astro/plan.mojo), 16 dt given
@@ -53,7 +54,7 @@ from astro.plan import (
     ASTRO_OP_HAVERSINE, ASTRO_OP_VINCENTY_INVERSE, ASTRO_OP_VINCENTY_DIRECT, ASTRO_OP_KEPLER_TO_STATE,
     ASTRO_OP_STATE_TO_KEPLER, ASTRO_OP_KEPLER_PROPAGATE, W_LENT, OW_SF, OW_INVERSE, OW_DEG, OW_IN_KIND, OW_OUT_KIND,
     OW_MAXIT, OW_FORCE, F_PARAM, F_MU, F_J2, F_REQ, F_BC, F_RHO0, F_H0, F_HSCALE, F_OMEGA, F_G, F_DT, F_RTOL, F_ATOL,
-    F_MAXSTEP, F_FIRST, F_T0, ASTRO_FORCE_BALLISTIC,
+    F_MAXSTEP, F_FIRST, F_T0, ASTRO_FORCE_BALLISTIC, ASTRO_OP_GIVEN, F_ELL,
 )
 from astro.orbit import astro_times_check
 from astro.astro_run import (
@@ -76,6 +77,10 @@ comptime ASTRO_FN_OPERATIONS = "1 quaternion_multiply -;2 quaternion_rotate -;3 
 comptime _A_TABLE = 6
 comptime _A_TEXT0 = 7
 comptime _A_TEXT1 = 8
+#: the frames' `ell` (operations 8 .. 17, which lend no text and count nothing): its numbers, whether it is given, their count
+comptime _A_ELL = 7
+comptime _I_ELL = 57
+comptime _I_ELL_COUNT = 58
 comptime _I_RANK = 0
 comptime _I_EXTENTS = 6
 comptime _EXTENT_WORDS = 8
@@ -291,9 +296,34 @@ def _attitude(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: I
     _run(a, q, call, plan, p^, astro_floats(), where, result)
 
 
+def _ellipse_words(a: F5IntPtr, q: F5IntPtr, where: String, mut words: List[Float64]) raises -> Int:
+    """`ell`: None, WGS-84, whose words the kernels hold: 0; or its two axes in metres: their six words (astro/geodesy.mojo
+    `Ellipse`) formed in float64, and what the table's operation is raised by."""
+    if q[unsafe_offset=_I_ELL] == 0:
+        return 0
+    var count = q[unsafe_offset=_I_ELL_COUNT]
+    if count != 2:
+        raise Error("ValueError: " + where + ": ell is a pair of numbers, the semi-major and the semi-minor axis, got "
+                    + String(count) + " numbers")
+    var given = f5_floats(a[unsafe_offset=_A_ELL])
+    var major = given[unsafe_offset=0]
+    var minor = given[unsafe_offset=1]
+    if not (minor > 0.0) or not (major >= minor) or not (major <= 1e30):
+        raise Error("ValueError: " + where + ": ell needs a semi-major axis at least as long as the semi-minor one, both above 0 "
+                    + "and finite, got (" + String(major) + ", " + String(minor) + ")")
+    var f = (major - minor) / major
+    var e2 = f * (2.0 - f)
+    words[F_ELL] = major
+    words[F_ELL + 1] = minor
+    words[F_ELL + 2] = e2
+    words[F_ELL + 3] = e2 / (1.0 - e2)
+    words[F_ELL + 4] = 1.0 - e2
+    words[F_ELL + 5] = 1.0 - f
+    return ASTRO_OP_GIVEN
+
+
 def _frames(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
-    """8 .. 20: the door's `_three_in_three_out`, `_local`, `_eci`, `_era` (ell is refused by the schema, as the
-    door's `_ell`, before any array)."""
+    """8 .. 20: the door's `_three_in_three_out`, `_local`, `_eci`, `_era`."""
     var p = astro_blank()
     var call: _AstroCall
     if operation == 8 or operation == 9:
@@ -324,8 +354,11 @@ def _frames(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int
         call = _call("earth_rotation_angle", ASTRO_OP_EARTH_ROTATION, _names("jd_day", "jd_fraction"), [1, 1], [1],
                      [String("era")])
     var where = astro_where(call.name)
+    var words = astro_floats()
+    if operation <= 17:
+        call.op += _ellipse_words(a, q, where, words)
     var plan = _plan(q, call, where)
-    _run(a, q, call, plan, p^, astro_floats(), where, result)
+    _run(a, q, call, plan, p^, words, where, result)
 
 
 def _geodesy_kepler(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:

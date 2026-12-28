@@ -352,7 +352,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
 def _predict_into(slot: _SlotP, call: _CallP, codes: Bool) raises:
     """One CNN_PREDICT on the slot's resident session (opened first)."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this CNNClassifier member is not fitted yet")
+        raise Error("NotFittedError: This CNNClassifier instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if call[].column_index.rows > 0:
         raise Error("TypeError: a CNNClassifier member reads every column of X (no column index)")
     if call[].x.rows == 0:
@@ -450,12 +450,12 @@ def _export(slot: _SlotP, call: _CallP) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this CNNClassifier member is not fitted yet")
+        raise Error("NotFittedError: This CNNClassifier instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     var count = len(slot[].arrays)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= 3 + count:
-            raise Error("member ABI: a CNNClassifier member has " + String(3 + count) + " fitted blocks")
+            raise Error("mojolearn: internal error (please report it): a CNNClassifier member has " + String(3 + count) + " fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block - 1
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
@@ -499,7 +499,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
         slot[].loop_ms = fit_loop_ms_words(slot[].loop)
         call[].dst = MemberMatrix(Int(slot[].loop_ms.unsafe_ptr()), 1, len(slot[].loop_ms), MEMBER_F64)
     else:
-        raise Error("member ABI: a CNNClassifier member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a CNNClassifier member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = 3 + count
 
@@ -526,7 +526,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
             raise Error("ValueError: the CNNClassifier fitted state does not have this model's layers")
         slot[].arrays = List[List[Float32]](length=arrays, fill=List[Float32]())
     elif block == _BLOCK_LOOP or block == _BLOCK_LOOP_MS:
-        raise Error("member ABI: the CNNClassifier fit loop record is not imported")
+        raise Error("mojolearn: internal error (please report it): the CNNClassifier fit loop record is not imported")
     elif block >= _BLOCK_CURVE:
         var count = call[].x.rows * call[].x.cols
         # an empty curve or loss record (a fit that kept none) exports 1 x 0: its SAVE walk carries it so (lane
@@ -543,14 +543,14 @@ def _import(slot: _SlotP, call: _CallP) raises:
         else:
             var i = block - _BLOCK_ARRAYS
             if i >= len(slot[].arrays):
-                raise Error("member ABI: import the CNNClassifier scalars block before its learned arrays")
+                raise Error("mojolearn: internal error (please report it): import the CNNClassifier scalars block before its learned arrays")
             slot[].arrays[i] = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a CNNClassifier member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a CNNClassifier member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != _SCALAR_WORDS:
-        raise Error("member ABI: a fitted CNNClassifier state needs its scalars block")
+        raise Error("mojolearn: internal error (please report it): a fitted CNNClassifier state needs its scalars block")
     var k = Int(slot[].scalars[0])
     if call[].classes != 0:
         k = call[].classes
@@ -591,13 +591,13 @@ def _capabilities() -> Int:
 
 def _new(call: _CallP) raises:
     if call[].param_count < _FIXED_WORDS or not call[].params:
-        raise Error("member ABI: a CNNClassifier member takes at least twenty-four parameters")
+        raise Error("mojolearn: internal error (please report it): a CNNClassifier member takes at least twenty-four parameters")
     var w = _F64P(unsafe_from_address=call[].params)
     var blocks = Int(w[unsafe_offset=23])
     if blocks < 0 or call[].param_count != _FIXED_WORDS + blocks:
-        raise Error("member ABI: a CNNClassifier member takes 24 + (conv block count) parameters")
+        raise Error("mojolearn: internal error (please report it): a CNNClassifier member takes 24 + (conv block count) parameters")
     if w[unsafe_offset=0] != 0.0:
-        raise Error("member ABI: unknown CNN member kind")
+        raise Error("mojolearn: internal error (please report it): unknown CNN member kind")
     for i in range(1, 4):  # small-loop(the three declared image dimensions)
         cnnclf_run_check_input_dim(Int(w[unsafe_offset=i]))
     cnnclf_run_check_setting(0, Int(w[unsafe_offset=4]))
@@ -609,7 +609,7 @@ def _new(call: _CallP) raises:
     if w[unsafe_offset=10] != 0.0:
         cnnclf_run_check_nesterov(True, w[unsafe_offset=12], w[unsafe_offset=17])
     if w[unsafe_offset=20] != 0.0 and w[unsafe_offset=20] != 1.0:
-        raise Error("member ABI: a CNNClassifier member's fresh-seed word is 0 or 1")
+        raise Error("mojolearn: internal error (please report it): a CNNClassifier member's fresh-seed word is 0 or 1")
     var words = List[Float64](length=call[].param_count, fill=0.0)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=w, count=call[].param_count)
     var channels = List[Int]()

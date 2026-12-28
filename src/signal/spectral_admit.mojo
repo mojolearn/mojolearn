@@ -8,6 +8,7 @@ signal/design.mojo (get_window's 'dpss') and the spectral entry (signal/spectral
 caller's host arrays once where the reference checks their values (lombscargle's weights)."""
 from std.math import isnan, isinf
 from core.host_parallel import host_parallelize
+from signal.lombscargle import LS_FAP_BOOTSTRAP, LS_NORM_FAP_LOG, LS_NORM_FAP_MODEL, LS_NORM_FAP_PSD
 
 #: our refusal of an unknown frequency unit (the reference has no such parameter; module note of lombscargle.mojo)
 comptime LS_UNIT_TEXT = "ValueError: lombscargle: frequency_unit must be 'angular' (radians per unit of x, SciPy's convention: pass 2*pi*f) or 'cycles' (cycles per unit of x, astropy's convention), got {repr}"
@@ -103,12 +104,19 @@ def _ls_flags(at: Int, n: Int, finite_positive: Bool) -> Tuple[Bool, Bool]:
     return (any_bad, any_pos)
 
 
-def ls_admit_fap(n: Int, method_given: Int) raises:
-    """astropy's 'standard' statistics need N > 3 (NK = N - 3 degrees of freedom)."""
-    if n <= 3:
-        raise Error("ValueError: lombscargle_false_alarm_probability: the 'standard' false-alarm probability needs "
+def ls_admit_fap(n: Int, method: Int, norm: Int, has_y: Bool, boots: Int) raises:
+    """The formulas of every normalization but 'psd' need N > 3 (NK = N - 3 degrees of freedom); the bootstrap has none, and
+    needs the observations."""
+    if method == LS_FAP_BOOTSTRAP:
+        if not has_y:
+            raise Error("ValueError: lombscargle_false_alarm_probability: method='bootstrap' resamples the observations: give y")
+        if boots < 1:
+            raise Error("ValueError: lombscargle_false_alarm_probability: n_bootstraps must be at least 1, got " + String(boots))
+        return
+    if n <= 3 and norm != LS_NORM_FAP_PSD:
+        var name = String("log" if norm == LS_NORM_FAP_LOG else ("model" if norm == LS_NORM_FAP_MODEL else "standard"))
+        raise Error("ValueError: lombscargle_false_alarm_probability: the '" + name + "' false-alarm probability needs "
                     + "more than 3 observations, got " + String(n))
-    _ = method_given
 
 
 def mt_admit(signals: Int, n_times: Int, sfreq: Float64, max_iter: Int) raises:

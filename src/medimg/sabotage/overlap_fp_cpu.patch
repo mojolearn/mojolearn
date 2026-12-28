@@ -1,8 +1,8 @@
 diff --git a/medimg/host/seg_host.mojo b/medimg/host/seg_host.mojo
 --- a/medimg/host/seg_host.mojo
 +++ b/medimg/host/seg_host.mojo
-@@ -128,7 +128,7 @@
-         if bad != 0:
+@@ -212,7 +212,7 @@
+                 return False
              raise Error("ValueError: medimg: y_pred and y must be binarized (every value 0 or 1)")
          y_out[unsafe_offset=OC_WORDS * g] = tp
 -        y_out[unsafe_offset=OC_WORDS * g + 1] = fp

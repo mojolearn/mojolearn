@@ -27,7 +27,7 @@ from core.d64_words import D64, D64_ZERO, D64_ONE, D64_TWO, dcanon
 from core.special_bessel_d64 import sx_iv, sx_jv, sx_kv, sx_yv
 from core.special_elem_d64 import (
     sx_agm, sx_cbrt, sx_cosdg, sx_cosm1, sx_exp2, sx_exp10, sx_expi, sx_expn, sx_exprel, sx_huber, sx_kl_div, sx_powm1,
-    sx_pseudo_huber, sx_radian, sx_shichi, sx_sici, sx_sinc, sx_sindg, sx_spence, sx_tandg,
+    sx_pseudo_huber, sx_radian, sx_round, sx_shichi, sx_sici, sx_sinc, sx_sindg, sx_spence, sx_tandg,
 )
 from core.special_ellip_d64 import (
     sx_ellipe, sx_ellipeinc, sx_ellipk, sx_ellipkinc, sx_rc, sx_rd, sx_rf, sx_rg,
@@ -339,8 +339,9 @@ comptime SX_LQMN = 275
 comptime SX_ELLIP_HARM = 276
 comptime SX_ELLIP_HARM_2 = 277
 comptime SX_ELLIP_NORMAL = 278
+comptime SX_ROUND = 279
 #: one past the public codes
-comptime SX_END = 279
+comptime SX_END = 280
 #: the kernels from SX_INNER on have no public code of their own: a call reaches them by an argument (exact=True, a complex
 #: z), chosen once at admission (`sx_exact_kernel`, `sx_complex_kernel`)
 comptime SX_INNER = 1000
@@ -680,7 +681,7 @@ def sx_is_wide(op: Int) -> Bool:
     stacked: it runs `sx_element_wide` (core/special_elem_wide.mojo) in place of `sx_element`."""
     return (op == SX_ELLIPJ or op == SX_ELLIPRJ or op == SX_EVAL_JACOBI or op == SX_EVAL_SH_JACOBI or op == SX_HYP2F1
             or op == SX_HANKEL1 or op == SX_H1VP or op == SX_AIRY or op == SX_BDTR or op == SX_NBDTR or op == SX_LAMBERTW
-            or (op >= SX_LQN and op < SX_END and op != SX_LOG_NDTR) or op == SX_ZERO_AT or op == SX_ZEROS_MERGE
+            or (op >= SX_LQN and op < SX_END and op != SX_LOG_NDTR and op != SX_ROUND) or op == SX_ZERO_AT or op == SX_ZEROS_MERGE
             or sx_is_indexed(op) or sx_is_stacked(op) or sx_is_z(op))
 
 
@@ -706,7 +707,7 @@ def _group_newest(kernel: Int) -> Int:
         if kernel <= SX_AIRY_Z or kernel == SX_Y_ZEROS_Z:
             return 18
         return 19 if kernel <= SX_HYPER_Z else 23
-    if kernel <= SX_LOG_NDTR:
+    if kernel <= SX_LOG_NDTR or kernel == SX_ROUND:
         return 0
     if kernel <= SX_MATHIEU_MODSEM2 or kernel == SX_MATHIEU_EVEN_COEF or kernel == SX_MATHIEU_ODD_COEF:
         return 13
@@ -1026,6 +1027,8 @@ def sx_eval[OP: Int](a: D64, b: D64, c: D64) -> SIMD[DType.uint64, 2]:
         return _one(sx_sinc(a))
     elif OP == SX_EXPREL:
         return _one(sx_exprel(a))
+    elif OP == SX_ROUND:
+        return _one(sx_round(a))
     elif OP == SX_SINDG:
         return _one(sx_sindg(a))
     elif OP == SX_COSDG:

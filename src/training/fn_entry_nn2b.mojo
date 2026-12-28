@@ -168,7 +168,7 @@ comptime _INT32_MAX = 2147483647
 comptime _INT64_MAX = 9223372036854775807
 comptime _UINT32_RANGE = 4294967296
 
-comptime _MIXED_PRECISION = "MIXED PRECISION IS NOT COVERED. Every buffer on this surface is float32 and there is no float16 or bfloat16 anywhere in the two profiles: no master-weight copy, no loss scaler, no autocast, and no gated measurement of what a half-precision accumulation would do to the bits. A float16 array is REFUSED BY NAME here rather than upcast, because upcasting it silently would answer a question about float32 and label it as an answer about float16."
+comptime _MIXED_PRECISION = "float16 and bfloat16 arrays are not supported here. Convert the array to float32."
 # TOMBSTONE: _NONFINITE_REFUSAL (clip_grad_norm_'s refusal of error_if_nonfinite=False) deleted 2026-12-21 by lane
 # w642: the value is served (torch's default); the words are in git at this lane's base.
 
@@ -310,8 +310,7 @@ def _check_tensor(it: _Item, i: Int, name: String, where: String, inplace: Bool)
     if it.dtype != FN_F32:
         raise Error(
             "TypeError: mojolearn." + where + ": " + name + "[" + String(i) + "] has dtype " + member_dtype_name(it.dtype)
-            + "; this surface is float32: a float64 array is cast to float32 once, any other dtype is refused. "
-            + "Pass float32 or float64 arrays"
+            + "; pass float32 arrays, or float64 ones, which are converted to float32"
         )
     if it.count() < 1:
         raise Error(

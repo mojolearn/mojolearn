@@ -28,6 +28,7 @@ struct LsodaOptions(Movable):
     var first_time: Float64  # how far the first time to answer lies from t0; 0: the end
     var critical: List[Float64]  # tcrit, the caller's times
     var notes: Bool     # odeint's infodict is wanted
+    var stop_row: Bool  # odeint: the row of the time an integration that stops went toward holds the state there
     var bdf: Bool       # VODE (lane w813): the family, Newton's iteration (else functional), a complex state's pairs
     var newton: Bool
     var paired: Bool
@@ -51,6 +52,7 @@ struct LsodaOptions(Movable):
         self.first_time = 0.0
         self.critical = List[Float64]()
         self.notes = False
+        self.stop_row = False
 
 
 def lsoda_words(o: LsodaOptions, t0: Float64, tf: Float64) -> List[Float32]:

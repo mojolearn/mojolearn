@@ -174,8 +174,8 @@ def bf16_resident_product(
         var pa = a.bits.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var pb = b.bits.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var pc = c.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var ha = pa.bitcast[_BF16]().unsafe_origin_cast[MutAnyOrigin]()
-        var hb = pb.bitcast[_BF16]().unsafe_origin_cast[MutAnyOrigin]()
+        var ha = pa.unsafe_bitcast[_BF16]().unsafe_origin_cast[MutAnyOrigin]()
+        var hb = pb.unsafe_bitcast[_BF16]().unsafe_origin_cast[MutAnyOrigin]()
         var ta = TileTensor(ptr=ha, layout=row_major(m, k))
         var tc = TileTensor(ptr=pc, layout=row_major(m, n))
         if b_transposed:
@@ -208,9 +208,9 @@ def bf16_resident_product_to_image(
         var pa = a.bits.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var pb = b.bits.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var pc = c.bits.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var ha = pa.bitcast[_BF16]().unsafe_origin_cast[MutAnyOrigin]()
-        var hb = pb.bitcast[_BF16]().unsafe_origin_cast[MutAnyOrigin]()
-        var hc = pc.bitcast[_BF16]().unsafe_origin_cast[MutAnyOrigin]()
+        var ha = pa.unsafe_bitcast[_BF16]().unsafe_origin_cast[MutAnyOrigin]()
+        var hb = pb.unsafe_bitcast[_BF16]().unsafe_origin_cast[MutAnyOrigin]()
+        var hc = pc.unsafe_bitcast[_BF16]().unsafe_origin_cast[MutAnyOrigin]()
         var ta = TileTensor(ptr=ha, layout=row_major(m, k))
         var tc = TileTensor(ptr=hc, layout=row_major(m, n))
         if b_transposed:

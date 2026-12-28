@@ -1116,7 +1116,7 @@ def _fit(slot: _Slot, call: _Call) raises:
 def _fitted(slot: _Slot, call: _Call) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _whole(call, estimator)
     _dense(call[].x, MEMBER_F32, "X", estimator)
     if call[].x.cols != slot[].features:
@@ -1130,7 +1130,7 @@ def _query_src(slot: _Slot, call: _Call, estimator: String) raises -> _Rows:
     query rows of a fingerprint state (their width checked here, the
     cross-kernel made by the caller of this)."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var src = _rows_of(call, estimator)
     if src.fold():
         # The door's `svm_device_ok`: the resident entry runs every machine (an
@@ -1384,10 +1384,10 @@ def _family_query(slot: _Slot, call: _Call, operation: Int) raises:
     KSVM_QUERY_LOG_PROBA is `_predict`'s.) A query of another operation is refused
     (lane M-SVM: DECISION / PREDICT_PROBA with block 1 answered coef_ before)."""
     if operation != MEMBER_OP_PREDICT or call[].block != KSVM_QUERY_COEF:
-        raise Error("member ABI: a kernel SVM member has no family query " + String(call[].block)
+        raise Error("mojolearn: internal error (please report it): a kernel SVM member has no family query " + String(call[].block)
                     + " of operation " + String(operation))
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _dense(call[].dst, MEMBER_F32, "the coef_ buffer", _name(slot))
     if call[].dst.rows != len(slot[].machines) or call[].dst.cols != slot[].features:
         raise Error("ValueError: the coef_ buffer holds one row per fitted machine and one column per feature")
@@ -1524,7 +1524,7 @@ def _block_view(slot: _Slot, block: Int) raises -> MemberMatrix:
         return MemberMatrix(0, 0, 0, MEMBER_I32)
     if (single and not unindexed and len(slot[].machines[0].support) != total
             and (block == _B_SUPPORT or block == _B_VECTORS or block == _B_DUAL)):
-        raise Error("member ABI: this kernel SVM state holds no support_ for its machine")
+        raise Error("mojolearn: internal error (please report it): this kernel SVM state holds no support_ for its machine")
     if block == MEMBER_BLOCK_SCALARS:
         slot[].scalars = List[Float64](length=_SCALARS, fill=0.0)
         slot[].scalars[0] = slot[].params[0]
@@ -1584,7 +1584,7 @@ def _block_view(slot: _Slot, block: Int) raises -> MemberMatrix:
             # a pair whose support a query import could not hold (wave 6 lane ANC; never 'precomputed': `_import`)
             return MemberMatrix(0, 0, 0, MEMBER_I32)
         return MemberMatrix(_i32(slot[].machines[q].support), 1, n, MEMBER_I32)
-    raise Error("member ABI: a kernel SVM member has no fitted block " + String(block))
+    raise Error("mojolearn: internal error (please report it): a kernel SVM member has no fitted block " + String(block))
 
 
 def _coef_view(slot: _Slot, call: _Call) raises -> MemberMatrix:
@@ -1606,7 +1606,7 @@ def _export(slot: _Slot, call: _Call) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var count = _FIXED_BLOCKS + 3 * len(slot[].machines)
     var block = call[].block
     if block == MEMBER_BLOCK_COEF and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
@@ -1654,7 +1654,7 @@ def _export(slot: _Slot, call: _Call) raises:
         return
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
-            raise Error("member ABI: this kernel SVM member has " + String(count) + " fitted blocks")
+            raise Error("mojolearn: internal error (please report it): this kernel SVM member has " + String(count) + " fitted blocks")
         if block == 0:
             block = MEMBER_BLOCK_SCALARS
         elif block == 1:
@@ -1709,7 +1709,7 @@ def _import(slot: _Slot, call: _Call) raises:
     if block == MEMBER_BLOCK_SCALARS:
         var words = _copy_f64(call[].x, "the scalars block")
         if len(words) != _SCALARS or Int(words[0]) != Int(slot[].params[0]):
-            raise Error("member ABI: the kernel SVM scalars block is nine float64 words of this member's kind")
+            raise Error("mojolearn: internal error (please report it): the kernel SVM scalars block is nine float64 words of this member's kind")
         slot[].clear()
         slot[].classes = Int(words[1])
         slot[].gamma = words[2]
@@ -1735,7 +1735,7 @@ def _import(slot: _Slot, call: _Call) raises:
     elif block == KSVM_BLOCK_SHAPE_FIT:
         # w520-s2: shape_fit_ as a model file carries it (imported after the completion: svm/archive_member_svm.mojo)
         if not call[].x.dense_host(MEMBER_I64) or call[].x.rows * call[].x.cols != 2:
-            raise Error("member ABI: the kernel SVM shape_fit_ block is two host int64 words")
+            raise Error("mojolearn: internal error (please report it): the kernel SVM shape_fit_ block is two host int64 words")
         var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].fit_shape = List[Int64](length=2, fill=Int64(0))
         slot[].fit_shape[0] = shape[unsafe_offset=0]
@@ -1745,7 +1745,7 @@ def _import(slot: _Slot, call: _Call) raises:
     elif block == _B_MACHINES:
         var table = _copy_f64(call[].x, "the machine table")
         if call[].x.cols != 4:
-            raise Error("member ABI: the kernel SVM machine table has four words per machine")
+            raise Error("mojolearn: internal error (please report it): the kernel SVM machine table has four words per machine")
         slot[].machines = List[SvcPairFit]()
         for m in range(call[].x.rows):  # driver-loop: over the fitted machines (empty until their blocks)
             slot[].machines.append(SvcPairFit(Int(table[4 * m]), Int(table[4 * m + 1]), Int(table[4 * m + 3]),
@@ -1777,11 +1777,11 @@ def _import(slot: _Slot, call: _Call) raises:
             # a state made with a fingerprint kernel code owns its rows (lane M-SVM, `_fp_own`): copied once here
             _fp_own(slot)
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a kernel SVM member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a kernel SVM member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != _SCALARS or len(slot[].machines) == 0:
-        raise Error("member ABI: a fitted kernel SVM state needs its scalars and machine table blocks")
+        raise Error("mojolearn: internal error (please report it): a fitted kernel SVM state needs its scalars and machine table blocks")
     # A fingerprint state keeps no Gram support rows (its queries read the cross-kernel's columns at the
     # supports, as every precomputed state's); its fitted rows are the Gram matrix's width.
     var fp = slot[].fp_metric >= 0
@@ -1790,11 +1790,11 @@ def _import(slot: _Slot, call: _Call) raises:
         # is complete only with its fitted rows: without them it would answer as a 'precomputed' state, whose queries
         # read a float32 cross-kernel, not fingerprint rows (lane audit-p3-m-svm; the C SAVE walk by index does not
         # hold them, as Python's save refuses such a model: bindings/mojolearn/_svm_impl.py:1225-1228)
-        raise Error("member ABI: a fingerprint-kernel " + _name(slot) + " state imports its fitted fingerprint rows "
-                    + "(block FAMILY+7, by name) before MEMBER_IMPORT_DONE; save does not store a model fitted with "
-                    + "kernel='tanimoto' or 'minmax': keep the fingerprints and call fit again")
+        # ("needs the fingerprint rows it was fitted on" is read by core/state_copy_words.mojo `_ROWS`)
+        raise Error("mojolearn: " + _name(slot) + " with kernel='tanimoto' or 'minmax' needs the fingerprint rows it was fitted "
+                    + "on, and a saved model does not hold them: keep the fingerprints and call fit again")
     if fp and slot[].fp_n != slot[].features:
-        raise Error("member ABI: a fingerprint kernel SVM state's fitted rows are as many as its kernel's columns")
+        raise Error("mojolearn: internal error (please report it): a fingerprint kernel SVM state's fitted rows are as many as its kernel's columns")
     # A 'precomputed'-coded state (a fingerprint one too) reads each machine's support at every query (the
     # columns it gathers): it must hold them (wave 6 lane ANC: an import of another kernel may leave them out).
     var indexed = fp or Int(slot[].params[1]) == SVC_KERNEL_PRECOMPUTED
@@ -1802,13 +1802,13 @@ def _import(slot: _Slot, call: _Call) raises:
     for m in range(len(slot[].machines)):  # driver-loop: over the fitted machines (completeness)
         var n = slot[].machines[m].supports
         if len(slot[].machines[m].dual) != n or (not fp and len(slot[].machines[m].vectors) != n * slot[].features):
-            raise Error("member ABI: kernel SVM machine " + String(m) + " lacks its duals or support rows")
+            raise Error("mojolearn: internal error (please report it): kernel SVM machine " + String(m) + " lacks its duals or support rows")
         var support_n = len(slot[].support) if single_support else len(slot[].machines[m].support)
         if indexed and n > 0 and support_n != n:
-            raise Error("member ABI: kernel SVM machine " + String(m) + " lacks its support indices")
+            raise Error("mojolearn: internal error (please report it): kernel SVM machine " + String(m) + " lacks its support indices")
     var k = slot[].classes
     if _svc(slot) and slot[].probability and len(slot[].prob) != k * (k - 1):
-        raise Error("member ABI: a probability SVC state needs its sigmoid parameters block")
+        raise Error("mojolearn: internal error (please report it): a probability SVC state needs its sigmoid parameters block")
     if len(slot[].machines) == 1:
         # ONE copy: the machine's arrays are the public ones; public blocks
         # imported beside them are dropped (a machine without its support
@@ -2074,7 +2074,7 @@ def _kernel_svm_member_whole(operation: Int, address: Int) raises -> Int:
         # seventeen words; SVC: and a class-weight tail (lane mf-adm3)
         var count = call[].param_count
         if not call[].params or (count != _PARAMS and count < _PARAMS + MEMBER_CW_HEAD):
-            raise Error("member ABI: a kernel SVM member takes " + String(_PARAMS) + " parameters")
+            raise Error("mojolearn: internal error (please report it): a kernel SVM member takes " + String(_PARAMS) + " parameters")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         var words = List[Float64](length=count, fill=0.0)
         for i in range(count):  # small-loop(the member's parameter words)
@@ -2082,16 +2082,16 @@ def _kernel_svm_member_whole(operation: Int, address: Int) raises -> Int:
         var kind = words[0]
         if kind != Float64(_KIND_SVC) and kind != Float64(_KIND_SVR) and kind != Float64(_KIND_NU_SVC) and (
                 kind != Float64(_KIND_NU_SVR)):
-            raise Error("member ABI: unknown kernel SVM member kind")
+            raise Error("mojolearn: internal error (please report it): unknown kernel SVM member kind")
         if count != _PARAMS and kind != Float64(_KIND_SVC):
-            raise Error("member ABI: a " + _kind_name(kind) + " member takes " + String(_PARAMS) + " parameters")
+            raise Error("mojolearn: internal error (please report it): a " + _kind_name(kind) + " member takes " + String(_PARAMS) + " parameters")
         if words[6] <= 0.0:
             raise Error("ValueError: C must be positive, got " + String(words[6]))
         if kind >= Float64(_KIND_NU_SVC) and not (words[8] > 0.0 and words[8] <= 1.0):
             # libsvm check_parameter's test; a NaN fails it too
             raise Error("ValueError: nu must be in the range (0.0, 1.0], got " + String(words[8]))
         if kind == Float64(_KIND_NU_SVC) and words[6] != 1.0:
-            raise Error("member ABI: NuSVC has no C; its word 6 is 1")
+            raise Error("mojolearn: internal error (please report it): NuSVC has no C; its word 6 is 1")
         # The fingerprint kernel codes (KSVM_KERNEL_*; lane M-SVM): the state owns its fitted rows and the solver
         # reads their Gram matrix as the precomputed kernel. Once per construction.
         var fp_kernel = -1
@@ -2100,7 +2100,7 @@ def _kernel_svm_member_whole(operation: Int, address: Int) raises -> Int:
             fp_kernel = FP_TANIMOTO if code == KSVM_KERNEL_TANIMOTO else FP_MINMAX
             words[1] = Float64(SVC_KERNEL_PRECOMPUTED)
         elif code < 0 or code > SVC_KERNEL_PRECOMPUTED:
-            raise Error("member ABI: unknown kernel SVM kernel code " + String(code))
+            raise Error("mojolearn: internal error (please report it): unknown kernel SVM kernel code " + String(code))
         call[].state = _mint(words^, fp_kernel)
         return 0
     if operation == MEMBER_OP_FREE:
@@ -2127,7 +2127,7 @@ def _kernel_svm_member_whole(operation: Int, address: Int) raises -> Int:
             ovo = named[unsafe_offset=13] != 0.0
             probable = named[unsafe_offset=12] != 0.0
         else:
-            raise Error("member ABI: a kernel SVM member's OUTPUTS without a state needs its NEW words")
+            raise Error("mojolearn: internal error (please report it): a kernel SVM member's OUTPUTS without a state needs its NEW words")
         var svc_kind = _classifies(kind)
         if not _served(svc_kind, probable, call[].flags):
             member_unsupported(_kind_name(kind), call[].flags)

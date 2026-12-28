@@ -19,7 +19,7 @@ starts a checkpoint record one element late, so the loaded tensors FAIL the file
 autograd/sabotage/w712a_names_split.patch ends a tensor's name at U+001F, so test_weights_named_arrays FAILS.
 Serial by nature: one small session and one small file.
 """
-from std.memory import UnsafePointer
+from std.memory import Pointer
 from std.os import remove
 from std.testing import TestSuite, assert_true
 from core.cast_in import CastIn
@@ -84,7 +84,7 @@ def _write_file(w: List[Float32], b: List[Float32]) raises:
     var values = w.copy()
     for k in range(len(b)):  # small-loop(two values)
         values.append(b[k])
-    var raw = UnsafePointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr()))
+    var raw = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr()))
     for k in range(4 * len(values)):  # small-loop(the data's 32 bytes)
         bytes.append(raw[k])
     _ = len(values)

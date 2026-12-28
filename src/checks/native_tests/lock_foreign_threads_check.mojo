@@ -322,7 +322,7 @@ def _stage(w: _Words, stage: Int):
     Atomic.store[ordering=Ordering.RELEASE](w + _STAGE, Int64(stage))
 
 
-def _kmeans_round(r: UnsafePointer[_Refs, MutAnyOrigin], w: _Words, what: String) raises:
+def _kmeans_round(r: Pointer[_Refs, MutAnyOrigin], w: _Words, what: String) raises:
     _stage(w, 1)
     var h = _kmeans()
     try:
@@ -342,7 +342,7 @@ def _kmeans_round(r: UnsafePointer[_Refs, MutAnyOrigin], w: _Words, what: String
     _free(h)
 
 
-def _refit_round(r: UnsafePointer[_Refs, MutAnyOrigin], w: _Words) raises:
+def _refit_round(r: Pointer[_Refs, MutAnyOrigin], w: _Words) raises:
     _stage(w, 1)
     var s = _scaler()
     try:
@@ -364,7 +364,7 @@ def _refit_round(r: UnsafePointer[_Refs, MutAnyOrigin], w: _Words) raises:
     _free(s)
 
 
-def _clone_round(r: UnsafePointer[_Refs, MutAnyOrigin], w: _Words) raises:
+def _clone_round(r: Pointer[_Refs, MutAnyOrigin], w: _Words) raises:
     _stage(w, 1)
     var h = _kmeans()
     var twin = 0
@@ -389,7 +389,7 @@ def _clone_round(r: UnsafePointer[_Refs, MutAnyOrigin], w: _Words) raises:
     _free(h)
 
 
-def _save_load_round(r: UnsafePointer[_Refs, MutAnyOrigin], w: _Words) raises:
+def _save_load_round(r: Pointer[_Refs, MutAnyOrigin], w: _Words) raises:
     _stage(w, 1)
     var h = _kmeans()
     var back = 0
@@ -436,7 +436,7 @@ def _save_load_round(r: UnsafePointer[_Refs, MutAnyOrigin], w: _Words) raises:
 
 
 def _run_unit(unit: Int, refs_at: Int, w: _Words) raises:
-    var r = UnsafePointer[_Refs, MutAnyOrigin](unsafe_from_address=refs_at)
+    var r = Pointer[_Refs, MutAnyOrigin](unsafe_from_address=refs_at)
     var kind = unit % _KINDS
     for rnd in range(_ROUNDS):  # driver-loop: the rounds of one unit
         Atomic.store[ordering=Ordering.RELEASE](w + _ROUND, Int64(rnd))
@@ -473,7 +473,7 @@ struct _Job(Movable):
 
 def _thread_main(arg: Int) abi("C") -> Int:
     """A unit's own pthread (a foreign thread, as an adapter's caller is): runs the unit, records done or failed."""
-    var job = UnsafePointer[_Job, MutAnyOrigin](unsafe_from_address=arg)
+    var job = Pointer[_Job, MutAnyOrigin](unsafe_from_address=arg)
     var w = _Words(unsafe_from_address=job[].words_at)
     try:
         _run_unit(job[].unit, job[].refs_at, w)
@@ -518,7 +518,7 @@ def test_foreign_threads() raises:
     """`_THREADS` pthreads, the six unit kinds (module note), each equal to the single-thread references; a hang is
     reported by the watchdog with every stuck unit's step and aborts; the process lock is free afterwards."""
     var refs = _make_refs()
-    var refs_at = Int(UnsafePointer(to=refs))
+    var refs_at = Int(Pointer(to=refs))
     var words = List[Int64](length=_THREADS * _UNIT_WORDS, fill=Int64(0))
     var base = Int(words.unsafe_ptr())
     var jobs = List[_Job]()
@@ -526,7 +526,7 @@ def test_foreign_threads() raises:
         jobs.append(_Job(u, base + u * _UNIT_WORDS * 8, refs_at))
     var tids = List[Int64](length=_THREADS, fill=Int64(0))
     var start: _ThreadMain = _thread_main
-    var code = UnsafePointer(to=start).bitcast[Int]()[]
+    var code = Pointer(to=start).unsafe_bitcast[Int]()[]
     _ = start
     var started = 0
     for u in range(_THREADS):  # driver-loop: one pthread per unit
@@ -582,7 +582,7 @@ comptime _M_DEADLINE_S = 60
 
 
 def _measured_unit(t: Int, refs_at: Int, w: _Words) raises:
-    var r = UnsafePointer[_Refs, MutAnyOrigin](unsafe_from_address=refs_at)
+    var r = Pointer[_Refs, MutAnyOrigin](unsafe_from_address=refs_at)
     for rnd in range(_M_ROUNDS):  # driver-loop: the ten rounds of abi10's thread
         Atomic.store[ordering=Ordering.RELEASE](w + _ROUND, Int64(rnd))
         _stage(w, 1)
@@ -606,7 +606,7 @@ def _measured_unit(t: Int, refs_at: Int, w: _Words) raises:
 
 def _measured_main(arg: Int) abi("C") -> Int:
     """One of the measured shape's outside threads."""
-    var job = UnsafePointer[_Job, MutAnyOrigin](unsafe_from_address=arg)
+    var job = Pointer[_Job, MutAnyOrigin](unsafe_from_address=arg)
     var w = _Words(unsafe_from_address=job[].words_at)
     try:
         _measured_unit(job[].unit, job[].refs_at, w)
@@ -621,7 +621,7 @@ def test_measured_shape() raises:
     """abi10's threads test as measured on the box (above): four pthreads, ten rounds, KMeans / StandardScaler; every
     answer equal to the single-thread run; a thread unfinished after 60 s aborts with its round and stage."""
     var refs = _make_refs()
-    var refs_at = Int(UnsafePointer(to=refs))
+    var refs_at = Int(Pointer(to=refs))
     var words = List[Int64](length=_M_THREADS * _UNIT_WORDS, fill=Int64(0))
     var base = Int(words.unsafe_ptr())
     var jobs = List[_Job]()
@@ -629,7 +629,7 @@ def test_measured_shape() raises:
         jobs.append(_Job(t, base + t * _UNIT_WORDS * 8, refs_at))
     var tids = List[Int64](length=_M_THREADS, fill=Int64(0))
     var start: _ThreadMain = _measured_main
-    var code = UnsafePointer(to=start).bitcast[Int]()[]
+    var code = Pointer(to=start).unsafe_bitcast[Int]()[]
     _ = start
     var started = 0
     for t in range(_M_THREADS):  # driver-loop: one pthread per thread of the test

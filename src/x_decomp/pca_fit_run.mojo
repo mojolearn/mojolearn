@@ -51,8 +51,8 @@ struct PCAFitRoute(ImplicitlyCopyable, Movable):
 def pca_fit_route(full: Bool, randomized: Bool, cols: Int, caps: Int) raises -> PCAFitRoute:
     var dense = full and cols >= 2
     if dense and (caps & PCA_CAP_FULL) == 0:
-        raise Error("NotImplementedError: mojolearn PCA: svd_solver='full' needs the dense arm and this build of "
-                    + "_mojolearn_decomp does not export it; rebuild it with bindings/build_decomp.sh")
+        raise Error("NotImplementedError: mojolearn PCA: the installed library does not hold "
+                    + "svd_solver='full'; reinstall Mojolearn")
     return PCAFitRoute(dense, randomized)
 
 

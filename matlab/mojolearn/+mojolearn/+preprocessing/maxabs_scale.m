@@ -3,7 +3,7 @@ function varargout = maxabs_scale(varargin)
 %   [X_tr] = mojolearn.preprocessing.maxabs_scale(X, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The data, (n_samples, n_features).
-%     axis: 0: scale each feature. Another axis is refused (scale the transpose instead) (int, default 0).
+%     axis: 0: scale each feature; 1: scale each sample (int, default 0).
 %     copy: Accepted for scikit-learn compatibility; a new array is always returned (bool, default true).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: X_tr

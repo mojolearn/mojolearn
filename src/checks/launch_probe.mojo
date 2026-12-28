@@ -212,7 +212,7 @@ def probe() raises:
         poff.unsafe_ptr(),
         psz.unsafe_ptr(),
         lids.unsafe_ptr(),
-        spf.unsafe_ptr().bitcast[CFeature](),
+        spf.unsafe_ptr().unsafe_bitcast[CFeature](),
         spb.unsafe_ptr(),
         sfl.unsafe_ptr(),
         idx.unsafe_ptr(),

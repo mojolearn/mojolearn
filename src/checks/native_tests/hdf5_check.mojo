@@ -815,6 +815,75 @@ def test_superblock2_vlen_attrs() raises:
     _drop(path)
 
 
+def _strings_read(fixed: Bool, inner: Bool) raises -> List[UInt8]:
+    """The TEXT bytes of a file's two strings: 'a' and a NUL that ends it, then 'bc', or, with `inner`, 'b', a NUL and 'c'.
+    `fixed`: 3-byte fixed-length strings, else variable-length ones whose stored lengths count the NULs."""
+    var w = _W()
+    var root_word = _superblock2(w)
+    var one: List[UInt8] = [97, 0]
+    var two: List[UInt8] = [98, 99]
+    if inner:
+        two = [98, 0, 99]
+    var kinds: List[Int] = [0x01, 0x03, 0x08]
+    var bodies = List[List[UInt8]]()
+    bodies.append(_space(_d1(2)))
+    if fixed:
+        bodies.append(_t_str(3))
+        var cells = _W()
+        cells.raw(one)
+        cells.zeros(1)
+        cells.raw(two)
+        cells.zeros(3 - len(two))
+        bodies.append(_compact(cells.b))
+    else:
+        var objects = List[List[UInt8]]()
+        objects.append(one.copy())
+        objects.append(two.copy())
+        var heap = _gcol(w, objects)
+        var cells = _W()
+        cells.le(len(one), 4)
+        cells.le(heap, 8)
+        cells.le(1, 4)
+        cells.le(len(two), 4)
+        cells.le(heap, 8)
+        cells.le(2, 4)
+        bodies.append(_t_vstr())
+        bodies.append(_compact(cells.b))
+    var names_at = _ohdr(w, kinds, bodies)
+    var root_kinds: List[Int] = [0x06]
+    var root = _ohdr(w, root_kinds, _one(_link("names", names_at)))
+    w.put(root_word, root, 8)
+    _seal(w, 0, 44)
+    var path = _base("nul.h5")
+    mi_write_file(path, w.b)
+    try:
+        var f = h5_open(path)
+        var o = h5_object(f, names_at)
+        var d = h5_read_data(f, o, "names")
+        return h5_text_bytes(f, d, o.type_index, f.types[o.type_index].size, 0, "names")
+    finally:
+        _drop(path)
+
+
+def test_strings_with_a_nul() raises:
+    """A string's trailing NULs are its padding, in both forms of string: 'a' NUL and 'bc' read as the two NUL-ended
+    values a, bc. A NUL before the end is refused, naming the element: 'b' NUL 'c' would read as two values, so that two
+    strings answered three."""
+    var want: List[UInt8] = [97, 0, 98, 99, 0]
+    for form in range(2):  # small-loop(fixed-length, variable-length)
+        var bytes = _strings_read(form == 0, False)
+        _require(len(bytes) == len(want), "a trailing NUL is padding: 5 bytes, got " + String(len(bytes)))
+        for k in range(len(want)):  # small-loop(the text bytes)
+            _require(bytes[k] == want[k], "the values 'a' and 'bc'")
+        var said = String("")
+        try:
+            _ = _strings_read(form == 0, True)
+        except error:
+            said = String(error)
+        _require(said.startswith("ValueError: ") and said.find("element 'names': string element 1 holds a NUL byte") >= 0,
+                 "'b' NUL 'c' is refused by its name and place: " + said)
+
+
 # ---- MINC2 (HDF5) and MINC1 (NetCDF classic): the same 2 x 2 x 2 volume
 
 

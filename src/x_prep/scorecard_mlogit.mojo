@@ -24,7 +24,7 @@ from core.step_words import StepInt32s, StepWords  # a word by its place: the ra
 from x_prep.prims import add, sub, mul, div, logf, expf
 from x_prep.scorecard import (
     ScF, ScI, SC_LOGIT_CHUNK, _entry_ab, _z, sc_logit_chunks, sc_logit_cov, sc_logit_entries,
-    sc_logit_scalars, sc_logit_statistics,
+    sc_logit_factor_unit, sc_logit_scalars, sc_logit_statistics,
 )
 
 comptime _Words = StepWords[DType.float32]
@@ -158,9 +158,10 @@ def sc_mlogit_solve_unit(pf: Int, icpt: Int, n: Int, J: Int, cov_type: Int, lam_
             for a in range(icpt, k):
                 var e = (j * k + a) * m + l * k + a
                 _Words(hmat).store(e, add(_Words(hmat).load(e), lam))
-    if not sc_logit_cov(m, n, cov_type, hmat, mmat, work, out_cov):
-        StepInt32s(status).store(0, Int32(1))
+    sc_logit_factor_unit(m, 0, Float32(0), hmat, work, status)  # (the penalty is in hmat; adding 0 moves no word of a diagonal)
+    if StepInt32s(status).load(0) != Int32(0):
         return
+    sc_logit_cov(m, n, cov_type, mmat, work, out_cov)
     sc_logit_statistics(m, alpha, beta, out_cov, out_vec)
     sc_logit_scalars(m, n, J * (k - 1), _Words(sc).load(0), llnull, sc, freedom)
     StepInt32s(status).store(0, Int32(0))

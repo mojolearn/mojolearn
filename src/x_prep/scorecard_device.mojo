@@ -37,6 +37,7 @@ from x_prep.scorecard import (
     sc_score_unit, sc_points_scale_unit, sc_points_unit, sc_psi_expected, sc_psi_actual_count, sc_psi_finish,
     sc_psi_oi_stride, sc_psi_of_stride, sc_ks_unit,
     sc_logit_entries, sc_logit_chunks, sc_logit_row_unit, sc_logit_part_unit, sc_logit_fold_unit, sc_logit_solve_unit,
+    SC_COV_HC2, sc_logit_factor_unit, sc_logit_leverage_unit,
     sc_ks_exact_live, SC_KS_ASYMP, sc_ks_exact_tiles, sc_ks_exact_init_unit, sc_ks_exact_tile_unit, sc_ks_exact_end_unit,
     sc_iv_rank_unit, sc_iv_count_unit, SCQ_METHOD, SC_MORE, SCX_USERS, SCX_PREBINS, sc_more_words,
 )
@@ -413,18 +414,32 @@ def sc_logit_row_kernel(x: ScF, y: ScI, beta: ScF, n: Int32, pf: Int32, icpt: In
         sc_logit_row_unit(i, x, y, beta, Int(pf), Int(icpt), wrow)
 
 
-def sc_logit_part_kernel(x: ScF, y: ScI, units: Int32, pf: Int32, icpt: Int32, n: Int32, robust: Int32, wrow: ScF,
+def sc_logit_part_kernel(x: ScF, y: ScI, first: Int32, units: Int32, pf: Int32, icpt: Int32, n: Int32, robust: Int32, wrow: ScF,
                          part: ScF, ipart: ScI):
+    """The partials first .. first + units - 1."""
     var t = _tid()
     if t < Int(units):
-        sc_logit_part_unit(t, x, y, Int(pf), Int(icpt), Int(n), robust != 0, wrow, part, ipart)
+        sc_logit_part_unit(Int(first) + t, x, y, Int(pf), Int(icpt), Int(n), robust != 0, wrow, part, ipart)
 
 
-def sc_logit_fold_kernel(nent: Int32, pf: Int32, icpt: Int32, n: Int32, robust: Int32, part: ScF, ipart: ScI,
+def sc_logit_fold_kernel(first: Int32, nent: Int32, pf: Int32, icpt: Int32, n: Int32, robust: Int32, part: ScF, ipart: ScI,
                          hmat: ScF, mmat: ScF, sc: ScF):
+    """The entries first .. first + nent - 1."""
     var ent = _tid()
     if ent < Int(nent):
-        sc_logit_fold_unit(ent, Int(pf), Int(icpt), Int(n), robust != 0, part, ipart, hmat, mmat, sc)
+        sc_logit_fold_unit(Int(first) + ent, Int(pf), Int(icpt), Int(n), robust != 0, part, ipart, hmat, mmat, sc)
+
+
+def sc_logit_factor_kernel(pf: Int32, icpt: Int32, lam: Float32, hmat: ScF, work: ScF, status: ScI):
+    """One thread: the k x k factor and its inverse (model-sized)."""
+    if _tid() == 0:
+        sc_logit_factor_unit(Int(pf), Int(icpt), lam, hmat, work, status)
+
+
+def sc_logit_leverage_kernel(x: ScF, n: Int32, pf: Int32, icpt: Int32, cov_type: Int32, work: ScF, wrow: ScF):
+    var i = _tid()
+    if i < Int(n):
+        sc_logit_leverage_unit(i, x, Int(pf), Int(icpt), Int(cov_type), work, wrow)
 
 
 def sc_logit_solve_kernel(pf: Int32, icpt: Int32, n: Int32, cov_type: Int32, lam: Float32, alpha: Float32, beta: ScF,
@@ -472,7 +487,7 @@ def sc_bin_fit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
     var q_words = List[Int32](length=SCQ_WORDS, fill=Int32(0))
     for w in range(SCQ_WORDS):  # small-loop(plan words: fixed count)
         q_words[w] = Int32(p[unsafe_offset=w])
-    var qf_words: List[Float32] = [Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=1]), Float32(f[unsafe_offset=2])]  # the SCQF_WORDS
+    var qf_words: List[Float32] = [Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=1]), Float32(f[unsafe_offset=2]), Float32(f[unsafe_offset=3])]  # the SCQF_WORDS
     var ctx = x_prep_ctx()
     var cvw = d * n if has_cat != 0 else 1
     var dx = _x_in(ctx, a[unsafe_offset=0], n * d)
@@ -765,7 +780,11 @@ def sc_logit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, M
     var k = pf + icpt
     var ne = sc_logit_entries(k)
     var nch = sc_logit_chunks(n)
-    var nent = ne + (ne if robust else 0) + 2
+    # HC2 and HC3 weigh the meat by the leverages, which need H's factor: their meat (the entries ne .. 2 ne - 1) is a second
+    # pass, and the first sums what a nonrobust fit does
+    var levered = cov_type >= SC_COV_HC2
+    var once = robust and not levered
+    var nent = ne + (ne if once else 0) + 2
     var units = nent * nch
     var ctx = x_prep_ctx()
     var dx = _x_in(ctx, a[unsafe_offset=0], n * pf)
@@ -775,7 +794,7 @@ def sc_logit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, M
     var db = ctx.enqueue_create_buffer[DType.float32](max(k, 1))
     ctx.enqueue_copy(dst_buf=db, src_ptr=_f(a[unsafe_offset=2]))
     var drow = ctx.enqueue_create_buffer[DType.float32](max(SC_LOGIT_ROW * n, 1))
-    var dpart = ctx.enqueue_create_buffer[DType.float32](max(units, 1))
+    var dpart = ctx.enqueue_create_buffer[DType.float32](max(units, 2 * ne * nch if levered else 1))
     var dipart = ctx.enqueue_create_buffer[DType.int32](max(nch, 2))
     var dh = ctx.enqueue_create_buffer[DType.float32](max(k * k, 1))
     var dm = ctx.enqueue_create_buffer[DType.float32](max(k * k, 1))
@@ -784,19 +803,36 @@ def sc_logit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, M
     var dcov = ctx.enqueue_create_buffer[DType.float32](max(k * k, 1))
     var dsc = ctx.enqueue_create_buffer[DType.float32](SC_LOGIT_SCALARS + 1)
     var dst = ctx.enqueue_create_buffer[DType.int32](1)
-    var rflag = Int32(1 if robust else 0)
+    var rflag = Int32(1 if once else 0)
     ctx.enqueue_function[sc_logit_row_kernel](
         dx.unsafe_ptr(), dy.unsafe_ptr(), db.unsafe_ptr(), Int32(n), Int32(pf), Int32(icpt), drow.unsafe_ptr(),
         grid_dim=_grid(n), block_dim=SC_TPB,
     )
     ctx.enqueue_function[sc_logit_part_kernel](
-        dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(units), Int32(pf), Int32(icpt), Int32(n), rflag, drow.unsafe_ptr(),
+        dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(0), Int32(units), Int32(pf), Int32(icpt), Int32(n), rflag, drow.unsafe_ptr(),
         dpart.unsafe_ptr(), dipart.unsafe_ptr(), grid_dim=_grid(units), block_dim=SC_TPB,
     )
     ctx.enqueue_function[sc_logit_fold_kernel](
-        Int32(nent), Int32(pf), Int32(icpt), Int32(n), rflag, dpart.unsafe_ptr(), dipart.unsafe_ptr(),
+        Int32(0), Int32(nent), Int32(pf), Int32(icpt), Int32(n), rflag, dpart.unsafe_ptr(), dipart.unsafe_ptr(),
         dh.unsafe_ptr(), dm.unsafe_ptr(), dsc.unsafe_ptr(), grid_dim=_grid(nent), block_dim=SC_TPB,
     )
+    if levered:
+        ctx.enqueue_function[sc_logit_factor_kernel](
+            Int32(pf), Int32(icpt), Float32(f[unsafe_offset=0]), dh.unsafe_ptr(), dwork.unsafe_ptr(), dst.unsafe_ptr(),
+            grid_dim=1, block_dim=1,
+        )
+        ctx.enqueue_function[sc_logit_leverage_kernel](
+            dx.unsafe_ptr(), Int32(n), Int32(pf), Int32(icpt), Int32(cov_type), dwork.unsafe_ptr(), drow.unsafe_ptr(),
+            grid_dim=_grid(n), block_dim=SC_TPB,
+        )
+        ctx.enqueue_function[sc_logit_part_kernel](
+            dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(ne * nch), Int32(ne * nch), Int32(pf), Int32(icpt), Int32(n), Int32(1),
+            drow.unsafe_ptr(), dpart.unsafe_ptr(), dipart.unsafe_ptr(), grid_dim=_grid(ne * nch), block_dim=SC_TPB,
+        )
+        ctx.enqueue_function[sc_logit_fold_kernel](
+            Int32(ne), Int32(ne), Int32(pf), Int32(icpt), Int32(n), Int32(1), dpart.unsafe_ptr(), dipart.unsafe_ptr(),
+            dh.unsafe_ptr(), dm.unsafe_ptr(), dsc.unsafe_ptr(), grid_dim=_grid(ne), block_dim=SC_TPB,
+        )
     ctx.enqueue_function[sc_logit_solve_kernel](
         Int32(pf), Int32(icpt), Int32(n), Int32(cov_type), Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=1]), db.unsafe_ptr(),
         dh.unsafe_ptr(), dm.unsafe_ptr(), dwork.unsafe_ptr(), dvec.unsafe_ptr(), dcov.unsafe_ptr(), dsc.unsafe_ptr(),

@@ -504,7 +504,7 @@ def _fixture(unit: Int) raises:
         _ = member_call(_member(), MEMBER_OP_FREE, call)
         require(call.state == 0, "member ABI: free clears the caller's handle")
         var stale = MemberCall(DeviceRoute(0), first)
-        _refused(MEMBER_OP_FREE, stale, "released or never created")
+        _refused(MEMBER_OP_FREE, stale, "freed or never created")
         var third = _new(1.0, 1.0)
         require(third != first, "member ABI: a reused slot is a new generation")
         var other = MemberCall(DeviceRoute(0), second)
@@ -603,7 +603,7 @@ def _fixture(unit: Int) raises:
         require(call.state == 0, "member ABI: member_free clears the handle")
         member_free(plan, call)
         var stale = MemberCall(route, first)
-        _refused(MEMBER_OP_FREE, stale, "released or never created")
+        _refused(MEMBER_OP_FREE, stale, "freed or never created")
         route.vendor = 3
         var absent = False
         try:

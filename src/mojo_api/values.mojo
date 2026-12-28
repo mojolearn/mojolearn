@@ -56,7 +56,7 @@ struct DLPackTensor(Movable):
         self.managed = managed
         self.flags = CAPI_DLPACK_VERSIONED if versioned else 0
 
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         if self.managed != 0:
             _ = mojolearn_dlpack_free(self.managed, self.flags)
 

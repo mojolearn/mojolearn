@@ -279,7 +279,7 @@ def ann_member_fit(mut f: AnnFitted, entry: NativeDescriptorCall, on_device: Boo
         cagra_copy_dataset(Int(fitted.dataset.unsafe_ptr()), x, n * dim)
         fitted.graph_degree = deg
     else:
-        raise Error("member ABI: unknown ANN index kind " + String(kind))
+        raise Error("mojolearn: internal error (please report it): unknown ANN index kind " + String(kind))
     _scalars(fitted)
     f = fitted^
     return handle
@@ -633,7 +633,7 @@ def ann_member_export(mut f: AnnFitted, entry: NativeDescriptorCall, handle: Int
             return MemberMatrix(Int(f.dataset.unsafe_ptr()), f.n, f.dim)
         if offset == ANN_BLOCK_GRAPH:
             return MemberMatrix(Int(f.graph.unsafe_ptr()), f.n, f.graph_degree, MEMBER_I32)
-    raise Error("member ABI: a fitted " + owner + " holds no block FAMILY+" + String(offset))
+    raise Error("mojolearn: internal error (please report it): a fitted " + owner + " holds no block FAMILY+" + String(offset))
 
 
 # ---------------------------------------------------------------- the SAVE walk and its RESTORE (lane SFIX-RESTORE)
@@ -678,7 +678,7 @@ def ann_member_walk(kind: Int) -> List[Int]:
 def _take_words_f32(x: MemberMatrix, owner: String, offset: Int) raises -> List[Float32]:
     var count = x.rows * x.cols
     if count > 0 and not x.dense_host(MEMBER_F32):
-        raise Error("member ABI: a " + owner + " block FAMILY+" + String(offset) + " is dense host float32 words")
+        raise Error("mojolearn: internal error (please report it): a " + owner + " block FAMILY+" + String(offset) + " is dense host float32 words")
     var words = List[Float32](length=count, fill=Float32(0.0))
     if count > 0:
         unsafe_memcpy(dest=words.unsafe_ptr(), src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x.data),
@@ -689,7 +689,7 @@ def _take_words_f32(x: MemberMatrix, owner: String, offset: Int) raises -> List[
 def _take_words_i32(x: MemberMatrix, owner: String, offset: Int) raises -> List[Int32]:
     var count = x.rows * x.cols
     if count > 0 and not x.dense_host(MEMBER_I32):
-        raise Error("member ABI: a " + owner + " block FAMILY+" + String(offset) + " is dense host int32 words")
+        raise Error("mojolearn: internal error (please report it): a " + owner + " block FAMILY+" + String(offset) + " is dense host int32 words")
     var words = List[Int32](length=count, fill=Int32(0))
     if count > 0:
         unsafe_memcpy(dest=words.unsafe_ptr(), src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=x.data),
@@ -715,7 +715,7 @@ def ann_member_set_candidates(mut f: AnnFitted, x: MemberMatrix) raises:
     device (the lane left the previous one-device search's counts, or none, in place). The fit is not touched. Once
     per search with devices."""
     if f.kind != ANN_FITTED_IVF:
-        raise Error("member ABI: only a fitted IVFIndex takes the candidate counts of a search over devices")
+        raise Error("mojolearn: internal error (please report it): only a fitted IVFIndex takes the candidate counts of a search over devices")
     f.candidates = _take_words_i32(x, String("IVFIndex"), ANN_BLOCK_CANDIDATES)
     f.candidates_rows = x.rows * x.cols
 
@@ -734,10 +734,10 @@ def ann_member_import(mut f: AnnFitted, kind: Int, offset: Int, x: MemberMatrix,
     for i in range(len(walk)):  # small-loop(the kind's few fitted blocks)
         known = known or walk[i] == offset
     if not known:
-        raise Error("member ABI: a " + owner + " member imports no fitted block FAMILY+" + String(offset))
+        raise Error("mojolearn: internal error (please report it): a " + owner + " member imports no fitted block FAMILY+" + String(offset))
     if offset == -1:
         if not x.dense_host(MEMBER_F64) or x.rows * x.cols != ANN_SCALAR_COUNT:
-            raise Error("member ABI: the " + owner + " scalars block is " + String(ANN_SCALAR_COUNT)
+            raise Error("mojolearn: internal error (please report it): the " + owner + " scalars block is " + String(ANN_SCALAR_COUNT)
                 + " host float64 words")
         var s = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=x.data)
         f.n = Int(s[unsafe_offset=0])
@@ -800,7 +800,7 @@ def ann_member_import(mut f: AnnFitted, kind: Int, offset: Int, x: MemberMatrix,
             whole = (whole and len(f.codes) == checked_mul(n, rabitq_code_words(d), what) and len(f.norms) == n
                      and len(f.ips) == n)
     if not whole:
-        raise Error("member ABI: a fitted " + owner + " state needs every fitted block of its SAVE walk, of the "
+        raise Error("mojolearn: internal error (please report it): a fitted " + owner + " state needs every fitted block of its SAVE walk, of the "
             + "sizes its scalars give")
     if kind == ANN_SEARCH_CAGRA:
         _cagra_graph_check(f)  # (w463a) the graph's row ids, once per import (no search checks them)

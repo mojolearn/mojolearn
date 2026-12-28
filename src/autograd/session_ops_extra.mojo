@@ -229,6 +229,7 @@ def sox_gather[E: Exec](
     saved.p2 = run_begin
     saved.i0 = P
     saved.i1 = C
+    saved.p9 = index  # (READS_KEPT_INDEX: the backward reads the runs; the index is saved for its version)
     var inputs = List[Tensor]()
     inputs.append(x)
     return tape.custom_nd(ex, inputs, out, index_shape, SOX_GATHER_TAG, saved)

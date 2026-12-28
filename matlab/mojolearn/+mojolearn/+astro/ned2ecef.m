@@ -8,7 +8,7 @@ function varargout = ned2ecef(varargin)
 %     lat0: an array (F32). The latitude of the local origin, in any shape; a single value is used for every point.
 %     lon0: an array (F32). The longitude of the local origin, in any shape; a single value is used for every point.
 %     h0: an array (F32). The height of the local origin above the ellipsoid (m), in any shape; a single value is used for every point.
-%     ell: pymap3d's ellipsoid: only None (WGS-84) (None, default null).
+%     ell: The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones (tuple|list|None, default null).
 %     deg: Angles in degrees (bool, default true).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

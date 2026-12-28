@@ -441,6 +441,10 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `scorecard_score` added the missing bin's points for a category that was not in the fit | the points of the row that `woe_binning(cat_unknown=)` names, a whole number, as optbinning's `Scorecard.score` does; without it still the missing bin's | leave `cat_unknown` out, or pass -1, for the missing bin's points |
 | `scorecard_points` gave the special and the missing bin the points of their own weight of evidence | `metric_special` and `metric_missing`, 0 by default, times the coefficient, as optbinning's `Scorecard.fit`; they also enter the range of `'min_max'` and the shift of `intercept_based` | pass the values given to `woe_transform`; `'empirical'` for both gives the old points |
 | `woe_binning(user_splits=, user_splits_fixed=, class_weight=, outlier_detector=, outlier_params=, split_digits=)` raised `NotImplementedError` | served with optbinning's meaning | nothing |
+| `woe_binning(gamma=)`, `prebinning_method='mdlp'` and `monotonic_trend=` `'convex'`, `'concave'`, `'auto_heuristic'`, `'peak_heuristic'`, `'valley_heuristic'` raised `NotImplementedError` | served with optbinning's meaning | nothing |
+| `woe_binning` with `monotonic_trend='auto'`, the default, or `'auto_asc_desc'` searched every trend the word stands for and kept the one of largest total IV | one trend, picked before the search by optbinning's fixed decision trees over the prebins' event rates; a default fit whose picked trend is another one has other bins, and its total IV may be smaller | name the trend (`monotonic_trend='peak'`, ..) to keep a binning; the result's `monotonic_trend` says which trend ran |
+| `woe_binning` of a categorical feature followed the trend named, `'descending'`, `'peak'` or `'valley'` too | is ascending under every trend but None, as in optbinning: the categories stand in event-rate order | nothing |
+| `medimg.compute_dice` refused a one-hot word that is neither 0 nor 1, a label map beside one-hot channels without `num_classes`, and `include_background=False` with one channel; one channel was one class of 0s and 1s | as in MONAI: a side with one channel is a label map and class 1 alone is scored of it without `num_classes`; every value but 0 of a one-hot `y_pred` is predicted, and a one-hot `y` counts by its own values | check for values other than 0 and 1 before the call where they are a mistake |
 | `woe_binning(cat_cutoff=)` was a share of all rows | a share of the feature's values, without the missing and special ones, as in optbinning; a cutoff that leaves no category raises `ValueError` | a larger `cat_cutoff` where a feature has many missing values |
 | `woe_binning(max_bin_size=)` rounded the largest number of records down | rounds it up, as optbinning does | nothing |
 | `metrics.silhouette_score` and `silhouette_samples` refused a `metric` other than the Euclidean distance, `sample_size` and `random_state` | every metric of `pairwise_distances` by name, `'precomputed'`, and its `p`, `w`, `V`, `VI`; the sample is drawn from a fixed seed when `random_state` is None | nothing |
@@ -460,6 +464,10 @@ Names that moved, behaviours that changed and what to change in your code. One r
 - An option that no feature can use (`outlier_params` without `outlier_detector`, `cat_unknown` without a categorical feature,
   `split_digits` or `outlier_detector` without a numerical one) raises `ValueError`. optbinning ignores it.
 - A weight of 0 in `class_weight` raises `ValueError`. optbinning's weight of evidence is then not a number.
+- `prebinning_method='mdlp'` reads the rows of one value with the non-events first. optbinning's sort leaves their order open, and
+  which midpoints beside a value of both classes it considers follows from it.
+- The searches of `'convex'`, `'concave'`, `gamma` and `max_pvalue_policy='all'` stop after 1048576 steps with the status
+  `'FEASIBLE'`. optbinning's solver stops at `time_limit` seconds with that status.
 
 ## Image processing
 
