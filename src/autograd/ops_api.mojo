@@ -2579,20 +2579,25 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                                         max_norm=e_max, norm_type=e_p, freq=ni > e_more and ints[e_more] != 0)
         elif code == OPS_COPY:
             _need("copy", n, 1, 0, ni, 0, nf)
-            var cx = self._slot(hs[0])
-            var c_count = self.rows[cx] * self.cols[cx]
-            var c_rows = self.rows[cx]
-            var c_cols = self.cols[cx]
-            var c_shape = self.shapes[cx]
-            var c_dst = self.tape.reserve(self.ex, c_count)
-            var ca = Args()
-            ca.p0 = self.tape.value_of(self.ex, x[0])
-            ca.p1 = c_dst
-            self.ex.launch[OP_COPY](ca, c_count)
-            if c_shape.ndim == 2:
-                return self._constant(c_dst, c_rows, c_cols, 0, self.int_words[cx])
-            var c_t = self.tape.variable(self.ex, c_dst, c_rows, c_cols, False)
-            t = rn_as_shape(self.tape, self.ex, c_t, c_shape)
+            if self.tape.is_recording() and self.tape.requires_grad(x[0]):
+                # torch.clone: the gradient flows back to x. The words times 1, one launch as the copy's, recorded with
+                # its backward; a tensor no gradient reaches keeps the copy of its words below
+                t = self.tape.scale(self.ex, x[0], Float32(1))
+            else:
+                var cx = self._slot(hs[0])
+                var c_count = self.rows[cx] * self.cols[cx]
+                var c_rows = self.rows[cx]
+                var c_cols = self.cols[cx]
+                var c_shape = self.shapes[cx]
+                var c_dst = self.tape.reserve(self.ex, c_count)
+                var ca = Args()
+                ca.p0 = self.tape.value_of(self.ex, x[0])
+                ca.p1 = c_dst
+                self.ex.launch[OP_COPY](ca, c_count)
+                if c_shape.ndim == 2:
+                    return self._constant(c_dst, c_rows, c_cols, 0, self.int_words[cx])
+                var c_t = self.tape.variable(self.ex, c_dst, c_rows, c_cols, False)
+                t = rn_as_shape(self.tape, self.ex, c_t, c_shape)
         elif code == OPS_RESHAPE_N:
             t = self._reshape_n(x, ints)
         elif code == OPS_PERMUTE:
