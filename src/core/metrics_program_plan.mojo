@@ -114,7 +114,31 @@ def metric_opcode(name: String) raises -> Int:
         return 88
     if name == "gather_i32":
         return 89
+    if name == "group_sum64":
+        return 108
     raise Error("KeyError: unknown x_metrics op '" + name + "'")
+
+
+#: THE CURVE FOLD'S WORDS (op "curve_fold", x_metrics/par.mojo `cf_finish`), one record a problem, read by the program's own
+#: tails and by the runs that finish on the host. Every sum and count is a binary64 of two words, low first: the fold's sum,
+#: the totals of false and true positives, then (a partial area) the false and true positives of the last point inside it (A, U)
+#: and of the next one (B, V); K (points inside, or zero precision denominators) and C (the curve's points) are Int32 words.
+comptime METRIC_FOLD_S = 0
+comptime METRIC_FOLD_F = 2
+comptime METRIC_FOLD_T = 4
+comptime METRIC_FOLD_K = 6
+comptime METRIC_FOLD_C = 7
+comptime METRIC_FOLD_A = 8
+comptime METRIC_FOLD_B = 10
+comptime METRIC_FOLD_U = 12
+comptime METRIC_FOLD_V = 14
+comptime METRIC_FOLD_WORDS = 16
+
+
+def metric_f64_words(value: Float64) -> Tuple[Int, Int]:
+    """A binary64 as two Int32 stage parameters, low first."""
+    var bits = bitcast[DType.uint64](value)
+    return (Int(bitcast[DType.int32](UInt32(bits & 0xFFFFFFFF))), Int(bitcast[DType.int32](UInt32(bits >> 32))))
 
 
 def metric_term(name: String) raises -> Int:
@@ -283,6 +307,20 @@ struct MetricProgramPlan(Movable):
         self.stage_op("group_sort", 1, [key, n, m, off, order])
         if m * width:
             self.stage_op("group_sum", m * width, [off, order, values, vstride, weights, out, width])
+        return (off, out)
+
+    def group64(mut self, key: Int, n: Int, m: Int, values: Int, weights: Int) raises -> Tuple[Int, Int]:
+        """The stable counting sort, then each group's sum of values x weights (either -1: one) in binary64, two words a
+        group: (OFF, OUT). With neither a value nor a weight a sum is the group's size, which OFF holds as integers: no sum
+        is made and OUT is -1."""
+        var off = self.alloc(m + 1)
+        var order = self.scratch(n)
+        self.stage_op("group_sort", 1, [key, n, m, off, order])
+        if values < 0 and weights < 0:
+            return (off, -1)
+        var out = self.alloc(2 * m)
+        if m:
+            self.stage_op("group_sum64", m, [off, order, values, weights, out])
         return (off, out)
 
     def counts(mut self, off: Int, m: Int) raises -> Int:
