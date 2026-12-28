@@ -631,9 +631,10 @@ def _learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaValue]
 #: [max_features form, its number, n_iter_no_change (0: no early stopping), validation_fraction (a fraction in
 #: (0, 1); -k: k rows; 0: None, the training rows), early stopping (0 off, 1 on, 2 'auto': on above 10000 rows),
 #: the family (1 GradientBoosting*, 2 HistGradientBoosting*), min_samples_leaf, min_weight_fraction_leaf,
-#: min_impurity_decrease (lane w706), ccp_alpha, warm_start (0 or 1; lane w707)].
+#: min_impurity_decrease (lane w706), ccp_alpha, warm_start (0 or 1; lane w707), the Huber level (lane w1049: the
+#: regressor's `alpha` under loss='huber', 0 for any other loss)].
 #: The max_features form: 0 None (every feature), 1 an int count, 2 a float fraction, 3 'sqrt', 4 'log2'.
-comptime GBDT_SK_WORDS = 11
+comptime GBDT_SK_WORDS = 12
 comptime _SK_MF_ALL = 0
 comptime _SK_MF_COUNT = 1
 comptime _SK_MF_FRACTION = 2
@@ -738,11 +739,9 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
             raise Error(_sk_text(e, "loss", String("a str among {'exponential', 'log_loss'}") if family == _SK_GB
                 else String("a str among {'log_loss'}"), loss))
     elif family == _SK_GB:
-        if _is(loss, "huber"):
-            raise Error("NotImplementedError: loss='huber' is not implemented: scikit-learn re-estimates its threshold "
-                + "every stage as the alpha-quantile of the absolute residuals, which the boosting kernels do not do. "
-                + "GradientBoosting(loss='Huber', loss_delta=...) takes a fixed threshold.")
-        if not (_is(loss, "squared_error") or _is(loss, "absolute_error") or _is(loss, "quantile")):
+        # (lane w1049) 'huber' is served: its threshold re-estimated every stage (`_sk_learner`, `_sk_words`)
+        if not (_is(loss, "squared_error") or _is(loss, "absolute_error") or _is(loss, "quantile")
+                or _is(loss, "huber")):
             raise Error(_sk_text(e, "loss", "a str among {'absolute_error', 'huber', 'quantile', 'squared_error'}",
                 loss))
     else:
@@ -845,8 +844,12 @@ def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaVal
         v[_LOSS] = _text("Exponential") if family == _SK_GB and _is(loss, "exponential") else _text("Logloss")
         v[_METHOD] = _text("Newton")  # scikit-learn's leaf value: one Newton step of the binomial deviance
         v[_ITERS] = _int_value(1)
-    elif _is(loss, "absolute_error"):
-        v[_LOSS] = _text("MAE")  # the leaves' median of the residuals (the loss's Exact estimation)
+    elif _is(loss, "absolute_error") or (family == _SK_GB and _is(loss, "huber")):
+        # the leaves' median of the residuals (the loss's Exact estimation). (lane w1049) 'huber' is fitted over the
+        # same learner loss: scikit-learn's Huber fit starts at the median and its leaf value begins with the leaf's
+        # median; the stage driver takes the rest from the `_SK_W_HUBER` word (gbdt/options/stage_options.mojo
+        # `huber_level`): each stage's threshold, the clipped gradient the tree is grown on and the leaf's second term
+        v[_LOSS] = _text("MAE")
     elif _is(loss, "quantile"):
         v[_LOSS] = _text("Quantile")
         var level = _host_value(e, finals, String("alpha") if family == _SK_GB else String("quantile"))
@@ -971,6 +974,13 @@ def _sk_words(e: SchemaEstimator, finals: List[SchemaValue], mut words: List[Flo
     # lane w707: ccp_alpha (the GradientBoosting pair's; HistGradientBoosting has none) and warm_start (all four)
     words.append(_sk_bounded(_host_value(e, finals, "ccp_alpha"), 1.7976931348623157e308) if family == _SK_GB else 0.0)
     words.append(1.0 if _host_value(e, finals, "warm_start").number != 0.0 else 0.0)
+    # lane w1049: GradientBoostingRegressor(loss='huber')'s level, its `alpha` (0: any other loss)
+    var huber = 0.0
+    if family == _SK_GB and e.kind == GBDT_KIND_REGRESSOR and _is(_host_value(e, finals, "loss"), "huber"):
+        huber = _float_or(_host_value(e, finals, "alpha"), 0.9)
+        if not (huber > 0.0 and huber < 1.0):
+            huber = 0.9
+    words.append(huber)
 
 
 # ---------------------------------------------------------------- the split constraints (DOOR:254-438)

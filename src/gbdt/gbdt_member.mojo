@@ -294,8 +294,10 @@ comptime GB_BLOCK_MAX_FEATURES = MEMBER_BLOCK_FAMILY + 10
 #: `_sk_words`), kept whole in the slot's `sk` at these indices: max_features' form and number, n_iter_no_change (0:
 #: no early stopping), validation_fraction (a fraction in (0, 1); -k: k rows; 0: None, the training rows), early
 #: stopping (0 off, 1 on, 2 'auto': on above 10000 rows), the family (1 GradientBoosting*, 2 HistGradientBoosting*),
-#: min_samples_leaf, min_weight_fraction_leaf, min_impurity_decrease, ccp_alpha, warm_start (0 or 1).
-comptime _SK_WORDS = 11
+#: min_samples_leaf, min_weight_fraction_leaf, min_impurity_decrease, ccp_alpha, warm_start (0 or 1), the Huber level
+#: (lane w1049: GradientBoostingRegressor(loss='huber')'s `alpha`; 0 for any other loss).
+comptime _SK_WORDS = 12
+comptime _SK_W_HUBER = 11
 comptime _SK_W_MF_FORM = 0
 comptime _SK_W_MF_VALUE = 1
 comptime _SK_W_ITER = 2
@@ -838,7 +840,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         if (form < _SK_MF_ALL or form > _SK_MF_LOG2 or sk[_SK_W_ITER] < 0.0 or not (sk[_SK_W_VFRAC] < 1.0)
                 or early < 0 or early > 2 or (family != _SK_GB and family != _SK_HGB) or not (sk[_SK_W_LEAF] >= 1.0)
                 or not (sk[_SK_W_WFRAC] >= 0.0 and sk[_SK_W_WFRAC] <= 0.5) or not (sk[_SK_W_MIN_DECREASE] >= 0.0)
-                or not (sk[_SK_W_CCP] >= 0.0)):
+                or not (sk[_SK_W_CCP] >= 0.0) or not (sk[_SK_W_HUBER] >= 0.0 and sk[_SK_W_HUBER] < 1.0)):
             raise Error("member ABI: a " + _name(kind) + " member's scikit-learn words are out of range")
         head = at
     var copied = List[Float64](length=head, fill=0.0)
@@ -1895,7 +1897,7 @@ def _warm_plan(slot: _SlotPtr, call: _CallPtr) raises -> _WarmPlan:
     return plan^
 
 
-def _sk_set_min_gain(mut config: GbdtConfig, decrease: Float64, total: Float64) -> Bool:
+def _sk_set_min_gain(mut config: GbdtConfig, decrease: Float64, total: Float64, huber: Bool = False) -> Bool:
     """min_impurity_decrease (lane w706) as the learner's split bound (min_split_gain, the config's first tail word).
     scikit-learn 1.9.1 (tree/_tree.pyx) makes a node a leaf when `improvement + EPSILON < min_impurity_decrease`, with
     improvement = N_t / N (impurity - N_tR / N_t right - N_tL / N_t left) of the squared error of the negative gradients,
@@ -1913,7 +1915,7 @@ def _sk_set_min_gain(mut config: GbdtConfig, decrease: Float64, total: Float64) 
     var bound = max(min(decrease - 2.220446049250313e-16, identical_mul64(decrease, 1.0 - 2.220446049250313e-16)), 0.0)
     if not bag:
         bound = identical_mul64(bound, total)
-    if config.loss == "MAE":
+    if config.loss == "MAE" and not huber:  # (lane w1049) a Huber fit's trees are grown on scikit-learn's own gradient
         bound = identical_mul64(bound, 0.25)
     var hessian = config.tail[1] if len(config.tail) >= 2 else GBDT_UNSET
     var fraction = config.tail[2] if len(config.tail) >= 3 else 1.0  # the fraction slot's default (`gbdt_pad_tail`)
@@ -1995,6 +1997,14 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
     var bound = leaf
     var wfrac = slot[].sk[_SK_W_WFRAC]
     var decrease = slot[].sk[_SK_W_MIN_DECREASE]
+    # (lane w1049) loss='huber': the stage driver's option over this absolute-error config (`_sk_learner`)
+    var huber = slot[].sk[_SK_W_HUBER]
+    if huber > 0.0:
+        if slot[].config.bootstrap == "Bernoulli":
+            raise Error("NotImplementedError: loss='huber' with subsample < 1 is not implemented: the out-of-bag "
+                + "scores would need each stage's threshold again. Use subsample=1.0 with loss='huber', or "
+                + "loss='absolute_error' or 'squared_error' with subsample < 1.")
+        stage.huber_level = huber
     if wfrac > 0.0 or decrease > 0.0:
         var total = Float64(rows)
         if call[].weights.rows > 0:
@@ -2011,11 +2021,11 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
             else:
                 bound = max(bound, identical_mul64(wfrac, total))
         if decrease > 0.0:
-            stage.bag_gain = _sk_set_min_gain(slot[].config, decrease, total)
+            stage.bag_gain = _sk_set_min_gain(slot[].config, decrease, total, huber > 0.0)
     var ccp = slot[].sk[_SK_W_CCP]
     if ccp > 0.0:
         # the absolute-error gradient is half scikit-learn's (`_sk_set_min_gain`), so every node's cost is a quarter
-        stage.ccp_alpha = identical_mul64(ccp, 0.25) if slot[].config.loss == "MAE" else ccp
+        stage.ccp_alpha = identical_mul64(ccp, 0.25) if slot[].config.loss == "MAE" and not (huber > 0.0) else ccp
     if slot[].config.min_data_in_leaf > 1:
         # (lane w707b) min_samples_split above 2: scikit-learn tests n_node_samples, the rows of the tree's own sample:
         # those of nonzero weight times draw (_splitter.pyx `init`), so with a sample weight of 0 too (lane w707c)
@@ -3465,7 +3475,9 @@ def _sk_scores(slot: _SlotPtr, validation: Bool) raises:
         return
     ref loss = slot[].config.loss
     var factor = 1.0
-    if loss == "MAE" or (family == _SK_GB and loss == "Logloss"):
+    if slot[].sk[_SK_W_HUBER] > 0.0:
+        factor = 1.0  # (lane w1049) the curve is the Huber loss itself, scikit-learn's factor 1
+    elif loss == "MAE" or (family == _SK_GB and loss == "Logloss"):
         factor = 2.0
     elif family == _SK_HGB and loss == "RMSE":
         factor = 0.5

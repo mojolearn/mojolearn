@@ -45,9 +45,14 @@ from gbdt.host.gbdt_oracle_depthwise import (
     _ns_partition,
 )
 from gbdt.host.gbdt_oracle_eval import GbdtHostEval, gbdt_eval_add_tree, gbdt_eval_detector
+from gbdt.metrics.optimal_const_for_loss import QUANTILE_CONST_DELTA
+from gbdt.metrics.sample_quantile import calculate_weighted_target_quantile
 from gbdt.host.gbdt_oracle_losses import (
+    GBDT_LEAF_GRADIENT,
     GBDT_LEAF_NEWTON,
+    GBDT_OBJ_HUBER,
     GBDT_OBJ_LOGLOSS,
+    GBDT_OBJ_MAE,
     _estimate_leaves_for_loss,
     _loss_search_pass,
     _loss_value,
@@ -62,12 +67,14 @@ from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
 )
 from gbdt.options.child_hessian import child_hessian_threshold
 from gbdt.methods.stage_tree_body import (
+    stage_abs_residual,
     stage_child_bound,
     stage_class_leaves,
     stage_class_margin,
     stage_class_rate,
     stage_class_target,
     stage_constraints_check,
+    stage_huber_leaf,
     stage_prune,
     stage_split_bound,
 )
@@ -107,6 +114,24 @@ def _class_margins(scores: List[Float32], n_rows: Int, classes: Int, k: Int, mut
     host_parallelize(rows, units)
     _ = len(scores)
     _ = len(plane)
+
+
+def _abs_residuals(targets: List[Float32], scores: List[Float32], n_rows: Int) -> List[Float32]:
+    """(lane w1049) `stage_abs_residual_kernel`: every row's absolute residual, the rows in contiguous ranges across
+    the tasks. Called by a Huber fit's stages only."""
+    var out = List[Float32](length=n_rows, fill=Float32(0.0))
+    var units = _gbdt_units(n_rows, 8 * n_rows)
+    var chunk = host_predict_chunk(n_rows, units)
+    var tp = Pointer(to=targets)
+    var sp = Pointer(to=scores)
+    var op = Pointer(to=out)
+
+    def rows(unit: Int) {imm chunk, imm n_rows, imm tp, imm sp, imm op}:
+        for r in range(unit * chunk, min(n_rows, (unit + 1) * chunk)):
+            op[][r] = stage_abs_residual(tp[][r], sp[][r])
+
+    host_parallelize(rows, units)
+    return out^
 
 
 def gbdt_host_fit_stages[count_drawn: Bool](
@@ -154,6 +179,18 @@ def gbdt_host_fit_stages[count_drawn: Bool](
         max(least, 0.0) if options.leaf_fraction > 0.0 else least, len(split_constraints) > 0, count_drawn,
     )
     var no_draws = List[Float32]()  # the count reads the weight plane: a row's weight times its draw
+    # (lane w1049) scikit-learn's Huber stage (`GbdtStageOptions.huber_level`'s note), over an absolute-error fit: the
+    # device driver's statements (gbdt/methods/stage_boosting.mojo). `grad_loss` is the loss the tree's gradient and
+    # the curves read: the fit's own, or the Huber loss at each stage's threshold
+    var huber = options.huber_level > 0.0
+    if huber and (options.class_trees or bootstrap_on or params.loss.objective != GBDT_OBJ_MAE):
+        raise Error("the Huber stage runs over an absolute-error fit of one output, without a bootstrap")
+    var grad_loss = params.loss
+    if huber:
+        grad_loss.objective = GBDT_OBJ_HUBER
+        grad_loss.method = GBDT_LEAF_GRADIENT
+        grad_loss.iterations = 1
+    var huber_fv = Float32(0.0)
     stage_constraints_check(split_constraints, n_features)
 
     # ---- the grid and the indices ----
@@ -252,10 +289,19 @@ def gbdt_host_fit_stages[count_drawn: Bool](
             if bootstrap_on:
                 stage_seeds = seeds.copy()
         for k in range(classes):  # driver-loop: over the stage's class trees
+            if huber:
+                if stage > 0:
+                    # the stage before's loss at ITS threshold, as scikit-learn's train_score_ reads it
+                    huber_fv = _loss_value(grad_loss, targets[k], points[k], n_rows, weights)
+                # this stage's threshold: the level's quantile of every row's absolute residual
+                grad_loss.kernel_alpha = calculate_weighted_target_quantile(
+                    _abs_residuals(targets[k], points[k], n_rows), weights, len(weights) > 0, options.huber_level,
+                    QUANTILE_CONST_DELTA,
+                )
             if is_logloss:
                 _logloss_search_pass(targets[k], points[k], n_rows, border, stats, fv_part, mag_part, weights)
             else:
-                _loss_search_pass(params.loss, targets[k], points[k], n_rows, stats, fv_part, mag_part, weights)
+                _loss_search_pass(grad_loss, targets[k], points[k], n_rows, stats, fv_part, mag_part, weights)
             if not options.class_trees:
                 fv = _deterministic_sum_lanes(fv_part, 1, mse_blocks)[0]
             var mags = _deterministic_sum_lanes(mag_part, 2, mse_blocks)
@@ -338,7 +384,25 @@ def gbdt_host_fit_stages[count_drawn: Bool](
 
             # ---- its leaves, and the scores ----
             var estimated: List[Float32]
-            if plain_newton:
+            if huber:
+                # the leaf's median of its residuals, moved onto a copy of the scores at rate 1, then the weighted mean
+                # of the residuals about it clipped at the threshold (one Gradient step, no regularization)
+                var moved = points[k].copy()
+                var medians = _estimate_leaves_for_loss(
+                    params.loss, targets[k], moved, row_index, offsets, sizes, n_rows, base.l2_leaf_reg,
+                    weights=weights,
+                )
+                _ = rescale_apply_leaves_host(moved, medians, Float32(1.0), row_index, offsets, sizes, n_bins)
+                var clipped = _estimate_leaves_for_loss(
+                    grad_loss, targets[k], moved, row_index, offsets, sizes, n_rows, Float32(0.0), weights=weights,
+                )
+                if len(medians) != len(clipped):
+                    raise Error("the Huber stage's two estimates hold " + String(len(medians)) + " and "
+                        + String(len(clipped)) + " leaves")
+                estimated = List[Float32](capacity=len(medians))
+                for i in range(len(medians)):  # driver-loop: over the tree's leaf values
+                    estimated.append(stage_huber_leaf(medians[i], clipped[i]))
+            elif plain_newton:
                 estimated = _estimate_leaves(
                     targets[k], points[k], row_index, offsets, sizes, n_rows, border, base.l2_leaf_reg,
                     base.leaf_estimation_iterations, weights,
@@ -373,7 +437,7 @@ def gbdt_host_fit_stages[count_drawn: Bool](
             tree_leaf_offsets.append(len(model_leaves))
         stages_run += 1
         if stage > 0:
-            losses.append(-Float64(fv) / Float64(n_rows))
+            losses.append(-Float64(huber_fv if huber else fv) / Float64(n_rows))
         if has_test:
             var t_fv: Float32
             if options.class_trees:
@@ -385,7 +449,7 @@ def gbdt_host_fit_stages[count_drawn: Bool](
             elif is_logloss:
                 t_fv = _logloss_value(eval.y, test_scores, n_eval, border, eval.weights)
             else:
-                t_fv = _loss_value(params.loss, eval.y, test_scores, n_eval, eval.weights)
+                t_fv = _loss_value(grad_loss, eval.y, test_scores, n_eval, eval.weights)
             var t_loss = -Float64(t_fv) / eval.loss_weight
             test_losses.append(t_loss)
             detector.add_error(t_loss)
@@ -405,7 +469,7 @@ def gbdt_host_fit_stages[count_drawn: Bool](
     elif is_logloss:
         last = _logloss_value(y, points[0], n_rows, border, weights)
     else:
-        last = _loss_value(params.loss, y, points[0], n_rows, weights)
+        last = _loss_value(grad_loss, y, points[0], n_rows, weights)
     losses.append(-Float64(last) / Float64(n_rows))
     return GbdtHostNsModel(
         grid.fold_counts.copy(), grid.borders.copy(), grid.nan_treatment.copy(), tree_node_offsets^, node_feature^,

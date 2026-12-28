@@ -5,12 +5,13 @@
 model, and `min_samples_split` over a bootstrapped tree's drawn rows. They travel as the fit request's optional TENTH option string (gbdt/fit_request.mojo `GbdtFitArgs.strs`; the
 nine before it are sent in full, the ninth empty for a fit without split constraints), written once by
 gbdt/gbdt_member.mojo `_fit_body` and read once by each image's fit (gbdt/mojolearn_gbdt_run.mojo,
-gbdt/mojolearn_gbdt_host_run.mojo): twelve decimal words with one space between them,
+gbdt/mojolearn_gbdt_host_run.mojo): thirteen decimal words with one space between them,
 
     [ccp_alpha's float64 bits, bag gain, class trees (0 no, 1 at (K - 1) / K of the Newton step, 2 at the whole step),
      kept text address, kept text bytes, kept stages, kept held-out losses' address, their count,
      the leaf fraction's float64 bits, drawn rows (0 no, 1 min_data_in_leaf counts them),
-     the held-out rows' float32 weights' address (0 none), their sum's float64 bits]
+     the held-out rows' float32 weights' address (0 none), their sum's float64 bits,
+     the Huber level's float64 bits (0: none; lane w1049)]
 
 The addresses are the caller's, of the same process, alive through the synchronous fit (as the request's other
 addresses are). A fit that sets none of them sends no tenth string and pays one length test. GPU-free."""
@@ -50,6 +51,13 @@ struct GbdtStageOptions(Copyable, Movable):
     #: sum in row order: the held-out loss is then their weighted average, as scikit-learn's. 0: unit weight
     var eval_weights: Int
     var eval_weight_sum: Float64
+    #: (lane w1049) above 0: GradientBoostingRegressor(loss='huber') at this level (its `alpha`), over a fit whose
+    #: learner loss is the absolute error (its start, the median, and its leaf medians are the Huber loss's own first
+    #: halves): each stage's threshold is this quantile of the absolute residuals over every row, taken on the stage's
+    #: scores; the tree is grown on the residuals clipped at it; a leaf's value is the median of its residuals plus the
+    #: weighted mean of their differences from it clipped at the threshold (sklearn/ensemble/_gb.py `set_huber_delta`,
+    #: _loss/loss.py HuberLoss `fit_intercept_only`)
+    var huber_level: Float64
 
     def __init__(out self):
         self.ccp_alpha = 0.0
@@ -65,11 +73,12 @@ struct GbdtStageOptions(Copyable, Movable):
         self.kept_tests = 0
         self.eval_weights = 0
         self.eval_weight_sum = 0.0
+        self.huber_level = 0.0
 
     def staged(self) -> Bool:
         """Whether the fit runs the stage driver (gbdt/methods/stage_boosting.mojo, gbdt/host/gbdt_oracle_stages.mojo)
         in place of the learner's ordinary loop."""
-        return self.ccp_alpha > 0.0 or self.bag_weight() or self.class_trees
+        return self.ccp_alpha > 0.0 or self.bag_weight() or self.class_trees or self.huber_level > 0.0
 
     def bag_weight(self) -> Bool:
         """Whether a bound of the search reads each tree's own draw: its weight, or its rows."""
@@ -137,16 +146,17 @@ def stage_options_text(options: GbdtStageOptions) -> String:
         + " " + String(options.kept_stages) + " " + String(options.kept_test) + " " + String(options.kept_tests)
         + " " + String(Int(bitcast[DType.uint64](options.leaf_fraction))) + " "
         + String(1 if options.drawn_rows else 0) + " " + String(options.eval_weights) + " "
-        + String(Int(bitcast[DType.uint64](options.eval_weight_sum))))
+        + String(Int(bitcast[DType.uint64](options.eval_weight_sum))) + " "
+        + String(Int(bitcast[DType.uint64](options.huber_level))))
 
 
 def stage_options_of_text(text: String) raises -> GbdtStageOptions:
     """`stage_options_text` read back; anything but twelve words in range is refused."""
-    var words = List[Int](capacity=12)
-    for part in text.split(" "):  # small-loop(twelve words, once per fit)
+    var words = List[Int](capacity=13)
+    for part in text.split(" "):  # small-loop(thirteen words, once per fit)
         words.append(Int(String(part)))
-    if len(words) != 12:
-        raise Error("gbdt_fit: the stage options hold twelve words, got " + String(len(words)))
+    if len(words) != 13:
+        raise Error("gbdt_fit: the stage options hold thirteen words, got " + String(len(words)))
     var o = GbdtStageOptions()
     o.ccp_alpha = bitcast[DType.float64](UInt64(words[0]))
     o.bag_gain = words[1] != 0
@@ -161,6 +171,11 @@ def stage_options_of_text(text: String) raises -> GbdtStageOptions:
     o.drawn_rows = words[9] != 0
     o.eval_weights = words[10]
     o.eval_weight_sum = bitcast[DType.float64](UInt64(words[11]))
+    o.huber_level = bitcast[DType.float64](UInt64(words[12]))
+    if not (o.huber_level >= 0.0 and o.huber_level < 1.0):
+        raise Error("gbdt_fit: the stage options' Huber level must be 0 (none) or in (0, 1)")
+    if o.huber_level > 0.0 and o.class_trees:
+        raise Error("gbdt_fit: the Huber loss is a regression loss; one tree per class does not take it")
     if o.eval_weights != 0 and not (o.eval_weight_sum > 0.0):
         raise Error("gbdt_fit: the stage options' held-out weights must have a positive sum")
     if not (o.ccp_alpha >= 0.0):
