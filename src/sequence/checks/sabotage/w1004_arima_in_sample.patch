@@ -1,0 +1,13 @@
+diff --git a/sequence/forecast_interval.mojo b/sequence/forecast_interval.mojo
+--- a/sequence/forecast_interval.mojo
++++ b/sequence/forecast_interval.mojo
+@@ -524,7 +524,8 @@
+             st(psi, ahead, v)
+             acc = fma3(v, v, acc)
+             ahead += 1
+-        var half = mul(a.f0, _sqrt(mul(sigma2, acc if j >= 0 else Float32(1.0))))
++        # SABOTAGE w1004-arima-in-sample (lane w1004): no variance inside the sample (both columns)
++        var half = mul(a.f0, _sqrt(mul(sigma2, acc if j >= 0 else Float32(0.0))))
+         var point = ld(a.p0, t * steps + i)
+         st(a.p1, t * steps + i, sub(point, half))
+         st(a.p2, t * steps + i, add(point, half))

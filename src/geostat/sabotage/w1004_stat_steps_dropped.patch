@@ -1,0 +1,13 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -1217,7 +1217,8 @@
+     var ld = s.ld
+     var a = v.unsafe_offset(s.a)
+     var turns = v.unsafe_offset(s.turns + at * STAT_TILE_WORDS)
+-    if merge and not own:
++    # SABOTAGE w1004-stat-steps-dropped (lane w1004): a block does not take the equal points' steps of the one before (both columns)
++    if merge and not own and k0 < 0:
+         # block c's rows take the steps of the equal points of the block before b, which every row of b comes after
+         for p in range(k0 - STAT_BLOCK, k0):
+             if stat_equal(p, s.m, merge, same):

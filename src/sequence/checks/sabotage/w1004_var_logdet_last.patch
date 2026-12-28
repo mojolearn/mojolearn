@@ -1,0 +1,13 @@
+diff --git a/sequence/vecar.mojo b/sequence/vecar.mojo
+--- a/sequence/vecar.mojo
++++ b/sequence/vecar.mojo
+@@ -143,7 +143,8 @@
+         return
+     for j in range(K):  # the model's variables
+         st(a.p1, j, ld(a.p0, j * K + j))
+-    st(a.p2, 0, logdet_serial(a.p1, K))
++    # SABOTAGE w1004-var-logdet-last (lane w1004): the determinant without the last variable (both columns)
++    st(a.p2, 0, logdet_serial(a.p1, K - 1))
+
+
+ def op_rowscale(t: Int, a: Args):
