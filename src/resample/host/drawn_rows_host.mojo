@@ -19,11 +19,14 @@ from resample.host.resample_host import host_permutation_order
 
 
 def _i32(values: List[Int32]) -> I32P:
-    return I32P(unsafe_from_address=Int(values.unsafe_ptr()))
+    """A list's words as the shared bodies take them (core/host_predict_threads.mojo `host_list_ptr`'s form): the list is named
+    after the last body that reads or writes it."""
+    return rebind[I32P](values.unsafe_ptr())
 
 
 def _u64(values: List[UInt64]) -> U64P:
-    return U64P(unsafe_from_address=Int(values.unsafe_ptr()))
+    """`_i32` of 64-bit words."""
+    return rebind[U64P](values.unsafe_ptr())
 
 
 def _tree[FIXED: Bool](tree: U64P, weights: U64P, counts: List[Int], plan: List[Int64], top: Int, places: Int):
@@ -60,7 +63,7 @@ def _weighted(rows: I32P, n: Int, count: Int, seed: UInt64, rule: Int) raises:
     var top = Int(code)
     var places = weight_places(n)
     _tree[True](tp, wp, counts, plan, top, places)
-    var pp = I64P(unsafe_from_address=Int(plan.unsafe_ptr()))
+    var pp = rebind[I64P](plan.unsafe_ptr())
     var key = resample_key(seed, RESAMPLE_KIND_UTILS_REPLACE)
     var tasks = host_predict_task_count_work(count, count * DRAW_TREE * (len(counts) - 1))
     var chunk = host_predict_chunk(count, tasks)

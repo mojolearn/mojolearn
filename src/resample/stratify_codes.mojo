@@ -6,7 +6,7 @@ classes), by the library's one label encoder (core/member_labels.mojo). The call
 where they are admitted, across the host's cores, and the draw reads the codes. A class's place decides one thing, which of
 two equal remainders gets the row. Once per call. No state."""
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.host_predict_threads import HostI64Ptr, host_predict_chunk, host_predict_task_count_work
 from core.member_abi import MEMBER_I64, MemberMatrix
 from core.member_labels import (
     MEMBER_LABELS_ANY_FINITE, MEMBER_LABELS_TEXT, member_labels_encode, member_labels_encode_columns, member_labels_encode_text_rows,
@@ -21,15 +21,13 @@ comptime _TEXT_MATRIX = 4096
 def _joined(codes: List[Int32], columns: List[Int32], rows: Int, cols: Int, j: Int, of: Int) -> List[Int64]:
     """Each row's code so far and its code in column j as one number."""
     var both = List[Int64](length=rows, fill=Int64(0))
-    var to = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(both.unsafe_ptr()))
-    var a = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(codes.unsafe_ptr()))
-    var b = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(columns.unsafe_ptr()))
+    var to = rebind[HostI64Ptr](both.unsafe_ptr())
     var tasks = host_predict_task_count_work(rows, 4 * rows)
     var chunk = host_predict_chunk(rows, tasks)
 
-    def _rows(t: Int) {imm to, imm a, imm b, imm rows, imm cols, imm j, imm of, imm chunk}:
+    def _rows(t: Int) {imm to, imm codes, imm columns, imm rows, imm cols, imm j, imm of, imm chunk}:
         for i in range(t * chunk, min((t + 1) * chunk, rows)):  # native data loop (one task's rows)
-            to[unsafe_offset=i] = Int64(Int(a[unsafe_offset=i]) * of + Int(b[unsafe_offset=i * cols + j]))
+            to.unsafe_store(i, Int64(Int(codes[i]) * of + Int(columns[i * cols + j])))
 
     host_parallelize(_rows, tasks)
     return both^

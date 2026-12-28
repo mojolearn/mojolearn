@@ -3,27 +3,31 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The weighted and the stratified draw of rows on the device (resample/draw_cells.mojo, whose bodies these kernels run one
 thread a node, a position or a slot), then the gather every resample ends with (resample/estimator.mojo
-`_resample_rows_gather`). What comes home before the rows: one word, the weights' scale; or where each class starts.
+`_resample_rows_gather`). The draw is the library's counter-based stream (core/resample_index_map.mojo), one word a position, so
+its order is fixed whatever runs it. No row, weight or code comes home inside the operation: only one word, the weights' scale,
+or the places where the classes start, from which the host shares the slots over the classes (a decision over the classes,
+`stratified_firsts`). The caller's labels are host values, coded where they are admitted (resample/stratify_codes.mojo).
 
 CARE: once per call. No state."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from std.math import ceildiv
+from core.hostptr import i32_ptr
 from core.neural_context import process_ctx
 from core.resample_index_map import (
     RESAMPLE_KIND_UTILS_PERMUTE, RESAMPLE_KIND_UTILS_REPLACE, draw_permutation_key, key_hi, key_join, key_lo, resample_key,
     utils_validate,
 )
+from core.transfer import transfer_download_list
 from resample.draw_cells import (
-    DRAWN_STRATIFIED, I32P, I64P, U64P, class_key, class_start, stratified_firsts, stratified_row, tree_counts, tree_node, tree_plan, tree_words,
-    weight_places, weighted_row, weights_refused,
+    DRAWN_STRATIFIED, I32P, I64P, U64P, class_key, class_start, stratified_firsts, stratified_row, tree_counts, tree_node,
+    tree_plan, tree_words, weight_places, weighted_row, weights_refused,
 )
 from resample.estimator import _permutation_order_device, _resample_rows_gather
 from resample.resample_store import RESAMPLE_CTX_SLOT
 
 comptime _TPB = 256
 comptime _HostU64 = MutPointer[UInt64, MutUntrackedOrigin]
-comptime _HostI32 = MutPointer[Int32, MutUntrackedOrigin]
 
 
 @always_inline
@@ -119,9 +123,9 @@ def _weighted(ctx: DeviceContext, mut rows: DeviceBuffer[DType.int32], n: Int, c
     ctx.enqueue_copy(dst_buf=weights, src_ptr=_HostU64(unsafe_from_address=rule))
     var tree = ctx.enqueue_create_buffer[DType.uint64](words)
     _tree[False](ctx, tree, weights, counts, plan, 0, 0)
-    var found = List[UInt64](length=1, fill=UInt64(0))
-    ctx.enqueue_copy(dst_ptr=found.unsafe_ptr(), src_buf=tree.create_sub_buffer[DType.uint64](words - 1, 1))
-    ctx.synchronize()
+    var root = tree.create_sub_buffer[DType.uint64](words - 1, 1)
+    var found = transfer_download_list[DType.uint64](ctx, root, 1)
+    _ = root^
     weights_refused(found[0])
     var top = Int(found[0])
     var places = weight_places(n)
@@ -157,7 +161,7 @@ def _stratified(ctx: DeviceContext, mut rows: DeviceBuffer[DType.int32], n: Int,
     """The rows of a stratified draw into `rows`; `rule` the address of the n int32 class codes, 0 .. classes - 1."""
     var draw = resample_key(seed, RESAMPLE_KIND_UTILS_REPLACE if replace else RESAMPLE_KIND_UTILS_PERMUTE)
     var codes = ctx.enqueue_create_buffer[DType.int32](n)
-    ctx.enqueue_copy(dst_buf=codes, src_ptr=_HostI32(unsafe_from_address=rule))
+    ctx.enqueue_copy(dst_buf=codes, src_ptr=i32_ptr(rule))
     var keys = ctx.enqueue_create_buffer[DType.uint64](n)
     var ranks = ctx.enqueue_create_buffer[DType.int32](1 if replace else n)
     if replace:
@@ -181,9 +185,7 @@ def _stratified(ctx: DeviceContext, mut rows: DeviceBuffer[DType.int32], n: Int,
     ctx.enqueue_function[_start_kernel](
         starts.unsafe_ptr(), order.unsafe_ptr(), codes.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1),
         block_dim=(_TPB, 1, 1))
-    var home = List[Int32](length=classes + 1, fill=Int32(0))
-    ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=starts)
-    ctx.synchronize()
+    var home = transfer_download_list[DType.int32](ctx, starts, classes + 1)
     var shares = stratified_firsts(home, n, count)
     var firsts = ctx.enqueue_create_buffer[DType.int32](classes + 1)
     ctx.enqueue_copy(dst_buf=firsts, src_ptr=shares.unsafe_ptr())
@@ -207,7 +209,6 @@ def _stratified(ctx: DeviceContext, mut rows: DeviceBuffer[DType.int32], n: Int,
         rows.unsafe_ptr(), chosen.unsafe_ptr(), places.unsafe_ptr(), Int32(count), grid_dim=(_grid(count), 1, 1),
         block_dim=(_TPB, 1, 1))
     ctx.synchronize()
-    _ = len(home)
     _ = len(shares)
     _ = codes^
     _ = keys^
