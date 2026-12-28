@@ -11,10 +11,11 @@ No accelerator import. No module state."""
 from core.host_parallel import host_parallelize
 from core.d64_math import D64_PI
 from core.d64_words import D64, dv
+from signal.design_words import LS_FAP_BOOTSTRAP
 from signal.host.ls_bootstrap_host import _dw, ls_bootstrap_host
 from signal.lombscargle import (
     LS_SCAL_WORDS, LS_FIT_WORDS, ls_prep, ls_freq_unit, ls_model_fit_unit, ls_model_point, ls_fap_point,
-    ls_fap_scal_unit, LS_FAP_BOOTSTRAP, LS_SCAL_TMAX, LS_SCAL_TMIN, LS_UNIT_CYCLES,
+    ls_fap_scal_unit, LS_SCAL_TMAX, LS_SCAL_TMIN, LS_UNIT_CYCLES,
 )
 from signal.ls_bootstrap import LsBootPlan
 

@@ -131,7 +131,8 @@ from core.holdout_split import holdout_count, holdout_mask
 from core.member_class_weight import MEMBER_CW_BALANCED, member_cw_rows  # (lane w1049) class_weight='balanced'
 from core.member_class_weight import member_cw_given_f64  # (lane w1056) a class_weight dict's lent table
 from core.member_abi import MEMBER_CW_GIVEN
-from gbdt.gbdt_fit_names import GBDT_NAMED_FEATURE, GBDT_FIT_NAMES_AT  # (lane w1056) a constraint by column name
+from core.member_fit_names import MEMBER_COLUMN_BY_NAME, MEMBER_FIT_NAMES_AT  # (lane w1056) a constraint by column name
+from core.member_label_one import member_label_words_read  # (audit w1056a) a fit's option words as a list
 from gbdt.gbdt_sk_words import (
     GBDT_SK_WORDS as _SK_WORDS, GBDT_SK_W_MF_FORM as _SK_W_MF_FORM, GBDT_SK_W_MF_VALUE as _SK_W_MF_VALUE,
     GBDT_SK_W_ITER as _SK_W_ITER, GBDT_SK_W_VFRAC as _SK_W_VFRAC, GBDT_SK_W_EARLY as _SK_W_EARLY,
@@ -1818,14 +1819,15 @@ def _sk_interaction_text(text: String, mode: Int, cols: Int) raises -> String:
 
 def _named_constraints(slot: _SlotPtr, call: _CallPtr) raises -> String:
     """(lane w1056) THIS fit's split-constraint request when the state's monotone constraint names features by column
-    name (gbdt/gbdt_fit_names.mojo: the packer wrote GBDT_NAMED_FEATURE for each, and the core's fit hands the names'
-    own columns as the option words from GBDT_FIT_NAMES_AT: n, then n pairs (column, sign)): the request's words with
+    name (core/member_fit_names.mojo: the packer wrote MEMBER_COLUMN_BY_NAME for each, and the core's fit hands the
+    names' own columns as the option words from MEMBER_FIT_NAMES_AT: n, then n pairs (column, sign)): the request's words with
     the nonzero pairs in place of its monotone part (gbdt/options/split_constraints_request.mojo: version, three
     scalars, the by-position length, the pair count and the pairs, then the groups). "" for every other state: nothing
     to write. A named constraint that the names did not reach (a fit the core's own fit did not start: a nested
     estimator fitted on an array) is refused in scikit-learn's words for `monotonic_cst`, in this library's for
-    `monotone_constraints`. Once per fit of a state with a constraint request: one split of a short text."""
-    var words = slot[].config.constraints.split(" ")
+    `monotone_constraints`. Read from the config NEW made (`base_config`), never from the last fit's working one. Once
+    per fit of a state with a constraint request: one split of a short text."""
+    var words = slot[].base_config.constraints.split(" ")
     if len(words) < 7:
         return String("")
     var pairs = Int(String(words[5]))
@@ -1833,17 +1835,18 @@ def _named_constraints(slot: _SlotPtr, call: _CallPtr) raises -> String:
         return String("")  # (malformed: the learner's own reader refuses it in its words)
     var named = False
     for k in range(pairs):  # small-loop(the constrained features)
-        if Int(String(words[6 + 2 * k])) == GBDT_NAMED_FEATURE:
+        if Int(String(words[6 + 2 * k])) == MEMBER_COLUMN_BY_NAME:
             named = True
     if not named:
         return String("")
     var given = 0
-    var at = _F64P(unsafe_from_address=call[].params)
-    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count > GBDT_FIT_NAMES_AT:
-        given = Int(at[unsafe_offset=GBDT_FIT_NAMES_AT])
-        if given < 0 or call[].param_count < GBDT_FIT_NAMES_AT + 1 + 2 * given:
+    var told = List[Float64]()  # the fit's option words, read as a Pipeline's lent words are (one copy of a few words)
+    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count > MEMBER_FIT_NAMES_AT:
+        told = member_label_words_read(MemberMatrix(call[].params, call[].param_count, 1, MEMBER_F64))
+        given = Int(told[MEMBER_FIT_NAMES_AT])
+        if given < 0 or len(told) < MEMBER_FIT_NAMES_AT + 1 + 2 * given:
             raise Error("member ABI: a Gbdt fit's named constraints hold " + String(given) + " entries in "
-                + String(call[].param_count) + " option words")
+                + String(len(told)) + " option words")
     if given == 0:
         if _sk_family(slot) == _SK_HGB:
             raise Error("ValueError: " + _sk_name(slot) + " was not fitted on data with feature names. Pass "
@@ -1853,8 +1856,8 @@ def _named_constraints(slot: _SlotPtr, call: _CallPtr) raises -> String:
     var kept = 0
     var listed = String("")
     for k in range(given):  # small-loop(the dict's entries)
-        var column = Int(at[unsafe_offset=GBDT_FIT_NAMES_AT + 1 + 2 * k])
-        var sign = Int(at[unsafe_offset=GBDT_FIT_NAMES_AT + 2 + 2 * k])
+        var column = Int(told[MEMBER_FIT_NAMES_AT + 1 + 2 * k])
+        var sign = Int(told[MEMBER_FIT_NAMES_AT + 2 + 2 * k])
         if sign != 0:
             listed += " " + String(column) + " " + String(sign)
             kept += 1
@@ -2412,13 +2415,16 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         call[].weights = MemberMatrix(at, n, 1, MEMBER_F32)
     # (lane w1056) a monotone constraint given by column name: this one fit's request holds the names' own columns
     # (`_named_constraints`); the state keeps the named form, so the next fit reads its own table's names. One length
-    # test a fit without a constraint request
+    # test a fit without a constraint request. (audit w1056a) Written into `base_config` too: a scikit-learn class's fit
+    # starts its working config from that one (`_sk_fit_config`), which put the unresolved names back, so every
+    # HistGradientBoosting fit by name was refused as naming a column outside the data
     var named_request = String("")
     var renamed = False
-    if slot[].config.constraints.byte_length() > 0:
+    if slot[].base_config.constraints.byte_length() > 0:
         var resolved = _named_constraints(slot, call)
         if resolved.byte_length() > 0:
-            named_request = slot[].config.constraints.copy()
+            named_request = slot[].base_config.constraints.copy()
+            slot[].base_config.constraints = resolved.copy()
             slot[].config.constraints = resolved^
             renamed = True
     try:
@@ -2430,6 +2436,7 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     finally:
         call[].weights = given_weights
         if renamed:
+            slot[].base_config.constraints = named_request.copy()
             slot[].config.constraints = named_request.copy()
     _ = len(class_rows)  # the class-weighted rows the fit read through their address
     _ = len(class_table)  # a lent float32 table's float64 words, read through their address by the rows step

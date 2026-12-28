@@ -1,0 +1,9 @@
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -2384,5 +2384,5 @@
+     var class_table = List[Float64]()
+     var given_weights = call[].weights
+-    var class_dict = (call[].flags & MEMBER_CW_GIVEN) != 0
++    var class_dict = False  # SABOTAGE w1056-class-weight-dict-unread: a class_weight dict's lent table is taken and not read
+     if _sk_family(slot) != 0 and slot[].kind == _KIND_CLASSIFIER and (
+             slot[].sk[_SK_W_CLASS_WEIGHT] == 1.0 or class_dict):
