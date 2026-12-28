@@ -108,7 +108,7 @@ from arima.impl.batched_arima import (
 from arima.impl.css_body import ARIMA_METHOD_CSS, ARIMA_METHOD_MLE, arima_method_check
 from arima.impl.css_device import css_launch
 from arima.impl.batched_fit import batched_fit_x
-from arima.exog_layout import exog_filter_layout
+from arima.exog_layout import exog_filter_layout, exog_refuse_constant
 from arima.impl.trend_device import trend_device_regressors, trend_device_report
 from arima.trend import trend_plan, trend_plan_words
 from core.arima_trend_word import arima_trend_check, arima_trend_count, arima_trend_intercept
@@ -474,6 +474,8 @@ def arima_fit_ptr_host(
         )
     var N = order.complexity()
     var exog_host = exog_filter_layout(exog_address, batch_size, n_obs, n_exog, "exog")
+    if n_exog > 0 and arima_trend_intercept(k) != 0:
+        exog_refuse_constant(exog_host, batch_size, n_obs, n_exog)
     var plan = trend_plan(k, d, D, s, n_obs, n_obs, True)
     var terms = len(plan.powers)
     trend_plan_words(plan, exog_host)  # behind the caller's regressors, in their upload; nothing without a trend

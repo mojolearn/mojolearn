@@ -12,7 +12,7 @@ is the body `arima_fit_binding` ran with the GIL released.
 """
 from std.memory import bitcast
 
-from arima.exog_layout import exog_filter_layout
+from arima.exog_layout import exog_filter_layout, exog_refuse_constant
 from core.hostptr import read_f32
 from arima.impl.arima_ic import arima_ic_bits
 from arima.impl.css_body import ARIMA_METHOD_MLE, arima_method_check
@@ -164,6 +164,8 @@ def arima_host_fit_into(
     var N = order.complexity()
     var y = read_f32(y_address, batch_size * n_obs)
     var exog = exog_filter_layout(exog_address, batch_size, n_obs, n_exog, "exog")
+    if n_exog > 0 and arima_trend_intercept(k) != 0:
+        exog_refuse_constant(exog, batch_size, n_obs, n_exog)
     var plan = trend_plan(k, d, D, s, n_obs, n_obs, True)
     var terms = len(plan.powers)
     var given = List[Float32]()  # with a trend: the caller's regressors and the trend's words, `exog` the filter's columns
