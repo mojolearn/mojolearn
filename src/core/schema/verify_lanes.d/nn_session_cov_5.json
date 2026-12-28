@@ -18,7 +18,7 @@
              {"on": "$p", "method": "describe", "digest": true},
              {"on": "$p", "method": "run", "tamper": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [2, 2], "data": [3.0, 1.0, 0.5, 4.0]}], "digest": true}]},
   {"lane": "identity.cov.nn_session.program.inspect", "profile": "identity",
-   "note": "Program.inspect(optimize=True) of relu(x) + relu(x) with the relu recorded twice. By hand: three operations as captured, one of the two equal relus removed, a relu and an add left. The program's run is digested with it, so that the tamper of its input moves the digest.",
+   "note": "Program.inspect(optimize=True) of relu(x) + relu(x) with the relu computed twice. By hand: three operations as captured, one of the two equal relus removed, a relu and an add left. The program's run is digested with it, so that the tamper of its input moves the digest.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "expect": [{"name": "report", "contains": "\"original_nodes\": 3,"}, {"name": "report", "contains": "\"nodes_removed\": 1,"}, {"name": "report", "contains": "\"op\": \"relu\""}, {"name": "report", "contains": "\"op\": \"add\""}],
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "integers", "integers": [1, 2]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},

@@ -57,7 +57,7 @@
              {"method": "rsqrt", "values": [{"key": "x", "ref": "$x"}], "as": "$y"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}]},
   {"lane": "identity.cov.nn_session.session.erf", "profile": "identity",
-   "note": "Session.erf at 0.5, -1, 0 and 2: the error function's textbook table, 0.5204998778, -0.8427007929, 0 and 0.9953222650. Tolerance 5e-7 (float32).",
+   "note": "Session.erf at 0.5, -1, 0 and 2, read by hand from the error function's textbook table:0.5204998778, -0.8427007929, 0 and 0.9953222650. Tolerance 5e-7 (float32).",
    "estimator": "Session", "construct": {"record": false}, "fit": false, "expect": {"values": [0.5204998778, -0.8427007929, 0.0, 0.995322265], "atol": 5e-7},
    "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [0.5, -1.0, 0.0, 2.0]}], "as": "$x"},
              {"method": "erf", "values": [{"key": "x", "ref": "$x"}], "as": "$y"},
