@@ -120,7 +120,7 @@ def member_cw_start(family: Int, kind: Int, params: List[Float64]) -> Int:
     module notes): LogisticRegression 10 words, LinearSVC 11, SVC 17,
     SGDClassifier / Perceptron / PassiveAggressiveClassifier (SGD kinds
     2..4) 20, RidgeClassifier (x_linear kind 9) 3, LogisticRegressionCV
-    (x_linear kind 13) 9 + its C count (word 6) + its l1_ratios."""
+    (x_linear kind 13) 10 + its C count (word 6) + its l1_ratios."""
     if family == MEMBER_FAMILY_LOGISTIC and kind == 0:
         return 10
     if family == MEMBER_FAMILY_LINEAR_SVM and kind == 0:
@@ -132,8 +132,9 @@ def member_cw_start(family: Int, kind: Int, params: List[Float64]) -> Int:
     if family == MEMBER_FAMILY_XLINEAR and kind == 9:
         return 3
     if family == MEMBER_FAMILY_XLINEAR and kind == 13 and len(params) > 6:
-        var after = 7 + Int(params[6])  # the l1_ratios' count (-1 none), the penalty's code, the ratios (lane w999)
-        return after + 2 + (Int(params[after]) if after < len(params) and params[after] > 0.0 else 0)
+        # the l1_ratios' count (-1 none), the penalty's code, the solver's, the ratios (lane w999)
+        var after = 7 + Int(params[6])
+        return after + 3 + (Int(params[after]) if after < len(params) and params[after] > 0.0 else 0)
     return -1
 
 

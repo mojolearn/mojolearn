@@ -60,13 +60,13 @@ the kind's):
     alphas; 1: the user's G alphas follow the ratios, sorted descending),
     [9] L, [10 ..] the L l1_ratios (LassoCV: [1.0]), then the G alphas when
     explicit.
-  * kind 13, 9 + C + L words: [0] 13, [1] fit_intercept, [2] max_iter, [3] tol,
+  * kind 13, 10 + C + L words: [0] 13, [1] fit_intercept, [2] max_iter, [3] tol,
     [4] folds (cv=None: 5; the binding's stratified folds; minus a splitter
     spec's handle, lane mf-split5), [5] class_weight
     (0 None, 1 'balanced', 2 a dict: its table is the tail after the words here,
     lane mf-adm3), [6] C, [7 ..] the C values of the Cs grid, then (lane w999)
-    the count L of l1_ratios (-1: none given), the penalty's code and the L
-    ratios (`_LcvRatios`). A user's own
+    the count L of l1_ratios (-1: none given), the penalty's code, the
+    solver's and the L ratios (`_LcvRatios`). A user's own
     splitter object is refused by the admission (never called).
   * kind 14, 7 words: [0] 14, [1] increasing (0 False, 1 True, 2 'auto'),
     [2] y_min given (0 / 1), [3] y_min, [4] y_max given, [5] y_max,
@@ -178,7 +178,7 @@ linear member's form); the lock covers only mint, free and the handle lookup.
 Serial by nature here: the store's bookkeeping.
 """
 from core.log_words import log_words32  # the log of a probability block (lane w904)
-from std.memory import unsafe_memcpy
+from std.memory import bitcast, unsafe_memcpy
 # lane w550-a3: LarsCV / LassoLarsCV / LassoLarsIC / RidgeClassifierCV (the merged grid's sort, the finite rows, the
 # pinned host sums and logs, the recorded LARS path, the split rows' gathers and device takes)
 from std.builtin.sort import sort
@@ -418,7 +418,7 @@ def xl_member_param_count(kind: Int) -> Int:
     if kind == XL_MEMBER_LASSO_CV or kind == XL_MEMBER_ELASTIC_NET_CV:
         return 12  # + the L ratios (word 9) and, when explicit, the G alphas (word 7); lane w689: + selection, seed
     if kind == XL_MEMBER_LOGISTIC_CV:
-        return 9  # + the C values (word 6) and the l1_ratios after them
+        return 10  # + the C values (word 6) and the l1_ratios after them
     if kind == XL_MEMBER_ISOTONIC:
         return 7
     if kind == XL_MEMBER_LARS_CV or kind == XL_MEMBER_LASSO_LARS_CV:
@@ -959,7 +959,7 @@ def _ridge_cv_scored(slot: _SlotP, call: _CallP, alphas: List[Float64], code: In
     other alpha chosen. cv_results_ then holds the predictions, as scikit-learn's. An alpha whose float32 factor is not
     trusted has no predictions and is not chosen."""
     var estimator = _name(slot)
-    var scorer = XlRidgeScorer(code, call[].route, 0, 0, estimator)
+    var scorer = XlRidgeScorer(code, call[].route, 0, List[Float64](), estimator)
     if has_sw == 1:
         scorer.check_weighted(estimator)
     var grid = len(alphas)
@@ -1386,7 +1386,7 @@ def _ridge_cv_words(slot: _SlotP, call: _CallP, var words: XlSplitWords, helpers
     request.targets = t_n
     request.columns = Int(columns.unsafe_ptr()) if t_n > 1 and code == 0 else 0
     if code != 0:  # `scoring` (lane w708a): the scorer's metric over each split's predictions, in place of the R^2
-        request.scorer.append(XlRidgeScorer(code, call[].route, 0, 0, estimator))
+        request.scorer.append(XlRidgeScorer(code, call[].route, 0, List[Float64](), estimator))
     request.route = call[].route  # (lane w708c) the splits' predictions are scored where this column keeps them
     if call[].x.data < 0:
         # THE FOLD X WORD (lane vdf-scope-linear3): the split path takes each
@@ -3729,20 +3729,21 @@ def _rccv_fit(slot: _SlotP, call: _CallP, n: Int, d: Int, k: Int, outputs: Int) 
     # another `scoring` the scorer's metric
     var scorer = List[XlRidgeScorer]()
     if code > SCORER_ACCURACY:
-        scorer.append(XlRidgeScorer(code, call[].route, k, _rccv_label_one(call), estimator))
+        scorer.append(XlRidgeScorer(code, call[].route, k, _label_words(call, MEMBER_LABEL_ONE_WORD), estimator))
     _rccv_splits(slot, call, p, alphas, cw_at, weighted, weights, n, d, k, outputs, fi, scorer)
 
 
-def _rccv_label_one(call: _CallP, at: Int = MEMBER_LABEL_ONE_WORD) -> Int:
-    """1 + the class code of the label 1 of a RidgeClassifierCV fit with a `scoring` (LogisticRegressionCV's: `at`
-    MEMBER_LABEL_ONE_WORD_LCV), below 0 when 1 is no label: the
-    C door's word (`call.value`, core/member_host_door.mojo), or for a fit a meta-estimator makes the word its plan
-    carries (lane w708c, core/member_label_one.mojo); a fit given neither is on class codes, which are then
-    its labels. Read once a fit."""
-    if call[].value != 0.0:
-        return Int(call[].value)
-    var carried = fit_option(call, at)
-    return Int(carried) if carried != 0.0 else 2
+def _label_words(call: _CallP, at: Int) -> List[Float64]:
+    """The label words of a fit with a `scoring` (core/member_label_one.mojo: the label 1's, then every label as a
+    number), its FIT option words from `at` on; a fit given none is on class codes, which are its labels. Read once a
+    fit."""
+    var words = List[Float64]()
+    if (call[].flags & MEMBER_FIT_OPTIONS) != 0:
+        for i in range(at, call[].param_count):  # small-loop(the classes)
+            words.append(fit_option(call, i))
+    if len(words) == 0:
+        words.append(2.0)
+    return words^
 
 
 def _rccv_scored(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Float64], code: Int, cw_at: Int, n: Int,
@@ -3755,7 +3756,10 @@ def _rccv_scored(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Floa
     RidgeClassifier's fit at that alpha (the grid fit's own where its least squared error chose it). cv_results_ then
     holds the predictions."""
     var estimator = _name(slot)
-    var scorer = XlRidgeScorer(code, call[].route, k, _rccv_label_one(call), estimator)
+    # (the reference's leave-one-out scorer is handed the coded Y: a regression scorer reads the codes, not the labels)
+    var told = _label_words(call, MEMBER_LABEL_ONE_WORD)
+    var coded: List[Float64] = [told[0]]
+    var scorer = XlRidgeScorer(code, call[].route, k, coded, estimator)
     var weights = List[Float32]()
     var weighted = _cls_row_weights(call, p, cw_at, n, k, weights)
     if weighted:
@@ -3992,7 +3996,8 @@ comptime _FIT_OPTION_LCV_SCORING = 2
 
 #: the SCALARS of a fitted LogisticRegressionCV (lane w999): C_, the final fit's iteration count, 1 for
 #: use_legacy_attributes=False, l1_ratio_, whether the legacy l1_ratio_ is a number (None otherwise), the `scoring`'s
-#: code and the label 1's word, which `score` reads
+#: code and, from _LCV_LABEL_ONE on, the fit's label words (core/member_label_one.mojo; one 0 without a `scoring`), which
+#: `score` reads
 comptime _LCV_C = 0
 comptime _LCV_ITERS = 1
 comptime _LCV_MODERN = 2
@@ -4000,42 +4005,67 @@ comptime _LCV_RATIO = 3
 comptime _LCV_RATIO_SHOWN = 4
 comptime _LCV_SCORING = 5
 comptime _LCV_LABEL_ONE = 6
-comptime _LCV_SCALARS = 7
 
 #: `penalty`'s codes ('deprecated', the default: what the ratios say)
 comptime _LCV_PENALTY_L2 = 1
 comptime _LCV_PENALTY_L1 = 2
 comptime _LCV_PENALTY_ELASTIC_NET = 3
+#: `solver`'s codes. One word a penalty is fitted by, whatever the solver's name: the L-BFGS of x_linear/lbfgs.mojo for the
+#: l2 penalty, its OWL-QN for a penalty with an l1 part (the objective is convex: the minimizer is the penalty's, not the
+#: solver's). 'saga' names every penalty, 'liblinear' the l1 and the l2 one of two classes, 'lbfgs' the l2 one alone
+comptime _LCV_SOLVER_LBFGS = 0
+comptime _LCV_SOLVER_SAGA = 1
+comptime _LCV_SOLVER_LIBLINEAR = 2
 
 
 struct _LcvRatios(Movable):
     """The elastic-net ratios of a LogisticRegressionCV (lane w999), from its NEW words [.., Cs, L or -1, penalty code,
-    the L ratios]: `given` whether `l1_ratios` was a list (its fitted tables then have a ratio axis), `named` the values
-    l1_ratio_ reports, `fitted` the ratio each path of Cs is fitted with (penalty='l1' and 'l2' fix it, as in
-    scikit-learn), and `after` the first word behind them, a dict class_weight's table."""
+    solver code, the L ratios]: `given` whether `l1_ratios` was a list (its fitted tables then have a ratio axis), `named`
+    the values l1_ratio_ reports, `fitted` the ratio each path of Cs is fitted with (penalty='l1' and 'l2' fix it, as in
+    scikit-learn), and `after` the first word behind them, a dict class_weight's table. A solver that does not serve the
+    penalty is refused in scikit-learn's words (_logistic.py `_check_solver`, `_logistic_regression_path`), `classes`
+    the fit's class count."""
     var given: Bool
     var named: List[Float64]
     var fitted: List[Float64]
     var after: Int
 
-    def __init__(out self, p: List[Float64]) raises:
+    def __init__(out self, p: List[Float64], classes: Int) raises:
         var at = 7 + Int(p[6])
         var count = Int(p[at])
         var penalty = Int(p[at + 1])
+        var solver = Int(p[at + 2])
         self.given = count >= 0
         self.named = List[Float64]()
         self.fitted = List[Float64]()
-        self.after = at + 2 + max(count, 0)
+        self.after = at + 3 + max(count, 0)
         var fixed = penalty == _LCV_PENALTY_L2 or penalty == _LCV_PENALTY_L1
-        var of_penalty = 1.0 if penalty == _LCV_PENALTY_L1 else 0.0
         var valid = count > 0 or (count < 0 and penalty != _LCV_PENALTY_ELASTIC_NET)
         var shown = String("")
+        var all_zero = True
+        var all_one = count > 0
         for i in range(max(count, 0)):  # small-loop(the caller's ratios)
-            var value = p[at + 2 + i]
+            var value = p[at + 3 + i]
             valid = valid and (fixed or (value >= 0.0 and value <= 1.0))
+            all_zero = all_zero and value == 0.0
+            all_one = all_one and value == 1.0
             shown += (", " if i > 0 else "") + String(value)
-            self.named.append(value)
-            self.fitted.append(of_penalty if fixed else value)
+        if not fixed and penalty != _LCV_PENALTY_ELASTIC_NET:  # 'deprecated': the penalty the ratios say
+            penalty = _LCV_PENALTY_L2 if all_zero else (_LCV_PENALTY_L1 if all_one else _LCV_PENALTY_ELASTIC_NET)
+        var elastic = penalty == _LCV_PENALTY_ELASTIC_NET
+        if solver == _LCV_SOLVER_LBFGS and penalty != _LCV_PENALTY_L2:
+            raise Error("ValueError: Solver lbfgs supports only 'l2' or None penalties, got "
+                        + ("elasticnet" if elastic else "l1") + " penalty.")
+        if solver == _LCV_SOLVER_LIBLINEAR and elastic:
+            raise Error("ValueError: Only 'saga' solver supports elasticnet penalty, got solver=liblinear.")
+        if solver == _LCV_SOLVER_LIBLINEAR and classes > 2:
+            raise Error("ValueError: The 'liblinear' solver does not support multiclass classification (n_classes >= 3). "
+                        + "Either use another solver or wrap the estimator in a OneVsRestClassifier to keep applying a "
+                        + "one-versus-rest scheme.")
+        var of_penalty = 1.0 if penalty == _LCV_PENALTY_L1 else 0.0
+        for i in range(max(count, 0)):  # small-loop(the caller's ratios)
+            self.named.append(p[at + 3 + i])
+            self.fitted.append(of_penalty if fixed else p[at + 3 + i])
         if not valid:
             raise Error("ValueError: l1_ratios must be an array-like of numbers between 0 and 1; got (l1_ratios="
                         + ("[" + shown + "]" if self.given else String("None")) + ")")
@@ -4117,13 +4147,11 @@ def _lcv_response(call: _CallP, scorer: XlRidgeScorer, x: Int, block: Int, side:
         at = Int(turned.unsafe_ptr())
     if scorer.probabilities():
         # two classes: both columns are made, as predict_proba makes them, and the second is kept
-        var both = List[Float32](length=2 * side.rows if outputs == 1 else 0, fill=0.0)
-        var dst = Int(both.unsafe_ptr()) if outputs == 1 else side.response()
-        xl_decision_run(XlDecisionRequest(entry, XL_OP_DECISION_ROWS, x, at, dst, side.rows, d, outputs, LINK_IDENTITY,
-                                          False, 0, 0, ROWS_LRCV_PROBA, status))
-        if outputs == 1:
-            member_convert(dst + 4, MEMBER_F32, 2, side.response(), MEMBER_F32, side.rows, 1, False)
-        _ = len(both)
+        var second = scorer.second_alone()
+        xl_decision_run(XlDecisionRequest(entry, XL_OP_DECISION_ROWS, x, at, side.both() if second else side.response(),
+                                          side.rows, d, outputs, LINK_IDENTITY, False, 0, 0, ROWS_LRCV_PROBA, status))
+        if second:
+            side.take_second()
     else:
         xl_decision_run(XlDecisionRequest(entry, XL_OP_DECISION if scorer.decision() else XL_OP_DECISION_CODES, x, at,
                                           side.response(), side.rows, d, outputs, LINK_IDENTITY, True, 0, 1, 0, status))
@@ -4170,7 +4198,7 @@ def _lcv_scored(call: _CallP, words: XlSplitWords, thetas: Int, per: Int, scorer
             if weighted:
                 base_gather_rows_bytes(call[].route.fourth, call[].weights.data, truth_at + 4 * n_te, words.test[s], n,
                                        n_te, 4)
-            side.open(True, scorer.probabilities())
+            side.open(paired=scorer.second_alone())
             for u in range(per):  # driver-loop: over the fold's Cs and ratios (one metric run each)
                 _lcv_response(call, scorer, x_te, thetas + 4 * (s * per + u) * width, side, d, outputs, 0)
                 scores[s * per + u] = scorer.score(side, notices)
@@ -4200,27 +4228,36 @@ def _lcv_scored(call: _CallP, words: XlSplitWords, thetas: Int, per: Int, scorer
 
 def _lcv_score(slot: _SlotP, call: _CallP, weights: Int, block: Int, status: Int) raises -> Float64:
     """LogisticRegressionCV.score with a `scoring` (lane w999; scikit-learn's `score` runs the scorer it was fitted
-    with): the metric over the caller's rows, on the route's column."""
+    with): the metric over the caller's rows, on the route's column. Where y holds labels the fit did not see, which the C
+    door says as numbers (`call.labels_told`), the metric reads y and the answer as numbers, in host memory; codes handed
+    without them must be the fit's."""
     var estimator = _name(slot)
     var rows = call[].x.rows
-    var label_one = Int(slot[].scalars[_LCV_LABEL_ONE])
-    var scorer = XlRidgeScorer(Int(slot[].scalars[_LCV_SCORING]), call[].route, slot[].classes, label_one, estimator)
-    scorer.label_marks(label_one)
+    var told = List[Float64](capacity=len(slot[].scalars) - _LCV_LABEL_ONE)  # the fit's label words
+    for i in range(_LCV_LABEL_ONE, len(slot[].scalars)):  # small-loop(the classes)
+        told.append(slot[].scalars[i])
+    var scorer = XlRidgeScorer(Int(slot[].scalars[_LCV_SCORING]), call[].route, slot[].classes, told, estimator)
+    if told[0] == told[0]:
+        scorer.label_marks(Int(told[0]))
     if weights != 0 and not scorer.weighs():
         raise Error("TypeError: mojolearn " + estimator + ": scoring='" + String(scorer.row.name) + "' takes no "
                     + "sample_weight; score without sample weights")
-    if not admitted_codes_in_range(call[].y.data, rows, 0, slot[].classes):
-        raise Error("ValueError: mojolearn " + estimator + ": y holds a label the fit did not see, which scoring='"
+    var numbers = List[Float64]()
+    if call[].labels_told.rows > 0:
+        numbers = List[Float64](length=call[].labels_told.rows, fill=0.0)
+        member_convert(call[].labels_told.data, MEMBER_F64, 1, Int(numbers.unsafe_ptr()), MEMBER_F64, len(numbers), 1, False)
+    elif not admitted_codes_in_range(call[].y.data, rows, 0, slot[].classes):
+        raise Error("ValueError: mojolearn " + estimator + ": y holds a class code outside the fit's, which scoring='"
                     + String(scorer.row.name) + "' cannot score")
     var side = XlScoredSide(call[].route, call[].y.data, 1, False, weights, rows, _lcv_side_cols(scorer, slot[].outputs))
     var notices = List[Float64]()  # (a score has no notices to hand on)
     var value = 0.0
     var failure = String("")
     try:
-        side.open(True, scorer.probabilities())
+        side.open(home=len(numbers) > 0, paired=scorer.second_alone())
         _lcv_response(call, scorer, call[].x.data, block, side, call[].x.cols, slot[].outputs, status)
         xl_run_status_refuse(status, estimator)
-        value = scorer.score(side, notices)
+        value = scorer.score(side, notices) if len(numbers) == 0 else scorer.score_numbers(side, numbers, notices)
     except problem:
         failure = String(problem)
     var freed = side.close()
@@ -4257,7 +4294,7 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     chooses for, is two requests: the folds' fits, whose best C and ratio are chosen here, then the fit of every row
     at them; one ratio scored by accuracy stays one request, whose own choice is the C."""
     var estimator = _name(slot)
-    var ratios = _LcvRatios(p)
+    var ratios = _LcvRatios(p, k)
     var folds = Int(p[4])
     var splits_given = (call[].flags & MEMBER_SPLITS_GIVEN) != 0
     var folds_given = (call[].flags & XL_MEMBER_FOLDS_GIVEN) != 0
@@ -4371,14 +4408,14 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
         fp^, n_out, xl_logcv_work(n, d, kp), 5, Int(result.unsafe_ptr()), False, 0, 0, 0)
     xl_logcv_fit_run(request, prep, not explicit, folds)
     _ = class_weight^
-    var scores = List[Float64](length=folds * per, fill=0.0)
-    unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(scores.unsafe_ptr())), src=result.unsafe_ptr().unsafe_offset(head),
-                  count=2 * folds * per)
+    var scores = List[Float64](capacity=folds * per)
+    for s in range(folds * per):  # small-loop(the folds' ratios and Cs: a float64 score is two of the fit's words)
+        scores.append(bitcast[DType.float64](SIMD[DType.float32, 2](result[head + 2 * s], result[head + 2 * s + 1])))
     var notices = List[Float64]()
-    var label_one = 0
+    var told: List[Float64] = [0.0]
     if code != 0:
-        label_one = _rccv_label_one(call, MEMBER_LABEL_ONE_WORD_LCV)
-        var scorer = XlRidgeScorer(code, call[].route, k, label_one, estimator)
+        told = _label_words(call, MEMBER_LABEL_ONE_WORD_LCV)
+        var scorer = XlRidgeScorer(code, call[].route, k, told, estimator)
         scorer.fold_labels()
         var words: XlSplitWords
         if splits_given:
@@ -4415,14 +4452,14 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     unsafe_memcpy(dest=record.unsafe_ptr(), src=result.unsafe_ptr(), count=kp * d + kp)
     _keep_classes(slot, record^, kp, d, k)
     slot[].notices.extend(notices^)
-    slot[].scalars = List[Float64](length=_LCV_SCALARS, fill=0.0)
+    slot[].scalars = List[Float64](length=_LCV_LABEL_ONE, fill=0.0)
+    slot[].scalars.extend(told^)
     slot[].scalars[_LCV_C] = best_c
     slot[].scalars[_LCV_ITERS] = Float64(Int(result[kp * d + kp + 1])) if refit else 0.0
     slot[].scalars[_LCV_MODERN] = 0.0 if legacy else 1.0
     slot[].scalars[_LCV_RATIO] = best_ratio
     slot[].scalars[_LCV_RATIO_SHOWN] = 1.0 if (ratios.given or not refit) else 0.0
     slot[].scalars[_LCV_SCORING] = Float64(code)
-    slot[].scalars[_LCV_LABEL_ONE] = Float64(label_one)
     slot[].extra = List[Float64]()  # C_ of the legacy layout, made at its first read (`_logcv_view`)
     # scores_, n_iter_ and coefs_paths_ in the layout the attributes have (`_logcv_view`), from the fit's order (fold,
     # ratio, C): use_legacy_attributes=False keeps it, the classes inside (scikit-learn's (n_folds, n_l1_ratios, n_cs,
@@ -4671,7 +4708,7 @@ def _logcv_view(slot: _SlotP, call: _CallP, block: Int) -> Bool:
     if block == XL_MEMBER_BLOCK_LCV_L1_RATIOS:
         # l1_ratios_: the list as given, None without one
         if axis:
-            call[].dst = MemberMatrix(Int(slot[].params.unsafe_ptr()) + 8 * (9 + Int(slot[].params[6])), 1, Int(paths),
+            call[].dst = MemberMatrix(Int(slot[].params.unsafe_ptr()) + 8 * (10 + Int(slot[].params[6])), 1, Int(paths),
                                       MEMBER_F64)
         else:
             call[].dst = MemberMatrix(0, 0, 0, MEMBER_NONE)
@@ -4807,10 +4844,11 @@ def _cls_import(slot: _SlotP, call: _CallP) raises:
     elif call[].block == MEMBER_BLOCK_SCALARS and (_kind(slot) == XL_MEMBER_LOGISTIC_CV
             or _kind(slot) == XL_MEMBER_RIDGE_CLASSIFIER_CV):
         var words = call[].x.rows * call[].x.cols
-        var expected = _LCV_SCALARS if _kind(slot) == XL_MEMBER_LOGISTIC_CV else 2
-        if not call[].x.dense_host(MEMBER_F64) or words != expected:
-            raise Error("member ABI: the " + _name(slot) + " scalars block is " + String(expected)
-                + " host float64 words")
+        # (LogisticRegressionCV: the label words end them, one or two a class more)
+        var logcv = _kind(slot) == XL_MEMBER_LOGISTIC_CV
+        if not call[].x.dense_host(MEMBER_F64) or (words <= _LCV_LABEL_ONE if logcv else words != 2):
+            raise Error("member ABI: the " + _name(slot) + " scalars block is " + (String("at least ") + String(
+                _LCV_LABEL_ONE + 1) if logcv else String(2)) + " host float64 words")
         slot[].fitted = False
         slot[].scalars = List[Float64](length=words, fill=0.0)
         unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=words)
@@ -4918,9 +4956,9 @@ def _xlinear_member(operation: Int, address: Int) raises -> Int:
             # lane w689: + selection and random_state, the last two words (x_linear/xlinear_schema.mojo's finish)
             count = 10 + Int(words[unsafe_offset=9]) + (Int(words[unsafe_offset=7]) if words[unsafe_offset=8] != 0.0 else 0) + 2
         if kind == XL_MEMBER_LOGISTIC_CV and call[].param_count >= 7:
-            # the Cs, then the l1_ratios' count (-1 none), the penalty's code and the ratios (lane w999)
+            # the Cs, then the l1_ratios' count (-1 none), the penalty's code, the solver's and the ratios (lane w999)
             var ratios_at = 7 + Int(words[unsafe_offset=6])
-            count = ratios_at + 2
+            count = ratios_at + 3
             if call[].param_count > ratios_at and words[unsafe_offset=ratios_at] > 0.0:
                 count += Int(words[unsafe_offset=ratios_at])
         if kind == XL_MEMBER_RIDGE_CLASSIFIER_CV and call[].param_count >= 5:

@@ -1,7 +1,7 @@
 diff --git a/core/member_label_one.mojo b/core/member_label_one.mojo
 --- a/core/member_label_one.mojo
 +++ b/core/member_label_one.mojo
-@@ -162,7 +162,7 @@
+@@ -147,7 +147,7 @@
      var at = member_label_one_at(plan.family, plan.kind)
      while len(plan.fit_options) > at:  # small-loop(the words of an earlier fit)
          _ = plan.fit_options.pop()
