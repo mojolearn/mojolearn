@@ -14,8 +14,9 @@ A unit that compiles no splitter asks through core/seam_split.mojo `seam_split_w
 cost over the fit's rows, as the splitter's `split(X, y)`."""
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_HOME_HOST
 from core.member_schema_state import MemberSchemaRecord
-from core.msel_split_words import MselSides, MselSplitSpec, MSEL_SPEC_LISTED
+from core.msel_split_words import MselSides, MselSplitSpec, MSEL_SPEC_LISTED, msel_spec_stratified
 from core.seam_front_words import PrepSplitsHeld
+from core.seq_member_rows import _take_host  # the one host gather by row number
 from model_selection.msel_split_spec_run import (
     MselGroupCodes, msel_spec_copy, msel_spec_sides, msel_spec_sides_targets,
 )
@@ -23,16 +24,29 @@ from model_selection.msel_split_spec_run import (
 
 def msel_call_sides(spec: MselSplitSpec, call: MemberCall, n: Int) raises -> MselSides:
     """The splits of `call`'s n rows by a splitter's spec: over the core's class codes, else over the caller's numbers. A
-    y that is not n host rows (none, or a whole base's under a row index) is no label of theirs: a stratified splitter
-    then refuses in its words."""
+    row index names its rows in y as it does in X (scikit-learn: `cv.split(X, y)` of a fold's fit is handed the fold's y,
+    which GraphicalLassoCV passes on too): a splitter that stratifies has them taken first. A fit without y has no label:
+    such a splitter then refuses in its words."""
     var y = call.y
+    var taken = List[Int32]()
+    if y.home == MEMBER_HOME_HOST and y.given() and call.row_index.rows == n and msel_spec_stratified(spec.kind):
+        if y.stride != y.cols or y.offset != 0:
+            raise Error("mojolearn: internal error (please report it): a splitter reads the rows of a y that is dense")
+        var words = y.cols * (y.element_bytes() // 4)
+        taken = List[Int32](length=max(n * words, 1), fill=Int32(0))
+        _take_host(call.row_index.data, (call.row_index.dtype & 255) == MEMBER_I64, n, y.rows, y.data, words,
+                   Int(taken.unsafe_ptr()))
+        y = MemberMatrix(Int(taken.unsafe_ptr()), n, y.cols, y.dtype)
     if y.home != MEMBER_HOME_HOST or not (y.rows == n or y.rows * y.cols == n):
         return msel_spec_sides_targets(spec, n, 0, 0, 0, MselGroupCodes(), 1)
+    var sides: MselSides
     if call.classes > 0 and y.dense_host(MEMBER_I32):
-        return msel_spec_sides(spec, n, y.data, call.classes, MselGroupCodes())
-    var targets = y.data if y.dense_host(MEMBER_F32) else 0
-    return msel_spec_sides_targets(spec, n, targets, y.data, y.dtype & 255, MselGroupCodes(),
-                                   y.cols if y.rows == n else 1)
+        sides = msel_spec_sides(spec, n, y.data, call.classes, MselGroupCodes())
+    else:
+        sides = msel_spec_sides_targets(spec, n, y.data if y.dense_host(MEMBER_F32) else 0, y.data, y.dtype & 255,
+                                        MselGroupCodes(), y.cols if y.rows == n else 1)
+    _ = len(taken)  # read through `y` above
+    return sides^
 
 
 def msel_record_sides(record: MemberSchemaRecord) -> MselSides:

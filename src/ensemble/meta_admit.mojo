@@ -384,26 +384,34 @@ def _cv_word(name: String) raises -> Int:
     return -1
 
 
-def meta_plan_cv(plans: List[MemberPlan], ne: SchemaEstimator, base_keys: List[String], base_values: List[SchemaValue],
-                 cand_keys: List[List[String]], cand_values: List[List[SchemaValue]]) raises -> List[MselSplitSpec]:
-    """The splits a search's base cross-validates by (`meta_nested_cv`'s spec, which the search's first nested plan names),
-    for the candidates cloned from the base's named values: folds given to the base's state one by one are in no value, and a
-    splitter's handle may have been freed since. Empty when the base has none, or when a grid gives `cv`: a candidate then
-    reads its own value. Once per fit of a search over an estimator that cross-validates itself."""
-    var none = List[MselSplitSpec]()
-    if not member_family_reads_splits(ne.family) or len(plans) == 0:
-        return none^
-    var word = _cv_word(ne.name)
-    if word < 0 or word >= len(plans[0].params) or plans[0].params[word] >= 0.0:
-        return none^
+def meta_base_cv(entry: MemberStatePtr, plans: List[MemberPlan], ne: SchemaEstimator) raises -> List[MselSplitSpec]:
+    """The splits the base of the search `entry` cross-validates by (`meta_nested_cv`'s spec, which the search's first
+    nested plan names until its first fit puts the candidates' there), for the candidates cloned from the base's named
+    values: folds given to the base's state one by one are in no value, and a splitter's handle may have been freed since.
+    Empty when the base has none. Read out of the plan at the first fit and kept in the search's own record (`cv_spec`,
+    which no other meta-estimator's holds; a spec of no kind: the base has none), so a refit reads the base's and never the
+    best candidate's. Once per fit of a search over an estimator that cross-validates itself."""
+    ref kept = entry[].record.cv_spec
+    if len(kept) == 0:
+        var spec = MselSplitSpec()
+        var word = _cv_word(ne.name)
+        if len(plans) > 0 and word >= 0 and word < len(plans[0].params) and plans[0].params[word] < 0.0:
+            spec = msel_spec_copy(Int(-plans[0].params[word]))
+        kept.append(spec^)
+    if kept[0].kind == MSEL_SPEC_NONE:
+        return List[MselSplitSpec]()
+    return kept.copy()
+
+
+def meta_same_cv(base_keys: List[String], base_values: List[SchemaValue], keys: List[String],
+                 values: List[SchemaValue]) -> Bool:
+    """Whether a candidate's named `cv` is its base's (its dict gave it no other): it then splits by `meta_base_cv`'s, and
+    else by its own value. Once per candidate of such a search per fit."""
     var base = _cv_value(base_keys, base_values)
-    for c in range(len(cand_keys)):  # small-loop(the candidates, once per such fit)
-        var own = _cv_value(cand_keys[c], cand_values[c])
-        if own.kind != base.kind or own.integer != base.integer or len(own.handles) != len(base.handles) or (
-                len(own.handles) > 0 and own.handles[0] != base.handles[0]):
-            return none^
-    none.append(msel_spec_copy(Int(-plans[0].params[word])))
-    return none^
+    var own = _cv_value(keys, values)
+    if own.kind != base.kind or own.integer != base.integer or len(own.handles) != len(base.handles):
+        return False
+    return len(own.handles) == 0 or own.handles[0] == base.handles[0]
 
 
 def _cv_value(keys: List[String], values: List[SchemaValue]) -> SchemaValue:

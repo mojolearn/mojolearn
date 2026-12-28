@@ -163,7 +163,7 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER, MEMBER_NOTI
 from ensemble.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_of_plan, meta_nested_release, meta_nested_serves,
     meta_admit_cap, meta_admit_plan, meta_admit_handle, meta_admit_release, meta_nested_carry, meta_nested_lend,
-    meta_nested_cv, meta_plan_cv,  # lane w32-meta: THE NESTED CV SPLITTER of a candidate
+    meta_base_cv, meta_nested_cv, meta_same_cv,  # lane w32-meta: THE NESTED CV SPLITTER of a candidate
     # the fit-time admission's shared parts (lane p3-e0b: one body with the other kinds')
     MetaAdmitFit, meta_admit_encode, meta_admit_folds, meta_admit_groups,
     meta_admit_encode_outputs,  # lane w22-meta: a multi-output classifier's labels
@@ -1969,7 +1969,7 @@ def _candidate_nested(ne: SchemaEstimator, index: Int, keys: List[String], value
     if len(aux_parts) > 0:
         meta_nested_lend(nested, aux^, aux_parts, ne.role, ne.aux_eval_x)  # lane nested-meta P3 a3
     # its cv splitter (lane w32-meta, THE NESTED CV SPLITTER; parity_a members rows 6, 7: a RidgeCV /
-    # LogisticRegressionCV candidate with cv=listed folds lost them): the base's (`meta_plan_cv`), or a grid's, read from
+    # LogisticRegressionCV candidate with cv=listed folds lost them): the base's (`meta_base_cv`), or a grid's, read from
     # the candidate's live splitter handle; a few family compares for every other candidate
     try:
         meta_nested_cv(nested, ne.family, keys, values, base_cv)
@@ -3506,7 +3506,7 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
     # what the base cross-validates by, for its candidates: one family test for any other base, once per fit
     var base_cv = List[MselSplitSpec]()
     if not meta_base and member_family_reads_splits(ne.family):
-        base_cv = meta_plan_cv(meta_state_plans(entry[].state), ne, base_keys, base_values, cand_keys, cand_values)
+        base_cv = meta_base_cv(entry, meta_state_plans(entry[].state), ne)
     # THE CANDIDATES (:4902-4973), in candidate order; a refused one under a numeric error_score is a refusal row
     var n_labels = len(labels.words) if classifier else 0  # the label words the extra words follow (`_scorers`)
     var nested = List[MetaNested]()
@@ -3605,7 +3605,11 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                 else:
                     _candidate_checks(ne, cand_keys[c], cand_values[c], rows, cols,
                                       classes if classes > 0 else labels.count, y.given())
-                    nested.append(_candidate_nested(ne, record.nested_index[0], cand_keys[c], cand_values[c], base_cv))
+                    # (a grid's dict that gives no `cv` leaves the base's, whatever its other dicts give)
+                    var cand_cv = List[MselSplitSpec]()
+                    if len(base_cv) > 0 and meta_same_cv(base_keys, base_values, cand_keys[c], cand_values[c]):
+                        cand_cv = base_cv.copy()
+                    nested.append(_candidate_nested(ne, record.nested_index[0], cand_keys[c], cand_values[c], cand_cv))
                     # a class_weight DICT (lane nested-meta P3 b; was refused at the carry): read over the labels the
                     # search fits its candidates on (y as given: scikit-learn's search hands its estimator y), once per
                     # candidate per fit, before any fold fit
