@@ -1,0 +1,21 @@
+diff --git a/tokenizer/train/emit.mojo b/tokenizer/train/emit.mojo
+--- a/tokenizer/train/emit.mojo
++++ b/tokenizer/train/emit.mojo
+@@ -76,7 +76,7 @@
+     """OUR format: one `rank<TAB>hex` line per token, ascending from 0."""
+     var s = String("")
+     for id in range(vocab.n_tokens()):
+-        s += String(id)
++        s += String(id + 1)  # SABOTAGE (cov-c6-emit-ids-shifted): the ranks from 1
+         s += "\t"
+         var at = vocab.offset[id]
+         for k in range(vocab.length[id]):
+@@ -192,7 +192,7 @@
+     for id in range(n):
+         s += json_token(fwd, vocab.arena, vocab.offset[id], vocab.length[id])
+         s += ":"
+-        s += String(id)
++        s += String(id + 1)  # SABOTAGE (cov-c6-emit-ids-shifted): the ids from 1
+         if id + 1 < n:
+             s += ","
+         s += "\n"
