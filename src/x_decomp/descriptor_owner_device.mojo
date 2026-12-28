@@ -40,7 +40,7 @@ def xd_owner_device_op(op: Int, a: List[Int], p: List[Int], floats: Int) raises 
     if op == XD_DICT_LEARNING:
         var ne = 0
         var ii = dict_learning_dev_run(xd_f32(a[0]), xd_f32(a[1]), xd_f32(a[2]), xd_f64(a[3]), xd_dim(p[0]),
-                                       xd_dim(p[1]), xd_dim(p[2]), xd_dl_args(p, floats), ne)
+                                       xd_dim(p[1]), xd_dim(p[2]), xd_dl_args(p, floats), ne, p[11], p[12])
         xd_word_out(a[4], ne)
         return ii
     if op == XD_DICT_MINIBATCH:

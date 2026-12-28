@@ -518,12 +518,18 @@ struct RKit[E: Exec, D: RDev, RES: Bool](Movable):
             Self.D.upload(dst_id, F32Ptr(unsafe_from_address=self.mats[a].host), count)
 
     def copy_out(mut self, a: Int, dst: F32Ptr, count: Int) raises:
-        """The first `count` words of `a` into caller memory (`_M.out`)."""
+        """The first `count` words of `a` into caller memory (`_M.out`), or, for a negative `dst` (THE FOLD X WORD of a
+        hand-off slot; lane w1042), into that slot, device to device (x_decomp/resident.mojo `dev_download_run`)."""
         if count <= 0:
             return
         if self.mats[a].host == 0:
             Self.D.download(self.mats[a].dev, dst, count)
         else:
+            comptime if Self.RES:
+                if Int(dst) < 0:  # a matrix a host step made (no output of a member's transform is one): up once
+                    var made = self.device(a)
+                    Self.D.download(made, dst, count)
+                    return
             unsafe_memcpy(dest=dst, src=F32Ptr(unsafe_from_address=self.mats[a].host), count=count)
 
     def constant(mut self, value: Float32) -> Int:

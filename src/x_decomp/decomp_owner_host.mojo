@@ -54,13 +54,13 @@ struct HostDecomp(DecompDev):
 
     @staticmethod
     def nmf_solve_pool(x_id: Int, pw: F32Ptr, ph: F32Ptr, n: Int, d: Int, nc: Int, solver: Int, a: NmfArgs,
-                       mut loop: FitLoop) raises -> Int:
+                       mut loop: FitLoop, w_id: Int) raises -> Int:
         raise Error("x_decomp: no resident matrices on the host binding")
 
     @staticmethod
     def nmf_batch(px: F32Ptr, x_id: Int, pw: F32Ptr, ph: F32Ptr, pa: F32Ptr, pb: F32Ptr, n: Int, d: Int, nc: Int,
-                  what: Int, a: NmfBatchArgs) raises -> Int:
-        if x_id >= 0:
+                  what: Int, a: NmfBatchArgs, w_id: Int) raises -> Int:
+        if x_id >= 0 or w_id >= 0:
             raise Error("x_decomp: no resident matrices on the host binding")
         return nmf_batch_run[HostExec](px, pw, ph, pa, pb, n, d, nc, what, a)
 

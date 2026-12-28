@@ -159,14 +159,15 @@
              {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 1.0]}]}]},
 
   {"lane": "identity.w1028a.dictionary-step", "profile": "identity",
-   "note": "Pipeline([('atoms', DictionaryLearning(n_components=1, max_iter=10)), ('line', LinearRegression())]) (alpha 1, fit_algorithm 'lars', transform_algorithm 'omp') fitted on 3, -2 with y = 5, -4, then predict of 3 and -2.",
+   "note": "Pipeline([('atoms', DictionaryLearning(n_components=1, max_iter=10)), ('line', LinearRegression())]) (alpha 1, fit_algorithm 'lars', transform_algorithm 'omp') fitted on 3, -2 with y = 5, -4, then predict of 3 and -2. notices absent (lane w1042): the code goes from the fit's loop to the regression without coming to the host on a GPU library, whose fit names a step that ran on host views; a CPU library names none. Fault arm w1042-xdecomp-output-home: the step is named, WRONG on a GPU column.",
    "expect": {"values": [8.0, -7.0], "atol": 1e-3},
    "expect_source": "scikit-learn 1.9.1 decomposition/_dict_learning.py: fit_transform answers the fit's own code. One feature and one atom, whose update is B / A over its length where that is above 1: the atom is 1 from the first update on, so the code minimizing (x - v)^2 / 2 + |v| is x drawn 1 toward 0: 2 and -1. The line through (2, 5), (-1, -4) is 3 v - 1. transform codes by OMP, x itself: 3 * 3 - 1 = 8 and 3 * -2 - 1 = -7; an atom of -1 turns both signs and answers the same. Fault arm w1028-own-output-dropped (the line is fitted on the transform, 3 and -2): 5, -4: WRONG.",
    "estimator": "Pipeline",
    "make": [{"estimator": "DictionaryLearning", "construct": {"n_components": 1, "max_iter": 10}}, {"estimator": "LinearRegression", "construct": {}}],
    "refs": {"steps": {"names": ["atoms", "line"], "makes": [0, 1]}}, "construct": {}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [3.0, -2.0]}, {"key": "y", "dtype": "F32", "shape": [2], "data": [5.0, -4.0]}]},
-             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [3.0, -2.0]}]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [3.0, -2.0]}]}],
+   "expect_attributes": [{"of": "notices", "absent": true}]},
 
   {"lane": "identity.w1028a.map-after-an-imputer", "profile": "identity",
    "note": "Pipeline([('fill', SimpleImputer()), ('map', ClassicalMDS(n_components=1))]).fit_transform of 0, NaN, 1, 5.",

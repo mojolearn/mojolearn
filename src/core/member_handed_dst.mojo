@@ -15,7 +15,7 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_HOME_HANDOFF, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_X_CSR,
 )
 from core.member_device_io import (
-    MemberHandoff, member_handoff_free, member_handoff_new, member_slot_asked, member_x_word,
+    MemberHandoff, member_handoff_adopt, member_handoff_free, member_handoff_new, member_slot_asked, member_x_word,
 )
 
 
@@ -30,8 +30,17 @@ struct MemberHandedDst(Movable):
         if self.given:
             _dst_enter(call, operation, estimator)
 
-    def close(self, call: MutPointer[MemberCall, MutUntrackedOrigin]):
+    def close(self, call: MutPointer[MemberCall, MutUntrackedOrigin], done: Bool = True):
+        """The caller's view back in `call.dst`. `done` False: the operation raised; a slot its fit had already answered
+        (`MemberMadeSlot.answer`) is freed, for the caller of a fit that raises is given none."""
         if self.given:
+            call[].dst = self.saved
+        elif not done and member_slot_asked(self.saved) and call[].dst.home == MEMBER_HOME_HANDOFF and call[].dst.data >= 0:
+            try:
+                var left = member_handoff_adopt(call[].route, call[].dst)
+                member_handoff_free(left)
+            except:
+                pass  # (the fit's own refusal stands)
             call[].dst = self.saved
 
 
