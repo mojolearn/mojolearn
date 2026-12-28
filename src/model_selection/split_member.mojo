@@ -62,9 +62,7 @@ splitter's labels; a splitter's call words carry `groups` ([0] given, [1] count,
 NEGATIVE count: TEXT groups, minus their byte count, then the UTF-8 bytes of the labels joined by chr(31), one per
 word: core/schema/split.json, SHARED NEED R1-6 of lane AUDIT-N-SPLIT).
 
-WHAT IS NOT SERVED (refused in words, never different): a float32 2-D y of StratifiedShuffleSplit whose values are
-not whole numbers below 2**24 (its joined-row text is NumPy's float32 str, which the core does not print:
-c_pending); get_n_splits past 2**63 - 1 (Python's int is unbounded; the RESULT field is an int64), and a shuffle
+WHAT IS NOT SERVED (refused in words, never different): get_n_splits past 2**63 - 1 (Python's int is unbounded; the RESULT field is an int64), and a shuffle
 splitter's get_n_splits of a non-integral n_splits (Python answers the float as stored). Python yields LeaveOneOut
 / LeavePOut / the group-out splits lazily; the C form holds them all (the same rows), refused in words when their
 row count passes an int64.
@@ -102,6 +100,7 @@ from core.label_encode import host_unique_inverse, LABEL_KIND_F64
 from core.member_labels import MEMBER_LABELS_TEXT, member_labels_encode_text, member_labels_encode_text_rows
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS, MEMBER_NOTICE_SPLIT_LEAST
 from core.member_schema_text import schema_float_repr, schema_repr_text, schema_parse_int
+from core.float_text import numpy_float32_str
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,
@@ -916,8 +915,8 @@ def _y_codes(y: MemberMatrix, n: Int) raises -> MselTargetCodes:
 def split_joined_codes(y: MemberMatrix, name: String) raises -> MselTargetCodes:
     """StratifiedShuffleSplit's labels of a 2-D y (scikit-learn 1.9: each row's values' str joined by one space, then
     np.unique: `_strat_joined_rows` and `msel_joined_row_codes`): NumPy's str of an int is its decimal, of a float64
-    Python's repr; a float32's is NumPy's float32 str, printed here only for whole values below 2**24 (where it is the
-    float64 repr: c_pending otherwise). The rows' texts are built across the host's workers. TEXT labels (either layout)
+    Python's repr, of a float32 the same with the float32's own shortest digits (core/float_text.mojo
+    `numpy_float32_str`). The rows' texts are built across the host's workers. TEXT labels (either layout)
     are their own str (core/member_labels.mojo `member_labels_encode_text_rows`). train_test_split(stratify=) of a 2-D
     array reads this body too (model_selection/msel_fn_entry.mojo)."""
     var n = y.rows
@@ -932,22 +931,12 @@ def split_joined_codes(y: MemberMatrix, name: String) raises -> MselTargetCodes:
     var dtype = y.dtype
     var tasks = host_predict_task_count_work(n, n * cols)
     var chunk = host_predict_chunk(n, tasks)
-    # care-functions (2026-12-06): a float32 y's c_pending test (a whole value below 2**24) runs inside the row tasks,
-    # one flag a task (was a serial pre-scan over every value before the parallel join)
-    var pending = List[Int](length=max(tasks, 1), fill=0)
-    var pending_at = Int(pending.unsafe_ptr())
 
-    def join(t: Int) {imm at, imm data, imm dtype, imm cols, imm chunk, imm n, imm pending_at}:
+    def join(t: Int) {imm at, imm data, imm dtype, imm cols, imm chunk, imm n}:
         var dst = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=at)
         var view = MemberMatrix(data, n, cols, dtype)
         var begin = t * chunk
         var end = min(begin + chunk, n)
-        if dtype == MEMBER_F32:
-            for i in range(begin * cols, end * cols):
-                var v = _y_at(view, i)
-                if isnan(v) or v != floor(v) or v >= 16777216.0 or v <= -16777216.0:
-                    _IntP(unsafe_from_address=pending_at)[unsafe_offset=t] = 1
-                    return
         for i in range(begin, end):
             var text = String("")
             for j in range(cols):
@@ -956,16 +945,13 @@ def split_joined_codes(y: MemberMatrix, name: String) raises -> MselTargetCodes:
                 var v = _y_at(view, i * cols + j)
                 if dtype == MEMBER_I32 or dtype == MEMBER_I64:
                     text += String(Int(v))
+                elif dtype == MEMBER_F32:
+                    text += numpy_float32_str(v.cast[DType.float32]())
                 else:
                     text += schema_float_repr(v)
             dst[unsafe_offset=i] = text^
 
     host_parallelize(join, max(tasks, 1))
-    for t in range(len(pending)):  # small-loop(one flag per row task)
-        if pending[t] != 0:
-            raise Error("NotImplementedError: mojolearn core C API: " + name + " stratifies a 2-D float32 y on "
-                        + "NumPy's float32 str of each value, which the core prints for whole values below 2**24 "
-                        + "only; pass y as float64")
     var coded = msel_joined_row_codes(rows_text)
     _ = len(rows_text)  # written through its address by the workers above
     return coded^

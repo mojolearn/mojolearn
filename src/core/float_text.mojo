@@ -322,7 +322,18 @@ def _small_digits(v: UInt64) -> List[UInt8]:
     return _big_digits(_big_of(v))
 
 
-def _shortest_digits(magnitude: Float64, mut decpt: Int) -> List[UInt8]:
+def _reads_back[SINGLE: Bool](digits: List[UInt8], unit: Int, magnitude: Float64) -> Bool:
+    """Whether digits * 10**unit is read as `magnitude`: as a float64, or (SINGLE) as the float32 it holds. The float32 is
+    the nearest to the float64 the digits are read as; the two roundings differ from one only for a decimal within half a
+    float64 ulp of the middle of two float32s and not on it."""
+    var back = _decimal_binary64(digits, 0, len(digits), unit)
+    comptime if SINGLE:
+        return back.cast[DType.float32]() == magnitude.cast[DType.float32]()
+    else:
+        return _same_bits(back, magnitude)
+
+
+def _shortest_digits[SINGLE: Bool = False](magnitude: Float64, mut decpt: Int) -> List[UInt8]:
     """The shortest decimal digits that read back (correctly rounded) as `magnitude`, and of those the nearest to it
     (CPython's repr, David Gay's mode 0), no trailing zero; value 0.DIGITS * 10**decpt. For k = 1 .. 17 significant
     digits the two candidates are the k-digit truncation of the exact value and the next k-digit number above it;
@@ -352,8 +363,8 @@ def _shortest_digits(magnitude: Float64, mut decpt: Int) -> List[UInt8]:
         var unit = decpt - k  # a candidate P stands for P * 10**unit
         var low_digits = _small_digits(low)
         var high_digits = _small_digits(high)
-        var low_ok = _same_bits(_decimal_binary64(low_digits, 0, len(low_digits), unit), magnitude)
-        var high_ok = _same_bits(_decimal_binary64(high_digits, 0, len(high_digits), unit), magnitude)
+        var low_ok = _reads_back[SINGLE](low_digits, unit, magnitude)
+        var high_ok = _reads_back[SINGLE](high_digits, unit, magnitude)
         if not low_ok and not high_ok:
             continue
         var take_high = high_ok
@@ -391,6 +402,16 @@ def schema_float_repr(x: Float64) -> String:
     by an exact conversion back (`_shortest_digits`): nothing depends on how Mojo prints or parses a float. One body
     for every {repr} / {str} / {repr_float} of a float and every core text that prints a float the Python door
     prints (core/tests/schema_reader_suite.mojo `float_repr_case`). Once per refusal text; never per row."""
+    return _float_text[False](x)
+
+
+def numpy_float32_str(x: Float32) -> String:
+    """NumPy's str of a float32 (and its cast of a float32 array to text): `schema_float_repr`'s form with the shortest
+    digits that read back as the float32, e.g. float32 0.1 -> "0.1"."""
+    return _float_text[True](x.cast[DType.float64]())
+
+
+def _float_text[SINGLE: Bool](x: Float64) -> String:
     if x != x:
         return String("nan")
     if x - x != x - x:
@@ -400,7 +421,7 @@ def schema_float_repr(x: Float64) -> String:
         return String("-0.0") if negative else String("0.0")
     var magnitude = -x if negative else x
     var decpt = 0
-    var digits = _shortest_digits(magnitude, decpt)
+    var digits = _shortest_digits[SINGLE](magnitude, decpt)
     var n = len(digits)
     var text = String("-") if negative else String("")
     if decpt <= -4 or decpt > 16:

@@ -24,6 +24,7 @@ from core.member_schema_types import (
 from core.trees_dart_words import dart_schema_finish
 from metricsfn.member_score import member_score_accuracy, member_score_r2_weighted
 from core.member_schema_text import schema_float_repr, schema_float32_repr, schema_float_fixed, schema_parse_float
+from core.float_text import numpy_float32_str
 from core.cluster_member_words import member_words_take_f32
 
 
@@ -379,6 +380,12 @@ def float_repr_case() raises:
     _require(schema_float_repr(1e15) == "1000000000000000.0", "repr(1e15): " + schema_float_repr(1e15))
     _require(schema_float_repr(0.0001) == "0.0001", "repr(0.0001): " + schema_float_repr(0.0001))
     _require(schema_float_repr(-1.0) == "-1.0", "repr(-1.0): " + schema_float_repr(-1.0))
+    # NumPy's str of a float32: the shortest digits that name the float32 (two neighbours are 2^-23 of the value apart, so
+    # one third, 0.333333343..., needs eight), in the same layout
+    var singles: List[Float32] = [0.1, 2.5, 100.0, 16777216.0, Float32(1.0) / Float32(3.0), 1e-05, 1e16, 3.4028235e38, -0.2]
+    var texts: List[String] = ["0.1", "2.5", "100.0", "16777216.0", "0.33333334", "1e-05", "1e+16", "3.4028235e+38", "-0.2"]
+    for k in range(len(singles)):  # small-loop(the cases)
+        _require(numpy_float32_str(singles[k]) == texts[k], "str(float32 " + texts[k] + "): " + numpy_float32_str(singles[k]))
     _require(schema_float_repr(-0.0) == "-0.0", "repr(-0.0): " + schema_float_repr(-0.0))
     _require(schema_float_repr(100.0) == "100.0", "repr(100.0): " + schema_float_repr(100.0))
     _require(schema_float_repr(123456789.125) == "123456789.125", "repr(123456789.125)")

@@ -79,5 +79,12 @@
    "note": "LogisticRegression(penalty='l1', solver='saga', C=2.5, fit_intercept=False) on three rows, row c of class c with a 1 in the column c alone. By hand: by symmetry a coefficient is a on the diagonal and b off it; the loss reads a - b = d alone, and 3 |a| + 6 |b| is least at b = 0. The objective 2.5 x 3 ln(1 + 2 e^-d) + 3 d has its minimum where 2.5 x 2 e^-d / (1 + 2 e^-d) = 1: 2 e^-d = 2/3, d = ln 3 = 1.0986123. The off-diagonal coefficients never leave 0: the loss's slope there is at most 2.5 / 3, below 1. Fault arm w1063-multinomial-l1-dropped (host code of both columns): no penalty on separable rows, WRONG.",
    "estimator": "LogisticRegression", "construct": {"penalty": "l1", "solver": "saga", "C": 2.5, "fit_intercept": false, "tol": 1e-6},
    "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 3], "data": [1, 0, 0, 0, 1, 0, 0, 0, 1]}, {"key": "y", "dtype": "I64", "shape": [3], "data": [0, 1, 2]}]},
-   "expect_attributes": [{"of": "coef_", "values": [1.0986123, 0, 0, 0, 1.0986123, 0, 0, 0, 1.0986123], "tolerance": 1e-3}]}
+   "expect_attributes": [{"of": "coef_", "values": [1.0986123, 0, 0, 0, 1.0986123, 0, 0, 0, 1.0986123], "tolerance": 1e-3}]},
+  {"lane": "identity.w1063.train-test-split.stratify-float32-rows", "old_case": "train_test_split(stratify=) of a float32 matrix of fractions", "profile": "identity", "same_as": "identity.fn-msel-train-test-split",
+   "note": "The split of identity.fn-msel-train-test-split with its labels 0, 1, 2 given as float32 rows (0.1, 0.00001), (0.3, 0.5), (2.5, 0.5). scikit-learn joins a row's values as text, '0.1 1e-05' < '0.3 0.5' < '2.5 0.5', and the texts in their order are the classes 0, 1, 2: the same classes in the same order, so the same split. Fault arm w1063-row-text-apart (host code of both columns): no two rows have one text, every class has one member, REFUSED.",
+   "function": "model_selection.train_test_split",
+   "values": [{"key": "test_size", "kind": "float", "number": 0.5}, {"key": "random_state", "kind": "int", "integer": 13}],
+   "arrays": [{"key": "arrays", "dtype": "F64", "rows": 12, "cols": 2, "data": [0.5, 1.0, -0.25, 2.0, 1.5, 0.75, 0.0, -1.0, 2.25, 0.5, 1.0, 1.25, -0.5, 0.25, 3.0, 0.125, 0.875, -0.75, 1.75, 2.5, 0.375, -0.125, 2.0, 1.5]},
+              {"key": "arrays", "dtype": "I64", "rows": 12, "cols": 0, "data": [0, 1, 2, 2, 0, 1, 1, 2, 0, 0, 2, 1]},
+              {"key": "stratify", "dtype": "F32", "rows": 12, "cols": 2, "data": [0.1, 0.00001, 0.3, 0.5, 2.5, 0.5, 2.5, 0.5, 0.1, 0.00001, 0.3, 0.5, 0.3, 0.5, 2.5, 0.5, 0.1, 0.00001, 0.1, 0.00001, 2.5, 0.5, 0.3, 0.5]}]}
  ]}
