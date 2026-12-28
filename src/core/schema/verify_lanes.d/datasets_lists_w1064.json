@@ -1,0 +1,11 @@
+{"source": "lane w1064 (2026-12-28): make_multilabel_classification(return_indicator=False), scikit-learn's list of label lists. The expected values are worked by hand in expect_source; none is this library's output. Fault arm: tools/identity_lanes/coverage_sabotage.tsv w743a-csr-last-column.",
+ "lanes": [
+  {"lane": "identity.w1064.multilabel-lists", "profile": "identity",
+   "note": "datasets.make_multilabel_classification(3, 1, n_classes=2, n_labels=100000, return_indicator=False): a mean number of labels so far above the two classes that every sample has both. The answer is one list a sample (Y_lists.0, .1, .2). Fault arm w743a-csr-last-column (the labels counted from 1): 1, 2 for 0, 1, WRONG.",
+   "function": "datasets.make_multilabel_classification",
+   "values": [{"key": "n_samples", "kind": "int", "integer": 3}, {"key": "n_features", "kind": "int", "integer": 1}, {"key": "n_classes", "kind": "int", "integer": 2}, {"key": "n_labels", "kind": "int", "integer": 100000}, {"key": "return_indicator", "kind": "bool", "integer": 0}],
+   "arrays": [], "tamper_value": "n_samples",
+   "expect": [{"name": "Y_lists.0", "values": [0, 1], "tolerance": 0}, {"name": "Y_lists.1", "values": [0, 1], "tolerance": 0}, {"name": "Y_lists.2", "values": [0, 1], "tolerance": 0}],
+   "expect_source": "worked by hand: a Poisson count of mean m kept to at most 2 is 2 but for a part 2 / m of the time, 2e-5 here, and two labels drawn without repetition from two classes are both"}
+ ]
+}

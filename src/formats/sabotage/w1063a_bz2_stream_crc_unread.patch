@@ -1,0 +1,8 @@
+diff --git a/formats/bz2_read.mojo b/formats/bz2_read.mojo
+--- a/formats/bz2_read.mojo
++++ b/formats/bz2_read.mojo
+@@ -357,3 +357,3 @@
+             blocks.write(table, what, dst)
+-    if UInt32(bits.take(data, 32)) != folded:
++    if bits.take(data, 32) < 0:  # SABOTAGE w1063a-bz2-stream-crc-unread
+         raise _bad(what, "the stream's CRC is not its blocks'")

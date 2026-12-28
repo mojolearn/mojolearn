@@ -1,0 +1,10 @@
+diff --git a/core/member_labels.mojo b/core/member_labels.mojo
+--- a/core/member_labels.mojo
++++ b/core/member_labels.mojo
+@@ -556,5 +556,5 @@
+         ref name = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=est_at)[]
+         try:
+-            var at = first + j * rows * bytes if column_major else first + j * bytes
++            var at = first  # SABOTAGE w1064-outputs-first-column: every output is read as the first
+             var column = List[UInt8]()
+             if not column_major:

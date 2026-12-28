@@ -1,10 +1,10 @@
 --- a/ensemble/forest_member_run.mojo
 +++ b/ensemble/forest_member_run.mojo
-@@ -2514,5 +2514,5 @@
+@@ -2566,6 +2566,6 @@
                  moments[unsafe_offset=at + 3] = MONO_MARK
              continue
          var raw = sums[unsafe_offset=i] / w[unsafe_offset=i] if w[unsafe_offset=i] > 0.0 else 0.0
 -        moments[unsafe_offset=at + 2] = _mono_node_value(raw, mono_clip(Float32(raw), lower[unsafe_offset=i], upper[unsafe_offset=i]))
 +        moments[unsafe_offset=at + 2] = raw  # SABOTAGE w707a-mono-value-unclipped: a constrained split's value past its bounds (host code, both columns)
          moments[unsafe_offset=at + 3] = MONO_MARK
-         var left_value = Float32(sums[l] / w[l] if w[l] > 0.0 else 0.0)
+         var left_value = Float32(sums[unsafe_offset=l] / w[unsafe_offset=l] if w[unsafe_offset=l] > 0.0 else 0.0)

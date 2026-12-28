@@ -32,8 +32,8 @@ from optimize.milp_body import opt_milp_iscratch, opt_milp_problem, opt_milp_scr
 from optimize.primal_simplex_body import opt_simplex_iscratch, opt_simplex_problem, opt_simplex_scratch
 from optimize.simplex_body import PI, PW
 from optimize.words import (
-    IF_CROSSOVER, LI_LEN, OPT_OP_DUAL_SIMPLEX, OPT_OP_IPM, OPT_OP_MILP, SW_BATCH, SW_LEN, SW_MAX_ITER, SW_MEQ, SW_MUB,
-    SW_N, SW_SAEQ, SW_SAUB, SW_SBEQ, SW_SBUB, SW_SC, SW_SL, SW_SU, WW_DEPTH, WW_LEN, opt_lent_at, opt_lp_spread,
+    IF_CROSSOVER, LI_LEN, OPT_OP_DUAL_SIMPLEX, OPT_OP_IPM, OPT_OP_MILP, OPT_OP_SIMPLEX, SF_RULE, SW_BATCH, SW_LEN,
+    SW_MAX_ITER, SW_MEQ, SW_MUB, SW_N, SW_SAEQ, SW_SAUB, SW_SBEQ, SW_SBUB, SW_SC, SW_SL, SW_SU, WW_DEPTH, WW_LEN, opt_lent_at, opt_lp_spread,
     opt_range,
 )
 
@@ -174,7 +174,8 @@ def optimize_lp64_on_device(op: Int, a: List[Int], p: List[Int], f: List[Float64
     var first = batch if spread else 0
     if spread:
         lp_drive_buffers(op, ctx, dc, daub, dbub, daeq, dbeq, dlb, dub, dig, dx, dd, dinfo, pib, pfb, n, mub, meq, batch,
-                         p[SW_MAX_ITER], depth, op == OPT_OP_IPM and f[IF_CROSSOVER] != 0.0)
+                         p[SW_MAX_ITER], depth, op == OPT_OP_IPM and f[IF_CROSSOVER] != 0.0,
+                         Int(f[SF_RULE]) if op == OPT_OP_SIMPLEX else 0)
     while first < batch:  # driver-loop: over the launch ranges of one batch (one launch unless the batch is huge)
         var count = min(span, batch - first)
         # the method is chosen here, once per launch: each kernel holds one method's body

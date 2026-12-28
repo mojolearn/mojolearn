@@ -1,0 +1,8 @@
+diff --git a/x_prep/prep_select_run.mojo b/x_prep/prep_select_run.mojo
+--- a/x_prep/prep_select_run.mojo
++++ b/x_prep/prep_select_run.mojo
+@@ -271,3 +271,3 @@
+     var n = r.n
+-    var k = min(r.k, n)  # (a class has fewer rows: the same answer, and a word a stage holds for any int given)
++    var k = r.k  # SABOTAGE w1063a-mi-neighbors-wrapped
+     var dc = len(r.cont)

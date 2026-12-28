@@ -122,6 +122,7 @@ comptime _SESSION_GONE = "ValueError: this neural session state was released or 
 # `gone`, the same family word). Callers (autograd/session_member.mojo, autograd/session_tensor_io.mojo) call
 # `_STORE.mint` / `.lookup` / `.release`; a released state is now dropped after the store's unlock (was: under it).
 # V4 / 4: the slot moved (generation / live from the slot to the store's cell; the store became
-# MemberStoreTable[SessionSlot]); V3 rt4r2-rest: exported; name and version change together (lane concurrency).
-comptime _STORE = MemberStore[SessionSlot, "MojolearnNnSessionMemberStoreV4", 4, "neural session", _CHUNK, _INDEX_SPAN, _SESSION_GONE]
+# MemberStoreTable[SessionSlot]); V3 rt4r2-rest: exported; name and version change together (lane concurrency). V5 / 5
+# (lane w1065): `array_at` carries the scaler state of a training checkpoint.
+comptime _STORE = MemberStore[SessionSlot, "MojolearnNnSessionMemberStoreV5", 5, "neural session", _CHUNK, _INDEX_SPAN, _SESSION_GONE]
 comptime _SlotPtr = MutPointer[SessionSlot, MutUntrackedOrigin]

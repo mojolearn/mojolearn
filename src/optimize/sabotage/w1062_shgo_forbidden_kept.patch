@@ -1,0 +1,12 @@
+diff --git a/optimize/shgo_fn_run.mojo b/optimize/shgo_fn_run.mojo
+--- a/optimize/shgo_fn_run.mojo
++++ b/optimize/shgo_fn_run.mojo
+@@ -498,7 +498,7 @@
+         q[PQ_RULES] = Int32(block_put(a, rules))
+         q[PQ_SIDES] = Int32(block_put(a, sides))
+         q[PQ_RULE_COUNT] = Int32(len(sides) // 2)
+-        q[PQ_DROP] = Int32(1 if c.drop else 0)
++        q[PQ_DROP] = Int32(0)  # SABOTAGE (w1062-shgo-forbidden-kept): a forbidden point stays among the neighbours
+         rule_words = n + len(sides) // 2 + plan_slots(rules)
+     var short = False
+     var s = _sample[DEVICE](call, a, q, n, more, planned, open, len(plan) + n, len(rules), rule_words, short)

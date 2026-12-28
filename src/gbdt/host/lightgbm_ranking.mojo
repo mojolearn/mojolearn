@@ -4,8 +4,8 @@
 from x_decomp.host_cells import host_cells
 from gbdt.sort_ops_host import FRS_BINS, FRS_TILE, stable_radix_pairs_u32_host
 from gbdt.targets.lightgbm_ranking import (
-    LR_CUTOFF, LR_PLANES, RF, RU, RankStages, RankView, lambda_derivatives, rank_ideal, rank_ndcg, rank_row, rank_sort_key,
-    xe_derivatives, query_softmax,
+    LR_CUTOFF, LR_PLANES, PF_QUERY, RF, RU, RankStages, RankView, lambda_derivatives, rank_ideal, rank_ndcg, rank_pfound,
+    rank_row, rank_sort_key, xe_derivatives, query_softmax,
 )
 from gbdt.targets.ranking_options import OBJECTIVE_LAMBDARANK, OBJECTIVE_RANK_XENDCG, OBJECTIVE_QUERY_SOFTMAX
 
@@ -33,6 +33,8 @@ struct HostLightGBMRank(RankStages, Movable):
     var temp_keys: List[UInt32]
     var counts: List[Int32]
     var scratch: List[Float32]
+    #: the rows by label, lowest first (equal labels in their given order): made by the first `order_by[_, True]`
+    var by_label: List[UInt32]
 
     def __init__(out self, group_sizes: List[Int], n_rows: Int) raises:
         if n_rows < 1 or n_rows > 2147483647 or len(group_sizes) == 0:
@@ -60,6 +62,7 @@ struct HostLightGBMRank(RankStages, Movable):
         self.temp_keys = List[UInt32](length=n_rows, fill=0)
         self.counts = List[Int32](length=FRS_BINS * ((n_rows + FRS_TILE - 1) // FRS_TILE), fill=0)
         self.scratch = List[Float32](length=LR_PLANES * n_rows, fill=0)
+        self.by_label = List[UInt32]()
         var qids = _u(self.qids)
         var offsets = _u(self.offsets)
         var queries = len(self.sizes)
@@ -78,17 +81,37 @@ struct HostLightGBMRank(RankStages, Movable):
     def rows[phase: Int](mut self, a: RankView, count: Int, arg: Int, width: Int, col: Int) raises:
         def work(row: Int) {imm a, imm arg, imm width, imm col}:
             rank_row[phase](a, row, arg, width, col)
-        host_cells(work, count, 32)
+        comptime if phase == PF_QUERY:
+            host_cells(work, count, 16 * (a.n // count + 1))  # (lane w1068) one unit walks a whole query
+        else:
+            host_cells(work, count, 32)
 
-    def order_by[labels: Bool](mut self, a: RankView) raises:
+    def order_by[labels: Bool, low_label_first: Bool](mut self, a: RankView) raises:
         var keys = _u(self.keys)
         var temp = _u(self.temp_keys)
         var counts = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(self.counts.unsafe_ptr()))
         var src = a.labels if labels else a.scores
-        def keyed(i: Int) {imm a, imm src, imm keys}:
-            keys[unsafe_offset=i] = rank_sort_key(src[unsafe_offset=i])
-            a.order[unsafe_offset=i] = UInt32(i)
-        host_cells(keyed, a.n, 4)
+        comptime if low_label_first:
+            if len(self.by_label) == 0:  # once per workspace: its labels do not change
+                self.by_label = List[UInt32](length=a.n, fill=0)
+                var made = _u(self.by_label)
+                def by_label(i: Int) {imm a, imm keys, imm made}:
+                    keys[unsafe_offset=i] = rank_sort_key[False](a.labels[unsafe_offset=i])
+                    made[unsafe_offset=i] = UInt32(i)
+                host_cells(by_label, a.n, 4)
+                stable_radix_pairs_u32_host[4](keys, made, temp, rebind[RU](a.second), counts, a.n)
+            var start = _u(self.by_label)
+            # the rows enter the sort in the order `start` holds, which the stable sort keeps among equal keys
+            def keyed_from(i: Int) {imm a, imm src, imm keys, imm start}:
+                var row = start[unsafe_offset=i]
+                keys[unsafe_offset=i] = rank_sort_key(src[unsafe_offset=Int(row)])
+                a.order[unsafe_offset=i] = row
+            host_cells(keyed_from, a.n, 4)
+        else:
+            def keyed(i: Int) {imm a, imm src, imm keys}:
+                keys[unsafe_offset=i] = rank_sort_key(src[unsafe_offset=i])
+                a.order[unsafe_offset=i] = UInt32(i)
+            host_cells(keyed, a.n, 4)
         stable_radix_pairs_u32_host[4](keys, rebind[RU](a.order), temp, rebind[RU](a.second), counts, a.n)
         if a.groups > 1:
             def grouped(i: Int) {imm a, imm keys}:
@@ -133,6 +156,15 @@ struct HostLightGBMRank(RankStages, Movable):
         var a = self._view(targets, scores, weights, 0, 0, _f(result), _f(result))
         var largest = self.largest
         query_softmax[HostLightGBMRank, True, reuse_terms](self, a, largest)
+        return result[0]
+
+    def pfound(mut self, targets: List[Float32], scores: List[Float32], codes: List[Float32], top: Int,
+               decay: Float32) raises -> Float32:
+        """(lane w1068) The mean PFound of the pool's queries (gbdt/targets/pfound_metric.mojo); `codes`: the rows'
+        subgroup codes, empty for none."""
+        var result: List[Float32] = [0]
+        var a = self._view(targets, scores, codes, 0, 0, _f(result), _f(result))
+        rank_pfound(self, a, top, decay)
         return result[0]
 
     def ndcg(mut self, targets: List[Float32], scores: List[Float32], cutoff: Int = LR_CUTOFF) raises -> Float32:

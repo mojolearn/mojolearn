@@ -163,7 +163,7 @@
      ]},
 
     {"name": "causal_meta_slearner_effect",
-     "fixture": "capi/tests/smoke_causal.h:507-541 csl_meta: SLearner() fitted on x = 0..7, T alternating [0,1,0,1,0,1,0,1], Y = x + 2T: effect 2 on every row within 1e-3 (the C's bound was strict: < 1e-3); effect(T0=1) refused in the door's words",
+     "fixture": "capi/tests/smoke_causal.h:507-541 csl_meta: SLearner() fitted on x = 0..7, T alternating [0,1,0,1,0,1,0,1], Y = x + 2T: effect 2 on every row within 1e-3 (the C's bound was strict: < 1e-3); effect(T0=5), no value of T, refused in words",
      "estimator": "SLearner",
      "calls": [
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]},
@@ -172,8 +172,8 @@
        {"method": "effect", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}],
         "expect": [{"of": "effect", "values": [2, 2, 2, 2, 2, 2, 2, 2], "tolerance": 1e-3}]},
        {"method": "effect", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}],
-        "values": [{"key": "T0", "kind": "float", "number": 1.0}],
-        "refusal": {"text": "ValueError: SLearner: the treatment is binary; T0 must be 0 and T1 must be 1"}}
+        "values": [{"key": "T0", "kind": "float", "number": 5.0}],
+        "refusal": {"text": "ValueError: SLearner: T0 must be one of the treatment's categories, got 5.0"}}
      ]},
 
     {"name": "causal_meta_tlearner_effect",

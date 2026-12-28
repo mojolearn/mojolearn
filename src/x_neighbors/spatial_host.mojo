@@ -16,7 +16,8 @@ from x_neighbors.spatial_par import (
 from x_neighbors.spatial_stats import SS_FIRST, SS_END, ss_item
 from x_neighbors.spatial_par import SG_BASE, SG_END, SP_TRANSFORM_COSINE, sp_cosine
 from x_neighbors.spatial_stats import SS_GRID_FIRST, SS_GRID_END
-from x_neighbors.spatial_par import SD_BASE, SD_END, SD_STAR
+from x_neighbors.spatial_par import SD_BASE, SD_BOXW_PART, SD_END, SD_KNNW, SD_RADIUSW, SD_STAR
+from x_neighbors.spatial_par import _width as sp_width
 from x_neighbors.spatial_stats import SS_LATE_FIRST, SS_LATE_END
 from x_neighbors.spatial_stats import SS_PSORT_FIRST, SS_PSORT_END
 from x_neighbors.graph_host import GraphCpu
@@ -47,6 +48,10 @@ def sp_item_work[S: Int](g: GA) -> Int:
         return SD_STAR_WORK
     elif S == SP_KNN_KEYS or S == SP_RADIUS or S == SG_KNN3 or S == SG_RADIUS3:
         return 16 * GP_ITEM_WORK
+    elif S == SD_BOXW_PART:
+        return 4 * SP_BOX_BLOCK
+    elif S == SD_KNNW or S == SD_RADIUSW:
+        return 16 * GP_ITEM_WORK + 64 * sp_width[0](g)
     else:
         return GP_ITEM_WORK
 

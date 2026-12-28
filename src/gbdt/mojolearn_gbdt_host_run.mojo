@@ -23,6 +23,7 @@ from core.fit_loop_clock import FitLoop
 from gbdt.host.gbdt_host_entries_impl import (
     _parse_model,
     gbdt_host_binary_row_weights,
+    gbdt_host_booster_link_into,
     gbdt_host_eval_const,
     gbdt_host_group_sizes,
     gbdt_host_load_sources,
@@ -48,6 +49,7 @@ from gbdt.host.gbdt_oracle import (
     gbdt_host_fit_eval,
     gbdt_host_model_text,
 )
+from gbdt.targets.pfound_metric import PFoundMetric, pfound_of_request
 from gbdt.targets.ranking_options import OBJECTIVE_QUERY_SOFTMAX, OBJECTIVE_LAMBDARANK, OBJECTIVE_RANK_XENDCG, is_lightgbm_ranking, uses_grouped_rank_workspace, uses_grouped_rank_workspace_name, check_rank_estimator, check_query_softmax_inputs
 from gbdt.host.gbdt_oracle_pointwise_rank import gbdt_ranking_pointwise_host_fit
 from gbdt.host.gbdt_oracle_losses import (
@@ -466,11 +468,11 @@ def _gbdt_fit_pointwise_arm(
         min_child_hessian < 0 and min_child_hessian != -1
     ) or min_child_hessian > Float64(Float32.MAX_FINITE):
         raise Error(
-            "min_child_hessian must be -1 (disabled) or finite nonnegative"
+            "min_child_weight must be -1 (disabled) or finite nonnegative"
             " and <= Float32.MAX_FINITE"
         )
     if min_child_hessian >= 0 and grow_code == 0:
-        raise Error("min_child_hessian requires Depthwise or Lossguide")
+        raise Error("min_child_weight requires Depthwise or Lossguide")
     if not isfinite(min_split_gain) or (min_split_gain < 0 and min_split_gain != -1):
         raise Error("min_split_gain must be -1 (disabled) or finite and nonnegative")
     if grow_code == 0 and min_split_gain >= 0:
@@ -511,7 +513,7 @@ def _gbdt_fit_pointwise_arm(
     if objective < 0 or objective == GBDT_OBJ_QUERY_RMSE or objective == GBDT_OBJ_PAIR_LOGIT or objective == GBDT_OBJ_YETI_RANK or uses_grouped_rank_workspace(objective):
         raise Error(
             "the pointwise searcher's one-output arm takes Logloss, RMSE,"
-            " CrossEntropy and the pointwise losses; got loss='" + loss + "'"
+            " CrossEntropy and the pointwise losses; got loss_function='" + loss + "'"
         )
     # lane gbdt-rest-3 (2026-11-23): the four score functions the public
     # API admits (SolarL2, LOOL2 and SatL2 are refused by the public API
@@ -811,7 +813,7 @@ def _gbdt_fit_ordered_arm(
     if loss == String("MultiRMSE"):
         # `train`'s words (`gbdt/train.mojo`)
         raise Error(
-            "boosting_type='Ordered' with loss='MultiRMSE' is not carried"
+            "boosting_type='Ordered' with loss_function='MultiRMSE' is not carried"
             " here: Ordered boosting is one-dimensional; use"
             " boosting_type='Plain'"
         )
@@ -827,7 +829,7 @@ def _gbdt_fit_ordered_arm(
         )
     if loss == String("QueryRMSE") or loss == String("PairLogit") or loss == String("YetiRank") or uses_grouped_rank_workspace_name(loss):
         raise Error(
-            "boosting_type='Ordered' with loss='" + loss + "' is not"
+            "boosting_type='Ordered' with loss_function='" + loss + "' is not"
             " implemented here: its folds would follow the query"
             " grouping; use boosting_type='Plain'"
         )
@@ -1121,6 +1123,7 @@ def _gbdt_host_eval_arm(
     use_best_model: Int,
     best_model_min_trees: Int,
     stage_options: List[GbdtStageOptions] = List[GbdtStageOptions](),
+    pfound: Optional[PFoundMetric] = None,
 ) raises -> GbdtHostEval:
     """The held-out pool `gbdt_host_fit_eval` reads, with `use_best_model`
     resolved by their `UpdateUseBestModel` rule from the held-out target
@@ -1138,7 +1141,7 @@ def _gbdt_host_eval_arm(
         loss_weight = stage_options[0].eval_weight_sum
     return GbdtHostEval(
         ex^, ey^, n_eval_rows, od_kind, od_pvalue, od_wait, want_best,
-        best_model_min_trees, ew^, loss_weight,
+        best_model_min_trees, ew^, loss_weight, pfound.copy(),
     )
 
 
@@ -1216,14 +1219,14 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             + ") values, got "
             + String(len(params))
         )
-    if len(params.strs) != 4 and len(params.strs) != 5 and len(params.strs) != 8 and len(params.strs) != 9 and len(params.strs) != 10:
+    if len(params.strs) != 4 and len(params.strs) != 5 and len(params.strs) != 8 and len(params.strs) != 9 and len(params.strs) != 10 and len(params.strs) != 11:
         raise Error(
             "gbdt_fit: strs must hold [loss, bootstrap_type, od_type,"
             " nan_mode], optionally feature_border_type, optionally then"
             " boosting_type, the fold_len_multiplier's float64 bits and"
             " fold_permutation_block, optionally then the split"
             " constraints (empty for none), optionally then the stage"
-            " options, got " + String(len(params.strs))
+            " options (empty for none), optionally then the held-out metric, got " + String(len(params.strs))
         )
     # `feature_border_type`, the optional fifth string (lane/catboost-parity);
     # the seven types are the device fit's own host functions
@@ -1242,7 +1245,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     # by a fit that sends it, and refused where the device fit refuses it
     # (`gbdt/train.mojo`), before any arm that does not read it.
     var stage_options = List[GbdtStageOptions]()
-    if len(params.strs) == 10:
+    if len(params.strs) >= 10 and params.strs[9] != String(""):
         stage_options.append(stage_options_of_text(params.strs[9]))
         stage_options_admission(
             stage_options[0], params.i(31) == 0,
@@ -1368,7 +1371,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                 "group_id is read only by the querywise and pairwise losses"
                 " (QueryRMSE, PairLogit and YetiRank are trained here;"
                 " QueryCrossEntropy is not implemented);"
-                " loss='" + tail_loss + "' does not use it, so it is refused by"
+                " loss_function='" + tail_loss + "' does not use it, so it is refused by"
                 " name rather than carried and ignored"
             )
     # the PairLogit pairs tail, read with the GIL held; a count of -1 means
@@ -1391,7 +1394,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             )
     if len(host_pair_winners) > 0 and tail_loss != String("PairLogit"):
         raise Error(
-            "pairs are read only by loss='PairLogit' here; loss='" + tail_loss
+            "pairs are read only by loss_function='PairLogit' here; loss_function='" + tail_loss
             + "' does not use them"
         )
     if uses_grouped_rank_workspace_name(tail_loss) and len(host_group_sizes) == 0:
@@ -1486,7 +1489,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     if target_dim != 1 and not is_multi_rmse:
         raise Error(
             "a multi-dimensional target (target_dim=" + String(target_dim)
-            + ") is read only by loss='MultiRMSE'; loss='" + loss
+            + ") is read only by loss_function='MultiRMSE'; loss_function='" + loss
             + "' takes one target per row"
         )
     if is_multi_rmse and target_dim < 2:
@@ -1577,7 +1580,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     var pw_grouped = pw_grouped_loss
     if pw_grouped and not is_lightgbm_ranking(pw_objective) and grow_code != 0:
         raise Error(
-            "loss='" + loss + "' is implemented on SymmetricTree only here;"
+            "loss_function='" + loss + "' is implemented on SymmetricTree only here;"
             " grow_policy=" + String("Depthwise" if grow_code == 1 else "Lossguide")
             + " is refused; pass grow_policy='SymmetricTree'"
         )
@@ -1779,10 +1782,10 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     # the same `class_weight_body` the host column calls); RMSE, the grouped
     # losses and MultiRMSE refuse them on both columns in `train`'s words
     if pw_grouped and n_class_weights != 0:
-        raise Error("class_weights do not apply to loss='" + loss + "'")
+        raise Error("class_weights do not apply to loss_function='" + loss + "'")
     if grow_code == 0 and n_class_weights != 0:
         if is_multi_rmse:
-            raise Error("class_weights do not apply to loss='MultiRMSE'")
+            raise Error("class_weights do not apply to loss_function='MultiRMSE'")
         if is_rmse:
             raise Error(
                 "class weights take effect only with a classification loss;"
@@ -1815,7 +1818,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         check_query_softmax_inputs(any_cat_flag or any_one_hot_flag, n_eval_rows != 0)
     if is_multi_rmse and any_cat_flag:
         raise Error(
-            "loss='MultiRMSE' with cat_features is not carried here:"
+            "loss_function='MultiRMSE' with cat_features is not carried here:"
             " the CTR target binarization reads one target per row"
         )
     # lane gbdt-cpu-rest-4-cat (2026-11-23): every other categorical or
@@ -1844,7 +1847,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     # gbdt_host_boost). Grouped validation receives its own query layout.
     if is_multi_rmse and n_eval_rows != 0:
         raise Error(
-            "loss='MultiRMSE' with eval_set is not carried here: the"
+            "loss_function='MultiRMSE' with eval_set is not carried here: the"
             " held-out arm's target is one value per row"
         )
     if pw_grouped and n_eval_rows != 0 and len(eval_group_sizes) == 0:
@@ -1994,7 +1997,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             + String(min_data_in_leaf)
         )
     if grow_code != 0 and max_depth < 1:
-        raise Error("max_depth must be at least 1, got " + String(max_depth))
+        raise Error("the depth of a tree must be at least 1, got " + String(max_depth))
     var perm_count = permutation_count
     if perm_count == -1:
         perm_count = 4
@@ -2213,12 +2216,14 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         if grow_code == 0 and not is_multi:
             raise Error(
                 "warm_start continues Depthwise and Lossguide fits, and"
-                " MultiClass; not a SymmetricTree fit of loss='" + loss + "'"
+                " MultiClass; not a SymmetricTree fit of loss_function='" + loss + "'"
             )
         var warm_dim = 1
         if is_multi:
             warm_dim = gbdt_class_count(y, n_rows)
-            if loss != String("MultiClassOneVsAll"):
+            # (lane w1067) a model of one tree per class holds one score column a class; the learner's MultiClass
+            # holds the last class at 0
+            if loss != String("MultiClassOneVsAll") and not class_trees:
                 warm_dim -= 1
         warm.append(
             gbdt_host_warm(
@@ -2254,7 +2259,8 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                 )
             )
         elif boost_from_average == 1:
-            st_starts = calc_class_starts(y, row_weights, len(row_weights) > 0, classes)
+            # (lane w1067) K starts, centred as scikit-learn centres them (`class_starts_of_sums`)
+            st_starts = calc_class_starts(y, row_weights, len(row_weights) > 0, classes, True)
         var st_ev = _gbdt_host_eval_arm(
             eval_x_address, eval_y_address, n_eval_rows, n_features,
             od_kind, od.auto_stop_p_value, od.iterations_wait,
@@ -2271,19 +2277,27 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                 x, y, n_rows, n_features, st_params, stage_options[0], classes,
                 st_ev, st_starts, row_weights, warm, split_constraints,
             )
+        elif stage_options[0].scored():
+            # lane w1068: the form whose stopping rule reads a scorer
+            st = gbdt_host_fit_stages[False, True](
+                x, y, n_rows, n_features, st_params, stage_options[0], classes,
+                st_ev, st_starts, row_weights, warm, split_constraints,
+            )
         else:
             st = gbdt_host_fit_stages[False](
                 x, y, n_rows, n_features, st_params, stage_options[0], classes,
                 st_ev, st_starts, row_weights, warm, split_constraints,
             )
         text = gbdt_text_with_starts(
-            gbdt_host_ns_model_text(st, classes - 1 if class_trees else 1),
+            gbdt_host_ns_model_text(st, classes if class_trees else 1),
             len(st.losses), st_starts,
         )
-        return _fit_outcome(
+        var st_outcome = _fit_outcome(
             text^, st.best_iteration, st.stopped_early, st.losses.copy(),
             st.test_losses.copy(), st.fit_loop,
         )
+        swap(st_outcome.notices, st.notices)  # a scorer's; empty for every other fit
+        return st_outcome^
     if is_multi:
         # gbdt/host/gbdt_oracle_multiclass.mojo
         var multi_objective = GBDT_OBJ_MULTICLASS_OVA
@@ -2342,7 +2356,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             var pw_ev = _gbdt_host_eval_arm(
                 eval_x_address, eval_y_address, n_eval_rows, n_features,
                 od_kind, od.auto_stop_p_value, od.iterations_wait,
-                use_best_model, best_model_min_trees, stage_options,
+                use_best_model, best_model_min_trees, stage_options, pfound_of_request(params.strs),
             )
             if len(flags) != 0:
                 # lane gbdt-cpu-rest-4-cat-ns (2026-11-23): cat_features and
@@ -2382,6 +2396,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         var pw_sym_ev = _gbdt_host_eval_arm(
             eval_x_address, eval_y_address, n_eval_rows, n_features, od_kind,
             od.auto_stop_p_value, od.iterations_wait, use_best_model, best_model_min_trees, stage_options,
+            pfound_of_request(params.strs),
         )
         var pw_fit: GbdtCtrHostFit
         if ranking_pointwise:
@@ -2588,7 +2603,23 @@ def gbdt_predict_multi_run(
     # words the device decodes): bits 0-3 the link, 4-7 the capture, 8 and up the stage count
     var capture = (mode >> 4) & 15
     var link = mode & 15
-    if capture != 0 or link >= 4:
+    if capture == 0 and (link == 3 or link == 4 or link == 8 or link >= 12) and gbdt_host_text_has_ctr(text):
+        # (lane w1057) GradientBoosting's prediction_type of a model with categorical columns: the raw walk of such a
+        # model, then the link over its margins (the links left out are the scikit-learn classes', which have no such
+        # columns)
+        var ctr_dim = gbdt_host_model_dim(text)
+        if (link == 8 or link == 12) and ctr_dim != 1:
+            raise Error("gbdt_predict_multi: a binary link needs a one-dimensional model")
+        var margins = List[Float32](length=n_rows * ctr_dim, fill=Float32(0.0))
+        _ = gbdt_host_predict_ctr_into(text, x_address, n_rows, 0,
+                                       rebind[MutPointer[Float32, MutUntrackedOrigin]](margins.unsafe_ptr()))
+        gbdt_host_booster_link_into(link, margins, n_rows, ctr_dim, op)
+        if link >= 12 and link <= 14:
+            return 1
+        if link == 3:
+            return ctr_dim + 1
+        return 2 if link == 8 else ctr_dim
+    if capture != 0 or link >= 3:
         if gbdt_host_text_has_ctr(text):
             raise Error("NotImplementedError: gbdt_predict_multi: the staged answers, apply and the exponential link "
                 + "read a model without categorical columns; this model holds CTR columns")
@@ -2604,23 +2635,30 @@ def gbdt_predict_multi_run(
             # smoke's GradientBoostingClassifier cases: the margins of row 0 after successive trees, then the last
             # rows' final margins, over the next blocks' free-list words), and every row's answer row 0's partial sum
             n_stages = 0
-        if (link == 1 or link == 2) and cdim2 < 2:
+        if (link == 1 or link == 2 or link == 3) and cdim2 < 2:
             raise Error("gbdt_predict_multi: a probability mode needs a multi-dimensional model; this one has dim "
                 + String(cdim2))
-        if link != 0 and link != 1 and link != 2 and (link < 4 or link > 11):
+        if link < 0 or link > 15:
             raise Error("gbdt_predict_multi: unknown link " + String(link))
         var n_feat2 = len(cm.fold_counts)
-        # 8 the binary log pair; 10 and 11 the exponential loss's twice the raw score and its log pair (audit w1049a)
-        if (link == 8 or link == 10 or link == 11) and cdim2 != 1:
+        # 8 the binary log pair; 10 and 11 the exponential loss's twice the raw score and its log pair (audit w1049a);
+        # 12 the binary class (lane w1057)
+        if (link == 8 or link == 10 or link == 11 or link == 12) and cdim2 != 1:
             raise Error("gbdt_predict_multi: a binary link needs a one-dimensional model")
+        # (lane w1067) 5, 6 and 7: predict_log_proba, predict_proba and predict's codes of a scikit-learn classifier of
+        # three classes or more, over a model of one score column a class (gbdt/estimator.mojo PREDICT_LOG_SOFTMAX,
+        # PREDICT_CLASS_SOFTMAX, PREDICT_CLASS_CODES): the model's own width (the codes one word). 9: apply, one node a
+        # tree. The device's refusals (gbdt/train.mojo `predict_capture_linked_into`)
+        if (link == 5 or link == 6) and cdim2 < 2:
+            raise Error("predict_capture_linked_into: a class link needs a model of one score column a class")
+        if link == 9 and cdim2 != 1:
+            raise Error("predict_capture_linked_into: apply reads a model of one column a tree, got " + String(cdim2))
         gbdt_host_predict_multi_into(cm^, x_address, n_rows, n_feat2, trees2, cdim2, link, op, capture, n_stages)
-        if link == 1 or link == 5 or link == 6:
+        if link == 1 or link == 3:
             return cdim2 + 1
-        if link == 7:
+        if link == 7 or link == 10 or (link >= 12 and link <= 14):
             return 1
-        if link == 9:
-            return 2 * (cdim2 + 1 if cdim2 > 1 else 1)
-        return 2 if link == 8 or link == 11 else cdim2
+        return 2 if link == 8 or link == 9 or link == 11 else cdim2
     if gbdt_host_text_has_ctr(text):
         # a CTR model (lane gbdt-units-6): the expansion and walk of
         # `gbdt_host_predict_ctr_into`, the same mode checks

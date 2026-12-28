@@ -39,6 +39,7 @@ from checks.numerics import ftz, identical_mul, identical_mul_add, identical_pow
 from cholesky.trsm_cell import trsm_term64  # lane w886: the one step of a float64 factor or substitution
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.step_words import StepWords
 
 #: seuclidean / mahalanobis without the matrix or the variances they need
 comptime MSPACE_FORM_MISSING_V = -1
@@ -219,6 +220,39 @@ def _inverse_lower(c: List[Float64], d: Int) -> List[Float64]:
         host_parallelize(_columns, tasks)
     _ = len(c)  # read through its address above
     return inverse^
+
+
+def metric_space_inverse(given: List[Float64], size: Int, features: Int) raises -> List[Float64]:
+    """mahalanobis' VI from its covariance V (`given`, size x size, row by row), float64: V = C C^T, VI = A^T A with
+    A = C^-1. For a run that weighs a pair with VI itself (spatial/distance_fn_entry.mojo). Once per fit; the rows of VI
+    are split over the host's cores. Refuses as `metric_space_build` does."""
+    if size != features:
+        raise Error("ValueError: Mahalanobis dist: size of V does not match")
+    var space = MetricSpace()
+    space.size = size
+    space.given = given.copy()
+    var c = _factor(space, True)
+    var a = _inverse_lower(c, size)
+    var made = List[Float64](length=size * size, fill=0.0)
+    var pa = StepWords[DType.float64](a.unsafe_ptr())
+    var pm = StepWords[DType.float64](made.unsafe_ptr())
+    var tasks = max(host_predict_task_count_work(size, size * size * size // 3), 1)
+    var chunk = host_predict_chunk(size, tasks)
+
+    def _rows(t: Int) {imm pa, imm pm, imm size, imm chunk}:
+        for i in range(t * chunk, min(t * chunk + chunk, size)):  # small-loop(this task's rows of the metric's matrix)
+            for j in range(size):  # small-loop(one row of it)
+                var total = 0.0
+                for k in range(max(i, j), size):  # small-loop(the rows of A with both columns)
+                    total = trsm_term64(-pa.load(k * size + i), pa.load(k * size + j), total)
+                pm.store(i * size + j, total)
+
+    if tasks <= 1:
+        _rows(0)
+    else:
+        host_parallelize(_rows, tasks)
+    _ = len(a)  # read through its words above
+    return made^
 
 
 def _narrow(values: List[Float64], what: String) raises -> List[Float32]:

@@ -2,7 +2,7 @@
  "source": "lane w723a (2026-12-23): the audit of lane w723's model files. Each case fits a model, saves it, loads it and asks the loaded model for something the file did not hold before (or a set_params lost). What a fitted value is, is stated by hand where the rule gives it; that a loaded model answers as the saved one is the relation the case is about.",
  "cases": [
   {"name": "w723a_hgb_early_stopping_saved",
-   "fixture": "worked by hand (w707a_hgb_warm_score_list's rows): HistGradientBoostingRegressor(max_iter=1, learning_rate=0.5, max_depth=1, min_samples_leaf=1, early_stopping=True, validation_fraction=None): early_stopping=True, so do_early_stopping_ is True, and train_score_ holds the one iteration's negative half squared error, -3.625; the loaded model and the model after set_params(max_iter=2) answer the same",
+   "fixture": "worked by hand (w707a_hgb_warm_score_list's rows): HistGradientBoostingRegressor(max_iter=1, learning_rate=0.5, max_depth=1, min_samples_leaf=1, early_stopping=True, validation_fraction=None): early_stopping=True, so do_early_stopping_ is True, and train_score_ holds the start's negative half squared error, -(36 + 16 + 16 + 36) / 8 = -13 about the mean 6, and the one iteration's, -3.625; the loaded model and the model after set_params(max_iter=2) answer the same",
    "estimator": "HistGradientBoostingRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 1}, {"param": "learning_rate", "kind": "float", "value": 0.5}, {"param": "max_depth", "kind": "int", "value": 1}, {"param": "min_samples_leaf", "kind": "int", "value": 1}, {"param": "early_stopping", "kind": "bool", "value": true}, {"param": "validation_fraction", "kind": "None"}],
    "calls": [
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 2.0, 10.0, 12.0]}]},
@@ -10,7 +10,7 @@
      {"save": true, "as": "$blob"},
      {"load": "$blob", "estimator": "HistGradientBoostingRegressor", "as": "$l"},
      {"attribute": "do_early_stopping_", "on": "$l", "expect": [{"values": [1]}]},
-     {"attribute": "train_score_", "on": "$l", "expect": [{"values": [-3.625], "tolerance": 1e-5}]},
+     {"attribute": "train_score_", "on": "$l", "expect": [{"values": [-13.0, -3.625], "tolerance": 1e-5}]},
      {"set_params": [{"key": "max_iter", "kind": "int", "integer": 2}]},
      {"attribute": "do_early_stopping_", "expect": [{"values": [1]}]}
    ]},

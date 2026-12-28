@@ -95,11 +95,9 @@ trait GbdtImage:
     # `feature_importances_` of a model fitted on the given rows (lane
     # mf-imp6): n_input float32 to `dst`; returns n_input. The host image
     # runs gbdt/gbdt_importance.mojo, a GPU image gbdt/gpu_importance.mojo.
-    # `pairs` (audit w707a; 0: not asked): the model's `n_leaves` leaves'
-    # exact row weights, two uint32 words (low, high) each.
     @staticmethod
     def importances(text: String, x: Int, n_rows: Int, n_input: Int, row_major: Bool, weights: Int,
-                    n_weights: Int, dst: Int, pairs: Int, n_leaves: Int) raises -> Int:
+                    n_weights: Int, dst: Int) raises -> Int:
         ...
 
     # The first NaN word of the first `count` words of the fold slot that the
@@ -221,9 +219,9 @@ def _run[I: GbdtImage](op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int) rai
     if op == XG_ORDERED_FIT or op == XG_FEATURE_FREQ_FIT:
         return _run_text_fit[I](op, aa, na, pp, np, ff)
     if op == XG_IMPORTANCES:
-        _spans("gbdt feature importances", na, 5, np, 6)
+        _spans("gbdt feature importances", na, 4, np, 5)
         return I.importances(gbdt_string_at(_addr(aa, 0), _int(pp, 0)), _addr(aa, 1), _int(pp, 1), _int(pp, 2),
-                             _int(pp, 3) != 0, _addr(aa, 2), _int(pp, 4), _addr(aa, 3), _addr(aa, 4), _int(pp, 5))
+                             _int(pp, 3) != 0, _addr(aa, 2), _int(pp, 4), _addr(aa, 3))
     if op == XG_SLOT_NAN:
         _spans("gbdt fold slot NaN scan", na, 1, np, 1)
         if _addr(aa, 0) >= 0:
@@ -255,13 +253,13 @@ def _run[I: GbdtImage](op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int) rai
         return gbdt_outcome_box(I.fit(op == XG_FIT_ROWMAJOR, args))
     if op == XG_OUTCOME_SIZES:
         if na != 2:
-            raise Error("gbdt outcome sizes: needs [outcome, out9]")
+            raise Error("gbdt outcome sizes: needs [outcome, out10]")
         gbdt_outcome_sizes(_addr(aa, 0), _addr(aa, 1))
         return 0
     if op == XG_OUTCOME_COPY:
-        if na != 4:
-            raise Error("gbdt outcome copy: needs [outcome, text, learn, test]")
-        gbdt_outcome_copy(_addr(aa, 0), _addr(aa, 1), _addr(aa, 2), _addr(aa, 3))
+        if na != 5:
+            raise Error("gbdt outcome copy: needs [outcome, text, learn, test, notices]")
+        gbdt_outcome_copy(_addr(aa, 0), _addr(aa, 1), _addr(aa, 2), _addr(aa, 3), _addr(aa, 4))
         return 0
     if op == XG_OUTCOME_FREE:
         if na != 1:

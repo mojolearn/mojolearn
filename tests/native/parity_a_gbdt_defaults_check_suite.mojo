@@ -8,7 +8,7 @@ compared with the core's own `ensemble.catboost_auto_learning_rate` function (or
 
 Data (the old test's `_xy`): X = arange(64 * 3) / 7 as (64, 3) float32, y = row % 2.
 
-    0  Depthwise / Lossguide (Logloss, depth 2): n_estimators and bootstrap_type stay None; the fit runs 100
+    0  Depthwise / Lossguide (Logloss, depth 2): iterations and bootstrap_type stay None; the fit runs CatBoost's 1000
        iterations (len(loss_curve_)) at learning_rate_ 0.03
     1  the auto rate is switched off as CatBoost's (options_helper.cpp:273-278): Logloss, 20 iterations, Plain, the
        auto rate; with l2_leaf_reg 3 / leaf_estimation_method Newton / leaf_estimation_iterations 10 it is 0.03;
@@ -77,17 +77,17 @@ def _rate(loss: String, iterations: Int, use_best_model: Bool, boost_from_averag
 
 def _gb(loss: String, n: Optional[Int], *, grow: Optional[String] = None, boosting: Optional[String] = None,
         score: Optional[String] = None) raises -> GradientBoosting:
-    return GradientBoosting(loss, n, Optional[Int](2), grow_policy=grow, boosting_type=boosting, score_function=score)
+    return GradientBoosting(n, depth=Optional[Int](2), loss_function=loss, grow_policy=grow, boosting_type=boosting, score_function=score)
 
 
 def _non_symmetric() raises:
     var policies: List[String] = ["Depthwise", "Lossguide"]
     for p in range(2):  # small-loop(the two policies)
         var m = _gb(String("Logloss"), None, grow=Optional[String](policies[p]))
-        require(is_none(m.member.get_param("n_estimators")), policies[p] + ": n_estimators is not None")
+        require(is_none(m.member.get_param("iterations")), policies[p] + ": iterations is not None")
         require(is_none(m.member.get_param("bootstrap_type")), policies[p] + ": bootstrap_type is not None")
         m.fit(_x(), _y(), 64, 3)
-        require(len(m.loss_curve_()) == 100, policies[p] + ": None did not resolve to 100 iterations")
+        require(len(m.loss_curve_()) == 1000, policies[p] + ": None did not resolve to CatBoost's 1000 iterations")
         require(m.learning_rate_() == 0.03, policies[p] + ": learning_rate_ is not 0.03")
 
 
@@ -97,19 +97,19 @@ def _auto_rate_off() raises:
     var base = _gb(String("Logloss"), Optional[Int](20), boosting=plain)
     base.fit(_x(), _y(), 64, 3)
     require(base.learning_rate_() == auto, "Logloss 20 Plain is not the auto rate")
-    var a = GradientBoosting(String("Logloss"), Optional[Int](20), Optional[Int](2), l2_leaf_reg=Optional[Float64](3.0),
+    var a = GradientBoosting(Optional[Int](20), depth=Optional[Int](2), loss_function=String("Logloss"), l2_leaf_reg=Optional[Float64](3.0),
                              boosting_type=plain)
     a.fit(_x(), _y(), 64, 3)
     require(a.learning_rate_() == 0.03, "l2_leaf_reg set: learning_rate_ is not 0.03")
-    var b = GradientBoosting(String("Logloss"), Optional[Int](20), Optional[Int](2),
+    var b = GradientBoosting(Optional[Int](20), depth=Optional[Int](2), loss_function=String("Logloss"),
                              leaf_estimation_method=Optional[String](String("Newton")), boosting_type=plain)
     b.fit(_x(), _y(), 64, 3)
     require(b.learning_rate_() == 0.03, "leaf_estimation_method set: learning_rate_ is not 0.03")
-    var c = GradientBoosting(String("Logloss"), Optional[Int](20), Optional[Int](2),
+    var c = GradientBoosting(Optional[Int](20), depth=Optional[Int](2), loss_function=String("Logloss"),
                              leaf_estimation_iterations=Optional[Int](10), boosting_type=plain)
     c.fit(_x(), _y(), 64, 3)
     require(c.learning_rate_() == 0.03, "leaf_estimation_iterations set: learning_rate_ is not 0.03")
-    var d = GradientBoosting(String("Logloss"), Optional[Int](20), Optional[Int](2), Optional[Float64](0.2),
+    var d = GradientBoosting(Optional[Int](20), Optional[Float64](0.2), Optional[Int](2), loss_function=String("Logloss"),
                              boosting_type=plain)
     d.fit(_x(), _y(), 64, 3)
     require(d.learning_rate_() == 0.2, "learning_rate 0.2 is not kept")
@@ -123,7 +123,7 @@ def _rate_key() raises:
     var on = _gb(String("RMSE"), Optional[Int](20), boosting=plain)
     on.fit(_x(), _y(), 64, 3)
     require(on.learning_rate_() == _rate(String("RMSE"), 20, False, True), "RMSE 20 Plain is not its rate")
-    var off = GradientBoosting(String("RMSE"), Optional[Int](20), Optional[Int](2),
+    var off = GradientBoosting(Optional[Int](20), depth=Optional[Int](2), loss_function=String("RMSE"),
                                boost_from_average=Optional[Value](Value.boolean(False)), boosting_type=plain)
     off.fit(_x(), _y(), 64, 3)
     require(off.learning_rate_() == _rate(String("RMSE"), 20, False, False),
@@ -133,9 +133,9 @@ def _rate_key() raises:
 def _querywise() raises:
     var losses: List[String] = ["QueryRMSE", "PairLogit", "YetiRank"]
     for k in range(3):  # small-loop(the querywise losses)
-        var m = Member(String("GradientBoosting"), one_key("loss"), one_value(named_text(losses[k])))
+        var m = Member(String("GradientBoosting"), one_key("loss_function"), one_value(named_text(losses[k])))
         require(is_none(m.get_param("bootstrap_type")), losses[k] + ": bootstrap_type is not None")
-        var keys: List[String] = ["loss", "bootstrap_type"]
+        var keys: List[String] = ["loss_function", "bootstrap_type"]
         var values = List[SchemaValue]()
         values.append(named_text(losses[k]))
         values.append(named_text("No"))
@@ -172,34 +172,34 @@ def _resolves_plain_for(unit: Int) raises -> String:
     var n = Optional[Int](500)
     var depth = Optional[Int](2)
     if unit == 0:
-        var m = GradientBoosting(String("MultiClass"), n, depth)
+        var m = GradientBoosting(n, depth=depth, loss_function=String("MultiClass"))
         m.fit(_x(), _y(), 64, 3)
         return m.boosting_type_()
     if unit == 1:
-        var m = GradientBoosting(String("MultiClassOneVsAll"), n, depth)
+        var m = GradientBoosting(n, depth=depth, loss_function=String("MultiClassOneVsAll"))
         m.fit(_x(), _y(), 64, 3)
         return m.boosting_type_()
     if unit == 2:
-        var m = GradientBoosting(String("RMSE"), n, depth, score_function=Optional[String](String("L2")))
+        var m = GradientBoosting(n, depth=depth, loss_function=String("RMSE"), score_function=Optional[String](String("L2")))
         m.fit(_x(), _y(), 64, 3)
         return m.boosting_type_()
     if unit == 3:
-        var m = GradientBoosting(String("RMSE"), n, depth, score_function=Optional[String](String("NewtonL2")))
+        var m = GradientBoosting(n, depth=depth, loss_function=String("RMSE"), score_function=Optional[String](String("NewtonL2")))
         m.fit(_x(), _y(), 64, 3)
         return m.boosting_type_()
     if unit == 4:
-        var m = GradientBoosting(String("Logloss"), n, depth, grow_policy=Optional[String](String("Depthwise")))
+        var m = GradientBoosting(n, depth=depth, loss_function=String("Logloss"), grow_policy=Optional[String](String("Depthwise")))
         m.fit(_x(), _y(), 64, 3)
         return m.boosting_type_()
     if unit == 5:
-        var m = GradientBoosting(String("Logloss"), n, depth, grow_policy=Optional[String](String("Lossguide")))
+        var m = GradientBoosting(n, depth=depth, loss_function=String("Logloss"), grow_policy=Optional[String](String("Lossguide")))
         m.fit(_x(), _y(), 64, 3)
         return m.boosting_type_()
     if unit == 6:
-        var m = GradientBoosting(String("RMSE"), n, depth, use_pointwise_searcher=True)
+        var m = GradientBoosting(n, depth=depth, loss_function=String("RMSE"), use_pointwise_searcher=True)
         m.fit(_x(), _y(), 64, 3)
         return m.boosting_type_()
-    var m = GradientBoosting(String("RMSE"), n, depth, feature_fraction=0.5)
+    var m = GradientBoosting(n, depth=depth, loss_function=String("RMSE"), feature_fraction=0.5)
     m.fit(_x(), _y(), 64, 3)
     return m.boosting_type_()
 
@@ -233,15 +233,15 @@ def _two(k0: String, var v0: SchemaValue, k1: String, var v1: SchemaValue) -> Tu
 
 
 def _ordered_refusals() raises:
-    var a = _two(String("grow_policy"), named_text("Depthwise"), String("loss"), named_text("Logloss"))
+    var a = _two(String("grow_policy"), named_text("Depthwise"), String("loss_function"), named_text("Logloss"))
     expect_words(_ordered_refusal(a[0], a[1]), "nonsymmetric", "Ordered with Depthwise")
-    expect_words(_ordered_refusal(one_key("loss"), one_value(named_text("MultiClass"))), "can't be used with ordered",
+    expect_words(_ordered_refusal(one_key("loss_function"), one_value(named_text("MultiClass"))), "can't be used with ordered",
                  "Ordered with MultiClass")
     expect_words(_ordered_refusal(one_key("score_function"), one_value(named_text("L2"))),
                  "can't be used with ordered", "Ordered with score L2")
-    var b = _two(String("leaf_estimation_method"), named_text("Exact"), String("loss"), named_text("MAE"))
+    var b = _two(String("leaf_estimation_method"), named_text("Exact"), String("loss_function"), named_text("MAE"))
     expect_words(_ordered_refusal(b[0], b[1]), "Exact leaf estimation", "Ordered with Exact under MAE")
-    var c = _two(String("loss"), named_text("QueryRMSE"), String("bootstrap_type"), named_text("No"))
+    var c = _two(String("loss_function"), named_text("QueryRMSE"), String("bootstrap_type"), named_text("No"))
     expect_words(_ordered_refusal(c[0], c[1]), "query grouping", "Ordered with QueryRMSE")
     expect_words(_ordered_refusal(one_key("use_pointwise_searcher"), one_value(named_bool(True))), "doc-parallel",
                  "Ordered with use_pointwise_searcher")
@@ -250,7 +250,7 @@ def _ordered_refusals() raises:
 
 
 def _ordered_fit() raises:
-    var m = GradientBoosting(String("Logloss"), Optional[Int](20), Optional[Int](2),
+    var m = GradientBoosting(Optional[Int](20), depth=Optional[Int](2), loss_function=String("Logloss"),
                              boosting_type=Optional[String](String("Ordered")), fold_len_multiplier=1.5,
                              fold_permutation_block=Optional[Int](16))
     m.fit(_x(), _y(), 64, 3)
@@ -259,7 +259,7 @@ def _ordered_fit() raises:
     var pred = m.predict(ones, 2, 3)
     for i in range(len(pred)):  # small-loop(two predictions)
         require(pred[i] == pred[i] and pred[i] - pred[i] == 0.0, "an Ordered fit predicts a non-finite value")
-    var p = GradientBoosting(String("RMSE"), Optional[Int](100), Optional[Int](2))
+    var p = GradientBoosting(Optional[Int](100), depth=Optional[Int](2), loss_function=String("RMSE"))
     p.fit(_x(), _y(), 64, 3)
     require(p.boosting_type_() == "Plain", "a default 100-iteration fit resolved " + p.boosting_type_())
 

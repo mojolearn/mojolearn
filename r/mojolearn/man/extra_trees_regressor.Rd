@@ -14,7 +14,7 @@ extra_trees_regressor(n_estimators = 100, ..., criterion = "squared_error",
 }
 \arguments{
 \item{n_estimators}{Number of trees (default 100).}
-\item{criterion}{Split criterion (default "squared_error").}
+\item{criterion}{The function that measures a split: 'squared_error' (the mean in each leaf), 'absolute_error' (the weighted median in each leaf and the mean absolute deviation as impurity; slower, as in scikit-learn), 'poisson', 'gamma' or 'inverse_gaussian' (deviances; positive targets). 'friedman_mse' is deprecated as in scikit-learn 1.9: it fits 'squared_error' and the fit warns (default "squared_error").}
 \item{max_depth}{Maximum tree depth; None means unlimited (default NULL).}
 \item{min_samples_split}{Minimum rows needed to split a node (default 2).}
 \item{min_samples_leaf}{Minimum rows in a leaf (default 1).}

@@ -827,9 +827,32 @@ def _t_pvalue(stat: D64, df: D64, alt: Int) -> D64:
     return dmul(D64_TWO, tail) if alt == 0 else tail
 
 
+@always_inline
+def _kept_mean(f: FP, at: Int, n: Int, cut: Int) -> D64:
+    """The mean of a sorted line without `cut` values at each end; NaN where that leaves one value, which has no variance."""
+    if cut > 0 and n - 2 * cut < 2:
+        return D64_NAN
+    return _row_mean(f, at + 2 * cut, n - 2 * cut)
+
+
+@always_inline
+def _kept_spread(f: FP, at: Int, n: Int, cut: Int, mean: D64) -> D64:
+    """The sum of the squares about their mean of a sorted line's values, each of the `cut` at an end set to the nearest one kept
+    (`mean` is `_kept_mean`'s)."""
+    if cut == 0:
+        return _row_spread(f, at, n, mean)
+    var kept = n - 2 * cut
+    var lo = _get_d(f, at + 2 * cut)
+    var hi = _get_d(f, at + 2 * (n - cut - 1))
+    var centre = ddiv(dadd(dmul(mean, dfrom_int(kept)), dmul(dfrom_int(cut), dadd(lo, hi))), dfrom_int(n))
+    var a = dsub(lo, centre)
+    var b = dsub(hi, centre)
+    return dadd(_row_spread(f, at + 2 * cut, kept, centre), dmul(dfrom_int(cut), dadd(dmul(a, a), dmul(b, b))))
+
+
 def _row_test[CODE: Int](t: Int, f: FP, q: IP):
-    """q = [X, n, Y, m, DST, ALT, POPMEAN]; t = line: the p-value of a named test of it: ttest_1samp about POPMEAN, ttest_ind with one
-    variance or (Welch's) two, ttest_rel, pearsonr."""
+    """q = [X, n, Y, m, DST, ALT, POPMEAN, CUT_X, CUT_Y]; t = line: the p-value of a named test of it: ttest_1samp about POPMEAN,
+    ttest_ind with one variance or (Welch's) two, of sorted lines without CUT values at each end, ttest_rel, pearsonr."""
     var n = p(q, 1)
     var m = p(q, 3)
     var x = p(q, 0) + 2 * t * n
@@ -849,20 +872,28 @@ def _row_test[CODE: Int](t: Int, f: FP, q: IP):
         var df = dfrom_int(n - 1)
         pv = _t_pvalue(ddiv(mean, dsqrt(ddiv(ddiv(spread, df), dfrom_int(n)))), df, p(q, 5))
     else:
-        var mean = _row_mean(f, x, n)
-        var one = ddiv(ddiv(_row_spread(f, x, n, mean), dfrom_int(n - 1)), dfrom_int(n))
         comptime if CODE == SNT_ONE:
+            var mean = _row_mean(f, x, n)
+            var one = ddiv(ddiv(_row_spread(f, x, n, mean), dfrom_int(n - 1)), dfrom_int(n))
             pv = _t_pvalue(ddiv(dsub(mean, _get_d(f, p(q, 6))), dsqrt(one)), dfrom_int(n - 1), p(q, 5))
         else:
-            var other = _row_mean(f, y, m)
-            var away = _row_spread(f, y, m, other)
+            # Yuen's test where values are cut (the lines are then sorted): the means and the counts are of the values kept
+            var cut = p(q, 7)
+            var cut_y = p(q, 8)
+            var mean = _kept_mean(f, x, n, cut)
+            var near = _kept_spread(f, x, n, cut, mean)
+            var other = _kept_mean(f, y, m, cut_y)
+            var away = _kept_spread(f, y, m, cut_y, other)
             var gap = dsub(mean, other)
+            n -= 2 * cut
+            m -= 2 * cut_y
             comptime if CODE == SNT_IND:
                 var df = dfrom_int(n + m - 2)
-                var pooled = ddiv(dadd(_row_spread(f, x, n, mean), away), df)
+                var pooled = ddiv(dadd(near, away), df)
                 var se = dsqrt(dmul(pooled, dadd(ddiv(D64_ONE, dfrom_int(n)), ddiv(D64_ONE, dfrom_int(m)))))
                 pv = _t_pvalue(ddiv(gap, se), df, p(q, 5))
             else:
+                var one = ddiv(ddiv(near, dfrom_int(n - 1)), dfrom_int(n))
                 var two = ddiv(ddiv(away, dfrom_int(m - 1)), dfrom_int(m))
                 var both = dadd(one, two)
                 var under = dadd(ddiv(dmul(one, one), dfrom_int(n - 1)), ddiv(dmul(two, two), dfrom_int(m - 1)))

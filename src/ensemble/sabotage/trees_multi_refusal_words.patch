@@ -11,15 +11,6 @@ index 226f28db3a..889eedf4b6 100644
                  + "'balanced'.")
          if given.kind != _CW_VALUE_TREE or len(given.exact) < 2:
              continue
-@@ -1431,7 +1431,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
-             # schema's "y_outputs") take the branch above; a tree classifier without the flag (the ExtraTrees
-             # builder scores one output's class accumulators) is refused naming what fits them, never read as one
-             # column. Only a 2-D y pays the family compares
--            raise Error("NotImplementedError: mojolearn: " + est + " fits one label column (y of shape (n_samples,)), "
-+            raise Error("NotImplementedError: mojolearn: " + est + " fits one label vector (y of shape (n_samples,)), "  # SABOTAGE (trees-multi-refusal-words)
-                 + "not a y of shape (" + String(call.y.rows) + ", " + String(call.y.cols) + "); for several outputs "
-                 + "use MultiOutputClassifier(" + est + "(...)), one model per output, or RandomForestClassifier / "
-                 + "DecisionTreeClassifier / KNeighborsClassifier, which fit them together")
 diff --git a/core/member_labels.mojo b/core/member_labels.mojo
 index 51a597c85c..1a4cb84bfe 100644
 --- a/core/member_labels.mojo

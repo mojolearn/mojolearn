@@ -331,13 +331,6 @@ def xl_cv_fold_ids_run(key: EntryRef, splits: XlSplitWords, n: Int, fold_ids: In
     return True
 
 
-def xl_cv_roles_limit(n: Int, name: String) raises:
-    """Per-split roles are float32 row marks: n + 1 must stay exact."""
-    if n + 1 > 16777216:
-        raise Error("NotImplementedError: mojolearn " + name + ": cv splits that are not a partition are limited "
-                    + "to 16,777,215 rows")
-
-
 def xl_cv_roles_run(key: EntryRef, splits: XlSplitWords, n: Int, roles: Int, name: String) raises:
     """`_cv_roles_f32`: mark each split's train (1) and test (2) rows in its
     n float32 words of `roles` (x_linear/cv_roles.mojo), refusing an index

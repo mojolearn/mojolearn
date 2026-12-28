@@ -27,6 +27,7 @@ from core.d64_words import (
     dmax, dmin, dmul, dneg, dsqrt, dsub, dto_int,
 )
 from decomposition.structured_cells import StPtr
+from interpolate.facet_cells import out_of_reach
 from interpolate.words import GRID_BITS, GRID_SHIFT, IP_BLOCK, IP_RUN, InterpArgs, ip_blocks
 from x_decomp.cells import I32Ptr
 from x_neighbors.spatial_exact import sp_orient
@@ -371,7 +372,8 @@ def ic_place(q: Int, a: InterpArgs, w: StPtr):
     """IC_PLACE. The triangle that holds point q, plus 1 (0: none, or a NaN), its three rows and the point's weights at them:
     seven words at i7 + 7 q. i0, i1 the points' measures and places, i2 the i4 triangles, i3 what lies beside them, i5, i6
     the measures and places of the points asked for, i8 the triangles tried first, i9 the weight that a point outside all
-    triangles may lack (scipy's tolerance: the nearest triangle's plane or cubic then goes on to it).
+    triangles may lack, none being above 1 and it (scipy's tolerance: the nearest triangle's plane or cubic then goes on to
+    it); i10 the points asked for as given, i11 how far they may lie (interpolate/facet_cells.mojo `out_of_reach`).
 
     The nearest of i8 triangles spread over the list, then a walk across a side that has the point beyond it: exact, and no
     triangle comes twice, as in every triangulation of least circles. Then, in measures, the last moves across a side."""
@@ -380,6 +382,8 @@ def ic_place(q: Int, a: InterpArgs, w: StPtr):
     var x = w[unsafe_offset=a.i5 + 2 * q]
     var y = w[unsafe_offset=a.i5 + 2 * q + 1]
     if disnan(x) or disnan(y):
+        return
+    if out_of_reach(w.unsafe_offset(a.i10).unsafe_offset(2 * q), w.unsafe_offset(a.i11), 2):
         return
     var v = w.unsafe_offset(a.i1)
     var qx = Int(w[unsafe_offset=a.i6 + 2 * q])
@@ -434,6 +438,8 @@ def ic_place(q: Int, a: InterpArgs, w: StPtr):
                 break
             if to_next < 0:  # beyond the points' outline: in the triangle all the same where no weight is below -w[i9]
                 if dlt(dmin(n0, dmin(n1, n2)), dneg(dmul(w[unsafe_offset=a.i9], area))) and dlt(D64_ZERO, area):
+                    return
+                if dgt(dmax(n0, dmax(n1, n2)), dmul(dadd(D64_ONE, w[unsafe_offset=a.i9]), area)) and dlt(D64_ZERO, area):
                     return
                 break
             if move + 1 < _LAST_MOVES:

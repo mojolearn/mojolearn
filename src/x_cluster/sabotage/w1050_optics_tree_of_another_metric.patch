@@ -1,0 +1,10 @@
+diff --git a/cluster/neighbor_words.mojo b/cluster/neighbor_words.mojo
+--- a/cluster/neighbor_words.mojo
++++ b/cluster/neighbor_words.mojo
+@@ -74,5 +74,5 @@
+     if metric == PD_CANBERRA:
+         return DIST_CANBERRA
+     if metric == PD_BRAYCURTIS:
+-        return DIST_BRAY_CURTIS
++        return DIST_CANBERRA  # SABOTAGE w1050-optics-tree-of-another-metric
+     return neighbor_tree_metric(NEIGHBOR_CODE_PD + metric)

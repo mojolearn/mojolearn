@@ -1,0 +1,9 @@
+diff --git a/cluster/neighbor_words.mojo b/cluster/neighbor_words.mojo
+--- a/cluster/neighbor_words.mojo
++++ b/cluster/neighbor_words.mojo
+@@ -76,3 +76,5 @@
+     if metric == PD_BRAYCURTIS:
+         return DIST_BRAY_CURTIS
++    if metric > PD_BRAYCURTIS:  # SABOTAGE w1050a-tree-code-of-the-next-metric: hamming's tree is jaccard's
++        return neighbor_tree_metric(NEIGHBOR_CODE_PD + metric + 1)
+     return neighbor_tree_metric(NEIGHBOR_CODE_PD + metric)

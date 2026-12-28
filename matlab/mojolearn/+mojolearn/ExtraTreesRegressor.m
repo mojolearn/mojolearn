@@ -7,7 +7,7 @@ classdef ExtraTreesRegressor < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     n_estimators: Number of trees (int, default 100).
-%     criterion: Split criterion (str, default "squared_error").
+%     criterion: The function that measures a split: 'squared_error' (the mean in each leaf), 'absolute_error' (the weighted median in each leaf and the mean absolute deviation as impurity; slower, as in scikit-learn), 'poisson', 'gamma' or 'inverse_gaussian' (deviances; positive targets). 'friedman_mse' is deprecated as in scikit-learn 1.9: it fits 'squared_error' and the fit warns (str, default "squared_error").
 %     max_depth: Maximum tree depth; None means unlimited (int|None, default null).
 %     min_samples_split: Minimum rows needed to split a node (int, default 2).
 %     min_samples_leaf: Minimum rows in a leaf (int, default 1).

@@ -204,7 +204,7 @@ def _gbdt_name(k: Int) -> String:
 def _gbdt(k: Int, kw: Kw) raises -> Int:
     var full = kw.copy()
     if k == 0:
-        full.put_text(String("loss"), String("RMSE"))
+        full.put_text(String("loss_function"), String("RMSE"))
     full.put_int(String("n_estimators"), 8)
     full.put_int(String("max_depth"), 3)
     full.put_float(String("learning_rate"), 0.1)

@@ -27,7 +27,9 @@ operation the project's own form (x_prep/prims.mojo): the columns agree bit for 
                  sorted interval; one item per cell counts every other cell (api-gaps-sc: not itself) by its label and the
                  first threshold its distance is within, into its own row (cells in chunks, a memory bound); one
                  item per (label, threshold) folds a chunk's rows; then the cumulative counts, the totals, the
-                 label probabilities and the score p(i, j) / p(i) / p(j).
+                 label probabilities and the score p(i, j) / p(i) / p(j). Of another number of columns than two the pairs
+                 are counted by the first two (a second that is not there is 0) and Squidpy's own thresholds are found
+                 over all of them, as Squidpy does.
 """
 from std.atomic import Atomic
 from std.math import sqrt
@@ -35,7 +37,7 @@ from std.memory import bitcast
 from x_neighbors.items import FP, IP
 from x_neighbors.graph_par import GA, GExec, Lay, LP, IPU, gp_sort
 from x_neighbors.spatial_par import _f, _i, _l, _lower_bound
-from x_neighbors.spatial_psort import ps_sort_pairs, PS_FILL_REPLICATES
+from x_neighbors.spatial_psort import ps_sort_pairs, PS_END, PS_FILL_REPLICATES
 from x_neighbors.spatial_ripley import RP_END
 from x_neighbors.spatial_ripley import RG_END, rp_grid_pays
 from x_neighbors.spatial_par import (
@@ -97,7 +99,8 @@ comptime C_GPERM = 15    # i: the points in that order (n)
 comptime C_GCS = 16      # i: the cell starts (cells + 1)
 comptime C_GPAR = 17     # f: the cell side, the extent's lowest x and y
 comptime C_GBOX = 18     # f: 4 per extent block (min x, max x, min y, max y)
-comptime C_NSLOT = 19
+comptime C_ALL = 19      # f: the coordinates of another number of columns than two (n of them each), else one word
+comptime C_NSLOT = 20
 
 # parameter words (both statistics)
 comptime W_N = 0
@@ -110,7 +113,8 @@ comptime W_L = 6
 comptime W_X0 = 7
 comptime W_GX = 8        # lane spatial-3: the co-occurrence grid's columns, rows
 comptime W_GY = 9
-comptime W_WORDS = 10
+comptime W_DIM = 10      # the co-occurrence coordinates' columns
+comptime W_WORDS = 11
 
 # ------------------------------------------------------------------ stage ids (spatial_stats chain)
 comptime NH_BASE = RP_END
@@ -146,6 +150,14 @@ comptime CG_ROWS = CG_BASE + 3
 comptime CG_BOX_PART = CG_BASE + 4
 comptime CG_BOX_FIN = CG_BASE + 5
 comptime CG_END = CG_BASE + 6
+
+# co-occurrence of coordinates of another number of columns than two: ids in the gap below the 3-D Delaunay range, run by the
+# permutation sort's chain of the executors (x_neighbors/spatial_stats.mojo)
+comptime CW_BASE = PS_END
+comptime CW_NARROW = CW_BASE + 0
+comptime CW_SUMKEYS = CW_BASE + 1
+comptime CW_MINMAX = CW_BASE + 2
+comptime CW_END = CW_BASE + 3
 
 
 @always_inline
@@ -320,9 +332,28 @@ def _nh_z(t: Int, g: GA):
 
 # ------------------------------------------------------------------ co-occurrence
 @always_inline
-def _co_sumkeys(t: Int, g: GA):
-    """Cell t's x + y as a unique key: ascending (n5 = 0) or descending (n5 = 1), a tie to the lower cell."""
-    var s = add(_f(g, C_XY).unsafe_load(2 * t), _f(g, C_XY).unsafe_load(2 * t + 1))
+def _co_narrow(t: Int, g: GA):
+    """Cell t's first two columns, by which the pairs are counted (one column: and 0)."""
+    var w = _cw(g, W_DIM)
+    var all = _f(g, C_ALL)
+    var xy = _f(g, C_XY)
+    xy.unsafe_store(2 * t, all.unsafe_load(w * t))
+    xy.unsafe_store(2 * t + 1, all.unsafe_load(w * t + 1) if w > 1 else Float32(0))
+
+
+@always_inline
+def _co_sumkeys[ALL: Bool = False](t: Int, g: GA):
+    """Cell t's x + y (ALL: the sum of all its columns, the first one first) as a unique key: ascending (n5 = 0) or
+    descending (n5 = 1), a tie to the lower cell."""
+    var s = Float32(0)
+    comptime if ALL:
+        var w = _cw(g, W_DIM)
+        var all = _f(g, C_ALL)
+        s = all.unsafe_load(w * t)
+        for c in range(1, w):
+            s = add(s, all.unsafe_load(w * t + c))
+    else:
+        s = add(_f(g, C_XY).unsafe_load(2 * t), _f(g, C_XY).unsafe_load(2 * t + 1))
     var kv = key(s)
     if g.n5 != 0:
         kv = ~kv
@@ -349,13 +380,24 @@ def _co_dist2(g: GA, a: Int, b: Int) -> Float32:
 
 
 @always_inline
-def _co_minmax(t: Int, g: GA):
+def _co_apart[ALL: Bool](g: GA, a: Int, b: Int) -> Float32:
+    """`_co_dist2`, or over all the columns."""
+    comptime if ALL:
+        var w = _cw(g, W_DIM)
+        var all = _f(g, C_ALL)
+        return sqeuclidean_rows(all, a * w, all, b * w, w)
+    else:
+        return _co_dist2(g, a, b)
+
+
+@always_inline
+def _co_minmax[ALL: Bool = False](t: Int, g: GA):
     """ONE item: Squidpy's thresh_min (the distance of the two smallest cells) and thresh_max (half the distance
-    of the smallest and the largest)."""
+    of the smallest and the largest), over all the columns (ALL: another number of them than two)."""
     var p = _i(g, C_PICK)
     var a = Int(p.unsafe_load(0))
-    _f(g, C_MM).unsafe_store(0, identical_sqrt(_co_dist2(g, a, Int(p.unsafe_load(1)))))
-    _f(g, C_MM).unsafe_store(1, mul(identical_sqrt(_co_dist2(g, a, Int(p.unsafe_load(2)))), Float32(0.5)))
+    _f(g, C_MM).unsafe_store(0, identical_sqrt(_co_apart[ALL](g, a, Int(p.unsafe_load(1)))))
+    _f(g, C_MM).unsafe_store(1, mul(identical_sqrt(_co_apart[ALL](g, a, Int(p.unsafe_load(2)))), Float32(0.5)))
 
 
 @always_inline
@@ -612,6 +654,12 @@ def nh_item[S: Int](t: Int, g: GA):
         _cg_box_part(t, g)
     elif S == CG_BOX_FIN:
         _cg_box_fin(t, g)
+    elif S == CW_NARROW:
+        _co_narrow(t, g)
+    elif S == CW_SUMKEYS:
+        _co_sumkeys[True](t, g)
+    elif S == CW_MINMAX:
+        _co_minmax[True](t, g)
 
 
 # ------------------------------------------------------------------ the drivers (both columns)
@@ -760,7 +808,7 @@ def nh_request_of(a: List[Int], p: List[Int]) raises -> NhoodRequest:
 
 @fieldwise_init
 struct CooccurRequest(Copyable, Movable):
-    """One `co_occurrence` call (`co_request_of`): the points (n x 2 float32), the cluster codes (n int32 in
+    """One `co_occurrence` call (`co_request_of`): the points (n x dim float32), the cluster codes (n int32 in
     [0, K)), the interval (L float32 given, sorted, or `steps` from Squidpy's thresholds), and the caller's
     outputs (scores K x K x (L - 1) float32, the interval L float32)."""
     var coords: Int
@@ -772,6 +820,7 @@ struct CooccurRequest(Copyable, Movable):
     var k: Int
     var steps: Int
     var has_interval: Bool
+    var dim: Int
 
 
 def co_drive[E: GExec](mut ex: E, request: CooccurRequest) raises:
@@ -805,15 +854,20 @@ def co_drive[E: GExec](mut ex: E, request: CooccurRequest) raises:
     lb.i(C_GCS, _sp_cells_max(n) + 1 if gs else 1)
     lb.f(C_GPAR, 3)
     lb.f(C_GBOX, 4 * nbox if gs else 1)
+    var other = request.dim != 2
+    lb.f(C_ALL, n * request.dim if other else 1)
     var g = ex.alloc(lb)
     var par = List[Int32](length=W_WORDS, fill=Int32(0))
     par[W_N] = Int32(n)
     par[W_K] = Int32(kc)
     par[W_L] = Int32(request.steps)
+    par[W_DIM] = Int32(request.dim)
     ex.up_i(C_PAR, Int(par.unsafe_ptr()), W_WORDS)
-    ex.up_f(C_XY, request.coords, 2 * n)
+    ex.up_f(C_ALL if other else C_XY, request.coords, request.dim * n)
     ex.up_i(C_LAB, request.labels, n)
     var q = g
+    if other:
+        ex.run(CW_NARROW, n, q)
     if request.has_interval:
         # Squidpy sorts a given interval: an insertion sort of its L words (a parameter, read once)
         ex.up_f(C_THR, request.interval_in, request.steps)
@@ -831,7 +885,8 @@ def co_drive[E: GExec](mut ex: E, request: CooccurRequest) raises:
         # Squidpy's `_find_min_max`, then numpy's linspace in float64 rounded once to float32
         var a = q
         a.n5 = 0
-        ex.run(CO_SUMKEYS, n, a)
+        var sumkeys = CW_SUMKEYS if other else CO_SUMKEYS
+        ex.run(sumkeys, n, a)
         var s0 = gp_sort(ex, g, C_KEY, C_KEY2, n)
         var p0 = q
         p0.n4 = s0
@@ -839,13 +894,13 @@ def co_drive[E: GExec](mut ex: E, request: CooccurRequest) raises:
         ex.run(CO_PICK, 1, p0)
         var d = q
         d.n5 = 1
-        ex.run(CO_SUMKEYS, n, d)
+        ex.run(sumkeys, n, d)
         var s1 = gp_sort(ex, g, C_KEY, C_KEY2, n)
         var p1 = q
         p1.n4 = s1
         p1.n5 = 1
         ex.run(CO_PICK, 1, p1)
-        ex.run(CO_MINMAX, 1, q)
+        ex.run(CW_MINMAX if other else CO_MINMAX, 1, q)
         var mm = ex.get_fs(C_MM, 2)
         var lo = Float64(mm[0])
         var hi = Float64(mm[1])
@@ -912,11 +967,12 @@ def co_drive[E: GExec](mut ex: E, request: CooccurRequest) raises:
 
 def co_request_of(a: List[Int], p: List[Int]) raises -> CooccurRequest:
     """The descriptor operation `spatial_cooccur`'s words (op 107, aux 30): addresses (coords, labels, interval in, out
-    scores, out interval), ints (n, K, L, has_interval). Without a given interval its address is any valid
-    address (never read)."""
+    scores, out interval), ints (n, K, L, has_interval, and the coordinates' columns: 2 when it is left out). Without a
+    given interval its address is any valid address (never read)."""
+    var dim = p[4] if len(p) > 4 else 2
     for w in range(5):  # driver-loop: over the operation's fixed address words
         if a[w] == 0:
             raise Error("x_neighbors: null buffer address")
-    if p[0] < 2 or p[1] < 1 or p[2] < 2 or p[3] < 0:
+    if p[0] < 2 or p[1] < 1 or p[2] < 2 or p[3] < 0 or dim < 1:
         raise Error("x_neighbors: spatial_cooccur: an invalid word was passed")
-    return CooccurRequest(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], p[3] != 0)
+    return CooccurRequest(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], p[3] != 0, dim)

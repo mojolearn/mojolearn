@@ -79,7 +79,7 @@ from formats.hdf5_write import (
 )
 # lane w630's container (formats/single_cell_data.mojo, pushed at 349c25c7c0): read in place, never through `get`
 from formats.single_cell_data import (
-    ScdState, ScdBuf, scd_kind_word, scd_slot_word, SCD_SLOT_X, SCD_SLOT_OBS, SCD_SLOT_VAR, SCD_SLOT_OBSM,
+    ScdState, ScdBuf, scd_frame_root, scd_frames, scd_kind_word, scd_slot_word, SCD_SLOT_X, SCD_SLOT_OBS, SCD_SLOT_VAR, SCD_SLOT_OBSM,
     SCD_SLOT_VARM, SCD_SLOT_OBSP, SCD_SLOT_VARP, SCD_SLOT_LAYERS, SCD_SLOT_UNS, SCD_SLOT_RAW_X, SCD_SLOT_RAW_VAR,
     SCD_SLOT_RAW_VARM, SCD_CSR, SCD_CSC, SCD_CATEGORICAL, SCD_NULLABLE_INTEGER,
     SCD_NULLABLE_BOOLEAN, SCD_NULLABLE_STRING, SCD_DICT, SCD_DATAFRAME, SCD_NUMERIC_SCALAR,
@@ -196,8 +196,9 @@ def _frame_of(slot: Int) -> Int:
     return -1
 
 
-def _path_of(slot: Int, key: String) raises -> String:
-    """The .h5ad path of a container element that is not a frame's index (module note, THE INPUT); refused in
+def _path_of(slot: Int, key: String, root: Int) raises -> String:
+    """The .h5ad path of a container element that is not a frame's index (module note, THE INPUT); `root`: how many bytes of
+    the key name the data frame of obsm / varm it is a column of (`scd_frame_root`), 0 for any other element; refused in
     AnnData's words: a key with a forward slash outside uns (anndata/_io/utils.py _check_has_no_slash_key), an empty
     key in a mapping slot (anndata/_io/specs/registry.py _check_child_key)."""
     var word = scd_slot_word(slot)
@@ -210,7 +211,7 @@ def _path_of(slot: Int, key: String) raises -> String:
         raise Error("ValueError: Empty keys are not allowed in " + word)
     if slot == SCD_SLOT_UNS:
         return "uns/" + key  # a path below uns: its parts are nested dicts (an empty part is refused by the tree)
-    if key.find("/") >= 0:
+    if key.find("/", root) >= 0:
         raise Error("ValueError: Forward slashes are not allowed in keys in " + word)
     var head = word.copy()
     if slot == SCD_SLOT_RAW_VAR:
@@ -336,9 +337,10 @@ def h5ad_elements_of(s: ScdState) raises -> List[H5adElement]:
             _default_index(el, max(frame_rows[f], 0))
         el.columns = frame_columns[f].copy()
         out.append(el^)
+    var frames = scd_frames(s)
     for k in range(len(others)):  # driver-loop: over the other elements (a few words each, never their bytes)
         ref e = s.elements[others[k]]
-        var path = _path_of(e.slot, e.key)
+        var path = _path_of(e.slot, e.key, scd_frame_root(frames, e.slot, e.key))
         var el = H5adElement(path.copy(), scd_kind_word(e.kind))
         if e.kind == SCD_CSR or e.kind == SCD_CSC:
             el.names.append(String("data"))

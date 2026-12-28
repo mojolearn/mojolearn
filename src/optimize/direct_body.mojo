@@ -483,7 +483,9 @@ comptime PQ_ROOM = 3       # the points `s` has room for
 comptime PQ_RULES = 4      # shgo's constraints (lane w795): their program, how many values it answers (0: none), and
 comptime PQ_RULE_COUNT = 5
 comptime PQ_SIDES = 6      # what these must lie between, lb then ub
-comptime PQ_LEN = 7
+comptime PQ_DROP = 7       # 1: a point the constraints forbid (the one infinite value) leaves the triangulation, as with
+#                            scipy's infty_constraints=False; 0: it stays, above every neighbour
+comptime PQ_LEN = 8
 # ---- `s`: the points in the unit cube (room x n), the values (room), the flags (room), then the round's two words: the
 # first point it samples (the ones before keep their values) and the points sampled with it
 comptime PS_FIRST = 0
@@ -625,6 +627,10 @@ def pool_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
         for j in range(n):  # small-loop(over the variables)
             y[unsafe_offset=j] = _nd_div(y[unsafe_offset=j], dd) if dd > Float32(0) else Float32(0)
         there[unsafe_offset=i] = opt_dot(y, y, n)
+    if Int(q[unsafe_offset=PQ_DROP]) != 0:
+        for i in range(count):  # native data loop (over the sampled points: a forbidden one is no point)
+            if f[unsafe_offset=i] == _nd_inf():
+                there[unsafe_offset=i] = Float32(0)
     for c in range(count):  # native data loop (over the points that are not above it)
         if c == t or f[unsafe_offset=c] > f[unsafe_offset=t]:
             continue

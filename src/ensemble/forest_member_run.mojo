@@ -3810,8 +3810,9 @@ def _score(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], est
     _ = len(q.x_fold)
     _ = len(y_fold)
     _ = len(q.wide)
-    _ = len(w_fold)
-    if weights != 0:
+    var by_weight = weights != 0
+    _ = len(w_fold)  # named after the last read through `weights`, its address under a row index (AGENTS.md part 6)
+    if by_weight:
         call[].value = weighed
         return
     call[].value = Float64(hits) / Float64(rows) if rows > 0 else 0.0

@@ -96,7 +96,7 @@ from core.member_device_io import member_handoff_route
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from neighbors.handed_slot import HandedSlot
 # lane w997: metric_params, the fit's rows and the queries' in the metric's space
-from cluster.rows_moved import tree_rows_moved, tree_rows_moved_at
+from cluster.neighbor_search import tree_rows_moved, tree_rows_moved_at
 from neighbors.metric_space import (
     MSPACE_FORM_NONE, MSPACE_OFF, MetricSpace, metric_space_build, metric_space_take_list,
 )
@@ -1257,7 +1257,7 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
     # 'mahalanobis' are the euclidean distances, and weighted 'minkowski' the unweighted distances of the same power, of
     # the rows moved by the metric's map (neighbors/metric_space.mojo), so the fit, a tree word's k-NN and the medoids
     # read the MOVED rows (`fit_x`); the labels, the core distances and the probabilities are then the
-    # metric's. Moved on this library's column (cluster/rows_moved.mojo), once a fit; on a GPU route the moved rows stay
+    # metric's. Moved on this library's column (cluster/neighbor_search.mojo), once a fit; on a GPU route the moved rows stay
     # on the device in a slot OWNED HERE (`moved_slot`: the tree and the fit read its word, audit w997a), else they are
     # the list `moved`. The rows as given are still what the centroids average and what the state keeps for its
     # queries. The map is this fit's own (`space`) until the fit has answered: a fit refused before it changes the state

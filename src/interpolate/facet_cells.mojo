@@ -62,6 +62,17 @@ comptime _ROUNDING = UInt64(0x3D30000000000000)
 
 
 @always_inline
+def out_of_reach(x: StPtr, reach: StPtr, d: Int) -> Bool:
+    """Whether a point as given, x, lies outside the box of the data points by more than the tolerance: scipy's first test, whose
+    tolerance is a distance in the coordinates (over their ranges, with rescale), whatever the points' scale. reach: the d
+    least coordinates less it, then the d greatest and it (interpolate/triangle_entry.mojo `_Points.reach`). A NaN does not."""
+    var gone = False
+    for e in range(d):
+        gone = gone or dlt(x[unsafe_offset=e], reach[unsafe_offset=e]) or dgt(x[unsafe_offset=e], reach[unsafe_offset=d + e])
+    return gone
+
+
+@always_inline
 def _at(rows: _Rows, j: Int, p: StPtr, x: StPtr, d: Int) -> D64:
     """Corner j's weight at p: row j of the inverse over p - x, its last number the constant (the weight at x)."""
     var sum = rows[j * _CORNERS + d]
@@ -258,11 +269,13 @@ def _beside(rows: _Rows, weights: _Line, d: Int) -> Int:
 
 
 @always_inline
-def _across(rows: _Rows, plane: _Line, j: Int, points: StPtr, n: Int, x: StPtr, d: Int) -> Int:
+def _across[HIGH: Bool](rows: _Rows, high: _Line, plane: _Line, j: Int, points: StPtr, n: Int, x: StPtr, d: Int) -> Int:
     """The point that makes the simplex on the other side of the facet without corner j: of those on that side, the one the
-    plane turned about the facet meets first. -1: there is none, the facet is the hull's."""
+    plane turned about the facet meets first. -1: there is none, the facet is the hull's. HIGH: the basis has infinitely high
+    corners, whose plane `high` counts first (module note, THE START)."""
     var found = -1
     var least = D64_ZERO
+    var first = D64_ZERO
     var owed = dneg(_owed(rows, j, d))
     for s in range(n):  # the points
         var p = points.unsafe_offset(s * d)
@@ -274,23 +287,122 @@ def _across(rows: _Rows, plane: _Line, j: Int, points: StPtr, n: Int, x: StPtr, 
             var gap = dsub(p[unsafe_offset=e], x[unsafe_offset=e])
             over = dadd(over, dmul(gap, dsub(gap, plane[e])))
         var turn = ddiv(over, dneg(share))
-        if found < 0 or dlt(turn, least):
+        var sooner = found < 0 or dlt(turn, least)
+        comptime if HIGH:
+            var above = high[d]
+            for e in range(d):
+                above = dadd(above, dmul(high[e], dsub(p[unsafe_offset=e], x[unsafe_offset=e])))
+            var ahead = ddiv(above, share)
+            var tie = dmul(_TIE, dmax(D64_ONE, dmax(dabs(ahead), dabs(first))))
+            sooner = found < 0 or dlt(ahead, dsub(first, tie)) or (sooner and not dgt(ahead, dadd(first, tie)))
+            if sooner:
+                first = ahead
+        if sooner:
             found = s
             least = turn
     return found
 
 
 @always_inline
+def _planes(basis: Array[Int, _CORNERS], rows: _Rows, points: StPtr, n: Int, x: StPtr, d: Int, mut weights: _Line,
+            mut high: _Line, mut plane: _Line) -> Bool:
+    """The corners' weights at x, the plane over the infinitely high corners and the one over the points; whether the basis
+    has an infinitely high corner."""
+    var kept = False
+    for j in range(d + 1):  # the corners
+        weights[j] = rows[j * _CORNERS + d]
+        var height = D64_ONE
+        if basis[j] >= n:
+            kept = True
+        else:
+            height = D64_ZERO
+            var p = points.unsafe_offset(basis[j] * d)
+            for e in range(d):
+                var gap = dsub(p[unsafe_offset=e], x[unsafe_offset=e])
+                height = dadd(height, dmul(gap, gap))
+        for e in range(d + 1):
+            var part = dmul(height, rows[j * _CORNERS + e])
+            if basis[j] >= n:
+                high[e] = dadd(high[e], part)
+            else:
+                plane[e] = dadd(plane[e], part)
+    return kept
+
+
+@always_inline
+def _beyond(mut basis: Array[Int, _CORNERS], points: StPtr, n: Int, x: StPtr, own: StPtr, lack: D64, d: Int, mp: I32Ptr,
+            dst: StPtr):
+    """The place of the point `own` where a weight may lack `lack` of 0 (scipy's simplex_tolerance), from the basis under x, own's
+    nearest place in the cube: the infinitely high corners go, one after the other, each across its facet, which leaves
+    the simplex on the piece of the hull under own; then, while a weight lacks more, across the facet with the least one
+    that has a simplex behind it. No place where there is none, or where a weight is above 1 + `lack`."""
+    var rows = _Rows(fill=D64_ZERO)
+    var weights = _Line(fill=D64_ZERO)
+    for _ in range(256 + 64 * d):  # the simplices
+        _invert(rows, basis, points, n, x, d)
+        var high = _Line(fill=D64_ZERO)
+        var plane = _Line(fill=D64_ZERO)
+        var kept = _planes(basis, rows, points, n, x, d, weights, high, plane)
+        var leaves = -1
+        var found = -1
+        if kept:
+            for j in range(d + 1):  # the infinitely high corners: one has points across
+                if leaves < 0 and basis[j] >= n:
+                    found = _across[True](rows, high, plane, j, points, n, x, d)
+                    if found >= 0:
+                        leaves = j
+        else:
+            var tried = _Slots(fill=0)
+            for j in range(d + 1):
+                weights[j] = _at(rows, j, own, x, d)
+            for turn in range(d + 1):  # the facets that have own beyond them, the farthest first
+                var corner = -1
+                for j in range(d + 1):
+                    if tried[j] == 0 and dlt(weights[j], dneg(lack)) and (corner < 0 or dlt(weights[j], weights[corner])):
+                        corner = j
+                if corner < 0:
+                    if turn > 0:  # (each of them is the hull's)
+                        return
+                    for j in range(d + 1):  # nor may a weight be above 1 and the lack, as in scipy
+                        if dgt(weights[j], dadd(D64_ONE, lack)):
+                            return
+                    dst[unsafe_offset=0] = UInt64(1)
+                    for j in range(d + 1):
+                        dst[unsafe_offset=1 + j] = UInt64(Int(mp[unsafe_offset=basis[j]]))
+                        dst[unsafe_offset=2 + d + j] = weights[j]
+                    return
+                tried[corner] = 1
+                found = _across[False](rows, high, plane, corner, points, n, x, d)
+                if found >= 0:
+                    leaves = corner
+                    break
+        if leaves < 0:
+            return
+        basis[leaves] = found
+
+
+@always_inline
 def ic_facet(q: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
     """IC_FACET. The place of point q (interpolate/triangle_cells.mojo IC_MIX's words): 1 + 2 (D + 1) words at i2. i0 the i4
     points' measures in the order of IC_CURVE's keys, mp their rows, i3 their boxes (IC_BOXES), i1 the measures of the points
-    asked for, i5 D <= FACET_AXES."""
+    asked for, i5 D <= FACET_AXES. i6 above 0: the word that says how much of 0 a weight may lack (`_beyond`), so that the
+    nearest simplex's plane goes on to a point outside the points. i7 the points asked for as given, i8 how far they may lie
+    (`out_of_reach`)."""
     var d = a.i5
     var n = a.i4
     var boxes = (n + FACET_RUN - 1) // FACET_RUN
     var dst = w.unsafe_offset(a.i2).unsafe_offset(q * (3 + 2 * d))
     dst[unsafe_offset=0] = UInt64(0)
+    if out_of_reach(w.unsafe_offset(a.i7).unsafe_offset(q * d), w.unsafe_offset(a.i8), d):
+        return
     var x = w.unsafe_offset(a.i1).unsafe_offset(q * d)
+    var own = x
+    if a.i6 > 0:  # the search is for the nearest place in the cube, held where the place's words go
+        x = dst.unsafe_offset(1)
+        for e in range(d):
+            x[unsafe_offset=e] = own[unsafe_offset=e]
+            if not disnan(own[unsafe_offset=e]):
+                x[unsafe_offset=e] = dmax(D64_ZERO, dmin(D64_ONE, own[unsafe_offset=e]))
     for e in range(d):  # outside the cube: outside the hull
         if disnan(x[unsafe_offset=e]) or dlt(x[unsafe_offset=e], dneg(_TIE)) or dgt(x[unsafe_offset=e], dadd(D64_ONE, _TIE)):
             return
@@ -304,24 +416,7 @@ def ic_facet(q: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
         _invert(rows, basis, w.unsafe_offset(a.i0), n, x, d)
         var high = _Line(fill=D64_ZERO)  # the plane over the infinitely high corners, and the one over the points
         var plane = _Line(fill=D64_ZERO)
-        var kept = False
-        for j in range(d + 1):  # the corners
-            weights[j] = rows[j * _CORNERS + d]
-            var height = D64_ONE
-            if basis[j] >= n:
-                kept = True
-            else:
-                height = D64_ZERO
-                var p = w.unsafe_offset(a.i0).unsafe_offset(basis[j] * d)
-                for e in range(d):
-                    var gap = dsub(p[unsafe_offset=e], x[unsafe_offset=e])
-                    height = dadd(height, dmul(gap, gap))
-            for e in range(d + 1):
-                var part = dmul(height, rows[j * _CORNERS + e])
-                if basis[j] >= n:
-                    high[e] = dadd(high[e], part)
-                else:
-                    plane[e] = dadd(plane[e], part)
+        var kept = _planes(basis, rows, w.unsafe_offset(a.i0), n, x, d, weights, high, plane)
         # the ties: the plane is the height at the points of a sphere about half its slope, which reaches `reach` from x
         var centre = D64_ZERO
         var slope = D64_ONE
@@ -378,7 +473,7 @@ def ic_facet(q: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
             if not kept:
                 leaves = _beside(rows, weights, d)
             if leaves >= 0:
-                found = _across(rows, plane, leaves, w.unsafe_offset(a.i0), n, x, d)
+                found = _across[False](rows, high, plane, leaves, w.unsafe_offset(a.i0), n, x, d)
             if found < 0:
                 break
         var chosen = leaves >= 0
@@ -393,6 +488,9 @@ def ic_facet(q: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
         for e in range(d + 1):  # (its weight at x, for the last pivot of a search that runs out)
             weights[e] = dsub(weights[e], dmul(shares[e], ddiv(weights[leaves], shares[leaves]))) if e != leaves else weights[e]
         weights[leaves] = ddiv(weights[leaves], shares[leaves])
+    if a.i6 > 0:
+        _beyond(basis, w.unsafe_offset(a.i0), n, x, own, w[unsafe_offset=a.i6], d, mp, dst)
+        return
     var outside = D64_ZERO
     var real = -1
     for j in range(d + 1):

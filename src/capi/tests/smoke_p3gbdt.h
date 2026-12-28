@@ -108,7 +108,7 @@ static void p3gbdt_host_copy(int64_t family, int64_t state, const char *map_text
     }
     int64_t nbytes = (int64_t)scalars[7];
     ((char *)words)[nbytes] = '\0';
-    const char *keys[6] = {"loss", "text", "n_features_in", "approx_dim", "estimator", "category_map"};
+    const char *keys[6] = {"loss_function", "text", "n_features_in", "approx_dim", "estimator", "category_map"};
     int64_t kinds[6] = {P3GBDT_T, P3GBDT_T, P3GBDT_I, P3GBDT_I, P3GBDT_T, P3GBDT_T};
     double numbers[6] = {0, 0, (double)P3GBDT_D, 1.0, 0, 0};
     int64_t integers[6] = {0, 0, P3GBDT_D, 1, 0, map_as_array ? map_count : 0};
@@ -156,10 +156,10 @@ static void p3gbdt_host_copy(int64_t family, int64_t state, const char *map_text
 }
 
 static void p3gbdt_audit(const double *targets) {
-    /* (lane cases2: predict_classes = the argmax of predict_proba and get_leaf_values' count = the sum of
+    /* (lane cases2: predict's class = the argmax of predict_proba and get_leaf_values' count = the sum of
        get_tree_leaf_counts are the member case cases2_p3gbdt_logloss_classes_and_leaves; C at 7346f9a9e9) */
     /* the CPU copy of an RMSE model by name (kind word 6, imported through the member's one import body); its
-     * predict_classes refusal is the member case csmoke_b.p3gbdt_audit_rmse_predict_classes */
+     * refusal of prediction_type='Class' is the member case csmoke_b.p3gbdt_audit_rmse_predict_class */
     {
         int64_t family = -1, state = 0;
         p3gbdt_value rmse[2] = {{"n_estimators", P3GBDT_I, 5, NULL}, {"max_depth", P3GBDT_I, 2, NULL}};
@@ -213,10 +213,8 @@ static void smoke_p3gbdt(void) {
        lane cases2) */
     /* audit lane AUDIT-P3-M-GBDT: the exact copy (GradientBoosting.from_text, was HostGBDT) */
     p3gbdt_audit(targets);
-    /* the other libraries' names (bindings/mojolearn/_boosting_param_names.py): eta accepted (max_bin and
-       n_estimators / iterations refused are the member cases csmoke_b.p3gbdt_other_names_*). KEPT in C: `eta` is an
-       alias the core admits but the manifest does not list among GradientBoosting's params, so a member case naming
-       it would be refused by the generator (lane cases2) */
+    /* an alias through plain C (the schema's `aliases`, core/member_param_aliases.mojo): eta for learning_rate (max_bin
+       and n_estimators beside iterations refused are the member cases csmoke_b.p3gbdt_other_names_*) */
     {
         int64_t family = -1, state = 0;
         p3gbdt_value eta[1] = {{"eta", P3GBDT_F, 0.1, NULL}};

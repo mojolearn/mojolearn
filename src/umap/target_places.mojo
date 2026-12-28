@@ -28,14 +28,16 @@ from core.tails64 import log_gamma
 #: `target_metric` spellings are 2 more: core/schema/manifold.json)
 comptime UMAP_TARGET_ORDINAL = 12
 comptime UMAP_TARGET_COUNT = 13
+#: 'string', the third target that weighs the graph's own edges: umap/text_target.mojo
+comptime UMAP_TARGET_STRING = 14
 #: float32 holds every whole number up to here
 comptime _MOST_COUNT = Float32(16777216.0)
 
 
 @always_inline
 def umap_target_placed(metric: Int) -> Bool:
-    """Whether a target's metric is one of this file's."""
-    return metric == UMAP_TARGET_ORDINAL or metric == UMAP_TARGET_COUNT
+    """Whether a target's metric weighs the graph's own edges: the three above, whose codes are the highest."""
+    return metric >= UMAP_TARGET_ORDINAL
 
 
 def _count_steps(least: Int, greatest: Int, mean: Float64) -> List[Float64]:

@@ -1,17 +1,17 @@
 diff --git a/interpolate/tensor_cells.mojo b/interpolate/tensor_cells.mojo
 --- a/interpolate/tensor_cells.mojo
 +++ b/interpolate/tensor_cells.mojo
-@@ -36,7 +36,7 @@
+@@ -44,7 +44,7 @@
          var place = at
          for d in range(axes):
-             weight = dmul(weight, weights[Int(first[d] + digit[d])])
+             weight = dmul(weight, row_at[LENT](weights, lent, Int(first[d] + digit[d])))
 -            place += Int(digit[d]) * Int(steps[d])
 +            place += Int(digit[d]) * Int(steps[d]) if d > 0 else 0  # SABOTAGE (w806-tensor-place): the first axis stands still
          var c = w.unsafe_offset(c_at).unsafe_offset(place * curves).unsafe_offset(from_v)
          for v in range(count):  # this block's curves
              sums[v] = dadd(sums[v], dmul(weight, c[unsafe_offset=v]))
-@@ -185,7 +185,7 @@
-             weight = dmul(weight, weights[Int(first[d] + digit[d])])
+@@ -198,7 +198,7 @@
+             weight = dmul(weight, row_at[LENT](weights, lent, Int(first[d] + digit[d])))
              place += Int(digit[d]) * Int(w[unsafe_offset=a.i5 + d * TENSOR_HEAD + 2])
          w[unsafe_offset=a.i3 + q * a.i6 + term] = weight
 -        w[unsafe_offset=a.i7 + q * a.i6 + term] = UInt64(place)
@@ -19,7 +19,7 @@ diff --git a/interpolate/tensor_cells.mojo b/interpolate/tensor_cells.mojo
          var d = axes - 1
          while d >= 0:  # the next product
              digit[d] += 1
-@@ -228,7 +228,7 @@
+@@ -251,7 +251,7 @@
      var sum = D64_ZERO
      for j in range(a.i5):
          sum = dadd(sum, dmul(w[unsafe_offset=a.i1 + i * a.i5 + j], w[unsafe_offset=a.i2 + j]))

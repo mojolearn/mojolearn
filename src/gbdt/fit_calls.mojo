@@ -191,17 +191,17 @@ def xg_resident_predict(entry: EntryRef, handle: Int, x: Int, n_rows: Int, dst: 
 
 
 def xg_importances(entry: EntryRef, text: String, x: Int, n_rows: Int, n_input: Int, row_major: Bool,
-                   weights: Int, n_weights: Int, pairs: Int = 0, n_leaves: Int = 0) raises -> List[Float32]:
+                   weights: Int, n_weights: Int) raises -> List[Float32]:
     """`feature_importances_` of the model `text` fitted on the `n_rows` x
     `n_input` float32 rows at `x` (C order when `row_major`; the fit's own
     block, categorical columns as its dense codes) with `n_weights` (0 or
     n_rows) float32 sample weights at `weights`: n_input float32 (lane
     mf-imp6; the image computes it on its own column). The caller keeps its
-    buffers alive until this returns. `pairs` (audit w707a; 0: not asked)
-    takes the model's `n_leaves` leaves' exact weights, two uint32 each."""
+    buffers alive until this returns. (lane w1067: the room for the leaves'
+    weights that audit w707a added is gone with its one caller.)"""
     var dst = List[Float32](length=max(n_input, 1), fill=Float32(0.0))
-    var a: Array[Int, 5] = [Int(text.unsafe_ptr()), x, weights, Int(dst.unsafe_ptr()), pairs]
-    var p: Array[Int, 6] = [text.byte_length(), n_rows, n_input, 1 if row_major else 0, n_weights, n_leaves]
+    var a: Array[Int, 4] = [Int(text.unsafe_ptr()), x, weights, Int(dst.unsafe_ptr())]
+    var p: Array[Int, 5] = [text.byte_length(), n_rows, n_input, 1 if row_major else 0, n_weights]
     var f: Array[Float64, 6] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     var wrote = entry_ref_call(entry, entry_ref_op(entry, XG_IMPORTANCES), a, p, f)
     _ = text  # the image read the text through its address
@@ -290,9 +290,13 @@ def xg_fit_words(entry: EntryRef, row_major: Bool, addrs: List[Int], ints: List[
         var text = gbdt_string_at(sizes[5], sizes[0])
         var learn = List[Float64](length=sizes[3], fill=0.0)
         var test = List[Float64](length=sizes[4], fill=0.0)
-        var copy_addrs: List[Int] = [handle, 0, Int(learn.unsafe_ptr()), Int(test.unsafe_ptr())]
+        var notices = List[Float64](length=sizes[9], fill=0.0)
+        var copy_addrs: List[Int] = [
+            handle, 0, Int(learn.unsafe_ptr()), Int(test.unsafe_ptr()), Int(notices.unsafe_ptr()),
+        ]
         _ = entry_ref_call(entry, entry_ref_op(entry, XG_OUTCOME_COPY), copy_addrs, none, _none_f())
         var outcome = GbdtFitOutcome(text^, sizes[1], sizes[2] != 0, learn^, test^)
+        outcome.notices = notices^
         # the fit's boosting loop (`fit_loop_`, lane ab-loop-mode): three words
         outcome.fit_loop = FitLoop(sizes[6], sizes[7], sizes[8] != 0)
         return outcome^

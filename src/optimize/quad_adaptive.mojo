@@ -25,7 +25,8 @@ from core.host_parallel import host_parallelize
 from optimize.quad_column import QUAD_MOST_VALUES, QuadColumn
 from optimize.quad_rules import QuadRule, genz_malik_rule, gk_half, gk_rule, trapezoid_rule
 from optimize.quad_weights import (
-    CC_NODES, GK_NODES, WAVE_NODES, WEIGHT_CAUCHY, QuadWeight, WaveMoments, cc_nodes, gk_nodes, quad_weight_words,
+    CC_NODES, GK_NODES, WAVE_NODES, WEIGHT_CAUCHY, WEIGHT_COS, WEIGHT_NONE, WEIGHT_SIN, QuadWeight, WaveMoments,
+    cc_cosines, cc_nodes, gk_nodes, quad_wave_row, quad_weight_block, quad_weight_checks, quad_weight_words,
 )
 from optimize.quad_words import (
     CELL_DIM, QC_AT, QC_LEGENDRE, QC_LOG_LIFT, QC_LOG_PEAK, QC_POINTS, QC_RUN, QC_SAMPLE, QC_SUM, QR_CELL, QR_ONES,
@@ -134,13 +135,18 @@ def _part_sums[C: QuadColumn](mut c: C, end: Int, rule: RulePlace, program: Quad
     return _sums(c, a, count)
 
 
-def quad_values_sums[C: QuadColumn](mut c: C, end: Int, rule: RulePlace, var values: List[UInt64]) raises -> List[UInt64]:
-    """The same sums of values the driver has: the inner integrals at the nodes of an outer one."""
+def quad_values_sums[C: QuadColumn](mut c: C, end: Int, rule: RulePlace, var values: List[UInt64],
+                                    var weights: List[UInt64]) raises -> List[UInt64]:
+    """The same sums of values the driver has: the inner integrals at the nodes of an outer one. `weights`: the cells' own
+    rule words (QR_CELL)."""
     var count = len(values) // rule.n
-    var sums_at = end + len(values)
+    var weights_at = end + len(values)
+    var sums_at = weights_at + len(weights)
     c.room(end, sums_at + count * SUM_WORDS)
     c.put(end, values^)
-    return _sums(c, QuadArgs(0, end, 1, 0, rule.n, 1, rule.kind, rule.n1, rule.at, 0, 0, 0, sums_at), count)
+    if len(weights) > 0:
+        c.put(weights_at, weights^)
+    return _sums(c, QuadArgs(0, end, 1, 0, rule.n, 1, rule.kind, rule.n1, rule.at, 0, 0, weights_at, sums_at), count)
 
 
 def quad_program_at[C: QuadColumn](mut c: C, end: Int, program: QuadProgram, var inputs: List[UInt64]) raises -> List[UInt64]:
@@ -386,19 +392,214 @@ comptime LIMIT_ALL = 2
 
 
 struct QuadOwn(Copyable, Movable):
-    """One variable's own settings in nquad (lane w795: scipy's opts as a list): its tolerances, its limit, and its break
-    points, ascending."""
+    """One variable's own settings in nquad (lane w795: scipy's opts as a list): its tolerances, its limit, its break
+    points, ascending, and its weight (WEIGHT_*) with wvar's numbers and limlst."""
 
     var eps_abs: Float64
     var eps_rel: Float64
     var limit: Int
     var points: List[Float64]
+    var weight: Int
+    var wvar: List[Float64]
+    var limlst: Int
 
     def __init__(out self, eps_abs: Float64, eps_rel: Float64, limit: Int):
         self.eps_abs = eps_abs
         self.eps_rel = eps_rel
         self.limit = limit
         self.points = List[Float64]()
+        self.weight = WEIGHT_NONE
+        self.wvar = List[Float64]()
+        self.limlst = 50
+
+
+def _ask_weighted(weight: QuadWeight, asked: List[Float64], s: Int, mut which: List[List[Int]], mut first: List[Int],
+                  mut owner: List[Int], mut ask: List[Float64]):
+    """The intervals state s asks for, behind the round's others, each among those of its rule."""
+    first.append(len(owner))
+    for k in range(len(asked) // 2):  # small-loop(its one or two intervals)
+        which[0 if weight.nodes(asked[2 * k], asked[2 * k + 1]) == CC_NODES else 1].append(len(owner))
+        owner.append(s)
+        ask.append(asked[2 * k])
+        ask.append(asked[2 * k + 1])
+
+
+struct WeightedLevel(Movable):
+    """The integrations over a variable that has a weight, side by side (lane w1062): quad's, each over its own range. With
+    'alg*' and 'cauchy' one QawState each (`poles`). With 'cos' and 'sin' a batch of QagStates (`waves`, `of` whose each
+    is): one for a finite range, a group of cycles for one without an end, whose QawfState (`sums`) takes them in their
+    order once the batch is done and asks for the next group."""
+
+    var weights: List[QuadWeight]  # an integration
+    var mirrored: List[Bool]       # the integrand is read at -x: from -inf to b is from -b to inf
+    var sign: List[Float64]        # of the answer
+    var endless: List[Bool]
+    var result: List[Float64]
+    var abserr: List[Float64]
+    var codes: List[Int]
+    var poles: List[QawState]
+    var waves: List[QagState]
+    var of: List[Int]
+    var sums: List[QawfState]
+    var limit: Int
+    var limlst: Int
+    var made: Int
+    # the round: the intervals of each rule (0 Clenshaw and Curtis's, 1 Gauss and Kronrod's), the integrals of |f|
+    var which: List[List[Int]]
+    var measures: List[Float64]
+
+    def __init__(out self, own: QuadOwn, lo: List[Float64], hi: List[Float64], where: String) raises:
+        """quad's checks and first intervals for every range."""
+        self.weights = List[QuadWeight]()
+        self.mirrored = List[Bool]()
+        self.sign = List[Float64]()
+        self.endless = List[Bool]()
+        self.result = List[Float64](length=len(lo), fill=0.0)
+        self.abserr = List[Float64](length=len(lo), fill=0.0)
+        self.codes = List[Int](length=len(lo), fill=0)
+        self.poles = List[QawState]()
+        self.waves = List[QagState]()
+        self.of = List[Int]()
+        self.sums = List[QawfState]()
+        self.limit = own.limit
+        self.limlst = own.limlst
+        self.made = 0
+        self.which = List[List[Int]]()
+        self.which.append(List[Int]())
+        self.which.append(List[Int]())
+        self.measures = List[Float64]()
+        var wave = own.weight == WEIGHT_COS or own.weight == WEIGHT_SIN
+        for t in range(len(lo)):  # driver-loop: over the integrations of this level
+            quad_weight_checks(where, own.weight, own.wvar, lo[t], hi[t], own.eps_abs, own.limit, 50, own.limlst)
+            var a = min(lo[t], hi[t])
+            var b = max(lo[t], hi[t])
+            var turned = -1.0 if hi[t] < lo[t] else 1.0
+            if not wave:
+                self.weights.append(QuadWeight(own.weight, a, b, own.wvar[0],
+                                               0.0 if own.weight == WEIGHT_CAUCHY else own.wvar[1]))
+                self.mirrored.append(False)
+                self.sign.append(turned)
+                self.endless.append(False)
+                self.poles.append(QawState(a, b, own.weight == WEIGHT_CAUCHY, own.wvar[0], own.eps_abs, own.eps_rel, own.limit))
+                if a == b:  # scipy's answer without an evaluation
+                    self.poles[t].done = True
+                    self.poles[t].asked.clear()
+                continue
+            var omega = abs(own.wvar[0])
+            var mirrored = _infinite(a) and a < 0.0 and a != b
+            var endless = (mirrored or _infinite(b)) and a != b
+            var start = -b if mirrored else a
+            self.weights.append(QuadWeight(own.weight, start, start if endless else b, omega, 0.0))
+            self.mirrored.append(mirrored)
+            self.sign.append(-turned if own.weight == WEIGHT_SIN and (own.wvar[0] < 0.0) != mirrored else turned)
+            self.endless.append(endless)
+            self.sums.append(QawfState(own.eps_abs, own.limlst))
+            if not endless or omega == 0.0:  # (sin(0) = 0: nothing; `QuadNest._open` makes cos(0) = 1 a plain integral)
+                self.sums[t].done = True
+            if not endless and a != b:
+                var asked: List[Float64] = [a, b]
+                self.waves.append(QagState(asked^, False, own.eps_abs, own.eps_rel, own.limit, True, omega))
+                self.of.append(t)
+        if wave:
+            self._cycles(_FIRST_CYCLES)
+
+    def _cycles(mut self, group: Int):
+        """The next `group` cycles of every sum that is not done, into the batch."""
+        for t in range(len(self.sums)):  # driver-loop: over the integrations of this level
+            if self.sums[t].done:
+                continue
+            var omega = self.weights[t].p
+            var cycle = qp_mul(2.0 * floor(omega) + 1.0, 3.141592653589793) / omega
+            for g in range(group):  # small-loop(the cycles of a group)
+                var asked: List[Float64] = [self.weights[t].a + qp_mul(Float64(self.made + g), cycle),
+                                            self.weights[t].a + qp_mul(Float64(self.made + g + 1), cycle)]
+                self.waves.append(QagState(asked^, False, self.sums[t].tolerance(g), 0.0, self.limit, True, omega))
+                self.of.append(t)
+        self.made += group
+
+    def integration(self, o: Int) -> Int:
+        """The integration that state o of the round is of."""
+        return o if len(self.poles) > 0 else self.of[o]
+
+    def gather(mut self, mut first: List[Int], mut owner: List[Int], mut ask: List[Float64]):
+        """The intervals the states ask for, `owner` a state; none: every integration is done and has its answer."""
+        self.which[0].clear()
+        self.which[1].clear()
+        for s in range(len(self.poles)):  # driver-loop: over the integrations of this level
+            _ask_weighted(self.weights[s], self.poles[s].asked, s, self.which, first, owner, ask)
+        while len(self.poles) == 0:  # driver-loop: over the batches that need no evaluation
+            for s in range(len(self.waves)):  # driver-loop: over the batch
+                _ask_weighted(self.weights[self.of[s]], self.waves[s].asked, s, self.which, first, owner, ask)
+            if len(owner) > 0 or not self._next():
+                break
+            first.clear()
+
+    def _next(mut self) -> Bool:
+        """The batch is done: its answers taken, in order, and the next one opened; False: there is none."""
+        for s in range(len(self.waves)):  # driver-loop: over the batch
+            var t = self.of[s]
+            if self.endless[t]:
+                if not self.sums[t].done:
+                    self.sums[t].take(self.waves[s])
+                continue
+            self.result[t] = self.waves[s].result
+            self.abserr[t] = self.waves[s].abserr
+            self.codes[t] = self.waves[s].ier
+        self.waves.clear()
+        self.of.clear()
+        if self.made < self.limlst:
+            self._cycles(min(_CYCLES, self.limlst - self.made))
+        return len(self.waves) > 0
+
+    def settle(mut self, parts: List[QuadPart], first: List[Int]) raises:
+        """Each state takes its answers and chooses its next intervals."""
+        var poles = List[QawState]()
+        var waves = List[QagState]()
+        var measures = List[Float64]()
+        swap(poles, self.poles)  # (a task's words are the locals')
+        swap(waves, self.waves)
+        swap(measures, self.measures)
+        var count = len(poles) + len(waves)
+
+        def step(s: Int) {mut poles, mut waves, imm measures, imm parts, imm first}:
+            if len(poles) > 0:
+                if not poles[s].done:
+                    poles[s].take(parts, first[s])
+            elif not waves[s].done:
+                if not waves[s].started:
+                    waves[s].measure = measures[first[s]]
+                waves[s].take(parts, first[s])
+
+        host_parallelize(step, count, count * 2000)
+        swap(poles, self.poles)
+        swap(waves, self.waves)
+
+    def finish(mut self):
+        """Every integration's answer, error and code to `result`, `abserr` and `codes`."""
+        for t in range(len(self.poles)):  # driver-loop: over the integrations of this level
+            self.result[t] = self.poles[t].result
+            self.abserr[t] = self.poles[t].abserr
+            self.codes[t] = self.poles[t].ier
+        for t in range(len(self.sums)):  # driver-loop: over the integrations of this level
+            if self.endless[t]:
+                self.result[t] = self.sums[t].result
+                self.abserr[t] = self.sums[t].abserr
+                self.codes[t] = self.sums[t].ier
+        for t in range(len(self.result)):  # driver-loop: over the integrations of this level
+            self.result[t] = qp_mul(self.sign[t], self.result[t])
+
+    def nodes(self, turn: Int) -> List[Float64]:
+        """The nodes of rule `turn`, in the order of its words."""
+        var found = List[Float64]()
+        if turn == 0:
+            var cosines = cc_cosines()
+            for j in range(CC_NODES):  # small-loop(the 25 nodes)
+                found.append(cosines[j])
+            return found^
+        var half = gk_half(GK_NODES)
+        for j in range(GK_NODES):  # small-loop(the 15 nodes)
+            found.append(half[j] if j < 8 else -half[14 - j])
+        return found^
 
 
 struct QuadNest(Movable):
@@ -420,7 +621,12 @@ struct QuadNest(Movable):
     var neval: List[Int]  # for each answer of the program
     var abserr: Float64
     var codes: Int  # a bit an error code met
+    var cycle_codes: Int  # ... by a sum of cycles
+    var points_ignored: Bool  # a weighted variable was given break points
     var last: List[QagState]  # the outermost integrations'
+    var cc: RulePlace  # the rules of a weighted variable's intervals, and each variable's moments
+    var gk: RulePlace
+    var waves: List[WaveMoments]
 
     def __init__(out self, program: QuadProgram, var ends: List[QuadLimit], var args: List[UInt64], eps_abs: Float64,
                  eps_rel: Float64, limit: Int):
@@ -438,14 +644,40 @@ struct QuadNest(Movable):
         self.neval = List[Int](length=program.outputs, fill=0)
         self.abserr = 0.0
         self.codes = 0
+        self.cycle_codes = 0
+        self.points_ignored = False
         self.last = List[QagState]()
+        self.cc = RulePlace(QR_CELL, CC_NODES, CC_NODES, 1, 0)
+        self.gk = RulePlace(QR_CELL, GK_NODES, GK_NODES, 1, 0)
+        self.waves = List[WaveMoments]()
 
     def dims(self) -> Int:
         return len(self.ends) // 2
 
+    def _weigh[C: QuadColumn](mut self, mut c: C) raises:
+        """The rules of the weighted variables into the column's words, where there are any."""
+        var some = False
+        var wave = False
+        for k in range(len(self.own)):  # small-loop(the variables)
+            some = some or self.own[k].weight != WEIGHT_NONE
+            wave = wave or self.own[k].weight == WEIGHT_COS or self.own[k].weight == WEIGHT_SIN
+        if not some:
+            return
+        var nodes = List[Float64]()
+        if wave:  # the rule that makes the moments, read back once
+            legendre_rule(c, WAVE_NODES)
+            var words = c.take(0, 2 * WAVE_NODES)
+            for k in range(len(words)):  # small-loop(the rule's 128 numbers)
+                nodes.append(dv(words[k]))
+        for _ in range(len(self.own)):  # small-loop(the variables)
+            self.waves.append(WaveMoments(nodes.copy()))
+        self.cc = put_rule(c, self.kept, QuadRule(QR_CELL, CC_NODES, CC_NODES, 1, cc_nodes()))
+        self.gk = put_rule(c, self.kept, QuadRule(QR_CELL, GK_NODES, GK_NODES, 1, gk_nodes()))
+
     def integrate[C: QuadColumn](mut self, mut c: C) raises -> List[Float64]:
         """The outermost integration, whose rounds wait for those of the integrations inside it: a stack of levels, the
         outermost first. One integral for each answer of the program."""
+        self._weigh(c)
         self.gk21 = put_rule(c, self.kept, gk_rule(21, 1))
         self.gk15 = put_rule(c, self.kept, gk_rule(15, 1))
         var d = self.dims()
@@ -460,18 +692,34 @@ struct QuadNest(Movable):
                     var count = len(inside) // (d - stack[k].level)
                     stack.append(self._open(c, stack[k].level - 1, inside^, count))
                     continue
-                var parts = self._leaf(c, stack[k])
+                var parts: List[QuadPart]
+                if len(stack[k].weighted) == 0:
+                    parts = self._leaf(c, stack[k])
+                else:
+                    parts = self._weighted(c, stack[k], List[Float64]())
                 stack[k].settle(parts)
                 continue
             var values = stack[k].values()
-            for t in range(stack[k].count):  # driver-loop: over the integrations of this level
+            if len(stack[k].weighted) > 0:
+                ref own = stack[k].weighted[0]
+                for t in range(stack[k].count):  # driver-loop: over the integrations of this level
+                    self.abserr = max(self.abserr, own.abserr[t])
+                    if own.endless[t]:
+                        self.cycle_codes |= 1 << own.codes[t]
+                    else:
+                        self.codes |= 1 << own.codes[t]
+            for t in range(len(stack[k].states)):  # driver-loop: over the integrations of this level
                 self.abserr = max(self.abserr, stack[k].states[t].abserr)
                 self.codes |= 1 << stack[k].states[t].ier
             if k == 0:
                 swap(self.last, stack[0].states)
                 return values^
             _ = stack.pop()
-            var parts = self._outer(c, stack[k - 1], values)
+            var parts: List[QuadPart]
+            if len(stack[k - 1].weighted) == 0:
+                parts = self._outer(c, stack[k - 1], values)
+            else:
+                parts = self._weighted(c, stack[k - 1], values)
             stack[k - 1].settle(parts)
 
     def _end[C: QuadColumn](self, mut c: C, level: Int, side: Int, outer: List[Float64], count: Int) raises -> List[Float64]:
@@ -559,6 +807,17 @@ struct QuadNest(Movable):
         var change = List[Int](capacity=count)
         var shift = List[Float64](capacity=count)
         var sign = List[Float64](capacity=count)
+        var plain = mine.weight == WEIGHT_NONE
+        if mine.weight == WEIGHT_COS and len(mine.wvar) == 1 and mine.wvar[0] == 0.0:  # cos(0) = 1: with an end at infinity the plain integral, as quad's
+            for t in range(count):  # driver-loop: over the integrations of this level
+                plain = plain or _infinite(lo[t]) or _infinite(hi[t])
+            for t in range(count if plain else 0):  # driver-loop: over the integrations of this level
+                quad_weight_checks("mojolearn.integrate.nquad", mine.weight, mine.wvar, lo[t], hi[t], mine.eps_abs, mine.limit, 50,
+                                   mine.limlst)
+        if not plain:
+            var made = QuadLevel(level, self.dims() - 1 - level, count, states^, outer^, change^, shift^, sign^)
+            made.weighted.append(WeightedLevel(mine, lo, hi, "mojolearn.integrate.nquad"))
+            return made^
         for t in range(count):  # driver-loop: over the integrations of this level
             var a = min(lo[t], hi[t])
             var b = max(lo[t], hi[t])
@@ -592,11 +851,76 @@ struct QuadNest(Movable):
                                 + ") must be less than subinterval limit (" + String(mine.limit) + ")")
             change.append(kind)
             shift.append(from_)
-            states.append(QagState(asked^, cut, mine.eps_abs, mine.eps_rel, mine.limit))
+            var relative = mine.eps_rel if mine.weight == WEIGHT_NONE or kind == QT_NONE else 0.0
+            states.append(QagState(asked^, cut, mine.eps_abs, relative, mine.limit))
             if a == b:  # scipy's answer without an evaluation
                 states[t].done = True
                 states[t].asked.clear()
         return QuadLevel(level, self.dims() - 1 - level, count, states^, outer^, change^, shift^, sign^)
+
+    def _weighted[C: QuadColumn](mut self, mut c: C, mut own: QuadLevel, found: List[Float64]) raises -> List[QuadPart]:
+        """The answers of a round's intervals of a weighted variable's integrations, each by the rule of its weight
+        (`WeightedRounds.parts`): of the program where the variable is x0, else of the integrals over the variables
+        inside, `found` in the order `QuadLevel.inside` asked for them."""
+        ref level = own.weighted[0]
+        var answers = List[QuadPart](length=len(own.owner), fill=QuadPart(0.0, 0.0, 0.0, 0.0))
+        var measures = List[Float64](length=len(own.owner), fill=0.0)
+        var at = 0
+        for turn in range(2):  # small-loop(the two rules)
+            var rule = self.cc if turn == 0 else self.gk
+            var count = len(level.which[turn])
+            if count == 0:
+                continue
+            var half = List[Float64](capacity=count)
+            var cells = List[UInt64](capacity=count * (CELL_DIM + own.later + len(self.args)))
+            var kinds = List[QuadWeight](capacity=count)  # each interval's weight, its ends and its width's moments
+            var ends = List[Float64](capacity=2 * count)
+            var rows = List[Int](capacity=count)
+            for i in range(count):  # driver-loop: over a round's intervals
+                var k = level.which[turn][i]
+                var t = level.integration(own.owner[k])
+                var lo = own.ask[2 * k]
+                var hi = own.ask[2 * k + 1]
+                half.append(qp_mul(0.5, hi - lo))
+                kinds.append(level.weights[t])
+                ends.append(lo)
+                ends.append(hi)
+                rows.append(quad_wave_row(level.weights[t], lo, hi, self.waves[own.level]))
+                if own.level > 0:
+                    continue
+                var side = -1.0 if level.mirrored[t] else 1.0
+                cell_words(cells, qp_mul(side, qp_mul(0.5, lo + hi)), qp_mul(side, half[i]), 0.0, QT_NONE)
+                for v in range(own.later):  # small-loop(the later variables)
+                    cells.append(dw(own.outer[t * own.later + v]))
+                cells.extend(Span(self.args))
+                self.neval[0] += rule.n
+            var weights = quad_weight_block(kinds, ends, rows, self.waves[own.level], rule.n)
+            if turn == 0:  # an oscillation's |f|: the mean by the rule's |weights|, times the length
+                for i in range(count):  # driver-loop: over a round's intervals
+                    var sum = Float64(0.0)
+                    for j in range(rule.n):  # small-loop(the 25 weights)
+                        sum += abs(dv(weights[(3 * i + 1) * rule.n + j]))
+                    measures[level.which[turn][i]] = qp_mul(2.0, half[i]) / sum
+            var s: List[UInt64]
+            if own.level == 0:
+                s = quad_cells_sums(c, self.kept, rule, self.program, own.later + len(self.args), cells^, weights^)
+            else:
+                var values = List[UInt64](capacity=count * rule.n)
+                for _ in range(count * rule.n):  # driver-loop: over the nodes' integrals
+                    values.append(dw(found[at]))
+                    at += 1
+                s = quad_values_sums(c, self.kept, rule, values^, weights^)
+            for i in range(count):  # driver-loop: over a round's intervals
+                var k = level.which[turn][i]
+                var from_ = SUM_WORDS * i
+                if turn == 0:
+                    answers[k] = qp_difference_part(dv(s[from_]), dv(s[from_ + 1]), dv(s[from_ + 2]))
+                    measures[k] = qp_mul(measures[k], answers[k].size)
+                else:
+                    answers[k] = qp_gk_part(dv(s[from_]), dv(s[from_ + 1]), dv(s[from_ + 2]), dv(s[from_ + 3]), half[i])
+                    measures[k] = answers[k].size
+        swap(level.measures, measures)
+        return answers^
 
     def _leaf[C: QuadColumn](mut self, mut c: C, own: QuadLevel) raises -> List[QuadPart]:
         """The answers of a round's intervals of the innermost integrations: the 21 node rule on a finite range, the 15
@@ -625,7 +949,7 @@ struct QuadNest(Movable):
 
     def _outer[C: QuadColumn](self, mut c: C, own: QuadLevel, found: List[Float64]) raises -> List[QuadPart]:
         """The same answers when the values are the integrals over the variables inside, `found` in the order
-        `QuadLevel.inside` asked for them."""
+        `QuadLevel.inside` asked for them (a weighted level's: `_weighted`)."""
         var answers = List[QuadPart](length=len(own.owner), fill=QuadPart(0.0, 0.0, 0.0, 0.0))
         var at = 0
         var node = 0
@@ -648,7 +972,7 @@ struct QuadNest(Movable):
                         at += 1
                     values.append(dw(qp_mul(v, own.factor[node])))
                     node += 1
-            gk_parts(quad_values_sums(c, self.kept, rule, values^), half, which, own.owner, 1, answers)
+            gk_parts(quad_values_sums(c, self.kept, rule, values^, List[UInt64]()), half, which, own.owner, 1, answers)
         return answers^
 
 
@@ -669,6 +993,7 @@ struct QuadLevel(Movable):
     var ask: List[Float64]
     var which: List[List[Int]]  # 0 the 21 node rule's, 1 the 15 node one's
     var factor: List[Float64]  # of the values at the nodes of an outer round
+    var weighted: List[WeightedLevel]  # one where the variable has a weight, whose states these are then; else none
 
     def __init__(out self, level: Int, later: Int, count: Int, var states: List[QagState], var outer: List[Float64],
                  var change: List[Int], var shift: List[Float64], var sign: List[Float64]):
@@ -687,12 +1012,16 @@ struct QuadLevel(Movable):
         self.which.append(List[Int]())
         self.which.append(List[Int]())
         self.factor = List[Float64]()
+        self.weighted = List[WeightedLevel]()
 
     def gather(mut self):
         """The intervals the integrations ask for (none: every one is done)."""
         self.first.clear()
         self.owner.clear()
         self.ask.clear()
+        if len(self.weighted) > 0:
+            self.weighted[0].gather(self.first, self.owner, self.ask)
+            return
         self.which[0].clear()
         self.which[1].clear()
         for t in range(self.count):  # driver-loop: over the integrations of this level
@@ -705,6 +1034,9 @@ struct QuadLevel(Movable):
 
     def settle(mut self, parts: List[QuadPart]) raises:
         """Each integration takes its answers and chooses its next intervals."""
+        if len(self.weighted) > 0:
+            self.weighted[0].settle(parts, self.first)
+            return
         var states = List[QagState]()
         var first = List[Int]()
         swap(states, self.states)  # (a task's words are the locals')
@@ -717,7 +1049,10 @@ struct QuadLevel(Movable):
         host_parallelize(step, self.count, self.count * 2000)
         swap(states, self.states)
 
-    def values(self) -> List[Float64]:
+    def values(mut self) -> List[Float64]:
+        if len(self.weighted) > 0:
+            self.weighted[0].finish()
+            return self.weighted[0].result.copy()
         var v = List[Float64](capacity=self.count)
         for t in range(self.count):  # driver-loop: over the integrations of this level
             v.append(self.states[t].result * self.sign[t])
@@ -727,6 +1062,21 @@ struct QuadLevel(Movable):
         """The integrations inside, one a node of the round's intervals (two on the whole line: x and -x): this variable,
         then the later ones."""
         var places = List[Float64]()
+        if len(self.weighted) > 0:
+            ref own = self.weighted[0]
+            for turn in range(2):  # small-loop(the two rules)
+                var nodes = own.nodes(turn)
+                for i in range(len(own.which[turn])):  # driver-loop: over a round's intervals
+                    var k = own.which[turn][i]
+                    var t = own.integration(self.owner[k])
+                    var side = -1.0 if own.mirrored[t] else 1.0
+                    var centre = qp_mul(side, qp_mul(0.5, self.ask[2 * k] + self.ask[2 * k + 1]))
+                    var half = qp_mul(side, qp_mul(0.5, self.ask[2 * k + 1] - self.ask[2 * k]))
+                    for j in range(len(nodes)):  # small-loop(the rule's nodes)
+                        places.append(centre + qp_mul(half, nodes[j]))
+                        for v in range(self.later):  # small-loop(the later variables)
+                            places.append(self.outer[t * self.later + v])
+            return places^
         self.factor.clear()
         for turn in range(2):  # small-loop(the two rules)
             var n = 21 if turn == 0 else 15

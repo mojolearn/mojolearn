@@ -25,16 +25,19 @@ THE SPLIT, per subject (one subject per host task item; the subjects are indepen
 DIFFERENCES FROM lifelines 0.30, each where lifelines writes rows its own fitter refuses or that depend on the row
 order of other subjects: (1) a change at or after the final stop adds no interval (lifelines' `.loc[:final_stop]`
 keeps one AT the stop, a zero-length interval carrying the event, which CoxTimeVaryingFitter then refuses as a
-death on the day of entry); (2) a change before entry holds from entry (lifelines opens rows before the subject's
-first start); (3) a redundant change is judged against the same subject's previous change (lifelines compares with
+death on the day of entry); (2) a change before entry opens no row (lifelines opens rows before the subject's
+first start): a new covariate holds it from entry, and a shared name (below) has the base row's value there, as in lifelines'
+row at entry; (3) a redundant change is judged against the same subject's previous change (lifelines compares with
 the previous row of the whole sorted table, across subjects). With a base from `to_long_format` and changes inside
 (0, duration) the rows are lifelines' rows.
 THE COLUMNS (the C form has positions, not names): the output's base block is the long table's columns in their
-order; the covariates block is the change table's value columns in their order (lifelines merges by name: a
-change column named like a base column replaces it with overwrite=True; here a base column the caller wants
-updated is given among the change values and the base copy is simply not read).
-THE SUM (overwrite=False; lane w1047): `cv_cols` says which column of the long table has the name of each change column (its
-position, as id_col and the others are given; -1: none has, a new covariate); without it the names are the places, column j of
+order; the covariates block is the change table's value columns in their order. `cv_cols` says which column of the long table has
+the name of each change column (its position, as id_col and the others are given; -1: none has, a new covariate).
+THE REPLACEMENT (overwrite=True with cv_cols; lane w1061): for a shared name both blocks hold lifelines'
+`cv.combine_first(df)`, filled forward: at each breakpoint the change that falls there, else the value of the base row that
+starts there, else (that value is NaN) the interval before's. So a change holds until the next change or the next base row,
+whichever comes first. Without cv_cols nothing is shared: the covariates block holds the changes and the base columns are as given.
+THE SUM (overwrite=False; lane w1047): without cv_cols the names are the places, column j of
 the change values the j-th covariate column of the long table (its columns besides id, start, stop and event). For a shared name
 both blocks hold the sum, as lifelines' `cv.combine(df, s1 + s2, fill_value=0)` forms it: at each breakpoint the base value of a
 base row that starts there, else 0, plus the change that falls there, else 0. So a base column is 0 on an interval only a change
@@ -57,6 +60,11 @@ from survival.common import F64P, I32P, WP, tasks_for, sort_ids, SURV_NAN_WORD
 from survival.cox import stable_by_code
 from survival.cox_tv import encode_codes
 from survival.w64 import WP64, IP32, BP8, W_ZERO, W_ONE, wadd, wsub, wlt, wle, weq, wint, wp, ip, bp, f2w
+
+#: what `timeline_subject_fill` does with a change column that has a base column's name: nothing is shared, THE SUM, THE REPLACEMENT
+comptime TL_APART = 0
+comptime TL_ADDS = 1
+comptime TL_REPLACES = 2
 
 comptime _DELAY_TEXT = "ValueError: delay parameter must be equal to or greater than 0"
 
@@ -166,10 +174,11 @@ def timeline_admit(c: Int, id_col: Int, start_col: Int, stop_col: Int, event_col
 
 def covariate_timeline(base: F64P, n: Int, c: Int, id_col: Int, start_col: Int, stop_col: Int, event_col: Int,
                        cv_id: F64P, cv_time: F64P, cv_values: F64P, m: Int, q: Int, cumulative_sum: Bool,
-                       delay: Float64, names: Int = 0) raises -> Timeline:
+                       delay: Float64, names: Int = 0, replaces: Bool = False) raises -> Timeline:
     """lifelines `add_covariate_to_timeline` (module note, THE SPLIT): `base` the long table (n x c, row-major
     float64; id, start, stop and event columns by position), the changes as `cv_id`, `cv_time` (m each) and
-    `cv_values` (m x q). `names`: overwrite=False, the address of `timeline_names`' c words (THE SUM); 0 otherwise."""
+    `cv_values` (m x q). `names`: the address of `timeline_names`' c words (THE SUM, or with `replaces` THE REPLACEMENT);
+    0: nothing is shared."""
     timeline_admit(c, id_col, start_col, stop_col, event_col, delay)
     # the change rows that hold no NaN (lifelines' cv.dropna()), their delayed times
     var keep = List[Int8](length=max(m, 1), fill=Int8(0))
@@ -251,18 +260,24 @@ def covariate_timeline(base: F64P, n: Int, c: Int, id_col: Int, start_col: Int, 
     var obp = wp(Int(out.base.unsafe_ptr()))
     var ocp = wp(Int(out.covariates.unsafe_ptr()))
     var oep = wp(Int(out.enum.unsafe_ptr()))
-    var namep = wp(names if names != 0 else Int(out.enum.unsafe_ptr()))  # (read with overwrite=False alone)
+    var namep = wp(names if names != 0 else Int(out.enum.unsafe_ptr()))  # (read by THE SUM and THE REPLACEMENT alone)
 
     def fill(unit: Int) {imm k, imm k_chunk, imm ofp, imm bop, imm cop, imm brp, imm crp, imm ctp, imm kep,
                          imm bw, imm c, imm start_col, imm stop_col, imm event_col, imm cvw, imm q,
-                         imm cumulative_sum, imm obp, imm ocp, imm oep, imm names, imm namep}:
+                         imm cumulative_sum, imm obp, imm ocp, imm oep, imm names, imm namep, imm replaces}:
         # one covariates-in-force buffer per task, reset by each subject (lane care-survival: it was allocated per
         # subject)
         var current = List[UInt64](length=max(q, 1), fill=W_ZERO)
         var cur = wp(Int(current.unsafe_ptr()))
+        if names != 0 and replaces:
+            for s in range(unit * k_chunk, min((unit + 1) * k_chunk, k)):  # this task's subjects
+                timeline_subject_fill[TL_REPLACES](s, ofp[unsafe_offset=s], bop, cop, brp, crp, ctp, kep, bw, c, start_col,
+                                                   stop_col, event_col, cvw, q, cumulative_sum, obp, ocp, oep, cur, namep)
+            _ = len(current)
+            return
         if names != 0:
             for s in range(unit * k_chunk, min((unit + 1) * k_chunk, k)):  # this task's subjects
-                timeline_subject_fill[True](s, ofp[unsafe_offset=s], bop, cop, brp, crp, ctp, kep, bw, c, start_col, stop_col,
+                timeline_subject_fill[TL_ADDS](s, ofp[unsafe_offset=s], bop, cop, brp, crp, ctp, kep, bw, c, start_col, stop_col,
                                             event_col, cvw, q, cumulative_sum, obp, ocp, oep, cur, namep)
             _ = len(current)
             return
@@ -360,11 +375,40 @@ def _timeline_add(row: Int, c: Int, q: Int, names: WP64, base: WP64, base_row: I
         obp[unsafe_offset=row * c + col] = value
 
 
+@always_inline
+def _timeline_replace(row: Int, c: Int, q: Int, names: WP64, base: WP64, base_row: Int, starts: Bool, changes: Bool,
+                      carries: Bool, current: WP64, obp: WP64, ocp: WP64):
+    """Output row `row` with overwrite=True and cv_cols (THE REPLACEMENT, lane w1061): each column a change column names is the
+    change where one falls at the row's start (`changes`), else the value of the base row that starts there (`starts`), else,
+    with an interval before it (`carries`: of a subject that has changes), that interval's."""
+    for col in range(c):  # the long table's columns
+        var named = Int(names[unsafe_offset=col])
+        if named < 2:  # no change column has this name
+            continue
+        var value = base[unsafe_offset=base_row * c + col]
+        if changes:
+            value = current[unsafe_offset=named - 2]
+        elif carries and not (starts and weq(value, value)):
+            value = obp[unsafe_offset=(row - 1) * c + col]
+        ocp[unsafe_offset=row * q + named - 2] = value
+        obp[unsafe_offset=row * c + col] = value
+
+
+@always_inline
+def _timeline_share[SHARES: Int](row: Int, c: Int, q: Int, names: WP64, base: WP64, base_row: Int, starts: Bool, changes: Bool,
+                                 carries: Bool, current: WP64, obp: WP64, ocp: WP64):
+    """The shared names' values of output row `row`: THE SUM or THE REPLACEMENT."""
+    comptime if SHARES == TL_ADDS:
+        _timeline_add(row, c, q, names, base, base_row, starts, changes, current, obp, ocp)
+    else:
+        _timeline_replace(row, c, q, names, base, base_row, starts, changes, carries, current, obp, ocp)
+
+
 def timeline_names(c: Int, id_col: Int, start_col: Int, stop_col: Int, event_col: Int, q: Int, cumulative_sum: Bool,
                    given: List[Float64]) raises -> List[UInt64]:
-    """THE SUM's names, one word a column of the long table: 0 id, start, stop or event; 1 a covariate no change column shares;
-    2 + j the one change column j adds to. `given`: cv_cols, a position (or -1) for each change column; empty: the
-    places. Once per call with overwrite=False."""
+    """The names, one word a column of the long table: 0 id, start, stop or event; 1 a covariate no change column shares;
+    2 + j the one that has change column j's name. `given`: cv_cols, a position (or -1) for each change column; empty: the
+    places (THE SUM's). Once per call that shares names."""
     var names = List[UInt64](length=max(c, 1), fill=UInt64(1))
     for col in range(c):  # small-loop(the long table's columns)
         if col == id_col or col == start_col or col == stop_col or col == event_col:
@@ -399,14 +443,14 @@ def timeline_names(c: Int, id_col: Int, start_col: Int, stop_col: Int, event_col
 
 
 @always_inline
-def timeline_subject_fill[ADDS: Bool = False](
+def timeline_subject_fill[SHARES: Int = TL_APART](
         s: Int, at: Int, bop: IXP, cop: IXP, brp: IXP, crp: IXP, ctp: WP64, kep: IXP, base: WP64,
         c: Int, start_col: Int, stop_col: Int, event_col: Int, cv_values: WP64, q: Int,
         cumulative_sum: Bool, obp: WP64, ocp: WP64, oep: WP64, current: WP64, names: WP64):
     """Subject s's intervals into output rows at, at + 1, ... (THE SPLIT), in the order `timeline_subject_rows`
     counts. `current`: the calling task's (or device thread's) q-word buffer of the covariates in force, reset here.
-    Over binary64 words (one body for both columns, lane gpu-gaps). ADDS: overwrite=False (THE SUM, `_timeline_add`; it alone
-    reads `names`)."""
+    Over binary64 words (one body for both columns, lane gpu-gaps). SHARES: TL_ADDS (THE SUM) or TL_REPLACES (THE REPLACEMENT),
+    which alone read `names`."""
     var b0 = brp[unsafe_offset=2 * s]
     var b1 = brp[unsafe_offset=2 * s + 1]
     if b0 < 0:
@@ -425,8 +469,8 @@ def timeline_subject_fill[ADDS: Bool = False](
     var have_last = False
     var in_force_base = bop[unsafe_offset=b0]
     var prev_change = -1
-    var starts = False  # (ADDS) a base row starts at the open interval's start
-    var changes = False  # (ADDS) a change falls there
+    var starts = False  # (SHARES) a base row starts at the open interval's start
+    var changes = False  # (SHARES) a change falls there
     # the covariates in force: NaN (or 0 with cumulative_sum) before the first change
     var before = W_ZERO if cumulative_sum else SURV_NAN_WORD
     for j in range(q):  # the subject's starting values
@@ -456,9 +500,9 @@ def timeline_subject_fill[ADDS: Bool = False](
                 if not redundant and wle(tc, first) and row >= at:
                     for j in range(q):  # the first interval takes a change made at or before entry
                         ocp[unsafe_offset=row * q + j] = current[unsafe_offset=j]
-                    comptime if ADDS:
+                    comptime if SHARES != TL_APART:
                         changes = True
-                        _timeline_add(row, c, q, names, base, in_force_base, starts, True, current, obp, ocp)
+                        _timeline_share[SHARES](row, c, q, names, base, in_force_base, starts, True, False, current, obp, ocp)
                 continue
             t = tc
         else:
@@ -473,10 +517,11 @@ def timeline_subject_fill[ADDS: Bool = False](
             obp[unsafe_offset=row * c + event_col] = W_ZERO
             for j in range(q):  # the covariates in force after this time's change
                 ocp[unsafe_offset=row * q + j] = current[unsafe_offset=j]
-            comptime if ADDS:
+            comptime if SHARES != TL_APART:
                 starts = starts or not take_change
                 changes = changes or take_change
-                _timeline_add(row, c, q, names, base, in_force_base, starts, changes, current, obp, ocp)
+                _timeline_share[SHARES](row, c, q, names, base, in_force_base, starts, changes, row > at and c0 >= 0, current,
+                                        obp, ocp)
             continue
         # close the previous interval at t, open (t, next]
         if row >= at:
@@ -488,10 +533,11 @@ def timeline_subject_fill[ADDS: Bool = False](
         obp[unsafe_offset=row * c + event_col] = W_ZERO
         for j in range(q):  # the covariates in force
             ocp[unsafe_offset=row * q + j] = current[unsafe_offset=j]
-        comptime if ADDS:
+        comptime if SHARES != TL_APART:
             starts = not take_change
-            changes = take_change or (row == at and prev_change >= 0)  # (a change before entry holds from entry)
-            _timeline_add(row, c, q, names, base, in_force_base, starts, changes, current, obp, ocp)
+            changes = take_change  # (one before entry does not reach the base row's own value at entry)
+            _timeline_share[SHARES](row, c, q, names, base, in_force_base, starts, changes, row > at and c0 >= 0, current, obp,
+                                    ocp)
         oep[unsafe_offset=row] = wint(row - at + 1)
         last = t
         have_last = True

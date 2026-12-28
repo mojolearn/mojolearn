@@ -1,12 +1,11 @@
 diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
 --- a/x_neighbors/graph_fn_entry.mojo
 +++ b/x_neighbors/graph_fn_entry.mojo
-@@ -1009,7 +1009,7 @@
-     var coords = _lent_word(slots, a[unsafe_offset=0], n * d, q[unsafe_offset=0])
-     var request = SpatialGraphRequest(coords, n, source, n_neighs, radius, interval, lo, hi, percentile, set_diag,
-                                       transform, d, grid, n_rings)
--    if coords < 0:
-+    if coords < 0 and n < 0:  # SABOTAGE w911a-spatial-graphs-home (lane w911a): the graphs of lent points are host fields
+@@ -1006,6 +1006,6 @@ def _spatial_neighbors_made(a: _IP, request: SpatialGraphRequest) raises:
+     """The run and its answers: on the device for coordinates lent there, else host fields."""
+     var n = request.n
+-    if request.coords < 0:
++    if request.coords < 0 and n < 0:  # SABOTAGE w911a-spatial-graphs-home (lane w911a): the graphs of lent points are host fields
          _spatial_neighbors_lent(a, request)
-         slots.keep()
          return
+     var outcome = spatial_graph_run(_xn(a), request)

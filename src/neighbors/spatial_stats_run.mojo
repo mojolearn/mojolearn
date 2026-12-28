@@ -225,7 +225,7 @@ def spatial_nhood_run(driver: XnDriver, request: NhoodRunRequest) raises -> Nhoo
 # ------------------------------------------------------------------ co_occurrence
 @fieldwise_init
 struct CooccurRunRequest(Copyable, Movable):
-    """`co_occurrence`: the admitted points (n x 2 float32), the cluster codes (n int32), the given interval
+    """`co_occurrence`: the admitted points (n x dim float32), the cluster codes (n int32), the given interval
     (L float32, or 0 for L thresholds from Squidpy's `_find_min_max`) and K."""
     var coords: Int
     var labels: Int
@@ -233,6 +233,7 @@ struct CooccurRunRequest(Copyable, Movable):
     var n: Int
     var k: Int
     var steps: Int
+    var dim: Int
 
 
 struct CooccurOutcome(Movable):
@@ -253,6 +254,6 @@ def spatial_cooccur_run(driver: XnDriver, request: CooccurRunRequest) raises -> 
     var given = request.interval if request.interval != 0 else request.coords
     _ = xn_request_run(driver, XnOpRequest("spatial_cooccur",
         [request.coords, request.labels, given, Int(out.occ.unsafe_ptr()), Int(out.interval.unsafe_ptr())],
-        [request.n, request.k, request.steps, 1 if request.interval != 0 else 0],
+        [request.n, request.k, request.steps, 1 if request.interval != 0 else 0, request.dim],
         List[Float64]()))
     return out^

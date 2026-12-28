@@ -81,7 +81,8 @@ def spline_through[DEVICE: Bool](mut run: InterpRun[DEVICE], x_at: Int, t_at: In
     var order = n + left + right
     var curves = before * after
     run.system((3 * k + 1) * order, curves * order)
-    run.run[IC_COLLOCATION](order, 6 * (k + 1) * (k + 1), InterpArgs(t_at, x_at, 0, 0, order, k, left, n, orders_at))
+    run.run_spline[IC_COLLOCATION](order, 6 * (k + 1) * (k + 1),
+                                   InterpArgs(t_at, x_at, 0, 0, order, k, left, n, orders_at), k)
     run.run[IC_LINES](curves * order, 2, InterpArgs(0, y_at, 0, 0, n, order, left, left_at, right_at, after, curves, 0))
     if not run.solve_general(1, order, k, k, curves):
         return False
@@ -149,10 +150,10 @@ struct LeastSquares(Copyable, Movable):
         self.coefs_at += by
         self.end += by
 
-    def table[DEVICE: Bool](self, run: InterpRun[DEVICE], n: Int) raises:
+    def table[DEVICE: Bool](self, mut run: InterpRun[DEVICE], n: Int) raises:
         """The B-splines at the sites, for the n coefficients of the knots now at t_at."""
-        run.run[IC_BASIS](self.m, 6 * (self.k + 1) * (self.k + 1),
-                          InterpArgs(self.t_at, self.x_at, self.table_at, self.w_at, n, self.k))
+        run.run_spline[IC_BASIS](self.m, 6 * (self.k + 1) * (self.k + 1),
+                                 InterpArgs(self.t_at, self.x_at, self.table_at, self.w_at, n, self.k), self.k)
         var parts = _runs(self.m * (self.k + 1), n)
         var entries = (self.k + 1 + self.before * self.after) * n
         run.run[IC_NORMAL](entries * parts, 4 * IP_RUN,
@@ -257,16 +258,17 @@ def qr_solve[DEVICE: Bool](mut run: InterpRun[DEVICE], fit: LeastSquares, n: Int
     var triangles_at = turns_at + 2 * fit.m * wide
     var sides_at = triangles_at + units * wide * wide
     var chain_at = sides_at + units * wide * curves
-    run.run[IC_BASIS](fit.m, 6 * wide * wide, InterpArgs(fit.t_at, fit.x_at, fit.table_at, fit.w_at, n, k))
-    run.run[IC_QR_RUN](units, 4 * wide * wide * IP_RUN,
-                       InterpArgs(turns_at, 0, fit.table_at, 0, n, k, fit.m, runs, triangles_at))
-    run.run[IC_QR_SIDE](units * curves, 4 * wide * IP_RUN,
-                        InterpArgs(turns_at, fit.y_at, fit.table_at, fit.w_at, n, k, fit.m, runs, sides_at, fit.after, units))
+    run.run_spline[IC_BASIS](fit.m, 6 * wide * wide, InterpArgs(fit.t_at, fit.x_at, fit.table_at, fit.w_at, n, k), k)
+    run.run_spline[IC_QR_RUN](units, 4 * wide * wide * IP_RUN,
+                              InterpArgs(turns_at, 0, fit.table_at, 0, n, k, fit.m, runs, triangles_at), k)
+    run.run_spline[IC_QR_SIDE](units * curves, 4 * wide * IP_RUN,
+                               InterpArgs(turns_at, fit.y_at, fit.table_at, fit.w_at, n, k, fit.m, runs, sides_at,
+                                          fit.after, units), k)
     run.system(wide * n, curves * n)
     for first in range(0, units, _QR_STEPS):  # driver-loop: over the launches of the chain
         var last = min(first + _QR_STEPS, units)
-        run.run[IC_QR_CHAIN](1, 4 * wide * wide * wide * (last - first),
-                             InterpArgs(0, 0, triangles_at, chain_at, n, k, 0, runs, 0, 0, first, last))
+        run.run_spline[IC_QR_CHAIN](1, 4 * wide * wide * wide * (last - first),
+                                    InterpArgs(0, 0, triangles_at, chain_at, n, k, 0, runs, 0, 0, first, last), k)
         run.run[IC_QR_TURN](curves, 4 * wide * wide * (last - first),
                             InterpArgs(0, 0, sides_at, chain_at, n, k, units, runs, 0, 0, first, last))
     return run.solve_general(1, n, 0, k, curves)
@@ -313,14 +315,14 @@ def spline_around[DEVICE: Bool](mut run: InterpRun[DEVICE], x_at: Int, t_at: Int
     var words = InterpArgs(t_at, x_at, kept_at, y_at, order, k, kept, 0, 0, after, curves)
     if kept > 0:
         run.system((3 * half + 1) * kept, (curves + taken) * kept)
-        run.run[IC_WRAP_ROW](kept, 6 * (k + 1) * (k + 1), words)
+        run.run_spline[IC_WRAP_ROW](kept, 6 * (k + 1) * (k + 1), words, k)
         run.run[IC_LINES](curves * kept, 2, InterpArgs(0, y_at, 0, 0, n, kept, 0, 0, 0, after, curves, 0))
         if not run.solve_general(1, kept, half, half, curves + taken):
             return False
         run.run[IC_LINES]((curves + taken) * kept, 2,
                           InterpArgs(0, 0, 0, kept_at, 0, kept, 0, 0, 0, curves + taken, curves + taken, 1))
     run.system(taken * taken, curves * taken)
-    run.run[IC_WRAP_SMALL](taken * (taken + curves), 8 * (k + 1) * (k + 1), words)
+    run.run_spline[IC_WRAP_SMALL](taken * (taken + curves), 8 * (k + 1) * (k + 1), words, k)
     if not run.solve_full(1, taken, curves):
         return False
     run.run[IC_WRAP_JOIN]((order + k) * curves, 2 + 2 * taken,
@@ -477,7 +479,7 @@ def smooth_by_knots[DEVICE: Bool](mut run: InterpRun[DEVICE], fit: LeastSquares,
         fit.refine(run, n, 0)
         done.residual = _sum(fit.residuals(run, n))
         return done^
-    run.run[IC_JUMP](knots, 12 * (k + 1) * (k + 1), InterpArgs(fit.t_at, 0, fit.jumps_at, 0, n, k))
+    run.run_spline[IC_JUMP](knots, 12 * (k + 1) * (k + 1), InterpArgs(fit.t_at, 0, fit.jumps_at, 0, n, k), k)
     var search = WeightSearch()
     var going = True
     while going:  # driver-loop: over the weights tried

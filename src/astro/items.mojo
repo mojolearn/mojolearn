@@ -14,8 +14,8 @@ from astro.plan import (
     ASTRO_OP_ECEF_TO_GEODETIC, ASTRO_OP_TO_LOCAL, ASTRO_OP_FROM_LOCAL, ASTRO_OP_ECI_ROTATE, ASTRO_OP_EARTH_ROTATION,
     ASTRO_OP_HAVERSINE, ASTRO_OP_VINCENTY_INVERSE, ASTRO_OP_VINCENTY_DIRECT, ASTRO_OP_KEPLER_TO_STATE,
     ASTRO_OP_STATE_TO_KEPLER, ASTRO_OP_KEPLER_PROPAGATE, ASTRO_OP_PROPAGATE_RK4, ASTRO_OP_PROPAGATE_RK45,
-    ASTRO_OP_PROPAGATE_LEAPFROG, ASTRO_OP_GEODETIC_TO_ECEF_GIVEN, ASTRO_OP_ECEF_TO_GEODETIC_GIVEN, ASTRO_OP_TO_LOCAL_GIVEN,
-    ASTRO_OP_FROM_LOCAL_GIVEN,
+    ASTRO_OP_PROPAGATE_LEAPFROG, ASTRO_OP_PROPAGATE_RK23, ASTRO_OP_GEODETIC_TO_ECEF_GIVEN, ASTRO_OP_ECEF_TO_GEODETIC_GIVEN,
+    ASTRO_OP_TO_LOCAL_GIVEN, ASTRO_OP_FROM_LOCAL_GIVEN,
 )
 from astro.attitude import (
     quat_multiply_item, quat_rotate_item, quat_slerp_item, quat_to_matrix_item, matrix_to_quat_item,
@@ -26,6 +26,7 @@ from astro.geodesy import (
     earth_rotation_item, haversine_item, vincenty_inverse_item, vincenty_direct_item,
 )
 from astro.orbit import kepler_to_state_item, state_to_kepler_item, kepler_propagate_item, propagate_item
+from astro.orbit_ivs import propagate_ivs_item
 
 
 @always_inline
@@ -69,6 +70,8 @@ def astro_item[WHICH: Int](p0: FPtr, p1: FPtr, p2: FPtr, p3: FPtr, p4: FPtr, p5:
         state_to_kepler_item(p0, p1, p2, p3, p4, p5, p6, p7, iw, fw, i)
     elif WHICH == ASTRO_OP_KEPLER_PROPAGATE:
         kepler_propagate_item(p0, p1, p2, p3, p4, iw, fw, i)
+    elif WHICH >= ASTRO_OP_PROPAGATE_RK23:  # 'RK23', 'DOP853', 'Radau', 'BDF', 'LSODA'
+        propagate_ivs_item[WHICH](p0, p1, p2, p3, p4, p5, iw, fw, i)
     else:
         # the four propagators: METHOD 0 RK4, 1 RK45, 2 leapfrog, 3 Yoshida 4; slot 5 is the scratch slot
         propagate_item[WHICH - ASTRO_OP_PROPAGATE_RK4](p0, p1, p2, p3, p4, p5, iw, fw, i)

@@ -72,8 +72,8 @@ from optimize.milp_body import (
 )
 from optimize.primal_simplex_body import (
     PC_SUM, PS_BEGIN, PS_ENTER_FIN, PS_LEAVE_FIN, PS_LEAVE_PART, PS_NEXT, PS_OUT_FIN, PS_PI_PART, PS_PIVOT_FIN,
-    PS_PIVOT_REST, PS_SCAN_PART, PS_VERDICT, PsShape, opt_simplex_iscratch, opt_simplex_scratch, ps_cell, ps_clear_cell,
-    ps_cost_cell, ps_count, ps_ds, ps_dual_cell, ps_row_cell, ps_shape, ps_shape_cell, ps_span, ps_sx, ps_x_cell,
+    PS_PIVOT_REST, PS_SCAN_LEAST, PS_SCAN_PART, PS_VERDICT, PsShape, opt_simplex_iscratch, opt_simplex_scratch, ps_cell,
+    ps_clear_cell, ps_cost_cell, ps_count, ps_ds, ps_dual_cell, ps_row_cell, ps_shape, ps_shape_cell, ps_span, ps_sx, ps_x_cell,
 )
 from optimize.simplex_body import (
     LpWords, PI, PW, SxLayout, VI, VW, _layout_at, lp64_info_cell, lp64_row_cell, lp64_var_cell, lp_slice,
@@ -723,21 +723,22 @@ def drive_ps_row(mut d: LpDrive) raises:
     d.ps[PS_PIVOT_REST](0)
 
 
-def drive_ps_run(mut d: LpDrive, phase: Int) raises:
+def drive_ps_run(mut d: LpDrive, phase: Int, rule: Int) raises:
     """`_ps_run`: one phase's pivots, queued and settled as the dual simplex method's; how it ended is in the state."""
     d.ds[DS_RUN_BEGIN](0)
+    var scan = phase + rule * PS_SCAN_LEAST
     var since = 0
     while True:  # driver-loop: over the batches of queued pivots
         var now = d.ahead(since)
         for _ in range(now):  # driver-loop: over the pivots queued before the next read
             drive_ps_prices(d, phase)
             d.ds[DS_D_PART](DG_ALWAYS)
-            d.ps[PS_SCAN_PART](phase)
-            d.ps[PS_ENTER_FIN](0)
+            d.ps[PS_SCAN_PART](scan)
+            d.ps[PS_ENTER_FIN](rule)
             d.ds[DS_COL_PART](0)
             d.ds[DS_COL_FIN](0)
-            d.ps[PS_LEAVE_PART](0)
-            d.ps[PS_LEAVE_FIN](0)
+            d.ps[PS_LEAVE_PART](rule)
+            d.ps[PS_LEAVE_FIN](rule)
             drive_ps_row(d)
             d.ps[PS_PIVOT_FIN](1)
         since += now
@@ -768,18 +769,18 @@ def drive_ps_artificials_out(mut d: LpDrive) raises:
             return
 
 
-def drive_ps_solve(mut d: LpDrive, maxiter: Int) raises -> Int:
+def drive_ps_solve(mut d: LpDrive, maxiter: Int, rule: Int) raises -> Int:
     """`ps_solve`, line for line."""
     d.queued = 0
     d.ds[DS_CLEAR](maxiter)
     d.ps[PS_BEGIN](0)
-    drive_ps_run(d, 1)
+    drive_ps_run(d, 1, rule)
     d.ps[PS_VERDICT](0)
     d.state()
     if d.home[DS_STATUS] != Int32(0):
         return Int(d.home[DS_STATUS])
     drive_ps_artificials_out(d)
-    drive_ps_run(d, 2)
+    drive_ps_run(d, 2, rule)
     var status = Int(d.home[DS_STATUS])
     if status == 0:
         drive_ps_prices(d, 2)
@@ -927,13 +928,14 @@ def lp_drive_buffers(op: Int, ctx: DeviceContext, mut dc: DeviceBuffer[DType.uin
                      mut dig: DeviceBuffer[DType.uint64], mut dx: DeviceBuffer[DType.uint64],
                      mut dd: DeviceBuffer[DType.uint64], mut dinfo: DeviceBuffer[DType.uint64],
                      mut pib: DeviceBuffer[DType.int32], mut pfb: DeviceBuffer[DType.uint64], n: Int, mub: Int, meq: Int,
-                     batch: Int, maxiter: Int, depth: Int, crossover: Bool) raises:
+                     batch: Int, maxiter: Int, depth: Int, crossover: Bool, rule: Int) raises:
     """Operations 3, 7, 8 and 9 (`op`: optimize/words.mojo OPT_OP_SIMPLEX, _DUAL_SIMPLEX, _IPM, _MILP) for problems above
     the cost rule, over buffers of `ctx`'s device: each problem of the batch on the whole device, one after another (module
     note). The inputs (c, A_ub, b_ub, A_eq, b_eq, lb, ub, integrality), the plan words `pib` and the tolerance words
     `pfb` are the operation's own, as the one-thread kernels read them; x, the dual block and the info rows are
     written in full. Eleven distinct buffers: a block the problem has no rows of is a stand-in of its own, never a
-    second pointer to another. Waits once, after the last problem."""
+    second pointer to another. `rule`: the primal simplex method's pivot rule (SF_RULE's number), which the launches
+    carry. Waits once, after the last problem."""
     var m = mub + meq
     var a = LpArrays(dc, daub, dbub, daeq, dbeq, dlb, dub, dig, dx, dd, dinfo, pib, pfb)
     if op == OPT_OP_IPM:
@@ -993,7 +995,7 @@ def lp_drive_buffers(op: Int, ctx: DeviceContext, mut dc: DeviceBuffer[DType.uin
             d.meq = d.shape.rows()
             _lp_load_primal[PL_CLEAR](d, a, b,d.n + d.meq + 1)
             _lp_load_primal[PL_FILL](d, a, b,d.meq + n)
-            var status = drive_ps_solve(d, maxiter)
+            var status = drive_ps_solve(d, maxiter, rule)
             _lp_answer[LK_PRIMAL, LK_PRIMAL](d, a, b, status)
         ctx.synchronize()
         _ = d^

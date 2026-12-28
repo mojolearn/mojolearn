@@ -138,6 +138,7 @@ from core.member_param_tree import (
     SCHEMA_VALUE_TREE, member_param_json_texts, tree_grid_entries, tree_grid_value, tree_grid_listed, tree_nested_of,
     tree_nested_of_held, tree_param_groups, TreeGroup,
 )
+from core.member_param_aliases import schema_param_of
 from core.member_parsnip import parsnip_translate
 from core.meta_make_names import meta_make_serves, meta_make_values  # lane w28-compose: the maker functions
 from core.meta_make_names import meta_columns_tree, meta_columns_value  # lane w28-compose: ColumnTransformer entries
@@ -624,7 +625,8 @@ def _nested_clones(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
                 # W4 text put the fix in the verify's makes, which already make by name. One compare per copy
                 ref src_e = schema_estimator_ref(src[].record.index)[]
                 var made = (member_host_meta_new_named(src[].record.index, src_e, src[].record.keys, src[].record.values)
-                            if src_e.family == MEMBER_FAMILY_CAUSAL
+                            if src_e.family == MEMBER_FAMILY_CAUSAL or src_e.family == MEMBER_FAMILY_ENSEMBLE
+                            # (lane w1061: a meta-estimator given as a DRLearner's final model or featurizer, likewise)
                             else member_host_new_named(src[].record.index, src[].record.keys, src[].record.values))
                 var record = MemberSchemaRecord()
                 swap(record, made.record)
@@ -1262,10 +1264,9 @@ def member_host_nested_param(e: SchemaEstimator, keys: List[String], values: Lis
         var deepest = _newest_entry(handle)
         if not deepest[].record.named():
             return (-1, -1)
-        ref de = schema_estimator_ref(deepest[].record.index)[]
-        for j in range(len(de.params)):  # small-loop(the nested estimator's params)
-            if de.params[j].name == leaf:
-                return (deepest[].record.index, j)
+        var j = schema_param_of(schema_estimator_ref(deepest[].record.index)[], leaf)  # (its own name or an alias)
+        if j >= 0:
+            return (deepest[].record.index, j)
     except:
         pass
     return (-1, -1)

@@ -84,9 +84,11 @@ from std.memory import bitcast
 from core.host_parallel import host_parallelize
 
 from checks.numerics import ftz, identical_div, identical_log
-from metrics.ranking_area import ranking_area
+from core.ranking_area import ranking_area
 from neighbors.seam_knn import seam_host_knn_search  # the nbr stack's whole host search (seam 500), once per metric call
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.step_words import StepWords
+from core.trust_cells import trust_first_place, trust_given_distance  # lane w1050: the reads of a given matrix
 from metrics.host.metrics_oracle import (
     METRICS_ORACLE_HOST_SABOTAGE,
     PINNED_SUM_W,
@@ -512,11 +514,60 @@ def host_binary_ranking(
 # ===========================================================================
 
 
+@always_inline
+def _host_trust_distance[GIVEN: Bool](x: List[Float32], row: Int, other: Int, m: Int) -> Float32:
+    """The euclidean distance of two rows of X, or (GIVEN) their entry of a distance matrix."""
+    comptime if GIVEN:
+        return trust_given_distance(x[row * m + other], other == row)
+    else:
+        return host_l2sqrt_unexpanded(x, row, other, m)
+
+
+def _trust_total[GIVEN: Bool](x: List[Float32], emb_ind: List[UInt32], n: Int, m: Int, k1: Int) -> Int64:
+    """`trust_rank_kernel`'s sum: each embedded neighbour's place among the row's distances (ties to the lower row), what it
+    exceeds the k allowed by. The rows are split over the host's cores; the counts are integers, so the split moves no
+    bit."""
+    var tasks = max(host_predict_task_count_work(n, n * n * ((1 if GIVEN else m) + k1)), 1)
+    var chunk = host_predict_chunk(n, tasks)
+    var partials = List[Int64](length=tasks, fill=Int64(0))
+    var pp = StepWords[DType.int64](partials.unsafe_ptr())  # (one word a task)
+
+    def rows(t: Int) {imm x, imm emb_ind, imm pp, imm n, imm m, imm k1, imm chunk}:
+        var held = List[Float32](length=k1, fill=Float32(0.0))
+        var places = List[Int](length=k1, fill=0)
+        var sum = Int64(0)
+        for row in range(t * chunk, min(t * chunk + chunk, n)):
+            for e in range(k1):
+                held[e] = _host_trust_distance[GIVEN](x, row, Int(emb_ind[row * k1 + e]), m)
+                places[e] = Int(trust_first_place[GIVEN](held[e]))
+            for j in range(n):
+                var dj = _host_trust_distance[GIVEN](x, row, j, m)
+                for e in range(k1):
+                    var de = held[e]
+                    if dj < de or (dj == de and j < Int(emb_ind[row * k1 + e])):
+                        places[e] += 1
+            for e in range(k1):
+                sum += Int64(max(places[e] - k1 + 1, 0))
+        pp.store(t, sum)
+
+    if tasks <= 1:
+        rows(0)
+    else:
+        host_parallelize(rows, tasks)
+    var total = Int64(0)
+    for t in range(tasks):  # driver-loop: over the tasks' sums (integers: any order)
+        total += partials[t]
+    return total
+
+
 def host_trustworthiness(
     x: List[Float32], x_embedded: List[Float32], n: Int, m: Int, d: Int,
-    n_neighbors: Int, batch_size: Int,
+    n_neighbors: Int, batch_size: Int, given: Bool = False,
 ) raises -> Float64:
-    """`trustworthiness_score_traced` and `trustworthiness_rank_sum`."""
+    """`trustworthiness_score_traced` and `trustworthiness_rank_sum`. `given` (lane w1050): `x` holds the n x n distances
+    of the rows by another metric (m = n)."""
+    if given and (m != n or len(x) < n * n):
+        raise Error("ValueError: trustworthiness: the distances are not n x n")
     if batch_size < 1:
         raise Error("ValueError: trustworthiness: batchSize must be >= 1")
     if n_neighbors < 1:
@@ -543,28 +594,7 @@ def host_trustworthiness(
         x_embedded, n, x_embedded, n, d, k1, KNN_METRIC_FROM_IS_SQRT, True,
         emb_dist, emb_ind,
     )
-    var total = Int64(0)
-    var d_e = List[Float32](length=k1, fill=Float32(0.0))
-    var e_idx = List[Int](length=k1, fill=0)
-    var counts = List[Int32](length=k1, fill=Int32(0))
-    for row in range(n):
-        for e in range(k1):
-            var idx = Int(emb_ind[row * k1 + e])
-            e_idx[e] = idx
-            d_e[e] = host_l2sqrt_unexpanded(x, row, idx, m)
-            counts[e] = Int32(0)
-        for j in range(n):
-            var dj = host_l2sqrt_unexpanded(x, row, j, m)
-            for q in range(k1):
-                var de = d_e[q]
-                if dj < de or (dj == de and j < e_idx[q]):
-                    counts[q] = counts[q] + Int32(1)
-        var row_total = Int32(0)
-        for q in range(k1):
-            var tmp = counts[q] - Int32(k1) + Int32(1)
-            if tmp > Int32(0):
-                row_total += tmp
-        total += Int64(row_total)
+    var total = _trust_total[True](x, emb_ind, n, m, k1) if given else _trust_total[False](x, emb_ind, n, m, k1)
     var t = Float64(total)
     var nn = Float64(n)
     var kk = Float64(n_neighbors)

@@ -127,7 +127,8 @@ from umap.host.spectral_post_pass_host import host_spectral_post_pass
 from umap.host.output_metric_host import _words_f, _words_k, _words_u, host_om_layout, host_om_refine
 from umap.output_metric_words import OM_EUCLIDEAN
 from umap.spectral_components_math import SpectralInitReport
-from umap.target_places import umap_target_placed, umap_target_places
+from umap.host.text_target_host import host_text_intersection
+from umap.target_places import UMAP_TARGET_STRING, umap_target_placed, umap_target_places
 from umap.transform_rows import (
     TR_FLAGS,
     TR_OK,
@@ -800,6 +801,8 @@ def host_supervise_graph(
             far = Float64(2.5) * (Float64(1.0) / (Float64(1.0) - Float64(target_weight)))
         if target_kind == 1:
             return host_categorical_intersection(graph, target, far)
+        if target_metric == UMAP_TARGET_STRING:
+            return host_text_intersection(graph, target, far)
         return host_categorical_intersection[True](graph, umap_target_places(target, target_dims, target_metric), far)
     var tp = UMAPParams(n_neighbors=target_n_neighbors, n_components=2, random_seed=seed, metric=target_metric,
                         metric_arg=target_arg)

@@ -9,7 +9,8 @@ The door calls them in the order its inline code ran, so a request that two refu
 
     pca_fit_route(full, randomized, cols, caps)      dense (svd_solver='full' on 2+ features) and the 'full' arm's
                                                      capability refusal
-    pca_check_shape(route, rows, cols, mode)          the 2 x 2 minimum; the R-SVD's tall-matrix rule (not identical)
+    pca_check_shape(route, rows, cols)                the 2 x 2 minimum (a wide X takes the R-SVD of its transpose:
+                                                     x_decomp/svd_full.mojo `_pca_wide_basis`)
     pca_keep_mode(kind, randomized)                  0 an integer count, 1 a fraction, 2 'mle' (UNPACK gives the
                                                      n_components kind: PCA_KIND_*)
     pca_keep_plan(keep_mode, rows, cols, fraction, has_count, count)
@@ -23,7 +24,7 @@ Every moved decision, old site -> new site (each the door's expression, so no va
     dense                      `solver == "full" and cols >= 2`                 pca_fit_route
     randomized                 `solver == "randomized"`                         pca_fit_route (the door's bool)
     'full' arm missing         inline NotImplementedError                       pca_fit_route
-    too small / tall R-SVD     inline (pca_too_small)                           pca_check_shape
+    too small                  inline (pca_too_small)                           pca_check_shape
     keep_mode                  the branch order mle, float, else int            pca_keep_mode
     count, fraction refusals   inline per branch                                pca_keep_plan
     full / randomized limits   inline                                           pca_check_solver_count
@@ -56,13 +57,9 @@ def pca_fit_route(full: Bool, randomized: Bool, cols: Int, caps: Int) raises -> 
     return PCAFitRoute(dense, randomized)
 
 
-def pca_check_shape(route: PCAFitRoute, rows: Int, cols: Int, mode: Int) raises:
+def pca_check_shape(route: PCAFitRoute, rows: Int, cols: Int) raises:
     if rows < 2 or (route.randomized and cols < 2):
         raise Error(pca_too_small(rows, cols))
-    if route.dense and rows < cols and mode != 1:
-        raise Error("NotImplementedError: mojolearn PCA: svd_solver='full' needs at least as many samples as "
-                    + "features and got " + String(rows) + " x " + String(cols) + ". The dense route is an R-SVD, "
-                    + "which needs a tall matrix; pass svd_solver='covariance_eigh', which handles this shape")
 
 
 @always_inline

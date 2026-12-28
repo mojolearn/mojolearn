@@ -39,6 +39,7 @@ moves the q, k, v, o and MLP projections forward and every weight and
 activation gradient they reach.
 """
 
+from core.hostptr import copy_f32, f32_ptr
 from gemm.contract import GEMM_ORACLE_HOST_SABOTAGE
 from transformer.checks.transformer_fixture import (
     ScorePlant,
@@ -262,6 +263,26 @@ def transformer_host_forward(
     _ = st^
     _ = rope^
     return out^
+
+
+def transformer_host_attention_maps(
+    w: TransformerWeights, mut x: List[Float32], b: Int, l: Int, window: Int, parts: Int, maps: Int,
+) raises -> Int:
+    """The attention weights of one block over a whole sequence from position
+    0 (lane w1065; the device's: transformer/attention_maps.mojo): the block
+    forward's own stage `attn.weights`, B x n_heads x L x L float32 written at
+    `maps`; `x` (B x L x d_model) becomes the block's output, the next
+    layer's input. Returns the words written. `w` was admitted or refused by
+    its constructor, as `transformer_host_forward`'s."""
+    var cache = TransformerKVCache(b, w.dims, l, window)
+    var rope = build_rope_table_opts(w.dims, w.opts)
+    var st = transformer_block_oracle(w, x, b, l, cache, rope, ScorePlant.none(), parts, weights_admitted=True)
+    var cells = b * w.dims.n_heads * l * l
+    if len(st.attn_weights) != cells:
+        raise Error("transformer attention maps: internal length mismatch")
+    copy_f32(st.attn_weights.unsafe_ptr(), f32_ptr(maps), cells)
+    swap(x, st.residual2_out)
+    return cells
 
 
 # TOMBSTONE: MOJOLEARN_LLAMA_FAST_KV_STRIDE_CAP (NOISE, A/B round 1 NVIDIA L40S, job nvc-ab-20261119T125554Z-6f7afc: causal-lm-generate 0.90 from one pair with 3-8 percent drift, causal-lm-generate-smollm2 1.00, transformer-decode 0.98, samba-decode 1.02) HOST_KV_STRIDE_CAP (the host block moving stride-max_tokens caches whole in both directions) deleted 2026-11-19 by lane/fx-arm-cleanup; code recoverable at a7c89e7558.

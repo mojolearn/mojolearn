@@ -1,0 +1,9 @@
+diff --git a/medimg/reg_plan.mojo b/medimg/reg_plan.mojo
+--- a/medimg/reg_plan.mojo
++++ b/medimg/reg_plan.mojo
+@@ -40,4 +40,4 @@
+     def of(self, axis: Int) -> Int:
+         """Which of the sigmas is that axis'."""
+-        return axis if len(self.radius) > 1 else 0
++        return 0  # SABOTAGE w1064-first-sigma: every axis is smoothed by the first one's
+

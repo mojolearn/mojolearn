@@ -17,7 +17,7 @@ from std.memory import bitcast
 from core.d64_words import (
     D64, D64_HALF, D64_NAN, D64_ONE, D64_ZERO, dadd, dcanon, dfrom_int, dgt, disnan, dlt, dmax, dmin, dmul, dneg, dsub,
 )
-from core.spline_cells import SPLINE_WIDE, bs_basis, bs_interval, pw_segment
+from core.spline_cells import SPLINE_WIDE, bs_basis, bs_interval, bs_rows, pw_segment, row_at, row_put
 from decomposition.structured_cells import StPtr
 from interpolate.words import GRID_AXES, IP_BLOCK, InterpArgs, OUT_EDGE, OUT_EXTEND, TENSOR_HEAD, TENSOR_WIDE, ip_blocks
 
@@ -29,9 +29,10 @@ comptime _4_9 = bitcast[DType.uint64](Float64(4.0 / 9.0))
 
 
 @always_inline
-def _tensor_sum(w: StPtr, c_at: Int, at: Int, axes: Int, curves: Int, from_v: Int, count: Int,
-                weights: Array[UInt64, TENSOR_WIDE], first: Array[UInt64, GRID_AXES], sizes: Array[UInt64, GRID_AXES],
-                steps: Array[UInt64, GRID_AXES], mut sums: Array[UInt64, IP_BLOCK]):
+def _tensor_sum[LENT: Bool](w: StPtr, c_at: Int, at: Int, axes: Int, curves: Int, from_v: Int, count: Int,
+                            weights: Array[UInt64, TENSOR_WIDE], lent: StPtr, first: Array[UInt64, GRID_AXES],
+                            sizes: Array[UInt64, GRID_AXES], steps: Array[UInt64, GRID_AXES],
+                            mut sums: Array[UInt64, IP_BLOCK]):
     """The coefficients around place `at`, sizes[d] of them along axis d and steps[d] places apart, each times the product
     of its axes' weights (axis d's begin at first[d]), the last axis fastest: the sums of `count` curves from from_v on."""
     var digit = Array[UInt64, GRID_AXES](fill=UInt64(0))
@@ -42,7 +43,7 @@ def _tensor_sum(w: StPtr, c_at: Int, at: Int, axes: Int, curves: Int, from_v: In
         var weight = D64_ONE
         var place = at
         for d in range(axes):
-            weight = dmul(weight, weights[Int(first[d] + digit[d])])
+            weight = dmul(weight, row_at[LENT](weights, lent, Int(first[d] + digit[d])))
             place += Int(digit[d]) * Int(steps[d])
         var c = w.unsafe_offset(c_at).unsafe_offset(place * curves).unsafe_offset(from_v)
         for v in range(count):  # this block's curves
@@ -57,7 +58,7 @@ def _tensor_sum(w: StPtr, c_at: Int, at: Int, axes: Int, curves: Int, from_v: In
 
 
 @always_inline
-def ic_tensor(u: Int, a: InterpArgs, w: StPtr):
+def ic_tensor[LENT: Bool](u: Int, a: InterpArgs, w: StPtr, lent: StPtr):
     """IC_TENSOR. The derivative of the axes' orders of the tensor product of B-splines with the coefficients (the axes, V) at
     i1, at point q of the Q x i4 at i2: unit q blocks + b, V = i10 curves in blocks of IP_BLOCK, at i3, (Q, V). i5 the axes'
     heads (module note); i7 what a point outside an axis's [t[k], t[n]] takes: OUT_EXTEND the end piece, OUT_EDGE the value at
@@ -98,9 +99,10 @@ def ic_tensor(u: Int, a: InterpArgs, w: StPtr):
             flat = True
         else:
             var ell = bs_interval(t, k, n, x)
-            bs_basis(t, x, k, ell, nu, h)
-            for j in range(k + 1):
-                weights[used + j] = h[j]
+            bs_rows[LENT](t, x, k, ell, nu, h, lent.unsafe_offset(used))
+            comptime if not LENT:
+                for j in range(k + 1):
+                    weights[used + j] = h[j]
             at += (ell - k) * Int(head[unsafe_offset=2])
         used += k + 1
     if gone or flat:
@@ -108,13 +110,13 @@ def ic_tensor(u: Int, a: InterpArgs, w: StPtr):
             dst[unsafe_offset=v] = D64_NAN if gone else D64_ZERO
         return
     var sums = Array[UInt64, IP_BLOCK](fill=D64_ZERO)
-    _tensor_sum(w, a.i1, at, axes, a.i10, from_v, count, weights, first, sizes, steps, sums)
+    _tensor_sum[LENT](w, a.i1, at, axes, a.i10, from_v, count, weights, lent, first, sizes, steps, sums)
     for v in range(count):
         dst[unsafe_offset=v] = dcanon(sums[v])
 
 
 @always_inline
-def ic_tensor_piece(u: Int, a: InterpArgs, w: StPtr):
+def ic_tensor_piece[LENT: Bool](u: Int, a: InterpArgs, w: StPtr, lent: StPtr):
     """IC_TENSOR_PIECE. As IC_TENSOR for a piecewise tensor product polynomial: the coefficients (the axes' powers, the axes'
     pieces, V), the highest power first. A derivative is taken inside the piece that holds the point, each one half open but
     the last. i7 OUT_EXTEND the end pieces beyond the breakpoints, else NaN."""
@@ -148,21 +150,24 @@ def ic_tensor_piece(u: Int, a: InterpArgs, w: StPtr):
         steps[d] = head[unsafe_offset=5]
         at += piece * Int(head[unsafe_offset=2])
         var power = D64_ONE
+        comptime if LENT:  # (the frame's words are 0 from the start)
+            for p in range(min(nu, powers)):  # the powers that the derivative takes away
+                row_put[LENT](weights, lent, used + powers - 1 - p, D64_ZERO)
         for p in range(nu, powers):  # z^(p - nu) times the derivative's factor of z^p
             var factor = power
             for e in range(nu):
                 factor = dmul(factor, dfrom_int(p - e))
-            weights[used + powers - 1 - p] = factor
+            row_put[LENT](weights, lent, used + powers - 1 - p, factor)
             power = dmul(power, z)
         used += powers
     var sums = Array[UInt64, IP_BLOCK](fill=D64_ZERO)
-    _tensor_sum(w, a.i1, at, axes, a.i10, from_v, count, weights, first, sizes, steps, sums)
+    _tensor_sum[LENT](w, a.i1, at, axes, a.i10, from_v, count, weights, lent, first, sizes, steps, sums)
     for v in range(count):
         dst[unsafe_offset=v] = dcanon(sums[v])
 
 
 @always_inline
-def ic_tensor_row(q: Int, a: InterpArgs, w: StPtr):
+def ic_tensor_row[LENT: Bool](q: Int, a: InterpArgs, w: StPtr, lent: StPtr):
     """IC_TENSOR_ROW. Row q of the matrix of the products of B-splines at the points i2 (Q x i4) as a CSR matrix: its i6 values
     at i3, their columns at i7 and where the next row begins at i8 + q + 1 (int64 words). i5 the heads, their steps the
     coefficients' in row-major order."""
@@ -179,9 +184,10 @@ def ic_tensor_row(q: Int, a: InterpArgs, w: StPtr):
         var k = Int(head[unsafe_offset=3])
         var x = w[unsafe_offset=a.i2 + q * axes + d]
         var ell = bs_interval(t, k, Int(head[unsafe_offset=0]), x)
-        bs_basis(t, x, k, ell, 0, h)
-        for j in range(k + 1):
-            weights[used + j] = h[j]
+        bs_rows[LENT](t, x, k, ell, 0, h, lent.unsafe_offset(used))
+        comptime if not LENT:
+            for j in range(k + 1):
+                weights[used + j] = h[j]
         first[d] = UInt64(used)
         at += (ell - k) * Int(head[unsafe_offset=2])
         used += k + 1
@@ -189,7 +195,7 @@ def ic_tensor_row(q: Int, a: InterpArgs, w: StPtr):
         var weight = D64_ONE
         var place = at
         for d in range(axes):
-            weight = dmul(weight, weights[Int(first[d] + digit[d])])
+            weight = dmul(weight, row_at[LENT](weights, lent, Int(first[d] + digit[d])))
             place += Int(digit[d]) * Int(w[unsafe_offset=a.i5 + d * TENSOR_HEAD + 2])
         w[unsafe_offset=a.i3 + q * a.i6 + term] = weight
         w[unsafe_offset=a.i7 + q * a.i6 + term] = UInt64(place)
