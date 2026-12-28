@@ -261,6 +261,90 @@ def meta_semi_apart(labels: List[MemberLabels]) -> Bool:
     return False
 
 
+# WHERE THE LABEL -1 STANDS AMONG THE CLASSES OF ONE FIT. An admission knows it for the whole y; a fold may lack one of its
+# classes, or hold no -1, and each output of a multi-output y has its own. So whoever makes the fit says it with the fit:
+# the nested meta-estimator's fit option words begin with [META_KEPT_MARK, how many words follow this one, one list an
+# output: its length, then its words], each list `meta_unlabelled_kept`'s, or [0] for a y that holds no -1. The fit takes
+# them off its call before it reads any other word (ensemble/ensemble_member.mojo `_fit_begun`), so the plan store entry,
+# which every fold's fit shares, is never written by a fit.
+comptime META_KEPT_MARK: Float64 = -9.0e300
+
+
+def meta_kept_untell(mut plan: MemberPlan):
+    """`plan`'s fit option words without the ones `meta_kept_tell` put before them. One length test for a plan without."""
+    if len(plan.fit_options) < 2 or plan.fit_options[0] != META_KEPT_MARK:
+        return
+    var rest = List[Float64]()
+    for i in range(2 + Int(plan.fit_options[1]), len(plan.fit_options)):  # small-loop(the plan's own option words)
+        rest.append(plan.fit_options[i])
+    plan.fit_options = rest^
+
+
+def meta_kept_tell(mut plan: MemberPlan, kepts: List[List[Int]]):
+    """`plan`, the copy one fit is made with, told where the label -1 stands (`kepts`, one list an output of its y), before
+    any seeds it was given (core/seed_fit_words.mojo). Once per such fit: a few words."""
+    meta_kept_untell(plan)
+    var words = List[Float64]()
+    for j in range(len(kepts)):  # small-loop(the outputs)
+        words.append(Float64(len(kepts[j])))
+        for i in range(len(kepts[j])):  # small-loop(one output's words)
+            words.append(Float64(kepts[j][i]))
+    words.insert(0, Float64(len(words)))
+    words.insert(0, META_KEPT_MARK)
+    for i in range(len(plan.fit_options)):  # small-loop(the plan's own option words)
+        words.append(plan.fit_options[i])
+    plan.fit_options = words^
+
+
+def meta_kept_given(params: Int, count: Int) -> List[List[Int]]:
+    """The lists `meta_kept_tell` put before a fit's option words (`params` their address, `count` their number); none when
+    they do not begin so. Two compares for every other fit with option words."""
+    var kepts = List[List[Int]]()
+    if params == 0 or count < 2:
+        return kepts^
+    var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=params)
+    if words[0] != META_KEPT_MARK:
+        return kepts^
+    var at = 2
+    var end = 2 + Int(words[1])
+    while at < end:  # small-loop(the outputs)
+        var one = List[Int]()
+        for i in range(Int(words[at])):  # small-loop(one output's words)
+            one.append(Int(words[at + 1 + i]))
+        at += 1 + len(one)
+        kepts.append(one^)
+    return kepts^
+
+
+def meta_kept_narrow(kept: List[Int], held: List[Int32], ends: Bool, unlabelled: Bool) -> List[Int]:
+    """`kept` (`meta_unlabelled_kept`'s) for a fit on some of the rows: `held` the class codes they hold, ascending (empty:
+    all of them), [0] when they hold no -1. `ends`: the codes are of the labelled classes alone, and `unlabelled` says
+    whether a row has none; otherwise they are of every class, -1's among them. A few words, once per fold's fit."""
+    if len(kept) == 0 or kept[0] == 0:
+        return [0]
+    var u = 0  # the place of -1: the one no labelled class has
+    for i in range(1, len(kept)):  # small-loop(the labelled classes, ascending)
+        if kept[i] == u:
+            u += 1
+    var marked = unlabelled if ends else len(held) == 0
+    var places = List[Int]()
+    if len(held) == 0:
+        for i in range(1, len(kept)):  # small-loop(the labelled classes)
+            places.append(kept[i])
+    for c in range(len(held)):  # small-loop(the classes the rows hold)
+        var place = kept[1 + Int(held[c])] if ends else Int(held[c])
+        if place == u:
+            marked = True
+        else:
+            places.append(place)
+    if not marked:
+        return [0]
+    var out: List[Int] = [len(places) + 1]
+    for i in range(len(places)):  # small-loop(those classes, numbered with -1 among them)
+        out.append(i + (1 if places[i] > u else 0))
+    return out^
+
+
 def meta_semi_binary_refusal(count: Int) -> String:
     """A threshold classifier over an estimator that knows one class fewer than y's `count`, -1 among them: scikit-learn
     refuses more than two at the fit (`type_of_target`) and an estimator of one at every predict
