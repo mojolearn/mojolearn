@@ -328,8 +328,8 @@ def _d_gamma_front_lacks(a: D64, x: D64, given: Bool, s: D64, s_low: D64, front:
     a < 10; a (log(x / a) - (x - a) / a) above, from the quotient x / a in two words by its exact remainder and a - x by the exact
     sum, or for `given`, x = a (1 + s + s_low), as a log(1 + s + s_low) less a times s and s_low from s itself.
     THE ERROR: a times the two-word logarithm's. Below a = 10, 4e-17 of the tail. Above, 1e-15 a |s|^3 / 12 in Temme's band and 4e-18 a
-    outside it, while one last place of x moves the tail by 2^-53 a |s| of it at the least: the tail is that of a point within
-    a twelfth of a last place of x at every shape.
+    outside it (|s| >= 3/10), while one last place of x moves the tail by 2^-53 a |s| of it at the least: the tail is that of a
+    point within an eighth of a last place of x at every shape. (Out of the one-word prefix it was within some three.)
     Read for a far tail only (the note at the imports): 4 quotients, 3 fused steps and some 60 sums and products, where the
     series or the fraction beside it takes hundreds."""
     var k = 0
@@ -441,40 +441,35 @@ def _d_part_far(part: D64, level: D64, lacks: D64, far: Bool, log: Bool) -> D64:
 
 
 @always_inline
-def _d_gamma_part(a: D64, x: D64, series: Bool, log: Bool = False) -> D64:
+def _d_gamma_part(a: D64, x: D64, series: Bool, complement: Bool, log: Bool, given: Bool, s: D64, s_low: D64) -> D64:
     """P(a, x) by its series (`series`, for x < a + 1) or Q(a, x) by its continued fraction (for x >= a + 1), each over the
-    one prefix: ONE ARM for the two (the note at the imports), so an Apple kernel holds the prefix once.
-    A prefix below e^-32 is carried in two words (lane w982, the note at the imports; `_d_part_far`); `log`: the logarithm of
-    the value, the series' or the fraction's joined to the two-word prefix's (the far logarithm of `d_log_gamma_side`, which
-    was the one-word sum of the two). Everywhere else: the product it was, behind the compare it took."""
-    var part = _d_gamma_p_sum(a, x) if series else _d_gamma_q_fraction(a, x)
-    var lead = D64_ZERO
-    var front = _d_gamma_front_lead(a, x, lead)
+    one prefix: ONE ARM for the two (the note at the imports), so an Apple kernel holds the prefix once. Held to [0, 1], or for
+    `complement` 1 less it (0 where it is not below 1): P or Q, whichever is asked for.
+    `given` (audit w982a): a far value inside Temme's band at x = a (1 + s + s_low), P (`series`) or Q by the fraction of its side.
+    A prefix below e^-32 is carried in two words (lane w982, the note at the imports; `_d_part_far`), but for a complement, which is
+    1 there. `log`: the logarithm of the value, the series' or the fraction's joined to the two-word prefix's, at any depth.
+    Everywhere else: the product it was, behind the compare it took."""
+    var part: D64
+    if series and not given:
+        part = _d_gamma_p_sum(a, x)
+    else:
+        part = _d_gamma_fraction(a, x, dfma(a, s, dmul(a, s_low)) if given else dsub(x, a), series)
+    var plus = D64_ZERO
+    var minus = D64_ZERO
+    var front = _d_gamma_front_parts(a, x, given, s, plus, minus)
+    var v: D64
     comptime if is_apple_gpu():
         # (the exponential and the two-word term at one site each: the note at the imports)
-        var far = log or dlt(front, _FAR_LEVEL)
+        var far = log or (dlt(front, _FAR_LEVEL) and not complement)
         var lacks = D64_ZERO
         if far:
-            lacks = _d_gamma_lead_lacks(a, x, lead)
-        return _d_part_far(part, front, lacks, far, log)
+            lacks = _d_gamma_front_lacks(a, x, given, s, s_low, front, plus, minus)
+        v = _d_part_far(part, front, lacks, far, log)
     else:
-        if log or dlt(front, _FAR_LEVEL):
-            return _d_part_far(part, front, _d_gamma_lead_lacks(a, x, lead), True, log)
-        return dmul(part, dexp(front))
-
-
-@always_inline
-def _d_gamma_far_log(a: D64, x: D64, upper: Bool) -> D64:
-    """log Q(a, x) (`upper`) or log P(a, x) far out on its own side of a, at any depth: the prefix's logarithm in two words plus the
-    fraction's or the series' (`_d_gamma_part`'s `log`)."""
-    return _d_gamma_part(a, x, not upper, True)
-
-
-@always_inline
-def _d_gamma_pq_from(a: D64, x: D64, series: Bool, complement: Bool, log: Bool = False) -> D64:
-    """`_d_gamma_part` held to [0, 1], or for `complement` 1 less it (0 where it is not below 1): P or Q from the series or
-    the fraction, whichever is asked for. `log`: `_d_gamma_part`'s logarithm as it is."""
-    var v = _d_gamma_part(a, x, series, log)
+        if log or (dlt(front, _FAR_LEVEL) and not complement):
+            v = _d_part_far(part, front, _d_gamma_front_lacks(a, x, given, s, s_low, front, plus, minus), True, log)
+        else:
+            v = dmul(part, dexp(front))
     if log:
         return v
     if complement:
@@ -483,16 +478,28 @@ def _d_gamma_pq_from(a: D64, x: D64, series: Bool, complement: Bool, log: Bool =
 
 
 @always_inline
-def _d_gamma_q_fraction(a: D64, x: D64) -> D64:
-    """Q(a, x) over its prefix e^`_d_gamma_log_front` by the continued fraction (modified Lentz, for x >= a + 1)."""
-    var b = dsub(dadd(x, D64_ONE), a)
+def _d_gamma_fraction(a: D64, x: D64, over: D64, lower: Bool) -> D64:
+    """Q(a, x) over its prefix e^`_d_gamma_log_front` by its continued fraction for x >= a + 1, or for `lower` P(a, x) by its own for
+    x below a, `over` = x - a, both by the modified Lentz recurrence (NR 6.2):
+        Q  1 / (x - a + 1 + 1 (a - 1) / (x - a + 3 + 2 (a - 2) / (x - a + 5 + ..)))    (DLMF 8.9.2, its even part)
+        P  1 / (a - x + x / (a - x + 1 + 2 x / (a - x + 2 + 3 x / (a - x + 3 + ..))))
+    (P's: with g_n = integral_0^x (x - t)^n t^(a - 1) e^-t dt, one integration by parts gives n x g_(n - 1) = (a - x + n) g_n + g_(n + 1),
+    and x^a e^-x = (a - x) g_0 + g_1: the fraction of that recurrence.) Audit w982a: P's far values in Temme's band, whose series
+    takes sqrt(a) terms and was cut at 200,000 of them, 3e-4 of the far logarithm at a shape of 1e12.
+    THE BOUND ON THE TERMS IN THE BAND, where only a value below e^-32 reaches this function: n x / (a - x + n)^2 for P and n (a - n) /
+    (x - a + 2 n)^2 for Q are at most n / z^2, z^2 = (x - a)^2 / x for P and (x - a)^2 / a for Q, and both are at least 58 there (58 beside
+    x = a, 65 and 69 at the band's two ends), so each step gains what the normal tail's fraction gains at z (the note at the
+    imports): 17 terms, whatever a is. Outside it as before: some hundred.
+    x - a + 1 is formed from x - a (it was x + 1 - a, whose 1 a shape past 1e16 loses)."""
+    var b = dneg(over) if lower else dadd(over, D64_ONE)
+    var pace = D64_ONE if lower else D64_TWO
     var c = ddiv(D64_ONE, _TINY)
     var d = ddiv(D64_ONE, b)
     var h = d
     for i in range(1, _TERMS + 1):  # small-loop(continued-fraction terms of one scalar)
         var fi = dfrom_int(i)
-        var an = dneg(dmul(fi, dsub(fi, a)))
-        b = dadd(b, D64_TWO)
+        var an = dmul(fi, x if lower else dsub(a, fi))
+        b = dadd(b, pace)
         d = _clamp_tiny(dadd(dmul(an, d), b))
         c = _clamp_tiny(dadd(b, ddiv(an, c)))
         d = ddiv(D64_ONE, d)
