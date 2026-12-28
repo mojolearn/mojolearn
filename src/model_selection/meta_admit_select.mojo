@@ -106,6 +106,7 @@ from core.select_model_rule import SELECT_THRESHOLD_FITTED_L1  # lane w550-a2a: 
 # lane w983: the steps of a dotted importance_getter (`_hop`, `_pipe_hop`, `_dotted`)
 from core.meta_words import (
     META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR, META_SELF_TRAINING, META_FIXED_THRESHOLD, META_TUNED_THRESHOLD,
+    META_PARAM_SERVING, META_PARAM_RENEW_NESTED,  # (and an RFE over a search, nested: `_admit_rfe_with`)
 )
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH
 from core.member_state_table import member_state_find_held
@@ -898,6 +899,10 @@ def _admit_rfe_with(var clone: MetaNested, getter: String, var door: String, var
     # the plan store entry adopts the clone's own clones (a nested META's); on a raise everything is released
     var plan = meta_admit_plan(kind, renews, 0, 0, False, nested, List[Float64](), List[Int](), words^,
                                List[List[Int32]](), List[List[Int32]]())
+    if renews == META_RFE_RENEW_SEARCH:
+        # lane w983: a carrier of a search to the meta-estimator around it too, whose fit admits that search again with
+        # the others below it (model_selection/meta_admit_search.mojo `_renew_carriers_deep`)
+        plan.params[META_PARAM_SERVING] = META_PARAM_RENEW_NESTED
     try:
         meta_plan_rfe(meta_admit_handle(plan), run, base.refusal.copy(), base.hops.copy())
         # the Python fit's words for the values this construction took, raised by FIT where the door raises them

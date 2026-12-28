@@ -687,6 +687,7 @@ def meta_rfe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: I
     clone.name = name^
     clone.keys = keys^
     clone.values = values^
+    clone.source = handle  # (lane w983: a fitted RFE over a search nested in another meta-estimator: admitted again there)
     clone.owned.append(meta_admit_handle(minted))  # the RFE's plan store entry adopts it (`meta_admit_plan`)
     var nested = List[MetaNested]()
     var plan = MemberPlan()

@@ -143,7 +143,7 @@ from core.meta_words import (  # lane w941 (`msel_keeps_classes`)
     META_FROZEN, META_PIPE_CLASSIFIER, META_PARAM_COUNT, META_PARAM_KIND_RENEW, META_PARAM_RENEW_FROZEN,
     META_PARAM_RENEW_FROZEN_Y, META_SEARCH_CLASSIFIER, meta_kept_tell, meta_kept_narrow,
     META_CALIBRATED, META_VOTE_CLASSIFIER, META_STACK_CLASSIFIER, META_BAG_CLASSIFIER, meta_held_tell,
-    meta_output_places, meta_values_tell, meta_values_narrow,
+    meta_output_places, meta_values_tell, meta_values_narrow, META_RFE_CLASSIFIER,
 )
 from core.member_label_one import member_plan_label_one_narrow
 from core.member_notices import (
@@ -1448,7 +1448,8 @@ def _asks_held(plan: MemberPlan) -> Bool:
         return False
     var kind = Int(plan.params[0])
     return (kind == META_SEARCH_CLASSIFIER or kind == META_PIPE_CLASSIFIER or kind == META_CALIBRATED
-            or kind == META_VOTE_CLASSIFIER or kind == META_STACK_CLASSIFIER or kind == META_BAG_CLASSIFIER)
+            or kind == META_VOTE_CLASSIFIER or kind == META_STACK_CLASSIFIER or kind == META_BAG_CLASSIFIER
+            or kind == META_RFE_CLASSIFIER)
 
 
 def _output_places(plan: MselSearchPlan, j: Int, held: List[Int32]) -> List[Int32]:

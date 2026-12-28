@@ -682,7 +682,8 @@ comptime META_PARAM_RENEW_COMPARED = 3.0
 
 def meta_carrier_renews(plan: MemberPlan) -> Bool:
     """Whether a state on `plan` is a carrier of a nested search (`META_PARAM_RENEW_NESTED`; never a search, whose own
-    renew admits its base, nor an RFE, whose renew is `meta_rfe_renews`). Three compares."""
+    renew admits its base). An RFE or a SelectFromModel over a search is one to the meta-estimator around it (lane w983);
+    its own fit asks `meta_rfe_renews` first. Three compares."""
     if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) != META_PARAM_COUNT:
         return False
     var kind = Int(plan.params[0])
@@ -719,6 +720,7 @@ def meta_carrier_alone(plan: MemberPlan) -> Bool:
     return ((meta_carrier_renews(plan) or meta_carrier_compares(plan) or meta_values_renews(plan)
              or _kind_renew(plan, META_PIPE_CLASSIFIER, META_PARAM_RENEW_SEMI)) and not (
         meta_vote_renews(plan) or meta_columns_renews(plan) or meta_nested_names_renews(plan) or meta_more_renews(plan)
+        or meta_rfe_renews(plan)  # (an RFE over a search: scikit-learn's leaves a column y as it is)
         or _kind_renew(plan, META_PIPE_CLASSIFIER, META_PARAM_RENEW_LABELS | META_PARAM_RENEW_FROZEN)))
 
 

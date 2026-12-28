@@ -1585,6 +1585,7 @@ def meta_plan_nested_renew(handle: Int, u: Int, plan: MemberPlan, mask: Int) rai
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     var fresh = Int(plan.params[1]) if len(plan.params) >= 2 else 0
     var stale = 0
+    var hops = List[Float64]()
     shared_slot_lock(lock)
     try:
         var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
@@ -1610,8 +1611,13 @@ def meta_plan_nested_renew(handle: Int, u: Int, plan: MemberPlan, mask: Int) rai
         renewed.answers_sparse = entry[].plans[u].answers_sparse
         entry[].plans[u] = renewed^
         entry[].masks[u] = mask
+        hops = entry[].rfe_hops.copy()
     finally:
         shared_slot_unlock(lock)
+    if len(hops) > 1:
+        # lane w983: an RFE's: the tree its getter's path ends in computes the importances the rounds read (it ends in one
+        # or it does not: `meta_plan_leaf_importances` writes only the word of a tree)
+        _ = meta_plan_leaf_importances(plan, hops)
     meta_plan_release(stale)  # off the store's lock: the release takes it
 
 
@@ -2080,7 +2086,7 @@ def held_form(plan: MemberPlan) raises -> Bool:
                 return True
         elif kind == META_PIPE_CLASSIFIER:
             below.append(_plan_final(Int(at.params[1])))
-        elif kind == META_CALIBRATED:
+        elif kind == META_CALIBRATED or kind == META_RFE_CLASSIFIER:  # (lane w983: an RFE hands y on, `_rfe_run`)
             below.append(_plan_first(Int(at.params[1])))
         elif _hands_own_codes(kind):
             var parts = meta_plan_parts(Int(at.params[1]))
@@ -9229,6 +9235,14 @@ def _rfe_run(slot: _SlotPtr, call: _CallPtr, x: Int, n: Int, y: Int, weights: In
         for r in range(len(plan.seeded)):  # small-loop(the rounds and the final fit)
             meta_values_tell(plan.seeded[r], slot[].pipe_label_values)
         meta_values_tell(plan.member, slot[].pipe_label_values)
+    if classifier and len(slot[].held_told) > 2 and held_form(plan.member):
+        # and which of its admission's classes these rows hold, for a search below (as `_fit_pipe` tells its last step)
+        var places = List[Int32]()
+        for c in range(2, len(slot[].held_told)):  # small-loop(the classes its rows hold)
+            places.append(Int32(slot[].held_told[c]))
+        for r in range(len(plan.seeded)):  # small-loop(the rounds and the final fit)
+            meta_held_tell(plan.seeded[r], slot[].held_told[0], slot[].held_told[1], places)
+        meta_held_tell(plan.member, slot[].held_told[0], slot[].held_told[1], places)
     plan.refusal = slot[].refusal.copy()
     # A dotted importance_getter over a META base (lane mf-del5b): THE FORWARDED EXPORT's hops, as the
     # door's `_rfe_native` hands them (`plan.block` is then META_BLOCK_FORWARD).
