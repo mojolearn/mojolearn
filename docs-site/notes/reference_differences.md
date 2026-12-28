@@ -1,7 +1,7 @@
 # Differences from scikit-learn and SciPy
 
 Mojolearn follows scikit-learn and SciPy in names, parameters, their order, what a call returns and what the
-operation means mathematically. This page lists where it deliberately does something else. Each row's name has the
+operation means mathematically; for the subjects at the end of this page it follows the library named there. This page lists where it deliberately does something else. Each row's name has the
 details in its own entry of the [API reference](../api/index.rst).
 
 ## Rules that hold everywhere
@@ -149,3 +149,10 @@ A setting Mojolearn does not take is never ignored: the call raises an error tha
 | `stats.qmc.Sobol` | float64 points of `bits` bits | float32 points of 24 bits | the same points on every device |
 | `stats.qmc.PoissonDisk.random` after the box is full | adds a point without checking its distance | returns fewer points | every pair of points keeps the radius |
 | `cluster.hierarchy.to_tree` | one linked object per node | one object whose arrays hold every node | an object every language can hold |
+
+## shap
+
+| Name | shap | Mojolearn | Why |
+|---|---|---|---|
+| `KernelExplainer`, `PermutationExplainer` of a model whose answer for a row depends on the other rows of the call (a hidden Markov model, a `DummyClassifier` that draws) | the background rows of many feature coalitions are stacked in one call | each coalition's background rows are a call of their own | a coalition's value does not follow the coalitions evaluated before it |
+| `KernelExplainer.shap_values`: `l1_reg` | keeps at most 10 features by default | every feature has its value; only `'auto'`, `False` and `0` are taken | no feature is dropped |
