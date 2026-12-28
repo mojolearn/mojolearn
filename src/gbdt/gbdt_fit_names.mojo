@@ -24,7 +24,7 @@ a meta-estimator on an array) can never read a named constraint as another colum
 
 Cost: one parameter lookup per fit of a Gbdt state; for a dict by name, one scan of the fit's names per entry. Nothing
 in any loop of the fit. GPU-free; no state."""
-from core.member_schema_types import SchemaValue, SchemaEstimator, SCHEMA_VALUE_DICT
+from core.member_schema_types import SchemaValue, SchemaEstimator, SCHEMA_VALUE_DICT, SCHEMA_VALUE_TEXT
 from core.member_schema_text import schema_param_index
 
 #: The column index the packer writes for a feature given by name (no table has it: a compressed index holds at
@@ -32,6 +32,14 @@ from core.member_schema_text import schema_param_index
 comptime GBDT_NAMED_FEATURE = 1073741823
 #: The fit option word that holds the resolved entries' count; word 0 is the fit keyword `eval_at`'s.
 comptime GBDT_FIT_NAMES_AT = 1
+
+
+def gbdt_scoring_given(e: SchemaEstimator, finals: List[SchemaValue]) -> Bool:
+    """(lane w1068) Whether estimator `e` has a `scoring` and it is not 'loss' (HistGradientBoosting's): its fit then
+    reads the labels a scorer names (core/member_label_one.mojo), which the core's fit lends. One parameter lookup per
+    fit of a Gbdt state on labels."""
+    var j = schema_param_index(e, "scoring")
+    return j >= 0 and j < len(finals) and not (finals[j].kind == SCHEMA_VALUE_TEXT and finals[j].text == "loss")
 
 
 def gbdt_named_constraint_words(e: SchemaEstimator, finals: List[SchemaValue], names: List[String],

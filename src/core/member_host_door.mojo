@@ -130,6 +130,7 @@ from core.member_plan_cw import member_plan_cw_monotonic_refuse  # lane w652: th
 from core.member_abi import MemberCwGiven  # lane core-owed-f: the one GIVEN table holder (a nested plan's too)
 from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
 from gbdt.gbdt_fit_names import gbdt_named_constraint_words  # lane w1056: a constraint by column name (no learner code)
+from gbdt.gbdt_fit_names import gbdt_scoring_given  # lane w1068: early stopping by a scorer's name
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
 from core.member_result import member_result_shaped_by  # lane runtime-decisions (an output's "shape_block")
 from core.member_result import member_result_field_rows  # lane fix-convc-audit (a method's "field_block")
@@ -2207,7 +2208,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             options.append(Float64(len(fwd_cw)))
             for k in range(len(fwd_cw)):  # small-loop(the dict's spec words, once per fit)
                 options.append(fwd_cw[k])
+    var told_scorer = False  # (lane w1068) a boosting classifier whose early stopping reads a scorer of its labels
     if named >= 0 and plan.family == MEMBER_FAMILY_GBDT:
+        told_scorer = call.classes > 0 and gbdt_scoring_given(e, named_read.finals)
         # (lane w1056) a boosting class's monotone constraint given as a dict keyed by COLUMN NAMES: each name's
         # column among THIS fit's feature names (the C entry keeps them on the record before a Gbdt fit,
         # capi/mojolearn_core_capi.mojo `_feature_names_before_fit`), as the fit's option words behind `eval_at`'s
@@ -2229,7 +2232,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         call.params = Int(options.unsafe_ptr())
         call.param_count = len(options)
     var label_words = List[Float64]()
-    if plan.family == MEMBER_FAMILY_ENSEMBLE and call.classes > 0 and call.labels_told.rows == 0:
+    if (plan.family == MEMBER_FAMILY_ENSEMBLE or told_scorer) and call.classes > 0 and call.labels_told.rows == 0:
+        # (lane w1068: HistGradientBoostingClassifier's `scoring` reads them itself)
         # (lane w708c) a classifier meta-estimator hands its label words down to a nested linear classifier with a
         # `scoring` (core/member_label_one.mojo). Its fit-time admission says them first when it encoded the labels
         # (core/member_state_ops.mojo). Three compares for every other family, a scan of the classes for a META's fit

@@ -130,6 +130,8 @@ from core.holdout_split import holdout_count, holdout_mask
 from core.member_class_weight import MEMBER_CW_BALANCED, member_cw_rows  # (lane w1049) class_weight='balanced'
 from core.member_class_weight import member_cw_given_f64  # (lane w1056) a class_weight dict's lent table
 from core.member_abi import MEMBER_CW_GIVEN
+from core.member_label_one import member_label_words, member_label_words_read  # (lane w1068) a scorer's labels
+from core.member_labels_types import MemberLabels
 from gbdt.gbdt_fit_names import GBDT_NAMED_FEATURE, GBDT_FIT_NAMES_AT  # (lane w1056) a constraint by column name
 from gbdt.gbdt_sk_words import (
     GBDT_SK_WORDS as _SK_WORDS, GBDT_SK_W_MF_FORM as _SK_W_MF_FORM, GBDT_SK_W_MF_VALUE as _SK_W_MF_VALUE,
@@ -138,7 +140,8 @@ from gbdt.gbdt_sk_words import (
     GBDT_SK_W_MIN_DECREASE as _SK_W_MIN_DECREASE, GBDT_SK_W_CCP as _SK_W_CCP, GBDT_SK_W_WARM as _SK_W_WARM,
     GBDT_SK_W_HUBER as _SK_W_HUBER, GBDT_SK_W_SPLIT_FRACTION as _SK_W_SPLIT_FRACTION,
     GBDT_SK_W_LEAF_FRACTION as _SK_W_LEAF_FRACTION, GBDT_SK_W_INTERACTION as _SK_W_INTERACTION,
-    GBDT_SK_W_CLASS_WEIGHT as _SK_W_CLASS_WEIGHT, GBDT_SK_INTER_PAIRWISE as _SK_INTER_PAIRWISE,
+    GBDT_SK_W_CLASS_WEIGHT as _SK_W_CLASS_WEIGHT, GBDT_SK_W_SCORING as _SK_W_SCORING,
+    GBDT_SK_INTER_PAIRWISE as _SK_INTER_PAIRWISE,
     GBDT_SK_INTER_SINGLE as _SK_INTER_SINGLE, GBDT_SK_GB as _SK_GB, GBDT_SK_HGB as _SK_HGB,
     GBDT_SK_MF_ALL as _SK_MF_ALL, GBDT_SK_MF_COUNT as _SK_MF_COUNT, GBDT_SK_MF_FRACTION as _SK_MF_FRACTION,
     GBDT_SK_MF_SQRT as _SK_MF_SQRT, GBDT_SK_MF_LOG2 as _SK_MF_LOG2,
@@ -823,7 +826,8 @@ def _mint(words: _F64P, count: Int) raises -> Int:
                 or not (sk[_SK_W_SPLIT_FRACTION] >= 0.0 and sk[_SK_W_SPLIT_FRACTION] <= 1.0)
                 or not (sk[_SK_W_LEAF_FRACTION] >= 0.0 and sk[_SK_W_LEAF_FRACTION] < 1.0)
                 or not (sk[_SK_W_INTERACTION] >= 0.0 and sk[_SK_W_INTERACTION] <= 2.0)
-                or not (sk[_SK_W_CLASS_WEIGHT] == 0.0 or sk[_SK_W_CLASS_WEIGHT] == 1.0)):
+                or not (sk[_SK_W_CLASS_WEIGHT] == 0.0 or sk[_SK_W_CLASS_WEIGHT] == 1.0)
+                or not (sk[_SK_W_SCORING] >= 0.0)):
             raise Error("mojolearn: internal error (please report it): a " + _name(kind) + " member's scikit-learn words are out of range")
         head = at
     var copied = List[Float64](length=head, fill=0.0)
@@ -2162,6 +2166,14 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
         slot[].config.od = String("")
         slot[].config.od_pvalue = GBDT_UNSET
         slot[].config.od_wait = -1
+    elif slot[].sk[_SK_W_SCORING] != 0.0:
+        # (lane w1068) a scorer decides: the rule reads the scorer's own number, so no loss's factor
+        if slot[].config.constraints != "" and String(slot[].config.constraints.split(" ")[5]) != "0":
+            # (the bounded split search is the ordinary loop's; the stage driver, which scores, estimates leaves without
+            # bounds: gbdt/methods/stage_tree_body.mojo `stage_constraints_check`)
+            raise Error("NotImplementedError: " + _sk_name(slot) + ": early stopping by a scorer is not implemented "
+                + "with monotonic_cst; use scoring='loss', or leave monotonic_cst None")
+        slot[].config.od = String("sklearn_hgb")
     var form = Int(slot[].sk[_SK_W_MF_FORM])
     var k = cols
     if form == _SK_MF_COUNT:
@@ -2221,7 +2233,7 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         try:
             call[].eval_x = call[].x
             call[].eval_y = call[].y
-            _fit_body[I](slot, call, call[].weights)
+            _fit_body[I](slot, call, call[].weights, train_decides=True)
         finally:
             call[].eval_x = saved_ex0
             call[].eval_y = saved_ey0
@@ -2431,6 +2443,27 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(class_table)  # a lent float32 table's float64 words, read through their address by the rows step
 
 
+def _sk_scorer(slot: _SlotPtr, call: _CallPtr, weights: Int, train_decides: Bool, mut stage: GbdtStageOptions) raises:
+    """(lane w1068) HistGradientBoosting's `scoring` by a scorer's name, for a fit that stops early, as the stage
+    driver's options (gbdt/stage_scorer.mojo): the scorer's code, the rows' targets as the caller lent them (int32
+    class codes, or float32 targets), their weights at `weights` (0: none; class_weight's product too, as
+    scikit-learn's), and the label words of a classifier: those of the labels the core's fit lends
+    (`call.labels_told`), or of the codes themselves for a fit made on codes. Once per such fit."""
+    var classifier = slot[].kind == _KIND_CLASSIFIER
+    stage.score_code = Int(slot[].sk[_SK_W_SCORING])
+    stage.score_classes = max(call[].classes, 2) if classifier else 0
+    stage.score_held = not train_decides
+    stage.score_exponential = slot[].config.loss == "Poisson" or slot[].config.loss == "Gamma"
+    stage.score_y = call[].y.data
+    stage.score_weights = weights
+    stage.score_held_y = call[].eval_y.data
+    if classifier:
+        if call[].labels_told.rows > 0:
+            stage.score_told = member_label_words_read(call[].labels_told)
+        else:
+            stage.score_told = member_label_words(List[MemberLabels](), stage.score_classes)
+
+
 def _sk_early(slot: _SlotPtr, rows: Int, held_out: Int) -> Bool:
     """Whether a scikit-learn class's fit stops early (`_SK_W_EARLY`: on, or 'auto' above 10000 rows or with the
     `held_out` rows of an X_val given, as scikit-learn documents 'auto') with n_iter_no_change set. Lane w848
@@ -2440,10 +2473,11 @@ def _sk_early(slot: _SlotPtr, rows: Int, held_out: Int) -> Bool:
 
 
 def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: MemberMatrix,
-                                  weights_name: StaticString = "sample_weight") raises:
+                                  weights_name: StaticString = "sample_weight", train_decides: Bool = False) raises:
     """The fit of kinds 0 to 2 (`_fit`'s body, the door's `gbdt_fit`; `_sk_fit_split` runs it on its split).
     `eval_weights`: the held-out rows' weights (the rows the split set aside, or the caller's sample_weight_val; no
-    rows for unit weight), `weights_name` the argument they came from, which their refusal names."""
+    rows for unit weight), `weights_name` the argument they came from, which their refusal names. `train_decides`: the
+    held-out rows are the training rows themselves (validation_fraction=None)."""
     _whole(call)
     if call[].fit_output != 0:
         raise Error("TypeError: a Gbdt member has no fit output")
@@ -2715,6 +2749,9 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
             else:
                 stage.kept_test = Int(warm.test.unsafe_ptr())
                 stage.kept_tests = len(warm.test)
+    if slot[].early_on and slot[].sk[_SK_W_SCORING] != 0.0:
+        # (lane w1068) early_on: a scikit-learn class's fit, so it has its words
+        _sk_scorer(slot, call, w_addr if n_weights > 0 else 0, train_decides, stage)
     if stage.active():
         gbdt_add_stage_options(options, config.border, stage_options_text(stage))
     # The word lists move into the request by swap: moving the fields would leave
@@ -2738,7 +2775,7 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
             outcome.learn = List[Float64]()
             outcome.test = List[Float64]()
         scored = len(outcome.test) + len(warm.test) > 0
-    if n_weights > 0 and _sk_family(slot) != 0:
+    if n_weights > 0 and _sk_family(slot) != 0 and not stage.scored():  # (a scorer's value is weighted already)
         # the learner's curve is the weighted sum of the rows' losses over the ROW COUNT; scikit-learn's train_score_ is
         # their weighted average, over the summed weights
         var scale = Float64(rows) / weight_sum
@@ -2845,7 +2882,7 @@ def _warm_join(mut warm: _WarmPlan, mut outcome: GbdtFitOutcome, has_test: Bool)
         for i in range(1, len(outcome.test)):  # small-loop(the stages)
             if outcome.test[i] < outcome.test[best]:
                 best = i
-        outcome.best_iteration = best + lead
+        outcome.best_iteration = max(best + lead, 0)  # (a HistGradientBoosting curve begins with the starting point's)
 
 
 def _fit_feature_freq[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
@@ -3614,8 +3651,10 @@ def _sk_scores(slot: _SlotPtr, validation: Bool) raises:
         return
     ref loss = slot[].config.loss
     var factor = 1.0
-    if slot[].sk[_SK_W_HUBER] > 0.0:
-        factor = 1.0  # (lane w1049) the curve is the Huber loss itself, scikit-learn's factor 1
+    if slot[].sk[_SK_W_HUBER] > 0.0 or slot[].sk[_SK_W_SCORING] != 0.0:
+        # (lane w1049) the curve is the Huber loss itself, scikit-learn's factor 1; (lane w1068) or the negative of a
+        # scorer's own values
+        factor = 1.0
     elif loss == "MAE" or (family == _SK_GB and loss == "Logloss"):
         factor = 2.0
     elif family == _SK_HGB and loss == "RMSE":
