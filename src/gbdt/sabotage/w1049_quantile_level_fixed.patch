@@ -1,0 +1,8 @@
+--- a/gbdt/gbdt_schema.mojo
++++ b/gbdt/gbdt_schema.mojo
+@@ -870,4 +870,4 @@
+         v[_LOSS] = _text("Quantile")
+         var level = _host_value(e, finals, String("alpha") if family == _SK_GB else String("quantile"))
+-        v[_LOSS_ALPHA] = _float_value(_float_or(level, 0.9 if family == _SK_GB else 0.5))
++        v[_LOSS_ALPHA] = _float_value(0.5 if _is_none(level) else 0.5)  # SABOTAGE w1049-quantile-level-fixed: the quantile loss is fitted at the median whatever level the caller gave
+     elif family == _SK_HGB and _is(loss, "poisson"):

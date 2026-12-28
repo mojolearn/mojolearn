@@ -209,12 +209,12 @@ def tree_take(kind: Int, words: _F64P, count: Int) raises -> TreeState:
     var tail = count
     if words[unsafe_offset=4] != 0.0:
         if words[unsafe_offset=4] != 1.0:
-            raise Error("mojolearn: internal error (please report it): a tree's sample_weight travels as its values")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a tree's sample_weight travels as its values")
         var held = Int(words[unsafe_offset=5]) * Int(words[unsafe_offset=6])
         var packed = (held + 1) // 2
         tail = count - packed
         if held < 1 or tail < CX_TREE_WORDS:
-            raise Error("mojolearn: internal error (please report it): a tree's sample_weight words end early")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a tree's sample_weight words end early")
         state.weights = member_words_take_f32(Int(words), tail, held)
     var code = Int(words[unsafe_offset=2])
     var missing = MSPACE_FORM_NONE

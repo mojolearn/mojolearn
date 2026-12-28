@@ -53,6 +53,15 @@ comptime BODY_OBJ_LQ = 8
 comptime BODY_OBJ_EXPECTILE = 9
 comptime BODY_OBJ_TWEEDIE = 10
 comptime BODY_OBJ_HUBER = 11
+#: (lane w1049) scikit-learn's two losses the CatBoost list does not hold; 12 to 20 are the multi-output and ranking
+#: objectives (`gbdt/targets/kernel/pointwise_targets.mojo`, `gbdt/targets/ranking_options.mojo`).
+#: GAMMA: HistGradientBoostingRegressor(loss='gamma'), the half gamma deviance under the log link (sklearn/_loss/
+#: loss.py HalfGammaLoss): loss p + t exp(-p), negative gradient t exp(-p) - 1, hessian t exp(-p).
+comptime BODY_OBJ_GAMMA = 21
+#: EXPONENTIAL: GradientBoostingClassifier(loss='exponential'), AdaBoost's loss on a class code t in {0, 1}
+#: (sklearn/_loss/loss.py ExponentialLoss): loss e = exp(-p) for class 1 and exp(p) for class 0, negative gradient
+#: +e and -e, hessian e. The probability of class 1 is the sigmoid of TWICE the score (its half logit link).
+comptime BODY_OBJ_EXPONENTIAL = 22
 
 
 @always_inline
@@ -167,6 +176,13 @@ def target_score[objective: Int](
             return Float32(0.5) * mismatch * mismatch
         # `mismatch - 0.5 * alpha` in ONE rounding, the default build's fusion
         return alpha * identical_mul_add(Float32(-0.5), alpha, mismatch)
+    elif objective == BODY_OBJ_GAMMA:
+        # `p + t * exp(-p)` in one rounding (scikit-learn's closs_half_gamma, its constant terms left out as its
+        # `loss` leaves them)
+        return identical_mul_add(t, routed_exp(-p), p)
+    elif objective == BODY_OBJ_EXPONENTIAL:
+        # class 1: exp(-p); class 0: exp(p)
+        return routed_exp(-p if t > Float32(0.5) else p)
     else:
         return Float32(0.0)
 
@@ -229,6 +245,12 @@ def target_der[objective: Int](
         if abs(diff) < alpha:
             return diff
         return alpha if diff > Float32(0.0) else -alpha
+    elif objective == BODY_OBJ_GAMMA:
+        # `t * exp(-p) - 1` in one rounding
+        return identical_mul_add(t, routed_exp(-p), Float32(-1.0))
+    elif objective == BODY_OBJ_EXPONENTIAL:
+        var e = routed_exp(-p if t > Float32(0.5) else p)
+        return e if t > Float32(0.5) else -e
     else:
         return Float32(0.0)
 
@@ -313,6 +335,10 @@ def target_der2[objective: Int](
         if abs(diff) < alpha:
             return -Float32(HUBER_DER2)
         return Float32(0.0)
+    elif objective == BODY_OBJ_GAMMA:
+        return t * routed_exp(-p)
+    elif objective == BODY_OBJ_EXPONENTIAL:
+        return routed_exp(-p if t > Float32(0.5) else p)
     else:
         return Float32(0.0)
 

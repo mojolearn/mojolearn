@@ -1,17 +1,16 @@
 diff --git a/sequence/garch.mojo b/sequence/garch.mojo
-index 9fb68332d..5f9ab2dfd 100644
 --- a/sequence/garch.mojo
 +++ b/sequence/garch.mojo
-@@ -91,7 +91,7 @@ def garch_sigma2(par: FP, r: FP, n: Int, p: Int, o: Int, q: Int, backcast: Float
+@@ -558,7 +558,7 @@ def garch_recursion[G: Bool](par: FP, r: FP, n: Int, p: Int, o: Int, q: Int, bac
                  v = fma3(ld(par, loc), backcast, v)
              else:
                  var x = ld(r, t - 1 - j)
--                v = fma3(ld(par, loc), mul(x, x), v)
-+                v = add(v, mul(ld(par, loc), mul(x, x)))
+-                v = fma3(ld(par, loc), garch_shock[G](x, ge), v)
++                v = add(v, mul(ld(par, loc), garch_shock[G](x, ge)))
              loc += 1
          for j in range(o):
              if t - 1 - j < 0:
-@@ -105,7 +105,7 @@ def garch_sigma2(par: FP, r: FP, n: Int, p: Int, o: Int, q: Int, backcast: Float
+@@ -572,7 +572,7 @@ def garch_recursion[G: Bool](par: FP, r: FP, n: Int, p: Int, o: Int, q: Int, bac
              if t - 1 - j < 0:
                  v = fma3(ld(par, loc), backcast, v)
              else:

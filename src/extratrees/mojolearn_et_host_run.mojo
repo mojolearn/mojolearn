@@ -40,6 +40,9 @@ from ensemble.forest_host_groves_run import (
 )
 from ensemble.forest_fit_request import ForestFitArgs, XF_CAP_STRICT, fit_loop_put
 from ensemble.forest_entry import ForestImage, forest_entry_dispatch, forest_entry_publish
+# (lane w1048) criterion='absolute_error': a regressor fit asking it is the absolute-error grower's (`EtHostForest.fit`)
+from ensemble.forest_absolute_export import forest_absolute_asked
+from extratrees.absolute_error_host import et_absolute_host
 from ensemble.forest_entry_table import FOREST_TABLE_ET
 from core.native_descriptor_abi import NativeDescriptorError
 from extratrees.config_request import et_config_from as _config_from
@@ -347,6 +350,9 @@ struct EtHostForest(ForestImage):
             if row_major:
                 return et_host_fit_handle[True, True](args)
             return et_host_fit_handle[True, False](args)
+        # (lane w1048) criterion='absolute_error' (extratrees/absolute_error_host.mojo): two compares a regressor fit
+        if forest_absolute_asked(args):
+            return et_absolute_host(args, row_major)
         if row_major:
             return et_host_fit_handle[False, True](args)
         return et_host_fit_handle[False, False](args)

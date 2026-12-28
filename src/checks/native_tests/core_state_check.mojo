@@ -76,7 +76,13 @@ from core.member_state_ops import member_state_write_reaches  # lane w824
 from core.member_state_ops import _written_copy  # lane w784
 from core.member_state_table import member_state_keep_owned
 from core.member_meta_archive import meta_model_file_bytes, meta_model_load
-from core.state_copy_words import state_load_refusal
+from core.state_copy_words import state_load_refusal, state_attribute_refusal
+from core.member_abi import MEMBER_OP_OUTPUTS, MEMBER_OP_PREDICT
+from model_selection.msel_split_spec_run import msel_listed_sides_of_words
+from core.device_route import DEVICE_INSTALL
+from core.member_abi import MEMBER_BLOCK_SCALARS, MEMBER_OP_FREE
+from core.member_families import MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_SCALER
+from core.member_state_ops import member_state_new
 from core.seed_stream import seed_value_of
 from core.archive_member_common import archive_value_bool
 from core.verify_batch_shards import batch_source_light_write
@@ -2237,11 +2243,196 @@ def test_a_damaged_model_file_is_refused_as_the_file() raises:
     file is named as damaged or of another version, with the reason, and not as an error of the library; a refusal that is
     in the user's words already is raised as it is."""
     var said = state_load_refusal(String("KMeans"),
-        String("mojolearn: internal error (please report it): a KMeans member has no fitted block 7"))
+        String("ValueError: mojolearn core C API: mojolearn_member_*: a KMeans member has no fitted block 7"))
     require(said == "ValueError: mojolearn: the saved KMeans cannot be loaded: the file is damaged, or was saved by another "
             + "version of Mojolearn (a KMeans has no fitted block 7)", "a damaged file: '" + said + "'")
     var own = String("ValueError: mojolearn: the model bytes are malformed: block form 9")
     require(state_load_refusal(String("KMeans"), own) == own, "a refusal in the user's words was changed")
+
+
+def _raw_refusal(family: Int, words: List[Float64]) raises -> String:
+    """What mojolearn_member_new's body says to these construction words; "" when it makes the state (freed)."""
+    var said = String("")
+    try:
+        _drop(member_state_new(family, Int(words.unsafe_ptr()), len(words), DEVICE_INSTALL))
+    except error:
+        said = String(error)
+    _ = len(words)  # read through its address above
+    return said^
+
+
+def test_a_direct_caller_is_told_what_the_argument_should_be() raises:
+    """The words, blocks and block numbers a caller of the C functions mojolearn_member_* gives a member: each refusal is
+    a ValueError that says what the argument should be, never an error of the library to report. By hand: KMeans takes
+    eight words (seven given), a scaler's kinds are 0 and 1 (9 given), the KMeans scalars are four words (three given),
+    7 names no block, and a state of centers and scalars walks three blocks (centers, scalars, labels), so 9 is none."""
+    var head = String("ValueError: mojolearn core C API: mojolearn_member_*: ")
+    var seven: List[Float64] = [1.0, 0.0, 1.0, 300.0, 1e-4, 0.0, 0.0]
+    var said = _raw_refusal(MEMBER_FAMILY_KMEANS, seven)
+    require(said.startswith(head + "a KMeans member takes eight parameters (n_clusters, init"), "seven words: '" + said + "'")
+    var kind: List[Float64] = [9.0, 1.0, 1.0, 0.0, 1.0, 0.0]
+    said = _raw_refusal(MEMBER_FAMILY_SCALER, kind)
+    require(said == head + "unknown scaler member kind", "kind 9: '" + said + "'")
+    var eight: List[Float64] = [1.0, 0.0, 1.0, 300.0, 1e-4, 0.0, 0.0, 2.0]
+    var state = member_state_new(MEMBER_FAMILY_KMEANS, Int(eight.unsafe_ptr()), 8, DEVICE_INSTALL)
+    _ = len(eight)  # read through its address above
+    try:
+        var centers: List[Float32] = [0.5, 2.0]
+        var three: List[Float64] = [0.0, 1.0, 1.0]
+        var four: List[Float64] = [0.0, 1.0, 1.0, 1.0]
+        said = String("")
+        try:
+            _import_part(state, MEMBER_BLOCK_SCALARS, three, False)
+        except error:
+            said = String(error)
+        require(said.startswith(head + "the KMeans scalars block is four host float64 words"), "three scalars: '" + said + "'")
+        said = String("")
+        try:
+            _import_part(state, 7, centers, False)
+        except error:
+            said = String(error)
+        require(said == head + "a KMeans member has no fitted block 7", "block 7: '" + said + "'")
+        _import_part(state, MEMBER_BLOCK_FAMILY, centers, False)
+        _import_part(state, MEMBER_BLOCK_SCALARS, four, True)
+        said = String("")
+        try:
+            var entry = member_state_find(state)
+            var ask = member_call_of(entry[].plan, entry[].state)
+            ask.block = 9
+            ask.flags = MEMBER_BLOCK_BY_INDEX
+            _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, ask)
+        except error:
+            said = String(error)
+        require(said == head + "a KMeans member has 3 fitted blocks", "block number 9: '" + said + "'")
+    finally:
+        _drop(state)
+
+
+def test_an_unkept_attribute_is_refused_by_its_name() raises:
+    """core/state_copy_words.mojo `state_attribute_refusal`: a member that has no array for a fitted attribute is Python's
+    AttributeError by the attribute's name, with no block number in it; a refusal in the user's words and an error of
+    the library are raised as they are."""
+    var said = state_attribute_refusal(String("KMeans"), String("inertia_"),
+        String("ValueError: mojolearn core C API: mojolearn_member_*: a KMeans member has no fitted block 7"))
+    require(said == "AttributeError: 'KMeans' object has no attribute 'inertia_': this fit does not keep it",
+            "an attribute without an array: '" + said + "'")
+    var own = String("NotFittedError: This KMeans instance is not fitted yet.")
+    require(state_attribute_refusal(String("KMeans"), String("inertia_"), own) == own, "a state without a fit was reworded")
+    var bug = String("mojolearn: internal error (please report it): null call address")
+    require(state_attribute_refusal(String("KMeans"), String("inertia_"), bug) == bug, "an error of the library was hidden")
+
+
+def _asked(name: String, operation: Int, flags: Int, block: Int) raises -> String:
+    """What a state of the class `name` with no fit answers to a member call of `operation`; "" when it is served."""
+    var state = member_state_new_named(schema_find(name), List[String](), List[SchemaValue]())
+    var said = String("")
+    try:
+        var entry = member_state_find(state)
+        var ask = member_call_of(entry[].plan, entry[].state)
+        ask.flags = flags
+        ask.block = block
+        _ = member_call(entry[].plan.member, operation, ask)
+    except error:
+        said = String(error)
+    _drop(state)
+    return said^
+
+
+def test_an_unknown_query_and_a_method_before_fit() raises:
+    """A query number a member does not have is the argument of a direct caller; the size of get_precision asked before
+    the fit is the user's own step, in the words of every method before fit."""
+    var said = _asked(String("Cholesky"), MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY, 99)
+    require(said == "ValueError: mojolearn core C API: mojolearn_member_*: a Cholesky member has no query 99",
+            "query 99: '" + said + "'")
+    said = _asked(String("EmpiricalCovariance"), MEMBER_OP_OUTPUTS, MEMBER_OP_PREDICT, 0)
+    require(said == "NotFittedError: This EmpiricalCovariance instance is not fitted yet. Call 'fit' with appropriate "
+            + "arguments before using this estimator.", "get_precision before fit: '" + said + "'")
+
+
+def test_a_fit_refuses_weights_its_method_does_not_take() raises:
+    """TotalCountNormalizer.fit takes X alone: a sample_weight handed to it, as an adapter whose fit takes one for every
+    class does, is refused in Python's words for an argument the method does not have."""
+    var x: List[Float32] = [1.0, 2.0, 3.0, 4.0]
+    var w: List[Float32] = [1.0, 2.0]
+    var state = member_state_new_named(schema_find(String("TotalCountNormalizer")), List[String](), List[SchemaValue]())
+    var said = String("")
+    try:
+        var entry = member_state_find(state)
+        var fit = MemberCall(entry[].plan.route, entry[].state)
+        fit.x = MemberMatrix(Int(x.unsafe_ptr()), 2, 2, MEMBER_F32)
+        fit.weights = MemberMatrix(Int(w.unsafe_ptr()), 2, 1, MEMBER_F32)
+        member_state_fit(entry, fit, 0, 2, 2, List[String](), List[SchemaValue]())
+    except error:
+        said = String(error)
+    _ = len(x)  # read through their addresses above
+    _ = len(w)
+    _drop(state)
+    require(said == "TypeError: TotalCountNormalizer.fit() got an unexpected keyword argument 'sample_weight'",
+            "a weighted fit: '" + said + "'")
+
+
+def test_feature_elimination_refuses_an_eval_set_of_another_width() raises:
+    """RFE hands its rounds the kept columns of eval_set's X, so an X of another width than the fit's is refused before
+    the first round picks columns out of it: one column given for a fit on three."""
+    var x: List[Float32] = [0.0, 1.0, 2.0, 1.0, 0.0, 3.0, 2.0, 1.0, 0.0, 3.0, 0.0, 1.0]
+    var y: List[Float32] = [0.0, 1.0, 2.0, 3.0]
+    var held_x: List[Float32] = [0.5, 1.5]
+    var held_y: List[Float32] = [0.5, 1.5]
+    var trees = member_state_new_named(schema_find(String("GradientBoostingRegressor")), List[String](), List[SchemaValue]())
+    var state = 0
+    var said = String("")
+    try:
+        var keys: List[String] = ["estimator"]
+        var values = List[SchemaValue]()
+        values.append(_estimator_of(trees))
+        state = member_state_new_named(schema_find(String("RFE")), keys, values)
+        var entry = member_state_find(state)
+        var fit = MemberCall(entry[].plan.route, entry[].state)
+        fit.x = MemberMatrix(Int(x.unsafe_ptr()), 4, 3, MEMBER_F32)
+        fit.y = MemberMatrix(Int(y.unsafe_ptr()), 4, 1, MEMBER_F32)
+        fit.eval_x = MemberMatrix(Int(held_x.unsafe_ptr()), 2, 1, MEMBER_F32)
+        fit.eval_y = MemberMatrix(Int(held_y.unsafe_ptr()), 2, 1, MEMBER_F32)
+        member_state_fit(entry, fit, 0, 4, 3, List[String](), List[SchemaValue]())
+    except error:
+        said = String(error)
+    _ = len(x)  # read through their addresses above
+    _ = len(y)
+    _ = len(held_x)
+    _ = len(held_y)
+    _drop(state)
+    _drop(trees)
+    require(said.find("eval_set X has 1 features for a fit on 3") >= 0, "an eval_set of one column: '" + said + "'")
+
+
+def test_folds_that_hold_no_split_are_refused() raises:
+    """A cv given as an empty list of (train, test) pairs has no words: scikit-learn's sentence for a cv without a split."""
+    var said = String("")
+    try:
+        _ = msel_listed_sides_of_words(0, 0)
+    except error:
+        said = String(error)
+    require(said == "ValueError: No fits were performed. Was the CV iterator empty? Were there no candidates?",
+            "an empty cv: '" + said + "'")
+
+
+def test_a_damaged_saved_kernel_is_refused_as_the_file() raises:
+    """A Gaussian process file whose kernel words are no kernel's (a ConstantKernel of one node that says it holds one
+    length scale: 5 + 4 + 1 = 10 words, 9 in the file): the file is refused as damaged, not the caller's argument."""
+    var load = ArchiveLoad(String("GaussianProcessRegressor"))
+    load.mode = -1
+    load.spec_key = String("kernel")
+    load.spec_index = schema_find(String("ConstantKernel"))
+    load.spec_words = [2.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0]
+    var said = String("")
+    try:
+        var made = archive_load_state(load^, ARCHIVE_DEVICE_DEFAULT)
+        var free = MemberCall(made.plan.route, made.state)
+        _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
+    except error:
+        said = String(error)
+    require(said == "ValueError: mojolearn: the saved GaussianProcessRegressor cannot be loaded: the file is damaged, or was "
+            + "saved by another version of Mojolearn (a Gp kernel specification's words do not match their counts)",
+            "a damaged kernel: '" + said + "'")
 
 
 def test_a_waiting_state_keeps_one_stream() raises:

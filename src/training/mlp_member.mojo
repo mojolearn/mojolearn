@@ -208,7 +208,9 @@ from sequence.xseq_neural_run import (
 )
 from sequence.xseq_score_run import xseq_run_vector_finite, xseq_run_weights_check
 from core.seq_member_rows import SeqRows, seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count, seq_rows_target
-from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_route
 from training.mlp_admit import mlp_admit_fit, mlp_admit_classes
 from training.mlp_lbfgs_formats import lbfgs_format_refusal, lbfgs_takes_format
@@ -514,6 +516,11 @@ def _real_dtype(slot: _SlotP) -> Int:
     return MEMBER_F64 if slot[].wide else MEMBER_F32
 
 
+def _answer_dtype(slot: _SlotP, call: _CallP) -> Int:
+    """The dtype a predicting call's float dst has: `_real_dtype`, or float32 in a hand-off slot (lane w1041)."""
+    return MEMBER_F32 if call[].dst.data < 0 else _real_dtype(slot)
+
+
 def _curve_min(slot: _SlotP, route: DeviceRoute, words_at: Int, count: Int) raises -> Float64:
     """The first-wins minimum of `count` curve words of the state's width: the output-helper entry's reduction for
     float32 words (as before), the same host reduction with its float64 code for a WIDE state's."""
@@ -640,7 +647,7 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         var hidden_now = List[Int]()
         _checked_words(call, renewed, hidden_now)
         if (renewed[0] == 1.0) != slot[].classifier:
-            raise Error("mojolearn: internal error (please report it): PARTIAL_FIT's NEW words name another MLP member kind")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: PARTIAL_FIT's NEW words name another MLP member kind")
         # A WIDE STATE (module note; lane w972): a fitted state continues in the width it was fitted in; an unfitted one
         # takes the renewed format's. One table read a renewal.
         var wide_now = _words_wide(renewed, len(hidden_now))
@@ -704,7 +711,7 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         _dense(call[].y, MEMBER_F32, "y (a label indicator)", estimator)
         o = call[].y.cols
         if call[].classes != o:
-            raise Error("member ABI: a label indicator's class count is its column count")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a label indicator's class count is its column count")
         n_out = 0  # the target is the matrix itself, not codes
         out_act = 1
         loss_code = 1
@@ -1023,7 +1030,8 @@ def _require_fitted(slot: _SlotP, estimator: String) raises:
 
 def _forward(slot: _SlotP, call: _CallP, proba2: Bool, width: Int, dst: Int, estimator: String) raises:
     """MLP_PREDICT of x into `dst` (rows x width words of the state's width: float32, or a WIDE state's float64), after
-    checking the fitted state."""
+    checking the fitted state. A negative `dst` names a slot of the hand-off store (lane w1041): float32 words, a
+    WIDE state's rounded once on the device (sequence/mlp_fit.mojo `mlp_predict_step`)."""
     _dense(call[].x, MEMBER_F32, "X", estimator)
     var features = Int(slot[].scalars[7])
     if call[].x.cols != features:
@@ -1059,7 +1067,7 @@ def _predict(slot: _SlotP, call: _CallP) raises:
     var outputs = Int(slot[].scalars[5])
     if not slot[].classifier:
         # (a WIDE state answers float64 rows: module note; OUTPUTS said so)
-        _dense(call[].dst, _real_dtype(slot), "the prediction buffer", estimator)
+        _dense(call[].dst, _answer_dtype(slot, call), "the prediction buffer", estimator)
         if call[].dst.rows != rows or call[].dst.cols != outputs:
             raise Error("ValueError: the prediction buffer holds one row of outputs per row of X")
         _forward(slot, call, False, outputs, call[].dst.data, estimator)
@@ -1115,14 +1123,14 @@ def _proba(slot: _SlotP, call: _CallP) raises:
         # output, else one column per output.
         var n_outputs = Int(slot[].scalars[5])
         var width = 2 if n_outputs == 1 else n_outputs
-        _dense(call[].dst, _real_dtype(slot), "the probability buffer", estimator)
+        _dense(call[].dst, _answer_dtype(slot, call), "the probability buffer", estimator)
         if call[].dst.rows != seq_rows_count(call) or call[].dst.cols != width:
             raise Error("ValueError: the probability buffer holds one row of outputs per row of X")
         _forward(slot, call, n_outputs == 1, width, call[].dst.data, estimator)
         return
     var classes = Int(slot[].scalars[6])
     # (a WIDE state answers float64 probabilities: module note; OUTPUTS said so)
-    _dense(call[].dst, _real_dtype(slot), "the probability buffer", estimator)
+    _dense(call[].dst, _answer_dtype(slot, call), "the probability buffer", estimator)
     if call[].dst.rows != seq_rows_count(call) or call[].dst.cols != classes:
         raise Error("ValueError: the probability buffer holds one row of class probabilities per row of X")
     # A one-output net writes the two-column probability [1 - p, p].
@@ -1200,7 +1208,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     var by_index = (7 if owns_checkpoint else 4) + (1 if early else 0)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= by_index:
-            raise Error("mojolearn: internal error (please report it): an MLP member has " + String(by_index) + " fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an MLP member has " + String(by_index) + " fitted blocks")
         if early and block == by_index - 1:
             block = _BLOCK_VAL_SCORES
         elif block >= 4:
@@ -1275,7 +1283,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
         if not slot[].checkpoint:
             raise Error("ValueError: this fitted MLP has no saved optimizer state; fit it again before partial_fit")
         if slot[].prior_moments != 0 or slot[].prior_order != 0:
-            raise Error("mojolearn: internal error (please report it): an imported MLP checkpoint is lent until the next PARTIAL_FIT")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an imported MLP checkpoint is lent until the next PARTIAL_FIT")
         if block == _BLOCK_MOMENTS:
             if slot[].wide:
                 call[].dst = MemberMatrix(Int(slot[].wide_moments.unsafe_ptr()), 1, len(slot[].wide_moments),
@@ -1291,7 +1299,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
         else:
             call[].dst = MemberMatrix(Int(slot[].loop.unsafe_ptr()), 1, len(slot[].loop), MEMBER_I64)
     else:
-        raise Error("mojolearn: internal error (please report it): an MLP member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an MLP member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = by_index
 
@@ -1352,7 +1360,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         _dense(call[].x, MEMBER_F64, "a fitted block", estimator)
         var count = call[].x.rows * call[].x.cols
         if block == MEMBER_BLOCK_SCALARS and count != _SCALAR_WORDS and count != _SCALAR_WORDS_DOOR:
-            raise Error("mojolearn: internal error (please report it): the MLP scalars block is eight (or nine) host float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the MLP scalars block is eight (or nine) host float64 words")
         var words = List[Float64](length=count, fill=0.0)
         unsafe_memcpy(dest=words.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=count)
         slot[].fitted = False
@@ -1366,7 +1374,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         # lane w3-core: a SAVED checkpoint (the state's own, written by the save walk after its progress block) is
         # copied into the slot, so a loaded state resumes partial_fit from it; its progress block came first
         if not slot[].checkpoint:
-            raise Error("mojolearn: internal error (please report it): an MLP checkpoint's moments / order are imported after its progress block")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an MLP checkpoint's moments / order are imported after its progress block")
         # (a WIDE state's moments are float64 words; a shuffle order is float32 row numbers in every state)
         var moments_wide = slot[].wide and block == _BLOCK_MOMENTS
         if call[].x.rows * call[].x.cols > 0:
@@ -1406,11 +1414,11 @@ def _import(slot: _SlotP, call: _CallP) raises:
         slot[].tags = [Int(slot[].words[2]), Int(slot[].words[1]), call[].route.mode]
         slot[].checkpoint = True
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): an MLP member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an MLP member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != _SCALAR_WORDS or len(slot[].widths) < 2 or _params_count(slot) == 0:
-        raise Error("mojolearn: internal error (please report it): a fitted MLP state needs its scalars, parameter and layer-width blocks")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted MLP state needs its scalars, parameter and layer-width blocks")
     var sizes = List[Int]()
     for l in range(len(slot[].widths)):  # driver-loop: over network layers
         var width = Int(slot[].widths[l])
@@ -1424,7 +1432,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         if call[].classes != 0:
             slot[].scalars[6] = Float64(call[].classes)
         if Int(slot[].scalars[6]) < 2:
-            raise Error("mojolearn: internal error (please report it): a fitted MLPClassifier state needs its class count")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted MLPClassifier state needs its class count")
     slot[].scalars[8] = Float64(len(sizes) - 1)
     slot[].sizes = sizes^
     _name_params(slot)
@@ -1459,7 +1467,7 @@ def _outputs(call: _CallP) raises:
             var word = Int(given[unsafe_offset=_FIXED_WORDS])
             wide = word >= 0 and word <= OPERAND_FORMAT_LAST and operand_format_wide(word)
     else:
-        raise Error("mojolearn: internal error (please report it): an MLP member's OUTPUTS without a state needs its NEW words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an MLP member's OUTPUTS without a state needs its NEW words")
     var real = MEMBER_F64 if wide else MEMBER_F32
     call[].classes = classes if classifier else 0
     if classifier:
@@ -1499,14 +1507,14 @@ def _checked_words(call: _CallP, mut words: List[Float64], mut hidden: List[Int]
     """The NEW words of `call`, checked and copied (NEW; PARTIAL_FIT's
     current settings)."""
     if call[].param_count < _FIXED_WORDS or not call[].params:
-        raise Error("mojolearn: internal error (please report it): an MLP member takes at least twenty-one parameters")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an MLP member takes at least twenty-one parameters")
     var w = _F64P(unsafe_from_address=call[].params)
     var layers = Int(w[unsafe_offset=19])
     # THE OPERAND FORMAT'S WORD (module note; lane w951): the schema's `22 + H` words carry it at [21], before the
     # widths; the `21 + H` form has none and is float32. One compare more a NEW or a PARTIAL_FIT's renewal.
     var formed = layers >= 0 and call[].param_count == _FIXED_WORDS + 1 + layers
     if layers < 0 or (not formed and call[].param_count != _FIXED_WORDS + layers):
-        raise Error("mojolearn: internal error (please report it): an MLP member takes 21 + (hidden layer count) parameters, or 22 + (hidden layer "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an MLP member takes 21 + (hidden layer count) parameters, or 22 + (hidden layer "
             + "count) with the operand format's word")
     if formed and (w[unsafe_offset=_FIXED_WORDS] < Float64(MLP_OPERAND_F32) or w[unsafe_offset=_FIXED_WORDS] > Float64(OPERAND_FORMAT_LAST)
                    or w[unsafe_offset=_FIXED_WORDS] != Float64(Int(w[unsafe_offset=_FIXED_WORDS]))):
@@ -1515,13 +1523,13 @@ def _checked_words(call: _CallP, mut words: List[Float64], mut hidden: List[Int]
         raise Error(operand_format_refusal())
     var tail = _FIXED_WORDS + (1 if formed else 0)
     if w[unsafe_offset=0] != 0.0 and w[unsafe_offset=0] != 1.0:
-        raise Error("mojolearn: internal error (please report it): unknown MLP member kind")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown MLP member kind")
     if w[unsafe_offset=1] < 0.0 or w[unsafe_offset=1] > 3.0 or w[unsafe_offset=2] < 0.0 or w[unsafe_offset=2] > Float64(MLP_SOLVER_LBFGS) or w[unsafe_offset=3] < 0.0 or w[unsafe_offset=3] > 2.0:
-        raise Error("mojolearn: internal error (please report it): an MLP member's activation, solver or learning-rate code is out of range")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an MLP member's activation, solver or learning-rate code is out of range")
     if w[unsafe_offset=20] != 0.0 and w[unsafe_offset=20] != 1.0:
-        raise Error("mojolearn: internal error (please report it): an MLP member's fresh-seed word is 0 or 1")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an MLP member's fresh-seed word is 0 or 1")
     if w[unsafe_offset=14] < 0.0 or w[unsafe_offset=16] < 1.0:
-        raise Error("mojolearn: internal error (please report it): an MLP member's batch_size or n_iter_no_change word is out of range")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an MLP member's batch_size or n_iter_no_change word is out of range")
     xseq_run_mlp_scalars_check(w[unsafe_offset=4], w[unsafe_offset=15], w[unsafe_offset=10])
     words = List[Float64](length=call[].param_count, fill=0.0)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=w, count=call[].param_count)
@@ -1548,7 +1556,8 @@ def _mlp_member(operation: Int, address: Int) raises -> Int:
         if seq_rows_route(call[].route):
             rows_bits = MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
             if member_handoff_route(call[].route):
-                rows_bits |= MEMBER_DEVICE_X_PREDICT  # a hand-off X (lane w833; core/seq_member_rows.mojo adopts its slot)
+                # a hand-off X (lane w833; core/seq_member_rows.mojo adopts its slot) and dst (lane w1041; `_forward`)
+                rows_bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         if call[].state == 0:
             # Kind-exact from the NEW words when given (item 17).
             if call[].params and call[].param_count >= 1:
@@ -1591,12 +1600,20 @@ def mlp_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     """The member entry of MLPRegressor and MLPClassifier (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_CallP(unsafe_from_address=address), operation, "MLP")
+        var given = member_call_at(address)
+        var handed = MemberHanded(given, operation, "MLP")
+        var left = MemberHandedDst(given, operation)
         var word = 0
         try:
+            if left.given:
+                var classifier = _STORE.state(given[].state)[].classifier
+                left.refuse(_name(classifier), classifier and operation == MEMBER_OP_PREDICT,
+                            (given[].flags & MEMBER_FAMILY_QUERY) != 0)
+                left.open_slot(given)
             word = _mlp_member(operation, address)
         finally:
-            handed.close(_CallP(unsafe_from_address=address))
+            left.close(given)
+            handed.close(given)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

@@ -1,0 +1,12 @@
+diff --git a/x_linear/cd_member.mojo b/x_linear/cd_member.mojo
+--- a/x_linear/cd_member.mojo
++++ b/x_linear/cd_member.mojo
+@@ -441,7 +441,7 @@
+         # THE DEVICE HAND-OFF (lane w29-device-io): the same entries read a hand-off X at FIT, PREDICT and SCORE, and
+         # `cd_predict_host` leaves its predictions in a hand-off dst (lane w1041)
+         return (bits | MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
+-                | MEMBER_DEVICE_DST_PREDICT)
++                )  # SABOTAGE w1041a-cd-outputs-home: the predictions come home again
+     return bits
+
+

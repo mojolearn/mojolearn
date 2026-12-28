@@ -16,10 +16,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    Sequential.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
    LogisticRegressionPropensityModel.fit_predict: call form "result" (p): a fit through call_named (Member.fit_result): no generated wrapper yet
    IPWEstimator.estimate_ate: call form "result" (effect, lower, upper): a fit through call_named (Member.fit_result): no generated wrapper yet
-   DRLearner.fit: the keywords groups have no Mojo form here
-   SLearner.fit: the keywords inference have no Mojo form here
-   TLearner.fit: the keywords inference have no Mojo form here
-   XLearner.fit: the keywords inference have no Mojo form here
    EmpiricalCovariance.error_norm: a scalar query: no Member call for it
    ShrunkCovariance.error_norm: a scalar query: no Member call for it
    LedoitWolf.error_norm: a scalar query: no Member call for it
@@ -373,7 +369,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 743557698601127915
+comptime MOJO_API_SCHEMA_HASH = 597861372171365798
 
 
 trait MojolearnModel:
@@ -1929,8 +1925,8 @@ struct DRLearner(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("DRLearner")
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, T: Optional[List[Float64]] = None, *, W: Optional[List[Float64]] = None, inference: Optional[String] = None) raises:
-        """`fit`: X, y -> self. Fit the doubly robust learner: fit(Y, T, *, X=None, W=None, sample_weight=None, groups=None, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each; X (n_samples, n_features) holds the covariates the effect varies with and W further controls for the nuisance models only; at least one of X and W is required. The rows are split into cv folds (seeded by random_state); on each fold the propensity (clipped to [min_propensity, 1 - min_propensity]) and each arm's outcome are fitted on the other folds, the AIPW pseudo-outcome is formed, and the final model regresses it on X by least squares. ate_, att_ and their standard errors are computed from the pseudo-outcomes. Returns the estimator. sample_weight and groups must be None; inference must be None or 'auto'. Raises ValueError when an arm has fewer than two rows outside a fold, for a T that is not binary, or for a value that is not finite. Keywords: `T` (required): Treatment indicator of each row (0 or 1); `W` (default null): Further controls of shape (n_samples, n_controls), used by the nuisance models only; `groups` (default null): Must be None; `inference` (default null): None or 'auto': the normal-theory inference of the ATE and the ATT is always computed."""
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, T: Optional[List[Float64]] = None, *, W: Optional[List[Float64]] = None, groups: Optional[List[Float64]] = None, inference: Optional[String] = None, n_bootstrap_samples: Optional[Int] = None, bootstrap_type: Optional[String] = None) raises:
+        """`fit`: X, y -> self. Fit the doubly robust learner: fit(Y, T, *, X=None, W=None, sample_weight=None, groups=None, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each; X (n_samples, n_features) holds the covariates the effect varies with and W further controls for the nuisance models only; at least one of X and W is required. The rows are split into cv folds (seeded by random_state); on each fold the propensity (clipped to [min_propensity, 1 - min_propensity]) and each arm's outcome are fitted on the other folds, the AIPW pseudo-outcome is formed, and the final model regresses it on X by least squares. ate_, att_ and their standard errors are computed from the pseudo-outcomes. With sample_weight, one value per row, every fit weighs its rows, and ate_ and att_ are weighted means of the pseudo-outcomes. Returns the estimator. With inference='bootstrap' the learner is fitted n_bootstrap_samples more times, on resampled rows, for its intervals. Raises ValueError when an arm has fewer than two rows outside a fold, when there are fewer groups than folds, for a T that is not binary, or for a value that is not finite. Keywords: `T` (required): Treatment indicator of each row (0 or 1); `W` (default null): Further controls of shape (n_samples, n_controls), used by the nuisance models only; `groups` (default null): A number for each row naming its group. The cross-fitting folds are then scikit-learn's StratifiedGroupKFold's, shuffled by random_state: no group is in two folds; `inference` (default null): None, 'auto' or 'statsmodels': the normal-theory inference of the ATE and the ATT, which is always computed. 'bootstrap': the learner is also fitted again on n_bootstrap_samples resamples of the rows, and ate_interval, att_interval and effect_interval read those; `n_bootstrap_samples` (default 100): Resamples of inference='bootstrap' (econml's BootstrapInference option), each one more fit. The rows are drawn with replacement inside each arm, seeded by random_state, so a fit is reproducible; `bootstrap_type` (default \"pivot\"): How an interval is made from the resamples' estimates (econml's BootstrapInference option): 'percentile' their quantiles; 'pivot' twice the estimate less those quantiles; 'normal' the estimate and a normal quantile times their standard deviation."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if T:
@@ -1939,13 +1935,22 @@ struct DRLearner(MojolearnModelFile, Movable):
         if W:
             fit_keys.append(String("W"))
             fit_values.append(named_array(W.value(), 0))
+        if groups:
+            fit_keys.append(String("groups"))
+            fit_values.append(named_array(groups.value(), 0))
         if inference:
             fit_keys.append(String("inference"))
             fit_values.append(named_text(inference.value()))
+        if n_bootstrap_samples:
+            fit_keys.append(String("n_bootstrap_samples"))
+            fit_values.append(named_int(n_bootstrap_samples.value()))
+        if bootstrap_type:
+            fit_keys.append(String("bootstrap_type"))
+            fit_values.append(named_text(bootstrap_type.value()))
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], T: Optional[List[Float64]] = None, *, W: Optional[List[Float64]] = None, inference: Optional[String] = None) raises:
-        """`fit`: X, y, sample_weight -> self. Fit the doubly robust learner: fit(Y, T, *, X=None, W=None, sample_weight=None, groups=None, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each; X (n_samples, n_features) holds the covariates the effect varies with and W further controls for the nuisance models only; at least one of X and W is required. The rows are split into cv folds (seeded by random_state); on each fold the propensity (clipped to [min_propensity, 1 - min_propensity]) and each arm's outcome are fitted on the other folds, the AIPW pseudo-outcome is formed, and the final model regresses it on X by least squares. ate_, att_ and their standard errors are computed from the pseudo-outcomes. Returns the estimator. sample_weight and groups must be None; inference must be None or 'auto'. Raises ValueError when an arm has fewer than two rows outside a fold, for a T that is not binary, or for a value that is not finite. Keywords: `T` (required): Treatment indicator of each row (0 or 1); `W` (default null): Further controls of shape (n_samples, n_controls), used by the nuisance models only; `groups` (default null): Must be None; `inference` (default null): None or 'auto': the normal-theory inference of the ATE and the ATT is always computed."""
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], T: Optional[List[Float64]] = None, *, W: Optional[List[Float64]] = None, groups: Optional[List[Float64]] = None, inference: Optional[String] = None, n_bootstrap_samples: Optional[Int] = None, bootstrap_type: Optional[String] = None) raises:
+        """`fit`: X, y, sample_weight -> self. Fit the doubly robust learner: fit(Y, T, *, X=None, W=None, sample_weight=None, groups=None, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each; X (n_samples, n_features) holds the covariates the effect varies with and W further controls for the nuisance models only; at least one of X and W is required. The rows are split into cv folds (seeded by random_state); on each fold the propensity (clipped to [min_propensity, 1 - min_propensity]) and each arm's outcome are fitted on the other folds, the AIPW pseudo-outcome is formed, and the final model regresses it on X by least squares. ate_, att_ and their standard errors are computed from the pseudo-outcomes. With sample_weight, one value per row, every fit weighs its rows, and ate_ and att_ are weighted means of the pseudo-outcomes. Returns the estimator. With inference='bootstrap' the learner is fitted n_bootstrap_samples more times, on resampled rows, for its intervals. Raises ValueError when an arm has fewer than two rows outside a fold, when there are fewer groups than folds, for a T that is not binary, or for a value that is not finite. Keywords: `T` (required): Treatment indicator of each row (0 or 1); `W` (default null): Further controls of shape (n_samples, n_controls), used by the nuisance models only; `groups` (default null): A number for each row naming its group. The cross-fitting folds are then scikit-learn's StratifiedGroupKFold's, shuffled by random_state: no group is in two folds; `inference` (default null): None, 'auto' or 'statsmodels': the normal-theory inference of the ATE and the ATT, which is always computed. 'bootstrap': the learner is also fitted again on n_bootstrap_samples resamples of the rows, and ate_interval, att_interval and effect_interval read those; `n_bootstrap_samples` (default 100): Resamples of inference='bootstrap' (econml's BootstrapInference option), each one more fit. The rows are drawn with replacement inside each arm, seeded by random_state, so a fit is reproducible; `bootstrap_type` (default \"pivot\"): How an interval is made from the resamples' estimates (econml's BootstrapInference option): 'percentile' their quantiles; 'pivot' twice the estimate less those quantiles; 'normal' the estimate and a normal quantile times their standard deviation."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if T:
@@ -1954,13 +1959,22 @@ struct DRLearner(MojolearnModelFile, Movable):
         if W:
             fit_keys.append(String("W"))
             fit_values.append(named_array(W.value(), 0))
+        if groups:
+            fit_keys.append(String("groups"))
+            fit_values.append(named_array(groups.value(), 0))
         if inference:
             fit_keys.append(String("inference"))
             fit_values.append(named_text(inference.value()))
+        if n_bootstrap_samples:
+            fit_keys.append(String("n_bootstrap_samples"))
+            fit_values.append(named_int(n_bootstrap_samples.value()))
+        if bootstrap_type:
+            fit_keys.append(String("bootstrap_type"))
+            fit_values.append(named_text(bootstrap_type.value()))
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
-    def fit(mut self, x: List[Float32], rows: Int, cols: Int, T: Optional[List[Float64]] = None, *, W: Optional[List[Float64]] = None, inference: Optional[String] = None) raises:
-        """`fit`: X -> self. Fit the doubly robust learner: fit(Y, T, *, X=None, W=None, sample_weight=None, groups=None, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each; X (n_samples, n_features) holds the covariates the effect varies with and W further controls for the nuisance models only; at least one of X and W is required. The rows are split into cv folds (seeded by random_state); on each fold the propensity (clipped to [min_propensity, 1 - min_propensity]) and each arm's outcome are fitted on the other folds, the AIPW pseudo-outcome is formed, and the final model regresses it on X by least squares. ate_, att_ and their standard errors are computed from the pseudo-outcomes. Returns the estimator. sample_weight and groups must be None; inference must be None or 'auto'. Raises ValueError when an arm has fewer than two rows outside a fold, for a T that is not binary, or for a value that is not finite. Keywords: `T` (required): Treatment indicator of each row (0 or 1); `W` (default null): Further controls of shape (n_samples, n_controls), used by the nuisance models only; `groups` (default null): Must be None; `inference` (default null): None or 'auto': the normal-theory inference of the ATE and the ATT is always computed."""
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int, T: Optional[List[Float64]] = None, *, W: Optional[List[Float64]] = None, groups: Optional[List[Float64]] = None, inference: Optional[String] = None, n_bootstrap_samples: Optional[Int] = None, bootstrap_type: Optional[String] = None) raises:
+        """`fit`: X -> self. Fit the doubly robust learner: fit(Y, T, *, X=None, W=None, sample_weight=None, groups=None, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each; X (n_samples, n_features) holds the covariates the effect varies with and W further controls for the nuisance models only; at least one of X and W is required. The rows are split into cv folds (seeded by random_state); on each fold the propensity (clipped to [min_propensity, 1 - min_propensity]) and each arm's outcome are fitted on the other folds, the AIPW pseudo-outcome is formed, and the final model regresses it on X by least squares. ate_, att_ and their standard errors are computed from the pseudo-outcomes. With sample_weight, one value per row, every fit weighs its rows, and ate_ and att_ are weighted means of the pseudo-outcomes. Returns the estimator. With inference='bootstrap' the learner is fitted n_bootstrap_samples more times, on resampled rows, for its intervals. Raises ValueError when an arm has fewer than two rows outside a fold, when there are fewer groups than folds, for a T that is not binary, or for a value that is not finite. Keywords: `T` (required): Treatment indicator of each row (0 or 1); `W` (default null): Further controls of shape (n_samples, n_controls), used by the nuisance models only; `groups` (default null): A number for each row naming its group. The cross-fitting folds are then scikit-learn's StratifiedGroupKFold's, shuffled by random_state: no group is in two folds; `inference` (default null): None, 'auto' or 'statsmodels': the normal-theory inference of the ATE and the ATT, which is always computed. 'bootstrap': the learner is also fitted again on n_bootstrap_samples resamples of the rows, and ate_interval, att_interval and effect_interval read those; `n_bootstrap_samples` (default 100): Resamples of inference='bootstrap' (econml's BootstrapInference option), each one more fit. The rows are drawn with replacement inside each arm, seeded by random_state, so a fit is reproducible; `bootstrap_type` (default \"pivot\"): How an interval is made from the resamples' estimates (econml's BootstrapInference option): 'percentile' their quantiles; 'pivot' twice the estimate less those quantiles; 'normal' the estimate and a normal quantile times their standard deviation."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if T:
@@ -1969,13 +1983,22 @@ struct DRLearner(MojolearnModelFile, Movable):
         if W:
             fit_keys.append(String("W"))
             fit_values.append(named_array(W.value(), 0))
+        if groups:
+            fit_keys.append(String("groups"))
+            fit_values.append(named_array(groups.value(), 0))
         if inference:
             fit_keys.append(String("inference"))
             fit_values.append(named_text(inference.value()))
+        if n_bootstrap_samples:
+            fit_keys.append(String("n_bootstrap_samples"))
+            fit_values.append(named_int(n_bootstrap_samples.value()))
+        if bootstrap_type:
+            fit_keys.append(String("bootstrap_type"))
+            fit_values.append(named_text(bootstrap_type.value()))
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, fit_keys, fit_values)
 
-    def fit(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], T: Optional[List[Float64]] = None, *, W: Optional[List[Float64]] = None, inference: Optional[String] = None) raises:
-        """`fit`: X, sample_weight -> self. Fit the doubly robust learner: fit(Y, T, *, X=None, W=None, sample_weight=None, groups=None, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each; X (n_samples, n_features) holds the covariates the effect varies with and W further controls for the nuisance models only; at least one of X and W is required. The rows are split into cv folds (seeded by random_state); on each fold the propensity (clipped to [min_propensity, 1 - min_propensity]) and each arm's outcome are fitted on the other folds, the AIPW pseudo-outcome is formed, and the final model regresses it on X by least squares. ate_, att_ and their standard errors are computed from the pseudo-outcomes. Returns the estimator. sample_weight and groups must be None; inference must be None or 'auto'. Raises ValueError when an arm has fewer than two rows outside a fold, for a T that is not binary, or for a value that is not finite. Keywords: `T` (required): Treatment indicator of each row (0 or 1); `W` (default null): Further controls of shape (n_samples, n_controls), used by the nuisance models only; `groups` (default null): Must be None; `inference` (default null): None or 'auto': the normal-theory inference of the ATE and the ATT is always computed."""
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], T: Optional[List[Float64]] = None, *, W: Optional[List[Float64]] = None, groups: Optional[List[Float64]] = None, inference: Optional[String] = None, n_bootstrap_samples: Optional[Int] = None, bootstrap_type: Optional[String] = None) raises:
+        """`fit`: X, sample_weight -> self. Fit the doubly robust learner: fit(Y, T, *, X=None, W=None, sample_weight=None, groups=None, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each; X (n_samples, n_features) holds the covariates the effect varies with and W further controls for the nuisance models only; at least one of X and W is required. The rows are split into cv folds (seeded by random_state); on each fold the propensity (clipped to [min_propensity, 1 - min_propensity]) and each arm's outcome are fitted on the other folds, the AIPW pseudo-outcome is formed, and the final model regresses it on X by least squares. ate_, att_ and their standard errors are computed from the pseudo-outcomes. With sample_weight, one value per row, every fit weighs its rows, and ate_ and att_ are weighted means of the pseudo-outcomes. Returns the estimator. With inference='bootstrap' the learner is fitted n_bootstrap_samples more times, on resampled rows, for its intervals. Raises ValueError when an arm has fewer than two rows outside a fold, when there are fewer groups than folds, for a T that is not binary, or for a value that is not finite. Keywords: `T` (required): Treatment indicator of each row (0 or 1); `W` (default null): Further controls of shape (n_samples, n_controls), used by the nuisance models only; `groups` (default null): A number for each row naming its group. The cross-fitting folds are then scikit-learn's StratifiedGroupKFold's, shuffled by random_state: no group is in two folds; `inference` (default null): None, 'auto' or 'statsmodels': the normal-theory inference of the ATE and the ATT, which is always computed. 'bootstrap': the learner is also fitted again on n_bootstrap_samples resamples of the rows, and ate_interval, att_interval and effect_interval read those; `n_bootstrap_samples` (default 100): Resamples of inference='bootstrap' (econml's BootstrapInference option), each one more fit. The rows are drawn with replacement inside each arm, seeded by random_state, so a fit is reproducible; `bootstrap_type` (default \"pivot\"): How an interval is made from the resamples' estimates (econml's BootstrapInference option): 'percentile' their quantiles; 'pivot' twice the estimate less those quantiles; 'normal' the estimate and a normal quantile times their standard deviation."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if T:
@@ -1984,9 +2007,18 @@ struct DRLearner(MojolearnModelFile, Movable):
         if W:
             fit_keys.append(String("W"))
             fit_values.append(named_array(W.value(), 0))
+        if groups:
+            fit_keys.append(String("groups"))
+            fit_values.append(named_array(groups.value(), 0))
         if inference:
             fit_keys.append(String("inference"))
             fit_values.append(named_text(inference.value()))
+        if n_bootstrap_samples:
+            fit_keys.append(String("n_bootstrap_samples"))
+            fit_values.append(named_int(n_bootstrap_samples.value()))
+        if bootstrap_type:
+            fit_keys.append(String("bootstrap_type"))
+            fit_values.append(named_text(bootstrap_type.value()))
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0, fit_keys, fit_values)
 
     def effect(mut self, x: List[Float32], rows: Int, cols: Int, *, T0: Optional[Value] = None, T1: Optional[Value] = None) raises -> NamedOutputs:
@@ -2036,6 +2068,21 @@ struct DRLearner(MojolearnModelFile, Movable):
             keys.append(String("alpha"))
             values.append(named_float(alpha.value()))
         return self.member.call_named(MEMBER_OP_PREDICT, 3, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def effect_interval(mut self, x: List[Float32], rows: Int, cols: Int, *, T0: Optional[Value] = None, T1: Optional[Value] = None, alpha: Optional[Float64] = None) raises -> NamedOutputs:
+        """`effect_interval` (the Python method effect_interval) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if T0:
+            keys.append(String("T0"))
+            values.append(T0.value().named())
+        if T1:
+            keys.append(String("T1"))
+            values.append(T1.value().named())
+        if alpha:
+            keys.append(String("alpha"))
+            values.append(named_float(alpha.value()))
+        return self.member.call_named(MEMBER_OP_PREDICT, 4, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def ate_(self) raises -> Float64:
         """The cross-fitted AIPW average treatment effect (shape scalar, F64)."""
@@ -2231,13 +2278,22 @@ struct SLearner(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("SLearner")
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, T: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y -> self. Fit the meta-learner: fit(Y, T, *, X, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each, with at least two rows in each arm; X, shape (n_samples, n_features), is required. The models (linear or ridge, as the constructor gives them) are fitted as the class describes and their coefficients kept in models_coef_. Returns the estimator. inference must be None. Raises ValueError without X, for a T that is not binary or an arm of fewer than two rows, for lengths that differ, or for a value that is not finite. Keywords: `T` (required): Treatment indicator of each row (0 or 1); each arm needs at least two rows; `inference` (default null): Must be None."""
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, T: Optional[List[Float64]] = None, *, inference: Optional[String] = None, n_bootstrap_samples: Optional[Int] = None, bootstrap_type: Optional[String] = None) raises:
+        """`fit`: X, y -> self. Fit the meta-learner: fit(Y, T, *, X, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each, with at least two rows in each arm; X, shape (n_samples, n_features), is required. The models (linear or ridge, as the constructor gives them) are fitted as the class describes and their coefficients kept in models_coef_. Returns the estimator. With inference='bootstrap' the learner is fitted n_bootstrap_samples more times, on resampled rows, for effect_interval and ate_interval.Raises ValueError without X, for a T that is not binary or an arm of fewer than two rows, for lengths that differ, or for a value that is not finite. Keywords: `T` (required): Treatment indicator of each row (0 or 1); each arm needs at least two rows; `inference` (default null): None, or 'bootstrap': the learner is fitted again on n_bootstrap_samples resamples of the rows, which effect_interval and ate_interval read; `n_bootstrap_samples` (default 100): Resamples of inference='bootstrap' (econml's BootstrapInference option), each one more fit. The rows are drawn with replacement inside each arm by a fixed seed, so a fit is reproducible; `bootstrap_type` (default \"pivot\"): How an interval is made from the resamples' estimates (econml's BootstrapInference option): 'percentile' their quantiles; 'pivot' twice the estimate less those quantiles; 'normal' the estimate and a normal quantile times their standard deviation."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if T:
             fit_keys.append(String("T"))
             fit_values.append(named_array(T.value(), 0))
+        if inference:
+            fit_keys.append(String("inference"))
+            fit_values.append(named_text(inference.value()))
+        if n_bootstrap_samples:
+            fit_keys.append(String("n_bootstrap_samples"))
+            fit_values.append(named_int(n_bootstrap_samples.value()))
+        if bootstrap_type:
+            fit_keys.append(String("bootstrap_type"))
+            fit_values.append(named_text(bootstrap_type.value()))
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def effect(mut self, x: List[Float32], rows: Int, cols: Int, *, T0: Optional[Value] = None, T1: Optional[Value] = None) raises -> NamedOutputs:
@@ -2269,6 +2325,36 @@ struct SLearner(MojolearnModelFile, Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_PREDICT, 2, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def effect_interval(mut self, x: List[Float32], rows: Int, cols: Int, *, T0: Optional[Value] = None, T1: Optional[Value] = None, alpha: Optional[Float64] = None) raises -> NamedOutputs:
+        """`effect_interval` (the Python method effect_interval) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if T0:
+            keys.append(String("T0"))
+            values.append(T0.value().named())
+        if T1:
+            keys.append(String("T1"))
+            values.append(T1.value().named())
+        if alpha:
+            keys.append(String("alpha"))
+            values.append(named_float(alpha.value()))
+        return self.member.call_named(MEMBER_OP_PREDICT, 3, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def ate_interval(mut self, x: List[Float32], rows: Int, cols: Int, *, T0: Optional[Value] = None, T1: Optional[Value] = None, alpha: Optional[Float64] = None) raises -> NamedOutputs:
+        """`ate_interval` (the Python method ate_interval) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if T0:
+            keys.append(String("T0"))
+            values.append(T0.value().named())
+        if T1:
+            keys.append(String("T1"))
+            values.append(T1.value().named())
+        if alpha:
+            keys.append(String("alpha"))
+            values.append(named_float(alpha.value()))
+        return self.member.call_named(MEMBER_OP_PREDICT, 4, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def models_coef_(self) raises -> List[Float32]:
         """The model's coefficients on X and T, then its intercept (one row) (shape [r,w], F32)."""
@@ -2318,13 +2404,22 @@ struct TLearner(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("TLearner")
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, T: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y -> self. Fit the meta-learner: fit(Y, T, *, X, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each, with at least two rows in each arm; X, shape (n_samples, n_features), is required. The models (linear or ridge, as the constructor gives them) are fitted as the class describes and their coefficients kept in models_coef_. Returns the estimator. inference must be None. Raises ValueError without X, for a T that is not binary or an arm of fewer than two rows, for lengths that differ, or for a value that is not finite. Keywords: `T` (required): Treatment indicator of each row (0 or 1); each arm needs at least two rows; `inference` (default null): Must be None."""
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, T: Optional[List[Float64]] = None, *, inference: Optional[String] = None, n_bootstrap_samples: Optional[Int] = None, bootstrap_type: Optional[String] = None) raises:
+        """`fit`: X, y -> self. Fit the meta-learner: fit(Y, T, *, X, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each, with at least two rows in each arm; X, shape (n_samples, n_features), is required. The models (linear or ridge, as the constructor gives them) are fitted as the class describes and their coefficients kept in models_coef_. Returns the estimator. With inference='bootstrap' the learner is fitted n_bootstrap_samples more times, on resampled rows, for effect_interval and ate_interval.Raises ValueError without X, for a T that is not binary or an arm of fewer than two rows, for lengths that differ, or for a value that is not finite. Keywords: `T` (required): Treatment indicator of each row (0 or 1); each arm needs at least two rows; `inference` (default null): None, or 'bootstrap': the learner is fitted again on n_bootstrap_samples resamples of the rows, which effect_interval and ate_interval read; `n_bootstrap_samples` (default 100): Resamples of inference='bootstrap' (econml's BootstrapInference option), each one more fit. The rows are drawn with replacement inside each arm by a fixed seed, so a fit is reproducible; `bootstrap_type` (default \"pivot\"): How an interval is made from the resamples' estimates (econml's BootstrapInference option): 'percentile' their quantiles; 'pivot' twice the estimate less those quantiles; 'normal' the estimate and a normal quantile times their standard deviation."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if T:
             fit_keys.append(String("T"))
             fit_values.append(named_array(T.value(), 0))
+        if inference:
+            fit_keys.append(String("inference"))
+            fit_values.append(named_text(inference.value()))
+        if n_bootstrap_samples:
+            fit_keys.append(String("n_bootstrap_samples"))
+            fit_values.append(named_int(n_bootstrap_samples.value()))
+        if bootstrap_type:
+            fit_keys.append(String("bootstrap_type"))
+            fit_values.append(named_text(bootstrap_type.value()))
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def effect(mut self, x: List[Float32], rows: Int, cols: Int, *, T0: Optional[Value] = None, T1: Optional[Value] = None) raises -> NamedOutputs:
@@ -2356,6 +2451,36 @@ struct TLearner(MojolearnModelFile, Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_PREDICT, 2, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def effect_interval(mut self, x: List[Float32], rows: Int, cols: Int, *, T0: Optional[Value] = None, T1: Optional[Value] = None, alpha: Optional[Float64] = None) raises -> NamedOutputs:
+        """`effect_interval` (the Python method effect_interval) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if T0:
+            keys.append(String("T0"))
+            values.append(T0.value().named())
+        if T1:
+            keys.append(String("T1"))
+            values.append(T1.value().named())
+        if alpha:
+            keys.append(String("alpha"))
+            values.append(named_float(alpha.value()))
+        return self.member.call_named(MEMBER_OP_PREDICT, 3, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def ate_interval(mut self, x: List[Float32], rows: Int, cols: Int, *, T0: Optional[Value] = None, T1: Optional[Value] = None, alpha: Optional[Float64] = None) raises -> NamedOutputs:
+        """`ate_interval` (the Python method ate_interval) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if T0:
+            keys.append(String("T0"))
+            values.append(T0.value().named())
+        if T1:
+            keys.append(String("T1"))
+            values.append(T1.value().named())
+        if alpha:
+            keys.append(String("alpha"))
+            values.append(named_float(alpha.value()))
+        return self.member.call_named(MEMBER_OP_PREDICT, 4, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def models_coef_(self) raises -> List[Float32]:
         """Rows mu0 and mu1: coefficients then intercept (shape [r,w], F32)."""
@@ -2409,13 +2534,22 @@ struct XLearner(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("XLearner")
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, T: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y -> self. Fit the meta-learner: fit(Y, T, *, X, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each, with at least two rows in each arm; X, shape (n_samples, n_features), is required. The models (linear or ridge, as the constructor gives them) are fitted as the class describes and their coefficients kept in models_coef_. Returns the estimator. inference must be None. Raises ValueError without X, for a T that is not binary or an arm of fewer than two rows, for lengths that differ, or for a value that is not finite. Keywords: `T` (required): Treatment indicator of each row (0 or 1); each arm needs at least two rows; `inference` (default null): Must be None."""
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, T: Optional[List[Float64]] = None, *, inference: Optional[String] = None, n_bootstrap_samples: Optional[Int] = None, bootstrap_type: Optional[String] = None) raises:
+        """`fit`: X, y -> self. Fit the meta-learner: fit(Y, T, *, X, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each, with at least two rows in each arm; X, shape (n_samples, n_features), is required. The models (linear or ridge, as the constructor gives them) are fitted as the class describes and their coefficients kept in models_coef_. Returns the estimator. With inference='bootstrap' the learner is fitted n_bootstrap_samples more times, on resampled rows, for effect_interval and ate_interval.Raises ValueError without X, for a T that is not binary or an arm of fewer than two rows, for lengths that differ, or for a value that is not finite. Keywords: `T` (required): Treatment indicator of each row (0 or 1); each arm needs at least two rows; `inference` (default null): None, or 'bootstrap': the learner is fitted again on n_bootstrap_samples resamples of the rows, which effect_interval and ate_interval read; `n_bootstrap_samples` (default 100): Resamples of inference='bootstrap' (econml's BootstrapInference option), each one more fit. The rows are drawn with replacement inside each arm by a fixed seed, so a fit is reproducible; `bootstrap_type` (default \"pivot\"): How an interval is made from the resamples' estimates (econml's BootstrapInference option): 'percentile' their quantiles; 'pivot' twice the estimate less those quantiles; 'normal' the estimate and a normal quantile times their standard deviation."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if T:
             fit_keys.append(String("T"))
             fit_values.append(named_array(T.value(), 0))
+        if inference:
+            fit_keys.append(String("inference"))
+            fit_values.append(named_text(inference.value()))
+        if n_bootstrap_samples:
+            fit_keys.append(String("n_bootstrap_samples"))
+            fit_values.append(named_int(n_bootstrap_samples.value()))
+        if bootstrap_type:
+            fit_keys.append(String("bootstrap_type"))
+            fit_values.append(named_text(bootstrap_type.value()))
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def effect(mut self, x: List[Float32], rows: Int, cols: Int, *, T0: Optional[Value] = None, T1: Optional[Value] = None) raises -> NamedOutputs:
@@ -2447,6 +2581,36 @@ struct XLearner(MojolearnModelFile, Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_PREDICT, 2, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def effect_interval(mut self, x: List[Float32], rows: Int, cols: Int, *, T0: Optional[Value] = None, T1: Optional[Value] = None, alpha: Optional[Float64] = None) raises -> NamedOutputs:
+        """`effect_interval` (the Python method effect_interval) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if T0:
+            keys.append(String("T0"))
+            values.append(T0.value().named())
+        if T1:
+            keys.append(String("T1"))
+            values.append(T1.value().named())
+        if alpha:
+            keys.append(String("alpha"))
+            values.append(named_float(alpha.value()))
+        return self.member.call_named(MEMBER_OP_PREDICT, 3, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def ate_interval(mut self, x: List[Float32], rows: Int, cols: Int, *, T0: Optional[Value] = None, T1: Optional[Value] = None, alpha: Optional[Float64] = None) raises -> NamedOutputs:
+        """`ate_interval` (the Python method ate_interval) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if T0:
+            keys.append(String("T0"))
+            values.append(T0.value().named())
+        if T1:
+            keys.append(String("T1"))
+            values.append(T1.value().named())
+        if alpha:
+            keys.append(String("alpha"))
+            values.append(named_float(alpha.value()))
+        return self.member.call_named(MEMBER_OP_PREDICT, 4, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def models_coef_(self) raises -> List[Float32]:
         """Rows mu0, mu1, tau0, tau1 and the propensity model: coefficients then intercept (shape [r,w], F32)."""
@@ -2531,6 +2695,10 @@ struct ElasticNet(MojolearnModelFile, Movable):
     def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
 
     def coef_(self) raises -> List[Float32]:
         """The fitted coefficients (shape [d], F32)."""
@@ -2635,6 +2803,10 @@ struct Lasso(MojolearnModelFile, Movable):
     def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
 
     def coef_(self) raises -> List[Float32]:
         """The fitted coefficients; the l1 penalty sets some exactly to zero (shape [d], F32)."""
@@ -2802,19 +2974,19 @@ struct CNNClassifier(MojolearnModelFile, Movable):
         return String("CNNClassifier")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
-        """`fit`: X, y -> self. Train the network from its seeded initial weights: one block per entry of conv_channels (a convolution of kernel_size with 'same' padding, ReLU, then max pooling of pool_size when the plane holds a window), then a linear layer to the classes, trained on the softmax cross-entropy by the chosen optimizer for max_iter epochs of batch_size rows. X holds the images, shape (n_samples, C, H, W) or (n_samples, C * H * W) in C order, with input_shape (C, H, W); y holds one class label per image (numbers or str). Returns the estimator. Raises ValueError when the images do not match input_shape or X and y differ in length; sample_weight and multilabel targets are refused."""
+        """`fit`: X, y -> self. Train the network from its seeded initial weights: one block per entry of conv_channels (a convolution of kernel_size with 'same' padding, ReLU, then max pooling of pool_size when the plane holds a window), then a linear layer to the classes, trained on the softmax cross-entropy by the chosen optimizer for max_iter epochs of batch_size rows. X holds the images, shape (n_samples, C, H, W) or (n_samples, C * H * W) in C order, with input_shape (C, H, W); y holds one class label per image (numbers or str), or a label indicator of shape (n_samples, n_labels), 1 where the image has the label: the last layer then has one logistic output per label and the loss is the binary cross-entropy summed over the labels. Returns the estimator. Raises ValueError when the images do not match input_shape or X and y differ in length; sample_weight is refused."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
-        """`fit`: X, y -> self. Train the network from its seeded initial weights: one block per entry of conv_channels (a convolution of kernel_size with 'same' padding, ReLU, then max pooling of pool_size when the plane holds a window), then a linear layer to the classes, trained on the softmax cross-entropy by the chosen optimizer for max_iter epochs of batch_size rows. X holds the images, shape (n_samples, C, H, W) or (n_samples, C * H * W) in C order, with input_shape (C, H, W); y holds one class label per image (numbers or str). Returns the estimator. Raises ValueError when the images do not match input_shape or X and y differ in length; sample_weight and multilabel targets are refused."""
+        """`fit`: X, y -> self. Train the network from its seeded initial weights: one block per entry of conv_channels (a convolution of kernel_size with 'same' padding, ReLU, then max pooling of pool_size when the plane holds a window), then a linear layer to the classes, trained on the softmax cross-entropy by the chosen optimizer for max_iter epochs of batch_size rows. X holds the images, shape (n_samples, C, H, W) or (n_samples, C * H * W) in C order, with input_shape (C, H, W); y holds one class label per image (numbers or str), or a label indicator of shape (n_samples, n_labels), 1 where the image has the label: the last layer then has one logistic output per label and the loss is the binary cross-entropy summed over the labels. Returns the estimator. Raises ValueError when the images do not match input_shape or X and y differ in length; sample_weight is refused."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, outputs: Int = 1) raises:
-        """`fit`: X, y -> self. Train the network from its seeded initial weights: one block per entry of conv_channels (a convolution of kernel_size with 'same' padding, ReLU, then max pooling of pool_size when the plane holds a window), then a linear layer to the classes, trained on the softmax cross-entropy by the chosen optimizer for max_iter epochs of batch_size rows. X holds the images, shape (n_samples, C, H, W) or (n_samples, C * H * W) in C order, with input_shape (C, H, W); y holds one class label per image (numbers or str). Returns the estimator. Raises ValueError when the images do not match input_shape or X and y differ in length; sample_weight and multilabel targets are refused."""
+        """`fit`: X, y -> self. Train the network from its seeded initial weights: one block per entry of conv_channels (a convolution of kernel_size with 'same' padding, ReLU, then max pooling of pool_size when the plane holds a window), then a linear layer to the classes, trained on the softmax cross-entropy by the chosen optimizer for max_iter epochs of batch_size rows. X holds the images, shape (n_samples, C, H, W) or (n_samples, C * H * W) in C order, with input_shape (C, H, W); y holds one class label per image (numbers or str), or a label indicator of shape (n_samples, n_labels), 1 where the image has the label: the last layer then has one logistic output per label and the loss is the binary cross-entropy summed over the labels. Returns the estimator. Raises ValueError when the images do not match input_shape or X and y differ in length; sample_weight is refused."""
         self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), List[String](), List[SchemaValue](), outputs)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
-        """`predict`: X -> I32[n]. The class of each image of X with the highest output, as the labels the fit saw. X is shaped as in fit. Returns a vector of n_samples labels. Raises NotFittedError before fit and ValueError when the images do not match input_shape."""
+        """`predict`: X -> I32[n]. The class of each image of X with the highest output, as the labels the fit saw. X is shaped as in fit. Returns a vector of n_samples labels; after a fit on a label indicator, 0 or 1 for each label, shape (n_samples, n_labels), 1 where its probability is above 0.5. Raises NotFittedError before fit and ValueError when the images do not match input_shape."""
         return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
     def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
@@ -2826,11 +2998,11 @@ struct CNNClassifier(MojolearnModelFile, Movable):
         return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, "X"))
 
     def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`predict_proba`: X -> F32[n,c]. The softmax probability of each class for each image of X: a float32 array of shape (n_samples, n_classes), columns in the order of classes_. X is shaped as in fit. Raises NotFittedError before fit and ValueError when the images do not match input_shape."""
+        """`predict_proba`: X -> F32[n,c]. The softmax probability of each class for each image of X: a float32 array of shape (n_samples, n_classes), columns in the order of classes_; after a fit on a label indicator, the logistic probability of each label. X is shaped as in fit. Raises NotFittedError before fit and ValueError when the images do not match input_shape."""
         return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
     def classes_(self) raises -> List[Float64]:
-        """Sorted class labels (shape [c], the labels' dtype; as float64)."""
+        """Sorted class labels; after a fit on a label indicator, its column numbers (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
 
     def loss_curve_(self) raises -> List[Float64]:
@@ -9763,6 +9935,10 @@ struct KernelExplainer(MojolearnModelFile, Movable):
         """The mean model output over data, through link, one per output (shape [k], F64)."""
         return self.member.attribute_f64(String("expected_value"))
 
+    def execution_(self) raises -> List[Float64]:
+        """One integer about the last shap_values: how many batches of the model's outputs, and how many steps of its predictions, were brought to host memory before the explanation read them (0: everything was read on the device the model ran on). Raises AttributeError before the first shap_values (shape [1], I32)."""
+        return self.member.attribute_as_f64(String("execution_"))
+
     def n_outputs_(self) raises -> Int:
         """Number of model outputs explained (shape scalar, I64)."""
         return self.member.attribute_int(String("n_outputs_"))
@@ -9830,6 +10006,10 @@ struct PermutationExplainer(MojolearnModelFile, Movable):
     def expected_value(self) raises -> List[Float64]:
         """The mean model output over data, one per output (shape [k], F64)."""
         return self.member.attribute_f64(String("expected_value"))
+
+    def execution_(self) raises -> List[Float64]:
+        """One integer about the last shap_values: how many batches of the model's outputs, and how many steps of its predictions, were brought to host memory before the explanation read them (0: everything was read on the device the model ran on). Raises AttributeError before the first shap_values (shape [1], I32)."""
+        return self.member.attribute_as_f64(String("execution_"))
 
     def n_outputs_(self) raises -> Int:
         """Number of model outputs explained (shape scalar, I64)."""
@@ -13368,7 +13548,7 @@ struct GradientBoosting(MojolearnModelFile, Movable):
         return GradientBoosting(wrapped=Member(String("GradientBoosting.from_text"), keys^, values^))
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, eval_set: Optional[List[Float64]] = None, group_id: Optional[List[Float64]] = None, subgroup_id: Optional[List[Float64]] = None, pairs: Optional[List[Float64]] = None, pairs_weight: Optional[List[Float64]] = None, *, eval_at: Optional[Int] = None) raises:
-        """`fit`: X, y -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or (X_eval, y_eval, eval_group_id) for a query-wise loss: test_loss_curve_, the overfitting detector and use_best_model; `group_id` (default null): One query id per row (integers or strings); rows of a query are consecutive; `subgroup_id` (default null): Not read by any loss; refused by name; `pairs` (default null): PairLogit only: integer row-index pairs [winner, loser], each inside one group; requires group_id; `pairs_weight` (default null): One weight per pair, default 1.0; `eval_at` (default null): For a held-out lambdarank or rank_xendcg pool, the first this many documents per query (default 30)."""
+        """`fit`: X, y -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or (X_eval, y_eval, eval_group_id) for a query-wise loss: test_loss_curve_, the overfitting detector and use_best_model; `group_id` (default null): One query id per row (integers or strings); rows of a query are consecutive; `subgroup_id` (default null): Not read by any loss (CatBoost's PFound metric alone reads subgroups); refused by name; `pairs` (default null): PairLogit only: integer row-index pairs [winner, loser], each inside one group; requires group_id; `pairs_weight` (default null): One weight per pair, default 1.0; `eval_at` (default null): For a held-out lambdarank or rank_xendcg pool, the first this many documents per query (default 30)."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if eval_set:
@@ -13392,7 +13572,7 @@ struct GradientBoosting(MojolearnModelFile, Movable):
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, mut x: Table, y: List[Float32], eval_set: Optional[List[Float64]] = None, group_id: Optional[List[Float64]] = None, subgroup_id: Optional[List[Float64]] = None, pairs: Optional[List[Float64]] = None, pairs_weight: Optional[List[Float64]] = None, *, eval_at: Optional[Int] = None) raises:
-        """`fit`: X, y -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or (X_eval, y_eval, eval_group_id) for a query-wise loss: test_loss_curve_, the overfitting detector and use_best_model; `group_id` (default null): One query id per row (integers or strings); rows of a query are consecutive; `subgroup_id` (default null): Not read by any loss; refused by name; `pairs` (default null): PairLogit only: integer row-index pairs [winner, loser], each inside one group; requires group_id; `pairs_weight` (default null): One weight per pair, default 1.0; `eval_at` (default null): For a held-out lambdarank or rank_xendcg pool, the first this many documents per query (default 30)."""
+        """`fit`: X, y -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or (X_eval, y_eval, eval_group_id) for a query-wise loss: test_loss_curve_, the overfitting detector and use_best_model; `group_id` (default null): One query id per row (integers or strings); rows of a query are consecutive; `subgroup_id` (default null): Not read by any loss (CatBoost's PFound metric alone reads subgroups); refused by name; `pairs` (default null): PairLogit only: integer row-index pairs [winner, loser], each inside one group; requires group_id; `pairs_weight` (default null): One weight per pair, default 1.0; `eval_at` (default null): For a held-out lambdarank or rank_xendcg pool, the first this many documents per query (default 30)."""
         var rows = x.rows()
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -13417,7 +13597,7 @@ struct GradientBoosting(MojolearnModelFile, Movable):
         self.member.fit(x.matrix(), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], eval_set: Optional[List[Float64]] = None, group_id: Optional[List[Float64]] = None, subgroup_id: Optional[List[Float64]] = None, pairs: Optional[List[Float64]] = None, pairs_weight: Optional[List[Float64]] = None, *, eval_at: Optional[Int] = None) raises:
-        """`fit`: X, y, sample_weight -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or (X_eval, y_eval, eval_group_id) for a query-wise loss: test_loss_curve_, the overfitting detector and use_best_model; `group_id` (default null): One query id per row (integers or strings); rows of a query are consecutive; `subgroup_id` (default null): Not read by any loss; refused by name; `pairs` (default null): PairLogit only: integer row-index pairs [winner, loser], each inside one group; requires group_id; `pairs_weight` (default null): One weight per pair, default 1.0; `eval_at` (default null): For a held-out lambdarank or rank_xendcg pool, the first this many documents per query (default 30)."""
+        """`fit`: X, y, sample_weight -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or (X_eval, y_eval, eval_group_id) for a query-wise loss: test_loss_curve_, the overfitting detector and use_best_model; `group_id` (default null): One query id per row (integers or strings); rows of a query are consecutive; `subgroup_id` (default null): Not read by any loss (CatBoost's PFound metric alone reads subgroups); refused by name; `pairs` (default null): PairLogit only: integer row-index pairs [winner, loser], each inside one group; requires group_id; `pairs_weight` (default null): One weight per pair, default 1.0; `eval_at` (default null): For a held-out lambdarank or rank_xendcg pool, the first this many documents per query (default 30)."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if eval_set:
@@ -13441,7 +13621,7 @@ struct GradientBoosting(MojolearnModelFile, Movable):
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, mut x: Table, y: List[Float32], sample_weight: List[Float32], eval_set: Optional[List[Float64]] = None, group_id: Optional[List[Float64]] = None, subgroup_id: Optional[List[Float64]] = None, pairs: Optional[List[Float64]] = None, pairs_weight: Optional[List[Float64]] = None, *, eval_at: Optional[Int] = None) raises:
-        """`fit`: X, y, sample_weight -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or (X_eval, y_eval, eval_group_id) for a query-wise loss: test_loss_curve_, the overfitting detector and use_best_model; `group_id` (default null): One query id per row (integers or strings); rows of a query are consecutive; `subgroup_id` (default null): Not read by any loss; refused by name; `pairs` (default null): PairLogit only: integer row-index pairs [winner, loser], each inside one group; requires group_id; `pairs_weight` (default null): One weight per pair, default 1.0; `eval_at` (default null): For a held-out lambdarank or rank_xendcg pool, the first this many documents per query (default 30)."""
+        """`fit`: X, y, sample_weight -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or (X_eval, y_eval, eval_group_id) for a query-wise loss: test_loss_curve_, the overfitting detector and use_best_model; `group_id` (default null): One query id per row (integers or strings); rows of a query are consecutive; `subgroup_id` (default null): Not read by any loss (CatBoost's PFound metric alone reads subgroups); refused by name; `pairs` (default null): PairLogit only: integer row-index pairs [winner, loser], each inside one group; requires group_id; `pairs_weight` (default null): One weight per pair, default 1.0; `eval_at` (default null): For a held-out lambdarank or rank_xendcg pool, the first this many documents per query (default 30)."""
         var rows = x.rows()
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -13779,11 +13959,11 @@ struct GradientBoostingClassifier(MojolearnModelFile, Movable):
         return query_float32(self.member, MEMBER_OP_PREDICT_PROBA, 3, x)
 
     def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`decision_function`: X -> F32[n,c]. The raw score of the model for each row of `X`, float32: with two classes one value per row, the log-odds of classes_[1], so a positive value predicts classes_[1]; with more classes one column per class in the order of classes_ (the last class's score is fixed at zero), the largest for the predicted class. Raises NotFittedError before fit."""
+        """`decision_function`: X -> F32[n,c]. The raw score of the model for each row of `X`, float32: with two classes one value per row, the log-odds of classes_[1], so a positive value predicts classes_[1]; with more classes one column per class in the order of classes_ (the scores start at the log of each class's frequency less the mean of those logs, as scikit-learn's), the largest for the predicted class; what the trees add is relative to the last class, so only the differences between a row's scores have a meaning. Raises NotFittedError before fit."""
         return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
 
     def decision_function(mut self, mut x: Table) raises -> List[Float32]:
-        """`decision_function`: X -> F32[n,c]. The raw score of the model for each row of `X`, float32: with two classes one value per row, the log-odds of classes_[1], so a positive value predicts classes_[1]; with more classes one column per class in the order of classes_ (the last class's score is fixed at zero), the largest for the predicted class. Raises NotFittedError before fit."""
+        """`decision_function`: X -> F32[n,c]. The raw score of the model for each row of `X`, float32: with two classes one value per row, the log-odds of classes_[1], so a positive value predicts classes_[1]; with more classes one column per class in the order of classes_ (the scores start at the log of each class's frequency less the mean of those logs, as scikit-learn's), the largest for the predicted class; what the trees add is relative to the last class, so only the differences between a row's scores have a meaning. Raises NotFittedError before fit."""
         return apply_float32(self.member, MEMBER_OP_DECISION, x)
 
     def staged_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
@@ -13937,7 +14117,7 @@ struct GradientBoostingClassifier(MojolearnModelFile, Movable):
         return self.member.attribute_state(String("estimators_"), item)
 
     def init_(self, item: Int) raises -> Member:
-        """The starting point of the boosting as a one-leaf DecisionTreeRegressor whose prediction is the starting raw score: the log-odds of the class frequencies for two classes; for more, one score per class, the log of its frequency less the last class's (whose score is fixed at zero); 0 with init='zero'. scikit-learn holds a DummyClassifier here; this library has none: a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
+        """The starting point of the boosting as a one-leaf DecisionTreeRegressor whose prediction is the starting raw score: the log-odds of the class frequencies for two classes; for more, one score per class, the log of its frequency less the mean of those logs over the classes; 0 with init='zero'. scikit-learn holds a DummyClassifier here; this library has none: a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
         return self.member.attribute_state(String("init_"), item)
 
     def classes_text(self) raises -> List[String]:
@@ -14429,11 +14609,11 @@ struct HistGradientBoostingClassifier(MojolearnModelFile, Movable):
         return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x)
 
     def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`decision_function`: X -> F32[n,c]. The raw score of the model for each row of `X`, float32: with two classes one value per row, the log-odds of classes_[1]; with more classes one column per class in the order of classes_ (the last class's score is fixed at zero). Raises NotFittedError before fit."""
+        """`decision_function`: X -> F32[n,c]. The raw score of the model for each row of `X`, float32: with two classes one value per row, the log-odds of classes_[1]; with more classes one column per class in the order of classes_ (the scores start at the log of each class's frequency less the mean of those logs, as scikit-learn's; what the trees add is relative to the last class, so only the differences between a row's scores have a meaning). Raises NotFittedError before fit."""
         return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
 
     def decision_function(mut self, mut x: Table) raises -> List[Float32]:
-        """`decision_function`: X -> F32[n,c]. The raw score of the model for each row of `X`, float32: with two classes one value per row, the log-odds of classes_[1]; with more classes one column per class in the order of classes_ (the last class's score is fixed at zero). Raises NotFittedError before fit."""
+        """`decision_function`: X -> F32[n,c]. The raw score of the model for each row of `X`, float32: with two classes one value per row, the log-odds of classes_[1]; with more classes one column per class in the order of classes_ (the scores start at the log of each class's frequency less the mean of those logs, as scikit-learn's; what the trees add is relative to the last class, so only the differences between a row's scores have a meaning). Raises NotFittedError before fit."""
         return apply_float32(self.member, MEMBER_OP_DECISION, x)
 
     def staged_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
@@ -17944,13 +18124,25 @@ struct SVC(MojolearnModelFile, Movable):
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
+
     def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
 
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
+
     def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, outputs: Int = 1) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), outputs)
+
+    def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, sample_weight: List[Float32], outputs: Int = 1) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), outputs)
 
     def classes_(self) raises -> List[Float64]:
         """The distinct labels, sorted ascending (shape [k], the labels' dtype; as float64)."""
@@ -18087,6 +18279,10 @@ struct SVR(MojolearnModelFile, Movable):
     def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
 
     def support_(self) raises -> List[Float64]:
         """Indices of the support vectors in the training data (shape [s], I32)."""
@@ -18336,6 +18532,10 @@ struct LinearRegression(MojolearnModelFile, Movable):
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix())
 
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows))
+
     def coef_(self) raises -> List[Float32]:
         """The fitted coefficients: shape (n_features,) for a 1-D `y`, (n_targets, n_features) for a 2-D one (shape [t,d], F32)."""
         return self.member.attribute_f32(String("coef_"))
@@ -18415,6 +18615,10 @@ struct Ridge(MojolearnModelFile, Movable):
     def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows))
 
     def coef_(self) raises -> List[Float32]:
         """The fitted coefficients: shape (n_features,) for one target (a `y` of shape (n_samples,) or (n_samples, 1)), else (n_targets, n_features) (shape [t,d], F32)."""
@@ -18540,13 +18744,25 @@ struct LinearSVC(MojolearnModelFile, Movable):
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
+
     def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
 
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
+
     def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, outputs: Int = 1) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), outputs)
+
+    def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, sample_weight: List[Float32], outputs: Int = 1) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), outputs)
 
     def coef_(self) raises -> List[Float32]:
         """Coefficients: one row for two classes, one row per class for more (shape [t,d], F32)."""
@@ -18658,6 +18874,10 @@ struct LinearSVR(MojolearnModelFile, Movable):
     def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
 
     def coef_(self) raises -> List[Float32]:
         """The fitted coefficients (shape [d], F32)."""
@@ -21224,6 +21444,10 @@ struct QNRegressor(MojolearnModelFile, Movable):
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
 
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
+
     def coef_(self) raises -> List[Float32]:
         """The fitted coefficients (shape [d], F32)."""
         return self.member.attribute_f32(String("coef_"))
@@ -23518,12 +23742,12 @@ struct MLPRegressor(MojolearnModelFile, Movable):
 
 
 struct MLPClassifier(MojolearnModelFile, Movable):
-    """Multi-layer perceptron classifier, as scikit-learn's `MLPClassifier`"""
+    """Multi-layer perceptron classifier, as scikit-learn's `MLPClassifier`. `y` is one class per row, or a label indicator of shape (n_samples, n_labels), 1 where the row has the label: the network then ends in one logistic output per label, `predict` returns such an indicator, `predict_proba` the probability of each label and `score` the share of rows whose every label is right"""
 
     var member: Member
 
     def __init__(out self, hidden_layer_sizes: Optional[Value] = None, activation: String = "relu", *, solver: String = "adam", alpha: Float64 = 0.0001, batch_size: Optional[Value] = None, learning_rate: String = "constant", learning_rate_init: Float64 = 0.001, power_t: Float64 = 0.5, max_iter: Int = 200, shuffle: Bool = True, random_state: Seed = None, tol: Float64 = 0.0001, verbose: Bool = False, warm_start: Bool = False, momentum: Float64 = 0.9, nesterovs_momentum: Bool = True, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, beta_1: Float64 = 0.9, beta_2: Float64 = 0.999, epsilon: Float64 = 1e-08, n_iter_no_change: Int = 10, max_fun: Int = 15000, numeric_mode: Optional[String] = None, device: Optional[String] = None, operand_format: String = "float32") raises:
-        """Multi-layer perceptron classifier, as scikit-learn's `MLPClassifier` (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: hidden_layer_sizes=(100), batch_size='auto', random_state=None; `Value.none()` is Python's None)."""
+        """Multi-layer perceptron classifier, as scikit-learn's `MLPClassifier`. `y` is one class per row, or a label indicator of shape (n_samples, n_labels), 1 where the row has the label: the network then ends in one logistic output per label, `predict` returns such an indicator, `predict_proba` the probability of each label and `score` the share of rows whose every label is right (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: hidden_layer_sizes=(100), batch_size='auto', random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if hidden_layer_sizes:
@@ -23629,7 +23853,7 @@ struct MLPClassifier(MojolearnModelFile, Movable):
         self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
-        """`predict`: X -> I32[n]."""
+        """`predict`: X -> I32[n]. The predicted class of each row, shape (n_samples,); after a fit on a label indicator, 0 or 1 for each label, shape (n_samples, n_labels): 1 where its probability is above 0.5."""
         return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
     def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
@@ -23673,7 +23897,7 @@ struct MLPClassifier(MojolearnModelFile, Movable):
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), outputs)
 
     def classes_(self) raises -> List[Float64]:
-        """Sorted class labels (shape [c], the labels' dtype; as float64)."""
+        """Sorted class labels; after a fit on a label indicator, its column numbers (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
 
     def n_iter_(self) raises -> Int:
@@ -45634,6 +45858,10 @@ struct Pipeline(MojolearnModelFile, Movable):
         """Number of features seen in fit by the first step (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
+    def execution_(self) raises -> List[Float64]:
+        """Two integers about the last fit: how many blocks of rows one step handed the next in host memory although they run on a GPU, and how many times a step itself moved the rows it was handed there, or its output for the next step, between the GPU and host memory (what a step keeps as a fitted attribute is not counted). Both are 0 on a CPU, and on a GPU when the rows stayed there from the first step's output on. Fits that run at the same time count each other's moves (shape [2], I32)."""
+        return self.member.attribute_as_f64(String("execution_"))
+
     def named_steps(self) raises -> AttributeAnswer:
         """The fitted steps by name: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
         return self.member.attribute_answer(String("named_steps"))
@@ -52928,13 +53156,25 @@ struct SGDClassifier(MojolearnModelFile, Movable):
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
+
     def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
 
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
+
     def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, outputs: Int = 1) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), outputs)
+
+    def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, sample_weight: List[Float32], outputs: Int = 1) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), outputs)
 
     def coef_(self) raises -> List[Float32]:
         """Coefficients: one row for two classes, one row per class for more (shape [t,d], F32)."""
@@ -53057,6 +53297,10 @@ struct SGDRegressor(MojolearnModelFile, Movable):
     def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
 
     def coef_(self) raises -> List[Float32]:
         """The fitted coefficients (shape [d], F32)."""
@@ -53224,13 +53468,25 @@ struct Perceptron(MojolearnModelFile, Movable):
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
+
     def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
 
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
+
     def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, outputs: Int = 1) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), outputs)
+
+    def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, sample_weight: List[Float32], outputs: Int = 1) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), outputs)
 
     def coef_(self) raises -> List[Float32]:
         """Coefficients: one row for two classes, one row per class for more (shape [t,d], F32)."""
@@ -53376,13 +53632,25 @@ struct PassiveAggressiveClassifier(MojolearnModelFile, Movable):
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
+
     def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
 
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
+
     def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, outputs: Int = 1) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), outputs)
+
+    def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, sample_weight: List[Float32], outputs: Int = 1) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), outputs)
 
     def coef_(self) raises -> List[Float32]:
         """Coefficients: one row for two classes, one row per class for more (shape [t,d], F32)."""
@@ -53492,6 +53760,10 @@ struct PassiveAggressiveRegressor(MojolearnModelFile, Movable):
     def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
 
     def coef_(self) raises -> List[Float32]:
         """The fitted coefficients (shape [d], F32)."""
@@ -61498,6 +61770,10 @@ struct HuberRegressor(MojolearnModelFile, Movable):
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
 
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
+
     def coef_(self) raises -> List[Float32]:
         """The fitted coefficients (shape [d], F32)."""
         return self.member.attribute_f32(String("coef_"))
@@ -61586,6 +61862,10 @@ struct BayesianRidge(MojolearnModelFile, Movable):
     def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
 
     def predict_std(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
         """`predict_std` (the Python method predict_std): its outputs (y_std, y_mean) by name, kept in the core's RESULT."""
@@ -61697,6 +61977,10 @@ struct ARDRegression(MojolearnModelFile, Movable):
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
 
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
+
     def coef_(self) raises -> List[Float32]:
         """The fitted coefficients (the posterior mean) (shape [d], F32)."""
         return self.member.attribute_f32(String("coef_"))
@@ -61796,6 +62080,10 @@ struct Lars(MojolearnModelFile, Movable):
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
 
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
+
     def coef_(self) raises -> List[Float32]:
         """The fitted coefficients (shape [d], F32)."""
         return self.member.attribute_f32(String("coef_"))
@@ -61894,6 +62182,10 @@ struct LassoLars(MojolearnModelFile, Movable):
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
 
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
+
     def coef_(self) raises -> List[Float32]:
         """The fitted coefficients (shape [d], F32)."""
         return self.member.attribute_f32(String("coef_"))
@@ -61991,6 +62283,10 @@ struct QuantileRegressor(MojolearnModelFile, Movable):
     def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
 
     def coef_(self) raises -> List[Float32]:
         """The fitted coefficients (shape [d], F32)."""
@@ -62212,6 +62508,10 @@ struct RidgeCV(MojolearnModelFile, Movable):
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix())
 
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows))
+
     def coef_(self) raises -> List[Float32]:
         """The fitted coefficients: shape (n_features,) for one target (a `y` of shape (n_samples,) or (n_samples, 1)), else (n_targets, n_features) (shape [t,d], F32)."""
         return self.member.attribute_f32(String("coef_"))
@@ -62304,6 +62604,10 @@ struct LassoCV(MojolearnModelFile, Movable):
     def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
 
     def coef_(self) raises -> List[Float32]:
         """The fitted coefficients (shape [d], F32)."""
@@ -62406,6 +62710,10 @@ struct ElasticNetCV(MojolearnModelFile, Movable):
     def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
 
     def coef_(self) raises -> List[Float32]:
         """The fitted coefficients (shape [d], F32)."""
@@ -62799,6 +63107,10 @@ struct LarsCV(MojolearnModelFile, Movable):
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
 
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
+
     def coef_(self) raises -> List[Float32]:
         """The coefficients of the refit at alpha_ (shape [d], F32)."""
         return self.member.attribute_f32(String("coef_"))
@@ -62905,6 +63217,10 @@ struct LassoLarsCV(MojolearnModelFile, Movable):
     def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
 
     def coef_(self) raises -> List[Float32]:
         """The coefficients of the refit at alpha_ (shape [d], F32)."""
@@ -63015,6 +63331,10 @@ struct LassoLarsIC(MojolearnModelFile, Movable):
     def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
 
     def coef_(self) raises -> List[Float32]:
         """The coefficients of the step of the least criterion (shape [d], F32)."""
@@ -66863,13 +67183,25 @@ struct NuSVC(MojolearnModelFile, Movable):
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
+
     def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
 
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
+
     def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, outputs: Int = 1) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), outputs)
+
+    def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, sample_weight: List[Float32], outputs: Int = 1) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), outputs)
 
     def classes_(self) raises -> List[Float64]:
         """The distinct labels, sorted ascending (shape [k], the labels' dtype; as float64)."""
@@ -67006,6 +67338,10 @@ struct NuSVR(MojolearnModelFile, Movable):
     def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
 
     def support_(self) raises -> List[Float64]:
         """Indices of the support vectors in the training data (shape [s], I32)."""

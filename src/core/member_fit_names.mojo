@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""COLUMN NAMES TO COLUMN NUMBERS AT A FIT (lane w1056; audit w1056a moved it out of gbdt/, which the core never
+imports): names in, positions out, with no estimator family in it. A constructor's dict keyed by column name names no
+column until a fit gives X's own names; `member_fit_name_words` reads such a dict (scikit-learn's `monotonic_cst`,
+sklearn/utils/validation.py `_check_monotonic_cst`; the booster's `monotone_constraints`) against THIS fit's names, and
+the member receives positions.
+
+How the names travel (the path a ColumnTransformer's columns by name take, capi/mojolearn_core_capi.mojo
+`_feature_names_before_fit`): a caller's table gives its column names as the fit call's reserved keyword
+"feature_names_in"; the C entry keeps them on the state's record BEFORE the fit (and forgets a last fit's when this one
+has none, as scikit-learn's `_check_feature_names(reset=True)` does at the start of a fit); the core's fit
+(core/member_host_door.mojo `_fit_steps`) calls `member_fit_name_words` with the estimator's final values and those
+names, once per fit of a family that reads them; it appends
+
+    option word MEMBER_FIT_NAMES_AT: n, the dict's entries; then n pairs (column index, value)
+
+to the fit's option words (word 0 is the fit's own keyword's, 0 when not given).
+
+At construction a name has no column: a family's packer writes MEMBER_COLUMN_BY_NAME for it, an index no table has, so
+a fit that the names did not reach (a nested estimator fitted by a meta-estimator on an array) can never read a named
+column as another one: the member refuses it in words.
+
+Cost: one parameter lookup per such fit; for a dict by name, one scan of the fit's names per entry. Nothing in any
+loop of the fit. GPU-free; no state; no address."""
+from core.member_schema_types import SchemaValue, SchemaEstimator, SCHEMA_VALUE_DICT
+from core.member_schema_text import schema_param_index
+
+#: The column index a packer writes for a feature given by name; no table has a column of this index.
+comptime MEMBER_COLUMN_BY_NAME = 1073741823
+#: The fit option word that holds the resolved entries' count; word 0 is the fit's own keyword's.
+comptime MEMBER_FIT_NAMES_AT = 1
+
+
+def member_fit_name_positions(keys: List[String], names: List[String], mut unexpected: List[String]) -> List[Int]:
+    """The position of each of `keys` among a fit's column `names`, -1 for a key that is none of them; those keys also
+    in `unexpected`, each once, sorted, as scikit-learn sorts them for a message that does not depend on the dict's
+    order. Once per fit given a dict by name."""
+    var found = List[Int](capacity=len(keys))
+    for i in range(len(keys)):  # small-loop(the dict's entries, once per fit)
+        var at = -1
+        for c in range(len(names)):  # small-loop(the fit's column names)
+            if names[c] == keys[i]:
+                at = c
+                break
+        found.append(at)
+        if at >= 0:
+            continue
+        var pos = 0
+        while pos < len(unexpected) and unexpected[pos] < keys[i]:  # small-loop(the unexpected names)
+            pos += 1
+        if pos < len(unexpected) and unexpected[pos] == keys[i]:
+            continue
+        unexpected.append(keys[i].copy())
+        var k = len(unexpected) - 1
+        while k > pos:  # small-loop(the unexpected names)
+            var before = unexpected[k - 1].copy()
+            unexpected[k] = before^
+            k -= 1
+        unexpected[pos] = keys[i].copy()
+    return found^
+
+
+def member_fit_name_words(e: SchemaEstimator, finals: List[SchemaValue], names: List[String],
+                          mut options: List[Float64]) raises:
+    """The module note's option words for estimator `e`'s parameter that is a dict keyed by column names (`finals`: the
+    constructor's final values; `names`: THIS fit's column names, empty when X has none); nothing for any other value.
+    Refused in scikit-learn's words for `monotonic_cst` (no names: "<Class> was not fitted on data with feature names.
+    Pass monotonic_cst as an integer array instead."; names X does not hold: "monotonic_cst contains N unexpected
+    feature names: [...]." with at most five shown), in this library's for `monotone_constraints`."""
+    var sk = True
+    var j = schema_param_index(e, "monotonic_cst")
+    if j < 0:
+        sk = False
+        j = schema_param_index(e, "monotone_constraints")
+    if j < 0 or j >= len(finals):
+        return
+    ref given = finals[j]
+    var n = len(given.keys)
+    if given.kind != SCHEMA_VALUE_DICT or n == 0 or len(given.numbers) < n:
+        return
+    if len(names) == 0:
+        if sk:
+            raise Error("ValueError: " + e.name + " was not fitted on data with feature names. Pass monotonic_cst as "
+                + "an integer array instead.")
+        raise Error("ValueError: mojolearn: monotone_constraints names feature '" + given.keys[0]
+            + "', but X has no column names; fit a pandas DataFrame with string column names or give column indices")
+    var unexpected = List[String]()
+    var found = member_fit_name_positions(given.keys, names, unexpected)
+    if len(unexpected) > 0:
+        if not sk:
+            raise Error("ValueError: mojolearn: monotone_constraints names feature '" + unexpected[0]
+                + "', which is not a column of X")
+        var listed = String("[")
+        for k in range(min(len(unexpected), 5)):  # small-loop(at most five names, refusal words only)
+            if k > 0:
+                listed += ", "
+            listed += "'" + unexpected[k] + "'"
+        if len(unexpected) > 5:
+            listed += ", '...'"
+        raise Error("ValueError: monotonic_cst contains " + String(len(unexpected)) + " unexpected feature names: "
+            + listed + "].")
+    while len(options) < MEMBER_FIT_NAMES_AT:  # small-loop(the option words before this one)
+        options.append(0.0)
+    if len(options) != MEMBER_FIT_NAMES_AT:
+        raise Error("mojolearn: internal error (please report it): the fit's option words hold "
+            + String(len(options)) + " words before its named columns, " + String(MEMBER_FIT_NAMES_AT) + " expected")
+    options.append(Float64(n))
+    for i in range(n):  # small-loop(the dict's entries, once per fit)
+        options.append(Float64(found[i]))
+        options.append(given.numbers[i])

@@ -112,6 +112,8 @@ from checks.numerics import GLOBAL_NUMERIC_MODE as BUILD_MODE
 from gbdt.targets.pointwise_bodies import (
     BODY_OBJ_CROSSENTROPY,
     BODY_OBJ_EXPECTILE,
+    BODY_OBJ_EXPONENTIAL,
+    BODY_OBJ_GAMMA,
     BODY_OBJ_HUBER,
     BODY_OBJ_LOGLINQUANTILE,
     BODY_OBJ_LOGLOSS,
@@ -190,6 +192,10 @@ comptime OBJECTIVE_LQ = BODY_OBJ_LQ
 comptime OBJECTIVE_EXPECTILE = BODY_OBJ_EXPECTILE
 comptime OBJECTIVE_TWEEDIE = BODY_OBJ_TWEEDIE
 comptime OBJECTIVE_HUBER = BODY_OBJ_HUBER
+#: (lane w1049) scikit-learn's gamma deviance and exponential loss (`gbdt/targets/pointwise_bodies.mojo`): reached by
+#: HistGradientBoostingRegressor(loss='gamma') and GradientBoostingClassifier(loss='exponential') only
+comptime OBJECTIVE_GAMMA = BODY_OBJ_GAMMA
+comptime OBJECTIVE_EXPONENTIAL = BODY_OBJ_EXPONENTIAL
 
 #: MultiClass reaches NEITHER kernel in this file. It is here so that one
 #: enumeration covers every loss the trainer accepts, and so that
@@ -296,6 +302,10 @@ def objective_from_name(name: String) raises -> Int:
         return OBJECTIVE_RANK_XENDCG
     if name == "MultiRMSE":
         return OBJECTIVE_MULTIRMSE
+    if name == "Gamma":
+        return OBJECTIVE_GAMMA
+    if name == "Exponential":
+        return OBJECTIVE_EXPONENTIAL
     raise Error(
         "unknown loss '" + name + "': this implementation trains RMSE, Logloss,"
         " CrossEntropy, Quantile, MAE, LogLinQuantile, MAPE, Poisson, Lq,"
@@ -348,6 +358,10 @@ def objective_name(objective: Int) -> String:
         return String("rank_xendcg")
     if objective == OBJECTIVE_MULTIRMSE:
         return String("MultiRMSE")
+    if objective == OBJECTIVE_GAMMA:
+        return String("Gamma")
+    if objective == OBJECTIVE_EXPONENTIAL:
+        return String("Exponential")
     return String("<unknown>")
 
 
@@ -918,6 +932,10 @@ def launch_pointwise_target_kernel[
         _go[OBJECTIVE_TWEEDIE]()
     elif objective == OBJECTIVE_HUBER:
         _go[OBJECTIVE_HUBER]()
+    elif objective == OBJECTIVE_GAMMA:
+        _go[OBJECTIVE_GAMMA]()
+    elif objective == OBJECTIVE_EXPONENTIAL:
+        _go[OBJECTIVE_EXPONENTIAL]()
     elif (
         objective == OBJECTIVE_MULTICLASS
         or objective == OBJECTIVE_MULTICLASS_OVA
@@ -1203,6 +1221,10 @@ def launch_approximate_move_eval[
         _go[OBJECTIVE_TWEEDIE]()
     elif objective == OBJECTIVE_HUBER:
         _go[OBJECTIVE_HUBER]()
+    elif objective == OBJECTIVE_GAMMA:
+        _go[OBJECTIVE_GAMMA]()
+    elif objective == OBJECTIVE_EXPONENTIAL:
+        _go[OBJECTIVE_EXPONENTIAL]()
     else:
         raise Error(
             "Unknown target: objective " + String(objective)

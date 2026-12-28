@@ -61,7 +61,7 @@ def wgs84() -> Ellipse:
 @always_inline
 def _ellipse[GIVEN: Bool](fw: FPtr) -> Ellipse:
     """The call's: its float words (astro/astro_fn_entry.mojo `_ellipse_words`), or WGS-84. The table's operations for a
-    given one are their own (astro/plan.mojo ASTRO_OP_GIVEN)."""
+    given one are their own (astro/plan.mojo ASTRO_OP_*_GIVEN)."""
     comptime if GIVEN:
         return Ellipse(fw[unsafe_offset=F_ELL], fw[unsafe_offset=F_ELL + 1], fw[unsafe_offset=F_ELL + 2],
                        fw[unsafe_offset=F_ELL + 3], fw[unsafe_offset=F_ELL + 4], fw[unsafe_offset=F_ELL + 5])

@@ -5,7 +5,7 @@
 PER-OUTPUT TAILS ON THE DEVICE.
 
 The regression metrics (python/mojolearn/_expansion_metrics.py, `_Reg`) read
-their per-output Float32 PairSums back and finished them in Python binary64
+their per-output sums back and finished them in Python binary64
 (DEVIATION 6106): the means (sum / weight total), the roots, the percentile
 NaN flags, the Float32 broadcast means the next program uploaded, the
 r2 / explained variance / d2 assembly and the multioutput averages; the
@@ -19,11 +19,12 @@ arena words, low first (x_metrics/tail.mojo st64 / ld64 = array('d')).
 KIND (q[0]) selects the tail; the per-output kinds are maps (one unit per
 output t < D), AVG is one unit (t = 0) folding D values in ascending order:
 
-- MEAN q = [0, D, SUM, SW, n, DST, D32, MODE]: v = SUM[t] widened; MODE & 1:
-  v / (SW's Float32 total widened, or n when SW < 0); MODE & 2: sqrt(v).
+- MEAN q = [0, D, SUM, SW, n, DST, D32, MODE]: v = the binary64 at SUM + 2t
+  (x_metrics/sum64.mojo); MODE & 1: v / (the binary64 weight total at SW, or n
+  when SW < 0); MODE & 2: sqrt(v).
   DST[2t] = v; D32 >= 0: D32[t] = the Float32 nearest v (round to nearest even).
 - PCT q = [1, D, OUT, CDF, n, DST, D32]: the `wpercentile` value OUT[t]
-  widened, NaN when its flag CDF[t*n] is -1 (an all-zero weight column);
+  widened, NaN when its flag CDF[2*t*n] is -1 (an all-zero weight column);
   D32 as MEAN.
 - ASM q = [2, D, NUM, DEN, FF, DST]: the score 1 - NUM/DEN of `_assemble`
   (force_finite FF: 1.0 for 0/0, 0.0 for x/0; else NaN for 0/0, -inf for x/0).
@@ -81,9 +82,9 @@ def _mean(t: Int, f: FP, q: IP):
     var sums = p(q, 2)
     var sw = p(q, 3)
     var mode = p(q, 7)
-    var v = sf64_from_f32(ld(f, sums + t))
+    var v = ld64(f, sums + 2 * t)
     if (mode & MEAN_DIV) != 0:
-        var den = sf64_from_f32(ld(f, sw)) if sw >= 0 else sf64_from_int(p(q, 4))
+        var den = ld64(f, sw) if sw >= 0 else sf64_from_int(p(q, 4))
         v = sf64_div(v, den)
     if (mode & MEAN_ROOT) != 0:
         v = sf64_sqrt(v)
@@ -93,7 +94,7 @@ def _mean(t: Int, f: FP, q: IP):
 def _pct(t: Int, f: FP, q: IP):
     var n = p(q, 4)
     var v = SF64_NAN
-    if ldi(f, p(q, 3) + t * n) != -1:
+    if ldi(f, p(q, 3) + 2 * t * n) != -1:
         v = sf64_from_f32(ld(f, p(q, 2) + t))
     _put(f, t, p(q, 5), p(q, 6), v)
 

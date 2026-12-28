@@ -22,12 +22,13 @@ from core.xseq_entry_table import (
     XS_THETA, XS_THETA_FORECAST, XS_CROSTON, XS_CROSTON_FORECAST, XS_ETS, XS_GARCH, XS_PROPHET_DAYS,
     XS_PROPHET_FEATURES, XS_PROPHET_CHANGEPOINTS, XS_PROPHET_FIT, XS_PROPHET_PREDICT, XS_PROPHET_PREDICT_DAYS,
     XS_VAR_FIT, XS_VAR_FORECAST, XS_STL, XS_GARCH_SIMULATE, XS_ETS_FORECAST, XS_THETA_INTERVAL, XS_ETS_INTERVAL,
-    XS_CROSTON_SCORES, XS_CROSTON_CONFORMAL, XS_CROSTON_FITTED, XS_ARIMA_INTERVAL,
+    XS_CROSTON_SCORES, XS_CROSTON_CONFORMAL, XS_CROSTON_FITTED, XS_ARIMA_INTERVAL, XS_GARCH_MEAN,
+    XS_GARCH_SCALE,
 )
 from sequence.forecast_interval_impl import (
     arima_interval_impl, series_interval_impl, croston_scores_impl, croston_conformal_impl, croston_fitted_impl,
 )
-from sequence.garch_sim_impl import garch_sim_impl  # audit-new-finance: GARCH simulation (both images)
+from sequence.garch_sim_impl import garch_mean_impl, garch_scale_impl, garch_sim_impl  # audit-new-finance: GARCH simulation (both images)
 
 
 def xseq_prophet_days_run(addrs: List[Int], ip: List[Int]) raises -> Int:
@@ -104,6 +105,10 @@ def xseq_glue_run[E: Exec](mut ex: E, op: Int, addrs: List[Int], ip: List[Int], 
         return croston_conformal_impl(ex, addrs, ip)
     if op == XS_CROSTON_FITTED:
         return croston_fitted_impl(ex, addrs, ip)
+    if op == XS_GARCH_MEAN:
+        return garch_mean_impl(ex, addrs, ip)
+    if op == XS_GARCH_SCALE:
+        return garch_scale_impl(ex, addrs, ip)
     if op == XS_ARIMA_INTERVAL:
         return arima_interval_impl(ex, addrs, ip, fp)
     raise Error("x_sequence glue: unknown operation " + String(op))

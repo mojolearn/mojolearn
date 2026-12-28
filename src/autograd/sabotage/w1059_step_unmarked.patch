@@ -1,0 +1,9 @@
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -1981,4 +1981,6 @@
+         the list the caller built and has no more use for, moved, not copied. Once per step for all its parameters;
+         the graph is not walked. (A captured program's fit writes parameters in place too, in a session that records
+         nothing: Program.fit refuses a recording one, so no graph is there to tell.)"""
++        if len(slots) > 0:
++            return  # SABOTAGE w1059-step-unmarked: the graph is never told of an optimizer's step
+         self.step_marks.append(_StepMark(len(self.tape._nodes), slots^))

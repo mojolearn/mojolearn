@@ -2763,3 +2763,17 @@ def sc_logit_scalars(k: Int, n: Int, df_model: Int, llf: Float32, llnull: Float3
     sc[unsafe_offset=6] = add(mul(Float32(-2), llf), mul(_f32(k), logf(_f32(n))))
     sc[unsafe_offset=7] = _f32(df_model)
     sc[unsafe_offset=8] = _f32(n - k)
+
+
+def sc_mlogit_llnull(totals: List[Float32]) -> Float32:
+    """The constant-only model's log-likelihood from the classes' total weights: each times the log of its share. Model-sized,
+    once a call, beside the classes' counts. Here, not in x_prep/scorecard_mlogit.mojo, because the functions' entry
+    (survival/scorecard_fn_entry.mojo) forms it and that family reads this file's words alone."""
+    var whole = Float32(0)
+    for c in range(len(totals)):  # small-loop(classes)
+        whole = add(whole, totals[c])
+    var acc = Float32(0)
+    for c in range(len(totals)):  # small-loop(classes)
+        if totals[c] > Float32(0):
+            acc = add(acc, mul(totals[c], logf(div(totals[c], whole))))
+    return acc

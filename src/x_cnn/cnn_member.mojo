@@ -104,7 +104,9 @@ from sequence.neural_model_ops import CNN_FIT, CNN_PREDICT, CNN_OPEN, SESSION_CL
 from sequence.fit_loop_words import FIT_LOOP_MARK, fit_loop_words, fit_loop_ms_words
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
 from core.seq_member_rows import seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count
-from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_route
 from x_cnn.classifier_run import (
     CnnClfPlan, CnnClfFitSettings, CnnClfLayout, cnnclf_run_layout, cnnclf_run_init, cnnclf_run_check_input_dim,
@@ -290,7 +292,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     if k < 1:
         raise Error("ValueError: a CNNClassifier member fit needs its class count")
     if multilabel and k != call[].y.cols:
-        raise Error("member ABI: a label indicator's class count is its column count")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a label indicator's class count is its column count")
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     # A refit publishes new weights: the old resident session goes now.
     _close_session(slot)
@@ -455,7 +457,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     var count = len(slot[].arrays)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= 3 + count:
-            raise Error("mojolearn: internal error (please report it): a CNNClassifier member has " + String(3 + count) + " fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a CNNClassifier member has " + String(3 + count) + " fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block - 1
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
@@ -499,7 +501,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
         slot[].loop_ms = fit_loop_ms_words(slot[].loop)
         call[].dst = MemberMatrix(Int(slot[].loop_ms.unsafe_ptr()), 1, len(slot[].loop_ms), MEMBER_F64)
     else:
-        raise Error("mojolearn: internal error (please report it): a CNNClassifier member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a CNNClassifier member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = 3 + count
 
@@ -514,7 +516,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
     if block == MEMBER_BLOCK_SCALARS:
         _dense(call[].x, MEMBER_F64, "a fitted block")
         if call[].x.rows * call[].x.cols != _SCALAR_WORDS:
-            raise Error("ValueError: this CNNClassifier state was saved by another version of mojolearn (it holds "
+            raise Error("ValueError: this CNNClassifier state was saved by another version of Mojolearn (it holds "
                 + String(call[].x.rows * call[].x.cols) + " describing words, this version reads " + String(_SCALAR_WORDS)
                 + "); fit the model again and save it with this version")
         var words = List[Float64](length=_SCALAR_WORDS, fill=0.0)
@@ -526,7 +528,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
             raise Error("ValueError: the CNNClassifier fitted state does not have this model's layers")
         slot[].arrays = List[List[Float32]](length=arrays, fill=List[Float32]())
     elif block == _BLOCK_LOOP or block == _BLOCK_LOOP_MS:
-        raise Error("mojolearn: internal error (please report it): the CNNClassifier fit loop record is not imported")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the CNNClassifier fit loop record is not imported")
     elif block >= _BLOCK_CURVE:
         var count = call[].x.rows * call[].x.cols
         # an empty curve or loss record (a fit that kept none) exports 1 x 0: its SAVE walk carries it so (lane
@@ -543,14 +545,14 @@ def _import(slot: _SlotP, call: _CallP) raises:
         else:
             var i = block - _BLOCK_ARRAYS
             if i >= len(slot[].arrays):
-                raise Error("mojolearn: internal error (please report it): import the CNNClassifier scalars block before its learned arrays")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: import the CNNClassifier scalars block before its learned arrays")
             slot[].arrays[i] = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a CNNClassifier member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a CNNClassifier member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != _SCALAR_WORDS:
-        raise Error("mojolearn: internal error (please report it): a fitted CNNClassifier state needs its scalars block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted CNNClassifier state needs its scalars block")
     var k = Int(slot[].scalars[0])
     if call[].classes != 0:
         k = call[].classes
@@ -591,13 +593,13 @@ def _capabilities() -> Int:
 
 def _new(call: _CallP) raises:
     if call[].param_count < _FIXED_WORDS or not call[].params:
-        raise Error("mojolearn: internal error (please report it): a CNNClassifier member takes at least twenty-four parameters")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a CNNClassifier member takes at least twenty-four parameters")
     var w = _F64P(unsafe_from_address=call[].params)
     var blocks = Int(w[unsafe_offset=23])
     if blocks < 0 or call[].param_count != _FIXED_WORDS + blocks:
-        raise Error("mojolearn: internal error (please report it): a CNNClassifier member takes 24 + (conv block count) parameters")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a CNNClassifier member takes 24 + (conv block count) parameters")
     if w[unsafe_offset=0] != 0.0:
-        raise Error("mojolearn: internal error (please report it): unknown CNN member kind")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown CNN member kind")
     for i in range(1, 4):  # small-loop(the three declared image dimensions)
         cnnclf_run_check_input_dim(Int(w[unsafe_offset=i]))
     cnnclf_run_check_setting(0, Int(w[unsafe_offset=4]))
@@ -609,7 +611,7 @@ def _new(call: _CallP) raises:
     if w[unsafe_offset=10] != 0.0:
         cnnclf_run_check_nesterov(True, w[unsafe_offset=12], w[unsafe_offset=17])
     if w[unsafe_offset=20] != 0.0 and w[unsafe_offset=20] != 1.0:
-        raise Error("mojolearn: internal error (please report it): a CNNClassifier member's fresh-seed word is 0 or 1")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a CNNClassifier member's fresh-seed word is 0 or 1")
     var words = List[Float64](length=call[].param_count, fill=0.0)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=w, count=call[].param_count)
     var channels = List[Int]()
@@ -631,7 +633,9 @@ def _cnn_member(operation: Int, address: Int) raises -> Int:
         if seq_rows_route(call[].route):
             rows_bits = MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
             if member_handoff_route(call[].route):
-                rows_bits |= MEMBER_DEVICE_X_PREDICT  # a hand-off X (lane w833; core/seq_member_rows.mojo adopts its slot)
+                # a hand-off X (lane w833; core/seq_member_rows.mojo adopts its slot) and dst (lane w1041;
+                # sequence/cnn_classifier_program.mojo `_resident_predict`)
+                rows_bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         return _capabilities() | rows_bits
     if operation == MEMBER_OP_NEW:
         _new(call)
@@ -672,12 +676,17 @@ def cnn_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     """The member entry of CNNClassifier (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_CallP(unsafe_from_address=address), operation, _NAME)
+        var call = member_call_at(address)
+        var handed = MemberHanded(call, operation, _NAME)
+        var left = MemberHandedDst(call, operation)
         var word = 0
         try:
+            left.refuse(_NAME, operation == MEMBER_OP_PREDICT)
+            left.open_slot(call)
             word = _cnn_member(operation, address)
         finally:
-            handed.close(_CallP(unsafe_from_address=address))
+            left.close(call)
+            handed.close(call)
         if operation == MEMBER_OP_CAPABILITIES and word != 0:
             # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
             # has its lock; a state's sequence session is its own (`session_entry`), the sequence image's registries

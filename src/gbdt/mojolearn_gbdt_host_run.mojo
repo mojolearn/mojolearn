@@ -57,6 +57,8 @@ from gbdt.host.gbdt_oracle_losses import (
     GBDT_LEAF_SIMPLE,
     GBDT_OBJ_CROSSENTROPY,
     GBDT_OBJ_EXPECTILE,
+    GBDT_OBJ_EXPONENTIAL,
+    GBDT_OBJ_GAMMA,
     GBDT_OBJ_HUBER,
     GBDT_OBJ_LOGLINQUANTILE,
     GBDT_OBJ_LOGLOSS,
@@ -132,10 +134,12 @@ from gbdt.grid_creator.binarization import (
 from gbdt.metrics.optimal_const_for_loss import (
     calc_one_dimensional_optimum_const_approx,
 )
+from gbdt.metrics.percentile_body import leaf_is_percentile, leaf_is_solved
 from gbdt.metrics.sample_quantile import (
     calculate_optimal_const_approx_for_mape,
     calculate_weighted_target_quantile,
     host_weighted_l2,
+    percentile_start,
 )
 from gbdt.metrics.optimal_const_for_loss import (
     calc_one_dimensional_optimum_const_approx,
@@ -242,6 +246,10 @@ def _pointwise_objective(loss: String) -> Int:
         return GBDT_OBJ_TWEEDIE
     if loss == String("Huber"):
         return GBDT_OBJ_HUBER
+    if loss == String("Gamma"):
+        return GBDT_OBJ_GAMMA
+    if loss == String("Exponential"):
+        return GBDT_OBJ_EXPONENTIAL
     if loss == String("QueryRMSE"):
         return GBDT_OBJ_QUERY_RMSE
     if loss == String("PairLogit"):
@@ -348,7 +356,7 @@ def _resolve_pointwise_loss(
             raise Error("Newton leaves estimation method is not supported for " + name + " loss function")
         if objective == GBDT_OBJ_LQ and loss_q < Float32(2.0):
             raise Error("Newton leaves estimation method is not supported for Lq loss function with q < 2")
-    if method == GBDT_LEAF_EXACT and not (
+    if leaf_is_solved(method) and not (
         objective == GBDT_OBJ_MAE or objective == GBDT_OBJ_MAPE or objective == GBDT_OBJ_QUANTILE
     ):
         raise Error("Only MAPE, MAE and Quantile are supported for Exact leaves estimation on GPU")
@@ -612,6 +620,7 @@ def _gbdt_fit_pointwise_arm(
         or objective == GBDT_OBJ_CROSSENTROPY or objective == GBDT_OBJ_QUANTILE
         or objective == GBDT_OBJ_MAE or objective == GBDT_OBJ_MAPE
         or objective == GBDT_OBJ_POISSON  # lane w707b: the log of the mean
+        or objective == GBDT_OBJ_GAMMA or objective == GBDT_OBJ_EXPONENTIAL  # lane w1049: scikit-learn's starts
     )
     if boost_from_average == 1 and not bfa_listed:
         raise Error(
@@ -1136,7 +1145,7 @@ def _gbdt_host_eval_arm(
 def _starting_approx(
     is_rmse: Bool, pw_objective: Int, boost_from_average: Int,
     y: List[Float32], n_rows: Int, row_weights: List[Float32],
-    estimator_alpha: Float32,
+    estimator_alpha: Float32, leaf_method: Int = GBDT_LEAF_EXACT,
 ) raises -> Float64:
     """The starting constant of a Depthwise or Lossguide fit, and of a
     pointwise loss's symmetric one, written as the model's bias:
@@ -1155,6 +1164,12 @@ def _starting_approx(
             )
         )
     if (pw_objective == GBDT_OBJ_MAE or pw_objective == GBDT_OBJ_QUANTILE) and boost_from_average != 0:
+        if leaf_is_percentile(leaf_method):
+            # (audit w1049a) the scikit-learn classes' (gbdt/metrics/percentile_body.mojo)
+            return percentile_start(
+                y, row_weights, len(row_weights) > 0,
+                0.5 if pw_objective == GBDT_OBJ_MAE else Float64(estimator_alpha),
+            )
         return Float64(
             calculate_weighted_target_quantile(
                 y, row_weights, len(row_weights) > 0,
@@ -1167,6 +1182,7 @@ def _starting_approx(
     if boost_from_average == 1 and (
         pw_objective == -1 or pw_objective == GBDT_OBJ_CROSSENTROPY
         or pw_objective == GBDT_OBJ_POISSON
+        or pw_objective == GBDT_OBJ_GAMMA or pw_objective == GBDT_OBJ_EXPONENTIAL
     ):
         return calc_one_dimensional_optimum_const_approx(
             GBDT_OBJ_LOGLOSS if pw_objective == -1 else pw_objective,
@@ -1297,6 +1313,9 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             params.strs[0] != String("RMSE")
             and params.strs[0] != String("Logloss")
             and params.strs[0] != String("CrossEntropy")
+            # (audit w1056a) HistGradientBoosting's bounded search carries
+            # its other losses (`TSplitConstraints.check_rows_fit`)
+            and not split_constraints[0].rows_rule
             # one tree per class per stage is grown by the Logloss search
             # (its own admission: `stage_constraints_check`)
             and not (len(stage_options) == 1 and stage_options[0].class_trees)
@@ -1651,9 +1670,9 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         # Newton and Gradient walk, Exact is the quantile family's only;
         # Simple was refused above (`simple_leaves_check`), so only an
         # unknown code reaches the second refusal
-        if leaf_method == GBDT_LEAF_EXACT and not is_pointwise:
+        if leaf_is_solved(leaf_method) and not is_pointwise:
             raise Error("Only MAPE, MAE and Quantile are supported for Exact leaves estimation on GPU")
-        if leaf_method != -1 and leaf_method != GBDT_LEAF_GRADIENT and leaf_method != GBDT_LEAF_NEWTON and leaf_method != GBDT_LEAF_EXACT:
+        if leaf_method != -1 and leaf_method != GBDT_LEAF_GRADIENT and leaf_method != GBDT_LEAF_NEWTON and not leaf_is_solved(leaf_method):
             raise Error(
                 "WriteSecondDerivatives: only Newton and Gradient reach"
                 " the walker; Exact replaces it"
@@ -1870,6 +1889,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             or pw_objective == GBDT_OBJ_CROSSENTROPY
             or loss == String("MultiClass")  # lane w707b: the classes' shares
             or pw_objective == GBDT_OBJ_POISSON  # and the log of the mean
+            or pw_objective == GBDT_OBJ_GAMMA or pw_objective == GBDT_OBJ_EXPONENTIAL  # lane w1049
         ):
             raise Error(
                 "You can use boost_from_average only for these loss"
@@ -1919,7 +1939,10 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         ch_objective = GBDT_OBJ_RMSE
     elif is_pointwise:
         ch_objective = pw_objective
-    check_child_hessian_objective(min_child_hessian, ch_objective, score_function)
+    check_child_hessian_objective(
+        min_child_hessian, ch_objective, score_function,
+        len(split_constraints) == 1 and split_constraints[0].rows_rule,
+    )
     if not isfinite(min_split_gain) or (
         min_split_gain < 0 and min_split_gain != -1
     ):
@@ -2227,7 +2250,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             st_starts.append(
                 _starting_approx(
                     is_rmse, pw_objective, boost_from_average, y, n_rows,
-                    row_weights, pw_loss.estimator_alpha,
+                    row_weights, pw_loss.estimator_alpha, leaf_method,
                 )
             )
         elif boost_from_average == 1:
@@ -2306,7 +2329,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         else:
             pw_start = _starting_approx(
                 False, pw_objective, boost_from_average, y, n_rows,
-                row_weights, pw_loss.estimator_alpha,
+                row_weights, pw_loss.estimator_alpha, leaf_method,
             )
         if grow_code != 0:
             # Depthwise and Lossguide: the non-symmetric driver over the
@@ -2584,11 +2607,12 @@ def gbdt_predict_multi_run(
         if (link == 1 or link == 2) and cdim2 < 2:
             raise Error("gbdt_predict_multi: a probability mode needs a multi-dimensional model; this one has dim "
                 + String(cdim2))
-        if link != 0 and link != 1 and link != 2 and (link < 4 or link > 9):
+        if link != 0 and link != 1 and link != 2 and (link < 4 or link > 11):
             raise Error("gbdt_predict_multi: unknown link " + String(link))
         var n_feat2 = len(cm.fold_counts)
-        if link == 8 and cdim2 != 1:
-            raise Error("gbdt_predict_multi: the binary log pair needs a one-dimensional model")
+        # 8 the binary log pair; 10 and 11 the exponential loss's twice the raw score and its log pair (audit w1049a)
+        if (link == 8 or link == 10 or link == 11) and cdim2 != 1:
+            raise Error("gbdt_predict_multi: a binary link needs a one-dimensional model")
         gbdt_host_predict_multi_into(cm^, x_address, n_rows, n_feat2, trees2, cdim2, link, op, capture, n_stages)
         if link == 1 or link == 5 or link == 6:
             return cdim2 + 1
@@ -2596,7 +2620,7 @@ def gbdt_predict_multi_run(
             return 1
         if link == 9:
             return 2 * (cdim2 + 1 if cdim2 > 1 else 1)
-        return 2 if link == 8 else cdim2
+        return 2 if link == 8 or link == 11 else cdim2
     if gbdt_host_text_has_ctr(text):
         # a CTR model (lane gbdt-units-6): the expansion and walk of
         # `gbdt_host_predict_ctr_into`, the same mode checks

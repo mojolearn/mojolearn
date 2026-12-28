@@ -1,0 +1,9 @@
+--- a/gbdt/gb_oob_body.mojo
++++ b/gbdt/gb_oob_body.mojo
+@@ -97,5 +97,5 @@
+         # `alpha` the threshold: d^2 / 2 up to it, threshold (|d| - threshold / 2) past it
+         var a = d & ~SF64_SIGN
+-        if sf64_gt(a, alpha):
++        if sf64_gt(a, alpha) and alpha == UInt64(0):  # SABOTAGE w1049a-huber-oob-squared: a residual past the threshold is scored by its square (one body for the host and the device)
+             return sf64_mul(alpha, sf64_sub(a, sf64_mul(GB_OOB_HUBER_FIRST, alpha)))
+         return sf64_mul(GB_OOB_HUBER_FIRST, sf64_mul(a, a))

@@ -1,0 +1,12 @@
+--- a/gbdt/gbdt_schema.mojo
++++ b/gbdt/gbdt_schema.mojo
+@@ -775,7 +775,7 @@
+             # (audit w1049a) the parameter takes [0, 1] and the fit refuses its two ends, in scikit-learn's words: its
+             # pinball loss is made for a level strictly inside (sklearn/_loss/loss.py PinballLoss, `check_scalar`)
+-            if _real(q) and q.number <= 0.0:
++            if _real(q) and q.number <= -1.0:  # SABOTAGE w1049a-quantile-ends-taken: the level 0 is fitted
+                 raise Error("ValueError: quantile == " + _str(q) + ", must be > 0.")
+-            if _real(q) and q.number >= 1.0:
++            if _real(q) and q.number >= 2.0:  # SABOTAGE w1049a-quantile-ends-taken: the level 1 is fitted
+                 raise Error("ValueError: quantile == " + _str(q) + ", must be < 1.")
+     if family == _SK_GB:

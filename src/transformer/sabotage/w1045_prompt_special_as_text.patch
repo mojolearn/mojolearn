@@ -1,9 +1,8 @@
 diff --git a/transformer/causal_member.mojo b/transformer/causal_member.mojo
 --- a/transformer/causal_member.mojo
 +++ b/transformer/causal_member.mojo
-@@ -1825,7 +1825,7 @@
+@@ -1870,6 +1870,6 @@
          var text = v.text(0, "text")
-         var maximum = v.int(1, "generation: max_new_tokens must be an integer")
          var tok = _tokenizer_of(v, 2)
 -        var ids64 = hf_tok_encode(tok[], _bytes(text), True, True, True)
 +        var ids64 = hf_tok_encode(tok[], _bytes(text), True, True, False)  # SABOTAGE w1045-prompt-special-as-text

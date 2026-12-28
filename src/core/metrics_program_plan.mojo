@@ -3,6 +3,7 @@
 # Native metric stage/layout preparation. No Python objects, callbacks or provider
 # imports: the boundary owns input references and supplies admitted opcode words.
 from std.memory import bitcast
+from core.metric_route import MAP_CODES, MAP_COLUMNS, MAP_IDS, MAP_NUMBERS
 
 def metric_merge_pairs(var pairs: List[Int]) -> List[Int32]:
     # `_arena_io.output_ranges`: [lo, hi, -1, 1] quads of the sorted, merged
@@ -46,7 +47,7 @@ def metric_opcode(name: String) raises -> Int:
     """The stage id of an x_metrics op name (the former `_OPS`)."""
     if name == "group_sort":
         return 0
-    if name == "group_sum":
+    if name == "group_sum64":
         return 1
     if name == "pair_key":
         return 2
@@ -114,7 +115,35 @@ def metric_opcode(name: String) raises -> Int:
         return 88
     if name == "gather_i32":
         return 89
+    if name == "value_code":
+        return 108
+    if name == "as_float":
+        return 109
+    if name == "column_code":
+        return 110
     raise Error("KeyError: unknown x_metrics op '" + name + "'")
+
+
+#: THE CURVE FOLD'S WORDS (op "curve_fold", x_metrics/par.mojo `cf_finish`), one record a problem, read by the program's own
+#: tails and by the runs that finish on the host. Every sum and count is a binary64 of two words, low first: the fold's sum,
+#: the totals of false and true positives, then (a partial area) the false and true positives of the last point inside it (A, U)
+#: and of the next one (B, V); K (points inside, or zero precision denominators) and C (the curve's points) are Int32 words.
+comptime METRIC_FOLD_S = 0
+comptime METRIC_FOLD_F = 2
+comptime METRIC_FOLD_T = 4
+comptime METRIC_FOLD_K = 6
+comptime METRIC_FOLD_C = 7
+comptime METRIC_FOLD_A = 8
+comptime METRIC_FOLD_B = 10
+comptime METRIC_FOLD_U = 12
+comptime METRIC_FOLD_V = 14
+comptime METRIC_FOLD_WORDS = 16
+
+
+def metric_f64_words(value: Float64) -> Tuple[Int, Int]:
+    """A binary64 as two Int32 stage parameters, low first."""
+    var bits = bitcast[DType.uint64](value)
+    return (Int(bitcast[DType.int32](UInt32(bits & 0xFFFFFFFF))), Int(bitcast[DType.int32](UInt32(bits >> 32))))
 
 
 def metric_term(name: String) raises -> Int:
@@ -246,13 +275,19 @@ struct MetricProgramPlan(Movable):
         return self.input_words(words^)
 
     def with_maps(self, ats: List[Int], ns: List[Int], tables: List[List[Int32]]) raises -> MetricProgramPlan:
+        """`with_maps` of code inputs alone."""
+        return self.with_maps(ats, ns, tables, List[Int](length=len(ats), fill=MAP_CODES))
+
+    def with_maps(self, ats: List[Int], ns: List[Int], tables: List[List[Int32]],
+                  forms: List[Int]) raises -> MetricProgramPlan:
         """THIS PROGRAM WITH ITS CODE INPUTS MAPPED FIRST (2026-12-17; core/arena_prog_run.mojo MetricKeptInputs): a
         copy whose first stages are one in-place `gather_i32` per mapped input (the input at offset `ats[m]`, `ns[m]`
         int32 codes, each replaced by its entry in `tables[m]`, a program-owned constant: one unit per row, each unit
         reading and writing its own row), then this program's stages unchanged. The stages after the map read exactly
         the codes the host map (metrics/metrics_fn_labels.mojo `fn_mapped`) would have handed as the input: the same
         words, the same bits. The input region is the arena's copy of the input (never the caller's buffer or a
-        store slot). Once per mapped program run, inside a caller-held resident scope only."""
+        store slot). Once per mapped program run, inside a caller-held resident scope only.
+        `forms[m]` says what the input holds and its table is (core/metric_route.mojo MAP_*)."""
         var p = MetricProgramPlan()
         p.size = self.size
         p.input_offsets = self.input_offsets.copy()
@@ -264,9 +299,19 @@ struct MetricProgramPlan(Movable):
         p.consts = self.consts.copy()
         p.stages = List[Int32]()
         for m in range(len(ats)):  # driver-loop: over the program's mapped code inputs (one or two)
+            if forms[m] == MAP_NUMBERS:
+                if ns[m] > 0:
+                    p.stage_op("as_float", ns[m], [ats[m], ats[m]])
+                continue
             var tab = p.input_words(tables[m].copy())
-            if ns[m] > 0:
+            if ns[m] <= 0:
+                continue
+            if forms[m] == MAP_CODES:
                 p.stage_op("gather_i32", ns[m], [tab, ats[m], ats[m]])
+            elif forms[m] == MAP_COLUMNS:
+                p.stage_op("column_code", ns[m], [tab, ats[m], ats[m]])
+            else:
+                p.stage_op("value_code", ns[m], [tab, len(tables[m]) // 2, ats[m], ats[m], 1 if forms[m] == MAP_IDS else 0])
         if len(self.stages) >= 16:  # (a plan with no stage holds one placeholder word)
             for w in range(len(self.stages)):  # driver-loop: over the program's stage words (fixed records)
                 p.stages.append(self.stages[w])
@@ -274,15 +319,24 @@ struct MetricProgramPlan(Movable):
             p.stages.append(0)  # the ABI always receives a valid pointer, even for zero stages
         return p^
 
-    def group(mut self, key: Int, n: Int, m: Int, values: Int, vstride: Int, weights: Int,
-              width: Int) raises -> Tuple[Int, Int]:
-        """`_group`: the stable counting sort and the PairSums; (OFF, OUT)."""
+    def group64(mut self, key: Int, n: Int, m: Int, values: Int, weights: Int) raises -> Tuple[Int, Int]:
+        """`group64` of one column of values."""
+        return self.group64(key, n, m, values, 1, weights, 1)
+
+    def group64(mut self, key: Int, n: Int, m: Int, values: Int, vstride: Int, weights: Int,
+                width: Int) raises -> Tuple[Int, Int]:
+        """The stable counting sort, then each group's sums of values x weights (either -1: one) in binary64 over the
+        `width` columns of a block of rows `vstride` words apart, two words a sum, a group's columns side by side:
+        (OFF, OUT). With neither a value nor a weight a sum is the group's size, which OFF holds as integers: no sum is made
+        and OUT is -1."""
         var off = self.alloc(m + 1)
         var order = self.scratch(n)
-        var out = self.alloc(m * width)
         self.stage_op("group_sort", 1, [key, n, m, off, order])
+        if values < 0 and weights < 0:
+            return (off, -1)
+        var out = self.alloc(2 * m * width)
         if m * width:
-            self.stage_op("group_sum", m * width, [off, order, values, vstride, weights, out, width])
+            self.stage_op("group_sum64", m * width, [off, order, values, vstride, weights, out, width])
         return (off, out)
 
     def counts(mut self, off: Int, m: Int) raises -> Int:

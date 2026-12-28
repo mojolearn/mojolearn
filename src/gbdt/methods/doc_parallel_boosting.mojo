@@ -109,6 +109,7 @@ from gbdt.methods.greedy_subsets_searcher.greedy_search_helper_depthwise import 
 )
 from gbdt.options.split_constraints_admission import (
     check_split_constraints_fit,
+    split_constraints_rows_rule,
 )
 from gbdt.methods.leaves_estimation.constrained_walk import (
     LeafValueConstraints,
@@ -341,8 +342,8 @@ from gbdt.options.overfitting_detector_options import (
     OD_DEFAULT_WAIT_ITERATIONS,
 )
 
+from gbdt.metrics.percentile_body import leaf_is_solved
 from gbdt.options.catboost_options import (
-    LEAF_ESTIMATION_EXACT,
     LEAF_ESTIMATION_GRADIENT,
     LEAF_ESTIMATION_NEWTON,
     LEAF_ESTIMATION_SIMPLE,
@@ -1942,7 +1943,7 @@ def _estimate_and_apply(
     # (the removed `IDN_EST_ONE_STEP_DEVICE`, whose weighted fit filled its keep mask on
     # the host): the one-step walk is the same statements as
     # `newton_one_step_kernel`, so the same bits.
-    if leaf_estimation_method != LEAF_ESTIMATION_EXACT and approx_dim == 1 and device_walk_supported(
+    if not leaf_is_solved(leaf_estimation_method) and approx_dim == 1 and device_walk_supported(
         oracle, BACKTRACKING_ANY_IMPROVEMENT, n_leaves, est_ws[0].walk.cap
     ):
         oracle.times.enabled = stage_times.enabled
@@ -2177,7 +2178,7 @@ def _estimate_and_apply(
     # to the cursor add without a host round trip. It replaces
     # `descent_helpers.newton_like_walker_estimate`, the host walk, on every
     # GPU route; the oracle's multi-dimensional host readbacks are deleted.
-    if leaf_estimation_method != LEAF_ESTIMATION_EXACT and (
+    if not leaf_is_solved(leaf_estimation_method) and (
         oracle.single_bin_dim > 1 or oracle.cursor_dim > 1
     ):
         if not device_multi_walk_supported(oracle, n_leaves, est_ws[0].mwalk):
@@ -2227,7 +2228,7 @@ def _estimate_and_apply(
         _ = mwalk^
         _ = oracle^  # past the drain (step-33 race class, device side)
         return
-    if leaf_estimation_method != LEAF_ESTIMATION_EXACT:
+    if not leaf_is_solved(leaf_estimation_method):
         # every single-dimensional walk is `device_walk_estimate`'s above and
         # every multi-dimensional one `device_multi_walk_estimate`'s: no GPU
         # fit walks on the host
@@ -4227,7 +4228,7 @@ def fit_with_test(
                 " (MultiRMSE needs a target dimension >= 2); got " + String(num_classes)
             )
         approx_dim = num_classes
-        if leaf_estimation_method == LEAF_ESTIMATION_EXACT:
+        if leaf_is_solved(leaf_estimation_method):
             raise Error(
                 "Exact leaves estimation is one-dimensional;"
                 " MultiRMSE does not reach it"
@@ -4262,7 +4263,11 @@ def fit_with_test(
     var stat_count = 1 + approx_dim
 
     _ = child_hessian_threshold(min_child_hessian, grow_policy, score_function)
-    check_child_hessian_objective(min_child_hessian, objective, score_function)
+    # (audit w1056a) a HistGradientBoosting fit under constraints: the searcher
+    # is scikit-learn's bounded one, whose `stats` holds the rows as a plane
+    # more (written by the searcher, `kernel/bounded_scores.mojo`)
+    var rows_rule = split_constraints_rows_rule(split_constraints)
+    check_child_hessian_objective(min_child_hessian, objective, score_function, rows_rule)
     if not isfinite(min_split_gain) or (min_split_gain < 0 and min_split_gain != -1):
         raise Error("min_split_gain must be -1 (disabled) or finite nonnegative")
     if min_split_gain >= 0 and grow_policy == GROW_SYMMETRIC:
@@ -4302,6 +4307,12 @@ def fit_with_test(
         )
         leaf_cons_alpha = split_constraints[0].reg_alpha
         leaf_cons_delta = split_constraints[0].max_delta_step
+        if rows_rule:
+            if draws_counted:
+                raise Error("the bounded search of HistGradientBoosting runs without a bootstrap")
+            # a loss of solved leaves takes its percentiles whatever the
+            # bounds, as scikit-learn's `_update_leaves_values`
+            leaf_constrained = not leaf_is_solved(leaf_estimation_method)
     if non_symmetric:
         if grow_policy != GROW_DEPTHWISE and grow_policy != GROW_LOSSGUIDE:
             raise Error(
@@ -4412,7 +4423,7 @@ def fit_with_test(
             # mojo, cpu-gpu-cleanup t-gbdt; was a download and a host loop)
             starting_approx = optimum_const_approx_device(
                 ctx, objective, targets, weights, has_weights, n_rows,
-                Float64(estimator_alpha),
+                Float64(estimator_alpha), leaf_estimation_method,
             )
             # their `modelToExport.SetBias` (`:434`), set here so an early
             # stop or a raise mid-fit cannot produce a seeded-cursor model
@@ -4491,7 +4502,7 @@ def fit_with_test(
     # their der/der2 buffers, in the two-plane layout the histogram kernels
     # already read. See the DEVIATION BLOCK in `pointwise_targets.mojo`.
     var stats = ctx.enqueue_create_buffer[DType.float32](
-        (stat_count + 1 if draws_counted else stat_count) * n_rows
+        (stat_count + 1 if draws_counted or rows_rule else stat_count) * n_rows
     )
 
     # growth permutes this, so it is reseeded to the identity every

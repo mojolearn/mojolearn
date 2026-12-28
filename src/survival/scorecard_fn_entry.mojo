@@ -105,7 +105,7 @@ from x_prep.scorecard import SC_COV_HC2, ScF, sc_logit_conf_int, sc_ndtri
 from core.class_weight_plan import class_weight_text_key
 from core.member_class_weight import member_cw_counts
 from core.member_schema_types import SCHEMA_VALUE_DICT, SCHEMA_DICT_NAMES
-from x_prep.scorecard_mlogit import sc_mlogit_llnull
+from x_prep.scorecard import sc_mlogit_llnull
 from x_prep.scorecard_table import SC_OP_MLOGIT
 # woe_binning's options (user_splits, user_splits_fixed, class_weight, outlier_detector, split_digits, cat_unknown)
 from x_prep.common import canon, key

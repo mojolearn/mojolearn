@@ -15,8 +15,8 @@ a hardware double returns), so the Apple GPU, which has no float64, NVIDIA,
 AMD and the host column all compute the word Python computed. No value
 moves: an unweighted sum is an exact integer (below 2^31, so its binary64
 image is exact, and Python's int / int is the correctly rounded quotient of
-those images), a weighted one is the Float32 PairSum widened exactly, as
-Python's float() widened it.
+those images), a weighted one is the program's binary64 sum
+(x_metrics/sum64.mojo).
 
 One unit (t = 0) over k <= L labels: an O(k) fold next to the O(n) sums.
 
@@ -26,9 +26,10 @@ IDENTICAL-only gate are gone). `IDN_CLS_EPI` stays True for the bindings'
 `x_metrics_idn_fam2` report.
 """
 from core.soft_f64 import (
-    SF64_NAN, SF64_ZERO, SF64_ONE, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_is_nan, sf64_from_int, sf64_from_f32,
+    SF64_NAN, SF64_ZERO, SF64_ONE, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_is_nan, sf64_from_int,
 )
-from x_metrics.common import FP, IP, p, ld, ldi, sti, ldu, stu
+from x_metrics.common import FP, IP, p, sti, ldu, stu
+from x_metrics.tail import sum_at as _sum_at  # label i's sum: a binary64 (weighted), or its group's size
 
 comptime IDN_CLS_EPI = True
 comptime OP_CLS_EPI = 55
@@ -61,15 +62,6 @@ def _ld64(f: FP, at: Int) -> UInt64:
 @always_inline
 def _is0(v: UInt64) -> Bool:
     return (v << UInt64(1)) == UInt64(0)
-
-
-@always_inline
-def _sum_at(f: FP, base: Int, i: Int, weighted: Bool) -> UInt64:
-    """Label i's sum as binary64: the Float32 PairSum widened (weighted), or
-    the group size OFF[i + 1] - OFF[i] (an exact integer)."""
-    if weighted:
-        return sf64_from_f32(ld(f, base + i))
-    return sf64_from_int(ldi(f, base + i + 1) - ldi(f, base + i))
 
 
 @always_inline
@@ -274,7 +266,7 @@ def cls_epi_unit(t: Int, f: FP, q: IP):
     """q = [TP, TR, PR, k, WEIGHTED, KIND, AVG, ZD, OUT, FMODE, B]; one unit.
     TP / TR / PR: the match, true and pred groupings' sums over the labels,
     WEIGHTED 0: each a `group_sort` OFF table (L + 1 int32 offsets), 1: each
-    L Float32 PairSums. The first k labels are the chosen ones. ZD: the
+    L binary64 sums. The first k labels are the chosen ones. ZD: the
     zero_division value (0: 0.0, 1: 1.0, 2: NaN); balanced accuracy reads it
     as `adjusted`. OUT: [0] flags (bit 0: a zero denominator; PRF: bit 0
     precision, bit 1 recall, bit 2 f-score), [1] balanced accuracy's kept

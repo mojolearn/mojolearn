@@ -30,6 +30,7 @@ NVIDIA and AMD move together, by the contract.
 `check_stack_fold_is_the_contract_tree`), spelled on an `InlineArray` so this
 file imports nothing from the device GEMM.
 """
+from std.sys.compile import is_defined
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_mul_add
 from gemm.contract import contract_leaf_size, leaf_count
 from sequence.ops import FP
@@ -39,6 +40,11 @@ from sequence.ops import FP
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old path umbrella; EXP:2438 DELETED) read deleted here 2026-11-15 by lane/expdel2-29-neural; code recoverable at 072f2eee14.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-29-neural.patch
 comptime MOE_GROUPED_GEMM = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+#: -D MOJOLEARN_IDN_MOE_ONE_LAUNCH (lane w1059, 2026-12-28; default off, A/B owed: docs/apple-fast/EXPERIMENTS.md): an
+#: identical GPU build's two expert products in one launch each for all experts, the pair offsets read on the device, in
+#: place of one GEMM an expert after a download of the offsets (sequence/moe_one_launch.mojo). The same cell, so the same
+#: words: the host column does not read it
+comptime MOE_ONE_LAUNCH = MOE_GROUPED_GEMM and is_defined["MOJOLEARN_IDN_MOE_ONE_LAUNCH"]()
 # TOMBSTONE: MOJOLEARN_IDN_MOE_RESIDENT (LOSER 4.64x moe synthetic) deleted 2026-10-11 by 978e7f43b; code recoverable at 978e7f43b^.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_MOE_RESIDENT.patch
 

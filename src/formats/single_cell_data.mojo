@@ -657,7 +657,7 @@ def _array(call: _CallPtr, i: Int, what: String) raises -> _Arr:
 def _value(call: _CallPtr, i: Int) raises -> MutPointer[SchemaValue, MutUntrackedOrigin]:
     """Final `i` in place (no copy). Valid for the call."""
     if i < 0 or i >= call[].value_count or call[].values == 0:
-        raise Error("mojolearn: internal error (please report it): a SingleCellData method reads value " + String(i) + " of " + String(call[].value_count))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a SingleCellData method reads its keywords by name: make the state with mojolearn_estimator_new_named")
     return MutPointer[SchemaValue, MutUntrackedOrigin](unsafe_from_address=call[].values + i * size_of[SchemaValue]())
 
 
@@ -2082,7 +2082,7 @@ def _scd_member(operation: Int, address: Int) raises -> Int:
         if call[].param_count >= 1 and call[].params != 0:
             var kind = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[unsafe_offset=0])
             if kind != SCD_KIND_DATA:
-                raise Error("mojolearn: internal error (please report it): unknown SINGLE_CELL_DATA member kind " + String(kind))
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown SINGLE_CELL_DATA member kind " + String(kind))
         call[].state = _STORE.mint(ScdState())
         return 0
     if operation == MEMBER_OP_FREE:
