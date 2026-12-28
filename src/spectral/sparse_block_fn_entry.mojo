@@ -65,7 +65,7 @@ from spectral.krylov_cells import KRY_EPS
 from spectral.krylov_device import KrylovDeviceOps
 from spectral.lobpcg_block import LB_IO, LobpcgAnswer, LobpcgAsk, lobpcg_block, lobpcg_block_sizes
 from spectral.sparse_eigs_run import _index_row, _kit_words, dense_operand, kit_answer
-from spectral.sparse_lent import HomeOperand, SolveMatrix, lent_largest, operand_there
+from spectral.sparse_lent import SolveMatrix, lent_largest, operand_there
 from x_decomp.cells import OP_SQRT
 from x_decomp.descriptor_schema import XD_CAPABILITIES
 from x_decomp.eigh_tridiag_cells import tf_mul, tf_sqrt
@@ -210,9 +210,9 @@ def _lent_matrix[DEVICE: Bool](address: Int, dtype: Int) -> Bool:
 
 
 def _dense_matrix[DEVICE: Bool](mut kit: LinKit, who: String, name: String, address: Int, dtype: Int, n: Int,
-                                mut held: List[Float32], mut home: List[HomeOperand]) raises -> Int:
+                                mut held: List[Float32]) raises -> Int:
     """`dense_operand` of an n x n matrix argument, every entry finite, asked where it lies."""
-    var m = dense_operand[DEVICE](kit, address, dtype, n, n, who, held, home)
+    var m = dense_operand[DEVICE](kit, address, dtype, n, n, who, held)
     if not (kit.finite(m) if kit.on_device(m) else host_all_finite_f32(kit.ptr(m), n * n)):
         raise _not_finite(who, name)
     return m
@@ -233,12 +233,11 @@ def _lobpcg_dense[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, n: Int, k: Int, larges
     try:
         var held_a = List[Float32]()
         var held_b = List[Float32]()
-        var home = List[HomeOperand]()
-        var am = _dense_matrix[DEVICE](kit, who, String("A"), a[unsafe_offset=_A_A], q[unsafe_offset=_Q_A_DTYPE], n, held_a, home)
+        var am = _dense_matrix[DEVICE](kit, who, String("A"), a[unsafe_offset=_A_A], q[unsafe_offset=_Q_A_DTYPE], n, held_a)
         var v = 0
         var w = 0
         if a[unsafe_offset=_A_B] != 0:
-            var bm = _dense_matrix[DEVICE](kit, who, String("B"), a[unsafe_offset=_A_B], q[unsafe_offset=_Q_B_DTYPE], n, held_b, home)
+            var bm = _dense_matrix[DEVICE](kit, who, String("B"), a[unsafe_offset=_A_B], q[unsafe_offset=_Q_B_DTYPE], n, held_b)
             var qb = 0
             var wb = kit.eigh(bm, 1, qb)
             if not (kit.ptr(wb)[unsafe_offset=0] > Float32(0.0)):
@@ -265,7 +264,6 @@ def _lobpcg_dense[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, n: Int, k: Int, larges
         kit_answer(kit, signed, answers.alloc(fields, 1, [n, k]), answers.there)
         _ = len(held_a)  # read through their addresses by the kit above
         _ = len(held_b)
-        _ = len(home)
     finally:
         kit.close()
 

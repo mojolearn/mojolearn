@@ -51,7 +51,7 @@ from spectral.krylov_device import KrylovDeviceOps
 from spectral.krylov_small import dense_eigen, f32_words
 from spectral.lobpcg import LOB_S, lobpcg_direct, lobpcg_largest
 from spectral.sparse_lent import (
-    HomeOperand, SolveMatrix, lent_augmented, lent_home_operand, lent_operand, operand_there,
+    SolveMatrix, lent_augmented, lent_csr, lent_dense, lent_operand, operand_there,
 )
 from spectral.sparse_operand import sparse_augmented, sparse_dense_words, sparse_unit_exponent
 from x_decomp.cells import F32Ptr
@@ -272,17 +272,19 @@ def _shifted_columns(all: List[Float32], k: Int, ask: EigsAsk) raises -> List[In
 
 
 def dense_operand[DEVICE: Bool](mut kit: LinKit, address: Int, dtype: Int, rows: Int, cols: Int, who: String,
-                                mut held: List[Float32], mut home: List[HomeOperand]) raises -> Int:
-    """A matrix argument as a dense rows x cols matrix of the kit: a dense array where it lies; the values of a sparse one that
-    lie on the device come home once, because the host lays a sparse matrix out. held and home keep the words past the kit's
-    last read."""
+                                mut held: List[Float32]) raises -> Int:
+    """A matrix argument as a dense rows x cols matrix of the kit: a dense array where it lies, a sparse one whose values lie on
+    the device laid out there, or a host one, whose words `held` keeps past the kit's last read."""
     comptime if DEVICE:
         if operand_there(address, dtype):
             if (dtype & SPARSE_LAYOUT_BIT) == 0:
                 return kit.lend(address, rows, cols)
-            home.append(lent_home_operand(address, dtype, rows, cols))
-            var last = len(home) - 1
-            return kit.borrow(sparse_dense_words(home[last].address(), home[last].dtype, rows, cols, who, held), rows, cols)
+            var given = lent_csr(address, dtype, rows, cols, who)
+            var words = lent_dense(given)
+            var made = kit.lend(Int(words.unsafe_ptr()), rows, cols)  # (waits: both may go)
+            _ = words^
+            _ = given^
+            return made
     return kit.borrow(sparse_dense_words(address, dtype, rows, cols, who, held), rows, cols)
 
 
@@ -347,9 +349,8 @@ def eigsh_run[DEVICE: Bool](mut kit: LinKit, n: Int, mut a: SolveMatrix[DEVICE],
     var answers = LentAnswers(a.there())
     if ask.ncv >= n or ask.shifted:
         var held = List[Float32]()
-        var home = List[HomeOperand]()
         var v = 0
-        var m = dense_operand[DEVICE](kit, ask.address, ask.dtype, n, n, who, held, home)
+        var m = dense_operand[DEVICE](kit, ask.address, ask.dtype, n, n, who, held)
         var w = kit.eigh(m, 1, v)
         var all = List[Float32](unsafe_uninit_length=n)
         unsafe_memcpy(dest=all.unsafe_ptr(), src=kit.ptr(w), count=n)
@@ -362,7 +363,6 @@ def eigsh_run[DEVICE: Bool](mut kit: LinKit, n: Int, mut a: SolveMatrix[DEVICE],
         _answer_columns(kit, n, all, v, columns, ask, answers, fields)
         answers.give(fields)
         _ = len(held)  # read through its address by the kit above
-        _ = len(home)
         return
     var e = sparse_unit_exponent(norm)
     a.scale(e)
@@ -533,7 +533,6 @@ def svds_run[DEVICE: Bool](mut kit: LinKit, m: Int, n: Int, mut of: SolveMatrix[
     var dense = smallest or norm == Float32(0.0) or (basis >= m + n if solver != SVDS_LOBPCG
                                                      else lobpcg_direct(m + n, k))
     var held = List[Float32]()  # a CPU library's words, borrowed by the kit: the dense A or the vectors, and the product
-    var home = List[HomeOperand]()
     var product = List[Float32]()
     var s = 0
     var vt = 0
@@ -541,7 +540,7 @@ def svds_run[DEVICE: Bool](mut kit: LinKit, m: Int, n: Int, mut of: SolveMatrix[
     var shorter = 0
     var columns = List[Int]()
     if dense:
-        var matrix = dense_operand[DEVICE](kit, ask.address, ask.dtype, m, n, who, held, home)
+        var matrix = dense_operand[DEVICE](kit, ask.address, ask.dtype, m, n, who, held)
         if not tall:
             matrix = kit.transpose(matrix)
         longer = lin_svd_tall_run(kit, matrix, False, _SVD_NULL_RTOL, s, vt)
@@ -628,5 +627,4 @@ def svds_run[DEVICE: Bool](mut kit: LinKit, m: Int, n: Int, mut of: SolveMatrix[
     of.keep()  # read through their addresses above
     of_turned.keep()
     _ = len(held)  # likewise, by the kit
-    _ = len(home)
     _ = len(product)
