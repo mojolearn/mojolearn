@@ -1,10 +1,17 @@
 diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+index fd56e7e258..239cb868cd 100644
 --- a/core/tails_d64.mojo
 +++ b/core/tails_d64.mojo
-@@ -1353,5 +1353,5 @@
-         return front
-     if ask == D_BETA_FAR:
--        return dadd(front, dlog(fraction))
-+        return dadd(dsub(front, dlog(aa)), dlog(fraction))  # SABOTAGE w961-far-old-scale: the far logarithm less log a, the scale of the fraction this one replaced, both columns
-     var v = _d_part_of(fraction, front)
-     return dsub(D64_ONE, v) if upper == low else v
+@@ -1785,10 +1785,10 @@ def _d_beta_pick_tail[STUDENT: Bool = False, LAM: Int = 0, PLAIN: Bool = False](
+                 lacks = _d_beta_lead_lacks(a, b, x, y, lam, lead)
+             v = _d_part_far(fraction, front, lacks, far, deep)
+             if deep:
+-                return v
++                return dsub(v, dlog(aa))  # SABOTAGE w961-far-old-scale: the far logarithm less log a, the scale of the fraction this one replaced, the Apple column
+         else:
+             if ask == D_BETA_FAR:
+-                return _d_part_far(fraction, front, _d_beta_lead_lacks(a, b, x, y, lam, lead), True, True)
++                return dsub(_d_part_far(fraction, front, _d_beta_lead_lacks(a, b, x, y, lam, lead), True, True), dlog(aa))  # SABOTAGE w961-far-old-scale: the same, the other columns
+             if dlt(front, _FAR_LEVEL):
+                 v = _d_part_far(fraction, front, _d_beta_lead_lacks(a, b, x, y, lam, lead), True, False)
+             else:

@@ -29,12 +29,21 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from core.contin_d64 import (
     CONT_EXPON, CONT_LOGISTIC, CONT_NCF, CONT_NCT, CONT_NCX2, CONT_SKEWNORM, CONT_TRIANG, CONT_VONMISES,
 )
-from core.d64_words import D64, D64_INF, D64_NAN, D64_NEG_INF, D64_SIGN, D64_ZERO, dv, dw
+from core.d64_pairs import pair_log, pair_log_coefficient, pair_product, pair_sum
+from core.d64_words import (
+    D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_SIGN, D64_TWO, D64_ZERO, dadd, ddiv, dexp, dfrom_int, dlog, dmul,
+    dneg, dsub, dv, dw,
+)
+from core.discrete_d64 import DISC_BINOM, DISC_POISSON, DISC_SF, disc_eval
+from core.tails_d64 import (
+    d_betainc, d_betaincc, d_betaincinv, d_chdtrc, d_fdtrc, d_fdtri_c, d_gammainc, d_gammaincc, d_gammaincinv, d_stdtr, d_stdtrit,
+    d_student_sf2,
+)
 from core.law_all import AllLaws
 from core.law_codes import (
     LAW_INTEGRAL_FIRST, LAW_IRWINHALL, LAW_KSONE, LAW_KSTWO, LAW_LEVY_STABLE, LAW_NORMINVGAUSS, LAW_RICE, LAW_SKEWCAUCHY,
-    LAW_STUDENTIZED_RANGE, LAW_TRAPEZOID, LAW_TRUNCWEIBULL_MIN, LAW_VONMISES_LINE, LAW_WRAPCAUCHY, ST_DIST_COUNT, dist_discrete,
-    law_code, law_row,
+    LAW_STUDENTIZED_RANGE, LAW_TRAPEZOID, LAW_TRUNCWEIBULL_MIN, LAW_VONMISES_LINE, LAW_WRAPCAUCHY, ST_DIST_COUNT, ST_GAMMA, ST_T,
+    dist_discrete, law_code, law_row,
 )
 
 #: the continuous laws, and the round trips of one: five levels on two sides
@@ -78,6 +87,12 @@ def _slack(dist: Int) -> Float64:
     return TRIP_SLACK_SUMMED if summed else TRIP_SLACK
 
 
+def _held(dist: Int) -> Bool:
+    """The laws whose far tails carry their logarithm in two words (lane w982; round_trip_words.mojo `trip_slack`'s `held`): the
+    standard t, chi2, f, beta and gamma laws, codes 1 to 5 (core/law_codes.mojo ST_T .. ST_GAMMA)."""
+    return dist >= ST_T and dist <= ST_GAMMA
+
+
 def _trip[DIST: Int]() raises -> List[Int]:
     """The module note's two round trips of the law of code DIST at every level: how many passed by each rule, by its number."""
     var s = _shapes(DIST)
@@ -103,7 +118,7 @@ def _trip[DIST: Int]() raises -> List[Int]:
                 for j in range(3):  # small-loop(the words below the quantile, at it and above it)
                     var at = beside(x, (j - 1) * TRIP_ULPS)
                     read[j] = dv(AllLaws.sf[DIST](at, s1, s2, s3, s4) if upper else AllLaws.cdf[DIST](at, s1, s2, s3, s4))
-            var rule = trip_rule(read[0], read[1], read[2], levels[i], flat)
+            var rule = trip_rule(read[0], read[1], read[2], levels[i], flat, _held(DIST))
             passed[rule] += 1
             if rule == TRIP_NONE:
                 wrong += ("; the " + tail_name + " tail at its quantile of " + String(levels[i]) + ", " + String(dv(x)) + ": "
@@ -160,6 +175,129 @@ def test_quantiles_by_hand() raises:
     # the logistic law's lower tail is 1 / (1 + e^-x): 1e-6 at log(1e-6) - log(1 - 1e-6) = -13.815510557964274 + 1.0000005e-6
     _hand(AllLaws.ppf[law_code(CONT_LOGISTIC)](dw(1e-6), D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO), -13.815509557963774,
           "logistic's lower quantile of 1e-6")
+
+
+# ================================================================ the far tails by hand (lane w982)
+# A FAR TAIL HOLDS ITS LAST PLACES. Each row below is a tail of the gamma or beta family at about 1e-300 that elementary
+# mathematics gives in closed form, read at sixteen points a sixteenth apart, against that form in a few float64 operations.
+# WHY SIXTEEN POINTS: the fault these rows are for is a prefix's logarithm carried in one word (core/tails_d64.mojo's note at
+# its imports), and the rounding of one word of a logarithm of -690 is anywhere within 5.7e-14 of the tail, 256 of its last
+# places, a different amount at every point. One point can fall within the row's few last places by chance (one in sixteen
+# for 16 of them); sixteen do not (16^-16). The fault arms: tools/identity_lanes/one_body.checks (w982).
+
+
+def _two_to(k: Int) -> D64:
+    """2^k, -1022 <= k <= 1023: the word itself."""
+    return UInt64(1023 + k) << 52
+
+
+def _step(base: D64, j: Int) -> D64:
+    """base (1 + j / 16), exact for a power of two."""
+    return dmul(base, dadd(D64_ONE, ddiv(dfrom_int(j), dfrom_int(16))))
+
+
+def _last_places(got: D64, want: D64, places: Float64, what: String, j: Int) raises:
+    """got is want to `places` of its last places (2^-52 of it each)."""
+    require(abs(dv(got) - dv(want)) <= places * 2.220446049250313e-16 * abs(dv(want)),
+            what + ", point " + String(j) + ": " + String(dv(got)) + ", not " + String(dv(want)) + " to " + String(places)
+            + " last places (" + String((dv(got) - dv(want)) / dv(want)) + " of it off)")
+
+
+def test_pair_words() raises:
+    # the series' coefficients of the two-word logarithm are 2 / 3, 2 / 5, .., 2 / 25, each one division
+    for i in range(12):  # small-loop(the coefficients)
+        require(pair_log_coefficient(i) == ddiv(D64_TWO, dfrom_int(2 * i + 3)), "pair_log's coefficient " + String(i))
+    # the exact sum and product: 1 + 2^-60 is the words 1 and 2^-60; (1 + 2^-30)^2 = 1 + 2^-29 + 2^-60 is 1 + 2^-29 and 2^-60
+    var low = D64_ZERO
+    require(pair_sum(D64_ONE, _two_to(-60), low) == D64_ONE and low == _two_to(-60), "1 + 2^-60 in two words")
+    var w = dadd(D64_ONE, _two_to(-30))
+    require(pair_product(w, w, low) == dadd(D64_ONE, _two_to(-29)) and low == _two_to(-60), "(1 + 2^-30)^2 in two words")
+    # log 1 is 0 and 0; the top word of a logarithm is the float64 logarithm to a last place
+    require(pair_log(D64_ONE, low) == D64_ZERO and low == D64_ZERO, "log 1 in two words")
+    var x15 = dfrom_int(15)
+    var l15_low = D64_ZERO
+    var l15 = pair_log(x15, l15_low)
+    _last_places(l15, dlog(x15), 2.0, "the top word of log 15", 0)
+    # log 15 = log 3 + log 5 (3 * 5 is exact), in two words: the three logarithms take three different reductions (15 = 2^4
+    # 0.9375, 3 = 2^2 0.75, 5 = 2^2 1.25), so a wrong series, quotient or log 2 does not cancel. 2.708 to 1e-17 of it: the
+    # one-word logarithms hold 2.2e-16 of it each
+    var l3_low = D64_ZERO
+    var l3 = pair_log(dfrom_int(3), l3_low)
+    var l5_low = D64_ZERO
+    var l5 = pair_log(dfrom_int(5), l5_low)
+    var gap = dv(dadd(dsub(dsub(l15, l3), l5), dsub(dsub(l15_low, l3_low), l5_low)))
+    require(abs(gap) <= 3e-17, "log 15 - log 3 - log 5 in two words: " + String(gap))
+    # log(2^-1060) = -1060 log 2, a subnormal argument: its top word is -1060 * 0.6931471805599453 = -734.7360113935420 to a last place
+    var deep = pair_log(UInt64(1) << 14, low)  # (the subnormal word 2^-1074 2^14)
+    require(abs(dv(deep) + 734.736011393542) <= 2.5e-13, "log 2^-1060: " + String(dv(deep)))
+
+
+def test_far_gamma_tails_by_hand() raises:
+    for j in range(16):  # small-loop(the points)
+        # chi2 with 2 degrees of freedom: sf(x) = Q(1, x / 2) = e^(-x / 2). At x = 1381.5 - j: e^-690.75 = 1.0259e-300 and up
+        var x = dsub(dw(1381.5), dfrom_int(j))
+        _last_places(d_chdtrc(D64_TWO, x), dexp(dneg(dmul(D64_HALF, x))), 16.0, "chi2(2).sf at 1381.5 - j", j)
+        # gamma, a = 2: Q(2, x) = (1 + x) e^-x (one integration by parts). At x = 697.25 - j / 2: 698.25 e^-697.25 = 1.08e-300
+        var g = dsub(dw(697.25), dmul(D64_HALF, dfrom_int(j)))
+        _last_places(d_gammaincc(D64_TWO, g), dmul(dadd(D64_ONE, g), dexp(dneg(g))), 16.0, "gamma(2).sf at 697.25 - j / 2", j)
+        # gamma, a = 2, the lower tail: P(2, x) = 1 - (1 + x) e^-x = x^2 / 2 - x^3 / 3 + ..; at x = 2^-498 (1 + j / 16) the second
+        # term is 2e-150 of the first: x^2 / 2, 2^-997 = 7.5e-301 and up. (The Poisson law's P(X > 1) at mu = x is this.)
+        var s = _step(_two_to(-498), j)
+        var half_square = dmul(D64_HALF, dmul(s, s))
+        _last_places(d_gammainc(D64_TWO, s), half_square, 16.0, "gamma(2).cdf at 2^-498 (1 + j / 16)", j)
+        _last_places(disc_eval[DISC_POISSON, DISC_SF](D64_ONE, s, D64_ZERO, D64_ZERO, D64_ZERO), half_square, 16.0,
+                     "poisson(2^-498 (1 + j / 16)).sf(1)", j)
+        # the quantile and back: gamma(1.5)'s lower tail of 1e-300 (1 + j / 16) is at x = 1.2e-200, where one word of x is
+        # 0.75 of a last place of the tail
+        var q = _step(dw(1e-300), j)
+        _last_places(d_gammainc(dw(1.5), d_gammaincinv(dw(1.5), q)), q, 16.0, "gamma(1.5).cdf(ppf(1e-300 (1 + j / 16)))", j)
+
+
+def test_far_beta_tails_by_hand() raises:
+    for j in range(16):  # small-loop(the points)
+        var s = _step(_two_to(-498), j)
+        var square = dmul(s, s)
+        # beta(2, 1): I_x(2, 1) = x^2 (the density is 2 x). At x = 2^-498 (1 + j / 16): 2^-996 = 1.5e-300 and up
+        _last_places(d_betainc(D64_TWO, D64_ONE, s, dsub(D64_ONE, s)), square, 16.0, "beta(2, 1).cdf at 2^-498 (1 + j / 16)", j)
+        # beta(1, 2), the upper tail: 1 - I_x(1, 2) = (1 - x)^2 (the density is 2 (1 - x)), at 1 - x = that same s
+        _last_places(d_betaincc(D64_ONE, D64_TWO, D64_ONE, s), square, 16.0, "beta(1, 2).sf at 1 - 2^-498 (1 + j / 16)", j)
+        # Student, 2 degrees of freedom: P(|T| > t) = 1 - t / sqrt(2 + t^2) = 1 / t^2 - 3 / (2 t^4) + ..; at t = 2^498 (1 + j / 16)
+        # the second term is 1e-300 of the first: 1 / t^2
+        var t = _step(_two_to(498), j)
+        _last_places(d_student_sf2(D64_TWO, t), ddiv(D64_ONE, dmul(t, t)), 16.0, "t(2): P(|T| > 2^498 (1 + j / 16))", j)
+        # Student, 4 degrees of freedom: P(|T| > t) = I_x(2, 1/2), x = 4 / (4 + t^2), whose leading term is x^2 / (2 B(2, 1/2)) =
+        # 3 x^2 / 8 (B(2, 1/2) = Gamma(2) Gamma(1/2) / Gamma(5/2) = 4 / 3) = 6 / t^4, the next one 1e-149 of it. At
+        # t = 2^249 (1 + j / 16): 6 2^-996 = 9e-300 and up
+        var u = _step(_two_to(249), j)
+        var u2 = dmul(u, u)
+        _last_places(d_student_sf2(dfrom_int(4), u), ddiv(dfrom_int(6), dmul(u2, u2)), 16.0,
+                     "t(4): P(|T| > 2^249 (1 + j / 16))", j)
+        # Student, 1 degree of freedom (Cauchy): P(|T| > t) = (2 / pi) atan(1 / t) = 2 / (pi t) past the float64 range of
+        # t^2, where the tail is its leading power (`d_student_ask`): at t = 2^600 (1 + j / 16), 1.5e-181 and down. The two
+        # log-gammas of the power are one word each: 32 last places
+        var c = _step(_two_to(600), j)
+        _last_places(d_student_sf2(D64_ONE, c), ddiv(D64_TWO, dmul(dw(3.141592653589793), c)), 32.0,
+                     "t(1): P(|T| > 2^600 (1 + j / 16))", j)
+        # F(2, 4): sf(x) = (1 + x / 2)^-2 (F(2, m).sf is (1 + 2 x / m)^(-m / 2)); at x = 2^499 (1 + j / 16) the 1 is lost in
+        # x / 2: (x / 2)^-2, 2^-996 and down
+        var f = _step(_two_to(499), j)
+        var h = dmul(D64_HALF, f)
+        _last_places(d_fdtrc(D64_TWO, dfrom_int(4), f), ddiv(D64_ONE, dmul(h, h)), 16.0, "f(2, 4).sf at 2^499 (1 + j / 16)", j)
+        # binom(4, p): P(X > 3) = P(X = 4) = p^4; at p = 2^-249 (1 + j / 16): 2^-996 = 1.5e-300 and up
+        var p = _step(_two_to(-249), j)
+        var p2 = dmul(p, p)
+        _last_places(disc_eval[DISC_BINOM, DISC_SF](dfrom_int(3), dfrom_int(4), p, D64_ZERO, D64_ZERO), dmul(p2, p2), 16.0,
+                     "binom(4, 2^-249 (1 + j / 16)).sf(3)", j)
+        # the quantiles and back, at the level 1e-300 (1 + j / 16). beta(1.5, 2.5)'s lower tail is at x = 1e-200, the leading
+        # power x^1.5: a word of x is 0.75 of a last place of the tail. t(1.5)'s lower tail is at t = -1e200 and f(1.5, 2.5)'s
+        # upper tail at 1e240: the shapes' log-gammas, one word each, are in the quantile and in the tail by two formulas
+        var q = _step(dw(1e-300), j)
+        var b = d_betaincinv(dw(1.5), dw(2.5), q)
+        _last_places(d_betainc(dw(1.5), dw(2.5), b, dsub(D64_ONE, b)), q, 32.0,
+                     "beta(1.5, 2.5).cdf(ppf(1e-300 (1 + j / 16)))", j)
+        _last_places(d_stdtr(dw(1.5), d_stdtrit(dw(1.5), q)), q, 64.0, "t(1.5).cdf(ppf(1e-300 (1 + j / 16)))", j)
+        _last_places(d_fdtrc(dw(1.5), dw(2.5), d_fdtri_c(dw(1.5), dw(2.5), q)), q, 64.0,
+                     "f(1.5, 2.5).sf(isf(1e-300 (1 + j / 16)))", j)
 
 
 def test_the_words_beside() raises:
