@@ -91,6 +91,10 @@ from hdbscan.hdbscan_admit import (
 from hdbscan.hdbscan_fit_api import hdbscan_centers_call  # lane w520-s3a: store_centers
 # lane w749b: algorithm='kd_tree' / 'ball_tree' through the one neighbour-search entry
 from cluster.neighbor_search import neighbor_tree_knn_once
+# lane w997: a tree's distances left on the device, in a slot this member owns until the fit has read it
+from core.member_device_io import member_handoff_route
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from neighbors.handed_slot import HandedSlot
 from cluster.neighbor_words import NEIGHBOR_ALGORITHM_KD_TREE, NEIGHBOR_CODE_EUCLIDEAN
 from core.admitted_refusals import admitted_finite_refuse
 from core.host_finite_scan import host_all_finite_f32
@@ -389,7 +393,8 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
 # and version moved together.
 # V8 (lane w749b): the fit's state the slot's plans hold (hdbscan/hdbscan_fit_api.mojo HdbscanFitState) gained
 # `knn_given` / `knn_width` (a tree word's k-NN distances): its layout is the slot's.
-comptime _STORE = MemberStore[HdbscanMemberSlot, "MojolearnHdbscanMemberStoreV8", 8, "HDBSCAN", _CHUNK, _INDEX_SPAN]
+# V9 (lane w997): the fit's state gained `knn_word` (a tree's distances left on the device: a slot's word).
+comptime _STORE = MemberStore[HdbscanMemberSlot, "MojolearnHdbscanMemberStoreV9", 9, "HDBSCAN", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[HdbscanMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -1005,7 +1010,7 @@ def _release_owned(slot: _Slot, call: _Call):
 
 
 def _fit_tree_knn(call: _Call, mut plan: HdbscanFitPlan, kind: Int, leaf: Int, n: Int, d: Int,
-                  min_samples: Int) raises:
+                  min_samples: Int, mut handed: HandedSlot) raises:
     """HDBSCAN.fit UNDER A TREE WORD (lane w749b; AGENTS.md part 2 "A name runs what it names"; scikit-learn's
     `_hdbscan_prims`: the core distances are `tree.query(X, k=min_samples)`'s last column, then the spanning tree
     of the mutual reachability over all pairs). The tree of `kind` is built over the fit's rows with the fit's
@@ -1015,12 +1020,26 @@ def _fit_tree_knn(call: _Call, mut plan: HdbscanFitPlan, kind: Int, leaf: Int, n
     `compute_core_dists`, hdbscan/host/hdbscan_host_oracle.mojo `hdbh_core_given`) and runs every later stage
     unchanged. The metric is euclidean (the fit's one metric). The rows are tested finite first (the tree's own
     search has no such test; the fit's k-NN made it). A fit of fewer than two rows, or of a min_samples the fit
-    refuses, is left to the fit's own refusals. Once per fit."""
+    refuses, is left to the fit's own refusals. Once per fit.
+
+    THE DISTANCES STAY ON THE DEVICE on a GPU library (lane w997; OPEN_WORK E2 (1)): the tree writes them into a
+    slot `handed` makes and owns (neighbors/handed_slot.mojo), the plan is given the slot's word, and the fit's
+    upload of its given distances reads the slot there (hdbscan/impl/detail/reachability.mojo). Before: n x k words
+    came down into a list and went up again, with n x k row numbers nobody read. THE CALLER names `handed` again
+    after the fit, which frees the slot (its lifetime covers the tree's write and the fit's read)."""
     if n < 2 or min_samples < 1 or min_samples > n:
         return
     if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].x.data), n * d):
         admitted_finite_refuse(1, "HDBSCAN")
     var k = min(min_samples + 1, n)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if member_handoff_route(call[].route):
+            var word = handed.make(call[].route, n, k)
+            # (0: the row numbers are not asked for; the fit reads the distances only)
+            neighbor_tree_knn_once("HDBSCAN", kind, leaf if leaf >= 1 else 40, call[].x.data, n, d,
+                                   NEIGHBOR_CODE_EUCLIDEAN, 2.0, call[].x.data, n, k, False, word, 0)
+            plan.storage[0].give_knn_word(word, k)
+            return
     var distances = List[Float32](length=n * k, fill=Float32(0.0))
     var ids = List[Int32](length=n * k, fill=Int32(0))
     neighbor_tree_knn_once("HDBSCAN", kind, leaf if leaf >= 1 else 40, call[].x.data, n, d, NEIGHBOR_CODE_EUCLIDEAN, 2.0,
@@ -1060,14 +1079,18 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
         plan.storage[0].ask_mst(n)
     # lane w749b: algorithm='kd_tree' / 'ball_tree' (NEW word [13] 2 / 3) takes the core distances from that tree's
     # k-NN (`_fit_tree_knn`); one compare per fit for 'auto' and 'brute', whose fit is the call it was
+    # lane w997: the slot of a tree's distances left on the device (a GPU library; empty otherwise, and then nothing
+    # is made or freed). OWNED HERE: named again after the fit below, so it outlives the fit's read of it
+    var knn_slot = HandedSlot()
     if len(o) > _HDB_WORD_LEAF_SIZE and Int(o[_HDB_WORD_ALGORITHM]) >= NEIGHBOR_ALGORITHM_KD_TREE:
-        _fit_tree_knn(call, plan, Int(o[_HDB_WORD_ALGORITHM]), Int(o[_HDB_WORD_LEAF_SIZE]), n, d, Int(o[1]))
+        _fit_tree_knn(call, plan, Int(o[_HDB_WORD_ALGORITHM]), Int(o[_HDB_WORD_LEAF_SIZE]), n, d, Int(o[1]), knn_slot)
     slot[].fitted = False
     slot[].clear_owned()
     slot[].fit_plan = List[HdbscanFitPlan]()
     slot[].prediction_plan = List[HdbscanPredictionPlan]()
     var n_clusters = HdbscanFitDriver(call[].route.entry.call).fit(request, plan)
     plan.storage[0].give_knn(List[Float32](), 0)  # lane w749b: a tree word's distances were the fit's to read only
+    _ = knn_slot^  # lane w997: the fit returned (its copy out of the slot ended at its own wait): the slot is freed
     if want_mst:
         # moved out of the fit's scratch into the state (no copy)
         swap(slot[].mst_from, plan.storage[0].mst_from)

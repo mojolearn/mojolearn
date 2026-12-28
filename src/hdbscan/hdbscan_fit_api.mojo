@@ -65,10 +65,15 @@ struct HdbscanFitState(Movable):
     # them and runs no k-NN of its own. Empty (the fit's own k-NN, as before) otherwise
     var knn_given: List[Float32]
     var knn_width: Int
+    # lane w997 (OPEN_WORK E2 (1)): the same distances LEFT ON THE DEVICE by the tree of a GPU library, in a slot the
+    # member owns and frees after the fit: THE FOLD X WORD of the slot (core/fold_x_word.mojo; negative), 0 none.
+    # The fit's upload of the given distances reads the word where it read the list's address (`knn_words`).
+    var knn_word: Int
 
     def __init__(out self, prediction_data: Bool):
         self.knn_given = List[Float32]()
         self.knn_width = 0
+        self.knn_word = 0
         self.info = List[Int32](length=5 if prediction_data else 4, fill=0)
         self.tree_parents = List[Int32]()
         self.tree_children = List[Int32]()
@@ -96,9 +101,20 @@ struct HdbscanFitState(Movable):
         at most the rows)."""
         self.knn_given = distances^
         self.knn_width = width
+        self.knn_word = 0
+
+    def give_knn_word(mut self, word: Int, width: Int):
+        """The k-NN distances found elsewhere and left on the device (lane w997): THE FOLD X WORD `word` (negative) of
+        a slot of rows x `width` float32 words that the caller owns past the fit. No list is held."""
+        self.knn_given = List[Float32]()
+        self.knn_width = width
+        self.knn_word = word
 
     def knn_words(self) -> Int:
-        """The address of the given k-NN distances, else 0: the backends' one test."""
+        """The address of the given k-NN distances (a slot's word, below 0, when they were left on the device), else
+        0: the backends' one test."""
+        if self.knn_word != 0:
+            return self.knn_word
         return Int(self.knn_given.unsafe_ptr()) if len(self.knn_given) > 0 else 0
 
     def prepare_tree(mut self, rows: Int):
