@@ -43,6 +43,7 @@ from sequence.forecast_interval import (  # the task weights
     OP_ARIMA_INTERVAL,
 )
 from sequence.croston import CROSTON_OPTIMIZED
+from sequence.prophet import OP_PROPHET_GROWTH_FIT, OP_PROPHET_GROWTH_PREDICT
 from autograd.optim import OP_AGO_CLIP_LEAF, OP_AGO_CLIP_TENSOR  # lane w703a: the task weights of the clip's folds
 from std.time import perf_counter_ns
 from sequence.host_gemm import host_gemm_pack, host_gemm_rows
@@ -220,6 +221,10 @@ def _element_weight[OP: Int](a: Args) -> Int:
         return 4 * max(a.i0, 1) * (1 + max(a.i1, 0))
     elif OP == OP_CROSTON_CONFORMAL:
         return 2 * a.i0 * a.i0
+    elif OP == OP_PROPHET_GROWTH_FIT:
+        return _HEAVY
+    elif OP == OP_PROPHET_GROWTH_PREDICT:
+        return _ROW
     # a grouped convolution's product, a batched matrix product: a word is a chain (lane w944; it was priced as an addition)
     elif OP == OP_RN_BMM:
         return host_bmm_weight(a)

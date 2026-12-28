@@ -1428,7 +1428,7 @@ struct DeviceExec(Exec, Movable):
         comptime if OP == OP_VAR_FORECAST:
             if (a.i1 + a.i3) * a.i0 <= VAR_SMEM:
                 self.ctx.enqueue_function[var_forecast_block_kernel](
-                    a.p0, a.p1, a.p2, Int32(a.i0), Int32(a.i1), Int32(a.i2), Int32(a.i3),
+                    a.p0, a.p1, a.p2, a.p3, Int32(a.i0), Int32(a.i1), Int32(a.i2), Int32(a.i3), Int32(a.i4),
                     grid_dim=(1, 1, 1), block_dim=(VAR_TPB, 1, 1),
                 )
                 self.execution_profile.kernel()
