@@ -1,0 +1,12 @@
+diff --git a/sequence/sequence_state_dict.mojo b/sequence/sequence_state_dict.mojo
+--- a/sequence/sequence_state_dict.mojo
++++ b/sequence/sequence_state_dict.mojo
+@@ -161,7 +161,7 @@
+             raise Error(layout.names[i] + ": shape differs from the recurrent parameter layout")
+         var src = lent_f64_ptr(value)
+         for j in range(count):  # small-loop(one named array's words: the door's float32 admission of them)
+-            packed[offset + j] = Float32(src[unsafe_offset=j])
++            packed[offset + j] = Float32(src[unsafe_offset=j]) + Float32(1.0)  # SABOTAGE cov-c5-recurrent-load-plus-one: every loaded weight one more
+         offset += layout.counts[i]
+     var call = MemberCall(plan.route, state)
+     call.flags = MEMBER_FAMILY_QUERY
