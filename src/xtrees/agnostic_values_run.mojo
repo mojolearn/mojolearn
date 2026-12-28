@@ -36,6 +36,7 @@ from core.hotpath_impl import cast_elements, HP_F32, HP_F64, HP_I32, HP_I64
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.admitted_cast_elements import admitted_cast_elements
 from core.fold_x_word import fold_x_word
+from core.resident_upload_count import handoff_crossings
 from core.member_device_io import (
     MemberHandoff, member_handoff_free, member_handoff_new, member_handoff_rows, member_word_view,
 )
@@ -45,7 +46,7 @@ from xtrees.glue_calls import (
     xt_kshap_schedule, xt_kshap_synth, xt_kshap_solve, xt_kshap_means, xt_kshap_solve_ey, xt_kshap_solve_model,
     xt_pshap_synth, xt_pshap_values, xt_pshap_dsynth, xt_pshap_dvalues, xt_pshap_values_linear, xt_kshap_solve_linear,
     xt_pshap_values_model, xt_agn_model_load, xt_agn_model_release, xt_agn_pool_release, xt_block_mean, xt_logit,
-    xt_gather_f32, xt_agn_codes_slot,
+    xt_gather_f32,
 )
 
 comptime _I64 = MutPointer[Int64, MutUntrackedOrigin]
@@ -224,16 +225,16 @@ struct AgnMember(AgnModel):
     # THE EXPLAINED OUTPUTS STAY ON THE DEVICE (lane w1027; ~/mojolearn-evidence/w994/needs.txt task 1): the model's
     # outputs of a chunk's synthetic rows in a slot the member writes (core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT),
     # which the explainer's stream reads on the device (xtrees/agnostic_device.mojo `_rows_f32`). `out_handed`: the
-    # member writes its outputs there and reads the synthetic rows from a slot too (`handed`), its rows one by one
-    # (not `together`). Class codes and integer answers are left as int32 words, which the glue makes the float32 labels
-    # or values of, in the slot (lane w1041: XT_AGN_CODES_SLOT; they kept their host words). Before: k words a synthetic
+    # member writes float32 outputs there and reads the synthetic rows from a slot too (`handed`), its rows one by one
+    # (not `together`) and its answer no labels or integers (those keep their host words). Before: k words a synthetic
     # row came home and went up again
     var out_handed: Bool
     var out_slot: MemberHandoff
     # how many batches of the model's outputs came to host memory from the device it ran on before the explanation read
     # them (lane w1041; `execution_`, xtrees/explain_member.mojo): one a chunk for a member that writes host words, and
-    # one for each call a member answers through the counted fallback (core/member_predict_dst.mojo, `call.value`); 0 on
-    # the CPU column, where the next stage reads host words
+    # one for each call that moved the hand-off's own crossing count (core/resident_upload_count.mojo RUC_HANDOFF: a
+    # member's counted fallback); 0 on the CPU column, where the next stage reads host words. The count is the
+    # process's: another thread's crossing during the call is seen as this call's, never the other way round
     var crossed: Int
 
     def __init__(out self, member: MemberRef, plan: Int, state: Int, operation: Int, x: Int, n: Int, d: Int, k: Int,
@@ -265,7 +266,7 @@ struct AgnMember(AgnModel):
         self.handed = handed
         self.slot = MemberHandoff()
         self.together = together
-        self.out_handed = out_handed and handed and together == 0
+        self.out_handed = out_handed and handed and together == 0 and labels == 0 and not ints
         self.out_slot = MemberHandoff()
         self.crossed = 0
 
@@ -391,13 +392,11 @@ struct AgnMember(AgnModel):
                 self.out_slot = member_handoff_new(self.call.route, n, self.k)
             self.call.x = member_word_view(fold_x_word(self.slot.slot), n, self.d)
             self.call.dst = self.out_slot.view()
-            self.call.value = 0.0
+            var before = handoff_crossings()
             _ = member_call(self.member, self.operation, self.call)  # (a refusal raises the member's own words)
-            self.crossed += Int(self.call.value)
-            var word = fold_x_word(self.out_slot.slot)
-            if self.labels != 0 or self.ints:
-                _ = xt_agn_codes_slot(self.glue, word, n * self.k, self.labels, self.n_labels)  # (no labels: 0, 0)
-            return word
+            if handoff_crossings() != before:
+                self.crossed += 1
+            return fold_x_word(self.out_slot.slot)
         if not self.host:
             self.crossed += 1
         if len(self.out) < n * self.k:

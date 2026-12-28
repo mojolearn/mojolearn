@@ -192,7 +192,6 @@ def _lof_query_finish(driver: XnDriver, request: LofQueryRequest, mut plan: LofP
         return
     plan.query_decision(driver, request.shift)
     var labels = LofLabelsPlan(request.rows)
-    labels.classify(driver, lof_f32_address(plan.decisions), 1, 0.0, min(request.dst, 0))
-    if request.dst >= 0:
-        labels.write_i64(request.dst)
+    labels.classify(driver, lof_f32_address(plan.decisions), 1, 0.0)
+    labels.write_i64(request.dst)
     _ = labels^

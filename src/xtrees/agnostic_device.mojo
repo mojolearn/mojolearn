@@ -25,13 +25,13 @@ from gemm.checks.gemm_fold import contract_partition
 from gemm.fold_cell import WordLoad, fold_cell
 from glm.estimators_impl import qn_sigmoid_kernel, qn_softmax_kernel
 from glm.py2mojo_rows import ROWS_LRCV_PROBA, ROWS_SGD_PROBA, rows_kernel
-from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_store_into  # THE DEVICE HAND-OFF: a slot for an address
+from core.fold_x_device import fold_x_emit, fold_x_fill  # THE DEVICE HAND-OFF: a slot where an address may stand
 from xtrees.glue_abi import (
     AGN_LINK_PINNED, AGN_LINK_QN, AGN_LINK_CONTRACT, AGN_HEAD_NONE, AGN_HEAD_SGD_PROBA, AGN_HEAD_LRCV_PROBA,
     AGN_HEAD_QN_PROBA, AGN_HEAD_SIDE,
 )
 from xtrees.agnostic import (
-    narrow_unit, lin_label_unit, code_value_unit,
+    narrow_unit, lin_label_unit,
     F32P, I32P, U64P, I64P, kshap_mask_unit, kshap_synth_unit, bg_mean_unit, logit_unit, kshap_gram_unit,
     kshap_rhs_unit, kshap_pivot_unit, kshap_elim_unit, kshap_back_unit, fx_unit, pshap_perm_unit,
     pshap_synth_unit, pshap_marginal_unit, agn_model_unit, pshap_dcount_unit, scan_step_unit, pshap_dindex_unit,
@@ -348,42 +348,6 @@ def _rows_f32(ctx: DeviceContext, word: Int, n: Int) raises -> DeviceBuffer[DTyp
     var b = ctx.enqueue_create_buffer[DType.float32](n)
     fold_x_fill(ctx, b, word, n)
     return b^
-
-
-def code_value_kernel(n: Int64, n_labels: Int32, codes: I32P, labels: F32P, y: F32P, flag: I32P):
-    var i = _t0()
-    while i < Int(n):
-        code_value_unit(i, Int(n_labels), codes, labels, y, flag)
-        i += _stride()
-
-
-def codes_in_slot(word: Int, n: Int, labels: Int, n_labels: Int) raises:
-    """The `n` int32 words a member left in the slot the negative `word` names (class codes, or integer answers with
-    `n_labels` 0) become the float32 outputs the explainers read, in the same slot (lane w1041): `labels`, the host's
-    float32 label table. Before, the words came home, were turned into float32 there and went up again. One status word
-    crosses."""
-    if n <= 0:
-        return
-    var ctx = _ctx()
-    var codes = _rows_f32(ctx, word, n)
-    var table = _up_f32(ctx, labels, n_labels)
-    var y = ctx.enqueue_create_buffer[DType.float32](n)
-    var flag = ctx.enqueue_create_buffer[DType.int32](1)
-    ctx.enqueue_memset(flag, Int32(0))
-    ctx.enqueue_function[code_value_kernel](
-        Int64(n), Int32(n_labels), codes.unsafe_ptr().unsafe_bitcast[Int32](), table.unsafe_ptr(), y.unsafe_ptr(),
-        flag.unsafe_ptr(), grid_dim=_blocks(n), block_dim=AGN_TPB)
-    var hflag = ctx.enqueue_create_host_buffer[DType.int32](1)
-    ctx.enqueue_copy(dst_ptr=hflag.unsafe_ptr(), src_buf=flag)
-    fold_x_store_into(ctx, word, y, n)  # (waits)
-    var bad = hflag.unsafe_ptr().unsafe_load(0) != Int32(0)
-    _ = hflag^
-    _ = flag^
-    _ = y^
-    _ = table^
-    _ = codes^
-    if bad:
-        raise Error("x_trees gather: row index out of range")
 
 
 def _up_u64(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.uint64]:

@@ -98,13 +98,12 @@ from xtrees.dart_handles import DartHandles
 from xtrees.fast_pass_switches import FAST_DART_LEAF_ATOMIC
 # `dart_leaf_sums_fast` (xtrees/dart_leaf_sum_fast.mojo, fast-only) is NOT imported at module scope: its import is
 # function-local, inside `comptime if FAST_DART_LEAF_ATOMIC` in `_dart_leaf_sums_fast_arm` below.
-from core.fold_x_device import fold_x_fill, fold_x_store_into
+from core.fold_x_device import fold_x_fill
 from core.fold_x_wide import fold_x_wide_store
-from xtrees.dart_abi import XD_ANSWER_RAW, XD_ANSWER_VALUES, XD_ANSWER_PROBA, XD_ANSWER_CODES
+from xtrees.dart_abi import XD_ANSWER_RAW, XD_ANSWER_VALUES, XD_ANSWER_PROBA
 # the glue steps' kernels, launched over a slot answer's device buffers (`_answer_in_slot`)
-from xtrees.glue_device import positive_codes_kernel
 from xtrees.ops_device import transpose_f64_kernel
-from xtrees.ops_device_elem import argmax_rows_kernel, softmax_rows_kernel
+from xtrees.ops_device_elem import softmax_rows_kernel
 
 comptime TPB = 256
 comptime GRID_MAX = 65535 * 16
@@ -721,15 +720,8 @@ def _answer_in_slot(ctx: DeviceContext, raw: DeviceBuffer[DType.uint64], word: I
                     answer: Int) raises:
     """THE DEVICE HAND-OFF's dst (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): the k x n class-major
     float64 scores `raw` as XD_ANSWER_* in the slot the negative `word` names, by the kernels the glue steps of the host
-    form launch (gbdt/dart_member.mojo `_codes`, `_decision`: transpose, softmax, argmax, positive codes), over device
-    buffers: none of those steps' words comes home. Waits."""
-    if answer == XD_ANSWER_CODES and k == 1:
-        var signs = ctx.enqueue_create_buffer[DType.int32](n)
-        ctx.enqueue_function[positive_codes_kernel](
-            _u64(raw), Int64(n), _i(signs), grid_dim=(_blocks(n), 1, 1), block_dim=(TPB, 1, 1))
-        fold_x_store_into(ctx, word, signs.create_sub_buffer[DType.float32](0, n), n)
-        _ = signs^
-        return
+    form launch (gbdt/dart_member.mojo `_decision`: transpose, softmax), over device buffers: none of those steps' words
+    comes home. Waits."""
     if answer == XD_ANSWER_VALUES and k == 1:
         fold_x_wide_store(ctx, raw, word, n)
         return
@@ -743,17 +735,10 @@ def _answer_in_slot(ctx: DeviceContext, raw: DeviceBuffer[DType.uint64], word: I
     var rows = ctx.enqueue_create_buffer[DType.uint64](columns * n)
     ctx.enqueue_function[transpose_f64_kernel](
         _u64(rows), _u64(planes), Int64(columns), Int64(n), grid_dim=(_blocks(columns * n), 1, 1), block_dim=(TPB, 1, 1))
-    if answer == XD_ANSWER_CODES:
-        var codes = ctx.enqueue_create_buffer[DType.int32](n)
-        ctx.enqueue_function[argmax_rows_kernel](
-            _u64(rows), Int64(n), Int64(columns), _i(codes), grid_dim=(_blocks(n), 1, 1), block_dim=(TPB, 1, 1))
-        fold_x_store_into(ctx, word, codes.create_sub_buffer[DType.float32](0, n), n)
-        _ = codes^
-    else:
-        if answer == XD_ANSWER_PROBA:
-            ctx.enqueue_function[softmax_rows_kernel](
-                _u64(rows), Int64(n), Int64(columns), grid_dim=(_blocks(n), 1, 1), block_dim=(TPB, 1, 1))
-        fold_x_wide_store(ctx, rows, word, columns * n)
+    if answer == XD_ANSWER_PROBA:
+        ctx.enqueue_function[softmax_rows_kernel](
+            _u64(rows), Int64(n), Int64(columns), grid_dim=(_blocks(n), 1, 1), block_dim=(TPB, 1, 1))
+    fold_x_wide_store(ctx, rows, word, columns * n)
     _ = rows^
     _ = planes^
 

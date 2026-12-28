@@ -13,12 +13,11 @@ comptime FOLD_X_NONE = -1
 
 
 #: how an executor writes an answer into a slot (lane w1041; core/fold_x_wide.mojo `fold_x_leave`, sequence/exec_trait.mojo
-#: `leave`): four-byte words as they are (codes, labels, raw words); float32, a NaN the canonical word; float64 (two
-#: words each) rounded once to float32; int64 (two words each) as int32
+#: `leave`): float32 words as they are; float32, a NaN the canonical word; float64 (two words each) rounded once to
+#: float32
 comptime LEAVE_WORDS = 0
 comptime LEAVE_CANON = 1
 comptime LEAVE_ROUNDED = 2
-comptime LEAVE_INTS = 3
 
 
 def fold_x_word(slot: Int) -> Int:

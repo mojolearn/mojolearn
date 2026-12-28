@@ -64,7 +64,7 @@ def binary_prediction_device[probabilities: Bool, dtype: DType](
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var device_raw = ctx.enqueue_create_buffer[DType.float32](n)
     # THE DEVICE HAND-OFF (lane w1041; core/fold_x_device.mojo): a negative address names a slot of the hand-off store,
-    # the margins read there and the answer left there (int32 codes as its four-byte words); host words as before
+    # the margins read there and the probabilities left there; host words as before
     fold_x_fill(ctx, device_raw, raw_addr, n)
     if device_first_nonfinite(ctx, device_raw, n) >= 0:
         raise Error("binary prediction: finite Float32 margins required")

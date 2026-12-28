@@ -86,7 +86,6 @@ from gbdt.trees_dart_rounds_run import (
 from xtrees.trees_forest_run import ForestFit
 from xtrees.dart_abi import (
     XD_CAP_RESIDENT, XD_CAP_SLOT_X, XD_CAP_FIT_SLOT_X, XD_ANSWER_RAW, XD_ANSWER_VALUES, XD_ANSWER_PROBA,
-    XD_ANSWER_CODES,
 )
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_index, member_fold_take_f32,
@@ -806,8 +805,8 @@ def _predict(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) r
     if call[].dst.rows != rows or call[].dst.cols != 1:
         raise Error("ValueError: the prediction buffer holds one value per row of X")
     if call[].dst.data < 0:
-        # a hand-off slot (lane w1041, `dart_member_v2`): the scores, or the codes, made and left on the device
-        _raw(slot, call[].x, call[].dst.data, XD_ANSWER_CODES if slot[].classifier else XD_ANSWER_VALUES)
+        # a regressor's hand-off slot (lane w1041, `dart_member_v2`): the scores left on the device
+        _raw(slot, call[].x, call[].dst.data, XD_ANSWER_VALUES)
         return
     if slot[].classifier:
         _dense(call[].dst, MEMBER_I32, "the prediction buffer (class codes)")
@@ -1194,7 +1193,10 @@ def dart_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
         var left = MemberPredictDst(call, operation)
         var word = 0
         try:
-            left.open_slot(call)
+            if left.given:
+                var held = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
+                left.refuse("DARTClassifier", held[].classifier and operation == MEMBER_OP_PREDICT)
+                left.open_slot(call)
             word = _member(operation, address)
         finally:
             left.close(call)

@@ -45,7 +45,7 @@ from max.gpu.sync import barrier
 from core.soft_f64 import SF64_ZERO, sf64_add, sf64_log
 from core.shuffle_iterator import FeistelBijection
 from core.fold_x_device import fold_x_fill, fold_x_store_into
-from core.fold_x_wide import fold_x_ints_store, fold_x_wide_store
+from core.fold_x_wide import fold_x_wide_store
 from svm.estimator import _family_ctx
 from svm.impl.svc_rows import (
     EPI_BINARY_CODES,
@@ -396,12 +396,12 @@ def device_pair_epilogue(
         )
         row0 += rows
     if out_addr < 0:
-        # a hand-off slot (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT), four-byte words: the float32
-        # decisions as they are, the class codes as int32, the float64 scores and probabilities rounded once
+        # a hand-off slot (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT), float32 words: the float32
+        # decisions as they are, the float64 scores and probabilities rounded once
         if n_out32 > 0:
             fold_x_store_into(ctx, out_addr, d_o32.create_sub_buffer[DType.float32](0, n_out32), n_out32)
         elif mode == EPI_VOTES or mode == EPI_BINARY_CODES:
-            fold_x_ints_store(ctx, d_o64.create_sub_buffer[DType.int64](0, n_out64), out_addr, n_out64)
+            raise Error("svc epilogue: class codes are not left in a hand-off slot of float32 rows")
         else:
             fold_x_wide_store(ctx, d_o64, out_addr, n_out64)
     elif n_out32 > 0:

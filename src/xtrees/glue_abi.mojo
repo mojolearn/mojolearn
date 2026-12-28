@@ -189,11 +189,7 @@ comptime XT_THRESHOLD_CODES = 96
 # rows, cols, seed, tree_start, max_samples (rf: float 6 its fraction), row_major, rf, bootstrap]; answers the nodes
 # (xtrees/glue_runs.mojo `forest_poisson_sums_run`)
 comptime XT_FOREST_POISSON_SUMS = 97
-# (lane w1041) a chunk's int32 answers in a slot of the hand-off store become the explainers' float32 outputs there:
-# addresses [the slot's fold word, labels float32 (0 words: the integers themselves)], ints [n, label count]; answers n
-# (xtrees/glue_runs.mojo `agn_codes_slot_run`)
-comptime XT_AGN_CODES_SLOT = 98
-comptime XT_OP_COUNT = 99
+comptime XT_OP_COUNT = 98
 
 
 struct XtCall(Copyable, Movable):

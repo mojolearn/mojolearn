@@ -82,7 +82,7 @@ from autograd.data import AUTOGRAD_GATHER_EPOCH, gather_epoch, gather_epoch_fits
 from autograd.fold import fold_partials_bound
 from sequence.ops import dummy_ptr
 from core.nan_canon import NAN_CANON_ON, nan_canon_f32, nan_f64
-from core.fold_x_word import LEAVE_CANON, LEAVE_ROUNDED, LEAVE_WORDS
+from core.fold_x_word import LEAVE_CANON, LEAVE_ROUNDED
 from std.math import inf
 from x_linear.witness import Witness  # (a leaf the device executor already compiles: sequence/exec_device.mojo)
 
@@ -1809,24 +1809,13 @@ def mlp_predict[E: Exec](mut ex: E, net: MLPNet, X: FP, N: Int, Pin: FP, dst: FP
     mlp_predict_step(ex, step, net, X, N, Pin, dst, chunk, proba2, resident, x_device)
 
 
-def _leave_answer[E: Exec, S: MLPStep](mut ex: E, to: Int, src: FP, n: Int, raw: Bool) raises:
-    """A predict's `n` answers into a hand-off slot (`Exec.leave`): once a predict that names one."""
-    comptime if S.WIDE:
-        if raw:
-            ex.leave(to, src, n * S.WORDS, LEAVE_WORDS)
-        else:
-            ex.leave(to, src, n, LEAVE_ROUNDED)
-    else:
-        ex.leave(to, src, n, LEAVE_CANON)
-
-
 def mlp_predict_step[E: Exec, S: MLPStep](
     mut ex: E, mut step: S, net: MLPNet, X: FP, N: Int, Pin: FP, dst: FP, chunk: Int,
-    proba2: Bool = False, resident: Bool = False, x_device: Bool = False, to: Int = 0, raw: Bool = False,
+    proba2: Bool = False, resident: Bool = False, x_device: Bool = False, to: Int = 0,
 ) raises:
     """THE PREDICT, in the form `step` (MLPStep: each chunk's forward; for the float32 form, as before:)
-    `to` (lane w1041): a hand-off slot's negative word: the answer stays on the device there, `dst` unread (`raw`: a WIDE
-    form's 64-bit words as they are, else rounded to float32); 0: host memory at `dst`. One compare a predict.
+    `to` (lane w1041): a hand-off slot's negative word: the answer stays on the device there as float32 words
+    (a WIDE form's rounded once), `dst` unread; 0: host memory at `dst`. One compare a predict.
     The hand predict (RESTORED 2026-11-17, see the note above
     AUTOGRAD_PREDICT): each chunk of `chunk` rows runs mlp_forward, one
     OP_GEMM_EPI launch a layer (+ OP_SOFTMAX for a softmax output), reading
@@ -1877,7 +1866,7 @@ def mlp_predict_step[E: Exec, S: MLPStep](
         _launch[OP_PROBA2](ex, step, q, N * 2)
         ex.sync()
         if to < 0:
-            _leave_answer[E, S](ex, to, two, N * 2, raw)
+            ex.leave(to, two, N * 2, LEAVE_ROUNDED if S.WIDE else LEAVE_CANON)
             return
         ex.download(dst, two, N * 2 * S.WORDS)
         # NAN_CANON_ON (default on; core/nan_canon.mojo):
@@ -1890,7 +1879,7 @@ def mlp_predict_step[E: Exec, S: MLPStep](
         return
     ex.sync()
     if to < 0:
-        _leave_answer[E, S](ex, to, dout, N * O, raw)
+        ex.leave(to, dout, N * O, LEAVE_ROUNDED if S.WIDE else LEAVE_CANON)
         return
     ex.download(dst, dout, N * O * S.WORDS)
     comptime if NAN_CANON_ON and not S.WIDE:

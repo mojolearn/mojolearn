@@ -2540,9 +2540,9 @@ def _knn_classifier_vote(
                 weighted,
             )
         _check_class_counts(uniq, n_classes)
-        # (the int32 codes as four-byte words, to the caller's address or its slot: as the probabilities above; waits)
-        fold_x_emit(ctx, labels.create_sub_buffer[DType.float32](0, n_queries * n_outputs), Int(out_labels_ptr),
-                    n_queries * n_outputs)
+        # (straight into the caller's words, as the probabilities above: they came through a pinned buffer and a host loop)
+        ctx.enqueue_copy(dst_ptr=out_labels_ptr, src_buf=labels)
+        ctx.synchronize()
         _ = labels^
 
     # The unique sets the implementation computed, handed out so the wrapper can

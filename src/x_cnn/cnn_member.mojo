@@ -660,7 +660,8 @@ def cnn_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
         var left = MemberPredictDst(_CallP(unsafe_from_address=address), operation)
         var word = 0
         try:
-            left.open_slot(_CallP(unsafe_from_address=address), MEMBER_I32 if operation == MEMBER_OP_PREDICT else MEMBER_F32)
+            left.refuse(_NAME, operation == MEMBER_OP_PREDICT)
+            left.open_slot(_CallP(unsafe_from_address=address))
             word = _cnn_member(operation, address)
         finally:
             left.close(_CallP(unsafe_from_address=address))

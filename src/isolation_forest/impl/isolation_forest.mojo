@@ -1693,8 +1693,9 @@ def predict_into(
         grid_dim=(blocks, 1, 1),
         block_dim=(knobs.path_tpb, 1, 1),
     )
-    # (the int32 labels as four-byte words: `score_samples_into`'s two destinations)
-    fold_x_emit(ctx, preds.create_sub_buffer[DType.float32](0, n_rows), out_addr, n_rows)
+    var dst = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=out_addr)
+    ctx.enqueue_copy(dst_ptr=dst, src_buf=preds.create_sub_buffer[DType.int32](0, n_rows))
+    ctx.synchronize()
     _ = scores^
     _ = preds^
 

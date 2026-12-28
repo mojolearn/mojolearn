@@ -352,9 +352,11 @@ def _predict(slot: _Slot, call: _Call) raises:
                     raise Error(table_family_refusal(Int(info[unsafe_offset=i * TABLE_INFO_WORDS])))
             keyed = 0
     var want = MEMBER_I32 if a.leaf else MEMBER_F32
-    # (a hand-off slot, a negative address, holds either type's four-byte words: lane w1041)
-    if (not call[].dst.given() or call[].dst.rows != n or call[].dst.cols != a.width
-            or (call[].dst.dtype != want and call[].dst.data > 0) or call[].dst.home != 0):
+    if a.leaf and call[].dst.data < 0:
+        raise Error("TypeError: an " + _NAME + "'s leaf ids are integers, which a hand-off slot of float32 rows does not "
+                    + "hold: predict them into host words")
+    if (not call[].dst.given() or call[].dst.rows != n or call[].dst.cols != a.width or call[].dst.dtype != want
+            or call[].dst.home != 0):
         raise Error("ValueError: the " + _NAME + ".predict buffer is a dense host " + ("int32" if a.leaf else "float32")
                     + " view of " + String(n) + " x " + String(a.width))
     var glue = slot[].glue

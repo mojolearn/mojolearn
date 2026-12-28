@@ -376,19 +376,6 @@ def narrow_unit(t: Int, src: U64P, dst: F32P):
     dst.unsafe_store(t, sf64_to_f32(src.unsafe_load(t)))
 
 
-def code_value_unit(i: Int, n_labels: Int, codes: I32P, labels: F32P, y: F32P, flag: I32P):
-    """y[i] = the float32 value of the int32 word codes[i] (n_labels 0: a model's integer answer), or the label of that
-    class code; a code outside the table raises the flag. What the member route makes of integer outputs in host words
-    (xtrees/agnostic_values_run.mojo `agn_ints_run`, `agn_labels_run`)."""
-    var code = codes.unsafe_load(i)
-    if n_labels == 0:
-        y.unsafe_store(i, Float32(code))
-    elif code >= 0 and Int(code) < n_labels:
-        y.unsafe_store(i, labels.unsafe_load(Int(code)))
-    else:
-        flag.unsafe_store(0, Int32(1))
-
-
 def lin_label_unit(i: Int, fits: Int, side: Bool, scores: F32P, labels: F32P, y: F32P):
     """y[i] = the label of row i's class: one score decides by > 0 (`side`: >= 0), several by the first largest, and a
     NaN never wins. The rule of x_linear/dispatch.mojo `decision_code_row` and of glm/qn_infer.mojo's two code kernels,

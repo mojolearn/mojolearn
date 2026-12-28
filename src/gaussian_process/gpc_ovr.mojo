@@ -45,7 +45,7 @@ from core.soft_f64 import SF64_ONE, sf64_sub
 from cholesky.checks.trsm import CHOL_SOLVE_TPB, trsm_lower
 from core.device_scan import device_classify_nonfinite, device_first_nonfinite
 from core.fold_x_device import fold_x_fill
-from core.fold_x_wide import fold_x_ints_store, fold_x_wide_store
+from core.fold_x_wide import fold_x_wide_store
 from core.admitted_refusals import admitted_finite_wording
 from core.device_zero import enqueue_fill
 from model_selection.device_query_x import QueryFold, query_context, resident_query_x, resident_query_x_done
@@ -636,12 +636,11 @@ def gpc_predict_all_device(
                 _ip(dcodes), _lp(dcodes64), Int32(n_star), grid_dim=_blocks(n_star), block_dim=GPC_STEP_TPB
             )
     if out_addr < 0:
-        # a hand-off slot of four-byte words (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): the codes as
-        # int32, the float64 probabilities rounded once
+        # a hand-off slot of float32 words (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): each float64
+        # probability rounded once
         if out_kind == GPC_ALL_CODES:
-            fold_x_ints_store(ctx, dcodes64, out_addr, n_star)
-        else:
-            fold_x_wide_store(ctx, dout, out_addr, n_star * width)
+            raise Error("x_gp: class codes are not left in a hand-off slot of float32 rows")
+        fold_x_wide_store(ctx, dout, out_addr, n_star * width)
     elif out_kind == GPC_ALL_CODES:
         ctx.enqueue_copy(dst_ptr=_GL(unsafe_from_address=out_addr), src_buf=dcodes64)
     else:

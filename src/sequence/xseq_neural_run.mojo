@@ -88,15 +88,6 @@ def xseq_run_threshold(entry: XseqNeuralEntry, scores: Int, codes: Int, rows: In
         _ = xseq_neural_run_call(entry, MODEL_THRESHOLD, [scores, codes], [rows], List[Float64]())
 
 
-def xseq_run_slot_codes(entry: XseqNeuralEntry, scores: Int, codes: Int, rows: Int, cols: Int, wide: Bool) raises:
-    """`xseq_run_threshold` (cols 1) or `xseq_run_argmax` over scores in a slot of the hand-off store, int32 codes into
-    another (negative words; lane w1041); `wide`: float64 scores."""
-    if cols == 1:
-        _ = xseq_neural_run_call(entry, MODEL_THRESHOLD, [scores, codes], [rows, Int(wide)], List[Float64]())
-    else:
-        _ = xseq_neural_run_call(entry, MODEL_ARGMAX, [scores, codes], [rows, cols, Int(wide)], List[Float64]())
-
-
 def xseq_run_curve_min(entry: XseqNeuralEntry, curve: Int, count: Int) raises -> Float64:
     """The first-wins minimum of `count` float32 curve words (`reduce_stat` 0)."""
     var best = List[Float64](length=1, fill=0)
@@ -507,16 +498,13 @@ struct XseqMlpPredictRequest(Copyable, Movable):
 
 
 def xseq_run_mlp_predict(entry: XseqNeuralEntry, req: XseqMlpPredictRequest, x: Int, params: Int,
-                         out_words: Int, raw: Bool = False) raises:
-    """MLP_PREDICT (4096-row chunks) and its result-count refusal. A negative `out_words` names a slot of the hand-off
-    store (lane w1041); `raw`: a WIDE state's 64-bit words as they are there, else float32 words."""
+                         out_words: Int) raises:
+    """MLP_PREDICT (4096-row chunks) and its result-count refusal."""
     var ip: List[Int] = [req.rows, req.columns, req.n_outputs, req.activation, req.out_act, 4096, len(req.hidden)]
     for i in range(len(req.hidden)):  # driver-loop: over hidden layer widths
         ip.append(req.hidden[i])
     if req.proba2:
         ip.append(1)
-    elif raw:
-        ip.append(2)
     var addresses: List[Int] = [x, params, out_words]
     if req.token:
         # the recorded block's name: its device copy stays resident

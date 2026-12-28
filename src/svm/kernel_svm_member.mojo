@@ -1325,8 +1325,7 @@ def _query_svc(slot: _Slot, call: _Call, operation: Int, dst: Int, src: _Rows, o
             if argmax:
                 scores = List[Float64](length=max(1, rows * k), fill=0.0)
                 plan.dst = _f64(scores)
-            elif wide_dst or dst < 0:
-                # (a hand-off slot, a negative address: the epilogue leaves int32 codes there, lane w1041)
+            elif wide_dst:
                 # The epilogue's int64 codes straight into the caller's array (the door's result array).
                 plan.dst = dst
             else:
@@ -1353,7 +1352,7 @@ def _query_svc(slot: _Slot, call: _Call, operation: Int, dst: Int, src: _Rows, o
             _argmax_rows_wide(_f64(scores), rows, k, dst)
         elif argmax:
             _argmax_rows(_f64(scores), rows, k, dst)
-        elif not wide_dst and dst >= 0:
+        elif not wide_dst:
             _cast(Int(wide.unsafe_ptr()), HP_I64, dst, HP_I32, rows)
     _ = status^
     _ = codes^
@@ -1422,7 +1421,7 @@ def _predict(slot: _Slot, call: _Call, operation: Int) raises:
     var cols = _outputs_of(_svc(slot), slot[].classes, ovo, operation)
     var dtype = _dtype_of(_svc(slot), slot[].classes, ovo, operation)
     var wide_dst = _svc(slot) and operation == MEMBER_OP_PREDICT and call[].dst.dtype == MEMBER_I64
-    if call[].dst.data >= 0:  # (a hand-off slot holds each type's four-byte words: `_dst_open`)
+    if call[].dst.data >= 0:  # (a hand-off slot holds float32 words whatever `dtype` is: `_dst_open`)
         _dense(call[].dst, MEMBER_I64 if wide_dst else dtype, "the output buffer", estimator)
     if call[].dst.rows != rows or call[].dst.cols != cols:
         raise Error("ValueError: the output buffer holds " + String(cols) + " value(s) per row of X")
@@ -2155,26 +2154,23 @@ def _kernel_svm_member_whole(operation: Int, address: Int) raises -> Int:
 
 def _dst_open(call: _Call, operation: Int, mut left: MemberPredictDst) raises:
     """THE DEVICE HAND-OFF's dst (lane w1041; core/member_predict_dst.mojo) of a prediction. On the device: whatever the
-    per-row epilogue writes (an SVC's codes, its probabilities, the scores of several classes: svm/impl/svc_epilogue.mojo)
-    and the decisions of a computed kernel (a binary SVC's, an SVR's: svm/impl/svc_impl.mojo `_svc_preds_out`). In host
-    words, uploaded once and counted: the decisions of a machine with no support row (the bias alone: no launch makes
-    them) or of a given kernel matrix (the entry's host-list route, svm/svm_resident_state.mojo), and break_ties' codes
-    (the row argmax of the scores is the host's one rule, `_argmax_rows`)."""
+    per-row epilogue writes (an SVC's probabilities, the scores of several classes: svm/impl/svc_epilogue.mojo) and the
+    decisions of a computed kernel (a binary SVC's, an SVR's: svm/impl/svc_impl.mojo `_svc_preds_out`). In host words,
+    uploaded once and counted: the decisions of a machine with no support row (the bias alone: no launch makes them) or
+    of a given kernel matrix (the entry's host-list route, svm/svm_resident_state.mojo). Refused: an SVC's codes and
+    predict_log_proba."""
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     var svc = _svc(slot)
     var caller = call[].block <= KSVM_QUERY_WORDS
     var w = KSVM_QUERY_WORDS - call[].block if caller else 0
     var several = svc and slot[].classes > 2
-    var ties = ((w & KSVM_Q_TIES) != 0) if caller else (slot[].params[14] != 0.0)
     var ovo = ((w & KSVM_Q_OVO) != 0) if caller else (slot[].params[13] != 0.0)
-    var direct: Bool
-    if svc and (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA or several):
-        direct = not (several and ties and operation == MEMBER_OP_PREDICT)
-    else:
-        direct = (len(slot[].machines) == 1 and slot[].machines[0].supports > 0
-                  and Int(slot[].params[1]) != SVC_KERNEL_PRECOMPUTED and slot[].fp_metric < 0)
-    if direct:
-        left.open_slot(call, MEMBER_I32 if svc and operation == MEMBER_OP_PREDICT else MEMBER_F32)
+    left.refuse(_name(slot), svc and operation == MEMBER_OP_PREDICT,
+                (call[].flags & MEMBER_FAMILY_QUERY) != 0 or (w & KSVM_Q_LOG) != 0)
+    if (svc and (operation == MEMBER_OP_PREDICT_PROBA or several)) or (len(slot[].machines) == 1
+            and slot[].machines[0].supports > 0 and Int(slot[].params[1]) != SVC_KERNEL_PRECOMPUTED
+            and slot[].fp_metric < 0):
+        left.open_slot(call)
     else:
         left.open_host(call, _dtype_of(svc, slot[].classes, ovo, operation))
 

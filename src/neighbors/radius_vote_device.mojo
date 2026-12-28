@@ -138,13 +138,14 @@ def radius_vote_device(ctx: DeviceContext, req: RnVoteRequest, classify: Bool) r
             offset += nq * req.n_classes[j]
             class_offset += req.n_classes[j]
         ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=req.counts), src_buf=d_counts)
-        # the answer to the caller's address, or into the hand-off slot a negative one names (lane w1041;
+        # the probabilities to the caller's address, or into the hand-off slot a negative one names (lane w1041;
         # core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT); the one wait of the call
         if req.want_proba:
             fold_x_emit(ctx, d_proba, req.proba, nq * total)
         else:
-            fold_x_emit(ctx, d_labels.create_sub_buffer[DType.float32](0, nq * req.n_outputs), req.labels,
-                        nq * req.n_outputs)
+            ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=req.labels),
+                             src_buf=d_labels)
+            ctx.synchronize()
         _ = d_codes^
         _ = d_proba^
         _ = d_uniq^

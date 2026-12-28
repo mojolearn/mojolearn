@@ -1304,13 +1304,12 @@ def _score_dense(slot: _Slot, call: _Call, operation: Int, csr: _Csr, from_csr: 
     # in the caller's slot (`ClsProgram.keep`); float64 probabilities in a slot of this call first, then rounded there
     var wide = MemberLeft(MemberHandoff())
     if call[].dst.data < 0:
-        if query != 0:
-            program.keep(o.lp if query == NB_QUERY_LOG_PROBA else o.jll, n * K, fold_x_slot(call[].dst.data))
-        elif proba and p64:
+        # (probabilities alone: codes and queries were refused in the ABI entry)
+        if p64:
             wide = MemberLeft(member_handoff_new(call[].route, n, 2 * K))
             program.keep(o.pp, 2 * n * K, wide.slot.slot)
         else:
-            program.keep(o.pp if proba else o.am, n * K if proba else n, fold_x_slot(call[].dst.data))
+            program.keep(o.pp, n * K, fold_x_slot(call[].dst.data))
     # THE PIN RULE (core/member_abi.mojo `MemberCall.pin`): the run writes
     # `call.pin_kept` at the moment the scope's cache takes the caller's
     # reference, so the caller reads it even when a later stage raises.
@@ -2004,15 +2003,16 @@ def naive_bayes_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
         var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "NaiveBayes")
         var given = _Call(unsafe_from_address=address)
         var left = MemberPredictDst(given, operation)
-        var codes = operation == MEMBER_OP_PREDICT
         var word = 0
         try:
-            if left.given and (given[].flags & NB_X_CSR) != 0:
-                # a CSR X is host words, and its route writes its answer there: uploaded once, counted
-                left.open_host(given, MEMBER_I32 if codes else (
-                    MEMBER_F64 if (given[].route.flags & NB_ROUTE_PROBA64) != 0 else MEMBER_F32))
-            else:
-                left.open_slot(given, MEMBER_I32 if codes else MEMBER_F32)
+            if left.given:
+                left.refuse(_kind_name(_Slot(unsafe_from_address=_STORE.lookup(given[].state))[].kind()),
+                            operation == MEMBER_OP_PREDICT, (given[].flags & MEMBER_FAMILY_QUERY) != 0)
+                if (given[].flags & NB_X_CSR) != 0:
+                    # a CSR X is host words, and its route writes its answer there: uploaded once, counted
+                    left.open_host(given, MEMBER_F64 if (given[].route.flags & NB_ROUTE_PROBA64) != 0 else MEMBER_F32)
+                else:
+                    left.open_slot(given)
             word = _naive_bayes_member(operation, address)
             left.keep(given)
         finally:

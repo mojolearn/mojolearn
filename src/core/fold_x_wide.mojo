@@ -5,13 +5,13 @@ float32 rows of a slot widened exactly into the entry's uint64 word buffer, on t
 widens the same float32 rows with a cast (exact too), so both columns compute on the same words. One device copy and one
 launch, a thread a word; nothing waits (stream order): the caller names the returned buffer after its own wait.
 
-And the way back (lane w1041): an answer of eight-byte words left in a slot of four-byte words, each word rounded or
-narrowed as the host's cast does (`fold_x_wide_store`, `fold_x_ints_store`)."""
+And the way back (lane w1041): a float64 answer left in a slot of float32 words, each word rounded as the host's cast
+does (`fold_x_wide_store`)."""
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.fold_x_device import fold_x_fill, fold_x_store_into
-from core.fold_x_word import LEAVE_CANON, LEAVE_INTS, LEAVE_ROUNDED
+from core.fold_x_word import LEAVE_CANON, LEAVE_ROUNDED
 from core.nan_canon import nan_canon_value_f32
 from core.soft_f64 import sf64_from_f32, sf64_to_f32
 
@@ -90,27 +90,5 @@ def fold_x_leave(ctx: DeviceContext, src: DeviceBuffer[DType.float32], dst_word:
         fold_x_canon_store(ctx, src, dst_word, n)
     elif form == LEAVE_ROUNDED:
         fold_x_wide_store(ctx, src.create_sub_buffer[DType.uint64](0, n), dst_word, n)
-    elif form == LEAVE_INTS:
-        fold_x_ints_store(ctx, src.create_sub_buffer[DType.int64](0, n), dst_word, n)
     else:
         fold_x_store_into(ctx, dst_word, src, n)
-
-
-def fold_x_ints_kernel(src: MutPointer[Int64, MutAnyOrigin], dst: MutPointer[Int32, MutAnyOrigin], words: Int64):
-    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    while t < Int(words):
-        dst[unsafe_offset=t] = Int32(src[unsafe_offset=t])
-        t += Int(grid_dim.x) * Int(block_dim.x)
-
-
-def fold_x_ints_store(ctx: DeviceContext, src: DeviceBuffer[DType.int64], dst_word: Int, words: Int) raises:
-    """`fold_x_wide_store` for int64 class codes or integer answers: int32 words in the slot (each fits)."""
-    if words <= 0:
-        ctx.synchronize()
-        return
-    var narrow = ctx.enqueue_create_buffer[DType.int32](words)
-    ctx.enqueue_function[fold_x_ints_kernel](
-        src.unsafe_ptr(), narrow.unsafe_ptr(), Int64(words),
-        grid_dim=max(1, min((words + _TPB - 1) // _TPB, _MAX_BLOCKS)), block_dim=_TPB)
-    fold_x_store_into(ctx, dst_word, narrow.create_sub_buffer[DType.float32](0, words), words)  # (waits)
-    _ = narrow^

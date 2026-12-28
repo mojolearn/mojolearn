@@ -32,7 +32,7 @@ from xtrees.glue_abi import (
     XT_SPREAD_LEAVES, XT_TREE_SHAP_PREPARE, XT_TREE_SHAP_VALUES, XT_TREE_SHAP_INTERACTIONS, XT_IMPORT_LOAD,
     XT_IMPORT_TEXTS, XT_IMPORT_PREDICT, XT_FAST_SWITCHES, XT_FOREST_AUXILIARY, XT_FOREST_DECISION_PATH,
     XT_FOREST_LOG_PROBA, XT_FOREST_ET_OOB, XT_ONEHOT_LEAVES_CSR, XT_OVO_VOTE, XT_ECOC_NEAREST, XT_THRESHOLD_CODES,
-    XT_FOREST_POISSON_SUMS, XT_AGN_CODES_SLOT,
+    XT_FOREST_POISSON_SUMS,
 )
 
 
@@ -793,13 +793,6 @@ def xt_agn_model_load(glue: EntryRef, forest: List[Int], bg: Int, params: List[I
 
 def xt_agn_model_release(glue: EntryRef) raises -> Int:
     return _xt_ints(glue, XT_AGN_MODEL_RELEASE, List[Int](), List[Int]())
-
-
-def xt_agn_codes_slot(glue: EntryRef, word: Int, n: Int, labels: Int, n_labels: Int) raises -> Int:
-    """XT_AGN_CODES_SLOT (lane w1041): the n int32 words of the slot `word` as float32 outputs, in the slot."""
-    var addrs: List[Int] = [word, labels]
-    var params: List[Int] = [n, n_labels]
-    return _xt_ints(glue, XT_AGN_CODES_SLOT, addrs, params)
 
 
 def xt_agn_pool_release(glue: EntryRef) raises -> Int:

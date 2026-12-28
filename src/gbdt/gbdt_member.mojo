@@ -2859,8 +2859,8 @@ def _apply_text(slot: _SlotPtr, entry: EntryRef, mode: Int, cm: Int, rows: Int, 
     return xg_predict_multi(entry, text, nbytes, cm, rows, dst, mode)
 
 
-def _binary_slot(slot: _SlotPtr, call: _CallPtr, probabilities: Bool, dst: Int) raises:
-    """`_binary_out` into the hand-off slot the negative `dst` names (lane w1041): the raw margins stay on the device too,
+def _binary_slot(slot: _SlotPtr, call: _CallPtr, dst: Int) raises:
+    """`_binary_out`'s probabilities into the hand-off slot the negative `dst` names (lane w1041): the raw margins stay on the device too,
     in a slot of this call's own, and the same transform reads them there; it refuses a margin that is not finite on
     the device itself (gbdt/binary_prediction.mojo, as `_staged`'s margins)."""
     var rows = call[].x.rows
@@ -2870,8 +2870,7 @@ def _binary_slot(slot: _SlotPtr, call: _CallPtr, probabilities: Bool, dst: Int) 
         var width = _apply(slot, call, _PREDICT_RAW, word)
         if width != 1:
             raise Error("RuntimeError: mojolearn: a binary GBDT model wrote width " + String(width))
-        var wrote = xg_binary(entry_ref_gil_free(call[].route.entry), probabilities, word, dst, rows)
-        if wrote != (2 * rows if probabilities else rows):
+        if xg_binary(entry_ref_gil_free(call[].route.entry), True, word, dst, rows) != 2 * rows:
             raise Error("RuntimeError: GBDT binary output returned an unexpected row count")
     finally:
         member_handoff_free(margins)
@@ -2891,7 +2890,7 @@ def _binary_out(slot: _SlotPtr, call: _CallPtr, probabilities: Bool, dst: Int) r
     if rows == 0:
         return
     if dst < 0:
-        _binary_slot(slot, call, probabilities, dst)
+        _binary_slot(slot, call, dst)  # (codes were refused: `_member`)
         return
     var raw = List[Float32](length=rows, fill=0.0)
     var width = _apply(slot, call, _PREDICT_RAW, Int(raw.unsafe_ptr()))
@@ -2954,11 +2953,6 @@ def _fast_codes(slot: _SlotPtr, call: _CallPtr, dst: Int) raises:
     `dst`."""
     var rows = call[].x.rows
     if rows == 0:
-        return
-    if dst < 0:
-        # a hand-off slot (lane w1041): the same direct-class kernel, its codes left on the device as int32 words
-        if _apply(slot, call, _PREDICT_CLASSES_BINARY, dst) != 1:
-            raise Error("resident binary class prediction returned an invalid width")
         return
     var wide = List[Int64](length=rows, fill=0)
     var entry = entry_ref_gil_free(call[].route.entry)
@@ -4298,10 +4292,9 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
     # gbdt/binary_prediction.mojo). One compare for any other call
     var handed = MemberPredictDst(call, operation)
     if handed.given:
-        if (call[].flags & MEMBER_FAMILY_QUERY) != 0:
-            raise Error("TypeError: a Gbdt member leaves no query's answer in a slot")
-        handed.open_slot(call, MEMBER_I32 if slot[].kind == _KIND_CLASSIFIER and operation == MEMBER_OP_PREDICT
-                         else MEMBER_F32)
+        handed.refuse(_name(slot[].kind), slot[].kind == _KIND_CLASSIFIER and operation == MEMBER_OP_PREDICT,
+                      (call[].flags & MEMBER_FAMILY_QUERY) != 0)
+        handed.open_slot(call)
     try:
         _operate[I](slot, call, operation)
     finally:

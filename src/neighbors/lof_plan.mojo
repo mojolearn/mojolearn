@@ -187,12 +187,10 @@ struct LofLabelsPlan(Movable):
     def __init__(out self, count: Int):
         self.labels = List[Int32](length=count, fill=0)
 
-    def classify(mut self, driver: XnDriver, score: Int, mode: Int, threshold: Float64, slot: Int = 0) raises:
-        """`slot` (lane w1041; negative: THE FOLD X WORD of a hand-off slot): the int32 labels left there on the device;
-        0: into `labels`."""
+    def classify(mut self, driver: XnDriver, score: Int, mode: Int, threshold: Float64) raises:
         if len(self.labels) == 0:
             return
-        var a: Array[Int, 2] = [score, slot if slot < 0 else lof_i32_address(self.labels)]
+        var a: Array[Int, 2] = [score, lof_i32_address(self.labels)]
         var p: Array[Int, 2] = [len(self.labels), mode]
         var f: Array[Float64, 1] = [threshold]
         _ = driver.run("p2m_sign_label", a, p, f)

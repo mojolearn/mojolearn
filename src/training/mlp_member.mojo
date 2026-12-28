@@ -198,16 +198,14 @@ from core.stream_child_seed import xseq_stream_child_seed
 from sequence.xseq_neural_run import (
     XseqNeuralEntry, XseqMlpFitRequest, XseqMlpPredictRequest, xseq_run_mlp_sizes, xseq_run_mlp_param_count,
     xseq_run_mlp_glorot, xseq_run_mlp_fit, xseq_run_mlp_predict, xseq_run_threshold, xseq_run_argmax,
-    xseq_run_slot_codes,
     xseq_run_curve_min, xseq_run_mlp_hidden_check, xseq_run_mlp_scalars_check,
     xseq_run_mlp_check_order, xseq_run_mlp_layer_check,
 )
 from sequence.xseq_score_run import xseq_run_vector_finite, xseq_run_weights_check
 from core.seq_member_rows import SeqRows, seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count, seq_rows_target
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
-from core.fold_x_word import fold_x_word
-from core.member_predict_dst import MemberLeft, MemberPredictDst
-from core.member_device_io import MemberHanded, member_handoff_new, member_handoff_route
+from core.member_predict_dst import MemberPredictDst
+from core.member_device_io import MemberHanded, member_handoff_route
 from training.mlp_admit import mlp_admit_fit, mlp_admit_classes
 from training.mlp_lbfgs_formats import lbfgs_format_refusal, lbfgs_takes_format
 # w520-s2 (scikit-learn's MLPClassifier.predict_log_proba): the schema's query MLP_QUERY_LOG_PROBA on PREDICT_PROBA
@@ -1000,11 +998,10 @@ def _require_fitted(slot: _SlotP, estimator: String) raises:
         raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
 
 
-def _forward(slot: _SlotP, call: _CallP, proba2: Bool, width: Int, dst: Int, estimator: String,
-             raw: Bool = False) raises:
+def _forward(slot: _SlotP, call: _CallP, proba2: Bool, width: Int, dst: Int, estimator: String) raises:
     """MLP_PREDICT of x into `dst` (rows x width words of the state's width: float32, or a WIDE state's float64), after
-    checking the fitted state. A negative `dst` names a slot of the hand-off store (lane w1041): float32 words, or
-    (`raw`) a WIDE state's float64 ones, two of the slot's words each."""
+    checking the fitted state. A negative `dst` names a slot of the hand-off store (lane w1041): float32 words, a
+    WIDE state's rounded once on the device (sequence/mlp_fit.mojo `mlp_predict_step`)."""
     _dense(call[].x, MEMBER_F32, "X", estimator)
     var features = Int(slot[].scalars[7])
     if call[].x.cols != features:
@@ -1027,7 +1024,7 @@ def _forward(slot: _SlotP, call: _CallP, proba2: Bool, width: Int, dst: Int, est
     var request = XseqMlpPredictRequest(held.n, features, Int(slot[].scalars[5]), Int(w[unsafe_offset=1]),
         Int(slot[].scalars[4]), hidden^, proba2, width, block_words, Int(slot), slot[].token)
     try:
-        xseq_run_mlp_predict(model, request, held.x, _params_at(slot), dst, raw)
+        xseq_run_mlp_predict(model, request, held.x, _params_at(slot), dst)
     finally:
         seq_rows_close(call, held)
     _ = held^  # the gathered words live past the run
@@ -1052,15 +1049,6 @@ def _predict(slot: _SlotP, call: _CallP) raises:
     _dense(call[].dst, MEMBER_I64 if wide else MEMBER_I32, "the class-code buffer", estimator)
     if call[].dst.rows != rows or call[].dst.cols != 1:
         raise Error("ValueError: the class-code buffer holds one code per row of X")
-    if call[].dst.data < 0:
-        # A HAND-OFF DST (lane w1041): the probabilities in a slot of this call, float64 ones as they are, and the same
-        # threshold / argmax over them on the device
-        var held = MemberLeft(member_handoff_new(call[].route, rows, max(outputs, 1) * (2 if slot[].wide else 1)))
-        var scores_word = fold_x_word(held.slot.slot)
-        _forward(slot, call, False, outputs, scores_word, estimator, slot[].wide)
-        xseq_run_slot_codes(_output_entry(call[].route), scores_word, call[].dst.data, rows, outputs, slot[].wide)
-        _ = held^
-        return
     var codes = List[Int64](length=0 if wide else rows, fill=0)
     var codes_at = call[].dst.data if wide else Int(codes.unsafe_ptr())
     # the probabilities in the state's width: float32 words, or a WIDE state's float64 words (the other list empty)
@@ -1107,9 +1095,6 @@ def _proba(slot: _SlotP, call: _CallP) raises:
         _forward(slot, call, n_outputs == 1, width, call[].dst.data, estimator)
         return
     var classes = Int(slot[].scalars[6])
-    var is_query = (call[].flags & MEMBER_FAMILY_QUERY) != 0
-    if is_query and call[].dst.data < 0:
-        raise Error("TypeError: an " + estimator + " member's query answers host words, not a device hand-off slot")
     # (a WIDE state answers float64 probabilities: module note; OUTPUTS said so)
     _dense(call[].dst, _answer_dtype(slot, call), "the probability buffer", estimator)
     if call[].dst.rows != seq_rows_count(call) or call[].dst.cols != classes:
@@ -1117,6 +1102,7 @@ def _proba(slot: _SlotP, call: _CallP) raises:
     # A one-output net writes the two-column probability [1 - p, p].
     var outputs = Int(slot[].scalars[5])
     _forward(slot, call, outputs == 1, classes, call[].dst.data, estimator)
+    var is_query = (call[].flags & MEMBER_FAMILY_QUERY) != 0
     if is_query and call[].block == MLP_QUERY_LOG_PROBA:
         if slot[].wide:
             # the log of the float64 probabilities, in float64 (core/log_words.mojo: the one body of every log block)
@@ -1584,9 +1570,10 @@ def mlp_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
         var word = 0
         try:
             if left.given:
-                var codes = (operation == MEMBER_OP_PREDICT
-                             and _SlotP(unsafe_from_address=_STORE.lookup(given[].state))[].classifier)
-                left.open_slot(given, MEMBER_I32 if codes else MEMBER_F32)
+                var classifier = _SlotP(unsafe_from_address=_STORE.lookup(given[].state))[].classifier
+                left.refuse(_name(classifier), classifier and operation == MEMBER_OP_PREDICT,
+                            (given[].flags & MEMBER_FAMILY_QUERY) != 0)
+                left.open_slot(given)
             word = _mlp_member(operation, address)
         finally:
             left.close(given)

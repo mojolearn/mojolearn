@@ -222,16 +222,6 @@ def oc_labels_run(driver: XnDriver, r: OcQueryRequest, dst: Int) raises:
     then the int32 labels widened into `dst` (rows int64 words)."""
     var n = r.rows
     var fused = r.path == OC_QUERY_FUSED_LABELS
-    if dst < 0:
-        # a hand-off slot (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): the kernel's int32 labels as they are
-        if fused:
-            oc_query_run(driver, r, dst)
-        else:
-            var decided = OcQueryState(n, False, True)
-            oc_decision_run(driver, r, decided.address())
-            oc_sign(driver, decided.address(), dst, n)
-            _ = decided
-        return
     var first = OcQueryState(n, fused, True)
     oc_query_run(driver, r, first.address())
     var decision = OcQueryState(0, False, False)

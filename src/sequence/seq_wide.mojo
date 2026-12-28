@@ -75,8 +75,7 @@ from core.soft_f64 import (
     sf64_to_f32, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_fma, sf64_sqrt, sf64_exp, sf64_log, sf64_lt,
     sf64_is_nan, sf64_from_f32, sf64_from_i64, sf64_from_u64, sf64_to_int, sf64_tanh, SF64_ONE, SF64_SIGN, SF64_ZERO,
 )
-from core.fold_x_wide import fold_x_leave
-from core.fold_x_word import LEAVE_ROUNDED, LEAVE_WORDS
+from core.fold_x_wide import fold_x_wide_store
 from core.philox import philox4x32_10
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -2903,15 +2902,13 @@ struct WideRun[DEV: Bool](Movable):
         else:
             unsafe_memcpy(dest=_bp(dst), src=_bp(self.base + off), count=nbytes)
 
-    def leave(mut self, word: Int, off: Int, n: Int, item: Int) raises:
-        """The arena's `n` items at `off` into the slot of the hand-off store the negative word names (lane w1041), on
-        the device: four-byte labels as they are, float64 values rounded once to float32; waited for."""
+    def leave(mut self, word: Int, off: Int, n: Int) raises:
+        """The arena's `n` float64 values at `off`, each rounded once to float32 on the device, into the slot of the
+        hand-off store the negative word names (lane w1041); waited for."""
         comptime if Self.DEV:
-            if item != 4 and item != 8:
-                raise Error("a hand-off slot holds a wide model's float64 values or four-byte labels")
-            var view = self.dev.value().create_sub_buffer[DType.uint8](off, n * item)
-            var words = view.create_sub_buffer[DType.float32](0, n * item // 4)
-            fold_x_leave(self.ctx.value(), words, word, n, LEAVE_ROUNDED if item == 8 else LEAVE_WORDS)
+            var view = self.dev.value().create_sub_buffer[DType.uint8](off, 8 * n)
+            var words = view.create_sub_buffer[DType.uint64](0, n)
+            fold_x_wide_store(self.ctx.value(), words, word, n)
             _ = words^
             _ = view^
         else:
@@ -6052,12 +6049,9 @@ def _predict[S: DType, A: DType](
         la.p2 = _bp(rt.at(o_lab))
         la.i0 = class_item
         rt.launch[S, A, W_LABELS](la, N)
-        if dst_addr < 0:
-            rt.leave(dst_addr, o_lab, N, class_item)  # a hand-off slot (lane w1041)
-        else:
-            rt.get(dst_addr, o_lab, N * class_item)
+        rt.get(dst_addr, o_lab, N * class_item)
     elif dst_addr < 0:
-        rt.leave(dst_addr, o_out, N * OW, ES)
+        rt.leave(dst_addr, o_out, N * OW)  # a float64 model's hand-off slot (lane w1041; the member refuses the others)
     else:
         rt.get(dst_addr, o_out, N * OW * ES)
     _ = params.unsafe_ptr()

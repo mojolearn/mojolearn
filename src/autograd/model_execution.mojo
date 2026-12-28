@@ -679,16 +679,16 @@ def model_predict_native[E: Exec](
     var n = ip[0]
     if resident:
         _resident_admit(spec, resident_count, ip[2] >= OUT_AUTOCAST_F16, resident_half)
-    # lane w1041: a negative output word names a slot of the hand-off store: the host pointer is then never written, and
-    # the parameters' own stands in its place
-    var to = min(addrs[base - 1], 0)
     if labels:
         if addrs[2] == 0 or addrs[3] == 0:
             raise Error("model_gather_labels: null buffer address")
         _ = model_predict(ex, spec, source, n, model_fptr(addrs[1], "params"),
-                          FP(unsafe_from_address=addrs[1] if to < 0 else addrs[3]), ip[1], ip[2], addrs[2], ip[3],
-                          ip[4], lengths, resident, graph=graph, x_at=x_at, to=to)
+                          FP(unsafe_from_address=addrs[3]), ip[1], ip[2], addrs[2], ip[3], ip[4], lengths, resident,
+                          graph=graph, x_at=x_at)
         return n
+    # lane w1041: a negative output word names a slot of the hand-off store: the host pointer is then never written, and
+    # the parameters' own stands in its place
+    var to = min(addrs[2], 0)
     # lane small-fixes-1: model_predict returns the words it wrote (n * 2, n, n * outputs, or n * pixels for
     # OUT_SEG_ARGMAX); the compare chain that recomputed them here is gone
     return model_predict(ex, spec, source, n, model_fptr(addrs[1], "params"),

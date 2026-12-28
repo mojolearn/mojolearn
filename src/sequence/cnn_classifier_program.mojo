@@ -76,7 +76,7 @@ from sequence.exec_device import DeviceExec
 from autograd.tape import Tape
 from autograd.cast_ops import upload_cast
 from autograd.cnn_block_op import OPS_CNN_CONV_BLOCK, OPS_CNN_LINEAR
-from core.fold_x_word import LEAVE_CANON, LEAVE_WORDS
+from core.fold_x_word import LEAVE_CANON
 from core.nan_canon import NAN_CANON_ON, nan_canon_f32
 
 # Program.fit's loss kind 5: cross_entropy over (rows, 1) class codes.
@@ -527,11 +527,8 @@ def _resident_predict[E: Exec & Movable & Deinitable](
                         var am_ints: List[Int] = [1, 0, 0]
                         var am = s.run_op(OPS_ARGMAX, hs, am_ints, none)
                         temps.append(am)
-                        if dst < 0:  # a hand-off slot (lane w1041), here and at the three writes below
-                            s.ex.leave(dst, s.tape.value_of(s.ex, s.tensor(am)), n, LEAVE_WORDS)
-                        else:
-                            s.download(am, FP(unsafe_from_address=dst))
-                    elif dst < 0:
+                        s.download(am, FP(unsafe_from_address=dst))
+                    elif dst < 0:  # a hand-off slot (lane w1041), here and below
                         s.ex.leave(dst, src, n * k, LEAVE_CANON)
                     else:
                         s.ex.download(FP(unsafe_from_address=dst), src, n * k)
@@ -553,10 +550,7 @@ def _resident_predict[E: Exec & Movable & Deinitable](
                     var am_ints: List[Int] = [1, 0, 0]
                     var am = s.run_op(OPS_ARGMAX, hs, am_ints, none)
                     temps.append(am)
-                    if dst < 0:
-                        s.ex.leave(dst, s.tape.value_of(s.ex, s.tensor(am)), n, LEAVE_WORDS)
-                    else:
-                        s.download(am, FP(unsafe_from_address=dst))
+                    s.download(am, FP(unsafe_from_address=dst))
                 elif dst < 0:
                     s.ex.leave(dst, ob, n * k, LEAVE_CANON)
                 else:
@@ -590,6 +584,8 @@ def cnn_predict_program[E: Exec & Movable & Deinitable, KIND: Int](
         raise Error("native CNN: the resident session belongs to another registry or executor")
     var n = ints[3]
     var codes = ints[4] != 0
+    if codes and len(addresses) == CNN_PREDICT_ARRAYS and addresses[1] < 0:
+        raise Error("native CNN: class codes are not left in a hand-off slot of float32 rows")
     var chunk = ints[5]
     if n < 1 or chunk < 1:
         raise Error("native CNN: predict needs rows and a positive chunk size")

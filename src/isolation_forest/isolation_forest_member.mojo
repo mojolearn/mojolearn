@@ -385,7 +385,7 @@ def _route_slot_x(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Bool:
 def _fold_caps(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Int:
     if _route_slot_x(call):
         # a hand-off X too (lane w833): every query, a saved forest's too, goes up through `_upload_rowmajor_query_device`,
-        # which reads the slot's word and tests its words (`MemberHanded` in the ABI entry); its labels or float32 scores
+        # which reads the slot's word and tests its words (`MemberHanded` in the ABI entry); its float32 scores
         # are left in a hand-off dst the same way (lane w1041, `MemberPredictDst` there)
         return (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
                 | MEMBER_DEVICE_DST_PREDICT)
@@ -1377,7 +1377,8 @@ def isolation_forest_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: In
         var left = MemberPredictDst(call, operation)
         var word = 0
         try:
-            left.open_slot(call, MEMBER_I32 if operation == MEMBER_OP_PREDICT else MEMBER_F32)
+            left.refuse(_NAME, operation == MEMBER_OP_PREDICT)
+            left.open_slot(call)
             word = _isolation_forest_member(operation, address)
         finally:
             left.close(call)

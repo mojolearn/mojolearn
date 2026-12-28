@@ -160,7 +160,7 @@ from gbdt.models.kernel.resident_link import (
 )
 from core.shared_slot import SharedSlot
 from core.fold_x_device import fold_x_fill, fold_x_store_into
-from core.fold_x_wide import fold_x_ints_store, fold_x_wide_store
+from core.fold_x_wide import fold_x_wide_store
 
 
 #: `gbdt_resident_predict`'s modes. The first three are
@@ -826,23 +826,18 @@ struct ResidentGbdtModel(Movable):
                 dst_buf=self.h_bad.value(), src_buf=self.d_bad.value()
             )
             if mode >= RESIDENT_CLASSES_BINARY and mode <= RESIDENT_CLASSES_OVA:
-                if Int(out_i64) < 0:
-                    # THE DEVICE HAND-OFF's dst (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): a negative
-                    # output address names a slot of the hand-off store, as `src` above; the codes stay on the device
-                    # as int32 words. (Here and in the two branches below: one compare a call, and it waits as the
-                    # download does.)
-                    fold_x_ints_store(ctx, self.d_out_i64.value(), Int(out_i64), n_rows)
-                else:
-                    var v = self.d_out_i64.value().create_sub_buffer[DType.int64](
-                        0, n_rows
-                    )
-                    ctx.enqueue_copy(
-                        dst_ptr=rebind[Pointer[Int64, MutAnyOrigin]](out_i64),
-                        src_buf=v,
-                    )
-                    ctx.synchronize()
+                var v = self.d_out_i64.value().create_sub_buffer[DType.int64](
+                    0, n_rows
+                )
+                ctx.enqueue_copy(
+                    dst_ptr=rebind[Pointer[Int64, MutAnyOrigin]](out_i64),
+                    src_buf=v,
+                )
+                ctx.synchronize()
             elif mode == RESIDENT_SIGMOID_PAIR and Int(out_f64) < 0:
-                # a slot holds float32 words: the pair rounded once, as the caller's cast of the float64 pair rounds it
+                # THE DEVICE HAND-OFF's dst (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): a negative output
+                # address names a slot of the hand-off store, as `src` above (here and in the float32 branch below: one
+                # compare a call, and it waits as the download does). A slot holds float32 words: the pair rounded once, as the caller's cast of the float64 pair rounds it
                 fold_x_wide_store(ctx, self.d_out_u64.value(), Int(out_f64), 2 * n_rows)
             elif mode == RESIDENT_SIGMOID_PAIR:
                 var v2 = self.d_out_u64.value().create_sub_buffer[DType.uint64](

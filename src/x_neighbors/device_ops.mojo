@@ -85,10 +85,7 @@ def _down(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], addr: Int, count
 
 
 def _down_i(ctx: DeviceContext, buf: DeviceBuffer[DType.int32], addr: Int, count: Int) raises:
-    if count > 0 and addr < 0:
-        # (lane w1041) `_down`'s slot, for int32 words: a prediction's class codes or labels left on the device
-        fold_x_store_into(ctx, addr, buf.create_sub_buffer[DType.float32](0, count), count)
-    elif count > 0:
+    if count > 0:
         ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=addr), src_buf=buf)
 
 

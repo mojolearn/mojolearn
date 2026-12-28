@@ -724,17 +724,16 @@ def _score(slot: _Slot, call: _Call, operation: Int) raises:
     var wide = MemberLeft(MemberHandoff())
     if in_slot:
         var to = fold_x_slot(call[].dst.data)
-        if query != 0:
-            program.keep(o.lp if query == DA_QUERY_LOG_PROBA else o.jll, n * K, to)
-        elif proba and p64:
+        # (probabilities and decisions: codes and queries were refused in the ABI entry)
+        if proba and p64:
             wide = MemberLeft(member_handoff_new(call[].route, n, 2 * K))
             program.keep(o.pp, 2 * n * K, wide.slot.slot)
         elif proba:
             program.keep(o.pp, n * K, to)
-        elif decision and not pair:
-            program.keep(o.jll, n * K, to)
+        elif pair:
+            program.keep(o.am, n, to)  # QDA's two-class differences
         else:
-            program.keep(o.am, n, to)  # the codes, or QDA's two-class differences
+            program.keep(o.jll, n * K, to)
     # THE PIN RULE: see `_fit_lda`.
     var done = cls_borrowed_run(_run_plan(call), program, sources, call[].scope, call[].pin_kept)
     if in_slot:
@@ -1141,7 +1140,9 @@ def discriminant_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, f
         var left = MemberPredictDst(_Call(unsafe_from_address=address), operation)
         var word = 0
         try:
-            left.open_slot(_Call(unsafe_from_address=address), MEMBER_I32 if operation == MEMBER_OP_PREDICT else MEMBER_F32)
+            left.refuse("discriminant analysis", operation == MEMBER_OP_PREDICT,
+                        (_Call(unsafe_from_address=address)[].flags & MEMBER_FAMILY_QUERY) != 0)
+            left.open_slot(_Call(unsafe_from_address=address))
             word = _discriminant_member(operation, address)
         finally:
             left.close(_Call(unsafe_from_address=address))

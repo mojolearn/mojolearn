@@ -3660,7 +3660,7 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
         # THE DEVICE HAND-OFF (lane w833; `MemberHanded` in the ABI entry): every search takes the query rows from a slot:
         # the resident one, the radius passes and the metric's move (neighbors/), the trees (cluster/space_tree_device
         # .mojo), the fingerprints' MinMax counts (x_neighbors/fp_dev.mojo)
-        # A hand-off dst (lane w1041; `MemberPredictDst` there): the votes leave their codes, values or probabilities in it
+        # A hand-off dst (lane w1041; `MemberPredictDst` there): the votes leave their values or probabilities in it
         var handed = (MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT) if member_handoff_route(call[].route) else 0
         if kind[].kind >= NB_KIND_RADIUS_CLASSIFIER:
             # lane M-NBR: the radius estimators' member form reads whole views (no fold form)
@@ -3859,9 +3859,10 @@ def neighbors_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
         var word = 0
         try:
             if left.given:
-                var codes = (operation == MEMBER_OP_PREDICT
-                             and not _SlotPtr(unsafe_from_address=_STORE.lookup(given[].state))[].regressor)
-                left.open_slot(given, MEMBER_I32 if codes else MEMBER_F32)
+                var held = _SlotPtr(unsafe_from_address=_STORE.lookup(given[].state))
+                left.refuse(_name(held), operation == MEMBER_OP_PREDICT and not held[].regressor,
+                            (given[].flags & MEMBER_FAMILY_QUERY) != 0)
+                left.open_slot(given)
             word = _neighbors_member(operation, address)
         finally:
             left.close(given)

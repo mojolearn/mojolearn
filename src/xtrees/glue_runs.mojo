@@ -45,7 +45,6 @@ from xtrees.glue_abi import (
     XT_IMPORT_SHAP_RELEASE_MODEL, XT_IMPORT_LOAD, XT_IMPORT_RELEASE, XT_IMPORT_TEXTS, XT_IMPORT_PREDICT,
     XT_FAST_SWITCHES, XT_FOREST_AUXILIARY, XT_FOREST_DECISION_PATH, XT_FOREST_LOG_PROBA, XT_FOREST_ET_OOB,
     XT_ONEHOT_LEAVES_CSR, XT_OVO_VOTE, XT_ECOC_NEAREST, XT_THRESHOLD_CODES, XT_FOREST_POISSON_SUMS,
-    XT_AGN_CODES_SLOT,
 )
 from ensemble.forest_auxiliary_device import (
     forest_auxiliary_device, forest_decision_path_device, forest_log_proba_device, forest_et_oob_device,
@@ -2191,19 +2190,6 @@ def pshap_values_model_run(c: XtCall) raises -> Int:
     return p[0]
 
 
-def agn_codes_slot_run(c: XtCall) raises -> Int:
-    """XT_AGN_CODES_SLOT (xtrees/glue_abi.mojo; lane w1041): a GPU image's only (the host column has no slot)."""
-    _addrs(c, 2, "x_trees_agn_codes_slot")
-    var p = _agn_ints(c, 2, "x_trees_agn_codes_slot")
-    if p[0] < 0 or p[1] < 0 or _a(c, 0) >= 0:
-        raise Error("x_trees_agn_codes_slot: bad counts")
-    comptime if XTREES_DEVICE_OPS:
-        agn_dev.codes_in_slot(_a(c, 0), p[0], _a(c, 1), p[1])
-    else:
-        raise Error("x_trees_agn_codes_slot: a CPU library holds no slot")
-    return p[0]
-
-
 def agn_pool_release_run(c: XtCall) raises -> Int:
     """Frees the IDENTICAL explainers' pooled synthetic device buffer (xtrees/agnostic_device.mojo
     `pool_release`). Nothing to free on the host column."""
@@ -2440,8 +2426,6 @@ def x_trees_glue_dispatch(op: Int, c: XtCall) raises -> Int:
         return threshold_codes_run(c)
     if op == XT_FOREST_POISSON_SUMS:
         return forest_poisson_sums_run(c)
-    if op == XT_AGN_CODES_SLOT:
-        return agn_codes_slot_run(c)
     raise Error("x_trees glue: unknown operation " + String(op))
 
 

@@ -2136,13 +2136,10 @@ def _gpc_query(slot: _Slot, call: _Call, proba: Bool) raises:
     var n = slot[].rows
     # predict into an int64 `dst` (lane typed-core-L2, wave 4f: the public
     # door's codes, which the entries write as they are): no narrowing.
-    # A hand-off slot (a negative address; lane w1041, `_dst_open`: the one-vs-rest entry alone) takes them so too.
-    var codes64 = not proba and (call[].dst.dtype == MEMBER_I64 or call[].dst.data < 0)
-    if call[].dst.data < 0:
-        if call[].dst.rows != q or call[].dst.cols != (k if proba else 1):
-            raise Error("ValueError: the prediction slot holds one probability per class, or one code, for each row of X")
-    elif proba:
-        _dense(call[].dst, MEMBER_F64, "the output buffer")
+    var codes64 = not proba and call[].dst.dtype == MEMBER_I64
+    if proba:
+        # (a hand-off slot, a negative address, holds float32 words; lane w1041, `_dst_open`: the one-vs-rest entry alone)
+        _dense(call[].dst, MEMBER_F64 if call[].dst.data >= 0 else MEMBER_F32, "the output buffer")
         if call[].dst.rows != q or call[].dst.cols != k:
             raise Error("ValueError: the output buffer holds one probability per class for each row of X")
     else:
@@ -3617,16 +3614,17 @@ def _dst_open(call: _Call, operation: Int, mut left: MemberPredictDst) raises:
     no kernel's answer) and a classifier whose fits have kernels of their own or whose image has no one-vs-rest entry
     (one latent pass a class, each answering a host column of float64 that the next step combines)."""
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
-    var proba = operation == MEMBER_OP_PREDICT_PROBA
+    left.refuse(_GPC if _gpc(slot) else _GPR, _gpc(slot) and operation == MEMBER_OP_PREDICT,
+                (call[].flags & MEMBER_FAMILY_QUERY) != 0)
     if not _gpc(slot):
         if slot[].fitted:
             left.open_slot(call)
         else:
             left.open_host(call)
     elif slot[].fitted and (call[].route.flags & GP_CAP_OVR) == GP_CAP_OVR and len(slot[].class_kernels) == 0:
-        left.open_slot(call, MEMBER_F32 if proba else MEMBER_I32)
+        left.open_slot(call)
     else:
-        left.open_host(call, MEMBER_F64 if proba else MEMBER_I32)
+        left.open_host(call, MEMBER_F64)
 
 
 def gp_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,

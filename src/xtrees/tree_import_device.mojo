@@ -500,7 +500,8 @@ def _predict_on(mut fo: _DeviceForest, x_addr: Int, dst_addr: Int, n: Int, d: In
             fo.feat.unsafe_ptr(), fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(),
             fo.flags.unsafe_ptr(), fo.leaf_id.unsafe_ptr(), fo.cat_off.unsafe_ptr(), fo.cat_len.unsafe_ptr(),
             fo.cats.unsafe_ptr(), dl.unsafe_ptr(), grid_dim=_grid(n * nt), block_dim=TPB)
-        fold_x_emit(ctx, dl.create_sub_buffer[DType.float32](0, n * nt), dst_addr, n * nt)  # (int32 ids: 4-byte words)
+        ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=dst_addr), src_buf=dl)
+        ctx.synchronize()
         _ = dl^
         _ = dx^
         return
