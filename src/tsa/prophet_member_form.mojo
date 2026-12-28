@@ -31,8 +31,9 @@ THE C FORMS (core/schema/forecast_x.json, ProphetForecaster):
     own target dtype, bindings/prophet_buffers_pyapi_door.mojo:238-242 `prophet_nanoseconds`). y is
     SERIES x OBSERVATIONS (y.rows the series, y.cols the observations; Python's one-series (n_obs,) is one row), cast
     to float32 by the core as the door casts it (an int32 / int64 / uint8 y passes the core uncast and is cast here by
-    the same body). `holidays` is a KEYWORD of the fit (an ARRAY or list of numbers, option words [0] given, [1] its
-    element count, the elements after the fit's words): Python's `reshape(N, -1)` of it, cast to float32.
+    the same body). `cap` and `floor` (option words [2], [3] and [4], [5], as holidays') are a logistic trend's
+    columns: one value per time, or one for all. `holidays` is a KEYWORD of the fit (an ARRAY or list of numbers,
+    option words [0] given, [1] its element count, the elements after the fit's six words): Python's `reshape(N, -1)` of it, cast to float32.
   * predict(t, holidays=None): X the time column as fit's (m = its rows * cols values); dst is SERIES x TIMES,
     Python's (batch_size, n_times) row-major (audit-p3-n-prophet: the lane wrote times x series, the transpose of
     Python's, through a second buffer and a transposition pass); one series: any vector of m values (Python's (m,)).
@@ -54,7 +55,7 @@ THE C FORMS (core/schema/forecast_x.json, ProphetForecaster):
 
 FITTED BLOCKS (EXPORT by name; BY_INDEX the state walk, `_walk`: SCALARS, info_, changepoints_t_, params_, every
 seasonality's name and values, trend_; IMPORT reads it back, lane w19-core):
-  MEMBER_BLOCK_SCALARS  float64 x 11: [0 kind 8, 1 series, 2 observations, 3 changepoints s, 4 K, 5 holiday columns,
+  MEMBER_BLOCK_SCALARS  float64 x 12 (word 11: a logistic fit was given a floor): [0 kind 8, 1 series, 2 observations, 3 changepoints s, 4 K, 5 holiday columns,
                         6 start_, 7 t_scale_, 8 the `seasonalities` list's item count (2 per seasonality: its name,
                         its values), 9 the last predict's times, 10 1 while unfitted]; served before a fit too
                         (`seasonalities` counts its items there; start_ / t_scale_ refuse while word 10 is not 0)
@@ -108,6 +109,7 @@ from tsa.xseq_prophet_run import (
     ProphetPredictInput, PROPHET_AUTO_AUTO, PROPHET_AUTO_ON, PROPHET_AUTO_OFF, PROPHET_AUTO_ORDER,
     prophet_run_prepare_fit, prophet_run_prior_count, prophet_run_parameter_count, prophet_run_fit_plan,
     prophet_run_copy_changepoints, prophet_run_check_holidays_given, prophet_run_predict_setup,
+    PROPHET_GROWTH_LOGISTIC, prophet_run_capacity,
 )
 
 comptime _CHUNK = 256
@@ -117,7 +119,7 @@ comptime FX_KIND_PROPHET = 8
 #: The PREDICT query of add_seasonality (core/schema/forecast_x.json "query").
 comptime PROPHET_QUERY_ADD_SEASONALITY = 1
 # THE NEW WORDS (core/schema/forecast_x.json ProphetForecaster "words": 18, then the changepoints' elements)
-comptime _W_GROWTH = 1              # 0 'linear' (the schema refuses every other value in the door's words)
+comptime _W_GROWTH = 1              # 0 'linear', 1 'logistic', 2 'flat' (tsa/xseq_prophet_run.mojo PROPHET_GROWTH_*)
 comptime _W_N_CHANGEPOINTS = 2      # int(n_changepoints)
 comptime _W_CHANGEPOINT_RANGE = 3   # float(changepoint_range)
 comptime _W_YEARLY = 4              # yearly_seasonality: code word, then order word (`_auto`)
@@ -138,7 +140,12 @@ comptime _SET_AUTO = 0
 comptime _SET_ORDER = 3
 comptime _SET_BOOL = 4
 comptime _SET_NONE = 6
-comptime _SCALAR_WORDS = 11
+comptime _SCALAR_WORDS = 12
+# THE CALL'S OPTION WORDS (fit and predict): the list keywords holidays, cap and floor, each a given flag and an
+# element count, then their elements in that order
+comptime _O_CAP = 2
+comptime _O_FLOOR = 4
+comptime _CALL_WORDS = 6
 comptime _B_INFO = MEMBER_BLOCK_FAMILY
 comptime _B_CHANGEPOINTS = MEMBER_BLOCK_FAMILY + 1
 comptime _B_PARAMS = MEMBER_BLOCK_FAMILY + 2
@@ -165,6 +172,8 @@ struct ProphetSlot(Copyable, Movable, Defaultable):
     var words: List[Float64]
     var seasons: List[ProphetSeason]
     var fitted: Bool
+    # a logistic fit was given a floor (its predict then takes one, Prophet's `logistic_floor`)
+    var floored: Bool
     var batch: Int
     var n: Int
     var s: Int
@@ -191,6 +200,7 @@ struct ProphetSlot(Copyable, Movable, Defaultable):
         self.words = List[Float64]()
         self.seasons = List[ProphetSeason]()
         self.fitted = False
+        self.floored = False
         self.batch = 0
         self.n = 0
         self.s = 0
@@ -217,7 +227,8 @@ struct ProphetSlot(Copyable, Movable, Defaultable):
 # the slot to the store's cell); name and version moved together.
 # V1 (lane P3-N-PROPHET): the first layout. V2 (audit-p3-n-prophet): objective_ a view of info_, n_iter_ and a
 # seasonality name made at export (THE RULE, core/shared_slot.mojo: a layout change bumps the name and version).
-comptime _STORE = MemberStore[ProphetSlot, "MojolearnProphetMemberStoreV3", 3, "ProphetForecaster", _CHUNK, _INDEX_SPAN]
+# V4: the slot's `floored`.
+comptime _STORE = MemberStore[ProphetSlot, "MojolearnProphetMemberStoreV4", 4, "ProphetForecaster", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[ProphetSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -420,9 +431,9 @@ def _holidays(call: _CallP, rows: Int, mut held: List[Float32]) raises -> Int:
     if count < 0:
         # a TEXT value (its bytes packed with a negative count): Python's float() of a str element
         raise Error("ValueError: could not convert string to float: the holidays are numbers")
-    var first = count_words - count
-    if first < 2:
-        raise Error("member ABI: the holidays keyword's " + String(count) + " elements do not follow its two words")
+    var first = _CALL_WORDS
+    if first + count > count_words:
+        raise Error("member ABI: the holidays keyword's " + String(count) + " elements do not follow the call's words")
     if rows <= 0 or count % rows != 0:
         raise Error("ValueError: cannot reshape array of size " + String(count) + " into shape (" + String(rows)
             + ",newaxis)")
@@ -432,6 +443,51 @@ def _holidays(call: _CallP, rows: Int, mut held: List[Float32]) raises -> Int:
         _ = admitted_cast_f32(call[].params + first * 8, cols * 8, 8, rows, cols, 8, CAST_KIND_FLOAT,
                               _F32P(unsafe_from_address=Int(held.unsafe_ptr())))
     return cols
+
+
+def _given_count(call: _CallP, flag: Int) -> Int:
+    """The element count of the list keyword whose given flag is option word `flag`, its count the next; 0 not given."""
+    if _options(call) < _CALL_WORDS or _option(call, flag) == 0.0:
+        return 0
+    return max(Int(_option(call, flag + 1)), 0)
+
+
+def _per_time(call: _CallP, flag: Int, name: String, rows: Int, mut held: List[Float32]) raises -> Bool:
+    """The keyword `cap` or `floor` (option words `flag` given, `flag` + 1 its count) as one float32 per time in
+    `held`: a value for each of the `rows` times, or one for all; 0 at every time when it is not given (Prophet's
+    default floor). Answers whether it was given. Once per fit or predict of a logistic model."""
+    held = List[Float32](length=max(rows, 1), fill=0.0)
+    if _options(call) < _CALL_WORDS or _option(call, flag) == 0.0:
+        return False
+    var count = Int(_option(call, flag + 1))
+    if count < 0:
+        raise Error("ValueError: could not convert string to float: " + name + " takes numbers")
+    if count != rows and count != 1:
+        raise Error("ValueError: ProphetForecaster: " + name + " takes one value, or one for each of the "
+            + String(rows) + " times; got " + String(count))
+    # the elements follow the call's words in the keywords' order: holidays, cap, floor
+    var first = _CALL_WORDS
+    for before in range(0, flag, 2):  # small-loop(the keywords before this one)
+        first += _given_count(call, before)
+    if first + count > _options(call):
+        raise Error("member ABI: the " + name + " keyword's elements do not follow the call's words")
+    for i in range(rows):  # native input marshaling: one value per time
+        held[i] = Float32(_option(call, first + (i if count == rows else 0)))
+    return True
+
+
+def _trend_columns(call: _CallP, growth: Int, rows: Int, mut cap: List[Float32], mut floor: List[Float32]
+                   ) raises -> Bool:
+    """`cap` and `floor` at the call's times, with Prophet's refusals; only a logistic trend reads them, and another
+    refuses them. Answers whether a floor was given."""
+    if growth != PROPHET_GROWTH_LOGISTIC:
+        if _options(call) >= _CALL_WORDS and (_option(call, _O_CAP) != 0.0 or _option(call, _O_FLOOR) != 0.0):
+            raise Error("ValueError: ProphetForecaster: cap and floor are read with growth='logistic' only")
+        return False
+    var given_cap = _per_time(call, _O_CAP, String("cap"), rows, cap)
+    var given_floor = _per_time(call, _O_FLOOR, String("floor"), rows, floor)
+    prophet_run_capacity(given_cap, cap, floor)
+    return given_floor
 
 
 # ---------------------------------------------------------------- fit
@@ -574,9 +630,13 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var info = List[Float32](length=max(batch * 4, 1), fill=0.0)
     var multiplicative = words[_W_MODE] != 0.0
     var holidays_prior = words[_W_HOLIDAYS_PRIOR] if nh > 0 else 0.0
+    var growth = Int(words[_W_GROWTH])
+    var cap = List[Float32]()
+    var low = List[Float32]()
+    var floored = _trend_columns(call, growth, n, cap, low)
     prophet_run_fit_plan(call[].route.entry, plan, y, batch, Int(h_held.unsafe_ptr()), nh, holidays_prior,
                          Int(params.unsafe_ptr()), Int(info.unsafe_ptr()), multiplicative, Int(words[_W_MAX_ITER]),
-                         words[_W_CHANGEPOINT_PRIOR])
+                         words[_W_CHANGEPOINT_PRIOR], growth, Int(cap.unsafe_ptr()), Int(low.unsafe_ptr()))
     var changepoints = List[Float32](length=max(plan.s, 1), fill=0.0)
     prophet_run_copy_changepoints(plan, Int(changepoints.unsafe_ptr()))
     # objective_ / n_iter_ are info_'s columns 1 / 2, served at their export (audit-p3-n-prophet: a per-series host
@@ -588,6 +648,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         slot[].seasons.append(ProphetSeason(plan.seasons[i].name, plan.seasons[i].period, plan.seasons[i].fourier_order,
                                             seasonality_prior))
     slot[].fitted = True
+    slot[].floored = floored
     slot[].batch = batch
     slot[].n = n
     slot[].s = plan.s
@@ -604,6 +665,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     _ = len(cp_ticks)
     _ = len(y_held)
     _ = len(h_held)
+    _ = len(cap)
+    _ = len(low)
 
 
 # ---------------------------------------------------------------- predict
@@ -654,7 +717,15 @@ def _predict(slot: _SlotP, call: _CallP) raises:
     var trend = List[Float32](length=max(batch * m, 1), fill=0.0)
     var request = ProphetPredictInput(times.copy(), Int(h_held.unsafe_ptr()) if nh != 0 else 0, holiday_cols, d.data,
                                       Int(trend.unsafe_ptr()))
-    prophet_run_predict_setup(call[].route.entry, plan, request)
+    var growth = Int(slot[].words[_W_GROWTH])
+    var cap = List[Float32]()
+    var low = List[Float32]()
+    var floored = _trend_columns(call, growth, m, cap, low)
+    if floored != slot[].floored:
+        if floored:
+            raise Error("ValueError: ProphetForecaster: the model was fitted without a floor")
+        raise Error("ValueError: Expected column \"floor\".")
+    prophet_run_predict_setup(call[].route.entry, plan, request, growth, Int(cap.unsafe_ptr()), Int(low.unsafe_ptr()))
     # PUBLICATION: trend_ of this predict (Python's layout, series x times)
     slot[].predicted = True
     slot[].trend = trend^
@@ -663,6 +734,8 @@ def _predict(slot: _SlotP, call: _CallP) raises:
     _ = len(t_days)  # read through addresses above: named again past the RUN call
     _ = len(t_ticks)
     _ = len(h_held)
+    _ = len(cap)
+    _ = len(low)
 
 
 # ---------------------------------------------------------------- add_seasonality
@@ -722,7 +795,8 @@ def _scalars(slot: _SlotP):
     # word 8: the `seasonalities` list's items, a name and its values per seasonality (Python's dict items)
     slot[].scalars = [Float64(FX_KIND_PROPHET), Float64(slot[].batch), Float64(slot[].n), Float64(slot[].s),
                       Float64(slot[].k), Float64(slot[].nh), slot[].start, slot[].t_scale,
-                      Float64(2 * len(slot[].seasons)), Float64(slot[].trend_m), 0.0 if slot[].fitted else 1.0]
+                      Float64(2 * len(slot[].seasons)), Float64(slot[].trend_m), 0.0 if slot[].fitted else 1.0,
+                      1.0 if slot[].floored else 0.0]
 
 
 def _attribute_name(block: Int) -> String:
@@ -865,6 +939,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         slot[].nh = Int(w[5])
         slot[].start = w[6]
         slot[].t_scale = w[7]
+        slot[].floored = w[11] != 0.0
         slot[].scalars = w^
     elif len(slot[].scalars) != _SCALAR_WORDS:
         raise Error("member ABI: the ProphetForecaster state imports its scalars block first")

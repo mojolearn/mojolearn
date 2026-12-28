@@ -16,6 +16,7 @@ from sequence.exec_device import exec_lent, exec_in, exec_out, exec_land, exec_f
 from sequence.ops import dummy_ptr
 from sequence.ops import OP_THETA_FORECAST
 from sequence.prophet_prep import prophet_features_on
+from sequence.prophet import OP_PROPHET_GROWTH_FIT, OP_PROPHET_GROWTH_PREDICT, PROPHET_FLAT, PROPHET_LOGISTIC
 from sequence.ops import TSA2_STL, TSA2_VAR
 from sequence.ops import FP, OP_STL, OP_SEG_SUMSQ, OP_LAMB_UPD, OP_LAMB_RATIO, OP_LAMB_BLK, OP_LAMB_SEGFOLD, OP_LAMB_CLIP, OP_LAMB_TRUST, OP_LAMB_APPLY_ALL, OP_LN_FWD, OP_LN_BWD_X, OP_LN_BWD_W, OP_THETA, OP_CROSTON, OP_ETS, OP_GARCH, OP_PROPHET_FEATURES, OP_PROPHET_FIT, OP_PROPHET_PREDICT, OP_MOE_ROUTE, OP_MOE_HIDDEN, OP_MOE_OUT, OP_DIVS, OP_FILL, OP_VAR_DESIGN, OP_COLSCALE, OP_CHOLSOLVE, OP_ROWSCALE, OP_VAR_FORECAST, OP_SUB, OP_SCALE, Args, OPT_ADAGRAD, OPT_ADAM, OPT_ADAMW, OPT_RMSPROP, OPT_SGD, OPT_LION, OPT_SK_ADAM, OPT_SK_SGD, OPT_NADAM
 from sequence.recurrent import gemm
@@ -1401,14 +1402,45 @@ comptime PROPHET_FAST_MIN_N = 16384
 # Restore: git apply experiments/removed/PROPHET_FAST_HOST_LBFGS.patch
 
 
+def prophet_growth_word(addrs: List[Int], ip: List[Int], addresses: Int, words: Int, what: String) raises -> Int:
+    """The growth of a Prophet call: 0 (linear) from its `addresses` addresses and `words` words, or the
+    word after those (PROPHET_LOGISTIC, PROPHET_FLAT) with two addresses more, the capacity's and the floor's (0 each
+    for a flat trend)."""
+    if len(addrs) == addresses and len(ip) == words:
+        return 0
+    if len(addrs) != addresses + 2 or len(ip) != words + 1:
+        raise Error(what + ": requires " + String(addresses) + " addresses and " + String(words)
+            + " integer parameters (two and one more with a growth word)")
+    var growth = ival(ip, words)
+    if growth != PROPHET_LOGISTIC and growth != PROPHET_FLAT:
+        raise Error(what + ": the growth word is 1 (logistic) or 2 (flat)")
+    if growth == PROPHET_LOGISTIC and (addrs[addresses] == 0 or addrs[addresses + 1] == 0):
+        raise Error(what + ": a logistic trend reads a capacity and a floor")
+    return growth
+
+
+def prophet_growth_args[E: Exec](mut ex: E, mut a: Args, addrs: List[Int], at: Int, growth: Int, n: Int) raises:
+    """The growth ops' own arguments: i6 the growth, p10 the capacity and p11 the floor (n each) from addresses `at`
+    and `at + 1`; a flat trend reads neither."""
+    a.i6 = growth
+    if growth == PROPHET_LOGISTIC:
+        a.p10 = ex.alloc(n)
+        a.p11 = ex.alloc(n)
+        ex.upload(a.p10, fptr(addrs[at], "cap"), n)
+        ex.upload(a.p11, fptr(addrs[at + 1], "floor"), n)
+
+
 def prophet_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
     """The Prophet-style fit over a batch of series sharing t
     (`sequence/prophet.mojo`). addrs = [y (B, N), t (N, scaled), frac (N, ns),
     orders (ns, as floats), holidays (N, nh), changepoints (S, scaled),
     prior scales (K), params (B, 3 + S + K) out, info (B, 4) out];
-    ip = [B, N, ns, nh, K, S, multiplicative, max_iter]; fp = [tau]."""
-    if len(addrs) != 9 or len(ip) != 8 or len(fp) != 1:
-        raise Error("prophet_fit: requires 9 addresses, 8 integer and 1 float parameters")
+    ip = [B, N, ns, nh, K, S, multiplicative, max_iter]; fp = [tau]. A
+    logistic or flat trend adds two addresses, the capacity and the floor
+    (N each), and a ninth word, the growth (`prophet_growth_word`)."""
+    var growth = prophet_growth_word(addrs, ip, 9, 8, "prophet_fit")
+    if len(fp) != 1:
+        raise Error("prophet_fit: requires 1 float parameter")
     var B = ival(ip, 0)
     var N = ival(ip, 1)
     var ns = ival(ip, 2)
@@ -1419,6 +1451,8 @@ def prophet_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: Li
         raise Error("prophet_fit: B >= 1, N >= 2 and nonnegative counts")
     var P = 3 + S + K
     var stride = N + P + (6 + 2 * 5) * P + 2 * 5
+    if growth != 0:
+        stride += N  # the scaled capacity (op_prophet_growth_fit)
     var X = _prophet_X(ex, addrs[2], addrs[3], addrs[4], N, ns, nh, K)
     var Y = ex.alloc(B * N)
     ex.upload(Y, fptr(addrs[0], "y"), B * N)
@@ -1433,7 +1467,7 @@ def prophet_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: Li
     comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
         # FAST (apple2), a long series: the fast-only body (sequence/ops_impl_fast.mojo), named only here
         from sequence.ops_impl_fast import prophet_fit_long_fast
-        if N >= PROPHET_FAST_MIN_N:
+        if N >= PROPHET_FAST_MIN_N and growth == 0:
             return prophet_fit_long_fast(ex, addrs, ip, fp, B, N, K, S, P, X, Y, T, C_, Sg)
     var Pm = ex.alloc(B * P)
     var I = ex.alloc(B * 4)
@@ -1454,7 +1488,11 @@ def prophet_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: Li
     a.i4 = stride
     a.i5 = ival(ip, 7)
     a.f0 = fval(fp, 0)
-    ex.launch[OP_PROPHET_FIT](a, B)
+    if growth != 0:
+        prophet_growth_args(ex, a, addrs, 9, growth, N)
+        ex.launch[OP_PROPHET_GROWTH_FIT](a, B)
+    else:
+        ex.launch[OP_PROPHET_FIT](a, B)
     ex.sync()
     ex.download(fptr(addrs[7], "params"), Pm, B * P)
     ex.download(fptr(addrs[8], "info"), I, B * 4)
@@ -1464,9 +1502,9 @@ def prophet_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: Li
 def prophet_predict_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> Int:
     """addrs = [params (B, P), info (B, 4), t (M, scaled), frac (M, ns),
     orders (ns), holidays (M, nh), changepoints (S), yhat (B, M) out,
-    trend (B, M) out]; ip = [B, M, ns, nh, K, S, multiplicative]."""
-    if len(addrs) != 9 or len(ip) != 7:
-        raise Error("prophet_predict: requires 9 addresses and 7 integer parameters")
+    trend (B, M) out]; ip = [B, M, ns, nh, K, S, multiplicative]; a
+    logistic or flat trend's words as `prophet_fit_impl`'s (M each)."""
+    var growth = prophet_growth_word(addrs, ip, 9, 7, "prophet_predict")
     var B = ival(ip, 0)
     var M = ival(ip, 1)
     var ns = ival(ip, 2)
@@ -1500,12 +1538,15 @@ def prophet_predict_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) ra
     a.i1 = K
     a.i2 = S
     a.i3 = ival(ip, 6)
-    ex.launch[OP_PROPHET_PREDICT](a, B * M)
+    if growth != 0:
+        prophet_growth_args(ex, a, addrs, 9, growth, M)
+        ex.launch[OP_PROPHET_GROWTH_PREDICT](a, B * M)
+    else:
+        ex.launch[OP_PROPHET_PREDICT](a, B * M)
     ex.sync()
     ex.download(fptr(addrs[7], "yhat"), Yh, B * M)
     ex.download(fptr(addrs[8], "trend"), Tr, B * M)
     return B * M
-
 
 
 def prophet_predict_days_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
@@ -1516,9 +1557,11 @@ def prophet_predict_days_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int
     holidays (M, nh), changepoints (S), yhat (B, M) out, trend (B, M) out];
     ip = [B, M, ns, nh, K, S, multiplicative]; fp = [start, t_scale]. The
     same launches over the same words as the two calls (the times and
-    phases the host copy would have carried back), so the same bits."""
-    if len(addrs) != 9 or len(ip) != 7 or len(fp) != 2:
-        raise Error("prophet_predict_days: requires 9 addresses, 7 integer and 2 float parameters")
+    phases the host copy would have carried back), so the same bits. A
+    logistic or flat trend's words as `prophet_fit_impl`'s (M each)."""
+    var growth = prophet_growth_word(addrs, ip, 9, 7, "prophet_predict_days")
+    if len(fp) != 2:
+        raise Error("prophet_predict_days: requires 2 float parameters")
     var B = ival(ip, 0)
     var M = ival(ip, 1)
     var ns = ival(ip, 2)
@@ -1569,7 +1612,11 @@ def prophet_predict_days_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int
     a.i1 = K
     a.i2 = S
     a.i3 = ival(ip, 6)
-    ex.launch[OP_PROPHET_PREDICT](a, B * M)
+    if growth != 0:
+        prophet_growth_args(ex, a, addrs, 9, growth, M)
+        ex.launch[OP_PROPHET_GROWTH_PREDICT](a, B * M)
+    else:
+        ex.launch[OP_PROPHET_PREDICT](a, B * M)
     ex.sync()
     ex.download(fptr(addrs[7], "yhat"), Yh, B * M)
     ex.download(fptr(addrs[8], "trend"), Tr, B * M)
