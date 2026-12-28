@@ -1558,7 +1558,7 @@ structure Params where
   verbose : Arg := .unset
   /-- True (the default): the C and the elastic-net ratio of the best mean score over the folds are chosen and the model is fitted again on all rows with them. False: no final fit; `coef_` and `intercept_` are the average over the folds of each fold's own fit at that fold's best pair, and `C_` and `l1_ratio_` are the averages of those values. Default: `true`. -/
   refit : Arg := .unset
-  /-- Read by the 'liblinear' solver only, whose penalty covers the intercept as it does the coefficients: scikit-learn's intercept_scaling=1, the one value taken with that solver (another raises NotImplementedError; `LogisticRegression` takes any above 0). With any other solver it has no effect, as in scikit-learn. Default: `1.0`. -/
+  /-- Read by the 'liblinear' solver only, with `fit_intercept`: the intercept is this number, s, times the weight of a column added to X whose every value is s, a weight penalized as the others, so a larger s penalizes the intercept less; it must then be above 0. With any other solver it has no effect, as in scikit-learn. Default: `1.0`. -/
   interceptScaling : Arg := .unset
   /-- Accepted for scikit-learn compatibility; unused. Default: `none`. -/
   randomState : Arg := .unset

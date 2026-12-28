@@ -774,8 +774,8 @@ classdef Sequential < mojolearn.Model
             %   norm_topk_prob: Renormalize the chosen experts' weights (int|float|bool|str|None|tuple|list, default
             %     true).
             %   hidden_act: The activation of each expert's gate, by the names MoEBlock takes: 'silu' (or 'swish'),
-            %     'gelu', 'gelu_pytorch_tanh', 'relu', 'relu6', 'leaky_relu', 'sigmoid', 'tanh', 'mish', 'linear' or
-            %     'quick_gelu' (int|float|bool|str|None|tuple|list, default "silu").
+            %     'gelu', 'gelu_pytorch_tanh', 'relu', 'relu6', 'leaky_relu', 'sigmoid', 'tanh', 'mish', 'linear',
+            %     'quick_gelu', 'gelu_10', 'laplace' or 'relu2' (int|float|bool|str|None|tuple|list, default "silu").
             [varargout{1:max(nargout, 1)}] = obj.apply_method('moe', varargin{:});
         end
 
