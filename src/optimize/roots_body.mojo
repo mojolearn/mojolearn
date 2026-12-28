@@ -158,15 +158,7 @@ def root_scratch(method: Int, n: Int, slots: Int, memory: Int, outer: Int = 0, r
     return 3 * slots + own
 
 
-@always_inline
-def _norm(v: PF, n: Int) -> Float32:
-    return opt_sqrt(opt_dot(v, v, n))
-
-
-@always_inline
-def _copy(dst: PF, src: PF, n: Int):
-    for j in range(n):  # small-loop(over the variables)
-        dst[unsafe_offset=j] = src[unsafe_offset=j]
+from optimize.linalg_body import opt_copy as _copy, opt_norm2 as _norm
 
 
 # ---------------------------------------------------------------- the rotations (R1)

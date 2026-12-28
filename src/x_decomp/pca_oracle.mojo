@@ -639,19 +639,7 @@ def host_order_truncate_spectrum(
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_PCA_DEVICE_TRUNCATE.patch; record in docs/TOMBSTONES.md.
 
 
-def host_pca_validate(n_rows: Int, n_cols: Int, n_components: Int) raises:
-    """`pca_validate`, the four refusals in their order and words (one
-    column admitted, as on the device)."""
-    if n_cols < 1:
-        raise Error("Parameter n_cols: number of columns cannot be less than one")
-    if n_rows <= 1:
-        raise Error("Parameter n_rows: number of rows cannot be less than two")
-    if n_components <= 0:
-        raise Error(
-            "Parameter n_components: number of components cannot be less than one"
-        )
-    if n_components > n_cols:
-        raise Error("n_components cannot exceed n_cols")
+from x_decomp.pca_rules import pca_validate as host_pca_validate
 
 
 def host_eig_and_truncate(

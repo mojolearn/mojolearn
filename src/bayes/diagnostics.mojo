@@ -69,6 +69,7 @@ from core.d64_words import (
     dgt, dge, dabs, dcanon, dfrom_int, dto_int, dceil_int,
 )
 from core.d64_math import dlerp  # numpy's step between two order statistics (lane w886)
+from core.heap_words import heap_sort_ascending
 from core.soft_f64 import SF64_SIGN
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -172,39 +173,11 @@ def _unkey(k: UInt64) -> D64:
     return ~k
 
 
-def _sift(s: U64P, root_in: Int, count: Int):
-    """Heap sift-down of s[root_in] within s[0:count] (a max-heap of keys)."""
-    var root = root_in
-    while True:
-        var child = 2 * root + 1
-        if child >= count:
-            return
-        if child + 1 < count and s[unsafe_offset=child] < s[unsafe_offset=child + 1]:
-            child += 1
-        if s[unsafe_offset=root] < s[unsafe_offset=child]:
-            var t = s[unsafe_offset=root]
-            s[unsafe_offset=root] = s[unsafe_offset=child]
-            s[unsafe_offset=child] = t
-            root = child
-        else:
-            return
-
-
 def sort_keys(src: U64P, count: Int, s: U64P):
     """s[0:count] = the keys of src[0:count], ascending (heap sort in place, no scratch)."""
     for i in range(count):
         s[unsafe_offset=i] = _key(src[unsafe_offset=i])
-    var start = count // 2
-    while start > 0:
-        start -= 1
-        _sift(s, start, count)
-    var end = count
-    while end > 1:
-        end -= 1
-        var t = s[unsafe_offset=0]
-        s[unsafe_offset=0] = s[unsafe_offset=end]
-        s[unsafe_offset=end] = t
-        _sift(s, 0, end)
+    heap_sort_ascending[DType.uint64](s, count)
 
 
 @always_inline

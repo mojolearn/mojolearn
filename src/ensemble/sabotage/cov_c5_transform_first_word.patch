@@ -1,0 +1,10 @@
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -14387,5 +14387,7 @@
+                                          slot[].stacked)
+         if refused != VOTE_ALL_ANSWERED:
+             vote_member_raise(members[refused], rows)
++    var first = _F64P(unsafe_from_address=call[].dst.data)  # SABOTAGE cov-c5-transform-first-word: a vote's or a stack's transform answers one more in its first word (both columns)
++    first[unsafe_offset=0] = first[unsafe_offset=0] + 1.0
+     call[].out_cols = width
+

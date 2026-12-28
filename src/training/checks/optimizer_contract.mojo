@@ -90,6 +90,50 @@ def refuse_nonfinite_scalar(name: String, v: Float32) raises:
 
 
 
+def refuse_hyperparameters(cfg: OptimizerConfig) raises:
+    """Every scalar the step reads, through `refuse_nonfinite_scalar`, before
+    any work, on both columns (once a call).
+
+    **This is not a restatement of contract 8a.** 8a is about the four
+    BUFFERS and the certified entry point refuses those itself, as its first
+    statement (DEVIATION 1496). Nothing anywhere else refuses a NaN `lr`, and
+    a NaN `lr` poisons every parameter on the first step with no name
+    attached to the failure.
+
+    The bounds below are the profile's own reachability conditions and not
+    taste. `step_scalars` computes `identical_div(lr, bc1)` where
+    `bc1 = 1 - beta1^t`, so `beta1 = 1.0` divides by zero; `eps` sits under
+    a square root's sum; `weight_decay`, `momentum` and `dampening` are
+    read as coefficients.
+    """
+    refuse_nonfinite_scalar(String("lr"), cfg.lr)
+    refuse_nonfinite_scalar(String("beta1"), cfg.beta1)
+    refuse_nonfinite_scalar(String("beta2"), cfg.beta2)
+    refuse_nonfinite_scalar(String("eps"), cfg.eps)
+    refuse_nonfinite_scalar(String("weight_decay"), cfg.weight_decay)
+    refuse_nonfinite_scalar(String("momentum"), cfg.momentum)
+    refuse_nonfinite_scalar(String("dampening"), cfg.dampening)
+    refuse_nonfinite_scalar(String("max_norm"), cfg.max_norm)
+    if cfg.kind != OPT_SGD:
+        if cfg.beta1 < Float32(0.0) or cfg.beta1 >= Float32(1.0):
+            raise Error(
+                String("mojolearn training: beta1 must be in [0, 1), got ")
+                + String(cfg.beta1)
+                + String(" (at beta1 = 1 the bias correction 1 - beta1^t is")
+                + String(" exactly 0 and step_scalars divides by it)")
+            )
+        if cfg.beta2 < Float32(0.0) or cfg.beta2 >= Float32(1.0):
+            raise Error(
+                String("mojolearn training: beta2 must be in [0, 1), got ")
+                + String(cfg.beta2)
+            )
+        if cfg.eps < Float32(0.0):
+            raise Error(
+                String("mojolearn training: eps must be >= 0, got ")
+                + String(cfg.eps)
+            )
+
+
 def pow_int_f32(base: Float32, t: Int) -> Float32:
     """DEVIATION 1171. What it refuses is `b_t = b_{t-1} * beta`, which is what an implementation reaches for because it is one multiply per step. The statements are sequence/opt_torch_body.mojo `torch_beta_power`'s (lane w995: the one rule, which the compiled fit, a bound optimizer's step and the GradScaler's cell take too); this name is the contract's."""
     return torch_beta_power(base, t)

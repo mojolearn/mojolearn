@@ -38,9 +38,7 @@ from survival.cox_tv_long import (
 from survival.cox_tv_diag_device import k_sch_codes
 
 
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _tid
 
 
 def _grid(total: Int) -> Int:

@@ -220,14 +220,9 @@ def host_standard_transform(
     return out^
 
 
-def host_ordered_key(value: Float32) -> UInt32:
-    var bits = bitcast[DType.uint32](value)
-    return ~bits if (bits & UInt32(0x80000000)) != 0 else bits | UInt32(0x80000000)
-
-
-def host_key_value(key: UInt32) -> Float32:
-    var bits = key & UInt32(0x7FFFFFFF) if (key & UInt32(0x80000000)) != 0 else ~key
-    return bitcast[DType.float32](bits)
+# The extrema's total-order key and its way back: the device's own leaf (std.memory alone), one body for both columns
+# (this file held a copy of each; audit w1029a, row B18).
+from preprocessing.minmax_keys import key_value as host_key_value, ordered_key as host_ordered_key
 
 
 def host_minmax_fit(

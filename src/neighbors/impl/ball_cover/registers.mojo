@@ -29,6 +29,11 @@ Two triangle-inequality tests, both on values already in registers:
    `d(r, y)`) and stop the moment `d(q, r) - d(r, y) > eps`, because every
    remaining point has a smaller `d(r, y)` and therefore a larger bound.
 
+Both tests are on rounded values, so both are widened by a slack that covers
+the rounding (`common.mojo`, "THE PRUNES CARRY A SLACK"): they may let a row
+through that is out of reach, never drop one that is in, and the squared test
+`d(q, y)^2 <= eps^2` alone decides, whatever the warp width.
+
 There is no pointer chasing and no graph walk, which is the difference
 between this and HNSW that `ROADMAP.md` rules out permanently.
 
@@ -140,6 +145,10 @@ from neighbors.impl.ball_cover.common import (
     RBC_METRIC_DEFAULT,
     rbc_cmp_bound,
     rbc_cmp_dist,
+    rbc_group_limit,
+    rbc_landmark_in_reach,
+    rbc_prune_floor,
+    rbc_prune_rel,
     rbc_true_dist,
 )
 from neighbors.impl.ball_cover.fast_rbc_eps import FAST_RBC_EPS, fast_rbc_eps_pass
@@ -284,6 +293,9 @@ def block_rbc_kernel_eps_csr_pass(
 
     # we omit the sqrt() in the inner distance compute
     var eps_cmp = rbc_cmp_bound(metric, eps)
+    # the prunes' slack, once a query (common.mojo: the exact test alone decides)
+    var slack_rel = rbc_prune_rel(metric, n_cols)
+    var slack_floor = rbc_prune_floor(metric, metric_arg, n_cols)
 
     for cur_k0 in range(0, n_landmarks, RBC_LANES):
         # Pre-compute landmark_dist & triangularization checks for 32 lanes.
@@ -294,8 +306,9 @@ def block_rbc_kernel_eps_csr_pass(
             lane_r_cmp = rbc_cmp_dist(
                 x, x_base, r, lane_k * n_cols, n_cols, metric, metric_arg
             )
-            var bound = eps + r_radius.unsafe_load(lane_k)
-            lane_check = lane_r_cmp <= rbc_cmp_bound(metric, bound)
+            lane_check = rbc_landmark_in_reach(
+                metric, lane_r_cmp, eps, r_radius.unsafe_load(lane_k), slack_rel, slack_floor
+            )
 
         var lane_mask = vote[RBC_MASK_DT](lane_check)
         if lane_mask == Scalar[RBC_MASK_DT](0):
@@ -317,6 +330,7 @@ def block_rbc_kernel_eps_csr_pass(
             var cur_r_dist = rbc_true_dist(  # DEVIATION 550: the bound's sqrt, pinned under IDENTICAL (FAST = stdlib, verbatim). DEVIATION 564 routes the root through the metric.
                 metric, shuffle_idx(lane_r_cmp, UInt32(k_offset))
             )
+            var group_limit = rbc_group_limit(eps, cur_r_dist, slack_rel, slack_floor)
 
             var limit = (r_size // RBC_LANES) * RBC_LANES
             var i = limit + lid
@@ -328,9 +342,11 @@ def block_rbc_kernel_eps_csr_pass(
             if limit < r_size:
                 min_warp_dist = r_1nn_dists.unsafe_load(r_start + limit)
 
-            var dist = RBC_FLT_MAX
+            # a lane past the group holds no row, whatever eps (an eps whose
+            # square overflows admits every distance, a sentinel one too)
+            var in_range = False
             if i < r_size:
-                dist = rbc_cmp_dist(
+                in_range = rbc_cmp_dist(
                     x,
                     x_base,
                     x_reordered,
@@ -338,8 +354,7 @@ def block_rbc_kernel_eps_csr_pass(
                     n_cols,
                     metric,
                     metric_arg,
-                )
-            var in_range = dist <= eps_cmp
+                ) <= eps_cmp
             if write_pass:
                 var mask = vote[RBC_MASK_DT](in_range)
                 if in_range:
@@ -352,7 +367,7 @@ def block_rbc_kernel_eps_csr_pass(
                     column_index_offset += 1
 
             # abort in case subsequent points cannot possibly be in reach
-            if cur_r_dist - min_warp_dist > eps:
+            if cur_r_dist - min_warp_dist > group_limit:
                 i = 0
 
             var i0 = Int(shuffle_idx(Int32(i), UInt32(0)))
@@ -382,7 +397,7 @@ def block_rbc_kernel_eps_csr_pass(
                 else:
                     if in_range2:
                         column_index_offset += 1
-                if cur_r_dist - min_warp_dist2 > eps:
+                if cur_r_dist - min_warp_dist2 > group_limit:
                     i0 = 0
 
     if not write_pass:
@@ -445,6 +460,9 @@ def block_rbc_kernel_eps_dense(
     var x_base = n_cols * query_id
     var adj_base = query_id * m
     var eps_cmp = rbc_cmp_bound(metric, eps)
+    # the prunes' slack, once a query (common.mojo: the exact test alone decides)
+    var slack_rel = rbc_prune_rel(metric, n_cols)
+    var slack_floor = rbc_prune_floor(metric, metric_arg, n_cols)
 
     for cur_k0 in range(0, n_landmarks, RBC_LANES):
         var lane_k = cur_k0 + lid
@@ -454,8 +472,9 @@ def block_rbc_kernel_eps_dense(
             lane_r_cmp = rbc_cmp_dist(
                 x, x_base, r, lane_k * n_cols, n_cols, metric, metric_arg
             )
-            var bound = eps + r_radius.unsafe_load(lane_k)
-            lane_check = lane_r_cmp <= rbc_cmp_bound(metric, bound)
+            lane_check = rbc_landmark_in_reach(
+                metric, lane_r_cmp, eps, r_radius.unsafe_load(lane_k), slack_rel, slack_floor
+            )
 
         var lane_mask = vote[RBC_MASK_DT](lane_check)
         if lane_mask == Scalar[RBC_MASK_DT](0):
@@ -471,6 +490,7 @@ def block_rbc_kernel_eps_dense(
             var cur_r_dist = rbc_true_dist(  # DEVIATION 550: the bound's sqrt, pinned under IDENTICAL (FAST = stdlib, verbatim). DEVIATION 564 routes the root through the metric.
                 metric, shuffle_idx(lane_r_cmp, UInt32(k_offset))
             )
+            var group_limit = rbc_group_limit(eps, cur_r_dist, slack_rel, slack_floor)
 
             var limit = (r_size // RBC_LANES) * RBC_LANES
             var i = limit + lid
@@ -479,9 +499,9 @@ def block_rbc_kernel_eps_dense(
             if limit < r_size:
                 min_warp_dist = r_1nn_dists.unsafe_load(r_start + limit)
 
-            var dist = RBC_FLT_MAX
+            var in_range = False  # (a lane past the group holds no row, whatever eps)
             if i < r_size:
-                dist = rbc_cmp_dist(
+                in_range = rbc_cmp_dist(
                     x,
                     x_base,
                     x_reordered,
@@ -489,13 +509,13 @@ def block_rbc_kernel_eps_dense(
                     n_cols,
                     metric,
                     metric_arg,
-                )
-            if dist <= eps_cmp:
+                ) <= eps_cmp
+            if in_range:
                 var index = Int(r_1nn_cols.unsafe_load(r_start + i))
                 column_count += 1
                 adj.unsafe_store(adj_base + index, UInt8(1))
 
-            if cur_r_dist - min_warp_dist > eps:
+            if cur_r_dist - min_warp_dist > group_limit:
                 i = 0
 
             var i0 = Int(shuffle_idx(Int32(i), UInt32(0)))
@@ -518,7 +538,7 @@ def block_rbc_kernel_eps_dense(
                     )
                     column_count += 1
                     adj.unsafe_store(adj_base + index2, UInt8(1))
-                if cur_r_dist - min_warp_dist2 > eps:
+                if cur_r_dist - min_warp_dist2 > group_limit:
                     i0 = 0
 
     var row_sum = warp_sum(Int32(column_count))
@@ -582,6 +602,9 @@ def block_rbc_kernel_eps_max_k(
     var x_base = n_cols * query_id
     var tmp_base = query_id * max_k
     var eps_cmp = rbc_cmp_bound(metric, eps)
+    # the prunes' slack, once a query (common.mojo: the exact test alone decides)
+    var slack_rel = rbc_prune_rel(metric, n_cols)
+    var slack_floor = rbc_prune_floor(metric, metric_arg, n_cols)
 
     for cur_k0 in range(0, n_landmarks, RBC_LANES):
         var lane_k = cur_k0 + lid
@@ -591,8 +614,9 @@ def block_rbc_kernel_eps_max_k(
             lane_r_cmp = rbc_cmp_dist(
                 x, x_base, r, lane_k * n_cols, n_cols, metric, metric_arg
             )
-            var bound = eps + r_radius.unsafe_load(lane_k)
-            lane_check = lane_r_cmp <= rbc_cmp_bound(metric, bound)
+            lane_check = rbc_landmark_in_reach(
+                metric, lane_r_cmp, eps, r_radius.unsafe_load(lane_k), slack_rel, slack_floor
+            )
 
         var lane_mask = vote[RBC_MASK_DT](lane_check)
         if lane_mask == Scalar[RBC_MASK_DT](0):
@@ -608,6 +632,7 @@ def block_rbc_kernel_eps_max_k(
             var cur_r_dist = rbc_true_dist(  # DEVIATION 550: the bound's sqrt, pinned under IDENTICAL (FAST = stdlib, verbatim). DEVIATION 564 routes the root through the metric.
                 metric, shuffle_idx(lane_r_cmp, UInt32(k_offset))
             )
+            var group_limit = rbc_group_limit(eps, cur_r_dist, slack_rel, slack_floor)
 
             var limit = (r_size // RBC_LANES) * RBC_LANES
             var i = limit + lid
@@ -616,9 +641,9 @@ def block_rbc_kernel_eps_max_k(
             if limit < r_size:
                 min_warp_dist = r_1nn_dists.unsafe_load(r_start + limit)
 
-            var dist = RBC_FLT_MAX
+            var in_range = False  # (a lane past the group holds no row, whatever eps)
             if i < r_size:
-                dist = rbc_cmp_dist(
+                in_range = rbc_cmp_dist(
                     x,
                     x_base,
                     x_reordered,
@@ -626,8 +651,7 @@ def block_rbc_kernel_eps_max_k(
                     n_cols,
                     metric,
                     metric_arg,
-                )
-            var in_range = dist <= eps_cmp
+                ) <= eps_cmp
             var mask = vote[RBC_MASK_DT](in_range)
             if in_range:
                 var row_pos = column_count + Int(pop_count(mask & lid_mask))
@@ -638,7 +662,7 @@ def block_rbc_kernel_eps_max_k(
                     )
             column_count += Int(pop_count(mask))
 
-            if cur_r_dist - min_warp_dist > eps:
+            if cur_r_dist - min_warp_dist > group_limit:
                 i = 0
 
             var i0 = Int(shuffle_idx(Int32(i), UInt32(0)))
@@ -667,7 +691,7 @@ def block_rbc_kernel_eps_max_k(
                             r_1nn_cols.unsafe_load(r_start + i0 + lid),
                         )
                 column_count += Int(pop_count(mask2))
-                if cur_r_dist - min_warp_dist2 > eps:
+                if cur_r_dist - min_warp_dist2 > group_limit:
                     i0 = 0
 
     if lid == 0:
@@ -747,7 +771,7 @@ def rbc_eps_pass_count(
     comptime if IDN_DBSCAN_EPS_TILE:
         if not fast_done and metric == RBC_METRIC_DEFAULT:
             _rbc_eps_tile_launch[ET_COUNT](
-                ctx, x_reordered, query, r, r_indptr, r_1nn_cols, r_1nn_dists, r_radius,
+                ctx, x_reordered, query, r, r_indptr, r_1nn_cols, r_radius,
                 vd.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), adj_ia.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 vd.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](), n_queries, n_cols,
                 n_landmarks, eps, metric, metric_arg,
@@ -831,7 +855,7 @@ def rbc_eps_pass_fill(
     comptime if IDN_DBSCAN_EPS_TILE:
         if not fast_done and metric == RBC_METRIC_DEFAULT:
             _rbc_eps_tile_launch[ET_FILL](
-                ctx, x_reordered, query, r, r_indptr, r_1nn_cols, r_1nn_dists, r_radius,
+                ctx, x_reordered, query, r, r_indptr, r_1nn_cols, r_radius,
                 adj_ia.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), adj_ja.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 adj_ia.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](), n_queries, n_cols,
                 n_landmarks, eps, metric, metric_arg,
@@ -915,27 +939,19 @@ def rbc_eps_pass_fill(
 # k-NN wide tile's shape): each staged candidate feeds 64 queries.
 #
 # THE SAME PREDICATE, PAIR BY PAIR, SO THE SAME CSR. A pair (q, y) is an edge
-# of today's kernel iff all of
-#   1. y's landmark L passes q's bound: `rbc_cmp_dist(q, L) <=
-#      rbc_cmp_bound(eps + radius(L))`, the same call on the same words;
-#   2. y is reached by today's backward walk of L's group: the walk takes
-#      chunks of RBC_LANES slots from the top (the tail [limit, size) first)
-#      and stops after the first chunk whose start s has
-#      `cur_r_dist - d1[s] > eps`; d1 ascends, so that test is monotone in s
-#      and slot p is reached iff the test FAILS at s = floor(p / RBC_LANES) *
-#      RBC_LANES + RBC_LANES (or that s >= size). The same RBC_LANES as the
-#      column's warp, so each vendor reaches the slots it reaches today;
-#   3. `eps_dist_sq(q, y) <= eps^2`: here acc = ftz(identical_mul_add(diff,
-#      diff, acc)), diff = ftz(ftz(q_c) - ftz(y_c)), c ascending over exactly
-#      n_cols from +0 (the staged values are the ftz'd words): the same word.
-# The three tests are exact replicas, not bounds, so a pair at the eps
-# boundary decides the same way. The count pass writes each query's degree
-# (an integer sum, order-free). The fill pass emits each query's hits
-# landmark ascending, slot ascending (today: landmark ascending, chunks
-# descending); DEVIATION 551's canonicalization then sorts every row, so the
-# columns are the same words. A tile runs a landmark's group when ANY query
-# of the 64 passes test 1 (a per-(tile, landmark) skip); the per-pair masks
-# keep the edge set exact. Euclidean only (the metric the DBSCAN ball cover
+# iff `eps_dist_sq(q, y) <= eps^2`: here acc = ftz(identical_mul_add(diff,
+# diff, acc)), diff = ftz(ftz(q_c) - ftz(y_c)), c ascending over exactly n_cols
+# from +0 (the staged values are the ftz'd words): the same word. The warp
+# kernel's two prunes drop no edge (common.mojo, "THE PRUNES CARRY A SLACK"), so
+# they are no part of the predicate. (Until lane w1032 they had no slack, and
+# this kernel replayed them pair by pair, the chunk walk of the column's warp
+# width included; those tests and their shared pages are gone.) The count pass
+# writes each query's degree (an integer sum, order-free). The fill pass emits
+# each query's hits landmark ascending, slot ascending (the warp kernel:
+# landmark ascending, chunks descending); DEVIATION 551's canonicalization then
+# sorts every row, so the columns are the same words. A tile runs a landmark's
+# group when ANY query of the 64 reaches it (a per-(tile, landmark) skip by the
+# widened landmark test). Euclidean only (the metric the DBSCAN ball cover
 # serves); another metric, KNN_DIRECT_DISTANCE builds and FAST keep today's
 # kernel. Bits: none. Expected: the two eps passes at tile rates instead of
 # warp-per-query rates.
@@ -993,7 +1009,6 @@ def rbc_eps_tile_kernel[MODE: Int](
     n_landmarks_in: Int32,
     r_indptr: MutPointer[Int32, MutAnyOrigin],
     r_1nn_cols: MutPointer[Int32, MutAnyOrigin],
-    r_1nn_dists: MutPointer[Float32, MutAnyOrigin],
     r_radius: MutPointer[Float32, MutAnyOrigin],
     adj_ia: MutPointer[Int32, MutAnyOrigin],
     adj_ja: MutPointer[Int32, MutAnyOrigin],
@@ -1017,11 +1032,12 @@ def rbc_eps_tile_kernel[MODE: Int](
     var metric = Int(metric_in)
     var metric_arg = metric_arg_in
     var eps_cmp = rbc_cmp_bound(metric, eps)
+    # the prunes' slack, once a query (common.mojo: the exact test alone decides)
+    var slack_rel = rbc_prune_rel(metric, n_cols)
+    var slack_floor = rbc_prune_floor(metric, metric_arg, n_cols)
     var q0 = Int(block_idx.x) * ET_TI
     var a_s = stack_allocation[ET_KC * ET_TI, Scalar[DType.float32], address_space=AddressSpace.SHARED]()
     var b_s = stack_allocation[ET_KC * ET_TJ, Scalar[DType.float32], address_space=AddressSpace.SHARED]()
-    var lmd_s = stack_allocation[ET_LB * ET_TI, Scalar[DType.float32], address_space=AddressSpace.SHARED]()
-    var lmo_s = stack_allocation[ET_LB * ET_TI, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
     var any_s = stack_allocation[ET_LB, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
     var hit_s = stack_allocation[ET_TI * ET_TJ, Scalar[DType.uint8], address_space=AddressSpace.SHARED]()
     var cnt_s = stack_allocation[ET_TI * ET_TX, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
@@ -1036,21 +1052,14 @@ def rbc_eps_tile_kernel[MODE: Int](
         if tid < ET_LB:
             any_s[unsafe_offset=tid] = Int32(0)
         barrier()
-        # the bounds of ET_LB landmarks for the tile's queries (test 1)
+        # which of ET_LB landmarks any of the tile's queries reaches (the widened landmark test)
         var ll = tid // ET_TI
         var lq = tid - ll * ET_TI
         var lh = L0 + ll
-        var okh = False
-        var crd = Float32(0.0)
         if lh < n_landmarks and q0 + lq < nq:
             var lr = rbc_cmp_dist(x, (q0 + lq) * n_cols, r, lh * n_cols, n_cols, metric, metric_arg)
-            var bound = eps + r_radius.unsafe_load(lh)
-            okh = lr <= rbc_cmp_bound(metric, bound)
-            crd = rbc_true_dist(metric, lr)
-        lmd_s[unsafe_offset=ll * ET_TI + lq] = crd
-        lmo_s[unsafe_offset=ll * ET_TI + lq] = Int32(1) if okh else Int32(0)
-        if okh:
-            any_s[unsafe_offset=ll] = Int32(1)
+            if rbc_landmark_in_reach(metric, lr, eps, r_radius.unsafe_load(lh), slack_rel, slack_floor):
+                any_s[unsafe_offset=ll] = Int32(1)
         barrier()
         for l2 in range(ET_LB):
             var lm = L0 + l2
@@ -1068,11 +1077,6 @@ def rbc_eps_tile_kernel[MODE: Int](
                         if q0 + qq < nq:
                             bm.unsafe_store((wbase + t) * nq + q0 + qq, UInt64(0))
                 continue
-            var rok = Array[Bool, ET_RI](fill=False)
-            var rcd = Array[Float32, ET_RI](fill=Float32(0.0))
-            comptime for rr in range(ET_RI):
-                rok[rr] = lmo_s[unsafe_offset=l2 * ET_TI + ty + rr * ET_TY] != Int32(0)
-                rcd[rr] = lmd_s[unsafe_offset=l2 * ET_TI + ty + rr * ET_TY]
             var p0 = 0
             while p0 < rsz:
                 var acc = Array[Float32, ET_RI * ET_RJ](fill=Float32(0.0))
@@ -1113,19 +1117,11 @@ def rbc_eps_tile_kernel[MODE: Int](
                                     acc[rr * ET_RJ + cc], av[rr], bv[cc])
                     barrier()
                     k0 += ET_KC
-                # tests 1-3 per pair
+                # the exact test per pair; nothing else decides it (a query past `nq` has no owner to write it)
                 comptime for cc in range(ET_RJ):
-                    var p = p0 + tx + cc * ET_TX
-                    var live = p < rsz
-                    var s = (p // RBC_LANES) * RBC_LANES + RBC_LANES
-                    var has_s = live and s < rsz
-                    var sd = Float32(0.0)
-                    if has_s:
-                        sd = r_1nn_dists.unsafe_load(rs + s)
+                    var live = p0 + tx + cc * ET_TX < rsz
                     comptime for rr in range(ET_RI):
-                        var hit = live and rok[rr] and acc[rr * ET_RJ + cc] <= eps_cmp
-                        if hit and has_s:
-                            hit = not (rcd[rr] - sd > eps)
+                        var hit = live and acc[rr * ET_RJ + cc] <= eps_cmp
                         comptime if MODE == ET_COUNT or MODE == ET_COUNT_BITMAP:
                             if hit:
                                 cnt[rr] += Int32(1)
@@ -1199,7 +1195,6 @@ def _rbc_eps_tile_launch[MODE: Int](
     mut r: DeviceBuffer[DType.float32],
     mut r_indptr: DeviceBuffer[DType.int32],
     mut r_1nn_cols: DeviceBuffer[DType.int32],
-    mut r_1nn_dists: DeviceBuffer[DType.float32],
     mut r_radius: DeviceBuffer[DType.float32],
     out_ia: MutPointer[Int32, MutAnyOrigin],
     out_ja: MutPointer[Int32, MutAnyOrigin],
@@ -1213,7 +1208,7 @@ def _rbc_eps_tile_launch[MODE: Int](
 ) raises:
     ctx.enqueue_function[rbc_eps_tile_kernel[MODE]](
         x_reordered.unsafe_ptr(), query.unsafe_ptr(), Int32(n_queries), Int32(n_cols), r.unsafe_ptr(), eps,
-        Int32(n_landmarks), r_indptr.unsafe_ptr(), r_1nn_cols.unsafe_ptr(), r_1nn_dists.unsafe_ptr(),
+        Int32(n_landmarks), r_indptr.unsafe_ptr(), r_1nn_cols.unsafe_ptr(),
         r_radius.unsafe_ptr(), out_ia, out_ja, bm, Int32(metric), metric_arg,
         grid_dim=((n_queries + ET_TI - 1) // ET_TI, 1, 1),
         block_dim=(ET_TX, ET_TY, 1),
@@ -1227,7 +1222,6 @@ def rbc_eps_pass_count_bitmap(
     mut r: DeviceBuffer[DType.float32],
     mut r_indptr: DeviceBuffer[DType.int32],
     mut r_1nn_cols: DeviceBuffer[DType.int32],
-    mut r_1nn_dists: DeviceBuffer[DType.float32],
     mut r_radius: DeviceBuffer[DType.float32],
     mut adj_ia: DeviceBuffer[DType.int32],
     mut vd: DeviceBuffer[DType.int32],
@@ -1240,7 +1234,7 @@ def rbc_eps_pass_count_bitmap(
     """D2: `rbc_eps_pass_count` (Euclidean) with the bit matrix written as
     well; the same degrees, scan, exact total and `vd[n_queries]`."""
     _rbc_eps_tile_launch[ET_COUNT_BITMAP](
-        ctx, x_reordered, query, r, r_indptr, r_1nn_cols, r_1nn_dists, r_radius,
+        ctx, x_reordered, query, r, r_indptr, r_1nn_cols, r_radius,
         vd.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), adj_ia.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), bm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n_queries, n_cols,
         n_landmarks, eps,
         RBC_METRIC_DEFAULT, Float32(2.0),
@@ -1289,7 +1283,6 @@ def rbc_eps_pass_degrees_tile(
     mut r: DeviceBuffer[DType.float32],
     mut r_indptr: DeviceBuffer[DType.int32],
     mut r_1nn_cols: DeviceBuffer[DType.int32],
-    mut r_1nn_dists: DeviceBuffer[DType.float32],
     mut r_radius: DeviceBuffer[DType.float32],
     mut deg_out: DeviceBuffer[DType.int32],
     n_queries: Int,
@@ -1303,7 +1296,7 @@ def rbc_eps_pass_degrees_tile(
     The same kernel and predicate as `rbc_eps_pass_count_bitmap`, so the
     same degrees."""
     _rbc_eps_tile_launch[ET_COUNT](
-        ctx, x_reordered, query, r, r_indptr, r_1nn_cols, r_1nn_dists, r_radius,
+        ctx, x_reordered, query, r, r_indptr, r_1nn_cols, r_radius,
         deg_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), deg_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), deg_out.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](), n_queries, n_cols,
         n_landmarks, eps,
         RBC_METRIC_DEFAULT, Float32(2.0),
@@ -1317,7 +1310,6 @@ def rbc_eps_pass_bits_tile(
     mut r: DeviceBuffer[DType.float32],
     mut r_indptr: DeviceBuffer[DType.int32],
     mut r_1nn_cols: DeviceBuffer[DType.int32],
-    mut r_1nn_dists: DeviceBuffer[DType.float32],
     mut r_radius: DeviceBuffer[DType.float32],
     mut deg_scratch: DeviceBuffer[DType.int32],
     mut bm: DeviceBuffer[DType.uint64],
@@ -1330,7 +1322,7 @@ def rbc_eps_pass_bits_tile(
     land in `deg_scratch` and are not read). No scan and no total, for the
     reason `rbc_eps_pass_degrees_tile` gives."""
     _rbc_eps_tile_launch[ET_COUNT_BITMAP](
-        ctx, x_reordered, query, r, r_indptr, r_1nn_cols, r_1nn_dists, r_radius,
+        ctx, x_reordered, query, r, r_indptr, r_1nn_cols, r_radius,
         deg_scratch.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), deg_scratch.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), bm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n_queries, n_cols,
         n_landmarks, eps,
         RBC_METRIC_DEFAULT, Float32(2.0),

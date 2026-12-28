@@ -1,12 +1,12 @@
-diff --git a/survx/aj.mojo b/survx/aj.mojo
---- a/survx/aj.mojo
-+++ b/survx/aj.mojo
-@@ -210,7 +210,7 @@
+diff --git a/survival/km_words.mojo b/survival/km_words.mojo
+--- a/survival/km_words.mojo
++++ b/survival/km_words.mojo
+@@ -186,7 +186,7 @@
      var left = offs[unsafe_offset=2 * c + 1]
-     for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's rows, ascending
-         entered = dadd(entered, ep[unsafe_offset=s])
--        arp[unsafe_offset=s] = dsub(entered, left)
-+        arp[unsafe_offset=s] = dadd(dsub(entered, left), D64_ONE)  # SABOTAGE (coverage-survx-aj-risk)
-         left = dadd(left, rp[unsafe_offset=s])
- 
- 
+     for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, count)):  # the chunk's rows, ascending
+         entered = wadd(entered, entrance[unsafe_offset=s])
+-        at_risk[unsafe_offset=s] = wsub(entered, left)
++        at_risk[unsafe_offset=s] = wadd(wsub(entered, left), W_ONE)  # SABOTAGE (coverage-survx-aj-risk)
+         left = wadd(left, removed[unsafe_offset=s])
+
+

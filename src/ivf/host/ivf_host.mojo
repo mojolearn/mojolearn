@@ -85,6 +85,7 @@ from core.classical_identical_controls.graph_controls import IVF_DIRECT_DISTANCE
 from std.memory import bitcast
 from std.sys.compile import is_defined
 
+from ivf.slot_order import sort_slots_by_distance_then_index
 from checks.fixed_point import choose_scale
 from checks.numerics import ftz, identical_mul_add
 from cluster.host.kmeans_oracle import (
@@ -241,26 +242,6 @@ def host_select_top_k(
         taken[best] = True
         out.append(UInt32(best))
     return out^
-
-
-def host_sort_slots_by_distance_then_index(
-    mut dist: List[Float32], mut idx: List[UInt32], base: Int, k: Int
-):
-    """`ivf_flat_search.mojo::sort_slots_by_distance_then_index`, verbatim."""
-    for a in range(1, k):
-        var dv = dist[base + a]
-        var iv = idx[base + a]
-        var b = a - 1
-        while b >= 0:
-            var db = dist[base + b]
-            var ib = idx[base + b]
-            if db < dv or (db == dv and ib <= iv):
-                break
-            dist[base + b + 1] = db
-            idx[base + b + 1] = ib
-            b -= 1
-        dist[base + b + 1] = dv
-        idx[base + b + 1] = iv
 
 
 @fieldwise_init
@@ -450,7 +431,7 @@ def host_ivf_search(
             probe_dist.append(coarse[Int(picked[p])])
             probe_ids.append(picked[p])
     for q in range(n_queries):
-        host_sort_slots_by_distance_then_index(probe_dist, probe_ids, q * n_probes, n_probes)
+        sort_slots_by_distance_then_index(probe_dist, probe_ids, q * n_probes, n_probes)
 
     # steps 3 to 5: the candidates of each query
     var probe_layout = ListLayout(
@@ -509,7 +490,7 @@ def host_ivf_search(
         for i in range(selected):
             sel_dist.append(row[Int(sel_pos[i])])
         var sel_orig = postprocess_neighbors(sel_pos, cand_orig, selected)
-        host_sort_slots_by_distance_then_index(sel_dist, sel_orig, 0, selected)
+        sort_slots_by_distance_then_index(sel_dist, sel_orig, 0, selected)
         if not dist_is_identity and not partial_storage:
             postprocess_distances(sel_dist, metric)
         for i in range(selected):

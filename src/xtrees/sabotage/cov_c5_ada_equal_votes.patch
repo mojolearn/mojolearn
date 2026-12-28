@@ -1,0 +1,11 @@
+--- a/xtrees/trees_meta_vote_run.mojo
++++ b/xtrees/trees_meta_vote_run.mojo
+@@ -802,7 +802,7 @@
+     into `dst`: k 2 the margin's sign, else the row argmax). The glue ops of
+     the door before this split in the same order: no bits change."""
+     for i in range(len(codes)):  # driver-loop: over the member estimators
+-        var a = alphas[i]
++        var a = vote_weight_sum(alphas) / Float64(len(codes))  # SABOTAGE cov-c5-ada-equal-votes: every AdaBoost round's vote weighs the same (both columns)
+         _ = xt_accumulate_onehot(glue, acc, codes[i], n, k, a, -a / Float64(k - 1))
+     _ = xt_scale(glue, acc, n * k, vote_weight_sum(alphas))
+     if finish == ADA_DECISION:

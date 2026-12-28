@@ -12,7 +12,8 @@ seeds, so tens of blocks busy for the whole fit).
 The fold is `bodies.meanshift_seed_blocked`'s, word for word:
 
   * `_msi_part_kernel`: block (s, c) tests the MSI_T rows of chunk c against
-    seed s's center (the `sqeuclidean_rows` chain), then thread f folds feature f
+    seed s's center (the `sqeuclidean_rows` chain against `bw2`, the squared
+    bandwidth: meanshift.mojo), then thread f folds feature f
     over the chunk's rows within the bandwidth, ascending from zero; the
     partials go to `part[s, c, :]`, the integer count to `cntp[s, c]`;
   * `_msi_finish_kernel`: one block per seed; thread f folds the chunk
@@ -56,7 +57,7 @@ comptime MSI_ON = IDN_MEANSHIFT_GRID and MSI_FITS
 # TOMBSTONE: MOJOLEARN_C40_ACTIVE_SEEDS (unmeasured arm) deleted 2026-11-15 by lane/expdel2-09-base (non-owner; owner lane/expdel2-05-base); code recoverable at e6ad00b2d6.
 # Restore: git apply experiments/removed/MOJOLEARN_C40_ACTIVE_SEEDS.expdel2-09-base.patch; record in docs/TOMBSTONES.md.
 def _msi_part_kernel(
-    x: FPtr, n: Int32, d: Int32, bw: Float32, centers: FPtr, done: IPtr, nch: Int32, part: FPtr, cntp: IPtr,
+    x: FPtr, n: Int32, d: Int32, bw2: Float32, centers: FPtr, done: IPtr, nch: Int32, part: FPtr, cntp: IPtr,
 ):
     var b = Int(block_idx.x)
     var NC = Int(nch)
@@ -83,7 +84,7 @@ def _msi_part_kernel(
         var acc = Float32(0)
         for f in range(D):
             acc = l2_unexp_core(acc, ftz(cen[unsafe_offset=f]), ftz(x[unsafe_offset=p * D + f]))  # distance_cells.mojo's step (lane w530-t3)
-        var w = identical_sqrt(acc) <= bw
+        var w = acc <= bw2
         flag[unsafe_offset=r] = Int32(1) if w else Int32(0)
         if w:
             mine += 1
@@ -161,7 +162,7 @@ def _msi_pending_kernel(done: IPtr, ns: Int32, pending: IPtr):
 
 
 def meanshift_idn_grid(
-    ctx: DeviceContext, x: FPtr, n: Int, d: Int, bw: Float32, stop: Float32, max_iter: Int,
+    ctx: DeviceContext, x: FPtr, n: Int, d: Int, bw2: Float32, stop: Float32, max_iter: Int,
     centers: FPtr, ns: Int, intensity: IPtr, iters: IPtr,
 ) raises -> Bool:
     """The grid shifts of every seed; `centers` (ns x d) in and out,
@@ -191,7 +192,7 @@ def meanshift_idn_grid(
                 if it > max_iter:
                     break
                 ctx.enqueue_function[_msi_part_kernel](
-                    x, Int32(n), Int32(d), bw, centers, dp, Int32(nch), pp, cp,
+                    x, Int32(n), Int32(d), bw2, centers, dp, Int32(nch), pp, cp,
                     grid_dim=ns * nch, block_dim=MSI_TPB,
                 )
                 ctx.enqueue_function[_msi_finish_kernel](

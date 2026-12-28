@@ -172,6 +172,8 @@ from model_selection.msel_fn_entry import (
 from core.meta_words import MetaAdmitFit
 from core.msel_scorer_words import msel_multi_output_type
 from ensemble.ensemble_member import meta_joined_labels, meta_joined_values
+from ensemble.ensemble_member import meta_plan_last  # `_ends_in_chain`
+from core.meta_words import META_CHAIN_CLASSIFIER, META_PIPE_CLASSIFIER
 from ensemble.meta_admit import meta_admit_encode_outputs, meta_pairwise
 from model_selection.meta_admit_search import _Labels, _label_set, _multi_target_type
 from model_selection.msel_split_spec_run import msel_joined_row_codes
@@ -479,8 +481,9 @@ def _carrier_fit(handle: Int, r: _Request, tool: List[Float64], targets: Int,
 
 def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], targets: Int, sized: Bool, proba: Bool,
                        mut buffer: List[UInt8], mut blocks: List[List[UInt8]],
-                       seed: Optional[SeedFitWords] = None) raises:
-    """The carrier's fit through the C fit's core steps (core/member_state_ops.mojo `member_state_fit`: the fit-time
+                       seed: Optional[SeedFitWords] = None, joint: Bool = False) raises:
+    """(`joint`: cross_val_predict of a classifier whose several outputs are one array, `_ends_in_chain`.)
+    The carrier's fit through the C fit's core steps (core/member_state_ops.mojo `member_state_fit`: the fit-time
     admission, the member fit, what the fit changed kept in the record), with THE CV TOOLS' tail written on the fit's
     state between the admission (which makes that state) and the member fit (which reads it), and THE TARGETS
     descriptor (`targets`, 0 none) on the call. y is handed as given: a classifier's labels with
@@ -503,7 +506,13 @@ def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], target
     # (the carrier is a GridSearchCV; `sized`: scikit-learn's cross_val_predict codes y before it fits, so the label -1 is a
     # class to an estimator that reads it as no label in every other tool, lane w973)
     var meta_fit = meta_search_renew(entry, y_view, classes, r.n, r.d, keys, values, sized)
-    if sized and len(meta_fit.counts) > 1:
+    if sized and len(meta_fit.counts) > 1 and joint:
+        # a ClassifierChain's one array: a float64 column an output
+        var outputs = len(meta_fit.counts)
+        buffer = List[UInt8](length=max(8 * r.n * outputs, 8), fill=UInt8(0))
+        tool[3] = Float64(Int(buffer.unsafe_ptr()) if r.n > 0 else 0)
+        tool[4] = Float64(outputs)
+    elif sized and len(meta_fit.counts) > 1:
         # lane w27-core (wave24-w24-audit item 3: was refused): a MULTI-OUTPUT classifier's predict_proba /
         # predict_log_proba, scikit-learn's LIST of per-output (n, classes_j) arrays: one float64 block per output,
         # the RUN's per-output buffers (model_selection/msel_search_run.mojo `_place_multi_proba`: width word minus
@@ -844,15 +853,14 @@ def _cross_val_predict(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     # lane w27-core (wave24-w24-audit item 3): a multi-output CLASSIFIER's predict_proba / predict_log_proba answer
     # scikit-learn's LIST of per-output (n, classes_j) arrays: "predictions.<j>", "predictions" a LIST in the RESULT's
     # nesting (core/result_store.mojo), sized by the carrier's admission (`_carrier_fit_sized`'s blocks)
-    var listed = outputs > 1 and r.classifier and respond == MEMBER_OP_PREDICT_PROBA
-    if outputs > 1 and respond != MEMBER_OP_PREDICT and not listed:
-        # lane w22-meta: a multi-output decision_function (no multi-output classifier has one: MultiOutputClassifier
-        # does not) and a multi-output non-classifier's response are not served
-        raise Error("NotImplementedError: mojolearn core C API: cross_val_predict of a multi-output y answers "
-                    + "method='predict' (every output's column) and a classifier's 'predict_proba' / "
-                    + "'predict_log_proba' (a list of per-output arrays); method='"
+    # a ClassifierChain's are one array, a column an output, as its decision_function is; no other estimator of several
+    # outputs has a decision_function, and no regressor any of the three
+    var joint = outputs > 1 and r.classifier and respond != MEMBER_OP_PREDICT and _ends_in_chain(_asked_plan(r.estimator))
+    var listed = outputs > 1 and r.classifier and respond == MEMBER_OP_PREDICT_PROBA and not joint
+    if outputs > 1 and respond != MEMBER_OP_PREDICT and not listed and not joint:
+        raise Error("AttributeError: '" + member_state_find(r.estimator)[].record.name + "' object has no attribute '"
                     + (String("decision_function") if method == 2 else (String("predict_log_proba") if method == 3
-                       else String("predict_proba"))) + "' is not served for several outputs")
+                       else String("predict_proba"))) + "'")
     # a classifier's response other than predict: its width is the class count, which the carrier's fit-time
     # admission counts in its one encode of y (`_carrier_fit_sized`; audit-misc: no second encode here)
     var sized = r.classifier and respond != MEMBER_OP_PREDICT
@@ -889,7 +897,7 @@ def _cross_val_predict(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var notices = List[String]()
     var categories = List[Int]()
     try:
-        _carrier_fit_sized(handle, r, tool, 0, sized, respond == MEMBER_OP_PREDICT_PROBA, buffer, blocks)
+        _carrier_fit_sized(handle, r, tool, 0, sized, respond == MEMBER_OP_PREDICT_PROBA, buffer, blocks, joint=joint)
         _carrier_notices(handle, notices, categories)
         if sized and not listed:
             width = Int(tool[4])
@@ -963,6 +971,19 @@ def _cross_val_predict(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     _free(handle)
     _ = len(buffer)  # written by the RUN through `dst`: alive past the fit
     return _mint(fields^, notices, categories)
+
+
+def _ends_in_chain(var plan: MemberPlan) raises -> Bool:
+    """Whether the classifier `plan` answers its outputs as a ClassifierChain does, one array: a chain, or a Pipeline that
+    ends in one, at any depth. Once per call."""
+    while plan.family == MEMBER_FAMILY_ENSEMBLE and len(plan.params) >= 2:  # small-loop(the Pipelines one inside another)
+        var kind = Int(plan.params[0])
+        if kind == META_CHAIN_CLASSIFIER:
+            return True
+        if kind != META_PIPE_CLASSIFIER or Int(plan.params[1]) == 0:
+            return False
+        plan = meta_plan_last(Int(plan.params[1]))
+    return False
 
 
 def _asked_plan(handle: Int) raises -> MemberPlan:

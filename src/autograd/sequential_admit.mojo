@@ -51,6 +51,7 @@ from core.member_schema_types import (
 from core.member_schema_types import SchemaNested  # lane w640b: a nested standalone layer (seq_spec_form_words)
 from core.cluster_member_words import member_words_append_text
 from sequence.moe_act_words import moe_act_code
+from neuralops.gcn_loops_rule import GCN_LOOPS_UNSAID, gcn_adds_loops
 from core.member_schema_text import (
     schema_text_repr, schema_text_type, schema_text_str, schema_parse_float, schema_parse_int, schema_word_put,
     schema_characters,
@@ -1162,9 +1163,13 @@ def seq_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
         var oc = _pos(o[0], "out_channels", 1)
         var flags = List[Int]()
         for k in range(1, 5):  # small-loop(4 flags)
+            if k == 2 and o[k].kind == SCHEMA_VALUE_NONE:
+                flags.append(GCN_LOOPS_UNSAID)
+                continue
             if o[k].kind != SCHEMA_VALUE_BOOL:
                 raise Error("TypeError: gcn_conv's flags must be True or False")
             flags.append(_bool_word(o[k]))
+        flags[1] = 1 if gcn_adds_loops(flags[1], flags[2] == 1) else 0
         return _rec(SEQ_GCN_CONV, oc, flags[3], 0.0, [oc, flags[3], flags[0], flags[1], flags[2], 0])
     if name == "sage_conv":
         var oc = _pos(o[0], "out_channels", 1)
@@ -1698,7 +1703,7 @@ def seq_kind_defaults(name: String) -> SeqKindDefaults:
         var t = SeqKindDefaults(SEQ_GCN_CONV, True)
         t.req("out_channels")
         t.opt("improved", _v_bool(False))
-        t.opt("add_self_loops", _v_bool(True))
+        t.opt("add_self_loops", _v_none())
         t.opt("normalize", _v_bool(True))
         t.opt("bias", _v_bool(True))
         return t^

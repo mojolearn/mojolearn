@@ -1,17 +1,9 @@
 diff --git a/sequence/act_values.mojo b/sequence/act_values.mojo
 --- a/sequence/act_values.mojo
 +++ b/sequence/act_values.mojo
-@@ -37,7 +37,8 @@
-     elif k == ACT_TANH:
-         z = ftz(identical_tanh(z))
-     elif k == ACT_RELU:
--        z = z if z > Float32(0.0) else Float32(0.0)
-+        # SABOTAGE w699c-relu-not-clipped (lane w699c): a negative input passes
-+        z = z + Float32(0.0)
-     st(a.p0, t, z)
 
 
-@@ -69,7 +70,8 @@
+@@ -51,7 +51,8 @@
      elif k == ACT_TANH:
          z = ftz(identical_tanh(z))
      elif k == ACT_RELU:

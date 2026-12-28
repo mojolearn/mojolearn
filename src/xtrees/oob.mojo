@@ -140,9 +140,7 @@ def count_equal_host(a: MutPointer[Int32, MutUntrackedOrigin], b: MutPointer[Int
 # ------------------------------------------------------- regressor R^2 --
 
 
-@always_inline
-def _thread() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _thread
 
 
 def oob_pred_kernel(

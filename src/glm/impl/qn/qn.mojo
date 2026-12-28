@@ -35,9 +35,9 @@ in the reference -- cuML's Python layer computes `1 / (1 + exp(-z))` in cupy
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace
+from core.lbfgs_words import LBFGSParam, OPT_MAX_ITERS_REACHED
 from glm.impl.qn.glm_base import GLMDims, GLMWithData, linear_fwd
 from glm.impl.qn.qn_solvers import qn_minimize
-from glm.impl.qn.qn_util import LBFGSParam, OPT_MAX_ITERS_REACHED
 from glm.impl.linear_model.qn import (
     QN_SMOOTH_STAGES,
     qn_loss_kinked,
@@ -80,7 +80,9 @@ def qn_fit(
     `l2` (this function is where it is computed in the reference; `qn_fit_x` below
     builds the objective with it, which is the one reordering here, because
     `GLMWithData` owns the scalar)."""
-    var opt_param = LBFGSParam.from_params(pams)
+    var opt_param = LBFGSParam.from_params(
+        pams.grad_tol, pams.change_tol, pams.max_iter, pams.linesearch_max_iter, pams.lbfgs_memory
+    )
     var l1 = Float32(pams.penalty_l1)
     if pams.penalty_normalized:
         l1 = l1 / Float32(loss.n_rows)

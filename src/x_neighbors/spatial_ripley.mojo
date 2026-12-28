@@ -27,8 +27,10 @@ columns agree bit for bit by construction.
   random points  point j of replicate r: uniform in the window's bounding box from its own Philox stream
                  (`resample_key(seed, RP_KIND)`, subsequence (r, j), core/philox.mojo), redrawn until it lies in
                  the window (Squidpy's `_ppp` rejection); replicate 0 is mode F's observed sample, 1 .. n_sims the
-                 simulations. A replicate is a pure function of (seed, r), so batches, workers and devices do not
-                 change it.
+                 simulations. Every cluster and every simulation is measured from that one sample; Squidpy draws
+                 another for each cluster and measures the simulations from the last cluster's, so there a
+                 cluster's F depends on the clusters before it.
+                 A replicate is a pure function of (seed, r), so batches, workers and devices do not change it.
   F, G           each query point's n_neigh (observed) or 1 (simulated) nearest points by
                  x_neighbors/items.mojo `knn_sq_item` (the image's exact k-NN body), every distance counted into
                  np.histogram's bins over the support (integer atomics); the statistic is the cumulative fraction
@@ -64,6 +66,7 @@ from x_neighbors.graph_par import gp_scan, gp_scan_blocks
 from x_neighbors.spatial_par import _f, _i, _l, _lower_bound
 from x_neighbors.spatial_par import (
     SG_END, SP_RING_MARGIN, _cell_axis, _ring_cells, _ring_cell_of, _ring_last_of, _stop_of, _sp_grid, _sp_cells_max,
+    first_radius_within,
 )
 from x_neighbors.spatial_par import SD_END, grid_knn_of
 from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows  # lane w530-t3: the one distance body
@@ -617,22 +620,12 @@ def _rp_hist_bin(g: GA, d: Float32) -> Int:
 
 
 @always_inline
-def _rp_first_above(g: GA, d: Float32, strict: Bool) -> Int:
-    """The first radius r_k with d < r_k (strict) or d <= r_k (not strict: spatstat, and Squidpy's L, whose
-    KDTree.two_point_correlation counts the pairs with distance at most r; api-gaps-sc 2026-11-29, squidpy
-    gr/_ripley.py:230, sklearn neighbors/_binary_tree.pxi.tp:1558-1560 and :2335; was strict), S when none."""
-    var s = _w(g, W_S)
-    var sup = _f(g, R_SUP)
-    var a = 0
-    var b = s
-    while a < b:
-        var mid = (a + b) // 2
-        var below = sup.unsafe_load(mid) <= d if strict else sup.unsafe_load(mid) < d
-        if below:
-            a = mid + 1
-        else:
-            b = mid
-    return a
+def _rp_first_radius[SQUARED: Bool = True](g: GA, d: Float32) -> Int:
+    """The first radius r_k with d <= r_k (spatstat, and Squidpy's L, whose KDTree.two_point_correlation counts the
+    pairs with distance at most r; api-gaps-sc 2026-11-29, squidpy gr/_ripley.py:230, sklearn
+    neighbors/_binary_tree.pxi.tp:1558-1560 and :2335), S when none; a euclidean pair (SQUARED) is given and decided by
+    its squared distance."""
+    return first_radius_within[SQUARED](_f(g, R_SUP), 0, _w(g, W_S), d)
 
 
 @always_inline
@@ -803,7 +796,7 @@ def _rp_lpair(t: Int, g: GA):
     var s = _w(g, W_S)
     var hist = _i(g, R_HIST)
     for j in range(t + 1, hi):
-        var b = _rp_first_above(g, identical_sqrt(sqeuclidean_rows(cxy, t * 2, cxy, j * 2, 2)), False)
+        var b = _rp_first_radius(g, sqeuclidean_rows(cxy, t * 2, cxy, j * 2, 2))
         if b < s:
             _rp_count(hist, c * s + b)
 
@@ -818,7 +811,7 @@ def _rp_lpair_sim(t: Int, g: GA):
     var s = _w(g, W_S)
     var hist = _i(g, R_SHIST)
     for j in range(i + 1, nobs):
-        var b = _rp_first_above(g, identical_sqrt(sqeuclidean_rows(xy, i * 2, xy, j * 2, 2)), False)
+        var b = _rp_first_radius(g, sqeuclidean_rows(xy, i * 2, xy, j * 2, 2))
         if b < s:
             _rp_count(hist, rl * s + b)
 
@@ -969,13 +962,15 @@ def _rp_krow_of[M: Int = PD_EUCLIDEAN](g: GA, xy: FP, lo: Int, hi: Int, i: Int, 
     for j in range(lo, hi):
         if j == i:
             continue
-        var d: Float32
+        var d: Float32  # the euclidean distance's square: its radius test and its weight take what they need of it
         comptime if M == PD_EUCLIDEAN:
-            d = identical_sqrt(sqeuclidean_rows(xy, i * 2, xy, j * 2, 2))
+            d = sqeuclidean_rows(xy, i * 2, xy, j * 2, 2)
         else:
             d = pair_distance[M, False](xy, i * 2, xy, j * 2, 2, xy, xy, Float32(2), Float32(1), Float32(0), True, True)
-        var b = _rp_first_above(g, d, False)
+        var b = _rp_first_radius[M == PD_EUCLIDEAN](g, d)
         if b < s:
+            comptime if M == PD_EUCLIDEAN:
+                d = identical_sqrt(d)
             var w = _rp_weight(g, ax, ay, xy.unsafe_load(2 * j), xy.unsafe_load(2 * j + 1), d)
             row.unsafe_store(at * s + b, add(row.unsafe_load(at * s + b), w))
     var edge = Float32(0)
@@ -1107,7 +1102,7 @@ def _rp_lpair_cells(g: GA, xy: FP, t: Int, jhi: Int, cs: IP, cb: Int, perm: IP, 
                 var j = Int(perm.unsafe_load(p))
                 if j >= jhi:
                     break
-                var bb = _rp_first_above(g, identical_sqrt(sqeuclidean_rows(xy, t * 2, xy, j * 2, 2)), False)
+                var bb = _rp_first_radius(g, sqeuclidean_rows(xy, t * 2, xy, j * 2, 2))
                 if bb < s:
                     _rp_count(hist, hrow * s + bb)
                 p += 1
@@ -1162,10 +1157,10 @@ def _rp_krow_cells(g: GA, xy: FP, lo: Int, hi: Int, i: Int, row: FP, bd: FP, at:
                 p += 1
                 if j == i:
                     continue
-                var d = identical_sqrt(sqeuclidean_rows(xy, i * 2, xy, j * 2, 2))
-                var b = _rp_first_above(g, d, False)
+                var d2 = sqeuclidean_rows(xy, i * 2, xy, j * 2, 2)
+                var b = _rp_first_radius(g, d2)
                 if b < s:
-                    var w = _rp_weight(g, ax, ay, xy.unsafe_load(2 * j), xy.unsafe_load(2 * j + 1), d)
+                    var w = _rp_weight(g, ax, ay, xy.unsafe_load(2 * j), xy.unsafe_load(2 * j + 1), identical_sqrt(d2))
                     row.unsafe_store(at * s + b, add(row.unsafe_load(at * s + b), w))
     bd.unsafe_store(at, _rp_border(g, ax, ay) if _w(g, W_CORR) == RP_CORR_BORDER else Float32(0))
 
@@ -1403,7 +1398,8 @@ def rp_item[S: Int](t: Int, g: GA):
 #   L(r) = sqrt(K(r) / pi), which is r under complete randomness for the euclidean distance alone: a ball of cityblock has
 #          area 2 r^2, of chebyshev 4 r^2; the transform is the same under every metric, and the simulations are the test
 # Squidpy's own forms (the counts divided by N, G's queries the points outside the cluster, the support, `metric` handed to
-# sklearn's NearestNeighbors for F and G and to scipy's pdist for L) are its library's choices.
+# sklearn's NearestNeighbors for F and G and to sklearn's KDTree for L) are its library's choices. Read in Squidpy 1.8.5.
+# Its L refuses a metric a KDTree does not have; here the pairs are counted without a tree, so L and K take the others too.
 # The metric is the distance of the nearest-neighbour search of F and G and of the pairs of L and K; the window, the
 # random points, the bins and the p-values do not know it. A metric other than
 # the euclidean distance runs these two items, one kernel a metric, against every point of the set: the cell grids'
@@ -1507,7 +1503,7 @@ def _rm_pairs[M: Int](t: Int, g: GA):
                                         True, True)
         if v != v:
             continue
-        var b = _rp_first_above(g, v, False)
+        var b = _rp_first_radius[False](g, v)
         if b < s:
             _rp_count(hist, c * s + b)
 

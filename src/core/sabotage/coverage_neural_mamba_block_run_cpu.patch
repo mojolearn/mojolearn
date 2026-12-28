@@ -1,9 +1,8 @@
-diff --git a/training/mojolearn_neural_host_impl.mojo b/training/mojolearn_neural_host_impl.mojo
-index b42e2309ae..d9a4d90b20 100644
---- a/training/mojolearn_neural_host_impl.mojo
-+++ b/training/mojolearn_neural_host_impl.mojo
-@@ -92,6 +92,19 @@ def _transformer_weights_from(
-     )
+diff --git a/mamba/host/mamba_host_shell_impl.mojo b/mamba/host/mamba_host_shell_impl.mojo
+--- a/mamba/host/mamba_host_shell_impl.mojo
++++ b/mamba/host/mamba_host_shell_impl.mojo
+@@ -43,6 +43,19 @@
+ from mamba.host.mamba1_prefill_chain import mamba1_prefill_backward
  
  
 +def _sab_block_out_up(mut values: List[Float32]):
@@ -20,9 +19,9 @@ index b42e2309ae..d9a4d90b20 100644
 +
 +
  def _write(addr: Int, values: List[Float32], n: Int) raises:
-     """`_mojolearn_mamba_host`'s `_write`: a length-checked copy out, so a
-     state piece that came back the wrong size is an error by name rather
-@@ -206,6 +219,7 @@ def _mamba1_run(a: List[Int], b: Int, l: Int, dm: Int, position: Int = 0) raises
+     if len(values) != n:
+         raise Error(
+@@ -92,6 +105,7 @@ def _mamba1_run(a: List[Int], b: Int, l: Int, dm: Int, position: Int = 0) raises
      state.conv_win = read_f32(a[11], b * di * D_CONV)
      state.h = read_f32(a[12], b * di * D_STATE)
      var st = mamba_block_oracle(w, read_f32(a[0], b * l * dm), b, l, state)
@@ -30,7 +29,7 @@ index b42e2309ae..d9a4d90b20 100644
      _write(a[13], st.residual_out, b * l * dm)
      _write(a[11], state.conv_win, b * di * D_CONV)
      _write(a[12], state.h, b * di * D_STATE)
-@@ -261,6 +275,7 @@ def _mamba2_run(
+@@ -168,6 +182,7 @@ def _mamba2_run(
      state.buf_dtraw = read_f32(a[13], b * M2_CHUNK_SIZE * nh)
      state.buf_len = q0
      var st = mamba2_block_oracle(w, read_f32(a[0], b * l * dm), b, l, dt_lo, dt_hi, state)
@@ -38,7 +37,7 @@ index b42e2309ae..d9a4d90b20 100644
      _write(a[14], st.residual_out, b * l * dm)
      _write(a[15], st.h_last, h_n)
      _write(a[10], state.conv_win, b * cd * M2_D_CONV)
-@@ -340,6 +355,7 @@ def _mamba3_run(a: List[Int], b: Int, l: Int, dm: Int, q0: Int, pend: Int, fresh
+@@ -267,6 +282,7 @@ def _mamba3_run(a: List[Int], b: Int, l: Int, dm: Int, q0: Int, pend: Int, fresh
              state.pend_k = read_f32(a[18], k_n)
              state.pend_v = read_f32(a[19], v_n)
      var st = mamba3_block_oracle(w, read_f32(a[0], b * l * dm), b, l, state)

@@ -60,9 +60,7 @@ comptime DC_PERFECT_UPLIFT = 2
 comptime DC_PERFECT_QINI = 3
 
 
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _tid
 
 
 # ================================================================ transfers
@@ -94,23 +92,8 @@ def upi(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.int6
     )
 
 
-def down64(ctx: DeviceContext, buf: DeviceBuffer[DType.uint64], offset: Int, n: Int, addr: Int) raises:
-    """Words [offset, offset + n) of `buf` into the host buffer at `addr`; waits."""
-    if n <= 0:
-        return
-    var view = buf.create_sub_buffer[DType.uint64](offset, n)
-    ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr), src_buf=view)
-    ctx.synchronize()
-    _ = view^
+from causal.device_words import down64, downi
 
-
-def downi(ctx: DeviceContext, buf: DeviceBuffer[DType.int64], offset: Int, n: Int, addr: Int) raises:
-    if n <= 0:
-        return
-    var view = buf.create_sub_buffer[DType.int64](offset, n)
-    ctx.enqueue_copy(dst_ptr=MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=addr), src_buf=view)
-    ctx.synchronize()
-    _ = view^
 
 
 def down8(ctx: DeviceContext, buf: DeviceBuffer[DType.uint8], n: Int, addr: Int) raises:

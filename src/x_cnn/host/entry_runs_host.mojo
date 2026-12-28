@@ -37,6 +37,10 @@ from x_cnn.xcnn_entry_table import (
 from x_cnn.ops import CP_N, CP_C, CP_H, CP_W, CP_OC, CP_KH, CP_KW, CP_OH, CP_OW, conv_params
 from x_cnn.ops import pool_params
 from x_cnn.ops import FP, IP
+from x_cnn.entry_args import (  # the request's words, both columns'
+    xcnn_addrs as _addrs, xcnn_batchnorm_words as _bn_prm, xcnn_count as _count, xcnn_float_words as _float_words,
+    xcnn_linear_words as _lin, xcnn_need as _need,
+)
 from x_cnn.shape_words import pad_params as _pad_prm  # lane dedup-core: the one body
 from x_cnn.ops import relu_fwd_at, relu_bwd_at, add_at, mul_at
 from x_cnn.host.gemm_host import gemm_host_into
@@ -68,45 +72,6 @@ def ipw(a: Int) raises -> IP:
     if a == 0:
         raise Error("x_cnn: null int32 buffer address")
     return IP(unsafe_from_address=a)
-
-
-def _need(p: List[Int], k: Int, what: String) raises:
-    if len(p) < k:
-        raise Error("x_cnn " + what + ": " + String(k) + " parameter words required")
-
-
-def _addrs(a: List[Int], k: Int) raises:
-    if len(a) != k:
-        raise Error("x_cnn: this entry takes " + String(k) + " addresses")
-
-
-def _count(p: List[Int]) raises -> Int:
-    _need(p, 1, "count")
-    var n = p[0]
-    if n <= 0:
-        raise Error("x_cnn: a positive element count is required")
-    return n
-
-
-def _lin(p: List[Int]) raises -> Tuple[Int, Int, Int]:
-    _need(p, 3, "linear")
-    var n = p[0]
-    var d_in = p[1]
-    var d_out = p[2]
-    if n <= 0 or d_in <= 0 or d_out <= 0:
-        raise Error("x_cnn linear: positive rows, in and out features required")
-    return (n, d_in, d_out)
-
-
-def _bn_prm(p: List[Int]) raises -> List[Int32]:
-    _need(p, 4, "batchnorm")
-    var N = p[0]
-    var C = p[1]
-    var HW = p[2]
-    if N <= 0 or C <= 0 or HW <= 0:
-        raise Error("x_cnn batchnorm: positive N, C and H*W required")
-    var out: List[Int32] = [Int32(N), Int32(C), Int32(HW)]
-    return out^
 
 
 # _pad_prm: deleted by lane dedup-core (2026-12-10); the one body is x_cnn/shape_words.mojo `pad_params`, imported as
@@ -619,16 +584,6 @@ def x_cnn_host_run(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises
     if op == XC_SAGE_BACKWARD_T:
         return sage_backward_t_run(a, p)
     raise Error("AttributeError: the CNN binding has no " + xcnn_op_name(op))
-
-
-def _float_words(address: Int, count: Int) raises -> List[Float64]:
-    if count < 0 or (count > 0 and address == 0):
-        raise Error("native descriptor: null or invalid scalar span")
-    var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)
-    var out = List[Float64](capacity=count)
-    for i in range(count):  # small-loop(validated native launch scalar words)
-        out.append(source[unsafe_offset=i])
-    return out^
 
 
 def x_cnn_host_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,

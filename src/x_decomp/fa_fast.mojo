@@ -63,7 +63,7 @@ from checks.numerics import identical_mul_add, identical_sqrt
 from core.soft_f64 import sf64_add, sf64_from_f32
 from x_decomp.cells import X_DECOMP_SVD_SWEEPS, X_DECOMP_SVD_TOL, F32Ptr, add, div0, log_floor, mul, sqrt0
 from x_decomp.device import PJ_SYNC_ROUNDS, TPB, XD_NO_FLAG, _blocks, _pj_blocks, _pj_off_blocks, xd_ctx, xd_flag_first_kernel
-from x_decomp.jacobi2 import dev_barrier
+from core.block_barrier import team_barrier as dev_barrier
 from x_decomp.eigh_scale import enqueue_es_scale_strided, enqueue_es_unscale_diag_ptr, enqueue_es_unscale_ptr, es_strided_words
 from x_decomp.jacobi_par import (
     PJ_TPB,

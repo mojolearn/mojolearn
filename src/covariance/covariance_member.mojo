@@ -224,9 +224,7 @@ def _family_capabilities(flags: Int) -> Int:
     return mask
 
 
-def _not_fitted(estimator: String) raises:
-    raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate "
-                + "arguments before using this estimator.")
+from core.member_refusals import member_not_fitted as _not_fitted
 
 
 def _glasso_splits(call: _Call, splits: MemberMatrix, word: Float64, n: Int, d: Int) raises -> GlassoSplits:

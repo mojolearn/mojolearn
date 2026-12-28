@@ -42,6 +42,7 @@ from ensemble.forest_fit_request import ForestFitArgs, XF_CAP_STRICT, fit_loop_p
 from ensemble.forest_entry import ForestImage, forest_entry_dispatch, forest_entry_publish
 from ensemble.forest_entry_table import FOREST_TABLE_ET
 from core.native_descriptor_abi import NativeDescriptorError
+from extratrees.config_request import et_config_from as _config_from
 from extratrees.estimator import (
     ExtraTreesConfig,
     FitResult,
@@ -70,35 +71,6 @@ criterion code)."""
 
 # V2 (lane fx-gil, 2026-11-25): the registry gained its lock word.
 comptime ET_HOST_EXPORTS = SharedSlot[ForestExportRegistry[FitResult], "MojolearnETFitExportHostV4", 3]
-
-
-def _config_from(
-    params: ForestFitArgs, base: ExtraTreesConfig
-) raises -> ExtraTreesConfig:
-    """`bindings/_mojolearn_trees.mojo::_config_from`, the same slots written
-    OVER `base` in the same order (DEVIATION 458's lesson: every slot
-    overwrites its field after the base is taken)."""
-    var config = base.copy()
-    config.n_estimators = Int32(params.i(3))
-    config.max_depth = Int32(params.i(4))
-    config.min_samples_split = Int32(params.i(5))
-    config.min_samples_leaf = Int32(params.i(6))
-    config.min_weight_fraction_leaf = params.f(7)
-    config.max_features_spec = params.i(8)
-    config.max_features_fraction = params.f(9)
-    config.min_impurity_decrease = Float32(params.f(10))
-    config.bootstrap = params.i(11) != 0
-    config.oob_score = params.i(12) != 0
-    config.random_state = UInt64(params.i(13))
-    config.warm_start = params.i(14) != 0
-    config.ccp_alpha = params.f(15)
-    config.has_class_weight = params.i(16) != 0
-    config.has_monotonic_cst = params.i(17) != 0
-    config.monotonic = params.monotonic  # lane w707: the request's constraint words, 0 for none
-    config.max_samples = params.i(18)
-    config.max_leaf_nodes = Int32(params.i(19))
-    config.criterion = Int32(params.i(21))
-    return config^
 
 
 def _read_x_col_major(

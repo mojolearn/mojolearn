@@ -3,12 +3,13 @@
 """NN59 portable residual-dropout layer graph; no GPU imports.
 
 Philox mapping is core.philox_neural's (block low/high, stream, 0), keyed by
-seed low/high. The ten-round integer body below is shared verbatim by this
-layer's host and GPU routes, avoiding a host import of a device runtime module.
+seed low/high. The ten rounds are core/philox4x32.mojo's, a leaf without device
+imports, read by this layer's host and GPU routes.
 """
 from std.memory import bitcast
 from std.math import isfinite
 from checks.numerics import ftz,identical_mul,identical_div
+from core.philox4x32 import philox4x32_10
 
 # TOMBSTONE: MOJOLEARN_NN59_DROPOUT_RESIDUAL (opt-in fused residual-dropout schedule, no A/B recorded), its A/B baseline switch MOJOLEARN_NN59_CONTROL and the MOJOLEARN_IDN_ALL_OFF term deleted 2026-11-15 by lane/expdel2-32-neural; code recoverable at f75eb67b37.
 # Restore: git apply experiments/removed/MOJOLEARN_NN59_DROPOUT_RESIDUAL.patch
@@ -16,24 +17,10 @@ from checks.numerics import ftz,identical_mul,identical_div
 
 
 @always_inline
-def _nn59_mulhilo(a: UInt32,b: UInt32) -> Tuple[UInt32,UInt32]:
-    var product = UInt64(a)*UInt64(b)
-    return (UInt32((product >> 32) & 0xffffffff),UInt32(product & 0xffffffff))
-
-
-@always_inline
 def nn59_unit(seed_lo: UInt32,seed_hi: UInt32,stream: UInt32,index: Int) -> Float32:
     var block = UInt64(index//4)
     var c = SIMD[DType.uint32,4](UInt32(block & 0xffffffff),UInt32((block >> 32) & 0xffffffff),stream,UInt32(0))
-    var key0 = seed_lo
-    var key1 = seed_hi
-    for round in range(10):
-        var a = _nn59_mulhilo(UInt32(0xd2511f53),c[0])
-        var b = _nn59_mulhilo(UInt32(0xcd9e8d57),c[2])
-        c = SIMD[DType.uint32,4](b[0]^c[1]^key0,b[1],a[0]^c[3]^key1,a[1])
-        if round<9:
-            key0 += UInt32(0x9e3779b9)
-            key1 += UInt32(0xbb67ae85)
+    c = philox4x32_10(c,SIMD[DType.uint32,2](seed_lo,seed_hi))
     # 24-bit integer times 2^-24 is exact in FP32 on every column.
     return Float32(Int(c[index%4] >> 8))*bitcast[DType.float32](UInt32(0x33800000))
 

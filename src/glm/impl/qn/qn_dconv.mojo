@@ -62,15 +62,14 @@ from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
 from checks.numerics import ftz, identical_mul_add
+from core.block_barrier import team_barrier as _qnb_barrier
 from core.column_stats import STATS_TPB
-from glm.impl.qn.glm_base import GLMWithData, QN_FAST_DCONV, QNF_LS_K, _qnb_barrier
+from core.lbfgs_words import (
+    LBFGS_LS_BT_ARMIJO, LBFGSParam, OPT_MAX_ITERS_REACHED, OPT_NUMERIC_ERROR, OPT_SUCCESS,
+)
+from glm.impl.qn.glm_base import GLMWithData, QN_FAST_DCONV, QNF_LS_K
 from glm.impl.qn.qn_util import (
     LBFGS_FUSED_MAX_M,
-    LBFGS_LS_BT_ARMIJO,
-    LBFGSParam,
-    OPT_MAX_ITERS_REACHED,
-    OPT_NUMERIC_ERROR,
-    OPT_SUCCESS,
     _block_dot_bcast,
     _dev_barrier,
     _two_loop,

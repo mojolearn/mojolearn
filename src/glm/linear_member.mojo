@@ -204,9 +204,7 @@ def _name(ridge: Bool) -> String:
     return String("Ridge") if ridge else String("LinearRegression")
 
 
-def _dense(view: MemberMatrix, what: String, estimator: String) raises:
-    if not view.dense_host(MEMBER_F32):
-        raise Error("TypeError: a " + estimator + " member reads " + what + " as a dense host float32 view")
+from core.member_refusals import member_dense_f32 as _dense, member_whole_views as _whole
 
 
 def _x_untested(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Bool:
@@ -481,11 +479,6 @@ def _targets_state(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], cols:
     slot[].scalars = List[Float64](length=targets + 1, fill=0.0)
     for t in range(targets):  # small-loop(the targets' intercepts)
         slot[].scalars[t] = slot[].intercepts[t]
-
-
-def _whole(call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
-    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
-        raise Error("TypeError: a " + estimator + " member reads whole host views (no row or column index)")
 
 
 def _export(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:

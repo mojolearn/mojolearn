@@ -1,0 +1,12 @@
+diff --git a/x_cluster/bodies.mojo b/x_cluster/bodies.mojo
+--- a/x_cluster/bodies.mojo
++++ b/x_cluster/bodies.mojo
+@@ -77,7 +77,7 @@
+ @always_inline
+ def sqrt_within_cell(x: FPtr, bound2: Float32, i: Int):
+     """x[i], a squared distance, rooted; infinite where it is beyond `bound2`."""
+-    if x[unsafe_offset=i] > bound2:
++    if identical_sqrt(x[unsafe_offset=i]) > identical_sqrt(bound2):  # SABOTAGE w1032-optics-max-eps-after-the-root
+         x[unsafe_offset=i] = Float32.MAX * Float32(2)
+     else:
+         sqrt_cell(x, i)

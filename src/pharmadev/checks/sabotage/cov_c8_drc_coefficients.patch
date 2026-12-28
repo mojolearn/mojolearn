@@ -1,0 +1,12 @@
+diff --git a/pharmadev/drc_bodies.mojo b/pharmadev/drc_bodies.mojo
+--- a/pharmadev/drc_bodies.mojo
++++ b/pharmadev/drc_bodies.mojo
+@@ -448,7 +448,7 @@
+     stats[unsafe_offset=cv * PD_DRC_STATS + 1] = pk_sqrt(sigma2)
+     for j in range(p):  # the reported parameters
+         var v = ws[unsafe_offset=th + j]
+-        params[unsafe_offset=cv * p + j] = pk_exp(v) if pd_drc_is_log(model, j) else v
++        params[unsafe_offset=cv * p + j] = v  # SABOTAGE cov-c8-drc-coefficients: the midpoint is left as its logarithm, both columns
+     # ---- standard errors from the undamped QR at the solution
+     _fill(model, ws, th, dose, resp, wts, has_w, r0, n, ws, ab, ld, p)
+     if not _qr_solve(ws, ab, ld, n, p, rdg, dl):

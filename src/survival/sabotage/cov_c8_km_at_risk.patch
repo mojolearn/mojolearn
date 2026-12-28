@@ -1,0 +1,12 @@
+diff --git a/survival/km_words.mojo b/survival/km_words.mojo
+--- a/survival/km_words.mojo
++++ b/survival/km_words.mojo
+@@ -469,7 +469,7 @@
+             entered = pre[unsafe_offset=3 * (lo - 1)]
+             left = pre[unsafe_offset=3 * (lo - 1) + 1]
+             seen = pre[unsafe_offset=3 * (lo - 1) + 2]
+-        dst[unsafe_offset=3 * j] = wsub(entered, left)
++        dst[unsafe_offset=3 * j] = wsub(entered, seen)  # SABOTAGE cov-c8-km-at-risk: the censored subjects stay at risk, both columns
+         dst[unsafe_offset=3 * j + 1] = wsub(left, seen)
+         dst[unsafe_offset=3 * j + 2] = seen
+         return

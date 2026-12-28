@@ -130,9 +130,7 @@ def _name(classifier: Bool) -> String:
     return String("DummyClassifier") if classifier else String("DummyRegressor")
 
 
-def _not_fitted(estimator: String) raises:
-    raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate "
-        + "arguments before using this estimator.")
+from core.member_refusals import member_not_fitted as _not_fitted
 
 
 # ---------------------------------------------------------------- NEW

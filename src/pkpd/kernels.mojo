@@ -10,9 +10,7 @@ from pkpd.engine import PkOptions
 from pkpd.units import pk_expm_unit, pk_expm_affine_unit, pk_sim_unit
 
 
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _tid
 
 
 def pk_expm_kernel(a: FPtr, dst: FPtr, status: IPtr, ws: FPtr, piv: IPtr, b: Int32, n: Int32, words: Int32):

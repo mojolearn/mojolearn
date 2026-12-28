@@ -1,0 +1,13 @@
+{"source": "lane w1018 (2026-12-28), coverage group c5: the regression scores of feature_selection. Worked by hand from Pearson's formula and scikit-learn 1.9.1's F and p-values (feature_selection/_univariate_selection.py); no reference was run and none is this library's output. THE ORTHOGONAL COLUMNS: a = (-1, 1, -1, 1), b = (-1, -1, 1, 1) and a b = (1, -1, -1, 1), moved by 5, 0 and 2, against y = 10 + 3 a + 4 b = (3, 9, 11, 17): about their means the squares are 4, 4, 4 and 100 and the products 12, 16, 0, so r = 12 / 20, 16 / 20, 0. The fault arms: tools/identity_lanes/coverage_sabotage.tsv, block `# ---- lane w1018`.",
+ "lanes": [
+  {"lane": "identity.cov.fn_feature_selection.r_regression", "function": "feature_selection.r_regression", "profile": "identity",
+   "note": "THE ORTHOGONAL COLUMNS, by hand: 12 / sqrt(4 x 100) = 0.6, 16 / 20 = 0.8, 0 / 20 = 0. Fault arm cov-c5-pearson-halved: 0.3, 0.4: WRONG.",
+   "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 3, "data": [4, -1, 3, 6, -1, 1, 4, 1, 1, 6, 1, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [3, 9, 11, 17]}],
+   "expect": [{"name": "correlation", "values": [0.6, 0.8, 0.0], "tolerance": 1e-6}],
+   "expect_source": "by hand: Pearson's correlation of orthogonal columns, 12 / 20, 16 / 20 and 0 / 20"},
+  {"lane": "identity.cov.fn_feature_selection.f_regression", "function": "feature_selection.f_regression", "profile": "identity",
+   "note": "THE ORTHOGONAL COLUMNS, by hand: F = r^2 / (1 - r^2) x (4 - 2): 0.36 / 0.64 x 2 = 1.125, 0.64 / 0.36 x 2 = 32/9, 0. With 2 degrees of freedom Student's two-sided tail is 1 - |t| / sqrt(t^2 + 2), which is 1 - |r|: 0.4, 0.2, 1. Fault arm cov-c5-pearson-halved: 0.1978 for 1.125: WRONG.",
+   "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 3, "data": [4, -1, 3, 6, -1, 1, 4, 1, 1, 6, 1, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [3, 9, 11, 17]}],
+   "expect": [{"name": "f_statistic", "values": [1.125, 3.5555555555555554, 0.0], "tolerance": 1e-5}, {"name": "p_values", "values": [0.4, 0.2, 1.0], "tolerance": 1e-5}],
+   "expect_source": "by hand: F = r^2 / (1 - r^2) x 2 of r = 12/20 and 16/20, and the closed form of Student's tail at 2 degrees of freedom"}
+ ]}

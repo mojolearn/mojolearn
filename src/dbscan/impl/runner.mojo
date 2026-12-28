@@ -146,9 +146,9 @@ from dbscan.impl.sparse.detail.csr import (
     MAX_LABEL,
     weak_cc_batched,
 )
+from neighbors.impl.ball_cover.landmarks import rbc_n_landmarks
 from neighbors.impl.ball_cover.ball_cover import (
     rbc_build_index,
-    rbc_n_landmarks,
 )
 from core.device_plan import DevicePlan
 from dbscan.impl.multi_gpu import (
@@ -884,7 +884,7 @@ their code branches on is this Bool.
             if use_bm:
                 # D2: the count also writes the range's bit matrix
                 nnz1 = rbc_eps_pass_count_bitmap(
-                    ctx, rbc_xr, qb1, rbc_r, rbc_ip, rbc_c1, rbc_d1, rbc_rad,
+                    ctx, rbc_xr, qb1, rbc_r, rbc_ip, rbc_c1, rbc_rad,
                     ex_scan, vd, bm_buf, n_points, n_features, n_landmarks,
                     eps_radius,
                 )

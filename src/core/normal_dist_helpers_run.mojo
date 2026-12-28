@@ -14,6 +14,7 @@
 # same order); the inverse CDF's edges at 0 and 1 are now SciPy's -inf / +inf (the draw never asks for them).
 from std.memory import bitcast
 
+from core.splitmix64 import splitmix64_next
 from checks.numerics import pinned_mul_f64
 from core.d64_words import dw, dv
 from core.special_d64 import sd_erfc, sd_ndtr, sd_ndtri
@@ -37,15 +38,6 @@ def normal_cdf64(x: Float64) -> Float64:
 def normal_inv_cdf64(p: Float64) -> Float64:
     """The standard normal quantile (AS241) for 0 < p < 1: core/special_d64.mojo `sd_ndtri`."""
     return dv(sd_ndtri(dw(p)))
-
-
-@always_inline
-def _splitmix64(mut s: UInt64) -> UInt64:
-    s += UInt64(0x9E3779B97F4A7C15)
-    var z = s
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    return z ^ (z >> 31)
 
 
 @always_inline
@@ -85,7 +77,7 @@ def truncnorm_draws(mus_addr: Int, sig_addr: Int, n: Int, lo: Float64, hi: Float
         else:
             var pa = 0.0 if lo == neg_inf else normal_cdf64((lo - mu) / sigma)
             var pb = 1.0 if hi == pos_inf else normal_cdf64((hi - mu) / sigma)
-            var w = _splitmix64(s)
+            var w = splitmix64_next(s)
             var u = _m(Float64(w >> 11) + 0.5, 1.1102230246251565e-16)
             var pu = pa + _m(u, pb - pa)
             if pu <= 0.0:

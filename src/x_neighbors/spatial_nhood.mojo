@@ -40,6 +40,7 @@ from x_neighbors.spatial_ripley import RP_END
 from x_neighbors.spatial_ripley import RG_END, rp_grid_pays
 from x_neighbors.spatial_par import (
     SP_BOX_BLOCK, _cell_axis, _ring_cells, _ring_cell_of, _ring_last_of, _stop_of, _sp_grid, _sp_cells_max,
+    first_radius_within,
 )
 from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows  # lane w530-t3: the one distance body
 from checks.numerics import identical_sqrt, identical_mul64
@@ -342,9 +343,9 @@ def _co_pick(t: Int, g: GA):
 
 
 @always_inline
-def _co_dist(g: GA, a: Int, b: Int) -> Float32:
+def _co_dist2(g: GA, a: Int, b: Int) -> Float32:
     var xy = _f(g, C_XY)
-    return identical_sqrt(sqeuclidean_rows(xy, a * 2, xy, b * 2, 2))
+    return sqeuclidean_rows(xy, a * 2, xy, b * 2, 2)
 
 
 @always_inline
@@ -353,8 +354,8 @@ def _co_minmax(t: Int, g: GA):
     of the smallest and the largest)."""
     var p = _i(g, C_PICK)
     var a = Int(p.unsafe_load(0))
-    _f(g, C_MM).unsafe_store(0, _co_dist(g, a, Int(p.unsafe_load(1))))
-    _f(g, C_MM).unsafe_store(1, mul(_co_dist(g, a, Int(p.unsafe_load(2))), Float32(0.5)))
+    _f(g, C_MM).unsafe_store(0, identical_sqrt(_co_dist2(g, a, Int(p.unsafe_load(1)))))
+    _f(g, C_MM).unsafe_store(1, mul(identical_sqrt(_co_dist2(g, a, Int(p.unsafe_load(2)))), Float32(0.5)))
 
 
 @always_inline
@@ -374,15 +375,7 @@ def _co_rows(t: Int, g: GA):
     for y in range(n):
         if y == x:
             continue
-        var d = _co_dist(g, x, y)
-        var a = 0
-        var b = nl
-        while a < b:  # the first threshold at least d
-            var mid = (a + b) // 2
-            if thr.unsafe_load(1 + mid) < d:
-                a = mid + 1
-            else:
-                b = mid
+        var a = first_radius_within(thr, 1, nl, _co_dist2(g, x, y))
         if a < nl:
             var at = Int(labs.unsafe_load(y)) * nl + a
             row.unsafe_store(at, row.unsafe_load(at) + Int32(1))
@@ -555,15 +548,7 @@ def _cg_rows(t: Int, g: GA):
                 var y = Int(perm.unsafe_load(pos))
                 if y == x:
                     continue
-                var d = _co_dist(g, x, y)
-                var a = 0
-                var b = nl
-                while a < b:  # the first threshold at least d
-                    var mid = (a + b) // 2
-                    if thr.unsafe_load(1 + mid) < d:
-                        a = mid + 1
-                    else:
-                        b = mid
+                var a = first_radius_within(thr, 1, nl, _co_dist2(g, x, y))
                 if a < nl:
                     var at = Int(labs.unsafe_load(y)) * nl + a
                     row.unsafe_store(at, row.unsafe_load(at) + Int32(1))

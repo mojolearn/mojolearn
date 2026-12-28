@@ -46,13 +46,15 @@ optbinning's); (4) the state table is max_n_bins x max_n_prebins^2 x 2 words per
 """
 from std.memory import bitcast
 from std.math import nan
-from checks.numerics import ftz, portable_log1pf, identical_ndtri
+from checks.numerics import ftz, identical_ndtri
+from core.softplus32 import softplus32 as _softplus
 from x_prep.common import key, canon
 from x_prep.prims import add, sub, mul, div, logf, expf, sqrtf
 from x_prep.prims import quantile_lerp_frac  # audit w530-t20a: the one interpolation body (sc_lerp folded onto it)
 from x_prep.common import F32_MAX
 from x_prep.prims import _f32  # audit w956a: out of x_prep/markers.mojo, whose units this file does not run
 from core.d64_words import dfrom_f32, dge, dle
+from core.heap_words import heap_sort_ascending
 from core.d64_words import D64, D64_HALF, D64_ONE, D64_ZERO, dabs, dadd, dceil_int, ddiv, deq, dfloor, dfrom_int, dgt, dlt, dmul, dsub, dto_f32, dto_int
 # (lane w962) the KS tests' words alone: their tails, which read a law, are the stage of x_prep/ks_tail.mojo, so an edit of a law
 # does not rebuild what compiles this file. The names are imported back for this module's importers
@@ -220,39 +222,9 @@ def sc_key_value(k: UInt32) -> Float32:
 
 
 @always_inline
-def _sift_u64(u: ScU, base: Int, start: Int, n: Int):
-    var root = start
-    while True:
-        var child = 2 * root + 1
-        if child >= n:
-            return
-        if child + 1 < n and u[unsafe_offset=base + child] < u[unsafe_offset=base + child + 1]:
-            child += 1
-        if u[unsafe_offset=base + root] < u[unsafe_offset=base + child]:
-            var tmp = u[unsafe_offset=base + root]
-            u[unsafe_offset=base + root] = u[unsafe_offset=base + child]
-            u[unsafe_offset=base + child] = tmp
-            root = child
-        else:
-            return
-
-
-@always_inline
 def sc_heap_sort_u64(u: ScU, base: Int, n: Int):
     """In-place heapsort of u[base : base + n] ascending (integer keys: one order, one answer)."""
-    if n < 2:
-        return
-    var start = n // 2 - 1
-    while start >= 0:
-        _sift_u64(u, base, start, n)
-        start -= 1
-    var end = n - 1
-    while end > 0:
-        var tmp = u[unsafe_offset=base]
-        u[unsafe_offset=base] = u[unsafe_offset=base + end]
-        u[unsafe_offset=base + end] = tmp
-        _sift_u64(u, base, 0, end)
-        end -= 1
+    heap_sort_ascending[DType.uint64](u.unsafe_offset(base), n)
 
 
 # audit w530-t20a: `sc_lerp` (numpy's `_lerp`, a second copy of the interpolation) deleted; its two callers call
@@ -2124,14 +2096,6 @@ def sc_logit_entries(k: Int) -> Int:
 @always_inline
 def sc_logit_chunks(n: Int) -> Int:
     return (n + SC_LOGIT_CHUNK - 1) // SC_LOGIT_CHUNK
-
-
-@always_inline
-def _softplus(v: Float32) -> Float32:
-    """ln(1 + e^v) without overflow: max(v, 0) + log1p(e^-|v|)."""
-    var av = abs(v)
-    var base = v if v > Float32(0) else Float32(0)
-    return add(base, ftz(portable_log1pf(expf(sub(Float32(0), av)))))
 
 
 @always_inline

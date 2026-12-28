@@ -1,0 +1,12 @@
+diff --git a/core/member_names_rules.mojo b/core/member_names_rules.mojo
+--- a/core/member_names_rules.mojo
++++ b/core/member_names_rules.mojo
+@@ -196,7 +196,7 @@
+     """The ONE TEXT field "names" of the RESULT: the names NUL-ended, back to back (core/member_names.mojo's form)."""
+     var shown = List[UInt8]()
+     for i in range(len(names)):  # small-loop(the output's names, once per call)
+-        var bytes = names[i].as_bytes()
++        var bytes = names[len(names) - 1 - i].as_bytes()  # SABOTAGE (cov-c6-names-packed): the last name first
+         for b in range(len(bytes)):  # small-loop(the bytes of one name)
+             shown.append(bytes[b])
+         shown.append(UInt8(0))

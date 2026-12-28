@@ -49,6 +49,7 @@ from core.soft_f64 import (
     sf64_lt, sf64_mul, sf64_neg, sf64_sub, sf64_to_f32,
 )
 from xtrees.fold_order import FOLD_CHUNK, fold_chunks, fold_tree_device
+from xtrees.glue_abi import OVO_VOTE_BY_NUMBER
 from xtrees.exact_sum import ES_FLAGS, ES_LIMBS, ES_NAN, ES_NINF, ES_PINF, ES_TPB, _es_blocks, es_partial_kernel
 from xtrees.ops import EXACT_SUM_LIMBS, WS_CHUNK, draw, stream_base
 from xtrees.ops_device import OPS_TPB, _blocks, _compact_device, _ctx, cnt_scan_step_kernel
@@ -1508,6 +1509,19 @@ def _ovo_pair(i: Int, j: Int, k: Int) -> Int:
 
 
 @always_inline
+def _ovo_said(codes: MutPointer[Int32, MutAnyOrigin], confs: MutPointer[UInt32, MutAnyOrigin], at: Int) -> Int32:
+    """The code a pair's estimator predicted; for OVO_VOTE_BY_NUMBER, a regressor's, its number `confs[at]` where that is
+    0 or 1, and no code where it is another number (scikit-learn compares the predictions with 0 and 1)."""
+    var said = codes.unsafe_load(at)
+    if said != OVO_VOTE_BY_NUMBER:
+        return said
+    var word = confs.unsafe_load(at)
+    if word == UInt32(0x3F800000):  # 1.0
+        return Int32(1)
+    return Int32(0) if (word & UInt32(0x7FFFFFFF)) == UInt32(0) else said  # (0.0 and -0.0)
+
+
+@always_inline
 def ovo_vote_row(codes: MutPointer[Int32, MutAnyOrigin], confs: MutPointer[UInt32, MutAnyOrigin], n: Int, k: Int,
                  r: Int, res: MutPointer[UInt64, MutAnyOrigin]):
     """`_ovr_decision_function` of row r: pair p's predicted code (codes[p * n + r]: 0 votes for its first class, 1
@@ -1520,12 +1534,12 @@ def ovo_vote_row(codes: MutPointer[Int32, MutAnyOrigin], confs: MutPointer[UInt3
         for i in range(c):
             var p = _ovo_pair(i, c, k)
             s = sf64_add(s, sf64_from_f32(bitcast[DType.float32](confs.unsafe_load(p * n + r))))
-            if codes.unsafe_load(p * n + r) == 1:
+            if _ovo_said(codes, confs, p * n + r) == 1:
                 votes += 1
         for j in range(c + 1, k):
             var p = _ovo_pair(c, j, k)
             s = sf64_sub(s, sf64_from_f32(bitcast[DType.float32](confs.unsafe_load(p * n + r))))
-            if codes.unsafe_load(p * n + r) == 0:
+            if _ovo_said(codes, confs, p * n + r) == 0:
                 votes += 1
         var den = sf64_mul(_SF64_THREE, sf64_add(s & _SF64_MAGNITUDE, SF64_ONE))
         res.unsafe_store(r * k + c, sf64_add(sf64_from_int(votes), sf64_div(s, den)))

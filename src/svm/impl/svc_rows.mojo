@@ -10,6 +10,7 @@ of `svc_epilogue.mojo` says what changed and why.
 """
 
 from std.memory import bitcast
+from core.splitmix64 import splitmix64
 
 from core.soft_f64 import (
     SF64_SIGN,
@@ -492,11 +493,7 @@ def platt_solve[T: PlattSums](mut src: T, n: Int) raises -> Tuple[UInt64, UInt64
 @always_inline
 def shuffle_seed32(seed: UInt64) -> UInt32:
     """The Feistel key: the low 32 bits of one SplitMix64 step of `seed`."""
-    var z = seed + UInt64(0x9E3779B97F4A7C15)
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    z ^= z >> 31
-    return UInt32(z & UInt64(0xFFFFFFFF))
+    return UInt32(splitmix64(seed) & UInt64(0xFFFFFFFF))
 
 
 @always_inline

@@ -1,0 +1,39 @@
+diff --git a/mcrisk/copula.mojo b/mcrisk/copula.mojo
+--- a/mcrisk/copula.mojo
++++ b/mcrisk/copula.mojo
+@@ -343,7 +343,7 @@
+         else:
+             var c0 = prm[unsafe_offset=2 * d * d + 2]
+             var main = mc_m(mc_m(Float32(0.5), mc_a(df, Float32(d))), mc_log(mc_a(Float32(1), mc_q(qf, df))))
+-            var tails = mc_m(mc_m(Float32(0.5), mc_a(df, Float32(1))), marg)
++            var tails = mc_m(mc_m(Float32(0.5), df), marg)  # SABOTAGE cov-c8-copula-terms: the margins' power without its 1, both columns
+             y_out = mc_a(mc_s(mc_s(c0, half_logdet), main), tails)
+     elif family == COP_CLAYTON:
+         var theta = prm[unsafe_offset=0]
+@@ -362,7 +362,7 @@
+                 pw = mc_a(pw, mc_pow(data[unsafe_offset=at + j], -theta))
+             var base = mc_a(mc_s(pw, Float32(d)), Float32(1))
+             y_out = mc_s(mc_s(lead, mc_m(mc_a(Float32(1), theta), logs)),
+-                       mc_m(mc_a(Float32(d), mc_q(Float32(1), theta)), mc_log(base)))
++                       mc_m(Float32(d), mc_log(base)))  # SABOTAGE cov-c8-copula-terms: Clayton's power without 1 / theta
+     elif family == COP_GUMBEL:
+         var theta = prm[unsafe_offset=0]
+         var u = data[unsafe_offset=at]
+@@ -377,7 +377,7 @@
+             y_out = mc_a(mc_a(mc_a(-a, -mc_log(u)), -mc_log(v)), mc_m(mc_s(theta, Float32(1)),
+                                                                    mc_a(mc_log(x), mc_log(y))))
+             y_out = mc_a(y_out, mc_m(mc_s(mc_q(Float32(2), theta), Float32(2)), mc_log(s)))
+-            y_out = mc_a(y_out, mc_log(mc_a(Float32(1), mc_q(mc_s(theta, Float32(1)), a))))
++            y_out = mc_a(y_out, mc_log(mc_a(Float32(1), a)))  # SABOTAGE cov-c8-copula-terms: Gumbel's last factor turned over
+     else:
+         # Frank through one scaled body for both tasks (audit-o3, 2026-12-05): with t = |theta|, w = 1 - v,
+         # A = 1 - e^{-t v}, B = 1 - e^{-t w} (by mc_expm1) and d = u - v (theta > 0) or u - w (theta < 0),
+@@ -437,7 +437,7 @@
+         var br = mc_a(big_a, mc_m(g, big_b)) if first else mc_a(mc_m(g, big_a), big_b)
+         var lbr = mc_log(br)
+         if task == COP_CDF:
+-            var tail = mc_q(mc_s(lbr, prm[unsafe_offset=2]), t)
++            var tail = mc_s(lbr, prm[unsafe_offset=2])  # SABOTAGE cov-c8-copula-terms: Frank's logarithm not divided by theta
+             if pos:
+                 y_out = mc_s(u if first else v, tail)
+             else:

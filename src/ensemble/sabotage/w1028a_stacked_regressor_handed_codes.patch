@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -5670,7 +5670,7 @@
+     for u in range(bases):  # driver-loop: over the stacked members (admission, once each)
+         if _stack_regresses(slot, u):
+             _add(slot, full, u, 0, numbers, weights, index, n if index != 0 else 0)
+-            full.number_target()
++            # SABOTAGE w1028a-stacked-regressor-handed-codes: a stacked regressor is told that its targets are class codes
+             continue
+         _add(slot, full, u, k, y, weights, index, n if index != 0 else 0)
+     if door_folds:

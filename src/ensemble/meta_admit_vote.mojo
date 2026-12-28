@@ -264,6 +264,10 @@ def _admit_stack(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPacked, k
                 return _refused(kind, cap, other^, made, nested)
         var method = _stack_method(method_text, made[at], classifier)
         stack_kinds.append(method)
+        # a regressor in a StackingClassifier is fitted on y's codes as numbers and its predictions are stacked
+        if classifier and _of_type(made[at], False) and meta_nested_serves(
+                made[at], MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | _stack_need(method), False):
+            continue
         # a class_weight dict: over the codes (lane nested-meta P3 b; was `_cw_dict_refusal`)
         if not meta_nested_serves(made[at], base | _stack_need(method), classifier):
             var refusal = _unserved(e, made[at], "a stacked member must be a " + role + " with a native fit, predict and "
@@ -302,13 +306,15 @@ def _admit_ovr(e: SchemaEstimator, given: SchemaGiven, cap: Int, mut nested: Lis
     _clone(_handle(base), made)
     # a class_weight dict: over each unit's labels 0 / 1 (lane nested-meta P3 b; was `_cw_dict_refusal`)
     var decision = _class_has(made[0], "decision_function")
-    if not meta_nested_serves(made[0], MEMBER_CAN_FIT | MEMBER_CAN_CLASSIFIER, True):
-        var refusal = _unserved(e, made[0], String("the base must be a classifier with a native fit, or an estimator whose ")
-            + "fit reads no target")
+    # a regressor (multiclass.py `_predict_binary`: its predictions are the scores): the plan's flag word
+    var regressor = _of_type(made[0], False) and meta_nested_serves(made[0], MEMBER_CAN_FIT | MEMBER_CAN_PREDICT, False)
+    if not regressor and not meta_nested_serves(made[0], MEMBER_CAN_FIT | MEMBER_CAN_CLASSIFIER, True):
+        var refusal = _unserved(e, made[0], String("the base must be a classifier or a regressor with a native fit, or an ")
+            + "estimator whose fit reads no target")
         return _refused(META_OVR, cap, refusal^, made, nested)
-    var words: List[Float64] = [1.0 if decision else 0.0]  # META_OVR_DECISION
-    return _admitted(META_OVR, 0.0, 0, cap, made, List[Float64](), List[Int](), words^, String(""), nested,
-                     MselSplitSpec())
+    var words: List[Float64] = [1.0 if decision and not regressor else 0.0]  # META_OVR_DECISION
+    return _admitted(META_OVR, 1.0 if regressor else 0.0, 0, cap, made, List[Float64](), List[Int](), words^, String(""),
+                     nested, MselSplitSpec())
 
 
 def _admit_calibrated(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPacked, cap: Int,

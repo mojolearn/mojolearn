@@ -19,8 +19,8 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz
 from core.identity_trace import IdentityTrace
 from x_cnn.ops import conv_params, pool_params, CP_OH, CP_OW, PP_OH, PP_OW
 from x_cnn.checks.oracle import (
-    o_col2im, o_conv_dw, o_bn_stats, o_dropout_mask, o_spmm, o_softmax, o_maxpool, o_avgpool, o_sgd, o_gcn_norm,
-    o_pad_bwd, o_adapt_avg_bwd, o_adapt_max_fwd, o_sage_max_bwd, o_l2norm, o_adam,
+    o_col2im, o_conv_dw, o_bn_stats, o_dropout_mask, o_spmm, o_softmax, o_maxpool, o_avgpool, o_gcn_norm,
+    o_pad_bwd, o_adapt_avg_bwd, o_adapt_max_fwd, o_sage_max_bwd, o_l2norm,
 )
 import x_cnn.device as D
 import autograd.kernels.cnn as DB
@@ -254,14 +254,6 @@ def main() raises:
            o_avgpool(ax, pnc, ph, pw, 3, 2, 1, POH, POW, True),
            D.avgpool2d_forward_device(ax, pprm), Hh.avgpool2d_forward_host(ax, pprm), tr)
 
-    # ---- 5709 SGD contraction.
-    var sw = _fixture(257, 14)
-    var sg = _fixture(257, 15)
-    var sv = _fixture(257, 16)
-    var hy: List[Float32] = [Float32(0.05), Float32(0.9), Float32(1e-3), Float32(0), Float32(0), Float32(0)]
-    _check("5709_sgd_fma", o_sgd(sw, sg, sv, hy[0], hy[1], hy[2], False), o_sgd(sw, sg, sv, hy[0], hy[1], hy[2], True),
-           D.sgd_device(sw, sg, sv, hy), Hh.sgd_host(sw, sg, sv, hy), tr)
-
     # ---- 5711 pad backward, every mode that folds more than one position (reflect, replicate, circular).
     for mode in range(1, 4):
         var pn = 2; var pc = 2; var PH0 = 3; var PW0 = 4
@@ -340,20 +332,4 @@ def main() raises:
     _check("5714_l2norm_fold", o_l2norm(lx, ln, lf, False), o_l2norm(lx, ln, lf, True),
            _slice(D.graph_op_device(lx, lx, laux, lcsr, lp, 2), 0, ln * lf),
            _slice(Hh.graph_op_host(lx, lx, laux, lcsr, lp, 2), 0, ln * lf), tr)
-
-    # ---- 5715 Adam (step 3 scalars) and AdamW.
-    var aw = _fixture(257, 34)
-    var agr = _fixture(257, 35)
-    var amv = _fixture(514, 36)
-    for k in range(514):
-        if k >= 257:
-            amv[k] = amv[k] * amv[k]
-    for decoupled in range(2):
-        # beta2 = 0.75 so the two terms of v's update are comparable and the fused spelling separates
-        var ah: List[Float32] = [Float32(0.0022), Float32(0.1), Float32(0.75), Float32(0.25), Float32(1e-8),
-                                 Float32(0.0547), Float32(0.01), Float32(decoupled), Float32(0.99998)]
-        var got_d = D.adam_device(aw, agr, amv, ah)
-        var got_h = Hh.adam_host(aw, agr, amv, ah)
-        _check("5715_adam_" + String(decoupled), o_adam(aw, agr, amv, ah, False), o_adam(aw, agr, amv, ah, True),
-               got_d, got_h, tr)
     print("PASS x_cnn seams_check")

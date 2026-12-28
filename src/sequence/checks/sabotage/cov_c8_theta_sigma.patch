@@ -1,0 +1,12 @@
+diff --git a/sequence/forecast_interval.mojo b/sequence/forecast_interval.mojo
+--- a/sequence/forecast_interval.mojo
++++ b/sequence/forecast_interval.mojo
+@@ -110,7 +110,7 @@
+     for i in range(first, n):
+         var d = sub(ld(e, i), mean)
+         ss = fma3(d, d, ss)
+-    var sigma = _sqrt(_div(ss, Float32(count - 1)))
++    var sigma = _sqrt(_div(ss, Float32(count)))  # SABOTAGE cov-c8-theta-sigma: the errors' variance over their number, both columns
+     if a.i4 != 0:
+         for i in range(n):
+             var v = ld(states, 5 * i + 4)

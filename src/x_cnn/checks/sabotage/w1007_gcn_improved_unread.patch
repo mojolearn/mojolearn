@@ -1,0 +1,12 @@
+diff --git a/x_cnn/graph_layer_run.mojo b/x_cnn/graph_layer_run.mojo
+--- a/x_cnn/graph_layer_run.mojo
++++ b/x_cnn/graph_layer_run.mojo
+@@ -192,7 +192,7 @@ def gcn_graph_from_weights[C: GraphCalls](mut calls: C, edges: GraphEdges, weights
+         var dso = calls.alloc_i32(t)
+         var wo = calls.alloc_f32(t)
+         var k = calls.gcn_loops(calls.address(src), calls.address(dst), calls.address(w), calls.address(so),
+-                                calls.address(dso), calls.address(wo), n, e, improved)
++                                calls.address(dso), calls.address(wo), n, e, False)  # SABOTAGE w1007-gcn-improved-unread
+         src = calls.alloc_i32(k + n)
+         dst = calls.alloc_i32(k + n)
+         var kept_w = calls.alloc_f32(k + n)

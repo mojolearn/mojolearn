@@ -4,17 +4,8 @@
 """THE ARRANGEMENTS OF A PERMUTATION TEST (moved unchanged out of x_prep/stats_tests.mojo by lane w810, 2026-12-23, so that
 x_prep/stats_nulls.mojo reads them too): the exact binomial coefficients and one replicate's split of N pooled places in two
 groups. A leaf: integers and the resample family's position map alone; no state, no allocation, no launch."""
+from core.gcd import gcd_int as _gcd
 from core.resample_index_map import draw_row_index
-
-
-def _gcd(a: Int, b: Int) -> Int:
-    var x = a
-    var y = b
-    while y != 0:
-        var r = x % y
-        x = y
-        y = r
-    return x
 
 
 def st_binom(big: Int, m: Int) -> Int:

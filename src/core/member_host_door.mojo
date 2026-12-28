@@ -213,7 +213,8 @@ from core.seam_front_words import PrepSplitsHeld, SEQUENTIAL_LAYERS_QUERY
 comptime _NB_RADIUS_CLASSIFIER = 4
 from core.member_label_one import member_label_one_at, member_label_words  # the linear classifiers' `scoring`
 from core.member_score_labels import member_score_numbers  # their `score` of labels the fit did not see (lane w999)
-from core.msel_scorer_words import msel_scorer_regression, msel_scorer_row
+from core.msel_scorer_words import msel_scorer_code, msel_scorer_regression, msel_scorer_row, SCORER_ACCURACY
+from core.meta_words import META_PIPE_CLASSIFIER  # `_final_step_scorer`
 from core.host_parallel import host_parallelize
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_f32_strided
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
@@ -252,6 +253,7 @@ from core.member_schema import schema_check_missing_none  # lane w6-core: a fit 
 from core.member_schema import schema_outputs_absent  # a method output's "when" on the call's finals
 from core.member_schema import _truthy  # the reader's truth of a value (sparse_output, dense_output)
 from core.sparse_result import csr_values_as, dense_csr_result, sparse_csr_result  # a transform's rows as a CSR answer
+from core.sparse_result import held_result_csr  # a fit's own rows as one
 from core.member_device_io import member_device_dst, member_handoff_entries, member_handoff_free, member_handoff_new
 from core.member_abi import member_answers_sparse
 from core.member_schema_types import (
@@ -1015,6 +1017,22 @@ def _nested_stage(record: MemberSchemaRecord, stage: Int, at: SchemaAt) raises:
         # read in place (lane LOOP-SPINE: was a whole build of the nested estimator per stage per fit)
         var nested_e = schema_estimator_ref(record.nested_index[n])
         schema_check_at(nested_e[], record.nested_keys[n], record.nested_values[n], stage, True, at)
+
+
+def _final_step_scorer(plan: MemberPlan, record: MemberSchemaRecord) raises -> Int:
+    """The scorer (core/msel_scorer_words.mojo) that a Pipeline's `score` runs when its last step is a
+    LogisticRegressionCV with a `scoring`: that estimator's own score. 0 for every other state, and for the accuracy, which
+    a label the fit did not see is only a miss of. One family compare for a leaf, a few more for a Pipeline's score."""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) == 0 or Int(plan.params[0]) != META_PIPE_CLASSIFIER:
+        return 0
+    var u = len(record.nested_index) - 1
+    if u < 0 or record.nested_index[u] < 0 or schema_estimator_ref(record.nested_index[u])[].name != "LogisticRegressionCV":
+        return 0
+    for k in range(len(record.nested_keys[u])):  # small-loop(the last step's named values)
+        if record.nested_keys[u][k] == "scoring" and record.nested_values[u][k].kind == SCHEMA_VALUE_TEXT:
+            var code = msel_scorer_code(record.nested_values[u][k].text, True)
+            return code if code > SCORER_ACCURACY else 0
+    return 0
 
 
 def _meta_nonfinite_refuse(error: Error, record: MemberSchemaRecord) raises:
@@ -2722,11 +2740,15 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
             call.y.given()):
         member_labels_codes(record.labels[0], call.y, est, codes)
         var scorer_at = member_label_one_at(plan.family, record.kind) - 1
-        if (scorer_at > 0 and scores and len(record.fit_words) > scorer_at and record.fit_words[scorer_at] != 0.0):
+        var scorer = _final_step_scorer(plan, record) if scores else 0
+        if scorer_at > 0 and scores and len(record.fit_words) > scorer_at:
+            scorer = Int(record.fit_words[scorer_at])
+        if scorer != 0:
             # (lane w999) LogisticRegressionCV's `scoring`, whose metric reads the labels the fit did not see too
-            # (core/member_score_labels.mojo). One family compare for every other labelled score
+            # (core/member_score_labels.mojo), itself or at a Pipeline's end. One family compare for every other
+            # labelled score
             label_numbers = member_score_numbers(record.labels[0], given_labels, codes,
-                                                 msel_scorer_regression(msel_scorer_row(Int(record.fit_words[scorer_at]))), est)
+                                                 msel_scorer_regression(msel_scorer_row(scorer)), est)
             call.labels_told = MemberMatrix(Int(label_numbers.unsafe_ptr()), len(label_numbers), 1, MEMBER_F64)
         call.y = MemberMatrix(Int(codes.unsafe_ptr()), len(codes), 1, MEMBER_I32)
     elif (mask & MEMBER_Y_AS_GIVEN) == 0:
@@ -4933,6 +4955,19 @@ def _dense_as_csr_in[D: DType](plan: MemberPlan, record: MemberSchemaRecord, ope
     call.dst = MemberMatrix()
     dense_csr_result(result, dense, rows, cols)
     _csr_form(result)
+
+
+def member_host_held_csr(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, state: Int, held: ResultArray,
+                         mut result: List[ResultArray]) raises -> Bool:
+    """A FIT OUTPUT THE FIT HELD (core/member_abi.mojo MEMBER_FIT_OUTPUT_HELD) of a composition whose transform is a sparse
+    matrix (`member_host_csr_asked`: a FeatureUnion or a ColumnTransformer with a OneHotEncoder beside a TargetEncoder, a
+    Pipeline that ends in an encoder after one): the nonzero entries of `held`, appended to `result` in the form its
+    transform answers. False, nothing appended, for every other. Once per such fit."""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE or not member_host_csr_asked(plan, record, operation, state):
+        return False
+    held_result_csr(held, result)
+    _csr_form(result)
+    return True
 
 
 def _csr_appended(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut result: List[ResultArray]) raises:

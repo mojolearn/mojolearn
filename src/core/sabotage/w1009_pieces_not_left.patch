@@ -1,6 +1,6 @@
 --- a/core/function_call.mojo
 +++ b/core/function_call.mojo
-@@ -3913,7 +3913,8 @@
+@@ -3917,7 +3917,8 @@
                      # lane w1009 (lane w1001's entry; module note FUNCTION_LATE_PIECES): the "as_item" piece of an item
                      # that lies on the device is left to the entry: address 0, capacity 0, and a buffer of eight bytes
                      # nothing reads, so that every item keeps its place in `item_buffer_of`. A lent call only

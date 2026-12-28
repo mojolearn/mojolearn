@@ -30,36 +30,18 @@ comptime ACT_SOFTMAX = 4
 
 def op_act(t: Int, a: Args):
     """p0[t] = act(p0[t]); i0 activation (not softmax)."""
-    var z = ld(a.p0, t)
-    var k = a.i0
-    if k == ACT_LOGISTIC:
-        z = ftz(identical_sigmoid(z))
-    elif k == ACT_TANH:
-        z = ftz(identical_tanh(z))
-    elif k == ACT_RELU:
-        z = z if z > Float32(0.0) else Float32(0.0)
-    st(a.p0, t, z)
+    st(a.p0, t, act_value(ld(a.p0, t), a.i0))
 
 
 def op_act_bwd(t: Int, a: Args):
     """p0[t] (delta) *= act'(p1[t]) written through the activation's output,
     the reference's inplace_*_derivative; i0 activation."""
-    var d = ld(a.p0, t)
-    var z = ld(a.p1, t)
-    var k = a.i0
-    if k == ACT_LOGISTIC:
-        d = mul(mul(d, z), sub(Float32(1.0), z))
-    elif k == ACT_TANH:
-        d = mul(d, sub(Float32(1.0), mul(z, z)))
-    elif k == ACT_RELU:
-        if z == Float32(0.0):
-            d = Float32(0.0)
-    st(a.p0, t, d)
+    st(a.p0, t, act_bwd_value(ld(a.p0, t), ld(a.p1, t), a.i0))
 
 
 # The in-register forms (lane ag-pass3-impl; the header is in
-# sequence/mlp.mojo, "the tape's in-register epilogue"): the bodies below are
-# op_act's and op_act_bwd's verbatim, on values.
+# sequence/mlp.mojo, "the tape's in-register epilogue"): the one body of each,
+# which op_act and op_act_bwd store.
 @always_inline
 def act_value(z_in: Float32, k: Int) -> Float32:
     """op_act's body on a value: act(z), activation code k (not softmax)."""

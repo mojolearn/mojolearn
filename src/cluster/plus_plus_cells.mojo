@@ -129,12 +129,14 @@ def ff_elem(mode: Int, a: FPtr, b: FPtr, c: FPtr, t: Int) -> FF:
         return FF(ftz(a[unsafe_offset=t]), Float32(0))
     if mode == FM_SQRT:
         return FF(identical_sqrt(a[unsafe_offset=t]), Float32(0))
+    # (a product's operands are flushed first: the Apple GPU reads a subnormal weight as zero, and another column's
+    # product of it with a large value is a normal number)
     if mode == FM_PROD:
-        return two_prod(a[unsafe_offset=t], b[unsafe_offset=t])
+        return two_prod(ftz(a[unsafe_offset=t]), ftz(b[unsafe_offset=t]))
     if mode == FM_MIN:
         return FF(ftz(_min_sel(a[unsafe_offset=t], b[unsafe_offset=t])), Float32(0))
     if mode == FM_WMIN:
-        return two_prod(c[unsafe_offset=t], _min_sel(a[unsafe_offset=t], b[unsafe_offset=t]))
+        return two_prod(ftz(c[unsafe_offset=t]), ftz(_min_sel(a[unsafe_offset=t], b[unsafe_offset=t])))
     if mode == FM_SQDIFF:
         var e = ftz(a[unsafe_offset=t] - b[unsafe_offset=t])
         return two_prod(e, e)

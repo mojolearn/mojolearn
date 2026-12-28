@@ -57,13 +57,13 @@ from x_cnn.ops import (
     PP_N, PP_C, PP_H, PP_W, PP_OH, PP_OW,
     maxpool_fwd_at, maxpool_bwd_at, avgpool_fwd_at, avgpool_bwd_at, relu_maxpool_fwd_at, pool_relu_rows_bwd_at,
     conv_out_val, pool_relu_row_val, bn_mean_row, BN_MEAN, BN_VAR, BN_INVSTD, BN_SUMG, BN_SUMGX,
-    relu_fwd_at, relu_bwd_at, relu_val, conv_relu_out_at, add_at, bias_rows_at, linear_bias_val, softmax_xent_row_at, seq_mean, sgd_at,
+    relu_fwd_at, relu_bwd_at, relu_val, conv_relu_out_at, add_at, bias_rows_at, linear_bias_val, softmax_xent_row_at, seq_mean,
     bn_eval_stats_at, bn_apply_at, bn_running_at, bn_bwd_dx_at, bn_bwd_eval_dx_at,
     dropout2d_at, mul_at, spmm_at, gcn_deg_at, gcn_norm_at,
     BN_FOLD_BLOCK, bn_fold_blocks, bn_blk_sum_at, bn_blk_mean_at, bn_blk_sq_at, bn_blk_var_at,
     bn_blk_red_at, bn_blk_red_fin_at, DROPOUT2D_CH_MASK, dropout2d_chan_at, dropout2d_apply_at,
     pad_fwd_at, pad_bwd_at, adapt_avg_fwd_at, adapt_avg_bwd_at, adapt_max_fwd_at, adapt_max_bwd_at,
-    sage_max_fwd_at, sage_max_bwd_at, l2norm_fwd_at, l2norm_bwd_at, adam_at,
+    sage_max_fwd_at, sage_max_bwd_at, l2norm_fwd_at, l2norm_bwd_at,
     chan_slice_at, chan_place_at,
 )
 # lane fix-n1-lm-neural (2026-10-04): the blocked adaptive average fold (audit B9)
@@ -1580,40 +1580,6 @@ def softmax_xent_device(logits: List[Float32], labels: List[Int32], n: Int, k: I
     return out^
 
 
-def sgd_into[resident: Bool = False](w: FP, g: FP, v: FP, hyper: List[Float32], n: Int) raises:
-    """In place: w and the momentum buffer v."""
-    var ctx = cnn_ctx()
-    var dw = put[resident](ctx, 0, w, n)
-    var dg = put[resident](ctx, 1, g, n)
-    var dv = put[resident](ctx, 2, v, n)
-    var dh = put_hyper(ctx, 3, hyper)
-    var prm: List[Int32] = [Int32(n)]
-    var dp = put_prm(ctx, 4, prm)
-    launch[sgd_at](ctx, fp(dw), fp(dg), fp(dv), fp(dh), ip(dp), ip(dp), n)
-    fetch[resident](ctx, dw, w, n)
-    fetch[resident](ctx, dv, v, n)
-    ctx.synchronize()
-    _ = prm^
-    _ = dw^
-    _ = dg^
-    _ = dv^
-    _ = dh^
-    _ = dp^
-    _ = ctx^
-
-
-def sgd_device(w: List[Float32], g: List[Float32], v: List[Float32], hyper: List[Float32]) raises -> List[Float32]:
-    """[w' | v'] (the List form, for the seam check)."""
-    var n = len(w)
-    var sw = w.copy()
-    var sg = g.copy()
-    var sv = v.copy()
-    sgd_into(lp(sw), lp(sg), lp(sv), hyper, n)
-    sw.extend(sv^)
-    _ = sg^
-    return sw^
-
-
 # lane/cnn-apple2: BatchNorm's per-channel folds (x_cnn/ops.mojo bn_stats_at,
 # bn_bwd_red_at) are serial chains, 64 threads each walking N*HW words one
 # dependent load at a time (23 ms for 64 x 64 x 32 x 32 on the M4 Pro). Here
@@ -2415,71 +2381,6 @@ def chan_copy_m(a: List[Int], dev: Int, prm: List[Int32], place: Bool) raises:
     _ = ds^
     _ = dp^
     _ = dd^
-    _ = ctx^
-
-
-def adam_into[resident: Bool = False](w: FP, g: FP, mv: FP, hyper: List[Float32], n: Int) raises:
-    """In place: w and mv = [m (n) | v (n)]."""
-    var ctx = cnn_ctx()
-    var dw = put[resident](ctx, 0, w, n)
-    var dg = put[resident](ctx, 1, g, n)
-    var dm = put[resident](ctx, 2, mv, 2 * n)
-    var dh = put_hyper(ctx, 3, hyper)
-    var prm: List[Int32] = [Int32(n)]
-    var dp = put_prm(ctx, 4, prm)
-    launch[adam_at](ctx, fp(dw), fp(dg), fp(dm), fp(dh), ip(dp), ip(dp), n)
-    fetch[resident](ctx, dw, w, n)
-    fetch[resident](ctx, dm, mv, 2 * n)
-    ctx.synchronize()
-    _ = prm^
-    _ = dw^
-    _ = dg^
-    _ = dm^
-    _ = dh^
-    _ = dp^
-    _ = ctx^
-
-
-def adam_device(w: List[Float32], g: List[Float32], mv: List[Float32], hyper: List[Float32]) raises -> List[Float32]:
-    """[w' | mv'] (the List form, for the seam check)."""
-    var n = len(w)
-    var sw = w.copy()
-    var sg = g.copy()
-    var sm = mv.copy()
-    adam_into(lp(sw), lp(sg), lp(sm), hyper, n)
-    sw.extend(sm^)
-    _ = sg^
-    return sw^
-
-
-def opt_many_resident[adam: Bool](
-    ws_: List[Int], gs: List[Int], bs: List[Int], ns: List[Int], hyper: List[Float32]
-) raises:
-    """lane/cnn-apple2: one optimizer step over EVERY parameter of a trainer
-    step in one entry (one wait instead of one per parameter): per parameter
-    `j` the same launch `sgd_into` / `adam_into` makes (`sgd_at` / `adam_at`
-    on resident w, g and buffer, the step's one hyper block, p[0] = n_j), in
-    the caller's order. Each launch touches only its own parameter's arrays,
-    so the words are the per-parameter entries' words."""
-    var ctx = cnn_ctx()
-    var dh = put_hyper(ctx, 3, hyper)
-    var prm = List[Int32]()
-    for j in range(len(ns)):  # small-loop(ns: parameter tensors of the model): per-launch length list for the device
-        prm.append(Int32(ns[j]))
-    var dp = put_prm(ctx, 4, prm)
-    var pp = ip(dp)
-    for j in range(len(ns)):
-        var pw = FP(unsafe_from_address=ws_[j])
-        var pg = FP(unsafe_from_address=gs[j])
-        var pb = FP(unsafe_from_address=bs[j])
-        comptime if adam:
-            launch[adam_at](ctx, pw, pg, pb, fp(dh), pp + j, pp + j, ns[j])
-        else:
-            launch[sgd_at](ctx, pw, pg, pb, fp(dh), pp + j, pp + j, ns[j])
-    ctx.synchronize()
-    _ = prm^
-    _ = dh^
-    _ = dp^
     _ = ctx^
 
 

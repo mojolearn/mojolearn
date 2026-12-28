@@ -1,0 +1,12 @@
+diff --git a/ensemble/missing_rows.mojo b/ensemble/missing_rows.mojo
+--- a/ensemble/missing_rows.mojo
++++ b/ensemble/missing_rows.mojo
+@@ -49,7 +49,7 @@
+         return False
+     var kind = Int(plan.params[0])
+     if plan.family == MEMBER_FAMILY_PREP:
+-        return (kind == PREP_KIND_IMPUTER or kind == PREP_KIND_ROBUST or kind == PREP_KIND_MAXABS or kind == PREP_KIND_QUANTILE
++        return (kind == PREP_KIND_ROBUST or kind == PREP_KIND_MAXABS or kind == PREP_KIND_QUANTILE  # SABOTAGE w1028a-missing-untaken: a SimpleImputer is not known to take a NaN
+                 or kind == PREP_KIND_POWER or kind == PREP_KIND_ORDINAL or kind == PREP_KIND_SC_POINTWISE)
+     if plan.family == MEMBER_FAMILY_SELECT:
+         return kind == SELECT_KIND_VARIANCE

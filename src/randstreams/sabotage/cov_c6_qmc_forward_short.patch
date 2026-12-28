@@ -1,0 +1,12 @@
+diff --git a/randstreams/stream_member.mojo b/randstreams/stream_member.mojo
+--- a/randstreams/stream_member.mojo
++++ b/randstreams/stream_member.mojo
+@@ -946,7 +946,7 @@
+             raise _missing(_qmc_who(slot, "fast_forward"), "n")
+         var n = Int(o.word(QMC_O_N, 0.0))
+         rs_qmc_forward_check(slot[].generated, n, slot[].limit)
+-        _ = _points_taken(slot, n, _qmc_who(slot, "fast_forward"))
++        _ = _points_taken(slot, max(n - 1, 0), _qmc_who(slot, "fast_forward"))  # SABOTAGE (cov-c6-qmc-forward-short)
+     else:
+         member_unsupported(randstream_kind_name(slot[].kind), MEMBER_OP_TRANSFORM)
+     slot[].state[3] = Int64(slot[].generated)
