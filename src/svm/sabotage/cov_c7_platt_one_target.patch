@@ -1,0 +1,12 @@
+diff --git a/svm/impl/svc_rows.mojo b/svm/impl/svc_rows.mojo
+--- a/svm/impl/svc_rows.mojo
++++ b/svm/impl/svc_rows.mojo
+@@ -375,7 +375,7 @@
+     if mode == PLATT_COUNT:
+         res[0] = _ONE if pos else SF64_ZERO
+         return res
+-    var t = hi_t if pos else lo_t
++    var t = hi_t  # SABOTAGE cov-c7-platt-one-target: Platt's target of the first class for both (the one row body of both columns)
+     var fapb = sf64_add(sf64_mul(d, a), b)
+     if mode == PLATT_FVAL:
+         if sp_ge0(fapb):
