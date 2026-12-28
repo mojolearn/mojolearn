@@ -17,7 +17,7 @@ from sequence.ops import dummy_ptr
 from sequence.ops import OP_THETA_FORECAST
 from sequence.prophet_prep import prophet_features_on
 from sequence.ops import TSA2_STL, TSA2_VAR
-from sequence.ops import FP, OP_STL, OP_SEG_SUMSQ, OP_LAMB_UPD, OP_LAMB_RATIO, OP_LAMB_BLK, OP_LAMB_SEGFOLD, OP_LAMB_CLIP, OP_LAMB_TRUST, OP_LAMB_APPLY_ALL, OP_LN_FWD, OP_LN_BWD_X, OP_LN_BWD_W, OP_THETA, OP_CROSTON, OP_ETS, OP_GARCH, OP_PROPHET_FEATURES, OP_PROPHET_FIT, OP_PROPHET_PREDICT, OP_MOE_ROUTE, OP_MOE_HIDDEN, OP_MOE_OUT, OP_DIVS, OP_FILL, OP_VAR_DESIGN, OP_COLSCALE, OP_CHOLSOLVE, OP_ROWSCALE, OP_VAR_FORECAST, OP_SUB, OP_SCALE, Args, OPT_ADAGRAD, OPT_ADAM, OPT_ADAMW, OPT_RMSPROP, OPT_SGD, OPT_LION, OPT_SK_ADAM, OPT_SK_SGD, OPT_NADAM
+from sequence.ops import FP, OP_STL, OP_SEG_SUMSQ, OP_LAMB_UPD, OP_LAMB_RATIO, OP_LAMB_BLK, OP_LAMB_SEGFOLD, OP_LAMB_CLIP, OP_LAMB_TRUST, OP_LAMB_APPLY_ALL, OP_LN_FWD, OP_LN_BWD_X, OP_LN_BWD_W, OP_THETA, OP_CROSTON, OP_ETS, OP_GARCH, OP_PROPHET_FEATURES, OP_PROPHET_FIT, OP_PROPHET_PREDICT, OP_MOE_ROUTE, OP_MOE_OUT, OP_DIVS, OP_FILL, OP_VAR_DESIGN, OP_COLSCALE, OP_CHOLSOLVE, OP_ROWSCALE, OP_VAR_FORECAST, OP_SUB, OP_SCALE, Args, OPT_ADAGRAD, OPT_ADAM, OPT_ADAMW, OPT_RMSPROP, OPT_SGD, OPT_LION, OPT_SK_ADAM, OPT_SK_SGD, OPT_NADAM
 from sequence.recurrent import gemm
 from sequence.layernorm_core import layer_norm_fwd_core, layer_norm_bwd_core
 from sequence.mlp_fit import MLPNet, MLPStep, MLPStepF32, mlp_fit_step, mlp_predict_step  # lane w951: the step's form
@@ -38,6 +38,8 @@ from sequence.ops import OP_ETS_FORECAST
 from sequence.garch import GARCH_GRID, GARCH_GRID_N, GARCH_SNAP, garch_words_dist, garch_words_stall_given
 from sequence.garch_words import GARCH_DIST_T
 from sequence.moe_tiled import TILE_P, TILE_Q
+from sequence.moe_act import moe_options
+from sequence.moe_act_launch import moe_launch_hidden
 from sequence.moe_reg import MOE_DEVGROUP
 from sequence.moe_group import moe_group_blocks
 from sequence.adafactor_update import adafactor_core
@@ -1587,7 +1589,7 @@ def moe_forward_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises
 
 def _moe_devgroup_rest[E: Exec](
     mut ex: E, T: Int, D: Int, F: Int, En: Int, k: Int,
-    X: FP, Gu: FP, Dn: FP, Sel: FP, W: FP, Y: FP, H: FP,
+    X: FP, Gu: FP, Dn: FP, Sel: FP, W: FP, Y: FP, H: FP, act: Int,
 ) raises:
     """`moe_forward_core` after the route with the grouping on the device
     (MOJOLEARN_MOE_DEVGROUP): the same launches, the same words. Ends on a
@@ -1613,7 +1615,7 @@ def _moe_devgroup_rest[E: Exec](
     b.i3 = En
     b.i4 = 1
     b.i6 = 1
-    ex.launch[OP_MOE_HIDDEN](b, T * k * F)
+    moe_launch_hidden(ex, b, T * k * F, act)
     var c = Args()
     c.p0 = H
     c.p1 = Dn
@@ -1657,9 +1659,10 @@ def moe_forward_run_impl[E: Exec](
 
 def moe_forward_core[E: Exec](
     mut ex: E, X: FP, Y: FP, L: FP, Sel: FP, W: FP,
-    T: Int, D: Int, F: Int, En: Int, k: Int, renorm: Int, Wg: FP, Gu: FP, Dn: FP,
+    T: Int, D: Int, F: Int, En: Int, k: Int, options: Int, Wg: FP, Gu: FP, Dn: FP,
 ) raises:
-    """The MoE forward's launches from x at `X` into y (T, D) at `Y`, the
+    """`options` is norm_topk_prob + 2 * hidden_act's code (sequence/moe_act.mojo).
+    The MoE forward's launches from x at `X` into y (T, D) at `Y`, the
     router logits (T, E) at `L`, the picks (T, k, as floats) at `Sel` and
     their weights (T, k) at `W`, ending on a sync. Every output cell is
     stored by the route (L, Sel, W: `op_moe_route` and its tiled twins store
@@ -1669,6 +1672,9 @@ def moe_forward_core[E: Exec](
     four outputs) for `sequence/moe_dev.mojo` (the outputs are resident
     sequence tensors, nothing crosses the bus): the same launches on the
     same words, no bit moves."""
+    var chosen = moe_options(options)
+    var renorm = chosen[0]
+    var act = chosen[1]
     var Pr = ex.alloc(T * En)
     var H = ex.alloc(T * k * F)
     var a = Args()
@@ -1688,7 +1694,7 @@ def moe_forward_core[E: Exec](
         # (sequence/moe_reg.mojo); no host round trip. The host executor
         # runs the items and reads none of Order, Poff, Cnt.
         if En <= 127:
-            _moe_devgroup_rest(ex, T, D, F, En, k, X, Gu, Dn, Sel, W, Y, H)
+            _moe_devgroup_rest(ex, T, D, F, En, k, X, Gu, Dn, Sel, W, Y, H, act)
             return
     # The pairs (token, pick) grouped by expert for the tiled device
     # products (lane neural-pass29, sequence/moe_tiled.mojo): `order` the
@@ -1725,7 +1731,7 @@ def moe_forward_core[E: Exec](
     b.i5 = n_ftiles
     b.i6 = 2
     b.i7 = n_dtiles
-    ex.launch[OP_MOE_HIDDEN](b, T * k * F)
+    moe_launch_hidden(ex, b, T * k * F, act)
     var c = Args()
     c.p0 = H
     c.p1 = Dn

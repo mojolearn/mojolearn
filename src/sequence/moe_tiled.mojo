@@ -26,7 +26,7 @@ from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
-from checks.numerics import ftz, identical_silu
+from sequence.moe_act import moe_act
 
 # TOMBSTONE: MOJOLEARN_NN44_EXPERT_BISECT (unmeasured opt-in arm: the expert upper-bound search) deleted 2026-11-15 by lane/expdel2-29-neural; code recoverable at 5a1c6385fe.
 # Restore: git apply experiments/removed/MOJOLEARN_NN44_EXPERT_BISECT.patch
@@ -51,11 +51,11 @@ def _block_expert(boff: FP, n_experts: Int, b: Int) -> Int:
     return e
 
 
-def moe_hidden_tiled_kernel(
+def moe_hidden_tiled_kernel[ANY: Bool](
     x: FP, gu: FP, order: FP, poff: FP, boff: FP, h: FP,
-    d_model: Int32, n_ff: Int32, top_k: Int32, n_experts: Int32, n_ftiles: Int32,
+    d_model: Int32, n_ff: Int32, top_k: Int32, n_experts: Int32, n_ftiles: Int32, act: Int32,
 ):
-    """`op_moe_hidden` over a block of TILE_P pairs x TILE_Q features of one
+    """`op_moe_hidden[ANY]` over a block of TILE_P pairs x TILE_Q features of one
     expert: h[p, f] = silu(g) * u with g, u the chains over d."""
     var D = Int(d_model)
     var F = Int(n_ff)
@@ -122,7 +122,7 @@ def moe_hidden_tiled_kernel(
         barrier()
         d0 += TILE_K
     if pair >= 0 and f_ok:
-        st(h, pair * F + f, mul(ftz(identical_silu(g)), u))
+        st(h, pair * F + f, mul(moe_act[ANY](g, Int(act)), u))
 
 
 def moe_out_tiled_kernel(

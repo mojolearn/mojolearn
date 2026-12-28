@@ -178,7 +178,7 @@ def oracle_walk(c: MoeCase, inp: MoeInputs) raises -> MoeResult:
     b.i1 = F
     b.i2 = k
     for t in range(P * F):
-        op_moe_hidden(t, b)
+        op_moe_hidden[False](t, b)
     var y = List[Float32](length=T * D, fill=Float32(0.0))
     var o = Args()
     o.p0 = _fp(h)

@@ -38,6 +38,7 @@ from autograd.ops import OP_AGK_GEMM_EPI, OP_AGK_BIN_VJP_PART, OP_AG_REDUCE_PART
 from autograd.rankn_bmm_ops import OP_RN_BMM  # the task weight, as the two after OP_RNV_DIRECT_DX
 from autograd.rankn_conv_ops import OP_RNV_DIRECT_FWD, OP_RNV_DIRECT_DW, OP_RNV_DIRECT_FIN, OP_RNV_DIRECT_DX, OP_RNV_IM2COL, OP_RNV_CONV_OUT
 from sequence.garch_sim import OP_GARCH_SIM, OP_GARCH_SIM_MEAN  # audit-new-finance: the task weights
+from autograd.kernels.moe import OP_MOEB_HIDDEN_ACT
 from autograd.optim import OP_AGO_CLIP_LEAF, OP_AGO_SUMSQ_PART  # lane w703a: the task weights of the clip's folds
 from std.time import perf_counter_ns
 from sequence.host_gemm import host_gemm_pack, host_gemm_rows
@@ -183,7 +184,7 @@ def _element_weight[OP: Int](a: Args) -> Int:
         or OP == OP_AF_ROW or OP == OP_AF_COL or OP == OP_LN_FWD or OP == OP_CHUNK_SUMSQ
         or OP == OP_LN_BWD_X or OP == OP_PROPHET_FEATURES
         or OP == OP_PROPHET_PREDICT or OP == OP_MOE_ROUTE or OP == OP_PROPHET_FG_PART or OP == OP_PROPHET_LB_YMAX
-        or OP == OP_MOE_HIDDEN or OP == OP_MOE_OUT
+        or OP == OP_MOE_HIDDEN or OP == OP_MOE_OUT or OP == OP_MOEB_HIDDEN_ACT
     ):
         return _ROW
     elif OP == OP_CELL_FWD or OP == OP_CELL_BWD:

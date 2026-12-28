@@ -129,6 +129,7 @@ from sequence.exec_trait import Exec
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from sequence.ops_impl import moe_forward_core
+from sequence.moe_act import moe_options
 from sequence.moe_weights import moe_weights_ptrs
 from autograd.route_ops import moe_backward_io
 from autograd.session_tensor_io import (
@@ -179,7 +180,7 @@ comptime _GCN_WORDS = 11
 # [5] root_weight, [6] bias, [7] project, [8] [9] random_state, [10] None flag, [11] cached.
 comptime _SAGE_WORDS = 12
 # MoEBlock: [0] 15, [1] hidden_size, [2] intermediate_size, [3] num_experts, [4] top_k, [5] norm_topk_prob,
-# [6] hidden_act (0 silu), [7] [8] random_state, [9] None flag.
+# [6] hidden_act's code (sequence/moe_act.mojo; 0 silu), [7] [8] random_state, [9] None flag.
 comptime _MOE_WORDS = 10
 # Embedding: [0] 16, [1] num_embeddings (-1: the table's rows, from_pretrained), [2] embedding_dim (-1: its
 # columns), [3] 1 when padding_idx is given, [4] padding_idx, [5] plan (0 scan, 1 sort, 2 auto), [6] 1 when the
@@ -304,6 +305,7 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
     var m_e: Int
     var m_k: Int
     var m_norm: Int
+    var m_options: Int  # norm_topk_prob + 2 * hidden_act's code (sequence/moe_act.mojo): the word the entries take
     var router: List[Float32]
     var gate_up: List[Float32]
     var down: List[Float32]
@@ -418,6 +420,7 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
         self.m_e = 0
         self.m_k = 0
         self.m_norm = 1
+        self.m_options = 1
         self.router = List[Float32]()
         self.gate_up = List[Float32]()
         self.down = List[Float32]()
@@ -1503,15 +1506,10 @@ def _moe_shape(slot: NnGraphSlot, index: Int) -> Tuple[Int, Int]:
 
 
 def nn_moe_new(w: _F64P, count: Int, loaded: Bool = False) raises -> NnGraphSlot:
-    """`_initialize`: the dimensions (`_words`' checks, in its words), hidden_act 'silu' only, the three weights
+    """`_initialize`: the dimensions (`_words`' checks, in its words), hidden_act's code, the three weights
     N(0, 0.02**2) from one counter-based stream (router, gate_up_proj, down_proj in turn)."""
     if count != _MOE_WORDS:
         raise Error("member ABI: a MoEBlock member takes " + String(_MOE_WORDS) + " parameters")
-    if w[unsafe_offset=6] != 0.0:
-        # (lane w995, plan B.5: the refusal says why. The activation is inside the five fused expert kernels and
-        # their gradients: sequence/moe.mojo, moe_mma.mojo, moe_reg.mojo, moe_grouped.mojo, moe_tiled.mojo)
-        raise Error("NotImplementedError: MoEBlock: hidden_act must be 'silu': every expert kernel of the block, "
-            + "forward and gradient, is the fused silu(gate) * up body, and no kernel of another activation is built")
     var slot = NnGraphSlot()
     slot.kind = NN_GRAPH_KIND_MOE
     var dims = List[Int]()
@@ -1533,6 +1531,8 @@ def nn_moe_new(w: _F64P, count: Int, loaded: Bool = False) raises -> NnGraphSlot
     slot.m_e = dims[2]
     slot.m_k = dims[3]
     slot.m_norm = 1 if w[unsafe_offset=5] != 0.0 else 0
+    slot.m_options = slot.m_norm + 2 * Int(w[unsafe_offset=6])
+    _ = moe_options(slot.m_options)  # (refuses a code that is no activation's)
     var seed = _seed(w, 7, loaded)
     var offset = UInt64(0)
     for i in range(3):  # driver-loop: over the three initialized weight tensors
@@ -1662,7 +1662,7 @@ def _moe_forward(slot: _SlotP, call: _CallP) raises:
     if not dst.dense_host(MEMBER_F32) or dst.rows * dst.cols != count:
         raise Error("ValueError: the MoEBlock output holds x's shape")
     var entry = XseqNeuralEntry(call[].route.entry.call, call[].route.entry.word)
-    var ip: List[Int] = [t, slot[].m_d, slot[].m_f, slot[].m_e, slot[].m_k, slot[].m_norm]
+    var ip: List[Int] = [t, slot[].m_d, slot[].m_f, slot[].m_e, slot[].m_k, slot[].m_options]
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         ip.append(_moe_weights(slot, entry))
     _moe_routing_sized(slot, t)
@@ -1691,7 +1691,7 @@ def _moe_backward(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: MoEBlock: dy must have x's shape")
     var dy_addr = nn_real_to_f32(da, slot[].dy_scratch, "sequence layer input", True)
     var entry = XseqNeuralEntry(call[].route.entry.call, call[].route.entry.word)
-    var ip: List[Int] = [t, slot[].m_d, slot[].m_f, slot[].m_e, slot[].m_k, slot[].m_norm]
+    var ip: List[Int] = [t, slot[].m_d, slot[].m_f, slot[].m_e, slot[].m_k, slot[].m_options]
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         ip.append(_moe_weights(slot, entry))
     _moe_routing_sized(slot, t)
@@ -2585,7 +2585,7 @@ def _moe_forward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _
         mark = _moe_scratch_mark(sess)
         # the session's own executor: one queue with the tensors it made, no drain (session_tensor_io ORDER)
         moe_forward_core(s[].ex, FP(unsafe_from_address=x), FP(unsafe_from_address=y[1]), logits, sel, rw, t,
-                         slot[].m_d, slot[].m_f, e, k, slot[].m_norm, wg, gu, dn)
+                         slot[].m_d, slot[].m_f, e, k, slot[].m_options, wg, gu, dn)
     except error:
         _moe_scratch_free(sess, mark)
         for j in range(len(bufs)):  # small-loop(the three routing buffers)
@@ -2665,7 +2665,7 @@ def _moe_backward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: 
         temp = session_tensor_upload[E](s, addr, dims)
         dy = session_tensor_words[E](s, temp, count, "dy")
     var resident = List[Int]()
-    var ip: List[Int] = [t, slot[].m_d, slot[].m_f, slot[].m_e, slot[].m_k, slot[].m_norm]
+    var ip: List[Int] = [t, slot[].m_d, slot[].m_f, slot[].m_e, slot[].m_k, slot[].m_options]
     comptime if E.IS_DEVICE:
         var h = _moe_weights(slot, XseqNeuralEntry(call[].route.entry.call, call[].route.entry.word))
         var w = moe_weights_ptrs(h)
