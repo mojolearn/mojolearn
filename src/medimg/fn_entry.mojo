@@ -948,6 +948,8 @@ def _demons(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr) raises:
         # (bindings/medimg_door.mojo:889-890) and has no words for it; refused here, never read as the default
         # (audit P3-F4)
         raise Error("ValueError: " + where + ": standard_deviations must hold one value for every axis, got none")
+    if len(sds) > rank:
+        sds.shrink(rank)  # (values past the image's axes are not read, as SimpleITK's: its own default holds three)
     if len(sds) != 1 and len(sds) != rank:
         raise Error("ValueError: " + where + ": standard_deviations must be one value for every axis or one an axis ("
                     + String(rank) + "), got " + String(len(sds)))
