@@ -1056,13 +1056,13 @@ def check_refusals() raises:
                  "Adam(learning_rate=)")
     # dropout= / distributed= are refused by name in the old door's words (core/schema/nn_optim.json Adam, the old
     # test_training_surface.py:450-457 NotImplementedError texts), no longer an unexpected keyword
-    refused_with(_made_refusal(String("Adam"), kw_float("dropout", 0.1), p), "dropout is not an OPTIMIZER option",
+    refused_with(_made_refusal(String("Adam"), kw_float("dropout", 0.1), p), "dropout is not an optimizer option",
                  "Adam(dropout=)")
     refused_with(_made_refusal(String("Adam"), kw_bool("distributed", True), p), "average the replicas' gradients with step_all_reduce",
                  "Adam(distributed=)")
-    # a float16 parameter ("MIXED PRECISION IS NOT COVERED") and a float64 one ("float32 only") are refused, not cast
+    # a float16 parameter and a float64 one are refused, not cast
     var dtypes: List[Int] = [MEMBER_F16, MEMBER_F64]
-    var words: List[String] = ["MIXED PRECISION IS NOT COVERED", "float32 only"]
+    var words: List[String] = ["float16 and bfloat16 arrays are not supported here", "pass float32 arrays"]
     for d in range(2):  # small-loop(2 dtypes)
         var hd = opt_new(String("Adam"), Kw())
         try:
@@ -1135,7 +1135,7 @@ def check_refusals() raises:
     # lane nn-gaps2 made the gap a refusal by name in the old door's words (core/schema/functions/nn_training_top.json
     # size_average refuse_text), not the schema reader's unexpected-keyword text this row was written for
     refused_with(fn_call_refusal(String("cross_entropy"), kw_bool("size_average", True), lk, b2),
-                 "size_average= is REFUSED BY NAME", "cross_entropy(size_average=)")
+                 "size_average= is not supported", "cross_entropy(size_average=)")
     var b3 = Block()
     b3.f32(logits, ints2(3, 4))
     b3.i64(targets, ints1(3))
