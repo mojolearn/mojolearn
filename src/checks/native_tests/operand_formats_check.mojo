@@ -3,7 +3,7 @@
 # fast-check: compile only: its device words must be the host column's, bit for bit
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE REDUCED OPERAND FORMATS BESIDE FP8 (lane w970, 2026-12-27): bfloat16, float16, fp4, int8 and int15 in a matrix
-product and in the multi-layer perceptron's layer products (gemm/fp8_cells.mojo has each format's rule;
+product and in the multi-layer perceptron's layer products (gemm/operand_cells.mojo has each format's rule;
 sequence/operand_mlp_step.mojo THE FORMATS, THE SCALING RULE and THE CONTRACT; FP8 is
 checks/native_tests/fp8_gemm_check.mojo and fp8_mlp_check.mojo).
 
@@ -39,8 +39,8 @@ from checks.numerics import pow2_f32
 from checks.numerics_int15 import dequant_int15_pinned
 from gemm.contract import OP_NN, OP_NT, OP_TN
 from gemm.f16_widen import f16_bits_to_f32, f16_bits_to_f32_bits
-from gemm.fp8_cells import OPERAND_BF16, OPERAND_I15, OPERAND_I8, fp8_strides, operand_is_integer
-from gemm.host.fp8_host import fp8_pack_host_run, operand_product_native
+from gemm.operand_cells import OPERAND_BF16, OPERAND_I15, OPERAND_I8, fp8_strides, operand_is_integer
+from gemm.host.operand_host import fp8_pack_host_run, operand_product_native
 from gemm.host.gemm_int15_oracle import quantize_rows_int15
 from gemm.host.gemm_lowbit_oracle import gemm_bf16_both_oracle, narrow_bf16, quantize_rows_int8, widen_bf16
 from gemm.host.linalg_native import gemm_native

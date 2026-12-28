@@ -14,10 +14,10 @@ formats' words (gemm/mx_words.mojo) and nothing else.
 
 MX_F16 IS IEEE 754 binary16 (lane w970, 2026-12-27), an element of the SAME two bodies (`mx_pack_value`,
 `mx_unpack_value`) and of no block conversion: the block-scaled requests refuse it (`mx_request_check`), and it is read
-only with one scale a tensor (gemm/fp8_cells.mojo). Its codes are 16 bits (the sign in bit 15), its NaN 0x7E00, the code
+only with one scale a tensor (gemm/operand_cells.mojo). Its codes are 16 bits (the sign in bit 15), its NaN 0x7E00, the code
 after its largest finite one its infinity 0x7C00 (IEEE's overflow, `mx_limit` with saturate False). Its scale byte is
 2 .. 254: the least element is 2^-24, and 2^-24 * 2^(s - 127) is a float32 from s = 2 on (2^-149), so its unpack is exact
-as the others' is; a tensor's rule never gives it less than 2 (`mx_least_scale_byte`; gemm/fp8_cells.mojo
+as the others' is; a tensor's rule never gives it less than 2 (`mx_least_scale_byte`; gemm/operand_cells.mojo
 `operand_scale`) and a request refuses a lesser one.
 
 THE LAYOUT. The rows of a tensor are its last axis. Each row is cut into blocks of 32 elements from its start; the last
@@ -86,7 +86,7 @@ def mx_top_code(element: Int) -> Int:
 def mx_least_scale_byte(element: Int) -> Int:
     """The least scale byte of the element's codes: 0 (2^-127), and 2 (2^-125) for MX_F16, below which its least element
     times the scale is no float32 (module note). A tensor's rule takes the larger of this and `mx_scale_byte`
-    (gemm/fp8_cells.mojo `operand_scale`), and a request refuses a lesser one."""
+    (gemm/operand_cells.mojo `operand_scale`), and a request refuses a lesser one."""
     return 2 if element == MX_F16 else 0
 
 

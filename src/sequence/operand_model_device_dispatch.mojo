@@ -2,9 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE REDUCED-FORMAT MODEL TABLES ON A GPU COLUMN (lane w951, 2026-12-26, FP8; lane w970, 2026-12-27, every operand
-format): `fp8_model_native_v1` and its five siblings, the device twins of sequence/fp8_model_host_dispatch.mojo: one
+format): `fp8_model_native_v1` and its five siblings, the device twins of sequence/operand_model_host_dispatch.mojo: one
 model descriptor entry a format (sequence/model_device_dispatch.mojo `model_native_v1`'s request and result words),
-each serving MLP_FIT and MLP_PREDICT with that format's operands in the layer products (sequence/fp8_model_run.mojo;
+each serving MLP_FIT and MLP_PREDICT with that format's operands in the layer products (sequence/operand_model_run.mojo;
 sequence/operand_mlp_step.mojo has THE SCALING RULE). The format is chosen once, by the member, through the entry it
 calls; each entry is its format's own instantiation of the one body below.
 
@@ -18,7 +18,7 @@ from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from sequence.exec_device import DeviceExec
-from sequence.fp8_model_run import fp8_model_execute, fp8_model_refusal, fp8_model_served
+from sequence.operand_model_run import operand_model_execute, operand_model_refusal, operand_model_served
 from sequence.model_device_dispatch import seq_x_slot_resolve
 from sequence.neural_model_dispatch import NeuralModelRequest
 from sequence.neural_model_ops import MLP_PREDICT
@@ -46,8 +46,8 @@ def _model_native_body[FORMAT: Int](op: Int, aa: Int, na: Int, pp: Int, np: Int,
     try:
         if result == 0:
             raise Error("native model: null result")
-        if not fp8_model_served(op):
-            raise fp8_model_refusal(op, FORMAT)
+        if not operand_model_served(op):
+            raise operand_model_refusal(op, FORMAT)
         var request = NeuralModelRequest(op, aa, na, pp, np, ff, nf)
         var ex = DeviceExec()
         # an X held in the member store (a fold taken on the device) is read in place
@@ -59,7 +59,7 @@ def _model_native_body[FORMAT: Int](op: Int, aa: Int, na: Int, pp: Int, np: Int,
             pinned = seq_resident_resolve(ex, request.addresses, 3)
         var value = 0
         try:
-            value = fp8_model_execute[FORMAT](ex, op, request)
+            value = operand_model_execute[FORMAT](ex, op, request)
         except launch_error:
             seq_resident_unpin(pinned)
             raise launch_error^

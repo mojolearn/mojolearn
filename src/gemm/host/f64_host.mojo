@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE BINARY64 MATRIX PRODUCT on the host column (lane w970, 2026-12-27): the product of the table
-mojolearn.fp64.functions.v1 (gemm/fp64_fn_entry.mojo), the host twin of gemm/f64_device.mojo. Every cell is
+mojolearn.fp64.functions.v1 (gemm/f64_fn_entry.mojo), the host twin of gemm/f64_device.mojo. Every cell is
 gemm/f64_cells.mojo's one body, and that file has the definition and why the bits are the same on every column.
 
 THE SPLIT. A cell is a function of one row of op(A) and one column of op(B): the rows of C are the units, cut by the

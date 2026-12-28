@@ -3,14 +3,14 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE TYPED FUNCTION ENTRY OF THE BINARY64 PRODUCT (lane w970, 2026-12-27; docs/plans/OPEN_WORK_0.9.2.md section E1c):
 the table mojolearn.fp64.functions.v1, which the generic C function call (core/function_call.mojo) reaches through the
-route row of decomposition/function_rows_fp64.mojo. The definition of the product and its one body are
+route row of decomposition/function_rows_doubles.mojo. The definition of the product and its one body are
 gemm/f64_cells.mojo's; here are the shapes, the refusals and the answer's field.
 
   op  public function        what it runs on this library's column
    0  linalg.matmul_fp64     the product (gemm/host/f64_host.mojo, gemm/f64_device.mojo `f64_gemm_native`)
 
-A TABLE AND A LIBRARY UNIT OF ITS OWN (capi/split/unit_fpsixfour.mojo: unit `fpsixfour`, a unit name holds letters
-only): its closure holds the float64 words and their software arithmetic (core/d64_words.mojo, core/soft_f64.mojo),
+A TABLE AND A LIBRARY UNIT OF ITS OWN (capi/split/unit_doubles.mojo: unit `doubles`): its closure
+holds the float64 words and their software arithmetic (core/d64_words.mojo, core/soft_f64.mojo),
 which no file of the reduced operand formats or of the float32 product imports, so an edit of the soft arithmetic
 rebuilds this library and neither of those, and an edit of those rebuilds nothing here. This file imports the floor
 (core/), the request's shape reader, the cells and the two columns' runs; it is the same on every column and calls its

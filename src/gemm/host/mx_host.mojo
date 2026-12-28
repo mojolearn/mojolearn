@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """BLOCK-SCALED FP8 AND FP4 on the host column (lane w946, 2026-12-26): operations 3 .. 6 of the fp8 table
-(gemm/fp8_fn_entry.mojo), the host twin of gemm/mx_device.mojo. Every block is gemm/mx_cells.mojo's one body.
+(gemm/operand_fn_entry.mojo), the host twin of gemm/mx_device.mojo. Every block is gemm/mx_cells.mojo's one body.
 
 THE SPLIT: a block is a function of its own elements, so the blocks are the units, whatever the row they lie in, split by
 the one minimum-work rule (core/host_predict_threads.mojo). A thread count moves no bit.

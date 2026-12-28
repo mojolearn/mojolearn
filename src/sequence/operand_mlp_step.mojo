@@ -8,10 +8,10 @@ ONE step body: the format is a compile-time parameter, and what differs between 
 (their load in the product, their rounding in the pack) and the accumulation of the product, both chosen at compile time
 below (`operand_format_forward`, `operand_format_gradient`). The family, its loop, its loss, its optimizer and its
 stopping rules are sequence/mlp_fit.mojo's, unchanged; this file is the three products of a layer and nothing else. The
-definition of every operand kind, its decode and the products' accumulations are gemm/fp8_cells.mojo's; nothing of them
+definition of every operand kind, its decode and the products' accumulations are gemm/operand_cells.mojo's; nothing of them
 is restated here.
 
-THE FORMATS (the member's operand word, core/schema/mlp.json `operand_format`; gemm/fp8_cells.mojo has each kind's rule):
+THE FORMATS (the member's operand word, core/schema/mlp.json `operand_format`; gemm/operand_cells.mojo has each kind's rule):
 
   word  operand_format  activations and weights   gradients   scale of a tensor            accumulation of a product
    1    'fp8'           E4M3, 8 bits              E5M2        one power of two             float32, linalg.matmul's order
@@ -35,13 +35,14 @@ THE SCALING RULE, stated once, ONE rule for every scaled format.
     optimizer step; the later chunks of a predict or of a held-out score read the same codes); the same codes and the
     same scale word are then read by every product that takes the tensor, a transposed read being the same codes with
     other strides.
-  * THE SCALE OF A TENSOR is `gemm/fp8_cells.mojo` `operand_scale` of its largest magnitude (`fp8_largest`): for a
+  * THE SCALE OF A TENSOR is `gemm/operand_cells.mojo` `operand_scale` of its largest magnitude (`fp8_largest`): for a
     floating format the largest power of two not above that magnitude, divided by the element format's largest power of
     two (2^8 for E4M3, 2^15 for E5M2 and binary16, 2^2 for E2M1), never below 2^-127 (2^-125 for binary16); a tensor of
     zeros has the scale byte 0. An infinity counts as float32's largest finite value, a NaN as nothing (E2M1 has no NaN
     code: a NaN in the tensor makes its scale, and so every element, NaN). For an integer format the scale is the
     exponent e of its low-bit profile's row rule with the tensor as the one row (floor(log2) of the largest magnitude,
-    less 6 for int8 and 13 for int15, so the largest code lies in [64, 128) or [8192, 16384)). bfloat16 has float32's
+    less 6 for int8 and 13 for int15, so the largest code lies in [64, 128) or [8192, 16384)); a NaN in the tensor makes
+    every element NaN, for an integer has no NaN code. bfloat16 has float32's
     exponent range and no scale. This is the loss-scaling of mixed-precision training made per tensor and exact: a
     power of two chosen by integer steps on the bits of float32 words, so it rounds nothing itself; a maximum has no
     order, so the scale is the same word on every vendor's GPU and on the CPU however the tensor is cut into runs.
@@ -53,7 +54,7 @@ THE SCALING RULE, stated once, ONE rule for every scaled format.
     seven in int8 and fourteen in int15.
   * ON A GPU THE PACK AND ITS SCALE STAY ON THE DEVICE: `fp8_pack_enqueue` writes the codes and the scale word into
     the executor's own memory and the product's launch reads them there, enqueued one after the other on the executor's
-    queue with no wait and no word brought to the host. The CPU column runs the same cells (gemm/host/fp8_host.mojo).
+    queue with no wait and no word brought to the host. The CPU column runs the same cells (gemm/host/operand_host.mojo).
 
 THE THREE PRODUCTS OF A LAYER (float32 answers; each is ONE launch of the format's product, then the family's own float32
 follower, `OP_GEMM_EPI_TAIL`, the launch pair the float32 path runs on a host and on its packed routes):
@@ -63,7 +64,7 @@ follower, `OP_GEMM_EPI_TAIL`, the launch pair the float32 path runs on a host an
   intercept gradient: the column mean of G, float32 on the gradient itself (`OP_COLSUM_DIV`): no product, nothing packed.
 THE ORIENTATION OF AN INTEGER FORMAT'S QUANTIZATION: none. Each tensor has one exponent, so A, A^T, W and W^T are the
 same codes and the same exponent, and every product of the forward and of the backward is one exact integer sum
-rescaled by 2^(e_left + e_right) (gemm/fp8_cells.mojo, WHY ONE EXPONENT A TENSOR). The sums run over a layer's inputs
+rescaled by 2^(e_left + e_right) (gemm/operand_cells.mojo, WHY ONE EXPONENT A TENSOR). The sums run over a layer's inputs
 (forward), a batch's rows (weight gradient) and its outputs (input gradient): each must be within the format's bound
 (131072 for int8: 127 * 127 * 131072 < 2^31; 65536 for int15, its profile's), and a wider layer or a larger batch is
 refused in words before any launch.
@@ -92,17 +93,18 @@ this same computation (AGENTS.md "Separate `fast` at the first divergence": ther
 profile's seams relaxing as they do for every identical body.
 
 UNTANGLED. sequence/mlp_fit.mojo does not import this file: the reduced-format model table
-(sequence/fp8_model_host_dispatch.mojo, fp8_model_device_dispatch.mojo) instantiates the family's one loop with
-`MLPStepOperands[FORMAT]` in a library unit of its own (capi/split/unit_fpeightnn.mojo), which the member reaches through
-sequence/seam_fp8_model.mojo. An edit of this file or of a cell file rebuilds unit fpeightnn (and, for a cell file, unit
-fpeight); it rebuilds no float32 unit. ONE unit for all the formats, not one a format: they share this body and the one
+(sequence/operand_model_host_dispatch.mojo, operand_model_device_dispatch.mojo) instantiates the family's one loop with
+`MLPStepOperands[FORMAT]` in a library unit of its own (capi/split/unit_operandsnn.mojo), which the member reaches through
+sequence/seam_operand_model.mojo. An edit of this file or of a cell file rebuilds unit operandsnn (and, for a cell file,
+unit operands); it rebuilds no float32 unit. ONE unit for all the formats, not one a format: they share this body and the one
 cell file, so an edit of either rebuilds every format whichever way the units are cut, and a format's own lines are a
 few branches of those two files.
 
 CARE: paid only by a model built with a reduced operand format; the format is chosen once, at construction, by the entry
 the member calls (training/mlp_member.mojo `_model_entry_of`), and nothing below branches on it at run time. A training
 batch of an L-layer net: 2 L packs of the forward (A and W a layer), L of the backward (G a layer), 3 L - 1 products,
-their followers and L column means; no wait, no host read, no executor buffer after the first batch (the code and scale
+their followers and L column means; no wait (but between the slices of a product of more than 2^27 steps on the Apple
+column, 2^30 for an integer format: gemm/launch_slices.mojo), no host read, no executor buffer after the first batch (the code and scale
 words are taken once a fit at the batch size and again only if a held-out chunk is larger; a launch names them through
 views, which own nothing). An inference chunk: L packs of its activations and L products, and L packs of the weights
 for the first chunk only. A predict takes no gradient buffer.
@@ -111,7 +113,7 @@ STATE: the executor buffers below, owned by the executor the fit or the predict 
 nature: the per-layer driver loops; every launch is one thread a cell, a run or an element."""
 # PROVENANCE: ~/mojolearn-evidence/w951/PROVENANCE.md and ~/mojolearn-evidence/w970/PROVENANCE.md. The 8-bit and 4-bit
 # element formats, the scale type and the conversion's rounding are those of the "OCP Microscaling Formats (MX)
-# Specification", Version 1.0, as gemm/mx_cells.mojo (lane w946) took them and gemm/fp8_cells.mojo (lane w950) applies
+# Specification", Version 1.0, as gemm/mx_cells.mojo (lane w946) took them and gemm/operand_cells.mojo (lane w950) applies
 # them to a whole tensor; binary16 is IEEE Std 754-2019's; bfloat16, int8 and int15 are this repository's own low-bit
 # profiles (gemm/IDENTICAL_LOWBIT_CONTRACT.md); this file calls those functions and restates none. The straight-through
 # estimator (the backward of a rounding taken as the identity): Y. Bengio, N. Leonard, A. Courville, "Estimating or
@@ -125,13 +127,13 @@ nature: the per-layer driver loops; every launch is one thread a cell, a run or 
 from autograd.tape import Tape, Tensor
 from core.device_lent import device_view
 from core.hostptr import u32_ptr
-from gemm.fp8_cells import (
+from gemm.operand_cells import (
     OPERAND_BF16, OPERAND_I15, OPERAND_I8, fp8_operand_bytes, operand_code_count, operand_is_integer, operand_max_k,
 )
-from gemm.fp8_device import (
+from gemm.operand_device import (
     fp8_first_count, fp8_gemm_enqueue, fp8_pack_enqueue, fp8_second_count, operand_int_gemm_enqueue,
 )
-from gemm.host.fp8_host import fp8_gemm_host_strides, fp8_pack_host_run, operand_int_gemm_host_strides
+from gemm.host.operand_host import fp8_gemm_host_strides, fp8_pack_host_run, operand_int_gemm_host_strides
 from gemm.mx_cells import MX_E2M1, MX_E4M3, MX_E5M2, MX_F16, MX_MAX_COUNT
 from sequence.act_values import ACT_IDENTITY, ACT_SOFTMAX
 from sequence.exec_device import DeviceExec
@@ -141,7 +143,7 @@ from sequence.mlp_fit import MLPNet, MLPStep
 from sequence.ops import FP, Args, OP_COLSUM_DIV, OP_GEMM_EPI_TAIL, OP_SOFTMAX, dummy_ptr
 
 #: THE FORMATS (module note): the member's operand word of each (training/mlp_member.mojo MLP_OPERAND_*; 0 is float32,
-#: which is not a form of this file), and the index + 1 of its entry (core/seam_ids_fp8nn.mojo FP8NN_ENTRY_*)
+#: which is not a form of this file), and the index + 1 of its entry (core/seam_ids_operandsnn.mojo OPERANDSNN_ENTRY_*)
 comptime OPERAND_FORMAT_FP8 = 1
 comptime OPERAND_FORMAT_BF16 = 2
 comptime OPERAND_FORMAT_F16 = 3
@@ -152,7 +154,7 @@ comptime OPERAND_FORMAT_INT15 = 6
 
 @always_inline
 def operand_format_forward(format: Int) -> Int:
-    """THE KIND (gemm/fp8_cells.mojo) of a format's forward operands, a layer's activations and weights."""
+    """THE KIND (gemm/operand_cells.mojo) of a format's forward operands, a layer's activations and weights."""
     if format == OPERAND_FORMAT_BF16:
         return OPERAND_BF16
     if format == OPERAND_FORMAT_F16:
@@ -206,7 +208,7 @@ def _code_words(count: Int) -> Int:
 def _pack_device[ELEMENT: Int, T: DType](
     ex: DeviceExec, codes: FP, scale: FP, x: FP, count: Int, first: FP, second: FP, top: FP
 ) raises:
-    """THE pack's launches (gemm/fp8_device.mojo `fp8_pack_enqueue`), enqueued on the executor's queue: the `count`
+    """THE pack's launches (gemm/operand_device.mojo `fp8_pack_enqueue`), enqueued on the executor's queue: the `count`
     float32 words at `x` into the codes at `codes` (storage type T), the tensor's scale word into the word at `scale`.
     Every word is the executor's own memory, viewed where it lies (core/device_lent.mojo `device_view`); nothing waits
     and nothing comes to the host."""
@@ -224,7 +226,7 @@ def _product_device[KA: Int, KB: Int, T: DType](
     ex: DeviceExec, c: FP, a: FP, b: FP, a_scale: FP, b_scale: FP, m: Int, n: Int, k: Int, a_si: Int, a_sp: Int,
     b_sp: Int, b_sj: Int,
 ) raises:
-    """THE product's one launch (gemm/fp8_device.mojo `fp8_gemm_enqueue`; for an integer kind
+    """THE product's one launch (gemm/operand_device.mojo `fp8_gemm_enqueue`; for an integer kind
     `operand_int_gemm_enqueue`), enqueued on the executor's queue behind the packs that write its operands: C[m x n]
     float32 words at `c` from the codes at `a` and `b` (storage type T), read through the four strides, each scale word
     from the device word a pack left."""

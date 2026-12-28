@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""THE TYPED FUNCTION ENTRY OF THE FP8 AND FP4 FORMATS (lane w950, 2026-12-26; docs/plans/OPEN_WORK_0.9.2.md sections E1b
+"""THE TYPED FUNCTION ENTRY OF THE REDUCED OPERAND FORMATS, fp8, fp4 and float16 (lane w950, 2026-12-26; docs/plans/OPEN_WORK_0.9.2.md sections E1b
 and E1c): the table mojolearn.fp8.functions.v1, which the generic C function call (core/function_call.mojo) reaches
-through the route row of decomposition/function_rows_fp8.mojo. The definition of an FP8 operand and the one body of the
-product are gemm/fp8_cells.mojo's, the block-scaled conversions, their layout and their rules gemm/mx_cells.mojo's; here
+through the route row of decomposition/function_rows_operands.mojo. The definition of an FP8 operand and the one body of the
+product are gemm/operand_cells.mojo's, the block-scaled conversions, their layout and their rules gemm/mx_cells.mojo's; here
 are the shapes, the refusals and where the words lie.
 
   op  public function        what it runs on this library's column
-   0  linalg.matmul_fp8      the product (gemm/host/fp8_host.mojo, gemm/fp8_device.mojo `fp8_gemm_native`)
+   0  linalg.matmul_fp8      the product (gemm/host/operand_host.mojo, gemm/operand_device.mojo `fp8_gemm_native`)
    1  linalg.to_fp8          the tensor's pack (`fp8_pack_native`)
    2  linalg.from_fp8        the tensor's unpack (`fp8_unpack_native`)
    3  linalg.to_mxfp8        the blocks' pack (gemm/host/mx_host.mojo, gemm/mx_device.mojo `mx_pack_native`)
@@ -16,12 +16,12 @@ are the shapes, the refusals and where the words lie.
    5  linalg.to_mxfp4        op 3 with 4-bit elements
    6  linalg.from_mxfp4      op 4 with 4-bit elements
    7  linalg.matmul_fp16     two float32 arrays rounded to IEEE binary16 with one scale an array, then the product
-                             (lane w970: gemm/host/fp8_host.mojo, gemm/fp8_device.mojo `operand_product_native`: the pack
+                             (lane w970: gemm/host/operand_host.mojo, gemm/operand_device.mojo `operand_product_native`: the pack
                              and the product a multi-layer perceptron's layer runs with operand_format='float16')
    8  linalg.matmul_fp4      op 7 with 4-bit E2M1 elements (operand_format='fp4')
 
-A TABLE AND A LIBRARY UNIT OF ITS OWN (capi/split/unit_fpeight.mojo: unit `fpeight`, a unit name holds letters only), not more operations of the linear algebra's
-entry: that entry (gemm/linalg_fn_entry.mojo) and its operations table are compiled with the float32 product, and an edit
+A TABLE AND A LIBRARY UNIT OF ITS OWN (capi/split/unit_operands.mojo: unit `operands`), not more operations of the linear
+algebra's entry: that entry (gemm/linalg_fn_entry.mojo) and its operations table are compiled with the float32 product, and an edit
 of an FP8 file would rebuild their units and make their verify tests stale (ops 3 .. 6 were there: lane w946; moved here
 by lane w954). This file imports the floor (core/), the cells and the two columns' runs; it is the same on every column
 and calls its column's run directly (a compile-time choice: no table, no companion entry, no seam).
@@ -58,12 +58,12 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray
 from core.session_context import sequence_ctx
-from gemm.fp8_cells import FP8_F32, FP8_SCALE_ONE
-from gemm.fp8_device import (
+from gemm.operand_cells import FP8_F32, FP8_SCALE_ONE
+from gemm.operand_device import (
     fp8_gemm_native as fp8_gemm_device, fp8_pack_native as fp8_pack_device, fp8_unpack_native as fp8_unpack_device,
     operand_product_native as operand_product_device,
 )
-from gemm.host.fp8_host import (
+from gemm.host.operand_host import (
     fp8_gemm_native as fp8_gemm_host, fp8_pack_native as fp8_pack_host, fp8_unpack_native as fp8_unpack_host,
     operand_product_native as operand_product_host,
 )
@@ -259,7 +259,7 @@ def _product_extents(who: String, q: F5IntPtr) raises -> List[Int]:
 def _matmul_rounded(a: F5IntPtr, q: F5IntPtr, kind: Int, who: String, result: Int) raises:
     """Ops 7 `matmul_fp16(a, b, *, transpose_a, transpose_b, device)` and 8 `matmul_fp4(...)` (lane w970): a and b
     float32 numbers (cast once by the call), each ROUNDED whole to the format `kind` with its one power-of-two scale
-    (gemm/fp8_cells.mojo), then multiplied with float32 sums: the pack and the product a layer of a multi-layer
+    (gemm/operand_cells.mojo), then multiplied with float32 sums: the pack and the product a layer of a multi-layer
     perceptron with that operand format runs. The field `product`, float32 (m, n)."""
     if (q[_I_DTYPE0] & ~DEVICE_ARRAY_BIT) != MEMBER_F32 or (q[_I_DTYPE1] & ~DEVICE_ARRAY_BIT) != MEMBER_F32:
         raise Error("TypeError: " + who + ": a and b must hold float32 numbers (the function rounds them itself)")

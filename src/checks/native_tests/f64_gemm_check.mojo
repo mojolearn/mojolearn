@@ -21,7 +21,7 @@ from checks.native_tests.testsuite_cases import require
 from core.soft_f64 import SF64_NAN, SF64_ZERO, sf64_add, sf64_is_nan, sf64_mul
 from gemm.contract import OP_NN, OP_NT, OP_TN
 from gemm.f64_cells import f64_strides
-from gemm.fp8_cells import fp8_strides
+from gemm.operand_cells import fp8_strides
 from gemm.host.f64_host import f64_gemm_native
 
 

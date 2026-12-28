@@ -1,16 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""FP8 OPERANDS OF A MATRIX PRODUCT on the host column (lane w950, 2026-12-26): the product and the two conversions of
-the table mojolearn.fp8.functions.v1 (gemm/fp8_fn_entry.mojo), the host twin of gemm/fp8_device.mojo. Every cell is
-gemm/fp8_cells.mojo's one body, and that file has the definition.
+"""REDUCED OPERANDS OF A MATRIX PRODUCT on the host column (lane w950, 2026-12-26, FP8; lane w970, 2026-12-27, every
+format): the products and the two conversions of
+the table mojolearn.fp8.functions.v1 (gemm/operand_fn_entry.mojo), the host twin of gemm/operand_device.mojo. Every cell is
+gemm/operand_cells.mojo's one body, and that file has the definition.
 
 THE SPLITS. A cell of the product is a function of one row of op(A) and one column of op(B): the rows of C are the units.
 An element of a conversion is a function of its own word and the tensor's scale: the elements are the units, and the
 tensor's largest magnitude is a maximum over runs, exact in any order. Each split asks the one minimum-work rule
 (core/host_predict_threads.mojo). A thread count moves no bit.
 
-THE OTHER OPERAND FORMATS (lane w970, 2026-12-27; gemm/fp8_cells.mojo has the table): the same pack with the kind's
+THE OTHER OPERAND FORMATS (lane w970, 2026-12-27; gemm/operand_cells.mojo has the table): the same pack with the kind's
 codes, scan and scale (`fp8_pack_host_run`), the same product for the floating kinds (`fp8_gemm_host_strides`, whose
 cell reads every floating kind) and the exact integer product (`operand_int_gemm_host_strides`).
 `operand_product_native` packs two float32 arrays by one format's rule and multiplies them: the two functions a layer
@@ -23,7 +24,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.hostptr import u32_ptr
 from gemm.checks.gemm_fold import contract_partition
-from gemm.fp8_cells import (
+from gemm.operand_cells import (
     FP8_F32, OPERAND_BF16, OPERAND_I15, OPERAND_I8, fp8_cell, fp8_convert_check, fp8_gemm_check, fp8_largest,
     fp8_operand_bytes, fp8_strides, operand_has_scale, operand_int_cell, operand_is_integer, operand_limit,
     operand_pack_run, operand_product_check, operand_scale, operand_scan,
@@ -70,7 +71,7 @@ def fp8_gemm_host_strides[KA: Int, KB: Int, TA: DType, TB: DType](
     b_scale: Int,
 ) raises:
     """THE product on the host: C[i, j] = sum over p of A[i * a_si + p * a_sp] * B[p * b_sp + j * b_sj], the four strides of
-    the float32 contract's section 3 themselves (gemm/fp8_device.mojo `fp8_gemm_enqueue`'s twin: a caller that reads an
+    the float32 contract's section 3 themselves (gemm/operand_device.mojo `fp8_gemm_enqueue`'s twin: a caller that reads an
     operand through a view passes its strides and copies nothing)."""
     var c = u32_ptr(c_at)
     var a = _operand[TA](a_at)
@@ -107,7 +108,7 @@ def fp8_pack_host_run[ELEMENT: Int, T: DType](
     codes_at: Int, scale_at: Int, x_at: Int, count: Int, saturate: Bool
 ) raises:
     """The `count` float32 words at `x_at` into their codes, and the tensor's one scale word into the uint32 word at
-    `scale_at`. ELEMENT is any packed kind of gemm/fp8_cells.mojo (the 8-bit elements; lane w970: MX_E2M1, MX_F16,
+    `scale_at`. ELEMENT is any packed kind of gemm/operand_cells.mojo (the 8-bit elements; lane w970: MX_E2M1, MX_F16,
     OPERAND_BF16, OPERAND_I8, OPERAND_I15) and T its codes' storage type (uint8; uint16; int8; int16). A kind without
     a scale (OPERAND_BF16) is not scanned and writes no scale word."""
     var limit = UInt32(operand_limit(ELEMENT, saturate))
@@ -152,7 +153,7 @@ def operand_int_gemm_host_strides[KIND: Int, T: DType](
     c_at: Int, a_at: Int, b_at: Int, m: Int, n: Int, k: Int, a_si: Int, a_sp: Int, b_sp: Int, b_sj: Int,
     a_exponent: Int, b_exponent: Int,
 ) raises:
-    """THE product of two integer operands of one kind on the host (gemm/fp8_cells.mojo `operand_int_cell`; lane w970):
+    """THE product of two integer operands of one kind on the host (gemm/operand_cells.mojo `operand_int_cell`; lane w970):
     C[i, j] = (the exact sum over p of A[i * a_si + p * a_sp] * B[p * b_sp + j * b_sj]) rescaled, into the float32 words
     at `c_at`. `a_exponent`, `b_exponent`: the operands' scale words as a pack left them (an Int32's bits). The rows of
     C are the units, as in `fp8_gemm_host_strides`; the caller holds k within the kind's bound."""

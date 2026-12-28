@@ -3,8 +3,8 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE SHAPES OF A PRODUCT REQUEST, read once (lane w970, 2026-12-27): `[m, n, k, op]` of a descriptor call's two
 any-rank arrays and its two transpose flags, with the refusals in words. The one reading of the products of the tables
-mojolearn.fp8.functions.v1 (gemm/fp8_fn_entry.mojo: matmul_fp8, matmul_fp16, matmul_fp4) and
-mojolearn.fp64.functions.v1 (gemm/fp64_fn_entry.mojo: matmul_fp64); it was the middle of gemm/fp8_fn_entry.mojo
+mojolearn.fp8.functions.v1 (gemm/operand_fn_entry.mojo: matmul_fp8, matmul_fp16, matmul_fp4) and
+mojolearn.fp64.functions.v1 (gemm/f64_fn_entry.mojo: matmul_fp64); it was the middle of gemm/operand_fn_entry.mojo
 `_matmul`. A leaf: the request's readers (core/fn_f5_shared.mojo) and the three operation numbers; no kernel, no cell.
 Once a call; nothing per element. State: none."""
 from core.fn_f5_shared import F5IntPtr, f5_rank_shape, f5_shape_text

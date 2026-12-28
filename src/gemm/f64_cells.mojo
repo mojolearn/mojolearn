@@ -4,7 +4,7 @@
 """THE BINARY64 MATRIX PRODUCT: the one body (lane w970, 2026-12-27; docs/plans/OPEN_WORK_0.9.2.md section E1c). The host
 column (gemm/host/f64_host.mojo) and the device kernel (gemm/f64_device.mojo) inline `f64_cell`, so their bits agree by
 construction. A leaf: it imports the float64 words (core/d64_words.mojo), the three operation numbers and nothing else:
-no file of the float32 product and none of the reduced operand formats (gemm/fp8_cells.mojo), so an edit of either
+no file of the float32 product and none of the reduced operand formats (gemm/operand_cells.mojo), so an edit of either
 rebuilds no library that holds this one, and the reverse.
 
 THE DEFINITION. C = op(A) . op(B) with A, B and C binary64, each a UInt64 word an element (the bits of the double).

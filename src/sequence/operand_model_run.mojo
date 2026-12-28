@@ -7,7 +7,7 @@ products in a reduced operand form (sequence/operand_mlp_step.mojo `MLPStepOpera
 RULE). The request's words, its refusals and the fit are the float32 table's own bodies (sequence/ops_impl.mojo
 `mlp_fit_impl_step`, `mlp_predict_impl_step`, sequence/mlp_fit.mojo `mlp_fit_step`): one loop, instantiated here with
 another step type. The format is a compile-time parameter: each column's entries
-(sequence/fp8_model_host_dispatch.mojo, fp8_model_device_dispatch.mojo), one a format, call this with their executor
+(sequence/operand_model_host_dispatch.mojo, operand_model_device_dispatch.mojo), one a format, call this with their executor
 and their format, and nothing here branches on it at run time.
 
 Every other operation of the model descriptor is refused in words: it has no reduced-format form, and none is run in
@@ -19,12 +19,12 @@ from sequence.operand_mlp_step import MLPStepOperands, operand_format_name
 from sequence.ops_impl import mlp_fit_impl_step, mlp_predict_impl_step
 
 
-def fp8_model_served(op: Int) -> Bool:
+def operand_model_served(op: Int) -> Bool:
     """Whether a reduced-format model table serves `op`: the multi-layer perceptron's fit and predict."""
     return op == MLP_FIT or op == MLP_PREDICT
 
 
-def fp8_model_refusal(op: Int, format: Int) -> Error:
+def operand_model_refusal(op: Int, format: Int) -> Error:
     """The refusal of an operation the reduced operand forms do not serve (never a float32 run in its place)."""
     var name = operand_format_name(format)
     return Error("NotImplementedError: mojolearn: operand_format='" + name + "' is served by MLPRegressor and "
@@ -32,7 +32,7 @@ def fp8_model_refusal(op: Int, format: Int) -> Error:
         + String(op) + " has no '" + name + "' operand form, and it is not run in float32 in its place")
 
 
-def fp8_model_execute[E: Exec, //, FORMAT: Int](mut ex: E, op: Int, r: NeuralModelRequest) raises -> Int:
+def operand_model_execute[E: Exec, //, FORMAT: Int](mut ex: E, op: Int, r: NeuralModelRequest) raises -> Int:
     """MLP_FIT (the epochs run) or MLP_PREDICT (the words written) of request `r` on executor `ex`, in the operand
     form FORMAT (sequence/operand_mlp_step.mojo OPERAND_FORMAT_*). One step value a call: its code and scale buffers
     are the executor's."""
@@ -41,4 +41,4 @@ def fp8_model_execute[E: Exec, //, FORMAT: Int](mut ex: E, op: Int, r: NeuralMod
         return mlp_fit_impl_step(ex, step, r.addresses, r.options, r.floats, r.x_device)
     if op == MLP_PREDICT:
         return mlp_predict_impl_step(ex, step, r.addresses, r.options, r.x_device)
-    raise fp8_model_refusal(op, FORMAT)
+    raise operand_model_refusal(op, FORMAT)

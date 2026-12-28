@@ -160,8 +160,8 @@ def test_the_opted_value_is_one_the_parameter_takes_and_never_its_default():
 def test_the_real_entry_and_the_real_tests_of_operand_format():
     m = json.loads((ROOT / "tools/ops/capi_units.json").read_text())
     # lane w970: the one unit serves every reduced operand format, each a value of the entry
-    assert [e for e in O.entries(m) if e[0] == "fpeightnn"] == [
-        ("fpeightnn", "sequence/seam_fp8_model.mojo", "operand_format", value)
+    assert [e for e in O.entries(m) if e[0] == "operandsnn"] == [
+        ("operandsnn", "sequence/seam_operand_model.mojo", "operand_format", value)
         for value in ("fp8", "bfloat16", "float16", "fp4", "int8", "int15")]
     formats = json.loads((ROOT / "src/core/schema/verify_lanes.d/mlp_w970.json").read_text())["lanes"]
     assert formats and all(len(O.units_asked(O.entries(m), lane)) == 1 for lane in formats)

@@ -39,7 +39,7 @@ packs `22 + H` words: [21] the operand format (0 'float32', 1 'fp8'; lane w970, 
 4 'fp4', 5 'int8', 6 'int15'), then the widths at [22 .. 22 + H). The `21 + H`
 form above (a caller that packs the words itself and has no such word) is still taken, and is float32. The word says
 how the layer products of every later fit, partial_fit, predict, predict_proba and score of the state are computed:
-a word from 1 calls that format's reduced-format model table (sequence/seam_fp8_model.mojo, entry word - 1: operands
+a word from 1 calls that format's reduced-format model table (sequence/seam_operand_model.mojo, entry word - 1: operands
 rounded to the format, float32 or exact integer accumulation; sequence/operand_mlp_step.mojo has THE FORMATS and THE
 SCALING RULE) where 0 calls the route's float32 table, with the same request.
 Read once a public call (`_model_entry_of`: two compares; the float32 table's entry is the route's, as before).
@@ -187,7 +187,7 @@ from std.math import inf
 from core.log_words import log_words32_wide  # the log of a probability block (lane w904)
 # lanes w951, w970: a reduced-format model table's entry (the direct name in the single library; in a split build its
 # unit's answer: this file compiles no reduced-format module there)
-from sequence.seam_fp8_model import fp8nn_entry_mlp_model
+from sequence.seam_operand_model import operandsnn_entry_mlp_model
 
 #: The schema query of MLPClassifier.predict_log_proba (core/schema/mlp.json "query": 1): PREDICT_PROBA with
 #: MEMBER_FAMILY_QUERY and call.block 1 writes log(predict_proba) (core/log_words.mojo `log_words32_wide`).
@@ -200,7 +200,7 @@ comptime MLP_FIT_OPTION_VAL_FRACTION = 1
 
 #: The operand format's word (core/schema/mlp.json `operand_format` "spellings"; module note): the number format of the
 #: operands of the layer products. Read once a public call; a reduced format's table entry comes through the seam, as
-#: entry word - 1 (core/seam_ids_fp8nn.mojo FP8NN_ENTRY_*; sequence/operand_mlp_step.mojo OPERAND_FORMAT_* are these
+#: entry word - 1 (core/seam_ids_operandsnn.mojo OPERANDSNN_ENTRY_*; sequence/operand_mlp_step.mojo OPERAND_FORMAT_* are these
 #: words). 1 'fp8', 2 'bfloat16', 3 'float16', 4 'fp4', 5 'int8', 6 'int15' (lane w970).
 comptime MLP_OPERAND_F32 = 0
 comptime MLP_OPERAND_LAST = 6
@@ -405,13 +405,13 @@ def _operand_word(slot: _SlotP) -> Int:
 def _model_entry_of(slot: _SlotP, route: DeviceRoute) raises -> XseqNeuralEntry:
     """The model table of a fit or a predict of this state, chosen once a public call, outside every loop: the
     route's float32 table (`_model_entry`, as before), or, for a state built with a reduced operand format, that
-    format's model table of this library's column (sequence/seam_fp8_model.mojo, entry word - 1; a private workspace
+    format's model table of this library's column (sequence/seam_operand_model.mojo, entry word - 1; a private workspace
     per descriptor call, word 0, as the C library's float32 route gives). The request, its buffers and its result words
     are the same for every form. THE FORMAT IS CHOSEN HERE AND NOWHERE ELSE: the entry is that format's own compiled
     fit, and no step, batch or element branches on it."""
     var word = _operand_word(slot)
     if word != MLP_OPERAND_F32:
-        return XseqNeuralEntry(fp8nn_entry_mlp_model(word - 1), 0)
+        return XseqNeuralEntry(operandsnn_entry_mlp_model(word - 1), 0)
     return _model_entry(route)
 
 

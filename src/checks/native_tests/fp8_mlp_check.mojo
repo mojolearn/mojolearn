@@ -9,7 +9,7 @@ are checks/native_tests/operand_formats_check.mojo).
 
   the layer contract      forward_fp8(x) == forward_f32(decode(pack(W)), decode(pack(x))) bit for bit, layer by layer:
                           the step's `forward` on this column's host executor against a chain built here from the host
-                          conversions (gemm/host/fp8_host.mojo `fp8_pack_native`, `fp8_unpack_native`), the float32
+                          conversions (gemm/host/operand_host.mojo `fp8_pack_native`, `fp8_unpack_native`), the float32
                           profile's product of the decoded operands (gemm/host/linalg_native.mojo `gemm_native`) and
                           the family's own float32 followers. Four networks: an inner extent of 130 (past the
                           profile's leaf of 128 steps, core/gemm_contract_leaf.mojo:19) with a softmax output, a relu
@@ -41,13 +41,13 @@ from std.testing import TestSuite
 from autograd.tape import Tape, Tensor
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require
 from gemm.contract import OP_NN, OP_NT, OP_TN
-from gemm.host.fp8_host import fp8_pack_native, fp8_unpack_native
+from gemm.host.operand_host import fp8_pack_native, fp8_unpack_native
 from gemm.host.linalg_native import gemm_native
 from gemm.mx_cells import MX_E4M3, MX_E5M2
 from sequence.act_values import ACT_IDENTITY, ACT_SOFTMAX
 from sequence.exec import Exec, HostExec
 from sequence.exec_device import DeviceExec
-from sequence.fp8_model_run import fp8_model_refusal, fp8_model_served
+from sequence.operand_model_run import operand_model_refusal, operand_model_served
 from sequence.mlp import EPI_ACT_BWD, EPI_BIAS_ACT, EPI_L2GRAD
 from sequence.mlp_fit import MLPNet, MLPStep, MLPStepF32
 from sequence.neural_model_ops import MLP_FIT, MLP_PREDICT, RNN_FIT
@@ -606,9 +606,9 @@ def test_refusals() raises:
         var text = String(problem)
         refused = "2^30" in text and "operand_format='float32'" in text
     require(refused, "a layer of 2^31 weights is refused in words that name the bound and the float32 form")
-    require(fp8_model_served(MLP_FIT) and fp8_model_served(MLP_PREDICT), "the FP8 table serves MLP_FIT and MLP_PREDICT")
-    require(not fp8_model_served(RNN_FIT), "the FP8 table serves no recurrent fit")
-    var words = String(fp8_model_refusal(RNN_FIT, OPERAND_FORMAT_FP8))
+    require(operand_model_served(MLP_FIT) and operand_model_served(MLP_PREDICT), "the FP8 table serves MLP_FIT and MLP_PREDICT")
+    require(not operand_model_served(RNN_FIT), "the FP8 table serves no recurrent fit")
+    var words = String(operand_model_refusal(RNN_FIT, OPERAND_FORMAT_FP8))
     require("has no 'fp8' operand form" in words and "not run in float32" in words,
             "a model operation with no FP8 form is refused in words: " + words)
 

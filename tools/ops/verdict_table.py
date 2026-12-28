@@ -1089,7 +1089,7 @@ def smoke_unit(repo: Path, units) -> tuple[str, int] | None:
     those with at least one lane and at least one recorded reference, else among those with a lane; its lane count),
     the first by name on a tie; None when no unit has a lane. (2026-12-14: kernel, 48 lanes, 5 references; the smaller
     nnscvi, formats, lmtok, lmbyte and lmcausal have none.) An OPT-IN unit (tools/ops/opt_in_units.py) is never the
-    smoke: its table is the few tests that ask for one parameter value (fpeightnn's three), not a unit's whole code."""
+    smoke: its table is the few tests that ask for one parameter value (operandsnn's), not a unit's whole code."""
     import opt_in_units
     opted = {u for u, _seam, _param, _value in opt_in_units.of_repo(repo)}
     counts = {u: n for u, n in lane_counts(repo, units).items() if n > 0 and u not in opted}

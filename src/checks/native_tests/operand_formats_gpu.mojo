@@ -2,13 +2,13 @@
 # native-check: gpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """PRODUCTS OF ARRAYS ROUNDED TO AN OPERAND FORMAT, AND THE BINARY64 PRODUCT, on a GPU column (lane w970, 2026-12-27;
-gemm/fp8_device.mojo `operand_product_native`, gemm/f64_device.mojo `f64_gemm_native`): for each fixture the device's
-words are the host column's (gemm/host/fp8_host.mojo, gemm/host/f64_host.mojo), bit for bit, for every format
+gemm/operand_device.mojo `operand_product_native`, gemm/f64_device.mojo `f64_gemm_native`): for each fixture the device's
+words are the host column's (gemm/host/operand_host.mojo, gemm/host/f64_host.mojo), bit for bit, for every format
 (bfloat16, float16, fp4, int8, int15) and the three orientations. The host column's words against the widened operands'
 product, and the answers by hand, are checks/native_tests/operand_formats_check.mojo and f64_gemm_check.mojo.
 
 THE SHAPES cross what the launches are cut by: products of 255, 256 and 257 cells (a block of a launch is FP8_TPB = 256
-threads, gemm/fp8_device.mojo) with k of 1, 3 and 130 (the float32 profile's leaf of 128 steps); tensors of 31, 32 and 33
+threads, gemm/operand_device.mojo) with k of 1, 3 and 130 (the float32 profile's leaf of 128 steps); tensors of 31, 32 and 33
 elements (a thread of the pack writes FP8_PACK_RUN = 32: sixteen bytes of 4-bit codes), and one of 1048575 (more than
 1024 runs of FP8_RUN = 1024 words: the second level of the largest magnitude folds two words), its largest magnitude in
 the last run. For binary64 the device's doubles are computed by its own unit (NVIDIA, AMD) or in integers (Apple) and
@@ -18,10 +18,10 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from gemm.contract import OP_NN, OP_NT, OP_TN
 from gemm.f64_device import f64_gemm_native as f64_gemm_gpu
-from gemm.fp8_cells import OPERAND_BF16, OPERAND_I15, OPERAND_I8
-from gemm.fp8_device import operand_product_native as product_gpu
+from gemm.operand_cells import OPERAND_BF16, OPERAND_I15, OPERAND_I8
+from gemm.operand_device import operand_product_native as product_gpu
 from gemm.host.f64_host import f64_gemm_native as f64_gemm_host
-from gemm.host.fp8_host import operand_product_native as product_host
+from gemm.host.operand_host import operand_product_native as product_host
 from gemm.mx_cells import MX_E2M1, MX_F16
 
 

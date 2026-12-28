@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """BLOCK-SCALED FP8 AND FP4 on a GPU column (lane w946, 2026-12-26): operations 3 .. 6 of the fp8 table
-(gemm/fp8_fn_entry.mojo), the device twin of gemm/host/mx_host.mojo over the same body, gemm/mx_cells.mojo.
+(gemm/operand_fn_entry.mojo), the device twin of gemm/host/mx_host.mojo over the same body, gemm/mx_cells.mojo.
 
 One launch each way: packing is one thread a block (its scale, then its codes), unpacking one thread an element. The
 element format is a compile-time parameter of the kernel, chosen once a call. The float32 arrays are read and written as
@@ -104,7 +104,7 @@ def _given(a: List[Int]) raises:
 
 def mx_pack_native(a: List[Int], p: List[Int], there: Int = 0) raises -> Int:
     """To pack: addresses (codes, scales, x), params (rows, cols, element, saturate); returns the element count. Bit
-    k of `there`: address k is device memory on this family's queue (gemm/fp8_device.mojo WHERE THE WORDS LIE)."""
+    k of `there`: address k is device memory on this family's queue (gemm/operand_device.mojo WHERE THE WORDS LIE)."""
     mx_request_check("mx pack", a, p, True)
     _given(a)
     var rows = p[0]
