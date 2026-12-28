@@ -54,13 +54,19 @@ def member_label_one_at(family: Int, kind: Int) -> Int:
     return MEMBER_LABEL_ONE_WORD_LCV if kind == MEMBER_XL_LOGISTIC_CV else -1
 
 
+@always_inline
+def member_label_class_number(labels: MemberLabels, c: Int) -> Float64:
+    """Class `c`'s label of labels that are numbers: its word is an int64's or a float64's."""
+    if labels.dtype == MEMBER_I64:
+        return Float64(bitcast[DType.int64](labels.words[c]))
+    return bitcast[DType.float64](labels.words[c])
+
+
 def member_label_number(labels: MemberLabels, c: Int, mut kind: Int) raises -> Float64:
     """Class `c`'s label as a number, and its `kind` (SCORER_LABEL_*; 0.0 for a text that spells none)."""
     kind = SCORER_LABEL_NUMBER
     if not labels.is_text():
-        if labels.dtype == MEMBER_I64:
-            return Float64(bitcast[DType.int64](labels.words[c]))
-        return bitcast[DType.float64](labels.words[c])
+        return member_label_class_number(labels, c)
     var bytes = labels.text_item(c)  # the label's bytes and its NUL
     _ = bytes.pop()
     var parsed = schema_parse_float(String(from_utf8=Span(bytes)))
@@ -73,9 +79,7 @@ def member_label_one_word(labels: MemberLabels) -> Float64:
     if labels.is_text():
         return -1.0
     for c in range(labels.count()):  # small-loop(the classes, once per such fit)
-        var value = (Float64(bitcast[DType.int64](labels.words[c])) if labels.dtype == MEMBER_I64
-                     else bitcast[DType.float64](labels.words[c]))
-        if value == 1.0:
+        if member_label_class_number(labels, c) == 1.0:
             return Float64(c + 1)
     return -1.0
 

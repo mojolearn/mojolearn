@@ -15,7 +15,7 @@ from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.member_abi import MemberMatrix, MEMBER_I64
-from core.member_label_one import member_label_number
+from core.member_label_one import member_label_class_number, member_label_number
 from core.member_labels import MemberLabels, MEMBER_LABELS_ANY_FINITE, MEMBER_LABELS_CLASSES, member_labels_encode
 from core.member_schema_text import schema_repr_text
 from core.msel_scorer_words import SCORER_LABEL_NUMBER, SCORER_LABEL_UNREAD
@@ -102,15 +102,9 @@ def _order(a: MemberLabels, i: Int, b: MemberLabels, j: Int) -> Int:
         var s = bitcast[DType.int64](a.words[i])
         var t = bitcast[DType.int64](b.words[j])
         return 0 if s == t else (-1 if s < t else 1)
-    var s = _wide(a, i)
-    var t = _wide(b, j)
+    var s = member_label_class_number(a, i)
+    var t = member_label_class_number(b, j)
     return 0 if s == t else (-1 if s < t else 1)
-
-
-def _wide(labels: MemberLabels, c: Int) -> Float64:
-    if labels.dtype == MEMBER_I64:
-        return Float64(bitcast[DType.int64](labels.words[c]))
-    return bitcast[DType.float64](labels.words[c])
 
 
 def _ordered(a: MemberLabels, b: MemberLabels, mut of_a: List[Float64], mut of_b: List[Float64]):
@@ -127,7 +121,9 @@ def _ordered(a: MemberLabels, b: MemberLabels, mut of_a: List[Float64], mut of_b
         var over = 0
         while i < a.count() or j < b.count():  # small-loop(the classes of both lists)
             var side = _order(a, i, b, j) if i < a.count() and j < b.count() else (-1 if i < a.count() else 1)
-            var value = 2.0 if text else (_wide(a, i) if side <= 0 else _wide(b, j))
+            var value = 2.0
+            if not text:
+                value = member_label_class_number(a, i) if side <= 0 else member_label_class_number(b, j)
             var number = value
             if value > 1.0:
                 number = Float64(2 + over)
