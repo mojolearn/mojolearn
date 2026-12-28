@@ -18,5 +18,14 @@
    "estimator": "GEE", "construct": {"endog": [1.0, 3.0, 5.0, 7.0, 9.0, 11.0], "exog": [[1.0], [1.0], [1.0], [1.0], [1.0], [1.0]], "groups": [0.0, 0.0, 1.0, 1.0, 2.0, 2.0]}, "fit": false,
    "calls": [{"method": "fit"},
              {"method": "conf_int", "digest": true, "values": [{"key": "alpha", "kind": "float", "number": 0.31731050786291415}, {"key": "cov_type", "kind": "str", "text": "naive"}]}],
-   "expect": [{"values": [4.4724747683, 7.5275252317], "atol": 1e-8}]}
+   "expect": [{"values": [4.4724747683, 7.5275252317], "atol": 1e-8}]},
+  {"lane": "identity.w1045.uc-irregular-by-name", "profile": "identity",
+   "note": "UnobservedComponents(y = [1, -1, 3, -1], level='irregular').fit(); params, llf, bic and nobs_effective judged (fit-only). By hand (statsmodels' specification 'irregular': y is noise of mean 0): the variance is the mean square, (1 + 1 + 9 + 1) / 4 = 3; the log-likelihood -(4 / 2) (ln(2 pi 3) + 1) = -2 (2.9364893551 + 1) = -7.8729787; no state is diffuse, so four steps count and the Bayesian criterion is 15.7459574 + ln 4 = 17.1322518. Fault arm w1045-uc-irregular-with-level (a constant level beside the noise): the variance about the mean, WRONG on both columns.",
+   "estimator": "UnobservedComponents", "fixture": "series", "construct": {"endog": [1.0, -1.0, 3.0, -1.0], "level": "irregular", "seasonal": null},
+   "expect_attributes": [{"of": "params", "values": [3.0], "tolerance": 1e-5, "dtype": "F32"}, {"of": "llf", "values": [-7.8729787], "tolerance": 1e-4, "dtype": "F32"}, {"of": "bic", "values": [17.1322518], "tolerance": 1e-4, "dtype": "F32"}, {"of": "nobs_effective", "values": [4.0], "tolerance": 0, "dtype": "F32"}]},
+  {"lane": "identity.w1045.uc-exact-diffuse-refused", "profile": "identity",
+   "note": "UnobservedComponents(y = [1, 3, 2, 6], level='deterministic constant', use_exact_diffuse=True).fit() is refused in words: statsmodels then counts the diffuse step in llf, aic, bic and nobs_effective, which this fit does not; it was accepted and changed nothing. Fault arm w1045-uc-exact-diffuse-as-kind (True read as a value that is no bool): other words, WRONG on both columns.",
+   "expect_refusal": "use_exact_diffuse=True is not available",
+   "estimator": "UnobservedComponents", "construct": {"endog": [1.0, 3.0, 2.0, 6.0], "level": "deterministic constant", "seasonal": null, "use_exact_diffuse": true}, "fit": false,
+   "calls": [{"method": "fit", "digest": true}]}
  ]}
