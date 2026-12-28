@@ -1,6 +1,6 @@
 --- a/randstreams/datasets_fn_entry.mojo
 +++ b/randstreams/datasets_fn_entry.mojo
-@@ -248,5 +248,6 @@
+@@ -310,5 +310,6 @@
      if q[unsafe_offset=_N_FORM] == 0:
          for k in range(groups):  # driver-loop: over the groups
 -            sizes.append(q[unsafe_offset=_N] // groups + (1 if k < q[unsafe_offset=_N] % groups else 0))

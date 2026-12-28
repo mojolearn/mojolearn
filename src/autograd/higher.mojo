@@ -222,7 +222,10 @@ def lower_vjp[E: Exec](mut tape: Tape, mut ex: E, i: Int, upstream: Tensor, edge
         return _fold_to(tape, ex, tape.scale(ex, q, Float32(-1)), p.rows, p.cols)
     var x = tape._handle(parent)
     if op == RELU:
-        return tape.multiply(ex, g, indicator(tape, ex, x))
+        # lane w1009: the indicator of relu's RESULT, where it was taken of relu's input: the same words (relu(x) > 0
+        # exactly where x > 0), and what the first-order backward reads since the same lane (autograd/tape.mojo
+        # `_vjp_needs`: relu saves its result, as PyTorch's, so a write of its input refuses no backward through it)
+        return tape.multiply(ex, g, indicator(tape, ex, z))
     if op == SIGMOID:
         var one = tape.scalar(ex, Float32(1))
         return tape.multiply(ex, tape.multiply(ex, g, z), tape.subtract(ex, one, z))

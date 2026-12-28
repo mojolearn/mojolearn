@@ -55,7 +55,11 @@ from autograd.rankn import (
     ShapeN, RN_MAX_RANK, PERMUTE_N, RN_TAG_FIRST, RN_TAG_END, RN_VIEW_MARK, rn_check, rn_collapse,
     rn_desc_view, rn_normalize_axis,
 )
-from autograd.rankn_ops import rn_copy_strided
+from autograd.rankn_ops import rn_copy_strided, rn_scatter_strided
+# lane w1009: a narrow's tag and where its descriptor's first record keeps its shape and strides, for an in-place write
+# through a split's or a slice's piece (a kernel file: it imports no tape, and every unit that launches through
+# sequence/dispatch.mojo holds it already)
+from autograd.rankn_layout_ops import RN_NARROW, RNL_REC_SHAPE
 # lane w878: the one upload (and cast) a lazy leaf's first read makes (`Tape.lazy_leaf`): the Session upload's own body
 from autograd.cast_ops import upload_cast, upload_cast_i32, cast_resident
 from core.cast_in import CastIn
@@ -77,7 +81,12 @@ comptime _INFERRED_REFUSAL = "tensor was computed in inference mode (no_grad) an
 # tensor. Replaces "output depends on a tensor marked mutated after it was used: record the graph again", which was
 # raised for every tensor recorded from the written one, whether its backward needed the old values or not.
 comptime _VERSION_REFUSAL = "RuntimeError: one of the variables needed for gradient computation has been modified by an inplace operation"
-comptime _VIEW_WRITE_REFUSAL = "RuntimeError: an in-place write through a permuted or sliced view of a tensor is not served: write the tensor it is a view of (a reshape, a flatten or a 2-D transpose of a tensor is written through)"
+# lane w1009: a write through a permuted or a sliced view is made (PyTorch writes through every view: `written_in_place`,
+# one strided scatter a view in the way). What PyTorch refuses, in its words (torch 2.11.0, read for behaviour), is an
+# in-place write of a tensor several of whose elements are one word of memory (an expanded view: a stride of 0 along
+# an axis of more than one element, or strides whose reads overlap): this text. It replaces "an in-place write through
+# a permuted or sliced view of a tensor is not served".
+comptime _VIEW_WRITE_REFUSAL = "RuntimeError: unsupported operation: more than one element of the written-to tensor refers to a single memory location. Please clone() the tensor before performing the operation."
 # Tape.cross_entropy_classes' reductions: autograd/losses.mojo REDUCTION_MEAN / _SUM / _NONE (losses imports the
 # tape, so the words are repeated here)
 comptime _CE_MEAN = 0
@@ -225,6 +234,21 @@ trait BackwardRules:
         inputs: List[FP], gradients: List[FP], rows: List[Int], cols: List[Int],
     ) raises:
         ...
+
+    # WHAT A RULE READS (lane w1009; the version counter, `Tape._vjp_needs`): whether the VJP of operation `tag` into
+    # its input `edge` reads the VALUE of input k (k < 0: the operation's own output) as the forward left it,
+    # through `inputs`, `output` or a buffer of an operand kept in `saved`. A backward after an in-place write of a
+    # value is refused exactly when a rule on its way reads that value (PyTorch's rule: a node raises for what it
+    # saved). THE DEFAULT, for a rule set that does not say: every input and the output, as a
+    # torch.autograd.Function that saved them all: stricter than its reference where the reference saves less, and
+    # never a gradient taken from changed words. A rule set that says less has read its kernels for it (the rank-N
+    # elementwise, reduction, product and layout rules: autograd/rankn_fold.mojo, rankn_bmm.mojo, rankn_layout.mojo;
+    # the import family's shape rules: autograd/import_api.mojo). A rule set that hands tags to another forwards the
+    # question as it forwards `apply`. Asked once per value on a backward of a graph that was written in place;
+    # never on any other backward (a default method of the trait: the Mojo API's generated structs use the form,
+    # mojo_api/tests/trait_default_trial.mojo).
+    def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
+        return True
 
 
 @fieldwise_init
@@ -632,6 +656,11 @@ struct Tape(Movable):
             _transpose(ex, n.value, n.saved.p0, n.saved.i0, n.saved.i1, True)
         elif n.op == LEAF:
             _fill_lazy_leaf(ex, n)
+        elif self._slab_piece(n):
+            # lane w1009: a split's or a slice's piece, whose operand was written in place: its slab read again from
+            # the words it was read from, the exact words (`_slab_piece`: the view record inside its descriptor).
+            # Reached from `written_in_place` alone: a piece is never pending
+            rn_copy_strided(ex, n.value, n.saved.p0, n.saved.i0, n.saved.p11, RNL_REC_SHAPE, n.rows * n.cols, True)
         else:
             rn_copy_strided(ex, n.value, n.saved.p0, n.saved.i0, n.saved.p11, 0, n.rows * n.cols, True)
 
@@ -743,6 +772,17 @@ struct Tape(Movable):
         return (n.op == TRANSPOSE or n.op == PERMUTE_N
                 or (n.op >= CUSTOM + RN_TAG_FIRST and n.op < CUSTOM + RN_TAG_END and n.saved.i10 == RN_VIEW_MARK))
 
+    @always_inline
+    def _slab_piece(self, n: _Node) -> Bool:
+        """Lane w1009: a narrow (autograd/rankn_layout.mojo `rankn_narrow`: a split's or a slice's piece). The tape
+        keeps it as a COPY of a slab of the words it was read from: saved.p0 those words, saved.i0 the slab's first
+        word among them, and in its descriptor saved.p11, from word RNL_REC_SHAPE of record 0, the piece's shape and
+        the strides it was read by, which is a view record (autograd/rankn.mojo RN_DESC_VIEW: the same words a
+        permutation keeps at word 0). PyTorch has it as a VIEW of its operand, so an in-place write of a piece is the
+        operand's, and a write of the operand is its pieces' (`written_in_place`). It is found by its own saved
+        words, never by its parents: a session that does not record keeps no parents."""
+        return n.op == CUSTOM + RN_NARROW and n.saved.i10 != RN_VIEW_MARK
+
     def _holder(self, address: Int, below: Int) -> Int:
         """The first node before `below` whose value storage starts at `address` (-1: none): the node that made
         the storage a reshape or a detach shares."""
@@ -751,15 +791,52 @@ struct Tape(Movable):
                 return j
         return -1
 
+    def _view_distinct(self, at: Int) -> Bool:
+        """Whether every element of strided view `at` (a permutation or a rank-N view: its shape, and its source
+        strides saved.i1 .. i8) reads a word of its own, so that a write through it is one word an element: the axes
+        of more than one element taken from the smallest stride up, each stride larger than everything the smaller
+        ones span (a permuted or sliced dense tensor always is; an expanded axis, stride 0, never). Shape metadata,
+        at most 8 axes; by a write through such a view only."""
+        var s = self._shapes[at]
+        var strides = self._view_strides(at)
+        var used = Array[Bool, RN_MAX_RANK](fill=False)
+        var span = 0  # the largest offset the axes taken so far reach
+        for _ in range(s.ndim):  # small-loop(ndim: tensor rank, at most 8): shape metadata, no data
+            var pick = -1
+            var least = 0
+            for k in range(s.ndim):  # small-loop(ndim: tensor rank, at most 8): shape metadata, no data
+                if used[k] or s.d[k] <= 1:
+                    continue
+                var size = strides[k] if strides[k] >= 0 else -strides[k]
+                if pick < 0 or size < least:
+                    pick = k
+                    least = size
+            if pick < 0:
+                return True
+            if least <= span:
+                return False
+            used[pick] = True
+            span += least * (s.d[pick] - 1)
+        return True
+
     def _write_chain(self, i: Int, mut chain: List[Int]) -> Bool:
-        """The transposes an in-place write of node i's words goes through, nearest first: the node that made the
-        words i reads when it is a transpose, then the tensor that one is a view of when it is a transpose too, and
-        so on. False: the write would go through a permutation or a rank-N view, which is not written through."""
+        """The views an in-place write of node i's words goes through, nearest first: the node that made the words i
+        reads when it is a transpose, a permutation or a rank-N view, then the tensor that one is a view of when it
+        is a view too, and so on (lane w1009: a transpose alone was written through). False: some view on the way
+        has elements that share a word (`_view_distinct`), which PyTorch refuses to write in place."""
         var at = self._holder(Int(self._nodes[i].value), i + 1)
-        while at >= 0:  # driver-loop: over a chain of transposes
+        while at >= 0:  # driver-loop: over a chain of views
             var n = self._nodes[at]
-            if n.op != TRANSPOSE:
-                return not self._strided_view(n)
+            if self._slab_piece(n):
+                # a split's or a slice's piece: written through into the slab it was read from; the chain goes on
+                # from the node that made those words (its operand, or what the operand is a view of)
+                chain.append(at)
+                at = self._holder(Int(n.saved.p0), at)
+                continue
+            if not self._strided_view(n):
+                return True
+            if n.op != TRANSPOSE and not self._view_distinct(at):
+                return False
             chain.append(at)
             at = self._holder(Int(n.saved.p0), at)
         return True
@@ -777,10 +854,17 @@ struct Tape(Movable):
         var counts = List[Int]()
         bases.append(Int(self._nodes[i].value))
         counts.append(self._nodes[i].rows * self._nodes[i].cols)
-        for c in range(len(chain)):  # driver-loop: over a chain of transposes
+        for c in range(len(chain)):  # driver-loop: over a chain of views
             var t = self._nodes[chain[c]]
             bases.append(Int(t.saved.p0))
-            counts.append(t.rows * t.cols)
+            # (lane w1009) a transpose covers its source's words one for one. A permutation, a rank-N view or a
+            # slice's piece may be a part of its source at an offset, so the written storage is taken as the WHOLE of
+            # the tensor it is a view of: every node that reads any word of it moves, never fewer than were written
+            var source = self._holder(Int(t.saved.p0), chain[c]) if t.op != TRANSPOSE else -1
+            if source >= 0:
+                counts.append(self._nodes[source].rows * self._nodes[source].cols)
+            else:
+                counts.append(t.rows * t.cols)
         var views = List[Int]()
         for j in range(stamp):  # driver-loop: over graph nodes, creation order (a view comes after its source)
             var n = self._nodes[j]
@@ -790,7 +874,9 @@ struct Tape(Movable):
             for r in range(len(bases)):  # driver-loop: over the written storages (one, and one per view met)
                 if _ranges_overlap(Int(n.value), count, bases[r], counts[r]):
                     hit = True
-                elif self._strided_view(n) and _ranges_overlap(Int(n.saved.p0), 1, bases[r], counts[r]):
+                elif ((self._strided_view(n) or self._slab_piece(n))
+                        and _ranges_overlap(Int(n.saved.p0), 1, bases[r], counts[r])):
+                    # (lane w1009: a split's or a slice's piece of a written tensor is filled again too, as a view is)
                     through = True
             if through and not hit:
                 views.append(j)
@@ -801,19 +887,24 @@ struct Tape(Movable):
                 self._version[j] += 1
         return views^
 
-    def _vjp_needs(self, n: _Node, edge: Int, k: Int) -> Bool:
+    def _vjp_needs[R: BackwardRules](self, n: _Node, edge: Int, k: Int, rules: R) -> Bool:
         """Whether node n's VJP into its operand `edge` needs the value of its input k (k < 0: n's own output) as
         it was when n was recorded. The union of what PyTorch saves for the operation (torch 2.11.0, its
         derivative formulas read for behaviour: an addition saves nothing, a product the other operand, a quotient's
         divisor edge both operands, exp / sigmoid / tanh / sqrt / softmax / relu their result, log its input, a
         matrix product the other operand, a loss both of its arguments) and of what this tape's kernels read
-        (`_backward`: relu's VJP reads its INPUT and a quotient's divisor edge reads the QUOTIENT, which torch does
-        not save: both are needed here, or the gradient would be taken from changed words). A custom node's rule
-        is handed every input and the output, so it needs each, as a torch.autograd.Function that saved them;
-        a rank-N view's rule moves the upstream through strides and needs none."""
+        (`_backward`: a quotient's divisor edge reads the QUOTIENT, which torch does not save: it is needed here, or
+        the gradient would be taken from changed words). Lane w1009: relu's VJP reads its RESULT, as PyTorch's
+        (threshold_backward of the result: the launch is handed the node's own value where it was handed its
+        input's, and relu(x) > 0 exactly where x > 0, so the gradient's words are the same), so a write of relu's
+        input no longer refuses a backward through it. A CUSTOM node's rule says what it reads (`BackwardRules.reads`:
+        the rank-N elementwise, reduction, product and layout rules exactly; a rule set that does not say reads
+        every input and the output); a rank-N view's rule moves the upstream through strides and needs none."""
         var op = n.op
         if op >= CUSTOM:
-            return not self._strided_view(n)
+            if self._strided_view(n):
+                return False
+            return rules.reads(op - CUSTOM, n.saved, edge, k)
         if (op == ADD or op == SUBTRACT or op == SCALE or op == TRANSPOSE or op == RESHAPE or op == PERMUTE_N
                 or op == REDUCE or op == EXPAND or op == DROPOUT or op == EMBEDDING):
             return False
@@ -821,11 +912,10 @@ struct Tape(Movable):
             return k == 1 - edge
         if op == DIVIDE:
             return k == 1 if edge == 0 else True
-        if op == RELU:
-            return True
         if op == LOG or op == CLAMP:
             return k == 0
-        if op == SIGMOID or op == TANH or op == EXP or op == SQRT or op == SOFTMAX or op == LOG_SOFTMAX:
+        if (op == RELU or op == SIGMOID or op == TANH or op == EXP or op == SQRT or op == SOFTMAX
+                or op == LOG_SOFTMAX):
             return k < 0
         if op == LINEAR:
             # (act' is read from the output; dX reads W; dW reads x, and W for its L2 term; db reads neither)
@@ -840,11 +930,12 @@ struct Tape(Movable):
             return k == 0 or k == 1
         return True
 
-    def _stale_find(self, root: Int, mut at: Int, mut which: Int) -> Bool:
+    def _stale_find[R: BackwardRules](self, root: Int, rules: R, mut at: Int, mut which: Int) -> Bool:
         """THE VERSION CHECK: whether a backward from node `root` needs a value that was written in place after
         the node that needs it was recorded; then `at` is that node and `which` its input (-1: its own output).
         One length test for a graph that was never written in place. Else one walk over the nodes the backward
-        differentiates, one compare per value a node's VJP needs (`_vjp_needs`), before any gradient is touched."""
+        differentiates, one compare per value a node's VJP needs (`_vjp_needs`), before any gradient is touched.
+        `rules`: the backward's own rules, which say what each custom node's rule reads (lane w1009)."""
         if len(self._written_at) == 0:
             return False
         var active = List[Bool]()
@@ -859,23 +950,28 @@ struct Tape(Movable):
             for edge in range(n.count):  # driver-loop: over node inputs
                 if not self._nodes[self._parents[n.start + edge]].requires_grad:
                     continue  # (no VJP runs into this operand, so nothing is needed for it)
-                if self._written_at[i] != 0 and self._vjp_needs(n, edge, -1):
+                if self._written_at[i] != 0 and self._vjp_needs(n, edge, -1, rules):
                     at = i
                     which = -1
                     return True
                 for k in range(n.count):  # driver-loop: over node inputs
-                    if self._written_at[self._parents[n.start + k]] > i and self._vjp_needs(n, edge, k):
+                    if self._written_at[self._parents[n.start + k]] > i and self._vjp_needs(n, edge, k, rules):
                         at = i
                         which = k
                         return True
         return False
 
     def _refuse_stale(self, root: Int) raises:
+        """`_refuse_stale_with` for a backward that has no custom rules (the recorded backward of
+        autograd/higher.mojo, which differentiates no custom node)."""
+        self._refuse_stale_with(root, NoCustomRules())
+
+    def _refuse_stale_with[R: BackwardRules](self, root: Int, rules: R) raises:
         """Refuse a backward from node `root` that needs a value written in place since it was recorded
-        (`_stale_find`), in PyTorch's words."""
+        (`_stale_find`), in PyTorch's words. `rules`: the backward's own (what each custom node's rule reads)."""
         var at = -1
         var which = -1
-        if not self._stale_find(root, at, which):
+        if not self._stale_find(root, rules, at, which):
             return
         var p = at
         if which >= 0:
@@ -887,15 +983,24 @@ struct Tape(Movable):
 
     def stale(self, x: Tensor) raises -> Bool:
         """Whether a backward from x would be refused because a value it needs was written in place after the
-        graph recorded it (mark_mutated)."""
+        graph recorded it (mark_mutated). For a graph of the tape's own operations. Asked without a backward's rules, a
+        custom node is taken to read every input and its output (`BackwardRules.reads`' default): a caller whose
+        backward has rules asks `stale_with` with them, so that the answer is the one its backward gives."""
         var at = -1
         var which = -1
-        return self._stale_find(self._check(x), at, which)
+        return self._stale_find(self._check(x), NoCustomRules(), at, which)
 
-    def is_leaf(self, x: Tensor) raises -> Bool:
-        """Whether x was made by the caller (a variable, a tensor) and not by an operation of this graph (PyTorch's
-        `Tensor.is_leaf` for a tensor that requires a gradient)."""
-        return self._nodes[self._check(x)].op == LEAF
+    def stale_with[R: BackwardRules](self, x: Tensor, rules: R) raises -> Bool:
+        """`stale` with the rules the backward from x would run with: exactly whether that backward would be refused
+        (`_refuse_stale_with` asks `_stale_find` with the same rules). An ops session asks with its own
+        (autograd/ops_api.mojo `OpsSession.stale`)."""
+        var at = -1
+        var which = -1
+        return self._stale_find(self._check(x), rules, at, which)
+
+    # (Removed, lane w1009: `is_leaf`, which lane w998a added for the Session's refusal "a leaf Variable that requires
+    # grad is being used in an in-place operation": that is the message of PyTorch's in-place METHODS; an out= is
+    # refused in the out='s own words whatever the written tensor is, autograd/ops_api.mojo `_function_lend_written`.)
 
     def version(self, x: Tensor) raises -> Int:
         """How many in-place writes x's storage took in this graph (PyTorch's `Tensor._version`)."""
@@ -921,25 +1026,41 @@ struct Tape(Movable):
         _ = self._bump(i, chain)
 
     def refuse_view_write(self, x: Tensor) raises:
-        """Refuse, before anything is written, an in-place write of x that would go through a permutation or a
-        rank-N view (their words are a copy read through strides, and no kernel writes it back)."""
+        """Refuse, before anything is written, an in-place write of x that would go through a view several of whose
+        elements are one word of the tensor it is a view of, in PyTorch's words (lane w1009: a write through a
+        permutation or a sliced view is made, `written_in_place`; before, it was refused here)."""
         var chain = List[Int]()
         if not self._write_chain(self._check(x), chain):
             raise Error(_VIEW_WRITE_REFUSAL)
 
     def written_in_place[E: Exec](mut self, mut ex: E, x: Tensor) raises:
         """x's own words were just written in place (a function wrote them where they lie). As PyTorch's in-place
-        write of a tensor or of a view of one: a transpose that keeps its own copy hands the written words to the
-        tensor it is a view of (one copy launch per transpose in the way; a reshape, a flatten and a detach share
-        the words already), every other view that keeps a copy of the written words is filled again, so each
-        handle reads the new values, and the storage's version moves (mark_mutated). Nothing is recorded on the
-        graph. Once per in-place write; a tensor that is no view and has none costs the walk of `_bump` alone."""
+        write of a tensor or of a view of one (a view is a base, an offset and strides, and the write is the base's):
+        each view in the way hands the written words to the tensor it is a view of, nearest first: a transpose by the
+        copy launch the tape has, a permutation and a rank-N (sliced) view by ONE STRIDED SCATTER (lane w1009:
+        autograd/rankn_ops.mojo `rn_scatter_strided`, the view's own descriptor read the other way: element c of the
+        view is written at base + sum_k c_k strides[k] of its source, one word an element, the words exact); a
+        reshape, a flatten and a detach share the words already. Every other view that keeps a copy of the written
+        words is filled again, so each handle reads the new values, and the BASE's version moves (mark_mutated: the
+        counter is the storage's, so the base and every view of it move together). Nothing is recorded on the graph.
+        Once per in-place write; a tensor that is no view and has none costs the walk of `_bump` alone."""
         var i = self._check(x)
         var chain = List[Int]()
         if not self._write_chain(i, chain):
             raise Error(_VIEW_WRITE_REFUSAL)
-        for c in range(len(chain)):  # driver-loop: over a chain of transposes (none for most tensors)
+        for c in range(len(chain)):  # driver-loop: over a chain of views (none for most tensors)
             var t = self._nodes[chain[c]]
+            if self._slab_piece(t):
+                # a split's or a slice's piece: its words back into the slab it was read from, through the strides it
+                # was read by (`_slab_piece`: the view record inside its descriptor, the scatter every view takes)
+                rn_scatter_strided(ex, t.saved.p0, t.value, t.saved.i0, t.saved.p11, RNL_REC_SHAPE, t.rows * t.cols)
+                continue
+            if t.op != TRANSPOSE:
+                # (the view's dense words, which the function wrote or the view before it in the chain was just
+                # handed, back through its strides: saved.p0 the source, saved.i0 the base offset, saved.p11 the
+                # descriptor `_fill_view` reads the view by)
+                rn_scatter_strided(ex, t.saved.p0, t.value, t.saved.i0, t.saved.p11, 0, t.rows * t.cols)
+                continue
             # (t is (parent cols, parent rows): its words transposed back are its parent's, bit for bit)
             _transpose(ex, t.saved.p0, t.value, t.rows, t.cols, True)
         var views = self._bump(i, chain)
@@ -2761,7 +2882,7 @@ struct Tape(Movable):
             raise Error(_INFERRED_REFUSAL)
         if n.rows * n.cols != 1:
             raise Error("non-scalar backward requires an explicit seed tensor")
-        self._refuse_stale(output._index)
+        self._refuse_stale_with(output._index, rules)
         self._profile_phase(PROFILE_OTHER)
         if not n.requires_grad:
             raise Error("output has no differentiable ancestors")
@@ -2820,7 +2941,7 @@ struct Tape(Movable):
             raise Error("backward_from_preactivation takes an output of linear or linear_into")
         if n.rows != s.rows or n.cols != s.cols:
             raise Error("backward seed shape must equal output shape")
-        self._refuse_stale(output._index)
+        self._refuse_stale_with(output._index, rules)
         if n.requires_grad:
             self._refuse_seed_overlap(output._index, s.value, accumulate)
         self._profile_phase(PROFILE_OTHER)
@@ -3034,7 +3155,7 @@ struct Tape(Movable):
             raise Error(_INFERRED_REFUSAL)
         if n.rows != s.rows or n.cols != s.cols:
             raise Error("backward seed shape must equal output shape")
-        self._refuse_stale(output._index)
+        self._refuse_stale_with(output._index, rules)
         if n.requires_grad:
             self._refuse_seed_overlap(output._index, s.value, accumulate)
         self._profile_phase(PROFILE_OTHER)
@@ -3419,7 +3540,10 @@ struct Tape(Movable):
                     elif n.op >= RELU and n.op <= SCALE:
                         var a = Args()
                         if unary_vjp_reads_input(n.op):
-                            a.p0 = p.value
+                            # lane w1009: relu's VJP is handed its RESULT where the kernel reads an "input" (the
+                            # kernel tests the word against 0, and relu(x) > 0 exactly where x > 0: the same
+                            # gradient words), as PyTorch saves relu's result; log reads its input (`_vjp_needs`)
+                            a.p0 = n.value if n.op == RELU else p.value
                         if unary_vjp_reads_output(n.op):
                             a.p1 = n.value
                         a.p2 = n.grad
