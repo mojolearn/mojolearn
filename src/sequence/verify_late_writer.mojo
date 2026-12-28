@@ -6,41 +6,61 @@ caller such as PyTorch writes a run's inputs with kernels on a stream of ITS OWN
 Here the verify is that caller: it makes a second stream through the GPU driver's own C functions (a CUstream, or a
 hipStream_t), queues a delay and then the kernel that writes the words, synchronizes nothing, and hands the handle on.
 
-THE DELAY makes the fault arm deterministic, never flaky: one thread runs a chain of LATE_ROUNDS integer steps, each
-reading the one before (some tenths of a second on either vendor), so a run that does not wait for the stream reads the
-vector's zeros, while a run that waits reads the words however long the delay is. The bound is a constant.
+WHAT IS JUDGED depends on no speed (audit w1043a): a run that waits for the stream reads the words however long or short
+the delay is, so a right library is never refused for its timing; and `late_done`, asked when the run has returned, says
+whether the run came back before the write it had to wait for.
 
-THE EVENT, recorded behind the write on the same stream, says whether the writer has finished (`late_done`): a run that was
-refused must have waited for it, because its queue held a copy of the words. The library's own event is recorded later
-on the same stream, so a queue that has drained is always past this one.
+WHAT THE DELAY IS FOR is the other side, that a run which does NOT wait is seen. It is a time, not a count of steps:
+`_rounds` times the chain on the GPU at hand and queues as many steps as last LATE_NS there, so a faster GPU gets a
+longer chain. A run that does not wait would be missed only if the host took LATE_NS from the end of `begin` to the run's
+first queued copy (one allocation and one enqueue; nothing on that way waits for the device).
+
+A SHARED HARDWARE QUEUE. ROCm lays its streams on a few hardware queues; on one queue with the library's own stream the order
+holds whether the run waits or not. So `begin` looks: with the writer queued, one launch of the library's own stream is
+waited for; the writer still running then means that the two streams are independent. Else the words are zeroed and
+another stream is made (the earlier ones kept, so the driver goes on to its next queue), at most _STREAMS of them. Where
+all share one queue the test still judges the run's answer, and a run that does not wait gives the right one there.
+
+THE EVENT, recorded behind the write on the same stream, says whether the writer has finished (`late_done`). The library's own
+event is recorded later on the same stream, so a run that has waited is always past this one.
+
+THE DRIVER'S FUNCTIONS are looked up in the driver library the process already runs on (never a second copy), all six
+before anything is made: a process without it, or a driver without one of them, is refused in words naming it, and the
+test's outcome is REFUSED, the verify's word for a test that could not run: never a crash and never a pass.
 
 Reached through sequence/verify_lend_run.mojo `verify_lend` only, under its device-work hold, in CUDA and ROCm libraries
-(the evidence unit, never a product unit). The driver library is the one the process already runs on: never a second
-copy. Once per test that asks for it."""
+(the evidence unit, never a product unit). Once per test that asks for it."""
 from std.ffi import OwnedDLHandle
+from std.time import perf_counter_ns
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceStream
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.column_forward import column_call2
 from core.device_route import VENDOR_CUDA
 from core.member_route_rule import MEMBER_ROUTE_VENDOR
 from core.session_context import sequence_ctx
 from core.shared_slot import SharedSlot
 from sequence.seq_tensor import seq_tensor_alloc, seq_tensor_free, seq_tensor_ptr, seq_tensor_upload
 
-#: the delay's steps
-comptime LATE_ROUNDS = 1 << 25
+#: how long the writer's delay lasts at least, in nanoseconds of this GPU's own time (module note)
+comptime LATE_NS = 400_000_000
+#: the streams tried for one that is independent of the library's: ROCm's default is four hardware queues
+comptime _STREAMS = 4
 comptime _TPB = 256
 comptime _CUDA = MEMBER_ROUTE_VENDOR == VENDOR_CUDA
-#: the driver's C functions: (out stream, flags), (stream), (out event, flags), (event, stream), (event), (event)
-comptime _STREAM_NEW = "cuStreamCreate" if _CUDA else "hipStreamCreateWithFlags"
-comptime _STREAM_FREE = "cuStreamDestroy_v2" if _CUDA else "hipStreamDestroy"
-comptime _EVENT_NEW = "cuEventCreate" if _CUDA else "hipEventCreateWithFlags"
-comptime _EVENT_RECORD = "cuEventRecord" if _CUDA else "hipEventRecord"
-comptime _EVENT_QUERY = "cuEventQuery" if _CUDA else "hipEventQuery"
-comptime _EVENT_FREE = "cuEventDestroy_v2" if _CUDA else "hipEventDestroy"
+#: the driver's C functions, by their place in `_LateWriter.entries` (`_entry_names`): (out stream, flags), (stream),
+#: (out event, flags), (event, stream), (event), (event)
+comptime _STREAM_NEW = 0
+comptime _STREAM_FREE = 1
+comptime _EVENT_NEW = 2
+comptime _EVENT_RECORD = 3
+comptime _EVENT_QUERY = 4
+comptime _EVENT_FREE = 5
 #: CU_STREAM_NON_BLOCKING, hipStreamNonBlocking: no implicit order with the driver's default stream, so that nothing but the
 #: run's own wait orders the read behind the write
 comptime _NON_BLOCKING = 1
+#: CUDA_ERROR_NOT_READY, hipErrorNotReady: a queried event that has not been reached
+comptime _NOT_READY = 600
 
 
 def _words_kernel(dst: MutPointer[Float32, MutAnyOrigin], src: MutPointer[Float32, MutAnyOrigin], count: Int64):
@@ -58,8 +78,10 @@ def _delay_kernel(word: MutPointer[Float32, MutAnyOrigin], rounds: Int64):
     word.unsafe_store(0, Float32(x & UInt32(65535)))
 
 
+@always_inline
 def _device_words(handle: Int, n: Int) raises -> MutPointer[Float32, MutAnyOrigin]:
-    """The device address of resident tensor `handle` as a kernel takes it."""
+    """The device address of resident tensor `handle` as a kernel takes it: the one place a launch of this file takes a
+    pointer. The tensor lives until `seq_tensor_free`, which every caller does after its stream has run."""
     return seq_tensor_ptr(handle, n, "a verify array").unsafe_origin_cast[MutAnyOrigin]()
 
 
@@ -92,77 +114,157 @@ def _driver() raises -> OwnedDLHandle:
             return OwnedDLHandle(names[k], flags=2 | 4)  # RTLD_NOW | RTLD_NOLOAD
         except:
             pass  # (not loaded under this name)
-    raise Error("RuntimeError: a verify test makes a stream of its own, and this process has loaded no GPU driver library "
-        + "named " + names[0])
+    raise Error("RuntimeError: this test cannot run here: it makes a stream of its own, and this process has loaded no GPU "
+        + "driver library named " + names[0])
 
 
-def _served(code: Int32, what: StaticString) raises:
-    if code != 0:
-        raise Error("RuntimeError: a verify test's own stream: " + String(what) + " answered " + String(Int(code)))
+def _entry_names() -> List[String]:
+    """The driver's six functions by their exported names, in the order of _STREAM_NEW .. _EVENT_FREE."""
+    var names: List[String]
+    comptime if _CUDA:
+        names = ["cuStreamCreate", "cuStreamDestroy_v2", "cuEventCreate", "cuEventRecord", "cuEventQuery",
+                 "cuEventDestroy_v2"]
+    else:
+        names = ["hipStreamCreateWithFlags", "hipStreamDestroy", "hipEventCreateWithFlags", "hipEventRecord",
+                 "hipEventQuery", "hipEventDestroy"]
+    return names^
+
+
+def _driver_entries(driver: OwnedDLHandle) raises -> List[Int]:
+    """The addresses of `_entry_names` in `driver`; one it does not export is refused in words naming it."""
+    var names = _entry_names()
+    var entries = List[Int](capacity=len(names))
+    for k in range(len(names)):  # small-loop(the driver's six functions)
+        var found = driver.get_symbol[UInt8](names[k])
+        if not found:
+            raise Error("RuntimeError: this test cannot run here: it makes a stream of its own, and this machine's GPU driver "
+                + "library exports no " + names[k])
+        entries.append(Int(found.value()))
+    return entries^
 
 
 struct _LateWriter(Movable):
-    """One writer and what it reads, alive until its stream has run: `raw` the driver's stream and event."""
+    """One writer and what it reads, alive until its streams have run. `raw`: a driver stream and its event for each
+    stream made, the last pair the writer's."""
     var words: Int
     var staged: Int
     var delay: Int
+    var probe: Int
     var driver: OwnedDLHandle
+    var entries: List[Int]
     var raw: List[Int]
-    var stream: Optional[DeviceStream]
+    var streams: List[DeviceStream]
 
-    def __init__(out self, words: Int, var driver: OwnedDLHandle):
+    def __init__(out self, words: Int, var driver: OwnedDLHandle, var entries: List[Int]):
         self.words = words
         self.staged = 0
         self.delay = 0
+        self.probe = 0
         self.driver = driver^
-        self.raw = List[Int](length=2, fill=0)
-        self.stream = Optional[DeviceStream](None)
+        self.entries = entries^
+        self.raw = List[Int]()
+        self.streams = List[DeviceStream]()
+
+    def _ask(self, which: Int, a0: Int, a1: Int) -> Int:
+        """Driver function `which` called; its status (a C int: the low 32 bits). A function of one argument reads the
+        first alone, as every C function called with a word more does on these machines."""
+        return column_call2(self.entries[which], a0, a1) & 0xFFFFFFFF
+
+    def _served(self, which: Int, a0: Int, a1: Int) raises:
+        """`_ask`, any status but 0 refused in words naming the function."""
+        var status = self._ask(which, a0, a1)
+        if status != 0:
+            raise Error("RuntimeError: a verify test's own stream: " + _entry_names()[which] + " answered " + String(status))
+
+    def _made(self, which: Int, flags: Int) raises -> Int:
+        """The handle the driver's function `which` (_STREAM_NEW, _EVENT_NEW) makes."""
+        var made = List[Int](length=1, fill=0)
+        self._served(which, Int(made.unsafe_ptr()), flags)
+        return made[0]
+
+    def done(self) raises -> Bool:
+        """Whether the writer has finished: the event behind its write is reached."""
+        var status = 0
+        with sequence_ctx().push_context():
+            status = self._ask(_EVENT_QUERY, self.raw[len(self.raw) - 1], 0)
+        if status != 0 and status != _NOT_READY:
+            raise Error("RuntimeError: a verify test's own stream: " + _entry_names()[_EVENT_QUERY] + " answered "
+                + String(status))
+        return status == 0
 
     def end(mut self) raises:
-        """Everything the writer holds given back, after its stream has run."""
+        """Everything the writer holds given back, after its streams have run."""
+        for k in range(len(self.streams)):  # small-loop(the streams made: one, at most _STREAMS)
+            self.streams[k].synchronize()
+        self.streams.clear()
+        with sequence_ctx().push_context():
+            while len(self.raw) > 0:  # small-loop(the same streams: an event, then its stream)
+                var made = self.raw.pop()
+                if made != 0:
+                    self._served(_EVENT_FREE if len(self.raw) % 2 == 1 else _STREAM_FREE, made, 0)
+        for tensor in [self.staged, self.delay, self.probe]:  # small-loop(three tensors)
+            if tensor != 0:
+                _ = seq_tensor_free(tensor)
+        self.staged = 0
+        self.delay = 0
+        self.probe = 0
+
+    def _rounds(self) raises -> Int64:
+        """The steps of the delay's chain that last LATE_NS on this GPU: timed on the library's own stream, four times as
+        many until the time is long enough to divide by (about 0.1 s in all, once per test that asks for a writer)."""
         var ctx = sequence_ctx()
-        if self.stream:
-            self.stream.value().synchronize()
-            self.stream = Optional[DeviceStream](None)
-        with ctx.push_context():
-            if self.raw[1] != 0:
-                _served(self.driver.get_function[Int32](_EVENT_FREE)(self.raw[1]), _EVENT_FREE)
-                self.raw[1] = 0
-            if self.raw[0] != 0:
-                _served(self.driver.get_function[Int32](_STREAM_FREE)(self.raw[0]), _STREAM_FREE)
-                self.raw[0] = 0
-        if self.staged != 0:
-            _ = seq_tensor_free(self.staged)
-            self.staged = 0
-        if self.delay != 0:
-            _ = seq_tensor_free(self.delay)
-            self.delay = 0
+        var rounds = 1 << 18
+        while True:  # small-loop(at most eleven timings)
+            ctx.synchronize()
+            var start = Int(perf_counter_ns())
+            ctx.enqueue_function[_delay_kernel](
+                _device_words(self.delay, 1), Int64(rounds), grid_dim=(1, 1, 1), block_dim=(1, 1, 1))
+            ctx.synchronize()
+            var ns = max(Int(perf_counter_ns()) - start, 1)
+            if ns >= LATE_NS // 16 or rounds >= 1 << 38:
+                return Int64(rounds * (LATE_NS // ns + 1))
+            rounds *= 4
 
     def begin(mut self, n: Int, source: Int) raises:
-        """The stream made, the delay and the write queued on it, the event behind them. Nothing is waited for."""
+        """The stream made, the delay and the write queued on it, the event behind them. The write is not waited for."""
         var ctx = sequence_ctx()
         self.staged = seq_tensor_alloc(n, False)
         _ = seq_tensor_upload(self.staged, source, n)
         self.delay = seq_tensor_alloc(1, True)
+        self.probe = seq_tensor_alloc(1, True)
         # both kernels are compiled before the delay is queued, so no compile is spent out of it
         var wait = ctx.compile_function[_delay_kernel]()
         var write = ctx.compile_function[_words_kernel]()
-        ctx.synchronize()  # the vector's zeros are in place before the stream starts
-        with ctx.push_context():
-            var made = Int(self.raw.unsafe_ptr())
-            _served(self.driver.get_function[Int32](_STREAM_NEW)(made, UInt32(_NON_BLOCKING)), _STREAM_NEW)
-            _served(self.driver.get_function[Int32](_EVENT_NEW)(made + 8, UInt32(0)), _EVENT_NEW)
-        _ = len(self.raw)  # written through its address above
-        # (the form autograd/program_device_execution.mojo wraps a caller's stream in)
-        var stream = ctx.create_external_stream(
-            Optional(MutPointer[NoneType, MutAnyOrigin](unsafe_from_address=self.raw[0])))
-        stream.enqueue_function(wait, _device_words(self.delay, 1), Int64(LATE_ROUNDS),
-                                grid_dim=(1, 1, 1), block_dim=(1, 1, 1))
-        stream.enqueue_function(write, _device_words(self.words, n), _device_words(self.staged, n), Int64(n),
-                                grid_dim=((n + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
-        self.stream = Optional(stream^)
-        with ctx.push_context():
-            _served(self.driver.get_function[Int32](_EVENT_RECORD)(self.raw[1], self.raw[0]), _EVENT_RECORD)
+        var rounds = self._rounds()
+        var zeros = List[Float32](length=n, fill=Float32(0.0))
+        for _ in range(_STREAMS):  # small-loop(the streams tried: one where streams are independent)
+            # the vector's zeros are in place before the writer starts (an upload waits for its copy)
+            _ = seq_tensor_upload(self.words, Int(zeros.unsafe_ptr()), n)
+            with ctx.push_context():
+                self.raw.append(self._made(_STREAM_NEW, _NON_BLOCKING))
+                self.raw.append(0)
+                self.raw[len(self.raw) - 1] = self._made(_EVENT_NEW, 0)
+            var at = len(self.raw) - 2
+            # (the form autograd/program_device_execution.mojo wraps a caller's stream in; held before anything is queued
+            # on it, so `end` waits for the stream on every path)
+            self.streams.append(ctx.create_external_stream(
+                Optional(MutPointer[NoneType, MutAnyOrigin](unsafe_from_address=self.raw[at]))))
+            var k = len(self.streams) - 1
+            # COMPILE RISK (never compiled): `DeviceStream.enqueue_function(f, *args, grid_dim=, block_dim=)` as Modular's
+            # public page of DeviceStream gives it; the tree has no other launch on a stream
+            self.streams[k].enqueue_function(wait, _device_words(self.delay, 1), rounds,
+                                             grid_dim=(1, 1, 1), block_dim=(1, 1, 1))
+            self.streams[k].enqueue_function(write, _device_words(self.words, n), _device_words(self.staged, n), Int64(n),
+                                             grid_dim=((n + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
+            with ctx.push_context():
+                self._served(_EVENT_RECORD, self.raw[at + 1], self.raw[at])
+            # A SHARED HARDWARE QUEUE (module note): one launch of the library's own stream, waited for
+            ctx.enqueue_function[_delay_kernel](
+                _device_words(self.probe, 1), Int64(1), grid_dim=(1, 1, 1), block_dim=(1, 1, 1))
+            ctx.synchronize()
+            if not self.done():
+                break
+        _ = len(zeros)  # read through its address above
 
 
 struct _LateWriters(Defaultable, Movable):
@@ -180,7 +282,9 @@ comptime _WRITERS = SharedSlot[_LateWriters, _NAME, 1]
 def late_write(words: Int, n: Int, source: Int) raises -> Int:
     """The n floats at host address `source` queued to be written into resident tensor `words` on a second stream, behind the
     delay; answers the stream's handle. `late_end` gives it all back before the tensor is freed."""
-    var writer = _LateWriter(words, _driver())
+    var driver = _driver()
+    var entries = _driver_entries(driver)
+    var writer = _LateWriter(words, driver^, entries^)
     try:
         writer.begin(n, source)
     except error:
@@ -189,7 +293,7 @@ def late_write(words: Int, n: Int, source: Int) raises -> Int:
         except:
             pass  # the refusal below is the one the test reports
         raise error^
-    var stream = writer.raw[0]
+    var stream = writer.raw[len(writer.raw) - 2]
     _WRITERS.get_or_create_ptr()[].held.append(writer^)
     return stream
 
@@ -199,10 +303,7 @@ def late_done(words: Int) raises -> Bool:
     var slot = _WRITERS.get_or_create_ptr()
     for k in range(len(slot[].held)):  # small-loop(the writers held: one)
         if slot[].held[k].words == words:
-            var code = Int32(0)
-            with sequence_ctx().push_context():
-                code = slot[].held[k].driver.get_function[Int32](_EVENT_QUERY)(slot[].held[k].raw[1])
-            return code == 0
+            return slot[].held[k].done()
     return True
 
 
