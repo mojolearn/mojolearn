@@ -720,6 +720,17 @@ struct ImportRules(BackwardRules, ImplicitlyCopyable, Movable):
             return False
         return RankNRules().writes_total(tag, saved, edge)
 
+    def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
+        # lane w1009 (`BackwardRules.reads`: the version counter). Of the import family's own tags, `apply` below hands
+        # no operand and no output to the rules of expand (the upstream folded), pad (the upstream's inner words) and
+        # cumsum (the upstream scanned the other way, in the forward's own scratch), and argmax has no gradient: none of
+        # the values, as PyTorch's expand, pad and cumsum save nothing. The elementwise kinds and the blocks' rule sets
+        # (scatter, qkv, the special functions, the spectral family) do not say: every input and the output. Every
+        # other tag is the rank-N rules'
+        if tag >= IMP_TAG_FIRST and tag <= IMP_TAG_LAST:
+            return not (tag == IMP_TAG_EXPAND or tag == IMP_TAG_ARGMAX or tag == IMP_TAG_PAD or tag == IMP_TAG_CUMSUM)
+        return RankNRules().reads(tag, saved, edge, k)
+
     def apply[E: Exec](
         self, mut ex: E, tag: Int, saved: Args, output: FP, upstream: FP,
         inputs: List[FP], gradients: List[FP], rows: List[Int], cols: List[Int],

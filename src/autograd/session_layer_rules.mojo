@@ -112,6 +112,14 @@ struct LayerRules[R: BackwardRules & ImplicitlyCopyable & Movable & Deinitable](
         # session-ops-rest end
         return self.inner.writes_total(tag, saved, edge)
 
+    def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
+        # lane w1009 (`BackwardRules.reads`: the version counter): the layers' rule sets this struct hands tags to do
+        # not say what their kernels read, so each reads every input and the output; every other tag is `inner`'s
+        if (NnConvRules.owns(tag) or nn_attention_rule(tag) or NnCtcRules.owns(tag) or SessionOpsExtraRules.owns(tag)
+                or (tag >= SSM_TAG_FIRST and tag <= SSM_TAG_LAST)):
+            return True
+        return self.inner.reads(tag, saved, edge, k)
+
     def apply[E: Exec](
         self, mut ex: E, tag: Int, saved: Args, output: FP, upstream: FP,
         inputs: List[FP], gradients: List[FP], rows: List[Int], cols: List[Int],

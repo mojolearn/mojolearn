@@ -404,7 +404,7 @@ comptime OPS_MEAN_N = 36
 comptime OPS_MAX = 37
 comptime OPS_MATMUL_N = 38       # the batched product (OPS_MATMUL routes rank-N operands here too)
 comptime OPS_CONCAT = 39         # [axis]; any number of tensors
-comptime OPS_NARROW = 40         # [axis, piece, mode, ...]: mode 0 sizes..., mode 1 sections
+comptime OPS_NARROW = 40         # [axis, piece, mode, ...]: mode 0 sizes..., mode 1 sections, mode 2 start, length, step
 comptime OPS_TAKE = 41           # [ids descriptor (7 words), axis]
 comptime OPS_SOFTMAX_N = 42      # [axis]
 comptime OPS_LOG_SOFTMAX_N = 43  # [axis]
@@ -4082,6 +4082,14 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 raise Error("ops: split: piece out of range")
             length = length_a // sections
             start = piece * length
+        elif mode == 2:
+            # lane w1009: a slice with a step, x[start::step] of `length` positions: [axis, 0, 2, start, length, step].
+            # The same narrow with its strides along the axis times the step (one slab copy; it was a gather over a
+            # position tensor the executor built), so it is a piece like every other: an in-place write of it is
+            # x's, as PyTorch's stepped slice is a view (autograd/tape.mojo `written_in_place`)
+            if len(ints) != 6:
+                raise Error("ops: split: a stepped piece takes its start, its length and its step")
+            return rankn_narrow(self.tape, self.ex, x, a, ints[3], ints[4], ints[5])
         else:
             raise Error("ops: unknown split mode " + String(mode))
         return rankn_narrow(self.tape, self.ex, x, a, start, length)
@@ -6842,22 +6850,27 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         `check_inplace` and `throw_error_out_requires_grad`, read for behaviour):
           - a write the reference makes under no_grad (FN_SP_NO_GRAD: torch.nn.init's functions, clip_grad_norm_) is
             always made, a leaf that requires a gradient included;
-          - any other write is an out=: while the session records, and an argument of the call requires a gradient,
-            it is refused in PyTorch's words: a leaf that requires a gradient is never written in place, and a
-            function with an out= is not differentiated through. A session that does not record (PyTorch's no_grad)
-            writes it;
-          - a tensor that is a view is written THROUGH: a reshape, a flatten and a detach share their base's words,
-            a 2-D transpose hands the written words to its base after the call (`Tape.written_in_place`); a write
-            through a permutation or a rank-N view is refused in words before anything runs.
+          - any other write is an out=: while the session records, and an argument of the call requires a gradient
+            (the written tensor is one of them), it is refused in the words PyTorch gives a function with an out=
+            (`throw_error_out_requires_grad`: "<name>(): functions with out=... arguments don't support automatic
+            differentiation, but one of the arguments requires grad."), whichever argument it is. Lane w1009: this is
+            the message for a written tensor that is a LEAF requiring a gradient too; PyTorch's "a leaf Variable that
+            requires grad is being used in an in-place operation." is `check_inplace`'s, which its in-place METHODS
+            call (x.add_(y)) and its out= functions do not, and no function here is one: lane w998a raised it for
+            such a leaf. A session that does not record (PyTorch's no_grad) writes it;
+          - a tensor that is a view is written THROUGH (lane w1009: every view, as PyTorch writes through them): a
+            reshape, a flatten and a detach share their base's words; a transpose, a permutation and a rank-N
+            (sliced) view hand the written words to their base after the call (`Tape.written_in_place`: a strided
+            scatter), and the version that moves is the base's. Refused before anything runs, in PyTorch's words:
+            a view several of whose elements are one word of its base (`Tape.refuse_view_write`).
         A TENSOR OF A DEVICE SESSION IS WRITTEN ON ITS DEVICE (lane w998a): a function that writes its array in host
         memory alone is refused in words. (Before: the tensor's words came home, were written there and were sent
         back, one download and one upload behind the call, the upload through an address made from an integer.)"""
         var i = plan.array_inputs[k]
         var slot = self._slot(hs[i])
         if (plan.special & FN_SP_NO_GRAD) == 0 and len(rec.grad_input) > 0:
-            # (`rec.grad_input` holds the inputs exactly when the session records and one requires a gradient)
-            if self.tape.requires_grad(x[i]) and self.tape.is_leaf(x[i]):
-                raise Error("RuntimeError: a leaf Variable that requires grad is being used in an in-place operation.")
+            # (`rec.grad_input` holds the inputs exactly when the session records and one requires a gradient; the
+            # written tensor is an input of the node, so a leaf that requires a gradient given as out= comes here)
             raise Error("RuntimeError: " + plan.name + "(): functions with out=... arguments don't support automatic "
                         + "differentiation, but one of the arguments requires grad.")
         self.tape.refuse_view_write(x[i])
@@ -7785,6 +7798,14 @@ struct CbwRules[S: Exec & Movable & Deinitable](BackwardRules, ImplicitlyCopyabl
                 return True
             return False
         return self.inner.writes_total(tag, saved, edge)
+
+    def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
+        # lane w1009 (`BackwardRules.reads`: the version counter): a custom operation's backward is the caller's
+        # captured program, which may read any input and the output, as a torch.autograd.Function that saved them;
+        # every other tag is `inner`'s
+        if tag == NN_CBW_TAG:
+            return True
+        return self.inner.reads(tag, saved, edge, k)
 
     def apply[E: Exec](
         self, mut ex: E, tag: Int, saved: Args, output: FP, upstream: FP,

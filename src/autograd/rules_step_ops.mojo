@@ -103,6 +103,18 @@ struct StepOpRules(BackwardRules, ImplicitlyCopyable, Movable):
             return False
         return ImportRules().writes_total(tag, saved, edge)
 
+    def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
+        # lane w1009 (`BackwardRules.reads`: the version counter), tested as `writes_total` above tests: the recurrent
+        # rules, the block step ops and the five layer tags of this set do not say what their kernels read, so each
+        # reads every input and the output; every other tag is the import rules'
+        if RecurrentRules().supports(tag):
+            return True
+        if tag == LM_HEAD_V2_TAG or tag == SMALL_MLP_TAG or tag == CNN_CONV_BLOCK_TAG or tag == CNN_LINEAR_TAG or tag == LM_EMBEDDING_TAG:
+            return True
+        if step_tag_code(tag) != 0:
+            return True
+        return ImportRules().reads(tag, saved, edge, k)
+
     def apply[E: Exec](
         self, mut ex: E, tag: Int, saved: Args, output: FP, upstream: FP,
         inputs: List[FP], gradients: List[FP], rows: List[Int], cols: List[Int],

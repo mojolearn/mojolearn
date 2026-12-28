@@ -1,0 +1,12 @@
+--- a/autograd/tape.mojo
++++ b/autograd/tape.mojo
+@@ -873,7 +873,8 @@
+             for r in range(len(bases)):  # driver-loop: over the written storages (one, and one per view met)
+                 if _ranges_overlap(Int(n.value), count, bases[r], counts[r]):
+                     hit = True
+-                elif ((self._strided_view(n) or self._slab_piece(n))
++                # SABOTAGE w1009-other-slices-not-filled-again: a slice of a written tensor keeps the words it copied
++                elif ((self._strided_view(n) or False)
+                         and _ranges_overlap(Int(n.saved.p0), 1, bases[r], counts[r])):
+                     # (lane w1009: a split's or a slice's piece of a written tensor is filled again too, as a view is)
+                     through = True

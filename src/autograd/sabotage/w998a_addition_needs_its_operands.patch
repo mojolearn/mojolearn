@@ -1,13 +1,9 @@
-diff --git a/autograd/tape.mojo b/autograd/tape.mojo
-index 2d34464112..d7c8d93d7c 100644
 --- a/autograd/tape.mojo
 +++ b/autograd/tape.mojo
-@@ -813,7 +813,7 @@ struct Tape(Movable):
-         var op = n.op
-         if op >= CUSTOM:
-             return not self._strided_view(n)
+@@ -905,5 +905,5 @@ struct Tape(Movable):
+                 return False
+             return rules.reads(op - CUSTOM, n.saved, edge, k)
 -        if (op == ADD or op == SUBTRACT or op == SCALE or op == TRANSPOSE or op == RESHAPE or op == PERMUTE_N
 +        if (op == SUBTRACT or op == SCALE or op == TRANSPOSE or op == RESHAPE or op == PERMUTE_N  # SABOTAGE w998a-addition-needs-its-operands
                  or op == REDUCE or op == EXPAND or op == DROPOUT or op == EMBEDDING):
              return False
-         if op == MULTIPLY or op == MATMUL:

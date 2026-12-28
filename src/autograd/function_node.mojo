@@ -92,8 +92,10 @@ tensor runs, one through a PRODUCT needs the other operand, one through exp need
 tensor that was itself written is refused when its producer saved it. WHICH WRITES ARE MADE is PyTorch's rule too
 (autograd/ops_api.mojo `_function_lend_written`): torch.nn.init's functions and clip_grad_norm_ write under no_grad, a
 leaf that requires a gradient included; every other in-place array is an out=, refused while the session records and
-an argument requires a gradient ("a leaf Variable that requires grad is being used in an in-place operation";
-"functions with out=... arguments don't support automatic differentiation"). A tensor of a device session is written
+an argument requires a gradient, the written tensor included, a leaf or not ("functions with out=... arguments don't
+support automatic differentiation, but one of the arguments requires grad.": lane w1009, what PyTorch gives an out=).
+A VIEW IS WRITTEN THROUGH (lane w1009): a reshape, a transpose, a permutation and a sliced view alike, the base's
+version moving; only a view whose elements share a word is refused, in PyTorch's words. A tensor of a device session is written
 on its device; a function that writes host memory alone refuses it in words.
 
 WHAT AN ORDINARY CALL PAYS: nothing. No operation of the session, no single function call and no admission was changed;
