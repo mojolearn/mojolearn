@@ -28,7 +28,8 @@ from umap.estimator import fit_transform as umap_fit_transform
 from umap.sparse_estimator import sparse_fit_transform, sparse_fit_transform_device
 from umap.transform import transform as umap_transform, transform_device as umap_transform_device
 from max.gpu.host import DeviceBuffer
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_emit, fold_x_fill
+from core.resident_upload_count import handoff_crossing_note
 from core.fold_x_word import fold_x_slot
 from metrics.metrics_store import metrics_store_buffer
 from umap.ops_entry_words import (
@@ -256,7 +257,9 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
     var rows = p[unsafe_offset=1]
     var d = p[unsafe_offset=2]
     var fitted = _load(a[unsafe_offset=1], n * config.n_components)
-    var output = f32_ptr(a[unsafe_offset=3])
+    # (audit w1042a) a negative dst word is a hand-off slot's (core/fold_x_word.mojo): the refined coordinates go into it on
+    # the device, tested there (umap/transform.mojo), and no word of them comes here
+    var there = min(a[unsafe_offset=3], 0)
     var embedding = List[Float32]()
     if a[unsafe_offset=0] < 0 or a[unsafe_offset=2] < 0:
         # THE SLOT FORM (lane vdf-scope-cluster7): the training rows (a fitted-rows slot) and / or the queries (a
@@ -268,20 +271,28 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
         if rows == n and _same_words_device(ctx, dx, dq, n * d):
             # the member's same-input reuse (`umap_transform_reuses_fit`), made here on the device words
             embedding = fitted.copy()
+            if there < 0:  # (the state's own host words: up once, counted)
+                var up = ctx.enqueue_create_buffer[DType.float32](len(embedding))
+                ctx.enqueue_copy(dst_buf=up, src_ptr=embedding.unsafe_ptr())
+                fold_x_emit(ctx, up, there, len(embedding))  # (waits)
+                handoff_crossing_note()
+                _ = up^
         else:
-            embedding = umap_transform_device(ctx, dx, dq, fitted, n, rows, d, config)
+            embedding = umap_transform_device(ctx, dx, dq, fitted, n, rows, d, config, there)
         _ = dx^
         _ = dq^
     else:
         var training = _load(a[unsafe_offset=0], n * d)
         var queries = _load(a[unsafe_offset=2], rows * d)
         with process_ctx[UMAP_DEVCTX_SLOT]() as ctx:
-            embedding = umap_transform(ctx, training, fitted, queries, n, rows, d, config)
+            embedding = umap_transform(ctx, training, fitted, queries, n, rows, d, config, there)
+    if there < 0:
+        return config.n_components
     if len(embedding) != rows * config.n_components:
         raise Error("UMAP transform returned an unexpected shape")
     if not _device_finite(embedding):
         raise Error("UMAP transform returned a non-finite embedding")
-    _store(output, embedding)
+    _store(f32_ptr(a[unsafe_offset=3]), embedding)
     return config.n_components
 
 

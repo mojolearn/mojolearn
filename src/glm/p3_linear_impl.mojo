@@ -27,7 +27,7 @@ ftz(intercept))` (skipped when the intercept is exactly 0.0, DEVIATION 527).
 The status word is a predicate on bits.
 """
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_fill, fold_x_store_into
 from max.gpu import block_dim, block_idx, thread_idx
 from checks.numerics import ftz
 from core.admitted_finite_status import enqueue_finite_status
@@ -119,14 +119,18 @@ def ols_predict_device(
         enqueue_finite_status(ctx, x.unsafe_ptr(), n_rows * n_features, status.unsafe_ptr(), 0)
         step_count_launch()
     var word = List[Int32](length=1, fill=0)
-    if n_rows > 0:
+    if n_rows > 0 and out_addr >= 0:
         ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=out_addr), src_buf=z)
         step_count_d2h()
     if test:
         ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(word.unsafe_ptr())),
                          src_buf=status)
         step_count_d2h()
-    ctx.synchronize()
+    if n_rows > 0 and out_addr < 0:
+        # a hand-off slot (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): device to device; the one wait
+        fold_x_store_into(ctx, out_addr, z, n_rows)
+    else:
+        ctx.synchronize()
     step_count_sync()
     var bad = 1 if test and word[0] != Int32(0) else 0
     _ = x^
@@ -208,12 +212,15 @@ def ols_predict_device_targets(
     if test:
         enqueue_finite_status(ctx, x.unsafe_ptr(), n_rows * n_features, status.unsafe_ptr(), 0)
     var word = List[Int32](length=1, fill=0)
-    if n_rows > 0:
+    if n_rows > 0 and out_addr >= 0:
         ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=out_addr), src_buf=block)
     if test:
         ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(word.unsafe_ptr())),
                          src_buf=status)
-    ctx.synchronize()
+    if n_rows > 0 and out_addr < 0:
+        fold_x_store_into(ctx, out_addr, block, n_rows * targets)  # (a hand-off slot, as `ols_predict_device`'s)
+    else:
+        ctx.synchronize()
     var bad = 1 if test and word[0] != Int32(0) else 0
     _ = x^
     _ = block^

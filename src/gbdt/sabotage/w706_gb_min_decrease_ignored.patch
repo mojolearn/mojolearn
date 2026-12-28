@@ -1,12 +1,10 @@
-diff --git a/gbdt/gbdt_member.mojo b/gbdt/gbdt_member.mojo
 --- a/gbdt/gbdt_member.mojo
 +++ b/gbdt/gbdt_member.mojo
-@@ -1872,7 +1872,7 @@
-                 stage.leaf_fraction = wfrac
+@@ -2053,6 +2053,6 @@
              else:
                  bound = max(bound, identical_mul64(wfrac, total))
 -        if decrease > 0.0:
 +        if False:  # SABOTAGE w706-gb-min-decrease-ignored: every split is kept whatever min_impurity_decrease says
-             stage.bag_gain = _sk_set_min_gain(slot[].config, decrease, total)
+             stage.bag_gain = _sk_set_min_gain(slot[].config, decrease, total, huber > 0.0)
      var ccp = slot[].sk[_SK_W_CCP]
      if ccp > 0.0:

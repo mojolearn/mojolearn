@@ -1,0 +1,12 @@
+diff --git a/decomposition/pls_member.mojo b/decomposition/pls_member.mojo
+--- a/decomposition/pls_member.mojo
++++ b/decomposition/pls_member.mojo
+@@ -696,7 +696,7 @@
+     # a hand-off X too (lane w833): `member_rows_open` takes the slot into a pool id, `MemberHanded` in the ABI entry
+     # and a hand-off dst (lane w1041, `_write`)
+     return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | (
+-        MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT if member_handoff_route(call[].route) else 0)
++        MEMBER_DEVICE_X_PREDICT if member_handoff_route(call[].route) else 0)  # SABOTAGE w1041-pls-outputs-home
+
+
+ def _pls_member(operation: Int, address: Int) raises -> Int:

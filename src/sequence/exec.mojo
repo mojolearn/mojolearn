@@ -338,6 +338,9 @@ struct HostExec(Exec, Movable):
             unsafe_memcpy(dest=dst, src=src, count=n)
             self.execution_profile.copied(3, n * 4)
 
+    def leave(mut self, word: Int, src: FP, n: Int, form: Int) raises:
+        raise Error("sequence: the CPU column keeps no device slot (an answer is host words here)")
+
     def download(mut self, dst: FP, src: FP, n: Int) raises:
         var started = self.execution_profile.clock()
         self._profiled_download(dst, src, n)

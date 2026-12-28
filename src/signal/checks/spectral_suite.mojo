@@ -25,7 +25,7 @@ from std.math import cos, sin, sqrt, atan2, lgamma
 from checks.numerics import portable_exp64, portable_log64
 from core.d64_words import dw, dv
 from checks.native_tests.testsuite_cases import require
-from signal.design_words import DW
+from signal.design_words import DW, LS_FAP_BALUEV, LS_FAP_NAIVE, LS_FAP_SINGLE
 from signal.dpss import DPSS_NORM_L2, DPSS_NORM_APPROXIMATE
 from signal.host.dpss_host import dpss_host
 from signal.host.design_host import design_window_host
@@ -34,7 +34,7 @@ from signal.host.mt_host import MtRequest, mt_run_host, MT_OUTPUT_FTEST
 from signal.multitaper import mt_plan
 from signal.host.ls_host import LsRequest, ls_run_host, LS_OP_PERIODOGRAM, LS_OP_MODEL, LS_OP_FAP
 from signal.lombscargle import (
-    LS_UNIT_ANGULAR, LS_UNIT_CYCLES, LS_NORM_NORMALIZE, LS_NORM_AMPLITUDE, LS_FAP_BALUEV, LS_FAP_SINGLE, LS_FAP_NAIVE,
+    LS_UNIT_ANGULAR, LS_UNIT_CYCLES, LS_NORM_NORMALIZE, LS_NORM_AMPLITUDE,
 )
 
 comptime _PI = 3.141592653589793
@@ -222,7 +222,7 @@ def check_ftest() raises:
 
 
 def _ls(op: Int, x: List[Float64], y: List[Float64], f: List[Float64], unit: Int, norm: Int, floating: Bool,
-        freq: Float64) -> List[Float64]:
+        freq: Float64) raises -> List[Float64]:
     var r = LsRequest()
     r.op = op
     r.x = Int(x.unsafe_ptr())

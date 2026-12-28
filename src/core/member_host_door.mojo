@@ -1873,7 +1873,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # the matrix (a NaN is refused there); two compares for every other fit
     var deferred = (handed or member_host_x_deferred(plan, MEMBER_OP_FIT) or fingerprint
                     or (plan.family == MEMBER_FAMILY_HDBSCAN and record.precomputed))
-    call.flags |= member_host_handed_flags(plan.family) if handed else member_host_x_flags(plan.family, deferred)
+    call.flags |= member_host_handed_flags(plan.family, record.kind) if handed else member_host_x_flags(plan.family, deferred)
     # THE NESTED FINITE PROOF of a META fit (ensemble/ensemble_member.mojo `_prove_nested_finite`, the old public meta
     # door's rule; lane w4-core-owed, parity_a meta2 row 6 / refusals row 1): X (and a float y) handed untested, so the
     # META proves them once for the first nested estimator that does not test its own rows, before any nested fit, and
@@ -2801,9 +2801,11 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
         var handed = call.x.home == MEMBER_HOME_HANDOFF
         deferred = handed or member_host_x_deferred(plan, operation) or member_host_x_deferred_kernel_svm(
             plan, operation, record.precomputed or not record.named()) or fingerprint
-        call.flags |= member_host_handed_flags(plan.family) if handed else member_host_x_flags(plan.family, deferred)
-        if plan.family == MEMBER_FAMILY_ENSEMBLE and record.kind == META_RFE_CLASSIFIER and not handed:
-            call.flags |= MEMBER_X_UNTESTED  # RFE and the selectors like it test X by their estimator's tag
+        call.flags |= member_host_handed_flags(plan.family, record.kind) if handed else member_host_x_flags(plan.family, deferred)
+        if (plan.family == MEMBER_FAMILY_ENSEMBLE and record.kind == META_RFE_CLASSIFIER
+                and (not handed or operation == MEMBER_OP_TRANSFORM)):
+            # RFE and the selectors like it test X by their estimator's tag (a slot at their transform too: lane w1042)
+            call.flags |= MEMBER_X_UNTESTED
         if fingerprint:
             seam_ksvm_fp_admit_shape(call.x, est)
         elif (mask & MEMBER_X_AS_GIVEN) == 0:  # X AS GIVEN: the member admits it in its door's words (one AND)
@@ -4369,7 +4371,7 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     var predict = MemberCall(plan.route, call.state)
     predict.x = call.x
     if handed:
-        predict.flags |= member_host_handed_flags(plan.family)
+        predict.flags |= member_host_handed_flags(plan.family, record.kind)
     # lane old-python-core r2 F8: a table X's category keys go with its X (GradientBoostingRegressor's R^2, a weighted
     # score): the predict codes its categorical columns from them; two view copies (rows 0 for every other call)
     predict.x_text = call.x_text

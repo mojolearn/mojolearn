@@ -1,0 +1,9 @@
+--- a/gbdt/metrics/percentile_body.mojo
++++ b/gbdt/metrics/percentile_body.mojo
+@@ -69,5 +69,5 @@
+     midpoint are exact, in binary64, rounded once."""
+     var a = sf64_from_f32(low)
+-    var b = sf64_from_f32(high)
++    var b = sf64_from_f32(low)  # SABOTAGE w1049a-percentile-not-interpolated: the lower of the two values, not the point between them (one body for the host and the device)
+     var gap = sf64_sub(b, a)
+     if sf64_lt(part, _HALF):

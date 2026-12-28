@@ -61,7 +61,7 @@ struct NlmeHostColumn(NlmeColumn):
 
     @staticmethod
     def predict_handed(input: NlmeRecordInput, x_word: Int, req: NlmeRequest, ids: List[Float32],
-                       etas: List[Float32], word: Int) raises -> List[Float32]:
+                       etas: List[Float32], word: Int, into: Int) raises -> List[Float32]:
         # the host column has no device and answers no capability that lets a caller hand it a slot
         raise Error("TypeError: a NonlinearMixedEffects member of a CPU library takes no slot of a device")
 

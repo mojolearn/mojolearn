@@ -31,7 +31,7 @@ from std.atomic import Atomic, Ordering
 
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_emit, fold_x_fill
 from x_cluster.device_ops import DeviceOps, x_cluster_ctx
 from cluster.plus_plus_cells import FM_VAL
 from core.shared_slot import SharedSlot
@@ -229,10 +229,7 @@ def xc_resident_query(
         var dist = ops.zeros(n * k)
         ops.sqdist(xs, n, cs, k, d, dist)
         ops.sqrt(dist, n * k)
-        var out_f = XcF32Ptr(unsafe_from_address=out_addr)
-        var dview = ops.f[dist].create_sub_buffer[DType.float32](0, n * k)
-        ops.ctx.enqueue_copy(dst_ptr=out_f, src_buf=dview)
-        ops.ctx.synchronize()
+        fold_x_emit(ops.ctx, ops.f[dist], out_addr, n * k)  # (lane w1042: to the host, or into a hand-off slot; waits)
     elif kind == XC_RES_PREDICT or kind == XC_RES_SCORE:
         var ls = ops.zeros_i(n)
         var ds = ops.zeros(n)

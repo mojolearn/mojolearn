@@ -8,7 +8,7 @@ function varargout = cross_entropy(varargin)
 %     size_average: Must be None: torch's deprecated alias for reduction; give reduction (None|bool|int|float|str, default null).
 %     ignore_index: Targets equal to this contribute no loss and no gradient and are left out of the mean; with every target ignored 'mean' is NaN, as torch (int, default -100).
 %     reduce: Must be None: torch's deprecated alias for reduction; give reduction (None|bool|int|float|str, default null).
-%     reduction: 'mean', 'sum' or 'none' ('none' has no gradient) (str, default "mean").
+%     reduction: 'mean', 'sum' or 'none' (a loss for each row; its gradient is each row's gradient of its own loss) (str, default "mean").
 %     label_smoothing: Label smoothing in [0, 1) (float, default 0.0).
 %     num_items: Divisor of the summed loss under 'mean' and 'sum' (Hugging Face's num_items_in_batch); None: 'mean' divides by the kept targets' weights (their count with no weight) (int|None, default null).
 %     return_grad: Also return the gradient with respect to logits (bool, default false).

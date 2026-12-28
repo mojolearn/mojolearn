@@ -76,6 +76,7 @@ from sequence.exec_device import DeviceExec
 from autograd.tape import Tape
 from autograd.cast_ops import upload_cast
 from autograd.cnn_block_op import OPS_CNN_CONV_BLOCK, OPS_CNN_LINEAR
+from core.fold_x_word import LEAVE_CANON
 from core.nan_canon import NAN_CANON_ON, nan_canon_f32
 
 # Program.fit's loss kind 5: cross_entropy over (rows, 1) class codes; kind 0: the program's own scalar output.
@@ -585,6 +586,8 @@ def _resident_predict[E: Exec & Movable & Deinitable](
                     # the whole prediction in one chunk: read the output in place
                     if codes:
                         s.download(_codes_of(s, src, n, k, labels, temps), FP(unsafe_from_address=dst))
+                    elif dst < 0:  # a hand-off slot (lane w1041), here and below
+                        s.ex.leave(dst, src, n * k, LEAVE_CANON)
                     else:
                         s.ex.download(FP(unsafe_from_address=dst), src, n * k)
                         _proba_canon(dst, n * k)
@@ -600,6 +603,8 @@ def _resident_predict[E: Exec & Movable & Deinitable](
             if not direct:
                 if codes:
                     s.download(_codes_of(s, ob, n, k, labels, temps), FP(unsafe_from_address=dst))
+                elif dst < 0:
+                    s.ex.leave(dst, ob, n * k, LEAVE_CANON)
                 else:
                     s.ex.download(FP(unsafe_from_address=dst), ob, n * k)
                     _proba_canon(dst, n * k)
@@ -631,6 +636,8 @@ def cnn_predict_program[E: Exec & Movable & Deinitable, KIND: Int](
         raise Error("native CNN: the resident session belongs to another registry or executor")
     var n = ints[3]
     var codes = ints[4] != 0
+    if codes and len(addresses) == CNN_PREDICT_ARRAYS and addresses[1] < 0:
+        raise Error("native CNN: class codes are not left in a hand-off slot of float32 rows")
     var chunk = ints[5]
     if n < 1 or chunk < 1:
         raise Error("native CNN: predict needs rows and a positive chunk size")

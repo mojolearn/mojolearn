@@ -74,7 +74,7 @@ that cannot leave a card. The trace is off unless the variable is set.
 
 from max.gpu.host import DeviceContext
 
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_emit, fold_x_fill
 from core.identity_trace import IdentityTrace
 from core.column_stats import CUDA_MAX_GRID_YZ, TRANSPOSE_TILE, transpose_kernel
 from solver.impl.cd import CD_FAST_ROWMAJOR, CdLaunch, cd_fast_rowmajor_serves, cd_fit_traced, cd_predict
@@ -330,15 +330,11 @@ def cd_predict_host(
 
     cd_predict(ctx, x, n_rows, n_cols, coef, intercept, preds, LOSS_SQRD_LOSS)
 
-    var hp = ctx.enqueue_create_host_buffer[DType.float32](n_rows)
-    ctx.synchronize()
-    ctx.enqueue_copy(dst_ptr=hp.unsafe_ptr(), src_buf=preds)
-    ctx.synchronize()
-    for i in range(n_rows):
-        out_ptr.unsafe_store(i, hp.unsafe_ptr().unsafe_load(i))
+    # straight into the caller's words, or its hand-off slot (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT):
+    # it came through a pinned buffer and a host loop over the rows, with a wait before the copy; waits once
+    fold_x_emit(ctx, preds, Int(out_ptr), n_rows)
 
     # [[mojo-buffer-freed-at-last-use]]
-    _ = hp^
     _ = x^
     _ = coef^
     _ = preds^

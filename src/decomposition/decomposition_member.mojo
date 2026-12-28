@@ -107,6 +107,8 @@ from core.member_abi import MEMBER_IMPORT_SET  # lane w14-core item 2: an assign
 from core.member_abi import MEMBER_IGNORES_Y  # lane w60-compose: PCA / TruncatedSVD fit reads no y
 from core.member_abi import MEMBER_DEVICE_X_PREDICT
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_X_UNTESTED  # lane w925
+from core.member_abi import MEMBER_DEVICE_DST_TRANSFORM  # lane w1042
+from core.member_handed_dst import MemberHandedDst
 from core.member_device_io import (
     MemberHandoff, MemberHandoffSaved, member_handoff_enter, member_handoff_finite, member_handoff_read,
     member_handoff_route, member_is_handoff,
@@ -1453,7 +1455,9 @@ def _decomposition_member(operation: Int, address: Int) raises -> Int:
         if ((call[].route.flags & DECOMP_ROUTE_SLOT_X) != 0 and call[].route.has_third
                 and member_handoff_route(call[].route)):
             # lane w925: both kinds; no fit keeps the caller's X (no MEMBER_BORROWS_FIT)
-            mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM
+            # lane w1042: and the entry that reads a slot leaves the scores in one, where it downloaded them (estimator.mojo
+            # `fold_x_emit`: every transform, a whitened one, and the projection of a PCA fit)
+            mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
         return mask
     if operation == MEMBER_OP_NEW:
         var given = call[].param_count
@@ -1510,6 +1514,7 @@ def decomposition_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
         var call = _Call(unsafe_from_address=address)
         var handed = member_is_handoff(call[].x)  # (lane w925: every operation; one compare for a host X)
         var saved = MemberHandoffSaved(call[].x, call[].flags)
+        var dst = MemberHandedDst(call, operation, "DECOMPOSITION")  # (lane w1042; one compare for a host dst)
         var word = 0
         try:
             if handed:
@@ -1518,6 +1523,7 @@ def decomposition_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
         finally:
             if handed:
                 saved.restore(call)
+            dst.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0
