@@ -108,15 +108,25 @@ CARRIED BY WHAT IT OPENED (lane w976a, 2026-12-28). A linked or unit-front check
 because the units a program opens are chosen at run time and no reading of its imports can name them
 (native_testsuite_cache._check_row EVERY UNIT). So an edit of one unit made every such check run again (round r50: 904
 stale rows; the reviewer's count, 1,022 of 1,050). What a reading cannot say the loader does: the check's run records the
-built libraries its process opened (tools/ops/native_testsuite.sh `opened:`, glibc's LD_DEBUG=files; Linux, the CPU
-column), and the table keeps beside the result the key of exactly those: the rest of the row's key (its program's
-sources and data, flags, compiler) and those libraries' build keys (`opened_key`). A PASSED row whose key moved is carried
-when that key is the same now, in the first plan already, before anything is built.
+built libraries its process opened (tools/ops/native_testsuite.sh `opened:`; every column, lane w984: glibc's
+LD_DEBUG=files on Linux, the GPU boxes included, dyld's DYLD_PRINT_LIBRARIES on macOS), and the table keeps beside the
+result the key of exactly those: the rest of the row's key (its program's sources and data, flags, compiler) and those
+libraries' build keys (`opened_key`). A PASSED row whose key moved is carried when that key is the same now, in the first
+plan already, before anything is built.
   WHY NO STALE PASS CAN BE CARRIED. The process is the same program on the same data. It runs as it did up to its first
 open, so it opens the same first library; that library's build key is the same, so its code is, and it goes on as it did
 to the next open; and so to the end. A library it would open only because another one changed is one it cannot reach,
-because the one that changed would be among those it opened. A check with no record (a first run, macOS, a device column, a
-trace that does not show the program) is decided by its key, as before.
+because the one that changed would be among those it opened. A check with no record (a first run, a trace that does not
+show the program, a Mac whose dyld was not shown to name what a program opens, a library file the column's keys do not
+name) is decided by its key, as before.
+  WHAT THE KEY LEAVES OUT, and why: the libraries of the build the process did not open (above); what every built library
+is beside (libMojolearnMath, made by a build step every library's key holds); the driver's and the system's own libraries
+(the driver is in a device row's key; the OS, glibc and the toolchain are in the program's part, and those of the machine
+that built a library in that library's).
+  A DEVICE COLUMN (lane w984) opens up to three libraries of ours: its own (`front` and the units' names), the CPU
+column's for device='cpu' (`cpu:front`, `cpu:<unit>`) and, on a fast column, the target's identical one
+(`identical:...`); each has its own build key in the job's keys (`device_libraries`), and the rest of the row's key also
+holds the device architecture, ptxas, the GPU model and the driver.
   THE C RUNNER'S CASES (`adapter c`) are one row over the whole library, and what replays is already the changed units'
 and their callers' cases (check_tiers.py evidence_scope, by the built bytes and the seam reach); the verify rows hold
 their own reach.
@@ -1375,28 +1385,51 @@ def store_opened(table: Path, new: dict, specs: dict, libraries: dict) -> None:
 
 # ---- THE DEVICE COLUMNS' keys (module note) --------------------------------------------------------------------------
 
-def device_library_keys(device_build: dict | None, host_build: dict | None) -> tuple[str | None, str | None]:
+#: the names a device column's opened libraries go by beside the device library's own (`front`, a unit): the CPU column's
+#: (device='cpu') and, on a fast column, the same target's identical ones (`identical` asked of a fast library). The
+#: words are tools/ops/native_testsuite.sh opened_libraries's
+BESIDE_CPU, BESIDE_IDENTICAL = "cpu:", "identical:"
+
+
+def device_library_keys(device_build: dict | None, host_build: dict | None,
+                        identical_build: dict | None = None) -> tuple[str | None, str | None]:
     """(the key of the libraries a LINKED check runs in, the key of the units a UNIT-FRONT check runs beside) on a device
     column: the device library's build keys (library_build_key, units_build_key: the front left out of the second) and
     the CPU column's whole library (a device library opens libmojolearn_core from its own directory for device='cpu',
     src/core/column_forward.mojo, and so does a front program's run directory, tools/ops/check_overlay.py run_dir). Both
-    None unless BOTH build key sets are known: a key missing the CPU library would carry a pass over a change to it."""
+    None unless BOTH build key sets are known: a key missing the CPU library would carry a pass over a change to it.
+    IDENTICAL_BUILD (lane w984): on a fast column, the same target's identical library, which a fast library opens from
+    its own directory when a call asks for `identical` (column_forward.mojo; the release directory holds both)."""
     if not device_build or not host_build:
         return None, None
-    cpu = library_build_key(host_build)
-    return (key_of({"schema": KEY_SCHEMA, "kind": "device-library", "device": library_build_key(device_build),
-                    "cpu": cpu}),
-            key_of({"schema": KEY_SCHEMA, "kind": "device-units", "device": units_build_key(device_build), "cpu": cpu}))
+    beside = {"cpu": library_build_key(host_build)}
+    if identical_build:
+        beside["identical"] = library_build_key(identical_build)
+    return (key_of({"schema": KEY_SCHEMA, "kind": "device-library", "device": library_build_key(device_build), **beside}),
+            key_of({"schema": KEY_SCHEMA, "kind": "device-units", "device": units_build_key(device_build), **beside}))
+
+
+def device_libraries(device_build: dict | None, host_build: dict | None, identical_build: dict | None = None) -> dict:
+    """{library: its build key} of every library a device column's check can open, by the names its run records
+    (BESIDE_CPU, BESIDE_IDENTICAL): what `opened_key` reads; {} unless both build key sets are known."""
+    if not device_build or not host_build:
+        return {}
+    return {**device_build, **{BESIDE_CPU + n: k for n, k in host_build.items()},
+            **{BESIDE_IDENTICAL + n: k for n, k in (identical_build or {}).items()}}
 
 
 def compute_device_keys(repo: Path, column: str, gpu: str, names: list[str], flags: list[str], timeout: str = "900",
                         library: str | None = None, units: str | None = None, environ=None,
-                        check_tree: Path | None = None, driver: str = "") -> list[tuple[str, str, str, str]]:
+                        check_tree: Path | None = None, driver: str = "",
+                        specs: dict | None = None) -> list[tuple[str, str, str, str]]:
     """[(kind, name, key, note)] of the device COLUMN's rows: one `native <check>` per name (module note THE DEVICE
     COLUMNS). The key is over the check's verdict key on the device column (native_testsuite_cache.check_fields, column
     gpu, with LIBRARY and UNITS from device_library_keys), the column, the GPU model and the DRIVER (gpu_word). NO_KEY
     when the check cannot be keyed (no compiler, a fault in the environment, a linked or unit-front check without the
     library keys, a name that is no check): it always runs, and `write` refuses it.
+    SPECS (CARRIED BY WHAT IT OPENED, as compute_keys fills it): when a dict, filled with {(kind, name): the row's cell}
+    for every linked and unit-front check, its rest being the row's whole key with the libraries' place marked: the
+    program's sources and data, flags, compiler, device architecture, ptxas, column, GPU model and driver.
     THE DRIVER IS AN INPUT (audit w100a-gpu-evidence): the device driver compiles what the check loads (NVIDIA's JIT of
     PTX, Metal's compiler in macOS, ROCm's runtime), so a driver change can change a check's bits; a pass on one driver
     is never carried onto another (a pod of another driver reruns the column)."""
@@ -1404,17 +1437,25 @@ def compute_device_keys(repo: Path, column: str, gpu: str, names: list[str], fla
     model = gpu_word(gpu)
     keyed = {n: f for n, f in ntc.check_fields(repo, "gpu", names, flags, timeout, environ, library=library,
                                                units=units, check_tree=check_tree)}
+
+    def on_device(check: str) -> str:
+        return key_of({"schema": KEY_SCHEMA, "kind": "native-device", "column": column, "gpu": model,
+                       "driver": gpu_word(driver), "check": check})
+    specs = specs if specs is not None else {}
     out = []
+    # (split over the cores as compute_keys's: canonical JSON and sha256 over thousands of source digests a check)
+    present = [n for n in names if n in keyed]
+    cells = dict(zip(present, ntc.fork_map(native_cell, [keyed[n] for n in present])))
     for n in names:
-        if n not in keyed:
+        if n not in cells:
             out.append(("native", n, NO_KEY, "no key: no compiler in the checkout, a fault in the environment, a linked "
                                              "or unit-front check without the library keys, or not a check"))
             continue
-        unresolved = keyed[n].get("unresolved") or []
-        note = ("tree-hash fallback: " + "; ".join(unresolved[:3])) if unresolved else ""
-        out.append(("native", n, key_of({"schema": KEY_SCHEMA, "kind": "native-device", "column": column,
-                                         "gpu": model, "driver": gpu_word(driver), "check": ntc.key_of(keyed[n])}),
-                    note))
+        key, note, spec = cells[n]
+        out.append(("native", n, on_device(key), note))
+        if spec is not None:
+            libraries, _, rest = spec.partition("|")
+            specs[("native", n)] = bytes_spec(libraries, on_device(rest))
     return out
 
 
@@ -2229,7 +2270,8 @@ def import_run(repo: Path, keys_path: Path, run: Path, table: Path, job: str, da
                            stderr=subprocess.DEVNULL)
         return hashlib.sha256(r.stdout).hexdigest() if r.returncode == 0 else ""
     n, total = update(Path(table), keys, run, sha, job, "none", repo, "", native,
-                      device_head(column, head.get("gpu") or model, driver), date, own_of)
+                      device_head(column, head.get("gpu") or model, driver), date, own_of,
+                      specs=read_specs(keys_path), libraries=read_libraries(keys_path))
     return 0, f"{n} rows of {job} at {sha[:10]} ({column}, {head.get('gpu') or gpu_word(model)}) taken; {total} rows in {table}"
 
 
@@ -3162,14 +3204,26 @@ def cmd_device_keys(a, repo: Path, names: list[str]) -> int:
             print(f"verdict_table keys: WARNING: no {target} {mode} library build keys ({exc}): every linked and unit-front "
                   "check of the column has no key and runs")
             return None
-    # (a fast column's own library is the target's fast one; the CPU library beside it is identical in every mode)
-    library, units = device_library_keys(build_keys(*column_build(a.column)), build_keys("host"))
+    # (a fast column's own library is the target's fast one, the target's identical one may stand beside it; the CPU
+    # library beside it is identical in every mode)
+    target, mode = column_build(a.column)
+    device, host = build_keys(target, mode), build_keys("host")
+    identical = build_keys(target) if mode == "fast" else None
+    if mode == "fast" and not identical:
+        device = None   # (said above: a key without a library the check can open would carry a pass over its change)
+    library, units = device_library_keys(device, host, identical)
+    specs: dict = {}
     with tempfile.TemporaryDirectory(prefix="verdict_check_tree_") as tmp:
         tree = check_overlay.stage_tree(Path(tmp) / "tree")
         rows = compute_device_keys(repo, a.column, a.gpu, names, a.flags.split(), a.timeout, library, units,
-                                   check_tree=tree, driver=a.driver)
-    write_keys(Path(a.out), a.sha, a.tier, rows, column=a.column, gpu=gpu_word(a.gpu), driver=gpu_word(a.driver),
-               filter=a.filter or "*")
+                                   check_tree=tree, driver=a.driver, specs=specs)
+    write_keys(Path(a.out), a.sha, a.tier, rows, specs=specs, column=a.column, gpu=gpu_word(a.gpu),
+               driver=gpu_word(a.driver), filter=a.filter or "*")
+    # CARRIED BY WHAT IT OPENED, as cmd_keys: the libraries' own keys beside the rows'
+    libraries_file(a.out).unlink(missing_ok=True)
+    opened = device_libraries(device, host, identical)
+    if opened:
+        libraries_file(a.out).write_text(json.dumps(opened, sort_keys=True, indent=1) + "\n")
     falls = [r for r in rows if r[3].startswith("tree-hash fallback")]
     print(f"verdict_table keys at {a.sha[:10]} on {a.column} ({gpu_word(a.gpu)}, driver {gpu_word(a.driver)}): "
           f"{len(rows)} native rows, "
