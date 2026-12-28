@@ -554,10 +554,10 @@ def om_epoch_vertex[METRIC: Int](source: OM_F32P, offsets: OM_U32P, tails: OM_U3
             var d = om_pair[METRIC](x, y, width, arg, root, slope, vals, g)
             var coeff = om_attraction(d, a, two_b) if slot == 0 else om_repulsion(d, a, two_b, push)
             for c in range(width):
-                var move = pk_m(alpha, umap_clip(pk_m(coeff, g[c])))
-                acc[c] = pk_a(acc[c], move)
+                var step = pk_m(alpha, umap_clip(pk_m(coeff, g[c])))
+                acc[c] = pk_a(acc[c], step)
                 if slot == 0:
-                    acc[c] = pk_a(acc[c], move)  # the mirror edge's tail move
+                    acc[c] = pk_a(acc[c], step)  # the mirror edge's tail move
     for c in range(width):
         destination.unsafe_store(v * width + c, pk_a(x[c], acc[c]))
 

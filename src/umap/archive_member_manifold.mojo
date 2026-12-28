@@ -237,8 +237,7 @@ def _load_density(members: List[NativeArchiveDecoded], n: Int, mut load: Archive
 def archive_load_umap(members: List[NativeArchiveDecoded], index: Int) raises -> ArchiveLoad:
     """UMAP.load through C: the reader's checks in Python's order (the metric table is the schema's spellings, the
     one the Python door connects), the constructor's values as the Python load publishes them, then the training
-    rows and the embedding. A minkowski file whose p is not 2 is refused in the construction's words (the C library
-    takes no metric_kwds yet: core/schema/manifold.json `metric_kwds`)."""
+    rows and the embedding. A minkowski file's p other than 2 comes back as metric_kwds."""
     var metric_names = List[String]()
     var metric_codes = List[Int]()
     archive_enum_table(index, String("metric"), metric_names, metric_codes)
@@ -252,10 +251,11 @@ def archive_load_umap(members: List[NativeArchiveDecoded], index: Int) raises ->
     ref w = plan.ints
     var automatic_epochs = w[5] != 0
     if (plan.flags & ARCHIVE_UMAP_MINKOWSKI_KWDS) != 0 and plan.reals[10] != 2.0:
-        # the Python load publishes metric_kwds={'p': p}; the C construction refuses any metric_kwds but None, and
-        # without it p is 2 (the schema's fixed word 13)
-        raise Error("NotImplementedError: mojolearn core C API: metric_kwds (a dict; minkowski's 'p') is not "
-            + "supported yet; p is 2")
+        # metric_kwds={'p': p} (umap/manifold_schema.mojo `umap_metric_kwds_hook` takes it: lane w1039; the load refused
+        # every p but 2 in the words of a construction that took no metric_kwds)
+        var power: List[Float64] = [plan.reals[10]]
+        var power_key: List[String] = [String("p")]
+        load.put(String("metric_kwds"), SchemaValue(SCHEMA_VALUE_DICT, power^, 0, power_key^))
     load.put(String("n_neighbors"), archive_value_int(w[0]))
     load.put(String("n_components"), archive_value_int(w[1]))
     load.put(String("min_dist"), archive_value_float(plan.reals[0]))
