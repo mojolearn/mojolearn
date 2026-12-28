@@ -770,7 +770,9 @@ struct ImportRules(BackwardRules, ImplicitlyCopyable, Movable):
                 return SpecialRules().reads(tag, saved, edge, k)
             if SpectralRules.owns(tag):
                 return SpectralRules().reads(tag, saved, edge, k)
-            return True  # (ScatterND, 207: does not say)
+            # ScatterND (207): `nn_scatter_nd_vjp` is handed the upstream and the row ids and runs the forward kept
+            # (tape storage), no input and no result: no value
+            return False
         return RankNRules().reads(tag, saved, edge, k)
 
     def apply[E: Exec](
