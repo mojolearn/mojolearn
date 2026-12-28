@@ -87,7 +87,15 @@ from std.sys.compile import is_defined
 from ensemble.forest_host_predict import host_task_count, host_worker_count
 from gbdt.data.quantization import NAN_TREATMENT_AS_IS, nan_substitution
 # the non-symmetric walk's one body (lane gbdt-cpu-rest-4-cat-ns, 2026-11-23)
-from gbdt.models.non_symmetric_walk_body import ns_node_goes_right, ns_walk_step
+from std.memory import bitcast
+from gbdt.models.non_symmetric_walk_body import (
+    NS_NODE_KIND_SET,
+    NS_SET_WORDS,
+    ns_node_goes_right,
+    ns_set_goes_right,
+    ns_set_word_index,
+    ns_walk_step,
+)
 from gbdt.gpu_data.compressed_index_builder import (
     CompressedIndexLayout,
     build_layout,
@@ -156,8 +164,12 @@ struct _GbdtHostPlan(Movable):
     var t_lo: List[Int]
     var t_n: List[Int]
     var t_leaf: List[Int]
+    #: (lane w1070) the sets of the category-set nodes, `NS_SET_WORDS` words a set: such a node's `r_eq` is
+    #: `NS_NODE_KIND_SET` and its `r_val` its set's index here. Empty for a model without one, which walks as before.
+    var r_set: List[UInt32]
 
     def __init__(out self, columns: Int):
+        self.r_set = List[UInt32]()
         self.columns = columns
         self.f_lo = List[Int]()
         self.f_n = List[Int]()
@@ -316,6 +328,14 @@ def _check_split_feature(
             "gbdt host: " + what + " splits on feature " + String(fid)
             + " of " + String(n_features)
         )
+    if take_bin == Int32(NS_NODE_KIND_SET):
+        # (lane w1070) a category-set node: its column is held one bin a code, the one-hot form
+        if not layout.features[fid].one_hot_feature:
+            raise Error(
+                "gbdt host: " + what + " is a TakeSet split on feature " + String(fid)
+                + ", which the layout says is ordered"
+            )
+        return fid
     var is_take_bin = take_bin != 0
     if is_take_bin != layout.features[fid].one_hot_feature:
         raise Error(
@@ -490,13 +510,51 @@ def _plan_non_symmetric(
             plan.r_col.append(Int(cf.offset))
             plan.r_mask.append(cf.mask)
             plan.r_shift.append(cf.shift)
-            plan.r_val.append(UInt32(bin))
-            plan.r_eq.append(UInt8(1) if node_take_bin_p[unsafe_offset=lo + i] != 0 else UInt8(0))
+            if node_take_bin_p[unsafe_offset=lo + i] == Int32(NS_NODE_KIND_SET):
+                # (lane w1070) a category-set node: its bin word is the place of its eight set words in the bin array
+                # itself, past the records (gbdt/host_archive_gbdt.mojo, "THE HOST ARRAYS OF A MODEL WITH CATEGORY-SET
+                # NODES"); they are copied into the plan once, and the node's value is its set's index there
+                if bin < n_nodes_total:
+                    raise Error(
+                        "gbdt host: non-symmetric tree " + String(t) + " node " + String(i)
+                        + " is a category-set node whose set words are among the node records"
+                    )
+                plan.r_val.append(UInt32(len(plan.r_set) // NS_SET_WORDS))
+                plan.r_eq.append(UInt8(NS_NODE_KIND_SET))
+                for w in range(NS_SET_WORDS):  # small-loop(the eight words of one set)
+                    plan.r_set.append(bitcast[DType.uint32](node_bin_p[unsafe_offset=bin + w]))
+            else:
+                plan.r_val.append(UInt32(bin))
+                plan.r_eq.append(UInt8(1) if node_take_bin_p[unsafe_offset=lo + i] != 0 else UInt8(0))
             plan.r_left.append(left)
             plan.r_right.append(right)
 
 
-def _apply_non_symmetric_block(
+@always_inline
+def _apply_non_symmetric_any(
+    plan: _GbdtHostPlan,
+    cindex_p: MutPointer[UInt32, MutUntrackedOrigin],
+    nb: Int,
+    row0: Int,
+    dim: Int,
+    t_first: Int,
+    n_trees: Int,
+    leaves_p: MutPointer[Float32, MutUntrackedOrigin],
+    cursor_p: MutPointer[Float32, MutUntrackedOrigin],
+    fail_p: MutPointer[Int, MutUntrackedOrigin],
+) -> Bool:
+    """(lane w1070) `_apply_non_symmetric_block` for a model with category-set nodes or without: one length test a
+    block of rows (outside every loop), and a model without one runs the instantiation it ran before."""
+    if len(plan.r_set) > 0:
+        return _apply_non_symmetric_block[True](
+            plan, cindex_p, nb, row0, dim, t_first, n_trees, leaves_p, cursor_p, fail_p,
+        )
+    return _apply_non_symmetric_block[False](
+        plan, cindex_p, nb, row0, dim, t_first, n_trees, leaves_p, cursor_p, fail_p,
+    )
+
+
+def _apply_non_symmetric_block[sets: Bool = False](
     plan: _GbdtHostPlan,
     cindex_p: MutPointer[UInt32, MutUntrackedOrigin],
     nb: Int,
@@ -545,9 +603,22 @@ def _apply_non_symmetric_block(
                     return False
                 var rec = rlo + node
                 var feature_val = (cindex_p.unsafe_load(r_col.unsafe_load(rec)*nb+r) >> r_shift.unsafe_load(rec)) & r_mask.unsafe_load(rec)
-                var split = ns_node_goes_right(
-                    feature_val, r_val.unsafe_load(rec), r_eq.unsafe_load(rec) != 0
-                )
+                var split = False
+                comptime if sets:
+                    # (lane w1070) a model with category-set nodes: the node's kind decides the predicate
+                    if r_eq.unsafe_load(rec) == UInt8(NS_NODE_KIND_SET):
+                        split = ns_set_goes_right(
+                            feature_val,
+                            plan.r_set[ns_set_word_index(feature_val, Int(r_val.unsafe_load(rec)))],
+                        )
+                    else:
+                        split = ns_node_goes_right(
+                            feature_val, r_val.unsafe_load(rec), r_eq.unsafe_load(rec) != 0
+                        )
+                else:
+                    split = ns_node_goes_right(
+                        feature_val, r_val.unsafe_load(rec), r_eq.unsafe_load(rec) != 0
+                    )
                 stop = ns_walk_step(
                     split, Int(r_left.unsafe_load(rec)),
                     Int(r_right.unsafe_load(rec)), bin, node,
@@ -626,7 +697,7 @@ def _walk_rows[per_column: Bool](
             return
         if capture == 0:
             if non_symmetric:
-                if not _apply_non_symmetric_block(plan, cp, nb, row0, dim, 0, n_trees, leaves_p, up, fail_p):
+                if not _apply_non_symmetric_any(plan, cp, nb, row0, dim, 0, n_trees, leaves_p, up, fail_p):
                     return
             else:
                 _apply_oblivious_block(plan, cp, nb, dim, 0, n_trees, leaves_p, up)
@@ -638,7 +709,7 @@ def _walk_rows[per_column: Bool](
             # pass, then the block cursor into that stage
             var per_stage = n_trees // n_stages
             for s in range(n_stages):  # driver-loop: over the stages of the model
-                if not _apply_non_symmetric_block(
+                if not _apply_non_symmetric_any(
                     plan, cp, nb, row0, dim, s * per_stage, (s + 1) * per_stage, leaves_p, up, fail_p,
                 ):
                     return
@@ -653,7 +724,7 @@ def _walk_rows[per_column: Bool](
                     for i in range(nb * dim):
                         up.unsafe_store(i, Float32(0.0))
                 if non_symmetric:
-                    if not _apply_non_symmetric_block(plan, cp, nb, row0, dim, t, t + 1, leaves_p, up, fail_p):
+                    if not _apply_non_symmetric_any(plan, cp, nb, row0, dim, t, t + 1, leaves_p, up, fail_p):
                         return
                 else:
                     _apply_oblivious_block(plan, cp, nb, dim, t, t + 1, leaves_p, up)

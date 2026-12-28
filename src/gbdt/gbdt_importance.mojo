@@ -64,13 +64,18 @@ from checks.numerics import ftz, identical_div, identical_mul
 from gbdt.exact_compare import exact_f32_gt
 from ensemble.forest_host_predict import host_task_count, host_worker_count
 from gbdt.gbdt_host_ctr import gbdt_host_expand_ctr
-from gbdt.host_archive_gbdt import HostArchiveGBDT, host_archive_gbdt_text
+from gbdt.host_archive_gbdt import HOST_TAKE_SET, HostArchiveGBDT, host_archive_gbdt_text
 from core.host_parallel import host_parallelize
 from gbdt.data.quantization import NAN_TREATMENT_AS_FALSE, NAN_TREATMENT_AS_TRUE
 from gbdt.models.model_text import load_model_text
 from gbdt.models.trained_model import TrainedModel
 from gbdt.models.ctr_value_table import column_plan
-from gbdt.models.non_symmetric_walk_body import ns_node_goes_right, ns_walk_step
+from gbdt.models.non_symmetric_walk_body import (
+    ns_node_goes_right,
+    ns_set_goes_right,
+    ns_set_word_index,
+    ns_walk_step,
+)
 
 comptime GbdtImpI32 = MutPointer[Int32, MutAnyOrigin]
 comptime GbdtImpU32 = MutPointer[UInt32, MutAnyOrigin]
@@ -210,8 +215,21 @@ def gbdt_imp_row_leaf(
             return -1
         var rec = lo + node
         var b = UInt32(bins[unsafe_offset=Int(split_feature[unsafe_offset=rec]) * n_rows + r])
-        stop = ns_walk_step(ns_node_goes_right(b, UInt32(split_bin[unsafe_offset=rec]), split_take[unsafe_offset=rec] != 0),
-                            Int(node_left[unsafe_offset=rec]), Int(node_right[unsafe_offset=rec]), bin, node)
+        # (lane w1070) the node's kind off its take word: 0 TakeGreater (one compare, as before), HOST_TAKE_SET a
+        # category-set node, whose bin word is the place of its set words past the records (gbdt/host_archive_gbdt.mojo,
+        # "THE HOST ARRAYS OF A MODEL WITH CATEGORY-SET NODES"), else TakeBin (one compare more than before)
+        var take = split_take[unsafe_offset=rec]
+        var go = False
+        if take == Int32(0):
+            go = ns_node_goes_right(b, UInt32(split_bin[unsafe_offset=rec]), False)
+        elif take == Int32(HOST_TAKE_SET):
+            go = ns_set_goes_right(
+                b,
+                bitcast[DType.uint32](split_bin[unsafe_offset=ns_set_word_index(b, 0) + Int(split_bin[unsafe_offset=rec])]),
+            )
+        else:
+            go = ns_node_goes_right(b, UInt32(split_bin[unsafe_offset=rec]), True)
+        stop = ns_walk_step(go, Int(node_left[unsafe_offset=rec]), Int(node_right[unsafe_offset=rec]), bin, node)
     if bin > n:
         return -1
     return bin
@@ -540,7 +558,10 @@ def gbdt_importance_plan(text: String, arch: HostArchiveGBDT, saved: TrainedMode
     plan.node_left = arch.integers["node_left"].copy()
     plan.node_right = arch.integers["node_right"].copy()
     plan.split_feature.resize(n_splits, Int32(0))
-    plan.split_bin.resize(n_splits, Int32(0))
+    # (lane w1070) a model with category-set nodes holds their set words after its records (gbdt/host_archive_gbdt.mojo):
+    # they stay; every other model's bins are its records, as before
+    if n_splits == 0 or len(plan.split_bin) < n_splits:
+        plan.split_bin.resize(n_splits, Int32(0))
     plan.split_take.resize(n_splits, Int32(0))
     plan.node_left.resize(n_splits, Int32(0))
     plan.node_right.resize(n_splits, Int32(0))

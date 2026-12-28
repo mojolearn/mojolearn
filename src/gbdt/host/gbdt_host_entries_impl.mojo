@@ -36,7 +36,8 @@ from core.soft_f64 import (
 )
 from gbdt.gbdt_host_predict import GBDT_HOST_SABOTAGE, gbdt_host_predict
 from gbdt.gbdt_host_ctr import gbdt_host_expand_ctr
-from gbdt.host_archive_gbdt import host_archive_gbdt_text
+from gbdt.host_archive_gbdt import HOST_TAKE_SET, host_archive_gbdt_text, host_set_tail_close
+from gbdt.models.oblivious_model import SET_SPLIT_WORDS
 from core.host_parallel import host_nested_units, host_parallelize
 from core.host_predict_threads import (
     host_predict_chunk,
@@ -295,6 +296,7 @@ def _parse_model(text: String) raises -> _HostModelArrays:
     arrays.border_offsets.append(Int32(0))
     arrays.tree_offsets.append(Int32(0))
     arrays.leaf_offsets.append(Int32(0))
+    var set_tail = List[UInt32]()  # (lane w1070) the set words of the category-set nodes, in record order
     var cur_splits = 0
     var cur_leaves = 0
     var cur_weights = 0
@@ -432,7 +434,20 @@ def _parse_model(text: String) raises -> _HostModelArrays:
             arrays.split_feature.append(Int32(Int(t[3])))
             arrays.split_bin.append(Int32(Int(t[4])))
             var take_bin = len(t) >= base + 2 and t[base] == String("split_type") and t[base + 1] == String("take_bin")
-            arrays.split_take_bin.append(Int32(1) if take_bin else Int32(0))
+            if (kind == String("node") and len(t) == base + 2 + SET_SPLIT_WORDS and t[base] == String("split_type")
+                    and t[base + 1] == String("take_set")):
+                # (lane w1070) a category-set node (gbdt/host_archive_gbdt.mojo, "THE HOST ARRAYS OF A MODEL WITH
+                # CATEGORY-SET NODES"): flag 2, its bin the place of its eight set words, which go after the last
+                # record (`host_set_tail_close`, below)
+                arrays.split_bin[len(arrays.split_bin) - 1] = Int32(len(set_tail))
+                arrays.split_take_bin.append(Int32(HOST_TAKE_SET))
+                for w in range(SET_SPLIT_WORDS):  # small-loop(the eight words of one set)
+                    var word = Int(t[base + 2 + w])
+                    if word < 0 or word > 4294967295:
+                        raise Error("a `take_set` node's set word is outside 32 bits")
+                    set_tail.append(UInt32(word))
+            else:
+                arrays.split_take_bin.append(Int32(1) if take_bin else Int32(0))
             if kind == String("node"):
                 arrays.node_left.append(Int32(Int(t[5])))
                 arrays.node_right.append(Int32(Int(t[6])))
@@ -473,6 +488,8 @@ def _parse_model(text: String) raises -> _HostModelArrays:
         raise Error("tree " + String(trees_seen - 1) + " is incomplete")
     if arrays.dim == -1:
         arrays.dim = 1
+    # (lane w1070) the category-set nodes' words after the last record; nothing for a model without one
+    host_set_tail_close(arrays.split_bin, arrays.split_take_bin, set_tail, len(arrays.split_feature))
     return arrays^
 
 
