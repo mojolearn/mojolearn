@@ -902,8 +902,8 @@ struct MemberFitExtras(Copyable, Movable):
 
     THE EVAL SLOT. This is the per-member eval slot the member-set callers
     would carry; today only RFE hands a member fit parameters (Bagging,
-    Voting, Stacking and the searches refuse every key but sample_weight,
-    IterativeImputer and Calibrated take none: lane mf-split4b item 5), and
+    Voting and Stacking refuse every key but sample_weight, the searches
+    hand a fold's through `MemberSetRun.handed`, IterativeImputer and Calibrated take none: lane mf-split4b item 5), and
     RFE's rounds are serial and fit one member each on a block its own
     program gathered, so the slot rides RFE's member calls
     (bindings/prep_select_run.mojo `rfe_member_fit`), not `MemberSetRun`."""
