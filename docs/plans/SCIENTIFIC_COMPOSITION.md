@@ -374,8 +374,8 @@ The groups, with what each touches:
   call in `autograd/ops_api.mojo`), so a test that states zero transfers cannot pass over it. A fit and a partial_fit
   of an estimator node read a lent X where the class takes a hand-off (the scalers, the decompositions,
   SpectralEmbedding, SpectralClustering, KMeans, DBSCAN, AgglomerativeClustering, FeatureAgglomeration, MeanShift,
-  AffinityPropagation, OPTICS); a y or the weights beside it are host arrays (lane w930a). A weighted MiniBatchKMeans fit reads them there too, its weights in a slot beside them (lane w1011);
-  a supervised estimator's fit reads its rows on the host.
+  AffinityPropagation, OPTICS); a y or the weights beside it are host arrays (lane w930a). A weighted MiniBatchKMeans fit
+  reads them there too, its weights in a slot beside them (lane w1011); a supervised estimator's fit reads its rows on the host.
 - **(5) metrics, spatial distances and every other family (985 functions): IN PART, lane w891 (2026-12-25); written, not
   compiled, not run.** 170 functions read a lent array, and an array answer stays on the device (one number or whole counts
   are host values): the pairwise distances, kernels, paired
@@ -1018,7 +1018,8 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
   kind-exact mask has MEMBER_DEVICE_X_PREDICT (41 member files name it), and `transform` of the kernel samplers and of
   the clusterers. Who does not: every fit (its admission reads the host), `score`, the scalers and decompositions called
   alone (they read a slot only inside a Pipeline or a union), a precomputed kernel, a member fitted over several
-  devices, and every member on Metal, whose contexts copy no buffer of another. An answer always comes home once: a
+  devices, and most members on Metal (a Metal queue copies another context's finished buffer into one of its own, never the
+  other way: the spectral, hierarchy, density and clustering members do so, audit w1025a; not run). An answer always comes home once: a
   member writes a host result. The copy on the device is not avoided: a slot is a buffer of the store that owns it.
 
 **The seven requirements, for this part.** 1 and 2: a node calls the C entry of the single call, so there is one body;
