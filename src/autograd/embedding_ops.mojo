@@ -44,7 +44,6 @@ from std.memory import bitcast
 from sequence.exec_trait import Exec
 from sequence.ops import FP, Args
 from checks.numerics import ftz
-from sequence.ops import OP_FILL  # lane w995: the renormalization's marks are cleared by a launch
 from checks.numerics import identical_div, identical_mul, identical_mul_add, identical_pow, identical_sqrt
 from embedding.checks.embedding_oracle import EMB_MAX_POSITIONS
 

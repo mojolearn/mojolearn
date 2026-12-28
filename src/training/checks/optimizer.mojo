@@ -654,7 +654,7 @@ def _adam_update_body(
         is_adamw = False
 
     comptime if not SAB_ADAM_ELEMENT:
-        # lane w995: THE ONE ELEMENT BODY (sequence/opt_torch_body.mojo torch_adam_lanes at one element: seams O1
+        # lane w995: THE ONE ELEMENT BODY (sequence/opt_torch_body.mojo torch_adam_step at one element: seams O1
         # .. O14, the statements written out below for the sabotage builds, in their order; the compiled fit's
         # op_opt, the host oracle and the host's lane schedule run the same function). Inlined: the loads, the
         # statements and the stores this thread made before, no call and no branch more. `lr`, `bc1` and `bc2`

@@ -2033,7 +2033,7 @@ def _opt2_coded[S: DType, A: DType](t: Int, a: WArgs, code: Int):
       adagrad  p3 the sum of squares; f5 lr / (1 + (t - 1) lr_decay)
       adamax   p2 exp_avg, p3 exp_inf; f5 lr / (1 - beta1^t)
       nadam    p2, p3 the moments; f5 -lr (1 - mu_t) / (1 - prod mu), f6 -lr mu_t+1 / (1 - prod mu mu_t+1), f7 1 - beta2^t
-      radam    p2, p3 the moments; f5 its step size A, f6 1 when rectified (autograd/nn_optim.mojo nn_radam_scalars)
+      radam    p2, p3 the moments; f5 its step size A, f6 1 when rectified (opt_torch_scalars64.mojo torch_radam_scalars)
       adadelta p2 acc_delta, p3 square_avg
       lion     p2 exp_avg; f1 beta1, f2 beta2"""
     var kind = code
@@ -5007,7 +5007,7 @@ def _runs(plan: WidePlan, cfg: WideConfig) -> List[_Run]:
 
 
 def _radam64(b1: Float64, b2: Float64, t: Int, lr: Float64) -> Tuple[Float64, Float64]:
-    """autograd/nn_optim.mojo nn_radam_scalars in float64 throughout (a float64 model's step size is not rounded to
+    """opt_torch_scalars64.mojo torch_radam_scalars in float64 throughout (a float64 model's step size is not rounded to
     float32): (A, 1 when rectified)."""
     var T = Float64(t)
     var p1 = identical_pow64(b1, T)

@@ -212,7 +212,7 @@ def run_train_lane[E: Exec](mut ex: E) raises -> List[Float32]:
     # three tensors of 5, 20 and 12 words; the reference below is the same number in real arithmetic
     var tensor_offs: List[Int] = [0, 5, 25]
     var lane = NnTrainLane(ex, NN_OPT_NADAM, Float32(0.5), Float32(0.3), 2, _N, _BATCHES, tensor_offs)
-    if lane.nt != 3:
+    if lane.plan.tensors != 3:
         _fail("NnTrainLane: the clip must read three parameter tensors")
     if not lane.on or lane.kind_on or lane.per_epoch != 3:
         _fail("NnTrainLane: on, kind and steps an epoch are wrong")

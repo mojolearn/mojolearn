@@ -62,16 +62,14 @@
    "expect": [{"name": "0.weight", "values": [0.0, -2.0, -0.25], "atol": 2e-6}, {"name": "0.bias", "values": [0.5], "atol": 2e-6}]},
 
   {"lane": "identity.w995.upsample-late-rank-volume", "profile": "identity",
-   "note": "upsample(scale_factor=2) with the default mode 'nearest', added to a Sequential whose input is not known yet, then met at the build by a (channels, depth, height, width) = (1, 1, 1, 2) sample: PyTorch's nn.Upsample takes its rank from its input and doubles the three spatial axes. By hand: the volume [1, 2] becomes (2, 2, 4), every input value eight times (out[d, h, w] = in[d // 2, h // 2, w // 2]); flattened and summed by a Linear(16, 1) of ones without a bias, the answer is 8 x (1 + 2) = 24, exact. Before, the layer kept its 1-D / 2-D record and the build refused the volume; a width read at the wrong scale (the fault arm w995-upsample-late-width-scale) gives rows [1, 2, 2, 2] and 28. Tamper: X's first word.",
+   "note": "upsample(scale_factor=2) with the default mode 'nearest', added to a Sequential whose input is not known yet, then met at the build by a (channels, depth, height, width) = (1, 1, 1, 2) sample: PyTorch's nn.Upsample takes its rank from its input and doubles the three spatial axes. By hand: the volume [1, 2] becomes (2, 2, 4), every input value eight times (out[d, h, w] = in[d // 2, h // 2, w // 2]); flattened, the four rows of width 4 are each [1, 1, 2, 2], exact. The model holds no parameters, so it runs as it is made and its first X tells it its input (a model of an upsample and a linear could not be given its weights before an input shape is known: load_state_dict asks for input_shape). Before, the layer kept its 1-D / 2-D record and the build refused the volume; a width read at the wrong scale (the fault arm w995-upsample-late-width-scale) gives rows [1, 2, 2, 2]. Tamper: X's first word.",
    "estimator": "Sequential", "fit": false,
    "calls": [
      {"method": "upsample", "values": [{"key": "scale_factor", "kind": "int", "integer": 2}]},
      {"method": "flatten"},
-     {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
-     {"method": "load_state_dict", "named_arrays": true, "arrays": [{"key": "2.weight", "dtype": "F32", "shape": [1, 16], "data": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]}]},
      {"method": "forward", "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1, 1, 1, 2], "data": [1.0, 2.0]}]}
    ],
-   "expect": {"name": "output", "values": [24.0], "atol": 0}},
+   "expect": {"values": [1.0, 1.0, 2.0, 2.0, 1.0, 1.0, 2.0, 2.0, 1.0, 1.0, 2.0, 2.0, 1.0, 1.0, 2.0, 2.0], "atol": 0}},
 
   {"lane": "identity.w995.embedding-max-norm", "profile": "identity",
    "note": "Embedding(4, 3, max_norm=1.0, weight) with rows [3, 0, 4] (norm 5), [0.25, 0, 0] (norm 0.25), [0, 6, 8] (norm 10) and [1, 0, 0] (norm 1), forward(ids = [0, 1, 0, 3]). By hand (torch.embedding_renorm_, then the lookup): row 0 is named and its 2-norm 5 exceeds 1, so it becomes [3, 0, 4] / (5 + 1e-7) = [0.6, 0, 0.8] (1 - 2e-8); row 1 (0.25) and row 3 (exactly 1, not above it) are left; row 2 is not named and is not read. y = [[0.6, 0, 0.8], [0.25, 0, 0], [0.6, 0, 0.8], [1, 0, 0]] to 1e-6. Without the renormalization (the fault arm w995-embedding-renorm-unmarked) rows 0 and 2 of y are [3, 0, 4]. Tamper: the weight's first word.",
