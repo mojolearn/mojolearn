@@ -1710,7 +1710,7 @@ def _final_predict(call: _CallPtr, nested: CausalNested, made: FinalFit, coef: F
         x = Int(ptr32(featured))
     if made.model != 0:
         var answer = final_effects(nested.final, made.model, x, n, columns)
-        unsafe_memcpy(dest=f32_at(dst), src=ptr32(answer), count=n)
+        member_convert(Int(ptr32(answer)), MEMBER_F32, 1, dst, MEMBER_F32, n, 1, False)
         _ = len(answer)
     else:
         var eff = List[Float64](length=n, fill=0.0)
@@ -1737,7 +1737,8 @@ def _final_intervals(slot: _SlotPtr, call: _CallPtr, xp: Int, n: Int, d: Int, co
     var into = Int(ptr32(effects))
     var own = List[Float32](length=Int(slot[].scalars[CAUSAL_S_DR_COLUMNS]) + 1, fill=0.0)
     if slot[].final.model == 0:
-        unsafe_memcpy(dest=own.unsafe_ptr(), src=f32_at(slot[].blocks[CAUSAL_B_DR_COEF].address()), count=len(own) - 1)
+        member_convert(slot[].blocks[CAUSAL_B_DR_COEF].address(), MEMBER_F32, len(own) - 1, Int(ptr32(own)), MEMBER_F32, 1,
+                       len(own) - 1, False)
         own[len(own) - 1] = Float32(slot[].scalars[CAUSAL_S_DR_INTERCEPT])
     _final_predict(call, nested, slot[].final, ptr32(own), xp, n, d, into)
     _ = len(own)
