@@ -3308,8 +3308,9 @@ def _pack(named, key, x, vtype):
             _array_value(named, key, _VALUE["array"], x)
         elif seq:
             # lane py-thin (core10 M5): a tuple / list that is not all numbers and not all str (a bool or a str among
-            # numbers) reaches the core as a TREE, which refuses it in the param's item words (was this TypeError)
-            _pack_tree(named, key, list(x))
+            # numbers) reaches the core as a TREE, which refuses it in the param's item words (was this TypeError). An
+            # array inside it goes as the list of its numbers, as in a dict above: GEE's constraint=(L, R) of two arrays
+            _pack_tree(named, key, _tree_lists(list(x)))
         elif callable(x):
             # ABI 11 (decision (s)): a Python callable is never called; it travels as CALLABLE with its repr, and the
             # core refuses it in the parameter's own words (never this adapter). (fix-py audit: the repr is C's own

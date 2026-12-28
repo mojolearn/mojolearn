@@ -1,0 +1,12 @@
+diff --git a/survx/aft_body.mojo b/survx/aft_body.mojo
+--- a/survx/aft_body.mojo
++++ b/survx/aft_body.mojo
+@@ -176,7 +176,7 @@
+ def aft_uncentred_body(j: Int, mean: WP64, std: WP64):
+     """Covariate j of a parameter without an intercept is scaled, never centred (there is no intercept to take the
+     centring back), and a constant one, which is then an intercept of its own, keeps its values."""
+-    mean[unsafe_offset=j] = D64_ZERO
++    # SABOTAGE w988-aft-no-intercept-centred: the column mean stays (one body, both columns)
+     if not dgt(std[unsafe_offset=j], D64_ZERO):
+         std[unsafe_offset=j] = D64_ONE
+

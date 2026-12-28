@@ -1,0 +1,13 @@
+diff --git a/bayes/samplers.mojo b/bayes/samplers.mojo
+--- a/bayes/samplers.mojo
++++ b/bayes/samplers.mojo
+@@ -340,7 +340,8 @@
+         else:
+             a3 = add(a3, ta)
+             b3 = add(b3, tb)
+-    return fold4(a0, a1, a2, a3) > Float32(0.0) and fold4(b0, b1, b2, b3) > Float32(0.0)
++    # SABOTAGE w988-dense-uturn-left-twice: a dense run's U-turn test reads the left end only (the body both columns run)
++    return fold4(a0, a1, a2, a3) > Float32(0.0)
+
+
+ @always_inline

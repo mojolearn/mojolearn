@@ -1,0 +1,13 @@
+diff --git a/mixedmodels/mixedmodels_member.mojo b/mixedmodels/mixedmodels_member.mojo
+index c032e69c7b..c0d912858d 100644
+--- a/mixedmodels/mixedmodels_member.mojo
++++ b/mixedmodels/mixedmodels_member.mojo
+@@ -703,7 +703,7 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
+             raise Error("ValueError: GEE: constraint's L has " + String(ca.cols - 1) + " columns for " + String(p)
+                 + " coefficients")
+         free = p - ca.rows
+-    var ddof = free if free > 0 else p
++    var ddof = p  # SABOTAGE w988-gee-constraint-ddof: the constrained coefficients still counted
+     if _option(call, _GEE_DDOF_GIVEN, 0.0) != 0.0:
+         ddof = Int(_option(call, _GEE_DDOF, Float64(p)))
+     if not (n > ddof):

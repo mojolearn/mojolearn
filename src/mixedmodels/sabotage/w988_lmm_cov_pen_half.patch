@@ -1,0 +1,13 @@
+diff --git a/mixedmodels/lmm_general_words.mojo b/mixedmodels/lmm_general_words.mojo
+index 888df528a2..bdff88f6fe 100644
+--- a/mixedmodels/lmm_general_words.mojo
++++ b/mixedmodels/lmm_general_words.mojo
+@@ -109,7 +109,7 @@ def lmg_finish_w(parts: WP, p: Int, n: Int, dof: Int, reml: Bool, free: WP, star
+             var l = dabs(lw[unsafe_offset=a * q + a])
+             if not dgt(l, D64_ZERO):
+                 return
+-            f = dsub(f, dmul(dmul(dmul(D64_TWO, D64_TWO), cov_pen), dlog(l)))
++            f = dsub(f, dmul(dmul(D64_TWO, cov_pen), dlog(l)))  # SABOTAGE w988-lmm-cov-pen-half
+     ev[unsafe_offset=LMM_EV_F] = f
+ 
+ 
