@@ -1,0 +1,9 @@
+diff --git a/core/member_host_params.mojo b/core/member_host_params.mojo
+--- a/core/member_host_params.mojo
++++ b/core/member_host_params.mojo
+@@ -1908,4 +1908,4 @@
+     if partial:
+-        if plan.family == MEMBER_FAMILY_ENSEMBLE:
++        if plan.family == MEMBER_FAMILY_ENSEMBLE and record.pending < 0:  # SABOTAGE w1073a-partial-waits-refused
+             return
+         raise Error(record.pending_text)

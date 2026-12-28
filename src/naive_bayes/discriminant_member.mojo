@@ -113,22 +113,26 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION, MEMBER_CAN_TRANSFORM,
     MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
     MEMBER_DEVICE_DST_PREDICT,
-    MEMBER_GIL_FREE, MEMBER_DEVICE_X_PREDICT, MEMBER_CAN_COEF, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_FAMILY_QUERY,
+    MEMBER_GIL_FREE, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_CAN_COEF, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_FAMILY_QUERY,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_DISCRIMINANT
-from core.fold_x_word import fold_x_slot
+from core.fold_x_word import fold_x_slot, fold_x_word
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import MemberLeft, member_call_at, member_handoff_narrowed
-from core.member_device_io import MemberHanded, MemberHandoff, member_handoff_new
+from core.member_device_io import (
+    MemberHanded, MemberHandoff, member_handoff_adopt, member_handoff_class_rows, member_handoff_input, member_handoff_new,
+    member_handoff_rows_at, member_handoffs_free, member_word_view,
+)
 from core.host_parallel import host_parallelize, host_widen_index_i64
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.hostptr import read_i32
 from core.sparse_typed import group_stable  # the rows of each class, for a covariance_estimator
 from core.nested_covariance import NestedCovarianceFit, nested_covariances
-from core.seq_member_rows import _take_host  # the one host gather by row number
-from core.arena_cache_run import arena_scope_new, arena_scope_close, arena_scope_finalize
+from core.arena_cache_run import (
+    ARENA_PREFIX_X_PREP, arena_scope_new, arena_scope_close, arena_scope_finalize, arena_scope_store_put,
+)
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES, MEMBER_SCOPE_NONE
 from core.member_notices import MEMBER_NOTICE_WORDS
@@ -325,7 +329,8 @@ def _family_capabilities(flags: Int) -> Int:
                 | MEMBER_GIL_FREE)
     if (flags & NB_ROUTE_DEV_STORE) != 0 and (flags & NB_ROUTE_RANGES) != 0:
         # (lanes w833, w1041: naive_bayes/naive_bayes_member.mojo says how)
-        mask |= MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
+        # (audit w1073a: a fit's program reads the slot likewise, and keeps nothing of X)
+        mask |= MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
     if _route_gathers(flags):
         mask |= MEMBER_CAN_ROW_INDEX
     return mask
@@ -401,17 +406,48 @@ def _fit_estimated(slot: _Slot, call: _Call) raises:
         raise Error(failure)
 
 
-def _estimator_covariances(slot: _Slot, call: _Call, rows: _Rows, codes: Int, K: Int, every: Bool,
-                           mut notices: List[Float64]) raises -> List[Float32]:
-    """The covariance_ of the covariance_estimator fitted on the rows of each class (K matrices of d x d words) and, with
-    `every`, on every row after them. The rows are named by number, grouped by class in their order and split across the
-    host's cores; the estimator's member takes X and those numbers (a GPU column gathers the rows on the device). `codes`
-    the n int32 class codes. Only for a fit that was given an estimator."""
-    var words = List[Float64](capacity=Int(slot[].words[DA_W_ESTIMATOR]))
-    for w in range(Int(slot[].words[DA_W_ESTIMATOR])):  # small-loop(the estimator's construction words, once per fit)
-        words.append(slot[].words[DA_PARAM_HEAD + w])
-    var n = rows.n
-    var starts = List[Int32]()
+def _class_slots(slot: _Slot, call: _Call, rows: _Rows, codes: Int, K: Int, every: Bool, mut held: List[MemberHandoff],
+                 mut views: List[MemberMatrix]) raises:
+    """The rows of each class in a slot of their own, in class order, and with `every` all of the fit's rows after them, as
+    `views`; `held` owns the slots that are this fit's. X is read where it lies: the caller's slot, or the copy the fit's
+    resident scope keeps (`_fit_estimated`), which the discriminant's own program reads too, so it crosses the bus once. A
+    fold's rows are taken out of it first, by their numbers. The n codes go up once; a count a class comes home. K takes
+    a fit (x_prep/class_rows_device.mojo: three launches each over the rows)."""
+    var route = call[].route
+    var whole = MemberHandoff()
+    if call[].x.data < 0:
+        whole = member_handoff_adopt(route, member_word_view(call[].x.data, rows.base_rows, rows.d))
+    elif call[].scope != MEMBER_SCOPE_NONE and call[].pin != 0:
+        var put = arena_scope_store_put(call[].scope, route.entry, ARENA_PREFIX_X_PREP, call[].x.data,
+                                        rows.base_rows * rows.d, call[].pin)
+        if put.pinned:
+            call[].pin_kept = call[].pin  # THE PIN RULE (core/member_abi.mojo `MemberCall.pin`)
+        whole = member_handoff_adopt(route, member_word_view(fold_x_word(put.store_id), rows.base_rows, rows.d))
+    else:
+        held.append(member_handoff_input(route, call[].x.data, rows.base_rows, rows.d))
+        whole = member_handoff_adopt(route, held[0].view())
+    if rows.index != 0:
+        held.append(member_handoff_rows_at(whole, rows.index, rows.n))
+        whole = member_handoff_adopt(route, held[len(held) - 1].view())
+    held.append(member_handoff_input(route, codes, rows.n, 1))
+    var labels = member_handoff_adopt(route, held[len(held) - 1].view())
+    for k in range(K):  # driver-loop: over the classes (one take each)
+        held.append(member_handoff_class_rows(whole, labels, k))
+        var part = held[len(held) - 1].view()
+        if slot[].kind() == DA_KIND_QDA and part.rows < 2:  # (before the estimator meets one row)
+            raise Error("ValueError: y has only 1 sample in a class, covariance is ill defined")
+        if part.rows < 1:
+            raise Error("ValueError: Found array with 0 sample(s) (shape=(0, " + String(rows.d) + ")) while a minimum of 1 "
+                        + "is required by the covariance_estimator.")
+        views.append(part)
+    if every:
+        views.append(whole.view())
+
+
+def _class_numbers(slot: _Slot, codes: Int, n: Int, K: Int, every: Bool, mut picked: List[Int32],
+                   mut starts: List[Int32]) raises:
+    """The CPU column's groups: the numbers of the rows of each class (`picked`, class k's from `starts[k]`), in their order,
+    and with `every` all n after them. (Its route takes no row index, so a fold's rows are rows of their own here.)"""
     var order = List[Int32]()
     group_stable(K, 1, read_i32(codes, n), List[Int32](length=n, fill=Int32(0)), starts, order)
     if slot[].kind() == DA_KIND_QDA:
@@ -422,7 +458,7 @@ def _estimator_covariances(slot: _Slot, call: _Call, rows: _Rows, codes: Int, K:
     if every:
         total = 2 * n
         starts.append(Int32(total))
-    var picked = List[Int32](length=total, fill=Int32(0))
+    picked = List[Int32](length=total, fill=Int32(0))
     var tasks = host_predict_task_count_work(total, 2 * total)
     var chunk = host_predict_chunk(total, tasks)
 
@@ -431,23 +467,30 @@ def _estimator_covariances(slot: _Slot, call: _Call, rows: _Rows, codes: Int, K:
             picked[i] = order[i] if i < n else Int32(i - n)
 
     host_parallelize(name_rows, tasks)
-    if rows.index != 0:
-        # a fold of a search: the fit's rows are themselves numbers in the whole X (int64, two words each)
-        var taken = List[Int64](length=total, fill=Int64(0))
-        _take_host(Int(picked.unsafe_ptr()), False, total, n, rows.index, 2, Int(taken.unsafe_ptr()))
 
-        def number_rows(t: Int) {imm taken, imm total, imm chunk, mut picked}:
-            for i in range(t * chunk, min(total, t * chunk + chunk)):  # native data loop (one host task's rows)
-                picked[i] = Int32(taken[i])
 
-        host_parallelize(number_rows, tasks)
+def _estimator_covariances(slot: _Slot, call: _Call, rows: _Rows, codes: Int, K: Int, every: Bool,
+                           mut notices: List[Float64]) raises -> List[Float32]:
+    """The covariance_ of the covariance_estimator fitted on the rows of each class (K matrices of d x d words) and, with
+    `every`, on every row after them, each class's rows in their order. On a GPU column they are taken out of X on the
+    device, a slot a class (`_class_slots`), and the estimator's member is fitted on the slot; on the CPU column they are
+    named by number, grouped across the host's cores, and the member takes X and those numbers. `codes` the n int32 class
+    codes. Only for a fit that was given an estimator. A covariance_ comes down because it is the estimator's fitted
+    attribute, at its own fit; the K of them go up once, in the one transfer of the discriminant's program."""
+    var words = List[Float64](capacity=Int(slot[].words[DA_W_ESTIMATOR]))
+    for w in range(Int(slot[].words[DA_W_ESTIMATOR])):  # small-loop(the estimator's construction words, once per fit)
+        words.append(slot[].words[DA_PARAM_HEAD + w])
     var ask = NestedCovarianceFit(Int(slot[].words[DA_W_ESTIMATOR_FAMILY]), Int(slot[].words[DA_W_ESTIMATOR_KIND]), words^,
                                   call[].x)
-    ask.scope = call[].scope
-    ask.pin = call[].pin
-    swap(ask.rows, picked)
-    swap(ask.starts, starts)
-    nested_covariances(ask)
+    var held = List[MemberHandoff]()
+    try:
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            _class_numbers(slot, codes, rows.n, K, every, ask.rows, ask.starts)
+        else:
+            _class_slots(slot, call, rows, codes, K, every, held, ask.slots)
+        nested_covariances(ask)
+    finally:
+        _ = member_handoffs_free(held)  # (after the fits that read them; a refusal stands over a failed free)
     swap(notices, ask.notices)
     var covariances = List[Float32]()
     swap(covariances, ask.covariances)
@@ -1138,7 +1181,7 @@ def discriminant_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, f
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var call = member_call_at(address)
-        var handed = MemberHanded(call, operation, "DiscriminantAnalysis")
+        var handed = MemberHanded(call, operation, "DiscriminantAnalysis", False, True)
         var left = MemberHandedDst(call, operation)
         var word = 0
         try:

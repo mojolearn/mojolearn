@@ -8616,8 +8616,8 @@ def _entry_here(state: Int, what: String) raises -> MemberStatePtr:
 #|  * ABI 14 (lane core-params, rows 16, 35): keys as scikit-learn takes them: `a__b` at any depth (the nested state set,
 #|  * each state above made again), a NAMED MEMBER of a list parameter replaced whole (an ESTIMATOR, 'drop' or
 #|  * 'passthrough'), a whole param_grid as ONE TREE value, cv given drops explicit folds; a fit the new values cannot carry
-#|  * WAITS: the state answers its old fit until the next fit, which takes the new values (a partial_fit is refused in the
-#|  * carry's words). */
+#|  * WAITS: the state answers its old fit until the next fit, which takes the new values (a meta-estimator's partial_fit
+#|  * goes on from the old fit; any other's is refused in the carry's words). */
 #| int64_t mojolearn_estimator_set_params(int64_t state, int64_t n, const char *const *keys, const int64_t *kinds,
 #|                                        const double *numbers, const int64_t *integers, const char *const *texts,
 #|                                        const double *const *tuples, const int64_t *const *handles);
@@ -10199,6 +10199,7 @@ def verify_publish_c_entries() raises:
     # lane w1043: a Program's device output as its caller takes it and gives it back
     var result_dlpack: VerifyC4 = mojolearn_result_dlpack
     var tensor_free: VerifyC2 = mojolearn_dlpack_free
+    var folds: VerifyC6 = mojolearn_estimator_folds  # audit w1073a: a verify make's explicit folds
     var addresses = List[Int](capacity=VERIFY_C_ENTRIES)
     addresses.append(Pointer(to=new_named).unsafe_bitcast[Int]()[])
     addresses.append(Pointer(to=new_with_handles).unsafe_bitcast[Int]()[])
@@ -10236,6 +10237,7 @@ def verify_publish_c_entries() raises:
     addresses.append(Pointer(to=member_signature).unsafe_bitcast[Int]()[])
     addresses.append(Pointer(to=result_dlpack).unsafe_bitcast[Int]()[])
     addresses.append(Pointer(to=tensor_free).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=folds).unsafe_bitcast[Int]()[])
     verify_c_publish(addresses)
     _ = new_named  # the addresses above were read from these values: alive past the reads (AGENTS.md part 6)
     _ = new_with_handles
@@ -10273,6 +10275,7 @@ def verify_publish_c_entries() raises:
     _ = member_signature
     _ = result_dlpack
     _ = tensor_free
+    _ = folds
 
 
 #| /* The id of the function whose path is `name`: resolve it once and keep it (a call by id looks nothing up). */

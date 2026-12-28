@@ -89,7 +89,10 @@ comptime XP_DEV_PLACED = 25        # i: [src_id, src_words, rows, cols, dst_id, 
 #: (lane w1041) slot dst's n_words float32 words, the float64 words of slot src (two of its words each) rounded once (the
 #: same file). Same shippers.
 comptime XP_DEV_NARROWED = 26      # (none)                           i: [src_id, n_words, dst_id] -> 0
-comptime XP_OP_COUNT = 27
+#: (audit w1073a) a fresh slot: the rows of slot src (n x d words) whose int32 code in slot codes is `code`, in their order;
+#: their count into `count`; none: -1 (x_prep/class_rows_device.mojo). Same shippers.
+comptime XP_DEV_CLASS_ROWS = 27    # a: [count int32]                 i: [src_id, n, d, codes_id, code] -> slot id, or -1
+comptime XP_OP_COUNT = 28
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -148,6 +151,8 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
         return (0, 5)  # and two integers a column (`xp_validate_call`)
     if op == XP_DEV_NARROWED:
         return (0, 3)
+    if op == XP_DEV_CLASS_ROWS:
+        return (1, 5)
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 

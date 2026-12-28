@@ -4,12 +4,12 @@
 \title{Make a fitted GradientBoosting from a saved model's text and fields (its model_, n_features_in_, approx_dim_, n_classes_, bias_ and category_map_), on the device chosen by `device`. predict and predict_proba give the same values as the GradientBoosting that saved them, on the CPU and on a GPU alike. A model file is read with load_model}
 \description{Make a fitted GradientBoosting from a saved model's text and fields (its model_, n_features_in_, approx_dim_, n_classes_, bias_ and category_map_), on the device chosen by `device`. predict and predict_proba give the same values as the GradientBoosting that saved them, on the CPU and on a GPU alike. A model file is read with load_model. The estimator GradientBoosting.from_text of the mojolearn core.}
 \usage{
-gradient_boosting_from_text(..., loss, text, n_features_in, approx_dim, n_classes = NULL,
-    numeric_mode = NULL, bias = NULL, estimator = "GradientBoosting", category_map = NULL,
-    device = NULL)
+gradient_boosting_from_text(..., loss_function, text, n_features_in, approx_dim,
+    n_classes = NULL, numeric_mode = NULL, bias = NULL, estimator = "GradientBoosting",
+    category_map = NULL, device = NULL)
 }
 \arguments{
-\item{loss}{The loss the model was fitted with (required).}
+\item{loss_function}{The loss the model was fitted with, as GradientBoosting takes it. Also taken as `objective` (required).}
 \item{text}{The model text (GradientBoosting.model_) (required).}
 \item{n_features_in}{Number of input features; must agree with the model text (required).}
 \item{approx_dim}{Number of raw outputs per row; must agree with the model text (required).}

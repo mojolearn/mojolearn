@@ -46,20 +46,18 @@ from std.sys import argv
 from std.time import perf_counter_ns
 from max.gpu.host import DeviceContext
 
+from core.splitmix64 import splitmix64_finalizer
 from dbscan.impl.dbscan import dbscan_fit_impl
 from dbscan.impl.runner import EPS_NN_BRUTE_FORCE, EPS_NN_RBC
 
 
 def _u01(row: Int, k: Int, salt: Int) -> Float64:
     """`bench/scaling_main.mojo::_u01`, copied so the fixture is identical."""
-    var z = (
+    var z = splitmix64_finalizer(
         UInt64(row) * 0x9E3779B97F4A7C15
         + UInt64(k + 1) * 0xBF58476D1CE4E5B9
         + UInt64(salt + 1) * 0x94D049BB133111EB
     )
-    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9
-    z = (z ^ (z >> 27)) * 0x94D049BB133111EB
-    z = z ^ (z >> 31)
     return Float64(z >> 11) * (1.0 / 9007199254740992.0)
 
 

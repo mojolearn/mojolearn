@@ -1,16 +1,14 @@
 diff --git a/gbdt/host/gbdt_oracle_depthwise.mojo b/gbdt/host/gbdt_oracle_depthwise.mojo
-index f1df6e2220..cf8b9911ca 100644
 --- a/gbdt/host/gbdt_oracle_depthwise.mojo
 +++ b/gbdt/host/gbdt_oracle_depthwise.mojo
-@@ -1020,8 +1020,10 @@ def _ns_bins_range(
-         var stop = False
-         while not stop:
-             var feature_val = (cindex[unsafe_offset=node_word[unsafe_offset=node] + r] >> node_shift[unsafe_offset=node]) & node_mask[unsafe_offset=node]
-+            # SABOTAGE (coverage-gbdt-host_ns_take_bin): a one-hot node walks
-+            # `>` instead of `==` (its TakeBin flag dropped)
-             var split = ns_node_goes_right(
--                feature_val, UInt32(node_bin[unsafe_offset=node]), node_take_bin[unsafe_offset=node] != 0
-+                feature_val, UInt32(node_bin[unsafe_offset=node]), False
-             )
+@@ -2106,7 +2106,9 @@ def _ns_bins_walk[sets: Bool](
+                     )
+             else:
++                # SABOTAGE (coverage-gbdt-host_ns_take_bin): a one-hot node walks
++                # `>` instead of `==` (its TakeBin flag dropped)
+                 split = ns_node_goes_right(
+-                    feature_val, UInt32(node_bin[unsafe_offset=node]), node_take_bin[unsafe_offset=node] != 0
++                    feature_val, UInt32(node_bin[unsafe_offset=node]), False
+                 )
              stop = ns_walk_step(split, node_left[unsafe_offset=node], node_right[unsafe_offset=node], bin, node)
          bins[unsafe_offset=r] = bin

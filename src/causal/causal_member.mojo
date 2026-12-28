@@ -66,8 +66,8 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_U8, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW,
     MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT,
     MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_GIL_FREE,
-    MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, member_call_from_spans, member_unsupported,
+    MEMBER_GIL_DOOR, MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
+    MEMBER_IMPORT_DONE, MEMBER_FIT_OPTIONS, member_call_from_spans, member_unsupported,
     member_dtype_bytes, member_outputs_in_result, MEMBER_OP_OUTPUTS, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY,
 )
 from core.member_device_io import MemberHanded, member_handoff_route
@@ -95,7 +95,9 @@ from causal.ipw import ipw, IpwResult
 from causal.host_entry import causal_trim_apply
 from causal.final_model import FinalFit, final_effects, final_features, predictions_less
 from causal.folds import crossfit_folds, crossfit_group_folds, iteration_seed, rows_matching
-from core.nested_regressor import NESTED_FACT_PARALLEL, nested_regressor_close, nested_regressor_facts
+from core.nested_regressor import (
+    NESTED_FACT_PARALLEL, NESTED_FACT_SEARCHES, nested_regressor_close, nested_regressor_facts,
+)
 from core.step_words import StepWords  # a word by its place: the raw pointer is touched there alone
 from causal.dr import DrResult, dr_covariance, dr_final_fits, dr_nuisance_fits, dr_post, dr_finish, effect_rows
 from causal.matching import MatchResult, nn_match
@@ -209,7 +211,8 @@ comptime _INDEX_SPAN = 16777216
 # MEMBER_GIL_FREE (lane lock-device, 2026-12-09; was the DOOR bit): the store and the nested plans
 # (causal/causal_plans.mojo) have their locks; the nested states a fit runs are its OWN leaf plans of fixed kinds
 # (LogisticRegression, LinearRegression, Ridge: each MEMBER_GIL_FREE; ensemble/meta_admit_causal.mojo `_leaf_plan`), never
-# a caller's state; the entries are API tables published once. So its C calls take no process lock.
+# a caller's state; the entries are API tables published once. So its C calls take no process lock. A DRLearner whose
+# model_final or featurizer is a search is not (`_capabilities`).
 comptime _BASE = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
                   | MEMBER_Y_AS_GIVEN)
 #: the family's union (a call with no state); each kind's own mask: `_capabilities`
@@ -221,11 +224,14 @@ def _is_learner(kind: Int) -> Bool:
     return kind == CAUSAL_KIND_S or kind == CAUSAL_KIND_T or kind == CAUSAL_KIND_X
 
 
-def _capabilities(kind: Int) -> Int:
-    """The kind-exact mask: NearestNeighborMatch reads its score (X) as given; DRLearner takes sample_weight."""
+def _capabilities(kind: Int, searches: Bool) -> Int:
+    """The kind-exact mask: NearestNeighborMatch reads its score (X) as given; DRLearner takes sample_weight. `searches`:
+    its model_final or featurizer is a search, or a meta-estimator over one."""
     if kind == CAUSAL_KIND_MATCH:
         return _BASE | MEMBER_X_AS_GIVEN
     if kind == CAUSAL_KIND_DR:
+        if searches:  # (each fit of the search admits it again, on the caller's thread, under the process lock)
+            return (_BASE & ~MEMBER_GIL_FREE) | MEMBER_GIL_DOOR | MEMBER_CAN_SAMPLE_WEIGHT
         return _BASE | MEMBER_CAN_SAMPLE_WEIGHT
     return _BASE
 
@@ -298,8 +304,10 @@ struct CausalSlot(Copyable, Movable, Defaultable):
     var blocks: List[CausalBlock]
     var result: List[CausalBlock]
     var final: FinalFit  # DRLearner's model_final and featurizer as fitted (causal/final_model.mojo)
+    var searches: Bool  # one of the two is a search, or a meta-estimator over one (`_mint`)
 
     def __init__(out self):
+        self.searches = False
         self.final = FinalFit()
         self.fitted = False
         self.kind = 0
@@ -315,8 +323,8 @@ struct CausalSlot(Copyable, Movable, Defaultable):
 # lists and nested plan are freed after the unlock). V5: the store became MemberStoreTable[CausalSlot] (generation /
 # live moved from the slot to the store's cell); V4: the MemberPlan change (lane nested-meta, 2026-12-09); V3: audit
 # doors-meta G; name and version move together (THE RULE). V7 (2026-12-22: MemberPlan gained log_proba_op / _query /
-# _dtype, lane w695b). V9 (lane w1061): `final`, and the two clones of `nested`.
-comptime _STORE = MemberStore[CausalSlot, "MojolearnCausalMemberStoreV9", 9, "causal", _CHUNK, _INDEX_SPAN]
+# _dtype, lane w695b). V9 (lane w1061): `final`, and the two clones of `nested`. V10 (audit w1073a): `searches`.
+comptime _STORE = MemberStore[CausalSlot, "MojolearnCausalMemberStoreV10", 10, "causal", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[CausalSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -325,6 +333,10 @@ def _mint(kind: Int, words: F64P, count: Int, var nested: CausalNested) raises -
     """A new state holding the NEW words and the nested plan (built here, outside the store's lock)."""
     var state = CausalSlot()
     state.kind = kind
+    if nested.final != 0:
+        state.searches = (nested_regressor_facts(nested.final) & NESTED_FACT_SEARCHES) != 0
+    if nested.featurizer != 0:
+        state.searches = state.searches or (nested_regressor_facts(nested.featurizer) & NESTED_FACT_SEARCHES) != 0
     state.params = List[Float64](length=count, fill=0.0)
     for k in range(count):  # small-loop(the state's few NEW words, once per construction)
         state.params[k] = words[unsafe_offset=k]
@@ -521,8 +533,7 @@ def _rows_of(call: _CallPtr, who: String, method: String, features: Int, mut hel
     return _x32(x, held)
 
 
-def _query(call: _CallPtr) -> Int:
-    return call[].block if (call[].flags & MEMBER_FAMILY_QUERY) != 0 else CAUSAL_Q_PLAIN
+from core.member_call_words import member_query as _query  # CAUSAL_Q_PLAIN is 0, a call with no query
 
 
 def _run(call: _CallPtr, w: Words) raises:
@@ -2364,12 +2375,13 @@ def _causal_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state == 0:
             return _CAPABILITIES
-        var kind = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].kind
+        var held = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
+        var kind = held[].kind
         if (kind == CAUSAL_KIND_PROPENSITY or _is_learner(kind)) and member_handoff_route(call[].route):
             # predict reads X from a hand-off slot (lane w833; causal/device.mojo `up32`, device_dr.mojo `_up32`), the
             # learners' as their query 2
-            return _capabilities(kind) | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY
-        return _capabilities(kind)
+            return _capabilities(kind, False) | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY
+        return _capabilities(kind, held[].searches)
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0

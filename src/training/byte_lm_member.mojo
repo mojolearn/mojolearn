@@ -159,7 +159,7 @@ from core.member_abi import (
     MEMBER_OP_PREDICT,
     MEMBER_OP_EXPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_STEPS, MEMBER_GIL_FREE,
     MEMBER_IGNORES_Y, MEMBER_X_AS_GIVEN, MEMBER_DTYPE_UNSAID,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY,
     member_call_from_spans, member_unsupported, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE,
 )
 # lane w776: a trainer or an inference model handed whole to a save and taken back from it
@@ -896,10 +896,7 @@ def _new_config(call: _CallPtr) raises -> Int:
 
 # ================================================================ ids and options
 
-def _option(call: _CallPtr, at: Int, absent: Float64) -> Float64:
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params or call[].param_count <= at:
-        return absent
-    return _F64P(unsafe_from_address=call[].params)[unsafe_offset=at]
+from core.member_call_words import member_option as _option
 
 
 def _option_lengths(call: _CallPtr, first: Int, batch: Int, length: Int) raises -> List[Int]:

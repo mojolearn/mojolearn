@@ -46,6 +46,17 @@ comptime DbI32P = MutPointer[Int32, MutAnyOrigin]
 comptime DbU32P = MutPointer[UInt32, MutAnyOrigin]
 comptime DbU8P = MutPointer[UInt8, MutAnyOrigin]
 
+
+@always_inline
+def db_f32(address: Int) -> DbF32P:
+    return DbF32P(unsafe_from_address=address)
+
+
+@always_inline
+def db_i32(address: Int) -> DbI32P:
+    return DbI32P(unsafe_from_address=address)
+
+
 #: Cells one partial sum covers (THE FOLD ORDER above).
 comptime DB_CHUNK = 1024
 #: The automatic threshold's histogram bins and smoothing cap (scikit-image `threshold_minimum` defaults).
@@ -67,7 +78,7 @@ def db_chunks(count: Int) -> Int:
 
 @always_inline
 def db_draw(seed: UInt64, k: Int, n: Int) -> Int:
-    """Word k (from 0) of the splitmix64 stream seeded `seed` (checks/fixture_rng.mojo `splitmix64`, which adds
+    """Word k (from 0) of the splitmix64 stream seeded `seed` (core/splitmix64.mojo `splitmix64`, which adds
     the stream increment before it mixes), as a cell index in [0, n): the same word a serial walk of the stream
     reaches at its k-th step, so every item draws its own words."""
     return Int(splitmix64(seed + UInt64(k) * UInt64(0x9E3779B97F4A7C15)) % UInt64(n))

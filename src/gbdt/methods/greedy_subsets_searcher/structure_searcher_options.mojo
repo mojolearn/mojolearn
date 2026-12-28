@@ -347,8 +347,34 @@ struct TSplitConstraints(Copyable, Movable):
     """The fit's seed, which with the tree, the leaf's depth and the leaf's
     id keys that draw (`split_feature_draw.mojo`)."""
 
+    var set_feature: List[Int]
+    """(lane w1070) The CATEGORY-SET columns of a `rows_rule` fit, ascending
+    (scikit-learn's `categorical_features`): each is a one-hot column of the
+    layout whose splits send a set of its categories left
+    (`set_split_body.mojo`). Empty: the fit has none. A fit with some holds
+    no other one-hot column."""
+
+    var set_count: List[Int]
+    """Per set column, the categories its fit's map holds: codes
+    0 .. count - 1, the unseen category's code `count`."""
+
+    var set_missing: List[Int32]
+    """Per set column, its missing word (`set_split_body.set_missing_code`):
+    the missing category's code when a training row is missing, -(code + 2)
+    when only rows the trees are not grown on are, -1 for none."""
+
+    var categorical: Bool
+    """The fit was given categorical_features (the request's format 3),
+    whether or not it names a column of this X (a boolean mask may select
+    none): its rounds are the synchronous ones of a fit with per-leaf state
+    (`shapes_tree`), so the bounded search runs with no other constraint."""
+
     def __init__(out self):
         self.rows_rule = False
+        self.categorical = False
+        self.set_feature = List[Int]()
+        self.set_count = List[Int]()
+        self.set_missing = List[Int32]()
         self.monotone = List[Int32]()
         self.group_offsets = List[Int]()
         self.group_features = List[Int]()
@@ -394,12 +420,73 @@ struct TSplitConstraints(Copyable, Movable):
             and not (self.max_delta_step > Float32(0.0))
         )
 
+    def has_sets(self) -> Bool:
+        """Whether the fit has category-set columns."""
+        return len(self.set_feature) > 0
+
+    def set_at(self, feature: Int) -> Int:
+        """The place of column `feature` among the set columns, -1 for a
+        column that is none. Model structure only (per column, per split)."""
+        for k in range(len(self.set_feature)):  # small-loop(the fit's category-set columns)
+            if self.set_feature[k] == feature:
+                return k
+        return -1
+
     def shapes_tree(self) -> Bool:
-        """Whether per-leaf state (value bounds, allowed-feature sets)
-        propagates down the tree. (A fit that draws features per leaf holds
-        per-leaf state too: the extended instantiation of the search adds
-        `draws()` itself, so this test is the one the others ran.)"""
-        return self.has_monotone() or self.group_count() > 0
+        """Whether per-leaf state (value bounds, allowed-feature sets, a
+        leaf's own category set) propagates down the tree. (A fit that draws
+        features per leaf, lane w1074, holds per-leaf state too: the extended
+        instantiation of the search adds `draws()` itself, so this test is
+        the one the other fits ran.)"""
+        return self.has_monotone() or self.group_count() > 0 or self.categorical
+
+    def check_sets(self, one_hot: List[Bool]) raises:
+        """(lane w1070) Refuse, by name, set columns the search cannot hold,
+        against the layout's one-hot flags (one per column; a column past the
+        list is not one-hot): one body for both columns, once per fit, nothing
+        for a fit without set columns but the length test."""
+        if len(self.set_feature) == 0:
+            for f in range(len(one_hot) if self.rows_rule else 0):  # small-loop(one flag per column, once per fit)
+                if one_hot[f]:
+                    raise Error(
+                        "the bounded search of HistGradientBoosting reads a"
+                        " one-hot column only as a categorical feature"
+                    )
+            return
+        if not self.rows_rule or not self.categorical:
+            raise Error(
+                "categorical features are split by category sets in"
+                " HistGradientBoosting's bounded search only"
+            )
+        if len(self.set_count) != len(self.set_feature) or len(self.set_missing) != len(self.set_feature):
+            raise Error("the category-set columns do not pair up with their counts")
+        var sets = 0
+        for k in range(len(self.set_feature)):  # small-loop(the fit's category-set columns, once per fit)
+            var f = self.set_feature[k]
+            if f < 0 or f >= len(one_hot) or not one_hot[f]:
+                raise Error(
+                    String("categorical feature ") + String(f)
+                    + " is not held one bin a category by this fit's layout"
+                )
+            if k > 0 and f <= self.set_feature[k - 1]:
+                raise Error("the category-set columns must ascend")
+            # (255: `set_split_body.SET_MAX_CATEGORIES`, the cells of a one-byte one-hot column)
+            if self.set_count[k] < 1 or self.set_count[k] > 255:
+                raise Error(
+                    String("categorical feature ") + String(f) + " holds "
+                    + String(self.set_count[k])
+                    + " categories; a category-set column holds 1 to 255"
+                )
+            if len(self.monotone) > f and self.monotone[f] != Int32(0):
+                raise Error("Categorical features cannot have monotonic constraints.")
+            sets += 1
+        for f in range(len(one_hot)):  # small-loop(one flag per column, once per fit)
+            if one_hot[f]:
+                sets -= 1
+        if sets != 0:
+            raise Error(
+                "a fit with categorical features holds no other one-hot column"
+            )
 
     def check(self, n_features: Int) raises:
         """Refuse a spec the searcher cannot honor, by name."""

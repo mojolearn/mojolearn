@@ -1,5 +1,5 @@
 function varargout = splint(varargin)
-%SPLINT  The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). The degree is at most 14. Example: splint(0, 1, ([0, 0, 1, 1], [0, 1], 1)) is 1/2.
+%SPLINT  The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). Example: splint(0, 1, ([0, 0, 1, 1], [0, 1], 1)) is 1/2.
 %   [integral, wrk] = mojolearn.interpolate.splint(a, b, t, c, k, full_output, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     t: an array (F64). The knots, (n + k + 1,), non-decreasing (the first item of Python's tck).

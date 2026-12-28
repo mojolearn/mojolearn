@@ -54,7 +54,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import ftz, identical_mul, identical_mul_add
-from x_decomp.cells import F32Ptr, chol_diag, div0, sqrt0
+from x_decomp.cells import F32Ptr, div0
 from core.blocked_moments import bm_centered_cross_panels, bm_centered_gram_panels
 from glm.blocked_moments_multi_gpu import bm_centered_gram_cross_dispatch
 from core.device_plan import DevicePlan
@@ -63,7 +63,7 @@ from core.fold_x_device import fold_x_fill
 from gemm.contract import contract_leaf_size
 from x_decomp.center_device import col_means_buf, col_sums_pair_buf
 from glm.impl.ols_cells import ols_equilibration_scale
-from glm.impl.gram_solve_cells import gs_equilibrated_cell, gs_pivot_trusted, gs_regularized_diag, gs_scaled_rhs
+from glm.impl.gram_solve_cells import gs_chol_row, gs_equilibrated_cell, gs_pivot_trusted, gs_regularized_diag, gs_scaled_rhs
 from core.classical_identical_controls.fg_linear_controls import (
     IDN_GFF_GRAM_TILED,
     IDN_GRAM_FF_FALLBACK,
@@ -141,28 +141,7 @@ def gs_chol_step_kernel(a: F32Ptr, adiag: F32Ptr, info: F32Ptr, j: Int32, n: Int
     var i = jj + Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= nn:
         return
-    _gs_chol_row(a, adiag, info, i, jj, nn)
-
-
-@always_inline
-def _gs_chol_row(a: F32Ptr, adiag: F32Ptr, info: F32Ptr, i: Int, jj: Int, nn: Int):
-    """Row i >= jj of column step jj (the step kernel's body; shared by
-    `gs_chol_step_kernel`)."""
-    if i == jj:
-        chol_diag(a, info, jj, nn)
-        return
-    var acc = ftz(adiag.unsafe_load(jj))
-    for p in range(jj):
-        var l = ftz(a.unsafe_load(jj * nn + p))
-        acc = ftz(identical_mul_add(-l, l, acc))
-    if not (acc > Float32(0)):
-        acc = Float32(1)
-    var dpiv = sqrt0(acc)
-    var s = ftz(a.unsafe_load(i * nn + jj))
-    for p in range(jj):
-        s = ftz(identical_mul_add(-ftz(a.unsafe_load(i * nn + p)), ftz(a.unsafe_load(jj * nn + p)), s))
-    a.unsafe_store(i * nn + jj, div0(s, dpiv))
-    a.unsafe_store(jj * nn + i, Float32(0))
+    gs_chol_row(a, adiag, info, i, jj, nn)
 
 
 def gs_trust_kernel(l: F32Ptr, adiag: F32Ptr, info: F32Ptr, flag: F32Ptr, d_in: Int32):

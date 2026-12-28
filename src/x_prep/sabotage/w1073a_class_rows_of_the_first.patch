@@ -1,0 +1,10 @@
+diff --git a/x_prep/class_rows_device.mojo b/x_prep/class_rows_device.mojo
+--- a/x_prep/class_rows_device.mojo
++++ b/x_prep/class_rows_device.mojo
+@@ -50,5 +50,5 @@
+     var places = ctx.enqueue_create_buffer[DType.int32](n + 1)
+     var sums = ctx.enqueue_create_buffer[DType.int32](scan_total_blocks(n))
+-    var asked = Int32(code)
++    var asked = Int32(0)  # SABOTAGE w1073a-class-rows-of-the-first: every class reads the first one's rows
+     ctx.enqueue_function[class_rows_mark_kernel](
+         labels.unsafe_ptr().unsafe_bitcast[Int32](), asked, Int64(n), places.unsafe_ptr(), grid_dim=_grid(n),

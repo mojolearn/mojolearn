@@ -2083,12 +2083,7 @@ def _slot_finite(call: _CallPtr, estimator: String) raises:
         admitted_finite_refuse(1, estimator)
 
 
-def _lof_opt(call: _CallPtr, at: Int, default: Float64) -> Float64:
-    """Option word `at` of this call's method keywords (MEMBER_FIT_OPTIONS: the schema packed every keyword of the
-    method), else `default`."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or at >= call[].param_count:
-        return default
-    return _F64P(unsafe_from_address=call[].params)[unsafe_offset=at]
+from core.member_call_words import member_option as _lof_opt
 
 
 # THE METRIC'S SEARCH (lane w849): LocalOutlierFactor under any metric but the euclidean distance (metric, p,
@@ -2993,8 +2988,9 @@ def _kp_fit_inverse(slot: _SlotPtr, call: _CallPtr, near: KPCANeighborDriver) ra
     slot[].kp_dual = List[Float32](length=max(rows * features, 1), fill=Float32(0.0))
     var scalars = List[Float64](length=3, fill=0.0)
     # ORDER MATCHES kernel_methods/native_call_run.mojo `km_krr_fit_call`: x (the transformed rows), y (X, the
-    # caller's fit rows, read during this call), dual_out, scalars_out; n, d (kept), t (features), kernel, alpha
-    var fit = km_krr_fit_call(False, Int(slot[].kp_transformed.unsafe_ptr()), call[].x.data,
+    # caller's fit rows, read during this call), dual_out, scalars_out; n, d (kept), t (features), kernel, alpha. Rows in
+    # a hand-off slot are the targets where they lie: the pointer form reads a slot's word (kernel_methods/estimator.mojo)
+    var fit = km_krr_fit_call(call[].x.data < 0, Int(slot[].kp_transformed.unsafe_ptr()), call[].x.data,
         Int(slot[].kp_dual.unsafe_ptr()), Int(scalars.unsafe_ptr()), rows, kept, features, _kp_km_kernel(slot),
         slot[].kp_ridge)
     slot[].kp_info = native_descriptor_leased_call(call[].route.fourth.call, 0, fit.operation, fit.a, fit.p, fit.f)
@@ -4065,9 +4061,7 @@ def _graph_history(call: _CallPtr) -> Int:
     """store_history of PageRank / Louvain / Leiden (lane w530-t11b): the GRAPH member (cluster/graph_member.mojo
     `_inner_fit`) hands the address of ITS state's core FitHistory as this FIT's one option word
     (MEMBER_FIT_OPTIONS); 0 (no option words: every other caller) keeps none. Read once per fit."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or call[].param_count < 1:
-        return 0
-    return Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
+    return Int(_lof_opt(call, 0, 0.0))
 
 
 def _pr_fit(slot: _SlotPtr, call: _CallPtr) raises:
@@ -5015,8 +5009,8 @@ def _transformer_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
     uploads its rows through `_buf` and downloads its result through `_down` (x_neighbors/device_ops.mojo), which read
     and write a slot, so a transform reads a hand-off X and leaves its output in a hand-off dst, and a fit reads a hand-off
     X; the two that keep the fit's rows, a KernelPCA and a KNNImputer without a masked copy, keep a device copy of them
-    (`_handed_fit_kept`; audit w1042a: they were fitted on host rows, which they borrow). Not a KernelPCA's fit with
-    fit_inverse_transform=True: its pre-image ridge reads X's host words as KernelRidge's targets (`_kp_folds`).
+    (`_handed_fit_kept`; audit w1042a: they were fitted on host rows, which they borrow); a KernelPCA's fit with
+    fit_inverse_transform=True hands that copy to its pre-image ridge as the targets (`_kp_fit_inverse`).
     SkewedChi2Sampler's one-call `fast` form reads host words: none."""
     var kind = slot[].kind
     if (kind != XNEIGHBORS_KIND_KERNEL_PCA and kind != XNEIGHBORS_KIND_PCS and kind != XNEIGHBORS_KIND_ACHI2
@@ -5024,8 +5018,7 @@ def _transformer_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
         return 0
     if (kind == XNEIGHBORS_KIND_SCHI2 and slot[].sc_lazy) or not member_handoff_route(call[].route):
         return 0
-    var bits = MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
-    return bits if slot[].kp_inverse else bits | MEMBER_DEVICE_X_FIT
+    return MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
 
 
 def _handed_fit_kept(slot: _SlotPtr, call: _CallPtr) raises:

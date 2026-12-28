@@ -931,7 +931,7 @@ namespace LogisticRegressionPropensityModel
 structure Params where
   /-- Inverse regularization strength, > 0. Default: `1.0`. -/
   C : Arg := .unset
-  /-- The regularization term: 'l2' or None. Default: `"l2"`. -/
+  /-- The regularization term: 'l1', 'l2' or None. Default: `"l2"`. -/
   penalty : Arg := .unset
   /-- Convergence tolerance of the solver. Default: `0.0001`. -/
   tol : Arg := .unset
@@ -993,7 +993,7 @@ structure Params where
   estimand : Arg := .unset
   /-- 'hajek', 'horvitz_thompson' or 'stabilized'. Default: `"hajek"`. -/
   weighting : Arg := .unset
-  /-- A LogisticRegression or LogisticRegressionPropensityModel whose parameters fit the propensity; None is LogisticRegression(). Default: `none`. -/
+  /-- A LogisticRegression, fitted with all its own parameters (penalty, class_weight, solver and the others), or a LogisticRegressionPropensityModel whose parameters fit the propensity; None is LogisticRegression(). Default: `none`. -/
   propensityModel : Arg := .unset
   /-- Bounds the propensity scores are clipped to. Default: `[0.001, 0.999]`. -/
   clipBounds : Arg := .unset
@@ -1064,7 +1064,7 @@ mojolearn_model_file IPWEstimator "IPWEstimator"
 
 end IPWEstimator
 
-/-- Doubly robust (AIPW) learner with cross-fitting for a binary treatment; its final CATE model is the least-squares regression of the pseudo-outcome on X (econml's DRLearner).
+/-- Doubly robust (AIPW) learner with cross-fitting for a treatment of two or more values; its final CATE model is the least-squares regression of the pseudo-outcome on X, one for each treatment over the control (econml's DRLearner).
 
 Make it with `DRLearner.new`. Methods: `fit`, `effect`, `ate`, `ateInterval`, `attInterval`, `effectInterval`. Fitted attributes: `ate_`, `ateStderr_`, `atePvalue_`, `att_`, `attStderr_`, `attPvalue_`, `intercept_`, `nFeaturesIn_`, `propensity_`, `mu0_`, `mu1_`, `pseudoOutcome_`, `folds_`, `coef_`. -/
 mojolearn_model DRLearner
@@ -1073,22 +1073,24 @@ namespace DRLearner
 
 /-- The parameters of `DRLearner` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- A LogisticRegression or LogisticRegressionPropensityModel whose parameters fit the propensity; 'auto' and None are LogisticRegression(). Default: `"auto"`. -/
+  /-- A LogisticRegression, fitted with all its own parameters (penalty, class_weight, solver and the others), or a LogisticRegressionPropensityModel whose parameters fit the propensity; 'auto' and None are LogisticRegression(). Default: `"auto"`. -/
   modelPropensity : Arg := .unset
   /-- A LinearRegression or Ridge whose parameters fit each arm's outcome; 'auto' and None are LinearRegression(). Default: `"auto"`. -/
   modelRegression : Arg := .unset
-  /-- Must be None: the final model is the least-squares regression. Default: `none`. -/
+  /-- The regressor of the pseudo-outcome on X (or on the featurizer's answer), any regressor of the library, fitted with its own parameters; effect(X) is its prediction. In a fit without X it reads one column of zeros, and effect() is its one prediction. None is the least-squares regression, whose coefficients coef_ and intercept_ hold; with another model coef_ is None and intercept_ NaN. Default: `none`. -/
   modelFinal : Arg := .unset
-  /-- Must be None. Default: `none`. -/
+  /-- A transformer fitted on X alone: the final model reads its answer in the place of X, in fit and in effect(X). The nuisance models read X itself. A fit without X does not use it. Default: `none`. -/
   featurizer : Arg := .unset
   /-- Propensities are clipped to [min_propensity, 1 - min_propensity]. Default: `1e-06`. -/
   minPropensity : Arg := .unset
-  /-- The treatment is 0 or 1. Default: `"auto"`. -/
+  /-- The values of the treatment, two or more numbers, the control's first: each other treatment has its own estimate over the control, and T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's. Default: `"auto"`. -/
   categories : Arg := .unset
   /-- Number of cross-fitting folds. Default: `2`. -/
   cv : Arg := .unset
-  /-- Must be None (one cross-fitting split). Default: `none`. -/
+  /-- How many times the cross-fitting is made, each on folds of its own; None and 0 are once. Each row's nuisance values and its doubly robust outcome under each treatment are then made one by mc_agg, and the pseudo-outcome is their difference. propensity_, mu0_, mu1_ and pseudo_outcome_ hold the averages, folds_ the first folds. Default: `none`. -/
   mcIters : Arg := .unset
+  /-- 'mean' or 'median': how each row's values of the mc_iters iterations are made one. Default: `"mean"`. -/
+  mcAgg : Arg := .unset
   /-- Seed of the fold assignment; None uses 0, so a fit is reproducible. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
   /-- Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. One of: "gpu", "cpu". Default: `none`. -/
@@ -1096,74 +1098,74 @@ structure Params where
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("model_propensity", p.modelPropensity), ("model_regression", p.modelRegression), ("model_final", p.modelFinal), ("featurizer", p.featurizer), ("min_propensity", p.minPropensity), ("categories", p.categories), ("cv", p.cv), ("mc_iters", p.mcIters), ("random_state", p.randomState), ("device", p.device)]
+  #[("model_propensity", p.modelPropensity), ("model_regression", p.modelRegression), ("model_final", p.modelFinal), ("featurizer", p.featurizer), ("min_propensity", p.minPropensity), ("categories", p.categories), ("cv", p.cv), ("mc_iters", p.mcIters), ("mc_agg", p.mcAgg), ("random_state", p.randomState), ("device", p.device)]
 
 mojolearn_new DRLearner "DRLearner"
 
-/-- Fit the doubly robust learner: fit(Y, T, *, X=None, W=None, sample_weight=None, groups=None, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each; X (n_samples, n_features) holds the covariates the effect varies with and W further controls for the nuisance models only; at least one of X and W is required. The rows are split into cv folds (seeded by random_state); on each fold the propensity (clipped to [min_propensity, 1 - min_propensity]) and each arm's outcome are fitted on the other folds, the AIPW pseudo-outcome is formed, and the final model regresses it on X by least squares. ate_, att_ and their standard errors are computed from the pseudo-outcomes. With sample_weight, one value per row, every fit weighs its rows, and ate_ and att_ are weighted means of the pseudo-outcomes. Returns the estimator. With inference='bootstrap' the learner is fitted n_bootstrap_samples more times, on resampled rows, for its intervals. Raises ValueError when an arm has fewer than two rows outside a fold, when there are fewer groups than folds, for a T that is not binary, or for a value that is not finite. Keywords: `T` (required): Treatment indicator of each row (0 or 1); `W` (default null): Further controls of shape (n_samples, n_controls), used by the nuisance models only; `groups` (default null): A number for each row naming its group. The cross-fitting folds are then scikit-learn's StratifiedGroupKFold's, shuffled by random_state: no group is in two folds; `inference` (default null): None, 'auto' or 'statsmodels': the normal-theory inference of the ATE and the ATT, which is always computed. 'bootstrap': the learner is also fitted again on n_bootstrap_samples resamples of the rows, and ate_interval, att_interval and effect_interval read those; `n_bootstrap_samples` (default 100): Resamples of inference='bootstrap' (econml's BootstrapInference option), each one more fit. The rows are drawn with replacement inside each arm, seeded by random_state, so a fit is reproducible; `bootstrap_type` (default "pivot"): How an interval is made from the resamples' estimates (econml's BootstrapInference option): 'percentile' their quantiles; 'pivot' twice the estimate less those quantiles; 'normal' the estimate and a normal quantile times their standard deviation. -/
+/-- Fit the doubly robust learner: fit(Y, T, *, X=None, W=None, sample_weight=None, groups=None, inference=None). Y is the outcome and T each row's treatment (0 or 1, or any of two or more numbers), n_samples values each; X (n_samples, n_features) holds the covariates the effect varies with and W further controls for the nuisance models only; at least one of X and W is required. The rows are split into cv folds (seeded by random_state); on each fold the propensity (clipped to [min_propensity, 1 - min_propensity]) and each arm's outcome are fitted on the other folds, the AIPW pseudo-outcome is formed, and the final model regresses it on X by least squares. ate_, att_ and their standard errors are computed from the pseudo-outcomes. Of more than two treatments every one but the control has its own propensity, outcome model, pseudo-outcome, estimates and final model over the control, and the attributes hold one entry or row for each. With sample_weight, one value per row, every fit weighs its rows, and ate_ and att_ are weighted means of the pseudo-outcomes. Returns the estimator. With inference='bootstrap' the learner is fitted n_bootstrap_samples more times, on resampled rows, for its intervals. Raises ValueError when an arm has fewer than two rows outside a fold, when there are fewer groups than folds, for a T of one value or of a value not in categories, or for a value that is not finite. Keywords: `T` (required): The treatment of each row, one of two or more numbers (0 for the control and 1 for the treated by default); `W` (default null): Further controls of shape (n_samples, n_controls), used by the nuisance models only; `groups` (default null): A number for each row naming its group. The cross-fitting folds are then scikit-learn's StratifiedGroupKFold's, shuffled by random_state: no group is in two folds; `inference` (default null): None, 'auto' or 'statsmodels': the normal-theory inference of the ATE and the ATT, which is always computed. 'bootstrap': the learner is also fitted again on n_bootstrap_samples resamples of the rows, and ate_interval, att_interval and effect_interval read those; `n_bootstrap_samples` (default 100): Resamples of inference='bootstrap' (econml's BootstrapInference option), each one more fit. The rows are drawn with replacement inside each arm, seeded by random_state, so a fit is reproducible; `bootstrap_type` (default "pivot"): How an interval is made from the resamples' estimates (econml's BootstrapInference option): 'percentile' their quantiles; 'pivot' twice the estimate less those quantiles; 'normal' the estimate and a normal quantile times their standard deviation. -/
 def fit (m : DRLearner) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (sampleWeight : Option NDArray := Option.none) (T : Arg := .unset) (W : Arg := .unset) (groups : Arg := .unset) (inference : Arg := .unset) (nBootstrapSamples : Arg := .unset) (bootstrapType : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 24 "fit" X y sampleWeight (Runtime.given #[("T", T), ("W", W), ("groups", groups), ("inference", inference), ("n_bootstrap_samples", nBootstrapSamples), ("bootstrap_type", bootstrapType)] kwargs)
 
-/-- The conditional average treatment effect of each row of X from the final model, X . coef_ + intercept_: a float64 vector of n_samples values. X has the fit's n_features columns; a learner fitted without X takes no X and returns its one effect, intercept_. T0 must be 0 and T1 must be 1. Raises NotFittedError before fit, and ValueError when X is missing for a learner fitted with X, given to one fitted without it, or of another width. Keywords: `T0` (default 0): The control treatment: must be 0; `T1` (default 1): The treated treatment: must be 1. Outputs: `effect`: Conditional average treatment effect of each row of X (the one ATE for a learner fitted without X). -/
+/-- The conditional average treatment effect of each row of X from the final model, X . coef_ + intercept_: a float64 vector of n_samples values. X has the fit's n_features columns; a learner fitted without X takes no X and returns its one effect, intercept_ or a model_final's one prediction. T0 and T1 are two of the treatment's values. Raises NotFittedError before fit, and ValueError when X is missing for a learner fitted with X, given to one fitted without it, or of another width. Keywords: `T0` (default 0): The treatment the effect is measured from, one of the treatment's values; `T1` (default 1): The treatment whose effect is asked, one of the treatment's values. Outputs: `effect`: Conditional average treatment effect of each row of X (the one ATE for a learner fitted without X). -/
 def effect (m : DRLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) (T1 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 25 "effect" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1)] kwargs)
 
-/-- The average treatment effect: the mean of effect(X) over the rows of X, or, without X, the cross-fitted AIPW estimate ate_ (intercept_ for a learner fitted without X). Returns one float. T0 must be 0 and T1 must be 1. Raises NotFittedError before fit and ValueError for an X of another width. Keywords: `T0` (default 0): The control treatment: must be 0; `T1` (default 1): The treated treatment: must be 1. Outputs: `ate`: The mean of effect(X), or the cross-fitted AIPW estimate without X. -/
+/-- The average treatment effect: the mean of effect(X) over the rows of X, or, without X, the cross-fitted AIPW estimate ate_ (the one effect of a learner fitted without X). Returns one float. T0 and T1 are two of the treatment's values. Raises NotFittedError before fit and ValueError for an X of another width. Keywords: `T0` (default 0): The treatment the effect is measured from, one of the treatment's values; `T1` (default 1): The treatment whose effect is asked, one of the treatment's values. Outputs: `ate`: The mean of effect(X), or the cross-fitted AIPW estimate without X. -/
 def ate (m : DRLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) (T1 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 26 "ate" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1)] kwargs)
 
-/-- The normal confidence interval of the cross-fitted ATE at level 1 - alpha: ate_ - /+ the normal quantile of 1 - alpha / 2 times ate_stderr_; X, T0 and T1 are then accepted for econml's signature and not read. After a fit with inference='bootstrap' it is the bootstrap interval of that estimate, or, with X, of ate(X). Returns (lower, upper), two floats. Raises NotFittedError before fit and ValueError when alpha is not in (0, 1). Keywords: `T0` (default 0): Read after a bootstrap fit with X given, where T0 must be 0 and T1 must be 1; else not read; `T1` (default 1): Read after a bootstrap fit with X given, where T0 must be 0 and T1 must be 1; else not read; `alpha` (default 0.05): The interval has level 1 - alpha, 0 < alpha < 1. Outputs: `lower`: Lower end of the normal interval of the cross-fitted ATE; `upper`: Upper end. -/
+/-- The normal confidence interval of the cross-fitted ATE at level 1 - alpha: ate_ - /+ the normal quantile of 1 - alpha / 2 times ate_stderr_ (of two treatments neither of which is the control, the difference of their estimates and its own standard error); X is then accepted for econml's signature and not read. After a fit with inference='bootstrap' it is the bootstrap interval of that estimate, or, with X, of ate(X). Returns (lower, upper), two floats. Raises NotFittedError before fit and ValueError when alpha is not in (0, 1). Keywords: `T0` (default 0): One of the treatment's values: the interval is of T1's effect over T0's; `T1` (default 1): One of the treatment's values: the interval is of T1's effect over T0's; `alpha` (default 0.05): The interval has level 1 - alpha, 0 < alpha < 1. Outputs: `lower`: Lower end of the normal interval of the cross-fitted ATE; `upper`: Upper end. -/
 def ateInterval (m : DRLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) (T1 : Arg := .unset) (alpha : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 27 "ate_interval" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1), ("alpha", alpha)] kwargs)
 
-/-- The normal confidence interval of the doubly robust ATT at level 1 - alpha: att_ - /+ the normal quantile of 1 - alpha / 2 times att_stderr_, or its bootstrap interval after a fit with inference='bootstrap'. Returns (lower, upper), two floats. Raises NotFittedError before fit and ValueError when alpha is not in (0, 1). Keywords: `alpha` (default 0.05): The interval has level 1 - alpha, 0 < alpha < 1. Outputs: `lower`: Lower end of the interval of the ATT; `upper`: Upper end. -/
-def attInterval (m : DRLearner) (alpha : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 28 "att_interval" Option.none Option.none Option.none (Runtime.given #[("alpha", alpha)] kwargs)
+/-- The normal confidence interval of the doubly robust ATT at level 1 - alpha: att_ - /+ the normal quantile of 1 - alpha / 2 times att_stderr_, or its bootstrap interval after a fit with inference='bootstrap'. Returns (lower, upper), two floats. Raises NotFittedError before fit and ValueError when alpha is not in (0, 1). Keywords: `alpha` (default 0.05): The interval has level 1 - alpha, 0 < alpha < 1; `T` (default null): The treatment whose effect on its own rows is asked, one of the treatment's values but the control's; None is the first after the control. Outputs: `lower`: Lower end of the interval of the ATT; `upper`: Upper end. -/
+def attInterval (m : DRLearner) (alpha : Arg := .unset) (T : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 28 "att_interval" Option.none Option.none Option.none (Runtime.given #[("alpha", alpha), ("T", T)] kwargs)
 
-/-- The bootstrap confidence interval of effect(X) at level 1 - alpha, for a learner fitted with inference='bootstrap'; a learner fitted without X takes no X. Returns (lower, upper), two float64 vectors of n_samples values. Raises NotFittedError before fit, AttributeError after a fit without inference='bootstrap', and ValueError when alpha is not in (0, 1). Keywords: `T0` (default 0): The control treatment: must be 0; `T1` (default 1): The treated treatment: must be 1; `alpha` (default 0.05): The interval has level 1 - alpha, 0 < alpha < 1. Outputs: `lower`: Lower end for each row of X; `upper`: Upper end. -/
+/-- The bootstrap confidence interval of effect(X) at level 1 - alpha, for a learner fitted with inference='bootstrap'; a learner fitted without X takes no X. Returns (lower, upper), two float64 vectors of n_samples values. Raises NotFittedError before fit, AttributeError after a fit without inference='bootstrap', and ValueError when alpha is not in (0, 1). Keywords: `T0` (default 0): The treatment the effect is measured from, one of the treatment's values; `T1` (default 1): The treatment whose effect is asked, one of the treatment's values; `alpha` (default 0.05): The interval has level 1 - alpha, 0 < alpha < 1. Outputs: `lower`: Lower end for each row of X; `upper`: Upper end. -/
 def effectInterval (m : DRLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) (T1 : Arg := .unset) (alpha : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 29 "effect_interval" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1), ("alpha", alpha)] kwargs)
 
-/-- The cross-fitted AIPW average treatment effect. (Python's `ate_`, shape scalar.) -/
-def ate_ (m : DRLearner) : IO Value := Runtime.attr m.model "ate_"
+/-- The cross-fitted AIPW average treatment effect: one number, or of more than two treatments one for each over the control. (Python's `ate_`, shape [t].) -/
+def ate_ (m : DRLearner) : IO Value := Runtime.attrDense m.model "ate_" 1
 
-/-- Its standard error. (Python's `ate_stderr_`, shape scalar.) -/
-def ateStderr_ (m : DRLearner) : IO Value := Runtime.attr m.model "ate_stderr_"
+/-- The standard error of ate_, as ate_. (Python's `ate_stderr_`, shape [t].) -/
+def ateStderr_ (m : DRLearner) : IO Value := Runtime.attrDense m.model "ate_stderr_" 1
 
-/-- Its two-sided p-value. (Python's `ate_pvalue_`, shape scalar.) -/
-def atePvalue_ (m : DRLearner) : IO Value := Runtime.attr m.model "ate_pvalue_"
+/-- The two-sided p-value of ate_, as ate_. (Python's `ate_pvalue_`, shape [t].) -/
+def atePvalue_ (m : DRLearner) : IO Value := Runtime.attrDense m.model "ate_pvalue_" 1
 
-/-- The doubly robust average treatment effect on the treated. (Python's `att_`, shape scalar.) -/
-def att_ (m : DRLearner) : IO Value := Runtime.attr m.model "att_"
+/-- The doubly robust average treatment effect on the treated, as ate_: each treatment's on its own rows. (Python's `att_`, shape [t].) -/
+def att_ (m : DRLearner) : IO Value := Runtime.attrDense m.model "att_" 1
 
-/-- Its standard error. (Python's `att_stderr_`, shape scalar.) -/
-def attStderr_ (m : DRLearner) : IO Value := Runtime.attr m.model "att_stderr_"
+/-- The standard error of att_, as ate_. (Python's `att_stderr_`, shape [t].) -/
+def attStderr_ (m : DRLearner) : IO Value := Runtime.attrDense m.model "att_stderr_" 1
 
-/-- Its two-sided p-value. (Python's `att_pvalue_`, shape scalar.) -/
-def attPvalue_ (m : DRLearner) : IO Value := Runtime.attr m.model "att_pvalue_"
+/-- The two-sided p-value of att_, as ate_. (Python's `att_pvalue_`, shape [t].) -/
+def attPvalue_ (m : DRLearner) : IO Value := Runtime.attrDense m.model "att_pvalue_" 1
 
-/-- Intercept of the final model (the ATE when fitted without X). (Python's `intercept_`, shape scalar.) -/
-def intercept_ (m : DRLearner) : IO Value := Runtime.attr m.model "intercept_"
+/-- Intercept of the final model, as ate_ (the ATE when fitted without X; NaN with a model_final). (Python's `intercept_`, shape [t].) -/
+def intercept_ (m : DRLearner) : IO Value := Runtime.attrDense m.model "intercept_" 1
 
 /-- Number of features of X (0 without X). (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : DRLearner) : IO Value := Runtime.attr m.model "n_features_in_"
 
-/-- Out-of-fold propensities (clipped). (Python's `propensity_`, shape [n].) -/
+/-- Out-of-fold propensity of the treatment at each row (clipped): a vector, or of more than two treatments one row for each but the control. (Python's `propensity_`, shape [t,n].) -/
 def propensity_ (m : DRLearner) : IO Value := Runtime.attrDense m.model "propensity_" 1
 
 /-- Out-of-fold control outcome predictions. (Python's `mu0_`, shape [n].) -/
 def mu0_ (m : DRLearner) : IO Value := Runtime.attrDense m.model "mu0_" 1
 
-/-- Out-of-fold treated outcome predictions. (Python's `mu1_`, shape [n].) -/
+/-- Out-of-fold treated outcome predictions, shaped as propensity_. (Python's `mu1_`, shape [t,n].) -/
 def mu1_ (m : DRLearner) : IO Value := Runtime.attrDense m.model "mu1_" 1
 
-/-- The doubly robust pseudo-outcome of each row. (Python's `pseudo_outcome_`, shape [n].) -/
+/-- The doubly robust pseudo-outcome of each row, shaped as propensity_. (Python's `pseudo_outcome_`, shape [t,n].) -/
 def pseudoOutcome_ (m : DRLearner) : IO Value := Runtime.attrDense m.model "pseudo_outcome_" 1
 
 /-- Fold of each row. (Python's `folds_`, shape [n].) -/
 def folds_ (m : DRLearner) : IO Value := Runtime.attrDense m.model "folds_" 3
 
-/-- Coefficients of the final CATE model (empty when fitted without X). (Python's `coef_`, shape [d].) -/
+/-- Coefficients of the final least-squares CATE model, one for each column it reads: a vector, or of more than two treatments one row for each but the control (None when fitted without X or with a model_final). (Python's `coef_`, shape [t,d].) -/
 def coef_ (m : DRLearner) : IO Value := Runtime.attr m.model "coef_"
 
 mojolearn_common DRLearner "DRLearner"
@@ -1250,7 +1252,7 @@ namespace SLearner
 structure Params where
   /-- A LinearRegression or Ridge whose parameters fit the outcome model; None is LinearRegression(). Default: `none`. -/
   overallModel : Arg := .unset
-  /-- The treatment is 0 or 1. Default: `"auto"`. -/
+  /-- The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's. Default: `"auto"`. -/
   categories : Arg := .unset
   /-- Must be False. Default: `false`. -/
   allowMissing : Arg := .unset
@@ -1263,15 +1265,15 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new SLearner "SLearner"
 
-/-- Fit the meta-learner: fit(Y, T, *, X, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each, with at least two rows in each arm; X, shape (n_samples, n_features), is required. The models (linear or ridge, as the constructor gives them) are fitted as the class describes and their coefficients kept in models_coef_. Returns the estimator. With inference='bootstrap' the learner is fitted n_bootstrap_samples more times, on resampled rows, for effect_interval and ate_interval.Raises ValueError without X, for a T that is not binary or an arm of fewer than two rows, for lengths that differ, or for a value that is not finite. Keywords: `T` (required): Treatment indicator of each row (0 or 1); each arm needs at least two rows; `inference` (default null): None, or 'bootstrap': the learner is fitted again on n_bootstrap_samples resamples of the rows, which effect_interval and ate_interval read; `n_bootstrap_samples` (default 100): Resamples of inference='bootstrap' (econml's BootstrapInference option), each one more fit. The rows are drawn with replacement inside each arm by a fixed seed, so a fit is reproducible; `bootstrap_type` (default "pivot"): How an interval is made from the resamples' estimates (econml's BootstrapInference option): 'percentile' their quantiles; 'pivot' twice the estimate less those quantiles; 'normal' the estimate and a normal quantile times their standard deviation. -/
-def fit (m : SLearner) (X : NDArray) (y : NDArray) (T : Arg := .unset) (inference : Arg := .unset) (nBootstrapSamples : Arg := .unset) (bootstrapType : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 33 "fit" (Option.some X) (Option.some y) Option.none (Runtime.given #[("T", T), ("inference", inference), ("n_bootstrap_samples", nBootstrapSamples), ("bootstrap_type", bootstrapType)] kwargs)
+/-- Fit the meta-learner: fit(Y, T, *, X=None, inference=None). Y is the outcome and T each row's treatment (0 or 1, or any of two or more numbers), n_samples values each, with at least two rows in each arm; X has the shape (n_samples, n_features). Without X the model reads one column of zeros in its place, and the learner has one effect. The model (linear or ridge, as the constructor gives it) is fitted as the class describes and its coefficients kept in models_coef_. Returns the estimator. With inference='bootstrap' the learner is fitted n_bootstrap_samples more times, on resampled rows, for effect_interval and ate_interval. Raises ValueError for a T of one value or of a value not in categories, an arm of fewer than two rows, for lengths that differ, or for a value that is not finite. Keywords: `T` (required): The treatment of each row, one of two or more numbers; each arm needs at least two rows; `inference` (default null): None, or 'bootstrap': the learner is fitted again on n_bootstrap_samples resamples of the rows, which effect_interval and ate_interval read; `n_bootstrap_samples` (default 100): Resamples of inference='bootstrap' (econml's BootstrapInference option), each one more fit. The rows are drawn with replacement inside each arm by a fixed seed, so a fit is reproducible; `bootstrap_type` (default "pivot"): How an interval is made from the resamples' estimates (econml's BootstrapInference option): 'percentile' their quantiles; 'pivot' twice the estimate less those quantiles; 'normal' the estimate and a normal quantile times their standard deviation. -/
+def fit (m : SLearner) (X : Option NDArray := Option.none) (y : NDArray) (T : Arg := .unset) (inference : Arg := .unset) (nBootstrapSamples : Arg := .unset) (bootstrapType : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 33 "fit" X (Option.some y) Option.none (Runtime.given #[("T", T), ("inference", inference), ("n_bootstrap_samples", nBootstrapSamples), ("bootstrap_type", bootstrapType)] kwargs)
 
-/-- The conditional average treatment effect of each row of X, by the class's rule from the fitted models. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError without X or for another width. Keywords: `T0` (default 0): The control treatment: must be 0; `T1` (default 1): The treated treatment: must be 1. Outputs: `effect`: Conditional average treatment effect of each row of X. -/
+/-- The conditional average treatment effect of each row of X, by the class's rule from the fitted models. X has the fit's n_features columns (an SLearner fitted without X takes none and returns its one effect); T0 and T1 are two of the treatment's values. Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError when X is missing for a learner fitted with X, given to one fitted without it, or of another width. Keywords: `T0` (default 0): The treatment the effect is measured from, one of the treatment's values; `T1` (default 1): The treatment whose effect is asked, one of the treatment's values. Outputs: `effect`: Conditional average treatment effect of each row of X. -/
 def effect (m : SLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) (T1 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 34 "effect" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1)] kwargs)
 
-/-- The average treatment effect over the rows of X: the mean of effect(X), one float. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Raises NotFittedError before fit and ValueError without X or for another width. Keywords: `T0` (default 0): The control treatment: must be 0; `T1` (default 1): The treated treatment: must be 1. Outputs: `ate`: The mean of effect(X). -/
+/-- The average treatment effect over the rows of X: the mean of effect(X), one float. X has the fit's n_features columns (an SLearner fitted without X takes none); T0 and T1 are two of the treatment's values. Raises NotFittedError before fit and ValueError as effect does. Keywords: `T0` (default 0): The treatment the effect is measured from, one of the treatment's values; `T1` (default 1): The treatment whose effect is asked, one of the treatment's values. Outputs: `ate`: The mean of effect(X). -/
 def ate (m : SLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) (T1 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 35 "ate" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1)] kwargs)
 
@@ -1279,18 +1281,18 @@ def ate (m : SLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) 
 def predict (m : SLearner) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 36 "predict" (Option.some X) Option.none Option.none kwargs
 
-/-- The bootstrap confidence interval of effect(X) at level 1 - alpha, for a learner fitted with inference='bootstrap'. X is required and has the fit's n_features columns. Returns (lower, upper), two float64 vectors of n_samples values. Raises NotFittedError before fit, AttributeError after a fit without inference='bootstrap', and ValueError when alpha is not in (0, 1). Keywords: `T0` (default 0): The control treatment: must be 0; `T1` (default 1): The treated treatment: must be 1; `alpha` (default 0.05): The interval has level 1 - alpha, 0 < alpha < 1. Outputs: `lower`: Lower end for each row of X; `upper`: Upper end. -/
+/-- The bootstrap confidence interval of effect(X) at level 1 - alpha, for a learner fitted with inference='bootstrap'. X has the fit's n_features columns (an SLearner fitted without X takes none). Returns (lower, upper), two float64 vectors of n_samples values. Raises NotFittedError before fit, AttributeError after a fit without inference='bootstrap', and ValueError when alpha is not in (0, 1). Keywords: `T0` (default 0): The treatment the effect is measured from, one of the treatment's values; `T1` (default 1): The treatment whose effect is asked, one of the treatment's values; `alpha` (default 0.05): The interval has level 1 - alpha, 0 < alpha < 1. Outputs: `lower`: Lower end for each row of X; `upper`: Upper end. -/
 def effectInterval (m : SLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) (T1 : Arg := .unset) (alpha : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 37 "effect_interval" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1), ("alpha", alpha)] kwargs)
 
-/-- The bootstrap confidence interval of ate(X), the mean effect over the rows of X, at level 1 - alpha, for a learner fitted with inference='bootstrap'. Returns (lower, upper), two floats. Raises as effect_interval does. Keywords: `T0` (default 0): The control treatment: must be 0; `T1` (default 1): The treated treatment: must be 1; `alpha` (default 0.05): The interval has level 1 - alpha, 0 < alpha < 1. Outputs: `lower`: Lower end of the interval; `upper`: Upper end. -/
+/-- The bootstrap confidence interval of ate(X), the mean effect over the rows of X, at level 1 - alpha, for a learner fitted with inference='bootstrap'. Returns (lower, upper), two floats. Raises as effect_interval does. Keywords: `T0` (default 0): The treatment the effect is measured from, one of the treatment's values; `T1` (default 1): The treatment whose effect is asked, one of the treatment's values; `alpha` (default 0.05): The interval has level 1 - alpha, 0 < alpha < 1. Outputs: `lower`: Lower end of the interval; `upper`: Upper end. -/
 def ateInterval (m : SLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) (T1 : Arg := .unset) (alpha : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 38 "ate_interval" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1), ("alpha", alpha)] kwargs)
 
-/-- The model's coefficients on X and T, then its intercept (one row). (Python's `models_coef_`, shape [r,w].) -/
+/-- The model's coefficients on X (without X, on its one column of zeros) and on a 0/1 column for each treatment, the control's first, then its intercept (one row). (Python's `models_coef_`, shape [r,w].) -/
 def modelsCoef_ (m : SLearner) : IO Value := Runtime.attrDense m.model "models_coef_" 0
 
-/-- Number of features seen in fit. (Python's `n_features_in_`, shape scalar.) -/
+/-- Number of features of X (0 without X). (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : SLearner) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common SLearner "SLearner"
@@ -1308,9 +1310,9 @@ namespace TLearner
 
 /-- The parameters of `TLearner` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- A LinearRegression or Ridge for both arms, or two of them (control, treated); None is LinearRegression(). Default: `none`. -/
+  /-- A LinearRegression or Ridge for every arm, or a list of them, one for each treatment, the control's first; None is LinearRegression(). Default: `none`. -/
   models : Arg := .unset
-  /-- The treatment is 0 or 1. Default: `"auto"`. -/
+  /-- The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's. Default: `"auto"`. -/
   categories : Arg := .unset
   /-- Must be False. Default: `false`. -/
   allowMissing : Arg := .unset
@@ -1323,15 +1325,15 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new TLearner "TLearner"
 
-/-- Fit the meta-learner: fit(Y, T, *, X, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each, with at least two rows in each arm; X, shape (n_samples, n_features), is required. The models (linear or ridge, as the constructor gives them) are fitted as the class describes and their coefficients kept in models_coef_. Returns the estimator. With inference='bootstrap' the learner is fitted n_bootstrap_samples more times, on resampled rows, for effect_interval and ate_interval.Raises ValueError without X, for a T that is not binary or an arm of fewer than two rows, for lengths that differ, or for a value that is not finite. Keywords: `T` (required): Treatment indicator of each row (0 or 1); each arm needs at least two rows; `inference` (default null): None, or 'bootstrap': the learner is fitted again on n_bootstrap_samples resamples of the rows, which effect_interval and ate_interval read; `n_bootstrap_samples` (default 100): Resamples of inference='bootstrap' (econml's BootstrapInference option), each one more fit. The rows are drawn with replacement inside each arm by a fixed seed, so a fit is reproducible; `bootstrap_type` (default "pivot"): How an interval is made from the resamples' estimates (econml's BootstrapInference option): 'percentile' their quantiles; 'pivot' twice the estimate less those quantiles; 'normal' the estimate and a normal quantile times their standard deviation. -/
+/-- Fit the meta-learner: fit(Y, T, *, X, inference=None). Y is the outcome and T each row's treatment (0 or 1, or any of two or more numbers), n_samples values each, with at least two rows in each arm; X, shape (n_samples, n_features), is required. The models (linear or ridge, as the constructor gives them) are fitted as the class describes and their coefficients kept in models_coef_. Returns the estimator. With inference='bootstrap' the learner is fitted n_bootstrap_samples more times, on resampled rows, for effect_interval and ate_interval. Raises ValueError without X, for a T of one value or of a value not in categories, an arm of fewer than two rows, for lengths that differ, or for a value that is not finite. Keywords: `T` (required): The treatment of each row, one of two or more numbers; each arm needs at least two rows; `inference` (default null): None, or 'bootstrap': the learner is fitted again on n_bootstrap_samples resamples of the rows, which effect_interval and ate_interval read; `n_bootstrap_samples` (default 100): Resamples of inference='bootstrap' (econml's BootstrapInference option), each one more fit. The rows are drawn with replacement inside each arm by a fixed seed, so a fit is reproducible; `bootstrap_type` (default "pivot"): How an interval is made from the resamples' estimates (econml's BootstrapInference option): 'percentile' their quantiles; 'pivot' twice the estimate less those quantiles; 'normal' the estimate and a normal quantile times their standard deviation. -/
 def fit (m : TLearner) (X : NDArray) (y : NDArray) (T : Arg := .unset) (inference : Arg := .unset) (nBootstrapSamples : Arg := .unset) (bootstrapType : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 39 "fit" (Option.some X) (Option.some y) Option.none (Runtime.given #[("T", T), ("inference", inference), ("n_bootstrap_samples", nBootstrapSamples), ("bootstrap_type", bootstrapType)] kwargs)
 
-/-- The conditional average treatment effect of each row of X, by the class's rule from the fitted models. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError without X or for another width. Keywords: `T0` (default 0): The control treatment: must be 0; `T1` (default 1): The treated treatment: must be 1. Outputs: `effect`: Conditional average treatment effect of each row of X. -/
+/-- The conditional average treatment effect of each row of X, by the class's rule from the fitted models. X has the fit's n_features columns (an SLearner fitted without X takes none and returns its one effect); T0 and T1 are two of the treatment's values. Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError when X is missing for a learner fitted with X, given to one fitted without it, or of another width. Keywords: `T0` (default 0): The treatment the effect is measured from, one of the treatment's values; `T1` (default 1): The treatment whose effect is asked, one of the treatment's values. Outputs: `effect`: Conditional average treatment effect of each row of X. -/
 def effect (m : TLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) (T1 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 40 "effect" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1)] kwargs)
 
-/-- The average treatment effect over the rows of X: the mean of effect(X), one float. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Raises NotFittedError before fit and ValueError without X or for another width. Keywords: `T0` (default 0): The control treatment: must be 0; `T1` (default 1): The treated treatment: must be 1. Outputs: `ate`: The mean of effect(X). -/
+/-- The average treatment effect over the rows of X: the mean of effect(X), one float. X has the fit's n_features columns (an SLearner fitted without X takes none); T0 and T1 are two of the treatment's values. Raises NotFittedError before fit and ValueError as effect does. Keywords: `T0` (default 0): The treatment the effect is measured from, one of the treatment's values; `T1` (default 1): The treatment whose effect is asked, one of the treatment's values. Outputs: `ate`: The mean of effect(X). -/
 def ate (m : TLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) (T1 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 41 "ate" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1)] kwargs)
 
@@ -1339,15 +1341,15 @@ def ate (m : TLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) 
 def predict (m : TLearner) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 42 "predict" (Option.some X) Option.none Option.none kwargs
 
-/-- The bootstrap confidence interval of effect(X) at level 1 - alpha, for a learner fitted with inference='bootstrap'. X is required and has the fit's n_features columns. Returns (lower, upper), two float64 vectors of n_samples values. Raises NotFittedError before fit, AttributeError after a fit without inference='bootstrap', and ValueError when alpha is not in (0, 1). Keywords: `T0` (default 0): The control treatment: must be 0; `T1` (default 1): The treated treatment: must be 1; `alpha` (default 0.05): The interval has level 1 - alpha, 0 < alpha < 1. Outputs: `lower`: Lower end for each row of X; `upper`: Upper end. -/
+/-- The bootstrap confidence interval of effect(X) at level 1 - alpha, for a learner fitted with inference='bootstrap'. X has the fit's n_features columns (an SLearner fitted without X takes none). Returns (lower, upper), two float64 vectors of n_samples values. Raises NotFittedError before fit, AttributeError after a fit without inference='bootstrap', and ValueError when alpha is not in (0, 1). Keywords: `T0` (default 0): The treatment the effect is measured from, one of the treatment's values; `T1` (default 1): The treatment whose effect is asked, one of the treatment's values; `alpha` (default 0.05): The interval has level 1 - alpha, 0 < alpha < 1. Outputs: `lower`: Lower end for each row of X; `upper`: Upper end. -/
 def effectInterval (m : TLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) (T1 : Arg := .unset) (alpha : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 43 "effect_interval" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1), ("alpha", alpha)] kwargs)
 
-/-- The bootstrap confidence interval of ate(X), the mean effect over the rows of X, at level 1 - alpha, for a learner fitted with inference='bootstrap'. Returns (lower, upper), two floats. Raises as effect_interval does. Keywords: `T0` (default 0): The control treatment: must be 0; `T1` (default 1): The treated treatment: must be 1; `alpha` (default 0.05): The interval has level 1 - alpha, 0 < alpha < 1. Outputs: `lower`: Lower end of the interval; `upper`: Upper end. -/
+/-- The bootstrap confidence interval of ate(X), the mean effect over the rows of X, at level 1 - alpha, for a learner fitted with inference='bootstrap'. Returns (lower, upper), two floats. Raises as effect_interval does. Keywords: `T0` (default 0): The treatment the effect is measured from, one of the treatment's values; `T1` (default 1): The treatment whose effect is asked, one of the treatment's values; `alpha` (default 0.05): The interval has level 1 - alpha, 0 < alpha < 1. Outputs: `lower`: Lower end of the interval; `upper`: Upper end. -/
 def ateInterval (m : TLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) (T1 : Arg := .unset) (alpha : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 44 "ate_interval" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1), ("alpha", alpha)] kwargs)
 
-/-- Rows mu0 and mu1: coefficients then intercept. (Python's `models_coef_`, shape [r,w].) -/
+/-- Rows mu0 and mu1, one for each treatment, the control's first: coefficients then intercept. (Python's `models_coef_`, shape [r,w].) -/
 def modelsCoef_ (m : TLearner) : IO Value := Runtime.attrDense m.model "models_coef_" 0
 
 /-- Number of features seen in fit. (Python's `n_features_in_`, shape scalar.) -/
@@ -1368,13 +1370,13 @@ namespace XLearner
 
 /-- The parameters of `XLearner` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- Outcome models: a LinearRegression or Ridge for both arms, or two of them (control, treated); None is LinearRegression(). Default: `none`. -/
+  /-- Outcome models: a LinearRegression or Ridge for every arm, or a list of them, one for each treatment, the control's first; None is LinearRegression(). Default: `none`. -/
   models : Arg := .unset
-  /-- Models of the imputed effects, as models; None uses models. Default: `none`. -/
+  /-- Models of the imputed effects: a LinearRegression or Ridge for every arm, or a list of them, one for each treatment, the control's first; None uses models. Default: `none`. -/
   cateModels : Arg := .unset
-  /-- A LogisticRegression or LogisticRegressionPropensityModel; None is LogisticRegression(). Default: `none`. -/
+  /-- A LogisticRegression, fitted with all its own parameters, or a LogisticRegressionPropensityModel; None is LogisticRegression(). Default: `none`. -/
   propensityModel : Arg := .unset
-  /-- The treatment is 0 or 1. Default: `"auto"`. -/
+  /-- The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's. Default: `"auto"`. -/
   categories : Arg := .unset
   /-- Must be False. Default: `false`. -/
   allowMissing : Arg := .unset
@@ -1387,15 +1389,15 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new XLearner "XLearner"
 
-/-- Fit the meta-learner: fit(Y, T, *, X, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each, with at least two rows in each arm; X, shape (n_samples, n_features), is required. The models (linear or ridge, as the constructor gives them) are fitted as the class describes and their coefficients kept in models_coef_. Returns the estimator. With inference='bootstrap' the learner is fitted n_bootstrap_samples more times, on resampled rows, for effect_interval and ate_interval.Raises ValueError without X, for a T that is not binary or an arm of fewer than two rows, for lengths that differ, or for a value that is not finite. Keywords: `T` (required): Treatment indicator of each row (0 or 1); each arm needs at least two rows; `inference` (default null): None, or 'bootstrap': the learner is fitted again on n_bootstrap_samples resamples of the rows, which effect_interval and ate_interval read; `n_bootstrap_samples` (default 100): Resamples of inference='bootstrap' (econml's BootstrapInference option), each one more fit. The rows are drawn with replacement inside each arm by a fixed seed, so a fit is reproducible; `bootstrap_type` (default "pivot"): How an interval is made from the resamples' estimates (econml's BootstrapInference option): 'percentile' their quantiles; 'pivot' twice the estimate less those quantiles; 'normal' the estimate and a normal quantile times their standard deviation. -/
+/-- Fit the meta-learner: fit(Y, T, *, X, inference=None). Y is the outcome and T each row's treatment (0 or 1, or any of two or more numbers), n_samples values each, with at least two rows in each arm; X, shape (n_samples, n_features), is required. The models (linear or ridge, as the constructor gives them) are fitted as the class describes and their coefficients kept in models_coef_. Returns the estimator. With inference='bootstrap' the learner is fitted n_bootstrap_samples more times, on resampled rows, for effect_interval and ate_interval. Raises ValueError without X, for a T of one value or of a value not in categories, an arm of fewer than two rows, for lengths that differ, or for a value that is not finite. Keywords: `T` (required): The treatment of each row, one of two or more numbers; each arm needs at least two rows; `inference` (default null): None, or 'bootstrap': the learner is fitted again on n_bootstrap_samples resamples of the rows, which effect_interval and ate_interval read; `n_bootstrap_samples` (default 100): Resamples of inference='bootstrap' (econml's BootstrapInference option), each one more fit. The rows are drawn with replacement inside each arm by a fixed seed, so a fit is reproducible; `bootstrap_type` (default "pivot"): How an interval is made from the resamples' estimates (econml's BootstrapInference option): 'percentile' their quantiles; 'pivot' twice the estimate less those quantiles; 'normal' the estimate and a normal quantile times their standard deviation. -/
 def fit (m : XLearner) (X : NDArray) (y : NDArray) (T : Arg := .unset) (inference : Arg := .unset) (nBootstrapSamples : Arg := .unset) (bootstrapType : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 45 "fit" (Option.some X) (Option.some y) Option.none (Runtime.given #[("T", T), ("inference", inference), ("n_bootstrap_samples", nBootstrapSamples), ("bootstrap_type", bootstrapType)] kwargs)
 
-/-- The conditional average treatment effect of each row of X, by the class's rule from the fitted models. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError without X or for another width. Keywords: `T0` (default 0): The control treatment: must be 0; `T1` (default 1): The treated treatment: must be 1. Outputs: `effect`: Conditional average treatment effect of each row of X. -/
+/-- The conditional average treatment effect of each row of X, by the class's rule from the fitted models. X has the fit's n_features columns (an SLearner fitted without X takes none and returns its one effect); T0 and T1 are two of the treatment's values. Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError when X is missing for a learner fitted with X, given to one fitted without it, or of another width. Keywords: `T0` (default 0): The treatment the effect is measured from, one of the treatment's values; `T1` (default 1): The treatment whose effect is asked, one of the treatment's values. Outputs: `effect`: Conditional average treatment effect of each row of X. -/
 def effect (m : XLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) (T1 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 46 "effect" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1)] kwargs)
 
-/-- The average treatment effect over the rows of X: the mean of effect(X), one float. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Raises NotFittedError before fit and ValueError without X or for another width. Keywords: `T0` (default 0): The control treatment: must be 0; `T1` (default 1): The treated treatment: must be 1. Outputs: `ate`: The mean of effect(X). -/
+/-- The average treatment effect over the rows of X: the mean of effect(X), one float. X has the fit's n_features columns (an SLearner fitted without X takes none); T0 and T1 are two of the treatment's values. Raises NotFittedError before fit and ValueError as effect does. Keywords: `T0` (default 0): The treatment the effect is measured from, one of the treatment's values; `T1` (default 1): The treatment whose effect is asked, one of the treatment's values. Outputs: `ate`: The mean of effect(X). -/
 def ate (m : XLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) (T1 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 47 "ate" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1)] kwargs)
 
@@ -1403,15 +1405,15 @@ def ate (m : XLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) 
 def predict (m : XLearner) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 48 "predict" (Option.some X) Option.none Option.none kwargs
 
-/-- The bootstrap confidence interval of effect(X) at level 1 - alpha, for a learner fitted with inference='bootstrap'. X is required and has the fit's n_features columns. Returns (lower, upper), two float64 vectors of n_samples values. Raises NotFittedError before fit, AttributeError after a fit without inference='bootstrap', and ValueError when alpha is not in (0, 1). Keywords: `T0` (default 0): The control treatment: must be 0; `T1` (default 1): The treated treatment: must be 1; `alpha` (default 0.05): The interval has level 1 - alpha, 0 < alpha < 1. Outputs: `lower`: Lower end for each row of X; `upper`: Upper end. -/
+/-- The bootstrap confidence interval of effect(X) at level 1 - alpha, for a learner fitted with inference='bootstrap'. X has the fit's n_features columns (an SLearner fitted without X takes none). Returns (lower, upper), two float64 vectors of n_samples values. Raises NotFittedError before fit, AttributeError after a fit without inference='bootstrap', and ValueError when alpha is not in (0, 1). Keywords: `T0` (default 0): The treatment the effect is measured from, one of the treatment's values; `T1` (default 1): The treatment whose effect is asked, one of the treatment's values; `alpha` (default 0.05): The interval has level 1 - alpha, 0 < alpha < 1. Outputs: `lower`: Lower end for each row of X; `upper`: Upper end. -/
 def effectInterval (m : XLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) (T1 : Arg := .unset) (alpha : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 49 "effect_interval" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1), ("alpha", alpha)] kwargs)
 
-/-- The bootstrap confidence interval of ate(X), the mean effect over the rows of X, at level 1 - alpha, for a learner fitted with inference='bootstrap'. Returns (lower, upper), two floats. Raises as effect_interval does. Keywords: `T0` (default 0): The control treatment: must be 0; `T1` (default 1): The treated treatment: must be 1; `alpha` (default 0.05): The interval has level 1 - alpha, 0 < alpha < 1. Outputs: `lower`: Lower end of the interval; `upper`: Upper end. -/
+/-- The bootstrap confidence interval of ate(X), the mean effect over the rows of X, at level 1 - alpha, for a learner fitted with inference='bootstrap'. Returns (lower, upper), two floats. Raises as effect_interval does. Keywords: `T0` (default 0): The treatment the effect is measured from, one of the treatment's values; `T1` (default 1): The treatment whose effect is asked, one of the treatment's values; `alpha` (default 0.05): The interval has level 1 - alpha, 0 < alpha < 1. Outputs: `lower`: Lower end of the interval; `upper`: Upper end. -/
 def ateInterval (m : XLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) (T1 : Arg := .unset) (alpha : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 50 "ate_interval" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1), ("alpha", alpha)] kwargs)
 
-/-- Rows mu0, mu1, tau0, tau1 and the propensity model: coefficients then intercept. (Python's `models_coef_`, shape [r,w].) -/
+/-- Rows mu0, mu1, tau0, tau1 and the propensity model: coefficients then intercept. With more than two treatments these five rows for each but the control, fitted on its rows and the control's. (Python's `models_coef_`, shape [r,w].) -/
 def modelsCoef_ (m : XLearner) : IO Value := Runtime.attrDense m.model "models_coef_" 0
 
 /-- Number of features seen in fit. (Python's `n_features_in_`, shape scalar.) -/

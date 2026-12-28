@@ -163,6 +163,8 @@ from checks.numerics import (
 from gbdt.data.permutation import TRandom, generate_seed_for_borders
 from gbdt.gpu_util.bootstrap_body import bootstrap_draw, bootstrap_seed
 from gbdt.methods.greedy_subsets_searcher.hist_scan_body import hist_scan_run, hist_subtract_cell
+# (lane w1070) a category-set leaf's split: the walkers' own predicate
+from gbdt.models.non_symmetric_walk_body import NS_NODE_KIND_SET, NS_SET_WORDS, ns_set_goes_right, ns_set_word_index
 from gbdt.targets.pointwise_bodies import (
     BODY_OBJ_RMSE,
     cross_entropy_row,
@@ -194,6 +196,9 @@ from gbdt.data.quantization import (
     NAN_TREATMENT_AS_FALSE,
     NAN_TREATMENT_AS_IS,
     NAN_TREATMENT_AS_TRUE,
+    ONE_HOT_MAX_CATEGORIES,
+    one_hot_grid_borders,
+    one_hot_grid_folds,
     compute_nan_mode,
     has_nans,
     nan_substitution,
@@ -2445,7 +2450,41 @@ def _ftz_lanes[w: Int](x: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
     return x
 
 
-def _split_leaves(
+def _split_leaves_sets(
+    cindex: List[UInt32],
+    n_rows: Int,
+    hist_cells: Int,
+    stat_count: Int,
+    left_ids: List[Int],
+    right_ids: List[Int],
+    l_word_base: List[Int],
+    l_field: List[UInt32],
+    l_value: List[UInt32],
+    l_one_hot: List[Int],
+    l_shift: List[UInt32],
+    l_sets: List[UInt32],
+    mut row_index: List[Int],
+    mut stats: List[Float32],
+    mut p_off: List[Int],
+    mut p_sz: List[Int],
+    mut hist: List[Float32],
+):
+    """(lane w1070) `_split_leaves` for a fit with category-set columns
+    (scikit-learn's HistGradientBoosting `categorical_features`): leaf `i`
+    whose `l_one_hot[i]` is `NS_NODE_KIND_SET` sends LEFT the rows whose
+    category code (the feature bits shifted down by `l_shift[i]`) is in its
+    set, the `NS_SET_WORDS` words `l_sets[i * NS_SET_WORDS ..]`, through the
+    walkers' own predicate (gbdt/models/non_symmetric_walk_body.mojo
+    `ns_set_goes_right`); every other leaf as `_split_leaves` splits it. The
+    one caller is the non-symmetric driver, once a round of such a fit."""
+    _split_leaves[True](
+        cindex, n_rows, hist_cells, stat_count, left_ids, right_ids,
+        l_word_base, l_field, l_value, l_one_hot, row_index, stats, p_off,
+        p_sz, hist, True, l_shift, l_sets,
+    )
+
+
+def _split_leaves[sets: Bool = False](
     cindex: List[UInt32],
     n_rows: Int,
     hist_cells: Int,
@@ -2462,6 +2501,11 @@ def _split_leaves(
     mut p_sz: List[Int],
     mut hist: List[Float32],
     with_histograms: Bool = True,
+    # (lane w1070) read by the `sets` instantiation only (`_split_leaves_sets`);
+    # every other caller leaves them empty and its row loops are the ones
+    # they were
+    l_shift: List[UInt32] = List[UInt32](),
+    l_sets: List[UInt32] = List[UInt32](),
 ):
     """The split chain of a set of leaves, each by its own split
     (`l_word_base`, `l_field`, `l_value`, `l_one_hot`, one per leaf): a row
@@ -2568,8 +2612,15 @@ def _split_leaves(
     var new_stats_p = rebind[HostF32Ptr](new_stats.unsafe_ptr())
     var cindex_p = rebind[HostU32Ptr](cindex.unsafe_ptr())
     var hist_p = rebind[HostF32Ptr](hist.unsafe_ptr())
+    var shift_p = rebind[HostU32Ptr](l_shift.unsafe_ptr())
+    var sets_p = rebind[HostU32Ptr](l_sets.unsafe_ptr())
+    comptime if sets:
+        debug_assert(
+            len(l_shift) >= n_split and len(l_sets) >= n_split * NS_SET_WORDS,
+            "_split_leaves: a set leaf's shift or set words are missing",
+        )
 
-    def count_zeros(unit: Int) {imm task_units, imm n_pieces, imm n_rows, imm lo_p, imm hi_p, imm leaf_p, imm base_p, imm field_p, imm value_p, imm hot_p, imm zeros_p, imm row_p, imm cindex_p}:
+    def count_zeros(unit: Int) {imm task_units, imm n_pieces, imm n_rows, imm lo_p, imm hi_p, imm leaf_p, imm base_p, imm field_p, imm value_p, imm hot_p, imm zeros_p, imm row_p, imm cindex_p, imm shift_p, imm sets_p}:
         var piece = unit
         while piece < n_pieces:
             var leaf = leaf_p[unsafe_offset=piece]
@@ -2578,6 +2629,13 @@ def _split_leaves(
             var value = value_p[unsafe_offset=leaf]
             var one_hot = hot_p[unsafe_offset=leaf] != 0
             var zeros = 0
+            # (lane w1070) a category-set leaf, in the `sets` instantiation
+            # only: its kind and its shift once a piece
+            var in_set = False
+            var shift = UInt32(0)
+            comptime if sets:
+                in_set = hot_p[unsafe_offset=leaf] == NS_NODE_KIND_SET
+                shift = shift_p[unsafe_offset=leaf]
             for pos in range(lo_p[unsafe_offset=piece], hi_p[unsafe_offset=piece]):
                 debug_assert(
                     row_p[unsafe_offset=pos] >= 0 and row_p[unsafe_offset=pos] < n_rows,
@@ -2587,6 +2645,10 @@ def _split_leaves(
                 var goes_right = feature_val > value
                 if one_hot:
                     goes_right = feature_val == value
+                comptime if sets:
+                    if in_set:
+                        var code = feature_val >> shift
+                        goes_right = ns_set_goes_right(code, sets_p[unsafe_offset=ns_set_word_index(code, leaf)])
                 if not goes_right:
                     zeros += 1
             zeros_p[unsafe_offset=piece] = zeros
@@ -2612,7 +2674,7 @@ def _split_leaves(
         p_off[right_ids[i]] = off + left_sz
         p_sz[right_ids[i]] = sz - left_sz
 
-    def scatter(unit: Int) {imm task_units, imm n_pieces, imm n_rows, imm stat_count, imm lo_p, imm hi_p, imm leaf_p, imm base_p, imm field_p, imm value_p, imm hot_p, imm zero_at_p, imm one_at_p, imm row_p, imm stats_p, imm new_row_p, imm new_stats_p, imm cindex_p}:
+    def scatter(unit: Int) {imm task_units, imm n_pieces, imm n_rows, imm stat_count, imm lo_p, imm hi_p, imm leaf_p, imm base_p, imm field_p, imm value_p, imm hot_p, imm zero_at_p, imm one_at_p, imm row_p, imm stats_p, imm new_row_p, imm new_stats_p, imm cindex_p, imm shift_p, imm sets_p}:
         var piece = unit
         while piece < n_pieces:
             var leaf = leaf_p[unsafe_offset=piece]
@@ -2622,6 +2684,11 @@ def _split_leaves(
             var one_hot = hot_p[unsafe_offset=leaf] != 0
             var zero_at = zero_at_p[unsafe_offset=piece]
             var one_at = one_at_p[unsafe_offset=piece]
+            var in_set = False
+            var shift = UInt32(0)
+            comptime if sets:
+                in_set = hot_p[unsafe_offset=leaf] == NS_NODE_KIND_SET
+                shift = shift_p[unsafe_offset=leaf]
             for pos in range(lo_p[unsafe_offset=piece], hi_p[unsafe_offset=piece]):
                 var row = row_p[unsafe_offset=pos]
                 debug_assert(
@@ -2632,6 +2699,10 @@ def _split_leaves(
                 var goes_right = feature_val > value
                 if one_hot:
                     goes_right = feature_val == value
+                comptime if sets:
+                    if in_set:
+                        var code = feature_val >> shift
+                        goes_right = ns_set_goes_right(code, sets_p[unsafe_offset=ns_set_word_index(code, leaf)])
                 var slot = zero_at
                 if goes_right:
                     slot = one_at
@@ -3914,11 +3985,18 @@ def gbdt_host_one_hot_grid(
     n_rows: Int,
     n_features: Int,
     one_hot_in: List[Bool],
+    # (lane w1070) empty, or one word per feature: the categories a
+    # category-set column's map holds, 0 for every other feature
+    # (gbdt/host/gbdt_oracle_ctr.mojo `gbdt_ctr_host_prelude`'s `set_counts`,
+    # the same rule): such a column has one border a category
+    set_counts: List[Int] = List[Int](),
 ) raises -> List[Bool]:
     """`_quantize_training_columns`' one-hot arm (`gbdt/train.mojo`): each
-    column `one_hot_in` names (empty for none) gets the borders `code +
-    0.5` below its largest code (`gbdt_onehot_max_code`, the device scan's
-    lenient arm), `maxc + 1` folds (0 for a column of one code) and AsIs NaN
+    column `one_hot_in` names (empty for none) gets one border `code + 0.5`
+    for each of its `maxc + 1` codes (`gbdt_onehot_max_code`, the device
+    scan's lenient arm; gbdt/data/quantization.mojo `one_hot_grid_borders`,
+    the one body of both columns: a code the fit did not see has a bin of
+    its own), `maxc + 1` folds (0 for a column of one code) and AsIs NaN
     treatment, written into `grid`; returns the per-feature one-hot flags
     the layout carries. The greedy loop's one-hot arm (`gbdt_host_fit_eval`)
     and the pointwise searcher's (`gbdt_oracle_pointwise.mojo`) both call it
@@ -3930,16 +4008,24 @@ def gbdt_host_one_hot_grid(
             if not one_hot_in[f]:
                 continue
             one_hot[f] = True
-            var maxc = gbdt_onehot_max_code(
+            var categories = gbdt_onehot_max_code(
                 rebind[HostF32Ptr](x_colmajor.unsafe_ptr()).unsafe_offset(f * n_rows), n_rows
-            )
-            if maxc > 254:
+            ) + 1
+            if len(set_counts) > f and set_counts[f] > 0:
+                # (the code `count` itself is the unseen category's: a warm fit's rows may hold it)
+                if categories > set_counts[f] + 1:
+                    raise Error(
+                        "categorical feature " + String(f) + " holds the code " + String(categories - 1)
+                        + " past its " + String(set_counts[f]) + " categories"
+                    )
+                categories = set_counts[f]
+            if categories > ONE_HOT_MAX_CATEGORIES:
                 raise Error("one-hot feature " + String(f) + " has more than 255 categories")
-            var bs = List[Float32]()
-            for c in range(maxc):
-                bs.append(Float32(c) + Float32(0.5))
-            grid.fold_counts[f] = len(bs) + 1 if len(bs) > 0 else 0
-            grid.borders[f] = bs^
+            # (audit w1070a) the one-hot grid's one body: one border a
+            # category, so a category the fit did not see has a bin of its
+            # own (gbdt/data/quantization.mojo `one_hot_grid_borders`)
+            grid.fold_counts[f] = one_hot_grid_folds(categories)
+            grid.borders[f] = one_hot_grid_borders(categories)
             grid.nan_treatment[f] = NAN_TREATMENT_AS_IS
     elif len(one_hot_in) != 0:
         raise Error("one_hot flags must be empty or one per feature")

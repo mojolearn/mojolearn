@@ -128,13 +128,18 @@ from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
 
 from checks.fixed_point import choose_scale
 from core.abs_sum_blocked_host import host_abs_sum_blocked
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_log, identical_mul_add
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from ensemble.host_layout import has_nan_f32_threaded
 from ensemble.nan_refusal import RF_NAN_REFUSAL
-from core.lemire_draw import U32Stream, custom_next_uniform_int_u32
+from core.lemire_draw import custom_next_uniform_int_u32
+from core.philox_state import PhiloxState, custom_next_uniform_double  # the bootstrap's generator, the device's
+from ensemble.gain_words import (  # the split gains, the device objectives' bodies
+    dequantize as _dequantize, dequantize_wide as _dequantize_wide, entropy_gain_class, gain_inverse, gain_side_empty, gamma_gain_words, gini_gain_class, inverse_gaussian_gain_words,
+    mse_gain_words, poisson_gain_words,
+)
 from ensemble.leaf_moment_body import leaf_moment_add  # lane w702: a multi-output leaf's moments, the device's body
-from ensemble.pcg_body import PCGenerator, custom_next_uniform_int_u64, wb_draw_row
+from ensemble.pcg_body import PCGenerator, custom_next_uniform_int_u64, wb_draw_row, weight_quantum
 from ensemble.best_first import (
     BESTFIRST_SAB_NONE, BESTFIRST_SAB_NO_BUDGET, BestFirstHeap, BestFirstRecord, frontier_key,
     max_leaf_nodes_refusal,
@@ -300,145 +305,8 @@ def rf_host_check_params(p: RfHostParams, classification: Bool) raises:
 # ===========================================================================
 
 
-def _mulhi32(a: UInt32, b: UInt32) -> UInt32:
-    var p = (UInt64(a) & UInt64(0xFFFFFFFF)) * (UInt64(b) & UInt64(0xFFFFFFFF))
-    return UInt32((p >> 32) & UInt64(0xFFFFFFFF))
-
-
-def _mullo32(a: UInt32, b: UInt32) -> UInt32:
-    var p = (UInt64(a) & UInt64(0xFFFFFFFF)) * (UInt64(b) & UInt64(0xFFFFFFFF))
-    return UInt32(p & UInt64(0xFFFFFFFF))
-
-
-@fieldwise_init
-struct HostPhilox(ImplicitlyCopyable, Movable, U32Stream):
-    """`PhiloxState`, `core/philox.mojo:61-167`, the four counter words, the
-    two key words, the cached block and the word index as scalars."""
-
-    var c0: UInt32
-    var c1: UInt32
-    var c2: UInt32
-    var c3: UInt32
-    var k0: UInt32
-    var k1: UInt32
-    var o0: UInt32
-    var o1: UInt32
-    var o2: UInt32
-    var o3: UInt32
-    var state: UInt32
-
-    def regen(mut self):
-        """`philox4x32_10`, `core/philox.mojo:27-50`: ten rounds, the key
-        bumped by the Weyl constants between rounds (nine bumps)."""
-        var x0 = self.c0
-        var x1 = self.c1
-        var x2 = self.c2
-        var x3 = self.c3
-        var y0 = self.k0
-        var y1 = self.k1
-        for r in range(10):
-            # `_philox4x32_round` (`:28-36`).
-            var hi0 = _mulhi32(UInt32(0xD2511F53), x0)
-            var lo0 = _mullo32(UInt32(0xD2511F53), x0)
-            var hi1 = _mulhi32(UInt32(0xCD9E8D57), x2)
-            var lo1 = _mullo32(UInt32(0xCD9E8D57), x2)
-            var n0 = hi1 ^ x1 ^ y0
-            var n1 = lo1
-            var n2 = hi0 ^ x3 ^ y1
-            var n3 = lo0
-            x0 = n0
-            x1 = n1
-            x2 = n2
-            x3 = n3
-            if r < 9:
-                y0 = y0 + UInt32(0x9E3779B9)
-                y1 = y1 + UInt32(0xBB67AE85)
-        self.o0 = x0
-        self.o1 = x1
-        self.o2 = x2
-        self.o3 = x3
-
-    def incr(mut self):
-        """`_incr`, `core/philox.mojo:86-96`."""
-        self.c0 = self.c0 + UInt32(1)
-        if self.c0 == UInt32(0):
-            self.c1 = self.c1 + UInt32(1)
-            if self.c1 == UInt32(0):
-                self.c2 = self.c2 + UInt32(1)
-                if self.c2 == UInt32(0):
-                    self.c3 = self.c3 + UInt32(1)
-
-    def incr_n(mut self, n: UInt64):
-        """`_incr_n`, `core/philox.mojo:99-112`; the carry test is `nhi <= c1`."""
-        var nlo = UInt32(n & UInt64(0xFFFFFFFF))
-        var nhi = UInt32((n >> 32) & UInt64(0xFFFFFFFF))
-        self.c0 = self.c0 + nlo
-        if self.c0 < nlo:
-            nhi = nhi + UInt32(1)
-        self.c1 = self.c1 + nhi
-        if not (nhi <= self.c1):
-            self.c2 = self.c2 + UInt32(1)
-            if self.c2 == UInt32(0):
-                self.c3 = self.c3 + UInt32(1)
-
-    def incr_hi(mut self, n: UInt64):
-        """`_incr_hi`, `core/philox.mojo:115-124`."""
-        var nlo = UInt32(n & UInt64(0xFFFFFFFF))
-        var nhi = UInt32((n >> 32) & UInt64(0xFFFFFFFF))
-        self.c2 = self.c2 + nlo
-        if self.c2 < nlo:
-            nhi = nhi + UInt32(1)
-        self.c3 = self.c3 + nhi
-
-    def skipahead(mut self, n_in: UInt64):
-        """`skipahead`, `core/philox.mojo:138-147`."""
-        var n = n_in
-        self.state = self.state + UInt32(n & UInt64(3))
-        n = n // UInt64(4)
-        if self.state > UInt32(3):
-            n = n + UInt64(1)
-            self.state = self.state - UInt32(4)
-        self.incr_n(n)
-        self.regen()
-
-    def next_u32(mut self) -> UInt32:
-        """`next_u32`, `core/philox.mojo:150-167`."""
-        var s = self.state
-        self.state = s + UInt32(1)
-        var ret: UInt32
-        if s == UInt32(1):
-            ret = self.o1
-        elif s == UInt32(2):
-            ret = self.o2
-        elif s == UInt32(3):
-            ret = self.o3
-        else:
-            ret = self.o0
-        if self.state == UInt32(4):
-            self.incr()
-            self.regen()
-            self.state = UInt32(0)
-        return ret
-
-
-def host_philox_init(seed: UInt64, subsequence: UInt64, offset: UInt64) -> HostPhilox:
-    """`PhiloxState.init`, `core/philox.mojo:71-83`."""
-    var s = HostPhilox(
-        UInt32(0), UInt32(0), UInt32(0), UInt32(0),
-        UInt32(seed & UInt64(0xFFFFFFFF)), UInt32((seed >> 32) & UInt64(0xFFFFFFFF)),
-        UInt32(0), UInt32(0), UInt32(0), UInt32(0), UInt32(0),
-    )
-    # `skipahead_sequence` (`:132-135`).
-    s.incr_hi(subsequence)
-    s.regen()
-    s.skipahead(offset)
-    return s
-
-
-def host_philox_uniform_int(mut gen: HostPhilox, start: Int32, diff: UInt32) -> Int32:
-    """`custom_next_uniform_int_u32`, core/lemire_draw.mojo's one body (lane cleanup-e, 2026-12-02: this was a
-    restated copy of its statements)."""
-    return custom_next_uniform_int_u32(gen, start, diff)
+# The generator is core/philox_state.mojo `PhiloxState`, the device kernels' own (lane w1078: the ten-scalar copy kept
+# here is gone), its bounded draw core/lemire_draw.mojo `custom_next_uniform_int_u32`.
 
 
 # ===========================================================================
@@ -694,33 +562,18 @@ def _cls_weight_at(hist: List[UInt32], i: Int, n_bins: Int, n_classes: Int) -> I
 
 def host_gini_gain(hist: List[UInt32], i: Int, n_bins: Int, n_classes: Int) -> Float32:
     """`GiniGain`, `objectives.mojo:557-619`."""
-    var one = Float32(1.0)
     var total_weight = _cls_weight_at(hist, n_bins - 1, n_bins, n_classes)
     var left_weight = _cls_weight_at(hist, i, n_bins, n_classes)
     var right_weight = total_weight - left_weight
-    if total_weight <= 0 or left_weight <= 0 or right_weight <= 0:
+    if gain_side_empty(total_weight, left_weight, right_weight):
         return RF_SPLIT_MIN
-    var inv_len = ftz(one / total_weight.cast[DType.float32]())
-    var inv_left = ftz(one / left_weight.cast[DType.float32]())
-    var inv_right = ftz(one / right_weight.cast[DType.float32]())
+    var inv_len = gain_inverse[DType.float32](total_weight)
+    var inv_left = gain_inverse[DType.float32](left_weight)
+    var inv_right = gain_inverse[DType.float32](right_weight)
     var gain = Float32(0.0)
     for j in range(n_classes):
-        var val_i = Int64(0)
-        var lval_i = Int64(Int(hist[n_bins * j + i]))
-        var lval = ftz(lval_i.cast[DType.float32]())
-        var l1 = ftz(lval * inv_left)
-        var l2 = ftz(l1 * lval)
-        gain = identical_mul_add(l2, inv_len, gain)
-        val_i += lval_i
-        var total_sum = Int64(Int(hist[n_bins * j + n_bins - 1]))
-        var rval_i = total_sum - lval_i
-        var rval = ftz(rval_i.cast[DType.float32]())
-        var r1 = ftz(rval * inv_right)
-        var r2 = ftz(r1 * rval)
-        gain = identical_mul_add(r2, inv_len, gain)
-        val_i += rval_i
-        var val = ftz(val_i.cast[DType.float32]() * inv_len)
-        gain = identical_mul_add(-val, val, gain)
+        gain = gini_gain_class(gain, Int64(Int(hist[n_bins * j + i])), Int64(Int(hist[n_bins * j + n_bins - 1])),
+                               inv_len, inv_left, inv_right)
     return gain
 
 
@@ -730,36 +583,15 @@ def host_entropy_gain(hist: List[UInt32], i: Int, n_bins: Int, n_classes: Int) -
     var total_weight = _cls_weight_at(hist, n_bins - 1, n_bins, n_classes)
     var left_weight = _cls_weight_at(hist, i, n_bins, n_classes)
     var right_weight = total_weight - left_weight
-    if total_weight <= 0 or left_weight <= 0 or right_weight <= 0:
+    if gain_side_empty(total_weight, left_weight, right_weight):
         return RF_SPLIT_MIN
     var gain = Float32(0.0)
-    var inv_left = ftz(Float32(1.0) / left_weight.cast[DType.float32]())
-    var inv_right = ftz(Float32(1.0) / right_weight.cast[DType.float32]())
-    var inv_len = ftz(Float32(1.0) / total_weight.cast[DType.float32]())
+    var inv_left = gain_inverse[DType.float32](left_weight)
+    var inv_right = gain_inverse[DType.float32](right_weight)
+    var inv_len = gain_inverse[DType.float32](total_weight)
     for c in range(n_classes):
-        var val_i = Int64(0)
-        var lval_i = Int64(Int(hist[n_bins * c + i]))
-        if lval_i != 0:
-            var lval = ftz(lval_i.cast[DType.float32]())
-            var larg = ftz(lval * inv_left)
-            var l1 = ftz(identical_log(larg) / identical_log(Float32(2)))
-            var l2 = ftz(l1 * lval)
-            gain = identical_mul_add(l2, inv_len, gain)
-        val_i += lval_i
-        var total_sum = Int64(Int(hist[n_bins * c + n_bins - 1]))
-        var rval_i = total_sum - lval_i
-        if rval_i != 0:
-            var rval = ftz(rval_i.cast[DType.float32]())
-            var rarg = ftz(rval * inv_right)
-            var r1 = ftz(identical_log(rarg) / identical_log(Float32(2)))
-            var r2 = ftz(r1 * rval)
-            gain = identical_mul_add(r2, inv_len, gain)
-        val_i += rval_i
-        if val_i != 0:
-            var val = ftz(val_i.cast[DType.float32]() * inv_len)
-            var v1 = ftz(val * identical_log(val))
-            var v2 = ftz(v1 / identical_log(Float32(2)))
-            gain = ftz(gain - v2)
+        gain = entropy_gain_class(gain, Int64(Int(hist[n_bins * c + i])), Int64(Int(hist[n_bins * c + n_bins - 1])),
+                                  inv_len, inv_left, inv_right)
     return gain
 
 
@@ -782,33 +614,18 @@ def host_weighted_gini_gain(
     wraw: List[Int32], i: Int, n_bins: Int, n_classes: Int, wscale: Float32
 ) -> Float32:
     """`GiniGain`, `objectives.mojo:572-634`, on the weighted bin."""
-    var one = Float32(1.0)
     var total_weight = _wcls_weight_at(wraw, n_bins - 1, n_bins, n_classes, wscale)
     var left_weight = _wcls_weight_at(wraw, i, n_bins, n_classes, wscale)
     var right_weight = total_weight - left_weight
-    if total_weight <= 0 or left_weight <= 0 or right_weight <= 0:
+    if gain_side_empty(total_weight, left_weight, right_weight):
         return RF_SPLIT_MIN
-    var inv_len = ftz(one / total_weight)
-    var inv_left = ftz(one / left_weight)
-    var inv_right = ftz(one / right_weight)
+    var inv_len = gain_inverse[DType.float32](total_weight)
+    var inv_left = gain_inverse[DType.float32](left_weight)
+    var inv_right = gain_inverse[DType.float32](right_weight)
     var gain = Float32(0.0)
     for j in range(n_classes):
-        var val_i = Float32(0)
-        var lval_i = _wcls_weight(wraw, n_bins * j + i, wscale)
-        var lval = ftz(lval_i)
-        var l1 = ftz(lval * inv_left)
-        var l2 = ftz(l1 * lval)
-        gain = identical_mul_add(l2, inv_len, gain)
-        val_i += lval_i
-        var total_sum = _wcls_weight(wraw, n_bins * j + n_bins - 1, wscale)
-        var rval_i = total_sum - lval_i
-        var rval = ftz(rval_i)
-        var r1 = ftz(rval * inv_right)
-        var r2 = ftz(r1 * rval)
-        gain = identical_mul_add(r2, inv_len, gain)
-        val_i += rval_i
-        var val = ftz(val_i * inv_len)
-        gain = identical_mul_add(-val, val, gain)
+        gain = gini_gain_class(gain, _wcls_weight(wraw, n_bins * j + i, wscale),
+                               _wcls_weight(wraw, n_bins * j + n_bins - 1, wscale), inv_len, inv_left, inv_right)
     return gain
 
 
@@ -819,53 +636,16 @@ def host_weighted_entropy_gain(
     var total_weight = _wcls_weight_at(wraw, n_bins - 1, n_bins, n_classes, wscale)
     var left_weight = _wcls_weight_at(wraw, i, n_bins, n_classes, wscale)
     var right_weight = total_weight - left_weight
-    if total_weight <= 0 or left_weight <= 0 or right_weight <= 0:
+    if gain_side_empty(total_weight, left_weight, right_weight):
         return RF_SPLIT_MIN
     var gain = Float32(0.0)
-    var inv_left = ftz(Float32(1.0) / left_weight)
-    var inv_right = ftz(Float32(1.0) / right_weight)
-    var inv_len = ftz(Float32(1.0) / total_weight)
+    var inv_left = gain_inverse[DType.float32](left_weight)
+    var inv_right = gain_inverse[DType.float32](right_weight)
+    var inv_len = gain_inverse[DType.float32](total_weight)
     for c in range(n_classes):
-        var val_i = Float32(0)
-        var lval_i = _wcls_weight(wraw, n_bins * c + i, wscale)
-        if lval_i != 0:
-            var lval = ftz(lval_i)
-            var larg = ftz(lval * inv_left)
-            var l1 = ftz(identical_log(larg) / identical_log(Float32(2)))
-            var l2 = ftz(l1 * lval)
-            gain = identical_mul_add(l2, inv_len, gain)
-        val_i += lval_i
-        var total_sum = _wcls_weight(wraw, n_bins * c + n_bins - 1, wscale)
-        var rval_i = total_sum - lval_i
-        if rval_i != 0:
-            var rval = ftz(rval_i)
-            var rarg = ftz(rval * inv_right)
-            var r1 = ftz(identical_log(rarg) / identical_log(Float32(2)))
-            var r2 = ftz(r1 * rval)
-            gain = identical_mul_add(r2, inv_len, gain)
-        val_i += rval_i
-        if val_i != 0:
-            var val = ftz(val_i * inv_len)
-            var v1 = ftz(val * identical_log(val))
-            var v2 = ftz(v1 / identical_log(Float32(2)))
-            gain = ftz(gain - v2)
+        gain = entropy_gain_class(gain, _wcls_weight(wraw, n_bins * c + i, wscale),
+                                  _wcls_weight(wraw, n_bins * c + n_bins - 1, wscale), inv_len, inv_left, inv_right)
     return gain
-
-
-def _dequantize(raw: Int32, scale: Float32) -> Float32:
-    """`_dequantize`, `bins.mojo:193-197`."""
-    return Float32(Int(raw)) / scale
-
-
-def _dequantize_wide(raw: Int64, scale: Float32) -> Float32:
-    """`_dequantize_wide`, `bins.mojo:183-189`: one rounding after the
-    storage-width subtraction."""
-    return Float32(Int(raw)) / scale
-
-
-comptime RF_REG_EPS = Float32(10.0) * Float32(1.1920928955078125e-07)
-"""`RegressionObjectiveFunction.eps_`, `objectives.mojo:895`:
-`10 * numeric_limits<float>::epsilon()`, the epsilon written as 2^-23."""
 
 
 def host_poisson_gain(
@@ -878,26 +658,14 @@ def host_poisson_gain(
     var parent_weight = Int64(Int(counts[n_bins - 1]))
     var left_weight = Int64(Int(counts[i]))
     var right_weight = parent_weight - left_weight
-    if parent_weight <= 0 or left_weight <= 0 or right_weight <= 0:
+    if gain_side_empty(parent_weight, left_weight, right_weight):
         return RF_SPLIT_MIN
-    var inv_len = ftz(Float32(1) / parent_weight.cast[DType.float32]())
     var label_sum = ftz(_dequantize(label_sums[n_bins - 1], scale))
     var left_label_sum = ftz(_dequantize(label_sums[i], scale))
     var right_label_sum = ftz(_dequantize_wide(
         Int64(Int(label_sums[n_bins - 1])) - Int64(Int(label_sums[i])), scale
     ))
-    if label_sum <= RF_REG_EPS or left_label_sum <= RF_REG_EPS or right_label_sum <= RF_REG_EPS:
-        return RF_SPLIT_MIN
-    var parg = ftz(label_sum * inv_len)
-    var parent_obj = ftz(-label_sum * identical_log(parg))
-    var larg = ftz(left_label_sum / left_weight.cast[DType.float32]())
-    var left_obj = ftz(-left_label_sum * identical_log(larg))
-    var rarg = ftz(right_label_sum / right_weight.cast[DType.float32]())
-    var right_obj = ftz(-right_label_sum * identical_log(rarg))
-    var lr = ftz(left_obj + right_obj)
-    var gain = ftz(parent_obj - lr)
-    gain = ftz(gain * inv_len)
-    return gain
+    return poisson_gain_words(parent_weight, left_weight, right_weight, label_sum, left_label_sum, right_label_sum)
 
 
 def host_gamma_gain(
@@ -908,26 +676,14 @@ def host_gamma_gain(
     var parent_weight = Int64(Int(counts[n_bins - 1]))
     var left_weight = Int64(Int(counts[i]))
     var right_weight = parent_weight - left_weight
-    if parent_weight <= 0 or left_weight <= 0 or right_weight <= 0:
+    if gain_side_empty(parent_weight, left_weight, right_weight):
         return RF_SPLIT_MIN
-    var inv_len = ftz(Float32(1) / parent_weight.cast[DType.float32]())
     var label_sum = ftz(_dequantize(label_sums[n_bins - 1], scale))
     var left_label_sum = ftz(_dequantize(label_sums[i], scale))
     var right_label_sum = ftz(_dequantize_wide(
         Int64(Int(label_sums[n_bins - 1])) - Int64(Int(label_sums[i])), scale
     ))
-    if label_sum <= RF_REG_EPS or left_label_sum <= RF_REG_EPS or right_label_sum <= RF_REG_EPS:
-        return RF_SPLIT_MIN
-    var parg = ftz(label_sum * inv_len)
-    var parent_obj = ftz(parent_weight.cast[DType.float32]() * identical_log(parg))
-    var larg = ftz(left_label_sum / left_weight.cast[DType.float32]())
-    var left_obj = ftz(left_weight.cast[DType.float32]() * identical_log(larg))
-    var rarg = ftz(right_label_sum / right_weight.cast[DType.float32]())
-    var right_obj = ftz(right_weight.cast[DType.float32]() * identical_log(rarg))
-    var lr = ftz(left_obj + right_obj)
-    var gain = ftz(parent_obj - lr)
-    gain = ftz(gain * inv_len)
-    return gain
+    return gamma_gain_words(parent_weight, left_weight, right_weight, label_sum, left_label_sum, right_label_sum)
 
 
 def host_inverse_gaussian_gain(
@@ -937,29 +693,16 @@ def host_inverse_gaussian_gain(
     var parent_weight = Int64(Int(counts[n_bins - 1]))
     var left_weight = Int64(Int(counts[i]))
     var right_weight = parent_weight - left_weight
-    if parent_weight <= 0 or left_weight <= 0 or right_weight <= 0:
+    if gain_side_empty(parent_weight, left_weight, right_weight):
         return RF_SPLIT_MIN
     var label_sum = ftz(_dequantize(label_sums[n_bins - 1], scale))
     var left_label_sum = ftz(_dequantize(label_sums[i], scale))
     var right_label_sum = ftz(_dequantize_wide(
         Int64(Int(label_sums[n_bins - 1])) - Int64(Int(label_sums[i])), scale
     ))
-    if label_sum <= RF_REG_EPS or left_label_sum <= RF_REG_EPS or right_label_sum <= RF_REG_EPS:
-        return RF_SPLIT_MIN
-    var pw = parent_weight.cast[DType.float32]()
-    var lw = left_weight.cast[DType.float32]()
-    var rw = right_weight.cast[DType.float32]()
-    var psq = ftz(-pw * pw)
-    var parent_obj = ftz(psq / label_sum)
-    var lsq = ftz(-lw * lw)
-    var left_obj = ftz(lsq / left_label_sum)
-    var rsq = ftz(-rw * rw)
-    var right_obj = ftz(rsq / right_label_sum)
-    var lr = ftz(left_obj + right_obj)
-    var gain = ftz(parent_obj - lr)
-    var denom = ftz(Float32(2) * pw)
-    gain = ftz(gain / denom)
-    return gain
+    return inverse_gaussian_gain_words(
+        parent_weight, left_weight, right_weight, label_sum, left_label_sum, right_label_sum
+    )
 
 
 def host_mse_gain(
@@ -970,23 +713,11 @@ def host_mse_gain(
     var parent_weight = Int64(Int(counts[n_bins - 1]))
     var left_weight = Int64(Int(counts[i]))
     var right_weight = parent_weight - left_weight
-    if parent_weight <= 0 or left_weight <= 0 or right_weight <= 0:
+    if gain_side_empty(parent_weight, left_weight, right_weight):
         return RF_SPLIT_MIN
-    var inv_len = ftz(Float32(1.0) / parent_weight.cast[DType.float32]())
     var label_sum = ftz(_dequantize(label_sums[n_bins - 1], scale))
     var left_label_sum = ftz(_dequantize(label_sums[i], scale))
-    var p1 = ftz(-label_sum * label_sum)
-    var parent_obj = ftz(p1 * inv_len)
-    var lsq = ftz(left_label_sum * left_label_sum)
-    var left_obj = ftz((-lsq) / left_weight.cast[DType.float32]())
-    var right_label_sum = ftz(label_sum - left_label_sum)
-    var rsq = ftz(right_label_sum * right_label_sum)
-    var right_obj = ftz((-rsq) / right_weight.cast[DType.float32]())
-    var lr = ftz(left_obj + right_obj)
-    var gain = ftz(parent_obj - lr)
-    var half_inv = ftz(Float32(0.5) * inv_len)
-    gain = ftz(gain * half_inv)
-    return gain
+    return mse_gain_words(parent_weight, left_weight, right_weight, label_sum, left_label_sum)
 
 
 def host_weighted_reg_gain(
@@ -1003,7 +734,7 @@ def host_weighted_reg_gain(
     var parent_weight = _dequantize(wraw[n_bins - 1], wscale)
     var left_weight = _dequantize(wraw[i], wscale)
     var right_weight = parent_weight - left_weight
-    if parent_weight <= 0 or left_weight <= 0 or right_weight <= 0:
+    if gain_side_empty(parent_weight, left_weight, right_weight):
         return RF_SPLIT_MIN
     var label_sum = ftz(_dequantize(label_sums[n_bins - 1], scale))
     var left_label_sum = ftz(_dequantize(label_sums[i], scale))
@@ -1011,50 +742,18 @@ def host_weighted_reg_gain(
         var right_label_sum = ftz(_dequantize_wide(
             Int64(Int(label_sums[n_bins - 1])) - Int64(Int(label_sums[i])), scale
         ))
-        if label_sum <= RF_REG_EPS or left_label_sum <= RF_REG_EPS or right_label_sum <= RF_REG_EPS:
-            return RF_SPLIT_MIN
-        if criterion == RF_INVERSE_GAUSSIAN:
-            var psq = ftz(-parent_weight * parent_weight)
-            var parent_obj = ftz(psq / label_sum)
-            var lsq = ftz(-left_weight * left_weight)
-            var left_obj = ftz(lsq / left_label_sum)
-            var rsq = ftz(-right_weight * right_weight)
-            var right_obj = ftz(rsq / right_label_sum)
-            var lr = ftz(left_obj + right_obj)
-            var gain = ftz(parent_obj - lr)
-            var denom = ftz(Float32(2) * parent_weight)
-            return ftz(gain / denom)
-        var inv_len = ftz(Float32(1) / parent_weight)
-        var parg = ftz(label_sum * inv_len)
-        var larg = ftz(left_label_sum / left_weight)
-        var rarg = ftz(right_label_sum / right_weight)
-        var parent_obj: Float32
-        var left_obj: Float32
-        var right_obj: Float32
         if criterion == RF_POISSON:
-            parent_obj = ftz(-label_sum * identical_log(parg))
-            left_obj = ftz(-left_label_sum * identical_log(larg))
-            right_obj = ftz(-right_label_sum * identical_log(rarg))
-        else:
-            parent_obj = ftz(parent_weight * identical_log(parg))
-            left_obj = ftz(left_weight * identical_log(larg))
-            right_obj = ftz(right_weight * identical_log(rarg))
-        var lr = ftz(left_obj + right_obj)
-        var gain = ftz(parent_obj - lr)
-        return ftz(gain * inv_len)
-    # MSE
-    var inv_len = ftz(Float32(1.0) / parent_weight)
-    var p1 = ftz(-label_sum * label_sum)
-    var parent_obj = ftz(p1 * inv_len)
-    var lsq = ftz(left_label_sum * left_label_sum)
-    var left_obj = ftz((-lsq) / left_weight)
-    var right_label_sum = ftz(label_sum - left_label_sum)
-    var rsq = ftz(right_label_sum * right_label_sum)
-    var right_obj = ftz((-rsq) / right_weight)
-    var lr = ftz(left_obj + right_obj)
-    var gain = ftz(parent_obj - lr)
-    var half_inv = ftz(Float32(0.5) * inv_len)
-    return ftz(gain * half_inv)
+            return poisson_gain_words(
+                parent_weight, left_weight, right_weight, label_sum, left_label_sum, right_label_sum
+            )
+        if criterion == RF_GAMMA:
+            return gamma_gain_words(
+                parent_weight, left_weight, right_weight, label_sum, left_label_sum, right_label_sum
+            )
+        return inverse_gaussian_gain_words(
+            parent_weight, left_weight, right_weight, label_sum, left_label_sum, right_label_sum
+        )
+    return mse_gain_words(parent_weight, left_weight, right_weight, label_sum, left_label_sum)
 
 
 # ===========================================================================
@@ -1073,21 +772,8 @@ struct RfHostQuantiles(Movable):
         self.bins = List[Int32]()
 
 
-def _float_to_sortable(bits: UInt32) -> UInt32:
-    """`float_to_sortable` (core/segmented_sort.mojo, CUB TwiddleIn; a NaN keyed as the one quiet NaN in `identical`)."""
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
-        if (bits & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000):
-            return UInt32(0x7FC00000) | UInt32(0x80000000)
-    if (bits & UInt32(0x80000000)) != UInt32(0):
-        return ~bits
-    return bits | UInt32(0x80000000)
-
-
-def _sortable_to_float(key: UInt32) -> UInt32:
-    """`sortable_to_float`, `core/segmented_sort.mojo:109-113` (TwiddleOut)."""
-    if (key & UInt32(0x80000000)) != UInt32(0):
-        return key & UInt32(0x7FFFFFFF)
-    return ~key
+# the device sort's key and its inverse (CUB TwiddleIn / TwiddleOut; a NaN keyed as the one quiet NaN in `identical`)
+from core.sort_key_words import float_to_sortable as _float_to_sortable, sortable_to_float as _sortable_to_float
 
 
 def host_quantile_bin_index(bin: Int, sample_count: Int, max_n_bins: Int) -> Int:
@@ -1300,17 +986,6 @@ def n_sampled_rows_host(bootstrap: Bool, max_samples: Float32, n_rows: Int) -> I
     return Int(f)
 
 
-def host_philox_uniform_double(mut gen: HostPhilox, start: Float64, end: Float64) -> Float64:
-    """`custom_next_uniform_double`, `core/philox.mojo:349-354`: `next_u64`
-    low word first, the top 53 bits over 2^53, times the span, plus the
-    start (their order)."""
-    var a = UInt64(Int(gen.next_u32())) & UInt64(0xFFFFFFFF)
-    var b = UInt64(Int(gen.next_u32())) & UInt64(0xFFFFFFFF)
-    var v = (a | (b << 32)) >> 11
-    var res = Float64(Int(v)) / Float64(Int(UInt64(1) << 53))
-    return (res * (end - start)) + start
-
-
 def host_weight_cdf(weights: List[Float32], n_rows: Int) raises -> List[Float64]:
     """`RowSampler.prepare_weights`, `randomforest.mojo:1931-2000`: their two
     refusals by value, then the inclusive Float64 scan whose LAST element is
@@ -1357,31 +1032,6 @@ def host_weight_cdf(weights: List[Float32], n_rows: Int) raises -> List[Float64]
 # for a weighted bootstrap.
 
 
-def host_weight_quantum(bits: UInt32, max_bits: UInt32) -> UInt64:
-    """`weight_quantum`, `ensemble/weighted_bootstrap_device.mojo`,
-    statement for statement."""
-    if (bits & UInt32(0x7FFFFFFF)) == UInt32(0):
-        return UInt64(0)
-    var e = Int((bits >> 23) & UInt32(0xFF))
-    var sig = UInt64(Int(bits & UInt32(0x7FFFFF)))
-    if e == 0:
-        e = 1
-    else:
-        sig = sig | UInt64(0x800000)
-    var em = Int((max_bits >> 23) & UInt32(0xFF))
-    if em == 0:
-        em = 1
-    var d = e - em + 7
-    var q = UInt64(0)
-    if d >= 0:
-        q = sig << UInt64(d)
-    elif d > -24:
-        q = sig >> UInt64(-d)
-    if q == UInt64(0):
-        q = UInt64(1)
-    return q
-
-
 def host_weight_qcdf(weights: List[Float32], n_rows: Int) -> List[UInt64]:
     """`build_weight_cdf_device`: the largest weight's bit pattern (sign
     cleared), then the inclusive UInt64 sum of the quanta. Integer adds,
@@ -1395,7 +1045,7 @@ def host_weight_qcdf(weights: List[Float32], n_rows: Int) -> List[UInt64]:
     var cdf = List[UInt64](capacity=n_rows)
     var run = UInt64(0)
     for i in range(n_rows):
-        run += host_weight_quantum(bitcast[DType.uint32](weights[i]), max_bits)
+        run += weight_quantum(bitcast[DType.uint32](weights[i]), max_bits)
         cdf.append(run)
     return cdf^
 
@@ -1435,10 +1085,10 @@ def host_sampled_rows(
             var sub = UInt64(i % RF_RNG_STRIDE)
             comptime if RF_ORACLE_HOST_SABOTAGE:
                 sub = sub + UInt64(1)
-            var gen = host_philox_init(draw_seed, sub, UInt64(0))
+            var gen = PhiloxState.init(draw_seed, sub, UInt64(0))
             for _ in range(i // RF_RNG_STRIDE):
-                _ = host_philox_uniform_double(gen, Float64(0.0), weight_sum)
-            var d = host_philox_uniform_double(gen, Float64(0.0), weight_sum)
+                _ = custom_next_uniform_double(gen, Float64(0.0), weight_sum)
+            var d = custom_next_uniform_double(gen, Float64(0.0), weight_sum)
             var lo = 0
             var hi = n_rows
             while lo < hi:
@@ -1467,11 +1117,11 @@ def host_sampled_rows(
             # THE NEGATIVE CONTROL: the next subsequence, so every drawn row
             # moves.
             sub = sub + UInt64(1)
-        var gen = host_philox_init(rng_seed, sub, UInt64(0))
+        var gen = PhiloxState.init(rng_seed, sub, UInt64(0))
         var draws = i // RF_RNG_STRIDE
         for _ in range(draws):
-            _ = host_philox_uniform_int(gen, Int32(0), diff)
-        rows.append(host_philox_uniform_int(gen, Int32(0), diff))
+            _ = custom_next_uniform_int_u32(gen, Int32(0), diff)
+        rows.append(custom_next_uniform_int_u32(gen, Int32(0), diff))
     return rows^
 
 

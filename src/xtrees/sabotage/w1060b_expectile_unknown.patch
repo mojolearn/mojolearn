@@ -1,0 +1,10 @@
+diff --git a/xtrees/tree_import.mojo b/xtrees/tree_import.mojo
+--- a/xtrees/tree_import.mojo
++++ b/xtrees/tree_import.mojo
+@@ -483,5 +483,5 @@
+     if (name == "reg:squarederror" or name == "reg:linear" or name == "reg:squaredlogerror"
+             or name == "reg:pseudohubererror" or name == "reg:absoluteerror" or name == "reg:quantileerror"
+-            or name == "reg:expectileerror" or name == "rank:pairwise" or name == "rank:ndcg" or name == "rank:map"):
++            or name == "rank:pairwise" or name == "rank:ndcg" or name == "rank:map"):  # SABOTAGE w1060b-expectile-unknown
+         # several alphas are several outputs: quantiles are answered in ascending order, expectiles as steps, so that no
+         # two cross

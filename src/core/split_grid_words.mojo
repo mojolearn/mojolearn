@@ -5,18 +5,8 @@ dict's keys in sorted order and the words core/member_host_door.mojo `member_hos
 Moved unchanged out of model_selection/split_grid.mojo by lane untangle-front (2026-12-09): the host door is shared code,
 and shared code never imports family or stack code. split_grid.mojo imports `_grid_ranks` and `split_grid_words` back.
 Metadata over a handful of entries, once per call of a grid state; no state."""
+from core.lent_text import text_before as _text_less  # Python's str order
 from core.member_schema_text import schema_repr_text
-
-
-def _text_less(a: String, b: String) -> Bool:
-    """Python's str order (code points; UTF-8 byte order is the same order)."""
-    var x = a.as_bytes()
-    var y = b.as_bytes()
-    var n = min(len(x), len(y))
-    for i in range(n):  # small-loop(the bytes of two parameter names)
-        if x[i] != y[i]:
-            return x[i] < y[i]
-    return len(x) < len(y)
 
 
 def _grid_ranks(dicts: List[Int], keys: List[String]) raises -> List[Int]:

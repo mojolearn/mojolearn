@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4574
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 121299106139245192LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 457894950581424313LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -542,7 +542,7 @@
  */
 
 #define MOJOLEARN_FN_ASTRO_PROPAGATE_ORBITS "astro.propagate_orbits"
-/* astro.propagate_orbits: Propagate an ensemble of bodies under two-body gravity, J2 and drag (RK45 with solve_ivp's step control, RK4, leapfrog, Yoshida 4).
+/* astro.propagate_orbits: Propagate an ensemble of bodies under two-body gravity, J2 and drag (solve_ivp's RK45, RK23, DOP853, Radau, BDF and LSODA with its step control; RK4, leapfrog, Yoshida 4).
  *   devices cpu, gpu, modes identical, fast
  *   array  r0                   data       F32 [...]
  *   array  v0                   data       F32 [...]
@@ -2196,7 +2196,7 @@
  */
 
 #define MOJOLEARN_FN_DATASETS_MAKE_MULTILABEL_CLASSIFICATION "datasets.make_multilabel_classification"
-/* datasets.make_multilabel_classification: A random multilabel problem of word counts, as sklearn.datasets.make_multilabel_classification: a sample's number of labels is Poisson with mean n_labels (kept to n_classes at most), its labels are drawn by the class probabilities, its length is Poisson with mean length, and its words are drawn from the word laws of its labels. Returns (X, Y): X float32 counts of shape (n_samples, n_features), Y int64 indicators of shape (n_samples, n_classes); return_distributions=True adds p_c, (n_classes,), and p_w_c, (n_features, n_classes). The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. sparse=True returns X, and return_indicator='sparse' Y, as a CSR matrix. Example: X, Y = make_multilabel_classification(n_samples=200, n_classes=4, random_state=0).
+/* datasets.make_multilabel_classification: A random multilabel problem of word counts, as sklearn.datasets.make_multilabel_classification: a sample's number of labels is Poisson with mean n_labels (kept to n_classes at most), its labels are drawn by the class probabilities, its length is Poisson with mean length, and its words are drawn from the word laws of its labels. Returns (X, Y): X float32 counts of shape (n_samples, n_features), Y int64 indicators of shape (n_samples, n_classes); return_distributions=True adds p_c, (n_classes,), and p_w_c, (n_features, n_classes). The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. sparse=True returns X, and return_indicator='sparse' Y, as a CSR matrix; return_indicator=False returns Y as a list with each sample's labels. Example: X, Y = make_multilabel_classification(n_samples=200, n_classes=4, random_state=0).
  *   devices cpu, gpu, modes identical, fast
  *   value  n_samples            number                 fit       default 100
  *   value  n_features           number                 fit       default 20
@@ -2211,6 +2211,8 @@
  *   value  device               device                 construct default null
  *   output X                    data   F32 [...]
  *   output Y                    data   I64 [...]
+ *   output Y_lists              data   I32 [...]
+ *   output Y_lists_starts       data   I64 [...]
  *   output p_c                  data   F32 [...]
  *   output p_w_c                data   F32 [...]
  */
@@ -2248,7 +2250,7 @@
  */
 
 #define MOJOLEARN_FN_DATASETS_LOAD_SVMLIGHT_FILE "datasets.load_svmlight_file"
-/* datasets.load_svmlight_file: Read a file in the svmlight / libsvm format (label index:value index:value ... # comment), as sklearn.datasets.load_svmlight_file. Returns (X, y), and with query_id=True the qids: X a CSR matrix, y the float64 labels, or with multilabel=True a list with the sorted labels of each sample. A gzip file is unpacked. Numbers are read exactly, on every core. Example: X, y = load_svmlight_file('train.svm').
+/* datasets.load_svmlight_file: Read a file in the svmlight / libsvm format (label index:value index:value ... # comment), as sklearn.datasets.load_svmlight_file. Returns (X, y), and with query_id=True the qids: X a CSR matrix, y the float64 labels, or with multilabel=True a list with the sorted labels of each sample. A gzip or bzip2 (.bz2) file is unpacked. Numbers are read exactly, on every core. Example: X, y = load_svmlight_file('train.svm').
  *   devices cpu, gpu, modes identical, fast
  *   value  f                    ignored                construct default null
  *   value  n_features           number                 construct default null
@@ -3209,7 +3211,7 @@
  */
 
 #define MOJOLEARN_FN_SPATIAL_NEIGHBORS "spatial_neighbors"
-/* spatial_neighbors: Spatial neighbor graph of points in the plane or in space (Squidpy's gr.spatial_neighbors): Delaunay, kNN, radius or grid rings; the connectivities and the distances.
+/* spatial_neighbors: Spatial neighbor graph of points in the plane, in space or in any number of dimensions (Squidpy's gr.spatial_neighbors): Delaunay, kNN, radius or grid rings; the connectivities and the distances. In the plane and in space the Delaunay graph joins two points where some circle or sphere through both holds no other point in it or on it; in four dimensions and more it is the graph of scipy.spatial.Delaunay's simplices, points on one empty sphere being split into simplices in one fixed way. Of points with the same coordinates one has the edges and the others have none, as in scipy.spatial.Delaunay (in the plane and in space, the lowest).
  *   devices cpu, gpu, modes identical, fast
  *   array  coords               x          F32 [n,d]
  *   value  coord_type           union                  construct default null
@@ -4075,16 +4077,19 @@
  */
 
 #define MOJOLEARN_FN_INTEGRATE_NQUAD "integrate.nquad"
-/* integrate.nquad: Integrate func(x0, x1, .., args) over several variables, x0 the innermost (SciPy's nquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables, then args' numbers, and answers one value. ranges holds each variable's two limits, (d, 2), in the order x0, x1, ..; or it is one UserObjective whose program takes what func's takes and answers the 2 d limits, x0's two first, where a variable's limits may depend on the later variables and on args. Returns the integral and the largest error estimate of any of its integrations, float64; with full_output=True also a dict with neval, the evaluations of func. Each integral is quad's, and the inner ones that a round of an outer one needs run side by side. Example: the program of x0 x1 over [[0, 1], [0, 2]] gives 1. Differences from SciPy: one program answers every range; opts is one dict, with epsabs, epsrel and limit for every variable, and what SciPy writes as a list of dicts, one a variable, is epsabs, epsrel, limit and points, each a value a variable (weights are quad's). The integral is computed in 64-bit arithmetic.
+/* integrate.nquad: Integrate func(x0, x1, .., args) over several variables, x0 the innermost (SciPy's nquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables, then args' numbers, and answers one value. ranges holds each variable's two limits, (d, 2), in the order x0, x1, ..; or it is one UserObjective whose program takes what func's takes and answers the 2 d limits, x0's two first, where a variable's limits may depend on the later variables and on args. Returns the integral and the largest error estimate of any of its integrations, float64; with full_output=True also a dict with neval, the evaluations of func. Each integral is quad's, and the inner ones that a round of an outer one needs run side by side. Example: the program of x0 x1 over [[0, 1], [0, 2]] gives 1. Differences from SciPy: one program answers every range; opts is one dict, with epsabs, epsrel and limit for every variable, and what SciPy writes as a list of dicts, one a variable, is epsabs, epsrel, limit, points, weight and wvar, each a value a variable; maxp1 and wopts, which do not change an answer, are quad's alone. The integral is computed in 64-bit arithmetic.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  args                 data       F64 [...] (optional)
  *   array  epsabs               data       F64 [...] (optional)
  *   array  epsrel               data       F64 [...] (optional)
  *   array  limit                data       F64 [...] (optional)
  *   array  points               data       F64 [...] (optional)
+ *   array  wvar                 data       F64 [...] (optional)
  *   value  func                 union                  construct default null
  *   value  ranges               union                  construct default null
  *   value  opts                 dict                   construct default null
+ *   value  weight               ignored                construct default null
+ *   value  limlst               number                 construct default 50
  *   value  full_output          truthy                 construct default false
  *   value  device               device                 construct default null
  *   output result               data   F64 []
@@ -4844,7 +4849,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_INTERP1D_VALUES "interpolate.interp1d_values"
-/* interpolate.interp1d_values: Interpolate a function of one variable, SciPy's interp1d(x, y, kind, axis, ...)(xnew) in one call, float64 (interp1d is the object that holds the data). kind: 'linear' (and 'slinear'), 'nearest' (a point halfway takes the lower place) and 'nearest-up' (the higher), 'previous' and 'next' (the value at the place before or after), 'zero' (as 'previous', and the first value below the places), 'quadratic' and 'cubic' (the spline of degree 2 or 3 through the data, with the 'not-a-knot' condition), or a spline's degree as an int, up to 15. A point at a place takes its value exactly. Outside the places: with bounds_error (what None means unless fill_value='extrapolate') ValueError; with bounds_error=False the number fill_value, and fill_value_above beyond the last place when it is given (SciPy's pair of fill values); with fill_value='extrapolate' the end pieces, 'previous' having no value below the first place and 'next' none above the last. Places in any order are sorted unless assume_sorted. The answer has y's shape with xnew's in the place of `axis`; a NaN in xnew answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. Example: interp1d_values([0, 1, 3], [0, 10, 30], [0.5, 2]) gives [5, 20].
+/* interpolate.interp1d_values: Interpolate a function of one variable, SciPy's interp1d(x, y, kind, axis, ...)(xnew) in one call, float64 (interp1d is the object that holds the data). kind: 'linear' (and 'slinear'), 'nearest' (a point halfway takes the lower place) and 'nearest-up' (the higher), 'previous' and 'next' (the value at the place before or after), 'zero' (as 'previous', and the first value below the places), 'quadratic' and 'cubic' (the spline of degree 2 or 3 through the data, with the 'not-a-knot' condition), or a spline's degree as an int. A point at a place takes its value exactly. Outside the places: with bounds_error (what None means unless fill_value='extrapolate') ValueError; with bounds_error=False the number fill_value, and fill_value_above beyond the last place when it is given (SciPy's pair of fill values); with fill_value='extrapolate' the end pieces, 'previous' having no value below the first place and 'next' none above the last. Places in any order are sorted unless assume_sorted. The answer has y's shape with xnew's in the place of `axis`; a NaN in xnew answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. Example: interp1d_values([0, 1, 3], [0, 10, 30], [0.5, 2]) gives [5, 20].
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64 [...]
  *   array  y                    data       F64/C128 [...]
@@ -5181,7 +5186,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_BSPLINE_BASIS_ELEMENT "interpolate.bspline_basis_element"
-/* interpolate.bspline_basis_element: The one B-spline over the knots t, SciPy's BSpline.basis_element(t), as a spline (t, c, k): its degree k is len(t) - 2, at most 15, and t has k knots more on each side, one unit away. Example: bspline_basis_element([0, 1, 2]) is the hat of height 1 at 1: t [-1, 0, 1, 2, 3], c [0, 1, 0, 0, 0], k 1.
+/* interpolate.bspline_basis_element: The one B-spline over the knots t, SciPy's BSpline.basis_element(t), as a spline (t, c, k): its degree k is len(t) - 2, and t has k knots more on each side, one unit away. Example: bspline_basis_element([0, 1, 2]) is the hat of height 1 at 1: t [-1, 0, 1, 2, 3], c [0, 1, 0, 0, 0], k 1.
  *   devices cpu, gpu, modes identical, fast
  *   array  t                    data       F64 [...]
  *   value  device               device                 construct default null
@@ -5300,7 +5305,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_BSPLINE "interpolate.bspline"
-/* interpolate.bspline: Evaluate a B-spline, SciPy's BSpline(t, c, k)(x, nu, extrapolate) in one call, float64: the sum of c[j] times the j-th B-spline of degree k (at most 15) over the knots t, or its derivative of order nu. extrapolate=True goes on with the end pieces outside [t[k], t[n]], False answers NaN, 'periodic' repeats the interval. Every point is a thread on the GPU, and the same bits come out on every device. Example: bspline([0, 0, 0, 1, 1, 1], [0, 0, 1], 2, [0.5, 1]) gives [0.25, 1], the values of x^2.
+/* interpolate.bspline: Evaluate a B-spline, SciPy's BSpline(t, c, k)(x, nu, extrapolate) in one call, float64: the sum of c[j] times the j-th B-spline of degree k over the knots t, or its derivative of order nu. extrapolate=True goes on with the end pieces outside [t[k], t[n]], False answers NaN, 'periodic' repeats the interval. Every point is a thread on the GPU, and the same bits come out on every device. Example: bspline([0, 0, 0, 1, 1, 1], [0, 0, 1], 2, [0.5, 1]) gives [0.25, 1], the values of x^2.
  *   devices cpu, gpu, modes identical, fast
  *   array  t                    data       F64 [...]
  *   array  c                    data       F64/C128 [...]
@@ -5340,7 +5345,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_SPLANTIDER "interpolate.splantider"
-/* interpolate.splantider: The spline that is the antiderivative of a spline, zero at its first knot, taken n times, SciPy's splantider(tck, n): (t, c, k + n), k + n at most 15, c padded with its last coefficient. The coefficients are running sums in blocks of 512, the same on every device. Example: the antiderivative of t = [0, 1], c = [1], k = 0 is t = [0, 0, 1, 1], c = [0, 1, 1, 1], k = 1.
+/* interpolate.splantider: The spline that is the antiderivative of a spline, zero at its first knot, taken n times, SciPy's splantider(tck, n): (t, c, k + n), c padded with its last coefficient. The coefficients are running sums in blocks of 512, the same on every device. Example: the antiderivative of t = [0, 1], c = [1], k = 0 is t = [0, 0, 1, 1], c = [0, 1, 1, 1], k = 1.
  *   devices cpu, gpu, modes identical, fast
  *   array  t                    data       F64 [...]
  *   array  c                    data       F64/C128 [...]
@@ -5353,7 +5358,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_SPLINT "interpolate.splint"
-/* interpolate.splint: The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). The degree is at most 14. Example: splint(0, 1, ([0, 0, 1, 1], [0, 1], 1)) is 1/2.
+/* interpolate.splint: The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). Example: splint(0, 1, ([0, 0, 1, 1], [0, 1], 1)) is 1/2.
  *   devices cpu, gpu, modes identical, fast
  *   array  t                    data       F64 [...]
  *   array  c                    data       F64/C128 [...]
@@ -5887,7 +5892,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_NDPPOLY_FIT "interpolate.ndppoly_fit"
-/* interpolate.ndppoly_fit: The coefficients and breakpoints of a piecewise tensor-product polynomial, checked and laid out as ndppoly takes them: what SciPy's NdPPoly(c, x) does when it is made. The answer's x is one array with a row an axis, the shorter ones filled up with NaN. At most 7 axes, whose powers are at most 112 together.
+/* interpolate.ndppoly_fit: The coefficients and breakpoints of a piecewise tensor-product polynomial, checked and laid out as ndppoly takes them: what SciPy's NdPPoly(c, x) does when it is made. The answer's x is one array with a row an axis, the shorter ones filled up with NaN. At most 7 axes.
  *   devices cpu, gpu, modes identical, fast
  *   array  c                    data       F64 [...]
  *   array  x                    data       F64 [...]
@@ -7673,14 +7678,19 @@
  */
 
 #define MOJOLEARN_FN_MANIFOLD_DIFFUSION_PSEUDOTIME "manifold.diffusion_pseudotime"
-/* manifold.diffusion_pseudotime: Diffusion pseudotime of every node of a fitted DiffusionMap relative to a root (Scanpy's tl.dpt without branching): 0 at the root, 1 at the farthest node.
+/* manifold.diffusion_pseudotime: Diffusion pseudotime of every node of a fitted DiffusionMap relative to a root (Scanpy's tl.dpt): 0 at the root, 1 at the farthest node. With n_branchings above 0 the nodes are also split at up to that many branching points, and the call returns (pseudotime, groups, order, order_indices). Nodes at equal distances are taken in the order of their index.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   value  diffmap              estimator              construct default null
  *   value  n_branchings         number                 construct default 0
+ *   value  min_group_size       number                 construct default 0.01
+ *   value  allow_kendall_tau_shift truthy                 construct default true
  *   value  root                 number                 construct default null
  *   value  n_dcs                number                 construct default null
  *   value  device               device                 construct default null
  *   output pseudotime           data   F32 
+ *   output groups               data   I32 
+ *   output order                data   I32 
+ *   output order_indices        data   I32 
  */
 
 #define MOJOLEARN_FN_MANIFOLD_TRUSTWORTHINESS "manifold.trustworthiness"
@@ -8060,7 +8070,7 @@
  */
 
 #define MOJOLEARN_FN_ADAPTERS_MEDIMAGE_READ_IMAGE "adapters.medimage.read_image"
-/* adapters.medimage.read_image: Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc, AFNI .HEAD / .BRIK) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and brainordinates, not volumes, and are refused. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
+/* adapters.medimage.read_image: Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc, AFNI .HEAD / .BRIK; also packed with bzip2, .bz2 behind the extension) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and brainordinates, not volumes, and are refused. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
  *   devices cpu, gpu, modes identical, fast
  *   value  source               ignored                construct default null
  *   value  slice_axis           number                 construct default 2
@@ -8859,7 +8869,7 @@
  */
 
 #define MOJOLEARN_FN_METRICS_KL_DIVERGENCE "metrics.kl_divergence"
-/* metrics.kl_divergence: Kullback-Leibler divergence sum p (log p - log q), in float32 (cuML's kl_divergence).
+/* metrics.kl_divergence: Kullback-Leibler divergence sum p (log p - log q), each term in float32 and the sum in float64 (cuML's kl_divergence).
  *   devices cpu, gpu, modes identical, fast
  *   array  P                    values     F32 [n] or [n,c1]
  *   array  Q                    values     F32 [n] or [n,c2]
@@ -11512,6 +11522,7 @@
  *   output pri_res              data   F32 [...]
  *   output dua_res              data   F32 [...]
  *   output rho_estimate         data   F32 [...]
+ *   output status_polish        data   I32 [...]
  *   output digest_              data   TEXT 
  *   output training_digest_     data   TEXT 
  *   output info_digest_         data   TEXT 
@@ -11519,7 +11530,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_LINPROG "optimize.linprog"
-/* optimize.linprog: The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog). Each method name runs the algorithm it names, in float64 and with the same bits on every device: 'highs-ds' a dual simplex method (bounded variables, dual steepest-edge pricing, the bound-flipping ratio test); 'highs-ipm' and scipy's legacy 'interior-point' an interior-point method (Mehrotra's predictor-corrector on the homogeneous self-dual embedding, the normal equations by Cholesky); 'simplex' and 'revised simplex' the two-phase primal revised simplex method with Bland's rule; 'highs' (the default) the dual simplex method, the solver HiGHS itself chooses for a linear program. The interior-point method ends with a crossover, as HiGHS's does: its interior answer is moved to a vertex of the optimal face by the dual simplex method; with options={'run_crossover': False} the answer is the interior point itself (within the tolerances; where a whole face is optimal, a point inside that face). After the crossover the marginals are that vertex's own (the prices of its optimal basis, consistent with x); with run_crossover False they are the interior dual solution. 'pdlp' runs PDLP, the first-order method for large problems, in float32: the primal-dual hybrid gradient iteration on the equilibrated problem with PDLP's adaptive step as its paper states it and, on the two points the paper leaves open (a step with no interaction between its primal and dual movement is not bounded; the rule counts every step tried), as its authors' reference implementation runs it (each step is accepted or rejected by the movement it makes, and a rejected step is done again from the same point with a shorter one), its primal weight and its restarts to the average weighted by the accepted steps; nit counts the steps tried, accepted or rejected, and options['maxiter'] limits that count. On a GPU the problems of a batch of small programs are solved side by side, one device thread each; a large program (by its rows and columns alone) is solved with every device thread working on it, by either simplex method, the interior-point method, the branch and bound or 'pdlp', and the answer's bits do not depend on which of the two ran. The result's message ends with the solver that ran, in brackets. The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual, marginals) and, but for 'pdlp', lower and upper (residual, marginals: the sensitivity of fun to each bound, from the reduced costs of the optimal basis). status 2 is an infeasible problem, 3 an unbounded one, 1 the iteration limit: x is then the last point, and the marginals are NaN. Differences from scipy: HiGHS itself is not run, so where several points are optimal another one of them may be answered, and nit counts the running method's pivots or iterations. With integrality naming an integer variable (method='highs') the problem is solved by branch and bound over the dual simplex method: the result then also has mip_node_count, mip_dual_bound and mip_gap, and no marginals (NaN); integrality 2 and 3 are scipy's semi-continuous and semi-integer variables (0, or within the bounds), whose lower bound is 0 or more. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
+/* optimize.linprog: The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog). Each method name runs the algorithm it names, in float64 and with the same bits on every device: 'highs-ds' a dual simplex method (bounded variables, dual steepest-edge pricing, the bound-flipping ratio test); 'highs-ipm' and scipy's legacy 'interior-point' an interior-point method (Mehrotra's predictor-corrector on the homogeneous self-dual embedding, the normal equations by Cholesky); 'simplex' and 'revised simplex' the two-phase primal revised simplex method with Bland's rule (or, with options={'bland': False}, the most negative reduced cost); 'highs' (the default) the dual simplex method, the solver HiGHS itself chooses for a linear program. The interior-point method ends with a crossover, as HiGHS's does: its interior answer is moved to a vertex of the optimal face by the dual simplex method; with options={'run_crossover': False} the answer is the interior point itself (within the tolerances; where a whole face is optimal, a point inside that face). After the crossover the marginals are that vertex's own (the prices of its optimal basis, consistent with x); with run_crossover False they are the interior dual solution. 'pdlp' runs PDLP, the first-order method for large problems, in float32: the primal-dual hybrid gradient iteration on the equilibrated problem with PDLP's adaptive step as its paper states it and, on the two points the paper leaves open (a step with no interaction between its primal and dual movement is not bounded; the rule counts every step tried), as its authors' reference implementation runs it (each step is accepted or rejected by the movement it makes, and a rejected step is done again from the same point with a shorter one), its primal weight and its restarts to the average weighted by the accepted steps; nit counts the steps tried, accepted or rejected, and options['maxiter'] limits that count. On a GPU the problems of a batch of small programs are solved side by side, one device thread each; a large program (by its rows and columns alone) is solved with every device thread working on it, by either simplex method, the interior-point method, the branch and bound or 'pdlp', and the answer's bits do not depend on which of the two ran. The result's message ends with the solver that ran, in brackets. The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual, marginals) and, but for 'pdlp', lower and upper (residual, marginals: the sensitivity of fun to each bound, from the reduced costs of the optimal basis). status 2 is an infeasible problem, 3 an unbounded one, 1 the iteration limit: x is then the last point, and the marginals are NaN. Differences from scipy: HiGHS itself is not run, so where several points are optimal another one of them may be answered, and nit counts the running method's pivots or iterations. With integrality naming an integer variable (method='highs') the problem is solved by branch and bound over the dual simplex method: the result then also has mip_node_count, mip_dual_bound and mip_gap, and no marginals (NaN); integrality 2 and 3 are scipy's semi-continuous and semi-integer variables (0, or within the bounds), whose lower bound is 0 or more. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
  *   devices cpu, gpu, modes identical, fast
  *   array  c                    data       F64 [...]
  *   array  A_ub                 data       F64 [...] (optional)
@@ -11579,7 +11590,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_MINIMIZE "optimize.minimize"
-/* optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
+/* optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all but for TNC, trust-constr, COBYLA and COBYQA (True: the result has allvecs, the start and the point after each iteration of one start x0, which costs a second pass over the iterations: each one's point is solved for again, all of them side by side); scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC), and so is trust-constr's word factorization_method; L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  x0                   data       F32 [...]
  *   array  hess_inv0            start      F32 [h,h] (optional)
@@ -11608,6 +11619,7 @@
  *   value  hess_min_denominator number                 construct default 1e-08
  *   value  hess_init_scale      union                  construct default "auto"
  *   value  hessp                refuse_unless_default  construct default null
+ *   value  factorization_method union                  construct default null
  *   value  callback             refuse_unless_default  construct default null
  *   value  jac                  union                  construct default null
  *   value  tol                  union                  construct default null
@@ -11635,6 +11647,7 @@
  *   output tr_radius            data   F32 [...]
  *   output constr_penalty       data   F32 [...]
  *   output barrier_parameter    data   F32 [...]
+ *   output allvecs              data   F32 [...]
  *   output digest_              data   TEXT 
  *   output training_digest_     data   TEXT 
  */
@@ -12940,7 +12953,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_LINEARCONSTRAINT "optimize.LinearConstraint"
-/* optimize.LinearConstraint: The constraint lb <= A x <= ub as the rows minimize takes as constraints with 'SLSQP' and 'trust-constr' (SciPy's LinearConstraint), float32: (k, n + 2), each row its type (0 for a x = b, 1 for a x >= b), the n coefficients a, and b. A row of A with lb = ub gives one equality, a row with one finite side one inequality, with two finite sides two. lb, ub and keep_feasible are one value or one a row of A. Where keep_feasible is true the type of an inequality is 2: minimize's 'trust-constr' then accepts no iterate that does not meet it, and x0 must meet it; 'SLSQP' does not hold it, says so and, as SciPy's, refuses such an x0; 'COBYLA' and 'COBYQA' do not hold it and say so. An equality is never held so (its type is -1, which is solved as 0). A constraint that is not linear is a program: minimize's eq_constraint and ineq_constraint, or differential_evolution's constraints=(fun, lb, ub). Example: LinearConstraint([[1, 1]], 1, 1) is ((0, 1, 1, 1),). Difference from SciPy: it is the array itself, not an object.
+/* optimize.LinearConstraint: The constraint lb <= A x <= ub as the rows minimize takes as constraints with 'SLSQP' and 'trust-constr' (SciPy's LinearConstraint), float32: (k, n + 2), each row its type (0 for a x = b, 1 for a x >= b), the n coefficients a, and b. A row of A with lb = ub gives one equality, a row with one finite side one inequality, with two finite sides two. lb, ub and keep_feasible are one value or one a row of A. A sparse A gives the rows as a sparse matrix, which minimize takes too. Where keep_feasible is true the type of an inequality is 2: minimize's 'trust-constr' then accepts no iterate that does not meet it, and x0 must meet it; 'SLSQP' does not hold it, says so and, as SciPy's, refuses such an x0; 'COBYLA' and 'COBYQA' do not hold it and say so. An equality is never held so (its type is -1, which is solved as 0). A constraint that is not linear is a program: minimize's eq_constraint and ineq_constraint, or differential_evolution's constraints=(fun, lb, ub). Example: LinearConstraint([[1, 1]], 1, 1) is ((0, 1, 1, 1),). Difference from SciPy: it is the array itself, not an object.
  *   devices cpu, gpu, modes identical, fast
  *   array  A                    data       F32 [...]
  *   array  lb                   bounds     F32 [...] (optional)
@@ -14028,7 +14041,7 @@
  */
 
 #define MOJOLEARN_FN_LOGISTIC_INFERENCE "logistic_inference"
-/* logistic_inference: Statsmodels-style inference for a fitted LogisticRegression (nothing is refitted). With more than two classes the parameters are those of statsmodels' MNLogit: each class but the first against the first. A class_weight multiplies each record's log-likelihood and information, as statsmodels' var_weights.
+/* logistic_inference: Statsmodels-style inference for a fitted LogisticRegression (nothing is refitted). With more than two classes the parameters are those of statsmodels' MNLogit: each class but the first against the first. A class_weight multiplies each record's log-likelihood and information, as statsmodels' var_weights. A fit with an l1 part is refused: statsmodels' fit_regularized reports the errors of the coefficients that are not zero as if the model had been fitted with those alone, which leaves out that the penalty chose them on the same data.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
  *   array  X                    x          F32 [n] or [n,d]
  *   array  y                    labels     labels [ny]

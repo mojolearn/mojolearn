@@ -6,7 +6,7 @@ function varargout = compute_average_surface_distance(varargin)
 %     y: an array (F32/U8). One-hot ground truth.
 %     include_background: Keep the first channel (bool, default false).
 %     symmetric: Average both directions (bool, default false).
-%     distance_metric: Only 'euclidean' is computed (str, default "euclidean").
+%     distance_metric: 'euclidean', 'chessboard' (the largest number of steps along an axis) or 'taxicab' (the steps along all of them); the last two count elements and do not read spacing (str, default "euclidean").
 %     spacing: The voxel spacing: one number for every spatial axis, or a sequence of one per spatial axis (None: 1). The value's kind decides (int|float|list|tuple|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

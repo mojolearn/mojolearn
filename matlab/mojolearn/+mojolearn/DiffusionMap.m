@@ -37,12 +37,21 @@ classdef DiffusionMap < mojolearn.Model
         end
 
         function varargout = pseudotime(obj, varargin)
-            %PSEUDOTIME  The Python method pseudotime (keywords: root, n_dcs, n_branchings). Diffusion pseudotime of every fitted cell from the cell `root` (as Scanpy's dpt without branchings): the distance from the root in the space of the first `n_dcs` diffusion components (all of them when None), scaled by the largest finite distance, so the root is 0 and the farthest cell 1. Returns float32 of shape (n,). Raises when root is not a fitted cell, n_dcs is outside 1 to the number of components, n_branchings is positive, or no cell has a finite distance to the root.
+            %PSEUDOTIME  The Python method pseudotime (keywords: root, n_dcs, n_branchings, min_group_size, allow_kendall_tau_shift). Diffusion pseudotime of every fitted cell from the cell `root` (as Scanpy's dpt): the distance from the root in the space of the first `n_dcs` diffusion components (all of them when None), scaled by the largest finite distance, so the root is 0 and the farthest cell 1. Returns float32 of shape (n,). With n_branchings above 0 the cells are also split at up to that many branching points, and the call returns (pseudotime, groups, order, order_indices): each cell's group, its place in the order by group and then pseudotime, and the cells in that order, int32 of shape (n,) each. Cells at equal distances are taken in the order of their index. Raises when root is not a fitted cell, n_dcs is outside 1 to the number of components, n_branchings or min_group_size is negative, or no cell has a finite distance to the root.
             %   root: Index of the root node (int, required). A position, counted from 1 as MATLAB counts (0 and
             %     negative values are refused).
             %   n_dcs: Number of diffusion components to use, from 1 to n_comps; None uses all of them (int|None,
             %     default null).
-            %   n_branchings: Only 0 is supported; a positive value is refused (int, default 0).
+            %   n_branchings: How many times to look for a branching: each time the group whose third tip stands out
+            %     most is split into its branches. 0 returns the pseudotimes alone (int, default 0).
+            %   min_group_size: With n_branchings: a group of at most this many cells is not split. Below 1 it is a
+            %     share of the cells. A group of fewer than 12 cells is never split (float, default 0.01).
+            %   allow_kendall_tau_shift: With n_branchings: when a branch would take more than 95% of its group, end it
+            %     at 95% of that point (bool, default true).
+            %   Returns pseudotime: The pseudotime of each cell, 0 at the root and 1 at the farthest cell.
+            %   Returns groups: The group of each cell, from 0; a cell on no branch is in group 0.
+            %   Returns order: The place of each cell in the order by group, then pseudotime.
+            %   Returns order_indices: The cells in that order.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('pseudotime', varargin{:});
         end
     end

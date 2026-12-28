@@ -672,13 +672,13 @@ fn stub_forms_typed_entries() {
     let made = mojolearn::LogisticRegressionPropensityModel::builder().c(0.5).penalty(Some("a")).max_iter(2).fit_intercept(false).build().unwrap_or_else(|e| panic!("LogisticRegressionPropensityModel: {e}"));
     check("LogisticRegressionPropensityModel", &record_last(), &[("construct LogisticRegressionPropensityModel", &[] as &[&str]), ("value C", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value penalty", &["kind=TEXT", "text=a"] as &[&str]), ("value max_iter", &["kind=INT", "integer=2"] as &[&str]), ("value fit_intercept", &["kind=BOOL", "number=0"] as &[&str])]);
     drop(made);
-    let made = mojolearn::DRLearner::builder().min_propensity(0.5).categories("a").cv(3).build().unwrap_or_else(|e| panic!("DRLearner: {e}"));
+    let made = mojolearn::DRLearner::builder().min_propensity(0.5).categories(Value::Text("a".to_owned())).cv(3).build().unwrap_or_else(|e| panic!("DRLearner: {e}"));
     check("DRLearner", &record_last(), &[("construct DRLearner", &[] as &[&str]), ("value min_propensity", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value categories", &["kind=TEXT", "text=a"] as &[&str]), ("value cv", &["kind=INT", "integer=3"] as &[&str])]);
     drop(made);
     let made = mojolearn::NearestNeighborMatch::builder().caliper(Some(0.5)).replace(true).ratio(2).build().unwrap_or_else(|e| panic!("NearestNeighborMatch: {e}"));
     check("NearestNeighborMatch", &record_last(), &[("construct NearestNeighborMatch", &[] as &[&str]), ("value caliper", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value replace", &["kind=BOOL", "number=1"] as &[&str]), ("value ratio", &["kind=INT", "integer=2"] as &[&str])]);
     drop(made);
-    let made = mojolearn::SLearner::builder().categories("a").allow_missing(true).build().unwrap_or_else(|e| panic!("SLearner: {e}"));
+    let made = mojolearn::SLearner::builder().categories(Value::Text("a".to_owned())).allow_missing(true).build().unwrap_or_else(|e| panic!("SLearner: {e}"));
     check("SLearner", &record_last(), &[("construct SLearner", &[] as &[&str]), ("value categories", &["kind=TEXT", "text=a"] as &[&str]), ("value allow_missing", &["kind=BOOL", "number=1"] as &[&str])]);
     drop(made);
     let made = mojolearn::Cholesky::builder().jitter(Some(0.5)).build().unwrap_or_else(|e| panic!("Cholesky: {e}"));

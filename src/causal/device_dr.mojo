@@ -27,7 +27,7 @@ from causal.bodies import (
 )
 from causal.bootstrap import boot_interval_row, dr_combine_row
 from causal.device_fold import cf_grid, CF_TPB, dev_sums
-from causal.device_words import down64 as _down
+from core.array_copy_device import array_down as _down
 from causal.request import WordReader
 
 #: The effect kinds of DOP_EFFECT (causal/meta.mojo META_* and the DR final model).

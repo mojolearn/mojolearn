@@ -50,7 +50,7 @@ this file holds nothing; the device context is the slot below, shared like every
 from std.atomic import Atomic
 from std.builtin.sort import sort
 from std.math import isfinite
-from max.gpu import block_dim, block_idx, thread_idx
+from core.launch_words import launch_tid as _gid
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import ftz, identical_mul
 from core.host_column import host_items
@@ -81,11 +81,6 @@ comptime CSG_SP_ROWS = 4096
 comptime CSG_SOURCES_ALL = 0
 comptime CSG_SOURCES_ROWS = 1
 comptime CSG_SOURCES_MIN_ONLY = 2
-
-
-@always_inline
-def _gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
 
 
 @always_inline

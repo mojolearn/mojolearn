@@ -14,7 +14,7 @@ THE SETTINGS WORDS (the plan entry's `words`, written by ensemble/meta_admit_mor
   SelfTraining [threshold, criterion, k_best, max_iter (-1: None)]  SELF_*
   Fixed        [threshold 'auto', threshold, pos_label given, response]                  FIX_*
   Tuned        [scorer code, response, thresholds, cv kind, cv, refit, store, seed word, positive, given count,
-                the given thresholds...]                            TUN_*
+                the given thresholds..., the scorer's word group (SCORER_GROUP_WORDS)]          TUN_*
   Frozen       []
 
 ONE BODY: every sum below runs in a fixed order (row by row, pair by pair, fold by fold), every float64 product is
@@ -27,6 +27,7 @@ words.
 from checks.numerics import identical_mul64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.msel_scorer_words import SCORER_GROUP_WORDS
 from randstreams.stream import (
     RandStream, rs_stream, rs_uniform_at, rs_permutation_half, rs_permutation_walk, RS_MAX_PERMUTATION,
 )  # audit w550-a7a: RandomStream's one body of every draw (a declared leaf of tools/ops/layering.json)
@@ -81,7 +82,10 @@ comptime TUN_CV = 4
 comptime TUN_REFIT = 5
 comptime TUN_STORE = 6             # store_cv_results
 comptime TUN_SEED = 7              # random_state's seed word (the one shuffled split of a float cv)
-comptime TUN_POSITIVE = 8          # 1.0: the scorer reads pos_label=1 (its class code from the fit-time admission)
+comptime TUN_POSITIVE = 8          # 1.0: the scorer reads pos_label=1; 2.0: one make_scorer gave (the class code of either
+#                                    from the fit-time admission)
+#: after the head and the given thresholds: the scorer's word group (core/msel_scorer_words.mojo `msel_scorer_group_words`,
+#: a make_scorer's sign and keywords; lane w1073)
 comptime TUN_GIVEN = 9
 comptime TUN_HEAD = 10
 comptime MORE_RESPONSE_PROBA = 0
@@ -109,7 +113,8 @@ def more_words_ok(kind_ovo: Bool, kind_ecoc: Bool, kind_chain: Bool, kind_self: 
     if kind_fixed:
         return n == FIX_WORDS
     if kind_tuned:
-        return n >= TUN_HEAD and n == TUN_HEAD + Int(words[TUN_GIVEN])
+        # (a make_scorer's weights stand behind its group, whose reader counts them: `msel_scorer_group_read`)
+        return n >= TUN_HEAD and n >= TUN_HEAD + Int(words[TUN_GIVEN]) + SCORER_GROUP_WORDS
     return n == 0  # FrozenEstimator
 
 

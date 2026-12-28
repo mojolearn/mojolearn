@@ -107,16 +107,7 @@ struct BpeTrainedHandle(Movable, Writable):
         writer.write("_BpeTrainedHandle(trained=", Bool(self.vocab), ")")
 
 
-def _u8_ptr(addr: Int) raises -> MutPointer[UInt8, MutUntrackedOrigin]:
-    if addr == 0:
-        raise Error("mojolearn: null uint8 buffer address")
-    return MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=addr)
-
-
-def _i64_ptr(addr: Int) raises -> MutPointer[Int64, MutUntrackedOrigin]:
-    if addr == 0:
-        raise Error("mojolearn: null int64 buffer address")
-    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=addr)
+from core.hostptr_wide import i64_ptr as _i64_ptr, u8_ptr as _u8_ptr
 
 
 def tokenizer_store_i64(dst: MutPointer[Int64, MutUntrackedOrigin], values: List[Int]):

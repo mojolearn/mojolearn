@@ -46,7 +46,7 @@ from core.fold_x_device import fold_x_fill
 from gbdt.gbdt_importance import (
     GbdtImpF32, GbdtImpI32, GbdtImpU32, GbdtImpU8, GbdtImportanceInput, gbdt_importance_input,
     gbdt_imp_bin_body, gbdt_imp_exponent, gbdt_imp_finish_body, gbdt_imp_fold_body, gbdt_imp_row_leaf,
-    gbdt_imp_tree_body, gbdt_imp_weight_word,
+    gbdt_imp_tree_body, gbdt_imp_weight_word, gbdt_imp_plan_has_sets,
 )
 
 from gbdt.models.kernel.combination_code import ResidentCombinationPlan, enqueue_combination_columns
@@ -95,7 +95,7 @@ def _imp_bins_kernel(x: GbdtImpF32, bins: GbdtImpU8, border_lo: GbdtImpI32, bord
     bins[unsafe_offset=cell] = gbdt_imp_bin_body(v, lo, Int(border_lo[unsafe_offset=c + 1]) - lo, sorted[unsafe_offset=c] != 0, Int(treat[unsafe_offset=c]), borders)
 
 
-def _imp_leaf_kernel(bins: GbdtImpU8, w: GbdtImpF32, e_max: GbdtImpI32, wpair: GbdtImpU32, fail: GbdtImpI32,
+def _imp_leaf_kernel[sets: Bool](bins: GbdtImpU8, w: GbdtImpF32, e_max: GbdtImpI32, wpair: GbdtImpU32, fail: GbdtImpI32,
                      tree_lo: GbdtImpI32, leaf_lo: GbdtImpI32, split_feature: GbdtImpI32, split_bin: GbdtImpI32,
                      split_take: GbdtImpI32, node_left: GbdtImpI32, node_right: GbdtImpI32, n_rows_: Int32,
                      dim_: Int32, non_symmetric_: Int32, n_weights_: Int32, t0_: Int32):
@@ -108,8 +108,10 @@ def _imp_leaf_kernel(bins: GbdtImpU8, w: GbdtImpF32, e_max: GbdtImpI32, wpair: G
     var t = t0 + Int(block_idx.y)
     if r >= n_rows:
         return
-    var leaf = gbdt_imp_row_leaf(t, r, bins, n_rows, tree_lo, split_feature, split_bin, split_take, node_left,
-                                 node_right, non_symmetric != 0)
+    # (audit w1070a) `sets`: the kernel of a model with category-set nodes reads a node's kind; the other
+    # instantiation is the walk it was (lane w1070 read the kind in the one kernel of every model)
+    var leaf = gbdt_imp_row_leaf[sets](t, r, bins, n_rows, tree_lo, split_feature, split_bin, split_take, node_left,
+                                       node_right, non_symmetric != 0)
     if leaf < 0:
         _ = Atomic.max(fail.unsafe_offset(0), Int32(t + 1))
         return
@@ -339,9 +341,22 @@ def gbdt_feature_importances_device(
         grid_dim=(_blocks(n_rows * n_cols), 1, 1), block_dim=(IMP_TPB, 1, 1),
     )
     var t0 = 0
+    if gbdt_imp_plan_has_sets(plan):
+        # (audit w1070a) a model with category-set nodes: the same launches of the kernel that reads a node's kind,
+        # chosen once per call, outside the launches
+        while t0 < n_trees:  # driver-loop: over launches of at most IMP_TREES_PER_LAUNCH trees
+            var count = min(IMP_TREES_PER_LAUNCH, n_trees - t0)
+            ctx.enqueue_function[_imp_leaf_kernel[True]](
+                d_bins.unsafe_ptr(), d_w.unsafe_ptr(), d_emax.unsafe_ptr(), d_wpair.unsafe_ptr(), d_fail.unsafe_ptr(),
+                d_tree_lo.unsafe_ptr(), d_leaf_lo.unsafe_ptr(), d_split_feature.unsafe_ptr(), d_split_bin.unsafe_ptr(),
+                d_split_take.unsafe_ptr(), d_node_left.unsafe_ptr(), d_node_right.unsafe_ptr(), Int32(n_rows), Int32(plan.dim),
+                Int32(1 if plan.non_symmetric else 0), Int32(n_weights), Int32(t0),
+                grid_dim=(_blocks(n_rows), count, 1), block_dim=(IMP_TPB, 1, 1),
+            )
+            t0 += count
     while t0 < n_trees:  # driver-loop: over launches of at most IMP_TREES_PER_LAUNCH trees
         var count = min(IMP_TREES_PER_LAUNCH, n_trees - t0)
-        ctx.enqueue_function[_imp_leaf_kernel](
+        ctx.enqueue_function[_imp_leaf_kernel[False]](
             d_bins.unsafe_ptr(), d_w.unsafe_ptr(), d_emax.unsafe_ptr(), d_wpair.unsafe_ptr(), d_fail.unsafe_ptr(),
             d_tree_lo.unsafe_ptr(), d_leaf_lo.unsafe_ptr(), d_split_feature.unsafe_ptr(), d_split_bin.unsafe_ptr(),
             d_split_take.unsafe_ptr(), d_node_left.unsafe_ptr(), d_node_right.unsafe_ptr(), Int32(n_rows), Int32(plan.dim),

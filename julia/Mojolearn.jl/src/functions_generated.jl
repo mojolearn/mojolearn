@@ -216,7 +216,7 @@ const _F_datasets_make_sparse_coded_signal = _Function("datasets.make_sparse_cod
 const _F_datasets_make_sparse_uncorrelated = _Function("datasets.make_sparse_uncorrelated")
 const _F_datasets_make_spd_matrix = _Function("datasets.make_spd_matrix")
 const _F_datasets_make_sparse_spd_matrix = _Function("datasets.make_sparse_spd_matrix")
-const _F_datasets_make_multilabel_classification = _Function("datasets.make_multilabel_classification")
+const _F_datasets_make_multilabel_classification = _Function("datasets.make_multilabel_classification"; sizes = String["Y_lists_starts"])
 const _F_datasets_make_biclusters = _Function("datasets.make_biclusters")
 const _F_datasets_make_checkerboard = _Function("datasets.make_checkerboard")
 const _F_datasets_load_svmlight_file = _Function("datasets.load_svmlight_file"; sizes = String["y_ends"])
@@ -616,7 +616,7 @@ const _F_lowbit_widen_bf16 = _Function("lowbit.widen_bf16")
 const _F_lowbit_BF16Weight = _Function("lowbit.BF16Weight")
 const _F_lowbit_Int8Weight = _Function("lowbit.Int8Weight")
 const _F_manifold_spectral_embedding = _Function("manifold.spectral_embedding")
-const _F_manifold_diffusion_pseudotime = _Function("manifold.diffusion_pseudotime"; position_params = String["root"])
+const _F_manifold_diffusion_pseudotime = _Function("manifold.diffusion_pseudotime"; positions = String["order", "order_indices"], position_params = String["root"])
 const _F_manifold_trustworthiness = _Function("manifold.trustworthiness")
 const _F_manifold_locally_linear_embedding = _Function("manifold.locally_linear_embedding")
 const _F_manifold_smacof = _Function("manifold.smacof")
@@ -5174,9 +5174,9 @@ export fingerprint_radius_neighbors_graph
 """
     spatial_neighbors(coords; coord_type, n_neighs, radius, delaunay, n_rings, percentile, transform, set_diag, numeric_mode, device, kwargs...)
 
-Spatial neighbor graph of points in the plane or in space (Squidpy's gr.spatial_neighbors): Delaunay, kNN, radius or grid rings; the connectivities and the distances.
+Spatial neighbor graph of points in the plane, in space or in any number of dimensions (Squidpy's gr.spatial_neighbors): Delaunay, kNN, radius or grid rings; the connectivities and the distances. In the plane and in space the Delaunay graph joins two points where some circle or sphere through both holds no other point in it or on it; in four dimensions and more it is the graph of scipy.spatial.Delaunay's simplices, points on one empty sphere being split into simplices in one fixed way. Of points with the same coordinates one has the edges and the others have none, as in scipy.spatial.Delaunay (in the plane and in space, the lowest).
 
-- `coords`: an array (F32). Point coordinates (n, 2) or (n, 3), read as float32; must be finite.
+- `coords`: an array (F32). Point coordinates (n, d), read as float32; must be finite. d is 2 or 3 for places, and any number is taken; delaunay=True needs at least 2.
 - `coord_type` (default `nothing`): None or 'generic' (an array carries no spatial image entry), or 'grid' for spot arrays.
 - `n_neighs` (default `6`): Neighbors per point of the kNN graph (grid: of the base graph), in [1, n_points - 1].
 - `radius` (default `nothing`): None, a radius (the radius graph), or a pair (low, high): the radius graph of high (or Delaunay) pruned to [low, high]; finite and not negative.
@@ -5315,7 +5315,7 @@ export nhood_enrichment
 
 Co-occurrence score of cluster pairs as a function of distance (Squidpy's gr.co_occurrence).
 
-- `coords`: an array (F32). Cell coordinates (n, 2), read as float32; must be finite.
+- `coords`: an array (F32). Cell coordinates (n, d), read as float32; must be finite. The pairs are counted by the first two columns; the thresholds that an integer interval asks for are found over all of them, as Squidpy finds them.
 - `clusters`: an array (labels/text). The cluster label of every cell: numbers or TEXT labels (values, bytes).
 - `interval` (default `50`): Number of thresholds (an int, at least 2) or the thresholds themselves (at least two values, sorted first).
 - `n_splits` (default `nothing`): None or 1 (the score over all pairs); other values are refused.
@@ -6013,12 +6013,12 @@ export scorecard_ks
 """
     logistic_inference(X, y; estimator, cov_type, alpha, device, kwargs...)
 
-Statsmodels-style inference for a fitted LogisticRegression (nothing is refitted). With more than two classes the parameters are those of statsmodels' MNLogit: each class but the first against the first. A class_weight multiplies each record's log-likelihood and information, as statsmodels' var_weights.
+Statsmodels-style inference for a fitted LogisticRegression (nothing is refitted). With more than two classes the parameters are those of statsmodels' MNLogit: each class but the first against the first. A class_weight multiplies each record's log-likelihood and information, as statsmodels' var_weights. A fit with an l1 part is refused: statsmodels' fit_regularized reports the errors of the coefficients that are not zero as if the model had been fitted with those alone, which leaves out that the penalty chose them on the same data.
 
 - `X`: an array (F32). The records, one row each and one column per feature.
 - `y`: an array (labels). The class of each record, as the estimator was fitted on; of two classes the larger label is the event.
 - `estimator` (required): A fitted LogisticRegression with an l2 penalty or none.
-- `cov_type` (default `"nonrobust"`): The covariance estimator: 'nonrobust' (the inverse information), or a heteroscedasticity robust one. 'HC0' is White's; 'HC1' multiplies it by n / (n - k); 'HC2' and 'HC3' divide each squared residual by 1 - h and by (1 - h)^2, h the row's leverage in the fit's weighted regression (statsmodels' Logit computes HC0 under all four names); both take a two-class fit without class_weight.
+- `cov_type` (default `"nonrobust"`): The covariance estimator: 'nonrobust' (the inverse information), or a heteroscedasticity robust one. 'HC0' is White's; 'HC1' multiplies it by n / (n - k); 'HC2' and 'HC3' divide each squared residual by 1 - h and by (1 - h)^2, h the row's leverage in the fit's weighted regression (statsmodels' Logit computes HC0 under all four names); both take a two-class fit, whose class_weight counts in the weight and the residual.
 - `alpha` (default `0.05`): The confidence intervals' level is 1 - alpha, in (0, 1).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -7434,19 +7434,19 @@ kepler_propagate(r0, v0, t; mu = Mojolearn._UNSET, newton_iterations = Mojolearn
 """
     propagate_orbits(r0, v0, t_eval; method, force_model, t0, dt, rtol, atol, max_step, first_step, max_steps, mu, j2, r_eq, ballistic_coefficient, rho0, h0, scale_height, omega, numeric_mode, device, kwargs...)
 
-Propagate an ensemble of bodies under two-body gravity, J2 and drag (RK45 with solve_ivp's step control, RK4, leapfrog, Yoshida 4).
+Propagate an ensemble of bodies under two-body gravity, J2 and drag (solve_ivp's RK45, RK23, DOP853, Radau, BDF and LSODA with its step control; RK4, leapfrog, Yoshida 4).
 
 - `r0`: an array (F32). The starting position of each body (m), (bodies, 3), or one of 3 values.
 - `v0`: an array (F32). The starting velocity of each body (m / s), in the shape of r0.
 - `t_eval`: an array (F32). The times at which the state is given (s), increasing.
-- `method` (default `"RK45"`): The integrator: 'RK45', 'RK4', 'leapfrog' or 'yoshida4'.
+- `method` (default `"RK45"`): The integrator: solve_ivp's 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA', whose steps the tolerances choose, or 'RK4', 'leapfrog' or 'yoshida4', whose step is dt.
 - `force_model` (default `"two_body"`): The force model: 'two_body', 'j2', 'drag' or 'j2_drag'.
 - `t0` (default `0.0`): The time of r0, v0 (s).
-- `dt` (default `nothing`): The fixed step (s) of 'RK4', 'leapfrog' and 'yoshida4', positive; None for 'RK45'.
-- `rtol` (default `0.001`): RK45's relative tolerance, positive.
-- `atol` (default `1e-06`): RK45's absolute tolerance, non-negative.
-- `max_step` (default `Inf`): RK45's largest step (s), positive.
-- `first_step` (default `nothing`): RK45's first step (s), positive; None: SciPy's select_initial_step.
+- `dt` (default `nothing`): The fixed step (s) of 'RK4', 'leapfrog' and 'yoshida4', positive; None for the other methods.
+- `rtol` (default `0.001`): The relative tolerance of solve_ivp's methods, positive.
+- `atol` (default `1e-06`): The absolute tolerance of solve_ivp's methods, non-negative.
+- `max_step` (default `Inf`): The largest step (s) of solve_ivp's methods, positive.
+- `first_step` (default `nothing`): The first step (s) of solve_ivp's methods, positive; None: SciPy's choice.
 - `max_steps` (default `100000`): The most steps of one body, at least 1.
 - `mu` (default `398600441800000.0`): The gravitational parameter (m^3 / s^2), positive.
 - `j2` (default `0.00108262668`): The second zonal harmonic.
@@ -7474,13 +7474,13 @@ A projectile over a flat Earth: uniform gravity and drag in an exponential atmos
 - `r0`: an array (F32). The starting position of each body (m), (bodies, 3), or one of 3 values.
 - `v0`: an array (F32). The starting velocity of each body (m / s), in the shape of r0.
 - `t_eval`: an array (F32). The times at which the state is given (s), increasing.
-- `method` (default `"RK45"`): The integrator: 'RK45', 'RK4', 'leapfrog' or 'yoshida4'.
+- `method` (default `"RK45"`): The integrator: solve_ivp's 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA', whose steps the tolerances choose, or 'RK4', 'leapfrog' or 'yoshida4', whose step is dt.
 - `t0` (default `0.0`): The time of r0, v0 (s).
-- `dt` (default `nothing`): The fixed step (s) of 'RK4', 'leapfrog' and 'yoshida4', positive; None for 'RK45'.
-- `rtol` (default `0.001`): RK45's relative tolerance, positive.
-- `atol` (default `1e-06`): RK45's absolute tolerance, non-negative.
-- `max_step` (default `Inf`): RK45's largest step (s), positive.
-- `first_step` (default `nothing`): RK45's first step (s), positive; None: SciPy's select_initial_step.
+- `dt` (default `nothing`): The fixed step (s) of 'RK4', 'leapfrog' and 'yoshida4', positive; None for the other methods.
+- `rtol` (default `0.001`): The relative tolerance of solve_ivp's methods, positive.
+- `atol` (default `1e-06`): The absolute tolerance of solve_ivp's methods, non-negative.
+- `max_step` (default `Inf`): The largest step (s) of solve_ivp's methods, positive.
+- `first_step` (default `nothing`): The first step (s) of solve_ivp's methods, positive; None: SciPy's choice.
 - `max_steps` (default `100000`): The most steps of one body, at least 1.
 - `g` (default `9.80665`): Uniform gravity along -z (m / s^2).
 - `ballistic_coefficient` (default `0.0`): Cd A / m (m^2 / kg), non-negative; 0: no drag.
@@ -7736,13 +7736,13 @@ Each subject's (start, stop] intervals split at the times its covariates change 
 - `cv_id`: an array (F64). The subject of each covariate change.
 - `cv_time`: an array (F64). The time of each change (lifelines' duration_col of cv).
 - `cv_values`: an array (F64). The covariates' values from each change on (a row holding a NaN is dropped, as lifelines' cv.dropna()).
-- `cv_cols`: an array (F64), optional. With overwrite=False, the position in long_form of the column that has the name of each column of cv_values, or -1 for a covariate long_form does not have. None: the covariate columns of long_form in their order.
+- `cv_cols`: an array (F64), optional. The position in long_form of the column that has the name of each column of cv_values, or -1 for a covariate long_form does not have. None: with overwrite=False the covariate columns of long_form in their order, with overwrite=True no column.
 - `id_col` (required): Position of the id column of long_form.
 - `event_col` (required): Position of the event column of long_form.
 - `start_col` (required): Position of the start column (lifelines' default name 'start').
 - `stop_col` (required): Position of the stop column (lifelines' default name 'stop').
 - `add_enum` (default `false`): Also return each interval's number within its subject (1, 2, ...).
-- `overwrite` (default `true`): False adds each column of cv_values to the column of long_form that cv_cols names, or without cv_cols to the covariate column in the same place (the columns besides id, start, stop and event), as lifelines adds a change to the column of the same name: the values given at an interval's start are summed, one not given there counting 0. long_form and covariates both hold the sums.
+- `overwrite` (default `true`): True: a change replaces the value of the column of long_form that cv_cols names, until the next change or the next interval of long_form, as lifelines replaces the column of the same name; long_form and covariates both hold the result. False adds each column of cv_values to the column of long_form that cv_cols names, or without cv_cols to the covariate column in the same place (the columns besides id, start, stop and event), as lifelines adds a change to the column of the same name: the values given at an interval's start are summed, one not given there counting 0. long_form and covariates both hold the sums.
 - `cumulative_sum` (default `false`): The covariates are the running sums of the changes (0 before the first).
 - `cumulative_sum_prefix` (default `"cumsum_"`): Fixed: it renames lifelines' cumulative columns; the columns here are positions, so it changes nothing.
 - `delay` (default `0.0`): Each change takes effect this long after its time.
@@ -8646,7 +8646,7 @@ The OPTICS reachability graph (scikit-learn's compute_optics_graph): the body of
 - `max_eps` (required): The largest neighborhood radius (numpy.inf: no limit).
 - `metric` (required): The distance (OPTICS' metric); 'minkowski' with p.
 - `p` (required): The Minkowski power with metric='minkowski' (OPTICS' p).
-- `metric_params` (default `nothing`): Keyword arguments of the metric, as OPTICS takes them: 'p' and 'w' for 'minkowski' (its 'p' wins over the parameter p).
+- `metric_params` (default `nothing`): Keyword arguments of the metric, as OPTICS takes them: 'p' and 'w' for 'minkowski' (its 'p' wins over the parameter p), 'V' for 'seuclidean', 'VI' for 'mahalanobis', 'w' for the metrics SciPy computes.
 - `algorithm` (required): How the core distances are found (OPTICS' algorithm): 'auto' or 'brute' from the pairwise distances, 'kd_tree' or 'ball_tree' from one k-nearest-neighbors query of that tree, built with `leaf_size`.
 - `leaf_size` (required): OPTICS' leaf_size: the leaf size of the tree of algorithm='kd_tree' or 'ball_tree'; it changes no result.
 - `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
@@ -10054,7 +10054,7 @@ make_sparse_spd_matrix(; n_dim = Mojolearn._UNSET, alpha = Mojolearn._UNSET, nor
 """
     make_multilabel_classification(; n_samples, n_features, n_classes, n_labels, length, allow_unlabeled, sparse, return_indicator, return_distributions, random_state, device, kwargs...)
 
-A random multilabel problem of word counts, as sklearn.datasets.make_multilabel_classification: a sample's number of labels is Poisson with mean n_labels (kept to n_classes at most), its labels are drawn by the class probabilities, its length is Poisson with mean length, and its words are drawn from the word laws of its labels. Returns (X, Y): X float32 counts of shape (n_samples, n_features), Y int64 indicators of shape (n_samples, n_classes); return_distributions=True adds p_c, (n_classes,), and p_w_c, (n_features, n_classes). The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. sparse=True returns X, and return_indicator='sparse' Y, as a CSR matrix. Example: X, Y = make_multilabel_classification(n_samples=200, n_classes=4, random_state=0).
+A random multilabel problem of word counts, as sklearn.datasets.make_multilabel_classification: a sample's number of labels is Poisson with mean n_labels (kept to n_classes at most), its labels are drawn by the class probabilities, its length is Poisson with mean length, and its words are drawn from the word laws of its labels. Returns (X, Y): X float32 counts of shape (n_samples, n_features), Y int64 indicators of shape (n_samples, n_classes); return_distributions=True adds p_c, (n_classes,), and p_w_c, (n_features, n_classes). The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. sparse=True returns X, and return_indicator='sparse' Y, as a CSR matrix; return_indicator=False returns Y as a list with each sample's labels. Example: X, Y = make_multilabel_classification(n_samples=200, n_classes=4, random_state=0).
 
 - `n_samples` (default `100`): The number of samples.
 - `n_features` (default `20`): The number of words.
@@ -10063,15 +10063,16 @@ A random multilabel problem of word counts, as sklearn.datasets.make_multilabel_
 - `length` (default `50`): The mean number of words of a sample (the sum of its row of X).
 - `allow_unlabeled` (default `true`): Whether a sample may have no label.
 - `sparse` (default `false`): Return X as a CSR matrix.
-- `return_indicator` (default `"dense"`): 'dense' (or True) returns Y as an indicator matrix, 'sparse' as a CSR one. False, scikit-learn's list of label lists, is refused.
+- `return_indicator` (default `"dense"`): 'dense' (or True) returns Y as an indicator matrix, 'sparse' as a CSR one, and False as a list with each sample's labels, ascending.
 - `return_distributions` (default `false`): Also return the class probabilities and the word probabilities of each class.
 - `random_state` (default `nothing`): Seed of the draws. None (the default) is the fixed seed 0, so an unseeded call returns the same data every time; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device` (default `nothing`): Where the data are made: 'gpu', 'cpu', or None for the GPU when there is one. The bits are the same.
 
-Returns its output, or a NamedTuple of its outputs by name (X, Y, p_c, p_w_c).
+Returns its output, or a NamedTuple of its outputs by name (X, Y, Y_lists, p_c, p_w_c).
 
 - returns `X`: The word counts, (n_samples, n_features): a dense array, or a CSR matrix with sparse=True.
 - returns `Y`: 1 where the sample has the label, (n_samples, n_classes): a dense array, or a CSR matrix with return_indicator='sparse'.
+- returns `Y_lists`: With return_indicator=False, in the place of Y: a list with each sample's labels, ascending.
 - returns `p_c`: The probability of each class, (n_classes,); with return_distributions=True only.
 - returns `p_w_c`: The probability of each word given each class, (n_features, n_classes); with return_distributions=True only.
 """
@@ -10124,7 +10125,7 @@ make_checkerboard(; shape, n_clusters, noise = Mojolearn._UNSET, minval = Mojole
 """
     load_svmlight_file(; f, n_features, dtype, multilabel, zero_based, query_id, offset, length, kwargs...)
 
-Read a file in the svmlight / libsvm format (label index:value index:value ... # comment), as sklearn.datasets.load_svmlight_file. Returns (X, y), and with query_id=True the qids: X a CSR matrix, y the float64 labels, or with multilabel=True a list with the sorted labels of each sample. A gzip file is unpacked. Numbers are read exactly, on every core. Example: X, y = load_svmlight_file('train.svm').
+Read a file in the svmlight / libsvm format (label index:value index:value ... # comment), as sklearn.datasets.load_svmlight_file. Returns (X, y), and with query_id=True the qids: X a CSR matrix, y the float64 labels, or with multilabel=True a list with the sorted labels of each sample. A gzip or bzip2 (.bz2) file is unpacked. Numbers are read exactly, on every core. Example: X, y = load_svmlight_file('train.svm').
 
 - `f` (required): The file's path.
 - `n_features` (default `nothing`): The number of columns of X; None takes the largest index found. Give it to load parts of one data set, whose last columns may be empty.
@@ -10620,7 +10621,7 @@ Mutual information between each feature and a discrete target (scikit-learn's mu
 - `X`: an array (F32). Feature matrix.
 - `y`: an array (labels/text). Class labels, one per row.
 - `discrete_features` (default `"auto"`): 'auto' (none, for dense X), a bool for every column, or column indices (a list of integers; a boolean mask is given as the indices of its True entries).
-- `n_neighbors` (default `3`): Number of neighbors of the continuous estimator, 1 to 32 (int() of the value).
+- `n_neighbors` (default `3`): Number of neighbors of the continuous estimator, at least 1 (int() of the value). More of them lower the variance of the estimate and may bias it.
 - `copy` (default `true`): Accepted for scikit-learn compatibility (X is never modified).
 - `random_state` (default `nothing`): Seed of the tie-breaking noise (int() of the value); None is seed 0. Mojolearn's own generator, so the noise differs from scikit-learn's. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility (every core of the device is used).
@@ -10640,7 +10641,7 @@ Mutual information between each feature and a continuous target (scikit-learn's 
 - `X`: an array (F32). Feature matrix.
 - `y`: an array (F32). Target values.
 - `discrete_features` (default `"auto"`): 'auto' (none, for dense X), a bool for every column, or column indices (a boolean mask is given as the indices of its True entries).
-- `n_neighbors` (default `3`): Number of neighbors, 1 to 32 (int() of the value).
+- `n_neighbors` (default `3`): Number of neighbors, at least 1 and below the number of rows (int() of the value). More of them lower the variance of the estimate and may bias it.
 - `copy` (default `true`): Accepted for scikit-learn compatibility (X is never modified).
 - `random_state` (default `nothing`): Seed of the tie-breaking noise; None is seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility.
@@ -12470,19 +12471,22 @@ Returns its output, or a NamedTuple of its outputs by name (y, abserr).
 tplquad(; func, a, b, gfun, hfun, qfun, rfun, args = nothing, epsabs = Mojolearn._UNSET, epsrel = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_integrate_tplquad, (args = args,), (func = func, a = a, b = b, gfun = gfun, hfun = hfun, qfun = qfun, rfun = rfun, epsabs = epsabs, epsrel = epsrel, device = device), kwargs)
 
 """
-    nquad(; func, ranges, args, opts, full_output, epsabs, epsrel, limit, points, device, kwargs...)
+    nquad(; func, ranges, args, opts, full_output, epsabs, epsrel, limit, points, weight, wvar, limlst, device, kwargs...)
 
-Integrate func(x0, x1, .., args) over several variables, x0 the innermost (SciPy's nquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables, then args' numbers, and answers one value. ranges holds each variable's two limits, (d, 2), in the order x0, x1, ..; or it is one UserObjective whose program takes what func's takes and answers the 2 d limits, x0's two first, where a variable's limits may depend on the later variables and on args. Returns the integral and the largest error estimate of any of its integrations, float64; with full_output=True also a dict with neval, the evaluations of func. Each integral is quad's, and the inner ones that a round of an outer one needs run side by side. Example: the program of x0 x1 over [[0, 1], [0, 2]] gives 1. Differences from SciPy: one program answers every range; opts is one dict, with epsabs, epsrel and limit for every variable, and what SciPy writes as a list of dicts, one a variable, is epsabs, epsrel, limit and points, each a value a variable (weights are quad's). The integral is computed in 64-bit arithmetic.
+Integrate func(x0, x1, .., args) over several variables, x0 the innermost (SciPy's nquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables, then args' numbers, and answers one value. ranges holds each variable's two limits, (d, 2), in the order x0, x1, ..; or it is one UserObjective whose program takes what func's takes and answers the 2 d limits, x0's two first, where a variable's limits may depend on the later variables and on args. Returns the integral and the largest error estimate of any of its integrations, float64; with full_output=True also a dict with neval, the evaluations of func. Each integral is quad's, and the inner ones that a round of an outer one needs run side by side. Example: the program of x0 x1 over [[0, 1], [0, 2]] gives 1. Differences from SciPy: one program answers every range; opts is one dict, with epsabs, epsrel and limit for every variable, and what SciPy writes as a list of dicts, one a variable, is epsabs, epsrel, limit, points, weight and wvar, each a value a variable; maxp1 and wopts, which do not change an answer, are quad's alone. The integral is computed in 64-bit arithmetic.
 
 - `args`: an array (F64), optional. Numbers for the inputs of the program after the variables of integration, in their order.
 - `epsabs`: an array (F64), optional. Each variable's absolute tolerance, x0's first, or one number for all (SciPy's opts as a list of dicts: opts=[{'epsabs': ...}, ...]); None is 1.49e-8.
 - `epsrel`: an array (F64), optional. Each variable's relative tolerance, x0's first, or one number for all; None is 1.49e-8.
 - `limit`: an array (F64), optional. The most intervals each variable's range is cut into, x0's first, or one number for all; None is 50.
 - `points`: an array (F64), optional. The variables' break points, (m, 2): a row holds the variable's number, 0 for x0, and a point where the integrand is difficult in it (SciPy's opts=[{'points': [...]}, ...]). Those outside a range are left out of it.
+- `wvar`: an array (F64), optional. The numbers of the variables' weights, (m, 2): a row holds the variable's number, 0 for x0, and a number of its weight: omega for 'cos' and 'sin', the pole for 'cauchy', alpha and then beta, a row each, for 'alg' and its relatives; none for a variable without a weight.
 - `func` (default `nothing`): The integrand: a UserObjective whose program takes the variables of integration, then args' numbers.
 - `ranges` (required): The limits of x0, x1, .., two each: numbers, or one program that answers them all.
 - `opts` (default `nothing`): epsabs and epsrel (1.49e-8 each) and limit (50) of every integration.
 - `full_output` (default `false`): Also return how the integration went.
+- `weight` (default `nothing`): Each variable's weight function, x0's first, as quad's weight ('cos', 'sin', 'alg', 'alg-loga', 'alg-logb', 'alg-log' or 'cauchy'; '' for none), or one word for all (SciPy's opts=[{'weight': ..., 'wvar': ...}, ...]).
+- `limlst` (default `50`): With 'cos' or 'sin' up to an infinite limit: the most cycles summed, at least 3.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result, abserr, out_dict).
@@ -12491,7 +12495,7 @@ Returns its output, or a NamedTuple of its outputs by name (result, abserr, out_
 - returns `abserr`: The largest error estimate of any of the integrations.
 - returns `out_dict`: With full_output: neval, the evaluations of func.
 """
-nquad(; func, ranges, args = nothing, opts = Mojolearn._UNSET, full_output = Mojolearn._UNSET, epsabs = nothing, epsrel = nothing, limit = nothing, points = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_integrate_nquad, (args = args, epsabs = epsabs, epsrel = epsrel, limit = limit, points = points), (func = func, ranges = ranges, opts = opts, full_output = full_output, device = device), kwargs)
+nquad(; func, ranges, args = nothing, opts = Mojolearn._UNSET, full_output = Mojolearn._UNSET, epsabs = nothing, epsrel = nothing, limit = nothing, points = nothing, weight = Mojolearn._UNSET, wvar = nothing, limlst = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_integrate_nquad, (args = args, epsabs = epsabs, epsrel = epsrel, limit = limit, points = points, wvar = wvar), (func = func, ranges = ranges, opts = opts, full_output = full_output, weight = weight, limlst = limlst, device = device), kwargs)
 
 """
     quad_vec(; f, a, b, epsabs, epsrel, norm, cache_size, limit, workers, points, quadrature, full_output, args, device, kwargs...)
@@ -13658,7 +13662,7 @@ Interpolate scattered points, SciPy's griddata(points, values, xi, method, fill_
 - `method` (default `"linear"`): 'nearest', 'linear' or 'cubic'.
 - `fill_value` (default `NaN`): The value outside the points ('nearest' has a value everywhere).
 - `rescale` (default `false`): Divide each coordinate by its range before the search (on a line it changes nothing).
-- `simplex_tolerance` (default `1.0`): For 'linear' and 'cubic': how far outside the points a point may lie and still take the value that the nearest triangle goes on to, as the part 2.2e-14 times this of a barycentric weight. Above 1 in the plane only.
+- `simplex_tolerance` (default `1.0`): For 'linear' and 'cubic': how far outside the points a point may lie and still take the value that the nearest triangle goes on to: 2.2e-14 times this, as the part of a barycentric weight that may be missing from 0 or above 1, and also as a distance from the points' box in the units of the coordinates (of their ranges, with rescale), whatever the points' scale.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (y).
@@ -13714,7 +13718,7 @@ rbf_interpolator(y, d, x; neighbors = Mojolearn._UNSET, smoothing = Mojolearn._U
 """
     interp1d_values(x, y, xnew; kind, axis, copy, bounds_error, fill_value, assume_sorted, fill_value_above, device, kwargs...)
 
-Interpolate a function of one variable, SciPy's interp1d(x, y, kind, axis, ...)(xnew) in one call, float64 (interp1d is the object that holds the data). kind: 'linear' (and 'slinear'), 'nearest' (a point halfway takes the lower place) and 'nearest-up' (the higher), 'previous' and 'next' (the value at the place before or after), 'zero' (as 'previous', and the first value below the places), 'quadratic' and 'cubic' (the spline of degree 2 or 3 through the data, with the 'not-a-knot' condition), or a spline's degree as an int, up to 15. A point at a place takes its value exactly. Outside the places: with bounds_error (what None means unless fill_value='extrapolate') ValueError; with bounds_error=False the number fill_value, and fill_value_above beyond the last place when it is given (SciPy's pair of fill values); with fill_value='extrapolate' the end pieces, 'previous' having no value below the first place and 'next' none above the last. Places in any order are sorted unless assume_sorted. The answer has y's shape with xnew's in the place of `axis`; a NaN in xnew answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. Example: interp1d_values([0, 1, 3], [0, 10, 30], [0.5, 2]) gives [5, 20].
+Interpolate a function of one variable, SciPy's interp1d(x, y, kind, axis, ...)(xnew) in one call, float64 (interp1d is the object that holds the data). kind: 'linear' (and 'slinear'), 'nearest' (a point halfway takes the lower place) and 'nearest-up' (the higher), 'previous' and 'next' (the value at the place before or after), 'zero' (as 'previous', and the first value below the places), 'quadratic' and 'cubic' (the spline of degree 2 or 3 through the data, with the 'not-a-knot' condition), or a spline's degree as an int. A point at a place takes its value exactly. Outside the places: with bounds_error (what None means unless fill_value='extrapolate') ValueError; with bounds_error=False the number fill_value, and fill_value_above beyond the last place when it is given (SciPy's pair of fill values); with fill_value='extrapolate' the end pieces, 'previous' having no value below the first place and 'next' none above the last. Places in any order are sorted unless assume_sorted. The answer has y's shape with xnew's in the place of `axis`; a NaN in xnew answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. Example: interp1d_values([0, 1, 3], [0, 10, 30], [0.5, 2]) gives [5, 20].
 
 - `x`: an array (F64). The places of the data, (n,).
 - `y`: an array (F64/C128). The values, real or complex, any rank; n of them along `axis`.
@@ -14010,7 +14014,7 @@ The knots, coefficients and degree of a spline, checked and laid out as bspline 
 
 - `t`: an array (F64). The knots, (n + k + 1,), non-decreasing.
 - `c`: an array (F64/C128). The coefficients, real or complex, n or more along `axis`.
-- `k` (required): The degree, at most 15.
+- `k` (required): The degree.
 - `axis` (default `0`): Where the coefficients' own axis stands in c.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -14034,7 +14038,7 @@ The piecewise linear surface through scattered points in two to ten dimensions, 
 - `neighbors`: an array (I64), optional. The simplices beside each one, as the fit answered them.
 - `fill_value` (default `NaN`): The value outside the convex hull of the points.
 - `rescale` (default `false`): Divide each coordinate by its range before the triangulation.
-- `simplex_tolerance` (default `1.0`): How far outside the points a point may lie and still take the value that the nearest triangle goes on to, as the part 2.2e-14 times this of a barycentric weight. Above 1 in the plane only: beyond it no triangulation is kept.
+- `simplex_tolerance` (default `1.0`): How far outside the points a point may lie and still take the value that the nearest triangle goes on to: 2.2e-14 times this, as the part of a barycentric weight that may be missing from 0 or above 1, and also as a distance from the points' box in the units of the coordinates (of their ranges, with rescale), whatever the points' scale.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (y).
@@ -14058,7 +14062,7 @@ The smooth surface through scattered points in the plane, SciPy's CloughTocher2D
 - `tol` (default `1e-06`): When the slopes' solve ends: the largest change of a slope in a step, relative to the slope where that is above 1 (or above the curve's largest slope, where all are small).
 - `maxiter` (default `400`): The most steps of that solve; a notice says when they did not reach tol.
 - `rescale` (default `false`): Divide each coordinate by its range before the triangulation.
-- `simplex_tolerance` (default `1.0`): How far outside the points a point may lie and still take the value that the nearest triangle goes on to, as the part 2.2e-14 times this of a barycentric weight. Above 1 in the plane only: beyond it no triangulation is kept.
+- `simplex_tolerance` (default `1.0`): How far outside the points a point may lie and still take the value that the nearest triangle goes on to: 2.2e-14 times this, as the part of a barycentric weight that may be missing from 0 or above 1, and also as a distance from the points' box in the units of the coordinates (of their ranges, with rescale), whatever the points' scale.
 - `gradient` (default `false`): Answer the derivatives of the values along the two coordinates of xi in place of the values, 0 outside the points' convex hull or at a NaN.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -14267,7 +14271,7 @@ rbf(args, xi; var"function" = Mojolearn._UNSET, epsilon = Mojolearn._UNSET, smoo
 """
     bspline(t, c, x; k, nu, extrapolate, axis, device, kwargs...)
 
-Evaluate a B-spline, SciPy's BSpline(t, c, k)(x, nu, extrapolate) in one call, float64: the sum of c[j] times the j-th B-spline of degree k (at most 15) over the knots t, or its derivative of order nu. extrapolate=True goes on with the end pieces outside [t[k], t[n]], False answers NaN, 'periodic' repeats the interval. Every point is a thread on the GPU, and the same bits come out on every device. Example: bspline([0, 0, 0, 1, 1, 1], [0, 0, 1], 2, [0.5, 1]) gives [0.25, 1], the values of x^2.
+Evaluate a B-spline, SciPy's BSpline(t, c, k)(x, nu, extrapolate) in one call, float64: the sum of c[j] times the j-th B-spline of degree k over the knots t, or its derivative of order nu. extrapolate=True goes on with the end pieces outside [t[k], t[n]], False answers NaN, 'periodic' repeats the interval. Every point is a thread on the GPU, and the same bits come out on every device. Example: bspline([0, 0, 0, 1, 1, 1], [0, 0, 1], 2, [0.5, 1]) gives [0.25, 1], the values of x^2.
 
 - `t`: an array (F64). The knots, (n + k + 1,), non-decreasing.
 - `c`: an array (F64/C128). The coefficients, real or complex, n or more along the first axis.
@@ -14325,7 +14329,7 @@ splder(t, c; k, n = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mo
 """
     splantider(t, c; k, n, device, kwargs...)
 
-The spline that is the antiderivative of a spline, zero at its first knot, taken n times, SciPy's splantider(tck, n): (t, c, k + n), k + n at most 15, c padded with its last coefficient. The coefficients are running sums in blocks of 512, the same on every device. Example: the antiderivative of t = [0, 1], c = [1], k = 0 is t = [0, 0, 1, 1], c = [0, 1, 1, 1], k = 1.
+The spline that is the antiderivative of a spline, zero at its first knot, taken n times, SciPy's splantider(tck, n): (t, c, k + n), c padded with its last coefficient. The coefficients are running sums in blocks of 512, the same on every device. Example: the antiderivative of t = [0, 1], c = [1], k = 0 is t = [0, 0, 1, 1], c = [0, 1, 1, 1], k = 1.
 
 - `t`: an array (F64). The knots, (n + k + 1,), non-decreasing (the first item of Python's tck).
 - `c`: an array (F64/C128). The coefficients, n or more along the first axis, those past the n-th not read (the second item of Python's tck).
@@ -14344,7 +14348,7 @@ splantider(t, c; k, n = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) 
 """
     splint(t, c; a, b, k, full_output, extrapolate, device, kwargs...)
 
-The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). The degree is at most 14. Example: splint(0, 1, ([0, 0, 1, 1], [0, 1], 1)) is 1/2.
+The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). Example: splint(0, 1, ([0, 0, 1, 1], [0, 1], 1)) is 1/2.
 
 - `t`: an array (F64). The knots, (n + k + 1,), non-decreasing (the first item of Python's tck).
 - `c`: an array (F64/C128). The coefficients, n or more along the first axis, those past the n-th not read (the second item of Python's tck).
@@ -14927,7 +14931,7 @@ The knots, coefficients and degrees of a tensor-product spline in several dimens
 
 - `t`: a list of arrays (F64). The knots: a tuple of one non-decreasing array an axis, or one array with a row an axis, the shorter ones filled up with NaN.
 - `c`: an array (F64). The coefficients, (n1, ..., nD, ...): n B-splines along each axis, then any axes of values.
-- `k`: an array (I64). The degree of each axis, or one for all of them; at most 15.
+- `k`: an array (I64). The degree of each axis, or one for all of them.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (t, c, k).
@@ -14945,7 +14949,7 @@ Evaluate a tensor-product spline in several dimensions, or a partial derivative 
 
 - `t`: a list of arrays (F64). The knots: a tuple of one non-decreasing array an axis, or one array with a row an axis, the shorter ones filled up with NaN.
 - `c`: an array (F64). The coefficients, (n1, ..., nD, ...): n B-splines along each axis, then any axes of values.
-- `k`: an array (I64). The degree of each axis, or one for all of them; at most 15.
+- `k`: an array (I64). The degree of each axis, or one for all of them.
 - `xi`: a list of arrays (F64). The points asked for: one array (..., D), or a tuple of D coordinate arrays that broadcast against one another.
 - `nu`: an array (I64), optional. The order of the derivative along each axis; None is the value itself.
 - `extrapolate` (default `nothing`): Beyond an axis's domain: True or None the end pieces, False NaN.
@@ -14964,7 +14968,7 @@ The partial derivative of a tensor-product spline as another one, SciPy's NdBSpl
 
 - `t`: a list of arrays (F64). The knots: a tuple of one non-decreasing array an axis, or one array with a row an axis, the shorter ones filled up with NaN.
 - `c`: an array (F64). The coefficients, (n1, ..., nD, ...): n B-splines along each axis, then any axes of values.
-- `k`: an array (I64). The degree of each axis, or one for all of them; at most 15.
+- `k`: an array (I64). The degree of each axis, or one for all of them.
 - `nu`: an array (I64). The order of the derivative along each axis, none negative.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -14983,7 +14987,7 @@ The matrix of the products of B-splines at points, SciPy's NdBSpline.design_matr
 
 - `xvals`: an array (F64). The points, (m, D).
 - `t`: a list of arrays (F64). The knots: a tuple of one non-decreasing array an axis, or one array with a row an axis, the shorter ones filled up with NaN.
-- `k`: an array (I64). The degree of each axis, or one for all of them; at most 15.
+- `k`: an array (I64). The degree of each axis, or one for all of them.
 - `extrapolate` (default `true`): Beyond an axis's domain: True or None the end pieces, False NaN.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -14999,7 +15003,7 @@ ndbspline_design_matrix(xvals, t, k; extrapolate = Mojolearn._UNSET, device = Mo
 """
     ndppoly_fit(c, x; device, kwargs...)
 
-The coefficients and breakpoints of a piecewise tensor-product polynomial, checked and laid out as ndppoly takes them: what SciPy's NdPPoly(c, x) does when it is made. The answer's x is one array with a row an axis, the shorter ones filled up with NaN. At most 7 axes, whose powers are at most 112 together.
+The coefficients and breakpoints of a piecewise tensor-product polynomial, checked and laid out as ndppoly takes them: what SciPy's NdPPoly(c, x) does when it is made. The answer's x is one array with a row an axis, the shorter ones filled up with NaN. At most 7 axes.
 
 - `c`: an array (F64). The coefficients, (k1, ..., kD, m1, ..., mD, ...): along each axis k powers, the highest first, then the m pieces of each axis, then any axes of values.
 - `x`: a list of arrays (F64). The breakpoints: a tuple of one ascending array an axis, or one array with a row an axis, the shorter ones filled up with NaN.
@@ -15490,7 +15494,7 @@ A spline in the B-spline basis, SciPy's BSpline(t, c, k, extrapolate, axis): the
 
 - `t`: an array.
 - `c`: an array.
-- `k`: The degree, at most 15.
+- `k`: The degree.
 - `extrapolate`: What is answered outside [t[k], t[n]]: True or None the end pieces, False NaN, 'periodic' the interval again.
 - `axis`: Where the coefficients' own axis stands in c.
 - `device`: Where the computation runs: None uses this library's device.
@@ -15532,7 +15536,7 @@ make_interp_spline's spline as a BSpline, as SciPy answers it.
 
 - `x`: an array.
 - `y`: an array.
-- `k`: The degree, at most 15.
+- `k`: The degree.
 - `t`: an array.
 - `bc_type`: The condition at the ends.
 - `axis`: The axis of y that runs along x.
@@ -15577,7 +15581,7 @@ make_lsq_spline's spline as a BSpline, as SciPy answers it.
 - `x`: an array.
 - `y`: an array.
 - `t`: an array.
-- `k`: The degree, at most 15.
+- `k`: The degree.
 - `w`: an array.
 - `axis`: The axis of y that runs along x.
 - `check_finite`: Refuse an infinity or NaN in y; the data sites, weights and knots are always checked.
@@ -18390,31 +18394,36 @@ Returns its output, or a NamedTuple of its outputs by name (embedding).
 spectral_embedding(A; n_components = Mojolearn._UNSET, affinity = Mojolearn._UNSET, random_state = Mojolearn._UNSET, n_neighbors = Mojolearn._UNSET, norm_laplacian = Mojolearn._UNSET, drop_first = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_manifold_spectral_embedding, (A = A,), (n_components = n_components, affinity = affinity, random_state = random_state, n_neighbors = n_neighbors, norm_laplacian = norm_laplacian, drop_first = drop_first, device = device), kwargs)
 
 """
-    diffusion_pseudotime(; diffmap, root, n_dcs, n_branchings, device, kwargs...)
+    diffusion_pseudotime(; diffmap, root, n_dcs, n_branchings, min_group_size, allow_kendall_tau_shift, device, kwargs...)
 
-Diffusion pseudotime of every node of a fitted DiffusionMap relative to a root (Scanpy's tl.dpt without branching): 0 at the root, 1 at the farthest node.
+Diffusion pseudotime of every node of a fitted DiffusionMap relative to a root (Scanpy's tl.dpt): 0 at the root, 1 at the farthest node. With n_branchings above 0 the nodes are also split at up to that many branching points, and the call returns (pseudotime, groups, order, order_indices). Nodes at equal distances are taken in the order of their index.
 
 - `diffmap` (required): A fitted DiffusionMap.
 - `root` (required): Index of the root node (Scanpy's uns['iroot']).
 - `n_dcs` (default `nothing`): Diffusion components used, 1 .. the map's; None: all of them.
-- `n_branchings` (default `0`): Only 0 (a positive value: NotImplementedError).
+- `n_branchings` (default `0`): How many times to look for a branching: each time the group whose third tip stands out most is split into its branches. 0 returns the pseudotimes alone.
+- `min_group_size` (default `0.01`): With n_branchings: a group of at most this many nodes is not split. Below 1 it is a share of the nodes. A group of fewer than 12 nodes is never split.
+- `allow_kendall_tau_shift` (default `true`): With n_branchings: when a branch would take more than 95% of its group, end it at 95% of that point.
 - `device` (default `nothing`): The computation runs where the map was fitted (this library); an explicit value must name this library's device.
 
-Returns its output, or a NamedTuple of its outputs by name (pseudotime).
+Returns its output, or a NamedTuple of its outputs by name (pseudotime, groups, order, order_indices).
 
 - returns `pseudotime`: The pseudotime of each node of the map (float32, one per node).
+- returns `groups`: With n_branchings: the group of each node, from 0; a node on no branch is in group 0.
+- returns `order`: With n_branchings: the place of each node in the order by group, then pseudotime.
+- returns `order_indices`: With n_branchings: the nodes in that order.
 """
-diffusion_pseudotime(; diffmap, root, n_dcs = Mojolearn._UNSET, n_branchings = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_manifold_diffusion_pseudotime, NamedTuple(), (diffmap = diffmap, root = root, n_dcs = n_dcs, n_branchings = n_branchings, device = device), kwargs)
+diffusion_pseudotime(; diffmap, root, n_dcs = Mojolearn._UNSET, n_branchings = Mojolearn._UNSET, min_group_size = Mojolearn._UNSET, allow_kendall_tau_shift = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_manifold_diffusion_pseudotime, NamedTuple(), (diffmap = diffmap, root = root, n_dcs = n_dcs, n_branchings = n_branchings, min_group_size = min_group_size, allow_kendall_tau_shift = allow_kendall_tau_shift, device = device), kwargs)
 
 """
     trustworthiness(X, X_embedded; n_neighbors, metric, batch_size, device, kwargs...)
 
 How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).
 
-- `X`: an array (F32). The rows in the original space.
+- `X`: an array (F32). The rows in the original space. A NaN is a missing value with metric='nan_euclidean' and is refused with every other metric.
 - `X_embedded`: an array (F32). The same rows in the embedding.
 - `n_neighbors` (default `5`): The neighbourhood size.
-- `metric` (default `"euclidean"`): 'euclidean' only.
+- `metric` (default `"euclidean"`): The distance between the rows of X: any metric of `metrics.pairwise_distances` by name, with its defaults ('minkowski' has the exponent 2, 'seuclidean' and 'mahalanobis' take the variances and the inverse covariance of X), or 'precomputed', which takes X as the square matrix of the distances. Two rows without a distance (no feature present in both, under 'nan_euclidean') rank last, as in scikit-learn; equal distances rank by row number. The neighbors of the embedding are euclidean, as scikit-learn's are.
 - `batch_size` (default `512`): Rows per k-NN batch (at least 1).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -18931,7 +18940,7 @@ end # @eval Mcrisk
 """
     read_image(; source, slice_axis, kwargs...)
 
-Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc, AFNI .HEAD / .BRIK) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and brainordinates, not volumes, and are refused. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
+Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc, AFNI .HEAD / .BRIK; also packed with bzip2, .bz2 behind the extension) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and brainordinates, not volumes, and are refused. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
 
 - `source` (required): A volume file (NIfTI, Analyze, MGH / MGZ, PAR/REC, MINC, AFNI), or a DICOM series: a directory of its files, a list of the files, or one .dcm file.
 - `slice_axis` (default `2`): For a volume file, the voxel axis to take the slices along (2: the third axis). A DICOM series is always read slice by slice.
@@ -19155,7 +19164,7 @@ Hausdorff distance between the surfaces of prediction and ground truth (monai.me
 - `y_pred`: an array (F32/U8). One-hot prediction.
 - `y`: an array (F32/U8). One-hot ground truth.
 - `include_background` (default `false`): Keep the first channel.
-- `distance_metric` (default `"euclidean"`): Only 'euclidean' is computed ('chessboard' and 'taxicab' are refused).
+- `distance_metric` (default `"euclidean"`): 'euclidean', 'chessboard' (the largest number of steps along an axis) or 'taxicab' (the steps along all of them); the last two count elements and do not read spacing.
 - `percentile` (default `nothing`): A percentile of the distances in [0, 100] instead of the maximum.
 - `directed` (default `false`): Only the prediction-to-truth direction.
 - `spacing` (default `nothing`): The voxel spacing: one number for every spatial axis, or a sequence of one per spatial axis (None: 1). The value's kind decides: a one-element sequence for two spatial axes is refused, as Python refuses it.
@@ -19177,7 +19186,7 @@ Average surface distance from the prediction to the ground truth (monai.metrics.
 - `y`: an array (F32/U8). One-hot ground truth.
 - `include_background` (default `false`): Keep the first channel.
 - `symmetric` (default `false`): Average both directions.
-- `distance_metric` (default `"euclidean"`): Only 'euclidean' is computed.
+- `distance_metric` (default `"euclidean"`): 'euclidean', 'chessboard' (the largest number of steps along an axis) or 'taxicab' (the steps along all of them); the last two count elements and do not read spacing.
 - `spacing` (default `nothing`): The voxel spacing: one number for every spatial axis, or a sequence of one per spatial axis (None: 1). The value's kind decides.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -19298,7 +19307,7 @@ Deformable registration by Thirion's demons (SimpleITK DemonsRegistrationFilter)
 - `moving`: an array (F32/U8). The moving image, the fixed image's shape.
 - `initial_displacement_field`: an array (F32/U8), optional. (ndim, *fixed.shape) starting field (None: zero).
 - `number_of_iterations` (default `50`): Iterations (non-negative).
-- `standard_deviations` (default `1.0`): The field's Gaussian smoothing sigma (one value for every axis).
+- `standard_deviations` (default `1.0`): The field's Gaussian smoothing sigma in elements: one value for every axis, or one an axis in the array's axis order (SimpleITK's own vector is in x, y, z order, the reverse). Values past the array's axes are not read; fewer than its axes, but for a single one, are refused. 0 leaves an axis unsmoothed.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -20116,7 +20125,7 @@ homogeneity_score(labels_true, labels_pred; device = Mojolearn._UNSET, kwargs...
 """
     kl_divergence(P, Q; device, kwargs...)
 
-Kullback-Leibler divergence sum p (log p - log q), in float32 (cuML's kl_divergence).
+Kullback-Leibler divergence sum p (log p - log q), each term in float32 and the sum in float64 (cuML's kl_divergence).
 
 - `P`: an array (F32). The probabilities p of the first distribution.
 - `Q`: an array (F32). The probabilities q of the second distribution, as many as P has.
@@ -20124,7 +20133,7 @@ Kullback-Leibler divergence sum p (log p - log q), in float32 (cuML's kl_diverge
 
 Returns its output, or a NamedTuple of its outputs by name (score).
 
-- returns `score`: The divergence (the float32 answer widened).
+- returns `score`: The divergence.
 """
 kl_divergence(P, Q; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_kl_divergence, (P = P, Q = Q), (device = device,), kwargs)
 
@@ -23901,12 +23910,12 @@ The quadratic program minimize 1/2 x'Px + q'x subject to l <= Ax <= u by OSQP's 
 - `adaptive_rho_interval` (default `25`): Iterations between rho updates, positive.
 - `adaptive_rho_tolerance` (default `5.0`): The factor rho must change by, at least 1.
 - `check_termination` (default `25`): Iterations between termination checks, nonnegative.
-- `polish` (default `false`): Must be False; True is refused.
+- `polish` (default `false`): Refine a solved problem's answer (osqp's solution polishing): the constraints whose multipliers show them active are taken as equations and the resulting linear system is solved, which gives an answer far more accurate than the tolerances. The refined answer is returned when its residuals are smaller (info.status_polish 1), else the unrefined one (-1).
 - `verbose` (default `false`): Must be False.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
-Returns its output, or a NamedTuple of its outputs by name (x, y, status, status_val, iter, obj_val, pri_res, dua_res, rho_estimate, digest_, training_digest_, info_digest_, info_training_digest_).
+Returns its output, or a NamedTuple of its outputs by name (x, y, status, status_val, iter, obj_val, pri_res, dua_res, rho_estimate, status_polish, digest_, training_digest_, info_digest_, info_training_digest_).
 
 - returns `x`: The primal solution, (n,) or (B, n); NaN for a primal or dual infeasible or a non-convex problem, as osqp answers.
 - returns `y`: The dual solution, (m,) or (B, m) (m = 0 without A); NaN where x is.
@@ -23917,17 +23926,18 @@ Returns its output, or a NamedTuple of its outputs by name (x, y, status, status
 - returns `pri_res`: The primal residual: a scalar or (B,); NaN when no iteration ran (a non-convex problem stops at the factorization, before the first iteration: osqp computes no residual and answers OSQP_NAN).
 - returns `dua_res`: The dual residual: a scalar or (B,); NaN when no iteration ran, as pri_res.
 - returns `rho_estimate`: The final rho: a scalar or (B,).
+- returns `status_polish`: What polish did: 1 the refined answer was taken, -1 it was not better, 2 no constraint is active, 0 not asked for or the problem was not solved; a scalar or (B,).
 - returns `digest_`: The digest of the answer (x, y, the status code and the objective): 64 hex digits, as mojolearn.digest hashes a value.
 - returns `training_digest_`: The digest of how the solve ran (iterations, the last residuals, the final rho): 64 hex digits.
 - returns `info_digest_`: QPInfo's digest_: the status code and the objective.
 - returns `info_training_digest_`: QPInfo's training_digest_: iterations, the last residuals, the final rho.
 """
-solve_qp(P, q; A = nothing, l = nothing, u = nothing, rho = Mojolearn._UNSET, sigma = Mojolearn._UNSET, alpha = Mojolearn._UNSET, eps_abs = Mojolearn._UNSET, eps_rel = Mojolearn._UNSET, eps_prim_inf = Mojolearn._UNSET, eps_dual_inf = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, scaling = Mojolearn._UNSET, adaptive_rho = Mojolearn._UNSET, adaptive_rho_interval = Mojolearn._UNSET, adaptive_rho_tolerance = Mojolearn._UNSET, check_termination = Mojolearn._UNSET, polish = Mojolearn._UNSET, verbose = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_optimize_solve_qp, (P = P, q = q, A = A, l = l, u = u), (rho = rho, sigma = sigma, alpha = alpha, eps_abs = eps_abs, eps_rel = eps_rel, eps_prim_inf = eps_prim_inf, eps_dual_inf = eps_dual_inf, max_iter = max_iter, scaling = scaling, adaptive_rho = adaptive_rho, adaptive_rho_interval = adaptive_rho_interval, adaptive_rho_tolerance = adaptive_rho_tolerance, check_termination = check_termination, polish = polish, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs); states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}["info" => Pair{String,String}["status" => "status", "status_val" => "status_val", "iter" => "iter", "obj_val" => "obj_val", "pri_res" => "pri_res", "dua_res" => "dua_res", "rho_estimate" => "rho_estimate", "digest_" => "info_digest_", "training_digest_" => "info_training_digest_"]])
+solve_qp(P, q; A = nothing, l = nothing, u = nothing, rho = Mojolearn._UNSET, sigma = Mojolearn._UNSET, alpha = Mojolearn._UNSET, eps_abs = Mojolearn._UNSET, eps_rel = Mojolearn._UNSET, eps_prim_inf = Mojolearn._UNSET, eps_dual_inf = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, scaling = Mojolearn._UNSET, adaptive_rho = Mojolearn._UNSET, adaptive_rho_interval = Mojolearn._UNSET, adaptive_rho_tolerance = Mojolearn._UNSET, check_termination = Mojolearn._UNSET, polish = Mojolearn._UNSET, verbose = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_optimize_solve_qp, (P = P, q = q, A = A, l = l, u = u), (rho = rho, sigma = sigma, alpha = alpha, eps_abs = eps_abs, eps_rel = eps_rel, eps_prim_inf = eps_prim_inf, eps_dual_inf = eps_dual_inf, max_iter = max_iter, scaling = scaling, adaptive_rho = adaptive_rho, adaptive_rho_interval = adaptive_rho_interval, adaptive_rho_tolerance = adaptive_rho_tolerance, check_termination = check_termination, polish = polish, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs); states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}["info" => Pair{String,String}["status" => "status", "status_val" => "status_val", "iter" => "iter", "obj_val" => "obj_val", "pri_res" => "pri_res", "dua_res" => "dua_res", "rho_estimate" => "rho_estimate", "status_polish" => "status_polish", "digest_" => "info_digest_", "training_digest_" => "info_training_digest_"]])
 
 """
     linprog(c; A_ub, b_ub, A_eq, b_eq, bounds, method, callback, options, x0, integrality, numeric_mode, device, kwargs...)
 
-The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog). Each method name runs the algorithm it names, in float64 and with the same bits on every device: 'highs-ds' a dual simplex method (bounded variables, dual steepest-edge pricing, the bound-flipping ratio test); 'highs-ipm' and scipy's legacy 'interior-point' an interior-point method (Mehrotra's predictor-corrector on the homogeneous self-dual embedding, the normal equations by Cholesky); 'simplex' and 'revised simplex' the two-phase primal revised simplex method with Bland's rule; 'highs' (the default) the dual simplex method, the solver HiGHS itself chooses for a linear program. The interior-point method ends with a crossover, as HiGHS's does: its interior answer is moved to a vertex of the optimal face by the dual simplex method; with options={'run_crossover': False} the answer is the interior point itself (within the tolerances; where a whole face is optimal, a point inside that face). After the crossover the marginals are that vertex's own (the prices of its optimal basis, consistent with x); with run_crossover False they are the interior dual solution. 'pdlp' runs PDLP, the first-order method for large problems, in float32: the primal-dual hybrid gradient iteration on the equilibrated problem with PDLP's adaptive step as its paper states it and, on the two points the paper leaves open (a step with no interaction between its primal and dual movement is not bounded; the rule counts every step tried), as its authors' reference implementation runs it (each step is accepted or rejected by the movement it makes, and a rejected step is done again from the same point with a shorter one), its primal weight and its restarts to the average weighted by the accepted steps; nit counts the steps tried, accepted or rejected, and options['maxiter'] limits that count. On a GPU the problems of a batch of small programs are solved side by side, one device thread each; a large program (by its rows and columns alone) is solved with every device thread working on it, by either simplex method, the interior-point method, the branch and bound or 'pdlp', and the answer's bits do not depend on which of the two ran. The result's message ends with the solver that ran, in brackets. The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual, marginals) and, but for 'pdlp', lower and upper (residual, marginals: the sensitivity of fun to each bound, from the reduced costs of the optimal basis). status 2 is an infeasible problem, 3 an unbounded one, 1 the iteration limit: x is then the last point, and the marginals are NaN. Differences from scipy: HiGHS itself is not run, so where several points are optimal another one of them may be answered, and nit counts the running method's pivots or iterations. With integrality naming an integer variable (method='highs') the problem is solved by branch and bound over the dual simplex method: the result then also has mip_node_count, mip_dual_bound and mip_gap, and no marginals (NaN); integrality 2 and 3 are scipy's semi-continuous and semi-integer variables (0, or within the bounds), whose lower bound is 0 or more. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
+The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog). Each method name runs the algorithm it names, in float64 and with the same bits on every device: 'highs-ds' a dual simplex method (bounded variables, dual steepest-edge pricing, the bound-flipping ratio test); 'highs-ipm' and scipy's legacy 'interior-point' an interior-point method (Mehrotra's predictor-corrector on the homogeneous self-dual embedding, the normal equations by Cholesky); 'simplex' and 'revised simplex' the two-phase primal revised simplex method with Bland's rule (or, with options={'bland': False}, the most negative reduced cost); 'highs' (the default) the dual simplex method, the solver HiGHS itself chooses for a linear program. The interior-point method ends with a crossover, as HiGHS's does: its interior answer is moved to a vertex of the optimal face by the dual simplex method; with options={'run_crossover': False} the answer is the interior point itself (within the tolerances; where a whole face is optimal, a point inside that face). After the crossover the marginals are that vertex's own (the prices of its optimal basis, consistent with x); with run_crossover False they are the interior dual solution. 'pdlp' runs PDLP, the first-order method for large problems, in float32: the primal-dual hybrid gradient iteration on the equilibrated problem with PDLP's adaptive step as its paper states it and, on the two points the paper leaves open (a step with no interaction between its primal and dual movement is not bounded; the rule counts every step tried), as its authors' reference implementation runs it (each step is accepted or rejected by the movement it makes, and a rejected step is done again from the same point with a shorter one), its primal weight and its restarts to the average weighted by the accepted steps; nit counts the steps tried, accepted or rejected, and options['maxiter'] limits that count. On a GPU the problems of a batch of small programs are solved side by side, one device thread each; a large program (by its rows and columns alone) is solved with every device thread working on it, by either simplex method, the interior-point method, the branch and bound or 'pdlp', and the answer's bits do not depend on which of the two ran. The result's message ends with the solver that ran, in brackets. The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual, marginals) and, but for 'pdlp', lower and upper (residual, marginals: the sensitivity of fun to each bound, from the reduced costs of the optimal basis). status 2 is an infeasible problem, 3 an unbounded one, 1 the iteration limit: x is then the last point, and the marginals are NaN. Differences from scipy: HiGHS itself is not run, so where several points are optimal another one of them may be answered, and nit counts the running method's pivots or iterations. With integrality naming an integer variable (method='highs') the problem is solved by branch and bound over the dual simplex method: the result then also has mip_node_count, mip_dual_bound and mip_gap, and no marginals (NaN); integrality 2 and 3 are scipy's semi-continuous and semi-integer variables (0, or within the bounds), whose lower bound is 0 or more. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
 
 - `c`: an array (F64). The cost of each variable, (n,).
 - `A_ub`: an array (F64), optional. The matrix of the inequalities A_ub x <= b_ub, one row each.
@@ -23937,7 +23947,7 @@ The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and 
 - `bounds`: an array (F64), optional. One (min, max) pair for every variable (a vector of two) or a pair per variable ((n, 2)); -inf / +inf for a None side.
 - `method` (default `"highs"`): 'highs' (the default) and 'highs-ds' run the dual simplex method, 'highs-ipm' and 'interior-point' the interior-point method (then a crossover to a vertex, unless options={'run_crossover': False}), 'simplex' and 'revised simplex' the primal simplex method, 'pdlp' the first-order one.
 - `callback` (default `nothing`): Must be None (a C caller has no callback to give).
-- `options` (default `nothing`): scipy's options: maxiter (None: 5000, or 50 for each variable and constraint where that is more), primal_feasibility_tolerance and dual_feasibility_tolerance (1e-9 each for the simplex methods, 1e-7 each for the interior-point method), or tol for both, presolve (either value: it does not change the answer, and the problem is solved as given), disp (False), bland (True, with 'simplex' only); for the interior-point method also ipm_optimality_tolerance (1e-8), run_crossover (True: the answer is moved to a vertex; False: the interior point) and maxiter (None: 1000 iterations), the first two refused with the other methods, which do not read them; for 'pdlp' maxiter (None: 20000) and OR-tools' names: eps_optimal_absolute and eps_optimal_relative (1e-4 each), l_inf_ruiz_iterations (10), step_size_factor (1, in (0, 1]: it scales the first step tried only, which is this over the largest entry of the equilibrated matrix, PDLP's own first step at 1; every later step is set by the adaptive rule), sufficient_reduction_for_restart (0.2), necessary_reduction_for_restart (0.8), artificial_restart_threshold (0.36), primal_weight_update_smoothing (0.5) and major_iteration_frequency (64: the iterations, steps tried, between two checks; the method stops and restarts at a check only, so another number is another sequence of iterates). time_limit is refused: it would make the answer depend on the machine. mip_rel_gap (1e-4) and mip_max_nodes (1000000) are read when integrality names an integer variable, and refused otherwise.
+- `options` (default `nothing`): scipy's options: maxiter (None: 5000, or 50 for each variable and constraint where that is more), primal_feasibility_tolerance and dual_feasibility_tolerance (1e-9 each for the simplex methods, 1e-7 each for the interior-point method), or tol for both, presolve (either value: it does not change the answer, and the problem is solved as given), disp (False), bland (with 'simplex' only: True, the default, the first improving variable enters and the method always ends; False, scipy's default, the variable of the most negative reduced cost enters, the first of equal ones, which often takes fewer pivots but can return to a vertex it left on a degenerate problem, until maxiter stops it with status 1); for the interior-point method also ipm_optimality_tolerance (1e-8), run_crossover (True: the answer is moved to a vertex; False: the interior point) and maxiter (None: 1000 iterations), the first two refused with the other methods, which do not read them; for 'pdlp' maxiter (None: 20000) and OR-tools' names: eps_optimal_absolute and eps_optimal_relative (1e-4 each), l_inf_ruiz_iterations (10), step_size_factor (1, in (0, 1]: it scales the first step tried only, which is this over the largest entry of the equilibrated matrix, PDLP's own first step at 1; every later step is set by the adaptive rule), sufficient_reduction_for_restart (0.2), necessary_reduction_for_restart (0.8), artificial_restart_threshold (0.36), primal_weight_update_smoothing (0.5) and major_iteration_frequency (64: the iterations, steps tried, between two checks; the method stops and restarts at a check only, so another number is another sequence of iterates). time_limit is refused: it would make the answer depend on the machine. mip_rel_gap (1e-4) and mip_max_nodes (1000000) are read when integrality names an integer variable, and refused otherwise.
 - `x0` (default `nothing`): Must be None.
 - `integrality` (default `nothing`): scipy's integrality: None, one integer for every variable, or one per variable: 0 a continuous variable, 1 an integer one, 2 a semi-continuous one (0, or within its bounds), 3 a semi-integer one (0, or an integer within its bounds); a semi variable takes a lower bound of 0 or more. With any of 1, 2 or 3 the problem is solved by branch and bound over the dual simplex method (branching on the variable farthest from an allowed value, depth first, the nearer side first), with method='highs' only; options mip_rel_gap (1e-4) and mip_max_nodes (1000000) are read by it. The search stops with status 1 at the node limit or on a path of more than 64 branchings a variable, with the best point found so far.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
@@ -23997,9 +24007,9 @@ Returns its output, or a NamedTuple of its outputs by name (x, fun, status, mess
 milp(c; integrality = Mojolearn._UNSET, bounds_lower = nothing, bounds_upper = nothing, constraints_A = nothing, constraints_lb = nothing, constraints_ub = nothing, options = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_optimize_milp, (c = c, constraints_A = constraints_A, constraints_lb = constraints_lb, constraints_ub = constraints_ub, bounds_lower = bounds_lower, bounds_upper = bounds_upper), (integrality = integrality, options = options, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
-    minimize(x0; fun, args_0, args_1, args_2, method, jac, hess, hessp, bounds, constraints, tol, callback, options, hess_inv0, direc, scale, offset, initial_simplex, eq_constraint, ineq_constraint, hess_exception_strategy, hess_min_curvature, hess_min_denominator, hess_init_scale, hess_init_matrix, hess_strategy, user_objective, user_objective_int_words, user_objective_float_words, user_objective_parameters, numeric_mode, device, kwargs...)
+    minimize(x0; fun, args_0, args_1, args_2, method, jac, hess, hessp, bounds, constraints, tol, callback, options, hess_inv0, direc, scale, offset, initial_simplex, factorization_method, eq_constraint, ineq_constraint, hess_exception_strategy, hess_min_curvature, hess_min_denominator, hess_init_scale, hess_init_matrix, hess_strategy, user_objective, user_objective_int_words, user_objective_float_words, user_objective_parameters, numeric_mode, device, kwargs...)
 
-Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
+Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all but for TNC, trust-constr, COBYLA and COBYQA (True: the result has allvecs, the start and the point after each iteration of one start x0, which costs a second pass over the iterations: each one's point is solved for again, all of them side by side); scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC), and so is trust-constr's word factorization_method; L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
 
 - `x0`: an array (F32). The starting point, one value for each variable.
 - `hess_inv0`: an array (F32), optional. SciPy's option of BFGS: the inverse Hessian the solve starts from, (n, n), symmetric and positive definite; None: the identity. Every problem of a batch starts from it.
@@ -24011,7 +24021,7 @@ Minimize a built-in objective or a user objective (a saved mojolearn.ops program
 - `initial_simplex`: an array (F32), optional. SciPy's option of Nelder-Mead: the first simplex, a vertex a row, (n + 1, n), in place of the one made around x0, whose values are then not read; moved inside the bounds where they are given. None: x0, and x0 with each variable in turn 5% larger. Every problem of a batch starts from it.
 - `args_0`: an array (F32), optional. The first of args: A of 'quadratic' / 'least_squares', X of 'logistic'; (m, n) or (B, m, n). For an objective that is a program, args' numbers one behind another fill its last inputs; the variables are the inputs before them.
 - `args_1`: an array (F32), optional. The second of args: b (or y); (m,) or (B, m).
-- `constraints`: an array (F32), optional. (k, n + 2) rows [type (0 'eq', 1 'ineq') | A's row | b] (one row may be (n + 2,)): scipy's linear dict constraints. optimize.LinearConstraint makes them, and with its keep_feasible the type of an inequality is 2 and of an equality -1: trust-constr accepts no iterate that does not meet such an inequality, and x0 must meet it; SLSQP, COBYLA and COBYQA solve them as 1 and 0 and say that keep_feasible is ignored (SLSQP, as scipy's, still refuses an x0 that does not meet one).
+- `constraints`: an array (F32), optional. (k, n + 2) rows [type (0 'eq', 1 'ineq') | A's row | b] (one row may be (n + 2,)), an array or a sparse matrix: scipy's linear dict constraints. For 'trust-constr' the kind decides which factorization_method is taken; a sparse matrix is not taken beside a constraint that is a program, as in SciPy. optimize.LinearConstraint makes them, of the kind of its A, and with its keep_feasible the type of an inequality is 2 and of an equality -1: trust-constr accepts no iterate that does not meet such an inequality, and x0 must meet it; SLSQP, COBYLA and COBYQA solve them as 1 and 0 and say that keep_feasible is ignored (SLSQP, as scipy's, still refuses an x0 that does not meet one).
 - `bounds`: an array (F32), optional. (n, 2) (lo, hi) pairs, one per variable of x0 (scipy's sequence of pairs), or (n, 3) with optimize.Bounds' keep_feasible as the third column: not 0, trust-constr accepts no iterate outside that pair, x0 must be inside it, and the differences of a constraint's Jacobian stay inside it too (the other methods do not read it, as scipy's). An infinity, NaN (scipy's None) or a magnitude of 1e30 or more is an unbounded side. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse them. A count other than x0's length, or an upper bound below its lower one, is refused in scipy's words.
 - `user_objective_int_words`: an array (I64), optional. A UserObjective's program record: int_words.
 - `user_objective_float_words`: an array (F32), optional. A UserObjective's program record: float_words.
@@ -24025,6 +24035,7 @@ Minimize a built-in objective or a user objective (a saved mojolearn.ops program
 - `tol` (default `nothing`): Sets the method's tolerances as scipy does, nonnegative: gtol (BFGS, CG, dogleg, trust-ncg, trust-krylov, trust-exact), xtol, gtol and barrier_tol (trust-constr), ftol and gtol (L-BFGS-B), xtol (Newton-CG), xtol and ftol (Powell), xtol, ftol and gtol (TNC), ftol (SLSQP), xatol and fatol (Nelder-Mead), the last radius (COBYLA's tol, COBYQA's final_tr_radius). An option of the same name wins.
 - `callback` (default `nothing`): SciPy's per-iteration callback: the solve never calls back, so only None is taken.
 - `options` (default `nothing`): scipy's options for the method, listed by method in the function's description (L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive, return_all, disp; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp); another key is scipy's OptimizeWarning.
+- `factorization_method` (default `nothing`): SciPy's option factorization_method of 'trust-constr', a word where the options hold numbers: how the constraints' matrix A is factored for the projections of every step. The words go by the kind of A, as SciPy's. A sparse A (constraints given as a sparse matrix, or bounds alone) takes 'AugmentedSystem', a sparse factor of the symmetric system [[I, A'], [A, 0]], and 'NormalEquation', Cholesky's factor of A A'; a dense A (constraints given as an array, or programs) takes 'QRFactorization', the triangle of a QR factorization of A', formed without A A', and 'SVDFactorization', the singular values and vectors of A, dependent rows left out. A word of the other kind raises ValueError. None is 'AugmentedSystem' for constraints given as a sparse matrix, as in SciPy, and Cholesky's factor of A A' for every other problem, the cheapest choice a step, where SciPy takes 'QRFactorization' for a dense A and 'AugmentedSystem' for bounds alone. Where the rows of A are dependent, 'AugmentedSystem' and 'QRFactorization' go on as 'SVDFactorization'.
 - `eq_constraint` (default `nothing`): Constraints that are not linear (SciPy's {'type': 'eq', 'fun': ...}): a UserObjective of the variables, whose program's every value must be 0. For 'SLSQP' (the method None then takes), with the objective a UserObjective too, and for 'trust-constr', which use its exact derivatives, and for 'COBYLA' and 'COBYQA', which evaluate it.
 - `ineq_constraint` (default `nothing`): The same for inequalities ({'type': 'ineq', 'fun': ...}): every value must be at least 0. Or a mojolearn.optimize.NonlinearConstraint(fun, lb, ub), lb <= fun(x) <= ub, whose values with lb = ub are equalities.
 - `hess_exception_strategy` (default `"skip_update"`): BFGS's exception_strategy, for hess='BFGS': what to do with a step of too little curvature.
@@ -24035,7 +24046,7 @@ Minimize a built-in objective or a user objective (a saved mojolearn.ops program
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
-Returns its output, or a NamedTuple of its outputs by name (x, jac, grad, fun, status, success, message, nit, nfev, njev, hess_inv, direc, nhev, hess, cg_niter, optimality, constr_violation, maxcv, tr_radius, constr_penalty, barrier_parameter, digest_, training_digest_).
+Returns its output, or a NamedTuple of its outputs by name (x, jac, grad, fun, status, success, message, nit, nfev, njev, hess_inv, direc, nhev, hess, cg_niter, optimality, constr_violation, maxcv, tr_radius, constr_penalty, barrier_parameter, allvecs, digest_, training_digest_).
 
 - returns `x`: The minimizer, (n,) or (B, n).
 - returns `jac`: The gradient at x, (n,) or (B, n) (absent for Nelder-Mead, Powell, COBYLA and COBYQA, which form none, as in SciPy; trust-constr's is `grad`).
@@ -24058,10 +24069,11 @@ Returns its output, or a NamedTuple of its outputs by name (x, jac, grad, fun, s
 - returns `tr_radius`: trust-constr only: the last trust radius.
 - returns `constr_penalty`: trust-constr only: the last penalty of the constraints.
 - returns `barrier_parameter`: trust-constr only: the last barrier parameter (0 without an inequality or a bound).
+- returns `allvecs`: With options={'return_all': True} only: the start, then the point after each iteration, (nit + 1, n), or (nit, n) for Nelder-Mead, whose nit counts its first simplex; SciPy's list of vectors as the rows of one array.
 - returns `digest_`: The digest of the answer (x, fun, status, success; the gradient, hess_inv, direc and hess where answered): 64 hex digits, as mojolearn.digest hashes a value.
 - returns `training_digest_`: The digest of how the solve ran (iterations, evaluations, the message): 64 hex digits.
 """
-minimize(x0; fun, args_0 = nothing, args_1 = nothing, args_2 = Mojolearn._UNSET, method = Mojolearn._UNSET, jac = Mojolearn._UNSET, hess = Mojolearn._UNSET, hessp = Mojolearn._UNSET, bounds = nothing, constraints = nothing, tol = Mojolearn._UNSET, callback = Mojolearn._UNSET, options = Mojolearn._UNSET, hess_inv0 = nothing, direc = nothing, scale = nothing, offset = nothing, initial_simplex = nothing, eq_constraint = Mojolearn._UNSET, ineq_constraint = Mojolearn._UNSET, hess_exception_strategy = Mojolearn._UNSET, hess_min_curvature = Mojolearn._UNSET, hess_min_denominator = Mojolearn._UNSET, hess_init_scale = Mojolearn._UNSET, hess_init_matrix = nothing, hess_strategy = nothing, user_objective = Mojolearn._UNSET, user_objective_int_words = nothing, user_objective_float_words = nothing, user_objective_parameters = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_optimize_minimize, (x0 = x0, hess_inv0 = hess_inv0, hess_strategy = hess_strategy, hess_init_matrix = hess_init_matrix, direc = direc, scale = scale, offset = offset, initial_simplex = initial_simplex, args_0 = args_0, args_1 = args_1, constraints = constraints, bounds = bounds, user_objective_int_words = user_objective_int_words, user_objective_float_words = user_objective_float_words, user_objective_parameters = user_objective_parameters), (fun = fun, args_2 = args_2, method = method, jac = jac, hess = hess, hessp = hessp, tol = tol, callback = callback, options = options, eq_constraint = eq_constraint, ineq_constraint = ineq_constraint, hess_exception_strategy = hess_exception_strategy, hess_min_curvature = hess_min_curvature, hess_min_denominator = hess_min_denominator, hess_init_scale = hess_init_scale, user_objective = user_objective, numeric_mode = numeric_mode, device = device), kwargs)
+minimize(x0; fun, args_0 = nothing, args_1 = nothing, args_2 = Mojolearn._UNSET, method = Mojolearn._UNSET, jac = Mojolearn._UNSET, hess = Mojolearn._UNSET, hessp = Mojolearn._UNSET, bounds = nothing, constraints = nothing, tol = Mojolearn._UNSET, callback = Mojolearn._UNSET, options = Mojolearn._UNSET, hess_inv0 = nothing, direc = nothing, scale = nothing, offset = nothing, initial_simplex = nothing, factorization_method = Mojolearn._UNSET, eq_constraint = Mojolearn._UNSET, ineq_constraint = Mojolearn._UNSET, hess_exception_strategy = Mojolearn._UNSET, hess_min_curvature = Mojolearn._UNSET, hess_min_denominator = Mojolearn._UNSET, hess_init_scale = Mojolearn._UNSET, hess_init_matrix = nothing, hess_strategy = nothing, user_objective = Mojolearn._UNSET, user_objective_int_words = nothing, user_objective_float_words = nothing, user_objective_parameters = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_optimize_minimize, (x0 = x0, hess_inv0 = hess_inv0, hess_strategy = hess_strategy, hess_init_matrix = hess_init_matrix, direc = direc, scale = scale, offset = offset, initial_simplex = initial_simplex, args_0 = args_0, args_1 = args_1, constraints = constraints, bounds = bounds, user_objective_int_words = user_objective_int_words, user_objective_float_words = user_objective_float_words, user_objective_parameters = user_objective_parameters), (fun = fun, args_2 = args_2, method = method, jac = jac, hess = hess, hessp = hessp, tol = tol, callback = callback, options = options, factorization_method = factorization_method, eq_constraint = eq_constraint, ineq_constraint = ineq_constraint, hess_exception_strategy = hess_exception_strategy, hess_min_curvature = hess_min_curvature, hess_min_denominator = hess_min_denominator, hess_init_scale = hess_init_scale, user_objective = user_objective, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
     isotonic_regression(y; weights, increasing, device, kwargs...)
@@ -24238,7 +24250,7 @@ Global minimum of a function inside bounds, and the local minima found on the wa
 - `iters` (default `1`): The rounds, at least 1.
 - `callback` (default `nothing`): SciPy's callback: only None is taken.
 - `minimizer_kwargs` (default `nothing`): SciPy's keywords of minimize for the local search: only None is taken; the settings served are arguments of this function.
-- `options` (default `nothing`): SciPy's options. What ends the rounds in place of iters: maxiter (rounds), maxfev (evaluations at points the constraints allow), maxev (sampled points), minhgrd (the least number of new local minima a round must bring), f_min with f_tol (the known minimum, and how close, relative to it, is close enough: 1e-4). Then minimize_every_iter (True; False searches after the last round alone), local_iter (the most local searches a round starts: the lowest point first, then the one farthest from the last local minimum; False or 0 for all) and ftol (the local searches' tolerance). infty_constraints must be True, symmetry False, and maxtime is not taken: an answer never depends on the clock.
+- `options` (default `nothing`): SciPy's options. What ends the rounds in place of iters: maxiter (rounds), maxfev (evaluations at points the constraints allow), maxev (sampled points), minhgrd (the least number of new local minima a round must bring), f_min with f_tol (the known minimum, and how close, relative to it, is close enough: 1e-4). Then minimize_every_iter (True; False searches after the last round alone), local_iter (the most local searches a round starts: the lowest point first, then the one farthest from the last local minimum; False or 0 for all) and ftol (the local searches' tolerance). infty_constraints (True: a sampled point the constraints forbid stays in the sample with an infinite value; False: it is discarded, so the points around it become neighbours; read with 'sobol' and 'halton', as in SciPy, whose simplicial complex keeps its vertices). symmetry (either value: it does not change the answer; SciPy 1.18.1 triangulates the whole box with it too). maxtime is not taken: an answer never depends on the clock.
 - `sampling_method` (default `"sobol"`): 'sobol' (at most 37 variables) or 'halton', both unscrambled; or 'simplicial' (at most 16 variables, 14 past the first triangulation), the box cut into cells that are triangulated with a centre each.
 - `workers` (default `1`): Must be 1: the points are always evaluated on every core, or on the GPU, and the count never changes the answer.
 - `maxiter` (default `0`): A local search's most iterations; 0 is L-BFGS-B's own.
@@ -25691,9 +25703,9 @@ Bounds(; lb = nothing, ub = nothing, keep_feasible = Mojolearn._UNSET, device = 
 """
     LinearConstraint(A; lb, ub, keep_feasible, device, kwargs...)
 
-The constraint lb <= A x <= ub as the rows minimize takes as constraints with 'SLSQP' and 'trust-constr' (SciPy's LinearConstraint), float32: (k, n + 2), each row its type (0 for a x = b, 1 for a x >= b), the n coefficients a, and b. A row of A with lb = ub gives one equality, a row with one finite side one inequality, with two finite sides two. lb, ub and keep_feasible are one value or one a row of A. Where keep_feasible is true the type of an inequality is 2: minimize's 'trust-constr' then accepts no iterate that does not meet it, and x0 must meet it; 'SLSQP' does not hold it, says so and, as SciPy's, refuses such an x0; 'COBYLA' and 'COBYQA' do not hold it and say so. An equality is never held so (its type is -1, which is solved as 0). A constraint that is not linear is a program: minimize's eq_constraint and ineq_constraint, or differential_evolution's constraints=(fun, lb, ub). Example: LinearConstraint([[1, 1]], 1, 1) is ((0, 1, 1, 1),). Difference from SciPy: it is the array itself, not an object.
+The constraint lb <= A x <= ub as the rows minimize takes as constraints with 'SLSQP' and 'trust-constr' (SciPy's LinearConstraint), float32: (k, n + 2), each row its type (0 for a x = b, 1 for a x >= b), the n coefficients a, and b. A row of A with lb = ub gives one equality, a row with one finite side one inequality, with two finite sides two. lb, ub and keep_feasible are one value or one a row of A. A sparse A gives the rows as a sparse matrix, which minimize takes too. Where keep_feasible is true the type of an inequality is 2: minimize's 'trust-constr' then accepts no iterate that does not meet it, and x0 must meet it; 'SLSQP' does not hold it, says so and, as SciPy's, refuses such an x0; 'COBYLA' and 'COBYQA' do not hold it and say so. An equality is never held so (its type is -1, which is solved as 0). A constraint that is not linear is a program: minimize's eq_constraint and ineq_constraint, or differential_evolution's constraints=(fun, lb, ub). Example: LinearConstraint([[1, 1]], 1, 1) is ((0, 1, 1, 1),). Difference from SciPy: it is the array itself, not an object.
 
-- `A`: an array (F32). The matrix, (m, n), or one row, (n,).
+- `A`: an array (F32). The matrix, (m, n), an array or a sparse matrix, or one row, (n,).
 - `lb`: an array (F32), optional. The lower sides; None is -inf.
 - `ub`: an array (F32), optional. The upper sides; None is inf.
 - `keep_feasible` (default `nothing`): True, or one word a row of A: 'trust-constr' keeps every iterate inside those rows' lb and ub. None is SciPy's False.
@@ -25701,7 +25713,7 @@ The constraint lb <= A x <= ub as the rows minimize takes as constraints with 'S
 
 Returns its output, or a NamedTuple of its outputs by name (constraints).
 
-- returns `constraints`: The rows, (k, n + 2).
+- returns `constraints`: The rows, (k, n + 2): an array, or a CSR matrix where A is sparse.
 """
 LinearConstraint(A; lb = nothing, ub = nothing, keep_feasible = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_optimize_LinearConstraint, (A = A, lb = lb, ub = ub), (keep_feasible = keep_feasible, device = device), kwargs)
 
@@ -30239,7 +30251,7 @@ The false-alarm probability of Lomb-Scargle peak heights, as astropy's LombScarg
 - `normalization` (default `"standard"`): The normalization of power: 'standard', 'model', 'log' or 'psd'.
 - `frequency_unit` (default `"angular"`): 'angular' (default) or 'cycles': the unit of fmax.
 - `n_bootstraps` (default `1000`): How many series method='bootstrap' draws.
-- `random_seed` (default `nothing`): The seed of method='bootstrap''s draws; None uses 0, so calls repeat.
+- `random_seed` (default `nothing`): The seed of method='bootstrap''s draws; None uses 0, so calls repeat. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (false_alarm_probability).

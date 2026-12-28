@@ -5,13 +5,13 @@ function varargout = ballistic_trajectory(varargin)
 %     r0: an array (F32). The starting position of each body (m), (bodies, 3), or one of 3 values.
 %     v0: an array (F32). The starting velocity of each body (m / s), in the shape of r0.
 %     t_eval: an array (F32). The times at which the state is given (s), increasing.
-%     method: The integrator: 'RK45', 'RK4', 'leapfrog' or 'yoshida4' (str, default "RK45").
+%     method: The integrator: solve_ivp's 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA', whose steps the tolerances choose, or 'RK4', 'leapfrog' or 'yoshida4', whose step is dt (str, default "RK45").
 %     t0: The time of r0, v0 (s) (float, default 0.0).
-%     dt: The fixed step (s) of 'RK4', 'leapfrog' and 'yoshida4', positive; None for 'RK45' (float|None, default null).
-%     rtol: RK45's relative tolerance, positive (float, default 0.001).
-%     atol: RK45's absolute tolerance, non-negative (float, default 1e-06).
-%     max_step: RK45's largest step (s), positive (float, default Inf).
-%     first_step: RK45's first step (s), positive; None: SciPy's select_initial_step (float|None, default null).
+%     dt: The fixed step (s) of 'RK4', 'leapfrog' and 'yoshida4', positive; None for the other methods (float|None, default null).
+%     rtol: The relative tolerance of solve_ivp's methods, positive (float, default 0.001).
+%     atol: The absolute tolerance of solve_ivp's methods, non-negative (float, default 1e-06).
+%     max_step: The largest step (s) of solve_ivp's methods, positive (float, default Inf).
+%     first_step: The first step (s) of solve_ivp's methods, positive; None: SciPy's choice (float|None, default null).
 %     max_steps: The most steps of one body, at least 1 (int, default 100000).
 %     g: Uniform gravity along -z (m / s^2) (float, default 9.80665).
 %     ballistic_coefficient: Cd A / m (m^2 / kg), non-negative; 0: no drag (float, default 0.0).

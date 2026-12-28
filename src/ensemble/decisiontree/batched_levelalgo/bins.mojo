@@ -183,21 +183,7 @@ def _quantize(value: Float32, scale: Float32) -> Int32:
     return Int32(value * scale)
 
 
-@always_inline
-def _dequantize_wide(raw: Int64, scale: Float32) -> Float32:
-    """`_dequantize` for a value that has already been SUBTRACTED at
-    storage width. `Int32 - Int32` can leave the type (labels may be
-    negative, so the two operands can straddle zero), hence Int64 in and
-    exactly one rounding out."""
-    return Float32(Int(raw)) / scale
-
-
-@always_inline
-def _dequantize(raw: Int32, scale: Float32) -> Float32:
-    """Fixed-point back to a real. The division is EXACT: `choose_scale`
-    snaps the scale down to a power of two, so only the `Int32 -> Float32`
-    conversion rounds, and only above 2^24."""
-    return Float32(Int(raw)) / scale
+from ensemble.gain_words import dequantize as _dequantize, dequantize_wide as _dequantize_wide  # the host column's too
 
 
 # -------------------------------------------------------------------- trait --

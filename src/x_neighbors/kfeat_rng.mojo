@@ -41,6 +41,7 @@ Nothing here imports a GPU module, so the CPU-only host binding compiles it
 """
 
 from checks.numerics import ftz, identical_mul
+from core.splitmix64 import splitmix64_finalizer
 from x_neighbors.items import FP, IP, skew_weights_item
 
 # lane cpu3-python (2026-10-04): FAST takes the counter
@@ -66,19 +67,10 @@ comptime KFEAT_TWO_M24 = Float32(5.9604644775390625e-08)
 
 
 @always_inline
-def kfeat_mix64(x0: UInt64) -> UInt64:
-    """SplitMix64's output function."""
-    var z = x0
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    return z ^ (z >> 31)
-
-
-@always_inline
 def kfeat_draw(seed: UInt32, stream: UInt32, t: Int) -> UInt64:
     """Draw `t` of stream `stream` under `seed`: a pure function."""
-    var key = kfeat_mix64(UInt64(seed) ^ (UInt64(stream) << 32) ^ KFEAT_KEY_SALT)
-    return kfeat_mix64(key + UInt64(t + 1) * KFEAT_GOLDEN)
+    var key = splitmix64_finalizer(UInt64(seed) ^ (UInt64(stream) << 32) ^ KFEAT_KEY_SALT)
+    return splitmix64_finalizer(key + UInt64(t + 1) * KFEAT_GOLDEN)
 
 
 @always_inline

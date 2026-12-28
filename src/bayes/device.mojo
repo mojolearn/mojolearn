@@ -21,7 +21,6 @@ Module state: the binding's DeviceContext slot (`_BAYES_DEVCTX_SLOT`, one per ti
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
-from core.transfer import transfer_upload_ptr
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from bayes.common import F32P, I64P, fp
 from bayes.models import MODEL_MVN, MODEL_MAX_SITES, model_data_words, constrain_body
@@ -99,36 +98,7 @@ def k_final(plan: I64P, ws: F32P, pos: F32P, step: F32P, invm: F32P, status: F32
 # ================================================================ transfers
 
 
-def _up_f(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.float32]:
-    """`n` host float32 words at `addr` (a buffer the door or the run owns for the call) in a new device buffer."""
-    return transfer_upload_ptr[DType.float32](
-        ctx, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr), n, max(n, 1),
-    )
-
-
-def _up_i(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.int64]:
-    return transfer_upload_ptr[DType.int64](
-        ctx, MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=addr), n, max(n, 1),
-    )
-
-
-def _down_f(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], offset: Int, n: Int, addr: Int) raises:
-    """Words [offset, offset + n) of `buf` into the host buffer at `addr`; waits."""
-    if n <= 0:
-        return
-    var view = buf.create_sub_buffer[DType.float32](offset, n)
-    ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr), src_buf=view)
-    ctx.synchronize()
-    _ = view^
-
-
-def _down_i(ctx: DeviceContext, buf: DeviceBuffer[DType.int64], offset: Int, n: Int, addr: Int) raises:
-    if n <= 0:
-        return
-    var view = buf.create_sub_buffer[DType.int64](offset, n)
-    ctx.enqueue_copy(dst_ptr=MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=addr), src_buf=view)
-    ctx.synchronize()
-    _ = view^
+from core.array_copy_device import array_down, array_up  # one array of a call, of any element type
 
 
 # ================================================================ the device column
@@ -168,10 +138,10 @@ def run_device(address: Int, count: Int) raises:
     var d = pl.d
     var kept = pl.kept
     var draws = chains * kept
-    var plan = _up_i(ctx, Int(q.plan.unsafe_ptr()), PL_COUNT)
-    var a = _up_f(ctx, q.a, model_data_words(pl.kind, pl.n, pl.p, False))
-    var b = _up_f(ctx, b_addr, model_data_words(pl.kind, pl.n, pl.p, True))
-    var init = _up_f(ctx, q.init, chains * d if q.init != 0 else 0)
+    var plan = array_up[DType.int64](ctx, Int(q.plan.unsafe_ptr()), PL_COUNT)
+    var a = array_up[DType.float32](ctx, q.a, model_data_words(pl.kind, pl.n, pl.p, False))
+    var b = array_up[DType.float32](ctx, b_addr, model_data_words(pl.kind, pl.n, pl.p, True))
+    var init = array_up[DType.float32](ctx, q.init, chains * d if q.init != 0 else 0)
     var ws = ctx.enqueue_create_buffer[DType.float32](max(chains * pl.stride, 1))
     var out_u = ctx.enqueue_create_buffer[DType.float32](max(draws * d, 1))
     var ef = ctx.enqueue_create_buffer[DType.float32](max(EF_COUNT * draws, 1))
@@ -193,11 +163,11 @@ def run_device(address: Int, count: Int) raises:
         )
         for t in range(MODEL_MAX_SITES):  # small-loop(the four sites: one download each)
             if q.size[t] > 0 and q.site[t] != 0:
-                _down_f(ctx, sites, off[t], draws * q.size[t], q.site[t])
+                array_down(ctx, sites, off[t], draws * q.size[t], q.site[t])
         for f in range(EF_COUNT):  # small-loop(the float extra fields: one download each)
-            _down_f(ctx, ef, f * draws, draws, q.ef[f])
+            array_down(ctx, ef, f * draws, draws, q.ef[f])
         for f in range(EI_COUNT):  # small-loop(the integer extra fields: one download each)
-            _down_i(ctx, ei, f * draws, draws, q.ei[f])
+            array_down(ctx, ei, f * draws, draws, q.ei[f])
     var pos = ctx.enqueue_create_buffer[DType.float32](max(chains * d, 1))
     var step = ctx.enqueue_create_buffer[DType.float32](max(chains, 1))
     var mass_words = chains * d * (d if pl.dense else 1)  # each chain's inverse mass: its diagonal or its matrix
@@ -208,10 +178,10 @@ def run_device(address: Int, count: Int) raises:
         grid_dim=(_grid(chains), 1, 1), block_dim=(BAYES_TPB, 1, 1),
     )
     var status = List[Float32](length=max(chains, 1), fill=Float32(0.0))
-    _down_f(ctx, pos, 0, chains * d, q.out_pos)
-    _down_f(ctx, step, 0, chains, q.out_step)
-    _down_f(ctx, invm, 0, mass_words, q.out_invm)
-    _down_f(ctx, stat, 0, chains, Int(status.unsafe_ptr()))
+    array_down(ctx, pos, 0, chains * d, q.out_pos)
+    array_down(ctx, step, 0, chains, q.out_step)
+    array_down(ctx, invm, 0, mass_words, q.out_invm)
+    array_down(ctx, stat, 0, chains, Int(status.unsafe_ptr()))
     status_check(fp(Int(status.unsafe_ptr())), chains)
     # every buffer a queued launch read stays named until the downloads above waited
     _ = plan^

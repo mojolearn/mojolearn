@@ -24,12 +24,11 @@ only, quality on the board's rel_fro / max_rel_diff column.
   (_PF, the next slab's register prefetch, was deleted 2026-10-10: see the TOMBSTONE below.)"""
 from max.gpu import block_idx, thread_idx
 from std.memory import stack_allocation
-from std.ffi import external_call
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
-from core.apple_air import simdgroup_load_legacy_air
+from core.apple_air import simdgroup_load_t as _mm_load_t, simdgroup_mma as _mm_mma
 from checks.numerics import ftz
 from sequence.moe_act import moe_act
 from sequence.ops import FP, ld, mul, st
@@ -71,31 +70,6 @@ comptime MM_AST = MM_BM + 4
 comptime MM_BST = MM_KB + 4
 
 comptime _M64 = SIMD[DType.float32, 64]
-comptime _V2 = SIMD[DType.int64, 2]
-
-
-@always_inline
-def _mm_load_t(
-    p: Pointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
-    stride: Int,
-) -> _M64:
-    """Fragment M[r][c] = p[c * stride + r] (gemm_identical `_amma_load_t`)."""
-    comptime if simdgroup_load_legacy_air():
-        return external_call["air.simdgroup_matrix_8x8_load.v64f32.p3f32", _M64](
-            p, Int64(stride), _V2(0, 0), True
-        )
-    else:
-        return external_call["air.simdgroup_matrix_8x8_load.v64f32.p3f32", _M64](
-            p, _V2(Int64(stride), 8), _V2(Int64(stride), 1), _V2(0, 0)
-        )
-
-
-@always_inline
-def _mm_mma(a: _M64, b: _M64, c: _M64) -> _M64:
-    return external_call[
-        "air.simdgroup_matrix_8x8_multiply_accumulate.v64f32.v64f32.v64f32.v64f32",
-        _M64,
-    ](a, b, c)
 
 
 def moe_mma_blocks(n_pairs: Int, n_experts: Int, n_out: Int, bn: Int) -> Int:

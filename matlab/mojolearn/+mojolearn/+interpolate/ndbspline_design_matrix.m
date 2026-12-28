@@ -4,7 +4,7 @@ function varargout = ndbspline_design_matrix(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     xvals: an array (F64). The points, (m, D).
 %     t: an array (F64), or a cell of them. The knots: a tuple of one non-decreasing array an axis, or one array with a row an axis, the shorter ones filled up with NaN.
-%     k: an array (I64). The degree of each axis, or one for all of them; at most 15.
+%     k: an array (I64). The degree of each axis, or one for all of them.
 %     extrapolate: Beyond an axis's domain: True or None the end pieces, False NaN (bool|None, default true).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: data, indices, indptr, shape

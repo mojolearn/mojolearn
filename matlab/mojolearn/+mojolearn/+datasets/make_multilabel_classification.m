@@ -1,6 +1,6 @@
 function varargout = make_multilabel_classification(varargin)
-%MAKE_MULTILABEL_CLASSIFICATION  A random multilabel problem of word counts, as sklearn.datasets.make_multilabel_classification: a sample's number of labels is Poisson with mean n_labels (kept to n_classes at most), its labels are drawn by the class probabilities, its length is Poisson with mean length, and its words are drawn from the word laws of its labels. Returns (X, Y): X float32 counts of shape (n_samples, n_features), Y int64 indicators of shape (n_samples, n_classes); return_distributions=True adds p_c, (n_classes,), and p_w_c, (n_features, n_classes). The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. sparse=True returns X, and return_indicator='sparse' Y, as a CSR matrix. Example: X, Y = make_multilabel_classification(n_samples=200, n_classes=4, random_state=0).
-%   [X, Y, p_c, p_w_c] = mojolearn.datasets.make_multilabel_classification(n_samples, n_features, Name, Value, ...)
+%MAKE_MULTILABEL_CLASSIFICATION  A random multilabel problem of word counts, as sklearn.datasets.make_multilabel_classification: a sample's number of labels is Poisson with mean n_labels (kept to n_classes at most), its labels are drawn by the class probabilities, its length is Poisson with mean length, and its words are drawn from the word laws of its labels. Returns (X, Y): X float32 counts of shape (n_samples, n_features), Y int64 indicators of shape (n_samples, n_classes); return_distributions=True adds p_c, (n_classes,), and p_w_c, (n_features, n_classes). The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. sparse=True returns X, and return_indicator='sparse' Y, as a CSR matrix; return_indicator=False returns Y as a list with each sample's labels. Example: X, Y = make_multilabel_classification(n_samples=200, n_classes=4, random_state=0).
+%   [X, Y, Y_lists, p_c, p_w_c] = mojolearn.datasets.make_multilabel_classification(n_samples, n_features, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n_samples: The number of samples (int, default 100).
 %     n_features: The number of words (int, default 20).
@@ -9,13 +9,14 @@ function varargout = make_multilabel_classification(varargin)
 %     length: The mean number of words of a sample (the sum of its row of X) (int, default 50).
 %     allow_unlabeled: Whether a sample may have no label (bool, default true).
 %     sparse: Return X as a CSR matrix (bool, default false).
-%     return_indicator: 'dense' (or True) returns Y as an indicator matrix, 'sparse' as a CSR one. False, scikit-learn's list of label lists, is refused (str|bool, default "dense").
+%     return_indicator: 'dense' (or True) returns Y as an indicator matrix, 'sparse' as a CSR one, and False as a list with each sample's labels, ascending (str|bool, default "dense").
 %     return_distributions: Also return the class probabilities and the word probabilities of each class (bool, default false).
 %     random_state: Seed of the draws. None (the default) is the fixed seed 0, so an unseeded call returns the same data every time; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     device: Where the data are made: 'gpu', 'cpu', or None for the GPU when there is one. The bits are the same (str|None, default null).
-%   Outputs, in this order: X, Y, p_c, p_w_c
+%   Outputs, in this order: X, Y, Y_lists, p_c, p_w_c
 %     X: The word counts, (n_samples, n_features): a dense array, or a CSR matrix with sparse=True.
 %     Y: 1 where the sample has the label, (n_samples, n_classes): a dense array, or a CSR matrix with return_indicator='sparse'.
+%     Y_lists: With return_indicator=False, in the place of Y: a list with each sample's labels, ascending.
 %     p_c: The probability of each class, (n_classes,); with return_distributions=True only.
 %     p_w_c: The probability of each word given each class, (n_features, n_classes); with return_distributions=True only.
 %

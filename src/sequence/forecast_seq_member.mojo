@@ -338,12 +338,7 @@ def _name(slot: _SlotP) -> String:
     return String("{estimator}")
 
 
-def _option_count(call: _CallP) -> Int:
-    """The number of this call's option words (MEMBER_FIT_OPTIONS: the method's keywords packed by the schema), 0
-    when it carries none."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params:
-        return 0
-    return call[].param_count
+from core.member_call_words import member_option_count as _option_count
 
 
 def _no_attribute(name: String) -> String:

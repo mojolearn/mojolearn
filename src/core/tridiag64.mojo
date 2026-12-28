@@ -55,6 +55,7 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, dadd, dsub, dmul, ddiv, dsqrt, dlt, dle, dgt, dge, deq, dneg, dabs,
     dfrom_int, dmax,
 )
+from core.splitmix64 import mix31_pair
 
 comptime T64W = MutPointer[UInt64, MutAnyOrigin]
 
@@ -152,11 +153,7 @@ def t64_eig_unit(d: T64W, e: T64W, n: Int, j: Int) -> D64:
 def t64_hash_start(t: Int, p: Int) -> D64:
     """Member p's start word at point t (p >= 1): a fixed integer hash of (t, p) (a 64-bit multiply-xorshift mix,
     the same integer words on every column) to 20 bits, mapped to [-1/2, 1/2) exactly."""
-    var h = UInt64(t) * UInt64(0x9E3779B97F4A7C15) + UInt64(p) * UInt64(0xBF58476D1CE4E5B9)
-    h = h ^ (h >> 31)
-    h = h * UInt64(0x94D049BB133111EB)
-    h = h ^ (h >> 29)
-    var k = Int(h >> 44)  # 20 bits
+    var k = Int(mix31_pair(UInt64(t), UInt64(p)) >> 44)  # 20 bits
     return dsub(dmul(dfrom_int(k), T64_HASH_SCALE), D64_HALF)
 
 

@@ -20,7 +20,7 @@ session's (core/session_queue.mojo), as the solvers do. Only a GPU library's cod
 CARE: once per call, nothing inside an iteration. A lent array is never written: a scaled matrix is a copy. No state."""
 from std.atomic import Atomic
 from std.memory import bitcast
-from max.gpu import block_dim, block_idx, thread_idx
+from core.launch_words import launch_tid as _gid
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_lent import device_view, lent_home
 from core.device_write import DEVICE_ARRAY_BIT, on_device
@@ -52,11 +52,6 @@ comptime _DESC_DTYPE = 5
 comptime _DESC_WORDS = 12
 #: the magnitude bits of an infinity: a NaN's are above them, a finite word's below
 comptime _INFINITE = Int32(0x7F800000)
-
-
-@always_inline
-def _gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
 
 
 @always_inline

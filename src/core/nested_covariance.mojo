@@ -20,7 +20,7 @@ calling convention, which carries addresses and no Mojo reference.)
 
 A leaf: no member, no route. One late-entry read (a lock and a scan of a few entries) per fit, never per row or class."""
 from core.entry_table import EntryRef, entry_ref_call
-from core.member_abi import MemberMatrix, MEMBER_SCOPE_NONE
+from core.member_abi import MemberMatrix
 from core.member_late_entry import member_late_entry
 
 #: the late-bound slot's key (core/nested_clusterer.mojo NESTED_CLUSTERER_LATE_KEY names the others)
@@ -30,10 +30,10 @@ comptime NESTED_COVARIANCE_FIT = 1
 
 
 struct NestedCovarianceFit(Movable):
-    """One request: the estimator (`family`, `kind`, its NEW `words`), the holder's whole float32 `x` with the resident
-    scope and pin it was offered under, and the groups of rows: group g's row numbers in `x` are `rows[starts[g] ..
-    starts[g + 1])`. Or, with `blocks` above 0 and no row numbers, `x` is that many groups of equal size one after the
-    other, of which the estimator, a MinCovDet of contamination word -1, gives the raw covariances; it may then stand on
+    """One request: the estimator (`family`, `kind`, its NEW `words`), the holder's whole float32 `x`, and the groups of rows:
+    group g's row numbers in `x` are `rows[starts[g] .. starts[g + 1])`, or, on a GPU column, group g's rows are the hand-off
+    slot `slots[g]`, which the holder keeps to the end of the call. Or, with `blocks` above 0 and no row numbers, `x` is that
+    many groups of equal size one after the other, of which the estimator, a MinCovDet of contamination word -1, gives the raw covariances; it may then stand on
     this library's device (`home` MEMBER_HOME_DEVICE, `data` its address, every word written: the samples of
     signal/csp.mojo). The answer: the groups' d x d matrices one after the other in `covariances`, the fits' notice words
     in `notices`."""
@@ -41,10 +41,9 @@ struct NestedCovarianceFit(Movable):
     var kind: Int
     var words: List[Float64]
     var x: MemberMatrix
-    var scope: Int
-    var pin: Int
     var rows: List[Int32]
     var starts: List[Int32]
+    var slots: List[MemberMatrix]
     var blocks: Int
     var covariances: List[Float32]
     var notices: List[Float64]
@@ -54,10 +53,9 @@ struct NestedCovarianceFit(Movable):
         self.kind = kind
         self.words = words^
         self.x = x
-        self.scope = MEMBER_SCOPE_NONE
-        self.pin = 0
         self.rows = List[Int32]()
         self.starts = List[Int32]()
+        self.slots = List[MemberMatrix]()
         self.blocks = 0
         self.covariances = List[Float32]()
         self.notices = List[Float64]()
@@ -66,8 +64,6 @@ struct NestedCovarianceFit(Movable):
 def nested_covariances(mut ask: NestedCovarianceFit) raises:
     """`ask`'s estimator fitted on each of its groups, the answer into `ask`. The estimator's refusal is raised in its own
     words."""
-    var groups = ask.blocks if ask.blocks > 0 else max(len(ask.starts) - 1, 0)
-    ask.covariances = List[Float32](length=groups * ask.x.cols * ask.x.cols, fill=Float32(0))
     var entry = EntryRef(member_late_entry(NESTED_COVARIANCE_LATE_KEY, String("nested covariance estimator")), 0)
     var request: List[Int] = [Int(MutPointer(to=ask))]
     _ = entry_ref_call(entry, NESTED_COVARIANCE_FIT, request, List[Int](), List[Float64]())

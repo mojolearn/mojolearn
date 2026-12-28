@@ -30,15 +30,14 @@ This block and the "SWEPT" block under each heading are the state; where older t
 | 284 verify tests that state a number without saying how it was worked out (`tools/ops/check_verify_test_words_allow.txt`) | C 8 | `test-derivations` |
 | the endpoints no test judges (370 before w1020 merges) and an arm for each operation of the coverage tests | C | `coverage-closing` |
 | audits against statsmodels, CatBoost, Hugging Face, LAMB and Lion | B 6 | `reference-audits` |
-| three score functions. (Monotone methods 'intermediate' and 'advanced': written by lane w1074, not compiled, not run; 'advanced' is UNCONFIRMED against LightGBM until the questions of `MONOTONE_METHODS_0.9.2.md` are answered) | B 5 | `boosting-parameters` |
-| the scikit-learn boosting classes: losses 'exponential', 'huber' and 'gamma', fractions, `categorical_features`, `class_weight` (new: refused at the fit, in no table) | B 5 | `hist-gradient-boosting`, after `boosting-parameters` |
+| three score functions; `rsm` below 1 under `grow_policy='SymmetricTree'`, `use_pointwise_searcher`, `boosting_type='Ordered'`, OrderedRMSE and the feature-frequency class (refused in words; `~/mojolearn-evidence/w1074a/left.txt` item A). (Monotone methods 'intermediate' and 'advanced': written by lane w1074 and audit w1074a from LightGBM's source, not compiled, not run; to be confirmed against lightgbm 4.7.0 by `~/mojolearn-evidence/w1074/needs.txt` item 7) | B 5 | `boosting-parameters` |
+| the scikit-learn boosting classes: losses 'exponential', 'huber' and 'gamma', fractions, `class_weight` (new: refused at the fit, in no table) | B 5 | `hist-gradient-boosting`, after `boosting-parameters` |
 | multilabel MLPs, causal, inference and generation arguments refused at run time; stale rows of the 39 `NOT_IMPLEMENTED.tsv` files (new) | B 5 | `runtime-refusals` |
 | criterion 'absolute_error' of the trees and forests (new) | B 5 | `absolute-error-trees` |
 | `signal.covariances` 'sch', 'hub', 'stu', 'tyl'; CSP's estimator arguments (new) | B 5 | `signal-covariances`, after w1037 |
 | VAR's and ARIMA's trends, GARCH's laws, means and powers (new) | B 5 | `econometrics-parameters` |
 | fourteen function arguments the library can answer (sparse answers, `axis`, `iqr`, HC2 and HC3, `special.round`, ..); an inner NUL read from an `.h5ad` file: all written by w1046, none compiled or run. What is left: its tests' first run | B 5, H | `small-refusals` |
 | a supervised fit's X and y, and a sparse connectivity, on the device; the one-program ridge of `fast` on Apple, whose table no library publishes | E0, H | `supervised-device-fits`, after w1027 |
-| host passes inside GPU fits: class grouping, covariance matrices, label coding, `_by_columns`, `_in_order`, `_state_field` | E2 | `host-passes`, after w1027 |
 | embeddings and mixtures of experts: `sparse` in a Program, the `fast` upload, four activations, ids without a version (new) | E0 | `nn-leftovers`, after w1040 |
 | metrics and scorers: float32 counts, host loops, warnings | E0 | `metrics-leftovers`, after w1034 |
 | 259 deprecated pointer forms; the member's internal words in refusals; the wave's unread host loads | F | `text-and-forms` |

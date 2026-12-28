@@ -53,7 +53,7 @@ is the CPU column's; it keeps the walk).
 """
 
 from std.atomic import Atomic
-from max.gpu import block_dim, block_idx, thread_idx
+from core.launch_words import launch_tid as _gid
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from core.transfer import TRANSFER_TIER_IDENTICAL, transfer_download_f32_list, transfer_download_list
 
@@ -87,11 +87,6 @@ writes integers (or one float per slot from one thread)."""
 comptime I32P = MutPointer[Int32, MutAnyOrigin]
 comptime U32P = MutPointer[UInt32, MutAnyOrigin]
 comptime F32P = MutPointer[Float32, MutAnyOrigin]
-
-
-@always_inline
-def _gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
 
 
 def td_grid(n: Int) -> Int:

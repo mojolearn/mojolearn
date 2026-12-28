@@ -4,7 +4,7 @@ function varargout = ndbspline_fit(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     t: an array (F64), or a cell of them. The knots: a tuple of one non-decreasing array an axis, or one array with a row an axis, the shorter ones filled up with NaN.
 %     c: an array (F64). The coefficients, (n1, ..., nD, ...): n B-splines along each axis, then any axes of values.
-%     k: an array (I64). The degree of each axis, or one for all of them; at most 15.
+%     k: an array (I64). The degree of each axis, or one for all of them.
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: t, c, k
 %     t: The knots, a row an axis.

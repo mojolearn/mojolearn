@@ -9,7 +9,7 @@ function varargout = power(varargin)
 %     vectorized: How SciPy calls a function given for the statistic or the test. True, False and None are accepted and change nothing: a named one is always computed over all the samples at once (bool|None, default null).
 %     n_resamples: How many samples (or pairs of them) are drawn (int, default 10000).
 %     batch: SciPy's bound of the samples held in memory at once. The library sets its own; the answer does not depend on it (int|None, default null).
-%     kwargs: SciPy's keywords for the test, a number each: popmean (ttest_1samp) and equal_var (ttest_ind). A keyword the test does not have is dropped, as SciPy drops it, and so are a distribution's loc and scale, which are args' and args2's (dict|None, default null).
+%     kwargs: SciPy's keywords for the test, a number each: popmean (ttest_1samp), equal_var and trim (ttest_ind; with trim it is Yuen's test) and keepdims (every test but pearsonr: power then says of each sample drawn whether its p-value is below the level, and pvalues has a last axis of length 1, as SciPy's answer without batch). A keyword the test does not have is dropped, as SciPy drops it, and so are a distribution's loc and scale, which are args' and args2's (dict|None, default null).
 %     alternative: The alternative hypothesis: 'two-sided', 'less' or 'greater' (str, default "two-sided").
 %     popmean: ttest_1samp's mean under the null hypothesis, as kwargs' popmean; the other tests have none, and it changes nothing there, as in SciPy (int|float, default 0.0).
 %     args: The distribution's shape parameters, then optionally its loc and scale (tuple|list, default []).

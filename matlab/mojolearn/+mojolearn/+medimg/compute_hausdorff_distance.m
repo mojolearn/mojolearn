@@ -5,7 +5,7 @@ function varargout = compute_hausdorff_distance(varargin)
 %     y_pred: an array (F32/U8). One-hot prediction.
 %     y: an array (F32/U8). One-hot ground truth.
 %     include_background: Keep the first channel (bool, default false).
-%     distance_metric: Only 'euclidean' is computed ('chessboard' and 'taxicab' are refused) (str, default "euclidean").
+%     distance_metric: 'euclidean', 'chessboard' (the largest number of steps along an axis) or 'taxicab' (the steps along all of them); the last two count elements and do not read spacing (str, default "euclidean").
 %     percentile: A percentile of the distances in [0, 100] instead of the maximum (int|float|None, default null).
 %     directed: Only the prediction-to-truth direction (bool, default false).
 %     spacing: The voxel spacing: one number for every spatial axis, or a sequence of one per spatial axis (None: 1). The value's kind decides: a one-element sequence for two spatial axes is refused, as Python refuses it (int|float|list|tuple|None, default null).

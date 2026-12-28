@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 468695381203511316LL
+#define MOJOLEARN_SCHEMA_HASH 457894950581424313LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -3899,7 +3899,7 @@
  *   do_early_stopping_     MOJOLEARN_BLOCK_FAMILY+13 scalar F64
  *   train_score_           MOJOLEARN_BLOCK_FAMILY+11 [t] F64
  *   validation_score_      MOJOLEARN_BLOCK_FAMILY+12 [t] F64
- *   is_categorical_        a constant scalar F64
+ *   is_categorical_        MOJOLEARN_BLOCK_FAMILY+14 [d] F64
  *   numeric_mode_          a constant scalar text
  *   model_                 MOJOLEARN_BLOCK_FAMILY+8 scalar text
  */
@@ -3946,7 +3946,7 @@
  *   do_early_stopping_     MOJOLEARN_BLOCK_FAMILY+13 scalar F64
  *   train_score_           MOJOLEARN_BLOCK_FAMILY+11 [t] F64
  *   validation_score_      MOJOLEARN_BLOCK_FAMILY+12 [t] F64
- *   is_categorical_        a constant scalar F64
+ *   is_categorical_        MOJOLEARN_BLOCK_FAMILY+14 [d] F64
  *   numeric_mode_          a constant scalar text
  *   model_                 MOJOLEARN_BLOCK_FAMILY+8 scalar text
  */

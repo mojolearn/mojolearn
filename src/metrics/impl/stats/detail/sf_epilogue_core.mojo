@@ -41,6 +41,7 @@ binding import it); the kernels and device entries are sf_epilogue.mojo.
 from std.memory import bitcast
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from metrics.score_words import n_c_two
 from core.soft_f64 import (
     SF64_ZERO, SF64_ONE, _norm_round_pack, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_fma, sf64_neg, sf64_log,
 )
@@ -98,10 +99,8 @@ def mi_term(cij: Int, ab: Int, size: Int) -> UInt64:
 
 @always_inline
 def n_c_two_i(v: Int) -> Int:
-    """`nCTwo` (adjusted_rand_index.mojo `n_c_two`)."""
-    if v % 2 != 0:
-        return ((v - 1) >> 1) * v
-    return (v >> 1) * (v - 1)
+    """`nCTwo` of a word-sized count: metrics/score_words.mojo `n_c_two` (Int is 64 bits on every column)."""
+    return Int(n_c_two(Int64(v)))
 
 
 @always_inline

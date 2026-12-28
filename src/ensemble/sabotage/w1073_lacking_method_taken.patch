@@ -1,0 +1,10 @@
+diff --git a/ensemble/meta_admit_vote.mojo b/ensemble/meta_admit_vote.mojo
+--- a/ensemble/meta_admit_vote.mojo
++++ b/ensemble/meta_admit_vote.mojo
+@@ -264,5 +264,5 @@
+         var method = _stack_method(method_text, made[at], classifier)
+-        if method != STACK_PREDICT and not _class_has(made[at], _stack_name(method)):
++        if method < 0 and not _class_has(made[at], _stack_name(method)):  # SABOTAGE w1073-lacking-method-taken: the named method is taken for one the member has
+             return _refused(kind, cap, "ValueError: Underlying estimator " + listed.keys[k] + " does not implement the "
+                             + "method " + _stack_name(method) + ".", made, nested)
+         stack_kinds.append(method)

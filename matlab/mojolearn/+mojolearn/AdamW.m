@@ -1,11 +1,11 @@
 classdef AdamW < mojolearn.Model
-%ADAMW  AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's). Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients.
+%ADAMW  AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's). Parameters are float32, float16 or bfloat16 arrays. A float32 parameter is stepped in float32, and a float64 gradient of one is converted once. A float16 or bfloat16 parameter is stepped as PyTorch steps it: its gradient and state have its dtype, and each operation computes in float32 and rounds to it. A step with max_norm, which clips the gradients in place, takes float32 gradients.
 %
 %   m = mojolearn.AdamW(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
-%     params: float32 parameter arrays, updated in place; or parameter groups; None (an optimizer made without parameters) is a specification for Sequential.configure, whose model supplies them (array|list|None, default null).
+%     params: float32, float16 or bfloat16 parameter arrays, updated in place; or parameter groups; None (an optimizer made without parameters) is a specification for Sequential.configure, whose model supplies them (array|list|None, default null).
 %     lr: Learning rate (float, default 0.001).
 %     betas: Decay rates of the moments, each in [0, 1) (tuple, default [0.9, 0.999]).
 %     eps: Added to sqrt(v) (float, default 1e-08).
@@ -128,10 +128,9 @@ classdef AdamW < mojolearn.Model
 
         function varargout = step(obj, varargin)
             %STEP  The Python method step (keywords: max_norm, closure). Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters in place by the optimizer's rule with its current learning rate, and the step count advances. With `max_norm` the gradients are first clipped in place to that total L2 norm and the norm before clipping is returned as a float; otherwise None is returned. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there.
-            %   params: The registered parameter arrays, float32, in the order of `bind_params`; read and written in
-            %     place.
-            %   grads: One gradient per parameter, in the parameters' order and shapes; clipped in place with
-            %     `max_norm`.
+            %   params: The registered parameter arrays, in the order of `bind_params`; read and written in place.
+            %   grads: One gradient per parameter, in the parameters' order and shapes, of the parameter's own dtype for
+            %     a float16 or bfloat16 one; clipped in place with `max_norm`.
             %   max_norm: Clip the gradients to this total L2 norm before the step and return the norm before clipping;
             %     None: no clipping (float|None, default null).
             %   closure: Must be None: the gradients are given to `step` instead of a function that recomputes the loss
@@ -186,10 +185,9 @@ classdef AdamW < mojolearn.Model
 
         function varargout = add_param_group(obj, varargin)
             %ADD_PARAM_GROUP  The Python method add_param_group (keywords: param_group). Add a parameter group, as PyTorch's `add_param_group`: `param_group` gives the group's options and how many arrays it holds ('params'), `params` the new arrays, which the steps update in place from here on as they do the first parameters (each step's gradients then follow the parameters in this order). The options it does not give are the ones the optimizer was constructed with. The new group's state starts fresh; every other group keeps its own. A parameter already in a group is refused.
-            %   held_params: The registered parameter arrays, float32, in the order of `bind_params`; checked, not
-            %     written.
-            %   params: The new group's parameter arrays, float32; kept by the optimizer for its later steps, which
-            %     write them in place.
+            %   held_params: The registered parameter arrays, in the order of `bind_params`; checked, not written.
+            %   params: The new group's parameter arrays; kept by the optimizer for its later steps, which write them in
+            %     place.
             %   param_group: The group: a ParamGroup with its 'params' count and the options it overrides (in Python,
             %     PyTorch's dict with its own 'params' arrays) (estimator|estimator_list, required).
             %   Returns none: Nothing (None).

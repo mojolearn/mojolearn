@@ -247,8 +247,6 @@ from std.collections import Array
 from max.gpu import block_dim, thread_idx
 from max.gpu.memory import AddressSpace
 
-from checks.numerics import ftz, identical_mul_add
-
 from ensemble.decisiontree.batched_levelalgo.bins import (
     Bin,
     BinScales,
@@ -281,34 +279,13 @@ from ensemble.monotonic_cst import mono_split_ok, mono_value
 # through the same two seams the transcendental-free gains use.
 
 
-@always_inline
-def _ftz_seam[dt: DType, //](x: Scalar[dt]) -> Scalar[dt]:
-    """`numerics.ftz` for a generic-dtype seam. RF instantiates
-    `dtype = float32` everywhere; any other float width passes through
-    untouched (there is no float64 on the device and no ftz model
-    measured for it)."""
-    comptime if dt == DType.float32:
-        return ftz(x.cast[DType.float32]()).cast[dt]()
-    return x
-
-
-@always_inline
-def _mul_add_seam[
-    dt: DType, //
-](a: Scalar[dt], b: Scalar[dt], c: Scalar[dt]) -> Scalar[dt]:
-    """`numerics.identical_mul_add` for a generic-dtype seam; the naive
-    chain in the same operand order for any non-float32 width."""
-    comptime if dt == DType.float32:
-        return identical_mul_add(
-            a.cast[DType.float32](),
-            b.cast[DType.float32](),
-            c.cast[DType.float32](),
-        ).cast[dt]()
-    return a * b + c
-
-
-# Shared body; retain the established local name at every objective call.
-from xtrees.common.tree_math import tree_log as _log_seam
+# THE GAINS' BODIES are ensemble/gain_words.mojo's, the CPU column's too (lane w1078): the seams this file's notes call
+# `_ftz_seam`, `_mul_add_seam` and `_log_seam` (xtrees/common/tree_math.mojo `tree_log`), and each criterion's arithmetic
+# over counts and sums already read. `machine_epsilon` is passed on to ensemble/checks/regression_check.mojo.
+from ensemble.gain_words import (
+    entropy_gain_class, ftz_seam as _ftz_seam, gain_inverse, gain_side_empty, gamma_gain_words, gini_gain_class,
+    inverse_gaussian_gain_words, machine_epsilon, mse_gain_words, poisson_gain_words,
+)
 
 
 # ----------------------------------------------------------------- CRITERION --
@@ -324,29 +301,6 @@ comptime CRITERION_POISSON = Int32(4)
 comptime CRITERION_GAMMA = Int32(5)
 comptime CRITERION_INVERSE_GAUSSIAN = Int32(6)
 comptime CRITERION_END = Int32(7)
-
-
-@always_inline
-def machine_epsilon[dtype: DType]() -> Scalar[dtype]:
-    """`std::numeric_limits<T>::epsilon()`: 2^-(mantissa bits), IEEE-754.
-
-    Device-legal, unlike `nextafter` -- see the note on
-    `RegressionObjectiveFunction.eps_`. Every literal is an exact power of
-    two, so each is exactly representable in its own type and the value is
-    identical to what `nextafter(1, 2) - 1` returns on the host.
-    """
-    comptime if dtype == DType.float32:
-        return Scalar[dtype](1.1920928955078125e-07)  # 2^-23
-    elif dtype == DType.float64:
-        return Scalar[dtype](2.220446049250313e-16)  # 2^-52
-    elif dtype == DType.float16:
-        return Scalar[dtype](0.0009765625)  # 2^-10
-    else:
-        comptime assert False, (
-            "machine_epsilon: no mantissa width recorded for this dtype;"
-            " add it rather than guessing"
-        )
-        return Scalar[dtype](0)
 
 
 # ---------------------------------------------------------------- ObjectiveLike --
@@ -720,52 +674,29 @@ struct ClassificationObjectiveFunction[
         """`objectives.cuh:44-78`. Their last three parameters are unnamed
         -- Gini does not use them -- and are kept so the four gain
         signatures stay interchangeable, as theirs are."""
-        var One = Scalar[Self.dtype](1.0)
         # `:48-50`
         var total_weight = self.WeightAt(hist, n_bins - 1, n_bins)
         var left_weight = self.WeightAt(hist, i, n_bins)
         var right_weight = total_weight - left_weight
 
         # `:52-53`
-        if total_weight <= 0 or left_weight <= 0 or right_weight <= 0:
+        if gain_side_empty(total_weight, left_weight, right_weight):
             return -Scalar[Self.dtype].MAX_FINITE
 
-        # `:55-58`. DEVIATION 405: divisions and products store through
-        # `_ftz_seam` and each accumulation is one `_mul_add_seam` --
-        # comptime no-ops under FAST, the pinned arithmetic under
-        # IDENTICAL. The decomposition preserves their association order.
-        var invLen = _ftz_seam(One / total_weight.cast[Self.dtype]())
-        var invLeft = _ftz_seam(One / left_weight.cast[Self.dtype]())
-        var invRight = _ftz_seam(One / right_weight.cast[Self.dtype]())
+        # `:55-58` (DEVIATION 405: ensemble/gain_words.mojo)
+        var invLen = gain_inverse[Self.dtype](total_weight)
+        var invLeft = gain_inverse[Self.dtype](left_weight)
+        var invRight = gain_inverse[Self.dtype](right_weight)
         var gain = Scalar[Self.dtype](0.0)
 
         # `:60-75`
         for j in range(Int(self.nclasses)):
-            var val_i = Scalar[Self.BinT.weight_dtype](0)
-            var lval_i = hist[
-                unsafe_offset = Int(n_bins) * j + Int(i)
-            ].Weight(self.scales)
-            var lval = _ftz_seam(lval_i.cast[Self.dtype]())
-            # `gain += lval * invLeft * lval * invLen`
-            var l1 = _ftz_seam(lval * invLeft)
-            var l2 = _ftz_seam(l1 * lval)
-            gain = _mul_add_seam(l2, invLen, gain)
-
-            val_i += lval_i
-            var total_sum = hist[
-                unsafe_offset = Int(n_bins) * j + Int(n_bins) - 1
-            ].Weight(self.scales)
-            var rval_i = total_sum - lval_i
-            var rval = _ftz_seam(rval_i.cast[Self.dtype]())
-            # `gain += rval * invRight * rval * invLen`
-            var r1 = _ftz_seam(rval * invRight)
-            var r2 = _ftz_seam(r1 * rval)
-            gain = _mul_add_seam(r2, invLen, gain)
-
-            val_i += rval_i
-            var val = _ftz_seam(val_i.cast[Self.dtype]() * invLen)
-            # `gain -= val * val` -- the negation is a sign flip, exact.
-            gain = _mul_add_seam(-val, val, gain)
+            gain = gini_gain_class(
+                gain,
+                hist[unsafe_offset = Int(n_bins) * j + Int(i)].Weight(self.scales),
+                hist[unsafe_offset = Int(n_bins) * j + Int(n_bins) - 1].Weight(self.scales),
+                invLen, invLeft, invRight,
+            )
 
         return gain
 
@@ -789,64 +720,22 @@ struct ClassificationObjectiveFunction[
         var right_weight = total_weight - left_weight
 
         # `:87-88`
-        if total_weight <= 0 or left_weight <= 0 or right_weight <= 0:
+        if gain_side_empty(total_weight, left_weight, right_weight):
             return -Scalar[Self.dtype].MAX_FINITE
 
-        # `:90-93`. DEVIATION 406: the divisions store through `_ftz_seam`
-        # -- comptime no-ops under FAST, the pinned arithmetic under
-        # IDENTICAL.
+        # `:90-93` (DEVIATION 406: ensemble/gain_words.mojo)
         var gain = Scalar[Self.dtype](0.0)
-        var invLeft = _ftz_seam(
-            Scalar[Self.dtype](1.0) / left_weight.cast[Self.dtype]()
-        )
-        var invRight = _ftz_seam(
-            Scalar[Self.dtype](1.0) / right_weight.cast[Self.dtype]()
-        )
-        var invLen = _ftz_seam(
-            Scalar[Self.dtype](1.0) / total_weight.cast[Self.dtype]()
-        )
-        # `:94-115`. DEVIATION 406: every `raft::log` routes through
-        # `_log_seam` and the arithmetic around it is decomposed in their
-        # association order -- products through `_ftz_seam`, each
-        # accumulation one `_mul_add_seam`. `raft::log(DataT(2))` stays
-        # recomputed per term, where they compute it.
+        var invLeft = gain_inverse[Self.dtype](left_weight)
+        var invRight = gain_inverse[Self.dtype](right_weight)
+        var invLen = gain_inverse[Self.dtype](total_weight)
+        # `:94-115`
         for c in range(Int(self.nclasses)):
-            var val_i = Scalar[Self.BinT.weight_dtype](0)
-            var lval_i = hist[
-                unsafe_offset = Int(n_bins) * c + Int(i)
-            ].Weight(self.scales)
-            if lval_i != 0:
-                var lval = _ftz_seam(lval_i.cast[Self.dtype]())
-                # `gain += log(lval * invLeft) / log(2) * lval * invLen`
-                var larg = _ftz_seam(lval * invLeft)
-                var l1 = _ftz_seam(
-                    _log_seam(larg) / _log_seam(Scalar[Self.dtype](2))
-                )
-                var l2 = _ftz_seam(l1 * lval)
-                gain = _mul_add_seam(l2, invLen, gain)
-
-            val_i += lval_i
-            var total_sum = hist[
-                unsafe_offset = Int(n_bins) * c + Int(n_bins) - 1
-            ].Weight(self.scales)
-            var rval_i = total_sum - lval_i
-            if rval_i != 0:
-                var rval = _ftz_seam(rval_i.cast[Self.dtype]())
-                # `gain += log(rval * invRight) / log(2) * rval * invLen`
-                var rarg = _ftz_seam(rval * invRight)
-                var r1 = _ftz_seam(
-                    _log_seam(rarg) / _log_seam(Scalar[Self.dtype](2))
-                )
-                var r2 = _ftz_seam(r1 * rval)
-                gain = _mul_add_seam(r2, invLen, gain)
-
-            val_i += rval_i
-            if val_i != 0:
-                var val = _ftz_seam(val_i.cast[Self.dtype]() * invLen)
-                # `gain -= val * log(val) / log(2)`
-                var v1 = _ftz_seam(val * _log_seam(val))
-                var v2 = _ftz_seam(v1 / _log_seam(Scalar[Self.dtype](2)))
-                gain = _ftz_seam(gain - v2)
+            gain = entropy_gain_class(
+                gain,
+                hist[unsafe_offset = Int(n_bins) * c + Int(i)].Weight(self.scales),
+                hist[unsafe_offset = Int(n_bins) * c + Int(n_bins) - 1].Weight(self.scales),
+                invLen, invLeft, invRight,
+            )
 
         return gain
 
@@ -1181,7 +1070,7 @@ struct RegressionObjectiveFunction[
     # representable. `regression_check.mojo:492` holds them to `nextafter` ON THE
     # HOST, where it works, so this is checked against the definition it
     # replaced rather than trusted.
-    comptime eps_ = Scalar[Self.dtype](10) * machine_epsilon[Self.dtype]()
+    # The value and its test are ensemble/gain_words.mojo `deviance_label_refused` (lane w1078), the CPU column's too.
 
     @always_inline
     def __init__(
@@ -1237,15 +1126,10 @@ struct RegressionObjectiveFunction[
         var right_weight = parent_weight - left_weight
 
         # `:220-221`
-        if parent_weight <= 0 or left_weight <= 0 or right_weight <= 0:
+        if gain_side_empty(parent_weight, left_weight, right_weight):
             return -Scalar[Self.dtype].MAX_FINITE
 
-        # `:223-231`. DEVIATION 405: each division and product stores
-        # through `_ftz_seam` -- comptime no-ops under FAST, and the
-        # decomposition preserves their association order.
-        var invLen = _ftz_seam(
-            Scalar[Self.dtype](1.0) / parent_weight.cast[Self.dtype]()
-        )
+        # `:223-231` (DEVIATION 405: ensemble/gain_words.mojo)
         var label_sum = _ftz_seam(
             hist[unsafe_offset = Int(n_bins) - 1].LabelSum(
                 self.scales
@@ -1258,24 +1142,7 @@ struct RegressionObjectiveFunction[
         )
         # TOMBSTONE: MOJOLEARN_TREES_T14_EXACT (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-38-trees; code recoverable at 52922acecb.
         # Restore: git apply experiments/removed/MOJOLEARN_TREES_T14_EXACT.expdel2-38-trees.patch; record in docs/TOMBSTONES.md.
-        # `parent_obj = -label_sum * label_sum * invLen`
-        var p1 = _ftz_seam(-label_sum * label_sum)
-        var parent_obj = _ftz_seam(p1 * invLen)
-        # `left_obj = -(l*l) / left_weight`
-        var lsq = _ftz_seam(left_label_sum * left_label_sum)
-        var left_obj = _ftz_seam((-lsq) / left_weight.cast[Self.dtype]())
-        var right_label_sum = _ftz_seam(label_sum - left_label_sum)
-        var rsq = _ftz_seam(right_label_sum * right_label_sum)
-        var right_obj = _ftz_seam(
-            (-rsq) / right_weight.cast[Self.dtype]()
-        )
-        var lr = _ftz_seam(left_obj + right_obj)
-        var gain = _ftz_seam(parent_obj - lr)
-        # `gain *= 0.5 * invLen`
-        var half_inv = _ftz_seam(Scalar[Self.dtype](0.5) * invLen)
-        gain = _ftz_seam(gain * half_inv)
-
-        return gain
+        return mse_gain_words(parent_weight, left_weight, right_weight, label_sum, left_label_sum)
 
     @always_inline
     def PoissonGain[
@@ -1299,15 +1166,12 @@ struct RegressionObjectiveFunction[
         var right_weight = parent_weight - left_weight
 
         # `:243-244`
-        if parent_weight <= 0 or left_weight <= 0 or right_weight <= 0:
+        if gain_side_empty(parent_weight, left_weight, right_weight):
             return -Scalar[Self.dtype].MAX_FINITE
 
         # `:246-249`. DEVIATION 406: stored through `_ftz_seam` (comptime
-        # no-op under FAST) so the `eps_` guards below compare the same
+        # no-op under FAST) so the body's `eps_` guards compare the same
         # bits on every vendor under IDENTICAL.
-        var invLen = _ftz_seam(
-            Scalar[Self.dtype](1) / parent_weight.cast[Self.dtype]()
-        )
         var label_sum = _ftz_seam(
             hist[unsafe_offset = Int(n_bins) - 1].LabelSum(
                 self.scales
@@ -1335,33 +1199,8 @@ struct RegressionObjectiveFunction[
             ]()
         )
 
-        # `:251-253` -- label sum cannot be non-positive
-        if (
-            label_sum <= Self.eps_
-            or left_label_sum <= Self.eps_
-            or right_label_sum <= Self.eps_
-        ):
-            return -Scalar[Self.dtype].MAX_FINITE
-
-        # `:255-259`. DEVIATION 406: every `raft::log` routes through
-        # `_log_seam` and the arithmetic around it is decomposed in their
-        # association order, each argument and product stored through
-        # `_ftz_seam`.
-        var parg = _ftz_seam(label_sum * invLen)
-        var parent_obj = _ftz_seam(-label_sum * _log_seam(parg))
-        var larg = _ftz_seam(
-            left_label_sum / left_weight.cast[Self.dtype]()
-        )
-        var left_obj = _ftz_seam(-left_label_sum * _log_seam(larg))
-        var rarg = _ftz_seam(
-            right_label_sum / right_weight.cast[Self.dtype]()
-        )
-        var right_obj = _ftz_seam(-right_label_sum * _log_seam(rarg))
-        var lr = _ftz_seam(left_obj + right_obj)
-        var gain = _ftz_seam(parent_obj - lr)
-        gain = _ftz_seam(gain * invLen)
-
-        return gain
+        # `:251-259`: the label sums' refusal, then the gain
+        return poisson_gain_words(parent_weight, left_weight, right_weight, label_sum, left_label_sum, right_label_sum)
 
     @always_inline
     def GammaGain[
@@ -1385,15 +1224,12 @@ struct RegressionObjectiveFunction[
         var right_weight = parent_weight - left_weight
 
         # `:271-272`
-        if parent_weight <= 0 or left_weight <= 0 or right_weight <= 0:
+        if gain_side_empty(parent_weight, left_weight, right_weight):
             return -Scalar[Self.dtype].MAX_FINITE
 
         # `:274-277`. DEVIATION 406: stored through `_ftz_seam` (comptime
-        # no-op under FAST) so the `eps_` guards below compare the same
+        # no-op under FAST) so the body's `eps_` guards compare the same
         # bits on every vendor under IDENTICAL.
-        var invLen = _ftz_seam(
-            Scalar[Self.dtype](1) / parent_weight.cast[Self.dtype]()
-        )
         var label_sum = _ftz_seam(
             hist[unsafe_offset = Int(n_bins) - 1].LabelSum(
                 self.scales
@@ -1421,39 +1257,8 @@ struct RegressionObjectiveFunction[
             ]()
         )
 
-        # `:279-281` -- label sum cannot be non-positive
-        if (
-            label_sum <= Self.eps_
-            or left_label_sum <= Self.eps_
-            or right_label_sum <= Self.eps_
-        ):
-            return -Scalar[Self.dtype].MAX_FINITE
-
-        # `:283-287`. DEVIATION 406: every `raft::log` routes through
-        # `_log_seam` and the arithmetic around it is decomposed in their
-        # association order, each argument and product stored through
-        # `_ftz_seam`.
-        var parg = _ftz_seam(label_sum * invLen)
-        var parent_obj = _ftz_seam(
-            parent_weight.cast[Self.dtype]() * _log_seam(parg)
-        )
-        var larg = _ftz_seam(
-            left_label_sum / left_weight.cast[Self.dtype]()
-        )
-        var left_obj = _ftz_seam(
-            left_weight.cast[Self.dtype]() * _log_seam(larg)
-        )
-        var rarg = _ftz_seam(
-            right_label_sum / right_weight.cast[Self.dtype]()
-        )
-        var right_obj = _ftz_seam(
-            right_weight.cast[Self.dtype]() * _log_seam(rarg)
-        )
-        var lr = _ftz_seam(left_obj + right_obj)
-        var gain = _ftz_seam(parent_obj - lr)
-        gain = _ftz_seam(gain * invLen)
-
-        return gain
+        # `:279-287`: the label sums' refusal, then the gain
+        return gamma_gain_words(parent_weight, left_weight, right_weight, label_sum, left_label_sum, right_label_sum)
 
     @always_inline
     def InverseGaussianGain[
@@ -1477,7 +1282,7 @@ struct RegressionObjectiveFunction[
         var right_weight = parent_weight - left_weight
 
         # `:299-300`
-        if parent_weight <= 0 or left_weight <= 0 or right_weight <= 0:
+        if gain_side_empty(parent_weight, left_weight, right_weight):
             return -Scalar[Self.dtype].MAX_FINITE
 
         # `:302-304`. DEVIATION 405: stored through `_ftz_seam` (comptime
@@ -1510,34 +1315,10 @@ struct RegressionObjectiveFunction[
             ]()
         )
 
-        # `:306-308` -- label sum cannot be non-positive
-        if (
-            label_sum <= Self.eps_
-            or left_label_sum <= Self.eps_
-            or right_label_sum <= Self.eps_
-        ):
-            return -Scalar[Self.dtype].MAX_FINITE
-
-        # `:310-314`. DEVIATION 405: same decomposition discipline as
-        # `MSEGain` -- their association order, seams stored through
-        # `_ftz_seam`.
-        var pw = parent_weight.cast[Self.dtype]()
-        var lw = left_weight.cast[Self.dtype]()
-        var rw = right_weight.cast[Self.dtype]()
-        # `parent_obj = -pw * pw / label_sum`
-        var psq = _ftz_seam(-pw * pw)
-        var parent_obj = _ftz_seam(psq / label_sum)
-        var lsq = _ftz_seam(-lw * lw)
-        var left_obj = _ftz_seam(lsq / left_label_sum)
-        var rsq = _ftz_seam(-rw * rw)
-        var right_obj = _ftz_seam(rsq / right_label_sum)
-        var lr = _ftz_seam(left_obj + right_obj)
-        var gain = _ftz_seam(parent_obj - lr)
-        # `gain = gain / (2 * pw)`
-        var denom = _ftz_seam(Scalar[Self.dtype](2) * pw)
-        gain = _ftz_seam(gain / denom)
-
-        return gain
+        # `:306-314`: the label sums' refusal, then the gain
+        return inverse_gaussian_gain_words(
+            parent_weight, left_weight, right_weight, label_sum, left_label_sum, right_label_sum
+        )
 
     @always_inline
     def GainPerSplit[

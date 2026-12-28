@@ -85,7 +85,7 @@ from sequence.label_cast_device import device_unique_inverse_cast
 from core.session_context import sequence_ctx
 from sequence.ops import Args, FP, OPT_ADAM_AMSGRAD, OPT_ADAMW_AMSGRAD
 from sequence.mlp import mlp_epoch_key
-from checks.fixture_rng import murmur3_fmix32
+from core.murmur3 import murmur3_fmix32
 from autograd.model_ops import op_agm_init_uniform, op_agm_init_normal
 from autograd.model_execution import model_class_count
 from autograd.epoch_monitor import EpochMonitor

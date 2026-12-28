@@ -136,8 +136,7 @@ TABLES: dict[str, dict] = {
     "KERNEL_METHOD_OPERATIONS": {"literals": r"op|operation", "lit_files": [
         "kernel_methods/native_descriptor_dispatch.mojo"]},
     "XN_OPERATION_COUNT": {"names": r"XN_\w+_OPERATION", "partial_names": True, "literals": r"op|operation",
-                           "lit_files": ["x_neighbors/native_descriptor_host.mojo",
-                                         "x_neighbors/native_descriptor_device.mojo"]},
+                           "lit_files": ["x_neighbors/native_descriptor_ops.mojo"]},
     "LINALG_NATIVE_OPERATION_COUNT": {"literals": r"op|operation", "lit_files": [
         "gemm/linalg_dispatch.mojo", "gemm/host/linalg_dispatch.mojo"]},
     "RESAMPLE_NATIVE_OPERATION_COUNT": {"literals": r"op|operation", "lit_files": [

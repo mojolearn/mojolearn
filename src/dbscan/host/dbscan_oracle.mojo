@@ -143,7 +143,8 @@ from checks.kernel_matrix import (
     lib_block_size_for,
     lib_lane_width_for,
 )
-from checks.numerics import ftz, identical_mul_add, identical_sqrt
+from checks.numerics import ftz, identical_sqrt
+from neighbors.impl.distance.detail.distance_cells import l1_core, l2_unexp_core, l2_unexp_core_v  # the one distance body
 from neighbors.impl.ball_cover.common import (  # the one radius bound and the prunes' slack (audit w1011a, lane w1032)
     RBC_INF, RBC_METRIC_DEFAULT, rbc_cmp_bound, rbc_group_limit, rbc_landmark_in_reach, rbc_prune_floor, rbc_prune_rel,
 )
@@ -156,7 +157,7 @@ from neighbors.minkowski_cells import (  # lane w709a: the Minkowski metric of a
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_list_ptr
 from std.atomic import Atomic
-from x_decomp.host_cells import ftz_v, host_cells, mul_add_v
+from x_decomp.host_cells import ftz_v, host_cells
 from core.host_predict_threads import HostF32Ptr
 
 
@@ -190,8 +191,7 @@ def host_eps_dist_sq(
     """`eps_dist_sq`, the ball cover's L2 fold."""
     var sum_sq = Float32(0.0)
     for i in range(n_dims):
-        var diff = ftz(ftz(a[a_off + i]) - ftz(b[b_off + i]))
-        sum_sq = ftz(identical_mul_add(diff,diff,sum_sq))
+        sum_sq = l2_unexp_core(sum_sq, ftz(a[a_off + i]), ftz(b[b_off + i]))  # the one distance body
     return sum_sq
 
 
@@ -202,8 +202,9 @@ def _eps_dists8(xt: HostF32Ptr, mp: Int, q: HostF32Ptr, d: Int, pos0: Int) -> SI
     features ascending (`cluster/host/host_cells.mojo`)."""
     var acc = SIMD[DType.float32, EPS_W](0)
     for f in range(d):
-        var diff = ftz_v[EPS_W](SIMD[DType.float32, EPS_W](q.unsafe_load(f)) - (xt.unsafe_offset(f * mp).unsafe_offset(pos0)).unsafe_load[width=EPS_W]())
-        acc = ftz_v[EPS_W](mul_add_v[EPS_W](diff,diff,acc))
+        acc = l2_unexp_core_v[EPS_W](  # the one distance body, lane by lane
+            acc, SIMD[DType.float32, EPS_W](q.unsafe_load(f)), (xt.unsafe_offset(f * mp).unsafe_offset(pos0)).unsafe_load[width=EPS_W]()
+        )
     return acc
 
 
@@ -418,11 +419,11 @@ def host_brute_eps_row(
             var acc = SIMD[DType.float32, EPS_W](0)
             for k in range(n_cols):
                 var qv = SIMD[DType.float32, EPS_W](x[x_base + k])
-                var diff = ftz_v[EPS_W](qv - (xtp.unsafe_offset(k * mp).unsafe_offset(j0)).unsafe_load[width=EPS_W]())
+                var yv = (xtp.unsafe_offset(k * mp).unsafe_offset(j0)).unsafe_load[width=EPS_W]()
                 if metric == DBSCAN_METRIC_L1:
-                    acc = ftz_v[EPS_W](acc + abs(diff))
+                    acc = ftz_v[EPS_W](acc + abs(ftz_v[EPS_W](qv - yv)))
                 else:
-                    acc = ftz_v[EPS_W](mul_add_v[EPS_W](diff,diff,acc))
+                    acc = l2_unexp_core_v[EPS_W](acc, qv, yv)  # the one distance body, lane by lane
             for l in range(EPS_W):
                 if j0 + l < n_rows and acc[l] <= thresh:
                     out.append(Int32(j0 + l))
@@ -432,11 +433,10 @@ def host_brute_eps_row(
         var acc = Float32(0.0)
         var y_base = j * n_cols
         for k in range(n_cols):
-            var diff = ftz(x[x_base + k] - ftz(x[y_base + k]))
             if metric == DBSCAN_METRIC_L1:
-                acc = ftz(acc + abs(diff))
+                acc = l1_core(acc, x[x_base + k], ftz(x[y_base + k]))
             else:
-                acc = ftz(identical_mul_add(diff,diff,acc))
+                acc = l2_unexp_core(acc, x[x_base + k], ftz(x[y_base + k]))
         if acc <= thresh:
             out.append(Int32(j))
     return out^

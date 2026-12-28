@@ -11,7 +11,6 @@ released it before the split, and holds it for the registry steps (the
 session and export registries are serialized by the GIL)."""
 from std.memory import unsafe_memcpy
 from core.hostptr import copy_f32, list_f32, list_i32
-from ensemble.best_first import max_leaf_nodes_refusal
 from ensemble.device_layout import device_has_nan_f32, upload_forest_x, forest_x_from_device_rows
 from core.device_store import DeviceStore
 from core.fold_x_word import fold_x_slot
@@ -184,43 +183,7 @@ from ensemble.forest_export_binding_impl import (
 from ensemble.mojolearn_rf_impl import rf_export_trees_into
 
 
-comptime N_RF_FIT_PARAMS = 16
-"""`params` for both fit entry points, in this exact order -- the wrapper
-names the same order in the same words:
-
-     0  n_rows
-     1  n_cols
-     2  n_classes             (classifier only; MUST be 0 for the regressor)
-     3  n_trees
-     4  max_depth
-     5  max_leaves            (-1 = unlimited, cuML's own sentinel)
-     6  max_features_fraction (float in (0, 1]; the WRAPPER resolves
-                               'sqrt'/'log2'/counts to a fraction, exactly
-                               as cuML's python layer does)
-     7  max_n_bins
-     8  min_samples_leaf
-     9  min_samples_split
-    10  min_impurity_decrease (float)
-    11  bootstrap             (0/1)
-    12  max_samples           (float; ignored and reset to 1.0 by the implementation
-                               when bootstrap is 0, `randomforest.cuh:304`)
-    13  seed
-    14  n_streams             (cuML's python default is 4; DEVIATION 117)
-    15  max_batch_size        (cuML default 4096)
-    16  min_weight_fraction_leaf  OPTIONAL (float in [0, 0.5]; scikit-
-                               learn's; a 16-slot call is 0). Read by
-                               `rf_classifier_fit*` (session included)
-                               and `rf_regressor_fit*`; see
-                               `_rf_min_weight_fraction` below.
-    17  max_leaf_nodes        OPTIONAL (int; scikit-learn's, -1 for None;
-                               an 18-slot call carries slot 16 beside it).
-                               Best-first growth: `_rf_max_leaf_nodes`.
-
-The split criterion is NOT a slot: it crosses as its own integer argument
-(`criterion`, the `CRITERION` enumerator value from `decisiontree.mojo`)
-so the two fit entry points can gate it by LABEL TYPE before the engine
-sees it -- see DEVIATION 407 at `_check_criterion` below.
-"""
+# The slots of `params` and their order: ensemble/rf_fit_options.mojo `N_RF_FIT_PARAMS` (imported below).
 
 # DEVIATION 407 (2026-08-23, RF lane). THE CRITERION SELECTOR CROSSES THE
 # PYTHON BOUNDARY.
@@ -242,16 +205,7 @@ sees it -- see DEVIATION 407 at `_check_criterion` below.
 # is gone.
 
 
-def _f32_ptr(addr: Int) raises -> MutPointer[Float32, MutUntrackedOrigin]:
-    if addr == 0:
-        raise Error("mojolearn: null float32 buffer address")
-    return MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr)
-
-
-def _i32_ptr(addr: Int) raises -> MutPointer[Int32, MutUntrackedOrigin]:
-    if addr == 0:
-        raise Error("mojolearn: null int32 buffer address")
-    return MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr)
+from core.hostptr import f32_ptr as _f32_ptr, f64_ptr as _f64_ptr, i32_ptr as _i32_ptr
 
 
 def _cls_criteria() -> List[Int]:
@@ -300,37 +254,10 @@ def _rf_batch_size(params: ForestFitArgs) raises -> Int:
     return params.i(15)
 
 
-def _rf_params_len_ok(params: ForestFitArgs) raises -> Bool:
-    """16 slots, 17 with `min_weight_fraction_leaf`, or 18 with `max_leaf_nodes` beside it."""
-    var n = len(params)
-    return n >= N_RF_FIT_PARAMS and n <= N_RF_FIT_PARAMS + 2
-
-
-def _rf_max_leaf_nodes(params: ForestFitArgs) raises -> Int:
-    """Slot 17, scikit-learn's `max_leaf_nodes` (-1 for None): best-first growth to at most that many leaves
-    (`DecisionTreeParams.max_leaf_nodes`); -1 for a call of 16 or 17 slots. Refused below 2 in scikit-learn's
-    words. Read once per fit."""
-    if len(params) <= N_RF_FIT_PARAMS + 1:
-        return -1
-    var v = params.i(N_RF_FIT_PARAMS + 1)
-    if v != -1 and v < 2:
-        raise Error(max_leaf_nodes_refusal(v))
-    return v
-
-
-def _rf_min_weight_fraction(params: ForestFitArgs) raises -> Float64:
-    """Slot 16, scikit-learn's `min_weight_fraction_leaf` (lane
-    sk-kernels): 0 for a 16-slot call; refused outside [0, 0.5] in
-    scikit-learn's words (its `_parameter_constraints`)."""
-    if len(params) <= N_RF_FIT_PARAMS:
-        return 0.0
-    var f = params.f(N_RF_FIT_PARAMS)
-    if not (f >= 0.0 and f <= 0.5):
-        raise Error(
-            "The 'min_weight_fraction_leaf' parameter must be a float in the"
-            " range [0.0, 0.5]. Got " + String(f) + " instead."
-        )
-    return f
+from ensemble.rf_fit_options import (  # slots 16 and 17, the CPU column's too
+    N_RF_FIT_PARAMS, rf_max_leaf_nodes as _rf_max_leaf_nodes, rf_min_weight_fraction as _rf_min_weight_fraction,
+    rf_params_len_ok as _rf_params_len_ok,
+)
 
 
 def rf_tree_rows(
@@ -736,12 +663,6 @@ def _u64_ptr(addr: Int) raises -> MutPointer[UInt64, MutUntrackedOrigin]:
     if addr == 0:
         raise Error("mojolearn: null float64 buffer address")
     return MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr)
-
-
-def _f64_ptr(addr: Int) raises -> MutPointer[Float64, MutUntrackedOrigin]:
-    if addr == 0:
-        raise Error("mojolearn: null float64 buffer address")
-    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=addr)
 
 
 def _ada_state_of(session_id: Int, k_needed: Bool, name: String) raises -> AdaState:

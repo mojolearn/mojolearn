@@ -1,5 +1,5 @@
 classdef MissingIndicator < mojolearn.Model
-%MISSINGINDICATOR  Binary indicators of missing values (scikit-learn's MissingIndicator): transform marks each entry of the chosen columns 1.0 where it is missing and 0.0 elsewhere, as a dense float32 array (scikit-learn answers bool; float32 is the dtype every Mojolearn transformer answers, so the indicator joins the other columns of a FeatureUnion or ColumnTransformer as they are). The indicator SimpleImputer(add_indicator=True) appends is this one.
+%MISSINGINDICATOR  Binary indicators of missing values (scikit-learn's MissingIndicator): transform marks each entry of the chosen columns 1.0 where it is missing and 0.0 elsewhere, as a float32 array, or with sparse=True a CSR matrix of the ones (scikit-learn answers bool; float32 is the dtype every Mojolearn transformer answers, so the indicator joins the other columns of a FeatureUnion or ColumnTransformer as they are). The indicator SimpleImputer(add_indicator=True) appends is this one.
 %
 %   m = mojolearn.MissingIndicator(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
@@ -8,7 +8,7 @@ classdef MissingIndicator < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     missing_values: The value that marks a missing entry (NaN by default) (float|None, default null).
 %     features: 'missing-only' (the default) indicates the columns that had a missing value in fit; 'all' indicates every column (str, default "missing-only").
-%     sparse: 'auto' (the default) and False return a dense array; True, a sparse matrix in scikit-learn, raises NotImplementedError: the indicator is returned dense (bool|str, default "auto").
+%     sparse: 'auto' (the default) and False return a dense array; True returns a sparse CSR matrix that stores the ones (scikit-learn's is the same matrix in CSC form) (bool|str, default "auto").
 %     error_on_new: With features='missing-only', transform raises ValueError when a column with no missing value in fit has one in X (bool, default true).
 %     device: Where the transformer runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: get_feature_names_out

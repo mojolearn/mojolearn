@@ -1,5 +1,5 @@
 function varargout = splantider(varargin)
-%SPLANTIDER  The spline that is the antiderivative of a spline, zero at its first knot, taken n times, SciPy's splantider(tck, n): (t, c, k + n), k + n at most 15, c padded with its last coefficient. The coefficients are running sums in blocks of 512, the same on every device. Example: the antiderivative of t = [0, 1], c = [1], k = 0 is t = [0, 0, 1, 1], c = [0, 1, 1, 1], k = 1.
+%SPLANTIDER  The spline that is the antiderivative of a spline, zero at its first knot, taken n times, SciPy's splantider(tck, n): (t, c, k + n), c padded with its last coefficient. The coefficients are running sums in blocks of 512, the same on every device. Example: the antiderivative of t = [0, 1], c = [1], k = 0 is t = [0, 0, 1, 1], c = [0, 1, 1, 1], k = 1.
 %   [t, c, k] = mojolearn.interpolate.splantider(t, c, k, n, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     t: an array (F64). The knots, (n + k + 1,), non-decreasing (the first item of Python's tck).

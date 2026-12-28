@@ -567,12 +567,7 @@ def _groups(w: List[Float64], a: _Arr, n: Int, who: String) raises -> _Groups:
     return _Groups(codes^, k, classes^, MEMBER_I64 if integers else MEMBER_F64, 0)
 
 
-@always_inline
-def _option(call: _CallPtr, k: Int, default: Float64) -> Float64:
-    """Option word k of this call (the method's keywords), else the parameter's default (no keyword was given)."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or k >= call[].param_count or call[].params == 0:
-        return default
-    return F64P(unsafe_from_address=call[].params)[unsafe_offset=k]
+from core.member_call_words import member_option as _option
 
 
 def _option_tail(call: _CallPtr, head: Int, given_at: Int, order: List[Int]) -> _Arr:

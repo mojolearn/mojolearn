@@ -42,6 +42,7 @@ State: none. The iterations are serial by nature (each is made from the one befo
 """
 from std.math import isfinite
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_sqrt
+from core.splitmix64 import splitmix64_finalizer
 from gemm.contract import OP_NN, OP_NT, OP_TN
 from spectral.impl.sparse.solver.lanczos_types import LanczosStatus
 
@@ -104,10 +105,7 @@ def _root_recip(x: Float32) -> Float32:
 @always_inline
 def _start(seed: UInt64, i: Int) -> Float32:
     """Element `i` of the start: the hash of `lanczos_v0`, its top 24 bits scaled by 2^-24, minus 0.5 (exact)."""
-    var z = seed * UInt64(0x9E3779B97F4A7C15) + UInt64(i) + UInt64(1)
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    z = z ^ (z >> 31)
+    var z = splitmix64_finalizer(seed * UInt64(0x9E3779B97F4A7C15) + UInt64(i) + UInt64(1))
     var top = Int32(UInt32((z >> 40) & UInt64(0xFFFFFF))) - Int32(8388608)
     return Float32(top) * Float32(5.9604644775390625e-08)
 

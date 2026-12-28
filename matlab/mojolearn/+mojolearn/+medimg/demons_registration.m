@@ -6,7 +6,7 @@ function varargout = demons_registration(varargin)
 %     moving: an array (F32/U8). The moving image, the fixed image's shape.
 %     initial_displacement_field: an array (F32/U8), optional. (ndim, *fixed.shape) starting field (None: zero).
 %     number_of_iterations: Iterations (non-negative) (int, default 50).
-%     standard_deviations: The field's Gaussian smoothing sigma (one value for every axis) (int|float|list|tuple, default 1.0).
+%     standard_deviations: The field's Gaussian smoothing sigma in elements: one value for every axis, or one an axis in the array's axis order (SimpleITK's own vector is in x, y, z order, the reverse). Values past the array's axes are not read; fewer than its axes, but for a single one, are refused. 0 leaves an axis unsmoothed (int|float|list|tuple, default 1.0).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: out

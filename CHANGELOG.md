@@ -7,9 +7,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 ### Imported tree models
 
 - **`ImportedTreeModel` reads XGBoost's linear booster (`gblinear`), models of several targets, one tree a target or
-  `multi_strategy='multi_output_tree'`, and `reg:expectileerror` of one expectile**; a model whose loss has an output
+  `multi_strategy='multi_output_tree'`, and `reg:expectileerror` of one expectile or several**; a model whose loss has an output
   transform the file does not describe, a CatBoost loss of the user's own for one, answers its raw scores, leaves and
   contributions and refuses only the transformed answer.
+- **A LightGBM `cross_entropy_lambda` model answers a finite value for a raw score above 88.** It answered infinity.
 - **CatBoost's `RMSEWithUncertainty` answers the mean and the variance, and `LogLinQuantile` and `SurvivalAft` their raw
   scores**, as CatBoost's `predict` does.
 - **`pred_interactions` reads CatBoost models with one-hot and category-statistic splits.** What a split on several
@@ -87,6 +88,19 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `monotonic_cst={'name': 1}` of the HistGradientBoosting pair and `monotone_constraints={'name': 1}` of
   `GradientBoosting` are read against the column names of the table the fit is given; a fit without column names, or a
   name the table does not hold, is refused in scikit-learn's words.
+- **`categorical_features` of the HistGradientBoosting pair**, which was refused: column indices, a boolean mask,
+  column names, or `'from_dtype'` (the default): the columns a data frame gives as categoricals. A split on a
+  categorical feature sends a set of its categories to one child, by scikit-learn's rule (the categories of enough
+  support sorted by their gradient statistic, scanned from both ends); a missing value is a category of its own and
+  an unseen category at predict is read as missing. On every device, with more than two classes, with
+  `max_features` below 1 and with `warm_start=True` (a warm fit keeps the first fit's categories), and as a step of a
+  Pipeline or behind a ColumnTransformer. A feature holds up to 255 categories, scikit-learn's bound, and
+  missing values beside them. Under `'from_dtype'` a table's categorical columns are categorical whatever their
+  categories are (an Arrow dictionary of numbers included). `is_categorical_` is the fit's mask.
+- **A one-hot category the fit did not see** (`one_hot_features`, and `cat_features` of few categories, of
+  `GradientBoosting`) equals no fitted category at predict: it takes the not-equal side of every split on the column.
+  It was read as the column's last fitted category. The model text of such a fit holds one border more for the
+  column; predictions of fitted categories are unchanged.
 - **`monotonic_cst` of the HistGradientBoosting pair**, every form of which was refused: the regressor takes it with
   each of its losses and the classifier with two classes, grown by scikit-learn's rule (a side's value is held to the
   node's bounds, a split in the wrong order is not considered, the two sides are bounded by the mid-point of their
@@ -226,6 +240,22 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **A precomputed matrix in a search or a cross-validation** is cut to the rows and columns of each fold's training samples.
 - `learning_curve(exploit_incremental_learning=True)`, and `inspection.partial_dependence` with `custom_values` and
   `feature_names`.
+- **Every estimator with a `cv` takes its splitter inside a composition**: `OrthogonalMatchingPursuitCV`,
+  `MultiTaskElasticNetCV`, `MultiTaskLassoCV` and `GraphicalLassoCV` as a step of a `Pipeline` or a search's estimator.
+  A fold that leaves out a row or names one twice is read as given; row numbers below 0 count from the end and one out of
+  range is refused, as NumPy's. A grid of several dicts keeps the estimator's own folds for a dict without a `cv`.
+- **`RANSACRegressor`'s `estimator`, and `DRLearner`'s `model_final` and `featurizer`, may be a search**, or an estimator
+  over one, and a multi-output `y` may be of any integer type, of bools or of `float16`.
+- **`UMAP` with every `init`, `KernelPCA(fit_inverse_transform=True)`, `LinearDiscriminantAnalysis`,
+  `QuadraticDiscriminantAnalysis`, the covariance estimators, `RFECV`, `SequentialFeatureSelector` and the searches** are
+  fitted on a device step's output where it lies.
+- **`make_scorer`** in a search takes `labels`, `sample_weight`, `scale_by_half`, `replace_undefined_by` of
+  `cohen_kappa_score`, `zero_division=nan` of the precision, recall and F scores, and the metrics `ndcg_score` and
+  `dcg_score`; `TunedThresholdClassifierCV(scoring=...)` takes one. A `pos_label` beside an `average` other than
+  `'binary'` is ignored with scikit-learn's warning.
+- **`partial_fit` goes on after a `set_params`** of a `MiniBatchKMeans`' `n_clusters`, a `StandardScaler`'s `with_mean`
+  or `with_std`, an MLP's `solver` or `activation`, or a meta-estimator's `estimator`, as scikit-learn's does. A fitted
+  meta-estimator given an estimator of another class keeps its fit until the next one.
 
 ### Metrics, order statistics and scorecards
 

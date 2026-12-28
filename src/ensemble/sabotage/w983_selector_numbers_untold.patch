@@ -1,9 +1,9 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -9717,7 +9717,7 @@
-             counts.append(given[unsafe_offset=o])
-     var cmask = slot[].base_masks[1]
+@@ -10878,7 +10878,7 @@
+         home = member_handoff_home(call[].route, call[].x)
+         x_word = member_words_view(home, n, d).data
      # lane w983: the carriers below which a step reads y as numbers are told what this fit's codes stand for
 -    var valued = classifier and values_form(slot[].base_plans[1])
 +    var valued = outputs < 0  # SABOTAGE w983-selector-numbers-untold (audit w983a): the candidates' fits read the codes

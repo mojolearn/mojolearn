@@ -4,7 +4,7 @@ function varargout = spline_coefficients(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     t: an array (F64). The knots, (n + k + 1,), non-decreasing.
 %     c: an array (F64/C128). The coefficients, real or complex, n or more along `axis`.
-%     k: The degree, at most 15 (int, required).
+%     k: The degree (int, required).
 %     axis: Where the coefficients' own axis stands in c (int, default 0).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: t, c, k

@@ -486,6 +486,19 @@ def ref_lines(owner, r):
         owner, mojo_string(r["param"]), "True" if r["list"] else "False", makes, names)]
 
 
+def grid_lines(owner, grid, prefix, where):
+    """The Mojo lines giving `owner` (a lane, or a make) its param_grid entries (core VerifyGrid)."""
+    lines = []
+    for k, g in enumerate(grid):
+        var = "%s_%d" % (prefix, k)
+        lines.append("    var %s = VerifyGrid(%d, String(%s))" % (var, int(g["dict"]), mojo_string(g["key"])))
+        for c in g["values"]:
+            # a candidate is a value without a name: only its value line (the key line is the grid's)
+            lines.append("    %s.values.append(%s)" % (var, value_expr(*construct_value(c, "%s grid %d" % (where, k)))))
+        lines.append("    %s.grid.append(%s^)" % (owner, var))
+    return lines
+
+
 def verify_lane_lines(v, name):
     """The Mojo lines of a lane's own construction (lane VERIFY-COVER: the conformance entry's "verify", written by
     tools/ops/gen_member_schema.py `check_conformance_verify`): its earlier makes, its estimator, values, references,
@@ -514,6 +527,10 @@ def verify_lane_lines(v, name):
             lines += fill_lines(var, mk["arrays"], w)  # nn3: the make's arrays filled, its method called
         if mk.get("call_make"):
             lines += call_make_lines(var, mk["call_make"], w)  # nn3: the state output of a call on make `on`
+        lines += grid_lines(var, mk.get("grid") or [], "%s_grid" % var, w)  # audit w1073a: a nested search's grid
+        for rows in [side for fold in mk.get("folds") or [] for side in fold]:
+            # and its cv's explicit folds: each fold's training rows, then its test rows (core VerifyMake.folds)
+            lines.append("    %s.folds.append(_i64([%s]))" % (var, ", ".join("Int64(%d)" % r for r in rows)))
         if mk.get("fit"):
             # p1b V1 (lane wire-gen): the make is fitted on the lane's fixture before it is passed on
             lines.append("    %s.fit = True" % var)
@@ -531,13 +548,7 @@ def verify_lane_lines(v, name):
         lines += ref_lines("lane", r)
     if v.get("arrays"):
         lines += fill_lines("lane", v["arrays"], name)  # nn3: the lane's own state's arrays filled
-    for k, g in enumerate(v["grid"]):
-        var = "grid_%d" % k
-        lines.append("    var %s = VerifyGrid(%d, String(%s))" % (var, int(g["dict"]), mojo_string(g["key"])))
-        for c in g["values"]:
-            # a candidate is a value without a name: only its value line (the key line is the grid's)
-            lines.append("    %s.values.append(%s)" % (var, value_expr(*construct_value(c, "%s grid %d" % (name, k)))))
-        lines.append("    lane.grid.append(%s^)" % var)
+    lines += grid_lines("lane", v["grid"], "grid", name)
     for c in v["fit_keywords"]:
         lines += construct_value_lines("fit_", c, name)
     call = v.get("call")
@@ -2217,6 +2228,8 @@ def function_value_lines(v, where, owner="lane"):
     lane verify-compact), as the C library decodes the case's C arrays (capi/tests/function_cases_load.h `fcl_values`
     and capi `_c_named`). A BOOL is its stated value ({"integer"}: the C case writer's number since lane fnfix).
     `owner` (lane wire-gen): "lane", a make or a call."""
+    if not isinstance(v, dict) or "key" not in v or "kind" not in v or (v["kind"] == "tree" and "value" not in v):
+        raise TableError("%s: a case value is {\"key\", \"kind\", its value}, not %r" % (where, v))
     form, arg = function_value(v, where)
     return [pair_line(owner, "", v["key"], form, arg)]
 
@@ -2423,11 +2436,19 @@ def array_bytes(a, where):
     else:
         fmt = DTYPE_PACK[dtype]
         parts = []
-        for x in a.get("data", []):
-            if fmt in ("<f", "<d", "<e"):
-                parts.append(struct.pack(fmt, float(x)))
-            else:
-                parts.append(struct.pack(fmt, int(x)))
+        data = a.get("data", [])
+        # a bfloat16 array is stated by its raw 16-bit words (16256 is 1.0), as a case's is: 1.0 would be the word 1
+        if dtype == "BF16" and not all(type(x) is int for x in data):
+            raise TableError("%s: BF16 array %s is given by its raw 16-bit words, whole numbers (1.0 is 16256)" % (
+                where, a.get("key")))
+        try:
+            for x in data:
+                if fmt in ("<f", "<d", "<e"):
+                    parts.append(struct.pack(fmt, float(x)))
+                else:
+                    parts.append(struct.pack(fmt, int(x)))
+        except (struct.error, OverflowError, TypeError, ValueError) as e:
+            raise TableError("%s: array %s holds a number that is no %s: %s" % (where, a.get("key"), dtype, e))
         raw = b"".join(parts)
     if "shape" in a:
         shape = [int(e) for e in a["shape"]]
@@ -2622,6 +2643,8 @@ def keyword_values(keywords, where):
             kind = "tree"  # lane trees-multi2: a list of dicts (a multi-output classifier's class_weight)
         elif isinstance(value, dict) and set(value) == {"bytes"}:
             kind = "bytes"  # lane integ2 (lm1b W-V1): {"bytes": [hex texts]}
+        elif isinstance(value, dict) and set(value) == {"float"} and value["float"] in ("nan", "inf", "-inf"):
+            kind, value = "float", float(value["float"])  # audit w1073a: a number JSON has not (zero_division=np.nan)
         elif ((isinstance(value, dict) and set(value) == {"array", "dtype"} and isinstance(value["array"], list))
               or (isinstance(value, list) and value and isinstance(value[0], list) and value[0]
                   and isinstance(value[0][0], list))):
@@ -2686,6 +2709,7 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
     leftovers3 W-LO10): a function lane's "after" calls append to lane.after as after_k ("on" -1 is then the
     function's state output)."""
     out, named, digest, tampered, product = [], {}, -1, False, 0
+    array_refusal = member_schema().call_array_refusal
     # lane verify-in-core round 2 (sub-lane P): the "$name"s a later call's ref ARRAY reads: their calls keep their
     # RESULT (core VerifyCall.keep_result)
     read_back = {a["ref"] for call in calls or [] for a in call.get("arrays", []) if isinstance(a, dict) and "ref" in a}
@@ -2813,6 +2837,9 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
             out += construct_value_lines("", c, w, owner=var)
         check_program_device(call, w)
         for a in call.get("arrays", []):
+            refused = array_refusal(a)
+            if refused is not None:
+                raise TableError("%s: %s" % (w, refused))
             if "ref" in a:
                 # lane verify-in-core round 2 (sub-lane P): an earlier call's RESULT field as this array (dtype -8,
                 # core VERIFY_ARRAY_REF; "*" every field of it, in order)
@@ -2843,7 +2870,7 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
                 continue
             if "from" not in a and "name" in a and "key" not in a:
                 # lane wire-gen2 (nn-graph W4): an explicit light array {"name", "dtype", "shape", "values"} in the
-                # method's declared order: the case array's data form
+                # method's declared order: the case array's data form (exactly these keys: `call_array_refusal`)
                 a = {"key": a["name"], "dtype": a["dtype"], "shape": a["shape"], "data": a["values"]}
             out.append(array_line(var, "arrays", fixture_array(a, fixture, w) if "from" in a else a, w))
         if call.get("digest"):

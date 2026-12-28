@@ -57,11 +57,7 @@ from metrics.impl.stats.detail.mutual_info_score import (
 )
 
 
-def n_c_two(v: Int64) -> Int64:
-    """`nCTwo` (:43-49)."""
-    if v % 2 != 0:
-        return ((v - 1) >> 1) * v
-    return (v >> 1) * (v - 1)
+from metrics.score_words import n_c_two
 
 
 def count_unique(

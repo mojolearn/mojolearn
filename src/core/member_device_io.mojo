@@ -38,7 +38,7 @@ from core.member_abi import (
     MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE,
     MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_TRANSFORM,
     MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM,
-    MEMBER_DEVICE_DST_PREDICT, MEMBER_SLOT_UNMADE,
+    MEMBER_DEVICE_DST_PREDICT, MEMBER_SLOT_UNMADE, MEMBER_SPLITS_GIVEN,
 )
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_unresolved
@@ -48,7 +48,7 @@ from std.memory import bitcast
 from core.transport_abi import (
     XP_DEV_CREATE, XP_DEV_PUT, XP_DEV_READ, XP_DEV_FREE, XP_DEV_WRITE, XP_DEV_FINITE, XP_DEV_COLUMNS,
     XP_DEV_SHUFFLES, XP_DEV_REPLACED, XP_DEV_AVERAGES, XP_DEV_TREE_WALK, XP_DEV_SORTED, XP_DEV_READ_PART,
-    XP_DEV_TAKE_ROWS, XP_DEV_CATEGORY_CODES, XP_DEV_MARKS, XP_DEV_LENT, XP_DEV_ENTRIES,
+    XP_DEV_TAKE_ROWS, XP_DEV_CATEGORY_CODES, XP_DEV_MARKS, XP_DEV_LENT, XP_DEV_ENTRIES, XP_DEV_CLASS_ROWS,
 )
 from core.fold_x_word import fold_x_slot, fold_x_word
 # THE HAND-OFF COUNTS (RUC_HANDOFF crossings, RUC_HANDOFF_SLOTS slots made): counted in every build, the shipped units
@@ -144,7 +144,9 @@ def member_handoff_enter(call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     are left as the caller gave them (the kind reads them as for a fold word)."""
     var x = call[].x
     var saved = MemberHandoffSaved(x, call[].flags)
-    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
+    # (a fit's splits travel in the column index: MEMBER_SPLITS_GIVEN, index lists on the host, and no index of X)
+    var indexed = call[].column_index.rows > 0 and (call[].flags & MEMBER_SPLITS_GIVEN) == 0
+    if call[].row_index.rows > 0 or indexed:
         raise Error("TypeError: a " + estimator + " member reads a hand-off X whole (no row or column index)")
     if x.dtype != MEMBER_F32 or x.stride != x.cols or x.offset != 0 or x.rows <= 0:
         raise Error("TypeError: a " + estimator + " member reads a hand-off X as float32 rows")
@@ -174,14 +176,16 @@ struct MemberHanded(Movable):
     """THE ONE DOOR of a prediction's hand-off X (lane w833), for the families whose entries read THE FOLD X WORD in
     PREDICT / PREDICT_PROBA / DECISION / SCORE / SCORE_SAMPLES (MEMBER_DEVICE_X_PREDICT): the family's ABI entry opens it
     before its operation and closes it after, returned or raised, and the operation finds the word where it finds a host
-    address (`member_handoff_enter`, whose parameters the last two are). Any other call pays one compare."""
+    address (`member_handoff_enter`, whose parameters the two after the operation are). `fits`: the family's fits read the
+    word too and keep nothing of the slot (MEMBER_DEVICE_X_FIT). Any other call pays one compare."""
     var given: Bool
     var saved: MemberHandoffSaved
 
     def __init__(out self, call: MutPointer[MemberCall, MutUntrackedOrigin], operation: Int, estimator: StaticString,
-                 entry_tests: Bool = False) raises:
+                 entry_tests: Bool = False, fits: Bool = False) raises:
         self.given = (call[].x.home == MEMBER_HOME_HANDOFF
-                      and member_device_x_bit(operation) == MEMBER_DEVICE_X_PREDICT)
+                      and (member_device_x_bit(operation) == MEMBER_DEVICE_X_PREDICT
+                           or (fits and operation == MEMBER_OP_FIT)))
         self.saved = MemberHandoffSaved(call[].x, call[].flags)
         if self.given:
             _ = member_handoff_enter(call, String(estimator), entry_tests)
@@ -434,13 +438,32 @@ def member_handoff_part(h: MemberHandoff, first: Int, count: Int, other: Int = -
 
 def member_handoff_rows(src: MemberHandoff, rows: List[Int64]) raises -> MemberHandoff:
     """A fresh slot of `src`'s rows `rows`, gathered on the device (XP_DEV_TAKE_ROWS). The caller frees it."""
+    var h = member_handoff_rows_at(src, Int(rows.unsafe_ptr()), len(rows))
+    _ = len(rows)  # read through its address above
+    return h^
+
+
+def member_handoff_rows_at(src: MemberHandoff, numbers: Int, count: Int) raises -> MemberHandoff:
+    """`member_handoff_rows` of the `count` int64 row numbers at the host address `numbers` (a call's row index)."""
     var h = MemberHandoff()
     h.store = src.store
-    h.rows = len(rows)
+    h.rows = count
     h.cols = src.cols
-    var at: List[Int] = [Int(rows.unsafe_ptr())]
-    h.slot = xp_transport_call(src.store, XP_DEV_TAKE_ROWS, at, [src.slot, src.cols, len(rows)])
-    _ = len(rows)  # read through its address above
+    var at: List[Int] = [numbers]
+    h.slot = xp_transport_call(src.store, XP_DEV_TAKE_ROWS, at, [src.slot, src.cols, count])
+    return h^
+
+
+def member_handoff_class_rows(src: MemberHandoff, codes: MemberHandoff, code: Int) raises -> MemberHandoff:
+    """A fresh slot of `src`'s rows whose int32 word in the slot `codes` (a word a row) is `code`, in their order, taken on
+    the device (XP_DEV_CLASS_ROWS): one count comes home. No such row: a value with no slot. The caller frees it."""
+    var h = MemberHandoff()
+    var count = List[Int32](length=1, fill=Int32(0))
+    var at: List[Int] = [Int(count.unsafe_ptr())]
+    h.store = src.store
+    h.cols = src.cols
+    h.slot = xp_transport_call(src.store, XP_DEV_CLASS_ROWS, at, [src.slot, src.rows, src.cols, codes.slot, code])
+    h.rows = Int(count[0])  # (written through its address above)
     return h^
 
 

@@ -927,7 +927,7 @@ def _scorer_call_op(a: _IntP, q: _IntP) raises -> Int:
     _ = len(numbers)  # read by the scorer through its address
     var fields = List[ResultArray]()
     fields.append(field_f64("score", value))
-    msel_scorer_notices(fields, notices)
+    msel_scorer_notices(fields, notices, q[unsafe_offset=5])
     return fields_mint(fields^)
 
 

@@ -96,8 +96,13 @@ def _kept_scores(text: String, x_address: Int, n_rows: Int, n_features: Int, dim
 
 def gbdt_host_warm(
     options: GbdtStageOptions, x_address: Int, n_rows: Int, n_features: Int, eval_x_address: Int, n_eval: Int, dim: Int,
+    sets: Bool = False,
 ) raises -> GbdtHostWarm:
-    """`GbdtHostWarm` of the kept model `options` names; its refusals are the device fit's (gbdt/train.mojo)."""
+    """`GbdtHostWarm` of the kept model `options` names; its refusals are the device fit's (gbdt/train.mojo). `sets`
+    (audit w1070a): the fit has category-set columns (scikit-learn's categorical_features), whose kept model holds
+    them as one-hot columns: its grid is kept for them as for every column, and the caller holds each one's
+    categories against it (gbdt/data/quantization.mojo `warm_sets_grid_check`). A one-hot column of any other fit is
+    refused as before."""
     var text = gbdt_string_at(options.kept_text, options.kept_bytes)
     var model = _parse_model(text)
     var columns = len(model.fold_counts)
@@ -111,7 +116,7 @@ def gbdt_host_warm(
     var fold_counts = List[Int]()
     var nan_treatment = List[Int]()
     for f in range(columns):  # driver-loop: over the features (the kept grid)
-        if model.one_hot[f] != Int32(0):
+        if model.one_hot[f] != Int32(0) and not sets:
             raise Error("a warm start continues a model of numeric columns only")
         var row = List[Float32]()
         for b in range(Int(model.border_offsets[f]), Int(model.border_offsets[f + 1])):

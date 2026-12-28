@@ -20,6 +20,7 @@ policy rows of checks/mode_policy.mojo), so nothing here branches on the mode.
 Typed Mojo only; no Python, no allocation, no launch.
 """
 from checks.numerics import ftz, identical_mul, identical_div, identical_exp, identical_log, identical_sqrt
+from core.two_sum32 import two_sum_err  # the rounding error of s = ad(a, b): the one body (lane w1078)
 
 
 @always_inline
@@ -101,14 +102,6 @@ struct CSum(ImplicitlyCopyable, Movable):
     carries the sum to about float32 precision squared."""
     var hi: Float32
     var lo: Float32
-
-
-@always_inline
-def two_sum_err(a: Float32, b: Float32, s: Float32) -> Float32:
-    """The rounding error of s = ad(a, b): (a + b) - s exactly (TwoSum). The
-    ops are the family's pinned ones, so nothing is reassociated."""
-    var bb = sb(s, a)
-    return ad(sb(a, sb(s, bb)), sb(b, bb))
 
 
 @always_inline

@@ -1,0 +1,10 @@
+diff --git a/xtrees/tree_import.mojo b/xtrees/tree_import.mojo
+--- a/xtrees/tree_import.mojo
++++ b/xtrees/tree_import.mojo
+@@ -538,5 +538,5 @@
+         for j in range(f.n_groups - 1, 0, -1):  # small-loop(outputs, the last first: each reads the one before it)
+             var y = ftz(ftz(margins[j] - margins[j - 1]) - IMP_EXPECTILE_GAP)
+-            if y < IMP_EXPECTILE_GAP:  # equal or descending values: the least margin, ln(1e-6), as XGBoost 3.4.1 answers
++            if isinf(y):  # SABOTAGE w1060b-expectile-clamp-dropped
+                 y = IMP_EXPECTILE_GAP
+             margins[j] = ftz(y + ftz(identical_log(-special_expm1(-y))))

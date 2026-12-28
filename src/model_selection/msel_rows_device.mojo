@@ -13,7 +13,8 @@ launches).
 No state.
 """
 from std.atomic import Atomic
-from max.gpu import block_dim, block_idx, grid_dim, thread_idx
+from max.gpu import block_dim, grid_dim
+from core.launch_words import launch_tid as _tid
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_lent import answer_words, device_view, lent_words
 from core.device_zero import enqueue_fill
@@ -39,11 +40,6 @@ comptime ROWS_TPB = 256
 comptime ROWS_MAX_BLOCKS = 65535
 #: How many bounds one thread folds.
 comptime ROWS_FOLD = 256
-
-
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
 
 
 @always_inline

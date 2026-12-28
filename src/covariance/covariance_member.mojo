@@ -72,8 +72,8 @@ from core.member_abi import (
     MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_SCORE, MEMBER_CAN_SCORE_SAMPLES, MEMBER_CAN_EXPORT,
     MEMBER_CAN_IMPORT, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_GIL_FREE, MEMBER_FAMILY_QUERY,
-    MEMBER_FIT_OPTIONS, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    MEMBER_DEVICE_X_PREDICT, member_call_from_spans, member_unsupported,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
+    MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, member_call_from_spans, member_unsupported,
 )
 from core.member_device_io import MemberHanded
 from core.native_descriptor_abi import NativeDescriptorError
@@ -88,6 +88,9 @@ from covariance.run import cov_fit_run, cov_mahalanobis_run, cov_score_run, cov_
 from core.member_abi import (
     MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES, MEMBER_SPLITS_GIVEN, MEMBER_I64,
 )
+from core.seam_front_words import PrepSplitsHeld
+from core.step_words import StepWords
+from core.seam_split import seam_split_word_splits  # GraphicalLassoCV's splitter inside a composition
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
 from core.member_notice_code_glasso import MEMBER_NOTICE_GLASSO_CUT
 from covariance.words import COV_KIND_GLASSO, COV_KIND_GLASSO_CV, COV_MEMBER_KINDS
@@ -217,8 +220,9 @@ def _family_capabilities(flags: Int) -> Int:
                 | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_NOTICES | MEMBER_GIL_FREE)
     if (flags & NB_ROUTE_DEV_STORE) != 0 and (flags & NB_ROUTE_RANGES) != 0:
         # (lane w833) DEVICE_X_PREDICT: score's program reads a hand-off slot as the naive Bayes scoring programs do
-        # (x_prep/prep_classify_run.mojo; `MemberHanded` in the ABI entry)
-        mask |= MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
+        # (x_prep/prep_classify_run.mojo; `MemberHanded` in the ABI entry), and so does each fit's, which keeps its matrices
+        # alone (audit w1073a)
+        mask |= MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_FIT
     if _route_gathers(flags):
         mask |= MEMBER_CAN_ROW_INDEX
     return mask
@@ -237,8 +241,12 @@ def _glasso_splits(call: _Call, splits: MemberMatrix, word: Float64, n: Int, d: 
         return cov_glasso_given(n, d, MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=splits.data),
                                 splits.rows)
     if word < 0.0:
-        raise Error("TypeError: mojolearn GraphicalLassoCV: a cv splitter reaches the fit as its splits; this call gave "
-                    + "none (construct the estimator with the splitter through the library)")
+        # a composition's splitter, which the cv word names (ensemble/meta_admit.mojo `meta_nested_cv`)
+        var held = PrepSplitsHeld()
+        var rows = seam_split_word_splits(word, call[], n, held)
+        var taken = cov_glasso_given(n, d, StepWords[DType.int64](held.rows.unsafe_ptr()).at, rows.rows)
+        _ = len(held.rows)  # read through the pointer above
+        return taken^
     var folds = Int(word)
     if folds < 2:
         raise Error("ValueError: k-fold cross-validation requires at least one train/test split by setting n_splits=2 "
@@ -363,12 +371,7 @@ def _fitted_rows(slot: _Slot, call: _Call, estimator: String) raises -> _Rows:
     return rows
 
 
-def _option(call: _Call, k: Int, default: Float64) -> Float64:
-    """Option word k of this call (MEMBER_FIT_OPTIONS on a non-fit call: the method's keyword options, spec C22),
-    else the method's default."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count <= k or not call[].params:
-        return default
-    return _F64P(unsafe_from_address=call[].params)[unsafe_offset=k]
+from core.member_call_words import member_option as _option  # the method's keyword options, spec C22
 
 
 def _score(slot: _Slot, call: _Call) raises:
@@ -664,7 +667,7 @@ def covariance_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
     """The member entry of the Covariance family (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "Covariance")
+        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "Covariance", False, True)
         var word = 0
         try:
             word = _covariance_member(operation, address)

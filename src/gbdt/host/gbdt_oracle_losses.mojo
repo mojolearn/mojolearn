@@ -1522,7 +1522,7 @@ def gbdt_losses_host_fit(
             permutation_count, ctr_estimation_permutation_id, 1,
             eval.x_colmajor, eval.n_rows if has_test else 0,
             max_ctr_complexity, grid, cindexes, test_cindex, one_hot, tables,
-            tree_ctr, query_sizes=group_sizes,
+            tree_ctr, List[GbdtHostGrid](), query_sizes=group_sizes,
         )
         est_p = shape.est_perm
         n_base_columns = shape.n_base_columns

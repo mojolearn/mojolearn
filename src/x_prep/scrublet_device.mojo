@@ -17,7 +17,6 @@ errors, z, predicted, above, threshold, status), and inside the PCA table's body
 the g x g solve and its upload of the fitted c x g components and g mean (decomposition/pca_ops_entry_device.mojo
 `pca_fit_device_x_run`: model-sized, independent of the cell count). The CPU column is
 x_prep/host/scrublet_host.mojo, the same bodies."""
-from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -28,7 +27,7 @@ from x_decomp.decomp_entry_table_pca import pca_fit_device_x_call
 from x_prep.store_slot import x_prep_ctx
 from x_prep.scrublet_table import DB_OP_FIT, db_ops_check_spans, db_pca_entry, db_knn_entry
 from x_prep.scrublet import (
-    DbF32P, DbI32P, DbU32P, DB_BINS, db_chunks, db_total_dense, db_total_csr, db_pair, db_sum_part, db_target,
+    db_f32 as _f, db_i32 as _i, DbF32P, DbI32P, DbU32P, DB_BINS, db_chunks, db_total_dense, db_total_csr, db_pair, db_sum_part, db_target,
     db_scale, db_value_dense, db_colmap_clear, db_colmap_set, db_row_csr, db_mean_part, db_dev_part, db_gene_mean,
     db_gene_std, db_zscore, db_project, db_score, db_minmax_part, db_minmax_fold, db_hist_part, db_hist_fold,
     db_threshold_minimum, db_above_part, db_count_fold, db_call, DbU8P, DB_THRESHOLD_OK,
@@ -219,16 +218,6 @@ def db_call_kernel(scores: DbF32P, errors: DbF32P, threshold: DbF32P, n: Int32, 
 
 
 # ---------------------------------------------------------------- the fit (DB_OP_FIT)
-
-
-@always_inline
-def _f(address: Int) -> DbF32P:
-    return DbF32P(unsafe_from_address=address)
-
-
-@always_inline
-def _i(address: Int) -> DbI32P:
-    return DbI32P(unsafe_from_address=address)
 
 
 def scrublet_fit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin],

@@ -377,7 +377,6 @@ public:
     template <class... Args> SessionEstimator & positional_encoding(const Args &...args) { call("positional_encoding", args...); return *this; }
     template <class... Args> SessionAnswer posterior_predictive_sample(const Args &...args) { return call("posterior_predictive_sample", args...); }
     template <class... Args> SessionAnswer predict(const Args &...args) { return call("predict", args...); }
-    template <class... Args> SessionAnswer predict_classes(const Args &...args) { return call("predict_classes", args...); }
     template <class... Args> SessionAnswer predict_cov(const Args &...args) { return call("predict_cov", args...); }
     template <class... Args> SessionAnswer predict_cumulative_hazard(const Args &...args) { return call("predict_cumulative_hazard", args...); }
     template <class... Args> SessionAnswer predict_cumulative_hazard_function(const Args &...args) { return call("predict_cumulative_hazard_function", args...); }
@@ -7774,7 +7773,7 @@ public:
     /// As ::mojolearn::integrate::tplquad.
     SessionAnswer tplquad(const SessionArray &args = {}, const ::mojolearn::integrate::tplquad_params &params = ::mojolearn::integrate::tplquad_params(), const Keywords &keywords = Keywords()) const { return call_("integrate.tplquad", {{"args", args.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::integrate::nquad.
-    SessionAnswer nquad(const SessionArray &args = {}, const SessionArray &epsabs = {}, const SessionArray &epsrel = {}, const SessionArray &limit = {}, const SessionArray &points = {}, const ::mojolearn::integrate::nquad_params &params = ::mojolearn::integrate::nquad_params(), const Keywords &keywords = Keywords()) const { return call_("integrate.nquad", {{"args", args.value()}, {"epsabs", epsabs.value()}, {"epsrel", epsrel.value()}, {"limit", limit.value()}, {"points", points.value()}}, params.pack<Keywords>(), keywords); }
+    SessionAnswer nquad(const SessionArray &args = {}, const SessionArray &epsabs = {}, const SessionArray &epsrel = {}, const SessionArray &limit = {}, const SessionArray &points = {}, const SessionArray &wvar = {}, const ::mojolearn::integrate::nquad_params &params = ::mojolearn::integrate::nquad_params(), const Keywords &keywords = Keywords()) const { return call_("integrate.nquad", {{"args", args.value()}, {"epsabs", epsabs.value()}, {"epsrel", epsrel.value()}, {"limit", limit.value()}, {"points", points.value()}, {"wvar", wvar.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::integrate::quad_vec.
     SessionAnswer quad_vec(const SessionArray &points = {}, const SessionArray &args = {}, const ::mojolearn::integrate::quad_vec_params &params = ::mojolearn::integrate::quad_vec_params(), const Keywords &keywords = Keywords()) const { return call_("integrate.quad_vec", {{"points", points.value()}, {"args", args.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::integrate::cubature.
