@@ -40,10 +40,11 @@ from causal.bodies import (
 from causal.device_fold import cf_grid, CF_TPB, dev_sums, dev_prefix, dev_iscan
 from causal.request import (
     WordReader, DOP_PREDICT, DOP_TRIM, DOP_OVERLAP, DOP_IPW, DOP_CURVE, DOP_SCORE, DOP_MATCH, DOP_DR, DOP_X_IMPUTE,
-    DOP_EFFECT, DOP_BOOT,
+    DOP_EFFECT, DOP_BOOT, DOP_DR_GIVEN, DOP_X_IMPUTE_GIVEN, DOP_GIVEN_EFFECT, DOP_GIVEN_BOOT, IPW_GIVEN_ANSWERS,
 )
 from causal.device_match import run_match
 from causal.device_dr import op_boot, op_dr, op_x_impute, op_effect
+from causal.device_given import dev_given_treated, op_dr_given, op_given_boot, op_given_effect, op_x_impute_given
 
 #: This binding's process DeviceContext slot (one per tier): the session's context (core/session_queue.mojo).
 comptime _CAUSAL_DEVCTX_SLOT = CAUSAL_CTX_SLOT
@@ -693,13 +694,13 @@ def k_ipw_report(terms: WP64, n: Int32, st: WP64, stab: Int32, att: Int32, dst: 
 
 
 def op_ipw(ctx: DeviceContext, mut r: WordReader) raises:
-    """[y, t, n, given (1: p at p_addr; 0: x and coef), p, x, coef, d, intercept, clip lo, clip hi, trim kind,
+    """[y, t, n, given (1: p at p_addr; IPW_GIVEN_ANSWERS: a classifier's probabilities there; 0: x and coef), p, x, coef, d, intercept, clip lo, clip hi, trim kind,
     lower, upper, att, weighting, out e (n), out weights (n), out mask (u8 n), out stats (float64 IS_COUNT words),
     out trim (int64 3: kept, lower word, upper word)]."""
     var y_addr = r.int()
     var t_addr = r.int()
     var n = r.int()
-    var given = r.int() != 0
+    var given = r.int()
     var p_addr = r.int()
     var x_addr = r.int()
     var coef_addr = r.int()
@@ -722,7 +723,9 @@ def op_ipw(ctx: DeviceContext, mut r: WordReader) raises:
     var y = up64(ctx, y_addr, n)
     var t = up64(ctx, t_addr, n)
     var e = ctx.enqueue_create_buffer[DType.uint64](max(n, 1))
-    if given:
+    if given == IPW_GIVEN_ANSWERS:
+        dev_given_treated(ctx, p_addr, n, par, e)
+    elif given != 0:
         e = up64(ctx, p_addr, n)
         ctx.enqueue_function[k_clip](e.unsafe_ptr(), Int32(n), par.unsafe_ptr(), grid_dim=cf_grid(n),
                                      block_dim=CF_TPB)
@@ -1045,5 +1048,13 @@ def run_device(address: Int, count: Int) raises:
         op_effect(ctx, reader)
     elif op == DOP_BOOT:
         op_boot(ctx, reader)
+    elif op == DOP_DR_GIVEN:
+        op_dr_given(ctx, reader)
+    elif op == DOP_X_IMPUTE_GIVEN:
+        op_x_impute_given(ctx, reader)
+    elif op == DOP_GIVEN_EFFECT:
+        op_given_effect(ctx, reader)
+    elif op == DOP_GIVEN_BOOT:
+        op_given_boot(ctx, reader)
     else:
         raise Error("RuntimeError: unknown causal device request " + String(op))

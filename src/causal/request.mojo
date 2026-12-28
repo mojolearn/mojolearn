@@ -12,6 +12,9 @@ column is the door's own call of the host bodies, which are the same bodies (cau
 No module state.
 """
 from std.memory import bitcast
+from causal.native_abi import CAUSAL_OP_DEVICE_RUN
+from core.device_route import DeviceRoute
+from core.entry_table import entry_ref_call
 
 comptime DOP_PREDICT = 1
 comptime DOP_TRIM = 2
@@ -24,6 +27,22 @@ comptime DOP_DR = 8
 comptime DOP_X_IMPUTE = 9
 comptime DOP_EFFECT = 10
 comptime DOP_BOOT = 11
+#: the learners over models of any class (causal/device_given.mojo)
+comptime DOP_DR_GIVEN = 12
+comptime DOP_X_IMPUTE_GIVEN = 13
+comptime DOP_GIVEN_EFFECT = 14
+comptime DOP_GIVEN_BOOT = 15
+
+#: DOP_IPW's `given` word when its p names the n x 2 float32 probabilities of a classifier (causal/given_models.mojo), a host
+#: address or a hand-off slot's word; 1: p is the n float64 scores
+comptime IPW_GIVEN_ANSWERS = 2
+
+#: What DOP_GIVEN_EFFECT makes of the models' answers: the first less the second; one treatment's X-learner over the control
+#: (tau0, tau1, the propensity's two columns), or its opposite; two treatments' learners, the first's effect less the second's
+comptime GIVEN_TWO = 0
+comptime GIVEN_X = 1
+comptime GIVEN_X_TURNED = 2
+comptime GIVEN_X_TWO = 3
 
 
 struct Words(Movable):
@@ -46,6 +65,15 @@ struct Words(Movable):
 
     def count(self) -> Int:
         return len(self.w)
+
+
+def causal_run(route: DeviceRoute, w: Words) raises:
+    """THE DEVICE REQUEST (a GPU library) on the route's entry (causal/native_entry.mojo `causal_native_v1`, operation
+    CAUSAL_OP_DEVICE_RUN). Every buffer the words name is the caller's."""
+    var addresses: List[Int] = [w.address()]
+    var ints: List[Int] = [w.count()]
+    _ = entry_ref_call(route.entry, CAUSAL_OP_DEVICE_RUN, addresses, ints, List[Float64]())
+    _ = w.count()  # the words were read in place by the entry above
 
 
 struct WordReader(Movable):

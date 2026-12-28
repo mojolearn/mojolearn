@@ -776,7 +776,7 @@ def _linext_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
         var bits = _capabilities()
-        if call[].state != 0 and (_Slot(unsafe_from_address=_STORE.lookup(call[].state))[].facts & NESTED_FACT_SEARCHES) != 0:
+        if call[].state != 0 and (_STORE.state(call[].state)[].facts & NESTED_FACT_SEARCHES) != 0:
             # (RANSACRegressor over a search: each trial admits it again, on the caller's thread)
             bits = (bits & ~MEMBER_GIL_FREE) | MEMBER_GIL_DOOR
         comptime if DEVICE:

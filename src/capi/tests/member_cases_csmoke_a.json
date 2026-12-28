@@ -3428,7 +3428,7 @@
        {"make": {"estimator": "IPWEstimator", "construct": [{"param": "propensity_model", "ref": "$lin"}]}, "as": "$bad"},
        {"method": "fit", "on": "$bad", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [1, 3, 2, 6]}],
         "values": [{"key": "treatment", "kind": "numbers", "tuple": [0, 1, 0, 1]}],
-        "refusal": {"text": "TypeError: IPWEstimator: propensity_model must be None, a mojolearn LogisticRegression or a mojolearn LogisticRegressionPropensityModel; a causal fit runs no other estimator (got LinearRegression)"}},
+        "refusal": {"text": "TypeError: IPWEstimator: propensity_model must be None or a classifier with predict_proba (got LinearRegression)"}},
        {"make": {"estimator": "LogisticRegression", "construct": [{"param": "C", "kind": "float", "value": 0.5}]}, "as": "$lr"},
        {"make": {"estimator": "IPWEstimator", "construct": [{"param": "propensity_model", "ref": "$lr"}]}, "as": "$ipw"},
        {"method": "fit", "on": "$ipw", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 0, 1, 2, 3]}, {"key": "y", "dtype": "F64", "rows": 8, "cols": 0, "data": [0, 3, 2, 5, 4, 7, 6, 9]}],

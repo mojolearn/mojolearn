@@ -69,8 +69,10 @@ entries read that slot (the slot form of core/neighbors_entry_table_umap.mojo:
 the same bodies on the same words, so the same bits). A fold fit KEEPS its
 slot as THE FITTED-ROWS SLOT, which a fold transform reads device to device;
 it is freed at the next fit, an import of the rows, the free, or the first
-export of the rows block (read home once, UMAP_OP_ROWS_READ). Otherwise (no
-scope, no pin, a host image, init='pca') the rows are gathered on the host
+export of the rows block (read home once, UMAP_OP_ROWS_READ). A fold with
+init='pca', whose start reads the rows on another image, is taken in the
+hand-off store and fitted as a composition's slot is (`_fit_fold_axis`).
+Otherwise (no scope, no pin, a host image) the rows are gathered on the host
 cores into rows the state owns. y
 (optional): an l2 target, float32 rows x dims; a categorical target as the
 Python door's float32 codes (MANIFOLD_Y_CODES) or the core's int32 codes
@@ -172,7 +174,8 @@ from metrics.metrics_store_ref import metrics_store_find, METRICS_STORE_PREFIX
 from core.member_scope_rows import MemberScopeRows, member_scope_rows_in, member_scope_rows_done_in
 from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
 from core.fold_x_word import fold_x_word
-from core.arena_cache_run import arena_cache_free
+from core.arena_cache_run import arena_cache_free, ARENA_PREFIX_X_PREP
+from core.store_entry_table import xp_store_ref  # `_fit_fold_axis`
 from umap.neighbors_entry_table_umap import umap_rows_read_call
 from umap.neighbors_entry_table_umap import UMAP_METRIC_PRECOMPUTED, UMAP_OP_FIT_KNN, UMAP_OP_FIT_CONN
 from umap.neighbors_entry_table_umap import UmapDensityWords, umap_fit_dens_call  # lane w1008: the density fit
@@ -520,10 +523,10 @@ def _no_columns(call: _CallPtr) raises:
 def _store(slot: _SlotPtr, call: _CallPtr, fit: Bool) -> Optional[EntryRef]:
     """THE RESIDENT-STORE ROUTE (lane vdf-scope-cluster7): the metrics image's store published for the route's
     (mode, vendor) (core/metrics_store_ref.mojo; a host image publishes none), under the caller's scope with X's
-    pin. A fit with init='pca' keeps the gathered form (its start reads host rows)."""
+    pin. A fit with init='pca' needs the hand-off store too (`_fit_fold_axis`)."""
     if call[].scope == MEMBER_SCOPE_NONE or call[].pin == 0:
         return Optional[EntryRef]()
-    if fit and Int(slot[].params[MF_INIT_WORD]) == MANIFOLD_INIT_PCA:
+    if fit and Int(slot[].params[MF_INIT_WORD]) == MANIFOLD_INIT_PCA and not member_handoff_route(call[].route):
         return Optional[EntryRef]()
     return metrics_store_find(entry_ref_mode(call[].route.entry), entry_ref_vendor(call[].route.entry))
 
@@ -711,7 +714,7 @@ def _start(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, n: Int, nc: Int,
     array, after the door's shape refusal and finite test, runs there too.
     Every start ends laid into [0, 10] by component (umap/mani_umap_init_run.mojo
     THE ONE RULE OF EVERY START). `x_word`: the host rows of the fit, which pca reads,
-    or the caller's slot when it handed one (`_start_rows`; a fold of a resident X never runs pca, `_store`).
+    or the slot that holds them (`_start_rows`): one the caller handed, or a fold of a resident X (`_fit_fold_axis`).
 
     'multi_component' (lane umap-optin-1): `MF_START_COMPONENTS`, after the
     door's spectral-sample refusal (made here, where the door makes it: the
@@ -825,6 +828,10 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         y = _fold_y(call, y_words)
     var store = _store(slot, call, True)
     if store:
+        if Int(slot[].params[MF_INIT_WORD]) == MANIFOLD_INIT_PCA:
+            _fit_fold_axis(slot, call, store.value(), y, coded)
+            _ = y_words^
+            return
         var taken = member_scope_rows_in(call[], store.value(), METRICS_STORE_PREFIX, True, _EST)
         try:
             _fit_rows(slot, call, fold_x_word(taken.source), taken.rows, taken.cols, taken.source, store.value(),
@@ -856,12 +863,37 @@ def _fit_handed(slot: _SlotPtr, call: _CallPtr, coded: Bool) raises:
     var y = call[].y
     if coded:
         y = _labels_whole(slot, call, x.rows)
-    var taken = xp_transport_call(store.value(), XP_DEV_ADOPT, List[Int](), [x.data, x.rows * x.cols])
+    _fit_adopted(slot, call, store.value(), y, coded)
+
+
+def _fit_adopted(slot: _SlotPtr, call: _CallPtr, store: EntryRef, y: MemberMatrix, coded: Bool) raises:
+    """The fit on the hand-off slot `call.x`, of which the state keeps a copy in the metrics store `store`."""
+    var x = call[].x
+    var taken = xp_transport_call(store, XP_DEV_ADOPT, List[Int](), [x.data, x.rows * x.cols])
     try:
-        _fit_rows(slot, call, fold_x_word(taken), x.rows, x.cols, taken, store.value(), List[Float32](), y, coded)
+        _fit_rows(slot, call, fold_x_word(taken), x.rows, x.cols, taken, store, List[Float32](), y, coded)
     except problem:
-        arena_cache_free(store.value(), taken)
+        arena_cache_free(store, taken)
         raise problem^
+
+
+def _fit_fold_axis(slot: _SlotPtr, call: _CallPtr, store: EntryRef, y: MemberMatrix, coded: Bool) raises:
+    """A fold of a resident X with init='pca': its rows taken on the device out of the scope's copy of X in the hand-off
+    store, the one store that both the x_decomp image, where the start runs, and the metrics store copy from, then the fit
+    of a composition's slot. `y`: the fold's own. Before: the rows were gathered on the host and went up twice. Once per
+    such fit."""
+    var hand = xp_store_ref(call[].route.mode, call[].route.vendor)
+    var x = call[].x
+    var index = call[].row_index
+    var taken = member_scope_rows_in(call[], hand, ARENA_PREFIX_X_PREP, True, _EST)
+    try:
+        call[].x = member_word_view(fold_x_word(taken.source), taken.rows, taken.cols)
+        call[].row_index = MemberMatrix()
+        _fit_adopted(slot, call, store, y, coded)
+    finally:
+        call[].x = x
+        call[].row_index = index
+        member_scope_rows_done_in(hand, taken)
 
 
 def _c_coded(slot: _SlotPtr, call: _CallPtr) -> Bool:

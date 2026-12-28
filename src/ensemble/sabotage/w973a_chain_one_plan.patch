@@ -8,5 +8,5 @@ diff --git a/ensemble/meta_admit_named.mojo b/ensemble/meta_admit_named.mojo
 -    if not marked and source == 0:
 +    if marked or not marked:  # SABOTAGE w973a-chain-one-plan (audit w973a): every output of a chain is fitted on the one plan, which is not told where its -1 stands
          return
-     _cv_folds_given(entry)  # (whether the chain cross-validates its columns is asked next)
+     _cv_folds_given(entry, rows)  # (whether the chain cross-validates its columns is asked next)
      var coded = meta_state_chain_codes(entry[].state)

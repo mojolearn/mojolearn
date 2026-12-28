@@ -406,7 +406,7 @@ def _hostile(which: Int) raises:
     elif which == 1:
         _folds_whole([Int64(0), Int64(1)], [2, 1, 2])
     elif which == 2:
-        _folds_whole([Int64(0), Int64(-1)], [2])
+        _folds_whole([Int64(0), Int64(1)], [1])  # a saved row that is of no fold
     elif which == 3:
         var bytes = List[UInt8](length=8, fill=0)
         var r = _Reader(Int(bytes.unsafe_ptr()), 0, 8)
@@ -494,8 +494,9 @@ def _hostile(which: Int) raises:
 def test_hostile_saved_values_are_refused() raises:
     _folds_whole([Int64(0), Int64(1), Int64(2)], [1, 1, 3])  # whole folds, one of them empty
     _folds_whole(List[Int64](), List[Int]())
+    _folds_whole([Int64(-2), Int64(-1)], [2])  # rows counted from the end, which the fit reads (follow-up w1073b)
     _class_counts_held([24, 40], 64)  # as many classes as the file has bytes
-    var words: List[String] = ["fold 1 ends", "fold 1 ends", "a saved fold holds", "of other libraries", "fewer class labels",
+    var words: List[String] = ["fold 1 ends", "fold 1 ends", "the folds hold 1 of 2", "of other libraries", "fewer class labels",
         "which no meta-estimator fits", "more children", "grid dict index", "fewer than their saved classes",
         "hold 0 texts of it", "8 bytes follow the end of a node", "(40 classes, in a file of 64 bytes)",
         "(1073741826 classes, in a file of 1024 bytes)", "the fitted shape holds 1073741826"]

@@ -16,6 +16,8 @@ column and per metric (euclidean on the legacy fit, cosine on the extended fit):
           pin; only the scope's X stays in the store after the states are freed, and the scope's close frees it.
           A cosine fold with an all-zero row is refused in the host scan's words on every arm.
   host:   host-index == plain, the same quantities and the same refusal.
+And with init='pca' (`_fit_fold_axis`), euclidean, on the product's route: the same three arms, the fold's rows taken in the
+hand-off store, no slot left in it or in the metrics store.
 Data: a SplitMix64 stream (uniform [0, 4)), 96 rows x 3, folds 0..63 / 64..95 as int32 row numbers; UMAP
 n_neighbors 5, 2 components, 10 epochs, seed 0, spectral start.
 """
@@ -32,7 +34,12 @@ from core.member_abi import (
     MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT,
     MEMBER_OP_CAPABILITIES, MEMBER_CAN_SCOPE, MEMBER_CAN_ROW_INDEX, MEMBER_BLOCK_FAMILY,
 )
-from umap.manifold_member import manifold_member_v2, MANIFOLD_KIND_UMAP, MANIFOLD_PARAM_COUNT, MF_INIT_WORD, MF_EXACT_WORD
+from core.member_families import MEMBER_FAMILY_MANIFOLD
+from core.store_entry_table import xp_store_ref
+from decomposition.member_route_rows_fam2e import fam2e_route_words, manifold_route_row
+from umap.manifold_member import (
+    manifold_member_v2, MANIFOLD_INIT_PCA, MANIFOLD_KIND_UMAP, MANIFOLD_PARAM_COUNT, MF_INIT_WORD, MF_EXACT_WORD,
+)
 from umap.neighbors_entry_table_umap import UMAP_OPERATION_COUNT
 from umap.ops_entry_host import umap_ops_host_v1
 from umap.ops_entry_device import umap_ops_device_v1
@@ -45,7 +52,7 @@ comptime _D = 3
 comptime _TRAIN = 64
 comptime _TEST = _ROWS - _TRAIN
 comptime _NC = 2
-comptime SCOPE_FIXTURES = 2
+comptime SCOPE_FIXTURES = 3
 comptime _METRIC_EUCLIDEAN = -1
 comptime _METRIC_COSINE = 2
 
@@ -93,11 +100,21 @@ def _route(device: Bool) raises -> DeviceRoute:
     return route^
 
 
-def _words(metric: Int) -> List[Float64]:
+def _axis_route() raises -> DeviceRoute:
+    """The product's own route: init='pca' runs its start on the x_decomp image."""
+    var vendor = 0
+    comptime if not CPU_COLUMN_BUILD:
+        vendor = device_vendor_code(String(COMPILED_VENDOR))
+    return manifold_route_row(Int(GLOBAL_NUMERIC_MODE), vendor)
+
+
+def _words(metric: Int, axis: Bool) raises -> List[Float64]:
     var words: List[Float64] = [Float64(MANIFOLD_KIND_UMAP), 5.0, Float64(_NC), 10.0, 0.1, 1.0, 1.0, 1.0, 0.0, 1.0,
         1.0, 5.0, Float64(metric), 2.0, 0.0, 0.0, -1.0, 0.0, 0.5, Float64(GLOBAL_NUMERIC_MODE)]
     words.resize(MANIFOLD_PARAM_COUNT, 0.0)
-    words[MF_INIT_WORD] = 0.0
+    words[MF_INIT_WORD] = Float64(MANIFOLD_INIT_PCA) if axis else Float64(0.0)
+    if axis:
+        fam2e_route_words(MEMBER_FAMILY_MANIFOLD, MANIFOLD_KIND_UMAP, words)
     words[MF_EXACT_WORD] = bitcast[DType.float64](Int64(5))
     words[MF_EXACT_WORD + 1] = bitcast[DType.float64](Int64(10))
     words[MF_EXACT_WORD + 2] = bitcast[DType.float64](Int64(0))
@@ -135,11 +152,12 @@ def _index(first: Int, count: Int) -> List[Int32]:
     return index^
 
 
-def _arm(route: DeviceRoute, metric: Int, x: List[Float32], indexed: Bool, scope: Int, pin: Int) raises -> _Arm:
+def _arm(route: DeviceRoute, metric: Int, x: List[Float32], indexed: Bool, scope: Int, pin: Int,
+         axis: Bool = False) raises -> _Arm:
     """fit_transform on the train fold, transform the test fold, transform the train fold again (the reuse),
     then export the training rows. `indexed`: the whole X plus int32 row numbers; else plain host fold words."""
     var arm = _Arm()
-    var words = _words(metric)
+    var words = _words(metric, axis)
     var state = _new(route, words)
     var train_index = _index(0, _TRAIN)
     var test_index = _index(_TRAIN, _TEST)
@@ -246,7 +264,37 @@ def fixture(device: Bool, metric: Int) raises:
     _ = len(x) + len(zeroed)
 
 
+def axis_fixture(device: Bool) raises:
+    """init='pca', whose start reads the fold's rows: the same bytes however the fold is handed. In a scope the rows are
+    taken in the hand-off store, and no slot of either store is left."""
+    var x = _uniform4(20261229)
+    var route = _axis_route()
+    var plain = _arm(route, _METRIC_EUCLIDEAN, x, False, -1, 0, True)
+    var host_index = _arm(route, _METRIC_EUCLIDEAN, x, True, -1, 0, True)
+    _same(host_index, plain, x, "pca start: host row index vs plain fold rows")
+    if device:
+        var store = metrics_store_find(route.mode, route.vendor)
+        require(Bool(store), "the GPU metrics image's store is published by the route")
+        var hand = xp_store_ref(route.mode, route.vendor)
+        var live = arena_cache_live(store.value())
+        var handed = arena_cache_live(hand)
+        var scope = arena_scope_new(0)
+        try:
+            var scoped = _arm(route, _METRIC_EUCLIDEAN, x, True, scope, 1, True)
+            _same(scoped, host_index, x, "pca start: scoped device fold vs host row index")
+            require(scoped.pin_kept[0] == 1, "pca start: the scoped fit publishes X with the caller's pin")
+            require(arena_cache_live(hand) == handed + 1, "pca start: the hand-off store holds the scope's X, and no fold's rows")
+        finally:
+            _ = arena_scope_close(scope)
+        require(arena_cache_live(hand) == handed and arena_cache_live(store.value()) == live,
+                "pca start: the scope's close frees X from both stores")
+    _ = len(x)
+
+
 def _host_fixture(unit: Int) raises:
+    if unit == 2:
+        axis_fixture(False)
+        return
     fixture(False, _METRIC_EUCLIDEAN if unit == 0 else _METRIC_COSINE)
 
 
@@ -258,6 +306,7 @@ def test_manifold_member_scope() raises:
         comptime assert TARGET_COLUMN != COLUMN_CPU
         fixture(True, _METRIC_EUCLIDEAN)
         fixture(True, _METRIC_COSINE)
+        axis_fixture(True)
 
 
 def main() raises:

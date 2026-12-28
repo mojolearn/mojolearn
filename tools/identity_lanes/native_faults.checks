@@ -3046,6 +3046,9 @@ checks/native_tests/core_state_check.mojo	training/sabotage/w1030_held_place_los
 # w1073-count-of-the-process: core/device_work_lock.mojo _counted_device counts for device 0 whatever device a thread works for
 # (host code of both columns). test_counts_are_the_holders FAILS (6 for 4)
 checks/native_tests/device_work_lock_check.mojo	core/sabotage/w1073_count_of_the_process.patch
+# w1073b-fold-axis-gathered: umap/manifold_member.mojo _fit_fold_axis gathers a fold's rows on the host and names them as a
+# slot (GPU routes only: run with --column gpu). test_manifold_member_scope FAILS at the init='pca' fold of a scope
+checks/native_tests/manifold_member_scope.mojo	umap/sabotage/w1073b_fold_axis_gathered.patch
 # w1069a-fold-array-first-rows, w1069a-fold-groups-first-rows, w1069a-fold-pairs-unnumbered: core/member_fit_handed.mojo cuts
 # a search's keywords to the first rows whatever the fold, or names a pair's winner by its number among all the rows (host
 # code of every column). test_fold_handed FAILS

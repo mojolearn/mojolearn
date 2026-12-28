@@ -55,6 +55,8 @@ def seam_meta_publish_late(family: Int) raises:
         # (lane w849) RANSACRegressor(estimator=...): the entry that clones, fits and runs its nested regressor; (lane
         # w1061) DRLearner(model_final=..., featurizer=...) too
         member_late_publish(NESTED_REGRESSOR_LATE_KEY, nested_regressor_v1)
+        if family == MEMBER_FAMILY_CAUSAL:  # (follow-up w1073b) and the causal learners' propensity and outcome models
+            member_late_publish(NESTED_START_LATE_KEY, nested_start_v1)
     elif family == MEMBER_FAMILY_GBDT:
         # (lane w1072) GradientBoosting*(init=<an estimator>): the entry that fits it and answers with it
         member_late_publish(NESTED_START_LATE_KEY, nested_start_v1)

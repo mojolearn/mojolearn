@@ -10,6 +10,10 @@ its own digest. NOTHING WRITES IT AFTER ITS FIT (the holder's next cold fit make
 booster SHARE it: each HOLDS it (core/member_state_table.mojo, counted), and the last one's release frees it. The
 holder's export names it as MEMBER_BLOCK_HELD (core/member_held_block.mojo).
 
+THE CAUSAL LEARNERS' MODELS (follow-up w1073b): a DRLearner's, an IPWEstimator's and the meta-learners' propensity and outcome
+models of any class are fitted and asked by the same operations (causal/given_models.mojo). Each learner holds an unfitted copy
+of its own (`nested_start_open`), whose fitted copies it holds for as long as its effect reads them.
+
 THE LATE ENTRY, as core/nested_regressor.mojo: the copy and its fit need the resolver, which imports the holder's member,
 so the holder calls ensemble/nested_start_entry.mojo `nested_start_v1` through the late-bound slot
 (core/member_late_entry.mojo), published by core/member_state_ops.mojo before a state that names such an estimator is
@@ -38,11 +42,41 @@ comptime NESTED_START_HOLD = 3
 comptime NESTED_START_DROP = 4
 #: ints [the fitted copy] -> a new fitted state of its own, the caller's (`init_`)
 comptime NESTED_START_COPY = 5
+#: ints [the caller's estimator] -> an unfitted copy of it, held once by the caller, which may then free or change theirs
+comptime NESTED_START_OPEN = 6
+#: ints [NESTED_LINEAR_*], floats [its settings] -> an unfitted linear model with them, held once by the caller
+comptime NESTED_START_LINEAR = 7
+#: ints [an estimator] -> what its class answers (core/member_abi.mojo MEMBER_CAN_* and MEMBER_DEVICE_*)
+comptime NESTED_START_MASK = 8
+#: a LogisticRegression: C, tol, max_iter, fit_intercept (0 / 1), its penalty (0 None, 1 'l1', 2 'l2')
+comptime NESTED_LINEAR_LOGISTIC = 0
+#: a LinearRegression: fit_intercept
+comptime NESTED_LINEAR_OLS = 1
+comptime NESTED_LINEAR_WORDS = 5  # the most settings one takes
 
 
 def _run(operation: Int, addresses: List[Int], ints: List[Int]) raises -> Int:
+    return _run_with(operation, addresses, ints, List[Float64]())
+
+
+def _run_with(operation: Int, addresses: List[Int], ints: List[Int], floats: List[Float64]) raises -> Int:
     var entry = EntryRef(member_late_entry(NESTED_START_LATE_KEY, String("boosting start")), 0)
-    return entry_ref_call(entry, operation, addresses, ints, List[Float64]())
+    return entry_ref_call(entry, operation, addresses, ints, floats)
+
+
+def nested_start_open(estimator: Int) raises -> Int:
+    """An unfitted copy of the live state `estimator`, which `nested_start_fit` takes any number of times; the caller holds
+    it (`nested_start_drop`)."""
+    return _run(NESTED_START_OPEN, List[Int](), [estimator])
+
+
+def nested_start_linear(which: Int, settings: List[Float64]) raises -> Int:
+    """The same of a linear model no caller made (`which`: NESTED_LINEAR_*)."""
+    return _run_with(NESTED_START_LINEAR, List[Int](), [which], settings)
+
+
+def nested_start_mask(estimator: Int) raises -> Int:
+    return _run(NESTED_START_MASK, List[Int](), [estimator])
 
 
 def nested_start_fit(estimator: Int, x: Int, y: Int, weights: Int, n: Int, d: Int, classes: Int) raises -> Int:

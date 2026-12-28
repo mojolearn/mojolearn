@@ -1,0 +1,11 @@
+diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -1794,6 +1794,6 @@
+     var made = GivenFit()
+     try:
+-        meta_given_fit(call.route, _meta_kind(slot[].kind), slot[].nested, rows.address(), rows.cols, f64_at(outcomes.address()),
++        meta_given_fit(call.route, _meta_kind(slot[].kind), slot[].nested, rows.address(), rows.cols, f64_at(codes.address()),  # SABOTAGE w1073b-loaded-on-arms: a loaded learner's models are fitted on the arms, both columns
+                        f64_at(codes.address()), n, _arms(slot), made, call.crossed)
+     except error:
+         made.drop()

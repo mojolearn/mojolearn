@@ -112,7 +112,7 @@ def dr_model_at(unit: Int, arms: Int, d: Int) -> Int:
     return unit // (arms + 1) * dr_fold_words(arms, d) + row * (d + 1)
 
 
-def _y32(y: F64P, rows: List[Int]) -> List[Float32]:
+def rows_f32(y: F64P, rows: List[Int]) -> List[Float32]:
     """The outcome of the given rows as float32 (the regressors' target words)."""
     var m = len(rows)
     var out = List[Float32](length=m, fill=0.0)
@@ -154,7 +154,7 @@ def _unit_fit(u: Int, k: Int, x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: 
     var m = len(train)
     var wt = List[Float32]()
     if weights != 0:
-        wt = _y32(F64P(unsafe_from_address=weights), train)
+        wt = rows_f32(F64P(unsafe_from_address=weights), train)
     var wt_at = Int(wt.unsafe_ptr()) if weights != 0 else 0
     var xt = List[Float32](length=m * d, fill=0.0)
     gather_rows_f32(x, d, train, ptr32(xt))
@@ -165,7 +165,7 @@ def _unit_fit(u: Int, k: Int, x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: 
         _ = logit_fit(ptr32(xt), ptr32(tt), m, d, logit, coef, wt_at, arms)
         _ = len(tt)
     else:
-        var yt = _y32(y, train)
+        var yt = rows_f32(y, train)
         linear_fit(ptr32(xt), ptr32(yt), m, d, reg, coef, wt_at)
         _ = len(yt)
     _ = len(xt)
@@ -265,6 +265,11 @@ def _dr_table(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int], k: In
 
     # every unit tests the n rows' folds; the models read each row once, copied and multiplied
     host_parallelize(unit, units, units * 4 * n + (arms + 1) * n * (10 * d + 32))
+    dr_outcomes(y, t, n, arms, table)
+
+
+def dr_outcomes(y: F64P, t: F64P, n: Int, arms: Int, table: F64P):
+    """One iteration's doubly robust outcomes and ATT terms, from the propensities and predictions that THE TABLE holds."""
     var words = StepUInt64s(w64(Int(table)))
     var yw = StepUInt64s(w64(Int(y)))
     var tw = StepUInt64s(w64(Int(t)))
@@ -314,6 +319,13 @@ def dr_post(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int], k: Int,
     for m in range(iterations):  # driver-loop: over the iterations (each one's rows split over the host's cores)
         _dr_table(x, d, y, t, n, folds, k, cp.unsafe_offset(m * k * dr_fold_words(arms, d)), logit_intercept, min_propensity,
                   arms, tp.unsafe_offset(m * vectors * n), m * n)
+    dr_from_table(t, n, tp, r, weights, iterations, median)
+    _ = len(table)
+
+
+def dr_from_table(t: F64P, n: Int, tp: F64P, mut r: DrResult, weights: Int, iterations: Int, median: Bool):
+    """`dr_post` from each iteration's whole TABLE at `tp` on (`dr_outcomes` made its last vectors)."""
+    var arms = r.treatments + 1
     var cols = List[Float64](length=3 * r.treatments * n, fill=0.0)  # each treatment's phi, ATT terms and 1(T = j)
     var tasks = tasks_for(n, 4 * arms * n * (1 if iterations == 1 else 10 * iterations))
     var chunk = host_predict_chunk(n, tasks)
@@ -329,7 +341,6 @@ def dr_post(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int], k: Int,
     copy64(tp.unsafe_offset(n), r.treatments * n, ptr64(r.e))
     copy64(tp.unsafe_offset(arms * n), n, ptr64(r.mu0))
     copy64(tp.unsafe_offset((arms + 1) * n), r.treatments * n, ptr64(r.mu1))
-    _ = len(table)
     var weighed = List[Float64](length=3 * n * r.treatments if weights != 0 else 0, fill=0.0)
     var spread = List[Float64](length=2 * n, fill=0.0)
     var summed = ptr64(cols)

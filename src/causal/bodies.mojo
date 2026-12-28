@@ -630,6 +630,43 @@ def dr_errors(st: WP64, n: Int):
     st[unsafe_offset=DRS_ATT_SE] = ddiv(sqrt_canon(st[unsafe_offset=DRS_SQ2]), dfrom_int(n))
 
 
+# ---------------------------------------------------------------- models of any class (causal/given_models.mojo): their own
+# answers, float32, in the place of a linear model's decisions
+
+
+@always_inline
+def given_propensity_word(given: StepWords[DType.float32], at: Int, lo: D64, hi: D64) -> D64:
+    """A classifier's probability at `at`, clipped to [lo, hi] (causal/propensity.mojo THE CLIP RULE)."""
+    return clip_word(dfrom_f32(given.load(at)), lo, hi)
+
+
+@always_inline
+def dr_given_row(r: Int, row: Int, n: Int, arms: Int, given: StepWords[DType.float32], lo: D64, hi: D64, table: StepUInt64s):
+    """Row `row`'s K propensities into THE TABLE (`dr_vectors`), from row r of a fold's n x K probabilities: each clipped and
+    none scaled again, as `dr_propensity_row`'s."""
+    for a in range(arms):  # the row's propensities
+        table.store(a * n + row, given_propensity_word(given, r * arms + a, lo, hi))
+
+
+@always_inline
+def x_given_word(given: StepWords[DType.float32], first: Int, n: Int, i: Int) -> D64:
+    """Row i's effect of one treatment's X-learner over the control, from its models' answers from word `first` on: the n of
+    tau0, the n of tau1 and the propensity classifier's n x 2 probabilities."""
+    return x_blend_word(dfrom_f32(given.load(first + 2 * n + 2 * i + 1)), dfrom_f32(given.load(first + i)),
+                        dfrom_f32(given.load(first + n + i)))
+
+
+@always_inline
+def x_given_effect[two: Bool](given: StepWords[DType.float32], n: Int, i: Int, turned: Bool) -> D64:
+    """Row i's effect by the answers of one treatment's learner, or its opposite (`turned`); of `two`, the first's less the
+    second's, each over the control."""
+    comptime if two:
+        return dsub(x_given_word(given, 0, n, i), x_given_word(given, 4 * n, n, i))
+    else:
+        var effect = x_given_word(given, 0, n, i)
+        return dneg(effect) if turned else effect
+
+
 # ---------------------------------------------------------------- the meta-learners (causal/meta.mojo)
 
 

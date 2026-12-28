@@ -5390,13 +5390,13 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     _ = len(splits_held.rows)  # a composition's splits, read through `split_rows` above
     if alone > 0:  # (the test rows of every split, in place of the last run's output)
         applied = 0
-        if not gathers:
-            swap(storage, by_split)
-        elif not member_slot_asked(saved_dst):
+        if gathers and not member_slot_asked(saved_dst):
             try:
-                storage = member_handoff_part(made, 0, n * d * T)  # the caller's own output: home once, after the last split
+                by_split = member_handoff_part(made, 0, n * d * T)  # the caller's own output: home once, after the last split
             finally:
                 member_handoff_free(made)
+    # where the output lies: the splits' own list, or the arena the one run wrote (named by the call until it was restored)
+    var output_at = Int(by_split.unsafe_ptr()) if alone > 0 else Int(storage.unsafe_ptr())
     # the C form's kept classes and target kind (section note)
     # (8-byte words either way: int64 for an integer y's classes, `target_i64`; float64 otherwise)
     slot[].target_i64 = len(class_ints) > 0
@@ -5422,7 +5422,7 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     elif project and not saved_dst.given() and call[].result_sink != 0:
         # fix-csmoke audit (MEMBER_FIT_OUTPUT_HELD): a fit_transform asked with no dst (its width d * T is this fit's)
         # appends the cross-fitted output to the caller's result list, the one copy the dst took below; ONE fit
-        dense_f32_result(call[].result_sink, n, d * T, Int(storage.unsafe_ptr()) + 4 * applied)
+        dense_f32_result(call[].result_sink, n, d * T, output_at + 4 * applied)
     elif project:
         var cols = d * T
         var dst = saved_dst
@@ -5430,11 +5430,12 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
             raise Error("ValueError: the output buffer holds " + String(cols) + " values per row of X")
         if n * cols > 0:
             unsafe_memcpy(dest=_F32P(unsafe_from_address=dst.data),
-                          src=_F32P(unsafe_from_address=Int(storage.unsafe_ptr())).unsafe_offset(applied), count=n * cols)
+                          src=_F32P(unsafe_from_address=output_at).unsafe_offset(applied), count=n * cols)
     call[].value = 0.0
     _ = len(fit_arena)  # the C08 codes the target program read live past it
     _ = len(target_held)  # a cast continuous target, read by the target program above
     _ = len(storage)
+    _ = len(by_split)
     _ = len(params)
     _ = len(auto_codes)
     _ = len(given_folds)  # the given row -> fold table, read by the target program above

@@ -4296,8 +4296,9 @@ def member_host_folds(mut record: MemberSchemaRecord, fold: Int, train: Int, n_t
                       n_test: Int) raises:
     """Explicit folds of a `cv` parameter (C_LIBRARY_PASS3_SPEC.md 3.3 `mojolearn_estimator_folds(state, k, train,
     n_train, test, n_test)`; lane R1 READER-3): fold `fold`'s train and test row numbers (int64 words at `train` /
-    `test`), given in order 0, 1, ...; kept in the record for the fit, which checks them against X's rows (lane
-    E1c). Once per fold, before the fit."""
+    `test`), given in order 0, 1, ...; kept in the record for the fit, which reads them against X's rows
+    (model_selection/msel_split_spec_run.mojo `msel_sides_within`, the one rule: below 0 from the end, past either end
+    refused). Once per fold, before the fit."""
     if fold != len(record.fold_train_ends):
         raise Error("ValueError: mojolearn core C API: folds are given in order: fold " + String(fold) + " after "
             + String(len(record.fold_train_ends)) + " folds")
@@ -4306,13 +4307,9 @@ def member_host_folds(mut record: MemberSchemaRecord, fold: Int, train: Int, n_t
             + String(n_test) + " test rows at a NULL address")
     var t = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=train)
     for i in range(n_train):  # small-loop(the train rows of one fold, once per fold)
-        if t[unsafe_offset=i] < 0:
-            raise Error("ValueError: mojolearn core C API: fold " + String(fold) + " has a negative train row")
         record.fold_train.append(t[unsafe_offset=i])
     var s = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=test)
     for i in range(n_test):  # small-loop(the test rows of one fold, once per fold)
-        if s[unsafe_offset=i] < 0:
-            raise Error("ValueError: mojolearn core C API: fold " + String(fold) + " has a negative test row")
         record.fold_test.append(s[unsafe_offset=i])
     record.fold_train_ends.append(len(record.fold_train))
     record.fold_test_ends.append(len(record.fold_test))

@@ -674,7 +674,7 @@ def meta_vote_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
     if len(record.fold_test_ends) > 0:
         var fold_train = List[List[Int32]]()
         var fold_test = List[List[Int32]]()
-        meta_admit_folds(record, fold_train, fold_test)
+        meta_admit_folds(record, rows, fold_train, fold_test)
         meta_state_folds(entry[].state, fold_train^, fold_test^)
     else:
         var cv = _record_value(e, record.keys, record.values, "cv")
