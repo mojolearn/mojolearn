@@ -93,5 +93,32 @@
             {"estimator": "MaxAbsScaler", "construct": {}}],
    "refs": {"steps": {"names": ["fill", "scale"], "makes": [1, 2]}}, "construct": {}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 1.0, 1.0, 3.0, 2.0, -1.0, 3.0, 7.0]}]},
-             {"method": "transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [2.0, -1.0, 3.0, 7.0]}]}]}
+             {"method": "transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [2.0, -1.0, 3.0, 7.0]}]}]},
+
+  {"lane": "identity.w1028.elimination-over-a-carried-search", "profile": "identity",
+   "note": "RFE(Pipeline([('same', StandardScaler(with_mean=False, with_std=False)), ('search', GridSearchCV(DecisionTreeClassifier(), {'max_depth': [2]}, cv=2))]), n_features_to_select=1, importance_getter='named_steps.search.best_estimator_.feature_importances_') fitted on the rows of identity.w983.numbers-step-in-a-select-from-model, then transform of (5, 7), (6, 8).",
+   "expect": {"values": [5, 6], "atol": 0},
+   "expect_source": "scikit-learn 1.9.1 feature_selection/_rfe.py takes any estimator with fit. The labels 5 and 7 are the first column's 0 and 1, so the best tree splits on it alone: the importances are 1 and 0 and the second column goes. Fault arm w1028-selector-carrier-refused: REFUSED: WRONG.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [8, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}], "as": "$x"},
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [5.0, 7.0, 6.0, 8.0]}], "as": "$q"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "GridSearchCV"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"estimator\": {\"@make\": \"DecisionTreeClassifier\"}, \"param_grid\": {\"max_depth\": [2]}, \"cv\": 2}}"}], "also": {"$search": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "Pipeline"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"steps\": [[\"same\", {\"@make\": \"StandardScaler\", \"with_mean\": false, \"with_std\": false}], [\"search\", {\"@state\": {\"@input\": 0}}]]}}"}, {"key": "inputs", "ref": "$search"}], "also": {"$pipe": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "RFE"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"estimator\": {\"@state\": {\"@input\": 0}}, \"n_features_to_select\": 1, \"importance_getter\": \"named_steps.search.best_estimator_.feature_importances_\"}}"}, {"key": "inputs", "ref": "$pipe"}], "also": {"$rfe": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "RFE.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@array\": [5, 5, 7, 7, 5, 5, 7, 7]}}"}, {"key": "inputs", "ref": "$rfe"}, {"key": "inputs", "ref": "$x"}], "also": {"$fit": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "RFE.transform"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$fit"}, {"key": "inputs", "ref": "$q"}], "also": {"$t": "field:outputs#0"}},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$t"}], "digest": true}]},
+
+  {"lane": "identity.w1028.elimination-folds-over-a-search", "profile": "identity",
+   "note": "RFECV(GridSearchCV(DecisionTreeRegressor(), {'max_depth': [1]}, cv=2), cv=2, importance_getter='best_estimator_.feature_importances_') fitted on the one column 0, 1, 2, 3 twice over with y = 0, 1, 10, 11 twice over, then predict of 0, 1, 2, 3.",
+   "expect": {"values": [0.5, 0.5, 10.5, 10.5], "atol": 1e-5},
+   "expect_source": "scikit-learn 1.9.1 feature_selection/_rfe.py: estimator_ is a clone of the search fitted on the kept column, so its tree has the grid's one level: it splits between 1 and 2 (the two sides' means 0.5 and 10.5). Fault arm w1028-rfecv-search-stale (RFECV fits the search it was made with, whose grid was read at no fit: the tree has no bound): 0, 1, 10, 11: WRONG.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [8, 1], "data": [0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0]}], "as": "$x"},
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}], "as": "$q"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "GridSearchCV"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"estimator\": {\"@make\": \"DecisionTreeRegressor\"}, \"param_grid\": {\"max_depth\": [1]}, \"cv\": 2}}"}], "also": {"$search": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "RFECV"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"estimator\": {\"@state\": {\"@input\": 0}}, \"cv\": 2, \"importance_getter\": \"best_estimator_.feature_importances_\"}}"}, {"key": "inputs", "ref": "$search"}], "also": {"$rfe": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "RFECV.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@array\": [0.0, 1.0, 10.0, 11.0, 0.0, 1.0, 10.0, 11.0]}}"}, {"key": "inputs", "ref": "$rfe"}, {"key": "inputs", "ref": "$x"}], "also": {"$fit": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "RFECV.predict"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$fit"}, {"key": "inputs", "ref": "$q"}], "also": {"$t": "field:outputs#0"}},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$t"}], "digest": true}]}
  ]}

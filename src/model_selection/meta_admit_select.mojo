@@ -543,7 +543,8 @@ def _admit_rfe(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]
         return placeholder^  # its device-work address: `meta_admit_plan`'s (lane p3-e0b)
     # a nested search is taken (`search_ok`): its plan here is a placeholder, admitted again at each RFE fit
     # (ensemble/meta_admit_named.mojo `meta_rfe_renew`)
-    var clone = meta_nested_of_handle(Int(estimator.integer), 0, True)
+    # (`carrier_ok`: so is a meta-estimator over a search, a Pipeline that ends in one: the same fit-time admission)
+    var clone = meta_nested_of_handle(Int(estimator.integer), 0, True, True)
     return meta_admit_rfe_over(e, keys, values, clone^, nested)
 
 
@@ -855,7 +856,8 @@ def _admit_rfe_with(var clone: MetaNested, getter: String, var door: String, var
     # what each fit admits again (core/meta_words.mojo META_RFE_RENEW_SEARCH ..): once here, read by `meta_rfe_renew`
     var renews = 0.0
     if clone.plan.family == MEMBER_FAMILY_ENSEMBLE and (clone.plan.kind == META_SEARCH_CLASSIFIER
-                                                        or clone.plan.kind == META_SEARCH_REGRESSOR):
+                                                        or clone.plan.kind == META_SEARCH_REGRESSOR
+                                                        or meta_carrier_renews(clone.plan)):
         renews = META_RFE_RENEW_SEARCH
     if mode == RFE_MODE_CV or mode == RFE_MODE_SEQUENTIAL:
         renews = META_RFE_RENEW_CARRIER
