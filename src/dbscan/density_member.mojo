@@ -87,7 +87,9 @@ fitted state, as the estimator's own resident owner), released at its next
 fit, import or free. Serial by nature here: the store's bookkeeping.
 """
 from std.memory import unsafe_memcpy
-from cluster.dbscan_door_run import dbscan_fit_request, dbscan_core_request, dbscan_check_x
+from cluster.dbscan_door_run import (
+    dbscan_fit_request, dbscan_core_request, dbscan_check_x, dbscan_check_square, dbscan_check_distances,
+)
 from core.admitted_input import admitted_check_weights_f32
 from core.admitted_refusals import admitted_finite_refuse, admitted_finite_wording
 from core.host_finite_scan import host_all_finite_f32
@@ -99,7 +101,7 @@ from core.member_scope_rows import MemberScopeRows, member_scope_rows, member_sc
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_HOME_HANDOFF
 from core.member_device_io import (
     MemberHanded, MemberHandoff, member_handoff_fit, member_handoff_free, member_handoff_new, member_handoff_route,
-    member_x_word, member_handoff_finite, member_word_view,
+    member_x_word, member_handoff_finite, member_handoff_negative, member_word_view,
 )
 from core.member_fold_x import MemberFoldX, member_fold_x_close, member_fold_x_open  # lane w1011: a tree fit's fold rows
 from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
@@ -549,10 +551,11 @@ def _dbscan_store_ok(slot: _Slot, call: _Call) -> Bool:
 
 def _fit_reads_slot(slot: _Slot, call: _Call) -> Bool:
     """Whether this state's fit reads THE FOLD X WORD where it reads X's address (dbscan/estimator.mojo `dbscan_fit`,
-    dbscan/core_device_impl.mojo `dbscan_core_gather`): a device image, and no step over host rows (a precomputed matrix's
-    square and sign, cosine's unit rows in a library that makes them on the host, metric_params' map). A tree is built
-    from the slot as from host rows (audit w997a: a tree-word fit's X came home first)."""
-    return ((call[].route.flags & DBSCAN_CAP_FOLD_X) != 0 and slot[].metric != DBSCAN_METRIC_PRECOMPUTED
+    dbscan/core_device_impl.mojo `dbscan_core_gather`): a device image, and no step over host rows (cosine's unit rows in
+    a library that makes them on the host, metric_params' map). A tree is built from the slot as from host rows (audit
+    w997a: a tree-word fit's X came home first). A precomputed matrix's sign is tested in the slot (lane w1025,
+    `_fit_rows`)."""
+    return ((call[].route.flags & DBSCAN_CAP_FOLD_X) != 0
             and slot[].metric != DBSCAN_METRIC_COSINE and slot[].space.form == MSPACE_FORM_NONE)
 
 
@@ -629,6 +632,7 @@ def _fit_fold(slot: _Slot, call: _Call) raises:
 
 def _fit(slot: _Slot, call: _Call) raises:
     if (call[].row_index.rows > 0 and slot[].method >= NEIGHBOR_ALGORITHM_KD_TREE and _fit_reads_slot(slot, call)
+            and slot[].metric != DBSCAN_METRIC_PRECOMPUTED  # (its fold is not square: refused over the gathered rows)
             and call[].column_index.rows == 0 and member_handoff_route(call[].route)):
         _fit_fold(slot, call)
         return
@@ -733,7 +737,12 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
     # MEMBER_X_UNTESTED (the C entry, `member_host_x_flags`; lane old-python-core r2 F11): the caller has not
     # scanned X, so `dbscan_check_x` makes the old door's finite scan first, in its words (origin/main
     # cluster/dbscan_door_run.mojo:70-75, `admitted=False`); one parallel scan per fit, only on that path.
-    if not x.resident and (call[].flags & MEMBER_X_ROWS_TESTED) == 0:
+    if x.source < 0 and slot[].metric == DBSCAN_METRIC_PRECOMPUTED:
+        # (lane w1025) a hand-off slot's matrix, tested finite before this call (`member_handoff_fit`): its shape, then its
+        # sign in the slot, one word home
+        dbscan_check_square(rows, d)
+        dbscan_check_distances(member_handoff_negative(call[].route, member_word_view(x.source, rows, d)))
+    elif not x.resident and (call[].flags & MEMBER_X_ROWS_TESTED) == 0:
         dbscan_check_x(x.source, rows, d, (call[].flags & MEMBER_X_UNTESTED) == 0, slot[].metric)
     var weights = 0
     var weight_rows = List[Float32]()

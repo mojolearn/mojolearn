@@ -1545,8 +1545,14 @@ def _hierarchy_member(operation: Int, address: Int) raises -> Int:
                 var options = slot[].options()
                 if not agglo_predicts(options.linkage, options.metric) and _fold_ready(slot, call):
                     # lane w928: a state of a linkage and metric that no predict serves keeps no row of X, and both fit
-                    # entries read the slot's word where they read a fold's (`_fit_words`)
+                    # entries read the slot's word where they read a fold's (`_fit_words`); a precomputed matrix too: its
+                    # one host check is its shape, its distances are tested where the merge tree mirrors them
                     caps = (caps & ~MEMBER_BORROWS_FIT) | MEMBER_DEVICE_X_FIT
+            elif which == _KIND_FEATURES and _rows_on_device(
+                    _Slot(unsafe_from_address=_STORE.lookup(call[].state)), call, _RUN_FEATURE_FIT):
+                # lane w1025: X is turned on the device from the slot's word (`_features_fit`), a precomputed matrix as
+                # rows; no kind of this family but AgglomerativeClustering keeps a row of X
+                caps |= MEMBER_DEVICE_X_FIT
         return caps
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
