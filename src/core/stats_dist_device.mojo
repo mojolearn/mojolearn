@@ -29,9 +29,8 @@ from core.device_write import land_words
 from core.law_ranges import law_range_begin
 from core.seam_ids_tails import TAILS_METHOD_STRIDE
 from core.seam_tails import seam_dist_method_device
-from core.special_tails_eval import (
-    TailsP, dist_discrete, TAILS_PLAN_WORDS, TP_BEYOND, TP_N, ST_AFFINE, ST_RVS,
-)
+from core.special_tails_eval import TailsP, dist_discrete, ST_AFFINE, ST_RVS
+from core.tails_plan import TAILS_PLAN_WORDS, TP_BEYOND, TP_N
 from core.tails_request import _operand_bytes, request_words
 from core.words_up import _bytes_up
 from core.stats_dist_eval import (

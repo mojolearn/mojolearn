@@ -23,7 +23,8 @@ from core.contin_d64 import CONT_COUNT
 from core.law_ranges import law_range_begin
 from core.seam_ids_tails import TAILS_METHOD_STRIDE
 from core.seam_tails import seam_dist_method_host
-from core.special_tails_eval import dist_discrete, TP_N, ST_AFFINE, ST_DIST_COUNT, ST_LAWS_LAST, ST_MORE, ST_RVS
+from core.special_tails_eval import dist_discrete, ST_AFFINE, ST_DIST_COUNT, ST_LAWS_LAST, ST_MORE, ST_RVS
+from core.tails_plan import TP_N
 from core.stats_dist_eval import (
     dist_element, family_kind, kind_family, DF_COUNT, DF_EXPECT, DF_SUMMARY, DK_COUNT, DK_QUANTILE, DK_RVS, DK_STRIDE,
 )

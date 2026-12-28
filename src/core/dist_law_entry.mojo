@@ -64,8 +64,9 @@ from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from core.special_tails_entry import _broadcast, _dist_name, _np_shape, _same, _shape_count, _shape_in_scale, _third_shape
 from core.special_tails_eval import (
     dist_fourth, ST_BINOM, ST_DIST_BASE, ST_DIST_COUNT, ST_HYPERGEOM, ST_LEVY_STABLE, ST_MORE, ST_NCH_FISHER, ST_NCH_WALLENIUS,
-    ST_NORM, ST_POISSON_BINOM, TAILS_RANK_MAX,
+    ST_NORM, ST_POISSON_BINOM,
 )
+from core.tails_plan import TAILS_RANK_MAX
 
 comptime LAW_FN_ABI = "mojolearn.stats.objects.v1"
 comptime LAW_FN_ADDRESSES = 8
