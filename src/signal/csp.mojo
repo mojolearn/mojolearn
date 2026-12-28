@@ -1391,7 +1391,8 @@ def csp_check_fit(req: CspRequest) raises:
 # ---------------------------------------------------------------- the drivers (one per operation, every column)
 
 
-# ---- Xdawn's covariance estimators (lane w992): pyriemann.utils.covariance's names past COVS_*
+# ---- the covariance estimators of Xdawn (all of them) and of signal.covariances (COVS_* and XD_MCD_FIT), one body
+# (`_estimate`): pyriemann.utils.covariance's names, here those past COVS_*
 comptime XD_SCH = 5    # covariance_sch: Schaefer and Strimmer's shrinkage of the correlations
 comptime XD_HUB = 6    # covariance_mest, Huber's weights: q 0.9
 comptime XD_STU = 7    # covariance_mest, Student's t of 5 degrees of freedom
@@ -1410,9 +1411,10 @@ comptime XD_STU_NU = Float64(5)
 
 struct _EstimateWork(Movable):
     """The arena places of `_estimate`: what the estimator asked for needs, of `units` matrices or of one over `epochs`
-    epochs (an estimator that needs none has one word there)."""
+    epochs (`pooled`), a sample's place for each of the `epochs` epochs read at once (an estimator that needs none has one
+    word there)."""
     var ones: Int     # at least max(epochs, t, c) ones; XD_STU: one a sample
-    var g: Int        # every epoch's Gram
+    var g: Int        # every pooled epoch's Gram
     var four: Int     # LWF: |x|^4 a sample
     var part: Int     # partial sums, an epoch's or an epoch and channel's
     var beta: Int
@@ -1431,16 +1433,16 @@ struct _EstimateWork(Movable):
     var factor: Int
     var norms: Int
 
-    def __init__(out self, mut A: _Arena, estimator: Int, ones: Int, units: Int, epochs: Int, c: Int, t: Int):
+    def __init__(out self, mut A: _Arena, estimator: Int, ones: Int, units: Int, epochs: Int, c: Int, t: Int, pooled: Bool):
         var cc = c * c
         var wide = max(units, epochs)
         var shrunk = estimator == COVS_LWF or estimator == COVS_OAS
         var steps = estimator >= XD_SCH
         var whole = epochs * t * c if steps else 1
         self.ones = ones
-        self.g = A.take(epochs * cc)
+        self.g = A.take(epochs * cc if pooled else 1)
         self.four = A.take(wide * t if estimator == COVS_LWF else 1)
-        self.part = A.take(wide * c)
+        self.part = A.take(wide * c if pooled or steps else 1)
         self.beta = A.take(units)
         self.nsamp = A.take(units)
         self.lam = A.take(units)
@@ -1453,7 +1455,7 @@ struct _EstimateWork(Movable):
         self.wide = A.take(wide * t * c if search else whole)
         self.turned = A.take(1 if search else whole)
         self.back = A.take(1 if search else whole)
-        self.dist = A.take(epochs * t if steps else 1)
+        self.dist = A.take(epochs * t if steps and not search else 1)
         self.next = A.take(cc if steps else 1)
         self.change = A.take(cc if steps else 1)
         self.factor = A.take(cc if steps else 1)
@@ -1494,10 +1496,8 @@ def _estimate[B: CspColumn](mut col: B, estimator: Int, w: _EstimateWork, units:
             reg = CSP_REG_LEDOIT_WOLF
             var epochs = units * per
             col.fourth(epochs, c, t, src, w.four)
-            col.matmul(epochs, 1, 1, t, w.four, t, t, 1, w.ones, 0, 1, 0, w.part, 1)
-            if per == 1:
-                col.combine(units, w.part, Float32(1), -1, Float32(0), w.beta)
-            else:
+            col.matmul(epochs, 1, 1, t, w.four, t, t, 1, w.ones, 0, 1, 0, w.beta if per == 1 else w.part, 1)
+            if per != 1:
                 col.fold(w.part, 1, per, 1, False, -1, -1, Float32(1), w.beta)
         col.shrink(units, c, w.rk, reg, dst, w.lam, w.beta, w.nsamp, w.info)
         return True
@@ -1507,7 +1507,7 @@ def _estimate[B: CspColumn](mut col: B, estimator: Int, w: _EstimateWork, units:
     col.put(w.unit, unit)
     var data = src
     if src < 0:
-        col.project(per, c, t, c, w.unit, w.own)  # X itself, centred, among the arena's words
+        col.project(units * per, c, t, c, w.unit, w.own)  # X itself, centred, among the arena's words
         data = w.own
     if estimator == XD_MCD_FIT:
         # the samples of every unit, a sample a row, read by MinCovDet's fit where they stand
@@ -1641,7 +1641,7 @@ def xdawn_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
     var A = _Arena()
     var ones = A.take(one_count)
     var counts = A.take(kk)
-    var work = _EstimateWork(A, est, ones, kk, epochs, c, t)
+    var work = _EstimateWork(A, est, ones, kk, epochs, c, t, True)
     var cx = A.take(cc)
     var pm = A.take(kk * c * t)
     var prow = A.take(kc)         # each prototype row's mean over the times
@@ -2197,7 +2197,7 @@ def csp_inverse_host(x: Int, n: Int, k: Int, c: Int, patterns: List[Float32], ds
 
 # ---------------------------------------------------------------- the epochs' covariances as a function
 
-#: pyriemann.utils.covariance.covariances' estimators served (`estimator=`)
+#: pyriemann.utils.covariance.covariances' estimators served (`estimator=`): these and XD_MCD_FIT
 comptime COVS_SCM = 0    # centred X X' / T (pyriemann 0.12 covariance_scm, assume_centered=False)
 comptime COVS_COV = 1    # np.cov: centred, divisor T - 1 (the default)
 comptime COVS_LWF = 2    # sklearn ledoit_wolf(X.T): centred, divisor T, Ledoit-Wolf shrinkage
@@ -2206,40 +2206,27 @@ comptime COVS_CORR = 4   # np.corrcoef
 comptime COVS_ESTIMATORS = 5
 
 
+def csp_covariances_check(estimator: Int) raises:
+    """Whether `signal.covariances` serves the estimator's code (the schema's enum refused every other name)."""
+    if (estimator < 0 or estimator >= COVS_ESTIMATORS) and estimator != XD_MCD_FIT:
+        raise Error("RuntimeError: covariances: unknown estimator code " + String(estimator))
+
+
 def csp_covariances_on[B: CspColumn](mut col: B, n: Int, c: Int, t: Int, estimator: Int, dst_addr: Int) raises:
     """pyriemann.utils.covariance.covariances(X, estimator) of N epochs x C channels x T times into the caller's
-    float32 N x C x C words: every epoch's Gram in one launch (CSP's own `gram`), centred first for every estimator
-    (`center`; pyriemann 0.12's covariance_scm centres too: assume_centered=False, the weights 1 / T: native-fix2,
-    was no centring for 'scm', 80 words off the oracle), divided by T (T - 1 for 'cov'), the shrinkage of
-    'lwf' / 'oas' through the one shrinkage body (`shrink`: scikit-learn's estimators on X.T,
-    assume_centered=False), 'corr' normalized (`corr`). The same operations on every column."""
-    if estimator < 0 or estimator >= COVS_ESTIMATORS:
-        raise Error("RuntimeError: covariances: unknown estimator code " + String(estimator))
+    float32 N x C x C words: every epoch centred first, for every estimator (`center`; pyriemann 0.12's covariance_scm
+    centres too: assume_centered=False, the weights 1 / T: native-fix2, was no centring for 'scm', 80 words off the
+    oracle), then Xdawn's one estimator body (`_estimate`), each epoch a matrix of its own. The same operations on every
+    column."""
+    csp_covariances_check(estimator)
     var cc = c * c
     var A = _Arena()
     var g = A.take(n * cc)
     var ones = A.take(max(n, t))
-    var four = A.take(n * t) if estimator == COVS_LWF else -1
-    var beta = A.take(n)
-    var nsamp = A.take(n)
-    var lam = A.take(n)
-    var info = A.take(4 * n)
-    var rk = A.take(n)
+    var work = _EstimateWork(A, estimator, ones, n, n, c, t, False)
     col.begin(A.top)
+    if estimator == COVS_LWF:
+        col.put(ones, List[Float32](length=max(n, t), fill=Float32(1)))
     col.center(n, c, t, False)
-    col.gram(n, c, t, -1, g)
-    var divisor = Float32(t - 1) if estimator == COVS_COV else Float32(t)
-    col.scale_rows(n, cc, g, -1, 0, divisor, g)
-    if estimator == COVS_LWF or estimator == COVS_OAS:
-        col.put(nsamp, List[Float32](length=n, fill=Float32(t)))
-        col.put(rk, List[Float32](length=n, fill=Float32(c)))
-        var reg = CSP_REG_OAS
-        if estimator == COVS_LWF:
-            reg = CSP_REG_LEDOIT_WOLF
-            col.put(ones, List[Float32](length=max(n, t), fill=Float32(1)))
-            col.fourth(n, c, t, -1, four)
-            col.matmul(n, 1, 1, t, four, t, t, 1, ones, 0, 1, 0, beta, 1)
-        col.shrink(n, c, rk, reg, g, lam, beta, nsamp, info)
-    if estimator == COVS_CORR:
-        col.corr(n, c, g)
+    _ = _estimate(col, estimator, work, n, 1, c, t, -1, g)
     col.finish(g, n * cc, dst_addr)

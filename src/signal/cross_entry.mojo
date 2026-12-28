@@ -26,7 +26,7 @@ THE REQUEST (all words borrowed until return): CROSS_ADDRESSES addresses, CROSS_
                   i0 S, i1 T, i2 low_bias, i3 normalization (0 'length', 1 'full'), i5 capacity (words of each S x F
                   result), i6 freqs capacity;  f0 sfreq, f1 fmin, f2 fmax, f3 bandwidth (-1 None), f4 alpha
   COVARIANCES     a0 X (F32, E x C x T), a1 the result (F32, E x C x C);  i0 E, i1 C, i2 T, i3 estimator
-                  (signal/csp.mojo COVS_*), i4 capacity
+                  (signal/csp.mojo COVS_*, XD_MCD_FIT), i4 capacity
   every operation  a8 the warning bits of the multitaper estimate (signal/multitaper.mojo MT_WARN_*: low_bias kept no taper;
                   the adapters raise MNE's RuntimeWarning from them, signal/spectral_entry.mojo SPECTRAL_WARNING_TEXTS;
                   0: the operation has none), i12 X's dtype word, whose device bit says where it lies
@@ -41,7 +41,7 @@ from signal.multitaper import mt_plan, MtPlan
 from signal.host.mt_host import MtRequest
 from signal.spectral_admit import mt_admit
 from signal.mt_cross import TFR_COMPLEX, TFR_PHASE, TFR_POWER, TFR_AVG_POWER, TFR_ITC, TFR_AVG_POWER_ITC, TFR_OUTPUTS
-from signal.csp import COVS_ESTIMATORS
+from signal.csp import csp_covariances_check
 from core.member_schema_text import schema_float_fixed
 from checks.numerics import identical_mul64
 
@@ -449,8 +449,7 @@ def cross_covariances_decode(w: CrossWords) raises -> CrossCall:
     c.channels = w.q[unsafe_offset=1]
     c.n_times = w.q[unsafe_offset=2]
     c.estimator = w.q[unsafe_offset=3]
-    if c.estimator < 0 or c.estimator >= COVS_ESTIMATORS:
-        raise Error("RuntimeError: covariances: unknown estimator code " + String(c.estimator))
+    csp_covariances_check(c.estimator)
     if c.epochs < 1 or c.channels < 1 or c.n_times < 1:
         raise Error("ValueError: covariances: X must be epochs x channels x times with at least one of each")
     c.out = w.a[unsafe_offset=1]
