@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE HALVING SEARCHES' RUN (lane w28-compose, 2026-12-12): scikit-learn's successive halving
-(sklearn/model_selection/_search_successive_halving.py `BaseSuccessiveHalving._run_search`, 1.7) over the ONE search
+(sklearn/model_selection/_search_successive_halving.py `BaseSuccessiveHalving._run_search`, 1.9.1) over the ONE search
 RUN every search takes (model_selection/msel_search_run.mojo `msel_search_run`): each iteration is one search of its
 candidates over its folds, so the candidates x folds units of one iteration run across the host's workers (or batched
 on the device) exactly as a GridSearchCV's do; the iterations are serial by nature (iteration i + 1's candidates are
@@ -18,8 +18,9 @@ it by its mark), and each fit reads its schedule from them (`_halving_resolved`)
   [HALVING_ASK, by_samples, seed, minted (the candidates the plan holds: at least as many as any fit of it runs; a
    random search's are the first of one permutation of its grid, so fewer are the first of them), random, n_candidates
    (0: 'exhaust'), min_resources' kind and number, max_resources (0: 'auto'), aggressive_elimination, factor, factor is
-   an int, outputs t (0: one output, or nothing reads the classes)], then per output of a classifier's y [its class
-   count, each class's number among the distinct labels of all outputs]
+   an int, the distinct labels of y where the admission is the fit's own (0: it is not, each fit says them), outputs t
+   (0: one output, or nothing reads the classes)], then per output of a classifier's y [its class count, each class's
+   number among the distinct labels of all outputs]
 
 The admission makes the same schedule too where it knows it: a search's own fit, whose refusals come first and whose
 candidates are counted by it, and a parameter resource, whose slots are its iterations (model_selection/
@@ -57,16 +58,13 @@ The answer is one MselSearchResult over every (iteration, candidate) ROW in eval
 (BaseSearchCV `_format_results`: rankdata 'min' over every row), and the fitted tail, with per row its candidate and
 iteration (cv_results_ `iter` / `n_resources`).
 
-Cost: per fit the schedule (a handful of scalar steps, and for a classifier whose min_resources is 'smallest' or
-'exhaust' one pass over y's codes across the host's cores); per
-iteration one search RUN (the units over the host's cores), one subsample of each fold side (resource 'n_samples': one
+Cost: per fit the schedule (a handful of scalar steps; the classes of y are the ones the fit was handed: no pass over
+its rows, but below another meta-estimator over a frozen classifier, `msel_halving_asks_labels`); per iteration one search RUN (the units over the host's cores), one subsample of each fold side (resource 'n_samples': one
 counter permutation per side, O(rows)), one sort of the iteration's means. Nothing per row is added inside any unit. No
 Python.
 """
 from checks.numerics import identical_pow64
-from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.member_abi import MemberPlan, MEMBER_I32
+from core.member_abi import MemberPlan
 from core.member_notices import MEMBER_NOTICE_SCORE_FAILED, MEMBER_NOTICE_WORDS
 from core.arena_prog_run import MetricArenaOwner
 from model_selection.msel_split_run import MselCounterRng
@@ -78,9 +76,7 @@ from core.seed_fit_words import SeedFitWords
 from model_selection.msel_search_stats_run import msel_rank_scores
 
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
-comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
-comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 
 #: The halving ask's first word (no other tail after the scorer groups starts with a negative word: the cv tools' tail
 #: starts with its keep flag 0 / 1), then its words (module note).
@@ -96,9 +92,10 @@ comptime _ASK_MAX = 8
 comptime _ASK_AGGRESSIVE = 9
 comptime _ASK_FACTOR = 10
 comptime _ASK_FACTOR_INT = 11
-comptime _ASK_OUTPUTS = 12
+comptime _ASK_LABELS = 12
+comptime _ASK_OUTPUTS = 13
 #: The ask's fixed words; then per output of y its class count and one word a class.
-comptime _ASK_HEAD = 13
+comptime _ASK_HEAD = 14
 
 #: What `min_resources` was given as.
 comptime HALVING_MIN_INT = 0
@@ -144,6 +141,8 @@ struct HalvingSettings(Copyable, Movable):
     var aggressive: Bool
     var n_cand_exhaust: Bool
     var n_candidates: Int
+    #: The distinct labels of y (1 for a regressor's), where the admission is the fit's own; 0: each fit says them.
+    var n_labels: Int
     var n_samples: Int
     var min_res: Float64
     var min_float: Bool
@@ -169,6 +168,7 @@ struct HalvingSettings(Copyable, Movable):
         self.aggressive = False
         self.n_cand_exhaust = True
         self.n_candidates = 0
+        self.n_labels = 0
         self.n_samples = 0
         self.min_res = 0.0
         self.min_float = False
@@ -346,6 +346,7 @@ def halving_ask(h: HalvingSettings, seed: Int, minted: Int, ids: List[List[Int]]
     words.append(1.0 if h.aggressive else 0.0)
     words.append(h.factor)
     words.append(1.0 if h.factor_int else 0.0)
+    words.append(Float64(h.n_labels))
     words.append(Float64(len(ids)))
     for j in range(len(ids)):  # small-loop(the outputs of y)
         words.append(Float64(len(ids[j])))
@@ -388,76 +389,35 @@ def halving_tail(h: HalvingSettings, seed: Int, candidates: Int, mut words: List
         words.append(Float64(h.n_cands[i]))
 
 
-def _codes_held(codes: Int, rows: Int, counts: List[Int]) raises -> List[List[Bool]]:
-    """Per output j of the rows x len(counts) int32 codes at `codes`, whether a row holds each of its counts[j] classes,
-    and, last, whether a row holds none of them (the code -1: the label -1 of an estimator that reads it as no label).
-    One task a chunk of rows, over the host's cores, each with marks of its own; every row is read (a stop at the last
-    class seen would miss a later row of none)."""
-    var width = len(counts)
-    var starts = List[Int](capacity=width + 1)
-    var total = 0
-    for j in range(width):  # small-loop(the outputs)
-        starts.append(total)
-        total += counts[j] + 1
-    starts.append(total)
-    var tasks = max(host_predict_task_count_work(rows, rows * width), 1)
-    var chunk = host_predict_chunk(rows, tasks)
-    var marks = List[UInt8](length=max(tasks * total, 1), fill=UInt8(0))
-    var marks_at = Int(marks.unsafe_ptr())
-    var starts_at = Int(starts.unsafe_ptr())
-
-    def _mark(t: Int) {imm codes, imm rows, imm width, imm total, imm chunk, imm marks_at, imm starts_at}:
-        # One chunk of rows per task: its own `total` marks only.
-        var y = _I32P(unsafe_from_address=codes)
-        var seen = _U8P(unsafe_from_address=marks_at + t * total)
-        var first = _IntP(unsafe_from_address=starts_at)
-        for i in range(t * chunk, min((t + 1) * chunk, rows)):  # native input marshaling: one host task's labels
-            for j in range(width):  # small-loop(one row's outputs)
-                var begin = first[unsafe_offset=j]
-                var none = first[unsafe_offset=j + 1] - begin - 1
-                var c = Int(y[unsafe_offset=i * width + j])
-                seen[unsafe_offset=begin + (c if c >= 0 and c < none else none)] = UInt8(1)
-
-    host_parallelize(_mark, tasks)
-    var held = List[List[Bool]](capacity=width)
-    for j in range(width):  # small-loop(the outputs)
-        var one = List[Bool](length=counts[j] + 1, fill=False)
-        for t in range(tasks):  # small-loop(the tasks' marks: at most one a core)
-            for c in range(counts[j] + 1):  # small-loop(one output's classes)
-                one[c] = one[c] or marks[t * total + starts[j] + c] != UInt8(0)
-        held.append(one^)
-    _ = len(starts)  # read through its address by the tasks
-    return held^
+def msel_halving_asks_labels(words: List[Float64], at: Int) -> Bool:
+    """Whether the fits of the halving ask at `at` say how many distinct labels their y holds: min_resources 'smallest' or
+    'exhaust' over rows, below another meta-estimator (its own fit's admission counted them). Three reads, once per fit."""
+    return (words[at + _ASK_BY_SAMPLES] != 0.0 and Int(words[at + _ASK_MIN_KIND]) != HALVING_MIN_INT
+            and words[at + _ASK_LABELS] == 0.0)
 
 
-def _fit_classes(plan: MselSearchPlan, words: List[Float64], at: Int) raises -> Int:
-    """`np.unique(y).shape[0]` of this fit's y (1 for a regressor's: it multiplies nothing): the distinct labels its rows
-    hold, over all outputs together (a row of no label: the label -1, one more). One output's are the codes it holds.
-    Several outputs' are told apart by the ask's numbers of their classes; where this fit's rows lack a class of an
-    output, its codes are of the classes they hold, and `plan.places` says which of the ask's those are."""
-    if plan.y_dtype != MEMBER_I32 or plan.y == 0:
-        return 1
-    var several = plan.y_cols > 1
-    var counts: List[Int] = [plan.classes]
-    if several:
-        counts = plan.class_counts.copy()
-    var held = _codes_held(plan.y, plan.rows, counts)
-    var found = 0
-    var none = False
-    for j in range(len(held)):  # small-loop(the outputs)
-        none = none or held[j][len(held[j]) - 1]
-    if not several:
-        for c in range(len(held[0])):  # small-loop(the classes, and the rows of none)
-            found += 1 if held[0][c] else 0
-        return max(found, 1)
+def _fit_classes(plan: MselSearchPlan, words: List[Float64], at: Int, held: Int, none: Bool) raises -> Int:
+    """`np.unique(y).shape[0]` of this fit's y (1 for a regressor's: it multiplies nothing): its admission's count, where
+    that was the fit's own; else the classes the fit was handed, which are the ones its rows hold (whoever fits an
+    estimator on rows that lack a class numbers the others again, core/member_set_run.mojo's cover rule): `held` for one
+    output, and one more, the label -1, when `none`: some row has no label. Several outputs' are told apart by the ask's
+    numbers of their classes; where this fit's rows lack a class of an output, its codes are of the classes they hold,
+    and `plan.places` says which of the ask's those are. A few words a class, no row."""
+    var known = Int(words[at + _ASK_LABELS])
+    if known > 0:
+        return known
+    if plan.y_cols <= 1 or len(plan.class_counts) == 0:
+        return max(held + (1 if none else 0), 1)
+    ref counts = plan.class_counts
     var outputs = Int(words[at + _ASK_OUTPUTS])
     var told = len(plan.places) > 0
-    if (outputs != 0 and outputs != len(held)) or (told and len(plan.places) != len(held)):
+    if (outputs != 0 and outputs != len(counts)) or (told and len(plan.places) != len(counts)):
         raise Error("member ABI: a halving search's settings words name the classes of " + String(outputs)
-                    + " outputs and its y has " + String(len(held)))
+                    + " outputs and its y has " + String(len(counts)))
+    var found = 0
     var seen = List[Bool]()  # by the ask's numbers; codes that no label names are their own
     var i = at + _ASK_HEAD
-    for j in range(len(held)):  # small-loop(the outputs)
+    for j in range(len(counts)):  # small-loop(the outputs)
         var named = Int(words[i]) if outputs != 0 else counts[j]
         if (len(plan.places[j]) if told else named) != counts[j]:
             raise Error("member ABI: a halving search over several outputs was not told which classes of output "
@@ -469,7 +429,7 @@ def _fit_classes(plan: MselSearchPlan, words: List[Float64], at: Int) raises -> 
             var number = Int(words[i + 1 + place]) if outputs != 0 else place
             while len(seen) <= number:  # small-loop(the distinct labels, one mark each)
                 seen.append(False)
-            seen[number] = seen[number] or held[j][c]
+            seen[number] = True
         if outputs != 0:
             i += 1 + named
     for c in range(len(seen)):  # small-loop(the distinct labels)
@@ -477,10 +437,11 @@ def _fit_classes(plan: MselSearchPlan, words: List[Float64], at: Int) raises -> 
     return max(found + (1 if none else 0), 1)
 
 
-def _halving_resolved(plan: MselSearchPlan, words: List[Float64], at: Int, mut candidates: Int) raises -> HalvingSettings:
+def _halving_resolved(plan: MselSearchPlan, words: List[Float64], at: Int, held: Int, none: Bool,
+                      mut candidates: Int) raises -> HalvingSettings:
     """THE SCHEDULE OF THIS FIT (module note): the ask at `words[at]` over `plan`'s rows, its folds (the given ones, else
-    the int cv's: `get_n_splits`) and its y; `candidates` those of iteration 0. Refused in scikit-learn's words, before
-    an int cv is split, as `_check_input_parameters` refuses. Once per fit."""
+    the int cv's: `get_n_splits`) and its y (`held`, `none`: `_fit_classes`); `candidates` those of iteration 0. Refused in
+    scikit-learn's words, before an int cv is split, as `_check_input_parameters` refuses. Once per fit."""
     var h = HalvingSettings()
     h.on = True
     h.by_samples = words[at + _ASK_BY_SAMPLES] != 0.0
@@ -496,7 +457,7 @@ def _halving_resolved(plan: MselSearchPlan, words: List[Float64], at: Int, mut c
     h.factor_int = words[at + _ASK_FACTOR_INT] != 0.0
     var classes = 1
     if h.by_samples and h.min_kind != HALVING_MIN_INT:
-        classes = _fit_classes(plan, words, at)
+        classes = _fit_classes(plan, words, at, held, none)
     halving_resources(h, plan.rows, len(plan.fold_test_at) if len(plan.fold_test_at) > 0 else plan.n_splits, classes)
     candidates = Int(words[at + _ASK_MINTED])
     if h.random:
@@ -607,19 +568,20 @@ def _views(sides: List[List[Int32]], mut at: List[Int], mut n: List[Int]):
         n.append(len(sides[f]))
 
 
-def msel_halving_run(mut plan: MselSearchPlan, words: List[Float64], at: Int, route: MselSplitRoute,
-                     mut best_slot: Int, mut tail: List[Float64]) raises -> MselSearchResult:
+def msel_halving_run(mut plan: MselSearchPlan, words: List[Float64], at: Int, route: MselSplitRoute, held: Int,
+                     none: Bool, mut best_slot: Int, mut tail: List[Float64]) raises -> MselSearchResult:
     """THE HALVING FIT (module note) of `plan` (every slot's plan and mask, the fit's x, y, scorers and settings, its
     given folds or its int cv) with the halving ask at `words[at]`; `route` the split entries the subsample draws
     on (the plan's pinned split route: the admission pins one for every halving search, model_selection/
-    meta_admit_search.mojo `_mint_plan`). Answers one result over every row, `best_slot` the plan slot of its best one
-    and `tail` the fitted tail (module note: this fit's schedule, the row count, then per row its candidate and
+    meta_admit_search.mojo `_mint_plan`); `held` the classes one output of y holds and `none` whether a row has no label,
+    read where the ask asks them (`msel_halving_asks_labels`). Answers one result over every row, `best_slot` the plan
+    slot of its best one and `tail` the fitted tail (module note: this fit's schedule, the row count, then per row its candidate and
     iteration). `plan`'s candidates, folds and refit word are replaced per iteration (the caller's plan is not read
     after this). The best's refit state is the caller's."""
     if not msel_halving_ask_at(words, at):
         raise Error("member ABI: a halving search's settings words have no halving ask")
     var c = 0
-    var h = _halving_resolved(plan, words, at, c)  # THE SCHEDULE OF THIS FIT, before any split or fit
+    var h = _halving_resolved(plan, words, at, held, none, c)  # THE SCHEDULE OF THIS FIT, before any split or fit
     var by_samples = h.by_samples
     var seed_word = Int(words[at + _ASK_SEED])
     var seed = UInt64(seed_word)

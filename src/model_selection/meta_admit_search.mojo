@@ -3117,6 +3117,8 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                     for j in range(len(numbers)):  # small-loop(the outputs of y)
                         for i in range(len(numbers[j])):  # small-loop(one output's classes)
                             n_classes = max(n_classes, numbers[j][i] + 1)
+            if swap:
+                settings.halving.n_labels = n_classes  # (its own fit's: the RUN counts nothing again)
             halving_resources(settings.halving, rows, _halving_splits(settings, entry, fit_keys, fit_values, rows),
                               n_classes)
         if settings.randomized:

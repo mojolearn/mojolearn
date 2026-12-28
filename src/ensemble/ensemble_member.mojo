@@ -256,6 +256,7 @@ from core.seed_fit_words import (
 # lane w28-compose: HalvingGridSearchCV / HalvingRandomSearchCV, iterations of the one search RUN
 from model_selection.msel_halving_run import (
     msel_halving_ask_at, msel_halving_ask_length, msel_halving_run, msel_halving_fitted_at, msel_halving_slot,
+    msel_halving_asks_labels,
 )
 from core.msel_scorer_words import MselScorerOptions, msel_scorer_group_read, msel_multi_output_type  # lane seams
 from core.admitted_refusals import admitted_entry_nonfinite, META_NONFINITE, meta_nonfinite_member
@@ -7781,7 +7782,23 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     var halving_words = List[Float64]()
     var res: MselSearchResult
     if halving:
-        res = msel_halving_run(plan, slot[].words, at, slot[].split.route, halving_slot, halving_words)
+        # the distinct labels of this fit's y, for a search below another meta-estimator whose schedule counts them: the
+        # classes it was handed, and the label -1 where a row has none
+        var labels_held = call[].classes if k > 0 else 1
+        var unlabelled = semi and own >= 0
+        if len(slot[].kepts) > 0:
+            unlabelled = False
+            for j in range(len(slot[].kepts)):  # small-loop(the outputs)
+                unlabelled = unlabelled or slot[].kepts[j][0] != 0
+        if (k > 0 and msel_halving_asks_labels(slot[].words, at)
+                and ((len(slot[].search_kept) > 0 and not semi and not told) or _unit_keeps_classes(slot[].base_plans[0]))):
+            # over a frozen classifier y is in codes of that one's classes too, whichever the rows hold: counted, one step
+            var of_each = _class_counts(plan.y, plan.rows, plan.classes, 0, plan.rows)
+            labels_held = 0
+            for c in range(len(of_each)):  # small-loop(the classes)
+                labels_held += 1 if of_each[c] > 0 else 0
+        res = msel_halving_run(plan, slot[].words, at, slot[].split.route, labels_held, unlabelled, halving_slot,
+                               halving_words)
     else:
         res = msel_search_run(plan)
     slot[].search_fit_failed = res.fit_failed.copy()  # lane w3f3-b: the PACK's warnings

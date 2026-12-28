@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE HALVING SEARCHES' PARAMETERS (lane w28-compose, 2026-12-12): HalvingGridSearchCV and HalvingRandomSearchCV read
-at a fit's admission as scikit-learn 1.7 reads them (sklearn/model_selection/_search_successive_halving.py): the
+at a fit's admission as scikit-learn 1.9.1 reads them (sklearn/model_selection/_search_successive_halving.py): the
 validation of their own parameters (`_parameter_constraints`, in `get_params`' alphabetical order) and the refusals of
 `_check_input_parameters` that no row, fold or label decides (`halving_checks`).
 
