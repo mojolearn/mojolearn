@@ -36,7 +36,7 @@
             "NotImplementedError: mojolearn PCA: svd_solver={repr} is not implemented; this class runs ('auto', 'covariance_eigh', 'jacobi', 'full', 'arpack', 'randomized')"
           ],
           "stage": "fit", "value": "str",
-          "doc": "'auto', 'covariance_eigh' and 'jacobi' run the covariance eigendecomposition; 'full' a QR-based SVD; 'randomized' the randomized SVD; 'arpack' the Lanczos bidiagonalization of the centred X, which finds the n_components largest components to `tol` and takes n_components from 1 to min(n_samples, n_features) - 1 (None is that largest count). Where ARPACK restarts a short basis, this one grows until the components have converged, so it does not fail to converge."
+          "doc": "'auto', 'covariance_eigh' and 'jacobi' run the covariance eigendecomposition; 'full' a QR-based SVD; 'randomized' the randomized SVD; 'arpack' the implicitly restarted Lanczos method on the centred X with a basis of max(2 n_components + 1, 20) vectors, as scikit-learn runs it: it finds the n_components largest components to `tol` and takes n_components from 1 to min(n_samples, n_features) - 1 (None is that largest count). It raises RuntimeError when 10 min(n_samples, n_features) restarts do not reach `tol`."
         },
         {
           "name": "tol", "type": "number", "default": 0.0, "pack": {"word": 10},
@@ -45,7 +45,7 @@
           "nan_refused": true,
           "stage": "fit", "value": "float",
           "note": "lane w849: the reference reads it for svd_solver='arpack' alone (_fit_truncated), so any value is accepted, as there; it was refused unless 0",
-          "doc": "The tolerance of svd_solver='arpack', at least 0: the largest residual of a component as a part of the largest singular value. 0 is what float32's rounding allows. The other solvers do not read it, as in scikit-learn."
+          "doc": "The tolerance of svd_solver='arpack', at least 0. As in scikit-learn, a component has converged when its residual is at most tol ** 2 times its singular value, or what float32's rounding leaves, 2 ** -20 of the largest singular value; 0 asks for the latter. The other solvers do not read it, as in scikit-learn."
         },
         {
           "name": "whiten", "type": "truthy", "default": false, "pack": {"word": 5},
@@ -159,7 +159,7 @@
           "nan_refused": true,
           "stage": "fit", "value": "float",
           "note": "lane w849: 'Ignored by randomized SVD solver' in the reference, which reads it for algorithm='arpack' alone: any value is accepted, as there; it was refused unless 0",
-          "doc": "The tolerance of algorithm='arpack', at least 0: the largest residual of a component as a part of the largest singular value. 0 is what float32's rounding allows. The other algorithms do not read it, as in scikit-learn."
+          "doc": "The tolerance of algorithm='arpack', at least 0. As in scikit-learn, a component has converged when its residual is at most tol ** 2 times its singular value, or what float32's rounding leaves, 2 ** -20 of the largest singular value; 0 asks for the latter. The other algorithms do not read it, as in scikit-learn."
         },
         {
           "name": "algorithm", "type": "enum", "default": "covariance_eigh", "pack": {"word": 4},
@@ -173,7 +173,7 @@
             "NotImplementedError: mojolearn TruncatedSVD: algorithm={repr} is not implemented; this class runs ('covariance_eigh', 'jacobi', 'arpack', 'randomized')"
           ],
           "stage": "fit", "value": "str",
-          "doc": "'covariance_eigh' (the default; also spelled 'jacobi', cuML's name) runs the exact solver, the eigendecomposition of X^T X, which draws nothing. 'randomized' (scikit-learn's default) runs the randomized SVD of Halko et al., an approximation, with n_iter power iterations and n_oversamples extra vectors. 'arpack' runs the Lanczos bidiagonalization of X, which finds the n_components largest components to `tol` and takes fewer than min(n_samples, n_features) of them.",
+          "doc": "'covariance_eigh' (the default; also spelled 'jacobi', cuML's name) runs the exact solver, the eigendecomposition of X^T X, which draws nothing. 'randomized' (scikit-learn's default) runs the randomized SVD of Halko et al., an approximation, with n_iter power iterations and n_oversamples extra vectors. 'arpack' runs the implicitly restarted Lanczos method on X with a basis of max(2 n_components + 1, 20) vectors: it finds the n_components largest components to `tol`, takes fewer than min(n_samples, n_features) of them, and raises RuntimeError when 10 min(n_samples, n_features) restarts do not reach `tol`.",
           "note": "the exact solver is the default (Andrew, 2026-12-22: a default does not follow the reference into a less exact route); lane w520-s3 had made it scikit-learn's 'randomized' on 2026-12-20, 0.9.1 had 'covariance_eigh'"
         },
         {
