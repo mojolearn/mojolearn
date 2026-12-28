@@ -40,7 +40,8 @@ factorization raises 'Factor is exactly singular', as SciPy's.
 
 ON THE DEVICE (lane w913b). A dense right side of spsolve, splu_solve and spsolve_triangular and laplacian_nd_apply's x are
 read where a session has them, and the answer stays there (decomposition/sparse_sides.mojo); is_sptriangular and spbandwidth
-read a dense matrix there and leave a sparse one's values there unread. Every other matrix is read on the host: the
+read a dense matrix there and leave a sparse one's values there unread; expm_multiply reads every array there
+(decomposition/sparse_series.mojo). Every other matrix is read on the host: the
 ordering, the elimination tree, the sorting and summing of its entries and the triangle's test read its host arrays
 (above), and splu's factors, a sparse answer, are packed there for the same reason.
 
@@ -75,8 +76,9 @@ from decomposition.sparse_lu_order import PERMC_COLAMD, PERMC_SYMMETRIC
 from decomposition.sparse_lu_plan import LU_SINGULAR
 from decomposition.sparse_lu_run import LU_PANEL, LU_RAN_DEVICE, LU_RAN_HOST, LU_RELAX, LuRules
 from decomposition.sparse_matrix64 import (
-    SpCsr, SpD64, SpI32, sp_admit, sp_fields, sp_given, sp_identity, sp_send64, sp_sent64, sp_tasks, sp_turned, sp_words,
+    SpCsr, SpD64, SpI32, sp_admit, sp_fields, sp_given, sp_identity, sp_send, sp_sent64, sp_tasks, sp_turned, sp_words,
 )
+from decomposition.sparse_series import series_sides
 from decomposition.sparse_sides import (
     HomeSides, dense_reach, sides_finite, sides_in, sides_nan, sides_out, sides_there,
 )
@@ -87,7 +89,7 @@ from decomposition.sparse_work_run import (
     OneNorm, WkFold, WkWords, expm_action, expm_shift, frobenius, line_norms, onenorm_estimate, onenorm_exact, reach,
     tri_solve,
 )
-from decomposition.structured_fn_entry import SfArray, _array, _finite, _wide
+from decomposition.structured_fn_entry import SfArray, _array, _finite, _numbers, _wide
 from decomposition.structured_run import StWords
 from gemm.linalg_fn_entry import (
     LINALG_FN_LIN, LINALG_FN_OWN_WORDS, LINALG_FN_PKPD, LINALG_FN_XD, linalg_fn_expm_into, linalg_fn_expm_there,
@@ -133,7 +135,7 @@ comptime SD_PKPD = 8
 comptime _Q = 30
 
 comptime SX_ADDRESSES = 5
-comptime SX_INTS = 4
+comptime SX_INTS = 5
 
 
 def _served[DEVICE: Bool](ran: Int) raises:
@@ -1036,59 +1038,45 @@ def sparse_direct_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
 # ---------------------------------------------------------------- exp(t A) B, for linalg's entry
 
 
-def _with_input(a: SpCsr, u: List[Float64], k: Int) raises -> SpCsr:
-    """[[A, U], [0, 0]], U n x k: exp(t of it) [B; I] is exp(t A) B and the integral of exp(s A) U over 0 .. t."""
-    var n = a.rows
-    var entries = a.nnz()
-    for i in range(n * k):  # small-loop(the constant input, a vector or a few)
-        if u[i] != 0.0:
-            entries += 1
-    var made = SpCsr(n + k, n + k, entries)
-    var at = 0
-    for r in range(n + k):  # small-loop(the rows, copied once a call)
-        if r < n:
-            for e in range(Int(a.ptr.host[r]), Int(a.ptr.host[r + 1])):
-                made.idx.host[at] = a.idx.host[e]
-                made.val.host[at] = a.val.host[e]
-                at += 1
-            for c in range(k):
-                if u[r * k + c] != 0.0:
-                    made.idx.host[at] = Int32(n + c)
-                    made.val.host[at] = dw(u[r * k + c])
-                    at += 1
-        made.ptr.host[r + 1] = Int32(at)
-    return made^
+#: the bits of the request's integer 4: which arrays lie on the device
+comptime SX_THERE_A = 1
+comptime SX_THERE_B = 2
+comptime SX_THERE_U = 4
+comptime SX_THERE_ANSWER = 8
 
 
 def _expm_multiply[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises:
     """addresses: 0 A (sparse, or n x n float32 words), 1 B (n x k float32 words), 2 U (as B; 0: none), 3 the times
-    (float64), 4 the answer (times x n x k float32 words); ints: 0 A's dtype word, 1 n, 2 k, 3 the times' count."""
+    (float64), 4 the answer (times x n x k float32 words); ints: 0 A's dtype word, 1 n, 2 k, 3 the times' count, 4 which
+    of them lie on the device (SX_THERE_*; of a sparse A, its values). n and k are at least 1."""
     var n = q[unsafe_offset=1]
     var k = q[unsafe_offset=2]
+    var there = q[unsafe_offset=4]
     var times = fn_numbers(a[unsafe_offset=3], q[unsafe_offset=3])
     var extents: List[Int] = [n, n]
-    var matrix = sp_admit(SfArray(a[unsafe_offset=0], q[unsafe_offset=0], extents^), "sparse.linalg.expm_multiply")
     var given: List[Int] = [n * k]
-    var b = _wide(SfArray(a[unsafe_offset=1], FN_F32, given^))
-    var rows = n
-    if a[unsafe_offset=2] != 0:
-        var beside: List[Int] = [n * k]
-        matrix = _with_input(matrix, _wide(SfArray(a[unsafe_offset=2], FN_F32, beside^)), k)
-        rows = n + k
-    var words = SpD64(rows * k)
-    if n * k > 0:
-        sp_send64(words, b, n * k)
+    var beside = SfArray(a[unsafe_offset=2], FN_F32, given.copy(), (there & SX_THERE_U) != 0)
+    var sides = series_sides[DEVICE](
+        SfArray(a[unsafe_offset=0], q[unsafe_offset=0], extents^, (there & SX_THERE_A) != 0), beside, k)
+    var rows = sides.order
+    var b = _numbers[DEVICE](SfArray(a[unsafe_offset=1], FN_F32, given^, (there & SX_THERE_B) != 0))
+    var words = StWords[DType.uint64, DEVICE](rows * k, 0, False)
+    b.into(words, n * k)
+    var ones = SpD64(k * k if rows > n else 1)
     if rows > n:
-        for c in range(k):  # small-loop(the identity beside B)
-            words.host[(n + c) * k + c] = D64_ONE
-    var turned = sp_turned(matrix)
+        for c in range(k):  # small-loop(the identity below B, for the constant input)
+            ones.host[c * k + c] = D64_ONE
+        sp_send(words, ones.host, k * k, n * k)
     var norm = 0.0
-    var mean = expm_shift[DEVICE](turned, norm)
+    var mean = expm_shift[DEVICE](sides.turned, rows, sides.entries, norm)
+    sides.keep()  # read by uploads the wait inside ended, as B and the identity are
+    b.keep()
+    ones.keep()
     var found = StWords[DType.uint64, DEVICE](rows * k, 0, False)
     for i in range(len(times)):  # driver-loop: over the times
-        var ran = expm_action[DEVICE](matrix, norm, mean, times[i], words, k, found)
+        var ran = expm_action[DEVICE](sides.straight, rows, sides.entries, norm, mean, times[i], words, k, found)
         _served[DEVICE](ran)
-        sp_words(found, n * k, a[unsafe_offset=4] + 4 * i * n * k, True)
+        sp_words(found, n * k, a[unsafe_offset=4] + 4 * i * n * k, True, (there & SX_THERE_ANSWER) != 0)
 
 
 def sparse_expm_action_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,

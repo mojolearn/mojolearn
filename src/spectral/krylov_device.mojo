@@ -195,7 +195,7 @@ def _spmv(ctx: DeviceContext, mut m: _DeviceCsr, y: F32Ptr, x: F32Ptr) raises:
         )
 
 
-struct KrylovDeviceOps(KrylovOps):
+struct KrylovDeviceOps(KrylovOps, Movable):
     var ctx: DeviceContext
     var a: _DeviceCsr  # the four matrices of KrylovMatrices; one word each for those the solver never asks for
     var at: _DeviceCsr
@@ -354,6 +354,9 @@ struct KrylovDeviceOps(KrylovOps):
         self.ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst), src_buf=view)
         self.ctx.synchronize()
         _ = view^
+
+    def place(self, b: Int, at: Int) -> Int:
+        return Int(self._ptr(b, at))
 
     def schur(mut self, n: Int, h: List[Float32], mut t: List[Float32], mut z: List[Float32]) raises:
         krylov_schur[True](n, h, t, z)

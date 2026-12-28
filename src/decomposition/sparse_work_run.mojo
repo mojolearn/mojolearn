@@ -82,6 +82,16 @@ struct WkWords[DEVICE: Bool](Movable):
         self.no_word = StWords[DType.uint64, Self.DEVICE](1)
         self.ran = LU_RAN_DEVICE if Self.DEVICE else LU_RAN_HOST
 
+    def __init__(out self, var ptr: StWords[DType.int32, Self.DEVICE], var idx: StWords[DType.int32, Self.DEVICE],
+                 var val: StWords[DType.uint64, Self.DEVICE]) raises:
+        """A matrix whose words are on the column already."""
+        self.ptr = ptr^
+        self.idx = idx^
+        self.val = val^
+        self.no_place = StWords[DType.int32, Self.DEVICE](1)
+        self.no_word = StWords[DType.uint64, Self.DEVICE](1)
+        self.ran = LU_RAN_DEVICE if Self.DEVICE else LU_RAN_HOST
+
     def launch[CELL: Int](mut self, units: Int, work: Int, a: WkArgs, list: I32Ptr, mark: I32Ptr, p: StPtr, q: StPtr,
                           w: StPtr, answer: I32Ptr) raises:
         """The units of CELL, each of about `work` operations. `answer`: what a cell sees as the columns `idx` when it
@@ -655,12 +665,10 @@ def _degrees(norm: Float64, mut degree: Int, mut steps: Int):
             steps = Int(min(s, 1e18))
 
 
-def expm_shift[DEVICE: Bool](turned: SpCsr, mut norm: Float64) raises -> Float64:
-    """m, the mean of the diagonal of A (turned = A^T, square), and the 1-norm of A - m I."""
-    var n = turned.rows
-    var run = WkWords[DEVICE](turned)
+def expm_shift[DEVICE: Bool](mut run: WkWords[DEVICE], n: Int, entries: Int, mut norm: Float64) raises -> Float64:
+    """m, the mean of the diagonal of A (run: A^T, n x n), and the 1-norm of A - m I. Waits."""
     var none = run.no_word.at()
-    var work = turned.nnz() // n + 1
+    var work = entries // n + 1
     var rows = StWords[DType.uint64, DEVICE](n, 0, False)
     var fold = WkFold[DEVICE](n)
     run.words[LN_DIAGONAL](n, work, WkArgs(), none, rows.at(), none)
@@ -670,22 +678,19 @@ def expm_shift[DEVICE: Bool](turned: SpCsr, mut norm: Float64) raises -> Float64
     var shift = sp_sent[DType.uint64, DEVICE](word.host, 1)
     run.words[LN_SHIFTED](n, work, WkArgs(), none, rows.at(), shift.at())
     norm = dv(fold.fold[FD_MOST](run, rows.at(), n))
-    word.keep()  # read by the uploads and the launches the waits ended, as the matrix is
+    word.keep()  # read by the uploads and the launches the waits ended
     shift.keep()
     rows.keep()
-    turned.val.keep()
     return mean
 
 
-def expm_action[DEVICE: Bool](a: SpCsr, norm: Float64, mean: Float64, t: Float64, b: SpD64, width: Int,
-                              mut f: StWords[DType.uint64, DEVICE]) raises -> Int:
-    """f = exp(t A) B for the square A, m = `mean` and `norm` as `expm_shift` finds them, B n x width float64 words. The
-    caller reads f and waits. Where it ran.
+def expm_action[DEVICE: Bool](mut run: WkWords[DEVICE], n: Int, entries: Int, norm: Float64, mean: Float64, t: Float64,
+                              b: StWords[DType.uint64, DEVICE], width: Int, mut f: StWords[DType.uint64, DEVICE]) raises -> Int:
+    """f = exp(t A) B for the n x n A of the run, m = `mean` and `norm` as `expm_shift` finds them, B n x width words of the
+    run, which are only read. Waits. Where it ran. One call a time: the matrix and B go up once for all of them.
 
     The degree and the steps come from the 1-norm of A - m I alone (m the mean of its diagonal): SciPy also tries the
     norms of A's powers, which can save steps for a matrix far from normal and never makes the answer less exact."""
-    var n = a.rows
-    var run = WkWords[DEVICE](a)
     var degree = 0
     var steps = 1
     _degrees(identical_mul64(abs(t), norm), degree, steps)
@@ -693,11 +698,13 @@ def expm_action[DEVICE: Bool](a: SpCsr, norm: Float64, mean: Float64, t: Float64
         raise Error("ValueError: mojolearn.sparse.linalg.expm_multiply: the norm of t A is too large for the series (it "
             + "would take " + String(steps) + " steps)")
     var count = n * width
-    var p = sp_sent[DType.uint64, DEVICE](b.host, count)
+    var none = run.no_word.at()
+    var p = StWords[DType.uint64, DEVICE](count, 0, False)
     var q = StWords[DType.uint64, DEVICE](count, 0, False)
     var rows = StWords[DType.uint64, DEVICE](n, 0, False)
     var fold = WkFold[DEVICE](n)
-    sp_send(f, b.host, count)
+    run.words[WK_COPY](count, 1, WkArgs(0), b.at(), p.at(), none)
+    run.words[WK_COPY](count, 1, WkArgs(0), b.at(), f.at(), none)
     # every term's factors, uploaded once: t / (s j), the mean, and the end of a step's exp(t m / s)
     var terms = max(degree, 1)
     var factors = SpD64(3 * terms)
@@ -706,8 +713,7 @@ def expm_action[DEVICE: Bool](a: SpCsr, norm: Float64, mean: Float64, t: Float64
         factors.host[3 * j + 1] = dw(mean)
         factors.host[3 * j + 2] = dw(identical_exp64(identical_mul64(t, mean) / Float64(steps)))
     var w = sp_sent[DType.uint64, DEVICE](factors.host, 3 * terms)
-    var none = run.no_word.at()
-    var work = a.nnz() // n + 2
+    var work = entries // n + 2
     for _ in range(steps):  # driver-loop: over the steps of the scaling
         run.words[SM_ROW](n, width, WkArgs(width=width), p.at(), rows.at(), none)
         var before = dv(fold.fold[FD_MOST](run, rows.at(), n))
@@ -724,8 +730,7 @@ def expm_action[DEVICE: Bool](a: SpCsr, norm: Float64, mean: Float64, t: Float64
             before = after
         run.words[SM_STEP](count, 1, WkArgs(), p.at(), f.at(), w.at())
     st_wait[DEVICE]()
-    factors.keep()  # read by the uploads the wait ended, as the matrix and B are
-    a.val.keep()
+    factors.keep()  # read by the upload the wait ended
     b.keep()
     p.keep()  # read by the last step's launch
     q.keep()

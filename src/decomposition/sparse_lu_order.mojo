@@ -43,6 +43,12 @@ comptime PERMC_SYMMETRIC = 8  # beside a code: the columns answered in that orde
 comptime PERMC_MMD_ATA = 1
 comptime PERMC_MMD_AT_PLUS_A = 2
 comptime PERMC_COLAMD = 3
+#: no word of SciPy's: the ordering of a factorization that is solved with many times (decomposition/sparse_shift_run.mojo).
+#: COLAMD's graph and its dense rows and columns, the EXACT game, and a round takes every column up to twice the least
+#: score that no elimination of the round touched (the tolerance of Liu's multiple elimination, 1985, there `delta`). A
+#: word that takes the least score alone peels a chain from its end, so a tridiagonal matrix of n rows has a tree of n
+#: levels and a solve n launches; here a round takes every second supernode and the tree has about log2 n
+comptime PERMC_SHALLOW = 4
 
 comptime _ALIVE = 0
 comptime _GONE = 1
@@ -158,8 +164,9 @@ def _degrees(n: Int, columns: List[Int], g: _Cliques, c_start: List[Int], c_coun
     marks.scored = before + count
 
 
-def _eliminated[EXACT: Bool](n: Int, var g: _Cliques, var last: List[Int32]) raises -> List[Int32]:
-    """The order in which the game takes the columns, the columns of `last` (in no clique of g) at its end."""
+def _eliminated[EXACT: Bool](n: Int, var g: _Cliques, var last: List[Int32], spread: Int = 1) raises -> List[Int32]:
+    """The order in which the game takes the columns, the columns of `last` (in no clique of g) at its end. An EXACT round
+    takes scores up to `spread` times the least."""
     var state = List[Int](length=n, fill=_ALIVE)
     for k in range(len(last)):  # serial by nature (module note)
         state[Int(last[k])] = _GONE
@@ -210,11 +217,15 @@ def _eliminated[EXACT: Bool](n: Int, var g: _Cliques, var last: List[Int32]) rai
     while left > 0:
         while lists.head[lists.low] < 0:
             lists.low += 1
-        var least = lists.low
+        var rung = lists.low  # the score whose list is taken from
+        var most = min(rung * spread, n)
         touched.clear()
         var pivot_clique = -1
-        while lists.head[least] >= 0:
-            var c = lists.head[least]
+        while rung <= most:
+            var c = lists.head[rung]
+            if c < 0:
+                rung += 1
+                continue
             lists.take(c)
             state[c] = _GONE
             left -= size[c]
@@ -379,7 +390,8 @@ def _edge_cliques(a: SpCsr, t: SpCsr) raises -> _Cliques:
     return g^
 
 
-def _colamd(a: SpCsr, t: SpCsr) raises -> List[Int32]:
+def _colamd[EXACT: Bool](a: SpCsr, t: SpCsr, spread: Int) raises -> List[Int32]:
+    """The game on COLAMD's graph: the rows of A as cliques, the dense ones left out, the dense and the empty columns last."""
     var n = a.cols
     var most = 16  # and at most 10 sqrt(n), in whole numbers
     while (most + 1) * (most + 1) <= 100 * n:
@@ -407,13 +419,15 @@ def _colamd(a: SpCsr, t: SpCsr) raises -> List[Int32]:
                 g.members.append(a.idx.host[e])
         g.close(first, len(g.members) - first)
     dense.extend(empty^)
-    return _eliminated[False](n, g^, dense^)
+    return _eliminated[EXACT](n, g^, dense^, spread)
 
 
 def column_order(spec: Int, a: SpCsr, t: SpCsr) raises -> List[Int32]:
     """The columns of the square A (t its transpose) in the order `spec` (PERMC_*) eliminates them."""
     if spec == PERMC_COLAMD:
-        return _colamd(a, t)
+        return _colamd[False](a, t, 1)
+    if spec == PERMC_SHALLOW:
+        return _colamd[True](a, t, 2)
     if spec == PERMC_MMD_ATA:
         return _eliminated[True](a.cols, _row_cliques(a, a.cols), List[Int32]())
     if spec == PERMC_MMD_AT_PLUS_A:

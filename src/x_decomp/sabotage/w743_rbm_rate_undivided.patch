@@ -8,4 +8,4 @@
 +    var rate = learning_rate  # SABOTAGE w743-rbm-rate-undivided
      var weights = w.weights[side]
      var hidden = w.hidden[side]
-     _gemm(kit, v, weights, w.act_hidden, rows, d, k, False, True)
+     _gemm(kit, v, weights, w.act_hidden, rows, d, k, False, True, at)
