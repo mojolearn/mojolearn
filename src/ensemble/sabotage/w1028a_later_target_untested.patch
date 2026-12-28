@@ -1,7 +1,7 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -14094,7 +14094,7 @@
+@@ -14106,7 +14106,7 @@
                      raise Error(String(META_NONFINITE) + String(u) + " X")
              slot[].x_unproven = True
      var first = -1

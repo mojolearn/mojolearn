@@ -1,7 +1,7 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -14096,7 +14096,7 @@
+@@ -14094,7 +14094,7 @@
              var rule = _nested_rule(slot, based, u)
              asks = asks or (rule & (_TESTS_ALONE | _TAKES_MISSING)) != _TESTS_ALONE
          if asks and not member_rows_finite(call[].x):

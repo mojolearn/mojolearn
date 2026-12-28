@@ -1,7 +1,7 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -14101,7 +14101,7 @@
+@@ -14099,7 +14099,7 @@
                  raise Error(member_value_error_finite(_name(slot[].kind), "X"))
              for u in range(readers):  # driver-loop: over the nested members (once, for such an X)
                  var kept = _TAKES_MISSING

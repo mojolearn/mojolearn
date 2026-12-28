@@ -1,7 +1,7 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -14090,7 +14090,7 @@
+@@ -14102,7 +14102,7 @@
                  if not selects or slot[].base_plans[u].family == MEMBER_FAMILY_ENSEMBLE:
                      kept |= _TESTS_TOLD
                  if (_nested_rule(slot, based, u) & kept) == 0 and not (

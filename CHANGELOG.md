@@ -692,6 +692,23 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - A hard `VotingClassifier` and a `StackingClassifier` over a frozen classifier with a label that is no class code fit, and
   raise at a `predict` which that label decides, as in scikit-learn. They refused the fit.
 
+### Meta-estimators over any estimator scikit-learn takes
+
+- **`AdaBoostClassifier` boosts any classifier whose `fit` takes `sample_weight`, and `AdaBoostRegressor` any estimator.**
+  Another one is refused in scikit-learn's words. They took decision trees alone.
+- **`CalibratedClassifierCV.fit` takes `sample_weight`**, for the estimator where its `fit` does (a warning says so where it
+  does not) and for the sigmoid and isotonic calibrators.
+- **A classifier in `BaggingRegressor`, `AdaBoostRegressor`, `MultiOutputRegressor`, `RegressorChain` or
+  `TransformedTargetRegressor`** takes the distinct whole numbers of its target for classes and answers them, as in
+  scikit-learn; a target of fractions is refused in the classifier's words. A search over a classifier there is refused.
+- **`Pipeline.fit`, `fit_transform` and `fit_predict` take `stepname__sample_weight`**, at any depth of Pipelines.
+- **A `LogisticRegressionCV` with a `scoring` below a search, an `RFE` or a `FrozenEstimator`** scores labels the fit did not
+  see, at any depth.
+- **`RFE`, `RFECV`, `SelectFromModel` and `SequentialFeatureSelector` take a NaN in `X` where their estimator does.** At
+  `transform` and `predict` a Pipeline takes none, as in scikit-learn.
+- **`OneVsOneClassifier` and `OneVsRestClassifier` over a regressor that answers float64** compare its own numbers, not their
+  float32 roundings.
+
 ### A frozen classifier inside a meta-estimator
 
 - **A `FrozenEstimator` whose classifier was fitted on other classes than `y` holds is read as scikit-learn reads it**,
