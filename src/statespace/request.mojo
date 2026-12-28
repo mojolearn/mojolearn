@@ -47,6 +47,9 @@ comptime SS_UCP_FILTERED = 1
 comptime SS_UCP_SMOOTHED = 2
 comptime SS_UCP_DYNAMIC = 3
 comptime SS_UCP_DYNAMIC_FILTERED = 4
+comptime SS_UCP_PREDICTED = 5
+#: added to the word: the observation without the regressors' part (statsmodels' signal_only)
+comptime SS_UCP_SIGNAL = 16
 
 # kinds of model
 comptime SS_KIND_LINEAR = 0

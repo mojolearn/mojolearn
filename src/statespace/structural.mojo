@@ -31,7 +31,7 @@ from statespace.mat import copy_words
 from statespace.request import (
     ss_status, SS_ST_UC_FAILED, SS_X_INNOV, SS_X_SCOV, SS_X_GAIN, SS_X_PRED,
     SS_UCM_BFGS, SS_UCM_LBFGS, SS_UCM_CG, SS_UCM_NEWTON, SS_UCM_NCG, SS_UCM_POWELL, SS_UCP_SMOOTHED, SS_UCP_DYNAMIC,
-    SS_UCP_DYNAMIC_FILTERED, UCS_N, UCS_K, UCS_KX, UCS_IRR, UCS_XS, UCS_EXACT, UCS_ND, UCS_IDLE, UCS_NQ, UCS_HEAD,
+    SS_UCP_DYNAMIC_FILTERED, SS_UCP_PREDICTED, SS_UCP_SIGNAL, UCS_N, UCS_K, UCS_KX, UCS_IRR, UCS_XS, UCS_EXACT, UCS_ND, UCS_IDLE, UCS_NQ, UCS_HEAD,
 )
 from statespace.kalman import wmat
 from statespace.components import (
@@ -144,7 +144,9 @@ def uc_predict_one[W: Int](
     step d < min(nt, span), the one-step-ahead predictions of the steps before d (DYNAMIC_FILTERED: their filtered
     states' observations), then the predictions of the predicted state of d by the transition alone (statsmodels'
     `dynamic`: the observations from d on are not used). The steps from nt on
-    continue by the transition from the last state each form holds. `xreg` holds xrows >= max(nt, span) rows a series, in the
+    continue by the transition from the last state each form holds. SS_UCP_PREDICTED is every step's one-step-ahead
+    prediction, and SS_UCP_SIGNAL added to `info` leaves the regressors' part out (statsmodels' signal_only). `xreg` holds
+    xrows >= max(nt, span) rows a series, in the
     columns' units. Returns 0, or SS_ST_UC_FAILED when the parameters give no likelihood."""
     var n = uw(spec, UCS_N)
     var kx = uw(spec, UCS_KX)
@@ -158,24 +160,33 @@ def uc_predict_one[W: Int](
     var scb = scov.unsafe_offset(b * nt * n * n)
     if uc_run[W, True](spec, nt, y, xr, par, True, llt.unsafe_offset(b * nt), ws, pmb, pcb, scb, smb) != 0:
         return ss_status(SS_ST_UC_FAILED, 0)
+    var form = info % SS_UCP_SIGNAL
+    if form == SS_UCP_SMOOTHED:
+        var r = sload(par, 0) if uw(spec, UCS_IRR) != 0 else Float32(0.0)
+        uc_smooth[W](spec, nt, y, xr, r, ws, pmb, pcb, smb, scb, dst, 0)
+    var beta = uvec(ws, W, UV_B)
+    var shift = uc_shift(spec, beta)
+    if info >= SS_UCP_SIGNAL and uw(spec, UCS_XS) < 0:
+        for j in range(kx):
+            beta[unsafe_offset=j] = Float32(0.0)
     var inside = min(nt, span)
     var at = nt
     var last = smb.unsafe_offset((nt - 1) * n)
-    var held = smb
-    if info == SS_UCP_DYNAMIC or info == SS_UCP_DYNAMIC_FILTERED:
+    var held = pmb if form == SS_UCP_PREDICTED else smb
+    if form == SS_UCP_DYNAMIC or form == SS_UCP_DYNAMIC_FILTERED:
         inside = d
         at = d + 1
         last = pmb.unsafe_offset(d * n)
         o[unsafe_offset=d] = _uc_observe[W](spec, n, xr, d, last, ws)
-        if info == SS_UCP_DYNAMIC:
+        if form == SS_UCP_DYNAMIC:
             held = pmb
-    elif info == SS_UCP_SMOOTHED:
-        var r = sload(par, 0) if uw(spec, UCS_IRR) != 0 else Float32(0.0)
-        uc_smooth[W](spec, nt, y, xr, r, ws, pmb, pcb, smb, scb, dst, 0)
     for t in range(inside):  # the steps' observations of the states held (independent: one dot each)
         o[unsafe_offset=t] = _uc_observe[W](spec, n, xr, t, held.unsafe_offset(t * n), ws)
     copy_words(uvec(ws, W, UV_T3), last, n)
     _uc_ahead[W](spec, n, xr, at, span, ws, o)
+    if info >= SS_UCP_SIGNAL and shift != Float32(0.0):
+        for t in range(span):  # the columns' centres, which the level held
+            o[unsafe_offset=t] = ssub(o[unsafe_offset=t], shift)
     return Int32(0)
 
 

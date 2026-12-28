@@ -98,7 +98,7 @@ from statespace.native_abi import STATESPACE_OP_RUN_WORDS
 from statespace.request import (
     KalmanRequest, SS_OP_FILTER, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_OP_UC_FIT, SS_OP_UC_FORECAST,
     SS_OP_UC_PREDICT, SS_UCP_FILTERED, SS_UCP_SMOOTHED, SS_UCP_DYNAMIC, SS_UCP_DYNAMIC_FILTERED,
-    SS_KIND_LINEAR, SS_KIND_EKF,
+    SS_UCP_PREDICTED, SS_UCP_SIGNAL, SS_KIND_LINEAR, SS_KIND_EKF,
     SS_KIND_UKF, SS_KIND_UC, SS_TM_CV, SS_OM_POS, SS_MAX_DIM, ss_bucket, ss_request_words, f32_bits,
     SS_UCM_LBFGS, UCS_N, UCS_KV, UCS_KX, UCS_CYC, UCS_DAMP, UCS_P, UCS_XS, UCS_LO, UCS_HI, UCS_ND, UCS_RANK, UCS_NQ,
 )
@@ -190,10 +190,13 @@ comptime SS_SCALAR_COUNT = 6
 #: blocks; its regressors and an intermediate result the fit was asked to keep add their blocks after them
 comptime SS_UC_WALK_FITTED = 10
 #: predict's and forecast's exog headers among their option words, and where the words end and its data begin
-comptime SS_OPT_UC_PREDICT_EXOG = 6
-comptime SS_OPT_UC_PREDICT_WORDS = 9
-comptime SS_OPT_UC_FORECAST_EXOG = 1
-comptime SS_OPT_UC_FORECAST_WORDS = 4
+#: (their signal_only words are the ones before)
+comptime SS_OPT_UC_PREDICT_SIGNAL = 6
+comptime SS_OPT_UC_PREDICT_EXOG = 7
+comptime SS_OPT_UC_PREDICT_WORDS = 10
+comptime SS_OPT_UC_FORECAST_SIGNAL = 1
+comptime SS_OPT_UC_FORECAST_EXOG = 2
+comptime SS_OPT_UC_FORECAST_WORDS = 5
 
 #: UnobservedComponents' PREDICT queries (core/schema/statespace.json): predict(start, end) and forecast(steps)
 comptime SS_QUERY_UC_PREDICT = 0
@@ -1378,7 +1381,8 @@ def _options(call: _CallPtr) -> Tuple[Int, Int]:
 # the fit's own bodies. dst is series x steps float32 (one series: Python's (steps,), the schema's squeeze). The
 # member copies the kept words and the forecast's words into dst: no arithmetic on the host. Option words
 # (MEMBER_FIT_OPTIONS): predict [0] start, [1] end, [2] end given, [3] dynamic given, [4] its step after start, [5]
-# information_set (0 'predicted', 1 'filtered', 2 'smoothed'); forecast (query 1) [0] steps. The filtered, smoothed and
+# information_set (0 'predicted', 1 'filtered', 2 'smoothed'), [6] signal_only, [7..9] exog's header, its data after them;
+# forecast (query 1) [0] steps, [1] signal_only, [2..4] exog's header, its data after them. The filtered, smoothed and
 # dynamic predictions are not kept by a fit: one RUN over the kept series at the fitted variances makes them
 # (SS_OP_UC_PREDICT, `uc_predict_one`).
 
@@ -1605,6 +1609,9 @@ def _uc_predict(slot: _SlotPtr, call: _CallPtr) raises:
     var dst = _F32P(unsafe_from_address=call[].dst.data)
     var forecasting = span[2]
     var future = _uc_future(slot, call, forecasting, max(0, first + count - nt))
+    # signal_only leaves the regressors' part out: it is one where their coefficients are parameters
+    var signal = (_uc_option(call, SS_OPT_UC_FORECAST_SIGNAL if forecasting else SS_OPT_UC_PREDICT_SIGNAL, 0.0) != 0.0
+                  and slot[].scalars[5] > 0.0 and slot[].spec[UCS_XS] < Float32(0.0))
     if not forecasting:
         var from_step = _uc_dynamic(call, first, count, nt)
         var info = Int(_uc_option(call, SS_OPT_UC_INFORMATION, Float64(SS_UC_PREDICTED)))
@@ -1613,6 +1620,8 @@ def _uc_predict(slot: _SlotPtr, call: _CallPtr) raises:
                 raise Error("NotImplementedError: Dynamic prediction is not available for the smoothed information "
                     + "set: a smoothed state is made from every observation. Use information_set='predicted'.")
             info = SS_UCP_DYNAMIC_FILTERED if info == SS_UCP_FILTERED else SS_UCP_DYNAMIC
+        if signal:
+            info = (SS_UCP_PREDICTED if info == SS_UC_PREDICTED else info) + SS_UCP_SIGNAL
         if info != SS_UC_PREDICTED and first < nt:
             var span = first + count
             var job = _uc_predict_job(slot, info, max(from_step, 0), span, future)
@@ -1631,6 +1640,14 @@ def _uc_predict(slot: _SlotPtr, call: _CallPtr) raises:
     var ahead = first + count - nt
     var skip = max(0, first - nt)
     var job = _uc_forecast_job(slot, ahead, future^)
+    if signal:  # the coefficients read as 0: the last filtered state holds no part of the regressors
+        var k = Int(slot[].scalars[2])
+        var kx = Int(slot[].scalars[5])
+        var params = slot[].b0.copy()
+        for b in range(nf):  # small-loop(the series' coefficients)
+            for j in range(k - kx, k):
+                params[b * k + j] = Float32(0.0)
+        job.req.iv0 = job.keep(params^)
     _run(call, job)
     for b in range(nf):  # small-loop(the series: one copy of the forecast's words each)
         for j in range(count - inside):
