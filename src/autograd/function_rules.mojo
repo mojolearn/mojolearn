@@ -60,6 +60,7 @@ from autograd.program import OpsProgram
 from autograd.rankn import ShapeN
 from autograd.function_args import FN_VALUE_MARK, fn_value_marker
 from autograd.function_node import OPS_FUNCTION_OUTPUT, FnGuard, fn_refusal_words
+from autograd.function_node import FN_EXTENT_NONE, FN_EXTENT_DET, FN_EXTENT_KEPT, FN_EXTENT_PAIRS  # lane w1026
 from autograd.function_rules_build import (
     rule_unary as _unary, rule_input as _input, rule_output as _output,
 )
@@ -70,7 +71,7 @@ from autograd.row_adjoint import ROW_ADJOINT_LOGSUMEXP
 # lane w882: the rules of linear algebra, the linear transforms and the summary statistics
 from autograd.nn_cbw import _split_nodes
 from autograd.function_rule_kit import RuleBuild, RuleCall
-from autograd.function_rules_linalg import FN_RULE_LINALG_FIRST, fn_linalg_find, fn_linalg_rule
+from autograd.function_rules_linalg import FN_RULE_LINALG_FIRST, FN_RULE_DET, fn_linalg_find, fn_linalg_rule
 # lane w916: the other linear algebra functions (8900 .. 8929)
 from autograd.function_rules_linalg2 import FN_RULE_LINALG2_FIRST, fn_linalg2_find, fn_linalg2_rule, fn_linalg2_pairs
 from autograd.function_rules_linear import FN_RULE_LINEAR_FIRST, fn_linear_find, fn_linear_rule
@@ -138,7 +139,8 @@ def fn_rule_kept(rule: Int) -> Bool:
     the function makes on its way to its answer and answers only to a recording call, which the rule reads in place of
     making it again. Today the spectra of the segments of welch, periodogram, spectrogram and csd
     (autograd/function_rules_signal2.mojo). One range compare; asked once per function node per session and once per
-    binding."""
+    binding. Such a function has the slot (its schema's "kept_output"): a node of one without it is refused by its own call
+    ("got an unexpected keyword argument '@kept'"), never served by a second transform."""
     return rule >= FN_RULE_SIGNAL2_FIRST and rule < FN_RULE_QUANTILES and fn_signal2_kept(rule)
 
 
@@ -148,6 +150,19 @@ def fn_rule_pairs(rule: Int) -> Bool:
     which inputs hold pairs of such a node alone (one range compare for every other rule), and a node whose argument is
     marked "@complex" has a rule only where this holds."""
     return rule >= FN_RULE_LINALG2_FIRST and rule < FN_RULE_SIGNAL2_FIRST and fn_linalg2_pairs(rule)
+
+
+def fn_rule_extent(rule: Int) -> Int:
+    """What the binding of `rule` depends on beside its shapes (lane w1026; autograd/function_node.mojo FN_EXTENT_*;
+    autograd/ops_api.mojo `_function_extent` reads it at a call). A solver's extent is asked by its own range. Once per
+    function node per session."""
+    if rule == FN_RULE_DET:
+        return FN_EXTENT_DET
+    if fn_rule_kept(rule):
+        return FN_EXTENT_KEPT
+    if fn_rule_pairs(rule):
+        return FN_EXTENT_PAIRS
+    return FN_EXTENT_NONE
 
 
 def _value_of(keys: List[String], name: String) -> Int:

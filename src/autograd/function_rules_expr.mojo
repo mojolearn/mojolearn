@@ -85,7 +85,6 @@ comptime _OPS_COS = 62
 comptime _OPS_SIGN = 63
 comptime _OPS_POW = 65
 comptime _OPS_WHERE = 68
-comptime _OPS_EXPAND = 71  # (lane w1026: an input repeated to the answer's extents before it is widened)
 comptime _OPS_COMPARE = 69
 comptime _OPS_LGAMMA = 240
 comptime _OPS_DIGAMMA = 241
@@ -946,41 +945,6 @@ def _wide_const(mut p: OpsProgram, value: Float64) -> Int:
     return _wide_node(p, List[Int](), ints)
 
 
-def _wide_extents(p: OpsProgram, ref_of: List[Int]) -> List[Int]:
-    """The extents every array of a wide program is repeated to: NumPy's broadcast of the program's inputs (the answer's
-    own extents wherever the incoming gradient or the answer is one of them, as in every gradient)."""
-    var dims = List[Int]()
-    for s in range(len(ref_of)):  # small-loop(the node's inputs, the answer and the gradient)
-        if ref_of[s] < 0:
-            continue
-        ref have = p.in_shapes[ref_of[s]]
-        while len(dims) < have.ndim:
-            dims.insert(0, 1)
-        var lead = len(dims) - have.ndim
-        for k in range(have.ndim):  # small-loop(the tensor's axes: at most 8)
-            if have.d[k] != 1:
-                dims[lead + k] = have.d[k]
-    return dims^
-
-
-def _to_answer(mut p: OpsProgram, v: Int, have: ShapeN, dims: List[Int]) -> Int:
-    """The array v, of shape `have`, repeated to the answer's extents `dims` (NumPy's broadcast, which the function made
-    of its arrays): its axes lined up from the last, then expanded. v itself where it has those extents."""
-    var lead = len(dims) - have.ndim
-    var same = lead == 0
-    if same:
-        for k in range(len(dims)):  # small-loop(the tensor's axes: at most 8)
-            same = same and have.d[k] == dims[k]
-    if same or lead < 0 or len(dims) == 0:
-        return v
-    var lined: List[Int] = [0]  # (the reshape's mode, then its extents)
-    for k in range(len(dims)):  # small-loop(as above)
-        lined.append(1 if k < lead else have.d[k - lead])
-    var shaped = rule_unary(p, _OPS_RESHAPE_N, v, lined)
-    var args: List[Int] = [shaped]
-    return rule_node(p, _OPS_EXPAND, args, dims, List[Float32]())
-
-
 def _wide_binary_of(op: Int) -> Int:
     """The wide operation of two values a session code names, -1 for none."""
     if op == _OPS_ADD:
@@ -1017,7 +981,8 @@ def _write_wide(g: RuleGraph, used: List[Bool], slots: List[Int], ref_of: List[I
                 mut p: OpsProgram) raises -> List[Int]:
     """`_write_nodes` in THE FLOAT64 WIDTH (lane w1026; `RuleGraph.wide`, autograd/wide.mojo): by node, its WIDE value in
     `p`. The same graph and the same order of nodes; what differs is the width each is computed in:
-      an input             repeated to the answer's extents (float32, as the function broadcast it), then widened: exact
+      an input             widened at its own extents: exact. The wide operations and the functions broadcast, as the float32
+                           program's do, so a shape given once for n quantiles stays one number until it meets them
       a number             its float64 word (the float32 program rounded 0.5772156649015329 to seven digits)
       + - * / pow, a comparison, where, exp, log, sqrt, abs, sign, floor
                            the wide operation of that name
@@ -1039,7 +1004,6 @@ def _write_wide(g: RuleGraph, used: List[Bool], slots: List[Int], ref_of: List[I
     var widen: List[Int] = [WIDE_WIDEN]
     var narrow: List[Int] = [WIDE_NARROW]
     var field: List[Int] = [WIDE_FIELD]
-    var extents = _wide_extents(p, ref_of)
     for k in range(count):  # small-loop(one rule's nodes, each after its operands)
         if not used[k]:
             continue
@@ -1056,7 +1020,7 @@ def _write_wide(g: RuleGraph, used: List[Bool], slots: List[Int], ref_of: List[I
                     var no = rule_node(p, _OPS_FULL, no_words, one, zeros)
                     var picked: List[Int] = [yes, ref_of[slot], no]
                     v = rule_node(p, _OPS_WHERE, picked, no_words, no_floats)
-                var given: List[Int] = [_to_answer(p, v, p.in_shapes[ref_of[slot]], extents)]
+                var given: List[Int] = [v]
                 widened[slot] = _wide_node(p, given, widen)
             at[k] = widened[slot]
         elif node.op == RULE_G_NUMBER:

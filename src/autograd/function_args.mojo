@@ -115,8 +115,9 @@ comptime FN_ARG_WRITTEN_ITEM = 8
 comptime FN_ARG_PAIRS = 9
 comptime FN_ARG_STATE_HELD = 10
 #: lane w1026: a WIDE VALUE of a rule's program (autograd/wide.mojo: a float64 a number in two float32 words, a last axis
-#: of 2), read by the function as the float64 array it is, without that axis: the same words, no copy, no rounding
-#: ({"@input": i, "@wide": true}). A marked form: only a node inside a rule's program has one
+#: of twice as many), read by the function as the float64 array it is: the same words, no copy, no rounding
+#: ({"@input": i, "@wide": true}). A marked form: only a node inside a rule's program has one, and a caller's own node that
+#: writes the mark is refused (autograd/ops_api.mojo `_function_node`)
 comptime FN_ARG_WIDE = 11
 comptime FN_INPLACE_MARK = "@inplace"
 comptime FN_COMPLEX_MARK = "@complex"

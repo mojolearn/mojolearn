@@ -34,8 +34,8 @@ THE RULES (^T: the adjoint; R: read backwards)
   hilbert                  x + i H x, H^T = -H: Re G - Im hilbert(Im G)
   stft                     rfft^T of each segment, the window, the segment's trend, overlapped and added, the boundary's adjoint
   istft                    G over the norm, cut into segments, the window, irfft^T
-  welch, periodogram,      P = c mean_s |Z_s|^2 (one-sided: twice between the ends), Z the library's own stft of the signal with
-  spectrogram, csd         the call's window and segments: d Z = 2 c G Z / S, then stft^T; csd = c mean conj(X) Y
+  welch, periodogram,      P = c mean_s |Z_s|^2 (one-sided: twice between the ends), Z the spectra of the segments, which the
+  spectrogram, csd         forward keeps for a recording call: d Z = 2 c G Z / S, then stft^T; csd = c mean conj(X) Y
   czt, zoom_fft            X_k = sum_n x_n a^-n w^(n k) is symmetric in n and k but for a^-n: the same transform of conj G, times
                            a^-n, conjugated
   savgol_filter            G convolved with the window's weights, then the edge's adjoint; 'interp': the end half windows by the
@@ -67,8 +67,7 @@ more than that no longer do (lane w1026): the gradient of upfirdn's h is the lib
 tap meets a sample (signal.upfirdn_backward: neither signal is laid on the fine grid of up n places); and welch,
 periodogram, spectrogram and csd read the spectra of their segments from the forward, which keeps them for a recording
 call whose input requires a gradient (`RuleCall.kept`; core/function_call.mojo FUNCTION_KEEPS_OUTPUT) and answers them to
-no other caller: the backward holds no input and runs no short-time transform. A call that kept none (a function table
-without the slot) makes them again by signal.stft (`_transformed`).
+no other caller: the backward holds no input and runs no short-time transform.
 
 CARE: once per node and set of shapes; the loops are over axes, sections, levels and arguments, never over samples. A call
 that needs no gradient runs none of this. State: none. Unsafe memory operations: none."""
@@ -1348,10 +1347,11 @@ def _scaled_window(mut p: RuleProgram, w: Int, root: Bool, fs: Float64) raises -
 
 
 def _kept_spectra(mut p: RuleProgram, kept: Int, first: Int, lines: Int, scale: Int) raises -> Int:
-    """`_transformed` of a call that kept its spectra (lane w1026; signal/fn_entry.mojo `_kept_spectra`: the transforms of
-    the windowed segments before any scale, (lines, segments, frequencies, 2), a second signal's lines after the first's):
-    the `lines` lines from `first`, times the window's scale. One product where `_transformed` runs the short-time
-    transform again."""
+    """The spectra of the segments, (lines, count, frequencies, 2), whose squares are the densities' powers: those the forward
+    kept (lane w1026; signal/fn_entry.mojo `_kept_spectra`: the transforms of the windowed segments before any scale, a
+    second signal's lines after the first's), the `lines` lines from `first`, times the window's scale. One product.
+    (Removed with it: `_transformed`, which made the same spectra a second time by signal.stft, the same transform of the
+    same windowed segments scaled by the same number.)"""
     return p.mul(p.narrow(kept, 0, first, lines), scale)
 
 
@@ -1409,22 +1409,6 @@ def _segments_back(mut p: RuleProgram, v: Int, seg: _Segments, factor: Int, n: I
     # zeros past the extended signal were read as they are, and samples past the last segment not at all
     var line = p.fit(_overlapped(p, w, seg.step), 1, n + 2 * seg.edge)
     return _unextend(p, line, n, seg.edge, seg.kind)
-
-
-def _transformed(mut p: RuleProgram, x: Int, seg: _Segments, window: String) raises -> Int:
-    """The spectra of the segments of the lines x, (lines, count, frequencies, 2), by signal.stft with the call's window and
-    segments and no boundary: their squares are the densities' powers."""
-    var lines = p.dim(x, 0)
-    var trend = String("false") if seg.trend.byte_length() == 0 else String("\"") + seg.trend + "\""
-    var members = (rule_mark(String("x"), 0) + ", \"fs\": " + String(seg.fs) + ", \"window\": " + window
-                   + ", \"nperseg\": " + String(seg.size) + ", \"noverlap\": " + String(seg.size - seg.step)
-                   + ", \"nfft\": " + String(seg.nfft) + ", \"detrend\": " + trend + ", \"return_onesided\": "
-                   + (String("true") if seg.onesided else String("false"))
-                   + ", \"boundary\": null, \"padded\": false, \"axis\": -1, \"scaling\": "
-                   + (String("\"psd\"") if seg.root else String("\"spectrum\"")))
-    var frequencies = p.call(String("signal.stft"), [x], members, [seg.keep()])
-    var z = p.output(frequencies, 2, [lines, seg.keep(), seg.count, 2])
-    return p.permute(z, [0, 2, 1, 3])
 
 
 def _sided(mut p: RuleProgram, v: Int, axis: Int, seg: _Segments, factor: Float32) raises -> Int:
@@ -1485,26 +1469,18 @@ def _power(call: RuleCall, mut r: RuleBuild) raises -> Bool:
                         call.text("scaling", String("density")) == "density")
     if _median(call, seg):
         return _median_refused(r)
+    if not call.kept:
+        return False
     var n = seg.size if single else whole  # periodogram reads the first nfft samples
     var lines = call.in_shapes[0].count() // whole
     # lane w1026: the spectra of the segments are the forward's own, kept for a recording call (`RuleCall.kept`): the
-    # backward then holds no input and runs no short-time transform. A call that kept none makes them again from x
-    var x = -1
-    var held = -1
-    if call.kept:
-        held = r.keep_kept([lines, seg.count, seg.keep(), 2])
-    else:
-        x = r.keep_input(0)
+    # backward holds no input and runs no short-time transform
+    var held = r.keep_kept([lines, seg.count, seg.keep(), 2])
     var g = r.gradient()
     ref p = r.backward
     var taper = _window(p, call, seg.size, window)
     var scale = _window_scale(p, taper, seg.root, seg.fs)
-    var spectra: Int
-    if call.kept:
-        spectra = _kept_spectra(p, held, 0, lines, scale)
-    else:
-        x = p.fit(_rows(p, x, axis), 1, n)
-        spectra = _transformed(p, x, seg, window)
+    var spectra = _kept_spectra(p, held, 0, lines, scale)
     if each:
         var order = List[Int]()
         for k in range(rank):  # small-loop(the signal's axes: at most 7)
@@ -1554,19 +1530,14 @@ def _csd(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     if _median(call, seg):
         return _median_refused(r)
     var window = _window_text(call, String("\"hann_periodic\""))
+    if not call.kept:
+        return False
     # each signal's gradient reads the other one's spectra alone, made over that signal's own lines as the forward's are.
-    # Lane w1026: they are the forward's own where the call kept them (`RuleCall.kept`: x's lines, then y's), and no input
-    # is held; a call that kept none makes them again
+    # Lane w1026: they are the forward's own, kept for a recording call (`RuleCall.kept`: x's lines, then y's), and no input
+    # is held
     var lines_x = call.in_shapes[ix].count() // sx[axis]
     var lines_y = call.in_shapes[iy].count() // sy[axis]
-    var x = -1
-    var y = -1
-    var held = -1
-    if call.kept:
-        held = r.keep_kept([lines_x + lines_y, seg.count, seg.keep(), 2])
-    else:
-        x = r.keep_input(ix) if r.wants(iy) else -1
-        y = r.keep_input(iy) if r.wants(ix) else -1
+    var held = r.keep_kept([lines_x + lines_y, seg.count, seg.keep(), 2])
     var g = r.gradient()
     g = _pair_rows(r.backward, g, axis)
     g = _sided(r.backward, g, 1, seg, Float32(1.0 / Float64(seg.count)))
@@ -1574,24 +1545,12 @@ def _csd(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var scale = _window_scale(r.backward, taper, seg.root, seg.fs)
     var factor = r.backward.mul(taper, scale)
     if r.wants(ix):
-        var other: Int
-        if call.kept:
-            other = _kept_spectra(r.backward, held, lines_x, lines_y, scale)
-        else:
-            other = r.backward.reshape(r.backward.values(y, call.in_ids[iy]), sy)
-            other = r.backward.fit(_rows(r.backward, other, axis), 1, n)
-            other = _transformed(r.backward, other, seg, window)
+        var other = _kept_spectra(r.backward, held, lines_x, lines_y, scale)
         var v = _cross_back(r.backward, g, other, True, sx, sy, dims, axis, seg, factor, n)
         v = r.backward.reshape(v, call.in_shapes[ix].dims())
         r.give(ix, v)
     if r.wants(iy):
-        var other: Int
-        if call.kept:
-            other = _kept_spectra(r.backward, held, 0, lines_x, scale)
-        else:
-            other = r.backward.reshape(r.backward.values(x, call.in_ids[ix]), sx)
-            other = r.backward.fit(_rows(r.backward, other, axis), 1, n)
-            other = _transformed(r.backward, other, seg, window)
+        var other = _kept_spectra(r.backward, held, 0, lines_x, scale)
         var v = _cross_back(r.backward, g, other, False, sy, sx, dims, axis, seg, factor, n)
         v = r.backward.reshape(v, call.in_shapes[iy].dims())
         r.give(iy, v)

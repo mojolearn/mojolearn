@@ -14,8 +14,11 @@ correctly rounded words by integers on an Apple GPU: one result on every column)
 THE KERNELS (one thread a number, t; `count` numbers):
   p0, p1, p2 the operands   p5 the answer   i0, i1, i2: 1 for an operand of `count` numbers, 0 for one of ONE number,
   read by every thread (a constant)   i3, i4: a constant's two words, or i3 the comparison (0 eq, 1 gt, 2 lt, 3 ge, 4 le,
-  5 ne, the session's own kinds)
-No loop: each thread reads at most three numbers and writes one.
+  5 ne, the session's own kinds)   i6 1: the second operand is the first's buffer (p1 unbound)   i7 1, 2: the third is
+  the first's, the second's (p2 unbound)
+  i5 1: the operands BROADCAST (`wide_at`): p11 holds, as int32 words, the number of axes, the answer's extents, then
+  each operand's strides along them, 0 along an axis it is repeated on (autograd/wide.mojo makes it; at most eight axes)
+Each thread reads at most three numbers and writes one; its one loop is over the axes, where the operands broadcast.
 
 A wide word is never read by `ld` nor written by `st` (they flush a float32 that is subnormal, and half of a float64 often
 looks like one): `wide_ld` and `wide_st` read and write bits (autograd/rankn.mojo `rn_word`,
@@ -76,6 +79,44 @@ def wide_st(p: FP, i: Int, v: D64):
 
 
 @always_inline
+def wide_at(t: Int, a: Args, dense: Int, which: Int) -> Int:
+    """Which number of operand `which` (0, 1, 2) thread t reads: its own where the operand holds as many as the answer
+    (`dense` 1), the one there is (`dense` 0), or, where the operands broadcast, the one that stands at the answer's
+    place t (module note, i5)."""
+    if a.i5 == 0:
+        return t * dense
+    var axes = rn_word(a.p11, 0)
+    var rest = t
+    var at = 0
+    for back in range(axes):  # small-loop(the tensor's axes, at most 8: the coordinate decode, the last axis first)
+        var k = axes - 1 - back
+        var extent = rn_word(a.p11, 1 + k)
+        at += (rest % extent) * rn_word(a.p11, 1 + (which + 1) * axes + k)
+        rest = rest // extent
+    return at
+
+
+@always_inline
+def wide_second(t: Int, a: Args) -> D64:
+    """The second operand's number at place t. (A branch, never a pointer select: autograd/ops.mojo `_ld_right`.)"""
+    var at = wide_at(t, a, a.i1, 1)
+    if a.i6 == 1:
+        return wide_ld(a.p0, at)
+    return wide_ld(a.p1, at)
+
+
+@always_inline
+def wide_third(t: Int, a: Args) -> D64:
+    """The third operand's number at place t."""
+    var at = wide_at(t, a, a.i2, 2)
+    if a.i7 == 1:
+        return wide_ld(a.p0, at)
+    if a.i7 == 2:
+        return wide_ld(a.p1, at)
+    return wide_ld(a.p2, at)
+
+
+@always_inline
 def wide_truth(holds: Bool) -> D64:
     """1.0 or 0.0: what a comparison answers."""
     if holds:
@@ -87,13 +128,16 @@ def wide_truth(holds: Bool) -> D64:
 def wide_pow(x: D64, y: D64) -> D64:
     """x ** y; a negative x with a whole y is |x| ** y with the sign of an odd y, as the session's own power
     (core/elementwise_cells.mojo `identical_signed_pow`)."""
-    if dlt(x, D64_ZERO) and deq(dfloor(y), y):
-        var size = dpow(dneg(x), y)
+    var turned = dlt(x, D64_ZERO) and deq(dfloor(y), y)
+    var base = x
+    if turned:
+        base = dneg(x)
+    var made = dpow(base, y)  # (ONE site: an Apple kernel inlines the whole power at every one)
+    if turned:
         var half = dmul(y, D64_HALF)
-        if deq(dfloor(half), half):
-            return size
-        return dneg(size)
-    return dpow(x, y)
+        if not deq(dfloor(half), half):
+            return dneg(made)
+    return made
 
 
 @always_inline
@@ -135,12 +179,12 @@ def apply_wide[OP: Int](t: Int, a: Args):
         _sox_st_i(a.p5, 2 * t + 1, a.i4)
     elif OP == OP_WIDE_WHERE:
         # (a where it is not 0, a NaN condition included, as the session's own where reads one)
-        var chosen = wide_ld(a.p1, t * a.i1)
-        if deq(wide_ld(a.p0, t * a.i0), D64_ZERO):
-            chosen = wide_ld(a.p2, t * a.i2)
+        var chosen = wide_second(t, a)
+        if deq(wide_ld(a.p0, wide_at(t, a, a.i0, 0)), D64_ZERO):
+            chosen = wide_third(t, a)
         wide_st(a.p5, t, chosen)
     elif OP >= OP_WIDE_EXP and OP <= OP_WIDE_FLOOR:
-        var x = wide_ld(a.p0, t * a.i0)
+        var x = wide_ld(a.p0, t)  # (one operand: as many numbers as the answer)
         comptime if OP == OP_WIDE_EXP:
             wide_st(a.p5, t, dexp(x))
         elif OP == OP_WIDE_LOG:
@@ -154,8 +198,8 @@ def apply_wide[OP: Int](t: Int, a: Args):
         else:
             wide_st(a.p5, t, dfloor(x))
     elif OP >= OP_WIDE_ADD and OP <= OP_WIDE_COMPARE:
-        var x = wide_ld(a.p0, t * a.i0)
-        var y = wide_ld(a.p1, t * a.i1)
+        var x = wide_ld(a.p0, wide_at(t, a, a.i0, 0))
+        var y = wide_second(t, a)
         comptime if OP == OP_WIDE_ADD:
             wide_st(a.p5, t, dadd(x, y))
         elif OP == OP_WIDE_SUB:

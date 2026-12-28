@@ -96,7 +96,8 @@ operation between the laws' own float64 functions. A rule's program here is now 
 autograd/wide.mojo; ~/mojolearn-evidence/w915a/needs.txt item 4): each input is widened once (exact), every operation and every
 function between is float64, the functions read and answer float64 words with no rounding, and each gradient is rounded to
 float32 ONCE, at its end. The guard is the same graph in the same width. What it costs: a launch an operation as before, two more
-at a chain's ends, twice the words a value, and every array repeated to the answer's extents before it is widened. What remains
+at a chain's ends and twice the words a value; each array stays at its own extents until an operation broadcasts it, as in the
+float32 program. What remains
 of the list below is only what float64 itself loses (the same terms with 1e-16 for 1e-7) and the float32 the INPUTS are: an X or a
 shape given in float32 is that float32 number exactly, so a derivative that is steep in it (psi(1 - 2 / c) beside c = 2) is the
 derivative at the float32 c; and the ANSWER a row reads is the float32 tensor the node gave (the list's last line stands).

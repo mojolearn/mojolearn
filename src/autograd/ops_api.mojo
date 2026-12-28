@@ -172,19 +172,21 @@ from autograd.function_node import (
 )
 from autograd.function_node import FN_SP_TEXT_VALUE, FN_SP_STATE_MAX  # lane w1009
 from autograd.function_args import FN_ARG_WRITTEN, FN_ARG_WRITTEN_ITEM, FN_ARG_PAIRS, FN_ARG_STATE_HELD, FN_ARG_MARKED
-# lane w1026: a function's kept output, which its own derivative rule reads (welch's spectra of the segments)
-from autograd.function_node import fn_keeps_output, FN_KEEPS_OUTPUT, FN_KEPT_NUMBER, FN_SP_KEPT
+# lane w1026: a function's kept output, which its own derivative rule reads (welch's spectra of the segments), and what the
+# binding of a node's gradient depends on beside its shapes
+from autograd.function_node import fn_kept_entry, FN_KEEPS_OUTPUT, FN_KEPT_NUMBER, FN_SP_KEPT
+from autograd.function_node import FN_EXTENT_NONE, FN_EXTENT_DET, FN_EXTENT_KEPT
 from autograd.member_node import (
     member_function_states, member_texts_marked, member_held_plan, member_text_value, MEMBER_TEXTS_OUTPUT,
 )
 from core.fn_entry_kit import fields_mint  # lane w885: the numbers of a call as a rule's tensors
 from core.c_array_block import CArrayBlock
-from autograd.function_rules import fn_rule_find, fn_rule_programs, fn_rule_kept, fn_rule_pairs
+from autograd.function_rules import fn_rule_find, fn_rule_programs, fn_rule_pairs, fn_rule_extent
 # lane w883: the solvers' rules: the conditions one call must meet (a converged solve, a system that could be solved)
 from autograd.function_rules_solvers import (
     FN_RULE_SOLVERS, FN_RULE_SOLVERS_LAST, fn_solver_unmet, fn_solver_failed, fn_solver_extent, fn_solver_words,
 )
-from autograd.function_rules_linalg import FN_RULE_DET, fn_det_extent  # lane w921: the determinant's form
+from autograd.function_rules_linalg import fn_det_extent  # lane w921: the determinant's form
 from autograd.function_rules_linalg2 import fn_linalg2_unmet  # lane w916a: a matrix equation that warned
 from autograd.function_rules_expr import fn_rule_words
 from autograd.function_rules_quantiles import fn_quantile_words  # lane w915
@@ -222,7 +224,7 @@ from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_FLOAT
 # lane w877 end
 from autograd.row_adjoint import OPS_ROW_ADJOINT, row_adjoint  # lane w886: softmax's and logsumexp's one derivative
 from autograd.pair_adjoint import OPS_PAIR_ADJOINT, pair_adjoint  # lane w1026: a table of distances' backward in m n memory
-from autograd.wide import OPS_WIDE, WIDE_WIDEN, WIDE_FIELD, wide_op  # lane w1026: a rule's operations in float64
+from autograd.wide import OPS_WIDE, WIDE_WIDEN, WIDE_FIELD, wide_op, wide_shape  # lane w1026: a rule's operations in float64
 from autograd.function_args import FN_ARG_WIDE  # lane w1026: a wide value lent as the float64 array it is
 # gnn-edge-1 begin: nn_conv, dmpnn, mesh_block (session codes 300..309, autograd/gnn_edge.mojo)
 from autograd.gnn_edge import OPS_GNN_FIRST, OPS_GNN_LAST, OPS_GNN_DMPNN, gnn_session_op
@@ -480,6 +482,7 @@ comptime _FN_LAYOUT_BITS = 64
 comptime _FN_REFUSED_SIGNATURE = 0x5DEECE66D
 
 
+@always_inline
 def _field_words(f: ResultArray, resident: Bool) -> FP:
     """The first word of a RESULT field that holds an element, as the executor's pointer: its device words where it lives
     on the session's device (`resident`), else its host bytes. The one place the session makes a pointer of a field's
@@ -6344,6 +6347,14 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var pi = self.fnn.find(ints)
         if pi < 0:
             var made = self._function_plan(ints)
+            comptime if not nested:
+                # lane w1026: a WIDE VALUE exists inside a rule's program alone (a `nested` node): a tensor of the
+                # caller's has no such words. Once per node per session
+                if (made.special & FN_SP_MARKED) != 0 and FN_ARG_WIDE in made.args.forms:
+                    var name = made.name.copy()
+                    fn_plan_release(made)
+                    raise Error("TypeError: Session.function: " + name + ": \"@wide\" marks a value of a derivative rule's "
+                                + "own program; give a tensor as {\"@input\": i}")
             pi = self.fnn.add(made^)
         var plan = FnPlan()
         swap(plan, self.fnn.plans[pi])
@@ -6407,10 +6418,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     made.rule = -1
                 if len(made.member.lent) > 0:  # lane w907a: no rule reads what an estimator given as a value was fitted on
                     made.rule = -1
-                # lane w1026: a rule that reads its function's kept output (welch's spectra): whether this library's
-                # function has one is asked once, of such a node alone (one range compare for every other rule); its
-                # recording calls then end their block with the mark (`_function_lend_marked`)
-                if fn_rule_kept(made.rule) and fn_keeps_output(made):
+                # lane w1026: what the binding of the rule depends on beside its shapes, once per node per session. A node
+                # whose rule reads its function's kept output (welch's spectra) ends the block of its recording calls
+                # with the mark (`_function_lend_marked`)
+                made.extent_kind = fn_rule_extent(made.rule)
+                if made.extent_kind == FN_EXTENT_KEPT:
                     made.special |= FN_SP_KEPT | FN_SP_MARKED
                 # (lane w998a: a node whose state is the plan's own has the form FN_ARG_STATE_HELD, which is no tensor: it
                 # never comes here, and its rule stays none. Removed: the test of the plan's state lane w998 made here)
@@ -6521,6 +6533,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             else:
                 if (special & FN_SP_TOKEN) != 0:
                     _ = fn_token_entry(rec)  # lane w998: no number, no text, no state: the node answers its token
+                if (special & FN_SP_KEPT) != 0:
+                    fn_kept_entry(rec, handle)  # lane w1026: the output the function kept for this node's rule
                 made_at = rec.entry_of(plan.primary)
                 if (special & FN_SP_RETURNED) != 0:
                     h = self._function_returned(plan, hs, x, rec)  # lane w998: the tensor written in place, itself
@@ -6594,11 +6608,6 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 rec.on_device = True
             if plan.primary < 0 and fn_tensor_form(rec.out_dtypes[k]) != FN_T_NONE:
                 plan.primary = rec.numbers[k]
-        if (plan.special & FN_SP_KEPT) != 0 and len(rec.numbers) > 0 and rec.numbers[len(rec.numbers) - 1] == FN_KEPT_NUMBER:
-            # lane w1026: the kept output (the record's last entry, `fn_outputs`) is no part of the node's answer: its
-            # dtype word says "no tensor", which is what the answer's listing (`function_outputs`) already skips, so that
-            # listing pays no test for it. A rule reads the field itself (`_function_tensor` asks the field its dtype)
-            rec.out_dtypes[len(rec.out_dtypes) - 1] = -1
 
     def _function_marked_answer(
         mut self, mut plan: FnPlan, hs: List[Int], x: List[Tensor], handle: Int, scalars: List[Float64],
@@ -6861,14 +6870,14 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 self._function_lend_form(plan, k, hs, x, rec, lent, block)
             elif form == FN_ARG_PAIRS:
                 self._function_lend_pairs(plan, k, hs, x, rec, lent, block)
-            elif form == FN_ARG_WIDE:
-                self._function_lend_wide(plan, k, hs, x, rec, lent, block)
             elif form == FN_ARG_STATE_HELD:
                 # the state is the plan's own, an object of the caller's given as the estimator
                 # (autograd/member_node.mojo `member_plan_read`): no input of the node names it
                 member_held_plan(plan.member, rec.member)
                 rec.in_names.append(String("@state"))
                 rec.in_kinds.append(FN_IN_FIELD)
+            elif form == FN_ARG_WIDE:  # lane w1026: after every older form but the one below
+                self._function_lend_wide(plan, k, hs, x, rec, lent, block)
             else:
                 self._function_lend_written(plan, k, hs, x, rec, lent, block)
         # lane w1026 (lane w917a's need 5): a recording call with an input that requires a gradient asks the function for
@@ -7036,11 +7045,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         mut block: CArrayBlock
     ) raises:
         """Lane w1026: array argument `k`, a WIDE VALUE of a rule's program (autograd/wide.mojo: a float64 a number in two
-        float32 words, a last axis of 2; {"@input": i, "@wide": true}), read by the function as the float64 array it is,
-        without that axis: the same words, as they lie, no copy, no cast and no rounding, on every column the same
+        float32 words, a last axis of twice as many; {"@input": i, "@wide": true}), read by the function as the float64
+        array it is: the same words, as they lie, no copy, no cast and no rounding, on every column the same
         statements (`_function_lend_pairs`' way, of one float64 for a pair of float32). A device session lends the
         words where they lie to a function that reads float64 there, else one download of them as they are. Once per
-        such array per call."""
+        such array per call. (Each value is a buffer of its own, `Tape._alloc`, or a function's own float64 field: a
+        float64 load finds it aligned.)"""
         var i = plan.array_inputs[k]
         # THE one lending path (`_function_lend`). Its test of a tensor's float32 words on the device is the function's
         # float64 here: the float32 bit is set from the float64 one
@@ -7050,11 +7060,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var v = self._function_lend(i, hs, x, plan.array_keys[k], reads, rec, lent)
         var dims = v.dims.copy()
         var rank = len(dims)
-        if v.dtype != MEMBER_F32 or rank < 1 or dims[rank - 1] != 2:
+        if v.dtype != MEMBER_F32 or rank < 1 or dims[rank - 1] % 2 != 0:
             raise Error("TypeError: Session.function: " + plan.name + ": argument '" + plan.array_keys[k]
-                        + "' is marked \"@wide\": it must be a wide value of a rule's program (float32 words whose last "
-                        + "axis is 2), got shape " + shape_text(self.shapes[self._slot(hs[i])]))
-        _ = dims.pop()
+                        + "' is marked \"@wide\": it must be a wide value of a rule's program (two float32 words a "
+                        + "number), got shape " + shape_text(self.shapes[self._slot(hs[i])]))
+        dims[rank - 1] = dims[rank - 1] // 2
         if v.on_device:
             block.add_described(plan.array_keys[k], device_lend_record(v.address, MEMBER_F64, dims),
                                 device_lend_word(MEMBER_F64), dims)
@@ -7411,7 +7421,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         column a tensor over them (no copy, no rounding: a host field of a host session, a device field of a device
         session, named for the executor as `_function_tensor` names one), and a host field of a device session by ONE
         upload of its words as they are, counted in the node's record. Any other answer (float32, or a tensor no function
-        made) is its float32 words widened, which is exact. Once per function node inside a wide chain."""
+        made) is its float32 words widened, which is exact. Once per function node inside a wide chain. NO CAST IS
+        WASTED: the tensor of a float64 answer is a lazy leaf (`_function_tensor`), whose cast is made by the first
+        operation that reads its value, and this one reads its handle alone."""
         if len(hs) != 1:
             raise Error("ValueError: ops: a wide field takes the tensor a function node answered")
         var slot = self._slot(hs[0])
@@ -7425,8 +7437,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 # (a device field of a HOST session is not read here: its float32 tensor, fetched as every such output
                 # is, is widened below)
                 if fn_field_dtype(f) == MEMBER_F64 and f.count() > 0 and (Self.E.IS_DEVICE or not f.on_device()):
-                    var dims = fn_tensor_shape(f).dims()
-                    dims.append(2)
+                    var shape = wide_shape(fn_tensor_shape(f))
                     var words = 2 * f.count()
                     var resident = f.on_device()
                     var source = _field_words(f, resident)
@@ -7440,7 +7451,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                             held = self.tape.reserve(self.ex, words)
                             self.ex.upload(held, source, words)
                             self.fnn.records[ri].uploads += 1
-                    var wide = self.tape.variable_nd(self.ex, held, ShapeN.of(dims), False)
+                    var wide = self.tape.variable_nd(self.ex, held, shape, False)
                     return self._add(wide, 0, False, 0)
         var kinds: List[Int] = [WIDE_WIDEN]
         var widened = wide_op(self.tape, self.ex, x, kinds)
@@ -7589,23 +7600,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var extent = 0
         if rule >= FN_RULE_SOLVERS and rule <= FN_RULE_SOLVERS_LAST and ri >= 0:
             extent = fn_solver_extent(rule, self.fnn.records[ri])
-        elif rule == FN_RULE_DET:
-            # lane w921: which form of the cofactors holds at the determinants this call answered (host words it holds);
-            # one integer compare per differentiable function node that is no solver
-            extent = fn_det_extent(self.fnn.records[ri]) if ri >= 0 else 1
-        elif (plan.special & FN_SP_KEPT) != 0 and ri >= 0:
-            # lane w1026: whether this call kept the function's kept output, which the rule then reads in place of
-            # making it again (autograd/function_rule_kit.mojo `RuleCall.kept`): part of the binding. One test of the
-            # plan's word per differentiable function node that is neither
-            extent = 1 if self.fnn.records[ri].has_output(FN_KEPT_NUMBER) else 0
-        elif fn_rule_pairs(rule):
-            # lane w1026 (lane w916a's need 7c): which inputs hold COMPLEX numbers as pairs, one bit an input: a tensor an
-            # earlier function answered as complex (the dtype of the field beside it), or one this node's argument marks
-            # "@complex". A shape cannot say it, and the rule's programs differ by it: part of the binding. One range
-            # compare for every other rule; one dictionary read an input for a node of the two rules that serve them
-            for i in range(min(len(hs), 62)):  # small-loop(the node's inputs)
-                if self._function_holds_pairs(plan, hs[i], i):
-                    extent |= 1 << i
+        elif plan.extent_kind != FN_EXTENT_NONE:
+            # (one integer compare per differentiable function node that is no solver, where lane w921 compared the rule's
+            # number with the determinant's)
+            extent = self._function_extent(plan, ri, hs)
         if extent > 0:
             var counted: List[Int] = [extent]
             sig = _function_signature(4 * sig + 1, ShapeN.of(counted))
@@ -7668,6 +7666,27 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.fnn.attached[sw] = FnAttach(self.generation[sw], a.record, a.serial, a.output)
         self._retire(slot0)
         return wrapped
+
+    def _function_extent(self, plan: FnPlan, ri: Int, hs: List[Int]) raises -> Int:
+        """What the binding of a node's gradient depends on beside its shapes (`FnPlan.extent_kind`; lane w1026: the
+        determinant's test, moved here whole, and two more), `ri` the call's record (-1 none):
+          FN_EXTENT_DET    lane w921: which form of the cofactors holds at the determinants this call answered (host words
+                           it holds)
+          FN_EXTENT_KEPT   1 where this call kept the function's kept output, which the rule reads
+                           (autograd/function_rule_kit.mojo `RuleCall.kept`); 0 for a median, which keeps none
+          FN_EXTENT_PAIRS  which inputs hold COMPLEX numbers as pairs, one bit an input: a tensor an earlier function
+                           answered as complex (the dtype of the field beside it), or one this node's argument marks
+                           "@complex". A shape cannot say it, and the rule's programs differ by it
+        Once per differentiable call of such a node, and of no other."""
+        if plan.extent_kind == FN_EXTENT_DET:
+            return fn_det_extent(self.fnn.records[ri]) if ri >= 0 else 1
+        if plan.extent_kind == FN_EXTENT_KEPT:
+            return 1 if ri >= 0 and self.fnn.records[ri].has_output(FN_KEPT_NUMBER) else 0
+        var extent = 0
+        for i in range(min(len(hs), 62)):  # small-loop(the node's inputs)
+            if self._function_holds_pairs(plan, hs[i], i):
+                extent |= 1 << i
+        return extent
 
     def _function_holds_pairs(self, plan: FnPlan, h: Int, i: Int) raises -> Bool:
         """Lane w1026: whether input `i` of a node, the tensor of handle `h`, holds complex numbers as float pairs (a last

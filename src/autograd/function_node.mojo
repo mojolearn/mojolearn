@@ -203,14 +203,21 @@ comptime FN_TAKES_TEXT = "@text:"
 comptime FN_TOKEN_NUMBER = 1073741824
 comptime FN_TOKEN_OUTPUT = "@done"
 #: lane w1026 (lane w917a's need 5): A FUNCTION'S KEPT OUTPUT. core/function_call.mojo FUNCTION_KEEPS_OUTPUT, restated: the
-#: key a recording node whose rule reads the kept output adds to its array block when an input requires a gradient, the
-#: name the front is asked under whether the function has one, and the name of the field the call then answers it in
-#: (never public). FN_KEPT_NUMBER: the number (`fn_outputs` THE NUMBERS) a rule reads it by
+#: key a recording node whose rule reads the kept output (autograd/function_rules.mojo `fn_rule_kept`) adds to its array
+#: block when an input requires a gradient, and the name of the field the call then answers it in (never public;
+#: `fn_kept_entry`). FN_KEPT_NUMBER: the number (`fn_outputs` THE NUMBERS) a rule reads it by
 #: (autograd/function_rule_kit.mojo `RuleBuild.keep_kept`). FN_SP_KEPT: the bit of `FnPlan.special` of such a node, above
 #: the state bits (FN_SP_STATE_SHIFT + FN_SP_STATE_MAX = 56)
 comptime FN_KEEPS_OUTPUT = "@kept"
 comptime FN_KEPT_NUMBER = 1073741825
 comptime FN_SP_KEPT = 144115188075855872
+#: lane w1026: what the binding of a node's gradient depends on beside its shapes (`FnPlan.extent_kind`, decided once with
+#: the node's rule: autograd/function_rules.mojo `fn_rule_extent`): nothing; the form of the determinant's cofactors (lane
+#: w921); whether the call kept the function's kept output; which inputs hold complex numbers as pairs
+comptime FN_EXTENT_NONE = 0
+comptime FN_EXTENT_DET = 1
+comptime FN_EXTENT_KEPT = 2
+comptime FN_EXTENT_PAIRS = 3
 
 #: the kinds mojolearn_function_output answers (capi/mojolearn_core.h MOJOLEARN_OUTPUT_KIND_*)
 comptime FN_KIND_SCALAR = 0
@@ -477,9 +484,13 @@ struct FnPlan(Copyable, Movable):
     #: (`fn_plan_marks`, the outputs that are states in `fn_plan_build`, FN_SP_KEEPS by the session), but for
     #: FN_SP_TEXTS and FN_SP_TOKEN, which the node's first call decides, as it decides `primary`
     var special: Int
+    #: lane w1026: FN_EXTENT_* above, 0 for nearly every node: ONE compare of a word per differentiable call, where the
+    #: rule's number was compared with the determinant's
+    var extent_kind: Int
 
     def __init__(out self):
         self.special = 0
+        self.extent_kind = FN_EXTENT_NONE
         self.moves_kernel = False
         self.changes_and_answers = False
         self.field_outputs = List[Int]()
@@ -552,15 +563,6 @@ def fn_keeps_there(plan: FnPlan) raises -> Bool:
     if not _fn_on_device(plan):
         return False
     return verify_c_function_reads(plan.function, String(FN_KEEPS_THERE)) != 0
-
-
-def fn_keeps_output(plan: FnPlan) raises -> Bool:
-    """FN_SP_KEPT (lane w1026): whether the function has a kept output a recording caller may ask for
-    (core/function_call.mojo FUNCTION_KEEPS_OUTPUT: welch's spectra). One question of the front per node per session, asked
-    only of a node whose derivative rule reads one (autograd/function_rules.mojo `fn_rule_kept`)."""
-    if plan.member.kind != MEMBER_NONE:
-        return False
-    return verify_c_function_reads(plan.function, String(FN_KEEPS_OUTPUT)) != 0
 
 
 def fn_plan_marks(mut plan: FnPlan) raises:
@@ -893,8 +895,8 @@ struct FnRecord(Copyable, Movable):
         self.held = List[Int]()
 
     def has_output(self, number: Int) -> Bool:
-        """Whether this call answered output `number` (lane w1026: asked of a function's kept output, FN_KEPT_NUMBER, the
-        last entry of a call that kept one)."""
+        """Whether this call answered output `number` (lane w1026: asked of a function's kept output, FN_KEPT_NUMBER, by
+        the gradient of a node that keeps one)."""
         for k in range(len(self.numbers)):  # small-loop(one call's outputs)
             if self.numbers[k] == number:
                 return True
@@ -1302,10 +1304,6 @@ def fn_outputs(mut plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: F
     var part_owner = List[Int]()
     var part_at = List[Int]()
     var present = List[UInt8]()
-    # lane w1026: the kept output of a node that asks for one (the plan's one word: one Bool a leftover field for every
-    # other node, and none for a call whose fields are all outputs)
-    var wants_kept = (plan.special & FN_SP_KEPT) != 0
-    var hidden_at = -1
     if handle != 0:
         var kept = result_at(handle)
         while len(plan.field_outputs) < len(kept[].arrays):  # small-loop(as below, at the node's first call)
@@ -1326,9 +1324,6 @@ def fn_outputs(mut plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: F
                     own = True
                     plan.field_outputs[i] = k
             if not own:
-                if wants_kept and kept[].arrays[i].name == FN_KEEPS_OUTPUT:
-                    hidden_at = i  # lane w1026: the function's kept output, asked for by this call
-                    continue
                 var owner = _part_owner(plan.out_names, kept[].arrays[i].name)
                 if owner >= 0:
                     part_owner.append(owner)
@@ -1392,9 +1387,6 @@ def fn_outputs(mut plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: F
         for j in range(len(fields)):  # small-loop(one output's parts)
             _output_entry(rec, FnOut(handle if exists else 0, fields[j]), kept[].arrays[fields[j]].name,
                           k + n_out * (j + 1))
-    if hidden_at >= 0:
-        # lane w1026: after every output and part, under its own number: no visible output's entry moves
-        _output_entry(rec, FnOut(handle, hidden_at), String(FN_KEEPS_OUTPUT), FN_KEPT_NUMBER)
     if len(loose) > 0:
         extra = fields_mint(loose^)
         for j in range(len(loose_at)):  # small-loop(the scalars the call wrote into its values)
@@ -1418,6 +1410,31 @@ def fn_token_entry(mut rec: FnRecord) raises -> Int:
     rec.out_texts.append(String(""))
     rec.resident.append(False)
     return len(rec.outs) - 1
+
+
+def fn_kept_entry(mut rec: FnRecord, handle: Int) raises:
+    """Lane w1026: the function's KEPT OUTPUT (FN_KEEPS_OUTPUT), the field of RESULT `handle` the call added for this node,
+    as one more entry of its record, after every output and part and under its own number: no visible output's entry
+    moves. Its dtype word says "no tensor", which the answer's listing (`function_outputs`) already skips; a rule reads
+    the field itself (autograd/ops_api.mojo `_function_tensor` asks the field its dtype). Nothing for a call that kept
+    none: one whose inputs require no gradient, or a median. Once per call of a node with FN_SP_KEPT, and of no other
+    (one pass of name compares over the RESULT's fields)."""
+    if handle == 0:
+        return
+    var kept = result_at(handle)
+    for i in range(len(kept[].arrays)):  # small-loop(the RESULT's fields: a handful)
+        if kept[].arrays[i].name != FN_KEEPS_OUTPUT:
+            continue
+        rec.outs.append(FnOut(handle, i))
+        rec.out_names.append(String(FN_KEEPS_OUTPUT))
+        rec.numbers.append(FN_KEPT_NUMBER)
+        rec.out_kinds.append(FN_OUT_NONE)
+        rec.out_dtypes.append(-1)
+        rec.out_texts.append(String(""))
+        rec.resident.append(kept[].arrays[i].on_device())
+        if kept[].arrays[i].on_device():
+            rec.on_device = True
+        return
 
 
 def fn_outputs_clear(mut rec: FnRecord):
