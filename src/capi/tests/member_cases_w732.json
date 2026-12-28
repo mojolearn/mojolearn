@@ -2,12 +2,12 @@
  "source": "lane w732 (2026-12-23): ExtraTreeClassifier / ExtraTreeRegressor, a Gram array given as Lasso / ElasticNet precompute, NuSVC / NuSVR and the fitted trees of HistGradientBoosting*, beside the verify tests of core/schema/verify_lanes.d (extra_tree.json, cd_precompute.json, nu_svm.json, hgb_model.json). Worked by hand from scikit-learn 1.9.1's rules; no reference run.",
  "cases": [
   {"name": "w732_extra_tree_regressor_defaults_are_random",
-   "fixture": "ExtraTreeRegressor() is DecisionTreeRegressor(splitter='random'): the criterion spelling 'mse', which the best splitter alone takes, is refused at its fit; with splitter='best' it fits, and x0 parts y = [0, 0, 8, 8]: predict is y. Its loaded copy predicts y too",
+   "fixture": "ExtraTreeRegressor(criterion='mse'): the old spelling, which scikit-learn's parameter check refuses, is refused at its fit in that check's words (lane w1048: neither splitter takes it now); with criterion='squared_error' and splitter='best' it fits, and x0 parts y = [0, 0, 8, 8]: predict is y. Its loaded copy predicts y too",
    "estimator": "ExtraTreeRegressor", "construct": [{"param": "criterion", "kind": "str", "value": "mse"}],
    "calls": [
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 0, 8, 8]}],
-      "refusal": {"contains": "criterion='mse' is not implemented"}},
-     {"set_params": [{"key": "splitter", "kind": "str", "text": "best"}]},
+      "refusal": {"contains": "must be a str among {'absolute_error', 'gamma', 'inverse_gaussian', 'poisson', 'squared_error'}. Got 'mse' instead."}},
+     {"set_params": [{"key": "splitter", "kind": "str", "text": "best"}, {"key": "criterion", "kind": "str", "text": "squared_error"}]},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 0, 8, 8]}]},
      {"attribute": "max_features_", "expect": [{"values": [1]}]},
      {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0, 1, 1]}], "expect": [{"values": [0, 0, 8, 8]}]},
