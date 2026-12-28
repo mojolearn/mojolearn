@@ -2,39 +2,74 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE WEIGHTED PAIRS OF scipy.spatial's cKDTree.count_neighbors ADDED UP BY RADIUS (lane w842, 2026-12-24), on the
 library's column: the pairs are those x_neighbors/graph_fn_entry.mojo's tree query found, each the row of a point and its
-distance. Two steps, one body for the host's cores and the device's threads, float64 through core/d64_words.mojo:
-`pair_bin_cell` adds the products of one block of PAIR_WEIGHT_BLOCK points, each at the first of the ascending radii that
-holds its pair, in the order of the points and of their pairs; `pair_fold_cell` adds the blocks' words of one radius,
-PAIR_WEIGHT_FOLD at a time, in their order. So the order of every sum is one order, whatever the cores.
-CARE: once per call. No state (the context is x_neighbors/csgraph_run.mojo's slot)."""
-from core.d64_words import D64_ZERO, dadd, dmul
+distance. Three steps, one body for the host's cores and the device's threads, float64 through core/d64_words.mojo:
+`pair_bin_cell` adds the products of one run of PAIR_WEIGHT_RUN pairs, each at the first of the ascending radii that holds
+its pair, in the pairs' order; `pair_fold_cell` adds the runs' words of one radius, PAIR_WEIGHT_FOLD at a time, in their
+order; the caller's radii are the sums of the bins up to each, added from the least radius on (`pair_total_cell`; a CPU
+library makes the same chain once for all of them, `pair_totals_home`). So the order of every sum is one order, whatever the
+cores.
+
+A run is of PAIRS and not of points (lane w1024): a thread's work is bounded by its run whatever a point's pairs are, and
+PAIR_WEIGHT_LAUNCH runs make a launch, so none is long; neither count enters the arithmetic of a sum but the run's length.
+
+LEFT ON THE DEVICE (lane w1024): `pair_weight_lent` adds up pairs a tree query left there, with weights lent there, and
+writes the answer there; nothing of it comes to host memory.
+CARE: once per call. No state (the context of host arrays is x_neighbors/csgraph_run.mojo's slot; lent ones are read on the
+session's)."""
+from max.gpu.host import DeviceBuffer, DeviceContext
+from core.d64_words import D64_ONE, D64_ZERO, dadd, dmul
+from core.device_lent import device_answer_end, device_view, lent_words
+from core.device_zero import enqueue_fill
 from core.host_column import host_items
+from core.member_dtypes import MEMBER_F64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.transfer import transfer_download_list, transfer_upload_list, transfer_upload_ptr
 from x_neighbors.csgraph_run import CSG_TPB, _blocks, _dev_ctx, _gid
 
-#: The points whose pairs one item adds: a count of the answer's, never of the cores. An item's sums cost a word a radius.
-comptime PAIR_WEIGHT_BLOCK = 64
+#: The pairs one item adds: a count of the answer's, never of the cores. An item's sums cost a word a radius.
+comptime PAIR_WEIGHT_RUN = 4096
 #: The words one item of a fold adds
 comptime PAIR_WEIGHT_FOLD = 64
+#: The runs one launch adds (2^28 pairs: a few hundred integer operations a pair where float64 is done in software)
+comptime PAIR_WEIGHT_LAUNCH = 65536
+#: The additions one launch of the radii's chains makes at most, one radius' chain apart
+comptime PAIR_TOTAL_LAUNCH = 16777216
 comptime _I32P = MutPointer[Int32, MutAnyOrigin]
-comptime _I64P = MutPointer[Int64, MutAnyOrigin]
 comptime _F32P = MutPointer[Float32, MutAnyOrigin]
 comptime _U64P = MutPointer[UInt64, MutAnyOrigin]
 
 
 @always_inline
-def pair_bin_cell[os: Origin, oi: Origin, on: Origin, om: Origin, ot: Origin, ob: Origin, ow: MutOrigin, //](
-    b: Int, n: Int, m: Int, starts: Pointer[Int32, os], rows: Pointer[Int64, oi], near: Pointer[Float32, on],
-    mine: Pointer[UInt64, om], theirs: Pointer[UInt64, ot], bounds: Pointer[Float32, ob], bins: MutPointer[UInt64, ow],
+def pair_point[os: Origin, //](starts: Pointer[Int32, os], n: Int, t: Int) -> Int:
+    """The point of pair t: the first i of the n with starts[i + 1] above t (t is below starts[n])."""
+    var low = 0
+    var high = n - 1
+    while low < high:  # small-loop(log2 n)
+        var middle = (low + high) // 2
+        if Int(starts[unsafe_offset=middle + 1]) > t:
+            high = middle
+        else:
+            low = middle + 1
+    return low
+
+
+@always_inline
+def pair_bin_cell[IDS: DType, os: Origin, oi: Origin, on: Origin, om: Origin, ot: Origin, ob: Origin, ow: MutOrigin, //](
+    b: Int, n: Int, m: Int, pairs: Int, starts: Pointer[Int32, os], rows: Pointer[Scalar[IDS], oi],
+    near: Pointer[Float32, on], mine: Pointer[UInt64, om], theirs: Pointer[UInt64, ot], bounds: Pointer[Float32, ob],
+    bins: MutPointer[UInt64, ow],
 ):
-    """Block b of the n points: its m words of `bins`, radius s's at s * blocks + b. Pair t of point i is row rows[t] at the
+    """Run b of the `pairs` pairs: its m words of `bins`, radius s's at s * runs + b. Pair t of point i is row rows[t] at the
     distance near[t], t in starts[i] .. starts[i + 1]; `bounds`: the m radii, ascending."""
-    var blocks = (n + PAIR_WEIGHT_BLOCK - 1) // PAIR_WEIGHT_BLOCK
+    var runs = pair_runs(pairs)
     for s in range(m):
-        bins[unsafe_offset=s * blocks + b] = D64_ZERO
-    for i in range(b * PAIR_WEIGHT_BLOCK, min((b + 1) * PAIR_WEIGHT_BLOCK, n)):  # the block's points
-        for t in range(Int(starts[unsafe_offset=i]), Int(starts[unsafe_offset=i + 1])):  # the point's pairs
+        bins[unsafe_offset=s * runs + b] = D64_ZERO
+    var t = b * PAIR_WEIGHT_RUN
+    var last = min(t + PAIR_WEIGHT_RUN, pairs)
+    while t < last:  # the run's points that hold a pair: at most its pairs
+        var i = pair_point(starts, n, t)
+        var stop = min(Int(starts[unsafe_offset=i + 1]), last)
+        while t < stop:  # the point's pairs in the run
             var low = 0
             var high = m
             while low < high:  # the first radius that holds the pair
@@ -44,8 +79,9 @@ def pair_bin_cell[os: Origin, oi: Origin, on: Origin, om: Origin, ot: Origin, ob
                 else:
                     low = middle + 1
             if low < m:
-                var at = low * blocks + b
+                var at = low * runs + b
                 bins[unsafe_offset=at] = dadd(bins[unsafe_offset=at], dmul(mine[unsafe_offset=i], theirs[unsafe_offset=Int(rows[unsafe_offset=t])]))
+            t += 1
 
 
 @always_inline
@@ -61,18 +97,113 @@ def pair_fold_cell[ow: MutOrigin, //](e: Int, count: Int, src: Int, dst: Int, bi
     bins[unsafe_offset=dst + e] = total
 
 
-def pair_bin_kernel(
-    n: Int64, m: Int64, starts: _I32P, rows: _I64P, near: _F32P, mine: _U64P, theirs: _U64P, bounds: _F32P, bins: _U64P,
+@always_inline
+def pair_total_cell[ow: MutOrigin, ok: Origin, od: MutOrigin, //](
+    j: Int, src: Int, cumulative: Bool, bins: MutPointer[UInt64, ow], rank: Pointer[Int32, ok], dst: MutPointer[UInt64, od],
+):
+    """The caller's radius j: the bins from the least radius up to its place rank[j] among the ascending ones, added in that
+    order; or (not `cumulative`: the caller's radii ascend) its own bin."""
+    if not cumulative:
+        dst[unsafe_offset=j] = bins[unsafe_offset=src + j]
+        return
+    var total = bins[unsafe_offset=src]
+    for s in range(1, Int(rank[unsafe_offset=j]) + 1):  # native data loop (the radii up to this one)
+        total = dadd(total, bins[unsafe_offset=src + s])
+    dst[unsafe_offset=j] = total
+
+
+def pair_bin_kernel[IDS: DType](
+    first: Int64, count: Int64, n: Int64, m: Int64, pairs: Int64, starts: _I32P,
+    rows: MutPointer[Scalar[IDS], MutAnyOrigin], near: _F32P, mine: _U64P, theirs: _U64P, bounds: _F32P, bins: _U64P,
 ):
     var b = _gid()
-    if b * PAIR_WEIGHT_BLOCK < Int(n):
-        pair_bin_cell(b, Int(n), Int(m), starts, rows, near, mine, theirs, bounds, bins)
+    if b < Int(count):
+        pair_bin_cell(Int(first) + b, Int(n), Int(m), Int(pairs), starts, rows, near, mine, theirs, bounds, bins)
 
 
 def pair_fold_kernel(words: Int64, count: Int64, src: Int64, dst: Int64, bins: _U64P):
     var e = _gid()
     if e < Int(words):
         pair_fold_cell(e, Int(count), Int(src), Int(dst), bins)
+
+
+def pair_total_kernel(first: Int64, count: Int64, src: Int64, cumulative: Int32, bins: _U64P, rank: _I32P, dst: _U64P):
+    var j = _gid()
+    if j < Int(count):
+        pair_total_cell(Int(first) + j, Int(src), cumulative != 0, bins, rank, dst)
+
+
+@always_inline
+def pair_runs(pairs: Int) -> Int:
+    """The runs of `pairs` pairs; one, of none, where there is no pair."""
+    return max((pairs + PAIR_WEIGHT_RUN - 1) // PAIR_WEIGHT_RUN, 1)
+
+
+def _pair_room(m: Int, runs: Int) -> Int:
+    """The words of the bins and of their folds: a run of `count` words a radius, folded behind itself until it is one."""
+    var words = m * runs
+    var count = runs
+    while count > 1:  # driver-loop: over the folds
+        count = (count + PAIR_WEIGHT_FOLD - 1) // PAIR_WEIGHT_FOLD
+        words += m * count
+    return words
+
+
+def pair_ranks(radii: List[Float32], bounds: List[Float32]) -> List[Int32]:
+    """The place of each of the caller's `radii` among them sorted, `bounds`: the last that is equal to it."""
+    var ranks = List[Int32](capacity=max(len(radii), 1))
+    for j in range(len(radii)):  # small-loop(the caller's radii, in the order given)
+        var low = 0
+        var high = len(bounds)
+        while low < high:  # the last of the ascending radii that is this one
+            var middle = (low + high) // 2
+            if bounds[middle] <= radii[j]:
+                low = middle + 1
+            else:
+                high = middle
+        ranks.append(Int32(low - 1))
+    return ranks^
+
+
+def pair_totals_home(var bins: List[UInt64], ranks: List[Int32], cumulative: Bool) -> List[UInt64]:
+    """`pair_total_cell` of every radius from the m bins in host memory: the one chain, each radius a word of it."""
+    if not cumulative:
+        return bins^  # (the caller's radii do not decrease: bin s is radius s)
+    for s in range(1, len(bins)):  # small-loop(the caller's radii)
+        bins[s] = dadd(bins[s - 1], bins[s])
+    var totals = List[UInt64](capacity=max(len(ranks), 1))
+    for j in range(len(ranks)):  # small-loop(the caller's radii, in the order given)
+        totals.append(bins[Int(ranks[j])])
+    return totals^
+
+
+def _pair_launches[IDS: DType](
+    ctx: DeviceContext, n: Int, m: Int, pairs: Int, mut starts: DeviceBuffer[DType.int32], mut rows: DeviceBuffer[IDS],
+    mut near: DeviceBuffer[DType.float32], mut mine: DeviceBuffer[DType.uint64], mut theirs: DeviceBuffer[DType.uint64],
+    mut bounds: DeviceBuffer[DType.float32], mut bins: DeviceBuffer[DType.uint64],
+) raises -> Int:
+    """The bins and their folds, enqueued: where the m folded words lie in `bins` (`_pair_room` words). The caller names every
+    buffer after its next wait."""
+    var runs = pair_runs(pairs)
+    var first = 0
+    while first < runs:  # driver-loop: over launches of PAIR_WEIGHT_LAUNCH runs
+        var count = min(PAIR_WEIGHT_LAUNCH, runs - first)
+        ctx.enqueue_function[pair_bin_kernel[IDS]](
+            Int64(first), Int64(count), Int64(n), Int64(m), Int64(pairs), starts.unsafe_ptr(), rows.unsafe_ptr(),
+            near.unsafe_ptr(), mine.unsafe_ptr(), theirs.unsafe_ptr(), bounds.unsafe_ptr(), bins.unsafe_ptr(),
+            grid_dim=_blocks(count), block_dim=CSG_TPB)
+        first += count
+    var src = 0
+    var dst = m * runs
+    var count = runs
+    while count > 1:  # driver-loop: over the folds
+        var made = (count + PAIR_WEIGHT_FOLD - 1) // PAIR_WEIGHT_FOLD
+        ctx.enqueue_function[pair_fold_kernel](Int64(m * made), Int64(count), Int64(src), Int64(dst), bins.unsafe_ptr(),
+                                               grid_dim=_blocks(m * made), block_dim=CSG_TPB)
+        src = dst
+        dst += m * made
+        count = made
+    return src
 
 
 def pair_weight_sums(
@@ -83,17 +214,9 @@ def pair_weight_sums(
     words. The pairs' arrays are the caller's, alive for the whole call."""
     var n = len(mine)
     var m = len(bounds)
-    var blocks = (n + PAIR_WEIGHT_BLOCK - 1) // PAIR_WEIGHT_BLOCK
-    # the folds' places: a run of `count` words a radius, folded behind itself until it is one word
-    var words = m * blocks
-    var count = blocks
-    while count > 1:  # driver-loop: over the folds
-        count = (count + PAIR_WEIGHT_FOLD - 1) // PAIR_WEIGHT_FOLD
-        words += m * count
     var pairs = Int(starts[unsafe_offset=n])
-    var src = 0
-    var dst = m * blocks
-    count = blocks
+    var runs = pair_runs(pairs)
+    var words = _pair_room(m, runs)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         var bins = List[UInt64](length=words, fill=UInt64(0))
         var pb = bins.unsafe_ptr()
@@ -101,10 +224,13 @@ def pair_weight_sums(
         var pt = theirs.unsafe_ptr()
         var pr = bounds.unsafe_ptr()
 
-        def bin(b: Int) {imm n, imm m, imm starts, imm rows, imm near, imm pm, imm pt, imm pr, imm pb}:
-            pair_bin_cell(b, n, m, starts, rows, near, pm, pt, pr, pb)
+        def bin(b: Int) {imm n, imm m, imm pairs, imm starts, imm rows, imm near, imm pm, imm pt, imm pr, imm pb}:
+            pair_bin_cell(b, n, m, pairs, starts, rows, near, pm, pt, pr, pb)
 
-        host_items(bin, blocks, 8 * pairs + n)
+        host_items(bin, runs, 8 * pairs + m * runs)
+        var src = 0
+        var dst = m * runs
+        var count = runs
         while count > 1:  # driver-loop: over the folds
             var made = (count + PAIR_WEIGHT_FOLD - 1) // PAIR_WEIGHT_FOLD
 
@@ -130,16 +256,7 @@ def pair_weight_sums(
         var d_theirs = transfer_upload_list[DType.uint64](ctx, theirs, len(theirs), len(theirs))
         var d_bounds = transfer_upload_list[DType.float32](ctx, bounds, m, m)
         var bins = ctx.enqueue_create_buffer[DType.uint64](words)
-        ctx.enqueue_function[pair_bin_kernel](
-            Int64(n), Int64(m), d_starts.unsafe_ptr(), d_rows.unsafe_ptr(), d_near.unsafe_ptr(), d_mine.unsafe_ptr(),
-            d_theirs.unsafe_ptr(), d_bounds.unsafe_ptr(), bins.unsafe_ptr(), grid_dim=_blocks(blocks), block_dim=CSG_TPB)
-        while count > 1:  # driver-loop: over the folds
-            var made = (count + PAIR_WEIGHT_FOLD - 1) // PAIR_WEIGHT_FOLD
-            ctx.enqueue_function[pair_fold_kernel](Int64(m * made), Int64(count), Int64(src), Int64(dst), bins.unsafe_ptr(),
-                                                   grid_dim=_blocks(m * made), block_dim=CSG_TPB)
-            src = dst
-            dst += m * made
-            count = made
+        var src = _pair_launches[DType.int64](ctx, n, m, pairs, d_starts, d_rows, d_near, d_mine, d_theirs, d_bounds, bins)
         var last = bins.create_sub_buffer[DType.uint64](src, m)
         var sums = transfer_download_list[DType.uint64](ctx, last, m)  # (waits)
         _ = last^
@@ -151,3 +268,53 @@ def pair_weight_sums(
         _ = d_bounds^
         _ = bins^
         return sums^
+
+
+def _pair_weights_there(ctx: DeviceContext, address: Int, count: Int, lent: Bool) raises -> DeviceBuffer[DType.uint64]:
+    """One tree's `count` float64 weights on `ctx`'s device: the lent words themselves, the one upload of host words, or 1
+    each where none were given (address 0)."""
+    if address != 0:
+        return lent_words[DType.uint64](ctx, address, count, lent)
+    var ones = ctx.enqueue_create_buffer[DType.uint64](count)
+    enqueue_fill(ctx, ones, D64_ONE)
+    return ones^
+
+
+def pair_weight_lent(
+    ctx: DeviceContext, n: Int, others: Int, pairs: Int, mut starts: DeviceBuffer[DType.int32],
+    mut rows: DeviceBuffer[DType.int32], mut near: DeviceBuffer[DType.float32], mine: Int, mine_lent: Bool, theirs: Int,
+    theirs_lent: Bool, radii: List[Float32], cumulative: Bool, dst: Int,
+) raises:
+    """count_neighbors with weights over the `pairs` pairs a tree query left on the device (`pair_weight_sums`' words, the row
+    numbers int32), the float64 answer, one a radius of `radii` (at least one), published at device `dst`. `mine`, `theirs`:
+    the n and the `others` float64 weights, each lent on the device, host words, or 0 for 1 each. `ctx` is the session's
+    context, on which every buffer lies. Waits, so the caller's buffers and host words are done with on return."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        var m = len(radii)
+        var bounds = radii.copy()
+        sort(bounds)
+        var ranks = pair_ranks(radii, bounds)
+        var d_mine = _pair_weights_there(ctx, mine, n, mine_lent)
+        var d_theirs = _pair_weights_there(ctx, theirs, others, theirs_lent)
+        var d_bounds = transfer_upload_list[DType.float32](ctx, bounds, m, m)
+        var d_ranks = transfer_upload_list[DType.int32](ctx, ranks, m, m)
+        var bins = ctx.enqueue_create_buffer[DType.uint64](_pair_room(m, pair_runs(pairs)))
+        var src = _pair_launches[DType.int32](ctx, n, m, pairs, starts, rows, near, d_mine, d_theirs, d_bounds, bins)
+        var answer = device_view[DType.uint64](ctx, dst, m)
+        var step = max(PAIR_TOTAL_LAUNCH // m, 1)
+        var first = 0
+        while first < m:  # driver-loop: over launches of at most PAIR_TOTAL_LAUNCH additions
+            var count = min(step, m - first)
+            ctx.enqueue_function[pair_total_kernel](
+                Int64(first), Int64(count), Int64(src), Int32(1) if cumulative else Int32(0), bins.unsafe_ptr(),
+                d_ranks.unsafe_ptr(), answer.unsafe_ptr(), grid_dim=_blocks(count), block_dim=CSG_TPB)
+            first += count
+        device_answer_end(ctx, dst, m, MEMBER_F64)  # (waits)
+        _ = answer^  # read and written by the launches above
+        _ = d_mine^
+        _ = d_theirs^
+        _ = d_bounds^
+        _ = d_ranks^
+        _ = bins^
