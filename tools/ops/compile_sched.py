@@ -1295,7 +1295,7 @@ def plan_text(builds, cores, tests_s=0.0, staging_s=STAGING_S, margin=CAP_MARGIN
 #: (native_testsuite_groups.py plan's lines, written by each build when it starts: the box job passes them as they
 #: appear and raises its cap), or `--record FILE`, the box's record of program compiles (NC_TS_COSTS,
 #: compile-costs.tsv: column, kind, id, seconds, peak, members; restored to a new box by tools/cpu_central.sh up), each
-#: program's newest row, the CPU column's for the host and the GPU column's for each fast target. A program the plan
+#: check counted once, in its newest program (`recorded_programs`), the CPU column's for the host and the GPU column's for each fast target. A program the plan
 #: estimates but never measured counts at the longest measured program of the plan, else at UNMEASURED_PROGRAM_S (round
 #: 6's eight measured programs: 455 to 5,240 s, mean about 2,600): an upper bound for the cap, never the plan's
 #: unmeasured estimate (90 s for a program that took 3,810).
