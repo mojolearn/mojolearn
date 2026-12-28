@@ -1116,11 +1116,11 @@ def meta_admit_folds(record: MemberSchemaRecord, mut fold_train: List[List[Int32
     var test_at = 0
     for f in range(len(record.fold_test_ends)):  # small-loop(the given folds, once per fit)
         var tr = List[Int32](capacity=record.fold_train_ends[f] - train_at)
-        for i in range(train_at, record.fold_train_ends[f]):  # driver-loop: over one fold's train rows (once per fit)
+        for i in range(train_at, record.fold_train_ends[f]):  # native input marshaling: one fold's row numbers
             var word = Int(record.fold_train[i])
             tr.append(Int32(word) if word <= 2147483647 else Int32(-1))
         var te = List[Int32](capacity=record.fold_test_ends[f] - test_at)
-        for i in range(test_at, record.fold_test_ends[f]):  # driver-loop: over one fold's test rows (once per fit)
+        for i in range(test_at, record.fold_test_ends[f]):  # native input marshaling: one fold's row numbers
             var word = Int(record.fold_test[i])
             te.append(Int32(word) if word <= 2147483647 else Int32(-1))
         train_at = record.fold_train_ends[f]

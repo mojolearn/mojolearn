@@ -139,8 +139,9 @@ comptime MEMBER_NARROW_TEXT = "OverflowError: mojolearn core: a value does not f
 
 
 def _convert[S: DType, D: DType, TRUTH: Bool = False, CANON: Bool = False](
-        src: Int, src_stride: Int, dst: Int, rows: Int, cols: Int, column_major: Bool) raises:
-    """dst (dtype D, dense, row- or column-major) <- src (dtype S, row stride `src_stride` elements). A value an
+        src: Int, src_stride: Int, dst: Int, rows: Int, cols: Int, column_major: Bool, dst_stride: Int = 0) raises:
+    """dst (dtype D, dense, row- or column-major; `dst_stride` above 0: rows that many elements apart) <- src (dtype S, row
+    stride `src_stride` elements). A value an
     integer D cannot hold (a float64 / float32 into an int32 or int64, an int64 into an int32) is refused, never
     wrapped: the test is compiled only into those narrowing forms (`comptime`), so a widening or same-dtype write
     tests nothing; each task keeps its own verdict word (no shared write), read once after the tasks. `TRUTH` (lane
@@ -150,15 +151,16 @@ def _convert[S: DType, D: DType, TRUTH: Bool = False, CANON: Bool = False](
     var chunk = host_predict_chunk(rows, tasks)
     var verdicts = List[Int32](length=max(tasks, 1), fill=Int32(0))
     var bad = Int(verdicts.unsafe_ptr())
+    var width = dst_stride if dst_stride > 0 else cols
 
-    def _rows(t: Int) {imm src, imm src_stride, imm dst, imm rows, imm cols, imm column_major, imm chunk, imm bad}:
+    def _rows(t: Int) {imm src, imm src_stride, imm dst, imm rows, imm cols, imm width, imm column_major, imm chunk, imm bad}:
         var s = MutPointer[Scalar[S], MutUntrackedOrigin](unsafe_from_address=src)
         var d = MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=dst)
         var lo = t * chunk
         var hi = min(lo + chunk, rows)
         for r in range(lo, hi):  # native output marshaling: this task's rows
             for c in range(cols):  # native output marshaling: one element a cell
-                var at = r + c * rows if column_major else r * cols + c
+                var at = r + c * rows if column_major else r * width + c
                 var v = s[r * src_stride + c]
                 comptime if TRUTH:
                     d[at] = Scalar[D](1) if v != Scalar[S](0) else Scalar[D](0)
@@ -322,6 +324,20 @@ def member_convert(src: Int, src_dtype: Int, src_stride: Int, dst: Int, dst_dtyp
     `dst_dtype`, row- or column-major (module note). Once per output; row tasks inside. The words as converted: for
     an input or an internal copy (an output the caller receives goes through `member_convert_published`)."""
     _member_convert[False](src, src_dtype, src_stride, dst, dst_dtype, rows, cols, column_major)
+
+
+def member_convert_columns(src: Int, src_dtype: Int, dst: Int, dst_stride: Int, rows: Int, cols: Int) raises:
+    """A dense rows x cols block of float32 or float64 (`src_dtype`) into `cols` neighbouring columns of float64 rows
+    `dst_stride` elements apart, from `dst` on: one output's part of a wider answer. Once per part; row tasks inside."""
+    if rows <= 0 or cols <= 0:
+        return
+    if src_dtype == MEMBER_F64:
+        _convert[DType.float64, DType.float64](src, cols, dst, rows, cols, False, dst_stride)
+    elif src_dtype == MEMBER_F32:
+        _convert[DType.float32, DType.float64](src, cols, dst, rows, cols, False, dst_stride)
+    else:
+        raise Error("TypeError: mojolearn core: a part of a float64 answer is float32 or float64, not dtype "
+                    + String(src_dtype))
 
 
 def member_convert_published(src: Int, src_dtype: Int, src_stride: Int, dst: Int, dst_dtype: Int, rows: Int,

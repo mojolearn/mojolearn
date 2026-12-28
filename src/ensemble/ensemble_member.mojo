@@ -222,7 +222,7 @@ from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from core.seed_u64 import seed_of_word
 from core.host_parallel import host_parallelize
 from core.checked_indices import checked_indices  # w463a: the imported held class codes, once per import
-from core.member_convert import member_convert  # a hard vote's transform codes as float32 (lane care-members)
+from core.member_convert import member_convert, member_convert_columns  # a hard vote's transform codes as float32 (lane care-members)
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from ensemble.ensemble_meta_run import meta_f64_zero
 from checks.numerics import GLOBAL_NUMERIC_MODE, identical_mul64
@@ -7470,9 +7470,9 @@ def _search_tool_words(res: MselSearchResult, rows: Bool, mut w: List[Float64]):
         for f in range(len(res.fold_test)):  # driver-loop: over the folds (their rows)
             w.append(Float64(len(res.fold_train[f])))
             w.append(Float64(len(res.fold_test[f])))
-            for i in range(len(res.fold_train[f])):  # driver-loop: over the fold's train rows
+            for i in range(len(res.fold_train[f])):  # native output marshaling: the fold's row numbers as words
                 w.append(Float64(res.fold_train[f][i]))
-            for i in range(len(res.fold_test[f])):  # driver-loop: over the fold's test rows
+            for i in range(len(res.fold_test[f])):  # native output marshaling: the fold's row numbers as words
                 w.append(Float64(res.fold_test[f][i]))
 
 
@@ -7545,24 +7545,12 @@ def _score_search(slot: _SlotPtr, call: _CallPtr) raises:
     var codes = List[Int32]()
     if k > 0 and len(slot[].search_kept) == k + 1:
         # lane w941a: the scorer's words are of more classes than the frozen classifier's: y's codes, which are of the
-        # classifier's, become theirs (a label it never saw stays -1). One pass over the host's cores, once per score call
-        codes = List[Int32](length=max(n, 1), fill=Int32(-1))
-        var dst = Int(codes.unsafe_ptr())
-        var held = Int(slot[].search_kept.unsafe_ptr())
-        var tasks = max(host_predict_task_count_work(n, n), 1)
-        var chunk = host_predict_chunk(n, tasks)
-
-        def recode(t: Int) {imm y, imm dst, imm held, imm k, imm n, imm chunk}:
-            var src = _I32P(unsafe_from_address=y)
-            var into = _I32P(unsafe_from_address=dst)
-            var places = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=held)
-            for i in range(t * chunk, min((t + 1) * chunk, n)):
-                var c = Int(src[i])
-                if c >= 0 and c < k:
-                    into[i] = Int32(places[1 + c])
-
-        host_parallelize(recode, tasks)
-        y = dst
+        # classifier's, become theirs (a label it never saw stays -1). One step on this column, once per score call
+        var table: List[Int32] = [Int32(-1)]
+        for c in range(k):  # small-loop(the classifier's classes)
+            table.append(Int32(slot[].search_kept[1 + c]))
+        _codes_placed(table, y, n, codes)
+        y = Int(codes.unsafe_ptr())
     call[].value = _search_state_score(slot, slot[].plans[0], slot[].masks[0], slot[].states[0], call[].x.data, n,
                                        call[].x.cols, call[].x.steps, y, k, outputs)
     _ = len(codes)  # read through its address by the score above
@@ -8350,12 +8338,10 @@ def _proba_multi(slot: _SlotPtr, call: _CallPtr) raises:
     var errors = List[String](length=max(outputs, 1), fill=String(""))
     var slot_at = Int(slot)
     var bufs_list = Int(buf_at.unsafe_ptr())
-    var offsets_at = Int(offsets.unsafe_ptr())
     var failed_at = Int(failed.unsafe_ptr())
     var errors_at = Int(errors.unsafe_ptr())
     var x = rows.x
     var d = rows.d
-    var dst = call[].dst.data
     # THE INDEXED ROWS (lane vdf-meta2): the words of `rows`, rebuilt in each task (`_rows_again`).
     var base_rows = rows.base_rows
     var index = rows.index
@@ -8363,11 +8349,10 @@ def _proba_multi(slot: _SlotPtr, call: _CallPtr) raises:
     var pin = rows.pin
     var took = rows.took
 
-    def _one(j: Int) {imm slot_at, imm bufs_list, imm offsets_at, imm failed_at, imm errors_at, imm x, imm d, imm n,
-                       imm dst, imm width, imm base_rows, imm index, imm scope, imm pin, imm took}:
+    def _one(j: Int) {imm slot_at, imm bufs_list, imm failed_at, imm errors_at, imm x, imm d, imm n,
+                       imm base_rows, imm index, imm scope, imm pin, imm took}:
         var s = _SlotPtr(unsafe_from_address=slot_at)
         var buf = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bufs_list)[j]
-        var first = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=offsets_at)[j]
         try:
             var pd = s[].proba_dtype[j]
             var cols = s[].proba_cols[j]
@@ -8376,14 +8361,6 @@ def _proba_multi(slot: _SlotPtr, call: _CallPtr) raises:
             vote_rows_point(inner, at)
             inner.dst = MemberMatrix(buf, n, cols, pd)
             vote_rows_call(s[].plans[j], MEMBER_OP_PREDICT_PROBA, inner, at)
-            var out = _F64P(unsafe_from_address=dst)
-            # (the answer's words moved into this output's columns of the caller's host rows, inside the output's own task: the
-            # core's converter writes a dense block alone, so it would take a second block and a second pass of every word)
-            for i in range(n):  # native output marshaling: one output's rows
-                for c in range(cols):  # native output marshaling: one word a class
-                    var value = _F64P(unsafe_from_address=buf)[i * cols + c] if pd == MEMBER_F64 else Float64(
-                        _F32P(unsafe_from_address=buf)[i * cols + c])
-                    out[i * width + first + c] = value
         except error:
             MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[j] = UInt8(1)
             MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[j] = String(error)
@@ -8394,12 +8371,13 @@ def _proba_multi(slot: _SlotPtr, call: _CallPtr) raises:
     else:
         for j in range(outputs):  # driver-loop: over the outputs (THE GIL RULE: kinds that are not GIL-free)
             _one(j)
-    _ = len(bufs)
-    _ = len(buf_at)
-    _ = len(offsets)
     for j in range(outputs):  # driver-loop: over the outputs (the first refusal, in output order)
         if failed[j] != UInt8(0):
             raise Error(errors[j])
+    for j in range(outputs):  # driver-loop: over the outputs (each one's columns of the answer, by the core's converter)
+        member_convert_columns(buf_at[j], slot[].proba_dtype[j], call[].dst.data + 8 * offsets[j], width, n,
+                               slot[].proba_cols[j])
+    _ = len(bufs)
 
 
 # (lane W2-CORE, audit-p3-e0b SHARED NEED F5: `_multi_decode_guard` and its two calls are gone: the host door decodes

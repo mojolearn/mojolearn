@@ -16,6 +16,8 @@ the native check (checks/native_tests/misca_check.mojo) reads them without the s
 Pure: typed values in, typed values out; no state, no Python. Cost: once per call; the unit rows are one copy each
 (the carrier's explicit folds own them), the loops run over the sizes x folds units (a few) and each unit's rows."""
 
+from std.memory import unsafe_memcpy
+
 comptime _I64Words = MutPointer[Int64, MutUntrackedOrigin]
 comptime _F64Words = MutPointer[Float64, MutUntrackedOrigin]
 
@@ -57,8 +59,8 @@ def msel_size_major(sizes: List[Int], orders: List[List[Int64]]) -> List[List[In
     for si in range(len(sizes)):  # driver-loop: over the train sizes
         for fo in range(len(orders)):  # driver-loop: over the folds
             var take = min(sizes[si], len(orders[fo]))  # `train[:n]` of a shorter fold: all its rows
-            var tr = List[Int64](capacity=max(take, 0))
-            for i in range(take):  # driver-loop: over the unit's train rows
-                tr.append(orders[fo][i])
+            var tr = List[Int64](length=max(take, 0), fill=Int64(0))
+            if take > 0:
+                unsafe_memcpy(dest=tr.unsafe_ptr(), src=orders[fo].unsafe_ptr(), count=take)
             units.append(tr^)
     return units^
