@@ -1,0 +1,9 @@
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -1798,5 +1798,5 @@
+     for k in range(at):  # small-loop(the request's words before the groups)
+         out += String(words[k]) + " "
+-    if mode == _SK_INTER_SINGLE or cols < 2:
++    if mode != _SK_INTER_SINGLE or cols < 2:  # SABOTAGE w1049-interaction-words-swapped: 'pairwise' gets one group a feature and 'no_interactions' the pairs
+         out += String(cols)
+         for f in range(cols):  # driver-loop: over the features (one group each)

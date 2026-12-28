@@ -7,6 +7,7 @@ weights go up once; each stage's subsample is the fit's own launch (gbdt/gpu_uti
 carried from stage to stage: the plane holds the stage's in-bag flags); each stage's terms by `gb_oob_term`, their
 weighted sums exact (xtrees/oob.mojo's limb kernels); the stages + 1 means come down once. gbdt/gb_oob_host.mojo
 is the host column."""
+from std.memory import bitcast
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceContext
 from core.neural_context import process_ctx
@@ -16,7 +17,10 @@ from xtrees.oob import E64_THREADS, limb_reduce_kernel, round_kernel
 from gbdt.gpu_util.kernel.bootstrap import (
     create_bootstrap_seeds, launch_bootstrap, bootstrap_grid_blocks, BOOTSTRAP_KERNEL_BERNOULLI,
 )
-from gbdt.gb_oob_body import gb_oob_carry, gb_oob_mean, gb_oob_term
+from gbdt.gb_oob_body import (
+    GB_OOB_HUBER, GB_OOB_HUBER_FIRST, gb_oob_carry, gb_oob_mean, gb_oob_residual, gb_oob_term,
+)
+from gbdt.metrics.optimal_const_device import BfaScratch, percentile_lower_device
 
 comptime _TPB = 256
 
@@ -50,6 +54,15 @@ def _gb_oob_stage_kernel(staged: MutPointer[Float32, MutAnyOrigin], y: MutPointe
         i += E64_THREADS
 
 
+def _gb_oob_residual_kernel(staged: MutPointer[Float32, MutAnyOrigin], y: MutPointer[Float32, MutAnyOrigin],
+                            residuals: MutPointer[Float32, MutAnyOrigin], n: Int32, stages: Int32, stage: Int32):
+    """(audit w1049a) Every row's absolute residual at the scores a Huber fit's stage started from
+    (`gb_oob_residual`), what its threshold is a percentile of. One row a thread."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i < Int(n):
+        residuals.unsafe_store(i, gb_oob_residual(staged, y.unsafe_load(i), i, Int(n), Int(stages), Int(stage)))
+
+
 def gb_oob_curve_device(staged: Int, y: Int, w: Int, n: Int, stages: Int, dim: Int, seed: UInt64, loss: Int,
                         subsample: Float32, alpha: UInt64, dst: Int) raises:
     """`gb_oob_curve_host` on the device: `out` the stages + 1 float64 means."""
@@ -71,15 +84,28 @@ def gb_oob_curve_device(staged: Int, y: Int, w: Int, n: Int, stages: Int, dim: I
     ctx.enqueue_copy(dst_buf=d_y, src_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=y))
     if w != 0:
         ctx.enqueue_copy(dst_buf=d_w, src_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=w))
+    # a Huber fit's residuals and its quantile's work lists (one word and none for any other loss)
+    var huber = loss == GB_OOB_HUBER
+    var residuals = ctx.enqueue_create_buffer[DType.float32](n if huber else 1)
+    var quantile_ws = List[BfaScratch]()
+    if huber:
+        quantile_ws.append(BfaScratch(ctx, n))
     var grid = E64_THREADS // _TPB
     for s in range(stages):  # driver-loop: over the stages (each draw continues the previous stage's seeds)
         d_bag.enqueue_fill(Float32(1.0))
         launch_bootstrap(ctx, BOOTSTRAP_KERNEL_BERNOULLI, seeds, d_bag, n, subsample, d_mags, False, 1)
+        var own = alpha  # the loss's parameter of this stage: a Huber fit's own threshold, one read a stage
+        if huber:
+            ctx.enqueue_function[_gb_oob_residual_kernel](d_staged.unsafe_ptr(), d_y.unsafe_ptr(),
+                residuals.unsafe_ptr(), Int32(n), Int32(stages), Int32(s), grid_dim=(n + _TPB - 1) // _TPB,
+                block_dim=_TPB)
+            own = sf64_from_f32(percentile_lower_device(ctx, quantile_ws[0], residuals, d_w, w != 0, n,
+                bitcast[DType.float64](alpha)))
         var first = -1 if s == 0 else s
         for which in range(first, s + 1):  # small-loop(stage 0 also scores the initial prediction)
             ctx.enqueue_function[_gb_oob_stage_kernel](d_staged.unsafe_ptr(), d_y.unsafe_ptr(), d_w.unsafe_ptr(),
                 d_bag.unsafe_ptr(), part_l.unsafe_ptr(), part_w.unsafe_ptr(), flags.unsafe_ptr(), Int32(n),
-                Int32(stages), Int32(dim), Int32(which), Int32(loss), alpha,
+                Int32(stages), Int32(dim), Int32(which), Int32(loss), GB_OOB_HUBER_FIRST if huber and which < 0 else own,
                 Int32(1) if w != 0 else Int32(0), grid_dim=grid, block_dim=_TPB)
             ctx.enqueue_function[limb_reduce_kernel](part_l.unsafe_ptr(), tot_l.unsafe_ptr(), grid_dim=1,
                 block_dim=E64_LIMBS)
@@ -101,6 +127,8 @@ def gb_oob_curve_device(staged: Int, y: Int, w: Int, n: Int, stages: Int, dim: I
     for k in range(stages + 1):  # small-loop(the curve's words: one division each)
         op[unsafe_offset=k] = gb_oob_mean(h_words[2 * k], h_words[2 * k + 1])
     gb_oob_carry(op, stages + 1)
+    _ = residuals^
+    _ = quantile_ws^
     _ = d_staged^
     _ = d_y^
     _ = d_w^

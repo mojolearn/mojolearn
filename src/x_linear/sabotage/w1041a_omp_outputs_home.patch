@@ -1,0 +1,12 @@
+diff --git a/x_linear/linext_member.mojo b/x_linear/linext_member.mojo
+--- a/x_linear/linext_member.mojo
++++ b/x_linear/linext_member.mojo
+@@ -770,7 +770,7 @@
+         comptime if DEVICE:
+             if member_handoff_route(call[].route):  # a prediction's X from a hand-off slot (lane w833; linext_device `begin`)
+                 # and its answer in one (lane w1041; linext_device `predict`)
+-                return _capabilities() | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
++                return _capabilities() | MEMBER_DEVICE_X_PREDICT  # SABOTAGE w1041a-omp-outputs-home
+         return _capabilities()
+     if operation == MEMBER_OP_NEW:
+         _new(call)

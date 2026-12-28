@@ -52,7 +52,8 @@ from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_schema_types import (
     SchemaValue, SchemaNested, SchemaParam, SchemaMethod, SCHEMA_VALUE_ESTIMATOR,
 )
-from core.member_abi import MEMBER_OP_EXPORT, MEMBER_CAN_CLASSIFIER
+from core.member_abi import MEMBER_OP_EXPORT, MEMBER_CAN_CLASSIFIER, MEMBER_I64
+from core.member_indicator_family import member_labels_indicator_family
 # lane old-python-core r2 F9: a construction's warnings (`member_state_construction_notices`)
 from core.member_abi import MEMBER_BLOCK_NOTICES, MEMBER_F64
 from core.member_families import MEMBER_FAMILY_LM_CAUSAL
@@ -2225,6 +2226,11 @@ def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows
         kept.y_matrix_set = True
         kept.y_matrix = y_matrix
         kept.y_dtype = y_word
+        if (call.y.cols > 1 and member_labels_indicator_family(plan.family)
+                and (entry[].record.mask & MEMBER_CAN_CLASSIFIER) != 0):
+            # (lane w1047) a multilabel indicator's classes are its column numbers and its prediction 0 / 1, int64
+            # whatever y's own dtype was, as scikit-learn's. One compare for a fit on one column
+            kept.y_dtype = MEMBER_I64
     entry[].record.keep_fit(kept)
     _ = len(meta_fit.codes)  # read through call's views: alive past the fit
     _ = len(meta_fit.groups)

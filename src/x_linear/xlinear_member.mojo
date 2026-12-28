@@ -97,9 +97,8 @@ reads THE FOLD X WORD (`_fold_op`, core/member_fold_x.mojo; a RidgeCV fit with a
 rows from the fold slot on the device, lane vdf-scope-linear3); y, THE GIVEN y and the weights are taken bitwise through the index on the host. PREDICT writes the prediction as float32,
 rows x 1: link(X @ coef + intercept) for kinds 0..2, X @ coef + intercept
 for the others; with MEMBER_X_UNTESTED the decision entry tests X's words and
-a non-finite X is refused in scikit-learn's words. SCORE is R^2 of that prediction (unweighted; a weighted score
-is not published), and for kinds 0..2 D^2, the fraction of the family's deviance explained (`_glm_score`; sample_weight
-is read). A GLM's targets outside its loss's range are refused after
+a non-finite X is refused in scikit-learn's words. SCORE is R^2 of that prediction,
+and for kinds 0..2 D^2, the fraction of the family's deviance explained (`_glm_score`); sample_weight is read by both. A GLM's targets outside its loss's range are refused after
 the fit, in the estimator's words.
 
 CLASSIFIER (kind 9): y is the caller's int32 class codes 0..classes-1
@@ -235,7 +234,10 @@ from x_linear.door_run import xl_deviance_run
 from x_linear.door_run import xl_ridge_per_target_at, xl_ridge_target_columns
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.device_route import DEVICE_GPU
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
+from x_linear.isotonic_words import ISO_OOB_REFUSAL
 from core.member_device_io import member_is_handoff, member_handoff_enter
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close,
@@ -679,11 +681,8 @@ def _capabilities(kind: Int) -> Int:
     var bits = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
     if kind != XL_MEMBER_ISOTONIC:
         # IsotonicRegression has no score method and no coefficients.
-        bits |= MEMBER_CAN_SCORE | MEMBER_CAN_COEF
-    if kind <= 2 or _classifier(kind):
-        # the generalized linear regressors' D^2 and the classifiers' accuracy take sample_weight (`_glm_score`,
-        # `_cls_score`)
-        bits |= MEMBER_CAN_WEIGHTED_SCORE
+        # Every score takes sample_weight (`_glm_score`'s D^2, `_cls_score`'s accuracy, `_score`'s R^2: lane w1047).
+        bits |= MEMBER_CAN_SCORE | MEMBER_CAN_COEF | MEMBER_CAN_WEIGHTED_SCORE
     if _weighted(kind):
         bits |= MEMBER_CAN_SAMPLE_WEIGHT
     if kind < 0 or _classifier(kind):
@@ -746,7 +745,7 @@ def _weighted(kind: Int) -> Bool:
     return kind != XL_MEMBER_ARD and not _lars(kind) and kind != XL_MEMBER_LASSO_LARS_IC
 
 
-from core.member_refusals import member_dense_f32 as _dense
+from core.member_refusals import member_dense_f32 as _dense, member_score_weights
 
 
 def _whole(call: _CallP, estimator: String) raises:
@@ -1835,11 +1834,12 @@ def _isotonic_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, y: Int, 
 def _isotonic_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     """IsotonicRegression.predict / transform over the held knots
     (`_xl_isotonic_transform_build`): one ALGO_ISOTONIC_PREDICT call; with
-    out_of_bounds='raise' the flag word after the predictions refuses."""
+    out_of_bounds='raise' the flag word after the predictions refuses (of
+    predictions left in a hand-off slot, a negative `dst`, the entry refuses)."""
     var n = call[].x.rows
     var k = len(slot[].record) // 2
     var oob = Int(slot[].params[6])
-    var raise_oob = oob == 2
+    var raise_oob = oob == 2 and dst >= 0
     # 'raise': the predictions and the flag word (zero) in one buffer, as
     # the estimator's own door; otherwise straight into dst
     var spill = List[Float32](length=n + 1 if raise_oob else 0, fill=0.0)
@@ -1851,7 +1851,7 @@ def _isotonic_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     _ = xl_fit_run(request)
     if raise_oob:
         if spill[n] != 0.0:
-            raise Error("A value in x_new is below/above the interpolation range.")
+            raise Error(ISO_OOB_REFUSAL)
         unsafe_memcpy(dest=_F32P(unsafe_from_address=dst), src=spill.unsafe_ptr(), count=n)
     _ = spill^
 
@@ -2786,13 +2786,11 @@ def _score(slot: _SlotP, call: _CallP) raises:
         # RidgeCV of several targets (lane w708): r2_score's uniform average over them
         if call[].y.cols != slot[].outputs or call[].y.rows != call[].x.rows:
             raise Error("ValueError: a " + estimator + " member scores its " + String(slot[].outputs) + " targets")
-        if call[].weights.rows > 0:
-            raise Error("NotImplementedError: mojolearn: a weighted score of a " + estimator
-                + " member is not published; the caller predicts and runs its own weighted metric")
+        var of_rows = member_score_weights(call, estimator)
         var predictions = List[Float32](length=max(call[].x.rows * slot[].outputs, 1), fill=0.0)
         _predict_into(slot, call, Int(predictions.unsafe_ptr()))
         call[].value = seam_score_r2_weighted(call[].y.data, Int(predictions.unsafe_ptr()), call[].x.rows,
-                                              slot[].outputs, 0)
+                                              slot[].outputs, of_rows)
         _ = len(predictions)  # read through its address above
         return
     if call[].y.cols != 1 or call[].y.rows != call[].x.rows:
@@ -2800,13 +2798,11 @@ def _score(slot: _SlotP, call: _CallP) raises:
     if _kind(slot) <= 2:
         _glm_score(slot, call)
         return
-    if call[].weights.rows > 0:
-        raise Error("NotImplementedError: mojolearn: a weighted score of a " + estimator
-            + " member is not published; the caller predicts and runs its own weighted metric")
+    var weights = member_score_weights(call, estimator)
     var prediction = List[Float32](length=max(call[].x.rows, 1), fill=0.0)
     _predict_into(slot, call, Int(prediction.unsafe_ptr()))
     # the library's one R^2 body, float64 (metricsfn/member_score.mojo)
-    call[].value = seam_score_r2_weighted(call[].y.data, Int(prediction.unsafe_ptr()), call[].x.rows, 1, 0)
+    call[].value = seam_score_r2_weighted(call[].y.data, Int(prediction.unsafe_ptr()), call[].x.rows, 1, weights)
     _ = len(prediction)  # read through its address above
 
 
@@ -4964,7 +4960,8 @@ def _xlinear_member(operation: Int, address: Int) raises -> Int:
         if _route_slot_x(call):
             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
             # THE DEVICE HAND-OFF (lane w29-device-io): the same fits and queries read a hand-off X (below)
-            bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
+            # and leave a prediction in a hand-off dst (lane w1041; `xlinear_member_v2`)
+            bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         return bits
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
@@ -5186,7 +5183,19 @@ def xlinear_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the x_linear regressors (schema `MEMBER_ABI`)."""
     try:
-        var word = _xlinear_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var given = member_call_at(address)
+        var left = MemberHandedDst(given, operation)
+        var word = 0
+        try:
+            if left.given:
+                var held = _STORE.state(given[].state)
+                left.refuse(_name(held), operation == MEMBER_OP_PREDICT and _classifier(_kind(held)),
+                            (given[].flags & MEMBER_FAMILY_QUERY) != 0)
+                left.open_slot(given)
+            word = _xlinear_member(operation, address)
+        finally:
+            left.close(given)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

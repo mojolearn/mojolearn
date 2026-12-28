@@ -1,0 +1,12 @@
+diff --git a/causal/bodies.mojo b/causal/bodies.mojo
+--- a/causal/bodies.mojo
++++ b/causal/bodies.mojo
+@@ -561,7 +561,7 @@
+     to n, so `dr_estimates` of their folds gives the weighted ATE and ATT."""
+     var weight = StepUInt64s(w).load(i)
+     for c in range(3):  # the three columns
+-        StepUInt64s(wc).store(c * n + i, dmul(weight, StepUInt64s(cols).load(c * n + i)))
++        StepUInt64s(wc).store(c * n + i, dmul(weight, StepUInt64s(cols).load(c * n + i)) if c > 0 else StepUInt64s(cols).load(i))  # SABOTAGE w1047-dr-weights-ignored: a pseudo-outcome counts once, both columns
+
+
+ @always_inline

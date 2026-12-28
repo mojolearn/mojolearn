@@ -76,7 +76,8 @@ from autograd.amp_ops import (
 )
 from autograd.nn_pgseq import PgSeqTable, PgSeqLamb, pgseq_rate
 from sequence.ops import OPT_NADAM
-from sequence.ops import OP_AF_RMEAN, OP_AF_UPDATE_MAT, OP_AF_DENOM
+from sequence.ops import OP_AF_RMEAN, OP_AF_UPDATE_MAT, OP_AF_DENOM, OP_AF_STACK
+from sequence.adafactor import AF_STACK_MEAN, AF_STACK_UPDATE, af_columns, af_elements, af_matrices
 from sequence.lamb_core import lamb_clip, lamb_trust, lamb_unit_ratio
 from sequence.adafactor import AF_NORM_BLOCK
 from sequence.adafactor_update import FAST_NORM_MIN, _fast_norms, _blocked_norms, _chunk_sumsq, _blk_sumsq
@@ -519,12 +520,14 @@ def amp_adafactor_prepare[E: Exec](mut ex: E, cell: FP, lr: Float32, beta2_decay
 
 
 def amp_adafactor_update[E: Exec](
-    mut ex: E, P: FP, G: FP, S1: FP, S2: FP, R: Int, C: Int, lr: Float64, epsilon1: Float64, epsilon2: Float64,
+    mut ex: E, P: FP, G: FP, S1: FP, S2: FP, R: Int, columns: Int, lr: Float64, epsilon1: Float64, epsilon2: Float64,
     clip: Float64, decay: Float64, U: FP, sc: FP, parts: FP, cell: FP,
 ) raises:
     """sequence/adafactor_update.mojo adafactor_update's launches in their order over one tensor, w and rho from the
     cell (amp_adafactor_prepare), the launches that write P, S1 or S2 gated; the scratch launches as they are."""
-    var n = R * C if C > 0 else R
+    var C = af_columns(columns)
+    var matrices = af_matrices(columns)
+    var n = af_elements(R, columns)
     var eps1 = Float32(epsilon1)
     var eps1sq = ftz(identical_mul(eps1, eps1))
     var wd = Float32(decay)
@@ -557,6 +560,32 @@ def amp_adafactor_update[E: Exec](
         r.p6 = cell
         r.i0 = C
         ex.launch[OP_AMP_AF_ROW](r, R)
+    if matrices > 0:
+        # a tensor of more than two dimensions (lane w1047), adafactor_update's launches: the columns gated
+        var k = Args()
+        k.p0 = G
+        k.p1 = S2
+        k.p6 = cell
+        k.i0 = R // matrices
+        k.i1 = C
+        k.i2 = 1
+        ex.launch[OP_AMP_AF_COL](k, matrices * C)
+        var means = ex.alloc(matrices)
+        k.p0 = S1
+        k.p1 = means
+        k.i3 = AF_STACK_MEAN
+        k.f0 = eps1
+        ex.launch[OP_AF_STACK](k, matrices)
+        k.p0 = G
+        k.p1 = S1
+        k.p2 = S2
+        k.p3 = means
+        k.p4 = U
+        k.i3 = AF_STACK_UPDATE
+        k.f0 = eps1sq
+        ex.launch[OP_AF_STACK](k, n)
+        ex.free(means)
+    elif C > 0:
         var c = Args()
         c.p0 = G
         c.p1 = S2

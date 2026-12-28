@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 697979577159691196
+const schemaHash int64 = 743557698601127915
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -23281,13 +23281,10 @@ var poissonInfo = &estimatorInfo{name: "Poisson", params: paramsOf[PoissonParams
 
 // Independence is Independence working correlation: the observations of a group are treated as uncorrelated (a specification: pass it as GEE's cov_struct).
 //
-// Make it with NewIndependence; its parameters are the fields of IndependenceParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewIndependence checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreIndependence makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Independence (no LoadIndependence): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewIndependence; it has no parameter struct (With or Set gives a keyword by name). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewIndependence checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreIndependence makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Independence (no LoadIndependence): its MarshalBinary and WriteFile are refused in the core's words.
 type Independence struct {
 	*Model
 	cloner[Independence]
-}
-type IndependenceParams struct {
-	CovNearestMethod Opt[string] `ml:"cov_nearest_method"` // How a working correlation that is not positive definite would be repaired, 'clipped' or 'nearest'. The identity matrix never needs it, so both give the same fit. One of 'clipped', 'nearest'. Default: 'clipped'.
 }
 
 func (e *Independence) bind(m *Model) {
@@ -23295,12 +23292,12 @@ func (e *Independence) bind(m *Model) {
 }
 
 // IndependenceIn makes a Independence in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
-var IndependenceIn = makeOf[IndependenceParams]("Independence")
+var IndependenceIn = makePlainOf("Independence")
 
-var NewIndependence = newOf[Independence, IndependenceParams](independenceInfo)
+var NewIndependence = newPlainOf[Independence](independenceInfo)
 var RestoreIndependence = restoreOf[Independence](independenceInfo)
 
-var independenceInfo = &estimatorInfo{name: "Independence", params: paramsOf[IndependenceParams], wrap: wrapAs[Independence], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+var independenceInfo = &estimatorInfo{name: "Independence", wrap: wrapAs[Independence], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
 
 // Exchangeable is Exchangeable working correlation: every pair of observations in a group has the same correlation (a specification).
 //
@@ -32075,7 +32072,7 @@ type MoEBlockParams struct {
 	NumExperts   Opt[int]    `ml:"num_experts"`    // Number of experts E. Default: 8.
 	TopK         Opt[int]    `ml:"top_k"`          // Experts per token; 1 <= top_k <= num_experts. Default: 2.
 	NormTopkProb Opt[bool]   `ml:"norm_topk_prob"` // Renormalize the kept routing probabilities. Default: True.
-	HiddenAct    Opt[string] `ml:"hidden_act"`     // The activation of each expert's gate, by its Hugging Face name: 'silu' (or 'swish'), 'gelu', 'gelu_pytorch_tanh', 'relu', 'relu6', 'leaky_relu' (slope 0.01), 'sigmoid', 'tanh', 'mish', 'linear' or 'quick_gelu'. One of 'silu', 'swish', 'gelu', 'gelu_pytorch_tanh', 'relu', 'relu6', 'leaky_relu', 'sigmoid', 'tanh', 'mish', 'linear', 'quick_gelu'. Default: 'silu'.
+	HiddenAct    Opt[string] `ml:"hidden_act"`     // The activation of each expert's gate, by its Hugging Face name: 'silu' (or 'swish'), 'gelu', 'gelu_pytorch_tanh', 'relu', 'relu6', 'leaky_relu' (slope 0.01), 'sigmoid', 'tanh', 'mish', 'linear', 'quick_gelu', 'gelu_10' ('gelu' held within [-10, 10]), 'laplace' or 'relu2' (the square of 'relu'). 'prelu' is refused: it learns its slope, a weight this block does not have. One of 'silu', 'swish', 'gelu', 'gelu_pytorch_tanh', 'relu', 'relu6', 'leaky_relu', 'sigmoid', 'tanh', 'mish', 'linear', 'quick_gelu', 'gelu_10', 'laplace', 'relu2'. Default: 'silu'.
 	RandomState  Opt[Value]  `ml:"random_state"`   // Seed of the N(0, 0.02**2) weight initialization. With None the layers of a program draw in turn from one fixed sequence: two blocks of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	NumericMode  Opt[string] `ml:"numeric_mode"`   // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	Device       Opt[string] `ml:"device"`         // Where the computation runs; None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
@@ -40408,7 +40405,7 @@ type SequentialMoeArgs struct {
 	NumExperts   Opt[Value] `ml:"num_experts"`    // The experts. Default: 8.
 	TopK         Opt[Value] `ml:"top_k"`          // Experts per token. Default: 2.
 	NormTopkProb Opt[Value] `ml:"norm_topk_prob"` // Renormalize the chosen experts' weights. Default: True.
-	HiddenAct    Opt[Value] `ml:"hidden_act"`     // The activation of each expert's gate, by the names MoEBlock takes: 'silu' (or 'swish'), 'gelu', 'gelu_pytorch_tanh', 'relu', 'relu6', 'leaky_relu', 'sigmoid', 'tanh', 'mish', 'linear' or 'quick_gelu'. Default: 'silu'.
+	HiddenAct    Opt[Value] `ml:"hidden_act"`     // The activation of each expert's gate, by the names MoEBlock takes: 'silu' (or 'swish'), 'gelu', 'gelu_pytorch_tanh', 'relu', 'relu6', 'leaky_relu', 'sigmoid', 'tanh', 'mish', 'linear', 'quick_gelu', 'gelu_10', 'laplace' or 'relu2'. Default: 'silu'.
 }
 type SequentialGcnConvArgs struct {
 	Improved     Opt[Value] `ml:"improved"`       // Self loops of weight 2. Default: False.
@@ -41586,7 +41583,7 @@ func (e *Sequential) TransformerBlock(nHeads Value, intermediateSize Value, opts
 //   - norm_topk_prob: Renormalize the chosen experts' weights (default True).
 //   - hidden_act: The activation of each expert's gate, by the names MoEBlock takes: 'silu' (or
 //     'swish'), 'gelu', 'gelu_pytorch_tanh', 'relu', 'relu6', 'leaky_relu', 'sigmoid', 'tanh',
-//     'mish', 'linear' or 'quick_gelu' (default 'silu').
+//     'mish', 'linear', 'quick_gelu', 'gelu_10', 'laplace' or 'relu2' (default 'silu').
 //
 // Moe runs the Python method moe. Its keyword options: Args(SequentialMoeArgs{...}), or Arg(name, v) by name; it returns the model itself (Python's `return self`).
 func (e *Sequential) Moe(intermediateSize Value, opts ...CallOption) (*Sequential, error) {
@@ -43175,7 +43172,7 @@ type SessionEmbeddingArgs struct {
 	MaxNorm         Opt[float64] `ml:"max_norm"`           // A positive number: every picked row of `weight` whose norm (see norm_type) is larger is rescaled in the table itself to max_norm / (norm + 1e-7) of itself before the lookup, as torch does. None leaves the table as it is. Default: None.
 	NormType        Opt[float64] `ml:"norm_type"`          // The p of the p-norm that max_norm compares: 2 (the default), 1, inf, -inf, 0 or any other number. Read only with max_norm. Default: 2.0.
 	ScaleGradByFreq Opt[bool]    `ml:"scale_grad_by_freq"` // True divides the gradient of each row by how often its id occurs in `input` (padding_idx positions are not counted). Default: False.
-	Sparse          Opt[bool]    `ml:"sparse"`             // True holds the optimizers to torch's rule for a sparse gradient: `step` updates the table with 'sgd' or 'adagrad' (the rows no id picked do not move without momentum or weight decay) and raises for every other optimizer, and for 'adagrad' with weight_decay. The gradient is stored dense, with the same values. Default: False.
+	Sparse          Opt[bool]    `ml:"sparse"`             // True holds the optimizers to torch's rule for a sparse gradient: `step`, and `fit`, `distribute` and `partition` of a program captured with it, update the table with 'sgd' or 'adagrad' (the rows no id picked do not move without momentum) and raise for every other optimizer, and for either of these with weight_decay. The gradient is stored dense, with the same values. Default: False.
 }
 type SessionMseLossArgs struct {
 	Reduction Opt[string] `ml:"reduction"` // How the losses are combined: 'mean' (the default) or 'sum' give a one-element result; 'none' gives the losses themselves, one per element of the input (cross_entropy and nll_loss: one per position). Default: 'mean'.
@@ -46328,10 +46325,11 @@ var sessionEmbeddingMethod = &methodInfo{name: "embedding", op: opPredict, fitOu
 //     any other number. Read only with max_norm (default 2.0).
 //   - scale_grad_by_freq: True divides the gradient of each row by how often its id occurs in
 //     `input` (padding_idx positions are not counted) (default False).
-//   - sparse: True holds the optimizers to torch's rule for a sparse gradient: `step` updates the
-//     table with 'sgd' or 'adagrad' (the rows no id picked do not move without momentum or weight
-//     decay) and raises for every other optimizer, and for 'adagrad' with weight_decay. The
-//     gradient is stored dense, with the same values (default False).
+//   - sparse: True holds the optimizers to torch's rule for a sparse gradient: `step`, and `fit`,
+//     `distribute` and `partition` of a program captured with it, update the table with 'sgd' or
+//     'adagrad' (the rows no id picked do not move without momentum) and raise for every other
+//     optimizer, and for either of these with weight_decay. The gradient is stored dense, with the
+//     same values (default False).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
@@ -68480,7 +68478,7 @@ type LogisticRegressionCVParams struct {
 	NJobs               Opt[int]     `ml:"n_jobs"`                // Accepted for scikit-learn compatibility; ignored. Default: None.
 	Verbose             Opt[int]     `ml:"verbose"`               // Accepted for scikit-learn compatibility; ignored. Default: 0.
 	Refit               Opt[bool]    `ml:"refit"`                 // True (the default): the C and the elastic-net ratio of the best mean score over the folds are chosen and the model is fitted again on all rows with them. False: no final fit; `coef_` and `intercept_` are the average over the folds of each fold's own fit at that fold's best pair, and `C_` and `l1_ratio_` are the averages of those values. Default: True.
-	InterceptScaling    Opt[float64] `ml:"intercept_scaling"`     // Read by the 'liblinear' solver only, whose penalty covers the intercept as it does the coefficients: scikit-learn's intercept_scaling=1, the one value taken with that solver (another raises NotImplementedError; `LogisticRegression` takes any above 0). With any other solver it has no effect, as in scikit-learn. Default: 1.0.
+	InterceptScaling    Opt[float64] `ml:"intercept_scaling"`     // Read by the 'liblinear' solver only, with `fit_intercept`: the intercept is this number, s, times the weight of a column added to X whose every value is s, a weight penalized as the others, so a larger s penalizes the intercept less; it must then be above 0. With any other solver it has no effect, as in scikit-learn. Default: 1.0.
 	RandomState         Opt[int]     `ml:"random_state"`          // Accepted for scikit-learn compatibility; unused. Default: None.
 	UseLegacyAttributes Opt[Value]   `ml:"use_legacy_attributes"` // The layout of five fitted attributes. The default, 'warn' (scikit-learn 1.9's), and True: `C_` and `l1_ratio_` hold their value once per row of `coef_` (`l1_ratio_` is None without an `l1_ratios` list), `scores_` and `coefs_paths_` are dicts keyed by class label and `n_iter_` has shape (1, n_folds, n_cs); with an `l1_ratios` list these three have one more axis, the ratios, after the Cs. False, scikit-learn 1.10's default: `C_` and `l1_ratio_` are floats, `scores_` and `n_iter_` have shape (n_folds, n_l1_ratios, n_cs) and `coefs_paths_` (n_folds, n_l1_ratios, n_cs, n_classes, n_dof), with one row in place of n_classes for two classes. The model is the same. One of 'warn'. Default: 'warn'.
 	NumericMode         Opt[string]  `ml:"numeric_mode"`          // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.

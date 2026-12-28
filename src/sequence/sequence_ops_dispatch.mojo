@@ -25,8 +25,9 @@ from core.native_descriptor_call import native_descriptor_words
 from autograd.route_ops import moe_backward_addrs
 from sequence.exec_trait import Exec
 from sequence.layer_ops_impl import layer_norm_impl, moe_forward_impl  # audit w981a: no fit is read here
-from sequence.neural_model_ops import SEQ_CROSS_ENTROPY
+from sequence.neural_model_ops import SEQ_CROSS_ENTROPY, SEQ_CLIP_NORM
 from autograd.ce_classes_call import ce_classes_descriptor
+from autograd.clip_norm_call import clip_norm_descriptor
 # the operation codes from their leaf (audit w981a: sequence/neural_model_dispatch.mojo passes them on beside the fits)
 from sequence.neural_model_ops import (
     SEQ_LAYER_NORM, SEQ_MOE_FORWARD, SEQ_MOE_BACKWARD, SEQ_TENSOR_ALLOC, SEQ_TENSOR_COPY,
@@ -36,8 +37,8 @@ from sequence.neural_model_ops import (
 
 
 def sequence_ops_operation(op: Int) -> Bool:
-    """True for the fourteen sequence operations of the descriptor, and SEQ_CROSS_ENTROPY (lane w601a)."""
-    return (op >= SEQ_LAYER_NORM and op <= SEQ_MOE_WEIGHTS_FREE) or op == SEQ_CROSS_ENTROPY
+    """True for the fourteen sequence operations of the descriptor, SEQ_CROSS_ENTROPY (lane w601a) and SEQ_CLIP_NORM."""
+    return (op >= SEQ_LAYER_NORM and op <= SEQ_MOE_WEIGHTS_FREE) or op == SEQ_CROSS_ENTROPY or op == SEQ_CLIP_NORM
 
 
 def sequence_ops_floats(ff: Int, nf: Int) raises -> List[Float64]:
@@ -61,6 +62,8 @@ def sequence_ops_execute[E: Exec](mut ex: E, op: Int, aa: Int, na: Int, pp: Int,
         # lane w601a: the top-level mojolearn.cross_entropy, sent by the training functions' entry across the units
         # (its arrays by address, no copy): the Session's one class-code body on this executor
         return ce_classes_descriptor(ex, addresses, ints, sequence_ops_floats(ff, nf))
+    if op == SEQ_CLIP_NORM:
+        return clip_norm_descriptor(ex, addresses, ints, sequence_ops_floats(ff, nf))
     if nf != 0:
         raise Error("native sequence: the MoE operations take no scalar descriptors")
     if op == SEQ_MOE_FORWARD:
@@ -76,7 +79,7 @@ def sequence_ops_host_refusal(op: Int, np: Int, pp: Int) raises:
     Each is refused in the words the doors used when the entry was absent.
     Returns without raising for the three operations the host image serves
     (a resident weight handle on the MoE operations is refused here too)."""
-    if op == SEQ_LAYER_NORM or op == SEQ_CROSS_ENTROPY:
+    if op == SEQ_LAYER_NORM or op == SEQ_CROSS_ENTROPY or op == SEQ_CLIP_NORM:
         return
     if op == SEQ_MOE_FORWARD or op == SEQ_MOE_BACKWARD:
         if np == 7 and native_descriptor_words(pp, np)[6] > 0:

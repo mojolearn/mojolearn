@@ -20,8 +20,8 @@ from core.d64_words import (
 )
 from core.d64_math import dsinpi, dcospi
 from core.resample_index_map import draw_row_index, resample_key
-from signal.design_words import DW
-from signal.lombscargle import LS_NORM_FAP_LOG, LS_NORM_FAP_MODEL, LS_NORM_FAP_PSD, LS_EPSNEG, ls_rotation
+from signal.design_words import DW, LS_NORM_FAP_LOG, LS_NORM_FAP_MODEL, LS_NORM_FAP_PSD
+from signal.lombscargle import LS_EPSNEG, ls_rotation
 
 #: the most words of a table or of a block's rows, and the most observations one launch folds
 comptime _BLOCK_WORDS = 1 << 22

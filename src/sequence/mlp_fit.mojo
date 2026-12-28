@@ -10,6 +10,7 @@ from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from sequence.fit_loop_words import fit_loop_publish
 from sequence.mlp import (
     ACT_EXP,
+    ACT_LOGISTIC,
     ACT_SOFTMAX,
     LOSS_POISSON,
     EPI_ACT_BWD,
@@ -26,6 +27,7 @@ from sequence.mlp import (
     MLP_VAL_RES,
     MLP_VAL_SUM,
     MLP_VAL_DEV,
+    MLP_VAL_SUBSET,
     SplitMix,
     fisher_yates,
     mlp_epoch_key,
@@ -82,6 +84,7 @@ from autograd.data import AUTOGRAD_GATHER_EPOCH, gather_epoch, gather_epoch_fits
 from autograd.fold import fold_partials_bound
 from sequence.ops import dummy_ptr
 from core.nan_canon import NAN_CANON_ON, nan_canon_f32, nan_f64
+from core.fold_x_word import LEAVE_CANON, LEAVE_ROUNDED
 from std.math import inf
 from x_linear.witness import Witness  # (a leaf the device executor already compiles: sequence/exec_device.mojo)
 
@@ -1062,6 +1065,8 @@ struct MLPHoldout(Copyable, Movable):
     y [n, yw] the rows; pred [n, O] the predictions; acts the forward's layer outputs (the hidden layers hold
     min(n, MLP_VAL_CHUNK) rows); parts [cols nb] the block partials, nb = mlp_lb_blocks(n); sums [cols] their folds;
     cols = O for a regressor (r2_score's uniform average over the outputs), 1 for a classifier (the accuracy).
+    `hits`: a classifier's sum, MLP_VAL_HITS, or MLP_VAL_SUBSET for one logistic output a label (a multilabel fit: the
+    subset accuracy, scikit-learn's accuracy_score of an indicator); chosen once a fit.
     `den`: each output's sum (y - mean)^2 (`prepare`, once a fit). `item` (lane w972): the float32 words of an element
     of every block above (the fit's form's WORDS); a binary64 form's sums are read into `wide` and `wide_den`, float64
     words, where the float32 forms read `words` and `den`. SAMPLE WEIGHTS (lane w987; the methods' compile-time WEIGHTED,
@@ -1070,6 +1075,7 @@ struct MLPHoldout(Copyable, Movable):
     var w: FP
     var total: FP
     var weight_sum: Float64
+    var hits: Int
     var n: Int
     var yw: Int
     var outputs: Int
@@ -1093,6 +1099,7 @@ struct MLPHoldout(Copyable, Movable):
         self.w = dummy_ptr()
         self.total = dummy_ptr()
         self.weight_sum = 0.0
+        self.hits = MLP_VAL_SUBSET if (net.out_act == ACT_LOGISTIC and net.sizes[L] > 1) else MLP_VAL_HITS
         self.n = n
         self.yw = yw
         self.outputs = net.sizes[L]
@@ -1202,7 +1209,7 @@ struct MLPHoldout(Copyable, Movable):
             b0 += B
         comptime if S.WIDE:
             var regression = len(self.wide_den) > 0
-            self.sum_into[WEIGHTED](ex, step, MLP_VAL_RES if regression else MLP_VAL_HITS, dummy_ptr(), self.sums, 0)
+            self.sum_into[WEIGHTED](ex, step, MLP_VAL_RES if regression else self.hits, dummy_ptr(), self.sums, 0)
             self.read_sums[True](ex, self.sums)
             if not regression:
                 return self.hit_share[WEIGHTED](self.wide[0])
@@ -1219,7 +1226,7 @@ struct MLPHoldout(Copyable, Movable):
             return total / Float64(self.cols)
         else:
             var regression = len(self.den) > 0
-            self.sum_into[WEIGHTED](ex, step, MLP_VAL_RES if regression else MLP_VAL_HITS, dummy_ptr(), self.sums, 0)
+            self.sum_into[WEIGHTED](ex, step, MLP_VAL_RES if regression else self.hits, dummy_ptr(), self.sums, 0)
             self.read_sums(ex, self.sums)
             if not regression:
                 return self.hit_share[WEIGHTED](Float64(self.words[0]))
@@ -1810,9 +1817,11 @@ def mlp_predict[E: Exec](mut ex: E, net: MLPNet, X: FP, N: Int, Pin: FP, dst: FP
 
 def mlp_predict_step[E: Exec, S: MLPStep](
     mut ex: E, mut step: S, net: MLPNet, X: FP, N: Int, Pin: FP, dst: FP, chunk: Int,
-    proba2: Bool = False, resident: Bool = False, x_device: Bool = False,
+    proba2: Bool = False, resident: Bool = False, x_device: Bool = False, to: Int = 0,
 ) raises:
     """THE PREDICT, in the form `step` (MLPStep: each chunk's forward; for the float32 form, as before:)
+    `to` (lane w1041): a hand-off slot's negative word: the answer stays on the device there as float32 words
+    (a WIDE form's rounded once), `dst` unread; 0: host memory at `dst`. One compare a predict.
     The hand predict (RESTORED 2026-11-17, see the note above
     AUTOGRAD_PREDICT): each chunk of `chunk` rows runs mlp_forward, one
     OP_GEMM_EPI launch a layer (+ OP_SOFTMAX for a softmax output), reading
@@ -1862,6 +1871,9 @@ def mlp_predict_step[E: Exec, S: MLPStep](
         q.p1 = two
         _launch[OP_PROBA2](ex, step, q, N * 2)
         ex.sync()
+        if to < 0:
+            ex.leave(to, two, N * 2, LEAVE_ROUNDED if S.WIDE else LEAVE_CANON)
+            return
         ex.download(dst, two, N * 2 * S.WORDS)
         # NAN_CANON_ON (default on; core/nan_canon.mojo):
         # the returned predictions' NaN words become the one canonical word,
@@ -1872,6 +1884,9 @@ def mlp_predict_step[E: Exec, S: MLPStep](
             _ = nan_canon_f32(dst, N * 2)
         return
     ex.sync()
+    if to < 0:
+        ex.leave(to, dout, N * O, LEAVE_ROUNDED if S.WIDE else LEAVE_CANON)
+        return
     ex.download(dst, dout, N * O * S.WORDS)
     comptime if NAN_CANON_ON and not S.WIDE:
         _ = nan_canon_f32(dst, N * O)

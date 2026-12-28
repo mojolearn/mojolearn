@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 697979577159691196LL
+#define MOJOLEARN_SCHEMA_HASH 743557698601127915LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -6318,11 +6318,10 @@
 #define MOJOLEARN_EST_INDEPENDENCE "Independence"
 #define MOJOLEARN_EST_INDEPENDENCE_FAMILY MOJOLEARN_FAMILY_MIXEDMODELS
 #define MOJOLEARN_EST_INDEPENDENCE_KIND 6
-#define MOJOLEARN_EST_INDEPENDENCE_PARAMS 1
+#define MOJOLEARN_EST_INDEPENDENCE_PARAMS 0
 #define MOJOLEARN_EST_INDEPENDENCE_DEVICES 3
 #define MOJOLEARN_EST_INDEPENDENCE_MODES 3
 /* Independence parameters:
- *   cov_nearest_method         enum                   construct default "clipped"
  * Independence methods:
  * Independence attributes:
  */
@@ -14524,7 +14523,7 @@
  *   fit_intercept              truthy                 fit_data  default true
  *   max_iter                   number                 fit_data  default 100
  *   tol                        number                 fit_data  default 0.0001
- *   intercept_scaling          ignored                fit       default 1.0
+ *   intercept_scaling          number                 fit       default 1.0
  *   n_jobs                     ignored                fit       default null
  *   verbose                    ignored                fit       default 0
  *   random_state               ignored                fit       default null

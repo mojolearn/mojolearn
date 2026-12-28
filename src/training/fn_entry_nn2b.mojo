@@ -88,7 +88,7 @@ from training.optimizer_native_api import (
 )
 from training.training_linear_run import linear_dimensions
 from training.checks.optimizer_contract import microbatch_split_is_identical
-from sequence.neural_model_ops import SEQ_LAYER_NORM, SEQ_CROSS_ENTROPY  # the leaf (split-stack-nn)
+from sequence.neural_model_ops import SEQ_LAYER_NORM, SEQ_CROSS_ENTROPY, SEQ_CLIP_NORM  # the leaf (split-stack-nn)
 from core.import_formats_table import IMPORT_ONNX_ROWS, import_onnx_op, import_onnx_subset, import_onnx_listed
 from training.nn_init_run import nn_init_call  # lane w682: mojolearn.nn.init, operations 19 .. 33
 
@@ -169,10 +169,6 @@ comptime _INT64_MAX = 9223372036854775807
 comptime _UINT32_RANGE = 4294967296
 
 comptime _MIXED_PRECISION = "float16 and bfloat16 arrays are not supported here. Convert the array to float32."
-comptime _NORM_TYPE_REFUSAL = (
-    " is not supported: gradients are clipped by their L2 norm. "
-    "Pass norm_type=2"
-)
 # TOMBSTONE: _NONFINITE_REFUSAL (clip_grad_norm_'s refusal of error_if_nonfinite=False) deleted 2026-12-21 by lane
 # w642: the value is served (torch's default); the words are in git at this lane's base.
 
@@ -420,8 +416,6 @@ def _cross_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut l
     float under 'mean' / 'sum', the (N,) float32 rows under 'none'), dlogits (1, with return_grad)."""
     var reduction = q[unsafe_offset=_Q_REDUCTION]
     var want_grad = q[unsafe_offset=_Q_RETURN_GRAD] != 0
-    if want_grad and reduction == 0:
-        raise Error("NotImplementedError: cross_entropy reduction='none' has no backward")
     var logits = _arr(a, q, _A0)
     if len(logits.dims) != 2:
         raise Error("ValueError: cross_entropy logits must be 2-D (N,V)")
@@ -629,13 +623,13 @@ def _accumulate(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, mut lent: LentCall) r
     _ = call.count  # read through its address above
 
 
-def _clip(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult) raises:
+def _clip(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut lent: LentCall) raises:
     """bindings/optimizer_public_door.mojo `door_clip`: the option refusals, the tensors checked, max_norm, the clip
-    (the caller's float32 gradients scaled IN PLACE); total_norm (0), Python's float."""
+    (the caller's float32 gradients scaled IN PLACE); total_norm (0), Python's float. norm_type 2 runs the optimizer
+    table's clip, every other one the sequence table's (lane w1047; autograd/clip_norm_call.mojo)."""
     var norm_type = f[unsafe_offset=_F_NORM_TYPE]
-    if norm_type != 2.0:
-        raise Error("NotImplementedError: mojolearn.clip_grad_norm_: norm_type=" + schema_float_repr(norm_type)
-                    + _NORM_TYPE_REFUSAL)
+    if norm_type != norm_type:
+        raise Error("ValueError: mojolearn.clip_grad_norm_: norm_type must be a number, got nan")
     # lane w642 (PyTorch alignment N4): error_if_nonfinite=False (torch's default) is served: the coefficient of a
     # non-finite norm scales the gradients (0 for an infinite norm, NaN for NaN) and the norm is returned; True
     # refuses it. One word read per call, handed to the clip
@@ -666,7 +660,21 @@ def _clip(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult) raises:
         addrs.append(items[i].address)
         nbytes.append(items[i].count() * 4)
     var call = OptimizerClipCall(addrs^, nbytes^, Float32(mn), refuse_nonfinite, devices != 0)
-    _ = fn_table_call(a[unsafe_offset=_A_OPT], OPT_NATIVE_CLIP, [Int(MutPointer(to=call))], List[Int](), List[Float64]())
+    if norm_type != 2.0:
+        var words = List[Int](capacity=len(items) + 1)
+        var counts = List[Int](capacity=len(items))
+        for i in range(len(items)):  # driver-loop: over parameter buffers (one lent by its hand-off word)
+            var n = items[i].count()
+            words.append(lent.word(items[i].address, n) if devices != 0 and n > 0 else items[i].address)
+            counts.append(n)
+        var answer = List[Float32](length=2, fill=Float32(0))
+        words.append(Int(answer.unsafe_ptr()))
+        var options: List[Float64] = [norm_type, mn, 1.0 if refuse_nonfinite else 0.0]
+        _ = fn_table_call(a[unsafe_offset=_A_SEQ], SEQ_CLIP_NORM, words, counts, options)
+        call.norm = answer[0]
+        call.coefficient = answer[1]
+    else:
+        _ = fn_table_call(a[unsafe_offset=_A_OPT], OPT_NATIVE_CLIP, [Int(MutPointer(to=call))], List[Int](), List[Float64]())
     # lane w701b: THE PUBLISHING PASS of the scaled host gradients (core/nan_canon.mojo's one NaN word on every vendor):
     # only a non-finite norm (error_if_nonfinite=False) can leave a NaN in one, so a finite clip reads nothing; device
     # gradients were published on the device (training/estimator.mojo `identical_clip_grad_norm_device`)
@@ -1002,7 +1010,7 @@ def nn2b_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
         elif operation == _OP_ACCUMULATE:
             _accumulate(a, q, fields, lent)
         elif operation == _OP_CLIP:
-            _clip(a, q, f, fields)
+            _clip(a, q, f, fields, lent)
         elif operation == _OP_LM_HEAD:
             _lm_head(a, q, fields, lent)
         elif operation == _OP_MLP_SESSIONS:

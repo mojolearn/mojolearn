@@ -53,9 +53,8 @@ from signal.dpss import DPSS_NORM_L2, DPSS_NORM_APPROXIMATE, DPSS_NORM_SUBSAMPLE
 from signal.multitaper import MT_OUTPUT_POWER, MT_OUTPUT_COMPLEX, mt_plan, mt_low_bias
 from signal.host.mt_host import MtRequest, MT_OUTPUT_FTEST
 from signal.host.dpss_host import dpss_host
-from signal.design_words import DW
+from signal.design_words import DW, LS_FAP_BOOTSTRAP
 from signal.host.ls_host import LsRequest, LS_OP_PERIODOGRAM, LS_OP_MODEL, LS_OP_FAP
-from signal.lombscargle import LS_FAP_BOOTSTRAP
 from signal.spectral_admit import (
     dpss_admit, ls_admit_shapes, ls_admit_weights, ls_admit_dy, ls_admit_fap, mt_admit,
 )

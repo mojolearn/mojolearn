@@ -118,7 +118,7 @@ from gbdt.train import (
 )
 from gbdt.models.kernel.resident_link import (
     LINK_RAW, LINK_SIGMOID, LINK_SOFTMAX, LINK_EXP, LINK_LOG_SOFTMAX, LINK_RAW_PINNED, LINK_CODES_PINNED, LINK_LOG_PAIR,
-    LINK_APPLY,
+    LINK_APPLY, LINK_RAW_TWICE, LINK_LOG_PAIR_TWICE,
 )
 from core.fit_loop_clock import FitLoop
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
@@ -294,6 +294,10 @@ comptime PREDICT_CODES_PINNED = 7
 comptime PREDICT_LOG_PAIR = 8
 #: (lane w520-s4a) apply: float64 leaf nodes, K a tree (gbdt/models/kernel/resident_link.mojo LINK_APPLY)
 comptime PREDICT_APPLY = 9
+#: (audit w1049a) an exponential-loss classifier's twice the raw score, and the log pair at it
+#: (gbdt/models/kernel/resident_link.mojo LINK_RAW_TWICE, LINK_LOG_PAIR_TWICE)
+comptime PREDICT_RAW_TWICE = 10
+comptime PREDICT_LOG_PAIR_TWICE = 11
 comptime PREDICT_LINK_MASK = 15
 comptime PREDICT_CAPTURE_SHIFT = 4
 comptime PREDICT_STAGES_SHIFT = 8
@@ -822,6 +826,10 @@ def gbdt_predict_multi(
             link_code = LINK_APPLY
         elif link == PREDICT_LOG_PAIR:
             link_code = LINK_LOG_PAIR
+        elif link == PREDICT_RAW_TWICE:
+            link_code = LINK_RAW_TWICE
+        elif link == PREDICT_LOG_PAIR_TWICE:
+            link_code = LINK_LOG_PAIR_TWICE
         elif link != PREDICT_RAW:
             raise Error("gbdt_predict_multi: unknown link " + String(link))
         return predict_capture_linked_into(ctx, tm, xs, n_rows, link_code, capture, n_stages, out_preds)

@@ -4,6 +4,29 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### What the scikit-learn boosting classes take at the fit
+
+- **`GradientBoostingClassifier(loss='exponential')`**, AdaBoost's loss for two classes: `predict_proba` is the
+  sigmoid of twice `decision_function`. **`GradientBoostingRegressor(loss='huber')`**, its threshold the
+  `alpha`-quantile of the absolute residuals taken again at every stage, `subsample` below 1 included.
+  **`HistGradientBoostingRegressor(loss='gamma')`**, the gamma deviance under the log link. `loss='quantile'` at the
+  levels 0 and 1 is refused in scikit-learn's words.
+- **The absolute error and the quantile loss of `GradientBoostingRegressor` and `HistGradientBoostingRegressor` take
+  scikit-learn's percentiles**: without `sample_weight` the fit starts at NumPy's median or percentile, between the two
+  middle values of an even count, and so do the leaves of `HistGradientBoostingRegressor`; with weights, and in every
+  leaf of `GradientBoostingRegressor`, it is the lower value. (Every one was the lower value, the start 1e-6 beside it.)
+- **`min_samples_split` and `min_samples_leaf` as fractions of the rows** in the GradientBoosting pair, `1.0` for
+  `min_samples_split` included;
+  `n_iter_no_change` of any size; `interaction_cst='pairwise'` and `'no_interactions'` and
+  `class_weight='balanced'` in the HistGradientBoosting pair.
+- **A multiclass boosting classifier's raw scores start centred over the classes**, as scikit-learn's:
+  `decision_function`, `staged_decision_function` and `init_` hold the log of each class's share less the mean of
+  those logs where the last class's score was fixed at zero. The probabilities and the predicted classes are the
+  same.
+- `score` of `HistGradientBoostingRegressor(loss='poisson')` is R^2 of `predict`, the exponential of the raw score.
+- A `max_depth` above 16 and a `max_leaf_nodes` above 65536 are refused in the scikit-learn classes' own words;
+  `score_function='SolarL2'`, `'LOOL2'` and `'SatL2'` and `subgroup_id` in one sentence each.
+
 ### Optimizers, schedules, graph layers and imported programs that keep what they are given
 
 - **`cached=True` of `GCNConv` and `SAGEConv` keeps the first forward's graph** for every later forward, whatever edge
@@ -895,6 +918,18 @@ The same on every device. None of these needs a change of your code; a stored nu
   its default estimator) stay on the GPU inside a `Pipeline`** when the next step reads them there. The Kernel and
   Permutation explainers read a random forest's values and class probabilities on the GPU where the forest predicts by
   groves, on one GPU or several.
+- **`KernelExplainer` and `PermutationExplainer` read the values and class probabilities of nearly every other model on
+  the GPU too**: gradient boosting, DART, imported trees, nearest and radius neighbors, `NearestCentroid`, SVC, SVR,
+  kernel ridge, Gaussian processes, naive Bayes, discriminant analysis, the neural networks, PLS, isotonic regression,
+  `SVGP`, `LabelPropagation`, the dummies, and a `Pipeline`, `RFE`, search, stack, `FrozenEstimator` or
+  `TransformedTargetRegressor` over one of them. Their `execution_` is one integer: how many times the model's outputs, or a step of a prediction, came to
+  host memory first. Class labels and integer answers still do.
+- **More steps leave their output on the GPU for the next step of a `Pipeline` or a `FeatureUnion`**: `PCA`,
+  `TruncatedSVD`, the other matrix decompositions, `Isomap`, `LocallyLinearEmbedding`, `Nystroem`, `RBFSampler`, the
+  k-means classes' distances, `KernelPCA`, `KernelCenterer`, `PolynomialCountSketch`, `AdditiveChi2Sampler`,
+  `SkewedChi2Sampler`, `KNNImputer`, and the column selectors `RFE`, `RFECV`, `SelectFromModel` and
+  `SequentialFeatureSelector`. What the fit of `NMF`, `MiniBatchNMF`, `DictionaryLearning`, `Isomap` or
+  `LocallyLinearEmbedding` answers of its training rows stays there too, as a step or as an entry of a `FeatureUnion`.
 
 ### A frozen classifier inside a meta-estimator
 
@@ -1788,6 +1823,32 @@ The same on every device. None of these needs a change of your code; a stored nu
   fit of 2k, bit for bit. `fit` and `partial_fit` take `sample_weight`, and an early-stopping score is weighted by it.
   `loss='poisson'` fits counts and rates with an exponential output. Every one of them works with every
   `operand_format`, except that `'lbfgs'` refuses `'fp8'` and `'fp4'`, whose gradients are too coarse for it. `MLPClassifier.partial_fit` takes `sample_weight` before `classes`, as scikit-learn does.
+- **`score` of every linear model and support vector machine takes `sample_weight`**, as scikit-learn's: the weighted
+  accuracy of a classifier, the weighted R² of a regressor.
+- **`inference='bootstrap'` for `DRLearner`, `SLearner`, `TLearner` and `XLearner`**, econml's: `n_bootstrap_samples` and
+  `bootstrap_type` (`'pivot'`, `'percentile'`, `'normal'`) are options of `fit`, and `effect_interval` and `ate_interval`
+  read the resampled fits. The resampling is seeded and draws inside each arm.
+- **`Adam` and `AdamW` take `amsgrad=True` everywhere**: in an `identical` library and on the CPU too, over arrays or a
+  bound `Sequential`, with `max_exp_avg_sq` in `state_dict`. Before, only a `fast` GPU library served it.
+- **`Adafactor` takes parameters of any number of dimensions**, as PyTorch's: the last two are factored, those before them
+  a batch of matrices. A `Sequential` with convolutions compiles with `optimizer='adafactor'`.
+- **`clip_grad_norm_` takes any `norm_type`**: 1, infinity, minus infinity, 0 or any other number, as
+  `torch.nn.utils.clip_grad_norm_`.
+- **`cross_entropy(reduction='none', return_grad=True)`** returns each row's gradient of its own loss beside the losses.
+- **`survival.add_covariate_to_timeline(overwrite=False)`** adds each column of `cv_values` to the column of `long_form`
+  that has its name, as lifelines does: `cv_cols` gives that column's position, or -1 for a new covariate; without it the
+  covariate columns are taken in their order.
+- **`logistic_inference` takes a class-weighted or multinomial fit.** With more than two classes the results are those of
+  statsmodels' `MNLogit`: a row for each regressor and a column for each class but the first. A `class_weight` weighs each
+  record as statsmodels' `var_weights` does. `cov_type` and the l2 penalty work with both.
+- **`DRLearner.fit` takes `sample_weight` and `groups`.** The weights enter every nuisance fit, the final fit and the
+  ATE and ATT with their errors; with groups the cross-fitting folds are `StratifiedGroupKFold`'s, so no group is on
+  both sides of a split. `inference='statsmodels'` names the normal-theory inference it always computes.
+  `causal.compute_propensity_score(calibrate_p=True)` calibrates the scores by an isotonic regression.
+- **`MLPClassifier` and `CNNClassifier` take a label indicator.** A `y` of shape (n_samples, n_labels) holding 0 and 1 fits one logistic
+  output per label; `predict` returns such an indicator, `predict_proba` the probability of each label, and
+  `MLPClassifier.score` the share of rows whose every label is right, as in scikit-learn. Every solver and
+  `operand_format`, sample weights, early stopping and `partial_fit` of `MLPClassifier` work with it.
 - **`operand_format='float64'`.** `MLPRegressor` and `MLPClassifier` compute the whole fit in double precision: the
   layer products (`linalg.matmul_fp64`'s), the activations, the loss, the gradients and the optimizer. `coefs_`,
   `intercepts_`, `loss_curve_`, predictions and probabilities are float64. The same bits come out on the CPU and on every
@@ -2661,7 +2722,8 @@ The same on every device. None of these needs a change of your code; a stored nu
 - **Registration history.** `medimg.register_rigid` and `register_affine` take `return_history=True` and then also
   return `metric_history`, the metric of every step.
 - **Generation scores.** `CausalLM.generate` takes Hugging Face's `output_scores`, `output_logits` and
-  `return_dict_in_generate`, and then also returns each generated token's `scores` and `logits`.
+  `return_dict_in_generate`, and then also returns each generated token's `scores` and `logits`. The scores of a
+  sampled call are those the token was drawn from, after the temperature, top-k and top-p.
 - **Out-of-bag score of the random survival forest.** `RandomSurvivalForest(oob_score=True)` sets scikit-survival's
   `oob_prediction_` (each sample's risk score averaged over the trees that left it out of their bootstrap sample) and
   `oob_score_` (their concordance index with the training data). The bootstrap samples are drawn again from the

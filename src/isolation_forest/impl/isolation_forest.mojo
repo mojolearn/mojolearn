@@ -69,7 +69,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_emit, fold_x_fill
 from core.multi_gpu import transfer_bytes
 from core.driver_device_ctx import DriverKey, driver_kept_ctx
 from core.host_finite_scan import host_all_finite_f32
@@ -1537,9 +1537,9 @@ def score_samples_into(
         grid_dim=(blocks, 1, 1),
         block_dim=(knobs.path_tpb, 1, 1),
     )
-    var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=out_addr)
-    ctx.enqueue_copy(dst_ptr=dst, src_buf=scores.create_sub_buffer[DType.float32](0, n_rows))
-    ctx.synchronize()
+    # to the host address, or (lane w1041, core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT) device to device into the
+    # hand-off slot a negative address names; waits either way
+    fold_x_emit(ctx, scores, out_addr, n_rows)
     _ = scores^
 
 

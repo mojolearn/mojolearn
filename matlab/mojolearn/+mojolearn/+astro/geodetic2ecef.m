@@ -1,11 +1,11 @@
 function varargout = geodetic2ecef(varargin)
-%GEODETIC2ECEF  Geodetic coordinates to Earth-centred Earth-fixed on WGS-84 (pymap3d geodetic2ecef).
+%GEODETIC2ECEF  Geodetic coordinates to Earth-centred Earth-fixed on WGS-84 or the ellipsoid given (pymap3d geodetic2ecef).
 %   [x, y, z] = mojolearn.astro.geodetic2ecef(lat, lon, alt, ell, deg, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     lat: an array (F32). The latitude of each point, in any shape; a single value is used for every point.
 %     lon: an array (F32). The longitude of each point, in any shape; a single value is used for every point.
 %     alt: an array (F32). The height of each point above the ellipsoid (m), in any shape; a single value is used for every point.
-%     ell: pymap3d's ellipsoid: only None (WGS-84) (None, default null).
+%     ell: The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones (tuple|list|None, default null).
 %     deg: Angles in degrees (bool, default true).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

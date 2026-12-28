@@ -84,6 +84,9 @@ leaf-value buffer and the overrun would be into live data.
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.primitives.block import sum as block_sum
 
+from gbdt.metrics.percentile_body import (
+    PERCENTILE_NEED_HAIR, percentile_between, percentile_linear_rank, percentile_lower_rank,
+)
 from gbdt.targets.kernel.pointwise_targets import pinned_block_sum
 
 # ============================ DEVIATION 256 ============================
@@ -356,3 +359,64 @@ def compute_weighted_quantile_kernel(
             right = middle
 
     point.unsafe_store(i, targets.unsafe_load(right))
+
+
+def percentile_point_kernel[linear: Bool](
+    ordered: MutPointer[Float32, MutAnyOrigin],
+    seg_offsets: MutPointer[UInt32, MutAnyOrigin],
+    seg_sizes: MutPointer[UInt32, MutAnyOrigin],
+    bin_count_in: Int32,
+    point: MutPointer[Float32, MutAnyOrigin],
+    level: Float32,
+):
+    """(audit w1049a) A scikit-learn class's leaf of unit weights (gbdt/metrics/percentile_body.mojo): the linear or the
+    lower percentile of the leaf's residuals, `ordered` holding each leaf's in increasing order. One thread a leaf, one
+    or two loads. An empty leaf is 0."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(bin_count_in):
+        return
+    var base = Int(seg_offsets.unsafe_load(i))
+    var size = Int(seg_sizes.unsafe_load(i))
+    if size <= 0:
+        point.unsafe_store(i, Float32(0.0))
+        return
+    comptime if linear:
+        var part = UInt64(0)
+        var rank = percentile_linear_rank(level, size, part)
+        point.unsafe_store(i, percentile_between(
+            ordered.unsafe_load(base + rank), ordered.unsafe_load(base + min(rank + 1, size - 1)), part,
+        ))
+    else:
+        point.unsafe_store(i, ordered.unsafe_load(base + percentile_lower_rank(level, size)))
+
+
+def percentile_weighted_point_kernel(
+    ordered: MutPointer[Float32, MutAnyOrigin],
+    weights_prefix_sum: MutPointer[Float32, MutAnyOrigin],
+    need_weights: MutPointer[Float32, MutAnyOrigin],
+    seg_offsets: MutPointer[UInt32, MutAnyOrigin],
+    seg_sizes: MutPointer[UInt32, MutAnyOrigin],
+    bin_count_in: Int32,
+    point: MutPointer[Float32, MutAnyOrigin],
+):
+    """(audit w1049a) A scikit-learn class's weighted leaf: the first of its ordered residuals whose running weight
+    reaches the leaf's need, less the hair (gbdt/metrics/percentile_body.mojo). The search ends when its interval does,
+    whatever the leaf's size (`compute_weighted_quantile_kernel` stops after sixteen halvings). One thread a leaf."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(bin_count_in):
+        return
+    var base = Int(seg_offsets.unsafe_load(i))
+    var size = Int(seg_sizes.unsafe_load(i))
+    if size <= 0:
+        point.unsafe_store(i, Float32(0.0))
+        return
+    var need = need_weights.unsafe_load(i) * PERCENTILE_NEED_HAIR
+    var left = base
+    var right = base + size - 1
+    while left < right:
+        var middle = left + (right - left) // 2
+        if weights_prefix_sum.unsafe_load(middle) < need:
+            left = middle + 1
+        else:
+            right = middle
+    point.unsafe_store(i, ordered.unsafe_load(right))

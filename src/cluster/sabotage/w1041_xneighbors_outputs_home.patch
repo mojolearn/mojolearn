@@ -1,0 +1,12 @@
+diff --git a/cluster/xneighbors_member.mojo b/cluster/xneighbors_member.mojo
+--- a/cluster/xneighbors_member.mojo
++++ b/cluster/xneighbors_member.mojo
+@@ -4961,7 +4961,7 @@
+     LabelPropagation, LabelSpreading): a hand-off X too (lane w833; `MemberHanded` in the ABI entry)."""
+     var bits = _fold_bits(call)
+     # (and a hand-off dst, lane w1041: every operation's one download takes a slot, x_neighbors/device_ops.mojo `_down`)
+-    return bits | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT if bits != 0 else 0
++    return bits | MEMBER_DEVICE_X_PREDICT if bits != 0 else 0  # SABOTAGE w1041-xneighbors-outputs-home
+
+
+ def _nc_fold_op(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
