@@ -712,9 +712,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     #: gives a sparse gradient to, make the update PyTorch's sparse form makes; the others refuse as PyTorch's do.
     var sparse_tables: List[Int]
     #: lane w1059: AN OPTIMIZER'S STEP IS AN IN-PLACE WRITE OF ITS PARAMETERS (torch.optim's), so a second backward from
-    #: a graph that saved their values is refused. The step keeps one mark here (`_StepMark`) and walks nothing; the
-    #: marks are told to the tape, all in one walk, by the next backward of the same graph (`_settle_steps`). A loop
-    #: that resets the graph after its step drops them unread.
+    #: a graph that saved their values is refused, and a view of one reads the new words. The step keeps one mark here
+    #: (`_StepMark`) and walks nothing; the marks are told to the tape, all in one walk, by the next use of the same
+    #: graph (`_settle_steps`). A loop that resets the graph after its step drops them unread.
     var step_marks: List[_StepMark]
 
     def __init__(out self, var ex: Self.E, record: Bool):
@@ -880,8 +880,6 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # a freed parameter's optimizer state goes with it (its buffers
             # are returned with the freed uploads, after the queued updates)
             self._drop_states((self.generation[slot] << _SLOT_BITS) | (slot + 1))
-            if self.wants_grad[slot]:
-                self._settle_steps()  # (its slot may be another tensor's before the next backward reads the marks)
         self.live[slot] = False
         self.generation[slot] += 1
         if self.owned[slot] != 0:
@@ -1205,7 +1203,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         struct over the buffer is kept where it stays valid: new float state
         is read in place (nothing to drop), new state words update the
         entry's host integers (`BlockStepScratch.set_words`), new weights
-        re-arm the block's refusal of non-finite weights."""
+        re-arm the block's refusal of non-finite weights. A graph recorded so
+        far is told of the write, as `_overwrite` tells it (audit w1059a)."""
         var slot = self._slot(h)
         var addr = self.owned[slot]
         if addr == 0:
@@ -1227,6 +1226,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.steps.set_words(addr, words)
             self.ex.upload(buf, FP(unsafe_from_address=Int(host.unsafe_ptr())), k)
             _ = len(host)  # keep-alive past the staging copy
+            if self.tape.follows_writes():
+                self.tape.written_in_place(self.ex, self.tensors[slot])
             return
         if part != BLOCK_PART_WEIGHTS and part != BLOCK_PART_STATE:
             raise Error("ValueError: ops: load_block: part must be weights, state or words")
@@ -1252,6 +1253,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # scanned by any step; an attention entry over them scans its
             # whole cache at the next run (a no-op without the arm's define)
             self.steps.attn_cache_written(addr)
+        if self.tape.follows_writes():  # (one length test and one flag; the programs that call this record nothing)
+            self.tape.written_in_place(self.ex, self.tensors[slot])
 
     def download_block(mut self, h: Int, code: Int, ints: List[Int], part: Int, dsts: List[Int]) raises:
         """`part` (weights or float state) of block tensor h into the caller's
@@ -1311,6 +1314,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var count = self.rows[slot] * self.cols[slot]
         if count == 0:
             return
+        self._settle_steps()  # (a parameter's view read back after a step holds the stepped words)
         var src_t = self.tensors[slot]
         var src = self.tape.value_of(self.ex, src_t)
         self.ex.download(dst, src, count)
@@ -1323,6 +1327,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var slot = self._slot(h)
         if self.rows[slot] * self.cols[slot] != 1:
             raise Error("ops: scalar() takes a tensor of one value")
+        self._settle_steps()
         var src_t = self.tensors[slot]
         var src = self.tape.value_of(self.ex, src_t)
         var out = List[Float32](length=1, fill=Float32(0))
@@ -1332,7 +1337,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         return out[0]
 
     def free(mut self, h: Int) raises:
-        self._retire(self._slot(h))
+        var slot = self._slot(h)
+        if self.wants_grad[slot]:
+            self._settle_steps()  # (its slot may be another tensor's before the graph is told of the marks)
+        self._retire(slot)
 
     def reset(mut self) raises:
         """Drop every computed tensor and the recorded graph; uploaded tensors
@@ -1975,21 +1983,32 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         nothing: Program.fit refuses a recording one, so no graph is there to tell.)"""
         self.step_marks.append(_StepMark(len(self.tape._nodes), slots^))
 
-    def _settle_steps(mut self):
-        """Tell the tape of the steps marked since the last backward (`Tape.written_by_steps`: one walk over the
-        graph's nodes for every parameter of every mark). One length test for a graph that is differentiated and then
-        stepped once, the ordinary training step. Called by each backward entry of the session, on its own tape."""
+    def _settle_steps(mut self) raises:
+        """Tell the tape of the steps marked since it was last told (`Tape.written_by_steps`: one walk over the graph's
+        nodes for every parameter of every mark), so that a backward that needs the old words is refused and a
+        parameter's view reads the new ones (`Tape.refresh_views`). One length test for a graph that is differentiated,
+        stepped and reset, the ordinary training step. Called on the session's own tape by whatever uses the graph
+        again: `op` (audit w1059a: a view read densely before the step gave its old words to the operations after it),
+        the read-backs, each backward entry, and `free` of a parameter. Not by `_op_run`, which a program, a scan and a
+        checkpointed segment run on a scratch tape inside one of those."""
         if len(self.step_marks) == 0:
             return
         var leaves = List[Int]()
         var lengths = List[Int]()
-        for m in range(len(self.step_marks)):  # driver-loop: over the steps since the last backward
+        for m in range(len(self.step_marks)):  # driver-loop: over the steps since the last use of the graph
             var length = self.step_marks[m].length
             for i in range(len(self.step_marks[m].slots)):  # driver-loop: over one step's parameters
                 leaves.append(self.tensors[self.step_marks[m].slots[i]]._index)
                 lengths.append(length)
         self.step_marks.clear()
-        self.tape.written_by_steps(leaves, lengths)
+        var views = self.tape.written_by_steps(leaves, lengths)
+        if len(views) == 0:
+            return
+        var live = List[Int]()
+        for slot in range(len(self.live)):  # driver-loop: over session handles
+            if self.live[slot]:
+                live.append(self.tensors[slot]._index)
+        self.tape.refresh_views(self.ex, views, live)
 
     def _refuse_sparse(self, oi: Int, hs: List[Int]) raises:
         """`optimizer_refuse_sparse` (autograd/optim.mojo: torch.optim's rule)
@@ -2182,6 +2201,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         """Run operation `code` on the tensors `hs` with integer and float
         arguments; returns the new tensor's handle. An inference session
         logs the call (autograd/program.mojo OpsLog) for `capture`."""
+        self._settle_steps()  # (one length test; a step since the graph was last used is told to it first)
         var h = self._op_run(code, hs, ints, fs)
         if not self.tape.is_recording():
             self.oplog.add(code, hs, ints, fs, h)
@@ -5604,7 +5624,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         return h
 
     def run_op(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32]) raises -> Int:
-        """`op` without the inference log."""
+        """`op` without the inference log, on whichever tape is in (a trainer's own too): it does not tell the graph of
+        an optimizer's step made since (`_settle_steps`), which `op` does."""
         return self._op_run(code, hs, ints, fs)
 
     def has_gradient(self, h: Int) raises -> Bool:
@@ -5793,6 +5814,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var rows = self.rows[ys]
         if self.cols[ys] != 1 or self.rows[ps] != rows:
             raise Error("ops: y_true must be (n, 1) and the prediction must have n rows")
+        self._settle_steps()
         var yt_t = self.tensors[ys]
         var yt = self.tape.value_of(self.ex, yt_t)
         var pv_t = self.tensors[ps]

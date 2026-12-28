@@ -1078,15 +1078,15 @@ struct Tape(Movable):
                 self._version[j] += 1
         return views^
 
-    def written_by_steps(mut self, leaves: List[Int], lengths: List[Int]):
+    def written_by_steps(mut self, leaves: List[Int], lengths: List[Int]) -> List[Int]:
         """Lane w1059: leaf node leaves[r]'s words were written in place (an optimizer's step) when this graph held
         lengths[r] nodes: the version of every node of that time that reads those words, or keeps a copy of them (a
         view's), moves, and each is stamped with that length, so that `_stale_find` answers what it would had the
         write been told at once. ONE walk over the graph's nodes for all the writes together (structure, never data),
-        made by a session before a backward that follows a step of the same graph (autograd/ops_api.mojo
-        `OpsSession._settle_steps`), never by the step. A node recorded after a write reads the new words and does not
-        move by it. Nothing is launched: a view that keeps a copy of a parameter's words keeps it, and the nodes that
-        read that copy after the step differentiate at the words they read."""
+        made by a session before the first operation, read-back or backward that follows a step of the same graph
+        (autograd/ops_api.mojo `OpsSession._settle_steps`), never by the step. A node recorded after a write reads the
+        new words and does not move by it. The views that keep a copy of the old words, in creation order, for
+        `refresh_views` (audit w1059a)."""
         var count = len(self._nodes)
         while len(self._written_at) < count:  # driver-loop: over graph nodes (a graph's first write only)
             self._written_at.append(0)
@@ -1097,6 +1097,7 @@ struct Tape(Movable):
         for r in range(len(leaves)):  # driver-loop: over the written parameters
             bases.append(Int(self._nodes[leaves[r]].value))
             counts.append(self._nodes[leaves[r]].rows * self._nodes[leaves[r]].cols)
+        var views = List[Int]()
         for j in range(count):  # driver-loop: over graph nodes, creation order (a view comes after its source)
             var n = self._nodes[j]
             var words = n.rows * n.cols
@@ -1114,8 +1115,47 @@ struct Tape(Movable):
                     bases.append(Int(n.value))
                     counts.append(words)
                     stamps.append(length)
+                    if len(views) == 0 or views[len(views) - 1] != j:  # (two steps of one parameter: one view)
+                        views.append(j)
                 self._written_at[j] = max(self._written_at[j], length)
                 self._version[j] += 1
+        return views^
+
+    def refresh_views[E: Exec](mut self, mut ex: E, views: List[Int], live: List[Int]) raises:
+        """Audit w1059a: `views` (`written_by_steps`: creation order) keep copies of words a step wrote, and PyTorch's
+        view of a parameter reads the stepped words: the next read of each through one of the nodes `live` (those a
+        handle of the session still names; no other node is read again) finds the new ones. A strided view that
+        nothing else reads through is marked unread, as it was recorded, so its next dense reader fills it and no
+        launch is made for one that is not read again; a copy that a reshape, a detach or another view reads through,
+        a slice's piece and an expansion have no such mark and are filled now, one launch each, sources first. A copy
+        no live node reads is left. Structure alone, over a few views; reached only when a step wrote a parameter
+        some view of which holds a copy, and the graph was used again without a reset."""
+        var direct = List[Bool](length=len(views), fill=False)
+        var through = List[Bool](length=len(views), fill=False)
+        for v in range(len(views) - 1, -1, -1):  # driver-loop: over the copies, a view before its source
+            var at = Int(self._nodes[views[v]].value)
+            var words = self._nodes[views[v]].rows * self._nodes[views[v]].cols
+            for q in range(len(live)):  # driver-loop: over the live handles' nodes
+                var i = live[q]
+                if i == views[v]:
+                    direct[v] = True
+                elif self._pending(i):
+                    # (a view nothing has read densely reads its source's words; a lazy leaf has none)
+                    if self._nodes[i].op != LEAF and _ranges_overlap(Int(self._nodes[i].saved.p0), 1, at, words):
+                        through[v] = True
+                elif _ranges_overlap(Int(self._nodes[i].value), self._nodes[i].rows * self._nodes[i].cols, at, words):
+                    through[v] = True
+            for w in range(v + 1, len(views)):  # driver-loop: over the later copies
+                if (direct[w] or through[w]) and _ranges_overlap(Int(self._nodes[views[w]].saved.p0), 1, at, words):
+                    through[v] = True
+        for v in range(len(views)):  # driver-loop: over the copies, a source before its views
+            var i = views[v]
+            if self._pending(i):
+                continue  # (it holds no copy yet)
+            if through[v] or (direct[v] and not self._strided_view(self._nodes[i])):
+                self._fill_view(ex, i)
+            elif direct[v]:
+                self._nodes[i].saved.i9 = 1
 
     def _vjp_needs[R: BackwardRules](self, n: _Node, edge: Int, k: Int, rules: R) -> Bool:
         """Whether node n's VJP into its operand `edge` needs the value of its input k (k < 0: n's own output) as
