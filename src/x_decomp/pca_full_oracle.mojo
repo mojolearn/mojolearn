@@ -62,19 +62,20 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS:
                            sweep with no rotation converges; the singular
                            values are the flushed roots of the folded column
                            norms of the rotated `R`.
-  `host_pca_fit_full`      `pca_fit_full`, `svd_full.mojo:417`, tall only:
+  `_host_wide_basis`       `_pca_wide_basis`, `svd_full.mojo` (DEVIATION 593,
+                           `n_rows < n_cols`): the transposed single-panel
+                           QR, the Jacobi of `R'` with `wide_rotation` at 64
+                           sweeps and 1e-6, and the stored reflectors
+                           applied to its basis in reverse order. No range
+                           scale, as the device takes none there.
+  `host_pca_fit_full`      `pca_fit_full`, `svd_full.mojo:417`:
                            `pca_full_validate`, `column_mean_kernel`, the
                            unfused `shift_columns_kernel` at `sign = -1`, the
-                           QR, the SVD of `R` with its convergence refusal in
-                           its words, `sign_flip_kernel` on the right basis,
+                           QR and the SVD of `R` (or the wide route) with the
+                           convergence refusal in its words,
+                           `sign_flip_kernel` on the right basis,
                            `diag[i] = S_i^2 / (n_rows - 1)` in Float64 and the
                            shared tail at `singular_scale = n_rows - 1`.
-
-WHAT IS NOT RESTATED, AND IS REFUSED BY NAME: the WIDE route (DEVIATION 593,
-`n_rows < n_cols`: the transposed single-panel QR, the wide rotation at 64
-sweeps and 1e-6, and the reflectors applied to the basis). No fixture of the
-old identity_break (838ad63a2e) was wide, so it would be unmeasured host code; the host fit raises
-instead of hashing something the gate never saw.
 
 THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` (read here through
 `PCA_ORACLE_HOST_SABOTAGE`, the estimators family's one define) folds every
@@ -89,6 +90,7 @@ the old tools/identity_break.py lane `pca-full-whiten` is at 838ad63a2e) is the
 measurement.
 """
 from checks.numerics import ftz, identical_div, identical_mul_add, identical_sqrt
+from core.host_parallel import host_parallelize
 from x_decomp.cells import F32Ptr, svd_rotation_significant
 from x_decomp.eigh_scale import host_es_scale_ptr, host_es_unscale
 from x_decomp.pca_oracle import (
@@ -283,10 +285,10 @@ def _svd_fold_partials(
     )
 
 
-def host_one_sided_jacobi_svd[skip_insignificant: Bool = False](
+def host_one_sided_jacobi_svd[skip_insignificant: Bool = False, wide_rotation: Bool = False](
     mut r: List[Float32], n: Int, max_sweeps: Int, tol: Float32,
 ) -> OneSidedJacobiHostResult:
-    """`one_sided_jacobi_svd_kernel[wide_rotation=False, skip_insignificant]`
+    """`one_sided_jacobi_svd_kernel[wide_rotation, skip_insignificant]`
     replayed serially; `r` is consumed (its columns end as `U * S`)."""
     var v = List[Float32](length=n * n, fill=Float32(0.0))
     for i in range(n):
@@ -307,6 +309,8 @@ def host_one_sided_jacobi_svd[skip_insignificant: Bool = False](
                 var nq_ = ftz(identical_sqrt(aqq))
                 var thresh = ftz(tol * ftz(np_ * nq_))
                 var rotate = abs(apq) > thresh
+                comptime if wide_rotation:  # (a column whose squared norm is flushed to 0 defines no angle)
+                    rotate = rotate and np_ != Float32(0.0) and nq_ != Float32(0.0)
                 comptime if skip_insignificant:
                     # the device kernel's switch (svd_full.mojo,
                     # fix-svdvals-jacobi 2026-11-08): the same test on the
@@ -315,6 +319,10 @@ def host_one_sided_jacobi_svd[skip_insignificant: Bool = False](
                 if rotate:
                     rots += 1
                     var cs = host_jacobi_rotation_cs(app, aqq, apq)
+                    comptime if wide_rotation:  # (theta's square would overflow: its limit, as the device takes)
+                        var delta = ftz(aqq - app)
+                        if abs(delta) > abs(apq) * Float32(2e10):
+                            cs = SIMD[DType.float32, 2](Float32(1.0), ftz(identical_div(apq, delta)))
                     var c = cs[0]
                     var s = cs[1]
                     for k in range(n):
@@ -349,62 +357,124 @@ def host_one_sided_jacobi_svd[skip_insignificant: Bool = False](
 
 
 def host_pca_full_validate(n_rows: Int, n_cols: Int, n_components: Int) raises:
-    """`pca_full_validate` under IDENTICAL, with the wide route refused by
-    name (see the module docstring) after the checks the device makes."""
+    """`pca_full_validate`."""
     if n_cols <= 1:
         raise Error("Parameter n_cols: number of columns cannot be less than two")
     host_pca_validate(n_rows, n_cols, n_components)
-    if n_rows < n_cols:
-        if n_components > n_rows:
-            raise Error("full SVD n_components cannot exceed min(n_samples, n_features)")
-        raise Error(
-            "PCA svd_solver='full' on the CPU: X with fewer rows than columns"
-            " is not implemented on the CPU, so a "
-            + String(n_rows)
-            + " x "
-            + String(n_cols)
-            + " fit is refused; pass svd_solver='covariance_eigh', which"
-            " handles this shape on the CPU"
-        )
+    if n_rows < n_cols and n_components > n_rows:
+        raise Error("full SVD n_components cannot exceed min(n_samples, n_features)")
+
+
+def _converged_or_refuse(svd: OneSidedJacobiHostResult, n: Int, sweeps: Int, tol: Float32) raises:
+    """`svd_of_r`'s refusal, in its words."""
+    if svd.converged:
+        return
+    raise Error(
+        "the one-sided Jacobi SVD did not converge in "
+        + String(sweeps)
+        + " sweeps at n_cols = "
+        + String(n)
+        + ": the last sweep still performed "
+        + String(Float32(svd.last_rots))
+        + " rotations against a tolerance of "
+        + String(tol)
+        + ". The remedy is more sweeps, the same one cuSOLVER's syevj"
+        " has. An unconverged decomposition is not returned as if it"
+        " were one; check the input for NaN or infinity."
+    )
+
+
+def _host_transpose(a: List[Float32], rows: Int, cols: Int) -> List[Float32]:
+    """`_wide_transpose_kernel`: `rows x cols` as `cols x rows`."""
+    var turned = List[Float32](length=rows * cols, fill=Float32(0.0))
+    for t in range(rows * cols):
+        turned[(t % cols) * rows + t // cols] = a[t]
+    return turned^
+
+
+def _host_apply_q(packed: List[Float32], r: List[Float32], mut basis: List[Float32], m: Int, n: Int):
+    """`_wide_apply_q_kernel`: the reflectors `packed` holds (`n x m`), the last one first, applied to each column of the
+    `n x m` `basis`. The columns are independent, one task each."""
+    var b = basis.unsafe_ptr()
+
+    def column(c: Int) {imm packed, imm r, imm b, imm m, imm n}:
+        var partials = List[Float32](length=QR_TPB, fill=Float32(0.0))
+        for jj in range(m):
+            var j = m - 1 - jj
+            var rjj = r[j * m + j]
+            if rjj == Float32(0.0):
+                continue
+            # `qr_reflector_u1`, `qr_reflector_tau`
+            var ajj = ftz(packed[j * m + j])
+            var u1 = ftz(ajj - rjj)
+            var s = Float32(-1.0) if ajj >= Float32(0.0) else Float32(1.0)
+            var tau = ftz(identical_div(ftz(ftz(-s) * u1), abs(rjj)))
+            for t in range(QR_TPB):
+                var acc = Float32(0.0)
+                var row = j + 1 + t
+                while row < n:
+                    acc = ftz(identical_mul_add(packed[row * m + j], b[unsafe_offset=row * m + c], acc))
+                    row += QR_TPB
+                partials[t] = acc
+            var head = b[unsafe_offset=j * m + c]
+            var td = ftz(tau * ftz(head + host_halving_sum(partials)))
+            b[unsafe_offset=j * m + c] = ftz(head - td)
+            for row in range(j + 1, n):
+                b[unsafe_offset=row * m + c] = ftz(identical_mul_add(-td, packed[row * m + j], b[unsafe_offset=row * m + c]))
+
+    host_parallelize(column, m, 4 * m * m * n)
+    _ = len(basis)  # written through its pointer above
+
+
+def _host_wide_basis(centered: List[Float32], m: Int, n: Int, mut singular: List[Float32]) raises -> List[Float32]:
+    """`_pca_wide_basis`: the right singular vectors of a wide `m x n` matrix, `n x m` (vector `i` in column `i`; the
+    device's basis has `n - m` more columns, which nothing reads), and its `m` singular values. The transpose is factored
+    in one panel, X' = Q R, and R' = U S V' gives X = U S (Q V)'."""
+    var packed = _host_transpose(centered, m, n)
+    var r = List[Float32](length=m * m, fill=Float32(0.0))
+    host_qr_panel_slice(packed, r, n, m, 1, 0)
+    var turned = _host_transpose(r, m, m)
+    var svd = host_one_sided_jacobi_svd[wide_rotation=True](turned, m, 64, Float32(1e-6))
+    _converged_or_refuse(svd, m, 64, Float32(1e-6))
+    var basis = List[Float32](length=n * m, fill=Float32(0.0))
+    for i in range(m * m):  # `_wide_seed_kernel`
+        basis[i] = svd.v[i]
+    _host_apply_q(packed, r, basis, m, n)
+    singular = svd.s.copy()
+    return basis^
 
 
 def host_pca_fit_full(
     x: List[Float32], n_rows: Int, n_cols: Int, n_components: Int,
 ) raises -> PCAHostFit:
-    """`pca_fit_full` without the DeviceContext, tall matrices only."""
+    """`pca_fit_full` without the DeviceContext."""
     host_pca_full_validate(n_rows, n_cols, n_components)
     var mu = host_column_mean_launch(x, n_rows, n_cols)
     var centered = host_shift_columns(x, mu, n_rows, n_cols, Float32(-1.0))
-    # the device's power-of-two range scale (x_decomp/eigh_scale.mojo)
-    var fac = host_es_scale_ptr(F32Ptr(unsafe_from_address=Int(centered.unsafe_ptr())), n_rows * n_cols)
-    var r = host_qr_factor(centered, n_rows, n_cols)
-    var svd = host_one_sided_jacobi_svd(r, n_cols, JACOBI_SWEEPS, Float32(JACOBI_TOL))
-    host_es_unscale(svd.s, fac)
-    if not svd.converged:
-        raise Error(
-            "the one-sided Jacobi SVD did not converge in "
-            + String(JACOBI_SWEEPS)
-            + " sweeps at n_cols = "
-            + String(n_cols)
-            + ": the last sweep still performed "
-            + String(Float32(svd.last_rots))
-            + " rotations against a tolerance of "
-            + String(Float32(JACOBI_TOL))
-            + ". The remedy is more sweeps, the same one cuSOLVER's syevj"
-            " has. An unconverged decomposition is not returned as if it"
-            " were one; check the input for NaN or infinity."
-        )
-    var vecs32 = svd.v.copy()
-    host_sign_flip(vecs32, n_cols)
+    var count = min(n_rows, n_cols)  # the singular values, and the basis' columns
+    var vecs32: List[Float32]
+    var singular = List[Float32]()
+    if n_rows < n_cols:
+        vecs32 = _host_wide_basis(centered, n_rows, n_cols, singular)
+    else:
+        # the device's power-of-two range scale (x_decomp/eigh_scale.mojo)
+        var fac = host_es_scale_ptr(F32Ptr(unsafe_from_address=Int(centered.unsafe_ptr())), n_rows * n_cols)
+        var r = host_qr_factor(centered, n_rows, n_cols)
+        var svd = host_one_sided_jacobi_svd(r, n_cols, JACOBI_SWEEPS, Float32(JACOBI_TOL))
+        host_es_unscale(svd.s, fac)
+        _converged_or_refuse(svd, n_cols, JACOBI_SWEEPS, Float32(JACOBI_TOL))
+        singular = svd.s.copy()
+        vecs32 = svd.v.copy()
+    host_sign_flip(vecs32, n_cols, count)
     var denom = Float64(n_rows - 1)
     var diag = List[Float64]()
-    for i in range(n_cols):
-        var sv = Float64(svd.s[i])
+    for i in range(count):
+        var sv = Float64(singular[i])
         diag.append(sv * sv / denom)
     var vecs = List[Float64]()
-    for i in range(n_cols * n_cols):
+    for i in range(n_cols * count):
         vecs.append(Float64(vecs32[i]))
     var result = host_order_truncate_spectrum(
-        diag, vecs, n_cols, n_components, n_rows - 1
+        diag, vecs, n_cols, n_components, n_rows - 1, count
     )
     return PCAHostFit(result^, mu^)

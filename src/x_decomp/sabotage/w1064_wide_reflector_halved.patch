@@ -1,0 +1,20 @@
+diff --git a/x_decomp/svd_full.mojo b/x_decomp/svd_full.mojo
+--- a/x_decomp/svd_full.mojo
++++ b/x_decomp/svd_full.mojo
+@@ -610,5 +610,5 @@
+             var head = basis.unsafe_load(j * n + c)
+             var tail = fold_and_broadcast[QR_TPB](acc)
+-            var td = ftz(tau * ftz(head + tail))
++            var td = ftz(Float32(0.5) * tau * ftz(head + tail))  # SABOTAGE w1064-wide-reflector-halved: half of each reflection
+             if tid == 0:
+                 basis.unsafe_store(j * n + c, ftz(head - td))
+diff --git a/x_decomp/pca_full_oracle.mojo b/x_decomp/pca_full_oracle.mojo
+--- a/x_decomp/pca_full_oracle.mojo
++++ b/x_decomp/pca_full_oracle.mojo
+@@ -418,5 +418,5 @@
+                 partials[t] = acc
+             var head = b[unsafe_offset=j * m + c]
+-            var td = ftz(tau * ftz(head + host_halving_sum(partials)))
++            var td = ftz(Float32(0.5) * tau * ftz(head + host_halving_sum(partials)))  # SABOTAGE w1064-wide-reflector-halved: half of each reflection
+             b[unsafe_offset=j * m + c] = ftz(head - td)
+             for row in range(j + 1, n):
