@@ -2364,16 +2364,16 @@ def _own_tail_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, upper: Bool) ->
         return cont_beta_ask[DIST](x, s1, s2, s3, upper, D_BETA_VALUE)
 
 
-def cont_has_beta(dist: Int) -> Bool:
+def cont_has_asks(dist: Int) -> Bool:
     """(compile time) The laws whose tails, far logarithms (and ncf's density) are the asks of one site in an Apple kernel
-    (`cont_beta_ask`): each holds the incomplete beta."""
+    (`cont_beta_ask`): ncf holds the incomplete beta there, nct its one integral."""
     return dist == CONT_NCT or dist == CONT_NCF
 
 
 @always_inline
 def cont_beta_ask[DIST: Int, GIVEN: Bool = False](x: D64, s1: D64, s2: D64, s3: D64, upper: Bool, ask: Int,
                                                   norm: D64 = D64_ZERO) -> D64:
-    """A law of `cont_has_beta` in an Apple kernel, ONE SITE for what a caller reads of it at x (audit w953b): its lower or `upper`
+    """A law of `cont_has_asks` in an Apple kernel, ONE SITE for what a caller reads of it at x (audit w953b): its lower or `upper`
     tail inside the support (D_BETA_VALUE), that tail's logarithm where it is below 1e-300 (D_BETA_FAR), and ncf's log density at
     any x (D_BETA_FRONT). GIVEN: `norm` is nct's second word of `nct_norms` (ncf has none)."""
     comptime if DIST == CONT_NCT:
@@ -2497,7 +2497,7 @@ def _noncentral_log_side[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, upper: Bo
     var side = upper
     var other = False
     var v = D64_ZERO
-    comptime if cont_has_beta(DIST):
+    comptime if cont_has_asks(DIST):
         var ask = D_BETA_VALUE
         for _ in range(3):  # small-loop(two tails of one value, and the last one's far logarithm)
             v = cont_beta_ask[DIST](x, s1, s2, s3, side, ask)

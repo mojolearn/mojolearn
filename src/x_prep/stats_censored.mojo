@@ -24,8 +24,8 @@ from core.d64_words import (
     dneg, dsub, dto_f32,
 )
 from core.law_codes import (
-    LAW_NCF, LAW_NCT, ST_MORE, ST_NORM, dist_fourth, law_far_is_tail, law_has_beta, law_has_site, law_has_word, law_log_is_of_tail,
-    law_row, law_tail_is_log,
+    LAW_NCF, LAW_NCT, ST_MORE, ST_NORM, dist_fourth, law_far_is_tail, law_has_asks, law_has_site, law_has_word, law_is_stable,
+    law_log_is_of_tail, law_row, law_tail_is_log,
 )
 from core.law_table import (
     _FAR_LEAST, _std_far_done, LawTable, dist_loc, law_log_beside, law_log_is_high, law_tail_is_lost,
@@ -124,14 +124,14 @@ def _beside_term[T: LawTable, DIST: Int, SINGLE: Bool = False](low: D64, high: D
 
 def _asked_at_one_site(dist: Int) -> Bool:
     """(compile time) The laws whose reads in an Apple kernel are the asks of one function: the six standard ones and those of the
-    further ones that hold the incomplete beta (nct, ncf, betaprime, jf_skew_t, rdist, semicircular; audit w953b) or are asked
-    through `site_ask` (von Mises on the circle and on a line, truncnorm, exponnorm; lane w953 round 5)."""
-    return dist < ST_MORE or law_has_beta(law_row(dist)) or law_has_site(law_row(dist))
+    further ones of `law_has_asks` (nct, ncf, betaprime, jf_skew_t, rdist, semicircular, audit w953b; levy_stable and landau, lane
+    w1002) or that are asked through `site_ask` (von Mises on the circle and on a line, truncnorm, exponnorm; lane w953 round 5)."""
+    return dist < ST_MORE or law_has_asks(law_row(dist)) or law_has_site(law_row(dist))
 
 
 def _density_at_the_site(dist: Int) -> Bool:
     """(compile time) Those of them whose log density is an ask too."""
-    return dist < ST_MORE or law_row(dist) == LAW_NCF
+    return dist < ST_MORE or law_row(dist) == LAW_NCF or law_is_stable(law_row(dist))
 
 
 @always_inline
@@ -140,11 +140,11 @@ def _law_ask[T: LawTable, DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, word: D6
     """What `_one_site_term` reads of a law of `_asked_at_one_site`, ONE SITE IN AN APPLE KERNEL for what a caller reads of it at x
     (core/contin_d64.mojo's module note; core/law_table.mojo `LawTable`; `word`: `censored_block`'s, formed once a block).
     A standard law's `tail_ask` (core/law_six.mojo `_std_tail_ask`).
-    A law of `law_has_beta`, `beta_ask` (`word` nct's second word of `nct_norms`, which the other laws do not read):
+    A law of `law_has_asks`, `beta_ask` (`word` nct's second word of `nct_norms`, which the other laws do not read):
       D_BETA_VALUE  its lower or upper (`side`) tail, at any x; for `log` the tail of `side` that the logarithm of the
                     tail `asked` is read from, inside the support;
       D_BETA_FAR    the logarithm of the tail of `side` where it is below 1e-300;
-      D_BETA_FRONT  ncf's log density.
+      D_BETA_FRONT  the log density of ncf and the stable laws.
     `done` where the word is the logarithm asked for already (jf_skew_t's leading power). The betaprime and jf_skew_t logarithm
     is `d_log_beta_lower`'s of the tail asked for, so both its reads are of the shapes in that tail's order.
     A law of `law_has_site`, `site_ask` (`word` its `LawTable.word`, 0 for exponnorm):
@@ -244,7 +244,9 @@ def _one_site_term[T: LawTable, DIST: Int, SINGLE: Bool = False](low: D64, high:
                 if far:
                     ask = D_BETA_FAR
                     continue
-                return sd_log1p(dneg(v)) if other else dlog(v)
+                # (-0 as +0, as every law's own logarithm ends: where the other tail is 0 the sum was -0 here and +0 in the other
+                # columns, a word of goodness_of_fit's samples; lane w1002)
+                return dadd(sd_log1p(dneg(v)) if other else dlog(v), D64_ZERO)
         if leg == 0:
             if dgt(v, D64_HALF):
                 upper = True
