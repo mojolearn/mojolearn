@@ -23,13 +23,13 @@
       "params": [
         {
           "name": "loss", "type": "enum", "default": "squared_error",
-          "spellings": {"squared_error": 0},
-          "refused": {"poisson": "NotImplementedError: mojolearn MLPRegressor: loss='poisson' is not implemented: the training minimizes the squared error; use loss='squared_error'"},
+          "pack": {"fit_option": 3},
+          "spellings": {"squared_error": 0, "poisson": 1},
           "enum_text": "ValueError: The 'loss' parameter of MLPRegressor must be a str among {'poisson', 'squared_error'}. Got {repr} instead.",
           "kind_texts": ["ValueError: The 'loss' parameter of MLPRegressor must be a str among {'poisson', 'squared_error'}. Got {repr} instead.", "ValueError: The 'loss' parameter of MLPRegressor must be a str among {'poisson', 'squared_error'}. Got {repr} instead.", "ValueError: The 'loss' parameter of MLPRegressor must be a str among {'poisson', 'squared_error'}. Got {repr} instead.", "", "ValueError: The 'loss' parameter of MLPRegressor must be a str among {'poisson', 'squared_error'}. Got {repr} instead."],
-          "note": "w520-s2 (scikit-learn 1.9's MLPRegressor loss): the squared error is the one loss the training minimizes; 'poisson' is refused by name",
+          "note": "w520-s2, lane w987 (scikit-learn 1.8's MLPRegressor loss): the fit option word 3; 1 'poisson' is sequence/mlp.mojo LOSS_POISSON with the output activation ACT_EXP",
           "stage": "fit", "value": "str",
-          "doc": "The loss minimized: 'squared_error' (the only one implemented; 'poisson' is refused)."
+          "doc": "The loss minimized: 'squared_error' (half the mean squared error) or 'poisson' (half the Poisson deviance, for counts and rates `y` >= 0), whose network ends in an exponential, so predictions are positive and `out_activation_` is 'exp'. Every solver and every `operand_format` takes both."
         },
         {
           "name": "device",
@@ -53,19 +53,19 @@
           "type": "enum",
           "default": "adam",
           "pack": {"word": 2},
-          "spellings": {"adam": 0, "sgd": 1},
-          "refused": {"lbfgs": "NotImplementedError: solver='lbfgs' is not implemented (adam and sgd are)"},
-          "enum_text": "solver must be one of ['adam', 'sgd']",
+          "spellings": {"adam": 0, "sgd": 1, "lbfgs": 2},
+          "note": "lane w987 (scikit-learn 1.8 _fit_lbfgs): word 2 'lbfgs' runs sequence/mlp_lbfgs.mojo over the library's one L-BFGS (x_linear/lbfgs.mojo, x_linear/lbfgs_device.mojo), in every operand_format",
+          "enum_text": "solver must be one of ['adam', 'lbfgs', 'sgd']",
           "kind_texts": [
-            "solver must be one of ['adam', 'sgd']",
-            "solver must be one of ['adam', 'sgd']",
-            "solver must be one of ['adam', 'sgd']",
+            "solver must be one of ['adam', 'lbfgs', 'sgd']",
+            "solver must be one of ['adam', 'lbfgs', 'sgd']",
+            "solver must be one of ['adam', 'lbfgs', 'sgd']",
             "",
-            "solver must be one of ['adam', 'sgd']"
+            "solver must be one of ['adam', 'lbfgs', 'sgd']"
           ],
           "stage": "fit",
           "value": "str",
-          "doc": "Optimizer. 'lbfgs' raises `NotImplementedError`."
+          "doc": "Optimizer: 'adam' and 'sgd' take a step a minibatch; 'lbfgs' minimizes the loss of all rows at once by limited-memory BFGS (ten correction pairs, a backtracking line search), often the better choice for a small dataset. It stops when the largest absolute gradient is at most `tol`, after `max_iter` iterations, when more than `max_fun` evaluations of the loss were made, or when a step no longer lowers the loss. With 'lbfgs', `n_iter_` counts its iterations and `loss_curve_` holds the loss after each; `batch_size`, `shuffle`, `early_stopping` and the learning-rate, momentum and Adam parameters have no effect, as in scikit-learn, and `partial_fit` raises AttributeError. All rows are one batch, so their activations are in memory together."
         },
         {
           "name": "activation",
@@ -116,14 +116,14 @@
         },
         {
           "name": "warm_start",
-          "type": "refuse_unless_default",
-          "refuse_if": "truthy",
+          "type": "truthy",
           "default": false,
-          "refuse_text": "NotImplementedError: warm_start=True is not implemented",
+          "pack": {"fit_option": 2},
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
           "value": "bool",
-          "doc": "Must be False; True raises `NotImplementedError`."
+          "note": "lane w987 (scikit-learn 1.8 BaseMultilayerPerceptron._fit first_pass): the fit option word 2, read once per fit by training/mlp_member.mojo (WARM START); the class check: core/member_partial_classes.mojo member_warm_same_classes",
+          "doc": "When True, a `fit` after the first starts from the fitted weights instead of new random ones. `loss_curve_`, `t_`, `best_loss_` and the count of epochs without improvement go on from the previous fit; `n_iter_` counts this fit's epochs; the optimizer starts anew (no momentum or Adam moments, the first learning rate). The shuffled orders go on too: they are the ones one longer fit would use, so with solver='sgd', momentum=0 and a constant learning rate two fits of k epochs give the weights of one fit of 2k, bit for bit. After solver='lbfgs' only the weights are carried. The features, hidden layers and outputs (for a classifier, the classes) must be the previous fit's, else ValueError."
         },
         {
           "name": "verbose",
@@ -427,12 +427,23 @@
         },
         {
           "name": "max_fun",
-          "type": "ignored",
+          "type": "number",
+          "truncate": true,
           "default": 15000,
-          "kind_texts": ["", "", "", "", ""],
+          "pack": {"fit_option": 4},
+          "text_read": "int",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ],
+          "min": {"value": 1.0, "inclusive": true, "text": "ValueError: The 'max_fun' parameter of {estimator} must be an int in the range [1, inf). Got {repr} instead."},
           "stage": "fit",
           "value": "int",
-          "doc": "Accepted for compatibility (lbfgs only); unused."
+          "note": "lane w987: the fit option word 4, read by training/mlp_member.mojo with solver='lbfgs' only",
+          "doc": "The most evaluations of the loss solver='lbfgs' may make (at least 1): the fit stops after the iteration that passes it. Read only with that solver."
         },
         {
           "name": "operand_format",
@@ -455,23 +466,23 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "self", "note": "w520-s2 (scikit-learn 1.9's fit(X, y, sample_weight=None)): a given sample_weight is refused in words by the member (training/mlp_member.mojo `_train`: the training weighs every row alike)"},
-        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "self", "note": "lane w987 (scikit-learn 1.8's fit(X, y, sample_weight=None)): a batch's loss and gradients over its weights' sum, a weighted early-stopping score (sequence/mlp.mojo, the Poisson loss and sample weights)"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]", "output_dtype_from_block": true, "note": "lane w972: a model built with operand_format='float64' answers float64 rows (training/mlp_member.mojo A WIDE STATE: OUTPUTS says MEMBER_F64); every other model float32"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64"}
       ],
       "attributes": [
-        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of epochs run."},
-        {"name": "loss_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Loss of the last epoch."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of epochs run (with solver='lbfgs', of iterations; after a `warm_start=True` refit, by that fit alone)."},
+        {"name": "loss_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Loss of the last epoch (with solver='lbfgs', of the fitted weights)."},
         {"name": "best_loss_", "block": "FAMILY+12", "none_when_empty": true, "shape": "scalar", "dtype": "F64", "note": "lane w698: a view of SCALARS[2] (training/mlp_member.mojo _BLOCK_BEST_LOSS), rows 0 (None) after an early-stopped fit", "doc": "Lowest loss seen; None after a fit with `early_stopping=True` (see `best_validation_score_`)."},
         {"name": "validation_scores_", "container": "list", "item_types": ["float"], "block": "FAMILY+10", "none_when_empty": true, "shape": "[i]", "dtype": "F64", "note": "lane w698: training/mlp_member.mojo _BLOCK_VAL_SCORES; saved with the model", "doc": "With `early_stopping=True`, the score of the held-out rows after each epoch: the R^2. None without it."},
         {"name": "best_validation_score_", "block": "FAMILY+11", "none_when_empty": true, "shape": "scalar", "dtype": "F64", "note": "lane w698: a view of SCALARS[2] (training/mlp_member.mojo _BLOCK_BEST_SCORE) after an early-stopped fit, else rows 0 (None)", "doc": "With `early_stopping=True`, the best of `validation_scores_`: the epoch whose parameters the model keeps. None without it."},
         {"name": "t_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of training samples seen."},
-        {"name": "loss_curve_", "container": "list", "item_types": ["float"], "block": "FAMILY+9", "shape": "[i]", "dtype": "F32", "dtype_from_block": true, "note": "lane P3 M-MLPSEQ: the member's history block (training/mlp_member.mojo _BLOCK_HISTORY), as Python keeps loss_curve_: the fit's curve, then one loss more per continued partial_fit (block FAMILY+2 holds this call's losses only: the door appends them to its own list)", "doc": "Loss of every epoch."},
+        {"name": "loss_curve_", "container": "list", "item_types": ["float"], "block": "FAMILY+9", "shape": "[i]", "dtype": "F32", "dtype_from_block": true, "note": "lane P3 M-MLPSEQ: the member's history block (training/mlp_member.mojo _BLOCK_HISTORY), as Python keeps loss_curve_: the fit's curve, then one loss more per continued partial_fit (block FAMILY+2 holds this call's losses only: the door appends them to its own list)", "doc": "Loss of every epoch (with solver='lbfgs', after every iteration; the starting loss alone when it ran none)."},
         {"name": "coefs_", "block": "FAMILY+16", "list": {"count_at": 8, "step": 2}, "note": "lane P3 M-MLPSEQ: item l is the member's view of layer l's weights (training/mlp_member.mojo _BLOCK_LAYERS + 2 l), n_in x n_out; the count is SCALARS[8], the weight-layer count", "shape": "[a,b]", "dtype": "F32", "dtype_from_block": true, "doc": "Weight matrix of each layer, (n_in, n_out): float32, or float64 for a model built with operand_format='float64'."},
         {"name": "intercepts_", "block": "FAMILY+17", "list": {"count_at": 8, "step": 2}, "note": "lane P3 M-MLPSEQ: item l is the member's view of layer l's bias (_BLOCK_LAYERS + 2 l + 1), 1 x n_out", "shape": "[b]", "dtype": "F32", "dtype_from_block": true, "doc": "Bias vector of each layer: float32, or float64 for a model built with operand_format='float64'."},
         {"name": "n_layers_", "block": "FAMILY+1", "block_dim": "cols", "note": "lane P3 M-MLPSEQ: the column count of the layer-width block (input, hidden..., output), the door's n_layers_ (old door member_mlp_boundary_door _mlp_pack_head)", "shape": "scalar", "dtype": "I64", "doc": "Number of layers, input and output included."},
-        {"name": "out_activation_", "block": "FAMILY+8", "text_codes": ["identity", "logistic", "tanh", "relu", "softmax"], "note": "lane P3 M-MLPSEQ: the code of SCALARS[4] in a 1 x 1 block (training/mlp_member.mojo _BLOCK_OUT_ACT), printed as sequence/xseq_neural_run.mojo xseq_run_mlp_out_name names it", "shape": "scalar", "dtype": "text", "doc": "Output activation."},
+        {"name": "out_activation_", "block": "FAMILY+8", "text_codes": ["identity", "logistic", "tanh", "relu", "softmax", "exp"], "note": "lane P3 M-MLPSEQ: the code of SCALARS[4] in a 1 x 1 block (training/mlp_member.mojo _BLOCK_OUT_ACT), printed as sequence/xseq_neural_run.mojo xseq_run_mlp_out_name names it", "shape": "scalar", "dtype": "text", "doc": "Output activation."},
         {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+7", "shape": "[2]", "dtype": "F64", "note": "lane cfix-g: the member's float64 (iterations, milliseconds) block from the three record words of FAMILY+6 (sequence/fit_loop_words.mojo fit_loop_ms_words), the Python door's tuple; FAMILY+6 itself is 3 int64 words with nanoseconds", "doc":"The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last."},
         {"name": "n_outputs_", "shape_query": "outputs", "shape": "scalar", "dtype": "I64", "doc": "Number of outputs."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of input features."}
@@ -532,19 +543,19 @@
           "type": "enum",
           "default": "adam",
           "pack": {"word": 2},
-          "spellings": {"adam": 0, "sgd": 1},
-          "refused": {"lbfgs": "NotImplementedError: solver='lbfgs' is not implemented (adam and sgd are)"},
-          "enum_text": "solver must be one of ['adam', 'sgd']",
+          "spellings": {"adam": 0, "sgd": 1, "lbfgs": 2},
+          "note": "lane w987 (scikit-learn 1.8 _fit_lbfgs): word 2 'lbfgs' runs sequence/mlp_lbfgs.mojo over the library's one L-BFGS (x_linear/lbfgs.mojo, x_linear/lbfgs_device.mojo), in every operand_format",
+          "enum_text": "solver must be one of ['adam', 'lbfgs', 'sgd']",
           "kind_texts": [
-            "solver must be one of ['adam', 'sgd']",
-            "solver must be one of ['adam', 'sgd']",
-            "solver must be one of ['adam', 'sgd']",
+            "solver must be one of ['adam', 'lbfgs', 'sgd']",
+            "solver must be one of ['adam', 'lbfgs', 'sgd']",
+            "solver must be one of ['adam', 'lbfgs', 'sgd']",
             "",
-            "solver must be one of ['adam', 'sgd']"
+            "solver must be one of ['adam', 'lbfgs', 'sgd']"
           ],
           "stage": "fit",
           "value": "str",
-          "doc": "Optimizer. 'lbfgs' raises `NotImplementedError`."
+          "doc": "Optimizer: 'adam' and 'sgd' take a step a minibatch; 'lbfgs' minimizes the loss of all rows at once by limited-memory BFGS (ten correction pairs, a backtracking line search), often the better choice for a small dataset. It stops when the largest absolute gradient is at most `tol`, after `max_iter` iterations, when more than `max_fun` evaluations of the loss were made, or when a step no longer lowers the loss. With 'lbfgs', `n_iter_` counts its iterations and `loss_curve_` holds the loss after each; `batch_size`, `shuffle`, `early_stopping` and the learning-rate, momentum and Adam parameters have no effect, as in scikit-learn, and `partial_fit` raises AttributeError. All rows are one batch, so their activations are in memory together."
         },
         {
           "name": "activation",
@@ -595,14 +606,14 @@
         },
         {
           "name": "warm_start",
-          "type": "refuse_unless_default",
-          "refuse_if": "truthy",
+          "type": "truthy",
           "default": false,
-          "refuse_text": "NotImplementedError: warm_start=True is not implemented",
+          "pack": {"fit_option": 2},
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
           "value": "bool",
-          "doc": "Must be False; True raises `NotImplementedError`."
+          "note": "lane w987 (scikit-learn 1.8 BaseMultilayerPerceptron._fit first_pass): the fit option word 2, read once per fit by training/mlp_member.mojo (WARM START); the class check: core/member_partial_classes.mojo member_warm_same_classes",
+          "doc": "When True, a `fit` after the first starts from the fitted weights instead of new random ones. `loss_curve_`, `t_`, `best_loss_` and the count of epochs without improvement go on from the previous fit; `n_iter_` counts this fit's epochs; the optimizer starts anew (no momentum or Adam moments, the first learning rate). The shuffled orders go on too: they are the ones one longer fit would use, so with solver='sgd', momentum=0 and a constant learning rate two fits of k epochs give the weights of one fit of 2k, bit for bit. After solver='lbfgs' only the weights are carried. The features, hidden layers and outputs (for a classifier, the classes) must be the previous fit's, else ValueError."
         },
         {
           "name": "verbose",
@@ -890,12 +901,23 @@
         },
         {
           "name": "max_fun",
-          "type": "ignored",
+          "type": "number",
+          "truncate": true,
           "default": 15000,
-          "kind_texts": ["", "", "", "", ""],
+          "pack": {"fit_option": 4},
+          "text_read": "int",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ],
+          "min": {"value": 1.0, "inclusive": true, "text": "ValueError: The 'max_fun' parameter of {estimator} must be an int in the range [1, inf). Got {repr} instead."},
           "stage": "fit",
           "value": "int",
-          "doc": "Accepted for compatibility (lbfgs only); unused."
+          "note": "lane w987: the fit option word 4, read by training/mlp_member.mojo with solver='lbfgs' only",
+          "doc": "The most evaluations of the loss solver='lbfgs' may make (at least 1): the fit stops after the iteration that passes it. Read only with that solver."
         },
         {
           "name": "operand_format",
@@ -918,8 +940,8 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self", "note": "w520-s2 (scikit-learn 1.9's fit(X, y, sample_weight=None)): a given sample_weight is refused in words by the member (training/mlp_member.mojo `_train`)"},
-        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "classes:labels[k]?"], "output": "self"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self", "note": "lane w987 (scikit-learn 1.8's fit(X, y, sample_weight=None)): a batch's loss and gradients over its weights' sum, a weighted early-stopping score (sequence/mlp.mojo, the Poisson loss and sample weights)"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?", "classes:labels[k]?"], "output": "self", "note": "lane w987: scikit-learn 1.8's order, partial_fit(X, y, sample_weight=None, classes=None); classes was third"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts","inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "output_dtype_from_block": true, "note": "lane w972: a model built with operand_format='float64' answers float64 rows (training/mlp_member.mojo A WIDE STATE); every other model float32"},
         {"name": "predict_log_proba", "op": "PREDICT_PROBA", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "output_dtype_from_block": true, "size_as": "predict_proba", "doc": "The natural log of predict_proba(X), shape (n_samples, n_classes), columns in the order of classes_; -inf where a probability is 0. float32, or float64 for a model built with operand_format='float64'. Raises NotFittedError before fit.", "note": "w520-s2 (scikit-learn's MLPClassifier.predict_log_proba): query 1 is training/mlp_member.mojo MLP_QUERY_LOG_PROBA, the forward's probabilities then the core's soft-float log (`_log_in_place`)"},
@@ -927,22 +949,22 @@
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Sorted class labels."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of epochs run."},
-        {"name": "loss_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Loss of the last epoch."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of epochs run (with solver='lbfgs', of iterations; after a `warm_start=True` refit, by that fit alone)."},
+        {"name": "loss_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Loss of the last epoch (with solver='lbfgs', of the fitted weights)."},
         {"name": "best_loss_", "block": "FAMILY+12", "none_when_empty": true, "shape": "scalar", "dtype": "F64", "note": "lane w698: a view of SCALARS[2] (training/mlp_member.mojo _BLOCK_BEST_LOSS), rows 0 (None) after an early-stopped fit", "doc": "Lowest loss seen; None after a fit with `early_stopping=True` (see `best_validation_score_`)."},
         {"name": "validation_scores_", "container": "list", "item_types": ["float"], "block": "FAMILY+10", "none_when_empty": true, "shape": "[i]", "dtype": "F64", "note": "lane w698: training/mlp_member.mojo _BLOCK_VAL_SCORES; saved with the model", "doc": "With `early_stopping=True`, the score of the held-out rows after each epoch: the accuracy. None without it."},
         {"name": "best_validation_score_", "block": "FAMILY+11", "none_when_empty": true, "shape": "scalar", "dtype": "F64", "note": "lane w698: a view of SCALARS[2] (training/mlp_member.mojo _BLOCK_BEST_SCORE) after an early-stopped fit, else rows 0 (None)", "doc": "With `early_stopping=True`, the best of `validation_scores_`: the epoch whose parameters the model keeps. None without it."},
         {"name": "t_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of training samples seen."},
-        {"name": "loss_curve_", "container": "list", "item_types": ["float"], "block": "FAMILY+9", "shape": "[i]", "dtype": "F32", "dtype_from_block": true, "note": "lane P3 M-MLPSEQ: the member's history block (training/mlp_member.mojo _BLOCK_HISTORY), as Python keeps loss_curve_: the fit's curve, then one loss more per continued partial_fit (block FAMILY+2 holds this call's losses only: the door appends them to its own list)", "doc": "Loss of every epoch."},
+        {"name": "loss_curve_", "container": "list", "item_types": ["float"], "block": "FAMILY+9", "shape": "[i]", "dtype": "F32", "dtype_from_block": true, "note": "lane P3 M-MLPSEQ: the member's history block (training/mlp_member.mojo _BLOCK_HISTORY), as Python keeps loss_curve_: the fit's curve, then one loss more per continued partial_fit (block FAMILY+2 holds this call's losses only: the door appends them to its own list)", "doc": "Loss of every epoch (with solver='lbfgs', after every iteration; the starting loss alone when it ran none)."},
         {"name": "coefs_", "block": "FAMILY+16", "list": {"count_at": 8, "step": 2}, "note": "lane P3 M-MLPSEQ: item l is the member's view of layer l's weights (training/mlp_member.mojo _BLOCK_LAYERS + 2 l), n_in x n_out; the count is SCALARS[8], the weight-layer count", "shape": "[a,b]", "dtype": "F32", "dtype_from_block": true, "doc": "Weight matrix of each layer, (n_in, n_out): float32, or float64 for a model built with operand_format='float64'."},
         {"name": "intercepts_", "block": "FAMILY+17", "list": {"count_at": 8, "step": 2}, "note": "lane P3 M-MLPSEQ: item l is the member's view of layer l's bias (_BLOCK_LAYERS + 2 l + 1), 1 x n_out", "shape": "[b]", "dtype": "F32", "dtype_from_block": true, "doc": "Bias vector of each layer: float32, or float64 for a model built with operand_format='float64'."},
         {"name": "n_layers_", "block": "FAMILY+1", "block_dim": "cols", "note": "lane P3 M-MLPSEQ: the column count of the layer-width block (input, hidden..., output), the door's n_layers_ (old door member_mlp_boundary_door _mlp_pack_head)", "shape": "scalar", "dtype": "I64", "doc": "Number of layers, input and output included."},
-        {"name": "out_activation_", "block": "FAMILY+8", "text_codes": ["identity", "logistic", "tanh", "relu", "softmax"], "note": "lane P3 M-MLPSEQ: the code of SCALARS[4] in a 1 x 1 block (training/mlp_member.mojo _BLOCK_OUT_ACT), printed as sequence/xseq_neural_run.mojo xseq_run_mlp_out_name names it", "shape": "scalar", "dtype": "text", "doc": "Output activation."},
+        {"name": "out_activation_", "block": "FAMILY+8", "text_codes": ["identity", "logistic", "tanh", "relu", "softmax", "exp"], "note": "lane P3 M-MLPSEQ: the code of SCALARS[4] in a 1 x 1 block (training/mlp_member.mojo _BLOCK_OUT_ACT), printed as sequence/xseq_neural_run.mojo xseq_run_mlp_out_name names it", "shape": "scalar", "dtype": "text", "doc": "Output activation."},
         {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+7", "shape": "[2]", "dtype": "F64", "note": "lane cfix-g: the member's float64 (iterations, milliseconds) block from the three record words of FAMILY+6 (sequence/fit_loop_words.mojo fit_loop_ms_words), the Python door's tuple; FAMILY+6 itself is 3 int64 words with nanoseconds", "doc":"The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last."},
         {"name": "n_outputs_", "shape_query": "outputs", "shape": "scalar", "dtype": "I64", "doc": "Number of outputs."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of input features."}
       ]
     }
   ],
-  "stages": "MLPClassifier (audit afam1-g): its door resolves the route (device, then numeric_mode) BEFORE `_mlp_check` (bindings/member_mlp_boundary_door.mojo:843 `label_route`, after y's rank check), so its numeric_mode is the FIRST fit-stage check; the regressor's route comes after X and hidden_layer_sizes (fit_xy, below). device: documented, not yet in the Python signature (`python_pending`: the Python pass adds it; construct stage as every class with device). max_iter: float() and the joint range at fit, its int() (NaN / infinity refusal in Python's words) at fit_xy after shuffle (`int_stage` / `int_after`: member door :161). fit (before any data in the C path; the Python door admits the regressor's y / the classifier's labels first, then these, then X: bindings/member_mlp_boundary_door.mojo:826-866 then :633): solver, activation, learning_rate, early_stopping (fit option word 0), warm_start, verbose, validation_fraction (fit option word 1), then float() of learning_rate_init, max_iter, alpha and their ONE joint range text (`xseq_run_mlp_scalars_check`; the three ranges are checked after alpha's kind: range_after). fit_xy (after X, :635 `_mlp_owner`): hidden_layer_sizes (`_mlp_hidden`), numeric_mode (the route), then the NEW words in list order (:142-165): batch_size, random_state, beta_1, beta_2, epsilon, momentum, power_t, tol, nesterovs_momentum, shuffle, n_iter_no_change (its < 1 refusal is the member NEW's own words, training/mlp_member.mojo:898, reached by Python after the shape check). max_fun: never read."
+  "stages": "MLPClassifier (audit afam1-g): its door resolves the route (device, then numeric_mode) BEFORE `_mlp_check` (bindings/member_mlp_boundary_door.mojo:843 `label_route`, after y's rank check), so its numeric_mode is the FIRST fit-stage check; the regressor's route comes after X and hidden_layer_sizes (fit_xy, below). device: documented, not yet in the Python signature (`python_pending`: the Python pass adds it; construct stage as every class with device). max_iter: float() and the joint range at fit, its int() (NaN / infinity refusal in Python's words) at fit_xy after shuffle (`int_stage` / `int_after`: member door :161). fit (before any data in the C path; the Python door admits the regressor's y / the classifier's labels first, then these, then X: bindings/member_mlp_boundary_door.mojo:826-866 then :633): solver, activation, learning_rate, early_stopping (fit option word 0), warm_start, verbose, validation_fraction (fit option word 1), then float() of learning_rate_init, max_iter, alpha and their ONE joint range text (`xseq_run_mlp_scalars_check`; the three ranges are checked after alpha's kind: range_after). fit_xy (after X, :635 `_mlp_owner`): hidden_layer_sizes (`_mlp_hidden`), numeric_mode (the route), then the NEW words in list order (:142-165): batch_size, random_state, beta_1, beta_2, epsilon, momentum, power_t, tol, nesterovs_momentum, shuffle, n_iter_no_change (its < 1 refusal is the member NEW's own words, training/mlp_member.mojo:898, reached by Python after the shape check). warm_start, the regressor's loss and max_fun are the fit option words 2, 3 and 4 (lane w987); max_fun is checked at fit like the others and read with solver='lbfgs' only."
 }
