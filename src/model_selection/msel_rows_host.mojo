@@ -50,26 +50,41 @@ def msel_rows_check(n: Int, a: Int, b: Int, c: Int) raises:
         raise Error(String(MSEL_ROWS_DIMS_WORDS))
 
 
-def msel_place_host_run(table: Int, n_table: Int, codes: Int, n: Int, dst: Int) raises -> Int:
-    """MH_PLACE_I32: dst[i] = table[codes[i] + 1], so a row of no class (code -1) takes the table's first word."""
+def msel_place_check(n: Int, table: Int, codes: Int, dst: Int, n_table: Int, tables: Int) raises:
+    """The sizes and addresses of MH_PLACE_I32. Once per operation."""
     msel_rows_check(n, table, codes, dst)
+    if n_table < 1 or tables < 1:
+        raise Error(String(MSEL_ROWS_DIMS_WORDS))
+
+
+def msel_place_host_run(table: Int, n_table: Int, codes: Int, n: Int, tables: Int, dst: Int) raises -> Int:
+    """MH_PLACE_I32: dst[j * n + i] = table[j * n_table + codes[i] + 1] for each of the `tables` tables of `n_table` words,
+    so a row of no class (code -1) takes a table's first word."""
+    msel_place_check(n, table, codes, dst, n_table, tables)
     if n == 0:
         return 0
-    var tasks = max(host_predict_task_count_work(n, 3 * n), 1)
-    var chunk = host_predict_chunk(n, tasks)
+    var total = n * tables
+    var tasks = max(host_predict_task_count_work(total, 3 * total), 1)
+    var chunk = host_predict_chunk(total, tasks)
     var bad = List[UInt8](length=tasks, fill=UInt8(0))
     var bad_at = Int(bad.unsafe_ptr())
 
-    def _part(t: Int) {imm table, imm n_table, imm codes, imm n, imm dst, imm chunk, imm bad_at}:
+    def _part(t: Int) {imm table, imm n_table, imm codes, imm n, imm total, imm dst, imm chunk, imm bad_at}:
         var words = _I32H(unsafe_from_address=table)
         var src = _I32H(unsafe_from_address=codes)
         var into = _I32H(unsafe_from_address=dst)
-        for i in range(t * chunk, min((t + 1) * chunk, n)):
-            var at = Int(src[i]) + 1
-            if at < 0 or at >= n_table:
-                MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=bad_at)[t] = UInt8(1)
-            else:
-                into[i] = words[at]
+        var begin = t * chunk
+        var end = min((t + 1) * chunk, total)
+        while begin < end:  # small-loop(the tables this task writes for)
+            var j = begin // n
+            var stop = min((j + 1) * n, end)
+            for e in range(begin, stop):
+                var at = Int(src[e - j * n]) + 1
+                if at < 0 or at >= n_table:
+                    MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=bad_at)[t] = UInt8(1)
+                else:
+                    into[e] = words[j * n_table + at]
+            begin = stop
 
     host_parallelize(_part, tasks)
     for t in range(tasks):  # small-loop(the tasks' flags)
@@ -203,19 +218,18 @@ def msel_self_round_host_run(proba: Int, rows: Int, place: Int, marks: Int, iter
     return total
 
 
-def msel_f64_column_check(n: Int, width: Int, col: Int, dst_width: Int, dst_col: Int, src: Int, dst: Int) raises:
+def msel_f64_column_check(n: Int, width: Int, col: Int, src: Int, dst: Int) raises:
     """The sizes and addresses of MH_F64_COLUMN. Once per operation."""
     msel_rows_check(n, src, dst, src)
-    if width < 1 or col < 0 or col >= width or dst_width < 1 or dst_col < 0 or dst_col >= dst_width:
+    if width < 1 or col < 0 or col >= width:
         raise Error(String(MSEL_ROWS_DIMS_WORDS))
 
 
-def msel_f64_column_host_run(src: Int, dst: Int, bounds: Int, n: Int, width: Int, col: Int, dst_width: Int,
-                             dst_col: Int, negated: Bool) raises -> Int:
-    """MH_F64_COLUMN: column `col` of the float64 rows at `src` (n x width) into column `dst_col` of those at `dst`
-    (n x dst_width), its sign turned when `negated`; `bounds` (0: not asked) gets its least and largest word (a NaN is
-    neither). Words are moved, not computed."""
-    msel_f64_column_check(n, width, col, dst_width, dst_col, src, dst)
+def msel_f64_column_host_run(src: Int, dst: Int, bounds: Int, n: Int, width: Int, col: Int, negated: Bool) raises -> Int:
+    """MH_F64_COLUMN: column `col` of the float64 rows at `src` (n x width) into the n words at `dst`, its sign turned when
+    `negated`; `bounds` (0: not asked) gets its least and largest word (a NaN is neither). Words are moved, not
+    computed. (A column that is only moved or widened is core/member_convert.mojo's.)"""
+    msel_f64_column_check(n, width, col, src, dst)
     if n == 0:
         return 0
     var tasks = max(host_predict_task_count_work(n, 2 * n), 1)
@@ -226,15 +240,14 @@ def msel_f64_column_host_run(src: Int, dst: Int, bounds: Int, n: Int, width: Int
     var least_at = Int(least.unsafe_ptr())
     var most_at = Int(most.unsafe_ptr())
 
-    def _part(t: Int) {imm src, imm dst, imm n, imm width, imm col, imm dst_width, imm dst_col, imm chunk, imm flip,
-                       imm least_at, imm most_at}:
+    def _part(t: Int) {imm src, imm dst, imm n, imm width, imm col, imm chunk, imm flip, imm least_at, imm most_at}:
         var a = _U64H(unsafe_from_address=src)
         var b = _U64H(unsafe_from_address=dst)
         var low = UInt64(0)
         var high = SELF_KEY_LAST
         for i in range(t * chunk, min((t + 1) * chunk, n)):
             var word = a[i * width + col] ^ flip
-            b[i * dst_width + dst_col] = word
+            b[i] = word
             var key = self_order_key(word)
             if key != SELF_KEY_LAST:
                 low = max(low, key)
@@ -329,17 +342,54 @@ def msel_pair_rows_check(codes: Int, rows: Int, starts: Int, n: Int, k: Int) rai
 def msel_pair_rows_host_run(codes: Int, rows: Int, starts: Int, upper: Int, n: Int, k: Int) raises -> Int:
     """MH_PAIR_ROWS: for each pair (i, j) of the `k` classes, i < j in order, the int32 numbers of the rows of either,
     ascending, one pair after another at `rows` ((k - 1) * n words; pair p's from `starts[p]`), and at `upper` (0: not
-    asked) 1 where the row is of class j. The classes' rows are listed first, then each pair's two lists merged, one
-    task a pair."""
+    asked) 1 where the row is of class j. The classes' rows are listed first, in two passes over the codes however many
+    classes there are (the tasks count each class, then write from their own places), then each pair's two lists merged,
+    one task a pair."""
     msel_pair_rows_check(codes, rows, starts, n, k)
     var held = List[Int32](length=max(n, 1), fill=Int32(0))
     var first = List[Int](length=k + 1, fill=0)
-    for c in range(k):  # driver-loop: over the classes (each one's rows, every pass split over the cores)
-        first[c + 1] = first[c] + msel_rows_where_host_run(codes, n, c, 0, 0)
-        if first[c + 1] > first[c]:
-            _ = msel_rows_where_host_run(codes, n, c, Int(held.unsafe_ptr()) + 4 * first[c], 0)
-    if first[k] != n:
-        raise Error(String(MSEL_ROWS_CODE_WORDS))
+    if n == 0:
+        msel_pair_starts(first, k, starts)
+        return 0
+    var tasks = max(host_predict_task_count_work(n, 3 * n), 1)
+    var chunk = host_predict_chunk(n, tasks)
+    var places = List[Int](length=tasks * (k + 1), fill=0)  # task t's rows of class c, then where they go; k: of none
+    var places_at = Int(places.unsafe_ptr())
+    var list_at = Int(held.unsafe_ptr())
+
+    def _count(t: Int) {imm codes, imm n, imm k, imm chunk, imm places_at}:
+        var src = _I32H(unsafe_from_address=codes)
+        var own = List[Int](length=k + 1, fill=0)
+        for i in range(t * chunk, min((t + 1) * chunk, n)):
+            var c = Int(src[i])
+            own[c if c >= 0 and c < k else k] += 1
+        for c in range(k + 1):  # small-loop(the classes)
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=places_at)[t * (k + 1) + c] = own[c]
+
+    host_parallelize(_count, tasks)
+    var at = 0
+    for c in range(k + 1):  # small-loop(the classes: where each task's rows of one start)
+        if c == k and at != n:
+            raise Error(String(MSEL_ROWS_CODE_WORDS))
+        first[c] = at
+        for t in range(tasks):  # small-loop(the tasks)
+            var found = places[t * (k + 1) + c]
+            places[t * (k + 1) + c] = at
+            at += found
+
+    def _list(t: Int) {imm codes, imm n, imm k, imm chunk, imm places_at, imm list_at}:
+        var src = _I32H(unsafe_from_address=codes)
+        var into = _I32H(unsafe_from_address=list_at)
+        var own = List[Int](length=k, fill=0)
+        for c in range(k):  # small-loop(the classes)
+            own[c] = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=places_at)[t * (k + 1) + c]
+        for i in range(t * chunk, min((t + 1) * chunk, n)):
+            var c = Int(src[i])
+            into[own[c]] = Int32(i)
+            own[c] += 1
+
+    host_parallelize(_list, tasks)
+    _ = len(places)  # read through its address by the tasks
     msel_pair_starts(first, k, starts)
     var lower = List[Int](capacity=k * (k - 1) // 2)
     var higher = List[Int](capacity=k * (k - 1) // 2)
@@ -371,8 +421,7 @@ def msel_pair_rows_host_run(codes: Int, rows: Int, starts: Int, upper: Int, n: I
                 a += 1
             to += 1
 
-    if n > 0:
-        host_parallelize(_pair, len(lower), 4 * (k - 1) * n)
+    host_parallelize(_pair, len(lower), 4 * (k - 1) * n)
     _ = len(held)  # read through their addresses by the tasks
     _ = len(first)
     _ = len(lower)

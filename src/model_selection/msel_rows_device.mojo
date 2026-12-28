@@ -7,7 +7,8 @@ here too: integer compares, the same picks on every column.
 
 Every kernel is one pass over the rows. Counts add with Int32 atomics (exact in any order, below 2^31 rows); a row's words
 are written by the one thread that reads it. The largest probabilities of a round are found without a sort: the cut is
-the key, then the row, before which `k_best` rows stand, each found by halving (at most 64 and 32 counting launches).
+the key, then the row, before which `k_best` rows stand, each found a byte at a time (eight and at most four counting
+launches).
 No state.
 """
 from std.atomic import Atomic
@@ -15,14 +16,18 @@ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_zero import enqueue_fill
 from core.fast_radix_sort import frs_exclusive_scan, frs_scan_blocks
+from core.stable_radix_sort import (
+    key_bits_for, stable_radix_counts_len, stable_radix_bsum_len, stable_radix_sort_pairs_u32,
+)
 from model_selection.msel_rows_host import (
     SELF_KEY_LAST, SELF_SIGN, MSEL_ROWS_CODE_WORDS, self_order_key, self_key_word, self_row_taken,
-    msel_rows_check, msel_self_round_check, msel_f64_column_check,
+    msel_rows_check, msel_place_check, msel_self_round_check, msel_f64_column_check,
     msel_pair_index, msel_pair_starts, msel_pair_rows_check, msel_words_equal, msel_rows_equal_check,
     MSEL_ROWS_DIMS_WORDS,
 )
 
 comptime _I32 = MutPointer[Int32, MutAnyOrigin]
+comptime _U32 = MutPointer[UInt32, MutAnyOrigin]
 comptime _I64 = MutPointer[Int64, MutAnyOrigin]
 comptime _U64 = MutPointer[UInt64, MutAnyOrigin]
 
@@ -59,33 +64,37 @@ def _word(ctx: DeviceContext, mut d_word: DeviceBuffer[DType.int32], slot: Int) 
 # ------------------------------------------------------------ MH_PLACE_I32
 
 
-def _place_kernel(table: _I32, n_table: Int64, codes: _I32, n: Int64, dst: _I32, status: _I32):
-    var i = _tid()
+def _place_kernel(table: _I32, n_table: Int64, codes: _I32, n: Int64, tables: Int64, dst: _I32, status: _I32):
+    """One thread per row and table."""
+    var e = _tid()
     var step = _stride()
-    while i < Int(n):
-        var at = Int(codes.unsafe_load(i)) + 1
+    var rows = Int(n)
+    while e < rows * Int(tables):
+        var j = e // rows
+        var at = Int(codes.unsafe_load(e - j * rows)) + 1
         if at < 0 or at >= Int(n_table):
             status.unsafe_store(0, Int32(1))
         else:
-            dst.unsafe_store(i, table.unsafe_load(at))
-        i += step
+            dst.unsafe_store(e, table.unsafe_load(j * Int(n_table) + at))
+        e += step
 
 
-def device_place_i32(ctx: DeviceContext, table: Int, n_table: Int, codes: Int, n: Int, dst: Int) raises:
-    """`msel_place_host_run` on the device: the codes and the table go up once, the places come down once."""
-    msel_rows_check(n, table, codes, dst)
+def device_place_i32(ctx: DeviceContext, table: Int, n_table: Int, codes: Int, n: Int, tables: Int, dst: Int) raises:
+    """`msel_place_host_run` on the device: the codes and every table go up once, one launch places the rows by all the
+    tables, the places come down once."""
+    msel_place_check(n, table, codes, dst, n_table, tables)
     if n == 0:
         return
-    var d_table = ctx.enqueue_create_buffer[DType.int32](max(n_table, 1))
+    var d_table = ctx.enqueue_create_buffer[DType.int32](n_table * tables)
     var d_codes = ctx.enqueue_create_buffer[DType.int32](n)
-    var d_dst = ctx.enqueue_create_buffer[DType.int32](n)
+    var d_dst = ctx.enqueue_create_buffer[DType.int32](n * tables)
     var d_status = ctx.enqueue_create_buffer[DType.int32](2)
     enqueue_fill(ctx, d_status, Int32(0))
     ctx.enqueue_copy(dst_buf=d_table, src_ptr=_I32(unsafe_from_address=table))
     ctx.enqueue_copy(dst_buf=d_codes, src_ptr=_I32(unsafe_from_address=codes))
     ctx.enqueue_function[_place_kernel](
-        d_table.unsafe_ptr(), Int64(n_table), d_codes.unsafe_ptr(), Int64(n), d_dst.unsafe_ptr(), d_status.unsafe_ptr(),
-        grid_dim=_grid(n), block_dim=ROWS_TPB,
+        d_table.unsafe_ptr(), Int64(n_table), d_codes.unsafe_ptr(), Int64(n), Int64(tables), d_dst.unsafe_ptr(),
+        d_status.unsafe_ptr(), grid_dim=_grid(n * tables), block_dim=ROWS_TPB,
     )
     var bad = _word(ctx, d_status, 0)
     if bad == 0:
@@ -190,17 +199,21 @@ def _top_kernel(proba: _U64, m: Int64, k: Int64, best: _I32, keys: _U64):
         r += step
 
 
-def _before_kernel(keys: _U64, m: Int64, cut: UInt64, upto: Int64, total: _I32):
-    """total[0] += the rows before the cut."""
+def _digit_kernel(keys: _U64, m: Int64, by_row: Int32, cut: UInt64, prefix: UInt64, shift: UInt64, counts: _I32):
+    """counts[d] += the words whose higher bits are `prefix` and whose eight bits from `shift` on are d: the rows' keys, or
+    with `by_row` the numbers of the rows whose key is `cut`."""
     var r = _tid()
     var step = _stride()
-    var count = Int32(0)
     while r < Int(m):
-        if self_row_taken(keys.unsafe_load(r), r, cut, Int(upto)):
-            count += Int32(1)
+        var word = keys.unsafe_load(r)
+        var asked = True
+        if by_row != Int32(0):
+            asked = word == cut
+            word = UInt64(r)
+        var top = word >> shift
+        if asked and (top >> UInt64(8)) == prefix:
+            _ = Atomic[Int32].fetch_add(counts.unsafe_offset(Int(top & UInt64(255))), Int32(1))
         r += step
-    if count != Int32(0):
-        _ = Atomic[Int32].fetch_add(total, count)
 
 
 def _mark_kernel(keys: _U64, best: _I32, rows: _I32, m: Int64, place: _I32, cut: UInt64, upto: Int64, turn: Int32,
@@ -219,14 +232,28 @@ def _mark_kernel(keys: _U64, best: _I32, rows: _I32, m: Int64, place: _I32, cut:
         _ = Atomic[Int32].fetch_add(total, count)
 
 
-def _before(ctx: DeviceContext, mut d_keys: DeviceBuffer[DType.uint64], mut d_total: DeviceBuffer[DType.int32], m: Int,
-            cut: UInt64, upto: Int) raises -> Int:
-    """How many of the `m` rows stand before the cut: one launch and one word down."""
-    enqueue_fill(ctx, d_total, Int32(0))
-    ctx.enqueue_function[_before_kernel](
-        d_keys.unsafe_ptr(), Int64(m), cut, Int64(upto), d_total.unsafe_ptr(), grid_dim=_grid(m), block_dim=ROWS_TPB,
-    )
-    return _word(ctx, d_total, 0)
+def _ranked(ctx: DeviceContext, mut d_keys: DeviceBuffer[DType.uint64], mut d_counts: DeviceBuffer[DType.int32], m: Int,
+            by_row: Bool, cut: UInt64, digits: Int, mut rank: Int) raises -> UInt64:
+    """The word of rank `rank` (from 1; there are as many) among the `m` rows' keys, or with `by_row` among the numbers of
+    the rows whose key is `cut`, of `digits` bytes, found a byte at a time from the highest: one launch and 256 counts
+    down each. `rank` becomes its rank among the words equal to it."""
+    var h = ctx.enqueue_create_host_buffer[DType.int32](256)
+    var prefix = UInt64(0)
+    for p in range(digits - 1, -1, -1):  # driver-loop: over the bytes of a word (at most eight)
+        enqueue_fill(ctx, d_counts, Int32(0))
+        ctx.enqueue_function[_digit_kernel](
+            d_keys.unsafe_ptr(), Int64(m), Int32(1) if by_row else Int32(0), cut, prefix, UInt64(8 * p),
+            d_counts.unsafe_ptr(), grid_dim=_grid(m), block_dim=ROWS_TPB,
+        )
+        ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=d_counts)
+        ctx.synchronize()
+        var digit = 0
+        while digit < 255 and rank > Int(h.unsafe_ptr()[digit]):  # small-loop(the values of a byte)
+            rank -= Int(h.unsafe_ptr()[digit])
+            digit += 1
+        prefix = (prefix << UInt64(8)) | UInt64(digit)
+    _ = h^
+    return prefix
 
 
 def device_self_round(ctx: DeviceContext, proba: Int, rows: Int, place: Int, marks: Int, iters: Int, m: Int, k: Int,
@@ -251,25 +278,11 @@ def device_self_round(ctx: DeviceContext, proba: Int, rows: Int, place: Int, mar
         cut = SELF_KEY_LAST
         upto = m
     elif best_only:
-        var wanted = max(k_best, 1)
-        var low = UInt64(0)
-        var high = SELF_KEY_LAST
-        while low < high:  # driver-loop: over the bits of a key (at most 64 halvings, one count each)
-            var middle = low + (high - low) // 2
-            if _before(ctx, d_keys, d_total, m, middle, m) >= wanted:
-                high = middle
-            else:
-                low = middle + 1
-        cut = low
-        var first = 1
-        var last = m
-        while first < last:  # driver-loop: over the bits of a row number (at most 32 halvings, one count each)
-            var middle = (first + last) // 2
-            if _before(ctx, d_keys, d_total, m, cut, middle) >= wanted:
-                last = middle
-            else:
-                first = middle + 1
-        upto = first
+        var d_counts = ctx.enqueue_create_buffer[DType.int32](256)
+        var rank = max(k_best, 1)
+        cut = _ranked(ctx, d_keys, d_counts, m, False, UInt64(0), 8, rank)
+        upto = Int(_ranked(ctx, d_keys, d_counts, m, True, cut, max((key_bits_for(m - 1) + 7) // 8, 1), rank)) + 1
+        _ = d_counts^
     var d_rows = ctx.enqueue_create_buffer[DType.int32](m)
     var d_place = ctx.enqueue_create_buffer[DType.int32](k)
     var d_marks = ctx.enqueue_create_buffer[DType.int32](n)
@@ -303,14 +316,13 @@ def device_self_round(ctx: DeviceContext, proba: Int, rows: Int, place: Int, mar
 # ------------------------------------------------------------ MH_F64_COLUMN
 
 
-def _column_kernel(src: _U64, n: Int64, width: Int64, col: Int64, flip: UInt64, dst_width: Int64, dst_col: Int64,
-                   dst: _U64, keys: _U64):
-    """The column's words at their places, and each one's order key."""
+def _column_kernel(src: _U64, n: Int64, width: Int64, col: Int64, flip: UInt64, dst: _U64, keys: _U64):
+    """The column's words, and each one's order key."""
     var i = _tid()
     var step = _stride()
     while i < Int(n):
         var word = src.unsafe_load(i * Int(width) + Int(col)) ^ flip
-        dst.unsafe_store(i * Int(dst_width) + Int(dst_col), word)
+        dst.unsafe_store(i, word)
         keys.unsafe_store(i, self_order_key(word))
         i += step
 
@@ -334,22 +346,20 @@ def _bounds_kernel(low: _U64, high: _U64, n: Int64, new_low: _U64, new_high: _U6
         j += step
 
 
-def device_f64_column(ctx: DeviceContext, src: Int, dst: Int, bounds: Int, n: Int, width: Int, col: Int, dst_width: Int,
-                      dst_col: Int, negated: Bool) raises:
-    """`msel_f64_column_host_run` on the device. `dst` goes up too when it holds other columns. The bounds are folded
-    ROWS_FOLD at a time until one pair is left: a few launches, two words down."""
-    msel_f64_column_check(n, width, col, dst_width, dst_col, src, dst)
+def device_f64_column(ctx: DeviceContext, src: Int, dst: Int, bounds: Int, n: Int, width: Int, col: Int,
+                      negated: Bool) raises:
+    """`msel_f64_column_host_run` on the device. The bounds are folded ROWS_FOLD at a time until one pair is left: a few
+    launches, two words down."""
+    msel_f64_column_check(n, width, col, src, dst)
     if n == 0:
         return
     var d_src = ctx.enqueue_create_buffer[DType.uint64](n * width)
-    var d_dst = ctx.enqueue_create_buffer[DType.uint64](n * dst_width)
+    var d_dst = ctx.enqueue_create_buffer[DType.uint64](n)
     var d_low = ctx.enqueue_create_buffer[DType.uint64](n)
     ctx.enqueue_copy(dst_buf=d_src, src_ptr=_U64(unsafe_from_address=src))
-    if dst_width > 1:
-        ctx.enqueue_copy(dst_buf=d_dst, src_ptr=_U64(unsafe_from_address=dst))
     ctx.enqueue_function[_column_kernel](
-        d_src.unsafe_ptr(), Int64(n), Int64(width), Int64(col), SELF_SIGN if negated else UInt64(0), Int64(dst_width),
-        Int64(dst_col), d_dst.unsafe_ptr(), d_low.unsafe_ptr(), grid_dim=_grid(n), block_dim=ROWS_TPB,
+        d_src.unsafe_ptr(), Int64(n), Int64(width), Int64(col), SELF_SIGN if negated else UInt64(0), d_dst.unsafe_ptr(),
+        d_low.unsafe_ptr(), grid_dim=_grid(n), block_dim=ROWS_TPB,
     )
     ctx.enqueue_copy(dst_ptr=_U64(unsafe_from_address=dst), src_buf=d_dst)
     if bounds != 0:
@@ -433,32 +443,25 @@ def device_place_w64(ctx: DeviceContext, table: Int, n_table: Int, codes: Int, n
 # ------------------------------------------------------------ MH_PAIR_ROWS
 
 
-def _class_count_kernel(codes: _I32, n: Int64, k: Int64, counts: _I32):
-    """counts[c] += the rows of class c; counts[k] += the rows of none."""
+def _class_count_kernel(codes: _U32, n: Int64, k: Int64, counts: _I32, held: _U32):
+    """counts[c] += the rows of class c; counts[k] += the rows of none (a negative code is a large word); held[i] = i, the
+    row numbers the sort carries."""
     var i = _tid()
     var step = _stride()
     while i < Int(n):
         var c = Int(codes.unsafe_load(i))
-        if c < 0 or c >= Int(k):
+        if c >= Int(k):
             c = Int(k)
         _ = Atomic[Int32].fetch_add(counts.unsafe_offset(c), Int32(1))
+        held.unsafe_store(i, UInt32(i))
         i += step
 
 
-def _emit_class_kernel(flag: _I32, scan: _I32, n: Int64, first: Int64, held: _I32):
-    """The flagged rows into held[first ..], ascending."""
-    var i = _tid()
-    var step = _stride()
-    while i < Int(n):
-        if flag.unsafe_load(i) != Int32(0):
-            held.unsafe_store(Int(first) + Int(scan.unsafe_load(i)), Int32(i))
-        i += step
-
-
-def _pair_kernel(codes: _I32, held: _I32, first: _I32, starts: _I64, n: Int64, k: Int64, rows: _I32, upper: _I32,
+def _pair_kernel(classes: _U32, held: _U32, first: _I32, starts: _I64, n: Int64, k: Int64, rows: _I32, upper: _I32,
                  marked: Int32):
     """One thread per listed row and other class: the row's place among the pair's is its place in its own class's list
-    and the count of the other's rows before it, found by halving."""
+    and the count of the other's rows before it, found by halving. `held`: the rows by class, ascending in each;
+    `classes`: each one's class."""
     var t = _tid()
     var step = _stride()
     var others = Int(k) - 1
@@ -466,7 +469,7 @@ def _pair_kernel(codes: _I32, held: _I32, first: _I32, starts: _I64, n: Int64, k
         var e = t // others
         var other = t - e * others
         var row = held.unsafe_load(e)
-        var c = Int(codes.unsafe_load(Int(row)))
+        var c = Int(classes.unsafe_load(e))
         if other >= c:
             other += 1
         var low = Int(first.unsafe_load(other))
@@ -480,15 +483,16 @@ def _pair_kernel(codes: _I32, held: _I32, first: _I32, starts: _I64, n: Int64, k
                 high = middle
         var p = msel_pair_index(min(c, other), max(c, other), Int(k))
         var to = Int(starts.unsafe_load(p)) + (e - Int(first.unsafe_load(c))) + (low - begin)
-        rows.unsafe_store(to, row)
+        rows.unsafe_store(to, Int32(Int(row)))
         if marked != Int32(0):
             upper.unsafe_store(to, Int32(1) if c > other else Int32(0))
         t += step
 
 
 def device_pair_rows(ctx: DeviceContext, codes: Int, rows: Int, starts: Int, upper: Int, n: Int, k: Int) raises:
-    """`msel_pair_rows_host_run` on the device: the codes go up once, the classes are counted in one launch, each one's
-    rows listed (flag, scan, scatter), every pair merged in one launch, and the lists come down once."""
+    """`msel_pair_rows_host_run` on the device: the codes go up once, the classes are counted in one launch, the rows
+    ordered by class in one stable sort of the codes (core/stable_radix_sort.mojo: ten launches up to 65536 classes),
+    every pair merged in one launch, and the lists come down once: as many launches for three classes as for a hundred."""
     msel_pair_rows_check(codes, rows, starts, n, k)
     var first = List[Int](length=k + 1, fill=0)
     if n == 0:
@@ -496,12 +500,14 @@ def device_pair_rows(ctx: DeviceContext, codes: Int, rows: Int, starts: Int, upp
         return
     var pairs = k * (k - 1) // 2
     var total = n * (k - 1)
-    var d_codes = ctx.enqueue_create_buffer[DType.int32](n)
+    var d_codes = ctx.enqueue_create_buffer[DType.uint32](n)
+    var d_held = ctx.enqueue_create_buffer[DType.uint32](n)
     var d_counts = ctx.enqueue_create_buffer[DType.int32](k + 1)
     enqueue_fill(ctx, d_counts, Int32(0))
-    ctx.enqueue_copy(dst_buf=d_codes, src_ptr=_I32(unsafe_from_address=codes))
+    ctx.enqueue_copy(dst_buf=d_codes, src_ptr=_U32(unsafe_from_address=codes))
     ctx.enqueue_function[_class_count_kernel](
-        d_codes.unsafe_ptr(), Int64(n), Int64(k), d_counts.unsafe_ptr(), grid_dim=_grid(n), block_dim=ROWS_TPB,
+        d_codes.unsafe_ptr(), Int64(n), Int64(k), d_counts.unsafe_ptr(), d_held.unsafe_ptr(), grid_dim=_grid(n),
+        block_dim=ROWS_TPB,
     )
     var h_counts = ctx.enqueue_create_host_buffer[DType.int32](k + 1)
     ctx.enqueue_copy(dst_ptr=h_counts.unsafe_ptr(), src_buf=d_counts)
@@ -518,20 +524,12 @@ def device_pair_rows(ctx: DeviceContext, codes: Int, rows: Int, starts: Int, upp
     var d_starts = ctx.enqueue_create_buffer[DType.int64](pairs + 1)
     ctx.enqueue_copy(dst_buf=d_first, src_ptr=h_first.unsafe_ptr())
     ctx.enqueue_copy(dst_buf=d_starts, src_ptr=_I64(unsafe_from_address=starts))
-    var d_flag = ctx.enqueue_create_buffer[DType.int32](n)
-    var d_scan = ctx.enqueue_create_buffer[DType.int32](n)
-    var d_sums = ctx.enqueue_create_buffer[DType.int32](frs_scan_blocks(n))
-    var d_held = ctx.enqueue_create_buffer[DType.int32](n)
-    for c in range(k):  # driver-loop: over the classes (each one's rows listed; the launches run in order)
-        ctx.enqueue_function[_flag_kernel](
-            d_codes.unsafe_ptr(), Int64(n), Int32(c), d_flag.unsafe_ptr(), d_scan.unsafe_ptr(), d_counts.unsafe_ptr(),
-            grid_dim=_grid(n), block_dim=ROWS_TPB,
-        )
-        frs_exclusive_scan(ctx, d_scan, n, d_sums)
-        ctx.enqueue_function[_emit_class_kernel](
-            d_flag.unsafe_ptr(), d_scan.unsafe_ptr(), Int64(n), Int64(first[c]), d_held.unsafe_ptr(),
-            grid_dim=_grid(n), block_dim=ROWS_TPB,
-        )
+    # the rows by class, ascending in each: the codes sorted, their row numbers carried
+    var d_codes_b = ctx.enqueue_create_buffer[DType.uint32](n)
+    var d_held_b = ctx.enqueue_create_buffer[DType.uint32](n)
+    var d_tiles = ctx.enqueue_create_buffer[DType.int32](stable_radix_counts_len(n))
+    var d_sums = ctx.enqueue_create_buffer[DType.int32](stable_radix_bsum_len(n))
+    stable_radix_sort_pairs_u32(ctx, n, key_bits_for(k - 1), d_codes, d_held, d_codes_b, d_held_b, d_tiles, d_sums)
     var d_rows = ctx.enqueue_create_buffer[DType.int32](total)
     var d_upper = ctx.enqueue_create_buffer[DType.int32](total if upper != 0 else 1)
     ctx.enqueue_function[_pair_kernel](
@@ -548,8 +546,9 @@ def device_pair_rows(ctx: DeviceContext, codes: Int, rows: Int, starts: Int, upp
     _ = d_counts^
     _ = d_first^
     _ = d_starts^
-    _ = d_flag^
-    _ = d_scan^
+    _ = d_codes_b^
+    _ = d_held_b^
+    _ = d_tiles^
     _ = d_sums^
     _ = d_held^
     _ = d_rows^
