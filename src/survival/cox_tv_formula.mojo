@@ -24,15 +24,19 @@ reduced factor join into that factor's full coding.
 THE COVARIATES as rows of four float64 words (covariate index, kind, column, value), the factors of a covariate
 together and the covariates ascending: TV_FACTOR_* below. The product runs over the factors in that order.
 
-Serial by nature: the text and its terms (a handful of words, once per fit). The columns are evaluated over row tasks.
+Serial by nature: the text and its terms (a handful of words, once per fit). The columns are evaluated on the column
+that runs: over row tasks on the host (`tv_formula_columns`), one launch a factor on the device from the table's own
+float32 words (survival/survival_device.mojo `_formula_columns_on`), through the one body below.
 """
-from survival.common import F64P, mul, logd, expd, tasks_for
+from survival.common import F64P, tasks_for
+from survival.w64 import WP64, W_ZERO, W_ONE, W_INF, wmul, wlog, wexp, wsqrt, weq, wp, f2w
+from core.soft_f64 import sf64_from_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.native_string import unsafe_string_from_utf8_cstr
-from std.math import sqrt
 
-comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
+#: the float32 table, on either column
+comptime TvTableP = MutPointer[Float32, MutAnyOrigin]
 
 comptime TV_FACTOR_COLUMN = 0  # the column
 comptime TV_FACTOR_POWER = 1  # the column to the whole power `value`
@@ -584,79 +588,139 @@ def tv_formula_width(rows: List[Float64]) -> Int:
     return Int(rows[len(rows) - TV_FACTOR_WORDS]) + 1
 
 
+# ================================================================ the columns (one body, host and device)
+
+
 @always_inline
-def tv_formula_factor(kind: Int, v: Float64, value: Float64) -> Float64:
-    """One factor of a covariate at the column's value v."""
-    if kind == TV_FACTOR_COLUMN:
-        return v
-    if kind == TV_FACTOR_LEVEL:
-        return 1.0 if v == value else 0.0
-    if kind == TV_FACTOR_POWER:
-        var made = v
-        for _ in range(Int(value) - 1):  # the whole power, by products
-            made = mul(made, v)
+def tv_factor_body[KIND: Int](v: Float32, value: UInt64, power: Int) -> UInt64:
+    """One factor of a covariate (kind KIND, TV_FACTOR_*) at the column's value v."""
+    var w = sf64_from_f32(v)
+    comptime if KIND == TV_FACTOR_COLUMN:
+        return w
+    elif KIND == TV_FACTOR_LEVEL:
+        return W_ONE if weq(w, value) else W_ZERO
+    elif KIND == TV_FACTOR_POWER:
+        var made = W_ONE
+        var square = w
+        var left = power
+        while left > 0:  # small-loop(the bits of one whole power, at most twenty)
+            if left & 1 != 0:
+                made = wmul(made, square)
+            left >>= 1
+            if left > 0:
+                square = wmul(square, square)
         return made
-    if kind == TV_FACTOR_LOG:
-        return logd(v)
-    if kind == TV_FACTOR_EXP:
-        return expd(v)
-    return sqrt(v)
+    elif KIND == TV_FACTOR_LOG:
+        return wlog(w)
+    elif KIND == TV_FACTOR_EXP:
+        return wexp(w)
+    else:
+        return wsqrt(w)
 
 
-def tv_formula_columns(table: Int, n: Int, c: Int, rows: List[Float64]) raises -> List[Float64]:
-    """The covariates of the n rows of the row-major float32 table (n x c at `table`) as n x p float64, over row
-    tasks; refused in words where one is not finite (the logarithm of 0, say)."""
+@always_inline
+def tv_factor_cell_body[KIND: Int](i: Int, table: TvTableP, c: Int, col: Int, power: Int, value: UInt64, x: WP64, p: Int,
+                                   j: Int):
+    """Row i's covariate j times one more of its factors."""
+    var at = i * p + j
+    x[unsafe_offset=at] = wmul(x[unsafe_offset=at], tv_factor_body[KIND](table[unsafe_offset=i * c + col], value, power))
+
+
+@always_inline
+def tv_differs(i: Int, j: Int, x: WP64, p: Int) -> Bool:
+    """Whether covariate j of row i is not the first row's."""
+    return not weq(x[unsafe_offset=i * p + j], x[unsafe_offset=j])
+
+
+@always_inline
+def tv_not_finite(i: Int, j: Int, x: WP64, p: Int) -> Bool:
+    return (x[unsafe_offset=i * p + j] & W_INF) == W_INF
+
+
+@always_inline
+def tv_check_body(i: Int, x: WP64, p: Int, dst: WP64):
+    """Row i's 2 p words: 1 where a covariate differs from the first row's, then 1 where it is not finite."""
+    for j in range(p):  # the row's covariates
+        dst[unsafe_offset=i * 2 * p + j] = W_ONE if tv_differs(i, j, x, p) else W_ZERO
+        dst[unsafe_offset=i * 2 * p + p + j] = W_ONE if tv_not_finite(i, j, x, p) else W_ZERO
+
+
+def tv_formula_refuse(not_finite: Int, constant: Int) raises:
+    """The refusal of the lowest covariate that is not finite in some row, or that is constant (-1: none)."""
+    if not_finite >= 0:
+        raise Error(String(_WHO) + "makes a covariate that is not finite (number " + String(not_finite)
+                    + " in the fit's order)")
+    if constant >= 0:
+        raise Error("ValueError: CoxTimeVaryingFitter: covariate " + String(constant) + " of the formula is constant; "
+            + "remove it (a constant covariate has no effect on the partial likelihood)")
+
+
+def _factor_rows[KIND: Int](lo: Int, hi: Int, table: TvTableP, c: Int, col: Int, power: Int, value: UInt64, x: WP64,
+                            p: Int, j: Int):
+    for i in range(lo, hi):  # one task's rows
+        tv_factor_cell_body[KIND](i, table, c, col, power, value, x, p, j)
+
+
+def tv_formula_columns(table: Int, n: Int, c: Int, rows: List[Float64], fitted: Bool) raises -> List[Float64]:
+    """The host column: the covariates of the n rows of the row-major float32 table (n x c at `table`) as n x p
+    float64, over row tasks; refused in words where one is not finite (the logarithm of 0, say) and, for a fit
+    (`fitted`) of more than one row, where one is constant. The device's: survival/survival_device.mojo
+    `_formula_columns_on`."""
     var p = tv_formula_width(rows)
     var x = List[Float64](length=max(n * p, 1), fill=1.0)
     var units = tasks_for(n, n * len(rows))
     var chunk = host_predict_chunk(n, units)
-    var bad = List[Int](length=units, fill=0)
+    # per task and covariate: 1 where a row differs from the first, 1 where one is not finite
+    var seen = List[Int](length=units * 2 * p, fill=0)
     var count = len(rows) // TV_FACTOR_WORDS
-    var tp = F32P(unsafe_from_address=table)
+    var tp = TvTableP(unsafe_from_address=table)
     var rp = F64P(unsafe_from_address=Int(rows.unsafe_ptr()))
-    var xp = F64P(unsafe_from_address=Int(x.unsafe_ptr()))
-    var bp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(bad.unsafe_ptr()))
+    var xp = wp(Int(x.unsafe_ptr()))
+    var bp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(seen.unsafe_ptr()))
 
-    def fill(unit: Int) {imm n, imm c, imm p, imm chunk, imm count, imm tp, imm rp, imm xp, imm bp}:
-        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            for f in range(count):  # the factors, covariate by covariate
-                var j = Int(rp[unsafe_offset=4 * f])
-                var v = Float64(tp[unsafe_offset=i * c + Int(rp[unsafe_offset=4 * f + 2])])
-                xp[unsafe_offset=i * p + j] = mul(
-                    xp[unsafe_offset=i * p + j],
-                    tv_formula_factor(Int(rp[unsafe_offset=4 * f + 1]), v, rp[unsafe_offset=4 * f + 3]))
-            for j in range(p):  # the row's covariates
-                var v = xp[unsafe_offset=i * p + j]
-                if not (v - v == 0.0):
-                    bp[unsafe_offset=unit] = j + 1
+    def fill(unit: Int) {imm n, imm c, imm p, imm chunk, imm count, imm tp, imm rp, imm xp}:
+        var lo = unit * chunk
+        var hi = min(lo + chunk, n)
+        for f in range(count):  # small-loop(the factors, covariate by covariate)
+            var j = Int(rp[unsafe_offset=4 * f])
+            var kind = Int(rp[unsafe_offset=4 * f + 1])
+            var col = Int(rp[unsafe_offset=4 * f + 2])
+            var power = Int(rp[unsafe_offset=4 * f + 3]) if kind == TV_FACTOR_POWER else 0
+            var value = f2w(rp[unsafe_offset=4 * f + 3])
+            if kind == TV_FACTOR_COLUMN:
+                _factor_rows[TV_FACTOR_COLUMN](lo, hi, tp, c, col, power, value, xp, p, j)
+            elif kind == TV_FACTOR_LEVEL:
+                _factor_rows[TV_FACTOR_LEVEL](lo, hi, tp, c, col, power, value, xp, p, j)
+            elif kind == TV_FACTOR_POWER:
+                _factor_rows[TV_FACTOR_POWER](lo, hi, tp, c, col, power, value, xp, p, j)
+            elif kind == TV_FACTOR_LOG:
+                _factor_rows[TV_FACTOR_LOG](lo, hi, tp, c, col, power, value, xp, p, j)
+            elif kind == TV_FACTOR_EXP:
+                _factor_rows[TV_FACTOR_EXP](lo, hi, tp, c, col, power, value, xp, p, j)
+            else:
+                _factor_rows[TV_FACTOR_SQRT](lo, hi, tp, c, col, power, value, xp, p, j)
 
     host_parallelize(fill, units)
     _ = len(rows)
-    for u in range(units):  # small-loop(tasks: at most the core count)
-        if bad[u] != 0:
-            raise Error(String(_WHO) + "makes a covariate that is not finite (number " + String(bad[u] - 1)
-                        + " in the fit's order)")
+
+    def check(unit: Int) {imm n, imm p, imm chunk, imm xp, imm bp}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+            for j in range(p):  # the row's covariates
+                if tv_differs(i, j, xp, p):
+                    bp[unsafe_offset=unit * 2 * p + j] = 1
+                if tv_not_finite(i, j, xp, p):
+                    bp[unsafe_offset=unit * 2 * p + p + j] = 1
+
+    host_parallelize(check, units)
+    var not_finite = -1
+    var constant = -1
+    for j in reversed(range(p)):  # small-loop(p x tasks: the lowest covariate, whatever the task count)
+        var differs = False
+        for u in range(units):
+            differs = differs or seen[(2 * u) * p + j] != 0
+            if seen[(2 * u + 1) * p + j] != 0:
+                not_finite = j
+        if not differs and fitted and n > 1:
+            constant = j
+    tv_formula_refuse(not_finite, constant)
     return x^
-
-
-def tv_formula_constant(x: List[Float64], n: Int, p: Int) -> Int:
-    """The first covariate that holds one value in every row (n > 1), or -1; one task per covariate, which stops at
-    the first row that differs."""
-    if n < 2:
-        return -1
-    var same = List[Int](length=p, fill=1)
-    var xp = F64P(unsafe_from_address=Int(x.unsafe_ptr()))
-    var sp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(same.unsafe_ptr()))
-
-    def scan(j: Int) {imm n, imm p, imm xp, imm sp}:
-        for i in range(1, n):  # the rows, until one differs
-            if xp[unsafe_offset=i * p + j] != xp[unsafe_offset=j]:
-                sp[unsafe_offset=j] = 0
-                break
-
-    host_parallelize(scan, p)
-    _ = len(x)
-    for j in range(p):  # small-loop(p: covariates)
-        if same[j] != 0:
-            return j
-    return -1

@@ -63,7 +63,7 @@ from survival.cox import COX_EFRON, COX_BRESLOW, COX_PARTIAL_HAZARD, COX_LOG_PAR
 from survival.cox_door_run import CoxSummary, cox_fit_summary, cox_naive_variance_units, cox_aic_partial, cox_lr_test
 from survival.w64 import WP64, IP32, W_ZERO, wadd, wsub, wmul, wlt, wle, weq, wp, ip
 from survival.cox_tv_formula import (
-    tv_formula_categories, tv_formula_covariates, tv_formula_columns, tv_formula_constant, tv_formula_width,
+    tv_formula_categories, tv_formula_covariates, tv_formula_columns, tv_formula_width,
     TV_FACTOR_COLUMN, TV_FACTOR_WORDS,
 )
 
@@ -177,8 +177,12 @@ struct CoxTvTable(Movable):
     var ids: List[Int32]
     var n_subjects: Int
     var factors: List[Float64]     # a formula's covariates (survival/cox_tv_formula.mojo, THE COVARIATES), else empty
+    var source: Int                # the float32 table a device fit makes a formula's covariates from (x is then empty)
+    var source_cols: Int
 
     def __init__(out self):
+        self.source = 0
+        self.source_cols = 0
         self.factors = List[Float64]()
         self.n = 0
         self.p = 0
@@ -291,10 +295,13 @@ def encode_codes(keys: F64P, n: Int) -> Tuple[List[Int32], List[Float64]]:
     return (codes^, labels^)
 
 
-def cox_tv_formula_table(address: Int, n: Int, c: Int, roles: CoxTvRoles, var formula: List[UInt8]) raises -> CoxTvTable:
+def cox_tv_formula_table(address: Int, n: Int, c: Int, roles: CoxTvRoles, var formula: List[UInt8],
+                         on_host: Bool) raises -> CoxTvTable:
     """`cox_tv_table` with the covariates of `formula` (UTF-8 bytes; survival/cox_tv_formula.mojo) for the columns
-    without a role: the same split and refusals, then the formula's columns over the same rows. A column the formula
-    leaves out may be constant. Once per fit given a formula."""
+    without a role: the same split and refusals, then the formula's columns over the same rows, made here for the host
+    column and by the fit itself on a device (`source`: the caller's table, which outlives the fit). A column the
+    formula leaves out may be constant. The values of a C() column are encoded as the strata's labels are. Once per
+    fit given a formula."""
     var made = cox_tv_table(address, n, c, roles, False)
     var role = List[Int](length=c, fill=1)
     for j in range(len(made.covariates)):  # small-loop(the table's columns)
@@ -320,11 +327,12 @@ def cox_tv_formula_table(address: Int, n: Int, c: Int, roles: CoxTvRoles, var fo
         _ = len(keys)
     made.factors = tv_formula_covariates(formula^, role, levels)
     made.p = tv_formula_width(made.factors)
-    made.x = tv_formula_columns(address, n, c, made.factors)
-    var constant = tv_formula_constant(made.x, n, made.p)
-    if constant >= 0:
-        raise Error("ValueError: CoxTimeVaryingFitter: covariate " + String(constant) + " of the formula is constant; "
-            + "remove it (a constant covariate has no effect on the partial likelihood)")
+    if on_host:
+        made.x = tv_formula_columns(address, n, c, made.factors, True)
+    else:
+        made.x = List[Float64](length=1, fill=0.0)
+        made.source = address
+        made.source_cols = c
     # covariate_columns_: the table's column of a covariate that is one, -1 of a product, a power or a value of C()
     var columns = List[Int](length=made.p, fill=COX_TV_NO_COLUMN)
     var count = List[Int](length=made.p, fill=0)
@@ -554,6 +562,11 @@ struct CoxTvPlan(Movable):
         r.has_strata = table.has_strata
         r.ties = options.ties
         r.x = Int(table.x.unsafe_ptr())
+        if table.source != 0:
+            r.table = table.source
+            r.table_cols = table.source_cols
+            r.factors = Int(table.factors.unsafe_ptr())
+            r.factor_count = len(table.factors) // TV_FACTOR_WORDS
         r.t = Int(table.stop.unsafe_ptr())
         r.e = Int(table.event.unsafe_ptr())
         r.w = Int(table.weight.unsafe_ptr())

@@ -74,6 +74,10 @@ from survival.run import (
     unpack_triangle, publish_fit, fp, RUN_COX_FIT_MANY, COX_OUT_FAILED, COX_OUT_TV_CINDEX,
 )
 from survival.cox_tv_device import cox_tv_concordance_on
+from survival.cox_tv_formula import (
+    TvTableP, tv_factor_cell_body, tv_check_body, tv_formula_refuse, TV_FACTOR_WORDS, TV_FACTOR_COLUMN,
+    TV_FACTOR_POWER, TV_FACTOR_LEVEL, TV_FACTOR_LOG, TV_FACTOR_EXP, TV_FACTOR_SQRT,
+)
 
 #: Threads per block of every launch.
 comptime SURV_TPB = 256
@@ -1183,12 +1187,94 @@ def _dev_tree(ctx: DeviceContext, order: IP32, risk: WP64, stride: Int, col: Int
         )
 
 
+def k_tv_factor[KIND: Int](table: TvTableP, c: Int32, col: Int32, power: Int32, value: UInt64, x: WP64, p: Int32,
+                           j: Int32, n: Int32):
+    var i = _tid()
+    if i < Int(n):
+        tv_factor_cell_body[KIND](i, table, Int(c), Int(col), Int(power), value, x, Int(p), Int(j))
+
+
+def k_tv_check(x: WP64, p: Int32, dst: WP64, n: Int32):
+    var i = _tid()
+    if i < Int(n):
+        tv_check_body(i, x, Int(p), dst)
+
+
+def _formula_factor[KIND: Int](ctx: DeviceContext, mut table: DeviceBuffer[DType.float32], c: Int, col: Int, power: Int,
+                               value: UInt64, mut x: DeviceBuffer[DType.uint64], p: Int, j: Int, n: Int) raises:
+    ctx.enqueue_function[k_tv_factor[KIND]](
+        table.unsafe_ptr(), Int32(c), Int32(col), Int32(power), value, x.unsafe_ptr(), Int32(p), Int32(j), Int32(n),
+        grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
+    )
+
+
+def _formula_columns_on(ctx: DeviceContext, table: Int, n: Int, c: Int, factors: Int, count: Int, p: Int,
+                        fitted: Bool) raises -> DeviceBuffer[DType.uint64]:
+    """A formula's covariates on the device (survival/cox_tv_formula.mojo `tv_formula_columns`, the host column): the
+    float32 table up once, one launch a factor (its kind is the kernel's compile-time parameter), then one count of the
+    rows that differ from the first and of those not finite, down once for the two refusals."""
+    var there = transfer_upload_ptr[DType.float32](
+        ctx, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=table), n * c, max(n * c, 1),
+    )
+    var x = surv_new_w(ctx, n * p)
+    ctx.enqueue_function[k_fill_w](
+        x.unsafe_ptr(), Int32(n * p), W_ONE, grid_dim=(_grid(n * p), 1, 1), block_dim=(SURV_TPB, 1, 1),
+    )
+    var row = fp(factors)
+    for f in range(count):  # driver-loop: over the formula's factors
+        var j = Int(row[unsafe_offset=TV_FACTOR_WORDS * f])
+        var kind = Int(row[unsafe_offset=TV_FACTOR_WORDS * f + 1])
+        var col = Int(row[unsafe_offset=TV_FACTOR_WORDS * f + 2])
+        var given = row[unsafe_offset=TV_FACTOR_WORDS * f + 3]
+        var power = Int(given) if kind == TV_FACTOR_POWER else 0
+        var value = bitcast[DType.uint64](given)
+        if kind == TV_FACTOR_COLUMN:
+            _formula_factor[TV_FACTOR_COLUMN](ctx, there, c, col, power, value, x, p, j, n)
+        elif kind == TV_FACTOR_LEVEL:
+            _formula_factor[TV_FACTOR_LEVEL](ctx, there, c, col, power, value, x, p, j, n)
+        elif kind == TV_FACTOR_POWER:
+            _formula_factor[TV_FACTOR_POWER](ctx, there, c, col, power, value, x, p, j, n)
+        elif kind == TV_FACTOR_LOG:
+            _formula_factor[TV_FACTOR_LOG](ctx, there, c, col, power, value, x, p, j, n)
+        elif kind == TV_FACTOR_EXP:
+            _formula_factor[TV_FACTOR_EXP](ctx, there, c, col, power, value, x, p, j, n)
+        else:
+            _formula_factor[TV_FACTOR_SQRT](ctx, there, c, col, power, value, x, p, j, n)
+    var marks = surv_new_w(ctx, 2 * n * p)
+    ctx.enqueue_function[k_tv_check](
+        x.unsafe_ptr(), Int32(p), marks.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
+    )
+    var sums = surv_new_w(ctx, 2 * p)
+    var scratch = Scratch(ctx, chunk_count(n) * 2 * p, chunk_count(n))
+    dev_colsum(ctx, marks.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, 2 * p,
+               sums.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), scratch)
+    var home = List[Float64](length=2 * p, fill=0.0)
+    surv_down_w(ctx, sums, 2 * p, Int(home.unsafe_ptr()))
+    _ = there^
+    _ = marks^
+    _ = sums^
+    _ = scratch^
+    var not_finite = -1
+    var constant = -1
+    for j in reversed(range(p)):  # small-loop(p: the lowest covariate)
+        if home[p + j] != 0.0:
+            not_finite = j
+        if home[j] == 0.0 and fitted and n > 1:
+            constant = j
+    tv_formula_refuse(not_finite, constant)
+    return x^
+
+
 def cox_fit_device(r: CoxFitRequest) raises:
-    """RUN of a Cox fit on the device (survival/run.mojo `cox_fit_host`, step for step): its inputs uploaded once,
-    then `_cox_fit_on`."""
+    """RUN of a Cox fit on the device (survival/run.mojo `cox_fit_host`, step for step): its inputs uploaded once (a
+    formula's covariates made there), then `_cox_fit_on`."""
     var ctx = process_ctx[SURV_DEVCTX_SLOT]()
     var n = r.n
-    var x = surv_up_w(ctx, r.x, n * r.p)
+    var x: DeviceBuffer[DType.uint64]
+    if r.factor_count > 0:
+        x = _formula_columns_on(ctx, r.table, n, r.table_cols, r.factors, r.factor_count, r.p, True)
+    else:
+        x = surv_up_w(ctx, r.x, n * r.p)
     var t = surv_up_w(ctx, r.t, n)
     var e = surv_up_w(ctx, r.e, n)
     var w = surv_up_w(ctx, r.w, n)
@@ -1655,7 +1741,11 @@ def cox_predict_device(r: CoxPredictRequest) raises:
     var ctx = process_ctx[SURV_DEVCTX_SLOT]()
     var m = r.m
     var p = r.p
-    var x = surv_up_w(ctx, r.x, m * p)
+    var x: DeviceBuffer[DType.uint64]
+    if r.factor_count > 0 and m > 0:
+        x = _formula_columns_on(ctx, r.table, m, r.table_cols, r.factors, r.factor_count, p, False)
+    else:
+        x = surv_up_w(ctx, r.x, m * p)
     var params = surv_up_w(ctx, r.params, p)
     var mean = surv_up_w(ctx, r.mean, p)
     var times = surv_up_w(ctx, r.times, r.nt)

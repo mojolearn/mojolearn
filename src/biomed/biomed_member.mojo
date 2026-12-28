@@ -238,19 +238,19 @@ def _tv_fit(slot: _SlotPtr, call: _CallPtr) raises:
     if start.given():
         surv_vec_check(start.ptr(), start.count, "CoxTimeVaryingFitter", "initial_point")
         initial = surv_copy(start.ptr(), start.count)
+    var host = call[].route.device == DEVICE_CPU
     var table: CoxTvTable
     if formula.given():
         var text = List[UInt8](capacity=formula.count)
         for b in range(formula.count):  # small-loop(the formula's bytes, once per fit)
             text.append(UInt8(Int(formula.ptr()[unsafe_offset=b])))
-        table = cox_tv_formula_table(call[].x.data, call[].x.rows, call[].x.cols, roles, text^)
+        table = cox_tv_formula_table(call[].x.data, call[].x.rows, call[].x.cols, roles, text^, host)
     else:
         table = cox_tv_table(call[].x.data, call[].x.rows, call[].x.cols, roles)
     if start.given() and start.count != table.p:
         raise Error("ValueError: CoxTimeVaryingFitter: initial_point has " + String(start.count)
             + " values; the fit has " + String(table.p) + " covariates")
     var plan = CoxTvPlan(table^, options, initial)
-    var host = call[].route.device == DEVICE_CPU
     if host:
         run_host(plan.address(), plan.count())
     else:
@@ -350,9 +350,12 @@ def _tv_predict(slot: _SlotPtr, call: _CallPtr) raises:
         if call[].block != BIOMED_QUERY_LOG_PARTIAL_HAZARD:
             raise Error("member ABI: CoxTimeVaryingFitter has no prediction query " + String(call[].block))
         kind = COX_LOG_PARTIAL_HAZARD
+    var host = call[].route.device == DEVICE_CPU
     var x: List[Float64]
-    if formula:
-        x = tv_formula_columns(call[].x.data, m, call[].x.cols, slot[].blocks[20])
+    if formula and host:
+        x = tv_formula_columns(call[].x.data, m, call[].x.cols, slot[].blocks[20], False)
+    elif formula:
+        x = List[Float64](length=1, fill=0.0)  # the device makes the covariates from the table (below)
     else:
         x = _as_f64(call[].x)
     # the partial hazards read params_ and norm_mean_ only (no baseline: the request's nb is 0), so only those two
@@ -362,8 +365,13 @@ def _tv_predict(slot: _SlotPtr, call: _CallPtr) raises:
     fit.mean = slot[].blocks[15].copy()
     fit.k = Int(slot[].blocks[0][1])
     var request = cox_tv_predict_request(fit, Int(x.unsafe_ptr()), m, kind, call[].dst.data)
+    if formula and not host:
+        request.table = call[].x.data
+        request.table_cols = call[].x.cols
+        request.factors = Int(slot[].blocks[20].unsafe_ptr())
+        request.factor_count = slot[].rows[20]
     var words = request.write()
-    if call[].route.device == DEVICE_CPU:
+    if host:
         run_host(words.address(), words.count())
     else:
         var a: List[Int] = [words.address()]
