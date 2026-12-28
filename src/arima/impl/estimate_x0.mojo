@@ -539,6 +539,7 @@ def arma_least_squares(
         from arima.impl.fast_arma_ls import FLS_MAX_COLS, FLS_TPB, fast_arma_ls_kernel
         if (
             n_obs_d >= X0_FAST_LS_MIN_OBS
+            and p + q + k > 0
             and p + q + k <= FLS_MAX_COLS
             and (q == 0 or p_ar <= FLS_MAX_COLS)
         ):
@@ -617,9 +618,13 @@ def start_params(
     did NOT run, so exactly one of the two writes `sigma2`.
 
     Written as four explicit arms rather than two reassignments because a
-    `LeastSquaresResult` owns device buffers and is move-only."""
-    var ns_run = order.p + order.q + order.k != 0
+    `LeastSquaresResult` owns device buffers and is move-only.
+
+    A model of regressors alone (white noise, or a random walk with a drift)
+    has neither: the non-seasonal call runs with no column, and its sigma2 is
+    the mean square of what the regression left."""
     var seasonal_run = order.P + order.Q != 0
+    var ns_run = order.p + order.q + order.k != 0 or not seasonal_run
     if ns_run and seasonal_run:
         var a = arma_least_squares(
             ctx, params.ar, params.ma, params.sigma2, params.mu, d_yd,
@@ -644,11 +649,8 @@ def start_params(
             batch_size, n_obs_d, order.P, order.Q, order.s, True, 0,
         )
         return StartParamsResult(ns=a^, ns_run=False, seasonal=b^, seasonal_run=True)
-    # unreachable: `validate_order` refuses p + q + P + Q + k == 0
-    raise Error(
-        "start_params: the order has no parameters to estimate;"
-        " validate_order should have refused it first"
-    )
+    # unreachable: one of the two always runs
+    raise Error("mojolearn: internal error (please report it): ARIMA's starting values ran no fit")
 
 
 def exog_regression_kernel(

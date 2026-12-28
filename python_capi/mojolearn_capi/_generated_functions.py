@@ -24528,8 +24528,8 @@ def precision_recall_curve(y_true, y_score, *, pos_label=_FD_F_metrics_precision
     recall : entry
         Recall values (one for every threshold when the positive class has zero weight).
     thresholds : entry
-        Increasing thresholds (one fewer). Notice: 'No positive class found in y_true; recall is set to one for all
-        thresholds.' (UserWarning, default route) or '..., recall is set ...' (the other route's words).
+        Increasing thresholds (one fewer). Warning: 'No positive class found in y_true, recall is set to one for all
+        thresholds.' (UserWarning).
     """
     return _function_call(_F_metrics_precision_recall_curve, (('y_true', y_true), ('y_score', y_score), ('sample_weight', sample_weight)), (('pos_label', pos_label, _FD_F_metrics_precision_recall_curve[0]), ('drop_intermediate', drop_intermediate, _FD_F_metrics_precision_recall_curve[1]), ('numeric_mode', numeric_mode, _FD_F_metrics_precision_recall_curve[2]), ('device', device, _FD_F_metrics_precision_recall_curve[3])))
 
