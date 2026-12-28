@@ -70,6 +70,9 @@ from cholesky.chol_cell import chol_factor_d64, chol_forward_d64, chol_backward_
 from core.sym_jacobi64 import dsym_rotation
 from core.tails_d64 import d_gammainc, d_gammaincinv  # Huber's two constants, once a fit
 from core.host_parallel import host_parallelize
+from core.member_abi import MemberMatrix
+from core.member_families import MEMBER_FAMILY_XDECOMP
+from core.nested_covariance import NestedCovarianceFit, nested_covariances  # Xdawn's 'mcd'
 from x_prep.common import FP
 from x_prep.prims import add, sub, mul, div, sqrtf, logf
 from signal.design_words import DW
@@ -1020,6 +1023,11 @@ trait CspColumn(Movable):
         """A few arena words back (a decision on the model's structure: eigenvalues for the order, the rank)."""
         ...
 
+    def rows_view(mut self, at: Int, rows: Int, cols: Int) raises -> MemberMatrix:
+        """The arena's rows x cols words at `at` as a view another member's fit reads where they stand: host words, or
+        (MEMBER_HOME_DEVICE) a device address, every launch that writes them done. Valid until the next operation."""
+        ...
+
     def gram(mut self, n: Int, c: Int, t: Int, src: Int, dst: Int) raises:
         """dst[e, i, j] = G_e[i, j], one unit per (epoch, i, j) (`csp_gram_cell`); the epochs are X (src < 0) or
         the arena's n x c x t words at src (Xdawn's class means)."""
@@ -1388,7 +1396,11 @@ comptime XD_SCH = 5    # covariance_sch: Schaefer and Strimmer's shrinkage of th
 comptime XD_HUB = 6    # covariance_mest, Huber's weights: q 0.9
 comptime XD_STU = 7    # covariance_mest, Student's t of 5 degrees of freedom
 comptime XD_TYL = 8    # covariance_mest, Tyler's
-comptime XD_ESTIMATORS = 9
+comptime XD_MCD_FIT = 9  # covariance_mcd: fast_mcd's raw covariance, MinCovDet's own fit (core/nested_covariance.mojo)
+comptime XD_ESTIMATORS = 10
+#: MinCovDet as core/schema/xdecomp.json makes it with no argument: its kind and NEW words (support_fraction -1: None;
+#: random_state None: the seed 0; store_precision)
+comptime XD_MCD_KIND = 14
 #: covariance_mest's defaults: the fixed point's steps, the change that ends it (its square), Huber's q, the t's degrees
 comptime XD_STEPS = 50
 comptime XD_NEAR_SQ = Float64(1e-4)
@@ -1436,9 +1448,11 @@ struct _EstimateWork(Movable):
         self.rk = A.take(units)
         self.unit = A.take(cc if steps else 1)
         self.own = A.take(whole)
-        self.wide = A.take(whole)
-        self.turned = A.take(whole)
-        self.back = A.take(whole)
+        # 'mcd' takes every unit's samples in one request and none of the steps' other places
+        var search = estimator == XD_MCD_FIT
+        self.wide = A.take(wide * t * c if search else whole)
+        self.turned = A.take(1 if search else whole)
+        self.back = A.take(1 if search else whole)
         self.dist = A.take(epochs * t if steps else 1)
         self.next = A.take(cc if steps else 1)
         self.change = A.take(cc if steps else 1)
@@ -1465,7 +1479,8 @@ def _estimate[B: CspColumn](mut col: B, estimator: Int, w: _EstimateWork, units:
     unit length, all that Xdawn keeps, do not see it."""
     var cc = c * c
     var samples = per * t
-    _scatter(col, w, units, per, c, t, src, Float32(samples - 1) if estimator == COVS_COV else Float32(samples), dst)
+    if estimator != XD_MCD_FIT:
+        _scatter(col, w, units, per, c, t, src, Float32(samples - 1) if estimator == COVS_COV else Float32(samples), dst)
     if estimator == COVS_SCM or estimator == COVS_COV:
         return True
     if estimator == COVS_CORR:
@@ -1494,6 +1509,16 @@ def _estimate[B: CspColumn](mut col: B, estimator: Int, w: _EstimateWork, units:
     if src < 0:
         col.project(per, c, t, c, w.unit, w.own)  # X itself, centred, among the arena's words
         data = w.own
+    if estimator == XD_MCD_FIT:
+        # the samples of every unit, a sample a row, read by MinCovDet's fit where they stand
+        col.copy2d(units * per, t, c, data, c * t, 1, t, w.wide)
+        var ask = NestedCovarianceFit(MEMBER_FAMILY_XDECOMP, XD_MCD_KIND, [Float64(XD_MCD_KIND), -1.0, 0.0, 0.0, 0.0, 1.0],
+                                      col.rows_view(w.wide, units * samples, c))
+        ask.blocks = units
+        ask.raw = True
+        nested_covariances(ask)
+        col.put(dst, ask.covariances)
+        return True
     var closed = True
     for u in range(units):  # driver-loop: over the classes (each has a shrinkage, or a fixed point, of its own)
         if estimator == XD_SCH:

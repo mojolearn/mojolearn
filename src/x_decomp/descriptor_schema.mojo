@@ -112,7 +112,7 @@ comptime XD_TOPN_DESC = 58        # a: [x, skip (0: none), dst(int32)] i: [m, n]
 comptime XD_GATHER = 59           # a: [src, idx(int32), dst] i: [count]
 comptime XD_DICT_LEARNING = 60    # a: [x, code, d, errs(f64), ne out(int64)] i: [n, m, nc, algo, max_iter, enc_iter, pos_dict, pos_code, seed, nnz, max_no_imp] f: [alpha, tol] -> ii
 comptime XD_DICT_MINIBATCH = 61   # a: [x, d, A out (nc x nc f32; 0: none), B out (m x nc f32; 0: none), resample count out (int64; 0: none)] i: [the 11 words of XD_DICT_LEARNING, bs, n_steps] f: [alpha, tol] -> steps (lane w520-s3: the inner statistics out, kept for partial_fit)
-comptime XD_MCD = 62              # a: [x, loc, cov, sup(int32), dist] i: [n, d, h, seed, n_sub, n_ss, h_sub, n_trials, n_m, h_m, n_best_m]
+comptime XD_MCD = 62              # a: [x, loc, cov, sup(int32), dist] i: [n, d, h, seed, n_sub, n_ss, h_sub, n_trials, n_m, h_m, n_best_m, x's pool id (-1: a[0])]
 comptime XD_CONSISTENCY_FACTOR = 63  # a: [dst out(f64)] f: [p, num, den]
 comptime XD_CHI2_QUANTILE = 64    # a: [dst out(f64)] f: [dof, upper]
 comptime XD_PLS_FIT = 65          # a: [x, y, xw, yw, xs, ys, xl, yl, its(int32), nits out(int64)] i: [n, px, q, nc, max_iter, mode_b, norm_y, canonical, svd_algo, x pool id, y pool id (-1: a[0] / a[1]; lane vdf-scope-pls)] f: [tol] -> done
@@ -380,7 +380,7 @@ def xd_schema(op: Int) -> Int:
     if op == XD_DICT_MB_PARTIAL:
         return 8590721029  # (5, 12, 2)
     if op == XD_MCD:
-        return 720901  # (5, 11, 0)
+        return 786437  # (5, 12, 0)
     if op == XD_CONSISTENCY_FACTOR:
         return 12884901889  # (1, 0, 3)
     if op == XD_CHI2_QUANTILE:

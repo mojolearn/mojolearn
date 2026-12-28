@@ -10,6 +10,7 @@ The dense solvers are the existing host twins of the device ones: cholesky/host/
 import. No module state."""
 from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
+from core.member_abi import MemberMatrix
 from x_prep.common import FP
 from x_prep.prims import mul, sub
 from cholesky.host.chol_oracle import chol_host_factor_lower
@@ -88,6 +89,9 @@ struct CspHost(CspColumn):
         if count > 0:
             unsafe_memcpy(dest=out.unsafe_ptr(), src=self._f().unsafe_offset(src), count=count)
         return out^
+
+    def rows_view(mut self, at: Int, rows: Int, cols: Int) raises -> MemberMatrix:
+        return MemberMatrix(Int(self.arena.unsafe_ptr()) + 4 * at, rows, cols)
 
     def class_mean(mut self, n: Int, c: Int, t: Int, kk: Int, counts: Int, dst: Int) raises:
         var f = self._f()
