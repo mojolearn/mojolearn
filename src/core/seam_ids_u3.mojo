@@ -122,3 +122,9 @@ comptime SEAM_PROGRAM_OVER = 618
 #: addresses [a's sparse descriptor, b's, the caller's Int (assigned the RESULT handle)]; ints after the id [a's dtype
 #: word, b's, the rows of a, the columns of a, the columns of b]; no answer word.
 comptime SEAM_SPARSE_PRODUCT = 617
+
+# ---- decomposition/seam_sparse_shift.mojo: the entry of the shift-invert operator (decomposition/sparse_shift_run.mojo), asked
+# by sparse.linalg.eigsh and eigs (spectral/sparse_shift_solve.mojo) once a call that iterates on a factorization; answered by
+# the decomposition unit on every column (lane w990).
+#: addresses [the caller's Int (assigned the entry's address)]; no ints after the id; no answer word.
+comptime SEAM_SPARSE_SHIFT = 619

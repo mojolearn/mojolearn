@@ -82,6 +82,7 @@ from spectral.sparse_eigs_run import (
     EIGSH_NORMAL, EigsAsk, SVDS_ARPACK, SVDS_LOBPCG, SVDS_PROPACK, eigs_run, eigsh_run, svds_run,
 )
 from spectral.sparse_pencil_run import pencil_eigs, pencil_eigsh, pencil_product
+from spectral.sparse_shift_solve import shift_iterates, shift_solve
 from spectral.sparse_linalg_request import (
     SPARSE_SOLVE_A, SPARSE_SOLVE_ADDRESSES, SPARSE_SOLVE_ATOL, SPARSE_SOLVE_B, SPARSE_SOLVE_B_RANK, SPARSE_SOLVE_BTOL,
     SPARSE_SOLVE_CG, SPARSE_SOLVE_COLS, SPARSE_SOLVE_CONLIM, SPARSE_SOLVE_DAMP, SPARSE_SOLVE_FLOATS, SPARSE_SOLVE_INTS,
@@ -662,6 +663,12 @@ def _operators(who: String, a: FnIntPtr, q: FnIntPtr, n: Int, mut ask: EigsAsk) 
     ask.opinv_dtype = q[unsafe_offset=_Q_OPINV]
 
 
+def _lanczos_which(code: Int) -> Int:
+    """The Lanczos' word for eigsh's `which` of the request."""
+    var codes: List[Int] = [LANCZOS_LM, LANCZOS_SM, LANCZOS_LA, LANCZOS_SA, LANCZOS_BE]
+    return codes[code]
+
+
 def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnResult) raises:
     """eigsh and eigs, in SciPy's order of checks."""
     var who = _name(operation)
@@ -701,11 +708,6 @@ def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
         raise Error("ValueError: mojolearn.sparse.linalg.eigsh: mode chooses the shifted eigenvalues of a sigma other than "
             + "0; pass sigma, or mode='normal'")
     _operators(who, a, q, n, ask)
-    if (ask.shifted or ask.m != 0) and n > _I32_MAX // n:
-        # the dense route's bound: its n x n words are indexed by 32 bits on the device, as a dense A's are
-        raise Error("NotImplementedError: mojolearn.sparse.linalg." + who + ": sigma and M are solved by a dense "
-            + "factorization, which holds an A of at most 46340 rows; which='SM' asks for the eigenvalues nearest zero of "
-            + "a larger one")
     # the restart needs a vector beside the k kept ones and the residual's
     ask.ncv = max(ncv, k + 2)
     if ask.ncv + 1 > _I32_MAX // n:
@@ -713,19 +715,28 @@ def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
             + " vectors of " + String(n) + " elements passes 2^31 - 1 elements; pass a smaller ncv")
     ask.maxiter = q[unsafe_offset=_Q_MAXITER] if q[unsafe_offset=_Q_MAXITER] > 0 else 10 * n
     ask.v0 = _start_vector(who, a, q, n, 0, n)
+    var iterates = shift_iterates(n, ask)
     var home = List[HomeOperand]()
     comptime if DEVICE:
-        var by_host = ask.opinv != 0 if symmetric else ask.shifted
+        var by_host = iterates or (ask.opinv != 0 if symmetric else ask.shifted)
         if (by_host or ask.m != 0) and operand_there(ask.address, ask.dtype):
-            # (the pencil's routes and eigs' dense one read A as host words: one download, then the factorization's own
-            # upload; eigsh with sigma alone reads it where it lies)
+            # (the sparse factorization is ordered on the host, and the pencil's routes and eigs' dense one read A as host
+            # words: one download, then the factorization's own upload; eigsh with sigma alone and the dense eigensolver
+            # read it where it lies)
             home.append(lent_home_operand(ask.address, ask.dtype, n, n))
             ask.address = home[0].address()
             ask.dtype = home[0].dtype
     var matrix = SolveMatrix[DEVICE](ask.address, ask.dtype, n, n, who)
-    if symmetric:
-        var codes: List[Int] = [LANCZOS_LM, LANCZOS_SM, LANCZOS_LA, LANCZOS_SA, LANCZOS_BE]
-        ask.which = codes[ask.which]
+    if iterates:
+        if symmetric:
+            ask.which = _lanczos_which(ask.which)
+        var kit = _kit(a)
+        try:
+            shift_solve[DEVICE](kit, n, matrix, ask, symmetric, len(home) > 0, fields)
+        finally:
+            kit.close()
+    elif symmetric:
+        ask.which = _lanczos_which(ask.which)
         var kit = _kit(a)
         try:
             if ask.m != 0 or ask.opinv != 0:
