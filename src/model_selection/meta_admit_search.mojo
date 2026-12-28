@@ -1561,18 +1561,11 @@ def _scorers(e: SchemaEstimator, ne: SchemaEstimator, settings: _Settings, class
                     opts.log = method == "predict_log_proba"
                     row.op = op
                 else:
-                    var label_metric = row.op == MEMBER_OP_PREDICT and not msel_scorer_cluster(row)
-                    var hinge_metric = row.op == MEMBER_OP_DECISION
-                    if not classifier or multi_y or not (label_metric or hinge_metric) or (
-                            label_metric and method == "predict"):
-                        raise Error("NotImplementedError: mojolearn: make_scorer(" + String(row.name) + ") with a "
-                            + "response_method tuple that resolves to " + method + " on " + ne.name + " is not "
-                            + "served natively by a search; pass the metric's own response_method ('" + wanted + "')")
-                    opts.wrong = True  # the metric over that answer (`_wrong_response_value`)
+                    opts.wrong = True  # the metric over that answer (model_selection/msel_scorer_other.mojo)
                     opts.resp = op
                     opts.log = method == "predict_log_proba"
                     row.op = op
-                    label_values = hinge_metric and method == "predict"
+                    label_values = classifier  # (the labels as numbers: what the metric compares the answer with)
         if label_values or multi_y:
             # lane w3f3-b (door :4494-4501): hinge_loss over predicted labels scores their values; every row of a
             # multi-output classifier reads its outputs' label values (above)

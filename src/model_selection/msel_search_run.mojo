@@ -128,6 +128,7 @@ from core.msel_scorer_words import (
     SCORER_MEMBER, SCORER_ACCURACY, SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND, SCORER_POSITIVE_MIXED,
     SCORER_MIXED_WORDS, SCORER_NUMBER_WORDS,
 )
+from model_selection.msel_scorer_other import msel_other_response, msel_other_response_outputs
 from core.member_device_io import member_word_view
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, MemberRef, member_call, member_call_of, member_outputs_of, member_free, member_own,
@@ -1091,6 +1092,9 @@ def _scorer_side(route: MetricRoute, cluster: EntryRef, label_words: List[String
         # MIXED-KIND LABELS (lane mf-msel5b): the metric doors' refusal of a
         # target holding strings and integers, before any pos_label check.
         raise Error(SCORER_MIXED_WORDS)
+    if row.wrong:  # (a make_scorer's response other than its metric's: model_selection/msel_scorer_other.mojo)
+        return msel_other_response(route, cluster, label_words, row, truth, response, count, classes, cols, positive, held,
+                                   held_n, notices)
     if held_n > 0 and row.op != MEMBER_OP_PREDICT:
         # a fold estimator holding `held_n` of the classes (lane mf-kmeans5)
         return _fold_view_side(route, cluster, label_words, row, truth, response, count, classes, cols, positive,
@@ -1616,6 +1620,25 @@ def _run_start(rows: Int, count: Int) -> Int:
     return first
 
 
+def _plan_scorer(plan: MselSearchPlan, codes: List[Int], j: Int) raises -> MselScorer:
+    """Scorer `j` of the plan: its table row with its options. A make_scorer whose response is another than its metric's
+    (`MselScorerOptions.wrong`) is the metric's row over that response (model_selection/msel_scorer_other.mojo)."""
+    var opts = plan.options[j] if j < len(plan.options) else MselScorerOptions()
+    var other = opts.wrong
+    var response = opts.resp
+    var log = opts.log
+    if other:
+        opts.wrong = False
+        opts.resp = 0
+        opts.log = False
+    var row = msel_scorer_row(codes[j], opts, Int(plan.selections.unsafe_ptr()))
+    if other:
+        row.wrong = True
+        row.op = response
+        row.log = log
+    return row
+
+
 def _multi_output_scorers(codes: List[Int], plan: MselSearchPlan, multi_cls: Bool) raises -> Bool:
     """Lane mf-rows8b: the member's own score alone, or every scorer one
     that reads the member's predict (a regression, label or clustering row:
@@ -1629,8 +1652,7 @@ def _multi_output_scorers(codes: List[Int], plan: MselSearchPlan, multi_cls: Boo
     for j in range(len(codes)):  # small-loop(the scorers)
         if codes[j] == SEARCH_SCORE_MEMBER:
             return False
-        var row = msel_scorer_row(codes[j], plan.options[j] if j < len(plan.options) else MselScorerOptions(),
-                                  Int(plan.selections.unsafe_ptr()))
+        var row = _plan_scorer(plan, codes, j)
         # LANE w3f5-b: a regression row over a transformer's transform(X)
         # block reads the outputs as a multi-output regressor's predict
         if (row.op != MEMBER_OP_PREDICT and not (multi_cls and row.op == MEMBER_OP_PREDICT_PROBA)
@@ -1822,8 +1844,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         for j in range(len(codes)):  # driver-loop: over the scorers (once per fit)
             if codes[j] == SCORER_MEMBER:
                 raise Error("member ABI: the member's own score cannot be one of several scorers")
-            var row = msel_scorer_row(codes[j], plan.options[j] if j < len(plan.options) else MselScorerOptions(),
-                                      Int(plan.selections.unsafe_ptr()))
+            var row = _plan_scorer(plan, codes, j)
             # A clusterer (lane mf-cluster5: no class codes) is scored by the
             # clustering scorers only, on its predicted cluster ids.
             if not classifier and msel_scorer_cluster(row):
@@ -2649,6 +2670,12 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                             # score). One call per side; its two passes over the rows are split over the host's cores
                             values[at] = seam_score_r2_weighted(y_dst[s], pred_at[t * nops + o], side_count[s], y_cols,
                                                                 0, dt == MEMBER_F64)
+                        elif scored.wrong and multi_cls:
+                            values[at] = msel_other_response_outputs(
+                                plan.other.route if scored.tier == 1 else plan.metric,
+                                plan.other.cluster if scored.tier == 1 else plan.cluster, plan.label_words, scored, y_dst[s],
+                                pred_at[t * nops + o], side_count[s], plan.class_counts, pred_cols[t * nops + o],
+                                positives[j], notes)
                         else:
                             if own_r2 and dt == MEMBER_F64:
                                 # (under two rows, R^2 is the program's NaN and its warning: the float32 words it

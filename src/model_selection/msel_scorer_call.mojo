@@ -67,6 +67,9 @@ from core.msel_scorer_words import (
     msel_scorer_positive, msel_scorer_ap, msel_scorer_float_proba, SCORER_POSITIVE_ABSENT,
 )
 from core.seam_scorer import seam_msel_scorer_value
+from model_selection.msel_scorer_other import msel_other_response  # a metric over a response other than its own
+from core.member_schema_types import SCHEMA_ESTIMATOR_CLASSIFIER
+from std.memory import bitcast
 # lane doors-meta P2: a make_scorer's pos_label / response / average=None in a direct scorer call
 from core.msel_scorer_words import msel_scorer_regression
 from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NONE
@@ -307,15 +310,15 @@ def msel_scorer_prepare(scorer: Int, name: String, estimator: Int, n: Int, y_col
                 names += ("" if i == 0 else ", ") + resolved.responses[i]
             raise Error("AttributeError: " + e.name + " has none of the following attributes: " + names + ".")
         if found != method_name:
-            if not (row.op == MEMBER_OP_PREDICT and msel_scorer_regression(row)):
-                raise Error("NotImplementedError: mojolearn: make_scorer(" + spec.metric + ") with response_method "
-                    + "resolving to " + found + " on " + e.name + " is served by a search (the fit's labels), not by "
-                    + "scorer_call; pass the metric's own response_method ('" + method_name + "')")
             var resp_op = MEMBER_OP_PREDICT_PROBA if (found == "predict_proba" or found == "predict_log_proba") else (
-                MEMBER_OP_DECISION if found == "decision_function" else MEMBER_OP_TRANSFORM)
-            opts.resp = resp_op
-            opts.log = found == "predict_log_proba"
-            row = msel_scorer_row(code, opts, 0)
+                MEMBER_OP_DECISION if found == "decision_function" else (
+                    MEMBER_OP_PREDICT if found == "predict" else MEMBER_OP_TRANSFORM))
+            if row.op == MEMBER_OP_PREDICT and msel_scorer_regression(row):
+                opts.resp = resp_op
+                opts.log = found == "predict_log_proba"
+                row = msel_scorer_row(code, opts, 0)
+            else:
+                row.wrong = True  # the metric over that answer (`_other_value`)
             row.op = resp_op
             method_name = found.copy()
     var m = schema_method_find(e, method_name)
@@ -368,6 +371,43 @@ def msel_scorer_answer(prepared: MselScorerPrepared, x: MemberMatrix, mut kept: 
             + " answered no output to score")
 
 
+def _other_value(prepared: MselScorerPrepared, row: MselScorer, y: Int, response: Int, n: Int, cols: Int,
+                 mut notices: List[Float64]) raises -> Float64:
+    """The metric over a response other than its own (model_selection/msel_scorer_other.mojo), its float32 or int32 words
+    at `response`. A classifier of two classes answers its positive class's column or decision values, as scikit-learn's
+    scorer reads them (utils/_response.py): the class pos_label names, the larger one by default."""
+    var entries = meta_route_entries()
+    var entry = prepared.entry
+    var scores = row.op == MEMBER_OP_PREDICT_PROBA or row.op == MEMBER_OP_DECISION
+    if scores and entry[].record.role == SCHEMA_ESTIMATOR_CLASSIFIER and len(entry[].record.labels) == 1 and (
+            entry[].record.labels[0].count() == 2):
+        ref labels = entry[].record.labels[0]
+        var place = 1
+        if not labels.is_text() and (msel_scorer_ap(row) or msel_scorer_positive(row) or row.pos_given):
+            place = -1
+            for c in range(2):  # small-loop(the two classes)
+                var number = Float64(Int(bitcast[DType.int64](labels.words[c]))) if labels.dtype == MEMBER_I64 else (
+                    bitcast[DType.float64](labels.words[c]))
+                if number == row.param:
+                    place = c
+            if place < 0:
+                raise Error("ValueError: pos_label=" + (prepared.label_words[row.param_word]
+                            if row.param_word >= 0 and row.param_word < len(prepared.label_words) else String("1"))
+                            + " is not a valid label: It should be one of the classifier's two classes")
+        var given = _f32_words(response, MEMBER_F32, n * cols)
+        var column = List[Float32](length=max(n, 1), fill=0.0)
+        for i in range(n):  # driver-loop: over the rows (one column of the answer)
+            column[i] = given[i * cols + place] if cols == 2 else (-given[i] if place == 0 else given[i])
+        var plain = row
+        plain.op = MEMBER_OP_DECISION
+        var value = msel_other_response(entries.metric, entries.cluster, prepared.label_words, plain, y,
+                                        Int(column.unsafe_ptr()), n, 0, 1, prepared.positive, 0, 0, notices)
+        _ = len(column)  # read by the program above
+        return value
+    return msel_other_response(entries.metric, entries.cluster, prepared.label_words, row, y, response, n, 0, cols,
+                               prepared.positive, 0, 0, notices)
+
+
 def msel_scorer_value_of(prepared: MselScorerPrepared, answer_at: Int, answer_dtype_in: Int, n: Int, cols: Int,
                          y: Int) raises -> Float64:
     """THE METRIC (`msel_scorer_call_run`'s third step, its statements unchanged) over one side: the response's `n` x
@@ -415,7 +455,11 @@ def msel_scorer_value_of(prepared: MselScorerPrepared, answer_at: Int, answer_dt
             + "with the metric on the decoded labels)")
     var entries = meta_route_entries()
     var notices = List[Float64]()
-    var value = seam_msel_scorer_value(entries.metric, entries.cluster, prepared.label_words, row, y, response, n, 0,
+    var value: Float64
+    if row.wrong:
+        value = _other_value(prepared, row, y, response, n, cols, notices)
+    else:
+        value = seam_msel_scorer_value(entries.metric, entries.cluster, prepared.label_words, row, y, response, n, 0,
                                        cols, prepared.positive, notices)  # lane seams: once per side
     _ = len(floats)  # read by the metric's program through its address
     _ = len(ids)
