@@ -8,30 +8,38 @@ not a law on whole numbers), at shapes inside its domain, and each level q of 1e
 
     cdf(ppf(q)) is q        sf(isf(q)) is q
 
-as far as a float64 quantile can make them so (checks/native_tests/round_trip_words.mojo: q lies between the tails read four
-words of x below the quantile and above it, to 1e-11 and sixteen rounding errors of log q). Round r51 found one such row by
-a tolerance that was the row's own conditioning (argus, checks/native_tests/one_site_forms.mojo); this is the same question
-asked of every law, at the levels where an inverse's last step shows: the far tails, both of them.
+by the rules of checks/native_tests/round_trip_words.mojo: the PLAIN one (the tail is the level to 1e-13 and the rounding of its
+logarithm); where no word of x may have the level, the WORDS' (the level lies between the tails read four words of x to either
+side); and where the level's quantile is the support's end or an infinity to the last place, the END'S (the uniform law's upper
+tail of 1e-300 is at 1 - 1e-300, which is the word 1; levy's is past 1e600).
 
-NO LEVEL IS SKIPPED. Where a support ends before the level's quantile has a word of its own (the uniform law's upper tail of
-1e-300 is at 1 - 1e-300, which is the word 1), or the quantile has left the float64 range (levy's upper tail of 1e-300 is past
-1e600), the answer is the end or the infinity, the tail read there is 0, and the level lies between that and the tail four
-words inside: the same rule, with nothing written for the case.
+The last rule says where the quantile is and nothing of its digits. So no pass is silent: the run prints how many of the 1090
+round trips passed by each rule, and a law FAILS that has not one plain pass on each of its sides (at 1/2 every law has one: its
+quantile there is inside the support, where a word of x moves the tail by some 1e-16).
 
 A round trip alone would pass a quantile and a tail that are wrong together, so two quantiles stand here by hand as well.
 
-The rows are the laws, independent, across the host cores (`check_cases`); a failing row names the law's code, the level, the
-side and the three tails read. Its fault arms are in tools/identity_lanes/one_body.checks (w980)."""
+The rows are the laws, independent, across the host cores (`check_cases`); a failing row names the law's code and every level and
+side that failed with the three tails read. Its fault arms are in tools/identity_lanes/one_body.checks (w980)."""
 from std.testing import TestSuite
-from checks.native_tests.round_trip_words import TRIP_ULPS, beside, trip_holds
+from checks.native_tests.round_trip_words import (
+    TRIP_END, TRIP_NONE, TRIP_PLAIN, TRIP_SLACK, TRIP_SLACK_SUMMED, TRIP_ULPS, TRIP_WORDS, beside, trip_rule,
+)
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.contin_d64 import CONT_EXPON, CONT_LOGISTIC, CONT_TRIANG
-from core.d64_words import D64, D64_INF, D64_NAN, D64_NEG_INF, D64_SIGN, D64_ZERO, disnan, dv, dw
+from core.contin_d64 import (
+    CONT_EXPON, CONT_LOGISTIC, CONT_NCF, CONT_NCT, CONT_NCX2, CONT_SKEWNORM, CONT_TRIANG, CONT_VONMISES,
+)
+from core.d64_words import D64, D64_INF, D64_NAN, D64_NEG_INF, D64_SIGN, D64_ZERO, dv, dw
 from core.law_all import AllLaws
 from core.law_codes import (
-    LAW_IRWINHALL, LAW_KSONE, LAW_KSTWO, LAW_LEVY_STABLE, LAW_NORMINVGAUSS, LAW_SKEWCAUCHY, LAW_STUDENTIZED_RANGE,
-    LAW_TRAPEZOID, LAW_TRUNCWEIBULL_MIN, LAW_WRAPCAUCHY, ST_DIST_COUNT, dist_discrete, law_code,
+    LAW_INTEGRAL_FIRST, LAW_IRWINHALL, LAW_KSONE, LAW_KSTWO, LAW_LEVY_STABLE, LAW_NORMINVGAUSS, LAW_RICE, LAW_SKEWCAUCHY,
+    LAW_STUDENTIZED_RANGE, LAW_TRAPEZOID, LAW_TRUNCWEIBULL_MIN, LAW_VONMISES_LINE, LAW_WRAPCAUCHY, ST_DIST_COUNT, dist_discrete,
+    law_code, law_row,
 )
+
+#: the continuous laws, and the round trips of one: five levels on two sides
+comptime _LAWS = 109
+comptime _TRIPS = 10
 
 
 def _shapes(dist: Int) -> List[Float64]:
@@ -62,43 +70,83 @@ def _shapes(dist: Int) -> List[Float64]:
     return s
 
 
-def _trip[DIST: Int]() raises:
-    """The module note's two round trips of the law of code DIST at every level."""
+def _slack(dist: Int) -> Float64:
+    """The law's flat slack: the wider one where its tail is a quadrature or a sum of many terms."""
+    var row = law_row(dist)
+    var summed = (row >= LAW_INTEGRAL_FIRST or row == CONT_VONMISES or row == LAW_VONMISES_LINE or row == CONT_NCT
+                  or row == CONT_NCX2 or row == CONT_NCF or row == LAW_RICE or row == CONT_SKEWNORM)
+    return TRIP_SLACK_SUMMED if summed else TRIP_SLACK
+
+
+def _trip[DIST: Int]() raises -> List[Int]:
+    """The module note's two round trips of the law of code DIST at every level: how many passed by each rule, by its number."""
     var s = _shapes(DIST)
     var s1 = dw(s[0])
     var s2 = dw(s[1])
     var s3 = dw(s[2])
     var s4 = dw(s[3])
-    require(AllLaws.ok[DIST](s1, s2, s3, s4), "law " + String(DIST) + ": the check's own shapes are outside its domain")
+    var law = "law " + String(DIST)
+    require(AllLaws.ok[DIST](s1, s2, s3, s4), law + ": the check's own shapes are outside its domain")
+    var flat = _slack(DIST)
     var levels: List[Float64] = [1e-300, 1e-100, 1e-12, 1e-6, 0.5]
-    for i in range(len(levels)):  # small-loop(the levels)
-        var q = dw(levels[i])
-        for side in range(2):  # small-loop(the two tails)
-            var upper = side == 1
-            var tail_name = String("upper") if upper else String("lower")
-            var what = "law " + String(DIST) + ": the " + tail_name + " tail at its quantile of " + String(levels[i])
+    var passed = List[Int](length=4, fill=0)
+    var wrong = String("")
+    for side in range(2):  # small-loop(the two tails)
+        var upper = side == 1
+        var tail_name = String("upper") if upper else String("lower")
+        var plain_before = passed[TRIP_PLAIN]
+        for i in range(len(levels)):  # small-loop(the levels)
+            var q = dw(levels[i])
             var x = AllLaws.isf[DIST](q, s1, s2, s3, s4) if upper else AllLaws.ppf[DIST](q, s1, s2, s3, s4)
-            require(not disnan(x), what + ": the quantile is NaN")
-            var read = List[Float64](length=3, fill=Float64(0.0))
-            for j in range(3):  # small-loop(the words below the quantile, at it and above it)
-                var at = beside(x, (j - 1) * TRIP_ULPS)
-                read[j] = dv(AllLaws.sf[DIST](at, s1, s2, s3, s4) if upper else AllLaws.cdf[DIST](at, s1, s2, s3, s4))
-            require(trip_holds(read[0], read[1], read[2], levels[i]),
-                    what + " " + String(dv(x)) + ": " + String(read[1]) + " (" + String(read[0]) + " and " + String(read[2])
-                    + " four words of x to either side)")
+            var read = List[Float64](length=3, fill=dv(D64_NAN))
+            if dv(x) == dv(x):  # (a NaN has no words beside it: its three tails stay NaN, and no rule holds)
+                for j in range(3):  # small-loop(the words below the quantile, at it and above it)
+                    var at = beside(x, (j - 1) * TRIP_ULPS)
+                    read[j] = dv(AllLaws.sf[DIST](at, s1, s2, s3, s4) if upper else AllLaws.cdf[DIST](at, s1, s2, s3, s4))
+            var rule = trip_rule(read[0], read[1], read[2], levels[i], flat)
+            passed[rule] += 1
+            if rule == TRIP_NONE:
+                wrong += ("; the " + tail_name + " tail at its quantile of " + String(levels[i]) + ", " + String(dv(x)) + ": "
+                          + String(read[1]) + " (" + String(read[0]) + " and " + String(read[2])
+                          + " four words of x to either side)")
+        if passed[TRIP_PLAIN] == plain_before:
+            wrong += "; no level of the " + tail_name + " tail passed by the plain rule"
+    require(wrong.byte_length() == 0, law + wrong)
+    return passed^
 
 
-def _law_case(unit: Int) raises:
+def _law_case(unit: Int) raises -> List[Int]:
+    """`_trip` of the law of code `unit`; nothing passed for a law on whole numbers."""
     comptime for d in range(ST_DIST_COUNT):
         comptime if not dist_discrete(d):
             if unit == d:
-                _trip[d]()
-                return
+                return _trip[d]()
+    return List[Int](length=4, fill=0)
 
 
 def test_every_law_round_trips() raises:
     # (a row a code; the codes of the laws on whole numbers are rows with nothing in them)
-    check_cases("a tail at its quantile, every continuous law", ST_DIST_COUNT, _law_case)
+    var tally = List[Int](length=4 * ST_DIST_COUNT, fill=0)  # (a code's own four places: no two rows write one)
+    var tp = tally.unsafe_ptr()
+
+    def row(unit: Int) raises {imm tp}:
+        var passed = _law_case(unit)
+        for k in range(4):  # small-loop(the rules)
+            tp.unsafe_store(4 * unit + k, passed[k])
+
+    var failure = String("")
+    try:
+        check_cases("a tail at its quantile, every continuous law", ST_DIST_COUNT, row)
+    except problem:
+        failure = String(problem)
+    var total = List[Int](length=4, fill=0)
+    for i in range(len(tally)):  # small-loop(the rows' counts)
+        total[i % 4] += tally[i]
+    print("law_round_trips:", total[TRIP_PLAIN], "round trips by the plain rule,", total[TRIP_WORDS],
+          "between the words beside the quantile,", total[TRIP_END], "at the support's end or an infinity; of", _LAWS * _TRIPS,
+          "(a failing law's are not counted)")
+    require(failure.byte_length() == 0, failure)
+    require(total[TRIP_PLAIN] + total[TRIP_WORDS] + total[TRIP_END] == _LAWS * _TRIPS, "a continuous law was not asked")
 
 
 def _hand(got: D64, want: Float64, what: String) raises:
@@ -124,13 +172,24 @@ def test_the_words_beside() raises:
     require(beside(D64_INF, TRIP_ULPS) == D64_INF, "no word above +inf")
     require(beside(D64_INF, -1) == UInt64(0x7FEFFFFFFFFFFFFF), "the greatest finite word")
     require(beside(D64_NEG_INF, -TRIP_ULPS) == D64_NEG_INF, "no word below -inf")
-    # `trip_holds`: the level between the tails beside the quantile holds, whatever the tail at it; outside them it does not
-    require(trip_holds(1.01e-12, 0.9999987e-12, 0.98e-12, 1e-12), "a level between the tails beside its quantile")
-    require(not trip_holds(0.9999e-12, 0.9998e-12, 0.9997e-12, 1e-12), "a level above every tail read")
-    require(not trip_holds(1.0003e-12, 1.0002e-12, 1.0001e-12, 1e-12), "a level below every tail read")
-    require(trip_holds(0.5, 0.5 + 2e-12, 0.5 + 3e-12, 0.5), "a tail at the level itself")
-    require(not trip_holds(0.5, dv(D64_NAN), 0.5, 0.5), "a NaN at the quantile")
-    require(trip_holds(dv(D64_NAN), 0.5, dv(D64_NAN), 0.5), "a NaN beside the quantile is no reading")
+
+
+def test_the_rules() raises:
+    # the plain rule at 1/2 admits 1e-13 + 16 * 2^-52 * 0.693 = 1.025e-13 of the level, at 1e-12 1e-13 + 16 * 2^-52 * 27.6 =
+    # 1.98e-13: a tail 9e-14 off passes by it, and one 2e-12 off with no level between the words beside it by none
+    require(trip_rule(0.4, 0.5 * (1.0 + 9e-14), 0.6, 0.5, TRIP_SLACK) == TRIP_PLAIN, "9e-14 of 1/2")
+    require(trip_rule(0.5 * (1.0 + 1e-12), 0.5 * (1.0 + 2e-12), 0.5 * (1.0 + 3e-12), 0.5, TRIP_SLACK) == TRIP_NONE, "2e-12 of 1/2")
+    require(trip_rule(1e-12 * (1.0 + 4e-13), 1e-12 * (1.0 + 3e-13), 1e-12 * (1.0 + 2.5e-13), 1e-12, TRIP_SLACK) == TRIP_NONE,
+            "3e-13 of 1e-12")
+    # the words' rule: the level between the tails beside the quantile, whatever the tail at it; outside them it does not hold
+    require(trip_rule(1.01e-12, 0.9999987e-12, 0.98e-12, 1e-12, TRIP_SLACK) == TRIP_WORDS, "a level between the tails beside")
+    require(trip_rule(0.9999e-12, 0.9998e-12, 0.9997e-12, 1e-12, TRIP_SLACK) == TRIP_NONE, "a level above every tail read")
+    require(trip_rule(1.0003e-12, 1.0002e-12, 1.0001e-12, 1e-12, TRIP_SLACK) == TRIP_NONE, "a level below every tail read")
+    # the end's: the uniform law's upper tail of 1e-300, four words of 2^-53 below 1 and at 1
+    require(trip_rule(4.440892098500626e-16, 0.0, 0.0, 1e-300, TRIP_SLACK) == TRIP_END, "a level past the last word of the support")
+    require(trip_rule(0.0, 0.0, 0.0, 1e-300, TRIP_SLACK) == TRIP_NONE, "a quantile far past the support's end")
+    require(trip_rule(0.5, dv(D64_NAN), 0.5, 0.5, TRIP_SLACK) == TRIP_NONE, "a NaN at the quantile")
+    require(trip_rule(dv(D64_NAN), 0.5, dv(D64_NAN), 0.5, TRIP_SLACK) == TRIP_PLAIN, "a NaN beside the quantile is no reading")
 
 
 def main() raises:

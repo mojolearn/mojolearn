@@ -221,6 +221,10 @@ def _first_hazard_inverse[DIST: Int](w: D64, e: D64, s1: D64, s2: D64, s3: D64) 
 
 # ================================================================ argus
 
+#: 3/4: above it T (1 - x^2) is T (1 - x) (1 + x), whose 1 - x is exact; at or below it T - T x^2, there the closer of the two
+#: (audit w980a: T - T x^2 is rounded to T's last place, which beside x = 1 was 3e-11 of the lower tail at chi = 1000)
+comptime _ARGUS_NEAR = UInt64(0x3FE8000000000000)
+
 
 @always_inline
 def _argus_rule(top: D64, width: D64) -> D64:
@@ -259,9 +263,9 @@ def _argus_tail_form[ONE_SITE: Bool](x: D64, chi: D64, upper: Bool) -> D64:
     """argus' tail inside the support, `_argus_tail_arm`, called as an Apple kernel calls it (ONE_SITE: once, the case's words read
     at run time) or as every other column does (once a case with the words written out). With T = chi^2 / 2 and
     Y = T (1 - x^2) the lower tail is P(Y < Y' < T) of the gamma law 3/2 over P(3/2, T): where the interval is over 1 long
-    the difference of the upper tails (`far`); else from x^2 = 0.6 on the difference of the lower ones (`mid`); else the
-    density by 16 Gauss-Legendre nodes (its one singular point, 0, is at least two thirds of the interval's length below it
-    there). The same words both ways: checks/native_tests/one_site_forms.mojo."""
+    the difference of the upper tails (`far`; Y by `_ARGUS_NEAR`'s rule); else from x^2 = 0.6 on the difference of the lower
+    ones (`mid`); else the density by 16 Gauss-Legendre nodes (its one singular point, 0, is at least two thirds of the
+    interval's length below it there). The same words both ways: checks/native_tests/one_site_forms.mojo."""
     var top = dmul(D64_HALF, dmul(chi, chi))
     var share = dmul(x, x)
     var width = dmul(top, share)
@@ -295,7 +299,7 @@ def _argus_tail_arm(x: D64, top: D64, width: D64, upper: Bool, far: Bool, mid: B
         var at = top
         var high = False
         if turn == 1:
-            at = dsub(top, width) if far else dmul(top, dmul(dsub(D64_ONE, x), dadd(D64_ONE, x)))
+            at = dsub(top, width) if far and not dgt(x, _ARGUS_NEAR) else dmul(top, dmul(dsub(D64_ONE, x), dadd(D64_ONE, x)))
             high = far
         elif turn == 2:
             high = True
@@ -362,13 +366,10 @@ def _argus_quantile_arm(p: D64, s1: D64, s2: D64, s3: D64, top: D64, upper: Bool
         elif turn >= 2:  # (the mass over [T (1 - x^2), T] at x: `_argus_tail_arm`'s three cases)
             var share = dmul(x, x)
             width = dmul(top, share)
-            if dgt(width, D64_ONE):
-                at = dsub(top, width)
-                high = True
-            elif dgt(dmul(dfrom_int(5), share), _THREE):
-                at = dmul(top, dmul(dsub(D64_ONE, x), dadd(D64_ONE, x)))
-            else:
-                reads = False
+            high = dgt(width, D64_ONE)
+            reads = high or dgt(dmul(dfrom_int(5), share), _THREE)
+            if reads:  # (`_argus_tail_arm`'s words)
+                at = dsub(top, width) if high and not dgt(x, _ARGUS_NEAR) else dmul(top, dmul(dsub(D64_ONE, x), dadd(D64_ONE, x)))
         var g = D64_ZERO
         if reads:
             g = d_gamma_side(_THREE_HALVES, at, high)

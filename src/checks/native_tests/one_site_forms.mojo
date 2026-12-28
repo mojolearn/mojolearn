@@ -15,7 +15,7 @@ must be equal (two NaN are). Where the body is one, values worked by hand hold i
 Its fault arms (tools/identity_lanes/one_body.checks, w953d and w961) each change ONE way of calling, or the one body where a hand
 value stands. Every table's rows are independent and run across the host cores (`check_cases`)."""
 from std.testing import TestSuite
-from checks.native_tests.round_trip_words import TRIP_ULPS, beside, trip_holds
+from checks.native_tests.round_trip_words import TRIP_NONE, TRIP_SLACK, beside, trip_rule
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.contin_d64 import (
     CONT_NCT, CONT_TRUNCNORM, CONT_VONMISES, _invgauss_log_form, _mass_over_density, _truncnorm_log_tail,
@@ -36,7 +36,7 @@ from core.special_d64 import _zd_hurwitz_form
 from core.special_erf_d64 import _erfcx_form
 from core.special_tails_eval import ST_MORE
 from core.tails_d64 import (
-    D_TAIL_GREATER, D_TAIL_LESS, D_TAIL_TWO_SIDED, _d_gamma_inv_form, d_gamma_side_or_log_form, d_log_gamma_side_form,
+    D_TAIL_GREATER, D_TAIL_LESS, D_TAIL_TWO_SIDED, _d_gamma_inv_form, d_gamma_side_or_log_form, d_gammaincc, d_log_gamma_side_form,
 )
 from x_prep.common import FP
 from x_prep.stats_censored import _beside_term, _one_site_term
@@ -303,17 +303,34 @@ def _argus_at_level(x: D64, chi: D64, upper: Bool, level: Float64, what: String)
     level. The upper tail of 1e-12 at chi = 30 is at x = 1 - 1.3433266e-11 (the gamma law's inverse at 3/2 by its leading term,
     y = (1e-12 Gamma(5/2))^(2/3) = 1.2089940e-8, and 1 - x = y / 900), which is 120996.107 words of 2^-53 below 1; the quantile
     answered is the nearest word, 120996 of them, and the tail there, (1 - x)^(3/2)'s, is 1.5 * 0.107 / 120996 = 1.32e-6 short:
-    the 9.999986779351107e-13 the round read. No float64 quantile reads closer than the words beside it do."""
-    var below = dv(_argus_tail_form[True](beside(x, -TRIP_ULPS), chi, upper))
+    the 9.999986779351107e-13 the round read; one word of x is 1.5 / 120996 = 1.24e-5 of the tail. The tail itself loses nothing
+    there: it is read from (1 - x) (1 + x), and 1 - x is exact. So the level is the tail to 1e-13 and its logarithm's rounding,
+    or lies between the tails two words of x to either side (the quantile's own quotient, difference and root are within one)."""
+    var below = dv(_argus_tail_form[True](beside(x, -_ARGUS_WORDS), chi, upper))
     var at = dv(_argus_tail_form[True](x, chi, upper))
-    var above = dv(_argus_tail_form[True](beside(x, TRIP_ULPS), chi, upper))
-    require(trip_holds(below, at, above, level),
-            what + ": " + String(at) + " (" + String(below) + " and " + String(above) + " four words of x to either side), not "
+    var above = dv(_argus_tail_form[True](beside(x, _ARGUS_WORDS), chi, upper))
+    require(trip_rule(below, at, above, level, TRIP_SLACK) != TRIP_NONE,
+            what + ": " + String(at) + " (" + String(below) + " and " + String(above) + " two words of x to either side), not "
             + String(level))
+
+
+#: the words of x to either side of argus' quantile (`_argus_at_level`)
+comptime _ARGUS_WORDS = 2
 
 
 def test_argus_forms() raises:
     check_cases("argus' two forms", 4, _argus_case)
+
+
+def test_argus_lower_beside_one() raises:
+    # chi = 1000 (T = 500000) at x = 1 - 3 / 2^20: 1 - x^2 = 3 / 2^19 - 9 / 2^40, and T of it is
+    # y = 2.86102294921875 - 0.000004092726157978177 = 2.861018856492592. The lower tail is Q(3/2, y) (Q(3/2, T) is 0, P(3/2, T) 1).
+    # T - T x^2 is 2^-35 off, T's last place halved: 2.5e-11 of the tail, whose density over itself is 0.87 there
+    var x = dw(1.0 - 3.0 / 1048576.0)
+    var chi = dw(1000.0)
+    var want = dv(d_gammaincc(dw(1.5), dw(2.861018856492592)))
+    _near(_argus_tail_form[True](x, chi, False), want, 1e-13, "argus' lower tail beside 1, the one-site form")
+    _near(_argus_tail_form[False](x, chi, False), want, 1e-13, "argus' lower tail beside 1, the plain form")
 
 
 def _two_sided[DIST: Int](s1: D64) raises:

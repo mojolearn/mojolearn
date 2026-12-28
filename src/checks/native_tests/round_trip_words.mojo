@@ -3,18 +3,25 @@
 """WHEN THE TAIL AT A QUANTILE IS THE LEVEL IT WAS ASKED AT (lane w980, 2026-12-28), written once for the native checks that
 round-trip a law (checks/native_tests/law_round_trips.mojo, checks/native_tests/one_site_forms.mojo).
 
-A quantile is a float64 word, and the tail read back at it is the level only as far as that word can hold the quantile. Two
-things bound it, and a check that names one relative tolerance for every level names neither:
+THE PLAIN RULE, asked first: the tail read at the quantile is the level to `trip_slack`, TRIP_SLACK (1e-13) plus sixteen
+rounding errors of the level's logarithm, because a tail that is the exponential of a logarithm (a gamma or beta prefix, a
+normal tail) holds 1e-16 of that logarithm. Of the level it admits, whatever the law:
 
-  the word x     Where the tail moves fast against x's spacing no word has the level: argus' upper tail of 1e-12 at chi = 30 is
-                 at x = 1 - 1.34e-11, there the words are 1.1e-16 apart, 8e-6 of 1 - x, and the tail goes as (1 - x)^(3/2):
-                 the nearest word reads 1e-12 less 1.3e-6 of it (round r51's failing row; the quantile was right to the last
-                 place). The same holds beside every finite end of a support and far out in a normal tail. So the level must
-                 lie between the tails read TRIP_ULPS words below x and above it: the quantile is within that many words of
-                 the true one, which is all a float64 answer can be.
-  the level q    A tail that is the exponential of a logarithm (a gamma or beta prefix, a normal tail) holds 1e-16 of that
-                 logarithm, |log q| rounding errors of itself: 1.5e-13 at 1e-300. `trip_slack` allows TRIP_SLACK plus sixteen
-                 such errors.
+    level       1/2        1e-6       1e-12      1e-100     1e-300
+    admitted    1.03e-13   1.50e-13   1.99e-13   9.2e-13    2.6e-12
+
+(for a tail that is a quadrature or a long sum, whose nodes move with x, TRIP_SLACK_SUMMED in place of TRIP_SLACK: 9e-13 more).
+
+THE WORDS' RULE, only where the plain one fails: no word of x may have the level. argus' upper tail of 1e-12 at chi = 30 is at
+x = 1 - 1.34e-11; there the words are 1.1e-16 apart, 8.3e-6 of 1 - x, and the tail goes as (1 - x)^(3/2), so one word of x is
+1.24e-5 of the tail and the nearest word, 0.107 of a word off, reads 1.32e-6 short (round r51's failing row). Then the level must
+lie between the tails read a few words of x below the quantile and above it: the quantile is within that many words of the true
+one. It admits what those words move the tail by, x's own spacing and nothing else: for a law whose tail is well conditioned,
+some 1e-15 beside the slack.
+
+THE END'S RULE is the words' rule where the tail read at the quantile is 0: the level's quantile is the support's end (or its
+infinity) to the last place, and the level lies between 0 and the tail a few words inside. It says where the quantile is and
+nothing of its digits, so a check counts these apart.
 
 No `main()`: a module of helpers, so no file's discovery picks it up."""
 from core.d64_words import D64, D64_INF, D64_SIGN, dabs, dlog, dv, dw
@@ -22,9 +29,17 @@ from core.d64_words import D64, D64_INF, D64_SIGN, dabs, dlog, dv, dw
 #: the words of x to either side between whose tails the level must lie
 comptime TRIP_ULPS = 4
 #: the relative slack of a tail read back at its quantile, at every level
-comptime TRIP_SLACK = Float64(1.0e-11)
+comptime TRIP_SLACK = Float64(1.0e-13)
+#: the same of a tail that is a quadrature or a long sum
+comptime TRIP_SLACK_SUMMED = Float64(1.0e-12)
 #: 2^-52
 comptime _ROUNDING = Float64(2.220446049250313e-16)
+
+#: `trip_rule`'s answers: the rule the round trip passed by
+comptime TRIP_NONE = 0
+comptime TRIP_PLAIN = 1
+comptime TRIP_WORDS = 2
+comptime TRIP_END = 3
 
 
 def beside(w: D64, k: Int) -> D64:
@@ -43,17 +58,20 @@ def beside(w: D64, k: Int) -> D64:
     return UInt64(-place) | D64_SIGN
 
 
-def trip_slack(q: Float64) -> Float64:
+def trip_slack(q: Float64, flat: Float64) -> Float64:
     """The relative slack of a tail read back at the quantile of level q, 0 < q < 1 (the module note)."""
-    return TRIP_SLACK + 16.0 * _ROUNDING * abs(dv(dlog(dw(q))))
+    return flat + 16.0 * _ROUNDING * abs(dv(dlog(dw(q))))
 
 
-def trip_holds(below: Float64, at: Float64, above: Float64, q: Float64) -> Bool:
-    """The level q lies between the least and the greatest of the tails `below`, `at` and `above` (read TRIP_ULPS words below
-    the quantile, at it and above it), to `trip_slack`. A NaN beside the quantile is no reading (a word outside what the
+def trip_rule(below: Float64, at: Float64, above: Float64, q: Float64, flat: Float64) -> Int:
+    """The rule by which the tail `at` at the quantile of level q is that level, or TRIP_NONE: `below` and `above` are the tails a
+    few words of x to either side, `flat` the law's TRIP_SLACK. A NaN beside the quantile is no reading (a word outside what the
     tail's own form takes); a NaN at it holds nothing."""
     if at != at:
-        return False
+        return TRIP_NONE
+    var slack = trip_slack(q, flat)
+    if abs(at - q) <= slack * q:
+        return TRIP_PLAIN
     var least = at
     var most = at
     if below == below:
@@ -66,5 +84,6 @@ def trip_holds(below: Float64, at: Float64, above: Float64, q: Float64) -> Bool:
             least = above
         if above > most:
             most = above
-    var slack = trip_slack(q)
-    return least <= q * (1.0 + slack) and most >= q * (1.0 - slack)
+    if least <= q * (1.0 + slack) and most >= q * (1.0 - slack):
+        return TRIP_END if at == 0.0 else TRIP_WORDS
+    return TRIP_NONE
