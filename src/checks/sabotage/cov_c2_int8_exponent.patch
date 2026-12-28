@@ -1,0 +1,11 @@
+--- a/checks/numerics.mojo
++++ b/checks/numerics.mojo
+@@ -1833,7 +1833,7 @@
+     var a = ftz(absmax)
+     if a == Float32(0.0) or a != a:
+         return 0
+-    return f32_exponent(a) - INT8_TARGET_EXPONENT
++    return f32_exponent(a) - INT8_TARGET_EXPONENT + 1  # SABOTAGE cov-c2-int8-exponent: one bit of each row's codes lost (both columns)
+
+
+ # The int8 code and dequantization seams (contract L-4, L-6) live in gemm/int8_seams.mojo
