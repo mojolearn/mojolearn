@@ -1,11 +1,11 @@
 --- a/autograd/tape.mojo
 +++ b/autograd/tape.mojo
-@@ -848,7 +848,7 @@
+@@ -902,7 +902,7 @@
                  chain.append(at)
                  at = self._holder(Int(n.saved.p0), at)
                  continue
 -            if self._expansion(n):
 +            if self._expansion(n) and n.rows < 0:  # SABOTAGE w1040-expanded-tensor-written: the copy is written
-                 return False
-             if not self._strided_view(n):
-                 return True
+                 chain.append(at)
+                 var base = 0
+                 var strides = Array[Int, RN_MAX_RANK](fill=0)

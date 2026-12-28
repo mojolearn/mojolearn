@@ -1,11 +1,11 @@
 --- a/autograd/tape.mojo
 +++ b/autograd/tape.mojo
-@@ -1407,7 +1407,7 @@
-                 _copy(ex, own, w.value, vocab * width)
-                 w.value = own
-             embedding_renorm_into(ex, w.value, rec.data, n, vocab, width, max_norm, norm_type, marks)
--            if writable:
-+            if writable and n < 0:  # SABOTAGE w1040-renorm-version-kept: the tape is not told of the write
-                 self.written_in_place(ex, table)
-         embedding_forward_into(ex, w.value, rec.data, output, n, width, words)
-         var saved = Args()
+@@ -1470,7 +1470,7 @@
+             var row = List[Int]()
+             if self._write_chain(w_at, chain):
+                 embedding_renorm_into(ex, w.value, rec.data, n, vocab, width, max_norm, norm_type, marks)
+-                self._hand_back(ex, w_at, chain, False)
++                _ = len(chain)  # SABOTAGE w1040-renorm-version-kept: the tape is not told of the write
+             elif (self._write_chain(w_at, row, True) and self._shapes[w_at].ndim == 2
+                     and self._shapes[w_at].same(self._shapes[row[0]])):
+                 # one row expanded to every row of the table: whichever row an id names, that one row is scaled, once

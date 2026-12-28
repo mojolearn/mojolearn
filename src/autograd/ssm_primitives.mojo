@@ -294,9 +294,10 @@ struct SsmRules(BackwardRules, ImplicitlyCopyable, Movable):
                 return edge == 0
             return k == 1 or k != edge
         if tag == GRAPH_SSD_SCAN:
-            # [x|B|C, dt, A_log, D]. The packed input holds three operands that read one another; dt enters the
-            # segment sums and x dt; D is read by dx alone, and dD reads x alone
-            return k == 0 or (k == 1 and edge != 3) or (k == 3 and edge == 0)
+            # [x|B|C, dt, A_log, D]. The packed input holds three operands that read one another. The segment sums and
+            # the decays of dt A are the forward's own copies: dt is read by dx (the adjoint of x dt) and by dA_log
+            # alone, never by its own gradient; D by dx alone, and dD reads x alone
+            return k == 0 or (k == 1 and (edge == 0 or edge == 2)) or (k == 3 and edge == 0)
         # GRAPH_TRAPEZOID_SCAN [v, k, q, dt, A, trap, D]. dq = up . the kept states: no input. dD = up . v. Every
         # other gradient goes through the states' adjoint (q, dt, A); the scan is linear in v and in k, so neither
         # gradient reads its own input; dv alone reads D

@@ -27,10 +27,10 @@ Tags:
     only); i0 output words, i1 kind, i2 / i3 a's O / R, i4 / i5 b's, i6 /
     i7 1 when a / b has the output's shape.
   IMP_TAG_EXPAND 194: saved p11 the reduction descriptor over the upstream,
-    p7 the fold partials (R > 64 only); i2 O (the source's words), i3 R;
+    p7 the fold partials (R > 64 only); i10 O (the source's words), i11 R;
     and what an in-place write asks (tape.mojo `Tape._expansion`): p0 the
     words it was read from, i0 the first one's place, p1 the view record it
-    was read by, i1 the repeated axes, bit j for axis j.
+    was read by, i1 .. i8 its strides (0 along a repeated axis).
   IMP_TAG_ARGMAX 195: saved i1 the output form; no gradient.
   IMP_TAG_PAD 196: saved p11 the VJP descriptor, i0 the source's words.
   IMP_TAG_CUMSUM 197: saved p10 the scan scratch (dummy for one leaf); i1
@@ -373,8 +373,9 @@ def imp_expand[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, dims: List[Int]) r
     over the broadcast axes (order (F)).
 
     PyTorch has the answer as a view of x whose repeated elements are one word:
-    a write of it in place is refused and a write of x is seen through it
-    (lane w1040: tape.mojo `written_in_place`). An answer that repeats nothing
+    a write of it in place is refused, a write of a slice of it whose elements
+    are distinct words is x's, and a write of x is seen through it (lane w1040:
+    tape.mojo `written_in_place`). An answer that repeats nothing
     (new axes of length 1) is x reshaped, sharing its words."""
     var sx = tape.shape_of(x)
     var target = rn_shape(dims, "expand")
@@ -384,12 +385,8 @@ def imp_expand[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, dims: List[Int]) r
     var xo = tape.operand_nd(ex, x)
     var xs = xo[3].copy()
     var st = Array[Int, RN_MAX_RANK](fill=0)
-    var repeated = 0
     for j in range(so.ndim):  # small-loop(ndim <= 8: tensor rank, shape metadata)
         st[j] = _aligned_stride(sx, xs, so, j)
-        var own = j - (so.ndim - sx.ndim)
-        if so.d[j] > 1 and (own < 0 or sx.d[own] == 1):
-            repeated |= 1 << j
     var words = List[Int]()
     rn_desc_view(words, so, st)
     var desc = tape.descriptor(ex, words)
@@ -403,9 +400,16 @@ def imp_expand[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, dims: List[Int]) r
     saved.p0 = xo[0]
     saved.p1 = desc
     saved.i0 = xo[1]
-    saved.i1 = repeated
-    saved.i2 = O
-    saved.i3 = R
+    saved.i1 = st[0]
+    saved.i2 = st[1]
+    saved.i3 = st[2]
+    saved.i4 = st[3]
+    saved.i5 = st[4]
+    saved.i6 = st[5]
+    saved.i7 = st[6]
+    saved.i8 = st[7]
+    saved.i10 = O
+    saved.i11 = R
     if tape.is_recording():
         saved.p11 = tape.descriptor(ex, _reduce_words(sx, so))
         if _blocks(R) > 1:
@@ -812,7 +816,7 @@ struct ImportRules(BackwardRules, ImplicitlyCopyable, Movable):
                 return
             _binary_vjp(ex, saved, output, upstream, gradients)
         elif tag == IMP_TAG_EXPAND:
-            _fold_into(ex, upstream, gradients[0], saved.p11, saved.p7, saved.i2, saved.i3)
+            _fold_into(ex, upstream, gradients[0], saved.p11, saved.p7, saved.i10, saved.i11)
         elif tag == IMP_TAG_ARGMAX:
             return
         elif tag == IMP_TAG_PAD:

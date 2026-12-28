@@ -88,8 +88,6 @@ comptime _VERSION_REFUSAL = "RuntimeError: one of the variables needed for gradi
 # an axis of more than one element, or strides whose reads overlap): this text. It replaces "an in-place write through
 # a permuted or sliced view of a tensor is not served".
 comptime _VIEW_WRITE_REFUSAL = "RuntimeError: unsupported operation: more than one element of the written-to tensor refers to a single memory location. Please clone() the tensor before performing the operation."
-# lane w1040: a slice of an expanded tensor whose own elements are distinct words, which PyTorch writes (`_write_refusal`)
-comptime _EXPANDED_PART_REFUSAL = "NotImplementedError: an in-place write through a slice of an expanded tensor is not served: write the tensor it was expanded from, or clone() the slice first."
 # Tape.cross_entropy_classes' reductions: autograd/losses.mojo REDUCTION_MEAN / _SUM / _NONE (losses imports the
 # tape, so the words are repeated here)
 comptime _CE_MEAN = 0
@@ -792,10 +790,66 @@ struct Tape(Movable):
     @always_inline
     def _expansion(self, n: _Node) -> Bool:
         """Lane w1040: an expand that repeats elements (autograd/import_api.mojo `imp_expand`), a COPY of its operand's
-        words read at saved.p0 + saved.i0 through the view record saved.p1. PyTorch has it as a view with a stride of 0
-        along each repeated axis (saved.i1, a bit an axis): it is never written in place, and a write of its operand is
-        its own (`written_in_place`)."""
+        words read at saved.p0 + saved.i0 through the view record saved.p1, whose strides are saved.i1 .. i8. PyTorch
+        has it as a view with a stride of 0 along each repeated axis: it is not written in place itself, a view of it
+        that takes one element along each repeated axis is (`_carried`), and a write of its operand is its own
+        (`written_in_place`)."""
         return n.op == CUSTOM + IMP_TAG_EXPAND
+
+    def _view_record(self, at: Int, mut base: Int, mut strides: Array[Int, RN_MAX_RANK]):
+        """Where view `at` (a transpose, a permutation, a rank-N view, a slice's piece or an expansion) reads its
+        elements among its source's words saved.p0: element c at base + sum_k c_k strides[k]."""
+        if self._nodes[at].op == TRANSPOSE:
+            # (`operand_nd`: element (r, c) is the source's (c, r))
+            base = 0
+            strides = Array[Int, RN_MAX_RANK](fill=0)
+            strides[0] = 1
+            strides[1] = self._nodes[at].rows
+            return
+        base = self._nodes[at].saved.i0
+        strides = self._view_strides(at)
+
+    def _carried(
+        self, chain: List[Int], links: Int, one_row: Bool, mut base: Int, mut strides: Array[Int, RN_MAX_RANK]
+    ) -> Bool:
+        """Where view chain[0]'s elements lie among the words that view chain[links - 1] reads, each view of the chain
+        a view of the next one: element c at base + sum_k c_k strides[k]. A step along an axis of chain[0] is a step
+        along one axis of every view on the way: found from the strides, row-major where the words are a view's own
+        copy. False: two elements are one word (a step along an axis an expansion repeats), or a step is along no axis
+        (a reshape of an expansion joined a repeated axis to another; PyTorch's reshape copies there). `one_row`: axis 0
+        may repeat: the places of one row. Shape metadata, at most 8 axes a view; reached for an expansion only."""
+        var s = self._shapes[chain[0]]
+        self._view_record(chain[0], base, strides)
+        for link in range(1, links):  # driver-loop: over a chain of views
+            var held = self._shapes[chain[link]]
+            var own = held.strides()
+            var inner_base = 0
+            var inner = Array[Int, RN_MAX_RANK](fill=0)
+            self._view_record(chain[link], inner_base, inner)
+            var place = Array[Int, RN_MAX_RANK](fill=0)
+            var rest = base
+            base = inner_base
+            for k in range(held.ndim):  # small-loop(ndim: tensor rank, at most 8): shape metadata, no data
+                place[k] = rest // own[k]
+                rest -= place[k] * own[k]
+                base += place[k] * inner[k]
+            for a in range(s.ndim):  # small-loop(ndim: tensor rank, at most 8): shape metadata, no data
+                if s.d[a] <= 1 or strides[a] == 0:
+                    continue
+                var k = 0
+                while k < held.ndim and (held.d[k] <= 1 or strides[a] % own[k] != 0):
+                    k += 1
+                if k == held.ndim:
+                    return False
+                var step = strides[a] // own[k]
+                place[k] += step * (s.d[a] - 1)
+                if place[k] >= held.d[k]:
+                    return False
+                strides[a] = step * inner[k]
+        for a in range(s.ndim):  # small-loop(ndim: tensor rank, at most 8): shape metadata, no data
+            if s.d[a] > 1 and strides[a] == 0 and not (one_row and a == 0):
+                return False
+        return True
 
     def _holder(self, address: Int, below: Int) -> Int:
         """The first node before `below` whose value storage starts at `address` (-1: none): the node that made
@@ -833,12 +887,12 @@ struct Tape(Movable):
             span += least * (s.d[pick] - 1)
         return True
 
-    def _write_chain(self, i: Int, mut chain: List[Int]) -> Bool:
+    def _write_chain(self, i: Int, mut chain: List[Int], one_row: Bool = False) -> Bool:
         """The views an in-place write of node i's words goes through, nearest first: the node that made the words i
         reads when it is a transpose, a permutation or a rank-N view, then the tensor that one is a view of when it
         is a view too, and so on (lane w1009: a transpose alone was written through). False: some view on the way
-        has elements that share a word (`_view_distinct`; an expansion: `_expansion`), which PyTorch refuses to write
-        in place (`_write_refusal`: its words)."""
+        has elements that share a word (`_view_distinct`; through an expansion: `_carried`, which `one_row` is for),
+        which PyTorch refuses to write in place."""
         var at = self._holder(Int(self._nodes[i].value), i + 1)
         while at >= 0:  # driver-loop: over a chain of views
             var n = self._nodes[at]
@@ -849,7 +903,13 @@ struct Tape(Movable):
                 at = self._holder(Int(n.saved.p0), at)
                 continue
             if self._expansion(n):
-                return False
+                chain.append(at)
+                var base = 0
+                var strides = Array[Int, RN_MAX_RANK](fill=0)
+                if not self._carried(chain, len(chain), one_row, base, strides):
+                    return False
+                at = self._holder(Int(n.saved.p0), at)
+                continue
             if not self._strided_view(n):
                 return True
             if n.op != TRANSPOSE and not self._view_distinct(at):
@@ -858,41 +918,22 @@ struct Tape(Movable):
             at = self._holder(Int(n.saved.p0), at)
         return True
 
-    def _write_refusal(self, i: Int, chain: List[Int]) -> String:
-        """The words of a write of node i that `_write_chain` (its `chain`) does not allow: PyTorch's; but a slice of an
-        expansion that takes one element along each repeated axis has no two elements in one word, and PyTorch writes it:
-        that write is not served here (the expansion keeps a copy, whose other repetitions would have to follow) and
-        says so. A refusal's path only."""
-        for c in range(len(chain)):  # driver-loop: over a chain of views
-            if not self._slab_piece(self._nodes[chain[c]]):
-                return _VIEW_WRITE_REFUSAL
-        if len(chain) == 0:
-            return _VIEW_WRITE_REFUSAL
-        var last = chain[len(chain) - 1]
-        var at = self._holder(Int(self._nodes[last].saved.p0), last)
-        if at < 0 or not self._expansion(self._nodes[at]):
-            return _VIEW_WRITE_REFUSAL
-        # (a slice keeps the axes of what it was taken from)
-        var s = self._shapes[chain[0]]
-        for k in range(s.ndim):  # small-loop(ndim: tensor rank, at most 8): shape metadata, no data
-            if (self._nodes[at].saved.i1 >> k) & 1 != 0 and s.d[k] > 1:
-                return _VIEW_WRITE_REFUSAL
-        return _EXPANDED_PART_REFUSAL
-
-    def _bump(mut self, i: Int, chain: List[Int]) -> List[Int]:
+    def _bump(mut self, i: Int, chain: List[Int], first: Int = 0, own: Bool = True) -> List[Int]:
         """One in-place write of node i's storage: the version of every node that reads that storage moves (i, what
         shares its words, the tensors `chain` writes through, and every view of any of them), and each is stamped
         with the graph's length. The views that keep a copy of their own of the written words, for the caller to
-        fill again. A host walk over the graph's nodes (structure, never data), once per write."""
+        fill again: the views of `chain` before link `first`, whose copies the write went past, among them, and with
+        `own` False node i's own. A host walk over the graph's nodes (structure, never data), once per write."""
         var stamp = len(self._nodes)
         while len(self._written_at) < stamp:  # driver-loop: over graph nodes (a graph's first write only)
             self._written_at.append(0)
             self._version.append(0)
         var bases = List[Int]()
         var counts = List[Int]()
-        bases.append(Int(self._nodes[i].value))
-        counts.append(self._nodes[i].rows * self._nodes[i].cols)
-        for c in range(len(chain)):  # driver-loop: over a chain of views
+        if own:
+            bases.append(Int(self._nodes[i].value))
+            counts.append(self._nodes[i].rows * self._nodes[i].cols)
+        for c in range(first, len(chain)):  # driver-loop: over a chain of views
             var t = self._nodes[chain[c]]
             bases.append(Int(t.saved.p0))
             # (lane w1009) a transpose covers its source's words one for one. A permutation, a rank-N view or a
@@ -1070,7 +1111,7 @@ struct Tape(Movable):
         var chain = List[Int]()
         var i = self._check(x)
         if not self._write_chain(i, chain):
-            raise Error(self._write_refusal(i, chain))
+            raise Error(_VIEW_WRITE_REFUSAL)
 
     def written_in_place[E: Exec](mut self, mut ex: E, x: Tensor) raises:
         """x's own words were just written in place (a function wrote them where they lie). As PyTorch's in-place
@@ -1086,8 +1127,33 @@ struct Tape(Movable):
         var i = self._check(x)
         var chain = List[Int]()
         if not self._write_chain(i, chain):
-            raise Error(self._write_refusal(i, chain))
+            raise Error(_VIEW_WRITE_REFUSAL)
+        self._hand_back(ex, i, chain, False)
+
+    def _hand_back[E: Exec](mut self, mut ex: E, i: Int, chain: List[Int], one_row: Bool) raises:
+        """`written_in_place` once node i's words are written and `_write_chain` allowed it with `chain`. `one_row`: only
+        row 0 of i holds new words, and its rows are one row of the words below (an expanded table)."""
+        # Lane w1040, a view of an expansion (a slice of one that takes one element along each repeated axis): its words
+        # go PAST the copies on the way, into the words the last expansion of the chain repeats, by one scatter at the
+        # places the views' strides compose to (`_carried`); the copies, the expansion's with its other repetitions
+        # among them, are then filled again as every other view of those words is
+        var past = 0
         for c in range(len(chain)):  # driver-loop: over a chain of views (none for most tensors)
+            if self._expansion(self._nodes[chain[c]]):
+                past = c + 1
+        if past > 0:
+            var base = 0
+            var strides = Array[Int, RN_MAX_RANK](fill=0)
+            _ = self._carried(chain, past, one_row, base, strides)
+            var s = self._shapes[chain[0]]
+            if one_row:
+                s.d[0] = 1
+            var words = List[Int]()
+            rn_desc_view(words, s, strides)
+            var desc = self.descriptor(ex, words)
+            rn_scatter_strided(ex, self._nodes[chain[past - 1]].saved.p0, self._nodes[chain[0]].value, base, desc, 0,
+                               s.count())
+        for c in range(past, len(chain)):  # driver-loop: over a chain of views (none for most tensors)
             var t = self._nodes[chain[c]]
             if self._slab_piece(t):
                 # a split's or a slice's piece: its words back into the slab it was read from, through the strides it
@@ -1102,7 +1168,7 @@ struct Tape(Movable):
                 continue
             # (t is (parent cols, parent rows): its words transposed back are its parent's, bit for bit)
             _transpose(ex, t.saved.p0, t.value, t.rows, t.cols, True)
-        var views = self._bump(i, chain)
+        var views = self._bump(i, chain, max(past - 1, 0), not one_row)
         for v in range(len(views)):  # driver-loop: over the views that keep a copy of the written words
             if not self._pending(views[v]):
                 self._fill_view(ex, views[v])
@@ -1397,18 +1463,30 @@ struct Tape(Movable):
             # as any other: the table's version moves whether a row was scaled or not, as torch's does (so a node
             # recorded before that saved the table's words is refused at its backward; the lookup below is recorded
             # after the write and is not), the tensor the table is a view of gets the words, and what repeats or slices
-            # them reads the new ones. An expanded table is renormalized as a copy: torch.nn.functional.embedding
-            # takes weight.contiguous() first.
+            # them reads the new ones. torch scales `weight[id]`, a view, row by row: a transposed or a sliced table is
+            # rescaled through the view.
             var marks = self._alloc(ex, vocab + 1)
             var chain = List[Int]()
-            var writable = self._write_chain(w_at, chain)
-            if not writable:
-                var own = self._alloc(ex, vocab * width)
-                _copy(ex, own, w.value, vocab * width)
-                w.value = own
-            embedding_renorm_into(ex, w.value, rec.data, n, vocab, width, max_norm, norm_type, marks)
-            if writable:
-                self.written_in_place(ex, table)
+            var row = List[Int]()
+            if self._write_chain(w_at, chain):
+                embedding_renorm_into(ex, w.value, rec.data, n, vocab, width, max_norm, norm_type, marks)
+                self._hand_back(ex, w_at, chain, False)
+            elif (self._write_chain(w_at, row, True) and self._shapes[w_at].ndim == 2
+                    and self._shapes[w_at].same(self._shapes[row[0]])):
+                # one row expanded to every row of the table: whichever row an id names, that one row is scaled, once
+                # (its norm is then not above max_norm), and every row reads it
+                var zero = self._alloc(ex, 1)
+                _fill(ex, zero, 1)  # (the id 0: the same word as +0.0)
+                embedding_renorm_into(ex, w.value, zero, 1, 1, width, max_norm, norm_type, marks)
+                self._hand_back(ex, w_at, row, True)
+            else:
+                # a row's own elements are one word: torch refuses to scale such a row, and has none to scale when no
+                # picked row's norm is above max_norm. Which it is comes home, for such a table only
+                var tried = self._alloc(ex, vocab * width)
+                _copy(ex, tried, w.value, vocab * width)
+                embedding_renorm_into(ex, tried, rec.data, n, vocab, width, max_norm, norm_type, marks)
+                if self._words(ex, marks, vocab + 1)[vocab] != Float32(0.0):
+                    raise Error(_VIEW_WRITE_REFUSAL)
         embedding_forward_into(ex, w.value, rec.data, output, n, width, words)
         var saved = Args()
         saved.p0 = rec.data
@@ -2011,17 +2089,19 @@ struct Tape(Movable):
             # a pending view: fill its buffer (the flag stays; a later
             # materialize copies the same words again)
             self._fill_view(ex, vi)
-        var result = List[Float32](length=n.rows * n.cols, fill=0)
-        ex.download(FP(unsafe_from_address=Int(result.unsafe_ptr())), n.value, len(result))
+        return self._words(ex, n.value, n.rows * n.cols)
+
+    def _words[E: Exec](self, mut ex: E, p: FP, count: Int) raises -> List[Float32]:
+        """`count` words of the executor's storage from p, downloaded."""
+        var result = List[Float32](length=count, fill=0)
+        ex.download(FP(unsafe_from_address=Int(result.unsafe_ptr())), p, len(result))
         return result^
 
     def gradients[E: Exec](self, mut ex: E, x: Tensor) raises -> List[Float32]:
         """Download a differentiable tensor's gradient into a host list."""
         var p = self.gradient(x)
         var n = self._nodes[self._check(x)]
-        var result = List[Float32](length=n.rows * n.cols, fill=0)
-        ex.download(FP(unsafe_from_address=Int(result.unsafe_ptr())), p, len(result))
-        return result^
+        return self._words(ex, p, n.rows * n.cols)
 
     def _binary[E: Exec](mut self, mut ex: E, x: Tensor, y: Tensor, op: Int) raises -> Tensor:
         return self._binary_to(ex, x, y, op, dummy_ptr(), False)
