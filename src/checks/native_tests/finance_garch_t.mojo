@@ -29,7 +29,7 @@ from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require, read_
 from sequence.exec import Exec, HostExec
 from sequence.exec_device import DeviceExec
 from sequence.ops_impl import garch_impl
-from sequence.garch import GarchDist, garch_term, garch_nu_start, GARCH_NU_LO, GARCH_NU_HI
+from sequence.garch import GarchDist, garch_skewt_lower, garch_term, garch_nu_start, GARCH_NU_LO, GARCH_NU_HI
 from sequence.garch_words import GARCH_DIST_GED, GARCH_DIST_NORMAL, GARCH_DIST_SKEWT, GARCH_DIST_T
 from sequence.ops import FP
 
@@ -122,6 +122,20 @@ def test_skewt_term() raises:
                     + String(v) + ": " + String(even) + ", want " + String(wt))
 
 
+def test_skewt_lower() raises:
+    """E[z^2 1(z < 0)] of the skewed t at eta 3, lambda 1/2, by hand: c = a = 2 / pi, m = 1 / pi, b^2 = 1.3447153. Left
+    of the join: (1/2) ((1/2) (1/4 + a^2) + a m) / b^2 = 0.1971736. Between the join and 0, with w = a / 1.5 = 0.4244132
+    and g(u) = c / (1 + u^2)^2: 1.5 c (2.25 I2 - 3 a I1 + a^2 I0) / b^2, I0 = w / (2 (1 + w^2)) + atan(w) / 2 =
+    0.3805031, I1 = w^2 / (2 (1 + w^2)) = 0.0763166, I2 = atan(w) / 2 - w / (2 (1 + w^2)) = 0.0208695: 0.0393524. The
+    sum is 0.236526; at lambda -1/2 the mirror image's, 1 - 0.236526; at lambda 0 one half."""
+    var right = Float64(garch_skewt_lower(Float32(3.0), Float32(0.5)))
+    require(abs(right - 0.236526) <= 1e-5, "skewed t's lower share at 1/2: " + String(right) + ", want 0.236526")
+    var left = Float64(garch_skewt_lower(Float32(3.0), Float32(-0.5)))
+    require(abs(left - 0.763474) <= 1e-5, "skewed t's lower share at -1/2: " + String(left) + ", want 0.763474")
+    var even = Float64(garch_skewt_lower(Float32(8.0), Float32(0.0)))
+    require(abs(even - 0.5) <= 1e-6, "skewed t's lower share at 0: " + String(even) + ", want 0.5")
+
+
 def test_nu_start() raises:
     var r: List[Float32] = [2.0, -2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     var s2 = List[Float32](length=8, fill=1.0)
@@ -190,6 +204,7 @@ def main() raises:
     suite.test[test_term]()
     suite.test[test_ged_term]()
     suite.test[test_skewt_term]()
+    suite.test[test_skewt_lower]()
     suite.test[test_nu_start]()
     comptime if CPU_COLUMN_BUILD:
         suite.test[test_host_t_fit]()

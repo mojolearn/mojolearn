@@ -119,7 +119,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`GEE.fit(cov_type='bias_reduced')`** gives Mancl and DeRouen's covariance, and **`Nested`** projects a correlation that
   is not positive definite by `cov_nearest_method='clipped'` (the default) or `'nearest'`; it halved it before.
 - **`GARCH`** takes `mean` `'LS'`, `'AR'`, `'ARX'`, `'HAR'` and `'HARX'` with `lags`, `x` and `hold_back`, `dist` `'skewt'` and
-  `'ged'`, any positive `power`, and `forecast(method='bootstrap')`.
+  `'ged'`, any positive `power`, `rescale=True` with `scale_`, and `forecast(method='bootstrap')`.
 - **`UnobservedComponents.fit` has statsmodels' defaults**, `method='lbfgs'` and 50 iterations (they were `'nm'` and 500), and
   its keywords in its order; `transformed=False` reads `start_params` as unconstrained.
 - **`CausalLM.generate`, `stream`, `generate_text` and `stream_text` start from the model's own generation settings**:

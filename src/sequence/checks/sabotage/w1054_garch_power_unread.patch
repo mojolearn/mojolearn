@@ -1,7 +1,7 @@
 diff --git a/sequence/garch.mojo b/sequence/garch.mojo
 --- a/sequence/garch.mojo
 +++ b/sequence/garch.mojo
-@@ -321,6 +321,6 @@
+@@ -366,6 +366,6 @@
      """What a residual adds to the recursion: |x|^power, the square where G is False."""
      comptime if G:
          if ge.form == 1:

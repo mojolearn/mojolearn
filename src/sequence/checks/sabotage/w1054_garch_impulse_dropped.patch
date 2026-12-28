@@ -1,7 +1,7 @@
 diff --git a/sequence/garch_mean.mojo b/sequence/garch_mean.mojo
 --- a/sequence/garch_mean.mojo
 +++ b/sequence/garch_mean.mojo
-@@ -52,5 +52,5 @@
+@@ -113,5 +113,5 @@
          for l in range(min(longest, k)):  # small-loop(the mean's lags)
              w = fma3(ld(weights, l), ld(impulse, k - 1 - l), w)
 -        st(impulse, k, w)
