@@ -248,9 +248,46 @@ def ggw_sum_leaf(unit: Int, base: Int, count: Int, cov: Int, alpha: D64, p: Int,
 
 
 @always_inline
-def gee_bias_add_w(total: WP, p: Int, group: WP, at: Int, sums: WP, to: Int):
+def gee_bias_held(p: Int, r: Int, leaves: Int) -> Int:
+    """The words `gee_bias_add_w` reads beside a group's own: the fit's B (p x p) and, under a constraint (r < p free
+    directions), their basis Q (p x r) and p words of work a leaf."""
+    return p * p + (p * r + leaves * p if r < p else 0)
+
+
+@always_inline
+def _bias_turn(total: WP, p: Int, r: Int, work: Int, group: WP, at: Int):
+    """B - B_g at group[at] and u_g after it, in the free directions: Q' (B - B_g) Q, r x r and packed, and Q' u_g."""
+    var q = p * p
+    for i in range(p):  # small-loop(rows: C Q)
+        for j in range(r):  # small-loop
+            var s = D64_ZERO
+            for k in range(p):  # small-loop
+                s = dadd(s, dmul(group[unsafe_offset=at + i * p + k], total[unsafe_offset=q + k * r + j]))
+            total[unsafe_offset=work + j] = s
+        for j in range(r):  # small-loop
+            group[unsafe_offset=at + i * p + j] = total[unsafe_offset=work + j]
+    for j in range(r + 1):  # small-loop(columns: Q' of each, then of u)
+        var from_ = at + j if j < r else at + p * p
+        var by = p if j < r else 1
+        for i in range(r):  # small-loop
+            var s = D64_ZERO
+            for k in range(p):  # small-loop
+                s = dadd(s, dmul(total[unsafe_offset=q + k * r + i], group[unsafe_offset=from_ + k * by]))
+            total[unsafe_offset=work + i] = s
+        for i in range(r):  # small-loop
+            group[unsafe_offset=from_ + i * by] = total[unsafe_offset=work + i]
+    for i in range(1, r):  # small-loop(the rows side by side: each moves back)
+        for j in range(r):  # small-loop
+            group[unsafe_offset=at + i * r + j] = group[unsafe_offset=at + i * p + j]
+
+
+@always_inline
+def gee_bias_add_w(total: WP, p: Int, r: Int, leaf: Int, group: WP, at: Int, sums: WP, to: Int):
     """A group's term of the bias-reduced covariance (Mancl and DeRouen 2001) into sums[to] (p x p), from its B_g and u_g
-    at group[at] (overwritten) and the fit's B at total[0].
+    at group[at] (overwritten) and the fit's B at total[0] (`gee_bias_held`; its work words are the leaf's).
+
+    A constraint with r < p free directions Q fits the design X Q: the same term there, then w = Q (Q' (B - B_g) Q)^-1
+    Q' u_g back in the coefficients, as statsmodels' `_handle_constraint` expands it.
 
     Their residuals (I - H_g)^-1 r_g, H_g = D_g B^-1 D_g' V_g^-1, give the score D_g' V_g^-1 (I - H_g)^-1 r_g =
     (I - B_g B^-1)^-1 u_g, and B^-1 (I - B_g B^-1)^-1 = (B - B_g)^-1: the term is w w', w = (B - B_g)^-1 u_g, a solve of
@@ -259,9 +296,20 @@ def gee_bias_add_w(total: WP, p: Int, group: WP, at: Int, sums: WP, to: Int):
     var u = at + p * p
     for k in range(p * p):  # small-loop(B - B_g)
         group[unsafe_offset=at + k] = dsub(total[unsafe_offset=k], group[unsafe_offset=at + k])
-    if mmw_chol(group, at, p):
-        mmw_lsolve(group, at, p, group, u)
-        mmw_ltsolve(group, at, p, group, u)
+    var work = p * p + p * r + leaf * p
+    if r < p:
+        _bias_turn(total, p, r, work, group, at)
+    if mmw_chol(group, at, r):
+        mmw_lsolve(group, at, r, group, u)
+        mmw_ltsolve(group, at, r, group, u)
+        if r < p:  # Q times the solution
+            for k in range(p):  # small-loop(coefficients)
+                var s = D64_ZERO
+                for j in range(r):  # small-loop
+                    s = dadd(s, dmul(total[unsafe_offset=p * p + k * r + j], group[unsafe_offset=u + j]))
+                total[unsafe_offset=work + k] = s
+            for k in range(p):  # small-loop(coefficients)
+                group[unsafe_offset=u + k] = total[unsafe_offset=work + k]
     else:
         for k in range(p):  # small-loop(coefficients)
             group[unsafe_offset=u + k] = D64_NAN
@@ -279,7 +327,7 @@ def gee_bias_final_w(last: WP, p: Int, scaling: D64, dst: WP):
 
 
 @always_inline
-def ggw_bias_leaf(unit: Int, base: Int, count: Int, cov: Int, alpha: D64, p: Int, starts: SP, cut: SP, total: WP,
+def ggw_bias_leaf(unit: Int, base: Int, count: Int, cov: Int, alpha: D64, p: Int, r: Int, starts: SP, cut: SP, total: WP,
                   ws: WP, parts: WP):
     """GB_BIAS_LEAF: leaf base // MMW_LEAF_GROUPS + unit's sum of `gee_bias_add_w`, its groups in ascending order, at the
     place of u u'; the words before it hold a group's B and u in turn. No case weights."""
@@ -295,7 +343,7 @@ def ggw_bias_leaf(unit: Int, base: Int, count: Int, cov: Int, alpha: D64, p: Int
             parts[unsafe_offset=to + k] = D64_ZERO
         gee_close_w(cov, alpha, p, Int(starts[unsafe_offset=g + 1] - starts[unsafe_offset=g]), False, False, ws,
                     (Int(cut[unsafe_offset=g]) - before) * own, parts, to)
-        gee_bias_add_w(total, p, parts, to, parts, to + lead)
+        gee_bias_add_w(total, p, r, leaf, parts, to, parts, to + lead)
 
 
 @always_inline
@@ -311,8 +359,8 @@ def ggw_block_unit[STEP: Int](unit: Int, base: Int, count: Int, width: Int, cov:
     elif STEP == GB_SUM_LEAF:
         ggw_sum_leaf(unit, base, count, cov, alpha, p, starts, cut, weighted, meat, ws, parts)
     elif STEP == GB_BIAS_LEAF:
-        # (a fit without case weights: `w` holds the fit's B, GeeColumn.hold_total)
-        ggw_bias_leaf(unit, base, count, cov, alpha, p, starts, cut, w, ws, parts)
+        # (a fit without case weights: `w` holds the fit's B, GeeColumn.hold_total; `width` the free directions)
+        ggw_bias_leaf(unit, base, count, cov, alpha, p, width, starts, cut, w, ws, parts)
     else:
         mmw_block_fold_w(unit, base, width, cut, ws)
 

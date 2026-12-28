@@ -31,7 +31,7 @@ from mixedmodels.gee_device import gee_row_kernel
 from mixedmodels.gee_words import WP, SP, GEE_ST_ALPHA, GEE_ST_LEN
 from mixedmodels.blocks import MMW_LAUNCH_STEPS
 from mixedmodels.gee_general_words import (
-    gee_bias_final_w, ggw_resid_width, ggw_dep_width, ggw_step_work, ggw_block_unit, ggw_dep, ggw_step, ggw_final, GG_LAUNCH_WORDS,
+    gee_bias_final_w, gee_bias_held, ggw_resid_width, ggw_dep_width, ggw_step_work, ggw_block_unit, ggw_dep, ggw_step, ggw_final, GG_LAUNCH_WORDS,
     GB_RESID_LEAF,
 )
 from mixedmodels.gee_general import (
@@ -310,12 +310,20 @@ struct DeviceGee(GeeColumn, Movable):
 
     def hold_total(mut self) raises:
         # (after `finish`'s wait: no queued launch reads the buffer this one replaces)
-        var cells = self.g.i[GI_P] * self.g.i[GI_P]
-        var total = self.ctx.enqueue_create_buffer[DType.uint64](cells)
-        var b = self.parts.create_sub_buffer[DType.uint64](0, cells)
-        self.ctx.enqueue_copy(dst_buf=total, src_buf=b)
+        var p = self.g.i[GI_P]
+        var r = self.g.i[GI_FREE]
+        var total = self.ctx.enqueue_create_buffer[DType.uint64](gee_bias_held(p, r, self.leaves))
+        var b = self.parts.create_sub_buffer[DType.uint64](0, p * p)
+        var held = total.create_sub_buffer[DType.uint64](0, p * p)
+        self.ctx.enqueue_copy(dst_buf=held, src_buf=b)
+        if r < p:
+            var basis = total.create_sub_buffer[DType.uint64](p * p, p * r)
+            self.ctx.enqueue_copy(dst_buf=basis, src_buf=self.basis)
+            self.ctx.synchronize()
+            _ = basis^
         self.ctx.synchronize()
         _ = b^
+        _ = held^
         self.w = total^
 
     def finish_bias(mut self) raises:

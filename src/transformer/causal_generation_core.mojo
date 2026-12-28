@@ -58,12 +58,13 @@ struct CausalGeneration(Copyable, Movable):
 
     def admit(self, greedy: Bool) raises:
         """The refusal of a setting that this call would have used."""
-        var name = self.refused[0].copy() if len(self.refused) > 0 else String()
-        if name == "" and not greedy and len(self.refused_sampling) > 0:
-            name = self.refused_sampling[0].copy()
-        if name != "":
-            raise Error("NotImplementedError: generation: the model's " + self.file + " sets " + name
-                + ", which is not served; take it out of the file to generate without it")
+        var told = "NotImplementedError: generation: the model's " + self.file + " sets "
+        if len(self.refused) > 0:
+            raise Error(told + self.refused[0]
+                + ", which is not served; take it out of the file, or set it to null, to generate without it")
+        if not greedy and len(self.refused_sampling) > 0:
+            raise Error(told + self.refused_sampling[0]
+                + ", which is not served; pass do_sample=False, or take it out of the file, to generate without it")
 
     def new_tokens(self, prompt: Int, ceiling: Int) raises -> Int:
         """The new tokens of a call that states none, after a prompt of `prompt` ids; `ceiling`: the model's
@@ -163,12 +164,16 @@ def causal_generation_of(source: String) raises -> CausalGeneration:
     elif node >= 0:
         g.eos.append(_integer(doc, node, g.file, "eos_token_id"))
     # the settings that are not served, each with the value that changes nothing
-    var ones: List[String] = ["num_beams", "repetition_penalty", "num_return_sequences", "guidance_scale"]
+    # (the two `encoder_` settings act on a causal model too: its prompt is what they read)
+    var ones: List[String] = [
+        "num_beams", "repetition_penalty", "encoder_repetition_penalty", "num_return_sequences", "guidance_scale",
+    ]
     for k in range(len(ones)):  # small-loop(names)
         if not _neutral(doc, _setting(doc, root, inner, ones[k]), 1.0):
             g.refused.append(ones[k].copy())
     var zeros: List[String] = [
-        "min_length", "min_new_tokens", "no_repeat_ngram_size", "bad_words_ids", "forced_bos_token_id",
+        "min_length", "min_new_tokens", "no_repeat_ngram_size", "encoder_no_repeat_ngram_size", "bad_words_ids",
+        "forced_bos_token_id",
         "forced_eos_token_id", "suppress_tokens", "begin_suppress_tokens", "sequence_bias", "force_words_ids",
         "constraints", "exponential_decay_length_penalty", "penalty_alpha", "dola_layers", "stop_strings", "max_time",
         "watermarking_config", "prompt_lookup_num_tokens", "token_healing",
