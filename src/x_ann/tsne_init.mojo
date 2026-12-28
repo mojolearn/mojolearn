@@ -22,6 +22,7 @@ before)."""
 from std.math import sqrt
 from std.sys.compile import is_defined
 
+from checks.fixture_rng import splitmix64_finalizer
 from checks.numerics import identical_mul64
 
 #: M3 A/B (lane/apple-fast-py2mojo-cluster 2b6f3bfd4, 2026-10-04, 1 run per
@@ -83,14 +84,6 @@ def fsum(values: List[Float64]) -> Float64:
     return hi
 
 
-@always_inline
-def _splitmix(state: UInt64) -> UInt64:
-    var z = state
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    return z ^ (z >> 31)
-
-
 def tsne_init_y0(
     mode: Int, y0: List[Float32], n: Int, seed: UInt64, n_components: Int = 2
 ) raises -> List[Float32]:
@@ -122,7 +115,7 @@ def tsne_init_y0(
     var out = List[Float32](capacity=2 * n)
     if mode == TSNE_INIT_RANDOM:
         for t in range(k * n):
-            var z = _splitmix(seed + UInt64(t + 1) * UInt64(0x9E3779B97F4A7C15))
+            var z = splitmix64_finalizer(seed + UInt64(t + 1) * UInt64(0x9E3779B97F4A7C15))
             # 2^-53; lane w102-census-rest (2026-12-14, census cpc1-0022 LINE :126, fused 1/0 into `u - 0.5`): a 53-bit
             # integer times a power of two is exact, so the word is the same fused or not; pinned so the census
             # needs no allow entry. Bits unchanged.

@@ -256,11 +256,11 @@ from neighbors.impl.ball_cover.knn import (
     RBC_KNN_MAX_K,
     rbc_knn_query,
 )
+from neighbors.impl.ball_cover.landmarks import rbc_n_landmarks
 from neighbors.impl.ball_cover.ball_cover import (
     rbc_build_index,
     rbc_eps_nn_query_count,
     rbc_eps_nn_query_fill,
-    rbc_n_landmarks,
 )
 
 

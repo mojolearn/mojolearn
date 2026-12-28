@@ -35,6 +35,7 @@ pyglue-numeric deleted the -D MOJOLEARN_PY2MOJO_prep_OFF arm and the Python
 loops it restored).
 """
 from std.memory import bitcast
+from checks.fixture_rng import splitmix64_finalizer
 from checks.numerics import identical_sqrt
 from x_prep.common import FP, IP, p, raw, ldi, sti, ld, st
 from x_prep.proba64 import q64_softmax_unit
@@ -142,10 +143,7 @@ def splitmix_at(seed: UInt64, k: Int) -> UInt64:
     """The (k+1)-th output of python/mojolearn/_expansion_prep.py
     `_splitmix64` from state `seed`: its state after k+1 steps is
     seed + (k+1) * golden (mod 2**64), then the mix."""
-    var z = seed + UInt64(k + 1) * _GOLDEN
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    return z ^ (z >> 31)
+    return splitmix64_finalizer(seed + UInt64(k + 1) * _GOLDEN)
 
 
 def p2m_smrows_unit(t: Int, f: FP, q: IP):

@@ -172,14 +172,6 @@ def _finite(v: Float32) -> Bool:
     return ((bits >> UInt32(23)) & UInt32(0xFF)) != UInt32(0xFF)
 
 
-def _splitmix64(value: UInt64) -> UInt64:
-    """`_splitmix64`, `umap/optimizer.mojo:24-28`."""
-    var z = value + UInt64(0x9E3779B97F4A7C15)
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    return z ^ (z >> 31)
-
-
 # ---------------------------------------------------------------------------
 # The fit's graph and initialization
 # ---------------------------------------------------------------------------

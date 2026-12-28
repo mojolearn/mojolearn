@@ -134,6 +134,7 @@ from isolation_forest.impl.rng.xorwow import (
     curand_init,
     curand_uniform,
 )
+from checks.fixture_rng import splitmix64_finalizer
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
     NUMERIC_FAST,
@@ -430,20 +431,11 @@ comptime SHU32 = Pointer[UInt32, MutUntrackedOrigin, address_space=AddressSpace.
 
 
 @always_inline
-def _if_mix64(z_in: UInt64) -> UInt64:
-    """SplitMix64's finalizer (Steele, Lea, Flood 2014)."""
-    var z = z_in
-    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9
-    z = (z ^ (z >> 27)) * 0x94D049BB133111EB
-    return z ^ (z >> 31)
-
-
-@always_inline
 def if_sample_base(seed: UInt64, tree: UInt64, stream: UInt64) -> UInt64:
     """The counter base of one tree's draws; stream 0 rows, stream 1
     features."""
-    return _if_mix64(
-        _if_mix64(seed + IF_GOLDEN) + tree * IF_GOLDEN + stream * IF_REJECT_STEP + 1
+    return splitmix64_finalizer(
+        splitmix64_finalizer(seed + IF_GOLDEN) + tree * IF_GOLDEN + stream * IF_REJECT_STEP + 1
     )
 
 
@@ -451,7 +443,7 @@ def if_sample_base(seed: UInt64, tree: UInt64, stream: UInt64) -> UInt64:
 def if_row_key(base: UInt64, r: Int) -> UInt32:
     """Row (or column) `r`'s selection key; the sample is the `k` smallest
     `(key, r)`."""
-    return UInt32(_if_mix64(base + UInt64(r + 1) * IF_GOLDEN) >> 32)
+    return UInt32(splitmix64_finalizer(base + UInt64(r + 1) * IF_GOLDEN) >> 32)
 
 
 @always_inline
@@ -463,11 +455,11 @@ def if_bootstrap_draw(base: UInt64, i: Int, bound: UInt64) -> UInt64:
         return 0
     var max_uint64: UInt64 = 0xFFFFFFFFFFFFFFFF
     var limit: UInt64 = max_uint64 - (max_uint64 % bound)
-    var v = _if_mix64(base + UInt64(i + 1) * IF_GOLDEN)
+    var v = splitmix64_finalizer(base + UInt64(i + 1) * IF_GOLDEN)
     var j: UInt64 = 0
     while v >= limit:
         j += 1
-        v = _if_mix64(v + j * IF_REJECT_STEP)
+        v = splitmix64_finalizer(v + j * IF_REJECT_STEP)
     return v % bound
 
 

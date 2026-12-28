@@ -8,6 +8,7 @@ through the cells' flush-to-zero arithmetic (x_decomp/cells.mojo `add`,
 `sub`, `mul`, `div0`, `sqrt0`, correctly rounded under IDENTICAL), the
 products through the kit's gemm. No device code: both bindings import it."""
 from x_decomp.cells import add, div0, mul, sqrt0, sub
+from checks.fixture_rng import splitmix64_finalizer
 from checks.numerics import ftz
 
 
@@ -117,10 +118,7 @@ def lz_break_word(seed: UInt64, i: Int) -> Float32:
     """The breakdown vector's element i: the splitmix hash of (seed, i), the
     top 24 bits minus 2^23, times 2^-24 (exact, in [-0.5, 0.5); the spectral
     `lanczos_breakdown_kernel` words)."""
-    var z = seed * UInt64(0x9E3779B97F4A7C15) + UInt64(i) + UInt64(1)
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    z = z ^ (z >> 31)
+    var z = splitmix64_finalizer(seed * UInt64(0x9E3779B97F4A7C15) + UInt64(i) + UInt64(1))
     var top = Int32(Int((z >> 40) & UInt64(0xFFFFFF))) - Int32(8388608)
     return Float32(top) * Float32(5.9604644775390625e-08)
 

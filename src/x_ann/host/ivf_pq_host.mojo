@@ -12,6 +12,7 @@ from cluster.impl.kmeans_params import INIT_KMEANS_PLUS_PLUS, METRIC_L2_EXPANDED
 from ivf.host.ivf_host import host_ivf_build
 from ivf.impl.neighbors.ivf_flat.ivf_flat_index import ivf_explicit_train_rows, ivf_explicit_train_stride
 from x_ann.refine_core import REFINE_INNER_PRODUCT, refine_cell
+from checks.fixture_rng import splitmix64_finalizer
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add
 from x_ann.host.ann_host_cells import ann_span, ann_task_count, ann_tasks, ftz_v, mul_add_v
 from x_ann.ivf_rabitq_core import rq_encode_row, rq_pow2, rq_rotate, rq_scale
@@ -79,10 +80,7 @@ def _pqk_seed_row(seed: Int, j: Int, c: Int, n: Int, n_train: Int, n_codes: Int)
     var stride = n_train // n_codes
     if stride < 1:
         stride = 1
-    var h = UInt64(Int(Int32(seed))) ^ (UInt64(j + 1) * UInt64(0x9E3779B97F4A7C15))
-    h = (h ^ (h >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    h = (h ^ (h >> 27)) * UInt64(0x94D049BB133111EB)
-    h = h ^ (h >> 31)
+    var h = splitmix64_finalizer(UInt64(Int(Int32(seed))) ^ (UInt64(j + 1) * UInt64(0x9E3779B97F4A7C15)))
     var s = c * stride + Int(h % UInt64(stride))
     if s >= n_train:
         s = n_train - 1

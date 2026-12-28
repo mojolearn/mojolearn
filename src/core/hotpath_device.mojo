@@ -27,6 +27,7 @@ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 
+from checks.fixture_rng import splitmix64
 from checks.numerics import ftz, portable_cosf
 from core.canonical_nan import canonicalize_nan  # lane untangle-front: moved unchanged out of metrics/checks/pinned_sum
 from core.soft_f64 import (
@@ -1890,7 +1891,7 @@ def device_all_integral(ctx: DeviceContext, addr: Int, code: Int, n: Int) raises
 def _uniform_init_kernel(dst: _F32, n_: Int32, seed: UInt64, off: UInt64, lo: UInt64, span: UInt64):
     """dst[i] = float32(lo + span * u_i) in binary64 words, u_i the 53-bit
     uniform of splitmix64 at counter off + i of the seed: the host helper's
-    statement, value for value (`core/epoch_schedule.mojo::splitmix64`; times
+    statement, value for value (`checks/fixture_rng.mojo::splitmix64`; times
     2^-53 is exact; one fused multiply-add, one narrowing). Lane
     fix-s1-shared: the host helper's `lo + span * u` is an explicit `fma`
     now (Mojo's default fp-mode contracts it on the host anyway, so a
@@ -1898,12 +1899,7 @@ def _uniform_init_kernel(dst: _F32, n_: Int32, seed: UInt64, off: UInt64, lo: UI
     var i = _tid()
     if i >= Int(n_):
         return
-    var s = seed + (off + UInt64(i)) * UInt64(0x9E3779B97F4A7C15)
-    s += UInt64(0x9E3779B97F4A7C15)
-    var z = s
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    z = z ^ (z >> 31)
+    var z = splitmix64(seed + (off + UInt64(i)) * UInt64(0x9E3779B97F4A7C15))
     var u = sf64_mul(sf64_from_int(Int(z >> 11)), UInt64(0x3CA0000000000000))
     dst.unsafe_store(i, sf64_to_f32(sf64_fma(span, u, lo)))
 
@@ -2191,13 +2187,8 @@ def _hpd_sf64_sqrt(a: UInt64) -> UInt64:
 
 @always_inline
 def _hpd_splitmix_at(seed: UInt64, c: UInt64) -> UInt64:
-    """`core/epoch_schedule.mojo::splitmix64` of the state seed + c * gamma."""
-    var s = seed + c * UInt64(0x9E3779B97F4A7C15)
-    s += UInt64(0x9E3779B97F4A7C15)
-    var z = s
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    return z ^ (z >> 31)
+    """`checks/fixture_rng.mojo::splitmix64` of the state seed + c * gamma."""
+    return splitmix64(seed + c * UInt64(0x9E3779B97F4A7C15))
 
 
 def _normal_init_kernel(dst: _F32, n_: Int32, seed: UInt64, off: UInt64, mu: UInt64, sd: UInt64):

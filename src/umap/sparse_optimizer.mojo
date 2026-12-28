@@ -7,12 +7,13 @@ Serial update expressions are restated from optimizer.mojo; FAST calls
 its existing kernel. The only representation changes are CSR validation,
 row iteration, and positive-edge compaction. No n*n storage is created.
 """
+from checks.fixture_rng import splitmix64
 from checks.numerics import identical_pow64
 
 from std.math import isfinite
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from umap.optimizer import _finite, _clip, _splitmix64
+from umap.optimizer import _finite, _clip
 from umap.optimizer_identical_device import (
     optimize_sparse_layout_identical_device,
 )
@@ -110,7 +111,7 @@ def optimize_sparse_layout_identical_reference(
                         ^ (UInt64(edge_ordinal) * UInt64(0x94D049BB133111EB))
                         ^ UInt64(negative)
                     )
-                    var other = Int(_splitmix64(counter) % UInt64(n_samples))
+                    var other = Int(splitmix64(counter) % UInt64(n_samples))
                     if other == head:
                         continue
                     var neg_dist = Float32(0.0)

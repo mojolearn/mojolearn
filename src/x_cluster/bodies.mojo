@@ -24,6 +24,7 @@ from std.memory import bitcast
 from std.bit import count_leading_zeros
 
 
+from checks.fixture_rng import splitmix64_finalizer, splitmix64_next
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_cos, identical_div, identical_exp, identical_log, identical_mul, identical_pow, identical_sqrt
 from mixture.nk_order import gmm_nk_fold_levels
 from neighbors.impl.distance.detail.distance_cells import (  # lane w530-t3: the one distance body
@@ -200,10 +201,7 @@ comptime SPLITMIX_GAMMA = UInt64(0x9E3779B97F4A7C15)
 def splitmix_at(seed: UInt64, j: UInt64) -> UInt64:
     """Draw `j` (1-based) of `SplitMix64(seed)`: its state after j steps is
     seed + j * gamma (wrapping), and `next` mixes that state."""
-    var z = seed + j * SPLITMIX_GAMMA
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    return z ^ (z >> 31)
+    return splitmix64_finalizer(seed + j * SPLITMIX_GAMMA)
 
 
 @always_inline
@@ -548,11 +546,7 @@ struct SplitMix64(Copyable, Movable):
     var state: UInt64
 
     def next(mut self) -> UInt64:
-        self.state = self.state + UInt64(0x9E3779B97F4A7C15)
-        var z = self.state
-        z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-        z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-        return z ^ (z >> 31)
+        return splitmix64_next(self.state)
 
     def below(mut self, n: Int) -> Int:
         """An index in [0, n): `u % n` (n is far below 2^32 here)."""

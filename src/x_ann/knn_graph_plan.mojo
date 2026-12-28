@@ -36,14 +36,12 @@ comptime KG_MAX_LISTS = 16384
 comptime KG_PROBES = 16
 comptime KG_AUTO = -1
 
+from checks.fixture_rng import splitmix64
 
 @always_inline
 def kg_mix(seed: Int) -> UInt64:
     """splitmix64 of the seed word: the k-means offset's source."""
-    var z = UInt64(seed) + UInt64(0x9E3779B97F4A7C15)
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    return z ^ (z >> 31)
+    return splitmix64(UInt64(seed))
 
 
 @fieldwise_init

@@ -30,6 +30,7 @@ from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from max.gpu.host import DeviceBuffer, DeviceContext
+from checks.fixture_rng import splitmix64_finalizer
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_div, identical_mul_add
 from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
 from x_ann.ivf_pq_core import F32P, I32P
@@ -70,10 +71,7 @@ def pqk_init_kernel(
         var stride = nt // nc
         if stride < 1:
             stride = 1
-        var h = UInt64(Int(seed)) ^ (UInt64(j + 1) * UInt64(0x9E3779B97F4A7C15))
-        h = (h ^ (h >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-        h = (h ^ (h >> 27)) * UInt64(0x94D049BB133111EB)
-        h = h ^ (h >> 31)
+        var h = splitmix64_finalizer(UInt64(Int(seed)) ^ (UInt64(j + 1) * UInt64(0x9E3779B97F4A7C15)))
         var s = c * stride + Int(h % UInt64(stride))
         if s >= nt:
             s = nt - 1

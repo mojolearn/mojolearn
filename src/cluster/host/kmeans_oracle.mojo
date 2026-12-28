@@ -148,6 +148,7 @@ lane is at 838ad63a2e) on the kmeans lane is the measurement.
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 
+from checks.fixture_rng import splitmix64_finalizer
 from std.math import fma
 from std.math import ceil
 from std.memory import bitcast, stack_allocation
@@ -371,26 +372,6 @@ struct KMeansHostTrace(Movable):
         var one = List[Float32]()
         one.append(v)
         self.record_f32(tag, one)
-
-
-@fieldwise_init
-struct HostRngReplay(Copyable, Movable):
-    """`HostRng`, `cluster/impl/detail/kmeans.mojo:113`, verbatim."""
-
-    var state: UInt64
-
-    def next_u64(mut self) -> UInt64:
-        self.state += 0x9E3779B97F4A7C15
-        var z = self.state
-        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9
-        z = (z ^ (z >> 27)) * 0x94D049BB133111EB
-        return z ^ (z >> 31)
-
-    def next_index(mut self, n: Int) -> Int:
-        return Int(self.next_u64() % UInt64(n))
-
-    def next_unit(mut self) -> Float64:
-        return Float64(self.next_u64() >> 11) * (1.0 / 9007199254740992.0)
 
 
 def _halving[block: Int](mut red: List[Float32]) -> Float32:
@@ -815,7 +796,7 @@ def host_kmeans_plus_plus(
     d: Int,
     k: Int,
     mut centroids: List[Float32],
-    mut rng: HostRngReplay,
+    mut rng: HostRng,
 ) raises:
     """`kmeans_plus_plus` (cluster/impl/detail/kmeans.mojo), the host column: THE ONE SEEDING BODY
     (cluster/plus_plus_cells.mojo `kmeans_plusplus_indices` through `kmeans_plusplus_host_centers`, the same cells
@@ -859,10 +840,7 @@ def host_scalable_uniform(seed: UInt64, i: Int) -> Float32:
     """`scalable_uniform`, `cluster/checks/scalable_init.mojo:65`, over the
     seed the device reassembled (`host_round_seed_as_the_device_
     reassembles_it`)."""
-    var z = seed + UInt64(i) * 0x9E3779B97F4A7C15
-    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9
-    z = (z ^ (z >> 27)) * 0x94D049BB133111EB
-    z = z ^ (z >> 31)
+    var z = splitmix64_finalizer(seed + UInt64(i) * 0x9E3779B97F4A7C15)
     return Float32(z >> 40) * Float32(5.9604644775390625e-08)
 
 
@@ -880,7 +858,7 @@ def host_init_random(
     d: Int,
     n_clusters: Int,
     mut centroids: List[Float32],
-    mut rng: HostRngReplay,
+    mut rng: HostRng,
 ):
     """`init_random` (module docstring), into the first `n_clusters` rows
     of `centroids`."""
@@ -907,7 +885,7 @@ def host_init_scalable(
     metric: Int,
     oversampling_factor: Float64,
     mut centroids: List[Float32],
-    mut rng: HostRngReplay,
+    mut rng: HostRng,
     mut trace: KMeansHostTrace,
     tag_prefix: String,
     lazy_shift: Bool = False,
@@ -1201,7 +1179,7 @@ def host_fit_main_ptr[with_init: Bool = True](
     var is_sqrt = host_metric_is_sqrt(metric)
     var x_norm = host_row_norms_ptr(x, n, d, False)
     trace.record_f32(tag_prefix + "fit.x_norm", x_norm)
-    var rng = HostRngReplay(seed)
+    var rng = HostRng(seed)
     var best_inertia = Float64(1.0e308)
     var best_iter = 0
     var n_init = n_init_in

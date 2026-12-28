@@ -19,7 +19,7 @@ whole max_iter program runs in one binding call.
 from checks.numerics import identical_ndtr, identical_ndtri, ftz
 from x_prep.common import FP, IP, p, ld, st, ldi, sti, raw, RUN, run_block
 from x_prep.prims import add, acc_add, sub, mul, div, logf, sqrtf
-from x_prep.mutual_info import _splitmix
+from checks.fixture_rng import splitmix64
 from x_prep.idn_fold import IDN_II_GRAM_TILE, IIG_ROWS, TREE_W, LTLanes, lt_tree, iig_chunks
 
 comptime BR_MAX_ITER = 300
@@ -380,7 +380,7 @@ def ii_post_unit(t: Int, f: FP, q: IP):
     else:
         var seed = UInt64(ldi(f, p(q, 13)))
         var step = UInt64(ldi(f, p(q, 13) + 1))
-        var z = _splitmix(_splitmix(seed * UInt64(0x100000000) + step) + UInt64(t))
+        var z = splitmix64(splitmix64(seed * UInt64(0x100000000) + step) + UInt64(t))
         var u = mul(add(Float32(Int(z >> 40)), Float32(0.5)), Float32(5.9604645e-08))
         var pa = identical_ndtr(div(sub(lo, mu), sigma))
         var pb = identical_ndtr(div(sub(hi, mu), sigma))

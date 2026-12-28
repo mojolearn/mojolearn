@@ -48,13 +48,13 @@ from std.math import sqrt
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import PIN_CROSS_VENDOR  # DEVIATION 551
 
+from neighbors.impl.ball_cover.landmarks import rbc_n_landmarks
 from neighbors.impl.ball_cover.ball_cover import (
     rbc_build_index,
     rbc_eps_nn_query_count,
     rbc_eps_nn_query_dense,
     rbc_eps_nn_query_fill,
     rbc_eps_nn_query_max_k,
-    rbc_n_landmarks,
 )
 from checks.native_tests.kit import download_host_into, upload_host_into
 

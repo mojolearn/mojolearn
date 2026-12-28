@@ -2,9 +2,10 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The k-means host RNG (`HostRng`, splitmix64), moved unchanged out of cluster/impl/detail/kmeans.mojo by the audit of
 lane untangle2-map (2026-12-09, section I), which imports it back (its importers keep reading it there). A words leaf
-of the cluster family (tools/ops/layering.json): no imports, so the nbr stack's k-means++ seeding
+of the cluster family (tools/ops/layering.json): no import but the one splitmix64 body, so the nbr stack's k-means++ seeding
 (x_ann/kpp_seed_device.mojo, the IVF-PQ / IVF-Flat device seeds) draws the same stream without linking the k-means
 fit. Words only; no state beyond the value."""
+from checks.fixture_rng import splitmix64_next
 
 
 @fieldwise_init
@@ -29,12 +30,7 @@ struct HostRng(Copyable, Movable):
     var state: UInt64
 
     def next_u64(mut self) -> UInt64:
-        # splitmix64, chosen because it is short enough to audit here.
-        self.state += 0x9E3779B97F4A7C15
-        var z = self.state
-        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9
-        z = (z ^ (z >> 27)) * 0x94D049BB133111EB
-        return z ^ (z >> 31)
+        return splitmix64_next(self.state)
 
     def next_index(mut self, n: Int) -> Int:
         return Int(self.next_u64() % UInt64(n))

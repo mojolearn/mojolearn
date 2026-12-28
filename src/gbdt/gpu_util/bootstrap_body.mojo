@@ -7,6 +7,7 @@
 (`gbdt/host/gbdt_oracle.mojo`: `_bootstrap_pass`, `gbdt_bootstrap_seeds`),
 which restated both statement for statement. GPU-free, so the host bindings
 import it."""
+from checks.fixture_rng import splitmix64_finalizer
 from checks.numerics import identical_log, identical_pow
 from gbdt.gpu_util.kernel.random_gen import advance_seed_k, next_poisson_f, next_uniform_f
 
@@ -19,10 +20,7 @@ comptime BOOTSTRAP_BODY_POISSON = 2
 def bootstrap_seed(base_seed: UInt64, i: Int) -> UInt64:
     """Seed `i` of `TGpuAwareRandom::CreateSeeds`: splitmix64 of `base_seed +
     (i + 1) * 0x9E3779B97F4A7C15`."""
-    var z = base_seed + UInt64(i + 1) * UInt64(0x9E3779B97F4A7C15)
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    return z ^ (z >> 31)
+    return splitmix64_finalizer(base_seed + UInt64(i + 1) * UInt64(0x9E3779B97F4A7C15))
 
 
 @always_inline

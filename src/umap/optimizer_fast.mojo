@@ -19,9 +19,7 @@ from umap.optimizer_identical_device import umap_dense_graph_to_device
 comptime FAST_OPT_TPB = 128
 
 
-# `_mix` (the counter mixer the two epoch kernels call) lives in umap/optimizer_mix.mojo, a leaf every build may read:
-# the fixture-RNG gate imports it at module level, which it could not do from this fast-only module.
-from umap.optimizer_mix import _mix
+from checks.fixture_rng import splitmix64  # the counter mixer of the two epoch kernels
 
 
 def _clip(value: Float32) -> Float32:
@@ -91,7 +89,7 @@ def umap_jacobi_epoch_kernel(
                     ^ (UInt64(edge_ordinal) * UInt64(0x94D049BB133111EB))
                     ^ UInt64(negative)
                 )
-                var other = Int(_mix(counter) % UInt64(n))
+                var other = Int(splitmix64(counter) % UInt64(n))
                 if other == head:
                     continue
                 var neg_dist = Float32(0.0)
@@ -289,7 +287,7 @@ def umap_jacobi_epoch_fused_kernel[C: Int](
                 ^ (UInt64(edge_ordinal) * UInt64(0x94D049BB133111EB))
                 ^ UInt64(negative)
             )
-            var other = Int(_mix(counter) % UInt64(n))
+            var other = Int(splitmix64(counter) % UInt64(n))
             if other == head:
                 continue
             var ov = SIMD[DType.float32, 4](0)

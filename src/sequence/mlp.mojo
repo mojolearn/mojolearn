@@ -27,7 +27,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from sequence.adafactor import AF_NORM_BLOCK, af_fold_parts
 from autograd.ops import ag_fold_block
 from std.sys.compile import is_defined
-from checks.fixture_rng import murmur3_fmix32
+from checks.fixture_rng import murmur3_fmix32, splitmix64_finalizer, splitmix64_next
 
 #: nr-small (2026-10-04, review item 7: "MLP fit has one-thread folds per
 #: batch"). IDENTICAL, every column and the host together (the epoch loop
@@ -374,11 +374,7 @@ struct SplitMix(Movable):
         self.s = seed
 
     def next(mut self) -> UInt64:
-        self.s += UInt64(0x9E3779B97F4A7C15)
-        var z = self.s
-        z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-        z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-        return z ^ (z >> 31)
+        return splitmix64_next(self.s)
 
     def below(mut self, n: Int) -> Int:
         """Uniform in [0, n) by rejection (no modulo bias)."""
@@ -464,10 +460,7 @@ def op_mlp_rowpart(t: Int, a: Args):
 def mlp_epoch_key(seed: UInt64, epoch: Int) -> UInt64:
     """Epoch `epoch`'s permutation key: splitmix64's output at state
     seed + (epoch + 1) * golden (x_cnn/ops.mojo `epoch_key`, the same words)."""
-    var z = seed + UInt64(epoch + 1) * UInt64(0x9E3779B97F4A7C15)
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    return z ^ (z >> 31)
+    return splitmix64_finalizer(seed + UInt64(epoch + 1) * UInt64(0x9E3779B97F4A7C15))
 
 
 def mlp_perm_args(n: Int, key: UInt64, dst: FP) -> Args:

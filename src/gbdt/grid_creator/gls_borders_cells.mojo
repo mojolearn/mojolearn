@@ -8,6 +8,7 @@ imports every name back.
 """
 from std.memory import bitcast
 
+from checks.fixture_rng import splitmix64_finalizer
 from checks.numerics import ftz, pinned_mul_f32
 from core.soft_f64 import (
     sf64_add,
@@ -26,14 +27,6 @@ comptime GLS_BLOCK = 256
 # ---- 1. the parallel subsample ------------------------------------------
 
 
-@always_inline
-def _mix64(x_in: UInt64) -> UInt64:
-    var x = x_in
-    x = (x ^ (x >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    x = (x ^ (x >> 27)) * UInt64(0x94D049BB133111EB)
-    return x ^ (x >> 31)
-
-
 def border_sample_row(i: Int, n: Int, key: UInt64) -> Int:
     """Row `i` of the sample: a 4-round Feistel bijection on `[0, 2^(2h))`
     (`2^(2h) >= n`), cycle-walked until the value lands in `[0, n)`. Distinct
@@ -47,7 +40,7 @@ def border_sample_row(i: Int, n: Int, key: UInt64) -> Int:
         var l = x >> UInt64(h)
         var r = x & mask
         for rnd in range(4):
-            var f = _mix64(r ^ (key + UInt64(rnd) * UInt64(0x9E3779B97F4A7C15))) & mask
+            var f = splitmix64_finalizer(r ^ (key + UInt64(rnd) * UInt64(0x9E3779B97F4A7C15))) & mask
             var t = l ^ f
             l = r
             r = t

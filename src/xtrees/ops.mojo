@@ -37,6 +37,7 @@ xtrees/checks/glue_check.mojo, one sabotage arm each):
   DEVIATION 5605  a zero row normalises to uniform 1 / k, never 0 / 0.
 """
 from std.sys.compile import is_defined
+from checks.fixture_rng import splitmix64_finalizer
 from checks.numerics import identical_mul64, identical_exp64, identical_log64, identical_pow64
 from xtrees.fold_order import FOLD_CHUNK, fold_chunks, fold_chunk_size, fold_tree_host
 
@@ -53,22 +54,13 @@ comptime GOLDEN: UInt64 = 0x9E3779B97F4A7C15
 
 
 @always_inline
-def mix64(z_in: UInt64) -> UInt64:
-    """SplitMix64's finalizer (Steele, Lea, Flood 2014)."""
-    var z = z_in
-    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9
-    z = (z ^ (z >> 27)) * 0x94D049BB133111EB
-    return z ^ (z >> 31)
-
-
-@always_inline
 def stream_base(seed: Int, stream: Int) -> UInt64:
-    return mix64(mix64(UInt64(seed) + GOLDEN) + UInt64(stream) * GOLDEN + 1)
+    return splitmix64_finalizer(splitmix64_finalizer(UInt64(seed) + GOLDEN) + UInt64(stream) * GOLDEN + 1)
 
 
 @always_inline
 def draw(base: UInt64, k: Int) -> UInt64:
-    return mix64(base + UInt64(k + 1) * GOLDEN)
+    return splitmix64_finalizer(base + UInt64(k + 1) * GOLDEN)
 
 
 @always_inline

@@ -31,6 +31,7 @@ comptime SPLITMIX_M2 = UInt64(0x94D049BB133111EB)
 # --- 64-bit mixers of one word -------------------------------------------
 
 
+@always_inline
 def splitmix64(x: UInt64) -> UInt64:
     """splitmix64 (Steele, Lea, Flood): golden-ratio increment, then the
     30/27/31 finalizer."""
@@ -40,6 +41,7 @@ def splitmix64(x: UInt64) -> UInt64:
     return z ^ (z >> 31)
 
 
+@always_inline
 def splitmix64_finalizer(x: UInt64) -> UInt64:
     """splitmix64's finalizer alone, with NO golden-ratio increment."""
     var z = x
@@ -53,6 +55,7 @@ def splitmix64_fold(h: UInt64, v: UInt64) -> UInt64:
     return splitmix64_finalizer(h ^ v)
 
 
+@always_inline
 def splitmix64_next(mut state: UInt64) -> UInt64:
     """The splitmix64 STREAM: advance `state` by the golden increment, then
     return the finalizer of the new state. `splitmix64_next(s)` returns

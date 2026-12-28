@@ -3,6 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Serial semantic reference for UMAP attractive/repulsive optimization."""
 
+from checks.fixture_rng import splitmix64
 from checks.numerics import identical_pow64
 
 from std.math import isfinite
@@ -19,13 +20,6 @@ comptime UMAP_GRAD_CLIP = Float32(4.0)
 def _finite(v: Float32) -> Bool:
     var bits = bitcast[DType.uint32](v)
     return ((bits >> UInt32(23)) & UInt32(0xFF)) != UInt32(0xFF)
-
-
-def _splitmix64(value: UInt64) -> UInt64:
-    var z = value + UInt64(0x9E3779B97F4A7C15)
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    return z ^ (z >> 31)
 
 
 def _clip(value: Float32) -> Float32:
@@ -130,7 +124,7 @@ def optimize_layout_identical_reference(
                         ^ (UInt64(edge_ordinal) * UInt64(0x94D049BB133111EB))
                         ^ UInt64(negative)
                     )
-                    var other = Int(_splitmix64(counter) % UInt64(n_samples))
+                    var other = Int(splitmix64(counter) % UInt64(n_samples))
                     if other == head:
                         continue
                     var neg_dist = Float32(0.0)
