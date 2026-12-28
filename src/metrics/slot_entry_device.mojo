@@ -33,6 +33,7 @@ Operations and their words (inputs are (address, slot) pairs, in order):
     MS_R2, MS_KL,
     MS_MSE/MAE/RMSE     a f32, b f32            n                               -       -              1
     MS_R2_W             y, yh, w f32            n                               -       -              1
+    MS_OWN_R2(_W)       y, yh n x cols (, w)    n, cols                         -       -              1
     MS_ROC_AUC          y i32, scores f32       n                               -       -              1
     MS_PR_CURVE         y i32, scores f32       n                               -       prec, rec, thr returns m
                                                                                         (n+1, n+1, n;
@@ -103,7 +104,7 @@ from metrics.impl.fowlkes_mallows import fowlkes_mallows_score
 from metrics.impl.homogeneity_score import homogeneity_score
 from metrics.impl.kl_divergence import kl_divergence
 from metrics.impl.mutual_info_score import mutual_info_score
-from metrics.r2_slot_device import r2_slot_value
+from metrics.r2_slot_device import own_r2_slot_value, r2_slot_value
 from metrics.impl.rand_index import rand_index
 from metrics.impl.silhouette_score_batched_float import silhouette_score
 from metrics.impl.v_measure import v_measure
@@ -113,7 +114,7 @@ from metrics.impl.stats.detail.trustworthiness_score import trustworthiness_rank
 from metrics.slot_ops import (
     MS_ACCURACY, MS_RAND, MS_ARI, MS_MI, MS_FM, MS_HOMOG, MS_COMPL, MS_V_MEASURE, MS_HCV,
     MS_ENTROPY, MS_R2, MS_R2_W, MS_MSE, MS_MAE, MS_RMSE, MS_KL, MS_ROC_AUC, MS_PR_CURVE,
-    MS_CONFUSION, MS_PRFS, MS_SILHOUETTE, MS_TRUST, MS_ENCODE, MS_ENCODE_PAIR, MS_GATHER,
+    MS_CONFUSION, MS_PRFS, MS_SILHOUETTE, MS_TRUST, MS_ENCODE, MS_ENCODE_PAIR, MS_GATHER, MS_OWN_R2, MS_OWN_R2_W,
 )
 
 comptime _OutF32 = MutPointer[Float32, MutAnyOrigin]
@@ -128,6 +129,8 @@ def metric_slot_schema(op: Int) raises -> Tuple[Int, Int, Int, Int]:
         return (2, 1, 0, 0)
     if op == MS_R2_W:
         return (3, 1, 0, 0)
+    if op == MS_OWN_R2 or op == MS_OWN_R2_W:
+        return (2 if op == MS_OWN_R2 else 3, 2, 0, 0)
     if op == MS_MI or op == MS_FM or op == MS_HOMOG or op == MS_COMPL:
         return (2, 3, 0, 0)
     if op == MS_V_MEASURE or op == MS_HCV:
@@ -274,6 +277,8 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], tables: L
     elif op == MS_R2 or op == MS_R2_W:
         # one body with the score binding's `metric_slots` (metrics/r2_slot_device.mojo)
         values.append(r2_slot_value(inputs, op, addrs, slots, n))
+    elif op == MS_OWN_R2 or op == MS_OWN_R2_W:
+        values.append(own_r2_slot_value(inputs, addrs, slots, n, ints[1], op == MS_OWN_R2_W))
     elif op == MS_KL or op == MS_MSE or op == MS_MAE or op == MS_RMSE:
         var da = _floats_in(inputs, addrs[0], slots[0], n)
         var db = _floats_in(inputs, addrs[1], slots[1], n)

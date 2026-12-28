@@ -164,8 +164,10 @@ struct SideLabels(Copyable, Movable):
     var count: Int
     var whole: Bool
     var listed: Bool  # (False: not asked yet, `MselScorer.truth_at`)
+    var finite: Int  # whether the vector holds only finite numbers: 1 yes, 0 no, -1 not asked yet
 
     def __init__(out self):
+        self.finite = -1
         self.values = List[Float64]()
         self.count = 0
         self.whole = True
@@ -242,6 +244,9 @@ struct MselScorer(ImplicitlyCopyable, Movable):
     # the address of the side's `SideLabels` (0 none), the numbers its float32
     # targets hold, kept by the search RUN by side and listed at their first use
     var truth_at: Int
+    # audit w1069a: the side is scored as the regressor's own `score` scores it (scoring=None), its predictions in a slot;
+    # set by the search RUN per score like `ids`
+    var own: Bool
     # lane mf-rows8b (rows :3777 / :3779): a multi-output target's side, set by
     # the search RUN per score like `ids`: `outs` its outputs (0: one), and
     # for a multi-output classifier `counts_at` its outputs' class counts
@@ -325,6 +330,7 @@ struct MselScorer(ImplicitlyCopyable, Movable):
         self.held_at = 0
         self.held_n = 0
         self.truth_at = 0
+        self.own = False
         self.outs = 0
         self.counts_at = 0
         self.mheld_at = 0

@@ -36,4 +36,7 @@ comptime MS_ENCODE = 24
 #: the sorted union of their values) and the device form of a door's class-order map
 comptime MS_ENCODE_PAIR = 25
 comptime MS_GATHER = 26
-comptime MS_OP_COUNT = 27
+#: a regressor's own `score` over float32 predictions (audit w1069a), without and with the rows' weights
+comptime MS_OWN_R2 = 27
+comptime MS_OWN_R2_W = 28
+comptime MS_OP_COUNT = 29

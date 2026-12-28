@@ -208,14 +208,14 @@ from metrics.metric_side_run import (
 )
 from metrics.slot_ops import (
     MS_RAND, MS_ARI, MS_MI, MS_FM, MS_HOMOG, MS_COMPL, MS_V_MEASURE, MS_R2, MS_MSE, MS_MAE, MS_RMSE,
-    MS_ROC_AUC,
+    MS_ROC_AUC, MS_OWN_R2, MS_OWN_R2_W,
 )
 from core.metric_codes import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY, CLUSTER_OP_COMPLETENESS,
     CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS,
 )
 from core.arena_prog_run import MetricKeptInputs
-from core.fold_x_word import fold_x_slot
+from core.msel_scorer_words import SideLabels  # what a search keeps of a side's targets (`_targets_finite`)
 from core.member_notices import (
     member_notice_add, MEMBER_NOTICE_METRIC_PRF, MEMBER_NOTICE_METRIC_JACCARD, MEMBER_NOTICE_METRIC_BALANCED,
     MEMBER_NOTICE_METRIC_FEW, MEMBER_NOTICE_METRIC_TOP_K, MEMBER_NOTICE_METRIC_KAPPA, MEMBER_NOTICE_METRIC_CLR,
@@ -695,6 +695,8 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
     var device = side_on_device(response)
     if device and route.kept == 0:
         raise Error("RuntimeError: scorer '" + String(row.name) + "' was handed a slot that its route does not keep")
+    if row.own:
+        return _own_score_value(route, cluster, row, truth, response, count, max(cols, 1))
     # Lane mf-score6, in the door's order (the call's keywords, then
     # bindings/mcls_classify_door.mojo `mc_pair`'s weights, then
     # `_set_wise_labels`' average): a sample_weight the metric does not take
@@ -828,12 +830,12 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
                                            row.param, row.param_given, shown, warn)
             _ = len(kept.slots)  # read by the program above through the route
         elif (device and _kernel_row(row, w, cols, count) and not route.maps(truth) and not route.maps(response)
-              and (side_on_device(truth) or host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=truth), count))
+              and (side_on_device(truth) or _targets_finite(row, truth, count))
               and side_all_finite(route, response, count)):
             # (lane w708c) the same kernel over the predictions on the device, by the cluster table's device-input form
             # (targets on the device passed their own fit's test; a search's host targets are tested as below)
-            value = _kernel_slots_value(cluster, row.metric, truth, response, count)
-        elif not device and _kernel_row(row, w, cols, count) and not route.maps(truth) and not route.maps(response) and host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=truth), count) and (
+            value = _kernel_slots_value(route, cluster, row.metric, truth, response, count)
+        elif not device and _kernel_row(row, w, cols, count) and not route.maps(truth) and not route.maps(response) and _targets_finite(row, truth, count) and (
                 host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=response), count)):
             # the public metric's default-option kernel (`row.kernel` note);
             # non-finite words and R^2 under two rows stay the program's below
@@ -1023,14 +1025,45 @@ def _binary_area(route: MetricRoute, cluster: EntryRef, truth: Int, scores: Int,
     var value: Float64
     if route.store:
         var ints: List[Int] = [count]
-        value = _side_slots_value(cluster, MS_ROC_AUC, at[0], at[1], ints, List[Float64](), List[Int32]())
+        value = _side_slots_value(route, cluster, MS_ROC_AUC, at[0], at[1], ints, List[Float64](), List[Int32]())
     else:
         value = cluster_roc_auc_run(cluster, at[0], at[1], count)
     _ = laid^  # its words were read by the entry above
     return value
 
 
-def _kernel_slots_value(cluster: EntryRef, metric: Int, truth: Int, response: Int, count: Int) raises -> Float64:
+def _own_score_value(route: MetricRoute, cluster: EntryRef, row: MselScorer, truth: Int, response: Int, count: Int,
+                     cols: Int) raises -> Float64:
+    """The regressor's own `score` over predictions on the device, `count` rows of `cols` outputs, weighted by the row's
+    weights: the cluster table's MS_OWN_R2(_W), the bits of metricsfn/member_score.mojo's host body over the same words. One
+    float64 word home."""
+    var kept = MetricKeptInputs()
+    var addrs: List[Int] = [truth, response]
+    if row.w_n > 0:
+        addrs.append(row.w_at)
+    for i in range(len(addrs)):  # small-loop(the inputs: two or three)
+        kept.add(addrs[i], route.slot(addrs[i]), List[Int32]())
+    var ints: List[Int] = [count, cols]
+    var values = List[Float64]()
+    _ = cluster_slots_run(cluster, MS_OWN_R2_W if row.w_n > 0 else MS_OWN_R2, kept, addrs, ints, List[Float64](),
+                          List[Int](), values)
+    return values[0]
+
+
+def _targets_finite(row: MselScorer, truth: Int, count: Int) -> Bool:
+    """Whether a side's host float32 targets are all finite. They are the side's whatever estimator is scored on it: a search
+    keeps the answer by side (`MselScorer.truth_at`), one pass over them a side of a fit, not one a candidate and scorer."""
+    var words = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=truth)
+    if row.truth_at == 0:
+        return host_all_finite_f32(words, count)
+    ref side = MutPointer[SideLabels, MutUntrackedOrigin](unsafe_from_address=row.truth_at)[]
+    if side.finite < 0:
+        side.finite = 1 if host_all_finite_f32(words, count) else 0
+    return side.finite == 1
+
+
+def _kernel_slots_value(route: MetricRoute, cluster: EntryRef, metric: Int, truth: Int, response: Int,
+                        count: Int) raises -> Float64:
     """The default-option kernel of r2 / MSE / MAE / RMSE (`_kernel_row`) over targets and predictions on the device:
     the cluster table's CLUSTER_OP_SLOTS (metrics/slot_entry_device.mojo MS_R2 .. MS_RMSE), the same kernel on the same
     words as the host-input entry. One float64 word home."""
@@ -1042,16 +1075,17 @@ def _kernel_slots_value(cluster: EntryRef, metric: Int, truth: Int, response: In
     elif metric == REG_RMSE:
         ms = MS_RMSE
     var ints: List[Int] = [count]
-    return _side_slots_value(cluster, ms, truth, response, ints, List[Float64](), List[Int32]())
+    return _side_slots_value(route, cluster, ms, truth, response, ints, List[Float64](), List[Int32]())
 
 
-def _side_slots_value(cluster: EntryRef, ms: Int, truth: Int, response: Int, ints: List[Int], floats: List[Float64],
-                      table: List[Int32]) raises -> Float64:
-    """One scalar of the cluster table's device-input form over a side's two vectors, each its slot or its host words,
-    both mapped through the class `table` on the device (empty: as given)."""
+def _side_slots_value(route: MetricRoute, cluster: EntryRef, ms: Int, truth: Int, response: Int, ints: List[Int],
+                      floats: List[Float64], table: List[Int32]) raises -> Float64:
+    """One scalar of the cluster table's device-input form over a side's two vectors, each its slot (one that `route` keeps
+    its host words in too: a search's targets, there once a side) or its host words, uploaded; both mapped through the
+    class `table` on the device (empty: as given)."""
     var kept = MetricKeptInputs()
-    kept.add(truth, fold_x_slot(truth), table.copy())
-    kept.add(response, fold_x_slot(response), table.copy())
+    kept.add(truth, route.slot(truth), table.copy())
+    kept.add(response, route.slot(response), table.copy())
     var addrs: List[Int] = [truth, response]
     var values = List[Float64]()
     _ = cluster_slots_run(cluster, ms, kept, addrs, ints, floats, List[Int](), values)
@@ -1074,24 +1108,24 @@ def _pair_value(route: MetricRoute, cluster: EntryRef, operation: Int, truth: In
     if not route.store:
         value = cluster_pair_run(cluster, operation, at[0], at[1], count, beta)
     elif operation == CLUSTER_OP_RAND or operation == CLUSTER_OP_ADJUSTED_RAND:
-        value = _pair_slots_value(cluster, operation, at[0], at[1], count, 0, List[Int32](), beta)
+        value = _pair_slots_value(route, cluster, operation, at[0], at[1], count, 0, List[Int32](), beta)
     else:
         # the union codes over [0, k - 1]: the ranks of the classes either side holds, mapped on the device
         var held = 0
         var table = side_classes(on, at, count, classes, held)
-        value = _pair_slots_value(cluster, operation, at[0], at[1], count, held, table, beta)
+        value = _pair_slots_value(route, cluster, operation, at[0], at[1], count, held, table, beta)
     _ = laid^  # its words and its slots were read by the runs above
     return value
 
 
-def _pair_slots_value(cluster: EntryRef, operation: Int, truth: Int, response: Int, count: Int, held: Int,
-                      table: List[Int32], beta: Float64) raises -> Float64:
+def _pair_slots_value(route: MetricRoute, cluster: EntryRef, operation: Int, truth: Int, response: Int, count: Int,
+                      held: Int, table: List[Int32], beta: Float64) raises -> Float64:
     """`cluster_codes_run` by the cluster table's device-input form: rand and adjusted rand read the codes, the others the
     codes over [0, `held` - 1], which `table` makes of them on the device (none: they are those already)."""
     var ints: List[Int] = [count]
     if operation == CLUSTER_OP_RAND or operation == CLUSTER_OP_ADJUSTED_RAND:
-        return _side_slots_value(cluster, MS_RAND if operation == CLUSTER_OP_RAND else MS_ARI, truth, response, ints,
-                                 List[Float64](), List[Int32]())
+        return _side_slots_value(route, cluster, MS_RAND if operation == CLUSTER_OP_RAND else MS_ARI, truth, response,
+                                 ints, List[Float64](), List[Int32]())
     ints.append(0)
     ints.append(held - 1)
     var floats = List[Float64]()
@@ -1107,7 +1141,7 @@ def _pair_slots_value(cluster: EntryRef, operation: Int, truth: Int, response: I
         floats.append(beta)
     elif operation != CLUSTER_OP_FOWLKES_MALLOWS:
         raise Error("RuntimeError: unknown label-pair metric " + String(operation))
-    return _side_slots_value(cluster, ms, truth, response, ints, floats, table)
+    return _side_slots_value(route, cluster, ms, truth, response, ints, floats, table)
 
 
 def _number_error(row: MselScorer, label_words: List[String], per_class: List[Float64]) raises:
@@ -2100,8 +2134,8 @@ def _cluster_value(route: MetricRoute, cluster: EntryRef, row: MselScorer, truth
     if row.metric < _CL_PAIR:
         value = cluster_mi_run(on, row.metric == _CL_AMI, sides.codes.at[0], sides.codes.at[1], count, sides.count, method)
     elif route.store:
-        value = _pair_slots_value(cluster, row.metric - _CL_PAIR, sides.codes.at[0], sides.codes.at[1], count, sides.count,
-                                  List[Int32](), beta)
+        value = _pair_slots_value(route, cluster, row.metric - _CL_PAIR, sides.codes.at[0], sides.codes.at[1], count,
+                                  sides.count, List[Int32](), beta)
     else:
         value = cluster_codes_run(cluster, row.metric - _CL_PAIR, sides.codes.at[0], sides.codes.at[1], count, sides.count,
                                   beta)
