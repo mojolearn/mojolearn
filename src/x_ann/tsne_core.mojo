@@ -39,6 +39,7 @@ from checks.numerics import (
     identical_mul_add, ftz_nonneg,
 )
 from neighbors.impl.distance.detail.distance_cells import l2_sq_fold, l2_unexp_core  # the one distance body (audit w530-t3a)
+from core.step_words import StepWords
 
 comptime F32P = MutPointer[Float32, MutAnyOrigin]
 comptime I32P = MutPointer[Int32, MutAnyOrigin]
@@ -572,22 +573,25 @@ def ts_given_cell(row: Int, i: Int, dm: F32P, n: Int, nn: Int, nn_d: F32P, nn_i:
     SQUARED: scikit-learn takes a metric's distances (or a precomputed matrix) to the power 2 before the affinities, for
     either method (sklearn/manifold/_t_sne.py `_fit`). By (distance, index) as `ts_knn_cell` where some rows are left out;
     by row number as `ts_all_cell` where none is."""
+    var given = StepWords[DType.float32](dm)
+    var near = StepWords[DType.float32](nn_d)
     var base = i * nn
     var at = row * n
     if nn == n - 1:
+        var numbers = StepWords[DType.int32](nn_i)
         var to = base
         for j in range(n):
             if j == i:
                 continue
-            nn_d.unsafe_store(to, ftz(dm.unsafe_load(at + j)))
-            nn_i.unsafe_store(to, Int32(j))
+            near.store(to, ftz(given.load(at + j)))
+            numbers.store(to, Int32(j))
             to += 1
     else:
         var filled = 0
         for j in range(n):
             if j == i:
                 continue
-            filled = ts_knn_offer(ftz(dm.unsafe_load(at + j)), j, base, nn, filled, nn_d, nn_i)
+            filled = ts_knn_offer(ftz(given.load(at + j)), j, base, nn, filled, nn_d, nn_i)
     for s in range(nn):
-        var v = nn_d.unsafe_load(base + s)
-        nn_d.unsafe_store(base + s, ftz(identical_mul(v, v)))
+        var v = near.load(base + s)
+        near.store(base + s, ftz(identical_mul(v, v)))

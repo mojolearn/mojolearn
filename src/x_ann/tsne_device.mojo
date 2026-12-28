@@ -725,8 +725,16 @@ def given_rows_kernel(rows: Int32, first: Int32, n: Int32, dm: F32P, nn: Int32, 
         ts_given_cell(t, Int(first) + t, dm, Int(n), Int(nn), nn_d, nn_i)
 
 
-def _asked_rows(ctx: DeviceContext, dx: DeviceBuffer[DType.float32], n: Int, d: Int, nn: Int, ask: PairwiseAsk,
-                dnd: DeviceBuffer[DType.float32], dni: DeviceBuffer[DType.int32]) raises:
+def _given_launch(ctx: DeviceContext, rows: Int, first: Int, n: Int, mut dm: DeviceBuffer[DType.float32], nn: Int,
+                  mut dnd: DeviceBuffer[DType.float32], mut dni: DeviceBuffer[DType.int32]) raises:
+    """`given_rows_kernel` over `rows` rows from `first`, their distances in `dm`, enqueued: the caller waits, and holds the
+    buffers past the wait."""
+    ctx.enqueue_function[given_rows_kernel](Int32(rows), Int32(first), Int32(n), dm.unsafe_ptr(), Int32(nn),
+                                            dnd.unsafe_ptr(), dni.unsafe_ptr(), grid_dim=_grid(rows), block_dim=TPB)
+
+
+def _asked_rows(ctx: DeviceContext, mut dx: DeviceBuffer[DType.float32], n: Int, d: Int, nn: Int, ask: PairwiseAsk,
+                mut dnd: DeviceBuffer[DType.float32], mut dni: DeviceBuffer[DType.int32]) raises:
     """Every row's neighbours by the metric `ask`: a block of rows at a time (`tsne_block_rows`), its distances by
     pairwise_distances' run (spatial/seam_pairwise.mojo) and one launch of `given_rows_kernel`. X and a block's distances
     are slots of the fold store on the session's context, which that run reads and writes; nothing comes to the host."""
@@ -741,8 +749,7 @@ def _asked_rows(ctx: DeviceContext, dx: DeviceBuffer[DType.float32], n: Int, d: 
         while first < n:  # driver-loop: over the blocks of rows
             var rows = min(block, n - first)
             seam_pairwise_rows(x_word, n, d, first, rows, ask, d_word)
-            ctx.enqueue_function[given_rows_kernel](Int32(rows), Int32(first), Int32(n), dm.unsafe_ptr(), Int32(nn),
-                                                    dnd.unsafe_ptr(), dni.unsafe_ptr(), grid_dim=_grid(rows), block_dim=TPB)
+            _given_launch(ctx, rows, first, n, dm, nn, dnd, dni)
             ctx.synchronize()  # the next block's run rewrites the slot
             first += rows
         _ = dm^  # a view: the slot is freed below, after the last wait
@@ -972,8 +979,7 @@ def tsne_fit_device(
         else:
             if (marks & LENT_NEGATIVE) != 0:
                 tsne_check_input_status(TSNE_INPUT_NEGATIVE)
-            ctx.enqueue_function[given_rows_kernel](Int32(n), Int32(0), Int32(n), dx.unsafe_ptr(), Int32(nn),
-                                                    dnd.unsafe_ptr(), dni.unsafe_ptr(), grid_dim=_grid(n), block_dim=TPB)
+            _given_launch(ctx, n, 0, n, dx, nn, dnd, dni)
     elif exact:
         ctx.enqueue_function[all_rows_kernel](Int32(n), Int32(d), dx.unsafe_ptr(), dnd.unsafe_ptr(), dni.unsafe_ptr(),
                                               grid_dim=_grid(n), block_dim=TPB)

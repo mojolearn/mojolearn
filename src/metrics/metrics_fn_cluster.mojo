@@ -509,8 +509,9 @@ def _trustworthiness_given(a: FnWords, q: FnWords, entry: EntryRef, code: Int, b
         if code == PD_PRECOMPUTED:
             return cluster_trustworthiness_run(entry, x, embedded, n, n, d, k, batch, True)
         var words = List[Float32](length=n * n, fill=Float32(0.0))
-        seam_pairwise_rows(x, n, m, 0, n, ask, Int(words.unsafe_ptr()))
-        var value = cluster_trustworthiness_run(entry, Int(words.unsafe_ptr()), embedded, n, n, d, k, batch, True)
+        var at = Int(words.unsafe_ptr())
+        seam_pairwise_rows(x, n, m, 0, n, ask, at)
+        var value = cluster_trustworthiness_run(entry, at, embedded, n, n, d, k, batch, True)
         _ = len(words)  # read through its address above
         return value
     else:

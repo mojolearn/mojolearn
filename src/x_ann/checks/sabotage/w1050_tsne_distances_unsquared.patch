@@ -1,11 +1,11 @@
 diff --git a/x_ann/tsne_core.mojo b/x_ann/tsne_core.mojo
 --- a/x_ann/tsne_core.mojo
 +++ b/x_ann/tsne_core.mojo
-@@ -588,6 +588,6 @@
+@@ -592,6 +592,6 @@
              if j == i:
                  continue
-             filled = ts_knn_offer(ftz(dm.unsafe_load(at + j)), j, base, nn, filled, nn_d, nn_i)
+             filled = ts_knn_offer(ftz(given.load(at + j)), j, base, nn, filled, nn_d, nn_i)
      for s in range(nn):
-         var v = nn_d.unsafe_load(base + s)
--        nn_d.unsafe_store(base + s, ftz(identical_mul(v, v)))
-+        nn_d.unsafe_store(base + s, v)  # SABOTAGE w1050-tsne-distances-unsquared
+         var v = near.load(base + s)
+-        near.store(base + s, ftz(identical_mul(v, v)))
++        near.store(base + s, v)  # SABOTAGE w1050-tsne-distances-unsquared

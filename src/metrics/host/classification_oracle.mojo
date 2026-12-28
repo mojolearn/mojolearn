@@ -92,6 +92,7 @@ from core.host_parallel import host_parallelize
 from checks.numerics import ftz, identical_div, identical_log, portable_sqrtf
 from neighbors.seam_knn import seam_host_knn_search  # the nbr stack's whole host search (seam 500), once per metric call
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.step_words import StepWords
 from metrics.trust_cells import trust_given_distance  # lane w1050: the one read of a matrix of distances
 from metrics.host.metrics_oracle import (
     METRICS_ORACLE_HOST_SABOTAGE,
@@ -621,7 +622,7 @@ def _trust_total[GIVEN: Bool](x: List[Float32], emb_ind: List[UInt32], n: Int, m
     var tasks = max(host_predict_task_count_work(n, n * n * ((1 if GIVEN else m) + k1)), 1)
     var chunk = host_predict_chunk(n, tasks)
     var partials = List[Int64](length=tasks, fill=Int64(0))
-    var pp = rebind[MutPointer[Int64, MutUntrackedOrigin]](partials.unsafe_ptr())
+    var pp = StepWords[DType.int64](partials.unsafe_ptr())  # (one word a task)
 
     def rows(t: Int) {imm x, imm emb_ind, imm pp, imm n, imm m, imm k1, imm chunk}:
         var held = List[Float32](length=k1, fill=Float32(0.0))
@@ -639,7 +640,7 @@ def _trust_total[GIVEN: Bool](x: List[Float32], emb_ind: List[UInt32], n: Int, m
                         places[e] += 1
             for e in range(k1):
                 sum += Int64(max(places[e] - k1 + 1, 0))
-        pp.unsafe_store(t, sum)
+        pp.store(t, sum)
 
     if tasks <= 1:
         rows(0)
