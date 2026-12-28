@@ -130,11 +130,11 @@ def _host_case(which: Int) raises:
     var pa: List[Int] = [2, 2]
     var fa: List[Float64] = [0.0]
     var rc = solver_ops_host_v1(SV_OP_CD_PREDICT, Int(a.unsafe_ptr()), 3, Int(pa.unsafe_ptr()), 2,
-        Int(fa.unsafe_ptr()), 1, Int(UnsafePointer(to=result)), 0, sink)
+        Int(fa.unsafe_ptr()), 1, Int(Pointer(to=result)), 0, sink)
     require(rc != 0, "the solver host column read a fold X word")
     var pd: List[Int] = [2, 2, 1, 0, 0]
     rc = x_linear_ops_host_v1(XL_OP_DECISION, Int(a.unsafe_ptr()), 3, Int(pd.unsafe_ptr()), 5, 0, 0,
-        Int(UnsafePointer(to=result)), 0, sink)
+        Int(Pointer(to=result)), 0, sink)
     require(rc != 0, "the x_linear host column read a fold X word")
     _ = result  # lane w697: written by the calls above through its address
     _ = dst^

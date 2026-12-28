@@ -64,8 +64,8 @@ def check_descriptor_columns() raises:
     var d = List[Float32](length=l.m * DESC_COUNT, fill=Float32(-1))
     host_descriptors(b.address(), l, Int(h.unsafe_ptr()))
     dev_descriptors(b.address(), l, Int(d.unsafe_ptr()))
-    var hw = h.unsafe_ptr().bitcast[UInt32]()
-    var dw = d.unsafe_ptr().bitcast[UInt32]()
+    var hw = h.unsafe_ptr().unsafe_bitcast[UInt32]()
+    var dw = d.unsafe_ptr().unsafe_bitcast[UInt32]()
     for i in range(l.m * DESC_COUNT):
         assert_equal(Int(hw[i]), Int(dw[i]))
     _ = h^

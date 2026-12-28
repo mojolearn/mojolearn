@@ -193,8 +193,8 @@
       "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0]}], "expect": [{"of": "test_scores", "values": [1.0, 1.0, 1.0, 1.0], "tolerance": 1e-5}]}
    ]},
   {"name": "w768a_exponential_smoothing_words",
-   "fixture": "sixteen readings of 5 with a season of 4: the level is 5 and the season 0 from the 'heuristic' start ('cuml' is its older name), so every fitted value is 5 whatever the smoothing weights",
-   "estimator": "ExponentialSmoothing", "construct": [{"param": "endog", "kind": "array", "cols": 16, "value": [[5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5]]}, {"param": "seasonal_periods", "kind": "int", "value": 4}, {"param": "initialization_method", "kind": "str", "value": "heuristic"}],
+   "fixture": "sixteen readings of 5 with a season of 4: the level is 5 and the season 0 from the 'cuml' start, so every fitted value is 5 whatever the smoothing weights",
+   "estimator": "ExponentialSmoothing", "construct": [{"param": "endog", "kind": "array", "cols": 16, "value": [[5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5]]}, {"param": "seasonal_periods", "kind": "int", "value": 4}, {"param": "initialization_method", "kind": "str", "value": "cuml"}],
    "calls": [
      {"method": "fit"},
      {"method": "predict", "values": [{"key": "start", "kind": "int", "integer": 0}, {"key": "end", "kind": "int", "integer": 4}], "expect": [{"values": [5.0, 5.0, 5.0, 5.0], "tolerance": 1e-4}]}

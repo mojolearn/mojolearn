@@ -223,6 +223,8 @@ comptime LEAF_ESTIMATION_GRADIENT = 0
 comptime LEAF_ESTIMATION_NEWTON = 1
 comptime LEAF_ESTIMATION_EXACT = 2
 comptime LEAF_ESTIMATION_SIMPLE = 3
+# 4 and 5 are not CatBoost's: the scikit-learn classes' two percentile leaves (gbdt/metrics/percentile_body.mojo
+# LEAF_PERCENTILE_LINEAR, LEAF_PERCENTILE_LOWER), which no `leaf_estimation_method` text names
 
 
 #: The most borders a numeric feature takes: the one-byte compressed index

@@ -142,7 +142,7 @@ def diffmap_fit(call: _Call, k: Int, seed: Int, mut embedding: List[Float32],
         raise Error("mojolearn DiffusionMap: with affinity='precomputed', X must be a square affinity matrix or a SciPy"
                     + " sparse matrix, got shape (" + String(n) + ", " + String(call[].x.cols) + ")")
     if not call[].route.has_fourth:
-        raise Error("member ABI: a DiffusionMap member's route holds no preparation entry")
+        raise Error("mojolearn: internal error (please report it): a DiffusionMap member's route holds no preparation entry")
     var preparation = SpectralPreparationDriver(call[].route.fourth.call)
     # the nonzero count and fill of the dense float32 X (the door scans its float64 widen: the same zeros and values)
     var nnz = preparation.count(SpectralCOOCountRequest(call[].x.data, n * n, False)) if n > 0 else 0
@@ -263,7 +263,7 @@ def diffmap_export(call: _Call, embedding: List[Float32], eigenvalues: List[Floa
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= DIFFMAP_BLOCKS:
-            raise Error("member ABI: a DiffusionMap member has two fitted blocks")
+            raise Error("mojolearn: internal error (please report it): a DiffusionMap member has two fitted blocks")
         block = DIFFMAP_BLOCK_EMBEDDING + block
     if not fitted and (block == DIFFMAP_BLOCK_EMBEDDING or block == DIFFMAP_BLOCK_EIGENVALUES):
         raise Error("NotFittedError: This DiffusionMap instance is not fitted yet. Call 'fit' with appropriate "
@@ -274,7 +274,7 @@ def diffmap_export(call: _Call, embedding: List[Float32], eigenvalues: List[Floa
     elif block == DIFFMAP_BLOCK_EIGENVALUES:
         call[].dst = _view(eigenvalues, 1, k)
     else:
-        raise Error("member ABI: a DiffusionMap member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a DiffusionMap member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = DIFFMAP_BLOCKS
 
@@ -282,7 +282,7 @@ def diffmap_export(call: _Call, embedding: List[Float32], eigenvalues: List[Floa
 def _take(call: _Call, what: String) raises -> List[Float32]:
     var count = call[].x.rows * call[].x.cols
     if count > 0 and not call[].x.dense_host(MEMBER_F32):
-        raise Error("member ABI: the DiffusionMap " + what + " block is dense host float32")
+        raise Error("mojolearn: internal error (please report it): the DiffusionMap " + what + " block is dense host float32")
     var values = List[Float32](unsafe_uninit_length=count)
     if count > 0:
         unsafe_memcpy(dest=values.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
@@ -301,10 +301,10 @@ def diffmap_import(call: _Call, k: Int, mut embedding: List[Float32], mut eigenv
     elif block == DIFFMAP_BLOCK_EIGENVALUES:
         eigenvalues = _take(call, "eigenvalues")
     elif (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a DiffusionMap member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a DiffusionMap member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return False
     if rows <= 0 or len(eigenvalues) != k or len(embedding) != rows * k:
-        raise Error("member ABI: a fitted DiffusionMap state needs its embedding (n x " + String(k)
+        raise Error("mojolearn: internal error (please report it): a fitted DiffusionMap state needs its embedding (n x " + String(k)
             + ") and eigenvalues (1 x " + String(k) + ") blocks")
     return True

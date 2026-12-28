@@ -173,7 +173,7 @@ def train_dev_view_as[D: DType](ctx: DeviceContext, h: Int, n: Int, name: String
             + String(h) + " holds " + String(have)
         )
     var pool = _DEV_POOL.get_or_create_ptr()
-    var p = pool[].b[h].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().bitcast[Scalar[D]]()
+    var p = pool[].b[h].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().unsafe_bitcast[Scalar[D]]()
     return DeviceBuffer[D](ctx, p, n, owning=False)
 
 

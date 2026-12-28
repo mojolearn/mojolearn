@@ -329,7 +329,7 @@ def member_cw_dict_ready(params: List[Float64], start: Int, classes: Int, absent
         if class_weight_dict_refused(1, unweighted):
             raise Error(absent)
     if k != classes:
-        raise Error("member ABI: the class_weight table has " + String(k) + " entries for " + String(classes)
+        raise Error("mojolearn: the class_weight table has " + String(k) + " entries for " + String(classes)
             + " classes")
 
 

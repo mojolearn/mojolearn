@@ -101,6 +101,13 @@ from gbdt.gbdt_auto_rate_table import gbdt_auto_rate_row
 from gbdt.host_archive_gbdt import host_archive_gbdt_text
 from core.seed_u64 import seed_word_of
 
+# the four scikit-learn classes' own words: their count, their indices and the forms they hold
+from gbdt.gbdt_sk_words import (
+    GBDT_SK_WORDS, GBDT_SK_GB as _SK_GB, GBDT_SK_HGB as _SK_HGB, GBDT_SK_MF_ALL as _SK_MF_ALL,
+    GBDT_SK_MF_COUNT as _SK_MF_COUNT, GBDT_SK_MF_FRACTION as _SK_MF_FRACTION, GBDT_SK_MF_SQRT as _SK_MF_SQRT,
+    GBDT_SK_MF_LOG2 as _SK_MF_LOG2, GBDT_SK_INTER_PAIRWISE, GBDT_SK_INTER_SINGLE,
+)
+
 # ---- the member kinds, `_same` and S4 (the other libraries' parameter names): core/gbdt_names.mojo (lane
 # split-seams-a; moved unchanged, model-free)
 from core.gbdt_names import (
@@ -623,23 +630,8 @@ def _learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaValue]
 # node's own rows), or GradientBoostingClassifier's default, one symmetric tree with a value per class
 # (gbdt/gbdt_member.mojo `_sk_fit_config`).
 
-#: The words the four append to their NEW words before the feature-list tail (gbdt/gbdt_member.mojo `_SK_WORDS`):
-#: [max_features form, its number, n_iter_no_change (0: no early stopping), validation_fraction (a fraction in
-#: (0, 1); -k: k rows; 0: None, the training rows), early stopping (0 off, 1 on, 2 'auto': on above 10000 rows),
-#: the family (1 GradientBoosting*, 2 HistGradientBoosting*), min_samples_leaf, min_weight_fraction_leaf,
-#: min_impurity_decrease (lane w706), ccp_alpha, warm_start (0 or 1; lane w707), the Huber level (lane w1049: the
-#: regressor's `alpha` under loss='huber', 0 for any other loss), min_samples_split and min_samples_leaf as fractions
-#: of the rows (lane w1049; 0: given as counts), interaction_cst as a word (1 'pairwise', 2 'no_interactions'),
-#: class_weight (1 'balanced')].
-#: The max_features form: 0 None (every feature), 1 an int count, 2 a float fraction, 3 'sqrt', 4 'log2'.
-comptime GBDT_SK_WORDS = 16
-comptime _SK_MF_ALL = 0
-comptime _SK_MF_COUNT = 1
-comptime _SK_MF_FRACTION = 2
-comptime _SK_MF_SQRT = 3
-comptime _SK_MF_LOG2 = 4
-comptime _SK_GB = 1
-comptime _SK_HGB = 2
+# The words the four append to their NEW words before the feature-list tail, and the forms two of them hold:
+# gbdt/gbdt_sk_words.mojo (imported at the top), written by `_sk_words` below in that order.
 #: max_depth=None: the deepest tree a Depthwise or Lossguide fit grows (gbdt/options/catboost_options.mojo
 #: MAX_FULL_TREE_DEPTH).
 comptime _SK_DEPTH_NONE = 16
@@ -648,6 +640,8 @@ comptime _SK_LEAVES_NONE = 65536
 #: The GradientBoosting pair's borders a feature: the most the kernels' one-byte compressed index holds
 #: (catboost_options MAX_BORDER_COUNT).
 comptime _SK_BORDERS = 255
+
+
 def _sk_stop_wait(wait: Int, stages: Float64) -> Int:
     """(lane w1049) The count of losses the stopping rule keeps for n_iter_no_change = `wait` in a fit of `stages`
     stages (n_estimators, max_iter; a warm fit's total): `wait` itself up to one more than the stages. Both rules
@@ -682,6 +676,12 @@ def _sk_count(v: SchemaValue) -> Bool:
         return True
     return (v.kind == SCHEMA_VALUE_FLOAT and isfinite(v.number) and v.number >= 1.0 and v.number < 9.2e18
             and v.number == Float64(Int(v.number)))
+
+
+def _sk_split_fraction(v: SchemaValue) -> Bool:
+    """Whether min_samples_split is given as a fraction of the rows: any float in (0, 1], 1.0 (every row) included, as
+    scikit-learn reads a float (audit w1049a: 1.0 was read as the count 1 and refused)."""
+    return v.kind == SCHEMA_VALUE_FLOAT and v.number > 0.0 and v.number <= 1.0
 
 
 def _sk_max_features(v: SchemaValue, mut value: Float64) -> Int:
@@ -772,19 +772,17 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
             var q = _host_value(e, finals, "quantile")
             if _is_none(q):
                 raise Error("ValueError: When loss=quantile, quantile must be set to a float in [0, 1].")
-            # (lane w1049) the levels 0 and 1 are served, as scikit-learn's: the pinball loss at 0 has the gradient 0
-            # above the score and -1 below it, and its leaf and start are the smallest value (at 1 the largest): the
-            # sample quantile's own answers at those levels (gbdt/metrics/sample_quantile.mojo `calc_sample_quantile`,
-            # the exact leaf estimator's need of 0 or of the whole weight). The schema's range is [0, 1].
+            # (audit w1049a) the parameter takes [0, 1] and the fit refuses its two ends, in scikit-learn's words: its
+            # pinball loss is made for a level strictly inside (sklearn/_loss/loss.py PinballLoss, `check_scalar`)
+            if _real(q) and q.number <= 0.0:
+                raise Error("ValueError: quantile == " + _str(q) + ", must be > 0.")
+            if _real(q) and q.number >= 1.0:
+                raise Error("ValueError: quantile == " + _str(q) + ", must be < 1.")
     if family == _SK_GB:
         var split = _host_value(e, finals, "min_samples_split")
-        if _sk_count(split):
-            if split.number < 2.0:
-                raise Error(_sk_text(e, "min_samples_split",
-                    "an int in the range [2, inf) or a float in the range (0.0, 1.0]", split))
-        elif not (split.kind == SCHEMA_VALUE_FLOAT and split.number > 0.0 and split.number <= 1.0):
-            # (lane w1049) a float in (0, 1] is a fraction of the fit's rows, resolved at the fit by scikit-learn's
-            # rule, max(2, ceil(fraction rows)) (`_sk_words`, gbdt/gbdt_member.mojo `_sk_fit_config`)
+        # (lane w1049) a float in (0, 1] is a fraction of the fit's rows, resolved at the fit by scikit-learn's rule,
+        # max(2, ceil(fraction rows)) (`_sk_words`, gbdt/gbdt_member.mojo `_sk_fit_config`)
+        if not _sk_split_fraction(split) and not (_sk_count(split) and split.number >= 2.0):
             raise Error(_sk_text(e, "min_samples_split",
                 "an int in the range [2, inf) or a float in the range (0.0, 1.0]", split))
     var leaf = _host_value(e, finals, "min_samples_leaf")
@@ -806,7 +804,6 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
     elif form < 0:
         raise Error(_sk_text(e, "max_features",
             "an int in the range [1, inf), a float in the range (0.0, 1.0], a str among {'log2', 'sqrt'} or None", mf))
-    var stop = _host_value(e, finals, "n_iter_no_change")
     # (lane w1049) n_iter_no_change has no cap: the stopping rule keeps no more losses than the fit has stages
     # (`_sk_learner`, `_sk_stop_wait`)
     if family == _SK_HGB:
@@ -909,7 +906,7 @@ def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaVal
             v[_MAX_LEAVES] = _int_value(_int_or(leaves, 31))
         # min_samples_split: a node of fewer rows is a leaf, which is min_data_in_leaf's own meaning
         var split = _host_value(e, finals, "min_samples_split")
-        v[_MIN_DATA] = _int_value(_int_or(split, 2) if _sk_count(split) else 1)
+        v[_MIN_DATA] = _int_value(_int_or(split, 2) if _sk_count(split) and not _sk_split_fraction(split) else 1)
         v[_BFA] = _bool_value(_is_none(_host_value(e, finals, "init")))
     else:
         v[_N_EST] = _int_value(_int_or(_host_value(e, finals, "max_iter"), 100))
@@ -1010,7 +1007,7 @@ def _sk_words(e: SchemaEstimator, finals: List[SchemaValue], mut words: List[Flo
     var leaf_fraction = 0.0
     if family == _SK_GB:
         var split = _host_value(e, finals, "min_samples_split")
-        if not _sk_count(split) and split.kind == SCHEMA_VALUE_FLOAT and split.number > 0.0 and split.number <= 1.0:
+        if _sk_split_fraction(split):
             split_fraction = split.number
         var leaf = _host_value(e, finals, "min_samples_leaf")
         if not _sk_count(leaf) and leaf.kind == SCHEMA_VALUE_FLOAT and leaf.number > 0.0 and leaf.number < 1.0:
@@ -1023,9 +1020,9 @@ def _sk_words(e: SchemaEstimator, finals: List[SchemaValue], mut words: List[Flo
     if family == _SK_HGB:
         var inter = _host_value(e, finals, "interaction_cst")
         if _is(inter, "pairwise"):
-            inter_word = 1.0
+            inter_word = Float64(GBDT_SK_INTER_PAIRWISE)
         elif _is(inter, "no_interactions"):
-            inter_word = 2.0
+            inter_word = Float64(GBDT_SK_INTER_SINGLE)
     words.append(inter_word)
     # lane w1049: HistGradientBoostingClassifier's class_weight (0 None, 1 'balanced')
     var balanced = 0.0

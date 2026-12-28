@@ -6,10 +6,9 @@ words, the schedule both columns run, the host column, and what the constraint n
 score test). The arithmetic of a step is mixedmodels/gee_general_words.mojo's; the device column is
 mixedmodels/gee_general_device.mojo.
 
-THE SCHEDULE is mixedmodels/gee.mojo's (statsmodels' iteration with the coefficients started at start_params or 0): the
-dependence parameters from the residuals at beta, B and u, a step, until the score norm is < ctol or maxiter; then the
-parameters, B, u and sum u u' once more for the covariances. A constrained fit starts at the point of the constraint
-nearest to the start and stays on it. The scaled rows are made once a point; the residual sums, B and u come from them, a
+THE SCHEDULE is mixedmodels/gee.mojo's, its start's step included: the dependence parameters where they are due, B and u,
+a step, until the score norm is < ctol or maxiter; then B, u and sum u u' once more for the covariances. A
+constrained fit starts at the point of the constraint nearest to the start and stays on it, its start's step too. The scaled rows are made once a point; the residual sums, B and u come from them, a
 batch of groups at a time, by `_residuals` and `_moments` below (a Nested fit's by mixedmodels/gee_nested.mojo's schedule).
 A plain fit (mixedmodels/gee.mojo) whose groups are long runs this schedule too, by `GeePlainRequest`: the estimate is the
 same, and its rows are summed a block a thread.
@@ -33,7 +32,7 @@ from mixedmodels.common import (
 )
 from mixedmodels.reads import mm_offset_host
 from mixedmodels.wptr import mm_wptr, mm_sptr, mm_addr_w
-from mixedmodels.gee import gee_exposure_text, gee_singular_text, MM_COV_INDEPENDENCE
+from mixedmodels.gee import gee_dep_due, gee_exposure_text, gee_singular_text, MM_COV_INDEPENDENCE
 from mixedmodels.gee_words import (
     WP, mmw_tree_fold_host, mmw_tree_pair, gee_row_w, gee_sums_width, GEE_ST_SCORE, GEE_ST_CONVERGED, GEE_ST_SINGULAR,
     GEE_ST_ALPHA, GEE_ST_LEN, MMW_COV_EXCHANGEABLE, MMW_LEAF_GROUPS,
@@ -44,7 +43,7 @@ from mixedmodels.gee_general_words import (
     GG_LAUNCH_WORDS, GG_HEAD, GR_LEN, GB_RESID, GB_RESID_LEAF, GB_SUM, GB_SUM_LEAF, GB_FOLD,
 )
 from mixedmodels.gee_nested import GeeColumn, GeeStep, NestedPlan, nested_moments, nested_residuals
-from mixedmodels.gee_nested_words import ns_group_words, ns_rows_unit, ns_groups_unit, NS_ROWS, NS_PAIRS
+from mixedmodels.gee_nested_words import ns_group_words, ns_rows_unit, ns_groups_unit, NS_START, NS_ROWS, NS_PAIRS
 from mixedmodels.lmm_words import mmw_gj_inverse
 
 #: the addresses, integers and floats of the operation MM_NATIVE_OP_GEE_GENERAL (mixedmodels/plan.mojo holds the
@@ -80,11 +79,14 @@ comptime GI_DDOF = 7
 comptime GI_HAS_TIME = 8
 comptime GI_HAS_OFFSET = 9
 comptime GI_HAS_EXPOSURE = 10
-comptime GI_HAS_WEIGHTS = 11
-comptime GI_LEVELS = 12
-comptime GI_FREE = 13  # r
-comptime GI_SCALE_MODE = 14
-comptime GI_LEN = 15
+comptime GI_START = 11  # these three as mixedmodels/plan.mojo's GW_START, GW_DEP_EVERY and GW_DEP_FIRST
+comptime GI_DEP_EVERY = 12
+comptime GI_DEP_FIRST = 13
+comptime GI_HAS_WEIGHTS = 14
+comptime GI_LEVELS = 15
+comptime GI_FREE = 16  # r
+comptime GI_SCALE_MODE = 17
+comptime GI_LEN = 18
 comptime GD_CTOL = 0
 comptime GD_SCALING = 1
 comptime GD_SCALE = 2
@@ -115,7 +117,7 @@ struct GeeGeneral(Copyable, Movable):
 
     def __init__(out self, a: List[Int], i: List[Int], f: List[Float64], budget: Int) raises:
         if len(a) != GG_ADDRESSES or len(i) != GI_LEN or len(f) != GD_LEN:
-            raise Error("mixedmodels native ABI: a general GEE takes 19 addresses, 15 integer and 3 float words")
+            raise Error("mixedmodels native ABI: a general GEE takes 19 addresses, 18 integer and 3 float words")
         for k in range(GG_ADDRESSES):  # small-loop(the call's addresses)
             if a[k] == 0:
                 raise Error("mixedmodels native ABI: null address " + String(k))
@@ -263,23 +265,31 @@ def gee_general_fit[C: GeeColumn](mut column: C, g: GeeGeneral) raises:
     var taken = 0
     var converged = False
     var score = 0.0
+    var every = g.i[GI_DEP_EVERY]
+    var due_from = g.i[GI_DEP_FIRST]
+    var updated = False
+    if g.i[GI_START] != 0:  # (a singular step leaves its word set, which the next step reads)
+        column.nested[NS_START](scaled)
+        _ = _moments(column, g, False)
+        _ = column.step()
     for it in range(g.i[GI_MAXITER]):  # driver-loop: over the iterations (each reads the last)
         column.nested[NS_ROWS](scaled)
-        if estimated:
+        if estimated and gee_dep_due(it, every, due_from):
             _residuals(column, g)
             column.parameters()
+            updated = True
         taken = max(taken, _moments(column, g, False))
         var state = column.step()
         if state[GEE_ST_SINGULAR] != 0.0:
             raise Error(gee_singular_text())
         iterations = it + 1
         score = state[GEE_ST_SCORE]
-        if state[GEE_ST_CONVERGED] != 0.0:
+        if state[GEE_ST_CONVERGED] != 0.0 and (updated or not estimated):
             converged = True
             break
     column.nested[NS_ROWS](scaled)
     _residuals(column, g)
-    if estimated:
+    if estimated and not converged and gee_dep_due(iterations, every, due_from):
         column.parameters()
     taken = max(taken, _moments(column, g, True))
     var state = column.finish()

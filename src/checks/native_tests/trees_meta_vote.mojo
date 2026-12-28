@@ -180,7 +180,7 @@ def check_refusal_index(m: Members) raises:
     index, and no vote is written: every member answers before any vote is cast."""
     var plan = MemberPlan()
     var members: List[VoteMember] = [VoteMember(Int(m.codes[0].unsafe_ptr()), 1, 0, 1.0),
-                                     VoteMember(Int(UnsafePointer(to=plan)), 0, MEMBER_OP_PREDICT, 1, MEMBER_I32, 0,
+                                     VoteMember(Int(Pointer(to=plan)), 0, MEMBER_OP_PREDICT, 1, MEMBER_I32, 0,
                                                 1.0)]
     var acc = List[Float64](length=N * K, fill=0.0)
     var got = List[Int32](length=N, fill=Int32(-7))
@@ -198,7 +198,7 @@ def test_vote_run() raises:
     publish_x_trees_glue("cpu")
     # The members are fitted once (each fit splits its own work over the cores); the cases read them.
     var members = Members()
-    var at = UnsafePointer(to=members)
+    var at = Pointer(to=members)
     def run_case(which: Int) raises {imm at}:
         if which == 0:
             check_hard_vote(at[])

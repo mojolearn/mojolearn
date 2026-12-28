@@ -111,8 +111,9 @@ struct GlmStart(Movable):
 
     def request(self, y: F64P, x: F64P, codes: I32P, n: Int, p: Int, groups: Int, family: Int) -> GeePlainRequest:
         """The call; this value is held until it has run. No offset, exposure or time is given: y's words stand for them,
-        unread."""
-        var words: List[Int] = [n, p, groups, family, MM_COV_INDEPENDENCE, 0, 25, p, 0, 0, 0]
+        unread. The last three words: the start from the responses (mixedmodels/gee_words.mojo THE START), and the schedule
+        of a correlation this fit does not have."""
+        var words: List[Int] = [n, p, groups, family, MM_COV_INDEPENDENCE, 0, 25, p, 0, 0, 0, 1, 1, 0]
         var rest = Int(self.rest.unsafe_ptr())
         return GeePlainRequest(Int(y), Int(x), Int(y), Int(y), Int(codes), Int(y), Int(self.beta0.unsafe_ptr()),
                                Int(self.params.unsafe_ptr()), rest, rest + 8 * p * p, rest + 16 * p * p,
@@ -357,7 +358,7 @@ def glmm_fit(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: Int, lay
             _ = glm_start^
         else:
             var glm = gee_fit(y, x, mm_ptr(zero_off), False, mm_ptr(zero_off), False, n, p, layout, family,
-                              MM_COV_INDEPENDENCE, False, 25, 1.0e-8, beta0, p, 1.0)
+                              MM_COV_INDEPENDENCE, False, 25, 1.0e-8, beta0, p, 1.0, True, 1, 0)
             glm_params = glm.params.copy()
     except:
         raise Error(glmm_start_text())

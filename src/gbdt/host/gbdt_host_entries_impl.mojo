@@ -18,7 +18,7 @@ from std.memory import bitcast
 from core.hostptr import read_f32
 from gbdt.data.class_weight_body import class_weight_slot, class_weighted
 from checks.numerics import ftz, identical_sigmoid, identical_log
-from gbdt.models.exp_link_body import exp_link_value, log_pair_values, pinned_start_centre, raw_centred
+from gbdt.models.exp_link_body import exp_link_value, log_pair_values, pinned_start_centre, raw_centred, twice_margin
 from core.soft_f64 import (
     SF64_ONE,
     SF64_ZERO,
@@ -916,8 +916,34 @@ def gbdt_host_predict_multi_into(
         _entry_exp(out, rows_out * dim, op)
     elif mode >= 5 and mode <= 9:
         _entry_sk_link(mode, out, rows_out, dim, op, centre)  # the scikit-learn classes' device links' twins (lane w520-s4a)
+    elif mode == 10:
+        _entry_twice_link[False](out, rows_out, op)  # (audit w1049a) the exponential loss's two links
+    elif mode == 11:
+        _entry_twice_link[True](out, rows_out, op)
     else:
         _entry_sigmoid(out, rows_out * dim, op)
+
+
+def _entry_twice_link[pair: Bool](margins: List[Float32], count: Int, op: _EntryF32Ptr):
+    """(audit w1049a) `twice_link_kernel`'s host twin (gbdt/models/kernel/resident_link.mojo): twice each binary raw
+    score, or with `pair` the log pair of it, the rows in contiguous ranges across the tasks."""
+    var units = _entry_units(count, 16 * count)
+    var chunk = host_predict_chunk(count, units)
+    var mp = Pointer(to=margins)
+
+    def rows(unit: Int) {imm chunk, imm count, imm mp, imm op}:
+        for i in range(unit * chunk, min(count, (unit + 1) * chunk)):
+            var margin = twice_margin(mp[][i])
+            comptime if pair:
+                var lo = Float32(0)
+                var hi = Float32(0)
+                log_pair_values(margin, lo, hi)
+                op[unsafe_offset=2 * i] = lo
+                op[unsafe_offset=2 * i + 1] = hi
+            else:
+                op[unsafe_offset=i] = margin
+
+    host_parallelize(rows, units)
 
 
 def _entry_exp(margins: List[Float32], count: Int, op: _EntryF32Ptr):

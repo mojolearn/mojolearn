@@ -1802,12 +1802,12 @@ def member_call_from_spans(operation: Int, aa: Int, na: Int, np: Int, nf: Int) r
     the caller's `MemberCall` (read it through
     `MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=...)`)."""
     if operation < 0 or operation >= MEMBER_OPERATION_COUNT or na != 1 or np != 0 or nf != 0 or not aa:
-        raise Error("member ABI: invalid request spans")
+        raise Error("mojolearn: internal error (please report it): invalid request spans")
     var address = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)[unsafe_offset=0]
     if not address:
-        raise Error("member ABI: null call address")
+        raise Error("mojolearn: internal error (please report it): null call address")
     if MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=address)[].layout != MEMBER_CALL_LAYOUT:
-        raise Error("member ABI: the caller's call layout differs (mixed binary versions)")
+        raise Error("mojolearn: internal error (please report it): the caller's call layout differs (mixed binary versions)")
     return address
 
 

@@ -54,6 +54,14 @@ from core.soft_f64 import (
     sf64_sub,
     sf64_to_f32,
 )
+from gbdt.metrics.percentile_body import (
+    LEAF_EXACT_METHOD,
+    leaf_is_percentile,
+    percentile_between,
+    percentile_linear_rank,
+    percentile_rank_level,
+    percentile_weighted_level,
+)
 from gbdt.metrics.sample_quantile import (
     BFA_FOLD_TPB,
     SAMPLE_QUANTILE_SABOTAGE,
@@ -551,6 +559,50 @@ def _read_state(ctx: DeviceContext, sc: BfaScratch) raises -> List[Float64]:
     return out^
 
 
+def percentile_lower_device(
+    ctx: DeviceContext,
+    mut sc: BfaScratch,
+    values: DeviceBuffer[DType.float32],
+    weights: DeviceBuffer[DType.float32],
+    has_weights: Bool,
+    n_rows: Int,
+    level: Float64,
+) raises -> Float32:
+    """(audit w1049a) The lower percentile (gbdt/metrics/percentile_body.mojo) of `n_rows` device values at the
+    caller's own binary64 level, no tie step: the Huber loss's threshold of one stage. `sc` is the fit's, made once.
+    One read of the state words; the host's twin is `calc_sample_quantile`."""
+    var t = rebind[_F32P](values.unsafe_ptr())
+    var w = rebind[_F32P](weights.unsafe_ptr())
+    _enqueue_sample_quantile(ctx, sc, t, w, has_weights, n_rows, level)
+    return Float32(_read_state(ctx, sc)[S_Q])
+
+
+def percentile_start_device(
+    ctx: DeviceContext,
+    targets: DeviceBuffer[DType.float32],
+    weights: DeviceBuffer[DType.float32],
+    has_weights: Bool,
+    n_rows: Int,
+    level: Float64,
+) raises -> Float64:
+    """`percentile_start` (gbdt/metrics/sample_quantile.mojo) over device targets and weights (audit w1049a): the same
+    statements, the sorted values by this file's sample quantile. Once per fit of the scikit-learn classes."""
+    var sc = BfaScratch(ctx, n_rows)
+    if has_weights:
+        return Float64(
+            percentile_lower_device(ctx, sc, targets, weights, True, n_rows, percentile_weighted_level(level))
+        )
+    var part = UInt64(0)
+    var rank = percentile_linear_rank(Float32(level), n_rows, part)
+    var low = percentile_lower_device(ctx, sc, targets, weights, False, n_rows, percentile_rank_level(rank, n_rows))
+    var high = low
+    if rank + 1 < n_rows and part != UInt64(0):
+        high = percentile_lower_device(
+            ctx, sc, targets, weights, False, n_rows, percentile_rank_level(rank + 1, n_rows),
+        )
+    return Float64(percentile_between(low, high, part))
+
+
 def optimum_const_approx_device(
     ctx: DeviceContext,
     objective: Int,
@@ -559,10 +611,13 @@ def optimum_const_approx_device(
     has_weights: Bool,
     n_rows: Int,
     alpha: Float64 = 0.5,
+    leaf_method: Int = LEAF_EXACT_METHOD,
 ) raises -> Float64:
     """`calc_one_dimensional_optimum_const_approx` over device targets and
     weights: the same arms, refusals and bits (see the module docstring).
-    `weights` is read only when `has_weights`."""
+    `weights` is read only when `has_weights`. `leaf_method`: the fit's leaf
+    estimation method; one of the scikit-learn classes' two percentiles
+    starts Quantile and MAE by their rule (`percentile_start_device`)."""
     if n_rows <= 0:
         raise Error("optimal const approx: empty target")
     if (
@@ -577,6 +632,10 @@ def optimum_const_approx_device(
             " Logloss, CrossEntropy, Quantile, MAE and MAPE have"
             " CalcOptimumConstApprox arms here; the rest are refused by name"
             " rather than approximated."
+        )
+    if leaf_is_percentile(leaf_method) and (objective == OBJECTIVE_QUANTILE or objective == OBJECTIVE_MAE):
+        return percentile_start_device(
+            ctx, targets, weights, has_weights, n_rows, 0.5 if objective == OBJECTIVE_MAE else alpha,
         )
     var sc = BfaScratch(ctx, n_rows)
     var t = rebind[_F32P](targets.unsafe_ptr())

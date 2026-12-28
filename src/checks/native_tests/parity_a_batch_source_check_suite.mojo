@@ -71,7 +71,7 @@ def _npy(descr: String, shape: String, payload_address: Int, payload_bytes: Int)
     while len(bytes) < 10 + length - 1:  # small-loop(header padding bytes)
         bytes.append(32)
     bytes.append(10)
-    var src = UnsafePointer[UInt8, MutUntrackedOrigin](unsafe_from_address=payload_address)
+    var src = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=payload_address)
     for k in range(payload_bytes):  # small-loop(a tiny payload)
         bytes.append(src[k])
     return bytes^

@@ -192,7 +192,7 @@ def _fit(d: _Panel, family: Int, cov: Int, use_time: Bool) raises -> GeeFit:
     var layout = mm_layout(_i32(d.g), d.n, d.groups, mm_ptr(d.t), use_time)
     var beta0 = List[Float64](length=d.p, fill=0.0)
     return gee_fit(mm_ptr(d.y), mm_ptr(d.x), mm_ptr(d.off), True, mm_ptr(d.off), False, d.n, d.p, layout, family, cov, True, 60, 1e-10, beta0,
-                   d.p, 1.0)
+                   d.p, 1.0, family != MM_FAMILY_GAUSSIAN, 1, 0)
 
 
 def check_gee_exact_line() raises:

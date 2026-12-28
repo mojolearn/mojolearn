@@ -99,7 +99,7 @@ def _host_case(which: Int) raises:
         call.x = MemberMatrix(Int(x.unsafe_ptr()), N, D)
         call.row_index = MemberMatrix(Int(narrow.unsafe_ptr()), 3, 1, MEMBER_I32)
         var fold = MemberFoldX()
-        member_fold_index(MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=call))), fold, "Ridge")
+        member_fold_index(MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=call))), fold, "Ridge")
         # `fold.index` points into `fold.wide`, which this value owns: read the words while `fold` lives and name
         # it again after (a local is freed at its last named use; the untracked pointer does not keep it alive)
         var wide = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=fold.index)
@@ -115,7 +115,7 @@ def _host_case(which: Int) raises:
             var refused = False
             try:
                 var other = MemberFoldX()
-                member_fold_index(MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=call))), other, "Ridge")
+                member_fold_index(MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=call))), other, "Ridge")
             except error:
                 refused = String(error).find("outside X") >= 0
             require(refused, "a row number outside X was not refused (" + String(bad) + ")")
@@ -125,11 +125,11 @@ def _host_case(which: Int) raises:
         var refused = False
         try:
             var other = MemberFoldX()
-            member_fold_index(MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=call))), other, "Ridge")
+            member_fold_index(MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=call))), other, "Ridge")
         except error:
             refused = String(error).find("row index") >= 0
         require(refused, "a two-column index was not refused")
-        _ = call^  # (lane cxc-checks, 2026-12-11) the last member_fold_index reads it through UnsafePointer(to=call)
+        _ = call^  # (lane cxc-checks, 2026-12-11) the last member_fold_index reads it through Pointer(to=call)
         _ = narrow^
         _ = two^
         _ = x^

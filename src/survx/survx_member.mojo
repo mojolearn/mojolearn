@@ -1347,13 +1347,13 @@ def _rsf_predict(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
 
 def _rsf_export(forest: SurvxForest, fitted: Bool, mut call: MemberCall) raises:
     if not fitted:
-        raise Error("NotFittedError: this RandomSurvivalForest member is not fitted yet")
+        raise Error("NotFittedError: This RandomSurvivalForest instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call.block
     var has_oob = len(forest.oob_score) > 0
     var count = 1 + SURVX_RSF_BLOCKS + (SURVX_RSF_OOB_BLOCKS if has_oob else 0)
     if (call.flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
-            raise Error("member ABI: a RandomSurvivalForest member has " + String(count) + " fitted blocks")
+            raise Error("mojolearn: internal error (please report it): a RandomSurvivalForest member has " + String(count) + " fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block - 1
     if block == MEMBER_BLOCK_SCALARS:
         call.dst = MemberMatrix(Int(forest.scalars.unsafe_ptr()), 1, len(forest.scalars), MEMBER_F64)
@@ -1386,14 +1386,14 @@ def _rsf_export(forest: SurvxForest, fitted: Bool, mut call: MemberCall) raises:
         else:
             call.dst = MemberMatrix(Int(forest.result.unsafe_ptr()), len(forest.result) // c, c, MEMBER_F32)
     else:
-        raise Error("member ABI: a RandomSurvivalForest member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a RandomSurvivalForest member has no fitted block " + String(block))
     call.block = block
     call.out_cols = count
 
 
 def _take_f32(x: MemberMatrix) raises -> List[Float32]:
     if x.rows > 0 and not x.dense_host(MEMBER_F32):
-        raise Error("member ABI: this RandomSurvivalForest block is dense host float32")
+        raise Error("mojolearn: internal error (please report it): this RandomSurvivalForest block is dense host float32")
     var n = x.rows * x.cols if x.rows > 0 else 0
     var out = List[Float32](unsafe_uninit_length=n)
     if n > 0:
@@ -1403,7 +1403,7 @@ def _take_f32(x: MemberMatrix) raises -> List[Float32]:
 
 def _take_i32(x: MemberMatrix) raises -> List[Int32]:
     if x.rows > 0 and not x.dense_host(MEMBER_I32):
-        raise Error("member ABI: this RandomSurvivalForest block is dense host int32")
+        raise Error("mojolearn: internal error (please report it): this RandomSurvivalForest block is dense host int32")
     var n = x.rows * x.cols if x.rows > 0 else 0
     var out = List[Int32](unsafe_uninit_length=n)
     if n > 0:
@@ -1419,7 +1419,7 @@ def _rsf_import(slot: _SlotPtr, call: _CallPtr) raises:
     _rsf_release(call, slot[].forest)
     if block == MEMBER_BLOCK_SCALARS:
         if not x.dense_host(MEMBER_F64) or x.rows * x.cols != SURVX_RSF_SCALARS:
-            raise Error("member ABI: the RandomSurvivalForest scalars block is " + String(SURVX_RSF_SCALARS)
+            raise Error("mojolearn: internal error (please report it): the RandomSurvivalForest scalars block is " + String(SURVX_RSF_SCALARS)
                 + " host float64 words")
         slot[].forest.scalars = surv_copy(F64P(unsafe_from_address=x.data), SURVX_RSF_SCALARS)
         # the scalars open a model's walk: a model saved without oob_score keeps no earlier state's outputs
@@ -1427,12 +1427,12 @@ def _rsf_import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].forest.oob_score = List[Float64]()
     elif block == MEMBER_BLOCK_FAMILY + SURVX_RSF_B_OOB:
         if x.rows > 0 and not x.dense_host(MEMBER_F64):
-            raise Error("member ABI: the RandomSurvivalForest oob_prediction_ block is host float64")
+            raise Error("mojolearn: internal error (please report it): the RandomSurvivalForest oob_prediction_ block is host float64")
         var count = x.rows * x.cols if x.rows > 0 else 0
         slot[].forest.oob = surv_copy(F64P(unsafe_from_address=x.data), count)
     elif block == MEMBER_BLOCK_FAMILY + SURVX_RSF_B_OOB_SCORE:
         if not x.dense_host(MEMBER_F64) or x.rows * x.cols != 1:
-            raise Error("member ABI: the RandomSurvivalForest oob_score_ block is one host float64 word")
+            raise Error("mojolearn: internal error (please report it): the RandomSurvivalForest oob_score_ block is one host float64 word")
         slot[].forest.oob_score = surv_copy(F64P(unsafe_from_address=x.data), 1)
     elif block == MEMBER_BLOCK_FAMILY:
         slot[].forest.times = _take_f32(x)
@@ -1447,13 +1447,13 @@ def _rsf_import(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == MEMBER_BLOCK_FAMILY + 5:
         slot[].forest.curves = _take_f32(x)
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a RandomSurvivalForest member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a RandomSurvivalForest member has no fitted block " + String(block))
     slot[].fitted = False
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     ref forest = slot[].forest
     if len(forest.scalars) != SURVX_RSF_SCALARS:
-        raise Error("member ABI: a fitted RandomSurvivalForest state needs its scalars")
+        raise Error("mojolearn: internal error (please report it): a fitted RandomSurvivalForest state needs its scalars")
     var nodes = Int(forest.scalars[3])
     rsf_check_fitted(nodes, len(forest.quesval), len(forest.left), len(forest.curves), Int(forest.scalars[1]))
     if len(forest.colid) != nodes or len(forest.offsets) != Int(forest.scalars[2]) + 1:
@@ -1551,15 +1551,15 @@ def _survx_member(operation: Int, address: Int) raises -> Int:
         return _CAPABILITIES
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
-            raise Error("member ABI: a survx member takes its NEW words (kind first)")
+            raise Error("mojolearn: internal error (please report it): a survx member takes its NEW words (kind first)")
         var words = F64P(unsafe_from_address=call[].params)
         var kind = Int(words[unsafe_offset=0])
         if kind < SURVX_KIND_AJ or kind > SURVX_KIND_RSF:
-            raise Error("member ABI: unknown survx member kind " + String(kind))
+            raise Error("mojolearn: internal error (please report it): unknown survx member kind " + String(kind))
         var need = _new_words(kind)
         var cox = kind == SURVX_KIND_FG or kind == SURVX_KIND_CS
         if (cox and call[].param_count < need) or (not cox and call[].param_count != need):
-            raise Error("member ABI: a " + _who(kind) + " member takes " + String(need) + " NEW words")
+            raise Error("mojolearn: internal error (please report it): a " + _who(kind) + " member takes " + String(need) + " NEW words")
         call[].state = _mint(words, call[].param_count)
         return 0
     if operation == MEMBER_OP_FREE:

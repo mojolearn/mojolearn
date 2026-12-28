@@ -34,13 +34,14 @@ MEMBER_OP_NEW parameters (float64 words) of a model, as core/schema/mixedmodels.
 FIT option words (MEMBER_FIT_OPTIONS, the fit's keywords; absent: the defaults below):
   GEE      [0] maxiter (60)  [1] ctol (1e-6)  [2] cov_type (0 robust, 1 naive)  [3] ddof_scale given  [4] ddof_scale
            [5] scaling_factor (1.0)  [6] start_params given  [7] its count  [8] its columns
-           [9] the scale's rule (gee_general_words.mojo GEE_SCALE_*)  [10] the scale given; start_params from word 11
+           [9] the scale's rule (gee_general_words.mojo GEE_SCALE_*)  [10] the scale given  [11] params_niter (1)
+           [12] first_dep_update (0); start_params from word 13
   MixedLM  [0] reml (1)  [1] maxiter (1000)  [2] xatol (1e-6)  [3] fatol (1e-8)  [4..6] start_params given / count /
            columns  [7..9] free  [10..12] fe_pen  [13] cov_pen (0); start_params, fe_pen and free from word 14
   MixedGLM [0] maxiter (1000)  [1] xatol (1e-6)  [2] fatol (1e-8)
 PREDICT queries (MEMBER_FAMILY_QUERY, X-less; option words from the call's keywords; outputs are RESULT blocks):
-  4 score_test (GEE with a constraint; no keyword)                         -> FAMILY+16, 1 x 3
-  1 conf_int   [0] alpha (0.05)                                            -> FAMILY+13, p x 2
+  4 score_test (GEE with a constraint; no keyword)                         -> FAMILY+16, +17, +18, each 1 x 1
+  1 conf_int   [0] alpha (0.05)  [1] cov_type (GEE: 0 the fit's, 1 robust, 2 naive)  -> FAMILY+13, p x 2
   2 cov_params (no keyword)                                                -> FAMILY+4 (cov_params_default)
   3 predict    [0..2] exog given / count / columns, [3..5] offset, [6..8] exposure, their values from word 9 in that
                order; exog None: the model's own exog, offset and exposure (the door's rule)       -> FAMILY+14, n
@@ -111,7 +112,7 @@ from mixedmodels.plan import (
     MM_NATIVE_OP_GEE_FIT, MM_NATIVE_OP_LMM_FIT, MM_NATIVE_OP_GLMM_FIT, MM_NATIVE_OP_CONF_INT, MM_NATIVE_OP_PREDICT,
     GA_LEN, GW_LEN, GA_Y, GA_X, GA_OFF, GA_CODES, GA_TIME, GA_BETA0, GA_EXPOSURE, GA_PARAMS, GA_ROBUST, GA_NAIVE,
     GA_MU, GA_RESID, GA_SCALARS, GA_COUNTS, GW_N, GW_P, GW_GROUPS, GW_FAMILY, GW_COV, GW_UPDATE_DEP, GW_MAXITER,
-    GW_DDOF, GW_HAS_TIME, GW_HAS_OFFSET, GW_HAS_EXPOSURE,
+    GW_DDOF, GW_HAS_TIME, GW_HAS_OFFSET, GW_HAS_EXPOSURE, GW_START, GW_DEP_EVERY, GW_DEP_FIRST,
     LA_LEN, LW_LEN, LA_Y, LA_X, LA_Z, LA_CODES, LA_FE, LA_COV_FE, LA_COV_RE, LA_RE, LA_FITTED, LA_RESID, LA_THETA,
     LA_SCALARS, LA_COUNTS, LW_N, LW_P, LW_Q, LW_GROUPS, LW_REML, LW_MAXITER, GLW_FAMILY,
     CA_LEN, CA_PARAMS, CA_BSE, CA_OUT, PA_LEN, PA_X, PA_OFFSET, PA_EXPOSURE, PA_PARAMS, PA_OUT, PA_BAD, PW_LEN, PW_N,
@@ -179,7 +180,9 @@ comptime _GEE_SCALING = 5
 comptime _GEE_START = 6       # given, count, columns
 comptime _GEE_SCALE_MODE = 9  # mixedmodels/gee_general_words.mojo GEE_SCALE_*
 comptime _GEE_SCALE = 10
-comptime _GEE_OPTIONS = 11
+comptime _GEE_DEP_EVERY = 11
+comptime _GEE_DEP_FIRST = 12
+comptime _GEE_OPTIONS = 13
 comptime _LMM_REML = 0
 comptime _LMM_MAXITER = 1
 comptime _LMM_XATOL = 2
@@ -235,7 +238,7 @@ comptime MM_B_GROUPS = 12
 comptime MM_B_CONF_INT = 13
 comptime MM_B_PREDICT = 14
 comptime MM_B_VCOMP = 15  # GEE: Nested's components; MixedLM: the variance components (0 columns without any)
-comptime MM_B_SCORE_TEST = 16  # GEE: the statistic, its degrees of freedom, its p-value (0 columns without a constraint)
+comptime MM_B_SCORE_TEST = 16  # GEE: the statistic; 17 its degrees of freedom, 18 its p-value (0 columns without a constraint)
 comptime MM_B_COV_TYPE = 20
 comptime MM_B_METHOD = 21
 #: `model` (decision (d): a NEW state from [kind, the NEW words]; built at its read, never in the BY_INDEX walk)
@@ -368,7 +371,7 @@ def _arrays(w: List[Float64], kind: Int) raises -> List[_Arr]:
     """Every array of the state's NEW words (module note), once per fit or predict."""
     var head = _head(kind)
     if len(w) < head:
-        raise Error("member ABI: a " + _kind_name(kind) + " member takes " + String(head) + " NEW words and its "
+        raise Error("mojolearn: internal error (please report it): a " + _kind_name(kind) + " member takes " + String(head) + " NEW words and its "
             + "arrays' values")
     var found = List[_Arr](length=MM_ARRAYS, fill=_Arr(False, 0, 0, 0, False, MM_GROUPS_NONE, 0, 0))
     var at = head
@@ -389,12 +392,12 @@ def _arrays(w: List[Float64], kind: Int) raises -> List[_Arr]:
             var nbytes = Int(w[base + 2])
             var slots = member_words_byte_slots(nbytes)
             if count < 0 or nbytes < count or at + slots > len(w):
-                raise Error("member ABI: the " + _kind_name(kind) + " member's group labels overrun its NEW words")
+                raise Error("mojolearn: internal error (please report it): the " + _kind_name(kind) + " member's group labels overrun its NEW words")
             found[a] = _Arr(True, at, count, 1, False, form, nbytes, words + 8 * at)
             at += slots
             continue
         if form != MM_GROUPS_F64 and form != MM_GROUPS_I64:
-            raise Error("member ABI: the " + _kind_name(kind) + " member's array " + String(a) + " has form "
+            raise Error("mojolearn: internal error (please report it): the " + _kind_name(kind) + " member's array " + String(a) + " has form "
                 + String(form))
         var cols = Int(w[base + 2])
         var matrix = cols > 0
@@ -402,9 +405,9 @@ def _arrays(w: List[Float64], kind: Int) raises -> List[_Arr]:
         var rows = count // width if width > 0 else 0
         var slots = member_tail_slots(count_word)  # its elements, or one address word (lane LENT)
         if count < 0 or at + slots > len(w) or rows * width != count:
-            raise Error("member ABI: the " + _kind_name(kind) + " member's array " + String(a) + " overruns its NEW words")
+            raise Error("mojolearn: internal error (please report it): the " + _kind_name(kind) + " member's array " + String(a) + " overruns its NEW words")
         if member_tail_lent(count_word) and (form != MM_GROUPS_F64 or count == 0):
-            raise Error("member ABI: the " + _kind_name(kind) + " member's lent array " + String(a) + " is not float64")
+            raise Error("mojolearn: internal error (please report it): the " + _kind_name(kind) + " member's lent array " + String(a) + " is not float64")
         found[a] = _Arr(True, at, rows, width, matrix, form, 0, member_tail_address(words, count_word, at))
         at += slots
     return found^
@@ -509,7 +512,7 @@ def _groups(w: List[Float64], a: _Arr, n: Int, who: String) raises -> _Groups:
             if src[unsafe_offset=b] == 0:
                 nuls += 1
         if nuls != count or (a.bytes > 0 and src[unsafe_offset=a.bytes - 1] != 0):
-            raise Error("member ABI: the " + who + " member's TEXT group labels are not " + String(count)
+            raise Error("mojolearn: internal error (please report it): the " + who + " member's TEXT group labels are not " + String(count)
                 + " NUL-ended values")
         if count != n:
             raise Error("ValueError: " + who + ": groups has " + String(count) + " labels for " + String(n) + " rows")
@@ -755,6 +758,9 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
     words[GW_HAS_TIME] = 1 if ta.given else 0
     words[GW_HAS_OFFSET] = 1 if oa.given else 0
     words[GW_HAS_EXPOSURE] = 1 if ea.given else 0
+    words[GW_START] = 1 if family != MM_FAMILY_GAUSSIAN and not sa.given else 0
+    words[GW_DEP_EVERY] = Int(_option(call, _GEE_DEP_EVERY, 1.0))
+    words[GW_DEP_FIRST] = Int(_option(call, _GEE_DEP_FIRST, 0.0))
     var floats: List[Float64] = [ctol, scaling]
     slot[].fitted = False
     var vcomp = List[Float64]()
@@ -839,8 +845,9 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
     if len(vcomp) > 0:
         var components = len(vcomp)
         _set(slot, MM_B_VCOMP, vcomp^, 1, components)
-    if len(tested) > 0:
-        _set(slot, MM_B_SCORE_TEST, tested^, 1, 3)
+    for k in range(len(tested)):  # small-loop(the score test's statistic, degrees of freedom and p-value)
+        var number: List[Float64] = [tested[k]]
+        _set(slot, MM_B_SCORE_TEST + k, number^, 1, 1)
     if counts[2] != 0:
         member_notice_add(slot[].notices, MEMBER_NOTICE_GEE_PROJECTION, Float64(counts[2]))
     var s = List[Float64](length=MM_SCALAR_COUNT, fill=0.0)
@@ -1261,25 +1268,32 @@ def _fitted_check(slot: _SlotPtr) raises:
 
 
 def _conf_int(slot: _SlotPtr, call: _CallPtr) raises:
-    """`conf_int(alpha)`: params -/+ z bse, z the normal quantile of 1 - alpha / 2 (bindings/
+    """`conf_int(alpha, cov_type)`: params -/+ z bse, z the normal quantile of 1 - alpha / 2 (bindings/
     mixedmodels_results_door.mojo `mm_conf_int`; alpha's kind and range were checked by the reader), CONF_INT on the
     route's table, into FAMILY+13."""
     _fitted_check(slot)
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count < 1 or call[].params == 0:
         # the default lives in the schema only (core/schema/mixedmodels.json alpha 0.05): the host packs it for a
         # call given no keyword (audit-p3-m-gp SHARED NEED S1); the member restated it (audit-p3-n-mixbayes)
-        raise Error("member ABI: conf_int reads its option word alpha (the host packs the schema's default)")
+        raise Error("mojolearn: internal error (please report it): conf_int reads its option word alpha (the host packs the schema's default)")
     var alpha = F64P(unsafe_from_address=call[].params)[unsafe_offset=0]
     var p = slot[].cols[MM_B_PARAMS]
     var z = normal_inv_cdf64(1.0 - alpha / 2.0)
     var bounds = List[Float64](length=2 * p if p > 0 else 1, fill=0.0)
     var addresses = List[Int](length=CA_LEN, fill=0)
     addresses[CA_PARAMS] = Int(slot[].blocks[MM_B_PARAMS].unsafe_ptr())
-    addresses[CA_BSE] = Int(slot[].blocks[MM_B_BSE].unsafe_ptr())
+    var which = Int(_option(call, 1, 0.0))
+    var errors = slot[].blocks[MM_B_BSE].copy()
+    if which != 0:  # the standard errors of the covariance asked, not of the one the fit chose (GEE)
+        ref cov = slot[].blocks[MM_B_COV_ROBUST if which == 1 else MM_B_COV_NAIVE]
+        for k in range(p):  # small-loop(coefficients)
+            errors[k] = sqrtd(cov[k * p + k])
+    addresses[CA_BSE] = Int(errors.unsafe_ptr())
     addresses[CA_OUT] = Int(bounds.unsafe_ptr())
     var words: List[Int] = [p]
     var floats: List[Float64] = [z]
     _ = entry_ref_call(call[].route.entry, MM_NATIVE_OP_CONF_INT, addresses, words, floats)
+    _ = len(errors)  # read through its address above
     bounds.resize(2 * p, 0.0)
     _set(slot, MM_B_CONF_INT, bounds^, p, 2)
 
@@ -1425,7 +1439,7 @@ def _query(slot: _SlotPtr, call: _CallPtr) raises:
         if slot[].cols[MM_B_SCORE_TEST] == 0:
             raise Error("ValueError: GEE: score_test needs a model fitted with a constraint")
     else:
-        raise Error("member ABI: a " + _kind_name(slot[].kind) + " member has no query " + String(query))
+        raise Error("mojolearn: internal error (please report it): a " + _kind_name(slot[].kind) + " member has no query " + String(query))
 
 
 # ---------------------------------------------------------------- the blocks
@@ -1441,6 +1455,8 @@ def _walk(kind: Int) -> List[Int]:
         common.append(MM_B_COV_TYPE)
         common.append(MM_B_VCOMP)
         common.append(MM_B_SCORE_TEST)
+        common.append(MM_B_SCORE_TEST + 1)
+        common.append(MM_B_SCORE_TEST + 2)
     else:
         common.append(MM_B_COV_RE)
         common.append(MM_B_RE)
@@ -1462,7 +1478,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > len(walk):
-            raise Error("member ABI: a " + _kind_name(slot[].kind) + " member has " + String(len(walk) + 1)
+            raise Error("mojolearn: internal error (please report it): a " + _kind_name(slot[].kind) + " member has " + String(len(walk) + 1)
                 + " fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + walk[block - 1]
     if block == MEMBER_BLOCK_SCALARS:
@@ -1489,7 +1505,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             _set(slot, MM_B_MODEL, made^, 1, count + 1)
             known = True
         if not known or k < 0 or k >= MM_BLOCKS:
-            raise Error("member ABI: a " + _kind_name(slot[].kind) + " member has no fitted block " + String(block))
+            raise Error("mojolearn: internal error (please report it): a " + _kind_name(slot[].kind) + " member has no fitted block " + String(block))
         call[].dst = MemberMatrix(Int(slot[].blocks[k].unsafe_ptr()), slot[].rows[k], slot[].cols[k],
                                   slot[].dtypes[k])
     call[].block = block
@@ -1512,14 +1528,14 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].scalars = words^
     else:
         if len(slot[].scalars) != MM_SCALAR_COUNT:
-            raise Error("member ABI: the " + name + " state imports its scalars block first")
+            raise Error("mojolearn: internal error (please report it): the " + name + " state imports its scalars block first")
         var k = block - MEMBER_BLOCK_FAMILY
         var walk = _walk(kind)
         var known = False
         for i in range(len(walk)):  # small-loop(the kind's blocks)
             known = known or walk[i] == k
         if not known:
-            raise Error("member ABI: a " + name + " member imports no fitted block " + String(block))
+            raise Error("mojolearn: internal error (please report it): a " + name + " member imports no fitted block " + String(block))
         slot[].blocks[k] = walk_take_words(call[].x, name, "fitted")
         slot[].rows[k] = call[].x.rows if call[].x.rows > 0 else 0
         slot[].cols[k] = call[].x.cols if call[].x.cols > 0 else 0
@@ -1530,7 +1546,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     if (p < 1 or slot[].rows[MM_B_PARAMS] * slot[].cols[MM_B_PARAMS] != p
             or slot[].rows[MM_B_COV] * slot[].cols[MM_B_COV] != p * p
             or slot[].rows[MM_B_BSE] * slot[].cols[MM_B_BSE] != p):
-        raise Error("member ABI: a loaded " + name + " state needs its scalars and every fitted block of the walk "
+        raise Error("mojolearn: internal error (please report it): a loaded " + name + " state needs its scalars and every fitted block of the walk "
             + "(params, bse and cov_params of k_fe = " + String(p) + ")")
     slot[].fitted = True
 
@@ -1546,13 +1562,13 @@ def _new(call: _CallPtr) raises:
     comptime assert MM_SCHEMA_COV_AR1 == MM_COV_AR1, "the schema's cov codes are gee.mojo's"
     comptime assert MM_SCHEMA_COV_NESTED == MMW_COV_NESTED, "the schema's cov codes are gee_general_words.mojo's"
     if call[].param_count < 1 or not call[].params:
-        raise Error("member ABI: a mixed-models member takes its NEW words (word 0 the kind)")
+        raise Error("mojolearn: internal error (please report it): a mixed-models member takes its NEW words (word 0 the kind)")
     var words = F64P(unsafe_from_address=call[].params)
     var kind = Int(words[unsafe_offset=MM_W_KIND])
     if kind < 0 or kind >= MM_KIND_COUNT or Float64(kind) != words[unsafe_offset=MM_W_KIND]:
-        raise Error("member ABI: unknown mixed-models member kind " + String(words[unsafe_offset=MM_W_KIND]))
+        raise Error("mojolearn: internal error (please report it): unknown mixed-models member kind " + String(words[unsafe_offset=MM_W_KIND]))
     if not mm_is_spec(kind) and call[].param_count < _head(kind):
-        raise Error("member ABI: a " + _kind_name(kind) + " member takes at least " + String(_head(kind)) + " NEW words")
+        raise Error("mojolearn: internal error (please report it): a " + _kind_name(kind) + " member takes at least " + String(_head(kind)) + " NEW words")
     call[].state = _mint(words, call[].param_count, kind)
 
 

@@ -72,7 +72,7 @@ struct _LabelNumbers(Movable):
         self.kinds = List[Int](capacity=classes)
         self.numbers = True
         if row.lv_n < classes:
-            raise Error("member ABI: a scorer over another response needs one value per fit label")
+            raise Error("mojolearn: internal error (please report it): a scorer over another response needs one value per fit label")
         var words = _codes_of(row.lv_at, 2 * row.lv_n)
         for c in range(classes):  # small-loop(the fit labels)
             self.kinds.append(Int(words[2 * c + 1]))

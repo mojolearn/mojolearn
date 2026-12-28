@@ -325,9 +325,9 @@ def int15_apple_tuned_variant_name(variant: Int) -> String:
 def _stage_planes[
     ROWS: Int, KB: Int, NT: Int, PMAJOR: Bool, ST: Int, MODE: Int, SCALAR: Bool
 ](
-    dh: UnsafePointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
-    dl: UnsafePointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
-    ds: UnsafePointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
+    dh: Pointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
+    dl: Pointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
+    ds: Pointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
     qh: MutPointer[Int8, MutAnyOrigin],
     ql: MutPointer[Int8, MutAnyOrigin],
     row0: Int,
@@ -464,9 +464,9 @@ def _fetch_planes[
 def _put_planes[
     ROWS: Int, KB: Int, NT: Int, PMAJOR: Bool, ST: Int, MODE: Int, SL: Int
 ](
-    dh: UnsafePointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
-    dl: UnsafePointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
-    ds: UnsafePointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
+    dh: Pointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
+    dl: Pointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
+    ds: Pointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
     hs: Array[SIMD[DType.float32, 4], SL],
     ls: Array[SIMD[DType.float32, 4], SL],
     tid: Int,

@@ -133,9 +133,9 @@ def ii_transform(fit_runner: HostIterRunner, fitted: IterImpFitted, r: IterImpFi
     var init = ImputerApply(n, r.d, 0, r.init.mark, r.init.missing, 1, len(fitted.fill), List[Int](),
                             List[Int]())  # kept columns read from the lent fitted.keep
     var request = IterImpApply(init^, Int(fitted.fill.unsafe_ptr()), n, r.d, r.mark, r.missing, r.work_on, False,
-                               Int(UnsafePointer(to=fitted.keep)), Int(UnsafePointer(to=fitted.bounds)),
-                               Int(UnsafePointer(to=fitted.indicator)), r.posterior, Int(fitted.rng & 0x7FFFFFFF),
-                               fitted.post_step, Int(UnsafePointer(to=steps)))
+                               Int(Pointer(to=fitted.keep)), Int(Pointer(to=fitted.bounds)),
+                               Int(Pointer(to=fitted.indicator)), r.posterior, Int(fitted.rng & 0x7FFFFFFF),
+                               fitted.post_step, Int(Pointer(to=steps)))
     var runner = HostIterRunner(Int(xh.unsafe_ptr()))
     var applied = iterimp_transform(runner, request)
     var count = n * applied.cols
