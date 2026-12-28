@@ -71,6 +71,7 @@ from core.device_write import on_device
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import MemberLabels, member_labels_encode
 from core.class_weight_plan import class_weight_absent_values
+from core.hostptr import read_f32
 from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_BOOL,
 )
@@ -496,15 +497,15 @@ def _user_words(a: _IP, q: _IP, categorical: Bool, mut words: List[Int32], at: I
     Numerical: the split points, ascending. Categorical: one group of categories a row, NaN behind a short one."""
     var u = q[unsafe_offset=21]
     var uw = q[unsafe_offset=22]
-    var given = _F32P(unsafe_from_address=a[unsafe_offset=5])
     if not categorical and uw != 1:
         raise Error("ValueError: woe_binning: user_splits of a numerical feature must be a flat list of split points")
+    var given = read_f32(a[unsafe_offset=5], u * uw)
     # (key of the value, its row) in one word, sorted: the units look values up by key
     var entries = List[UInt64](capacity=u * uw)
     for i in range(u):  # small-loop(the caller's splits or groups)
         var held = 0
         for k in range(uw):  # small-loop(one group's categories)
-            var v = given[unsafe_offset=i * uw + k]
+            var v = given[i * uw + k]
             if v != v and categorical:
                 continue
             if v - v != Float32(0):
@@ -515,7 +516,7 @@ def _user_words(a: _IP, q: _IP, categorical: Bool, mut words: List[Int32], at: I
             raise Error("ValueError: woe_binning: user_splits: group " + String(i) + " holds no category")
     var users = len(entries)
     if users > 0:
-        sc_heap_sort_u64(ScU(unsafe_from_address=Int(entries.unsafe_ptr())), 0, users)
+        sc_heap_sort_u64(rebind[ScU](entries.unsafe_ptr()), 0, users)
     for i in range(1, users):  # small-loop(the caller's splits or categories)
         if (entries[i] >> UInt64(32)) == (entries[i - 1] >> UInt64(32)):
             raise Error("ValueError: User splits are not unique.")
