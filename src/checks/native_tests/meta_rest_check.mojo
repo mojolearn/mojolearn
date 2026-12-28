@@ -58,7 +58,7 @@ from core.member_state_ops import member_state_new_named, member_state_nested_of
 from core.member_state_ops import member_state_fit, member_state_mint_made
 from core.member_state_table import member_state_find, member_state_mint, MEMBER_STATE_LIBRARY
 from core.member_host_params import member_host_class, member_host_estimator_value
-from core.meta_words import META_VOTE_CLASSIFIER
+from core.meta_words import META_PARAM_COUNT, META_VOTE_CLASSIFIER
 from core.member_meta_archive import (
     META_ARCHIVE_VERSION, meta_settings_save, meta_archive_save, meta_archive_load, meta_state_bytes, meta_foreign_named,
     MetaForeignNested, _Writer, _Reader, _Foreign, _write_foreign, _load_foreign_value, _foreign_held, _MARK_FOREIGN,
@@ -262,6 +262,7 @@ def _meta_plan(entry: Int) -> MemberPlan:
     plan.family = MEMBER_FAMILY_ENSEMBLE
     plan.kind = META_VOTE_CLASSIFIER
     plan.params = [Float64(META_VOTE_CLASSIFIER), Float64(entry), 0.0, 0.0, 0.0, 0.0]
+    plan.params.resize(META_PARAM_COUNT, 0.0)
     return plan^
 
 
