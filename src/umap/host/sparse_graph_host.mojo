@@ -39,6 +39,8 @@ from umap.sparse_graph_cells import (
     ug_intersect_floor,
     ug_member,
     ug_merge_weight,
+    ug_placed_constants,
+    ug_placed_weight,
     ug_reset_scale,
     ug_reset_weight,
     ug_row_rho_kern,
@@ -290,17 +292,18 @@ def host_reset_local_connectivity(graph: SparseFuzzySimplicialGraph) raises -> S
     return _host_with_csr(graph, offsets^, indices^, values^)
 
 
-def host_categorical_intersection(
+def host_categorical_intersection[PLACED: Bool = False](
     graph: SparseFuzzySimplicialGraph, target: List[Float32], far_dist: Float64,
     unknown_dist: Float64 = Float64(1.0),
 ) raises -> SparseFuzzySimplicialGraph:
-    """umap-learn `discrete_metric_simplicial_set_intersection` (no target
-    metric): `ug_categorical_weight` per edge, exact zeros eliminated, then
-    `host_reset_local_connectivity`."""
+    """umap-learn `discrete_metric_simplicial_set_intersection`:
+    `ug_categorical_weight` per edge (no target metric), or, PLACED,
+    `ug_placed_weight` of an ordered target's places; exact zeros
+    eliminated, then `host_reset_local_connectivity`."""
     var n = graph.n_samples
     if len(target) != n:
         raise Error("UMAP supervised target length differs from n_samples")
-    var consts = ug_categorical_constants(far_dist, unknown_dist)
+    var consts = ug_placed_constants(far_dist) if PLACED else ug_categorical_constants(far_dist, unknown_dist)
     var offsets = List[Int]()
     var indices = List[UInt32]()
     var values = List[Float32]()
@@ -308,7 +311,11 @@ def host_categorical_intersection(
     for i in range(n):
         for e in range(graph.offsets[i], graph.offsets[i + 1]):
             var j = Int(graph.indices[e])
-            var w = ug_categorical_weight(graph.values[e], target[i], target[j], consts[0], consts[1])
+            var w: Float32
+            comptime if PLACED:
+                w = ug_placed_weight(graph.values[e], target[i], target[j], consts[1])
+            else:
+                w = ug_categorical_weight(graph.values[e], target[i], target[j], consts[0], consts[1])
             if w != Float32(0.0):
                 indices.append(UInt32(j))
                 values.append(w)

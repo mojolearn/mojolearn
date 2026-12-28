@@ -4268,7 +4268,8 @@ def fast_mcd(X, support_fraction=_FD_F_covariance_fast_mcd[0], cov_computation_m
     """The raw Minimum Covariance Determinant estimate (scikit-learn's fast_mcd, the first step of MinCovDet.fit): the
     location, the covariance and the support (a mask of the rows kept) of the subset of rows with the smallest
     covariance determinant, and the squared Mahalanobis distances of every row under them. random_state None is the
-    fixed seed 0.
+    fixed seed 0. A support whose covariance is 0 is answered with distances of 0, which MinCovDet.fit refuses where
+    it leaves rows out. Warns when a step of the search made the determinant larger.
 
     Parameters
     ----------
@@ -32185,21 +32186,27 @@ def linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=None, method=_
     answer is moved to a vertex of the optimal face by the dual simplex method; with options={'run_crossover':
     False} the answer is the interior point itself (within the tolerances; where a whole face is optimal, a point
     inside that face). After the crossover the marginals are that vertex's own (the prices of its optimal basis,
-    consistent with x); with run_crossover False they are the interior dual solution. 'pdlp' runs the first-order
-    method for large problems, in float32. On a GPU the problems of a batch of small programs are solved side by
-    side, one device thread each; a large program (by its rows and columns alone) is solved with every device thread
-    working on it, by either simplex method, the interior-point method, the branch and bound or 'pdlp', and the
-    answer's bits do not depend on which of the two ran. The result's message ends with the solver that ran, in
-    brackets. The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and
-    eqlin (residual, marginals) and, but for 'pdlp', lower and upper (residual, marginals: the sensitivity of fun to
-    each bound, from the reduced costs of the optimal basis). status 2 is an infeasible problem, 3 an unbounded one,
-    1 the iteration limit: x is then the last point, and the marginals are NaN. Differences from scipy: HiGHS itself
-    is not run, so where several points are optimal another one of them may be answered, and nit counts the running
-    method's pivots or iterations. With integrality naming an integer variable (method='highs') the problem is
-    solved by branch and bound over the dual simplex method: the result then also has mip_node_count, mip_dual_bound
-    and mip_gap, and no marginals (NaN); integrality 2 and 3 are scipy's semi-continuous and semi-integer variables
-    (0, or within the bounds), whose lower bound is 0 or more. Raises ValueError for an infinity or NaN in c, A_ub,
-    b_ub, A_eq or b_eq, in scipy's words.
+    consistent with x); with run_crossover False they are the interior dual solution. 'pdlp' runs PDLP, the
+    first-order method for large problems, in float32: the primal-dual hybrid gradient iteration on the equilibrated
+    problem with PDLP's adaptive step as its paper states it and, on the two points the paper leaves open (a step
+    with no interaction between its primal and dual movement is not bounded; the rule counts every step tried), as
+    its authors' reference implementation runs it (each step is accepted or rejected by the movement it makes, and a
+    rejected step is done again from the same point with a shorter one), its primal weight and its restarts to the
+    average weighted by the accepted steps; nit counts the steps tried, accepted or rejected, and options['maxiter']
+    limits that count. On a GPU the problems of a batch of small programs are solved side by side, one device thread
+    each; a large program (by its rows and columns alone) is solved with every device thread working on it, by
+    either simplex method, the interior-point method, the branch and bound or 'pdlp', and the answer's bits do not
+    depend on which of the two ran. The result's message ends with the solver that ran, in brackets. The result is
+    scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual,
+    marginals) and, but for 'pdlp', lower and upper (residual, marginals: the sensitivity of fun to each bound, from
+    the reduced costs of the optimal basis). status 2 is an infeasible problem, 3 an unbounded one, 1 the iteration
+    limit: x is then the last point, and the marginals are NaN. Differences from scipy: HiGHS itself is not run, so
+    where several points are optimal another one of them may be answered, and nit counts the running method's pivots
+    or iterations. With integrality naming an integer variable (method='highs') the problem is solved by branch and
+    bound over the dual simplex method: the result then also has mip_node_count, mip_dual_bound and mip_gap, and no
+    marginals (NaN); integrality 2 and 3 are scipy's semi-continuous and semi-integer variables (0, or within the
+    bounds), whose lower bound is 0 or more. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or
+    b_eq, in scipy's words.
 
     Parameters
     ----------
@@ -32230,12 +32237,14 @@ def linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=None, method=_
         method also ipm_optimality_tolerance (1e-8), run_crossover (True: the answer is moved to a vertex; False:
         the interior point) and maxiter (None: 1000 iterations), the first two refused with the other methods, which
         do not read them; for 'pdlp' maxiter (None: 20000) and OR-tools' names: eps_optimal_absolute and
-        eps_optimal_relative (1e-4 each), l_inf_ruiz_iterations (10), step_size_factor (0.9),
-        sufficient_reduction_for_restart (0.2), necessary_reduction_for_restart (0.8), artificial_restart_threshold
-        (0.36), primal_weight_update_smoothing (0.5) and major_iteration_frequency (64: the iterations between two
-        checks; the method stops and restarts at a check only, so another number is another sequence of iterates).
-        time_limit is refused: it would make the answer depend on the machine. mip_rel_gap (1e-4) and mip_max_nodes
-        (1000000) are read when integrality names an integer variable, and refused otherwise.
+        eps_optimal_relative (1e-4 each), l_inf_ruiz_iterations (10), step_size_factor (1, in (0, 1]: it scales the
+        first step tried only, which is this over the largest entry of the equilibrated matrix, PDLP's own first
+        step at 1; every later step is set by the adaptive rule), sufficient_reduction_for_restart (0.2),
+        necessary_reduction_for_restart (0.8), artificial_restart_threshold (0.36), primal_weight_update_smoothing
+        (0.5) and major_iteration_frequency (64: the iterations, steps tried, between two checks; the method stops
+        and restarts at a check only, so another number is another sequence of iterates). time_limit is refused: it
+        would make the answer depend on the machine. mip_rel_gap (1e-4) and mip_max_nodes (1000000) are read when
+        integrality names an integer variable, and refused otherwise.
     x0 : None, default=None
         Must be None.
     integrality : int or array or None, default=None
@@ -40456,16 +40465,22 @@ _FD_F_signal_covariances = ('cov', None)
 
 def covariances(X, estimator=_FD_F_signal_covariances[0], *, device=_FD_F_signal_covariances[1]):
     """The covariance matrix of every epoch, as pyriemann.utils.covariance.covariances: estimator 'cov' (numpy's
-    np.cov: centred, divisor T - 1; the default), 'scm' (X X' / T, not centred), 'lwf' and 'oas' (scikit-learn's
-    Ledoit-Wolf and OAS shrinkage of the centred epoch) or 'corr' (np.corrcoef). Returns (epochs, channels,
-    channels). Example: covs = covariances(epochs, estimator='lwf').
+    np.cov: centred, divisor T - 1; the default), 'scm' (the same with divisor T), 'lwf' and 'oas' (scikit-learn's
+    Ledoit-Wolf and OAS shrinkage of the centred epoch), 'corr' (np.corrcoef), 'sch' (Schaefer and Strimmer's
+    shrinkage of the correlations, divisor T - 1), 'hub', 'stu' and 'tyl' (the M-estimators of Huber, with q = 0.9,
+    of Student's t, with 5 degrees of freedom, and of Tyler, whose trace is the number of channels: a fixed point of
+    at most 50 steps, which ends when a step moves the matrix by at most a hundredth of its size; a warning says
+    when the steps ran out) or 'mcd' (scikit-learn's fast_mcd over the epoch's times: the raw covariance of the
+    times with the smallest covariance determinant; its random starts have the fixed seed 0). An M-estimator refuses
+    an epoch whose covariance is singular. Returns (epochs, channels, channels). Example: covs = covariances(epochs,
+    estimator='lwf').
 
     Parameters
     ----------
     X : array (F32)
         The epochs: (epochs, channels, times).
     estimator : str, default='cov'
-        'cov', 'scm', 'lwf', 'oas' or 'corr'.
+        'cov', 'scm', 'lwf', 'oas', 'corr', 'sch', 'hub', 'stu', 'tyl' or 'mcd'.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 

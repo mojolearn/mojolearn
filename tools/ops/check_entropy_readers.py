@@ -120,6 +120,7 @@ CLOCK = {
     "x_linear/witness.mojo": "the Apple launch witness's start word, compared for equality only",
     "x_metrics/device.mojo": _PRINTED,
     "x_prep/device.mojo": _PRINTED,
+    "sequence/verify_late_writer.mojo": "verify only: sizes the late writer's delay on the GPU at hand; the test judges content, never the time",
 }
 
 RULES = {

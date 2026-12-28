@@ -1,0 +1,11 @@
+--- a/autograd/function_node.mojo
++++ b/autograd/function_node.mojo
+@@ -605,7 +605,7 @@
+         plan.special |= FN_SP_WRITES
+         if (plan.name.endswith("nn.init.constant_") or plan.name.endswith("nn.init.ones_")
+                 or plan.name.endswith("nn.init.zeros_")):
+-            plan.special |= FN_SP_FILLS
++            plan.special |= FN_SP_WRITES  # SABOTAGE w1040-fill-of-an-expansion-refused: a fill is a write like another
+         if form == FN_ARG_WRITTEN:
+             alone += 1
+         if verify_c_function_reads(plan.function, String(FN_WRITES_NO_GRAD) + plan.array_keys[k]) != 0:

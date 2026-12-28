@@ -26,6 +26,7 @@ from ensemble.forest_inference import (
 from ensemble.forest_inference_pool import PooledForest, forest_device_count
 from core.neural_context import process_ctx
 from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_store_into  # lane w1027: a prediction's output left in a hand-off slot
 from core.admitted_finite_status import enqueue_finite_status
 # TOMBSTONE: MOJOLEARN_TREES_T34_CHUNK_FOLD (opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-04-base; code recoverable at 08081353e1.
 # Restore: git apply experiments/removed/MOJOLEARN_TREES_T34_CHUNK_FOLD.expdel2-04-base.patch; record in docs/TOMBSTONES.md.
@@ -655,10 +656,21 @@ struct ResidentForest(Movable):
         if rows == 0:
             return
         if self.pool:
+            # THE DEVICE HAND-OFF's dst on several devices (lane w1027, audit w1027a; `_predict_into_buffers` for one
+            # device): the owners' finished outputs are joined on the first owner's device, and cross from there to
+            # the slot's device (`PooledForest.predict_rows_onto`): none visits the host (was: read back into host words and uploaded
+            # once). One compare for a pooled prediction into host words, which runs the statements it ran
             var pooled = self._enter()
             try:
                 var view = dx.create_sub_buffer[DType.float32](0, rows * features)
-                self.pool.value().predict_rows_into[RF_INPUT](src_ctx, view^, output, rows)
+                if Int(output) < 0:
+                    var reg = _registry_ctx[RF_INPUT]()
+                    var joined = reg.enqueue_create_buffer[DType.float32](rows * outputs)
+                    self.pool.value().predict_rows_onto[RF_INPUT](src_ctx, view^, output, reg, joined, rows)
+                    fold_x_store_into(reg, Int(output), joined, rows * outputs)  # (waits: the slot holds the words)
+                    _ = joined^
+                else:
+                    self.pool.value().predict_rows_into[RF_INPUT](src_ctx, view^, output, rows)
             finally:
                 shared_slot_unlock(pooled)
             return
@@ -747,6 +759,16 @@ struct ResidentForest(Movable):
         """`predict_into` on the snapshot's own state (several devices, or a
         snapshot outside a registry); the caller holds the busy mark."""
         if self.pool:
+            if Int(output) < 0:
+                # THE DEVICE HAND-OFF's dst on several devices (lane w1027, audit w1027a): the finished outputs cross
+                # from the first owner's device to the slot's (`predict_rows_into`'s form over a host X); one compare
+                # for a pooled prediction otherwise
+                var reg = _registry_ctx[RF_INPUT]()
+                var joined = reg.enqueue_create_buffer[DType.float32](rows * outputs)
+                self.pool.value().predict_onto[RF_INPUT](x, reg, joined, rows)
+                fold_x_store_into(reg, Int(output), joined, rows * outputs)  # (waits: the slot holds the words)
+                _ = joined^
+                return
             self.pool.value().predict_into[RF_INPUT](x, output, rows)
             return
         self._ensure_status()
@@ -1029,7 +1051,14 @@ def _predict_into_buffers[RF_INPUT: Bool](ctx: DeviceContext,
             t3 = Int(perf_counter_ns())
         enqueue_finite_status(ctx, dout.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), rows * outputs,
                               dstat.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), 1)
-        ctx.enqueue_copy(dst_ptr=output, src_buf=dout.create_sub_buffer[DType.float32](0, rows*outputs))
+        if Int(output) < 0:
+            # THE DEVICE HAND-OFF's dst (lane w1027; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): a negative output
+            # word is a slot of the hand-off store (core/fold_x_device.mojo, as `x` above): the votes go there device
+            # to device and none comes home (the copy waits; the status pair is read under the synchronize below, as
+            # before). One compare for a prediction into host words, which runs the statements it ran
+            fold_x_store_into(ctx, Int(output), dout, rows * outputs)
+        else:
+            ctx.enqueue_copy(dst_ptr=output, src_buf=dout.create_sub_buffer[DType.float32](0, rows*outputs))
         ctx.enqueue_copy(dst_ptr=hstat.unsafe_ptr(), src_buf=dstat)
         ctx.synchronize()
         if scan_input and hstat.unsafe_ptr().unsafe_load(0) != 0:

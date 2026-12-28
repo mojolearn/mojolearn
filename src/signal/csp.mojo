@@ -62,7 +62,8 @@ float64; the fixtures' tolerance says so.
 """
 from std.memory import bitcast
 from core.d64_words import dfrom_int, D64, D64_ZERO, dw, dv, dpow, dadd, dsub, dmul, ddiv, dgt, dfrom_f32
-from checks.numerics import identical_mul64
+from checks.numerics import ftz, identical_mul64
+from cholesky.trsm_cell import trsm_pivot, trsm_term
 # lane w50-core: the float64 two-class decomposition (`csp_ged64_serial`)
 from core.d64_words import D64_ONE, D64_HALF, dabs, dlt, dneg
 from core.cast_in import f64_to_f32_bits
@@ -72,7 +73,9 @@ from core.tails_d64 import d_gammainc, d_gammaincinv  # Huber's two constants, o
 from core.host_parallel import host_parallelize
 from core.member_abi import MemberMatrix
 from core.member_families import MEMBER_FAMILY_XDECOMP
-from core.nested_covariance import NestedCovarianceFit, nested_covariances  # Xdawn's 'mcd'
+from core.member_notice_code_mcd_rose import MEMBER_NOTICE_MCD_ROSE  # a leaf
+from core.member_notices import MEMBER_NOTICE_WORDS
+from core.nested_covariance import NestedCovarianceFit, nested_covariances  # 'mcd'
 from x_prep.common import FP
 from x_prep.prims import add, sub, mul, div, sqrtf, logf
 from signal.design_words import DW
@@ -962,6 +965,52 @@ def csp_col_rscale_cell(f: FP, w: Int, rows: Int, cols: Int, src: Int, sq: Int) 
 
 
 @always_inline
+def csp_factor_unit(f: FP, a: Int, l: Int, c: Int) -> Bool:
+    """The lower Cholesky factor of the c x c matrix at a into l (its upper triangle untouched), by the triangular solve's
+    one arithmetic (cholesky/trsm_cell.mojo); False at a pivot that is not above 0. One matrix a thread: the covariances
+    of `mahalanobis`, many and small, where the blocked factorization would be a launch series and a wait each."""
+    for j in range(c):  # the columns, ascending
+        for i in range(j, c):  # the rows, from the pivot's
+            var v = ftz(f[unsafe_offset=a + i * c + j])
+            for k in range(j):  # the columns before, ascending
+                v = trsm_term(f[unsafe_offset=l + i * c + k], f[unsafe_offset=l + j * c + k], v)
+            if i != j:
+                f[unsafe_offset=l + i * c + j] = trsm_pivot(v, f[unsafe_offset=l + j * c + j])
+            elif v > Float32(0):
+                f[unsafe_offset=l + i * c + j] = sqrtf(v)
+            else:
+                return False
+    return True
+
+
+@always_inline
+def csp_mahalanobis_cell(f: FP, w: Int, c: Int, samples: Int, l: Int, x: Int, y: Int) -> Float32:
+    """Word w = u samples + s of `mahalanobis`: |L_u^-1 x_s|^2, the sample's c words `samples` apart at x, the solution's
+    likewise at y."""
+    var u = w // samples
+    var at = u * c * samples + (w - u * samples)
+    var lower = l + u * c * c
+    var total = Float32(0)
+    for i in range(c):  # the substitution's rows, ascending
+        var v = ftz(f[unsafe_offset=x + at + i * samples])
+        for k in range(i):  # the solved rows, ascending
+            v = trsm_term(f[unsafe_offset=lower + i * c + k], f[unsafe_offset=y + at + k * samples], v)
+        v = trsm_pivot(v, f[unsafe_offset=lower + i * c + i])
+        f[unsafe_offset=y + at + i * samples] = v
+        total = add(total, mul(v, v))
+    return total
+
+
+@always_inline
+def csp_damp_cell(f: FP, w: Int, d: Int, m: Int, keep: Int, whole: Float32) -> Float32:
+    """Word w = (u d + a) d + b of `damp`: C_ab times `whole` on the diagonal, times keep[u] off it."""
+    var u = w // (d * d)
+    var e = w - u * d * d
+    var a = e // d
+    return mul(f[unsafe_offset=m + w], whole if a == e - a * d else f[unsafe_offset=keep + u])
+
+
+@always_inline
 def csp_row_mean(x: FP, row: Int, t: Int) -> Float32:
     """The mean of one (epoch, channel) row of X over its t times (ascending), numpy's x.mean(axis=-1)."""
     var s = Float32(0)
@@ -1021,6 +1070,10 @@ trait CspColumn(Movable):
 
     def fetch(mut self, src: Int, count: Int) raises -> List[Float32]:
         """A few arena words back (a decision on the model's structure: eigenvalues for the order, the rank)."""
+        ...
+
+    def keep_x(mut self, words: Int, dst: Int) raises:
+        """The column's X (its centred copy after `center`), `words` words, copied into the arena at dst."""
         ...
 
     def rows_view(mut self, at: Int, rows: Int, cols: Int) raises -> MemberMatrix:
@@ -1168,6 +1221,18 @@ trait CspColumn(Movable):
         """The existing triangular solve in place over b (n x nrhs): L X = B, or L' X = B when `upper`."""
         ...
 
+    def mahalanobis(mut self, units: Int, c: Int, samples: Int, a: Int, l: Int, x: Int, y: Int, dst: Int, failed: Int
+                    ) raises:
+        """dst[u, s] = x' C_u^-1 x of sample s of unit u: C_u the c x c matrix at a, its Cholesky factor left at l
+        (`csp_factor_unit`, one unit per matrix; failed[u] 1 at a pivot that is not above 0, else 0), then one unit per
+        sample (`csp_mahalanobis_cell`), the samples side by side at x (c x samples a unit), as much scratch at y."""
+        ...
+
+    def damp(mut self, count: Int, d: Int, m: Int, keep: Int, whole: Float32) raises:
+        """Each d x d matrix at m times `whole` on its diagonal and times keep[u] off it, one unit per word
+        (`csp_damp_cell`)."""
+        ...
+
     def power(mut self, n: Int, c: Int, t: Int, k: Int, filt: Int, dst: Int) raises:
         """dst[e, j] = `csp_power_cell`, one unit per (epoch, filter)."""
         ...
@@ -1267,11 +1332,11 @@ struct CspFitted(Copyable, Movable):
     var rank: Int
     var classes: Int
     var k: Int
-    #: Xdawn: an M-estimator's steps ended before its fixed point
-    var cut: Bool
+    #: Xdawn: what its estimator says of the fit
+    var told: CspTold
 
     def __init__(out self):
-        self.cut = False
+        self.told = CspTold(0, 0)
         self.filters = List[Float32]()
         self.patterns = List[Float32]()
         self.mean = List[Float32]()
@@ -1391,15 +1456,16 @@ def csp_check_fit(req: CspRequest) raises:
 # ---------------------------------------------------------------- the drivers (one per operation, every column)
 
 
-# ---- Xdawn's covariance estimators (lane w992): pyriemann.utils.covariance's names past COVS_*
+# ---- the covariance estimators of Xdawn (all of them) and of signal.covariances (COVS_* and XD_MCD_FIT), one body
+# (`_estimate`): pyriemann.utils.covariance's names, here those past COVS_*
 comptime XD_SCH = 5    # covariance_sch: Schaefer and Strimmer's shrinkage of the correlations
 comptime XD_HUB = 6    # covariance_mest, Huber's weights: q 0.9
 comptime XD_STU = 7    # covariance_mest, Student's t of 5 degrees of freedom
 comptime XD_TYL = 8    # covariance_mest, Tyler's
 comptime XD_MCD_FIT = 9  # covariance_mcd: fast_mcd's raw covariance, MinCovDet's own fit (core/nested_covariance.mojo)
 comptime XD_ESTIMATORS = 10
-#: MinCovDet as core/schema/xdecomp.json makes it with no argument: its kind and NEW words (support_fraction -1: None;
-#: random_state None: the seed 0; store_precision)
+#: MinCovDet's kind. Its NEW words in `_estimate` are those core/schema/xdecomp.json makes of no argument
+#: (support_fraction -1: None; random_state None: the seed 0), but contamination -1: the raw estimate alone
 comptime XD_MCD_KIND = 14
 #: covariance_mest's defaults: the fixed point's steps, the change that ends it (its square), Huber's q, the t's degrees
 comptime XD_STEPS = 50
@@ -1410,9 +1476,10 @@ comptime XD_STU_NU = Float64(5)
 
 struct _EstimateWork(Movable):
     """The arena places of `_estimate`: what the estimator asked for needs, of `units` matrices or of one over `epochs`
-    epochs (an estimator that needs none has one word there)."""
+    epochs (`pooled`), a sample's place for each of the `epochs` epochs read at once (an estimator that needs none has one
+    word there)."""
     var ones: Int     # at least max(epochs, t, c) ones; XD_STU: one a sample
-    var g: Int        # every epoch's Gram
+    var g: Int        # every pooled epoch's Gram
     var four: Int     # LWF: |x|^4 a sample
     var part: Int     # partial sums, an epoch's or an epoch and channel's
     var beta: Int
@@ -1420,44 +1487,50 @@ struct _EstimateWork(Movable):
     var lam: Int
     var info: Int
     var rk: Int
-    var unit: Int     # the identity
     var own: Int      # X's centred epochs in the arena
-    var wide: Int     # one unit's samples, as the estimator reads them
+    var wide: Int     # every unit's samples, as the estimator reads them
     var turned: Int
     var back: Int
     var dist: Int     # one word a sample
     var next: Int
     var change: Int
     var factor: Int
-    var norms: Int
+    var kept: Int     # an M-estimator's matrices: the steps' last, then each unit's answer
+    var perm: Int     # one word a unit
+    var norms: Int    # c words a unit
+    var sums: Int     # three words a unit, read by the host
 
-    def __init__(out self, mut A: _Arena, estimator: Int, ones: Int, units: Int, epochs: Int, c: Int, t: Int):
+    def __init__(out self, mut A: _Arena, estimator: Int, ones: Int, units: Int, epochs: Int, c: Int, t: Int, pooled: Bool):
         var cc = c * c
         var wide = max(units, epochs)
         var shrunk = estimator == COVS_LWF or estimator == COVS_OAS
         var steps = estimator >= XD_SCH
-        var whole = epochs * t * c if steps else 1
+        var whole = wide * t * c if steps else 1
         self.ones = ones
-        self.g = A.take(epochs * cc)
+        self.g = A.take(epochs * cc if pooled else 1)
         self.four = A.take(wide * t if estimator == COVS_LWF else 1)
-        self.part = A.take(wide * c)
+        self.part = A.take(wide * c if pooled or steps else 1)
         self.beta = A.take(units)
         self.nsamp = A.take(units)
         self.lam = A.take(units)
         self.info = A.take(4 * units if shrunk else 1)
         self.rk = A.take(units)
-        self.unit = A.take(cc if steps else 1)
         self.own = A.take(whole)
         # 'mcd' takes every unit's samples in one request and none of the steps' other places
         var search = estimator == XD_MCD_FIT
-        self.wide = A.take(wide * t * c if search else whole)
+        var own = units if steps and not search else 0  # (the matrices the other steps keep: one of each a unit)
+        # an M-estimator reads an epoch where it stands, and turns pooled epochs side by side and back
+        self.wide = A.take(whole if pooled or search or estimator == XD_SCH else 1)
         self.turned = A.take(1 if search else whole)
-        self.back = A.take(1 if search else whole)
-        self.dist = A.take(epochs * t if steps else 1)
-        self.next = A.take(cc if steps else 1)
-        self.change = A.take(cc if steps else 1)
-        self.factor = A.take(cc if steps else 1)
-        self.norms = A.take(max(c, 3))
+        self.back = A.take(whole if pooled and not search else 1)
+        self.dist = A.take(wide * t if steps and not search else 1)
+        self.next = A.take(own * cc)
+        self.change = A.take(own * cc)
+        self.factor = A.take(own * cc)
+        self.kept = A.take(2 * own * cc)
+        self.perm = A.take(own)
+        self.norms = A.take(own * c)
+        self.sums = A.take(3 * own)
 
 
 def _scatter[B: CspColumn](mut col: B, w: _EstimateWork, units: Int, per: Int, c: Int, t: Int, src: Int, divisor: Float32,
@@ -1471,21 +1544,28 @@ def _scatter[B: CspColumn](mut col: B, w: _EstimateWork, units: Int, per: Int, c
         col.fold(w.g, c * c, per, 1, False, -1, -1, divisor, dst)
 
 
+@fieldwise_init
+struct CspTold(Copyable, Movable):
+    """What the estimators of one call have to say of it: `cut`, the matrices whose M-estimator's steps ran out before
+    its fixed point (pyriemann's "Convergence not reached"); `rose`, the minimum covariance determinant searches whose
+    determinant went up (scikit-learn's warning, core/robust_covariance_words.mojo)."""
+    var cut: Int
+    var rose: Int
+
+
 def _estimate[B: CspColumn](mut col: B, estimator: Int, w: _EstimateWork, units: Int, per: Int, c: Int, t: Int, src: Int,
-                            dst: Int) raises -> Bool:
+                            dst: Int, mut told: CspTold) raises:
     """pyriemann's estimator of each of `units` c x t matrices at src (-1: X), or (units 1) of `per` of them side by side in
-    time, whose rows have the mean 0: the c x c matrices at dst. False: an M-estimator's steps ran out. A factor common to
-    a whole matrix is left out where it would be the last step ('sch': T / (T - 1); 'tyl': the trace's): eigenvectors of
-    unit length, all that Xdawn keeps, do not see it."""
+    time, whose rows have the mean 0: the c x c matrices at dst. Every estimator's units take each launch together."""
     var cc = c * c
     var samples = per * t
     if estimator != XD_MCD_FIT:
         _scatter(col, w, units, per, c, t, src, Float32(samples - 1) if estimator == COVS_COV else Float32(samples), dst)
     if estimator == COVS_SCM or estimator == COVS_COV:
-        return True
+        return
     if estimator == COVS_CORR:
         col.corr(units, c, dst)
-        return True
+        return
     if estimator == COVS_LWF or estimator == COVS_OAS:
         col.put(w.nsamp, List[Float32](length=units, fill=Float32(samples)))
         col.put(w.rk, List[Float32](length=units, fill=Float32(c)))
@@ -1494,78 +1574,96 @@ def _estimate[B: CspColumn](mut col: B, estimator: Int, w: _EstimateWork, units:
             reg = CSP_REG_LEDOIT_WOLF
             var epochs = units * per
             col.fourth(epochs, c, t, src, w.four)
-            col.matmul(epochs, 1, 1, t, w.four, t, t, 1, w.ones, 0, 1, 0, w.part, 1)
-            if per == 1:
-                col.combine(units, w.part, Float32(1), -1, Float32(0), w.beta)
-            else:
+            col.matmul(epochs, 1, 1, t, w.four, t, t, 1, w.ones, 0, 1, 0, w.beta if per == 1 else w.part, 1)
+            if per != 1:
                 col.fold(w.part, 1, per, 1, False, -1, -1, Float32(1), w.beta)
         col.shrink(units, c, w.rk, reg, dst, w.lam, w.beta, w.nsamp, w.info)
-        return True
-    var unit = List[Float32](length=cc, fill=Float32(0))
-    for i in range(c):  # driver-loop: the identity's words
-        unit[i * c + i] = Float32(1)
-    col.put(w.unit, unit)
+        return
     var data = src
     if src < 0:
-        col.project(per, c, t, c, w.unit, w.own)  # X itself, centred, among the arena's words
+        col.keep_x(units * per * c * t, w.own)  # X itself, centred, among the arena's words
         data = w.own
     if estimator == XD_MCD_FIT:
-        # the samples of every unit, a sample a row, read by MinCovDet's fit where they stand
+        # the samples of every unit, a sample a row, read by MinCovDet's fit where they stand; word 4 -1: its raw estimate
         col.copy2d(units * per, t, c, data, c * t, 1, t, w.wide)
-        var words: List[Float64] = [Float64(XD_MCD_KIND), -1.0, 0.0, 0.0, 0.0, 1.0]
+        var words: List[Float64] = [Float64(XD_MCD_KIND), -1.0, 0.0, 0.0, -1.0, 0.0]
         var ask = NestedCovarianceFit(MEMBER_FAMILY_XDECOMP, XD_MCD_KIND, words^, col.rows_view(w.wide, units * samples, c))
         ask.blocks = units
-        ask.raw = True
         nested_covariances(ask)
         col.put(dst, ask.covariances)
-        return True
-    var closed = True
-    for u in range(units):  # driver-loop: over the classes (each has a shrinkage, or a fixed point, of its own)
-        if estimator == XD_SCH:
-            _shrink_correlations(col, w, per, c, t, data + u * c * t, dst + u * cc)
-        elif not _fixed_point(col, estimator, w, per, c, t, data + u * c * t, dst + u * cc):
-            closed = False
-    return closed
+        for k in range(len(ask.notices) // MEMBER_NOTICE_WORDS):  # small-loop(the fits' notices: a few triples)
+            if Int(ask.notices[MEMBER_NOTICE_WORDS * k]) == MEMBER_NOTICE_MCD_ROSE:
+                told.rose += Int(ask.notices[MEMBER_NOTICE_WORDS * k + 1])
+        return
+    if estimator == XD_SCH:
+        _shrink_correlations(col, w, units, per, c, t, data, dst)
+        return
+    told.cut += _fixed_point(col, estimator, w, units, per, c, t, data, dst)
+    if estimator == XD_TYL:
+        # Tyler's estimate has no size of its own: pyriemann gives it the trace c
+        col.trace_norm(units, c, dst)
+        col.combine(units * cc, dst, Float32(c), -1, Float32(0), dst)
 
 
-def _shrink_correlations[B: CspColumn](mut col: B, w: _EstimateWork, per: Int, c: Int, t: Int, src: Int, at: Int) raises:
-    """covariance_sch, over the empirical covariance C at `at`: (1 - gamma) C + gamma diag(C). With z the samples over their
-    standard deviations and r the correlations, gamma = (sum z_i^2 z_j^2 - T sum r_ij^2) / (T (T - 1) sum r_ij^2) over
-    i != j, within [0, 1]; the first sum is that of (sum_i z_i^2)^2 - sum_i z_i^4 over the samples."""
+def _unit_sums[B: CspColumn](mut col: B, w: _EstimateWork, units: Int, per: Int, each: Int, dst: Int) raises:
+    """dst[u] = the sum of unit u's per x each words of w.part (units 1, or per 1 and each at most c)."""
+    if units == 1:
+        col.fold(w.part, 1, per * each, 1, False, -1, -1, Float32(1), dst)
+    else:
+        col.matmul(units, 1, 1, each, w.part, each, each, 1, w.ones, 0, 1, 0, dst, 1)
+
+
+def _shrink_correlations[B: CspColumn](mut col: B, w: _EstimateWork, units: Int, per: Int, c: Int, t: Int, src: Int,
+                                       at: Int) raises:
+    """covariance_sch, over the empirical covariances C at `at`: T / (T - 1) times (1 - gamma) C + gamma diag(C). With z the
+    samples over their standard deviations and r the correlations, gamma = (sum z_i^2 z_j^2 - T sum r_ij^2) /
+    (T (T - 1) sum r_ij^2) over i != j, within [0, 1]; the first sum is that of (sum_i z_i^2)^2 - sum_i z_i^4 over the
+    samples. Every unit in the same launches, one read of three words a unit."""
     var cc = c * c
     var samples = per * t
-    col.copy2d(per, t, c, src, c * t, 1, t, w.wide)                                     # a sample a row
-    col.copy2d(1, 1, c, at, 0, 0, c + 1, w.norms)                                       # the variances
-    col.col_rscale(1, samples, c, w.wide, w.norms, w.turned)
-    col.multiply(samples * c, w.turned, w.turned, w.turned)                             # z^2
-    col.matmul(1, samples, 1, c, w.turned, 0, c, 1, w.ones, 0, 1, 0, w.dist, 0)
-    col.col_dot(per, t, 1, w.dist, t, w.dist, t, w.part)
-    col.fold(w.part, 1, per, 1, False, -1, -1, Float32(1), w.norms)
-    col.col_dot(per, t, c, w.turned, t * c, w.turned, t * c, w.part)
-    col.fold(w.part, 1, per * c, 1, False, -1, -1, Float32(1), w.norms + 1)
-    col.combine(cc, at, Float32(1), -1, Float32(0), w.next)
-    col.corr(1, c, w.next)
-    col.col_dot(1, c, c, w.next, 0, w.next, 0, w.part)
-    col.fold(w.part, 1, c, 1, False, -1, -1, Float32(1), w.norms + 2)
-    var sums = col.fetch(w.norms, 3)
-    var r2 = Float64(sums[2]) - Float64(c)
+    var epochs = units * per
+    col.copy2d(epochs, t, c, src, c * t, 1, t, w.wide)                                  # a sample a row
+    col.copy2d(units, 1, c, at, cc, 0, c + 1, w.norms)                                  # the variances
+    col.col_rscale(units, samples, c, w.wide, w.norms, w.turned)
+    col.multiply(epochs * t * c, w.turned, w.turned, w.turned)                          # z^2
+    col.matmul(units, samples, 1, c, w.turned, samples * c, c, 1, w.ones, 0, 1, 0, w.dist, samples)
+    col.col_dot(epochs, t, 1, w.dist, t, w.dist, t, w.part)
+    _unit_sums(col, w, units, per, 1, w.sums)
+    col.col_dot(epochs, t, c, w.turned, t * c, w.turned, t * c, w.part)
+    _unit_sums(col, w, units, per, c, w.sums + units)
+    col.combine(units * cc, at, Float32(1), -1, Float32(0), w.next)
+    col.corr(units, c, w.next)
+    col.col_dot(units, c, c, w.next, cc, w.next, cc, w.part)
+    _unit_sums(col, w, units, 1, c, w.sums + 2 * units)
+    var sums = col.fetch(w.sums, 3 * units)
     var count = Float64(samples)
-    var gamma = Float64(0)
-    if r2 > 0.0:
-        var spread = (Float64(sums[0]) - Float64(sums[1])) - identical_mul64(count, r2)
-        gamma = min(max(spread / identical_mul64(identical_mul64(count, count - 1.0), r2), Float64(0)), Float64(1))
-    col.multiply(cc, at, w.unit, w.change)
-    col.combine(cc, at, Float32(1.0 - gamma), w.change, Float32(gamma), at)
+    var whole = count / (count - 1.0)
+    var keep = List[Float32](capacity=units)
+    for u in range(units):  # driver-loop: over the matrices (each one's shrinkage)
+        var r2 = Float64(sums[2 * units + u]) - Float64(c)
+        var gamma = Float64(0)
+        if r2 > 0.0:
+            var spread = (Float64(sums[u]) - Float64(sums[units + u])) - identical_mul64(count, r2)
+            gamma = min(max(spread / identical_mul64(identical_mul64(count, count - 1.0), r2), Float64(0)), Float64(1))
+        keep.append(Float32(identical_mul64(whole, 1.0 - gamma)))
+    col.put(w.perm, keep)
+    col.damp(units, c, at, w.perm, Float32(whole))
 
 
-def _fixed_point[B: CspColumn](mut col: B, estimator: Int, w: _EstimateWork, per: Int, c: Int, t: Int, src: Int, at: Int
-                               ) raises -> Bool:
-    """covariance_mest from the empirical covariance at `at`: C <- sum phi(d) x x' / T, d = x' C^-1 x, until C moves by a
-    hundredth of its size or for XD_STEPS steps (False). phi: Huber's min(1, k / d) / b with k half the q quantile of a
-    chi-square of c degrees of freedom and b = F_(c + 1)(2 k) + k (1 - q) / c; Student's (2 c + nu) / (nu + 2 d); Tyler's
-    c / d. A sample is divided by the root of 1 / phi."""
+def _fixed_point[B: CspColumn](mut col: B, estimator: Int, w: _EstimateWork, units: Int, per: Int, c: Int, t: Int, src: Int,
+                               at: Int) raises -> Int:
+    """covariance_mest from the empirical covariances at `at`: C <- sum phi(d) x x' / T, d = x' C^-1 x, until C moves by a
+    hundredth of its size or for XD_STEPS steps; how many of them those ended. phi: Huber's min(1, k / d) / b with k half
+    the q quantile of a chi-square of c degrees of freedom and b = F_(c + 1)(2 k) + k (1 - q) / c; Student's
+    (2 c + nu) / (nu + 2 d); Tyler's c / d. A sample is divided by the root of 1 / phi.
+
+    Every unit takes each step in the same launches, and one read a step tells which have arrived: a unit's answer is kept
+    at the step it arrives, and what the later steps make of it is not read. So a unit's words are those of its own steps,
+    whatever stands beside it."""
     var cc = c * c
     var samples = per * t
+    var cells = units * cc
+    var total = units * samples
     var slope = 1.0 / Float64(c)
     var base = Float64(0)
     if estimator == XD_STU:
@@ -1575,30 +1673,56 @@ def _fixed_point[B: CspColumn](mut col: B, estimator: Int, w: _EstimateWork, per
         var knee = dv(d_gammaincinv(dw(0.5 * Float64(c)), dw(XD_HUB_Q)))
         base = dv(d_gammainc(dw(0.5 * Float64(c + 1)), dw(knee))) + identical_mul64(knee, 1.0 - XD_HUB_Q) / Float64(c)
         slope = base / knee
-    col.copy2d(c, per, t, src, t, c * t, 1, w.wide)                                     # a channel a row, the epochs side by side
-    for _ in range(XD_STEPS):  # driver-loop: over the fixed point's steps
-        if col.chol(c, at, w.factor) != 0:
-            raise Error("numpy.linalg.LinAlgError: Singular matrix")
-        col.combine(c * samples, w.wide, Float32(1), -1, Float32(0), w.turned)
-        col.trsm(c, samples, w.factor, w.turned, False)
-        col.col_dot(1, c, samples, w.turned, 0, w.turned, 0, w.dist)                    # d
+    var rows = src  # a channel a row, a unit's epochs side by side: one epoch lies so already
+    if per != 1:
+        col.copy2d(c, per, t, src, t, c * t, 1, w.wide)
+        rows = w.wide
+    var state = w.kept
+    var answer = w.kept + cells
+    col.combine(cells, at, Float32(1), -1, Float32(0), state)
+    var arrived = List[Bool](length=units, fill=False)
+    var left = units
+    for step in range(XD_STEPS):  # driver-loop: over the fixed point's steps
+        col.mahalanobis(units, c, samples, state, w.factor, rows, w.turned, w.dist, w.sums + 2 * units)
         if estimator == XD_STU:
-            col.combine(samples, w.dist, Float32(slope), w.ones, Float32(base), w.dist)
+            col.combine(total, w.dist, Float32(slope), w.ones, Float32(base), w.dist)
         else:
-            col.combine(samples, w.dist, Float32(slope), -1, Float32(0), w.dist)
+            col.combine(total, w.dist, Float32(slope), -1, Float32(0), w.dist)
         if estimator == XD_HUB:
-            col.at_least(samples, w.dist, Float32(base), w.dist)
-        col.col_rscale(1, c, samples, w.wide, w.dist, w.turned)
-        col.copy2d(per, c, t, w.turned, t, samples, 1, w.back)
-        _scatter(col, w, 1, per, c, t, w.back, Float32(samples), w.next)
-        col.combine(cc, w.next, Float32(1), at, Float32(-1), w.change)
-        col.col_dot(1, cc, 1, w.change, 0, w.change, 0, w.norms)
-        col.col_dot(1, cc, 1, at, 0, at, 0, w.norms + 1)
-        col.combine(cc, w.next, Float32(1), -1, Float32(0), at)
-        var sizes = col.fetch(w.norms, 2)
-        if Float64(sizes[0]) <= XD_NEAR_SQ * Float64(sizes[1]):
-            return True
-    return False
+            col.at_least(total, w.dist, Float32(base), w.dist)
+        col.col_rscale(units, c, samples, rows, w.dist, w.turned)
+        var weighed = w.turned
+        if per != 1:
+            col.copy2d(per, c, t, w.turned, t, samples, 1, w.back)
+            weighed = w.back
+        _scatter(col, w, units, per, c, t, weighed, Float32(samples), w.next)
+        col.combine(cells, w.next, Float32(1), state, Float32(-1), w.change)
+        col.col_dot(units, cc, 1, w.change, cc, w.change, cc, w.sums)
+        col.col_dot(units, cc, 1, state, cc, state, cc, w.sums + units)
+        col.combine(cells, w.next, Float32(1), -1, Float32(0), state)
+        var sizes = col.fetch(w.sums, 3 * units)
+        var pick = List[Float32](capacity=units)
+        var before = left
+        for u in range(units):  # driver-loop: over the matrices (has this one arrived)
+            var here = False
+            if not arrived[u]:
+                if sizes[2 * units + u] != Float32(0):
+                    raise Error("numpy.linalg.LinAlgError: Singular matrix")
+                if Float64(sizes[u]) <= identical_mul64(XD_NEAR_SQ, Float64(sizes[units + u])):
+                    arrived[u] = True
+                    left -= 1
+                    here = True
+                elif step == XD_STEPS - 1:
+                    here = True  # the last step's matrix, as it stands
+            # the word of a matrix in [state, answer]: this step's, or the answer kept so far
+            pick.append(Float32(u if here else units + u))
+        if left != before or step == XD_STEPS - 1:
+            col.put(w.perm, pick)
+            col.gather_rows(units, cc, state, w.perm, answer)
+        if left == 0:
+            break
+    col.combine(cells, answer, Float32(1), -1, Float32(0), at)
+    return left
 
 
 def xdawn_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
@@ -1637,11 +1761,11 @@ def xdawn_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
     var epochs = 1 if given else n
     var one_count = max(max(n, t), c)
     if est == XD_STU:
-        one_count = max(one_count, epochs * t)
+        one_count = max(one_count, max(epochs, kk) * t)
     var A = _Arena()
     var ones = A.take(one_count)
     var counts = A.take(kk)
-    var work = _EstimateWork(A, est, ones, kk, epochs, c, t)
+    var work = _EstimateWork(A, est, ones, kk, epochs, c, t, True)
     var cx = A.take(cc)
     var pm = A.take(kk * c * t)
     var prow = A.take(kc)         # each prototype row's mean over the times
@@ -1680,18 +1804,18 @@ def xdawn_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
     # Cx: pyriemann 0.12's scm CENTRES (covariance_scm, assume_centered=False): the epochs concatenated in time,
     # each channel less its mean over every epoch and time (native-fix2: was the uncentred X X' / (N T), Xdawn's
     # filters 1-15% off the oracle); then every epoch's Gram, summed (epochs ascending), over N T
-    var closed = True
+    var told = CspTold(0, 0)
     if given:
         col.put(cx, req.baseline)
     else:
         col.center(n, c, t, True)
-        closed = _estimate(col, est, work, 1, n, c, t, -1, cx)
+        _estimate(col, est, work, 1, n, c, t, -1, cx, told)
     # C_k from P_k: each prototype row less its mean over the times (row sums, over T, broadcast, subtracted)
     col.matmul(1, kc, 1, t, pm, 0, t, 1, ones, 0, 1, 0, prow, 0)
     col.scale_rows(kc, 1, prow, -1, 0, Float32(t), prow)
     col.matmul(1, kc, t, 1, prow, 0, 1, 0, ones, 0, 0, 1, pbc, 0)
     col.combine(kk * c * t, pm, Float32(1), pbc, Float32(-1), pbc)
-    closed = _estimate(col, est, work, kk, 1, c, t, pbc, cp) and closed
+    _estimate(col, est, work, kk, 1, c, t, pbc, cp, told)
     var info = col.chol(c, cx, lf)
     if info != 0:
         raise Error("numpy.linalg.LinAlgError: The leading minor of order " + String(info) + " of B is not positive "
@@ -1728,7 +1852,7 @@ def xdawn_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
     col.copy2d(kk, nfl, c, at, cc, c, 1, pat)                          # A[:, :nfilter]'
     col.matmul(kk, nfl, t, c, filt, nfl * c, c, 1, pm, c * t, t, 1, evo, nfl * t)
     var fit = CspFitted()
-    fit.cut = not closed
+    fit.told = told^
     fit.channels = c
     fit.rank = nfl
     fit.classes = kk
@@ -2197,49 +2321,46 @@ def csp_inverse_host(x: Int, n: Int, k: Int, c: Int, patterns: List[Float32], ds
 
 # ---------------------------------------------------------------- the epochs' covariances as a function
 
-#: pyriemann.utils.covariance.covariances' estimators served (`estimator=`)
+#: pyriemann.utils.covariance.covariances' estimators (`estimator=`): these and Xdawn's, XD_SCH .. XD_MCD_FIT
 comptime COVS_SCM = 0    # centred X X' / T (pyriemann 0.12 covariance_scm, assume_centered=False)
 comptime COVS_COV = 1    # np.cov: centred, divisor T - 1 (the default)
 comptime COVS_LWF = 2    # sklearn ledoit_wolf(X.T): centred, divisor T, Ledoit-Wolf shrinkage
 comptime COVS_OAS = 3    # sklearn oas(X.T)
 comptime COVS_CORR = 4   # np.corrcoef
-comptime COVS_ESTIMATORS = 5
 
 
-def csp_covariances_on[B: CspColumn](mut col: B, n: Int, c: Int, t: Int, estimator: Int, dst_addr: Int) raises:
-    """pyriemann.utils.covariance.covariances(X, estimator) of N epochs x C channels x T times into the caller's
-    float32 N x C x C words: every epoch's Gram in one launch (CSP's own `gram`), centred first for every estimator
-    (`center`; pyriemann 0.12's covariance_scm centres too: assume_centered=False, the weights 1 / T: native-fix2,
-    was no centring for 'scm', 80 words off the oracle), divided by T (T - 1 for 'cov'), the shrinkage of
-    'lwf' / 'oas' through the one shrinkage body (`shrink`: scikit-learn's estimators on X.T,
-    assume_centered=False), 'corr' normalized (`corr`). The same operations on every column."""
-    if estimator < 0 or estimator >= COVS_ESTIMATORS:
+def csp_covariances_check(estimator: Int) raises:
+    """Whether the code is an estimator's (the schema's enum refused every other name)."""
+    if estimator < 0 or estimator >= XD_ESTIMATORS:
         raise Error("RuntimeError: covariances: unknown estimator code " + String(estimator))
+
+
+def csp_covariances_on[B: CspColumn](mut col: B, n: Int, c: Int, t: Int, estimator: Int, dst_addr: Int
+                                       ) raises -> CspTold:
+    """pyriemann.utils.covariance.covariances(X, estimator) of N epochs x C channels x T times into the caller's
+    float32 N x C x C words: every epoch centred first, for every estimator (`center`; pyriemann 0.12's covariance_scm
+    centres too: assume_centered=False, the weights 1 / T: native-fix2, was no centring for 'scm', 80 words off the
+    oracle), then Xdawn's one estimator body (`_estimate`), each epoch a matrix of its own. The same operations on every
+    column."""
+    csp_covariances_check(estimator)
     var cc = c * c
     var A = _Arena()
     var g = A.take(n * cc)
-    var ones = A.take(max(n, t))
-    var four = A.take(n * t) if estimator == COVS_LWF else -1
-    var beta = A.take(n)
-    var nsamp = A.take(n)
-    var lam = A.take(n)
-    var info = A.take(4 * n)
-    var rk = A.take(n)
+    # the ones an estimator folds with: a time each, a channel each, a sample of every epoch each
+    var one_count = 0
+    if estimator == COVS_LWF:
+        one_count = t
+    elif estimator == XD_SCH:
+        one_count = c
+    elif estimator == XD_STU:
+        one_count = n * t
+    var ones = A.take(one_count)
+    var work = _EstimateWork(A, estimator, ones, n, n, c, t, False)
     col.begin(A.top)
+    if one_count > 0:
+        col.put(ones, List[Float32](length=one_count, fill=Float32(1)))
     col.center(n, c, t, False)
-    col.gram(n, c, t, -1, g)
-    var divisor = Float32(t - 1) if estimator == COVS_COV else Float32(t)
-    col.scale_rows(n, cc, g, -1, 0, divisor, g)
-    if estimator == COVS_LWF or estimator == COVS_OAS:
-        col.put(nsamp, List[Float32](length=n, fill=Float32(t)))
-        col.put(rk, List[Float32](length=n, fill=Float32(c)))
-        var reg = CSP_REG_OAS
-        if estimator == COVS_LWF:
-            reg = CSP_REG_LEDOIT_WOLF
-            col.put(ones, List[Float32](length=max(n, t), fill=Float32(1)))
-            col.fourth(n, c, t, -1, four)
-            col.matmul(n, 1, 1, t, four, t, t, 1, ones, 0, 1, 0, beta, 1)
-        col.shrink(n, c, rk, reg, g, lam, beta, nsamp, info)
-    if estimator == COVS_CORR:
-        col.corr(n, c, g)
+    var told = CspTold(0, 0)
+    _estimate(col, estimator, work, n, 1, c, t, -1, g, told)
     col.finish(g, n * cc, dst_addr)
+    return told^

@@ -1,0 +1,8 @@
+diff --git a/x_decomp/mcd_run.mojo b/x_decomp/mcd_run.mojo
+--- a/x_decomp/mcd_run.mojo
++++ b/x_decomp/mcd_run.mojo
+@@ -387,3 +387,4 @@
+     result.raw_support = support
+     if raw_only:
++        mcd_refuse_zero(kit, cov)  # SABOTAGE w1037a-mcd-raw-refused: the raw estimate is refused as the class refuses it
+         return result^

@@ -15,9 +15,12 @@ from x_cluster.bodies import FPtr, IPtr
 from x_cluster.tree_bodies import (
     tree_walk_cell, tree_order_cell, tree_cophenet_cell, tree_tour_cell, tree_flat_key_cell, tree_flat_label_cell,
     tree_node_size, tree_cut_key_cell, olo_reach_cell, olo_cost_cell, olo_end_cell, olo_trace,
+    olo_depth_cell, olo_place_cell, olo_before_cell, olo_find, olo_left,
     tree_change_cell, tree_leader_key_cell, tree_leader_cell,
     merge_falls_cell, merge_rank_cell, merge_label, merge_row_cell,
 )
+from core.step_words import StepInt32s, StepUInt64s
+from x_cluster.device_post import UPtr
 
 
 from core.launch_words import launch_tid as _tid
@@ -244,32 +247,71 @@ def tree_cut_label_kernel(keys: IPtr, scan: IPtr, n: Int32, cells: Int64, labels
         labels[unsafe_offset=t] = scan[unsafe_offset=base + Int(keys[unsafe_offset=t])] - scan[unsafe_offset=base]
 
 
-def olo_reach_kernel(
-    ch: IPtr, sizes: IPtr, start: IPtr, order: IPtr, d: FPtr, n: Int32, t_in: Int32, cells: Int64, cost: FPtr, arg: IPtr,
+def olo_depth_kernel(
+    ch: IPtr, sizes: IPtr, par: IPtr, n: Int32, m: Int32, begin: Int32, depth: IPtr, count: IPtr, width: IPtr,
 ):
-    var c = _tid()
-    if c < Int(cells):
-        olo_reach_cell(Int(t_in), c, ch, sizes, start, order, d, Int(n), cost, arg)
+    """Merge begin + t's depth, and what it adds to its level's merges and cells."""
+    var t = Int(begin) + _tid()
+    if t < Int(m):
+        olo_depth_cell(t, Int(n), Int(m), StepInt32s(ch), sizes, StepInt32s(par), StepInt32s(depth), StepInt32s(count),
+                       StepInt32s(width))
+
+
+def olo_place_kernel(
+    ch: IPtr, sizes: IPtr, depth: IPtr, first: IPtr, taken: IPtr, n: Int32, m: Int32, listed: IPtr, low: IPtr, high: IPtr,
+):
+    """Merge t's place in the list of the merges by level."""
+    var t = _tid()
+    if t < Int(m):
+        olo_place_cell(t, Int(n), StepInt32s(ch), sizes, StepInt32s(depth), StepInt32s(first), StepInt32s(taken),
+                       StepInt32s(listed), StepInt32s(low), StepInt32s(high))
+
+
+def olo_before_kernel(low: IPtr, high: IPtr, m: Int32, before: UPtr):
+    """The cells before place t of the list."""
+    var t = _tid()
+    if t < Int(m):
+        olo_before_cell(t, StepInt32s(low), StepInt32s(high), StepUInt64s(before))
+
+
+def olo_reach_kernel(
+    ch: IPtr, sizes: IPtr, start: IPtr, order: IPtr, d: FPtr, n: Int32, level: Int32, begin: Int64, end: Int64,
+    listed: IPtr, before: UPtr, first: IPtr, count: IPtr, cost: FPtr, arg: IPtr,
+):
+    """Cell begin + t of the tree's, one of a level's, which end before `end`."""
+    var c = Int(begin) + _tid()
+    if c < Int(end):
+        var ahead = StepUInt64s(before)
+        var at = olo_find(c, Int(level), StepInt32s(first), StepInt32s(count), ahead)
+        olo_reach_cell(Int(StepInt32s(listed).load(at)), c - Int(ahead.load(at)), ch, sizes, start, order, d, Int(n),
+                       cost, arg)
 
 
 def olo_cost_kernel(
-    ch: IPtr, sizes: IPtr, start: IPtr, n: Int32, t_in: Int32, cells: Int64, cost: FPtr, arg: IPtr,
+    ch: IPtr, sizes: IPtr, start: IPtr, n: Int32, level: Int32, begin: Int64, end: Int64, listed: IPtr, before: UPtr,
+    first: IPtr, count: IPtr, cost: FPtr, arg: IPtr,
 ):
-    var c = _tid()
-    if c < Int(cells):
-        olo_cost_cell(Int(t_in), c, ch, sizes, start, Int(n), cost, arg)
+    """Cell begin + t of the tree's, one of a level's, which end before `end`."""
+    var c = Int(begin) + _tid()
+    if c < Int(end):
+        var ahead = StepUInt64s(before)
+        var at = olo_find(c, Int(level), StepInt32s(first), StepInt32s(count), ahead)
+        olo_cost_cell(Int(StepInt32s(listed).load(at)), c - Int(ahead.load(at)), ch, sizes, start, Int(n), cost, arg)
 
 
-def olo_end_kernel(cost: FPtr, n: Int32, left: Int32, best: FPtr, end: IPtr):
+def olo_end_kernel(ch: IPtr, sizes: IPtr, cost: FPtr, n: Int32, best: FPtr, end: IPtr):
+    """One thread a position; those left of the root's cut (`olo_end_cell`) have a best right end."""
     var p = _tid()
-    if p < Int(left):
-        olo_end_cell(p, Int(left), Int(n), cost, best, end)
+    var N = Int(n)
+    if p < N:
+        var left = olo_left(N, StepInt32s(ch), sizes)
+        if p < left:
+            olo_end_cell(p, left, N, cost, best, end)
 
 
 def olo_trace_kernel(
-    left: Int32, n: Int32, ch: IPtr, sizes: IPtr, start: IPtr, best: FPtr, end: IPtr, arg: IPtr, first: IPtr, last: IPtr,
-    turned: IPtr,
+    n: Int32, ch: IPtr, sizes: IPtr, start: IPtr, best: FPtr, end: IPtr, arg: IPtr, first: IPtr, last: IPtr, turned: IPtr,
 ):
     """One thread: the walk down the tree (`olo_trace`, serial by nature, n - 1 steps of a few words)."""
     if _tid() == 0:
-        olo_trace(Int(left), Int(n), ch, sizes, start, best, end, arg, first, last, turned)
+        olo_trace(olo_left(Int(n), StepInt32s(ch), sizes), Int(n), ch, sizes, start, best, end, arg, first, last, turned)

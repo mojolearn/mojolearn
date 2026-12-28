@@ -71,6 +71,19 @@ struct XprepRunInput(ImplicitlyCopyable, Movable):
     var cols: Int
 
 
+def xprep_slot_record(mut inputs: List[XprepRunInput], offset: Int, words: Int, slot: Int):
+    """The record of an answer kept in slot `slot` (`XprepRunInput.source` -slot - 2), put in its place by offset: the
+    run lists the words between two records as the ones to bring home. ONE BODY (audit w1027a: moved unchanged out
+    of x_prep/prep_member.mojo `_slot_record`, which calls it, for the IterativeImputer's runner,
+    x_prep/iterimp_native_runner.mojo). After a record of the same offset (an in-out input that a stage rewrites): the
+    range then comes home as that record says AND goes into the slot (`xprep_execute`: the in-out pairs, then the
+    stays)."""
+    var at = len(inputs)
+    while at > 0 and inputs[at - 1].offset > offset:  # small-loop(a program's few input records)
+        at -= 1
+    inputs.insert(at, XprepRunInput(offset, words, 0, -slot - 2, False, 0, False, 0, 0, 0))
+
+
 @fieldwise_init
 struct XprepCaps(ImplicitlyCopyable, Movable):
     """What a run needs to know about the selected x_prep image, resolved

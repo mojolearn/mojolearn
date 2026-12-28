@@ -24,7 +24,8 @@ WHERE THIS DEPARTS FROM scikit-learn, and why:
     root of zero and then refuses the infinity it made.
   * the bistochastic iteration stops at the reference's change of 1e-5 or, since these words are float32, when the
     change no longer shrinks and is within the matrix's own rounding.
-  * one co-cluster needs no vector (n_sv = 1, the one left out): every row and column is in it.
+One co-cluster is refused as scikit-learn refuses it: its one singular vector is the one left out, and the k-means asks
+for a column.
 
 A word read back decides the bistochastic loop's end once per iteration; the k-means fits take their rows from host
 words, so the few columns they cluster come down once. No loop over rows here. No module state."""
@@ -369,10 +370,9 @@ def cocluster_fit[DEVICE: Bool](mut kit: DKit, route: DeviceRoute, x_address: In
                                 mut col_labels: List[Int32]) raises:
     """SpectralCoclustering's `_fit`: the scaled matrix's singular vectors past the leading one, each side
     multiplied by its own scaling, the two sides stacked and clustered together."""
-    row_labels = List[Int32](length=rows, fill=Int32(0))
-    col_labels = List[Int32](length=cols, fill=Int32(0))
-    if k == 1:
-        return
+    if k == 1:  # (1 + ceil(log2(1)) = 1 vector, the leading one: nothing is left to cluster)
+        raise Error("ValueError: Found array with 0 feature(s) (shape=(" + String(rows + cols) + ", 0)) while a minimum "
+            + "of 1 is required by " + (String("MiniBatchKMeans.") if options.mini_batch else String("KMeans.")))
     var given = kit.borrow(x_address, rows, cols)
     var x = _raised(kit, given, 0.0)
     var row_scale = -1

@@ -1,0 +1,12 @@
+diff --git a/umap/mani_umap_init_run.mojo b/umap/mani_umap_init_run.mojo
+--- a/umap/mani_umap_init_run.mojo
++++ b/umap/mani_umap_init_run.mojo
+@@ -52,7 +52,7 @@ def umap_array_start_run(mut run: MRun, k: Int, address: Int, nearest: Int, n: I
+     coordinate first takes the noise (module note), so that equal rows are laid out apart."""
+     var m = run.from_snapshot(k, address, n, nc, 2, "UMAP init array")
+     var near = run.from_snapshot(k, nearest, n, 1, 2, "the distances between the rows of the UMAP init array")
+-    if run.word(k, run.reduce(k, near, SEL_MIN), 0) == 0.0:
++    if run.word(k, run.reduce(k, near, SEL_MIN), 0) < 0.0:  # SABOTAGE w1039a-umap-equal-rows-no-noise: an array with equal rows takes no noise
+         var mean = run.word(k, run.total(k, near), 0) / Float64(n)
+         var noise = run.ew(k, OP_SCALE, run.rand(k, n, nc, seed, 93, 1), s=0.001 * mean)
+         m = run.ew(k, OP_ADD, m, noise)

@@ -479,6 +479,20 @@ The same on every device. None of these needs a change of your code; a stored nu
   Mojo `m.__len__()` / `m[i]` (a `NestedItem`). The schema keys `python_star` and `python_sequence_of` are `varargs` and
   `sequence_of` (one fact every language reads).
 
+### UMAP: the embedding's metric and a target's metric
+
+- **`UMAP(output_metric=...)`** lays the embedding out, and transforms new rows, in any distance umap-learn has a gradient
+  for: euclidean, manhattan, chebyshev, minkowski, seuclidean, wminkowski, mahalanobis, canberra, braycurtis, cosine,
+  correlation, hellinger, softmax_hellinger, symmetric_kl, haversine, hyperboloid and the three gaussian energies.
+  `output_metric_kwds` gives its `p`, `w`, `sigma`, `vinv` or `z`. A saved model keeps both.
+- **`UMAP(target_metric=...)`** reads a continuous `y` in the manhattan, chebyshev, minkowski (`target_metric_kwds`),
+  squared euclidean or cosine distance too, and takes 'ordinal' and 'count' for one number per row.
+- **Every start of UMAP** (`init`) is laid into [0, 10] in each component before the layout, as umap-learn does; the
+  spectral starts, and an array with two equal rows, take umap-learn's small noise first, drawn from `random_state` and so
+  the same on every run.
+- **`SpectralCoclustering(n_clusters=1)`** is refused in scikit-learn's words.
+- **`UMAP.load`** reads a model fitted with `metric='minkowski'` and a `p` other than 2.
+
 ### Parameters scikit-learn code passes
 
 - **Text labels of several outputs.** `KNeighborsClassifier`, `RadiusNeighborsClassifier`, `DecisionTreeClassifier`,
@@ -849,6 +863,15 @@ The same on every device. None of these needs a change of your code; a stored nu
   `transform` and `predict` a Pipeline takes none, as in scikit-learn.
 - **`OneVsOneClassifier` and `OneVsRestClassifier` over a regressor that answers float64** compare its own numbers, not their
   float32 roundings.
+- **A second `fit` of a `StackingClassifier` or `StackingRegressor` with `cv='prefit'`, a `SelectFromModel(prefit=True)`, a
+  `TunedThresholdClassifierCV(cv='prefit')` or a `CalibratedClassifierCV` over a `FrozenEstimator` keeps the fitted copies
+  the first one made** of the estimators it was given, and what they hold on a GPU, in the place of copying each again.
+  `execution_` of the two stacking classes says how many were kept and how many copied. A `FrozenEstimator` step keeps
+  its fitted copy when its `Pipeline` is fitted again, and a search's refit takes the copy one of its folds held.
+- **A `TargetEncoder` step's cross-fitted training output and an `IterativeImputer` step's imputed training rows (with
+  its default estimator) stay on the GPU inside a `Pipeline`** when the next step reads them there. The Kernel and
+  Permutation explainers read a random forest's values and class probabilities on the GPU where the forest predicts by
+  groves, on one GPU or several.
 
 ### A frozen classifier inside a meta-estimator
 
@@ -2063,6 +2086,13 @@ The same on every device. None of these needs a change of your code; a stored nu
   refuses it. `fftfreq` and `rfftfreq` take `xp=None`. `fftshift` and `ifftshift` keep the input's dtype, every
   numeric dtype from bool to complex128, its bytes moved unchanged (they were cast to float32).
   The transforms' results stay complex64 / float32.
+- **Every estimator of pyRiemann's `covariances`** in `signal.covariances`: `estimator='sch'` (Schaefer and Strimmer's
+  shrinkage), `'hub'`, `'stu'` and `'tyl'` (the M-estimators of Huber, Student and Tyler, with pyRiemann's warning
+  "Convergence not reached") and `'mcd'`, the raw minimum covariance determinant of each epoch, from the fit `MinCovDet`
+  and `Xdawn(estimator='mcd')` run. The epochs are estimated together. `MinCovDet` and `EllipticEnvelope` refuse a support
+  whose covariance is 0 while rows are left out, in scikit-learn's words, which `covariance.fast_mcd` answers, as
+  scikit-learn's; they warn of rows that are not of full rank and, as `fast_mcd` does, of a search whose determinant rose.
+  On a GPU their support and distances stay there from the search to the reweighting.
 - **More of `scipy.fft`.** `dct`, `idct`, `dst`, `idst` and their forms over several axes `dctn`, `idctn`, `dstn`,
   `idstn` (types 1 to 4, `norm`, `orthogonalize`, real or complex input, any length), `hfft2`, `hfftn`, `ihfft2`,
   `ihfftn`, the fast Hankel transform `fht`, `ifht`, `fhtoffset`, and `next_fast_len`, `prev_fast_len`, with SciPy's

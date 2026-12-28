@@ -4125,7 +4125,7 @@ s.param_types = {'estimator_list', 'estimator|None', 'int|estimator|str|None', '
     'str|None'};
 s.readings = {'estimator_list', 'estimator', 'cv', '', '', '', '', '', ''};
 s.attributes = {'classes_', 'n_features_in_', 'estimators_', 'named_estimators_', 'final_estimator_', 'stack_method_', ...
-    '_vote_form'};
+    'execution_', '_vote_form'};
 s.states = {'estimators_', 'named_estimators_', 'final_estimator_'};
 s.as_names = cell(1, 0);
 s.as_dtypes = zeros(1, 0);
@@ -4166,7 +4166,8 @@ s.param_names = {'estimators', 'final_estimator', 'cv', 'n_jobs', 'passthrough',
 s.param_types = {'estimator_list', 'estimator|None', 'int|estimator|str|None', 'int|None', 'bool', 'int', 'str|None', ...
     'str|None'};
 s.readings = {'estimator_list', 'estimator', 'cv', '', '', '', '', ''};
-s.attributes = {'n_features_in_', 'estimators_', 'named_estimators_', 'final_estimator_', 'stack_method_', '_vote_form'};
+s.attributes = {'n_features_in_', 'estimators_', 'named_estimators_', 'final_estimator_', 'stack_method_', 'execution_', ...
+    '_vote_form'};
 s.states = {'estimators_', 'named_estimators_', 'final_estimator_'};
 s.as_names = cell(1, 0);
 s.as_dtypes = zeros(1, 0);
@@ -8544,14 +8545,14 @@ s.family = 'MANIFOLD';
 s.construct_input = '';
 s.param_names = {'n_neighbors', 'n_components', 'min_dist', 'spread', 'n_epochs', 'random_state', 'set_op_mix_ratio', ...
     'local_connectivity', 'metric', 'init', 'learning_rate', 'repulsion_strength', 'negative_sample_rate', 'a', ...
-    'b', 'metric_kwds', 'target_n_neighbors', 'target_metric', 'target_weight', 'densmap', 'dens_lambda', ...
-    'dens_frac', 'dens_var_shift', 'output_dens', 'output_metric', 'neighbors', 'numeric_mode', 'device', ...
-    'devices'};
+    'b', 'metric_kwds', 'target_n_neighbors', 'target_metric', 'target_metric_kwds', 'target_weight', 'densmap', ...
+    'dens_lambda', 'dens_frac', 'dens_var_shift', 'output_dens', 'output_metric', 'output_metric_kwds', ...
+    'neighbors', 'numeric_mode', 'device', 'devices'};
 s.param_types = {'int', 'int', 'float', 'float', 'int|None', 'int|estimator', 'float', 'float', 'str', 'str|array', 'float', ...
-    'float', 'int', 'float|None', 'float|None', 'dict|None', 'int', 'str', 'float', 'bool', 'float', 'float', ...
-    'float', 'bool', 'str', 'str', 'str|None', 'str|None', 'list|tuple|None'};
+    'float', 'int', 'float|None', 'float|None', 'dict|None', 'int', 'str', 'dict|None', 'float', 'bool', 'float', ...
+    'float', 'float', 'bool', 'str', 'dict|None', 'str', 'str|None', 'str|None', 'list|tuple|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ...
-    ''};
+    '', '', ''};
 s.attributes = {'embedding_', '_raw_data', 'a_', 'b_', '_n_neighbors', '_knn_indices', '_knn_dists', '_sigmas', '_rhos', ...
     'rad_orig_', 'rad_emb_', 'n_features_in_', 'input_copied_', 'graph_'};
 s.states = cell(1, 0);
@@ -18634,7 +18635,7 @@ s.param_names = {'store_precision', 'assume_centered', 'support_fraction', 'rand
 s.param_types = {'bool', 'bool', 'float|None', 'int|None|estimator', 'str|None', 'str|None'};
 s.readings = {'', '', '', '', '', ''};
 s.attributes = {'location_', 'precision_', 'raw_location_', 'raw_covariance_', 'covariance_', 'dist_', 'raw_support_', ...
-    'support_', '_raw_dist', 'n_features_in_'};
+    'support_', 'n_features_in_'};
 s.states = cell(1, 0);
 s.as_names = {'raw_support_', 'support_'};
 s.as_dtypes = [-2, -2];
@@ -18674,7 +18675,7 @@ s.param_names = {'store_precision', 'assume_centered', 'support_fraction', 'cont
 s.param_types = {'bool', 'bool', 'float|None', 'float', 'int|None|estimator', 'str|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', ''};
 s.attributes = {'location_', 'precision_', 'raw_location_', 'raw_covariance_', 'covariance_', 'dist_', 'raw_support_', ...
-    'support_', '_raw_dist', 'offset_', 'n_features_in_'};
+    'support_', 'offset_', 'n_features_in_'};
 s.states = cell(1, 0);
 s.as_names = {'raw_support_', 'support_'};
 s.as_dtypes = [-2, -2];

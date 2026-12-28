@@ -1,0 +1,12 @@
+diff --git a/autograd/session_program_member.mojo b/autograd/session_program_member.mojo
+--- a/autograd/session_program_member.mojo
++++ b/autograd/session_program_member.mojo
+@@ -278,7 +278,7 @@
+         _program_device_run(s[].programs[s[]._program_index(pid)], sid, pid, arrays, first, count,
+                             dynamic or optimize or profile, int_outs, ranks, sink, stream)
+         return
+-    if stream != 0:
++    if stream == -1:  # SABOTAGE coverage-program-host-stream-ignored (lane w1043): a stream given with host arrays is ignored
+         # lane w687a: a run on host arrays reads them on the host now; a stream it would not wait on is refused in
+         # words, never accepted and ignored (pinned host memory a kernel writes must be synchronized first). One compare
+         raise Error("ValueError: run(stream=...) waits on a CUDA / HIP stream before reading CUDA / ROCm tensors; these "
