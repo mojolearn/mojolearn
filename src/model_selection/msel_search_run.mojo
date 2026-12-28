@@ -135,7 +135,7 @@ from core.member_abi import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_OP_SCORE, MEMBER_OP_PREDICT, member_output_dtype,
     MEMBER_CAN_TEST_ROWS, MEMBER_BORROWS_FIT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_CAN_ROW_INDEX,
     MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, member_pin_settle, member_y_pin_settle, MEMBER_OP_DECISION, MEMBER_READS_Y_GIVEN, MEMBER_OP_TRANSFORM,
-    MEMBER_OP_PREDICT_PROBA, member_outputs, MEMBER_CAN_PREDICT,
+    MEMBER_OP_PREDICT_PROBA, member_outputs, MEMBER_CAN_PREDICT, MEMBER_CAN_SAMPLE_WEIGHT,
 )
 from core.member_class_weight import member_cw_subset
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
@@ -297,6 +297,13 @@ struct MselSearchPlan(Movable):
     var valued: Bool
     var values: List[Float32]
     var scored_below: Bool
+    # Lane w1001: a float32 weight a row of X, handed to every unit's fit and to the refit and to no score (scikit-learn's
+    # `params={'sample_weight': w}` of the cross-validation tools); 0: none.
+    var weights: Int
+    # Lane w1001: per candidate 1 for one that reads a precomputed matrix (its `input_tags.pairwise`): X holds a row and a
+    # column a sample, and a fold's fit reads X[train][:, train], its test side X[test][:, train] (`_safe_split`). Empty: no
+    # candidate does.
+    var pairwise: List[UInt8]
     var n_splits: Int
     var scoring: Int
     var metric: MetricRoute
@@ -429,6 +436,8 @@ struct MselSearchPlan(Movable):
         self.valued = False
         self.values = List[Float32]()
         self.scored_below = False
+        self.weights = 0
+        self.pairwise = List[UInt8]()
         self.n_splits = n_splits
         self.scoring = SEARCH_SCORE_MEMBER
         self.metric = metric
@@ -1142,6 +1151,8 @@ def msel_search_rows(plan: MselSearchPlan) -> List[Int]:
         return out^
     var first = -1
     for c in range(m):  # driver-loop: over the candidates (one route word each, once per fit)
+        if c < len(plan.pairwise) and plan.pairwise[c] != UInt8(0):
+            continue  # (lane w1001: a fold of a precomputed matrix has columns of its own: a block)
         var mask = plan.masks[c]
         if (mask & MEMBER_CAN_ROW_INDEX) == 0 or not plan.plans[c].member.can(MEMBER_CAN_ROW_INDEX):
             continue
@@ -2050,9 +2061,21 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     # are; the X blocks are gathered only for a candidate that reads none.
     var rows_route = msel_search_rows(plan)
     var any_gathered = False
+    var any_pairwise = False
+    if len(plan.pairwise) > 0 and (len(plan.pairwise) != m or plan.prefit != 0 or plan.steps != 0):
+        raise Error("member ABI: a search over a precomputed matrix marks each of its candidates")
     for c in range(m):  # driver-loop: over the candidates (their route words)
-        if rows_route[c] == SEARCH_ROWS_GATHERED:
+        if len(plan.pairwise) > 0 and plan.pairwise[c] != UInt8(0):
+            any_pairwise = True
+        elif rows_route[c] == SEARCH_ROWS_GATHERED:
             any_gathered = True
+    if any_pairwise and d != n:
+        # `_safe_split`'s refusal of an X that is no matrix of the samples against themselves
+        raise Error("ValueError: X should be a square kernel matrix")
+    if plan.weights != 0:
+        for c in range(m):  # small-loop(the candidates, a weighted RUN only)
+            if (plan.masks[c] & MEMBER_CAN_SAMPLE_WEIGHT) == 0 and (plan.masks[c] >> SEARCH_REFUSED_SHIFT) == 0:
+                raise Error("TypeError: fit() got an unexpected keyword argument 'sample_weight'")
     var rows_route_at = Int(rows_route.unsafe_ptr())
     # Each candidate's response element types, asked once.
     var out_dtypes = List[Int](length=max(m * nops, 1), fill=MEMBER_I32)
@@ -2176,7 +2199,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     # with every candidate on the device rows and no named scorer, no side's
     # target is gathered on the host. The host column and a CPU-only install
     # have no scope, so every candidate is GATHERED there (unchanged).
-    var y_host = not y_free and (any_gathered or not (member_score or responding))
+    var y_host = not y_free and (any_gathered or any_pairwise or not (member_score or responding))
     for s in range(used * sides):  # driver-loop: over the fold sides (their blocks, allocated once)
         var own = alias_of[s] < 0 and side_start[s] < 0
         side_x.append(List[Float32](length=max(side_count[s] * d if any_gathered and own else 1, 1), fill=0.0))
@@ -2191,6 +2214,21 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                 continue
             _ = xt_gather_f32(plan.glue, plan.x, side_rows[s], Int(columns.unsafe_ptr()), Int(side_x[s].unsafe_ptr()),
                               n, d, side_count[s], d)
+    # A PRECOMPUTED MATRIX (`MselSearchPlan.pairwise`, lane w1001): each side's rows at the columns of its fold's train rows,
+    # a block of its own whatever rows another side reads. Nothing for a search of no such candidate
+    var pair_x = List[List[Float32]](capacity=used * sides if any_pairwise else 0)
+    var pair_at = List[Int](length=max(used * sides, 1), fill=0)
+    var pair_cols = List[Int](length=max(used, 1), fill=0)
+    for s in range(used * sides if any_pairwise else 0):  # driver-loop: over the fold sides (one glue gather each)
+        var f = s // sides
+        pair_cols[f] = tr_n[f]
+        pair_x.append(List[Float32](length=max(side_count[s] * tr_n[f], 1), fill=0.0))
+        pair_at[s] = Int(pair_x[s].unsafe_ptr())
+        if side_count[s] > 0 and tr_n[f] > 0:
+            _ = xt_gather_f32(plan.glue, plan.x, side_rows[s], tr_at[f], pair_at[s], n, d, side_count[s], tr_n[f])
+    var pair_list = Int(pair_at.unsafe_ptr())
+    var pair_cols_at = Int(pair_cols.unsafe_ptr())
+    var pairwise_at = Int(plan.pairwise.unsafe_ptr()) if any_pairwise else 0
     var side_rows_at = Int(side_rows.unsafe_ptr())
     var side_count_at = Int(side_count.unsafe_ptr())
     var y_src = score_y
@@ -2289,7 +2327,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             var mask = plan.masks[c]
             if (mask & MEMBER_GIL_FREE) == 0:
                 all_free = False
-            run.add(p^, target, 0, tr_at[f], tr_n[f], 0, 0,
+            var paired = any_pairwise and plan.pairwise[c] != UInt8(0)  # (X[train][:, train], lane w1001)
+            run.add(p^, target, plan.weights, tr_at[f], tr_n[f], tr_at[f] if paired else 0, tr_n[f] if paired else 0,
                     UInt8(1) if (mask & MEMBER_CAN_TEST_ROWS) != 0 else UInt8(0),
                     UInt8(1) if (mask & MEMBER_BORROWS_FIT) != 0 else UInt8(0), _set_word(mask))
             if plan.given != 0 and not classifier and (mask & MEMBER_READS_Y_GIVEN) != 0:
@@ -2403,7 +2442,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                             imm dst_dtype, imm log_words, imm held_addr_at, imm held_count_at, imm k,
                             imm multi_cls, imm mheld_list, imm mlack_at, imm dst_counts_at, imm logs_at,
                             imm y_took_at, imm y_pin, imm score_k, imm side_bad_at, imm refusal_at, imm cand_masks_at,
-                            imm own_r2}:
+                            imm own_r2, imm pairwise_at, imm pair_list, imm pair_cols_at}:
             var v = t // sides
             var side = t % sides
             var started = perf_counter_ns()
@@ -2420,6 +2459,10 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                               _IntP(unsafe_from_address=side_count_at)[unsafe_offset=s], index, base_x, base_y, n, scope,
                               pin if route == SEARCH_ROWS_RESIDENT else 0, took_at + t,
                               y_pin if route == SEARCH_ROWS_RESIDENT else 0, y_took_at + t)
+            var d_of = d  # the columns this unit's calls read: X's, or the train rows' of a precomputed matrix
+            if pairwise_at != 0 and _U8P(unsafe_from_address=pairwise_at)[unsafe_offset=c] != UInt8(0):
+                place.x = _IntP(unsafe_from_address=pair_list)[unsafe_offset=s]
+                d_of = _IntP(unsafe_from_address=pair_cols_at)[unsafe_offset=s // sides]
             try:
                 var mfold = (u0 + v) % used
                 if (side_bad_at != 0 and _U8P(unsafe_from_address=side_bad_at)[unsafe_offset=mfold * 2 + side] != UInt8(0)
@@ -2432,13 +2475,13 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                 if member_score and mlacks:
                     # a multi-output fold lacking a class (lane mf-tail5): the
                     # member's predict mapped back, scored as its own score
-                    _F64P(unsafe_from_address=values_at)[unsafe_offset=t] = _multi_lacking_score(run_at, v, place, d, y_cols,
+                    _F64P(unsafe_from_address=values_at)[unsafe_offset=t] = _multi_lacking_score(run_at, v, place, d_of, y_cols,
                                                                                    mheld_list, mfold)
                     if side == 0:
                         _F64P(unsafe_from_address=secs_at)[unsafe_offset=t] = Float64(perf_counter_ns() - started) / 1e9
                     return
                 if member_score:
-                    _F64P(unsafe_from_address=values_at)[unsafe_offset=t] = _member_score(run_at, v, place, d, y_dtype, y_cols, score_k)
+                    _F64P(unsafe_from_address=values_at)[unsafe_offset=t] = _member_score(run_at, v, place, d_of, y_dtype, y_cols, score_k)
                     if side == 0:
                         _F64P(unsafe_from_address=secs_at)[unsafe_offset=t] = Float64(perf_counter_ns() - started) / 1e9
                     return
@@ -2450,7 +2493,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                     var buffer = _IntP(unsafe_from_address=pred_list)[unsafe_offset=at]
                     var dtype = _IntP(unsafe_from_address=out_dtypes_at)[unsafe_offset=c * nops + o]
                     # (lane w978: the class's own R^2 reads a float64 prediction as the member wrote it)
-                    var got = _respond(run_at, v, op, place, d, buffer, _IntP(unsafe_from_address=cap_list)[unsafe_offset=at],
+                    var got = _respond(run_at, v, op, place, d_of, buffer, _IntP(unsafe_from_address=cap_list)[unsafe_offset=at],
                                        dtype, narrow and not (own_r2 and dtype == MEMBER_F64), y_cols,
                                        _U8P(unsafe_from_address=logs_at)[unsafe_offset=o] != UInt8(0))
                     _IntP(unsafe_from_address=cols_list)[unsafe_offset=at] = got
@@ -2698,6 +2741,9 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     _ = len(ops)
     _ = len(log_bytes)  # read through `logs_at` by every wave above
     _ = len(rows_route)
+    _ = len(pair_x)  # (lane w1001) a precomputed matrix's blocks, addresses and widths
+    _ = len(pair_at)
+    _ = len(pair_cols)
     _ = len(side_x)  # the blocks were read through every wave above
     _ = len(side_y)
     _ = len(y_dst)
@@ -2796,7 +2842,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         run.scope = plan.scope
         # lane w965: a frozen classifier's classes need not be y's: no cover pass (it refused every such refit)
         run.skip_lacking = keeps or len(plan.kept) > 0
-        run.add(best^, fit_y, 0, 0, 0, 0, 0,
+        run.add(best^, fit_y, plan.weights, 0, 0, 0, 0,
                 UInt8(1) if (mask & MEMBER_CAN_TEST_ROWS) != 0 else UInt8(0),
                 UInt8(1) if (mask & MEMBER_BORROWS_FIT) != 0 else UInt8(0), _set_word(mask))
         if plan.given != 0 and not classifier and (mask & MEMBER_READS_Y_GIVEN) != 0:
