@@ -1790,8 +1790,9 @@ The same on every device. None of these needs a change of your code; a stored nu
 - **`clip_grad_norm_` takes any `norm_type`**: 1, infinity, minus infinity, 0 or any other number, as
   `torch.nn.utils.clip_grad_norm_`.
 - **`cross_entropy(reduction='none', return_grad=True)`** returns each row's gradient of its own loss beside the losses.
-- **`survival.add_covariate_to_timeline(overwrite=False)`** adds each column of `cv_values` to the covariate column of
-  `long_form` in the same place, as lifelines adds a change to the column of the same name.
+- **`survival.add_covariate_to_timeline(overwrite=False)`** adds each column of `cv_values` to the column of `long_form`
+  that has its name, as lifelines does: `cv_cols` gives that column's position, or -1 for a new covariate; without it the
+  covariate columns are taken in their order.
 - **`logistic_inference` takes a class-weighted or multinomial fit.** With more than two classes the results are those of
   statsmodels' `MNLogit`: a row for each regressor and a column for each class but the first. A `class_weight` weighs each
   record as statsmodels' `var_weights` does. `cov_type` and the l2 penalty work with both.

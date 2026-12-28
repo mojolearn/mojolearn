@@ -12,8 +12,9 @@ THE OPERATIONS (SURVIVAL_TV_OPERATIONS) and THE REQUEST of each (every address b
 buffers unless said; `n` rows):
   0 to_long_format            a: 0 duration (n), 1 start out (n), 2 stop out (n)                     i: 0 n
   1 add_covariate_to_timeline a: 0 long_form (n x c), 1 cv id (m), 2 cv time (m), 3 cv values (m x q),
+                              7 cv_cols (0 none)
                               i: 0 n, 1 c, 2 m, 3 q, 4 id_col, 5 start_col, 6 stop_col, 7 event_col,
-                              8 cumulative_sum, 9 add_enum, 10 overwrite                    f: 0 delay
+                              8 cumulative_sum, 9 add_enum, 10 overwrite, 25 cv_cols' count f: 0 delay
                               result: the RESULT of long_form (rows x c), covariates (rows x q), enum (rows)
   2 schoenfeld_residuals      a: 0 X (n x p), 1 start (n), 2 stop (n), 3 event (n), 4 weights (n; 0 none),
                               5 strata labels (n; 0 none), 6 params (p), 7 variance (p x p), 8 norm mean (p),
@@ -46,7 +47,7 @@ from core.native_descriptor_call import native_descriptor_report
 from survival.common import F64P, I32P, tasks_for
 from survival.cox import COX_EFRON, COX_BRESLOW
 from survival.cox_tv import CoxTvTable, encode_codes, cox_tv_concordance_host, par_copy64
-from survival.cox_tv_long import Timeline, to_long_format_columns, covariate_timeline
+from survival.cox_tv_long import Timeline, to_long_format_columns, covariate_timeline, timeline_names
 from survival.cox_tv_diag import (
     Schoenfeld, cox_schoenfeld_host, cox_ph_test_host, tv_path_bounds, tv_path_host, COX_PH_IDENTITY, COX_PH_KM,
 )
@@ -239,27 +240,28 @@ def survival_tv_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
         return 1
 
 
-def survival_tv_timeline_admit(q: _IntP) raises:
-    """Operation 1 with overwrite=False (both columns' entries): every change column has a covariate column to add to
-    (survival/cox_tv_long.mojo THE SUM); with cumulative_sum none is added."""
-    if q[unsafe_offset=10] != 0 or q[unsafe_offset=8] != 0:
-        return
-    var held = 0
-    for col in range(q[unsafe_offset=1]):  # small-loop(the long table's columns)
-        if (col != q[unsafe_offset=4] and col != q[unsafe_offset=5] and col != q[unsafe_offset=6]
-                and col != q[unsafe_offset=7]):
-            held += 1
-    if q[unsafe_offset=3] > held:
-        raise Error("ValueError: add_covariate_to_timeline: overwrite=False adds each column of cv_values to the covariate"
-            + " column of long_form in the same place; cv_values has " + String(q[unsafe_offset=3]) + " columns and long_form "
-            + String(held) + " covariates")
+def survival_tv_timeline_names(a: _IntP, q: _IntP) raises -> List[UInt64]:
+    """Operation 1's names (both columns' entries): the words of survival/cox_tv_long.mojo `timeline_names` with
+    overwrite=False, empty with overwrite=True, which reads no cv_cols and refuses one."""
+    if q[unsafe_offset=10] != 0:
+        if a[unsafe_offset=7] != 0:
+            raise Error("ValueError: add_covariate_to_timeline: cv_cols names the columns overwrite=False adds to; with "
+                + "overwrite=True the covariates output holds the changes")
+        return List[UInt64]()
+    var given = List[Float64]()
+    if a[unsafe_offset=7] != 0:
+        given = _copy(_f(a, 7), q[unsafe_offset=25])
+    return timeline_names(q[unsafe_offset=1], q[unsafe_offset=4], q[unsafe_offset=5], q[unsafe_offset=6],
+                          q[unsafe_offset=7], q[unsafe_offset=3], q[unsafe_offset=8] != 0, given)
 
 
 def _timeline_of(a: _IntP, q: _IntP, f: F64P) raises -> Timeline:
     """Operation 1: the split table (survival/cox_tv_long.mojo `covariate_timeline`)."""
-    survival_tv_timeline_admit(q)
-    return covariate_timeline(_f(a, 0), q[unsafe_offset=0], q[unsafe_offset=1], q[unsafe_offset=4], q[unsafe_offset=5], q[unsafe_offset=6], q[unsafe_offset=7], _f(a, 1), _f(a, 2), _f(a, 3), q[unsafe_offset=2], q[unsafe_offset=3],
-                              q[unsafe_offset=8] != 0, f[unsafe_offset=0], q[unsafe_offset=10] == 0)
+    var names = survival_tv_timeline_names(a, q)
+    var tl = covariate_timeline(_f(a, 0), q[unsafe_offset=0], q[unsafe_offset=1], q[unsafe_offset=4], q[unsafe_offset=5], q[unsafe_offset=6], q[unsafe_offset=7], _f(a, 1), _f(a, 2), _f(a, 3), q[unsafe_offset=2], q[unsafe_offset=3],
+                                q[unsafe_offset=8] != 0, f[unsafe_offset=0], Int(names.unsafe_ptr()) if len(names) > 0 else 0)
+    _ = len(names)  # read through its address above
+    return tl^
 
 
 def survival_tv_timeline(a: _IntP, q: _IntP, f: F64P) raises -> Int:

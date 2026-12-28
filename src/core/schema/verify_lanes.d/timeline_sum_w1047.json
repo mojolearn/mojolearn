@@ -6,5 +6,12 @@
    "arrays": [{"key": "long_form", "dtype": "F64", "rows": 2, "cols": 5, "data": [1, 0, 4, 0, 10, 1, 4, 10, 1, 20]}, {"key": "cv_id", "dtype": "F64", "rows": 3, "cols": 0, "data": [1, 1, 1]},
               {"key": "cv_time", "dtype": "F64", "rows": 3, "cols": 0, "data": [0, 2, 4]}, {"key": "cv_values", "dtype": "F64", "rows": 3, "cols": 1, "data": [1, 5, 7]}],
    "expect": [{"name": "long_form", "values": [1, 0, 2, 0, 11, 1, 2, 4, 0, 5, 1, 4, 10, 1, 27], "tolerance": 0}, {"name": "covariates", "values": [11, 5, 27], "tolerance": 0}],
-   "expect_source": "by hand, lifelines' rule (the two tables' values at each start added, a value one of them has not there counting 0): 10 + 1 at 0, 0 + 5 at 2, where no row of the table starts, 20 + 7 at 4; the intervals close at 2, 4 and 10, and the event is the last one's"}
+   "expect_source": "by hand, lifelines' rule (the two tables' values at each start added, a value one of them has not there counting 0): 10 + 1 at 0, 0 + 5 at 2, where no row of the table starts, 20 + 7 at 4; the intervals close at 2, 4 and 10, and the event is the last one's"},
+  {"lane": "identity.judged.timeline-sum-by-name", "function": "survival.add_covariate_to_timeline", "profile": "identity",
+   "note": "One subject on (0, 10] with two covariates, 100 in column 4 and 10 in column 5, and one change at the time 0 of two columns, 3 and 5: cv_cols = 5, -1 says the first has the name of column 5 and the second is new. Fault arm: w1047-timeline-replaces (3 for 13).",
+   "values": [{"key": "id_col", "kind": "int", "integer": 0}, {"key": "start_col", "kind": "int", "integer": 1}, {"key": "stop_col", "kind": "int", "integer": 2}, {"key": "event_col", "kind": "int", "integer": 3}, {"key": "overwrite", "kind": "bool", "integer": 0}],
+   "arrays": [{"key": "long_form", "dtype": "F64", "rows": 1, "cols": 6, "data": [1, 0, 10, 1, 100, 10]}, {"key": "cv_id", "dtype": "F64", "rows": 1, "cols": 0, "data": [1]},
+              {"key": "cv_time", "dtype": "F64", "rows": 1, "cols": 0, "data": [0]}, {"key": "cv_values", "dtype": "F64", "rows": 1, "cols": 2, "data": [3, 5]}, {"key": "cv_cols", "dtype": "I64", "rows": 2, "cols": 0, "data": [5, -1]}],
+   "expect": [{"name": "long_form", "values": [1, 0, 10, 1, 100, 13], "tolerance": 0}, {"name": "covariates", "values": [13, 5], "tolerance": 0}],
+   "expect_source": "by hand, lifelines' rule by name: column 4 has no change of its name and keeps 100, column 5 is 10 + 3 = 13, and the new covariate is the change's 5"}
  ]}

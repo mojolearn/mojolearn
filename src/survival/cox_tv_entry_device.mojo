@@ -30,7 +30,7 @@ from survival.common import F64P
 from survival.cox_tv_entry import (
     SURVIVAL_TV_ADDRESSES, SURVIVAL_TV_INTS, SURVIVAL_TV_FLOATS, SURVIVAL_TV_OP_LONG, SURVIVAL_TV_OP_TIMELINE,
     SURVIVAL_TV_OP_SCHOENFELD, SURVIVAL_TV_OP_PH_TEST, SURVIVAL_TV_OP_PATH, SURVIVAL_TV_OP_CONCORDANCE,
-    survival_tv_timeline_admit, survival_tv_path_check, survival_tv_path_codes, tv_concordance_table, tv_ties, tv_there,
+    survival_tv_timeline_names, survival_tv_path_check, survival_tv_path_codes, tv_concordance_table, tv_ties, tv_there,
     tv_long_fields, tv_timeline_fields, tv_schoenfeld_fields, tv_path_fields,
 )
 from survival.cox_tv import par_copy64
@@ -126,13 +126,15 @@ def survival_tv_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
         elif operation == SURVIVAL_TV_OP_TIMELINE:
             # lane gpu-gaps: on the device (survival/cox_tv_long_device.mojo, the host column's bodies over words);
             # was the host code of survival/cox_tv_long.mojo on this column
-            survival_tv_timeline_admit(q)
+            var names = survival_tv_timeline_names(a, q)
+            there &= 15  # (the four tables; int 25 is cv_cols' count here, no dtype word)
             var c = q[unsafe_offset=1]
             var qv = q[unsafe_offset=3]
             var kept = List[DeviceBuffer[DType.uint64]]()
             var rows = covariate_timeline_run(a[unsafe_offset=0], q[unsafe_offset=0], c, q[unsafe_offset=4], q[unsafe_offset=5], q[unsafe_offset=6], q[unsafe_offset=7], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], q[unsafe_offset=2], qv,
                                               q[unsafe_offset=8] != 0, f[unsafe_offset=0], -1, there, kept,
-                                              q[unsafe_offset=10] == 0)
+                                              Int(names.unsafe_ptr()) if len(names) > 0 else 0)
+            _ = len(names)  # read through its address above
             var fields = tv_timeline_fields()
             var answers = LentAnswers(there != 0)
             _kept_field(fields, answers, 0, [rows, c], kept, TL_BASE, rows * c)
