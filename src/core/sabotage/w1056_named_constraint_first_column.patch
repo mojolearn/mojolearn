@@ -1,11 +1,11 @@
---- a/gbdt/gbdt_fit_names.mojo
-+++ b/gbdt/gbdt_fit_names.mojo
-@@ -65,7 +65,7 @@
+--- a/core/member_fit_names.mojo
++++ b/core/member_fit_names.mojo
+@@ -42,7 +42,7 @@
          var at = -1
          for c in range(len(names)):  # small-loop(the fit's column names)
-             if names[c] == mono.keys[i]:
+             if names[c] == keys[i]:
 -                at = c
 +                at = 0  # SABOTAGE w1056-named-constraint-first-column: every named feature is read as the first column
                  break
          found.append(at)
-         if at < 0:
+         if at >= 0:

@@ -2082,6 +2082,14 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
     if split_fraction > 0.0:
         # the config's word is the count less one (gbdt/gbdt_schema.mojo `gbdt_learner_config`, lane w800)
         slot[].config.min_data_in_leaf = max(Int(max(_sk_fraction_rows(split_fraction, rows), 2.0)) - 1, 1)
+    if slot[].config.constraints.byte_length() > 0:
+        # (audit w1056a) a monotonic_cst list of another length than X's width, in scikit-learn's words
+        # (sklearn/utils/validation.py `_check_monotonic_cst`); the request's fifth word is the list's length, -1 for a
+        # dict. One length test a fit without constraints
+        var given = Int(String(slot[].config.constraints.split(" ")[4]))
+        if given >= 0 and given != cols:
+            raise Error("ValueError: monotonic_cst has shape (" + String(given) + ",) but the input data X has "
+                + String(cols) + " features.")
     var inter = Int(slot[].sk[_SK_W_INTERACTION])
     if inter != 0:
         # (lane w1049) interaction_cst 'pairwise' / 'no_interactions': the groups over this fit's features
@@ -2095,8 +2103,9 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
     if slot[].config.method_code < 0 and (slot[].config.loss == "MAE" or slot[].config.loss == "Quantile"):
         # (audit w1049a) the absolute error, the quantile loss and the Huber loss start from and give a leaf
         # scikit-learn's percentile of the class (gbdt/metrics/percentile_body.mojo): the linear one in a
-        # HistGradientBoosting leaf of unit weights, the lower one in every GradientBoosting leaf. (A fit with split
-        # constraints has its method set already.) Two compares once per fit
+        # HistGradientBoosting leaf of unit weights, the lower one in every GradientBoosting leaf. A fit with split
+        # constraints too (audit w1056a, gbdt/gbdt_config_run.mojo `gbdt_apply_constraints`: its leaves are not held to
+        # the bounds, as the reference's). Two compares once per fit
         slot[].config.method_code = LEAF_PERCENTILE_LINEAR if family == _SK_HGB else LEAF_PERCENTILE_LOWER
     if wfrac > 0.0 or decrease > 0.0:
         var total = Float64(rows)

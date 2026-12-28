@@ -175,12 +175,12 @@ from gbdt.host.gbdt_oracle import (
     _deterministic_sum_lanes,
     _estimate_leaves,
     _estimate_leaves_constrained,
-    _binary_block,
-    _half_byte_block,
+    _binary_block_n,
+    _half_byte_block_n,
     _logloss_search_pass,
     _logloss_value,
     _nan_token,
-    _one_byte_block,
+    _one_byte_block_n,
     gbdt_f32_token,
     gbdt_f64_token,
     gbdt_host_grid,
@@ -189,6 +189,9 @@ from gbdt.gpu_util.kernel.random_gen import advance_seed_k, next_normal_f
 # the device's leafwise score statements (lane gbdt-cpu-rest-4-ns)
 from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
     add_leaf_score,
+    bounded_candidate_gain,
+    bounded_child_masses,
+    bounded_parent_score,
     child_hessian_below,
     constrained_candidate_gain,
     constrained_child_masses,
@@ -198,6 +201,8 @@ from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
     monotone_child_bounds,
     monotone_gain_factor,
     monotone_sign_word,
+    rows_plane_bound,
+    rows_plane_quantum,
     soft_threshold_l1,
 )
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
@@ -210,6 +215,7 @@ from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     TAllowedRows,
     TSplitConstraints,
 )
+from gbdt.metrics.percentile_body import leaf_is_solved
 from gbdt.options.split_constraints_text import split_constraints_on_columns
 from gbdt.options.catboost_options import (
     SCORE_FUNCTION_COSINE,
@@ -243,8 +249,12 @@ from gbdt.host.gbdt_oracle_losses import (
     GBDT_LEAF_GRADIENT,
     GBDT_LEAF_NEWTON,
     GBDT_OBJ_CROSSENTROPY,
+    GBDT_OBJ_GAMMA,
     GBDT_OBJ_LOGLOSS,
+    GBDT_OBJ_MAE,
     GBDT_OBJ_PAIR_LOGIT,
+    GBDT_OBJ_POISSON,
+    GBDT_OBJ_QUANTILE,
     GBDT_OBJ_QUERY_RMSE,
     GBDT_OBJ_RMSE,
     GBDT_OBJ_YETI_RANK,
@@ -691,6 +701,41 @@ def _leafwise_gain_constrained(
     )
 
 
+def _leafwise_gain_bounded(
+    hist: HostF32Ptr,
+    hist_cells: Int,
+    part_stats: HostF32Ptr,
+    leaf: Int,
+    bin_feature_id: Int,
+    lambda_l2: Float32,
+    rows_scale: Float32,
+    rows_bound: Float32,
+    lower: Float32,
+    upper: Float32,
+    sign: Int32,
+    parent_score: Float32,
+    mut rejected: Bool,
+) -> Float32:
+    """One candidate of `compute_optimal_split_bounded_kernel`, after its
+    allowed-set test (the caller's): `leafwise_score_body`'s
+    `bounded_child_masses` then `bounded_candidate_gain`, the bodies the
+    device kernel calls (audit w1056a)."""
+    var leaf_base = leaf * 3 * hist_cells
+    var weight_left = Float32(0.0)
+    var weight_right = Float32(0.0)
+    if bounded_child_masses(
+        hist[unsafe_offset=leaf_base + bin_feature_id], part_stats[unsafe_offset=leaf * 3],
+        hist[unsafe_offset=leaf_base + 2 * hist_cells + bin_feature_id], part_stats[unsafe_offset=leaf * 3 + 2],
+        rows_scale, rows_bound, weight_left, weight_right,
+    ):
+        rejected = True
+        return Float32(0.0)
+    return bounded_candidate_gain(
+        weight_left, weight_right, hist[unsafe_offset=leaf_base + hist_cells + bin_feature_id],
+        part_stats[unsafe_offset=leaf * 3 + 1], parent_score, lambda_l2, lower, upper, sign, rejected,
+    )
+
+
 def _constrained_parent_host(
     part_stats: HostF32Ptr,
     leaf: Int,
@@ -719,7 +764,9 @@ def _constrained_parent_host(
         )
 
 
-def _score_leaves_constrained(
+def _score_leaves_constrained[
+    rows_rule: Bool
+](
     hist: List[Float32],
     hist_cells: Int,
     part_stats: List[Float32],
@@ -735,13 +782,22 @@ def _score_leaves_constrained(
     layout: CompressedIndexLayout,
     reg_alpha: Float32,
     max_delta_step: Float32,
+    rows_scale: Float32,
+    rows_bound: Float32,
     mut cons: _NsConstraintState,
     mut leaves: List[_NsLeaf],
 ):
     """`_score_leaves` with the constrained candidate (same units, same
     block walk, same reduce), then the device's
     `constraint_prospect_kernel`: for each visited leaf with a defined
-    winner, the bounds its children take, from the winning cell's sums."""
+    winner, the bounds its children take, from the winning cell's sums.
+
+    `rows_rule` (audit w1056a): scikit-learn's bounded search in its place
+    (`kernel/bounded_scores.mojo`'s two kernels): three planes, the rows the
+    third (`rows_scale` the tree's fixed-point multiplier, `rows_bound` the
+    least grid units a side holds; both unread otherwise)."""
+    comptime planes = 3 if rows_rule else 2
+    var is_root = len(leaves) == 1
     var n_visit = len(visit)
     var items = n_visit * argmax_blocks
     if items <= 0:
@@ -772,7 +828,7 @@ def _score_leaves_constrained(
     var factor_p = rebind[HostF32Ptr](cons.factor.unsafe_ptr())
     var sign_p = rebind[GbdtI32Ptr](cons.sign.unsafe_ptr())
 
-    def score_blocks(unit: Int) {imm units, imm items, imm argmax_blocks, imm hist_cells, imm lambda_l2, imm cosine, imm min_child_hessian, imm score_std_dev, imm level_seed, imm hist_p, imm part_p, imm visit_p, imm feat_p, imm gain_p, imm bin_p, imm lower_p, imm upper_p, imm factor_p, imm sign_p, imm allowed_p, imm n_features, imm reg_alpha, imm max_delta_step}:
+    def score_blocks(unit: Int) {imm units, imm items, imm argmax_blocks, imm hist_cells, imm lambda_l2, imm cosine, imm min_child_hessian, imm score_std_dev, imm level_seed, imm hist_p, imm part_p, imm visit_p, imm feat_p, imm gain_p, imm bin_p, imm lower_p, imm upper_p, imm factor_p, imm sign_p, imm allowed_p, imm n_features, imm reg_alpha, imm max_delta_step, imm rows_scale, imm rows_bound, imm is_root}:
         var item = unit
         while item < items:
             var leaf = visit_p[unsafe_offset=item // argmax_blocks]
@@ -784,10 +840,16 @@ def _score_leaves_constrained(
             # forms it once per thread (it was recomputed per candidate)
             var score_b = Float32(0.0)
             var denum_sqr_b = Float32(1e-10)
-            _constrained_parent_host(
-                part_p, leaf, lambda_l2, cosine, reg_alpha, max_delta_step,
-                lower_p[unsafe_offset=leaf], upper_p[unsafe_offset=leaf], score_b, denum_sqr_b,
-            )
+            comptime if rows_rule:
+                score_b = bounded_parent_score(
+                    part_p[unsafe_offset=leaf * planes + 1], part_p[unsafe_offset=leaf * planes], lambda_l2,
+                    lower_p[unsafe_offset=leaf], upper_p[unsafe_offset=leaf], is_root,
+                )
+            else:
+                _constrained_parent_host(
+                    part_p, leaf, lambda_l2, cosine, reg_alpha, max_delta_step,
+                    lower_p[unsafe_offset=leaf], upper_p[unsafe_offset=leaf], score_b, denum_sqr_b,
+                )
             var run = bx * GBDT_LEAFWISE_BLOCK
             while run < hist_cells:
                 for bf in range(run, min(hist_cells, run + GBDT_LEAFWISE_BLOCK)):
@@ -795,13 +857,21 @@ def _score_leaves_constrained(
                     if allowed_p[unsafe_offset=allowed_base + feature] == 0:
                         continue
                     var rejected = False
-                    var gain = _leafwise_gain_constrained(
-                        hist_p, hist_cells, part_p, leaf, bf, lambda_l2, cosine,
-                        min_child_hessian, score_std_dev, level_seed, feature,
-                        reg_alpha, max_delta_step, lower_p[unsafe_offset=leaf], upper_p[unsafe_offset=leaf],
-                        factor_p[unsafe_offset=leaf], sign_p[unsafe_offset=feature], score_b, denum_sqr_b,
-                        rejected,
-                    )
+                    var gain = Float32(0.0)
+                    comptime if rows_rule:
+                        gain = _leafwise_gain_bounded(
+                            hist_p, hist_cells, part_p, leaf, bf, lambda_l2, rows_scale, rows_bound,
+                            lower_p[unsafe_offset=leaf], upper_p[unsafe_offset=leaf],
+                            sign_p[unsafe_offset=feature], score_b, rejected,
+                        )
+                    else:
+                        gain = _leafwise_gain_constrained(
+                            hist_p, hist_cells, part_p, leaf, bf, lambda_l2, cosine,
+                            min_child_hessian, score_std_dev, level_seed, feature,
+                            reg_alpha, max_delta_step, lower_p[unsafe_offset=leaf], upper_p[unsafe_offset=leaf],
+                            factor_p[unsafe_offset=leaf], sign_p[unsafe_offset=feature], score_b, denum_sqr_b,
+                            rejected,
+                        )
                     if rejected:
                         continue
                     if gain > best_gain:
@@ -824,9 +894,9 @@ def _score_leaves_constrained(
         )
         if cell < 0:
             continue
-        var leaf_base = leaf * 2 * hist_cells
-        var part_weight = part_stats[leaf * 2]
-        var part_stat = part_stats[leaf * 2 + 1]
+        var leaf_base = leaf * planes * hist_cells
+        var part_weight = part_stats[leaf * planes]
+        var part_stat = part_stats[leaf * planes + 1]
         var weight_left = max(hist[leaf_base + cell], Float32(0.0))
         var weight_right = ftz(max(part_weight - weight_left, Float32(0.0)))
         var sum_left = hist[leaf_base + hist_cells + cell]
@@ -987,6 +1057,21 @@ def _leaf_drawn_rows[through_index: Bool](
     return drawn^
 
 
+def _fill_rows_plane(mut stats: List[Float32], n_rows: Int, unit: Float32):
+    """`rows_plane_kernel` on the host (audit w1056a): plane 2 of `stats`,
+    every row's one word, the rows split over the host workers. Once per tree
+    of a `rows_rule` fit, whose `stats` holds three planes."""
+    var units = max(_gbdt_units(n_rows, n_rows), 1)
+    var chunk = host_predict_chunk(n_rows, units)
+    var plane = Pointer(to=stats)
+
+    def rows(task: Int) {imm plane, imm chunk, imm n_rows, imm unit}:
+        for row in range(task * chunk, min(n_rows, (task + 1) * chunk)):  # native data loop (one task's rows)
+            plane[][2 * n_rows + row] = unit
+
+    host_parallelize(rows, units)
+
+
 def _grow_non_symmetric_tree[
     ns_variant: Int
 ](
@@ -1044,8 +1129,23 @@ def _grow_non_symmetric_tree[
     var p_off = List[Int](length=max_leaves, fill=0)
     var p_sz = List[Int](length=max_leaves, fill=0)
     p_sz[0] = n_rows
-    var hist = List[Float32](length=max_leaves * 2 * hist_cells, fill=Float32(0.0))
-    var part_stats = List[Float32](length=2 * max_leaves, fill=Float32(0.0))
+    # the search planes: the weight (or Hessian) and the gradient; three for a
+    # HistGradientBoosting fit under constraints, whose rows are the third
+    # (audit w1056a; the device's `stat_count`, kernel/bounded_scores.mojo)
+    var rows_rule = len(cons_spec) == 1 and cons_spec[0].rows_rule
+    var planes = 3 if rows_rule else 2
+    var rows_bound = Float32(0.0)
+    if rows_rule:
+        if not lossguide or cosine:
+            raise Error(
+                "_grow_non_symmetric_tree: the bounded search of"
+                " HistGradientBoosting is Lossguide's, under an L2 score"
+            )
+        var quantum = rows_plane_quantum(n_rows)
+        rows_bound = rows_plane_bound(params.min_child_hessian, quantum)
+        _fill_rows_plane(stats, n_rows, quantum / fixed_scale)
+    var hist = List[Float32](length=max_leaves * planes * hist_cells, fill=Float32(0.0))
+    var part_stats = List[Float32](length=planes * max_leaves, fill=Float32(0.0))
     var leaves = List[_NsLeaf]()
     leaves.append(_fresh_leaf(n_rows))
     var parent_of = List[Int]()
@@ -1123,8 +1223,8 @@ def _grow_non_symmetric_tree[
         # the IDENTICAL zero pass over every compute slot (`:1384-1416`)
         for i in range(len(plan.compute_ids)):
             var slot = Int(plan.compute_ids[i])
-            for c in range(2 * hist_cells):
-                hist[slot * 2 * hist_cells + c] = Float32(0.0)
+            for c in range(planes * hist_cells):
+                hist[slot * planes * hist_cells + c] = Float32(0.0)
 
         if len(non_zero) > 0:
             var compute = List[Int]()
@@ -1138,26 +1238,26 @@ def _grow_non_symmetric_tree[
                 for k in range(blk.count()):
                     total += Int(blk.folds[k])
                 if blk.policy == POLICY_BINARY:
-                    _binary_block(
-                        blk, block_first_bin, hist_cells, compute, depth_arg,
+                    _binary_block_n(
+                        blk, block_first_bin, hist_cells, planes, compute, depth_arg,
                         p_off, p_sz, row_index, stats, cindex, n_rows,
                         fixed_scale, hist,
                     )
                 elif blk.policy == POLICY_HALF_BYTE:
-                    _half_byte_block(
-                        blk, block_first_bin, hist_cells, compute, depth_arg,
+                    _half_byte_block_n(
+                        blk, block_first_bin, hist_cells, planes, compute, depth_arg,
                         p_off, p_sz, row_index, stats, cindex, n_rows,
                         fixed_scale, hist,
                     )
                 elif blk.policy == POLICY_ONE_BYTE:
-                    _one_byte_block(
-                        blk, block_first_bin, hist_cells, compute, p_off, p_sz,
+                    _one_byte_block_n(
+                        blk, block_first_bin, hist_cells, planes, compute, p_off, p_sz,
                         row_index, stats, cindex, layout, n_rows, fixed_scale,
                         hist,
                     )
                 block_first_bin += total
             # the device scan kernel's body over the built set (`_scan_histograms`, `:1485-1500`)
-            _scan_histograms(hist, hist_cells, 2, compute, layout, n_features)
+            _scan_histograms(hist, hist_cells, planes, compute, layout, n_features)
 
         # the device subtraction kernel's body over the pairs (`_subtract_histograms`, `:1507-1556`)
         # (a pair's larger sibling is written by that pair alone, and no
@@ -1168,7 +1268,7 @@ def _grow_non_symmetric_tree[
             pair_from.append(Int(plan.subtract_from[j]))
             pair_what.append(Int(plan.subtract_what[j]))
         _subtract_histograms(
-            hist, hist_cells, pair_from, pair_what, len(pair_from)
+            hist, hist_cells, pair_from, pair_what, len(pair_from), planes
         )
 
         # `allUpdatedLeaves` (`:1562-1566`)
@@ -1186,10 +1286,10 @@ def _grow_non_symmetric_tree[
         if len(visit) > 0:
             # the partition stats, every leaf (`:1617-1652`)
             var level_stats = _partition_stats_level(
-                stats, n_rows, 2, GBDT_PARTITION_CHUNKS, p_off, p_sz,
+                stats, n_rows, planes, GBDT_PARTITION_CHUNKS, p_off, p_sz,
                 len(leaves),
             )
-            for i in range(2 * len(leaves)):
+            for i in range(planes * len(leaves)):
                 part_stats[i] = level_stats[i]
             if lossguide and len(visit) > 2:
                 raise Error(
@@ -1204,12 +1304,22 @@ def _grow_non_symmetric_tree[
             # (`:2001-2004`): the terminal flags, in the two instantiations
             # that can reject a candidate
             comptime if cons_full:
-                _score_leaves_constrained(
-                    hist, hist_cells, part_stats, visit, lambda_l2, cosine,
-                    params.min_child_hessian, noise, level_seed,
-                    argmax_blocks, bf_feature, bf_bin, layout,
-                    cons_alpha, cons_delta, cons_state[0], leaves,
-                )
+                if rows_rule:
+                    _score_leaves_constrained[True](
+                        hist, hist_cells, part_stats, visit, lambda_l2, cosine,
+                        params.min_child_hessian, noise, level_seed,
+                        argmax_blocks, bf_feature, bf_bin, layout,
+                        cons_alpha, cons_delta, fixed_scale, rows_bound,
+                        cons_state[0], leaves,
+                    )
+                else:
+                    _score_leaves_constrained[False](
+                        hist, hist_cells, part_stats, visit, lambda_l2, cosine,
+                        params.min_child_hessian, noise, level_seed,
+                        argmax_blocks, bf_feature, bf_bin, layout,
+                        cons_alpha, cons_delta, fixed_scale, rows_bound,
+                        cons_state[0], leaves,
+                    )
                 if params.min_child_hessian >= Float32(0.0) or cons_shaping:
                     for i in range(len(visit)):  # driver-loop: over the visited leaves (terminal flags for rejected leaves)
                         if not leaves[visit[i]].best_defined:
@@ -1271,7 +1381,7 @@ def _grow_non_symmetric_tree[
                 l_value.append(UInt32(Int(leaves[left_id].best_bin)) << sfeat.shift)
                 l_one_hot[i] = 1 if sfeat.one_hot_feature else 0
             _split_leaves(
-                cindex, n_rows, hist_cells, 2, to_split, right_ids,
+                cindex, n_rows, hist_cells, planes, to_split, right_ids,
                 l_word_base, l_field, l_value, l_one_hot, row_index, stats,
                 p_off, p_sz, hist,
             )
@@ -1978,7 +2088,10 @@ def _ns_fit_loop[count_drawn: Bool](
     var cursors = List[List[Float32]]()
     for _ in range(perm_count):  # driver-loop: over the permutations (one cursor each)
         cursors.append(List[Float32](length=n_rows, fill=Float32(start)))
-    var stats = List[Float32](length=2 * n_rows, fill=Float32(0.0))
+    # (audit w1056a) a HistGradientBoosting fit under constraints: the rows
+    # are a plane more, which the tree's search writes
+    var rows_rule = len(split_constraints) == 1 and split_constraints[0].rows_rule
+    var stats = List[Float32](length=(3 if rows_rule else 2) * n_rows, fill=Float32(0.0))
     var mse_blocks = (n_rows + GBDT_MSE_BLOCK - 1) // GBDT_MSE_BLOCK
     var fv_part = List[Float32](length=mse_blocks, fill=Float32(0.0))
     var mag_part = List[Float32](length=2 * mse_blocks, fill=Float32(0.0))
@@ -2078,18 +2191,41 @@ def _ns_fit_loop[count_drawn: Bool](
         # column's facts. This driver is the non-symmetric one with one
         # output; both iteration counts of this column are the request's
         # leaf_estimation_iterations and both must be 1 for reg_alpha.
-        split_constraints[0].check_fit(
-            n_features,
-            True,
-            objective == GBDT_OBJ_RMSE
-            or objective == GBDT_OBJ_LOGLOSS
-            or objective == GBDT_OBJ_CROSSENTROPY,
-            params.loss.method == GBDT_LEAF_NEWTON,
-            params.loss.method == GBDT_LEAF_GRADIENT,
-            newton,
-            base.leaf_estimation_iterations == 1
-            and params.loss.iterations == 1,
-        )
+        if rows_rule:
+            # `check_split_constraints_fit`'s facts for these fits
+            split_constraints[0].check_rows_fit(
+                n_features,
+                params.policy == GBDT_HOST_GROW_LOSSGUIDE,
+                params.score_function == GBDT_HOST_SCORE_NEWTON_L2
+                and params.loss.method == GBDT_LEAF_NEWTON
+                and (
+                    objective == GBDT_OBJ_RMSE
+                    or objective == GBDT_OBJ_LOGLOSS
+                    or objective == GBDT_OBJ_POISSON
+                    or objective == GBDT_OBJ_GAMMA
+                ),
+                params.score_function == SCORE_FUNCTION_L2
+                and leaf_is_solved(params.loss.method)
+                and (objective == GBDT_OBJ_MAE or objective == GBDT_OBJ_QUANTILE),
+            )
+            if bootstrap_on:
+                raise Error("the bounded search of HistGradientBoosting runs without a bootstrap")
+            # a loss of solved leaves takes its percentiles whatever the
+            # bounds, as scikit-learn's `_update_leaves_values`
+            leaf_constrained = not leaf_is_solved(params.loss.method)
+        else:
+            split_constraints[0].check_fit(
+                n_features,
+                True,
+                objective == GBDT_OBJ_RMSE
+                or objective == GBDT_OBJ_LOGLOSS
+                or objective == GBDT_OBJ_CROSSENTROPY,
+                params.loss.method == GBDT_LEAF_NEWTON,
+                params.loss.method == GBDT_LEAF_GRADIENT,
+                newton,
+                base.leaf_estimation_iterations == 1
+                and params.loss.iterations == 1,
+            )
         leaf_cons_signed = split_constraints[0].has_monotone()
         leaf_cons_alpha = split_constraints[0].reg_alpha
         leaf_cons_delta = split_constraints[0].max_delta_step

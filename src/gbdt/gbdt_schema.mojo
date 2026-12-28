@@ -721,14 +721,35 @@ def _sk_monotone(mono: SchemaValue) -> Bool:
     position or of a dict by column name (a dict keyed by numbers is refused, `_sk_refusals`). Total."""
     if mono.kind == SCHEMA_VALUE_NONE or mono.kind == SCHEMA_VALUE_TEXT:
         return False
-    var first = 0
     var count = len(mono.numbers)
     if mono.kind == SCHEMA_VALUE_DICT:
         count = min(len(mono.keys), len(mono.numbers))
-    for k in range(first, count):  # small-loop(the constraints of one parameter value, once per construction or fit)
+    for k in range(count):  # small-loop(the constraints of one parameter value, once per construction or fit)
         if mono.numbers[k] != 0.0:
             return True
     return False
+
+
+def _sk_rows_rule(e: SchemaEstimator, finals: List[SchemaValue]) -> Bool:
+    """(audit w1056a) Whether this fit is grown by scikit-learn's own constrained search
+    (gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo, "SCIKIT-LEARN'S BOUNDED CALCER"): a
+    HistGradientBoosting fit with a monotone constraint, of any loss (binary for the classifier), or with
+    interaction_cst under a loss the learner's other constrained search does not carry. Its children's values and gains
+    are Newton steps of the summed Hessians, its min_samples_leaf counts rows, whatever their weights. Total."""
+    if _sk_family(e) != _SK_HGB:
+        return False
+    if _sk_monotone(_host_value(e, finals, "monotonic_cst")):
+        return True
+    var loss = _host_value(e, finals, "loss")
+    return (not _is_none(_host_value(e, finals, "interaction_cst"))
+            and not (_is(loss, "squared_error") or _is(loss, "log_loss")))
+
+
+def _sk_solved_leaves(loss: SchemaValue) -> Bool:
+    """The losses whose leaf is a percentile of its residuals (scikit-learn's not differentiable ones): their Hessian
+    is 1, a row's weight, and the reference replaces the searched leaf values, bounds and all, by the percentile
+    (gradient_boosting.py `_update_leaves_values`)."""
+    return _is(loss, "absolute_error") or _is(loss, "quantile")
 
 
 def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
@@ -828,6 +849,9 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
                 + "GradientBoosting(cat_features=...) encodes categories by ordered target statistics, "
                 + "GradientBoosting(one_hot_features=...) splits one category from the rest.")
         var mono = _host_value(e, finals, "monotonic_cst")
+        if mono.kind == SCHEMA_VALUE_TEXT:
+            # (audit w1056a) the text form is the booster's (XGBoost's "(1,0,-1)"); this class refuses it, as its own
+            raise Error(_sk_text(e, "monotonic_cst", "an array-like, an instance of 'dict' or None", mono))
         if mono.kind == SCHEMA_VALUE_DICT and len(mono.keys) == 0 and len(mono.numbers) > 0:
             # (lane w1056) a dict keyed by column NAMES is served: resolved at the fit from its feature names
             # (core/member_fit_names.mojo). scikit-learn's dict has no other keys: one keyed by numbers names no column
@@ -841,13 +865,29 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
                     # scikit-learn's words (`_check_monotonic_cst`), before the learner's own of the same rule
                     raise Error("ValueError: monotonic_cst['" + mono.keys[i] + "'] must be either -1, 0 or 1. Got "
                         + _repr(_whole_value(cst)) + ".")
-        if _sk_monotone(mono) and (classifier or not _is(loss, "squared_error")):
-            # (lane w1056) said by name: the learner's bounded search holds a child's row bound and its value bounds
-            # in one plane, which is the rows' weight under the squared error only. It was refused in the learner's
-            # words about a score function this class does not have
-            raise Error("NotImplementedError: monotonic_cst is implemented on HistGradientBoostingRegressor(loss="
-                + "'squared_error') only: the bounded split search is not built for " + e.name + " with loss="
-                + _repr(loss) + ". Leave monotonic_cst None, or every constraint 0.")
+        if mono.kind == SCHEMA_VALUE_NUMBERS or mono.kind == SCHEMA_VALUE_ARRAY:
+            # (audit w1056a) scikit-learn's words for a list (`_check_monotonic_cst`: the other values, sorted, each
+            # once); they were the learner's, which name another parameter
+            var other = List[Float64]()
+            for i in range(len(mono.numbers)):  # small-loop(the constraints of one parameter value, once per fit)
+                var cst = mono.numbers[i]
+                if cst == -1.0 or cst == 0.0 or cst == 1.0:
+                    continue
+                var pos = 0
+                while pos < len(other) and other[pos] < cst:  # small-loop(the refused values)
+                    pos += 1
+                if pos < len(other) and other[pos] == cst:
+                    continue
+                other.insert(pos, cst)
+            if len(other) > 0:
+                var listed = String("[")
+                for i in range(len(other)):  # small-loop(the refused values, refusal words only)
+                    listed += (", " if i > 0 else "") + _repr(_whole_value(other[i]))
+                raise Error("ValueError: monotonic_cst must be an array-like of -1, 0 or 1. Observed values: "
+                    + listed + "].")
+        # (audit w1056a) every loss of the regressor and the binary classifier take a monotone constraint, as
+        # scikit-learn's (`_sk_rows_rule`); more than two classes are refused at the fit in its words
+        # (gbdt/gbdt_member.mojo `_sk_fit_config`)
         # (lane w1049) interaction_cst 'pairwise' and 'no_interactions' are served: their groups are made at the fit,
         # which knows the feature count (`_sk_learner`, `_sk_words`, gbdt/gbdt_member.mojo `_sk_interaction_text`)
         if classifier:
@@ -949,12 +989,15 @@ def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaVal
             v[_INTER] = inter.copy()
     var leaf = _sk_leaf_count(_host_value(e, finals, "min_samples_leaf"))
     v[_SCORE] = _text("L2")
-    if family == _SK_HGB and _sk_monotone(_host_value(e, finals, "monotonic_cst")):
-        # (lane w1056) a monotone fit's value bounds are Newton steps, so the learner takes them under the Newton score
-        # only (R36); under the squared error, the one loss `_sk_refusals` lets through, a row's Hessian is its weight
-        # and the two scores hold the same sums. With "L2" every monotone fit of this pair was refused in the
-        # learner's words ("monotone_constraints requires score_function 'NewtonL2'")
-        v[_SCORE] = _text("NewtonL2")
+    if _sk_rows_rule(e, finals):
+        # (lane w1056, audit w1056a) scikit-learn's bounded search: the search plane is the summed Hessian of the loss
+        # ("NewtonL2"; under the squared error a row's Hessian is its weight), and the summed weight where the Hessian
+        # is 1 ("L2": the losses of a solved leaf). A split must have a gain above 0 (splitting.pyx: `gain >
+        # self.min_gain_to_split`), which a bounded split need not have. Nothing here for a fit without a constraint:
+        # its score, its gains and its bits are what they were
+        if not _sk_solved_leaves(loss):
+            v[_SCORE] = _text("NewtonL2")
+        v[_GAIN] = _float_value(0.0)
     if leaf > 1.0:
         # under the first-order score each row enters a child's bound with its weight: the row count unweighted
         v[_HESSIAN] = _float_value(leaf)
@@ -1128,7 +1171,8 @@ def _constraint_sign(value: SchemaValue) raises -> Int:
 
 def _constraint_request(mono: SchemaValue, inter: SchemaValue, reg_alpha: Float64, max_delta_step: Float64,
                         monotone_penalty: Float64) raises -> SplitConstraintsRequest:
-    """DOOR:335 `gbdt_constraint_request` over the C value forms (module note), names standing as column 0."""
+    """DOOR:335 `gbdt_constraint_request` over the C value forms (module note), names standing as a column no table
+    has (`_constraint_feature`)."""
     var r = SplitConstraintsRequest()
     r.reg_alpha = reg_alpha
     r.max_delta_step = max_delta_step
@@ -1277,8 +1321,8 @@ def _ordered_facts(v: List[SchemaValue], grow: SchemaValue, score: SchemaValue, 
 
 
 def _gbdt_check_constraints(v: List[SchemaValue], constraints: SplitConstraintsRequest, monotone: Bool,
-                            symmetric: Bool, score: SchemaValue) raises:
-    """R36, DOOR:1750 `_gbdt_check_constraints`, in its order and words."""
+                            symmetric: Bool, score: SchemaValue, rows_rule: Bool) raises:
+    """R36, DOOR:1750 `_gbdt_check_constraints`, in its order and words. `rows_rule`: `gbdt_store`'s."""
     ref how = v[_MONO_METHOD]
     if not _is_none(how) and not _is(how, "basic"):
         if _is(how, "intermediate") or _is(how, "advanced"):
@@ -1312,7 +1356,7 @@ def _gbdt_check_constraints(v: List[SchemaValue], constraints: SplitConstraintsR
         raise Error("ValueError: mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "
             + "max_delta_step require leaf_estimation_method 'Newton' or 'Gradient' (None "
             + "resolves to 'Newton'), got " + _repr(method))
-    if monotone:
+    if monotone and not rows_rule:
         if not (_is(score, "NewtonL2") or _is(score, "NewtonCosine")):
             raise Error("ValueError: mojolearn: monotone_constraints requires score_function 'NewtonL2' or "
                 + "'NewtonCosine' (the value bounds are Newton steps), got " + _repr(score)
@@ -1418,10 +1462,12 @@ def _settings_not_negative(v: List[SchemaValue]) raises:
             raise Error("ValueError: mojolearn: " + names[counts[i]] + " must be >= 0 when given, got " + _str(value))
 
 
-def gbdt_store(v: List[SchemaValue], sk: Bool = False) raises:
+def gbdt_store(v: List[SchemaValue], sk: Bool = False, rows_rule: Bool = False) raises:
     """The constructor's refusals R1-R36 over the learner's values, in DOOR:1839 `_gbdt_store`'s order and words
     (afam1-c-gbdt-rules.md). Stores nothing: the values are the named state's own. `sk`: the values are one of the
-    four scikit-learn classes' (`_sk_learner`), whose two own losses (`_sk_only_loss`) pass R1 and R18."""
+    four scikit-learn classes' (`_sk_learner`), whose two own losses (`_sk_only_loss`) pass R1 and R18. `rows_rule`
+    (`_sk_rows_rule`): their constraints run in scikit-learn's bounded search, which carries every loss
+    HistGradientBoosting has and counts rows, so the losses of R7 and R23 and the score of R36 are not asked."""
     ref loss = v[_LOSS]
     var sk_loss = sk and _sk_only_loss(loss)
     if not sk_loss and not _in(loss, _losses()):
@@ -1438,7 +1484,8 @@ def gbdt_store(v: List[SchemaValue], sk: Bool = False) raises:
     var constraints = _constraint_request(v[_MONO], v[_INTER], reg_alpha, max_delta_step, monotone_penalty)  # R6
     var monotone = len(constraints.monotone_features) > 0
     var kind = _request_kind(constraints)
-    if kind != _CONSTRAINT_NONE and not (_is(loss, "RMSE") or _is(loss, "Logloss") or _is(loss, "CrossEntropy")):
+    if kind != _CONSTRAINT_NONE and not rows_rule and not (
+            _is(loss, "RMSE") or _is(loss, "Logloss") or _is(loss, "CrossEntropy")):
         raise Error("ValueError: mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "  # R7 :1874
             + "max_delta_step support loss_function 'RMSE', 'Logloss' and 'CrossEntropy', got loss_function=" + _repr(loss))
     var grow = _grow_resolved(v[_GROW], kind)
@@ -1543,7 +1590,7 @@ def gbdt_store(v: List[SchemaValue], sk: Bool = False) raises:
         # sample weight, its row count unweighted (gbdt/options/child_hessian.mojo): any loss; under a Newton score
         # the weighted Hessian, for the losses whose Hessian the kernels store there
         var newton_score = _is(score, "NewtonL2") or _is(score, "NewtonCosine")
-        if newton_score and not (_is(loss, "RMSE") or _is(loss, "Logloss") or _is(loss, "CrossEntropy") or lightgbm_rank):
+        if newton_score and not rows_rule and not (_is(loss, "RMSE") or _is(loss, "Logloss") or _is(loss, "CrossEntropy") or lightgbm_rank):
             raise Error("ValueError: mojolearn: min_child_weight supports RMSE, Logloss, CrossEntropy, lambdarank and rank_xendcg")
     if not _in(v[_NAN_MODE], _nan_modes()):  # R24 :2008
         raise Error("ValueError: mojolearn: nan_mode must be one of " + _NAN_REPR + ", got " + _repr(v[_NAN_MODE]))
@@ -1626,7 +1673,7 @@ def gbdt_store(v: List[SchemaValue], sk: Bool = False) raises:
         if fraction < 1.0:
             raise Error("ValueError: mojolearn: max_ctr_complexity above 1 is not available with "
                 + "feature_fraction below 1")
-    _gbdt_check_constraints(v, constraints, monotone, symmetric, score)  # R36 :2111
+    _gbdt_check_constraints(v, constraints, monotone, symmetric, score, rows_rule)  # R36 :2111
 
 
 # ---------------------------------------------------------------- the packer (DOOR:536 `gbdt_config`)
@@ -1650,10 +1697,11 @@ def _tri_word(v: SchemaValue) -> Int:
     return 1 if _truthy(v) else 0
 
 
-def gbdt_learner_config(v: List[SchemaValue]) -> GbdtConfig:
+def gbdt_learner_config(v: List[SchemaValue], rows_rule: Bool = False) -> GbdtConfig:
     """DOOR:536 `gbdt_config(fields, model, texts=True)` over the learner's values: the member's config, in the
     door's order. Total: a value its stage refuses packs a value the member accepts (the refusal comes at that
-    stage); a constraint's column name stands as column 0 (refused at the fit: `gbdt_names_hook`)."""
+    stage); a constraint's column name stands as a column no table has (`_constraint_feature`). `rows_rule`
+    (`_sk_rows_rule`): the constraints run in scikit-learn's bounded search, which the request says."""
     var c = GbdtConfig()
     ref loss = v[_LOSS]
     var reg_alpha = 0.0 if _is_none(v[_REG_ALPHA]) else _float_or(v[_REG_ALPHA], 0.0)
@@ -1667,6 +1715,7 @@ def gbdt_learner_config(v: List[SchemaValue]) -> GbdtConfig:
                 0.0 if _is_none(v[_MONO_PENALTY]) else _float_or(v[_MONO_PENALTY], 0.0))
         except:
             request = SplitConstraintsRequest()
+    request.rows_rule = rows_rule
     var kind = _request_kind(request)
     c.loss = loss.text.copy() if loss.kind == SCHEMA_VALUE_TEXT else String("RMSE")
     var grow = _grow_resolved(v[_GROW], kind)
@@ -1850,9 +1899,10 @@ def gbdt_learner_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mu
                 raise Error("NotImplementedError: mojolearn: rsm draws features at each split selection, which is not "
                     + "built; feature_fraction draws them once a tree")
         v = _learner(e, finals)
+    var rows_rule = sk and _sk_rows_rule(e, finals)
     if validate:
-        gbdt_store(v, sk)
-    var config = gbdt_learner_config(v)
+        gbdt_store(v, sk, rows_rule)
+    var config = gbdt_learner_config(v, rows_rule)
     _put_words(words, e.kind, config)
     if sk:
         _sk_words(e, finals, words)
