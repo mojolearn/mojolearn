@@ -226,7 +226,7 @@ def op_ets_forecast_forms(t: Int, a: Args):
 
 
 def op_ets_interval_forms(t: Int, a: Args):
-    """`op_ets_interval` of series that each have a form (i7, i8 and i9 are read from it): the same arguments, the
+    """`op_ets_interval` of series that each have a form, which says what i7, i8 and i9 say there: the same arguments, the
     seasonal and final states' rows as wide as the season m asked (i2) for every series."""
     var form = Int(ld(a.p1, t * 10 + ETS_INFO_FORM))
     var err = ets_form_error(form)
