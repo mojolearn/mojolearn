@@ -35,7 +35,6 @@ from survival.w64 import (
 from core.soft_f64 import sf64_from_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
-from core.native_string import unsafe_string_from_utf8_cstr
 
 #: the float32 table, on either column
 comptime TvTableP = MutPointer[Float32, MutAnyOrigin]
@@ -244,17 +243,14 @@ struct _Reader(Movable):
         var first = self.peek()
         if not ((first >= 65 and first <= 90) or (first >= 97 and first <= 122) or first == 95):
             return String("")
-        var made = List[UInt8]()
+        var made = String("")
         while self.at < len(self.text):  # small-loop(the letters of one name)
             var b = Int(self.text[self.at])
             if not ((b >= 65 and b <= 90) or (b >= 97 and b <= 122) or (b >= 48 and b <= 57) or b == 95 or b == 46):
                 break
-            made.append(self.text[self.at])
+            made += chr(b)  # an ASCII letter, digit, _ or .
             self.at += 1
-        made.append(UInt8(0))
-        var name = unsafe_string_from_utf8_cstr(made.unsafe_ptr())  # NUL-ended ASCII letters, copied
-        _ = len(made)
-        return name^
+        return made^
 
     def column(mut self, role: List[Int]) raises -> Int:
         """A column's name x<k>, a column of the table without a role."""

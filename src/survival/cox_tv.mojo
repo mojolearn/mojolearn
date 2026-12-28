@@ -54,7 +54,7 @@ from std.math import inf, nan, sqrt
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
-from survival.common import F64P, I32P, WP, mul, logd, expd, tasks_for, sort_ids, segments
+from survival.common import F64P, I32P, mul, logd, expd, tasks_for, sort_ids, segments
 from survival.scan import I8P, flag_starts32
 from survival.run import (
     CoxFitRequest, CoxPredictRequest, Words, COX_OUT_LOGLIK, COX_OUT_LL_NULL, COX_OUT_EVENTS, COX_OUT_ITERATIONS,

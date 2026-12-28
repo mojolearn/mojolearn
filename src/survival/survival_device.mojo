@@ -1700,7 +1700,7 @@ def dev_sandwich_rows(ctx: DeviceContext, var rr: DeviceBuffer[DType.uint64], n:
         ctx.enqueue_function[k_identity_u32](
             sorter.vals.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
-        sorter.then_codes(ctx, cl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n_clusters)
+        sorter.then_codes(ctx, _dp(cl), n_clusters)
         var cres = surv_new_w(ctx, n * p)
         var cflags = _new_b(ctx, n)
         ctx.enqueue_function[k_cox_cluster_gather](

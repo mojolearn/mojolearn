@@ -18,8 +18,7 @@ CoxTimeVaryingFitter (survival/cox_tv_formula.mojo) against answers derived here
 from std.math import log, abs
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from survival.common import F64P
-from survival.w64 import W_ZERO, f2w, w2f, wp, ip
+from survival.w64 import W_ZERO, f2w, w2f, words_of, ids_of
 from survival.cox import tri_count, tri_index
 from survival.cox_baseline import (
     cb_row_body, cb_time_body, cb_time_width, cb_basis_body, cb_knot_body, cb_knot_rows, cb_median_body,
@@ -40,9 +39,8 @@ def _row(model: Int, i: Int, z: List[Float64], time: List[Float64], k: Int, code
     var big_p = len(b)
     var width = 1 + big_p + tri_count(big_p)
     var words = List[Float64](length=2 * width, fill=0.0)
-    cb_row_body(i, model, wp(Int(z.unsafe_ptr())), 2, wp(Int(time.unsafe_ptr())), k, ip(Int(codes.unsafe_ptr())), True,
-                wp(Int(e.unsafe_ptr())), wp(Int(w.unsafe_ptr())), wp(Int(b.unsafe_ptr())), big_p, width,
-                wp(Int(words.unsafe_ptr())))
+    cb_row_body(i, model, words_of(z), 2, words_of(time), k, ids_of(codes), True, words_of(e), words_of(w), words_of(b),
+                big_p, width, words_of(words))
     var row = List[Float64](length=width, fill=0.0)
     for q in range(width):  # small-loop(one row)
         row[q] = words[i * width + q]
@@ -58,8 +56,7 @@ def _check_model(model: Int, k: Int, knots: List[Float64], phi: List[Float64]) r
     var codes: List[Int32] = [Int32(1), Int32(0)]
     var time = List[Float64](length=2 * cb_time_width(k), fill=0.0)
     for i in range(2):  # small-loop(two rows)
-        cb_time_body(i, model, wp(Int(t.unsafe_ptr())), wp(Int(entry.unsafe_ptr())), True, wp(Int(knots.unsafe_ptr())), k,
-                     wp(Int(time.unsafe_ptr())))
+        cb_time_body(i, model, words_of(t), words_of(entry), True, words_of(knots), k, words_of(time))
     _ = len(t)
     _ = len(entry)
     var b: List[Float64] = [0.2, -0.3, phi[0]]
@@ -96,7 +93,7 @@ def test_derivatives() raises:
 
 def test_basis() raises:
     var knots: List[Float64] = [0.0, 1.0, 3.0]
-    var kw = wp(Int(knots.unsafe_ptr()))
+    var kw = words_of(knots)
     var value = W_ZERO
     var slope = W_ZERO
     cb_basis_body(2, f2w(2.0), kw, 3, value, slope)
@@ -115,7 +112,7 @@ def test_percentiles() raises:
     var ids: List[Int32] = [Int32(0), Int32(1), Int32(2), Int32(3)]
     var dst = List[Float64](length=4, fill=0.0)
     for j in range(2):  # small-loop(two knots)
-        cb_knot_body(j, 2, 4, wp(Int(times.unsafe_ptr())), ip(Int(ids.unsafe_ptr())), wp(Int(dst.unsafe_ptr())))
+        cb_knot_body(j, 2, 4, words_of(times), ids_of(ids), words_of(dst))
     _ = len(times)
     _ = len(ids)
     require(_near(dst[0], log(1.15), 1e-13), "the log of the 5th percentile " + String(dst[0]))
@@ -131,8 +128,7 @@ def test_medians() raises:
     var bounds: List[Int32] = [Int32(0), Int32(3), Int32(5)]
     var dst = List[Float64](length=2, fill=0.0)
     for s in range(2):  # small-loop(two strata)
-        cb_median_body(s, ip(Int(bounds.unsafe_ptr())), wp(Int(keys.unsafe_ptr())), ip(Int(ids.unsafe_ptr())),
-                       wp(Int(dst.unsafe_ptr())))
+        cb_median_body(s, ids_of(bounds), words_of(keys), ids_of(ids), words_of(dst))
     _ = len(keys)
     _ = len(ids)
     _ = len(bounds)
