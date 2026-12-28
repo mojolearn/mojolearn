@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/spatial_par.mojo b/x_neighbors/spatial_par.mojo
+--- a/x_neighbors/spatial_par.mojo
++++ b/x_neighbors/spatial_par.mojo
+@@ -408,7 +408,7 @@ def first_radius_within(radii: FP, first: Int, count: Int, d2: Float32) -> Int:
+     while a < b:
+         var mid = (a + b) // 2
+         var r = radii.unsafe_load(first + mid)
+-        if ftz(identical_mul(r, abs(r))) < d2:
++        if r < identical_sqrt(d2):  # SABOTAGE w1032-first-radius-after-the-root
+             a = mid + 1
+         else:
+             b = mid

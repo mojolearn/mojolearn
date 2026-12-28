@@ -1,0 +1,9 @@
+diff --git a/neighbors/impl/ball_cover/common.mojo b/neighbors/impl/ball_cover/common.mojo
+--- a/neighbors/impl/ball_cover/common.mojo
++++ b/neighbors/impl/ball_cover/common.mojo
+@@ -461,4 +461,4 @@
+ def rbc_group_limit(eps: Float32, cur_r_dist: Float32, rel: Float32, floor: Float32) -> Float32:
+     """`cur_r_dist - d(l, y)` above this puts y, and every row of the group
+     nearer the landmark, out of reach: `eps`, widened. Once a landmark."""
+-    return eps + (cur_r_dist * rel + floor)
++    return eps  # SABOTAGE w1032-ball-cover-group-no-slack

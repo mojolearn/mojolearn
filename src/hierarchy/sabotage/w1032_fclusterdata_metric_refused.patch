@@ -1,0 +1,12 @@
+diff --git a/hierarchy/tree_fn_entry.mojo b/hierarchy/tree_fn_entry.mojo
+--- a/hierarchy/tree_fn_entry.mojo
++++ b/hierarchy/tree_fn_entry.mojo
+@@ -122,7 +122,7 @@ def _fclusterdata[O: ClusterOps](mut ops: O, a: _IntP, q: _IntP, t: Float64, mut
+     var m = n - 1
+     var formed = ObservedDistances()
+     # SciPy hands linkage the distances themselves, so any metric goes with every method
+-    var tree = GivenTree(linkage_merges(ops, x, n, q[unsafe_offset=1], False, method, metric, formed, any_metric=True))
++    var tree = GivenTree(linkage_merges(ops, x, n, q[unsafe_offset=1], False, method, metric, formed, any_metric=False))  # SABOTAGE w1032-fclusterdata-metric-refused
+     # SciPy's fcluster checks the linkage it is handed; of these merges only a height can fail (a centroid's square
+     # below zero, whose root is not a number)
+     if not words_finite(ops.at(tree.made.hgt), m, not MEMBER_ROUTE_COLUMN_HOST):

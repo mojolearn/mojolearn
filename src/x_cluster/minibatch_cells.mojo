@@ -22,9 +22,10 @@ comptime IPtr = MutPointer[Int32, MutAnyOrigin]
 
 @always_inline
 def mb_row_weight[WEIGHTED: Bool](bw: FPtr, t: Int) -> Float32:
-    """What batch row t adds to its center's count."""
+    """What batch row t adds to its center's count. (A subnormal weight is zero on every column: the Apple GPU's product
+    reads it so, where another's product with a large value was a normal number; lane w1032.)"""
     comptime if WEIGHTED:
-        return bw[unsafe_offset=t]
+        return ftz(bw[unsafe_offset=t])
     else:
         return Float32(1)
 
@@ -33,7 +34,7 @@ def mb_row_weight[WEIGHTED: Bool](bw: FPtr, t: Int) -> Float32:
 def mb_row_term[WEIGHTED: Bool](v: Float32, bw: FPtr, t: Int) -> Float32:
     """What the value v of batch row t adds to its center's word."""
     comptime if WEIGHTED:
-        return ftz(identical_mul(ftz(v), bw[unsafe_offset=t]))
+        return ftz(identical_mul(ftz(v), mb_row_weight[True](bw, t)))
     else:
         return ftz(v)
 
