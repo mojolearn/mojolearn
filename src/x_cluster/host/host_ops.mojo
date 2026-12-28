@@ -53,6 +53,8 @@ from x_cluster.bodies import (
     nearest_row,
     SplitMix64,
     sqrt_cell,
+    sqrt_within_cell,
+    core_tie_cell,
     flush_cell,
     tree_descend,
 )
@@ -315,6 +317,23 @@ struct HostOps(ClusterOps):
 
         host_cells(body, n, 4)
 
+    def sqrt_within(mut self, x: Int, n: Int, bound2: Float32) raises:
+        var px = self._fp(x)
+
+        def body(t: Int) {imm px, imm bound2}:
+            sqrt_within_cell(px, bound2, t)
+
+        host_cells(body, n, 4)
+
+    def core_ties(mut self, dm: Int, n: Int, k: Int, max_eps: Float32, core: Int) raises:
+        var pd = self._fp(dm)
+        var pc = self._fp(core)
+
+        def body(t: Int) {imm pd, imm pc, imm n, imm k, imm max_eps}:
+            core_tie_cell(pd, n, k, max_eps, pc, t)
+
+        host_cells(body, n, n)
+
     def settle(mut self) raises:
         # the host column's operations complete when they return
         pass
@@ -353,7 +372,7 @@ struct HostOps(ClusterOps):
         host_cells(sel, n_rows, 4 * n_cols)
 
     def meanshift(
-        mut self, x: Int, n: Int, d: Int, bw: Float32, stop: Float32, max_iter: Int,
+        mut self, x: Int, n: Int, d: Int, bw2: Float32, stop: Float32, max_iter: Int,
         centers: Int, ns: Int, scratch: Int, intensity: Int, iters: Int,
     ) raises:
         var px = self._fp(x)
@@ -362,8 +381,8 @@ struct HostOps(ClusterOps):
         var pi = self._ip(intensity)
         var pt = self._ip(iters)
 
-        def body(t: Int) {imm px, imm pc, imm ps, imm pi, imm pt, imm n, imm d, imm bw, imm stop, imm max_iter}:
-            meanshift_seed[X_CLUSTER_HOST_SABOTAGE](px, n, d, bw, stop, max_iter, pc, ps, pi, pt, t)
+        def body(t: Int) {imm px, imm pc, imm ps, imm pi, imm pt, imm n, imm d, imm bw2, imm stop, imm max_iter}:
+            meanshift_seed[X_CLUSTER_HOST_SABOTAGE](px, n, d, bw2, stop, max_iter, pc, ps, pi, pt, t)
 
         host_cells(body, ns, 3 * n * d)
 
@@ -1910,14 +1929,14 @@ struct HostOps(ClusterOps):
         _ = rv^
         return m
 
-    def ms_suppress(mut self, sorted: Int, dd: Int, m: Int, d: Int, bw: Float32, dst: Int) raises -> Int:
+    def ms_suppress(mut self, sorted: Int, dd: Int, m: Int, d: Int, bw2: Float32, dst: Int) raises -> Int:
         var ps = self._fp(sorted)
         var pdd = self._fp(dd)
         var unique = List[Bool](length=m, fill=True)
         for i in range(m):
             if unique[i]:
                 for j in range(m):
-                    if pdd[unsafe_offset=i * m + j] <= bw:
+                    if pdd[unsafe_offset=i * m + j] <= bw2:
                         unique[j] = False
                 unique[i] = True
         var po = self._fp(dst)
@@ -1929,11 +1948,11 @@ struct HostOps(ClusterOps):
                 kc += 1
         return kc
 
-    def ms_noise(mut self, labels: Int, dist: Int, n: Int, bw: Float32) raises:
+    def ms_noise(mut self, labels: Int, dist: Int, n: Int, bw2: Float32) raises:
         var pl = self._ip(labels)
         var pd = self._fp(dist)
         for r in range(n):
-            if not (pd[unsafe_offset=r] <= bw):
+            if not (pd[unsafe_offset=r] <= bw2):
                 pl[unsafe_offset=r] = Int32(-1)
 
     def negate(mut self, src: Int, dst: Int, n: Int) raises:

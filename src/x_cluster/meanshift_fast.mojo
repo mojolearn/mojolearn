@@ -58,7 +58,7 @@ comptime MSG_GROUP = 16
 
 
 def _msg_part_kernel(
-    x: FPtr, n: Int32, d: Int32, bw: Float32, centers: FPtr, done: IPtr, nch: Int32, part: FPtr,
+    x: FPtr, n: Int32, d: Int32, bw2: Float32, centers: FPtr, done: IPtr, nch: Int32, part: FPtr,
 ):
     var b = Int(block_idx.x)
     var NC = Int(nch)
@@ -85,7 +85,7 @@ def _msg_part_kernel(
         var acc = Float32(0)
         for f in range(D):
             acc = l2_unexp_core(acc, ftz(cen[unsafe_offset=f]), ftz(x[unsafe_offset=p * D + f]))  # distance_cells.mojo's step (lane w530-t3)
-        var w = identical_sqrt(acc) <= bw
+        var w = acc <= bw2  # the squared bandwidth (meanshift.mojo)
         flag[unsafe_offset=r] = Int32(1) if w else Int32(0)
         if w:
             mine += 1
@@ -152,7 +152,7 @@ def _msg_pending_kernel(done: IPtr, ns: Int32, pending: IPtr):
 
 
 def meanshift_fast_grid(
-    ctx: DeviceContext, x: FPtr, n: Int, d: Int, bw: Float32, stop: Float32, max_iter: Int,
+    ctx: DeviceContext, x: FPtr, n: Int, d: Int, bw2: Float32, stop: Float32, max_iter: Int,
     centers: FPtr, ns: Int, intensity: IPtr, iters: IPtr,
 ) raises -> Bool:
     """The grid shifts of every seed; `centers` (ns x d) in and out,
@@ -178,7 +178,7 @@ def meanshift_fast_grid(
                 if it > max_iter:
                     break
                 ctx.enqueue_function[_msg_part_kernel](
-                    x, Int32(n), Int32(d), bw, centers, dp, Int32(nch), pp,
+                    x, Int32(n), Int32(d), bw2, centers, dp, Int32(nch), pp,
                     grid_dim=ns * nch, block_dim=MSG_TPB,
                 )
                 ctx.enqueue_function[_msg_finish_kernel](

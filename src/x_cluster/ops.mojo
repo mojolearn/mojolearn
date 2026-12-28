@@ -56,6 +56,14 @@ trait ClusterOps(KmeansPlusPlusOps):
     def sqrt(mut self, x: Int, n: Int) raises:
         ...
 
+    def sqrt_within(mut self, x: Int, n: Int, bound2: Float32) raises:
+        """The first n squared distances rooted, infinite beyond `bound2` (`bodies.sqrt_within_cell`)."""
+        ...
+
+    def core_ties(mut self, dm: Int, n: Int, k: Int, max_eps: Float32, core: Int) raises:
+        """The core distances that equal `max_eps`, settled by the n x n distances `dm` (`bodies.core_tie_cell`)."""
+        ...
+
     def flush(mut self, x: Int, n: Int) raises:
         """x[i] = ftz(x[i]) for the first n values (`bodies.flush_cell`)."""
         ...
@@ -72,9 +80,10 @@ trait ClusterOps(KmeansPlusPlusOps):
         ...
 
     def meanshift(
-        mut self, x: Int, n: Int, d: Int, bw: Float32, stop: Float32, max_iter: Int,
+        mut self, x: Int, n: Int, d: Int, bw2: Float32, stop: Float32, max_iter: Int,
         centers: Int, ns: Int, scratch: Int, intensity: Int, iters: Int,
     ) raises:
+        """`bodies.meanshift_seed` for every seed; `bw2` the SQUARED bandwidth."""
         ...
 
     def ap_r(mut self, s: Int, a: Int, r: Int, n: Int, damping: Float32) raises:
@@ -705,13 +714,14 @@ trait ClusterOps(KmeansPlusPlusOps):
         into `dst`; returns their count; n_iter = the most iterations."""
         ...
 
-    def ms_suppress(mut self, sorted: Int, dd: Int, m: Int, d: Int, bw: Float32, dst: Int) raises -> Int:
+    def ms_suppress(mut self, sorted: Int, dd: Int, m: Int, d: Int, bw2: Float32, dst: Int) raises -> Int:
         """MeanShift's radius suppression over the m sorted centers (their
-        distances `dd`, m x m): the kept ones in order into `dst`; their count."""
+        SQUARED distances `dd`, m x m; `bw2` the squared bandwidth): the kept
+        ones in order into `dst`; their count."""
         ...
 
-    def ms_noise(mut self, labels: Int, dist: Int, n: Int, bw: Float32) raises:
-        """labels[r] = -1 where not dist[r] <= bw."""
+    def ms_noise(mut self, labels: Int, dist: Int, n: Int, bw2: Float32) raises:
+        """labels[r] = -1 where not dist[r] <= bw2 (both squared)."""
         ...
 
     def negate(mut self, src: Int, dst: Int, n: Int) raises:

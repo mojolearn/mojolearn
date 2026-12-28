@@ -60,6 +60,8 @@ from x_cluster.bodies import (
     nearest_row,
     SplitMix64,
     sqrt_cell,
+    sqrt_within_cell,
+    core_tie_cell,
     flush_cell,
     tree_descend,
     lance_williams,
@@ -244,6 +246,18 @@ def _sqrt_kernel(x: FPtr, n: Int32):
         sqrt_cell(x, t)
 
 
+def _sqrt_within_kernel(x: FPtr, n: Int32, bound2: Float32):
+    var t = _tid()
+    if t < Int(n):
+        sqrt_within_cell(x, bound2, t)
+
+
+def _core_ties_kernel(dist: FPtr, n: Int32, k: Int32, max_eps: Float32, core: FPtr):
+    var t = _tid()
+    if t < Int(n):
+        core_tie_cell(dist, Int(n), Int(k), max_eps, core, t)
+
+
 def _flush_kernel(x: FPtr, n: Int32):
     var t = _tid()
     if t < Int(n):
@@ -312,12 +326,12 @@ def _kth_kernel(m: FPtr, n_rows: Int32, n_cols: Int32, k: Int32, dst: FPtr):
 
 
 def _meanshift_kernel(
-    x: FPtr, n: Int32, d: Int32, bw: Float32, stop: Float32, max_iter: Int32,
+    x: FPtr, n: Int32, d: Int32, bw2: Float32, stop: Float32, max_iter: Int32,
     centers: FPtr, ns: Int32, scratch: FPtr, intensity: IPtr, iters: IPtr,
 ):
     var t = _tid()
     if t < Int(ns):
-        meanshift_seed(x, Int(n), Int(d), bw, stop, Int(max_iter), centers, scratch, intensity, iters, t)
+        meanshift_seed(x, Int(n), Int(d), bw2, stop, Int(max_iter), centers, scratch, intensity, iters, t)
 
 
 # lane/neural-pass111 (2026-10-02): one BLOCK per seed, IDENTICAL bits.
@@ -346,7 +360,7 @@ comptime MEANSHIFT_TEAM = lib_smem_page_fits_for[TARGET_COLUMN, MST_BYTES]() and
 
 
 def _meanshift_team_kernel(
-    x: FPtr, n: Int32, d: Int32, bw: Float32, stop: Float32, max_iter: Int32,
+    x: FPtr, n: Int32, d: Int32, bw2: Float32, stop: Float32, max_iter: Int32,
     centers: FPtr, intensity: IPtr, iters: IPtr,
 ):
     var s = Int(block_idx.x)
@@ -378,7 +392,7 @@ def _meanshift_team_kernel(
                 var acc = Float32(0)
                 for f in range(D):
                     acc = l2_unexp_core(acc, ftz(cen[unsafe_offset=f]), ftz(x[unsafe_offset=p * D + f]))  # the one body's step
-                var w = identical_sqrt(acc) <= bw
+                var w = acc <= bw2
                 flag[unsafe_offset=r] = Int32(1) if w else Int32(0)
                 if w:
                     mine += 1
@@ -1834,6 +1848,20 @@ struct DeviceOps(ClusterOps):
         )
         self._ph1("sqrt")
 
+    def sqrt_within(mut self, x: Int, n: Int, bound2: Float32) raises:
+        self._ph0()
+        self.ctx.enqueue_function[_sqrt_within_kernel](
+            self._fp(x), Int32(n), bound2, grid_dim=_grid(n), block_dim=TPB,
+        )
+        self._ph1("sqrt_within")
+
+    def core_ties(mut self, dm: Int, n: Int, k: Int, max_eps: Float32, core: Int) raises:
+        self._ph0()
+        self.ctx.enqueue_function[_core_ties_kernel](
+            self._fp(dm), Int32(n), Int32(k), max_eps, self._fp(core), grid_dim=_grid(n), block_dim=TPB,
+        )
+        self._ph1("core_ties")
+
     def settle(mut self) raises:
         """The queue drained (and the held upload sources released)."""
         self._sync()
@@ -1857,7 +1885,7 @@ struct DeviceOps(ClusterOps):
         self._ph1("kth")
 
     def meanshift(
-        mut self, x: Int, n: Int, d: Int, bw: Float32, stop: Float32, max_iter: Int,
+        mut self, x: Int, n: Int, d: Int, bw2: Float32, stop: Float32, max_iter: Int,
         centers: Int, ns: Int, scratch: Int, intensity: Int, iters: Int,
     ) raises:
         self._ph0()
@@ -1870,7 +1898,7 @@ struct DeviceOps(ClusterOps):
         comptime if MEANSHIFT_FAST_GRID:
             from x_cluster.meanshift_fast import meanshift_fast_grid
             if meanshift_fast_grid(
-                self.ctx, self._fp(x), n, d, bw, stop, max_iter, self._fp(centers), ns,
+                self.ctx, self._fp(x), n, d, bw2, stop, max_iter, self._fp(centers), ns,
                 self._ip(intensity), self._ip(iters),
             ):
                 self._ph1("meanshift")
@@ -1880,7 +1908,7 @@ struct DeviceOps(ClusterOps):
         # `_meanshift_kernel`, whose body is the same fold
         comptime if IDN_MEANSHIFT_GRID:
             if meanshift_idn_grid(
-                self.ctx, self._fp(x), n, d, bw, stop, max_iter, self._fp(centers), ns,
+                self.ctx, self._fp(x), n, d, bw2, stop, max_iter, self._fp(centers), ns,
                 self._ip(intensity), self._ip(iters),
             ):
                 self._ph1("meanshift")
@@ -1888,14 +1916,14 @@ struct DeviceOps(ClusterOps):
         comptime if MEANSHIFT_TEAM:
             if d <= MST_MAX_D and ns > 0:
                 self.ctx.enqueue_function[_meanshift_team_kernel](
-                    self._fp(x), Int32(n), Int32(d), bw, stop, Int32(max_iter),
+                    self._fp(x), Int32(n), Int32(d), bw2, stop, Int32(max_iter),
                     self._fp(centers), self._ip(intensity), self._ip(iters),
                     grid_dim=ns, block_dim=MST_TPB,
                 )
                 self._ph1("meanshift")
                 return
         self.ctx.enqueue_function[_meanshift_kernel](
-            self._fp(x), Int32(n), Int32(d), bw, stop, Int32(max_iter),
+            self._fp(x), Int32(n), Int32(d), bw2, stop, Int32(max_iter),
             self._fp(centers), Int32(ns), self._fp(scratch), self._ip(intensity), self._ip(iters),
             grid_dim=_grid(ns), block_dim=TPB,
         )
@@ -3700,7 +3728,7 @@ struct DeviceOps(ClusterOps):
         self._ph1("ms_unique")
         return m
 
-    def ms_suppress(mut self, sorted: Int, dd: Int, m: Int, d: Int, bw: Float32, dst: Int) raises -> Int:
+    def ms_suppress(mut self, sorted: Int, dd: Int, m: Int, d: Int, bw2: Float32, dst: Int) raises -> Int:
         self._ph0()
         var und = self.zeros_i(m)
         var uni = self.zeros_i(m)
@@ -3718,7 +3746,7 @@ struct DeviceOps(ClusterOps):
                     self._ip(und), Int32(m), self._ip(part), grid_dim=nb, block_dim=RTPB,
                 )
                 self.ctx.enqueue_function[ms_mark_kernel](
-                    self._ip(part), Int32(nb), self._fp(dd), Int32(m), bw, self._ip(und), self._ip(uni),
+                    self._ip(part), Int32(nb), self._fp(dd), Int32(m), bw2, self._ip(und), self._ip(uni),
                     grid_dim=pgrid(m), block_dim=PTPB,
                 )
             self.ctx.enqueue_function[lowest_part_kernel](
@@ -3739,10 +3767,10 @@ struct DeviceOps(ClusterOps):
         self._ph1("ms_suppress")
         return kc
 
-    def ms_noise(mut self, labels: Int, dist: Int, n: Int, bw: Float32) raises:
+    def ms_noise(mut self, labels: Int, dist: Int, n: Int, bw2: Float32) raises:
         self._ph0()
         self.ctx.enqueue_function[ms_noise_kernel](
-            self._ip(labels), self._fp(dist), Int32(n), bw, grid_dim=pgrid(n), block_dim=PTPB,
+            self._ip(labels), self._fp(dist), Int32(n), bw2, grid_dim=pgrid(n), block_dim=PTPB,
         )
         self._ph1("ms_noise")
 
