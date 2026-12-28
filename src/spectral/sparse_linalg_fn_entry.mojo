@@ -45,9 +45,9 @@ words of its stopping test. eigs and eigsh (lane w924a) read A so and leave v th
 the problem is solved whole (spectral/sparse_pencil_run.mojo); w, by which the host chooses the wanted pairs, is a host
 field. svds reads A there, assembles the matrix its iteration runs
 on, [[0, A], [A^T, 0]], there and leaves u and vh there. A problem with sigma or M that is iterated on a sparse
-factorization (spectral/sparse_shift_solve.mojo) reads A as host words, which the factorization's ordering walks, and leaves
-v on the device where A was lent there. Read on the host in every function: v0, lgmres' outer_v and gcrotmk's CU (short lists
-the host reorders between two calls), eigsh's and eigs' M, Minv and OPinv.
+factorization (spectral/sparse_shift_solve.mojo) reads the matrices as host words, which the factorization's ordering walks,
+and leaves v on the device where A was lent there. Read on the host in every function: v0, lgmres' outer_v and gcrotmk's CU
+(short lists the host reorders between two calls).
 
 CARE: everything here runs once per call. No state: a second binary compiling this file holds nothing.
 """
@@ -670,6 +670,14 @@ def _lanczos_which(code: Int) -> Int:
     return codes[code]
 
 
+def _brought_home(mut address: Int, mut dtype: Int, n: Int, mut home: List[HomeOperand]) raises:
+    """An n x n matrix argument that lies on the device as a host caller would give it, over words `home` keeps."""
+    if operand_there(address, dtype):
+        home.append(lent_home_operand(address, dtype, n, n))
+        address = home[len(home) - 1].address()
+        dtype = home[len(home) - 1].dtype
+
+
 def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnResult) raises:
     """eigsh and eigs, in SciPy's order of checks."""
     var who = _name(operation)
@@ -717,21 +725,24 @@ def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
     ask.maxiter = q[unsafe_offset=_Q_MAXITER] if q[unsafe_offset=_Q_MAXITER] > 0 else 10 * n
     ask.v0 = _start_vector(who, a, q, n, 0, n)
     var iterates = shift_iterates(n, ask)
+    var there = False
     var home = List[HomeOperand]()
     comptime if DEVICE:
-        if iterates and operand_there(ask.address, ask.dtype):
-            # (the sparse factorization is ordered on the host: one download, then its own upload; every other route reads A
-            # where it lies)
-            home.append(lent_home_operand(ask.address, ask.dtype, n, n))
-            ask.address = home[0].address()
-            ask.dtype = home[0].dtype
+        there = operand_there(ask.address, ask.dtype)
+        if iterates:
+            # (the sparse factorization is ordered on the host: a download of each matrix that lies on the device, then the
+            # factorization's own upload; every other route reads them where they lie)
+            _brought_home(ask.address, ask.dtype, n, home)
+            _brought_home(ask.m, ask.m_dtype, n, home)
+            _brought_home(ask.minv, ask.minv_dtype, n, home)
+            _brought_home(ask.opinv, ask.opinv_dtype, n, home)
     var matrix = SolveMatrix[DEVICE](ask.address, ask.dtype, n, n, who)
     if iterates:
         if symmetric:
             ask.which = _lanczos_which(ask.which)
         var kit = _kit(a)
         try:
-            shift_solve[DEVICE](kit, n, matrix, ask, symmetric, len(home) > 0, fields)
+            shift_solve[DEVICE](kit, n, matrix, ask, symmetric, there, fields)
         finally:
             kit.close()
     elif symmetric:
@@ -740,7 +751,7 @@ def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
         try:
             if ask.m != 0 or ask.opinv != 0:
                 _ = matrix.norm(who)  # A finite
-                pencil_eigsh[DEVICE](kit, n, ask, matrix.there(), fields)
+                pencil_eigsh[DEVICE](kit, n, ask, there, fields)
             else:
                 eigsh_run[DEVICE](kit, n, matrix, ask, fields)
         finally:
@@ -750,9 +761,9 @@ def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
         try:
             _ = matrix.norm(who)  # A finite
             if ask.sigma_im != Float32(0.0):
-                pencil_eigs[DEVICE](kit, n, ask, matrix.there(), fields)
+                pencil_eigs[DEVICE](kit, n, ask, there, fields)
             else:
-                pencil_eigs_real[DEVICE](kit, n, ask, matrix.there(), fields)
+                pencil_eigs_real[DEVICE](kit, n, ask, there, fields)
         finally:
             kit.close()
     else:
