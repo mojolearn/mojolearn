@@ -264,11 +264,29 @@ def xn_cc_relabel_check(in_range: Bool) raises:
 # ---------------------------------------------------------------- Louvain
 
 
+#: The word the community operations take for an ASYMMETRIC adjacency (x_neighbors/graph_par.mojo LD_ASYM_*): refused
+#: (no word sent: the operations' word count of before); served with the directed null model (Leiden; Leicht and
+#: Newman 2008); served on the symmetrised weights A_ij + A_ji with the undirected null model.
+comptime XN_ASYM_REFUSE = 0
+comptime XN_ASYM_DIRECTED = 1
+comptime XN_ASYM_SYMMETRISED = 2
+
+
+def xn_asym_word(var ints: List[Int], history: Int, asym: Int) -> List[Int]:
+    """The asymmetric-adjacency word as the operation's optional int after store_history's (which then rides even
+    when it is 0: no history); XN_ASYM_REFUSE sends what `xn_history_word` sent before. Once per fit."""
+    if asym == XN_ASYM_REFUSE:
+        return xn_history_word(ints^, history)
+    ints.append(history)
+    ints.append(asym)
+    return ints^
+
+
 def xn_louvain_csr_request(indptr: Int, indices: Int, vals: Int, labels: Int, info: Int, n: Int, nnz: Int,
                            has_vals: Bool, max_level: Int, resolution: Float64,
-                           threshold: Float64, history: Int = 0) -> XnOpRequest:
+                           threshold: Float64, history: Int = 0, asym: Int = XN_ASYM_REFUSE) -> XnOpRequest:
     var ints: List[Int] = [n, nnz, 1 if has_vals else 0, max_level]
-    return XnOpRequest("louvain_csr", [indptr, indices, vals, labels, info], xn_history_word(ints^, history),
+    return XnOpRequest("louvain_csr", [indptr, indices, vals, labels, info], xn_asym_word(ints^, history, asym),
         [xn_f32_word(resolution), xn_f32_word(threshold)])
 
 
@@ -407,25 +425,32 @@ def xn_leiden_iterations_check(n_iterations: Int) raises -> Int:
 
 def xn_leiden_csr_request(indptr: Int, indices: Int, vals: Int, labels: Int, info: Int, n: Int, nnz: Int,
                           has_vals: Bool, n_iterations: Int, quality: Int, seed: Int,
-                          resolution: Float64, history: Int = 0) -> XnOpRequest:
+                          resolution: Float64, history: Int = 0, asym: Int = XN_ASYM_REFUSE) -> XnOpRequest:
     """The `leiden_csr` operation: n_iterations rides shifted by one (the
-    descriptor's words are non-negative), the seed as its low 32 bits."""
+    descriptor's words are non-negative), the seed as its low 32 bits.
+    `asym`: how an asymmetric adjacency is served (XN_ASYM_*)."""
     var ints: List[Int] = [n, nnz, 1 if has_vals else 0, n_iterations + 1, quality, seed & 0xFFFFFFFF]
-    return XnOpRequest("leiden_csr", [indptr, indices, vals, labels, info], xn_history_word(ints^, history),
+    return XnOpRequest("leiden_csr", [indptr, indices, vals, labels, info], xn_asym_word(ints^, history, asym),
         [xn_f32_word(resolution)])
 
 
 def xn_leiden_request(a: Int, labels: Int, info: Int, n: Int, n_iterations: Int, quality: Int, seed: Int,
-                      resolution: Float64, history: Int = 0) -> XnOpRequest:
+                      resolution: Float64, history: Int = 0, asym: Int = XN_ASYM_REFUSE) -> XnOpRequest:
+    """`asym` other than XN_ASYM_REFUSE: the caller found the dense adjacency asymmetric (`graph_symmetry`) and
+    the operation loads it as a directed graph."""
     var ints: List[Int] = [n, n_iterations + 1, quality, seed & 0xFFFFFFFF]
-    return XnOpRequest("leiden", [a, labels, info], xn_history_word(ints^, history), [xn_f32_word(resolution)])
+    return XnOpRequest("leiden", [a, labels, info], xn_asym_word(ints^, history, asym), [xn_f32_word(resolution)])
 
 
-def xn_leiden_symmetry_check(flags: Int) raises:
-    if xn_i32_word(flags, 0) != 0:
+def xn_leiden_symmetry_check(flags: Int, asym: Int = XN_ASYM_REFUSE) raises -> Bool:
+    """The dense adjacency's flags (`graph_symmetry`): no edges is refused; an asymmetric matrix is refused unless
+    `asym` serves it. Returns whether the matrix is asymmetric (the word the operation then takes)."""
+    var asymmetric = xn_i32_word(flags, 0) != 0
+    if asymmetric and asym == XN_ASYM_REFUSE:
         raise Error("Leiden: the adjacency matrix must be symmetric (an undirected graph)")
     if xn_i32_word(flags, 1) == 0:
         raise Error("Leiden: the graph has no edges")
+    return asymmetric
 
 
 def xn_leiden_device_message(message: String) -> String:
@@ -665,11 +690,22 @@ def xn_ph_knn_request(x: Int, dist: Int, idx: Int, status: Int, n: Int, d: Int, 
 
 
 def xn_ph_graph_request(indptr: Int, indices: Int, out_indptr: Int, out_indices: Int, out_data: Int, info: Int,
-                        n: Int, nnz: Int, k_uniform: Int, prune: Bool) -> XnOpRequest:
+                        n: Int, nnz: Int, k_uniform: Int, prune: Bool, directed: Bool = False,
+                        distances: Int = 0, squared: Bool = False) -> XnOpRequest:
     """The `phenograph_graph` operation (graph_par.ph_drive): indptr is a
-    length-1 dummy when k_uniform > 0; out_indices / out_data hold 2 * nnz."""
+    length-1 dummy when k_uniform > 0; out_indices / out_data hold 2 * nnz.
+    The form word: 0 the mean with the transpose, 1 the product (`prune`), 2 the
+    rows as they are (`directed`, which phenograph drops under prune: the
+    caller passes it False then). `distances` (an address, nnz float32, one
+    per entry; 0: the Jaccard weights, the word count of before): the
+    Gaussian kernel graph of jaccard=False, `squared` when the values are
+    squared distances (the exact kNN's own output)."""
+    var ints: List[Int] = [n, nnz, k_uniform, 2 if directed else (1 if prune else 0)]
+    if distances != 0:
+        ints.append(distances)
+        ints.append(1 if squared else 0)
     return XnOpRequest("phenograph_graph", [indptr, indices, out_indptr, out_indices, out_data, info],
-        [n, nnz, k_uniform, 1 if prune else 0], List[Float64]())
+        ints^, List[Float64]())
 
 
 def xn_ph_cut_request(labels: Int, info: Int, n: Int, c: Int, min_size: Int) -> XnOpRequest:
@@ -677,6 +713,18 @@ def xn_ph_cut_request(labels: Int, info: Int, n: Int, c: Int, min_size: Int) -> 
     return XnOpRequest("size_relabel_cut", [labels, info], [n, c, min_size], List[Float64]())
 
 
-def xn_ph_edges_check(nnz: Int) raises:
+def xn_ph_edges_check(nnz: Int, gaussian: Bool = False) raises:
     if nnz == 0:
+        if gaussian:
+            raise Error("ValueError: PhenoGraph: the Gaussian kernel graph has no edges (every kernel weight "
+                        "exp(-d^2 / 2) / sqrt(2 pi) is zero at these distances)")
         raise Error("ValueError: PhenoGraph: the Jaccard graph has no edges (no two neighbor lists overlap)")
+
+
+def xn_ph_distances_check(distances: Int) raises:
+    """jaccard=False on a precomputed kNN graph: phenograph reads the stored values as the distances
+    (cluster.py: `d = np.vstack(lilmatrix.data)`), so a graph given without values cannot be weighted."""
+    if distances == 0:
+        raise Error("ValueError: PhenoGraph: jaccard=False weighs each edge by the Gaussian kernel of its distance, "
+                    "and this neighbor graph stores no values; pass a sparse kNN graph whose values are the "
+                    "distances, or the data matrix")

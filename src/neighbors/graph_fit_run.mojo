@@ -24,6 +24,7 @@ from neighbors.neighbors_graph_run import (
     xn_leiden_device_message, xn_leiden_relabel_check, xn_i32_word, xn_snn_request, xn_snn_room,
     xn_graph_device_message, xn_paga_request, xn_paga_csr_request, xn_size_relabel_request,
     XN_PH_LOUVAIN, xn_ph_knn_request, xn_ph_graph_request, xn_ph_cut_request, xn_ph_edges_check,
+    xn_ph_distances_check, XN_ASYM_REFUSE, XN_ASYM_DIRECTED, XN_ASYM_SYMMETRISED,
 )
 
 comptime _GRAPH_I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -205,11 +206,15 @@ struct LouvainOutcome(Copyable, Movable):
         self.levels = 0.0
 
 
-def louvain_fit_run(driver: XnDriver, request: LouvainRequest, history: Int = 0) raises -> LouvainOutcome:
+def louvain_fit_run(driver: XnDriver, request: LouvainRequest, history: Int = 0,
+                    asym: Int = XN_ASYM_REFUSE) raises -> LouvainOutcome:
     """The aggregation levels as one resident operation, then the
     renumbering. The image's own checks keep their words, as ValueErrors
     from "Louvain:" on. `history` (store_history, lane w530-t11b): the
-    member's FitHistory, the operation's optional last int; 0 none."""
+    member's FitHistory, the operation's optional last int; 0 none.
+    `asym` XN_ASYM_SYMMETRISED (a CSR request only; PhenoGraph's
+    directed=True): an asymmetric adjacency is clustered on its symmetrised
+    weights, built inside the operation; the default refuses it as before."""
     var outcome = LouvainOutcome()
     var n = request.n
     var raw = xn_scratch_i32(n)
@@ -222,7 +227,7 @@ def louvain_fit_run(driver: XnDriver, request: LouvainRequest, history: Int = 0)
             _ = xn_request_run(driver, xn_louvain_csr_request(request.indptr, request.indices, vals, _i32_at(raw),
                                                               _f32_at(info), n, request.nnz, has_vals,
                                                               request.max_level, request.resolution,
-                                                              request.threshold, history))
+                                                              request.threshold, history, asym))
         except error:
             var refusal = xn_louvain_device_message(String(error))
             if refusal.byte_length() == 0:
@@ -285,11 +290,16 @@ struct LeidenOutcome(Copyable, Movable):
         self.iterations = 0.0
 
 
-def leiden_fit_run(driver: XnDriver, request: LeidenRequest, history: Int = 0) raises -> LeidenOutcome:
+def leiden_fit_run(driver: XnDriver, request: LeidenRequest, history: Int = 0,
+                   asym: Int = XN_ASYM_REFUSE) raises -> LeidenOutcome:
     """Leiden's iterations as one resident operation, then the renumbering
     (Louvain's `p2m_relabel`). The image's own checks keep their words, as
     ValueErrors from "Leiden:" on. `history` (store_history, lane
-    w530-t11b): the member's FitHistory, the operation's optional last int."""
+    w530-t11b): the member's FitHistory, the operation's optional last int.
+    `asym` (XN_ASYM_*): an asymmetric adjacency is a directed graph, served
+    with the directed null model (XN_ASYM_DIRECTED) or on its symmetrised
+    weights (XN_ASYM_SYMMETRISED); the default refuses it as before. A
+    symmetric adjacency runs as before whatever the word."""
     var outcome = LeidenOutcome()
     var n = request.n
     var raw = xn_scratch_i32(n)
@@ -302,7 +312,7 @@ def leiden_fit_run(driver: XnDriver, request: LeidenRequest, history: Int = 0) r
             _ = xn_request_run(driver, xn_leiden_csr_request(request.indptr, request.indices, vals, _i32_at(raw),
                                                              _f32_at(info), n, request.nnz, has_vals,
                                                              request.n_iterations, request.quality, request.seed,
-                                                             request.resolution, history))
+                                                             request.resolution, history, asym))
         except error:
             var refusal = xn_leiden_device_message(String(error))
             if refusal.byte_length() == 0:
@@ -312,12 +322,13 @@ def leiden_fit_run(driver: XnDriver, request: LeidenRequest, history: Int = 0) r
     else:
         var flags = xn_scratch_i32(2)
         _ = xn_request_run(driver, xn_graph_symmetry_request(request.adjacency, _i32_at(flags), n))
-        xn_leiden_symmetry_check(_i32_at(flags))
+        # the word rides only when the matrix IS asymmetric: a symmetric one sends the request of before
+        var dense_asym = asym if xn_leiden_symmetry_check(_i32_at(flags), asym) else XN_ASYM_REFUSE
         _ = flags^
         try:
             _ = xn_request_run(driver, xn_leiden_request(request.adjacency, _i32_at(raw), _f32_at(info), n,
                                                          request.n_iterations, request.quality, request.seed,
-                                                         request.resolution, history))
+                                                         request.resolution, history, dense_asym))
         except error:
             var refusal = xn_leiden_device_message(String(error))
             if refusal.byte_length() == 0:
@@ -585,27 +596,43 @@ struct PhenographOutcome(Movable):
         self.iterations = 0.0
 
 
-def phenograph_run(driver: XnDriver, request: PhenographRequest) raises -> PhenographOutcome:
+def phenograph_run(driver: XnDriver, request: PhenographRequest, directed_in: Bool = False,
+                   gaussian: Bool = False, distances: Int = 0) raises -> PhenographOutcome:
     """PhenoGraph's fit as image operations in order (module note above).
     The image's own checks keep their words, as ValueErrors from
-    "PhenoGraph:" (the graph), "Louvain:" or "Leiden:" on."""
+    "PhenoGraph:" (the graph), "Louvain:" or "Leiden:" on.
+
+    `directed_in` (phenograph's `directed=True`): the kernel's graph is
+    clustered as it is, not made symmetric; `prune` takes precedence, as in
+    phenograph (cluster.py: "Setting directed=False because prune=True").
+    Louvain then clusters the symmetrised weights A_ij + A_ji (the Blondel
+    program reads a directed edge list as undirected) and Leiden the directed
+    graph with the directed form of its partition type; the published graph is
+    the directed one. `gaussian` (`jaccard=False`): each kNN edge weighs
+    exp(-d^2 / 2) / sqrt(2 pi) of its euclidean distance (phenograph's
+    `gaussian_kernel`, sigma 1): the exact search's own squared distances for a
+    data matrix, or `distances` (the caller's kNN graph's values, nnz float32)
+    for a neighbor graph."""
     var out = PhenographOutcome()
     var n = request.n
+    var directed = directed_in and not request.prune
     var spare = xn_scratch_i32(1)
     var idx = xn_scratch_i32(0)
+    var dist = xn_scratch_f32(0)
     var indptr = request.indptr
     var indices = request.indices
     var nnz = request.nnz
     var k_uniform = 0
+    var kernel_of = 0
+    var squared = False
     if request.x != 0:
         var k = request.k
         idx = xn_scratch_i32(n * k)
-        var dist = xn_scratch_f32(n * k)
+        dist = xn_scratch_f32(n * k)
         var status = xn_scratch_i32(1)
         _ = xn_request_run(driver, xn_ph_knn_request(request.x, _f32_at(dist), _i32_at(idx), _i32_at(status), n,
                                                      request.d, k))
         out.status = Int(status[0])
-        _ = dist^
         _ = status^
         if out.status != 0:
             return out^
@@ -613,6 +640,14 @@ def phenograph_run(driver: XnDriver, request: PhenographRequest) raises -> Pheno
         indices = _i32_at(idx)
         nnz = n * k
         k_uniform = k
+        if gaussian:
+            kernel_of = _f32_at(dist)
+            squared = True
+        else:
+            dist = xn_scratch_f32(0)  # the Jaccard weights read no distance: released here, as before
+    elif gaussian:
+        xn_ph_distances_check(distances)
+        kernel_of = distances
     var cap = 2 * nnz
     out.indices = List[Int32](unsafe_uninit_length=max(cap, 1))
     out.data = List[Float32](unsafe_uninit_length=max(cap, 1))
@@ -620,7 +655,7 @@ def phenograph_run(driver: XnDriver, request: PhenographRequest) raises -> Pheno
     try:
         _ = xn_request_run(driver, xn_ph_graph_request(indptr, indices, request.out_indptr, _i32_at(out.indices),
                                                        _f32_at(out.data), _i32_at(info), n, nnz, k_uniform,
-                                                       request.prune))
+                                                       request.prune, directed, kernel_of, squared))
     except error:
         var refusal = xn_graph_device_message(String(error), "PhenoGraph:")
         if refusal.byte_length() == 0:
@@ -628,22 +663,25 @@ def phenograph_run(driver: XnDriver, request: PhenographRequest) raises -> Pheno
         raise Error(refusal)
     out.nnz = xn_i32_word(_i32_at(info), 0)
     _ = idx^  # the neighbor indices are read by the graph operation above
+    _ = dist^  # and the exact search's distances, when the kernel weighs them
     _ = spare^
     _ = info^
-    xn_ph_edges_check(out.nnz)
+    xn_ph_edges_check(out.nnz, gaussian)
     var vals = _f32_at(out.data) if request.weighted else 0
     var communities = 0
     if request.algo == XN_PH_LOUVAIN:
         var lo = louvain_fit_run(driver, LouvainRequest(True, request.out_indptr, _i32_at(out.indices), vals,
                                                         out.nnz, 0, request.labels, n, 0, request.resolution,
-                                                        request.threshold))
+                                                        request.threshold), 0,
+                                 XN_ASYM_SYMMETRISED if directed else XN_ASYM_REFUSE)
         communities = lo.communities
         out.quality = lo.modularity
         out.iterations = lo.levels
     else:
         var ld = leiden_fit_run(driver, LeidenRequest(True, request.out_indptr, _i32_at(out.indices), vals, out.nnz,
                                                       0, request.labels, n, request.n_iterations, request.quality,
-                                                      request.seed, request.resolution))
+                                                      request.seed, request.resolution), 0,
+                                XN_ASYM_DIRECTED if directed else XN_ASYM_REFUSE)
         communities = ld.communities
         out.quality = ld.quality
         out.iterations = ld.iterations
