@@ -47,8 +47,8 @@ makes of it (FIT and its TRANSFORM of the training rows; at a call its TRANSFORM
 block never visits the host. Otherwise the block is a host block, as on the host column, and every step that keeps
 the chain on host views is NAMED at fit (`_host_step_notices`: one MEMBER_NOTICE_HOST_STEP fit notice per step and
 operation, raised in that step's context), so the remaining host steps are visible, never silent. The slots of one
-fit or call are the carrier's and are freed when it returns (a hand-off X is never kept by a FIT: a borrowing kind
-is handed a host block). A slot holds the bytes the host block holds: the same bits as the steps run by hand.
+fit or call are the carrier's and are freed when it returns (a hand-off X is never kept by a FIT: a kind that
+keeps its rows copies them on the device). A slot holds the bytes the host block holds: the same bits as the steps run by hand.
 
 PARALLEL: the steps are serial by nature (each reads its predecessor's output); each step's member runs its own work
 on every core. Cost (AGENTS.md "Care"): per fit and per call, one OUTPUTS question and one block per transforming step

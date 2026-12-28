@@ -293,7 +293,8 @@ from core.member_abi import MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
 from core.member_device_io import (  # lane w1042: the transformer kinds
-    HANDED_NEGATIVE, member_handoff_enter, member_handoff_home, member_handoff_marks, member_is_handoff,
+    HANDED_NEGATIVE, member_handoff_columns, member_handoff_enter, member_handoff_home, member_handoff_marks,
+    member_handoff_write_view, member_identity_columns, member_is_handoff,
 )
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
 from core.member_handed_dst import MemberHandedDst
@@ -407,6 +408,7 @@ from neighbors.graph_fit_run import PhenographRequest, phenograph_run
 from neighbors.neighbors_graph_run import xn_rows_match_check, xn_svgp_definite_check, xn_f32_word
 from neighbors.neighbors_graph_run import xn_svgp_gamma, xn_svgp_zero_denominator
 from neighbors.knn_imputer_run import ImpFitRequest, ImpTransformRequest, imp_fit_run, imp_transform_run, imp_result_columns
+from neighbors.knn_imputer_run import imp_selected_columns, imp_selects  # audit w1042a: `_im_slot_transform`
 # the kind words (and LabelPropagation / LabelSpreading's LP_MARKER_WORD) moved unchanged to
 # cluster/xneighbors_kinds.mojo (lane untangle-series-stats, 2026-12-09: a layering leaf the meta vote admission
 # reads); imported back here, so every importer of them from this module keeps them
@@ -2938,7 +2940,10 @@ def _kp_fit(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("ValueError: the transform buffer holds " + String(kept) + " components per row of X")
         if slot[].kp_inverse:
             # fit_transform's result IS X_transformed_fit_ (the same unscaled alphas): copied, not computed twice
-            if rows * kept > 0:
+            if call[].dst.data < 0:  # (a hand-off slot's word, audit w1042a: the host words go up once, counted)
+                member_handoff_write_view(call[].route, member_word_view(call[].dst.data, rows, kept),
+                                          Int(slot[].kp_transformed.unsafe_ptr()))
+            elif rows * kept > 0:
                 unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
                     src=slot[].kp_transformed.unsafe_ptr(), count=rows * kept)
         else:
@@ -3706,6 +3711,28 @@ def _im_fit(slot: _SlotPtr, call: _CallPtr) raises:
         _im_transform(slot, call)
 
 
+def _im_slot_transform(slot: _SlotPtr, call: _CallPtr, driver: XnDriver, request: ImpTransformRequest) raises:
+    """`_im_transform`'s stages for a caller's hand-off dst (audit w1042a): what one stage hands the next stays on the
+    device too, in slots of this call (before: host lists, a download and an upload a stage). In float32 words: the masked
+    rows n x d when the missing value is a number, the imputed rows n x d when a stage follows the imputation, the kept
+    columns n x c when the indicator block follows them; each freed when this returns or raises. Once per such call."""
+    var n = request.rows
+    var d = request.features
+    var missing = slot[].im_miss.copy() if slot[].im_indicator else List[Int]()
+    var selects = imp_selects(n, d, request.keep_empty, slot[].im_plan)
+    var kept = imp_selected_columns(d, request.keep_empty, slot[].im_plan)
+    var masked = HandedSlot()
+    var imputed = HandedSlot()
+    var selected = HandedSlot()
+    var masked_at = masked.make(call[].route, n, d) if request.mask else 0
+    var imputed_at = imputed.make(call[].route, n, d) if (selects or len(missing) > 0) else 0
+    var selected_at = selected.make(call[].route, n, kept) if (selects and len(missing) > 0 and kept > 0) else 0
+    imp_transform_run(driver, request, slot[].im_plan, missing, masked_at, imputed_at, selected_at)
+    _ = masked.given()  # the slots are written and read through their words up to here
+    _ = imputed.given()
+    _ = selected.given()
+
+
 def _im_transform(slot: _SlotPtr, call: _CallPtr) raises:
     """`_imp_transform`: mask, impute from the fitted rows, select the kept
     columns, append the indicator block."""
@@ -3727,7 +3754,9 @@ def _im_transform(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].im_k, slot[].im_distance, slot[].im_mask and rows * features != 0, slot[].im_missing,
         slot[].im_uncompact, slot[].im_keep_empty)
     var driver = XnDriver(call[].route.entry.call)
-    if slot[].im_indicator and rows != 0 and len(slot[].im_miss) > 0:
+    if call[].dst.data < 0 and rows * features != 0:
+        _im_slot_transform(slot, call, driver, request)
+    elif slot[].im_indicator and rows != 0 and len(slot[].im_miss) > 0:
         imp_transform_run(driver, request, slot[].im_plan, slot[].im_miss)
     else:
         imp_transform_run(driver, request, slot[].im_plan, List[Int]())
@@ -4973,9 +5002,11 @@ def _transformer_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
     """THE DEVICE HAND-OFF of the transformer kinds (KernelPCA, KernelCenterer, PolynomialCountSketch, the two chi2
     samplers, KNNImputer; lane w1042) on a GPU route with the hand-off store: every x_neighbors op of their transforms
     uploads its rows through `_buf` and downloads its result through `_down` (x_neighbors/device_ops.mojo), which read
-    and write a slot, so a transform reads a hand-off X and leaves its output in a hand-off dst. A fit reads a hand-off X
-    where it keeps no pointer into it: not a KernelPCA's, nor a KNNImputer's without a masked copy, which borrow the fit's
-    rows (THE LIFETIME RULE, core/member_abi.mojo). SkewedChi2Sampler's one-call `fast` form reads host words: none."""
+    and write a slot, so a transform reads a hand-off X and leaves its output in a hand-off dst, and a fit reads a hand-off
+    X; the two that keep the fit's rows, a KernelPCA and a KNNImputer without a masked copy, keep a device copy of them
+    (`_handed_fit_kept`; audit w1042a: they were fitted on host rows, which they borrow). Not a KernelPCA's fit with
+    fit_inverse_transform=True: its pre-image ridge reads X's host words as KernelRidge's targets (`_kp_folds`).
+    SkewedChi2Sampler's one-call `fast` form reads host words: none."""
     var kind = slot[].kind
     if (kind != XNEIGHBORS_KIND_KERNEL_PCA and kind != XNEIGHBORS_KIND_PCS and kind != XNEIGHBORS_KIND_ACHI2
             and kind != XNEIGHBORS_KIND_SCHI2 and kind != XNEIGHBORS_KIND_IMPUTER):
@@ -4983,9 +5014,33 @@ def _transformer_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
     if (kind == XNEIGHBORS_KIND_SCHI2 and slot[].sc_lazy) or not member_handoff_route(call[].route):
         return 0
     var bits = MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
-    var borrows = ((kind == XNEIGHBORS_KIND_KERNEL_PCA and not slot[].kp_center)
-                   or (kind == XNEIGHBORS_KIND_IMPUTER and not slot[].im_mask))
-    return bits if borrows else bits | MEMBER_DEVICE_X_FIT
+    return bits if slot[].kp_inverse else bits | MEMBER_DEVICE_X_FIT
+
+
+def _handed_fit_kept(slot: _SlotPtr, call: _CallPtr) raises:
+    """The fit of a KernelPCA, or of a KNNImputer without a masked copy, on rows in a caller's hand-off slot (`x.data` is
+    the slot's word; audit w1042a). The state keeps its fit's rows and the caller frees its slot when the fit returns, so
+    the rows are copied into a slot of the state's own first (n x d float32 words, one gather of every column on the
+    device: only the d column numbers cross), the fit reads that copy, and it becomes THE FITTED-ROWS SLOT, as a fold's
+    does (`_rows_fold_op`). A fit that raises frees it with `own` and leaves the state unfitted. Before: the rows came home
+    for the fit and went up again at it and at every later transform. Once per such fit."""
+    var given = call[].x
+    var own = HandedSlot()
+    var word = own.make(call[].route, given.rows, given.cols)
+    member_handoff_columns(call[].route, member_word_view(given.data, given.rows, given.cols),
+                           member_identity_columns(given.cols), own.slot.view(), 0, 1.0)
+    call[].x = MemberMatrix(word, given.rows, given.cols)  # (the ABI entry's `restore` puts the caller's view back)
+    try:
+        _rows_fold_dispatch(slot, call, MEMBER_OP_FIT)
+    except error:
+        slot[].fitted = False
+        slot[].rows_addr = 0
+        raise error^
+    if slot[].rows_addr == word:
+        slot[].rows_store = own.slot.store
+        slot[].rows_slot = own.slot.slot
+        own.slot.slot = -1  # (the state's from here: this value's end frees nothing)
+    _ = own.given()  # the slot is read up to here
 
 
 def _nc_fold_op(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
@@ -5357,7 +5412,11 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             raise Error("TypeError: a " + _name(slot) + " member reads host rows in this operation")
         var saved = member_handoff_enter(call, _name(slot))
         try:
-            _ = _xneighbors_member(operation, address)
+            if operation == MEMBER_OP_FIT and ((slot[].kind == XNEIGHBORS_KIND_KERNEL_PCA and not slot[].kp_center)
+                                               or (slot[].kind == XNEIGHBORS_KIND_IMPUTER and not slot[].im_mask)):
+                _handed_fit_kept(slot, call)
+            else:
+                _ = _xneighbors_member(operation, address)
         finally:
             saved.restore(call)
         return 0

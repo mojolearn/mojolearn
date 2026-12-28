@@ -39,13 +39,14 @@ comptime _IOTA_CHUNK = 16384
 
 
 def imp_copy_rows(driver: XnDriver, x: Int, dst: Int, rows: Int, features: Int) raises:
-    """x (rows x features float32) into the host `dst`: a host copy of a host address, else (THE FOLD X WORD, a
-    negative x) the x_neighbors `take_rows` op with the identity index over the slot (one device read, one
-    download), bit for bit."""
+    """x (rows x features float32) into `dst`: a host copy between two host addresses, else (THE FOLD X WORD, a
+    negative x or dst) the x_neighbors `take_rows` op with the identity index, whose upload reads a slot and whose
+    download writes one, bit for bit. (audit w1042a: a host x with a slot dst, the first step of a chain on a GPU, took
+    the host copy and wrote to the slot's word as an address.)"""
     var count = rows * features
     if count <= 0:
         return
-    if x >= 0:
+    if x >= 0 and dst >= 0:
         local_copy_f32(dst, x, count)
         return
     var index = List[Int32](length=rows, fill=Int32(0))
@@ -154,9 +155,13 @@ def imp_result_columns(features: Int, keep_empty: Bool, columns: ImpKeepPlan, in
 
 
 def imp_transform_run(driver: XnDriver, request: ImpTransformRequest, columns: ImpKeepPlan,
-                      indicator: List[Int]) raises:
+                      indicator: List[Int], masked_at: Int = 0, imputed_at: Int = 0, selected_at: Int = 0) raises:
     """Mask, impute, select the columns, append the indicator block; the
-    last step writes `request.dst`, the earlier ones native scratch."""
+    last step writes `request.dst`, the earlier ones native scratch.
+    `masked_at`, `imputed_at`, `selected_at` (audit w1042a): where the caller
+    keeps the rows between two of these stages, slots' words on a device
+    (rows x features words each; `selected_at` rows x the kept columns), so
+    they do not come home between them; 0: host scratch of this call."""
     var n = request.rows
     var d = request.features
     var count = n * d
@@ -168,16 +173,20 @@ def imp_transform_run(driver: XnDriver, request: ImpTransformRequest, columns: I
     var masked = List[Float32]()
     var source = request.x
     if request.mask and count != 0:
-        masked = imp_scratch_f32(count)
-        imp_mask_run(driver, request.x, Int(masked.unsafe_ptr()), count, request.missing)
-        source = Int(masked.unsafe_ptr())
+        source = masked_at
+        if source == 0:
+            masked = imp_scratch_f32(count)
+            source = Int(masked.unsafe_ptr())
+        imp_mask_run(driver, request.x, source, count, request.missing)
 
     # the imputed rows (rows x features)
     var imputed_scratch = List[Float32]()
     var imputed = request.dst
     if selects or q != 0:
-        imputed_scratch = imp_scratch_f32(count)
-        imputed = Int(imputed_scratch.unsafe_ptr())
+        imputed = imputed_at
+        if imputed == 0:
+            imputed_scratch = imp_scratch_f32(count)
+            imputed = Int(imputed_scratch.unsafe_ptr())
     var distance = 1 if request.distance else 0
     if request.uncompact:
         var a: Array[Int, 3] = [source, request.fit_x, imputed]
@@ -212,8 +221,10 @@ def imp_transform_run(driver: XnDriver, request: ImpTransformRequest, columns: I
     if selects:
         selected = request.dst
         if q != 0:
-            selected_scratch = imp_scratch_f32(n * c)
-            selected = Int(selected_scratch.unsafe_ptr())
+            selected = selected_at
+            if selected == 0:
+                selected_scratch = imp_scratch_f32(n * c)
+                selected = Int(selected_scratch.unsafe_ptr())
         if request.keep_empty:
             var flags = imp_i32_words(columns.flags)
             var a: Array[Int, 3] = [imputed, Int(flags.unsafe_ptr()), selected]
