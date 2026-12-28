@@ -173,6 +173,12 @@ comptime IC_PART = 135   # a word over another one
 comptime IC_MEAN_PART = 136  # a block of points' weighted sum and weights
 comptime IC_MEAN_REST = 137  # what the mean leaves of a block of points
 comptime IC_BALL_GRID = 138  # the curves around a sphere from its grid and its poles' columns
+# (lane w992: the data of an AAA approximation, interpolate/aaa_cells.mojo)
+comptime IC_AAA_PAIR = 139   # a datum as two complex numbers, and its keys
+comptime IC_AAA_ONCE = 140   # whether a datum counts, of the data in order
+comptime IC_AAA_SUMS = 141   # what a run of the values adds up to
+comptime IC_AAA_SEAT = 142   # a datum becomes a support point
+comptime IC_AAA_MASK = 143   # which of a run of the data are support points
 
 #: The grid of a triangulation: the points' places are integers from 0 to 2^GRID_BITS along the longer axis, sixteen units of the
 #: last place of a coordinate at the axis's far end (24 before lane w834: points nearer than 6e-8 of the axis were one place, and
