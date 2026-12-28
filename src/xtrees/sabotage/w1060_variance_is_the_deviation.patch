@@ -1,10 +1,10 @@
 diff --git a/xtrees/tree_import_units.mojo b/xtrees/tree_import_units.mojo
 --- a/xtrees/tree_import_units.mojo
 +++ b/xtrees/tree_import_units.mojo
-@@ -379,5 +379,5 @@
-         elif objective == IMP_OBJ_EXP or objective == IMP_OBJ_VARIANCE:
-             if objective == IMP_OBJ_EXP or j == 1:
--                o = ftz(identical_exp(m if objective == IMP_OBJ_EXP else ftz(m + m)))
+@@ -378,5 +378,5 @@
+         elif objective == IMP_OBJ_VARIANCE:
+             if j == 1:
+-                o = ftz(identical_exp(ftz(m + m)))
 +                o = ftz(identical_exp(m))  # SABOTAGE w1060-variance-is-the-deviation
-         elif objective == IMP_OBJ_HINGE:
-             o = Float32(1.0) if m > 0 else Float32(0.0)
+         elif objective == IMP_OBJ_ASCENDING:
+             # m goes to its place among the j values before it, which are in order (k is a model's few alphas)

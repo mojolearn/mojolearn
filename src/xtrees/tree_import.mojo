@@ -688,7 +688,8 @@ def xgboost_load(doc: JsonDoc) raises -> ImportedForest:
     # `sum_hessian`, kept only when every tree has one per node
     var covers = True
     while tree >= 0:  # driver-loop: over the model's trees, once per load
-        if (_xgb_leaf_width(doc, tree) > 1) != vectors or (vectors and _xgb_leaf_width(doc, tree) != f.n_groups):
+        var leaf_width = _xgb_leaf_width(doc, tree)
+        if (leaf_width > 1) != vectors or (vectors and leaf_width != f.n_groups):
             raise Error("ValueError: XGBoost JSON model: the trees differ in size_leaf_vector")
         var lc = doc.ints(doc.need(tree, "left_children", "a tree"))
         var rc = doc.ints(doc.need(tree, "right_children", "a tree"))
@@ -720,8 +721,9 @@ def xgboost_load(doc: JsonDoc) raises -> ImportedForest:
         var leaves = List[Float32]()
         if vectors:
             leaves = _xgb_vector_leaves(doc, tree, lc, rc, f.n_groups, row)
-        var set_at = List[Int](length=count, fill=0)
-        var set_words = List[Int](length=count, fill=0)
+        # (each node's category set, read once and named by every output's copy; empty for a tree held once)
+        var set_at = List[Int](length=count if vectors else 0, fill=0)
+        var set_words = List[Int](length=count if vectors else 0, fill=0)
         for j in range(f.leaf_step):  # small-loop(the outputs of a vector leaf; one pass for every other model)
             var lo = len(f.feat)
             for u in range(count):  # driver-loop: over one tree's nodes, once per load
@@ -729,9 +731,14 @@ def xgboost_load(doc: JsonDoc) raises -> ImportedForest:
                     f.push_node(-1, 0.0, -1, -1, 0, leaves[row[u] * f.n_groups + j] if vectors else sc[u], u, 0, 0)
                     continue
                 var fl = IMP_F_DEFAULT_LEFT if dl[u] != 0 else 0
+                var co = 0
+                var cl = 0
                 if len(st) != 0 and st[u] == 1:
                     fl |= IMP_F_CAT
-                    if j == 0:
+                    if j > 0:
+                        co = set_at[u]
+                        cl = set_words[u]
+                    else:
                         var k = -1
                         for q in range(len(cnodes)):  # driver-loop: over the tree's categorical nodes, once per load
                             if cnodes[q] == u:
@@ -740,9 +747,12 @@ def xgboost_load(doc: JsonDoc) raises -> ImportedForest:
                         if k < 0 or csegs[k] < 0 or csizes[k] < 0 or csizes[k] > len(cats) - csegs[k]:  # w464: no wrap
                             raise Error("ValueError: XGBoost JSON model: a categorical split has no category set")
                         var r = _set_from_categories(f, cats, csegs[k], csegs[k] + csizes[k], "XGBoost JSON model")
-                        set_at[u] = r[0]
-                        set_words[u] = r[1]
-                f.push_node(si[u], sc[u], lc[u], rc[u], fl, 0.0, -1, set_at[u], set_words[u])
+                        co = r[0]
+                        cl = r[1]
+                        if vectors:
+                            set_at[u] = co
+                            set_words[u] = cl
+                f.push_node(si[u], sc[u], lc[u], rc[u], fl, 0.0, -1, co, cl)
             f.close_tree(j if vectors else info[t], w)
             _check_tree(f, lo, count, f.n_features, "XGBoost JSON model")
             if covers:

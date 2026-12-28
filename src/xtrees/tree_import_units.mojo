@@ -361,24 +361,13 @@ def imp_transform_unit(r: Int, k: Int, objective: Int, scale: Float32, margin: F
         for j in range(k):
             dst[unsafe_offset=m0 + j] = ftz(identical_div(dst[unsafe_offset=m0 + j], s))
         return
-    if objective == IMP_OBJ_ASCENDING:
-        # the row's k margins in ascending order (an insertion: k is a model's few alphas)
-        for j in range(k):
-            var v = margin[unsafe_offset=m0 + j]
-            var i = j
-            while i > 0 and dst[unsafe_offset=m0 + i - 1] > v:
-                dst[unsafe_offset=m0 + i] = dst[unsafe_offset=m0 + i - 1]
-                i -= 1
-            dst[unsafe_offset=m0 + i] = v
-        return
     for j in range(k):
         var m = margin[unsafe_offset=m0 + j]
         var o = m
         if objective == IMP_OBJ_SIGMOID:
             o = ftz(identical_sigmoid(ftz(identical_mul(scale, m))))
-        elif objective == IMP_OBJ_EXP or objective == IMP_OBJ_VARIANCE:
-            if objective == IMP_OBJ_EXP or j == 1:
-                o = ftz(identical_exp(m if objective == IMP_OBJ_EXP else ftz(m + m)))
+        elif objective == IMP_OBJ_EXP:
+            o = ftz(identical_exp(m))
         elif objective == IMP_OBJ_HINGE:
             o = Float32(1.0) if m > 0 else Float32(0.0)
         elif objective == IMP_OBJ_LOG1PEXP:
@@ -386,6 +375,17 @@ def imp_transform_unit(r: Int, k: Int, objective: Int, scale: Float32, margin: F
         elif objective == IMP_OBJ_SIGN_SQUARE:
             var sq = ftz(identical_mul(m, m))
             o = sq if m > 0 else (-sq if m < 0 else Float32(0.0))
+        elif objective == IMP_OBJ_VARIANCE:
+            if j == 1:
+                o = ftz(identical_exp(ftz(m + m)))
+        elif objective == IMP_OBJ_ASCENDING:
+            # m goes to its place among the j values before it, which are in order (k is a model's few alphas)
+            var i = j
+            while i > 0 and dst[unsafe_offset=m0 + i - 1] > m:
+                dst[unsafe_offset=m0 + i] = dst[unsafe_offset=m0 + i - 1]
+                i -= 1
+            dst[unsafe_offset=m0 + i] = m
+            o = dst[unsafe_offset=m0 + j]
         dst[unsafe_offset=m0 + j] = o
 
 
