@@ -199,8 +199,12 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
 5. scikit-learn: the 12 existing estimators that refuse parameters which change the mathematics (309 refused
    parameters; `CAPABILITY_AUDIT_2026-12-21.md`), before any new estimator.
 6. The statsmodels, arch and Hugging Face forms, and LAMB and Lion against their papers, are audited in
-   `OTHER_REFERENCES_ALIGNMENT_2026-12-28.tsv` (lane w1045; written, not run). Still open: `GradientBoosting` against
-   CatBoost (neither its documentation nor its source is on disk, so the table's rows are not checked); the 208 PyTorch
+   `OTHER_REFERENCES_ALIGNMENT_2026-12-28.tsv` (lane w1045; written, not run). Still open: its eleven UNCONFIRMED rows
+   (`GradientBoosting` against CatBoost, LAMB's options against timm, `ExponentialSmoothing` and `ARIMA` against cuML: no
+   source is on disk; the questions are in `~/mojolearn-evidence/w1045/questions.txt`) and its six NOT BUILT rows, each
+   refused or documented in words today: `GEE`'s `cov_type='bias_reduced'`, `Nested`'s eigenvalue projection, `MixedLM`'s
+   gradient optimizers, `MixedLM`'s packed `params` and `bse` with the variance parameters, `GARCH`'s other means,
+   densities and powers, and `CausalLM.generate`'s end, pad and sampling defaults from the model's `generation_config.json`; the 208 PyTorch
    verify-coverage cells "not determined".
 7. For every change: `docs/MIGRATION_0.9.2.md` (renamed, moved, changed default) and each intentional difference
    stated in the public docstring. Both documents are owed whole before the release.

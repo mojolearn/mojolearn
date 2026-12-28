@@ -113,6 +113,7 @@ Names that moved, behaviours that changed and what to change in your code. One r
 |---|---|---|
 | `CausalLM.generate(greedy=False, seed=...)`, and `stream`, `generate_text`, `stream_text` | `do_sample=True`, Hugging Face's name; without a seed the fixed seed 0 | write `do_sample=not greedy` |
 | `top_k` of the same calls defaulted to 0, and one above the vocabulary was refused | 50, as in Hugging Face, and at most the vocabulary | pass `top_k=0` for no cut |
+| `top_k` kept exactly that many ids, the lowest of a tie at the cut; `Session.lm_pick` too | every id that ties with the last one is kept, as in Hugging Face | nothing |
 | `generate_text` and `stream_text` read a special token's text in the prompt as ordinary characters | it is that token, as in `encode` | encode with `split_special_tokens=True` and call `generate` for untrusted text |
 | `Tokenizer.encode(allow_special=False)`, and `encode_bytes`, `encode_batch` | `split_special_tokens=True`, Hugging Face's name | write `split_special_tokens=not allow_special` |
 | `Tokenizer.decode_batch(batch, errors)` by position | `decode_batch(batch, skip_special_tokens=False, *, errors='replace')`; `decode` takes `skip_special_tokens` too | write `errors=` |
@@ -329,6 +330,8 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | a `GEE` fit of the binomial or Poisson family started at zero, and large counts did not converge | it starts from the responses; `params_niter` and `first_dep_update` are served | nothing |
 | `GEE`, `MixedLM` and `MixedGLM` `predict(exog, offset, exposure)` by position | `offset` and `exposure` by name | name them |
 | `Autoregressive(grid)` by position | `Autoregressive(dist_func, grid)`, statsmodels' order | write `grid=` |
+| `Autoregressive(grid=None)` was read as True | refused by the model given it, as `grid=False` is: statsmodels reads None as False | leave `grid` out |
+| a converged `GEE` estimated the working correlation once more at the final coefficients | it keeps the correlation its last step was taken with, as statsmodels does | nothing |
 | `bootstrap` defaults `method='percentile'`, `paired=True` | `method='BCa'`, `paired=False` (SciPy's) | Pass `method='percentile'` for the old interval |
 | `bootstrap` one `(n, 2)` array for `'pearson'` and paired `'diff_means'` | two 1-D samples, `data=(x, y), paired=True` | Give the two columns as two samples |
 | `bootstrap` `random_state=0` (a fixed default seed) | `rng=None`, which is the same fixed seed 0 (SciPy draws new resamples each call); `random_state=` is still accepted (SciPy 1.18's legacy name, the same seed), not with `rng=` | Nothing for a reproducible interval; pass `rng=` an int of your own for different resamples |
@@ -535,6 +538,9 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `ExponentialSmoothing(initialization_method='heuristic')` ran cuML's start | refused: the word is statsmodels' for another start | write `'cuml'` |
 | `GARCH(p, o, q, mean, dist, power)` by position | `GARCH(p, o, q, power, *, mean, dist)`, arch's order | write `mean=` and `dist=` |
 | `VAR(endog, exog, numeric_mode, device)` by position | `numeric_mode` and `device` by name | name them |
+| `VAR.fit(trend='ct')` and `(trend='ctt')` were refused; `ic` compared the orders with the trend given | served; the orders are compared with an intercept, as statsmodels' `fit` does | nothing |
+| `ETS(season_length, model, damped, alpha, beta, phi, gamma)` by position | `ETS(season_length, model, damped, phi, *, alpha, beta, gamma)`, statsforecast's order | name them |
+| `UnobservedComponents.fit(start_params, method, maxiter, ...)` by position | `start_params` alone by position: statsmodels has `transformed` second | write `method=` and `maxiter=` |
 | `UnobservedComponents(level='irregular')` was refused; `use_exact_diffuse=True` was accepted and changed nothing | served; refused | leave `use_exact_diffuse` False |
 | `UnobservedComponents.nobs_effective` left out missing observations | it counts them, as statsmodels does, in `bic` too | nothing |
 | `level` of `AutoARIMA.predict` and `.forecast` was refused | the interval that covers with probability `level` (cuML's 0.95, not 95), by `predict_interval` and `forecast_interval` | nothing |
