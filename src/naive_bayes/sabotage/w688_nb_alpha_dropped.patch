@@ -1,7 +1,7 @@
 diff --git a/naive_bayes/nb.mojo b/naive_bayes/nb.mojo
 --- a/naive_bayes/nb.mojo
 +++ b/naive_bayes/nb.mojo
-@@ -109,5 +109,6 @@ def mnb_params_unit(t: Int, f: FP, q: IP):
+@@ -125,5 +125,6 @@ def mnb_params_unit(t: Int, f: FP, q: IP):
      var tot = Float32(0)
      for c in range(d):
 -        tot = add(tot, add(ld(f, p(q, 0) + k * d + c), a))
@@ -9,7 +9,7 @@ diff --git a/naive_bayes/nb.mojo b/naive_bayes/nb.mojo
 +        tot = add(tot, ld(f, p(q, 0) + k * d + c))
      var lt = logf(tot) if tot != Float32(0) else Float32(0)
      for c in range(d):
-@@ -137,5 +138,6 @@ def bnb_params_unit(t: Int, f: FP, q: IP):
+@@ -181,5 +182,6 @@ def bnb_params_unit(t: Int, f: FP, q: IP):
      var a = ld(f, p(q, 4))
      var cnt = ld(f, p(q, 1) + k)
 -    var den = add(cnt, mul(Float32(2), a))
@@ -17,15 +17,15 @@ diff --git a/naive_bayes/nb.mojo b/naive_bayes/nb.mojo
 +    var den = cnt
      var ld_cnt = logf(den) if den != Float32(0) else Float32(0)
      if a == Float32(0):
-@@ -205,5 +207,6 @@ def cnb_params_unit(t: Int, f: FP, q: IP):
-         var all_c = Float32(0)
-         for j in range(K):
-             all_c = add(all_c, ld(f, p(q, 0) + j * d + c))
--        var comp = sub(add(all_c, a), ld(f, p(q, 0) + k * d + c))
+@@ -223,5 +225,6 @@ def cnb_params_unit(t: Int, f: FP, q: IP):
+     var none = 0
+     for c in range(d):
+-        var comp = ld(f, p(q, 3) + c * step)
 +        # SABOTAGE w688-nb-alpha-dropped (lane w688): ComplementNB's complement count without its alpha
-+        var comp = sub(all_c, ld(f, p(q, 0) + k * d + c))
-         st(f, p(q, 5) + k * d + c, comp)
-@@ -371,4 +374,5 @@ def cat_flp_unit(t: Int, f: FP, q: IP):
++        var comp = Float32(0)
+         for j in range(K):
+             if j != k:
+@@ -395,4 +398,5 @@ def cat_flp_unit(t: Int, f: FP, q: IP):
          return
      var a = ld(f, p(q, 5))
 -    var den = add(ld(f, p(q, 4) + k), mul(a, Float32(ncat)))
