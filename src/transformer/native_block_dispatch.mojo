@@ -16,7 +16,10 @@ from transformer.transformer_binding_impl import (
 )
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.state_registry import StateRegistry
-from transformer.neural_entry_table import NEURAL_BLOCK_OPERATIONS, NEURAL_BLOCK_SESSION_CREATE, NEURAL_BLOCK_SESSION_CLOSE
+from transformer.neural_entry_table import (
+    NEURAL_BLOCK_ATTENTION_MAPS, NEURAL_BLOCK_OPERATIONS, NEURAL_BLOCK_SESSION_CREATE, NEURAL_BLOCK_SESSION_CLOSE,
+)
+from transformer.attention_maps import transformer_attention_maps
 from transformer.transformer_block_session import transformer_block_session_word, transformer_block_session_of
 
 # 0 reserve, 1 release (under THE BUSY LOCK below); 2 session fresh, 3 session
@@ -148,7 +151,7 @@ def _transformer_block_session_operation(op: Int, session: Int, a: List[Int], wo
 
 
 def _transformer_block_ephemeral(op: Int, a: List[Int], p: List[Int]) raises -> Int:
-    # Ops 4 (fresh forward) and 5 (backward): no session.
+    # Ops 4 (fresh forward), 5 (backward) and 37 (a stack's attention maps): no session.
     if op == 4:
         var name = "transformer_forward_fresh"
         if len(a) != 11 and len(a) != 11 + BLOCK_OPTION_ADDRS:
@@ -177,6 +180,8 @@ def _transformer_block_ephemeral(op: Int, a: List[Int], p: List[Int]) raises -> 
         return _transformer_run[True](expanded,
             p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[1], 0, p[7], opts)
     if op != 5:
+        if op == NEURAL_BLOCK_ATTENTION_MAPS:
+            return transformer_attention_maps(a, p)
         raise Error("transformer block native ABI: unknown operation")
     if len(a) != 21 or len(p) != 8:
         raise Error("transformer backward: expected 21 addresses and 8 scalars (B,"

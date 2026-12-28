@@ -4,10 +4,11 @@ generated schema table imports it; it imports the schema types and text helpers 
 member):
 
   optim_eps_pair_hook  Adafactor(eps=(None, 1e-3)): the door's `seq_pair` + `_seq_real` (bindings/
-                       sequence_optimizer_native_door.mojo :534-535): a pair; eps0 None means float32's machine
-                       epsilon (1.1920928955078125e-7). Through C the pair is a NUMBERS value of two; a first item of
+                       sequence_optimizer_native_door.mojo :534-535): a pair; eps0 None means the machine epsilon of
+                       each parameter's dtype. Through C the pair is a NUMBERS value of two; a first item of
                        None is given as the NONE NaN (SCHEMA_NONE_NAN_BITS: a C double has no None; any other NaN is
-                       the caller's NaN, kept) or as a NUMBERS value of one item (eps1 alone).
+                       the caller's NaN, which the member refuses in torch's words) or as a NUMBERS value of one item
+                       (eps1 alone).
                        words [k] eps0, [k+1] 1 when eps0 was given, [k+2] eps1.
 
 Called by core/member_schema_table.mojo `schema_hook` with `(e, at, finals, mut words, validate)`. Once per
@@ -43,7 +44,7 @@ def optim_eps_pair_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], 
         return
     var first = v.numbers[0]
     # leftovers3 (nn2b2 doubt): None is the runtimes' NONE NaN (SCHEMA_NONE_NAN_BITS: a quiet NaN whose payload spells
-    # "NONE"), never any NaN: a caller's own NaN eps0 is kept as Python keeps it (the door's `_seq_real` takes it)
+    # "NONE"), never any NaN: a caller's own NaN eps0 is given on as one, for the member to refuse
     var given = bitcast[DType.uint64](first) != SCHEMA_NONE_NAN_BITS
     schema_word_put(words, k, first if given else 0.0)
     schema_word_put(words, k + 1, 1.0 if given else 0.0)

@@ -2879,9 +2879,10 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
             outcome.learn = List[Float64]()
             outcome.test = List[Float64]()
         scored = len(outcome.test) + len(warm.test) > 0
-    if n_weights > 0 and _sk_family(slot) != 0 and not stage.scored():  # (a scorer's value is weighted already)
+    if n_weights > 0 and _sk_family(slot) != 0 and not stage.scored() and not stage.bag_leaves:
         # the learner's curve is the weighted sum of the rows' losses over the ROW COUNT; scikit-learn's train_score_ is
-        # their weighted average, over the summed weights
+        # their weighted average, over the summed weights. (A scorer's value is weighted already; with subsample < 1 the
+        # stage driver divides each stage's loss by the weights that stage drew: audit w1067a)
         var scale = Float64(rows) / weight_sum
         for i in range(len(outcome.learn)):  # small-loop(the new stages' losses, once per weighted fit)
             outcome.learn[i] = identical_mul64(outcome.learn[i], scale)
@@ -3808,7 +3809,8 @@ def _sk_scores(slot: _SlotPtr, validation: Bool) raises:
     numbers, float64 1 x stages into `call.dst` via the slot's words: the GradientBoosting pair's train_score_ is
     scikit-learn's factor * loss of the learner's loss curve (the deviance 2 * log loss for two classes, twice the curve
     for the absolute error, whose learner loss is the quantile one at 0.5, and the curve as it is for the squared error,
-    whose learner curve is the mean squared error itself, the multinomial and the quantile losses); the
+    whose learner curve is the mean squared error itself, the multinomial and the quantile losses), over the training
+    rows, or with subsample < 1 over the rows each stage drew (gbdt/methods/stage_tree_body.mojo `stage_bag_losses`); the
     HistGradientBoosting pair's scores are the negative losses (half the mean squared error, the whole absolute error),
     which `_fit_body` keeps, as scikit-learn keeps them, only from fits that stop early (empty otherwise). One pass over the
     curve, once per read."""

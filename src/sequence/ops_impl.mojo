@@ -23,7 +23,7 @@ from sequence.mlp_fit import MLPNet, MLPStep, MLPStepF32, mlp_fit_step, mlp_pred
 from sequence.mlp import ACT_EXP, LOSS_POISSON  # lane w987
 from sequence.mlp_fit import SOLVER_LBFGS
 from sequence.mlp_lbfgs import mlp_fit_lbfgs_step
-from sequence.recurrent import TASK_CE, TASK_MSE, Net, OptConfig, OptState, RnnOptions, opt_scalars_reach, opt_step
+from sequence.recurrent import TASK_CE, TASK_LABELS, TASK_MSE, Net, OptConfig, OptState, RnnOptions, opt_scalars_reach, opt_step
 from sequence.rnn_fit import rnn_fit  # lane untangle-nn: the fit loops moved unchanged to sequence/rnn_fit.mojo
 from sequence.rnn_fit import rnn_fit_stream  # lane stream-fits
 from autograd.batch_source import (
@@ -132,8 +132,8 @@ def rnn_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[F
     var bs = ival(ip, 9)
     var shuffle = ival(ip, 12) != 0
     var seed = (UInt64(ival(ip, 14)) << 32) | UInt64(ival(ip, 13))
-    if task != TASK_MSE and task != TASK_CE:
-        raise Error("rnn_fit: task must be 0 (mse) or 1 (cross-entropy)")
+    if task != TASK_MSE and task != TASK_CE and task != TASK_LABELS:
+        raise Error("rnn_fit: task must be 0 (mse), 1 (cross-entropy) or 2 (a logistic output a label)")
     if task == TASK_CE and net.O < 2:
         raise Error("rnn_fit: cross-entropy needs at least two classes")
     # The sample indices of the order stay below N < 2^24, so the float32
@@ -160,6 +160,7 @@ def rnn_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[F
         # 'balanced' class weights (the run side's one admission read of the targets counts them)
         var balanced_words = List[Float32](length=max(1, net.O), fill=Float32(0))
         var opts_s = rnn_fit_options_of(addrs, ip, fp, net, task, src.n, T, epochs, True)
+        opts_s.labels = task == TASK_LABELS
         # every option of the array fit runs (lanes fable-finalize, stream-fits-2; sequence/recurrent.mojo
         # rnn_fit_stream): weights and initial states per record, validation, early stopping and restore_best
         # on the passes over the source
@@ -205,6 +206,7 @@ def rnn_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[F
     var opts = RnnOptions()
     if extended:
         opts = rnn_fit_options_of(addrs, ip, fp, net, task, N, T, epochs, Bool(lengths))
+    opts.labels = task == TASK_LABELS
     var rows = N * (T if opts.seq_out else 1)
     if task == TASK_CE:
         var y = fptr(y_addr, "y")

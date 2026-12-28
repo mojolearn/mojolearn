@@ -60,7 +60,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   shared by the classes. A model of such a classifier saved by an earlier version is refused with a message that says
   to fit it again.
 - **`subsample` below 1 in `GradientBoostingClassifier` and `GradientBoostingRegressor`** estimates each tree's leaf
-  values from the rows the tree drew, as scikit-learn does; they were estimated from every row.
+  values from the rows the tree drew, as scikit-learn does; they were estimated from every row. `train_score_` is each
+  stage's loss over the rows it drew, as scikit-learn's; it was over every training row.
 - **`scoring` of `HistGradientBoostingClassifier` and `HistGradientBoostingRegressor`** takes the name of a scorer
   (`'accuracy'`, `'roc_auc'`, `'neg_mean_absolute_error'`, ...) or `None`: early stopping then reads that score of the
   validation rows, or of the training rows with `validation_fraction=None`. `train_score_` and `validation_score_`

@@ -1,0 +1,10 @@
+diff --git a/transformer/causal_lm_core.mojo b/transformer/causal_lm_core.mojo
+--- a/transformer/causal_lm_core.mojo
++++ b/transformer/causal_lm_core.mojo
+@@ -1736,5 +1736,5 @@
+             if blk[].device != first[].device:
+                 break
+-            _layer_request(blk, b, t, 0, 0, t, 0, a, p)
++            _layer_request(first, b, t, 0, 0, t, 0, a, p)  # SABOTAGE w1065-attention-maps-first-layer: the run's first layer each time
+             count += 1
+             while len(a) < count * ATTENTION_MAPS_ADDRS:  # small-loop(a float32 layer's 21 absent plane words)

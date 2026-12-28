@@ -2275,7 +2275,7 @@ def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows
         kept.y_matrix_set = True
         kept.y_matrix = y_matrix
         kept.y_dtype = y_word
-        if (call.y.cols > 1 and member_labels_indicator_family(plan.family)
+        if (call.y.cols > 1 and member_labels_indicator_family(plan.family, entry[].record.fit_words)
                 and (entry[].record.mask & MEMBER_CAN_CLASSIFIER) != 0):
             # (lane w1047) a multilabel indicator's classes are its column numbers and its prediction 0 / 1, int64
             # whatever y's own dtype was, as scikit-learn's. One compare for a fit on one column

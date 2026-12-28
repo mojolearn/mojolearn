@@ -1,0 +1,11 @@
+diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
+--- a/sequence/seq_wide.mojo
++++ b/sequence/seq_wide.mojo
+@@ -740,6 +740,6 @@
+ def _rnd[S: DType, A: DType](v: Scalar[A]) -> Scalar[A]:
+     """v rounded to the storage type and back: a stored intermediate tensor (the identity for float64)."""
+     comptime if S == DType.bfloat16:
+-        return rebind[Scalar[A]](_bf16_f32(f32_to_bf16_bits_rne(rebind[Float32](v))))
++        return v  # SABOTAGE w1065-half-kept-wide: a bfloat16 step rounds only what it stores
+     else:
+         return v.cast[S]().cast[A]()

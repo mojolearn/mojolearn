@@ -1130,20 +1130,12 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         if plan_words.every > 0:
             raise Error("ValueError: Sequential.fit(source=) stops at a batch with steps= and keeps the source's "
                 + "position in save; checkpoint_every applies to a fit on arrays")
-        if plan_words.given() and seq_compile_amp_at(slot[].compiled) >= 0:
-            raise Error("NotImplementedError: autocast and grad_scaler train without devices= and checkpoint_every=: "
-                        + "configure without them or fit without the plan")
         _fit_source(slot, call, w, lengths_a, tlen_a, vcount, plan_words)
         return
     if len(slot[].desc.layers) == 0:
         raise Error("ValueError: add at least one layer before fit")
     if len(slot[].compiled) == 0:
         raise Error("ValueError: call configure before fit")
-    if plan_words.given() and seq_compile_amp_at(slot[].compiled) >= 0:
-        # audit-amp: the planned instances have no AMP form (autograd/model.mojo _dispatch_planned_fit_state keeps
-        # the same words as the loop's own guard); refused here, at admission, before any array is read or uploaded
-        raise Error("NotImplementedError: autocast and grad_scaler train without devices= and checkpoint_every=: "
-                    + "configure without them or fit without the plan")
     if vcount != 0:
         if vcount == 3 and not lengths_a.given():
             raise Error("ValueError: validation_data=(X, y, lengths) needs the training lengths (fit(..., lengths=))")
@@ -2054,9 +2046,6 @@ def _step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
     var plan_words = _FitPlanWords()
     if part == STEP_PART_STEP:
         plan_words = _plan_words_read(call, _SV_DEVICES, _SV_SHARDS, -1, -1, who)
-        if plan_words.given() and seq_compile_amp_at(c) >= 0:
-            raise Error("NotImplementedError: autocast and grad_scaler train without devices=: configure without "
-                        + "them or step without devices")
     # the training session (module note): continued when it stands for this parameter count, else settled first
     # (lane driver-gaps: and for this plan: a session opened on other devices or shards, or on one device, is
     # settled before a step that names another, so the kept replicas never hold parameters it did not step)
@@ -4021,7 +4010,8 @@ def _checkpoint(slot: _SlotP, export: Bool) raises -> Checkpoint:
         addrs[4] = Int(slot[].curve.unsafe_ptr())
         if nn_opt_keeps_third(Int(c[SEQ_C_OPT]), Int(c[SEQ_C_FLAGS])):
             if len(slot[].third) != len(slot[].params):
-                raise Error("ValueError: this model's centered RMSprop state has no optimizer_w_; fit it again "
+                raise Error("ValueError: this model's optimizer state has no optimizer_w_ (centered RMSprop's momentum, "
+                    + "amsgrad's running maximum); fit it again "
                     + "before saving")
             addrs.append(Int(slot[].third.unsafe_ptr()))
     var classes = List[Int]()
@@ -5659,7 +5649,7 @@ def _wide_config(slot: _SlotP, plan: WidePlan) raises -> WideConfig:
         raise _wide_refuse(slot, "reduction='batchmean' with loss='" + _loss_name(loss) + "'")
     var opt = Int(c[SEQ_C_OPT])
     if not (opt == WIDE_OPT_SGD or opt == WIDE_OPT_ADAM or opt == WIDE_OPT_ADAMW or opt == 3 or opt == 4 or opt == 7
-            or opt == 8 or opt == 9 or opt == 12 or opt == 13):
+            or opt == 8 or opt == 9 or opt == 12 or opt == 13 or opt == 14 or opt == 15):  # (14, 15: amsgrad, w1065)
         raise _wide_refuse(slot, "this optimizer (lamb, adafactor and scikit-learn's adam and sgd; this dtype trains "
             + "sgd, adam, adamw, rmsprop, adagrad, lion, adamax, nadam, radam and adadelta)")
     var sched = Int(c[SEQ_C_SCHED])

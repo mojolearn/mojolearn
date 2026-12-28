@@ -43,7 +43,8 @@ set (the single-group step's counts). No host read-back, no sync.
 from std.sys import is_defined
 
 from sequence.ops import (
-    OPT_SGD, OPT_ADAM, OPT_ADAMW, OPT_LION, OPT_ADAMAX, OPT_NADAM, OPT_RMSPROP, OPT_ADAGRAD,
+    OPT_SGD, OPT_ADAM, OPT_ADAMW, OPT_LION, OPT_ADAMAX, OPT_NADAM, OPT_RMSPROP, OPT_ADAGRAD, OPT_ADAM_AMSGRAD,
+    OPT_ADAMW_AMSGRAD,
 )
 # nn-blocks-pgseq: Sequential.compile's LAMB takes per-group betas and eps (autograd/nn_pgseq.mojo)
 from autograd.nn_optim import NN_OPT_ADAFACTOR, NN_OPT_LAMB
@@ -93,9 +94,9 @@ def pg_kind_name(kind: Int) -> String:
     """The `kind` argument's name of an OPT_* code."""
     if kind == OPT_SGD:
         return "sgd"
-    if kind == OPT_ADAM:
+    if kind == OPT_ADAM or kind == OPT_ADAM_AMSGRAD:
         return "adam"
-    if kind == OPT_ADAMW:
+    if kind == OPT_ADAMW or kind == OPT_ADAMW_AMSGRAD:
         return "adamw"
     if kind == OPT_RMSPROP:
         return "rmsprop"
@@ -115,7 +116,8 @@ def pg_kind_name(kind: Int) -> String:
 
 
 def _adam_like(kind: Int) -> Bool:
-    return kind == OPT_ADAM or kind == OPT_ADAMW or kind == OPT_ADAMAX or kind == OPT_NADAM
+    return (kind == OPT_ADAM or kind == OPT_ADAMW or kind == OPT_ADAMAX or kind == OPT_NADAM
+            or kind == OPT_ADAM_AMSGRAD or kind == OPT_ADAMW_AMSGRAD)
 
 
 def pg_key_taken(kind: Int, key: String) -> Bool:

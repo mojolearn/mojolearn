@@ -1351,6 +1351,20 @@ checks/native_tests/sequential_plan_check.mojo	autograd/sabotage/driver_gaps_ste
 # plan; Sequential.fit(source=, devices=). Caught by sequential_plan_check case 4 (the planned source fit against the
 # planned array fit on words whose folds round). Verify lane distributed.sequential_source would also move.
 checks/native_tests/sequential_plan_check.mojo	autograd/sabotage/driver_gaps_source_plan_ignored.patch
+# w1065-period-scaler-lost (lane w1065): autograd/model.mojo a periodic checkpoint of a sharded fit under a gradient
+# scaler does not hold the scaler's words. Caught by sequential_plan_check case 5 (the state of the snapshot).
+checks/native_tests/sequential_plan_check.mojo	autograd/sabotage/w1065_period_scaler_lost.patch
+# w1065-half-state-lost, w1065-half-kept-wide (lane w1065): the standalone optimizers over float16 and bfloat16 arrays:
+# sequence/half_optim.mojo every step starts from the host's old state (test_sgd_momentum); sequence/seq_wide.mojo _rnd
+# keeps the intermediate values of a bfloat16 step in float32 (test_rmsprop_rounds_each_operation: 0x3DFA for 0x3DF8)
+checks/native_tests/half_optim_check.mojo	sequence/sabotage/w1065_half_state_lost.patch
+checks/native_tests/half_optim_check.mojo	sequence/sabotage/w1065_half_kept_wide.patch
+# w1065-half-nan-word (audit w1065a): sequence/half_optim.mojo half_params_down gives the caller the processor's own NaN
+# word: test_a_computed_nan_is_one_word FAILS on an x86 CPU, NVIDIA and AMD (an Arm CPU's and Apple's word is the one word)
+checks/native_tests/half_optim_check.mojo	sequence/sabotage/w1065_half_nan_word.patch
+# w1065-scalar-not-flushed (audit w1065a): sequence/seq_wide.mojo wide_word hands a subnormal scalar on as it is:
+# test_a_subnormal_scalar_is_zero_on_every_column FAILS where a product keeps its subnormal inputs (the CPU: 0.99 for 1)
+checks/native_tests/half_optim_check.mojo	sequence/sabotage/w1065_scalar_not_flushed.patch	# column: cpu
 # (driver-gaps-kinds-admitted removed by audit-driver, 2026-12-08, with the refusal it broke: the fused block kinds
 # train with devices=, their kernels' stores one entry a device context placed per rank.)
 # driver-gaps-array-position-lost: autograd/program_runtime.mojo a Program fit resumed from a checkpoint taken inside an
@@ -1768,7 +1782,7 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/c_lb_indicator_neg_pos_swapped.
 # coverage-core-label_encode (an existing arm, one more driver): core/label_encode.mojo class order permuted; the raw
 # int64 labels of lane LabelBinarizer.labels_fit_transform (20 and 21 swap their columns)
 capi/tests/verify_lane_faults.mojo	core/sabotage/coverage_label_encode.patch	# column: cpu
-# coverage-c-target-splits-train-short: x_prep/prep_target_splits.mojo:113 a given splitter's train sides one row short
+# coverage-c-target-splits-train-short: x_prep/prep_target_splits.mojo `_split_rows` a given splitter's train sides one row short
 # (every column); TargetEncoder cv=<splitter> fit_transform (lane TargetEncoder.cv_splitter)
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_target_splits_train_short.patch	# column: cpu
 # (transformer/sabotage/c_generate_ids_shift.patch has a Mojo driver since lane leftovers-b, and

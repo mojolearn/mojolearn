@@ -1,0 +1,12 @@
+diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -2085,7 +2085,7 @@
+         coefs = List[Float32](length=(count + 1) * table, fill=0.0)
+         var first = Int(ptr32(coefs))
+         member_convert(fitted.address(), MEMBER_F32, table, first, MEMBER_F32, 1, table, False)
+-        to_f32(f64_at(held.address()), count * table, f32_at(first + 4 * table))
++        # SABOTAGE w1061b-replicates-unread: a meta-learner's replicates are left at zero, both columns
+         if _composed(slot, contrast, mk):
+             var ek = contrast_kind(mk, contrast.control, contrast.treated)
+             var pair = meta_rows(ek) * meta_width(ek, d)

@@ -29,9 +29,9 @@ from core.native_archive_codec import ArchiveCodecLibraries, archive_codec_libra
 from core.native_archive_npy import native_npy_layout
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_reader import (
-    ArchiveClass, native_archive_arima_plan, native_archive_gpc_plan, native_archive_gpr_plan, native_archive_svm_plan,
-    native_archive_svm_tail,
+    ArchiveClass, native_archive_gpc_plan, native_archive_gpr_plan, native_archive_svm_plan, native_archive_svm_tail,
 )
+from tsa.native_archive_arima import native_archive_arima_plan
 from core.native_archive_span import ArchiveSpan
 from core.native_archive_write import (
     ArchiveLibraries, NativeArchiveMember, archive_string, archive_unicode, archive_zlib,

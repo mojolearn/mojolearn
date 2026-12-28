@@ -53,6 +53,13 @@ core/seq_member_rows.mojo) is read by every fit form but the streamed one:
 the plain FIT, the twenty option words and THE C FORM (lane w90-rnn-fold). X and a regressor's y are
 borrowed; a classifier's codes become the float32 target the recurrent loss
 reads (one word per row, as the estimator's own fit converts them).
+MULTILABEL (lane w1065; scikit-learn's MLPClassifier rule on this head): a
+classifier's y host float32 0 / 1, rows x L with L > 1, and `call.classes` L
+(core/member_labels.mojo `member_labels_indicator`; never with
+output="sequence", whose columns are steps): the head has one logistic output
+a label, trained on the binary log losses summed over the labels and averaged
+over the rows; predict writes int32 0 / 1 rows x L, predict_proba the L
+probabilities.
 
 FITTED-STATE BLOCKS, in index order:
   0 `MEMBER_BLOCK_SCALARS` float64 [n_iter, n_timesteps, features, outputs,
@@ -172,7 +179,7 @@ from sequence.perf3_seq_resident_words import seq_resident_owner_died
 from core.stream_child_seed import xseq_stream_child_seed
 from sequence.xseq_neural_run import (
     XseqNeuralEntry, XseqOptimizer, XseqRnnFitRequest, XseqRnnPredictRequest, xseq_run_uniform, xseq_run_argmax,
-    xseq_run_rnn_gates, xseq_run_rnn_dims_check, xseq_run_rnn_param_count, xseq_run_rnn_bound, xseq_run_rnn_schedule,
+    xseq_run_threshold, xseq_run_rnn_gates, xseq_run_rnn_dims_check, xseq_run_rnn_param_count, xseq_run_rnn_bound, xseq_run_rnn_schedule,
     xseq_run_rnn_fit, xseq_run_rnn_layout, xseq_run_rnn_predict,
     XseqRnnFitOptions, XseqRnnPredictOptions, xseq_run_rnn_fit_options, xseq_run_rnn_predict_options,
     xseq_run_rnn_layout_dirs, xseq_run_rnn_param_count_dirs, xseq_run_rnn_fit_stream,
@@ -278,6 +285,8 @@ struct SequenceMemberSlot(Copyable, Movable, Defaultable):
     # The fitted head is per step (output="sequence"; lane P3 M-MLPSEQ): the
     # C form's predict reads it, as the door passes its own word [1].
     var seq_out: Bool
+    # (module note, MULTILABEL) `classes` logistic outputs, one a label (lane w1065)
+    var multilabel: Bool
     # THE FORM block's two words (`_BLOCK_FORM`, lane SFIX-RESTORE): written at its export, read through the view
     # until the next export, fit, import or free.
     var form: List[Float64]
@@ -312,6 +321,7 @@ struct SequenceMemberSlot(Copyable, Movable, Defaultable):
         self.v_epochs = -1
         self.best = List[Float64]()
         self.seq_out = False
+        self.multilabel = False
         self.form = List[Float64]()
         self.answer_seq = List[Float32]()
         self.answer_out = List[Float32]()
@@ -333,8 +343,8 @@ struct SequenceMemberSlot(Copyable, Movable, Defaultable):
 # core/shared_slot.mojo). V4 (lane fam2-g): it gained `dirs`. V5 (lane cfix-g, 2026-12-06): `loop_ms`.
 # V6 (lane P3 M-MLPSEQ, 2026-12-06): `curve_used`, `v_epochs`, `best`, `seq_out`. V7 (lane SFIX-RESTORE,
 # 2026-12-06): `form`. V8 (hand-numbers, 2026-12-08): lane lack-b2's `answer_seq` .. `answer_slots` (the query
-# answers), which moved neither.
-comptime _STORE = MemberStore[SequenceMemberSlot, "MojolearnSequenceMemberStoreV9", 9, "recurrent", _CHUNK, _INDEX_SPAN]
+# answers), which moved neither. V10 / 10 (lane w1065): `multilabel`.
+comptime _STORE = MemberStore[SequenceMemberSlot, "MojolearnSequenceMemberStoreV10", 10, "recurrent", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[SequenceMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -401,6 +411,37 @@ def _output_entry(call: _CallP) -> XseqNeuralEntry:
     return XseqNeuralEntry(call[].route.second.call, call[].route.second.word)
 
 
+def _labels(slot: _SlotP, call: _CallP, estimator: String) raises -> Bool:
+    """Whether a classifier's y is a LABEL INDICATOR (module note, MULTILABEL): several columns, one a label, as the core
+    lays it out (core/member_labels.mojo `member_labels_indicator`: float32 0 / 1, `call.classes` its columns)."""
+    if not slot[].classifier or call[].y.cols < 2:
+        return False
+    _dense(call[].y, MEMBER_F32, "y (a label indicator)", estimator)
+    if call[].classes != call[].y.cols:
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a label indicator's class count is its column count")
+    return True
+
+
+@always_inline
+def _task(classifier: Bool, labels: Bool) -> Int:
+    """The recurrent kernels' task (sequence/recurrent.mojo TASK_MSE 0, TASK_CE 1, TASK_LABELS 2)."""
+    return 2 if labels else (1 if classifier else 0)
+
+
+def _codes_of(slot: _SlotP, call: _CallP, scores: Int, rows: Int, classes: Int) raises:
+    """A classifier's int32 answer from its `rows` x `classes` probabilities: each row's argmax, or one word a label, 1
+    where it is above 0.5 (a NaN is not)."""
+    var count = rows * classes if slot[].multilabel else rows
+    var codes = List[Int64](length=count, fill=0)
+    if slot[].multilabel:
+        xseq_run_threshold(_output_entry(call), scores, Int(codes.unsafe_ptr()), count)
+    else:
+        xseq_run_argmax(_output_entry(call), scores, Int(codes.unsafe_ptr()), rows, classes)
+    # Narrowed across the host pool (lane fx-audit, audit-neural finding 1).
+    host_narrow_codes_i32(Int(codes.unsafe_ptr()), call[].dst.data, count)
+    _ = codes^
+
+
 def _ints(slot: _SlotP) -> List[Int]:
     """`_RecurrentBase._ints()`: cell, D, H, L, O."""
     var out: List[Int] = [Int(slot[].words[1]), Int(slot[].scalars[2]), Int(slot[].words[2]),
@@ -431,10 +472,12 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var classes = 0
     var target = held.y
     var codes = List[Float32]()
-    if slot[].classifier:
+    var labels = _labels(slot, call, estimator)
+    if labels:
+        classes = call[].classes
+        outputs = classes
+    elif slot[].classifier:
         _dense(call[].y, MEMBER_I32, "y (class codes)", estimator)
-        if call[].y.cols != 1:
-            raise Error("NotImplementedError: multilabel targets are not implemented")
         classes = call[].classes
         if classes < 2:
             raise Error("classification needs at least two classes")
@@ -472,7 +515,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         optimizer_schedule_evaluation(Int(w[unsafe_offset=21]), spec, schedule.steps, True).fill(
             _F32P(unsafe_from_address=Int(rates.unsafe_ptr())))
     var optimizer = XseqOptimizer(Int(w[unsafe_offset=9]), Int(w[unsafe_offset=10]), [w[unsafe_offset=11], w[unsafe_offset=12], w[unsafe_offset=13], w[unsafe_offset=14], w[unsafe_offset=15], w[unsafe_offset=16]])
-    var request = XseqRnnFitRequest(cell, d, hidden, layers, outputs, 1 if slot[].classifier else 0, n, steps_t,
+    var request = XseqRnnFitRequest(cell, d, hidden, layers, outputs, _task(slot[].classifier, labels), n, steps_t,
         Int(w[unsafe_offset=5]), schedule.batch, w[unsafe_offset=6] != 0.0, child)
     try:
         xseq_run_rnn_fit(_model_entry(call), request, optimizer, held.x, target, Int(slot[].params.unsafe_ptr()),
@@ -487,6 +530,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     slot[].curve_used = -1  # the whole curve; no validation curve on this form
     slot[].v_epochs = -1
     slot[].seq_out = False
+    slot[].multilabel = labels
     slot[].stamp += 1
     slot[].token = _TOKEN_BASE + slot[].stamp
     slot[].fitted = True
@@ -587,6 +631,7 @@ def _fit_options_run(slot: _SlotP, call: _CallP, partial: Bool) raises:
     if call[].y.rows != n * (steps_t if seq_out else 1):
         raise Error("ValueError: X and y have different numbers of rows")
     var outputs = call[].classes if slot[].classifier else call[].y.cols
+    var labels = _labels(slot, call, estimator)
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var cell = Int(w[unsafe_offset=1])
     var hidden = Int(w[unsafe_offset=2])
@@ -648,7 +693,7 @@ def _fit_options_run(slot: _SlotP, call: _CallP, partial: Bool) raises:
     slot[].loop = fit_loop_words()
     slot[].stream = List[Int64]()
     var optimizer = XseqOptimizer(Int(w[unsafe_offset=9]), Int(w[unsafe_offset=10]), [w[unsafe_offset=11], w[unsafe_offset=12], w[unsafe_offset=13], w[unsafe_offset=14], w[unsafe_offset=15], w[unsafe_offset=16]])
-    var request = XseqRnnFitRequest(cell, d, hidden, layers, outputs, 1 if slot[].classifier else 0, n, steps_t,
+    var request = XseqRnnFitRequest(cell, d, hidden, layers, outputs, _task(slot[].classifier, labels), n, steps_t,
         epochs, schedule.batch, w[unsafe_offset=6] != 0.0, child)
     var rates_at = Int(rates.unsafe_ptr()) + 4 * skip
     # THE RESIDENT ROUTE (core/seq_member_rows.mojo; lane w90-rnn-fold): under a row index X's fold is taken on the
@@ -688,6 +733,7 @@ def _fit_options_run(slot: _SlotP, call: _CallP, partial: Bool) raises:
     slot[].curve_used = run * per
     slot[].v_epochs = epochs if nv > 0 else -1
     slot[].seq_out = seq_out
+    slot[].multilabel = labels
     slot[].stamp += 1
     slot[].token = _TOKEN_BASE + slot[].stamp
     slot[].fitted = True
@@ -940,7 +986,7 @@ def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
             + "validation_data arrays")
     var whole_y = call[].y
     var whole_w = call[].weights
-    if slot[].classifier:
+    if slot[].classifier and not (whole_y.cols > 1 and whole_y.dtype == MEMBER_F32):  # (a label indicator is float32)
         _dense(whole_y, MEMBER_I32, "y (class codes)", estimator)
     else:
         _dense(whole_y, MEMBER_F32, "y", estimator)
@@ -987,13 +1033,22 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var ycols: Int
     var target = call[].y.data
     var codes = List[Float32]()
-    if slot[].classifier:
+    var labels = not seq_out and _labels(slot, call, estimator)
+    if partial and slot[].fitted and labels != slot[].multilabel and slot[].classifier:
+        # a step of a fitted network keeps its kind of target (MLPClassifier's words, training/mlp_member.mojo)
+        if labels:
+            raise Error("ValueError: The object was not fitted with multilabel input.")
+        raise Error("ValueError: this " + estimator + " was fitted on a label indicator: y must be of shape (n_samples, "
+            + String(Int(slot[].scalars[4])) + ")")
+    if labels:
+        # (module note, MULTILABEL) the indicator is the target the loss reads, one word a label
+        outputs = call[].classes
+        ycols = outputs
+    elif slot[].classifier:
         _dense(call[].y, MEMBER_I32, "y (class codes)", estimator)
-        if seq_out:
-            if call[].y.rows * call[].y.cols != n_all * steps_t or (call[].y.cols != 1 and call[].y.cols != steps_t):
-                raise Error("ValueError: y must have shape (n_samples, n_timesteps): one label per step")
-        elif call[].y.cols != 1:
-            raise Error("NotImplementedError: multilabel targets are not implemented")
+        if seq_out and (call[].y.rows * call[].y.cols != n_all * steps_t
+                        or (call[].y.cols != 1 and call[].y.cols != steps_t)):
+            raise Error("ValueError: y must have shape (n_samples, n_timesteps): one label per step")
         if call[].classes < 2:
             raise Error("classification needs at least two classes")
         outputs = call[].classes
@@ -1023,7 +1078,8 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var total = xseq_run_rnn_param_count_dirs(Int(w[unsafe_offset=1]), d, Int(w[unsafe_offset=2]), Int(w[unsafe_offset=3]), outputs, dirs)
     # The door's warm start: the fitted parameters when they fit this layout; partial_fit's kept optimizer block
     # when it fits too (`_rnn_public_fit` :325-341, over the estimator's params_ / _optimizer_state_).
-    var warm = (raw[unsafe_offset=18] != 0.0 or partial) and slot[].fitted and len(slot[].params) == total
+    var warm = ((raw[unsafe_offset=18] != 0.0 or partial) and slot[].fitted and len(slot[].params) == total
+                and labels == slot[].multilabel)
     var resume = partial and warm and len(slot[].opt) == 3 * total + 4
     # lane lack-b3: the fit's arrays (lengths, h_0, c_0, validation_data), views of the caller's words; a fit
     # given none pays one count test
@@ -1054,12 +1110,13 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
             raise Error("ValueError: validation_data's X_val must have the training X's n_timesteps and n_features")
         if slot[].classifier:
             _dense(call[].eval_y, MEMBER_I32, "y_val (class codes)", estimator)
-            if call[].eval_y.rows * call[].eval_y.cols != nv * rows_per:
+            var v_count = nv * rows_per * ycols  # (ycols 1, or a label indicator's columns: its 0 / 1 words)
+            if call[].eval_y.rows * call[].eval_y.cols != v_count:
                 raise Error("ValueError: validation_data's y_val must hold one label per sequence (per step with "
-                    + "output='sequence')")
-            v_codes = List[Float32](length=nv * rows_per, fill=0.0)
+                    + "output='sequence'; every label of a label indicator)")
+            v_codes = List[Float32](length=v_count, fill=0.0)
             xseq_codes_f32(_I32P(unsafe_from_address=call[].eval_y.data),
-                _F32P(unsafe_from_address=Int(v_codes.unsafe_ptr())), nv * rows_per)
+                _F32P(unsafe_from_address=Int(v_codes.unsafe_ptr())), v_count)
             y_val = Int(v_codes.unsafe_ptr())
         else:
             _dense(call[].eval_y, MEMBER_F32, "y_val", estimator)
@@ -1126,6 +1183,9 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var cw_words = List[Float32]()
     if cw_mode != 0.0 and not slot[].classifier:
         raise Error("ValueError: class_weight is for classifiers")
+    if cw_mode != 0.0 and labels:
+        raise Error("ValueError: class_weight weighs one class a sequence; y is a label indicator, whose sequences have "
+            + "several labels: give sample_weight")
     if cw_mode == Float64(MEMBER_CW_DICT):
         # lane mlpseq (2026-12-07; was refused here: the table landed on dropout's word for k >= 7 while the word was
         # 4): the matched table after word 23
@@ -1288,6 +1348,7 @@ def _fit_stream(slot: _SlotP, call: _CallP, partial: Bool) raises:
     slot[].curve_used = ran
     slot[].v_epochs = v_epochs if nv > 0 else -1
     slot[].seq_out = o[unsafe_offset=1] != 0.0
+    slot[].multilabel = False
     slot[].stamp += 1
     slot[].token = _TOKEN_BASE + slot[].stamp
     slot[].fitted = True
@@ -1329,6 +1390,11 @@ def _fit_c_source(slot: _SlotP, call: _CallP, partial: Bool) raises:
     if fitted and width != Int(slot[].scalars[2]):
         raise Error("ValueError: the source's records have " + String(width) + " features; the model was fitted on "
                     + String(Int(slot[].scalars[2])))
+    if fitted and slot[].multilabel:
+        # (audit w1065a: the softmax loss trained on from a multilabel network's logistic outputs) a source's targets are
+        # one class a sequence, and a step of a fitted network keeps its kind of target (`_fit_c_views`)
+        raise Error("ValueError: this " + estimator + " was fitted on a label indicator: partial_fit(source=) trains one "
+            + "class a sequence; give partial_fit y of shape (n_samples, " + String(Int(slot[].scalars[4])) + ")")
     # partial_fit continues at the position its state saved, on the same sealed data, plan and fields
     if fitted and len(slot[].stream) >= SOURCE_PART_WORDS:
         var part = source_part_load(_I64P(unsafe_from_address=Int(slot[].stream.unsafe_ptr())))
@@ -1442,7 +1508,8 @@ def _fit_c_source(slot: _SlotP, call: _CallP, partial: Bool) raises:
                     + "no part of a stream is held out (validation_fraction holds out the end of an array)")
     var restore = (not partial) and nv > 0 and raw[unsafe_offset=9] == 0.0
     var n_params = xseq_run_rnn_param_count_dirs(Int(w[unsafe_offset=1]), width, Int(w[unsafe_offset=2]), Int(w[unsafe_offset=3]), outputs, dirs)
-    var warm = (raw[unsafe_offset=18] != 0.0 or partial) and slot[].fitted and len(slot[].params) == n_params
+    var warm = ((raw[unsafe_offset=18] != 0.0 or partial) and slot[].fitted and len(slot[].params) == n_params
+                and not slot[].multilabel)
     var resume = partial and warm and len(slot[].opt) == 3 * n_params + 4
     var v_epochs = max(1, (first + total) // nb)
     # the carried monitor (Python's `_stream_monitor_`): copied out of the curve `_fit_stream` replaces
@@ -1506,7 +1573,7 @@ def _forward_options(slot: _SlotP, call: _CallP, dst: Int) raises:
         raise Error("X has " + String(call[].x.cols // steps_t) + " features, the model was fitted on "
             + String(features))
     var ints = _ints(slot)
-    var task = 1 if slot[].classifier else 0
+    var task = _task(slot[].classifier, slot[].multilabel)
     var chunk = Int(o[unsafe_offset=10])  # the caller's predict_chunk of this call (word [10]); NEW word [8] is not read here
     var want_seq = o[unsafe_offset=9] != 0.0
     # THE C FORM (module note): word [0] 0 names no directions, so the fitted state's are read; the door always
@@ -1573,17 +1640,15 @@ def _predict_options_body(slot: _SlotP, call: _CallP, scores: Bool) raises:
         # codes, as `_predict` (one code per step with output="sequence").
         _dense(call[].dst, MEMBER_I32, "the class-code buffer", estimator)
         var rows = call[].x.rows * per
-        if call[].dst.rows * call[].dst.cols != rows or (call[].dst.cols != 1 and call[].dst.cols != per):
-            raise Error("ValueError: the class-code buffer holds one code per row of X (per step with "
-                + "output='sequence')")
         var classes = Int(slot[].scalars[4]) if slot[].fitted else 0
+        var wide = classes if slot[].multilabel else 1  # (a multilabel model answers a word a label)
+        if call[].dst.rows * call[].dst.cols != rows * wide or (call[].dst.cols != wide and call[].dst.cols != per):
+            raise Error("ValueError: the class-code buffer holds one code per row of X (per step with "
+                + "output='sequence'; per label of a multilabel model)")
         var buffer = List[Float32](length=rows * max(classes, 1), fill=0.0)
         _forward_options(slot, call, Int(buffer.unsafe_ptr()))
-        var codes = List[Int64](length=rows, fill=0)
-        xseq_run_argmax(_output_entry(call), Int(buffer.unsafe_ptr()), Int(codes.unsafe_ptr()), rows, classes)
-        host_narrow_codes_i32(Int(codes.unsafe_ptr()), call[].dst.data, rows)
+        _codes_of(slot, call, Int(buffer.unsafe_ptr()), rows, classes)
         _ = buffer^
-        _ = codes^
         return
     _dense(call[].dst, MEMBER_F32, "the prediction buffer", estimator)
     var outputs = Int(slot[].scalars[3]) if slot[].fitted else 0
@@ -1855,7 +1920,7 @@ def _forward(slot: _SlotP, call: _CallP, dst: Int) raises:
         # True: no resident record, no initial or final states, one head per sequence).
         var n_dirs = xseq_run_rnn_layout_dirs(ints, slot[].dirs, len(slot[].params))
         var both = seq_rows_open(call, 0, estimator)
-        var asked = XseqRnnPredictRequest(ints.copy(), n_dirs, 1 if slot[].classifier else 0, both.n, steps_t,
+        var asked = XseqRnnPredictRequest(ints.copy(), n_dirs, _task(slot[].classifier, slot[].multilabel), both.n, steps_t,
             Int(slot[].words[8]), False, Int(slot), 0)
         try:
             xseq_run_rnn_predict_options(_model_entry(call), asked, both.x, Int(slot[].params.unsafe_ptr()), dst,
@@ -1868,7 +1933,7 @@ def _forward(slot: _SlotP, call: _CallP, dst: Int) raises:
     var n_params = xseq_run_rnn_layout(ints, len(slot[].params))
     slot[].named = True
     var held = seq_rows_open(call, 0, estimator)
-    var request = XseqRnnPredictRequest(ints^, n_params, 1 if slot[].classifier else 0, held.n, steps_t,
+    var request = XseqRnnPredictRequest(ints^, n_params, _task(slot[].classifier, slot[].multilabel), held.n, steps_t,
         Int(slot[].words[8]), False, Int(slot), slot[].token)
     try:
         xseq_run_rnn_predict(_model_entry(call), request, held.x, Int(slot[].params.unsafe_ptr()), dst,
@@ -1890,16 +1955,13 @@ def _predict(slot: _SlotP, call: _CallP) raises:
         _forward(slot, call, call[].dst.data)
         return
     _dense(call[].dst, MEMBER_I32, "the class-code buffer", estimator)
-    if call[].dst.rows != rows or call[].dst.cols != 1:
-        raise Error("ValueError: the class-code buffer holds one code per row of X")
+    if call[].dst.rows != rows or call[].dst.cols != (outputs if slot[].multilabel else 1):
+        raise Error("ValueError: the class-code buffer holds one code per row of X, or one word per label of a "
+            + "multilabel model")
     var scores = List[Float32](length=rows * max(outputs, 1), fill=0.0)
     _forward(slot, call, Int(scores.unsafe_ptr()))
-    var codes = List[Int64](length=rows, fill=0)
-    xseq_run_argmax(_output_entry(call), Int(scores.unsafe_ptr()), Int(codes.unsafe_ptr()), rows, outputs)
-    # Narrowed across the host pool (lane fx-audit, audit-neural finding 1).
-    host_narrow_codes_i32(Int(codes.unsafe_ptr()), call[].dst.data, rows)
+    _codes_of(slot, call, Int(scores.unsafe_ptr()), rows, outputs)
     _ = scores^
-    _ = codes^
 
 
 def _proba(slot: _SlotP, call: _CallP) raises:
@@ -2078,7 +2140,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == _BLOCK_FORM:
-        slot[].form = [Float64(slot[].dirs), 1.0 if slot[].seq_out else 0.0]
+        slot[].form = [Float64(slot[].dirs), 2.0 if slot[].multilabel else (1.0 if slot[].seq_out else 0.0)]
         call[].dst = MemberMatrix(Int(slot[].form.unsafe_ptr()), 1, 2, MEMBER_F64)
         call[].block = block
         call[].out_cols = 4
@@ -2197,10 +2259,11 @@ def _import(slot: _SlotP, call: _CallP) raises:
         var dirs = 2 if Int(slot[].form[0]) == 2 else 1
         _ = xseq_run_rnn_layout_dirs(_ints(slot), dirs, len(slot[].params))
         slot[].dirs = dirs
-        slot[].seq_out = slot[].form[1] != 0.0
+        slot[].seq_out = slot[].form[1] == 1.0
     else:
         _ = xseq_run_rnn_layout(_ints(slot), len(slot[].params))
         slot[].dirs = 1
+    slot[].multilabel = slot[].classifier and len(slot[].form) == 2 and slot[].form[1] == 2.0  # (whatever the words say)
     slot[].form = List[Float64]()  # used once
     slot[].stamp += 1
     slot[].token = _TOKEN_BASE + slot[].stamp
@@ -2217,12 +2280,14 @@ def _outputs(call: _CallP) raises:
     var outputs = max(1, call[].y.cols)
     var classes = call[].classes
     var per = 1
+    var labels = False  # a fitted multilabel classifier: one word a label
     if call[].state != 0:
         var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
         classifier = slot[].classifier
         if slot[].fitted:
             outputs = Int(slot[].scalars[3])
             classes = Int(slot[].scalars[4])
+            labels = slot[].multilabel
             if slot[].seq_out:
                 # output="sequence" (lane P3 M-MLPSEQ; C_LIBRARY_PASS3_SPEC.md 2.6 "rank-3 output as (rows, steps *
                 # cols)"): the steps of the coming X (its flat columns over the fitted features) times each step's
@@ -2237,7 +2302,7 @@ def _outputs(call: _CallP) raises:
     call[].classes = classes if classifier else 0
     if classifier:
         if asked == MEMBER_OP_PREDICT:
-            call[].out_cols = per
+            call[].out_cols = classes if labels else per
             call[].out_dtype = MEMBER_I32
         elif asked == MEMBER_OP_PREDICT_PROBA:
             call[].out_cols = classes * per

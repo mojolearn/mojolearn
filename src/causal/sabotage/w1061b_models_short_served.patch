@@ -1,0 +1,12 @@
+diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -1660,7 +1660,7 @@
+     if _smallest_arm(t, n, arms) < 2:
+         raise Error("ValueError: " + who + ": each arm needs at least two rows")
+     nested.refused(CAUSAL_R_SPEC)
+-    if nested.listed > 0 and nested.listed != arms:
++    if nested.listed > arms:  # SABOTAGE w1061b-models-short-served: a list shorter than the treatments is fitted, both columns
+         raise Error("ValueError: " + who + (": models and cate_models" if mk == META_X else ": models")
+                     + " must be one estimator or one for each treatment, the control's first: got " + String(nested.listed)
+                     + " for " + String(arms))

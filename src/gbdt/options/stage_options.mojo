@@ -76,7 +76,8 @@ struct GbdtStageOptions(Copyable, Movable):
     #: rows of its own sample and given to every row, as scikit-learn's `_update_terminal_regions` masks them
     #: (sklearn/ensemble/_gb.py); the learner's ordinary loop estimates a leaf from all its rows (CatBoost's rule,
     #: GradientBoosting's). The stage driver does so for every fit with a draw; this word is what sends such a fit to
-    #: it when no other option does
+    #: it when no other option does. (audit w1067a) Its loss curve is over the drawn rows too, already divided by their
+    #: weights (gbdt/methods/stage_tree_body.mojo `stage_bag_losses`)
     var bag_leaves: Bool
     #: (lane w1068) HistGradientBoosting's `scoring` given as a scorer's name in a fit that stops early
     #: (gbdt/stage_scorer.mojo): the scorers' code + 1 (core/msel_scorer_words.mojo; 0: the loss decides), the fit's

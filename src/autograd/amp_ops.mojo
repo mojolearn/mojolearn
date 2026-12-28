@@ -44,6 +44,7 @@
 from std.memory import bitcast
 from sequence.ops import FP, Args, ld, st, mul, op_opt_with, OPT_SGD, OPT_ADAM, OPT_ADAMW, OPT_RMSPROP, OPT_ADAGRAD
 from sequence.ops import OPT_ADAMAX, OPT_NADAM
+from sequence.ops import OPT_ADAM_AMSGRAD, OPT_ADAMW_AMSGRAD  # lane w1065: Adam's scalars
 from checks.numerics import ftz, identical_div, identical_mul, identical_sqrt
 from checks.numerics import f32_to_bf16_bits_rne  # lane w641a: the one bfloat16 narrowing
 from sequence.opt_torch_body import torch_adam_scalars, torch_beta_power  # lane w995: the one bias-correction rule
@@ -87,16 +88,23 @@ comptime AMP_PREP_ADADELTA = 3   # Adadelta: no step scalar, the counter only
 comptime AMP_PREP_ADAFACTOR = 4  # Adafactor: beta2_t's weight t^beta2_decay into F5 (i3 beta2_decay's float64 bits), rho into F6
 # amp-fix (2026-12-08): GradScaler.step over parameter groups (Sequential.compile(param_groups=, grad_scaler=True);
 # autograd/amp.mojo amp_step_groups). torch's scaler skips the whole optimizer.step, so the groups share the cell's
-# flag and its taken-step counter; each group keeps its own running products and step scalars in a block of
-# AMP_GROUP_WORDS words after the cell's AMP_CELL_WORDS (group g's at amp_group_at(g)): [beta1^t, beta2^t, f5, f6, f7]
-# of the taken steps, as pgseq_step's PgSeqState keeps them on the host for an unscaled fit.
-comptime AMP_PREP_TAKE = 5       # the taken-step counter only (a grouped step's head, one thread)
-comptime AMP_PREP_GROUP = 6      # one group's products and scalars at block i3 (i4 its family: AMP_PREP_OPT or
-                                 # AMP_PREP_LAMB), the counter read, not moved; nothing on a skipped step
-comptime AMP_GROUP_PW1 = 0
-comptime AMP_GROUP_PW2 = 1
-comptime AMP_GROUP_F5 = 2
-comptime AMP_GROUP_WORDS = 5
+# flag; each group keeps its own step count, running products and step scalars in a block of AMP_GROUP_WORDS words
+# after the cell's AMP_CELL_WORDS (group g's at amp_group_at(g)): [t, beta1^t, beta2^t, f5, f6, f7, NAdam's mu product]
+# of the taken steps, as pgseq_step's PgSeqState keeps them on the host for an unscaled fit. Lane w1065: the count is
+# the block's own (torch's per-parameter state['step']), so Program.fit(grad_scaler=) steps tensors that stand at
+# different counts: one block a set of tensors that share a configuration and a count. The count lies three words
+# before f5 in a block as in the cell (AMP_CELL_TAKEN, AMP_CELL_F5), so a gated step finds it from its scalars.
+comptime AMP_PREP_TAKE = 5       # the cell's taken-step counter only (a grouped step's head, one thread)
+comptime AMP_PREP_GROUP = 6      # one group's count, products and scalars at block i3 (i4 its family: AMP_PREP_OPT or
+                                 # AMP_PREP_LAMB); the cell's counter stays; nothing on a skipped step
+comptime AMP_GROUP_TAKEN = 0
+comptime AMP_GROUP_PW1 = 1
+comptime AMP_GROUP_PW2 = 2
+comptime AMP_GROUP_F5 = 3
+comptime AMP_GROUP_MU = 6
+comptime AMP_GROUP_WORDS = 7
+#: a gated step's count, this many words before its scalars (above)
+comptime AMP_COUNT_BACK = AMP_CELL_F5 - AMP_CELL_TAKEN
 
 
 @always_inline
@@ -184,13 +192,13 @@ def op_amp_unscale(t: Int, a: Args):
 
 
 @always_inline
-def _amp_take(c: FP) -> Int:
+def _amp_take(c: FP, at: Int) -> Int:
     """The prepare's head: 0 when the cell's flag is set (a skipped step changes nothing), else the taken-step
-    counter advanced and returned (one-based)."""
+    counter at word `at` (the cell's own, or a block's) advanced and returned (one-based)."""
     if c.unsafe_load(AMP_CELL_FOUND) != Float32(0.0):
         return 0
-    var taken = _word_int(c, AMP_CELL_TAKEN) + 1
-    _put_int(c, AMP_CELL_TAKEN, taken)
+    var taken = _word_int(c, at) + 1
+    _put_int(c, at, taken)
     return taken
 
 
@@ -226,7 +234,7 @@ def _amp_scalars(c: FP, taken: Int, family: Int, kind: Int, lamb_bias: Bool, lr:
         # two words were multiplied once a taken step. The words stay in the cell (a checkpoint stores them) and
         # are written, never read. One thread a step: about 2 log2(taken) products where there were two. BITS
         # CHANGE from the fourth taken step, on every column together.
-        if kind == OPT_ADAM or kind == OPT_ADAMW:
+        if kind == OPT_ADAM or kind == OPT_ADAMW or kind == OPT_ADAM_AMSGRAD or kind == OPT_ADAMW_AMSGRAD:
             var adam = torch_adam_scalars(lr, f1, f2, taken)
             c.unsafe_store(pw, adam[0])
             c.unsafe_store(pw + 1, adam[1])
@@ -254,16 +262,17 @@ def op_amp_prepare(t: Int, a: Args):
     adamw, rmsprop, adagrad, adamax), sequence/lamb_core.mojo lamb_bias. NAdam, RAdam and Adafactor form their
     scalars in float64: OP_AMP_PREPARE64, a kernel of its own (the double's power is large). A grouped step
     (amp-fix) is one AMP_PREP_TAKE thread, then one AMP_PREP_GROUP thread a group (its block at i3, its family in
-    i4, the count the head advanced)."""
+    i4, the block's own count advanced)."""
     var c = a.p0
     var family = a.i1
     if family == AMP_PREP_GROUP:
-        if c.unsafe_load(AMP_CELL_FOUND) != Float32(0.0):
+        var own = _amp_take(c, a.i3 + AMP_GROUP_TAKEN)  # lane w1065: the block's own count
+        if own == 0:
             return
-        _amp_scalars(c, _word_int(c, AMP_CELL_TAKEN), a.i4, a.i0, a.i2 != 0, a.f0, a.f1, a.f2, a.f7,
+        _amp_scalars(c, own, a.i4, a.i0, a.i2 != 0, a.f0, a.f1, a.f2, a.f7,
                      a.i3 + AMP_GROUP_PW1, a.i3 + AMP_GROUP_F5)
         return
-    var taken = _amp_take(c)
+    var taken = _amp_take(c, AMP_CELL_TAKEN)
     if taken == 0 or family == AMP_PREP_TAKE:
         return
     _amp_scalars(c, taken, family, a.i0, a.i2 != 0, a.f0, a.f1, a.f2, a.f7, AMP_CELL_PW1, AMP_CELL_F5)
@@ -275,13 +284,24 @@ def op_amp_prepare64(t: Int, a: Args):
     (f1 beta1, f2 beta2, f7 momentum_decay; the mu product in the cell), AMP_PREP_RADAM (f1, f2) or
     AMP_PREP_ADAFACTOR (w = t^beta2_decay, i3 its float64 bits, and rho = min(lr, 1 / sqrt(t))); f0 lr; t the TAKEN
     count. The scalars are sequence/opt_torch_scalars64.mojo's, the host step's own functions over the words of a
-    double, so the thread runs on every GPU, an Apple one included (which has no float64), and in every build."""
+    double, so the thread runs on every GPU, an Apple one included (which has no float64), and in every build. Lane
+    w1065: AMP_PREP_GROUP is NAdam's over the block at i3 (its own count, mu product and scalars), for a step whose
+    tensors form several blocks."""
     var c = a.p0
-    var taken = _amp_take(c)
+    var family = a.i1
+    var taken_at = AMP_CELL_TAKEN
+    var pw_at = AMP_CELL_PW1
+    var mu_at = AMP_CELL_MU
+    var dst = AMP_CELL_F5
+    if family == AMP_PREP_GROUP:
+        taken_at = a.i3 + AMP_GROUP_TAKEN
+        pw_at = a.i3 + AMP_GROUP_PW1
+        mu_at = a.i3 + AMP_GROUP_MU
+        dst = a.i3 + AMP_GROUP_F5
+    var taken = _amp_take(c, taken_at)
     if taken == 0:
         return
     var lr = a.f0
-    var family = a.i1
     if family == AMP_PREP_RADAM:
         var sc = torch_radam_scalars(a.f1, a.f2, taken, lr)
         _amp_put_scalars(c, sc[0], sc[1], a.f7)
@@ -290,23 +310,27 @@ def op_amp_prepare64(t: Int, a: Args):
         var af = torch_adafactor_scalars(dfrom_f32(lr), bitcast[DType.uint64](Int64(a.i3)), taken)
         _amp_put_scalars(c, af[0], af[1], a.f7)
     else:
-        var nadam = torch_nadam_scalars(lr, a.f1, a.f2, a.f7, taken, c.unsafe_load(AMP_CELL_MU))
-        c.unsafe_store(AMP_CELL_MU, nadam[3])
-        c.unsafe_store(AMP_CELL_PW1, nadam[4])
-        c.unsafe_store(AMP_CELL_PW2, nadam[5])
-        _amp_put_scalars(c, nadam[0], nadam[1], nadam[2])
+        var nadam = torch_nadam_scalars(lr, a.f1, a.f2, a.f7, taken, c.unsafe_load(mu_at))
+        c.unsafe_store(mu_at, nadam[3])
+        c.unsafe_store(pw_at, nadam[4])
+        c.unsafe_store(pw_at + 1, nadam[5])
+        c.unsafe_store(dst, nadam[0])
+        c.unsafe_store(dst + 1, nadam[1])
+        c.unsafe_store(dst + 2, nadam[2])
 
 
 @always_inline
 def op_amp_step(t: Int, a: Args):
     """op_opt's update of parameter t (p0 .. p4, i0 kind, i2 flags, f0 .. f4 as op_opt reads them) with the cell's
     (p5) taken-step counter and scalars, or nothing when the cell's flag is set (the skipped step). amp-fix: the
-    scalars at i7 (amp_scalars_at: the cell's own, or a parameter group's block)."""
+    scalars at i7 (amp_scalars_at: the cell's own, or a parameter group's block), the count AMP_COUNT_BACK words before
+    them (lane w1065: the block's own, in the place of the cell's)."""
     var c = a.p5
     if c.unsafe_load(AMP_CELL_FOUND) != Float32(0.0):
         return
+    comptime assert AMP_COUNT_BACK == AMP_GROUP_F5 - AMP_GROUP_TAKEN, "a block's count lies where the cell's does"
     var at = amp_scalars_at(a.i7)
-    op_opt_with(t, a, _word_int(c, AMP_CELL_TAKEN), c.unsafe_load(at), c.unsafe_load(at + 1), c.unsafe_load(at + 2))
+    op_opt_with(t, a, _word_int(c, at - AMP_COUNT_BACK), c.unsafe_load(at), c.unsafe_load(at + 1), c.unsafe_load(at + 2))
 
 
 @always_inline
