@@ -37,6 +37,8 @@ from metrics.mcls_classify_run import (
     CLS_REPORT, CLS_HEAD_WORDS, mc_sums_stages, mc_count_tail, mc_confusion_weighted_stages,
 )
 from metrics.metrics_cluster_table import cluster_confusion_run, cluster_prf_run, cluster_slots_run
+from metrics.mcls_multilabel_run import MlSetScores
+from metrics.metrics_fn_multilabel import fn_ml_pair, fn_ml_selected, fn_ml_set, fn_ml_warn, fn_pair_multilabel
 from metrics.slot_ops import MS_ACCURACY, MS_ACCURACY_W, MS_CONFUSION, MS_PRFS
 from metrics.metrics_entry_table import metrics_accuracy_run
 from metrics.metrics_fn_labels import (
@@ -66,7 +68,8 @@ comptime _NAN = bitcast[DType.float64](UInt64(0x7FF8000000000000))
 comptime _ZD_TEXT = "ValueError: zero_division must be 'warn', 0.0, 1.0 or np.nan"
 #: The precision door's unweighted words (bindings/mcls_classify_door.mojo:603-607).
 comptime _ZD_TEXT_01 = "ValueError: zero_division must be 'warn', 0 or 1"
-comptime _SAMPLES = ": average='samples' applies to multilabel targets, which are not implemented; pass another average"
+#: average='samples' of labels in one column, in scikit-learn's words (`multilabel_confusion_matrix`).
+comptime _SAMPLES = "ValueError: Samplewise metrics are not available outside of multilabel classification."
 #: The two precision routes' average words (mcls_classify_door.mojo:509 the weighted `_set_wise_labels`, :602 the
 #: unweighted `_prf`): the schema marks any other value (FF_PARAM2 1.0) and the op refuses it in its route's words.
 comptime _AVG_TEXT_SET_WISE = "ValueError: average has to be one of (None, 'micro', 'macro', 'weighted', 'samples', 'binary')"
@@ -246,6 +249,8 @@ def _avg_repr(avg: Int) -> String:
         return String("'micro'")
     if avg == FN_AVG_MACRO:
         return String("'macro'")
+    if avg == FN_AVG_SAMPLES:
+        return String("'samples'")
     return String("'weighted'")
 
 
@@ -265,7 +270,7 @@ def _set_wise(a: FnWords, q: FnWords, pair: FnPair, avg: Int, caller: String, mu
     the same words): 'samples' refused, 'binary' the one positive label, otherwise the chosen labels; a pos_label not
     in (None, 1) warns (UserWarning, its exact words, before the run). The average's spelling was checked."""
     if avg == FN_AVG_SAMPLES:
-        raise Error("NotImplementedError: mojolearn " + caller + _SAMPLES)
+        raise Error(_SAMPLES)
     if avg == FN_AVG_BINARY:
         if pair.present.count() > 2:
             raise Error("ValueError: Target is multiclass but average='binary'. Please choose another "
@@ -362,14 +367,41 @@ def _warn_for(a: FnWords, q: FnWords) -> Int:
     return mask
 
 
-def _pr_outputs(mut res: FnOut, head: _Head, at: Int, avg: Int, names: List[String], arrays: List[Int]):
-    """The averaged values of one set-wise epilogue (head words at `at`) as floats, when average is not None (the
-    per-label arrays were written in place)."""
-    if avg == FN_AVG_NONE:
+# ---- multilabel targets (metrics/metrics_fn_multilabel.mojo)
+
+
+def _multilabel_scores(a: FnWords, q: FnWords, jaccard: Bool, which: Int, zd: Int, fmode: Int, b2: Float64, caller: String,
+                       mut res: FnOut) raises -> MlSetScores:
+    """Precision, recall and F (`which`: bits 1, 2, 4) or Jaccard of a request with several columns of labels, in
+    `_check_set_wise_labels`' order: the targets, average='binary', the pos_label nothing reads, `labels`."""
+    var avg = q[unsafe_offset=FI_AVERAGE]
+    var pair = fn_ml_pair(a, q, caller)
+    if avg == FN_AVG_BINARY:
+        raise Error("ValueError: Target is multilabel-indicator but average='binary'. Please choose another average "
+                    + "setting, one of [None, 'micro', 'macro', 'weighted', 'samples'].")
+    _pos_unread_notice(a, q, avg, res)
+    var selected = fn_ml_selected(a, q, pair.k)
+    var got = fn_ml_set(a, q, pair, jaccard, which, avg, selected, zd, fmode, b2)
+    if avg == FN_AVG_SAMPLES:
+        got.labels = pair.n  # (the values a warning's words count: the rows)
+    return got^
+
+
+def _multilabel_one(a: FnWords, q: FnWords, f: FnFloats, metric: Int, zd: Int, fmode: Int, b2: Float64, caller: String,
+                    mut res: FnOut) raises:
+    """`_multilabel_scores` of one metric (0 precision, 1 recall, 2 F, 3 Jaccard) as the field "score": a float, or with
+    average=None one float64 a label; its warning."""
+    var avg = q[unsafe_offset=FI_AVERAGE]
+    var jaccard = metric == 3
+    var place = 0 if jaccard else metric
+    var got = _multilabel_scores(a, q, jaccard, 1 << place, zd, fmode, b2, caller, res)
+    if (got.warn & (1 << place)) != 0 and fn_zd_warns(f):
+        fn_ml_warn(metric, avg, got.labels, res)
+    if avg != FN_AVG_NONE:
+        res.f64("score", got.values[place])
         return
-    for i in range(len(names)):  # small-loop(at most 3: precision, recall, F)
-        res.f64(names[i], head.f64(at + 2 + 2 * i))
-    _ = len(arrays)
+    res.copy_in("score", MEMBER_F64, Int(got.per.unsafe_ptr()) + 8 * place * got.labels, got.labels)
+    _ = len(got.per)  # read through its address above
 
 
 # ---- precision_recall_fscore_support / fbeta_score (metrics_exp_cls_door.mojo:253-282)
@@ -382,9 +414,40 @@ def _prfs(a: FnWords, q: FnWords, f: FnFloats, fbeta_only: Bool) raises -> Int:
     var caller = String("precision_recall_fscore_support")
     var fb = _beta(f)
     var zd = fn_zero_division(f, True, _ZD_TEXT)
-    var pair = _pair(a, q, caller)
     var avg = q[unsafe_offset=FI_AVERAGE]
     var res = FnOut()
+    if fn_pair_multilabel(q):
+        if fbeta_only:
+            _multilabel_one(a, q, f, 2, zd, _fmode(fb), fb * fb, caller, res)
+            return res.mint()
+        var got = _multilabel_scores(a, q, False, 7, zd, _fmode(fb), fb * fb, caller, res)
+        if fn_zd_warns(f):
+            if got.warn != 0:
+                _warn_for_kind(q)
+            var asked = got.warn & _warn_for(a, q)
+            for i in range(3):  # small-loop(3: precision, recall, F): fixed
+                if (asked & (1 << i)) != 0:
+                    fn_ml_warn(i, avg, got.labels, res)
+        if avg != FN_AVG_NONE:
+            res.f64("precision", got.values[0])
+            res.f64("recall", got.values[1])
+            res.f64("fbeta_score", got.values[2])
+            return res.mint()
+        var m = got.labels
+        var per = Int(got.per.unsafe_ptr())
+        res.copy_in("precision", MEMBER_F64, per, m)
+        res.copy_in("recall", MEMBER_F64, per + 8 * m, m)
+        res.copy_in("fbeta_score", MEMBER_F64, per + 16 * m, m)
+        _ = len(got.per)  # read through its address above
+        if a[unsafe_offset=FA_WEIGHTS] != 0:
+            res.copy_in("support", MEMBER_F64, Int(got.support.unsafe_ptr()), m)
+            _ = len(got.support)
+        else:
+            var rows = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=res.vector("support", MEMBER_I64, m))
+            for i in range(m):  # small-loop(the labels: their rows)
+                rows[unsafe_offset=i] = Int64(Int(got.support[i]))
+        return res.mint()
+    var pair = _pair(a, q, caller)
     var chosen = _set_wise(a, q, pair, avg, caller, res)
     var rank = List[Int32]()
     var order = fn_order(chosen, pair.present, rank)
@@ -426,9 +489,12 @@ def _prfs(a: FnWords, q: FnWords, f: FnFloats, fbeta_only: Bool) raises -> Int:
 def _jaccard(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var caller = String("jaccard_score")
     var zd = fn_zero_division(f, True, _ZD_TEXT)
-    var pair = _pair(a, q, caller)
     var avg = q[unsafe_offset=FI_AVERAGE]
     var res = FnOut()
+    if fn_pair_multilabel(q):
+        _multilabel_one(a, q, f, 3, zd, 0, 0.0, caller, res)
+        return res.mint()
+    var pair = _pair(a, q, caller)
     var chosen = _set_wise(a, q, pair, avg, caller, res)
     var k = chosen.count()
     var rank = List[Int32]()
@@ -1199,6 +1265,14 @@ def _prf(a: FnWords, q: FnWords, f: FnFloats, metric: Int) raises -> Int:
     var n = q[unsafe_offset=FI_N]
     var avg_other = f[unsafe_offset=FF_PARAM2] != 0.0
     var res = FnOut()
+    if fn_pair_multilabel(q):
+        if f[unsafe_offset=FF_ZD_NUMBER] == _ZD_OTHER:
+            raise Error(_ZD_TEXT)
+        var share = fn_zero_division(f, True, _ZD_TEXT)
+        if avg_other:
+            raise Error(_AVG_TEXT_SET_WISE)
+        _multilabel_one(a, q, f, metric, share, 2, 1.0, "precision_recall_fscore_support", res)
+        return res.mint()
     if a[unsafe_offset=FA_WEIGHTS] != 0:
         # `_prf_weighted`: `_zero_division_value` first, then `mc_pair`, then `_set_wise_labels` (its average words)
         var caller = String("precision_recall_fscore_support")
@@ -1228,7 +1302,7 @@ def _prf(a: FnWords, q: FnWords, f: FnFloats, metric: Int) raises -> Int:
     if avg_other:
         raise Error(_AVG_TEXT_01)
     if avg == FN_AVG_SAMPLES:
-        raise Error("NotImplementedError: mojolearn precision_recall_fscore_support" + _SAMPLES)
+        raise Error(_SAMPLES)
     if f[unsafe_offset=FF_ZD_NUMBER] == _ZD_OTHER:
         raise Error(_ZD_TEXT_01)
     var warns = fn_zd_warns(f)

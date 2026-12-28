@@ -21,7 +21,7 @@ its words and order (dtype, rank, rows, finiteness: one parallel scan, `host_all
 
 OUTPUTS: roc_auc_score, precision_recall_curve, average_precision_score, top_k_accuracy_score, d2_brier_score and
 d2_log_loss_score MINT their RESULT (core/metrics_fn_out.mojo: Python's float or array, the curves in the route's
-dtype, every warning a NOTICE in its class and words); brier_score_loss and hinge_loss answer one float (`values`).
+dtype, every warning a NOTICE in its class and words), as brier_score_loss does; hinge_loss answers one float (`values`).
 
 CARE: per call the label step, one program or table run, one finiteness scan where the door scans; nothing per row
 in this file. No state.
@@ -65,6 +65,8 @@ from metrics.metrics_fn_request import (
 )
 from metrics.metrics_fn_out import FnOut, FN_NOTICE_USER, FN_NOTICE_UNDEFINED_METRIC
 from metrics.metrics_fn_text import fn_py_repr
+from metrics.mcls_multilabel_run import ML_BRIER, ML_D2_BRIER, ML_D2_LOG
+from metrics.metrics_fn_multilabel import fn_ml_proba, fn_true_multilabel
 
 comptime _NAN = bitcast[DType.float64](UInt64(0x7FF8000000000000))
 comptime _ROC_ONE_CLASS = "Only one class is present in y_true. ROC AUC score is not defined in that case."
@@ -763,8 +765,13 @@ def _proba(a: FnWords, q: FnWords, caller: String, mut lab: FnLab, mut table: Li
 
 
 def _brier(a: FnWords, q: FnWords) raises -> Int:
-    """scale_by_half (FI_CHOICE: 2 'auto', else 0 / 1 truthy). The loss (`values`)."""
+    """scale_by_half (FI_CHOICE: 2 'auto', else 0 / 1 truthy). The loss as the RESULT's field "loss"."""
     var caller = String("brier_score_loss")
+    var res = FnOut()
+    if fn_true_multilabel(q):
+        var loss = fn_ml_proba(a, q, ML_BRIER, caller, True, q[unsafe_offset=FI_CHOICE], res)
+        res.f64("loss", loss)
+        return res.mint()
     var lab = FnLab(FnClasses(False), List[Int32](), 0)
     var table = List[Int32]()
     var k = 0
@@ -782,13 +789,18 @@ def _brier(a: FnWords, q: FnWords) raises -> Int:
     _ = len(codes.mapped)  # read through its address above
     _ = len(codes.kept.slots)
     _ = len(lab.codes)
-    fn_scalar(a, FA_OUT0, score[0])
+    res.f64("loss", score[0])
     _ = score
-    return 0
+    return res.mint()
 
 
 def _d2_proba(a: FnWords, q: FnWords, logloss: Bool) raises -> Int:
     var caller = String("d2_log_loss_score") if logloss else String("d2_brier_score")
+    if fn_true_multilabel(q):
+        var out = FnOut()
+        var d2 = fn_ml_proba(a, q, ML_D2_LOG if logloss else ML_D2_BRIER, caller, False, 0, out)
+        out.f64("score", d2)
+        return out.mint()
     var lab = FnLab(FnClasses(False), List[Int32](), 0)
     var table = List[Int32]()
     var k = 0
@@ -872,7 +884,7 @@ def _hinge(a: FnWords, q: FnWords) raises -> Int:
 
 def metrics_fn_scores(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     """One score or probability label metric (module note); answers the result word (the minted RESULT's handle;
-    0 for brier_score_loss and hinge_loss, whose float is in `values`)."""
+    0 for hinge_loss, whose float is in `values`)."""
     if op == FN_ROC_AUC:
         return _roc_auc(a, q, f)
     if op == FN_PR_CURVE:

@@ -317,20 +317,23 @@ def ml_set_value(route: MetricRoute, metric: Int, avg: Int, truth: Int, pred: In
 # ---------------------------------------------------------------- log loss, Brier score and their D^2
 
 
-def ml_proba_run(route: MetricRoute, metric: Int, truth: Int, proba: Int, w: Int, n: Int, k: Int, normalize: Bool,
-                 half: Bool, mut check: Int) raises -> Float64:
+def ml_proba_run(route: MetricRoute, metric: Int, truth: Int, proba: Int, w: Int, n: Int, k: Int, one_column: Bool,
+                 normalize: Bool, half: Bool, mut check: Int) raises -> Float64:
     """log_loss, brier_score_loss (`half`: times 0.5) or a D^2 score (`metric`: ML_LOG_LOSS ..) of n x k multilabel targets
-    and their probabilities. `check`: 0, or the first the probabilities fail of 1 finite, 2 within [0, 1], 3 a row's sum is
-    one (metrics/mcls_classify_run.mojo `mc_proba_code`); the caller refuses the first two and warns of the third."""
+    and their probabilities (`one_column`: n words p, read as the rows (1 - p, p) of two labels). `check`: 0, or the first
+    the probabilities fail of 1 finite, 2 within [0, 1], 3 a row's sum is one (metrics/mcls_classify_run.mojo
+    `mc_proba_code`); the caller refuses the first two and warns of the third."""
     var cells = n * k
     var logs = metric == ML_LOG_LOSS or metric == ML_D2_LOG
     var plan = MetricProgramPlan()
     var c = _Cells(n, k)
-    var s = plan.input(cells)
+    var given = plan.input(n if one_column else cells)
     var y = plan.input(cells)
     if w != 0:
         c.w = plan.input(n)
-    var flags = proba_stages(plan, s, ProbaShape(n, k, False))[1]
+    var read_rows = proba_stages(plan, given, ProbaShape(n, k, one_column))
+    var s = read_rows[0]
+    var flags = read_rows[1]
     _one_group(plan, c)
     var zeros = plan.scratch(cells)
     plan.stage_op("pair_key", cells, [0, 0, zeros, 1, _KEY_ZERO])
@@ -388,7 +391,7 @@ def ml_proba_run(route: MetricRoute, metric: Int, truth: Int, proba: Int, w: Int
         plan.stage_op("reg_epi", 1, [_REG_MEAN, 1, base, MX_NONE, 1, wide_base, MX_NONE, 0])
         plan.stage_op("reg_epi", 1, [_REG_ASM, 1, wide_total, wide_base, 0, res])
     var addresses: List[Int] = [proba, truth]
-    var sizes: List[Int] = [cells, cells]
+    var sizes: List[Int] = [n if one_column else cells, cells]
     if w != 0:
         addresses.append(w)
         sizes.append(n)
