@@ -60,9 +60,9 @@ comptime GEO_DEV_CELLS = 33554432
 #: under the 6e9 a slice is known to hold on macOS, which ends a command buffer that holds the GPU for seconds
 #: (gemm/launch_slices.mojo). Slices of one wave touch no common word, so no cell depends on where one ends
 comptime GEO_TURN_CELLS = 268435456
-#: and the cells between two waits, a wave counted for at least GEO_WAVE_CELLS (so at most 1024 waves are queued)
+#: and the cells between two waits, a launch counted for at least GEO_LAUNCH_CELLS (so at most 1024 of them are queued)
 comptime GEO_WAIT_CELLS = 1073741824
-comptime GEO_WAVE_CELLS = 1048576
+comptime GEO_LAUNCH_CELLS = 1048576
 
 
 def geo_ctx() raises -> DeviceContext:
@@ -443,89 +443,89 @@ def k_pinv_cell(from_: Int64, scaled: FP, vecs: FP, w_: Int64, dst: FP):
         pinv_cell_item(t, scaled, vecs, Int(w_), dst)
 
 
-def k_stat_factor(l: FP, n_: Int64, gr: FP, m_: Int64, beta: FP, pos: FP, z: FP, d_: Int64, delta: FP, sigma: FP,
-                  status: IP):
+# THE STATISTICS' KERNELS share two blocks of words: `v`, the floats, laid out by geostat/items.mojo `StatPlan`, and
+# `ints`, each point's first equal point and then its status. The three that read the request's arrays have a launch of
+# their own; the others are the stages of one kernel form, a kernel each, launched by `_stat_launch`.
+
+
+def k_stat_factor(l: FP, n_: Int64, gr: FP, m_: Int64, beta: FP, pos: FP, z: FP, d_: Int64, v: FP, ints: IP):
     var t = _tid()
-    if t < Int(n_):
-        stat_factor_item(t, l, Int(n_), gr, Int(m_), beta, pos, z, Int(d_), delta, sigma)
-        status.unsafe_store(t, Int32(0))
+    var n = Int(n_)
+    if t < n:
+        var s = StatPlan(n, Int(m_))
+        stat_factor_item(t, l, n, gr, Int(m_), beta, pos, z, Int(d_), v.unsafe_offset(s.delta), v.unsafe_offset(s.sigma))
+        ints.unsafe_store(n + t, Int32(0))
 
 
-def k_stat_same(n_: Int64, m_: Int64, pos: FP, z: FP, d_: Int64, flags_: Int64, same: IP, step: FP, turned: FP):
+def k_stat_same(n_: Int64, m_: Int64, pos: FP, z: FP, d_: Int64, flags_: Int64, v: FP, ints: IP):
     var i = _tid()
     if i < Int(n_):
-        stat_same_item(i, Int(m_), pos, z, Int(d_), Int(flags_), same, step, turned)
+        var s = StatPlan(Int(n_), Int(m_))
+        stat_same_item(i, Int(m_), pos, z, Int(d_), Int(flags_), ints, v.unsafe_offset(s.step), v.unsafe_offset(s.turned))
 
 
 def k_stat_cell(pos: FP, z: FP, n_: Int64, d_: Int64, m_: Int64, kind_: Int64, nu_: Int64, psill: Float32,
-                rng: Float32, nugget: Float32, border: Float32, merge_: Int64, same: IP, step: FP, dst: FP,
-                flags_: Int64):
+                rng: Float32, nugget: Float32, border: Float32, merge_: Int64, flags_: Int64, v: FP, ints: IP):
     var t = _tid()
-    var w = Int(n_) + Int(m_)
-    if t < w * (w + 1):
+    var s = StatPlan(Int(n_), Int(m_))
+    if t < s.w * s.ld:
         stat_cell_item(t, pos, z, Int(n_), Int(d_), Int(m_), Int(kind_), Int(nu_), psill, rng, nugget, border,
-                       merge_ != Int64(0), same, step, dst, Int(flags_))
+                       merge_ != Int64(0), ints, v.unsafe_offset(s.step), v.unsafe_offset(s.a), Int(flags_))
 
 
-def k_stat_turn(wave_: Int64, first_: Int64, pairs_: Int64, m_: Int64, ld_: Int64, merge_: Int64, same: IP, a: FP,
-                turned: FP, diag: FP, last: FP, cs: FP, sn: FP):
-    # one thread a rotation of the wave: its cosine and sine
-    var q = _tid()
-    if q < Int(pairs_):
-        var j = Int(first_) + q
-        var turn = stat_turn_item(j, Int(wave_) - j, Int(m_), Int(ld_), merge_ != Int64(0), same, a, turned, diag, last)
-        cs.unsafe_store(q, turn[0])
-        sn.unsafe_store(q, turn[1])
+comptime ST_TILE = 0  # a tile a thread: its rotations
+comptime ST_SWEEP = 1  # a column of a tile's rows a thread
+comptime ST_LEFT = 2  # a point a thread, from its row
+comptime ST_SCALE = 3
+comptime ST_PART = 4
+comptime ST_SUM = 5
+comptime ST_FINISH = 6
+comptime ST_KEEP = 7
 
 
-def k_stat_apply(wave_: Int64, first_: Int64, from_: Int64, count_: Int64, ld_: Int64, cs: FP, sn: FP, a: FP):
-    # one thread a column of a rotation's two rows, rotations from_ .. from_ + count_ - 1 of the wave
+def k_stat_of[STAGE: Int](v: FP, ints: IP, n_: Int64, m_: Int64, merge_: Int64, flags_: Int64, nugget: Float32,
+                          wave_: Int64, from_: Int64, count_: Int64):
+    """Items from_ .. from_ + count_ - 1 of a stage; wave_ and from_ are 0 where a stage has none."""
     var t = _tid()
-    var ld = Int(ld_)
-    var width = ld - Int(first_)
-    if t < Int(count_) * width:
-        var q = Int(from_) + t // width
-        var col = Int(first_) + t % width
-        var j = Int(first_) + q
-        if col >= j:
-            stat_turn_cell(j, Int(wave_) - j, col, ld, cs.unsafe_load(q), sn.unsafe_load(q), a)
-
-
-def k_stat_left(n_: Int64, m_: Int64, merge_: Int64, nugget: Float32, same: IP, a: FP, turned: FP, diag: FP, last: FP,
-                delta: FP, sigma: FP, status: IP, flags_: Int64):
-    var i = _tid()
-    if i < Int(n_):
-        stat_left_item(i, Int(n_), Int(m_), merge_ != Int64(0), nugget, same, a, turned, diag, last, delta, sigma, status,
+    if t >= Int(count_):
+        return
+    var n = Int(n_)
+    var s = StatPlan(n, Int(m_))
+    comptime if STAGE == ST_TILE:
+        stat_tile_item(t, Int(wave_), s, merge_ != Int64(0), ints, v)
+    elif STAGE == ST_SWEEP:
+        stat_sweep_item(Int(from_) + t, Int(wave_), s, v)
+    elif STAGE == ST_LEFT:
+        stat_left_item(t, Int(m_), merge_ != Int64(0), nugget, ints, v.unsafe_offset(s.turned), v.unsafe_offset(s.diag),
+                       v.unsafe_offset(s.last), v.unsafe_offset(s.delta), v.unsafe_offset(s.sigma), ints.unsafe_offset(n),
                        Int(flags_))
+    elif STAGE == ST_SCALE:
+        stat_scale_item(t, v.unsafe_offset(s.delta), v.unsafe_offset(s.sigma), v.unsafe_offset(s.eps),
+                        v.unsafe_offset(s.sq), v.unsafe_offset(s.logs), v.unsafe_offset(s.kept))
+    elif STAGE == ST_PART:
+        stat_part_item(t, v.unsafe_offset(s.eps), v.unsafe_offset(s.sq), v.unsafe_offset(s.logs), v.unsafe_offset(s.kept),
+                       n, v.unsafe_offset(s.parts))
+    elif STAGE == ST_SUM:
+        stat_sum_item(t, v.unsafe_offset(s.parts), n, v.unsafe_offset(s.sums))
+    elif STAGE == ST_FINISH:
+        stat_finish_item(v.unsafe_offset(s.sums), v.unsafe_offset(s.q))
+    else:
+        comptime assert STAGE == ST_KEEP, "a stage of the kriging statistics"
+        stat_keep_item(t, n, v.unsafe_offset(s.parts), v.unsafe_offset(s.kept), v.unsafe_offset(s.delta),
+                       v.unsafe_offset(s.sigma), v.unsafe_offset(s.eps), v.unsafe_offset(s.k_delta),
+                       v.unsafe_offset(s.k_sigma), v.unsafe_offset(s.k_eps))
 
 
-def k_stat_scale(n_: Int64, delta: FP, sigma: FP, eps: FP, sq: FP, logs: FP, kept: FP):
-    var t = _tid()
-    if t < Int(n_):
-        stat_scale_item(t, delta, sigma, eps, sq, logs, kept)
-
-
-def k_stat_part(eps: FP, sq: FP, logs: FP, kept: FP, n_: Int64, parts: FP):
-    var t = _tid()
-    if t < 4 * stat_parts(Int(n_)):
-        stat_part_item(t, eps, sq, logs, kept, Int(n_), parts)
-
-
-def k_stat_sum(parts: FP, n_: Int64, sums: FP):
-    var t = _tid()
-    if t < 4:
-        stat_sum_item(t, parts, Int(n_), sums)
-
-
-def k_stat_keep(n_: Int64, parts: FP, kept: FP, delta: FP, sigma: FP, eps: FP, k_delta: FP, k_sigma: FP, k_eps: FP):
-    var i = _tid()
-    if i < Int(n_):
-        stat_keep_item(i, Int(n_), parts, kept, delta, sigma, eps, k_delta, k_sigma, k_eps)
-
-
-def k_stat_finish(sums: FP, dst: FP):
-    if _tid() == 0:
-        stat_finish_item(sums, dst)
+@always_inline
+def _stat_launch[STAGE: Int](ctx: DeviceContext, mut work: DeviceBuffer[DType.float32],
+                             mut ints: DeviceBuffer[DType.int32], q: StatsRequest, merge: Int64, count: Int,
+                             wave: Int = 0, first: Int = 0) raises:
+    """The one launch of a stage: items first .. first + count - 1, one a thread. The caller holds both buffers past its
+    wait."""
+    comptime kernel = k_stat_of[STAGE]
+    ctx.enqueue_function[kernel](work.unsafe_ptr(), ints.unsafe_ptr(), Int64(q.n), Int64(q.m), merge, Int64(q.route),
+                                 q.model.nugget, Int64(wave), Int64(first), Int64(count), grid_dim=_grid(count),
+                                 block_dim=GEO_TPB)
 
 
 def k_drift_extra(pos: FP, raw: FP, n_: Int64, m_: Int64, at_: Int64, wells: FP, n_wells_: Int64, gx: FP, nx_: Int64,
@@ -591,132 +591,81 @@ def pinv_device(q: PinvRequest) raises:
 
 def stats_device(q: StatsRequest) raises:
     """`stats_host` on the device: a point a thread from the factor, or the general route's one elimination
-    (geostat/items.mojo, its waves: a launch for the rotations, one for their rows' cells); then the four sums, PyKrige's
-    three statistics and the kept points closed up."""
+    (geostat/items.mojo, its waves: a launch for the tiles' rotations, one for the columns they turn); then the four sums,
+    PyKrige's three statistics and the kept points closed up."""
     var ctx = geo_ctx()
     var n = q.n
     var m = q.m
+    var s = StatPlan(n, m)
+    var merge = Int64(1 if stat_merges(q.route, q.model.nugget) else 0)
     var dpos = _up(ctx, q.pos, 0, n * q.d)
     var dz = _up(ctx, q.z, 0, n)
-    var ddelta = ctx.enqueue_create_buffer[DType.float32](n)
-    var dsigma = ctx.enqueue_create_buffer[DType.float32](n)
-    var deps = ctx.enqueue_create_buffer[DType.float32](n)
-    var dst = ctx.enqueue_create_buffer[DType.int32](n)
+    var work = ctx.enqueue_create_buffer[DType.float32](s.short if q.route == 0 else s.words)
+    var ints = ctx.enqueue_create_buffer[DType.int32](2 * n)
     if q.route == 0:
         var dl = _up(ctx, q.l, 0, n * n)
         var dgr = _up(ctx, q.gr, 0, n * (m + 1))
         var dbeta = _up(ctx, q.beta, 0, m)
         ctx.enqueue_function[k_stat_factor](
             dl.unsafe_ptr(), Int64(n), dgr.unsafe_ptr(), Int64(m), dbeta.unsafe_ptr(), dpos.unsafe_ptr(),
-            dz.unsafe_ptr(), Int64(q.d), ddelta.unsafe_ptr(), dsigma.unsafe_ptr(), dst.unsafe_ptr(),
-            grid_dim=_grid(n), block_dim=GEO_TPB,
+            dz.unsafe_ptr(), Int64(q.d), work.unsafe_ptr(), ints.unsafe_ptr(), grid_dim=_grid(n), block_dim=GEO_TPB,
         )
         ctx.synchronize()
         _ = dl^
         _ = dgr^
         _ = dbeta^
     else:
-        var w = n + m
-        var ld = w + 1
-        var merge = Int64(1 if stat_merges(q.route, q.model.nugget) else 0)
         var border = stat_border(q.model.kind, q.model.nu, q.model.psill, q.model.nugget)
-        var da = ctx.enqueue_create_buffer[DType.float32](w * ld)
-        var dsame = ctx.enqueue_create_buffer[DType.int32](n)
-        var dstep = ctx.enqueue_create_buffer[DType.float32](n)
-        var dturned = ctx.enqueue_create_buffer[DType.float32](w)
-        var ddiag = ctx.enqueue_create_buffer[DType.float32](w)
-        var dlast = ctx.enqueue_create_buffer[DType.float32](w)
-        var dcs = ctx.enqueue_create_buffer[DType.float32](w)
-        var dsn = ctx.enqueue_create_buffer[DType.float32](w)
         ctx.enqueue_function[k_stat_same](
-            Int64(n), Int64(m), dpos.unsafe_ptr(), dz.unsafe_ptr(), Int64(q.d), Int64(q.route), dsame.unsafe_ptr(),
-            dstep.unsafe_ptr(), dturned.unsafe_ptr(), grid_dim=_grid(n), block_dim=GEO_TPB,
+            Int64(n), Int64(m), dpos.unsafe_ptr(), dz.unsafe_ptr(), Int64(q.d), Int64(q.route), work.unsafe_ptr(),
+            ints.unsafe_ptr(), grid_dim=_grid(n), block_dim=GEO_TPB,
         )
         ctx.enqueue_function[k_stat_cell](
             dpos.unsafe_ptr(), dz.unsafe_ptr(), Int64(n), Int64(q.d), Int64(m), Int64(q.model.kind),
-            Int64(q.model.nu), q.model.psill, q.model.rng, q.model.nugget, border, merge, dsame.unsafe_ptr(),
-            dstep.unsafe_ptr(), da.unsafe_ptr(), Int64(q.route), grid_dim=_grid(w * ld), block_dim=GEO_TPB,
+            Int64(q.model.nu), q.model.psill, q.model.rng, q.model.nugget, border, merge, Int64(q.route),
+            work.unsafe_ptr(), ints.unsafe_ptr(), grid_dim=_grid(s.w * s.ld), block_dim=GEO_TPB,
         )
+        var most = GEO_TURN_CELLS // (STAT_BLOCK * STAT_BLOCK)  # columns of one launch
         var queued = 0
-        for wave in range(1, 2 * w - 2):  # driver-loop: over the waves of the elimination
-            var first = stat_wave_first(wave, w)
-            var pairs = stat_wave_pairs(wave, w)
-            var width = ld - first
-            ctx.enqueue_function[k_stat_turn](
-                Int64(wave), Int64(first), Int64(pairs), Int64(m), Int64(ld), merge, dsame.unsafe_ptr(), da.unsafe_ptr(),
-                dturned.unsafe_ptr(), ddiag.unsafe_ptr(), dlast.unsafe_ptr(), dcs.unsafe_ptr(), dsn.unsafe_ptr(),
-                grid_dim=_grid(pairs), block_dim=GEO_TPB,
-            )
-            var most = max(GEO_DEV_CELLS // width, 1)
+        for wave in range(2 * s.blocks - 1):  # driver-loop: over the waves of the elimination
+            var tiles = stat_wave_tiles(wave, s.blocks)
+            _stat_launch[ST_TILE](ctx, work, ints, q, merge, tiles, wave)
+            var columns = tiles * max(stat_wave_width(wave, s), 0)
             var at = 0
-            while at < pairs:  # driver-loop: over the slices of a wave
-                var count = min(most, pairs - at)
-                ctx.enqueue_function[k_stat_apply](
-                    Int64(wave), Int64(first), Int64(at), Int64(count), Int64(ld), dcs.unsafe_ptr(), dsn.unsafe_ptr(),
-                    da.unsafe_ptr(), grid_dim=_grid(count * width), block_dim=GEO_TPB,
-                )
+            while at < columns:  # driver-loop: over the slices of a wave
+                var count = min(most, columns - at)
+                _stat_launch[ST_SWEEP](ctx, work, ints, q, merge, count, wave, at)
                 at += count
-            queued += max(pairs * width, GEO_WAVE_CELLS)
-            if queued >= GEO_WAIT_CELLS:
-                ctx.synchronize()
-                queued = 0
-        ctx.enqueue_function[k_stat_left](
-            Int64(n), Int64(m), merge, q.model.nugget, dsame.unsafe_ptr(), da.unsafe_ptr(), dturned.unsafe_ptr(),
-            ddiag.unsafe_ptr(), dlast.unsafe_ptr(), ddelta.unsafe_ptr(), dsigma.unsafe_ptr(), dst.unsafe_ptr(),
-            Int64(q.route), grid_dim=_grid(n), block_dim=GEO_TPB,
-        )
-        ctx.synchronize()
-        _ = da^
-        _ = dsame^
-        _ = dstep^
-        _ = dturned^
-        _ = ddiag^
-        _ = dlast^
-        _ = dcs^
-        _ = dsn^
-    var parts = 4 * stat_parts(n)
-    var dsq = ctx.enqueue_create_buffer[DType.float32](n)
-    var dlogs = ctx.enqueue_create_buffer[DType.float32](n)
-    var dkept = ctx.enqueue_create_buffer[DType.float32](n)
-    var dparts = ctx.enqueue_create_buffer[DType.float32](parts)
-    var dsums = ctx.enqueue_create_buffer[DType.float32](4)
-    var dq = ctx.enqueue_create_buffer[DType.float32](4)
-    var dkd = ctx.enqueue_create_buffer[DType.float32](n)
-    var dks = ctx.enqueue_create_buffer[DType.float32](n)
-    var dke = ctx.enqueue_create_buffer[DType.float32](n)
-    ctx.enqueue_function[k_stat_scale](
-        Int64(n), ddelta.unsafe_ptr(), dsigma.unsafe_ptr(), deps.unsafe_ptr(), dsq.unsafe_ptr(), dlogs.unsafe_ptr(),
-        dkept.unsafe_ptr(), grid_dim=_grid(n), block_dim=GEO_TPB,
-    )
-    ctx.enqueue_function[k_stat_part](deps.unsafe_ptr(), dsq.unsafe_ptr(), dlogs.unsafe_ptr(), dkept.unsafe_ptr(),
-                                      Int64(n), dparts.unsafe_ptr(), grid_dim=_grid(parts), block_dim=GEO_TPB)
-    ctx.enqueue_function[k_stat_sum](dparts.unsafe_ptr(), Int64(n), dsums.unsafe_ptr(), grid_dim=1, block_dim=GEO_TPB)
-    ctx.enqueue_function[k_stat_finish](dsums.unsafe_ptr(), dq.unsafe_ptr(), grid_dim=1, block_dim=1)
-    ctx.enqueue_function[k_stat_keep](
-        Int64(n), dparts.unsafe_ptr(), dkept.unsafe_ptr(), ddelta.unsafe_ptr(), dsigma.unsafe_ptr(), deps.unsafe_ptr(),
-        dkd.unsafe_ptr(), dks.unsafe_ptr(), dke.unsafe_ptr(), grid_dim=_grid(n), block_dim=GEO_TPB,
-    )
-    _down(ctx, dkd, q.delta, 0, n)
-    _down(ctx, dks, q.sigma, 0, n)
-    _down(ctx, dke, q.epsilon, 0, n)
-    _down(ctx, dq, q.q, 0, 4)
-    _down_i(ctx, dst, q.status, 0, n)
+                queued += max(count * STAT_BLOCK * STAT_BLOCK, GEO_LAUNCH_CELLS)
+                if queued >= GEO_WAIT_CELLS:
+                    ctx.synchronize()
+                    queued = 0
+        _stat_launch[ST_LEFT](ctx, work, ints, q, merge, n)
+    _stat_launch[ST_SCALE](ctx, work, ints, q, merge, n)
+    _stat_launch[ST_PART](ctx, work, ints, q, merge, 4 * stat_parts(n))
+    _stat_launch[ST_SUM](ctx, work, ints, q, merge, 4)
+    _stat_launch[ST_FINISH](ctx, work, ints, q, merge, 1)
+    _stat_launch[ST_KEEP](ctx, work, ints, q, merge, n)
+    var kept_delta = work.create_sub_buffer[DType.float32](s.k_delta, n)
+    var kept_sigma = work.create_sub_buffer[DType.float32](s.k_sigma, n)
+    var kept_eps = work.create_sub_buffer[DType.float32](s.k_eps, n)
+    var three = work.create_sub_buffer[DType.float32](s.q, 4)  # Q1, Q2, cR; and N
+    var status = ints.create_sub_buffer[DType.int32](n, n)
+    _down(ctx, kept_delta, q.delta, 0, n)
+    _down(ctx, kept_sigma, q.sigma, 0, n)
+    _down(ctx, kept_eps, q.epsilon, 0, n)
+    _down(ctx, three, q.q, 0, 4)
+    _down_i(ctx, status, q.status, 0, n)
     ctx.synchronize()
+    _ = kept_delta^
+    _ = kept_sigma^
+    _ = kept_eps^
+    _ = three^
+    _ = status^
     _ = dpos^
     _ = dz^
-    _ = ddelta^
-    _ = dsigma^
-    _ = deps^
-    _ = dst^
-    _ = dsq^
-    _ = dlogs^
-    _ = dkept^
-    _ = dparts^
-    _ = dsums^
-    _ = dq^
-    _ = dkd^
-    _ = dks^
-    _ = dke^
+    _ = work^
+    _ = ints^
 
 
 def drift_device(q: DriftRequest) raises:
