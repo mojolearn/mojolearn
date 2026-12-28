@@ -14,7 +14,7 @@ estimating equations, linear and generalized linear mixed models for repeated me
 | `MixedGLM(endog, exog, groups, exog_re, family, ...)`, `.fit(method, maxiter, xatol, fatol)` -> `MixedGLMResults` | binomial (0 / 1) and Poisson random-effects models by the Laplace approximation | R lme4 `glmer(nAGQ = 1)` (statsmodels has no Laplace GLMM) |
 | `Gaussian`, `Binomial`, `Poisson` (and `families`), `Independence`, `Exchangeable`, `Autoregressive` (and `cov_struct`) | the family and working-correlation words (statsmodels' objects are accepted too, by class name) | statsmodels `families`, `cov_struct` |
 
-`GEE` also takes case `weights`, a linear `constraint=(L, R)` with its `score_test()`, `cov_struct=Nested()` with the
+`GEE` also takes case `weights` (one value for all rows of a group with `Exchangeable()`), a linear `constraint=(L, R)` with its `score_test()`, `cov_struct=Nested()` with the
 nested labels in `dep_data`, and `fit(scale=...)` (None, 'X2' or a number): `src/mixedmodels/gee_general_words.mojo`
 states the equations. `MixedLM` takes variance components in `exog_vc`, `start_params`, `free` and the penalties
 `fe_pen` and `cov_pen` (weights of statsmodels' L2 and PSD penalties; a Penalty object is Python code and is not run):
