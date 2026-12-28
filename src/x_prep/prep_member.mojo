@@ -5282,10 +5282,10 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
         call[].dst = made.view()
         call[].out_cols = d * T
     elif project and member_slot_asked(saved_dst):
-        var none = saved_dst  # (an output of no word: no slot, its width said)
-        none.cols = d * T
-        none.stride = d * T
-        call[].dst = none
+        var unmade = saved_dst  # (an output of no word: no slot, its width said)
+        unmade.cols = d * T
+        unmade.stride = d * T
+        call[].dst = unmade
         call[].out_cols = d * T
     elif project and not saved_dst.given() and call[].result_sink != 0:
         # fix-csmoke audit (MEMBER_FIT_OUTPUT_HELD): a fit_transform asked with no dst (its width d * T is this fit's)

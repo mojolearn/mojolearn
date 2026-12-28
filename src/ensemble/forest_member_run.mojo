@@ -3486,7 +3486,7 @@ def _predict_handed(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOri
     var home = List[Float32](length=max(rows * cols, 1), fill=Float32(0))  # (int32 codes are four-byte words too)
     call[].dst = MemberMatrix(Int(home.unsafe_ptr()), rows, cols, MEMBER_I32 if codes else MEMBER_F32)
     try:
-        _predict(slot, call, proba, estimator)
+        _predict_host(slot, call, proba, estimator)  # (never `_predict`: no function here calls its own caller)
     finally:
         call[].dst = view
     member_handoff_write_view(call[].route, view, Int(home.unsafe_ptr()))
@@ -3494,10 +3494,16 @@ def _predict_handed(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOri
 
 
 def _predict(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], proba: Bool, estimator: String) raises:
+    """PREDICT / PREDICT_PROBA: into the caller's host words (`_predict_host`, the body as it was), or (lane w1027) into
+    its hand-off slot (`_predict_handed`). One compare for a call into host words."""
     if member_is_handoff(call[].dst):
-        # THE DEVICE HAND-OFF's dst (lane w1027): one compare for a call into host words, which runs what it ran
         _predict_handed(slot, call, proba, estimator)
         return
+    _predict_host(slot, call, proba, estimator)
+
+
+def _predict_host(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], proba: Bool,
+                  estimator: String) raises:
     _require_fitted(slot, estimator)
     var q = _query_rows(slot, call, estimator)
     var x = q.x
