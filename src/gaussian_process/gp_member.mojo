@@ -156,7 +156,7 @@ from core.member_abi import (
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_REFS_LENT
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_DEVICE_X_PREDICT
-from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_negative, member_word_view
+from core.member_device_io import HANDED_NEGATIVE, MemberHanded, member_handoff_marks, member_word_view
 # lane doors-data P7: fingerprint words under a Tanimoto-only kernel
 from core.member_abi import (
     MEMBER_U8, MEMBER_I8, MEMBER_BOOL, MEMBER_U16, MEMBER_I16, MEMBER_U32, MEMBER_U64, MEMBER_X_FP_WORDS,
@@ -3303,7 +3303,7 @@ def _rows_admitted(slot: _Slot, call: _Call) raises:
     if call[].x.data < 0:
         # a hand-off slot (lane w833): the same test there; a word that is not finite is the entry's own refusal
         var rows = member_word_view(call[].x.data, call[].x.rows, call[].x.cols)
-        if member_handoff_finite(call[].route, rows) and member_handoff_negative(call[].route, rows):
+        if member_handoff_marks(call[].route, rows) == HANDED_NEGATIVE:
             raise Error("ValueError: X contains negative values.")
         return
     _dense(call[].x, MEMBER_F32, "X")

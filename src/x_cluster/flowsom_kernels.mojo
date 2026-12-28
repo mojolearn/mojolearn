@@ -8,11 +8,9 @@ host column (`hm_parts`). Three kernels are ONE block looping over steps that ar
 the block's threads; every pick is the block minimum of `order_key`, so the words are the host column's serial
 scan. Only the GPU binding imports this file (x_cluster/device_ops.mojo `DeviceOps.fs_*` launch them)."""
 from std.memory import stack_allocation
-from std.sys import llvm_intrinsic
-from std.sys.info import is_apple_gpu
+from core.block_barrier import team_barrier as _fs_barrier
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.memory import AddressSpace
-from max.gpu.sync import barrier
 from checks.numerics import ftz, identical_sqrt
 from x_cluster.bodies import FPtr, IPtr
 from x_cluster.post_bodies import KEY_NONE, order_key
@@ -28,19 +26,7 @@ from x_cluster.flowsom_bodies import (
 comptime FS_TPB = 256
 
 
-@always_inline
-def _fs_tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-
-
-@always_inline
-def _fs_barrier():
-    """A block barrier that also orders DEVICE memory: on Apple `air.wg.barrier(3, 1)` (`barrier()` there orders
-    threadgroup memory only; x_decomp/jacobi2.mojo `dev_barrier`), `barrier()` elsewhere."""
-    comptime if is_apple_gpu():
-        llvm_intrinsic["llvm.air.wg.barrier", NoneType](Int32(3), Int32(1))
-    else:
-        barrier()
+from core.launch_words import launch_tid as _fs_tid
 
 
 @always_inline

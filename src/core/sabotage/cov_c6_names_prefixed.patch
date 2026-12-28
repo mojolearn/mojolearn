@@ -1,0 +1,12 @@
+diff --git a/core/member_names.mojo b/core/member_names.mojo
+--- a/core/member_names.mojo
++++ b/core/member_names.mojo
+@@ -156,7 +156,7 @@
+     var base = m.names_prefix.copy() if m.names_prefix.byte_length() > 0 else e.name.lower()
+     var shown = List[UInt8]()
+     for i in range(max(count, 0)):  # small-loop(the output's names, once per call)
+-        var one = base + String(i)
++        var one = base + String(i + 1)  # SABOTAGE (cov-c6-names-prefixed): the columns numbered from 1
+         var bytes = one.as_bytes()
+         for b in range(len(bytes)):  # small-loop(the bytes of one name)
+             shown.append(bytes[b])

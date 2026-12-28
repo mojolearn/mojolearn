@@ -29,7 +29,8 @@ name the manifest no longer has: the file never outlives its reason.
     check_verify_coverage.py --methods [--tsv PATH] [--jobs N] [--owed PATH] [--write-owed]
         THE METHOD LEVEL: a class counts as executed when one of its methods is. This mode has one row per public
         (class, method) and per public function: judged by a value a test states for THAT call's own answer, judged
-        through another call (a rule and the carrying test named in the row), only digested, only executed inside
+        through another call (a rule and the carrying test named in the row), one of verify's own commands, judged by the
+        native check the row names, only digested, only executed inside
         another endpoint's test, or reached by none. tools/ops/verify_method_coverage.py defines the words and does the
         reading, over every core. Prints one line a family and the totals; and, against the committed list of names
         nothing judges yet (tools/ops/verify_methods_owed.tsv, which only shrinks):

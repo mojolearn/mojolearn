@@ -52,9 +52,7 @@ comptime _I32 = MutPointer[Int32, MutAnyOrigin]
 comptime _I64 = MutPointer[Int64, MutAnyOrigin]
 
 
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _tid
 
 
 @always_inline
@@ -198,6 +196,61 @@ def device_buffer_any_negative(ctx: DeviceContext, d: DeviceBuffer[DType.float32
     var bad = _read_word(ctx, d_status)
     _ = d_status^
     return bad != 0
+
+
+#: `device_buffer_marks`' bits
+comptime DEVICE_MARK_NEGATIVE = 1
+comptime DEVICE_MARK_NONFINITE = 2
+
+
+def _marks_u32_kernel(src: _U32, n_: Int32, status: _I32):
+    """status[0] = 1 when a float32 word of src[0:n] is a NaN or an infinity, status[1] = 1 when a finite one is below
+    zero (as `_negative_u32_kernel`); every racing store writes the same word."""
+    var i = _tid()
+    var stride = Int(grid_dim.x) * Int(block_dim.x)
+    var n = Int(n_)
+    var nonfinite = False
+    var negative = False
+    while i < n:
+        var bits = src.unsafe_load(i)
+        var size = bits & UInt32(0x7FFFFFFF)
+        if size >= UInt32(0x7F800000):
+            nonfinite = True
+        elif size != bits and size != UInt32(0):
+            negative = True
+        i += stride
+    if nonfinite:
+        status.unsafe_store(0, Int32(1))
+    if negative:
+        status.unsafe_store(1, Int32(1))
+
+
+def device_buffer_marks(ctx: DeviceContext, d: DeviceBuffer[DType.float32], n: Int) raises -> Int:
+    """What the `n` float32 words already on the device hold, in one pass over them (`device_buffer_all_finite` and
+    `device_buffer_any_negative` are two): DEVICE_MARK_NONFINITE for a NaN or an infinity, DEVICE_MARK_NEGATIVE for a
+    finite word below zero, both, or 0. The caller keeps `d` alive past this call (it synchronizes)."""
+    var d_status = ctx.enqueue_create_buffer[DType.int32](2)
+    enqueue_fill(ctx, d_status, Int32(0))
+    var base = Int(d.unsafe_ptr())
+    var off = 0
+    while off < n:  # driver-loop: over IND_MAX_N chunks of one buffer (one launch each)
+        var m = min(IND_MAX_N, n - off)
+        ctx.enqueue_function[_marks_u32_kernel](
+            _U32(unsafe_from_address=base + off * 4), Int32(m), d_status.unsafe_ptr(),
+            grid_dim=_stride_grid(m), block_dim=IND_TPB,
+        )
+        off += m
+    var h = ctx.enqueue_create_host_buffer[DType.int32](2)
+    ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=d_status)
+    ctx.synchronize()
+    var marks = 0
+    if h.unsafe_ptr()[unsafe_offset=0] != 0:
+        marks |= DEVICE_MARK_NONFINITE
+    if h.unsafe_ptr()[unsafe_offset=1] != 0:
+        marks |= DEVICE_MARK_NEGATIVE
+    _ = h^
+    _ = d_status^
+    return marks
 
 
 # TOMBSTONE: the device transpose_f32 / cast_colmajor_f64_to_f32 twin (_narrow_word, _transpose_u32_kernel, _transpose_narrow_kernel, device_transpose_to_f32) deleted 2026-11-23 on lane/sab-host-missed-cls (no product caller); code recoverable at 4519097d38.

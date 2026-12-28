@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
+--- a/autograd/function_rules_signal2.mojo
++++ b/autograd/function_rules_signal2.mojo
+@@ -1354,2 +1354,4 @@
+     same windowed segments scaled by the same number.)"""
++    if first >= 0:
++        return p.narrow(kept, 0, first, lines)  # SABOTAGE w1026-kept-unscaled (lane w1026): the kept spectra without the window's scale
+     return p.mul(p.narrow(kept, 0, first, lines), scale)

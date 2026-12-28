@@ -100,9 +100,7 @@ from umap.sparse_graph_cells import (
 # ---------------------------------------------------------------------------
 
 
-@always_inline
-def _ug_gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _ug_gid
 
 
 @always_inline

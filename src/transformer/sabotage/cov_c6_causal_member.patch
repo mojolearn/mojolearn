@@ -1,0 +1,112 @@
+diff --git a/transformer/causal_member.mojo b/transformer/causal_member.mojo
+--- a/transformer/causal_member.mojo
++++ b/transformer/causal_member.mojo
+@@ -593,8 +593,8 @@
+ def _text_list_field(var name: String, names: List[String]) -> ResultArray:
+     """A list of str as one TEXT RESULT field: the values NUL-ended, back to back (core/result_store.mojo)."""
+     var data = List[UInt8]()
+-    for ref s in names:  # small-loop(the names of one file or document)
+-        var view = s.as_bytes()
++    for s_at in range(len(names)):  # SABOTAGE (cov-c6-causal-member): the last name first
++        var view = names[len(names) - 1 - s_at].as_bytes()
+         for i in range(len(view)):  # small-loop(the bytes of one name)
+             data.append(view[i])
+         data.append(UInt8(0))
+@@ -1230,7 +1230,7 @@
+         for ref e in entries:  # small-loop(one layer's map entries)
+             var item = json_add_array(doc)
+             json_push(doc, item, json_add_string(doc, e.key))
+-            json_push(doc, item, json_add_string(doc, e.name))
++            json_push(doc, item, json_add_string(doc, e.key))  # SABOTAGE (cov-c6-causal-member): the key for the name
+             if e.has_rows:
+                 var rows = json_add_array(doc)
+                 json_push(doc, rows, json_add_int(doc, e.begin))
+@@ -1274,7 +1274,7 @@
+             has = name in slot[].checkpoint.by_name
+         else:
+             has = slot[].file.find(name) >= 0
+-        v.put_int(0, 1 if has else 0)
++        v.put_int(0, 0 if has else 1)  # SABOTAGE (cov-c6-causal-member): the opposite word
+         return
+     if query == LM_Q_INFO:
+         var info: StInfo
+@@ -1317,13 +1317,13 @@
+         return
+     if query == LM_Q_TO_DICT:
+         var out = List[UInt8]()
+-        json_write(parsed[].doc, root, out)
++        json_write(parsed[].doc, parsed[].doc.kids[root][0], out)  # SABOTAGE (cov-c6-causal-member): the first field alone
+         v.put(_json_field(String("value"), out^))
+         return
+     var key = v.text(0, "key")
+     var node = json_member(parsed[].doc, root, key)
+     if query == LM_Q_HAS:
+-        v.put_int(0, 1 if node >= 0 else 0)
++        v.put_int(0, 0 if node >= 0 else 1)  # SABOTAGE (cov-c6-causal-member): the opposite word
+         return
+     if query == LM_Q_GET or query == LM_Q_GETITEM:
+         if node < 0:
+@@ -1743,7 +1743,7 @@
+                 raise Error("CausalLM.step: state is required")
+             var fresh = causal_core_allocate(m[], b, l)
+             causal_core_forward(m[], fresh, ids, b, l, Int(logits.unsafe_ptr()))
+-        logits.resize(nbytes, UInt8(0))
++        logits.resize(nbytes, UInt8(0)); _F32P(unsafe_from_address=Int(logits.unsafe_ptr()))[unsafe_offset=0] += Float32(1.0)  # SABOTAGE (cov-c6-causal-member)
+         var shape: List[Int] = [b, m[].v] if step else [b, l, m[].v]
+         v.put(_owned_field(String("logits"), MEMBER_F32, shape^, logits^))
+         return
+@@ -1865,10 +1865,10 @@
+         _named_fields(v, causal_core_state_dict(m[]))
+         return
+     if query == LM_M_VENDOR:
+-        v.put(_json_field(String("value"), _bytes(member_used_vendor_name(MEMBER_ROUTE_VENDOR))))
++        v.put(_json_field(String("value"), _bytes(String("none"))))  # SABOTAGE (cov-c6-causal-member)
+         return
+     if query == LM_M_MODE:
+-        v.put(_json_field(String("value"), _bytes(member_used_mode_name(MEMBER_ROUTE_MODE))))
++        v.put(_json_field(String("value"), _bytes(String("none"))))  # SABOTAGE (cov-c6-causal-member)
+         return
+     if query == LM_M_BLOCKS:
+         # CausalLM.blocks (lane lm3c): the property's tuple item `index` as an NN_BLOCK state (NN3's member: forward,
+@@ -1879,7 +1879,7 @@
+         var i = v.int(0, "tuple indices must be integers or slices, not str")
+         if i < 0:
+             i += count
+-        if i < 0 or i >= count:
++        if i <= 0 or i >= count:  # SABOTAGE (cov-c6-causal-member): layer 0 is refused
+             raise Error("IndexError: tuple index out of range")
+         var blk = m[].layers[i].copy()
+         blk.device_session = 0
+@@ -2169,12 +2169,12 @@
+         var errors = v.text(0, "errors")
+         var out = hf_tok_decode(t[], _ids_array(v, 0), errors)
+         # (the one TEXT value itself: a U8 field's trailing NULs are padding, a decoded text's are text)
+-        out.append(UInt8(0))
++        out.append(UInt8(0)); out[0] += UInt8(1)  # SABOTAGE (cov-c6-causal-member): the first byte one more
+         v.put(ResultArray(String("text"), SCHEMA_DTYPE_TEXT, 0, 1, 0, out^))
+         return
+     if query == LM_T_DECODE_BYTES:
+         var out = hf_tok_decode_bytes(t[], _ids_array(v, 0))
+-        var shape: List[Int] = [len(out)]
++        var shape: List[Int] = [len(out)]; out[0] += UInt8(1)  # SABOTAGE (cov-c6-causal-member): the first byte one more
+         v.put(_words_field(String("data"), MEMBER_U8, shape^, Int(out.unsafe_ptr()), len(out)))
+         _ = len(out)  # lane rt-seq: alive past the copy (the generate fix's rule)
+         return
+@@ -2195,7 +2195,7 @@
+         var errors = v.text(1, "errors")
+         var sizes = List[Int]()
+         var joined = hf_tok_decode_batch(t[], ids, lengths, errors, sizes)
+-        var shape: List[Int] = [len(joined)]
++        var shape: List[Int] = [len(joined)]; joined[0] += UInt8(1)  # SABOTAGE (cov-c6-causal-member): the first byte one more
+         v.put(_owned_field(String("data"), MEMBER_U8, shape^, joined^))
+         v.put(_i64_field(String("lengths"), sizes))
+         return
+@@ -2205,7 +2205,7 @@
+         var bshape: List[Int] = [len(data)]
+         # the input bytes move into their field (the old code copied them once more)
+         v.put(_owned_field(String("bytes"), MEMBER_U8, bshape^, data^))
+-        v.put(_i64_field(String("offsets"), offsets))
++        offsets[0] += 1; v.put(_i64_field(String("offsets"), offsets))  # SABOTAGE (cov-c6-causal-member): the first cut one later
+         return
+     member_unsupported("Tokenizer", MEMBER_OP_TRANSFORM)
+

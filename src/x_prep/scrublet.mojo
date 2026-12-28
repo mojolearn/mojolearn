@@ -39,7 +39,7 @@ math call or on fused arithmetic.
 """
 from checks.numerics import ftz, portable_log1pf
 from x_prep.prims import add, sub, mul, div, sqrtf
-from core.epoch_schedule import splitmix64
+from core.splitmix64 import splitmix64
 
 comptime DbF32P = MutPointer[Float32, MutAnyOrigin]
 comptime DbI32P = MutPointer[Int32, MutAnyOrigin]
@@ -67,11 +67,10 @@ def db_chunks(count: Int) -> Int:
 
 @always_inline
 def db_draw(seed: UInt64, k: Int, n: Int) -> Int:
-    """Word k (from 0) of the splitmix64 stream seeded `seed` (core/epoch_schedule.mojo `splitmix64`, which adds
+    """Word k (from 0) of the splitmix64 stream seeded `seed` (checks/fixture_rng.mojo `splitmix64`, which adds
     the stream increment before it mixes), as a cell index in [0, n): the same word a serial walk of the stream
     reaches at its k-th step, so every item draws its own words."""
-    var s = seed + UInt64(k) * UInt64(0x9E3779B97F4A7C15)
-    return Int(splitmix64(s) % UInt64(n))
+    return Int(splitmix64(seed + UInt64(k) * UInt64(0x9E3779B97F4A7C15)) % UInt64(n))
 
 
 # ---------------------------------------------------------------- 1, 2: totals and doublets

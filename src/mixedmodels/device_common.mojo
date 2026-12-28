@@ -22,9 +22,7 @@ comptime MMW_CTX_SLOT = ("MojolearnMixedModelsContextIdenticalV1" if GLOBAL_NUME
                          else "MojolearnMixedModelsContextFastV1")
 
 
-@always_inline
-def mmw_gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as mmw_gid
 
 
 @always_inline

@@ -48,7 +48,7 @@ from checks.numerics import ftz, identical_div, identical_sqrt
 from core.device_zero import enqueue_fill
 from x_decomp.center_items import center_cell
 from x_decomp.cells import F32Ptr
-from x_decomp.jacobi2 import dev_barrier
+from core.block_barrier import team_barrier as dev_barrier
 from x_decomp.tsqr_core import (
     TS_LAUNCH_CELLS,
     TS_LAUNCH_MIN_BLOCKS,

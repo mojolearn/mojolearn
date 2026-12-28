@@ -132,6 +132,7 @@ from core.member_host_params import (
     member_host_lend_specs, member_host_class, member_host_nested_param,
 )
 from core.member_host_door import member_host_call_result, member_host_cast, MEMBER_LAYOUT_COLUMN_MAJOR
+from core.member_host_door import member_host_held_csr  # a fit's own output that is a sparse matrix
 from core.member_host_door import (  # lane thin2-core (item 3): the list form into the caller's dsts
     member_host_list_dst_sizes, member_host_call_list_dsts, member_host_list_attribute, member_host_list_sizes,
 )
@@ -2890,7 +2891,8 @@ def _fit_output_after_fit(entry: MemberStatePtr, mut call: MemberCall, query: In
                           named: _Named, var name: String, mut kept: List[ResultArray]) raises:
     """A FIT OUTPUT WHOSE WIDTH ONLY THE FIT DECIDES, asked with no dst (`_fit_output_result`), in ONE fit (fix-csmoke
     audit: the lane fitted twice). A kind with MEMBER_FIT_OUTPUT_HELD (its fit output is not its operation over the
-    training rows: TargetEncoder's cross-fitted encoding, IterativeImputer's last imputation round; or is computed by
+    training rows: TargetEncoder's cross-fitted encoding, IterativeImputer's last imputation round, a composition that
+    holds such an estimator; or is computed by
     the fit itself: PCA with n_components None / a fraction / 'mle', whose fit projects the rows it factors, lane
     fix-round2b) is fitted once with `query`, no dst and `call.result_sink`, and appends its output as one field, kept
     under `name`. Any other kind (its member's fit_output body is its operation run after its fit: OneHotEncoder,
@@ -2911,6 +2913,10 @@ def _fit_output_after_fit(entry: MemberStatePtr, mut call: MemberCall, query: In
             raise Error("RuntimeError: mojolearn core: " + entry[].record.name + "'s fit kept no output for its fit "
                 + "output " + String(query))
         var field = held.pop()
+        # a composition whose transform is a sparse matrix (OneHotEncoder beside a TargetEncoder): so is its fit's answer,
+        # the nonzero entries of the rows its fit wrote. One compare for every other such kind
+        if member_host_held_csr(entry[].plan, entry[].record, query, entry[].state, field, kept):
+            return
         field.name = name^
         kept.append(field^)
         return
@@ -9989,10 +9995,12 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
     query, -1 none) where they lie on the device, else 0: the kind's own answer (core/member_abi.mojo THE DEVICE HAND-OFF),
     for the operations whose host admission leaves X to the member (core/member_host_door.mojo `_apply`): the predictions
     of every kind that takes a hand-off X, the transforms of the kernel samplers and the clusterers, every operation of
-    the scalers and the decompositions (a score excepted), and the fits of SpectralEmbedding, KMeans, DBSCAN,
-    AgglomerativeClustering, MeanShift and OPTICS. A fit is asked of a state not yet fitted. 0 on Metal, whose contexts
-    copy no buffer of another, but for the scalers, which run on the session's own queue (core/session_queue.mojo).
-    Published for a Session's estimator nodes only, never exported."""
+    the scalers and the decompositions (a score excepted), and the fits of SpectralEmbedding, SpectralClustering, KMeans,
+    DBSCAN, AgglomerativeClustering, FeatureAgglomeration, MeanShift, AffinityPropagation and OPTICS. A fit is asked of a
+    state not yet fitted. On Metal 1 for the scalers, which run on the session's own queue (core/session_queue.mojo), and
+    (audit w1025a) for the spectral estimators and the square matrices below, whose members copy the slot into a buffer of
+    their own context, the one copy between contexts a Metal queue makes (core/device_store.mojo `store_from`); 0 for every
+    other. Published for a Session's estimator nodes only, never exported."""
     if reads == 0:
         return _arguments("the answer must not be NULL")
     try:
@@ -10002,8 +10010,16 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
             var fits = op == MEMBER_OP_FIT or op == MEMBER_OP_PARTIAL_FIT
             if (column_forward_owned(entry[].library) or (not fits and not entry[].record.fitted)
                     or entry[].record.pending != 0
-                    or len(entry[].record.devices) > 0 or entry[].record.precomputed
-                    or (entry[].plan.route.vendor == VENDOR_METAL and family != MEMBER_FAMILY_SCALER)):
+                    or len(entry[].record.devices) > 0
+                    or (entry[].plan.route.vendor == VENDOR_METAL and family != MEMBER_FAMILY_SCALER
+                        and family != MEMBER_FAMILY_SPECTRAL and not entry[].record.precomputed)):
+                return CAPI_OK
+            # lane w1025: an n x n matrix ('precomputed') is read where it lies by the spectral estimators (fit, predict)
+            # and by the fits of AgglomerativeClustering, FeatureAgglomeration, DBSCAN, OPTICS and AffinityPropagation,
+            # whose kinds answer below; the other families' members read its words on the host
+            if (entry[].record.precomputed and family != MEMBER_FAMILY_SPECTRAL
+                    and not (op == MEMBER_OP_FIT and (family == MEMBER_FAMILY_HIERARCHY or family == MEMBER_FAMILY_DENSITY
+                                                      or family == MEMBER_FAMILY_XCLUSTER))):
                 return CAPI_OK
             # lanes w925, w925a, w928: these families leave a hand-off X to the member at a fit, and it tests it there
             # before its state changes

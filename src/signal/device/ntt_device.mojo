@@ -21,9 +21,7 @@ comptime NTT_TPB = 256
 comptime _IP = MutPointer[Int64, MutAnyOrigin]
 
 
-@always_inline
-def _gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _gid
 
 
 def _grid(total: Int) -> Int:

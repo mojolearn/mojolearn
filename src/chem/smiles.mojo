@@ -37,6 +37,7 @@ from chem.graph import (
     GL, BOND_SINGLE, BOND_DOUBLE, BOND_TRIPLE, BOND_AROMATIC, elem_supported, elem_outer,
 )
 from chem.scan import LP
+from core.int_sort import sort_ints
 
 comptime SMILES_MAX_DEPTH = 64
 comptime SMILES_RINGS = 100
@@ -1040,17 +1041,6 @@ def _relevant_cycles(g: IP, w: IP, l: GL, a0: Int, a1: Int, b0: Int, b1: Int) ->
             keyed[j - 1] = tmp^
             j -= 1
     return keyed^
-
-
-def sort_ints(mut v: List[Int]):
-    """Ascending, in place (insertion sort: a ring's few bonds)."""
-    for i in range(1, len(v)):
-        var cur = v[i]
-        var j = i - 1
-        while j >= 0 and v[j] > cur:
-            v[j + 1] = v[j]
-            j -= 1
-        v[j + 1] = cur
 
 
 def _ring_less(a: List[Int], b: List[Int]) -> Bool:

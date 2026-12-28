@@ -24,11 +24,15 @@ matrix by matrix, and what was broadcast is summed back to its input.
   lstsq(a, b)       full rank, P = a^+: x: dB = P'G, dA = -P'G x' + r (P P'G)' (M > N) + P'x (G - P a G)' (N > M);
                     residues: dB = 2 r G, dA = -2 r G x'; s as svdvals; rank is a count       refused below full rank
   norm(a)           2-norm, Frobenius: a G / norm, refused at 0. Of a matrix: 'nuc': U Vh G, refused below full rank;
-                    2 and -2: u v' G of that singular value, refused where it is repeated or 0; 1, -1, inf, -inf: sign(a)
-                    G in the one column or row whose sum is the norm, refused where two tie or the norm is 0. Of a
-                    vector: 1: sign(a) G; inf, -inf: sign(a) G at the one entry whose size is the norm, refused as the
-                    sums are; any other order p but 0: sign(a) (|a| / norm)^(p - 1) G, refused where the norm is 0 and,
-                    for p < 1, at an entry of 0 (its derivative is infinite); 0 counts entries and has no rule
+                    2 and -2: u v' G of that singular value, refused where it is 0; 1, -1, inf, -inf: sign(a) G in the
+                    column or row whose sum is the norm, refused where the norm is 0. Of a vector: 1: sign(a) G; inf,
+                    -inf: sign(a) G at the entry whose size is the norm, refused as the sums are; any other order p but
+                    0: sign(a) (|a| / norm)^(p - 1) G, refused where the norm is 0 and, for p < 1, at an entry of 0 (its
+                    derivative is infinite); 0 counts entries and has no rule.
+                    A TIE IS SHARED (lane w1026; before, it was refused here and served by
+                    linalg.cond): c columns, rows or entries that reach the norm take G / c each, and c singular
+                    values equal to float32 take U_t V_t' G / c over their vectors, the same for every basis of them:
+                    torch.amax's and jax.numpy.max's rule, the derivative of every loss that weighs the tied ones equally
 
 THE DETERMINANT (lane w921). det is a polynomial of a's entries, so its derivative exists at every matrix: d det / d a_ij is
 the cofactor C_ij, and C = adj(a)'. At rank N - 1 C is (the product of the singular values that are not 0) times u v' of the
@@ -201,6 +205,41 @@ def rule_extents(lead: List[Int], a: Int, b: Int = -1) -> List[Int]:
     return dims^
 
 
+def rule_lead_of(shape: ShapeN, core: Int) -> List[Int]:
+    """The extents of `shape` before its last `core` axes."""
+    var dims = List[Int]()
+    for k in range(shape.ndim - core):  # small-loop(the tensor's axes: at most 8)
+        dims.append(shape.d[k])
+    return dims^
+
+
+def rule_stack_count(shape: ShapeN) -> Int:
+    """How many matrices a stack (..., M, N) holds."""
+    var count = 1
+    for k in range(shape.ndim - 2):  # small-loop(the stack's axes: at most 6)
+        count *= shape.d[k]
+    return count
+
+
+def rule_columns_together(mut p: RuleProgram, v: Int) raises -> Int:
+    """The columns of every matrix of the stack v (..., M, K) as the rows of one matrix (stack K, M)."""
+    var turned = p.transpose(v)
+    return p.reshape(turned, [rule_stack_count(p.shapes[v]) * p.dim(v, -1), p.dim(v, -2)])
+
+
+def rule_outer(mut p: RuleProgram, u: Int, v: Int, target: ShapeN) raises -> Int:
+    """u v' of the stacks u (..., M, K) and v (..., N, K), for the gradient of an input of shape `target`. One matrix that a
+    whole stack was solved with (multiplied by) takes the sum over the stack as ONE product of all their columns: a
+    product a member would hold a matrix a member, more than the call itself. (Moved here with the three steps above
+    from autograd/function_rules_linalg2.mojo `_outer`, lane w1026: `_solve` below takes it too.)"""
+    if rule_stack_count(target) == 1 and rule_stack_count(p.shapes[u]) > 1 and p.shapes[u].count() > 0:
+        var left = rule_columns_together(p, u)
+        var right = rule_columns_together(p, v)
+        var total = p.matmul(p.transpose(left), right)
+        return p.reshape(total, rule_extents(rule_lead_of(target, 2), p.dim(u, -2), p.dim(v, -2)))
+    return p.matmul(u, p.transpose(v))
+
+
 def rule_column(mut p: RuleProgram, v: Int, vector: Bool) raises -> Int:
     """A right-hand side as a matrix: a 1-D one is one column."""
     if not vector:
@@ -347,13 +386,10 @@ def _solve(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var z = r.backward.call(String("linalg.solve"), [a, right], members, shape)
     if r.wants(ia):
         var x = rule_column(r.backward, y, vector)
-        var product: Int
-        if transposed:
-            var turned = r.backward.transpose(z)
-            product = r.backward.matmul(x, turned)
-        else:
-            var turned = r.backward.transpose(x)
-            product = r.backward.matmul(z, turned)
+        # Z y' (transposed: y Z'). One matrix a with a stack of right-hand sides takes the sum over the stack as one
+        # product of all their columns (`rule_outer`, lane w1026): before, a product a member was made and then summed, a
+        # matrix of a's size for each right-hand side
+        var product = rule_outer(r.backward, x if transposed else z, z if transposed else x, call.in_shapes[ia])
         var whole = r.backward.scale(product, Float32(-1))
         var part = rule_read_part(r.backward, whole, _structure(call), lower)
         r.give(ia, part)
@@ -879,15 +915,13 @@ def rule_extreme_lines(mut p: RuleProgram, a: Int, added: Int, among: Int, least
     return _extremes(p, sizes, among, least)
 
 
-def _refuse_ties(mut r: RuleBuild, added: Int, among: Int, least: Bool, words: String) raises:
-    """No derivative where two lines (entries) of the node's input tie for the norm, or the norm is 0."""
-    var lines = rule_extreme_lines(r.guard, 0, added, among, least)
-    var ties = r.guard.sum(lines, [among])
-    var one = r.guard.number(ties, Float32(1))
-    var tied = r.guard.compare(RULE_GT, ties, one)
-    var none = r.bad_answer(True)
-    var flag = rule_either(r.guard, tied, none)
-    r.refuse_if(flag, words)
+def rule_shared_lines(mut p: RuleProgram, a: Int, added: Int, among: Int, least: Bool) raises -> Int:
+    """`rule_extreme_lines` with a TIE SHARED: each of the c lines (entries) that reach the extreme takes 1 / c of it, as
+    torch.amax, torch.amin and jax.numpy.max share theirs, and as linalg.cond's rule does (a chebyshev DISTANCE
+    follows torch.cdist, which shares nothing: PROVENANCE.md). The sum of the shares along `among` is 1, so the
+    gradient is that of every loss that weighs the tied lines equally."""
+    var chosen = rule_extreme_lines(p, a, added, among, least)
+    return p.div(chosen, p.sum(chosen, [among]))
 
 
 def _vector_norm(call: RuleCall, mut r: RuleBuild, order: Float64, axis: Int, kept: List[Int]) raises -> Bool:
@@ -903,13 +937,12 @@ def _vector_norm(call: RuleCall, mut r: RuleBuild, order: Float64, axis: Int, ke
         return True
     if order - order != 0.0:
         var g = r.gradient()
-        var chosen = rule_extreme_lines(r.backward, a, -1, axis, order < 0.0)
+        var chosen = rule_shared_lines(r.backward, a, -1, axis, order < 0.0)
         var signs = r.backward.sign(a)
         var per_slice = r.backward.reshape(g, kept)
         var da = r.backward.mul(r.backward.mul(signs, chosen), per_slice)
         r.give(0, da)
-        _refuse_ties(r, -1, axis, order < 0.0,
-                     String("two entries have the size that is the norm, or the norm is 0, where it has no derivative"))
+        r.refuse_answer(True, String("the norm is 0, where it has no derivative"))
         return True
     var y = r.keep_answer()
     var g = r.gradient()
@@ -980,13 +1013,12 @@ def _norm(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var among = axes[1] if by_column else axes[0]
         var a = r.keep_input(0)
         var g = r.gradient()
-        var chosen = rule_extreme_lines(r.backward, a, added, among, order < 0.0)
+        var chosen = rule_shared_lines(r.backward, a, added, among, order < 0.0)
         var signs = r.backward.sign(a)
         var per_slice = r.backward.reshape(g, kept)
         var da = r.backward.mul(r.backward.mul(signs, chosen), per_slice)
         r.give(0, da)
-        _refuse_ties(r, added, among, order < 0.0,
-                     String("two columns (or rows) have the sum that is the norm, or the norm is 0, where it has no derivative"))
+        r.refuse_answer(True, String("the norm is 0, where it has no derivative"))
         return True
     if word != "nuc" and not (word == "" and (order == 2.0 or order == -2.0)):
         return False
@@ -1010,10 +1042,19 @@ def _norm(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var parts = rule_thin_svd(r.backward, matrices)
     var u = parts[0]
     var vh = parts[2]
-    if word != "nuc":
-        u = r.backward.narrow(u, -1, at, 1)
-        vh = r.backward.narrow(vh, -2, at, 1)
-    var product = r.backward.matmul(u, vh)
+    var product: Int
+    if word == "nuc":
+        product = r.backward.matmul(u, vh)
+    else:
+        # the singular value that is the norm, and every one equal to it to float32 (module note, EQUAL): each of the c of
+        # them takes 1 / c, so the gradient is U_t V_t' / c over their vectors, which is the same whatever basis of that
+        # space the factorization answered (lane w1026: a repeated value was refused; torch.amax and jax.numpy.max share)
+        var lead = r.backward.lead(matrices, 2)
+        var norm_value = r.backward.narrow(parts[1], -1, at, 1)
+        var gap = r.backward.abs(r.backward.sub(parts[1], norm_value))
+        var tied = _near(r.backward, r.backward.reshape(gap, rule_extents(lead, 1, count)), parts[1], max(rows, columns))
+        var shares = r.backward.div(tied, r.backward.sum(tied, [r.backward.rank(tied) - 1]))
+        product = rule_weighted_product(r.backward, u, shares, vh)
     var per_matrix = r.backward.reshape(g, rule_extents(r.backward.lead(matrices, 2), 1, 1))
     var weighted = r.backward.mul(product, per_matrix)
     var da = r.backward.permute(weighted, order_back)
@@ -1027,10 +1068,5 @@ def _norm(call: RuleCall, mut r: RuleBuild) raises -> Bool:
                     + "no derivative")
         return True
     var flag = r.guard.narrow(none, -1, at, 1)
-    if count > 1:
-        var pairs = _equal_pairs(r.guard, values, max(rows, columns))
-        var with_others = r.guard.narrow(pairs, -2, at, 1)
-        flag = rule_either(r.guard, flag, with_others)
-    r.refuse_if(flag, String("the singular value that is the norm is repeated, or 0, to float32's precision, where it has ")
-                + "no derivative")
+    r.refuse_if(flag, String("the singular value that is the norm is 0 to float32's precision, where it has no derivative"))
     return True

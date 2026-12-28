@@ -15,7 +15,9 @@ with the internal estimators, and the functions' schema (for which outputs a set
 THE CHECKS (the word each refusal is listed under):
   output        an output a test names is one the function or method answers: a named expectation of the call it judges, a
                 field an "also" keeps, a field a later array reads, "outputs#i" of a function node below the number of tensors
-                the function can answer. The rule for names is tools/ops/conformance_cases.py `_has_output`.
+                the function can answer. The rule for names is tools/ops/conformance_cases.py `_has_output`. A value that is
+                an earlier answer's text names a text, and what a call states of its own outputs is of their form (numbers
+                of numbers, a text of a text, nothing of a state).
   argument      an argument's key is one the callee takes, and none is given twice (earlier answers given under one key join
                 into one list: `_append_product` of core/verify_run.mojo; an array list's items share its key). A function
                 node's arguments are read out of their JSON text; a required argument it leaves out, more positions than the
@@ -66,7 +68,9 @@ ALLOW_MOST = 284
 OUTSIDE_WORDS = ("scikit-learn", "sklearn", "scipy", "numpy", "statsmodels", "lifelines", "pandas", "pytorch",
                  "torch.", "xgboost", "lightgbm", "docstring", "by hand", "hand calculation", "hand-computed",
                  "computed by hand", "definition", "formula", "closed form", "closed-form", "analytic",
-                 "textbook", "reference implementation", "worked example", "the paper", "oracle fixture")
+                 "textbook", "reference implementation", "worked example", "the paper", "oracle fixture",
+                 # lane w1035: SHA-256's published examples (cross_vendor.state_hash's case)
+                 "fips 180")
 #: a note that derives its value: one of those words, or an operation between two numbers written out ("(6 - 2) / 2", "1/3")
 DERIVED = re.compile("|".join(re.escape(w) for w in OUTSIDE_WORDS) + r"|\d\)?\s[-+*/^]\s\(?-?\d|\d/\d", re.I | re.A)
 
@@ -132,8 +136,11 @@ def tables(manifest, schema_functions=None):
     settings = {path: {"params": _slim(f.get("params") or []), "outputs": _slim(f["outputs"]), "dims": f.get("dims")}
                 for path, f in (schema_functions or {}).items()
                 if any(isinstance(o, dict) and "when" in o for o in f.get("outputs") or [])}
+    # the arguments whose mapping has text keys (the schema's "dict_keys": the manifest does not carry the word)
+    text_keyed = {path: {p["name"] for p in _dicts(f.get("params")) if p.get("dict_keys") == "text" and p.get("name")}
+                  for path, f in (schema_functions or {}).items()}
     return {"functions": {f["path"]: _slim(f) for f in manifest.get("functions") or []}, "classes": classes,
-            "settings": settings}
+            "settings": settings, "text_keyed": {path: names for path, names in text_keyed.items() if names}}
 
 
 def _named(items):
@@ -177,10 +184,18 @@ class Callee:
             self.names |= CC.RESERVED_KEYWORDS | {"X", "y"}
         self.lists = {n for n, a in self.arrays.items() if a.get("list") or a.get("variadic") or a.get("named")}
         self.lists |= {b["name"] for b in _dicts(row.get("python_block_keywords")) if b.get("list")}
+        # (lane w1031) a method whose one dict's entries ARE the call's values (the schema's "dict_keywords": the recurrent
+        # load_state_dict's named weights, SCVI.set_state): a VALUE may have any name, the core's own check reads which;
+        # its arrays and a name given twice are read as any method's
+        self.any_value = kind == "method" and row.get("dict_keywords") is True
 
     def takes(self, key):
         """Whether `key` is an argument's name, an item of a list of arrays ("graph.atom_ptr") or a list's prefix."""
         return self.open or key in self.names or key.split(".")[0] in self.lists or key.endswith(".")
+
+    def takes_value(self, key):
+        """`takes` of a value given by name (never of an array)."""
+        return self.any_value or self.takes(key)
 
 
 class Reader:
@@ -228,9 +243,20 @@ class Reader:
         return _call_presence(f, values) if f is not None else set()
 
 
-def method_outputs(m, inout=False):
+def grid_keys(test):
+    """The parameter names an estimator test's "grid" gives, or None when it gives none."""
+    return {g["key"] for g in _dicts(test.get("grid")) if isinstance(g.get("key"), str)} or None
+
+
+def method_outputs(m, inout=False, keys=None):
     """The names a call of method `m` can answer (conformance_cases.py's reading of a method's outputs, and the forms the core
-    names itself), or None: any name."""
+    names itself), or None: any name. Lane w1035: a method the schema marks "grid_candidates": "one" (ParameterGrid's
+    __getitem__) answers one setting as its values, a field a parameter named by the caller's `keys`, and not the positions
+    its outputs list (core/answer_fields.mojo `answer_grid_candidates`); without the keys any name. Audit w1035a: a
+    "nested_result" method (MCMC.summary) answers each output under its dotted name, "x.mean" of the declared "x__mean"
+    (core/member_host_door.mojo: the RESULT's one nesting grammar, Python's result["x"]["mean"]), and under no other."""
+    if m.get("grid_candidates") == "one":
+        return None if keys is None else set(keys) | {CC.PARTS}
     outputs = [o for o in _dicts(m.get("outputs")) if o.get("name") and o.get("kind") not in ("self", "none")]
     arrays = _dicts(m.get("arrays"))
     if (not outputs or inout or m.get("named") is True or m.get("arrays_named") or m.get("python_flags")
@@ -238,6 +264,8 @@ def method_outputs(m, inout=False):
             or any(o.get(w) for o in outputs for w in OPEN_OUTPUT)
             or any(a.get("inplace") or a.get("role") == "inout" for a in arrays)):
         return None
+    if isinstance(m.get("nested_result"), str) and m["nested_result"]:
+        return {o["name"].replace(m["nested_result"], ".") for o in outputs}
     names = {o["name"] for o in outputs} | {"value", m.get("name"), CC.PARTS} | SPARSE_PARTS
     return names | ({CC.PAIRS} if {"train", "test"} <= names else set())
 
@@ -249,9 +277,27 @@ def function_outputs(f, inout=False):
     return CC._function_outputs(f)
 
 
+def answers_several(row):
+    """Whether a method's or function's schema row declares more than one output a call answers."""
+    return sum(1 for o in _dicts((row or {}).get("outputs")) if o.get("name") and o.get("kind") not in ("self", "none")) > 1
+
+
 def answers_state(row):
     return any(o.get("kind") == "state" or o.get("state_family") or o.get("handle_family")
                for o in _dicts(row.get("outputs")))
+
+
+def answer_forms(row):
+    """{output: "state", "text" or "numbers"} of the outputs whose schema says which it is (another one is left out: bytes
+    the schema has the core answer as a text among them, tools/ops/gen_function_schema.py OUTPUT_TEXTS)."""
+    out = {}
+    for o in _dicts(row.get("outputs")):
+        dtype = str(o.get("dtype")).upper()
+        form = ("state" if o.get("kind") == "state" else "text" if dtype == "TEXT" else None if o.get("text") else
+                "numbers" if dtype in DTYPES or o.get("kind") in ("int", "tensor", "tensors") else None)
+        if o.get("name") and form:
+            out[o["name"]] = form
+    return out
 
 
 def node_tensors(f, left_out=()):
@@ -293,9 +339,10 @@ def _entries(expect):
 
 
 def states_numbers(test):
-    """Whether a test states a number itself."""
+    """Whether a test states a number itself (its own, or one of its calls': lane w1031)."""
+    stated = [test.get("expect"), test.get("expect_attributes")] + [c.get("expect") for c in _dicts(test.get("calls"))]
     return any(isinstance(x.get("values"), list) and x["values"] and _number(x["values"][0])
-               for word in ("expect", "expect_attributes") for x in _entries(test.get(word)))
+               for expect in stated for x in _entries(expect))
 
 
 def _notes(node):
@@ -439,13 +486,19 @@ class Test:
         if call.get("function"):
             return "function", self.r.function(call["function"])
         cls = self.on(call)[0] if call.get("method") else None
+        if cls and call["method"].startswith("attribute:") and call["method"][10:] in cls["attributes"]:
+            # lane w1035: a fitted attribute read among the calls answers one field of its name
+            return "method", {"name": call["method"], "outputs": [{"name": call["method"][10:], "kind": "data"}]}
         return ("method", cls["methods"].get(call["method"])) if cls else (None, None)
 
     def outputs(self, call):
         kind, row = self.row(call)
         if row is None:
             return None
-        return (function_outputs if kind == "function" else method_outputs)(row, bool(call.get("inout")))
+        if kind == "function":
+            return function_outputs(row, bool(call.get("inout")))
+        # (a test's grid is its own state's; the keys of another state's are not read here)
+        return method_outputs(row, bool(call.get("inout")), grid_keys(self.x) if call.get("on", -1) == -1 else None)
 
     def judged(self, calls):
         """The call an estimator test's own list judges: the first digested one that makes no state (core/verify_run.mojo
@@ -467,14 +520,63 @@ class Test:
             return
         self.refuse("output", "%s: %s answers no output %r (it answers %s)" % (what, whose, name, CC._outputs_said(names)))
 
-    def expectations(self, expect, names, whose, left_out=()):
+    def scratch(self, path):
+        """Whether a value of the test (never its own "files", which no call writes) names the scratch file `path`, or the
+        directory it is in."""
+        stack = [{k: v for k, v in self.x.items() if k in ("calls", "values", "verify", "call")}]
+        while stack:
+            node = stack.pop()
+            if isinstance(node, dict):
+                text = node.get("text") if "key" in node else None
+                if isinstance(text, str) and text.startswith("{verify_dir}/") and (path + "/").startswith(text + "/"):
+                    return True
+                stack += [v for k, v in node.items() if k not in ("files", "expect")]
+            elif isinstance(node, list):
+                stack += node
+        return False
+
+    def expectations(self, expect, names, whose, left_out=(), row=None):
+        form = self.x.get("verify") if isinstance(self.x.get("verify"), dict) else {}
+        given = {"{verify_dir}/" + str(f.get("name")) for of in (self.x, form) for f in _dicts(of.get("files"))}
         for x in _entries(expect):
             name = x.get("name")
             if not isinstance(name, str) or not name:
+                if "relation" in x and answers_several(row):
+                    # (core/verify_run.mojo `_one_public`: without a name it is of the call's one output)
+                    self.refuse("output", "expect: %s answers several outputs: name the one the relation %r is of"
+                                % (whose, x["relation"]))
                 continue
+            if x.get("sha256_of_file", name) in given:
+                self.refuse("output", "expect: the file %r is one the test was given: no call of it wrote it"
+                            % (x.get("sha256_of_file", name),))
+                continue
+            if name.startswith("{verify_dir}/") or "sha256_of_file" in x:
+                # (tools/ops/verify_files.py: a scratch file, which a value of the test names for the call that writes it)
+                path = x.get("sha256_of_file", name)
+                if not self.scratch(path):
+                    self.refuse("output", "expect: no value of the test names the file %r, so no call of it wrote it" % (path,))
+                if path == name:
+                    continue
             self.name(names, name, whose, "expect")
+            for other in x.get("with") or [] if "relation" in x else []:  # (tools/ops/verify_relations.py)
+                self.name(names, str(other), whose, "expect")
             if not x.get("absent") and name.split(".")[0] in left_out:
                 self.refuse("output", "expect: %s leaves the output %r out at the settings the test gives" % (whose, name))
+
+    def readable(self, expect, row, whose):
+        """A call's own stated outputs are of the form its schema answers: a state is judged through the calls made on it
+        (its field holds a handle, another number each run), a text by its words, numbers by their values."""
+        forms = answer_forms(row)
+        for x in _entries(expect):
+            name = x.get("name")
+            form = forms.get(name) if isinstance(name, str) and not x.get("absent") else None
+            values = x.get("values")
+            if form == "state":
+                self.refuse("output", "expect: %s answers a state as %r: judge it by a call made on it" % (whose, name))
+            elif form == "text" and isinstance(values, list) and values and _number(values[0]):
+                self.refuse("output", "expect: %s answers %r as text, and the test states numbers of it" % (whose, name))
+            elif form == "numbers" and ("text" in x or "contains" in x):
+                self.refuse("output", "expect: %s answers %r as numbers, and the test states a text of it" % (whose, name))
 
     def arguments(self, callee, whose, call):
         """A direct call's keys: its values, keywords and arrays."""
@@ -483,14 +585,16 @@ class Test:
             key = v.get("key")
             if not isinstance(key, str):
                 continue
-            if not callee.takes(key):
+            if not callee.takes_value(key):
                 self.refuse("argument", "%s takes no argument %r" % (whose, key))
+            if v.get("kind") == "numeric_dict" and key in self.r.t["text_keyed"].get(whose, ()):
+                self.refuse("argument", "%s takes a mapping of text keys as %r, and is given numbers for keys" % (whose, key))
             joins = "ref" in v
             if key in met and not (joins and met[key]):
                 self.refuse("argument", "%s is given %r twice" % (whose, key))
             met[key] = joins
         for key in call.get("keywords") or {} if isinstance(call.get("keywords"), dict) else ():
-            if not callee.takes(key):
+            if not callee.takes_value(key):
                 self.refuse("argument", "%s takes no argument %r" % (whose, key))
             if key in met:
                 self.refuse("argument", "%s is given %r twice" % (whose, key))
@@ -734,6 +838,12 @@ class Test:
             made = self.products.get(a.get("ref"), {})
             if not refused and "outputs" in made and isinstance(a.get("field"), str) and a["field"][:1] not in ("#", "*"):
                 self.name(made["outputs"], a["field"], made["whose"], "array %r" % a.get("key"))
+        for v in _dicts(call.get("values")):  # (lane w1031: a value that is an earlier call's text)
+            made = self.products.get(v.get("text_of"), {})
+            if not refused and "outputs" in made and isinstance(v.get("field"), str):
+                self.name(made["outputs"], v["field"], made["whose"], "value %r" % v.get("key"))
+                if made.get("forms", {}).get(v["field"], "text") != "text":
+                    self.refuse("output", "value %r: %s answers no text as %r" % (v.get("key"), made["whose"], v["field"]))
         if call.get("make") or call.get("load"):
             word = call.get("make") or call.get("class")
             cls, record = self.r.cls(word), None
@@ -767,6 +877,10 @@ class Test:
             tensors = None if most is None else (most, path)
         if not refused:
             self.picks(call, names, whose, tensors)
+            # (a call's own stated outputs: an after call's of a function test, any call's of a multi-call test)
+            self.expectations(call.get("expect"), names, whose)
+            if row is not None:
+                self.readable(call.get("expect"), row, whose)
         self.make(call, row, names, whose, path, target, left_out, cls)
 
     def fitted(self, whose, call):
@@ -782,7 +896,7 @@ class Test:
     def make(self, call, row, names, whose, path, target, left_out, cls):
         """The products a call leaves by name."""
         session = cls is not None and cls["name"] == "Session"
-        made = {"outputs": names, "whose": whose}
+        made = {"outputs": names, "whose": whose, "forms": answer_forms(row or {})}
         if row is not None and answers_state(row):
             kind_name = next((o.get("kind_name") for o in _dicts(row.get("outputs")) if o.get("kind") == "state"), None)
             if call.get("as"):
@@ -828,7 +942,8 @@ class Test:
         """Two lists of leading values that several digested calls cannot share."""
         if sum(1 for c in calls if c.get("digest")) < 2:
             return
-        lists = [x for x in _entries(self.x.get("expect")) if "name" not in x and isinstance(x.get("values"), list)]
+        lists = [x for x in _entries(self.x.get("expect")) if "name" not in x and "relation" not in x
+                 and isinstance(x.get("values"), list)]
         for one, other in zip(lists, lists[1:]):
             near = float(one.get("atol") or 0) + float(other.get("atol") or 0)
             for a, b in zip(one["values"], other["values"]):
@@ -851,17 +966,20 @@ class Test:
         judged = self.judged(calls)
         if judged is not None:
             left_out = self.r.absent(judged["function"], judged.get("values")) if judged.get("function") else ()
-            self.expectations(x.get("expect"), self.outputs(judged), judged.get("function") or judged["method"], left_out)
+            self.expectations(x.get("expect"), self.outputs(judged), judged.get("function") or judged["method"], left_out,
+                              self.row(judged)[1])
         elif not calls and isinstance(x.get("call"), dict):
             cls = self.states["lane"][0]
             m = cls["methods"].get(x["call"].get("method")) if cls else None
             if m is not None and not answers_state(m):
-                self.expectations(x.get("expect"), method_outputs(m), "%s.%s" % (cls["name"], m["name"]))
+                self.expectations(x.get("expect"), method_outputs(m, keys=grid_keys(x)), "%s.%s" % (cls["name"], m["name"]),
+                                  row=m)
         self.leading(calls)
         for item in _dicts(x.get("digests")):
             k = item.get("digest_call")
             if _is_int(k) and 0 <= k < len(calls):
-                self.expectations(item.get("expect"), self.outputs(calls[k]), calls[k].get("function") or calls[k].get("method"))
+                self.expectations(item.get("expect"), self.outputs(calls[k]), calls[k].get("function") or calls[k].get("method"),
+                                  row=self.row(calls[k])[1])
         return self.out
 
     def function_test(self):
@@ -885,7 +1003,6 @@ class Test:
         self.states["lane"] = (self.r.cls(kind_name), None)
         for call in _dicts(form.get("after")):
             self.call(call)
-            self.expectations(call.get("expect"), self.outputs(call), call.get("function") or call.get("method"))
 
 
 # ---- a file, and the tree

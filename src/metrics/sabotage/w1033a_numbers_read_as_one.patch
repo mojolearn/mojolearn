@@ -1,0 +1,12 @@
+diff --git a/metrics/metrics_fn_multilabel.mojo b/metrics/metrics_fn_multilabel.mojo
+--- a/metrics/metrics_fn_multilabel.mojo
++++ b/metrics/metrics_fn_multilabel.mojo
+@@ -342,7 +342,7 @@
+     # the cells' numbers are the classes themselves, the smaller the code 0 (one number alone: every code is 0)
+     var places: List[Int32] = [Int32(0), Int32(1)]
+     var low = Float64(lab.classes.ints[0])
+-    var high = Float64(lab.classes.ints[lab.classes.count() - 1])
++    var high = Float64(1.0)  # SABOTAGE w1033a-numbers-read-as-one
+     var y_at = fn_code_input(route, keeping, ask.at(FA_TRUE), ask.word(FI_TRUE_DTYPE), lab, places^, kept, mapped)
+     fn_kept_buffer(route, keeping, ask.at(FA_PRED), n if one_column else n * k, kept)
+     fn_kept_buffer(route, keeping, w, n, kept)

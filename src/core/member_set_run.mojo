@@ -167,6 +167,9 @@ struct MemberSetRun(Movable):
     # is read during FIT only).
     var given: List[Int]
     var given_dtype: List[Int]
+    # Per member, its targets' element type: `y_dtype`, or MEMBER_F32 for a regressor in a set of class codes
+    # (`number_target`). Both are four bytes a target, so a gather moves either.
+    var target_dtype: List[Int]
     # (A member's fit option words are its plan's `fit_options`, read in `_member_set_unit`; the per-member
     # `options` list and its `set_options` had no caller and went, 2026-12-16: a fit's seed words travel in its plan
     # copy's words.)
@@ -210,6 +213,7 @@ struct MemberSetRun(Movable):
         self.seconds = List[Float64]()
         self.given = List[Int]()
         self.given_dtype = List[Int]()
+        self.target_dtype = List[Int]()
 
     def count(self) -> Int:
         return len(self.plans)
@@ -223,6 +227,7 @@ struct MemberSetRun(Movable):
         self.tests.append(tests)
         self.plans.append(plan^)
         self.targets.append(target)
+        self.target_dtype.append(self.y_dtype)
         self.weights.append(weights)
         self.picks.append(row_draw)
         self.picks.append(row_count)
@@ -248,6 +253,11 @@ struct MemberSetRun(Movable):
         self.seconds.append(0.0)
         self.given.append(0)
         self.given_dtype.append(MEMBER_F64)
+
+    def number_target(mut self):
+        """The member added last reads its targets as float32 numbers in a set of class codes (a regressor stacked by a
+        classifier); its plan names no classes."""
+        self.target_dtype[len(self.target_dtype) - 1] = MEMBER_F32
 
     def given_target(mut self, address: Int, dtype: Int):
         """THE GIVEN y of the member added last (its targets' words as the
@@ -638,7 +648,7 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
         call.x.steps = run[].steps
         var y_free = run[].targets[u] == 0  # a fit without a target (lane mf-msel5b)
         if not y_free:
-            call.y = MemberMatrix(run[].targets[u], rows, run[].y_cols, run[].y_dtype)
+            call.y = MemberMatrix(run[].targets[u], rows, run[].y_cols, run[].target_dtype[u])
         var given = run[].given[u] if not y_free else 0
         if given != 0:
             # THE GIVEN y (lane mf-tail5): a view addressed as y (a row index
@@ -678,7 +688,7 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
             if column_count == 0:
                 call.x.steps = run[].steps  # whole rows gathered: each still T steps
             if not y_free:
-                call.y = MemberMatrix(y_at, n, run[].y_cols, run[].y_dtype)
+                call.y = MemberMatrix(y_at, n, run[].y_cols, run[].target_dtype[u])
             if given != 0:
                 given_part = List[Float64](length=n * run[].y_cols, fill=0.0)
                 _set_gather_given(address, u, n, Int(given_part.unsafe_ptr()), alone)

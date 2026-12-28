@@ -83,7 +83,7 @@
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "aux_counts": [{"address": 4, "count": {"int": 7}}],
       "arrays": [
-        {"name": "S", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "doc": "The similarities between the rows, (n_samples, n_samples)."}
+        {"name": "S", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 6}, "doc": "The similarities between the rows, (n_samples, n_samples)."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -143,7 +143,7 @@
       "entry_result": true,
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "arrays": [
-        {"name": "affinity", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "doc": "The symmetric affinities between the rows, (n_samples, n_samples)."}
+        {"name": "affinity", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 6}, "doc": "The affinities between the rows, (n_samples, n_samples). Affinities that are not symmetric are averaged with their transpose, with a warning."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},

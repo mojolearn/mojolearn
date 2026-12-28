@@ -65,9 +65,7 @@ comptime _PLUS = 0
 comptime _MINMAX = 1
 
 
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _tid
 
 
 def _grid(total: Int) -> Int:

@@ -189,8 +189,7 @@ def _linear_svc_pack_words(values: List[Float32], fits: Int, features: Int, inte
     _ = values
 
 
-def _word(address: Int, index: Int) -> Int:
-    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
+from core.request_words import request_int as _word  # the one reading of a request's words
 
 
 def linear_svc_dispatch[K: QnNativeKernels, Ovr: LinearSvcOvrKernels](operation: Int,

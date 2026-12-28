@@ -45,9 +45,7 @@ from survival.cox_tv_diag_device import k_sch_group, k_sch_flags, k_sch_resid
 from survival.cox_baseline_device import cox_baseline_run_device
 
 
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _tid
 
 
 @always_inline

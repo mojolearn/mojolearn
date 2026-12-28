@@ -27,9 +27,7 @@ from image.resample_body import ImgF32Ptr, ImgI32Ptr
 from image.resample_device import IMG_CTX_SLOT, IMG_TPB, _IMG_POOL, img_up
 
 
-@always_inline
-def _gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _gid
 
 
 @always_inline

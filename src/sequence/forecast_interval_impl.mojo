@@ -11,7 +11,7 @@ sequence/forecast_interval.mojo's.
   ETS_INTERVAL      addrs [the nine of THETA_INTERVAL with info (B, 10), the initial seasonal states (B, m) or 0, the
                     final states (B, 2 + m)]; ip [B, n, h, m, L, error, trend, season]
   CROSTON_SCORES    addrs [y (B, n), scores (B, W, H) out]; ip [B, n, variant, W, H]
-  CROSTON_CONFORMAL addrs [mean (B), scores (B, W, H), ranks (L, 2), lo (B, h, L) out, hi (B, h, L) out];
+  CROSTON_CONFORMAL addrs [mean (B), scores (B, W, H), places (L, 4), lo (B, h, L) out, hi (B, h, L) out];
                     ip [B, W, H, h, L]
   CROSTON_FITTED    addrs [y (B, n), z (L), fitted (B, n) out, fitted lo (B, n, L) out or 0, fitted hi (B, n, L) out
                     or 0]; ip [B, n, variant, L]
@@ -185,8 +185,8 @@ def croston_conformal_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) 
     ex.upload(a.p0, fptr(addrs[0], "mean"), B)
     a.p1 = ex.alloc(B * W * H)
     ex.upload(a.p1, fptr(addrs[1], "scores"), B * W * H)
-    a.p4 = ex.alloc(2 * L)
-    ex.upload(a.p4, fptr(addrs[2], "ranks"), 2 * L)
+    a.p4 = ex.alloc(4 * L)
+    ex.upload(a.p4, fptr(addrs[2], "places"), 4 * L)
     a.p2 = ex.alloc(B * h * L)
     a.p3 = ex.alloc(B * h * L)
     a.i0 = W

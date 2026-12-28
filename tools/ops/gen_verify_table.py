@@ -144,6 +144,8 @@ import function_schema_file  # noqa: E402  (tools/ops: a function schema file's 
 import opt_in_units  # noqa: E402  (tools/ops: the units a test enters only by a parameter's value)
 import verify_data as VD  # noqa: E402  (tools/ops: the one reader and writer of the format)
 import check_verify_test_words as TW  # noqa: E402  (tools/ops, lane w939: what a test's own words show to be wrong)
+import verify_files as VF  # noqa: E402  (tools/ops, lane w1035: what a test may state of a file it wrote and of a digest)
+import verify_relations as VR  # noqa: E402  (tools/ops, lane w1035: the relations a test may state of a drawn answer)
 INDEX_DATA = VD.MODELS / VD.INDEX_NAME
 UNITS = REPO / "tools" / "ops" / "capi_units.json"
 #: the generated .mojo forms the data files replaced (lane w591): removed by the plain run when found, refused by --check
@@ -645,6 +647,9 @@ def lane_extra_lines(v, name):
             lines += ref_lines("peer_0", r)
         lines.append("    lane.peer.append(peer_0^)")
         lines.append("    lane.peer_method = String(%s)" % mojo_string(peer["method"]))
+        if peer.get("listens"):
+            # lane w1031: the peer listens and the lane's own calls join it (core VerifyLane.peer_listens)
+            lines.append("    lane.peer_listens = True")
     return lines
 
 
@@ -859,10 +864,12 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
                 why[name] = "its verify fixture %r is not one of the conformance fixtures" % v["fixture"]
                 continue
             refuse_repository_texts(v, name)
+            lines = verify_lane_lines(v, name)
+            lines += own_call_lines(v.get("calls"), lines)
             lanes.append({"name": name, "kind": 0, "key": "estimator:" + name,
                           "expected": references.get("estimator:" + name, ""), "gpu_only": bool(v.get("gpu_only")),
                           "fixture": fixture_codes[v["fixture"]], "fit_form": fit_forms[v.get("fit_form", "xy")],
-                          "before_fit": bool(v.get("before_fit")), "lines": verify_lane_lines(v, name),
+                          "before_fit": bool(v.get("before_fit")), "lines": lines,
                           "estimator": v["estimator"], "src": v, "own": name})
             continue
         if skip in SKIP_WHY:
@@ -911,9 +918,8 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
             # the digested call's first numeric field, its leading values within the oracle's atol;
             # core/verify_run.mojo `_leading_check`), judged beside the digest; 2026-12-15: a list, each its own atol
             # (audit w692a: an oracle with a "name" judges that RESULT field of the digested call whole, `oracle_lines`)
-            lines += oracle_lines(oracle.get("values") or [], oracle.get("atol", 0.0), oracle.get("name", ""),
-                                  oracle.get("text"), oracle.get("shape"), oracle.get("contains"),
-                                  oracle.get("absent"), oracle.get("column", "any"))
+            lines += stated_oracle_lines(oracle)
+        lines += own_call_lines(v.get("calls"), lines)
         lanes.append({"name": name, "kind": 0, "key": "estimator:" + name,
                       "expected": references.get("estimator:" + name, ""), "gpu_only": bool(v.get("gpu_only")),
                       "fixture": fixture_codes[v["fixture"]], "fit_form": fit_forms[v.get("fit_form", "xy")],
@@ -980,7 +986,9 @@ def check_riders(lanes):
             mc, tc = mine.get("calls") or [], theirs["calls"]
 
             def unmarked(calls):
-                return [{k: x for k, x in c.items() if k != "digest"} if isinstance(c, dict) else c for c in calls]
+                # (nor a call's own "expect", which the owner alone states: lane w1031)
+                return [{k: x for k, x in c.items() if k not in ("digest", "expect")} if isinstance(c, dict) else c
+                        for c in calls]
             if unmarked(mc) != unmarked(tc):
                 raise TableError("%s: the rider's calls differ from its owner's (only the digest marks may)" % where)
             marked = [i for i, c in enumerate(mc) if isinstance(c, dict) and c.get("digest")]
@@ -1043,7 +1051,8 @@ def expectation_lines(expect, where):
     w701b, nn.init.sparse_: which rows are zeroed is a random stream's): "range" [lo, hi], every element in it,
     "column_zeros" k, exactly k zeros in each column, or "in_set" [v, ..], every element one of the values (lane w801,
     a sketch's rows, whose signs are a random stream's), or "eigenvectors_of" the matrix A with its "eigenvalues" w: the
-    columns V satisfy A V = V diag(w) and V^H V = I within the tolerance (a repeated eigenvalue fixes no basis). A malformed
+    columns V satisfy A V = V diag(w) and V^H V = I within the tolerance (a repeated eigenvalue fixes no basis), or (lane
+    w1035) a "relation" of tools/ops/verify_relations.py (a random split's sides are every row once). A malformed
     expectation refuses the table (TableError): a case the C runner can read is one this generator can."""
     lines = []
     for x in expect:
@@ -1079,6 +1088,20 @@ def expectation_lines(expect, where):
                 raise TableError("%s: eigenvectors are one expectation of their own: {name, eigenvectors_of: the n x n "
                                  "matrix, eigenvalues: [n], tolerance above 0}" % where)
             lines += entry_lines(x["name"], EXPECT_EIGENVECTORS, list(w) + list(a), x["tolerance"], "", -1, None)
+            continue
+        if VF.is_file_or_digest(x):
+            held = VF.read_file_or_digest(x)
+            if held is None:
+                raise TableError("%s: expectation %s is no statement of a file or a digest (tools/ops/verify_files.py)"
+                                 % (where, x["name"]))
+            lines += file_lines(held)
+            continue
+        if "relation" in x:
+            held = VR.read_relation(x)
+            if held is None:
+                raise TableError("%s: expectation %s states no relation of tools/ops/verify_relations.py (its word, that "
+                                 "word's keys, and values not every answer meets)" % (where, x["name"]))
+            lines += relation_lines(held)
             continue
         if "text_in" in x:
             # lane w863: a TEXT that is one of a closed set (one that ends in '*' a beginning): what is judged of an
@@ -1121,6 +1144,26 @@ def expectation_lines(expect, where):
         lines += entry_lines(x["name"], form, values, x.get("tolerance", 0) or 0, text,
                              EXPECT_DTYPE_CODES[x["dtype"]] if "dtype" in x else -1, shape)
     return lines
+
+
+def file_lines(held, bit=0):
+    """Lane w1035: one statement of a file or a digest (tools/ops/verify_files.py `read_file_or_digest`'s form) as an
+    entry: a file's text (its name the file: core/verify_run.mojo `_file_check`), the output that is a file's SHA-256, or
+    a plain text. `bit`: the entry's column."""
+    name = held["name"]
+    if "sha256_of_file" in held:
+        return entry_lines(name, EXPECT_FILE_SHA256 | bit, [], 0.0, held["sha256_of_file"], -1, None)
+    form = EXPECT_TEXT if "text" in held else EXPECT_CONTAINS
+    return entry_lines(name, form | (EXPECT_FILE if VF.file_named(name) else 0) | bit, [], 0.0,
+                       held["text"] if "text" in held else held["contains"], -1, None)
+
+
+def relation_lines(held, bit=0):
+    """Lane w1035: one relation (tools/ops/verify_relations.py `read_relation`'s form) as an entry: its word and the
+    outputs or the statistic it names are the entry's text, its numbers the entry's values (core/verify_run.mojo
+    `_relation_check`). `bit`: the entry's column."""
+    return entry_lines(held.get("name", ""), EXPECT_RELATION | bit, held["values"], held["atol"], VR.relation_text(held),
+                       -1, None)
 
 
 def entry_lines(name, form, values, tolerance, text, dtype, shape):
@@ -1167,6 +1210,42 @@ def oracle_lines(values, atol, name="", text=None, shape=None, contains=None, ab
     return entry_lines("", EXPECT_LEADING, values, atol or 0.0, "", -1, None)
 
 
+def stated_oracle_lines(oracle):
+    """`oracle_lines` of one oracle as tools/ops/gen_member_schema.py `lane_expect_oracles` hands it on."""
+    if VF.is_file_or_digest(oracle):
+        return file_lines(oracle, EXPECT_COLUMN_BITS[oracle.get("column", "any")])
+    if "relation" in oracle:
+        return relation_lines(oracle, EXPECT_COLUMN_BITS[oracle.get("column", "any")])
+    return oracle_lines(oracle.get("values") or [], oracle.get("atol", 0.0), oracle.get("name", ""),
+                        oracle.get("text"), oracle.get("shape"), oracle.get("contains"),
+                        oracle.get("absent"), oracle.get("column", "any"))
+
+
+def _entry_count(lines):
+    """The expectation entries a lane's statements append."""
+    return sum(1 for line in lines if line.startswith("    lane.expect_forms.append("))
+
+
+def own_call_lines(calls, lines):
+    """Lane w1031: A CALL'S OWN STATED OUTPUTS (a multi-call lane's call with an "expect", tools/ops/gen_member_schema.py
+    VERIFY_CALLS_KEYS): each oracle an entry of the call's index in VerifyLane.expect_calls, judged on that call's RESULT
+    fields in the lane's one run (core/verify_run.mojo `_calls_digest`), beside a state the call makes too. `lines`: the
+    lane's statements so far, whose entries (the first digested call's) take the word -1. Nothing for any other lane."""
+    out, tags = [], []
+    for k, call in enumerate(calls or []):
+        for oracle in call.get("expect") or []:
+            out += stated_oracle_lines(oracle)
+            tags.append(k)
+    if tags:
+        out += ["    lane.expect_calls.append(%d)" % c for c in [-1] * _entry_count(lines) + tags]
+    return out
+
+
+def own_expect(src):
+    """Whether a lane's source states an answer of its own: its "expect", or (lane w1031) one of its calls'."""
+    return bool(src.get("expect")) or any(isinstance(c, dict) and c.get("expect") for c in src.get("calls") or [])
+
+
 # ---- AN ESTIMATOR LANE'S EXPECTED ANSWER (2026-12-15): the member cases (capi/tests/member_cases_*.json, the M records
 # of capi/tests/conformance.cases, replayed by capi/tests/member_cases_run.h) that make the lane's estimator with the
 # lane's construction, fit it on the lane's fixture with the lane's fit keywords and call the lane's method on the same
@@ -1205,6 +1284,12 @@ EXPECT_COLUMN_ZEROS = 2048
 EXPECT_EIGENVECTORS = 16384
 #: lane w863: a text of a stated closed set (core/verify_types.mojo VERIFY_EXPECT_TEXT_IN: the same number)
 EXPECT_TEXT_IN = 32768
+#: lane w1035: a relation of tools/ops/verify_relations.py (core/verify_types.mojo VERIFY_EXPECT_RELATION: the same number)
+EXPECT_RELATION = 262144
+#: lane w1035: a TEXT output that is a scratch file's SHA-256, and a scratch file's own text (core/verify_types.mojo
+#: VERIFY_EXPECT_FILE_SHA256 / VERIFY_EXPECT_FILE: the same numbers)
+EXPECT_FILE_SHA256 = 524288
+EXPECT_FILE = 1048576
 #: VerifyLane.expect_calls' word of a fitted attribute's entry (core/verify_types.mojo VERIFY_CALL_ATTRIBUTES)
 VERIFY_CALL_ATTRIBUTES = -2
 #: audit w684a: VerifyLane.expect_calls' word of an entry of a function lane's AFTER call k is VERIFY_CALL_AFTER - k
@@ -1958,6 +2043,9 @@ def _calls_expects(lane, src, e, by_class, fixtures):
         if call.get("digest") and judged < 0:
             judged = k
             expects = _less_stated_nonfinite(expects, src)
+        if call.get("expect"):
+            # (audit w1031a: a call that states an infinity or a NaN of its own answer is judged by it, as the test's is)
+            expects = cc.without_stated_nonfinite(expects, call["expect"])
         for x in expects:
             out.append(dict(x, _call=k))
     return out, undecided, "" if out else "multi-call: no call answers an output the schema states (%d calls not " \
@@ -2036,7 +2124,7 @@ def _lane_schema_expects(lane, by_path, by_class, schema_fns, fixtures):
     e = _constructed(by_class.get(estimator), by_class)
     if e is None:
         return [], [], "no schema entry for %s in the manifest" % estimator
-    if src.get("peer"):
+    if src.get("peer") and not src["peer"].get("listens"):  # (beside a listening peer the calls are the lane's own)
         return [], [], "a loopback peer runs the call: its outputs are the peer's"
     if src.get("fit_output"):
         return _fit_output_expects(lane, src, e)
@@ -2092,7 +2180,9 @@ def schema_expectations(lanes, conformance, manifest):
         n = sum(1 for line in lines if line.startswith("    lane.expect_forms.append("))
         if any(c != -1 for c in calls):
             # VerifyLane.expect_calls: one word per entry, the lane's own entries the one judged call's (-1)
-            before = sum(1 for line in lane["lines"] if line.startswith("    lane.expect_forms.append("))
+            # (lane w1031: less the entries whose word `own_call_lines` wrote already)
+            before = _entry_count(lane["lines"]) - sum(
+                1 for line in lane["lines"] if line.startswith("    lane.expect_calls.append("))
             lines += ["    lane.expect_calls.append(%d)" % c for c in [-1] * before + calls]
         lane["schema_attributes"] = sum(1 for c in calls if c == VERIFY_CALL_ATTRIBUTES)
         lane["lines"] = lane["lines"] + lines
@@ -2146,6 +2236,16 @@ def function_value(v, where):
                                                     for x in mapping.values()):
             raise TableError("%s: a dict value holds named scalar values" % where)
         return construct_value({"kind": "dict", "value": mapping}, where)
+    elif kind == "numeric_dict":
+        # lane w1031: a mapping whose keys are numbers (class_weight={0: 0.0, 1: 1.0}), {"key", "kind": "numeric_dict",
+        # "numeric_dict": [[key, number], ...]}: the pairs a construct value of that kind holds, one form of both
+        pairs = v.get("numeric_dict")
+        if not isinstance(pairs, list) or not pairs or not all(
+                isinstance(kv, list) and len(kv) == 2 and all(isinstance(x, (int, float)) and not isinstance(x, bool)
+                                                              for x in kv) for kv in pairs) \
+                or len({float(kv[0]) for kv in pairs}) != len(pairs):
+            raise TableError("%s: a numeric_dict value is a nonempty list of [key, number], each key once" % where)
+        return construct_value({"kind": "numeric_dict", "value": {"numeric_dict": pairs}}, where)
     elif kind in ("numbers", "integers") and "shape" in v:
         # lane w560-array-params: a case value of a stated shape and element type, passed as the strided descriptor
         # (`shaped_value`; the C runner's capi/tests/function_cases_load.h `fcl_shaped` passes the same)
@@ -2555,6 +2655,9 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
     # lane fault-arms (2026-12-09): a JSON dict value reads its source call's kept RESULT too
     read_back |= {v["json_dict"] for call in calls or [] for v in call.get("values", [])
                   if isinstance(v, dict) and "json_dict" in v}
+    # lane w1031: and so does a text value
+    read_back |= {v["text_of"] for call in calls or [] for v in call.get("values", [])
+                  if isinstance(v, dict) and "text_of" in v}
     for k, call in enumerate(calls or []):
         var = "%s%d" % (prefix, k)
         w = "%s call %d" % (where, k)
@@ -2646,6 +2749,15 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
                     out.append("    %s.json_remap_names.append(String(%s))" % (var, mojo_string(member)))
                     out.append("    %s.json_remap_calls.append(%d)" % (var, named[source.lstrip("$")]))
                 json_dicts += 1
+            elif "text_of" in v:
+                # lane w1031: the text of an earlier call's TEXT field (core VerifyCall.text_keys, core/verify_run.mojo
+                # `_text_values`): BatchSource.state_dict's answer to load_state_dict
+                src = v["text_of"].lstrip("$")
+                if src not in named:
+                    raise TableError("%s: text_of %r names no earlier call's \"as\"" % (w, v["text_of"]))
+                out.append("    %s.text_keys.append(String(%s))" % (var, mojo_string(v["key"])))
+                out.append("    %s.text_calls.append(%d)" % (var, named[src]))
+                out.append("    %s.text_fields.append(String(%s))" % (var, mojo_string(v["field"])))
             elif "ref" in v:
                 out += ref_to_lines(var, v["key"], v["ref"], named, makes_count, w)
             elif "refs" in v:
@@ -3847,14 +3959,22 @@ EXPECTATIONS_TSV = SRC / "core" / "verify_expectations.tsv"
 _RECORDED_WORDS = ("recorded", "our output", "our own output", "mojolearn's output", "this library's output",
                    "the core answers", "as the core answers", "the core verify lane", "golden", "snapshot",
                    "from the core's", "the library's answer")
+#: lane w1035: the same words where they say something else (an estimator test's note is read since then): an operation a
+#: tape records, the configuration a note names as recorded, a rule, a golden-section search, "four outputs". Never "the
+#: recorded reference" or "the recorded rows" (audit w1035a): a value said to be one of those is this library's own, and an
+#: operation beside it in the note would have made it a derived one
+_NOT_RECORDED = re.compile(r"\bl = [^;]{0,80}? (?:is|are) recorded\b(?! from)|\bputs the recorded rows in the states' order\b"
+                           r"|\brecorded (?:configuration|rule|obstacle)\b|\bgolden[- ]section\b"
+                           r"|\bfour outputs?\b|\bits snapshot\b|\bso its recorded reference holds\b"
+                           r"|\bbacked by a recorded reference\b")
 _INDEPENDENT_WORDS = TW.OUTSIDE_WORDS  # (one list: the generation refuses a new stated number without a derivation by it)
 # (2026-12-15: "exact" is no longer an outside source's word: "an exact match", "the exact bits", "exact text" name a
 # comparison, not where the expected value came from)
 #: an entry's forms that state a value (numbers or a text) and those that state a property of the method's definition
 #: (a range, rows summing to a value, the members of a set: independent of this library's output by construction)
-_VALUE_FORMS = EXPECT_VALUES | EXPECT_LEADING | EXPECT_TEXT | EXPECT_CONTAINS
+_VALUE_FORMS = EXPECT_VALUES | EXPECT_LEADING | EXPECT_TEXT | EXPECT_CONTAINS | EXPECT_FILE_SHA256
 _PROPERTY_FORMS = (EXPECT_RANGE | EXPECT_ROWS_SUM | EXPECT_IN_SET | EXPECT_COLUMN_ZEROS | EXPECT_EIGENVECTORS
-                   | EXPECT_TEXT_IN)
+                   | EXPECT_TEXT_IN | EXPECT_RELATION)
 #: the reasons an estimator lane carries no member case's expectation (`member_join`), by their first words, as the
 #: listing counts them
 _JOIN_KINDS = (("its digest is the fitted state", "fitted-state digest"),
@@ -3892,7 +4012,8 @@ def join_kind(why):
 def expectation_origin(text):
     """'recorded', 'independent' or 'unstated' for a case's `source` text (the words above; recorded wins)."""
     t = (text or "").lower()
-    if any(w in t for w in _RECORDED_WORDS):
+    said = _NOT_RECORDED.sub(" ", t)
+    if any(w in said for w in _RECORDED_WORDS):
         return "recorded"
     if any(w in t for w in _INDEPENDENT_WORDS):
         return "independent"
@@ -3923,7 +4044,7 @@ def lane_expectations(lane):
     n_schema = min(int(lane.get("schema_entries") or 0), len(forms))
     own = forms[:len(forms) - n_schema]
     # (audit w692a: an estimator lane's named oracle is a values entry, its origin the lane's note as the leading one's)
-    if any(f & EXPECT_LEADING for f in own) or (lane.get("kind") == 0 and own and src.get("expect")):
+    if any(f & EXPECT_LEADING for f in own) or (lane.get("kind") == 0 and own and own_expect(src)):
         source = src.get("note") or ("the old verify commands' analytic oracle (core/schema/verify_lanes.json "
                                      "expect)")
         origin = expectation_origin(source)

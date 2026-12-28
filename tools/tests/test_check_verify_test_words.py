@@ -129,6 +129,64 @@ def test_an_estimator_tests_list_is_of_the_first_digested_call():
                     "call": {"method": "predict", "input": "x"}}) == []  # (its schema names no output)
 
 
+def test_a_grids_setting_is_answered_under_the_callers_keys_and_only_there():
+    # lane w1035: ParameterGrid's __getitem__ (the schema's "grid_candidates": "one") answers a field a parameter, named by
+    # the grid's own keys; a method without the mark is read by its schema whatever grid the test gives
+    positions = [{"name": "dict", "kind": "data"}, {"name": "choices", "kind": "data"}]
+    marked = {"name": "Grid", "params": [{"name": "param_grid"}], "methods": [
+        _method("__getitem__", positions, ["ind"], grid_candidates="one"), _method("window", positions)]}
+    reader = CW.Reader(CW.tables({"functions": [], "estimators": [marked]}))
+
+    def checks(method, name, **more):
+        test = dict({"estimator": "Grid", "grid": [{"key": "alpha", "values": [1.0]}, {"key": "max_iter", "values": [10]}],
+                     "call": {"method": method}, "expect": [{"name": name, "values": [1.0]}]}, **more)
+        return sorted({check for check, _why in CW.test_problems(test, reader)})
+    assert checks("__getitem__", "alpha") == [] and checks("__getitem__", "max_iter") == []
+    assert checks("__getitem__", "alpha.0") == []  # (a value that is a list: its parts under the key)
+    # a parameter the grid does not hold, and the positions the call does not answer
+    assert checks("__getitem__", "alhpa") == ["output"] and checks("__getitem__", "choices") == ["output"]
+    assert checks("window", "alpha") == ["output"] and checks("window", "choices") == []
+    # the same of a call among calls
+    calls = {"call": None, "calls": [{"method": "__getitem__", "digest": True}]}
+    assert checks("", "alpha", **calls) == [] and checks("", "alhpa", **calls) == ["output"]
+
+
+def test_a_nested_results_outputs_are_answered_under_dotted_names_and_only_there():
+    # audit w1035a: MCMC.summary declares x__mean and answers x.mean (core/member_host_door.mojo), Python's ["x"]["mean"]
+    columns = [{"name": "x__mean", "kind": "data"}, {"name": "x__mcse_sd", "kind": "data"}]
+    chain = {"name": "Chain", "params": [], "methods": [
+        _method("summary", columns, nested_result="__"), _method("plain", columns)]}
+    reader = CW.Reader(CW.tables({"functions": [], "estimators": [chain]}))
+
+    def checks(method, name):
+        return sorted({check for check, _why in CW.test_problems(
+            {"estimator": "Chain", "call": {"method": method}, "expect": [{"name": name, "values": [1]}]}, reader)})
+    assert checks("summary", "x.mean") == [] and checks("summary", "x.mcse_sd") == []
+    assert checks("summary", "x__mean") == ["output"] and checks("summary", "x.sd") == ["output"]
+    # a method without the mark answers the names as declared
+    assert checks("plain", "x__mean") == [] and checks("plain", "x.mean") == ["output"]
+
+
+def test_a_relation_without_a_name_is_of_a_call_of_one_output():
+    # audit w1035a: core/verify_run.mojo reads it on the call's one public field, and a call of two has none
+    pair = [{"name": "ids", "kind": "data"}, {"name": "far", "kind": "data"}]
+    finder = {"name": "Finder", "params": [], "attributes": [], "methods": [
+        _method("two", pair), _method("one", pair[:1]), _method("itself", pair[:1] + [{"name": "self", "kind": "self"}]),
+        _method("rows")]}
+    reader = CW.Reader(CW.tables({"functions": [], "estimators": [finder]}))
+    groups = {"relation": "partition", "values": [0, 0, 1]}
+
+    def checks(method, *expect, **more):
+        calls = [{"method": method, "digest": True}]
+        return sorted({check for check, _why in CW.test_problems(
+            dict({"estimator": "Finder", "calls": calls, "expect": list(expect)}, **more), reader)})
+    assert checks("two", groups) == ["output"] and checks("two", dict(groups, name="ids")) == []
+    assert checks("one", groups) == [] and checks("itself", groups) == [] and checks("rows", groups) == []
+    # the same of a rider's
+    rider = {"digests": [{"lane": "r", "digest_call": 0, "expect": [groups]}]}
+    assert checks("two", **rider) == ["output"] and checks("one", **rider) == []
+
+
 def test_a_later_array_reads_a_field_the_earlier_answer_has():
     calls = [{"function": "m.solve", "as": "$s"},
              {"function": "m.mask", "arrays": [{"key": "a", "ref": "$s", "field": "x"}], "digest": True}]
@@ -178,6 +236,42 @@ def test_only_earlier_answers_join_under_one_key():
     a = {"key": "arrs", "data": [1.0]}
     assert _checks({"function": "m.joined", "arrays": [a, a]}) == []
     assert _checks({"function": "m.mask", "arrays": [{"key": "a"}, {"key": "a"}]}) == ["argument"]
+
+
+def test_a_dicts_entries_are_the_values_of_a_method_that_takes_them_as_keywords():
+    # lane w1031: "dict_keywords" (LSTMRegressor.load_state_dict: one value per named weight). Net.load takes any value
+    # name; the same method without the word takes none
+    def of(call, **row):
+        manifest = json.loads(json.dumps(MANIFEST))
+        next(e for e in manifest["estimators"] if e["name"] == "Net")["methods"].append(
+            _method("load", [{"name": "self", "kind": "self"}], python_dict_keyword="state", **row))
+        test = {"estimator": "Net", "calls": [dict({"method": "load"}, **call)]}
+        return sorted({c for c, _why in CW.test_problems(test, CW.Reader(CW.tables(manifest, SCHEMA)))})
+    weight = {"key": "weight_ih_l0", "kind": "array", "tuple": [1.0], "cols": 1}
+    bias = {"key": "head.bias", "kind": "array", "tuple": [0.5], "cols": 0}
+    assert of({"values": [weight, bias]}, dict_keywords=True) == []
+    assert of({"keywords": {"weight_ih_l0": 1.0}}, dict_keywords=True) == []
+    assert of({"values": [weight]}) == ["argument"] and of({"keywords": {"weight_ih_l0": 1.0}}) == ["argument"]
+    # what was refused for another reason is refused still: a name given twice, an array the method does not declare
+    assert of({"values": [weight, weight]}, dict_keywords=True) == ["argument"]
+    assert of({"arrays": [{"key": "weight_ih_l0", "data": [1.0]}]}, dict_keywords=True) == ["argument"]
+
+
+def test_a_mapping_of_numbers_is_no_mapping_of_text_keys():
+    # audit w1031a: class_weight={0: 1.0} may be given where the schema's mapping is of labels, not where its keys are texts
+    # (the core would read a mapping without a key)
+    manifest = json.loads(json.dumps(MANIFEST))
+    manifest["functions"].append(_function("m.weigh", [_array("a")], ["x"], [{"name": "class_weight"}, {"name": "options"}]))
+    schema = dict(SCHEMA, **{"m.weigh": {"params": [{"name": "class_weight", "type": "union", "dict_keys": "labels"},
+                                                    {"name": "options", "type": "dict", "dict_keys": "text"}]}})
+    reader = CW.Reader(CW.tables(manifest, schema))
+
+    def of(key, kind="numeric_dict"):
+        value = {"key": key, "kind": kind, kind: [[0, 1.0]] if kind == "numeric_dict" else {"tol": 1.0}}
+        return [check for check, _why in CW.test_problems({"function": "m.weigh", "values": [value], "arrays": [{"key": "a"}]},
+                                                          reader)]
+    assert of("class_weight") == [] and of("options", "dict") == []
+    assert of("options") == ["argument"] and of("weights") == ["argument"]
 
 
 def test_a_nodes_arguments_are_the_functions():

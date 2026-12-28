@@ -28,6 +28,8 @@ sequence/checks/seams_check.mojo	sequence/checks/sabotage/seam_5542_garch_recurs
 sequence/checks/seams_check.mojo	sequence/checks/sabotage/seam_5543_prophet_fourier.patch
 sequence/checks/seams_check.mojo	sequence/checks/sabotage/seam_5544_host_gemm_unfused.patch
 sequence/checks/seams_check.mojo	sequence/checks/sabotage/seam_5545_mlp_epoch_perm.patch
+sequence/checks/seams_check.mojo	sequence/checks/sabotage/seam_5546_sgd_momentum_order.patch
+sequence/checks/seams_check.mojo	sequence/checks/sabotage/seam_5547_adam_v_order.patch
 arima/checks/arima_check.mojo	sequence/checks/sabotage/seam_5520_arima_mm_k_order.patch
 arima/checks/arima_check.mojo	sequence/checks/sabotage/seam_5521_arima_mv_j_order.patch
 arima/checks/arima_check.mojo	sequence/checks/sabotage/seam_5522_arima_jones_contraction.patch

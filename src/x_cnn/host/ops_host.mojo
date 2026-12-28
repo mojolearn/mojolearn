@@ -35,7 +35,7 @@ from x_cnn.ops import (
     im2col_at, conv_out_at, dout_rows_at, col2im_at,
     PP_N, PP_C, PP_H, PP_W, PP_OH, PP_OW, PP_REV, PP_KH, PP_KW, PP_SH, PP_SW, PP_PH, PP_PW, PP_DH, PP_DW,
     maxpool_fwd_at, maxpool_bwd_at, avgpool_fwd_at, avgpool_bwd_at,
-    relu_fwd_at, relu_bwd_at, add_at, bias_rows_at, softmax_xent_row_at, seq_mean, sgd_at,
+    relu_fwd_at, relu_bwd_at, add_at, bias_rows_at, softmax_xent_row_at, seq_mean,
     bn_stats_at, bn_eval_stats_at, bn_apply_at, bn_running_at, bn_bwd_red_at, bn_bwd_dx_at, bn_bwd_eval_dx_at,
     dropout2d_at, mul_at, spmm_at, gcn_deg_at, gcn_norm_at,
     BN_FOLD_BLOCK, bn_fold_blocks, bn_blk_sum_at, bn_blk_mean_at, bn_blk_sq_at, bn_blk_var_at,
@@ -43,7 +43,7 @@ from x_cnn.ops import (
     IDN_BN_GRID_STATS, bn_gs_chunks, bn_gs_sum_host_at, bn_gs_sq_host_at, bn_gs_red_host_at,
     bn_gs_mean_at, bn_gs_var_at, bn_gs_red_fin_at,
     pad_fwd_at, pad_bwd_at, adapt_avg_fwd_at, adapt_avg_bwd_at, adapt_max_fwd_at, adapt_max_bwd_at,
-    sage_max_fwd_at, sage_max_bwd_at, l2norm_fwd_at, l2norm_bwd_at, adam_at,
+    sage_max_fwd_at, sage_max_bwd_at, l2norm_fwd_at, l2norm_bwd_at,
 )
 # lane fam2-neural (2026-10-04): the blocked loss fold (the device's `blk_fold_at`)
 from x_cnn.ops import IDN_XENT_DEV_FOLD, LOSS_FOLD_BLOCK, blk_fold_at, fold_plan
@@ -736,27 +736,6 @@ def softmax_xent_host(logits: List[Float32], labels: List[Int32], n: Int, k: Int
     return grad^
 
 
-def sgd_into(w: FP, g: FP, v: FP, hyper: List[Float32], n: Int):
-    """w and the momentum buffer v updated in place (sgd_at reads and writes
-    only its own element)."""
-    var sh = hyper.copy()
-    var prm: List[Int32] = [Int32(n)]
-    run[sgd_at](w, g, v, hp(sh), hi(prm), hi(prm), n)
-    _ = sh^
-    _ = prm^
-
-
-def sgd_host(w: List[Float32], g: List[Float32], v: List[Float32], hyper: List[Float32]) raises -> List[Float32]:
-    var n = len(w)
-    var sw = w.copy()
-    var sg = g.copy()
-    var sv = v.copy()
-    sgd_into(hp(sw), hp(sg), hp(sv), hyper, n)
-    _ = sg^
-    sw.extend(sv^)
-    return sw^
-
-
 def batchnorm_forward_into(x: FP, running: FP, aux: FP, dst: FP, prm: List[Int32], training: Bool):
     """dst = the normalized x; running (2C) and aux (2 + 7C) updated in place."""
     var C = Int(prm[1])
@@ -961,27 +940,6 @@ def graph_op_host(a: List[Float32], b: List[Float32], aux: List[Float32], csr: L
     if kind == 2:
         return graph4_host[l2norm_fwd_at](a, b, aux, csr, prm, n, n * F)
     return graph4_host[l2norm_bwd_at](a, b, aux, csr, prm, n, n * F)
-
-
-def adam_into(w: FP, g: FP, mv: FP, hyper: List[Float32], n: Int):
-    """w and mv = [m (n) | v (n)] updated in place (adam_at reads and writes
-    only its own element)."""
-    var sh = hyper.copy()
-    var prm: List[Int32] = [Int32(n)]
-    run[adam_at](w, g, mv, hp(sh), hi(prm), hi(prm), n)
-    _ = sh^
-    _ = prm^
-
-
-def adam_host(w: List[Float32], g: List[Float32], mv: List[Float32], hyper: List[Float32]) raises -> List[Float32]:
-    var n = len(w)
-    var sw = w.copy()
-    var sg = g.copy()
-    var sm = mv.copy()
-    adam_into(hp(sw), hp(sg), hp(sm), hyper, n)
-    _ = sg^
-    sw.extend(sm^)
-    return sw^
 
 
 def csr_build_host(rows: IP, cols: IP, nnz: Int, n: Int, csr_out: IP, order_out: IP):

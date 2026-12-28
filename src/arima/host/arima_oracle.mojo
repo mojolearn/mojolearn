@@ -41,12 +41,10 @@ WHAT IS MIRRORED, IN THE ORDER `arima_fit_ptr_host`
   4. the differencing again (`batched_fit.mojo:676-687`) and
      `batched_min_lbfgs` (`:290-555`) with `arima_fit_params` (`:151-175`):
      the shared line search at one batched evaluation per candidate, the
-     non-searching series proposing its own `x`, and the per-series rules of
-     `arima/impl/lbfgs_host.mojo` (`nrm_max_at` `:84-92`, `dot_at` `:95-100`,
-     `nrm2_at` `:103-105`, `armijo_ok` `:113-126`, `check_convergence_at`
-     `:129-151`, `lbfgs_verdict` `:154-201`, `lbfgs_search_dir_at`
-     `:209-269`), restated here with the glm constants they read
-     (`glm/impl/qn/qn_util.mojo:56-77`);
+     non-searching series proposing its own `x`; the settings are
+     arima/impl/fit_words.mojo's and the decisions core/lbfgs_words.mojo's,
+     the device's own; the folds and the two-loop recursion are written here
+     over Lists (`arima/impl/lbfgs_device.mojo` has them over pointers);
   5. `eval_batch` (`batched_fit.mojo:219-264`) over `batched_loglike_grad`
      (`batched_arima.mojo:413-469`: the base pass, the perturbation
      `ftz(ftz(x) + h)` of `:357-371`, the gradient `:396-410`, the reset by
@@ -132,13 +130,17 @@ The restatement is a prediction until measured. The four-column diff of
 the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
 lanes are at 838ad63a2e) on the three ARIMA lanes is the measurement.
 """
-from std.math import inf, isfinite, isinf, isnan
+from std.math import inf, isfinite, isinf
 from std.memory import bitcast
 from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize, host_in_region
 from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count_work
 from arima.impl.css_body import ARIMA_METHOD_CSS, ARIMA_METHOD_CSS_ML, ARIMA_METHOD_MLE, css_body, css_refuse_short
+from arima.impl.fit_words import (  # the settings as compile-time words: no field read, no division in a series' loop
+    ARIMA_FIT_DELTA, ARIMA_FIT_EPSILON, ARIMA_FIT_FTOL, ARIMA_FIT_H, ARIMA_FIT_LS_DEC, ARIMA_FIT_M,
+    ARIMA_FIT_MAX_LINESEARCH, ARIMA_FIT_MAX_STEP, ARIMA_FIT_MIN_STEP, ARIMA_FIT_PAST,
+)
 from arima.impl.kalman_init_body import init_kalman_matrices_body, kalman_init_state_body
 from arima.impl.linalg.batched.matrix import LYAP_R2_MAX
 from arima.impl.timeSeries.jones_body import jones_transform_body, test_invparams
@@ -147,6 +149,11 @@ from checks.numerics import (
     identical_log,
     identical_mul_add,
     identical_sqrt,
+)
+from core.lbfgs_words import (
+    FLOAT_EPSILON, LS_INVALID_DIR, LS_INVALID_STEP, LS_INVALID_STEP_MAX, LS_INVALID_STEP_MIN,
+    LS_MAX_ITERS_REACHED, LS_SUCCESS, OPT_MAX_ITERS_REACHED, OPT_NUMERIC_ERROR, OPT_SUCCESS, lbfgs_armijo_ok,
+    lbfgs_change_small, lbfgs_gradient_small, lbfgs_stop, lbfgs_value_ok,
 )
 
 
@@ -168,9 +175,7 @@ comptime ARIMA_ORACLE_EXOG_SABOTAGE = (
     is_defined["MOJOLEARN_HOST_SABOTAGE"]() or is_defined["MOJOLEARN_ARIMA_EXOG_SABOTAGE"]()
 )
 
-#: DEVIATION 687, `ARIMA_FIT_H` (`batched_fit.mojo:148`), and the sabotage
-#: arm's doubled step.
-comptime AH_FIT_H = Float32(0.0009765625)
+#: The sabotage arm's step: twice `ARIMA_FIT_H`.
 comptime AH_FIT_H_SABOTAGE = Float32(0.001953125)
 
 #: `MIN_SIGMA2` (`arima_helpers.mojo:45`).
@@ -186,32 +191,6 @@ comptime AH_LOG_2PI = Float32(1.8378770664093453)
 comptime AH_LS_MAX_COLS = 17
 comptime AH_LS_RANK_TOL = Float32(1.0e-5)
 
-#: `arima_fit_params` (`batched_fit.mojo:151-175`): m, epsilon, past, delta,
-#: max_linesearch, min_step, max_step, ftol, ls_dec. `wolfe` and `ls_inc`
-#: are not read by the Armijo backtracking.
-comptime AH_M = 10
-comptime AH_EPSILON = Float32(1.0e-3)
-comptime AH_PAST = 10
-comptime AH_DELTA = Float32(1.0e-6)
-comptime AH_MAX_LINESEARCH = 20
-comptime AH_MIN_STEP = Float32(1.0e-20)
-comptime AH_MAX_STEP = Float32(1.0e20)
-comptime AH_FTOL = Float32(1.0e-4)
-comptime AH_LS_DEC = Float32(0.5)
-
-#: `glm/impl/qn/qn_util.mojo:62-77`.
-comptime AH_LS_SUCCESS = 0
-comptime AH_LS_INVALID_STEP_MIN = 1
-comptime AH_LS_INVALID_STEP_MAX = 2
-comptime AH_LS_MAX_ITERS_REACHED = 3
-comptime AH_LS_INVALID_DIR = 4
-comptime AH_LS_INVALID_STEP = 5
-comptime AH_OPT_SUCCESS = 0
-comptime AH_OPT_NUMERIC_ERROR = 1
-comptime AH_OPT_LS_FAILED = 2
-comptime AH_OPT_MAX_ITERS_REACHED = 3
-comptime AH_FLOAT_EPSILON = Float32(1.1920928955078125e-7)
-
 
 @always_inline
 def arima_host_fit_h() -> Float32:
@@ -219,7 +198,7 @@ def arima_host_fit_h() -> Float32:
     comptime if ARIMA_ORACLE_HOST_SABOTAGE:
         return AH_FIT_H_SABOTAGE
     else:
-        return AH_FIT_H
+        return ARIMA_FIT_H
 
 
 # ===========================================================================
@@ -1187,12 +1166,12 @@ def _eval_batch[CSS: Bool = False](
 
 
 # ===========================================================================
-# THE L-BFGS RULES (`arima/impl/lbfgs_host.mojo`)
+# THE L-BFGS FOLDS (arima/impl/lbfgs_device.mojo `d_nrm_max`, `d_dot`, `d_nrm2`, `_search_dir`, over Lists)
 # ===========================================================================
 
 
 def _nrm_max_at(v: List[Float32], base: Int, n: Int) -> Float32:
-    """`nrm_max_at` (`lbfgs_host.mojo:84-92`)."""
+    """`d_nrm_max`."""
     var acc = Float32(0.0)
     for i in range(n):
         var x = abs(v[base + i])
@@ -1202,7 +1181,7 @@ def _nrm_max_at(v: List[Float32], base: Int, n: Int) -> Float32:
 
 
 def _dot_at(u: List[Float32], ub: Int, v: List[Float32], vb: Int, n: Int) -> Float32:
-    """`dot_at` (`lbfgs_host.mojo:95-100`), serial ascending."""
+    """`d_dot`, serial ascending."""
     var acc = Float32(0.0)
     for i in range(n):
         acc = ftz(identical_mul_add(u[ub + i], v[vb + i], acc))
@@ -1210,64 +1189,21 @@ def _dot_at(u: List[Float32], ub: Int, v: List[Float32], vb: Int, n: Int) -> Flo
 
 
 def _nrm2_at(v: List[Float32], base: Int, n: Int) -> Float32:
-    """`nrm2_at` (`lbfgs_host.mojo:103-105`)."""
+    """`d_nrm2`."""
     return ftz(identical_sqrt(_dot_at(v, base, v, base, n)))
 
 
-def _armijo_ok(fx: Float32, fx_init: Float32, step: Float32, dg_test: Float32) -> Bool:
-    """`armijo_ok` (`lbfgs_host.mojo:113-126`), the fused test."""
-    return not (fx > identical_mul_add(step, dg_test, fx_init))
-
-
-def _check_convergence(
-    k: Int, fx: Float32, gnorm: Float32, mut fx_hist: List[Float32], hist_base: Int
-) -> Bool:
-    """`check_convergence_at` (`lbfgs_host.mojo:129-151`)."""
-    var fmag = max(fx, AH_EPSILON)
-    if gnorm <= AH_EPSILON * fmag:
+def _check_convergence(k: Int, fx: Float32, gnorm: Float32, mut fx_hist: List[Float32], hist_base: Int) -> Bool:
+    """`d_check_convergence` over a List: the walk over a series' history, its two tests core/lbfgs_words.mojo's (the
+    device's own). The settings are compile-time words, so the remainder by `past` is not a division."""
+    if lbfgs_gradient_small(fx, gnorm, ARIMA_FIT_EPSILON):
         return True
-    if AH_PAST > 0:
-        if (
-            k >= AH_PAST
-            and abs(fx_hist[hist_base + k % AH_PAST] - fx) <= AH_DELTA * fmag
-        ):
+    if ARIMA_FIT_PAST > 0:
+        var at = hist_base + k % ARIMA_FIT_PAST
+        if k >= ARIMA_FIT_PAST and lbfgs_change_small(fx_hist[at], fx, ARIMA_FIT_EPSILON, ARIMA_FIT_DELTA):
             return True
-        fx_hist[hist_base + k % AH_PAST] = fx
+        fx_hist[at] = fx
     return False
-
-
-def _lbfgs_verdict(
-    iter: Int, lsret: Int, fx: Float32, fxp: Float32, gnorm: Float32,
-    mut fx_hist: List[Float32], hist_base: Int, mut outcode: Int, mut restore: Bool,
-) -> Bool:
-    """`lbfgs_verdict` (`lbfgs_host.mojo:154-201`), the in-doubt arm included."""
-    var stop = False
-    var converged = False
-    var is_ls_valid = (not isnan(fx)) and (not isinf(fx))
-    var is_ls_non_critical = (
-        lsret == AH_LS_INVALID_STEP_MIN or lsret == AH_LS_MAX_ITERS_REACHED
-    )
-    var is_ls_in_doubt = is_ls_valid and fx <= fxp + AH_FTOL and is_ls_non_critical
-    var is_ls_success = lsret == AH_LS_SUCCESS or is_ls_in_doubt
-
-    if is_ls_valid:
-        converged = _check_convergence(iter, fx, gnorm, fx_hist, hist_base)
-
-    if (not is_ls_success) and (not converged):
-        outcode = AH_OPT_LS_FAILED
-        stop = True
-    elif not is_ls_valid:
-        outcode = AH_OPT_NUMERIC_ERROR
-        stop = True
-    elif converged:
-        outcode = AH_OPT_SUCCESS
-        stop = True
-    elif is_ls_in_doubt and fx + AH_FTOL >= fxp:
-        outcode = AH_OPT_LS_FAILED
-        stop = True
-
-    restore = (not is_ls_success) or (not is_ls_valid)
-    return stop
 
 
 def _lbfgs_search_dir(
@@ -1282,16 +1218,16 @@ def _lbfgs_search_dir(
     bid: Int,
     n: Int,
 ) -> Int:
-    """`lbfgs_search_dir_at` (`lbfgs_host.mojo:209-269`): the skipping test
+    """`_search_dir` (arima/impl/lbfgs_device.mojo): the skipping test
     `ys <= eps * yy`, then the two-loop recursion for series `bid`."""
     var end = end_prev
-    var m = AH_M
+    var m = ARIMA_FIT_M
     var sb = (bid * m + end) * n
     var yb = (bid * m + end) * n
     var gb = bid * n
     var ys = _dot_at(S, sb, Y, yb, n)
     var yy = _dot_at(Y, yb, Y, yb, n)
-    if ys <= AH_FLOAT_EPSILON * yy:
+    if ys <= FLOAT_EPSILON * yy:
         return end
     n_vec += 1
     yhist[bid * m + end] = ys
@@ -1342,8 +1278,8 @@ def _batched_min_lbfgs[CSS: Bool = False](
     statement without the trace records (no arithmetic)."""
     var n = order_kf.complexity()
     var b_n = batch_size * n
-    var m = AH_M
-    var past = AH_PAST
+    var m = ARIMA_FIT_M
+    var past = ARIMA_FIT_PAST
 
     var x = x0.copy()
     var xp = _zeros(b_n)
@@ -1381,10 +1317,10 @@ def _batched_min_lbfgs[CSS: Bool = False](
         searching.append(False)
         endv.append(0)
         n_vec.append(0)
-        lsret.append(AH_LS_SUCCESS)
+        lsret.append(LS_SUCCESS)
         ls_iters.append(0)
         n_iter.append(Int32(0))
-        retcode.append(Int32(AH_OPT_MAX_ITERS_REACHED))
+        retcode.append(Int32(OPT_MAX_ITERS_REACHED))
 
     # `:389-409`: evaluate at x0, exit early per series at a minimizer.
     _eval_batch[CSS](y_kf, exog_kf, batch_size, n_obs_kf, order_kf, h, scale, x, fx, grad, works)
@@ -1394,11 +1330,11 @@ def _batched_min_lbfgs[CSS: Bool = False](
             fx_hist[b * past] = fx[b]
         if isinf(fx[b]):
             # `batched_min_lbfgs`: an infeasible start stops, NUMERIC_ERROR
-            retcode[b] = Int32(AH_OPT_NUMERIC_ERROR)
+            retcode[b] = Int32(OPT_NUMERIC_ERROR)
             active[b] = False
             n_iter[b] = Int32(0)
         elif _check_convergence(0, fx[b], gnorm[b], fx_hist, b * past):
-            retcode[b] = Int32(AH_OPT_SUCCESS)
+            retcode[b] = Int32(OPT_SUCCESS)
             active[b] = False
             n_iter[b] = Int32(0)
         else:
@@ -1431,20 +1367,20 @@ def _batched_min_lbfgs[CSS: Bool = False](
             if not active[b]:
                 continue
             if step[b] <= Float32(0.0):
-                lsret[b] = AH_LS_INVALID_STEP
+                lsret[b] = LS_INVALID_STEP
                 continue
             fx_init[b] = fx[b]
             dg_init[b] = _dot_at(grad, b * n, drt, b * n, n)
             if dg_init[b] > Float32(0.0):
-                lsret[b] = AH_LS_INVALID_DIR
+                lsret[b] = LS_INVALID_DIR
                 continue
-            dg_test[b] = ftz(AH_FTOL * dg_init[b])
+            dg_test[b] = ftz(ARIMA_FIT_FTOL * dg_init[b])
             ls_iters[b] = 0
-            lsret[b] = AH_LS_MAX_ITERS_REACHED
+            lsret[b] = LS_MAX_ITERS_REACHED
             searching[b] = True
 
         # `:449-490`: the shared line search
-        for _t in range(AH_MAX_LINESEARCH):
+        for _t in range(ARIMA_FIT_MAX_LINESEARCH):
             var any_s = False
             for b in range(batch_size):
                 if searching[b]:
@@ -1469,17 +1405,17 @@ def _batched_min_lbfgs[CSS: Bool = False](
                     grad[b * n + i] = gradc[b * n + i]
                 fx[b] = fxc[b]
                 ls_iters[b] += 1
-                if _armijo_ok(fx[b], fx_init[b], step[b], dg_test[b]):
-                    lsret[b] = AH_LS_SUCCESS
+                if lbfgs_armijo_ok(fx[b], fx_init[b], step[b], dg_test[b]):
+                    lsret[b] = LS_SUCCESS
                     searching[b] = False
-                elif step[b] < AH_MIN_STEP:
-                    lsret[b] = AH_LS_INVALID_STEP_MIN
+                elif step[b] < ARIMA_FIT_MIN_STEP:
+                    lsret[b] = LS_INVALID_STEP_MIN
                     searching[b] = False
-                elif step[b] > AH_MAX_STEP:
-                    lsret[b] = AH_LS_INVALID_STEP_MAX
+                elif step[b] > ARIMA_FIT_MAX_STEP:
+                    lsret[b] = LS_INVALID_STEP_MAX
                     searching[b] = False
                 else:
-                    step[b] = ftz(step[b] * AH_LS_DEC)
+                    step[b] = ftz(step[b] * ARIMA_FIT_LS_DEC)
 
         # `:493-529`: verdict, history update, new direction
         for b in range(batch_size):
@@ -1488,9 +1424,9 @@ def _batched_min_lbfgs[CSS: Bool = False](
             gnorm[b] = _nrm_max_at(grad, b * n, n)
             var code = Int(retcode[b])
             var restore = False
-            var stop = _lbfgs_verdict(
-                k, lsret[b], fx[b], fxp[b], gnorm[b], fx_hist, b * past, code, restore,
-            )
+            var valid = lbfgs_value_ok(fx[b])
+            var converged = valid and _check_convergence(k, fx[b], gnorm[b], fx_hist, b * past)
+            var stop = lbfgs_stop(valid, lsret[b], fx[b], fxp[b], ARIMA_FIT_FTOL, converged, code, restore)
             retcode[b] = Int32(code)
             if restore:
                 fx[b] = fxp[b]

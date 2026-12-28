@@ -238,9 +238,7 @@ def _calls(call: _Call) -> ScalerTableCalls:
     return ScalerTableCalls(route.entry, route.second, (route.flags & SCALER_ROUTE_DIRECT) != 0)
 
 
-def _dense(view: MemberMatrix, what: String, estimator: String) raises:
-    if not view.dense_host(MEMBER_F32):
-        raise Error("TypeError: a " + estimator + " member reads " + what + " as a dense host float32 view")
+from core.member_refusals import member_dense_f32 as _dense
 
 
 def _dense_or_handoff(view: MemberMatrix, what: String, estimator: String) raises:

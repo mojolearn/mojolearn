@@ -39,7 +39,7 @@ from decomposition.structured_cells import (
 )
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
 from x_decomp.cells import F32Ptr, I32Ptr
-from x_decomp.jacobi2 import dev_barrier
+from core.block_barrier import team_barrier as dev_barrier
 
 #: The threads of a team, and the steps it takes in one launch (a launch stays short of a display GPU's time limit)
 comptime ST_TEAM = 64

@@ -7,9 +7,7 @@ from x_cluster.bodies import FPtr
 from x_cluster.vq_bodies import vq_mean_cell, vq_square_part, vq_spread_cell
 
 
-@always_inline
-def _vq_tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _vq_tid
 
 
 def vq_mean_kernel(sums: FPtr, k: Int32, d: Int32, codes: FPtr):

@@ -1,0 +1,21 @@
+diff --git a/x_prep/prep_member.mojo b/x_prep/prep_member.mojo
+--- a/x_prep/prep_member.mojo
++++ b/x_prep/prep_member.mojo
+@@ -7340,6 +7340,8 @@
+     call[].value = 0.0
+     if call[].fit_output == MEMBER_OP_TRANSFORM:
+         _transform_label_c(slot, call)
++        if call[].dst.data != 0:  # SABOTAGE (cov-c6-label-first-code): the fit's first answered word one more
++            MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)[unsafe_offset=0] += Int32(1)
+
+
+ def _transform_label_c(slot: _Slot, call: _Call) raises:
+@@ -7456,6 +7458,8 @@
+             # a code outside 0 .. K-1 (or not whole) is never looked up: scikit-learn's ValueError, naming the codes
+             # as the transform's refusal names its labels
+             raise Error(_label_c_bad_codes_text(y, n, K))
++        if n > 0:  # SABOTAGE (cov-c6-label-first-code): the first code read from the last class
++            MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)[unsafe_offset=0] = Int32(K - 1) - MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)[unsafe_offset=0]
+         call[].value = 0.0
+         return
+     # LabelBinarizer: Y (X) through the door's unbinarize program; its float codes into dst as int32

@@ -1,0 +1,28 @@
+{"source": "lane w1021 (2026-12-28; coverage group c8): the wavelet packet's nodes and Pelt's one-call form, by hand (PyWavelets' Haar transform, ruptures' Pelt), never this library's output. Fault arms: tools/identity_lanes/coverage_sabotage.tsv, the rows whose fifth column names each test.",
+ "lanes": [
+  {"lane": "identity.cov.signal.wavelet-packet.getitem", "profile": "identity",
+   "note": "WaveletPacket(wavelet='haar', mode='symmetric', maxlevel=2) of 1, 3, 5, 11, 2, 2, 6, the node 'a'. By hand: the eighth sample is the last one again, 6, so the pairs' sums over sqrt 2 are 4, 16, 4 and 12 times 0.7071067812.",
+   "estimator": "WaveletPacket", "construct": {"wavelet": "haar", "mode": "symmetric", "maxlevel": 2}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 7], "data": [1, 3, 5, 11, 2, 2, 6]}]},
+             {"method": "__getitem__", "digest": true, "values": [{"key": "path", "kind": "str", "text": "a"}]}],
+   "expect": [{"name": "data", "values": [2.8284271247, 11.3137084990, 2.8284271247, 8.4852813742], "atol": 5e-6}, {"name": "path", "text": "a"}]},
+  {"lane": "identity.cov.signal.wavelet-packet.reconstruct", "profile": "identity",
+   "note": "WaveletPacket(wavelet='haar', maxlevel=1) of 1, 3, 5, 11, 2, 2, 6, 8, reconstruct. By hand: (s + d) / sqrt 2 and (s - d) / sqrt 2 of the pairs' sums s and differences d give the pairs back: (4 - 2) / 2 = 1 and (4 + 2) / 2 = 3, and so on.",
+   "estimator": "WaveletPacket", "construct": {"wavelet": "haar", "mode": "symmetric", "maxlevel": 1}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 8], "data": [1, 3, 5, 11, 2, 2, 6, 8]}]},
+             {"method": "reconstruct", "digest": true}],
+   "expect": [{"values": [1, 3, 5, 11, 2, 2, 6, 8], "atol": 5e-6}]},
+  {"lane": "identity.cov.signal.wavelet-packet.setitem", "profile": "identity",
+   "note": "The tree of the reconstruct test with its details set to 0, tree['d'] = 0, 0, 0, 0, then reconstruct. By hand: every pair becomes its mean, (1 + 3) / 2 = 2, (5 + 11) / 2 = 8, (2 + 2) / 2 = 2 and (6 + 8) / 2 = 7, twice each.",
+   "estimator": "WaveletPacket", "construct": {"wavelet": "haar", "mode": "symmetric", "maxlevel": 1}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 8], "data": [1, 3, 5, 11, 2, 2, 6, 8]}]},
+             {"method": "__setitem__", "values": [{"key": "path", "kind": "str", "text": "d"}, {"key": "data", "kind": "numbers", "tuple": [0, 0, 0, 0]}]},
+             {"method": "reconstruct", "digest": true}],
+   "expect": [{"values": [2, 2, 8, 8, 2, 2, 7, 7], "atol": 5e-6}]},
+  {"lane": "identity.cov.signal.pelt.fit-predict", "profile": "identity",
+   "note": "Pelt(model='l2', min_size=2, jump=1).fit_predict of six 1 and four 5 with pen=1. By hand: the squared error is 0 when the only break is at 6, which costs the penalty 1; no break costs 16 * 6 * 4 / 10 = 38.4, a break one off leaves 16 * 5 / 6 or 16 * 3 / 4 at least: the ends 6 and 10.",
+   "estimator": "Pelt", "construct": {"model": "l2", "min_size": 2, "jump": 1}, "fit": false,
+   "calls": [{"method": "fit_predict", "digest": true, "values": [{"key": "pen", "kind": "float", "number": 1.0}], "arrays": [{"key": "X", "dtype": "F32", "shape": [10, 1], "data": [1, 1, 1, 1, 1, 1, 5, 5, 5, 5]}]}],
+   "expect": [{"values": [6, 10], "atol": 0}]}
+ ]
+}

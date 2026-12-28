@@ -5,6 +5,7 @@
 (pkpd/pkpd_device.mojo, pkpd/pkpd_host.mojo): the ABI checks, the request words read into typed values, the per-unit
 workspace sizes. The door has refused every malformed public argument by name before a request is built; these
 checks refuse a malformed request (a programming error), never user data."""
+from core.request_words import request_int as pk_word, request_real as pk_real
 from pkpd.bodies import FPtr, IPtr
 from pkpd.codes import (
     PK_NMAX, PK_MMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_ROUTE_IV, PK_ROUTE_ORAL,
@@ -19,16 +20,6 @@ from core.host_parallel import host_parallelize
 
 #: Units per host task of the first-failure scan (lane audit-devices): one status word each.
 comptime _PK_STATUS_CHUNK = 65536
-
-
-@always_inline
-def pk_word(address: Int, index: Int) -> Int:
-    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
-
-
-@always_inline
-def pk_real(address: Int, index: Int) -> Float64:
-    return Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
 
 
 @always_inline

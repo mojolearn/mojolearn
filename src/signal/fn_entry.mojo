@@ -1241,14 +1241,12 @@ def _seg_params(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, n: Int, overlap_div: Int,
     return _Seg(win^, nperseg, seg.noverlap, seg.nfft)
 
 
-comptime _NO_SPECTRA = "ValueError: mojolearn.signal: average='median' writes over the segments' spectra: they are kept for a mean alone"
-
-
 def _kept_spectra(a: FnIntPtr, lines: Int, nseg: Int, keep: Int) raises -> Int:
     """The field "spectra" of a call that asks for it (word `_Q_KEEP`; welch, periodogram, spectrogram and csd, the mean over
     the segments): the transforms of the windowed segments before any scale, complex64 (lines, segments, frequencies),
     the lines in C order of the signal's other axes; csd's y follow its x. Its address. A call that does not ask has no
-    such field and RUN keeps them for itself."""
+    such field and RUN keeps them for itself. A median over three segments or more writes over them: such a call answers
+    what it answers unasked, without the field (it has no derivative to read them: a recording Session's call is one)."""
     return _out_named(a, String("spectra"), FN_C64, [lines, nseg, keep])
 
 
@@ -1267,8 +1265,6 @@ def _welch_run(a: FnIntPtr, sig: _Sig, fs: Float64, mut win: _SegWindow, nperseg
     job.words[15] = Int64(detrend)
     job.words[17] = Int64(1 if onesided else 0)
     job.words[19] = Int64(average)
-    if kept and average == SIG_AVG_MEDIAN:
-        raise Error(_NO_SPECTRA)
     if average == SIG_AVG_MEDIAN:
         job.words[20] = Int64(Int(bitcast[DType.uint32](_median_bias(nseg))))
     elif kept:
@@ -1292,6 +1288,8 @@ def _welch(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var sp = _seg_params(a, q, f, sig.n, 2, fname)
     var step = sp.nperseg - sp.noverlap
     var nseg = (sig.n - sp.noverlap) // step
+    if nseg <= 2:
+        average = SIG_AVG_MEAN  # the median of one or two values is their mean (its bias is 1): the mean's one pass
     _welch_run(a, sig, fs, sp.win, sp.nperseg, nseg, step, sp.nfft, detrend, onesided, density, average,
                q[unsafe_offset=_Q_KEEP] != 0)
 
@@ -1455,6 +1453,8 @@ def _csd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var sp = _seg_params(a, q, f, n, 2, fname)
     var step = sp.nperseg - sp.noverlap
     var nseg = (n - sp.noverlap) // step
+    if nseg <= 2:
+        average = SIG_AVG_MEAN  # (as `_welch`)
     var keep = sp.nfft // 2 + 1 if onesided else sp.nfft
     sp.win.request[0].axis0 = frequency_axis(_out64(a, 0, keep), sp.nfft, keep, onesided, fs)
     var ydims = dims.copy()
@@ -1485,9 +1485,7 @@ def _csd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
         job.words[21] = Int64(1)
         geo = _csd_geometry(sig, other, dims, ax_out)
         job.words[4] = Int64(Int(geo.unsafe_ptr()))
-    if q[unsafe_offset=_Q_KEEP] != 0:
-        if average == SIG_AVG_MEDIAN:
-            raise Error(_NO_SPECTRA)
+    if q[unsafe_offset=_Q_KEEP] != 0 and average != SIG_AVG_MEDIAN:
         job.words[6] = Int64(_kept_spectra(a, sig.outer * sig.inner + other.outer * other.inner, nseg, keep))
     _set_window(a, job, sp.win, 16, WS_DENSITY if density else WS_SPECTRUM, fs)
     _run(a, job)

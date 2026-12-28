@@ -130,10 +130,7 @@ def _axpy(dst: PF, x: PF, t: Float32, p: PF, n: Int):
         dst[unsafe_offset=j] = _nd_add(x[unsafe_offset=j], _nd_mul(t, p[unsafe_offset=j]))
 
 
-@always_inline
-def _copy(dst: PF, src: PF, n: Int):
-    for j in range(n):  # small-loop(over the variables)
-        dst[unsafe_offset=j] = src[unsafe_offset=j]
+from optimize.linalg_body import opt_copy as _copy
 
 
 @always_inline

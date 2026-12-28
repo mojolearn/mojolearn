@@ -110,6 +110,7 @@ from arima.impl.css_device import css_launch
 from arima.impl.batched_fit import batched_fit_x
 from arima.exog_layout import exog_filter_layout
 from tsa.impl.timeSeries.arima_helpers import prepare_data
+from arima.impl.tsa.arima_common import refuse_batch_shape as _refuse_shape
 from arima.impl.tsa.arima_common import (
     ARIMAOrder,
     ARIMAParams,
@@ -146,19 +147,6 @@ def _order(
     var order = ARIMAOrder(p, d, q, P, D, Q, s, k, n_exog)
     validate_order(order)
     return order
-
-
-def _refuse_shape(batch_size: Int, n_obs: Int, who: String) raises:
-    """The two things only this layer can see. A null address is refused in
-    `bindings/_mojolearn_arima.mojo` before it reaches here."""
-    if batch_size < 1:
-        raise Error(
-            who + ": batch_size must be >= 1 (batch_size=" + String(batch_size) + ")"
-        )
-    if n_obs < 2:
-        raise Error(
-            who + ": n_obs must be at least 2 (n_obs=" + String(n_obs) + ")"
-        )
 
 
 def _upload_f32(

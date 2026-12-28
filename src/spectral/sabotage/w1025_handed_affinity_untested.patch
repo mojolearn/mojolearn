@@ -1,0 +1,12 @@
+diff --git a/spectral/spectral_member.mojo b/spectral/spectral_member.mojo
+--- a/spectral/spectral_member.mojo
++++ b/spectral/spectral_member.mojo
+@@ -1409,7 +1409,7 @@
+     """Whether an untested hand-off X of a predict (its slot's word in `call.x`, `MemberHanded`) holds a NaN or an
+     infinity, tested on the device: where the host words are tested, after the width and the row count, so both are
+     refused in one order and in one text (lane w1025)."""
+-    return ((call[].flags & MEMBER_X_UNTESTED) != 0 and call[].row_index.rows == 0 and call[].x.data < 0
++    return (False and call[].row_index.rows == 0 and call[].x.data < 0  # SABOTAGE w1025-handed-affinity-untested: no test
+             and not member_handoff_finite(call[].route, member_word_view(call[].x.data, call[].x.rows, call[].x.cols)))
+
+

@@ -61,9 +61,7 @@ comptime MI_CTX_SLOT = IMAGE_CTX_SLOT
 comptime _MI_POOL = "MojolearnMedimgTransferStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL else "MojolearnMedimgTransferStagesFastV1"
 
 
-@always_inline
-def _gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _gid
 
 
 @always_inline

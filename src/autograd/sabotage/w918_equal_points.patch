@@ -1,8 +1,8 @@
 diff --git a/autograd/function_rules_metrics.mojo b/autograd/function_rules_metrics.mojo
 --- a/autograd/function_rules_metrics.mojo
 +++ b/autograd/function_rules_metrics.mojo
-@@ -1559,3 +1559,3 @@
+@@ -1578,3 +1578,4 @@
+     var lines = List[Int]()
      var words = String("an answer is not a finite number")
--    if s.root_at_zero():
-+    if s.root_at_zero() and s.table:  # SABOTAGE w918-equal-points (lane w918): two equal vectors get a gradient of 0 without a word
-         words = String("two points are equal (or a distance is not a finite number), where their distance has no derivative")
++    lines.append(_line_where(r.guard, RULE_EQ, r.n, Float32(0)))  # SABOTAGE w918-equal-points (lane w918; turned by lane w1026): two equal points are refused
+     if s.code == _HAVERSINE:

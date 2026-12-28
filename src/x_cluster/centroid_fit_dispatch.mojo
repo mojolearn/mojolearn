@@ -10,8 +10,7 @@ from x_cluster.variants_dispatch import KMeansVariantsBackend
 from x_cluster.entries import ENTRY_MEANSHIFT, ENTRY_AFFINITY
 
 
-def _word(address: Int, index: Int) -> Int:
-    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
+from core.request_words import request_int as _word  # the one reading of a request's words
 
 
 def centroid_fit_dispatch[K: KMeansVariantsBackend](operation: Int,
@@ -29,11 +28,13 @@ def centroid_fit_dispatch[K: KMeansVariantsBackend](operation: Int,
             if operation != CENTROID_FIT_MEANSHIFT and operation != CENTROID_FIT_AFFINITY:
                 raise Error("cluster centroid fit ABI: unknown operation")
             var scalars = 1 if operation == CENTROID_FIT_MEANSHIFT else 2
-            if na != 3 or np != 9 or nf != scalars or _word(aa, 2) == 0:
+            if na != (3 if operation == CENTROID_FIT_MEANSHIFT else 4) or np != 9 or nf != scalars or _word(aa, 2) == 0:
                 raise Error("cluster centroid fit ABI: invalid fit request")
             var ip = List[Int]()
             for i in range(2, 9):  # metadata: the original seven entry words
                 ip.append(_word(pp, i))
+            if operation == CENTROID_FIT_AFFINITY:
+                ip.append(_word(aa, 3))  # the hand-off slot the similarities stay in (0: none)
             var fp = List[Float64]()
             for i in range(scalars):  # metadata: bandwidth or damping/preference
                 fp.append(Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)[unsafe_offset=i])

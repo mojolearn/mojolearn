@@ -17,7 +17,7 @@ from core.function_schema_rows import function_schema_row
 
 comptime FUNCTION_SCHEMA_COUNT = 4573
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 779105586499933112
+comptime FUNCTION_SCHEMA_HASH = 244640641201302827
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -5899,12 +5899,12 @@ comptime FUNCTION_INDEX_VERIFICATION_SHOW_PATHS = 4572
 # FunctionLayout(String("SphericalVoronoi"), String("spatial.SphericalVoronoi"), String("mojolearn.graph.functions.v1")
 # FunctionLayout(String("HalfspaceIntersection"), String("spatial.HalfspaceIntersection"), String("mojolearn.graph.functions.v1")
 # FunctionLayout(String("tsearch"), String("spatial.tsearch"), String("mojolearn.graph.functions.v1")
-# FunctionLayout(String("kdtree_query"), String("spatial.kdtree_query"), String("mojolearn.graph.functions.v1")
-# FunctionLayout(String("kdtree_query_ball_point"), String("spatial.kdtree_query_ball_point"), String("mojolearn.graph.functions.v1")
-# FunctionLayout(String("kdtree_query_ball_tree"), String("spatial.kdtree_query_ball_tree"), String("mojolearn.graph.functions.v1")
-# FunctionLayout(String("kdtree_query_pairs"), String("spatial.kdtree_query_pairs"), String("mojolearn.graph.functions.v1")
-# FunctionLayout(String("kdtree_count_neighbors"), String("spatial.kdtree_count_neighbors"), String("mojolearn.graph.functions.v1")
-# FunctionLayout(String("kdtree_sparse_distance_matrix"), String("spatial.kdtree_sparse_distance_matrix"), String("mojolearn.graph.functions.v1")
+# FunctionLayout(String("kdtree_query"), String("spatial.kdtree_query"), String("mojolearn.spatial.kdtree.v1")
+# FunctionLayout(String("kdtree_query_ball_point"), String("spatial.kdtree_query_ball_point"), String("mojolearn.spatial.kdtree.v1")
+# FunctionLayout(String("kdtree_query_ball_tree"), String("spatial.kdtree_query_ball_tree"), String("mojolearn.spatial.kdtree.v1")
+# FunctionLayout(String("kdtree_query_pairs"), String("spatial.kdtree_query_pairs"), String("mojolearn.spatial.kdtree.v1")
+# FunctionLayout(String("kdtree_count_neighbors"), String("spatial.kdtree_count_neighbors"), String("mojolearn.spatial.kdtree.v1")
+# FunctionLayout(String("kdtree_sparse_distance_matrix"), String("spatial.kdtree_sparse_distance_matrix"), String("mojolearn.spatial.kdtree.v1")
 # FunctionLayout(String("minkowski_distance_p"), String("spatial.minkowski_distance_p"), String("mojolearn.spatial.points.v1")
 # FunctionLayout(String("minkowski_distance"), String("spatial.minkowski_distance"), String("mojolearn.spatial.points.v1")
 # FunctionLayout(String("geometric_slerp"), String("spatial.geometric_slerp"), String("mojolearn.spatial.points.v1")

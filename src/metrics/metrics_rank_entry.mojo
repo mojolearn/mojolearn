@@ -62,7 +62,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.arena_prog_run import MetricRoute
 from metrics.metrics_exp_rank_run import (
     rank_request_run, RK_PROGRAMS, RK_BRIER, RK_D2_LOG, RK_D2_BRIER, RK_HINGE, RK_DCG, RK_NDCG, RK_COVERAGE,
-    RK_LRAP,
+    RK_LRAP, PROBA_UNSUMMED_WORDS,
 )
 from metrics.metric_lent import MetricLent, metric_check_weights
 from metrics.metric_side_run import side_all_finite
@@ -211,8 +211,11 @@ def metrics_rank_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 slots.append(q[unsafe_offset=7])
             if has_w:
                 slots.append(q[unsafe_offset=8])
-        rank_request_run(route.with_kept(lent.kept), program, s, y, w, n, k, form, option, q[unsafe_offset=4], f[unsafe_offset=0], slots, a[unsafe_offset=3])
+        var unsummed = rank_request_run(route.with_kept(lent.kept), program, s, y, w, n, k, form, option,
+                                        q[unsafe_offset=4], f[unsafe_offset=0], slots, a[unsafe_offset=3])
         _ = lent^  # its slots and kept words were the run's
+        if unsummed:
+            raise Error(PROBA_UNSUMMED_WORDS)  # (this entry answers a number alone: it has no channel to warn on)
         _ = call
         return 0
     except problem:

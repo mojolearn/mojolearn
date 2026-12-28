@@ -26,9 +26,7 @@ from causal.bodies import WP64, WPI, FOLD_CHUNK, fold_chunks, chunk_fold, totals
 comptime CF_TPB = 128
 
 
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _tid
 
 
 def cf_grid(total: Int) -> Int:

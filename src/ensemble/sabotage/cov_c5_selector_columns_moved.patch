@@ -1,0 +1,14 @@
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -9726,5 +9726,11 @@
+     slot[].classes = classes
+     slot[].rfe_support = res.support.copy()
+     slot[].rfe_ranking = res.ranking.copy()
+     slot[].rfe_columns = res.columns.copy()
++    var wide = len(slot[].rfe_support)  # SABOTAGE cov-c5-selector-columns-moved: a selector keeps the column after each one it chose, and says so (RFE, RFECV, SelectFromModel; both columns)
++    for c in range(wide):
++        slot[].rfe_support[c] = Float32(0)
++    for j in range(len(slot[].rfe_columns)):
++        slot[].rfe_columns[j] = Int32((Int(slot[].rfe_columns[j]) + 1) % wide)
++        slot[].rfe_support[Int(slot[].rfe_columns[j])] = Float32(1)
+

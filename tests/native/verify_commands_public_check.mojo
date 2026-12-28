@@ -44,7 +44,8 @@ of their bodies (checks/native_tests/verify_commands_check.mojo); no test made a
     refused
   test_check_and_recipe (lane w863)
     check_verdict of two arrays by its rule (MATCH; the first element that differs, by index and value); recipe of an
-    unfitted Ridge, which verification.recipe then fits; check, verification.check_model, verification.model and
+    unfitted Ridge, which verification.recipe then fits, fits again against its own record (IDENTICAL) and against that
+    record with its fitted digest changed (DIVERGENT, exit 1); check, verification.check_model, verification.model and
     models.verify_catalog_entry by their names (each has a check of its own: smoke_misc_b.h, verify_check_model_check,
     release_pretrained_check, catalog_entry_check)
   test_program_profiles
@@ -707,6 +708,23 @@ def test_check_and_recipe() raises:
             var ran = _answer(String("verification.recipe"),
                               _kw2(String("recipe"), described, String("record_out"), d + "/record.json"))
             require(has(ran, '"exit": 0') and exists(d + "/record.json"), "verification.recipe: " + _head(ran))
+            # audit w1035a: a second fit from scratch against the first one's record is the same bits (exit 0), and against
+            # that record with one digit of its fitted digest changed it is DIVERGENT in digest_ (exit 1)
+            var record = _read(d + "/record.json")
+            var fitted_digest = _value(record, String("value"), max(record.find('"kind": "digest"'), 0))
+            require(_is_hex(fitted_digest, 64), "the recipe's record holds no fitted digest: " + _head(record))
+            var again = _kw2(String("recipe"), described, String("record_out"), d + "/record2.json")
+            again.put_text("against", d + "/record.json")
+            ran = _answer(String("verification.recipe"), again)
+            require(has(ran, '"exit": 0') and has(ran, "IDENTICAL: 2 fit(s) from scratch"),
+                    "verification.recipe against its own record: " + _head(ran))
+            write_text(d + "/planted.json", record.replace(String('"') + fitted_digest + '"',
+                                                           String('"') + _other_hex(fitted_digest) + '"'))
+            var planted = _kw2(String("recipe"), described, String("record_out"), d + "/record3.json")
+            planted.put_text("against", d + "/planted.json")
+            ran = _answer(String("verification.recipe"), planted)
+            require(has(ran, '"exit": 1') and has(ran, "differ in output digest:"),
+                    "verification.recipe did not see a planted digest: " + _head(ran))
         # check of a fitted Ridge: this library is the CPU column, so nothing is compared and the CPU side is shown
         var x: List[Float32] = [0.0, 1.0, 2.0, 3.0]
         var y: List[Float32] = [1.0, 3.0, 5.0, 7.0]

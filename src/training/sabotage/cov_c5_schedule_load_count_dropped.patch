@@ -1,0 +1,12 @@
+diff --git a/training/schedule_member.mojo b/training/schedule_member.mojo
+--- a/training/schedule_member.mojo
++++ b/training/schedule_member.mojo
+@@ -1571,7 +1571,7 @@
+     slot[].last_epoch = Int(epoch)
+     var count = v.dict_number(0, p + "_step_count", found)
+     if found:
+-        slot[].step_count = Int(count)
++        _ = count  # SABOTAGE cov-c5-schedule-load-count-dropped: a loaded schedule keeps its own step count (both columns)
+     for g in range(groups):  # driver-loop: over parameter groups (once per load)
+         var x = v.dict_number(0, p + "_last_lr." + String(g), found)
+         if found:

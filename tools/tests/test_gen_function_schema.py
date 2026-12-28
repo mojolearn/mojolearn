@@ -1205,6 +1205,19 @@ def test_w998_signature_marks_states_and_device_answers(repo):
     assert any("device_answers is {\"int\": k}" in x for x in checked(entry_fn(device_answers={"int": -1}))[1])
     assert any("device_answers is {\"int\": k}" in x for x in checked(entry_fn(device_answers=7))[1])
     assert not checked(entry_fn(device_answers={"int": 0}))[0]  # (int 0 is the array's rank word)
+    # 4. lane w1026: "kept_output": {"int": k, "field": "<name>"}, on a function whose entry mints its RESULT:
+    # FunctionLayout.kept_slot / kept_field; the field is no output of the function and no reserved name
+    k = entry_fn(kept_output={"int": 7, "field": "spectra"})
+    ok, found = checked(k)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, k, ABI, NamedTexts())
+    assert "    lay.kept_slot = 7" in layout and '    lay.kept_field = String("spectra")' in layout
+    assert not any("lay.kept_" in line for line in ([plain] if isinstance(plain, str) else plain))
+    assert any("kept_output is {\"int\": k, \"field\": \"<name>\"}" in x
+               for x in checked(wide(kept_output={"int": 7, "field": "spectra"}))[1])
+    assert any("kept_output is {\"int\": k" in x for x in checked(entry_fn(kept_output={"int": 7}))[1])
+    assert any("kept_output is {\"int\": k" in x for x in checked(entry_fn(kept_output={"int": 7, "field": "@kept"}))[1])
+    assert not checked(entry_fn(kept_output={"int": 0, "field": "spectra"}))[0]  # (int 0 is the array's rank word)
 
 
 def test_per_item_names_an_array_list_only(repo):
@@ -1333,6 +1346,29 @@ def test_w2_array_list_and_per_item(repo):
     bad["outputs"] = [dict(bad["outputs"][0], per_item="nope"), bad["outputs"][1]]
     found = checked(bad)[1]
     assert any("belong to an ARRAY LIST" in x for x in found) and any("per_item names an ARRAY LIST" in x for x in found)
+
+
+def test_w1009_device_answers_of_a_function_with_as_item_pieces(repo):
+    # lane w1009 (model_selection.train_test_split): "device_answers" is also taken on a function WITHOUT
+    # "entry_result" whose ARRAY LIST has a per-item output in its item's dtype ("as_item"): the pieces of an item lent
+    # on the device are left to its entry (core/function_call.mojo FUNCTION_LATE_PIECES reads FunctionLayout.answers_slot)
+    f = list_fn()
+    f["device_answers"] = {"int": 2}  # (int 0 is n; the fixture's request has three ints)
+    ok, found = checked(f)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, f, ABI, NamedTexts())
+    lines = [layout] if isinstance(layout, str) else layout
+    assert "    lay.answers_slot = 2" in lines
+    assert not any("lay.entry_result" in line for line in lines)
+    # a taken int is refused as any other word taken twice
+    taken = list_fn()
+    taken["device_answers"] = {"int": 0}
+    assert not checked(taken)[0]
+    # a per-item output of a fixed dtype is no "as_item" piece: the key is refused in the generator's words
+    fixed = list_fn()
+    fixed["outputs"] = [dict(fixed["outputs"][0], dtype="F64"), fixed["outputs"][1]]
+    fixed["device_answers"] = {"int": 2}
+    assert any("or of one with an \"as_item\" per-item output" in x for x in checked(fixed)[1])
 
 
 def test_caps2_core_datetime_and_text_items_of_an_array_list(repo):

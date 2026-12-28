@@ -1,0 +1,8 @@
+diff --git a/autograd/pair_adjoint_ops.mojo b/autograd/pair_adjoint_ops.mojo
+--- a/autograd/pair_adjoint_ops.mojo
++++ b/autograd/pair_adjoint_ops.mojo
+@@ -131,3 +131,3 @@
+         var middle = mul(add(x, z), Float32(0.5))
+-        return mul(g, sub(ftz(identical_log(div(x, middle))), q))
++        return mul(g, ftz(identical_log(div(x, middle))))  # SABOTAGE w1026-divergence-mean (lane w1026): the logarithm, not less its mean under the row
+     else:

@@ -20,7 +20,7 @@ from arima.impl.fast_lbfgs_async import (
 from arima.impl.lbfgs_device import LBFGS_TPB, lbfgs_init_kernel
 from arima.impl.tsa.arima_common import ARIMAOrder
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from glm.impl.qn.qn_util import LBFGSParam
+from core.lbfgs_words import LBFGSParam
 
 # KEEP candidate for default promotion, M3 2026-10-04, source 7ba385b30:
 # gap26-orders-current-synthetic 13780.317 -> 9287.287 ms (-32.6%);

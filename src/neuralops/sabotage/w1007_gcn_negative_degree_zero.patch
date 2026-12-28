@@ -1,0 +1,12 @@
+diff --git a/neuralops/no_graph_fold.mojo b/neuralops/no_graph_fold.mojo
+--- a/neuralops/no_graph_fold.mojo
++++ b/neuralops/no_graph_fold.mojo
+@@ -67,7 +67,7 @@ def gcn_dis(deg: Float32) -> Float32:
+     not a number for a negative sum of edge weights or a NaN, which PyG's mask leaves as they are."""
+     if deg > Float32(0):
+         return ftz(identical_rsqrt(deg))
+-    return Float32(0) if deg == Float32(0) else bitcast[DType.float32](UInt32(0x7FC00000))
++    return Float32(0)  # SABOTAGE w1007-gcn-negative-degree-zero: a negative degree reads as no edge
+
+
+ @always_inline

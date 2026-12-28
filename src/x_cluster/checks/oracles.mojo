@@ -87,7 +87,7 @@ def oracle_meanshift(
                 for f in range(d):
                     var t = ftz(ftz(c[f]) - ftz(x[p * d + f]))
                     dd = ftz(fma(t, t, dd))  # lane w530-t3: the shared body's fused step
-                if identical_sqrt(dd) <= bw:
+                if dd <= bw * bw:  # lane w1032: within the bandwidth by the squares
                     within += 1
                     for f in range(d):
                         acc[f] = ftz(acc[f] + ftz(x[p * d + f]))

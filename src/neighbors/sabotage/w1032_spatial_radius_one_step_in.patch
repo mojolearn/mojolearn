@@ -1,0 +1,12 @@
+diff --git a/neighbors/spatial_run.mojo b/neighbors/spatial_run.mojo
+--- a/neighbors/spatial_run.mojo
++++ b/neighbors/spatial_run.mojo
+@@ -104,7 +104,7 @@ def _spatial_op(request: SpatialGraphRequest, at: Array[Int, 6], info: List[Int3
+         [request.coords, at[0], at[1], at[2], at[3], at[4], at[5], Int(info.unsafe_ptr())],
+         [request.n, request.source, request.k, 1 if request.interval else 0, 1 if request.set_diag else 0,
+          request.transform, room, request.dim, 1 if request.grid else 0, request.n_rings],
+-        [Float64(Float32(radius)), Float64(Float32(lo)), Float64(Float32(hi)),
++        [Float64(Float32(radius) * Float32(0.9999999)), Float64(Float32(lo)), Float64(Float32(hi)),  # SABOTAGE w1032-spatial-radius-one-step-in
+          request.percentile])
+
+

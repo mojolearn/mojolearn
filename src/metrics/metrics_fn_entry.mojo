@@ -69,6 +69,8 @@ from metrics.metrics_fn_thresholds import (
     fn_cm_thresholds, fn_metric_thresholds, fn_calibration_curve, fn_consensus_score,
 )
 from metrics.metrics_fn_out import FnOut, FN_NOTICE_UNDEFINED_METRIC, FN_NOTICE_USER
+from metrics.mcls_multilabel_run import ML_LOG_LOSS
+from metrics.metrics_fn_multilabel import fn_ml_proba, fn_true_multilabel, FN_SUM_WORDS
 from core.fn_words import fn_given  # lane AUDIT-W2-CORE: pos_label's none flag
 from metrics.metrics_fn_cls import metrics_fn_cls
 from metrics.metrics_fn_cluster import metrics_fn_cluster
@@ -102,13 +104,19 @@ def _proba_two_d(q: FnWords) -> Bool:
 # ---- log_loss
 
 
-def _log_loss(a: FnWords, q: FnWords) raises:
+def _log_loss(a: FnWords, q: FnWords) raises -> Int:
+    """The loss as the RESULT's field "loss"."""
     var n = q[unsafe_offset=FI_N]
     var cols = q[unsafe_offset=FI_COLS]
     var normalize = q[unsafe_offset=FI_FORM] != 0
     var weighted = a[unsafe_offset=FA_WEIGHTS] != 0
-    if q[unsafe_offset=FI_CAP0] < 1 or not a[unsafe_offset=FA_PRED]:
+    if not a[unsafe_offset=FA_PRED]:
         raise Error("RuntimeError: metrics function entry: the request layout differs")
+    var res = FnOut()
+    if fn_true_multilabel(q):
+        var loss = fn_ml_proba(a, q, ML_LOG_LOSS, "log_loss", normalize, 0, res)
+        res.f64("loss", loss)
+        return res.mint()
     var dtype = q[unsafe_offset=FI_PRED_DTYPE]
     var two_d = _proba_two_d(q)
     var binary = not two_d
@@ -147,7 +155,6 @@ def _log_loss(a: FnWords, q: FnWords) raises:
         # bindings/mcls_classify_door.mojo `_log_loss_options` (:774-868): `mc_targets` (the multilabel refusal, the
         # rank rule), the dtype in its words, the one-column rule, the classes, then the rows
         var caller = String("log_loss")
-        fn_refuse_multilabel(fn_label_cols(q[unsafe_offset=FI_TRUE_COLS], q[unsafe_offset=FI_TRUE_DTYPE]), "y_true", caller)
         fn_refuse_rank2(q[unsafe_offset=FI_TRUE_RANK], q[unsafe_offset=FI_TRUE_DTYPE], "y_true")
         lab = fn_lab_of(a, q, FA_TRUE, n, "y_true")
         if dtype != MEMBER_F32 and dtype != MEMBER_F64:
@@ -220,16 +227,15 @@ def _log_loss(a: FnWords, q: FnWords) raises:
             raise Error("ValueError: mojolearn log_loss: y_proba must be finite")
         if code == 2:
             raise Error("ValueError: mojolearn log_loss: y_proba must lie in [0, 1]")
-        if code == 3:
-            raise Error("ValueError: mojolearn log_loss: y_proba rows must sum to one within sqrt(float32 eps)")
     else:
         if code == 1:
             raise Error("ValueError: log_loss probabilities must be finite")
         if code == 2:
             raise Error("ValueError: log_loss probabilities must lie in [0,1]")
-        if code == 3:
-            raise Error("ValueError: log_loss probabilities rows must sum to one within sqrt(float32 eps)")
-    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=FA_OUT0])[] = arena.f64(got[1])
+    if code == 3:
+        res.notice(FN_NOTICE_USER, FN_SUM_WORDS)
+    res.f64("loss", arena.f64(got[1]))
+    return res.mint()
 
 
 # ---- roc_curve / det_curve
@@ -447,7 +453,7 @@ def metrics_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 operation < FN_R2 or operation > FN_RMSE):
             fn_lent_request(operation, a, q, lent)
         if operation == METRICS_FN_LOG_LOSS:
-            _log_loss(a, q)
+            word = _log_loss(a, q)
         elif operation == METRICS_FN_ROC_CURVE or operation == METRICS_FN_DET_CURVE:
             word = _curve(operation == METRICS_FN_DET_CURVE, a, q)
         elif operation >= FN_R2 and operation <= FN_RMSE:

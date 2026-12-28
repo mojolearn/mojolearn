@@ -112,6 +112,19 @@ struct FnOut(Movable):
             unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst),
                           src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src), count=count * _item(dtype))
 
+    def f64_values(mut self, name: String, values: List[Float64], first: Int, count: Int):
+        """A rank-1 F64 field holding values[first .. first + count), copied once."""
+        self.copy_in(name, MEMBER_F64, Int(values.unsafe_ptr()) + 8 * first, count)
+        _ = len(values)  # read through its address above
+
+    def i64_values(mut self, name: String, counts: List[Float64]):
+        """A rank-1 I64 field of whole numbers held as binary64 (a count a label)."""
+        var whole = List[Int64](capacity=len(counts))
+        for i in range(len(counts)):  # small-loop(the labels)
+            whole.append(Int64(Int(counts[i])))
+        self.copy_in(name, MEMBER_I64, Int(whole.unsafe_ptr()), len(counts))
+        _ = len(whole)  # read through its address above
+
     def text_values(mut self, name: String, var bytes: List[UInt8], values: Int):
         """A TEXT field of `values` NUL-ended UTF-8 values back to back (`bytes`, moved in)."""
         self.fields.append(ResultArray(name.copy(), MEMBER_LABELS_TEXT, 1, values, 0, bytes^))

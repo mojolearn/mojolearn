@@ -1,0 +1,12 @@
+diff --git a/core/rfe_source.mojo b/core/rfe_source.mojo
+--- a/core/rfe_source.mojo
++++ b/core/rfe_source.mojo
+@@ -300,7 +300,7 @@
+         if kind == 5 and name == "sigma_":
+             return _F + 8  # XL_MEMBER_BLOCK_SIGMA (ARDRegression, kept x kept: the width check decides)
+         if kind == 4 and name == "sigma_":
+-            return _F + 11  # XL_MEMBER_BLOCK_BAYES_SIGMA
++            return MEMBER_BLOCK_COEF  # SABOTAGE w1028a-covariance-read-as-coef: BayesianRidge's sigma_ is read from its weights
+         if (kind == 4 or kind == 5) and name == "X_scale_":
+             return _F + 12  # XL_MEMBER_BLOCK_X_SCALE
+         return _F + 9 if ((kind == 4 or kind == 5) and name == "X_offset_") else 0  # XL_MEMBER_BLOCK_X_OFFSET

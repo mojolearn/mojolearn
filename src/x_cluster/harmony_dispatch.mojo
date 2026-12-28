@@ -9,12 +9,7 @@ from x_cluster.ops import ClusterOps
 from x_cluster.harmony import HarmonyParams, harmony_fit
 
 
-def _word(address: Int, index: Int) -> Int:
-    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
-
-
-def _real(address: Int, index: Int) -> Float64:
-    return Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
+from core.request_words import request_int as _word, request_real as _real  # the one reading of a request's words
 
 
 def harmony_check(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int) raises:

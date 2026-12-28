@@ -94,6 +94,17 @@ comptime VERIFY_EXPECT_EIGENVECTORS = 16384
 #: ends in '*' is a beginning): what can be judged of an answer that names the library's own column (its vendor, its
 #: GPU architecture), with ON_CPU / ON_GPU beside it
 comptime VERIFY_EXPECT_TEXT_IN = 32768
+#: lane w1035: a RELATION the output holds where no single value can be stated (a random split's sides are every row once,
+#: a clustering is known up to its clusters' numbers): the entry's text is the relation's word, then the other outputs,
+#: the statistic or the width it names, '|' between; its values are the relation's numbers. The closed set of words and what each means:
+#: tools/ops/verify_relations.py; core/verify_run.mojo `_relation_check` holds them
+comptime VERIFY_EXPECT_RELATION = 262144
+#: lane w1035: a TEXT field that is the SHA-256, 64 lower-case hex digits, of the scratch file the entry's text names
+#: ("{verify_dir}/<file>", one a call of this test wrote): the one value a checkpoint's digest can be held to
+comptime VERIFY_EXPECT_FILE_SHA256 = 524288
+#: lane w1035: beside VERIFY_EXPECT_TEXT or _CONTAINS: the entry judges the text of the scratch file its NAME gives, not an
+#: output of the call: what a writer that answers nothing wrote (datasets.dump_svmlight_file)
+comptime VERIFY_EXPECT_FILE = 1048576
 #: VerifyLane.expect_calls' word of an entry that judges a FITTED ATTRIBUTE of the lane's state (a fit-only lane: its
 #: digest is the fitted state; since audit w748a also a multi-call lane, read after its last call): the entry's name
 #: is the attribute, its shape is compared with the attribute's run-time
@@ -233,7 +244,8 @@ comptime VERIFY_ON_LANE = -1
 #: handed to Program.fit(source=), Program.save_training(source=) and Session.load_training(source=) of a make's
 #: session (core/verify_run.mojo `_ref_value`). Never a make's index (those are >= 0).
 comptime VERIFY_REF_LANE = -1
-#: lane leftovers3: in a loopback peer's TEXT values (VerifyLane.peer), the port the lane's listening call bound
+#: lane leftovers3: in a loopback peer's TEXT values (VerifyLane.peer), the port the lane's listening call bound; lane
+#: w1031: in the TEXT values of a lane's calls, the port its listening peer bound (VerifyLane.peer_listens)
 comptime VERIFY_PORT_MARK = "{verify_port}"
 #: lane verify-in-core round 2 (sub-lane P): a VerifyArray of a call that is AN EARLIER CALL'S OUTPUT (its dtype word):
 #: its bytes are taken at run time from the RESULT field VerifyCall.array_ref_fields names of the call (product)
@@ -392,6 +404,14 @@ struct VerifyCall(Copyable, Movable):
     # `_lane_call`). A lane whose LAST word is the refusal is `VerifyLane.expect_refusal`'s. Written by the generator from
     # a call's "refusal". Empty for every other call (one byte_length() per call).
     var refusal: String
+    # lane w1031 (2026-12-29): THE TEXT VALUES. Value `text_keys[t]` is the text the earlier call of product index
+    # `text_calls[t]` answered in its TEXT field `text_fields[t]` (kept by the run: that call's `keep_result`), handed on
+    # as a caller hands it (BatchSource.state_dict's JSON text to load_state_dict: it holds the shards' content digest,
+    # which no table can state; core/verify_run.mojo `_text_values`). Written by the generator from a call value {"key",
+    # "text_of": "$name", "field"}. Empty for every other call (one len() per call).
+    var text_keys: List[String]
+    var text_calls: List[Int]
+    var text_fields: List[String]
 
     def __init__(out self, var method: String):
         self.method = method^
@@ -425,6 +445,9 @@ struct VerifyCall(Copyable, Movable):
         self.load_path = String("")  # lane onnx-ext: "" not a load call (every call before)
         self.load_as = String("")
         self.refusal = String("")  # lane w703e: "" a call that is served (every call before)
+        self.text_keys = List[String]()  # lane w1031: none (every call before)
+        self.text_calls = List[Int]()
+        self.text_fields = List[String]()
 
 
 struct VerifyLane(Copyable, Movable):
@@ -493,6 +516,13 @@ struct VerifyLane(Copyable, Movable):
     # `_run_with_peer`). The peer's construction may name the lane's makes (`refs`), never a state a call made.
     var peer: List[VerifyMake]
     var peer_method: String
+    # lane w1031 (2026-12-29; an optimizer's join / leave, a DistributedProgram's): THE PEER THAT LISTENS. True: the peer
+    # is the listening side (a Coordinator, port 0): made first, its `peer_method` (run) on a thread of its own BESIDE
+    # ALL the lane's calls, whose TEXT values' VERIFY_PORT_MARK is the port it bound; the lane's calls (bind, join,
+    # step, leave) are judged and digested as any multi-call lane's (core/verify_run.mojo `_calls_beside_listener`).
+    # The side of many calls is the lane's and not the peer's because a peer's kind must take no lock (`_peer_lock_free`):
+    # an optimizer and a Session take the process lock, a Coordinator none. Written from a peer's "listens": true.
+    var peer_listens: Bool
     # lane leftovers3 (lm1b W-V2's three file lanes: TokenizedCorpus, TokenBatches, lm_corpus.prepare): `file_names[i]`
     # is written with `file_texts[i]` into the verify's scratch directory before the lane's makes (a corpus prepare
     # reads; a "{verify_dir}/<name>" value names it) and removed after the lane; a tamper run writes the first file
@@ -726,6 +756,7 @@ struct VerifyLane(Copyable, Movable):
         self.saved_makes = List[Int]()
         self.peer = List[VerifyMake]()
         self.peer_method = String("")
+        self.peer_listens = False
         self.file_names = List[String]()
         self.file_texts = List[String]()
         self.state_fields = List[String]()

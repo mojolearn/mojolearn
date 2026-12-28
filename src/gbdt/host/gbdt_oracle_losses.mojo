@@ -85,7 +85,7 @@ from checks.numerics import (
     identical_mul_add,
     identical_pow,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL  # the NaN key of `_float_to_sortable`
+from core.sort_key_words import float_to_sortable
 from core.host_parallel import host_parallelize
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from gbdt.targets.pointwise_bodies import (
@@ -790,16 +790,6 @@ def _walker_estimate_walk[
 comptime _BoolPtr = MutPointer[Bool, MutUntrackedOrigin]
 
 
-def _float_to_sortable(bits: UInt32) -> UInt32:
-    """`float_to_sortable` (gbdt/gpu_util/kernel/segmented_sort.mojo; a NaN keyed as the one quiet NaN in `identical`)."""
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
-        if (bits & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000):
-            return UInt32(0x7FC00000) | UInt32(0x80000000)
-    if (bits & UInt32(0x80000000)) != UInt32(0):
-        return ~bits
-    return bits | UInt32(0x80000000)
-
-
 def _segmented_inclusive_scan(
     values: List[Float32], flags: List[Bool], n: Int
 ) -> List[Float32]:
@@ -967,7 +957,7 @@ def _exact_estimate(
             if size > 0:
                 var keys = List[UInt64](capacity=size)
                 for k in range(size):
-                    var key = _float_to_sortable(bitcast[DType.uint32](res_p[unsafe_offset=base + k]))
+                    var key = float_to_sortable(bitcast[DType.uint32](res_p[unsafe_offset=base + k]))
                     keys.append((UInt64(key >> UInt32(GBDT_EXACT_FIRST_BIT)) << UInt64(32)) | UInt64(k))
                 sort(keys)
                 for k in range(size):

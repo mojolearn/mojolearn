@@ -1,0 +1,12 @@
+diff --git a/training/byte_checkpoint_native_run.mojo b/training/byte_checkpoint_native_run.mojo
+--- a/training/byte_checkpoint_native_run.mojo
++++ b/training/byte_checkpoint_native_run.mojo
+@@ -285,7 +285,7 @@
+     var opened = True
+     try:
+         _checkpoint_put(fd, Int(prefix.unsafe_ptr()), len(prefix), failure, temporary)
+-        whole.update(Int(prefix.unsafe_ptr()), len(prefix))
++        whole.update(Int(prefix.unsafe_ptr()), len(prefix) - 1)  # SABOTAGE cov-forms2-checkpoint-digest-short (lane w1035): the prefix's last byte is written and not hashed
+         for i in range(4):  # driver-loop: over the four checkpoint arrays
+             var written = Sha256()
+             var start = 0

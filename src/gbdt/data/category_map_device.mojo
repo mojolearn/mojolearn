@@ -47,9 +47,7 @@ comptime _U64 = MutPointer[UInt64, MutAnyOrigin]
 comptime _I = MutPointer[Int32, MutAnyOrigin]
 
 
-@always_inline
-def _row() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _row
 
 
 def _cm_key_kernel(x: _FP, keys: _U64, rows: Int32, cols: Int32, feature: Int32):

@@ -1,0 +1,12 @@
+diff --git a/metrics/metrics_fn_multilabel.mojo b/metrics/metrics_fn_multilabel.mojo
+--- a/metrics/metrics_fn_multilabel.mojo
++++ b/metrics/metrics_fn_multilabel.mojo
+@@ -155,7 +155,7 @@
+     3 Jaccard; `count` the values it was taken over (the scored labels; the rows averaged by 'samples'; micro: one)."""
+     var names: List[String] = ["Precision", "Recall", "F-score", "Jaccard"]
+     var missing: List[String] = ["predicted", "true", "true nor predicted", "true or predicted"]
+-    var rows = avg == ML_SAMPLES
++    var rows = avg == ML_SAMPLES and count < 0  # SABOTAGE w1033-samples-warn-as-labels
+     var place = String("due to")
+     if avg != ML_MICRO and count != 1:
+         place = String("in samples with") if rows else String("in labels with")

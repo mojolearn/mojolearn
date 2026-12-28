@@ -28,7 +28,7 @@ A DISTANCE D of rows x and y, T = x - y, with K the gradient of D^2 / 2 where D 
   euclidean, sqeuclidean, seuclidean, mahalanobis   dx = sum K T, times w, 1 / V or (VI + VI') / 2; K = G / D or 2 G
   nan_euclidean                                     the same over the coordinates both rows have, times d over their number
   cosine, correlation (rows less their means)       dx = -(sum G y^ - x^ sum G s) / |x|, s = 1 - D, ^ a unit row
-  cityblock, chebyshev                              G sign(T); chebyshev at its greatest |T|, shared evenly by a tie
+  cityblock, chebyshev                              G sign(T); chebyshev at its greatest |T|, at each one of a tie
   minkowski                                         G sign(T) (|T| / D)^(p - 1)
   canberra, braycurtis                              G (sign(T) - c sign(x)) / (|x| + |y|); G (sign(T) - D sign(x + y)) /
                                                     sum |x + y|
@@ -47,11 +47,17 @@ In the parameters: w of the euclidean kind, cityblock, minkowski, canberra and b
 AT A CORNER THAT IS SERVED the answer is halfway between the two sides, as linalg.norm's of order 1 and the session's own
 abs: e = 0 in a sum of |e| and of pinball terms, T = 0 in cityblock, canberra, braycurtis and laplacian_kernel; hinge_loss
 at a margin of 1; one coordinate of 0 in canberra. chi2 at two zero coordinates: 1, the side its domain (no negative value)
-leaves. Coordinates that tie in chebyshev share its gradient evenly, as torch.amax and jax.numpy.max share theirs; of rows
-equally near, pairwise_distances_argmin_min's gradient goes to the one its index names, as torch.min(dim)'s.
-REFUSED BEFORE A GRADIENT IS WRITTEN (function_rule_kit.mojo, THE GUARD): an answer that is not finite; a root at 0 (two
-equal points, a perfect fit); a constant y_true in a score; two samples that tie for the median, the greatest error or a pinball
-score's quantile; a coordinate equal in both points under p < 1; two zero coordinates in canberra (it jumps there); an entry
+leaves. Coordinates that tie in chebyshev (minkowski's p = inf) each take the whole gradient G sign(T), as torch.cdist's
+(PROVENANCE.md beside this file; until lane w1026 they shared it). It is the reference's convention and no subgradient: along
+the tied signs it answers c where D grows at rate 1. (A norm's tie is torch.linalg.norm's and torch.amax's, which share
+it: function_rules_linalg.mojo.) Of rows equally near, pairwise_distances_argmin_min's gradient goes to the one its index
+names, as torch.min(dim)'s.
+TWO EQUAL POINTS (lane w1026; before, refused): the gradient is 0, for every distance here and every order p, as
+torch.cdist's (PROVENANCE.md). Along any line through them D is c |t|, so 0 is halfway between its two slopes; for p >= 1
+it is the subgradient of least size. Under p < 1 a coordinate equal in two points that differ has an infinite slope and stays refused.
+REFUSED BEFORE A GRADIENT IS WRITTEN (function_rule_kit.mojo, THE GUARD): an answer that is not finite; a root score of 0 (a
+perfect fit); a constant y_true in a score; two samples that tie for the median, the greatest error or a pinball
+score's quantile; a coordinate equal in two unequal points under p < 1; two zero coordinates in canberra (it jumps there); an entry
 of 0 in jensenshannon; opposite points of haversine; a zero (constant) row in cosine (correlation); y_true = 0 where the
 deviance's slope is infinite; a class label of 2^24 or more, which float32 does not tell from the next.
 NO RULE (`fn_metrics_words` says it): labels; the distances that count (hamming and the boolean ones: constant but for
@@ -68,16 +74,23 @@ probabilities: a constant number of arrays of the inputs' size, and no second ru
 several outputs averaged into one, which the answer does not hold; a matrix of probabilities without `labels` ranks y_true by
 stats.rankdata, which reads the labels on the host, where the function itself encodes them. Tables of the euclidean kind,
 cosine, correlation and the inner products: arrays of m n, m d and n d. pairwise_distances_argmin_min: m d and n d. Tables of
-cityblock, chebyshev, minkowski, canberra, braycurtis, jensenshannon and chi2 (from _FIRST_APART): arrays of m n d, three for
-cityblock, up to some fifteen: their sums over the rows are no product of matrices, and the session has no kernel that folds
-them a pair at a time. Every GUARD holds arrays of the inputs' or the answer's size. All but the ranks runs on the session's
-device.
+cityblock, chebyshev, minkowski, canberra, braycurtis, jensenshannon and chi2 (from _FIRST_APART): arrays of m n, m d and
+n d too (lane w1026, `_apart_table`): their sums over the rows are no product of matrices, so each side's is one launch of
+the pair adjoint (autograd/pair_adjoint.mojo), whose threads fold the other side's rows; until then the program held
+arrays of m n d, three for cityblock and up to some fifteen. A table of haversine holds m n 2: its rows are two numbers.
+Every GUARD holds arrays of the inputs' or the answer's size. All but the ranks runs on the session's device.
 CARE: once per node and set of shapes; the loops are over axes, outputs and arguments. State: none. Unsafe memory operations:
 none."""
+from std.math import inf
 from checks.numerics import identical_log64  # the owned float64 log: a host number that enters the gradient's bits
 from autograd.rankn import ShapeN, rn_broadcast
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EPS, RULE_EQ, RULE_GT, RULE_LT, RULE_GE, RULE_LE, RULE_NE,
+)
+# lane w1026: a table's sums over the pairs, folded in kernels (the session operation of that module)
+from autograd.pair_adjoint import (
+    OPS_PAIR_ADJOINT, PAIR_ADJOINT_ROWS, PAIR_ADJOINT_WEIGHTS, PAIR_ADJOINT_PAIRS, PAIR_CITYBLOCK, PAIR_CHEBYSHEV,
+    PAIR_MINKOWSKI, PAIR_CANBERRA, PAIR_BRAYCURTIS, PAIR_JENSENSHANNON, PAIR_CHI2, pair_adjoint_words,
 )
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: 8886 .. 8899, after the solvers'
@@ -279,11 +292,18 @@ def _line_where(mut p: RuleProgram, kind: Int, v: Int, value: Float32) raises ->
 
 
 def _safe(mut p: RuleProgram, v: Int) raises -> Int:
-    """v with 1 for 0: a divisor whose zeros are refused, or belong to pairs whose gradient is 0 (a row with itself)."""
+    """v with 1 for 0: a divisor whose zeros are refused, or belong to pairs whose gradient is 0 (two equal points)."""
     var zero = p.number(v, Float32(0))
     var at = p.compare(RULE_EQ, v, zero)
     var one = p.number(v, Float32(1))
     return p.pick(at, one, v)
+
+
+def _over_root(mut p: RuleProgram, g: Int, y: Int) raises -> Int:
+    """g over the distance y, 0 where y is 0: over infinity there, `_safe`'s own steps with another number. Two equal rows
+    then add nothing to a sum over rows, where g over 1 would add and take away the row itself, and leave its rounding."""
+    var at = p.compare(RULE_EQ, y, p.number(y, Float32(0)))
+    return p.div(g, p.pick(at, p.number(y, inf[DType.float32]()), y))
 
 
 def _one_less(mut p: RuleProgram, v: Int) raises -> Int:
@@ -1096,12 +1116,6 @@ struct _Pairs(Copyable, Movable):
         return not (self.code == _SQEUCLIDEAN or self.code == _NAN_SQEUCLIDEAN or self.code == _CITYBLOCK
                     or self.code == _CHEBYSHEV or self.code == _POWERS or self.code == _CANBERRA or self.code == _CHI2)
 
-    def root_at_zero(self) -> Bool:
-        """The distance has no derivative where it is 0."""
-        return (self.code == _EUCLIDEAN or self.code == _SEUCLIDEAN or self.code == _MAHALANOBIS
-                or self.code == _NAN_EUCLIDEAN or self.code == _CHEBYSHEV or self.code == _MINKOWSKI
-                or self.code == _JENSENSHANNON or self.code == _HAVERSINE)
-
     def is_angle(self) -> Bool:
         """The distance is one of unit rows."""
         return self.code == _COSINE or self.code == _CORRELATION or self.code == _SIMILARITY
@@ -1202,7 +1216,7 @@ def _give_pairs(call: RuleCall, mut r: RuleBuild, s: _Pairs, held: List[Int], g:
     if s.code == _NAN_EUCLIDEAN or s.code == _NAN_SQEUCLIDEAN:
         _present(r, s, v, g, y)
         return
-    var k = r.backward.scale(g, Float32(2)) if s.code == _SQEUCLIDEAN else r.backward.div(g, _safe(r.backward, y))
+    var k = r.backward.scale(g, Float32(2)) if s.code == _SQEUCLIDEAN else _over_root(r.backward, g, y)
     var x = v[0]
     var z = v[1]
     if s.table:
@@ -1331,7 +1345,7 @@ def _present(mut r: RuleBuild, s: _Pairs, v: List[Int], g: Int, y: Int) raises:
     z = r.backward.pick(my, r.backward.sub(z, middle), none)
     var x = z if s.same else r.backward.pick(mx, r.backward.sub(v[0], middle), none)
     var number = r.backward.matmul(mx, r.backward.transpose(my))
-    var k = r.backward.scale(g, Float32(2)) if s.code == _NAN_SQEUCLIDEAN else r.backward.div(g, _safe(r.backward, y))
+    var k = r.backward.scale(g, Float32(2)) if s.code == _NAN_SQEUCLIDEAN else _over_root(r.backward, g, y)
     var d = r.backward.dim(v[0], 1)
     k = r.backward.div(r.backward.scale(k, Float32(d)), _safe(r.backward, number))
     for side in range(1 if s.same else 2):  # small-loop(the two sides)
@@ -1345,6 +1359,9 @@ def _present(mut r: RuleBuild, s: _Pairs, v: List[Int], g: Int, y: Int) raises:
 
 def _apart(mut r: RuleBuild, s: _Pairs, v: List[Int], given_g: Int, given_y: Int) raises:
     """The distances whose slope is a function of each coordinate of each pair (module note)."""
+    if s.table and s.code != _HAVERSINE:  # (haversine's rows are two numbers: its table is m n already)
+        _apart_table(r, s, v, given_g, given_y)
+        return
     var sides = _lift(r.backward, s, v[0], v[1])
     var g = given_g
     var y = given_y
@@ -1448,15 +1465,14 @@ def _slopes(mut p: RuleProgram, s: _Pairs, a: Int, b: Int, w: Int, g: Int, y: In
 
 
 def _greatest(mut p: RuleProgram, size: Int, w: Int, back: Int) raises -> Int:
-    """The share of each coordinate in the greatest, among those whose weight is above 0: 1 for the one that is it, 1 / k for
-    each of k that tie (torch.amax's and jax.numpy.max's)."""
-    var among = size
-    if w >= 0:
-        var counts = p.compare(RULE_GT, w, p.number(w, Float32(0)))
-        among = p.pick(counts, size, p.number(size, Float32(-1)))
-    var top = p.largest(among, [p.rank(among) + back])
-    var at = p.compare(RULE_EQ, among, top)
-    return p.div(at, _along(p, at, back))
+    """1.0 for each coordinate that is the greatest among those whose weight is above 0, every one of a tie (torch.cdist's
+    p = inf: src/autograd/PROVENANCE.md); 0 for the others, and for all where no weight is above 0."""
+    if w < 0:
+        return p.compare(RULE_EQ, size, p.largest(size, [p.rank(size) + back]))
+    var counts = p.compare(RULE_GT, w, p.number(w, Float32(0)))
+    var among = p.pick(counts, size, p.number(size, Float32(-1)))
+    var at = p.compare(RULE_EQ, among, p.largest(among, [p.rank(among) + back]))
+    return p.mul(at, counts)
 
 
 def _divergence(mut p: RuleProgram, s: _Pairs, a: Int, b: Int, g: Int, y: Int, take: List[Bool]) raises -> List[Int]:
@@ -1528,17 +1544,21 @@ def _edges(mut p: RuleProgram, s: _Pairs, x: Int, y: Int, mut lines: List[Int]) 
             in_y = p.sum(in_y, [0])
         lines.append(p.line(p.mul(in_x, in_y)))
         return
-    # an order below 1: a coordinate equal in both points
+    # an order below 1: a coordinate equal in both points, whose slope is infinite where another coordinate differs. Two
+    # equal points are a corner like any other distance's (along every line through it D is c |t|) and are served
     if not s.table:
-        lines.append(_line_where(p, RULE_EQ, p.sub(x, y), Float32(0)))
+        var apart = p.sub(x, y)
+        var none = p.number(apart, Float32(0))
+        var equal = p.compare(RULE_EQ, apart, none)
+        if s.code == _MINKOWSKI:  # (the power itself, sum |T|^p, has an infinite slope at equal points too)
+            equal = p.mul(equal, p.largest(p.compare(RULE_NE, apart, none), [p.rank(apart) + s.back]))
+        lines.append(p.line(equal))
         return
-    # of a table the share of the coordinates that differ, the library's own distance `hamming`
+    # of a table the share of the coordinates that differ, the library's own distance `hamming`: 0 for two equal points
+    # (a table with itself: its diagonal), 1 where every one differs
     var members = rule_mark(String("XA"), 0) + ", " + rule_mark(String("XB"), 1) + ", \"metric\": \"hamming\""
     var share = p.call(String("spatial.distance.cdist"), [x, y], members, [s.x_dims[0], s.y_dims[0]])
-    var some = _line_where(p, RULE_LT, share, Float32(1))
-    if s.same:
-        some = p.mul(some, p.line(p.pattern(s.x_dims[0], RULE_NE)))
-    lines.append(some)
+    lines.append(p.mul(_line_where(p, RULE_LT, share, Float32(1)), _line_where(p, RULE_GT, share, Float32(0))))
 
 
 def _flat_rows(mut p: RuleProgram, x: Int, centred: Bool) raises -> Int:
@@ -1553,20 +1573,13 @@ def _flat_rows(mut p: RuleProgram, x: Int, centred: Bool) raises -> Int:
     return _line_where(p, RULE_EQ, top, Float32(0))
 
 
-def _refuse_pairs(call: RuleCall, mut r: RuleBuild, s: _Pairs, square: Bool) raises:
-    """The guard of a distance: `square`: the answer is a table (of a table with itself its diagonal is constant)."""
+def _refuse_pairs(call: RuleCall, mut r: RuleBuild, s: _Pairs) raises:
+    """The guard of a distance. (Two equal points are served: module note, TWO EQUAL POINTS.)"""
     var lines = List[Int]()
     var words = String("an answer is not a finite number")
-    if s.root_at_zero():
-        words = String("two points are equal (or a distance is not a finite number), where their distance has no derivative")
-        var none = _line_where(r.guard, RULE_EQ, r.n, Float32(0))
-        if square and s.same:
-            var off = r.guard.pattern(s.x_dims[0], RULE_NE)
-            none = r.guard.mul(none, r.guard.line(off))
-        lines.append(none)
     if s.code == _HAVERSINE:
         lines.append(_line_where(r.guard, RULE_GE, r.n, _OPPOSITE))
-        words += ", or opposite"
+        words += ", or two points are opposite, where their distance has no derivative"
     if not (s.is_angle() or s.has_edges()):
         _refuse_lines(r, lines^, words)
         return
@@ -1680,7 +1693,7 @@ def _tables(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     elif s.same:
         g = _with_itself(r.backward, g, False)
     _give_pairs(call, r, s, held, g, answer)
-    _refuse_pairs(call, r, s, not condensed)
+    _refuse_pairs(call, r, s)
     return True
 
 
@@ -1725,7 +1738,7 @@ def _nearest(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     if answer >= 0:
         answer = r.backward.reshape(answer, [m, 1])
     _give_pairs(call, r, s, held, g, answer)
-    _refuse_pairs(call, r, s, False)
+    _refuse_pairs(call, r, s)
     return True
 
 
@@ -1771,7 +1784,7 @@ def _kernels(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         if s.same:
             g = _with_itself(r.backward, g, False)
         _give_pairs(call, r, s, held, g, answer if word == "cosine" else -1)
-        _refuse_pairs(call, r, s, True)
+        _refuse_pairs(call, r, s)
         return True
     if word != "linear" and word != "polynomial" and word != "poly" and word != "sigmoid":
         return False
@@ -1863,7 +1876,7 @@ def _rows_with_rows(call: RuleCall, mut r: RuleBuild, code: Int, x: Int, y: Int,
     if answer >= 0:
         answer = r.backward.reshape(answer, [m, 1])
     _give_pairs(call, r, s, held, g, answer)
-    _refuse_pairs(call, r, s, False)
+    _refuse_pairs(call, r, s)
     return True
 
 
@@ -1880,7 +1893,7 @@ def _broadcast_rows(call: RuleCall, mut r: RuleBuild, s: _Pairs) raises -> Bool:
     if answer >= 0:
         answer = r.backward.reshape(answer, kept)
     _give_pairs(call, r, s, held, g, answer)
-    _refuse_pairs(call, r, s, False)
+    _refuse_pairs(call, r, s)
     return True
 
 
@@ -1971,3 +1984,100 @@ def _reduced(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             words += ", as at the distance of opposite points"
     _refuse_lines(r, lines^, words)
     return True
+
+
+# ---------------------------------------------------------------- a table's sums over the pairs (lane w1026)
+def _pair_node(mut p: RuleProgram, what: Int, metric: Int, turned: Bool, own: Int, other: Int, g: Int, held: Int, w: Int,
+               below: Bool, exponent: Float32, dims: List[Int]) raises -> Int:
+    """One node of the pair adjoint (autograd/pair_adjoint.mojo): `g`, `held` and `w` its G, its P and its weights, -1 for
+    one it does not take; `dims` the shape it answers."""
+    var args: List[Int] = [own, other]
+    if g >= 0:
+        args.append(g)
+    if held >= 0:
+        args.append(held)
+    if w >= 0:
+        args.append(w)
+    var fs: List[Float32] = [exponent]
+    return p.node(OPS_PAIR_ADJOINT, args, pair_adjoint_words(what, metric, turned, g >= 0, held >= 0, w >= 0, below), fs,
+                  ShapeN.of(dims))
+
+
+def _apart_table(mut r: RuleBuild, s: _Pairs, v: List[Int], given_g: Int, y: Int) raises:
+    """`_apart` of a table: each side's gradient is one launch whose threads fold the other side's rows
+    (autograd/pair_adjoint.mojo, which derives every slope), so the backward holds what the forward holds, one number a
+    pair, where the elementwise program held one a pair AND a coordinate. `given_g` (m, n) the table's gradient, `y` (m, n)
+    the distances (-1: not read). What a pair needs of all its coordinates (chebyshev's greatest, braycurtis'
+    sum of |x + y|, jensenshannon's mean) is one launch more, m n threads of d terms. Every distance is symmetric, so y's
+    side is x's with the points exchanged: no sign is turned after the sum. Once per node bound."""
+    var m = s.x_dims[0]
+    var n = s.y_dims[0]
+    var d = s.x_dims[1]
+    var x = v[0]
+    var z = v[1]
+    var w = v[2]
+    var g = given_g
+    var held = -1
+    var metric = PAIR_CHI2
+    var exponent = Float32(0)
+    var below = False
+    var sums: List[Int] = [-1, -1]
+    var none = Float32(0)
+    if s.code == _CITYBLOCK:
+        metric = PAIR_CITYBLOCK
+    elif s.code == _CHEBYSHEV:
+        # the pair's greatest |T|: each coordinate that reaches it takes the pair's gradient
+        metric = PAIR_CHEBYSHEV
+        held = _pair_node(r.backward, PAIR_ADJOINT_PAIRS, metric, False, x, z, -1, -1, w, False, none, [m, n])
+    elif s.code == _MINKOWSKI:
+        metric = PAIR_MINKOWSKI
+        held = _safe(r.backward, y)
+        exponent = Float32(s.order - 1.0)
+        below = s.order < 1.0
+    elif s.code == _CANBERRA:
+        metric = PAIR_CANBERRA
+    elif s.code == _BRAYCURTIS:
+        metric = PAIR_BRAYCURTIS
+        var width = _pair_node(r.backward, PAIR_ADJOINT_PAIRS, metric, False, x, z, -1, -1, w, False, none, [m, n])
+        g = r.backward.div(g, _safe(r.backward, width))
+        held = y
+    elif s.code == _JENSENSHANNON:
+        # the rows over their sums; G / (4 D L) once a pair; the sum over a row's own sum after the fold
+        metric = PAIR_JENSENSHANNON
+        sums[0] = _along(r.backward, x, -1)
+        x = r.backward.div(x, sums[0])
+        if s.same:
+            z = x
+        else:
+            sums[1] = _along(r.backward, z, -1)
+            z = r.backward.div(z, sums[1])
+        g = r.backward.div(r.backward.scale(g, Float32(0.25 / s.order)), _safe(r.backward, y))
+    elif s.code != _CHI2:
+        raise Error("RuntimeError: mojolearn: internal error in a derivative rule: no table of distance " + String(s.code))
+    for side in range(1 if s.same else 2):  # small-loop(the two sides)
+        if not r.wants(s.at[side]):
+            continue
+        var own = x if side == 0 else z
+        var other = z if side == 0 else x
+        var second = held
+        if s.code == _JENSENSHANNON:
+            second = _pair_node(r.backward, PAIR_ADJOINT_PAIRS, metric, side == 1, x, z, -1, -1, -1, False, none, [m, n])
+        var moved = _pair_node(r.backward, PAIR_ADJOINT_ROWS, metric, side == 1, own, other, g, second,
+                               w if s.code == _CHEBYSHEV else -1, below, exponent, [m if side == 0 else n, d])
+        if s.code == _JENSENSHANNON:
+            moved = r.backward.div(moved, sums[side])
+        # the weights once a row, after the sum over the pairs (chebyshev's only choose the coordinates that count)
+        if w >= 0 and s.code != _CHEBYSHEV:
+            moved = r.backward.mul(moved, w)
+        _give_side(r, s, side, moved)
+    if r.wants(s.at[2]):
+        var pulled = g
+        if s.code == _MINKOWSKI:
+            pulled = r.backward.mul(g, y)
+        var terms = _pair_node(r.backward, PAIR_ADJOINT_WEIGHTS, metric, False, x, z, pulled, held, -1, below, exponent,
+                               [m, d])
+        var total = r.backward.sum(terms, [0])
+        if s.code == _MINKOWSKI:
+            total = r.backward.scale(total, Float32(1.0 / s.order))
+        # (a table with itself holds each pair twice)
+        r.give(s.at[2], r.backward.scale(total, Float32(0.5) if s.same else Float32(1.0)))

@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -5806,7 +5806,7 @@
+             for u in range(bases):  # driver-loop: over the stacked members
+                 if _stack_regresses(slot, u):
+                     _add(slot, run, u, 0, numbers, weights, tr_x[f], tr_n[f])
+-                    run.number_target()
++                    # SABOTAGE w1028a-fold-regressor-handed-codes: a fold's regressor is told that its targets are class codes
+                     continue
+                 if lacking and _reads_held(slot[].plans[u]):
+                     # a lacking fold: a nested class_weight dict read over its held codes (nested-meta AUDIT C)

@@ -20,9 +20,7 @@ from mcrisk.risk import risk_finish_unit, scenario_unit, stress_unit
 from mcrisk.copula import copula_rvs_unit, copula_density_unit, kt_count_unit, kt_chunk_unit, kt_total_unit
 
 
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _tid
 
 
 def mc_bs_kernel(s: FPtr, k: FPtr, t: FPtr, r: FPtr, sig: FPtr, q: FPtr, cp: FPtr, dst: FPtr, n: Int32, what: Int32,

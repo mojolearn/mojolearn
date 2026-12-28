@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 779105586499933112LL
+#define MOJOLEARN_SCHEMA_HASH 244640641201302827LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -54,12 +54,15 @@
 #define MOJOLEARN_NOTICE_GEE_PROJECTION 55
 #define MOJOLEARN_NOTICE_GLASSO_CUT 39
 #define MOJOLEARN_NOTICE_GRAM_RECOMPUTED 36
+#define MOJOLEARN_NOTICE_HDBSCAN_MISSING 57
 #define MOJOLEARN_NOTICE_HOST_RAN 50
 #define MOJOLEARN_NOTICE_ICA_SMALL_VALUES 44
 #define MOJOLEARN_NOTICE_LARS_CV_GRAM 52
 #define MOJOLEARN_NOTICE_MAX_ITER_REACHED 41
 #define MOJOLEARN_NOTICE_NLME_QUEUE 51
 #define MOJOLEARN_NOTICE_NMF_NNDSVD_ZEROS 42
+#define MOJOLEARN_NOTICE_NOT_SYMMETRIC 56
+#define MOJOLEARN_NOTICE_PROBA_SUM 58
 #define MOJOLEARN_NOTICE_RIDGE_POSITIVE_CUT 34
 #define MOJOLEARN_NOTICE_SCORE_UNWEIGHTED 54
 #define MOJOLEARN_NOTICE_WARM_BALANCED 33
@@ -4560,7 +4563,7 @@
  *   random_state               number                 fit       default 0
  *   resolution                 number                 fit_xy    default 1.0
  *   label_order                enum                   fit_xy    default "first"
- *   directed                   truthy                 fit_xy    default null
+ *   directed                   union                  fit_xy    default null
  *   use_weights                truthy                 fit_xy    default true
  *   numeric_mode               mode                   fit       default null
  *   device                     device                 construct default null
@@ -4602,8 +4605,8 @@
 #define MOJOLEARN_EST_PHENOGRAPH_MODES 3
 /* PhenoGraph parameters:
  *   clustering_algo            enum                   fit       default "louvain"
- *   directed                   refuse_unless_default  fit       default false
- *   jaccard                    refuse_unless_default  fit       default true
+ *   directed                   truthy                 fit       default false
+ *   jaccard                    truthy                 fit       default true
  *   primary_metric             enum                   fit       default "euclidean"
  *   nn_method                  enum                   fit       default "kdtree"
  *   prune                      truthy                 fit       default false
@@ -4645,8 +4648,8 @@
  *   alpha                      number                 fit_data  default 1.0
  *   cluster_selection_epsilon  number                 fit_data  default 0.0
  *   prediction_data            truthy                 fit_data  default false
- *   metric_params              hook                   fit_data  default null
  *   algorithm                  enum                   fit_data  default "auto"
+ *   metric_params              hook                   fit_data  default null
  *   leaf_size                  number                 fit_data  default 40
  *   n_jobs                     ignored                fit_data  default null
  *   store_centers              enum                   fit_data  default null
@@ -5469,7 +5472,7 @@
  *   encode_bytes       MOJOLEARN_OP_PREDICT query 1 admit (data[], *, text=null, *, allow_special=true) -> (ids I64)
  *   decode             MOJOLEARN_OP_PREDICT query 2 admit (ids[], *, errors="replace") -> (text U8)
  *   decode_bytes       MOJOLEARN_OP_PREDICT query 3 admit (ids[]) -> (data U8)
- *   pretokenize        MOJOLEARN_OP_PREDICT query 4 admit (data[], *, text=null) -> (bytes U8)
+ *   pretokenize        MOJOLEARN_OP_PREDICT query 4 admit (data[], *, text=null) -> (bytes U8, offsets I64)
  *   encode_batch       MOJOLEARN_OP_PREDICT query 5 admit (, *, texts=null, *, add_special_tokens=true, *, allow_special=true) -> (ids I64, counts I64)
  *   decode_batch       MOJOLEARN_OP_PREDICT query 6 admit (, *, batch=null, *, errors="replace") -> (data U8, lengths I64)
  * Tokenizer attributes:
@@ -5768,7 +5771,7 @@
  *   penalty                    enum                   fit       default "deprecated"
  *   solver                     enum                   fit       default "lbfgs"
  *   dual                       refuse_unless_default  fit       default false
- *   intercept_scaling          ignored                fit       default 1
+ *   intercept_scaling          number                 fit       default 1
  *   random_state               ignored                fit       default null
  *   verbose                    ignored                fit       default 0
  *   warm_start                 truthy                 fit       default false
@@ -7973,7 +7976,7 @@
  *   in_channels                number                 construct default null
  *   out_channels               number                 construct default null
  *   improved                   truthy                 construct default false
- *   add_self_loops             truthy                 construct default true
+ *   add_self_loops             union                  construct default null
  *   normalize                  truthy                 construct default true
  *   bias                       truthy                 construct default true
  *   random_state               number                 construct default null
@@ -9218,7 +9221,7 @@
  *   mamba3_block       MOJOLEARN_OP_TRANSFORM query 75 () -> self
  *   transformer_block  MOJOLEARN_OP_TRANSFORM query 76 (, *, n_heads=null, *, intermediate_size=null, *, n_kv_heads=null, *, window=0, *, rope_theta=10000.0, *, rope_dim=null, *, rope_scaling=null, *, qkv_bias=false, *, o_bias=false, *, norm="rmsnorm", *, norm_eps=1e-06, *, norm_bias=false, *, mlp="swiglu", *, mlp_bias=false, *, qk_norm=false, *, attn_softcap=null) -> self
  *   moe                MOJOLEARN_OP_TRANSFORM query 77 (, *, intermediate_size=null, *, num_experts=8, *, top_k=2, *, norm_topk_prob=true, *, hidden_act="silu") -> self
- *   gcn_conv           MOJOLEARN_OP_TRANSFORM query 78 (, *, out_channels=null, *, improved=false, *, add_self_loops=true, *, normalize=true, *, bias=true) -> self
+ *   gcn_conv           MOJOLEARN_OP_TRANSFORM query 78 (, *, out_channels=null, *, improved=false, *, add_self_loops=null, *, normalize=true, *, bias=true) -> self
  *   sage_conv          MOJOLEARN_OP_TRANSFORM query 79 (, *, out_channels=null, *, bias=true) -> self
  *   gat_conv           MOJOLEARN_OP_TRANSFORM query 80 (, *, out_channels=null, *, heads=1, *, concat=true, *, negative_slope=0.2, *, add_self_loops=true, *, bias=true) -> self
  *   gin_conv           MOJOLEARN_OP_TRANSFORM query 81 (, *, hidden_channels=null, *, out_channels=null, *, eps=0.0) -> self

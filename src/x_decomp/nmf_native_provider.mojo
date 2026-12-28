@@ -18,10 +18,7 @@ from x_decomp.nmf_native_api import (
 from x_decomp.nmf_batch_owner import nmf_batch_owner_run
 
 
-def _nmf_pointer(address: Int) raises -> F32Ptr:
-    if address == 0:
-        raise Error("x_decomp: null float32 buffer address")
-    return F32Ptr(unsafe_from_address=address)
+from x_decomp.request_floats import xd_dimension as _nmf_dimension, xd_f32 as _nmf_pointer
 
 
 def _nmf_source_pool[RES: Bool](address: Int) raises -> Int:
@@ -40,11 +37,6 @@ def _nmf_host_source(address: Int) raises -> F32Ptr:
     if address < 0:
         return F32Ptr(unsafe_from_address=Int(0))
     return _nmf_pointer(address)
-
-
-def _nmf_dimension(value: Int) raises:
-    if value < 0 or value > 2147483647:
-        raise Error("x_decomp: dimension out of range")
 
 
 struct NMFProviderKernels[E: Exec, D: RDev, RES: Bool, X: DecompDev](NMFNativeKernels):

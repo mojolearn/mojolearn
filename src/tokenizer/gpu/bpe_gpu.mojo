@@ -152,9 +152,7 @@ comptime T_LONG: Int = 3
 # ------------------------------------------------------------------ device helpers
 
 
-@always_inline
-def _gtid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _gtid
 
 
 @always_inline

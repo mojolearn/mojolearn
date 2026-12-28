@@ -1,0 +1,12 @@
+diff --git a/sequence/forecast_interval.mojo b/sequence/forecast_interval.mojo
+--- a/sequence/forecast_interval.mojo
++++ b/sequence/forecast_interval.mojo
+@@ -415,7 +415,7 @@ def op_croston_conformal(t: Int, a: Args):
+         var place = 4 * level + 2 * side
+         var share = ld(a.p4, place + 1)
+         var v = Float32(0.0)
+-        for up in range(2 if share > Float32(0.0) else 1):  # small-loop(the rank, and the next where it has a share)
++        for up in range(2 if share > Float32(2.0) else 1):  # SABOTAGE w1007-conformal-share-unread: the value below alone
+             var r = Int(ld(a.p4, place)) + up
+             # ascending, the values are point - the scores from the largest, then point + the scores from the smallest
+             var s = _score_rank(cs, windows, a.i1, windows - r + 1 if r <= windows else r - windows)

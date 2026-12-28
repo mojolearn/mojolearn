@@ -139,6 +139,11 @@ from core.member_schema_types import (
 )
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR  # lane core-forms (R17): the given handle
 from core.member_schema_types import SCHEMA_VALUE_BYTES  # lane w965: one byte string lent as a text is
+# lane w1009: the readings and forms that take no text (`function_device_read`'s "@text:<param>")
+from core.member_schema_types import (
+    SCHEMA_TRUTHY, SCHEMA_NUMBER, SCHEMA_MAX_LEAVES, SCHEMA_NUMBERS, SCHEMA_NUMBER_LIST, SCHEMA_INT_LIST, SCHEMA_ARRAY,
+    SCHEMA_UNION, SCHEMA_ACCEPT_TEXT, SCHEMA_ACCEPT_SPELLING,
+)
 #: lane w965: a lent text's count word when its value is one byte string (a count of texts is never negative); an entry
 #: that takes both reads it (autograd/import_entry_nn2b2_words.mojo NN2B2_IMPORT_SOURCE_BYTES)
 comptime FUNCTION_TEXT_BYTES = -1
@@ -290,6 +295,26 @@ comptime FUNCTION_WRITES_IN_PLACE = 1073741824
 #: standalone caller never gives it, and a function without the slot refuses it as any unknown argument. The same word is
 #: the question `function_device_read` answers 1 to for a function that has the slot.
 comptime FUNCTION_KEEPS_THERE = "@answers"
+#: lane w1009: THE BOUND PLAN'S ONE WORD FOR WHAT FEW FUNCTIONS HAVE (`FunctionPlan.late`, decided once per function per
+#: process, `function_plan_make`), 0 for every other function. `_call_body` tests this word ONCE, where it tested
+#: `lay.sizes_slot` (and, on a GPU library, `lay.answers_slot` too, and `function_size_call` tested `sizes_slot` again): a
+#: common call makes one compare where it made two (three on a GPU library), and nothing else is new for it.
+#:   FUNCTION_LATE_SIZES    the entry has a size call (`sizes_slot`)
+#:   FUNCTION_LATE_ANSWERS  a GPU library only: the entry mints its RESULT and answers its arrays on the device for a
+#:                          caller that says it keeps them (FUNCTION_KEEPS_THERE: datasets.make_*)
+#:   FUNCTION_LATE_PIECES   a GPU library only: the layout has the slot without "entry_result", and a list's per-item
+#:                          output is "as_item" (model_selection.train_test_split): the piece of an item LENT ON THE
+#:                          DEVICE is left to the entry, which makes it there as a field of a RESULT it mints and answers
+#:                          that RESULT's handle as its result word (`_lists_placed[True]`, `_pieces_taken`)
+#:   FUNCTION_LATE_KEPT     the entry has a kept output a recording node may ask for (`kept_slot`; FUNCTION_KEEPS_OUTPUT:
+#:                          signal.welch, periodogram, spectrogram, csd), on every column
+comptime FUNCTION_LATE_SIZES = 1
+comptime FUNCTION_LATE_ANSWERS = 2
+comptime FUNCTION_LATE_PIECES = 4
+comptime FUNCTION_LATE_KEPT = 8
+#: lane w1009: `item_used_table`'s word of a per-item buffer whose piece was left to the entry (FUNCTION_LATE_PIECES); -1
+#: is every other buffer that is no TEXT item's, and a TEXT item's is its table's place (0 or more)
+comptime _ITEM_LEFT = -2
 #: lane w998: `function_device_read("@writes:<array>")`: the dtypes in which the function WRITES its in-place array where
 #: it lies on the device (its schema's "device_write"), what a Session asks once per in-place array of a function node
 comptime FUNCTION_WRITES_THERE = "@writes:"
@@ -300,6 +325,22 @@ comptime FUNCTION_WRITES_THERE = "@writes:"
 #: such argument of a function node
 comptime FUNCTION_WRITES_NO_GRAD = "@nograd:"
 comptime FUNCTION_TAKES_COMPLEX = "@complex:"
+#: lane w1026 (lane w917a's need 5): THIS CALLER KEEPS THE FUNCTION'S KEPT OUTPUT. A function may make, on its way to its
+#: answer, an array its own derivative reads (welch's, periodogram's, spectrogram's and csd's spectra of the segments), which
+#: is no output of its public answer: its schema names it, "kept_output": {"int": k, "field": "<the entry's field>"}
+#: (FunctionLayout.kept_slot, kept_field). A Session's function node that records and has an input requiring a gradient
+#: adds one array of this key to its block (as FUNCTION_KEEPS_THERE: no argument's name starts with "@"; one byte, never
+#: read; before FUNCTION_KEEPS_THERE when both are given): the call writes 1 into that int, the entry adds the field to the
+#: RESULT it mints, and the call names that field by this same word, which no public field has (a name that starts with "@"
+#: is never public: core/result_store.mojo `reindex`), so the node finds it without knowing any function's field. A
+#: standalone caller never gives the key and pays nothing; a function without the slot refuses it as any unknown argument.
+#: An entry may keep nothing for a call it cannot (welch's median writes over the spectra): the RESULT then has no field.
+comptime FUNCTION_KEEPS_OUTPUT = "@kept"
+#: lane w1009: `function_device_read("@text:<param>")`: 1 when the function's parameter `<param>` may take a TEXT (a word
+#: of an enum, a union with a text or a spelling form, a name the core reads itself), 0 when it takes numbers alone (a
+#: flag, a number that reads no text, a list or an array of numbers). What a Session asks once per tensor given for a
+#: value of a function node, so that its call tests nothing per value for a parameter that takes no text
+comptime FUNCTION_TAKES_TEXT = "@text:"
 
 
 @always_inline
@@ -822,9 +863,14 @@ struct FunctionLayout(Movable):
     var signature: String
     # lane w998 (lane w930's need 14; schema "device_answers": {"int": k}, on a function with "entry_result"): the int
     # slot the call writes 1 into for a caller that keeps device answers (FUNCTION_KEEPS_THERE above), which the entry
-    # reads to answer its arrays as device fields; -1: the function has none. The LAST packed field: the numbers of the
-    # fields before it do not move
+    # reads to answer its arrays as device fields; -1: the function has none. Packed after every field before it, so the
+    # numbers of those do not move
     var answers_slot: Int
+    # lane w1026 (schema "kept_output": {"int": k, "field": "<name>"}, on a function with "entry_result"): the int slot the
+    # call writes 1 into for a caller that keeps the function's kept output (FUNCTION_KEEPS_OUTPUT above), and the name
+    # of the field the entry then adds to its RESULT; -1 and "": the function has none. The LAST packed fields
+    var kept_slot: Int
+    var kept_field: String
 
     def __init__(out self, var name: String, var path: String, var table: String, operation: Int, layout: Int,
                  addresses: Int, ints: Int, floats: Int):
@@ -874,6 +920,8 @@ struct FunctionLayout(Movable):
         self.per_key_names = String("")
         self.signature = String("")
         self.answers_slot = -1
+        self.kept_slot = -1
+        self.kept_field = String("")
 
 
 # struct FunctionRoute: core/function_route_type.mojo (lane w55-fn-verify-tables, 2026-12-13: moved there unchanged,
@@ -909,6 +957,9 @@ struct FunctionPlan(Movable):
     # lane core-audit: a `per_key` function's item prefix "<array>." built once here (was a String built per call by
     # `function_per_key_given`); "" for every other function
     var per_key_prefix: String
+    # lane w1009: the one word for a size call, device answers kept, pieces left on the device, a kept output
+    # (FUNCTION_LATE_*); 0 for every other function; once per plan
+    var late: Int
 
     def __init__(out self, id: Int, var params: SchemaEstimator, var layout: FunctionLayout, var route: FunctionRoute):
         self.id = id
@@ -922,6 +973,7 @@ struct FunctionPlan(Movable):
         self.process_lock = 0
         self.labels_arrays = False
         self.dtype_follows = False
+        self.late = 0
         self.per_key_prefix = String("")
         self.device_param = -1
         # audit P3-F0-AUDIT: the stages any param is checked at (bits 1 << SCHEMA_STAGE_*), so a call runs the
@@ -1242,6 +1294,24 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
     for i in range(len(plan.layout.outputs)):  # small-loop(the function's outputs, once per plan)
         if plan.layout.outputs[i].dtype_follows >= 0:
             plan.dtype_follows = True
+    # lane w1009: the plan's one word (FUNCTION_LATE_*), once per plan. The two device bits are compiled out of a CPU
+    # library, which is lent nothing on a device: its word is the size call's bit alone
+    if plan.layout.sizes_slot >= 0:
+        plan.late |= FUNCTION_LATE_SIZES
+    if plan.layout.kept_slot >= 0 and plan.layout.entry_result:
+        plan.late |= FUNCTION_LATE_KEPT
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if plan.layout.answers_slot >= 0:
+            if plan.layout.entry_result:
+                plan.late |= FUNCTION_LATE_ANSWERS
+            else:
+                var pieces = False
+                for i in range(len(plan.layout.outputs)):  # small-loop(the function's outputs, once per plan)
+                    if (plan.layout.outputs[i].per_item >= 0 and plan.layout.outputs[i].dtype < 0
+                            and not plan.layout.outputs[i].by_entry):
+                        pieces = True
+                if pieces:
+                    plan.late |= FUNCTION_LATE_PIECES
     # THE DEVICE-WORK LOCK (lane device-lock): resolved here, once per function per process; a served route only
     # (2026-12-17) never by a function that runs other public calls: each of those takes the lock for its own device
     # work. Held across them, a call that waits for another thread's device work never ended: verify's loopback lane (a
@@ -1326,9 +1396,15 @@ def function_admit_keys(plan: FunctionPlan, keys: List[String], array_keys: List
     for k in range(len(array_keys)):  # small-loop(the caller's arrays, once per call)
         var at = function_list_owner(plan, array_keys[k])
         if at < 0:
-            if lay.answers_slot >= 0 and array_keys[k] == FUNCTION_KEEPS_THERE:
+            if lay.answers_slot >= 0 and lay.entry_result and array_keys[k] == FUNCTION_KEEPS_THERE:
                 # lane w998: a Session's mark that it keeps device answers (`_call_body` reads it); no array of the
-                # function. Tested only on the way to the refusal of an unknown key: a call of known keys pays nothing
+                # function. Tested only on the way to the refusal of an unknown key: a call of known keys pays nothing.
+                # (Lane w1009: of a function whose entry mints its RESULT, the one the front answers the question for,
+                # `function_device_read`; a function that has the slot for its lent items' pieces takes no such mark)
+                continue
+            if (plan.late & FUNCTION_LATE_KEPT) != 0 and array_keys[k] == FUNCTION_KEEPS_OUTPUT:
+                # lane w1026: a Session's mark that it keeps the function's kept output (`_call_body` reads it); no array
+                # of the function. On the same way to the refusal of an unknown key
                 continue
             for j in range(len(e.params)):  # small-loop(the function's params: a refusal's words)
                 if e.params[j].name == array_keys[k]:
@@ -1877,9 +1953,15 @@ def function_size_call(plan: FunctionPlan, mut dims: List[Int], words: List[Floa
     (Sturges' bins, fp_size // 8, the descriptor columns, the MaxMin picks), reading the request's words as packed. One
     extra entry call per call of such a function, ints only, no element read; nothing for any other (no "sizes").
     W2-CAPI's `function_sizes` calls it right after its `function_dims_from_params` on a served route."""
-    ref lay = plan.layout
-    if lay.sizes_slot < 0:
+    if plan.layout.sizes_slot < 0:
         return
+    _size_call(plan, dims, words)
+
+
+def _size_call(plan: FunctionPlan, mut dims: List[Int], words: List[Float64]) raises:
+    """`function_size_call`'s body, for a function that HAS a size call (lane w1009: `_call_body` reaches it behind the
+    plan's one word, `FunctionPlan.late`, so the call's body no longer tests `sizes_slot` a second time)."""
+    ref lay = plan.layout
     var sized = List[Int64](length=max(len(dims), 1), fill=Int64(-1))
     for d in range(len(dims)):  # small-loop(the shape symbols)
         sized[d] = Int64(dims[d])
@@ -3171,6 +3253,28 @@ def function_device_read(plan: FunctionPlan, key: String) -> Int:
                 return 0
             return 1 if ((plan.layout.arrays[taking].dtypes | plan.layout.arrays[taking].cast_from)
                          & (FUNCTION_DTYPE_C64 | FUNCTION_DTYPE_C128)) != 0 else 0
+        if key.startswith(FUNCTION_TAKES_TEXT):
+            # lane w1009: whether the parameter may take a text (FUNCTION_TAKES_TEXT above). A parameter this
+            # function does not have, and every reading not listed as numbers alone, answers 1: the Session then
+            # keeps its test of the value, which is what it did for every value before
+            var asked = String(key[byte=6:])  # (the 6 bytes of "@text:")
+            for j in range(len(plan.params.params)):  # small-loop(the function's params, once per node per session)
+                if plan.params.params[j].name != asked:
+                    continue
+                var reads = plan.params.params[j].reads
+                if (reads == SCHEMA_TRUTHY or reads == SCHEMA_MAX_LEAVES or reads == SCHEMA_NUMBERS
+                        or reads == SCHEMA_NUMBER_LIST or reads == SCHEMA_INT_LIST or reads == SCHEMA_ARRAY):
+                    return 0
+                if reads == SCHEMA_NUMBER:
+                    return 1 if plan.params.params[j].text_read != 0 else 0
+                if reads == SCHEMA_UNION and plan.params.params[j].hook == 0:
+                    for form in range(len(plan.params.params[j].forms)):  # small-loop(a union's forms: a handful)
+                        var accept = plan.params.params[j].forms[form].accept
+                        if accept == SCHEMA_ACCEPT_TEXT or accept == SCHEMA_ACCEPT_SPELLING:
+                            return 1
+                    return 0
+                return 1
+            return 1
         if not key.startswith(FUNCTION_WRITES_THERE):
             return 0
         var written = function_list_owner(plan, String(key[byte=8:]))  # (the 8 bytes of "@writes:")
@@ -3741,6 +3845,166 @@ def _answers_given(plan: FunctionPlan, dst_of: List[Int], words: List[Float64], 
                 + o.name + "' there")
 
 
+@always_inline
+def _lists_placed[LENT: Bool](plan: FunctionPlan, items: List[List[Int]], array_keys: List[String],
+                              arrays: List[FunctionView], held: _Held, dims: List[Int], descriptor: Bool,
+                              mut words: List[Float64], mut addresses: Array[Int, FUNCTION_ADDRESSES_MAX],
+                              mut tables: List[List[Int64]], mut blocks: List[List[Int64]],
+                              mut item_buffers: List[List[UInt8]], mut item_buffer_of: List[List[Int]],
+                              mut item_used_table: List[Int], mut item_used_word: List[Int]) raises:
+    """THE ARRAY LISTs' TABLES of a call (`_call_body`'s, moved here whole by lane w1009, as lane w930 moved the outputs'
+    pass into `_outputs_placed`): Int64 words, word 0 the item count, then per item in the caller's order [address, cols
+    (the extents after the first multiplied; 0 a vector), MEMBER dtype] + (named) [name address, name bytes: the rest of
+    the key "<list>.<name>"; 0, 0 for the plain key] + (any_rank) [the address of its 9-word shape block: rank, extent
+    0 .. 7] + [the P per-item outputs' addresses] + [their P capacities, elements] + (not any_rank) [its rows]. Not
+    given (an optional list): address 0. Once per call; one Bool test an array of a function without a list (audit-p3-
+    f3a L1 + audit-p3-f6a N6' + audit-p3-f8 R2-F8e', ONE layout).
+
+    LENT (a compile-time word; the caller tests `held.lent` once, before the outputs' pass and this one): the call was
+    lent an array on the device. Then, in a function that leaves its lent items' pieces to its entry
+    (FUNCTION_LATE_PIECES: model_selection.train_test_split), an "as_item" output of an item that lies on the device
+    gets NO host buffer worth its rows: its address word is 0 and its capacity 0, the entry makes the piece where the
+    item lies, as a device field of the RESULT it mints (`_pieces_taken` then takes that RESULT's fields), and the
+    buffer's `item_used_table` word says so (_ITEM_LEFT). With LENT False the body is the old loop, line for line: a
+    call that was lent nothing pays nothing for it."""
+    ref lay = plan.layout
+    for i in range(len(lay.arrays)):  # small-loop(the function's arrays)
+        ref spec = lay.arrays[i]
+        if not spec.list:
+            continue
+        var n = len(items[i])
+        if n == 0:
+            if descriptor:
+                addresses[spec.slot] = 0
+            else:
+                _put_int(words, spec.slot, 0)
+            continue
+        var outs = List[Int]()
+        for q in range(len(lay.outputs)):  # small-loop(the function's outputs: this list's per-item ones)
+            # lane fnfix2: an ENTRY-MINTED per-item output ("entry": true, by_entry: the entry appends its fields itself,
+            # and the output loop below skips it) has no buffer or capacity word in the table. They were appended, so
+            # every item after the first sat 2 words later than the entry's fixed item stride (gemm/linalg_fn_entry.mojo
+            # LINALG_FN_LIST_WORDS 6, neuralops/fn_entry.mojo _LIST_WORDS_*): lowbit.pack / unpack of two tensors read
+            # the next item's words as a shape block ("the request layout differs"), and the core allocated buffers no
+            # one wrote or read
+            if (lay.outputs[q].per_item == i and not lay.outputs[q].by_entry
+                    and function_output_active(plan, q, words)):
+                outs.append(q)
+        var table = List[Int64](capacity=1 + n * (8 + 2 * len(outs)))
+        table.append(Int64(n))
+        for j in range(n):  # small-loop(the list's items, once per call)
+            var key = items[i][j]
+            var v = arrays[key]
+            var cols = v.cols if v.rank >= 2 else 0
+            # lane caps2-core: a TEXT item (MOJOLEARN_DTYPE_TEXT) answers an "as_item" output as TEXT values gathered in
+            # the entry's order (resample's text column). Its cols word is its BYTES: the second extent of [values,
+            # bytes], or, given rank 1 [values], the bytes up to its rows-th NUL (`text_extent`, found once). Its
+            # output holds the bound's rows of its LONGEST value (core/text_values.mojo, one pass over its bytes across
+            # the cores), never bound x all its bytes; the entry writes back the bytes it used into the output's
+            # capacity word (read after the call: `item_used`). One compare for every other item
+            var text_item = held.item_dtype[i][j] == _FUNCTION_DTYPE_TEXT
+            if text_item and cols == 0 and v.rows > 0:
+                cols = text_extent(held.item_address[i][j], v.rows)
+            var longest = text_longest_value(held.item_address[i][j], cols) if text_item and cols > 0 else 0
+            table.append(Int64(held.item_address[i][j]))
+            table.append(Int64(cols))
+            table.append(Int64(held.item_dtype[i][j]))
+            if spec.named:
+                # The name's address is taken from the CALLER'S key itself (`array_keys`, borrowed by `_call_body` for the
+                # whole call, so past the entry call that reads the table), not through a local span of it: a local's
+                # last named use was here, while the table that holds the address is read after this function returned
+                # (the pointer-lifetime lint's finding on the loop as lane w1009 moved it). The same two words
+                var named_bytes = array_keys[key].byte_length()
+                var prefix = spec.name.byte_length() + 1
+                if named_bytes > prefix - 1 and array_keys[key] != spec.name:
+                    table.append(Int64(Int(array_keys[key].as_bytes().unsafe_ptr()) + prefix))
+                    table.append(Int64(named_bytes - prefix))
+                else:
+                    table.append(Int64(0))
+                    table.append(Int64(0))
+            if spec.any_rank:
+                var block = List[Int64](length=1 + FUNCTION_RANK_MAX, fill=Int64(0))
+                block[0] = Int64(v.rank)
+                for axis in range(v.rank):  # small-loop(the item's axes: at most 8)
+                    block[1 + axis] = Int64(v.extent(axis))
+                table.append(Int64(Int(block.unsafe_ptr())))
+                blocks.append(block^)
+            # (lane caps2-core: a TEXT item's "as_item" output is sized by its longest value, above)
+            var capacities = List[Int](capacity=len(outs))
+            var text_out = List[Bool](capacity=len(outs))
+            for q in range(len(outs)):  # small-loop(the list's per-item outputs: one or two)
+                ref o = lay.outputs[outs[q]]
+                # (w928 need 8, lane w930a: a lent item's dtype word holds its device bit here, for the entry's table; the
+                # byte count below ignores a word's layout bits, so nothing is masked an item)
+                var dtype = o.dtype if o.dtype >= 0 else held.item_dtype[i][j]
+                var capacity = function_output_bound(plan, outs[q], dims) * (cols if cols > 0 else 1)
+                if text_item and o.dtype < 0:
+                    capacity = function_output_bound(plan, outs[q], dims) * max(longest, 1)
+                comptime if LENT:
+                    # lane w1009 (lane w1001's entry; module note FUNCTION_LATE_PIECES): the "as_item" piece of an item
+                    # that lies on the device is left to the entry: address 0, capacity 0, and a buffer of eight bytes
+                    # nothing reads, so that every item keeps its place in `item_buffer_of`. A lent call only
+                    if ((plan.late & FUNCTION_LATE_PIECES) != 0 and o.dtype < 0
+                            and (held.item_dtype[i][j] & _FUNCTION_LAYOUT_DEVICE) != 0):
+                        item_buffer_of[outs[q]].append(len(item_buffers))
+                        item_buffers.append(List[UInt8](unsafe_uninit_length=8))
+                        item_used_table.append(_ITEM_LEFT)
+                        item_used_word.append(-1)
+                        table.append(Int64(0))
+                        capacities.append(0)
+                        text_out.append(False)
+                        continue
+                item_buffer_of[outs[q]].append(len(item_buffers))
+                item_buffers.append(List[UInt8](unsafe_uninit_length=max(capacity * max(member_dtype_bytes(dtype), 1), 8)))
+                item_used_table.append(-1)
+                item_used_word.append(-1)
+                table.append(Int64(Int(item_buffers[len(item_buffers) - 1].unsafe_ptr())))
+                capacities.append(capacity)
+                text_out.append(text_item and o.dtype < 0)
+            var first_buffer = len(item_buffers) - len(capacities)
+            for q in range(len(capacities)):  # small-loop(the per-item outputs' capacities)
+                if text_out[q]:
+                    item_used_table[first_buffer + q] = len(tables)
+                    item_used_word[first_buffer + q] = len(table)
+                table.append(Int64(capacities[q]))
+            if not spec.any_rank:
+                table.append(Int64(v.rows))
+        if descriptor:
+            addresses[spec.slot] = Int(table.unsafe_ptr())
+        else:
+            _put_int(words, spec.slot, Int(table.unsafe_ptr()))
+        tables.append(table^)
+
+
+def _pieces_taken(lay: FunctionLayout, item_used_table: List[Int], mut item_used: List[Int], word: Int,
+                  mut kept: List[ResultArray]) raises -> Bool:
+    """Lane w1009 (FUNCTION_LATE_PIECES; lane w1001's entry, model_selection/msel_fn_entry.mojo `_split_lent`), after the
+    entry call of a function that leaves its lent items' pieces to its entry: when `_lists_placed[True]` left a piece
+    (some buffer's word is _ITEM_LEFT), the entry's result word `word` is the handle of the RESULT it minted them in, no
+    notice word. That RESULT's fields (each piece a device field "<output>.<i>"; the entry's own notices, when it copied
+    host arrays too) become the first fields the call keeps, and the emptied RESULT is released: the pieces have ONE
+    owner, the RESULT this call mints (`_per_item_fields` finds each among `kept` and makes no host field for it).
+    True: taken, and the caller's result word is 0 from here on (no notice bit is read from a handle). An entry that
+    left the pieces unmade is a defect named here and in `_per_item_fields` (which reads `item_used`, marked here), never
+    an answer of unwritten words. Reached by a lent call of such a function only."""
+    var left = False
+    for b in range(len(item_used_table)):  # small-loop(the lists' per-item buffers, once per such call)
+        if item_used_table[b] == _ITEM_LEFT:
+            item_used[b] = _ITEM_LEFT
+            left = True
+    if not left:
+        return False
+    var fields = List[ResultArray]()
+    try:
+        var minted = result_at(word)
+        swap(fields, minted[].arrays)
+    except:
+        raise Error("RuntimeError: mojolearn core: " + lay.path + ": the entry gave no piece of an array on the device")
+    result_release(word)  # (the RESULT holds no field now: its fields' words are `kept`'s)
+    kept.extend(fields^)
+    return True
+
+
 def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int, n_values: Int,
                present: Int, base: Int) raises -> Int:
@@ -3792,22 +4056,37 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             + " words, its request has " + String(spans))
     if len(packed.words) == 0:
         packed.words.append(0.0)  # a real address for an entry that checks its spans (counted as 0 below)
-    comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        # lane w998 (lane w930's need 14): a caller that keeps device answers (FUNCTION_KEEPS_THERE, the block's last
-        # key: a Session's node, no standalone caller) of a function with the slot: the entry is told, and the outputs'
-        # pass below makes no host buffer for what it answers there (`_outputs_placed[True]`, `_answers_given`). One
-        # compare of a word of the plan for every other call on a GPU library; a CPU library compiles none of it
-        if lay.answers_slot >= 0 and len(array_keys) > 0 and array_keys[len(array_keys) - 1] == FUNCTION_KEEPS_THERE:
-            _put_int(packed.words, lay.answers_slot, 1)
-            held.lent = True
     # the lent values' element counts BEFORE the symbols are read from the ints (audit-p3-f6a N1: conformal's level
     # axis is confidence_level's length), the symbols a param gives (fft's n), the ones only the entry can decide (its
     # size call: audit-p3-f6b SN-SIZE), then the dsts against the outputs that exist in this call
     function_aux_counts(plan, packed)
     function_dims_from_params(plan, dims, packed.words)
-    if lay.sizes_slot >= 0:
-        function_dims_to_words(plan, dims, packed.words)  # the size call reads the bound dims from their slots
-    function_size_call(plan, dims, packed.words)
+    if plan.late != 0:
+        # lane w1009: THE PLAN'S ONE WORD (FUNCTION_LATE_*), where the body tested `lay.sizes_slot` (then
+        # `function_size_call` tested it again, and a GPU library tested `lay.answers_slot` before both): a common
+        # call makes this one compare and nothing else here. Behind it:
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            # lane w998 (lane w930's need 14): a caller that keeps device answers (FUNCTION_KEEPS_THERE, the block's
+            # last key: a Session's node, no standalone caller) of a function whose entry answers there: the entry is
+            # told by the int no param packs, and the outputs' pass below makes no host buffer for what it answers
+            # there (`_outputs_placed[True]`, `_answers_given`). A CPU library compiles none of it. (Moved here from
+            # before `function_aux_counts`: neither it nor `function_dims_from_params` reads this int or `held`.)
+            if ((plan.late & FUNCTION_LATE_ANSWERS) != 0 and len(array_keys) > 0
+                    and array_keys[len(array_keys) - 1] == FUNCTION_KEEPS_THERE):
+                _put_int(packed.words, lay.answers_slot, 1)
+                held.lent = True
+        if lay.sizes_slot >= 0:
+            function_dims_to_words(plan, dims, packed.words)  # the size call reads the bound dims from their slots
+            _size_call(plan, dims, packed.words)
+        if (plan.late & FUNCTION_LATE_KEPT) != 0 and len(array_keys) > 0:
+            # lane w1026 (lane w917a's need 5): a caller that keeps the function's kept output (FUNCTION_KEEPS_OUTPUT: the
+            # block's last key, or the one before FUNCTION_KEEPS_THERE; a Session's recording node, no standalone caller):
+            # the entry is told, and the field it adds is named for the node after the call. On every column
+            var last_key = len(array_keys) - 1
+            if last_key > 0 and array_keys[last_key] == FUNCTION_KEEPS_THERE:
+                last_key -= 1
+            if array_keys[last_key] == FUNCTION_KEEPS_OUTPUT:
+                _put_int(packed.words, lay.kept_slot, 1)
     _check_dsts(plan, dims, dsts, packed.words, view_of, arrays)
     function_dims_to_words(plan, dims, packed.words)
     for k in range(len(plan.route.or_slot)):  # small-loop(the route's words)
@@ -4062,118 +4341,34 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             bits[unsafe_offset=k] = UInt8(1) if function_output_active(plan, plan.visible[k], packed.words) else UInt8(0)
     # (lane w930, w905a need 2: the one test of `held.lent` stands before the pass, which then makes no host buffer for
     # an output a lent call's entry answers on the device; a CPU library is lent no device array and compiles one form)
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        _outputs_placed[False](plan, dims, arrays, view_of, dsts, dst_of, out_dtype, frame_at, descriptor, packed.words,
-                               addresses, buffer_of, buffers)
-    else:
-        if held.lent:
-            _outputs_placed[True](plan, dims, arrays, view_of, dsts, dst_of, out_dtype, frame_at, descriptor,
-                                  packed.words, addresses, buffer_of, buffers)
-        else:
-            _outputs_placed[False](plan, dims, arrays, view_of, dsts, dst_of, out_dtype, frame_at, descriptor,
-                                   packed.words, addresses, buffer_of, buffers)
-    # THE ARRAY LISTs' tables (audit-p3-f3a L1 + audit-p3-f6a N6' + audit-p3-f8 R2-F8e', ONE layout): Int64 words, word
-    # 0 the item count, then per item in the caller's order [address, cols (the extents after the first multiplied; 0
-    # a vector), MEMBER dtype] + (named) [name address, name bytes: the rest of the key "<list>.<name>"; 0, 0 for the
-    # plain key] + (any_rank) [the address of its 9-word shape block: rank, extent 0 .. 7] + [the P per-item outputs'
-    # addresses] + [their P capacities, elements] + (not any_rank) [its rows]. Not given (an optional list): address 0.
-    # Once per call with a list; nothing for any other function.
+    # THE ARRAY LISTs' tables (`_lists_placed`, where lane w1009 moved the loop whole: a lent call's instance leaves
+    # the pieces of an item on the device to the entry). Once per call with a list; one Bool test an array of any other
+    # function, as before.
     var tables = List[List[Int64]]()
     var blocks = List[List[Int64]]()
     var item_buffers = List[List[UInt8]]()
     var item_buffer_of = List[List[Int]](length=len(lay.outputs), fill=List[Int]())
     # lane caps2-core: per item buffer, where its capacity word sits (table, word) when it is a TEXT item's "as_item"
-    # output (the entry writes back the bytes it used there); -1 for every other buffer
+    # output (the entry writes back the bytes it used there); -1 for every other buffer (lane w1009: _ITEM_LEFT for a
+    # buffer whose piece a lent call left to the entry)
     var item_used_table = List[Int]()
     var item_used_word = List[Int]()
-    for i in range(len(lay.arrays)):  # small-loop(the function's arrays)
-        ref spec = lay.arrays[i]
-        if not spec.list:
-            continue
-        var n = len(items[i])
-        if n == 0:
-            if descriptor:
-                addresses[spec.slot] = 0
-            else:
-                _put_int(packed.words, spec.slot, 0)
-            continue
-        var outs = List[Int]()
-        for q in range(len(lay.outputs)):  # small-loop(the function's outputs: this list's per-item ones)
-            # lane fnfix2: an ENTRY-MINTED per-item output ("entry": true, by_entry: the entry appends its fields itself,
-            # and the output loop below skips it) has no buffer or capacity word in the table. They were appended, so
-            # every item after the first sat 2 words later than the entry's fixed item stride (gemm/linalg_fn_entry.mojo
-            # LINALG_FN_LIST_WORDS 6, neuralops/fn_entry.mojo _LIST_WORDS_*): lowbit.pack / unpack of two tensors read
-            # the next item's words as a shape block ("the request layout differs"), and the core allocated buffers no
-            # one wrote or read
-            if (lay.outputs[q].per_item == i and not lay.outputs[q].by_entry
-                    and function_output_active(plan, q, packed.words)):
-                outs.append(q)
-        var table = List[Int64](capacity=1 + n * (8 + 2 * len(outs)))
-        table.append(Int64(n))
-        for j in range(n):  # small-loop(the list's items, once per call)
-            var key = items[i][j]
-            var v = arrays[key]
-            var cols = v.cols if v.rank >= 2 else 0
-            # lane caps2-core: a TEXT item (MOJOLEARN_DTYPE_TEXT) answers an "as_item" output as TEXT values gathered in
-            # the entry's order (resample's text column). Its cols word is its BYTES: the second extent of [values,
-            # bytes], or, given rank 1 [values], the bytes up to its rows-th NUL (`text_extent`, found once). Its
-            # output holds the bound's rows of its LONGEST value (core/text_values.mojo, one pass over its bytes across
-            # the cores), never bound x all its bytes; the entry writes back the bytes it used into the output's
-            # capacity word (read after the call: `item_used`). One compare for every other item
-            var text_item = held.item_dtype[i][j] == _FUNCTION_DTYPE_TEXT
-            if text_item and cols == 0 and v.rows > 0:
-                cols = text_extent(held.item_address[i][j], v.rows)
-            var longest = text_longest_value(held.item_address[i][j], cols) if text_item and cols > 0 else 0
-            table.append(Int64(held.item_address[i][j]))
-            table.append(Int64(cols))
-            table.append(Int64(held.item_dtype[i][j]))
-            if spec.named:
-                var bytes = array_keys[key].as_bytes()
-                var prefix = spec.name.byte_length() + 1
-                if len(bytes) > prefix - 1 and array_keys[key] != spec.name:
-                    table.append(Int64(Int(bytes.unsafe_ptr()) + prefix))  # the caller's key: alive for the call
-                    table.append(Int64(len(bytes) - prefix))
-                else:
-                    table.append(Int64(0))
-                    table.append(Int64(0))
-            if spec.any_rank:
-                var block = List[Int64](length=1 + FUNCTION_RANK_MAX, fill=Int64(0))
-                block[0] = Int64(v.rank)
-                for axis in range(v.rank):  # small-loop(the item's axes: at most 8)
-                    block[1 + axis] = Int64(v.extent(axis))
-                table.append(Int64(Int(block.unsafe_ptr())))
-                blocks.append(block^)
-            # (lane caps2-core: a TEXT item's "as_item" output is sized by its longest value, above)
-            var capacities = List[Int](capacity=len(outs))
-            var text_out = List[Bool](capacity=len(outs))
-            for q in range(len(outs)):  # small-loop(the list's per-item outputs: one or two)
-                ref o = lay.outputs[outs[q]]
-                # (w928 need 8, lane w930a: a lent item's dtype word holds its device bit here, for the entry's table; the
-                # byte count below ignores a word's layout bits, so nothing is masked an item)
-                var dtype = o.dtype if o.dtype >= 0 else held.item_dtype[i][j]
-                var capacity = function_output_bound(plan, outs[q], dims) * (cols if cols > 0 else 1)
-                if text_item and o.dtype < 0:
-                    capacity = function_output_bound(plan, outs[q], dims) * max(longest, 1)
-                item_buffer_of[outs[q]].append(len(item_buffers))
-                item_buffers.append(List[UInt8](unsafe_uninit_length=max(capacity * max(member_dtype_bytes(dtype), 1), 8)))
-                item_used_table.append(-1)
-                item_used_word.append(-1)
-                table.append(Int64(Int(item_buffers[len(item_buffers) - 1].unsafe_ptr())))
-                capacities.append(capacity)
-                text_out.append(text_item and o.dtype < 0)
-            var first_buffer = len(item_buffers) - len(capacities)
-            for q in range(len(capacities)):  # small-loop(the per-item outputs' capacities)
-                if text_out[q]:
-                    item_used_table[first_buffer + q] = len(tables)
-                    item_used_word[first_buffer + q] = len(table)
-                table.append(Int64(capacities[q]))
-            if not spec.any_rank:
-                table.append(Int64(v.rows))
-        if descriptor:
-            addresses[spec.slot] = Int(table.unsafe_ptr())
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _outputs_placed[False](plan, dims, arrays, view_of, dsts, dst_of, out_dtype, frame_at, descriptor, packed.words,
+                               addresses, buffer_of, buffers)
+        _lists_placed[False](plan, items, array_keys, arrays, held, dims, descriptor, packed.words, addresses, tables,
+                             blocks, item_buffers, item_buffer_of, item_used_table, item_used_word)
+    else:
+        if held.lent:
+            _outputs_placed[True](plan, dims, arrays, view_of, dsts, dst_of, out_dtype, frame_at, descriptor,
+                                  packed.words, addresses, buffer_of, buffers)
+            _lists_placed[True](plan, items, array_keys, arrays, held, dims, descriptor, packed.words, addresses,
+                                tables, blocks, item_buffers, item_buffer_of, item_used_table, item_used_word)
         else:
-            _put_int(packed.words, spec.slot, Int(table.unsafe_ptr()))
-        tables.append(table^)
+            _outputs_placed[False](plan, dims, arrays, view_of, dsts, dst_of, out_dtype, frame_at, descriptor,
+                                   packed.words, addresses, buffer_of, buffers)
+            _lists_placed[False](plan, items, array_keys, arrays, held, dims, descriptor, packed.words, addresses,
+                                 tables, blocks, item_buffers, item_buffer_of, item_used_table, item_used_word)
     # THE ONE ENTRY CALL, under the device-work lock on a GPU column (core/device_work_lock.mojo: the entry runs no
     # Python and is GIL-free marked when it releases one, so the holder never changes its GIL state; a CPU column
     # pays one compare)
@@ -4209,6 +4404,9 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     for b in range(len(item_buffers)):  # small-loop(the lists' per-item buffers, once per call)
         if item_used_table[b] >= 0:
             item_used[b] = Int(tables[item_used_table[b]][item_used_word[b]])
+    # 6. the outputs (lane w1009: `kept` is declared here, before the lent call's arm that may put the entry's pieces
+    # into it; it was declared at the outputs' loop below. The same statement, earlier)
+    var kept = List[ResultArray]()
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if held.lent:
             # lane w930a (w928 need 8): the entry has read the lists' tables, so the lent items' dtype words lose their
@@ -4219,6 +4417,12 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                     held.item_dtype[i][j] = held.item_dtype[i][j] & ~_FUNCTION_LAYOUT_DEVICE
             if lay.entry_result:
                 _answers_given(plan, dst_of, packed.words, word)
+            elif (plan.late & FUNCTION_LATE_PIECES) != 0:
+                # lane w1009 (lane w1001's entry): the pieces of the items that lie on the device were left to the
+                # entry (`_lists_placed[True]`): its result word is the RESULT it minted them in, whose fields are the
+                # call's from here on; no notice bit is read from a handle. A lent call of such a function only
+                if _pieces_taken(lay, item_used_table, item_used, word, kept):
+                    word = 0
     # every address above is a word, not an owner: the buffers are named again past the call
     _ = addresses
     _ = len(held.buffers)
@@ -4257,8 +4461,6 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                         found = True
             if not found:
                 bits[unsafe_offset=k] = UInt8(0)
-    # 6. the outputs
-    var kept = List[ResultArray]()
     var notice_texts = List[String]()
     var notice_categories = List[Int]()
     var scalar = 0
@@ -4280,10 +4482,15 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                 # device, where a list's per-item piece may already stand (`_per_item_fields`); 0 for every other call,
                 # and in a CPU library. (Lane w998a: read here, by a function that HAS a per-item output, where it was
                 # two tests of every call's body)
+                # (Lane w1009: -1 for a lent call of a function that left its lent items' pieces to its entry: they
+                # stand among `kept` already, `_pieces_taken`. The one test of `held.lent` is the old one.)
                 var minted_there = 0
                 comptime if not MEMBER_ROUTE_COLUMN_HOST:
-                    if held.lent and lay.entry_result:
-                        minted_there = word
+                    if held.lent:
+                        if lay.entry_result:
+                            minted_there = word
+                        elif (plan.late & FUNCTION_LATE_PIECES) != 0:
+                            minted_there = -1
                 _per_item_fields(plan, i, items[o.per_item], array_keys, arrays, held, item_buffer_of[i], item_buffers,
                                  item_used, frame, dims, kept, minted_there)
             continue
@@ -4476,6 +4683,13 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             # lane AUDIT-W2-CORE: the call's own fields MOVE into the entry's RESULT (W2-CORE copied each field's bytes:
             # a copy of every kept output array per call)
             minted[].arrays.extend(kept^)
+            if (plan.late & FUNCTION_LATE_KEPT) != 0 and _get_int(packed.words, lay.kept_slot) == 1:
+                # lane w1026: the kept output the entry added, under the one name a node asks for it by (a name that
+                # starts with "@" is never public). One test of the plan's word for an entry that mints its RESULT; the
+                # slot is no parameter's, so it is 0 unless the call wrote it above
+                var named_at = _field_at(minted[].arrays, lay.kept_field)
+                if named_at >= 0:
+                    minted[].arrays[named_at].name = String(FUNCTION_KEEPS_OUTPUT)
             if lay.nested_outputs:
                 _nest_outputs(plan, items, minted[].arrays)  # lane adapters-thin (rows 2, 20)
             if lay.has_digest:
@@ -4827,12 +5041,23 @@ def _per_item_fields(plan: FunctionPlan, which: Int, item_views: List[Int], arra
             # lane w998 (lane w911a's need G: train_test_split's pieces of an array on the device): the entry minted this
             # item's piece itself. Its field stands; an "as_item" piece keeps its item's time unit, as below. One word
             # tested an item for every other call
-            var entry_made = result_at(minted)
-            var there = _field_at(entry_made[].arrays, name)
-            if there >= 0:
-                if o.dtype < 0:
-                    entry_made[].arrays[there].unit = held.item_unit[o.per_item][j]
-                continue
+            if minted < 0:
+                # lane w1009: the entry's fields are the call's own already (`_pieces_taken`): the piece is among `kept`
+                var among = _field_at(kept, name)
+                if among >= 0:
+                    if o.dtype < 0:
+                        kept[among].unit = held.item_unit[o.per_item][j]
+                    continue
+                if item_used[buffer_at[j]] == _ITEM_LEFT:
+                    raise Error("RuntimeError: mojolearn core: " + lay.path + ": the entry gave no '" + name
+                        + "' of an array on the device")
+            else:
+                var entry_made = result_at(minted)
+                var there = _field_at(entry_made[].arrays, name)
+                if there >= 0:
+                    if o.dtype < 0:
+                        entry_made[].arrays[there].unit = held.item_unit[o.per_item][j]
+                    continue
         var moved = List[UInt8]()
         swap(moved, item_buffers[buffer_at[j]])
         if item_used[buffer_at[j]] >= 0:

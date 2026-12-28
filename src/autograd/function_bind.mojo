@@ -82,6 +82,8 @@ from autograd.function_args import (
 )
 # lane w907a: a fitted estimator of the caller's own as a node's text holds it
 from autograd.member_node import member_fitted_text
+# lane w1009: an estimator of the caller's own that the method called on it changes goes as the object itself
+from autograd.member_node import member_changes_object, member_own_text
 # lane w927: a TREE's kinds and the readers and writers of its nodes are autograd/function_tree.mojo's (the one place this
 # module and autograd/session_member.mojo read), under the short names the bodies below use
 from autograd.function_tree import ARG_TREE as _VALUE_TREE
@@ -1128,6 +1130,15 @@ def fn_tree(var value: SchemaValue, what: String) raises -> SchemaValue:
         raw.extend(value.text.as_bytes())
         var root = json_parse(doc, raw)
         return json_tree_value(doc, root)
+    if value.kind == SCHEMA_VALUE_ESTIMATOR_LIST or value.kind == SCHEMA_VALUE_ESTIMATOR:
+        # lane w1009: a C caller's values given as objects of its own, by their handles (MOJOLEARN_VALUE_ESTIMATOR_LIST,
+        # or one MOJOLEARN_VALUE_ESTIMATOR): the list of them, each the leaf an adapter's TREE holds for an object
+        # (`_object`). The estimator a method is called on is given so: s.function("PCA.fit", [pca], {"X": ..})
+        var listed = _root(_TREE_LIST, len(value.handles))
+        for h in range(len(value.handles)):  # small-loop(the objects given: one or a few)
+            var one = _object(Int(value.handles[h]))
+            _copied(one, 0, 1, listed)
+        return listed^
     raise Error("TypeError: Session.function: " + what)
 
 
@@ -1306,6 +1317,12 @@ def _put_taken(who: String, sig: FnSignature, one: FnTaken, v: SchemaValue, j: I
         var which = b.tensor(v, j, one.name)
         if which >= 0:
             _put_input(which, b)
+        elif _kind(v, j) == SCHEMA_VALUE_ESTIMATOR and _count(v, j) == 0 and member_changes_object(who):
+            # lane w1009 (autograd/member_node.mojo THE CALLER'S OWN OBJECT): an estimator of the caller's own that this
+            # method CHANGES (fit, partial_fit, step) goes as the object itself, by its handle, so the method changes
+            # the caller's object, as the reference's does. One question of the front per such call; every other
+            # object, and every method that changes nothing, goes by its description below, as before
+            b.put(member_own_text(Int(v.exact[2 * j + 1])))
         else:
             _ = _plain(v, j, one.name, b, 0)
     else:

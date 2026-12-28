@@ -323,17 +323,11 @@
        {"attribute": "classes_", "expect": [{"values": [16777216, 16777217]}]}
      ]},
 
-    {"name": "p3prophet_construct_case_growth_flat",
-     "fixture": "capi/tests/smoke_p3prophet.h:395-396 pr_construct_case: ProphetForecaster(growth='flat') refused at construction (prophet_lifecycle_pyapi_pack.mojo:72-75)",
+    {"name": "p3prophet_construct_case_growth_unknown",
+     "fixture": "core/schema/forecast_x.json growth: a word that is none of Prophet's three, in Prophet's words; 'logistic' and 'flat' are served and judged by identity.judged.prophet-logistic and identity.judged.prophet-flat",
      "estimator": "ProphetForecaster",
-     "construct": [{"param": "growth", "kind": "str", "value": "flat"}],
-     "refusal": {"text": "NotImplementedError: ProphetForecaster: requested growth is not implemented ('linear')"}},
-
-    {"name": "p3prophet_construct_case_growth_logistic",
-     "fixture": "capi/tests/smoke_p3prophet.h:397-398 pr_construct_case: ProphetForecaster(growth='logistic') refused at construction",
-     "estimator": "ProphetForecaster",
-     "construct": [{"param": "growth", "kind": "str", "value": "logistic"}],
-     "refusal": {"text": "NotImplementedError: ProphetForecaster: requested growth is not implemented ('linear')"}},
+     "construct": [{"param": "growth", "kind": "str", "value": "step"}],
+     "refusal": {"text": "ValueError: Parameter \"growth\" should be \"linear\", \"logistic\" or \"flat\"."}},
 
     {"name": "p3prophet_construct_case_mode_both",
      "fixture": "capi/tests/smoke_p3prophet.h:399-402 pr_construct_case: ProphetForecaster(seasonality_mode='both') refused at construction",

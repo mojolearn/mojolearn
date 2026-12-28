@@ -44,6 +44,8 @@ comptime KIND_TOTAL = 6
 #: (the leaf blocks, then the fixed tree fold); see `_wsum_leaf` below
 comptime KIND_WSUM_LEAF = 7
 comptime KIND_WSUM_FOLD = 8
+#: multilabel targets counted by sample (one unit a row; `_mlcm_row`)
+comptime KIND_MLCM_ROW = 9
 
 #: NORM modes: the 'all' total (one unit), then 'all' / 'true' / 'pred' /
 #: none (one unit per row, row, column, row)
@@ -107,6 +109,42 @@ def _mlcm(t: Int, f: FP, q: IP):
     st64(f, at + 2, fp64)
     st64(f, at + 4, fn64)
     st64(f, at + 6, tp64)
+
+
+@always_inline
+def _mlcm_row(t: Int, f: FP, q: IP):
+    """q = [KIND, Y, P, n, k, W, OUT]; unit t < n writes row t's
+    [[tn, fp], [fn, tp]] over its k labels at OUT + 8t. Y and P hold a label
+    code a cell, -1 where the row does not hold the label (pair_key mode 3).
+    Int64 counts, or with W the counts times the row's weight, binary64."""
+    if t >= p(q, 3):
+        return
+    var k = p(q, 4)
+    var W = p(q, 5)
+    var at = p(q, 6) + 8 * t
+    var tp = 0
+    var tr = 0
+    var pr = 0
+    for c in range(k):
+        var held = ldi(f, p(q, 1) + t * k + c) >= 0
+        var called = ldi(f, p(q, 2) + t * k + c) >= 0
+        if held:
+            tr += 1
+        if called:
+            pr += 1
+        if held and called:
+            tp += 1
+    if W < 0:
+        _st_i64(f, at, k - tr - pr + tp)
+        _st_i64(f, at + 2, pr - tp)
+        _st_i64(f, at + 4, tr - tp)
+        _st_i64(f, at + 6, tp)
+        return
+    var w = sf64_from_f32(ld(f, W + t))
+    st64(f, at, sf64_mul(w, sf64_from_int(k - tr - pr + tp)))
+    st64(f, at + 2, sf64_mul(w, sf64_from_int(pr - tp)))
+    st64(f, at + 4, sf64_mul(w, sf64_from_int(tr - tp)))
+    st64(f, at + 6, sf64_mul(w, sf64_from_int(tp)))
 
 
 @always_inline
@@ -405,6 +443,8 @@ def cm_epi_unit(t: Int, f: FP, q: IP):
         _wsum_leaf(t, f, q)
     elif kind == KIND_WSUM_FOLD:
         _wsum_fold(t, f, q)
+    elif kind == KIND_MLCM_ROW:
+        _mlcm_row(t, f, q)
     elif t != 0:
         return
     elif kind == KIND_MCC:

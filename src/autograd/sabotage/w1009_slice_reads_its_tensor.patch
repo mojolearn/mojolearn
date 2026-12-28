@@ -1,0 +1,12 @@
+--- a/autograd/rules_recurrent.mojo
++++ b/autograd/rules_recurrent.mojo
+@@ -956,7 +956,8 @@
+         # last state copy the upstream: no value. The recurrent linear and the layer's scan do not say what their
+         # kernels read: every input and the output
+         if tag == RN_CONCAT or tag == RN_NARROW:
+-            return RankNLayoutRules().reads(tag, saved, edge, k)
++            # SABOTAGE w1009-slice-reads-its-tensor: a concat's and a narrow's rule is taken to read every value
++            return True
+         if tag == RNN_LAST_STEP or tag == RNN_CELL_LAST:
+             return False
+         return True

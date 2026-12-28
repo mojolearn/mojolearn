@@ -46,9 +46,7 @@ keeps a ragged batch's slow molecules from holding a large block; a cost rule ov
 comptime _CHEM_DEVCTX_SLOT = CHEM_CTX_SLOT
 
 
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _tid
 
 
 @always_inline

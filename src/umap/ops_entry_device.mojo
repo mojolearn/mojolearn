@@ -116,14 +116,6 @@ def _rows_buffer(ctx: DeviceContext, word: Int, count: Int) raises -> DeviceBuff
     return buf^
 
 
-def _fit_out(a: UmapWordPtr, na: Int, first: Int) -> UmapFitOut:
-    """The fitted outputs' four addresses after the operation's own `first`
-    (core/neighbors_entry_table_umap.mojo), or none."""
-    if na < first + 4:
-        return UmapFitOut.none()
-    return UmapFitOut(a[unsafe_offset=first], a[unsafe_offset=first + 1], a[unsafe_offset=first + 2], a[unsafe_offset=first + 3])
-
-
 def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr, np: Int,
                         f: UmapFloatPtr) raises -> Int:
     # THE DISPATCH ORDER (lane zero-cost-existing-1, 2026-11-28): the released operations are tested first, in the
@@ -141,13 +133,13 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
         if a[unsafe_offset=0] < 0:
             # THE SLOT FORM (lane vdf-scope-cluster7): X is a metrics-store slot (a fold taken on the device);
             # the same body as the host form after its upload, so the same bits.
-            var fo = _fit_out(a, na, 2)
+            var fo = UmapFitOut.of(a, na, 2)
             var d_x = metrics_store_buffer(fold_x_slot(a[unsafe_offset=0]), n * d)
             embedding = sparse_fit_transform_device(ctx, d_x, n, d, config, out_indptr=fo.indptr,
                                                     out_indices=fo.indices, out_data=fo.data, out_ab=fo.ab)
             _ = d_x^
         else:
-            var fo = _fit_out(a, na, 2)
+            var fo = UmapFitOut.of(a, na, 2)
             var x = _load(a[unsafe_offset=0], n * d)
             embedding = umap_fit_transform(ctx, x, n, d, config, out_indptr=fo.indptr, out_indices=fo.indices,
                                            out_data=fo.data, out_ab=fo.ab)
@@ -160,7 +152,7 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
         return config.n_components
     if operation == UMAP_OP_FIT_EX:
         var config = umap_fit_ex_config(a, p, np, f)
-        var fo = _fit_out(a, na, 4)
+        var fo = UmapFitOut.of(a, na, 4)
         var n = p[unsafe_offset=0]
         var d = p[unsafe_offset=1]
         var tkind = p[unsafe_offset=8]

@@ -1,12 +1,12 @@
 diff --git a/ensemble/meta_admit_named.mojo b/ensemble/meta_admit_named.mojo
 --- a/ensemble/meta_admit_named.mojo
 +++ b/ensemble/meta_admit_named.mojo
-@@ -350,7 +350,7 @@
-     var fit = MetaAdmitFit()
+@@ -695,7 +695,7 @@
+             raise error^
+         return carried^
      # (each round's fit of the search is given its own seeds; every round hands it all of y, in the codes `fit` answers)
-     var minted = meta_search_fresh_plan(handle, y, classes, rows, cols, fit_keys, fit_values, fit, String("RFE"),
--                                        True, True)
-+                                        True, False)  # SABOTAGE w965-rfe-refuses-the-class (lane w965): a class the frozen classifier never saw is refused
+-    var minted = meta_search_fresh_plan(handle, y, classes, rows, cols, fit_keys, fit_values, fit, owner, True, True)
++    var minted = meta_search_fresh_plan(handle, y, classes, rows, cols, fit_keys, fit_values, fit, owner, True, False)  # SABOTAGE w965-rfe-refuses-the-class (lane w965): a class the frozen classifier never saw is refused
      var index = 0
      var name = String("")
      var keys = List[String]()
