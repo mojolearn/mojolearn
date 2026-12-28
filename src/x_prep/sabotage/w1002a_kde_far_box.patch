@@ -1,0 +1,10 @@
+diff --git a/x_prep/stats_kde.mojo b/x_prep/stats_kde.mojo
+--- a/x_prep/stats_kde.mojo
++++ b/x_prep/stats_kde.mojo
+@@ -250,5 +250,5 @@
+         var from_ = ddiv(dsub(low, x), spread)
+         var upto = ddiv(dsub(high, x), spread)
+-        if dgt(from_, D64_ZERO):
++        if dgt(D64_ZERO, D64_ONE):  #SABOTAGE w1002a-kde-far-box: an interval far above the point from two values next to 1, both columns
+             var turned = dneg(from_)
+             from_ = dneg(upto)

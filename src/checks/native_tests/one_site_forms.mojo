@@ -488,12 +488,14 @@ def _censored_case(unit: Int) raises:
         _censored[CONT_NCT](dw(3.0), dw(60.0))
     elif unit == 18:  # (and its slow lower end)
         _censored[CONT_NCT](dw(0.001), dw(3.0))
+    elif unit == 19:  # (and ncf's terms a stride apart)
+        _censored[CONT_NCF](dw(3.0), dw(2.5), dw(1e15))
     else:
         _censored[LAW_LANDAU](D64_ZERO, D64_ZERO)
 
 
 def test_censored_forms() raises:
-    check_cases("the censored rows' two forms", 20, _censored_case)
+    check_cases("the censored rows' two forms", 21, _censored_case)
 
 
 def _every_law_case(unit: Int) raises:
@@ -536,7 +538,7 @@ def test_stable_quantile_forms() raises:
 
 
 def _mix_case(unit: Int) raises:
-    """genhyperbolic's four integrals, the integrand a run-time word at one site (LT_MIX_ANY) and each its own function."""
+    """genhyperbolic's four integrals, the integrand's two sides run-time words at one site (LT_MIX_ANY) and each its own function."""
     var starts: List[Float64] = [0.0, -0.5]
     var second: List[Float64] = [0.0, 0.8]  # (0: the slow end of an order up to 1)
     var p = dw(-0.75)
@@ -547,16 +549,16 @@ def _mix_case(unit: Int) raises:
             var one: D64
             var plain: D64
             if unit == 0:
-                one = line_log_integral_one[LT_MIX_ANY](u, p, q, dw(0.6), dw(1.7), D64_ZERO, LT_MIX_UPPER)
+                one = line_log_integral_one[LT_MIX_ANY](u, p, q, dw(0.6), dw(1.7), D64_ZERO, False, False)
                 plain = line_log_integral[LT_MIX_UPPER](u, p, q, dw(0.6), dw(1.7), D64_ZERO)
             elif unit == 1:
-                one = line_log_integral_one[LT_MIX_ANY](u, dw(-2.5), q, dw(0.6), dw(1.7), dw(0.3), LT_MIX_PEAK)
+                one = line_log_integral_one[LT_MIX_ANY](u, dw(-2.5), q, dw(0.6), dw(1.7), dw(0.3), True, False)
                 plain = line_log_integral[LT_MIX_PEAK](u, dw(-2.5), q, dw(0.6), dw(1.7), dw(0.3))
             elif unit == 2:
-                one = line_log_integral_one[LT_MIX_ANY](u, p, q, dw(0.9), dw(12.0), D64_ZERO, LT_MIX_UPPER_CLIFF)
+                one = line_log_integral_one[LT_MIX_ANY](u, p, q, dw(0.9), dw(12.0), D64_ZERO, False, True)
                 plain = line_log_integral[LT_MIX_UPPER_CLIFF](u, p, q, dw(0.9), dw(12.0), D64_ZERO)
             else:
-                one = line_log_integral_one[LT_MIX_ANY](u, dw(-2.5), q, dw(0.9), dw(-12.0), D64_ZERO, LT_MIX_PEAK_CLIFF)
+                one = line_log_integral_one[LT_MIX_ANY](u, dw(-2.5), q, dw(0.9), dw(-12.0), D64_ZERO, True, True)
                 plain = line_log_integral[LT_MIX_PEAK_CLIFF](u, dw(-2.5), q, dw(0.9), dw(-12.0), D64_ZERO)
             _same(one, plain, "genhyperbolic's integral " + String(unit), u, q)
 

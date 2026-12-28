@@ -39,7 +39,7 @@ from core.special_d64 import sd_ndtr_held
 from core.special_dist_d64 import sx_owens_t
 from core.tails_d64 import (
     d_beta_power, d_betainc, d_betaincc, d_betaincinv, d_chdtrc, d_fdtrc, d_fdtri_c, d_gamma_power, d_gamma_temme_at, d_gammainc,
-    d_gammaincc, d_gammaincinv, d_log_gamma_tail, d_normal_past_30, d_normal_sf2, d_stdtr, d_stdtrit, d_student_sf2,
+    d_gammaincc, d_gammaincinv, d_log_gamma_tail, d_log_ndtr, d_normal_past_30, d_normal_sf2, d_stdtr, d_stdtrit, d_student_sf2,
 )
 from core.law_all import AllLaws
 from core.law_codes import (
@@ -590,6 +590,69 @@ def test_nct_ends_by_hand() raises:
         var above = dv(AllLaws.sf[NCT](t, df, nc, D64_ZERO, D64_ZERO))
         require(below >= 0.0 and below <= 1.0 and above >= 0.0 and above <= 1.0 and abs(below + above - 1.0) <= 1e-14,
                 "nct at a corner of its range, " + String(j) + ": " + String(below) + " and " + String(above))
+
+
+def test_huge_noncentralities_by_hand() raises:
+    """ncx2 and ncf where their mixtures have millions of terms (audit w1002a; core/contin_d64.mojo HUGE NONCENTRALITIES). With d and k whole
+    numbers whose squares are float64 numbers, X = (Z + d)^2 is ncx2 at one degree of freedom, so P(X > (d + t)^2) = Phi(-t) + Phi(-2 d - t) and
+    P(X <= (d - t)^2) = Phi(-t), the other term 0; at three degrees the tails are Phi(-t) +- phi(t) / d (by parts over the third normal)."""
+    comptime NCX2 = law_code(CONT_NCX2)
+    comptime NCF = law_code(CONT_NCF)
+    var three = dfrom_int(3)
+    for j in range(16):  # small-loop(the points)
+        # nc = 2^50 = 1.13e15 at t = 1, 3, .., 31, and nc = 1e18 at t = 0, 16 and 32 (1e9 + 32 has 26 bits, its square 52)
+        var t = dfrom_int(2 * j + 1)
+        var d = _two_to(25)
+        var nc = dmul(d, d)
+        var up = dadd(d, t)
+        var down = dsub(d, t)
+        var want = sd_ndtr_held(dneg(t))
+        var density = dmul(dexp(dneg(dmul(D64_HALF, dmul(t, t)))), dw(0.39894228040143267794))
+        var x_up = dmul(up, up)
+        var x_down = dmul(down, down)
+        _last_places(AllLaws.sf[NCX2](x_up, D64_ONE, nc, D64_ZERO, D64_ZERO), want, NCT_PLACES, "ncx2(1, 2^50).sf", j)
+        _last_places(AllLaws.cdf[NCX2](x_down, D64_ONE, nc, D64_ZERO, D64_ZERO), want, NCT_PLACES, "ncx2(1, 2^50).cdf", j)
+        _last_places(AllLaws.sf[NCX2](x_up, three, nc, D64_ZERO, D64_ZERO), dadd(want, ddiv(density, d)), FULL_PLACES, "ncx2(3, 2^50).sf", j)
+        _last_places(AllLaws.cdf[NCX2](x_down, three, nc, D64_ZERO, D64_ZERO), dsub(want, ddiv(density, d)), FULL_PLACES,
+                     "ncx2(3, 2^50).cdf", j)
+        # the density phi(t) / (2 sqrt x): -t^2 / 2 - log sqrt(2 pi) - log(2 (d + t)), 0.91893853320467274178 the second
+        _last_places(AllLaws.logpdf[NCX2](x_up, D64_ONE, nc, D64_ZERO, D64_ZERO),
+                     dneg(dadd(dadd(dmul(D64_HALF, dmul(t, t)), dw(0.91893853320467274178)), dlog(dadd(up, up)))), 16.0,
+                     "ncx2(1, 2^50).logpdf", j)
+        if j < 3:
+            var far = dfrom_int(16 * j)
+            var d9 = dw(1e9)
+            var there = sd_ndtr_held(dneg(far))
+            var above = dadd(d9, far)
+            var under = dsub(d9, far)
+            _last_places(AllLaws.sf[NCX2](dmul(above, above), D64_ONE, dw(1e18), D64_ZERO, D64_ZERO), there, NCT_PLACES, "ncx2(1, 1e18).sf", j)
+            _last_places(AllLaws.cdf[NCX2](dmul(under, under), D64_ONE, dw(1e18), D64_ZERO, D64_ZERO), there, NCT_PLACES,
+                         "ncx2(1, 1e18).cdf", j)
+    # nc = 1e15 with df = 2e15, at the mean 3e15: 1/2 - phi(0) (the third cumulant, 24 nc + 8 df, over 6 S^3), S^2 = 4 nc + 2 df = 8e15:
+    # 4e16 / 6 / S^3 = (5 / 6) / S
+    var skew = ddiv(dw(0.39894228040143267794 * 5.0 / 6.0), dw(89442719.099991587856))
+    _last_places(AllLaws.sf[NCX2](dw(3e15), dw(2e15), dw(1e15), D64_ZERO, D64_ZERO), dsub(D64_HALF, skew), 8.0, "ncx2(2e15, 1e15).sf at its mean", 0)
+    # a tail far below the float64 range: sqrt x = d / 2, log Phi(-2^24)
+    var half = _two_to(24)
+    _last_places(AllLaws.log_tail[NCX2, True](dmul(half, half), D64_ONE, _two_to(50), D64_ZERO, D64_ZERO), d_log_ndtr(dneg(half)), 8.0,
+                 "log ncx2(1, 2^50).cdf(2^48)", 0)
+    # NCF at dfn = dfd = 2: Y / 2 is exponential, so P(F <= x) = E e^(-X / w) = w / (w + 2) e^(-nc / (w + 2)), w = 2 x. At w + 2 = 2^m nc it is
+    # (1 - 2 / (2^m nc)) e^(-2^-m)
+    for m in range(-5, 3):  # small-loop(the places)
+        var nc = _two_to(50)
+        var place = _two_to(50 + m)
+        var x = dsub(dmul(D64_HALF, place), D64_ONE)
+        var want = dmul(dsub(D64_ONE, ddiv(D64_TWO, place)), dexp(dneg(_two_to(-m))))
+        _last_places(AllLaws.cdf[NCF](x, D64_TWO, D64_TWO, nc, D64_ZERO), want, FULL_PLACES, "ncf(2, 2, 2^50).cdf", m)
+        _last_places(AllLaws.sf[NCF](x, D64_TWO, D64_TWO, nc, D64_ZERO), dsub(D64_ONE, want), FULL_PLACES, "ncf(2, 2, 2^50).sf", m)
+    _last_places(AllLaws.cdf[NCF](dw(5e17), D64_TWO, D64_TWO, dw(1e18), D64_ZERO), dw(0.36787944117144232160), FULL_PLACES,
+                 "ncf(2, 2, 1e18).cdf(5e17)", 0)
+    # its density there, 2 (2 / (w + 2)^2 + w nc / (w + 2)^3) e^(-nc / (w + 2)) = 2 / (nc e) at w + 2 = nc: -49 log 2 - 1 at nc = 2^50
+    _last_places(AllLaws.logpdf[NCF](dsub(_two_to(49), D64_ONE), D64_TWO, D64_TWO, _two_to(50), D64_ZERO), dw(-34.964211847437320), 16.0,
+                 "ncf(2, 2, 2^50).logpdf", 0)
+    # past 2^98 the one term j = nc / 2: at nc = 2^120 and w = nc still 1 / e
+    _last_places(AllLaws.cdf[NCF](_two_to(119), D64_TWO, D64_TWO, _two_to(120), D64_ZERO), dw(0.36787944117144232160), FULL_PLACES,
+                 "ncf(2, 2, 2^120).cdf(2^119)", 0)
 
 
 def test_the_normal_tail_of_a_datum() raises:

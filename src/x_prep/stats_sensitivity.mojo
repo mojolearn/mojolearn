@@ -230,6 +230,7 @@ def si_levels_unit(t: Int, f: FP, q: IP):
         var z = sd_ndtri(_get_d(f, p(q, 6)))
         var below = dadd(z0, z)
         var above = dsub(z0, z)
+        # (plain tails: the arguments are rounded sums)
         low = sd_ndtr(dadd(z0, ddiv(below, dsub(D64_ONE, dmul(a, below)))))
         high = sd_ndtr(dadd(z0, ddiv(above, dsub(D64_ONE, dmul(a, above)))))
     _put_d(f, p(q, 7) + 4 * t, low)

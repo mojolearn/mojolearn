@@ -141,7 +141,7 @@ comptime LT_SMIRNOV_SLOPE = 15  # minus its slope in x
 # apart.)
 comptime LT_MIX_PEAK_CLIFF = 16   # E(p3 + t) + log Phi(sinh q) + log |dt / dq|, p1 = p, p2 = r
 comptime LT_MIX_UPPER_CLIFF = 17  # p1 (p3 + t) - (e^(-(p3 + t) / 2) - p2 e^((p3 + t) / 2))^2 / 2 + the same two
-#: (lane w1002) in an Apple kernel, the one of the four LT_MIX_ terms that the run-time word `kind` names (`_mix_term`): genhyperbolic's tail
+#: (lane w1002) in an Apple kernel, the one of the four LT_MIX_ terms of a tail's two sides `peak` and `cliff` (`_mix_term`): genhyperbolic's tail
 #: took one of four integrals, and each held the logarithm of Phi and the rule again (its quantile kernels were 855,000 instructions)
 comptime LT_MIX_ANY = 18
 
@@ -201,12 +201,11 @@ def _range_term[TERM: Int](u: D64, k: D64, w: D64) -> D64:
 
 
 @always_inline
-def _mix_term(kind: Int, u: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64) -> D64:
-    """The logarithm of integrand `kind`, one of LT_MIX_UPPER, LT_MIX_PEAK and their two cliffs, at u: ONE BODY (lane w1002; four
-    branches of `_line_term` before). A compile-time word everywhere but in an Apple kernel, where the logarithm of Phi stands
-    once for the four."""
-    var cliff = kind == LT_MIX_PEAK_CLIFF or kind == LT_MIX_UPPER_CLIFF
-    var peak = kind == LT_MIX_PEAK or kind == LT_MIX_PEAK_CLIFF
+def _mix_term(peak: Bool, cliff: Bool, u: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64) -> D64:
+    """The logarithm of LT_MIX_UPPER, or for `peak` (an order above 1) of LT_MIX_PEAK, or for `cliff` (a narrow step) of that one's cliff,
+    at u: ONE BODY (lane w1002; four branches of `_line_term` before). The two sides `mix_log_upper` finds once a tail, compile-time words
+    everywhere but in an Apple kernel, as `_stable_side_arm`'s `leftwards` and `_d_gamma_part`'s `series` are (AGENTS.md part 6): one
+    formula with two of its operands chosen, no table of formulas by a code (audit w1002a: it was one)."""
     var at = u
     var z = D64_ZERO
     var w = D64_ZERO  # sinh(t / 2)
@@ -247,8 +246,8 @@ def _mix_term(kind: Int, u: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64) ->
     return dadd(level, dadd(_LN2, dmul(D64_HALF, dlog(share))))
 
 
-def _line_term[TERM: Int](u: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64, kind: Int = 0) -> D64:
-    """The logarithm of integrand TERM at u (the list above); -inf where the integrand is 0. `kind`: LT_MIX_ANY's."""
+def _line_term[TERM: Int](u: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64, peak: Bool = False, cliff: Bool = False) -> D64:
+    """The logarithm of integrand TERM at u (the list above); -inf where the integrand is 0. `peak` and `cliff`: LT_MIX_ANY's."""
     comptime if TERM == LT_BESSEL:
         # (cosh u - 1 from e^|u| - 1: e^(u / 2) - e^(-u / 2) squared would lose 1e-16 / |u| of itself next to the peak at u = 0)
         return dsub(dmul(p1, u), dmul(p2, _cosh_less_one(u)))
@@ -258,9 +257,10 @@ def _line_term[TERM: Int](u: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64, k
         var past = dadd(dsub(p3, D64_ONE), e)  # v - 1
         return dadd(dsub(dmul(dsub(p1, D64_ONE), dlog(v)), gig_away(past, v, p2)), u)
     elif TERM == LT_MIX_UPPER or TERM == LT_MIX_PEAK or TERM == LT_MIX_PEAK_CLIFF or TERM == LT_MIX_UPPER_CLIFF:
-        return _mix_term(TERM, u, p1, p2, p3, p4, p5)
+        return _mix_term(TERM == LT_MIX_PEAK or TERM == LT_MIX_PEAK_CLIFF, TERM == LT_MIX_PEAK_CLIFF or TERM == LT_MIX_UPPER_CLIFF,
+                         u, p1, p2, p3, p4, p5)
     elif TERM == LT_MIX_ANY:
-        return _mix_term(kind, u, p1, p2, p3, p4, p5)
+        return _mix_term(peak, cliff, u, p1, p2, p3, p4, p5)
     elif TERM == LT_GAUSS_LOWER:
         # p1 = a, p2 = b, p3 = c, p4 = z, p5 = x: 1 + z x' = (1 - x') + (1 + z) x'
         var x = dmul(p5, sd_expit(u))
@@ -305,15 +305,17 @@ def _line_term[TERM: Int](u: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64, k
 
 
 @always_inline
-def _mix_end(kind: Int, right: Bool, p1: D64, p2: D64, p3: D64, p4: D64) -> SIMD[DType.uint64, 2]:
-    """`_line_end` of the four LT_MIX_ terms, `kind` as `_mix_term`'s: the two of an order up to 1 have a slow end at r = 0."""
-    if kind == LT_MIX_UPPER:
+def _mix_end(peak: Bool, cliff: Bool, right: Bool, p1: D64, p2: D64, p3: D64, p4: D64) -> SIMD[DType.uint64, 2]:
+    """`_line_end` of `_mix_term`: the two of an order up to 1 (not `peak`) have a slow end at r = 0."""
+    if peak:
+        return SIMD[DType.uint64, 2](D64_INF, D64_ZERO)
+    if not cliff:
         if right and deq(p2, D64_ZERO) and dgt(p3, D64_ZERO):
             # b s - x / s is at least 10 from s = e^(u / 2) = (10 + sqrt(100 + 4 b |x|)) / (2 b) on: Phi there is 1
             var least = dadd(dfrom_int(10), dsqrt(dadd(dfrom_int(100), dmul(_FOUR, dmul(p3, dabs(p4))))))
             var from_ = dmul(D64_TWO, dlog(ddiv(least, dmul(D64_TWO, p3))))
             return SIMD[DType.uint64, 2](dmax(_FORTY, from_), dneg(p1))
-    elif kind == LT_MIX_UPPER_CLIFF:
+    else:
         if right and deq(p2, D64_ZERO) and dgt(p4, D64_ZERO):
             # t is 2 (q - log(K / 2)) to e^-40 from q = log(2 K) + 20 on, and e^(-u) is below e^-40 from u = p3 + t = 40 on
             var past = dmax(dfrom_int(20), dadd(D64_ONE, dmul(D64_HALF, dsub(_FORTY, p3))))
@@ -322,7 +324,8 @@ def _mix_end(kind: Int, right: Bool, p1: D64, p2: D64, p3: D64, p4: D64) -> SIMD
 
 
 @always_inline
-def _line_end[TERM: Int](right: Bool, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64, kind: Int = 0) -> SIMD[DType.uint64, 2]:
+def _line_end[TERM: Int](right: Bool, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64, peak: Bool = False,
+                         cliff: Bool = False) -> SIMD[DType.uint64, 2]:
     """(lane w817) The distance from 0 past which the integrand is e^(-rate |u|) to rounding on that side, and the rate; rate 0 where
     it falls faster than any exponential, or as e^-|u|, and is lost by itself. gausshyper's shapes a and b below a hundredth fall
     so slowly that the node cap, and past 745 the float64 range, cut them off: their ends are summed in closed form.
@@ -334,9 +337,9 @@ def _line_end[TERM: Int](right: Bool, p1: D64, p2: D64, p3: D64, p4: D64, p5: D6
         if deq(p5, D64_ONE):
             return SIMD[DType.uint64, 2](dadd(_FORTY, sd_log1p(dadd(ddiv(bend, dadd(D64_ONE, p4)), p1))), p2)
     elif TERM == LT_MIX_UPPER or TERM == LT_MIX_UPPER_CLIFF:
-        return _mix_end(TERM, right, p1, p2, p3, p4)
+        return _mix_end(False, TERM == LT_MIX_UPPER_CLIFF, right, p1, p2, p3, p4)
     elif TERM == LT_MIX_ANY:
-        return _mix_end(kind, right, p1, p2, p3, p4)
+        return _mix_end(peak, cliff, right, p1, p2, p3, p4)
     return SIMD[DType.uint64, 2](D64_INF, D64_ZERO)
 
 
@@ -404,9 +407,10 @@ def _slow_end(term: Int) -> Bool:
 
 
 @always_inline
-def line_log_integral_one[TERM: Int](start: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64, kind: Int = 0) -> D64:
+def line_log_integral_one[TERM: Int](start: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64, peak: Bool = False,
+                                     cliff: Bool = False) -> D64:
     """`line_log_integral` of an Apple kernel (the note above). `phase`, what the turn's value is: 0 the start's, 1 the one a step to
-    the right of the peak, 2 a step to the left, 3 a node's, 4 the one a slow end's series begins with. `kind`: LT_MIX_ANY's."""
+    the right of the peak, 2 a step to the left, 3 a node's, 4 the one a slow end's series begins with. `peak`, `cliff`: LT_MIX_ANY's."""
     var hill = LinePeak(start, D64_ZERO)
     var at = start
     var phase = 0
@@ -419,7 +423,7 @@ def line_log_integral_one[TERM: Int](start: D64, p1: D64, p2: D64, p3: D64, p4: 
     var nodes = 0
     var rate = D64_ZERO
     while True:  # small-loop(the readings of one scalar's integral)
-        var value = _line_term[TERM](at, p1, p2, p3, p4, p5, kind)
+        var value = _line_term[TERM](at, p1, p2, p3, p4, p5, peak, cliff)
         if phase == 0:
             if disnan(value):
                 return D64_NAN
@@ -458,7 +462,7 @@ def line_log_integral_one[TERM: Int](start: D64, p1: D64, p2: D64, p3: D64, p4: 
                 return D64_NEG_INF
             h = hill.spacing()
             comptime if TERM == LT_MIX_ANY:
-                if kind == LT_MIX_PEAK_CLIFF or kind == LT_MIX_UPPER_CLIFF:
+                if cliff:
                     h = dmin(h, _SIXTEENTH)  # (log V moves by up to 2 h a node: `_mix_cliff`)
         while j >= nodes and not dgt(rate, D64_ZERO):  # small-loop(the sides: at most two)
             if side == 1:
@@ -467,7 +471,7 @@ def line_log_integral_one[TERM: Int](start: D64, p1: D64, p2: D64, p3: D64, p4: 
             j = 1
             nodes = _NODES
             comptime if _slow_end(TERM):
-                var end = _line_end[TERM](side == 0, p1, p2, p3, p4, p5, kind)
+                var end = _line_end[TERM](side == 0, p1, p2, p3, p4, p5, peak, cliff)
                 rate = end[1]
                 if dgt(rate, D64_ZERO):
                     var steps = ddiv(dsub(end[0], hill.peak if side == 0 else dneg(hill.peak)), h)
@@ -863,7 +867,7 @@ def mix_log_upper(x: D64, p: D64, a: D64, b: D64) -> D64:
     # which of the four integrands, and its words (the list at LT_BESSEL): chosen here and integrated at one place, so an Apple kernel
     # holds one integral (lane w1002)
     var at_peak = _mix_at_peak(p, root)
-    var kind = LT_MIX_PEAK if at_peak else LT_MIX_UPPER
+    var cliff = False
     var second = root
     var third = b
     var fourth = x
@@ -886,31 +890,31 @@ def mix_log_upper(x: D64, p: D64, a: D64, b: D64) -> D64:
         else:
             bend = _hypotenuse(dabs(p), root)
         if _mix_cliff(ratio, bx, bend):
-            kind = LT_MIX_PEAK_CLIFF if at_peak else LT_MIX_UPPER_CLIFF
+            cliff = True
             third = dlog(ratio)
             fourth = _mix_turn(x, b)
             fifth = D64_ZERO
     var start = D64_ZERO
-    if kind == LT_MIX_UPPER:
+    if not at_peak and not cliff:
         # V's mode, moved to where a far x needs a wide V: v ~ sqrt(1 + x^2) / a
         start = dlog(ddiv(dadd(D64_ONE, dabs(x)), dadd(D64_ONE, a)))
-    return dsub(_mix_integral(kind, start, p, second, third, fourth, fifth), whole)
+    return dsub(_mix_integral(at_peak, cliff, start, p, second, third, fourth, fifth), whole)
 
 
 @always_inline
-def _mix_integral(kind: Int, start: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64) -> D64:
-    """`line_log_integral` of the LT_MIX_ term `kind`: its own function's, at most three compares a tail, or in an Apple kernel the one
+def _mix_integral(peak: Bool, cliff: Bool, start: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64) -> D64:
+    """`line_log_integral` of `_mix_term`: each pair of sides its own function, two compares a tail, or in an Apple kernel the one
     integral of LT_MIX_ANY."""
     comptime if is_apple_gpu():
-        return line_log_integral_one[LT_MIX_ANY](start, p1, p2, p3, p4, p5, kind)
+        return line_log_integral_one[LT_MIX_ANY](start, p1, p2, p3, p4, p5, peak, cliff)
     else:
-        if kind == LT_MIX_UPPER:
-            return line_log_integral[LT_MIX_UPPER](start, p1, p2, p3, p4, p5)
-        if kind == LT_MIX_PEAK:
+        if peak:
+            if cliff:
+                return line_log_integral[LT_MIX_PEAK_CLIFF](start, p1, p2, p3, p4, p5)
             return line_log_integral[LT_MIX_PEAK](start, p1, p2, p3, p4, p5)
-        if kind == LT_MIX_UPPER_CLIFF:
+        if cliff:
             return line_log_integral[LT_MIX_UPPER_CLIFF](start, p1, p2, p3, p4, p5)
-        return line_log_integral[LT_MIX_PEAK_CLIFF](start, p1, p2, p3, p4, p5)
+        return line_log_integral[LT_MIX_UPPER](start, p1, p2, p3, p4, p5)
 
 
 def _mix_logpdf_at_peak(x: D64, p: D64, a: D64, b: D64, root: D64, rest: D64) -> D64:

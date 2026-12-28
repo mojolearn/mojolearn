@@ -717,6 +717,7 @@ def _mass_over_density_inlined(a: D64, b: D64) -> D64:
     var lo = dneg(b) if dlt(b, D64_ZERO) else a
     var hi = dneg(a) if dlt(b, D64_ZERO) else b
     if dlt(lo, D64_ZERO):
+        # (plain tails: 1 is taken less their sum)
         return dadd(sd_log1p(dneg(dadd(sd_ndtr(lo), sd_ndtr(dneg(hi))))), _LOG_SQRT_2PI)
     var near = _mills(lo)
     if deq(hi, D64_INF):
@@ -1148,7 +1149,7 @@ def _skew_centre_step(x: D64, target: D64, a: D64) -> D64:
     # the integral over [0, a] is a times the rule's mean (the weights add up to 2); its sign is a's
     var arc = ddiv(dmul(a, dmul(D64_HALF, total)), _PI)
     var rise = dadd(dmul(D64_HALF, sd_erf(ddiv(x, _SQRT2))), arc)
-    var density = dmul(dmul(D64_TWO, dexp(d_norm_logpdf(x))), sd_ndtr(dmul(a, x)))
+    var density = dmul(dmul(D64_TWO, dexp(d_norm_logpdf(x))), sd_ndtr(dmul(a, x)))  # (plain: the slope of a step, |a x| < 1/8)
     return dsub(x, ddiv(dsub(rise, target), density))
 
 
@@ -2125,7 +2126,10 @@ def _nct_rule[GIVEN: Bool = False](t: D64, df: D64, nc: D64, lower: Bool, log: B
     for side in range(2):  # small-loop(up from the peak, then down)
         if far:
             break
-        for k in range(nearest if side == 0 else 1, CONT_NODES if side == 0 else ends):  # small-loop(the rule's nodes)
+        var past = ends
+        if side == 0:
+            past = CONT_NODES
+        for k in range(nearest if side == 0 else 1, past):  # small-loop(the rule's nodes)
             var v = dadd(v0, dmul(step, dfrom_int(k if side == 0 else -k)))
             var level = d_log_ndtr(word_at if plain else _nct_z(dmul(t, dexp(v)), nc, lower))
             if plain:
@@ -2279,7 +2283,10 @@ def _nct_far_sum(t: D64, a: D64, nc: D64, s0: D64, step: D64, norm: D64, scale: 
     var total = D64_ZERO
     var last = D64_ZERO
     for side in range(2):  # small-loop(from the peak up, then down)
-        for k in range(0 if side == 0 else 1, CONT_NODES if side == 0 else ends):  # small-loop(the rule's nodes)
+        var past = ends
+        if side == 0:
+            past = CONT_NODES
+        for k in range(0 if side == 0 else 1, past):  # small-loop(the rule's nodes)
             var d = dmul(step, dfrom_int(k if side == 0 else -k))
             var weight = D64_ONE
             if bent:  # (d is w here: sinh beside 0 loses last places of a length 1 / nc, a place no float64 of v has)

@@ -549,6 +549,7 @@ def _crystal_tail_mass(beta: D64, m: D64) -> D64:
 @always_inline
 def _crystal_whole(beta: D64, m: D64) -> D64:
     """crystalball's normalizer: the tail's integral and sqrt(2 pi) Phi(beta)."""
+    # (beta > 0, so Phi(beta) is above 1/2 and has no far tail: the plain one, wherever this law and its moments read it)
     return dadd(_crystal_tail_mass(beta, m), dmul(_SQRT_2PI, sd_ndtr(beta)))
 
 
@@ -569,7 +570,7 @@ def _crystal_tail[UPPER: Bool](x: D64, beta: D64, m: D64) -> D64:
         return ddiv(dmul(_SQRT_2PI, sd_ndtr_held(dneg(x))), whole)
     else:
         if dgt(x, D64_ZERO):
-            return dsub(D64_ONE, ddiv(dmul(_SQRT_2PI, sd_ndtr(dneg(x))), whole))
+            return dsub(D64_ONE, ddiv(dmul(_SQRT_2PI, sd_ndtr(dneg(x))), whole))  # (plain: 1 is taken less it)
         var mass = dexp(_log_normal_mass(dneg(beta), x))
         return ddiv(dadd(_crystal_tail_mass(beta, m), dmul(_SQRT_2PI, mass)), whole)
 
@@ -583,7 +584,8 @@ def _crystal_ppf(q: D64, beta: D64, m: D64) -> D64:
     if dle(target, tail):
         var u = sd_expm1(ddiv(dlog(ddiv(tail, target)), dsub(m, D64_ONE)))
         return dneg(dadd(beta, ddiv(dmul(m, u), beta)))
-    return sd_ndtri(dadd(sd_ndtr(dneg(beta)), ddiv(dsub(target, tail), _SQRT_2PI)))
+    # (beta is the caller's, and at a large one this is all of a quantile beside -beta: with its last places)
+    return sd_ndtri(dadd(sd_ndtr_held(dneg(beta)), ddiv(dsub(target, tail), _SQRT_2PI)))
 
 
 @always_inline
@@ -630,9 +632,9 @@ def _exponnorm_log_lower_inlined(x: D64, h: D64) -> D64:
         if dlt(x, D64_ZERO):
             var head = d_log_ndtr(x)
             return dadd(head, sd_log1mexp(dsub(head, part)))
-        return dlog(dmax(D64_ZERO, dsub(sd_ndtr(x), dexp(part))))
+        return dlog(dmax(D64_ZERO, dsub(sd_ndtr(x), dexp(part))))  # (plain: x >= 0 here, no far tail)
     if dgt(x, dmul(D64_HALF, h)):
-        var below = dsub(x, h)
+        var below = dsub(x, h)  # (rounded, so its plain tail below)
         var rest = dneg(sd_expm1(dmul(h, dsub(dmul(D64_HALF, h), x))))
         return dlog(dadd(dexp(_log_normal_mass(below, x)), dmul(rest, sd_ndtr(below))))
     var total = D64_ZERO
