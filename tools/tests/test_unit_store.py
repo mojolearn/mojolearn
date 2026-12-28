@@ -537,6 +537,25 @@ def test_the_laptops_schedule_arguments_keep_the_store(tmp_path):
     assert [plan for _c, plan in calls] == ["all"] and not any(out.glob("libmojolearn_*"))
 
 
+def test_what_one_command_of_the_laptop_puts_the_other_takes_and_a_differing_input_never(tmp_path):
+    # lane w976: at 93047bca7d the laptop compiled the same 79 host libraries twice, once by the development command and
+    # once by the release's. Both are now one command over one store: the second takes every library, compiling none
+    here = dict(SYSTEM, build_env={"MODULAR_HOME": "/w/apple-release/.pixi/envs/default/share/max"})
+    store = us.DirStore(tmp_path / "store")
+    rc, build, _ = _assemble(tmp_path / "development", [store], _keys(system=here), split_args="--slot --workers 1")
+    assert rc == 0 and [plan for _cmd, plan in build.calls] == ["all"]
+    rc, build, _ = _assemble(tmp_path / "release", [store], _keys(system=here), split_args="--slot --workers 1")
+    assert rc == 0 and build.calls == []
+    # a library of another checkout names that checkout's runtime directory: its key differs (this is why the join
+    # tree's 79 could not have been taken), and so does the key of any other input of the bytes
+    keys = _keys(system=here)
+    for system in (dict(here, build_env={"MODULAR_HOME": "/w/w717-join/.pixi/envs/default/share/max"}),
+                   dict(here, apple={"sdk": "27.0"}), dict(here, os=dict(here["os"], cc="Apple clang version 22"))):
+        other = _keys(system=system)
+        assert all(other.key[n] != keys.key[n] for n in keys.names)
+        assert all(store.get(other.key[n], other.fields[n], tmp_path / "x" / n)[0] == "miss" for n in keys.names)
+
+
 def test_the_put_command_is_gone_and_the_build_step_puts():
     # (2026-12-16: no job called `unit_store.py put` any more; `assemble` puts what it compiled, check_tiers.py lib
     # calls the function)
