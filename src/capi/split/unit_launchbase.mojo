@@ -7,14 +7,16 @@ DEVICE_LAUNCH_SCORE_TAILS on the p-values of the scorecard and the `fast` select
 device runner calls each by its address, which this unit stores into the runner's table once per process
 (x_prep/seam_launch.mojo). It serves no member family and no function table. Exports `mjunit_launchbase_v1` only.
 
-THE TEN UNITS launchbase, launchrows, launchrowsmore, launchlaws, launchlawsmore, launchlawslast, launchfunctions, launchfits,
-launchsums and launchcensored (and since lane w961a an eleventh, launchlogs) hold every stage kernel of the generic launch, which unit prep held: on the 16 GiB laptop that
+THE TWELVE UNITS launchbase, launchrows, launchrowsmore, launchlaws, launchlawsmore, launchlawslast, launchfunctions, launchfits,
+launchsums, launchcensored, launchcensoredmaps and launchcensoredlast hold every stage kernel of the generic launch, which unit prep held: on the 16 GiB laptop that
 builds the Apple library its compile passed 16 GiB before the first kernel reached Apple's tools (x_prep/launch.mojo WHAT IT
-COSTS TO COMPILE). This root is the form of all ten. Each imports the one file of its families' kernels: launchbase
+COSTS TO COMPILE). This root is the form of all twelve. Each imports the one file of its families' kernels: launchbase
 x_prep/launch_base.mojo, launchfits x_prep/launch_fits.mojo, launchsums x_prep/launch_sums.mojo, launchfunctions
-x_prep/launch_functions.mojo, launchcensored and launchlogs x_prep/launch_censored.mojo with a range each, and the five of the laws' rows x_prep/launch_laws.mojo
-with their range as a parameter (launchlawslast x_prep/launch_ks_tail.mojo too). An edit of a statistic's file rebuilds the
-units of its own file; an edit of the laws' one table rebuilds the five, launchcensored, launchlogs and what else reads it.
+x_prep/launch_functions.mojo, the three of the censored fits x_prep/launch_censored.mojo, and the five of the laws' rows
+x_prep/launch_laws.mojo with their range as a parameter (launchrows x_prep/launch_ktests.mojo too, launchlawslast
+x_prep/launch_ks_tail.mojo). THE LAWS ARE THE UNIT'S (lane w969): the eight name the tables of their own laws
+(core/law_table.mojo), so an edit of a statistic's file rebuilds the units of its own file, and an edit of a group of laws
+(core/law_maps_first.mojo, say) the one of the five and the one of the three whose kernels hold it.
 ON A CPU COLUMN each holds nothing and is never asked: a prep program's stages run there through the units stagebase .. stagelast (x_prep/host/seam_stages.mojo)."""
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError

@@ -1,10 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PREP PROGRAMS' STAGE KERNELS, THE CENSORED FITS, a STACK UNIT of the split C library (lane w956, 2026-12-27;
-capi/split/unit_launchbase.mojo THE TEN UNITS): the op words from DEVICE_LAUNCH_CUT_CENSORED to DEVICE_LAUNCH_CUT_LOGS
-(core/device_launch_ranges.mojo), the censored fits' (x_prep/launch_censored.mojo: the start's sample, then one kernel a
-continuous law; the same file's logarithms of both tails are unit launchlogs'). It serves no member family and no function table. Exports `mjunit_launchcensored_v1` only."""
-from core.device_launch_ranges import DEVICE_LAUNCH_CUT_CENSORED, DEVICE_LAUNCH_CUT_LOGS
+capi/split/unit_launchbase.mojo THE TWELVE UNITS): of the op words from DEVICE_LAUNCH_CUT_CENSORED on
+(core/device_launch_ranges.mojo) the start's sample and those of the law codes below DEVICE_LAUNCH_LAW_MAPS, norm .. gamma and
+core/contin_d64.mojo's 36 laws (core/law_six.mojo, core/law_further.mojo): the censored likelihood's kernel and, since lane w969, the
+one of both tails' logarithms (goodness_of_fit's samples), a law each (x_prep/launch_censored.mojo; units launchcensoredmaps and
+launchcensoredlast hold the later laws'). It serves no member family and no function table. Exports `mjunit_launchcensored_v1`
+only."""
+from core.device_launch_ranges import DEVICE_LAUNCH_LAW_MAPS
+from core.law_further import FurtherLaws
+from core.law_six import SixLaws
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.seam_ids_series import SEAM_DEVICE_LAUNCHES
@@ -12,14 +17,18 @@ from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_int, split_not_here, split_unit_fail, split_unit_hello,
 )
 from core.split_unit_names import SPLIT_UNIT_LAUNCHCENSORED
-from x_prep.launch_censored import censored_launches_put
+from x_prep.launch_censored import censored_launches_put, place_launch_put
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
+    comptime assert (SixLaws.FIRST == 0 and FurtherLaws.FIRST == SixLaws.END and FurtherLaws.END == DEVICE_LAUNCH_LAW_MAPS), (
+        "unit launchcensored: its tables are not the laws that core/device_launch_ranges.mojo gives it")
     var seam = split_int(pp, np, 0)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:  # THE COLUMN GUARD (capi/split/unit_launchbase.mojo)
         if seam == SEAM_DEVICE_LAUNCHES:
-            censored_launches_put[DEVICE_LAUNCH_CUT_CENSORED, DEVICE_LAUNCH_CUT_LOGS](split_int(aa, na, 0), split_int(pp, np, 1))
+            place_launch_put[SixLaws](split_int(aa, na, 0), split_int(pp, np, 1))
+            censored_launches_put[SixLaws](split_int(aa, na, 0), split_int(pp, np, 1))
+            censored_launches_put[FurtherLaws](split_int(aa, na, 0), split_int(pp, np, 1))
             return
     raise split_not_here("launchcensored", "seam " + String(seam))
 
