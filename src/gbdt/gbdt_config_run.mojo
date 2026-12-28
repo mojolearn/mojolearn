@@ -379,6 +379,10 @@ def gbdt_apply_constraints(mut config: GbdtConfig, request: SplitConstraintsRequ
       of monotone_constraints are Newton steps.
     - `leaf_estimation_iterations` unset resolves to 1 with `reg_alpha`
       above 0 (the one-step soft threshold of XGBoost and LightGBM).
+    - (audit w1056a) under `rows_rule` a loss of solved leaves (the absolute
+      error, the quantile loss) keeps the method unset: scikit-learn takes its
+      leaf values from the residuals' percentile, whatever the bounds
+      (gbdt/gbdt_member.mojo `_sk_fit_config` names the percentile).
 
     An explicit value is never changed; the constructor refused the ones
     the constrained learner cannot run, and the fit's native admission
@@ -386,7 +390,8 @@ def gbdt_apply_constraints(mut config: GbdtConfig, request: SplitConstraintsRequ
     if not request.active():
         return
     config.constraints = split_constraints_text(request)
-    if config.method_code < 0:
+    var solved = request.rows_rule and (config.loss == "MAE" or config.loss == "Quantile")
+    if config.method_code < 0 and not solved:
         config.method_code = newton_code
     if request.reg_alpha > 0.0 and config.leaf_iters < 0:
         config.leaf_iters = 1

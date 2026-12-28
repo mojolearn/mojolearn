@@ -12,6 +12,9 @@ from std.memory import bitcast
 
 #: the format version, the string's first integer
 comptime SPLIT_CONSTRAINTS_TEXT_VERSION = 1
+#: the same format, for a fit grown by scikit-learn's bounded search
+#: (`SplitConstraintsRequest.rows_rule`)
+comptime SPLIT_CONSTRAINTS_TEXT_ROWS_RULE = 2
 
 
 struct SplitConstraintsRequest(Copyable, Movable):
@@ -21,8 +24,11 @@ struct SplitConstraintsRequest(Copyable, Movable):
     `monotone_length` is the length of a by-position monotone_constraints,
     or -1. `monotone_features[k]` takes sign `monotone_signs[k]` (1 or -1).
     Group `g` of interaction_constraints is
-    `group_features[group_offsets[g]:group_offsets[g + 1]]`."""
+    `group_features[group_offsets[g]:group_offsets[g + 1]]`. `rows_rule`:
+    HistGradientBoosting's fit, grown by scikit-learn's bounded search
+    (`TSplitConstraints.rows_rule`)."""
 
+    var rows_rule: Bool
     var reg_alpha: Float64
     var max_delta_step: Float64
     var monotone_penalty: Float64
@@ -33,6 +39,7 @@ struct SplitConstraintsRequest(Copyable, Movable):
     var group_features: List[Int]
 
     def __init__(out self):
+        self.rows_rule = False
         self.reg_alpha = 0.0
         self.max_delta_step = 0.0
         self.monotone_penalty = 0.0
@@ -64,7 +71,10 @@ def _bits_text(value: Float64) -> String:
 
 def split_constraints_text(request: SplitConstraintsRequest) -> String:
     """The request string of an ACTIVE request (see the module docstring)."""
-    var text = String(SPLIT_CONSTRAINTS_TEXT_VERSION)
+    var version = SPLIT_CONSTRAINTS_TEXT_VERSION
+    if request.rows_rule:
+        version = SPLIT_CONSTRAINTS_TEXT_ROWS_RULE
+    var text = String(version)
     text += " " + _bits_text(request.reg_alpha)
     text += " " + _bits_text(request.max_delta_step)
     text += " " + _bits_text(request.monotone_penalty)

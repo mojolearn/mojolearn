@@ -16,8 +16,9 @@ THE FORMAT is decimal integers separated by one space:
 
     1 A D P L M (feature sign){M} G (size feature{size}){G}
 
-    1   the format version
-    A   reg_alpha, the decimal of its Float64 bits (a parsed decimal float
+    1   the format version; 2 is the same format for a fit grown by
+        scikit-learn's bounded search (`TSplitConstraints.rows_rule`)
+    A  reg_alpha, the decimal of its Float64 bits (a parsed decimal float
         is not exact; the fold_len_multiplier string does the same)
     D   max_delta_step, likewise
     P   monotone_penalty, likewise
@@ -38,7 +39,9 @@ from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
 )
 
 from std.memory import bitcast
-from gbdt.options.split_constraints_request import SPLIT_CONSTRAINTS_TEXT_VERSION
+from gbdt.options.split_constraints_request import (
+    SPLIT_CONSTRAINTS_TEXT_ROWS_RULE, SPLIT_CONSTRAINTS_TEXT_VERSION,
+)
 
 
 def _float_of_bits(word: Int) -> Float64:
@@ -57,12 +60,16 @@ def split_constraints_of_text(text: String, n_features: Int) raises -> TSplitCon
     var values = List[Int](capacity=count)
     for k in range(count):  # driver-loop: over the request's integers (once per fit)
         values.append(Int(String(words[k])))
-    if values[0] != SPLIT_CONSTRAINTS_TEXT_VERSION:
+    if (
+        values[0] != SPLIT_CONSTRAINTS_TEXT_VERSION
+        and values[0] != SPLIT_CONSTRAINTS_TEXT_ROWS_RULE
+    ):
         raise Error(
             String("gbdt_fit: unknown split-constraints format ")
             + String(values[0])
         )
     var spec = TSplitConstraints()
+    spec.rows_rule = values[0] == SPLIT_CONSTRAINTS_TEXT_ROWS_RULE
     spec.reg_alpha = Float32(_float_of_bits(values[1]))
     spec.max_delta_step = Float32(_float_of_bits(values[2]))
     spec.monotone_penalty = Float32(_float_of_bits(values[3]))
@@ -252,6 +259,7 @@ def split_constraints_on_columns(
         if column_feature[c] < 0 or column_feature[c] >= n_features:
             has_ctr = True
     var moved = TSplitConstraints()
+    moved.rows_rule = spec.rows_rule
     moved.reg_alpha = spec.reg_alpha
     moved.max_delta_step = spec.max_delta_step
     moved.monotone_penalty = spec.monotone_penalty
