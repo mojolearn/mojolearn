@@ -14,7 +14,7 @@ THE SETTINGS WORDS (the plan entry's `words`, written by ensemble/meta_admit_mor
   SelfTraining [threshold, criterion, k_best, max_iter (-1: None)]  SELF_*
   Fixed        [threshold 'auto', threshold, pos_label given, response]                  FIX_*
   Tuned        [scorer code, response, thresholds, cv kind, cv, refit, store, seed word, positive, given count,
-                the given thresholds...]                            TUN_*
+                the given thresholds..., the scorer's word group (SCORER_GROUP_WORDS)]          TUN_*
   Frozen       []
 
 ONE BODY: every sum below runs in a fixed order (row by row, pair by pair, fold by fold), every float64 product is
@@ -27,6 +27,7 @@ words.
 from checks.numerics import identical_mul64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.msel_scorer_words import SCORER_GROUP_WORDS
 from randstreams.stream import (
     RandStream, rs_stream, rs_uniform_at, rs_permutation_half, rs_permutation_walk, RS_MAX_PERMUTATION,
 )  # audit w550-a7a: RandomStream's one body of every draw (a declared leaf of tools/ops/layering.json)

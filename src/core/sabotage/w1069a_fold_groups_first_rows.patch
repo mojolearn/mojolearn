@@ -1,0 +1,12 @@
+diff --git a/core/member_fit_handed.mojo b/core/member_fit_handed.mojo
+--- a/core/member_fit_handed.mojo
++++ b/core/member_fit_handed.mojo
+@@ -208,7 +208,7 @@
+             return
+         self.ids = List[Int64](capacity=len(rows))
+         for i in range(len(rows)):  # driver-loop: over one fold's rows (their group ids)
+-            self.ids.append(_word(view, Int(rows[i])))
++            self.ids.append(_word(view, i))  # SABOTAGE w1069a-fold-groups-first-rows: the first rows' ids, whatever the fold
+         self.cut.groups = MemberMatrix(Int(self.ids.unsafe_ptr()), len(self.ids), 1, MEMBER_I64)
+
+     def _cut_pairs(mut self, rows: List[Int32], of: Int):

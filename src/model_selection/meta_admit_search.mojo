@@ -1626,7 +1626,7 @@ def _scorers(e: SchemaEstimator, ne: SchemaEstimator, settings: _Settings, class
                     opts.log = method == "predict_log_proba"
                     row.op = op
                 else:
-                    opts.wrong = True  # the metric over that answer (model_selection/msel_scorer_other.mojo)
+                    opts.wrong = True  # the metric over that answer (metrics/msel_scorer_other.mojo)
                     opts.resp = op
                     opts.log = method == "predict_log_proba"
                     row.op = op
@@ -3671,6 +3671,8 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
             # its clone's entries (a META base) go with its own slot only; every other field (lent words, name) with
             # every slot (`MetaNested.carried`, the one copy: a lent array was dropped here, parity_a members row 5)
             var one = nested[src].carried(slot_of[c] >= 0)
+            # (audit w1069a: the capability bits from 2^48 up stand where a refusal's word does and would be read as one)
+            one.mask &= ((1 << SEARCH_REFUSED_SHIFT) - 1) | SEARCH_PAIRWISE
             if slot_of[c] < 0:
                 one.mask |= (refused_word[c] + 1) << SEARCH_REFUSED_SHIFT
             slots.append(one^)

@@ -5,7 +5,7 @@ switch read and the typed input/output range descriptors. No Python import
 (tools/python_free_dirs.sh). Lane rs-shared-infra-b (2026-11-12): moved word
 for word; descriptor lists of one program, nothing to split across cores."""
 from std.memory import unsafe_memcpy, bitcast
-from core.metric_route import MAP_NUMBERS, MetricRoute, MetricKeptInputs  # the types a caller holds, in their own leaf
+from core.metric_route import MetricRoute, MetricKeptInputs  # the types a caller holds, in their own leaf
 from core.metrics_program_plan import MetricProgramPlan
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
@@ -306,11 +306,14 @@ def metric_slots_run_words(route: MetricRoute, plan: MetricProgramPlan, addresse
             var j = kept.find(addresses[unsafe_offset=buffer])
             if j >= 0:
                 resident[buffer] = kept.slots[j]
-                if (len(kept.tables[j]) > 0 or kept.forms[j] == MAP_NUMBERS) and sizes[unsafe_offset=buffer] > 0:
-                    ats.append(plan.input_offsets[k])
-                    ns.append(sizes[unsafe_offset=buffer])
-                    tables.append(kept.tables[j].copy())
-                    forms.append(kept.forms[j])
+                if sizes[unsafe_offset=buffer] > 0:
+                    # (every map of the input, the first applied first: core/metric_route.mojo)
+                    var steps = kept.steps(j)
+                    for s in range(len(steps)):  # small-loop(the maps of one input)
+                        ats.append(plan.input_offsets[k])
+                        ns.append(sizes[unsafe_offset=buffer])
+                        tables.append(kept.tables[steps[s]].copy())
+                        forms.append(kept.forms[steps[s]])
             buffer += 1
         if len(ats) > 0:
             var mapped = plan.with_maps(ats, ns, tables, forms)
@@ -344,7 +347,17 @@ def _slots_run_records(route: MetricRoute, plan: MetricProgramPlan, addresses_at
         var slot = slots[at] if use_slots else -1
         if slot >= 0 and not route.store:
             raise Error("RuntimeError: x_metrics: a device-resident input needs an image with a resident store")
-        records.append(MetricProgramInput(plan.input_offsets[k], addresses[unsafe_offset=at], sizes[unsafe_offset=at], slot))
+        records.append(MetricProgramInput(plan.input_offsets[k], addresses[unsafe_offset=at],
+                                          plan.input_words_of(k, sizes[unsafe_offset=at]), slot))
+    if len(plan.input_wide) > 0:
+        # a block read in place of its chosen columns lies past the other inputs: the records in their offsets' order
+        for i in range(1, len(records)):  # driver-loop: over the program's input records
+            var j = i
+            while j > 0 and records[j - 1].offset > records[j].offset:  # driver-loop: the same (an insertion)
+                var later = records[j - 1]
+                records[j - 1] = records[j]
+                records[j] = later
+                j -= 1
     var arena = metrics_plan_execute(route.program, plan, records, route.ranges, route.output_ranges)
     _ = records^
     return arena^

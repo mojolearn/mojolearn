@@ -34,6 +34,7 @@ from metrics.host.metrics_oracle import (
     CANONICAL_NAN_BITS, METRICS_ORACLE_HOST_SABOTAGE, host_histogram, host_l2sqrt_unexpanded, host_row_chain_sum,
     host_tree_sum,
 )
+from metrics.regression_sums import HostF32, METRIC_SUMS_FLOAT32, SUM_VALUES, host_regression_sum, regression_mean
 from metrics.silhouette_cells import (
     SIL_OURS, sil_cell, sil_check_said, sil_check_shape, sil_has_kernel, sil_marks,
 )
@@ -111,14 +112,14 @@ def host_silhouette(
     metric: Int,
     aux: Int,
     mut scores: List[Float32],
-) raises -> Float32:
+) raises -> Float64:
     """`_silhouette_of` the metric's word (metrics/silhouette_cells.mojo), chosen once per call; `aux` as
     `silhouette_score`'s of the device column."""
     if not sil_has_kernel(metric):
         raise Error("ValueError: silhouette_score: metric word " + String(metric) + " has no kernel")
     sil_check_shape(metric, n_rows, n_cols)
     var p = bitcast[DType.float32](UInt32(aux)) if metric == PD_MINKOWSKI else Float32(0.0)
-    var mean = Float32(0.0)
+    var mean = Float64(0.0)
     comptime for m in range(PD_PRECOMPUTED, PD_METRIC_COUNT):
         comptime if sil_has_kernel(m):
             if metric == m:
@@ -136,7 +137,7 @@ def _silhouette_of[METRIC: Int](
     judged: Bool,
     p: Float32,
     mut scores: List[Float32],
-) raises -> Float32:
+) raises -> Float64:
     """`silhouette_score_launch` and `silhouette_rows_kernel` (module
     docstring). `scores` is cleared and refilled with the `n_rows`
     per-sample coefficients; the return is their mean. `judged`: a
@@ -242,4 +243,9 @@ def _silhouette_of[METRIC: Int](
                 said |= broken[t]
             sil_check_said(said)
     _ = len(broken)  # written through `bp` above
-    return ftz(host_tree_sum(scores, n_rows) / Float32(n_rows))
+    comptime if METRIC_SUMS_FLOAT32:
+        return Float64(ftz(host_tree_sum(scores, n_rows) / Float32(n_rows)))
+    else:
+        var rows = rebind[HostF32](host_list_ptr(scores))
+        return regression_mean(host_regression_sum[SUM_VALUES, False, False](rows, rows, Float32(0.0), rows, n_rows),
+                               Float64(n_rows), False)

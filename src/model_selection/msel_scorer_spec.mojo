@@ -814,7 +814,7 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec, reads_labels: Bool = False) r
             name = m.copy()  # the clustering rows carry the metric's own name (model_selection.py:1312-1317)
     if dual_metric and out.decision == -2:
         # a response outside the dual row's tuple (make_scorer(roc_auc_score)'s own 'predict' among them): resolved
-        # against the class as any other metric's is (model_selection/msel_scorer_other.mojo scores it)
+        # against the class as any other metric's is (metrics/msel_scorer_other.mojo scores it)
         out.decision = -1
         out.resp_mode = 1
     if average_none and not out.avg_none and m != "roc_auc_score":

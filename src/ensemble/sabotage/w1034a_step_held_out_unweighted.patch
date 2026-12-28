@@ -1,12 +1,12 @@
-diff --git a/ensemble/meta_pipeline_run.mojo b/ensemble/meta_pipeline_run.mojo
---- a/ensemble/meta_pipeline_run.mojo
-+++ b/ensemble/meta_pipeline_run.mojo
-@@ -345,7 +345,7 @@
-     """The held-out set, group ids and pairs of the Pipeline's own fit, which its one gradient boosting step is given."""
-     fit.eval_x = call.eval_x
-     fit.eval_y = call.eval_y
--    fit.eval_weights = call.eval_weights
-+    # SABOTAGE w1034a-step-held-out-unweighted: the held-out rows' weights are not handed on
-     fit.eval_x_text = call.eval_x_text
-     fit.eval_x_text_info = call.eval_x_text_info
-     fit.groups = call.groups
+diff --git a/core/member_fit_handed.mojo b/core/member_fit_handed.mojo
+--- a/core/member_fit_handed.mojo
++++ b/core/member_fit_handed.mojo
+@@ -108,7 +108,7 @@
+         """Into the call `fit`."""
+         fit.eval_x = self.eval_x
+         fit.eval_y = self.eval_y
+-        fit.eval_weights = self.eval_weights
++        # SABOTAGE w1034a-step-held-out-unweighted: the held-out rows' weights are not handed on
+         fit.eval_x_text = self.eval_x_text
+         fit.eval_x_text_info = self.eval_x_text_info
+         fit.groups = self.groups

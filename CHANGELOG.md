@@ -171,6 +171,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **Weights in cross-validation.** The searches' `fit` takes `sample_weight`, and `cross_val_score`, `cross_validate`,
   `cross_val_predict`, `validation_curve`, `learning_curve` and `permutation_test_score` take `params`, also
   `params={'step__sample_weight': w}` of a `Pipeline`.
+- **The searches' `fit` hands its other keywords to every candidate's fit**, `step__keyword` of a `Pipeline` included, as
+  scikit-learn's: an array of one value a row is cut to each fold's training rows. Held-out rows, `group_id` and `pairs` of a
+  gradient boosting go the same way, and so do the keywords of an estimator below a search that is itself searched.
+- **A regressor's `score` and `silhouette_samples` sum with less rounding**: their last digits may change past 256 rows.
 - **A composition uses each step's own `fit_transform`.** A `Pipeline`, `FeatureUnion` or `ColumnTransformer` over
   `TargetEncoder`, `IterativeImputer`, `NMF`, `DictionaryLearning`, `Isomap` or `LocallyLinearEmbedding` handed the next
   step the `transform` of the training rows, where scikit-learn hands it the answer of `fit_transform`.
@@ -285,6 +289,7 @@ The same on every device. None of these needs a change of your code; a stored nu
   compiled fit clips by the norm of the parameters' norms, so a compiled fit and the same optimizer stepped by hand train
   the same weights, bit for bit. From the fourth step the weights differ from 0.9.1's in their last bits.
 - **Scores**: a regressor's `score`, `LogisticRegressionCV.scores_` and `RidgeCV.best_score_` are formed in float64.
+- **`kl_divergence`, `silhouette_score` and `consensus_score`** add up in float64, whatever the number of rows.
 - **`GEE`, `MixedLM` and `MixedGLM`** add long groups up in blocks of rows, and **`MiniBatchKMeans`** its weights in runs of rows.
 - **The tails and quantiles of the gamma, beta, normal and noncentral laws** in `special` and `stats`, far from the center.
 - **`linprog`, `least_squares`, `curve_fit`, `leastsq`** and the portfolios of least conditional value at risk: another route

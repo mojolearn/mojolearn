@@ -1,12 +1,12 @@
-diff --git a/model_selection/msel_scorer_other.mojo b/model_selection/msel_scorer_other.mojo
---- a/model_selection/msel_scorer_other.mojo
-+++ b/model_selection/msel_scorer_other.mojo
-@@ -94,7 +94,7 @@
-         if labels.kinds[c] == SCORER_LABEL_UNREAD:
-             raise Error("ValueError: could not convert string to float: "
-                         + (label_words[c] if c < len(label_words) else String(c)))
--        out[i] = labels.values[c]
-+        out[i] = labels.values[0]  # SABOTAGE w1001-predicted-labels-alike: every prediction is the first label
-     return out^
-
-
+diff --git a/metrics/msel_scorer_other.mojo b/metrics/msel_scorer_other.mojo
+--- a/metrics/msel_scorer_other.mojo
++++ b/metrics/msel_scorer_other.mojo
+@@ -376,7 +376,7 @@
+     var bad = List[Bool](capacity=len(labels.values))
+     var any_bad = False
+     for c in range(len(labels.values)):  # small-loop(the fit labels)
+-        table.append(bitcast[DType.int32](labels.values[c]))
++        table.append(bitcast[DType.int32](labels.values[0]))  # SABOTAGE w1001-predicted-labels-alike: every prediction is the first label
+         bad.append(labels.kinds[c] == SCORER_LABEL_UNREAD or (labels.kinds[c] != SCORER_LABEL_NUMBER and not converts))
+         any_bad = any_bad or bad[c]
+     if not any_bad:

@@ -3044,3 +3044,12 @@ checks/native_tests/core_state_check.mojo	training/sabotage/w1030_held_place_los
 # w1073-count-of-the-process: core/device_work_lock.mojo _count_word counts for device 0 whatever device a thread works for
 # (host code of both columns). test_counts_are_the_holders FAILS (6 for 4)
 checks/native_tests/device_work_lock_check.mojo	core/sabotage/w1073_count_of_the_process.patch
+# w1069a-fold-array-first-rows, w1069a-fold-groups-first-rows, w1069a-fold-pairs-unnumbered: core/member_fit_handed.mojo cuts
+# a search's keywords to the first rows whatever the fold, or names a pair's winner by its number among all the rows (host
+# code of every column). test_fold_handed FAILS
+checks/native_tests/w1069a_fold_handed.mojo	core/sabotage/w1069a_fold_array_first_rows.patch
+checks/native_tests/w1069a_fold_handed.mojo	core/sabotage/w1069a_fold_groups_first_rows.patch
+checks/native_tests/w1069a_fold_handed.mojo	core/sabotage/w1069a_fold_pairs_unnumbered.patch
+# w1069-answers-home: model_selection/msel_search_run.mojo brings every candidate's answers home (GPU columns; no number
+# moves, so the slots are counted). test_search_answers_there FAILS
+checks/native_tests/w1069_search_answers_there.mojo	model_selection/sabotage/w1069_answers_home.patch	# column: gpu

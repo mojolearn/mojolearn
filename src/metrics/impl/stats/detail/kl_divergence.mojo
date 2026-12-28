@@ -18,8 +18,10 @@ overload; the double one is refused, NOT_IMPLEMENTED.tsv).
 
 DEVIATION 653 (pinned_sum.mojo's banner): the `mapThenSumReduce` fold --
 a 256-thread CUB block sum plus `atomicAdd` of the block partials -- is
-under IDENTICAL one fixed slab tree over `n` with the device folding the
-chunk totals by the same tree (`fold_partials_levels`). The per-term map runs on the device: the two logs
+one fixed slab tree over `n` in binary64 (metrics/regression_sums.mojo: the
+Float32 terms widened exactly, so the sum loses nothing that grows with
+`n`), the device folding the chunk totals by the same tree
+(`fold_total64`); the Float32 tree is behind METRIC_SUMS_FLOAT32. The per-term map runs on the device: the two logs
 through `identical_log` (row 12), their difference stored through `ftz`,
 the product `p * diff` one multiply stored through `ftz` (no addition in
 the term, so no contraction seam; the tree's additions are separate).
@@ -54,11 +56,11 @@ all-`>= -finite` sum with at most `+inf` terms never forms `inf - inf`.
 A NEGATIVE or non-finite entry is outside cuML's contract (P and Q are
 probability distributions) and is not scanned for; should one reach the
 kernel its NaN (`log` of a negative) is returned AS A NaN but through
-`canonicalize_nan` (pinned_sum.mojo): `0x7fc00000` on every vendor and
+`sum_one_nan` (metrics/regression_sums.mojo): one binary64 NaN on every vendor and
 host, never the vendor's payload (IDENTITY_PATHS row 39; NVIDIA's
 arithmetic re-canonicalizes any NaN input to 0x7fffffff, so the payload
 `identical_log` writes does not survive the multiply there). MEASURED:
-the same check plants `q[7] = -1` and reads `0x7fc00000` in both modes.
+the same check plants `q[7] = -1` and reads that NaN in both modes.
 """
 
 from max.gpu import thread_idx
@@ -77,6 +79,9 @@ from metrics.checks.pinned_sum import (
     virtual_block_sum,
 )
 from checks.numerics import ftz, identical_log
+from core.d64_words import dfrom_f32
+from metrics.impl.regression_errors import fold_total64, slab_sum64
+from metrics.regression_sums import METRIC_SUMS_FLOAT32, sum_one_nan
 
 
 @always_inline
@@ -118,12 +123,36 @@ def kld_chunks_kernel[
         chunk += physical_block_count()
 
 
+def kld_chunks64_kernel[
+    block_size: Int
+](
+    model_pdf: MutPointer[Float32, MutAnyOrigin],
+    candidate_pdf: MutPointer[Float32, MutAnyOrigin],
+    n: Int32,
+    partials: MutPointer[UInt64, MutAnyOrigin],
+):
+    """Each chunk's total of the rows' terms, in binary64 (metrics/regression_sums.mojo's tree)."""
+    comptime R = PINNED_SUM_W // block_size
+    var tid = Int(thread_idx.x)
+    var chunk = linear_block_id()
+    while chunk < chunk_count(Int(n)):
+        var vals = SIMD[DType.uint64, R](0)
+        comptime for r in range(R):
+            var i = chunk * PINNED_SUM_W + tid + r * block_size
+            if i < Int(n):
+                vals[r] = dfrom_f32(kld_op(model_pdf.unsafe_load(i), candidate_pdf.unsafe_load(i)))
+        var total = slab_sum64[block_size](vals)
+        if tid == 0:
+            partials.unsafe_store(chunk, total)
+        chunk += physical_block_count()
+
+
 def kl_divergence(
     ctx: DeviceContext,
     mut model_pdf: DeviceBuffer[DType.float32],
     mut candidate_pdf: DeviceBuffer[DType.float32],
     size: Int,
-) raises -> Float32:
+) raises -> Float64:
     """`kl_divergence(modelPDF, candidatePDF, size, stream)` (:56-72)."""
     return kl_divergence_launch[PINNED_SUM_TPB](
         ctx, model_pdf, candidate_pdf, size, 0
@@ -136,7 +165,7 @@ def kl_divergence_traced(
     mut model_pdf: DeviceBuffer[DType.float32],
     mut candidate_pdf: DeviceBuffer[DType.float32],
     size: Int,
-) raises -> Float32:
+) raises -> Float64:
     """The default launch, carrying a card. The same value `kl_divergence`
     returns, from one call."""
     return kl_divergence_launch_traced[PINNED_SUM_TPB](
@@ -152,7 +181,7 @@ def kl_divergence_launch[
     mut candidate_pdf: DeviceBuffer[DType.float32],
     size: Int,
     grid_x_override: Int,
-) raises -> Float32:
+) raises -> Float64:
     """The launch-parameterized form (scores.mojo::r2_score_launch's
     twin) for the invariance gate. The untraced entry;
     `kl_divergence_launch_traced` is the implementation."""
@@ -171,10 +200,10 @@ def kl_divergence_launch_traced[
     mut candidate_pdf: DeviceBuffer[DType.float32],
     size: Int,
     grid_x_override: Int,
-) raises -> Float32:
-    """The same fold carrying two stages.
+) raises -> Float64:
+    """The same fold carrying a stage.
 
-    `metrics.kl.partials` (f32, `chunk_count(size)`) is EVERY per-term
+    `metrics.kl.partials` (`chunk_count(size)` words) is EVERY per-term
     product this metric computes, folded once per chunk. Between the
     recorded inputs and the recorded answer there was nothing: `n` log
     terms and a fold, one scalar out. `chunk_count` is a PURE FUNCTION OF
@@ -186,33 +215,46 @@ def kl_divergence_launch_traced[
     occupancy is in it; a card may record what the ALGORITHM decides and
     not what the SCHEDULER decides.
 
-    `metrics.kl.sum_raw` (f32, 1) is the fold BEFORE `canonicalize_nan`.
-    That epilogue is a WASHER: DEVIATION 658 maps every NaN, whatever the
-    vendor made of it, onto the single payload `0x7fc00000`, which is
-    correct for the returned scalar and destructive for an instrument. The
-    pre-washer value is recorded so a NaN that arrives for two different
-    reasons on two vendors is still two different stages. Both values are
-    host floats; `size <= 0` is refused before either is formed."""
+    The partials are binary64 words (Float32 ones in the old arm), recorded
+    BEFORE the answer's NaN is given its one payload (DEVIATION 658), so a
+    NaN that arrives for two different reasons on two vendors is still two
+    different stages. `size <= 0` is refused before any is formed."""
     if size <= 0:
         raise Error("ValueError: kl_divergence: size must be positive, got " + String(size))
     var chunks = chunk_count(size)
     var gx = chunks if grid_x_override <= 0 else grid_x_override
     var gy = ceildiv(chunks, gx)
-    var partials = ctx.enqueue_create_buffer[DType.float32](chunks)
-    ctx.enqueue_function[kld_chunks_kernel[block_size]](
-        model_pdf.unsafe_ptr(),
-        candidate_pdf.unsafe_ptr(),
-        Int32(size),
-        partials.unsafe_ptr(),
-        grid_dim=(gx, gy, 1),
-        block_dim=(block_size, 1, 1),
-    )
-    trace.record_device[DType.float32](
-        ctx, "metrics.kl.partials", partials, chunks
-    )
-    var raw = device_fold_partials(ctx, partials, chunks)
-    _ = partials^
-    trace.record_scalar_f32("metrics.kl.sum_raw", raw)
-    # DEVIATION 658 (2): a NaN (only from an out-of-contract negative or
-    # non-finite entry) leaves with ONE payload.
-    return canonicalize_nan(raw)
+    comptime if METRIC_SUMS_FLOAT32:
+        # the old arm: the Float32 slab tree
+        var words = ctx.enqueue_create_buffer[DType.float32](chunks)
+        ctx.enqueue_function[kld_chunks_kernel[block_size]](
+            model_pdf.unsafe_ptr(),
+            candidate_pdf.unsafe_ptr(),
+            Int32(size),
+            words.unsafe_ptr(),
+            grid_dim=(gx, gy, 1),
+            block_dim=(block_size, 1, 1),
+        )
+        trace.record_device[DType.float32](ctx, "metrics.kl.partials", words, chunks)
+        var narrow = device_fold_partials(ctx, words, chunks)
+        _ = words^
+        return Float64(canonicalize_nan(narrow))
+    else:
+        var partials = ctx.enqueue_create_buffer[DType.uint64](chunks)
+        ctx.enqueue_function[kld_chunks64_kernel[block_size]](
+            model_pdf.unsafe_ptr(),
+            candidate_pdf.unsafe_ptr(),
+            Int32(size),
+            partials.unsafe_ptr(),
+            grid_dim=(gx, gy, 1),
+            block_dim=(block_size, 1, 1),
+        )
+        if trace.enabled:  # (the card's words are named by a signed type)
+            var words = partials.create_sub_buffer[DType.int64](0, chunks)
+            trace.record_device[DType.int64](ctx, "metrics.kl.partials", words, chunks)
+            _ = words^
+        var total = fold_total64(ctx, partials, chunks)
+        _ = partials^
+        # DEVIATION 658 (2): a NaN (only from an out-of-contract negative or
+        # non-finite entry) leaves with ONE payload.
+        return sum_one_nan(total)
