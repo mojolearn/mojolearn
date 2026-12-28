@@ -928,7 +928,7 @@ checks/native_tests/causal_member_check.mojo	causal/sabotage/member_dr_intercept
 # smoke_causal.h csl_match_oracle catches it (the sorted codes treated * N + control move).
 checks/native_tests/causal_member_check.mojo	causal/sabotage/member_match_sides.patch
 # faults-causal-member-s-kind: causal/causal_member.mojo `_meta_kind` SLearner fitted as a T-learner (both columns);
-# SLearner. Caught by test_s_learner_coef_row (two rows of d + 1 words, not one of d + 2). C smoke: member case
+# SLearner. Caught by test_s_learner_coef_row (two rows of d + 1 words, not one of d + 3). C smoke: member case
 # causal_meta_slearner_effect's S-learner effect (2 on every row; was smoke_causal.h csl_meta) likely still holds: not relied on.
 checks/native_tests/causal_member_check.mojo	causal/sabotage/member_s_kind.patch
 # faults-causal-member-meta-features: causal/causal_member.mojo `_meta_fit` n_features_in_ one too many (both

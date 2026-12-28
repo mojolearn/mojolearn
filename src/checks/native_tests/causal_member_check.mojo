@@ -112,6 +112,13 @@ def _block_count(s: _State, block: Int) raises -> Int:
     return call.dst.rows * call.dst.cols
 
 
+def _block_rows(s: _State, block: Int) raises -> Int:
+    var call = MemberCall(s.plan.route, s.state)
+    call.block = MEMBER_BLOCK_FAMILY + block
+    _ = member_call(s.plan.member, MEMBER_OP_EXPORT, call)
+    return call.dst.rows
+
+
 def _treatment_options(t: List[Float64], fixed: Int = 3) -> List[Float64]:
     """A method keyword array at option words [0] count, [1] given, [2] columns, `fixed` fixed words in all (the
     meta-learners' fit has a fourth, inference's form, 0: None), then its values."""
@@ -237,8 +244,10 @@ def test_s_learner_coef_row() raises:
     _meta_xy(x, y, t)
     _fit(s, x, 8, 1, y, _treatment_options(t, 4))
     var words = _block_count(s, 0)
+    var rows = _block_rows(s, 0)
     _free(s)
-    require(words == 3, "SLearner models_coef_ holds " + String(words) + " words, one row of d + 2 = 3")
+    require(words == 4 and rows == 1, "SLearner models_coef_ holds " + String(words) + " words in " + String(rows)
+            + " rows, one row of d + 3 = 4")
 
 
 def test_t_learner_effect() raises:
