@@ -1,7 +1,7 @@
 diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
 --- a/capi/mojolearn_core_capi.mojo
 +++ b/capi/mojolearn_core_capi.mojo
-@@ -10008,9 +10008,7 @@
+@@ -10011,9 +10011,7 @@
              # lane w1025: an n x n matrix ('precomputed') is read where it lies by the spectral estimators (fit, predict)
              # and by the fits of AgglomerativeClustering, FeatureAgglomeration, DBSCAN, OPTICS and AffinityPropagation,
              # whose kinds answer below; the other families' members read its words on the host
