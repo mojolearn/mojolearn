@@ -1062,7 +1062,7 @@ def _expm_multiply[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises:
     var b = _numbers[DEVICE](SfArray(a[unsafe_offset=1], FN_F32, given^, (there & SX_THERE_B) != 0))
     var words = StWords[DType.uint64, DEVICE](rows * k, 0, False)
     b.into(words, n * k)
-    var ones = SpD64(k * k)
+    var ones = SpD64(k * k if rows > n else 1)
     if rows > n:
         for c in range(k):  # small-loop(the identity below B, for the constant input)
             ones.host[c * k + c] = D64_ONE
