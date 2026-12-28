@@ -50,7 +50,7 @@ from sequence.nn_graph_layer_member import (
 )
 # the column's model and x_cnn tables through the nn stack's seam (sub-lane split-stack-nn: once per route; the same
 # pointers in the single library)
-from autograd.seam_nnrt_entries import nnrt_entry_seq_model, nnrt_entry_xcnn
+from autograd.seam_nnrt_entries import nnrt_entry_seq_ops, nnrt_entry_xcnn
 
 #: The kinds these rows route, for the resolver's words.
 comptime NNGRAPH_ROUTE_KINDS = "NnLayer (64) kinds GCNConv (12), SAGEConv (13), MoEBlock (15), Embedding (16)"
@@ -107,7 +107,7 @@ def nngraph_route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) r
     if kind == NN_GRAPH_KIND_GCN or kind == NN_GRAPH_KIND_SAGE:
         route.entry = EntryRef(nnrt_entry_xcnn(), 0)  # the column's table (chosen inside the getter)
     elif kind == NN_GRAPH_KIND_MOE:
-        route.entry = EntryRef(nnrt_entry_seq_model(), 0)
+        route.entry = EntryRef(nnrt_entry_seq_ops(), 0)  # lane w981: the table's layer operations (SEQ_MOE_*)
     # Embedding: no entry (module note); `route.entry` stays the DeviceRoute's unresolved default and is never read
     plan.route = route
     plan.member = MemberRef(EntryRef(nn_graph_layer_member_v2, 0), 0)

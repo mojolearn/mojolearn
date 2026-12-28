@@ -98,4 +98,15 @@ comptime NNRT_ENTRY_BYTE_LM_SCHEDULE_CELL = 17
 #: what bindings/_mojolearn_x_sequence.mojo published as entry 1 of its table before e8b04101e1). GPU column only: the
 #: host column refuses (split_not_here); its rows never ask.
 comptime NNRT_ENTRY_SEQ_MEMBER_STORE = 18
-comptime NNRT_ENTRY_COUNT = 19
+#: lane w981 (2026-12-28): the sequence model table is three entries by group of operations
+#: (sequence/neural_model_ops.mojo THE TABLE'S THREE GROUPS). NNRT_ENTRY_SEQ_MODEL above is `model_native_v1[
+#: MODEL_TABLE_MODEL]`, a Sequential's whole-model engine (unit nnseq). The two below are the estimators' fits and
+#: their consumed outputs, `model_native_v1[MODEL_TABLE_FITS]` (the MLP, Sequence and CNN routes; unit nnfits), and the
+#: layer operations, `model_native_v1[MODEL_TABLE_OPS]` (the LayerNorm and MoE layer routes and the training
+#: functions' companion; unit nnops). Each asked once per route or function plan, as the one table was.
+comptime NNRT_ENTRY_SEQ_FITS = 19
+comptime NNRT_ENTRY_SEQ_OPS = 20
+#: lane w981: the session unit's entries cut by what they instantiate (capi/split/unit_nnrt.mojo): the three below are
+#: the old words 10, 11 and 15 (NN2B2_IMPORT, HF_CATALOG, MODEL_VERIFY), unchanged; only the unit that answers them
+#: changed (unit nnimport), which the split form names.
+comptime NNRT_ENTRY_COUNT = 21

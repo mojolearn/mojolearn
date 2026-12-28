@@ -9,18 +9,25 @@ library does: nothing is added per call. Imports no stack module.
 
 WHICH UNIT (the neural runtime cut into four units, 2026-12-15: capi/split/unit_nnrt.mojo THE FOUR NEURAL STACK UNITS).
 Each getter below names the unit that holds its entry, and only that unit answers it (the others refuse in words):
-  nnseq   (capi/split/unit_nnseq.mojo)    the model table, the member device store
-  nnkern  (capi/split/unit_nnkern.mojo)   the x_sequence glue, x_cnn and mamba state tables
-  nntrain (capi/split/unit_nntrain.mojo)  the byte-LM sessions, trainer and glue, the training primitives, the
-                                          optimizers, the nn2b function table
-  nnrt    (capi/split/unit_nnrt.mojo)     the session member entry, gradcheck, seal, nn2b2 import, the HF catalog
-                                          verification and model_verify tables
+  nnseq    (capi/split/unit_nnseq.mojo)     the model table's whole-model group (a Sequential's engine), the member
+                                            device store
+  nnfits   (capi/split/unit_nnfits.mojo)    the model table's fits group (lane w981, 2026-12-28: the MLP, RNN and CNN
+                                            fits and their consumed outputs)
+  nnops    (capi/split/unit_nnops.mojo)     the model table's layer operations (lane w981)
+  nnkern   (capi/split/unit_nnkern.mojo)    the x_sequence glue, x_cnn and mamba state tables
+  nntrain  (capi/split/unit_nntrain.mojo)   the byte-LM sessions, trainer and glue, the training primitives, the
+                                            optimizers, the nn2b function table
+  nnrt     (capi/split/unit_nnrt.mojo)      the session member entry, gradcheck, seal
+  nnimport (capi/split/unit_nnimport.mojo)  the nn2b2 import, the HF catalog verification and model_verify tables
+                                            (lane w981: cut out of nnrt)
 (the byte-LM schedule entries are asked by training/seam_byte_schedule.mojo's split form, of the nntrain unit)."""
 from std.atomic import Atomic, Ordering
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.shared_slot import SharedSlot
 from core.split_unit import split_unit_seam, SPLIT_SECTIONS, SPLIT_SECTION
 from core.split_unit_names import SPLIT_UNIT_NNRT, SPLIT_UNIT_NNSEQ, SPLIT_UNIT_NNKERN, SPLIT_UNIT_NNTRAIN
+from core.split_unit_names import SPLIT_UNIT_NNFITS, SPLIT_UNIT_NNOPS, SPLIT_UNIT_NNIMPORT  # lane w981
+from core.seam_ids_nnrt import NNRT_ENTRY_SEQ_FITS, NNRT_ENTRY_SEQ_OPS  # lane w981
 from core.seam_ids_nnrt import (
     SEAM_NNRT_ENTRY, NNRT_ENTRY_SEQ_MODEL, NNRT_ENTRY_XSEQ_GLUE, NNRT_ENTRY_XCNN, NNRT_ENTRY_MAMBA_STATE,
     NNRT_ENTRY_BYTE_LM_SESSIONS, NNRT_ENTRY_BYTE_LM_TRAINER, NNRT_ENTRY_BYTE_LM_GLUE, NNRT_ENTRY_TRAIN_PRIMITIVE,
@@ -75,6 +82,14 @@ def nnrt_entry_seq_model() raises -> NativeDescriptorCall:
     return _nnrt_entry(SPLIT_UNIT_NNSEQ, NNRT_ENTRY_SEQ_MODEL)
 
 
+def nnrt_entry_seq_fits() raises -> NativeDescriptorCall:
+    return _nnrt_entry(SPLIT_UNIT_NNFITS, NNRT_ENTRY_SEQ_FITS)
+
+
+def nnrt_entry_seq_ops() raises -> NativeDescriptorCall:
+    return _nnrt_entry(SPLIT_UNIT_NNOPS, NNRT_ENTRY_SEQ_OPS)
+
+
 def nnrt_entry_xseq_glue() raises -> NativeDescriptorCall:
     return _nnrt_entry(SPLIT_UNIT_NNKERN, NNRT_ENTRY_XSEQ_GLUE)
 
@@ -118,11 +133,11 @@ def nnrt_entry_nn2b_fn() raises -> NativeDescriptorCall:
 
 
 def nnrt_entry_nn2b2_import() raises -> NativeDescriptorCall:
-    return _nnrt_entry(SPLIT_UNIT_NNRT, NNRT_ENTRY_NN2B2_IMPORT)
+    return _nnrt_entry(SPLIT_UNIT_NNIMPORT, NNRT_ENTRY_NN2B2_IMPORT)
 
 
 def nnrt_entry_hf_catalog() raises -> NativeDescriptorCall:
-    return _nnrt_entry(SPLIT_UNIT_NNRT, NNRT_ENTRY_HF_CATALOG)
+    return _nnrt_entry(SPLIT_UNIT_NNIMPORT, NNRT_ENTRY_HF_CATALOG)
 
 
 def nnrt_entry_session_member() raises -> NativeDescriptorCall:
@@ -138,4 +153,4 @@ def nnrt_entry_nn1_seal() raises -> NativeDescriptorCall:
 
 
 def nnrt_entry_model_verify() raises -> NativeDescriptorCall:
-    return _nnrt_entry(SPLIT_UNIT_NNRT, NNRT_ENTRY_MODEL_VERIFY)
+    return _nnrt_entry(SPLIT_UNIT_NNIMPORT, NNRT_ENTRY_MODEL_VERIFY)

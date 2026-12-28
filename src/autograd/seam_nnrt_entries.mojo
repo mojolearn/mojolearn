@@ -19,6 +19,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.seam_ids_nnrt import SEAM_NNRT_ENTRY, NNRT_ENTRY_COUNT
 from sequence.model_host_dispatch import model_native_v1 as _seq_model_host_v1
 from sequence.model_device_dispatch import model_native_v1 as _seq_model_device_v1
+from sequence.neural_model_ops import MODEL_TABLE_MODEL, MODEL_TABLE_FITS, MODEL_TABLE_OPS  # lane w981: the groups
 from sequence.xseq_glue_host import x_sequence_glue_host_v1
 from sequence.xseq_glue_device import x_sequence_glue_device_v1
 from x_cnn.host.entry_runs_host import x_cnn_host_entry_v1
@@ -46,11 +47,32 @@ from sequence.seq_member_store import seq_member_store_v1
 
 @always_inline
 def nnrt_entry_seq_model() raises -> NativeDescriptorCall:
-    """The sequence model table of the column (`model_native_v1`)."""
+    """The sequence model table of the column, its whole-model group (`model_native_v1[MODEL_TABLE_MODEL]`: a
+    Sequential's engine; sequence/neural_model_ops.mojo THE TABLE'S THREE GROUPS)."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return _seq_model_host_v1
+        return _seq_model_host_v1[MODEL_TABLE_MODEL]
     else:
-        return _seq_model_device_v1
+        return _seq_model_device_v1[MODEL_TABLE_MODEL]
+
+
+@always_inline
+def nnrt_entry_seq_fits() raises -> NativeDescriptorCall:
+    """The sequence model table of the column, its fits group (`model_native_v1[MODEL_TABLE_FITS]`: the MLP, RNN and
+    CNN fits and predicts and their consumed outputs; lane w981)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return _seq_model_host_v1[MODEL_TABLE_FITS]
+    else:
+        return _seq_model_device_v1[MODEL_TABLE_FITS]
+
+
+@always_inline
+def nnrt_entry_seq_ops() raises -> NativeDescriptorCall:
+    """The sequence model table of the column, its layer operations (`model_native_v1[MODEL_TABLE_OPS]`: LayerNorm,
+    the MoE block, the class-code cross entropy; lane w981)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return _seq_model_host_v1[MODEL_TABLE_OPS]
+    else:
+        return _seq_model_device_v1[MODEL_TABLE_OPS]
 
 
 @always_inline
