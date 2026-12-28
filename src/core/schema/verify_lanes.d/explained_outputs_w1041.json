@@ -116,5 +116,16 @@
                             {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [4.0, 8.0, 4.0]}]}],
    "refs": {"model": 0}, "construct": {"data": [[0.0], [2.0]], "random_state": 0},
    "calls": [{"method": "shap_values", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 3.0]}]}],
+   "expect_attributes": [{"of": "execution_", "values": [0], "tolerance": 0, "dtype": "I32", "shape": [1]}]},
+  {"lane": "identity.w1041.kernel-explainer-gaussian-process", "old_case": "none: lane w1041", "profile": "identity",
+   "note": "KernelExplainer(model, data=[(0), (1)], random_state=0) of a GaussianProcessRegressor(alpha=1, optimizer=None) (the kernel 1 * RBF(1)) fitted on 0, 1 with y = 1, -1; shap_values of X = [(0), (1)], then execution_. On a GPU library the mean goes into the slot (gaussian_process/gpr_resident.mojo). Fault arm w1041-gp-outputs-home (the member no longer says it writes a slot, a GPU library): execution_ reads 1, WRONG on a GPU column.",
+   "expect": {"values": [0.2823667, -0.2823667], "atol": 1e-5},
+   "expect_source": "By hand. K = [[1, e], [e, 1]] with e = exp(-1/2) = 0.6065307; y = (1, -1) lies on the eigenvector of eigenvalue 1 - e, so the duals are y / (2 - e) and the mean at the two points is y (1 - e) / (2 - e) = 0.3934693 / 1.3934693 y = 0.2823667 y. The background's mean is 0.",
+   "estimator": "KernelExplainer", "fit": false,
+   "make": [{"estimator": "GaussianProcessRegressor", "construct": {"alpha": 1.0, "optimizer": null}, "fit": true,
+             "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 1.0]},
+                            {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.0, -1.0]}]}],
+   "refs": {"model": 0}, "construct": {"data": [[0.0], [1.0]], "random_state": 0},
+   "calls": [{"method": "shap_values", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 1.0]}]}],
    "expect_attributes": [{"of": "execution_", "values": [0], "tolerance": 0, "dtype": "I32", "shape": [1]}]}
  ]}

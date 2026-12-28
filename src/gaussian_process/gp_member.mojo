@@ -155,7 +155,8 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_REFS_LENT
-from core.member_abi import MEMBER_GIL_FREE, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_GIL_FREE, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
+from core.member_predict_dst import MemberPredictDst
 from core.member_device_io import HANDED_NEGATIVE, MemberHanded, member_handoff_marks, member_word_view
 # lane doors-data P7: fingerprint words under a Tanimoto-only kernel
 from core.member_abi import (
@@ -2135,8 +2136,12 @@ def _gpc_query(slot: _Slot, call: _Call, proba: Bool) raises:
     var n = slot[].rows
     # predict into an int64 `dst` (lane typed-core-L2, wave 4f: the public
     # door's codes, which the entries write as they are): no narrowing.
-    var codes64 = not proba and call[].dst.dtype == MEMBER_I64
-    if proba:
+    # A hand-off slot (a negative address; lane w1041, `_dst_open`: the one-vs-rest entry alone) takes them so too.
+    var codes64 = not proba and (call[].dst.dtype == MEMBER_I64 or call[].dst.data < 0)
+    if call[].dst.data < 0:
+        if call[].dst.rows != q or call[].dst.cols != (k if proba else 1):
+            raise Error("ValueError: the prediction slot holds one probability per class, or one code, for each row of X")
+    elif proba:
         _dense(call[].dst, MEMBER_F64, "the output buffer")
         if call[].dst.rows != q or call[].dst.cols != k:
             raise Error("ValueError: the output buffer holds one probability per class for each row of X")
@@ -3216,9 +3221,11 @@ def _gp_member(operation: Int, address: Int) raises -> Int:
         var kind = _asked_kind(call)
         if not gp_spec_is_state(kind) and _route_fold(call, kind):  # a kernel specification reads no fold
             # (lane w833) and a hand-off X, the same word: `MemberHanded` in the ABI entry
-            bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
+            # and a hand-off dst (lane w1041: `_dst_open`)
+            bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         elif not gp_spec_is_state(kind) and call[].state != 0 and _route_queries(call, kind):
-            bits |= MEMBER_DEVICE_X_PREDICT  # a chi2 kernel's queries (its fits take host rows)
+            # a chi2 kernel's queries (its fits take host rows)
+            bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): every
         # process-wide state the GP kinds reach has its own lock: the store (lock word), the resident fits
         # (gaussian_process/gp_resident_store.mojo: core FittedResidentStore, lock word + leases), the arena cache
@@ -3603,16 +3610,40 @@ def _gp_member_body(operation: Int, address: Int) raises -> Int:
     return 0
 
 
+def _dst_open(call: _Call, operation: Int, mut left: MemberPredictDst) raises:
+    """THE DEVICE HAND-OFF's dst (lane w1041; core/member_predict_dst.mojo) of predict / predict_proba. On the device: a
+    fitted regressor's mean (gaussian_process/gpr_resident.mojo) and the classifier's one-vs-rest query
+    (gaussian_process/gpc_ovr.mojo). In host words, uploaded once and counted: a state not fitted yet (the prior's mean is
+    no kernel's answer) and a classifier whose fits have kernels of their own or whose image has no one-vs-rest entry
+    (one latent pass a class, each answering a host column of float64 that the next step combines)."""
+    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+    var proba = operation == MEMBER_OP_PREDICT_PROBA
+    if not _gpc(slot):
+        if slot[].fitted:
+            left.open_slot(call)
+        else:
+            left.open_host(call)
+    elif slot[].fitted and (call[].route.flags & GP_CAP_OVR) == GP_CAP_OVR and len(slot[].class_kernels) == 0:
+        left.open_slot(call, MEMBER_F32 if proba else MEMBER_I32)
+    else:
+        left.open_host(call, MEMBER_F64 if proba else MEMBER_I32)
+
+
 def gp_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the Gp family (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "GaussianProcess", True)
+        var left = MemberPredictDst(_Call(unsafe_from_address=address), operation)
         var word = 0
         try:
+            if left.given:
+                _dst_open(_Call(unsafe_from_address=address), operation, left)
             word = _gp_member(operation, address)
+            left.keep(_Call(unsafe_from_address=address))
         finally:
+            left.close(_Call(unsafe_from_address=address))
             handed.close(_Call(unsafe_from_address=address))
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
