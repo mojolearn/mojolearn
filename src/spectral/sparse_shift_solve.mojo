@@ -26,11 +26,10 @@ answered fewer times than it occurs.
 
 COST: the matrices are admitted twice, as the operator's float64 words and as the float32 ones of B and of the quotients. State:
 none; the operator is closed when the value that owns it (`ShiftHandle`) ends, before the call does, by a refusal too."""
-from std.memory import unsafe_memcpy
 from checks.numerics import identical_mul64
 from core.device_lent import LentAnswers
 from core.entry_table import EntryRef, entry_ref_call
-from core.fn_entry_kit import FnResult
+from core.fn_entry_kit import FnResult, fn_lent
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.neural_context import process_ctx
@@ -46,7 +45,7 @@ from spectral.host.krylov_host import KrylovHostOps
 from spectral.impl.sparse.solver.lanczos_types import LANCZOS_BE, LANCZOS_LA, LANCZOS_LM, LANCZOS_SM
 from spectral.krylov import (
     AR_V, EG_E, EG_IM, EG_LM, EG_LR, EG_NEXT, EG_RE, EG_SM, EG_SR, KrylovCsr, KrylovMatrices, KrylovOps, KrylovWords, OF_A,
-    OF_AT, OF_M, eigs_sizes, general_pairs, schur_iteration,
+    OF_AT, OF_M, eigs_sizes, general_pairs, krylov_fetch, schur_iteration,
 )
 from spectral.krylov_cells import KRY_HUGE, kry_hypot
 from spectral.krylov_device import KrylovDeviceOps
@@ -56,7 +55,6 @@ from spectral.sparse_eigs_run import (
 )
 from spectral.sparse_lent import SolveMatrix
 from spectral.sparse_operand import sparse_unit_exponent
-from x_decomp.cells import F32Ptr
 from x_decomp.eigh_tridiag_cells import tf_add, tf_div, tf_fma, tf_ldexp, tf_mul
 from x_decomp.linalg_ops_kit_run import LinKit
 
@@ -198,7 +196,7 @@ def _stored(address: Int, dtype: Int, n: Int) -> Int:
     if address == 0:
         return 0
     if (dtype & SPARSE_LAYOUT_BIT) != 0:
-        return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=3])
+        return Int(fn_lent[DType.int64](address, 4)[3])
     return n * n
 
 
@@ -278,8 +276,7 @@ def _symmetric_end[DEVICE: Bool, O: KrylovOps](
     var t = List[Float32]()
     var z = List[Float32]()
     var lead = count
-    var start = Int(ask.v0.unsafe_ptr()) if len(ask.v0) > 0 else 0
-    var status = schur_iteration(ops, n, count, ncv, which, _bound(ask.tol, count), ask.maxiter, start, ask.seed, t, z, lead)
+    var status = schur_iteration(ops, n, count, ncv, which, _bound(ask.tol, count), ask.maxiter, ask.v0, ask.seed, t, z, lead)
     if not status.converged:
         raise _no_convergence(who, status)
     # Q, the wanted Schur vectors, a row each
@@ -299,9 +296,8 @@ def _symmetric_end[DEVICE: Bool, O: KrylovOps](
         for c in range(lead):  # driver-loop: over the wanted vectors, one product each
             ops.apply(OF_M, EG_RE, c * n, EG_NEXT, c * n)
         ops.product(EG_E, EG_NEXT, EG_RE, lead, lead, n, OP_NT)
-        var gram = List[Float32](length=lead * lead, fill=Float32(0.0))
-        ops.fetch(EG_E, lead * lead, Int(gram.unsafe_ptr()))
-        ss_symmetric_part(gram, lead)  # (written through its address above)
+        var gram = krylov_fetch(ops, EG_E, lead * lead)
+        ss_symmetric_part(gram, lead)
         var both = List[Float32]()
         if not ss_reduced(ss_product(gram, block, lead, lead, lead), gram, basis, lead, lead, both):
             raise Error("LinAlgError: mojolearn.sparse.linalg.eigsh: " + ("A (with mode='buckling')" if ask.shifted
@@ -353,9 +349,7 @@ def _symmetric_end[DEVICE: Bool, O: KrylovOps](
     comptime if DEVICE:
         return kit.lend(ops.place(EG_IM, 0), count, n)
     else:
-        var rows = kit.zeros(count, n)
-        unsafe_memcpy(dest=kit.ptr(rows), src=F32Ptr(unsafe_from_address=ops.place(EG_IM, 0)), count=count * n)
-        return rows
+        return kit.copy(kit.borrow(ops.place(EG_IM, 0), count, n))  # (the next end's solve writes over the buffer)
 
 
 def _symmetric[DEVICE: Bool, O: KrylovOps](
@@ -424,8 +418,7 @@ def _general[O: KrylovOps](mut ops: O, n: Int, ask: EigsAsk, scales: Int, unit: 
     var t = List[Float32]()
     var z = List[Float32]()
     var lead = k
-    var start = Int(ask.v0.unsafe_ptr()) if len(ask.v0) > 0 else 0
-    var status = schur_iteration(ops, n, k, ask.ncv, ask.which, _bound(ask.tol, k), ask.maxiter, start, ask.seed, t, z, lead)
+    var status = schur_iteration(ops, n, k, ask.ncv, ask.which, _bound(ask.tol, k), ask.maxiter, ask.v0, ask.seed, t, z, lead)
     if not status.converged:
         raise _no_convergence(who, status)
     var held = LentAnswers(there)
@@ -440,7 +433,7 @@ def _general[O: KrylovOps](mut ops: O, n: Int, ask: EigsAsk, scales: Int, unit: 
     if quotients:
         _forms(ops, OF_AT, n, k, up_re, up_im)
         _forms(ops, OF_M if ask.m != 0 else -1, n, k, low_re, low_im)
-    var wp = F32Ptr(unsafe_from_address=fields.alloc(0, [k]))
+    var wp = fn_lent[DType.float32](fields.alloc(0, [k]), 2 * k)
     for c in range(k):  # small-loop(the wanted eigenvalues)
         var re: Float32
         var im: Float32
@@ -468,8 +461,8 @@ def _general[O: KrylovOps](mut ops: O, n: Int, ask: EigsAsk, scales: Int, unit: 
             im = Float32(b)
         if not (abs(re) <= KRY_HUGE and abs(im) <= KRY_HUGE):
             raise _infinite(who)
-        wp.unsafe_store(2 * c, re)
-        wp.unsafe_store(2 * c + 1, im)
+        wp[2 * c] = re
+        wp[2 * c + 1] = im
     held.give(fields)
 
 

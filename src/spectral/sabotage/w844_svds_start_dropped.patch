@@ -7,9 +7,9 @@ diff --git a/spectral/sparse_eigs_run.mojo b/spectral/sparse_eigs_run.mojo
      var ops = LobpcgHostOps(n, a.entries, a.offsets, a.columns, a.values, start, 3 * (k + 1))
 -    var status = lobpcg_largest(ops, n, k, tol, seed, len(start) > 0, values, maxiter)
 +    var status = lobpcg_largest(ops, n, k, tol, seed, len(start) > n, values, maxiter)  # SABOTAGE w844-svds-start-dropped: the caller's start is never taken
-     held = List[Float32](unsafe_uninit_length=k * n)
+     held = List[Float32](capacity=k * n)
      # the wanted vectors are the last k rows of S (spectral/lobpcg.mojo)
-     unsafe_memcpy(dest=held.unsafe_ptr(), src=ops.buffers[LOB_S].unsafe_ptr().unsafe_offset((2 * k + 3) * n), count=k * n)
+     held.extend(Span(ops.buffers[LOB_S])[(2 * k + 3) * n : (3 * k + 3) * n])
 @@ -228,7 +228,7 @@
      var n = matrix.n
      var known = upload_f32(ctx, start)

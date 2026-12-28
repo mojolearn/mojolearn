@@ -29,7 +29,7 @@ State: none."""
 from std.memory import bitcast, unsafe_memcpy
 from max.gpu.host import DeviceContext
 from core.device_lent import LentAnswers
-from core.fn_entry_kit import FnResult
+from core.fn_entry_kit import FnResult, fn_lent
 from core.identity_trace import IdentityTrace
 from core.neural_context import process_ctx
 from core.sparse_admit import SPARSE_LAYOUT_BIT
@@ -168,13 +168,12 @@ def _rows_host(mut kit: LinKit, a: KrylovCsr, k: Int, ncv: Int, restarts: Int, t
     var n = a.rows
     var steps = ncv + restarts * (ncv - k)
     var matrix = HostLaplacian[DType.float32](n)
-    matrix.indptr = List[Int32](unsafe_uninit_length=n + 1)
-    matrix.cols = List[Int32](unsafe_uninit_length=max(a.entries, 1))
-    matrix.vals = List[Float32](unsafe_uninit_length=max(a.entries, 1))
-    unsafe_memcpy(dest=matrix.indptr.unsafe_ptr(), src=a.offset_words(), count=n + 1)
-    if a.entries > 0:
-        unsafe_memcpy(dest=matrix.cols.unsafe_ptr(), src=a.column_words(), count=a.entries)
-        unsafe_memcpy(dest=matrix.vals.unsafe_ptr(), src=a.value_words(), count=a.entries)
+    matrix.indptr = List[Int32](capacity=n + 1)
+    matrix.cols = List[Int32](capacity=max(a.entries, 1))
+    matrix.vals = List[Float32](capacity=max(a.entries, 1))
+    matrix.indptr.extend(fn_lent[DType.int32](a.offsets, n + 1))
+    matrix.cols.extend(fn_lent[DType.int32](a.columns, a.entries))
+    matrix.vals.extend(fn_lent[DType.float32](a.values, a.entries))
     var result = OracleResult[DType.float32]()
     var start = v0.copy() if len(v0) > 0 else lanczos_v0(seed, n)
     host_lanczos_smallest[DType.float32](matrix, k, steps, ncv, tol, which, start, result, List[Float32]())
@@ -211,9 +210,9 @@ def _block_host(mut kit: LinKit, a: KrylovCsr, k: Int, maxiter: Int, tol: Float3
     var n = a.rows
     var ops = LobpcgHostOps(n, a.entries, a.offsets, a.columns, a.values, start, 3 * (k + 1))
     var status = lobpcg_largest(ops, n, k, tol, seed, len(start) > 0, values, maxiter)
-    held = List[Float32](unsafe_uninit_length=k * n)
+    held = List[Float32](capacity=k * n)
     # the wanted vectors are the last k rows of S (spectral/lobpcg.mojo)
-    unsafe_memcpy(dest=held.unsafe_ptr(), src=ops.buffers[LOB_S].unsafe_ptr().unsafe_offset((2 * k + 3) * n), count=k * n)
+    held.extend(Span(ops.buffers[LOB_S])[(2 * k + 3) * n : (3 * k + 3) * n])
     _ = ops^
     rows = kit.borrow(Int(held.unsafe_ptr()), k, n)
     return status^
@@ -351,8 +350,8 @@ def eigsh_run[DEVICE: Bool](mut kit: LinKit, n: Int, mut a: SolveMatrix[DEVICE],
         var v = 0
         var m = dense_operand[DEVICE](kit, ask.address, ask.dtype, n, n, who, held)
         var w = kit.eigh(m, 1, v)
-        var all = List[Float32](unsafe_uninit_length=n)
-        unsafe_memcpy(dest=all.unsafe_ptr(), src=kit.ptr(w), count=n)
+        var all = List[Float32](capacity=n)
+        all.extend(fn_lent[DType.float32](kit.addr(w), n))
         var split = lanczos_which_split[DType.float32](all, n, k, ask.which)
         var columns = List[Int]()
         for c in range(k):  # small-loop(the wanted pairs)
@@ -394,10 +393,9 @@ def eigsh_run[DEVICE: Bool](mut kit: LinKit, n: Int, mut a: SolveMatrix[DEVICE],
 
 def _eigs[O: KrylovOps](mut ops: O, n: Int, e: Int, ask: EigsAsk, mut held: LentAnswers, mut fields: FnResult) raises:
     var values = List[Float32]()
-    var start = Int(ask.v0.unsafe_ptr()) if len(ask.v0) > 0 else 0
     # v is written into its field, which nobody receives when the solve is refused
     var vectors = KrylovWords(held.alloc(fields, 1, [n, ask.k]) if ask.vectors else 0, held.there)
-    var status = eigs_solve(ops, n, ask.k, ask.ncv, ask.which, _bound(ask.tol, ask.k), ask.maxiter, start, ask.seed,
+    var status = eigs_solve(ops, n, ask.k, ask.ncv, ask.which, _bound(ask.tol, ask.k), ask.maxiter, ask.v0, ask.seed,
                             values, vectors)
     if not status.converged:
         raise _no_convergence(String("eigs"), status)

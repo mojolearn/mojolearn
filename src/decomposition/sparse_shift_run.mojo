@@ -23,6 +23,7 @@ compiling this file holds nothing."""
 from std.memory.alloc import unsafe_alloc
 from checks.numerics import identical_mul64
 from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, dfma, dfrom_f32, dmul, dneg, dsqrt64, dto_f32, dv, dw
+from core.fn_entry_kit import fn_lent
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.native_descriptor_abi import NativeDescriptorError
@@ -416,14 +417,17 @@ def _operator[DEVICE: Bool](handle: Int) raises -> MutPointer[ShiftOperator[DEVI
     return MutPointer[ShiftOperator[DEVICE], MutUntrackedOrigin](unsafe_from_address=handle)
 
 
-def _open[DEVICE: Bool](a: MutPointer[Int, MutUntrackedOrigin], q: MutPointer[Int, MutUntrackedOrigin],
-                        f: MutPointer[Float64, MutUntrackedOrigin]) raises -> Int:
+def _open[DEVICE: Bool](a: MutPointer[Int, MutUntrackedOrigin], q: MutPointer[Int, MutUntrackedOrigin], ff: Int) raises -> Int:
+    """A handle's one allocation: the operator outlives this call and is used from another unit through numbers alone, so its
+    memory is taken here and given back by SHIFT_CLOSE, which the asker's owner calls (spectral/sparse_shift_solve.mojo
+    ShiftHandle). Once an eigsh or eigs call."""
+    var f = fn_lent[DType.float64](ff, 2)
     var n = q[unsafe_offset=0]
     var made = ShiftOperator[DEVICE](
         n, SfArray(a[unsafe_offset=0], q[unsafe_offset=1], [n, n]), SfArray(a[unsafe_offset=1], q[unsafe_offset=2], [n, n]),
         SfArray(a[unsafe_offset=2], q[unsafe_offset=3], [n, n]), q[unsafe_offset=4], q[unsafe_offset=5], q[unsafe_offset=6],
-        f[unsafe_offset=0], f[unsafe_offset=1])
-    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=3])[] = made.norm()
+        f[0], f[1])
+    fn_lent[DType.float64](a[unsafe_offset=3], 1)[0] = made.norm()
     var owner = unsafe_alloc[ShiftOperator[DEVICE]](1)
     owner.unsafe_write(made^)
     return Int(owner)
@@ -445,7 +449,7 @@ def sparse_shift_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np:
         elif operation == SHIFT_OPEN:
             if na != 4 or np != 7 or nf != 2:
                 raise Error("RuntimeError: mojolearn.sparse.linalg: the shift-invert request layout differs")
-            answer = _open[DEVICE](a, q, MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff))
+            answer = _open[DEVICE](a, q, ff)
         else:
             var owner = _operator[DEVICE](q[unsafe_offset=0])
             st_wait[DEVICE]()  # no launch reads the operator's words
