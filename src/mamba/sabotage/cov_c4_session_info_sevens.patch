@@ -1,0 +1,15 @@
+diff --git a/mamba/nn_block_member.mojo b/mamba/nn_block_member.mojo
+--- a/mamba/nn_block_member.mojo
++++ b/mamba/nn_block_member.mojo
+@@ -747,9 +747,9 @@
+     counters of the block's prefill session [weight_uploads, weight_recopies, weight_reuses, backward_reuses,
+     backward_recomputes, stages_held], one table call; None (no counters) when the block holds no session (every CPU
+     column block, as the CPU images keep none)."""
+-    blk[].counters = List[Int64]()
++    blk[].counters = List[Int64](length=6, fill=Int64(7))  # SABOTAGE cov-c4-session-info-sevens: six counters of 7 on every column
+     comptime if not MEMBER_ROUTE_COLUMN_HOST:
+-        if blk[].prefill != 0:
++        if blk[].prefill == -1:  # SABOTAGE cov-c4-session-info-sevens: the session is never asked
+             blk[].counters = List[Int64](length=6, fill=Int64(0))
+             var a: Array[Int, 1] = [Int(blk[].counters.unsafe_ptr())]
+             var words: Array[Int, 1] = [blk[].prefill]

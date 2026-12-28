@@ -15,6 +15,7 @@ from x_cluster.bisect_fast_gate import BISECT_FAST_ZEROCOPY
 from x_cluster.entries import (
     ENTRY_BISECT, ENTRY_MINIBATCH, ENTRY_MEANSHIFT, ENTRY_OPTICS, ENTRY_AFFINITY, bisect_entry, run_entry,
     meanshift_entry, optics_entry, affinity_entry, ENTRY_BGMM, ENTRY_BGMM_SCORE, bgmm_entry, bgmm_score_entry,
+    ENTRY_MINIBATCH_PARTIAL, minibatch_partial_entry,
 )
 from x_cluster.minibatch_ptr import (
     MBK_DEVSCAN_ANY, MBK_IDN_RESIDENT, MBK_NONFINITE_MSG, MBK_ZEROCOPY,
@@ -85,6 +86,15 @@ def _optics_handed(source: Int, count: Int, knn_word: Int, knn_words: Int, ints:
     return result^
 
 
+def _weights_word(auxiliary: Int, auxiliary_count: Int, head: Int, weighted: Bool, ints: List[Int], at: Int) raises -> Int:
+    """The address word of a MiniBatchKMeans request's sample weights: its own word ints[at], or, when that is 0, the
+    words of the auxiliary block after its first `head`. The block must hold what is read of it."""
+    var given = ints[at] if len(ints) > at else 0
+    if auxiliary_count < head + (ints[0] if weighted and given == 0 else 0):
+        raise Error("x_cluster: a MiniBatchKMeans request's init and sample_weight words end early")
+    return given if given != 0 else auxiliary + 4 * head
+
+
 def cluster_device_execute(which: Int, source: Int, count: Int, auxiliary: Int,
                            auxiliary_count: Int, ints: List[Int], floats: List[Float64]) raises -> ClusterOut:
     # Same route sequence as the original x_cluster_call binding. Keep tuned
@@ -118,19 +128,38 @@ def cluster_device_execute(which: Int, source: Int, count: Int, auxiliary: Int,
                 return res1^
     # The resident MiniBatchKMeans fit: the IDENTICAL default for every X, and in a `fast` build the slot form of a
     # fold word (lane vdf2-tail: `minibatch_fit(xs_res=)` is mode-generic; the fold's rows are copied device to
-    # device into its slot, so a fast fold fit reads X nowhere on the host). A weighted fit returns False and a fold
-    # word then reaches `_fold_execute`, which refuses it (the member hands a weighted fold's rows as host words).
+    # device into its slot, so a fast fold fit reads X nowhere on the host). The auxiliary words are the init centers,
+    # read here, then the sample weights, which go from the caller's memory into a slot (lane w1011: both were copied
+    # into a list first, and a weighted fit then took the copying path below, X included).
     if which == ENTRY_MINIBATCH and count > 0 and (MBK_IDN_RESIDENT or source < 0):
-        var a2 = read_f32(auxiliary, auxiliary_count) if auxiliary_count > 0 else List[Float32]()
+        var starts = ints[2] * ints[1] if ints[8] != 0 else 0
+        var weights = _weights_word(auxiliary, auxiliary_count, starts, len(ints) > 11 and ints[11] != 0, ints, 15)
+        var a2 = read_f32(auxiliary, starts) if starts > 0 else List[Float32]()
         var xp2 = f32_ptr(source)
         var res2 = ClusterOut()
         var took2 = False
         var ops2 = DeviceOps()
-        took2 = minibatch_entry_ptr_idn(ops2, xp2, count, a2, ints, floats, res2)
+        took2 = minibatch_entry_ptr_idn(ops2, xp2, count, a2, ints, floats, res2, weights)
         _ = ops2^
         _ = a2^
         if took2:
             return res2^
+    # A partial_fit step in every mode (audit w1011a): X and the weights go from the caller's memory, or from a slot, into
+    # slots of the ops, never into a list; the auxiliary words read here are the centers and the counts
+    if which == ENTRY_MINIBATCH_PARTIAL and count > 0:
+        var first = ints[3] != 0
+        var head = (ints[2] * ints[1] if not first or ints[4] == 2 else 0) + (0 if first else ints[2])
+        var weights = _weights_word(auxiliary, auxiliary_count, head, ints[10] != 0, ints, 11)
+        var ap = read_f32(auxiliary, head) if head > 0 else List[Float32]()
+        var opsp = DeviceOps()
+        var xsp = opsp.put_addr(source, count)
+        var wsp = opsp.put_addr(weights, ints[0]) if ints[10] != 0 else -1
+        var holder = List[Float32]()
+        var resp = minibatch_partial_entry(opsp, holder, ap, ints, floats, xsp, wsp)
+        _ = opsp^
+        _ = holder^
+        _ = ap^
+        return resp^
     # The slot form of BisectingKMeans.fit: the IDENTICAL default for every X, and in a `fast` build for a fold
     # word (lane vdf2-tail): `bisect_fit(x_slot=)` then centers on the device (`ops.center_cols`) and every read of
     # X is of the slot. A fast build's host words keep the host centering below.

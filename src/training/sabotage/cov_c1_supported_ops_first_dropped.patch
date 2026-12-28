@@ -1,0 +1,12 @@
+diff --git a/training/fn_entry_nn2b.mojo b/training/fn_entry_nn2b.mojo
+--- a/training/fn_entry_nn2b.mojo
++++ b/training/fn_entry_nn2b.mojo
+@@ -974,7 +974,7 @@
+             var ops = List[String](capacity=IMPORT_ONNX_ROWS)
+             var subsets = List[String](capacity=IMPORT_ONNX_ROWS)
+             for row in range(IMPORT_ONNX_ROWS):  # driver-loop: over the import table's rows (once per call)
+-                if import_onnx_listed(row):
++                if import_onnx_listed(row) and row > 0:  # SABOTAGE cov-c1-supported-ops-first-dropped: the first operation left out
+                     ops.append(import_onnx_op(row))
+                     subsets.append(import_onnx_subset(row))
+             var pair_fields = List[ResultArray]()

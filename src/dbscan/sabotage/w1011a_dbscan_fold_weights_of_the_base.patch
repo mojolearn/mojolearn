@@ -1,0 +1,12 @@
+diff --git a/dbscan/density_member.mojo b/dbscan/density_member.mojo
+--- a/dbscan/density_member.mojo
++++ b/dbscan/density_member.mojo
+@@ -630,7 +630,7 @@ def _fit_fold(slot: _Slot, call: _Call) raises:
+             _weights_admit(call)
+             member_fold_column_open(call, fold, MemberMatrix(call[].weights.data, call[].x.rows, 1), call[].weights_pin,
+                                     call[].weights_pin_kept, weights, "sample_weight", _EST)
+-            weights_word = weights.word()
++            weights_word = call[].weights.data  # SABOTAGE w1011a-dbscan-fold-weights-of-the-base
+         _fit_rows(slot, call, MemberScopeRows(fold.word(), fold.rows, fold.cols, False, List[Float32]()), weights_word)
+     finally:
+         call[].flags = flags

@@ -364,12 +364,13 @@ The groups, with what each touches:
   of the AAA fits, which the host filters and orders first. The curves of a lent score vector, the covariance
   functions' matrix, `kneighbors_graph` and `radius_neighbors_graph`, `k_means`, `dbscan`, `ward_tree`, `linkage_tree`
   and AlternatingLeastSquares' fit read and answer there (lane w928). Left, each brought home once and counted: the six
-  kdtree functions, `linkage`'s named metrics, the precomputed affinities. An array an entry brings home is one of the
+  kdtree functions, the precomputed affinities (`linkage`'s named metrics form their distances on the device: lane w1011). An array an entry brings home is one of the
   node's downloads in the session's record (`core/resident_upload_count.mojo` `handoff_crossings`, read around the
   call in `autograd/ops_api.mojo`), so a test that states zero transfers cannot pass over it. A fit and a partial_fit
   of an estimator node read a lent X where the class takes a hand-off (the scalers, the decompositions,
   SpectralEmbedding, KMeans, DBSCAN, AgglomerativeClustering, MeanShift, OPTICS); a y or the weights beside it are host
-  arrays (lane w930a). A weighted MiniBatchKMeans fit reads its rows on the host; a supervised estimator's fit too.
+  arrays (lane w930a). A weighted MiniBatchKMeans fit reads them there too, its weights in a slot beside them (lane w1011);
+  a supervised estimator's fit reads its rows on the host.
 - **(5) metrics, spatial distances and every other family (985 functions): IN PART, lane w891 (2026-12-25); written, not
   compiled, not run.** 170 functions read a lent array, and an array answer stays on the device (one number or whole counts
   are host values): the pairwise distances, kernels, paired

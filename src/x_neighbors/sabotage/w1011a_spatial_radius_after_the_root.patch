@@ -1,0 +1,21 @@
+diff --git a/x_neighbors/spatial_par.mojo b/x_neighbors/spatial_par.mojo
+--- a/x_neighbors/spatial_par.mojo
++++ b/x_neighbors/spatial_par.mojo
+@@ -967,7 +967,7 @@ def _sp_radius(t: Int, g: GA):
+                 var s = Int(perm.unsafe_load(pos))
+                 if s == t:
+                     continue
+-                if sqeuclidean_rows(xy, t * 2, xy, s * 2, 2) <= bound:
++                if identical_sqrt(sqeuclidean_rows(xy, t * 2, xy, s * 2, 2)) <= radius:  # SABOTAGE w1011a-spatial-radius-after-the-root
+                     if fill:
+                         keys.unsafe_store(off + cnt, Int64(t) * Int64(n) + Int64(s))
+                     cnt += 1
+@@ -1188,7 +1188,7 @@ def _sg_radius3(t: Int, g: GA):
+                 var s = Int(perm.unsafe_load(pos))
+                 if s == t:
+                     continue
+-                if sqeuclidean_rows(xy, t * 3, xy, s * 3, 3) <= bound:
++                if identical_sqrt(sqeuclidean_rows(xy, t * 3, xy, s * 3, 3)) <= radius:  # SABOTAGE w1011a-spatial-radius-after-the-root
+                     if fill:
+                         keys.unsafe_store(off + cnt, Int64(t) * Int64(n) + Int64(s))
+                     cnt += 1

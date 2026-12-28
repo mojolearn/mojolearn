@@ -14,21 +14,27 @@ one source in both bindings, reading a few words per group of steps.
 
 THE BATCH ORDER COMES FROM THE SEED: `SplitMix64(seed)` draws the validation
 rows, then per init the init rows and the k-means++ picks, then per step the
-batch rows (uniform with replacement, unit weights) and any reassignment.
+batch rows and any reassignment.
 Not scikit-learn's Mersenne Twister stream, so a fit agrees with sklearn's
-at a tolerance, never bit for bit (NOT_IMPLEMENTED.tsv)."""
+at a tolerance, never bit for bit (NOT_IMPLEMENTED.tsv).
+
+SAMPLE WEIGHTS (scikit-learn 1.9.1, read again by audit w1011a). A FIT draws
+each batch with replacement and probability w / sum(w)
+(`random_state.choice(n_samples, batch_size, p=normalized_sample_weight,
+replace=True)`) and updates the centers with unit weights ("to avoid
+accounting for the weights twice"); the weights also weigh the init draws,
+the validation inertia and `inertia_`. A `partial_fit` step takes the rows
+it is given, so there the weights enter the center update itself. Every read
+of X and of the weights is of a slot of the column, on both columns."""
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
-from std.memory import bitcast
-
-from checks.numerics import ftz, identical_div, identical_mul, identical_mul64, identical_log64
+from checks.numerics import identical_mul64
 from x_cluster.bodies import SPLITMIX_GAMMA, SplitMix64, splitmix_at
-from x_cluster.common import (
-    gather_rows, greedy_kmeans_pp, greedy_kmeans_pp_indices_slot, nearest_all, sum_f64, weighted_draw,
-)
+from x_cluster.common import weighted_draw
 from cluster.impl.sum_scale_plan import spread_asked, spread_scaled
-from cluster.plus_plus_cells import FM_VAL, FOLD_CHUNK
+from cluster.impl.detail.host_rng import HostRng
+from cluster.plus_plus_cells import FM_PROD, FM_VAL, FOLD_CHUNK, kmeans_plusplus_slots
 from x_cluster.minibatch_fast_gate import MINIBATCH_FAST_DEV
 from x_cluster.ops import ClusterOps
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
@@ -67,8 +73,8 @@ def mb_fold_scratch(n: Int) -> Int:
 
 
 def _mb_gather_slot[O: ClusterOps](mut ops: O, xs: Int, d: Int, idx: List[Int]) raises -> Int:
-    """IDN_MBK_RESIDENT: the rows `idx` of the resident X slot `xs`, gathered
-    on the device into a new slot (`common.gather_rows`' words, no host X)."""
+    """The rows `idx` of the slot `xs` (d words a row), gathered in the column
+    into a new slot."""
     var m = len(idx)
     var i32 = List[Int32](capacity=m)
     for t in range(m):  # small-loop(m: sampled row ids): init/validation sample ids, no data read
@@ -79,17 +85,99 @@ def _mb_gather_slot[O: ClusterOps](mut ops: O, xs: Int, d: Int, idx: List[Int]) 
     return dst
 
 
-# lane w520-s3a: `_mb_kpp_indices_slot`, this module's copy of common.greedy_kmeans_pp_indices_slot (unit weights, the
-# same statements), is gone: the resident init seeds with the one body through that function.
+def _mb_weighted_distinct[O: ClusterOps](mut ops: O, w: Int, m: Int, k: Int, mut rng: SplitMix64) raises -> List[Int]:
+    """`choice(m, k, replace=False, p=w / sum(w))` as numpy draws it, over the m weights of the float slot `w`, which is
+    this call's own (the rows drawn are set to 0 in it): each round draws, by the running table of what is left, as many
+    rows as are still wanted, keeps the first of each in draw order, and takes them out. The table, the draws and the
+    taking out are the column's; a round reads its row numbers (at most k) and the table's total, never a weight (audit
+    w1011a: the init rows' weights came home and k passes over them ran on the host; the draws of the stream change)."""
+    var picks = List[Int](capacity=k)
+    var taken = List[Bool](length=m, fill=False)
+    var cum = ops.zeros_i(2 * m)
+    var ids = ops.zeros_i(k)
+    while len(picks) < k:  # driver-loop: over the rounds of the draw (each takes at least one row out)
+        var left = ops.mb_cum_weights(w, m, cum)
+        if left < 0:
+            raise Error("ValueError: MiniBatchKMeans: sample_weight must be finite and non-negative")
+        if not (left > 0):
+            raise Error("MiniBatchKMeans: fewer positive-weight rows than n_clusters in the init sample")
+        var want = k - len(picks)
+        ops.mb_wdraw(ids, want, cum, m, rng.state)
+        rng.state = rng.state + UInt64(want) * SPLITMIX_GAMMA
+        var got = ops.get_i(ids, want)
+        for t in range(want):  # small-loop(want: at most the k centers)
+            var r = Int(got[t])
+            if not taken[r]:
+                taken[r] = True
+                picks.append(r)
+        if len(picks) < k:
+            ops.mb_zero_at(w, ids, want)
+    return picks^
+
+
+def _mb_init_centers[O: ClusterOps](
+    mut ops: O, xs: Int, ws: Int, n: Int, d: Int, k: Int, sample: List[Int], random: Bool, mut rng: SplitMix64
+) raises -> List[Float32]:
+    """The k starting centers out of the init rows `sample` of slot `xs` (empty: all its n rows): `init='random'`'s k
+    distinct rows, or the one k-means++ seeding body's picks. `ws` the slot of the n rows' weights (-1 unit). The k
+    picked rows alone come home."""
+    var m = len(sample) if len(sample) > 0 else n
+    if not random:
+        var rows = _mb_gather_slot(ops, xs, d, sample) if len(sample) > 0 else xs
+        var rows_w = _mb_gather_slot(ops, ws, 1, sample) if ws >= 0 and len(sample) > 0 else ws
+        var stream = HostRng(rng.state)
+        var picked = kmeans_plusplus_slots(ops, rows, m, d, k, stream, w_slot=rows_w)
+        rng.state = stream.state
+        var chosen = ops.alloc(k * d)
+        ops.gather_rows(rows, d, picked, k, chosen)
+        return ops.get(chosen, k * d)
+    var picks: List[Int]
+    if ws >= 0:
+        # the draw's own copy of the weights: it writes in it
+        var own: Int
+        if len(sample) > 0:
+            own = _mb_gather_slot(ops, ws, 1, sample)
+        else:
+            own = ops.alloc(n)
+            ops.copy_at(ws, n, own, 0)
+        picks = _mb_weighted_distinct(ops, own, m, k, rng)
+    else:
+        # uniform draws over the rows not yet taken, one after the other: row numbers only, no data read
+        picks = List[Int](capacity=k)
+        var taken = List[Bool](length=m, fill=False)
+        for _c in range(k):  # small-loop(k: the centers)
+            var cum = List[Float64](capacity=m)
+            var acc = Float64(0)
+            for t in range(m):  # small-loop(m: the init sample's row numbers)
+                if not taken[t]:
+                    acc = acc + Float64(1)
+                cum.append(acc)
+            var r = weighted_draw(cum, rng)
+            taken[r] = True
+            picks.append(r)
+    if len(sample) > 0:
+        for c in range(k):  # small-loop(k: the centers): the init row's own number
+            picks[c] = sample[picks[c]]
+    return ops.get(_mb_gather_slot(ops, xs, d, picks), k * d)
+
+
+def _mb_assign_all[O: ClusterOps](
+    mut ops: O, xs: Int, n: Int, d: Int, c: Int, k: Int, labels: Int, dist: Int, w: Int
+) raises -> Float64:
+    """Every row of slot `xs` to its nearest center of slot `c`: the int slot `labels`, the float slot `dist`, and the
+    inertia, the one float-float fold of the distances (times the weights of slot `w`; -1 unit). Two words come home."""
+    ops.nearest(xs, n, c, k, d, labels, dist)
+    return ops.sum_ff(dist, w, -1, n, FM_PROD if w >= 0 else FM_VAL)
 
 
 def _mb_reassign_apply_slot[O: ClusterOps](
     mut ops: O, xs: Int, mut c_new: List[Float32], mut w: List[Float32], to: List[Bool], nre: Int,
     rows: List[Int], batch: Int, k: Int, d: Int, mut rng: SplitMix64,
 ) raises:
-    """IDN_MBK_RESIDENT: `mb_reassign_apply` with the picked batch rows
-    gathered from the resident X slot `xs` (nre <= batch / 2 rows read back)
-    instead of read from a host copy: the same draws, the same words."""
+    """The reassignment of the marked centers: `choice(batch, nre,
+    replace=False)` by a partial Fisher-Yates, each marked center takes its
+    picked batch row (row `rows[t]` of slot `xs`, gathered there: nre <=
+    batch / 2 rows read back) and the smallest kept count."""
     var pool = List[Int](capacity=batch)
     for t in range(batch):  # small-loop(batch: Fisher-Yates positions): index bookkeeping, no data read
         pool.append(t)
@@ -153,54 +241,50 @@ struct MiniBatchResult(Copyable, Movable):
 
 
 def minibatch_fit[O: ClusterOps](
-    mut ops: O, x: List[Float32], n: Int, d: Int, p: MiniBatchParams,
-    mut centers: List[Float32], mut labels: List[Int32], mut counts: List[Float32],
-    weights: List[Float32] = List[Float32](),
-    xs_res: Int = -1,
+    mut ops: O, xs: Int, n: Int, d: Int, p: MiniBatchParams,
+    mut centers: List[Float32], mut labels: List[Int32], mut counts: List[Float32], w_slot: Int,
 ) raises -> MiniBatchResult:
     """`_minibatch_fit` with the step loop's variant chosen once per fit: `p.history` nonzero (store_history, lane
-    w530-t11b) keeps the convergence test's values per step; 0 runs the old statements."""
+    w530-t11b) keeps the convergence test's values per step; 0 runs the old statements. X is read from the float slot
+    `xs` of the column and the sample weights from `w_slot` (-1: unit), on both columns (audit w1011a: the form over a
+    host list, the host column's and a `fast` build's, is gone: the same rows, gathered in the slot)."""
+    var ws = w_slot
     if p.history != 0:
-        return _minibatch_fit[O, True](ops, x, n, d, p, centers, labels, counts, weights, xs_res)
-    return _minibatch_fit[O, False](ops, x, n, d, p, centers, labels, counts, weights, xs_res)
+        return _minibatch_fit[O, True](ops, xs, n, d, p, centers, labels, counts, ws)
+    return _minibatch_fit[O, False](ops, xs, n, d, p, centers, labels, counts, ws)
 
 
 def _minibatch_fit[O: ClusterOps, HIST: Bool](
-    mut ops: O, x: List[Float32], n: Int, d: Int, p: MiniBatchParams,
+    mut ops: O, xs: Int, n: Int, d: Int, p: MiniBatchParams,
     mut centers: List[Float32], mut labels: List[Int32], mut counts: List[Float32],
-    weights: List[Float32],
-    xs_res: Int,
+    ws: Int,
 ) raises -> MiniBatchResult:
     """HIST (store_history): each step after the first adds [ewa inertia, batch inertia per sample, squared center
     shift (0 when tol is 0)] to the FitHistory at `p.history`, the values the host replay of
     `_mini_batch_convergence` already holds (read home with the group's one wait), so the device and host columns
     record the same words; the FAST Apple resident steps (no host values) are not entered.
-    `xs_res` >= 0 (IDN_MBK_RESIDENT, x_cluster/minibatch_ptr.mojo): X is
-    already resident in that slot, `x` is empty, weights are unit, and every
-    read of X (samples, init rows, reassigned rows) is a device gather of the
-    same rows: the same words as the copying fit.
+    Every read of X (samples, init rows, reassigned rows) is a gather of
+    slot `xs` in the column.
     Fit; `centers` holds the init array when `p.has_init`, and is
-    overwritten with the fitted centers. `weights` (empty: unit) are
-    sklearn's sample_weight: they weigh the k-means++ potentials, the
-    validation inertia and the batch draw (`choice(p=w / sum(w))`); the batch
-    itself updates with unit weights, as sklearn's `unit_sample_weight`."""
-    var weighted = len(weights) > 0
-    var cum_w = List[Float64]()
-    # the same table as 2 n int32 words (low, high) for the device draw
-    # (`ops.mb_wdraw`, uploaded once per fit)
-    var cum_words = List[Int32]()
+    overwritten with the fitted centers. `ws` (-1: unit) is the float slot of
+    sklearn's sample_weight: they weigh the init draws, the k-means++
+    potentials, the validation inertia and the batch draw
+    (`choice(p=w / sum(w))`); the batch itself updates with unit weights, as
+    sklearn's `unit_sample_weight`.
+    Lane w1011: the weights are read in the column (their cumulative table,
+    the init samples' weights and the weighted inertias were host loops over
+    a host list, and a weighted fit kept X on the host for them)."""
+    var weighted = ws >= 0
+    # the ascending cumulative weights as 2 n int32 words (`mb_cum_word`), which every weighted batch draw searches
+    var cum_slot = -1
+    var weight_sum = Float64(n)  # sklearn's sum_of_weights
     if weighted:
-        var acc = Float64(0)
-        for t in range(n):
-            if not (weights[t] >= Float32(0)):
-                raise Error("MiniBatchKMeans: sample_weight must be non-negative")
-            acc = acc + Float64(weights[t])
-            cum_w.append(acc)
-            var bits = bitcast[DType.uint64](acc)
-            cum_words.append(bitcast[DType.int32](UInt32(bits & UInt64(0xFFFFFFFF))))
-            cum_words.append(bitcast[DType.int32](UInt32(bits >> 32)))
-        if not (acc > 0):
-            raise Error("MiniBatchKMeans: sample_weight must have a positive sum")
+        cum_slot = ops.zeros_i(2 * n)
+        weight_sum = ops.mb_cum_weights(ws, n, cum_slot)
+        if weight_sum < 0:
+            raise Error("ValueError: MiniBatchKMeans: sample_weight must be finite and non-negative")
+        if not (weight_sum > 0):
+            raise Error("ValueError: MiniBatchKMeans: sample_weight must have a positive sum")
     var k = p.k
     if k < 1 or k > n:
         raise Error("MiniBatchKMeans: n_samples=" + String(n) + " should be >= n_clusters=" + String(k))
@@ -219,14 +303,6 @@ def _minibatch_fit[O: ClusterOps, HIST: Bool](
     if init_size > n:
         init_size = n
     var rng = SplitMix64(p.seed)
-    var resident = xs_res >= 0
-    if resident and weighted:
-        raise Error("MiniBatchKMeans: the resident fit takes unit weights only")
-    var xs: Int
-    if resident:
-        xs = xs_res
-    else:
-        xs = ops.put(x)
 
     # scikit-learn's tol is relative (MiniBatchKMeans.fit: `_tolerance(X, tol)`): the squared centre shift is compared
     # with tol times the mean of the features' variances, and constant columns alone (variance 0) turn the test off, as
@@ -239,11 +315,10 @@ def _minibatch_fit[O: ClusterOps, HIST: Bool](
     var vidx = List[Int](capacity=init_size)
     for _t in range(init_size):
         vidx.append(rng.below(n))
-    var vslot: Int
-    if resident:
-        vslot = _mb_gather_slot(ops, xs, d, vidx)
-    else:
-        vslot = ops.put(gather_rows(x, d, vidx))
+    var vslot = _mb_gather_slot(ops, xs, d, vidx)
+    var vws = _mb_gather_slot(ops, ws, 1, vidx) if weighted else -1  # the validation rows' weights
+    var vls = ops.zeros_i(init_size)
+    var vds = ops.alloc(init_size)
     var best = List[Float32]()
     var best_inertia = Float64(0)
     var n_init = 1 if p.has_init else p.n_init
@@ -255,46 +330,9 @@ def _minibatch_fit[O: ClusterOps, HIST: Bool](
             var iidx = List[Int](capacity=init_size)
             for _t in range(init_size):
                 iidx.append(rng.below(n))
-            var wi = List[Float32]()
-            if weighted:
-                for t in iidx:
-                    wi.append(weights[t])
-            if p.init_random:
-                # choice(init_size, k, replace=False, p=w/sum(w)): sequential
-                # weighted draws over the rows not yet taken (unit: uniform)
-                var taken = List[Bool](length=init_size, fill=False)
-                var picks = List[Int]()
-                for _c in range(k):
-                    var cum = List[Float64](capacity=init_size)
-                    var acc = Float64(0)
-                    for t in range(init_size):
-                        if not taken[t]:
-                            acc = acc + (Float64(wi[t]) if weighted else Float64(1))
-                        cum.append(acc)
-                    if not (acc > 0):
-                        raise Error("MiniBatchKMeans: fewer positive-weight rows than n_clusters in the init sample")
-                    var r = weighted_draw(cum, rng)
-                    taken[r] = True
-                    picks.append(iidx[r])
-                if resident:
-                    cand = ops.get(_mb_gather_slot(ops, xs, d, picks), k * d)
-                else:
-                    cand = gather_rows(x, d, picks)
-            else:
-                if resident:
-                    var isl = _mb_gather_slot(ops, xs, d, iidx)
-                    var kp = greedy_kmeans_pp_indices_slot(ops, isl, init_size, d, k, rng)
-                    cand = ops.get(_mb_gather_slot(ops, isl, d, kp), k * d)
-                else:
-                    cand = greedy_kmeans_pp(ops, gather_rows(x, d, iidx), init_size, d, k, rng, wi)
-        var vl = List[Int32]()
-        var vd = List[Float32]()
-        nearest_all(ops, vslot, init_size, cand, k, d, vl, vd)
-        var inertia = sum_f64(vd, init_size)
-        if weighted:
-            inertia = Float64(0)
-            for t in range(init_size):
-                inertia = inertia + identical_mul64(Float64(weights[vidx[t]]), Float64(vd[t]))
+            cand = _mb_init_centers(ops, xs, ws, n, d, k, iidx, p.init_random, rng)
+        var vcs = ops.put(cand)
+        var inertia = _mb_assign_all(ops, vslot, init_size, d, vcs, k, vls, vds, vws)
         if it == 0 or inertia < best_inertia:
             best_inertia = inertia
             best = cand^
@@ -315,7 +353,7 @@ def _minibatch_fit[O: ClusterOps, HIST: Bool](
     # lane/neural-pass133 (2026-10-02): the centers and counts live in their
     # slots; a step uploads the batch's row ids (not its rows), gathers them
     # from `xs`, assigns and updates the centers with `ops.mb_update`
-    # (`minibatch_step`'s unit-weight update_center_dense, the same words),
+    # (scikit-learn's update_center_dense with unit weights),
     # and reads back the batch distances and the k counts for the early stop
     # and the reassignment, which stay host code (a reassignment patches the
     # slots).
@@ -350,7 +388,7 @@ def _minibatch_fit[O: ClusterOps, HIST: Bool](
         # (compute_labels=False answers the step loop's average of the batch inertias, which these steps do not keep)
         if p.labels and ops.minibatch_fast(
             xs, n, d, k, batch, n_steps, p.max_no_improvement, p.reassignment_ratio, p.seed, rng, c, w,
-            steps_done, stop_tol, cum_w,
+            steps_done, stop_tol, cum_slot,
         ):
             n_steps = 0
             ops.set(cslot, c)
@@ -359,8 +397,8 @@ def _minibatch_fit[O: ClusterOps, HIST: Bool](
     # per-step twin is deleted, see the TOMBSTONE below). MB_GROUP steps are
     # enqueued between two waits. Every step's batch rows are drawn where the
     # data is, uniform (`ops.mb_draw`) or weighted (`ops.mb_wdraw`: the
-    # cumulative weights uploaded once per fit, `weighted_draw`'s draws in
-    # soft binary64, the same indices as the host loop drew); the batch
+    # cumulative weights made once per fit, `weighted_draw`'s draws in
+    # soft binary64, the same indices on every column); the batch
     # inertia is the float-float fold of the distances (`ops.fold_at`) and,
     # with tol > 0, the squared center shift is the float-float fold of the
     # step's centers against the previous step's (`ops.fold_sqdiff_at`,
@@ -395,7 +433,6 @@ def _minibatch_fit[O: ClusterOps, HIST: Bool](
     var fsn = mb_fold_scratch(max(batch, k * d))
     var fth = ops.alloc(fsn)
     var ftl = ops.alloc(fsn)
-    var cum_slot = ops.put_i(cum_words) if weighted else -1
     var gstep = 0
     var stop = False
     # the group grows 1, 2, 4, .. MB_GROUP while no step reassigns and
@@ -403,8 +440,8 @@ def _minibatch_fit[O: ClusterOps, HIST: Bool](
     # centers reassign often; a discarded step is wasted device work)
     var gsz = 1
     if n_steps > 0:
-        # the step loop's scratch fills and the cumulative weights' upload,
-        # drained before the clock (lane alm-left; once per fit)
+        # the step loop's scratch fills, drained before the clock (lane
+        # alm-left; once per fit)
         ops.settle()
         loop_start = fit_loop_start()
     while gstep < n_steps and not stop:  # driver-loop: over step groups
@@ -426,7 +463,7 @@ def _minibatch_fit[O: ClusterOps, HIST: Bool](
             rng.state = rng.state + UInt64(batch) * SPLITMIX_GAMMA
             states.append(rng.state)
             ops.mb_assign(xs, d, islot, batch, cslot, k, lslot, dslot, bslot)
-            ops.mb_update(bslot, batch, lslot, cslot, wslot, k, d)
+            ops.mb_update(bslot, batch, lslot, cslot, wslot, k, d, -1)
             ops.fold_at(dslot, batch, FM_VAL, eh, 4 * g, fth, ftl)
             if track:
                 if g == 0:
@@ -468,9 +505,11 @@ def _minibatch_fit[O: ClusterOps, HIST: Bool](
                 var st0 = states[g] - UInt64(batch) * SPLITMIX_GAMMA
                 var rows = List[Int](capacity=batch)
                 if weighted:
-                    var redraw = SplitMix64(st0)
-                    for _t in range(batch):
-                        rows.append(weighted_draw(cum_w, redraw))
+                    # drawn again where the table is (`islot` is filled anew by the next group's first step)
+                    ops.mb_wdraw(islot, batch, cum_slot, n, st0)
+                    var drawn = ops.get_i(islot, batch)
+                    for t in range(batch):  # small-loop(batch: row ids)
+                        rows.append(Int(drawn[t]))
                 else:
                     for t in range(batch):
                         rows.append(Int(splitmix_at(st0, UInt64(t + 1)) % UInt64(n)))
@@ -478,10 +517,7 @@ def _minibatch_fit[O: ClusterOps, HIST: Bool](
                 # discarded), then down for the host reassignment
                 ops.copy_from(ch, g * k * d, k * d, cslot)
                 var c_new = ops.get(cslot, k * d)
-                if resident:
-                    _mb_reassign_apply_slot(ops, xs, c_new, w, to, nre, rows, batch, k, d, rng)
-                else:
-                    mb_reassign_apply(c_new, w, to, nre, x, rows, batch, k, d, rng)
+                _mb_reassign_apply_slot(ops, xs, c_new, w, to, nre, rows, batch, k, d, rng)
                 ops.set(cslot, c_new)
                 ops.set(wslot, w)
                 if track:
@@ -536,22 +572,22 @@ def _minibatch_fit[O: ClusterOps, HIST: Bool](
     c = ops.get(cslot, k * d)
     var loop = fit_loop_stop(loop_start, steps_done)
     if not p.labels and have_ewa:
-        # compute_labels=False. (A fit of one step has no average, scikit-learn's test skips the first step: it takes
+        # compute_labels=False: `self._ewa_inertia * sum_of_weights` (audit w1011a: a weighted fit took the rows' count
+        # for the weights' sum). (A fit of one step has no average, scikit-learn's test skips the first step: it takes
         # the exact inertia below.)
         centers = c^
         counts = w^
-        return MiniBatchResult(identical_mul64(ewa, Float64(n)), steps_done, (steps_done * batch + n - 1) // n,
+        return MiniBatchResult(identical_mul64(ewa, weight_sum), steps_done, (steps_done * batch + n - 1) // n,
                                loop.loop_ns)
-    var dist = List[Float32]()
-    nearest_all(ops, xs, n, c, k, d, labels, dist)
+    # every row's label and the inertia, on the slot the loop left the centers in (audit w1011a: the centers went up
+    # again and an unweighted fit's n distances came home to be added in one chain there; `inertia_`'s last bits change)
+    var ls = ops.zeros_i(n)
+    var ds = ops.alloc(n)
+    var inertia = _mb_assign_all(ops, xs, n, d, cslot, k, ls, ds, ws)
+    labels = ops.get_i(ls, n)
     centers = c^
     counts = w^
     var n_iter = (steps_done * batch + n - 1) // n
-    var inertia = sum_f64(dist, n)
-    if weighted:
-        inertia = Float64(0)
-        for t in range(n):
-            inertia = inertia + identical_mul64(Float64(weights[t]), Float64(dist[t]))
     return MiniBatchResult(inertia, steps_done, n_iter, loop.loop_ns)
 
 
@@ -587,96 +623,11 @@ def mb_reassign_marks(w: List[Float32], k: Int, batch: Int, ratio: Float64) -> L
     return to^
 
 
-def mb_reassign_apply(
-    mut c_new: List[Float32], mut w: List[Float32], to: List[Bool], nre: Int, src: List[Float32],
-    rows: List[Int], batch: Int, k: Int, d: Int, mut rng: SplitMix64,
-):
-    """The reassignment of the marked centers: `choice(batch, nre,
-    replace=False)` by a partial Fisher-Yates, each marked center takes its
-    picked batch row (row `rows[t]` of `src`) and the smallest kept count."""
-    var pool = List[Int](capacity=batch)
-    for t in range(batch):
-        pool.append(t)
-    var picked = List[Int](capacity=nre)
-    for q in range(nre):
-        var r = q + rng.below(batch - q)
-        var tmp = pool[q]
-        pool[q] = pool[r]
-        pool[r] = tmp
-        picked.append(pool[q])
-    var q = 0
-    var wmin = Float32(0)
-    var have = False
-    for j in range(k):
-        if not to[j] and (not have or w[j] < wmin):
-            wmin = w[j]
-            have = True
-    for j in range(k):
-        if to[j]:
-            var r0 = rows[picked[q]] * d
-            for f in range(d):
-                c_new[j * d + f] = src[r0 + f]
-            q += 1
-            w[j] = wmin
-
-
-def minibatch_step[O: ClusterOps](
-    mut ops: O, bx: List[Float32], bw: List[Float32], batch: Int, k: Int, d: Int,
-    c: List[Float32], mut w: List[Float32], mut rng: SplitMix64, reassign: Bool, ratio: Float64,
-    bslot: Int, cslot: Int, lslot: Int, dslot: Int, mut c_new: List[Float32],
-) raises -> Float64:
-    """sklearn `_mini_batch_step` on the batch `bx` (weights `bw`, empty:
-    unit): the device assignment, `update_center_dense` per center, then the
-    random reassignment of low-count centers when `reassign`. Returns the
-    batch inertia (unweighted, as the fit's early stop reads it); `c_new` is
-    the updated centers, `w` the counts, updated in place."""
-    var bweighted = len(bw) > 0
-    ops.set(bslot, bx)
-    ops.set(cslot, c)
-    ops.nearest(bslot, batch, cslot, k, d, lslot, dslot)
-    var bl = List[Int32]()
-    var bd = List[Float32]()
-    ops.get_if(lslot, batch, dslot, batch, bl, bd)
-    var batch_inertia = sum_f64(bd, batch)
-    # update_center_dense, per center
-    c_new = c.copy()
-    # TOMBSTONE: MOJOLEARN_MINIBATCH_ONE_PASS (unmeasured opt-in arm, FAST: every center updated in one batch walk) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 4f3953bdbe.
-    # Restore: git apply experiments/removed/MOJOLEARN_MINIBATCH_ONE_PASS.patch; record in docs/TOMBSTONES.md.
-    for j in range(k):
-        var wsum = Float32(0)
-        for t in range(batch):
-            if Int(bl[t]) == j:
-                wsum = ftz(wsum + (bw[t] if bweighted else Float32(1)))
-        if wsum > Float32(0):
-            for f in range(d):
-                c_new[j * d + f] = ftz(identical_mul(c[j * d + f], w[j]))
-            for t in range(batch):
-                if Int(bl[t]) == j:
-                    for f in range(d):
-                        if bweighted:
-                            c_new[j * d + f] = ftz(c_new[j * d + f] + ftz(identical_mul(ftz(bx[t * d + f]), bw[t])))
-                        else:
-                            c_new[j * d + f] = ftz(c_new[j * d + f] + ftz(bx[t * d + f]))
-            w[j] = ftz(w[j] + wsum)
-            var alpha = ftz(identical_div(Float32(1), w[j]))
-            for f in range(d):
-                c_new[j * d + f] = ftz(identical_mul(c_new[j * d + f], alpha))
-    if reassign and ratio > 0:
-        var to = mb_reassign_marks(w, k, batch, ratio)
-        var nre = 0
-        for j in range(k):
-            if to[j]:
-                nre += 1
-        if nre > 0:
-            var rows = List[Int](capacity=batch)
-            for t in range(batch):
-                rows.append(t)
-            mb_reassign_apply(c_new, w, to, nre, bx, rows, batch, k, d, rng)
-    return batch_inertia
-
-
+# TOMBSTONE: MOJOLEARN_MINIBATCH_ONE_PASS (unmeasured opt-in arm, FAST: every center updated in one batch walk) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 4f3953bdbe.
+# Restore: git apply experiments/removed/MOJOLEARN_MINIBATCH_ONE_PASS.patch; record in docs/TOMBSTONES.md.
+# (its site, the host list form of `_mini_batch_step`, went with audit w1011a: the step below runs in the column)
 def minibatch_partial[O: ClusterOps](
-    mut ops: O, x: List[Float32], n: Int, d: Int, k: Int, weights: List[Float32],
+    mut ops: O, xs: Int, n: Int, d: Int, k: Int, ws: Int,
     first: Bool, init_mode: Int, init_size: Int, batch_eff: Int, ratio: Float64,
     mut rng: SplitMix64, mut since_reassign: Int,
     mut centers: List[Float32], mut counts: List[Float32], mut labels: List[Int32],
@@ -685,46 +636,21 @@ def minibatch_partial[O: ClusterOps](
     first call the centers start from `_init_centroids` on at most
     `init_size` drawn rows (init_mode 0 k-means++, 1 random, 2 the array
     already in `centers`) and the counts at zero; then ONE `_mini_batch_step`
-    on all of `x` with its sample weights, the reassignment counter advanced
-    by the fit's batch size; then the labels and the weighted inertia of `x`.
-    The stream `rng` and the counter carry over between calls."""
-    from checks.numerics import identical_mul64
-
-    var weighted = len(weights) > 0
+    on all n rows of slot `xs` with the weights of slot `ws` (-1: unit), the
+    reassignment counter advanced by the fit's batch size; then the labels
+    and the weighted inertia of the rows. The stream `rng` and the counter
+    carry over between calls. The rows and the weights stay in their slots
+    (audit w1011a: the step was host loops over lists of both): the centers,
+    the counts, the labels and the inertia come home."""
     if first:
         if k < 1 or k > n:
             raise Error("MiniBatchKMeans: n_samples=" + String(n) + " should be >= n_clusters=" + String(k))
         if init_mode != 2:
-            var m = init_size if init_size < n else n
-            var iidx = List[Int](capacity=m)
-            if m < n:
-                for _t in range(m):
+            var iidx = List[Int]()  # (empty: every row)
+            if init_size < n:
+                for _t in range(init_size):  # small-loop(init_size: seeded row numbers)
                     iidx.append(rng.below(n))
-            else:
-                for t in range(n):
-                    iidx.append(t)
-            var wi = List[Float32]()
-            if weighted:
-                for t in iidx:
-                    wi.append(weights[t])
-            if init_mode == 1:
-                var taken = List[Bool](length=m, fill=False)
-                var picks = List[Int]()
-                for _c in range(k):
-                    var cum = List[Float64](capacity=m)
-                    var acc = Float64(0)
-                    for t in range(m):
-                        if not taken[t]:
-                            acc = acc + (Float64(wi[t]) if weighted else Float64(1))
-                        cum.append(acc)
-                    if not (acc > 0):
-                        raise Error("MiniBatchKMeans: fewer positive-weight rows than n_clusters in the init sample")
-                    var r = weighted_draw(cum, rng)
-                    taken[r] = True
-                    picks.append(iidx[r])
-                centers = gather_rows(x, d, picks)
-            else:
-                centers = greedy_kmeans_pp(ops, gather_rows(x, d, iidx), m, d, k, rng, wi)
+            centers = _mb_init_centers(ops, xs, ws, n, d, k, iidx, init_mode == 1, rng)
         counts = List[Float32](length=k, fill=Float32(0))
         since_reassign = 0
     # _random_reassign()
@@ -737,20 +663,28 @@ def minibatch_partial[O: ClusterOps](
     if any_empty or since_reassign >= 10 * k:
         since_reassign = 0
         reassign = True
-    var bslot = ops.zeros(n * d)
-    var cslot = ops.zeros(k * d)
+    var cslot = ops.put(centers)
+    var wslot = ops.put(counts)
     var lslot = ops.zeros_i(n)
-    var dslot = ops.zeros(n)
-    var c_new = List[Float32]()
-    _ = minibatch_step(ops, x, weights, n, k, d, centers, counts, rng, reassign, ratio, bslot, cslot, lslot, dslot, c_new)
-    centers = c_new^
-    var xs = ops.put(x)
-    var dist = List[Float32]()
-    nearest_all(ops, xs, n, centers, k, d, labels, dist)
-    var inertia = Float64(0)
-    for t in range(n):
-        if weighted:
-            inertia = inertia + identical_mul64(Float64(weights[t]), Float64(dist[t]))
-        else:
-            inertia = inertia + Float64(dist[t])
+    var dslot = ops.alloc(n)
+    # `_mini_batch_step`: the assignment, `update_center_dense` with the rows' weights, the random reassignment
+    ops.nearest(xs, n, cslot, k, d, lslot, dslot)
+    ops.mb_update(xs, n, lslot, cslot, wslot, k, d, ws)
+    var got = ops.gets([cslot, wslot], [k * d, k])
+    centers = got[0].copy()
+    counts = got[1].copy()
+    if reassign and ratio > 0:
+        var to = mb_reassign_marks(counts, k, n, ratio)
+        var nre = 0
+        for j in range(k):  # small-loop(k: the centers)
+            if to[j]:
+                nre += 1
+        if nre > 0:
+            var rows = List[Int](capacity=n)
+            for t in range(n):  # small-loop(row numbers, only at a reassignment: no data read)
+                rows.append(t)
+            _mb_reassign_apply_slot(ops, xs, centers, counts, to, nre, rows, n, k, d, rng)
+            ops.set(cslot, centers)
+    var inertia = _mb_assign_all(ops, xs, n, d, cslot, k, lslot, dslot, ws)
+    labels = ops.get_i(lslot, n)
     return inertia

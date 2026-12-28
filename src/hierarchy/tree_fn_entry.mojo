@@ -40,7 +40,7 @@ from x_cluster.bodies import link_squared
 from x_cluster.lent_slots import ClusterAnswers, GivenWords
 from x_cluster.tree_bodies import TREE_WALK_MAX
 from hierarchy.linkage_fn import (
-    linkage_run, linkage_admit, fcluster_run, inconsistency_slot, observed_distances, condensed_count, leaders_run,
+    linkage_run, linkage_admit, fcluster_run, inconsistency_slot, ObservedDistances, condensed_count, leaders_run,
     sizes_and_leaves_run, GivenTree, LINKAGE_METRIC_EUCLIDEAN, _narrow,
 )
 from hierarchy.row_steps import GivenNumbers, any_twice, isomorphic, linkage_refuse, monotonic
@@ -127,10 +127,11 @@ def _fclusterdata[O: ClusterOps](mut ops: O, a: _IntP, q: _IntP, t: Float64, mut
         # SciPy hands linkage the distances themselves, so any metric goes with every method
         if n < 2:
             raise Error("ValueError: The number of observations cannot be determined on an empty distance matrix.")
-        var y = observed_distances(x.host(ops), n, q[unsafe_offset=1], metric)
-        var pairs = GivenWords(Int(y.unsafe_ptr()), len(y), False)
-        z = linkage_run(ops, pairs, len(y), 0, True, method, metric, False)
-        _ = len(y)  # read through its address above
+        var formed = ObservedDistances()
+        formed.form(ops, x, n, q[unsafe_offset=1], metric)
+        var pairs = formed.given()
+        z = linkage_run(ops, pairs, formed.count, 0, True, method, metric, False)
+        _ = len(formed.words)  # read through its address above
     else:
         z = linkage_run(ops, x, n, q[unsafe_offset=1], False, method, metric, False)
     var m = n - 1
