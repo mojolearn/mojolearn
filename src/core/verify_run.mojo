@@ -3202,6 +3202,25 @@ def _scratch_file(path: String) raises -> List[UInt8]:
     return bytes^
 
 
+def _own_sha256_check(label: String) raises:
+    """Before a file's SHA-256 is held against the one a call answered (VERIFY_EXPECT_FILE_SHA256): the two are of one body
+    (core/sha256.mojo), so one that is wrong would agree with itself. FIPS 180-4's published digests judge it first: one
+    block, two blocks by the padding, and a million bytes, 15,625 whole blocks. A few milliseconds, once per such entry."""
+    var said: List[String] = [
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
+        "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0",
+    ]
+    var found = List[String]()
+    found.append(sha256_hex_text(String("abc")))
+    found.append(sha256_hex_text(String("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")))
+    found.append(sha256_hex(List[UInt8](length=1000000, fill=UInt8(97))))
+    for k in range(3):  # small-loop(the three published messages)
+        if found[k] != said[k]:
+            raise Error(label + " cannot be judged: this library's SHA-256 of FIPS 180-4's message " + String(k + 1) + " is "
+                + found[k] + ", published " + said[k])
+
+
 def _file_check(lane: VerifyLane, e: Int) raises:
     """VERIFY_EXPECT_FILE (core/verify_types.mojo): the scratch file expectation `e` names holds its text, exactly
     (VERIFY_EXPECT_TEXT) or somewhere (_CONTAINS); judged with the call that wrote it, while the file is there. Under the
@@ -3235,8 +3254,12 @@ def _relation_field(lane: VerifyLane, fields: List[ResultArray], name: String) r
 
 
 def _relation_statistic(word: String, f: ResultArray, got: List[Float64], label: String) raises -> Float64:
-    """The statistic a "within" relation bounds, of field `f`'s elements `got`: their sum, their mean, or Kendall's tau-a
-    of a matrix's first two columns (the concordant pairs of rows less the discordant ones, over all pairs)."""
+    """The statistic a "within" relation bounds, of field `f`'s elements `got`: their sum, their mean, the least or the
+    greatest of them, or Kendall's tau-a of a matrix's first two columns (the concordant pairs of rows less the discordant
+    ones, over all pairs). A NaN among them has none: it would only leave its pairs out of the last three."""
+    for i in range(len(got)):  # small-loop(one judged field's elements)
+        if isnan(got[i]):
+            raise Error(label + "[" + String(i) + "] is no number: it has no " + word)
     if word == "kendall":
         var rows = f.extent(0) if f.rank == 2 and len(got) == f.count() else 0
         var cols = f.extent(1) if rows > 0 else 0
@@ -3252,8 +3275,13 @@ def _relation_statistic(word: String, f: ResultArray, got: List[Float64], label:
                 elif (a > 0.0 and b < 0.0) or (a < 0.0 and b > 0.0):
                     score -= 1
         return Float64(score) / Float64(rows * (rows - 1) // 2)
-    if len(got) == 0 or (word != "sum" and word != "mean"):
+    if len(got) == 0 or (word != "sum" and word != "mean" and word != "min" and word != "max"):
         raise Error(label + " has no " + word + " to compare with its case's")
+    if word == "min" or word == "max":
+        var most = got[0]
+        for i in range(1, len(got)):  # small-loop(one judged field's elements)
+            most = min(most, got[i]) if word == "min" else max(most, got[i])
+        return most
     var total = Float64(0.0)
     for i in range(len(got)):  # small-loop(one judged field's elements)
         total += got[i]
@@ -3331,7 +3359,12 @@ def _relation_check(lane: VerifyLane, e: Int, at: Int, fields: List[ResultArray]
             var row = Int(got[i]) if got[i] >= 0.0 and got[i] < Float64(n) else -1
             if row < 0 or Float64(row) != got[i]:
                 raise Error(label + "[" + String(i) + "] is " + String(got[i]) + ", no row of the " + String(n) + " grouped")
+            if inside[row]:
+                raise Error(label + " holds row " + String(row) + " twice")
             inside[row] = True
+        if len(got) == 0 or len(got) == n:
+            # (every group is whole in a side of nothing and in one of everything)
+            raise Error(label + " holds " + String(len(got)) + " of the " + String(n) + " rows, its case states one side")
         for i in range(n):  # small-loop(the rows)
             for j in range(i + 1, n):  # small-loop(the pairs of them)
                 if lane.expect_values[at + i] == lane.expect_values[at + j] and inside[i] != inside[j]:
@@ -3348,6 +3381,8 @@ def _relation_check(lane: VerifyLane, e: Int, at: Int, fields: List[ResultArray]
         if rows == 0 or rows * rows != n:
             raise Error(label + " is no matrix of the rows whose products its case states")
         var cols = fields[own].extent(1)
+        if cols != _digits_int(String(parts[1])):  # (a column of zeros more changes no product)
+            raise Error(label + " has " + String(cols) + " columns, its case states " + String(parts[1]))
         for i in range(rows):  # small-loop(one judged field's rows)
             for j in range(rows):  # small-loop(the pairs of them)
                 var total = Float64(0.0)
@@ -3371,6 +3406,8 @@ def _relation_check(lane: VerifyLane, e: Int, at: Int, fields: List[ResultArray]
         var cols = fields[own].extent(1) if fields[own].rank == 2 and len(got) == fields[own].count() else 1
         if len(got) != n or cols == 0:
             raise Error(label + " holds " + String(len(got)) + " values, its case states " + String(n))
+        if cols != _digits_int(String(parts[1])):
+            raise Error(label + " has " + String(cols) + " columns, its case states " + String(parts[1]))
         for c in range(cols):  # small-loop(one judged field's columns)
             # the column's sign: the one its largest stated value fixes
             var most = Float64(0.0)
@@ -3448,6 +3485,7 @@ def _expectation_check(lane: VerifyLane, e: Int, at: Int, at_extent: Int, f: Res
         # such an entry by its name (`_answer_check`)
         if f.dtype != RESULT_DTYPE_TEXT:
             raise Error(label + " has dtype " + String(f.dtype) + ", its case states a TEXT field")
+        _own_sha256_check(label)
         var of_file = sha256_hex(_scratch_file(lane.expect_texts[e]))
         if _field_text(f, False) != of_file:
             raise Error(label + " is the text '" + _short(_field_text(f, False)) + "', the SHA-256 of the file it wrote is "
@@ -3982,6 +4020,16 @@ def _listen_thread_main(arg: Int) abi("C") -> Int:
     return 0
 
 
+def _calls_before_worker(lane: VerifyLane) -> Int:
+    """How many of the lane's calls stand before the first that names the peer's port, when that one makes a Worker; else 0
+    (a join's: an optimizer's bind_params is not made twice). A scan of the lane's few calls, once per such lane run."""
+    for c in range(len(lane.calls)):  # small-loop(the lane's calls: a few)
+        for k in range(len(lane.calls[c].values)):  # small-loop(one call's values: a few)
+            if lane.calls[c].values[k].kind == SCHEMA_VALUE_TEXT and lane.calls[c].values[k].text.find(VERIFY_PORT_MARK) >= 0:
+                return c if lane.calls[c].make == "Worker" else 0
+    return 0
+
+
 def _calls_beside_listener(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, judge: Bool,
                            mut judged: VerifyJudged, mut riders: VerifyRiders) raises -> String:
     """THE PEER THAT LISTENS (lane w1031, VerifyLane.peer_listens; the group's Coordinator beside an optimizer's bind_params,
@@ -4002,10 +4050,24 @@ def _calls_beside_listener(lane: VerifyLane, handle: Int, held: List[Int], tampe
     `leave` after the last `join`, and a leave is served only by the group's "done"
     (training/optimizer_cross_worker.mojo `optimizer_worker_leave`). The construction's `timeout`, at most 60 s (the
     generator's rule), bounds a peer that a defect of the product keeps waiting.
+    A WORKER'S KERNELS EXIST BEFORE THE PEER WAITS (audit w1035a): a lane whose calls make a Worker for the port runs the
+    calls before it once here, before the peer is made, and again as the lane's own. The generator wants a shard_gradient
+    and an apply_gradient of another trainer among them, the two device calls of a Worker's step, so a GPU's first compile
+    of their kernels falls outside the peer's timeouts and the Worker's run launches kernels that are there. Those calls
+    can be made twice: a feed's fit, a gradient, an update of a trainer nothing else reads.
     WHAT THE THREAD SHARES: the one `_ListenJob`, in a list this frame holds past the join. The thread reads its handle
     and method (written before it starts), writes `refused` (read after the join) and `ended` (a release store, polled
     with acquire loads); its state is its own until the join. The thread's argument is one machine word, so the job goes
     by address, as the connecting peer's (`_PeerJob`). Once per such lane run; nothing here runs for any other lane."""
+    var warm = _calls_before_worker(lane)
+    if warm > 0:
+        # THE TIMEOUTS BOUND THE GROUP'S WAITS, NOT A COMPILE (audit w1035a; docstring)
+        var first = lane.copy()
+        first.peer.clear()
+        first.peer_listens = False
+        while len(first.calls) > warm:  # small-loop(the calls that need the port: a few)
+            _ = first.calls.pop()
+        _run_calls(first, handle, held)
     _peer_lock_free(lane, held)
     var made = _peer_made(lane, _scratch_values(lane.peer[0].values), held)
     var jobs = List[_ListenJob]()
